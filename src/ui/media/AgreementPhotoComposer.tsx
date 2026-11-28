@@ -84,13 +84,13 @@ export function AgreementPhotoComposer({ photos, capturing, showSaved = false, o
     {tiles.length ? <PhotoAttachStrip testID="agreement-photo-strip" tiles={tiles} context={{ agreementId: photos.agreementId }}
       viewerTitle="Fotografije uz poruku" /> : null}
     {reserved ? <T variant="meta" tone="muted">Fotografija je uz poruku. Prvo proverite da li je poslata.</T> : null}
-    {absent ? <T variant="meta" tone="muted">Slanje fotografije nije započeto. Dodirni je da je pošalješ ponovo ili je ukloni.</T> : null}
+    {absent ? <T variant="meta" tone="muted">Slanje fotografije nije započeto. Dodirnite je da je pošaljete ponovo ili je uklonite.</T> : null}
     {unknown ? <T variant="meta" tone="muted">Ne znamo da li je fotografija poslata.</T> : null}
     {why && tiles.length ? <T variant="meta" tone="muted">{why}</T> : null}
     {photos.message === PHOTO_PERMISSION_MESSAGE ? <PermissionRecovery compact message={photos.message} alternative={PHOTO_SOURCE_WORDS.LIBRARY}
       onAlternative={() => { void photos.pick('LIBRARY'); }} />
       : photos.message ? <T variant="meta" accessibilityLiveRegion="polite">{photos.message}</T> : null}
-    {photos.versionConflict ? <T variant="meta" accessibilityLiveRegion="polite">Uslovi Dogovora su se promenili. Ukloni pripremljene fotografije i izaberi ih ponovo.</T> : null}
+    {photos.versionConflict ? <T variant="meta" accessibilityLiveRegion="polite">Uslovi Dogovora su se promenili. Uklonite pripremljene fotografije i izaberite ih ponovo.</T> : null}
     {uncertain ? <Press accessibilityRole="button" accessibilityLabel="Proverite fotografije poruke" accessibilityState={{ disabled }} disabled={disabled}
       onPress={() => { void photos.refresh(); }} style={s.text}>
       <T variant="meta" style={disabled ? s.off : s.on}>{PHOTO_WORDS.check}</T>

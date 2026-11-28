@@ -23,7 +23,7 @@ const label = (action: Action) => action === 'DELETE_DRAFT' ? 'Obrišite nacrt' 
 // One sentence of consequence (plan 2.3): what happens, and where the person finds it afterwards. A cancellation can only be asked for a
 // task with no agreed place (`eligible`), so the sentence about an existing Dogovor is not needed here: those go through the Dogovor.
 const consequence = (action: Action) => action === 'DELETE_DRAFT'
-  ? 'Nacrt se briše zauvek i ne može da se vrati. Ako ima fotografije, prvo ih ukloni iz nacrta.'
+  ? 'Nacrt se briše zauvek i ne može da se vrati. Ako ima fotografije, prvo ih uklonite iz nacrta.'
   : 'Zadatak više ne prima prijave, a poslate prijave se zatvaraju. Ostaje u istoriji.';
 /** How long the check of a retained command may run before the screen says so; it usually ends within a frame. */
 export const LIFECYCLE_CHECK_NOTICE_MS = 400;
