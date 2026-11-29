@@ -57,7 +57,7 @@ def main() -> None:
         assert "podrska@uskoci.rs" in html and 'href="https://uskoci.rs"' in html
         assert not re.search(r"<\s*(script|iframe|form|style)\b|<\s*img\b(?![^>]*" + re.escape(BRAND_MARKER) + r")", html, re.I)
         assert "__USKOCI_" not in html.replace(BRAND_MARKER, "") and "http://" not in html
-    print("13 Auth templates: static checks PASS; DEV and email-client delivery remain unverified")
+    print("13 Auth templates: static checks PASS; verify DEV and email delivery separately")
 
 
 if __name__ == "__main__":
