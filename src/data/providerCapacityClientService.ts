@@ -43,3 +43,45 @@ export const providerCapacityClientService = {
       decode:raw=>{const r=decodeProviderCapacity(raw,account.accountId);return r?.capacity===capacity&&r.revision===revision+1?r:null;}});
   },
 };
+
+export type ServiceCapacityReceipt = {
+  categoryId: string; label: string; capacity: ProviderCapacity | 'UNKNOWN'; revision: number; declaredAt: string | null;
+};
+export function decodeServiceCapacities(raw: unknown, accountId: string): ServiceCapacityReceipt[] | null {
+  const r=record(raw);
+  if (!r || !sameId(r.accountId,accountId) || r.authoritative!==true || !Array.isArray(r.services)) return null;
+  const result: ServiceCapacityReceipt[]=[]; const seen=new Set<string>();
+  for(const item of r.services) {
+    const x=record(item);
+    if(!x || !uuid(x.categoryId) || seen.has(x.categoryId) || typeof x.label!=='string' || !x.label.trim()
+      || typeof x.revision!=='number' || !Number.isInteger(x.revision) || x.revision<0 || x.revision>2147483647) return null;
+    if(x.capacity==='UNKNOWN' && x.revision===0 && x.declaredAt===null)
+      result.push({categoryId:x.categoryId,label:x.label,capacity:'UNKNOWN',revision:0,declaredAt:null});
+    else if((x.capacity==='PRIVATE'||x.capacity==='BUSINESS') && x.revision>0 && timestamp(x.declaredAt))
+      result.push({categoryId:x.categoryId,label:x.label,capacity:x.capacity,revision:x.revision,declaredAt:x.declaredAt});
+    else return null;
+    seen.add(x.categoryId);
+  }
+  return result;
+}
+const serviceErrors={...errors,SERVICE_NOT_CONFIRMED:'Ova usluga više nije potvrđena. Učitajte radni profil.'};
+export const serviceCapacityClientService={
+  read(account:ReceiptAccount,signal?:AbortSignal){
+    if(!providerCapacityPreviewBuilt())return Promise.resolve(unavailable());
+    return readReceipt({account,signal,rpc:'rpc_list_my_service_capacity_v1',args:{},errors:serviceErrors,
+      fallback:'PROVIDER_CAPACITY_READ_FAILED',invalid:'PROVIDER_CAPACITY_INVALID',decode:raw=>decodeServiceCapacities(raw,account.accountId)});
+  },
+  declare(account:ReceiptAccount,service:ServiceCapacityReceipt,capacity:ProviderCapacity,key:string,signal?:AbortSignal){
+    if(!providerCapacityPreviewBuilt())return Promise.resolve(unavailable());
+    if(!uuid(key)||!uuid(service.categoryId)||!Number.isInteger(service.revision)||service.revision<0||(capacity!=='PRIVATE'&&capacity!=='BUSINESS'))
+      return Promise.resolve(failure('INVALID_PROVIDER_CAPACITY','Izaberite ispravno svojstvo.'));
+    return readReceipt({account,signal,rpc:'rpc_declare_my_service_capacity_v1',args:{p_category_id:service.categoryId,p_capacity:capacity,p_expected_revision:service.revision,p_client_request_id:key},errors:serviceErrors,write:true,
+      fallback:'PROVIDER_CAPACITY_WRITE_UNCONFIRMED',invalid:'PROVIDER_CAPACITY_INVALID',
+      decode:raw=>{
+        const r=record(raw);
+        if(!r||!sameId(r.accountId,account.accountId)||!sameId(r.categoryId,service.categoryId)||r.authoritative!==true||r.capacity!==capacity
+          ||typeof r.revision!=='number'||!Number.isInteger(r.revision)||r.revision<=service.revision||r.revision>2147483647||!timestamp(r.declaredAt))return null;
+        return {categoryId:service.categoryId,label:service.label,capacity,revision:r.revision,declaredAt:r.declaredAt} satisfies ServiceCapacityReceipt;
+      }});
+  },
+};
