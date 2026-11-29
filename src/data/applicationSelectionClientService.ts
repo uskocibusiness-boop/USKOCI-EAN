@@ -36,6 +36,7 @@ export const applicationSelectionErrors: Readonly<Record<string, string>> = {
   // Legacy pkg025b compatibility until the proportional TOTAL server package is applied.
   TOTAL_PRICE_REQUIRES_ALL_SLOTS: 'Cena ovog zadatka važi za ceo zadatak, pa prijava mora da pokrije sva mesta.',
   UNKNOWN_PRICE_BASIS: 'Ova verzija aplikacije ne podržava način računanja cene na ovom zadatku. Ažurirajte aplikaciju.',
+  APPLICATION_PROVIDER_CAPACITY_REVIEW_REQUIRED: 'Svojstvo pružaoca nije potvrđeno u ovoj prijavi. Potrebna je ažurirana prijava.',
   APPLICATION_PRICE_BASIS_REVIEW_REQUIRED: 'Osnovica cene nije potvrđena. Podnosilac treba da pregleda cenu i broj ljudi i potvrdi ažuriranu prijavu.',
   APPLICATION_PRICE_BASIS_CHANGED: 'Način obračuna cene je promenjen. Pregledajte i potvrdite ažuriranu prijavu.',
   INVALID_PROPOSED_INTERVAL: 'Kraj predloženog termina mora biti posle početka.',
@@ -57,7 +58,7 @@ export const APPLICATION_ELIGIBILITY_BLOCKERS = [
   'ACCOUNT_OR_PROFILE_RESTRICTED', 'OWN_NEED', 'IDENTITY_VERIFICATION_NOT_ADMITTED',
   'MISSING_REQUIRED_TOOL', 'MISSING_REQUIRED_LICENSE', 'MISSING_REQUIRED_VEHICLE',
   'INSUFFICIENT_EXPERIENCE', 'PROFILE_EXCLUSION', 'CALENDAR_CONFLICT',
-  'NEED_NOT_FOUND', 'WORKER_PROFILE_NOT_FOUND',
+  'NEED_NOT_FOUND', 'WORKER_PROFILE_NOT_FOUND', 'PROVIDER_CAPACITY_REQUIRED',
 ] as const;
 export type ApplicationEligibilityBlocker = typeof APPLICATION_ELIGIBILITY_BLOCKERS[number];
 const blockerCopy: Readonly<Record<ApplicationEligibilityBlocker, string>> = {
@@ -72,10 +73,11 @@ const blockerCopy: Readonly<Record<ApplicationEligibilityBlocker, string>> = {
   CALENDAR_CONFLICT: 'Termin se preklapa sa već potvrđenim Dogovorom.',
   NEED_NOT_FOUND: 'Zadatak više nije dostupan.',
   WORKER_PROFILE_NOT_FOUND: 'Radni profil više nije dostupan.',
+  PROVIDER_CAPACITY_REQUIRED: 'Dopunite svojstvo pružaoca za ovu uslugu kroz razgovor JA MOGU.',
 };
 const profileBlockers = new Set<ApplicationEligibilityBlocker>([
   'ACCOUNT_OR_PROFILE_RESTRICTED', 'MISSING_REQUIRED_TOOL', 'MISSING_REQUIRED_LICENSE',
-  'MISSING_REQUIRED_VEHICLE', 'INSUFFICIENT_EXPERIENCE', 'PROFILE_EXCLUSION', 'WORKER_PROFILE_NOT_FOUND',
+  'MISSING_REQUIRED_VEHICLE', 'INSUFFICIENT_EXPERIENCE', 'PROFILE_EXCLUSION', 'WORKER_PROFILE_NOT_FOUND', 'PROVIDER_CAPACITY_REQUIRED',
 ]);
 /** Exact no-write refusals observed in the deployed rpc_submit_response body.
  * Message text alone is not evidence; ID reuse and concurrency/transport errors are deliberately absent. */
@@ -154,6 +156,7 @@ const conclusiveSelectionSqlstate: Readonly<Record<string, string>> = {
   WORKER_PROFILE_NOT_READY: 'P0001', WORKER_NO_LONGER_ELIGIBLE: 'P0001',
   WORKER_CALENDAR_CONFLICT: 'P0001', NEED_FIXED_INTERVAL_INVALID: '22023',
   AGREEMENT_CALENDAR_INTERVAL_INVALID: '22023', OVERFILL: 'P0001',
+  APPLICATION_PROVIDER_CAPACITY_REVIEW_REQUIRED: 'PT409',
   APPLICATION_PRICE_BASIS_REVIEW_REQUIRED: 'PT409', APPLICATION_PRICE_BASIS_CHANGED: 'PT409',
   CONNECTION_POLICY_NOT_READY: '55000',
   // Verified read-only on DEV 2026-11-21 in rpc_select_response, raised before any write.
