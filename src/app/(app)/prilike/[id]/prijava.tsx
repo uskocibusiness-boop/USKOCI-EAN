@@ -13,6 +13,7 @@ import { noviZahtevId } from '../../../../lib/idempotencija';
 import { sesijaSada, useSesija } from '../../../../store/sesija';
 import { useIzvor } from '../../../../store/uloga';
 import { ApplicationComposerPresentation, ComposerUnavailable, type ApplicationDraft } from '../../../../ui/v2/ApplicationComposerPresentation';
+import { ApplicationServiceOffer } from '../../../../ui/workerProfile/ApplicationServiceOffer';
 
 /** The phone could not keep the request: a fresh read of the task cannot fix that, so no refresh is offered beside it. */
 const NOT_SAVED_ON_DEVICE = 'Prijava nije sačuvana na telefonu. Oslobodite prostor na telefonu i pokušajte ponovo.';
@@ -309,7 +310,11 @@ export default function Prijava() {
       // header's arrow, so the way on is not "Nazad na zadatak" a second time.
       : data.opportunity.primaNovePrijave !== true ? { reason: 'Zadatak više ne prima prijave.', actionLabel: 'Pogledajte druge zadatke',
         onAction: () => { if (current() && !session.navigated) { session.navigated = true; router.replace('/zadaci'); } } } : null}
-    // Owner, 26.11.2026: the receipt is the receipt; adding the service to the profile is offered in Moje prijave.
+    // Owner, 30.11.2026: optional one-time offer ONLY on the fresh receipt.
+    afterConfirmation={data.receipt && pending?.result?.ok && user?.id ? <ApplicationServiceOffer
+      key={`${user.id}:${accountRevision}:${data.receipt.prijavaId}`} receiptOnly
+      input={{accountId:user.id,accountRevision,applicationId:data.receipt.prijavaId,needId:currentNeed.id,profileId:data.profile.id}}
+      openProfile={() => { if (current()) router.push('/profil/razgovor'); }} /> : undefined}
     submit={submit} back={back} refresh={refresh} reset={reset} pendingHelp={pendingHelp}
     openApplications={() => { if (!current() || !data.receipt || session.navigated) return; session.navigated = true;
       router.replace({ pathname: '/moje-prijave', params: { prijavaId: data.receipt.prijavaId, nova: '1' } }); }} />;

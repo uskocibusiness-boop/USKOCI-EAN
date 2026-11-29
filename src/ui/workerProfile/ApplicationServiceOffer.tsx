@@ -9,8 +9,8 @@ import { V2Action } from '../v2/V2Action';
 
 /** One opt-in for the service of the submitted application. Preparing the signed
  * document is internal; reopening/checking never restores consent or retries Save. */
-export function ApplicationServiceOffer({ input, openProfile }: {
-  input: ApplicationServiceIntent; openProfile: () => void;
+export function ApplicationServiceOffer({ input, openProfile, receiptOnly = false }: {
+  input: ApplicationServiceIntent; openProfile: () => void; receiptOnly?: boolean;
 }) {
   const owner = useMemo(() => ({ input: { ...input }, focused: false, generation: 0, busy: false, explicitAddition: false,
     checkOnIdle: false, cancelWait: null as (() => void) | null }),
@@ -21,6 +21,7 @@ export function ApplicationServiceOffer({ input, openProfile }: {
   const [error, setError] = useState<string | null>(null);
   const [alreadyPresent, setAlreadyPresent] = useState(false);
   const [needsProfile, setNeedsProfile] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
   const mounted = useRef(false);
   const activeOwner = useRef(owner);
   activeOwner.current = owner;
@@ -108,6 +109,7 @@ export function ApplicationServiceOffer({ input, openProfile }: {
   const saved = prepared?.state === 'SAVED';
   const changed = !uncertain && prepared?.state === 'CHANGED';
   const profileHelp = needsProfile || changed;
+  if (receiptOnly && (dismissed || confirmed || (!owner.explicitAddition && (uncertain || value?.state !== 'NONE')))) return null;
   if (!uncertain && alreadyPresent && !owner.explicitAddition) return null;
   return <Section>
     <View style={styles.body} testID="application-service-offer">
@@ -115,11 +117,12 @@ export function ApplicationServiceOffer({ input, openProfile }: {
         ? alreadyPresent ? 'Ova usluga je već u Vašem profilu.' : 'Dodato u radni profil.'
         : saved && !uncertain ? 'Dodavanje je u toku.' : 'Dodajte ovu vrstu zadatka u radni profil.'}</T>
       {!confirmed && !profileHelp ? <V2Action compact loading={busy} error={error}
-        label={error ? 'Pokušajte ponovo' : saved ? 'Osvežite' : 'Dodajte'}
+        label={error ? 'Pokušajte ponovo' : saved ? 'Osvežite' : receiptOnly ? 'Dodajte uslugu u radni profil' : 'Dodajte'}
         onPress={() => void act(!uncertain && !saved)} /> : null}
       {profileHelp ? <V2Action compact kind="quiet" label="Otvorite radni profil" error={error ?? 'Profil je u međuvremenu izmenjen.'} onPress={() => {
         if (current(owner.generation) && !owner.busy) openProfile();
       }} disabled={busy} /> : null}
+      {receiptOnly && !confirmed && !busy ? <V2Action compact kind="quiet" label="Ne sada" onPress={() => setDismissed(true)} /> : null}
     </View>
   </Section>;
 }
