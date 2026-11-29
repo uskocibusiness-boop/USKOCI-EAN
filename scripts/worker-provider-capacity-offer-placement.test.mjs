@@ -22,3 +22,12 @@ test('application addition is signed from owned exact current declaration, not a
  assert.match(sql,/doc:=private.worker_provider_capacity_review_v1\(aid,cid,doc\)/);
  assert.match(sql,/IF NOT p_prepare THEN RETURN result\|\|jsonb_build_object\('state','NONE'\)/);
 });
+
+test('receipt offer is invalidated on blur and explicit dismissal', () => {
+ const route=read('src/app/(app)/prilike/[id]/prijava.tsx');
+ const offer=read('src/ui/workerProfile/ApplicationServiceOffer.tsx');
+ assert.match(route,/session\.offerReceiptId = null; if \(session\.pending\) session\.pending\.offerEligible = false/);
+ assert.match(route,/session\.offerReceiptId === data\.receipt\.prijavaId/);
+ assert.match(offer,/receiptOnly && owner\.dismissed/);
+ assert.match(offer,/owner\.dismissed = true/);
+});

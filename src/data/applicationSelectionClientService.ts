@@ -203,6 +203,7 @@ function submitArguments(k: PodnesiPrijavuKomanda): Record<string, unknown> | nu
       !positiveInteger(k.pokrivenaMesta) || !positiveInteger(k.cenaRsd) || !key(k.clientRequestId) ||
       !interval(k.predlozeniPocetak, k.predlozeniKraj) ||
       (k.providerCapacity !== undefined && k.providerCapacity !== 'PRIVATE' && k.providerCapacity !== 'BUSINESS') ||
+      (k.providerCapacityRevision !== undefined && (k.providerCapacity === undefined || !Number.isSafeInteger(k.providerCapacityRevision) || k.providerCapacityRevision < 0)) ||
       (k.napomena !== null && (typeof k.napomena !== 'string' || k.napomena.length > 4000))) return null;
   // The original payload, including whitespace in scopeNote, also owns the
   // ledger read. Neither retry nor recovery may normalize its request digest.
@@ -212,6 +213,7 @@ function submitArguments(k: PodnesiPrijavuKomanda): Record<string, unknown> | nu
     p_proposed_start_at: k.predlozeniPocetak, p_proposed_end_at: k.predlozeniKraj,
     p_scope_note: k.napomena, p_client_request_id: k.clientRequestId,
     ...(k.providerCapacity === undefined ? {} : { p_provider_capacity: k.providerCapacity }),
+     ...(k.providerCapacityRevision === undefined ? {} : { p_expected_capacity_revision: k.providerCapacityRevision }),
   };
 }
 export type ApplicationSubmitReceipt = { prijavaId: string; verzija: number; hash: string; osnovaCene: 'TOTAL' | 'HOURLY' };
@@ -231,7 +233,7 @@ function decodeSubmitResult(raw: unknown, k: PodnesiPrijavuKomanda): DecodedSubm
       typeof value.idempotentReplay !== 'boolean') return null;
   if (k.providerCapacity !== undefined) {
     const cap = record(value.providerCapacity);
-    if (!cap || cap.capacity !== k.providerCapacity || !positiveInteger(cap.revision) || !uuid(cap.categoryId)) return null;
+    if (!cap || cap.capacity !== k.providerCapacity || !positiveInteger(cap.revision) || !uuid(cap.categoryId) || (k.providerCapacityRevision !== undefined && k.providerCapacityRevision > 0 && cap.revision !== k.providerCapacityRevision)) return null;
   }
   const identity = { prijavaId: value.responseId, verzija: value.version, hash: value.contentHash };
   // The captured old writer returned none of these three keys. Its exact replay

@@ -9,11 +9,11 @@ import { V2Action } from '../v2/V2Action';
 
 /** One opt-in for the service of the submitted application. Preparing the signed
  * document is internal; reopening/checking never restores consent or retries Save. */
-export function ApplicationServiceOffer({ input, openProfile, receiptOnly = false }: {
-  input: ApplicationServiceIntent; openProfile: () => void; receiptOnly?: boolean;
+export function ApplicationServiceOffer({ input, openProfile, receiptOnly = false, onDismiss }: {
+  input: ApplicationServiceIntent; openProfile: () => void; receiptOnly?: boolean; onDismiss?: () => void;
 }) {
   const owner = useMemo(() => ({ input: { ...input }, focused: false, generation: 0, busy: false, explicitAddition: false,
-    checkOnIdle: false, cancelWait: null as (() => void) | null }),
+    checkOnIdle: false, dismissed: false, cancelWait: null as (() => void) | null }),
     [input.accountId, input.accountRevision, input.applicationId, input.needId, input.profileId]);
   const [value, setValue] = useState<ApplicationServiceResult | null>(null);
   const [busy, setBusy] = useState(false);
@@ -21,7 +21,8 @@ export function ApplicationServiceOffer({ input, openProfile, receiptOnly = fals
   const [error, setError] = useState<string | null>(null);
   const [alreadyPresent, setAlreadyPresent] = useState(false);
   const [needsProfile, setNeedsProfile] = useState(false);
-  const [dismissed, setDismissed] = useState(false);
+  const [, renderDismiss] = useState(0);
+  const dismissed = owner.dismissed;
   const mounted = useRef(false);
   const activeOwner = useRef(owner);
   activeOwner.current = owner;
@@ -30,7 +31,7 @@ export function ApplicationServiceOffer({ input, openProfile, receiptOnly = fals
 
   const act = async (add: boolean) => {
     const generation = owner.generation;
-    if (!current(generation)) return;
+    if (!current(generation) || (receiptOnly && owner.dismissed)) return;
     // A fast blur/focus can happen before an old read or Save settles. Queue one
     // read-only check, but never release the real in-flight writer or replay consent.
     if (owner.busy) { if (!add) owner.checkOnIdle = true; return; }
@@ -122,7 +123,7 @@ export function ApplicationServiceOffer({ input, openProfile, receiptOnly = fals
       {profileHelp ? <V2Action compact kind="quiet" label="Otvorite radni profil" error={error ?? 'Profil je u međuvremenu izmenjen.'} onPress={() => {
         if (current(owner.generation) && !owner.busy) openProfile();
       }} disabled={busy} /> : null}
-      {receiptOnly && !confirmed && !busy ? <V2Action compact kind="quiet" label="Ne sada" onPress={() => setDismissed(true)} /> : null}
+      {receiptOnly && !confirmed && !busy ? <V2Action compact kind="quiet" label="Ne sada" onPress={() => { if (current(owner.generation) && !owner.busy) { owner.dismissed = true; renderDismiss(v => v + 1); onDismiss?.(); } }} /> : null}
     </View>
   </Section>;
 }
