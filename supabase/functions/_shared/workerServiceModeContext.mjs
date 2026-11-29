@@ -369,3 +369,55 @@ export function preserveWorkerServiceModes({ raw, hints, context, modeContext, c
   }
   return { output, hints: result, preserved, preservedServices, unresolvedChanges };
 }
+
+// STAGED: per-service declaration contract for the existing worker interview.
+// No live schema or prompt changes until SQL context, signed review and client
+// are paired. These functions do not create a declaration or grant eligibility.
+export function workerProviderCapacitySchema(schema) {
+  return {...schema, properties:{...schema.properties, providerCapacityChangesJson:{type:'STRING'}},
+    required:[...new Set([...(schema.required??[]),'providerCapacityChangesJson'])]};
+}
+
+export function workerProviderCapacityInstruction() {
+  return 'Per-service provider capacity (user declaration, not verified registration): PRIVATE means the user offers this service outside their business or professional activity; BUSINESS means the user offers it in the course of business or professional activity (trader). UNKNOWN is unresolved, never a declaration. '
+    + 'Understand the conversation in either Serbian script and ask naturally only for missing or ambiguous facts. An explicit statement can cover multiple services if its scope is clear; do not ask again for services already answered. Never infer capacity from the kind of work, price, experience, frequency, company name, tools, or execution mode. '
+    + 'Use the owned saved and draft context; preserve unmentioned declarations. For a new or replaced service, obtain its own explicit declaration; an earlier group answer does not cover later additions. If the user corrects an existing declaration, the latest clear statement wins. Do not claim an APR or identity check. '
+    + 'Return providerCapacityChangesJson as a STRING JSON array of {service,capacity,evidence}, or "[]" if none. service exactly matches an effective offered skill; capacity is PRIVATE or BUSINESS; evidence is a verbatim USER quote establishing the declaration, in its original script. Multiple clearly covered services may cite the same quote. No fabricated quotes or declarations. '
+    + 'Never put capacity into bio, taxonomy name, or execution mode; never invent a category ID. If a declaration is missing, ask one useful question instead of claiming readiness. This is a draft; only the existing signed review and explicit Save can confirm it. No automatic activation.';
+}
+
+export function inspectWorkerProviderCapacityChanges(raw, context, effectiveSkills, owned = []) {
+  // Structural/provenance admission only, not a second semantic classifier.
+  // Canonical category binding and stale revision checks belong to SQL.
+  if(!Array.isArray(effectiveSkills)||!effectiveSkills.every(s=>typeof s==='string'&&s.trim()&&s.length<=120)
+     ||new Set(effectiveSkills).size!==effectiveSkills.length||effectiveSkills.length>12
+     ||!Array.isArray(context?.messages)||!Array.isArray(owned))
+    return {changes:[],invalidServices:[],valid:false};
+  const offered=new Set(effectiveSkills);
+  const invalidAll=()=>({changes:[],invalidServices:[...offered],valid:false});
+  if(typeof raw!=='string'||raw.length>24000) return invalidAll();
+  let rows;
+  try { rows=JSON.parse(raw); } catch { return invalidAll(); }
+  if(!Array.isArray(rows)||rows.length>12) return invalidAll();
+  const current=context.messages.at(-1);
+  if(current?.role!=='USER'||typeof current.body!=='string'||!current.body.trim())return invalidAll();
+  const changes=new Map(), seen=new Set(), invalid=new Set();
+  let malformed=false;
+  for(const row of rows){
+    if(!row||typeof row!=='object'||Array.isArray(row)||!offered.has(row.service)){malformed=true;continue;}
+    const service=row.service;
+    if(seen.has(service)){changes.delete(service);invalid.add(service);continue;}
+    seen.add(service);
+    if(Object.keys(row).length!==3||!Object.hasOwn(row,'capacity')||!Object.hasOwn(row,'evidence')
+       ||!['PRIVATE','BUSINESS'].includes(row.capacity)||typeof row.evidence!=='string'
+       ||!row.evidence.trim()||row.evidence.length>1000){invalid.add(service);continue;}
+    const currentQuote=current.body.includes(row.evidence);
+    const previous=context.messages.slice(0,-1).filter(m=>m?.role==='USER'&&typeof m.body==='string'&&m.body.includes(row.evidence));
+    const prior=owned.filter(x=>x?.service===service&&['PRIVATE','BUSINESS'].includes(x.capacity));
+    // Historical evidence can recover an unresolved proposal, not overwrite a
+    // newer owned choice. SQL must repeat this check by canonical identity.
+    if(!currentQuote&&(previous.length!==1||prior.some(x=>x.capacity!==row.capacity))){invalid.add(service);continue;}
+    changes.set(service,{service,capacity:row.capacity,evidence:row.evidence});
+  }
+  return {changes:[...changes.values()],invalidServices:[...invalid],valid:!malformed&&!invalid.size};
+}
