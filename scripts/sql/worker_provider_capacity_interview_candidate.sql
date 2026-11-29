@@ -8,6 +8,11 @@ DO $preflight$ BEGIN
  IF (SELECT md5(prosrc) FROM pg_proc WHERE oid=to_regprocedure('public.rpc_prepare_worker_ai_review_taxonomy(uuid,integer,boolean)')) IS DISTINCT FROM '19be5fcc361ad0b4f79872ac8cd4166d' THEN RAISE EXCEPTION 'WORKER_CAPACITY_PREIMAGE_DRIFT: rpc_prepare_worker_ai_review_taxonomy(uuid,integer,boolean)'; END IF;
  IF (SELECT md5(prosrc) FROM pg_proc WHERE oid=to_regprocedure('public.rpc_prepare_worker_ai_review_taxonomy_confirmed(uuid,integer,boolean,jsonb)')) IS DISTINCT FROM '77d1f1620b0eebf3c4d8511a081bc656' THEN RAISE EXCEPTION 'WORKER_CAPACITY_PREIMAGE_DRIFT: rpc_prepare_worker_ai_review_taxonomy_confirmed(uuid,integer,boolean,jsonb)'; END IF;
  IF (SELECT md5(prosrc) FROM pg_proc WHERE oid=to_regprocedure('public.rpc_save_worker_ai_review(uuid,text,uuid)')) IS DISTINCT FROM 'ad4940745638fb0e3b2204763595974f' THEN RAISE EXCEPTION 'WORKER_CAPACITY_PREIMAGE_DRIFT: rpc_save_worker_ai_review(uuid,text,uuid)'; END IF;
+ IF (SELECT md5(prosrc) FROM pg_proc WHERE oid=to_regprocedure('public.rpc_prepare_worker_ai_review(uuid,integer,boolean)')) IS DISTINCT FROM 'b521d11f93593472a29dc033e13e0d15' THEN RAISE EXCEPTION 'WORKER_CAPACITY_PREIMAGE_DRIFT: legacy review'; END IF;
+ IF (SELECT md5(prosrc) FROM pg_proc WHERE oid=to_regprocedure('public.rpc_complete_worker_profile(uuid)')) IS DISTINCT FROM '972b73c283ec7036257ac301ff04597a' THEN RAISE EXCEPTION 'WORKER_CAPACITY_PREIMAGE_DRIFT: legacy activation'; END IF;
+ IF (SELECT md5(prosrc) FROM pg_proc WHERE oid=to_regprocedure('public.rpc_declare_my_service_capacity_v1(uuid,text,integer,uuid)')) IS DISTINCT FROM '65e290cfd0eb50c777c42191797276c1' THEN RAISE EXCEPTION 'WORKER_CAPACITY_PREIMAGE_DRIFT: direct service capacity'; END IF;
+ IF (SELECT md5(prosrc) FROM pg_proc WHERE oid=to_regprocedure('public.rpc_declare_my_provider_capacity_v1(text,integer,uuid)')) IS DISTINCT FROM '07bc3e1afd6359e38c74219e82ca124f' THEN RAISE EXCEPTION 'WORKER_CAPACITY_PREIMAGE_DRIFT: direct global capacity'; END IF;
+ IF (SELECT md5(prosrc) FROM pg_proc WHERE oid=to_regprocedure('public.rpc_set_worker_execution_modes(uuid,text[])')) IS DISTINCT FROM 'e4b1896c45aeed5c76ce98eac749fa43' THEN RAISE EXCEPTION 'WORKER_CAPACITY_PREIMAGE_DRIFT: direct modes'; END IF;
 END $preflight$;
 ALTER TABLE private.worker_ai_sessions ADD COLUMN provider_capacity_draft jsonb NOT NULL DEFAULT '[]'::jsonb
  CHECK (jsonb_typeof(provider_capacity_draft)='array' AND jsonb_array_length(provider_capacity_draft)<=12);
@@ -78,13 +83,51 @@ REVOKE ALL ON FUNCTION private.worker_provider_capacity_draft_next_v1(jsonb,json
 CREATE FUNCTION private.worker_provider_capacity_review_v1(a uuid,c uuid,doc jsonb)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path TO 'pg_catalog' AS $$
 DECLARE ctx jsonb; name text; rows jsonb:='[]'; cap jsonb; cat text; rev integer;
- capacity text; missing jsonb:=doc->'missingRequired'; n integer; existing_count integer; distinct_count integer; unresolved boolean:=false;
+ capacity text; missing jsonb:=coalesce(doc->'missingRequired','[]'::jsonb); n integer; existing_count integer; distinct_count integer; unresolved boolean:=false;
 BEGIN
- IF jsonb_array_length(doc#>'{profile,skills}')=0 THEN RETURN doc; END IF;
- IF doc->>'classificationState'<>'READY' THEN
+ -- A conversation draft is allowed; a profile Save never bypasses completeness.
+ IF jsonb_typeof(doc#>'{profile,skills}') IS DISTINCT FROM 'array' THEN
+  RETURN doc||jsonb_build_object('providerCapacityPolicy','SIGNED_PROVIDER_CAPACITY_V1',
+   'reviewedProviderCapacities','[]'::jsonb,'missingRequired',missing||'"Usluge"'::jsonb,'canAccept',false);
+ END IF;
+ IF jsonb_array_length(doc#>'{profile,skills}') NOT BETWEEN 1 AND 12
+ OR EXISTS(SELECT 1 FROM jsonb_array_elements(doc#>'{profile,skills}') x
+   WHERE jsonb_typeof(x) IS DISTINCT FROM 'string' OR length(btrim(x#>>'{}')) NOT BETWEEN 3 AND 120)
+ OR (SELECT count(DISTINCT private.taxonomy_normalize_v1(x)) FROM jsonb_array_elements_text(doc#>'{profile,skills}') x)
+      <>jsonb_array_length(doc#>'{profile,skills}') THEN
+  RETURN doc||jsonb_build_object('providerCapacityPolicy','SIGNED_PROVIDER_CAPACITY_V1',
+   'reviewedProviderCapacities','[]'::jsonb,'missingRequired',missing||'"Usluge"'::jsonb,'canAccept',false);
+ END IF;
+ IF length(btrim(coalesce(doc#>>'{profile,displayName}','')))<2 THEN
+  missing:=missing||'"Ime"'::jsonb;
+ END IF;
+ IF doc->>'classificationState' IS DISTINCT FROM 'READY'
+ OR jsonb_typeof(doc->'reviewedServiceModes') IS DISTINCT FROM 'array'
+ OR jsonb_typeof(doc->'classificationCandidates') IS DISTINCT FROM 'array' THEN
   RETURN doc||jsonb_build_object('providerCapacityPolicy','SIGNED_PROVIDER_CAPACITY_V1',
     'reviewedProviderCapacities','[]'::jsonb,'missingRequired',missing||'"Svojstvo pružaoca usluge"'::jsonb,'canAccept',false);
  END IF;
+ -- Every offered service has at least one explicit mode; no extra or duplicate modes.
+ IF jsonb_array_length(doc->'reviewedServiceModes') NOT BETWEEN 1 AND 24
+ OR jsonb_array_length(doc->'reviewedServiceModes')<>jsonb_array_length(doc->'classificationCandidates')
+ OR EXISTS(SELECT 1 FROM jsonb_array_elements(doc->'reviewedServiceModes') m
+   WHERE coalesce(m->>'mode','') NOT IN ('ON_SITE','REMOTE')
+    OR NOT coalesce((doc#>'{profile,skills}') ? (m->>'service'),false)
+    OR (SELECT count(*) FROM jsonb_array_elements(doc->'reviewedServiceModes') d
+      WHERE d->>'service'=m->>'service' AND d->>'mode'=m->>'mode')<>1
+    OR (SELECT count(*) FROM jsonb_array_elements(doc->'classificationCandidates') p
+      WHERE p->>'service'=m->>'service' AND p->>'mode'=m->>'mode')<>1)
+ OR EXISTS(SELECT 1 FROM jsonb_array_elements_text(doc#>'{profile,skills}') skill
+   WHERE NOT EXISTS(SELECT 1 FROM jsonb_array_elements(doc->'reviewedServiceModes') m WHERE m->>'service'=skill))
+ THEN
+  RETURN doc||jsonb_build_object('providerCapacityPolicy','SIGNED_PROVIDER_CAPACITY_V1',
+   'reviewedProviderCapacities','[]'::jsonb,'missingRequired',missing||'"Način rada"'::jsonb,'canAccept',false);
+ END IF;
+ IF EXISTS(SELECT 1 FROM jsonb_array_elements(doc->'reviewedServiceModes') m WHERE m->>'mode'='ON_SITE')
+ AND (length(btrim(coalesce(doc#>>'{profile,location,city}','')))<2
+      OR length(btrim(coalesce(doc#>>'{profile,location,operatingCountryCode}','')))<>2)
+ AND jsonb_array_length(private.validate_worker_areas_v1(coalesce(doc#>'{profile,workAreas}','[]'::jsonb)))=0
+ THEN missing:=missing||'"Područje rada"'::jsonb; END IF;
  ctx:=private.worker_provider_capacity_context_v1(a,c,private.worker_ai_service_mode_context_v1(a,c));
  FOR name IN SELECT value FROM jsonb_array_elements_text(doc#>'{profile,skills}') LOOP
   SELECT count(*),count(*) FILTER (WHERE x->>'action' IN ('REUSE_EXISTING','EXTEND_MODE')),
@@ -532,7 +575,7 @@ CREATE OR REPLACE FUNCTION public.rpc_save_worker_ai_review(p_review_id uuid, p_
  SECURITY DEFINER
  SET search_path TO 'pg_catalog'
 AS $function$
-declare s private.worker_ai_sessions; r private.worker_ai_reviews; cmd private.worker_ai_saves; p public.app_profiles; value jsonb; receipt jsonb;
+declare s private.worker_ai_sessions; r private.worker_ai_reviews; cmd private.worker_ai_saves; p public.app_profiles; value jsonb; receipt jsonb; v_checked jsonb;
 begin
  if auth.uid() is null then raise exception 'AUTH_REQUIRED' using errcode='42501'; end if;
  perform private.closure_assert_open(auth.uid());
@@ -555,14 +598,36 @@ begin
  then raise exception 'WORKER_AI_STALE' using errcode='PT409'; end if;
  if p.id is not null and (p.id<>s.profile_id or p.profile_status not in ('DRAFT','ACTIVE')) then raise exception 'WORKER_PROFILE_RESTRICTED' using errcode='42501'; end if;
  value:=r.envelope->'profile';
- if jsonb_array_length(value->'skills')>0 then
-  if r.envelope->>'providerCapacityPolicy' IS DISTINCT FROM 'SIGNED_PROVIDER_CAPACITY_V1'
-   OR (private.worker_provider_capacity_review_v1(auth.uid(),s.conversation_id,r.envelope-'displayedContentDigest')->'reviewedProviderCapacities') IS DISTINCT FROM r.envelope->'reviewedProviderCapacities'
-   OR jsonb_typeof(r.envelope->'reviewedProviderCapacities') IS DISTINCT FROM 'array'
-   OR jsonb_array_length(r.envelope->'reviewedProviderCapacities')<>jsonb_array_length(value->'skills')
-   OR EXISTS(SELECT 1 FROM jsonb_array_elements(r.envelope->'reviewedProviderCapacities') x WHERE x->>'capacity' NOT IN ('PRIVATE','BUSINESS'))
-   THEN RAISE EXCEPTION 'WORKER_CAPACITY_REVIEW_REQUIRED' USING ERRCODE='PT409'; END IF;
- end if;
+ -- Unconditional for both activate values. Serialize against declaration writes
+ -- and revalidate the signed owner/revision/catalog before any profile mutation.
+ PERFORM pg_advisory_xact_lock(hashtextextended('uskoci:provider-capacity:'||auth.uid()::text,0));
+ PERFORM 1 FROM private.work_taxonomy_control WHERE singleton FOR SHARE;
+ IF r.envelope->>'providerCapacityPolicy' IS DISTINCT FROM 'SIGNED_PROVIDER_CAPACITY_V1'
+ OR r.envelope->>'classificationState' IS DISTINCT FROM 'READY'
+ OR r.envelope->'canAccept' IS DISTINCT FROM 'true'::jsonb
+ OR r.envelope->'missingRequired' IS DISTINCT FROM '[]'::jsonb
+ OR jsonb_typeof(value->'skills') IS DISTINCT FROM 'array'
+ OR jsonb_typeof(r.envelope->'reviewedProviderCapacities') IS DISTINCT FROM 'array'
+ OR r.envelope->'classificationCatalogVersion' IS DISTINCT FROM
+    (SELECT to_jsonb(catalog_version) FROM private.work_taxonomy_control WHERE singleton)
+ OR r.envelope->>'classificationCatalogFingerprint' IS DISTINCT FROM private.taxonomy_admission_fingerprint_v1()
+ OR r.envelope->>'accountId' IS DISTINCT FROM auth.uid()::text
+ OR r.envelope->>'profileId' IS DISTINCT FROM s.profile_id::text
+ OR r.envelope->>'reviewId' IS DISTINCT FROM r.id::text
+ OR r.envelope->>'conversationId' IS DISTINCT FROM s.conversation_id::text
+ OR r.envelope->'revision' IS DISTINCT FROM to_jsonb(s.revision)
+ OR p_displayed_digest IS DISTINCT FROM encode(extensions.digest(
+    ((r.envelope-'displayedContentDigest')||jsonb_build_object('baseHash',r.base_hash))::text,'sha256'),'hex')
+ THEN RAISE EXCEPTION 'WORKER_CAPACITY_REVIEW_REQUIRED' USING ERRCODE='PT409'; END IF;
+ IF jsonb_array_length(value->'skills') NOT BETWEEN 1 AND 12
+ OR jsonb_array_length(r.envelope->'reviewedProviderCapacities')<>jsonb_array_length(value->'skills')
+ OR EXISTS(SELECT 1 FROM jsonb_array_elements(r.envelope->'reviewedProviderCapacities') x
+    WHERE coalesce(x->>'capacity','') NOT IN ('PRIVATE','BUSINESS'))
+ THEN RAISE EXCEPTION 'WORKER_CAPACITY_REVIEW_REQUIRED' USING ERRCODE='PT409'; END IF;
+ v_checked:=private.worker_provider_capacity_review_v1(auth.uid(),s.conversation_id,r.envelope-'displayedContentDigest');
+ IF v_checked->'canAccept' IS DISTINCT FROM 'true'::jsonb
+ OR v_checked->'reviewedProviderCapacities' IS DISTINCT FROM r.envelope->'reviewedProviderCapacities'
+ THEN RAISE EXCEPTION 'WORKER_CAPACITY_REVIEW_REQUIRED' USING ERRCODE='PT409'; END IF;
  -- WPP01: legacy keys stay on the wire, but may not request a retired-field change.
  -- Compare the reviewed values exactly with the locked current profile (or bootstrap
  -- defaults). Never silently discard a change the owner just reviewed.
@@ -591,3 +656,16 @@ begin
  insert into private.worker_ai_saves(review_id,account_id,client_request_id,receipt) values(r.id,auth.uid(),p_client_request_id,receipt);
  return receipt;
 end $function$;
+
+-- SOURCE ONLY: paired rollout after replacing all client call sites and proving
+-- pending/outbox atomicity. Legacy review cannot issue a separate unsigned path.
+CREATE OR REPLACE FUNCTION public.rpc_prepare_worker_ai_review(p_conversation_id uuid,p_expected_revision integer,p_activate boolean DEFAULT false)
+RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path TO 'pg_catalog'
+AS $$ SELECT public.rpc_prepare_worker_ai_review_taxonomy(p_conversation_id,p_expected_revision,p_activate) $$;
+REVOKE EXECUTE ON FUNCTION public.rpc_complete_worker_profile(uuid) FROM PUBLIC,anon,authenticated,service_role;
+REVOKE EXECUTE ON FUNCTION public.rpc_declare_my_service_capacity_v1(uuid,text,integer,uuid) FROM PUBLIC,anon,authenticated,service_role;
+REVOKE EXECUTE ON FUNCTION public.rpc_declare_my_provider_capacity_v1(text,integer,uuid) FROM PUBLIC,anon,authenticated,service_role;
+REVOKE EXECUTE ON FUNCTION public.rpc_set_worker_execution_modes(uuid,text[]) FROM PUBLIC,anon,authenticated,service_role;
+-- Promotion still blocked: Save currently writes profile before async canonical
+-- binding. A complete inactive Save, binder failure and previous ACTIVE
+-- version preservation need execution proof; do not deploy this candidate.

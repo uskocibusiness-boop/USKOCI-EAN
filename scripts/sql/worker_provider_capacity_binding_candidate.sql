@@ -17,10 +17,9 @@ BEGIN
  SELECT * INTO r FROM private.worker_ai_reviews
  WHERE id=NEW.source_review_id AND account_id=NEW.owner_account_id;
  IF NOT FOUND THEN RAISE EXCEPTION 'CAPACITY_REVIEW_NOT_OWNED' USING ERRCODE='42501'; END IF;
- -- Backward-compatible source candidate: legacy reviews never acquire a
- -- declaration. Mandatory admission belongs to the paired release gate.
+ -- Final paired rollout is fail-closed, including pre-rollout pending reviews.
  IF NOT (r.envelope ? 'providerCapacityPolicy' OR r.envelope ? 'reviewedProviderCapacities')
- THEN RETURN NEW; END IF;
+ THEN RAISE EXCEPTION 'CAPACITY_REVIEW_REQUIRED' USING ERRCODE='42501'; END IF;
  IF r.envelope->>'providerCapacityPolicy' IS DISTINCT FROM 'SIGNED_PROVIDER_CAPACITY_V1'
  OR r.envelope->>'classificationState' IS DISTINCT FROM 'READY'
  OR r.envelope->'canAccept' IS DISTINCT FROM 'true'::jsonb

@@ -1,5 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {readWorkerProviderCapacityContext,bindWorkerProviderCapacityProposals} from '../supabase/functions/_shared/workerServiceModeContext.mjs';
 const categoryId='00000000-0000-4000-8000-000000000001';
 const ctx=(body='Krečenje privatno.')=>({revision:3,candidate:{skills:['Krečenje']},messages:[{role:'USER',body}],providerCapacityContext:{schemaVersion:'WORKER_PROVIDER_CAPACITY_CONTEXT_V1',revision:3,services:[{service:'Krečenje',categoryId,capacity:'UNKNOWN',previousRevision:4}]}});
@@ -9,3 +10,27 @@ test('new proposal carries frozen prior revision, not model ID',()=>{const c=ctx
 test('newly offered service uses no invented canonical ID',()=>{const c=ctx('Časove nudim privatno.');const r=bindWorkerProviderCapacityProposals(raw('Časovi','Časove nudim privatno.'),c,['Krečenje','Časovi'],readWorkerProviderCapacityContext(c));assert.deepEqual(r.changes[0],{service:'Časovi',capacity:'PRIVATE',evidence:'Časove nudim privatno.',categoryId:null,previousRevision:0});});
 test('old quotes do not resurrect a removed or reoffered declaration',()=>{const c=ctx('Dodajem krečenje.');c.messages.unshift({role:'USER',body:'Krečenje privatno.'});const r=bindWorkerProviderCapacityProposals(raw(),c,c.candidate.skills,readWorkerProviderCapacityContext(c));assert.deepEqual(r,{valid:false,changes:[]});});
 test('a no-op reply preserves the owned draft without new proposal',()=>{const c=ctx('U redu.');assert.deepEqual(bindWorkerProviderCapacityProposals('[]',c,c.candidate.skills,readWorkerProviderCapacityContext(c)),{valid:true,changes:[]});});
+
+const candidateSql=readFileSync(new URL('./sql/worker_provider_capacity_interview_candidate.sql',import.meta.url),'utf8');
+test('source guard is unconditional before profile writes (static, not SQL execution)',()=>{
+ const save=candidateSql.split('CREATE OR REPLACE FUNCTION public.rpc_save_worker_ai_review(')[1];
+ assert.ok(save);
+ assert.doesNotMatch(save,/if jsonb_array_length\(value->'skills'\)>0 then/i);
+ const guard=save.indexOf("jsonb_array_length(value->'skills') NOT BETWEEN 1 AND 12");
+ assert.ok(guard>=0 && guard<save.indexOf('insert into public.app_profiles'));
+ assert.match(save,/v_checked->'canAccept' IS DISTINCT FROM 'true'::jsonb/);
+ assert.match(save,/r.envelope->'classificationCatalogVersion' IS DISTINCT FROM/);
+});
+test('source review checks service set, explicit modes and on-site area for both activate values',()=>{
+ const review=candidateSql.split('CREATE FUNCTION private.worker_provider_capacity_review_v1(')[1].split('REVOKE ALL ON FUNCTION')[0];
+ assert.match(review,/jsonb_array_length\(doc#>'\{profile,skills\}'\) NOT BETWEEN 1 AND 12/);
+ assert.match(review,/jsonb_array_elements\(doc->'reviewedServiceModes'\)/);
+ assert.match(review,/private.validate_worker_areas_v1/);
+ assert.doesNotMatch(review,/p_activate/);
+});
+test('source retires direct declaration, legacy activation and mode mutation',()=>{
+ for(const signature of ['rpc_complete_worker_profile(uuid)','rpc_declare_my_service_capacity_v1(uuid,text,integer,uuid)','rpc_declare_my_provider_capacity_v1(text,integer,uuid)','rpc_set_worker_execution_modes(uuid,text[])']){
+  assert.ok(candidateSql.includes('REVOKE EXECUTE ON FUNCTION public.'+signature+' FROM PUBLIC,anon,authenticated,service_role;'));
+ }
+ assert.ok(candidateSql.includes('SELECT public.rpc_prepare_worker_ai_review_taxonomy(p_conversation_id,p_expected_revision,p_activate)'));
+});

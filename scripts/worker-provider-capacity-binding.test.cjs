@@ -62,8 +62,8 @@ run('changed capacity appends revision without altering historic declaration',as
 run('wrong canonical identity cannot be confirmed',async f=>{
  await f.seed([row('Krečenje',D,'PRIVATE'),row('Časovi',D,'BUSINESS')]);await assert.rejects(f.bind(),/CAPACITY_CANONICAL_SERVICE_MISMATCH/);assert.deepEqual(await f.declarations(),[]);
 });
-run('legacy review cannot manufacture a capacity',async f=>{
- await f.seed([],{legacy:true});await f.bind();assert.deepEqual(await f.declarations(),[]);
+run('legacy review cannot bind or manufacture a capacity',async f=>{
+ await f.seed([],{legacy:true});await assert.rejects(f.bind(),/CAPACITY_REVIEW_REQUIRED/);assert.deepEqual(await f.declarations(),[]);
 });
 run('digest tampering is rejected',async f=>{
  await f.seed([row('Krečenje',C,'PRIVATE'),row('Časovi',D,'BUSINESS')],{badDigest:true});await assert.rejects(f.bind(),/CAPACITY_REVIEW_INVALID/);
