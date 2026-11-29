@@ -18,7 +18,7 @@ import { completeFirstPlan } from '../_shared/completeFirstPlan.ts';
 import { preparedAiInputEnabled, readPreparedInput, readPreparedInputByIdentity, preparedRecoveryStatus, prepareAiInput, dispatchPreparedInput } from '../_shared/preparedAiInput.ts';
 import { serviceExecutionInstruction } from '../_shared/serviceExecutionInstruction.mjs';
 import { createResearchDeadline } from '../_shared/researchDeadline.ts';
-import { readWorkerServiceModeContext, workerServiceModeSchema, workerServiceModeInstruction, workerFinishModeChanges } from '../_shared/workerServiceModeContext.mjs';
+import { readWorkerServiceModeContext, workerServiceModeSchema, workerServiceModeInstruction, workerFinishModeChanges, workerProviderCapacitySchema, workerProviderCapacityInstruction, readWorkerProviderCapacityContext, bindWorkerProviderCapacityProposals } from '../_shared/workerServiceModeContext.mjs';
 import { guardWorkerAreaOutput } from '../_shared/workerAreaAdmission.mjs';
 import { workerAreaRequestSchema, parseWorkerAreaRequests, resolveWorkerAreas } from '../_shared/workerAreaResolver.mjs';
 import { indexFullCatalog, loadFullCatalogTree, buildWorkerFullTreeTaxonomyProposals, runInBackground, fetchUnconsumedClarificationHint, persistClarificationHint, persistConsumeClarificationHint } from '../_shared/backgroundTaxonomyArchitect.mjs';
@@ -292,6 +292,9 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
     try { serviceModeContext=readWorkerServiceModeContext(context); }
     catch { await fail(); return json(503,{code:'WORKER_AI_NOT_CONFIRMED'}); }
   }
+  const providerCapacityContext=Object.hasOwn(context,'providerCapacityContext')?readWorkerProviderCapacityContext(context):null;
+  if(Object.hasOwn(context,'providerCapacityContext')&&!providerCapacityContext){await fail();return json(503,{code:'WORKER_AI_NOT_CONFIRMED'});}
+  const providerCapacityActive=!!providerCapacityContext&&singlePassActive;
   // Cold recovery uses the database's exact provider body and owned validation
   // context. It does not reload the catalog, rebuild prompts or fetch a cache.
   let body: string;
@@ -315,11 +318,12 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
   // the builder preserves unchanged owned service/category identities.
   const stableSystemParts=[...stableParts,
     ...(needsWorkerTree ? [{text:singlePassTaxonomyInstruction(fullCatalog,'WORKER_CAPABILITY')}] : []),
-    ...modeParts];
+    ...modeParts,...(providerCapacityActive?[{text:workerProviderCapacityInstruction()}]:[])];
   const dynamicWorkerParts = [
     runtimePart,
     ...clarificationPart,
     ...modeContextParts,
+    ...(providerCapacityActive?[{text:'Server-owned provider declaration context: '+JSON.stringify(providerCapacityContext)}]:[]),
   ];
   const augmentedHistory = [
     ...(dynamicWorkerParts.length ? [{
@@ -332,7 +336,8 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
     ...history,
   ];
   const interviewSchema=needsWorkerTree ? withSinglePassTaxonomySchema(workerProviderSchema()) : workerProviderSchema();
-  const responseSchema=serviceModeContext ? workerServiceModeSchema(interviewSchema) : interviewSchema;
+  const modeSchema=serviceModeContext ? workerServiceModeSchema(interviewSchema) : interviewSchema;
+  const responseSchema=providerCapacityActive?workerProviderCapacitySchema(modeSchema):modeSchema;
   if (singlePassActive && serviceModeContext)
     responseSchema.required=[...(responseSchema.required ?? []),'serviceModeChangesJson'];
   // Share the stable WORKER instruction/catalog prefix across sessions. Keep
@@ -425,6 +430,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
       const analyzeOutput = (raw: string) => {
         let output:Record<string,any>;
         let serviceModeChangesJson: unknown;
+        let providerCapacityChangesJson: unknown;
         let taxonomyDecisions: any[] = [];
         let intentDecision: ReturnType<typeof takeConversationIntent>;
         let intentAllowsChanges=false, serviceChangesValid=false;
@@ -436,7 +442,8 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           const guarded=guardInterviewIntentOutput(intentDecision.output,intentDecision,'WORKER',input.text);
           const extracted = needsWorkerTree ? takeSinglePassTaxonomy(guarded) : {output:guarded,decisions:[]};
           taxonomyDecisions = extracted.decisions;
-          const {availabilityChange: _retiredAvailabilityChange,serviceChanges,...parsed} = extracted.output;
+          const {availabilityChange: _retiredAvailabilityChange,serviceChanges,providerCapacityChangesJson:capacityRaw,...parsed} = extracted.output;
+          providerCapacityChangesJson=capacityRaw;
           // Strip all legacy availability proposals, including recovered older provider requests.
           // Never clear existing compatibility data or touch confirmed agreement periods.
           if (object(parsed.patch) && Object.hasOwn(parsed.patch,'availability')) {
@@ -478,7 +485,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
             ?? 'Pregledajte profil pre nego što potvrdite čuvanje ili aktivaciju.'};
           serviceModeChangesJson=workerFinishModeChanges(serviceModeChangesJson,context,input.text);
         }
-        return {output,serviceModeChangesJson,taxonomyDecisions,intentDecision,intentAllowsChanges,serviceChangesValid};
+        return {output,serviceModeChangesJson,providerCapacityChangesJson,taxonomyDecisions,intentDecision,intentAllowsChanges,serviceChangesValid};
       };
 
       try {
@@ -497,7 +504,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           key,body,signal:research!.signal,onText:onProviderText,
           onUsage:value=>{usage.value=value;},
           onUsageDetails:details=>recordGeminiUsage('WORKER',model,'SSE',details),timeoutMs:30000}));
-        const {output: preparedOutput,serviceModeChangesJson,taxonomyDecisions,intentDecision,intentAllowsChanges,serviceChangesValid} = analyzeOutput(raw);
+        const {output: preparedOutput,serviceModeChangesJson,providerCapacityChangesJson,taxonomyDecisions,intentDecision,intentAllowsChanges,serviceChangesValid} = analyzeOutput(raw);
         let output = preparedOutput;
         research!.dispose();
         // The answer is complete. A disconnected phone must not cancel its
@@ -589,7 +596,13 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
         // Requires the paired LOCAL_ONLY SQL candidate's reviewed promotion.
         // An absent RPC/lost ACK never triggers a split write or another model.
         const completionRpc=taxonomyPlan ? 'rpc_complete_worker_ai_turn_with_first_plan_service' : 'rpc_complete_worker_ai_turn_service';
-        const completionArgs={...identity,p_attempt_id:claim.turn.attemptId,p_output:output,
+        let completionOutput=output;
+        if(providerCapacityActive&&providerCapacityContext&&intentAllowsChanges&&serviceChangesValid&&!finishOnly(input.text)&&['ALLOW','CLARIFY'].includes(output.safety)){
+          const capacity=bindWorkerProviderCapacityProposals(providerCapacityChangesJson,context,output.patch.skills??context.candidate.skills,providerCapacityContext);
+          if(!capacity.valid){const {bio:_unconfirmedCapacityBio,...rest}=output.patch;output={...output,patch:rest,safety:'CLARIFY',assistantMessage:'Svojstvo pružaoca nije potpuno razjašnjeno. Nastavimo razgovor o uslugama koje nudite.'};}
+          completionOutput={...output,providerCapacityChanges:capacity.changes};
+        }
+        const completionArgs={...identity,p_attempt_id:claim.turn.attemptId,p_output:completionOutput,
           ...(taxonomyPlan ? {p_taxonomy_plan:taxonomyPlan} : {})};
         const decodeCompletion=(envelope:unknown)=>{
           const turn=taxonomyPlan ? singlePassCompletion(envelope) : object(envelope);

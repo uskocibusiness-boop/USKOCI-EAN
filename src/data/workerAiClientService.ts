@@ -250,8 +250,9 @@ export function decodeWorkerAiReview(raw:unknown,account:string,cid:string):Work
   // Old envelopes remain readable; the server must gate their use at rollout.
   const capacities=capacity&&classification?.classificationState==='READY'
     ?decodeReviewedProviderCapacities(v.reviewedProviderCapacities,profile.skills,classification.classificationCandidates):null;
-  if(capacity&&(v.providerCapacityPolicy!==WORKER_PROVIDER_CAPACITY_POLICY||!capacities
-    ||capacities.some(item=>item.capacity==='UNKNOWN')!==v.missingRequired.includes(WORKER_PROVIDER_CAPACITY_MISSING)))return null;
+  if(capacity&&(v.providerCapacityPolicy!==WORKER_PROVIDER_CAPACITY_POLICY||!classification
+    ||(classification.classificationState==='READY' ? (!capacities||capacities.some(item=>item.capacity==='UNKNOWN')!==v.missingRequired.includes(WORKER_PROVIDER_CAPACITY_MISSING))
+    : (!Array.isArray(v.reviewedProviderCapacities)||v.reviewedProviderCapacities.length!==0||v.canAccept||!v.missingRequired.includes(WORKER_PROVIDER_CAPACITY_MISSING)))))return null;
   // This is an activation refusal in the signed cityless REMOTE review, not a
   // missing location or permission to activate a proposed category on the client.
   if(v.missingRequired.includes('Potvrda usluga za rad na daljinu')
@@ -259,7 +260,7 @@ export function decodeWorkerAiReview(raw:unknown,account:string,cid:string):Work
       ||!classification.reviewedServiceModes.length||classification.reviewedServiceModes.some(mode=>mode.mode!=='REMOTE')))return null;
   return {schemaVersion:'WORKER_PROFILE_V1',reviewId:v.reviewId,conversationId:v.conversationId,accountId:v.accountId,profileId:v.profileId,
     revision:v.revision,profile,activate:v.activate,missingRequired:[...v.missingRequired],canAccept:v.canAccept,expiresAt:v.expiresAt,displayedContentDigest:v.displayedContentDigest,
-    ...classification,...(capacities?{providerCapacityPolicy:WORKER_PROVIDER_CAPACITY_POLICY,reviewedProviderCapacities:capacities}:{}),...(equipment?{equipmentPolicy:'PRESERVE_LEGACY_NO_WRITE_V1' as const}:{}),...(areas?{workAreaPolicy:'SIGNED_WORK_AREAS_V1' as const}:{})};
+    ...classification,...(capacity?{providerCapacityPolicy:WORKER_PROVIDER_CAPACITY_POLICY,reviewedProviderCapacities:capacities??[]}:{}),...(equipment?{equipmentPolicy:'PRESERVE_LEGACY_NO_WRITE_V1' as const}:{}),...(areas?{workAreaPolicy:'SIGNED_WORK_AREAS_V1' as const}:{})};
 }
 function decodeWorkerAiSaved(raw:unknown,review:WorkerAiReview):WorkerAiSaved|null {
   const v=record(raw);

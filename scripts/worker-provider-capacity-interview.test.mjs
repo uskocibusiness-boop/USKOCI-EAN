@@ -1,0 +1,11 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readWorkerProviderCapacityContext,bindWorkerProviderCapacityProposals} from '../supabase/functions/_shared/workerServiceModeContext.mjs';
+const categoryId='00000000-0000-4000-8000-000000000001';
+const ctx=(body='Krečenje privatno.')=>({revision:3,candidate:{skills:['Krečenje']},messages:[{role:'USER',body}],providerCapacityContext:{schemaVersion:'WORKER_PROVIDER_CAPACITY_CONTEXT_V1',revision:3,services:[{service:'Krečenje',categoryId,capacity:'UNKNOWN',previousRevision:4}]}});
+const raw=(service='Krečenje',evidence='Krečenje privatno.')=>JSON.stringify([{service,capacity:'PRIVATE',evidence}]);
+test('owned draft has exact candidate identity and revision',()=>{const c=ctx();assert.deepEqual(readWorkerProviderCapacityContext(c),c.providerCapacityContext);c.providerCapacityContext.revision=2;assert.equal(readWorkerProviderCapacityContext(c),null);});
+test('new proposal carries frozen prior revision, not model ID',()=>{const c=ctx();const r=bindWorkerProviderCapacityProposals(raw(),c,c.candidate.skills,readWorkerProviderCapacityContext(c));assert.deepEqual(r,{valid:true,changes:[{service:'Krečenje',capacity:'PRIVATE',evidence:'Krečenje privatno.',categoryId,previousRevision:4}]});});
+test('newly offered service uses no invented canonical ID',()=>{const c=ctx('Časove nudim privatno.');const r=bindWorkerProviderCapacityProposals(raw('Časovi','Časove nudim privatno.'),c,['Krečenje','Časovi'],readWorkerProviderCapacityContext(c));assert.deepEqual(r.changes[0],{service:'Časovi',capacity:'PRIVATE',evidence:'Časove nudim privatno.',categoryId:null,previousRevision:0});});
+test('old quotes do not resurrect a removed or reoffered declaration',()=>{const c=ctx('Dodajem krečenje.');c.messages.unshift({role:'USER',body:'Krečenje privatno.'});const r=bindWorkerProviderCapacityProposals(raw(),c,c.candidate.skills,readWorkerProviderCapacityContext(c));assert.deepEqual(r,{valid:false,changes:[]});});
+test('a no-op reply preserves the owned draft without new proposal',()=>{const c=ctx('U redu.');assert.deepEqual(bindWorkerProviderCapacityProposals('[]',c,c.candidate.skills,readWorkerProviderCapacityContext(c)),{valid:true,changes:[]});});

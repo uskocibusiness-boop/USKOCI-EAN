@@ -382,7 +382,7 @@ export function workerProviderCapacityInstruction() {
   return 'Per-service provider capacity (user declaration, not verified registration): PRIVATE means the user offers this service outside their business or professional activity; BUSINESS means the user offers it in the course of business or professional activity (trader). UNKNOWN is unresolved, never a declaration. '
     + 'Understand the conversation in either Serbian script and ask naturally only for missing or ambiguous facts. An explicit statement can cover multiple services if its scope is clear; do not ask again for services already answered. Never infer capacity from the kind of work, price, experience, frequency, company name, tools, or execution mode. '
     + 'Use the owned saved and draft context; preserve unmentioned declarations. For a new or replaced service, obtain its own explicit declaration; an earlier group answer does not cover later additions. If the user corrects an existing declaration, the latest clear statement wins. Do not claim an APR or identity check. '
-    + 'Return providerCapacityChangesJson as a STRING JSON array of {service,capacity,evidence}, or "[]" if none. service exactly matches an effective offered skill; capacity is PRIVATE or BUSINESS; evidence is a verbatim USER quote establishing the declaration, in its original script. Multiple clearly covered services may cite the same quote. No fabricated quotes or declarations. '
+    + 'Return providerCapacityChangesJson as a STRING JSON array of {service,capacity,evidence}, or "[]" if none. service exactly matches an effective offered skill; capacity is PRIVATE or BUSINESS; evidence is a verbatim quote from the CURRENT USER message establishing the declaration, in its original script. For a short reply use the immediately preceding scoped question to understand it. Older admitted declarations are already in the owned draft context. Multiple clearly covered services may cite the same quote. No fabricated quotes or declarations. '
     + 'Never put capacity into bio, taxonomy name, or execution mode; never invent a category ID. If a declaration is missing, ask one useful question instead of claiming readiness. This is a draft; only the existing signed review and explicit Save can confirm it. No automatic activation.';
 }
 
@@ -420,4 +420,32 @@ export function inspectWorkerProviderCapacityChanges(raw, context, effectiveSkil
     changes.set(service,{service,capacity:row.capacity,evidence:row.evidence});
   }
   return {changes:[...changes.values()],invalidServices:[...invalid],valid:!malformed&&!invalid.size};
+}
+
+// The field is issued only by the paired server source. Old prepared turns
+// continue with their frozen legacy shape; no independent client-side rollout.
+export function readWorkerProviderCapacityContext(context) {
+  const raw=context?.providerCapacityContext;
+  if(!raw||raw.schemaVersion!=='WORKER_PROVIDER_CAPACITY_CONTEXT_V1'||raw.revision!==context.revision||
+     !Array.isArray(raw.services)||raw.services.length>12||!Array.isArray(context.candidate?.skills)||
+     raw.services.length!==context.candidate.skills.length)return null;
+  const seen=new Set();
+  for(const row of raw.services){
+    if(!row||typeof row.service!=='string'||!context.candidate.skills.includes(row.service)||seen.has(row.service)||
+      !['PRIVATE','BUSINESS','UNKNOWN'].includes(row.capacity)||(row.categoryId!==null&&!uuid(row.categoryId))||
+      !Number.isSafeInteger(row.previousRevision)||row.previousRevision<0||row.previousRevision>2147483647)return null;
+    seen.add(row.service);
+  }
+  return raw;
+}
+export function bindWorkerProviderCapacityProposals(raw, context, effectiveSkills, owned) {
+  const result=inspectWorkerProviderCapacityChanges(raw,context,effectiveSkills,owned.services);
+  // Only current USER evidence can create/change a declaration. Earlier
+  // accepted proposals already live in the owned draft, never in a new quote.
+  const current=context.messages.at(-1);
+  const changes=result.changes.filter(item=>current?.role==='USER'&&current.body.includes(item.evidence)).map(item=>{
+    const baseline=owned.services.find(x=>x.service===item.service);
+    return {...item,categoryId:baseline?.categoryId??null,previousRevision:baseline?.previousRevision??0};
+  });
+  return {changes,valid:result.valid&&changes.length===result.changes.length};
 }
