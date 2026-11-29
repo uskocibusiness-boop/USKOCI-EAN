@@ -1,0 +1,89 @@
+{
+  "project": "leqcwgzvjsxugfgzdmth",
+  "classification": "APPLIED_EXACT_LEDGER_BYTES",
+  "source_head": "7267d6bfec695147873ca63a8ecfc7085378c93e",
+  "production_ready": false,
+  "rollback_preimages": "not yet independently reconstructed",
+  "entries": [
+    {
+      "file": "20261129140443_ai_verified_account_admission.sql",
+      "source_md5": "7c6ca331c2879bcdf7499a80189fb63d",
+      "source_sha256": "7789c70288ad60d922cd1d1a4eeb61a249c8d15ca3db65ec4eca835c76577c9e",
+      "source_bytes": 7715,
+      "recorded_statement_md5": "7c6ca331c2879bcdf7499a80189fb63d",
+      "recorded_statement_sha256": "7789c70288ad60d922cd1d1a4eeb61a249c8d15ca3db65ec4eca835c76577c9e",
+      "recorded_statement_count": 1,
+      "exact": true
+    },
+    {
+      "file": "20261129141158_agreement_personal_period_privacy_coverage.sql",
+      "source_md5": "20e03586179b8a05cfbf7222f8b416fe",
+      "source_sha256": "3081a502e7f8357012e7aa38f3296379398eed6c53d8361fa7e1608542350fd1",
+      "source_bytes": 68060,
+      "recorded_statement_md5": "20e03586179b8a05cfbf7222f8b416fe",
+      "recorded_statement_sha256": "3081a502e7f8357012e7aa38f3296379398eed6c53d8361fa7e1608542350fd1",
+      "recorded_statement_count": 1,
+      "exact": true
+    },
+    {
+      "file": "20261129142702_classification_hint_privacy_coverage.sql",
+      "source_md5": "561216ae14484acc01ed828670498aae",
+      "source_sha256": "3a01756080ecf9f86afd5be7be082328ecb508238e6c8be760eab9bfcc148315",
+      "source_bytes": 73357,
+      "recorded_statement_md5": "561216ae14484acc01ed828670498aae",
+      "recorded_statement_sha256": "3a01756080ecf9f86afd5be7be082328ecb508238e6c8be760eab9bfcc148315",
+      "recorded_statement_count": 1,
+      "exact": true
+    },
+    {
+      "file": "20261129143513_pre_evaluation_decline_privacy_coverage.sql",
+      "source_md5": "7547296956face9ae23622d5b4a0559d",
+      "source_sha256": "2104151ad05a6bc9efda6978750f02263569777539c7806a8093e90d79843822",
+      "source_bytes": 78672,
+      "recorded_statement_md5": "7547296956face9ae23622d5b4a0559d",
+      "recorded_statement_sha256": "2104151ad05a6bc9efda6978750f02263569777539c7806a8093e90d79843822",
+      "recorded_statement_count": 1,
+      "exact": true
+    },
+    {
+      "file": "20261129143757_location_preimage_retention_cursor_privacy.sql",
+      "source_md5": "3699e1696f951b3159eb885cb0afcfb6",
+      "source_sha256": "c23fb09724b25d3f566bd02914c3fdcb50e407a2e906107e93393c269e35cc48",
+      "source_bytes": 75655,
+      "recorded_statement_md5": "3699e1696f951b3159eb885cb0afcfb6",
+      "recorded_statement_sha256": "c23fb09724b25d3f566bd02914c3fdcb50e407a2e906107e93393c269e35cc48",
+      "recorded_statement_count": 1,
+      "exact": true
+    },
+    {
+      "file": "20261129144231_classification_hint_hold_safe_expiry.sql",
+      "source_md5": "1700e74cc478e21f714e5a015c0306de",
+      "source_sha256": "5037e540ae2f27104e438830da97729fd320b9ecbe826415ae282ce1e963f127",
+      "source_bytes": 3869,
+      "recorded_statement_md5": "1700e74cc478e21f714e5a015c0306de",
+      "recorded_statement_sha256": "5037e540ae2f27104e438830da97729fd320b9ecbe826415ae282ce1e963f127",
+      "recorded_statement_count": 1,
+      "exact": true
+    },
+    {
+      "file": "20261129144314_classification_hint_insert_clock.sql",
+      "source_md5": "f9713c1de44e3633ba2d2fd9d95ee1ae",
+      "source_sha256": "4c7a574ac29a799e888bfbcf8d98d6dffe3cdef1104523bc74950f290b863c91",
+      "source_bytes": 3896,
+      "recorded_statement_md5": "f9713c1de44e3633ba2d2fd9d95ee1ae",
+      "recorded_statement_sha256": "4c7a574ac29a799e888bfbcf8d98d6dffe3cdef1104523bc74950f290b863c91",
+      "recorded_statement_count": 1,
+      "exact": true
+    },
+    {
+      "file": "20261129144451_privacy_digest_dependency_coverage.sql",
+      "source_md5": "a47e518997525ea8df40b46727cf60ad",
+      "source_sha256": "9fbd32933e6c28e566c7aafcee6d455e44d9ebacd34d948df8cf843b253e53f0",
+      "source_bytes": 13017,
+      "recorded_statement_md5": "a47e518997525ea8df40b46727cf60ad",
+      "recorded_statement_sha256": "9fbd32933e6c28e566c7aafcee6d455e44d9ebacd34d948df8cf843b253e53f0",
+      "recorded_statement_count": 1,
+      "exact": true
+    }
+  ]
+}

@@ -1125,5 +1125,23 @@ class Forward20261121ProvenanceTests(unittest.TestCase):
 
 
 
+
+class November29ExactLedgerTests(unittest.TestCase):
+    def test_exact_eight_migrations_and_reject_manifest_tampering(self):
+        from check_migration_integrity import check_forward_20261129, FORWARD_20261129
+        manifest = {row[0]: row[1] for row in FORWARD_20261129}
+        predecessor = "20261128183114_dispatch_wait_for_confirmed_taxonomy.sql"
+        self.assertEqual(len(check_forward_20261129(manifest, predecessor)), 8)
+        manifest[FORWARD_20261129[0][0]] = "0" * 32
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            check_forward_20261129(manifest, predecessor)
+
+    def test_november29_reject_out_of_order(self):
+        from check_migration_integrity import check_forward_20261129, FORWARD_20261129
+        manifest = {row[0]: row[1] for row in FORWARD_20261129}
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            check_forward_20261129(manifest, FORWARD_20261129[0][0])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -25,7 +25,7 @@ concurrency:
 
 jobs:
   qa-apk:
-    if: github.ref == 'refs/heads/work/uskoci-cist-proizvod-20261104'
+    if: github.ref == 'refs/heads/work/uskoci-cist-proizvod-20261104' || (github.ref == 'refs/heads/work/uskoci-integration-20261129' && github.event_name == 'workflow_dispatch' && inputs.target == 'isolated-qa')
     runs-on: ubuntu-latest
     outputs:
       ux_tests: ${{ steps.source_checks.outputs.ux_tests }}
