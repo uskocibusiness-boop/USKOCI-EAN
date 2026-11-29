@@ -9,10 +9,10 @@ BEGIN
  PERFORM set_config('request.jwt.claim.sub',a::text,true);PERFORM set_config('request.jwt.claim.role','authenticated',true);
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',a,'role','authenticated','session_id',sa)::text,true);
  v:=public.rpc_get_my_provider_capacity_v1();
- IF v->>'capacity' IS DISTINCT FROM 'UNKNOWN' OR v->>'revision' IS DISTINCT FROM '0' THEN RAISE EXCEPTION 'DEFAULT_NOT_UNKNOWN';END IF;
+ IF v->>'accountId' IS DISTINCT FROM a::text OR v->>'capacity' IS DISTINCT FROM 'UNKNOWN' OR v->>'revision' IS DISTINCT FROM '0' THEN RAISE EXCEPTION 'DEFAULT_NOT_UNKNOWN';END IF;
  v:=public.rpc_declare_my_provider_capacity_v1('PRIVATE',0,k);
  x:=public.rpc_declare_my_provider_capacity_v1('PRIVATE',0,k);
- IF v IS DISTINCT FROM x OR v->>'revision' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'REPLAY_FAILED';END IF;
+ IF v->>'accountId' IS DISTINCT FROM a::text OR v IS DISTINCT FROM x OR v->>'revision' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'REPLAY_FAILED';END IF;
  BEGIN PERFORM public.rpc_declare_my_provider_capacity_v1('BUSINESS',0,k);RAISE EXCEPTION 'KEY_REUSE';EXCEPTION WHEN invalid_parameter_value THEN IF SQLERRM<>'IDEMPOTENCY_KEY_REUSED' THEN RAISE;END IF;END;
  BEGIN PERFORM public.rpc_declare_my_provider_capacity_v1('BUSINESS',0,gen_random_uuid());RAISE EXCEPTION 'STALE_BYPASS';EXCEPTION WHEN SQLSTATE 'PT409' THEN IF SQLERRM<>'PROVIDER_CAPACITY_STALE' THEN RAISE;END IF;END;
  v:=public.rpc_declare_my_provider_capacity_v1('BUSINESS',1,gen_random_uuid());
