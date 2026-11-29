@@ -2,6 +2,14 @@
 
 Read-only evidence, not legal approval or activation. Project leqcwgzvjsxugfgzdmth.
 
+## Live recheck 29.11.2026 18:04 UTC — supersedes the personal-period gap below
+
+The prior 73-dataset inventory and personal-period absence below are historical findings, **not current DEV state**. Read-only queries on the same project returned 81 datasets. `ownAgreementPersonalPeriods` was already in `private.data_export_dataset_catalog()` and `private.data_export_snapshot()`; `private.agreement_personal_periods` was in the `PROFILE_DATA` closure catalog and redaction relations, with account-only scope. The redaction patch returned DELETE for the target account and NULL for a different account. A `closure_agreement_personal_period_write` trigger called `private.closure_guard_owned_write`, and both CLEAR and GET RPCs called `private.closure_assert_open`. The eight hashes and 73→74 rewrite proposed in the short-lived local SQL candidate matched **0/8** live functions and were withdrawn without DEV execution. The 391-entry ledger and missing checked-in coverage were a snapshot before the integration branch's `20261129141158_agreement_personal_period_privacy_coverage.sql`; they no longer describe current source or DEV. This recheck proved definitions and synthetic patch outputs, **not** a complete two-account closure/export execution or readiness of policy bindings.
+
+## Integration readback 29.11.2026 — supersedes the 391-entry snapshot
+
+Read-only DEV SQL returned **404** migrations, latest version `20261129160424`, and **81** export datasets. The integration branch includes all 13 newer migration files, including personal-period coverage, and its manifest has **264** entries. Source records projection `OWN_ACCOUNT_V5_18`; live projection version, closure rule count and privacy readiness have not been re-executed in this merge check. Do not infer activated retention/legal policies or end-to-end account erasure from migration presence.
+
 ## Verified findings
 - Zero active legal documents, active retention policy sets/rules and active processor map sets.
 - retention_ai_source_ready, retention_execution_binding, closure_binding_v5, closure_erasure_binding_v5, data_export_policy_binding all not ready.
@@ -18,7 +26,7 @@ Migration 20261128183009_r09_withdrawn_final.sql replaces private.push_suppressi
 ## Status UI
 Existing app_profiles.account_type has INDIVIDUAL/TEAM/COMPANY enum and defaults INDIVIDUAL; 28 DEV profiles currently INDIVIDUAL. This is not a legally meaningful private/trader declaration and must not be silently treated as such. Design a distinct, explicit versioned declaration with UNKNOWN for unconfirmed profiles, snapshot per binding event, business details access rules, privacy/export/closure coverage.
 ## Next implementation order
-1. Add coverage of personal periods with tests in existing closure and export architecture, no parallel engine; audit new schema and function changes against admitted inventory.
+1. Reconcile the already present live personal-period coverage with canonical migration source, then run a two-account closure/export execution test; audit new schema and function changes against admitted inventory. Do not apply the withdrawn duplicate candidate.
 2. Reconcile catalog/pinned functions after review, then test fail-closed and valid paths on synthetic accounts. Do not simply replace hashes or remove predicates.
 3. Resolve undecided retention durations and map approved rules to actual execution adapters; start dry-run. Ordinary retention != account erasure. No broad DELETE.
 4. Review exact export fields, nested JSON, third-party rights and media bytes; document exclusions individually; implement and test delivery cleanup. Review actual privacy documents and processors before publishing bindings.

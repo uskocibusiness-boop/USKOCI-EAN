@@ -69,12 +69,12 @@ function OwnedLegal() {
   const shown = state.busy ? working : null;
   // A grey action says why, in the foot's own line above it: while the documents are being read again nothing can be accepted.
   const reading = state.loading ? 'Učitavamo dokumente…' : null;
-  const action = state.pending ? <SettingsAction label={shown === 'accept' ? 'Prihvatite pregledane dokumente' : shown === 'read' ? 'Proverite da li je prihvaćeno'
-    : shown === 'replay' ? 'Ponovite prethodno prihvatanje' : state.pending === 'READ_REQUIRED' ? 'Proverite da li je prihvaćeno' : 'Ponovite prethodno prihvatanje'}
+  const action = state.pending ? <SettingsAction label={shown === 'accept' ? 'Prihvatite Uslove korišćenja' : shown === 'read' ? 'Proverite da li je prihvatanje Uslova zabeleženo'
+    : shown === 'replay' ? 'Ponovite prihvatanje Uslova' : state.pending === 'READ_REQUIRED' ? 'Proverite prihvatanje Uslova' : 'Ponovite prihvatanje Uslova'}
     loading={state.busy} disabled={state.busy || state.loading}
     onPress={() => { if (!current()) return; if (state.pending === 'READ_REQUIRED') press('read', () => controller.readOutcome());
       else press('replay', () => controller.accept(state.bundle)); }} />
-    : documents && !confirmed ? <SettingsAction label="Prihvatite pregledane dokumente" loading={state.busy} disabled={state.busy || state.loading}
+    : documents && !confirmed ? <SettingsAction label="Prihvatite Uslove korišćenja" loading={state.busy} disabled={state.busy || state.loading}
       onPress={() => { if (current()) press('accept', () => controller.accept(state.bundle)); }} /> : null;
   return <LegalReviewView state={state} onBack={back} action={action} actionReason={action ? reading : null} linkError={linkError}
     onOpen={(doc: LegalDocument) => { void openUrl(doc.url); }} onOpenUrl={url => { void openUrl(url); }}

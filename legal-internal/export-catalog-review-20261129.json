@@ -5,7 +5,7 @@
   "artifact_lifetime_seconds_proposed": 604800,
   "snapshot_lifetime_seconds_proposed": 604800,
   "download_lifetime_seconds_proposed": 900,
-  "notes": "DRAFT ONLY. New owner-scoped projections and DEV proofs. Existing decisions require field-by-field approval. Historical location points are limited to owner-confirmed records; raw topology/binding and third-party data require separate review. Cursor data is operational; global cursor is never exported. No policy activation.",
+  "notes": "DRAFT ONLY. Earlier 73-dataset inventory was superseded by the DEV read-only recheck at 2026-11-29 18:04 UTC; the live catalog then had 81 datasets and ownAgreementPersonalPeriods coverage. New owner-scoped projections require field-by-field and ownership review. Historical location points are limited to owner-confirmed records; raw topology/binding and third-party data require separate review. Cursor data is operational; global cursor is never exported. No personal rows queried. No policy activation; do not pass this document to the publishing RPC.",
   "datasets": [
     {
       "key": "account",

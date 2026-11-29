@@ -227,6 +227,7 @@ async function workerActivationRoute(profilePatch={},modeView={kind:'confirmed',
   'src/ui/profile/useAccountName.ts':{useAccountName:()=>({state:'ready',name:'Milan',profileId:null})},
   'src/lib/idempotencija.ts':{noviUuidZahtevId:()=> '00000000-0000-4000-8000-000000000123'},
   'src/data/aiCorrectionIntent.ts':{rememberAiCorrection:()=>null},
+  'src/data/providerCapacityClientService.ts':{providerCapacityPreviewBuilt:()=>false},
  });
  h.native.AppState={currentState:'active',addEventListener:(_,fn)=>{listeners.add(fn);return{remove:()=>listeners.delete(fn)};}};
  h.native.BackHandler={addEventListener:()=>({remove:()=>{}})};
