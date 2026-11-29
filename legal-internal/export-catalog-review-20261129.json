@@ -5,7 +5,7 @@
   "artifact_lifetime_seconds_proposed": 604800,
   "snapshot_lifetime_seconds_proposed": 604800,
   "download_lifetime_seconds_proposed": 900,
-  "notes": "No personal rows queried. All dataset decisions pending per-field and ownership review. Do not pass this document to policy publishing RPC; current personal periods coverage missing.",
+  "notes": "Historical 73-dataset draft, superseded by read-only DEV recheck at 2026-11-29 18:04 UTC: live catalog has 81 datasets and ownAgreementPersonalPeriods coverage. No personal rows queried. All dataset decisions pending per-field and ownership review. Do not pass this document to policy publishing RPC.",
   "datasets": [
     {
       "key": "account",
