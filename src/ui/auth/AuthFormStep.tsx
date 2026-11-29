@@ -42,7 +42,7 @@ export type AuthFormStepProps = {
   failureAction: { label: string; onPress: () => void; note?: string } | null;
   /** The green confirmation ("we sent it again"). */
   notice: string | null;
-  signupReturn?: SignupReturnKind | null;
+  signupReturn?: SignupReturnKind | 'AUTO_LOGIN_FAILED' | null;
   onResendConfirmation?: () => void;
   /** The server wants the email confirmed before the first sign-in; said under the form that makes an account. */
   confirmEmail: boolean;
@@ -80,11 +80,14 @@ export function AuthFormStep(p: AuthFormStepProps) {
     </View> : null}
     {p.notice ? <RevealWhenShown key={p.notice} testID="auth-notice"><AuthNote tone="ok">{p.notice}</AuthNote></RevealWhenShown> : null}
     {p.signupReturn ? <View style={s.group} accessibilityLiveRegion="polite" testID="signup-return">
-      <AuthNote>{p.signupReturn === 'RETURNED' ? 'Nastavite prijavu svojom email adresom i lozinkom.'
+      <AuthNote>{p.signupReturn === 'RETURNED' ? 'Potvrđujemo nalog i otvaramo aplikaciju…'
+        : p.signupReturn === 'AUTO_LOGIN_FAILED'
+          ? 'Automatska prijava nije uspela. Možete se prijaviti email adresom i lozinkom.'
         : p.signupReturn === 'LINK_UNAVAILABLE'
           ? 'Ovaj link više nije važeći. Ako je email već potvrđen, prijavite se. U suprotnom zatražite novu potvrdu.'
           : 'Ovaj link ne možemo da upotrebimo. Prijavite se ili zatražite novu potvrdu emaila.'}</AuthNote>
-      {p.signupReturn !== 'RETURNED' && p.onResendConfirmation ? <LinkAction title="Pošaljite novu potvrdu" disabled={p.busy} onPress={p.onResendConfirmation} /> : null}
+      {(p.signupReturn === 'LINK_UNAVAILABLE' || p.signupReturn === 'INVALID_LINK') && p.onResendConfirmation
+        ? <LinkAction title="Pošaljite novu potvrdu" disabled={p.busy} onPress={p.onResendConfirmation} /> : null}
     </View> : null}
 
     {p.emailOpen ? <View style={s.fields}>

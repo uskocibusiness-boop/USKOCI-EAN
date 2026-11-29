@@ -28,6 +28,7 @@ import { entryIntentClientService } from '../data/entryIntentClientService';
 import { potvrdiRazlogOdjave, sesijaSada, useSesija } from '../store/sesija';
 import { useEntrySplashReady } from '../hooks/useEntrySplashReady';
 import { signupConfirmationIntent } from '../store/signupConfirmationIntent';
+import { completeSignupConfirmation } from '../data/signupConfirmationClientService';
 import type { SignupReturnKind } from '../data/signupConfirmationReturn';
 
 type Rezim = 'LOGIN' | 'SIGNUP';
@@ -73,7 +74,9 @@ export default function AuthScreen() {
   const [confirmationRequired, setConfirmationRequired] = useState(true);
 
   const commands = useAuthFormCommand();
-  const radi = commands.busy;
+  const [confirmingSignup, setConfirmingSignup] = useState(false);
+  const confirmingId = useRef<number | null>(null);
+  const radi = commands.busy || confirmingSignup;
   // Gated on `otvoren` alone, this 10-second read only started once the sheet had finished opening,
   // after the 760ms doorway and after up to 5s of writing the chosen intent — so the worst case
   // between the tap and a field you could type in was about sixteen seconds of spinner. It now
@@ -96,9 +99,9 @@ export default function AuthScreen() {
   const [fieldErrors, setFieldErrors] = useState<AuthFieldErrors>({});
   const [failureNext, setFailureNext] = useState<FailureNext>(null);
   const returnedSignup = useSyncExternalStore(signupConfirmationIntent.subscribe, signupConfirmationIntent.snapshot, signupConfirmationIntent.serverSnapshot);
-  const [signupReturn, setSignupReturn] = useState<{ kind: SignupReturnKind; accountRevision: number } | null>(null);
+  const [signupReturn, setSignupReturn] = useState<{ kind: SignupReturnKind | 'AUTO_LOGIN_FAILED'; accountRevision: number } | null>(null);
   const clearFeedback = () => { setGreska(null); setPoruka(null); setFieldErrors({}); setFailureNext(null); };
-  const signOutReason = useSesija().signOutReason;
+  const { signOutReason, isLoaded: authLoaded } = useSesija();
   // Owner decision 2026-10-07: a restricted account is its own screen, not a line of red text under the form. Nobody is signed
   // in then, so there is no private support to open; "Obrati se podršci" is drawn only when the owner has given a public address.
   const supportUrl = publicSupportMailto();
@@ -109,7 +112,7 @@ export default function AuthScreen() {
 
   // Every callback is an event, including a second link to the same form. It never starts an Auth command.
   useEffect(() => {
-    if (!returnedSignup) return;
+    if (!returnedSignup || !authLoaded) return;
     const owner = sesijaSada();
     // Native intent publishes before Router brings a covered Auth screen back into focus.
     if (!owner.user && !entryScope.current.focused) return;
@@ -120,13 +123,31 @@ export default function AuthScreen() {
         setSignupReturn({ kind: returnedSignup.kind, accountRevision: owner.accountRevision });
         scroller.current?.scrollTo?.({ y: 0, animated: false });
       });
-      // An existing sign-in/signup/resend owns its result. Do not queue a later form reset over it.
-      if (!applied) setSignupReturn(null);
+      if (!applied) return; // An in-flight Auth command retains ownership; retry after it settles.
+      if (returnedSignup.kind === 'RETURNED') {
+        const tokens = signupConfirmationIntent.takeTokens(returnedSignup.id);
+        if (tokens) {
+          const id = returnedSignup.id;
+          const focusRevision = entryScope.current.revision;
+          confirmingId.current = id;
+          setConfirmingSignup(true);
+          const current = () => confirmingId.current === id && entryScope.current.focused &&
+            entryScope.current.revision === focusRevision;
+          void completeSignupConfirmation(tokens, current).catch(() => {
+            if (current() && !sesijaSada().user) setSignupReturn({ kind: 'AUTO_LOGIN_FAILED', accountRevision: owner.accountRevision });
+          }).finally(() => {
+            if (confirmingId.current === id) {
+              confirmingId.current = null;
+              setConfirmingSignup(false);
+            }
+          });
+        } else setSignupReturn({ kind: 'INVALID_LINK', accountRevision: owner.accountRevision });
+      }
     }
     signupConfirmationIntent.clear(returnedSignup.id);
     // Focus may arrive after the callback. Keystrokes and command completion must not replay it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [returnedSignup?.id, entryFocusRevision]);
+  }, [returnedSignup?.id, entryFocusRevision, authLoaded, commands.busy]);
 
   // A session the provider ended because the account is restricted shows that screen, once.
   useEffect(() => {
@@ -170,7 +191,7 @@ export default function AuthScreen() {
   useEffect(() => {
     if (!otvoren) return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      retreat();
+      if (!confirmingId.current) retreat();
       return true;
     });
     return () => subscription.remove();
@@ -231,6 +252,7 @@ export default function AuthScreen() {
   }
 
   async function emailAkcija() {
+    if (confirmingId.current) return;
     const ready = offered();
     if (!(rezim === 'SIGNUP' ? ready.emailSignup : ready.emailPassword)) return;
     // What is missing or wrong is said under the field it is about, before anything is sent; the first such field takes the focus.
