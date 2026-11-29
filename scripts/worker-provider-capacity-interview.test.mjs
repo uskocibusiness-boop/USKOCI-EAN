@@ -45,3 +45,17 @@ test('source Save binds the existing reviewed plan before returning the receipt'
  assert.match(save,/WORKER_BINDING_NOT_COMMITTED/);
  assert.match(candidateSql,/REVOKE ALL ON FUNCTION private.worker_bind_confirmed_review_v1\(uuid,uuid,uuid,uuid\) FROM PUBLIC,anon,authenticated,service_role/);
 });
+
+test('source wrapper has a valid named dollar quote and Save checks persisted declarations',()=>{
+ assert.match(candidateSql,/AS \$worker_bind_wrapper\$[\s\S]*?END \$worker_bind_wrapper\$;/);
+ assert.doesNotMatch(candidateSql,/AS \$\s*\n|END \$;/);
+ const save=candidateSql.split('CREATE OR REPLACE FUNCTION public.rpc_save_worker_ai_review(')[1];
+ assert.ok(save.indexOf('WORKER_CAPACITY_BINDING_NOT_COMMITTED')>save.indexOf('v_binding:=private.worker_bind_confirmed_review_v1'));
+ assert.match(save,/private.provider_service_capacity_snapshot_v1\(auth.uid\(\),b.category_id::uuid\)/);
+});
+test('direct authenticated worker profile writes cannot bypass signed Save',()=>{
+ assert.match(candidateSql,/AS RESTRICTIVE FOR INSERT TO authenticated WITH CHECK \(kind <> 'WORKER'\)/);
+ assert.match(candidateSql,/AS RESTRICTIVE FOR UPDATE TO authenticated USING \(kind <> 'WORKER'\) WITH CHECK \(kind <> 'WORKER'\)/);
+ for(const signature of ['rpc_save_worker_location(text,jsonb,boolean)','rpc_save_worker_capacity(text,jsonb)','rpc_save_worker_availability(text,jsonb)','rpc_prepare_worker_ai_review_taxonomy_confirmed(uuid,integer,boolean,jsonb)'])
+ assert.ok(candidateSql.includes('REVOKE EXECUTE ON FUNCTION public.'+signature+' FROM PUBLIC,anon,authenticated;'));
+});

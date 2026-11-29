@@ -12,6 +12,9 @@ DO $preflight$ BEGIN
  IF (SELECT md5(prosrc) FROM pg_proc WHERE oid=to_regprocedure('public.rpc_complete_worker_profile(uuid)')) IS DISTINCT FROM '972b73c283ec7036257ac301ff04597a' THEN RAISE EXCEPTION 'WORKER_CAPACITY_PREIMAGE_DRIFT: legacy activation'; END IF;
  IF (SELECT md5(prosrc) FROM pg_proc WHERE oid=to_regprocedure('public.rpc_declare_my_service_capacity_v1(uuid,text,integer,uuid)')) IS DISTINCT FROM '65e290cfd0eb50c777c42191797276c1' THEN RAISE EXCEPTION 'WORKER_CAPACITY_PREIMAGE_DRIFT: direct service capacity'; END IF;
  IF (SELECT md5(prosrc) FROM pg_proc WHERE oid=to_regprocedure('public.rpc_declare_my_provider_capacity_v1(text,integer,uuid)')) IS DISTINCT FROM '07bc3e1afd6359e38c74219e82ca124f' THEN RAISE EXCEPTION 'WORKER_CAPACITY_PREIMAGE_DRIFT: direct global capacity'; END IF;
+ IF (SELECT md5(prosrc) FROM pg_proc WHERE oid=to_regprocedure('public.rpc_save_worker_location(text,jsonb,boolean)')) IS DISTINCT FROM 'fce3b8b96bbf2e0f35bd4dc9f5c8d6dc' THEN RAISE EXCEPTION 'WORKER_CAPACITY_PREIMAGE_DRIFT: direct location'; END IF;
+ IF (SELECT md5(prosrc) FROM pg_proc WHERE oid=to_regprocedure('public.rpc_save_worker_capacity(text,jsonb)')) IS DISTINCT FROM '54736d1ab234507e137066e6553ce334' THEN RAISE EXCEPTION 'WORKER_CAPACITY_PREIMAGE_DRIFT: direct team capacity'; END IF;
+ IF (SELECT md5(prosrc) FROM pg_proc WHERE oid=to_regprocedure('public.rpc_save_worker_availability(text,jsonb)')) IS DISTINCT FROM 'e35340586e6e7ea41f4d8b98a000f36f' THEN RAISE EXCEPTION 'WORKER_CAPACITY_PREIMAGE_DRIFT: direct availability'; END IF;
  IF (SELECT md5(prosrc) FROM pg_proc WHERE oid=to_regprocedure('public.rpc_set_worker_execution_modes(uuid,text[])')) IS DISTINCT FROM 'e4b1896c45aeed5c76ce98eac749fa43' THEN RAISE EXCEPTION 'WORKER_CAPACITY_PREIMAGE_DRIFT: direct modes'; END IF;
  IF (SELECT md5(prosrc) FROM pg_proc WHERE oid=to_regprocedure('public.rpc_taxonomy_commit_reviewed_batch_service(uuid,uuid,text,uuid,jsonb)')) IS DISTINCT FROM '2144b976268327b361b955b267583a48' THEN RAISE EXCEPTION 'WORKER_CAPACITY_PREIMAGE_DRIFT: reviewed batch'; END IF;
  IF (SELECT md5(prosrc) FROM pg_proc WHERE oid=to_regprocedure('public.rpc_taxonomy_bind_reviewed_worker_service(uuid,uuid,uuid,uuid)')) IS DISTINCT FROM '156107382ec4aea5fda5348a6fc86f2d' THEN RAISE EXCEPTION 'WORKER_CAPACITY_PREIMAGE_DRIFT: reviewed binder'; END IF;
@@ -43,11 +46,11 @@ BEGIN
 END $reuse_binder$;
 REVOKE ALL ON FUNCTION private.worker_bind_confirmed_review_v1(uuid,uuid,uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
 CREATE OR REPLACE FUNCTION public.rpc_taxonomy_bind_reviewed_worker_service(p_owner_account_id uuid,p_request_key uuid,p_source_review_id uuid,p_profile_id uuid)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog' AS $
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog' AS $worker_bind_wrapper$
 BEGIN
  IF coalesce(auth.jwt()->>'role','')<>'service_role' THEN RAISE EXCEPTION 'WORKER_BINDER_SERVICE_ROLE_REQUIRED' USING errcode='42501'; END IF;
  RETURN private.worker_bind_confirmed_review_v1(p_owner_account_id,p_request_key,p_source_review_id,p_profile_id);
-END $;
+END $worker_bind_wrapper$;
 REVOKE ALL ON FUNCTION public.rpc_taxonomy_bind_reviewed_worker_service(uuid,uuid,uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.rpc_taxonomy_bind_reviewed_worker_service(uuid,uuid,uuid,uuid) TO service_role;
 ALTER TABLE private.worker_ai_sessions ADD COLUMN provider_capacity_draft jsonb NOT NULL DEFAULT '[]'::jsonb
@@ -705,6 +708,21 @@ begin
  OR v_binding->>'workerProfileId' IS DISTINCT FROM p.id::text
  OR v_binding->'serviceModeCount' IS DISTINCT FROM to_jsonb(jsonb_array_length(r.envelope->'reviewedServiceModes'))
  THEN RAISE EXCEPTION 'WORKER_BINDING_NOT_COMMITTED' USING ERRCODE='PT409'; END IF;
+ -- Do not rely solely on a binding receipt or the presence of a trigger.
+ -- Every exact reviewed service must now have its confirmed declaration.
+ IF EXISTS(
+  SELECT 1 FROM jsonb_array_elements(r.envelope->'reviewedProviderCapacities') d
+  LEFT JOIN LATERAL (
+   SELECT min(i->>'categoryId') AS category_id
+   FROM jsonb_array_elements(v_batch->'items') i
+   WHERE i->>'service'=d->>'service'
+   HAVING count(*) BETWEEN 1 AND 2 AND count(DISTINCT i->>'categoryId')=1
+     AND count(i->>'categoryId')=count(*)
+  ) b ON true
+  WHERE b.category_id IS NULL OR
+    private.provider_service_capacity_snapshot_v1(auth.uid(),b.category_id::uuid)->>'capacity'
+      IS DISTINCT FROM d->>'capacity'
+ ) THEN RAISE EXCEPTION 'WORKER_CAPACITY_BINDING_NOT_COMMITTED' USING ERRCODE='PT409'; END IF;
  -- An existing outbox item can only replay the exact committed binding.
  -- Match requeue occurs after the authoritative mode and capacity writes.
  IF receipt->>'profileStatus'='ACTIVE' THEN PERFORM private.requeue_open_needs_for_worker_v5(auth.uid()); END IF;
@@ -722,5 +740,17 @@ REVOKE EXECUTE ON FUNCTION public.rpc_complete_worker_profile(uuid) FROM PUBLIC,
 REVOKE EXECUTE ON FUNCTION public.rpc_declare_my_service_capacity_v1(uuid,text,integer,uuid) FROM PUBLIC,anon,authenticated,service_role;
 REVOKE EXECUTE ON FUNCTION public.rpc_declare_my_provider_capacity_v1(text,integer,uuid) FROM PUBLIC,anon,authenticated,service_role;
 REVOKE EXECUTE ON FUNCTION public.rpc_set_worker_execution_modes(uuid,text[]) FROM PUBLIC,anon,authenticated,service_role;
+-- Keep the existing owner RLS for requesters. The authenticated API may no
+-- longer create or directly edit WORKER rows. The owned SECURITY DEFINER
+-- signed Save retains its existing validated access; service maintenance is
+-- not granted any new permissions. No matching functions are modified.
+CREATE POLICY worker_signed_save_insert_only_v1 ON public.app_profiles
+ AS RESTRICTIVE FOR INSERT TO authenticated WITH CHECK (kind <> 'WORKER');
+CREATE POLICY worker_signed_save_update_only_v1 ON public.app_profiles
+ AS RESTRICTIVE FOR UPDATE TO authenticated USING (kind <> 'WORKER') WITH CHECK (kind <> 'WORKER');
+REVOKE EXECUTE ON FUNCTION public.rpc_save_worker_location(text,jsonb,boolean) FROM PUBLIC,anon,authenticated;
+REVOKE EXECUTE ON FUNCTION public.rpc_save_worker_capacity(text,jsonb) FROM PUBLIC,anon,authenticated;
+REVOKE EXECUTE ON FUNCTION public.rpc_save_worker_availability(text,jsonb) FROM PUBLIC,anon,authenticated;
+REVOKE EXECUTE ON FUNCTION public.rpc_prepare_worker_ai_review_taxonomy_confirmed(uuid,integer,boolean,jsonb) FROM PUBLIC,anon,authenticated;
 -- Promotion still blocked pending execution proof of atomic rollback, lock order,
 -- inactive/active matching isolation, privacy coverage and client rollout.
