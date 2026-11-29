@@ -4,7 +4,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import type { MojaPrijavaProjekcija } from '../../contracts/projections';
 import type { Ishod, Izvor, PovuciPrijavuKomanda } from '../../data/ports';
 import { applicationSelectionErrors, boundedApplicationSelectionRead } from '../../data/applicationSelectionClientService';
-import { readApplicationCommandState, readExistingApplicationInterval, type ApplicationCommandState } from '../../data/myApplicationsClientService';
+import { readApplicationCommandState, readExistingApplicationInterval, readStaleApplicationCapacity, type StaleApplicationCapacity, type ApplicationCommandState } from '../../data/myApplicationsClientService';
 import { applicationSection } from '../../data/myApplicationsView';
 import { ownApplicationsScope, type OwnApplicationsPageRequest } from '../../data/ownApplicationsPage';
 import { ownApplicationsPagedBuilt } from '../../data/ownApplicationsPagedGate';
@@ -60,6 +60,9 @@ const errors: Readonly<Record<string, string>> = { ...applicationSelectionErrors
   RESPONSE_NOT_AWAITING_REVIEW: 'Prijava je u međuvremenu promenjena. Osvežite listu.',
   RESPONSE_ALREADY_CURRENT: 'Prijava je već ažurirana. Osvežite listu.',
   INVALID_PROPOSED_WINDOW: 'Taj termin nije prihvaćen. Otvorite prijavu i izaberite drugi termin.',
+  APPLICATION_PROVIDER_DECLARATION_REQUIRED: 'Izaberite u kom svojstvu pružate ovu uslugu.',
+  PROVIDER_CAPACITY_STALE: 'Svojstvo pružaoca se promenilo. Ponovo pregledajte prijavu.',
+  APPLICATION_CATEGORY_REQUIRED: 'Kategorija zadatka nije dostupna. Osvežite prijavu.',
   SCOPE_NOTE_TOO_LONG: 'Napomena može imati najviše 1.200 znakova.',
 };
 const unknown = () => ({ ok: false as const, kod: 'APPLICATION_OUTCOME_UNKNOWN', poruka: 'Ne znamo da li je radnja uspela. Osvežite listu pa pokušajte ponovo.' });
@@ -103,7 +106,7 @@ export default function MojePrijave() {
   const session = useMemo(() => ({ focused: false, active: AppState.currentState !== 'background' && AppState.currentState !== 'inactive',
     token: 0, readRevision: 0, reading: false, editRevision: 0, editingLoading: false, tab: 'all' as ApplicationsTab, hardReload: false,
     expanded: null as string | null, draft: null as OfferEdit | null, original: null as OfferEdit | null,
-    draftFor: null as string | null, pending: null as Pending | null, message: null as string | null }),
+    draftFor: null as string | null, capacityReview: null as {forRow: string; facts: StaleApplicationCapacity; chosen?: 'PRIVATE' | 'BUSINESS'} | null, pending: null as Pending | null, message: null as string | null }),
   [izvor, user?.id, accountRevision]);
   const [, render] = useState(0), [resume, setResume] = useState(0);
   // A destination named by a notification takes precedence over a retained filter: the one set that holds every application is "Sve".
@@ -124,12 +127,12 @@ export default function MojePrijave() {
   // question leaves the screen with it instead of waiting there as a button that no longer does anything.
   const clearEdit = useCallback(() => { session.draft = null; session.original = null; session.draftFor = null;
     session.editRevision++; session.message = null; }, [session]);
-  const clearReview = useCallback(() => { session.expanded = null; clearEdit(); session.editingLoading = false;
+  const clearReview = useCallback(() => { session.expanded = null; session.capacityReview=null; clearEdit(); session.editingLoading = false;
     retireConfirmation(); }, [session, clearEdit, retireConfirmation]);
   // A focus/read transition retires old callbacks and open questions, but keeps a loaded edit on this account.
   // Its current row and revision are checked again before the edit can be sent.
   const retireReview = useCallback(() => { if (!session.draft) { session.expanded = null; session.original = null; session.draftFor = null; }
-    session.editRevision++; session.editingLoading = false; session.message = null; retireConfirmation();
+    session.capacityReview=null; session.editRevision++; session.editingLoading = false; session.message = null; retireConfirmation();
   }, [session, retireConfirmation]);
   useFocusEffect(useCallback(() => {
     session.focused = true; session.token++; retireReview(); render(v => v + 1);
@@ -256,7 +259,7 @@ export default function MojePrijave() {
       return fresh;
     });
   };
-  const makeIntent = (p: MojaPrijavaProjekcija, action: 'KEEP' | 'UPDATE' | 'WITHDRAW') => {
+  const makeIntent = async (p: MojaPrijavaProjekcija, action: 'KEEP' | 'UPDATE' | 'WITHDRAW') => {
     // Withdrawal's dialog captures and checks its own review revision. An explicit discard may
     // retire another row's edit before that question opens, so only KEEP/UPDATE use this render's revision.
     if (!rowCurrent(p) || !idle() || action !== 'WITHDRAW' && editRevision !== session.editRevision) return;
@@ -281,9 +284,29 @@ export default function MojePrijave() {
       // Existing RU4 SQL limit, not a new UI/business policy.
       if (Array.from(draft.note.trim()).length > 1200) { session.message = errors.SCOPE_NOTE_TOO_LONG; render(v => v + 1); return; }
     }
+    let capacity = session.capacityReview?.forRow===identity(p) ? session.capacityReview : null;
+    if (action!=='WITHDRAW' && !capacity) {
+      const generation=session.editRevision;
+      session.editingLoading=true;session.message=null;render(v=>v+1);
+      try {
+        const answer=await readStaleApplicationCapacity(p);
+        if (!rowCurrent(p) || generation!==session.editRevision) return;
+        if (!answer.ok) {session.message='Ne možemo da proverimo svojstvo pružaoca. Osvežite prijavu.';return;}
+        capacity={forRow:identity(p),facts:answer.podatak};session.capacityReview=capacity;
+      } catch {
+        if (rowCurrent(p) && generation===session.editRevision) session.message='Ne možemo da proverimo svojstvo pružaoca. Osvežite prijavu.';
+        return;
+      } finally {
+        if (generation===session.editRevision) {session.editingLoading=false;if(current())render(v=>v+1);}
+      }
+    }
+    if (action!=='WITHDRAW' && (!capacity || capacity.facts.capacity==='UNKNOWN' && !capacity.chosen)) {
+      session.message='Izaberite u kom svojstvu pružate ovu uslugu.';render(v=>v+1);return;
+    }
     const intent: Intent = stale ? { kind: 'resolve', command: Object.freeze({ prijavaId: p.prijavaId,
       ocekivanaVerzija: p.prijavaVerzija, ocekivanaPotrebaRevizija: p.potrebaRevizija, akcija: action,
       clientRequestId: noviZahtevId(`prijava-${action.toLowerCase()}`),
+      ...(action!=='WITHDRAW' && capacity ? {capacityReview:{categoryId:capacity.facts.categoryId,revision:capacity.facts.revision},...(capacity.chosen?{providerCapacity:capacity.chosen}:{})} : {}),
       pokrivenaMesta: action === 'UPDATE' ? Number(draft!.people) : null, cenaRsd: action === 'UPDATE' ? Number(draft!.price) : null,
       napomena: action === 'UPDATE' ? draft!.note.trim() : null,
       predlozeniPocetak: action === 'UPDATE' ? draft!.start : null, predlozeniKraj: action === 'UPDATE' ? draft!.end : null }) }
@@ -362,7 +385,10 @@ export default function MojePrijave() {
     onClose={() => { if (current() && !session.pending) discardIfDirty(() => { clearReview(); render(v => v + 1); }); }} onEdit={p => void edit(p)}
     onChange={draft => { if (current() && idle() && editRevision === session.editRevision && session.draft) { session.draft = pricedOffer({ ...session.draft, price: draft.price, people: draft.people, note: draft.note }); session.editRevision++; session.message = null; render(v => v + 1); } }}
     onCancelEdit={() => { if (current() && idle()) discardIfDirty(() => { clearEdit(); render(v => v + 1); }); }}
-    onKeep={p => makeIntent(p, 'KEEP')} onUpdate={p => makeIntent(p, 'UPDATE')} onWithdraw={withdraw}
+    askProviderCapacity={!!editedRow && session.capacityReview?.forRow===identity(editedRow) && session.capacityReview.facts.capacity==='UNKNOWN'}
+    providerCapacity={session.capacityReview?.chosen}
+    onProviderCapacity={value=>{if(current() && idle() && editedRow && session.capacityReview?.forRow===identity(editedRow) && session.capacityReview.facts.capacity==='UNKNOWN') {session.capacityReview={...session.capacityReview,chosen:value};session.message=null;render(v=>v+1);}}}
+    onKeep={p => void makeIntent(p, 'KEEP')} onUpdate={p => void makeIntent(p, 'UPDATE')} onWithdraw={withdraw}
     onAgreement={p => { if (rowCurrent(p) && !session.pending && p.stanje === 'SELECTED' && p.dogovorId)
       discardIfDirty(() => { clearReview(); router.push(`/dogovor/${p.dogovorId}` as any); }); }}
     onTask={p => { if (rowCurrent(p) && !session.pending) discardIfDirty(() => { clearReview(); router.push({ pathname: '/prilike/[id]', params: { id: p.potrebaId } }); }); }}

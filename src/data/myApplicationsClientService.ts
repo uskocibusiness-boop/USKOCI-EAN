@@ -90,3 +90,22 @@ export function readExistingApplicationInterval(p: MojaPrijavaProjekcija) {
     },
   });
 }
+
+export type StaleApplicationCapacity = { categoryId: string; capacity: 'PRIVATE' | 'BUSINESS' | 'UNKNOWN'; revision: number };
+export function readStaleApplicationCapacity(p: MojaPrijavaProjekcija) {
+  const owner=sesijaSada(), accountId=owner.user?.id;
+  if (!accountId || !uuid(p.prijavaId) || !positiveInteger(p.prijavaVerzija) || !positiveInteger(p.potrebaRevizija))
+    return Promise.resolve(failure('APPLICATION_CAPACITY_UNAVAILABLE','Osvežite prijavu.'));
+  return readOwnedResult<StaleApplicationCapacity>({
+    account:{accountId,accountRevision:owner.accountRevision},errors:{},fallback:'APPLICATION_CAPACITY_UNAVAILABLE',invalid:'APPLICATION_CAPACITY_INVALID',
+    request:()=>supabaseKlijent().rpc('rpc_get_stale_response_capacity_v1',{p_response_id:p.prijavaId,p_expected_response_version:p.prijavaVerzija,p_expected_need_revision:p.potrebaRevizija}),
+    decode(raw) {
+      const v=record(raw);
+      if (!v || v.authoritative!==true || !sameId(v.responseId,p.prijavaId) || v.responseVersion!==p.prijavaVerzija
+        || v.needRevision!==p.potrebaRevizija || !uuid(v.categoryId)
+        || (v.capacity!=='PRIVATE' && v.capacity!=='BUSINESS' && v.capacity!=='UNKNOWN')
+        || (v.capacity==='UNKNOWN' ? v.revision!==0 : !positiveInteger(v.revision))) return null;
+      return {categoryId:v.categoryId as string,capacity:v.capacity,revision:v.revision as number};
+    },
+  });
+}

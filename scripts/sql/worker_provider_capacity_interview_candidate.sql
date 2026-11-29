@@ -76,7 +76,7 @@ BEGIN
    IF (prior->>'categoryId' IS NOT DISTINCT FROM cat::text OR (prior->'categoryId'='null'::jsonb AND rev=0))
     AND prior->'previousRevision'=to_jsonb(rev) AND prior->>'capacity' IN ('PRIVATE','BUSINESS')
    THEN capacity:=prior->>'capacity'; END IF;
-  ELSIF saved THEN capacity:=coalesce(latest.capacity,'UNKNOWN'); END IF;
+  ELSIF saved THEN capacity:=coalesce(private.provider_service_capacity_snapshot_v1(a,cat)->>'capacity','UNKNOWN'); END IF;
   rows:=rows||jsonb_build_array(jsonb_build_object('service',name,'categoryId',cat,'capacity',capacity,'previousRevision',rev));
  END LOOP;
  RETURN jsonb_build_object('schemaVersion','WORKER_PROVIDER_CAPACITY_CONTEXT_V1','revision',s.revision,'services',rows);

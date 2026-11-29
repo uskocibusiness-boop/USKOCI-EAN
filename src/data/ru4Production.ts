@@ -54,6 +54,8 @@ export type Ru4RazresiPrijavuInput = {
   predlozeniPocetak?: string | null;
   predlozeniKraj?: string | null;
   napomena?: string | null;
+  providerCapacity?: 'PRIVATE' | 'BUSINESS';
+  capacityReview?: { categoryId: string; revision: number };
 };
 
 export const ru4Production = {
@@ -124,6 +126,7 @@ export const ru4Production = {
       p_proposed_start_at: input.predlozeniPocetak ?? null,
       p_proposed_end_at: input.predlozeniKraj ?? null,
       p_scope_note: input.napomena ?? null,
+      ...(input.capacityReview ? {p_provider_capacity:input.providerCapacity??null,p_expected_capacity_revision:input.capacityReview.revision} : {}),
     });
     if (error) return fail(error, 'STALE_RESPONSE_RESOLUTION_FAILED', 'Prijava nije mogla da se uskladi sa izmenjenim zadatkom.');
     const receipt = record(data);
@@ -132,6 +135,14 @@ export const ru4Production = {
     if (!receipt || receipt.status !== expectedStatus || !positiveInteger(receipt.version)
       || (receipt.applicationPriceBasis != null && receipt.applicationPriceBasis !== 'TOTAL' && receipt.applicationPriceBasis !== 'HOURLY')) {
       return failure('STALE_RESPONSE_RESOLUTION_UNCONFIRMED', 'Ishod usklađivanja prijave nije potvrđen. Osveži listu.');
+    }
+    if (input.capacityReview && input.akcija !== 'WITHDRAW') {
+      const cap=record(receipt.providerCapacity);
+      if (!cap || !sameId(cap.categoryId,input.capacityReview.categoryId) || !positiveInteger(cap.revision)
+        || (cap.capacity!=='PRIVATE' && cap.capacity!=='BUSINESS')
+        || (input.providerCapacity ? cap.capacity!==input.providerCapacity : cap.revision!==input.capacityReview.revision)) {
+        return failure('STALE_RESPONSE_RESOLUTION_UNCONFIRMED','Ishod usklađivanja prijave nije potvrđen. Osvežite listu.');
+      }
     }
     return {
       ok: true,

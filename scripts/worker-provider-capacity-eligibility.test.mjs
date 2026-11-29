@@ -15,3 +15,14 @@ test('selection reads the historical selected application version',()=>{
  assert.match(sql,/v_price_snapshot.provider_capacity IN \('PRIVATE','BUSINESS'\)/);
  assert.doesNotMatch(sql,/UPDATE private.response_application_snapshots/i);
 });
+
+test('stale resolution retains exact prior snapshot for the same category and never rewrites it',()=>{
+ assert.match(sql,/s.response_version=v AND s.provider_capacity_category_id=c/);
+ assert.match(sql,/private.stale_response_capacity_v1\(v_actor,v_response.id,v_response.current_version,v_need.category_id\)/);
+ assert.match(sql,/expectedCapacityRevision/);
+ assert.match(sql,/p_expected_capacity_revision IS DISTINCT FROM 0/);
+});
+test('application-only evidence cannot become a profile declaration implicitly',()=>{
+ assert.match(sql,/d.declaration_scope='PROFILE'/);
+ assert.match(sql,/gen_random_uuid\(\),'APPLICATION'/);
+});

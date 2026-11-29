@@ -37,6 +37,7 @@ type Props = {
   canRetry: boolean; canReset: boolean;
   onRefresh: () => void; onExplore: () => void; onProfile: () => void; onBack: () => void;
   onReview: (p: MojaPrijavaProjekcija) => void; onClose: () => void; onEdit: (p: MojaPrijavaProjekcija) => void;
+  askProviderCapacity?: boolean; providerCapacity?: 'PRIVATE' | 'BUSINESS'; onProviderCapacity?: (value:'PRIVATE' | 'BUSINESS')=>void;
   onChange: (draft: OfferEdit) => void; onCancelEdit: () => void; onKeep: (p: MojaPrijavaProjekcija) => void;
   onUpdate: (p: MojaPrijavaProjekcija) => void; onWithdraw: (p: MojaPrijavaProjekcija) => void;
   onAgreement: (p: MojaPrijavaProjekcija) => void; onRetry: () => void; onReset: () => void;
@@ -149,6 +150,13 @@ export function MyApplicationsPresentation(props: Props) {
                 ? 'Uz raniju cenu nije potvrđen način obračuna. Pregledajte iznos, osnovicu i broj ljudi, pa potvrdite ažuriranu prijavu.'
                 : 'Prijava je poslata pre nego što je zadatak izmenjen. Ako je zadržite, ostaju ponuđena cena, obim, termin i napomena.'}</T></>}
         {props.editingLoading ? <ActivityIndicator accessibilityLabel="Učitavanje sačuvanog termina" color={sys.color.green} /> : null}
+        {props.askProviderCapacity && !props.draftStale ? <View style={s.fields}>
+          <T variant="heading">U kom svojstvu pružate uslugu?</T>
+          {(['PRIVATE','BUSINESS'] as const).map(value=><V2Action key={value}
+            label={`${props.providerCapacity===value?'✓ ':''}${value==='PRIVATE'?'Kao privatno lice':'Kao trgovac'}`}
+            kind={props.providerCapacity===value?'primary':'quiet'} disabled={disabled} onPress={()=>props.onProviderCapacity?.(value)} />)}
+          <T variant="note" tone="muted">Izjašnjenje se odnosi na ovu prijavu. Ne menja radni profil.</T>
+        </View>:null}
         {draft ? <View style={s.fields}>
           <T accessibilityRole="header" variant="heading">Izmenite svoju prijavu</T>
           <T variant="note" tone="muted">{draft.pricing.rezimCene === 'OFFERS' ? 'Cena važi za ceo ponuđeni obim.'
@@ -165,11 +173,11 @@ export function MyApplicationsPresentation(props: Props) {
           <TextInput accessibilityLabel="Napomena uz ponudu" value={draft.note} multiline editable={!disabled} onChangeText={note => props.onChange({ ...draft, note })} style={[s.input, s.multiline]} />
           <T variant="note" tone="muted">Ponuđeni termin ostaje nepromenjen: {draft.start || draft.end
             ? needScheduleText({ kind: 'FIXED_WINDOW', startsAt: draft.start, endsAt: draft.end }, p.zadatak?.vremenskaZona || deviceZone()) : 'Nije naveden u prijavi.'}</T>
-          <V2Action label="Potvrdite ažuriranu prijavu" onPress={() => props.onUpdate(p)} disabled={disabled || props.draftStale || invalidPeople || invalidFixedPrice} style={brandAction} />
+          <V2Action label="Potvrdite ažuriranu prijavu" onPress={() => props.onUpdate(p)} disabled={disabled || props.draftStale || invalidPeople || invalidFixedPrice || !!props.askProviderCapacity && !props.providerCapacity} style={brandAction} />
           <V2Action label="Odustanite od izmene" onPress={props.onCancelEdit} disabled={disabled} kind="quiet" />
         </View> : <View>
           {/* The sentence above says what keeping keeps; each row says what it does by its name, and no row explains itself (J4). */}
-          {p.osnovaCene === 'TOTAL' || p.osnovaCene === 'HOURLY' ? <ListRow title="Zadržite prijavu" accessibilityLabel="Zadržite prijavu" onPress={() => props.onKeep(p)} disabled={disabled} /> : null}
+          {p.osnovaCene === 'TOTAL' || p.osnovaCene === 'HOURLY' ? <ListRow title="Zadržite prijavu" accessibilityLabel="Zadržite prijavu" onPress={() => props.onKeep(p)} disabled={disabled || !!props.askProviderCapacity && !props.providerCapacity} /> : null}
           <ListRow title="Pregledajte i izmenite prijavu" accessibilityLabel="Pregledajte i izmenite prijavu" onPress={() => props.onEdit(p)} disabled={disabled} />
           <ListRow title="Povucite izmenjenu prijavu" tone="danger" accessibilityLabel="Povucite izmenjenu prijavu" onPress={() => props.onWithdraw(p)} disabled={disabled} />
         </View>}

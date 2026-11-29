@@ -82,3 +82,11 @@ run('newer confirmed profile prevents delayed old binding',async f=>{
  await f.db.query("insert into private.worker_ai_saves values($1,$2,$3,$4,now())",[id(12),A,id(13),JSON.stringify({profileId:P})]);
  await assert.rejects(f.bind(),/CAPACITY_NEWER_SAVE_EXISTS/);assert.deepEqual(await f.declarations(),[]);
 });
+
+run('application-only declaration is promoted only on signed profile binding',async f=>{
+ await f.prior();
+ await f.db.query("update private.provider_capacity_declarations_v1 set declaration_scope='APPLICATION' where account_id=$1",[A]);
+ await f.seed([row('Krečenje',C,'PRIVATE',1),row('Časovi',D,'BUSINESS')]);await f.bind();
+ const scopes=(await f.db.query('select declaration_scope from private.provider_capacity_declarations_v1 where category_id=$1 order by revision',[C])).rows;
+ assert.deepEqual(scopes.map(x=>x.declaration_scope),['APPLICATION','PROFILE']);
+});

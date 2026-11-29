@@ -2,6 +2,10 @@
 -- privacy admission, matching/application gates, and reviewed rollout.
 -- Extend the existing canonical taxonomy binding transaction. No new ledger,
 -- public endpoint, or independent declaration write is introduced here.
+ALTER TABLE private.provider_capacity_declarations_v1
+ ADD COLUMN declaration_scope text NOT NULL DEFAULT 'PROFILE'
+ CHECK (declaration_scope IN ('PROFILE','APPLICATION'));
+
 CREATE FUNCTION private.worker_provider_capacity_bind_review_v1()
 RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path TO 'pg_catalog' AS $$
 DECLARE
@@ -101,7 +105,7 @@ BEGIN
   v_latest:=coalesce(d.revision,0);
   IF v_latest<>v_expected THEN RAISE EXCEPTION 'PROVIDER_CAPACITY_STALE' USING ERRCODE='PT409'; END IF;
   -- Repeated review of unchanged capacity is not a new declaration/version.
-  IF d.capacity IS DISTINCT FROM v_item->>'capacity' THEN
+  IF d.capacity IS DISTINCT FROM v_item->>'capacity' OR d.declaration_scope IS DISTINCT FROM 'PROFILE' THEN
    SELECT coalesce(max(revision),0)+1 INTO v_next FROM private.provider_capacity_declarations_v1 WHERE account_id=NEW.owner_account_id;
    INSERT INTO private.provider_capacity_declarations_v1(account_id,category_id,capacity,revision,previous_revision,client_request_id,declared_at)
    VALUES(NEW.owner_account_id,v_category,v_item->>'capacity',v_next,v_latest,gen_random_uuid(),s.created_at);
