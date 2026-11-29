@@ -169,7 +169,7 @@ test('readiness CLI remains nonzero and reports only bounded source facts', () =
   assert.doesNotMatch(result.stdout + result.stderr, /DO_NOT_PRINT/);
 });
 
-test('automatic APK builds keep the isolated package and strip all preview enrollment flags', () => {
+test('default automatic APK builds keep the isolated package and strip all preview enrollment flags', () => {
   const candidate = selectTestCandidate({ eventName: 'push', previewEnvironment: eas.build.preview.env });
   assert.equal(candidate.target, 'isolated-qa');
   assert.equal(candidate.package, 'rs.uskoci.preview.qa');
@@ -184,6 +184,20 @@ test('automatic APK builds keep the isolated package and strip all preview enrol
   assert.equal(emulator.package, 'rs.uskoci.preview.qa', 'the emulator gets the isolated QA app, never the phone preview');
   assert.equal(emulator.firebaseConfigured, false);
   assert.throws(() => selectTestCandidate({ target: 'production', eventName: 'workflow_dispatch' }), /UNKNOWN_ANDROID_TEST_TARGET/);
+});
+
+test('only the owner-approved integration push can automatically build a Firebase phone preview', () => {
+  const gitRef = 'refs/heads/work/uskoci-integration-20261129';
+  const candidate = selectTestCandidate({ target: 'phone-preview', eventName: 'push', gitRef, previewEnvironment: eas.build.preview.env });
+  assert.equal(candidate.package, 'rs.uskoci.preview');
+  assert.equal(candidate.firebaseConfigured, true);
+  assert.equal(candidate.updatesEnabled, false);
+  assert.equal(candidate.environment.EXPO_PUBLIC_USKOCI_DEV_AUTO_PUSH_ENROLL, '1');
+  for (const other of ['refs/heads/main', 'refs/heads/work/uskoci-cist-proizvod-20261104', 'refs/tags/work/uskoci-integration-20261129']) {
+    assert.throws(() => selectTestCandidate({ target: 'phone-preview', eventName: 'push', gitRef: other }), /EXPLICIT_MANUAL_DISPATCH/);
+  }
+  assert.throws(() => selectTestCandidate({ target: 'phone-preview', eventName: 'pull_request', gitRef }), /EXPLICIT_MANUAL_DISPATCH/);
+  assert.throws(() => selectTestCandidate({ target: 'emulator-qa', eventName: 'push', gitRef }), /EXPLICIT_MANUAL_DISPATCH/);
 });
 
 test('manual phone preview retains Firebase but pins the new embedded source with OTA disabled', () => {
