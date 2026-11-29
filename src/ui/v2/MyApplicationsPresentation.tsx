@@ -42,7 +42,7 @@ type Props = {
   onAgreement: (p: MojaPrijavaProjekcija) => void; onRetry: () => void; onReset: () => void;
   /** The task the application belongs to. Without it a worker who applied cannot get back to it. */
   onTask: (p: MojaPrijavaProjekcija) => void;
-  /** Optional profile action, separate from withdrawal/edit/selection. */
+  /** Retired compatibility prop: list cards never offer profile additions. */
   onService?: (p: MojaPrijavaProjekcija) => void;
   /** An application arrived at from a notification, brought into view once. */
   focusId?: string | null;
@@ -186,9 +186,6 @@ export function MyApplicationsPresentation(props: Props) {
         fresh={!!props.freshId && props.freshId === p.prijavaId}
         onReview={() => props.onReview(p)} onAgreement={() => props.onAgreement(p)} onWithdraw={() => props.onWithdraw(p)} onTask={() => props.onTask(p)}>
         {props.expanded === p.prijavaId ? review : null}
-        {props.onService && ['SUBMITTED', 'VIEWED', 'SHORTLISTED'].includes(p.stanje) ?
-          <V2Action compact kind="quiet" label="Usluga u radnom profilu" disabled={disabled}
-            onPress={() => props.onService?.(p)} /> : null}
       </ApplicationCard>
     </Appear>;
   };
