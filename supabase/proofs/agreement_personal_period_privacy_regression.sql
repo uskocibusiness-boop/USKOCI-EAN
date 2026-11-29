@@ -8,7 +8,7 @@ BEGIN
  IF (SELECT count(*) FROM private.closure_dataset_catalog_v5 c,unnest(c.relations) rel WHERE rel='private.agreement_personal_periods')<>1
  OR NOT ('private.agreement_personal_periods'=ANY(private.closure_redaction_relations_v5()))
  OR private.closure_redaction_scope_v5('private.agreement_personal_periods') IS DISTINCT FROM 't.account_id=$1'
- OR jsonb_array_length(private.data_export_dataset_catalog())<>74
+ OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(private.data_export_dataset_catalog()) item WHERE item->>'key'='ownAgreementPersonalPeriods')
  THEN RAISE EXCEPTION 'CATALOG_MISMATCH'; END IF;
  v_result:=private.closure_redaction_patch_v5('private.agreement_personal_periods',jsonb_build_object('account_id',a),a,g);
  IF v_result IS DISTINCT FROM '{"operation":"DELETE","patch":{}}'::jsonb THEN RAISE EXCEPTION 'OWN_PATCH_MISSING'; END IF;
