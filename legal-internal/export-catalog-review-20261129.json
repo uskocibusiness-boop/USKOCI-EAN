@@ -1,0 +1,1213 @@
+{
+  "state": "DRAFT_REVIEW_ONLY_NOT_A_POLICY",
+  "source": "DEV catalog metadata, 2026-11-29",
+  "projection_sha256": "ad38ef9f618f41e2c71a28ca51817284cef7ecdf511633e455c648e15ebd8461",
+  "artifact_lifetime_seconds_proposed": 604800,
+  "snapshot_lifetime_seconds_proposed": 604800,
+  "download_lifetime_seconds_proposed": 900,
+  "notes": "No personal rows queried. All dataset decisions pending per-field and ownership review. Do not pass this document to policy publishing RPC; current personal periods coverage missing.",
+  "datasets": [
+    {
+      "key": "account",
+      "dataClass": "ACCOUNT_IDENTITY",
+      "availableFields": [
+        "activeMode",
+        "city",
+        "createdAt",
+        "email",
+        "fullName",
+        "id",
+        "phone"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "profiles",
+      "dataClass": "PROFILE_DATA",
+      "availableFields": [
+        "bio",
+        "city",
+        "displayName",
+        "headline",
+        "id",
+        "kind",
+        "operatingCountryCode",
+        "skills",
+        "status",
+        "dispatchEligibleSince",
+        "dispatchClockSource"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "availabilityWindows",
+      "dataClass": "PROFILE_DATA",
+      "availableFields": [
+        "endsAt",
+        "id",
+        "label",
+        "profileId",
+        "startsAt",
+        "state"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "availabilityRules",
+      "dataClass": "PROFILE_DATA",
+      "availableFields": [
+        "active",
+        "endTime",
+        "endsOn",
+        "id",
+        "label",
+        "profileId",
+        "startTime",
+        "startsOn",
+        "weekdays"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "calendar",
+      "dataClass": "PROFILE_DATA",
+      "availableFields": [
+        "agreementId",
+        "endsAt",
+        "startsAt",
+        "state"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "needs",
+      "dataClass": "NEED_PUBLIC",
+      "availableFields": [
+        "countryCode",
+        "description",
+        "endsAt",
+        "executionMode",
+        "id",
+        "requiredSlots",
+        "revision",
+        "startsAt",
+        "status",
+        "timezone",
+        "title"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "needPrivate",
+      "dataClass": "NEED_SENSITIVE",
+      "availableFields": [
+        "accessNotes",
+        "exactAddress",
+        "latitude",
+        "longitude",
+        "needId",
+        "resolvedPoints"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "responses",
+      "dataClass": "RESPONSES_SELECTION",
+      "availableFields": [
+        "coveredSlots",
+        "createdAt",
+        "id",
+        "kind",
+        "message",
+        "needId",
+        "needRevision",
+        "priceRsd",
+        "scopeNote",
+        "status"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "ownQuestions",
+      "dataClass": "PRESELECTION_QA",
+      "availableFields": [
+        "createdAt",
+        "id",
+        "needId",
+        "question",
+        "status"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "ownAnswers",
+      "dataClass": "PRESELECTION_QA",
+      "availableFields": [
+        "answer",
+        "createdAt",
+        "id",
+        "questionId",
+        "version"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "agreements",
+      "dataClass": "AGREEMENT_CORE",
+      "availableFields": [
+        "createdAt",
+        "currentVersion",
+        "id",
+        "needId",
+        "status"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "ownAgreementMessages",
+      "dataClass": "AGREEMENT_MESSAGES",
+      "availableFields": [
+        "agreementId",
+        "body",
+        "createdAt",
+        "id",
+        "agreementVersion",
+        "assetIds",
+        "voiceAssetId"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "consent",
+      "dataClass": "LEGAL_CONSENT",
+      "availableFields": [
+        "acceptedAt",
+        "id",
+        "privacySha256",
+        "privacyVersion",
+        "termsSha256",
+        "termsVersion"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "notifications",
+      "dataClass": "NOTIFICATION_DELIVERY",
+      "availableFields": [
+        "body",
+        "channel",
+        "createdAt",
+        "id",
+        "readAt",
+        "role",
+        "state",
+        "title"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "aiMessages",
+      "dataClass": "AI_VOLATILE",
+      "availableFields": [
+        "content",
+        "conversationId",
+        "createdAt",
+        "id",
+        "role"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "mediaMetadata",
+      "dataClass": "MEDIA_OBJECTS",
+      "availableFields": [
+        "bytesIncluded",
+        "createdAt",
+        "name"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "exportRequests",
+      "dataClass": "COMMAND_LEDGERS",
+      "availableFields": [
+        "completedAt",
+        "id",
+        "kind",
+        "requestedAt",
+        "status"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "ownAudit",
+      "dataClass": "AUDIT_SECURITY_LOGS",
+      "availableFields": [
+        "createdAt",
+        "entityId",
+        "entityType",
+        "eventType",
+        "id"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "ownAgreementReviews",
+      "dataClass": "AGREEMENT_REVIEWS",
+      "availableFields": [
+        "agreementId",
+        "createdAt",
+        "id",
+        "rating",
+        "tags",
+        "comment"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "ownSafetyReports",
+      "dataClass": "AUDIT_SECURITY_LOGS",
+      "availableFields": [
+        "agreementId",
+        "category",
+        "createdAt",
+        "id",
+        "narrative",
+        "needId",
+        "reason",
+        "status"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "ownBlocks",
+      "dataClass": "AUDIT_SECURITY_LOGS",
+      "availableFields": [
+        "active",
+        "revision",
+        "targetAccountId",
+        "updatedAt"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "workerAiDrafts",
+      "dataClass": "AI_VOLATILE",
+      "availableFields": [
+        "conversationId",
+        "createdAt",
+        "profile",
+        "profileId",
+        "revision",
+        "safety"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "workerAiReviews",
+      "dataClass": "AI_VOLATILE",
+      "availableFields": [
+        "activate",
+        "conversationId",
+        "createdAt",
+        "id",
+        "profile",
+        "revision"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "taskAiReviews",
+      "dataClass": "AI_VOLATILE",
+      "availableFields": [
+        "conversationId",
+        "createdAt",
+        "draftId",
+        "draftRevision",
+        "id",
+        "privateFacts",
+        "publicFacts",
+        "responseDeadline"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "taskAiFacts",
+      "dataClass": "AI_VOLATILE",
+      "availableFields": [
+        "conversationId",
+        "facts",
+        "id"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "workerAiTurns",
+      "dataClass": "COMMAND_LEDGERS",
+      "availableFields": [
+        "cancelledAt",
+        "conversationId",
+        "createdAt",
+        "id",
+        "preparedAt",
+        "preparedInput",
+        "state"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "workerAiSaves",
+      "dataClass": "COMMAND_LEDGERS",
+      "availableFields": [
+        "createdAt",
+        "reviewId"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "taskReviewCommands",
+      "dataClass": "COMMAND_LEDGERS",
+      "availableFields": [
+        "createdAt",
+        "needId",
+        "needRevision",
+        "reviewId",
+        "state"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "taskAiTurns",
+      "dataClass": "COMMAND_LEDGERS",
+      "availableFields": [
+        "cancelledAt",
+        "conversationId",
+        "createdAt",
+        "id",
+        "preparedAt",
+        "preparedInput",
+        "state"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "qaClassifications",
+      "dataClass": "COMMAND_LEDGERS",
+      "availableFields": [
+        "createdAt",
+        "id",
+        "materiality",
+        "needId",
+        "needRevision",
+        "outcome",
+        "questionId",
+        "state",
+        "type"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "qaCommands",
+      "dataClass": "COMMAND_LEDGERS",
+      "availableFields": [
+        "createdAt",
+        "questionId",
+        "status",
+        "type"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "ownedMediaAssets",
+      "dataClass": "MEDIA_OBJECTS",
+      "availableFields": [
+        "byteSize",
+        "bytesIncluded",
+        "conversationId",
+        "createdAt",
+        "height",
+        "id",
+        "profileId",
+        "scope",
+        "selected",
+        "state",
+        "width"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "testAdmission",
+      "dataClass": "AUDIT_SECURITY_LOGS",
+      "availableFields": [
+        "admittedAt",
+        "retiredAt"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "testAllocations",
+      "dataClass": "AUDIT_SECURITY_LOGS",
+      "availableFields": [
+        "allocatedMaximumMicrousd",
+        "createdAt",
+        "kind",
+        "measuredAudioBytes",
+        "measuredProviderCharge",
+        "measuredTranscriptChars",
+        "model",
+        "outputTokens",
+        "promptTokens",
+        "settledAt",
+        "settledMicrousd",
+        "settlementBasis",
+        "totalTokens",
+        "usageRecordedAt"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "closureRequests",
+      "dataClass": "COMMAND_LEDGERS",
+      "availableFields": [
+        "closedAt",
+        "id",
+        "preparedAt",
+        "requestedAt",
+        "revision",
+        "state"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "closureExecution",
+      "dataClass": "COMMAND_LEDGERS",
+      "availableFields": [
+        "closedAt",
+        "requestId",
+        "requestedAt",
+        "state"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "closureActions",
+      "dataClass": "COMMAND_LEDGERS",
+      "availableFields": [
+        "dispatchedAt",
+        "evidence",
+        "kind",
+        "state",
+        "verifiedAt"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "ownGroupMessages",
+      "dataClass": "AGREEMENT_MESSAGES",
+      "availableFields": [
+        "id",
+        "groupId",
+        "body",
+        "createdAt"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "ownGroupMemberships",
+      "dataClass": "AGREEMENT_CORE",
+      "availableFields": [
+        "groupId",
+        "agreementId",
+        "joinedAt",
+        "endedAt"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "ownLocationSnapshots",
+      "dataClass": "NEED_SENSITIVE",
+      "availableFields": [
+        "agreementId",
+        "agreementVersion",
+        "latitude",
+        "longitude",
+        "accuracyMeters",
+        "capturedAt",
+        "sharedAt"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "ownLocationCommands",
+      "dataClass": "COMMAND_LEDGERS",
+      "availableFields": [
+        "agreementId",
+        "agreementVersion",
+        "kind",
+        "state",
+        "createdAt"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "ownAcceptedTaskMedia",
+      "dataClass": "MEDIA_OBJECTS",
+      "availableFields": [
+        "agreementId",
+        "agreementVersion",
+        "needId",
+        "needRevision",
+        "state",
+        "assets",
+        "capturedAt",
+        "bytesIncluded"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "ownSupportCases",
+      "dataClass": "AUDIT_SECURITY_LOGS",
+      "availableFields": [
+        "id",
+        "caseNumber",
+        "channel",
+        "topic",
+        "title",
+        "desiredOutcome",
+        "context",
+        "status",
+        "revision",
+        "createdAt",
+        "updatedAt"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "ownSupportEvents",
+      "dataClass": "AUDIT_SECURITY_LOGS",
+      "availableFields": [
+        "id",
+        "caseId",
+        "sequence",
+        "kind",
+        "authorRole",
+        "body",
+        "decisionId",
+        "appealId",
+        "createdAt"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "ownSupportDecisions",
+      "dataClass": "AUDIT_SECURITY_LOGS",
+      "availableFields": [
+        "id",
+        "caseId",
+        "caseRevision",
+        "outcome",
+        "reasonCode",
+        "explanation",
+        "effect",
+        "evidenceIds",
+        "priorDecisionId",
+        "createdAt"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "ownSupportAppeals",
+      "dataClass": "AUDIT_SECURITY_LOGS",
+      "availableFields": [
+        "id",
+        "caseId",
+        "decisionId",
+        "status",
+        "decisionResultId",
+        "createdAt"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "ownSupportEvidence",
+      "dataClass": "AUDIT_SECURITY_LOGS",
+      "availableFields": [
+        "id",
+        "caseId",
+        "eventId",
+        "reference",
+        "createdAt",
+        "bytesIncluded"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "ownSupportCommands",
+      "dataClass": "COMMAND_LEDGERS",
+      "availableFields": [
+        "kind",
+        "state",
+        "caseId",
+        "createdAt"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "ownSupportReadMarkers",
+      "dataClass": "NOTIFICATION_DELIVERY",
+      "availableFields": [
+        "caseId",
+        "sequence",
+        "updatedAt"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "ownAgreementPhotos",
+      "dataClass": "MEDIA_OBJECTS",
+      "availableFields": [
+        "id",
+        "agreementId",
+        "agreementVersion",
+        "messageId",
+        "state",
+        "width",
+        "height",
+        "byteSize",
+        "createdAt",
+        "cancelledAt",
+        "bytesIncluded"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "ownErasureSteps",
+      "dataClass": "COMMAND_LEDGERS",
+      "availableFields": [
+        "generation",
+        "ordinal",
+        "state",
+        "rowsChanged",
+        "verifiedAt"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "ownAgreementVoice",
+      "dataClass": "MEDIA_OBJECTS",
+      "availableFields": [
+        "id",
+        "agreementId",
+        "agreementVersion",
+        "messageId",
+        "state",
+        "durationMs",
+        "byteSize",
+        "createdAt",
+        "cancelledAt",
+        "bytesIncluded"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "archivedOpportunities",
+      "dataClass": "NOTIFICATION_DELIVERY",
+      "availableFields": [
+        "id",
+        "worker_profile_id",
+        "need_id",
+        "need_revision",
+        "match_score",
+        "reason_codes",
+        "status",
+        "expires_at",
+        "seen_at",
+        "responded_at",
+        "created_at",
+        "updated_at"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "archivedProfiles",
+      "dataClass": "PROFILE_DATA",
+      "availableFields": [
+        "id",
+        "kind",
+        "display_name",
+        "city",
+        "headline",
+        "bio",
+        "avatar_path",
+        "account_type",
+        "profile_status",
+        "years_experience",
+        "portfolio",
+        "skills",
+        "tools",
+        "vehicles",
+        "licenses",
+        "exclusions",
+        "radius_km",
+        "operating_country_code",
+        "available_now",
+        "available_now_expires_at",
+        "team_capacity",
+        "minimum_fee_rsd",
+        "rating_requester",
+        "rating_worker",
+        "created_at",
+        "updated_at"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "archivedTaskDispatch",
+      "dataClass": "NOTIFICATION_DELIVERY",
+      "availableFields": [
+        "id",
+        "need_id",
+        "need_revision",
+        "round_no",
+        "urgency",
+        "status",
+        "stop_reason",
+        "deadline_at",
+        "created_at"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "archivedTasks",
+      "dataClass": "NEED_PUBLIC",
+      "availableFields": [
+        "id",
+        "title",
+        "description",
+        "category",
+        "category_id",
+        "approximate_city",
+        "approximate_area",
+        "approximate_lat",
+        "approximate_lng",
+        "schedule_kind",
+        "starts_at",
+        "ends_at",
+        "required_slots",
+        "mode",
+        "requester_price_rsd",
+        "required_skills",
+        "required_tools",
+        "required_vehicles",
+        "required_licenses",
+        "task_country_code",
+        "task_timezone",
+        "revision",
+        "status",
+        "created_at",
+        "updated_at"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "archivedWorkerCapabilities",
+      "dataClass": "PROFILE_DATA",
+      "availableFields": [
+        "category_id",
+        "confirmed_at",
+        "allow_related_offers",
+        "excluded",
+        "origin",
+        "updated_at"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "archivedWorkerProfile",
+      "dataClass": "PROFILE_DATA",
+      "availableFields": [
+        "id",
+        "kind",
+        "display_name",
+        "city",
+        "headline",
+        "bio",
+        "avatar_path",
+        "account_type",
+        "profile_status",
+        "years_experience",
+        "portfolio",
+        "skills",
+        "tools",
+        "vehicles",
+        "licenses",
+        "exclusions",
+        "radius_km",
+        "operating_country_code",
+        "available_now",
+        "available_now_expires_at",
+        "team_capacity",
+        "minimum_fee_rsd",
+        "rating_requester",
+        "rating_worker",
+        "created_at",
+        "updated_at"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "archivedWorkerReset",
+      "dataClass": "PROFILE_DATA",
+      "availableFields": [
+        "backup_id",
+        "profile_id",
+        "backed_up_at",
+        "payload"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "taxonomyAdmissions",
+      "dataClass": "COMMAND_LEDGERS",
+      "availableFields": [
+        "id",
+        "request_key",
+        "purpose",
+        "source_review_id",
+        "plan",
+        "status",
+        "result",
+        "approved_at",
+        "committed_at",
+        "created_at"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "taxonomyCapabilities",
+      "dataClass": "PROFILE_DATA",
+      "availableFields": [
+        "category_id",
+        "confirmed_at",
+        "allow_related_offers",
+        "excluded",
+        "origin",
+        "updated_at"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "taxonomyPendingReviews",
+      "dataClass": "COMMAND_LEDGERS",
+      "availableFields": [
+        "id",
+        "request_key",
+        "source_review_id",
+        "purpose",
+        "classification_state",
+        "resolution_state",
+        "saved_at",
+        "created_at"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "taxonomyQueue",
+      "dataClass": "COMMAND_LEDGERS",
+      "availableFields": [
+        "id",
+        "request_key",
+        "source_review_id",
+        "purpose",
+        "plans",
+        "state",
+        "binding_state",
+        "error_code",
+        "binding_error_code",
+        "result",
+        "binding_result",
+        "created_at",
+        "updated_at"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "taxonomyRelatedConsent",
+      "dataClass": "PROFILE_DATA",
+      "availableFields": [
+        "source_category_id",
+        "target_category_id",
+        "explicitly_confirmed_at",
+        "relationship_version"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "taxonomyReviewedBatches",
+      "dataClass": "COMMAND_LEDGERS",
+      "availableFields": [
+        "id",
+        "request_key",
+        "purpose",
+        "source_review_id",
+        "plans",
+        "catalog_version",
+        "result",
+        "committed_at"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "taxonomyServiceModes",
+      "dataClass": "PROFILE_DATA",
+      "availableFields": [
+        "category_id",
+        "execution_scope",
+        "source_review_id",
+        "source_request_key",
+        "confirmed_at",
+        "active",
+        "handoff"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "taxonomyTaskBindings",
+      "dataClass": "COMMAND_LEDGERS",
+      "availableFields": [
+        "request_key",
+        "source_review_id",
+        "need_id",
+        "need_revision",
+        "category_id",
+        "catalog_version",
+        "result",
+        "bound_at"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "taxonomyTaskSkills",
+      "dataClass": "NEED_PUBLIC",
+      "availableFields": [
+        "need_id",
+        "need_revision",
+        "category_id"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "taxonomyTaskSnapshots",
+      "dataClass": "NEED_PUBLIC",
+      "availableFields": [
+        "need_id",
+        "need_revision",
+        "category_id",
+        "catalog_version",
+        "reviewed_by_requester",
+        "source",
+        "classification_state",
+        "original_category",
+        "created_at"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "taxonomyTurnProposals",
+      "dataClass": "AI_VOLATILE",
+      "availableFields": [
+        "id",
+        "purpose",
+        "conversation_id",
+        "client_request_id",
+        "turn_id",
+        "proposals",
+        "catalog_version",
+        "catalog_resolution",
+        "created_at"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "taxonomyWorkerBindings",
+      "dataClass": "COMMAND_LEDGERS",
+      "availableFields": [
+        "request_key",
+        "source_review_id",
+        "profile_id",
+        "catalog_version",
+        "result",
+        "bound_at"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "workerModeConsent",
+      "dataClass": "PROFILE_DATA",
+      "availableFields": [
+        "worker_profile_id",
+        "modes",
+        "consent_source",
+        "confirmed_at",
+        "updated_at"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "needRequirements",
+      "dataClass": "NEED_PUBLIC",
+      "availableFields": [
+        "needId",
+        "criticalConditions",
+        "handoff"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    }
+  ]
+}
