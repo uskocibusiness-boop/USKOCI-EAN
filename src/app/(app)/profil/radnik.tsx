@@ -22,6 +22,7 @@ import { WorkerProfileFooter, WorkerProfileForm, WorkerProfileFrame, WorkerProfi
 import { workerCommand, workerDraft, workerReadbackMatches, type WorkerDraft } from '../../../ui/workerProfile/workerProfileDraft';
 import { workerProfileInfoLines } from '../../../ui/workerProfile/workerProfileFacts';
 import { rememberAiCorrection } from '../../../data/aiCorrectionIntent';
+import { providerCapacityPreviewBuilt } from '../../../data/providerCapacityClientService';
 import type { WorkerAiPart } from '../../../ui/workerProfile/workerProfileFacts';
 import type { SavedProfilePart } from '../../../ui/workerProfile/WorkerProfileSaved';
 
@@ -327,6 +328,9 @@ function OwnedWorkerProfile({ accountId, accountRevision }: { accountId?: string
         reading={reading} aiOnly onEditPart={editPart} face={face} rating={accountId ? <RatingLine accountId={accountId} /> : undefined}
         executionModes={executionModes.view} refreshModes={executionModes.refresh} confirmMap={() => navigate('/profil/lokacija', true)}
         accountName={accountName} onUseAccountName={() => { void adoptAccountName(); }} nameWorking={nameWorking} /></View>}
+    {visible && status !== 'SUSPENDED' && providerCapacityPreviewBuilt() ? <V2Action
+      label="Svojstvo pružaoca usluge" tone="neutral" kind="quiet"
+      disabled={!enabled || !!pending || transportBusy} onPress={() => navigate('/profil/svojstvo')} /> : null}
     {leave.sheet}
   </WorkerProfileFrame>;
 }

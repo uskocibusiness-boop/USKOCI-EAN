@@ -124,7 +124,7 @@ export type WorkerActivationChecks = { basics: boolean; area: boolean; capacity?
 // The name is not typed here any more (owner, 8 Oct 2026: one name for everything, and "Lični podaci" is where it is changed), so the first check says
 // what is still done here: the skills (and the account's name, which the work profile takes when it is activated).
 const CHECKS: [keyof WorkerActivationChecks, string][] = [['basics', 'Veštine i ime naloga'], ['area', 'Područje rada']];
-export type WorkerNavigation = '/profil/lokacija' | '/profil/dostupnost' | '/profil/obavestenja' | '/profil/podaci' | '/podrska';
+export type WorkerNavigation = '/profil/svojstvo' | '/profil/lokacija' | '/profil/dostupnost' | '/profil/obavestenja' | '/profil/podaci' | '/podrska';
 
 /**
  * Whether tasks can be offered to you, first. Active is one line with a colored check. A draft is an open section with
