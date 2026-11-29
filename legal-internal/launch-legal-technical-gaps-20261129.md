@@ -1,5 +1,7 @@
 # Release legal technical gaps — 29 November 2026
 
+> **Istorijski presek 29.11.2026.** Opisi globalnog svojstva, posebnog editora i ponavljanja izjave zamenjeni su odlukom po usluzi i prijavi u `release-legal-activation-20261130.md`. Brojke i statusi iz ovog fajla nisu aktuelni readback. Ne koristiti za aktivaciju.
+
 DEV aggregate export projection: all 79 datasets (all declared fields, not an approved delivery policy), 20/20 accounts, 7685 rows, zero errors. No artifact written or personal data returned. Synthetic authenticated legal/export test: unpublished bundle and unready export correctly reject acceptance/request; fixture rolled back. Proofs: supabase/proofs/export_all_datasets_aggregate_regression.sql and legal_export_unready_regression.sql. Full delivery and erasure still unproven.
 
 ## Provider status (not yet implemented)
