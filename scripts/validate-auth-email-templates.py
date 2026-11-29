@@ -50,6 +50,7 @@ def main() -> None:
         assert variables <= ALLOWED_VARIABLES.get(name, set()), (name, variables)
         if name in LINK_TEMPLATES:
             assert "ConfirmationURL" in variables and html.count('href="{{ .ConfirmationURL }}"') >= 1
+            assert not re.search(r">\s*{{\s*\.ConfirmationURL\s*}}\s*<", html), name
         if name == "reauthentication":
             assert variables == {"Token"}
         assert html.count(BRAND_MARKER) == 1
