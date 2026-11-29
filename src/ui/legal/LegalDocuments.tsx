@@ -75,7 +75,7 @@ function ProviderDisclosure({ provider, onOpenUrl, divider = true }: { provider:
 }
 
 /**
- * Pravila i saglasnosti (round 5, owner step 11b): whether the current documents are accepted, the two documents, and
+ * Pravna dokumenta: whether the current Terms are accepted and the Privacy Policy acknowledged, the two documents, and
  * who processes the data, each provider folded to its name until opened. The one command (the explicit acceptance) is
  * the footer's, with its error right above it. Documents that are not published are ONE line, "Uslovi korišćenja i Politika
  * privatnosti još nisu objavljeni.", with no button: the screen is read again by pulling it (owner's phone, 8 Oct 2026: the whole screen
@@ -97,17 +97,18 @@ export function LegalReviewView({ state, onBack, action, actionReason = null, li
   const processorGroup = processors ? <SettingsGroup title="Obrađivači podataka">
     {processors.providers.map((provider, index) => <ProviderDisclosure key={provider.providerCode} provider={provider} onOpenUrl={onOpenUrl} divider={index > 0} />)}
   </SettingsGroup> : null;
-  return <SettingsScreen title="Pravila i saglasnosti" onBack={onBack} footerReason={actionReason}
+  return <SettingsScreen title="Pravna dokumenta" onBack={onBack} footerReason={actionReason}
     refresh={{ onRefresh: () => { if (!state.busy && !state.loading) onRefresh(); }, busy: state.loading }}
     footer={action ? <>{state.error ? <ErrorLine>{state.error}</ErrorLine> : null}{action}</> : null}>
     {firstRead ? <QuietReadState title="Učitavamo pravne dokumente" body="Proveravamo objavljene verzije pre prikaza." art="document" /> : <>
       {!action && state.error && documents ? <InlineNote tone="danger">{state.error}</InlineNote> : null}
       {/* A record, not a celebration: the state of the acceptance stands above what it is about. */}
-      {confirmed ? <InlineNote tone="neutral" art="check" alert>Prihvaćene su trenutne verzije dokumenata.</InlineNote>
-        : state.receipt ? <InlineNote tone="neutral" art="info">Prethodno prihvatanje je potvrđeno. Učitaj trenutne dokumente ponovo.</InlineNote> : null}
+      {confirmed ? <InlineNote tone="neutral" art="check" alert>Prihvatili ste važeće Uslove korišćenja i potvrdili da ste upoznati sa Politikom privatnosti.</InlineNote>
+        : state.receipt ? <InlineNote tone="neutral" art="info">Prethodno prihvatanje Uslova je potvrđeno. Učitajte trenutne dokumente ponovo.</InlineNote> : null}
       {documents ? <>
         <View style={s.documents}>
           <LegalDocumentRows bundle={state.bundle} disabled={state.busy} onOpen={onOpen} />
+          {!confirmed ? <T variant="note" tone="muted">Prihvatanjem Uslova potvrđujete da ste upoznati sa Politikom privatnosti. U njoj je objašnjeno kako obrađujemo Vaše podatke. Zasebnu dozvolu tražićemo kada je potrebna.</T> : null}
           {linkError ? <ErrorLine>{linkError}</ErrorLine> : null}
         </View>
         {processorGroup ?? <InlineNote tone="quiet" art={null}>{state.processorError ?? 'Podaci o obrađivačima još nisu objavljeni.'}</InlineNote>}
@@ -168,7 +169,7 @@ export function PublicLegalBody({ loading, bundle, error, onOpen, onRefresh }: {
 }) {
   return <View style={s.sheet}>
     {/* The invitation to read is only said when there is something to read. */}
-    {!loading && reviewedDocuments(bundle) ? <T variant="copy" tone="muted">Otvorite objavljene dokumente. Kad ih pročitaš, nastavi sa popunjavanjem.</T> : null}
+    {!loading && reviewedDocuments(bundle) ? <T variant="copy" tone="muted">Otvorite objavljene dokumente. Kada ih pročitate, nastavite sa popunjavanjem.</T> : null}
     {loading ? <QuietReadState title="Učitavamo pravne dokumente" body="Proveravamo objavljene verzije pre prikaza." art="document" />
       : <LegalDocumentRows bundle={bundle} onOpen={onOpen} />}
     {error ? <ErrorLine>{error}</ErrorLine> : null}
