@@ -1,11 +1,11 @@
 {
   "state": "DRAFT_REVIEW_ONLY_NOT_A_POLICY",
   "source": "DEV catalog metadata, 2026-11-29",
-  "projection_sha256": "1cb19eba529f269644da920356f4a484cec198eae7eff6819dd5d99ca51f88a5",
+  "projection_sha256": "14b899c7dfa2a8c14f4448fb6b1efabd86d70634f668db3a6b664b3a71ea06d5",
   "artifact_lifetime_seconds_proposed": 604800,
   "snapshot_lifetime_seconds_proposed": 604800,
   "download_lifetime_seconds_proposed": 900,
-  "notes": "DRAFT ONLY. Existing decisions require per-field review; personal periods and classification hints now have owner-scoped projections with DEV regression proof. No policy activation. Classification free text requires third-party and sensitive-data review.",
+  "notes": "DRAFT ONLY. New owner-scoped projections and DEV proofs. Existing decisions require field-by-field approval. Historical location points are limited to owner-confirmed records; raw topology/binding and third-party data require separate review. Cursor data is operational; global cursor is never exported. No policy activation.",
   "datasets": [
     {
       "key": "account",
@@ -1238,7 +1238,58 @@
       "decision": "REVIEW_REQUIRED",
       "includedFields": [],
       "exclusionReason": null
+    },
+    {
+      "key": "ownTaskPreEvaluations",
+      "dataClass": "AI_VOLATILE",
+      "availableFields": [
+        "reviewId",
+        "state",
+        "outcome",
+        "createdAt",
+        "settledAt"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "ownResponseDeclines",
+      "dataClass": "COMMAND_LEDGERS",
+      "availableFields": [
+        "responseId",
+        "responseVersion",
+        "status",
+        "createdAt"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "ownLocationMigrationPreimage",
+      "dataClass": "NEED_SENSITIVE",
+      "availableFields": [
+        "needId",
+        "capturedAt",
+        "confirmedAt",
+        "points"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
+    },
+    {
+      "key": "ownRetentionCursor",
+      "dataClass": "COMMAND_LEDGERS",
+      "availableFields": [
+        "abandonedAt",
+        "conversationId"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
     }
   ],
-  "projection_version": "OWN_ACCOUNT_V5_13"
+  "projection_version": "OWN_ACCOUNT_V5_15"
 }
