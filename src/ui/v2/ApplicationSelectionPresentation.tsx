@@ -28,7 +28,7 @@ import { LARGE_TEXT_SCALE, useLayoutClass, useWindowRoom } from '../system/textS
 import { brandAction, sys } from '../system/tokens';
 import { usePullRefresh } from '../system/usePullRefresh';
 import { T } from '../Text';
-import { CandidateCard, CandidateCompareCard, CandidatePerson, UNPRICED, candidateChip, candidateHas, candidateStatus, candidateTime, candidateValue } from './CandidateFace';
+import { CandidateCard, CandidateCompareCard, CandidatePerson, UNPRICED, candidateCapacityLabel, candidateChip, candidateHas, candidateStatus, candidateTime, candidateValue } from './CandidateFace';
 import { candidateRatingValue } from '../../data/candidateRating';
 import { DogovorenoMoment } from './DogovorenoMoment';
 import { ChoiceRow } from './offer/ChoiceRow';
@@ -552,6 +552,14 @@ export function CandidateSelectionPresentation({ need, candidate, back, chooseNe
         <TaskCapacity capacity={need.pokrivenost} />
       </View>
       <CandidatePerson candidate={candidate} photo={photo} onPress={() => { void openProfile(); }} disabled={busy} />
+      {candidateCapacityLabel(candidate) ? <View style={s.notes}>
+        <T variant="bodyStrong">{candidateCapacityLabel(candidate)}</T>
+        <T variant="note" tone="muted">{candidate.svojstvoPruzaoca==='PRIVATE'
+          ? 'Prema izjavi pružaoca, ova usluga se nudi izvan poslovne delatnosti. Posebna potrošačka prava prema trgovcu ne primenjuju se na taj odnos.'
+          : candidate.svojstvoPruzaoca==='BUSINESS'
+          ? 'Pružalac je izjavio da nastupa poslovno. Dodatne informacije o trgovcu i pravima potrošača moraju biti dostupne pre ugovaranja.'
+          : 'Nema sačuvane izjave za ovu prijavu. Ne pretpostavljamo da pružalac nastupa privatno.'}</T>
+      </View> : null}
       {/* The same state as the card, always: the chip (the sheet is where a person decides, so it says where the application stands),
           the reason beside it when it is not simply open, and the one thing to do when it cannot be chosen now. */}
       <View style={s.state}>

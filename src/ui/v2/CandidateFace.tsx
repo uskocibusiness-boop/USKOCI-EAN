@@ -174,6 +174,10 @@ export function messagePreview(message: string): { text: string; cut: boolean } 
  * people, what the person has, a bounded preview of the message and, for an application that cannot be chosen, why. `measure` is the
  * list's one comparative mark ("Najniža cena"), said last, as the card draws it.
  */
+export function candidateCapacityLabel(k: Pick<KandidatProjekcija,'svojstvoPruzaoca'>): string | null {
+  return k.svojstvoPruzaoca==='PRIVATE'?'Privatno lice':k.svojstvoPruzaoca==='BUSINESS'?'Poslovno (trgovac)':k.svojstvoPruzaoca==='UNKNOWN'?'Svojstvo nije potvrđeno':null;
+}
+
 export function candidateSpoken(k: KandidatProjekcija, taskTerm: string, timezone?: string | null, viewed = false, measure?: string | null): string {
   const trust = candidateTrust(k), reason = candidateStatus(k), has = candidateHas(k);
   const message = k.napomena?.trim() ?? '';
@@ -181,7 +185,7 @@ export function candidateSpoken(k: KandidatProjekcija, taskTerm: string, timezon
   const price = candidateValue(k), proposed = candidateTime(k, timezone);
   return [prijavaStatusWord(candidateChip(k, viewed)), `${trust.spoken.charAt(0).toLocaleUpperCase('sr-Latn-RS')}${trust.spoken.slice(1)}`,
     proposed ? `Može: ${proposed}` : `Termin: ${taskTerm}`, price.kind === 'amount' ? `Ponuda: ${price.amount} ${price.basis}` : UNPRICED, osoba(k.pokrivaMesta),
-    has?.text ?? null,
+    candidateCapacityLabel(k), has?.text ?? null,
     message ? `Poruka: „${preview.text}${preview.cut ? '…' : ''}“. Otvori prijavu za celu poruku` : null, reason?.text.replace(/\.$/, '') ?? measure ?? null]
     .filter((part): part is string => typeof part === 'string' && part.trim().length > 0).join('. ').concat('.');
 }
@@ -264,6 +268,7 @@ export const CandidateCard = memo(function CandidateCard({ candidate: k, timezon
           <View style={s.identity}>
             <T variant="bodyStrong" style={s.name}>{k.ime}</T>
             <CandidateTrustLine candidate={k} />
+            {candidateCapacityLabel(k) ? <T variant="note" tone="muted">{candidateCapacityLabel(k)}</T> : null}
             {stacked ? total : null}
           </View>
           {stacked ? null : total}
@@ -321,6 +326,7 @@ export const CandidateCompareCard = memo(function CandidateCompareCard({ candida
             <View style={[!aligned && s.identity, s.comparePersonCopy]}>
               <T variant="heading" style={s.compareName} numberOfLines={aligned ? 3 : undefined}>{k.ime}</T>
               <CandidateTrustLine candidate={k} />
+              {candidateCapacityLabel(k) ? <T variant="note" tone="muted">{candidateCapacityLabel(k)}</T> : null}
             </View>
           </View>
           <PrijavaState status={candidateChip(k, viewed)} reason={reason ? { text: reason.text, tone: reason.tone } : null} silent />

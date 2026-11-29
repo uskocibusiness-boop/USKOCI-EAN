@@ -96,11 +96,13 @@ function mapCandidate(raw: any): KandidatProjekcija {
   // A count the read did not carry is unknown, never zero (review r4 rk item 4): "0 završenih poslova" was a number the
   // server never sent.
   const completed = Number.isInteger(trust?.completedCount) && trust.completedCount >= 0 ? trust.completedCount : null;
+  if (raw.providerCapacity !== undefined && !['PRIVATE','BUSINESS','UNKNOWN'].includes(raw.providerCapacity)) throw new Error('CANDIDATE_PROVIDER_CAPACITY_INVALID');
   const evidence = dokaz(raw.applicationEvidence);
   const vozila = evidence.vozila;
 
   return {
     prijavaId: raw.responseId,
+    ...(raw.providerCapacity === undefined ? {} : { svojstvoPruzaoca: raw.providerCapacity }),
     radnikProfilId: raw.workerProfileId,
     verzija: raw.version,
     hash: raw.contentHash,
