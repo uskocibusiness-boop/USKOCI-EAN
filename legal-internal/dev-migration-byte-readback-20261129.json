@@ -117,7 +117,18 @@
       "recorded_statement_count": 1,
       "exact": true,
       "source_blob": "786dfcdab752d6f20e00677ef10c56c9130d3978"
+    },
+    {
+      "file": "20261129155908_provider_capacity_per_service_staged.sql",
+      "source_md5": "21eda5db392a8017e0a2535312378788",
+      "source_sha256": "fa9f703e2828085b3ec93e6de3e6932019fe244cdc58dc1624cb5e1496803554",
+      "source_bytes": 113636,
+      "recorded_statement_md5": "21eda5db392a8017e0a2535312378788",
+      "recorded_statement_sha256": "fa9f703e2828085b3ec93e6de3e6932019fe244cdc58dc1624cb5e1496803554",
+      "recorded_statement_count": 1,
+      "exact": true,
+      "source_blob": "193cd781137d9b9deee311baf75a65154d0dd184"
     }
   ],
-  "latest_verified_source_head": "b75ea6082e7bee05606c0c31504049c80d3880e4"
+  "latest_verified_source_head": "f38e015cc48b12f829f64be2134bdb33becf5934"
 }
