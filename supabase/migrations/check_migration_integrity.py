@@ -856,6 +856,7 @@ FORWARD_20261129 = [
     ("20261129144451_privacy_digest_dependency_coverage.sql", "a47e518997525ea8df40b46727cf60ad", "9fbd32933e6c28e566c7aafcee6d455e44d9ebacd34d948df8cf843b253e53f0", 13017),
     ("20261129150326_provider_capacity_declaration_staged.sql", "9c833e3e7f6948f1cd1ba25a3c11da61", "87ed6e26aa6a68ea82c033445318eff026ab831863711a92827d4978574e1e70", 88302),
     ("20261129150447_provider_capacity_owner_receipt.sql", "35697b67821bc2b55375148b545cf554", "7376e4899ae88140a5ffda8e7d5f52301d8657b1db1a5e6f5135affdeb17eccc", 2272),
+    ("20261129151832_provider_capacity_application_snapshot_staged.sql", "630f586b623119a5b318a6c2905fa9f5", "d96cef33ee62402cb97bade3a312e06e7b24a214b3dbffca318511660764f203", 105285),
 ]
 
 
