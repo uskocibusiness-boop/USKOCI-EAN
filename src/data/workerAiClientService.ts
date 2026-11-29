@@ -2,6 +2,7 @@ import { isPublicGrid } from '../lib/publicGrid';
 import { AI_CREDITS_UNAVAILABLE, AI_CREDITS_UNAVAILABLE_COPY } from '../contracts/aiAvailability';
 import { decodeWorkerAreas, type WorkerArea } from '../contracts/workerAreas';
 import { decodeServiceHandoff } from '../contracts/serviceHandoff';
+import { decodeReviewedProviderCapacities, WORKER_PROVIDER_CAPACITY_MISSING, WORKER_PROVIDER_CAPACITY_POLICY, type WorkerReviewedProviderCapacity } from '../contracts/workerProviderCapacityReview';
 import type { AiConversationIntent } from '../contracts/aiConversationIntent';
 import { decodeTaxonomySemanticReviewCandidates, type TaxonomySemanticReviewCandidate } from '../contracts/taxonomySemanticReview';
 import type { WorkerLocation } from '../contracts/location';
@@ -70,7 +71,8 @@ export type WorkerAiReviewClassification = Readonly<{
 }>;
 export type WorkerAiReview = Readonly<{ schemaVersion:'WORKER_PROFILE_V1'; reviewId:string; conversationId:string; accountId:string;
   profileId:string; revision:number; profile:WorkerAiProfile; activate:boolean; missingRequired:string[]; canAccept:boolean;
-  expiresAt:string; displayedContentDigest:string; equipmentPolicy?:'PRESERVE_LEGACY_NO_WRITE_V1'; workAreaPolicy?:'SIGNED_WORK_AREAS_V1' }> & Partial<WorkerAiReviewClassification>;
+  expiresAt:string; displayedContentDigest:string; equipmentPolicy?:'PRESERVE_LEGACY_NO_WRITE_V1'; workAreaPolicy?:'SIGNED_WORK_AREAS_V1';
+  providerCapacityPolicy?:typeof WORKER_PROVIDER_CAPACITY_POLICY; reviewedProviderCapacities?:WorkerReviewedProviderCapacity[] }> & Partial<WorkerAiReviewClassification>;
 export type WorkerAiSaved = Readonly<{ reviewId:string; conversationId:string; accountId:string; profileId:string;
   profileStatus:'DRAFT'|'ACTIVE'; saved:true; authoritative:true }>;
 export type WorkerAiSnapshot = Readonly<{ schemaVersion:'WORKER_PROFILE_V1'; conversationId:string; accountId:string; profileId:string;
@@ -233,16 +235,23 @@ export function decodeWorkerAiReview(raw:unknown,account:string,cid:string):Work
   const equipment=!!v&&Object.hasOwn(v,'equipmentPolicy');
   const areas=!!v&&Object.hasOwn(v,'workAreaPolicy');
   const semantic=!!v&&Object.hasOwn(v,'semanticReviewCandidates');
-  const keys=[...(extra?[...legacy,...classKeys]:legacy),...(semantic?['semanticReviewCandidates']:[]),...(areas?['workAreaPolicy']:[])];
+  const capacity=!!v&&(Object.hasOwn(v,'providerCapacityPolicy')||Object.hasOwn(v,'reviewedProviderCapacities'));
+  const keys=[...(extra?[...legacy,...classKeys]:legacy),...(semantic?['semanticReviewCandidates']:[]),...(areas?['workAreaPolicy']:[]),...(capacity?['providerCapacityPolicy','reviewedProviderCapacities']:[])];
   if(!v||(semantic&&!extra)||!exact(v,equipment?[...keys,'equipmentPolicy']:keys)
     ||(equipment&&v.equipmentPolicy!=='PRESERVE_LEGACY_NO_WRITE_V1')
     ||(areas&&v.workAreaPolicy!=='SIGNED_WORK_AREAS_V1')
     ||v.schemaVersion!=='WORKER_PROFILE_V1'||!uuid(v.reviewId)||!sameId(v.conversationId,cid)||!sameId(v.accountId,account)||!uuid(v.profileId)
     ||!revision(v.revision)||!profile||typeof v.activate!=='boolean'||typeof v.canAccept!=='boolean'||!Array.isArray(v.missingRequired)
-    ||v.missingRequired.length>4||v.missingRequired.some(x=>!['Ime','Mesto rada','Veštine','Država i mesto rada','Potvrda usluga za rad na daljinu'].includes(x))
+    ||v.missingRequired.length>(capacity?5:4)||v.missingRequired.some(x=>!['Ime','Mesto rada','Veštine','Država i mesto rada','Potvrda usluga za rad na daljinu',...(capacity?[WORKER_PROVIDER_CAPACITY_MISSING]:[])].includes(x))
     ||v.canAccept!==(v.missingRequired.length===0)||!text(v.expiresAt,40)||calendarInstant(v.expiresAt)===null||!digest(v.displayedContentDigest))return null;
   const classification=extra?decodeClassification(v,profile):null;
   if(extra&&!classification)return null;
+  // The staged signed capacity contract is only valid with an exact service plan.
+  // Old envelopes remain readable; the server must gate their use at rollout.
+  const capacities=capacity&&classification?.classificationState==='READY'
+    ?decodeReviewedProviderCapacities(v.reviewedProviderCapacities,profile.skills,classification.classificationCandidates):null;
+  if(capacity&&(v.providerCapacityPolicy!==WORKER_PROVIDER_CAPACITY_POLICY||!capacities
+    ||capacities.some(item=>item.capacity==='UNKNOWN')!==v.missingRequired.includes(WORKER_PROVIDER_CAPACITY_MISSING)))return null;
   // This is an activation refusal in the signed cityless REMOTE review, not a
   // missing location or permission to activate a proposed category on the client.
   if(v.missingRequired.includes('Potvrda usluga za rad na daljinu')
@@ -250,7 +259,7 @@ export function decodeWorkerAiReview(raw:unknown,account:string,cid:string):Work
       ||!classification.reviewedServiceModes.length||classification.reviewedServiceModes.some(mode=>mode.mode!=='REMOTE')))return null;
   return {schemaVersion:'WORKER_PROFILE_V1',reviewId:v.reviewId,conversationId:v.conversationId,accountId:v.accountId,profileId:v.profileId,
     revision:v.revision,profile,activate:v.activate,missingRequired:[...v.missingRequired],canAccept:v.canAccept,expiresAt:v.expiresAt,displayedContentDigest:v.displayedContentDigest,
-    ...classification,...(equipment?{equipmentPolicy:'PRESERVE_LEGACY_NO_WRITE_V1' as const}:{}),...(areas?{workAreaPolicy:'SIGNED_WORK_AREAS_V1' as const}:{})};
+    ...classification,...(capacities?{providerCapacityPolicy:WORKER_PROVIDER_CAPACITY_POLICY,reviewedProviderCapacities:capacities}:{}),...(equipment?{equipmentPolicy:'PRESERVE_LEGACY_NO_WRITE_V1' as const}:{}),...(areas?{workAreaPolicy:'SIGNED_WORK_AREAS_V1' as const}:{})};
 }
 function decodeWorkerAiSaved(raw:unknown,review:WorkerAiReview):WorkerAiSaved|null {
   const v=record(raw);

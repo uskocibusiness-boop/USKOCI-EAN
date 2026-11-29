@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { workerAreasLabel } from '../../contracts/workerAreas';
 import { serviceHandoffText } from '../../contracts/serviceHandoff';
+import { workerProviderCapacityLabel } from '../../contracts/workerProviderCapacityReview';
 import { StyleSheet, View } from 'react-native';
 import type { WorkerAiProfile, WorkerAiReview } from '../../data/workerAiClientService';
 import { T } from '../Text';
@@ -58,11 +59,12 @@ export function WorkerAiCard({profile,compact,review,disabled,reviewInFooter=fal
     <View testID="worker-understood-services" style={s.previewFacts}>
       {shownSkills.map(service=>{
         const scopes=modes.filter(item=>item.service===service).map(item=>item.mode==='ON_SITE'?'Kod domaćina':'Bez dolaska kod domaćina');
+        const capacity=workerProviderCapacityLabel(verifiedReview?.reviewedProviderCapacities?.find(item=>item.service===service)?.capacity);
         const handoff=scopes.length&&verifiedReview?.classificationState==='READY'
           ?serviceHandoffText(verifiedReview.classificationCandidates?.find(item=>item.service===service&&item.mode==='REMOTE')?.handoff):null;
         return <View key={service} style={s.service}>
           <T variant="bodyStrong">{service}</T>
-          {scopes.length?<T testID="worker-understood-mode" variant="note" tone="muted">{scopes.join(' · ')}</T>:null}
+          {scopes.length||capacity?<T testID="worker-understood-mode" variant="note" tone="muted">{[...scopes,...(capacity?[capacity]:[])].join(' · ')}</T>:null}
           {handoff?<T testID="worker-understood-handoff" variant="note" tone="muted">{handoff}</T>:null}
         </View>;
       })}
@@ -157,11 +159,12 @@ export function WorkerAiReviewDetails({review,onEdit,editDisabled=false,onAddNam
         // Scope shown here is part of the server-digested review, not a client
         // inference or a second approval form. Unclassified skills show no fake scope.
         const scopes=confirmedModes.filter(item=>item.service===skill).map(item=>item.mode==='ON_SITE'?'Na lokaciji':'Na daljinu');
+        const capacity=workerProviderCapacityLabel(review.reviewedProviderCapacities?.find(item=>item.service===skill)?.capacity);
         const handoff=review.classificationState==='READY'
           ?serviceHandoffText(review.classificationCandidates?.find(item=>item.service===skill&&item.mode==='REMOTE')?.handoff):null;
         return <View key={`${index}:${skill}`} testID="worker-review-service" style={s.service}>
           <T selectable variant="body" style={s.ink}>{skill}</T>
-          {scopes.length?<T variant="note" tone="muted">{scopes.join(' · ')}</T>:null}
+          {scopes.length||capacity?<T testID="worker-review-mode-capacity" variant="note" tone="muted">{[...scopes,...(capacity?[capacity]:[])].join(' · ')}</T>:null}
           {handoff?<T testID="worker-review-handoff" variant="note" tone="muted">Predaja: {handoff}</T>:null}
         </View>;
       })}</View>:<T variant="body" tone="muted">{EMPTY}</T>}
