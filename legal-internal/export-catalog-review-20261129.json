@@ -1,11 +1,11 @@
 {
   "state": "DRAFT_REVIEW_ONLY_NOT_A_POLICY",
   "source": "DEV catalog metadata, 2026-11-29",
-  "projection_sha256": "ad38ef9f618f41e2c71a28ca51817284cef7ecdf511633e455c648e15ebd8461",
+  "projection_sha256": "e676c53e398825c7a6fa6c9a8b2834dcc890febef1bdce11fc5ecd19111fb8c4",
   "artifact_lifetime_seconds_proposed": 604800,
   "snapshot_lifetime_seconds_proposed": 604800,
   "download_lifetime_seconds_proposed": 900,
-  "notes": "No personal rows queried. All dataset decisions pending per-field and ownership review. Do not pass this document to policy publishing RPC; current personal periods coverage missing.",
+  "notes": "DRAFT ONLY. All existing dataset decisions pending per-field and ownership review. Personal period projection added and checked by aggregate owner counts across 20 DEV accounts. Do not pass this document to policy publishing RPC; no legal approval or active delivery policy.",
   "datasets": [
     {
       "key": "account",
@@ -1208,6 +1208,20 @@
       "decision": "REVIEW_REQUIRED",
       "includedFields": [],
       "exclusionReason": null
+    },
+    {
+      "key": "ownAgreementPersonalPeriods",
+      "dataClass": "PROFILE_DATA",
+      "availableFields": [
+        "agreementId",
+        "startsAt",
+        "endsAt",
+        "updatedAt"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
     }
-  ]
+  ],
+  "projection_version": "OWN_ACCOUNT_V5_12"
 }
