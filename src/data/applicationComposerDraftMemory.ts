@@ -3,7 +3,7 @@
  * claims that an unsent draft survives an app restart. */
 export type UnsentApplicationDraft = {
   price: string; people: string; note: string; start: string | null; end: string | null;
-  providerCapacity?: 'PRIVATE' | 'BUSINESS'; capacityCategoryId?: string; capacityNeedRevision?: number;
+  providerCapacity?: 'PRIVATE' | 'BUSINESS'; capacityCategoryId?: string; capacityNeedRevision?: number; capacityDeclarationRevision?: number;
 };
 export type ApplicationDraftScope = { accountId: string; accountRevision: number; needId: string };
 
@@ -30,3 +30,9 @@ export const applicationComposerDraftMemory = {
   /** Also useful when the account session is explicitly retired. */
   clearAll(): void { drafts.clear(); },
 };
+
+/** Revision zero is an explicit choice made for this task/category, never an inferred profile value. */
+export function reconcileApplicationCapacityDraft(draft: UnsentApplicationDraft, capacity: { categoryId: string; capacity: 'PRIVATE' | 'BUSINESS' | 'UNKNOWN'; revision: number }, needRevision: number): UnsentApplicationDraft {
+  const explicit = capacity.capacity === 'UNKNOWN' && capacity.revision === 0 && draft.capacityDeclarationRevision === 0 && draft.capacityCategoryId === capacity.categoryId && draft.capacityNeedRevision === needRevision;
+  return { ...draft, providerCapacity: capacity.capacity === 'UNKNOWN' ? (explicit ? draft.providerCapacity : undefined) : capacity.capacity, capacityCategoryId: capacity.categoryId, capacityNeedRevision: needRevision, capacityDeclarationRevision: capacity.capacity === 'UNKNOWN' ? (explicit ? 0 : undefined) : capacity.revision };
+}

@@ -1,5 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+const requireTypeScript=()=>createRequire(import.meta.url)('typescript');
 import {readFileSync} from 'node:fs';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 test('application declaration is exact and is preserved by durable journal and readback',()=>{
@@ -12,6 +14,26 @@ test('application declaration is exact and is preserved by durable journal and r
 test('composer asks only for missing authoritative declaration, no selection by default',()=>{
  const route=read('src/app/(app)/prilike/[id]/prijava.tsx'),ui=read('src/ui/v2/ApplicationComposerPresentation.tsx');
  assert.match(route,/askProviderCapacity=\{data.capacity\?\.capacity === 'UNKNOWN'\}/);
- assert.match(route,/capacityNeedRevision === need.revizija/);
+ assert.match(route,/reconcileApplicationCapacityDraft\(session.draft, capacity, need.revizija\)/);
+ assert.match(route,/draft.capacityDeclarationRevision === 0/);
  assert.match(ui,/askProviderCapacity && !draft.providerCapacity/);
+});
+
+test('profile-derived capacity is never converted into implicit application consent',()=>{
+ const tsSource=read('src/data/applicationComposerDraftMemory.ts');
+ const ts= requireTypeScript();
+ const compiled=ts.transpileModule(tsSource,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
+ const mod={exports:{}};new Function('module','exports',compiled)(mod,mod.exports);
+ const {reconcileApplicationCapacityDraft:reconcile}=mod.exports;
+ const base={price:'1000',people:'1',note:'',start:null,end:null};
+ const unknown={categoryId:'a',capacity:'UNKNOWN',revision:0};
+ const known={categoryId:'a',capacity:'BUSINESS',revision:4};
+ const saved=reconcile(base,known,7);
+ assert.equal(saved.capacityDeclarationRevision,4);
+ assert.equal(reconcile(saved,unknown,7).providerCapacity,undefined);
+ const explicit={...reconcile(base,unknown,7),providerCapacity:'PRIVATE',capacityDeclarationRevision:0};
+ assert.equal(reconcile(explicit,unknown,7).providerCapacity,'PRIVATE');
+ assert.equal(reconcile(explicit,unknown,8).providerCapacity,undefined);
+ assert.equal(reconcile(explicit,{...unknown,categoryId:'b'},7).providerCapacity,undefined);
+ assert.equal(reconcile(reconcile(explicit,known,7),unknown,7).providerCapacity,undefined);
 });

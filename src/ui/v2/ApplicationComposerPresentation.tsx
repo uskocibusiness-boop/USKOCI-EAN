@@ -46,7 +46,7 @@ import { QuietReadState } from './QuietReadState';
  * button shows its spinner. A prijava is everything the person sends (the term, the price, the people, the message); the offer
  * is only the price in it, and the words say so.
  */
-export type ApplicationDraft = { price: string; people: string; note: string; start: string | null; end: string | null; providerCapacity?: 'PRIVATE' | 'BUSINESS'; capacityCategoryId?: string; capacityNeedRevision?: number };
+export type ApplicationDraft = { price: string; people: string; note: string; start: string | null; end: string | null; providerCapacity?: 'PRIVATE' | 'BUSINESS'; capacityCategoryId?: string; capacityNeedRevision?: number; capacityDeclarationRevision?: number };
 
 /** The largest amount the route accepts (a 32-bit integer), so the eye is told the same limit. */
 const MAX_PRICE = 2_147_483_647;

@@ -6,7 +6,7 @@ import type { Ishod, PodnesiPrijavuKomanda } from '../../../../data/ports';
 import { applicationRefusalGuidance, boundedApplicationSelectionRead, conclusiveApplicationRefusal, readApplicationSubmitResult, readApplicationCapacity, type ApplicationCapacityContext } from '../../../../data/applicationSelectionClientService';
 import { applicationCommandJournal, type ApplicationCommandRecord } from '../../../../data/applicationCommandJournal';
 import type { ReceiptAccount } from '../../../../data/serverReceipt';
-import { applicationComposerDraftMemory } from '../../../../data/applicationComposerDraftMemory';
+import { applicationComposerDraftMemory, reconcileApplicationCapacityDraft } from '../../../../data/applicationComposerDraftMemory';
 import { fixedApplicationPrice } from '../../../../data/needDetailPresentation';
 import { useOwnedEditor } from '../../../../hooks/useOwnedEditor';
 import { noviZahtevId } from '../../../../lib/idempotencija';
@@ -145,8 +145,7 @@ export default function Prijava() {
         ?? { price: '', people: '1', note: '', start: null, end: null }, need);
       else if (!session.pending) session.draft = withTaskPrice(session.draft, need);
       if (!session.pending && capacity && session.draft) {
-        const chosen = capacity.capacity === 'UNKNOWN' ? (session.draft.capacityCategoryId === capacity.categoryId && session.draft.capacityNeedRevision === need.revizija ? session.draft.providerCapacity : undefined) : capacity.capacity;
-        session.draft = { ...session.draft, providerCapacity: chosen, capacityCategoryId: capacity.categoryId, capacityNeedRevision: need.revizija };
+        session.draft = reconcileApplicationCapacityDraft(session.draft, capacity, need.revizija);
       }
       if (session.pending) session.pending.reconciled = !session.pending.inFlight;
       const result = session.pending?.result;
@@ -183,7 +182,7 @@ export default function Prijava() {
       if (typeof deadline === 'string' && Date.parse(deadline) <= Date.now()) { setValidation('Rok za prijave je istekao. Osvežite zadatak.'); return; }
       // Contacts are exchanged after the Agreement; the note stays here to be edited.
       if (textHasContact(draft.note)) { setValidation(APPLICATION_NOTE_CONTACT_MESSAGE); return; }
-      const providerCapacity = data.capacity?.capacity === 'UNKNOWN' ? draft.providerCapacity : data.capacity?.capacity;
+      const providerCapacity = data.capacity?.capacity === 'UNKNOWN' ? (draft.capacityDeclarationRevision === 0 && draft.capacityCategoryId === data.capacity.categoryId && draft.capacityNeedRevision === data.need.revizija ? draft.providerCapacity : undefined) : data.capacity?.capacity;
       if (!data.capacity || (providerCapacity !== 'PRIVATE' && providerCapacity !== 'BUSINESS')) { setValidation('Izaberite u kom svojstvu pružate ovu uslugu.'); return; }
       const command: PodnesiPrijavuKomanda = Object.freeze({ clientRequestId: noviZahtevId('prijava'), potrebaId: data.need.id, potrebaRevizija: data.need.revizija,
         radnikProfilId: data.profile.id, pokrivenaMesta: Number(draft.people), cenaRsd: Number(draft.price),
@@ -287,7 +286,10 @@ export default function Prijava() {
   return <ApplicationComposerPresentation applicationPriceBasis={pending?.applicationPriceBasis} need={currentNeed} opportunity={currentOpp}
     askProviderCapacity={data.capacity?.capacity === 'UNKNOWN'}
     draft={session.draft} change={draft => { if (current() && !editor.busy && !session.pending && !session.resetting && !session.journaling && !session.journalRecovery && !session.reading) {
-      session.draft = withTaskPrice(draft, data.need);
+      const previous = session.draft;
+      const explicitChoice = data.capacity?.capacity === 'UNKNOWN' && data.capacity.revision === 0 && (draft.providerCapacity === 'PRIVATE' || draft.providerCapacity === 'BUSINESS') && (draft.providerCapacity !== previous?.providerCapacity || previous?.capacityDeclarationRevision === 0);
+      const normalized = data.capacity ? reconcileApplicationCapacityDraft({ ...draft, capacityDeclarationRevision: explicitChoice ? 0 : previous?.capacityDeclarationRevision }, data.capacity, data.need.revizija) : draft;
+      session.draft = withTaskPrice(normalized, data.need);
       if (draftScope) applicationComposerDraftMemory.remember(draftScope, session.draft);
       setValidation(null); render(v => v + 1);
     } }}
