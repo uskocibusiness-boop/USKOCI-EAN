@@ -1,4 +1,5 @@
 import { decodeServiceHandoff, type ServiceHandoff } from './serviceHandoff';
+import type { WorkerProviderCapacity } from './workerProviderCapacityReview';
 
 /** Owned saved display facts only. They do not grant matching/activation rights. */
 export type WorkerSavedServiceStatus = 'CONFIRMED' | 'PENDING' | 'UNCONFIRMED';
@@ -7,17 +8,18 @@ export type WorkerSavedServiceMode = Readonly<{
 }>;
 export type WorkerSavedService = Readonly<{
   service: string; status: WorkerSavedServiceStatus; modes: readonly WorkerSavedServiceMode[];
+  providerCapacity?: Readonly<{capacity:WorkerProviderCapacity;revision:number}>;
 }>;
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const status = (value: unknown): value is WorkerSavedServiceStatus => ['CONFIRMED', 'PENDING', 'UNCONFIRMED'].includes(value as string);
 
 /** No string/global-mode inference. An absent old-server extension is handled by
  * the receipt decoder; a present malformed extension must never become consent. */
-export function decodeWorkerSavedServices(value: unknown): WorkerSavedService[] | null {
+export function decodeWorkerSavedServices(value: unknown, version:'WORKER_SAVED_SERVICES_V1'|'WORKER_SAVED_SERVICES_V2'='WORKER_SAVED_SERVICES_V1'): WorkerSavedService[] | null {
   if (!Array.isArray(value) || value.length > 50) return null;
   const services: WorkerSavedService[] = [], seen = new Set<string>();
   for (const row of value) {
-    if (!record(row) || Object.keys(row).some(key => !['service', 'status', 'modes'].includes(key))
+    if (!record(row) || Object.keys(row).some(key => !['service', 'status', 'modes', ...(version==='WORKER_SAVED_SERVICES_V2'?['providerCapacity']:[])].includes(key))
       || typeof row.service !== 'string' || !row.service.trim() || row.service.length > 500 || /[\u0000-\u001f\u007f]/.test(row.service)
       || seen.has(row.service) || !status(row.status) || !Array.isArray(row.modes) || row.modes.length > 4) return null;
     seen.add(row.service);
@@ -38,7 +40,15 @@ export function decodeWorkerSavedServices(value: unknown): WorkerSavedService[] 
     if ((hasPending && row.status !== 'PENDING')
       || (row.status === 'CONFIRMED' && (!hasConfirmed || hasUnconfirmed))
       || (row.status === 'UNCONFIRMED' && hasConfirmed && !hasUnconfirmed)) return null;
-    services.push({ service: row.service, status: row.status, modes });
+    let providerCapacity: WorkerSavedService['providerCapacity'];
+    if(version==='WORKER_SAVED_SERVICES_V2'){
+      const c=row.providerCapacity;
+      if(!record(c)||Object.keys(c).length!==2||!Object.hasOwn(c,'capacity')||!Object.hasOwn(c,'revision')||
+        typeof c.revision!=='number'||!Number.isSafeInteger(c.revision)||c.revision<0||c.revision>2147483647||
+        (c.capacity==='UNKNOWN'?c.revision!==0:(!['PRIVATE','BUSINESS'].includes(c.capacity as string)||c.revision===0||!hasConfirmed)))return null;
+      providerCapacity={capacity:c.capacity as WorkerProviderCapacity,revision:c.revision};
+    }
+    services.push({ service: row.service, status: row.status, modes, ...(providerCapacity?{providerCapacity}:{}) });
   }
   return services;
 }

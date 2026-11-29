@@ -328,7 +328,8 @@ function OwnedWorkerProfile({ accountId, accountRevision }: { accountId?: string
         reading={reading} aiOnly onEditPart={editPart} face={face} rating={accountId ? <RatingLine accountId={accountId} /> : undefined}
         executionModes={executionModes.view} refreshModes={executionModes.refresh} confirmMap={() => navigate('/profil/lokacija', true)}
         accountName={accountName} onUseAccountName={() => { void adoptAccountName(); }} nameWorking={nameWorking} /></View>}
-    {visible && status !== 'SUSPENDED' && providerCapacityPreviewBuilt() ? <V2Action
+    {/* Legacy preview entry only while the owned reader still has V1. V2 edits use the existing profile pencil/conversation. */}
+    {visible && status !== 'SUSPENDED' && providerCapacityPreviewBuilt() && (executionModes.view.kind==='confirmed'||executionModes.view.kind==='unconfirmed') && !executionModes.view.providerCapacityIncluded ? <V2Action
       label="Svojstvo pružaoca usluge" tone="neutral" kind="quiet"
       disabled={!enabled || !!pending || transportBusy} onPress={() => navigate('/profil/svojstvo')} /> : null}
     {leave.sheet}
