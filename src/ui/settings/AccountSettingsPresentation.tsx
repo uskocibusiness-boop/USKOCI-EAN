@@ -11,7 +11,7 @@ import type { ProfileHubPath } from '../profile/ProfileHubPresentation';
 import type { HubWords } from '../profile/hubStates';
 
 /** Figma 2:144: compact account groups. Existing destinations and route admission stay intact. */
-export function AccountSettings({ busy, version, words, open, onBack, showProviderCapacity = false }: {
+export function AccountSettings({ busy, version, words, open, onBack, showProviderCapacity: _retiredProviderCapacity }: {
   busy: boolean; version?: string; words: HubWords; showProviderCapacity?: boolean;
   open: (path: ProfileHubPath) => void; onBack: () => void;
 }) {
@@ -23,7 +23,6 @@ export function AccountSettings({ busy, version, words, open, onBack, showProvid
     <AccountGroup title="Nalog">
       {row('Lični podaci', 'person', '/profil/podaci')}
       {row('Pristup nalogu', 'lock', '/profil/lozinka')}
-      {showProviderCapacity ? row('Svojstvo pružaoca usluge', 'document', '/profil/svojstvo') : null}
     </AccountGroup>
     <AccountGroup title="Aplikacija">
       {row('AI razgovori', 'chat', '/ai-istorija')}

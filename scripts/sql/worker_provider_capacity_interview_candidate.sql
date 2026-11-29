@@ -752,5 +752,13 @@ REVOKE EXECUTE ON FUNCTION public.rpc_save_worker_location(text,jsonb,boolean) F
 REVOKE EXECUTE ON FUNCTION public.rpc_save_worker_capacity(text,jsonb) FROM PUBLIC,anon,authenticated;
 REVOKE EXECUTE ON FUNCTION public.rpc_save_worker_availability(text,jsonb) FROM PUBLIC,anon,authenticated;
 REVOKE EXECUTE ON FUNCTION public.rpc_prepare_worker_ai_review_taxonomy_confirmed(uuid,integer,boolean,jsonb) FROM PUBLIC,anon,authenticated;
+-- Retire the application-derived shortcut: it could prepare a new service
+-- review without an explicit user statement in the owned Gemini interview.
+DO $retire_app_service$
+BEGIN
+ IF (SELECT md5(prosrc) FROM pg_proc WHERE oid=to_regprocedure('public.rpc_worker_service_from_application(uuid,uuid,uuid,boolean)')) IS DISTINCT FROM '5166aa0e568cb7010ffd522f71c9aafb'
+ THEN RAISE EXCEPTION 'WORKER_CAPACITY_PREIMAGE_DRIFT: application service shortcut'; END IF;
+END $retire_app_service$;
+REVOKE EXECUTE ON FUNCTION public.rpc_worker_service_from_application(uuid,uuid,uuid,boolean) FROM PUBLIC,anon,authenticated;
 -- Promotion still blocked pending execution proof of atomic rollback, lock order,
 -- inactive/active matching isolation, privacy coverage and client rollout.

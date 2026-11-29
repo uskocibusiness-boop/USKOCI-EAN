@@ -2,7 +2,6 @@ import { useCallback, useRef, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 import { sesijaSada, useSesija } from '../../../store/sesija';
 import { readBuildIdentity } from '../../../data/buildIdentity';
-import { providerCapacityPreviewBuilt } from '../../../data/providerCapacityClientService';
 import { hubWords, versionWord } from '../../../ui/profile/hubStates';
 import { useHubStates, type HubStateKey } from '../../../ui/profile/useHubStates';
 import type { ProfileHubPath } from '../../../ui/profile/ProfileHubPresentation';
@@ -31,7 +30,7 @@ export default function Podesavanja() {
     visit.busy = true; setBusy(true); return visit;
   };
   const navigate = (action: () => void) => { if (begin()) action(); };
-  return <AccountSettings busy={busy} words={words} showProviderCapacity={providerCapacityPreviewBuilt()}
+  return <AccountSettings busy={busy} words={words}
     version={versionWord(readBuildIdentity().version)}
     open={(path: ProfileHubPath) => navigate(() => router.navigate(path))}
     onBack={() => navigate(() => router.canGoBack() ? router.back() : router.replace('/profil'))} />;
