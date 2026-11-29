@@ -3,7 +3,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import type { MojaPrijavaProjekcija, PotrebaProjekcija, PrilikaProjekcija, RadnikProfilProjekcija } from '../../../../contracts/projections';
 import type { Ishod, PodnesiPrijavuKomanda } from '../../../../data/ports';
-import { applicationRefusalGuidance, boundedApplicationSelectionRead, conclusiveApplicationRefusal, readApplicationSubmitResult } from '../../../../data/applicationSelectionClientService';
+import { applicationRefusalGuidance, boundedApplicationSelectionRead, conclusiveApplicationRefusal, readApplicationSubmitResult, readApplicationCapacity, type ApplicationCapacityContext } from '../../../../data/applicationSelectionClientService';
 import { applicationCommandJournal, type ApplicationCommandRecord } from '../../../../data/applicationCommandJournal';
 import type { ReceiptAccount } from '../../../../data/serverReceipt';
 import { applicationComposerDraftMemory } from '../../../../data/applicationComposerDraftMemory';
@@ -19,7 +19,7 @@ const NOT_SAVED_ON_DEVICE = 'Prijava nije sačuvana na telefonu. Oslobodite pros
 const NOT_RETIRED_ON_DEVICE = 'Stara prijava nije uklonjena sa telefona. Pokušajte ponovo; nova prijava još nije otvorena.';
 const JOURNAL_RECOVERY_REQUIRED = 'Prvo proverite da li je prethodna prijava poslata. Izaberite „Proveri da li je poslato“.';
 type Receipt = { prijavaId: string; verzija: number; hash: string; osnovaCene?: 'TOTAL' | 'HOURLY' };
-type Loaded = { need: PotrebaProjekcija; opportunity: PrilikaProjekcija; profile: RadnikProfilProjekcija; applications: MojaPrijavaProjekcija[]; receipt: Receipt | null };
+type Loaded = { need: PotrebaProjekcija; opportunity: PrilikaProjekcija; profile: RadnikProfilProjekcija; applications: MojaPrijavaProjekcija[]; receipt: Receipt | null; capacity: ApplicationCapacityContext | null };
 type Pending = { applicationPriceBasis: 'TOTAL' | 'HOURLY' | null; command: PodnesiPrijavuKomanda; need: PotrebaProjekcija; opportunity: PrilikaProjekcija; profile: RadnikProfilProjekcija; result: Ishod<Receipt> | null; inFlight: boolean; reconciled: boolean };
 /** A refresh only reads the original command's result. An absent receipt cannot
  * retire the journal or authorize a different request. Legacy receipts prove
@@ -122,13 +122,19 @@ export default function Prijava() {
       const need = liveNeed ?? session.pending?.need;
       const profile = liveProfile ?? session.pending?.profile;
       if (!opportunity || !need || !profile) return { ok: false, kod: 'UNAVAILABLE', poruka: 'Podaci za prijavu nisu dostupni. Proverite zadatak i svoj profil.' };
+      // An uncertain command is always recovered exactly, without a new declaration read.
+      const capacityRead = !storedRecord && !session.pending && profile.stanje === 'ACTIVE' && opportunity.primaNovePrijave === true
+        ? await boundedApplicationSelectionRead(readApplicationCapacity(need.id,need.revizija,profile.id,{accountId,accountRevision})) : null;
+      if (!ownsRead()) return { ok:false,kod:'STALE_READ',poruka:'Osvežite pa pokušajte ponovo.' };
+      if (capacityRead && !capacityRead.ok) return capacityRead;
+      const capacity = capacityRead?.ok ? capacityRead.podatak : null;
       if (storedRecord && !session.pending) {
         const command = storedRecord.command;
         // Missing old metadata stays unknown; a current task cannot fill it in.
         session.pending = { applicationPriceBasis: storedRecord.applicationPriceBasis ?? null, command, need, opportunity, profile,
           result: null, inFlight: false, reconciled: false };
         session.draft = { price: String(command.cenaRsd), people: String(command.pokrivenaMesta), note: command.napomena ?? '',
-          start: command.predlozeniPocetak, end: command.predlozeniKraj };
+          start: command.predlozeniPocetak, end: command.predlozeniKraj, providerCapacity: command.providerCapacity };
         if (draftScope) applicationComposerDraftMemory.clear(draftScope);
       }
       // Displayed terms and command revision come from the same Need read.
@@ -137,9 +143,13 @@ export default function Prijava() {
       if (!session.draft) session.draft = withTaskPrice((draftScope ? applicationComposerDraftMemory.read(draftScope) : null)
         ?? { price: '', people: '1', note: '', start: null, end: null }, need);
       else if (!session.pending) session.draft = withTaskPrice(session.draft, need);
+      if (!session.pending && capacity && session.draft) {
+        const chosen = capacity.capacity === 'UNKNOWN' ? (session.draft.capacityCategoryId === capacity.categoryId && session.draft.capacityNeedRevision === need.revizija ? session.draft.providerCapacity : undefined) : capacity.capacity;
+        session.draft = { ...session.draft, providerCapacity: chosen, capacityCategoryId: capacity.categoryId, capacityNeedRevision: need.revizija };
+      }
       if (session.pending) session.pending.reconciled = !session.pending.inFlight;
       const result = session.pending?.result;
-      return { ok: true, podatak: { opportunity: displayedOpportunity, need, profile, applications, receipt: result?.ok ? result.podatak : null } };
+      return { ok: true, podatak: { opportunity: displayedOpportunity, need, profile, applications, capacity, receipt: result?.ok ? result.podatak : null } };
     } catch { return { ok: false, kod: 'READ_FAILED', poruka: 'Podatke za prijavu trenutno nije moguće učitati. Proverite vezu i pokušajte ponovo.' }; }
     finally { if (generation === session.readRevision) session.reading = false; }
   }, [id, izvor, session, draftScope, user?.id, accountRevision, router]);
@@ -172,10 +182,12 @@ export default function Prijava() {
       if (typeof deadline === 'string' && Date.parse(deadline) <= Date.now()) { setValidation('Rok za prijave je istekao. Osvežite zadatak.'); return; }
       // Contacts are exchanged after the Agreement; the note stays here to be edited.
       if (textHasContact(draft.note)) { setValidation(APPLICATION_NOTE_CONTACT_MESSAGE); return; }
+      const providerCapacity = data.capacity?.capacity === 'UNKNOWN' ? draft.providerCapacity : data.capacity?.capacity;
+      if (!data.capacity || (providerCapacity !== 'PRIVATE' && providerCapacity !== 'BUSINESS')) { setValidation('Izaberite u kom svojstvu pružate ovu uslugu.'); return; }
       const command: PodnesiPrijavuKomanda = Object.freeze({ clientRequestId: noviZahtevId('prijava'), potrebaId: data.need.id, potrebaRevizija: data.need.revizija,
         radnikProfilId: data.profile.id, pokrivenaMesta: Number(draft.people), cenaRsd: Number(draft.price),
         // New applications never invent a second term; old saved commands keep their exact original fields.
-        predlozeniPocetak: null, predlozeniKraj: null, napomena: draft.note.trim() || null });
+        predlozeniPocetak: null, predlozeniKraj: null, napomena: draft.note.trim() || null, providerCapacity });
       // PKG-006: the identity is durable before any I/O. Without it nothing is sent, and the
       // composer stays editable for a plain retry (no request ever left this device).
       session.journaling = true;
@@ -271,6 +283,7 @@ export default function Prijava() {
   const currentNeed = pending?.need ?? data.need;
   const currentOpp = pending?.opportunity ?? data.opportunity;
   return <ApplicationComposerPresentation applicationPriceBasis={pending?.applicationPriceBasis} need={currentNeed} opportunity={currentOpp}
+    askProviderCapacity={data.capacity?.capacity === 'UNKNOWN'}
     draft={session.draft} change={draft => { if (current() && !editor.busy && !session.pending && !session.resetting && !session.journaling && !session.journalRecovery && !session.reading) {
       session.draft = withTaskPrice(draft, data.need);
       if (draftScope) applicationComposerDraftMemory.remember(draftScope, session.draft);
@@ -287,7 +300,7 @@ export default function Prijava() {
         ? 'Ne znamo da li je prijava stigla. Pošaljite istu prijavu još jednom — ako je već stigla, neće biti poslata dvaput.'
         : null))}
     refreshHelps={validation !== NOT_SAVED_ON_DEVICE && validation !== NOT_RETIRED_ON_DEVICE}
-    canSubmit={!session.journalRecovery && data.profile.stanje === 'ACTIVE' && data.opportunity.primaNovePrijave === true}
+    canSubmit={!session.journalRecovery && data.profile.stanje === 'ACTIVE' && data.opportunity.primaNovePrijave === true && (!!pending || !!data.capacity)}
     // The same two facts that decide canSubmit, said in words with the way out (owner's rule: a grey button has a reason beside it).
     blocked={data.profile.stanje !== 'ACTIVE'
       ? { reason: 'Profil majstora još nije aktivan — bez njega ponuda ne može da se pošalje.', actionLabel: 'Dopunite profil majstora',

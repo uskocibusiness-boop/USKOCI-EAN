@@ -3,6 +3,7 @@
  * claims that an unsent draft survives an app restart. */
 export type UnsentApplicationDraft = {
   price: string; people: string; note: string; start: string | null; end: string | null;
+  providerCapacity?: 'PRIVATE' | 'BUSINESS'; capacityCategoryId?: string; capacityNeedRevision?: number;
 };
 export type ApplicationDraftScope = { accountId: string; accountRevision: number; needId: string };
 

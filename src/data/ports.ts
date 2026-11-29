@@ -113,6 +113,8 @@ export type PodnesiPrijavuKomanda = Idempotentno & {
   predlozeniPocetak: string | null;
   predlozeniKraj: string | null;
   napomena: string | null;
+  /** Explicit or previously confirmed legal fact for this exact application. Absent only on old durable commands. */
+  providerCapacity?: 'PRIVATE' | 'BUSINESS';
 };
 
 /**
