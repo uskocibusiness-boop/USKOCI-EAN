@@ -1,6 +1,7 @@
 import type { AiNeedV2Conversation } from '../../../contracts/aiNeedV2';
 import type { AiTaskReviewEnvelope } from '../../../data/aiTaskReviewClientService';
 import type { WorkerAiSnapshot } from '../../../data/workerAiClientService';
+import { WORKER_PROVIDER_CAPACITY_POLICY } from '../../../contracts/workerProviderCapacityReview';
 import { reviewFactProblem } from '../../../data/reviewFactProblem';
 import { normalizeNeedLocation, pointsMissing } from '../../../lib/location';
 import { completeDraftProposal } from '../../../ui/v2/draftSummary';
@@ -57,7 +58,10 @@ export function workerReviewPresentable(snapshot: WorkerAiSnapshot): boolean {
   if (!review || snapshot.status !== 'OPEN' || snapshot.stale || snapshot.safety !== 'ALLOW'
     || review.accountId !== snapshot.accountId || review.conversationId !== snapshot.conversationId
     || review.profileId !== snapshot.profileId || review.revision !== snapshot.revision
-    || !review.canAccept || review.missingRequired.length || review.classificationState !== 'READY') return false;
+    || !review.canAccept || review.missingRequired.length || review.classificationState !== 'READY'
+    || review.providerCapacityPolicy!==WORKER_PROVIDER_CAPACITY_POLICY
+    || !review.profile.skills.length || review.reviewedProviderCapacities?.length!==review.profile.skills.length
+    || review.reviewedProviderCapacities.some(item=>item.capacity!=='PRIVATE'&&item.capacity!=='BUSINESS')) return false;
   const onSite = review.reviewedServiceModes?.some(item => item.mode === 'ON_SITE');
   return !onSite || !!review.profile.workAreas?.length
     || !!review.profile.location.operatingCountryCode && review.profile.location.city.trim().length >= 2;

@@ -116,7 +116,7 @@ BEGIN
     ((SELECT count(*) FROM private.work_taxonomy_categories other WHERE other.state='ESTABLISHED'
       AND (other.canonical_key=n.service_key OR EXISTS(SELECT 1 FROM private.work_taxonomy_aliases a
        WHERE a.category_id=other.id AND a.normalized_key=n.service_key)))=0
-     AND s.receipt->>'profileStatus'='ACTIVE'
+     AND s.receipt->>'profileStatus' IN ('ACTIVE','DRAFT')
      AND private.taxonomy_category_path_valid_v1(c.id)
      AND NOT EXISTS(SELECT 1 FROM private.work_taxonomy_categories child
        WHERE child.parent_id=c.id AND child.state='ESTABLISHED')

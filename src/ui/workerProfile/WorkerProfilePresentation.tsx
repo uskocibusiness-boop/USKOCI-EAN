@@ -192,7 +192,7 @@ export function WorkerProfileForm({ draft, disabled, status, navigate, openConve
   if (introOnly || (!profileExists && status === null)) return <View testID="worker-profile-intro" style={s.setupIntro}>
     <Image source={ROBOT_ASSETS.canWelcome} contentFit="contain" accessible={false} style={{ width: 104, height: 104 }} />
     <T variant="heading" accessibilityRole="header" style={s.ink}>Ispričajte čime se bavite</T>
-    <T variant="body" tone="muted">Koje zadatke želite da preuzimate, gde i kada Vam odgovara.</T>
+    <T variant="body" tone="muted">Koje usluge želite da nudite i kako ih pružate.</T>
     <T variant="note" tone="muted">Razgovor možete da nastavite kasnije. Profil aktivirate tek kada pregledate i potvrdite podatke.</T>
   </View>;
   return <>

@@ -34,3 +34,14 @@ test('source retires direct declaration, legacy activation and mode mutation',()
  }
  assert.ok(candidateSql.includes('SELECT public.rpc_prepare_worker_ai_review_taxonomy(p_conversation_id,p_expected_revision,p_activate)'));
 });
+
+test('source Save binds the existing reviewed plan before returning the receipt',()=>{
+ const save=candidateSql.split('CREATE OR REPLACE FUNCTION public.rpc_save_worker_ai_review(')[1];
+ const insert=save.indexOf('insert into private.worker_ai_saves');
+ const batch=save.indexOf('v_batch:=public.rpc_taxonomy_commit_reviewed_batch_service');
+ const binding=save.indexOf('v_binding:=private.worker_bind_confirmed_review_v1');
+ const returned=save.indexOf('return receipt;',binding);
+ assert.ok(insert>=0&&batch>insert&&binding>batch&&returned>binding);
+ assert.match(save,/WORKER_BINDING_NOT_COMMITTED/);
+ assert.match(candidateSql,/REVOKE ALL ON FUNCTION private.worker_bind_confirmed_review_v1\(uuid,uuid,uuid,uuid\) FROM PUBLIC,anon,authenticated,service_role/);
+});

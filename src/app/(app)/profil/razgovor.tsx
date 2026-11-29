@@ -12,7 +12,6 @@ import { rememberAiCorrection, takeAiCorrection, type AiCorrectionIntent } from 
 import { useOwnedEditor } from '../../../hooks/useOwnedEditor';
 import { noviUuidZahtevId } from '../../../lib/idempotencija';
 import { sesijaSada, useSesija } from '../../../store/sesija';
-import { inferWorkerExecutionModes, workerExecutionModeClientService } from '../../../data/workerExecutionModeClientService';
 
 import { useHoldToTalk } from '../../../features/voice/useHoldToTalk';
 import { AiConversationShell } from '../../../ui/aiFirst/AiConversationShell';
@@ -451,16 +450,7 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
     await savePanel('saving',async()=>{const saved=await api.save(reviewed,key);if(!current())return unavailable();
       const result=await read();if(!current())return unavailable();
       if(result.ok&&result.podatak.saved?.reviewId===reviewed.reviewId){
-        // Legacy (unsigned) saves retain their historical global-mode bridge.
-        // A SIGNED review — READY or PENDING — must not issue a second global
-        // mode write here. The post-Save binder atomically persists both the
-        // signed per-service modes and global choice after verifying the exact
-        // Save receipt. An async client write after Save would set updated_at
-        // after the Save timestamp and trigger WORKER_BINDER_NEWER_GLOBAL_MODE.
-        if(accountId&&reviewed.classificationState===undefined&&reviewed.profile){
-          const modes=inferWorkerExecutionModes(reviewed.profile.skills,reviewed.profile.location);
-          if(modes.length)void workerExecutionModeClientService.save(accountId,accountRevision,modes).catch(()=>undefined);
-        }
+        // The confirmed Save already includes all canonical service bindings.
         return result;
       }
       // A retired-field review may be rejected although its older source hash

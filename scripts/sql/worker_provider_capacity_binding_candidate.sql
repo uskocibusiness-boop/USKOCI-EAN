@@ -37,7 +37,7 @@ BEGIN
  OR s.receipt->>'reviewId' IS DISTINCT FROM r.id::text
  OR s.receipt->'saved' IS DISTINCT FROM 'true'::jsonb
  OR s.receipt->'authoritative' IS DISTINCT FROM 'true'::jsonb
- OR s.receipt->>'profileStatus' IS DISTINCT FROM 'ACTIVE'
+ OR coalesce(s.receipt->>'profileStatus','') NOT IN ('ACTIVE','DRAFT')
  THEN RAISE EXCEPTION 'CAPACITY_SAVE_REQUIRED' USING ERRCODE='42501'; END IF;
  IF EXISTS(SELECT 1 FROM private.worker_ai_saves newer WHERE newer.account_id=s.account_id
  AND newer.receipt->>'profileId'=NEW.profile_id::text

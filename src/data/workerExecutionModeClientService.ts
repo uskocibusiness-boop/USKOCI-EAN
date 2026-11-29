@@ -87,18 +87,15 @@ async function ownedWorkerId(accountId: string, accountRevision: number): Promis
 export const workerExecutionModeClientService = {
   async read(accountId: string, accountRevision: number): Promise<WorkerExecutionModeReceipt> {
     const profileId = await ownedWorkerId(accountId, accountRevision);
-    // Negotiate the same owned reader. Only a missing overload permits the
-    // legacy read; a transport/auth/malformed-response failure never does.
-    let result=await supabaseKlijent().rpc('rpc_get_worker_execution_modes', {
+    // Final reader must include per-service declarations; no V1 fallback.
+    const result=await supabaseKlijent().rpc('rpc_get_worker_execution_modes', {
       p_worker_profile_id: profileId, p_include_provider_capacity:true,
     });
     scoped(accountId, accountRevision);
-    if(result.error?.code==='PGRST202'){
-      result=await supabaseKlijent().rpc('rpc_get_worker_execution_modes',{p_worker_profile_id:profileId});
-      scoped(accountId,accountRevision);
-    }
     if (result.error) throw new Error('WORKER_MODE_READ_FAILED');
-    return decodeWorkerExecutionModeReceipt(result.data, profileId);
+    const receipt=decodeWorkerExecutionModeReceipt(result.data, profileId);
+    if(!receipt.providerCapacityIncluded)throw new Error('WORKER_SERVICE_CAPACITY_REQUIRED');
+    return receipt;
   },
 
   async save(accountId: string, accountRevision: number, modes: WorkerExecutionMode[]): Promise<WorkerExecutionModeReceipt> {

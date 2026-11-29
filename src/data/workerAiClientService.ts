@@ -242,7 +242,7 @@ export function decodeWorkerAiReview(raw:unknown,account:string,cid:string):Work
     ||(areas&&v.workAreaPolicy!=='SIGNED_WORK_AREAS_V1')
     ||v.schemaVersion!=='WORKER_PROFILE_V1'||!uuid(v.reviewId)||!sameId(v.conversationId,cid)||!sameId(v.accountId,account)||!uuid(v.profileId)
     ||!revision(v.revision)||!profile||typeof v.activate!=='boolean'||typeof v.canAccept!=='boolean'||!Array.isArray(v.missingRequired)
-    ||v.missingRequired.length>(capacity?5:4)||v.missingRequired.some(x=>!['Ime','Mesto rada','Veštine','Država i mesto rada','Potvrda usluga za rad na daljinu',...(capacity?[WORKER_PROVIDER_CAPACITY_MISSING]:[])].includes(x))
+    ||v.missingRequired.length>(capacity?12:4)||v.missingRequired.some(x=>!['Ime','Mesto rada','Veštine','Država i mesto rada','Potvrda usluga za rad na daljinu',...(capacity?[WORKER_PROVIDER_CAPACITY_MISSING,'Usluge','Način rada','Područje rada']:[])].includes(x))
     ||v.canAccept!==(v.missingRequired.length===0)||!text(v.expiresAt,40)||calendarInstant(v.expiresAt)===null||!digest(v.displayedContentDigest))return null;
   const classification=extra?decodeClassification(v,profile):null;
   if(extra&&!classification)return null;
@@ -250,9 +250,11 @@ export function decodeWorkerAiReview(raw:unknown,account:string,cid:string):Work
   // Old envelopes remain readable; the server must gate their use at rollout.
   const capacities=capacity&&classification?.classificationState==='READY'
     ?decodeReviewedProviderCapacities(v.reviewedProviderCapacities,profile.skills,classification.classificationCandidates):null;
+  const incompleteCapacityReview=capacity&&v.canAccept===false&&Array.isArray(v.reviewedProviderCapacities)&&v.reviewedProviderCapacities.length===0
+    &&v.missingRequired.some(x=>[WORKER_PROVIDER_CAPACITY_MISSING,'Usluge','Način rada'].includes(x as string));
   if(capacity&&(v.providerCapacityPolicy!==WORKER_PROVIDER_CAPACITY_POLICY||!classification
-    ||(classification.classificationState==='READY' ? (!capacities||capacities.some(item=>item.capacity==='UNKNOWN')!==v.missingRequired.includes(WORKER_PROVIDER_CAPACITY_MISSING))
-    : (!Array.isArray(v.reviewedProviderCapacities)||v.reviewedProviderCapacities.length!==0||v.canAccept||!v.missingRequired.includes(WORKER_PROVIDER_CAPACITY_MISSING)))))return null;
+    ||(!incompleteCapacityReview&&(classification.classificationState!=='READY'||!capacities
+      ||capacities.some(item=>item.capacity==='UNKNOWN')!==v.missingRequired.includes(WORKER_PROVIDER_CAPACITY_MISSING)))))return null;
   // This is an activation refusal in the signed cityless REMOTE review, not a
   // missing location or permission to activate a proposed category on the client.
   if(v.missingRequired.includes('Potvrda usluga za rad na daljinu')
@@ -356,7 +358,10 @@ export const workerAiClientService={
   },
   save:(review:WorkerAiReview,clientRequestId:string)=>{
     const owner=scope(),frozen=owner?decodeWorkerAiReview(review,owner.accountId,review.conversationId):null;
-    if(!frozen||!uuid(clientRequestId)||!frozen.canAccept)return Promise.resolve(failure('WORKER_AI_REVIEW_REQUIRED','Otvorite potpun pregled profila.'));
+    if(!frozen||!uuid(clientRequestId)||!frozen.canAccept||frozen.classificationState!=='READY'
+      ||frozen.providerCapacityPolicy!==WORKER_PROVIDER_CAPACITY_POLICY||!frozen.profile.skills.length
+      ||frozen.reviewedProviderCapacities?.length!==frozen.profile.skills.length
+      ||frozen.reviewedProviderCapacities.some(item=>item.capacity!=='PRIVATE'&&item.capacity!=='BUSINESS'))return Promise.resolve(failure('WORKER_AI_REVIEW_REQUIRED','Otvorite potpun pregled profila.'));
     return call('rpc_save_worker_ai_review',{p_review_id:frozen.reviewId,p_displayed_digest:frozen.displayedContentDigest,p_client_request_id:clientRequestId},
       (v,a)=>a===frozen.accountId?decodeWorkerAiSaved(v,frozen):null,true);
   },
