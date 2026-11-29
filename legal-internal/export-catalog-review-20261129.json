@@ -1,7 +1,7 @@
 {
   "state": "DRAFT_REVIEW_ONLY_NOT_A_POLICY",
   "source": "DEV catalog metadata, 2026-11-29",
-  "projection_sha256": "14b899c7dfa2a8c14f4448fb6b1efabd86d70634f668db3a6b664b3a71ea06d5",
+  "projection_sha256": "6044f219eac998de46bf5bc36aeaa1ea8afccdb7ffdb4a242f78de6e17193fa4",
   "artifact_lifetime_seconds_proposed": 604800,
   "snapshot_lifetime_seconds_proposed": 604800,
   "download_lifetime_seconds_proposed": 900,
@@ -1289,7 +1289,19 @@
       "decision": "REVIEW_REQUIRED",
       "includedFields": [],
       "exclusionReason": null
+    },
+    {
+      "key": "ownProviderCapacityDeclarations",
+      "dataClass": "PROFILE_DATA",
+      "availableFields": [
+        "revision",
+        "capacity",
+        "declaredAt"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
     }
   ],
-  "projection_version": "OWN_ACCOUNT_V5_15"
+  "projection_version": "OWN_ACCOUNT_V5_16"
 }

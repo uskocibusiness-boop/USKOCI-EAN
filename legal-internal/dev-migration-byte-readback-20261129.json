@@ -84,6 +84,29 @@
       "recorded_statement_sha256": "9fbd32933e6c28e566c7aafcee6d455e44d9ebacd34d948df8cf843b253e53f0",
       "recorded_statement_count": 1,
       "exact": true
+    },
+    {
+      "file": "20261129150326_provider_capacity_declaration_staged.sql",
+      "source_md5": "9c833e3e7f6948f1cd1ba25a3c11da61",
+      "source_sha256": "87ed6e26aa6a68ea82c033445318eff026ab831863711a92827d4978574e1e70",
+      "source_bytes": 88302,
+      "recorded_statement_md5": "9c833e3e7f6948f1cd1ba25a3c11da61",
+      "recorded_statement_sha256": "87ed6e26aa6a68ea82c033445318eff026ab831863711a92827d4978574e1e70",
+      "recorded_statement_count": 1,
+      "exact": true,
+      "source_blob": "65604e11ba76f4d6142a5db587edaf37ad1ba8ea"
+    },
+    {
+      "file": "20261129150447_provider_capacity_owner_receipt.sql",
+      "source_md5": "35697b67821bc2b55375148b545cf554",
+      "source_sha256": "7376e4899ae88140a5ffda8e7d5f52301d8657b1db1a5e6f5135affdeb17eccc",
+      "source_bytes": 2272,
+      "recorded_statement_md5": "35697b67821bc2b55375148b545cf554",
+      "recorded_statement_sha256": "7376e4899ae88140a5ffda8e7d5f52301d8657b1db1a5e6f5135affdeb17eccc",
+      "recorded_statement_count": 1,
+      "exact": true,
+      "source_blob": "4b55d21db4e7c513525c86f221484bb1eeb690c1"
     }
-  ]
+  ],
+  "latest_verified_source_head": "45c57edf740942c82c7b0cc1c60524d315a50d87"
 }

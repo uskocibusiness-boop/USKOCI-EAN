@@ -854,6 +854,8 @@ FORWARD_20261129 = [
     ("20261129144231_classification_hint_hold_safe_expiry.sql", "1700e74cc478e21f714e5a015c0306de", "5037e540ae2f27104e438830da97729fd320b9ecbe826415ae282ce1e963f127", 3869),
     ("20261129144314_classification_hint_insert_clock.sql", "f9713c1de44e3633ba2d2fd9d95ee1ae", "4c7a574ac29a799e888bfbcf8d98d6dffe3cdef1104523bc74950f290b863c91", 3896),
     ("20261129144451_privacy_digest_dependency_coverage.sql", "a47e518997525ea8df40b46727cf60ad", "9fbd32933e6c28e566c7aafcee6d455e44d9ebacd34d948df8cf843b253e53f0", 13017),
+    ("20261129150326_provider_capacity_declaration_staged.sql", "9c833e3e7f6948f1cd1ba25a3c11da61", "87ed6e26aa6a68ea82c033445318eff026ab831863711a92827d4978574e1e70", 88302),
+    ("20261129150447_provider_capacity_owner_receipt.sql", "35697b67821bc2b55375148b545cf554", "7376e4899ae88140a5ffda8e7d5f52301d8657b1db1a5e6f5135affdeb17eccc", 2272),
 ]
 
 
