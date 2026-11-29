@@ -1107,9 +1107,9 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     currentExtent.current = extent;
   }
   const currentList = useCallback(() => currentSheet() && currentExtent.current === extent, [currentSheet, extent]);
-  // What the list leaves under its last card: room for the bottom navigation, which lies over the lower part
-  // of the sheet at every list stop. It does not depend on whether a pin preview hides navigation, so the rows' geometry stays stable.
-  const endPadding = sys.space.xxl + barHeight;
+  // Keep the final card clear of both the tab bar and the floating Mapa action.
+  // This stays fixed when the pill fades so restoring a scroll position does not move the list's end.
+  const endPadding = sys.space.xxl + barHeight + 48 + sys.space.base;
   const minimumListContent = listWindow > 0 ? listWindow + capsuleSpace : 0;
   const listPadding = useMemo(() => ({ paddingHorizontal: sys.space.lg, paddingTop: sys.space.xs, paddingBottom: endPadding, flexGrow: 1,
     ...(minimumListContent ? { minHeight: minimumListContent } : {}) }), [endPadding, minimumListContent]);

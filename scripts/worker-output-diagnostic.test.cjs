@@ -80,14 +80,17 @@ test('Worker diagnostic: malformed area with private content never reaches logs 
   assert.equal(result.calls.some(call => /locationiq/i.test(call.url)), false);
 });
 
-test('Worker diagnostic: malformed availability intent is distinct from output or SQL failure', async () => {
+test('Worker diagnostic: retired calendar intent never reaches the writer or private logs', async () => {
   for (const availabilityChange of [
     { kind: 'PATCH', evidence: TEXT },
     { kind: 'PATCH', scope: PRIVATE, evidence: TEXT },
     { kind: 'PATCH', scope: 'WEEKLY', evidence: { [PRIVATE_KEY]: PRIVATE } },
   ]) {
     const result = await run(weeklyOutput({ availabilityChange }));
-    rejectedAfterOneDispatch(result, ['WORKER_OUTPUT_GATE', 'AVAILABILITY', 'OUTPUT_SHAPE']);
+    assert.equal(result.events.at(-1).kind, 'final');
+    assert.equal(result.writes.length, 1);
+    assert.deepEqual(result.writes[0].args.p_output.patch, {});
+    privateLogsAbsent(result);
   }
 });
 
@@ -98,35 +101,33 @@ test('Worker diagnostic: real stream JSON rejection stays in PROVIDER and record
   assert.ok(result.logs.some(row => row[0] === 'AI_PHASE_MS' && row[1] === 'PROVIDER' && row[3] === 'FAILED'));
 });
 
-test('Worker diagnostic: valid seven-day correction still completes once with its exact calendar patch', async () => {
+test('Worker diagnostic: retired seven-day correction completes without a calendar write', async () => {
   const result = await run(weeklyOutput());
   assert.equal(result.events.at(-1).kind, 'final');
   assert.equal(result.events.at(-1).turn.state, 'SUCCEEDED');
   assert.equal(result.writes.length, 1);
-  assert.deepEqual(result.writes[0].args.p_output.patch.availability, AVAILABILITY);
+  assert.deepEqual(result.writes[0].args.p_output.patch, {});
   assert.equal(result.calls.filter(call => call.name.endsWith(':streamGenerateContent')).length, 1);
   assert.equal(result.calls.filter(call => call.name === 'rpc_fail_worker_ai_turn_service').length, 0);
   assert.deepEqual(gates(result), []);
   privateLogsAbsent(result);
 });
 
-test('Worker provider request requires all operation lists and records supplied hours before offering review', async () => {
+test('Worker provider request excludes the retired calendar from its schema and prompt', async () => {
   const result=await run(weeklyOutput());
   const request=result.calls.find(call=>call.name.endsWith(':streamGenerateContent')).args;
   const availability=request.generationConfig.responseSchema.properties.patch.properties.availability;
-  assert.deepEqual(availability.required,['ruleChanges','windowsUpsert','windowIdsRemove']);
   assert.equal(availability.nullable,true);
-  assert.equal(Object.hasOwn(availability.properties,'availableNow'),false,
-    'retired immediate-availability capability must not enter the provider schema');
+  assert.equal(Object.hasOwn(availability,'properties'),false,
+    'retired calendar operations must not enter the provider schema');
   const instruction=request.systemInstruction.parts.map(part=>part.text).join('\n');
-  assert.match(instruction,/optional to ask for, never optional to record/);
-  assert.match(instruction,/removing the old window alone does not implement the weekly request/);
-  assert.match(availability.properties.ruleChanges.description,/Recurring hours belong here/);
+  assert.match(instruction,/Weekly working days\/hours and manual availability are retired/);
+  assert.match(instruction,/Always return patch.availability=null/);
   assert.equal(result.calls.filter(call=>call.name.endsWith(':streamGenerateContent')).length,1);
   privateLogsAbsent(result);
 });
 
-test('Worker recorded missing weekly operation and schema-shaped empty replacement both remain fail-closed', async () => {
+test('Worker ignores obsolete calendar operations while preserving an independent bio edit', async () => {
   const oldWindow='00000000-0000-4000-8000-000000000012';
   const text='Dostupan sam svakog dana od 8 do 22. Uklonite prethodno pogrešan termin samo za danas.';
   for(const calendar of [
@@ -140,15 +141,14 @@ test('Worker recorded missing weekly operation and schema-shaped empty replaceme
     }),{singlePass:true,skills:['Lektura tekstova']}).run();
     assert.equal(result.events.at(-1).kind,'final');
     assert.equal(result.writes.length,1);
-    assert.equal(result.writes[0].args.p_output.safety,'CLARIFY');
+    assert.equal(result.writes[0].args.p_output.safety,'ALLOW');
     assert.deepEqual(result.writes[0].args.p_output.patch,{bio:'Radim lekturu.'},'the prior dated window is not removed');
-    assert.ok(result.logs.some(row=>row[0]==='WORKER_AVAILABILITY_GUARD'&&row[1]==='RECURRENCE_SHAPE_MISMATCH'));
     assert.equal(result.calls.filter(call=>call.name.endsWith(':streamGenerateContent')).length,1,'no repair model call');
     privateLogsAbsent(result);
   }
 });
 
-test('Worker full daily correction carries the rule and requested dated removal together without toggling now', async () => {
+test('Worker full daily correction cannot write retired calendar data', async () => {
   const text='Доступан сам сваког дана од 8 до 22. Уклоните претходни погрешан термин само за данас.';
   const calendar={ruleChanges:AVAILABILITY.ruleChanges,windowsUpsert:[],
     windowIdsRemove:['00000000-0000-4000-8000-000000000012']};
@@ -159,8 +159,7 @@ test('Worker full daily correction carries the rule and requested dated removal 
   assert.equal(result.events.at(-1).kind,'final');
   assert.equal(result.writes.length,1);
   assert.equal(result.writes[0].args.p_output.safety,'ALLOW');
-  assert.deepEqual(result.writes[0].args.p_output.patch.availability,calendar);
-  assert.equal(Object.hasOwn(result.writes[0].args.p_output.patch.availability,'availableNow'),false);
+  assert.deepEqual(result.writes[0].args.p_output.patch,{});
   assert.equal(result.calls.filter(call=>call.name.endsWith(':streamGenerateContent')).length,1);
   privateLogsAbsent(result);
 });

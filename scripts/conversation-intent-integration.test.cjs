@@ -578,7 +578,7 @@ test('Worker actual Edge: empty mode metadata recovers quoted historical choices
     const sent=JSON.stringify(args);
     assert.ok(sent.includes(earlier),'The original owned USER answer reaches the one provider call');
     assert.match(sent,/unresolvedServices means there is no current validated mode metadata, NOT that the person has not answered/);
-    assert.match(sent,/CURRENT USER concretely explains the work meant by an existing broad label/);
+    assert.match(sent,/Changing an existing owned mode\/handoff requires CURRENT USER evidence/);
     return output;
   },{singlePass:true,skills:old,revision:3,catalog,
     serviceModeContext:{...modeContext([],[],old),revision:3},
@@ -737,7 +737,7 @@ test('Worker actual Edge: a recurring statement cannot become today-only availab
       }), { skills: ['Lektura tekstova'] }).run();
       assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify({ events: result.events, logs: result.logs }));
       assert.deepEqual(result.writes[0].args.p_output.patch, {}, 'No dated window may reach the canonical writer');
-      assert.equal(result.writes[0].args.p_output.safety, 'CLARIFY');
+      assert.equal(result.writes[0].args.p_output.safety, 'ALLOW');
       assert.equal(result.calls.filter(call => /:streamGenerateContent$/.test(call.name)).length,1);
     }
   }
@@ -753,7 +753,7 @@ test('Worker actual Edge: paused now toggle is rejected without changing weekly 
   }), { skills: ['Lektura tekstova'] }).run();
   assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify({ events: result.events, logs: result.logs }));
   assert.deepEqual(result.writes[0].args.p_output.patch, {}, 'The paused immediate feature cannot change any calendar facts');
-  assert.equal(result.writes[0].args.p_output.safety, 'CLARIFY');
+  assert.equal(result.writes[0].args.p_output.safety, 'ALLOW');
   assert.equal(result.calls.filter(call => /streamGenerateContent/.test(call.name)).length, 1);
   const request = result.calls.find(call => /streamGenerateContent/.test(call.name)).args;
   assert.ok(request.generationConfig.responseSchema.properties.availabilityChange.required.includes('scope'));
@@ -769,7 +769,7 @@ test('Worker actual Edge: historical availability evidence cannot authorize a ne
   }), { skills: ['Lektura tekstova'], history: [{ role: 'USER', body: previous, id: id(55) }] }).run();
   assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify({ events: result.events, logs: result.logs }));
   assert.deepEqual(result.writes[0].args.p_output.patch, { skills: ['Lektura tekstova', 'Prevođenje'] });
-  assert.equal(result.writes[0].args.p_output.safety, 'CLARIFY');
+  assert.equal(result.writes[0].args.p_output.safety, 'ALLOW');
 });
 
 // Execute only the real route-owned closure/commit block with explicit refs.

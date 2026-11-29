@@ -69,15 +69,29 @@ function validClaim(value: unknown, kind: 'SEND' | 'RECEIPT'): value is Claim {
 function expoResult(value: unknown, receipt: boolean): ProviderResult {
  if (!row(value)) throw new Invalid();
  if (value.status === 'ok') {
-  if (receipt && only(value, ['status'])) return { result: 'PROVIDER_ACCEPTED', ticketId: null };
+  // ExpoPushSuccessReceipt permits details and internal __debug metadata.
+  // Ignore both, but never accept a contradictory error on a success receipt.
+  if (receipt && Object.keys(value).every(k => ['status', 'details', '__debug'].includes(k))
+   && (value.details === undefined || (row(value.details) && !Object.hasOwn(value.details, 'error'))))
+   return { result: 'PROVIDER_ACCEPTED', ticketId: null };
   if (!receipt && only(value, ['status', 'id']) && ticket(value.id)) return { result: 'TICKET', ticketId: value.id };
   throw new Invalid();
  }
- if (value.status !== 'error' || Object.keys(value).some(k => !['status', 'message', 'details'].includes(k))
-  || (value.message !== undefined && (typeof value.message !== 'string' || value.message.length > 4096))
-  || !row(value.details) || typeof value.details.error !== 'string') throw new Invalid();
+ if (value.status !== 'error' || (!receipt && Object.keys(value).some(k => !['status', 'message', 'details'].includes(k)))
+  || (value.message !== undefined && (typeof value.message !== 'string' || value.message.length > 4096))) throw new Invalid();
+ // Expo error receipts can omit details or details.error. A known error status
+ // without a recognized code is UNKNOWN, never a new SEND. SEND parsing stays strict.
+ if (receipt && value.details === undefined) return { result: 'UNKNOWN', ticketId: null };
+ if (!row(value.details)) throw new Invalid();
+ if (receipt && value.details.error === undefined) return { result: 'UNKNOWN', ticketId: null };
+ if (typeof value.details.error !== 'string') throw new Invalid();
  // Never retain provider messages, credentials, token or arbitrary detail fields.
  const error = value.details.error;
+ // Receipt IDs are matched by the enclosing map, not by optional metadata.
+ // Extra error metadata must not mask a known failure. Be conservative about
+ // resending: an extended error shape never grants a new SEND on its own.
+ if (receipt && error === 'MessageRateExceeded' && Object.keys(value).some(k => !['status','message','details','__debug'].includes(k)))
+  return { result: 'UNKNOWN', ticketId: null };
  return { result: error === 'DeviceNotRegistered' ? 'DEVICE_NOT_REGISTERED' : error === 'MessageRateExceeded' ? (receipt ? 'RECEIPT_RATE_EXCEEDED' : 'RETRYABLE')
   : ['MessageTooBig', 'MismatchSenderId', 'InvalidCredentials', 'InvalidPushToken'].includes(error) ? 'FATAL' : 'UNKNOWN', ticketId: null };
 }
@@ -179,10 +193,40 @@ Deno.serve(async req => {
   // Keep both outcomes pending in SQL (never resend), but do not report an
   // upstream outage as a healthy tick. Counts contain no tickets or raw errors.
   const receiptReadFailures = { http: 0, transport: 0, invalid: 0 };
+  // Only fixed, aggregate shape counters. Never retain provider keys or values.
+  const receiptInvalidReasons = { body: 0, envelope: 0, envelopeFields: 0, data: 0, foreignId: 0,
+   entry: 0, status: 0, okFields: 0, okDetails: 0, errorFields: 0, errorMessage: 0, errorDetails: 0, other: 0 };
+  type InvalidReason = keyof typeof receiptInvalidReasons;
+  function receiptEntryReason(value: unknown): InvalidReason {
+   if (!row(value)) return 'entry';
+   if (value.status === 'ok') {
+    if (Object.keys(value).some(k => !['status','details','__debug'].includes(k))) return 'okFields';
+    return 'okDetails';
+   }
+   if (value.status !== 'error') return 'status';
+   if (Object.keys(value).some(k => !['status','message','details','__debug'].includes(k))) return 'errorFields';
+   if (value.message !== undefined && (typeof value.message !== 'string' || value.message.length > 4096)) return 'errorMessage';
+   return 'errorDetails';
+  }
+  const receiptErrorKinds = { extended: 0, deviceNotRegistered: 0, rateExceeded: 0, messageTooBig: 0, mismatchSenderId: 0, invalidCredentials: 0, invalidPushToken: 0, other: 0 };
+  function countReceiptError(value: unknown) {
+   if (!row(value) || value.status !== 'error') return;
+   if (Object.keys(value).some(k => !['status','message','details','__debug'].includes(k))) receiptErrorKinds.extended += 1;
+   const code = row(value.details) ? value.details.error : undefined;
+   if (code === 'DeviceNotRegistered') receiptErrorKinds.deviceNotRegistered += 1;
+   else if (code === 'MessageRateExceeded') receiptErrorKinds.rateExceeded += 1;
+   else if (code === 'MessageTooBig') receiptErrorKinds.messageTooBig += 1;
+   else if (code === 'MismatchSenderId') receiptErrorKinds.mismatchSenderId += 1;
+   else if (code === 'InvalidCredentials') receiptErrorKinds.invalidCredentials += 1;
+   else if (code === 'InvalidPushToken') receiptErrorKinds.invalidPushToken += 1;
+   else receiptErrorKinds.other += 1;
+  }
   const failedReceiptReads = () => receiptReadFailures.http + receiptReadFailures.transport + receiptReadFailures.invalid;
   async function readReceipts(ids: string[]): Promise<Map<string, ProviderResult>> {
    const outcomes = new Map<string, ProviderResult>();
-   let failure: 'transport' | 'invalid' = 'transport';
+   // Mutable box keeps the HTTP callback's update visible to TypeScript and the outer catch.
+   const failure: { value: 'transport' | 'invalid' } = { value: 'transport' };
+   let reason: InvalidReason = 'body';
    try {
     const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'application/json' };
     const access = Deno.env.get('EXPO_ACCESS_TOKEN'); if (access) headers.Authorization = `Bearer ${access}`;
@@ -190,22 +234,25 @@ Deno.serve(async req => {
      const response = await request('https://exp.host/--/api/v2/push/getReceipts',
       { method: 'POST', headers, body: JSON.stringify({ ids }), signal: localSignal, redirect: 'error' });
      if (!response.ok) { void response.body?.cancel().catch(() => undefined); receiptReadFailures.http += 1; return; }
-     failure = 'invalid';
+     failure.value = 'invalid';
      try {
       const envelope = await read(response.body, 32768, localSignal);
-      if (!row(envelope) || !only(envelope, ['data']) || !row(envelope.data)
-       || Object.keys(envelope.data).some(id => !ids.includes(id))) throw new Invalid();
+      if (!row(envelope)) { reason = 'envelope'; throw new Invalid(); }
+      if (!only(envelope, ['data'])) { reason = 'envelopeFields'; throw new Invalid(); }
+      if (!row(envelope.data)) { reason = 'data'; throw new Invalid(); }
+      if (Object.keys(envelope.data).some(id => !ids.includes(id))) { reason = 'foreignId'; throw new Invalid(); }
+      reason = 'other';
       for (const id of ids) {
        if (!Object.hasOwn(envelope.data, id)) continue;
-       try { outcomes.set(id, expoResult(envelope.data[id], true)); }
-       catch { receiptReadFailures.invalid += 1; }
+       try { const parsed = expoResult(envelope.data[id], true); countReceiptError(envelope.data[id]); outcomes.set(id, parsed); }
+       catch { receiptReadFailures.invalid += 1; receiptInvalidReasons[receiptEntryReason(envelope.data[id])] += 1; }
       }
      } catch (error) {
-      if (localSignal.aborted || error instanceof StreamReadFailure) failure = 'transport';
+      if (localSignal.aborted || error instanceof StreamReadFailure) failure.value = 'transport';
       throw error;
      }
     });
-   } catch { receiptReadFailures[failure] += 1; }
+   } catch { receiptReadFailures[failure.value] += 1; if (failure.value === 'invalid') receiptInvalidReasons[reason] += 1; }
    return outcomes;
   }
   async function once(kind: 'SEND' | 'RECEIPT', admissionId?: string) {
@@ -297,7 +344,7 @@ Deno.serve(async req => {
   // Exactly one selected lane. Never fall through to global receipt/send scans.
   if (targeted) {
    const state = await once(input.action === 'single_target' ? 'SEND' : 'RECEIPT', input.admissionId as string);
-   return json({ kind: 'SINGLE_TARGET_COMPLETED', state, receiptReadFailures });
+   return json({ kind: 'SINGLE_TARGET_COMPLETED', state, receiptReadFailures, receiptInvalidReasons, receiptErrorKinds });
   }
   type Summary = { processed: number; failures: number; states: Record<string, number>; lastState: string };
   const summaries: Record<'SEND' | 'RECEIPT', Summary> = {
@@ -388,7 +435,7 @@ Deno.serve(async req => {
   await observe(unhealthy ? 'TICK_DEGRADED' : 'TICK_OK');
   return json({ kind: 'TICK_COMPLETED', receipt: summaries.RECEIPT.lastState, send: summaries.SEND.lastState,
    processed: { send: summaries.SEND.processed, receipt: summaries.RECEIPT.processed },
-   failures: { send: summaries.SEND.failures, receipt: summaries.RECEIPT.failures }, receiptReadFailures, queue });
+   failures: { send: summaries.SEND.failures, receipt: summaries.RECEIPT.failures }, receiptReadFailures, receiptInvalidReasons, receiptErrorKinds, queue });
  } catch {
   // No late writes after cancellation; failed telemetry never masks the original
   // unknown outcome and never causes a resend. Stale/no observation stays UNKNOWN.

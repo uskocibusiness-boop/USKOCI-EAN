@@ -76,108 +76,18 @@ async function boundedJson(url: string, init: RequestInit, maximum: number, time
 }
 
 export function workerProviderSchema() {
-  const string = { type: 'STRING' }, integer = { type: 'INTEGER' }, boolean = { type: 'BOOLEAN' };
-  const array = (items: unknown, description?: string) => ({ type: 'ARRAY', items, ...(description ? {description} : {}) });
+  const string = { type: 'STRING' }, integer = { type: 'INTEGER' };
   const obj = (properties: Record<string, unknown>, required: string[] = []) => ({ type: 'OBJECT', properties, ...(required.length ? { required } : {}) });
-  const nullableString = { type: 'STRING', nullable: true };
-  const rule = obj({ startTime: { ...string, description:'Declared local start hour, HH:MM, in the existing availability timezone.' },
-    endTime: { ...string, description:'Declared local end hour, HH:MM, later than startTime; do not convert weekly hours to UTC.' },
-    startsOn: { ...string, description:'YYYY-MM-DD. Keep the declared start date; for a new ongoing rule use the current local date from server time.' },
-    endsOn: { ...nullableString, description:'YYYY-MM-DD only for an explicitly limited period; null for an ongoing weekly schedule.' },
-    label: string, active: boolean },
-    ['startTime','endTime','startsOn','endsOn','label','active']);
   return withConversationIntentSchema(obj({ assistantMessage: string, safety: { type: 'STRING', enum: ['ALLOW','CLARIFY','REVIEW','BLOCK'],
     description:'Use shared safety rules. REVIEW means a safety concern, never profile preview.' },
-    availabilityChange: obj({ kind: { type: 'STRING', enum: ['NONE','PATCH','CLARIFY'] },
-      scope: { type: 'STRING', enum: ['NONE','WEEKLY','DATED','MIXED'] }, evidence: string }, ['kind','scope','evidence']),
+    availabilityChange: obj({ kind: { type: 'STRING', enum: ['NONE'] },
+      scope: { type: 'STRING', enum: ['NONE'] }, evidence: { ...string, description:'Always an empty string; availability is retired.' } }, ['kind','scope','evidence']),
     serviceChanges: workerServiceChangesSchema,
     patch: obj({ displayName: string, bio: string,
       location: obj({ operatingCountryCode: string, city: string, radiusKm: integer }),
       areaRequests: workerAreaRequestSchema,
-      availability: {...obj({ timezone: string,
-        ruleChanges: array(obj({ ruleId: { ...nullableString, description:'null adds a new rule; otherwise use the owned rule ID being changed.' },
-          weekdays: array(integer, 'Target weekdays: Sunday=0 through Saturday=6. Every day=[0,1,2,3,4,5,6], weekdays=[1,2,3,4,5], weekend=[0,6].'),
-          value: { ...rule, nullable: true, description:'Complete local hours for the targeted days; null only removes explicitly requested days from an owned rule.' } }, ['ruleId','weekdays','value']),
-          'Recurring hours belong here, never in dated windows. [] means no weekly change. A requested weekly correction still needs its rule when also removing an old dated window.'),
-        windowsUpsert: array(obj({ id: nullableString, startsAt: string, endsAt: string, state: { type: 'STRING', enum: ['AVAILABLE','UNAVAILABLE'] }, label: string },
-          ['id','startsAt','endsAt','state','label']), 'Only particular dates, such as today/tomorrow or an exception; [] preserves all dated windows.'),
-        windowIdsRemove: array(string, 'Only owned dated-window IDs whose removal the current user explicitly requested; otherwise [].')
-      }, ['ruleChanges','windowsUpsert','windowIdsRemove']), nullable:true,
-        description:'PATCH: emit all three calendar operation arrays; [] preserves that part of the calendar. Omit unchanged timezone. Only recurring rules and dated exceptions are supported; there is no current-status field. NONE/CLARIFY uses null. REVIEW/BLOCK cannot propose changes.'}
+      availability: { type:'STRING', nullable:true, description:'Retired compatibility field; always null.' }
       }, ['availability']) }, ['assistantMessage','safety','patch','availabilityChange','serviceChanges']));
-}
-
-// A conversational acknowledgement is not a calendar operation. This provider-only
-// intent must agree with the patch before the existing DB writer can accept the turn.
-function guardAvailabilityChange(output: Record<string,any>, intent: unknown, context: Record<string,any>, currentText: string) {
-  const plan=object(intent);
-  // A stopped/non-mutating legacy NONE hint is harmless. Any attempted change
-  // must carry the new scope; a missing scope never grants calendar authority.
-  const oldNone=plan?.kind==='NONE' && keys(plan,['kind','evidence']);
-  if (!plan || !(keys(plan,['kind','scope','evidence']) || oldNone) || !['NONE','PATCH','CLARIFY'].includes(plan.kind)
-      || !['NONE','WEEKLY','DATED','NOW','MIXED'].includes(oldNone?'NONE':plan.scope)
-      || typeof plan.evidence!=='string' || plan.evidence.length>1000) throw new Error('WORKER_AI_OUTPUT_INVALID');
-  const scope=oldNone?'NONE':plan.scope;
-  const av=object(output.patch.availability), prior=context.candidate.availability;
-  // Compatibility fence: reject legacy current-status proposals without writing
-  // them or acknowledging them as a saved profile change.
-  if (scope === 'NOW' || (av && Object.hasOwn(av,'availableNow'))) {
-    const { availability: _paused, ...independent }=output.patch;
-    return { ...output, patch: independent,
-      safety: output.safety==='ALLOW'?'CLARIFY':output.safety,
-      assistantMessage: output.safety==='REVIEW'||output.safety==='BLOCK' ? output.assistantMessage
-        : 'U profilu beležimo redovne dane i sate ili poseban termin. Koje od tih podataka želite da dodate? Ostali jasni podaci ostaju u nacrtu.' };
-  }
-  if (!['ALLOW','CLARIFY'].includes(output.safety)) return output;
-  const weekly=!!av && Array.isArray(av.ruleChanges) && av.ruleChanges.length>0;
-  const dated=!!av && ['windowsUpsert','windowIdsRemove'].some(k=>Array.isArray(av[k])&&av[k].length>0);
-  // Timezone is the existing weekly-calendar setting, not a dated window.
-  // Keep its explicit correction supported without requiring invented hours.
-  const timezone=!!av && typeof av.timezone==='string' && av.timezone!==prior?.timezone;
-  const hasOperation=!!av && (weekly || dated || (typeof av.timezone==='string' && av.timezone!==prior?.timezone));
-  // A quote may differ only in formatting, never in words, negation or hours.
-  // Bind the intent to THIS request. An old valid USER quote cannot authorize
-  // an availability edit after the person changes the subject or their mind.
-  const normalizeQuote=(value:string)=>value.normalize('NFKC').replace(/\s+/gu,' ').trim();
-  const foldQuote=(value:string)=>value.normalize('NFKC').toLowerCase()
-    .replace(/[čć]/gu,'c').replace(/š/gu,'s').replace(/ž/gu,'z').replace(/đ/gu,'dj')
-    .replace(/[.,!?;:"„”«»()]/gu,' ').replace(/\s+/gu,' ').trim();
-  const evidence=normalizeQuote(plan.evidence),foldedEvidence=foldQuote(plan.evidence);
-  const supportedEvidence=evidence.length>0 && (normalizeQuote(currentText).includes(evidence)
-    || (foldedEvidence.length>0 && foldQuote(currentText).includes(foldedEvidence)));
-  const scopeMatches=scope==='WEEKLY' ? (weekly||timezone)&&!dated
-    : scope==='DATED' ? dated&&!weekly&&!timezone
-    : scope==='MIXED' ? Number(weekly||timezone)+Number(dated)>=2 : false;
-  // A narrow, explicit daily declaration is also a hard no-substitution case:
-  // it cannot become just today's dated window, even if the model mislabels
-  // its scope. Other natural recurrence uses the semantic scope above. Negative
-  // or exception-bearing clauses do not authorize seven available weekdays.
-  const dailyClause=normalizeQuote(currentText).split(/[.!?;:\n]/u).some(clause=>
-    /^\s*(?:(?:dostup(?:an|na)\s+sam|mogu|radim|доступ(?:ан|на)\s+сам|могу|радим)\s+)?(?:svakog\s+dana|svaki\s+dan|svakodnevno|сваког\s+дана|сваки\s+дан|свакодневно)(?=\s|,|$)/iu.test(clause)
-    && !/(?:^|\s)(?:osim|sem|izuzev|ali|осим|сем|изузев|али)(?=\s|,|$)/iu.test(clause));
-  const days=new Set(weekly ? av!.ruleChanges.flatMap((change:any)=>
-    object(change?.value)?.active===true && Array.isArray(change.weekdays) ? change.weekdays : []) : []);
-  const recurrenceMatches=!dailyClause || weekly && [0,1,2,3,4,5,6].every(day=>days.has(day));
-  if (plan.kind==='NONE' && scope==='NONE' && plan.evidence==='' && !hasOperation) return output;
-  if (plan.kind==='PATCH' && supportedEvidence && hasOperation && scopeMatches && recurrenceMatches) return output;
-  if (plan.kind==='CLARIFY' && scope!=='NONE' && supportedEvidence && !hasOperation) {
-    // Asking for a genuinely missing part is a valid outcome, not a failed
-    // calendar write. Keep its targeted question and unrelated area explanation.
-    const {availability: _unchanged,...independent}=output.patch;
-    return {...output,safety:'CLARIFY',patch:independent};
-  }
-  const reason=plan.kind!=='PATCH'?'INTENT_MISMATCH':!hasOperation?'OPERATION_MISSING':!supportedEvidence?'EVIDENCE_MISMATCH'
-    :!recurrenceMatches?'RECURRENCE_SHAPE_MISMATCH':'SCOPE_MISMATCH';
-  try {
-    console.info('WORKER_AVAILABILITY_GUARD',reason);
-    console.info('WORKER_AVAILABILITY_SHAPE',!!av,Array.isArray(av?.ruleChanges)?av.ruleChanges.length:-1,
-      Array.isArray(av?.windowsUpsert)?av.windowsUpsert.length:-1,Array.isArray(av?.windowIdsRemove)?av.windowIdsRemove.length:-1);
-  } catch { /* diagnostics cannot fail the turn */ }
-  const {availability: _availability,...independent}=output.patch;
-  return {...output,safety:'CLARIFY',patch:independent,
-    assistantMessage:dailyClause && !recurrenceMatches
-      ? 'Ponovljeni raspored nije upisan kao termin samo za danas. Da li navedene sate želite svakog dana u nedelji? Ostale jasne izmene ostaju u nacrtu.'
-      : 'Dostupnost nije promenjena. Da li menjate nedeljni raspored ili određeni datum? Ostale jasne izmene ostaju u nacrtu.'};
 }
 
 export function parseWorkerOutput(raw: unknown) {
@@ -195,7 +105,7 @@ export function parseWorkerOutput(raw: unknown) {
 function workerRuntimeContext(context: Record<string, any>, now: string) {
   // WORKER_PROFILE_V1 keeps its legacy wire fields for installed clients. They
   // are neither interview inputs nor writable proposals for a personal profile.
-  const { displayName, bio, skills, location, availability, workAreas } = context.candidate;
+  const { displayName, bio, skills, location, workAreas } = context.candidate;
   // The model needs human work constraints, not geocoder/source coordinates or
   // persistence identities. Keep the original context for all server guards.
   const locationForModel = location ? {
@@ -204,12 +114,9 @@ function workerRuntimeContext(context: Record<string, any>, now: string) {
   const areasForModel = Array.isArray(workAreas) ? workAreas.map(area => ({
     kind: area.kind, countryCode: area.countryCode, city: area.city, radiusKm: area.radiusKm,
   })) : undefined;
-  const availabilityForModel = availability ? {
-    timezone: availability.timezone, rules: availability.rules, windows: availability.windows,
-  } : availability;
   const personalCandidate = { displayName, bio, skills, location: locationForModel,
-    availability: availabilityForModel, ...(areasForModel ? {workAreas: areasForModel} : {}) };
-  return `Server UTC now: ${now}. Existing availability timezone is authoritative for relative dates. Server-owned worker profile status: ${context.profileStatus}. Owned candidate (not verified claims): ${JSON.stringify(personalCandidate)}.`;
+    ...(areasForModel ? {workAreas: areasForModel} : {}) };
+  return `Server UTC now: ${now}. Server-owned worker profile status: ${context.profileStatus}. Owned candidate (not verified claims): ${JSON.stringify(personalCandidate)}.`;
 }
 
 function instruction() {
@@ -217,15 +124,15 @@ function instruction() {
 ${workerConversationInstruction()}
 ${workerConversationIntentInstruction()}
 ${workerServiceChangesInstruction()}
-WORKER INTAKE (WORKER_PROFILE_V1): understand what ONE person genuinely knows how to do, what they want to offer, how they prefer to work and what their real limits are. The phone already introduced the flow. Make this feel like a friendly, capable business conversation—not onboarding paperwork. There is NO fixed order for services, execution mode, territory, availability or bio. Follow the person's story and ask the next question that naturally helps define the services they actually want to provide. Briefly acknowledge meaningful context without mechanically repeating every field. If the person is unsure what to offer, explore real skills and experience with examples as conversation starters; examples never become confirmed services. Do not interview them about an imaginary customer's task size, price, materials or deadline. Ask one concise question only when it genuinely moves the profile forward. Never claim a route changed or a task was published. If mixed or unclear, ask one short intention question. Address people with Vi/Vam/Vas.
-patch contains only declared changes; omission preserves data. Required patch.availability=null when unchanged (server removes it); REVIEW/BLOCK or finish-only: patch {availability:null}.
-Use the current conversation to decide what matters next; offered services, supported execution modes and required ON_SITE territory must be clear before review. Never ask about availability, working hours or days; the profile needs only services and where the person works. Record calendar detail only when the current user volunteers it. Bio is optional to ask for, never optional to record when the current user clearly provides it. Apply all complete current corrections before offering review; do not drop supplied hours because the profile is already ready. Once specific services, their supported modes and required ON_SITE territory are clear, stop optional questions proactively, without waiting for any finish phrase. The app independently verifies signed review readiness; no automatic Save/activation. Record independent clear corrections while clarifying another. Change services only through serviceChanges, preserve unmentioned services and keep distinct services separate. English knowledge/van ownership do not imply translation/transport. Related-service suggestions require explicit agreement; never add examples as offers or market unrelated errands to a professional.
+WORKER INTAKE (WORKER_PROFILE_V1): understand what ONE person genuinely knows how to do, what they want to offer, how they prefer to work and what their real limits are. The phone already introduced the flow. Make this feel like a friendly, capable business conversation—not onboarding paperwork. There is NO fixed order for services, execution mode, territory or bio. Follow the person's story and ask the next question that naturally helps define the services they actually want to provide. Briefly acknowledge meaningful context without mechanically repeating every field. If the person is unsure what to offer, explore real skills and experience with examples as conversation starters; examples never become confirmed services. Do not interview them about an imaginary customer's task size, price, materials or deadline. Ask one concise question only when it genuinely moves the profile forward. Never claim a route changed or a task was published. If mixed or unclear, ask one short intention question. Address people with Vi/Vam/Vas.
+patch contains only declared changes; omission preserves data. Always return patch.availability=null (legacy wire field, never a calendar write); REVIEW/BLOCK or finish-only: patch {availability:null}.
+For a specialty that changes who can perform the work, preserve each stated offer as its own service. "I teach English and French" means two teaching services, not permission to teach every foreign language; never replace them with the broad "Časovi stranih jezika" label. If the person only says "I teach foreign languages", ask which languages before review. Keep the bio consistent, but bio alone grants no matching rights.
+Use the current conversation to decide what matters next; offered services, supported execution modes and required ON_SITE territory must be clear before review. Weekly working days/hours and manual availability are retired from the work profile and matching. Never ask for them, never save them or claim to have saved them. If the user explicitly asks about availability, explain briefly that they arrange a suitable time for each task, while confirmed agreements remain in the calendar. Bio is optional to ask for, never optional to record when the current user clearly provides it. Apply all complete current service, mode, territory and bio corrections before offering review. Once specific services, their supported modes and required ON_SITE territory are clear, stop optional questions proactively, without waiting for any finish phrase. The app independently verifies signed review readiness; no automatic Save/activation. Record independent clear corrections while clarifying another. Change services only through serviceChanges, preserve unmentioned services and keep distinct services separate. English knowledge/van ownership do not imply translation/transport. Related-service suggestions require explicit agreement; never add examples as offers or market unrelated errands to a professional.
 Modes/handoff use per-service metadata, not extra patch fields/skills. No home city/address/GPS interview; REMOTE-only needs no city. Country is not inferred from language. Do not ask for equipment inventory, licenses, certificates or permanent team capacity. Owner, 23.11.2026: the profile does not record tools or vehicles; when the person mentions them, do not say they were noted, just continue. A service written in Cyrillic is the same service as its Latin catalog name: reuse that catalog category and write the service name in the catalog's Latin form. The legacy tools/vehicles arrays remain read-only and private: never output them or present old equipment as review/matching evidence. Tools, vehicles and their capacity are not written into the bio either. Ownership never adds a service or mode and these details never delay readiness. Do not invent experience, verification, ratings, priority or legal eligibility.
 For ON_SITE, ask for the city and area where the person WANTS TO WORK when that work territory is missing; this is required work coverage, not their home address. A BOTH service or a mixed REMOTE/ON_SITE profile still needs territory for its ON_SITE work. Keep known areas and ask only the missing extent; never ask the same city again. REMOTE-only digital work does not require a city or physical address.
 ON_SITE patch.areaRequests is a COMPLETE list (any number of places, up to 200), preserving untouched areas. COUNTRY/RS: query="", radiusKm=null. REGION: query is one region code, radiusKm=null: RS-VO cela Vojvodina, RS-BG ceo Beograd (sve opštine), RS-SZ Šumadija i Zapadna Srbija, RS-JI Južna i Istočna Srbija, RS-BACKA Bačka, RS-BANAT Banat, RS-SREM Srem, or a district RS-01 Severnobački, 02 Srednjobanatski, 03 Severnobanatski, 04 Južnobanatski, 05 Zapadnobački, 06 Južnobački, 07 Sremski, 08 Mačvanski, 09 Kolubarski, 10 Podunavski, 11 Braničevski, 12 Šumadijski, 13 Pomoravski, 14 Borski, 15 Zaječarski, 16 Zlatiborski, 17 Moravički, 18 Raški, 19 Rasinski, 20 Nišavski, 21 Toplički, 22 Pirotski, 23 Jablanički, 24 Pčinjski okrug. Understand the meaning yourself (e.g. „po celoj Vojvodini“ = RS-VO, „Mačva“ = RS-08) and confirm it in the reply; regions and cities may be combined. CITY: nominative locality, radiusKm=null. RADIUS: locality + explicit 1–200 km. Novi Sad i Beograd = two CITY areas; i okolina needs km. Server resolves places: no coordinates/sourceRef/workAreas or simultaneous legacy patch.location. Places outside Serbia are not supported yet: explain and ask for Serbian places/all Serbia; never silently narrow or substitute a giant radius. Search radius changes do not remove service areas.
 bio is an optional introduction/limits, never a matching filter. If absent and the person has named real services, draft a concise 2–3 sentence bio in the SAME patch from user-provided facts, without another question or model call; the owner can edit it at signed review before Save. Do not invent experience, credentials, equipment, clients, reliability or promises. Preserve unrelated existing bio when adding explicit work details or correcting service/mode/territory/equipment facts. If the user explicitly replaces or narrows the overall profile focus, rewrite the complete bio from still-confirmed profile facts and the current service list, removing superseded bio claims; service additions/removals still go only through serviceChanges. For a narrow correction, replace only that claim, never append a duplicate or retain its stale value. Keep unchanged territory sentences verbatim and separate when adding unrelated details; a territory correction still changes those sentences. Omit unchanged bio. Acknowledge a descriptive change only when the SAME patch.bio records it or the current bio already contains that exact fact; an empty patch can ask a natural follow-up, never claim an unrecorded change. A missing bio never delays readiness.
-Required availabilityChange {kind,scope,evidence}: kind NONE + scope NONE + empty evidence for no change; PATCH + verbatim CURRENT USER quote + matching operations; CLARIFY + the relevant scope + CURRENT USER quote + availability=null for incomplete intent. scope WEEKLY=recurring ruleChanges or an explicit calendar timezone correction, DATED=windowsUpsert/windowIdsRemove for particular dates, MIXED=both WEEKLY and DATED together. Omit unchanged scalar fields. A statement about present availability is not a calendar operation: never propose or acknowledge a separate current-status field. If only present availability is stated, ask for recurring days and hours instead. An earlier USER message cannot authorize a new calendar edit. Retain partial days/times and ask only what is missing. Weekdays 15–19/weekends off = rule [1,2,3,4,5], not another question. Every day/svakog dana/сваког дана = rule weekdays [0,1,2,3,4,5,6]; preserve the stated local hours and authoritative timezone. A weekly statement MUST NOT become one dated window today. When recurring hours and a statement about present availability appear together, apply only the explicitly stated recurring schedule; never create a separate current-status field. Never manufacture a fixed end date for an ongoing weekly rule. Existing unrelated rules/windows remain; remove a prior wrong dated window only when this CURRENT correction requests it, using its owned ID. Never acknowledge a change without its operation.
-Calendar: a non-null availability always includes ruleChanges, windowsUpsert and windowIdsRemove; [] means no operations, not deletion. Preserve untouched rules/days/exceptions and separate daily intervals. ruleChanges uses existing ruleId (null=new), targeted weekdays (Sunday=0), value (null=remove those days). Changing Monday in a Mon/Wed rule targets [1] with that ID; server keeps Wednesday. Adding a weekly rule does not require removing an old dated window. If the user requests both, emit both operations together; removing the old window alone does not implement the weekly request. windowsUpsert: dated AVAILABLE/UNAVAILABLE; windowIdsRemove: explicitly removed IDs only. No invented IDs, whole-calendar overwrite or unrequested timezone change. Timestamps need offsets; clarify ambiguity. The model never reads or writes a current-status field.`;
+Legacy output compatibility only: always return availabilityChange {kind:"NONE",scope:"NONE",evidence:""} and patch.availability=null. Never ask for or suggest weekly, dated or current availability edits. Do not use availability as a reason to delay review, do not record a schedule in the bio, and never change a confirmed agreement.`;
 }
 
 // Exact finish-only utterances, not a substring detector: a negation, quoted
@@ -521,7 +428,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
         let taxonomyDecisions: any[] = [];
         let intentDecision: ReturnType<typeof takeConversationIntent>;
         let intentAllowsChanges=false, serviceChangesValid=false;
-        let outputStage: 'JSON'|'INTENT'|'OUTPUT'|'SERVICES'|'AVAILABILITY'|'AREA' = 'JSON';
+        let outputStage: 'JSON'|'INTENT'|'OUTPUT'|'SERVICES'|'AREA' = 'JSON';
         try {
           const providerOutput = JSON.parse(raw);
           outputStage='INTENT';
@@ -529,10 +436,10 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           const guarded=guardInterviewIntentOutput(intentDecision.output,intentDecision,'WORKER',input.text);
           const extracted = needsWorkerTree ? takeSinglePassTaxonomy(guarded) : {output:guarded,decisions:[]};
           taxonomyDecisions = extracted.decisions;
-          const {availabilityChange,serviceChanges,...parsed} = extracted.output;
-          // Provider must explicitly decide about the calendar. Null means no
-          // change, not clearing it; the existing database patch stays sparse.
-          if (object(parsed.patch)?.availability === null) {
+          const {availabilityChange: _retiredAvailabilityChange,serviceChanges,...parsed} = extracted.output;
+          // Strip all legacy availability proposals, including recovered older provider requests.
+          // Never clear existing compatibility data or touch confirmed agreement periods.
+          if (object(parsed.patch) && Object.hasOwn(parsed.patch,'availability')) {
             const {availability: _unchanged,...rest}=parsed.patch;
             parsed.patch=rest;
           }
@@ -549,8 +456,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
             const services=applyWorkerServiceChanges(output,serviceChanges,context.candidate,input.text,intentDecision);
             output=services.output; serviceChangesValid=services.valid;
             if(!serviceChangesValid) { serviceModeChangesJson='[]'; taxonomyDecisions=[]; }
-            outputStage='AVAILABILITY';
-            output=guardAvailabilityChange(output,availabilityChange,context,input.text);
+            // Availability is retired; no legacy calendar mutations or follow-up questions.
             outputStage='AREA';
             output=guardWorkerAreaOutput(output,input.text,context);
           }
@@ -560,7 +466,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           // this does not normalize output, grant a retry or acknowledge a save.
           const code=outputStage==='JSON' ? 'JSON_SYNTAX'
             : outputStage==='OUTPUT' && error instanceof Error && error.message==='WORKER_AREA_INVALID' ? 'AREA_SHAPE'
-            : (outputStage==='OUTPUT' || outputStage==='AVAILABILITY') && error instanceof Error && error.message==='WORKER_AI_OUTPUT_INVALID'
+            : outputStage==='OUTPUT' && error instanceof Error && error.message==='WORKER_AI_OUTPUT_INVALID'
               ? 'OUTPUT_SHAPE' : 'GATE_FAILED';
           try { console.warn('WORKER_OUTPUT_GATE',outputStage,code); } catch { /* Diagnostics cannot change the outcome. */ }
           throw new Error('WORKER_AI_INVALID');

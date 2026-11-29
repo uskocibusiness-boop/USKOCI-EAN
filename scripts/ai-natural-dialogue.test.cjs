@@ -200,7 +200,8 @@ test('G: active Worker prompt requires ON_SITE/BOTH work coverage and keeps REMO
   assert.match(scope.prompt,/preserve unmentioned services and keep distinct services separate/);
   assert.match(scope.prompt,/explicitly replaces or narrows the overall profile focus, rewrite the complete bio/);
   assert.match(scope.prompt,/service additions\/removals still go only through serviceChanges/);
-  assert.match(scope.prompt,/NO fixed order for services, execution mode, territory, availability or bio/);
+  assert.match(scope.prompt,/NO fixed order for services, execution mode, territory or bio/);
+  assert.match(scope.prompt,/Never ask for them, never save them or claim to have saved them/);
   assert.match(scope.prompt,/friendly, capable business conversation—not onboarding paperwork/);
   assert.doesNotMatch(scope.prompt,/Priorities: offered services, genuinely unclear execution/);
 });

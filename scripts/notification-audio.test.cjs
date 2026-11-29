@@ -281,6 +281,7 @@ test('actual PushRuntime checks active scope and rejects retained callbacks afte
   '../../store/sesija': { useSesija: () => session, sesijaSada: () => session },
   '../../data/nativePushDevice': { nativePushDevice: async () => { throw Error('No registration'); } },
   '../../data/pushDeviceClientService': { pushDeviceClientService: { sessionDevice: async () => ({ ok: false }) }, revokePushBeforeLogout() {} },
+  '../../data/notificationPreferencesClientService': { notificationPreferencesClientService: { read: async () => ({ settings: { push_enabled: false } }) } },
   '../../data/foregroundNotificationAudio': { foregroundNotificationAudio: { load: async () => {}, snapshot: () => audioReady } },
   '../../data/inboxClientService': { ownsForegroundEvent: async () => true },
  });
@@ -317,6 +318,7 @@ function foregroundRuntime(readEvent) {
   '../../store/sesija': { useSesija: () => session, sesijaSada: () => session },
   '../../data/nativePushDevice': { nativePushDevice: async () => { throw Error('No registration'); } },
   '../../data/pushDeviceClientService': { pushDeviceClientService: { sessionDevice: async () => ({ ok: false }) }, revokePushBeforeLogout() {} },
+  '../../data/notificationPreferencesClientService': { notificationPreferencesClientService: { read: async () => ({ settings: { push_enabled: false } }) } },
   '../../data/foregroundNotificationAudio': { foregroundNotificationAudio: { load: async () => {}, snapshot: () => audioReady } },
   '../../data/inboxClientService': { ownsForegroundEvent: (...args) => { calls.push(args); return readEvent(...args); } },
  });
