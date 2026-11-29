@@ -858,6 +858,7 @@ FORWARD_20261129 = [
     ("20261129150447_provider_capacity_owner_receipt.sql", "35697b67821bc2b55375148b545cf554", "7376e4899ae88140a5ffda8e7d5f52301d8657b1db1a5e6f5135affdeb17eccc", 2272),
     ("20261129151832_provider_capacity_application_snapshot_staged.sql", "630f586b623119a5b318a6c2905fa9f5", "d96cef33ee62402cb97bade3a312e06e7b24a214b3dbffca318511660764f203", 105285),
     ("20261129155908_provider_capacity_per_service_staged.sql", "21eda5db392a8017e0a2535312378788", "fa9f703e2828085b3ec93e6de3e6932019fe244cdc58dc1624cb5e1496803554", 113636),
+    ("20261129160424_provider_capacity_requester_projection.sql", "68013d2cce89e89c64f6f3d56549367e", "54ffeb092073fa9252bfb2f2549baebed65b62aeff65ebb9ee6bc967c6c59fa8", 26932),
 ]
 
 
