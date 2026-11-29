@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DIR = ROOT / "supabase/email-templates"
-BRAND_URL = "https://uskoci.rs/assets/email/uskoci-auth-header.png"
+BRAND_MARKER = "__USKOCI_EMAIL_HEADER_URL__"
 LINK_TEMPLATES = {"confirmation", "invite", "magic_link", "email_change", "recovery"}
 SECURITY_TEMPLATES = {
     "password_changed_notification", "email_changed_notification",
@@ -52,11 +52,11 @@ def main() -> None:
             assert "ConfirmationURL" in variables and html.count('href="{{ .ConfirmationURL }}"') >= 1
         if name == "reauthentication":
             assert variables == {"Token"}
-        assert html.count(BRAND_URL) == 1
+        assert html.count(BRAND_MARKER) == 1
         assert 'lang="sr-Latn"' in html and "Vaš partner za svaki zadatak." in html
         assert "podrska@uskoci.rs" in html and 'href="https://uskoci.rs"' in html
-        assert not re.search(r"<\s*(script|iframe|form|style)\b|<\s*img\b(?![^>]*" + re.escape(BRAND_URL) + r")", html, re.I)
-        assert "__USKOCI_" not in html and "http://" not in html
+        assert not re.search(r"<\s*(script|iframe|form|style)\b|<\s*img\b(?![^>]*" + re.escape(BRAND_MARKER) + r")", html, re.I)
+        assert "__USKOCI_" not in html.replace(BRAND_MARKER, "") and "http://" not in html
     print("13 Auth templates: static checks PASS; DEV and email-client delivery remain unverified")
 
 
