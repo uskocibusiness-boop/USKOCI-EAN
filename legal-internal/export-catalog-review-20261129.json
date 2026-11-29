@@ -1,11 +1,11 @@
 {
   "state": "DRAFT_REVIEW_ONLY_NOT_A_POLICY",
   "source": "DEV catalog metadata, 2026-11-29",
-  "projection_sha256": "e676c53e398825c7a6fa6c9a8b2834dcc890febef1bdce11fc5ecd19111fb8c4",
+  "projection_sha256": "1cb19eba529f269644da920356f4a484cec198eae7eff6819dd5d99ca51f88a5",
   "artifact_lifetime_seconds_proposed": 604800,
   "snapshot_lifetime_seconds_proposed": 604800,
   "download_lifetime_seconds_proposed": 900,
-  "notes": "DRAFT ONLY. All existing dataset decisions pending per-field and ownership review. Personal period projection added and checked by aggregate owner counts across 20 DEV accounts. Do not pass this document to policy publishing RPC; no legal approval or active delivery policy.",
+  "notes": "DRAFT ONLY. Existing decisions require per-field review; personal periods and classification hints now have owner-scoped projections with DEV regression proof. No policy activation. Classification free text requires third-party and sensitive-data review.",
   "datasets": [
     {
       "key": "account",
@@ -1221,7 +1221,24 @@
       "decision": "REVIEW_REQUIRED",
       "includedFields": [],
       "exclusionReason": null
+    },
+    {
+      "key": "ownClassificationHints",
+      "dataClass": "AI_VOLATILE",
+      "availableFields": [
+        "conversationId",
+        "draftRevision",
+        "service",
+        "mode",
+        "ambiguityPrompt",
+        "reason",
+        "createdAt",
+        "consumedAt"
+      ],
+      "decision": "REVIEW_REQUIRED",
+      "includedFields": [],
+      "exclusionReason": null
     }
   ],
-  "projection_version": "OWN_ACCOUNT_V5_12"
+  "projection_version": "OWN_ACCOUNT_V5_13"
 }
