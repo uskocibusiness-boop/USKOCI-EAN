@@ -30,8 +30,14 @@ jobs:
       - name: Install existing locked application dependencies
         id: install
         run: npm ci
+      - name: Runtime dependency security audit (no fixes)
+        if: "!cancelled() && steps.install.outcome == 'success'"
+        run: npm audit --omit=dev --audit-level=high
+      - name: Expo SDK dependency compatibility (no fixes)
+        if: "!cancelled() && steps.install.outcome == 'success'"
+        run: npx --no-install expo install --check
       - name: TypeScript
-        if: steps.install.outcome == 'success'
+        if: "!cancelled() && steps.install.outcome == 'success'"
         run: npx --no-install tsc --noEmit
       - name: Expo Doctor (read-only diagnostic)
         if: "!cancelled() && steps.install.outcome == 'success'"
