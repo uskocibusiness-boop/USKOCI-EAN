@@ -68,3 +68,31 @@ test('semantic finish is Worker-only, requires actual user evidence and keeps th
     for (const safety of ['REVIEW','BLOCK']) assert.equal(guardInterviewIntentOutput({...d.output,safety},d,'WORKER',current).safety,safety);
   }
 });
+
+
+test('ready Worker review needs no closing message; real missing facts still prevent review', async () => {
+  const { workerConversationInstruction } = await import('../supabase/functions/_shared/workerConversationInstruction.mjs');
+  const { workerConversationIntentInstruction } = await import('../supabase/functions/_shared/workerConversationIntentInstruction.mjs');
+  assert.match(workerConversationInstruction(), /bez završne fraze ili još jedne poruke/);
+  assert.match(workerConversationIntentInstruction(), /Review readiness is independent of WORKER_FINISH/);
+  const readiness = fs.readFileSync(path.join(__dirname, '..', 'src/features/ai/intake/intakeReviewReadiness.ts'), 'utf8');
+  const readinessAst = ts.createSourceFile('readiness.ts', readiness, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
+  const declarations = readinessAst.statements.filter(n => ts.isFunctionDeclaration(n) && ['workerReviewPresentable', 'workerReviewReady'].includes(n.name?.text));
+  assert.equal(declarations.length, 2);
+  const policySource = fs.readFileSync(path.join(__dirname, '..', 'src/contracts/workerProviderCapacityReview.ts'), 'utf8');
+  const policyAst = ts.createSourceFile('policy.ts', policySource, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
+  const policy = policyAst.statements.find(n => ts.isVariableStatement(n) && n.declarationList.declarations.some(d => d.name.getText(policyAst) === 'WORKER_PROVIDER_CAPACITY_POLICY'));
+  assert.ok(policy);
+  const compiled = ts.transpileModule([policy.getText(policyAst), ...declarations.map(n => n.getText(readinessAst))].join('\n'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS }});
+  const scope = { exports: {} };
+  vm.runInNewContext(compiled.outputText, scope);
+  const ready = scope.exports.workerReviewReady;
+  const snapshot = {status:'OPEN',stale:false,safety:'ALLOW',accountId:'a',conversationId:'c',profileId:'p',revision:1,messages:[{role:'USER',body:'Privatno nudim online časove engleskog.'}],review:{accountId:'a',conversationId:'c',profileId:'p',revision:1,canAccept:true,missingRequired:[],classificationState:'READY',providerCapacityPolicy:scope.exports.WORKER_PROVIDER_CAPACITY_POLICY,profile:{skills:['Časovi engleskog'],workAreas:[],location:{city:'',operatingCountryCode:null}},reviewedProviderCapacities:[{capacity:'PRIVATE'}],reviewedServiceModes:[{mode:'REMOTE'}],expiresAt:'2030-01-01T00:00:00Z'}};
+  const now=Date.parse('2026-11-30T00:00:00Z');
+  assert.equal(ready(snapshot,now),true);
+  assert.equal(ready({...snapshot,messages:[]},now),true);
+  assert.equal(ready({...snapshot,review:{...snapshot.review,missingRequired:['Svojstvo pružaoca usluge']}},now),false);
+  assert.equal(ready({...snapshot,review:{...snapshot.review,reviewedProviderCapacities:[{capacity:'UNKNOWN'}]}},now),false);
+  assert.equal(ready({...snapshot,review:{...snapshot.review,reviewedServiceModes:[{mode:'ON_SITE'}]}},now),false);
+  assert.equal(ready({...snapshot,review:{...snapshot.review,revision:0}},now),false);
+});
