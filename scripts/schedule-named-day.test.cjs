@@ -25,3 +25,20 @@ test('two repeated wall-clock times during rollback still show both offsets',()=
   const v=text({kind:'FIXED_WINDOW',startsAt:'2026-10-25T00:30:00Z',endsAt:'2026-10-25T01:30:00Z'},'Europe/Belgrade',now);
   assert.match(v,/UTC\+02:00/); assert.match(v,/UTC\+01:00/);
 });
+test('a named local day survives both daylight-saving transitions on detail and draft cards',()=>{
+  for (const [start,end,day] of [
+    ['2026-03-29T00:00:00+01:00','2026-03-30T00:00:00+02:00',/29\. mar/],
+    ['2026-10-25T00:00:00+02:00','2026-10-26T00:00:00+01:00',/25\. okt/],
+  ]) {
+    const detail=text({kind:'FIXED_WINDOW',startsAt:start,endsAt:end},'Europe/Belgrade',now);
+    assert.match(detail,day); assert.doesNotMatch(detail,/00:00/);
+    const card=fixedRange(start,end);
+    assert.match(card,day); assert.doesNotMatch(card,/00:00/);
+  }
+});
+test('non-midnight seconds must not be mistaken for a whole named day',()=>{
+  const start='2026-11-28T00:00:30+01:00',end='2026-11-29T00:00:30+01:00';
+  const detail=text({kind:'FIXED_WINDOW',startsAt:start,endsAt:end},'Europe/Belgrade',now);
+  assert.match(detail,/00:00/); assert.match(detail,/29\. nov/);
+  assert.match(fixedRange(start,end),/00:00/);
+});

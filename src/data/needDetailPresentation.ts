@@ -54,7 +54,7 @@ export function needScheduleText(schedule: NeedScheduleProjection, timezone?: st
       const second = basis >= 0n ? basis / 1_000_000n : (basis - 999_999n) / 1_000_000n;
       const offsetMinutes = Number((wall - second * 1_000_000n) / 60_000_000n);
       const offset = `UTC${offsetMinutes < 0 ? '−' : '+'}${String(Math.floor(Math.abs(offsetMinutes) / 60)).padStart(2, '0')}:${String(Math.abs(offsetMinutes) % 60).padStart(2, '0')}`;
-      return { text: dayOnly ? dateText : `${dateText} · ${time}`, dateText, dayOnly, endOfDay, offset, date: parts.date, time };
+      return { text: dayOnly ? dateText : `${dateText} · ${time}`, dateText, dayOnly, endOfDay, offset, date: parts.date, time, midnight: whole && parts.time === '00:00:00' };
     } catch { return null; }
   };
   const start = instant(schedule.startsAt, 'start'), end = instant(schedule.endsAt, 'end');
@@ -75,8 +75,9 @@ export function needScheduleText(schedule: NeedScheduleProjection, timezone?: st
   // Two ends inside one minute are one time: "10:00–10:00" reads as a mistake, not as a window.
   // Owner, 26.11.2026: a person who named only a day (stored as midnight to the next midnight) reads only that day ("28. nov"),
   // never "00:00 – 00:00" and never an invented "ceo dan"; the hour is arranged later in Poruke.
-  const fullDay = !flexible && !!start && !!end && start.time === '00:00' && end.time === '00:00'
-    && Date.parse(schedule.endsAt ?? '') - Date.parse(schedule.startsAt ?? '') === 86_400_000;
+  // Compare consecutive civil dates, not elapsed hours: a Serbian DST day can last 23 or 25 hours.
+  const fullDay = !flexible && !!start && !!end && start.midnight && end.midnight
+    && Date.parse(`${end.date}T00:00:00Z`) - Date.parse(`${start.date}T00:00:00Z`) === 86_400_000;
   const range = fullDay ? start!.dateText : wholeDay ? start!.dateText
     : tight ? (start!.time === end!.time ? start!.text : `${start!.text}–${endText}`)
     : start && end ? `${start.text}${ambiguousClock ? ` ${start.offset}` : ''} – ${endText}${ambiguousClock ? ` ${end.offset}` : ''}`
