@@ -23,7 +23,7 @@ jobs:
           python-version: '3.12'
       - name: Parse migration SQL without connecting to a database
         run: |
-          python -m pip install --disable-pip-version-check pglast==7.10
+          python -m pip install --disable-pip-version-check pglast==7.25
           python - <<'PY'
           from pathlib import Path
           from pglast import parse_sql
