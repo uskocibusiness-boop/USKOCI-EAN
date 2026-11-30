@@ -1,7 +1,7 @@
 -- PREPARED, NOT QUALIFIED OR APPLIED. DEV leqcwgzvjsxugfgzdmth only.
 -- Run complete operation atomically in one transaction, after full qualification and coordinated Edge rollout.
 -- No legal/export/closure activation or user-data reset.
--- Only BEFORE any new signed activity. Set LOCAL uskoci.capacity_release_postimage to the exact recorded postflight digest. Never CASCADE.
+-- Only BEFORE any new signed activity. Set uskoci.capacity_release_postimage in the SAME dedicated session to the exact recorded postflight digest before running this file (or SET LOCAL after BEGIN). Never CASCADE.
 BEGIN;
 SET LOCAL lock_timeout='5s'; SET LOCAL statement_timeout='120s';
 DO $capacity_release_rollback_guard$
@@ -1809,8 +1809,8 @@ begin
 end;
 $function$;
 REVOKE ALL ON FUNCTION public.rpc_submit_response(uuid,integer,uuid,integer,integer,timestamptz,timestamptz,text,text) FROM PUBLIC,anon,authenticated,service_role;
-GRANT EXECUTE ON FUNCTION public.rpc_submit_response(uuid,integer,uuid,integer,integer,timestamptz,timestamptz,text,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.rpc_submit_response(uuid,integer,uuid,integer,integer,timestamptz,timestamptz,text,text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.rpc_submit_response(uuid,integer,uuid,integer,integer,timestamptz,timestamptz,text,text) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.rpc_taxonomy_bind_reviewed_worker_service(p_owner_account_id uuid, p_request_key uuid, p_source_review_id uuid, p_profile_id uuid)
  RETURNS jsonb
