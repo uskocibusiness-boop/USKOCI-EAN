@@ -90,3 +90,54 @@ run('application-only declaration is promoted only on signed profile binding',as
  const scopes=(await f.db.query('select declaration_scope from private.provider_capacity_declarations_v1 where category_id=$1 order by revision',[C])).rows;
  assert.deepEqual(scopes.map(x=>x.declaration_scope),['APPLICATION','PROFILE']);
 });
+
+
+// Execute the real receipt-capacity review/context functions. The fixture models
+// only dependencies of these two functions, not the whole Save or marketplace.
+test('receipt review accepts only exact owned current snapshot; other services survive',async()=>{
+ const db=new PGlite();
+ const interview=fs.readFileSync(path.join(__dirname,'sql/worker_provider_capacity_interview_candidate.sql'),'utf8');
+ const eligibility=fs.readFileSync(path.join(__dirname,'sql/worker_provider_capacity_eligibility_candidate.sql'),'utf8');
+ const extract=(source,signature)=>{const start=source.indexOf(signature);assert.ok(start>=0);const end=source.indexOf('\nREVOKE ALL ON FUNCTION',start);assert.ok(end>start);return source.slice(start,end);};
+ const APP=id(30),NEED=id(31),CID=id(32),OTHER=id(33);
+ try{
+  await db.exec(`create schema private;
+   create table private.worker_ai_sessions(account_id uuid,conversation_id uuid,open_request_id uuid,profile_id uuid,candidate jsonb,revision int,provider_capacity_draft jsonb default '[]');
+   create table private.worker_ai_turns(conversation_id uuid);
+   create table public.marketplace_responses(id uuid,worker_account_id uuid,worker_profile_id uuid,need_id uuid,submitted_against_need_revision int,current_version int,response_kind text,status text,withdrawn_at timestamptz,submitted_at timestamptz);
+   create table public.needs(id uuid,revision int,category_id uuid,execution_location_mode text);
+   create table private.response_application_snapshots(response_id uuid,response_version int,worker_profile_id uuid,provider_capacity_category_id uuid,provider_capacity_revision int,provider_capacity text);
+   create table private.provider_capacity_declarations_v1(account_id uuid,category_id uuid,capacity text,revision int,declaration_scope text);
+   create table private.work_taxonomy_categories(id uuid,label text);
+   create table private.fixture_services(account_id uuid,category_id uuid,label text);
+   create function private.provider_service_categories_v1(a uuid) returns table(category_id uuid,label text) language sql stable as $$select category_id,label from private.fixture_services where account_id=a$$;
+   create function private.worker_ai_service_mode_context_v1(a uuid,c uuid) returns jsonb language sql stable as $$select jsonb_build_object('savedServices',coalesce(jsonb_agg(jsonb_build_object('service',label,'categoryId',category_id)),'[]'::jsonb),'draftServices','[]'::jsonb) from private.fixture_services where account_id=a$$;
+   create function private.taxonomy_normalize_v1(v text) returns text language sql immutable as $$select lower(trim(v))$$;
+   create function private.validate_worker_areas_v1(v jsonb) returns jsonb language sql immutable as $$select v$$;`);
+  const snapStart=eligibility.indexOf('CREATE OR REPLACE FUNCTION private.provider_service_capacity_snapshot_v1(');
+  const snapEnd=eligibility.indexOf('$function$;',snapStart)+11;
+  assert.ok(snapStart>=0&&snapEnd>snapStart);await db.exec(eligibility.slice(snapStart,snapEnd));
+  await db.exec(extract(interview,'CREATE FUNCTION private.worker_provider_capacity_context_v1('));
+  await db.exec(extract(interview,'CREATE FUNCTION private.worker_provider_capacity_review_v1('));
+  const profile={skills:['Časovi','Krečenje'],displayName:'Fixture',location:{city:'Novi Sad',operatingCountryCode:'RS'},workAreas:[]};
+  const doc={profile,classificationState:'READY',missingRequired:[],classificationCandidates:[{service:'Časovi',mode:'REMOTE',categoryId:C,action:'REUSE_EXISTING',reason:`APPLICATION_SERVICE:${APP}:2`},{service:'Krečenje',mode:'ON_SITE',categoryId:D,action:'REUSE_EXISTING',reason:'PRESERVE_CONFIRMED_SERVICE'}],reviewedServiceModes:[{service:'Časovi',mode:'REMOTE'},{service:'Krečenje',mode:'ON_SITE'}]};
+  await db.query('insert into private.worker_ai_sessions(account_id,conversation_id,open_request_id,profile_id,candidate,revision) values($1,$2,$3,$4,$5,1)',[A,CID,APP,P,JSON.stringify(profile)]);
+  await db.query("insert into public.marketplace_responses values($1,$2,$3,$4,1,2,'OFFER','SUBMITTED',null,now())",[APP,A,P,NEED]);
+  await db.query("insert into public.needs values($1,1,$2,'REMOTE')",[NEED,C]);
+  await db.query("insert into private.response_application_snapshots values($1,2,$2,$3,1,'PRIVATE')",[APP,P,C]);
+  await db.query("insert into private.provider_capacity_declarations_v1 values($1,$2,'PRIVATE',1,'APPLICATION'),($1,$3,'BUSINESS',2,'PROFILE')",[A,C,D]);
+  await db.query("insert into private.work_taxonomy_categories values($1,'Časovi'),($2,'Krečenje')",[C,D]);
+  await db.query("insert into private.fixture_services values($1,$2,'Krečenje')",[A,D]);
+  const review=async(d=doc)=>(await db.query('select private.worker_provider_capacity_review_v1($1,$2,$3::jsonb) as v',[A,CID,JSON.stringify(d)])).rows[0].v;
+  const accepted=await review();assert.equal(accepted.canAccept,true);assert.deepEqual(accepted.reviewedProviderCapacities,[row('Časovi',C,'PRIVATE',1),row('Krečenje',D,'BUSINESS',2)]);
+  const blocked=async(d=doc)=>{const v=await review(d);assert.equal(v.canAccept,false);assert.equal(v.reviewedProviderCapacities.find(x=>x.service==='Časovi')?.capacity,'UNKNOWN');assert.equal(v.reviewedProviderCapacities.find(x=>x.service==='Krečenje')?.capacity,'BUSINESS');};
+  const withReason=reason=>({...doc,classificationCandidates:[{...doc.classificationCandidates[0],reason},doc.classificationCandidates[1]]});
+  await blocked(withReason(`APPLICATION_SERVICE:${APP}:1`));await blocked(withReason(`APPLICATION_SERVICE:${OTHER}:2`));await blocked(withReason('PRESERVE_CONFIRMED_SERVICE'));
+  await db.query('update public.marketplace_responses set current_version=3');await blocked();await db.query('update public.marketplace_responses set current_version=2');
+  await db.query('update public.needs set revision=2');await blocked();await db.query('update public.needs set revision=1');
+  await db.query('update private.response_application_snapshots set worker_profile_id=$1',[OTHER]);await blocked();await db.query('update private.response_application_snapshots set worker_profile_id=$1',[P]);
+  await db.query('insert into private.worker_ai_turns values($1)',[CID]);await blocked();await db.exec('delete from private.worker_ai_turns');
+  await db.query("insert into private.provider_capacity_declarations_v1 values($1,$2,'BUSINESS',3,'APPLICATION')",[A,C]);await blocked();
+  assert.equal((await db.query('select count(*)::int n from private.provider_capacity_declarations_v1')).rows[0].n,3);
+ }finally{await db.close()}
+});
