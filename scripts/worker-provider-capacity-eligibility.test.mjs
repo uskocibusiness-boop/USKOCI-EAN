@@ -26,3 +26,11 @@ test('application-only evidence cannot become a profile declaration implicitly',
  assert.match(sql,/d.declaration_scope='PROFILE'/);
  assert.match(sql,/gen_random_uuid\(\),'APPLICATION'/);
 });
+
+test('agreement terms bind the selected declaration and candidate lists remain visible',()=>{
+ assert.match(sql,/PROVIDER_CAPACITY_AGREEMENT_TERMS_ANCHOR_DRIFT/);
+ assert.match(sql,/'providerCapacity',jsonb_build_object\('capacity',v_price_snapshot.provider_capacity,/);
+ assert.match(sql,/'revision',v_price_snapshot.provider_capacity_revision,'categoryId',v_price_snapshot.provider_capacity_category_id/);
+ assert.match(sql,/CANDIDATE_CAPACITY_SELECTION_ANCHOR_DRIFT/);
+ assert.match(sql,/c.provider_capacity_revision>0 and c.provider_capacity_category_id=v_need.category_id/);
+});
