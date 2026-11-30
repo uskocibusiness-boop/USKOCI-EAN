@@ -297,5 +297,5 @@ test('provider schema preserves existing fields', () => {
 
 test('instruction distinguishes declaration from activation and registration', () => {
   const instruction=workerProviderCapacityInstruction();
-  for(const word of ['PRIVATE','BUSINESS','UNKNOWN','verbatim USER quote','signed review','No automatic activation']) assert.ok(instruction.includes(word));
+  for(const word of ['PRIVATE','BUSINESS','UNKNOWN','verbatim quote from the CURRENT USER message','signed review','No automatic activation']) assert.ok(instruction.includes(word));
 });

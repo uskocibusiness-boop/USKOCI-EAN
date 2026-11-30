@@ -110,6 +110,7 @@ test('signed task readiness follows the server handoff projection',async t=>{
   const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
   // Unit boundary: decoded location/summary inputs, no provider, transport or native calls.
   new Function('module','exports','require',js)(mod,mod.exports,id=>{
+    if(id==='../../../contracts/workerProviderCapacityReview')return {WORKER_PROVIDER_CAPACITY_POLICY:'SIGNED_PROVIDER_CAPACITY_V1'};
     if(id==='../../../data/reviewFactProblem')return {reviewFactProblem:()=>null};
     if(id==='../../../ui/v2/draftSummary')return {completeDraftProposal:()=>true};
     if(id==='../../../lib/location')return {normalizeNeedLocation:v=>v?.geography?v:null,pointsMissing:()=>({total:1,done:1})};

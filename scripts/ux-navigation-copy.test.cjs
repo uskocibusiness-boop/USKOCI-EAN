@@ -242,56 +242,59 @@ async function workerActivationRoute(profilePatch={},modeView={kind:'confirmed',
   stop:()=>unmount(r)};
 }
 
-test('saved Worker with signed CITY area and empty legacy city enters activation review without writing',async()=>{
+test('saved Worker with signed CITY area enters existing conversation without writing',async()=>{
  const x=await workerActivationRoute();
  assert.equal(x.form().props.checks.area,true);assert.equal(x.form().props.readyToActivate,false);
- await press(target(x.r,'Pregled za aktivaciju'));
+ assert.equal(x.form().props.aiOnly,true);
+ await press(target(x.r,'Nastavite kroz razgovor'));
  assert.deepEqual(x.routes,[{pathname:'/profil/razgovor',params:{activationRequest:'00000000-0000-4000-8000-000000000123'}}]);
  assert.deepEqual(x.writes,[]);assert.equal(x.profile.stanje,'DRAFT');await x.stop();
 });
 
-test('saved Worker COUNTRY and RADIUS areas open the same signed review entry',async()=>{
+test('saved Worker COUNTRY and RADIUS areas open the same conversation entry',async()=>{
  for(const area of [{kind:'COUNTRY',countryCode:'RS',label:'Cela Srbija',city:null,sourceRef:null,latitude:null,longitude:null,radiusKm:null},
   {...WORKER_AREA_CITY,kind:'RADIUS',label:'Novi Sad · do 30 km',radiusKm:30}]){
   const x=await workerActivationRoute({workAreas:[area]});assert.equal(x.form().props.checks.area,true);
-  await press(target(x.r,'Pregled za aktivaciju'));assert.equal(x.routes[0].pathname,'/profil/razgovor');assert.deepEqual(x.writes,[]);await x.stop();
+  await press(target(x.r,'Nastavite kroz razgovor'));assert.equal(x.routes[0].pathname,'/profil/razgovor');assert.ok(x.routes[0].params.activationRequest);assert.deepEqual(x.writes,[]);await x.stop();
  }
 });
 
-test('confirmed REMOTE-only Worker needs no invented city to request activation review',async()=>{
+test('confirmed REMOTE-only Worker needs no invented city to enter conversation',async()=>{
  const x=await workerActivationRoute({workAreas:[],vestine:['Lektura']},{kind:'confirmed',modes:['REMOTE']});
  assert.equal(x.form().props.checks.area,true);assert.equal(x.form().props.readyToActivate,false);
- await press(target(x.r,'Pregled za aktivaciju'));assert.ok(x.routes[0].params.activationRequest);assert.deepEqual(x.writes,[]);await x.stop();
+ await press(target(x.r,'Nastavite kroz razgovor'));assert.ok(x.routes[0].params.activationRequest);assert.deepEqual(x.writes,[]);await x.stop();
 });
 
 test('unknown or on-site modes without a valid area do not fabricate area readiness',async()=>{
  for(const modes of [{kind:'loading'},{kind:'unavailable'},{kind:'unconfirmed'},
   {kind:'confirmed',modes:['ON_SITE']},{kind:'confirmed',modes:['ON_SITE','REMOTE']}]){
   const x=await workerActivationRoute({workAreas:[]},modes);assert.equal(x.form().props.checks.area,false);
-  await press(target(x.r,'Nastavite kroz razgovor'));assert.deepEqual(x.routes,['/profil/razgovor']);assert.deepEqual(x.writes,[]);await x.stop();
+  assert.equal(x.form().props.readyToActivate,false);
+  await press(target(x.r,'Nastavite kroz razgovor'));assert.equal(x.routes[0].pathname,'/profil/razgovor');assert.ok(x.routes[0].params.activationRequest);assert.deepEqual(x.writes,[]);await x.stop();
  }
  for(const workAreas of [[{...WORKER_AREA_CITY,sourceRef:null}],[{...WORKER_AREA_CITY,kind:'RADIUS',radiusKm:201}],[]]){
   const x=await workerActivationRoute({workAreas});assert.equal(x.form().props.checks.area,false);
-  assert.ok(target(x.r,'Nastavite kroz razgovor'));await x.stop();
+  assert.ok(target(x.r,'Nastavite kroz razgovor'));assert.equal(x.form().props.readyToActivate,false);await x.stop();
  }
 });
 
-test('legacy saved area still opens review; a missing skill does not become activation readiness',async()=>{
+test('legacy saved area never bypasses conversation; missing skill is not activation readiness',async()=>{
  for(const radijusKm of [25,0]){
   const x=await workerActivationRoute({workAreas:[],grad:'Novi Sad',radijusKm});
-  assert.equal(x.form().props.checks.area,radijusKm>0);await press(target(x.r,'Pregled za aktivaciju'));assert.deepEqual(x.writes,[]);await x.stop();
+  assert.equal(x.form().props.checks.area,radijusKm>0);await press(target(x.r,'Nastavite kroz razgovor'));assert.deepEqual(x.writes,[]);await x.stop();
  }
  const empty=await workerActivationRoute({vestine:[]});assert.equal(empty.form().props.checks.basics,false);
- assert.ok(target(empty.r,'Nastavite kroz razgovor'));await empty.stop();
+ assert.ok(target(empty.r,'Nastavite kroz razgovor'));assert.equal(empty.form().props.readyToActivate,false);await empty.stop();
 });
 
-test('activation review entry retains suspended, dirty, account and background guards',async()=>{
+test('conversation entry retains suspended, dirty, account and background guards',async()=>{
  const suspended=await workerActivationRoute({stanje:'SUSPENDED'});assert.equal(suspended.form().props.status,'SUSPENDED');
- assert.equal(nodes(suspended.r,n=>n.props.label==='Pregled za aktivaciju').length,0);await suspended.stop();
+ assert.equal(nodes(suspended.r,n=>n.props.label==='Nastavite kroz razgovor').length,0);await suspended.stop();
  const dirty=await workerActivationRoute();await RTR.act(async()=>dirty.form().props.change({...dirty.form().props.draft,biografija:'Izmenjen opis'}));
- assert.ok(target(dirty.r,'Sačuvajte izmene'));assert.equal(nodes(dirty.r,n=>n.props.label==='Pregled za aktivaciju').length,0);await dirty.stop();
+ assert.equal(dirty.form().props.aiOnly,true);assert.equal(nodes(dirty.r,n=>n.props.label==='Sačuvajte izmene').length,0);
+ await press(target(dirty.r,'Nastavite kroz razgovor'));assert.deepEqual(dirty.routes,[]);assert.deepEqual(dirty.writes,[]);await dirty.stop();
  for(const invalidate of [async x=>{x.session.accountRevision++;},x=>x.background()]){
-  const x=await workerActivationRoute(),stale=target(x.r,'Pregled za aktivaciju').props.onPress;await invalidate(x);
+  const x=await workerActivationRoute(),stale=target(x.r,'Nastavite kroz razgovor').props.onPress;await invalidate(x);
   await RTR.act(async()=>stale());assert.deepEqual(x.routes,[]);assert.deepEqual(x.writes,[]);await x.stop();
  }
 });
