@@ -16,7 +16,7 @@ export function createAiTurnStreamDecoder(input: {
   text?: string; allowConversationIntent?: boolean;
 }) {
   let sequence = 0, attempt: string | null = null, turn: string | null = null;
-  let text = '', terminal = false, safeError = false, receipt: unknown = undefined;
+  let textLength = 0, terminal = false, safeError = false, receipt: unknown = undefined;
   // Provisional (pre-guard) and verified text never mix within one attempt.
   let textKind: 'provisional' | 'verified' | null = null;
   let failureCode: typeof AI_CREDITS_UNAVAILABLE | null = null;
@@ -41,12 +41,12 @@ export function createAiTurnStreamDecoder(input: {
     sequence++;
     if (e.kind === 'text_delta') {
       if (typeof e.text !== 'string' || !e.text || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(e.text)
-        || text.length + e.text.length > 1500) throw new Error('AI_STREAM_INVALID');
+        || textLength + e.text.length > 1500) throw new Error('AI_STREAM_INVALID');
       if (Object.hasOwn(e, 'provisional') && e.provisional !== true) throw new Error('AI_STREAM_INVALID');
       const kind = e.provisional === true ? 'provisional' : 'verified';
       if (textKind && textKind !== kind) throw new Error('AI_STREAM_INVALID');
       textKind = kind;
-      text += e.text; input.onText(e.text);
+      textLength += e.text.length; input.onText(e.text);
     } else if (e.kind === 'final') {
       const result = record(e.turn);
       if (!result || !turn || !attempt || result.state !== 'SUCCEEDED'

@@ -121,11 +121,17 @@ function numbersIn(text: string): string[] {
  * may flow as it is written. Only a number the person never said, an amount in words they never used, or a claim that something
  * was published or saved still stops the preview; the final, guarded message still replaces it.
  */
-export function provisionalTextSensitiveGiven(text: string, said: string): boolean {
-  if (COMPLETED_CLAIM.test(text)) return true;
+/** Compile the unchanged user evidence once per turn, not once per provider delta. */
+function givenSensitivity(said: string): (text: string) => boolean {
   const known = new Set(numbersIn(said));
-  if (numbersIn(text).some(number => !known.has(number))) return true;
-  return NUMBER_WORDS.test(text) && !NUMBER_WORDS.test(said);
+  const knownNumberWords = NUMBER_WORDS.test(said);
+  return (text: string): boolean => COMPLETED_CLAIM.test(text)
+    || numbersIn(text).some(number => !known.has(number))
+    || (NUMBER_WORDS.test(text) && !knownNumberWords);
+}
+
+export function provisionalTextSensitiveGiven(text: string, said: string): boolean {
+  return givenSensitivity(said)(text);
 }
 
 /** Converts raw assistantMessage deltas into provisional display deltas.
@@ -134,7 +140,7 @@ export function provisionalTextSensitiveGiven(text: string, said: string): boole
  * known. Once anything sensitive appears, the gate latches closed for the turn. */
 export function createProvisionalTextGate(maxChars = ASSISTANT_MESSAGE_MAX_CHARS, said?: string) {
   let all = '', emitted = 0, closed = false;
-  const sensitive = typeof said === 'string' ? (text: string) => provisionalTextSensitiveGiven(text, said) : provisionalTextSensitive;
+  const sensitive = typeof said === 'string' ? givenSensitivity(said) : provisionalTextSensitive;
   return {
     push(delta: string): string {
       if (closed || typeof delta !== 'string' || !delta) return '';

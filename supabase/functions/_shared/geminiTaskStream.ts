@@ -354,7 +354,9 @@ export async function streamGeminiTask(input: {
     buffer += decoder.decode();
     if (buffer.trim()) event(buffer);
     receivedCompleteBody = true;
-    if (!stopped || typeof JSON.parse(raw).assistantMessage !== 'string' || JSON.parse(raw).assistantMessage !== emitted) throw new Error('AI_STREAM_INCOMPLETE');
+    if (!stopped) throw new Error('AI_STREAM_INCOMPLETE');
+    const message = JSON.parse(raw).assistantMessage;
+    if (typeof message !== 'string' || message !== emitted) throw new Error('AI_STREAM_INCOMPLETE');
     return raw;
   } finally {
     // A fully received provider response can have invalid application JSON but still

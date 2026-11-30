@@ -489,3 +489,28 @@ test('owner 27.11.2026: numbers the person said flow; a new number, an amount in
   legacy.push('Važi, za 5.000 dinara ukupno. ');
   assert.equal(legacy.closed(), true, 'without what was said the old rule holds');
 });
+
+test('known user evidence is stable across every provider chunk size', () => {
+  const said = 'Termin 12. decembra u 9 sati, 3.000 RSD, dve osobe.';
+  for (const message of ['Razumem. Cena je 3000 RSD, a termin 12. decembra u 9 sati. Da li Vam odgovara?',
+    'Cena je 4000 RSD za posao.', 'Zadatak je objavljen.', 'Imate li još nešto da dodate?']) {
+    for (const size of [1, 2, 3, 7, 19, message.length]) {
+      const gate = helper.createProvisionalTextGate(undefined, said);
+      let shown = '';
+      for (let i = 0; i < message.length; i += size) shown += gate.push(message.slice(i, i + size));
+      shown += gate.flush();
+      assert.ok(message.startsWith(shown));
+      if (!gate.closed()) assert.equal(helper.provisionalTextSensitiveGiven(message, said), false);
+      if (message.includes('4000') || message.includes('objavljen')) assert.equal(gate.closed(), true);
+    }
+  }
+});
+
+test('client stream text bound uses cumulative UTF-16 length across deltas', () => {
+  const { d, texts } = decoder();
+  d.accept(ev(1, 'accepted'));
+  d.accept(ev(2, 'text_delta', { text: 'a'.repeat(1498), provisional: true }));
+  d.accept(ev(3, 'text_delta', { text: '🙂', provisional: true }));
+  assert.equal(texts.join('').length, 1500);
+  assert.throws(() => d.accept(ev(4, 'text_delta', { text: 'a', provisional: true })), /AI_STREAM_INVALID/);
+});
