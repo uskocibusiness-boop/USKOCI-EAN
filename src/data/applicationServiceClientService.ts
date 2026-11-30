@@ -9,6 +9,10 @@ export type ApplicationServiceIntent = Readonly<ReceiptAccount & {
 }>;
 export type ApplicationServiceMode = 'ON_SITE'|'REMOTE';
 export type ApplicationServiceCapacity = 'PRIVATE'|'BUSINESS';
+export type ApplicationServiceIdentity = Readonly<{categoryId:string;service:string}>;
+export function sameApplicationServiceIdentity(expected:ApplicationServiceIdentity,actual:ApplicationServiceIdentity):boolean {
+  return sameId(actual.categoryId,expected.categoryId)&&actual.service===expected.service;
+}
 export type ApplicationServiceDeclaration = Readonly<{capacity:ApplicationServiceCapacity;previousRevision:number}>;
 export type ApplicationServiceOfferFacts = Readonly<{service:string;categoryId:string;modes:readonly ApplicationServiceMode[];providerCapacity:ApplicationServiceCapacity|null;capacityRevision:number}>;
 /** Canonical order and exact membership; never infer a mode from the application. */
@@ -61,7 +65,7 @@ export function decodeApplicationServiceResult(raw: unknown, input: ApplicationS
     const o=record(row.offer),modes=applicationServiceModes(o?.modes);
     if (Object.keys(row).length!==common.length+1||!o||Object.keys(o).length!==5
       ||typeof o.service!=='string'||!o.service.trim()||o.service.length>120||!uuid(o.categoryId)
-      ||!modes||(o.providerCapacity!==null&&o.providerCapacity!=='PRIVATE'&&o.providerCapacity!=='BUSINESS')
+      ||/[\u0000-\u001f\u007f]/.test(o.service)||!modes||(o.providerCapacity!==null&&o.providerCapacity!=='PRIVATE'&&o.providerCapacity!=='BUSINESS')
       ||typeof o.capacityRevision!=='number'||!Number.isInteger(o.capacityRevision)||o.capacityRevision<0||o.capacityRevision>2147483647) return null;
     return {state:'NONE',offer:{service:o.service,categoryId:o.categoryId,modes,providerCapacity:o.providerCapacity,capacityRevision:o.capacityRevision}};
   }
@@ -85,6 +89,8 @@ export function decodeApplicationServiceResult(raw: unknown, input: ApplicationS
   if(!target||!plans||plans.length!==modes.length||new Set(plans.map(p=>p.mode)).size!==modes.length
     ||plans.some(p=>p.action!=='REUSE_EXISTING'||!sameId(p.categoryId,row.categoryId)||p.service!==row.service||!modes.includes(p.mode))
     ||JSON.stringify(target.handoff??null)!==JSON.stringify(handoff)) return null;
+  // New optional-card receipts must use the exact canonical tree label in every selected mode.
+  if(selectedModes&&plans.some(p=>p.categoryLabel!==row.service))return null;
   const capacity=review.reviewedProviderCapacities?.find(c=>c.service===row.service&&sameId(c.categoryId,row.categoryId));
   if(selectedModes&&(!capacity||!['PRIVATE','BUSINESS'].includes(capacity.capacity)||!Number.isInteger(capacity.previousRevision)||capacity.previousRevision<0))return null;
   const declaration=capacity&&(capacity.capacity==='PRIVATE'||capacity.capacity==='BUSINESS') ? {capacity:capacity.capacity,previousRevision:capacity.previousRevision} : undefined;
@@ -94,11 +100,12 @@ export function decodeApplicationServiceResult(raw: unknown, input: ApplicationS
 
 export const applicationServiceClientService = {
   /** prepare=false is strictly read-only, including after an uncertain Save. */
-  async read(input: ApplicationServiceIntent, prepare = false, modes?:readonly ApplicationServiceMode[], declaration?:ApplicationServiceDeclaration) {
+  async read(input: ApplicationServiceIntent, prepare = false, modes?:readonly ApplicationServiceMode[], declaration?:ApplicationServiceDeclaration, identity?:ApplicationServiceIdentity) {
     if (!valid(input)) return failure('APPLICATION_SERVICE_INPUT_INVALID', errors.APPLICATION_SERVICE_INPUT_INVALID);
     const selected=prepare?applicationServiceModes(modes):[];
     if(!selected)return failure('APPLICATION_SERVICE_MODE_REQUIRED',errors.APPLICATION_SERVICE_MODE_REQUIRED);
     if(prepare&&(!declaration||!['PRIVATE','BUSINESS'].includes(declaration.capacity)||!Number.isInteger(declaration.previousRevision)||declaration.previousRevision<0||declaration.previousRevision>2147483647))return failure('APPLICATION_SERVICE_CAPACITY_REQUIRED','Izaberite u kom svojstvu pružate ovu uslugu.');
+    if(prepare&&(!identity||!uuid(identity.categoryId)||typeof identity.service!=='string'||!identity.service.trim()))return failure('APPLICATION_SERVICE_TASK_CHANGED',errors.APPLICATION_SERVICE_TASK_CHANGED);
     return readOwnedResult<ApplicationServiceResult>({ account: input, errors, write: prepare,
       fallback: 'APPLICATION_SERVICE_UNCONFIRMED', invalid: 'APPLICATION_SERVICE_INVALID_RECEIPT',
       request: signal => supabaseKlijent().rpc('rpc_worker_service_from_application', {
@@ -110,7 +117,7 @@ export const applicationServiceClientService = {
         const result=decodeApplicationServiceResult(raw,input);
         if(!result)return null;
         if(result.state==='NONE')return !prepare&&result.offer?result:null;
-        if(!result.selectedModes||prepare&&(JSON.stringify(result.selectedModes)!==JSON.stringify(selected)||result.declaration?.capacity!==declaration?.capacity||result.declaration?.previousRevision!==declaration?.previousRevision))return null;
+        if(!result.selectedModes||prepare&&(JSON.stringify(result.selectedModes)!==JSON.stringify(selected)||result.declaration?.capacity!==declaration?.capacity||result.declaration?.previousRevision!==declaration?.previousRevision||!identity||!sameApplicationServiceIdentity(identity,result)))return null;
         return result;
       },
     });

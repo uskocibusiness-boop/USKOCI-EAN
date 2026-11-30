@@ -11,7 +11,7 @@ async function setup(reads=[result('SAVED')],props={}){
  const h=createHarness({
   'expo-router':{useFocusEffect:fn=>React.useEffect(()=>{focus.callback=fn;focus.cleanup=fn();return()=>{focus.cleanup?.();focus.cleanup=null;};},[fn])},
   'src/data/applicationServiceClientService.ts':{applicationServiceAccountCurrent:()=>control.valid,applicationServiceClientService:{
-   read:async (value,prepare=false,modes,declaration)=>{calls.push({kind:'read',prepare,input:{...value},...(modes?{modes:[...modes]}:{}),...(declaration?{declaration}:{})});return await control.read(value,prepare,modes,declaration);},
+   read:async (value,prepare=false,modes,declaration,identity)=>{calls.push({kind:'read',prepare,input:{...value},...(modes?{modes:[...modes]}:{}),...(declaration?{declaration}:{}),...(identity?{identity}:{})});return await control.read(value,prepare,modes,declaration,identity);},
    save:async (value,review)=>{calls.push({kind:'save',input:{...value}});return await control.save(value,review);},
   }},
  },{[MODULE]:{setTimeout:fn=>{timers.set(++tid,fn);return tid;},clearTimeout:id=>timers.delete(id)}});
@@ -131,6 +131,8 @@ test('UX01 optional service choice is explicit and distinct from the application
  assert.equal(target(h.r,'Dodajte').props.disabled,false);
  await press(target(h.r,'Dodajte'));
  assert.deepEqual(h.calls.find(c=>c.kind==='read'&&c.prepare).modes,['ON_SITE','REMOTE']);
+ assert.equal(h.calls.find(c=>c.kind==='read'&&c.prepare).identity.categoryId,'category');
+ assert.equal(h.calls.find(c=>c.kind==='read'&&c.prepare).identity.service,'Časovi francuskog');
  assert.equal(count(h,'save'),1);
  await h.stop();
 });

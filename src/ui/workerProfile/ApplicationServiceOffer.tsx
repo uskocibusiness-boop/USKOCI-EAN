@@ -31,6 +31,7 @@ export function ApplicationServiceOffer({ input, openProfile, receiptOnly = fals
 
   const offer = value?.state==='NONE' ? value.offer : undefined;
   const preparedModes = value && value.state!=='NONE' ? value.selectedModes : undefined;
+  const identity = offer ?? (value && value.state!=='NONE' ? value : undefined);
   const options = offer?.modes ?? preparedModes;
   const selected = owner.selection && options && owner.selection.every(mode=>options.includes(mode)) ? owner.selection
     : options?.length===1 ? options : preparedModes ?? null;
@@ -50,7 +51,7 @@ export function ApplicationServiceOffer({ input, openProfile, receiptOnly = fals
     owner.checkOnIdle = false;
     owner.busy = true; setBusy(true); setUncertain(true); setError(null);
     try {
-      let result = await applicationServiceClientService.read(owner.input, add, add ? selected ?? undefined : undefined, add ? declaration : undefined);
+      let result = await applicationServiceClientService.read(owner.input, add, add ? selected ?? undefined : undefined, add ? declaration : undefined, add ? identity : undefined);
       if (!current(generation)) return;
       // This click authorizes only the known service of this owned application.
       // The server prepares it without AI; there is no second user confirmation.
@@ -126,7 +127,7 @@ export function ApplicationServiceOffer({ input, openProfile, receiptOnly = fals
     <View style={styles.body} testID="application-service-offer">
       <T variant="bodyStrong" accessibilityLiveRegion="polite">{confirmed
         ? alreadyPresent ? 'Ova usluga je već u Vašem profilu.' : 'Dodato u radni profil.'
-        : saved && !uncertain ? 'Dodavanje je u toku.' : offer ? 'Želite li da dobijate obaveštenja za '+offer.service+'?' : 'Dodajte ovu vrstu zadatka u radni profil.'}</T>
+        : saved && !uncertain ? 'Dodavanje je u toku.' : identity ? 'Želite li da dobijate obaveštenja za '+identity.service+'?' : 'Dodajte ovu vrstu zadatka u radni profil.'}</T>
       {offer && !confirmed && !profileHelp ? <>
         <T variant="body">Kako pružate ovu uslugu?</T>
         {options?.length===1 ? <T variant="meta">{options[0]==='REMOTE'?'Na daljinu':'Na licu mesta'}</T>

@@ -143,7 +143,7 @@ DECLARE
   initial jsonb; context jsonb; services jsonb; plans jsonb := '[]'; modes jsonb := '[]';
   item jsonb; target jsonb; handoff jsonb; doc jsonb; result jsonb;
   v_service text; scope text; marker text; state text;
-  allowed text[]; chosen text[]; reviewed text[]; requested_scope text; targets jsonb; v_capacity text; v_capacity_revision integer; v_explicit_capacity text; v_draft jsonb;
+  allowed text[]; chosen text[]; reviewed text[]; requested_scope text; targets jsonb; v_capacity text; v_capacity_revision integer; v_draft jsonb;
   version bigint; fingerprint text; cid uuid; existing_service text; count_ids integer;
 BEGIN
   IF aid IS NULL OR aid IS DISTINCT FROM p_expected_user_id THEN
@@ -367,6 +367,15 @@ BEGIN
   PERFORM pg_advisory_xact_lock(hashtextextended('uskoci:provider-capacity:'||aid::text,0));
   IF v_capacity_revision IS DISTINCT FROM (SELECT coalesce(max(revision),0) FROM private.provider_capacity_declarations_v1 WHERE account_id=aid AND category_id=task.category_id) THEN
     RAISE EXCEPTION 'PROVIDER_CAPACITY_STALE' USING errcode='PT409'; END IF;
+  -- Re-read the actual canonical label/modes after acquiring the existing locks.
+  -- A renamed/retired category must not yield a review for the old offer.
+  IF NOT EXISTS(SELECT 1 FROM private.work_taxonomy_categories c WHERE c.id=task.category_id
+      AND c.state='ESTABLISHED' AND c.label=category.label
+      AND private.taxonomy_category_path_valid_v1(c.id)
+      AND NOT EXISTS(SELECT 1 FROM private.work_taxonomy_categories child WHERE child.parent_id=c.id AND child.state='ESTABLISHED'))
+    OR allowed IS DISTINCT FROM ARRAY(SELECT m.execution_scope FROM private.work_taxonomy_category_modes m
+      WHERE m.category_id=task.category_id AND m.execution_scope IN ('ON_SITE','REMOTE') ORDER BY m.execution_scope)
+  THEN RAISE EXCEPTION 'APPLICATION_SERVICE_TASK_CHANGED' USING errcode='PT409'; END IF;
   -- Recheck after locking the profile; a concurrent profile confirmation wins.
   IF EXISTS(SELECT 1 FROM private.provider_service_categories_v1(aid) c WHERE c.category_id=task.category_id) THEN
     RAISE EXCEPTION 'APPLICATION_SERVICE_ALREADY_PRESENT' USING errcode='22023';
@@ -410,13 +419,15 @@ BEGIN
   SELECT count(DISTINCT value->>'service'),min(value->>'service') INTO count_ids,existing_service
     FROM jsonb_array_elements(services) WHERE value->>'categoryId'=category.id::text;
   IF count_ids>1 THEN RAISE EXCEPTION 'APPLICATION_SERVICE_PROFILE_REVIEW_REQUIRED' USING errcode='PT409'; END IF;
-  v_service:=coalesce(existing_service,category.label);
+  -- This flow adds only a missing canonical category, not a second alias.
+  IF existing_service IS NOT NULL THEN RAISE EXCEPTION 'APPLICATION_SERVICE_ALREADY_PRESENT' USING errcode='22023'; END IF;
+  v_service:=category.label;
   IF EXISTS(SELECT 1 FROM jsonb_array_elements(services) s
     WHERE s->>'categoryId'=category.id::text AND (s->>'mode')=ANY(chosen)) THEN
     -- Roll back a newly opened empty draft as well. No profile mutation is needed.
     RAISE EXCEPTION 'APPLICATION_SERVICE_ALREADY_PRESENT' USING errcode='22023';
   END IF;
-  IF existing_service IS NULL AND EXISTS(SELECT 1 FROM jsonb_array_elements_text(initial->'skills') old(service)
+  IF EXISTS(SELECT 1 FROM jsonb_array_elements_text(initial->'skills') old(service)
     WHERE private.taxonomy_normalize_v1(old.service)=private.taxonomy_normalize_v1(v_service)) THEN
     RAISE EXCEPTION 'APPLICATION_SERVICE_PROFILE_REVIEW_REQUIRED' USING errcode='PT409';
   END IF;
@@ -430,7 +441,7 @@ BEGIN
   IF handoff IS NOT NULL AND NOT private.taxonomy_handoff_valid_v1(handoff) THEN
     RAISE EXCEPTION 'APPLICATION_SERVICE_TASK_CHANGED' USING errcode='PT409';
   END IF;
-  IF existing_service IS NULL THEN initial:=jsonb_set(initial,'{skills}',(initial->'skills')||to_jsonb(v_service)); END IF;
+  initial:=jsonb_set(initial,'{skills}',(initial->'skills')||to_jsonb(v_service));
   IF jsonb_array_length(initial->'skills')>12 THEN
     RAISE EXCEPTION 'APPLICATION_SERVICE_LIMIT' USING errcode='22023';
   END IF;
@@ -452,6 +463,8 @@ BEGIN
       OR EXISTS(SELECT 1 FROM private.work_taxonomy_categories c WHERE c.parent_id=category.id AND c.state='ESTABLISHED') THEN
       RAISE EXCEPTION 'APPLICATION_SERVICE_TASK_CHANGED' USING errcode='PT409';
     END IF;
+    IF category.id=task.category_id AND category.label IS DISTINCT FROM v_service THEN
+      RAISE EXCEPTION 'APPLICATION_SERVICE_TASK_CHANGED' USING errcode='PT409'; END IF;
     target:=jsonb_build_object('action','REUSE_EXISTING','service',item->>'service','mode',item->>'mode',
       'categoryId',category.id,'categoryLabel',category.label,'categoryParentId',category.parent_id,
       'catalogVersion',version,'reason',CASE WHEN category.id=task.category_id AND (item->>'mode')=ANY(chosen)
