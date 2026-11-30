@@ -1,0 +1,52 @@
+name: USKOCI quality audit (isolated)
+
+on:
+  push:
+    branches:
+      - qa/uskoci-eslint-doctor-20261130
+    paths:
+      - eslint.config.js
+      - .github/workflows/quality-audit.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    if: github.ref == 'refs/heads/qa/uskoci-eslint-doctor-20261130'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install existing locked application dependencies
+        id: install
+        run: npm ci
+      - name: TypeScript
+        if: steps.install.outcome == 'success'
+        run: npx --no-install tsc --noEmit
+      - name: Expo Doctor (read-only diagnostic)
+        if: "!cancelled() && steps.install.outcome == 'success'"
+        run: npx --yes expo-doctor@1.20.6
+      - name: ESLint (report only, no automatic fixes)
+        if: "!cancelled() && steps.install.outcome == 'success'"
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools_dir="$RUNNER_TEMP/uskoci-eslint"
+          npm install --prefix "$tools_dir" --no-save --package-lock=false --ignore-scripts --no-audit --no-fund eslint@9.39.4 eslint-config-expo@57.0.2
+          NODE_PATH="$tools_dir/node_modules" node "$tools_dir/node_modules/eslint/bin/eslint.js" src
+      - name: Existing automated tests
+        if: "!cancelled() && steps.install.outcome == 'success'"
+        run: npm test
+      - name: Confirm tracked source and lockfile are unchanged
+        if: "!cancelled() && steps.install.outcome == 'success'"
+        run: git diff --exit-code
