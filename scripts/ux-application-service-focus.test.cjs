@@ -11,7 +11,7 @@ async function setup(reads=[result('SAVED')]){
  const h=createHarness({
   'expo-router':{useFocusEffect:fn=>React.useEffect(()=>{focus.callback=fn;focus.cleanup=fn();return()=>{focus.cleanup?.();focus.cleanup=null;};},[fn])},
   'src/data/applicationServiceClientService.ts':{applicationServiceAccountCurrent:()=>control.valid,applicationServiceClientService:{
-   read:async (value,prepare=false)=>{calls.push({kind:'read',prepare,input:{...value}});return await control.read(value,prepare);},
+   read:async (value,prepare=false,modes)=>{calls.push({kind:'read',prepare,input:{...value},...(modes?{modes:[...modes]}:{})});return await control.read(value,prepare,modes);},
    save:async (value,review)=>{calls.push({kind:'save',input:{...value}});return await control.save(value,review);},
   }},
  },{[MODULE]:{setTimeout:fn=>{timers.set(++tid,fn);return tid;},clearTimeout:id=>timers.delete(id)}});
@@ -121,4 +121,16 @@ test('UX01 changed application version cannot carry an earlier click into Save',
  await RTR.act(async()=>h.r.update(React.createElement(h.C,{input:{...input,applicationVersion:2},openProfile:()=>{}})));
  await RTR.act(async()=>old.resolve(result('READY')));
  assert.equal(count(h,'save'),0);assert.equal(h.calls.at(-1).input.applicationVersion,2);assert.equal(h.calls.at(-1).prepare,false);await h.stop();
+});
+
+test('UX01 optional service choice is explicit and distinct from the application mode',async()=>{
+ const offer={state:'NONE',offer:{service:'Časovi francuskog',categoryId:'category',modes:['ON_SITE','REMOTE'],providerCapacity:'PRIVATE'}};
+ const h=await setup([{ok:true,podatak:offer},result('READY'),result('CONFIRMED')]);
+ assert.equal(target(h.r,'Dodajte').props.disabled,true);
+ await press(target(h.r,'Na oba načina'));
+ assert.equal(target(h.r,'Dodajte').props.disabled,false);
+ await press(target(h.r,'Dodajte'));
+ assert.deepEqual(h.calls.find(c=>c.kind==='read'&&c.prepare).modes,['ON_SITE','REMOTE']);
+ assert.equal(count(h,'save'),1);
+ await h.stop();
 });
