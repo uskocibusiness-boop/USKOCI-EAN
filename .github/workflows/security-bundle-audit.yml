@@ -1,0 +1,132 @@
+name: USKOCI security and bundle diagnostics (isolated)
+
+on:
+  push:
+    branches: [qa/uskoci-integration-quality-20261130]
+    paths:
+      - .github/workflows/security-bundle-audit.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  workflow-lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
+          cache: false
+      - name: Validate GitHub Actions and embedded shell scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          export GOBIN="$RUNNER_TEMP/actionlint-bin"
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          "$GOBIN/actionlint"
+
+  static-security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Semgrep JavaScript and TypeScript security patterns
+        shell: bash
+        env:
+          SEMGREP_SEND_METRICS: 'off'
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/semgrep-env"
+          "$RUNNER_TEMP/semgrep-env/bin/pip" install --disable-pip-version-check semgrep==1.125.0
+          report="$RUNNER_TEMP/semgrep-report.json"
+          status=0
+          "$RUNNER_TEMP/semgrep-env/bin/semgrep" scan --metrics=off --disable-version-check --config p/javascript --config p/typescript --error --json --output "$report" src supabase/functions || status=$?
+          python - "$report" <<'PY'
+          import collections, json, pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          if not p.exists():
+              sys.exit("No structured Semgrep report generated")
+          d = json.loads(p.read_text())
+          findings = d.get("results", [])
+          print("Findings:", len(findings), "scan errors:", len(d.get("errors", [])))
+          print("Severity:", dict(collections.Counter(x.get("extra", {}).get("severity") for x in findings)))
+          for x in findings:
+              print(json.dumps({"rule": x.get("check_id"), "file": x.get("path"), "line": x.get("start", {}).get("line"), "severity": x.get("extra", {}).get("severity")}))
+          PY
+          exit "$status"
+
+  bundle-baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CI: 'true'
+      EXPO_NO_DOTENV: '1'
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Export minified Android bundle without deploying
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/uskoci-android-export"
+          start=$(date +%s)
+          npx --no-install expo export --platform android --output-dir "$out" --max-workers 2
+          echo "Export wall time seconds: $(( $(date +%s) - start ))"
+          python3 - "$out" <<'PY'
+          import pathlib, sys
+          root = pathlib.Path(sys.argv[1])
+          files = [(p.stat().st_size, p.relative_to(root)) for p in root.rglob("*") if p.is_file()]
+          bundles = [(n, p) for n, p in files if p.suffix in (".hbc", ".js", ".bundle") and "_expo" in p.parts]
+          print("Total export files:", len(files), "bytes:", sum(n for n, p in files))
+          print("JS/Hermes bundle bytes:", sum(n for n, p in bundles))
+          for n, p in sorted(files, reverse=True)[:20]:
+              print(n, p)
+          if not bundles:
+              sys.exit("No JS/Hermes bundle identified; inspect export layout")
+          PY
+      - name: Verify tracked files unchanged
+        if: "!cancelled()"
+        run: git diff --exit-code
+
+  dependency-licenses:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Inventory license declarations from locked dependency tree
+        run: |
+          node <<'JS'
+          const { packages } = require('./package-lock.json');
+          if (!packages) throw Error('Missing package-lock package inventory');
+          const entries = Object.entries(packages).filter(([path, p]) => path && !p.dev);
+          const counts = new Map();
+          for (const [path, p] of entries) {
+            const license = typeof p.license === 'string' ? p.license : 'UNDECLARED';
+            counts.set(license, (counts.get(license) || 0) + 1);
+            if (license === 'UNDECLARED' || /AGPL|GPL|SSPL|BUSL|UNLICENSED|SEE LICENSE/i.test(license)) {
+              console.log('REVIEW', path, p.version || '', license);
+            }
+          }
+          console.log('Non-dev lock records:', entries.length);
+          console.log(JSON.stringify(Object.fromEntries([...counts].sort((a,b)=>b[1]-a[1])), null, 2));
+          JS
