@@ -177,7 +177,7 @@ export function ClosureDialog({ onClose, closeRequestRef }: { onClose: () => voi
   // Android Modal Back must retire the same scope before the host unmounts it.
   useImperativeHandle(closeRequestRef, () => () => { close(); });
   // The flow lies over the screen that opened it, so leaving it for another place closes it first.
-  const support = () => { if (busy || locked.current || !close()) return; router.push('/podrska'); };
+  const support = () => { if (busy || locked.current || !close()) return; router.push({ pathname: '/podrska/novi', params: { topic: 'PRIVACY_RIGHTS' } }); };
   const blocker = (place: ClosureBlockerPlace) => {
     if (busy || locked.current || !close()) return;
     if (place === 'dogovori') router.navigate('/dogovori'); else if (place === 'zadaci') router.navigate('/potrebe'); else router.navigate('/moje-prijave');

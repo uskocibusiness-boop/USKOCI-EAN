@@ -19,7 +19,7 @@ import type { SupportPreset } from './bugReportPreset';
 import { SupportRecoveryPanel } from './SupportRecoveryPanel';
 import { supportMessageShown, supportMessageTone } from './supportCopy';
 import { useSupportController } from './useSupportController';
-import { clearSupportNewDraft, readSupportNewDraft, rememberSupportNewDraft, supportNewDraftScope } from './supportNewDraft';
+import { clearSupportNewDraft, readSupportNewDraft, rememberSupportNewDraft, supportNewDraftScope, supportInitialTopic, type SupportInitialTopic } from './supportNewDraft';
 
 type CreateTopic = SupportPayloads['CREATE']['topic'];
 const topics: CreateTopic[] = ['TECHNICAL', 'COLLABORATION', 'NO_SHOW', 'SERVICE_COMPLAINT', 'CONTENT_NOTICE', 'PRIVACY_RIGHTS', 'OTHER'];
@@ -39,7 +39,7 @@ const channel = (topic: SupportTopic): SupportPayloads['CREATE']['channel'] =>
 const PAGE = 50;
 type ReadAgreements = () => Promise<DogovorProjekcija[]>;
 
-export function SupportNewScreen({ reference, preset, initialTopic }: { reference: SupportReference | null | 'INVALID'; preset?: SupportPreset; initialTopic?: 'NO_SHOW' }) {
+export function SupportNewScreen({ reference, preset, initialTopic }: { reference: SupportReference | null | 'INVALID'; preset?: SupportPreset; initialTopic?: SupportInitialTopic }) {
   const model = useSupportController({ type: 'NEW' });
   return <SupportNewView model={model} reference={reference} preset={preset} initialTopic={initialTopic} />;
 }
@@ -51,7 +51,7 @@ export function SupportNewScreen({ reference, preset, initialTopic }: { referenc
  */
 export function SupportNewView({ model, reference, preset, initialTopic, readAgreements = () => agreementClientService.mojiDogovori({ includeRatings: false }) }: {
   model: ReturnType<typeof useSupportController>; reference: SupportReference | null | 'INVALID';
-  initialTopic?: 'NO_SHOW';
+  initialTopic?: SupportInitialTopic;
   /** The first words of the request (a bug report knows its build). The request cannot be sent until the person has added to them. */ preset?: SupportPreset;
   /** Where the person's own Dogovori come from (the gallery hands in fixtures). */ readAgreements?: ReadAgreements;
 }) {
@@ -94,7 +94,7 @@ function Attachment({ art, label, last }: { art: FactArtKind; label: string; las
 }
 
 function NewContents({ model, initialReference, initialTopic, preset, readAgreements, back, draftScope }: {
-  model: ReturnType<typeof useSupportController>; initialReference: SupportReference | null; initialTopic?: 'NO_SHOW'; preset?: SupportPreset; readAgreements: ReadAgreements; back: () => void; draftScope: string;
+  model: ReturnType<typeof useSupportController>; initialReference: SupportReference | null; initialTopic?: SupportInitialTopic; preset?: SupportPreset; readAgreements: ReadAgreements; back: () => void; draftScope: string;
 }) {
   const { state, current: parentCurrent, controller, navigate } = model;
   const alive = useRef(true);
@@ -107,7 +107,7 @@ function NewContents({ model, initialReference, initialTopic, preset, readAgreem
     if (now.user?.id !== model.accountId || now.accountRevision !== model.accountRevision) clearSupportNewDraft(draftScope);
   }, [draftScope, model.accountId, model.accountRevision]);
   const [topic, setTopic] = useState<CreateTopic>(remembered?.topic ?? (initialReference?.kind === 'TASK_REVIEW' ? 'PUBLICATION_REVIEW'
-    : initialReference?.kind === 'AGREEMENT' ? initialTopic ?? 'COLLABORATION' : 'TECHNICAL'));
+    : supportInitialTopic(initialReference, initialTopic) ?? (initialReference?.kind === 'AGREEMENT' ? 'COLLABORATION' : 'TECHNICAL')));
   const [topicsExpanded, setTopicsExpanded] = useState(false);
   const [context, setContext] = useState<SupportReference | null>(initialReference);
   const [selectedEvidence, setSelectedEvidence] = useState<SupportReference | null>(
