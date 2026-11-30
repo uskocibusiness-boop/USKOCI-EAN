@@ -1,4 +1,5 @@
 name: USKOCI quality audit (isolated)
+# QA-only trigger retry 2026-11-30; no runtime changes.
 
 on:
   push:
