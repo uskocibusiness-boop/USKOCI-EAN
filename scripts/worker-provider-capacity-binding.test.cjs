@@ -141,3 +141,24 @@ test('receipt review accepts only exact owned current snapshot; other services s
   assert.equal((await db.query('select count(*)::int n from private.provider_capacity_declarations_v1')).rows[0].n,3);
  }finally{await db.close()}
 });
+
+// Old installed clients may still read declarations: application-only rows
+// must remain distinct even when the category exists in their current profile.
+test('legacy service declaration reader never exposes application-only status as profile status',async()=>{
+ const db=new PGlite();
+ try{
+  await db.exec(`create schema private;
+    create table private.provider_capacity_declarations_v1(account_id uuid,category_id uuid,capacity text,revision int,declared_at timestamptz default now(),declaration_scope text);
+    create table private.fixture_services(account_id uuid,category_id uuid,label text);
+    create function private.provider_service_categories_v1(a uuid) returns table(category_id uuid,label text) language sql stable as $$select category_id,label from private.fixture_services where account_id=a$$;
+    create function private.provider_capacity_actor_v1() returns uuid language sql stable as $$select '${A}'::uuid$$;`);
+  const eligibility=fs.readFileSync(path.join(__dirname,'sql/worker_provider_capacity_eligibility_candidate.sql'),'utf8');
+  const start=eligibility.indexOf('CREATE OR REPLACE FUNCTION public.rpc_list_my_service_capacity_v1()');
+  const end=eligibility.indexOf('END $legacy_capacity_reader$;',start)+'END $legacy_capacity_reader$;'.length;
+  assert.ok(start>=0&&end>start);await db.exec(eligibility.slice(start,end));
+  await db.query("insert into private.fixture_services values($1,$2,'Časovi'),($1,$3,'Krečenje')",[A,C,D]);
+  await db.query("insert into private.provider_capacity_declarations_v1(account_id,category_id,capacity,revision,declaration_scope) values($1,$2,'PRIVATE',1,'APPLICATION'),($1,$3,'BUSINESS',2,'PROFILE'),($1,$3,'PRIVATE',3,'APPLICATION')",[A,C,D]);
+  const result=(await db.query('select public.rpc_list_my_service_capacity_v1() as v')).rows[0].v;
+  assert.deepEqual(result.services.map(x=>[x.categoryId,x.capacity,x.revision]),[[C,'UNKNOWN',0],[D,'BUSINESS',2]].sort((x,y)=>result.services.findIndex(s=>s.categoryId===x[0])-result.services.findIndex(s=>s.categoryId===y[0])));
+ }finally{await db.close()}
+});

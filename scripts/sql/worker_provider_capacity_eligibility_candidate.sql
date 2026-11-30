@@ -23,6 +23,25 @@ AS $function$
  ORDER BY d.revision DESC LIMIT 1;
 $function$;
 
+-- Keep the legacy owner-only reader compatible without promoting application
+-- declarations into the profile projection (even if a category is now present).
+DO $legacy_capacity_reader_preimage$
+BEGIN
+ IF (SELECT md5(prosrc) FROM pg_proc WHERE oid=to_regprocedure('public.rpc_list_my_service_capacity_v1()')) IS DISTINCT FROM '10c1287116e68487bbeb16ccae625a79'
+ THEN RAISE EXCEPTION 'APPLICATION_LEGACY_READER_PREIMAGE_DRIFT'; END IF;
+END $legacy_capacity_reader_preimage$;
+CREATE OR REPLACE FUNCTION public.rpc_list_my_service_capacity_v1()
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog' AS $legacy_capacity_reader$
+DECLARE u uuid:=private.provider_capacity_actor_v1(); rows jsonb;
+BEGIN
+ SELECT coalesce(jsonb_agg(jsonb_build_object('categoryId',c.category_id,'label',c.label,'capacity',coalesce(d.capacity,'UNKNOWN'),'revision',coalesce(d.revision,0),'declaredAt',d.declared_at) ORDER BY c.label,c.category_id),'[]'::jsonb) INTO rows
+ FROM private.provider_service_categories_v1(u) c LEFT JOIN LATERAL
+ (SELECT x.capacity,x.revision,x.declared_at FROM private.provider_capacity_declarations_v1 x WHERE x.account_id=u AND x.category_id=c.category_id AND x.declaration_scope='PROFILE' ORDER BY x.revision DESC LIMIT 1) d ON true;
+ RETURN jsonb_build_object('accountId',u,'services',rows,'authoritative',true);
+END $legacy_capacity_reader$;
+REVOKE ALL ON FUNCTION public.rpc_list_my_service_capacity_v1() FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.rpc_list_my_service_capacity_v1() TO authenticated;
+
 -- Caller holds the same per-account capacity advisory lock as the signed binder.
 -- This never creates or changes a confirmed profile declaration.
 CREATE FUNCTION private.application_capacity_declare_v1(a uuid,c uuid,declared text)
