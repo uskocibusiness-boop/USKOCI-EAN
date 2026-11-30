@@ -196,7 +196,7 @@ BEGIN
     AND (SELECT count(*) FROM jsonb_array_elements(doc->'classificationCandidates') p WHERE p->>'reason' LIKE 'APPLICATION_SERVICE:%')=1
     AND EXISTS(SELECT 1 FROM jsonb_array_elements(doc->'classificationCandidates') p
       WHERE p->>'service'=name AND p->>'categoryId'=cat AND p->>'action'='REUSE_EXISTING'
-       AND p->>'reason'='APPLICATION_SERVICE:'||app.id::text
+       AND p->>'reason'='APPLICATION_SERVICE:'||app.id::text||':'||app.current_version::text
        AND p->>'mode'=CASE WHEN task.execution_location_mode='REMOTE' THEN 'REMOTE'
         WHEN task.execution_location_mode IN ('STATIONARY','POINT_TO_POINT','MULTI_STOP','AREA_BASED') THEN 'ON_SITE' END)
     AND NOT EXISTS(SELECT 1 FROM private.worker_ai_turns t WHERE t.conversation_id=c);
@@ -506,6 +506,10 @@ begin
    else missing:=missing||'"Mesto rada"'::jsonb; end if;
  end if;
  doc:=doc||jsonb_build_object('missingRequired',missing,'canAccept',jsonb_array_length(missing)=0);
+ -- Reserved receipt plans never originate from ordinary intake.
+ IF EXISTS(SELECT 1 FROM jsonb_array_elements(doc->'classificationCandidates') plan
+   WHERE plan->>'reason' LIKE 'APPLICATION_SERVICE:%') THEN
+   RAISE EXCEPTION 'APPLICATION_SERVICE_RESERVED_PLAN' USING ERRCODE='42501'; END IF;
  doc:=private.worker_provider_capacity_review_v1(auth.uid(),p_conversation_id,doc);
  -- Sign BEFORE storing or returning the owner-visible review.
 
@@ -624,6 +628,10 @@ begin
    else missing:=missing||'"Mesto rada"'::jsonb; end if;
  end if;
  doc:=doc||jsonb_build_object('missingRequired',missing,'canAccept',jsonb_array_length(missing)=0);
+ -- Reserved receipt plans never originate from ordinary intake.
+ IF EXISTS(SELECT 1 FROM jsonb_array_elements(doc->'classificationCandidates') plan
+   WHERE plan->>'reason' LIKE 'APPLICATION_SERVICE:%') THEN
+   RAISE EXCEPTION 'APPLICATION_SERVICE_RESERVED_PLAN' USING ERRCODE='42501'; END IF;
  doc:=private.worker_provider_capacity_review_v1(auth.uid(),p_conversation_id,doc);
  -- Sign BEFORE storing or returning the owner-visible review.
 
@@ -641,6 +649,7 @@ CREATE OR REPLACE FUNCTION public.rpc_save_worker_ai_review(p_review_id uuid, p_
  SET search_path TO 'pg_catalog'
 AS $function$
 declare s private.worker_ai_sessions; r private.worker_ai_reviews; cmd private.worker_ai_saves; p public.app_profiles; value jsonb; receipt jsonb; v_checked jsonb; v_batch jsonb; v_binding jsonb;
+ v_application public.marketplace_responses; v_task public.needs; v_marker text;
 begin
  if auth.uid() is null then raise exception 'AUTH_REQUIRED' using errcode='42501'; end if;
  perform private.closure_assert_open(auth.uid());
@@ -661,6 +670,24 @@ begin
  end if;
  perform 1 from public.ai_conversations where id=s.conversation_id and account_id=auth.uid() and purpose='PROFILE' and status='OPEN' for update;
  if not found then raise exception 'WORKER_AI_NOT_EDITABLE' using errcode='55000'; end if;
+ -- Lock Need then Response before Profile for the exact receipt version.
+ IF EXISTS(SELECT 1 FROM jsonb_array_elements(r.envelope->'classificationCandidates') plan
+   WHERE plan->>'reason' LIKE 'APPLICATION_SERVICE:%') THEN
+   SELECT * INTO v_application FROM public.marketplace_responses
+    WHERE id=s.open_request_id AND worker_account_id=auth.uid() AND worker_profile_id=s.profile_id;
+   IF NOT FOUND THEN RAISE EXCEPTION 'APPLICATION_SERVICE_TASK_CHANGED' USING ERRCODE='PT409'; END IF;
+   SELECT * INTO v_task FROM public.needs WHERE id=v_application.need_id FOR SHARE;
+   IF NOT FOUND THEN RAISE EXCEPTION 'APPLICATION_SERVICE_TASK_CHANGED' USING ERRCODE='PT409'; END IF;
+   SELECT * INTO v_application FROM public.marketplace_responses
+    WHERE id=s.open_request_id AND worker_account_id=auth.uid() AND worker_profile_id=s.profile_id FOR SHARE;
+   IF NOT FOUND THEN RAISE EXCEPTION 'APPLICATION_SERVICE_TASK_CHANGED' USING ERRCODE='PT409'; END IF;
+   v_marker:='APPLICATION_SERVICE:'||v_application.id::text||':'||v_application.current_version::text;
+   IF v_application.need_id IS DISTINCT FROM v_task.id
+     OR v_application.submitted_against_need_revision IS DISTINCT FROM v_task.revision
+     OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(r.envelope->'classificationCandidates') plan
+       WHERE plan->>'reason'=v_marker)
+   THEN RAISE EXCEPTION 'APPLICATION_SERVICE_TASK_CHANGED' USING ERRCODE='PT409'; END IF;
+ END IF;
  select * into p from public.app_profiles where account_id=auth.uid() and kind='WORKER' for update;
  if r.revision<>s.revision or r.base_hash<>private.worker_ai_source_hash(auth.uid()) or r.expires_at<clock_timestamp()
   or r.envelope->'profile'<>s.candidate or r.envelope->'canAccept'<>'true'::jsonb or s.safety in ('BLOCK','REVIEW')
@@ -786,7 +813,9 @@ BEGIN
 END $retire_app_service$;
 -- Paired exception approved by owner: explicit opt-in from a confirmed
 -- application, reusing its exact category, mode and declaration. No Gemini.
-CREATE OR REPLACE FUNCTION public.rpc_worker_service_from_application(p_expected_user_id uuid, p_application_id uuid, p_worker_profile_id uuid, p_prepare boolean DEFAULT false)
+-- Retire the unversioned endpoint; no silent fallback.
+REVOKE ALL ON FUNCTION public.rpc_worker_service_from_application(uuid,uuid,uuid,boolean) FROM PUBLIC,anon,authenticated,service_role;
+CREATE FUNCTION public.rpc_worker_service_from_application(p_expected_user_id uuid, p_application_id uuid, p_worker_profile_id uuid, p_expected_application_version integer, p_prepare boolean DEFAULT false)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -810,12 +839,15 @@ BEGIN
     RAISE EXCEPTION 'AUTH_ACCOUNT_CHANGED' USING errcode='42501';
   END IF;
   PERFORM private.closure_assert_open(aid);
-  IF p_application_id IS NULL OR p_worker_profile_id IS NULL OR p_prepare IS NULL THEN
+  IF p_application_id IS NULL OR p_worker_profile_id IS NULL OR p_prepare IS NULL
+    OR p_expected_application_version IS NULL OR p_expected_application_version<1 THEN
     RAISE EXCEPTION 'APPLICATION_SERVICE_INPUT_INVALID' USING errcode='22023';
   END IF;
   SELECT * INTO application FROM public.marketplace_responses
     WHERE id=p_application_id AND worker_account_id=aid AND worker_profile_id=p_worker_profile_id;
   IF NOT FOUND THEN RAISE EXCEPTION 'APPLICATION_SERVICE_DENIED' USING errcode='42501'; END IF;
+  IF application.current_version IS DISTINCT FROM p_expected_application_version THEN
+    RAISE EXCEPTION 'APPLICATION_SERVICE_TASK_CHANGED' USING ERRCODE='PT409'; END IF;
   SELECT * INTO task FROM public.needs WHERE id=application.need_id;
   IF NOT FOUND OR private.accounts_same_world(task.requester_account_id,aid) IS NOT TRUE THEN
     RAISE EXCEPTION 'APPLICATION_SERVICE_DENIED' USING errcode='42501';
@@ -826,8 +858,8 @@ BEGIN
     RAISE EXCEPTION 'WORKER_PROFILE_RESTRICTED' USING errcode='42501';
   END IF;
   result:=jsonb_build_object('accountId',aid,'applicationId',application.id,
-    'needId',application.need_id,'profileId',profile.id);
-  marker:='APPLICATION_SERVICE:'||application.id::text;
+    'needId',application.need_id,'profileId',profile.id,'applicationVersion',p_expected_application_version);
+  marker:='APPLICATION_SERVICE:'||application.id::text||':'||p_expected_application_version::text;
 
   -- The owned response ID is a stable prepare identity, also after remount/lost ACK.
   -- Ordinary worker intake may already have an open draft. Never merge into it.
@@ -949,6 +981,19 @@ BEGIN
   IF NOT FOUND OR session.safety<>'ALLOW'
     OR EXISTS(SELECT 1 FROM private.worker_ai_turns WHERE conversation_id=cid)
   THEN RAISE EXCEPTION 'APPLICATION_SERVICE_DRAFT_CHANGED' USING errcode='PT409'; END IF;
+  -- Same lock order as signed Save: session, conversation, Need, Response, Profile.
+  SELECT * INTO task FROM public.needs WHERE id=application.need_id FOR SHARE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'APPLICATION_SERVICE_TASK_CHANGED' USING ERRCODE='PT409'; END IF;
+  SELECT * INTO application FROM public.marketplace_responses
+    WHERE id=p_application_id AND worker_account_id=aid AND worker_profile_id=p_worker_profile_id FOR SHARE;
+  IF NOT FOUND OR application.need_id IS DISTINCT FROM task.id
+    OR application.current_version IS DISTINCT FROM p_expected_application_version
+    OR application.submitted_against_need_revision IS DISTINCT FROM task.revision
+    OR application.response_kind IS DISTINCT FROM 'OFFER'
+    OR application.status NOT IN ('SUBMITTED','DELIVERED','VIEWED','SHORTLISTED','SELECTED')
+    OR application.withdrawn_at IS NOT NULL OR application.submitted_at IS NULL
+    OR task.category_id IS DISTINCT FROM category.id
+  THEN RAISE EXCEPTION 'APPLICATION_SERVICE_TASK_CHANGED' USING ERRCODE='PT409'; END IF;
   SELECT * INTO profile FROM public.app_profiles WHERE id=p_worker_profile_id AND account_id=aid FOR UPDATE;
   PERFORM pg_advisory_xact_lock(hashtextextended('uskoci:provider-capacity:'||aid::text,0));
   -- Recheck after locking the profile; a concurrent profile confirmation wins.
@@ -1055,7 +1100,7 @@ BEGIN
   RETURN result||jsonb_build_object('state','READY','service',v_service,'mode',scope,
     'categoryId',task.category_id,'handoff',target->'handoff','review',doc);
 END $function$;
-REVOKE ALL ON FUNCTION public.rpc_worker_service_from_application(uuid,uuid,uuid,boolean) FROM PUBLIC,anon,authenticated,service_role;
-GRANT EXECUTE ON FUNCTION public.rpc_worker_service_from_application(uuid,uuid,uuid,boolean) TO authenticated;
+REVOKE ALL ON FUNCTION public.rpc_worker_service_from_application(uuid,uuid,uuid,integer,boolean) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.rpc_worker_service_from_application(uuid,uuid,uuid,integer,boolean) TO authenticated;
 -- Promotion still blocked pending execution proof of atomic rollback, lock order,
 -- inactive/active matching isolation, privacy coverage and client rollout.

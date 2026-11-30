@@ -31,3 +31,20 @@ test('receipt offer is invalidated on blur and explicit dismissal', () => {
  assert.match(offer,/receiptOnly && owner\.dismissed/);
  assert.match(offer,/owner\.dismissed = true/);
 });
+
+
+test('receipt version is carried by the UI, RPC, signed marker and final Save guard',()=>{
+ const route=read('src/app/(app)/prilike/[id]/prijava.tsx'),client=read('src/data/applicationServiceClientService.ts');
+ const sql=read('scripts/sql/worker_provider_capacity_interview_candidate.sql');
+ assert.match(route,/session\.offerReceiptVersion === data\.receipt\.verzija/);
+ assert.match(route,/applicationVersion:data\.receipt\.verzija/);
+ assert.match(client,/p_expected_application_version: input\.applicationVersion/);
+ assert.match(client,/row\.applicationVersion !== input\.applicationVersion/);
+ assert.match(client,/APPLICATION_SERVICE:\$\{input\.applicationId\.toLowerCase\(\)\}:\$\{input\.applicationVersion\}/);
+ assert.match(sql,/application\.current_version IS DISTINCT FROM p_expected_application_version/);
+ assert.match(sql,/p->>'reason'='APPLICATION_SERVICE:'\|\|app\.id::text\|\|':'\|\|app\.current_version::text/);
+ const save=sql.split('CREATE OR REPLACE FUNCTION public.rpc_save_worker_ai_review(')[1];
+ assert.ok(save.indexOf('v_marker:=')<save.indexOf('insert into public.app_profiles'));
+ assert.match(save,/WHERE plan->>'reason'=v_marker/);
+ assert.equal((sql.match(/APPLICATION_SERVICE_RESERVED_PLAN/g)||[]).length,2);
+});

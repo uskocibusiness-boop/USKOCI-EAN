@@ -14,7 +14,7 @@ export function ApplicationServiceOffer({ input, openProfile, receiptOnly = fals
 }) {
   const owner = useMemo(() => ({ input: { ...input }, focused: false, generation: 0, busy: false, explicitAddition: false,
     checkOnIdle: false, dismissed: false, cancelWait: null as (() => void) | null }),
-    [input.accountId, input.accountRevision, input.applicationId, input.needId, input.profileId]);
+    [input.accountId, input.accountRevision, input.applicationId, input.applicationVersion, input.needId, input.profileId]);
   const [value, setValue] = useState<ApplicationServiceResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [uncertain, setUncertain] = useState(false);

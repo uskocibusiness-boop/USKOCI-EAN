@@ -5,7 +5,7 @@ import { failure, readOwnedResult, record, sameId, uuid, type ReceiptAccount } f
 import { supabaseKlijent } from './supabaseClient';
 
 export type ApplicationServiceIntent = Readonly<ReceiptAccount & {
-  applicationId: string; needId: string; profileId: string;
+  applicationId: string; applicationVersion: number; needId: string; profileId: string;
 }>;
 export type ApplicationServiceReview = Readonly<{
   state: 'READY' | 'EXPIRED' | 'SAVED' | 'CONFIRMED' | 'CHANGED';
@@ -30,7 +30,9 @@ const errors: Readonly<Record<string, string>> = {
 
 function valid(input: ApplicationServiceIntent): boolean {
   return uuid(input.accountId) && Number.isSafeInteger(input.accountRevision)
-    && uuid(input.applicationId) && uuid(input.needId) && uuid(input.profileId);
+    && uuid(input.applicationId) && Number.isSafeInteger(input.applicationVersion)
+    && input.applicationVersion > 0 && input.applicationVersion <= 2147483647
+    && uuid(input.needId) && uuid(input.profileId);
 }
 export function applicationServiceAccountCurrent(input: ApplicationServiceIntent): boolean {
   const owner = sesijaSada();
@@ -38,9 +40,10 @@ export function applicationServiceAccountCurrent(input: ApplicationServiceIntent
 }
 export function decodeApplicationServiceResult(raw: unknown, input: ApplicationServiceIntent): ApplicationServiceResult | null {
   const row = record(raw);
-  if (!row || !sameId(row.accountId, input.accountId) || !sameId(row.applicationId, input.applicationId)
+  if (!valid(input) || !row || row.applicationVersion !== input.applicationVersion
+    || !sameId(row.accountId, input.accountId) || !sameId(row.applicationId, input.applicationId)
     || !sameId(row.needId, input.needId) || !sameId(row.profileId, input.profileId)) return null;
-  const common = ['accountId', 'applicationId', 'needId', 'profileId', 'state'];
+  const common = ['accountId', 'applicationId', 'applicationVersion', 'needId', 'profileId', 'state'];
   if (row.state === 'NONE') return Object.keys(row).length === common.length ? { state: 'NONE' } : null;
   if (!['READY', 'EXPIRED', 'SAVED', 'CONFIRMED', 'CHANGED'].includes(row.state as string)
     || Object.keys(row).length !== common.length + 5
@@ -54,7 +57,7 @@ export function decodeApplicationServiceResult(raw: unknown, input: ApplicationS
   const handoff = row.handoff === null ? null : decodeServiceHandoff(row.handoff);
   if (!review || !sameId(review.profileId, input.profileId) || review.activate || !review.canAccept
     || review.classificationState !== 'READY' || (row.handoff !== null && (!handoff || row.mode !== 'REMOTE'))) return null;
-  const plans = review.classificationCandidates?.filter(plan => plan.reason === `APPLICATION_SERVICE:${input.applicationId.toLowerCase()}`);
+  const plans = review.classificationCandidates?.filter(plan => plan.reason === `APPLICATION_SERVICE:${input.applicationId.toLowerCase()}:${input.applicationVersion}`);
   const target = plans?.length === 1 ? plans[0] : null;
   if (!target || target.action !== 'REUSE_EXISTING' || !sameId(target.categoryId, row.categoryId)
     || target.service !== row.service || target.mode !== row.mode
@@ -71,14 +74,16 @@ export const applicationServiceClientService = {
       fallback: 'APPLICATION_SERVICE_UNCONFIRMED', invalid: 'APPLICATION_SERVICE_INVALID_RECEIPT',
       request: signal => supabaseKlijent().rpc('rpc_worker_service_from_application', {
         p_expected_user_id: input.accountId, p_application_id: input.applicationId,
-        p_worker_profile_id: input.profileId, p_prepare: prepare,
+        p_worker_profile_id: input.profileId, p_expected_application_version: input.applicationVersion, p_prepare: prepare,
       }).abortSignal(signal),
       decode: raw => decodeApplicationServiceResult(raw, input),
     });
   },
   async save(input: ApplicationServiceIntent, value: ApplicationServiceReview) {
     if (!valid(input) || !applicationServiceAccountCurrent(input)) return failure('AUTH_ACCOUNT_CHANGED', errors.AUTH_ACCOUNT_CHANGED);
-    if (value.state !== 'READY' || Date.parse(value.review.expiresAt) <= Date.now()) {
+    if (value.state !== 'READY' || Date.parse(value.review.expiresAt) <= Date.now()
+      || !value.review.classificationCandidates?.some(plan => plan.reason ===
+        `APPLICATION_SERVICE:${input.applicationId.toLowerCase()}:${input.applicationVersion}`)) {
       return failure('APPLICATION_SERVICE_EXPIRED', 'Usluga nije dodata. Pokušajte ponovo.');
     }
     // Existing signed Save/outbox/binder, with one stable key after an app restart.

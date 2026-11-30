@@ -3,7 +3,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {React,RTR,createHarness,deferred,mount,nodes,target,press,unmount}=require('./ux-component-harness.cjs');
 const MODULE='src/ui/workerProfile/ApplicationServiceOffer.tsx';
-const input={accountId:'owner',accountRevision:1,applicationId:'application',needId:'need',profileId:'profile'};
+const input={accountId:'owner',accountRevision:1,applicationId:'application',applicationVersion:1,needId:'need',profileId:'profile'};
 const result=state=>({ok:true,podatak:{state}});
 const alreadyPresent={ok:false,kod:'APPLICATION_SERVICE_ALREADY_PRESENT',poruka:'Ova usluga i način rada već su u Vašem profilu.'};
 async function setup(reads=[result('SAVED')]){
@@ -113,4 +113,12 @@ test('UX01 uncertain retry remains read-only',async()=>{
 });
 test('UX01 observation stays bounded to four polling waits',async()=>{
  const h=await setup();for(let i=0;i<4;i++)await h.tick();assert.equal(h.timers.size,0);assert.equal(count(h,'read'),5);assert.equal(button(h).props.label,'Osvežite');assert.equal(button(h).props.loading,false);await h.stop();
+});
+
+test('UX01 changed application version cannot carry an earlier click into Save',async()=>{
+ const old=deferred();const h=await setup([result('NONE')]);h.control.read=(value)=>value.applicationVersion===1?old.promise:result('NONE');
+ await press(target(h.r,'Dodajte'));
+ await RTR.act(async()=>h.r.update(React.createElement(h.C,{input:{...input,applicationVersion:2},openProfile:()=>{}})));
+ await RTR.act(async()=>old.resolve(result('READY')));
+ assert.equal(count(h,'save'),0);assert.equal(h.calls.at(-1).input.applicationVersion,2);assert.equal(h.calls.at(-1).prepare,false);await h.stop();
 });

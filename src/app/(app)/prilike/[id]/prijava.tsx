@@ -60,7 +60,7 @@ export default function Prijava() {
   // One uncertain intent survives a retained tab, but never an A→B→A transition.
   // PKG-006: the same intent also survives remount/cold restore through the durable
   // per-account/Need command journal; only its own server outcome retires it.
-  const session = useMemo(() => ({ pending: null as Pending | null, draft: null as ApplicationDraft | null, navigated: false, offerReceiptId: null as string | null, focused: false, focusToken: 0, readRevision: 0, reading: false,
+  const session = useMemo(() => ({ pending: null as Pending | null, draft: null as ApplicationDraft | null, navigated: false, offerReceiptId: null as string | null, offerReceiptVersion: null as number | null, focused: false, focusToken: 0, readRevision: 0, reading: false,
     journaling: false, journalRecovery: false, resetting: false, notice: null as string | null }), [id, izvor, user?.id, accountRevision]);
   const [, render] = useState(0);
   const [validation, setValidation] = useState<string | null>(null);
@@ -230,7 +230,7 @@ export default function Prijava() {
         result = { ok: false, kod: 'APPLICATION_SELECTION_INVALID_RECEIPT', poruka: 'Osnovica cene nije potvrđena. Proverite da li je prijava poslata.' };
       }
       pending.result = result;
-      if (result.ok && current() && pending.offerEligible) { session.offerReceiptId = result.podatak.prijavaId; pending.offerEligible = false; }
+      if (result.ok && current() && pending.offerEligible) { session.offerReceiptId = result.podatak.prijavaId; session.offerReceiptVersion = result.podatak.verzija; pending.offerEligible = false; }
       // Only an exact refusal in the original focus settles the route's second fence.
       // Success belongs to the editor receipt; a late success/refusal still needs fresh readback.
       pending.reconciled = current() && conclusiveApplicationRefusal(result);
@@ -314,9 +314,9 @@ export default function Prijava() {
       : data.opportunity.primaNovePrijave !== true ? { reason: 'Zadatak više ne prima prijave.', actionLabel: 'Pogledajte druge zadatke',
         onAction: () => { if (current() && !session.navigated) { session.navigated = true; router.replace('/zadaci'); } } } : null}
     // Owner, 30.11.2026: optional one-time offer ONLY on the fresh receipt.
-    afterConfirmation={data.receipt && pending?.result?.ok && user?.id && session.offerReceiptId === data.receipt.prijavaId ? <ApplicationServiceOffer
-      key={`${user.id}:${accountRevision}:${data.receipt.prijavaId}`} receiptOnly
-      input={{accountId:user.id,accountRevision,applicationId:data.receipt.prijavaId,needId:currentNeed.id,profileId:data.profile.id}}
+    afterConfirmation={data.receipt && pending?.result?.ok && user?.id && session.offerReceiptId === data.receipt.prijavaId && session.offerReceiptVersion === data.receipt.verzija ? <ApplicationServiceOffer
+      key={`${user.id}:${accountRevision}:${data.receipt.prijavaId}:${data.receipt.verzija}`} receiptOnly
+      input={{accountId:user.id,accountRevision,applicationId:data.receipt.prijavaId,applicationVersion:data.receipt.verzija,needId:currentNeed.id,profileId:data.profile.id}}
       onDismiss={() => { if (current()) { session.offerReceiptId = null; render(v => v + 1); } }}
       openProfile={() => { if (current()) router.push('/profil/razgovor'); }} /> : undefined}
     submit={submit} back={back} refresh={refresh} reset={reset} pendingHelp={pendingHelp}
