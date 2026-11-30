@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import { useState, type RefObject } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 import { Press } from '../Press';
 import { T } from '../Text';
@@ -12,6 +12,8 @@ import { AuthIntentLine, type AuthIntentName } from './AuthIntentLine';
 import { AuthIntro } from './AuthPresentation';
 import { authCopy } from './authCopy';
 import { authFieldMessages, type AuthFieldErrors, type AuthFieldName, type AuthFormValues } from './authValidation';
+import { PublicLegalModal } from '../legal/LegalDocuments';
+import type { LegalDocumentKind } from '../../contracts/legal';
 import type { SignupReturnKind } from '../../data/signupConfirmationReturn';
 
 export type AuthWay = 'LOGIN' | 'SIGNUP';
@@ -159,7 +161,7 @@ export function AuthFormFooter({
 }) {
   return <>
     <PrimaryButton title={way === 'SIGNUP' ? authCopy.signUp : authCopy.signIn} onPress={onSubmit} busy={busy} />
-    {way === 'SIGNUP' ? <T variant="note" tone="muted" style={s.centred}>{authCopy.legal}</T> : null}
+    {way === 'SIGNUP' ? <SignupLegalPreview busy={busy} /> : null}
     {onSwitchWay && (way === 'SIGNUP' || signUpOpen) ? (
       <View style={s.switchWay}>
         <T variant="note" tone="muted">
@@ -172,5 +174,16 @@ export function AuthFormFooter({
         </Press>
       </View>
     ) : null}
+  </>;
+}
+
+/** Anonymous review only. Actual acceptance remains an account-owned server command. */
+export function SignupLegalPreview({ busy }: { busy: boolean }) {
+  const [kind, setKind] = useState<LegalDocumentKind | null>(null);
+  return <>
+    <T variant="note" tone="muted" style={s.centred}>Pre otvaranja naloga pregledajte pravna dokumenta. Pregled ne beleži prihvatanje.</T>
+    <LinkAction title="Uslovi korišćenja" disabled={busy} onPress={() => { if (!busy) setKind('TERMS'); }} />
+    <LinkAction title="Politika privatnosti" disabled={busy} onPress={() => { if (!busy) setKind('PRIVACY'); }} />
+    <PublicLegalModal kind={kind} onClose={() => setKind(null)} />
   </>;
 }
