@@ -971,17 +971,21 @@ BEGIN
   -- A passive receipt read only admits an eligible offer; never creates a draft.
   IF NOT p_prepare THEN RETURN result||jsonb_build_object('state','NONE'); END IF;
 
-  doc:=public.rpc_open_worker_ai(application.id);
-  cid:=(doc->>'conversationId')::uuid;
-  SELECT * INTO session FROM private.worker_ai_sessions WHERE conversation_id=cid AND account_id=aid FOR UPDATE;
-  IF NOT FOUND OR session.open_request_id<>application.id OR session.profile_id<>profile.id THEN
+  -- Serialize creation/reuse with the existing open RPC. It locks Profile when
+  -- creating a new session, so acquire Need/Response BEFORE calling it. If a
+  -- session already exists, lock it and its conversation first, as Save does.
+  PERFORM pg_advisory_xact_lock(hashtextextended('worker-ai-open:'||aid::text,0));
+  SELECT * INTO session FROM private.worker_ai_sessions
+    WHERE account_id=aid AND open_request_id=application.id FOR UPDATE;
+  IF FOUND THEN
+    PERFORM 1 FROM public.ai_conversations WHERE id=session.conversation_id
+      AND account_id=aid AND status='OPEN' FOR UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'APPLICATION_SERVICE_DRAFT_CHANGED' USING errcode='PT409'; END IF;
+  ELSIF EXISTS(SELECT 1 FROM private.worker_ai_sessions other
+    JOIN public.ai_conversations conv ON conv.id=other.conversation_id
+    WHERE other.account_id=aid AND conv.status='OPEN') THEN
     RAISE EXCEPTION 'APPLICATION_SERVICE_PROFILE_DRAFT_OPEN' USING errcode='PT409';
   END IF;
-  PERFORM 1 FROM public.ai_conversations WHERE id=cid AND account_id=aid AND status='OPEN' FOR UPDATE;
-  IF NOT FOUND OR session.safety<>'ALLOW'
-    OR EXISTS(SELECT 1 FROM private.worker_ai_turns WHERE conversation_id=cid)
-  THEN RAISE EXCEPTION 'APPLICATION_SERVICE_DRAFT_CHANGED' USING errcode='PT409'; END IF;
-  -- Same lock order as signed Save: session, conversation, Need, Response, Profile.
   SELECT * INTO task FROM public.needs WHERE id=application.need_id FOR SHARE;
   IF NOT FOUND THEN RAISE EXCEPTION 'APPLICATION_SERVICE_TASK_CHANGED' USING ERRCODE='PT409'; END IF;
   SELECT * INTO application FROM public.marketplace_responses
@@ -994,6 +998,16 @@ BEGIN
     OR application.withdrawn_at IS NOT NULL OR application.submitted_at IS NULL
     OR task.category_id IS DISTINCT FROM category.id
   THEN RAISE EXCEPTION 'APPLICATION_SERVICE_TASK_CHANGED' USING ERRCODE='PT409'; END IF;
+  doc:=public.rpc_open_worker_ai(application.id);
+  cid:=(doc->>'conversationId')::uuid;
+  SELECT * INTO session FROM private.worker_ai_sessions WHERE conversation_id=cid AND account_id=aid FOR UPDATE;
+  IF NOT FOUND OR session.open_request_id<>application.id OR session.profile_id<>profile.id THEN
+    RAISE EXCEPTION 'APPLICATION_SERVICE_PROFILE_DRAFT_OPEN' USING errcode='PT409';
+  END IF;
+  PERFORM 1 FROM public.ai_conversations WHERE id=cid AND account_id=aid AND status='OPEN' FOR UPDATE;
+  IF NOT FOUND OR session.safety<>'ALLOW'
+    OR EXISTS(SELECT 1 FROM private.worker_ai_turns WHERE conversation_id=cid)
+  THEN RAISE EXCEPTION 'APPLICATION_SERVICE_DRAFT_CHANGED' USING errcode='PT409'; END IF;
   SELECT * INTO profile FROM public.app_profiles WHERE id=p_worker_profile_id AND account_id=aid FOR UPDATE;
   PERFORM pg_advisory_xact_lock(hashtextextended('uskoci:provider-capacity:'||aid::text,0));
   -- Recheck after locking the profile; a concurrent profile confirmation wins.

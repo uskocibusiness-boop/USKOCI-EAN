@@ -48,3 +48,16 @@ test('receipt version is carried by the UI, RPC, signed marker and final Save gu
  assert.match(save,/WHERE plan->>'reason'=v_marker/);
  assert.equal((sql.match(/APPLICATION_SERVICE_RESERVED_PLAN/g)||[]).length,2);
 });
+
+
+test('application shortcut locks the existing session and Need/Response before open can lock Profile',()=>{
+ const sql=read('scripts/sql/worker_provider_capacity_interview_candidate.sql');
+ const rpc=sql.split('CREATE FUNCTION public.rpc_worker_service_from_application(')[1];
+ const open=rpc.indexOf('doc:=public.rpc_open_worker_ai(application.id)');
+ const advisory=rpc.indexOf("'worker-ai-open:'||aid::text");
+ const session=rpc.indexOf('open_request_id=application.id FOR UPDATE;',advisory);
+ const need=rpc.indexOf('WHERE id=application.need_id FOR SHARE;',session);
+ const response=rpc.indexOf('worker_profile_id=p_worker_profile_id FOR SHARE;',need);
+ const profile=rpc.indexOf('account_id=aid FOR UPDATE;',open);
+ assert.ok(advisory>=0&&advisory<session&&session<need&&need<response&&response<open&&open<profile);
+});
