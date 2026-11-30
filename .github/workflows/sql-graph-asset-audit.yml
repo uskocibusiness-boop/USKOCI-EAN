@@ -1,0 +1,109 @@
+name: USKOCI SQL graph and asset diagnostics (integration audit)
+
+on:
+  push:
+    branches: [work/uskoci-integration-20261129]
+    paths:
+      - .github/workflows/sql-graph-asset-audit.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sql-syntax:
+    if: github.ref == 'refs/heads/work/uskoci-integration-20261129'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Parse migration SQL without connecting to a database
+        run: |
+          python -m pip install --disable-pip-version-check pglast==7.25
+          python - <<'PY'
+          from pathlib import Path
+          from pglast import parse_sql
+          files = sorted(Path("supabase/migrations").glob("*.sql"))
+          if not files:
+              raise SystemExit("No migration files found")
+          failures = 0
+          for p in files:
+              try:
+                  parse_sql(p.read_text(encoding="utf-8-sig"))
+              except Exception as exc:
+                  failures += 1
+                  print(p, type(exc).__name__, str(exc)[:200])
+          print("Migration files:", len(files), "parsed:", len(files)-failures, "failed:", failures)
+          raise SystemExit(bool(failures))
+          PY
+
+  import-cycles:
+    if: github.ref == 'refs/heads/work/uskoci-integration-20261129'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Detect circular module dependencies (static diagnostic)
+        run: npx --yes madge@8.0.0 --circular --warning --extensions ts,tsx,js,jsx,mjs --ts-config tsconfig.json src
+
+  asset-integrity:
+    if: github.ref == 'refs/heads/work/uskoci-integration-20261129'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate raster images and PCM WAV resources and inventory large assets
+        run: |
+          python -m pip install --disable-pip-version-check Pillow==11.3.0
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          import wave
+          paths = [p for p in Path("assets").rglob("*") if p.is_file()]
+          if not paths:
+              raise SystemExit("No assets found")
+          checked = failures = 0
+          for p in paths:
+              kind = p.suffix.lower()
+              if kind not in (".png", ".jpg", ".jpeg", ".webp", ".gif", ".wav"):
+                  continue
+              checked += 1
+              try:
+                  if kind == ".wav":
+                      with wave.open(str(p), "rb") as w:
+                          if w.getnframes() <= 0:
+                              raise ValueError("empty WAV")
+                          data = w.readframes(w.getnframes())
+                          if len(data) != w.getnframes()*w.getnchannels()*w.getsampwidth():
+                              raise ValueError("truncated WAV")
+                  else:
+                      with Image.open(p) as im:
+                          im.verify()
+                      with Image.open(p) as im:
+                          im.load()
+              except Exception as exc:
+                  failures += 1
+                  print("REVIEW", p, type(exc).__name__, str(exc)[:150])
+          print("Asset files:", len(paths), "total bytes:", sum(p.stat().st_size for p in paths))
+          print("Raster/WAV checked:", checked, "failed:", failures)
+          for p in sorted(paths, key=lambda p: p.stat().st_size, reverse=True)[:20]:
+              print(p.stat().st_size, p)
+          raise SystemExit(bool(failures))
+          PY
