@@ -44,7 +44,7 @@ export function parseApplicationCommand(raw: string, accountId: string, needId: 
     clientRequestId: command.clientRequestId, potrebaId: command.potrebaId, potrebaRevizija: command.potrebaRevizija,
     radnikProfilId: command.radnikProfilId, pokrivenaMesta: command.pokrivenaMesta, cenaRsd: command.cenaRsd,
     predlozeniPocetak: command.predlozeniPocetak, predlozeniKraj: command.predlozeniKraj, napomena: command.napomena,
-    ...(command.providerCapacity === undefined ? {} : { providerCapacity: command.providerCapacity }),
+    ...(command.providerCapacity === 'PRIVATE' || command.providerCapacity === 'BUSINESS' ? { providerCapacity: command.providerCapacity } : {}),
      ...(typeof command.providerCapacityRevision === 'number' ? { providerCapacityRevision: command.providerCapacityRevision } : {}),
   }) };
 }
