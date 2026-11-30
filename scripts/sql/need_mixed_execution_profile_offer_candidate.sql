@@ -74,18 +74,21 @@ BEGIN
   -- application declaration. A normal Gemini review cannot manufacture one.
   IF EXISTS(SELECT 1 FROM jsonb_array_elements(doc->'classificationCandidates') p
      WHERE p->>'service'=name AND p->>'reason' LIKE 'APPLICATION_SERVICE:%') THEN
-   SELECT jsonb_build_object('service',name,'categoryId',d.category_id,'capacity',d.capacity,'previousRevision',d.revision)
+   SELECT coalesce(explicit.value,jsonb_build_object('service',name,'categoryId',d.category_id,'capacity',d.capacity,'previousRevision',d.revision))
      INTO cap
    FROM private.worker_ai_sessions ses
    JOIN public.marketplace_responses app ON app.id=ses.open_request_id
      AND app.worker_account_id=a AND app.worker_profile_id=ses.profile_id
    JOIN public.needs task ON task.id=app.need_id AND task.revision=app.submitted_against_need_revision
-   JOIN private.response_application_snapshots snap ON snap.response_id=app.id AND snap.response_version=app.current_version
-   JOIN private.provider_capacity_declarations_v1 d ON d.account_id=a AND d.category_id=task.category_id
+   JOIN private.work_taxonomy_categories category ON category.id=task.category_id AND category.label=name
+   LEFT JOIN private.response_application_snapshots snap ON snap.response_id=app.id AND snap.response_version=app.current_version
+     AND snap.provider_capacity_category_id=task.category_id AND snap.worker_profile_id=ses.profile_id
+   LEFT JOIN private.provider_capacity_declarations_v1 d ON d.account_id=a AND d.category_id=task.category_id
      AND d.revision=snap.provider_capacity_revision AND d.capacity=snap.provider_capacity
-   JOIN private.work_taxonomy_categories category ON category.id=d.category_id AND category.label=name
-   WHERE ses.account_id=a AND ses.conversation_id=c AND d.category_id::text=cat
-    AND snap.provider_capacity_category_id=d.category_id AND snap.worker_profile_id=ses.profile_id
+   LEFT JOIN LATERAL (SELECT value FROM jsonb_array_elements(ses.provider_capacity_draft) WHERE value->>'service'=name
+     AND value->>'categoryId'=task.category_id::text AND value->>'capacity' IN ('PRIVATE','BUSINESS') LIMIT 1) explicit ON true
+   WHERE ses.account_id=a AND ses.conversation_id=c AND task.category_id::text=cat
+    AND (explicit.value IS NOT NULL OR d.capacity IN ('PRIVATE','BUSINESS'))
     AND app.response_kind='OFFER' AND app.status IN ('SUBMITTED','DELIVERED','VIEWED','SHORTLISTED','SELECTED')
     AND app.withdrawn_at IS NULL AND app.submitted_at IS NOT NULL
     AND (SELECT count(*) FROM jsonb_array_elements(doc->'classificationCandidates') p WHERE p->>'reason' LIKE 'APPLICATION_SERVICE:%') BETWEEN 1 AND 2
@@ -93,14 +96,14 @@ BEGIN
       WHERE p->>'service'=name AND p->>'categoryId'=cat AND p->>'action'='REUSE_EXISTING'
        AND p->>'reason'='APPLICATION_SERVICE:'||app.id::text||':'||app.current_version::text
        AND EXISTS(SELECT 1 FROM private.work_taxonomy_category_modes m
-         WHERE m.category_id=d.category_id AND m.execution_scope=p->>'mode'))
+         WHERE m.category_id=task.category_id AND m.execution_scope=p->>'mode'))
     AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements(doc->'classificationCandidates') p
       WHERE p->>'reason' LIKE 'APPLICATION_SERVICE:%' AND
        (p->>'service' IS DISTINCT FROM name OR p->>'categoryId' IS DISTINCT FROM cat
         OR p->>'action' IS DISTINCT FROM 'REUSE_EXISTING'
         OR p->>'reason' IS DISTINCT FROM 'APPLICATION_SERVICE:'||app.id::text||':'||app.current_version::text
         OR NOT EXISTS(SELECT 1 FROM private.work_taxonomy_category_modes m
-          WHERE m.category_id=d.category_id AND m.execution_scope=p->>'mode')))
+          WHERE m.category_id=task.category_id AND m.execution_scope=p->>'mode')))
     AND NOT EXISTS(SELECT 1 FROM private.worker_ai_turns t WHERE t.conversation_id=c);
   END IF;
   rev:=0;capacity:='UNKNOWN';
@@ -122,7 +125,7 @@ $definition$;
  IF (SELECT to_jsonb(p)-'prosrc' FROM pg_proc p WHERE p.oid=target) IS DISTINCT FROM original THEN RAISE EXCEPTION 'APPLICATION_SERVICE_METADATA_DRIFT'; END IF;
 END $checked$;
 
-CREATE FUNCTION public.rpc_worker_service_from_application(p_expected_user_id uuid, p_application_id uuid, p_worker_profile_id uuid, p_expected_application_version integer, p_prepare boolean, p_execution_modes text[])
+CREATE FUNCTION public.rpc_worker_service_from_application(p_expected_user_id uuid, p_application_id uuid, p_worker_profile_id uuid, p_expected_application_version integer, p_prepare boolean, p_execution_modes text[], p_provider_capacity text, p_expected_capacity_revision integer)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -140,7 +143,7 @@ DECLARE
   initial jsonb; context jsonb; services jsonb; plans jsonb := '[]'; modes jsonb := '[]';
   item jsonb; target jsonb; handoff jsonb; doc jsonb; result jsonb;
   v_service text; scope text; marker text; state text;
-  allowed text[]; chosen text[]; reviewed text[]; requested_scope text; targets jsonb; v_capacity text;
+  allowed text[]; chosen text[]; reviewed text[]; requested_scope text; targets jsonb; v_capacity text; v_capacity_revision integer; v_explicit_capacity text; v_draft jsonb;
   version bigint; fingerprint text; cid uuid; existing_service text; count_ids integer;
 BEGIN
   IF aid IS NULL OR aid IS DISTINCT FROM p_expected_user_id THEN
@@ -161,6 +164,10 @@ BEGIN
     THEN RAISE EXCEPTION 'APPLICATION_SERVICE_MODE_REQUIRED' USING errcode='22023'; END IF;
     chosen:=ARRAY(SELECT m FROM unnest(p_execution_modes) m ORDER BY m);
   END IF;
+  IF (p_execution_modes IS NULL OR NOT p_prepare) AND (p_provider_capacity IS NOT NULL OR p_expected_capacity_revision IS NOT NULL) THEN
+    RAISE EXCEPTION 'APPLICATION_SERVICE_INPUT_INVALID' USING errcode='22023'; END IF;
+  IF p_prepare AND p_execution_modes IS NOT NULL AND (coalesce(p_provider_capacity,'') NOT IN ('PRIVATE','BUSINESS') OR p_expected_capacity_revision IS NULL OR p_expected_capacity_revision<0) THEN
+    RAISE EXCEPTION 'APPLICATION_SERVICE_CAPACITY_REQUIRED' USING errcode='22023'; END IF;
   SELECT * INTO application FROM public.marketplace_responses
     WHERE id=p_application_id AND worker_account_id=aid AND worker_profile_id=p_worker_profile_id;
   IF NOT FOUND THEN RAISE EXCEPTION 'APPLICATION_SERVICE_DENIED' USING errcode='42501'; END IF;
@@ -195,7 +202,10 @@ BEGIN
       reviewed:=ARRAY(SELECT value->>'mode' FROM jsonb_array_elements(targets));
       IF cardinality(reviewed) NOT BETWEEN 1 AND 2 OR
         (p_execution_modes IS NULL AND cardinality(reviewed)<>1) OR
-        (p_prepare AND p_execution_modes IS NOT NULL AND chosen IS DISTINCT FROM reviewed)
+        (p_prepare AND p_execution_modes IS NOT NULL AND (chosen IS DISTINCT FROM reviewed OR NOT EXISTS(
+        SELECT 1 FROM jsonb_array_elements(review.envelope->'reviewedProviderCapacities') cap
+        WHERE cap->>'categoryId'=task.category_id::text AND cap->>'capacity'=p_provider_capacity
+          AND cap->'previousRevision'=to_jsonb(p_expected_capacity_revision))))
       THEN RAISE EXCEPTION 'APPLICATION_SERVICE_DRAFT_CHANGED' USING errcode='PT409'; END IF;
       target:=targets->0;
       IF p_execution_modes IS NOT NULL THEN result:=result||jsonb_build_object('selectedModes',to_jsonb(reviewed)); END IF;
@@ -299,15 +309,21 @@ BEGIN
       AND d.revision=(SELECT max(latest.revision) FROM private.provider_capacity_declarations_v1 latest
         WHERE latest.account_id=aid AND latest.category_id=task.category_id)
 ;
-  IF NOT FOUND THEN RAISE EXCEPTION 'APPLICATION_SERVICE_PROFILE_REVIEW_REQUIRED' USING errcode='PT409'; END IF;
+  SELECT coalesce(max(revision),0) INTO v_capacity_revision FROM private.provider_capacity_declarations_v1 WHERE account_id=aid AND category_id=task.category_id;
+  IF p_execution_modes IS NULL AND v_capacity IS NULL THEN RAISE EXCEPTION 'APPLICATION_SERVICE_PROFILE_REVIEW_REQUIRED' USING errcode='PT409'; END IF;
   allowed:=ARRAY(SELECT m.execution_scope FROM private.work_taxonomy_category_modes m
     WHERE m.category_id=category.id AND m.execution_scope IN ('ON_SITE','REMOTE') ORDER BY m.execution_scope);
   IF NOT p_prepare THEN
     RETURN result||jsonb_build_object('state','NONE')||CASE WHEN p_execution_modes IS NULL THEN '{}'::jsonb
       ELSE jsonb_build_object('offer',jsonb_build_object('service',category.label,'categoryId',category.id,
-        'modes',to_jsonb(allowed),'providerCapacity',v_capacity)) END;
+        'modes',to_jsonb(allowed),'providerCapacity',v_capacity,'capacityRevision',v_capacity_revision)) END;
   END IF;
-  IF p_execution_modes IS NULL THEN chosen:=ARRAY[scope]; END IF;
+  IF p_execution_modes IS NULL THEN chosen:=ARRAY[scope];
+  ELSE
+    IF p_expected_capacity_revision IS DISTINCT FROM v_capacity_revision OR (v_capacity IS NOT NULL AND p_provider_capacity IS DISTINCT FROM v_capacity) THEN
+      RAISE EXCEPTION 'PROVIDER_CAPACITY_STALE' USING errcode='PT409'; END IF;
+    v_capacity:=p_provider_capacity;
+  END IF;
   IF NOT coalesce(allowed @> chosen,false) THEN RAISE EXCEPTION 'APPLICATION_SERVICE_MODE_REQUIRED' USING errcode='22023'; END IF;
 
   -- Serialize creation/reuse with the existing open RPC. It locks Profile when
@@ -349,6 +365,8 @@ BEGIN
   THEN RAISE EXCEPTION 'APPLICATION_SERVICE_DRAFT_CHANGED' USING errcode='PT409'; END IF;
   SELECT * INTO profile FROM public.app_profiles WHERE id=p_worker_profile_id AND account_id=aid FOR UPDATE;
   PERFORM pg_advisory_xact_lock(hashtextextended('uskoci:provider-capacity:'||aid::text,0));
+  IF v_capacity_revision IS DISTINCT FROM (SELECT coalesce(max(revision),0) FROM private.provider_capacity_declarations_v1 WHERE account_id=aid AND category_id=task.category_id) THEN
+    RAISE EXCEPTION 'PROVIDER_CAPACITY_STALE' USING errcode='PT409'; END IF;
   -- Recheck after locking the profile; a concurrent profile confirmation wins.
   IF EXISTS(SELECT 1 FROM private.provider_service_categories_v1(aid) c WHERE c.category_id=task.category_id) THEN
     RAISE EXCEPTION 'APPLICATION_SERVICE_ALREADY_PRESENT' USING errcode='22023';
@@ -372,7 +390,10 @@ BEGIN
     reviewed:=ARRAY(SELECT value->>'mode' FROM jsonb_array_elements(targets));
     IF cardinality(reviewed) NOT BETWEEN 1 AND 2 OR
       (p_execution_modes IS NULL AND cardinality(reviewed)<>1) OR
-      (p_prepare AND p_execution_modes IS NOT NULL AND chosen IS DISTINCT FROM reviewed)
+      (p_prepare AND p_execution_modes IS NOT NULL AND (chosen IS DISTINCT FROM reviewed OR NOT EXISTS(
+        SELECT 1 FROM jsonb_array_elements(review.envelope->'reviewedProviderCapacities') cap
+        WHERE cap->>'categoryId'=task.category_id::text AND cap->>'capacity'=p_provider_capacity
+          AND cap->'previousRevision'=to_jsonb(p_expected_capacity_revision))))
     THEN RAISE EXCEPTION 'APPLICATION_SERVICE_DRAFT_CHANGED' USING errcode='PT409'; END IF;
     target:=targets->0;
     IF p_execution_modes IS NOT NULL THEN result:=result||jsonb_build_object('selectedModes',to_jsonb(reviewed)); END IF;
@@ -443,8 +464,10 @@ BEGIN
     OR fingerprint IS DISTINCT FROM private.taxonomy_admission_fingerprint_v1() THEN
     RAISE EXCEPTION 'APPLICATION_SERVICE_TASK_CHANGED' USING errcode='PT409';
   END IF;
-  UPDATE private.worker_ai_sessions SET candidate=initial,revision=revision+1
-    WHERE conversation_id=cid AND candidate IS DISTINCT FROM initial;
+  SELECT coalesce(jsonb_agg(value),'[]'::jsonb) INTO v_draft FROM jsonb_array_elements(session.provider_capacity_draft) WHERE value->>'service'<>v_service;
+  v_draft:=v_draft||jsonb_build_array(jsonb_build_object('service',v_service,'categoryId',task.category_id,'capacity',v_capacity,'previousRevision',v_capacity_revision));
+  UPDATE private.worker_ai_sessions SET candidate=initial,provider_capacity_draft=v_draft,revision=revision+1
+    WHERE conversation_id=cid AND (candidate IS DISTINCT FROM initial OR provider_capacity_draft IS DISTINCT FROM v_draft);
   SELECT * INTO session FROM private.worker_ai_sessions WHERE conversation_id=cid;
   review.id:=extensions.gen_random_uuid(); review.expires_at:=clock_timestamp()+interval '15 minutes';
   doc:=jsonb_build_object('schemaVersion','WORKER_PROFILE_V1','reviewId',review.id,'conversationId',cid,
@@ -466,8 +489,8 @@ BEGIN
   RETURN result||jsonb_build_object('state','READY','service',v_service,'mode',target->>'mode',
     'categoryId',task.category_id,'handoff',target->'handoff','review',doc);
 END $function$;
-REVOKE ALL ON FUNCTION public.rpc_worker_service_from_application(uuid,uuid,uuid,integer,boolean,text[]) FROM PUBLIC,anon,authenticated,service_role;
-GRANT EXECUTE ON FUNCTION public.rpc_worker_service_from_application(uuid,uuid,uuid,integer,boolean,text[]) TO authenticated;
+REVOKE ALL ON FUNCTION public.rpc_worker_service_from_application(uuid,uuid,uuid,integer,boolean,text[],text,integer) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.rpc_worker_service_from_application(uuid,uuid,uuid,integer,boolean,text[],text,integer) TO authenticated;
 DO $checked$
 DECLARE target regprocedure:=to_regprocedure('public.rpc_worker_service_from_application(uuid, uuid, uuid, integer, boolean)'); original jsonb;
 BEGIN
@@ -482,7 +505,7 @@ BEGIN
  SET search_path TO 'pg_catalog'
 AS $function$
 BEGIN
- RETURN public.rpc_worker_service_from_application(p_expected_user_id,p_application_id,p_worker_profile_id,p_expected_application_version,p_prepare,NULL::text[]);
+ RETURN public.rpc_worker_service_from_application(p_expected_user_id,p_application_id,p_worker_profile_id,p_expected_application_version,p_prepare,NULL::text[],NULL::text,NULL::integer);
 END;
 $function$
 $definition$;

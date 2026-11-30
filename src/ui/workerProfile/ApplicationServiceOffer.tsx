@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { applicationServiceAccountCurrent, applicationServiceClientService,
-  type ApplicationServiceIntent, type ApplicationServiceResult, type ApplicationServiceMode } from '../../data/applicationServiceClientService';
+  type ApplicationServiceIntent, type ApplicationServiceResult, type ApplicationServiceMode, type ApplicationServiceCapacity } from '../../data/applicationServiceClientService';
 import { T } from '../Text';
 import { Section } from '../system/Section';
 import { V2Action } from '../v2/V2Action';
@@ -13,7 +13,7 @@ export function ApplicationServiceOffer({ input, openProfile, receiptOnly = fals
   input: ApplicationServiceIntent; openProfile: () => void; receiptOnly?: boolean; onDismiss?: () => void;
 }) {
   const owner = useMemo(() => ({ input: { ...input }, focused: false, generation: 0, busy: false, explicitAddition: false,
-    checkOnIdle: false, dismissed: false, selection: null as readonly ApplicationServiceMode[]|null, cancelWait: null as (() => void) | null }),
+    checkOnIdle: false, dismissed: false, selection: null as readonly ApplicationServiceMode[]|null, capacitySelection: null as ApplicationServiceCapacity|null, capacityRevision: null as number|null, cancelWait: null as (() => void) | null }),
     [input.accountId, input.accountRevision, input.applicationId, input.applicationVersion, input.needId, input.profileId]);
   const [value, setValue] = useState<ApplicationServiceResult | null>(null);
   const [busy, setBusy] = useState(false);
@@ -34,6 +34,9 @@ export function ApplicationServiceOffer({ input, openProfile, receiptOnly = fals
   const options = offer?.modes ?? preparedModes;
   const selected = owner.selection && options && owner.selection.every(mode=>options.includes(mode)) ? owner.selection
     : options?.length===1 ? options : preparedModes ?? null;
+  const capacity = offer ? offer.providerCapacity ?? (owner.capacityRevision===offer.capacityRevision ? owner.capacitySelection : null) : value && value.state!=='NONE' ? value.declaration?.capacity : null;
+  const capacityRevision = offer?.capacityRevision ?? (value && value.state!=='NONE' ? value.declaration?.previousRevision : undefined);
+  const declaration = capacity && capacityRevision!==undefined ? {capacity,previousRevision:capacityRevision} : undefined;
   const act = async (add: boolean) => {
     const generation = owner.generation;
     if (!current(generation) || (receiptOnly && owner.dismissed)) return;
@@ -42,12 +45,12 @@ export function ApplicationServiceOffer({ input, openProfile, receiptOnly = fals
     if (owner.busy) { if (!add) owner.checkOnIdle = true; return; }
     // Presentation only: a later read-only check can still confirm this click.
     // It never grants permission to prepare or save again.
-    if (add && options && !selected) return;
+    if (add && ((options && !selected) || (offer && !declaration))) return;
     if (add) owner.explicitAddition = true;
     owner.checkOnIdle = false;
     owner.busy = true; setBusy(true); setUncertain(true); setError(null);
     try {
-      let result = await applicationServiceClientService.read(owner.input, add, add ? selected ?? undefined : undefined);
+      let result = await applicationServiceClientService.read(owner.input, add, add ? selected ?? undefined : undefined, add ? declaration : undefined);
       if (!current(generation)) return;
       // This click authorizes only the known service of this owned application.
       // The server prepares it without AI; there is no second user confirmation.
@@ -117,30 +120,30 @@ export function ApplicationServiceOffer({ input, openProfile, receiptOnly = fals
   const saved = prepared?.state === 'SAVED';
   const changed = !uncertain && prepared?.state === 'CHANGED';
   const profileHelp = needsProfile?.owner === owner || changed;
-  // An owned application with missing/stale service facts is an explicit server
-  // decision, not an uncertain write. Offer the existing JA MOGU path without
-  // making a profile write or exposing generic passive transport failures.
-  const profileOfferNeedsReview = needsProfile?.owner === owner && needsProfile.code === 'APPLICATION_SERVICE_PROFILE_REVIEW_REQUIRED';
-  if (receiptOnly && (dismissed || confirmed || (!owner.explicitAddition && !profileOfferNeedsReview && (uncertain || (value?.state !== 'NONE' && !(preparedModes && value?.state==='READY')))))) return null;
+  if (receiptOnly && (dismissed || confirmed || (!owner.explicitAddition && (uncertain || (value?.state !== 'NONE' && !(preparedModes && value?.state==='READY')))))) return null;
   if (!uncertain && alreadyPresent && !owner.explicitAddition) return null;
   return <Section>
     <View style={styles.body} testID="application-service-offer">
       <T variant="bodyStrong" accessibilityLiveRegion="polite">{confirmed
         ? alreadyPresent ? 'Ova usluga je već u Vašem profilu.' : 'Dodato u radni profil.'
-        : saved && !uncertain ? 'Dodavanje je u toku.' : profileOfferNeedsReview ? 'Želite li da dobijate obaveštenja za slične zadatke?' : offer ? 'Želite li da dobijate obaveštenja za '+offer.service+'?' : 'Dodajte ovu vrstu zadatka u radni profil.'}</T>
+        : saved && !uncertain ? 'Dodavanje je u toku.' : offer ? 'Želite li da dobijate obaveštenja za '+offer.service+'?' : 'Dodajte ovu vrstu zadatka u radni profil.'}</T>
       {offer && !confirmed && !profileHelp ? <>
         <T variant="body">Kako pružate ovu uslugu?</T>
-        {options?.length===1 ? <T variant="meta">{options[0]==='REMOTE'?'Na daljinu':'Na lokaciji'}</T>
-          : <View style={styles.body}>{([['Na lokaciji',['ON_SITE']],['Na daljinu',['REMOTE']],['Na oba načina',['ON_SITE','REMOTE']]] as const).map(([label,modes])=><V2Action
+        {options?.length===1 ? <T variant="meta">{options[0]==='REMOTE'?'Na daljinu':'Na licu mesta'}</T>
+          : <View style={styles.body}>{([['Na licu mesta',['ON_SITE']],['Na daljinu',['REMOTE']],['Na oba načina',['ON_SITE','REMOTE']]] as const).map(([label,modes])=><V2Action
             key={label} compact kind={JSON.stringify(selected)===JSON.stringify(modes)?'primary':'quiet'} label={label} disabled={busy||uncertain}
             onPress={()=>{if(current(owner.generation)&&!owner.busy){owner.selection=modes;renderDismiss(v=>v+1);}}}/>)}</View>}
-        <T variant="meta">Svojstvo pružaoca: {offer.providerCapacity==='PRIVATE'?'Privatno lice':'Trgovac'}</T>
+        {offer.providerCapacity ? <T variant="meta">Svojstvo pružaoca: {offer.providerCapacity==='PRIVATE'?'Privatno lice':'Trgovac'}</T> : <>
+          <T variant="body">U kom svojstvu pružate ovu uslugu?</T>
+          {([['Kao privatno lice','PRIVATE'],['Kao trgovac','BUSINESS']] as const).map(([label,choice])=><V2Action key={choice} compact kind={capacity===choice?'primary':'quiet'} label={label} disabled={busy||uncertain}
+            onPress={()=>{if(current(owner.generation)&&!owner.busy){owner.capacitySelection=choice;owner.capacityRevision=offer.capacityRevision;renderDismiss(v=>v+1);}}}/>)}
+        </>}
       </> : null}
-      {preparedModes && !offer && !confirmed ? <T variant="meta">Način rada: {preparedModes.length===2?'Na oba načina':preparedModes[0]==='REMOTE'?'Na daljinu':'Na lokaciji'}</T> : null}
-      {!confirmed && !profileHelp ? <V2Action compact loading={busy} error={error} disabled={!!options&&!selected&&!uncertain}
+      {preparedModes && !offer && !confirmed ? <T variant="meta">Način rada: {preparedModes.length===2?'Na oba načina':preparedModes[0]==='REMOTE'?'Na daljinu':'Na licu mesta'}</T> : null}
+      {!confirmed && !profileHelp ? <V2Action compact loading={busy} error={error} disabled={!uncertain&&((!!options&&!selected)||(!!offer&&!declaration))}
         label={error ? 'Pokušajte ponovo' : saved ? 'Osvežite' : receiptOnly ? 'Dodajte uslugu u radni profil' : 'Dodajte'}
         onPress={() => void act(!uncertain && !saved)} /> : null}
-      {profileHelp ? <V2Action compact kind="quiet" label="Otvorite radni profil" error={profileOfferNeedsReview ? 'Potvrdite podatke o ovoj usluzi u radnom profilu.' : error ?? 'Profil je u međuvremenu izmenjen.'} onPress={() => {
+      {profileHelp ? <V2Action compact kind="quiet" label="Otvorite radni profil" error={error ?? 'Profil je u međuvremenu izmenjen.'} onPress={() => {
         if (current(owner.generation) && !owner.busy) openProfile();
       }} disabled={busy} /> : null}
       {receiptOnly && !confirmed && !busy ? <V2Action compact kind="quiet" label="Ne sada" onPress={() => { if (current(owner.generation) && !owner.busy) { owner.dismissed = true; renderDismiss(v => v + 1); onDismiss?.(); } }} /> : null}

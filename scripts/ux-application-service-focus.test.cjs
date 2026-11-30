@@ -11,7 +11,7 @@ async function setup(reads=[result('SAVED')],props={}){
  const h=createHarness({
   'expo-router':{useFocusEffect:fn=>React.useEffect(()=>{focus.callback=fn;focus.cleanup=fn();return()=>{focus.cleanup?.();focus.cleanup=null;};},[fn])},
   'src/data/applicationServiceClientService.ts':{applicationServiceAccountCurrent:()=>control.valid,applicationServiceClientService:{
-   read:async (value,prepare=false,modes)=>{calls.push({kind:'read',prepare,input:{...value},...(modes?{modes:[...modes]}:{})});return await control.read(value,prepare,modes);},
+   read:async (value,prepare=false,modes,declaration)=>{calls.push({kind:'read',prepare,input:{...value},...(modes?{modes:[...modes]}:{}),...(declaration?{declaration}:{})});return await control.read(value,prepare,modes,declaration);},
    save:async (value,review)=>{calls.push({kind:'save',input:{...value}});return await control.save(value,review);},
   }},
  },{[MODULE]:{setTimeout:fn=>{timers.set(++tid,fn);return tid;},clearTimeout:id=>timers.delete(id)}});
@@ -124,7 +124,7 @@ test('UX01 changed application version cannot carry an earlier click into Save',
 });
 
 test('UX01 optional service choice is explicit and distinct from the application mode',async()=>{
- const offer={state:'NONE',offer:{service:'Časovi francuskog',categoryId:'category',modes:['ON_SITE','REMOTE'],providerCapacity:'PRIVATE'}};
+ const offer={state:'NONE',offer:{service:'Časovi francuskog',categoryId:'category',modes:['ON_SITE','REMOTE'],providerCapacity:'PRIVATE',capacityRevision:7}};
  const h=await setup([{ok:true,podatak:offer},result('READY'),result('CONFIRMED')]);
  assert.equal(target(h.r,'Dodajte').props.disabled,true);
  await press(target(h.r,'Na oba načina'));
@@ -135,18 +135,24 @@ test('UX01 optional service choice is explicit and distinct from the application
  await h.stop();
 });
 
-test('UX01 passive optional service with missing declaration offers existing JA MOGU without a write',async()=>{
- const required={ok:false,kod:'APPLICATION_SERVICE_PROFILE_REVIEW_REQUIRED',poruka:'Potrebna potvrda.'};
- const h=await setup([required],{receiptOnly:true});
- assert.equal(nodes(h.r,n=>n.props.testID==='application-service-offer').length,1);
- assert.equal(target(h.r,'Otvorite radni profil').props.disabled,false);
- await press(target(h.r,'Otvorite radni profil'));
- assert.equal(count(h,'profile'),1);
- assert.deepEqual(h.calls.filter(x=>x.kind==='read').map(x=>x.prepare),[false]);
- assert.equal(count(h,'save'),0);
- await press(target(h.r,'Ne sada'));
- assert.equal(nodes(h.r,n=>n.props.testID==='application-service-offer').length,0);
- await h.stop();
+test('UX01 missing service declaration is selected on existing card before one Save',async()=>{
+ const offer={state:'NONE',offer:{service:'Časovi francuskog',categoryId:'category',modes:['ON_SITE','REMOTE'],providerCapacity:null,capacityRevision:0}};
+ const h=await setup([{ok:true,podatak:offer},result('READY'),result('CONFIRMED')],{receiptOnly:true});
+ const add='Dodajte uslugu u radni profil';
+ assert.equal(target(h.r,add).props.disabled,true);
+ await press(target(h.r,'Na oba načina'));
+ assert.equal(target(h.r,add).props.disabled,true);
+ await press(target(h.r,'Kao privatno lice'));
+ assert.equal(target(h.r,add).props.disabled,false);
+ await press(target(h.r,add));
+ assert.deepEqual(h.calls.find(c=>c.kind==='read'&&c.prepare).declaration,{capacity:'PRIVATE',previousRevision:0});
+ assert.equal(count(h,'save'),1);assert.equal(count(h,'profile'),0);await h.stop();
+});
+test('UX01 declining an unknown service offer performs no write',async()=>{
+ const offer={state:'NONE',offer:{service:'Časovi francuskog',categoryId:'category',modes:['REMOTE'],providerCapacity:null,capacityRevision:0}};
+ const h=await setup([{ok:true,podatak:offer}],{receiptOnly:true});
+ await press(target(h.r,'Ne sada'));assert.equal(nodes(h.r,n=>n.props.testID==='application-service-offer').length,0);
+ assert.deepEqual(h.calls.map(x=>[x.kind,x.prepare]),[['read',false]]);await h.stop();
 });
 test('UX01 passive optional service still hides transport failure and already-present service',async()=>{
  for(const response of [alreadyPresent,{ok:false,kod:'APPLICATION_SERVICE_UNCONFIRMED',poruka:'Veza nije dostupna.'}]){
@@ -157,8 +163,8 @@ test('UX01 passive optional service still hides transport failure and already-pr
  }
 });
 test('UX01 optional profile-review fallback does not carry to another account',async()=>{
- const required={ok:false,kod:'APPLICATION_SERVICE_PROFILE_REVIEW_REQUIRED',poruka:'Potrebna potvrda.'};
- const h=await setup([required,alreadyPresent],{receiptOnly:true});
+ const offer={state:'NONE',offer:{service:'Časovi francuskog',categoryId:'category',modes:['REMOTE'],providerCapacity:null,capacityRevision:0}};
+ const h=await setup([{ok:true,podatak:offer},alreadyPresent],{receiptOnly:true});
  assert.equal(nodes(h.r,n=>n.props.testID==='application-service-offer').length,1);
  await RTR.act(async()=>h.r.update(React.createElement(h.C,{input:{...input,accountId:'new-owner',accountRevision:2},receiptOnly:true,openProfile:()=>{}})));
  assert.equal(nodes(h.r,n=>n.props.testID==='application-service-offer').length,0);

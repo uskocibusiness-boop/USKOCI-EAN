@@ -8,7 +8,9 @@ export type ApplicationServiceIntent = Readonly<ReceiptAccount & {
   applicationId: string; applicationVersion: number; needId: string; profileId: string;
 }>;
 export type ApplicationServiceMode = 'ON_SITE'|'REMOTE';
-export type ApplicationServiceOfferFacts = Readonly<{service:string;categoryId:string;modes:readonly ApplicationServiceMode[];providerCapacity:'PRIVATE'|'BUSINESS'}>;
+export type ApplicationServiceCapacity = 'PRIVATE'|'BUSINESS';
+export type ApplicationServiceDeclaration = Readonly<{capacity:ApplicationServiceCapacity;previousRevision:number}>;
+export type ApplicationServiceOfferFacts = Readonly<{service:string;categoryId:string;modes:readonly ApplicationServiceMode[];providerCapacity:ApplicationServiceCapacity|null;capacityRevision:number}>;
 /** Canonical order and exact membership; never infer a mode from the application. */
 export function applicationServiceModes(value:unknown): ApplicationServiceMode[]|null {
   if (!Array.isArray(value)||value.length<1||value.length>2||value.some(x=>x!=='ON_SITE'&&x!=='REMOTE')||new Set(value).size!==value.length) return null;
@@ -17,7 +19,7 @@ export function applicationServiceModes(value:unknown): ApplicationServiceMode[]
 export type ApplicationServiceReview = Readonly<{
   state: 'READY' | 'EXPIRED' | 'SAVED' | 'CONFIRMED' | 'CHANGED';
   service: string; mode: 'REMOTE' | 'ON_SITE'; categoryId: string;
-  handoff: ServiceHandoff | null; review: WorkerAiReview; selectedModes?:readonly ApplicationServiceMode[];
+  handoff: ServiceHandoff | null; review: WorkerAiReview; selectedModes?:readonly ApplicationServiceMode[]; declaration?:ApplicationServiceDeclaration;
 }>;
 export type ApplicationServiceResult = { state: 'NONE'; offer?:ApplicationServiceOfferFacts } | ApplicationServiceReview;
 
@@ -31,6 +33,8 @@ const errors: Readonly<Record<string, string>> = {
   APPLICATION_SERVICE_AREA_REQUIRED: 'Za rad na lokaciji najpre navedite područje rada u profilu.',
   APPLICATION_SERVICE_TASK_CHANGED: 'Podaci zadatka su promenjeni. Uslugu možete dodati kroz radni profil.',
   APPLICATION_SERVICE_MODE_REQUIRED: 'Izaberite način na koji nudite ovu uslugu.',
+  APPLICATION_SERVICE_CAPACITY_REQUIRED: 'Izaberite u kom svojstvu pružate ovu uslugu.',
+  PROVIDER_CAPACITY_STALE: 'Podaci o usluzi su promenjeni. Osvežite prikaz i potvrdite ponovo.',
   APPLICATION_SERVICE_ALREADY_PRESENT: 'Ova usluga i način rada već su u Vašem profilu.',
   APPLICATION_SERVICE_LIMIT: 'Dostignut je broj usluga u profilu. Pregledajte postojeće usluge.',
   WORKER_PROFILE_RESTRICTED: 'Dopuna trenutno nije dostupna. Proverite radni profil.',
@@ -55,10 +59,11 @@ export function decodeApplicationServiceResult(raw: unknown, input: ApplicationS
   if (row.state === 'NONE') {
     if (Object.keys(row).length===common.length) return {state:'NONE'};
     const o=record(row.offer),modes=applicationServiceModes(o?.modes);
-    if (Object.keys(row).length!==common.length+1||!o||Object.keys(o).length!==4
+    if (Object.keys(row).length!==common.length+1||!o||Object.keys(o).length!==5
       ||typeof o.service!=='string'||!o.service.trim()||o.service.length>120||!uuid(o.categoryId)
-      ||!modes||(o.providerCapacity!=='PRIVATE'&&o.providerCapacity!=='BUSINESS')) return null;
-    return {state:'NONE',offer:{service:o.service,categoryId:o.categoryId,modes,providerCapacity:o.providerCapacity}};
+      ||!modes||(o.providerCapacity!==null&&o.providerCapacity!=='PRIVATE'&&o.providerCapacity!=='BUSINESS')
+      ||typeof o.capacityRevision!=='number'||!Number.isInteger(o.capacityRevision)||o.capacityRevision<0||o.capacityRevision>2147483647) return null;
+    return {state:'NONE',offer:{service:o.service,categoryId:o.categoryId,modes,providerCapacity:o.providerCapacity,capacityRevision:o.capacityRevision}};
   }
   const selectedModes=Object.hasOwn(row,'selectedModes')?applicationServiceModes(row.selectedModes):null;
   if(Object.hasOwn(row,'selectedModes')&&!selectedModes)return null;
@@ -81,28 +86,31 @@ export function decodeApplicationServiceResult(raw: unknown, input: ApplicationS
     ||plans.some(p=>p.action!=='REUSE_EXISTING'||!sameId(p.categoryId,row.categoryId)||p.service!==row.service||!modes.includes(p.mode))
     ||JSON.stringify(target.handoff??null)!==JSON.stringify(handoff)) return null;
   const capacity=review.reviewedProviderCapacities?.find(c=>c.service===row.service&&sameId(c.categoryId,row.categoryId));
-  if(selectedModes&&(!capacity||!['PRIVATE','BUSINESS'].includes(capacity.capacity)))return null;
+  if(selectedModes&&(!capacity||!['PRIVATE','BUSINESS'].includes(capacity.capacity)||!Number.isInteger(capacity.previousRevision)||capacity.previousRevision<0))return null;
+  const declaration=capacity&&(capacity.capacity==='PRIVATE'||capacity.capacity==='BUSINESS') ? {capacity:capacity.capacity,previousRevision:capacity.previousRevision} : undefined;
   return { state: row.state as ApplicationServiceReview['state'], service: row.service, mode: row.mode,
-    categoryId: row.categoryId, handoff, review, ...(selectedModes?{selectedModes}: {}) };
+    categoryId: row.categoryId, handoff, review, ...(selectedModes?{selectedModes,declaration}: {}) };
 }
 
 export const applicationServiceClientService = {
   /** prepare=false is strictly read-only, including after an uncertain Save. */
-  async read(input: ApplicationServiceIntent, prepare = false, modes?:readonly ApplicationServiceMode[]) {
+  async read(input: ApplicationServiceIntent, prepare = false, modes?:readonly ApplicationServiceMode[], declaration?:ApplicationServiceDeclaration) {
     if (!valid(input)) return failure('APPLICATION_SERVICE_INPUT_INVALID', errors.APPLICATION_SERVICE_INPUT_INVALID);
     const selected=prepare?applicationServiceModes(modes):[];
     if(!selected)return failure('APPLICATION_SERVICE_MODE_REQUIRED',errors.APPLICATION_SERVICE_MODE_REQUIRED);
+    if(prepare&&(!declaration||!['PRIVATE','BUSINESS'].includes(declaration.capacity)||!Number.isInteger(declaration.previousRevision)||declaration.previousRevision<0||declaration.previousRevision>2147483647))return failure('APPLICATION_SERVICE_CAPACITY_REQUIRED','Izaberite u kom svojstvu pružate ovu uslugu.');
     return readOwnedResult<ApplicationServiceResult>({ account: input, errors, write: prepare,
       fallback: 'APPLICATION_SERVICE_UNCONFIRMED', invalid: 'APPLICATION_SERVICE_INVALID_RECEIPT',
       request: signal => supabaseKlijent().rpc('rpc_worker_service_from_application', {
         p_expected_user_id: input.accountId, p_application_id: input.applicationId,
         p_worker_profile_id: input.profileId, p_expected_application_version: input.applicationVersion, p_prepare: prepare, p_execution_modes:selected,
+        p_provider_capacity:prepare?declaration!.capacity:null,p_expected_capacity_revision:prepare?declaration!.previousRevision:null,
       }).abortSignal(signal),
       decode(raw) {
         const result=decodeApplicationServiceResult(raw,input);
         if(!result)return null;
         if(result.state==='NONE')return !prepare&&result.offer?result:null;
-        if(!result.selectedModes||prepare&&JSON.stringify(result.selectedModes)!==JSON.stringify(selected))return null;
+        if(!result.selectedModes||prepare&&(JSON.stringify(result.selectedModes)!==JSON.stringify(selected)||result.declaration?.capacity!==declaration?.capacity||result.declaration?.previousRevision!==declaration?.previousRevision))return null;
         return result;
       },
     });
