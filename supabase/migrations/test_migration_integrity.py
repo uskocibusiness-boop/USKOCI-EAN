@@ -1154,12 +1154,12 @@ class November30ExactDevLedgerTests(unittest.TestCase):
         from check_migration_integrity import check_forward_20261130_provenance
         return check_forward_20261130_provenance(self.section if section is None else section, self.manifest if manifest is None else manifest, self.predecessor if predecessor is None else predecessor)
 
-    def test_exact_two_applied_ledgers(self):
+    def test_exact_three_applied_ledgers(self):
         self.assertEqual(self.verify(), list(self.manifest))
 
     def test_order_missing_and_manifest_drift(self):
         for section, manifest, predecessor in (
-            (self.section[:1], self.manifest, self.predecessor),
+            (self.section[:-1], self.manifest, self.predecessor),
             (list(reversed(self.section)), self.manifest, self.predecessor),
             (self.section, {**self.manifest, self.section[0]["file"]: "0" * 32}, self.predecessor),
             (self.section, self.manifest, self.section[0]["file"]),

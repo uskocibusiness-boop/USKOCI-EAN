@@ -883,6 +883,7 @@ def check_forward_20261129(manifest_map: dict, predecessor_file: str) -> list[st
 FORWARD_20261130 = [
     ("20261130085924_worker_provider_capacity_release_20261130.sql", "3e44e8e7958a16af6b933951124c14cb", "af0161ce9f9d9d5194f05c96a7efae1ec6ff0480466456860ab0226786d7a4a6", 188911, 404, 405, "scripts/sql/worker_provider_capacity_release_20261130.rollback.sql"),
     ("20261130091246_worker_capacity_privacy_digest_dependencies_20261130.sql", "9535274d70889f78c07a57510add57ea", "8690504a013f4496159b527f3df214b567f724852a7dc34acedf11e6d4838d14", 6235, 405, 406, "scripts/sql/worker_capacity_privacy_digest_dependencies_20261130.rollback.sql"),
+    ("20261130103557_closure_auth_evidence_guard_20261130.sql", "0f9a23d5f673426fe7554a3a9b3189bf", "2b7b3a21b78c571b499e9e7d07f78a84029064147783c0d77d949480cc706fab", 2644, 406, 407, "scripts/sql/closure_auth_evidence_candidate_20261130.rollback.sql"),
 ]
 
 

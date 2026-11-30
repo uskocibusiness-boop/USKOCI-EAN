@@ -5456,6 +5456,25 @@
       "dev_applied": true,
       "release": "NO-GO",
       "replay_scope": "DEV-specific guarded ledger; not a generic production replay"
+    },
+    {
+      "classification": "APPLIED_EXACT_DEV_LEDGER_BYTES",
+      "project": "leqcwgzvjsxugfgzdmth",
+      "version": "20261130103557",
+      "name": "closure_auth_evidence_guard_20261130",
+      "file": "20261130103557_closure_auth_evidence_guard_20261130.sql",
+      "source_md5": "0f9a23d5f673426fe7554a3a9b3189bf",
+      "source_sha256": "2b7b3a21b78c571b499e9e7d07f78a84029064147783c0d77d949480cc706fab",
+      "source_bytes": 2644,
+      "recorded_statement_count": 1,
+      "recorded_statement_md5": "0f9a23d5f673426fe7554a3a9b3189bf",
+      "recorded_statement_sha256": "2b7b3a21b78c571b499e9e7d07f78a84029064147783c0d77d949480cc706fab",
+      "dev_migration_count_before": 406,
+      "dev_migration_count_after": 407,
+      "rollback_preimage": "scripts/sql/closure_auth_evidence_candidate_20261130.rollback.sql",
+      "dev_applied": true,
+      "release": "NO-GO",
+      "replay_scope": "DEV-specific guarded ledger; not a generic production replay"
     }
   ]
 }
