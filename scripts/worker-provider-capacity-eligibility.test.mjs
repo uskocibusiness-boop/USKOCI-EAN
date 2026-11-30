@@ -34,3 +34,16 @@ test('agreement terms bind the selected declaration and candidate lists remain v
  assert.match(sql,/CANDIDATE_CAPACITY_SELECTION_ANCHOR_DRIFT/);
  assert.match(sql,/c.provider_capacity_revision>0 and c.provider_capacity_category_id=v_need.category_id/);
 });
+
+// Source integrity only: runtime PostgreSQL proof remains a separate gate.
+test('candidate SQL replacements retain literal dollar quotes without duplicated bodies',()=>{
+ const privacy=readFileSync(new URL('./sql/worker_provider_capacity_privacy_candidate.sql',import.meta.url),'utf8');
+ assert.equal((sql.split("a:=$select_anchor$'canSelect', c.candidate_state = 'SELECTABLE' and coalesce(c.application_price_basis$select_anchor$;").length-1),1,"eligibility exact opening anchor");
+ assert.equal((sql.split("b:=$select_replacement$'canSelect', c.candidate_state = 'SELECTABLE' and coalesce(c.provider_capacity IN ('PRIVATE','BUSINESS') and c.provider_capacity_revision>0 and c.provider_capacity_category_id=v_need.category_id,false) and coalesce(c.application_price_basis$select_replacement$;").length-1),1,"eligibility exact replacement anchor");
+ assert.equal((sql.split("CREATE FUNCTION public.rpc_get_application_provider_capacity_v1(").length-1),1,"single application read RPC");
+ assert.equal((sql.split("CREATE FUNCTION public.rpc_get_stale_response_capacity_v1(").length-1),1,"single stale read RPC");
+ assert.equal((sql.split("CREATE FUNCTION private.stale_response_capacity_v1(").length-1),1,"single stale snapshot helper");
+ assert.equal((privacy.split("IF strpos(d,$scope$'declaredAt',t.declared_at,'categoryId',t.category_id) from private.provider_capacity_declarations_v1$scope$)=0").length-1),1,"privacy scope anchor");
+ assert.equal((privacy.split("$scope_new$'declaredAt',t.declared_at,'categoryId',t.category_id,'declarationScope',t.declaration_scope) from private.provider_capacity_declarations_v1$scope_new$);").length-1),1,"privacy scope replacement");
+ assert.equal((privacy.split("END $privacy_preimage$;").length-1),1,"single privacy block end");
+});
