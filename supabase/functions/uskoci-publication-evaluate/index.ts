@@ -325,7 +325,7 @@ async function preEvaluate(input: { origin: string; headers: Record<string, stri
   if (!ctx) throw new Error('INVALID_CONTEXT');
   // Photographs are read from the stored Need only; such tasks are evaluated on the tap as before.
   if ((ctx.providerNeed.publicMediaRefs as string[]).length) return preResult('SKIPPED');
-  const providerKey = Deno.env.get('GEMINI_API_KEY'), model = Deno.env.get('GEMINI_MODEL'), serviceKey = readSupabaseServiceKey(name => Deno.env.get(name));
+  const providerKey = Deno.env.get('GEMINI_API_KEY'), model = Deno.env.get('GEMINI_MODEL'), serviceKey = readSupabaseServiceKey((name: string) => Deno.env.get(name));
   if (!providerKey || !serviceKey || Deno.env.get('AI_PROVIDER') !== 'gemini' || model !== 'gemini-3.8-flash'
     || Deno.env.get('USKOCI_GEMINI_PAID_TEST_ENABLED') !== 'true' || Deno.env.get('USKOCI_PUBLICATION_PRE_EVALUATION_ENABLED') !== 'true') return preResult('SKIPPED');
   const texts = providerTexts(ctx, 0);
@@ -411,7 +411,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       const needId = pre ? '' : (input!.needId as string).toLowerCase(), revision = pre ? 0 : input!.expectedRevision as number;
       const acceptedReviewId = !pre && typeof input!.acceptedReviewId === 'string' ? input!.acceptedReviewId.toLowerCase() : null;
       if (!pre) requested = { needId, revision };
-      const configuredUrl = Deno.env.get('SUPABASE_URL'), anonKey = readSupabasePublishableKey(name => Deno.env.get(name));
+      const configuredUrl = Deno.env.get('SUPABASE_URL'), anonKey = readSupabasePublishableKey((name: string) => Deno.env.get(name));
       if (!configuredUrl || !anonKey) throw new Rejected(503, 'EVALUATOR_UNAVAILABLE');
       const base = new URL(configuredUrl);
       if (base.protocol !== 'https:' || base.username || base.password || base.search || base.hash || !['', '/'].includes(base.pathname)) throw new Rejected(503, 'EVALUATOR_UNAVAILABLE');
@@ -450,7 +450,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       if (!ctx) throw new Error('INVALID_CONTEXT');
       // Read provider and service credentials only after an owned, current,
       // reviewed executable policy and canonical prerequisites are admitted.
-      const providerKey = Deno.env.get('GEMINI_API_KEY'), model = Deno.env.get('GEMINI_MODEL'), serviceKey = readSupabaseServiceKey(name => Deno.env.get(name));
+      const providerKey = Deno.env.get('GEMINI_API_KEY'), model = Deno.env.get('GEMINI_MODEL'), serviceKey = readSupabaseServiceKey((name: string) => Deno.env.get(name));
       if (!providerKey || !serviceKey || Deno.env.get('AI_PROVIDER')!=='gemini' || model!=='gemini-3.8-flash'
         || Deno.env.get('USKOCI_GEMINI_PAID_TEST_ENABLED')!=='true') return notReady(needId, revision, 'EVALUATOR_UNAVAILABLE');
       const refs=ctx.providerNeed.publicMediaRefs as string[];

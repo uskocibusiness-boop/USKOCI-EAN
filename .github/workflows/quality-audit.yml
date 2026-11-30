@@ -84,6 +84,7 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
+      # Validate the explicit environment-reader types at this integration milestone.
       - name: Deno Edge import and type diagnostics (no deployment)
         shell: bash
         run: |

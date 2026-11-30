@@ -250,7 +250,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       if (!body || typeof country !== 'string' || !/^[A-Z]{2}$/.test(country)
         || (reverse ? !only(body, ['mode', 'position', 'countryCode']) || !validPosition : !only(body, ['text', 'countryCode']) || !text)) throw new Rejected(400, 'INVALID_QUERY');
       failureStage = 'CONFIG'; failureReason = 'CONFIG_UNAVAILABLE';
-      const supabaseUrl = Deno.env.get('SUPABASE_URL'), anonKey = readSupabasePublishableKey(name => Deno.env.get(name));
+      const supabaseUrl = Deno.env.get('SUPABASE_URL'), anonKey = readSupabasePublishableKey((name: string) => Deno.env.get(name));
       if (!supabaseUrl || !anonKey) throw new Rejected(503, 'SERVER_CONFIG_ERROR');
       const authenticatedHeaders = { apikey: anonKey, Authorization: authorization, Accept: 'application/json' };
       const fetchBound = async (url: string | URL, init: RequestInit): Promise<Response> => {

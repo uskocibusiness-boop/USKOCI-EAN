@@ -97,8 +97,8 @@ function expoResult(value: unknown, receipt: boolean): ProviderResult {
 }
 Deno.serve(async req => {
  if (req.method !== 'POST') return json({ code: 'METHOD_NOT_ALLOWED' }, 405);
- const service = readSupabaseServiceKey(name => Deno.env.get(name));
- if (!service || !isSupabaseServiceRequest(req.headers, name => Deno.env.get(name))) return json({ code: 'FORBIDDEN' }, 403);
+ const service = readSupabaseServiceKey((name: string) => Deno.env.get(name));
+ if (!service || !isSupabaseServiceRequest(req.headers, (name: string) => Deno.env.get(name))) return json({ code: 'FORBIDDEN' }, 403);
  // A disabled tick performs no DB/provider IO; a service-only probe may
  // record its actual disabled state without claiming work or reading Expo keys.
  const enabled = Deno.env.get('EXPO_PUSH_TRANSPORT_ENABLED') === 'true';

@@ -67,8 +67,8 @@ async function boundedJson(response:Response,signal:AbortSignal):Promise<unknown
 let running=false;
 Deno.serve(async request=>{
  if(request.method!=='POST')return json({code:'METHOD_NOT_ALLOWED'},405);
- const secret=readSupabaseServiceKey(name=>Deno.env.get(name));
- if(!secret||secret.length<24||!isSupabaseServiceRequest(request.headers,name=>Deno.env.get(name)))return json({code:'FORBIDDEN'},403);
+ const secret=readSupabaseServiceKey((name: string)=>Deno.env.get(name));
+ if(!secret||secret.length<24||!isSupabaseServiceRequest(request.headers,(name: string)=>Deno.env.get(name)))return json({code:'FORBIDDEN'},403);
  // Separate, double-gated release: default OFF even if deployed accidentally.
  if(!taxonomyWorkerFlag('USKOCI_TAXONOMY_POSTSAVE_WORKER_ENABLED')||
    !taxonomyWorkerFlag('USKOCI_TAXONOMY_CATALOG_ONLY_ACK'))

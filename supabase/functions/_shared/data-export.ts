@@ -96,7 +96,7 @@ export class Transport {
   private readonly incoming: Headers;
   private readonly anon: string;
   constructor(readonly signal: AbortSignal, req: Request) {
-    const raw = Deno.env.get('SUPABASE_URL'), anon = readSupabasePublishableKey(name => Deno.env.get(name));
+    const raw = Deno.env.get('SUPABASE_URL'), anon = readSupabasePublishableKey((name: string) => Deno.env.get(name));
     if (!raw || !anon) throw new Rejected(503, 'EXPORT_UNAVAILABLE');
     const url = new URL(raw);
     if (url.username || url.password || url.search || url.hash || !['', '/'].includes(url.pathname)
@@ -108,8 +108,8 @@ export class Transport {
     const session = /^Bearer [A-Za-z0-9._~-]{16,4096}$/.test(this.authorization) && !this.authorization.startsWith('Bearer sb_');
     if (!session && !this.isInternal()) throw new Rejected(401, 'AUTH_REQUIRED');
   }
-  private service() { const key = readSupabaseServiceKey(name => Deno.env.get(name)); if (!key) throw new Rejected(503, 'EXPORT_UNAVAILABLE'); return key; }
-  isInternal() { return isSupabaseServiceRequest(this.incoming, name => Deno.env.get(name)); }
+  private service() { const key = readSupabaseServiceKey((name: string) => Deno.env.get(name)); if (!key) throw new Rejected(503, 'EXPORT_UNAVAILABLE'); return key; }
+  isInternal() { return isSupabaseServiceRequest(this.incoming, (name: string) => Deno.env.get(name)); }
   async request(path: string, init: RequestInit, service = false) {
     if (this.signal.aborted || !path.startsWith('/') || path.includes('..') || path.startsWith('//')) throw new Rejected(503, 'EXPORT_UNAVAILABLE');
     const key = service ? this.service() : this.anon;

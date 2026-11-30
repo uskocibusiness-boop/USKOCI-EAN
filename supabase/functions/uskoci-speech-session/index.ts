@@ -52,8 +52,8 @@ Deno.serve(async (req: Request) => {
   const operationId = url.searchParams.get('operationId')?.toLowerCase();
   if ([...url.searchParams.keys()].length !== 2 || !uuid(conversationId) || !uuid(operationId)) return deny(400, 'SPEECH_REQUEST_INVALID');
   const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
-  const anonKey = readSupabasePublishableKey(name => Deno.env.get(name)) ?? '';
-  const serviceRoleKey = readSupabaseServiceKey(name => Deno.env.get(name)) ?? '';
+  const anonKey = readSupabasePublishableKey((name: string) => Deno.env.get(name)) ?? '';
+  const serviceRoleKey = readSupabaseServiceKey((name: string) => Deno.env.get(name)) ?? '';
   const providerKey = Deno.env.get('GEMINI_API_KEY') ?? '';
   // Named operator acknowledgement of the approved paid service; no free-tier/personal-data assumption.
   // Owner-approved controlled short probes with an internal reservation budget.

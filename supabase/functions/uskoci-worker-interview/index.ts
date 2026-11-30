@@ -164,7 +164,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
   const startedAt = Date.now();
   if (req.method === 'OPTIONS') return new Response(null,{ status:204,headers:cors });
   if (req.method !== 'POST') return json(405,{code:'METHOD_NOT_ALLOWED'});
-  const url = Deno.env.get('SUPABASE_URL') ?? '', anon = readSupabasePublishableKey(name => Deno.env.get(name)) ?? '', service = readSupabaseServiceKey(name => Deno.env.get(name)) ?? '';
+  const url = Deno.env.get('SUPABASE_URL') ?? '', anon = readSupabasePublishableKey((name: string) => Deno.env.get(name)) ?? '', service = readSupabaseServiceKey((name: string) => Deno.env.get(name)) ?? '';
   const key = Deno.env.get('GEMINI_API_KEY') ?? '', model = Deno.env.get('GEMINI_MODEL') ?? '';
   const authorization = req.headers.get('Authorization') ?? '';
   if (!authorization.startsWith('Bearer ') || authorization.length>16384) return json(401,{code:'AUTH_REQUIRED'});
