@@ -37,3 +37,16 @@ test('profile-derived capacity is never converted into implicit application cons
  assert.equal(reconcile(explicit,{...unknown,categoryId:'b'},7).providerCapacity,undefined);
  assert.equal(reconcile(reconcile(explicit,known,7),unknown,7).providerCapacity,undefined);
 });
+
+test('mixed execution draft is tied to server options and exact need revision',()=>{
+ const ts=requireTypeScript(), compiled=ts.transpileModule(read('src/data/applicationComposerDraftMemory.ts'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
+ const mod={exports:{}};new Function('module','exports',compiled)(mod,mod.exports);
+ const reconcile=mod.exports.reconcileApplicationExecutionDraft,base={price:'1000',people:'1',note:'',start:null,end:null};
+ assert.equal(reconcile(base,['REMOTE'],3).executionScope,'REMOTE');
+ assert.equal(reconcile(base,['ON_SITE','REMOTE'],3).executionScope,undefined);
+ const chosen={...base,executionScope:'ON_SITE',executionNeedRevision:3};
+ assert.equal(reconcile(chosen,['ON_SITE','REMOTE'],3).executionScope,'ON_SITE');
+ assert.equal(reconcile(chosen,['ON_SITE','REMOTE'],4).executionScope,undefined);
+ assert.equal(reconcile(chosen,[],3).executionScope,undefined);
+ assert.equal(reconcile(chosen,undefined,3).executionScope,undefined);
+});

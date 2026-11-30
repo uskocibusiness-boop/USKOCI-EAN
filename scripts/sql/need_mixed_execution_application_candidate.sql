@@ -1481,4 +1481,34 @@ $definition$;
  IF (SELECT to_jsonb(p)-'prosrc' FROM pg_proc p WHERE p.oid=target) IS DISTINCT FROM original THEN
   RAISE EXCEPTION 'MIXED_APPLICATION_METADATA_DRIFT: rpc_resolve_stale_response_after_need_edit'; END IF;
 END $scope_patch$;
+DO $scope_read$
+DECLARE target regprocedure:=to_regprocedure('public.rpc_get_application_provider_capacity_v1(uuid,integer,uuid)'); original jsonb;
+BEGIN
+ IF (SELECT md5(p.prosrc) FROM pg_proc p WHERE p.oid=target AND p.proacl::text='{postgres=X/postgres,authenticated=X/postgres}' AND p.proconfig=ARRAY['search_path=pg_catalog']::text[] AND p.provolatile='s' AND p.prosecdef=true AND pg_get_userbyid(p.proowner)='postgres') IS DISTINCT FROM '8068f9139b125e0a626761142d1173b5'
+ THEN RAISE EXCEPTION 'MIXED_SCOPE_READ_PREIMAGE_DRIFT'; END IF;
+ SELECT to_jsonb(p)-'prosrc' INTO original FROM pg_proc p WHERE p.oid=target;
+ EXECUTE $definition$CREATE OR REPLACE FUNCTION public.rpc_get_application_provider_capacity_v1(p_need_id uuid, p_need_revision integer, p_worker_profile_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+DECLARE u uuid:=auth.uid(); n public.needs; cap jsonb;
+BEGIN
+ IF u IS NULL THEN RAISE EXCEPTION 'AUTH_REQUIRED' USING ERRCODE='42501'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.app_profiles p WHERE p.id=p_worker_profile_id AND p.account_id=u AND p.kind='WORKER' AND p.profile_status='ACTIVE')
+ THEN RAISE EXCEPTION 'PROFILE_NOT_OWNED_BY_ACCOUNT' USING ERRCODE='42501'; END IF;
+ SELECT * INTO n FROM public.needs WHERE id=p_need_id AND status IN ('PUBLISHED','SELECTION') AND requester_account_id<>u
+ AND private.accounts_same_world(requester_account_id,u)
+ AND NOT (requester_account_id=ANY(coalesce(rls_private.viewer_block_counterparties(),ARRAY[]::uuid[])));
+ IF NOT FOUND THEN RAISE EXCEPTION 'NEED_NOT_FOUND' USING ERRCODE='P0002'; END IF;
+ IF n.revision IS DISTINCT FROM p_need_revision THEN RAISE EXCEPTION 'STALE_REVIEW_REQUIRED' USING ERRCODE='P0001'; END IF;
+ IF n.category_id IS NULL THEN RAISE EXCEPTION 'APPLICATION_CATEGORY_REQUIRED' USING ERRCODE='PT409'; END IF;
+ cap:=private.provider_service_capacity_snapshot_v1(u,n.category_id);
+ RETURN jsonb_build_object('accountId',u,'needId',n.id,'needRevision',n.revision,'profileId',p_worker_profile_id,
+ 'categoryId',n.category_id,'capacity',coalesce(cap->>'capacity','UNKNOWN'),'revision',coalesce((cap->>'revision')::integer,0),'authoritative',true) || CASE WHEN n.accepts_remote THEN jsonb_build_object('matchingExecutionScopes',coalesce(private.match_detail_without_calendar(n.id,p_worker_profile_id)->'matchingExecutionScopes','[]'::jsonb)) ELSE '{}'::jsonb END;
+END $function$
+$definition$;
+ IF (SELECT to_jsonb(p)-'prosrc' FROM pg_proc p WHERE p.oid=target) IS DISTINCT FROM original THEN RAISE EXCEPTION 'MIXED_SCOPE_READ_METADATA_DRIFT'; END IF;
+END $scope_read$;
 COMMIT;

@@ -59,7 +59,7 @@ function harness(wireResult = found()) {
     };
   }, async rpc(name, args) {
     calls.push({ name, args });
-    assert.equal(name, 'rpc_read_response_submit_result', 'recovery may never dispatch the submit writer');
+    assert.ok(['rpc_read_response_submit_result','rpc_read_response_submit_result_with_scope_v2'].includes(name), 'recovery may never dispatch the submit writer');
     if (controls.rpcHook) await controls.rpcHook(name, args);
     if (controls.failRpc) throw new Error('network unavailable');
     return { data: structuredClone(wireResult), error: null };
@@ -330,4 +330,17 @@ test('unknown pending unit never reaches submit, including after a task revision
   const known = await h.retryDecision({ applicationPriceBasis: 'HOURLY', command: saved.command },
     { need: { revizija: 3, rezimCene: 'MY_PRICE', osnovaCene: 'HOURLY' } }, writer);
   assert.equal(known.ok, true); assert.equal(writes, 1);
+});
+
+test('scoped application journal retains exact choice and rejects changed receipt or request', async()=>{
+ const scoped=record(); scoped.command={...scoped.command,providerCapacity:'PRIVATE',providerCapacityRevision:2,executionScope:'REMOTE'};
+ const wire=found(); wire.result={...wire.result,providerCapacity:{capacity:'PRIVATE',revision:2,categoryId:ID(9)},executionScope:'REMOTE'};
+ const h=harness(wire); await h.seed(scoped);
+ await assert.rejects(()=>h.seed({...scoped,command:{...scoped.command,executionScope:'ON_SITE'}}),/APPLICATION_COMMAND_PAYLOAD_CHANGED/);
+ assert.equal((await h.applicationCommandJournal.load(accountId,needId)).record.command.executionScope,'REMOTE');
+ const result=await h.recover(scoped,h.account,h.current); assert.equal(result.ok,true);
+ assert.equal(h.calls[0].name,'rpc_read_response_submit_result_with_scope_v2');assert.equal(h.calls[0].args.p_execution_scope,'REMOTE');
+ const wrong=harness({...wire,result:{...wire.result,executionScope:'ON_SITE'}});await wrong.seed(scoped);
+ assert.equal((await wrong.recover(scoped,wrong.account,wrong.current)).ok,false);
+ assert.equal((await wrong.applicationCommandJournal.load(accountId,needId)).state,'PRESENT');
 });

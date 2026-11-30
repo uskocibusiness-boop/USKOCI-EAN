@@ -116,6 +116,7 @@ export type PodnesiPrijavuKomanda = Idempotentno & {
   /** Explicit or previously confirmed legal fact for this exact application. Absent only on old durable commands. */
   providerCapacity?: 'PRIVATE' | 'BUSINESS';
   providerCapacityRevision?: number; // zero: explicit application declaration; positive: exact profile revision
+  executionScope?: 'ON_SITE' | 'REMOTE'; // exact reviewed alternative; absent on legacy single-mode commands
 };
 
 /**

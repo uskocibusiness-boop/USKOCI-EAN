@@ -6,7 +6,7 @@ import type { Ishod, PodnesiPrijavuKomanda } from '../../../../data/ports';
 import { applicationRefusalGuidance, boundedApplicationSelectionRead, conclusiveApplicationRefusal, readApplicationSubmitResult, readApplicationCapacity, type ApplicationCapacityContext } from '../../../../data/applicationSelectionClientService';
 import { applicationCommandJournal, type ApplicationCommandRecord } from '../../../../data/applicationCommandJournal';
 import type { ReceiptAccount } from '../../../../data/serverReceipt';
-import { applicationComposerDraftMemory, reconcileApplicationCapacityDraft } from '../../../../data/applicationComposerDraftMemory';
+import { applicationComposerDraftMemory, reconcileApplicationCapacityDraft, reconcileApplicationExecutionDraft } from '../../../../data/applicationComposerDraftMemory';
 import { fixedApplicationPrice } from '../../../../data/needDetailPresentation';
 import { useOwnedEditor } from '../../../../hooks/useOwnedEditor';
 import { noviZahtevId } from '../../../../lib/idempotencija';
@@ -135,7 +135,7 @@ export default function Prijava() {
         session.pending = { applicationPriceBasis: storedRecord.applicationPriceBasis ?? null, command, need, opportunity, profile,
           result: null, inFlight: false, reconciled: false };
         session.draft = { price: String(command.cenaRsd), people: String(command.pokrivenaMesta), note: command.napomena ?? '',
-          start: command.predlozeniPocetak, end: command.predlozeniKraj, providerCapacity: command.providerCapacity };
+          start: command.predlozeniPocetak, end: command.predlozeniKraj, providerCapacity: command.providerCapacity, executionScope:command.executionScope };
         if (draftScope) applicationComposerDraftMemory.clear(draftScope);
       }
       // Displayed terms and command revision come from the same Need read.
@@ -146,6 +146,7 @@ export default function Prijava() {
       else if (!session.pending) session.draft = withTaskPrice(session.draft, need);
       if (!session.pending && capacity && session.draft) {
         session.draft = reconcileApplicationCapacityDraft(session.draft, capacity, need.revizija);
+        session.draft = reconcileApplicationExecutionDraft(session.draft, capacity.executionScopes, need.revizija);
       }
       if (session.pending) session.pending.reconciled = !session.pending.inFlight;
       const result = session.pending?.result;
@@ -184,10 +185,14 @@ export default function Prijava() {
       if (textHasContact(draft.note)) { setValidation(APPLICATION_NOTE_CONTACT_MESSAGE); return; }
       const providerCapacity = data.capacity?.capacity === 'UNKNOWN' ? (draft.capacityDeclarationRevision === 0 && draft.capacityCategoryId === data.capacity.categoryId && draft.capacityNeedRevision === data.need.revizija ? draft.providerCapacity : undefined) : data.capacity?.capacity;
       if (!data.capacity || (providerCapacity !== 'PRIVATE' && providerCapacity !== 'BUSINESS')) { setValidation('Izaberite u kom svojstvu pružate ovu uslugu.'); return; }
+      const scopes=data.capacity.executionScopes;
+      const mixed=data.need.detalji?.geografija?.acceptsRemote===true || scopes!==undefined;
+      const executionScope=draft.executionNeedRevision===data.need.revizija?draft.executionScope:undefined;
+      if(mixed&&(!executionScope||!scopes?.includes(executionScope))){setValidation('Proverite način izvršenja zadatka.');return;}
       const command: PodnesiPrijavuKomanda = Object.freeze({ clientRequestId: noviZahtevId('prijava'), potrebaId: data.need.id, potrebaRevizija: data.need.revizija,
         radnikProfilId: data.profile.id, pokrivenaMesta: Number(draft.people), cenaRsd: Number(draft.price),
         // New applications never invent a second term; old saved commands keep their exact original fields.
-        predlozeniPocetak: null, predlozeniKraj: null, napomena: draft.note.trim() || null, providerCapacity, providerCapacityRevision: data.capacity.revision });
+        predlozeniPocetak: null, predlozeniKraj: null, napomena: draft.note.trim() || null, providerCapacity, providerCapacityRevision: data.capacity.revision, ...(mixed?{executionScope}: {}) });
       // PKG-006: the identity is durable before any I/O. Without it nothing is sent, and the
       // composer stays editable for a plain retry (no request ever left this device).
       session.journaling = true;
@@ -285,11 +290,12 @@ export default function Prijava() {
   const currentOpp = pending?.opportunity ?? data.opportunity;
   return <ApplicationComposerPresentation applicationPriceBasis={pending?.applicationPriceBasis} need={currentNeed} opportunity={currentOpp}
     askProviderCapacity={data.capacity?.capacity === 'UNKNOWN'}
+    executionScopes={data.capacity?.executionScopes ?? (currentNeed.detalji?.geografija?.acceptsRemote===true?[]:undefined)}
     draft={session.draft} change={draft => { if (current() && !editor.busy && !session.pending && !session.resetting && !session.journaling && !session.journalRecovery && !session.reading) {
       const previous = session.draft;
       const explicitChoice = data.capacity?.capacity === 'UNKNOWN' && data.capacity.revision === 0 && (draft.providerCapacity === 'PRIVATE' || draft.providerCapacity === 'BUSINESS') && (draft.providerCapacity !== previous?.providerCapacity || previous?.capacityDeclarationRevision === 0);
       const normalized = data.capacity ? reconcileApplicationCapacityDraft({ ...draft, capacityDeclarationRevision: explicitChoice ? 0 : previous?.capacityDeclarationRevision }, data.capacity, data.need.revizija) : draft;
-      session.draft = withTaskPrice(normalized, data.need);
+      session.draft = withTaskPrice(reconcileApplicationExecutionDraft(normalized,data.capacity?.executionScopes,data.need.revizija), data.need);
       if (draftScope) applicationComposerDraftMemory.remember(draftScope, session.draft);
       setValidation(null); render(v => v + 1);
     } }}
