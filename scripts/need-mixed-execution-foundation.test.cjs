@@ -271,3 +271,104 @@ test('mixed SQL candidates fail before any DDL when executed without qualificati
     }
   } finally { await db.close(); }
 });
+
+test('signed mixed binder writes one exact revision snapshot only after both modes of the same service are reviewed',async t=>{
+  const db=new PGlite();
+  const crypto=require('node:crypto');
+  const migration=readFileSync(join(__dirname,'../supabase/migrations/20261019104604_service_handoff_signed_matching.sql'),'utf8');
+  const modeMigration=readFileSync(join(__dirname,'../supabase/migrations/20261019104047_taxonomy_parent_navigation_and_mode_admission.sql'),'utf8');
+  const signature='public.rpc_taxonomy_bind_reviewed_need_service(uuid,uuid,uuid,uuid,integer)';
+  const def=migration.match(/CREATE OR REPLACE FUNCTION public\.rpc_taxonomy_bind_reviewed_need_service\([\s\S]*?\$function\$;/)[0]
+    .replace('BEGIN\n IF coalesce(auth.jwt()', 'BEGIN\n PERFORM private.closure_assert_open(p_owner_account_id);\n IF coalesce(auth.jwt()');
+  const body=def.split('AS $function$')[1].split('$function$')[0];
+  assert.equal(crypto.createHash('md5').update(body).digest('hex'),'fa0873f285473eb513bdae1302157569');
+  const need=id(1),owner=id(2),cat=id(10),otherCat=id(11),review=id(3),request=id(4);
+  const geography={mode:'STATIONARY',start:{city:'Novi Sad'},acceptsRemote:true};
+  const handoff={required:false};
+  const plan=(mode)=>({mode,service:'Lektura',action:'REUSE_EXISTING',categoryId:cat,...(mode==='REMOTE'?{handoff}:{})});
+  const item=(mode)=>({mode,service:'Lektura',categoryId:cat});
+  const both=[plan('ON_SITE'),plan('REMOTE')],items=[item('ON_SITE'),item('REMOTE')];
+  const query=async(q,args=[])=>(await db.query(q,args)).rows[0];
+  try {
+    await schema(db);
+    await db.exec(`CREATE SCHEMA auth; CREATE SCHEMA extensions;
+      CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$SELECT jsonb_build_object('role',coalesce(current_setting('fixture.jwt',true),'service_role'))$$;
+      CREATE FUNCTION private.closure_assert_open(uuid) RETURNS void LANGUAGE plpgsql AS $$BEGIN IF current_setting('fixture.closure',true)='closed' THEN RAISE EXCEPTION 'CLOSURE_BLOCKED'; END IF; END$$;
+      CREATE FUNCTION extensions.digest(text,text) RETURNS bytea LANGUAGE sql IMMUTABLE AS $$SELECT CASE WHEN $2='sha256' THEN sha256(convert_to($1,'UTF8')) END$$;
+      CREATE FUNCTION private.taxonomy_normalize_v1(text) RETURNS text LANGUAGE sql IMMUTABLE AS $$SELECT lower(btrim($1))$$;
+      CREATE FUNCTION private.taxonomy_execution_scope_v1(text) RETURNS text LANGUAGE sql IMMUTABLE AS $$SELECT CASE WHEN $1='REMOTE' THEN 'REMOTE' WHEN $1 IN ('STATIONARY','AREA_BASED','POINT_TO_POINT','MULTI_STOP') THEN 'ON_SITE' END$$;
+      ALTER TABLE public.needs ADD COLUMN requester_account_id uuid, ADD COLUMN status text DEFAULT 'DRAFT',ADD COLUMN category text;
+      ALTER TABLE private.work_taxonomy_need_snapshots ADD COLUMN catalog_version bigint,ADD COLUMN source text,ADD COLUMN original_category text;
+      CREATE TABLE private.work_taxonomy_need_bindings_v1(owner_account_id uuid,request_key uuid,source_review_id uuid,need_id uuid,need_revision integer,category_id uuid,catalog_version bigint,result jsonb,PRIMARY KEY(owner_account_id,request_key));
+      CREATE TABLE private.work_taxonomy_review_batches_v1(owner_account_id uuid,request_key uuid,source_review_id uuid,purpose text,result jsonb,plans jsonb,review_digest text,catalog_version bigint,PRIMARY KEY(owner_account_id,request_key));
+      CREATE TABLE private.ai_task_reviews(id uuid PRIMARY KEY,account_id uuid,envelope jsonb,policy_binding jsonb);
+      CREATE TABLE private.ai_task_review_commands(review_id uuid PRIMARY KEY,account_id uuid,client_request_id uuid,need_id uuid,need_revision integer,state text);
+      CREATE TABLE public.need_requirement_details(need_id uuid PRIMARY KEY,handoff jsonb);`);
+    await db.exec(modeMigration.match(/CREATE FUNCTION private\.taxonomy_handoff_valid_v1\([\s\S]*?\$function\$;/)[0]);
+    await db.exec(def);
+    await db.exec('REVOKE ALL ON FUNCTION '+signature+' FROM PUBLIC,anon,authenticated,service_role; GRANT EXECUTE ON FUNCTION '+signature+' TO service_role');
+    await db.exec(sql);
+    const binding=candidateBody('binding');
+    await assert.rejects(db.exec(candidateSource('binding')),/NEED_MIXED_EXECUTION_SOURCE_ONLY/); await db.exec('ROLLBACK');
+    await db.query('INSERT INTO private.work_taxonomy_categories VALUES($1,\'ESTABLISHED\'),($2,\'ESTABLISHED\')',[cat,otherCat]);
+    await db.query("INSERT INTO private.work_taxonomy_category_modes VALUES($1,'ON_SITE'),($1,'REMOTE'),($2,'REMOTE')",[cat,otherCat]);
+    async function reset({plans=both,receipt=items,geo=geography,visibleGeo=geo,visibleHandoff=handoff,savedRemote=true,savedMode='STATIONARY',savedHandoff=handoff,canAccept=true,cmdState='ACCEPTED',digestTamper=false}={}) {
+      await db.exec('DELETE FROM private.work_taxonomy_need_bindings_v1; DELETE FROM private.work_taxonomy_need_snapshots; DELETE FROM private.work_taxonomy_review_batches_v1; DELETE FROM private.ai_task_reviews; DELETE FROM private.ai_task_review_commands; DELETE FROM public.need_requirement_details; DELETE FROM public.needs;');
+      await db.query('INSERT INTO public.needs(id,execution_location_mode,requester_account_id,category,accepts_remote) VALUES($1,$2,$3,\'Lektura\',$4)',[need,savedMode,owner,savedRemote]);
+      if(savedHandoff!==null)await db.query('INSERT INTO public.need_requirement_details VALUES($1,$2)',[need,JSON.stringify(savedHandoff)]);
+      const envelope={canAccept,classificationState:'READY',classificationCandidates:plans,location:{geography:geo},publicProjection:[{key:'need.task_geography',status:'CONFIRMED',value:visibleGeo},...(visibleHandoff===null?[]:[{key:'need.handoff',status:'CONFIRMED',value:visibleHandoff}])]};
+      const policy={version:1};
+      const digest=(await query("SELECT encode(extensions.digest(jsonb_build_object('envelope',$1::jsonb,'policy',$2::jsonb)::text,'sha256'),'hex') AS d",[JSON.stringify(envelope),JSON.stringify(policy)])).d;
+      await db.query('INSERT INTO private.ai_task_reviews VALUES($1,$2,$3,$4)',[review,owner,JSON.stringify({...envelope,displayedContentDigest:digest}),JSON.stringify(policy)]);
+      await db.query('INSERT INTO private.work_taxonomy_review_batches_v1 VALUES($1,$2,$3,\'NEED_SERVICE\',$4,$5,$6,1)',[owner,request,review,JSON.stringify({status:'COMMITTED',requiresBinding:true,capabilityAuthority:'NONE',notificationAuthority:'NONE',items:receipt}),JSON.stringify(plans),digest]);
+      await db.query('INSERT INTO private.ai_task_review_commands VALUES($1,$2,$3,$4,1,$5)',[review,owner,request,need,cmdState]);
+      if(digestTamper)await db.query("UPDATE private.ai_task_reviews SET envelope=jsonb_set(envelope,'{location,geography,start,city}','\"Beograd\"') WHERE id=$1",[review]);
+    }
+    const bind=(who=owner,rev=1)=>query('SELECT '+signature.split('(')[0]+'($1,$2,$3,$4,$5) AS result',[who,request,review,need,rev]);
+    const unbound=async()=>{
+      assert.equal((await query('SELECT count(*)::integer n FROM private.work_taxonomy_need_snapshots')).n,0);
+      assert.equal((await query('SELECT category_id FROM public.needs')).category_id,null);
+      assert.equal((await query('SELECT count(*)::integer n FROM private.work_taxonomy_need_bindings_v1')).n,0);
+    };
+    await reset(); await assert.rejects(bind(),/NEED_BINDER_ADMISSION_NOT_COMMITTED/); await unbound();
+    await db.exec(binding);
+    await t.test('both reviewed modes bind the same category and one signed revision, with stable replay',async()=>{
+      for(const [plans,receipt] of [[both,items],[[...both].reverse(),[...items].reverse()]]) {
+        await reset({plans,receipt}); const result=await bind(); assert.equal(result.result.status,'BOUND_NEED_REVISION');
+        assert.deepEqual((await query('SELECT execution_scopes FROM private.work_taxonomy_need_snapshots')).execution_scopes,['ON_SITE','REMOTE']);
+        assert.equal((await query('SELECT category_id FROM public.needs')).category_id,cat);
+        assert.deepEqual(await bind(),result); assert.equal((await query('SELECT count(*)::integer n FROM private.work_taxonomy_need_snapshots')).n,1);
+      }
+    });
+    await t.test('rejects partial, mismatched, unsigned or stale mixed receipts atomically',async()=>{
+      for(const [options,error] of [
+        [{plans:[both[0]],receipt:[items[0]]},/SERVICE_OR_MODE_STALE/],
+        [{plans:[both[0],both[0]],receipt:[items[0],items[0]]},/CATEGORY_RECEIPT_INVALID/],
+        [{receipt:[items[0],{...items[1],categoryId:otherCat}]},/CATEGORY_RECEIPT_INVALID/],
+        [{geo:{mode:'STATIONARY',start:{city:'Novi Sad'}}},/SCOPE_REVIEW_REQUIRED/],
+        [{visibleGeo:{...geography,acceptsRemote:false}},/SCOPE_REVIEW_REQUIRED/],
+        [{savedRemote:false},/SCOPE_REVIEW_REQUIRED/],
+        [{savedHandoff:{required:true,shippingCountries:['RS']}},/HANDOFF_STALE/],
+        [{visibleHandoff:{required:true,shippingCountries:['RS']}},/HANDOFF_STALE/],
+        [{canAccept:false},/REVIEW_NOT_BOUND/],
+        [{cmdState:'DRAFT'},/SAVE_REQUIRED/],
+        [{digestTamper:true},/REVIEW_DIGEST_INVALID/],
+      ]) { await reset(options); await assert.rejects(bind(),error); await unbound(); }
+      await reset(); await db.query('UPDATE public.needs SET revision=2 WHERE id=$1',[need]);
+      await assert.rejects(bind(),/CURRENT_REVISION_REQUIRED/); await unbound();
+      await reset(); await db.query("DELETE FROM private.work_taxonomy_category_modes WHERE category_id=$1 AND execution_scope='REMOTE'",[cat]);
+      await assert.rejects(bind(),/CATEGORY_RETIRED/); await unbound();
+      await db.query("INSERT INTO private.work_taxonomy_category_modes VALUES($1,'REMOTE')",[cat]);
+      await reset(); await db.exec("SET fixture.jwt='authenticated'"); await assert.rejects(bind(),/SERVICE_ROLE_REQUIRED/); await unbound();
+      await db.exec("SET fixture.jwt='service_role'; SET fixture.closure='closed'"); await assert.rejects(bind(),/CLOSURE_BLOCKED/); await unbound();
+      await db.exec("SET fixture.closure='open'");
+    });
+    await t.test('legacy physical and remote single-mode signed receipts still bind without a new scope field',async()=>{
+      for(const mode of ['ON_SITE','REMOTE']) {
+        await reset({plans:[plan(mode)],receipt:[item(mode)],geo:mode==='REMOTE'?{mode:'REMOTE'}:{mode:'STATIONARY',start:{city:'Novi Sad'}},savedMode:mode==='REMOTE'?'REMOTE':'STATIONARY',savedRemote:false,savedHandoff:mode==='REMOTE'?handoff:null,visibleHandoff:mode==='REMOTE'?handoff:null});
+        assert.equal((await bind()).result.status,'BOUND_NEED_REVISION');
+        assert.equal((await query('SELECT execution_scopes FROM private.work_taxonomy_need_snapshots')).execution_scopes,null);
+      }
+    });
+  } finally {await db.close();}
+});
