@@ -20,7 +20,7 @@ export function ApplicationServiceOffer({ input, openProfile, receiptOnly = fals
   const [uncertain, setUncertain] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [alreadyPresent, setAlreadyPresent] = useState(false);
-  const [needsProfile, setNeedsProfile] = useState(false);
+  const [needsProfile, setNeedsProfile] = useState<{ owner: typeof owner; code: string } | null>(null);
   const [, renderDismiss] = useState(0);
   const dismissed = owner.dismissed;
   const mounted = useRef(false);
@@ -75,15 +75,16 @@ export function ApplicationServiceOffer({ input, openProfile, receiptOnly = fals
       }
       if (!current(generation)) return;
       if (result.ok) {
-        setValue(result.podatak); setAlreadyPresent(false); setNeedsProfile(false); setUncertain(false);
+        setValue(result.podatak); setAlreadyPresent(false); setNeedsProfile(null); setUncertain(false);
       }
       else if (result.kod === 'APPLICATION_SERVICE_ALREADY_PRESENT') {
-        setValue(null); setAlreadyPresent(true); setNeedsProfile(false); setUncertain(false);
+        setValue(null); setAlreadyPresent(true); setNeedsProfile(null); setUncertain(false);
       } else {
         setError(result.poruka); setAlreadyPresent(false); setUncertain(true);
         setNeedsProfile(['APPLICATION_SERVICE_PROFILE_DRAFT_OPEN', 'APPLICATION_SERVICE_DRAFT_CHANGED',
           'APPLICATION_SERVICE_PROFILE_REVIEW_REQUIRED', 'APPLICATION_SERVICE_AREA_REQUIRED',
-          'APPLICATION_SERVICE_LIMIT', 'APPLICATION_SERVICE_TASK_CHANGED', 'WORKER_PROFILE_RESTRICTED'].includes(result.kod));
+          'APPLICATION_SERVICE_LIMIT', 'APPLICATION_SERVICE_TASK_CHANGED', 'WORKER_PROFILE_RESTRICTED'].includes(result.kod)
+          ? { owner, code: result.kod } : null);
       }
     } catch {
       if (current(generation)) { setError('Trenutno ne možemo da potvrdimo dodavanje. Pokušajte ponovo.'); setUncertain(true); }
@@ -115,14 +116,18 @@ export function ApplicationServiceOffer({ input, openProfile, receiptOnly = fals
   const confirmed = !uncertain && (alreadyPresent || prepared?.state === 'CONFIRMED');
   const saved = prepared?.state === 'SAVED';
   const changed = !uncertain && prepared?.state === 'CHANGED';
-  const profileHelp = needsProfile || changed;
-  if (receiptOnly && (dismissed || confirmed || (!owner.explicitAddition && (uncertain || (value?.state !== 'NONE' && !(preparedModes && value?.state==='READY')))))) return null;
+  const profileHelp = needsProfile?.owner === owner || changed;
+  // An owned application with missing/stale service facts is an explicit server
+  // decision, not an uncertain write. Offer the existing JA MOGU path without
+  // making a profile write or exposing generic passive transport failures.
+  const profileOfferNeedsReview = needsProfile?.owner === owner && needsProfile.code === 'APPLICATION_SERVICE_PROFILE_REVIEW_REQUIRED';
+  if (receiptOnly && (dismissed || confirmed || (!owner.explicitAddition && !profileOfferNeedsReview && (uncertain || (value?.state !== 'NONE' && !(preparedModes && value?.state==='READY')))))) return null;
   if (!uncertain && alreadyPresent && !owner.explicitAddition) return null;
   return <Section>
     <View style={styles.body} testID="application-service-offer">
       <T variant="bodyStrong" accessibilityLiveRegion="polite">{confirmed
         ? alreadyPresent ? 'Ova usluga je već u Vašem profilu.' : 'Dodato u radni profil.'
-        : saved && !uncertain ? 'Dodavanje je u toku.' : offer ? 'Želite li da dobijate obaveštenja za '+offer.service+'?' : 'Dodajte ovu vrstu zadatka u radni profil.'}</T>
+        : saved && !uncertain ? 'Dodavanje je u toku.' : profileOfferNeedsReview ? 'Želite li da dobijate obaveštenja za slične zadatke?' : offer ? 'Želite li da dobijate obaveštenja za '+offer.service+'?' : 'Dodajte ovu vrstu zadatka u radni profil.'}</T>
       {offer && !confirmed && !profileHelp ? <>
         <T variant="body">Kako pružate ovu uslugu?</T>
         {options?.length===1 ? <T variant="meta">{options[0]==='REMOTE'?'Na daljinu':'Na lokaciji'}</T>
@@ -135,7 +140,7 @@ export function ApplicationServiceOffer({ input, openProfile, receiptOnly = fals
       {!confirmed && !profileHelp ? <V2Action compact loading={busy} error={error} disabled={!!options&&!selected&&!uncertain}
         label={error ? 'Pokušajte ponovo' : saved ? 'Osvežite' : receiptOnly ? 'Dodajte uslugu u radni profil' : 'Dodajte'}
         onPress={() => void act(!uncertain && !saved)} /> : null}
-      {profileHelp ? <V2Action compact kind="quiet" label="Otvorite radni profil" error={error ?? 'Profil je u međuvremenu izmenjen.'} onPress={() => {
+      {profileHelp ? <V2Action compact kind="quiet" label="Otvorite radni profil" error={profileOfferNeedsReview ? 'Potvrdite podatke o ovoj usluzi u radnom profilu.' : error ?? 'Profil je u međuvremenu izmenjen.'} onPress={() => {
         if (current(owner.generation) && !owner.busy) openProfile();
       }} disabled={busy} /> : null}
       {receiptOnly && !confirmed && !busy ? <V2Action compact kind="quiet" label="Ne sada" onPress={() => { if (current(owner.generation) && !owner.busy) { owner.dismissed = true; renderDismiss(v => v + 1); onDismiss?.(); } }} /> : null}
