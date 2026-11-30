@@ -21,7 +21,7 @@ export function withSinglePassTaxonomySchema(schema) {
   } }, required: [...(schema.required ?? []), 'taxonomyDecisions'] };
 }
 
-export function singlePassTaxonomyInstruction(catalog, purpose) {
+export function singlePassTaxonomyInstruction(catalog, purpose, mixedExecution = false) {
   const rules = 'CLASSIFICATION in this response: private taxonomyDecisions only, never assistantMessage/title/description/bio. Server resolves catalog IDs at turn completion; that is not Publish/Save or proof of either write. '
     + 'SEMANTIC MATCHING: first understand the actual requested or explicitly offered work from the current USER message, owned history and confirmed facts. Then compare meanings across the WHOLE catalog, not merely words. Ask yourself: would someone who offers the existing service actually have the competency required by this work, and vice versa? REUSE/EXTEND_MODE only for the same competency, including genuine synonyms. A LEAF marker means no children yet, not that its meaning is sufficiently specific. If a related entry is a wider family and a distinction changes who can perform the work, select its deepest suitable parent and CREATE_CHILD with the concrete reusable service. If no suitable family exists, CREATE_NEW_BRANCH. Never silently drop a specific subject, language, material technique, equipment type or other distinction when it changes the required competency. Translation and proofreading are different competencies. Do not create children for size, location, dates, prices, customer purpose, delivery details or skill level alone unless they truly change the competency. Examples: painting a bedroom and living room reuse Krečenje i moleraj; painting a car is different. Teaching English and teaching French are separate competencies under Časovi stranih jezika; a tutor of one cannot be assumed to teach the other. Fixing a washer is not fixing any appliance; servicing a washing machine can reuse the same washer-repair service. Examples illustrate the decision, not an exhaustive service list. Never assume a broader competence than the USER stated. Avoid duplicate branches and unnecessary levels. decision.service exactly matches effective need.category/offered skill after this reply’s corrections. Branch labels describe reusable services, without personal/contact/address/price/date data. '
     + 'REUSE_EXISTING: real leaf categoryId with requested mode. EXTEND_MODE: same leaf ID, missing requested mode. Both: parentId="", proposedPath=[]. CREATE_CHILD: deepest suitable real parentId, categoryId="", proposedPath = only the NEW labels below that parent, ending in service, never the parent or its ancestors (parent „Potrčko“ → ["Statiranje"], not ["Potrčko","Statiranje"]; 3–120 characters each). CREATE_NEW_BRANCH: empty IDs, complete new path ending in service. Never invent UUIDs. '
@@ -31,9 +31,10 @@ export function singlePassTaxonomyInstruction(catalog, purpose) {
       + 'Keep independent competencies separate in serviceChanges, serviceModeChangesJson and taxonomyDecisions: a user offering English and French explicitly offers two services, not one umbrella. Combine only true equivalents, never adjacent specialties or independent offers. Existing saved identity is authoritative for unchanged scope, not a reason to retain a known broad mistake when the CURRENT USER explicitly clarifies it. In a scope correction use REPLACE of the exact old label plus ADD for each additional explicitly offered distinct competency, all with verbatim current USER evidence, and keep unrelated services. For a mixed correction use the existing WORKER_EDIT_SERVICE intent; do not emit conflicting edits or directly write patch.skills. Do not infer omitted modes or use an old quote to expand consent. If an umbrella is genuinely unclear, ask one natural question about the work and do not claim it is classified. Do not ask for known facts or technical catalog names. Preserve explicit exclusions. '
     : 'Classify one effective service using typed task_geography, not city alone. The effective need.category must name the specific work, not its family; include the competency-changing detail in that label and taxonomyDecisions. Handoff/location/time/price stay in facts, not taxonomy metadata. Unknown mode: ask about execution and return no decision. '
       + 'An existing category is context, not a ban on a user correction. Understand the latest message and owned history in either Serbian script. Return a decision for changed work/scope/execution/handoff in this same response, without asking the person for a catalog name. When service and mode are known, return one decision per turn for server binding, unless the runtime explicitly permits empty taxonomyDecisions for unchanged exact catalog identity. Otherwise repeat the same valid ID or path; do not reclassify unchanged work. If the previously chosen family was too broad, preserve the known concrete work and correct its classification using the supplied evidence contract. Never switch to a different branch merely to fill this array. ';
-  if (!catalog?.verifiedComplete) return rules + scope
+  const effectiveScope = purpose === 'NEED_SERVICE' && mixedExecution ? scope.replace('return one decision per turn for server binding', 'return one decision per allowed execution mode for server binding') + ' For explicitly interchangeable online or physical work, acceptsRemote=true requires ON_SITE and REMOTE for the same service and exactly the same category ID or new path. Never classify different services as one mixed task. Mandatory physical work stays ON_SITE.' : scope;
+  if (!catalog?.verifiedComplete) return rules + effectiveScope
     + 'Catalog unavailable: taxonomyDecisions=[]; keep useful facts, do not assume missing categories or promise classification readiness.';
-  return rules + scope + `Complete server catalog, version ${catalog.catalogVersion}. Indented tree nodes: [categoryId LEAF MODES] label ~ aliases. Indentation defines the hierarchy. Use only these existing IDs:\n`
+  return rules + effectiveScope + `Complete server catalog, version ${catalog.catalogVersion}. Indented tree nodes: [categoryId LEAF MODES] label ~ aliases. Indentation defines the hierarchy. Use only these existing IDs:\n`
     + formatFullCatalogHierarchy(catalog);
 }
 
@@ -62,6 +63,22 @@ export function takeSinglePassTaxonomy(value) {
 // Already validated model output only; no provider, retry, new authority or
 // partial truncation. Leave room for jsonb overhead under the existing 18KB
 // capture contract. Oversize metadata must not discard useful dialogue facts.
+/** Two alternatives for one task, never two distinct competencies. */
+export function needMixedPlanIdentity(proposals) {
+  if (!Array.isArray(proposals) || proposals.length !== 2) return false;
+  const [a,b]=proposals;
+  if (!a || !b || typeof a.service !== 'string' || a.service !== b.service
+    || !['ON_SITE','REMOTE'].includes(a.mode) || !['ON_SITE','REMOTE'].includes(b.mode) || a.mode===b.mode) return false;
+  const remote = a.mode==='REMOTE'?a:b;
+  const onsite = a.mode==='ON_SITE'?a:b;
+  if (!remote.handoff || Object.hasOwn(onsite,'handoff')) return false;
+  if (['REUSE_EXISTING','EXTEND_MODE'].includes(a.action) && ['REUSE_EXISTING','EXTEND_MODE'].includes(b.action))
+    return typeof a.categoryId==='string' && a.categoryId.length===36 && a.categoryId.toLowerCase()===String(b.categoryId).toLowerCase();
+  return ['CREATE_CHILD','CREATE_NEW_BRANCH'].includes(a.action) && a.action===b.action &&
+    a.parentId===b.parentId && Array.isArray(a.proposedPath) && a.proposedPath.length>0 &&
+    JSON.stringify(a.proposedPath)===JSON.stringify(b.proposedPath);
+}
+
 export function singlePassCapturePlan(built, catalog) {
   if (!Number.isSafeInteger(built?.catalogVersion) || built.catalogVersion < 1
       || !Array.isArray(built.proposals) || built.proposals.length < 1 || built.proposals.length > 24
@@ -134,11 +151,13 @@ export function needClassificationReminder(category, mode, catalog, allowReuse =
   if (typeof category !== 'string' || category.trim().length < 3) return '';
   const label = humanServiceLabel(category);
   if (!label) return 'Sačuvana need.category je tehnički identifikator, ne naziv usluge. U ovom odgovoru predložite need.category kao prirodan naziv posla iz opisa (nikada ID ili šifru).' + (catalog?.verifiedComplete ? ' Za nju vratite taxonomyDecisions.' : ' Katalog je nedostupan; taxonomyDecisions=[].');
-  if (!catalog?.verifiedComplete || (mode !== 'ON_SITE' && mode !== 'REMOTE')) return '';
+  if (!catalog?.verifiedComplete || !['ON_SITE','REMOTE','BOTH'].includes(mode)) return '';
+  const modes = mode === 'BOTH' ? ['ON_SITE','REMOTE'] : [mode];
   const { leaf } = needCatalogIdentity(catalog, label);
-  if (allowReuse && leaf?.modes?.includes(mode))
+  if (allowReuse && modes.every(m => leaf?.modes?.includes(m)))
     return `Usluga ovog zadatka je „${label}“ (${mode}) sa jednoznačnim poklapanjem u katalogu. Ako se usluga, obim, način rada i predaja ne menjaju, vratite taxonomyDecisions=[]; server će ponovo proveriti poklapanje. Ako se menjaju, vratite novu odluku.`;
-  return `Usluga ovog zadatka je „${label}“ (${mode}). taxonomyDecisions u ovom odgovoru mora da sadrži tačno jednu odluku za nju; ako se ništa nije promenilo, ponovite istu odluku.`;
+  return mode === 'BOTH' ? `Usluga ovog zadatka je „${label}“. Vratite dve odluke, ON_SITE i REMOTE, za isti ID ili putanju. Ako se ništa nije promenilo, ponovite istu odluku za oba načina.`
+    : `Usluga ovog zadatka je „${label}“ (${mode}). taxonomyDecisions u ovom odgovoru mora da sadrži tačno jednu odluku za nju; ako se ništa nije promenilo, ponovite istu odluku.`;
 }
 
 const PREMATURE_READINESS_OR_SAVE_RE = /sve je spremno|spremno za|vaš profil je sačuvan|profil je sačuvan|profil je aktiviran|zadatak je objavljen|želite li da objavite|odgovarajuću kategoriju|opis ostaje u nacrtu|^proverite sledeći korak\.$/iu;

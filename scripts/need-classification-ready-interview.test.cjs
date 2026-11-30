@@ -58,7 +58,7 @@ function needHarness(text, providerOutput, options = {}) {
   const env = { SUPABASE_URL: 'https://leqcwgzvjsxugfgzdmth.supabase.co', SUPABASE_ANON_KEY: 'public-fixture',
     SUPABASE_SERVICE_ROLE_KEY: 'server-fixture', GEMINI_API_KEY: 'provider-fixture', GEMINI_MODEL: 'gemini-3.8-flash',
     AI_PROVIDER: 'gemini', USKOCI_GEMINI_PAID_TEST_ENABLED: 'true', USKOCI_TAXONOMY_DUAL_GEMINI: 'true',
-    USKOCI_TAXONOMY_ROLLOUT_SCOPE: 'DEV', USKOCI_TAXONOMY_ALLOWED_PROJECT_REF: 'leqcwgzvjsxugfgzdmth' };
+    USKOCI_TAXONOMY_ROLLOUT_SCOPE: 'DEV', USKOCI_TAXONOMY_ALLOWED_PROJECT_REF: 'leqcwgzvjsxugfgzdmth', USKOCI_NEED_MIXED_EXECUTION_ENABLED: options.mixedExecution?'true':'false' };
   const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
   const fetchMock = async (url, init = {}) => {
     const parsed = new URL(String(url)), name = parsed.pathname.split('/').at(-1);
@@ -384,4 +384,27 @@ test('client and Edge agree on what is a human service label', () => {
   assert.equal(edge.humanServiceLabel(' Izrada herbarijuma '), 'Izrada herbarijuma');
   for (const value of ['Izrada herbarijuma', '00000000-0000-4000-8000-000000000103', ''])
     assert.equal(client.serviceConfirmationQuestion(value), edge.serviceConfirmationQuestion(value));
+});
+
+test('one mixed task preserves both allowed scopes and sends one complete canonical plan in one Gemini call', async () => {
+  const text='Časovi francuskog, može onlajn ili uživo na Limanu.';
+  const service='Časovi francuskog';
+  const categoryId=id(30);
+  const existing=facts([['need.title',service],['need.category',service],['need.description','Potrebni su časovi francuskog.'],
+    ['need.people_needed',1],['need.price_mode','OFFERS'],['need.schedule_kind','FLEXIBLE'],['need.task_country_code','RS']]);
+  const geo={mode:'STATIONARY',start:{city:'Novi Sad',area:'Liman',label:'Liman'},acceptsRemote:true};
+  const proposed=[fact('need.task_geography',geo,'Liman ili onlajn',text),fact('need.handoff',{required:false},'Onlajn',text)];
+  const catalog=[{categoryId,label:service,parentId:null,isLeaf:true,aliases:[],modes:['ON_SITE','REMOTE']}];
+  const result=await needHarness(text,provider(text,{facts:proposed}),{activeFacts:existing,catalog,mixedExecution:true}).run();
+  assert.equal(result.provider.length,1);
+  assert.equal(result.writes.length,1,JSON.stringify(result.logs));
+  const write=result.writes[0];
+  assert.equal(write.name,'rpc_ai_complete_need_turn_with_first_plan_service');
+  assert.equal(write.args.p_proposals.find(p=>p.key==='need.task_geography').value.acceptsRemote,true);
+  assert.deepEqual(write.args.p_taxonomy_plan.proposals.map(p=>p.mode),['ON_SITE','REMOTE']);
+  assert.ok(write.args.p_taxonomy_plan.proposals.every(p=>p.categoryId===categoryId));
+  assert.deepEqual(write.args.p_taxonomy_plan.proposals[1].handoff,{required:false});
+  const disabled=await needHarness(text,provider(text,{facts:proposed}),{activeFacts:existing,catalog}).run();
+  assert.equal(disabled.writes[0].name,'rpc_ai_complete_need_turn_v2_service');
+  assert.ok(!disabled.writes[0].args.p_proposals.some(p=>p.key==='need.task_geography'));
 });

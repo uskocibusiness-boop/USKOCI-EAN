@@ -181,6 +181,10 @@ export function hintDraftRevision(value) {
 }
 
 export function taskTaxonomyMode(geography) {
+  if (geography && Object.hasOwn(geography,'acceptsRemote')) {
+    if (typeof geography.acceptsRemote !== 'boolean') return null;
+    if (geography.acceptsRemote) return ['STATIONARY','AREA_BASED'].includes(geography.mode) ? 'BOTH' : null;
+  }
   if (geography?.mode === 'REMOTE') return 'REMOTE';
   if (['STATIONARY', 'POINT_TO_POINT', 'MULTI_STOP', 'AREA_BASED'].includes(geography?.mode)) return 'ON_SITE';
   return null;
@@ -204,10 +208,10 @@ function stableTaxonomyValue(value) {
 
 export function taskClassificationFingerprint({ service, scopeSummary, mode, handoff }) {
   const normalizedService = normalizedClassificationIdentity(service);
-  if (!normalizedService || !['ON_SITE','REMOTE'].includes(mode)) return null;
+  if (!normalizedService || !['ON_SITE','REMOTE','BOTH'].includes(mode)) return null;
   const normalizedScope = typeof scopeSummary === 'string'
     ? scopeSummary.normalize('NFKC').trim().replace(/\s+/gu,' ').toLocaleLowerCase('sr') : '';
-  const normalizedHandoff = mode === 'REMOTE' ? (decodeServiceHandoff(handoff) ?? null) : null;
+  const normalizedHandoff = mode === 'REMOTE' || mode === 'BOTH' ? (decodeServiceHandoff(handoff) ?? null) : null;
   return JSON.stringify(stableTaxonomyValue({ service: normalizedService, scope: normalizedScope, mode, handoff: normalizedHandoff }));
 }
 
@@ -638,6 +642,7 @@ export async function buildFullTreeTaxonomyProposals({
       );
       const decision = decisions.length === 1 ? normalizeTaxonomyDecision(decisions[0], catalog) : null;
       const newPath = checkedNewPath(decision, item.service);
+      const reusable = semanticReuseHint(decision, item.service, item.mode, catalog);
       if (validClarification(decision)) {
         const clarification = {
           conversationId: conversationId ?? null,
@@ -650,8 +655,7 @@ export async function buildFullTreeTaxonomyProposals({
           createdAt: new Date().toISOString(),
         };
         clarifications.push(clarification);
-      } else if (semanticReuseHint(decision, item.service, item.mode, catalog)) {
-        const reusable = semanticReuseHint(decision, item.service, item.mode, catalog);
+      } else if (reusable) {
         // Preserve the semantic ID for the owned SQL turn resolver.
         proposals.push({
           service: item.service, mode: item.mode, action: reusable.action,

@@ -31,7 +31,7 @@ import { interviewVoiceInstruction } from '../_shared/interviewVoiceInstruction.
 import { needConversationInstruction } from '../_shared/needConversationInstruction.mjs';
 import { AI_TEST_LIMITS, reserveAiTestBudget } from '../_shared/aiTestBudget.ts';
 import { GeminiCreditsUnavailableError, GeminiSafetyBlockedError, geminiRequestBody, decodeGeminiUsage, streamGeminiTask, type GeminiUsage } from '../_shared/geminiTaskStream.ts';
-import { singlePassTaxonomyInstruction, withSinglePassTaxonomySchema, takeSinglePassTaxonomy, singlePassCapturePlan, singlePassCompletion, withUnresolvedSinglePassReply, humanServiceLabel, needClassificationReminder, needCatalogIdentity } from '../_shared/singlePassTaxonomy.mjs';
+import { singlePassTaxonomyInstruction, withSinglePassTaxonomySchema, takeSinglePassTaxonomy, singlePassCapturePlan, singlePassCompletion, withUnresolvedSinglePassReply, humanServiceLabel, needClassificationReminder, needCatalogIdentity, needMixedPlanIdentity } from '../_shared/singlePassTaxonomy.mjs';
 import { completeFirstPlan } from '../_shared/completeFirstPlan.ts';
 import { preparedAiInputEnabled, readPreparedInput, readPreparedInputByIdentity, preparedRecoveryStatus, prepareAiInput, dispatchPreparedInput, type PreparedInput } from '../_shared/preparedAiInput.ts';
 import { serviceExecutionInstruction } from '../_shared/serviceExecutionInstruction.mjs';
@@ -460,7 +460,10 @@ function legacyProviderSchema() {
   };
 }
 
-function v2ProviderSchema(maxProposals = 12) {
+// A description is part of the exact frozen provider schema, so recovery never
+// reinterprets an old in-flight request after a deployment or flag change.
+const MIXED_GEOGRAPHY_SCHEMA_DESCRIPTION = 'NEED_EXECUTION_ALTERNATIVES_V1: explicit acceptsRemote boolean on STATIONARY or AREA_BASED; one service, two alternatives.';
+function v2ProviderSchema(maxProposals = 12, mixedExecution = false) {
   return withConversationIntentSchema({
     type: 'OBJECT',
     additionalProperties: false,
@@ -484,7 +487,7 @@ function v2ProviderSchema(maxProposals = 12) {
             // JSON encoded as a string keeps Gemini/OpenAI structured-output
             // contracts provider-neutral. Edge parses it back to real JSON and
             // PostgreSQL remains the final type/range/enum authority.
-            valueJson: { type: 'STRING' },
+            valueJson: { type: 'STRING', ...(mixedExecution ? { description: MIXED_GEOGRAPHY_SCHEMA_DESCRIPTION } : {}) },
             displayValue: { type: 'STRING' },
             confidence: { type: 'NUMBER', minimum: 0, maximum: 1 },
             evidence: { type: 'STRING' },
@@ -537,7 +540,7 @@ function legacyInstruction(activeFacts: any[], timeContext: ServerTimeContext) {
   ].join(' ');
 }
 
-function v2Instruction(activeFacts: any[], timeContext: ServerTimeContext, finishPresentation = false, includeRuntime = true) {
+function v2Instruction(activeFacts: any[], timeContext: ServerTimeContext, finishPresentation = false, includeRuntime = true, mixedExecution = false) {
   // Only model-relevant type/requirement information; mobile labels and repeated
   // property names are not part of the conversation instruction.
   const registry = INTERVIEW_NEED_FACT_V2_KEYS.map(key => {
@@ -558,7 +561,8 @@ function v2Instruction(activeFacts: any[], timeContext: ServerTimeContext, finis
     'dialogue.priceUnit reports stated unit: WHOLE_JOB / PER_HOUR / PER_TEAM_HOUR / PER_DAY, otherwise UNSPECIFIED; do not substitute a calculated total. An amount-only correction ("Promeni na 1.500", "Промени на 1.500") keeps the known currency, price basis, people and times. Propose only the new amount; if the current question makes its target unclear, ask one short clarification.',
     'need.schedule_kind: FIXED_WINDOW=known start date/time, ends_at only if stated and later; TODAY_FLEXIBLE/TOMORROW_FLEXIBLE=no fixed hour; WEEK_FLEXIBLE=this calendar week; REMOTE_ANYTIME=truly unrestricted remote time (samo kada korisnik izričito naglasi da nema nikakvog termina ili roka); FLEXIBLE=flexible choice with zero, one or two bounds, including timing to be agreed later. Korisnikovo vremensko određenje tumačite prirodno i semantički: kada navede krajnji rok uz želju da se počne odmah ili što pre, termin je FLEXIBLE sa početkom od danas (starts_at) do navedenog roka (ends_at), bez postavljanja suvišnih pitanja. REMOTE je isključivo način rada na daljinu u geografiji (need.task_geography mode=REMOTE), a termin za rad na daljinu se procenjuje nezavisno: online sastanak ili čas u zakazano vreme je FIXED_WINDOW, remote posao sa rokom je FLEXIBLE, a ne automatski bezvremenski. Store starts_at/ends_at; whole dates use first local midnight to exclusive midnight after last date, with each bound’s DST offset. Next week uses server nextCalendarWeek. Preserve explicitly open or unspecified bounds; ask for a missing boundary only when the person actually requires a bounded interval. Never invent a start from a deadline or an end from an earliest start.',
     'dialogue.schedulePattern: FLEXIBLE_RANGE=only a genuinely bounded choice, even while clarifying; SINGLE=one continuous time or today/tomorrow/this week; REPEATED=separate days/shifts; UNSPECIFIED=open-ended or entirely flexible timing, or no scheduling intent. Do not claim unsupported repeated schedules saved.',
-    'need.task_geography: only mode/start/end/waypoints/serviceArea; points only label/city/area. Modes STATIONARY, POINT_TO_POINT, MULTI_STOP, AREA_BASED (needs start/serviceArea), REMOTE (no work points). Each physical point needs city + street/neighborhood/landmark, not a house number. CRITICAL GEOCODING RULE: Always write city, area, and label in clean NOMINATIVE Serbian suitable for map search (e.g. if user says "na Limanu kod pošte, dostava do Promenade", write start: {"city":"Novi Sad","area":"Liman","label":"Pošta, Liman"} and end: {"city":"Novi Sad","area":"Liman","label":"Promenada"}—never conversational locative/genitive phrases like "na Limanu kod pošte" or "do Promenade"). LANDMARK & POI RETENTION: Whenever user mentions any facility, institution, building, landmark or POI (e.g. pošta, dom zdravlja, MUP, stanica, apoteka, škola, bolnica, tržni centar, banka, opština, sud, market, park, crkva, stadion, aerodrom, salaš) or a street name, NEVER drop it or collapse label to just the city! ALWAYS preserve the landmark or street in label (e.g. "Pošta", "Glavna pošta", "Pošta, Dorćol", "Pošta, Savska", "Pošta, Takovska") and propose need.exact_address with the landmark and city (e.g. "Pošta, Beograd" or "Glavna pošta, Takovska, Beograd"). ONLY when user mentions strictly NOTHING more specific than a bare city name (e.g. "u Beogradu", "u Novom Sadu") should label and city be the city name. TRANSPORT / MOVING / DRIVING (voženo, prevoz, selidba, prevoz stvari/nameštaja, vožnja A->B): Always set mode="POINT_TO_POINT". Capture BOTH start (polazište/odakle) and end (odredište/dokle) immediately. If both are in the same city (e.g. "sa Dorćola na Zvezdaru"), set start.city and end.city to that city ("Beograd"), start.area/label to the origin, and end.area/label to the destination. Always propose need.task_country_code="RS" for Serbian tasks. If user provides the job, route, time and budget/offers in one message, capture ALL facts and transition to dialogue.next=REVIEW immediately without unnecessary friction. CITYWIDE TASKS: If user specifies only a city ("u Novom Sadu", "u Kragujevcu") or says "bilo gde u gradu", "u celom gradu", or "u centru", set label to the city name or "Centar" and do not loop asking for streets.',
+    'need.task_geography: only mode/start/end/waypoints/serviceArea' + (mixedExecution ? '/acceptsRemote' : '') + '; points only label/city/area. Modes STATIONARY, POINT_TO_POINT, MULTI_STOP, AREA_BASED (needs start/serviceArea), REMOTE (no work points). Each physical point needs city + street/neighborhood/landmark, not a house number. CRITICAL GEOCODING RULE: Always write city, area, and label in clean NOMINATIVE Serbian suitable for map search (e.g. if user says "na Limanu kod pošte, dostava do Promenade", write start: {"city":"Novi Sad","area":"Liman","label":"Pošta, Liman"} and end: {"city":"Novi Sad","area":"Liman","label":"Promenada"}—never conversational locative/genitive phrases like "na Limanu kod pošte" or "do Promenade"). LANDMARK & POI RETENTION: Whenever user mentions any facility, institution, building, landmark or POI (e.g. pošta, dom zdravlja, MUP, stanica, apoteka, škola, bolnica, tržni centar, banka, opština, sud, market, park, crkva, stadion, aerodrom, salaš) or a street name, NEVER drop it or collapse label to just the city! ALWAYS preserve the landmark or street in label (e.g. "Pošta", "Glavna pošta", "Pošta, Dorćol", "Pošta, Savska", "Pošta, Takovska") and propose need.exact_address with the landmark and city (e.g. "Pošta, Beograd" or "Glavna pošta, Takovska, Beograd"). ONLY when user mentions strictly NOTHING more specific than a bare city name (e.g. "u Beogradu", "u Novom Sadu") should label and city be the city name. TRANSPORT / MOVING / DRIVING (voženo, prevoz, selidba, prevoz stvari/nameštaja, vožnja A->B): Always set mode="POINT_TO_POINT". Capture BOTH start (polazište/odakle) and end (odredište/dokle) immediately. If both are in the same city (e.g. "sa Dorćola na Zvezdaru"), set start.city and end.city to that city ("Beograd"), start.area/label to the origin, and end.area/label to the destination. Always propose need.task_country_code="RS" for Serbian tasks. If user provides the job, route, time and budget/offers in one message, capture ALL facts and transition to dialogue.next=REVIEW immediately without unnecessary friction. CITYWIDE TASKS: If user specifies only a city ("u Novom Sadu", "u Kragujevcu") or says "bilo gde u gradu", "u celom gradu", or "u centru", set label to the city name or "Centar" and do not loop asking for streets.',
+    ...(mixedExecution ? ['For explicitly interchangeable online or on-site execution of one task, use physical STATIONARY or AREA_BASED plus acceptsRemote=true. Keep that choice in unrelated location corrections; use explicit false when user removes remote. A job requiring a physical step is not a mixed alternative.'] : []),
     'Public points use privacy-safe street/POI; exact address/access notes use private facts, never copied between stops. Stationary need.exact_address may be the stated street/landmark without number for lookup. Known city+landmark lets the app geocode and user check the map: no invented coordinates, prose geocoding or repeated interview. Provider pickup/shipping belongs to need.handoff, not a work pin.',
     `Fact types; required = complete-draft requirement, not a repeated question: ${registry}`,
     ...(includeRuntime ? [needRuntimeContext(activeFacts, timeContext), needFinishContext(activeFacts, finishPresentation)] : []),
@@ -639,9 +643,10 @@ function locationRefValid(value: unknown): boolean {
 function geographyValid(value: unknown): boolean {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const geo = value as Record<string, unknown>;
-  if (Object.keys(geo).some((key) => !['mode', 'start', 'end', 'waypoints', 'serviceArea'].includes(key))) return false;
+  if (Object.keys(geo).some((key) => !['mode', 'start', 'end', 'waypoints', 'serviceArea', 'acceptsRemote'].includes(key))) return false;
   const mode = typeof geo.mode === 'string' ? geo.mode : '';
   if (!GEOGRAPHY_MODES.has(mode)) return false;
+  if (Object.hasOwn(geo,'acceptsRemote') && (typeof geo.acceptsRemote !== 'boolean' || geo.acceptsRemote && !['STATIONARY','AREA_BASED'].includes(mode))) return false;
   const start = geo.start ?? null;
   const end = geo.end ?? null;
   const serviceArea = geo.serviceArea ?? null;
@@ -710,13 +715,14 @@ function normalizeLocationPoint(p: unknown, fallbackCity = ''): { city: string; 
   return { city, area, label };
 }
 
-function normalizeAiGeographyProposal(val: unknown): unknown {
+function normalizeAiGeographyProposal(val: unknown, mixedExecution = false): unknown {
   if (!val || typeof val !== 'object' || Array.isArray(val)) return null;
   const raw = val as Record<string, any>;
   // Compatibility aliases may repair a wire shape, never discard an explicit
   // execution option or turn an incomplete transport into a stationary task.
   if (Object.keys(raw).some(key => !['mode','start','end','waypoints','serviceArea','origin','from','pickup',
-    'city','area','label','destination','to','finish','dropoff','arrival'].includes(key))) return null;
+    'city','area','label','destination','to','finish','dropoff','arrival','acceptsRemote'].includes(key))) return null;
+  if (Object.hasOwn(raw,'acceptsRemote') && (!mixedExecution || typeof raw.acceptsRemote !== 'boolean')) return null;
   let mode = typeof raw.mode === 'string' ? raw.mode.toUpperCase() : '';
   if (['ROUTE', 'TRANSPORT', 'PREVOZ', 'VOZNJA', 'VOZENO', 'SELIDBA', 'MOVE'].includes(mode)) mode = 'POINT_TO_POINT';
 
@@ -724,10 +730,12 @@ function normalizeAiGeographyProposal(val: unknown): unknown {
   const rawEndInput = raw.end ?? raw.destination ?? raw.to ?? raw.finish ?? raw.dropoff ?? raw.arrival;
   if (!mode && raw.mode == null) mode = rawEndInput ? 'POINT_TO_POINT' : 'STATIONARY';
   if (!GEOGRAPHY_MODES.has(mode)) return null;
+  if (raw.acceptsRemote === true && !['STATIONARY','AREA_BASED'].includes(mode)) return null;
+  const option = typeof raw.acceptsRemote === 'boolean' ? { acceptsRemote: raw.acceptsRemote } : {};
   const rawWaypoints = raw.waypoints ?? [];
   if (!Array.isArray(rawWaypoints) || rawWaypoints.length > 20) return null;
   if (mode === 'REMOTE') return rawStartInput != null || rawEndInput != null || raw.serviceArea != null || rawWaypoints.length
-    ? null : { mode: 'REMOTE' };
+    ? null : { mode: 'REMOTE', ...option };
 
   const start = normalizeLocationPoint(rawStartInput);
   const end = normalizeLocationPoint(rawEndInput, start?.city);
@@ -739,12 +747,12 @@ function normalizeAiGeographyProposal(val: unknown): unknown {
   if (waypoints.some(w => !w)) return null;
 
   switch (mode) {
-    case 'STATIONARY': return start && !end && !serviceArea && !waypoints.length ? { mode, start } : null;
-    case 'POINT_TO_POINT': return start && end && !serviceArea && !waypoints.length ? { mode, start, end } : null;
+    case 'STATIONARY': return start && !end && !serviceArea && !waypoints.length ? { mode, start, ...option } : null;
+    case 'POINT_TO_POINT': return start && end && !serviceArea && !waypoints.length ? { mode, start, end, ...option } : null;
     case 'MULTI_STOP': return start && !serviceArea && (end || waypoints.length)
-      ? { mode, start, ...(end ? { end } : {}), ...(waypoints.length ? { waypoints } : {}) } : null;
+      ? { mode, start, ...(end ? { end } : {}), ...(waypoints.length ? { waypoints } : {}), ...option } : null;
     case 'AREA_BASED': return !end && !waypoints.length && (start || serviceArea)
-      ? { mode, ...(start ? { start } : {}), ...(serviceArea ? { serviceArea } : {}) } : null;
+      ? { mode, ...(start ? { start } : {}), ...(serviceArea ? { serviceArea } : {}), ...option } : null;
     default: return null;
   }
 }
@@ -773,7 +781,7 @@ function valueMatchesContract(key: string, value: unknown): boolean {
   return true;
 }
 
-function parseV2Output(parsed: any, maxProposals = 12): ParsedTurn {
+function parseV2Output(parsed: any, maxProposals = 12, mixedExecution = false): ParsedTurn {
   rejectManualOnlyFacts(parsed);
   if (!exact(parsed, ['safety', 'assistantMessage', 'facts', 'dialogue']) || !['ALLOW', 'CLARIFY', 'REVIEW', 'BLOCK'].includes(parsed.safety) ||
     !Array.isArray(parsed.facts) || parsed.facts.length > maxProposals) {
@@ -821,7 +829,7 @@ function parseV2Output(parsed: any, maxProposals = 12): ParsedTurn {
         continue;
       }
       if (key === 'need.task_geography') {
-        value = normalizeAiGeographyProposal(value);
+        value = normalizeAiGeographyProposal(value, mixedExecution);
       }
       if (!valueMatchesContract(key, value)) {
         if (key === 'need.task_geography') geographyRejected = true;
@@ -880,6 +888,7 @@ async function callGemini(
   maxProposals = 12,
   singlePass?: { catalog: any; onDecisions: (decisions: any[]) => void },
   prepared?: { current: PreparedInput | null; admit: (request: Record<string, unknown>) => Promise<PreparedInput> },
+  mixedExecution = false,
 ) {
   const parseOutput = async (value: any) => {
     const intentDecision = takeConversationIntent(value, text);
@@ -889,12 +898,19 @@ async function callGemini(
       value = extracted.output;
       singlePass.onDecisions(extracted.decisions);
     }
-    const parseFacts=(output:any)=>parseV2Output(output,maxProposals);
+    const parseFacts=(output:any)=>parseV2Output(output,maxProposals,mixedExecution);
     const parsedTurn=locationContext ? parseLocationOutput(value,locationContext,parseFacts) : parseFacts(value);
     const intentAllowsChanges = intentAllowsDomain(intentDecision, 'NEED', text) && ['ALLOW', 'CLARIFY'].includes(parsedTurn.safety);
     // An opposite/ambiguous intention cannot become a price retraction, map
     // confirmation, category proposal or task fact through a downstream guard.
     if (!intentAllowsChanges) return { ...parsedTurn, intentDecision, intentAllowsChanges };
+    if (mixedExecution) {
+      const prior = activeFacts.find(f => f.fact_key==='need.task_geography' && f.status!=='UNKNOWN')?.fact_value;
+      const proposed = parsedTurn.proposals.find(p => p.key==='need.task_geography');
+      const next = proposed?.value as Record<string,unknown> | undefined;
+      if (proposed && next && prior?.acceptsRemote===true && ['STATIONARY','AREA_BASED'].includes(String(next.mode))
+        && !Object.hasOwn(next,'acceptsRemote')) proposed.value = {...next, acceptsRemote:true};
+    }
     const previousMessage = history[history.length - 1];
     const pendingDeadlineQuestion = applicationDeadlineEnabled() && previousMessage?.role === 'ASSISTANT'
       && typeof previousMessage.body === 'string' && previousMessage.body.includes('?')
@@ -939,8 +955,8 @@ async function callGemini(
   contents.push({ role: 'user', parts: userParts });
   // Stable rules precede private per-turn data. This permits provider prefix
   // caching without sharing application context or trusting stale catalog data.
-  const instruction = schemaVersion === NEED_FACT_SCHEMA_V2 ? v2Instruction(activeFacts, timeContext, false, false) : legacyInstruction(activeFacts, timeContext);
-  const stableParts = [{ text: instruction }, { text: serviceExecutionInstruction('NEED_SERVICE') }];
+  const instruction = schemaVersion === NEED_FACT_SCHEMA_V2 ? v2Instruction(activeFacts, timeContext, false, false, mixedExecution) : legacyInstruction(activeFacts, timeContext);
+  const stableParts = [{ text: instruction }, { text: serviceExecutionInstruction('NEED_SERVICE', mixedExecution) }];
   const runtimeParts = [
     ...(schemaVersion === NEED_FACT_SCHEMA_V2 ? [{text:needRuntimeContext(activeFacts,timeContext)},
       {text:needFinishContext(activeFacts,taskFinishOnly(text) && !locationContext)}].filter(part=>part.text) : []),
@@ -959,10 +975,10 @@ async function callGemini(
   // Stable system instruction is 100% invariant across turns to maximize Google TPU prefix caching.
   const stableSystemParts = [
     ...stableParts,
-    ...(singlePass ? [{text:singlePassTaxonomyInstruction(singlePass.catalog,'NEED_SERVICE')}] : []),
+    ...(singlePass ? [{text:singlePassTaxonomyInstruction(singlePass.catalog,'NEED_SERVICE',mixedExecution)}] : []),
   ];
   const factSchema = schemaVersion === NEED_FACT_SCHEMA_V2
-    ? (locationContext ? locationProviderSchema(v2ProviderSchema(maxProposals)) : v2ProviderSchema(maxProposals))
+    ? (locationContext ? locationProviderSchema(v2ProviderSchema(maxProposals,mixedExecution)) : v2ProviderSchema(maxProposals,mixedExecution))
     : legacyProviderSchema();
   const responseSchema = singlePass ? withSinglePassTaxonomySchema(factSchema) : factSchema;
   // Cache only role-wide instructions and the versioned catalog. User history,
@@ -1078,6 +1094,7 @@ function cleanLocationPoint(p: any) {
 function cleanGeography(geo: any) {
   if (!geo || typeof geo !== 'object' || Array.isArray(geo)) return geo;
   const res: Record<string, any> = { mode: geo.mode };
+  if (typeof geo.acceptsRemote==='boolean') res.acceptsRemote=geo.acceptsRemote;
   if (geo.start) res.start = cleanLocationPoint(geo.start);
   if (geo.end) res.end = cleanLocationPoint(geo.end);
   if (geo.serviceArea) res.serviceArea = cleanLocationPoint(geo.serviceArea);
@@ -1482,7 +1499,7 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
       ?? activeFacts.find(f => f.fact_key === 'need.task_geography' && f.status !== 'UNKNOWN')?.fact_value;
     const effectiveHandoff = proposals.find(p => p.key === 'need.handoff')?.value
       ?? activeFacts.find(f => f.fact_key === 'need.handoff' && f.status !== 'UNKNOWN')?.fact_value;
-    if(dialogue?.next==='REVIEW'&&(effectiveGeography as any)?.mode==='REMOTE'&&!decodeServiceHandoff(effectiveHandoff))
+    if(dialogue?.next==='REVIEW'&&((effectiveGeography as any)?.mode==='REMOTE'||(effectiveGeography as any)?.acceptsRemote===true)&&!decodeServiceHandoff(effectiveHandoff))
       return {...turn,proposals,assistantMessage:'Kako želite da preuzmete rezultat: digitalno, slanjem ili lično?'};
     // A REVIEW plan cannot skip the visible, still unconfirmed map step.
     // Direct explanations and genuine confirmations retain their own response.
@@ -1510,7 +1527,7 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
     ...(facts.get('need.price_mode') === 'MY_PRICE' ? ['need.price_rsd', ...(Number(facts.get('need.people_needed')) > 1 ? ['need.price_basis'] : [])] : []),
     'need.schedule_kind', ...(facts.get('need.schedule_kind') === 'FIXED_WINDOW' ? ['need.starts_at'] : []),
     'need.task_country_code', 'need.task_geography',
-    ...((facts.get('need.task_geography') as any)?.mode==='REMOTE'&&!decodeServiceHandoff(facts.get('need.handoff'))?['need.handoff']:[]),
+    ...(((facts.get('need.task_geography') as any)?.mode==='REMOTE'||(facts.get('need.task_geography') as any)?.acceptsRemote===true)&&!decodeServiceHandoff(facts.get('need.handoff'))?['need.handoff']:[]),
     ...Object.entries(NEED_FACT_V2_DEFINITIONS).filter(([, definition]) => definition.requiredForDraft).map(([key]) => key)])]
     .filter(key => !facts.has(key) || key==='need.handoff'&&!decodeServiceHandoff(facts.get(key)));
   const questions: Record<string, string> = {
@@ -1883,6 +1900,11 @@ Deno.serve(async (req: Request) => {
       // decision schema in the SAME request, including natural/Cyrillic edits.
       // Cold recovery still obeys the exact stored request and parser contract.
       const needsTree = preparedRecovery?.snapshot.input.runtime.needsTree ?? singlePassActive;
+      // Opt in only after the paired SQL/marketplace rollout. An already frozen
+      // request uses its exact schema capability, not today's environment.
+      const mixedExecution = singlePassActive && (preparedRecovery
+        ? preparedRecovery.snapshot.input.providerRequest?.generationConfig?.responseSchema?.properties?.facts?.items?.properties?.valueJson?.description === MIXED_GEOGRAPHY_SCHEMA_DESCRIPTION
+        : Deno.env.get('USKOCI_NEED_MIXED_EXECUTION_ENABLED') === 'true');
       const maxProposals = preparedRecovery?.snapshot.input.runtime.maxProposals
         ?? (!locationContext && req.headers.get(NEED_FACT_TURN_CAPABILITY_HEADER) === NEED_FACT_TURN_CAPABILITY_VERSION ? MAX_AI_NEED_FACT_V2_PROPOSALS : 12);
       const admitPrepared = async (providerRequest: Record<string,unknown>): Promise<PreparedInput> => {
@@ -1906,7 +1928,7 @@ Deno.serve(async (req: Request) => {
         (usage) => { reportedUsage = usage; }, locationContext, imageBase64, imageMime, pendingClarificationHint,
         maxProposals,
         needsTree ? {catalog:fullCatalog,onDecisions:(decisions) => { taxonomyDecisions=decisions; }} : undefined,
-        preparedPath ? {current:preparedRecovery,admit:admitPrepared} : undefined);
+        preparedPath ? {current:preparedRecovery,admit:admitPrepared} : undefined,mixedExecution);
       if (locationContext) {
         // A validated answer to the shown question (e.g. 'to je to') stays a map
         // confirmation. Explicit task publication can never take that route.
@@ -1966,6 +1988,7 @@ Deno.serve(async (req: Request) => {
         unchangedClassificationInput = priorFingerprint !== null && effectiveFingerprint === priorFingerprint;
 
         const effMode = taskTaxonomyMode(effGeo);
+        const effModes = effMode==='BOTH' ? ['ON_SITE','REMOTE'] : effMode ? [effMode] : [];
         let effectiveDecisions = taxonomyDecisions;
         // An exact label can resolve the first identity or an unchanged scope.
         // It is not a new semantic decision when existing work/mode/handoff changed.
@@ -1975,17 +1998,16 @@ Deno.serve(async (req: Request) => {
           if (ambiguous)
             classificationTechnicalMessage = 'Povezivanje usluge zahteva dodatnu proveru. Ne morate ponavljati opis posla.';
           if (matchingLeaf) {
-            const catAction = matchingLeaf.modes?.includes(effMode) ? 'REUSE_EXISTING' : 'EXTEND_MODE';
-            effectiveDecisions = [{
+            effectiveDecisions = effModes.map(mode => ({
               service: classificationService,
-              mode: effMode,
-              action: catAction,
+              mode,
+              action: matchingLeaf.modes?.includes(mode) ? 'REUSE_EXISTING' : 'EXTEND_MODE',
               categoryId: matchingLeaf.categoryId,
               parentId: '',
               proposedPath: [],
               ambiguityPrompt: '',
               reason: `Jednoznačno poklapanje naziva usluge „${classificationService}“ u katalogu.`,
-            }];
+            }));
           }
         }
 
@@ -1997,11 +2019,15 @@ Deno.serve(async (req: Request) => {
             builtTaxonomy = await measureAiPhase('NEED_TAXONOMY_VALIDATE', () => buildFullTreeTaxonomyProposals({
               suppliedCatalog: fullCatalog,
               suppliedDecisions: effectiveDecisions,
-              items: [{ service: classificationService, mode: effMode, handoff: effHandoff }],
+              items: effModes.map(mode => ({ service: classificationService, mode, handoff: mode==='REMOTE'?effHandoff:undefined })),
               conversationId,
               // Completion persists one USER and one ASSISTANT message.
               draftRevision: taskDraftRevision + 2,
             })).catch(() => null);
+            if (effMode==='BOTH' && builtTaxonomy && !needMixedPlanIdentity(builtTaxonomy.proposals)) {
+              builtTaxonomy = {...builtTaxonomy, proposals:[]};
+              classificationTechnicalMessage = 'Povezivanje oba načina rada još nije potvrđeno. Ne morate ponavljati opis posla.';
+            }
           }
         }
       }
