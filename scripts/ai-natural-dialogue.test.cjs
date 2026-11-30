@@ -258,11 +258,22 @@ test('worker area resolver rejects a list over the limit before geocoding or sav
   assert.equal(lookups,0);
 });
 
-test('month deadline without a stated hour asks only the missing hour',()=>{
+test('new explicit date-only application deadline defaults to the end of that day without a question',()=>{
   const input='Prijave do desetog sledeceg meseca.';
-  const out=run(turn('U redu.',[fact('need.response_deadline',{kind:'AT',at:'2026-12-10T17:00:00+01:00'},'do desetog sledeceg meseca')],'','ACK'),input);
-  assert.equal(out.safety,'CLARIFY'); assert.equal(out.proposals.length,0);
-  assert.equal(out.assistantMessage,'Do koliko sati 10.12.2026 treba da budu otvorene prijave?');
+  for(const hour of ['17:00:00','23:59:59']) {
+    const out=run(turn('U redu.',[fact('need.response_deadline',{kind:'AT',at:`2026-12-10T${hour}+01:00`},'do desetog sledeceg meseca')],'','ACK'),input);
+    assert.equal(out.safety,'ALLOW');
+    assert.equal(out.proposals[0].value.at,'2026-12-10T23:59:59+01:00');
+    assert.doesNotMatch(out.assistantMessage,/\?/);
+  }
+});
+
+test('date-only application deadline defaults in the offset at the end of the stated civil day',()=>{
+  const evidence='do dvadeset devetog sledećeg meseca';
+  const out=run(turn('U redu.',[fact('need.response_deadline',{kind:'AT',at:'2026-03-29T01:00:00+01:00'},evidence)],'','ACK'),
+    'Prijave '+evidence+'.',[],[],sandbox.time(new Date('2026-02-01T11:00:00Z')));
+  assert.equal(out.safety,'ALLOW');
+  assert.equal(out.proposals[0].value.at,'2026-03-29T23:59:59+02:00');
 });
 
 for (const [phrase,hour] of [['u pet popodne','17:00'],['u podne','12:00']]) {
@@ -289,8 +300,9 @@ test('exact date-only correction does not ask again for a known hour, but NONE i
   for(const prior of [{kind:'AT',at:'2026-11-20T17:00:00+01:00'},{kind:'NONE'}]) {
     const out=run(turn('U redu.',[fact('need.response_deadline',{kind:'AT',at},evidence)],'','ACK'),
       'Prijave '+evidence+'.',active([['need.response_deadline',prior]]));
-    assert.equal(out.safety,prior.kind==='AT'?'ALLOW':'CLARIFY');
-    assert.equal(out.proposals.length,prior.kind==='AT'?1:0);
+    assert.equal(out.safety,'ALLOW');
+    assert.equal(out.proposals.length,1);
+    assert.equal(out.proposals[0].value.at,prior.kind==='AT'?at:'2026-12-10T23:59:59+01:00');
   }
 });
 

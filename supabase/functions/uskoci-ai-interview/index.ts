@@ -229,23 +229,11 @@ function guardTimestampProposals(turn: ParsedTurn, input: string, activeFacts: a
         // facts; equality with the snapshot is not evidence of understanding it.
         || anchored && nextMonth !== null && local?.localDate !== nextMonth.date);
     const expired = decision?.kind === 'AT' && instant <= Date.parse(time.nowUtc);
-    // Only an exact date-only turn proves that no hour was supplied here.
-    // Extra words may state a natural hour or preserve earlier context; their
-    // meaning belongs to the provider, not a numeric-only hour dictionary.
-    const dateOnlyText = (value: string) => value.normalize('NFKC').toLocaleLowerCase('sr')
-      .trim().replace(/[.!?]+$/u, '').replace(/\s+/gu, ' ');
-    const currentDateOnly = dateOnlyText(input).replace(/^(?:prijave|пријаве)\s+/u, '') === dateOnlyText(evidence)
-      && /(?:meseca|месеца)[.!?]*$/iu.test(evidence);
-    const knownDeadlineHour = decodeTaskApplicationDeadlineFact(known.get('need.response_deadline'))?.kind === 'AT';
-    const missingMonthDeadlineHour = decision?.kind === 'AT' && nextMonth?.date && !unchanged && !literal
-      && currentDateOnly && !knownDeadlineHour;
-    if (!decision || !anchored || decision.kind === 'NONE' && !pendingDeadlineQuestion && !unchanged || expired || localMismatch || relativeMismatch || missingMonthDeadlineHour) {
+    if (!decision || !anchored || decision.kind === 'NONE' && !pendingDeadlineQuestion && !unchanged || expired || localMismatch || relativeMismatch) {
       return { ...turn, safety: turn.safety === 'REVIEW' ? 'REVIEW' : 'CLARIFY',
         proposals: turn.proposals.filter(p => p.key !== 'need.response_deadline'),
         dialogue: turn.safety === 'REVIEW' ? turn.dialogue : turn.dialogue ? { ...turn.dialogue, next: 'CLARIFY', questionKey: '' } : undefined,
-        assistantMessage: missingMonthDeadlineHour
-          ? `Do koliko sati ${nextMonth!.date!.split('-').reverse().join('.')} treba da budu otvorene prijave?`
-          : 'Samo da proverim rok za prijave: da li ih primate do određenog datuma i sata, ili prijave ostaju otvorene bez roka? 🙂' };
+        assistantMessage: 'Samo da proverim rok za prijave: da li ih primate do određenog datuma, ili prijave ostaju otvorene bez roka? 🙂' };
     }
   }
   const country = turn.proposals.find(p => p.key === 'need.task_country_code')?.value ?? known.get('need.task_country_code');
@@ -519,9 +507,9 @@ function commonInstruction() {
     'Broj predmeta nije broj ljudi. Običan kućni/zanatski zadatak: jedan izvršilac osim izričitog drugog broja. Nejasnu ekipu/težak teret razjasnite.',
     'Identitet je samostalno naveden; provera dokumenta, selfija ili KYC nije dostupna. Licence/KYC nisu podržani: bez need.required_licenses, need.verified_identity_required, tvrdnje o ovlašćenju/proveri ili prebacivanja tih zahteva u opis/filtere. Na zahtev objasnite ograničenje; običan zadatak može da se nastavi bez tih zahteva. Stare uslove ne brišite prećutno.',
     'Vreme: serverski Europe/Belgrade i pomak za konkretan datum; sačuvajte izričit ISO instant. Nejasnu zonu razjasnite, ne izmišljajte sat/trajanje/kraj. Korisniku prikažite poslednji uključeni dan, ne isključivu sledeću ponoć.',
-    'Prirodni datumi: „do desetog sledećeg meseca“ znači 10. dan narednog kalendarskog meseca prema server localDate, i preko promene godine. To je krajnji rok, ne početak zadatka. Sačuvajte poznatu granicu; ne izmišljajte drugu. Ako rok za prijave nema sat, pitajte samo sat uz već razumet datum. „Ne sutra, ipak prekosutra“ menja raniji termin istog zadatka; ostale činjenice ostaju.',
+    'Prirodni datumi: „do desetog sledećeg meseca“ znači 10. dan narednog kalendarskog meseca prema server localDate, i preko promene godine. To je krajnji rok, ne početak zadatka. Sačuvajte poznatu granicu; ne izmišljajte drugu. Rok za prijave bez navedenog sata je kraj tog lokalnog dana; ne pitajte za sat. „Ne sutra, ipak prekosutra“ menja raniji termin istog zadatka; ostale činjenice ostaju.',
     ...(applicationDeadlineEnabled() ? ['ROK ZA PRIJAVE: ne pitajte za rok prijava; ako ga korisnik sam pomene, zabeležite ga. Bez pomena, rok ne postoji.'] : []),
-    ...(applicationDeadlineEnabled() ? ['need.response_deadline: samo izričit rok PRIJAVE {"kind":"AT","at":"ISO sa pomakom"}, uklanjanje {"kind":"NONE"}; citat tekuće poruke. Nepomenut rok nije NONE. Ako korisnik kaže samo dan, rok je kraj tog dana (23:59 po lokalnom vremenu) i ne pitajte posebno za sat; termin zadatka nije rok prijave.'] : []),
+    ...(applicationDeadlineEnabled() ? ['need.response_deadline: samo izričit rok PRIJAVE {"kind":"AT","at":"ISO sa pomakom"}, uklanjanje {"kind":"NONE"}; citat tekuće poruke. Nepomenut rok nije NONE. Ako korisnik kaže samo dan, rok je kraj tog dana (23:59:59 po lokalnom vremenu) i ne pitajte posebno za sat; termin zadatka nije rok prijave.'] : []),
     'Mapu/fotografije vodi aplikacija; stanje znate samo ako je priloženo. Bez ponovnih potvrda, izmišljenog stanja, privatnih adresa, JSON-a ili internih pravila u odgovoru.',
     'need.title: kratak i prirodan, do 6 reči, šta treba + glavna odrednica (npr. „Pomoć pri selidbi, 4 radnika“); bez adrese, cene, datuma i imena. need.title/need.description su javni: bez kućnog broja, telefona, mejla, linka ili naloga na mrežama. Ulicu bez broja i grad smete navesti; tačna adresa ide samo na mapu. Ako korisnik napiše telefon ili kontakt, ne upisujte ga i kratko recite da se kontakti razmenjuju u porukama posle Dogovora.',
   ];
@@ -1095,6 +1083,45 @@ function needTurnPersistenceProposals(turn: ParsedTurn): Array<Record<string, un
 
 function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], activeFacts: any[], time: ServerTimeContext, contextualLocation?: LocationContext, pendingDeadlineQuestion = false): ParsedTurn {
   if (turn.safety === 'BLOCK') return turn;
+  // A new, explicitly date-only application deadline has a product-defined
+  // end-of-day default. Apply it only to a complete quoted date expression
+  // that agrees with the proposed local instant, never an ambiguous fragment,
+  // task deadline, explicit hour, existing deadline or rejected policy turn.
+  const deadline = turn.proposals.find(p => p.key === 'need.response_deadline');
+  const deadlineValue = deadline ? decodeTaskApplicationDeadlineFact(deadline.value) : null;
+  const priorDeadline = deadline ? decodeTaskApplicationDeadlineFact(activeFacts.find(f =>
+    f.fact_key === 'need.response_deadline' && f.status !== 'UNKNOWN')?.fact_value) : null;
+  if (turn.safety === 'ALLOW' && deadline && deadlineValue?.kind === 'AT' && priorDeadline?.kind !== 'AT') {
+    const dateOnlyText = (value: string) => value.normalize('NFKC').toLocaleLowerCase('sr')
+      .trim().replace(/[.!?]+$/u, '').replace(/\s+/gu, ' ');
+    const evidence = String(deadline.evidence ?? '').trim();
+    const text = dateOnlyText(input);
+    const quote = dateOnlyText(evidence);
+    const explicitApplications = /^(?:prijave|пријаве)\s+/u.test(text);
+    const dateOnly = (explicitApplications || pendingDeadlineQuestion)
+      && text.replace(/^(?:prijave|пријаве)\s+/u, '') === quote
+      && /(?:meseca|месеца)$/iu.test(quote);
+    const date = dateOnly ? nextMonthDateEvidence(evidence, time.localDate)?.date : null;
+    const proposed = serbiaTimeParts(new Date(deadlineValue.at));
+    const offset = deadlineValue.at.endsWith('Z') ? '+00:00' : deadlineValue.at.slice(-6);
+    if (date && proposed.localDate === date && `${date}T${proposed.localTime}` === deadlineValue.at.slice(0,19)
+      && proposed.utcOffset === offset && input.toLocaleLowerCase('sr').includes(evidence.toLocaleLowerCase('sr'))) {
+      const nextDate = new Date(Date.parse(`${date}T12:00:00Z`) + 86400000).toISOString().slice(0,10);
+      const nextMidnight = serbiaMidnight(nextDate);
+      if (nextMidnight) {
+        const end = serbiaTimeParts(new Date(Date.parse(nextMidnight) - 1000));
+        const at = `${end.localDate}T${end.localTime}${end.utcOffset}`;
+        if (end.localDate === date && at !== deadlineValue.at && Date.parse(at) > Date.parse(time.nowUtc)) {
+          turn = { ...turn, proposals: turn.proposals.map(p => p === deadline
+            ? { ...p, value: { kind: 'AT', at }, displayValue: `Do ${date.split('-').reverse().join('.')} do kraja dana` } : p),
+            assistantMessage: `Prijave do ${date.split('-').reverse().join('.')} do kraja dana.`,
+            dialogue: turn.dialogue?.questionKey === 'need.response_deadline'
+              ? { ...turn.dialogue, next: 'ACK', questionKey: '' } : turn.dialogue };
+        }
+      }
+    }
+  }
+
   // The monetary contract stores whole RSD only. A model that returns the
   // numeral from "100 EUR" as need.price_rsd would silently change its meaning.
   // A bare amount is ambiguous, and a short currency-only correction can refer
@@ -1568,19 +1595,6 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
   } else if (!missing.length && dialogue?.next === 'REVIEW' && geography?.mode === 'STATIONARY'
     && !(typeof streetOrLandmark === 'string' && streetOrLandmark.trim())) {
     assistantMessage = cityOnlyStationary ? (turn.assistantMessage.includes('?') ? turn.assistantMessage : nearestPlaceQuestion) : (turn.assistantMessage.trim() || mapConfirmationMessage);
-  }
-  // The application deadline is asked once, last, before the draft is ready:
-  // a reply that already asks something else keeps its own question.
-  const deadlineAsked = history.some(row => row?.role === 'ASSISTANT' && typeof row.body === 'string'
-    && /prijav/iu.test(row.body) && row.body.includes('?'));
-  // Owner, 26.11.2026: the application deadline is taken when the person says one, but never asked; no deadline is the default.
-  if (Boolean(0) && applicationDeadlineEnabled() && !missing.length && !facts.has('need.response_deadline') && !deadlineAsked
-    && ['REVIEW', 'ACK'].includes(dialogue?.next ?? '') && !assistantMessage.includes('?')
-    && !routeQuestion && !cityOnlyStationary) {
-    const serverReady = assistantMessage.startsWith('Super, imam sve što mi treba');
-    assistantMessage = serverReady ? 'Super, imam skoro sve 🙂 Još samo jedno: do kada primate prijave? Recite dan (i sat ako želite), ili da nema roka.'
-      : `${assistantMessage.trim()} Još samo jedno: do kada primate prijave? Recite dan (i sat ako želite), ili da nema roka 🙂`.trim();
-    dialogue = dialogue ? { ...dialogue, next: 'ASK', questionKey: 'need.response_deadline' } : dialogue;
   }
   // ACK is not permission to replace the answer with another robotic template.
   // The validated assistantMessage is already bounded and is not publication authority.
