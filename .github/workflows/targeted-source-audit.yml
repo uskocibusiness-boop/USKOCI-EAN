@@ -27,7 +27,20 @@ jobs:
           mkdir -p "$scan"
           git archive HEAD | tar -xf - -C "$scan"
           docker pull ghcr.io/gitleaks/gitleaks:v8.24.2
-          docker run --rm --network none -v "$scan:/scan:ro" ghcr.io/gitleaks/gitleaks:v8.24.2 dir /scan --redact=100 --no-banner
+          report="$RUNNER_TEMP/uskoci-secret-report"
+          mkdir -p "$report"
+          status=0
+          docker run --rm --network none -v "$scan:/scan:ro" -v "$report:/report" ghcr.io/gitleaks/gitleaks:v8.24.2 dir /scan --redact=100 --no-banner --report-format json --report-path /report/findings.json || status=$?
+          python3 - "$report/findings.json" <<'PY'
+          import json, pathlib, sys
+          path = pathlib.Path(sys.argv[1])
+          if not path.exists():
+              print("No structured scan report generated")
+              sys.exit(1)
+          for finding in json.loads(path.read_text()) or []:
+              print(json.dumps({k: finding.get(k) for k in ("RuleID", "File", "StartLine", "EndLine")}))
+          PY
+          exit "$status"
 
   duplication:
     if: github.ref == 'refs/heads/qa/uskoci-integration-quality-20261130'
