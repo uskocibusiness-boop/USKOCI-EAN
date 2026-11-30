@@ -1,15 +1,15 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {readWorkerProviderCapacityContext,bindWorkerProviderCapacityProposals} from '../supabase/functions/_shared/workerServiceModeContext.mjs';
+import {readWorkerProviderCapacityContext,bindWorkerProviderCapacityProposals,workerProviderCapacityFailureMessage} from '../supabase/functions/_shared/workerServiceModeContext.mjs';
 const categoryId='00000000-0000-4000-8000-000000000001';
 const ctx=(body='Krečenje privatno.')=>({revision:3,candidate:{skills:['Krečenje']},messages:[{role:'USER',body}],providerCapacityContext:{schemaVersion:'WORKER_PROVIDER_CAPACITY_CONTEXT_V1',revision:3,services:[{service:'Krečenje',categoryId,capacity:'UNKNOWN',previousRevision:4}]}});
 const raw=(service='Krečenje',evidence='Krečenje privatno.')=>JSON.stringify([{service,capacity:'PRIVATE',evidence}]);
 test('owned draft has exact candidate identity and revision',()=>{const c=ctx();assert.deepEqual(readWorkerProviderCapacityContext(c),c.providerCapacityContext);c.providerCapacityContext.revision=2;assert.equal(readWorkerProviderCapacityContext(c),null);});
-test('new proposal carries frozen prior revision, not model ID',()=>{const c=ctx();const r=bindWorkerProviderCapacityProposals(raw(),c,c.candidate.skills,readWorkerProviderCapacityContext(c));assert.deepEqual(r,{valid:true,changes:[{service:'Krečenje',capacity:'PRIVATE',evidence:'Krečenje privatno.',categoryId,previousRevision:4}]});});
+test('new proposal carries frozen prior revision, not model ID',()=>{const c=ctx();const r=bindWorkerProviderCapacityProposals(raw(),c,c.candidate.skills,readWorkerProviderCapacityContext(c));assert.deepEqual(r,{valid:true,changes:[{service:'Krečenje',capacity:'PRIVATE',evidence:'Krečenje privatno.',categoryId,previousRevision:4}],invalidServices:[]});});
 test('newly offered service uses no invented canonical ID',()=>{const c=ctx('Časove nudim privatno.');const r=bindWorkerProviderCapacityProposals(raw('Časovi','Časove nudim privatno.'),c,['Krečenje','Časovi'],readWorkerProviderCapacityContext(c));assert.deepEqual(r.changes[0],{service:'Časovi',capacity:'PRIVATE',evidence:'Časove nudim privatno.',categoryId:null,previousRevision:0});});
-test('old quotes do not resurrect a removed or reoffered declaration',()=>{const c=ctx('Dodajem krečenje.');c.messages.unshift({role:'USER',body:'Krečenje privatno.'});const r=bindWorkerProviderCapacityProposals(raw(),c,c.candidate.skills,readWorkerProviderCapacityContext(c));assert.deepEqual(r,{valid:false,changes:[]});});
-test('a no-op reply preserves the owned draft without new proposal',()=>{const c=ctx('U redu.');assert.deepEqual(bindWorkerProviderCapacityProposals('[]',c,c.candidate.skills,readWorkerProviderCapacityContext(c)),{valid:true,changes:[]});});
+test('old quotes do not resurrect a removed or reoffered declaration',()=>{const c=ctx('Dodajem krečenje.');c.messages.unshift({role:'USER',body:'Krečenje privatno.'});const r=bindWorkerProviderCapacityProposals(raw(),c,c.candidate.skills,readWorkerProviderCapacityContext(c));assert.deepEqual(r,{valid:false,changes:[],invalidServices:['Krečenje']});});
+test('a no-op reply preserves the owned draft without new proposal',()=>{const c=ctx('U redu.');assert.deepEqual(bindWorkerProviderCapacityProposals('[]',c,c.candidate.skills,readWorkerProviderCapacityContext(c)),{valid:true,changes:[],invalidServices:[]});});
 
 const candidateSql=readFileSync(new URL('./sql/worker_provider_capacity_interview_candidate.sql',import.meta.url),'utf8');
 test('source guard is unconditional before profile writes (static, not SQL execution)',()=>{
@@ -58,4 +58,23 @@ test('direct authenticated worker profile writes cannot bypass signed Save',()=>
  assert.match(candidateSql,/AS RESTRICTIVE FOR UPDATE TO authenticated USING \(kind <> 'WORKER'\) WITH CHECK \(kind <> 'WORKER'\)/);
  for(const signature of ['rpc_save_worker_location(text,jsonb,boolean)','rpc_save_worker_capacity(text,jsonb)','rpc_save_worker_availability(text,jsonb)','rpc_prepare_worker_ai_review_taxonomy_confirmed(uuid,integer,boolean,jsonb)'])
  assert.ok(candidateSql.includes('REVOKE EXECUTE ON FUNCTION public.'+signature+' FROM PUBLIC,anon,authenticated;'));
+});
+
+test('historical echo of an identical confirmed declaration is a no-op, not a failed edit',()=>{
+ const c=ctx('Radim i u Futogu.');
+ c.messages.unshift({role:'USER',body:'Krečenje privatno.'});
+ c.providerCapacityContext.services[0].capacity='PRIVATE';
+ const result=bindWorkerProviderCapacityProposals(raw(),c,c.candidate.skills,readWorkerProviderCapacityContext(c));
+ assert.deepEqual(result,{valid:true,changes:[],invalidServices:[]});
+ // A conflicting old declaration cannot override the latest owned value.
+ c.providerCapacityContext.services[0].capacity='BUSINESS';
+ assert.deepEqual(bindWorkerProviderCapacityProposals(raw(),c,c.candidate.skills,readWorkerProviderCapacityContext(c)),{valid:false,changes:[],invalidServices:['Krečenje']});
+ // An unsaved or newly reoffered identity must obtain current evidence.
+ c.providerCapacityContext.services[0].capacity='PRIVATE';c.providerCapacityContext.services[0].previousRevision=0;
+ assert.equal(bindWorkerProviderCapacityProposals(raw(),c,c.candidate.skills,readWorkerProviderCapacityContext(c)).valid,false);
+});
+test('failed declaration identifies only an offered affected service, not a generic interview restart',()=>{
+ assert.match(workerProviderCapacityFailureMessage(['Krečenje']),/„Krečenje“.*privatno ili poslovno/);
+ assert.match(workerProviderCapacityFailureMessage([]),/Ostale jasne izmene ostaju/);
+ assert.doesNotMatch(workerProviderCapacityFailureMessage(['<invalid>']),/<invalid>/);
 });

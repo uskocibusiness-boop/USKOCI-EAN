@@ -56,3 +56,10 @@ test('Need and Worker use separate role instructions, not a mixed shared busines
   assert.doesNotMatch(needEdge, /workerConversationInstruction|workerConversationIntentInstruction/u);
   assert.doesNotMatch(workerEdge, /needConversationInstruction|needConversationIntentInstruction/u);
 });
+
+test('Need professional interview does not impose a fixed quota of extra details', async()=>{
+ const {needConversationInstruction}=await import('../supabase/functions/_shared/needConversationInstruction.mjs');
+ const prompt=needConversationInstruction();
+ assert.doesNotMatch(prompt,/2–3 detalja/u);
+ assert.match(prompt,/Ako su ti detalji već poznati ili nisu neophodni, ne postavljajte dodatna pitanja/u);
+});

@@ -412,11 +412,13 @@ export function inspectWorkerProviderCapacityChanges(raw, context, effectiveSkil
        ||!['PRIVATE','BUSINESS'].includes(row.capacity)||typeof row.evidence!=='string'
        ||!row.evidence.trim()||row.evidence.length>1000){invalid.add(service);continue;}
     const currentQuote=current.body.includes(row.evidence);
-    const previous=context.messages.slice(0,-1).filter(m=>m?.role==='USER'&&typeof m.body==='string'&&m.body.includes(row.evidence));
-    const prior=owned.filter(x=>x?.service===service&&['PRIVATE','BUSINESS'].includes(x.capacity));
-    // Historical evidence can recover an unresolved proposal, not overwrite a
-    // newer owned choice. SQL must repeat this check by canonical identity.
-    if(!currentQuote&&(previous.length!==1||prior.some(x=>x.capacity!==row.capacity))){invalid.add(service);continue;}
+    // The normal path already has current evidence. Only a historical quote
+    // needs to inspect earlier messages and the owned declaration.
+    if(!currentQuote){
+      const previous=context.messages.slice(0,-1).filter(m=>m?.role==='USER'&&typeof m.body==='string'&&m.body.includes(row.evidence));
+      const prior=owned.filter(x=>x?.service===service&&['PRIVATE','BUSINESS'].includes(x.capacity));
+      if(previous.length!==1||prior.some(x=>x.capacity!==row.capacity)){invalid.add(service);continue;}
+    }
     changes.set(service,{service,capacity:row.capacity,evidence:row.evidence});
   }
   return {changes:[...changes.values()],invalidServices:[...invalid],valid:!malformed&&!invalid.size};
@@ -440,12 +442,29 @@ export function readWorkerProviderCapacityContext(context) {
 }
 export function bindWorkerProviderCapacityProposals(raw, context, effectiveSkills, owned) {
   const result=inspectWorkerProviderCapacityChanges(raw,context,effectiveSkills,owned.services);
-  // Only current USER evidence can create/change a declaration. Earlier
-  // accepted proposals already live in the owned draft, never in a new quote.
+  // Only current USER evidence can create/change a declaration. A repeated
+  // historical quote for an identical, already confirmed owned identity is a
+  // no-op, not a new declaration and not a reason to discard independent edits.
   const current=context.messages.at(-1);
-  const changes=result.changes.filter(item=>current?.role==='USER'&&current.body.includes(item.evidence)).map(item=>{
+  const invalid=new Set(result.invalidServices);
+  const changes=[];
+  for(const item of result.changes){
     const baseline=owned.services.find(x=>x.service===item.service);
-    return {...item,categoryId:baseline?.categoryId??null,previousRevision:baseline?.previousRevision??0};
-  });
-  return {changes,valid:result.valid&&changes.length===result.changes.length};
+    if(current?.role==='USER'&&current.body.includes(item.evidence)){
+      changes.push({...item,categoryId:baseline?.categoryId??null,previousRevision:baseline?.previousRevision??0});
+    }else if(!(baseline?.capacity===item.capacity&&uuid(baseline.categoryId)
+      &&Number.isSafeInteger(baseline.previousRevision)&&baseline.previousRevision>0)){
+      invalid.add(item.service);
+    }
+  }
+  return {changes,valid:result.valid&&!invalid.size,invalidServices:[...invalid]};
+}
+
+/** A validation failure is not a new business question from the assistant. */
+export function workerProviderCapacityFailureMessage(invalidServices) {
+  const service=invalidServices.find(label);
+  return (service ? 'Nisam uspeo da potvrdim da li uslugu „'+service+'“ nudite privatno ili poslovno.'
+    : 'Nisam uspeo da potvrdim podatak o privatnom ili poslovnom pružanju usluge.')
+    +' Ostale jasne izmene ostaju u nacrtu.';
+
 }
