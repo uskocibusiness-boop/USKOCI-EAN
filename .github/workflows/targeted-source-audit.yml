@@ -1,0 +1,44 @@
+name: USKOCI targeted source diagnostics (isolated)
+
+on:
+  push:
+    branches: [qa/uskoci-integration-quality-20261130]
+    paths:
+      - .github/workflows/targeted-source-audit.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    if: github.ref == 'refs/heads/qa/uskoci-integration-quality-20261130'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Scan tracked snapshot for exposed credentials (redacted)
+        shell: bash
+        run: |
+          set -euo pipefail
+          scan="$RUNNER_TEMP/uskoci-secret-scan"
+          mkdir -p "$scan"
+          git archive HEAD | tar -xf - -C "$scan"
+          docker pull ghcr.io/gitleaks/gitleaks:v8.24.2
+          docker run --rm --network none -v "$scan:/scan:ro" ghcr.io/gitleaks/gitleaks:v8.24.2 dir /scan --redact=100 --no-banner
+
+  duplication:
+    if: github.ref == 'refs/heads/qa/uskoci-integration-quality-20261130'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Detect duplicated implementation (diagnostic only)
+        run: npx --yes jscpd@5.4.3 --min-lines 12 --min-tokens 80 --reporters console src supabase/functions
