@@ -239,7 +239,11 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
     context=prepared ? prepared.snapshot.sourceContext : await rpc('rpc_read_worker_ai_context_service',{p_account_id:account,p_conversation_id:input.conversationId});
     if (!object(context) || context.schemaVersion!=='WORKER_PROFILE_V1' || context.accountId!==account || context.conversationId!==input.conversationId
       || context.status!=='OPEN' || context.stale!==false || !['ALLOW','CLARIFY'].includes(context.safety)
-      || !object(context.candidate) || !Array.isArray(context.messages)) throw new Error('WORKER_AI_INVALID');
+      || !object(context.candidate) || !Array.isArray(context.messages)
+      || !context.messages.every((message: unknown) => {
+        const row = object(message);
+        return row !== null && typeof row.role === 'string';
+      })) throw new Error('WORKER_AI_INVALID');
     if (Object.hasOwn(context.candidate, 'workAreas')) {
       ownedAreas=decodeWorkerAreas(context.candidate.workAreas);
       if (!ownedAreas) throw new Error('WORKER_AI_INVALID');
@@ -598,7 +602,8 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
         const completionRpc=taxonomyPlan ? 'rpc_complete_worker_ai_turn_with_first_plan_service' : 'rpc_complete_worker_ai_turn_service';
         let completionOutput=output;
         if(providerCapacityActive&&providerCapacityContext&&intentAllowsChanges&&serviceChangesValid&&!finishOnly(input.text)&&['ALLOW','CLARIFY'].includes(output.safety)){
-          const capacity=bindWorkerProviderCapacityProposals(providerCapacityChangesJson,context,output.patch.skills??context.candidate.skills,providerCapacityContext);
+          // The owned context's message rows were checked at admission above.
+          const capacity=bindWorkerProviderCapacityProposals(providerCapacityChangesJson,{messages:context.messages},output.patch.skills??context.candidate.skills,providerCapacityContext);
           if(!capacity.valid){const {bio:_unconfirmedCapacityBio,...rest}=output.patch;output={...output,patch:rest,safety:'CLARIFY',assistantMessage:'Svojstvo pružaoca nije potpuno razjašnjeno. Nastavimo razgovor o uslugama koje nudite.'};}
           completionOutput={...output,providerCapacityChanges:capacity.changes};
         }
