@@ -71,3 +71,20 @@ test('P6 PAGE traverses 5,001 public items through 101 bounded 50-item requests 
  assert.deepEqual(await o.nextPage(),{kind:'noop',reason:'NO_MORE'});
  o.retire();
 });
+
+test('mixed tasks are one identity in either work filter, with their physical point retained',()=>{
+ const {matchesWorkMode,workMode,discoveryItems,publicFeatures,publicArea}=h.load('src/data/marketplaceView.ts');
+ const {taskPlace}=h.load('src/ui/v2/TaskFace.tsx');
+ const physical={id:id(801),naslov:'Časovi francuskog',podrucjeTekst:'Novi Sad',uslovi:[],
+  detalji:{rezimLokacije:'STATIONARY',geografija:{mode:'STATIONARY',start:{city:'Novi Sad'}}},priblizno:{lat:45.25,lng:19.84}};
+ const mixed={...physical,id:id(802),detalji:{...physical.detalji,geografija:{...physical.detalji.geografija,acceptsRemote:true}}};
+ const remote={...physical,id:id(803),podrucjeTekst:'Na daljinu',priblizno:null,detalji:{rezimLokacije:'REMOTE',geografija:{mode:'REMOTE'}}};
+ const all=[physical,mixed,remote];
+ assert.deepEqual(all.filter(x=>matchesWorkMode(x,'remote')).map(x=>x.id),[mixed.id,remote.id]);
+ assert.deepEqual(all.filter(x=>matchesWorkMode(x,'onsite')).map(x=>x.id),[physical.id,mixed.id]);
+ assert.equal(workMode(mixed),'onsite');assert.equal(publicArea(mixed),'Novi Sad');
+ assert.equal(taskPlace(mixed).text,'Novi Sad · ili na daljinu');
+ assert.deepEqual(publicFeatures(all).features.map(x=>x.id),[physical.id,mixed.id]);
+ const shown=discoveryItems(all,{...initialMarketplaceView(),where:'remote',place:'Niš',area:[21,43,22,44]},undefined);
+ assert.deepEqual(shown.map(x=>x.id),[mixed.id,remote.id]);
+});
