@@ -101,6 +101,8 @@ type ParsedTurn = {
   // Set only by the deterministic guard, never accepted from model output.
   priceRetraction?: 'UNSUPPORTED_CURRENCY' | 'AMBIGUOUS_CURRENCY' | 'UNSUPPORTED_PRICE_BASIS';
   locationAction?: LocationAction;
+  // A rejected provider topology is never a new fact or permission to bind the old mode.
+  geographyRejected?: boolean;
   dialogue?: { next: string; questionKey: string; taskRelation: string; priceUnit: string; schedulePattern: string };
   // Validated current-turn provider proposal. Never part of a fact/SQL receipt.
   intentDecision?: ReturnType<typeof takeConversationIntent>;
@@ -673,6 +675,8 @@ function normalizeLocationPoint(p: unknown, fallbackCity = ''): { city: string; 
     }
   } else if (typeof p === 'object' && !Array.isArray(p)) {
     const rec = p as Record<string, unknown>;
+    if (Object.keys(rec).some(key => !['city','area','label'].includes(key)
+      || rec[key] != null && typeof rec[key] !== 'string')) return null;
     city = typeof rec.city === 'string' ? rec.city.trim() : '';
     area = typeof rec.area === 'string' ? rec.area.trim() : '';
     label = typeof rec.label === 'string' ? rec.label.trim() : '';
@@ -701,65 +705,48 @@ function normalizeLocationPoint(p: unknown, fallbackCity = ''): { city: string; 
   if (!area && label && label.toLowerCase() !== city.toLowerCase()) area = label;
 
   if (!city && !area && !label) return null;
+  if ([city,area,label].some(text => /[\u0000-\u001f\u007f]/u.test(text))
+    || Array.from(city).length > 160 || Array.from(area).length > 160 || Array.from(label).length > 240) return null;
   return { city, area, label };
 }
 
 function normalizeAiGeographyProposal(val: unknown): unknown {
-  if (!val || typeof val !== 'object' || Array.isArray(val)) return val;
+  if (!val || typeof val !== 'object' || Array.isArray(val)) return null;
   const raw = val as Record<string, any>;
+  // Compatibility aliases may repair a wire shape, never discard an explicit
+  // execution option or turn an incomplete transport into a stationary task.
+  if (Object.keys(raw).some(key => !['mode','start','end','waypoints','serviceArea','origin','from','pickup',
+    'city','area','label','destination','to','finish','dropoff','arrival'].includes(key))) return null;
   let mode = typeof raw.mode === 'string' ? raw.mode.toUpperCase() : '';
-  if (['ROUTE', 'TRANSPORT', 'PREVOZ', 'VOZNJA', 'VOZENO', 'SELIDBA', 'MOVE'].includes(mode)) {
-    mode = 'POINT_TO_POINT';
-  }
-
-  if (mode === 'REMOTE') return { mode: 'REMOTE' };
+  if (['ROUTE', 'TRANSPORT', 'PREVOZ', 'VOZNJA', 'VOZENO', 'SELIDBA', 'MOVE'].includes(mode)) mode = 'POINT_TO_POINT';
 
   const rawStartInput = raw.start ?? raw.origin ?? raw.from ?? raw.pickup ?? (raw.city || raw.area || raw.label ? { city: raw.city, area: raw.area, label: raw.label } : null);
   const rawEndInput = raw.end ?? raw.destination ?? raw.to ?? raw.finish ?? raw.dropoff ?? raw.arrival;
+  if (!mode && raw.mode == null) mode = rawEndInput ? 'POINT_TO_POINT' : 'STATIONARY';
+  if (!GEOGRAPHY_MODES.has(mode)) return null;
+  const rawWaypoints = raw.waypoints ?? [];
+  if (!Array.isArray(rawWaypoints) || rawWaypoints.length > 20) return null;
+  if (mode === 'REMOTE') return rawStartInput != null || rawEndInput != null || raw.serviceArea != null || rawWaypoints.length
+    ? null : { mode: 'REMOTE' };
 
-  if (!mode) {
-    mode = rawEndInput ? 'POINT_TO_POINT' : 'STATIONARY';
-  } else if (!GEOGRAPHY_MODES.has(mode)) {
-    mode = rawEndInput ? 'POINT_TO_POINT' : 'STATIONARY';
-  }
+  const start = normalizeLocationPoint(rawStartInput);
+  const end = normalizeLocationPoint(rawEndInput, start?.city);
+  const serviceArea = normalizeLocationPoint(raw.serviceArea);
+  if (rawStartInput != null && !start || rawEndInput != null && !end || raw.serviceArea != null && !serviceArea) return null;
+  if (start && !start.city && end?.city) start.city = end.city;
+  if (end && !end.city && start?.city) end.city = start.city;
+  const waypoints = rawWaypoints.map((w: unknown) => normalizeLocationPoint(w, start?.city));
+  if (waypoints.some(w => !w)) return null;
 
-  let start = normalizeLocationPoint(rawStartInput);
-  let end = normalizeLocationPoint(rawEndInput, start?.city);
-  if (start && !start.city && end?.city) {
-    start.city = end.city;
+  switch (mode) {
+    case 'STATIONARY': return start && !end && !serviceArea && !waypoints.length ? { mode, start } : null;
+    case 'POINT_TO_POINT': return start && end && !serviceArea && !waypoints.length ? { mode, start, end } : null;
+    case 'MULTI_STOP': return start && !serviceArea && (end || waypoints.length)
+      ? { mode, start, ...(end ? { end } : {}), ...(waypoints.length ? { waypoints } : {}) } : null;
+    case 'AREA_BASED': return !end && !waypoints.length && (start || serviceArea)
+      ? { mode, ...(start ? { start } : {}), ...(serviceArea ? { serviceArea } : {}) } : null;
+    default: return null;
   }
-  if (end && !end.city && start?.city) {
-    end.city = start.city;
-  }
-
-  if (mode === 'STATIONARY') {
-    if (start && (start.city || start.area || start.label)) {
-      return { mode: 'STATIONARY', start };
-    }
-  }
-
-  if (mode === 'POINT_TO_POINT') {
-    if (start && end) {
-      return { mode: 'POINT_TO_POINT', start, end };
-    }
-    if (start && !end) {
-      return { mode: 'STATIONARY', start };
-    }
-  }
-
-  if (mode === 'MULTI_STOP') {
-    const rawWaypoints = Array.isArray(raw.waypoints) ? raw.waypoints : [];
-    const waypoints = rawWaypoints.map((w: unknown) => normalizeLocationPoint(w, start?.city)).filter(Boolean);
-    if (start) {
-      return { mode: 'MULTI_STOP', start, ...(end ? { end } : {}), waypoints };
-    }
-  }
-
-  if (mode === 'AREA_BASED') {
-    if (start) return { mode: 'AREA_BASED', start };
-  }
-
-  return val;
 }
 
 function valueMatchesContract(key: string, value: unknown): boolean {
@@ -821,6 +808,7 @@ function parseV2Output(parsed: any, maxProposals = 12): ParsedTurn {
     : '';
   if (!assistantMessage || assistantMessage.length > 1200 || safety === 'BLOCK' && parsed.facts.length) throw new Error('ASSISTANT_MESSAGE_INVALID');
   const proposals: Array<Record<string, unknown>> = [];
+  let geographyRejected = false;
   if (safety !== 'BLOCK') {
     const seen = new Set<string>();
     for (const fact of Array.isArray(parsed?.facts) ? parsed.facts : []) {
@@ -828,11 +816,15 @@ function parseV2Output(parsed: any, maxProposals = 12): ParsedTurn {
       if (!exact(fact, ['key', 'valueJson', 'displayValue', 'evidence', 'confidence']) ||
         !interviewFactKeySet.has(key) || seen.has(key) || typeof fact.valueJson !== 'string') throw new Error('AI_V2_FACT_INVALID');
       let value: unknown;
-      try { value = JSON.parse(fact.valueJson); } catch { continue; }
+      try { value = JSON.parse(fact.valueJson); } catch {
+        if (key === 'need.task_geography') geographyRejected = true;
+        continue;
+      }
       if (key === 'need.task_geography') {
         value = normalizeAiGeographyProposal(value);
       }
       if (!valueMatchesContract(key, value)) {
+        if (key === 'need.task_geography') geographyRejected = true;
         console.warn('NEED_AI_OUTPUT_GATE_FACT_SKIPPED', key);
         continue;
       }
@@ -866,7 +858,8 @@ function parseV2Output(parsed: any, maxProposals = 12): ParsedTurn {
       });
     }
   }
-  return { safety, assistantMessage, proposals, dialogue };
+  return { safety: geographyRejected && safety === 'ALLOW' ? 'CLARIFY' : safety, assistantMessage, proposals, dialogue,
+    ...(geographyRejected ? { geographyRejected: true } : {}) };
 }
 
 async function callGemini(
@@ -911,7 +904,23 @@ async function callGemini(
     // same complete catalog. No tool loop or second model can alter the answer.
     // Public title/description never carry a contact or exact house number,
     // whatever the model wrote; the reply says once what was left out.
-    const guarded = scrubPublicTaskProposals(guardConversationTurn(parsedTurn,text,history,activeFacts,timeContext,locationContext,pendingDeadlineQuestion)).turn;
+    let guarded = guardConversationTurn(parsedTurn,text,history,activeFacts,timeContext,locationContext,pendingDeadlineQuestion);
+    if (parsedTurn.geographyRejected && ['ALLOW','CLARIFY'].includes(guarded.safety)) {
+      // Keep independent facts and the prior coherent location. Do not treat a
+      // rejected model topology as confirmation of the previous execution mode.
+      const priorGeography = activeFacts.some(f => f.fact_key === 'need.task_geography' && f.status !== 'UNKNOWN');
+      const coupled = ['need.exact_address','need.access_notes','need.handoff',
+        ...(priorGeography ? ['need.task_country_code','need.title','need.description','need.category'] : [])];
+      const locationQuestion = parsedTurn.dialogue?.next === 'ASK' && parsedTurn.dialogue.questionKey === 'need.task_geography'
+        && parsedTurn.assistantMessage.includes('?');
+      guarded = { ...guarded, geographyRejected: true, safety: 'CLARIFY',
+        proposals: guarded.proposals.filter(p => !coupled.includes(String(p.key))),
+        assistantMessage: locationQuestion ? parsedTurn.assistantMessage
+          : 'Lokaciju još nisam mogao pouzdano da povežem. Ne morate ponavljati ostale podatke.',
+        dialogue: guarded.dialogue ? { ...guarded.dialogue, next: locationQuestion ? 'ASK' : 'ACK',
+          questionKey: locationQuestion ? 'need.task_geography' : '' } : undefined };
+    }
+    guarded = scrubPublicTaskProposals(guarded).turn;
     return { ...guarded, intentDecision, intentAllowsChanges };
   };
   let payloadBody: string;
@@ -1932,7 +1941,7 @@ Deno.serve(async (req: Request) => {
       let categoryPresent = false;
       let unchangedClassificationInput = false;
       let classificationTechnicalMessage = '';
-      if (singlePassActive && aiTurn.intentAllowsChanges && ['ALLOW','CLARIFY'].includes(aiTurn.safety)) {
+      if (singlePassActive && aiTurn.intentAllowsChanges && !aiTurn.geographyRejected && ['ALLOW','CLARIFY'].includes(aiTurn.safety)) {
         const turnProposals = aiTurn.proposals ?? [];
         const fact = (key: string) => activeFacts.find((f: any) => f.fact_key === key && f.status !== 'UNKNOWN')?.fact_value;
         const effectiveFact = (key: string) => turnProposals.find((p: any) => p.key === key)?.value ?? fact(key);

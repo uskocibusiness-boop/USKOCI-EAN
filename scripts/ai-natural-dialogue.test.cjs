@@ -601,6 +601,32 @@ test('transport/moving geography normalizes alternative keys, routes and inherit
   assert.equal(norm3.end.city, 'Novi Sad');
 });
 
+test('incomplete routes, invalid stops and unsupported modes are never silently narrowed',()=>{
+  const point={city:'Novi Sad',label:'Liman'};
+  for(const raw of [
+    {mode:'POINT_TO_POINT',start:point},
+    {mode:'MULTI_STOP',start:point,waypoints:[{city:'Novi Sad',label:'Centar'},null]},
+    {mode:'MULTI_STOP',start:point,waypoints:[]},
+    {mode:'STATIONARY',start:point,end:{city:'Beograd'}},
+    {mode:'REMOTE',start:point},
+    {mode:'BOTH',start:point},
+    {mode:'STATIONARY',start:point,acceptsRemote:true},
+    {mode:'STATIONARY',start:{city:'Novi Sad',label:42}},
+    {mode:'STATIONARY',start:{city:'Novi Sad',label:'Liman',latitude:45}},
+    {mode:'MULTI_STOP',start:point,waypoints:[{city:'Novi Sad',label:'x'.repeat(241)}]},
+  ]) assert.equal(sandbox.normalizeGeo(raw),null,JSON.stringify(raw));
+});
+
+test('an area-based task keeps its independently stated service area',()=>{
+  const start={city:'Novi Sad',label:'Liman'},serviceArea={city:'Novi Sad',label:'Centar'};
+  const withBoth=sandbox.normalizeGeo({mode:'AREA_BASED',start,serviceArea});
+  assert.equal(withBoth.start.label,'Liman');
+  assert.equal(withBoth.serviceArea.label,'Centar');
+  const areaOnly=sandbox.normalizeGeo({mode:'AREA_BASED',serviceArea});
+  assert.equal(areaOnly.serviceArea.label,'Centar');
+  assert.equal(areaOnly.start,undefined);
+});
+
 test('draft ready for REVIEW defaults need.task_country_code to RS and preserves natural assistant message',()=>{
   const readyFacts = active([
     ['need.title', 'Prevoz troseda sa Dorćola na Zvezdaru'],

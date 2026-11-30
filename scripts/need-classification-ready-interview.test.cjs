@@ -135,6 +135,29 @@ test('DEV 9204e07e-: a ready interview with known service and no decision gives 
   assert.equal(result.provider.length, 1);
 });
 
+test('an incomplete transport proposal does not rewrite known geography or classify the previous mode', async () => {
+  const text='Ipak prevoz od Limana, kraj ćemo razjasniti.';
+  for(const geography of [fact('need.task_geography',{mode:'POINT_TO_POINT',start:{city:'Novi Sad',label:'Liman'}},'Liman',text),
+    {...fact('need.task_geography',null,'Liman',text),valueJson:'{invalid'}]) {
+    const output=provider(text,{facts:[
+      geography,
+      fact('need.exact_address','Liman','Liman',text),
+      fact('need.people_needed',2,'2',text),
+    ]});
+    const result=await needHarness(text,output,{activeFacts:herbarium,catalog:[
+      {categoryId:id(30),label:'Izrada herbarijuma',parentId:null,isLeaf:true,aliases:[],modes:['REMOTE']},
+    ]}).run();
+    assert.equal(result.events.at(-1)?.kind,'final',JSON.stringify(result.logs));
+    assert.equal(result.writes.length,1);
+    const write=result.writes[0];
+    assert.equal(write.name,'rpc_ai_complete_need_turn_v2_service');
+    assert.equal(write.args.p_safety,'CLARIFY');
+    assert.deepEqual(write.args.p_proposals.map(p=>p.key),['need.people_needed']);
+    assert.doesNotMatch(write.args.p_assistant_message,/sve potrebne|pregled je spreman/u);
+    assert.equal(result.provider.length,1);
+  }
+});
+
 test('catalog outage with known work never asks the user to repeat the service', async () => {
   const text = 'Pa najbolje ponude.';
   const result = await needHarness(text, provider(text), { activeFacts: herbarium, catalogUnavailable: true }).run();
@@ -299,8 +322,8 @@ test('location (map) turns carry the decision schema and the same first-plan wri
   assert.match(source, /const factSchema = schemaVersion === NEED_FACT_SCHEMA_V2\s*\?\s*\(locationContext \? locationProviderSchema\(v2ProviderSchema\(maxProposals\)\)/);
   assert.match(source, /const responseSchema = singlePass \? withSinglePassTaxonomySchema\(factSchema\) : factSchema;/,
     'the taxonomy schema wraps the location schema too');
-  assert.match(source, /if \(singlePassActive && aiTurn\.intentAllowsChanges && \['ALLOW','CLARIFY'\]\.includes\(aiTurn\.safety\)\) \{/,
-    'classification is not skipped for location turns');
+  assert.match(source, /if \(singlePassActive && aiTurn\.intentAllowsChanges && !aiTurn\.geographyRejected && \['ALLOW','CLARIFY'\]\.includes\(aiTurn\.safety\)\) \{/,
+    'valid map turns retain classification; rejected topology cannot bind the previous mode');
   assert.match(source, /\(locationContext \? 'rpc_ai_complete_need_location_turn_with_first_plan_service'/);
   assert.match(source, /needClassificationReminder\(/, 'the per-turn reminder is built for map turns as well');
 });
