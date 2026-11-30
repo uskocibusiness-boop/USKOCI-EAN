@@ -47,7 +47,7 @@ jobs:
         run: |
           set -euo pipefail
           python -m venv "$RUNNER_TEMP/semgrep-env"
-          "$RUNNER_TEMP/semgrep-env/bin/pip" install --disable-pip-version-check semgrep==1.125.0
+          "$RUNNER_TEMP/semgrep-env/bin/pip" install --disable-pip-version-check semgrep==1.125.0 setuptools==80.9.0
           report="$RUNNER_TEMP/semgrep-report.json"
           status=0
           "$RUNNER_TEMP/semgrep-env/bin/semgrep" scan --metrics=off --disable-version-check --config p/javascript --config p/typescript --error --json --output "$report" src supabase/functions || status=$?
