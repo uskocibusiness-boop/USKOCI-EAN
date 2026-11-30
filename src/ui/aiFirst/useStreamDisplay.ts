@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 type Input = {
   conversationKey?: string;
@@ -132,33 +132,42 @@ export const REVEAL_PACE = { wordMs: 32, maxLagMs: 1200, frameMs: 16, catchUpFra
  * at once (no extra wait after the dots). A completed reply that contradicts the
  * shown preview replaces it in one direct swap; a provisional target never shrinks it.
  */
-export function resolveReveal(target: string, previous: string, options: { reduced: boolean; committed: boolean }): string {
+export function resolveReveal(target: string, previous: string, options: { reduced: boolean; committed: boolean }, boundaries?: readonly number[]): string {
   if (!target) return '';
   if (options.reduced) return target;
   if (previous && target.startsWith(previous)) return previous;
   if (previous && !options.committed) {
     // Defensive only (received text is append-only): keep the longest still-valid word prefix.
-    const kept = revealBoundaries(target).filter(end => previous.startsWith(target.slice(0, end))).at(-1);
+    const kept = (boundaries ?? revealBoundaries(target)).filter(end => previous.startsWith(target.slice(0, end))).at(-1);
     if (kept) return target.slice(0, kept);
   }
   // A different completed reply: one swap to the whole text, no retyping of words already read.
   if (previous) return target;
-  return target.slice(0, revealBoundaries(target)[0]);
+  return target.slice(0, (boundaries ?? revealBoundaries(target))[0]);
 }
 
 /** Advance a reveal by `elapsedMs`; `carry` is the fractional word budget kept between frames. */
-export function advanceReveal(target: string, shown: string, elapsedMs: number, carry = 0): { text: string; carry: number } {
+export function advanceReveal(target: string, shown: string, elapsedMs: number, carry = 0, boundaries?: readonly number[]): { text: string; carry: number } {
   if (!target.startsWith(shown)) return { text: shown, carry: 0 };
-  const ahead = revealBoundaries(target).filter(end => end > shown.length);
-  if (!ahead.length) return { text: shown, carry: 0 };
+  const ends = boundaries ?? revealBoundaries(target);
+  // Boundaries are sorted: locate the first unseen word without allocating a
+  // filtered array or segmenting the entire reply on each animation frame.
+  let first = 0, limit = ends.length;
+  while (first < limit) {
+    const middle = first + Math.floor((limit - first) / 2);
+    if (ends[middle] <= shown.length) first = middle + 1;
+    else limit = middle;
+  }
+  const remaining = ends.length - first;
+  if (!remaining) return { text: shown, carry: 0 };
   const budget = carry + Math.max(0, elapsedMs) / REVEAL_PACE.wordMs;
   let words = Math.floor(budget);
-  const excess = ahead.length - Math.floor(REVEAL_PACE.maxLagMs / REVEAL_PACE.wordMs);
+  const excess = remaining - Math.floor(REVEAL_PACE.maxLagMs / REVEAL_PACE.wordMs);
   const frames = Math.max(1, (Math.max(0, elapsedMs) || REVEAL_PACE.frameMs) / REVEAL_PACE.frameMs);
   if (excess > 0) words = Math.max(words, Math.ceil(excess * Math.min(1, frames / REVEAL_PACE.catchUpFrames)));
-  words = Math.min(ahead.length, words);
+  words = Math.min(remaining, words);
   if (words <= 0) return { text: shown, carry: budget };
-  return { text: target.slice(0, ahead[words - 1]), carry: words === ahead.length ? 0 : Math.max(0, budget - words) };
+  return { text: target.slice(0, ends[first + words - 1]), carry: words === remaining ? 0 : Math.max(0, budget - words) };
 }
 
 /**
@@ -168,10 +177,18 @@ export function advanceReveal(target: string, shown: string, elapsedMs: number, 
  */
 export function usePacedReveal(owner: object, target: string, options: { reduced: boolean; committed: boolean }): string {
   const [paced, setPaced] = useState<{ owner: object; text: string }>(() => ({ owner, text: '' }));
-  const shown = resolveReveal(target, paced.owner === owner ? paced.text : '', options);
-  const latest = useRef({ owner, target, shown });
+  const boundaries = useMemo(() => revealBoundaries(target), [target]);
+  const shown = resolveReveal(target, paced.owner === owner ? paced.text : '', options, boundaries);
+  const latest = useRef({ owner, target, shown, boundaries });
   const loop = useRef<{ frame: number | null; last: number | null; carry: number }>({ frame: null, last: null, carry: 0 });
-  useLayoutEffect(() => { latest.current = { owner, target, shown }; });
+  useLayoutEffect(() => {
+    if (latest.current.owner !== owner) {
+      const clock = loop.current;
+      if (clock.frame !== null) cancelAnimationFrame(clock.frame);
+      clock.frame = null; clock.last = null; clock.carry = 0;
+    }
+    latest.current = { owner, target, shown, boundaries };
+  });
   // What was shown (first word, a reduced-motion whole text, a swap) becomes the base of the next render, so turning
   // reduced motion off again, or any later render, can never retract it.
   const stale = paced.owner !== owner || paced.text !== shown;
@@ -190,7 +207,7 @@ export function usePacedReveal(owner: object, target: string, options: { reduced
       // Constant/unknown frame stamps still advance by one frame; a restarted loop never "catches up" a pause.
       const elapsed = clock.last !== null && time > clock.last ? time - clock.last : REVEAL_PACE.frameMs;
       clock.last = time;
-      const step = advanceReveal(now.target, now.shown, elapsed, clock.carry);
+      const step = advanceReveal(now.target, now.shown, elapsed, clock.carry, now.boundaries);
       clock.carry = step.carry;
       if (step.text !== now.shown) setPaced({ owner: now.owner, text: step.text });
       else if (now.shown !== now.target) clock.frame = requestAnimationFrame(tick);
