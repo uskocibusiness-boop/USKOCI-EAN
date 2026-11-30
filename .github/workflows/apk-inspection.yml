@@ -30,17 +30,16 @@ jobs:
           du -b "$apk"
           sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
           test -n "$sdk"
-          analyzer="$(find "$sdk/cmdline-tools" -type f -name apkanalyzer | sort -V | tail -1)"
+          aapt="$(find "$sdk/build-tools" -type f -name aapt2 | sort -V | tail -1)"
           signer="$(find "$sdk/build-tools" -type f -name apksigner | sort -V | tail -1)"
           align="$(find "$sdk/build-tools" -type f -name zipalign | sort -V | tail -1)"
-          test -x "$analyzer" && test -x "$signer" && test -x "$align"
-          "$analyzer" manifest application-id "$apk"
-          "$analyzer" manifest min-sdk "$apk"
-          "$analyzer" manifest target-sdk "$apk"
-          "$analyzer" manifest debuggable "$apk"
-          "$analyzer" manifest permissions "$apk"
-          "$signer" verify --verbose "$apk"
-          "$align" -c -P 16 4 "$apk"
+          test -x "$aapt" && test -x "$signer" && test -x "$align"
+          status=0
+          "$aapt" dump badging "$apk" | grep -E '^package:|^sdkVersion:|^targetSdkVersion:|^uses-permission:|^application-debuggable|^native-code:' || status=1
+          "$aapt" dump xmltree "$apk" --file AndroidManifest.xml | grep -E 'android:debuggable|android:allowBackup|android:usesCleartextTraffic|android:largeHeap' || true
+          "$signer" verify --verbose "$apk" || status=1
+          "$align" -c -P 16 4 "$apk" || status=1
+          exit "$status"
       - name: Inspect archive integrity and largest native and bundled resources
         if: "!cancelled()"
         run: |
