@@ -307,6 +307,10 @@ if (!PREIMAGE) test('a quiet stream shows its last plain word instead of waiting
     assert.equal(quietStreamText('Imate li okvirni budžet?'), 'Imate li okvirni budžet?');
     assert.equal(quietStreamText('Koliko kvadrata ima stan'), 'Koliko kvadrata ima stan');
     assert.equal(quietStreamText('Може ли у суботу'), 'Може ли у суботу');
+    // A later ordinary character must never make an earlier malformed UTF-16 unit visible.
+    for (const malformed of ['Pa \ud83d da', 'Pa \udc00 da', 'Pa \ud83d\ud83d da']) {
+      assert.equal(quietStreamText(malformed), stableStreamPrefix(malformed));
+    }
     for (const growing of ['Hvala 👍', 'Super 👩\u200d', 'Pa \ud83d']) assert.equal(quietStreamText(growing), stableStreamPrefix(growing), growing);
   }
 });

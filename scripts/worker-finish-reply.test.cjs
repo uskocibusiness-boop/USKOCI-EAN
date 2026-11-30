@@ -44,6 +44,20 @@ test('a genuine follow-up question is kept while a false completed Save claim is
 });
 
 
+test('a safe negative statement cannot authorize a later false save or activation claim', async () => {
+  const { finishReplyMessage } = await runtime();
+  const safe = 'Profil još nije sačuvan niti aktiviran; prvo ga pregledajte.';
+  assert.equal(finishReplyMessage(safe), safe);
+  for (const message of [
+    'Profil nije sačuvan, ali je aktiviran.',
+    'Profil nije sačuvan. Vaše usluge su objavljene.',
+    'Профил није сачуван, али су услуге објављене.',
+    'Profil nije sačuvan, ali sam ga aktivirao.',
+    'Profil nisam sačuvala, ali sam ga aktivirala.',
+    'Профил није сачуван, али сада радите само на локацији.',
+  ]) assert.equal(finishReplyMessage(message), 'Pregledajte profil pre nego što potvrdite čuvanje ili aktivaciju.');
+});
+
 test('semantic finish is Worker-only, requires actual user evidence and keeps the client V1 hint', async () => {
   const { withConversationIntentSchema, takeConversationIntent, guardInterviewIntentOutput, intentAllowsDomain, conversationIntentHint, applyWorkerServiceChanges } = await import('../supabase/functions/_shared/conversationIntent.mjs');
   const schema={properties:{}};

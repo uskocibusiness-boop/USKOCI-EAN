@@ -51,7 +51,7 @@ const SPACE = /[ \t\r\n]/;
  * continuation in the next delta. Keep it pending until another grapheme
  * arrives. The canonical message, never a timer, exposes the final tail.
  */
-export function stableStreamPrefix(raw: string): string {
+function validUtf16End(raw: string): number {
   // Transport chunks may end between UTF-16 surrogates. Do not expose a lone
   // surrogate, even when a platform segmenter would accept it as a character.
   let validEnd = 0;
@@ -66,7 +66,11 @@ export function stableStreamPrefix(raw: string): string {
       validEnd++;
     }
   }
-  const valid = raw.slice(0, validEnd);
+  return validEnd;
+}
+
+export function stableStreamPrefix(raw: string): string {
+  const valid = raw.slice(0, validUtf16End(raw));
   if (segmenter) {
     try {
       let end = 0;
@@ -93,9 +97,8 @@ export const STREAM_QUIET_MS = 300;
 const PLAIN_LAST = /[\p{Script=Latin}\p{Script=Cyrillic}\p{Nd}\p{P}\p{Zs}]$/u;
 export function quietStreamText(raw: string): string {
   const stable = stableStreamPrefix(raw);
-  const last = raw.codePointAt(raw.length - 1);
-  if (last === undefined || (last >= 0xd800 && last <= 0xdfff)) return stable;
-  return PLAIN_LAST.test(raw) ? raw : stable;
+  if (!PLAIN_LAST.test(raw) || validUtf16End(raw) !== raw.length) return stable;
+  return raw;
 }
 
 /**
