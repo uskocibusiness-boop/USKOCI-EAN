@@ -255,6 +255,22 @@ test('a unique known catalog leaf can skip repeated provider decision but still 
   }
 });
 
+test('changed confirmed scope or execution mode cannot silently reuse an omitted taxonomy decision', async () => {
+  const catalog = [{ categoryId: id(30), label: 'Herbarijumi', parentId: null, isLeaf: true,
+    aliases: ['Izrada herbarijuma'], modes: ['REMOTE','ON_SITE'] }];
+  for (const [text, change] of [
+    ['Ipak mi treba samo savet o izradi herbarijuma.', fact('need.description', 'Potrebno je samo savetovanje o izradi herbarijuma.', 'Savetovanje', 'samo savet')],
+    ['Ipak se radi uživo u Novom Sadu.', fact('need.task_geography', { mode: 'STATIONARY', start: { city: 'Novi Sad' } }, 'Novi Sad', 'uživo u Novom Sadu')],
+  ]) {
+    const result = await needHarness(text, provider(text, { facts: [change] }), { activeFacts: herbarium, catalog }).run();
+    assert.equal(result.writes.length, 1, JSON.stringify(result.logs));
+    assert.equal(result.writes[0].name, 'rpc_ai_complete_need_turn_v2_service');
+    assert.ok(result.writes[0].args.p_proposals.some(p => p.key === change.key));
+    assert.equal(result.provider.length, 1);
+    assert.doesNotMatch(result.writes[0].args.p_assistant_message, DEAD_END);
+  }
+});
+
 test('every turn with a known service and mode asks the model for its decision (request-local runtime reminder)', async () => {
   const text = 'Pa najbolje ponude.';
   const result = await needHarness(text, provider(text), { activeFacts: herbarium }).run();

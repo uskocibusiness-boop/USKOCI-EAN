@@ -1967,7 +1967,10 @@ Deno.serve(async (req: Request) => {
 
         const effMode = taskTaxonomyMode(effGeo);
         let effectiveDecisions = taxonomyDecisions;
-        if (effectiveDecisions.length === 0 && classificationService && effMode && fullCatalog?.verifiedComplete) {
+        // An exact label can resolve the first identity or an unchanged scope.
+        // It is not a new semantic decision when existing work/mode/handoff changed.
+        const exactReuseAllowed = !pendingClarificationHint && (priorFingerprint === null || unchangedClassificationInput);
+        if (effectiveDecisions.length === 0 && exactReuseAllowed && classificationService && effMode && fullCatalog?.verifiedComplete) {
           const { leaf: matchingLeaf, ambiguous } = needCatalogIdentity(fullCatalog, classificationService);
           if (ambiguous)
             classificationTechnicalMessage = 'Povezivanje usluge zahteva dodatnu proveru. Ne morate ponavljati opis posla.';
