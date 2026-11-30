@@ -3,7 +3,7 @@
 DO $test$
 DECLARE a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); r uuid:=gen_random_uuid();
  g uuid:=gen_random_uuid(); k uuid:=gen_random_uuid(); token uuid:=gen_random_uuid();
- factor uuid:=gen_random_uuid(); sid uuid:=gen_random_uuid(); v jsonb; d text;
+ factor uuid:=gen_random_uuid(); sid uuid:=gen_random_uuid(); ident uuid:=gen_random_uuid(); one uuid:=gen_random_uuid(); web uuid:=gen_random_uuid(); v jsonb; d text;
  sig regprocedure:='public.rpc_complete_account_closure_action_service(uuid,uuid,uuid,uuid,text)'::regprocedure;
  original_md5 text;
  anchor text:='or exists(select 1 from auth.sessions where user_id=p_account_id)) then raise exception ''CLOSURE_AUTH_NOT_CLOSED''';
@@ -37,7 +37,21 @@ BEGIN
   RAISE EXCEPTION 'restore baseline receipt' USING ERRCODE='P9998';
  EXCEPTION WHEN SQLSTATE 'P9998' THEN NULL; END;
  -- Qualify proposed narrow change inside the same rollback-only subtransaction.
- EXECUTE replace(d,anchor,replacement);
+ EXECUTE replace(d,$old$not exists(select 1 from auth.users where id=p_account_id and deleted_at is not null and coalesce(encrypted_password,'')='' and coalesce(raw_user_meta_data,'{}')='{}' and coalesce(raw_app_meta_data,'{}')='{}') or exists(select 1 from auth.sessions where user_id=p_account_id)$old$,$new$not exists(select 1 from auth.users where id=p_account_id and deleted_at is not null and coalesce(encrypted_password,'')='' and coalesce(raw_user_meta_data,'{}')='{}' and coalesce(raw_app_meta_data,'{}')='{}' and coalesce(confirmation_token,'')='' and coalesce(recovery_token,'')='' and coalesce(email_change_token_current,'')='' and coalesce(email_change_token_new,'')='' and coalesce(phone_change_token,'')='')
+ or exists(select 1 from auth.sessions where user_id=p_account_id)
+ or exists(select 1 from auth.mfa_factors where user_id=p_account_id)
+ or exists(select 1 from auth.refresh_tokens where user_id=p_account_id::text and revoked is distinct from true)
+ or exists(select 1 from auth.one_time_tokens where user_id=p_account_id)
+ or exists(select 1 from auth.webauthn_credentials where user_id=p_account_id)
+ or exists(select 1 from auth.identities where user_id=p_account_id and identity_data is distinct from '{}'::jsonb)$new$);
+ EXECUTE replace(pg_get_functiondef('public.rpc_finalize_account_closure_service(uuid,uuid)'::regprocedure),$anchor$if e.state='CLOSED' then return e.receipt;end if;$anchor$,$final$if e.state='CLOSED' then return e.receipt;end if;
+ if (not exists(select 1 from auth.users where id=p_account_id and deleted_at is not null and coalesce(encrypted_password,'')='' and coalesce(raw_user_meta_data,'{}')='{}' and coalesce(raw_app_meta_data,'{}')='{}' and coalesce(confirmation_token,'')='' and coalesce(recovery_token,'')='' and coalesce(email_change_token_current,'')='' and coalesce(email_change_token_new,'')='' and coalesce(phone_change_token,'')='')
+ or exists(select 1 from auth.sessions where user_id=p_account_id)
+ or exists(select 1 from auth.mfa_factors where user_id=p_account_id)
+ or exists(select 1 from auth.refresh_tokens where user_id=p_account_id::text and revoked is distinct from true)
+ or exists(select 1 from auth.one_time_tokens where user_id=p_account_id)
+ or exists(select 1 from auth.webauthn_credentials where user_id=p_account_id)
+ or exists(select 1 from auth.identities where user_id=p_account_id and identity_data is distinct from '{}'::jsonb)) then raise exception 'CLOSURE_AUTH_NOT_CLOSED' using errcode='55000';end if;$final$);
  BEGIN
   PERFORM public.rpc_complete_account_closure_action_service(a,g,k,token,'AUTH_IDENTITY_ERASED_SUBJECT_RETAINED');
   RAISE EXCEPTION 'MFA_ACCEPTED';
@@ -55,6 +69,24 @@ BEGIN
   RAISE EXCEPTION 'SESSION_ACCEPTED';
  EXCEPTION WHEN SQLSTATE '55000' THEN IF SQLERRM<>'CLOSURE_AUTH_NOT_CLOSED' THEN RAISE; END IF; END;
  DELETE FROM auth.sessions WHERE id=sid AND user_id=a;
+ INSERT INTO auth.identities(id,user_id,provider_id,provider,identity_data) VALUES(ident,a,ident::text,'google','{"sub":"fixture-only"}');
+ BEGIN
+  PERFORM public.rpc_complete_account_closure_action_service(a,g,k,token,'AUTH_IDENTITY_ERASED_SUBJECT_RETAINED');
+  RAISE EXCEPTION 'IDENTITY_ACCEPTED';
+ EXCEPTION WHEN SQLSTATE '55000' THEN IF SQLERRM<>'CLOSURE_AUTH_NOT_CLOSED' THEN RAISE; END IF; END;
+ UPDATE auth.identities SET identity_data='{}' WHERE id=ident AND user_id=a;
+ INSERT INTO auth.one_time_tokens(id,user_id,token_type,token_hash,relates_to) VALUES(one,a,'recovery_token','fixture-hash','fixture');
+ BEGIN
+  PERFORM public.rpc_complete_account_closure_action_service(a,g,k,token,'AUTH_IDENTITY_ERASED_SUBJECT_RETAINED');
+  RAISE EXCEPTION 'ONE_TIME_ACCEPTED';
+ EXCEPTION WHEN SQLSTATE '55000' THEN IF SQLERRM<>'CLOSURE_AUTH_NOT_CLOSED' THEN RAISE; END IF; END;
+ DELETE FROM auth.one_time_tokens WHERE id=one AND user_id=a;
+ INSERT INTO auth.webauthn_credentials(id,user_id,credential_id,public_key) VALUES(web,a,uuid_send(web),uuid_send(web));
+ BEGIN
+  PERFORM public.rpc_complete_account_closure_action_service(a,g,k,token,'AUTH_IDENTITY_ERASED_SUBJECT_RETAINED');
+  RAISE EXCEPTION 'WEBAUTHN_ACCEPTED';
+ EXCEPTION WHEN SQLSTATE '55000' THEN IF SQLERRM<>'CLOSURE_AUTH_NOT_CLOSED' THEN RAISE; END IF; END;
+ DELETE FROM auth.webauthn_credentials WHERE id=web AND user_id=a;
  BEGIN
   PERFORM public.rpc_complete_account_closure_action_service(b,g,k,token,'AUTH_IDENTITY_ERASED_SUBJECT_RETAINED');
   RAISE EXCEPTION 'CROSS_OWNER_ACCEPTED';
@@ -65,11 +97,23 @@ BEGIN
  EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
  v:=public.rpc_complete_account_closure_action_service(a,g,k,token,'AUTH_IDENTITY_ERASED_SUBJECT_RETAINED');
  IF v->>'state'<>'VERIFIED' OR public.rpc_complete_account_closure_action_service(a,g,k,token,'AUTH_IDENTITY_ERASED_SUBJECT_RETAINED') IS DISTINCT FROM v THEN RAISE EXCEPTION 'CLEAN_REPLAY_FAILED'; END IF;
+ -- A newly appearing factor after a verified receipt must stop finalization.
+ INSERT INTO auth.mfa_factors(id,user_id,factor_type,status,created_at,updated_at)
+ VALUES(factor,a,'totp','verified',clock_timestamp(),clock_timestamp());
+ BEGIN
+  PERFORM public.rpc_finalize_account_closure_service(a,g);
+  RAISE EXCEPTION 'FINALIZE_WITH_MFA';
+ EXCEPTION WHEN SQLSTATE '55000' THEN IF SQLERRM<>'CLOSURE_AUTH_NOT_CLOSED' THEN RAISE; END IF; END;
+ DELETE FROM auth.mfa_factors WHERE id=factor AND user_id=a;
+ BEGIN
+  PERFORM public.rpc_finalize_account_closure_service(a,g);
+  RAISE EXCEPTION 'FINALIZE_GATE_BYPASS';
+ EXCEPTION WHEN SQLSTATE '55000' THEN IF SQLERRM='CLOSURE_AUTH_NOT_CLOSED' THEN RAISE; END IF; END;
  RAISE EXCEPTION 'rollback fixture and temporary candidate' USING ERRCODE='P9999';
  EXCEPTION WHEN SQLSTATE 'P9999' THEN NULL;
  END;
- IF md5(pg_get_functiondef(sig))<>original_md5 OR EXISTS(SELECT 1 FROM auth.users WHERE id IN(a,b))
+ IF md5(pg_get_functiondef('public.rpc_finalize_account_closure_service(uuid,uuid)'::regprocedure))<>'77182881349acebea00f1d0f66f19b5a' OR md5(pg_get_functiondef(sig))<>original_md5 OR EXISTS(SELECT 1 FROM auth.users WHERE id IN(a,b))
  OR EXISTS(SELECT 1 FROM private.closure_executions_v5 WHERE generation=g)
  OR private.closure_erasure_binding_v5() IS NOT NULL OR private.closure_binding_v5() IS NOT NULL THEN RAISE EXCEPTION 'ROLLBACK_FAILED'; END IF;
 END $test$;
-SELECT 'PASS: reproduced incomplete Auth confirmation, qualified MFA/refresh guard, session/owner/attempt/replay and rollback' AS result;
+SELECT 'PASS: combined Auth evidence, provider metadata, one-time token, WebAuthn, finalization recheck, policy gate and rollback' AS result;

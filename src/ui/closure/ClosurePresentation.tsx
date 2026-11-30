@@ -192,6 +192,7 @@ export function ClosureView({ model, commands }: { model: ClosureModel; commands
           : <PlainRow key={code} label={closureBlockerLabels[code]} last={last} />;
       })}</SettingsGroup> : null}
       {exceptions}{retention}
+      {policyMissing && !exceptions ? <SettingsAction label="Otvorite privatnu podršku" kind="secondary" disabled={busy} onPress={commands.onSupport} /> : null}
       {/* The irreversible command is always the last thing on the screen: when it cannot be used it stands here grey, with the reason beside it. */}
       <DangerAction label="Pokrenite zatvaranje naloga" busy={busy} onPress={commands.onAskStart}
         unavailable={policyMissing ? 'Zatvaranje trenutno nije dostupno.' : preparation ? 'Najpre pripremi pregled.' : 'Najpre reši obaveze navedene iznad.'} />
