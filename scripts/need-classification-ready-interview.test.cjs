@@ -134,6 +134,39 @@ test('DEV 9204e07e-: a ready interview without any decision ends with one concre
   assert.equal(result.provider.length, 1);
 });
 
+test('an ordinary Gemini acknowledgement survives an unchanged-service turn without a classification plan', async () => {
+  const text = 'Hvala Vam na pomoći.';
+  const reply = 'Razumem, ostali podaci ostaju kako smo ih dogovorili.';
+  const result = await needHarness(text, provider(text, { assistantMessage: reply, dialogue: dialogue('ACK') }),
+    { activeFacts: herbarium }).run();
+  assert.equal(result.writes.length, 1, JSON.stringify(result.logs));
+  assert.equal(result.writes[0].args.p_assistant_message, reply);
+  assert.equal(result.writes[0].name, 'rpc_ai_complete_need_turn_v2_service');
+  assert.equal(result.provider.length, 1);
+});
+
+test('an unproven readiness claim is still replaced when classification is unresolved', async () => {
+  const text = 'Hvala Vam na pomoći.';
+  const result = await needHarness(text, provider(text, {
+    assistantMessage: 'Sve je spremno za objavljivanje.', dialogue: dialogue('ACK'),
+  }), { activeFacts: herbarium }).run();
+  assert.equal(result.writes.length, 1, JSON.stringify(result.logs));
+  assert.notEqual(result.writes[0].args.p_assistant_message, 'Sve je spremno za objavljivanje.');
+  assert.equal(result.writes[0].name, 'rpc_ai_complete_need_turn_v2_service');
+});
+
+test('a changed service without a decision cannot use the ordinary-ACK exception', async () => {
+  const text = 'Ipak mi treba izrada makete, ne herbarijuma.';
+  const reply = 'Razumem, potrebno je napraviti maketu.';
+  const result = await needHarness(text, provider(text, {
+    assistantMessage: reply, dialogue: dialogue('ACK'),
+    facts: [fact('need.category', 'Izrada maketa', 'Izrada maketa', 'izrada makete')],
+  }), { activeFacts: herbarium }).run();
+  assert.equal(result.writes.length, 1, JSON.stringify(result.logs));
+  assert.notEqual(result.writes[0].args.p_assistant_message, reply);
+  assert.equal(result.writes[0].args.p_proposals.find(item => item.key === 'need.category')?.value, 'Izrada maketa');
+});
+
 test('every turn with a known service and mode asks the model for its decision (request-local runtime reminder)', async () => {
   const text = 'Pa najbolje ponude.';
   const result = await needHarness(text, provider(text), { activeFacts: herbarium }).run();

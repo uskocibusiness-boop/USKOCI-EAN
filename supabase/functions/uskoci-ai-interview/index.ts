@@ -1910,6 +1910,7 @@ Deno.serve(async (req: Request) => {
       let hasClassificationInput = false;
       let classificationService: string | null = null;
       let categoryPresent = false;
+      let unchangedClassificationInput = false;
       if (singlePassActive && aiTurn.intentAllowsChanges && ['ALLOW','CLARIFY'].includes(aiTurn.safety)) {
         const turnProposals = aiTurn.proposals ?? [];
         const fact = (key: string) => activeFacts.find((f: any) => f.fact_key === key && f.status !== 'UNKNOWN')?.fact_value;
@@ -1931,6 +1932,7 @@ Deno.serve(async (req: Request) => {
         const effectiveFingerprint=taskClassificationFingerprint({service:effCategory,scopeSummary:effectiveScope,
           mode:taskTaxonomyMode(effGeo),handoff:effHandoff});
         const classificationInputChanged=effectiveFingerprint!==null && effectiveFingerprint!==priorFingerprint;
+        unchangedClassificationInput = priorFingerprint !== null && effectiveFingerprint === priorFingerprint;
 
         const effMode = taskTaxonomyMode(effGeo);
         let effectiveDecisions = taxonomyDecisions;
@@ -1975,7 +1977,16 @@ Deno.serve(async (req: Request) => {
         }
       }
       const taxonomyPlan = singlePassCapturePlan(builtTaxonomy, fullCatalog);
-      if (categoryPresent && !locationContext)
+      // An ordinary ACK neither promises a ready review nor claims a taxonomy
+      // write. If this turn has no classification result, keep Gemini's natural
+      // answer instead of asking the person to reconfirm the same known work.
+      // A REVIEW invitation, a failed/ambiguous decision, or any claim of a
+      // completed operation still goes through the existing fail-closed guard.
+      const plainAcknowledgement = unchangedClassificationInput && !pendingClarificationHint
+        && !taxonomyPlan && !builtTaxonomy
+        && aiTurn.dialogue?.next === 'ACK'
+        && !/\?|sprem|pregled|objav|sačuv|sacuv|upis|potvrd|kategor|poveza|vezan|aktiv/iu.test(aiTurn.assistantMessage);
+      if (categoryPresent && !locationContext && !plainAcknowledgement)
         aiTurn = withUnresolvedSinglePassReply(aiTurn, builtTaxonomy, taxonomyPlan, classificationService ?? '');
       if (builtTaxonomy?.proposals?.length && !taxonomyPlan) console.info('NEED_TAXONOMY_HINT_CAPTURE', 'PAYLOAD_UNAVAILABLE');
       // Paired SQL/Edge promotion is required. Never fall back to a split write

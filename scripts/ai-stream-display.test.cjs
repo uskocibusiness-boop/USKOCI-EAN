@@ -97,6 +97,15 @@ function harness({ withoutSegmenter = false, reduced = false, strict = false } =
 
 async function scenario(options, run) { const h = harness(options); try { await h.mount(); await run(h); } finally { await h.close(); } }
 
+test('finalizing voice has one pending user bubble in the conversation thread', () => scenario({}, async h => {
+  const text = 'Potreban mi je čas francuskog';
+  await h.update({ voice: {
+    state: { phase: 'FINALIZING', finalText: text, interimText: '', session: null, error: null, fallbackText: null },
+    controller: { getSnapshot: () => ({ phase: 'FINALIZING' }) }, disabled: true, onKeepText: () => false,
+  } });
+  assert.equal(h.tree.root.findAll(node => node.type === 'View' && node.props.accessibilityLabel === `Vi, šalje se: ${text}`).length, 1);
+}));
+
 test('first live chunk stays monotone through frames and snapshots; the paced reveal stops when caught up', () => scenario({}, async h => {
   await h.update({ pending: true, busy: true, sentMessage: 'Treba mi pomoć', streamingText: 'Važi' });
   const first = h.preview(); assert.ok(first.length >= 2, 'the first word replaces the dots at once');

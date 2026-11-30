@@ -214,7 +214,8 @@ export function VoiceNotice(p: VoiceInput & { tapToTalk?: boolean; hint?: string
     const line = listening ? 'Slušamo…'
       : state.phase === 'FINALIZING' ? 'Šaljemo poruku…' : PHASE_WORDS[state.phase] ?? '';
     return <View testID="voice-notice" style={s.notice}>
-      {(listening || state.phase === 'FINALIZING') && words ? <View style={s.heardBubble}>
+      {/* While finishing, the conversation thread already owns the pending user bubble. */}
+      {listening && words ? <View style={s.heardBubble}>
         <LiveWords testID="voice-live-transcript" text={words} />
       </View> : null}
       <View style={s.noticeRow}>
