@@ -1,4 +1,5 @@
 import type { AiNeedV2Fact } from '../../contracts/aiNeedV2';
+import { decodeServiceHandoff } from '../../contracts/serviceHandoff';
 import { REQUIRED_NEED_FACT_V2_KEYS, type NeedTaskGeography } from '../../contracts/needFactsV2';
 import { calendarInstant } from '../../lib/calendarTime';
 import { raspon, vreme } from '../../lib/vreme';
@@ -59,6 +60,8 @@ export function completeDraftProposal(facts: readonly SummaryFact[]): boolean {
     const value = proposed.get(key);
     return value == null || (typeof value === 'string' && !value.trim());
   })) return false;
+  const geography = proposed.get('need.task_geography') as NeedTaskGeography | undefined;
+  if (geography?.acceptsRemote === true && !decodeServiceHandoff(proposed.get('need.handoff'))) return false;
   const summary = publicSummary(facts);
   if (!summary.title || !summary.value || !summary.schedule || !summary.peopleCount || summary.peopleCount < 1) return false;
   if (proposed.get('need.price_mode') === 'MY_PRICE') {
@@ -86,9 +89,10 @@ export function publicSummary(facts: readonly SummaryFact[]): Summary {
   const pointName = (point: typeof publicPlace) => point && ([point.area, point.city].filter(item => typeof item === 'string' && item.trim()).join(', ') || safeLabel(point.label));
   const route = geography?.mode === 'POINT_TO_POINT' || geography?.mode === 'MULTI_STOP';
   const stops = route ? [geography?.start, ...(geography?.waypoints ?? []), geography?.end].map(pointName).filter(Boolean) : [];
-  const zone = geography?.mode === 'REMOTE' ? 'Na daljinu'
+  const physicalZone = geography?.mode === 'REMOTE' ? 'Na daljinu'
     : route && stops.length > 1 ? stops.join(' → ')
       : [publicPlace?.city, publicPlace?.area].filter(item => typeof item === 'string' && item.trim()).join(' · ') || safeLabel(publicPlace?.label);
+  const zone = geography?.acceptsRemote === true && physicalZone ? `${physicalZone} · ili na daljinu` : physicalZone;
   const money = mode === 'MY_PRICE' && typeof amount === 'number' ? novac(amount) : '';
   return { title: typeof title === 'string' && title.trim() ? title : null,
     service: typeof category === 'string' && category.trim() && !/^[A-Z0-9_]+$/.test(category.trim())

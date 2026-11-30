@@ -4,7 +4,7 @@ import { decodeServiceHandoff, type ServiceHandoff } from '../contracts/serviceH
 import { decodeTaxonomySemanticReviewCandidates, type TaxonomySemanticReviewCandidate } from '../contracts/taxonomySemanticReview';
 import { isNeedFactV2Key, MAX_NEED_FACT_V2_PAYLOAD, NEED_FACT_V2_DEFINITIONS, type NeedFactV2Key } from '../contracts/needFactsV2';
 import type { PublicationEvaluation, PublishNeedReceipt } from '../contracts/publication';
-import { normalizeNeedLocation, normalizeTaskGeography, locationRevision } from '../lib/location';
+import { normalizeNeedLocation, normalizeTaskGeography, locationRevision, needExecutionScopes } from '../lib/location';
 import { calendarInstant } from '../lib/calendarTime';
 import { countryCode } from '../lib/market';
 import { sesijaSada } from '../store/sesija';
@@ -179,7 +179,15 @@ export function decodeAiTaskReview(raw: unknown, accountId: string): AiTaskRevie
   }
   if (r.missingRequired.includes('need.response_deadline') && (deadlineFact || r.responseDeadline !== null)) return null;
   const location = r.location === null ? null : normalizeNeedLocation(r.location);
-  if (r.missingRequired.includes('need.handoff') && location?.geography.mode !== 'REMOTE') return null;
+  const modes = needExecutionScopes(location?.geography);
+  const mixed = modes.length === 2;
+  const visibleGeography = normalizeTaskGeography(publicProjection.find(f => f?.key === 'need.task_geography' && f.status !== 'UNKNOWN')?.value);
+  // The physical map and the public fact must describe the SAME signed options.
+  // No legacy or unclassified review may smuggle in the extra remote option.
+  if ((mixed || visibleGeography?.acceptsRemote === true) && (!mixed || !hasClassification
+    || JSON.stringify(location?.geography) !== JSON.stringify(visibleGeography)
+    || (r.canAccept && r.classificationState !== 'READY'))) return null;
+  if (r.missingRequired.includes('need.handoff') && !modes.includes('REMOTE')) return null;
   if ((r.location !== null && !location) || (r.canAccept && (r.safety === 'BLOCK' || !location || r.missingRequired.length > 0))) return null;
   let signedClassification: Pick<AiTaskReviewEnvelope,'classificationState'|'classificationCandidates'|
     'classificationCatalogVersion'|'classificationCatalogFingerprint'|'reviewedServiceModes'|'semanticReviewCandidates'> = {};
@@ -193,11 +201,17 @@ export function decodeAiTaskReview(raw: unknown, accountId: string): AiTaskRevie
     const items = r.classificationCandidates;
     if (r.classificationState === 'READY') {
       if(hasSemantic)return null;
-      const candidate = record(items[0]);
+      if (!modes.length || items.length !== modes.length) return null;
       const category = publicProjection.find(f => f?.key === 'need.category');
-      const mode = location?.geography.mode === 'REMOTE' ? 'REMOTE' :
-        ['STATIONARY','POINT_TO_POINT','MULTI_STOP','AREA_BASED'].includes(String(location?.geography.mode)) ? 'ON_SITE' : null;
+      const seenModes = new Set<string>();
+      const identities = new Set<string>();
+      for (const item of items) {
+      const candidate = record(item);
+      const mode = candidate?.mode;
+      if ((mode !== 'ON_SITE' && mode !== 'REMOTE') || !modes.includes(mode) || seenModes.has(mode)) return null;
+      seenModes.add(mode);
       const hasHandoff=!!candidate&&Object.hasOwn(candidate,'handoff');
+      if (mixed && mode === 'REMOTE' && !hasHandoff) return null;
       if(hasHandoff&&(candidate?.mode!=='REMOTE'||!decodeServiceHandoff(candidate.handoff)))return null;
       // A bound handoff must be the same public fact the owner is reviewing.
       // Hidden classification metadata cannot silently add a pickup restriction.
@@ -225,20 +239,23 @@ export function decodeAiTaskReview(raw: unknown, accountId: string): AiTaskRevie
         &&candidate.parentId===null&&candidate.parentLabel===null
         &&Array.isArray(candidate.path)&&candidate.path.length>=1&&JSON.stringify(candidate.path).length<=12000
         &&candidate.path.every(x=>text(x,120))&&candidate.path[candidate.path.length-1]===candidate.service;
-      if (items.length !== 1 || !candidate || (!reuse&&!extend&&!child&&!root) ||
+      if (!candidate || (!reuse&&!extend&&!child&&!root) ||
         !text(candidate.service,120) || candidate.service !== category?.value ||
         candidate.mode !== mode || !text(candidate.reason,1000) ||
         typeof candidate.catalogVersion !== 'number' || !Number.isSafeInteger(candidate.catalogVersion) ||
         candidate.catalogVersion <= 0 || candidate.catalogVersion !== r.classificationCatalogVersion ||
         typeof r.classificationCatalogFingerprint !== 'string' ||
         !/^[a-f0-9]{32}$/.test(r.classificationCatalogFingerprint)) return null;
+      if (mixed) identities.add(reuse || extend ? `id:${String(candidate.categoryId).toLowerCase()}`
+        : JSON.stringify(['path', candidate.parentId, candidate.path]));
+      }
+      if (mixed && identities.size !== 1) return null;
     } else if(hasSemantic){
       if(r.classificationState!=='REVIEW_REQUIRED'||items.length!==0
         ||typeof r.classificationCatalogFingerprint!=='string'
         ||!/^[a-f0-9]{32}$/.test(r.classificationCatalogFingerprint))return null;
       const category=publicProjection.find(f=>f?.key==='need.category'&&f.status!=='UNKNOWN');
-      const mode=location?.geography.mode==='REMOTE'?'REMOTE'
-        :['STATIONARY','POINT_TO_POINT','MULTI_STOP','AREA_BASED'].includes(String(location?.geography.mode))?'ON_SITE':null;
+      const mode=modes.length === 1 ? modes[0] : null;
       signedSemantic=decodeTaxonomySemanticReviewCandidates(r.semanticReviewCandidates,
         r.classificationCatalogVersion,typeof category?.value==='string'?[category.value]:[],mode)??undefined;
       if(!signedSemantic)return null;

@@ -98,6 +98,8 @@ export type NeedTaskGeographyPoint = {
 
 export type NeedTaskGeography = {
   mode: NeedTaskGeographyMode;
+  /** An additional remote option, not a different physical topology. Signed by the existing review. */
+  acceptsRemote?: boolean;
   start?: NeedTaskGeographyPoint;
   end?: NeedTaskGeographyPoint;
   waypoints?: NeedTaskGeographyPoint[];

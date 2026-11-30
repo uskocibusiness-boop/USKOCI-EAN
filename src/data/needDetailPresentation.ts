@@ -181,7 +181,7 @@ export function needGeographyRows(need: Pick<PotrebaProjekcija, 'detalji' | 'pod
   const geo = need.detalji?.geografija;
   if (!geo) return [{ label: 'Približno područje', value: need.podrucjeTekst }];
   if (geo.mode === 'REMOTE') return [{ label: 'Način izvršenja', value: 'Na daljinu' }];
-  return [{ label: 'Način izvršenja', value: GEOGRAPHY[geo.mode] }, ...locationSlots(geo).map(slot => {
+  return [{ label: 'Način izvršenja', value: geo.acceptsRemote === true ? 'Na lokaciji ili na daljinu' : GEOGRAPHY[geo.mode] }, ...locationSlots(geo).map(slot => {
     const point = slot === 'start' ? geo.start : slot === 'end' ? geo.end : slot === 'serviceArea' ? geo.serviceArea : geo.waypoints?.[Number(slot.split('/')[1])];
     return { label: slot === 'start' ? geo.mode === 'STATIONARY' ? 'Mesto' : 'Polazište' : slot === 'end' ? 'Odredište'
       : slot === 'serviceArea' ? 'Područje' : `Stanica ${Number(slot.split('/')[1]) + 1}`,

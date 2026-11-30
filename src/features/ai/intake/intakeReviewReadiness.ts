@@ -3,7 +3,7 @@ import type { AiTaskReviewEnvelope } from '../../../data/aiTaskReviewClientServi
 import type { WorkerAiSnapshot } from '../../../data/workerAiClientService';
 import { WORKER_PROVIDER_CAPACITY_POLICY } from '../../../contracts/workerProviderCapacityReview';
 import { reviewFactProblem } from '../../../data/reviewFactProblem';
-import { normalizeNeedLocation, pointsMissing } from '../../../lib/location';
+import { normalizeNeedLocation, pointsMissing, needExecutionScopes } from '../../../lib/location';
 import { completeDraftProposal } from '../../../ui/v2/draftSummary';
 
 // In-memory comparison only. Neither conversation values nor this key belong in
@@ -37,10 +37,10 @@ export function taskReadyToPrepare(conversation: AiNeedV2Conversation): boolean 
 
 export function taskReviewReady(review: AiTaskReviewEnvelope | null | undefined, conversation: AiNeedV2Conversation, now = Date.now()): boolean {
   const location = taskLocation(conversation);
-  // The signed server review omits handoff outside REMOTE work. Compare that
+  // The signed server review omits handoff when no REMOTE option is accepted. Compare that
   // same projection after a mode correction, without changing conversation facts
   // or accepting an extra handoff in the signed on-site review.
-  const facts = location && location.geography.mode !== 'REMOTE'
+  const facts = location && !needExecutionScopes(location.geography).includes('REMOTE')
     ? conversation.facts.filter(fact => fact.key !== 'need.handoff') : conversation.facts;
   return !!review && taskReadyToPrepare(conversation) && review.conversationId === conversation.conversationId
     && review.canAccept && review.safety === 'ALLOW' && review.classificationState === 'READY'
