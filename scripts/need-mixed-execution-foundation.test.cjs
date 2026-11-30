@@ -5,7 +5,15 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { PGlite } = require('@electric-sql/pglite');
 
-const sql = readFileSync(join(__dirname, 'sql/need_mixed_execution_foundation_candidate.sql'), 'utf8');
+const candidateSource = name => readFileSync(join(__dirname, 'sql', 'need_mixed_execution_'+name+'_candidate.sql'), 'utf8');
+// Only an isolated fixture may skip the source-only fence.
+const sourceFence = "DO $source_only$ BEGIN RAISE EXCEPTION 'NEED_MIXED_EXECUTION_SOURCE_ONLY'; END $source_only$;";
+const candidateBody = name => {
+  const source = candidateSource(name);
+  assert.equal(source.split(sourceFence).length,2,'candidate must contain exactly one source-only fence');
+  return source.replace(sourceFence,'');
+};
+const sql = candidateBody('foundation');
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 
 // Minimal isolated schema matching the live column types and existing admission
@@ -116,7 +124,7 @@ test('candidate rejects a nullable legacy topology before any schema change',asy
 // no claims about hosted latency, PostGIS indexes or application admission.
 test('mixed matcher keeps service and area in one scope and both dispatch readers admit remote workers once', async t => {
   const db = new PGlite();
-  const matching = readFileSync(join(__dirname,'sql/need_mixed_execution_matching_candidate.sql'),'utf8');
+  const matching = candidateBody('matching');
   const captured = JSON.parse(readFileSync(join(__dirname,'sql/r13_native_matcher_20261108.preimage.json'),'utf8')).functions;
   const crypto = require('node:crypto');
   const account = n => id(n+100), profile = n => id(n+200);
@@ -248,5 +256,18 @@ test('mixed matcher keeps service and area in one scope and both dispatch reader
       await db.query('UPDATE public.needs SET accepts_remote=true,revision=2 WHERE id=$1',[need]);
       assert.deepEqual(await candidates(),[]); assert.equal(await eligible(2),false);
     });
+  } finally { await db.close(); }
+});
+
+test('mixed SQL candidates fail before any DDL when executed without qualification',async()=>{
+  const db=new PGlite();
+  try {
+    await schema(db);
+    for (const name of ['foundation','matching']) {
+      await assert.rejects(db.exec(candidateSource(name)),/NEED_MIXED_EXECUTION_SOURCE_ONLY/);
+      await assert.rejects(db.exec('ALTER TABLE public.needs ADD COLUMN must_not_exist boolean'),/current transaction is aborted/);
+      await db.exec('ROLLBACK');
+      assert.equal((await db.query("SELECT count(*)::integer n FROM pg_attribute WHERE attrelid='public.needs'::regclass AND attname='accepts_remote'")).rows[0].n,0);
+    }
   } finally { await db.close(); }
 });

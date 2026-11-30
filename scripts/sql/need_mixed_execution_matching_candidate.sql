@@ -2,6 +2,7 @@
 -- review/publication, application, agreement, privacy and reader changes before
 -- promotion. Retains one canonical matcher and both existing candidate readers.
 BEGIN;
+DO $source_only$ BEGIN RAISE EXCEPTION 'NEED_MIXED_EXECUTION_SOURCE_ONLY'; END $source_only$;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
 DO $mixed_matching$

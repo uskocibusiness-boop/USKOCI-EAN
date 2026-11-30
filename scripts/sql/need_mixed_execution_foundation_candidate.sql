@@ -3,6 +3,7 @@
 -- The existing execution_location_mode keeps its physical topology; REMOTE retains
 -- its legacy meaning. A second option is explicit, never inferred from a category.
 BEGIN;
+DO $source_only$ BEGIN RAISE EXCEPTION 'NEED_MIXED_EXECUTION_SOURCE_ONLY'; END $source_only$;
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
 
