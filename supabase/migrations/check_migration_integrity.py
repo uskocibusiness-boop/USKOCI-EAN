@@ -879,6 +879,45 @@ def check_forward_20261129(manifest_map: dict, predecessor_file: str) -> list[st
     return names
 
 
+# Nov-30 exact hosted DEV ledger: never treat these guarded statements as a generic PROD replay.
+FORWARD_20261130 = [
+    ("20261130085924_worker_provider_capacity_release_20261130.sql", "3e44e8e7958a16af6b933951124c14cb", "af0161ce9f9d9d5194f05c96a7efae1ec6ff0480466456860ab0226786d7a4a6", 188911, 404, 405, "scripts/sql/worker_provider_capacity_release_20261130.rollback.sql"),
+    ("20261130091246_worker_capacity_privacy_digest_dependencies_20261130.sql", "9535274d70889f78c07a57510add57ea", "8690504a013f4496159b527f3df214b567f724852a7dc34acedf11e6d4838d14", 6235, 405, 406, "scripts/sql/worker_capacity_privacy_digest_dependencies_20261130.rollback.sql"),
+]
+
+
+def check_forward_20261130_provenance(section: list, manifest_map: dict, predecessor_file: str) -> list[str]:
+    if not isinstance(section, list) or len(section) != len(FORWARD_20261130):
+        fail("Nov-30 exact DEV provenance is incomplete")
+    names: list[str] = []
+    previous = predecessor_file
+    for item, (filename, md5, sha256, size, before, after, rollback) in zip(section, FORWARD_20261130):
+        version, name = filename[:-4].split("_", 1)
+        expected = {
+            "classification": "APPLIED_EXACT_DEV_LEDGER_BYTES",
+            "project": "leqcwgzvjsxugfgzdmth",
+            "version": version, "name": name, "file": filename,
+            "source_md5": md5, "source_sha256": sha256, "source_bytes": size,
+            "recorded_statement_count": 1, "recorded_statement_md5": md5,
+            "recorded_statement_sha256": sha256,
+            "dev_migration_count_before": before, "dev_migration_count_after": after,
+            "rollback_preimage": rollback, "dev_applied": True, "release": "NO-GO",
+            "replay_scope": "DEV-specific guarded ledger; not a generic production replay",
+        }
+        if item != expected or filename <= previous:
+            fail(f"Nov-30 exact DEV provenance/order mismatch: {filename}")
+        path = ROOT / filename
+        raw = path.read_bytes() if path.is_file() else b""
+        if (len(raw) != size or hashlib.md5(raw).hexdigest() != md5
+                or hashlib.sha256(raw).hexdigest() != sha256 or manifest_map.get(filename) != md5):
+            fail(f"Nov-30 exact DEV ledger bytes mismatch: {filename}")
+        if not (ROOT.parent.parent / rollback).is_file():
+            fail(f"Nov-30 rollback artifact is absent: {filename}")
+        names.append(filename)
+        previous = filename
+    return names
+
+
 def main() -> None:
     manifest_entries: list[tuple[str, str]] = []
     seen_names: set[str] = set()
@@ -1285,8 +1324,9 @@ def main() -> None:
     )
 
     forward_20261129_names = check_forward_20261129(manifest_map, forward_20261121_names[-1])
+    forward_20261130_names = check_forward_20261130_provenance(metadata.get("forward_execution_20261130"), manifest_map, forward_20261129_names[-1])
 
-    if history_names + pending_names + suffix_names + oct26_suffix_names + nov7_suffix_names + forward7_names + r08_names + r01_names + r08_reviews_names + r05_names + continuation_names + recovery_export_names + now_pause_names + schedule_pause_names + late_names + push_names + capacity_names + capacity2_names + v11_names + r13_names + push_wake_names + activation_names + applicant_names + post_qa92_names + shared_reuse_names + draft_activation_names + application_areas_names + candidate_areas_names + urgency_retirement_names + forward_20261121_names + forward_20261129_names != disk_names:
+    if history_names + pending_names + suffix_names + oct26_suffix_names + nov7_suffix_names + forward7_names + r08_names + r01_names + r08_reviews_names + r05_names + continuation_names + recovery_export_names + now_pause_names + schedule_pause_names + late_names + push_names + capacity_names + capacity2_names + v11_names + r13_names + push_wake_names + activation_names + applicant_names + post_qa92_names + shared_reuse_names + draft_activation_names + application_areas_names + candidate_areas_names + urgency_retirement_names + forward_20261121_names + forward_20261129_names + forward_20261130_names != disk_names:
         fail(
             "frozen history/replay plus current physical suffix do not exactly match "
             "canonical migration files"
@@ -1394,6 +1434,7 @@ def main() -> None:
         f"urgency_retirement={len(urgency_retirement_names)} "
         f"forward_20261121={len(forward_20261121_names)} "
         f"forward_20261129={len(forward_20261129_names)} "
+        f"forward_20261130={len(forward_20261130_names)} "
         f"nov7_forward={len(forward7_names)} "
         f"r08_forward={len(r08_names)} "
         f"r01_forward={len(r01_names)} "

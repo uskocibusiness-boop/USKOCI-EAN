@@ -1143,5 +1143,45 @@ class November29ExactLedgerTests(unittest.TestCase):
             check_forward_20261129(manifest, FORWARD_20261129[0][0])
 
 
+class November30ExactDevLedgerTests(unittest.TestCase):
+    def setUp(self):
+        from check_migration_integrity import FORWARD_20261130
+        self.section = json.loads(Path(__file__).with_name("MIGRATION_PROVENANCE.json").read_text(encoding="utf-8"))["forward_execution_20261130"]
+        self.manifest = {row[0]: row[1] for row in FORWARD_20261130}
+        self.predecessor = "20261129160424_provider_capacity_requester_projection.sql"
+
+    def verify(self, section=None, manifest=None, predecessor=None):
+        from check_migration_integrity import check_forward_20261130_provenance
+        return check_forward_20261130_provenance(self.section if section is None else section, self.manifest if manifest is None else manifest, self.predecessor if predecessor is None else predecessor)
+
+    def test_exact_two_applied_ledgers(self):
+        self.assertEqual(self.verify(), list(self.manifest))
+
+    def test_order_missing_and_manifest_drift(self):
+        for section, manifest, predecessor in (
+            (self.section[:1], self.manifest, self.predecessor),
+            (list(reversed(self.section)), self.manifest, self.predecessor),
+            (self.section, {**self.manifest, self.section[0]["file"]: "0" * 32}, self.predecessor),
+            (self.section, self.manifest, self.section[0]["file"]),
+        ):
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                self.verify(section, manifest, predecessor)
+
+    def test_reject_wrong_environment_and_release_claim(self):
+        for key, value in (("project", "fvyqqudqvizjrxaflhex"), ("release", "GO"), ("dev_applied", False), ("recorded_statement_count", 2)):
+            with self.subTest(key=key):
+                section = copy.deepcopy(self.section)
+                section[0][key] = value
+                with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                    self.verify(section)
+
+    def test_reject_changed_raw_bytes(self):
+        target = Path(__file__).with_name(self.section[1]["file"])
+        original = Path.read_bytes
+        with mock.patch.object(Path, "read_bytes", lambda path: original(path) + b"\n" if path == target else original(path)):
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                self.verify()
+
+
 if __name__ == "__main__":
     unittest.main()

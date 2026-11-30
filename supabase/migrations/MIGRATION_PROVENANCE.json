@@ -5417,5 +5417,45 @@
       "dev_migration_count_after": 391,
       "release": "NO-GO"
     }
+  ],
+  "forward_execution_20261130": [
+    {
+      "classification": "APPLIED_EXACT_DEV_LEDGER_BYTES",
+      "project": "leqcwgzvjsxugfgzdmth",
+      "version": "20261130085924",
+      "name": "worker_provider_capacity_release_20261130",
+      "file": "20261130085924_worker_provider_capacity_release_20261130.sql",
+      "source_md5": "3e44e8e7958a16af6b933951124c14cb",
+      "source_sha256": "af0161ce9f9d9d5194f05c96a7efae1ec6ff0480466456860ab0226786d7a4a6",
+      "source_bytes": 188911,
+      "recorded_statement_count": 1,
+      "recorded_statement_md5": "3e44e8e7958a16af6b933951124c14cb",
+      "recorded_statement_sha256": "af0161ce9f9d9d5194f05c96a7efae1ec6ff0480466456860ab0226786d7a4a6",
+      "dev_migration_count_before": 404,
+      "dev_migration_count_after": 405,
+      "rollback_preimage": "scripts/sql/worker_provider_capacity_release_20261130.rollback.sql",
+      "dev_applied": true,
+      "release": "NO-GO",
+      "replay_scope": "DEV-specific guarded ledger; not a generic production replay"
+    },
+    {
+      "classification": "APPLIED_EXACT_DEV_LEDGER_BYTES",
+      "project": "leqcwgzvjsxugfgzdmth",
+      "version": "20261130091246",
+      "name": "worker_capacity_privacy_digest_dependencies_20261130",
+      "file": "20261130091246_worker_capacity_privacy_digest_dependencies_20261130.sql",
+      "source_md5": "9535274d70889f78c07a57510add57ea",
+      "source_sha256": "8690504a013f4496159b527f3df214b567f724852a7dc34acedf11e6d4838d14",
+      "source_bytes": 6235,
+      "recorded_statement_count": 1,
+      "recorded_statement_md5": "9535274d70889f78c07a57510add57ea",
+      "recorded_statement_sha256": "8690504a013f4496159b527f3df214b567f724852a7dc34acedf11e6d4838d14",
+      "dev_migration_count_before": 405,
+      "dev_migration_count_after": 406,
+      "rollback_preimage": "scripts/sql/worker_capacity_privacy_digest_dependencies_20261130.rollback.sql",
+      "dev_applied": true,
+      "release": "NO-GO",
+      "replay_scope": "DEV-specific guarded ledger; not a generic production replay"
+    }
   ]
 }
