@@ -514,3 +514,30 @@ test('client stream text bound uses cumulative UTF-16 length across deltas', () 
   assert.equal(texts.join('').length, 1500);
   assert.throws(() => d.accept(ev(4, 'text_delta', { text: 'a', provisional: true })), /AI_STREAM_INVALID/);
 });
+
+test('known numeric facts stream across arbitrary provider splits, without revealing unfinished or unknown numbers', () => {
+  const said = 'Plaćam 3000 dinara, 12. decembra u 9 sati, u Takovskoj 25.';
+  for (const number of ['3000', '3.000', '3 000', '3,000', '12', '25', '9']) {
+    const message = 'Razumem. ' + number + ' je podatak koji ste naveli. Da li Vam odgovara?';
+    for (let size = 1; size <= message.length; size++) {
+      const gate = helper.createProvisionalTextGate(undefined, said);
+      let shown = '';
+      for (let i = 0; i < message.length; i += size) shown += gate.push(message.slice(i, i + size));
+      shown += gate.flush();
+      assert.equal(gate.closed(), false, number + ' / ' + size);
+      assert.equal(shown, message);
+    }
+  }
+  for (const number of ['4', '30', '3001', '3.001', '3 001', '123', '250', '30000', '9999', '3 0 0 0']) {
+    const message = 'Cena je ' + number + ' dinara za ceo posao. Da li Vam odgovara?';
+    for (let size = 1; size <= message.length; size++) {
+      const gate = helper.createProvisionalTextGate(undefined, said);
+      let shown = '';
+      for (let i = 0; i < message.length; i += size) {
+        shown += gate.push(message.slice(i, i + size)) + gate.flush();
+        assert.doesNotMatch(shown, /\p{N}/u);
+      }
+      assert.equal(gate.closed(), true);
+    }
+  }
+});

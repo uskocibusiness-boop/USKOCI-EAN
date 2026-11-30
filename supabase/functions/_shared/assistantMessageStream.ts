@@ -122,16 +122,33 @@ function numbersIn(text: string): string[] {
  * was published or saved still stops the preview; the final, guarded message still replaces it.
  */
 /** Compile the unchanged user evidence once per turn, not once per provider delta. */
-function givenSensitivity(said: string): (text: string) => boolean {
+function givenSensitivity(said: string) {
   const known = new Set(numbersIn(said));
   const knownNumberWords = NUMBER_WORDS.test(said);
-  return (text: string): boolean => COMPLETED_CLAIM.test(text)
+  const sensitive = (text: string): boolean => COMPLETED_CLAIM.test(text)
     || numbersIn(text).some(number => !known.has(number))
     || (NUMBER_WORDS.test(text) && !knownNumberWords);
+  // A chunk can end at "3", "3." or "3.00" while the provider is writing the
+  // user's known 3000. Do not permanently close the preview on that unfinished
+  // number. Nothing from this suffix may be displayed until it validates.
+  const pendingNumberStart = (text: string): number => {
+    const tail = text.match(/[\p{N}.,\u00a0 ]+$/u)?.[0];
+    if (!tail) return -1;
+    const offset = text.length - tail.length;
+    for (const part of tail.matchAll(/\p{N}+/gu)) {
+      const suffix = tail.slice(part.index);
+      if (!/^\p{N}+(?:[.,\u00a0 ]\p{N}{3})*(?:[.,\u00a0 ]\p{N}{0,2})?$/u.test(suffix)) continue;
+      const digits = suffix.replace(/[^\p{N}]/gu, '');
+      const start = offset + part.index;
+      if ([...known].some(number => number.startsWith(digits)) && !sensitive(text.slice(0, start))) return start;
+    }
+    return -1;
+  };
+  return { sensitive, pendingNumberStart };
 }
 
 export function provisionalTextSensitiveGiven(text: string, said: string): boolean {
-  return givenSensitivity(said)(text);
+  return givenSensitivity(said).sensitive(text);
 }
 
 /** Converts raw assistantMessage deltas into provisional display deltas.
@@ -140,14 +157,22 @@ export function provisionalTextSensitiveGiven(text: string, said: string): boole
  * known. Once anything sensitive appears, the gate latches closed for the turn. */
 export function createProvisionalTextGate(maxChars = ASSISTANT_MESSAGE_MAX_CHARS, said?: string) {
   let all = '', emitted = 0, closed = false;
-  const sensitive = typeof said === 'string' ? givenSensitivity(said) : provisionalTextSensitive;
+  const given = typeof said === 'string' ? givenSensitivity(said) : null;
+  const sensitive = given?.sensitive ?? provisionalTextSensitive;
   return {
     push(delta: string): string {
       if (closed || typeof delta !== 'string' || !delta) return '';
       all += delta;
-      if (all.length > maxChars || FORBIDDEN_DECODED.test(all) || sensitive(all)) { closed = true; return ''; }
+      if (all.length > maxChars || FORBIDDEN_DECODED.test(all)) { closed = true; return ''; }
+      let pendingStart = -1;
+      if (sensitive(all)) {
+        pendingStart = given?.pendingNumberStart(all) ?? -1;
+        if (pendingStart < emitted) { closed = true; return ''; }
+      }
       let end = -1;
-      for (let i = all.length - 1; i >= emitted; i--) if (SPACE.test(all[i])) { end = i + 1; break; }
+      // Never release a partial number, including grouped digits separated by spaces.
+      const limit = pendingStart >= 0 ? pendingStart : all.length;
+      for (let i = limit - 1; i >= emitted; i--) if (SPACE.test(all[i])) { end = i + 1; break; }
       if (end <= emitted) return '';
       // Every digit needs its own word plus two complete following words; the
       // first digit without that context holds back its whole word and the rest.
@@ -167,7 +192,7 @@ export function createProvisionalTextGate(maxChars = ASSISTANT_MESSAGE_MAX_CHARS
     flush(): string {
       if (closed || emitted >= all.length) return '';
       const tail = all.slice(emitted);
-      if (DIGIT.test(tail)) return '';
+      if (DIGIT.test(tail) || sensitive(all)) return '';
       emitted = all.length;
       return tail;
     },
