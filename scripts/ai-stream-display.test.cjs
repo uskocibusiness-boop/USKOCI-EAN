@@ -314,3 +314,17 @@ if (!PREIMAGE) test('a quiet stream shows its last plain word instead of waiting
     for (const growing of ['Hvala 👍', 'Super 👩\u200d', 'Pa \ud83d']) assert.equal(quietStreamText(growing), stableStreamPrefix(growing), growing);
   }
 });
+
+test('thread notes preserve anchor order during stream updates and move after history removal', () => scenario({}, async h => {
+  const messages = [{ id: 'a0', fromAi: true, body: 'Gde Vam odgovara?' }, { id: 'u0', fromAi: false, body: 'Novi Sad' }];
+  const note = (key, afterMessageId) => ({ key, afterMessageId, node: React.createElement('T', null, key) });
+  const threadNotes = [note('first', 'a0'), note('trailing', null), note('second', 'a0'), note('last', 'u0'), note('orphan', 'missing')];
+  const labels = () => h.tree.root.findAll(n => n.type === 'View' && n.props.testID === 'ai-thread-note')
+    .map(n => n.findAll(x => x.type === 'T')[0].props.children);
+  await h.update({ messages, threadNotes });
+  assert.deepEqual(labels(), ['first', 'second', 'last', 'trailing', 'orphan']);
+  await h.update({ pending: true, sentMessage: 'Sutra', streamingText: 'U redu, sutra.' });
+  assert.deepEqual(labels(), ['first', 'second', 'last', 'trailing', 'orphan']);
+  await h.update({ conversationKey: 'account:a:conversation:2', messages: [messages[1]], streamingText: '', pending: false, sentMessage: null });
+  assert.deepEqual(labels(), ['last', 'first', 'trailing', 'second', 'orphan']);
+}));
