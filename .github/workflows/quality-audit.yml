@@ -50,6 +50,9 @@ jobs:
           tools_dir="$RUNNER_TEMP/uskoci-eslint"
           npm install --prefix "$tools_dir" --no-save --package-lock=false --ignore-scripts --no-audit --no-fund eslint@9.39.4 eslint-config-expo@57.0.2
           NODE_PATH="$tools_dir/node_modules" node "$tools_dir/node_modules/eslint/bin/eslint.js" src
+      - name: Knip unused-code audit (diagnostic only)
+        if: "!cancelled() && steps.install.outcome == 'success'"
+        run: npx --yes knip@6.49.0 --no-exit-code
       - name: Existing automated tests
         if: "!cancelled() && steps.install.outcome == 'success'"
         run: npm test
