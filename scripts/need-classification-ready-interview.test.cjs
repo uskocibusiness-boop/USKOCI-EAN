@@ -216,6 +216,22 @@ test('a changed service without a decision cannot use the ordinary-ACK exception
   assert.equal(result.writes[0].args.p_proposals.find(item => item.key === 'need.category')?.value, 'Izrada maketa');
 });
 
+test('a unique known catalog leaf can skip repeated provider decision but still binds the current turn', async () => {
+  const text = 'Pa najbolje ponude.';
+  const catalog = [{ categoryId: id(30), label: 'Herbarijumi', parentId: null, isLeaf: true,
+    aliases: ['Израда хербаријума'], modes: ['REMOTE'] }];
+  const result = await needHarness(text, provider(text), { activeFacts: herbarium, catalog }).run();
+  assert.equal(result.provider.length, 1);
+  assert.match(runtimeText(result.provider[0].args), /Ako se usluga, obim, način rada i predaja ne menjaju, vratite taxonomyDecisions=\[\]/);
+  assert.match(runtimeText(result.provider[0].args), /Ako se menjaju, vratite novu odluku/);
+  assert.equal(result.writes[0].name, 'rpc_ai_complete_need_turn_with_first_plan_service');
+  assert.equal(result.writes[0].args.p_taxonomy_plan.proposals[0].categoryId, id(30));
+  for (const entries of [[{ ...catalog[0], modes: ['ON_SITE'] }], [...catalog, { ...catalog[0], categoryId: id(31) }]]) {
+    const other = await needHarness(text, provider(text), { activeFacts: herbarium, catalog: entries }).run();
+    assert.doesNotMatch(runtimeText(other.provider[0].args), /vratite taxonomyDecisions=\[\]/);
+  }
+});
+
 test('every turn with a known service and mode asks the model for its decision (request-local runtime reminder)', async () => {
   const text = 'Pa najbolje ponude.';
   const result = await needHarness(text, provider(text), { activeFacts: herbarium }).run();

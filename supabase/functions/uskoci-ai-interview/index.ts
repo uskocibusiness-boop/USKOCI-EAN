@@ -30,7 +30,7 @@ import { interviewVoiceInstruction } from '../_shared/interviewVoiceInstruction.
 import { needConversationInstruction } from '../_shared/needConversationInstruction.mjs';
 import { AI_TEST_LIMITS, reserveAiTestBudget } from '../_shared/aiTestBudget.ts';
 import { GeminiCreditsUnavailableError, GeminiSafetyBlockedError, geminiRequestBody, decodeGeminiUsage, streamGeminiTask, type GeminiUsage } from '../_shared/geminiTaskStream.ts';
-import { singlePassTaxonomyInstruction, withSinglePassTaxonomySchema, takeSinglePassTaxonomy, singlePassCapturePlan, singlePassCompletion, withUnresolvedSinglePassReply, humanServiceLabel, needClassificationReminder } from '../_shared/singlePassTaxonomy.mjs';
+import { singlePassTaxonomyInstruction, withSinglePassTaxonomySchema, takeSinglePassTaxonomy, singlePassCapturePlan, singlePassCompletion, withUnresolvedSinglePassReply, humanServiceLabel, needClassificationReminder, needCatalogIdentity } from '../_shared/singlePassTaxonomy.mjs';
 import { completeFirstPlan } from '../_shared/completeFirstPlan.ts';
 import { preparedAiInputEnabled, readPreparedInput, readPreparedInputByIdentity, preparedRecoveryStatus, prepareAiInput, dispatchPreparedInput, type PreparedInput } from '../_shared/preparedAiInput.ts';
 import { serviceExecutionInstruction } from '../_shared/serviceExecutionInstruction.mjs';
@@ -48,7 +48,6 @@ import {
   taskTaxonomyMode,
   taskTaxonomyScope,
   taskClassificationFingerprint,
-  normalizedClassificationIdentity,
   runInBackground,
   persistClarificationHint,
   persistConsumeClarificationHint,
@@ -942,11 +941,12 @@ async function callGemini(
       text: `Ranije je nedostajalo razjašnjenje: „${clarificationHint.ambiguityPrompt}“. Najpre proveri da li ga je korisnik već dao u ovoj poruci. Pitaj samo ako ta poslovna činjenica još nedostaje.`,
     }] : []),
     ...(locationContext ? [{ text: locationInstruction(locationContext) }] : []),
-    // Request-local: every turn with a known service+mode (CLARIFY and map
-    // turns included) must carry its decision so the server can resolve it.
+    // Request-local: exact unchanged identity can be rebound by the server;
+    // semantic decisions and actual corrections still belong to the provider.
     ...(singlePass && schemaVersion === NEED_FACT_SCHEMA_V2 ? [{ text: needClassificationReminder(
       activeFacts.find((f: any) => f.fact_key === 'need.category' && f.status !== 'UNKNOWN')?.fact_value,
-      taskTaxonomyMode(activeFacts.find((f: any) => f.fact_key === 'need.task_geography' && f.status !== 'UNKNOWN')?.fact_value)) }]
+      taskTaxonomyMode(activeFacts.find((f: any) => f.fact_key === 'need.task_geography' && f.status !== 'UNKNOWN')?.fact_value),
+      singlePass.catalog, !clarificationHint?.ambiguityPrompt) }]
       .filter(part => part.text) : []),
   ];
   // Stable system instruction is 100% invariant across turns to maximize Google TPU prefix caching.
@@ -1938,12 +1938,8 @@ Deno.serve(async (req: Request) => {
         const effMode = taskTaxonomyMode(effGeo);
         let effectiveDecisions = taxonomyDecisions;
         if (effectiveDecisions.length === 0 && classificationService && effMode && fullCatalog?.verifiedComplete) {
-          const normCat = normalizedClassificationIdentity(classificationService);
-          const matches = normCat ? fullCatalog.byNormalizedKey.get(normCat) ?? [] : [];
-          // The verified catalog can contain the same alias under distinct IDs.
-          // Never resolve that collision by array order, mode or lossy spelling.
-          const matchingLeaf = matches.length === 1 && matches[0].isLeaf ? matches[0] : null;
-          if (matches.length > 1)
+          const { leaf: matchingLeaf, ambiguous } = needCatalogIdentity(fullCatalog, classificationService);
+          if (ambiguous)
             classificationTechnicalMessage = 'Povezivanje usluge zahteva dodatnu proveru. Ne morate ponavljati opis posla.';
           if (matchingLeaf) {
             const catAction = matchingLeaf.modes?.includes(effMode) ? 'REUSE_EXISTING' : 'EXTEND_MODE';

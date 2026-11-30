@@ -1,4 +1,4 @@
-import { formatFullCatalogHierarchy } from './backgroundTaxonomyArchitect.mjs';
+import { formatFullCatalogHierarchy, normalizedClassificationIdentity } from './backgroundTaxonomyArchitect.mjs';
 
 const actions = ['REUSE_EXISTING', 'EXTEND_MODE', 'CREATE_CHILD', 'CREATE_NEW_BRANCH', 'NEEDS_CLARIFICATION', 'AMBIGUOUS'];
 const fields = ['service', 'mode', 'action', 'categoryId', 'parentId', 'proposedPath', 'ambiguityPrompt', 'reason'];
@@ -27,10 +27,10 @@ export function singlePassTaxonomyInstruction(catalog, purpose) {
     + 'REUSE_EXISTING: real leaf categoryId with requested mode. EXTEND_MODE: same leaf ID, missing requested mode. Both: parentId="", proposedPath=[]. CREATE_CHILD: deepest suitable real parentId, categoryId="", proposedPath = only the NEW labels below that parent, ending in service, never the parent or its ancestors (parent „Potrčko“ → ["Statiranje"], not ["Potrčko","Statiranje"]; 3–120 characters each). CREATE_NEW_BRANCH: empty IDs, complete new path ending in service. Never invent UUIDs. '
     + 'NEEDS_CLARIFICATION/AMBIGUOUS: only a real work distinction; ambiguityPrompt is the ONE plain-language question also asked in assistantMessage. Otherwise ambiguityPrompt="". Never turn a technical failure into a request to repeat known facts. reason is internal: one short clause, 10–140 characters (longer text is discarded). ';
   const scope = purpose === 'WORKER_CAPABILITY'
-    ? 'One decision per offered service/mode; BOTH = ON_SITE + REMOTE with one ID/path. serviceModeChangesJson follows intended modes; preserve unchanged saved/draft IDs, including mode/handoff edits. Never restore removed services. UNKNOWN only for clarification. '
+    ? 'One decision per new, changed or unresolved offered service/mode; BOTH = ON_SITE + REMOTE with one ID/path. Omit taxonomyDecisions entries for unchanged owned saved or draft identities; the server revalidates and carries them forward. serviceModeChangesJson follows intended modes; mode/handoff edits retain the same valid category ID. Never restore removed services. UNKNOWN only for clarification. '
       + 'Keep independent competencies separate in serviceChanges, serviceModeChangesJson and taxonomyDecisions: a user offering English and French explicitly offers two services, not one umbrella. Combine only true equivalents, never adjacent specialties or independent offers. Existing saved identity is authoritative for unchanged scope, not a reason to retain a known broad mistake when the CURRENT USER explicitly clarifies it. In a scope correction use REPLACE of the exact old label plus ADD for each additional explicitly offered distinct competency, all with verbatim current USER evidence, and keep unrelated services. For a mixed correction use the existing WORKER_EDIT_SERVICE intent; do not emit conflicting edits or directly write patch.skills. Do not infer omitted modes or use an old quote to expand consent. If an umbrella is genuinely unclear, ask one natural question about the work and do not claim it is classified. Do not ask for known facts or technical catalog names. Preserve explicit exclusions. '
     : 'Classify one effective service using typed task_geography, not city alone. The effective need.category must name the specific work, not its family; include the competency-changing detail in that label and taxonomyDecisions. Handoff/location/time/price stay in facts, not taxonomy metadata. Unknown mode: ask about execution and return no decision. '
-      + 'An existing category is context, not a ban on a user correction. Understand the latest message and owned history in either Serbian script. Return a decision for changed work/scope/execution/handoff in this same response, without asking the person for a catalog name. Whenever the effective service and its execution mode are known, return its ONE decision in EVERY response, even when unchanged: repeat the same valid choice (same categoryId, or the same parentId and path) because the server binds classification to each completed turn. If the previously chosen family was too broad, preserve the known concrete work and correct its classification using the supplied evidence contract. Never switch to a different branch merely to fill this array. ';
+      + 'An existing category is context, not a ban on a user correction. Understand the latest message and owned history in either Serbian script. Return a decision for changed work/scope/execution/handoff in this same response, without asking the person for a catalog name. When service and mode are known, return one decision per turn for server binding, unless the runtime explicitly permits empty taxonomyDecisions for unchanged exact catalog identity. Otherwise repeat the same valid ID or path; do not reclassify unchanged work. If the previously chosen family was too broad, preserve the known concrete work and correct its classification using the supplied evidence contract. Never switch to a different branch merely to fill this array. ';
   if (!catalog?.verifiedComplete) return rules + scope
     + 'Catalog unavailable: taxonomyDecisions=[]; keep useful facts, do not assume missing categories or promise classification readiness.';
   return rules + scope + `Complete server catalog, version ${catalog.catalogVersion}. Indented tree nodes: [categoryId LEAF MODES] label ~ aliases. Indentation defines the hierarchy. Use only these existing IDs:\n`
@@ -118,15 +118,26 @@ export function serviceConfirmationQuestion(service) {
     : 'Kako biste jednom rečenicom opisali posao koji Vam treba?';
 }
 
-// Per-turn runtime reminder (request-local, never cached). When the effective
-// service and mode are known, every model turn must carry its decision so the
-// server can bind classification to the completed turn, including CLARIFY and
-// map/location turns. A technical stored category must be replaced by a label.
-export function needClassificationReminder(category, mode) {
+// Shared by the request-local reminder and the post-provider fallback. Exact
+// means the same normalized label or registered alias, never array order or a
+// lossy spelling heuristic. The returned identity is still a proposal to SQL.
+export function needCatalogIdentity(catalog, service) {
+  const key = normalizedClassificationIdentity(service);
+  const matches = catalog?.verifiedComplete && key ? catalog.byNormalizedKey?.get(key) ?? [] : [];
+  return { leaf: matches.length === 1 && matches[0].isLeaf === true ? matches[0] : null, ambiguous: matches.length > 1 };
+}
+
+// Per-turn runtime reminder (request-local, never cached). The server can bind
+// an unchanged, unambiguous existing identity without redundant provider output.
+// A changed scope or an unresolved semantic choice still requires a decision.
+export function needClassificationReminder(category, mode, catalog, allowReuse = true) {
   if (typeof category !== 'string' || category.trim().length < 3) return '';
   const label = humanServiceLabel(category);
-  if (!label) return 'Sačuvana need.category je tehnički identifikator, ne naziv usluge. U ovom odgovoru predložite need.category kao prirodan naziv posla iz opisa (nikada ID ili šifru) i za nju vratite taxonomyDecisions.';
-  if (mode !== 'ON_SITE' && mode !== 'REMOTE') return '';
+  if (!label) return 'Sačuvana need.category je tehnički identifikator, ne naziv usluge. U ovom odgovoru predložite need.category kao prirodan naziv posla iz opisa (nikada ID ili šifru).' + (catalog?.verifiedComplete ? ' Za nju vratite taxonomyDecisions.' : ' Katalog je nedostupan; taxonomyDecisions=[].');
+  if (!catalog?.verifiedComplete || (mode !== 'ON_SITE' && mode !== 'REMOTE')) return '';
+  const { leaf } = needCatalogIdentity(catalog, label);
+  if (allowReuse && leaf?.modes?.includes(mode))
+    return `Usluga ovog zadatka je „${label}“ (${mode}) sa jednoznačnim poklapanjem u katalogu. Ako se usluga, obim, način rada i predaja ne menjaju, vratite taxonomyDecisions=[]; server će ponovo proveriti poklapanje. Ako se menjaju, vratite novu odluku.`;
   return `Usluga ovog zadatka je „${label}“ (${mode}). taxonomyDecisions u ovom odgovoru mora da sadrži tačno jednu odluku za nju; ako se ništa nije promenilo, ponovite istu odluku.`;
 }
 

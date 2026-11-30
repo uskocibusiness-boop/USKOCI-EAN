@@ -7,10 +7,9 @@ test('compact tree hierarchy formatting and smart bypass synthesis', async () =>
     indexFullCatalog,
     buildFullTreeTaxonomyProposals,
     buildWorkerFullTreeTaxonomyProposals,
-    normalizedClassificationIdentity,
     taskTaxonomyMode,
   } = await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
-  const { singlePassTaxonomyInstruction, singlePassCapturePlan } = await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
+  const { singlePassTaxonomyInstruction, singlePassCapturePlan, needCatalogIdentity } = await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
 
   const sampleNodes = [
     { categoryId: 'root-craft', parentId: null, label: 'Zanatske usluge', isLeaf: false, modes: ['ON_SITE'], aliases: [] },
@@ -35,19 +34,17 @@ test('compact tree hierarchy formatting and smart bypass synthesis', async () =>
   assert.ok(instruction.includes('[cat-lawn LEAF ON_SITE] Košenje trave'));
 
   // 3. Verify synthesis of effectiveDecisions when tree is bypassed on follow-up turn
-  const effCategory = 'kosenje trave';
+  const effCategory = 'kosenje dvorista';
   const effGeo = { mode: 'STATIONARY' };
   const effMode = taskTaxonomyMode(effGeo);
   assert.equal(effMode, 'ON_SITE');
 
-  const normCat = normalizedClassificationIdentity(effCategory.trim());
-  const catCandidates = catalog.byNormalizedKey.get(normCat) ?? [];
-  const stripDiacritics = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-  const effStripped = stripDiacritics(effCategory);
-  const matchingLeaf = catCandidates.find((c) => c.isLeaf && c.modes.includes(effMode))
-    ?? catCandidates.find((c) => c.isLeaf)
-    ?? catalog.categories.find((c) => c.isLeaf && normalizedClassificationIdentity(c.label) === normCat)
-    ?? catalog.categories.find((c) => c.isLeaf && (stripDiacritics(c.label) === effStripped || (Array.isArray(c.aliases) && c.aliases.some((a) => stripDiacritics(a) === effStripped))));
+  const { leaf: matchingLeaf, ambiguous } = needCatalogIdentity(catalog, effCategory);
+  assert.equal(ambiguous, false);
+  assert.equal(needCatalogIdentity(catalog, 'kosenje trave').leaf, null, 'unregistered lossy spelling is not an exact alias');
+  const collision = indexFullCatalog(42, 'sha-test-catalog', [...sampleNodes,
+    { categoryId: 'cat-other', parentId: null, label: 'Druga usluga', isLeaf: true, modes: ['REMOTE'], aliases: [effCategory] }], true);
+  assert.deepEqual(needCatalogIdentity(collision, effCategory), { leaf: null, ambiguous: true });
 
   assert.ok(matchingLeaf, 'Matching leaf must be found');
   assert.equal(matchingLeaf.categoryId, 'cat-lawn');

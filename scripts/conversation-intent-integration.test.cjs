@@ -649,6 +649,20 @@ for (const recovery of [false, true]) test('Worker actual Edge: ADD keeps an unr
   assertOnePaidAttempt(result);
 });
 
+test('Worker actual Edge: unchanged owned services need no repeated provider taxonomy decision', async () => {
+  const text = 'Promenite ime u Ana.';
+  const saved = [binding('Lektura', 'REMOTE', id(21), { required: false }), binding('Lektura', 'ON_SITE', id(21))];
+  const result = await handlerHarness('WORKER', text, providerWorker('CONTINUE', text, {
+    patch: { availability: null, displayName: 'Ana' }, serviceModeChangesJson: '[]', taxonomyDecisions: [],
+  }), { singlePass: true, skills: ['Lektura'], serviceModeContext: modeContext(saved), catalog: mutationCatalog }).run();
+  const request = result.calls.find(call => call.name.endsWith(':streamGenerateContent')).args;
+  assert.match(JSON.stringify(request.systemInstruction), /Omit taxonomyDecisions entries for unchanged owned saved or draft identities/);
+  assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify(result.logs));
+  assert.deepEqual(result.writes[0].args.p_output.patch, { displayName: 'Ana' });
+  assert.deepEqual(planBindings(result), saved);
+  assertOnePaidAttempt(result);
+});
+
 test('Worker actual Edge: REMOVE does not restore the removed service or an intentionally removed half of BOTH', async () => {
   const text = 'Više ne kosim travu, lekturu nastavljam.', remaining = binding('Lektura', 'REMOTE', id(21), { required: false });
   const saved = [remaining, binding('Lektura', 'ON_SITE', id(21)), binding('Košenje trave', 'ON_SITE', id(22))];
