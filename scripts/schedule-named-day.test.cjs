@@ -4,7 +4,7 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const {createHarness}=require('./ux-component-harness.cjs');
 const h=createHarness();
 const {needScheduleText:text}=h.load('src/data/needDetailPresentation.ts');
-const {fixedRange}=h.load('src/ui/v2/draftSummary.ts');
+const {fixedRange,publicSummary}=h.load('src/ui/v2/draftSummary.ts');
 const now=new Date('2026-11-26T12:00:00Z');
 test('a named day alone is that day, never 00:00 - 00:00 or an invented whole day',()=>{
   const v=text({kind:'FIXED_WINDOW',startsAt:'2026-11-28T00:00:00+01:00',endsAt:'2026-11-29T00:00:00+01:00'},'Europe/Belgrade',now);
@@ -41,4 +41,14 @@ test('non-midnight seconds must not be mistaken for a whole named day',()=>{
   const detail=text({kind:'FIXED_WINDOW',startsAt:start,endsAt:end},'Europe/Belgrade',now);
   assert.match(detail,/00:00/); assert.match(detail,/29\. nov/);
   assert.match(fixedRange(start,end),/00:00/);
+});
+test('draft cards show actual bounds even when a named flexible day or week is used',()=>{
+  const f=(key,value)=>({key,value,privacyClass:'PUBLIC',status:'CONFIRMED'});
+  for (const kind of ['TODAY_FLEXIBLE','TOMORROW_FLEXIBLE','WEEK_FLEXIBLE','REMOTE_ANYTIME']) {
+    const facts=[f('need.schedule_kind',kind),f('need.starts_at','2026-11-28T17:00:00+01:00')];
+    assert.match(publicSummary(facts).schedule,/17:00/);
+    assert.equal(publicSummary([...facts,f('need.ends_at','2026-11-28T16:00:00+01:00')]).schedule,undefined);
+  }
+  assert.equal(publicSummary([f('need.schedule_kind','WEEK_FLEXIBLE')]).schedule,'Ove nedelje');
+  assert.equal(publicSummary([f('need.schedule_kind','REMOTE_ANYTIME')]).schedule,'Bilo kada');
 });

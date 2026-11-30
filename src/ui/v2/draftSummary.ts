@@ -78,6 +78,7 @@ export function publicSummary(facts: readonly SummaryFact[]): Summary {
   const mode = value('need.price_mode'), amount = value('need.price_rsd'), people = value('need.people_needed');
   const basis = value('need.price_basis');
   const schedule = value('need.schedule_kind');
+  const startsAt = value('need.starts_at'), endsAt = value('need.ends_at');
   const publicPlace = geography?.start ?? geography?.serviceArea;
   // A free-form label can contain an accidentally repeated house number. Use
   // it only as a fallback when it has no digits; city/area remain preferred.
@@ -92,9 +93,9 @@ export function publicSummary(facts: readonly SummaryFact[]): Summary {
   return { title: typeof title === 'string' && title.trim() ? title : null,
     service: typeof category === 'string' && category.trim() && !/^[A-Z0-9_]+$/.test(category.trim())
       && !/^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i.test(category.trim()) ? category.trim() : null, zone,
-    schedule: schedule === 'FIXED_WINDOW' ? fixedRange(value('need.starts_at'), value('need.ends_at'))
-      : schedule === 'FLEXIBLE' ? flexibleRange(value('need.starts_at'), value('need.ends_at'))
-      : typeof schedule === 'string' ? schedules[schedule] : undefined,
+    schedule: schedule === 'FIXED_WINDOW' ? fixedRange(startsAt, endsAt)
+      : typeof schedule === 'string' && Object.hasOwn(schedules, schedule)
+        ? (startsAt != null || endsAt != null ? flexibleRange(startsAt, endsAt) : schedules[schedule]) : undefined,
     // An amount with what it buys, or "Tražim ponude" as a quiet word. A price not reached yet is no slot at all.
     value: mode === 'OFFERS' ? { kind: 'offers' }
       : money ? { kind: 'amount', amount: money, basis: basis === 'HOURLY' ? '/sat po osobi' : basis === 'TOTAL' ? 'ukupno' : basis === 'PER_PERSON' ? 'po osobi' : null } : null,

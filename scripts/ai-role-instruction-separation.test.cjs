@@ -27,6 +27,8 @@ test('Need and Worker use separate role instructions, not a mixed shared busines
   assert.match(need, /JEDAN konkretan zadatak/u);
   assert.match(need, /ne sastavljate spisak usluga koje korisnik nudi/iu);
   assert.match(need, /Ne izmišljajte cenu, termin, adresu, broj ljudi, opremu ili uslove/u);
+  assert.match(need, /bez izmišljanja druge granice/u);
+  assert.doesNotMatch(need, /Jednom pitajte do kada otprilike/u);
   assert.match(worker, /ULOGA WORKER/u);
   assert.match(worker, /šta ume/u);
   assert.match(worker, /nijedan primer.*ne postaje usluga/u);

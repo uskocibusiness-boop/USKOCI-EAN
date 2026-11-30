@@ -23,6 +23,7 @@ import {
   isNeedFactV2Key,
 } from '../../../src/contracts/needFactsV2.ts';
 import { decodeTaskApplicationDeadlineFact } from '../../../src/contracts/taskApplicationDeadline.ts';
+import { calendarInstant } from '../../../src/lib/calendarTime.ts';
 
 import { validLocationContext, locationProviderSchema, locationInstruction, parseLocationOutput, validLocationEnvelope, type LocationContext, type LocationAction } from '../_shared/locationReply.ts';
 
@@ -230,13 +231,21 @@ function guardTimestampProposals(turn: ParsedTurn, input: string, activeFacts: a
         || anchored && nextMonth !== null && local?.localDate !== nextMonth.date);
     const expired = decision?.kind === 'AT' && instant <= Date.parse(time.nowUtc);
     if (!decision || !anchored || decision.kind === 'NONE' && !pendingDeadlineQuestion && !unchanged || expired || localMismatch || relativeMismatch) {
-      return { ...turn, safety: turn.safety === 'REVIEW' ? 'REVIEW' : 'CLARIFY',
+      turn = { ...turn, safety: turn.safety === 'REVIEW' ? 'REVIEW' : 'CLARIFY',
         proposals: turn.proposals.filter(p => p.key !== 'need.response_deadline'),
         dialogue: turn.safety === 'REVIEW' ? turn.dialogue : turn.dialogue ? { ...turn.dialogue, next: 'CLARIFY', questionKey: '' } : undefined,
         assistantMessage: 'Samo da proverim rok za prijave: da li ih primate do određenog datuma, ili prijave ostaju otvorene bez roka? 🙂' };
     }
   }
   const country = turn.proposals.find(p => p.key === 'need.task_country_code')?.value ?? known.get('need.task_country_code');
+  // Use the same exact instant representation as the mobile review. A change to
+  // one bound must remain consistent with the other confirmed bound, even when
+  // the provider did not label the turn FLEXIBLE_RANGE.
+  const scheduleChanged = turn.proposals.some(p => ['need.schedule_kind','need.starts_at','need.ends_at'].includes(p.key));
+  const effectiveTime = (key: string) => turn.proposals.find(p => p.key === key)?.value ?? known.get(key);
+  const start = calendarInstant(effectiveTime('need.starts_at'));
+  const end = calendarInstant(effectiveTime('need.ends_at'));
+  const reversedBounds = scheduleChanged && start !== null && end !== null && end <= start;
   let calendarConflict = false;
   const invalid = turn.proposals.some(proposal => {
     if (!['need.starts_at', 'need.ends_at'].includes(proposal.key)) return false;
@@ -266,14 +275,15 @@ function guardTimestampProposals(turn: ParsedTurn, input: string, activeFacts: a
     return `${local.localDate}T${local.localTime}` !== value.slice(0, 19)
       || local.utcOffset !== (value.endsWith('Z') ? '+00:00' : value.slice(-6));
   });
-  if (!invalid) return turn;
+  if (!invalid && !reversedBounds) return turn;
   // An offset error never silently moves the user's instant or drops another
   // answer. Keep a policy REVIEW intact; it cannot be downgraded by a time guard.
   return { ...turn, safety: turn.safety === 'REVIEW' ? 'REVIEW' : 'CLARIFY',
-    proposals: turn.proposals.filter(p => !['need.schedule_kind', 'need.starts_at', 'need.ends_at'].includes(p.key)),
+    proposals: turn.proposals.filter(p => !['need.schedule_kind', 'need.starts_at', 'need.ends_at', ...(reversedBounds ? ['need.title', 'need.description'] : [])].includes(p.key)),
     ...(turn.safety === 'REVIEW' ? {} : {
       dialogue: turn.dialogue ? { ...turn.dialogue, next: 'CLARIFY', questionKey: '' } : undefined,
-      assistantMessage: calendarConflict ? 'Da proverim: do kog datuma zadatak treba da bude završen?'
+      assistantMessage: reversedBounds ? 'Koji termin Vam odgovara? Kraj ne može biti pre početka ili u isto vreme.'
+        : calendarConflict ? 'Da proverim: do kog datuma zadatak treba da bude završen?'
         : 'Kada bi Vam najviše odgovaralo? Recite dan i, ako možete, okvirno vreme.',
     }) };
 }
@@ -544,8 +554,8 @@ function v2Instruction(activeFacts: any[], timeContext: ServerTimeContext, finis
     'Finish-only adds no conditions or changed values. Only missing title/category may derive from clear saved description, with its literal excerpt as evidence. taskRelation CONTINUE=initial/same task; DIFFERENT_TASK=explicit separate task, keep this draft and direct to Novi zadatak; UNCLEAR=ask intent. Replacing the work in this draft requires deciding which old price/time/place remain; until clear use CONTINUE/CLARIFY, facts [], one question. Never silently transfer/erase terms.',
     'Price: MY_PRICE needs a positive integer amount in need.price_rsd; OFFERS requests offers. If user specifies EUR/evri/€ (e.g. 50 evra or 50€), NEVER put its numeral in need.price_rsd: only whole RSD is supported. Do not convert it or claim EUR was saved. Ask for a user-confirmed amount in RSD while preserving independent scope/place/time/people details (you can politely mention the approximate RSD equivalent e.g. 50€ ≈ 6.000 RSD and ask for their confirmation in dinars or if they prefer offers). If user says dinari, RSD, or enters a bare positive integer without currency (e.g. 3000), default to RSD. need.price_basis (MY_PRICE): TOTAL=whole job, PER_PERSON=each person, HOURLY=each person/hour. Store the unit amount, not people×hours. Honor explicit units; clarify ambiguous multi-person/team-hour amounts, never divide them. Day rates unsupported. TOTAL partial-team price=round(total × offered people / requested people), explain only on request.',
     'dialogue.priceUnit reports stated unit: WHOLE_JOB / PER_HOUR / PER_TEAM_HOUR / PER_DAY, otherwise UNSPECIFIED; do not substitute a calculated total. An amount-only correction ("Promeni na 1.500", "Промени на 1.500") keeps the known currency, price basis, people and times. Propose only the new amount; if the current question makes its target unclear, ask one short clarification.',
-    'need.schedule_kind: FIXED_WINDOW=known start date/time, ends_at only if stated and later; TODAY_FLEXIBLE/TOMORROW_FLEXIBLE=no fixed hour; WEEK_FLEXIBLE=this calendar week; REMOTE_ANYTIME=truly unrestricted remote time (samo kada korisnik izričito naglasi da nema nikakvog termina ili roka); FLEXIBLE=explicit bounded choice. Korisnikovo vremensko određenje tumačite prirodno i semantički: kada navede krajnji rok uz želju da se počne odmah ili što pre, termin je FLEXIBLE sa početkom od danas (starts_at) do navedenog roka (ends_at), bez postavljanja suvišnih pitanja. REMOTE je isključivo način rada na daljinu u geografiji (need.task_geography mode=REMOTE), a termin za rad na daljinu se procenjuje nezavisno: online sastanak ili čas u zakazano vreme je FIXED_WINDOW, remote posao sa rokom je FLEXIBLE, a ne automatski bezvremenski. Store starts_at/ends_at; whole dates use first local midnight to exclusive midnight after last date, with each bound’s DST offset. Next week uses server nextCalendarWeek. Preserve pending bounds; ask missing boundary, never invent one from an earliest start/latest deadline.',
-    'dialogue.schedulePattern: FLEXIBLE_RANGE=bounded choice, even while clarifying; SINGLE=one continuous time or today/tomorrow/this week; REPEATED=separate days/shifts; otherwise UNSPECIFIED. Do not claim unsupported repeated schedules saved.',
+    'need.schedule_kind: FIXED_WINDOW=known start date/time, ends_at only if stated and later; TODAY_FLEXIBLE/TOMORROW_FLEXIBLE=no fixed hour; WEEK_FLEXIBLE=this calendar week; REMOTE_ANYTIME=truly unrestricted remote time (samo kada korisnik izričito naglasi da nema nikakvog termina ili roka); FLEXIBLE=flexible choice with zero, one or two bounds, including timing to be agreed later. Korisnikovo vremensko određenje tumačite prirodno i semantički: kada navede krajnji rok uz želju da se počne odmah ili što pre, termin je FLEXIBLE sa početkom od danas (starts_at) do navedenog roka (ends_at), bez postavljanja suvišnih pitanja. REMOTE je isključivo način rada na daljinu u geografiji (need.task_geography mode=REMOTE), a termin za rad na daljinu se procenjuje nezavisno: online sastanak ili čas u zakazano vreme je FIXED_WINDOW, remote posao sa rokom je FLEXIBLE, a ne automatski bezvremenski. Store starts_at/ends_at; whole dates use first local midnight to exclusive midnight after last date, with each bound’s DST offset. Next week uses server nextCalendarWeek. Preserve explicitly open or unspecified bounds; ask for a missing boundary only when the person actually requires a bounded interval. Never invent a start from a deadline or an end from an earliest start.',
+    'dialogue.schedulePattern: FLEXIBLE_RANGE=only a genuinely bounded choice, even while clarifying; SINGLE=one continuous time or today/tomorrow/this week; REPEATED=separate days/shifts; UNSPECIFIED=open-ended or entirely flexible timing, or no scheduling intent. Do not claim unsupported repeated schedules saved.',
     'need.task_geography: only mode/start/end/waypoints/serviceArea; points only label/city/area. Modes STATIONARY, POINT_TO_POINT, MULTI_STOP, AREA_BASED (needs start/serviceArea), REMOTE (no work points). Each physical point needs city + street/neighborhood/landmark, not a house number. CRITICAL GEOCODING RULE: Always write city, area, and label in clean NOMINATIVE Serbian suitable for map search (e.g. if user says "na Limanu kod pošte, dostava do Promenade", write start: {"city":"Novi Sad","area":"Liman","label":"Pošta, Liman"} and end: {"city":"Novi Sad","area":"Liman","label":"Promenada"}—never conversational locative/genitive phrases like "na Limanu kod pošte" or "do Promenade"). LANDMARK & POI RETENTION: Whenever user mentions any facility, institution, building, landmark or POI (e.g. pošta, dom zdravlja, MUP, stanica, apoteka, škola, bolnica, tržni centar, banka, opština, sud, market, park, crkva, stadion, aerodrom, salaš) or a street name, NEVER drop it or collapse label to just the city! ALWAYS preserve the landmark or street in label (e.g. "Pošta", "Glavna pošta", "Pošta, Dorćol", "Pošta, Savska", "Pošta, Takovska") and propose need.exact_address with the landmark and city (e.g. "Pošta, Beograd" or "Glavna pošta, Takovska, Beograd"). ONLY when user mentions strictly NOTHING more specific than a bare city name (e.g. "u Beogradu", "u Novom Sadu") should label and city be the city name. TRANSPORT / MOVING / DRIVING (voženo, prevoz, selidba, prevoz stvari/nameštaja, vožnja A->B): Always set mode="POINT_TO_POINT". Capture BOTH start (polazište/odakle) and end (odredište/dokle) immediately. If both are in the same city (e.g. "sa Dorćola na Zvezdaru"), set start.city and end.city to that city ("Beograd"), start.area/label to the origin, and end.area/label to the destination. Always propose need.task_country_code="RS" for Serbian tasks. If user provides the job, route, time and budget/offers in one message, capture ALL facts and transition to dialogue.next=REVIEW immediately without unnecessary friction. CITYWIDE TASKS: If user specifies only a city ("u Novom Sadu", "u Kragujevcu") or says "bilo gde u gradu", "u celom gradu", or "u centru", set label to the city name or "Centar" and do not loop asking for streets.',
     'Public points use privacy-safe street/POI; exact address/access notes use private facts, never copied between stops. Stationary need.exact_address may be the stated street/landmark without number for lookup. Known city+landmark lets the app geocode and user check the map: no invented coordinates, prose geocoding or repeated interview. Provider pickup/shipping belongs to need.handoff, not a work pin.',
     `Fact types; required = complete-draft requirement, not a repeated question: ${registry}`,
@@ -1426,21 +1436,18 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
     // invents dates, removes old facts or authorizes publication.
     const effective = new Map(activeFacts.filter(f => f.status !== 'UNKNOWN').map(f => [f.fact_key, f.fact_value]));
     for (const proposal of turn.proposals) effective.set(proposal.key, proposal.value);
-    const instant = (value: unknown) => typeof value === 'string'
-      && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)
-      ? Date.parse(value) : NaN;
-    const start = instant(effective.get('need.starts_at')), end = instant(effective.get('need.ends_at'));
+    const start = calendarInstant(effective.get('need.starts_at')), end = calendarInstant(effective.get('need.ends_at'));
     // "Od danas do nedelje" is this week (WEEK_FLEXIBLE): a bounded range just like FLEXIBLE.
-    if (!['FLEXIBLE', 'REMOTE_ANYTIME', 'WEEK_FLEXIBLE', 'TODAY_FLEXIBLE', 'TOMORROW_FLEXIBLE'].includes(String(effective.get('need.schedule_kind')))
-      || !Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
+    if (!['FLEXIBLE', 'WEEK_FLEXIBLE', 'TODAY_FLEXIBLE', 'TOMORROW_FLEXIBLE'].includes(String(effective.get('need.schedule_kind')))
+      || start === null || end === null || end <= start) {
       // Preserve a partial boundary only after every existing time guard has
       // accepted it. A deadline error may return before checking task bounds;
       // retain the clarification but withhold all unconfirmed schedule proposals.
       const checked = guardTimestampProposals(turn, input, activeFacts, time, pendingDeadlineQuestion);
       if (checked !== turn) return { ...checked, proposals: checked.proposals.filter(proposal =>
         !['need.schedule_kind', 'need.starts_at', 'need.ends_at'].includes(proposal.key)) };
-      const missingBoundary = Number.isFinite(start) !== Number.isFinite(end)
-        ? Number.isFinite(start) ? 'need.ends_at' : 'need.starts_at' : '';
+      const missingBoundary = (start !== null) !== (end !== null)
+        ? start !== null ? 'need.ends_at' : 'need.starts_at' : '';
       return { ...turn, safety: 'CLARIFY',
         // Keep a validated partial boundary as a pending fact. Withhold the
         // schedule kind until the range is complete; never invent its other end.

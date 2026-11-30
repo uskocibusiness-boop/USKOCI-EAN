@@ -28,6 +28,7 @@ const sandbox = {
   sameFactValue: (a, b) => JSON.stringify(a) === JSON.stringify(b),
   decodeServiceHandoff: require('../supabase/functions/_shared/serviceHandoff.mjs').decodeServiceHandoff,
   decodeTaskApplicationDeadlineFact: contract('src/contracts/taskApplicationDeadline.ts').decodeTaskApplicationDeadlineFact,
+  calendarInstant: contract('src/lib/calendarTime.ts').calendarInstant,
   NEED_FACT_V2_DEFINITIONS: contract('src/contracts/needFactsV2.ts').NEED_FACT_V2_DEFINITIONS,
 };
 vm.runInNewContext(js + '\nthis.run = guardConversationTurn; this.time = serverTimeContext; this.month = nextMonthDateEvidence; this.normalizeGeo = normalizeAiGeographyProposal;', sandbox);
@@ -67,6 +68,8 @@ test('task intake prompt rewrites the whole task only for an explicit scope repl
   assert.match(scope.prompt, /samo kada korisnik izričito naglasi da nema nikakvog termina ili roka/);
   assert.match(scope.prompt, /online sastanak ili čas u zakazano vreme je FIXED_WINDOW/);
   assert.match(scope.prompt, /remote posao sa rokom je FLEXIBLE/);
+  assert.match(scope.prompt, /FLEXIBLE=flexible choice with zero, one or two bounds/);
+  assert.match(scope.prompt, /FLEXIBLE_RANGE=only a genuinely bounded choice/);
   assert.doesNotMatch(scope.prompt, /Prioritize missing scope, execution\/place, time, budget\/offers/);
 });
 
@@ -346,6 +349,46 @@ test('an earliest boundary survives while only the missing latest date is reques
   assert.equal(out.proposals.some(p=>['need.ends_at','need.schedule_kind'].includes(p.key)),false);
   assert.match(out.assistantMessage,/Do kog datuma/); assert.doesNotMatch(out.assistantMessage,/Od kog/i);
   assert.equal(out.dialogue.questionKey,'need.ends_at');
+});
+
+test('an explicitly open flexible schedule accepts only the bound the person stated, or neither',()=>{
+  for (const [input, bounds] of [
+    ['Termin ćemo dogovoriti.', []],
+    ['Može od 1. decembra, kraj nije bitan.', [fact('need.starts_at','2026-12-01T00:00:00+01:00','od 1. decembra')]],
+    ['Do 10. decembra, početak po dogovoru.', [fact('need.ends_at','2026-12-11T00:00:00+01:00','Do 10. decembra')]],
+  ]) {
+    const facts=remotePhotoFacts().filter(f=>f.fact_key!=='need.schedule_kind');
+    const out=run(turn('U redu.',[fact('need.schedule_kind','FLEXIBLE',input),...bounds],'','REVIEW'),input,facts);
+    assert.equal(out.safety,'ALLOW');
+    assert.equal(out.dialogue.next,'REVIEW');
+    assert.equal(out.proposals.find(p=>p.key==='need.schedule_kind')?.value,'FLEXIBLE');
+    assert.deepEqual(out.proposals.filter(p=>['need.starts_at','need.ends_at'].includes(p.key)).map(p=>p.key),bounds.map(p=>p.key));
+  }
+});
+
+test('contradictory schedule boundaries cannot reach the writer even outside FLEXIBLE_RANGE',()=>{
+  const facts=active([['need.starts_at','2026-12-12T00:00:00+01:00']]);
+  const out=run(turn('U redu.',[fact('need.ends_at','2026-12-11T00:00:00+01:00','do desetog decembra'),
+    fact('need.people_needed',2,'dve osobe')],'','ACK'),'Do desetog decembra, dve osobe.',facts);
+  assert.equal(out.safety,'CLARIFY');
+  assert.equal(out.proposals.some(p=>p.key==='need.ends_at'),false);
+  assert.equal(out.proposals.find(p=>p.key==='need.people_needed')?.value,2);
+});
+
+test('two exact bounds within one millisecond are ordered at database precision',()=>{
+  const start='2026-12-01T09:00:00.000001+01:00',end='2026-12-01T09:00:00.000002+01:00';
+  const out=run(flexibleTurn([fact('need.schedule_kind','FLEXIBLE','period'),fact('need.starts_at',start,start),fact('need.ends_at',end,end)]),`Period ${start} do ${end}.`);
+  assert.equal(out.safety,'ALLOW');
+  assert.equal(out.proposals.find(p=>p.key==='need.ends_at')?.value,end);
+});
+
+test('a rejected application deadline does not allow a contradictory task interval to pass',()=>{
+  const out=run(turn('U redu.',[fact('need.response_deadline',{kind:'AT',at:'2026-11-10T17:00:00+01:00'},'do desetog sledeceg meseca'),
+    fact('need.ends_at','2026-12-11T00:00:00+01:00','do desetog decembra'),fact('need.people_needed',2,'dve osobe')],'','ACK'),
+    'Prijave do desetog sledeceg meseca. Zadatak do desetog decembra, dve osobe.',active([['need.starts_at','2026-12-12T00:00:00+01:00']]));
+  assert.equal(out.safety,'CLARIFY');
+  assert.equal(out.proposals.some(p=>['need.response_deadline','need.ends_at'].includes(p.key)),false);
+  assert.equal(out.proposals.find(p=>p.key==='need.people_needed')?.value,2);
 });
 
 test('a saved latest boundary is preserved and not requested again during another answer',()=>{
