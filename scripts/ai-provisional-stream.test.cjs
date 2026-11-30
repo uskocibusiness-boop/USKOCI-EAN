@@ -432,7 +432,7 @@ test('NEED actual Edge: a per-person payment after a budget question is a price,
   }
 });
 
-test('NEED actual Edge: an unclassified but clear service gets one concrete question, never the dead-end state', async () => {
+test('NEED actual Edge: an unclassified but clear service receives technical status, never a repeated question', async () => {
   const definitions = sourceLoader({})('src/contracts/needFactsV2.ts').NEED_FACT_V2_DEFINITIONS;
   const activeFacts = [['need.title', 'Statiranje'], ['need.category', SERVICE], ['need.description', 'Statiranje na snimanju spota'],
     ['need.people_needed', 20], ['need.task_country_code', 'RS'],
@@ -449,7 +449,8 @@ test('NEED actual Edge: an unclassified but clear service gets one concrete ques
     assert.equal(events.at(-1).kind, 'final');
     const message = persisted(h.calls)[0].args.p_assistant_message;
     assert.notEqual(message, 'Hvala, sve sam zapisao 🙂 Pregled još nije spreman, ali ne morate ništa da ponavljate.');
-    assert.ok(message.includes(SERVICE) && message.includes('?'), message);
+    assert.equal(message, 'Povezivanje usluge zahteva dodatnu proveru. Ne morate ponavljati opis posla.');
+    assert.equal(persisted(h.calls)[0].name, 'rpc_ai_complete_need_turn_v2_service');
   } finally { h.restore(); }
 });
 

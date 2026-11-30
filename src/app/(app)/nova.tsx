@@ -257,8 +257,8 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
                 readyReview = prepared.podatak;
                 preparedReview.current = { key, review: readyReview };
               } else reviewPreparationProblem = prepared.ok
-                // A ready interview never ends silently: a pending service shows
-                // the one concrete question in the chat.
+                // A pending classification is a status, not proof that the
+                // person needs to repeat an already known description.
                 ? taskReviewPreparationMessage(prepared.podatak, next)
                 : 'Priprema pregleda nije potvrđena. Proverite stanje; nije potrebno da ponavljate opis zadatka.';
             }

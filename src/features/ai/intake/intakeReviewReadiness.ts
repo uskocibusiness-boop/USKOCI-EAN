@@ -94,14 +94,16 @@ export function serviceConfirmationQuestion(service: unknown): string {
 }
 
 // NEED only: why a prepared review could not open as the review card. A ready
-// interview never ends in a silent "not ready" state; a pending classification
-// becomes one concrete question in the chat.
+// interview never ends silently. A pending classification alone is not evidence
+// that the person must repeat a known service description.
 export function taskReviewPreparationMessage(review: Pick<AiTaskReviewEnvelope, 'classificationState' | 'missingRequired'>,
   conversation: AiNeedV2Conversation): string {
   const state = review.classificationState;
   if (state === undefined || state === 'PENDING_CLASSIFICATION') {
     const category = conversation.facts.find(fact => fact.key === 'need.category' && fact.status !== 'UNKNOWN')?.value;
-    return serviceConfirmationQuestion(category);
+    return humanServiceLabel(category)
+      ? 'Povezivanje usluge još nije potvrđeno. Proverite stanje; nije potrebno da ponavljate opis.'
+      : serviceConfirmationQuestion(category);
   }
   if (state === 'READY') return review.missingRequired.length
     ? 'Dopunite podatke koji nedostaju u razgovoru, pa će se pregled otvoriti.'

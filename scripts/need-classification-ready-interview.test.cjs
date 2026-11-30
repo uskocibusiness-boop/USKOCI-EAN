@@ -79,6 +79,7 @@ function needHarness(text, providerOutput, options = {}) {
     if (name === 'rpc_ai_test_budget_reserve_service') return json({ admitted: true, replay: false, reservationId: id(10), code: 'AI_TEST_RESERVED' });
     if (name === 'rpc_ai_dispatch_need_turn_v2_service') return json(true);
     if (name === 'rpc_taxonomy_fetch_snapshot_v1') {
+      if (options.catalogUnavailable) return json({ code: 'CATALOG_UNAVAILABLE' }, 503);
       const categories = options.catalog ?? [{ categoryId: id(20), label: 'Fizička pomoć pri selidbi', parentId: null, isLeaf: true, aliases: [], modes: ['ON_SITE'] }];
       return json({ catalogVersion: 17, catalogFingerprint: 'fixture-catalog', count: categories.length, categories });
     }
@@ -123,14 +124,62 @@ const herbarium = facts([['need.title', 'Kompletna izrada herbarijuma sa dostavo
   ['need.ends_at', '2026-12-01T00:00:00+01:00'], ['need.task_country_code', 'RS'], ['need.task_geography', { mode: 'REMOTE' }],
   ['need.handoff', { required: true, shippingCountries: ['RS'] }]]);
 
-test('DEV 9204e07e-: a ready interview without any decision ends with one concrete service question, never a dead end', async () => {
+test('DEV 9204e07e-: a ready interview with known service and no decision gives a status without a repeated question', async () => {
   const text = 'Pa najbolje ponude.';
   const result = await needHarness(text, provider(text), { activeFacts: herbarium }).run();
   assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify(result.logs));
   assert.equal(result.writes.length, 1);
   const message = result.writes[0].args.p_assistant_message;
   assert.doesNotMatch(message, DEAD_END);
-  assert.equal(message, 'Da li je „Izrada herbarijuma“ tačan opis posla koji Vam treba? Ako nije, opišite posao svojim rečima.');
+  assert.equal(message, 'Povezivanje usluge zahteva dodatnu proveru. Ne morate ponavljati opis posla.');
+  assert.equal(result.provider.length, 1);
+});
+
+test('catalog outage with known work never asks the user to repeat the service', async () => {
+  const text = 'Pa najbolje ponude.';
+  const result = await needHarness(text, provider(text), { activeFacts: herbarium, catalogUnavailable: true }).run();
+  assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify(result.logs));
+  assert.equal(result.writes.length, 1);
+  assert.equal(result.writes[0].name, 'rpc_ai_complete_need_turn_v2_service');
+  assert.equal(result.writes[0].args.p_assistant_message, 'Provera usluge trenutno nije dostupna. Ne morate ponavljati opis posla.');
+  assert.equal(result.provider.length, 1);
+});
+
+test('ambiguous exact aliases never silently choose the first catalog leaf', async () => {
+  const text = 'Pa najbolje ponude.';
+  const alias = 'Izrada herbarijuma';
+  const catalog = [
+    { categoryId: id(30), label: 'Školski radovi', parentId: null, isLeaf: true, aliases: [alias], modes: ['REMOTE'] },
+    { categoryId: id(31), label: 'Botanički radovi', parentId: null, isLeaf: true, aliases: [alias], modes: ['ON_SITE'] },
+  ];
+  for (const entries of [catalog, [...catalog].reverse()]) {
+    const result = await needHarness(text, provider(text), { activeFacts: herbarium, catalog: entries }).run();
+    assert.equal(result.writes.length, 1, JSON.stringify(result.logs));
+    assert.equal(result.writes[0].name, 'rpc_ai_complete_need_turn_v2_service');
+    assert.equal(result.writes[0].args.p_assistant_message, 'Povezivanje usluge zahteva dodatnu proveru. Ne morate ponavljati opis posla.');
+    assert.equal(result.provider.length, 1);
+  }
+});
+
+test('a rejected model decision for known work produces a technical notice, not a repeated question', async () => {
+  const text = 'Pa najbolje ponude.';
+  const output = provider(text, { taxonomyDecisions: [{ service: 'Izrada herbarijuma', mode: 'REMOTE', action: 'REUSE_EXISTING',
+    categoryId: id(99), parentId: '', proposedPath: [], ambiguityPrompt: '', reason: 'Nevažeći identitet u katalogu.' }] });
+  const result = await needHarness(text, output, { activeFacts: herbarium }).run();
+  assert.equal(result.writes.length, 1, JSON.stringify(result.logs));
+  assert.equal(result.writes[0].name, 'rpc_ai_complete_need_turn_v2_service');
+  assert.equal(result.writes[0].args.p_assistant_message, 'Povezivanje usluge zahteva dodatnu proveru. Ne morate ponavljati opis posla.');
+  assert.equal(result.provider.length, 1);
+});
+
+test('one verified exact alias, including Cyrillic, reuses the existing leaf without another model call', async () => {
+  const text = 'Pa najbolje ponude.';
+  const result = await needHarness(text, provider(text), { activeFacts: herbarium, catalog: [
+    { categoryId: id(30), label: 'Herbarijumi', parentId: null, isLeaf: true, aliases: ['Израда хербаријума'], modes: ['REMOTE'] },
+  ] }).run();
+  assert.equal(result.writes.length, 1, JSON.stringify(result.logs));
+  assert.equal(result.writes[0].name, 'rpc_ai_complete_need_turn_with_first_plan_service');
+  assert.equal(result.writes[0].args.p_taxonomy_plan.proposals[0].categoryId, id(30));
   assert.equal(result.provider.length, 1);
 });
 
@@ -240,7 +289,7 @@ test('location (map) turns carry the decision schema and the same first-plan wri
   assert.match(source, /needClassificationReminder\(/, 'the per-turn reminder is built for map turns as well');
 });
 
-// Client: the chat shows one concrete question instead of a silent "not ready".
+// Client: unresolved catalog status is not evidence of missing user facts.
 const readiness = () => sourceLoader({
   'src/data/reviewFactProblem': { reviewFactProblem: () => null },
   'src/lib/location': { normalizeNeedLocation: () => null, pointsMissing: () => ({ total: 0, done: 0 }) },
@@ -249,15 +298,15 @@ const readiness = () => sourceLoader({
 const conversation = category => ({ conversationId: CONVERSATION, status: 'OPEN', safety: 'ALLOW', messages: [],
   facts: category === undefined ? [] : [{ id: id(40), key: 'need.category', value: category, status: 'NEEDS_CONFIRMATION' }] });
 
-test('client: a pending classification after a ready interview becomes the one concrete chat question', () => {
+test('client: pending classification preserves known descriptions and asks only for absent human labels', () => {
   const { taskReviewPreparationMessage } = readiness();
   const pending = { classificationState: 'PENDING_CLASSIFICATION', missingRequired: [] };
   assert.equal(taskReviewPreparationMessage(pending, conversation('Statiranje i pomoć na snimanju')),
-    'Da li je „Statiranje i pomoć na snimanju“ tačan opis posla koji Vam treba? Ako nije, opišite posao svojim rečima.');
+    'Povezivanje usluge još nije potvrđeno. Proverite stanje; nije potrebno da ponavljate opis.');
   assert.equal(taskReviewPreparationMessage(pending, conversation('00000000-0000-4000-8000-000000000103')),
     'Kako biste jednom rečenicom opisali posao koji Vam treba?');
   assert.equal(taskReviewPreparationMessage({ missingRequired: [] }, conversation('Lektura i korektura teksta')),
-    'Da li je „Lektura i korektura teksta“ tačan opis posla koji Vam treba? Ako nije, opišite posao svojim rečima.');
+    'Povezivanje usluge još nije potvrđeno. Proverite stanje; nije potrebno da ponavljate opis.');
   for (const state of ['READY', 'REVIEW_REQUIRED', 'STALE_CATALOG', 'CATALOG_UNAVAILABLE', 'SERVICE_MODE_CONFIRMATION_REQUIRED', 'UNKNOWN_FUTURE']) {
     for (const missingRequired of [[], ['need.price_rsd']]) {
       const message = taskReviewPreparationMessage({ classificationState: state, missingRequired }, conversation('Lektura'));

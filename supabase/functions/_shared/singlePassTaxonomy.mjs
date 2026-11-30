@@ -135,9 +135,9 @@ const PREMATURE_READINESS_OR_SAVE_RE = /sve je spremno|spremno za|vaš profil je
 // Missing classification cannot turn a model's acknowledgement into a ready
 // card invitation. Keep real questions and every guarded business fact. This
 // message grants no authority: signed server review still owns actual readiness.
-// `serviceHint` (Need only): the effective service. Without a concrete question the
-// owner-facing fallback asks to confirm that service instead of a dead-end state.
-export function withUnresolvedSinglePassReply(turn, built, plan, serviceHint) {
+// `serviceHint` (Need only): the effective service. A known description needs
+// technical status, not another human confirmation of the same description.
+export function withUnresolvedSinglePassReply(turn, built, plan, serviceHint, technicalMessage = '') {
   if (!['ALLOW', 'CLARIFY'].includes(turn?.safety) || plan &&
       !built?.clarifications?.length && !built?.failures?.length && !built?.unresolvedServices?.length) return turn;
   // Only the Worker builder emits this list, after validating current quoted
@@ -148,7 +148,8 @@ export function withUnresolvedSinglePassReply(turn, built, plan, serviceHint) {
     ? built.unconfirmedModeServices.find(service => boundedText(service, 120) && service.trim().length >= 3) : null;
   // Need passes a string (possibly empty when its stored category was a
   // technical ID); Worker passes nothing and keeps its own fallback.
-  const serviceQuestion = typeof serviceHint === 'string' ? serviceConfirmationQuestion(serviceHint) : null;
+  const knownService = humanServiceLabel(serviceHint);
+  const serviceQuestion = typeof serviceHint === 'string' && !knownService ? serviceConfirmationQuestion(serviceHint) : null;
   const question = built?.clarifications?.[0]?.ambiguityPrompt
     || (unconfirmedService ? `Da li uslugu „${unconfirmedService}“ pružate na lokaciji, onlajn ili na oba načina?` : null);
   // An ordinary question can still collect a missing business fact. An internal
@@ -170,6 +171,14 @@ export function withUnresolvedSinglePassReply(turn, built, plan, serviceHint) {
   if (!question && pendingSemanticOnly && turn.dialogue?.next !== 'REVIEW'
       && cleanMessage.length > 0 && !PREMATURE_READINESS_OR_SAVE_RE.test(cleanMessage)) {
     return turn.dialogue ? { ...turn, dialogue: { ...turn.dialogue, next: 'ACK', questionKey: 'NONE' } } : turn;
+  }
+  // An absent or failed plan does not prove that a human fact is missing.
+  // Preserve the known description and the signed review gate.
+  const knownServiceFailure = knownService
+    ? 'Povezivanje usluge zahteva dodatnu proveru. Ne morate ponavljati opis posla.' : '';
+  if (!question && !pendingSemanticOnly && (technicalMessage || knownServiceFailure)) {
+    return { ...turn, assistantMessage: technicalMessage || knownServiceFailure,
+      ...(turn.dialogue ? { dialogue: { ...turn.dialogue, next: 'ACK', questionKey: 'NONE' } } : {}) };
   }
   const fallbackQuestion = !question && !pendingSemanticOnly ? serviceQuestion : null;
   return { ...turn, assistantMessage: question || (pendingSemanticOnly ? 'U redu, zabeležio sam 🙂 Ako želite još nešto da dodate ili promenite, slobodno recite.'

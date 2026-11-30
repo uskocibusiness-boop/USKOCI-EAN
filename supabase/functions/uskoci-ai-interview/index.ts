@@ -1907,10 +1907,10 @@ Deno.serve(async (req: Request) => {
     // checks explicit cancellation, ownership, source revision and lease.
     if (schemaVersion === NEED_FACT_SCHEMA_V2) {
       let builtTaxonomy: any = null;
-      let hasClassificationInput = false;
       let classificationService: string | null = null;
       let categoryPresent = false;
       let unchangedClassificationInput = false;
+      let classificationTechnicalMessage = '';
       if (singlePassActive && aiTurn.intentAllowsChanges && ['ALLOW','CLARIFY'].includes(aiTurn.safety)) {
         const turnProposals = aiTurn.proposals ?? [];
         const fact = (key: string) => activeFacts.find((f: any) => f.fact_key === key && f.status !== 'UNKNOWN')?.fact_value;
@@ -1920,7 +1920,8 @@ Deno.serve(async (req: Request) => {
         // A stored technical ID (older turns) is not classification input; the
         // reply asks for the work in plain words and the reminder asks the model.
         classificationService = humanServiceLabel(effCategory);
-        hasClassificationInput = classificationService !== null;
+        if (classificationService && !fullCatalog?.verifiedComplete)
+          classificationTechnicalMessage = 'Provera usluge trenutno nije dostupna. Ne morate ponavljati opis posla.';
         const priorCategory = fact('need.category');
         const priorDescription = fact('need.description');
         const proposedDescription = turnProposals.find((p: any) => p.key === 'need.description')?.value;
@@ -1936,15 +1937,14 @@ Deno.serve(async (req: Request) => {
 
         const effMode = taskTaxonomyMode(effGeo);
         let effectiveDecisions = taxonomyDecisions;
-        if (effectiveDecisions.length === 0 && classificationService && effMode && fullCatalog) {
+        if (effectiveDecisions.length === 0 && classificationService && effMode && fullCatalog?.verifiedComplete) {
           const normCat = normalizedClassificationIdentity(classificationService);
-          const catCandidates = (fullCatalog.byNormalizedKey?.get(normCat) ?? []) as any[];
-          const stripDiacritics = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-          const effStripped = stripDiacritics(classificationService);
-          const matchingLeaf = catCandidates.find((c: any) => c.isLeaf && c.modes?.includes(effMode))
-            ?? catCandidates.find((c: any) => c.isLeaf)
-            ?? fullCatalog.categories?.find((c: any) => c.isLeaf && normalizedClassificationIdentity(c.label) === normCat)
-            ?? fullCatalog.categories?.find((c: any) => c.isLeaf && (stripDiacritics(c.label) === effStripped || (Array.isArray(c.aliases) && c.aliases.some((a: string) => stripDiacritics(a) === effStripped))));
+          const matches = normCat ? fullCatalog.byNormalizedKey.get(normCat) ?? [] : [];
+          // The verified catalog can contain the same alias under distinct IDs.
+          // Never resolve that collision by array order, mode or lossy spelling.
+          const matchingLeaf = matches.length === 1 && matches[0].isLeaf ? matches[0] : null;
+          if (matches.length > 1)
+            classificationTechnicalMessage = 'Povezivanje usluge zahteva dodatnu proveru. Ne morate ponavljati opis posla.';
           if (matchingLeaf) {
             const catAction = matchingLeaf.modes?.includes(effMode) ? 'REUSE_EXISTING' : 'EXTEND_MODE';
             effectiveDecisions = [{
@@ -1955,7 +1955,7 @@ Deno.serve(async (req: Request) => {
               parentId: '',
               proposedPath: [],
               ambiguityPrompt: '',
-              reason: `Zadržana potvrđena kategorija „${classificationService}“ iz prethodnog koraka razgovora.`,
+              reason: `Jednoznačno poklapanje naziva usluge „${classificationService}“ u katalogu.`,
             }];
           }
         }
@@ -1987,7 +1987,7 @@ Deno.serve(async (req: Request) => {
         && aiTurn.dialogue?.next === 'ACK'
         && !/\?|sprem|pregled|objav|sačuv|sacuv|upis|potvrd|kategor|poveza|vezan|aktiv/iu.test(aiTurn.assistantMessage);
       if (categoryPresent && !locationContext && !plainAcknowledgement)
-        aiTurn = withUnresolvedSinglePassReply(aiTurn, builtTaxonomy, taxonomyPlan, classificationService ?? '');
+        aiTurn = withUnresolvedSinglePassReply(aiTurn, builtTaxonomy, taxonomyPlan, classificationService ?? '', classificationTechnicalMessage);
       if (builtTaxonomy?.proposals?.length && !taxonomyPlan) console.info('NEED_TAXONOMY_HINT_CAPTURE', 'PAYLOAD_UNAVAILABLE');
       // Paired SQL/Edge promotion is required. Never fall back to a split write
       // or run Gemini again when the atomic RPC is absent or its ACK is lost.

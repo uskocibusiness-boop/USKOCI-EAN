@@ -21,7 +21,8 @@ permissions:
 
 concurrency:
   group: uskoci-qa-apk-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.target || (github.event_name == 'push' && github.ref == 'refs/heads/work/uskoci-integration-20261129' && 'phone-preview' || 'isolated-qa') }}
-  cancel-in-progress: true
+  # Let a running integration APK finish; keep at most the newest pending build.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/work/uskoci-integration-20261129' }}
 
 jobs:
   qa-apk:
