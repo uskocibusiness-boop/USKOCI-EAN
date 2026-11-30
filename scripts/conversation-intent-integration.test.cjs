@@ -908,9 +908,11 @@ test('production intake uses its own exact-project admission before one paid pro
 });
 
 test('Worker actual Edge: finish-only keeps the exact owned mode and cannot invent a new mode', async () => {
-  const text='To je to.',service='Lektura',retained=binding(service,'REMOTE',id(21),{required:false});
-  const output=providerWorker('CONTINUE',text,{
+  const text='Mislim da smo sve završili.',service='Lektura',retained=binding(service,'REMOTE',id(21),{required:false});
+  const output=providerWorker('WORKER_FINISH',text,{
     assistantMessage:'U redu, sada radite samo na lokaciji.',
+    patch:{availability:null,bio:'Izmišljena izmena',displayName:'Izmišljeno ime'},
+    serviceChanges:[{action:'ADD',service:'Košenje trave',replacement:'',evidence:text}],
     serviceModeChangesJson:JSON.stringify([{service,modes:['ON_SITE'],evidence:text}]),
     taxonomyDecisions:[reuseDecision(service,'ON_SITE',id(21))],
   });
@@ -924,8 +926,8 @@ test('Worker actual Edge: finish-only keeps the exact owned mode and cannot inve
 });
 
 test('Worker actual Edge: finish-only can recover an earlier explicit unresolved mode without inventing one', async () => {
-  const text='Хвала, то је то.',service='Lektura',prior='Nudim lekturu tekstova isključivo preko interneta, bez lične predaje.';
-  const output=providerWorker('CONTINUE',text,{
+  const text='Немам више ништа да додам.',service='Lektura',prior='Nudim lekturu tekstova isključivo preko interneta, bez lične predaje.';
+  const output=providerWorker('WORKER_FINISH',text,{
     serviceModeChangesJson:JSON.stringify([{service,modes:['REMOTE'],evidence:prior,handoff:{required:false}}]),
     taxonomyDecisions:[reuseDecision(service,'REMOTE',id(21))],
   });
@@ -983,8 +985,8 @@ for(const text of ['Promeni na 1.500.','Промени на 1.500.']) test('NEED
 });
 
 test('Worker actual Edge: finish-only preserves one genuine missing work-area question', async () => {
-  const text='To je to.',service='Košenje trave',question='U kom gradu i području želite da radite?';
-  const output=providerWorker('CONTINUE',text,{safety:'CLARIFY',assistantMessage:question,
+  const text='Hajde da pogledamo kako profil izgleda.',service='Košenje trave',question='U kom gradu i području želite da radite?';
+  const output=providerWorker('WORKER_FINISH',text,{safety:'CLARIFY',assistantMessage:question,
     serviceModeChangesJson:'[]',taxonomyDecisions:[],
   });
   const result=await handlerHarness('WORKER',text,output,{singlePass:true,skills:[service],
@@ -999,7 +1001,7 @@ test('Worker actual Edge: finish-only preserves one genuine missing work-area qu
 test('Worker actual Edge: finishing never confirms Save or bypasses REVIEW', async () => {
   for(const safety of ['ALLOW','REVIEW']) {
     const text='Сачувај профил.',service='Lektura';
-    const output=providerWorker('CONTINUE',text,{safety,assistantMessage:'Profil je sačuvan i aktiviran.',
+    const output=providerWorker('WORKER_FINISH',text,{safety,assistantMessage:'Profil je sačuvan i aktiviran.',
       serviceModeChangesJson:'[]',taxonomyDecisions:[],
     });
     const result=await handlerHarness('WORKER',text,output,{singlePass:true,skills:[service],

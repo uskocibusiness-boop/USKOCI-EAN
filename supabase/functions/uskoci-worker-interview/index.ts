@@ -87,7 +87,7 @@ export function workerProviderSchema() {
       location: obj({ operatingCountryCode: string, city: string, radiusKm: integer }),
       areaRequests: workerAreaRequestSchema,
       availability: { type:'STRING', nullable:true, description:'Retired compatibility field; always null.' }
-      }, ['availability']) }, ['assistantMessage','safety','patch','availabilityChange','serviceChanges']));
+      }, ['availability']) }, ['assistantMessage','safety','patch','availabilityChange','serviceChanges']), true);
 }
 
 export function parseWorkerOutput(raw: unknown) {
@@ -125,7 +125,7 @@ ${workerConversationInstruction()}
 ${workerConversationIntentInstruction()}
 ${workerServiceChangesInstruction()}
 WORKER INTAKE (WORKER_PROFILE_V1): one person's actual offered services and limits. Make this a friendly, capable business conversation—not onboarding paperwork. There is NO fixed order for services, execution mode, territory or bio. Ask one concise question only for a missing business fact; examples are never confirmed offers. Do not claim a route changed, a task was published, or a profile was saved.
-patch contains only declared changes; omission preserves data. Always return patch.availability=null (legacy wire field, never a calendar write); REVIEW/BLOCK or finish-only: patch {availability:null}.
+patch contains only declared changes; omission preserves data. Always return patch.availability=null (legacy wire field, never a calendar write); REVIEW/BLOCK or WORKER_FINISH: patch {availability:null}; no new service or declaration.
 For a specialty that changes who can perform the work, preserve each stated offer as its own service. "I teach English and French" means two teaching services, not permission to teach every foreign language; never replace them with the broad "Časovi stranih jezika" label. If the person only says "I teach foreign languages", ask which languages before review. Keep the bio consistent, but bio alone grants no matching rights.
 Before review, each offered service needs a supported mode and ON_SITE territory where relevant; stop optional questions once those are clear. Weekly working days/hours and manual availability are retired. Never ask for them, never save them or claim to have saved them. A confirmed Dogovor retains its own calendar. Record a clearly supplied bio without asking for it, and apply independent corrections while clarifying another fact. Signed review owns readiness; never auto-save. Change services only through serviceChanges, preserve unmentioned services and keep distinct services separate. English knowledge or a van does not imply translation or transport; related offers require consent.
 Modes/handoff use per-service metadata, not extra patch fields/skills. No home city/address/GPS interview; REMOTE-only needs no city. Country is not inferred from language. Do not ask for equipment inventory, licenses, certificates or permanent team capacity. Owner, 23.11.2026: the profile does not record tools or vehicles; when the person mentions them, do not say they were noted, just continue. A service written in Cyrillic is the same service as its Latin catalog name: reuse that catalog category and write the service name in the catalog's Latin form. The legacy tools/vehicles arrays remain read-only and private: never output them or present old equipment as review/matching evidence. Tools, vehicles and their capacity are not written into the bio either. Ownership never adds a service or mode and these details never delay readiness. Do not invent experience, verification, ratings, priority or legal eligibility.
@@ -135,8 +135,8 @@ bio is an optional introduction/limits, never a matching filter. If absent and t
 Legacy output compatibility only: always return availabilityChange {kind:"NONE",scope:"NONE",evidence:""} and patch.availability=null. Never ask for or suggest weekly, dated or current availability edits. Do not use availability as a reason to delay review, do not record a schedule in the bio, and never change a confirmed agreement.`;
 }
 
-// Exact finish-only utterances, not a substring detector: a negation, quoted
-// instruction or a sentence containing a correction must still reach the model.
+// Legacy frozen provider requests cannot emit the new intent. Keep the old
+// exact recognition only for those requests; new turns are semantic.
 function finishOnly(input: string): boolean {
   const normalized = input.normalize('NFKC').toLowerCase().trim().replace(/[.!?,…]+/g, ' ').replace(/\s+/g, ' ').trim();
   // Thanks is natural conversation framing, not a second command or a correction.
@@ -444,13 +444,15 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           turnId:claim.turn.turnId,attemptId:claim.turn.attemptId,sequence:++sequence,kind,...extra})+'\n\n'));
       };
       const usage:{value:GeminiUsage|null}={value:null};
+      const finishKinds = JSON.parse(body)?.generationConfig?.responseSchema?.properties?.conversationIntent?.properties?.kind?.enum;
+      const semanticFinishSupported = Array.isArray(finishKinds) && finishKinds.includes('WORKER_FINISH');
       const analyzeOutput = (raw: string) => {
         let output:Record<string,any>;
         let serviceModeChangesJson: unknown;
         let providerCapacityChangesJson: unknown;
         let taxonomyDecisions: any[] = [];
         let intentDecision: ReturnType<typeof takeConversationIntent>;
-        let intentAllowsChanges=false, serviceChangesValid=false;
+        let intentAllowsChanges=false, serviceChangesValid=false, finishRequested=false;
         let outputStage: 'JSON'|'INTENT'|'OUTPUT'|'SERVICES'|'AREA' = 'JSON';
         try {
           const providerOutput = JSON.parse(raw);
@@ -475,7 +477,16 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           outputStage='OUTPUT';
           output=parseWorkerOutput(classified);
           intentAllowsChanges=intentAllowsDomain(intentDecision,'WORKER',input.text) && ['ALLOW','CLARIFY'].includes(output.safety);
-          if(intentAllowsChanges) {
+          finishRequested = intentAllowsChanges && (intentDecision.intent.kind === 'WORKER_FINISH'
+            || (!semanticFinishSupported && finishOnly(input.text)));
+          if (finishRequested) {
+            // The finish turn cannot authorize new facts. Previously quoted
+            // unresolved modes may still recover through the normal builder.
+            output={...output,patch:{},assistantMessage:finishReplyMessage(output.assistantMessage)};
+            serviceModeChangesJson=workerFinishModeChanges(serviceModeChangesJson,context,input.text);
+            providerCapacityChangesJson='[]';
+            serviceChangesValid=true;
+          } else if(intentAllowsChanges) {
             outputStage='SERVICES';
             const services=applyWorkerServiceChanges(output,serviceChanges,context.candidate,input.text,intentDecision);
             output=services.output; serviceChangesValid=services.valid;
@@ -495,13 +506,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           try { console.warn('WORKER_OUTPUT_GATE',outputStage,code); } catch { /* Diagnostics cannot change the outcome. */ }
           throw new Error('WORKER_AI_INVALID');
         }
-        if (intentAllowsChanges && finishOnly(input.text)) {
-          // Finish adds no profile edits or consent. The model may still ask
-          // for a missing business fact; signed readiness owns the final card.
-          output={...output,patch:{},assistantMessage:finishReplyMessage(output.assistantMessage)};
-          serviceModeChangesJson=workerFinishModeChanges(serviceModeChangesJson,context,input.text);
-        }
-        return {output,serviceModeChangesJson,providerCapacityChangesJson,taxonomyDecisions,intentDecision,intentAllowsChanges,serviceChangesValid};
+        return {output,serviceModeChangesJson,providerCapacityChangesJson,taxonomyDecisions,intentDecision,intentAllowsChanges,serviceChangesValid,finishRequested};
       };
 
       try {
@@ -520,7 +525,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           key,body,signal:research!.signal,onText:onProviderText,
           onUsage:value=>{usage.value=value;},
           onUsageDetails:details=>recordGeminiUsage('WORKER',model,'SSE',details),timeoutMs:30000}));
-        const {output: preparedOutput,serviceModeChangesJson,providerCapacityChangesJson,taxonomyDecisions,intentDecision,intentAllowsChanges,serviceChangesValid} = analyzeOutput(raw);
+        const {output: preparedOutput,serviceModeChangesJson,providerCapacityChangesJson,taxonomyDecisions,intentDecision,intentAllowsChanges,serviceChangesValid,finishRequested} = analyzeOutput(raw);
         let output = preparedOutput;
         research!.dispose();
         // The answer is complete. A disconnected phone must not cancel its
@@ -613,7 +618,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
         // An absent RPC/lost ACK never triggers a split write or another model.
         const completionRpc=taxonomyPlan ? 'rpc_complete_worker_ai_turn_with_first_plan_service' : 'rpc_complete_worker_ai_turn_service';
         let completionOutput=output;
-        if(providerCapacityActive&&providerCapacityContext&&intentAllowsChanges&&serviceChangesValid&&!finishOnly(input.text)&&['ALLOW','CLARIFY'].includes(output.safety)){
+        if(providerCapacityActive&&providerCapacityContext&&intentAllowsChanges&&serviceChangesValid&&!finishRequested&&['ALLOW','CLARIFY'].includes(output.safety)){
           // The owned context's message rows were checked at admission above.
           const capacity=bindWorkerProviderCapacityProposals(providerCapacityChangesJson,{messages:context.messages},output.patch.skills??context.candidate.skills,providerCapacityContext);
           if(!capacity.valid){const {bio:_unconfirmedCapacityBio,...rest}=output.patch;output={...output,patch:rest,safety:'CLARIFY',assistantMessage:'Svojstvo pružaoca nije potpuno razjašnjeno. Nastavimo razgovor o uslugama koje nudite.'};}

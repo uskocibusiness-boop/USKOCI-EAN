@@ -80,10 +80,10 @@ export function clarificationQuestion(value) {
   return question;
 }
 
-export function withConversationIntentSchema(schema) {
+export function withConversationIntentSchema(schema, workerFinish = false) {
   return { ...schema, properties: {
     conversationIntent: { type: 'OBJECT', additionalProperties: false,
-      properties: { kind: { type: 'STRING', enum: CONVERSATION_INTENT_KINDS }, evidence: { type: 'STRING' } },
+      properties: { kind: { type: 'STRING', enum: workerFinish ? [...CONVERSATION_INTENT_KINDS, 'WORKER_FINISH'] : CONVERSATION_INTENT_KINDS }, evidence: { type: 'STRING' } },
       required: ['kind', 'evidence'] },
     ...schema.properties,
   }, required: [...(schema.required ?? []), 'conversationIntent'] };
@@ -94,7 +94,7 @@ export function takeConversationIntent(value, currentText) {
   if (!record(value)) return { output: value, intent: { kind: 'UNCLEAR', evidence: '' }, valid: false };
   const { conversationIntent, ...output } = value;
   const valid = exact(conversationIntent, ['kind', 'evidence'])
-    && CONVERSATION_INTENT_KINDS.includes(conversationIntent.kind)
+    && (CONVERSATION_INTENT_KINDS.includes(conversationIntent.kind) || conversationIntent.kind === 'WORKER_FINISH')
     && safeText(conversationIntent.evidence, 500)
     && (currentQuote(conversationIntent.evidence, currentText)
       || ['CONTINUE', 'UNCLEAR'].includes(conversationIntent.kind) && conversationIntent.evidence === '');
@@ -115,7 +115,15 @@ export function intentAllowsDomain(decision, domain, currentText) {
 export function guardInterviewIntentOutput(value, decision, domain, currentText) {
   if (!record(value) || !['ALLOW', 'CLARIFY', 'REVIEW', 'BLOCK'].includes(value.safety)) return value;
   const safetyHold = ['REVIEW', 'BLOCK'].includes(value.safety);
-  if (!safetyHold && intentAllowsDomain(decision, domain, currentText)) return value;
+  if (!safetyHold && intentAllowsDomain(decision, domain, currentText)) {
+    if (domain === 'WORKER' && decision.intent.kind === 'WORKER_FINISH') {
+      // Finish is read-only for new facts. The Worker still revalidates any
+      // earlier unresolved mode evidence against the owned conversation.
+      return { ...value, patch: { availability: null }, serviceChanges: [],
+        ...(Object.hasOwn(value, 'providerCapacityChangesJson') ? { providerCapacityChangesJson: '[]' } : {}) };
+    }
+    return value;
+  }
   const kind = decision.intent.kind;
   const roleSignal = explicitRoleSignal(currentText);
   let assistantMessage = value.assistantMessage;
@@ -152,7 +160,10 @@ export function guardInterviewIntentOutput(value, decision, domain, currentText)
 /** Attach only to an opted-in final event after the exact SQL receipt succeeds. */
 export function conversationIntentHint(decision, safety) {
   return decision?.valid && ['ALLOW', 'CLARIFY'].includes(safety)
-    ? { schemaVersion: INTERVIEW_INTENT_SCHEMA, ...decision.intent } : null;
+    ? { schemaVersion: INTERVIEW_INTENT_SCHEMA, ...decision.intent,
+      // V1 APKs already understand CONTINUE. Finish is server-internal and
+      // must not create a new client action or bypass signed review.
+      kind: decision.intent.kind === 'WORKER_FINISH' ? 'CONTINUE' : decision.intent.kind } : null;
 }
 
 export const workerServiceChangesSchema = { type: 'ARRAY', maxItems: 24, items: {
@@ -172,6 +183,7 @@ export function workerServiceChangesInstruction() {
 /** Translate a quoted mutation plan into the existing writer's complete list. */
 export function applyWorkerServiceChanges(output, changes, candidate, currentText, decision) {
   if (!intentAllowsDomain(decision, 'WORKER', currentText) || !['ALLOW', 'CLARIFY'].includes(output.safety)) return { output, valid: true };
+  if (decision.intent.kind === 'WORKER_FINISH') return { output: { ...output, patch: {} }, valid: true };
   const base = candidate?.skills;
   const { skills: providerSkills, ...independent } = output.patch;
   const kind = decision.intent.kind;
