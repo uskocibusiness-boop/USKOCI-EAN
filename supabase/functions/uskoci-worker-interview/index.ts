@@ -18,7 +18,7 @@ import { completeFirstPlan } from '../_shared/completeFirstPlan.ts';
 import { preparedAiInputEnabled, readPreparedInput, readPreparedInputByIdentity, preparedRecoveryStatus, prepareAiInput, dispatchPreparedInput } from '../_shared/preparedAiInput.ts';
 import { serviceExecutionInstruction } from '../_shared/serviceExecutionInstruction.mjs';
 import { createResearchDeadline } from '../_shared/researchDeadline.ts';
-import { readWorkerServiceModeContext, workerServiceModeSchema, workerServiceModeInstruction, workerFinishModeChanges, workerProviderCapacitySchema, workerProviderCapacityInstruction, readWorkerProviderCapacityContext, bindWorkerProviderCapacityProposals, workerProviderCapacityFailureMessage } from '../_shared/workerServiceModeContext.mjs';
+import { readWorkerServiceModeContext, workerServiceModeSchema, workerServiceModeInstruction, workerFinishModeChanges, workerProviderCapacitySchema, workerProviderCapacityInstruction, readWorkerProviderCapacityContext, workerProviderCapacityPromptContext, bindWorkerProviderCapacityProposals, workerProviderCapacityFailureMessage } from '../_shared/workerServiceModeContext.mjs';
 import { guardWorkerAreaOutput } from '../_shared/workerAreaAdmission.mjs';
 import { workerAreaRequestSchema, parseWorkerAreaRequests, resolveWorkerAreas } from '../_shared/workerAreaResolver.mjs';
 import { indexFullCatalog, loadFullCatalogTree, buildWorkerFullTreeTaxonomyProposals, runInBackground, fetchUnconsumedClarificationHint, persistClarificationHint, persistConsumeClarificationHint } from '../_shared/backgroundTaxonomyArchitect.mjs';
@@ -340,7 +340,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
     runtimePart,
     ...clarificationPart,
     ...modeContextParts,
-    ...(providerCapacityActive?[{text:'Server-owned provider declaration context: '+JSON.stringify(providerCapacityContext)}]:[]),
+    ...(providerCapacityActive && providerCapacityContext?[{text:'Server-owned provider declaration context: '+JSON.stringify(workerProviderCapacityPromptContext(providerCapacityContext))}]:[]),
   ];
   const augmentedHistory = [
     ...(dynamicWorkerParts.length ? [{
