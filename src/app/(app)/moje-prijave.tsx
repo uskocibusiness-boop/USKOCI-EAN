@@ -106,7 +106,7 @@ export default function MojePrijave() {
   const session = useMemo(() => ({ focused: false, active: AppState.currentState !== 'background' && AppState.currentState !== 'inactive',
     token: 0, readRevision: 0, reading: false, editRevision: 0, editingLoading: false, tab: 'all' as ApplicationsTab, hardReload: false,
     expanded: null as string | null, draft: null as OfferEdit | null, original: null as OfferEdit | null,
-    draftFor: null as string | null, capacityReview: null as {forRow: string; facts: StaleApplicationCapacity; chosen?: 'PRIVATE' | 'BUSINESS'} | null, pending: null as Pending | null, message: null as string | null }),
+    draftFor: null as string | null, capacityReview: null as {forRow: string; facts: StaleApplicationCapacity; chosen?: 'PRIVATE' | 'BUSINESS'; executionScope?: 'ON_SITE'|'REMOTE'} | null, pending: null as Pending | null, message: null as string | null }),
   [izvor, user?.id, accountRevision]);
   const [, render] = useState(0), [resume, setResume] = useState(0);
   // A destination named by a notification takes precedence over a retained filter: the one set that holds every application is "Sve".
@@ -303,10 +303,13 @@ export default function MojePrijave() {
     if (action!=='WITHDRAW' && (!capacity || capacity.facts.capacity==='UNKNOWN' && !capacity.chosen)) {
       session.message='Izaberite u kom svojstvu pružate ovu uslugu.';render(v=>v+1);return;
     }
+    if (action!=='WITHDRAW' && capacity?.facts.matchingExecutionScopes!==undefined && (!capacity.executionScope || !capacity.facts.matchingExecutionScopes.includes(capacity.executionScope))) {
+      session.message=capacity.facts.matchingExecutionScopes.length?'Izaberite način izvršenja zadatka.':'Trenutno nema dostupnog načina izvršenja za ovu prijavu.';render(v=>v+1);return;
+    }
     const intent: Intent = stale ? { kind: 'resolve', command: Object.freeze({ prijavaId: p.prijavaId,
       ocekivanaVerzija: p.prijavaVerzija, ocekivanaPotrebaRevizija: p.potrebaRevizija, akcija: action,
       clientRequestId: noviZahtevId(`prijava-${action.toLowerCase()}`),
-      ...(action!=='WITHDRAW' && capacity ? {capacityReview:{categoryId:capacity.facts.categoryId,revision:capacity.facts.revision},...(capacity.chosen?{providerCapacity:capacity.chosen}:{})} : {}),
+      ...(action!=='WITHDRAW' && capacity ? {capacityReview:{categoryId:capacity.facts.categoryId,revision:capacity.facts.revision},...(capacity.chosen?{providerCapacity:capacity.chosen}:{}),...(capacity.executionScope?{executionScope:capacity.executionScope}:{})} : {}),
       pokrivenaMesta: action === 'UPDATE' ? Number(draft!.people) : null, cenaRsd: action === 'UPDATE' ? Number(draft!.price) : null,
       napomena: action === 'UPDATE' ? draft!.note.trim() : null,
       predlozeniPocetak: action === 'UPDATE' ? draft!.start : null, predlozeniKraj: action === 'UPDATE' ? draft!.end : null }) }
@@ -388,6 +391,9 @@ export default function MojePrijave() {
     askProviderCapacity={!!editedRow && session.capacityReview?.forRow===identity(editedRow) && session.capacityReview.facts.capacity==='UNKNOWN'}
     providerCapacity={session.capacityReview?.chosen}
     onProviderCapacity={value=>{if(current() && idle() && editedRow && session.capacityReview?.forRow===identity(editedRow) && session.capacityReview.facts.capacity==='UNKNOWN') {session.capacityReview={...session.capacityReview,chosen:value};session.message=null;render(v=>v+1);}}}
+    executionScopes={editedRow && session.capacityReview?.forRow===identity(editedRow)?session.capacityReview.facts.matchingExecutionScopes:undefined}
+    executionScope={editedRow && session.capacityReview?.forRow===identity(editedRow)?session.capacityReview.executionScope:undefined}
+    onExecutionScope={value=>{if(current() && idle() && editedRow && session.capacityReview?.forRow===identity(editedRow) && session.capacityReview.facts.matchingExecutionScopes?.includes(value)){session.capacityReview={...session.capacityReview,executionScope:value};session.message=null;render(v=>v+1);}}}
     onKeep={p => void makeIntent(p, 'KEEP')} onUpdate={p => void makeIntent(p, 'UPDATE')} onWithdraw={withdraw}
     onAgreement={p => { if (rowCurrent(p) && !session.pending && p.stanje === 'SELECTED' && p.dogovorId)
       discardIfDirty(() => { clearReview(); router.push(`/dogovor/${p.dogovorId}` as any); }); }}

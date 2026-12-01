@@ -50,3 +50,16 @@ test('mixed execution draft is tied to server options and exact need revision',(
  assert.equal(reconcile(chosen,[],3).executionScope,undefined);
  assert.equal(reconcile(chosen,undefined,3).executionScope,undefined);
 });
+
+
+test('mixed stale review uses explicit scope across owned read, command and snapshot',()=>{
+ const sql=read('scripts/sql/need_mixed_execution_application_candidate.sql'),client=read('src/data/myApplicationsClientService.ts'),writer=read('src/data/ru4Production.ts'),route=read('src/app/(app)/moje-prijave.tsx'),ui=read('src/ui/v2/MyApplicationsPresentation.tsx');
+ assert.ok(sql.includes('SOURCE_ONLY'));
+ assert.ok(sql.includes('rpc_resolve_stale_response_with_scope_v2'));
+ assert.ok(sql.includes('provider_capacity_category_id, execution_scope'));
+ assert.ok(sql.includes('assert_application_execution_scope_v1(v_need.execution_location_mode,v_need.accepts_remote,p_execution_scope,v_match)'));
+ assert.ok(client.includes('new Set(scopes).size!==scopes.length'));
+ assert.ok(writer.includes('receipt.executionScope!==input.executionScope'));
+ assert.ok(route.includes('matchingExecutionScopes?.includes(value)'));
+ assert.equal(ui.split('|| scopeRequired').length,3);
+});

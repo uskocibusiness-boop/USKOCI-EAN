@@ -1140,12 +1140,7 @@ $definition$;
  IF (SELECT to_jsonb(p)-'prosrc' FROM pg_proc p WHERE p.oid=target) IS DISTINCT FROM original THEN
   RAISE EXCEPTION 'MIXED_APPLICATION_METADATA_DRIFT: fn_safety_need_grant_valid'; END IF;
 END $scope_patch$;
-DO $scope_patch$
-DECLARE target regprocedure:=to_regprocedure('public.rpc_resolve_stale_response_after_need_edit(uuid, integer, integer, text, text, integer, integer, timestamp with time zone, timestamp with time zone, text, text, integer)'); original jsonb; d text;
-BEGIN
- IF (SELECT md5(p.prosrc) FROM pg_proc p WHERE p.oid=target AND p.provolatile='v' AND p.prosecdef=true AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}' AND p.proconfig=ARRAY['search_path=pg_catalog']::text[]) IS DISTINCT FROM 'd35a2cccc789cb70677bf11cc9fe5ae3' THEN RAISE EXCEPTION 'MIXED_APPLICATION_PREIMAGE_DRIFT: rpc_resolve_stale_response_after_need_edit'; END IF;
- SELECT to_jsonb(p)-'prosrc' INTO original FROM pg_proc p WHERE p.oid=target;
- EXECUTE $definition$CREATE OR REPLACE FUNCTION public.rpc_resolve_stale_response_after_need_edit(p_response_id uuid, p_expected_response_version integer, p_expected_need_revision integer, p_client_request_id text, p_action text, p_covered_slots integer, p_price_rsd integer, p_proposed_start_at timestamp with time zone, p_proposed_end_at timestamp with time zone, p_scope_note text, p_provider_capacity text, p_expected_capacity_revision integer)
+CREATE FUNCTION public.rpc_resolve_stale_response_with_scope_v2(p_response_id uuid, p_expected_response_version integer, p_expected_need_revision integer, p_client_request_id text, p_action text, p_covered_slots integer, p_price_rsd integer, p_proposed_start_at timestamp with time zone, p_proposed_end_at timestamp with time zone, p_scope_note text, p_provider_capacity text, p_expected_capacity_revision integer, p_execution_scope text)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -1196,12 +1191,13 @@ begin
         'proposedStartAt', p_proposed_start_at,
         'proposedEndAt', p_proposed_end_at,
         'scopeNote', coalesce(p_scope_note,'')
-      ) || CASE WHEN p_provider_capacity IS NULL AND p_expected_capacity_revision IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('providerCapacityDeclaration',p_provider_capacity,'expectedCapacityRevision',p_expected_capacity_revision) END)::text, 'UTF8'),
+      ) || CASE WHEN p_provider_capacity IS NULL AND p_expected_capacity_revision IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('providerCapacityDeclaration',p_provider_capacity,'expectedCapacityRevision',p_expected_capacity_revision) END || CASE WHEN p_execution_scope IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('executionScope',p_execution_scope) END)::text, 'UTF8'),
       'sha256'
     ),
     'hex'
   );
 
+  IF v_action='WITHDRAW' AND p_execution_scope IS NOT NULL THEN RAISE EXCEPTION 'APPLICATION_EXECUTION_SCOPE_INVALID' USING ERRCODE='22023'; END IF;
   IF v_action='WITHDRAW' AND (p_provider_capacity IS NOT NULL OR p_expected_capacity_revision IS NOT NULL) THEN
     RAISE EXCEPTION 'APPLICATION_PROVIDER_DECLARATION_INVALID' USING ERRCODE='22023';
   END IF;
@@ -1369,7 +1365,7 @@ begin
     end if;
 
   PERFORM private.closure_assert_open(v_actor);
-  IF v_need.accepts_remote THEN RAISE EXCEPTION 'APPLICATION_EXECUTION_SCOPE_REVIEW_REQUIRED' USING errcode='PT409'; END IF;
+  PERFORM private.assert_application_execution_scope_v1(v_need.execution_location_mode,v_need.accepts_remote,p_execution_scope,v_match);
    PERFORM pg_advisory_xact_lock(hashtextextended('uskoci:provider-capacity:'||v_actor::text,0));
   v_capacity := private.stale_response_capacity_v1(v_actor,v_response.id,v_response.current_version,v_need.category_id);
   IF v_capacity IS NOT NULL THEN
@@ -1399,7 +1395,7 @@ begin
     'workerTools', '[]'::jsonb,
     'workerLicenses', to_jsonb(v_profile.licenses),
     'workerVehicles', '[]'::jsonb
-  ) || CASE WHEN v_capacity IS NOT NULL THEN jsonb_build_object('providerCapacity',v_capacity) ELSE '{}'::jsonb END)::text, 'UTF8')), 'hex');
+  ) || CASE WHEN v_capacity IS NOT NULL THEN jsonb_build_object('providerCapacity',v_capacity) ELSE '{}'::jsonb END || CASE WHEN p_execution_scope IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('executionScope',p_execution_scope) END)::text, 'UTF8')), 'hex');
 
     v_new_version := v_response.current_version + 1;
 
@@ -1432,13 +1428,13 @@ begin
     worker_profile_id, worker_team_capacity, covered_slots,
     need_required_slots, need_selected_slots_before_submit,
     need_remaining_slots_before_submit, pricing_mode, requester_price_rsd,
-    worker_skills, worker_tools, worker_licenses, worker_vehicles, provider_capacity, provider_capacity_revision, provider_capacity_category_id
+    worker_skills, worker_tools, worker_licenses, worker_vehicles, provider_capacity, provider_capacity_revision, provider_capacity_category_id, execution_scope
   ) values (
     v_response.id, v_new_version, 'APPLICATION_V1_SELF_DECLARED',
     v_profile.id, v_profile.team_capacity, v_covered,
     v_need.required_slots, v_selected_slots, v_remaining_slots,
     v_need.mode, v_need.requester_price_rsd,
-    v_profile.skills, '{}'::text[], v_profile.licenses, '{}'::text[], v_capacity->>'capacity', (v_capacity->>'revision')::integer,(v_capacity->>'categoryId')::uuid
+    v_profile.skills, '{}'::text[], v_profile.licenses, '{}'::text[], v_capacity->>'capacity', (v_capacity->>'revision')::integer,(v_capacity->>'categoryId')::uuid, p_execution_scope
   );
 
 
@@ -1458,7 +1454,7 @@ begin
       'action', v_action,
       'idempotentReplay', false,
       'authoritative', true
-    );
+    ) || CASE WHEN p_execution_scope IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('executionScope',p_execution_scope) END;
   end if;
 
   perform private.audit_marketplace(
@@ -1476,7 +1472,23 @@ begin
 
   return v_result;
 end;
-$function$
+$function$;
+REVOKE ALL ON FUNCTION public.rpc_resolve_stale_response_with_scope_v2(uuid,integer,integer,text,text,integer,integer,timestamptz,timestamptz,text,text,integer,text) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.rpc_resolve_stale_response_with_scope_v2(uuid,integer,integer,text,text,integer,integer,timestamptz,timestamptz,text,text,integer,text) TO authenticated,service_role;
+DO $scope_patch$
+DECLARE target regprocedure:=to_regprocedure('public.rpc_resolve_stale_response_after_need_edit(uuid, integer, integer, text, text, integer, integer, timestamp with time zone, timestamp with time zone, text, text, integer)'); original jsonb; d text;
+BEGIN
+ IF (SELECT md5(p.prosrc) FROM pg_proc p WHERE p.oid=target AND p.provolatile='v' AND p.prosecdef=true AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}' AND p.proconfig=ARRAY['search_path=pg_catalog']::text[]) IS DISTINCT FROM 'd35a2cccc789cb70677bf11cc9fe5ae3' THEN RAISE EXCEPTION 'MIXED_APPLICATION_PREIMAGE_DRIFT: rpc_resolve_stale_response_after_need_edit'; END IF;
+ SELECT to_jsonb(p)-'prosrc' INTO original FROM pg_proc p WHERE p.oid=target;
+ EXECUTE $definition$CREATE OR REPLACE FUNCTION public.rpc_resolve_stale_response_after_need_edit(p_response_id uuid, p_expected_response_version integer, p_expected_need_revision integer, p_client_request_id text, p_action text, p_covered_slots integer, p_price_rsd integer, p_proposed_start_at timestamp with time zone, p_proposed_end_at timestamp with time zone, p_scope_note text, p_provider_capacity text, p_expected_capacity_revision integer)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+BEGIN
+ RETURN public.rpc_resolve_stale_response_with_scope_v2(p_response_id,p_expected_response_version,p_expected_need_revision,p_client_request_id,p_action,p_covered_slots,p_price_rsd,p_proposed_start_at,p_proposed_end_at,p_scope_note,p_provider_capacity,p_expected_capacity_revision,NULL::text);
+END $function$
 $definition$;
  IF (SELECT to_jsonb(p)-'prosrc' FROM pg_proc p WHERE p.oid=target) IS DISTINCT FROM original THEN
   RAISE EXCEPTION 'MIXED_APPLICATION_METADATA_DRIFT: rpc_resolve_stale_response_after_need_edit'; END IF;
@@ -1511,4 +1523,34 @@ END $function$
 $definition$;
  IF (SELECT to_jsonb(p)-'prosrc' FROM pg_proc p WHERE p.oid=target) IS DISTINCT FROM original THEN RAISE EXCEPTION 'MIXED_SCOPE_READ_METADATA_DRIFT'; END IF;
 END $scope_read$;
+DO $stale_scope_read$
+DECLARE target regprocedure:=to_regprocedure('public.rpc_get_stale_response_capacity_v1(uuid,integer,integer)'); original jsonb;
+BEGIN
+ IF (SELECT md5(p.prosrc) FROM pg_proc p WHERE p.oid=target AND p.proacl::text='{postgres=X/postgres,authenticated=X/postgres}' AND p.proconfig=ARRAY['search_path=pg_catalog']::text[] AND p.provolatile='s' AND p.prosecdef=true AND pg_get_userbyid(p.proowner)='postgres') IS DISTINCT FROM 'd1ea91e4f1b853df3647e4abf687ff41'
+ THEN RAISE EXCEPTION 'MIXED_STALE_SCOPE_READ_PREIMAGE_DRIFT'; END IF;
+ SELECT to_jsonb(p)-'prosrc' INTO original FROM pg_proc p WHERE p.oid=target;
+ EXECUTE $definition$CREATE OR REPLACE FUNCTION public.rpc_get_stale_response_capacity_v1(p_response_id uuid, p_expected_response_version integer, p_expected_need_revision integer)
+ RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog'
+AS $function$
+DECLARE a uuid:=auth.uid(); r public.marketplace_responses; n public.needs; cap jsonb;
+BEGIN
+ IF a IS NULL THEN RAISE EXCEPTION 'AUTH_REQUIRED' USING ERRCODE='28000'; END IF;
+ PERFORM private.closure_assert_open(a);
+ SELECT * INTO r FROM public.marketplace_responses WHERE id=p_response_id AND worker_account_id=a;
+ IF NOT FOUND THEN RAISE EXCEPTION 'RESPONSE_NOT_OWNED' USING ERRCODE='42501'; END IF;
+ SELECT * INTO n FROM public.needs WHERE id=r.need_id;
+ IF NOT FOUND OR r.current_version IS DISTINCT FROM p_expected_response_version
+   OR n.revision IS DISTINCT FROM p_expected_need_revision THEN
+   RAISE EXCEPTION 'STALE_REVIEW_REQUIRED' USING ERRCODE='PT409';
+ END IF;
+ IF n.category_id IS NULL THEN RAISE EXCEPTION 'APPLICATION_CATEGORY_REQUIRED' USING ERRCODE='PT409'; END IF;
+ cap:=private.stale_response_capacity_v1(a,r.id,r.current_version,n.category_id);
+ RETURN jsonb_build_object('responseId',r.id,'responseVersion',r.current_version,'needRevision',n.revision,
+   'categoryId',n.category_id,'capacity',coalesce(cap->>'capacity','UNKNOWN'),
+   'revision',coalesce((cap->>'revision')::integer,0),'authoritative',true)
+   || CASE WHEN n.accepts_remote THEN jsonb_build_object('matchingExecutionScopes',coalesce(private.match_detail_without_calendar(n.id,r.worker_profile_id)->'matchingExecutionScopes','[]'::jsonb)) ELSE '{}'::jsonb END;
+END $function$
+$definition$;
+ IF (SELECT to_jsonb(p)-'prosrc' FROM pg_proc p WHERE p.oid=target) IS DISTINCT FROM original THEN RAISE EXCEPTION 'MIXED_STALE_SCOPE_READ_METADATA_DRIFT'; END IF;
+END $stale_scope_read$;
 COMMIT;

@@ -91,7 +91,7 @@ export function readExistingApplicationInterval(p: MojaPrijavaProjekcija) {
   });
 }
 
-export type StaleApplicationCapacity = { categoryId: string; capacity: 'PRIVATE' | 'BUSINESS' | 'UNKNOWN'; revision: number };
+export type StaleApplicationCapacity = { categoryId: string; capacity: 'PRIVATE' | 'BUSINESS' | 'UNKNOWN'; revision: number; matchingExecutionScopes?: readonly ('ON_SITE'|'REMOTE')[] };
 export function readStaleApplicationCapacity(p: MojaPrijavaProjekcija) {
   const owner=sesijaSada(), accountId=owner.user?.id;
   if (!accountId || !uuid(p.prijavaId) || !positiveInteger(p.prijavaVerzija) || !positiveInteger(p.potrebaRevizija))
@@ -105,7 +105,9 @@ export function readStaleApplicationCapacity(p: MojaPrijavaProjekcija) {
         || v.needRevision!==p.potrebaRevizija || !uuid(v.categoryId)
         || (v.capacity!=='PRIVATE' && v.capacity!=='BUSINESS' && v.capacity!=='UNKNOWN')
         || (v.capacity==='UNKNOWN' ? v.revision!==0 : !positiveInteger(v.revision))) return null;
-      return {categoryId:v.categoryId as string,capacity:v.capacity,revision:v.revision as number};
+      const scopes=v.matchingExecutionScopes;
+      if (scopes!==undefined && (!Array.isArray(scopes) || scopes.length>2 || new Set(scopes).size!==scopes.length || scopes.some(s=>s!=='ON_SITE' && s!=='REMOTE'))) return null;
+      return {categoryId:v.categoryId as string,capacity:v.capacity,revision:v.revision as number,...(scopes===undefined?{}:{matchingExecutionScopes:scopes as ('ON_SITE'|'REMOTE')[]})};
     },
   });
 }
