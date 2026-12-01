@@ -567,3 +567,61 @@ test('provisional evidence only includes actual user text visible in the provide
   assert.doesNotMatch(said,/9999|5000|8000|7777/);
   assert.match(said,/12 sati/);
 });
+
+function mobileStreamFixture(fetch, clock = {}) {
+  const { requestAiTurnStream } = sourceLoader({ 'expo/fetch': { fetch } }, clock)('src/data/aiNeedTurnStream.ts');
+  return (options = {}) => requestAiTurnStream({
+    url: 'https://fixture.supabase.co', anonKey: 'public', accessToken: 'fixture',
+    conversationId: CONVERSATION, clientRequestId: REQUEST, text: 'Treba mi pomoć.',
+    current: () => true, onText: () => {}, deadline: Date.now() + 60000, ...options,
+  });
+}
+function streamDeferred() {
+  let resolve;
+  const promise = new Promise(r => { resolve = r; });
+  return { promise, resolve };
+}
+test('mobile deadline ends a stalled native fetch and disposes late headers without a second request', async () => {
+  const pending = streamDeferred();
+  let timeout, requests = 0, cancelled = 0;
+  const request = mobileStreamFixture(() => { requests++; return pending.promise; },
+    { setTimeout: fn => { timeout = fn; return 1; }, clearTimeout: () => {} });
+  const result = request();
+  timeout();
+  assert.equal((await result).error.message, 'AI_TURN_SEND_UNCONFIRMED');
+  assert.equal(requests, 1);
+  pending.resolve({ body: { cancel: async () => { cancelled++; } } });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(cancelled, 1);
+});
+test('mobile deadline ends a stalled native reader even if cancel does not settle its read', async () => {
+  const pending = streamDeferred(), reading = streamDeferred();
+  let timeout, cancelled = 0, reads = 0;
+  const request = mobileStreamFixture(async () => ({
+    ok: true, redirected: false, headers: new Headers({ 'content-type': 'text/event-stream' }),
+    body: { getReader: () => ({ read: () => { reads++; reading.resolve(); return pending.promise; },
+      cancel: async () => { cancelled++; } }) },
+  }), { setTimeout: fn => { timeout = fn; return 1; }, clearTimeout: () => {} });
+  const result = request({ endpoint: 'uskoci-worker-interview' });
+  await reading.promise;
+  timeout();
+  assert.equal((await result).error.message, 'AI_TURN_SEND_UNCONFIRMED');
+  assert.equal(reads, 1);
+  assert.equal(cancelled, 1);
+  pending.resolve({ done: true });
+});
+test('mobile transport refuses already cancelled requests and releases bodies on HTTP failure', async () => {
+  let calls = 0, cancelled = 0;
+  const request = mobileStreamFixture(async () => {
+    calls++;
+    return { ok: false, redirected: false, status: 503, headers: new Headers(),
+      body: { cancel: async () => { cancelled++; } } };
+  });
+  const abort = new AbortController();
+  abort.abort();
+  assert.equal((await request({ signal: abort.signal })).error.message, 'AI_TURN_SEND_UNCONFIRMED');
+  assert.equal(calls, 0);
+  assert.equal((await request()).error.message, 'AI_SERVICE_UNAVAILABLE');
+  assert.equal(calls, 1);
+  assert.equal(cancelled, 1);
+});
