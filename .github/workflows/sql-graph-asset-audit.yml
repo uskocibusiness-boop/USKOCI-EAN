@@ -34,15 +34,22 @@ jobs:
           staged = sorted(Path("scripts/sql").glob("need_mixed_execution_*_candidate.sql"))
           if not staged:
               raise SystemExit("No staged mixed-execution SQL files found")
+          # The candidate is never executed on this runner; a missing fence is still a release-blocking regression.
+          fence = "DO $source_only$ BEGIN RAISE EXCEPTION 'NEED_MIXED_EXECUTION_SOURCE_ONLY'; END $source_only$;"
           failures = 0
+          for p in staged:
+              if p.read_text(encoding="utf-8-sig").count(fence) != 1:
+                  failures += 1
+                  print(p, "Missing or duplicated source-only fence")
+          syntax_failures = 0
           for p in files + staged:
               try:
                   parse_sql(p.read_text(encoding="utf-8-sig"))
               except Exception as exc:
-                  failures += 1
+                  syntax_failures += 1
                   print(p, type(exc).__name__, str(exc)[:200])
-          print("Migration files:", len(files), "staged candidates:", len(staged), "parsed:", len(files)+len(staged)-failures, "failed:", failures)
-          raise SystemExit(bool(failures))
+          print("Migration files:", len(files), "staged candidates:", len(staged), "parsed:", len(files)+len(staged)-syntax_failures, "syntax failures:", syntax_failures, "fence failures:", failures)
+          raise SystemExit(bool(failures or syntax_failures))
           PY
 
   import-cycles:

@@ -31,21 +31,27 @@ jobs:
         id: install
         run: npm ci
       - name: Runtime dependency security audit (no fixes)
+        id: audit
         if: "!cancelled() && steps.install.outcome == 'success'"
         run: npm audit --omit=dev --audit-level=high
       - name: Expo SDK dependency compatibility (no fixes)
+        id: expo_compat
         if: "!cancelled() && steps.install.outcome == 'success'"
         run: npx --no-install expo install --check
       - name: TypeScript
+        id: typescript
         if: "!cancelled() && steps.install.outcome == 'success'"
         run: npx --no-install tsc --noEmit
       - name: Existing automated tests
+        id: tests
         if: "!cancelled() && steps.install.outcome == 'success'"
         run: npm test
       - name: Expo Doctor (read-only diagnostic)
+        id: doctor
         if: "!cancelled() && steps.install.outcome == 'success'"
         run: npx --yes expo-doctor@1.20.6
       - name: ESLint (report only, no automatic fixes)
+        id: eslint
         if: "!cancelled() && steps.install.outcome == 'success'"
         shell: bash
         run: |
@@ -54,18 +60,44 @@ jobs:
           npm install --prefix "$tools_dir" --no-save --package-lock=false --no-audit --no-fund eslint@9.39.4 eslint-config-expo@57.0.2
           NODE_PATH="$tools_dir/node_modules" node "$tools_dir/node_modules/eslint/bin/eslint.js" src
       - name: Knip unused-code audit (diagnostic only)
+        id: knip
         if: "!cancelled() && steps.install.outcome == 'success'"
         run: npx --yes knip@6.49.0 --no-exit-code
       - name: Installed dependency tree integrity
+        id: tree
         if: "!cancelled() && steps.install.outcome == 'success'"
         run: npm ls --omit=dev
       - name: Android production source readiness (report only)
+        id: android
         if: "!cancelled() && steps.install.outcome == 'success'"
         continue-on-error: true
         run: node scripts/check-android-release-readiness.cjs
       - name: Confirm tracked source and lockfile are unchanged
+        id: source_integrity
         if: "!cancelled() && steps.install.outcome == 'success'"
         run: git diff --exit-code
+
+      - name: Integration quality checkpoint summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo '### Source qualification — no deployment'
+            echo "Commit: $GITHUB_SHA"
+            echo '| Check | Outcome |'
+            echo '|---|---|'
+            echo '| Locked installation | ${{ steps.install.outcome }} |'
+            echo '| Runtime dependency security audit (no fixes) | ${{ steps.audit.outcome }} |'
+            echo '| Expo SDK dependency compatibility (no fixes) | ${{ steps.expo_compat.outcome }} |'
+            echo '| TypeScript | ${{ steps.typescript.outcome }} |'
+            echo '| Existing automated tests | ${{ steps.tests.outcome }} |'
+            echo '| Expo Doctor (read-only diagnostic) | ${{ steps.doctor.outcome }} |'
+            echo '| ESLint (report only, no automatic fixes) | ${{ steps.eslint.outcome }} |'
+            echo '| Knip unused-code audit (diagnostic only) | ${{ steps.knip.outcome }} |'
+            echo '| Installed dependency tree integrity | ${{ steps.tree.outcome }} |'
+            echo '| Android production source readiness (report only) | ${{ steps.android.outcome }} |'
+            echo '| Confirm tracked source and lockfile are unchanged | ${{ steps.source_integrity.outcome }} |'
+          } >> "$GITHUB_STEP_SUMMARY"
 
   edge-static:
     if: github.ref == 'refs/heads/work/uskoci-integration-20261129'
