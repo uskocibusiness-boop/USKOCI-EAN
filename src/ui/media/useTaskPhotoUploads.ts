@@ -42,6 +42,11 @@ const settledState = (state: MediaAsset['state']) => state === 'READY' || state 
 export function useTaskPhotoUploads(conversationId: string | null) {
   const { user, accountRevision } = useSesija(), accountId = user?.id;
   const key = accountId && conversationId ? `uskoci:media-upload:${accountId}:TASK:${conversationId}` : null;
+  // The durable journal remains per account/draft. In-memory state also belongs
+  // to the current login incarnation, never to another draft or session.
+  const scope = JSON.stringify([accountId ?? null, accountRevision, conversationId]);
+  const [visibleScope, setVisibleScope] = useState<string | null>(null);
+  const scopeVisible = visibleScope === scope;
   const focused = useRef<object | null>(null), operation = useRef(false), pending = useRef<Command | null>(null);
   const abort = useRef<AbortController | null>(null), leaving = useRef(false), bound = useRef<string | null>(null);
   const queue = useRef<Command[]>([]), kept = useRef(new Map<string, PreparedPhoto>());
@@ -111,9 +116,17 @@ export function useTaskPhotoUploads(conversationId: string | null) {
   };
   useFocusEffect(useCallback(() => {
     const token = {}; focused.current = token; leaving.current = false;
-    const current = () => focused.current === token && owns();
-    // A different draft (or account) forgets what was shown; coming back to the same one keeps it until the read returns.
-    if (bound.current !== key) { bound.current = key; setPhotos(null); }
+    const current = () => focused.current === token && bound.current === scope && owns();
+    // Retire the previous scope's memory, NOT its durable journal. That journal
+    // is reconciled only when the original account/draft is opened again.
+    if (bound.current !== scope) {
+      bound.current = scope; abort.current?.abort(); abort.current = null;
+      pending.current = null; kept.current.clear(); setQueue([]); setBatch(null);
+      failure.current = null; skipped.current = null; interrupted.current = 0; readyInSequence.current = 0;
+      setPhotos(null); setSending(null); setWorking(null); setUnconfirmed(false);
+      setCanRetry(false); setProcessingPending(false); setPermissionDenied(false); say(null);
+      setVisibleScope(scope);
+    }
     setVisit(value => value + 1);
     operation.current = true; setBusy(true); setRecovered(false);
     // Photos chosen but not yet sent when the screen was left are gone with their bytes; say so once on return.
@@ -129,9 +142,9 @@ export function useTaskPhotoUploads(conversationId: string | null) {
       interrupted.current += queue.current.length; setQueue([]); kept.current.clear(); setSending(null); setBatch(null);
       operation.current = false; setBusy(false); setWorking(null);
     };
-  }, [conversationId, key, owns]));
+  }, [conversationId, key, owns, scope]));
   const token = focused.current;
-  const current = () => !!token && focused.current === token && owns() && !leaving.current;
+  const current = () => !!token && focused.current === token && bound.current === scope && owns() && !leaving.current;
   const begin = (what: TaskPhotoWork = null) => { if (!current() || operation.current) return false; operation.current = true; setBusy(true); setWorking(what); return true; };
   const finish = () => { if (current()) { operation.current = false; setBusy(false); setWorking(null); } };
 
@@ -261,7 +274,7 @@ export function useTaskPhotoUploads(conversationId: string | null) {
 
   // A photo still being processed is checked again by itself: every 3 s for up to a minute, only while this visit is in
   // front (not in the background), and never on top of another command.
-  const processing = recovered && (list.some(asset => !settledState(asset.state)) || processingPending);
+  const processing = scopeVisible && recovered && (list.some(asset => !settledState(asset.state)) || processingPending);
   // Forward navigation must not abandon a picked batch. Back remains available with its existing recovery journal.
   const continueReason = !conversationId ? null : busy ? working === 'PICK' || working === 'RETRY' ? 'Sačekaj da se pošalju izabrane fotografije.' : 'Proveravamo fotografije…'
     : !recovered ? 'Prvo učitaj fotografije.' : unconfirmed ? 'Proverite ili otkaži nepotvrđeno slanje.'
@@ -317,6 +330,16 @@ export function useTaskPhotoUploads(conversationId: string | null) {
   const addReason = !conversationId ? null : busy ? null : !recovered ? 'Fotografije još nisu učitane.'
     : unconfirmed ? 'Prvo završi ili otkaži nepotvrđeno slanje.' : queued.length ? 'Sačekaj da se pošalju izabrane fotografije.'
       : full ? 'Dodato je najviše fotografija. Ukloni jednu da dodaš drugu.' : null;
+  // React may render a new account/draft before the focus effect runs. Never
+  // expose old private previews, command IDs, errors or readiness in that render.
+  if (!scopeVisible) return {
+    conversationId, items: [] as TaskPhotoItem[], count: 0, remaining: PHOTO_LIMIT, full: false,
+    busy: !!conversationId, working: null, message: null, tone: 'info' as PhotoTone,
+    permissionDenied: false, unconfirmed: false, canRetry: false, loaded: false, sending: false, batch: null,
+    canAdd: !conversationId, addReason: conversationId ? 'Fotografije još nisu učitane.' : null,
+    continueReason: conversationId ? 'Proveravamo fotografije…' : null, canContinue: () => false,
+    readError: false, checkByHand: false, pick, retry, cancel, remove, again, drop, refresh, leave,
+  };
   return {
     conversationId, items, count: list.length, remaining, full, busy, working, message, tone, permissionDenied, unconfirmed, canRetry,
     loaded: recovered, sending: !!sending, batch,
