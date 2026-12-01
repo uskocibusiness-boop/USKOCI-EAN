@@ -2115,16 +2115,18 @@ Deno.serve(async (req: Request) => {
     const stream = new ReadableStream({
       async start(controller) {
         let sequence = 0;
+        const recordStreamDelivery = createAiFirstTextRecorder('NEED', requestStartedAt, 'STREAM_DELIVERY');
         const emit = (event: Record<string, unknown>) => {
           if (closed || abort.signal.aborted) return;
           controller.enqueue(new TextEncoder().encode('data: ' + JSON.stringify({
             conversationId, clientRequestId: requestId, turnId: claimedTurnId, attemptId, sequence: ++sequence, ...event,
           }) + '\n\n'));
+          if (event.kind === 'text_delta') recordStreamDelivery(event.text);
         };
         emit({ kind: 'accepted' });
         // Provisional text is display-only: never persisted, suppressed for
         // money/address/completion claims, and always replaced by `final`.
-        const recordFirstText = createAiFirstTextRecorder('NEED');
+        const recordFirstText = createAiFirstTextRecorder('NEED', requestStartedAt);
         const relay = createProvisionalTextRelay({
           enabled: wantsProvisional, said: provisionalUserEvidence(history,effectiveUserMessage),
           current: () => !closed && !abort.signal.aborted, recordFirstText,
