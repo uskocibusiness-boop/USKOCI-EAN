@@ -102,6 +102,32 @@ function providerSchema(value: unknown, isRoot = true): unknown {
   return result;
 }
 
+// DEV-only comparison. Keep the frozen request, required fields, type shape and
+// business decoders intact. Move non-critical enum constraints into field
+// descriptions, so Google need not compile all of those constrained choices.
+// No retry, second inference, or change to an already prepared request.
+export function experimentalGeminiResponseSchema<T>(schema: T, readEnv: (key: string) => string | undefined): T {
+  if (readEnv('USKOCI_GEMINI_SCHEMA_MODE') !== 'compact-v1'
+    || readEnv('SUPABASE_URL')?.replace(/\/$/, '') !== 'https://leqcwgzvjsxugfgzdmth.supabase.co') return schema;
+  const retained = new Set(['properties.safety', 'properties.conversationIntent.properties.kind', 'properties.locationDecision.properties.action']);
+  function compact(value: unknown, path: string): unknown {
+    if (Array.isArray(value)) return value.map((item, index) => compact(item, path + '.' + index));
+    if (!value || typeof value !== 'object') return value;
+    const node = value as Record<string, unknown>;
+    const result: Record<string, unknown> = Object.fromEntries(Object.entries(node).map(([key, item]) =>
+      [key, compact(item, path ? path + '.' + key : key)]));
+    if (!retained.has(path) && Array.isArray(node.enum) && node.enum.every(item => typeof item === 'string')) {
+      delete result.enum;
+      result.description = [typeof node.description === 'string' ? node.description : '', 'Allowed values: ' + JSON.stringify(node.enum) + '.'].filter(Boolean).join(' ');
+    }
+    return result;
+  }
+  const result = compact(schema, '') as Record<string, unknown>;
+  result.description = [typeof result.description === 'string' ? result.description : '',
+    'USKOCI_COMPACT_V1: Return the same exact required JSON fields; follow all field instructions. assistantMessage first.'].filter(Boolean).join(' ');
+  return result as T;
+}
+
 export function geminiRequestBody(raw: string): string {
   const payload = JSON.parse(raw);
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('AI_STREAM_INVALID');
@@ -287,6 +313,11 @@ export async function streamGeminiTask(input: {
   try {
     if (controller.signal.aborted) throw new Error('AI_STREAM_STOPPED');
     const requestBody = geminiRequestBody(input.body);
+    if (input.purpose) {
+      const schema = JSON.parse(requestBody).generationConfig?.responseSchema;
+      const mode = typeof schema?.description === 'string' && schema.description.includes('USKOCI_COMPACT_V1:') ? 'COMPACT_V1' : 'FULL';
+      console.info('AI_WIRE_SCHEMA_MODE', input.purpose, mode);
+    }
     const timing = input.purpose ? createAiProviderStreamRecorder(input.purpose, Date.now()) : null;
     const pendingResponse = fetch(input.url, { method: 'POST', redirect: 'error', signal: controller.signal,
       headers: { 'x-goog-api-key': input.key, 'Content-Type': 'application/json', Accept: 'text/event-stream' }, body: requestBody })

@@ -12,7 +12,7 @@ import { createProvisionalTextRelay, provisionalUserEvidence } from '../_shared/
 import { interviewVoiceInstruction } from '../_shared/interviewVoiceInstruction.mjs';
 import { workerConversationInstruction } from '../_shared/workerConversationInstruction.mjs';
 import { AI_TEST_LIMITS, reserveAiTestBudget } from '../_shared/aiTestBudget.ts';
-import { GeminiCreditsUnavailableError, geminiRequestBody, streamGeminiTask, type GeminiUsage } from '../_shared/geminiTaskStream.ts';
+import { GeminiCreditsUnavailableError, experimentalGeminiResponseSchema, geminiRequestBody, streamGeminiTask, type GeminiUsage } from '../_shared/geminiTaskStream.ts';
 import { singlePassTaxonomyInstruction, withSinglePassTaxonomySchema, takeSinglePassTaxonomy, singlePassCapturePlan, singlePassCompletion, withUnresolvedSinglePassReply } from '../_shared/singlePassTaxonomy.mjs';
 import { completeFirstPlan } from '../_shared/completeFirstPlan.ts';
 import { preparedAiInputEnabled, readPreparedInput, readPreparedInputByIdentity, preparedRecoveryStatus, prepareAiInput, dispatchPreparedInput } from '../_shared/preparedAiInput.ts';
@@ -374,7 +374,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           temperature: 0.2,
           maxOutputTokens: AI_TEST_LIMITS.llmMaxOutputTokens,
           responseMimeType: 'application/json',
-          responseSchema,
+          responseSchema: experimentalGeminiResponseSchema(responseSchema, name => Deno.env.get(name)),
           thinkingConfig: {
             thinkingBudget: 0,
           },

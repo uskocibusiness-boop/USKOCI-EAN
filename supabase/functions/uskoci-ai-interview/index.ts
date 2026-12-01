@@ -30,7 +30,7 @@ import { validLocationContext, locationProviderSchema, locationInstruction, pars
 import { interviewVoiceInstruction } from '../_shared/interviewVoiceInstruction.mjs';
 import { needConversationInstruction } from '../_shared/needConversationInstruction.mjs';
 import { AI_TEST_LIMITS, reserveAiTestBudget } from '../_shared/aiTestBudget.ts';
-import { GeminiCreditsUnavailableError, GeminiSafetyBlockedError, geminiRequestBody, decodeGeminiUsage, streamGeminiTask, type GeminiUsage } from '../_shared/geminiTaskStream.ts';
+import { GeminiCreditsUnavailableError, GeminiSafetyBlockedError, experimentalGeminiResponseSchema, geminiRequestBody, decodeGeminiUsage, streamGeminiTask, type GeminiUsage } from '../_shared/geminiTaskStream.ts';
 import { singlePassTaxonomyInstruction, withSinglePassTaxonomySchema, takeSinglePassTaxonomy, singlePassCapturePlan, singlePassCompletion, withUnresolvedSinglePassReply, humanServiceLabel, needClassificationReminder, needCatalogIdentity, needMixedPlanIdentity } from '../_shared/singlePassTaxonomy.mjs';
 import { completeFirstPlan } from '../_shared/completeFirstPlan.ts';
 import { preparedAiInputEnabled, readPreparedInput, readPreparedInputByIdentity, preparedRecoveryStatus, prepareAiInput, dispatchPreparedInput, type PreparedInput } from '../_shared/preparedAiInput.ts';
@@ -1011,7 +1011,7 @@ payloadBody = JSON.stringify({
         temperature: 0.7,
         maxOutputTokens: AI_TEST_LIMITS.llmMaxOutputTokens,
         responseMimeType: 'application/json',
-        responseSchema,
+        responseSchema: experimentalGeminiResponseSchema(responseSchema, name => Deno.env.get(name)),
         thinkingConfig: {
           thinkingBudget: 0,
         },

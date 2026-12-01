@@ -194,6 +194,7 @@ function handlerHarness(domain, message, options = {}) {
   const env = { SUPABASE_URL: 'https://leqcwgzvjsxugfgzdmth.supabase.co', SUPABASE_ANON_KEY: 'public-fixture',
     SUPABASE_SERVICE_ROLE_KEY: 'server-fixture', GEMINI_API_KEY: 'provider-fixture', GEMINI_MODEL: 'gemini-3.8-flash',
     AI_PROVIDER: 'gemini', USKOCI_GEMINI_PAID_TEST_ENABLED: 'true', USKOCI_TAXONOMY_DUAL_GEMINI: String(options.singlePass === true),
+    USKOCI_GEMINI_SCHEMA_MODE: options.compactSchema ? 'compact-v1' : undefined,
     USKOCI_TAXONOMY_ROLLOUT_SCOPE: 'DEV', USKOCI_TAXONOMY_ALLOWED_PROJECT_REF: 'leqcwgzvjsxugfgzdmth' };
   const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
   const processing = domain === 'NEED' ? needTurn({ state: 'PROCESSING', receipt: null })
@@ -678,5 +679,57 @@ test('Gemini SSE metadata cannot complete a missing STOP or reopen a completed c
       body: JSON.stringify({ contents: [], generationConfig: {} }), onText: () => {}, onUsage: u => usage.push(u) }),
       /AI_STREAM_INVALID|AI_STREAM_INCOMPLETE|GEMINI_SAFETY_BLOCKED/);
     assert.deepEqual(usage, []);
+  }
+});
+
+test('compact DEV wire schema retains required fields, semantic capability markers and full default; no mutation', () => {
+  const { experimentalGeminiResponseSchema, geminiRequestBody } = sourceLoader({})('supabase/functions/_shared/geminiTaskStream.ts');
+  const original = { type: 'OBJECT', required: ['assistantMessage','safety','facts','conversationIntent'], properties: {
+    assistantMessage:{type:'STRING'}, safety:{type:'STRING',enum:['ALLOW','BLOCK']},
+    facts:{type:'ARRAY',items:{type:'OBJECT',required:['key','valueJson'],properties:{
+      key:{type:'STRING',enum:['need.price_rsd','need.task_geography']}, valueJson:{type:'STRING',description:'mixed capability marker'}}}},
+    conversationIntent:{type:'OBJECT',properties:{kind:{type:'STRING',enum:['CONTINUE','WORKER_FINISH']}}}
+  }};
+  const before = JSON.stringify(original);
+  const dev = key => ({USKOCI_GEMINI_SCHEMA_MODE:'compact-v1',SUPABASE_URL:'https://leqcwgzvjsxugfgzdmth.supabase.co'})[key];
+  assert.equal(experimentalGeminiResponseSchema(original, () => undefined),original);
+  assert.equal(experimentalGeminiResponseSchema(original, key => key==='SUPABASE_URL'?'https://fvyqqudqvizjrxaflhex.supabase.co':dev(key)),original);
+  const compact=experimentalGeminiResponseSchema(original,dev);
+  assert.equal(JSON.stringify(original),before);
+  assert.deepEqual(compact.required,original.required);
+  assert.deepEqual(compact.properties.safety,original.properties.safety);
+  assert.deepEqual(compact.properties.conversationIntent,original.properties.conversationIntent);
+  assert.deepEqual(compact.properties.facts.items.properties.valueJson,original.properties.facts.items.properties.valueJson);
+  assert.equal(compact.properties.facts.items.properties.key.enum,undefined);
+  assert.match(compact.properties.facts.items.properties.key.description,/need.price_rsd/);
+  const wire = geminiRequestBody(JSON.stringify({generationConfig:{responseMimeType:'application/json',responseSchema:compact}}));
+  assert.equal(geminiRequestBody(wire),wire);
+  assert.equal(JSON.parse(wire).generationConfig.responseSchema.propertyOrdering[0],'assistantMessage');
+});
+
+for (const domain of ['NEED','WORKER']) test(domain+' compact schema: same actual handler completion with exactly one mocked provider dispatch', async () => {
+  let fullWrite,fullSchema;
+  for (const compactSchema of [false,true]) {
+    const h=handlerHarness(domain,'Razumem. Kako Vam mogu pomoći?',{compactSchema});
+    try {
+      const events=parseEvents(await (await h.start()).text()); await h.settle();
+      assert.equal(events.at(-1).kind,'final');
+      const paid=h.calls.filter(call=>call.name.endsWith(':streamGenerateContent'));
+      assert.equal(paid.length,1);
+      assert.equal(h.calls.filter(call=>call.name==='rpc_ai_test_record_usage_service').length,1);
+      const schema=paid[0].args.generationConfig.responseSchema;
+      const writes=persisted(h.calls); assert.equal(writes.length,1);
+      if (!compactSchema) {fullSchema=schema;fullWrite=writes[0];}
+      else {
+        assert.match(schema.description,/USKOCI_COMPACT_V1/);
+        assert.deepEqual(schema.required,fullSchema.required);
+        assert.deepEqual(schema.propertyOrdering,fullSchema.propertyOrdering);
+        assert.deepEqual(schema.properties.conversationIntent,fullSchema.properties.conversationIntent);
+        assert.deepEqual(schema.properties.safety,fullSchema.properties.safety);
+        const leaf=domain==='NEED'?schema.properties.facts.items.properties.key:schema.properties.serviceChanges.items.properties.action;
+        assert.equal(leaf.enum,undefined);assert.match(leaf.description,/Allowed values/);
+        assert.deepEqual(writes[0],fullWrite);
+      }
+    } finally {h.restore();}
   }
 });
