@@ -21,3 +21,11 @@ test('shared voice requires respectful Serbian and follows the latest message sc
   assert.match(voice, /latinicom/u);
   assert.match(voice, /Odgovorite na direktno pitanje/u);
 });
+
+test('ordinary replies are concise without a hard cap on direct questions or necessary clarification', async () => {
+  const { interviewVoiceInstruction } = await voiceModule;
+  const voice = interviewVoiceInstruction();
+  assert.match(voice,/1–2 kratke rečenice za običnu poruku/u);
+  assert.match(voice,/duže samo ako direktno pitanje ili važno razjašnjenje to zahteva/u);
+  assert.match(voice,/Ne ponavljajte ceo poznati opis ili spisak/u);
+});
