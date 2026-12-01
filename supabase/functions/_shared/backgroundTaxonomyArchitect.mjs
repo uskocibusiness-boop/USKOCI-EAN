@@ -32,15 +32,6 @@ function hintMemorySlot(conversationId, draftRevision) {
   pruneClarificationHints();
   return clarificationHintSlots.get(hintMemoryKey(conversationId, draftRevision));
 }
-function reserveHintMemorySlot(conversationId, draftRevision) {
-  // An absent slot also needs an immutable token before awaiting. Otherwise
-  // evicting a later consume marker could turn undefined back into undefined
-  // and admit a stale response after the eviction/expiry (an ABA race).
-  return hintMemorySlot(conversationId, draftRevision) ?? setHintMemorySlot({
-    conversationId, draftRevision, consumed: true, timestamp: Date.now(),
-  });
-}
-
 const executionMode = value => value === 'ON_SITE' || value === 'REMOTE';
 function recordFailure(failure, failures) {
   failures.push(failure);
@@ -258,29 +249,6 @@ export function consumeClarificationHint(conversationId, draftRevision, service)
 }
 
 const trimSqlSpaces = value => typeof value === 'string' ? value.replace(/^ +| +$/g, '') : value;
-
-function cacheConfirmedHint(hint, previous) {
-  // Same-isolate guard only: a late read/ACK cannot overwrite a newer hint or
-  // resurrect an entry consumed while the request was in flight.
-  const current = hintMemorySlot(hint.conversationId, hint.draftRevision);
-  if (current !== previous) return false;
-  storeClarificationHint(hint.conversationId, hint.draftRevision, hint);
-  return true;
-}
-
-function decodeClarificationHint(res, conversationId, draftRevision) {
-  if (res?.ok === false) return null;
-  const data = res?.ok === true ? res.data : res;
-  const canonicalText = (value, min, max) => typeof value === 'string' && value === trimSqlSpaces(value) &&
-    Array.from(value).length >= min && Array.from(value).length <= max;
-  if (!data || typeof data !== 'object' || Array.isArray(data) ||
-      data.conversationId !== conversationId || data.draftRevision !== draftRevision ||
-      !canonicalText(data.service, 1, 200) || ![null, 'ON_SITE', 'REMOTE'].includes(data.mode) ||
-      !canonicalText(data.ambiguityPrompt, 8, 600) ||
-      !(data.reason === null || canonicalText(data.reason, 1, 300))) return null;
-  return { conversationId, draftRevision, service: data.service, mode: data.mode,
-    ambiguityPrompt: data.ambiguityPrompt, reason: data.reason };
-}
 
 // In-memory clarification hints (0 database roundtrips per turn).
 // DB RPC calls (rpc_taxonomy_*_turn_hint_*) are retired to eliminate turn latency.

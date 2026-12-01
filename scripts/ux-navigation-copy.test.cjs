@@ -543,3 +543,50 @@ test('R11 Dogovori show no tip card in any state',async()=>{
  }
  await unmount(r);
 });
+
+test('tab layout keeps one animation value and ignores obsolete native label measurements', async () => {
+ let width=390,scale=1,allocations=0;
+ const h=createHarness({
+  'react-native-safe-area-context':{useSafeAreaInsets:()=>({bottom:12})},
+  'src/ui/system/textScale.ts':{useTextScale:()=>scale},
+  'src/hooks/useSystemReducedMotion.ts':{useSystemReducedMotion:()=>true},
+  'src/data/conversationInboxGate.ts':{conversationInboxBuilt:()=>true},
+ });
+ const Tabs=h.host('Tabs');Tabs.Screen=h.host('TabScreen');
+ h.stubs['expo-router']={Tabs};
+ h.native.useWindowDimensions=()=>({width,height:800});
+ h.native.Easing={bezier:()=>()=>0};
+ h.native.Animated={Value:class{constructor(value){this.value=value;allocations++;}}};
+ const sys=h.stubs['src/ui/system/tokens.ts'].sys;
+ sys.type.navLabel={lineHeight:18};sys.navigation={foreground:'black',muted:'gray'};
+ h.stubs['src/ui/system/TabBarItem.tsx']={
+  TAB_BAR_PADDING:4,TAB_CAPSULE:12,TAB_ITEM_BOTTOM:4,TAB_ITEM_PADDING:4,TAB_ITEM_TOP:4,
+  TabCapsule:h.host('TabCapsule'),TabGlyph:h.host('TabGlyph'),TabLabel:h.host('TabLabel'),
+  tabBarHeight:height=>height+50,tabBarSurface:{},
+ };
+ h.stubs['src/ui/system/Poruka.tsx']={PorukaHost:h.host('PorukaHost')};
+ h.stubs['src/ui/v2/discovery/ZadaciNavigationBar.tsx']={ZadaciNavigationBar:h.host('ZadaciNavigationBar')};
+ const C=h.load('src/app/(app)/_layout.tsx').default,r=await mount(C,{});
+ try{
+  const tabs=()=>nodes(r,n=>n.type==='Tabs')[0].props;
+  const options=()=>tabs().screenOptions({route:{name:'index'},navigation:{getState:()=>({index:0,routes:[{name:'index',key:'home'}]})}});
+  const measure=()=>options().tabBarLabel({children:'Početna'}).props.onTextLayout;
+  const event=height=>({nativeEvent:{lines:[{y:0,height}]}});
+  const animation=()=>tabs().tabBar({}).props.bar.hidden;
+  const first=animation(),obsolete=measure();
+  assert.equal(allocations,1);assert.equal(options().tabBarStyle.height,68);
+  await RTR.act(async()=>obsolete(event(25)));
+  assert.equal(options().tabBarStyle.height,75);assert.equal(animation(),first);
+  width=320;scale=1.5;
+  await RTR.act(async()=>r.update(React.createElement(C,{})));
+  assert.equal(options().tabBarStyle.height,77);
+  const current=measure();
+  await RTR.act(async()=>obsolete(event(100)));
+  assert.equal(options().tabBarStyle.height,77);
+  await RTR.act(async()=>current(event(35)));
+  assert.equal(options().tabBarStyle.height,85);
+  await RTR.act(async()=>obsolete(event(200)));
+  assert.equal(options().tabBarStyle.height,85);
+  assert.equal(animation(),first);assert.equal(allocations,1);
+ }finally{await unmount(r);}
+});

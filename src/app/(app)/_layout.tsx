@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, useWindowDimensions } from 'react-native';
 import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -148,7 +148,12 @@ export default function TabLayout() {
   const { width } = useWindowDimensions();
   const roomyLabels = fontScale >= 1.3 || width < 340;
   const measureKey = `${width}:${fontScale}`;
-  const currentMeasureKey = useRef(measureKey); currentMeasureKey.current = measureKey;
+  // Native layout callbacks belong to the committed geometry, not a speculative render.
+  const currentMeasureKey = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    currentMeasureKey.current = measureKey;
+    return () => { if (currentMeasureKey.current === measureKey) currentMeasureKey.current = null; };
+  }, [measureKey]);
   const [labelMetrics, setLabelMetrics] = useState<{ key: string; heights: Partial<Record<Primary, number>> }>({ key: '', heights: {} });
   const labelHeight = Math.max(sys.type.navLabel.lineHeight * fontScale,
     ...(labelMetrics.key === measureKey ? Object.values(labelMetrics.heights) : []));
@@ -169,7 +174,8 @@ export default function TabLayout() {
   // The same motion host handles hiding and restoring the bar without changing the selected map/list state.
   const barBase = useMemo(() => ({ ...tabBarSurface, height: tabBarHeight(labelHeight, TAB_BAR_PADDING), marginHorizontal: 12, marginTop: 0,
     marginBottom: Math.max(12, insets.bottom) }), [labelHeight, insets.bottom]);
-  const awayValue = useRef(new Animated.Value(0)).current;
+  // Keep the single navigator-owned animation object across renders without allocating a discarded value.
+  const [awayValue] = useState(() => new Animated.Value(0));
   const [zadaciVisible, setZadaciVisible] = useState(false);
   const zadaciBar = useMemo(() => ({ hidden: awayValue, height: barBase.height + barBase.marginBottom, setVisible: setZadaciVisible }), [awayValue, barBase.height, barBase.marginBottom]);
   // Static inner geometry; a separate, stable host owns Discovery's translation and settled native visibility.
