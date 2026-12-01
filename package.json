@@ -10,6 +10,7 @@
     "@supabase/supabase-js": "^2.112.4",
     "decode-uri-component": "file:vendor/decode-uri-component-compat",
     "expo": "~57.0.18",
+    "expo-asset": "~57.0.15",
     "expo-audio": "~57.0.4",
     "expo-blur": "57.0.3",
     "expo-constants": "~57.0.16",
