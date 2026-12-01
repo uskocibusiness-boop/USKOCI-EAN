@@ -336,12 +336,13 @@ export async function streamGeminiTask(input: {
       if (Array.isArray(candidate.safetyRatings) && candidate.safetyRatings.some((rating: any) => rating?.blocked === true))
         throw new GeminiSafetyBlockedError('SAFETY');
       if (candidate.finishReason && candidate.finishReason !== 'STOP') throw new Error('AI_STREAM_INCOMPLETE');
+      if (stopped) throw new Error('AI_STREAM_INVALID');
       if (candidate.finishReason === 'STOP') {
         stopped = true;
         // Cumulative counts before STOP are not proof of final usage. Leave
         // absent/invalid final counts unknown for existing reconciliation.
         lastUsage = decodeGeminiUsage(hasUsage ? data.usageMetadata : undefined);
-      } else if (stopped) throw new Error('AI_STREAM_INVALID');
+      }
       for (const part of candidate.content?.parts ?? []) {
         if (part.thought === true) continue;
         if (typeof part.text !== 'string') throw new Error('AI_STREAM_INVALID');
