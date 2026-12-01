@@ -359,44 +359,74 @@ export function indexFullCatalog(catalogVersion, catalogFingerprint, categories,
   };
 }
 
-// In-Memory RAM cache for the Deno isolate (0 DB queries on warm turns).
+// Isolate-local RAM cache; a verified snapshot is immutable and formatted once.
+// Generation fences ensure that invalidation cannot resurrect a retired snapshot.
 let memoryCachedCatalog = null;
-let catalogLoadingPromise = null;
+let catalogLoadingFlight = null;
+let catalogGeneration = 0;
+const catalogHierarchies = new WeakMap();
 const CATALOG_RAM_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
 
+function verifiedCatalogFromNodes(catalogVersion, catalogFingerprint, nodes) {
+  const snapshot = Object.freeze(nodes.map(node => Object.freeze({
+    ...node,
+    ...Object.fromEntries(['aliases', 'modes', 'path', 'pathIds']
+      .filter(key => Array.isArray(node[key]))
+      .map(key => [key, Object.freeze([...node[key]])])),
+  })));
+  const hierarchy = formatFullCatalogHierarchy({ verifiedComplete: true, categories: snapshot });
+  const catalog = Object.freeze(indexFullCatalog(catalogVersion, catalogFingerprint, snapshot, true));
+  catalogHierarchies.set(catalog, hierarchy);
+  return catalog;
+}
+
 export function invalidateCatalogCache() {
+  catalogGeneration += 1;
   memoryCachedCatalog = null;
-  catalogLoadingPromise = null;
+  catalogLoadingFlight = null;
 }
 
 export async function loadFullCatalogTree(rpc, signal) {
   const assertActive = () => {
     if (signal?.aborted) throw new Error('FULL_CATALOG_ABORTED');
   };
-  assertActive();
-
-  const now = Date.now();
-  if (memoryCachedCatalog && (now - memoryCachedCatalog.cachedAt < CATALOG_RAM_CACHE_TTL_MS)) {
-    return memoryCachedCatalog.catalog;
-  }
-
-  if (catalogLoadingPromise) {
-    return catalogLoadingPromise;
-  }
-
-  catalogLoadingPromise = (async () => {
-    try {
-      const indexed = await fetchFullCatalogTreeFromDb(rpc, signal);
-      if (indexed?.verifiedComplete) {
-        memoryCachedCatalog = { catalog: indexed, cachedAt: Date.now() };
-      }
-      return indexed;
-    } finally {
-      catalogLoadingPromise = null;
+  // One retry for an invalidated generation or a different caller's cancellation.
+  // No unbounded retry loop, partial tree, or stale fallback.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    assertActive();
+    const now = Date.now();
+    if (memoryCachedCatalog && (now - memoryCachedCatalog.cachedAt < CATALOG_RAM_CACHE_TTL_MS)) {
+      return memoryCachedCatalog.catalog;
     }
-  })();
-
-  return catalogLoadingPromise;
+    const generation = catalogGeneration;
+    let flight = catalogLoadingFlight;
+    if (!flight) {
+      flight = { generation, signal, promise: null };
+      const ownFlight = flight;
+      flight.promise = (async () => {
+        try {
+          const indexed = await fetchFullCatalogTreeFromDb(rpc, signal);
+          assertActive();
+          if (indexed?.verifiedComplete && generation === catalogGeneration) {
+            memoryCachedCatalog = { catalog: indexed, cachedAt: Date.now() };
+          }
+          return indexed;
+        } finally {
+          if (catalogLoadingFlight === ownFlight) catalogLoadingFlight = null;
+        }
+      })();
+      catalogLoadingFlight = flight;
+    }
+    try {
+      const indexed = await flight.promise;
+      assertActive();
+      if (generation === catalogGeneration) return indexed;
+    } catch (error) {
+      assertActive();
+      if (generation === catalogGeneration && !(flight.signal?.aborted && flight.signal !== signal)) throw error;
+    }
+  }
+  throw new Error('FULL_CATALOG_RELOAD_REQUIRED');
 }
 
 async function fetchFullCatalogTreeFromDb(rpc, signal) {
@@ -424,9 +454,8 @@ async function fetchFullCatalogTreeFromDb(rpc, signal) {
       // changed; the admission fingerprint does not cover every display label.
       // Count alone cannot certify parent closure. Refuse malformed trees
       // before returning the index used by either model path.
-      formatFullCatalogHierarchy({ verifiedComplete: true, categories: snap.categories });
       assertActive();
-      return indexFullCatalog(snap.catalogVersion, snap.catalogFingerprint, snap.categories, true);
+      return verifiedCatalogFromNodes(snap.catalogVersion, snap.catalogFingerprint, snap.categories);
     }
   } catch {
     // Caller cancellation is not permission to start another catalog read.
@@ -532,9 +561,8 @@ async function fetchFullCatalogTreeFromDb(rpc, signal) {
 
   // A paged walk also needs coherent ancestry before it can claim completeness.
   const completeNodes = [...allNodes.values()];
-  formatFullCatalogHierarchy({ verifiedComplete: true, categories: completeNodes });
   assertActive();
-  return indexFullCatalog(catalogVersion, catalogFingerprint, completeNodes, true);
+  return verifiedCatalogFromNodes(catalogVersion, catalogFingerprint, completeNodes);
 }
 
 /**
@@ -546,6 +574,10 @@ async function fetchFullCatalogTreeFromDb(rpc, signal) {
  * change modes, or skip the signed review/save admission.
  */
 export function formatFullCatalogHierarchy(catalog) {
+  // Only snapshots verified and frozen by this module are memoized. Prepared
+  // recovery and arbitrary fixture objects still undergo full validation.
+  const cached = catalogHierarchies.get(catalog);
+  if (cached !== undefined) return cached;
   if (catalog?.verifiedComplete !== true || !Array.isArray(catalog.categories)
       || catalog.categories.length === 0 || catalog.categories.length > 20000) {
     throw new Error('FULL_CATALOG_HIERARCHY_UNVERIFIED');
