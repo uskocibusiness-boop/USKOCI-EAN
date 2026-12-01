@@ -155,7 +155,7 @@ export function needClassificationReminder(category, mode, catalog, allowReuse =
   const modes = mode === 'BOTH' ? ['ON_SITE','REMOTE'] : [mode];
   const { leaf } = needCatalogIdentity(catalog, label);
   if (allowReuse && modes.every(m => leaf?.modes?.includes(m)))
-    return `Usluga ovog zadatka je „${label}“ (${mode}) sa jednoznačnim poklapanjem u katalogu. Ako se usluga, obim, način rada i predaja ne menjaju, vratite taxonomyDecisions=[]; server će ponovo proveriti poklapanje. Ako se menjaju, vratite novu odluku.`;
+    return `Usluga ovog zadatka je „${label}“ (${mode}) sa jednoznačnim poklapanjem u katalogu. Ako su usluga, obim, način rada i predaja nepromenjeni, taxonomyDecisions=[] (server proverava). Sama promena cene, termina, mesta ili broja ljudi nije nova klasifikacija. Za stvarnu promenu posla, obima, načina ili predaje vratite novu odluku.`;
   return mode === 'BOTH' ? `Usluga ovog zadatka je „${label}“. Vratite dve odluke, ON_SITE i REMOTE, za isti ID ili putanju. Ako se ništa nije promenilo, ponovite istu odluku za oba načina.`
     : `Usluga ovog zadatka je „${label}“ (${mode}). taxonomyDecisions u ovom odgovoru mora da sadrži tačno jednu odluku za nju; ako se ništa nije promenilo, ponovite istu odluku.`;
 }
