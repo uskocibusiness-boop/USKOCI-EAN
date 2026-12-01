@@ -569,7 +569,10 @@ test('provisional evidence only includes actual user text visible in the provide
 });
 
 function mobileStreamFixture(fetch, clock = {}) {
-  const { requestAiTurnStream } = sourceLoader({ 'expo/fetch': { fetch } }, clock)('src/data/aiNeedTurnStream.ts');
+  const { requestAiTurnStream } = sourceLoader({ 'expo/fetch': { fetch },
+    'src/store/sesija.ts': { sesijaSada: () => null },
+    'src/data/supabaseClient.ts': { supabaseKlijent: () => { throw Error('NO_SDK'); } },
+  }, clock)('src/data/aiNeedTurnStream.ts');
   return (options = {}) => requestAiTurnStream({
     url: 'https://fixture.supabase.co', anonKey: 'public', accessToken: 'fixture',
     conversationId: CONVERSATION, clientRequestId: REQUEST, text: 'Treba mi pomoć.',
