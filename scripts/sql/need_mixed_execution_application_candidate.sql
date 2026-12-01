@@ -1647,4 +1647,59 @@ canSelect', c.candidate_state = 'SELECTABLE' and not c.execution_scope_review_re
    RAISE EXCEPTION 'MIXED_CANDIDATE_SCOPE_METADATA_DRIFT: %',target; END IF;
  END LOOP;
 END $candidate_scope$;
+-- The accepted agreement execution, not the source task's alternative, controls
+-- whether a physical location belongs in any participant projection. Redact even
+-- on an inconsistent explicit REMOTE snapshot; never change existing party guards.
+DO $agreement_scope_read$
+DECLARE target regprocedure; expected text; expected_acl text; patches text[][]; patch text[]; original jsonb; d text;
+BEGIN
+ FOR target,expected,expected_acl,patches IN SELECT v.sig::regprocedure,v.hash,v.acl,v.replacements FROM (VALUES
+ ('public.rpc_get_agreement_workspace(uuid)','3884817e3fcc4717f9d3143d715305b5','{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}',ARRAY[
+  ARRAY[$old
+approximateArea', n.approximate_area,$old$,$new
+approximateArea', CASE WHEN ae.mode='REMOTE' OR av.terms->>'executionScope'='REMOTE' THEN NULL ELSE n.approximate_area END,$new$],
+  ARRAY[$old
+approximateCity', n.approximate_city,$old$,$new
+approximateCity', CASE WHEN ae.mode='REMOTE' OR av.terms->>'executionScope'='REMOTE' THEN NULL ELSE n.approximate_city END,$new$]
+ ]),
+ ('public.rpc_list_my_agreement_groups_page(jsonb,integer,jsonb)','fe2b116fe123050137830dcf0be25e8b','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}',ARRAY[
+  ARRAY[$old
+approximateArea',c.approximate_area,$old$,$new
+approximateArea', CASE WHEN c.mode='REMOTE' OR c.terms->>'executionScope'='REMOTE' THEN NULL ELSE c.approximate_area END,$new$],
+  ARRAY[$old
+approximateCity',c.approximate_city,$old$,$new
+approximateCity', CASE WHEN c.mode='REMOTE' OR c.terms->>'executionScope'='REMOTE' THEN NULL ELSE c.approximate_city END,$new$]
+ ]),
+ ('public.rpc_list_my_agreements_page(text,integer,timestamp with time zone,uuid)','68bc9f48e105852e24c24f36402c25b9','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}',ARRAY[
+  ARRAY[$old
+approximateArea', n.approximate_area,$old$,$new
+approximateArea', CASE WHEN ae.mode='REMOTE' OR av.terms->>'executionScope'='REMOTE' THEN NULL ELSE n.approximate_area END,$new$],
+  ARRAY[$old
+approximateCity', n.approximate_city,$old$,$new
+approximateCity', CASE WHEN ae.mode='REMOTE' OR av.terms->>'executionScope'='REMOTE' THEN NULL ELSE n.approximate_city END,$new$]
+ ]),
+ ('public.rpc_list_my_agreements()','06489ae3fe13b822cb3d026381ac3899','{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}',ARRAY[
+  ARRAY[$old
+approximateArea', n.approximate_area,$old$,$new
+approximateArea', CASE WHEN ae.mode='REMOTE' OR av.terms->>'executionScope'='REMOTE' THEN NULL ELSE n.approximate_area END,$new$],
+  ARRAY[$old
+approximateCity', n.approximate_city,$old$,$new
+approximateCity', CASE WHEN ae.mode='REMOTE' OR av.terms->>'executionScope'='REMOTE' THEN NULL ELSE n.approximate_city END,$new$]
+ ])
+ ) v(sig,hash,acl,replacements) LOOP
+  IF (SELECT md5(p.prosrc) FROM pg_proc p WHERE p.oid=target AND p.provolatile='s' AND p.prosecdef=true
+    AND p.proconfig=ARRAY['search_path=pg_catalog']::text[] AND pg_get_userbyid(p.proowner)='postgres'
+    AND p.proacl::text=expected_acl) IS DISTINCT FROM expected
+   THEN RAISE EXCEPTION 'MIXED_AGREEMENT_READ_PREIMAGE_DRIFT: %',target; END IF;
+  SELECT to_jsonb(p)-'prosrc',pg_get_functiondef(p.oid) INTO original,d FROM pg_proc p WHERE p.oid=target;
+  FOREACH patch SLICE 1 IN ARRAY patches LOOP
+   IF array_length(string_to_array(d,patch[1]),1) IS DISTINCT FROM 2 THEN
+    RAISE EXCEPTION 'MIXED_AGREEMENT_READ_ANCHOR_DRIFT: %',target; END IF;
+   d:=replace(d,patch[1],patch[2]);
+  END LOOP;
+  EXECUTE d;
+  IF (SELECT to_jsonb(p)-'prosrc' FROM pg_proc p WHERE p.oid=target) IS DISTINCT FROM original THEN
+   RAISE EXCEPTION 'MIXED_AGREEMENT_READ_METADATA_DRIFT: %',target; END IF;
+ END LOOP;
+END $agreement_scope_read$;
 COMMIT;

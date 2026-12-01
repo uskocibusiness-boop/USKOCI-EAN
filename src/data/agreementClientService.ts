@@ -94,6 +94,11 @@ function mapAgreement(raw: any, uid: string): DogovorProjekcija {
   ];
 
   const mode = raw.executionMode;
+  const executionScope = terms.executionScope;
+  // An explicit accepted mode must agree with the execution row. Legacy absence is not consent.
+  if (executionScope !== undefined && (executionScope !== 'REMOTE' && executionScope !== 'ON_SITE'
+    || executionScope === 'REMOTE' && mode !== 'REMOTE' || executionScope === 'ON_SITE' && mode !== 'PHYSICAL'))
+    throw new Error('AGREEMENT_EXECUTION_SCOPE_INVALID');
   const status = raw.status as DogovorProjekcija['stanje'];
   const amount = Number(terms.price_rsd ?? 0);
   // The historic field is explicitly price_rsd. Omission of a redundant currency
@@ -110,6 +115,7 @@ function mapAgreement(raw: any, uid: string): DogovorProjekcija {
     stanje: status,
     cena: agreedAmount ? novac(amount, currency) : { iznos: 0, valuta: currency, prikaz: '' },
     osnovaCene: terms.priceBasis ?? null,
+    ...(executionScope === undefined ? {} : { nacinIzvrsenja: executionScope }),
     // Parent task edits cannot silently change an already accepted Agreement.
     vremeTekst: acceptedSchedule(terms),
     ...(acceptedTerms ? {
@@ -120,7 +126,7 @@ function mapAgreement(raw: any, uid: string): DogovorProjekcija {
       prihvacenObim: typeof acceptedTerms.scope_note === 'string' && acceptedTerms.scope_note.trim()
         && Array.from(acceptedTerms.scope_note).length <= 4000 ? acceptedTerms.scope_note : null,
     } : {}),
-    putanjaTekst: [raw.approximateArea, raw.approximateCity].filter(Boolean).join(', '),
+    putanjaTekst: mode === 'REMOTE' ? '' : [raw.approximateArea, raw.approximateCity].filter(Boolean).join(', '),
     pokrivenost: {
       ukupno: total,
       popunjeno: covered,
@@ -196,7 +202,7 @@ function pendingChangeSummary(raw: Record<string, unknown>, actions: ServerActio
     ? decodePendingProposal(actions.pendingChanges[0], raw.id, raw.currentVersion, raw.requesterAccountId, raw.workerAccountId) : null;
   const accepted = decodeChangeTerms(raw.terms);
   if (!proposal || !proposal.termsAvailable || !accepted
-    || proposal.terms.priceBasis !== accepted.priceBasis || proposal.terms.coveredSlots !== accepted.coveredSlots) return null;
+    || proposal.terms.priceBasis !== accepted.priceBasis || proposal.terms.coveredSlots !== accepted.coveredSlots || proposal.terms.executionScope !== accepted.executionScope) return null;
   const proposed = proposal.terms, mine = sameId(proposal.proposedBy, uid);
   const window = (terms: AgreementChangeTerms) => acceptedSchedule({ proposed_start_at: terms.startsAt, proposed_end_at: terms.endsAt });
   const izmene: PredlogIzmeneSazetak['izmene'] = [];
@@ -315,6 +321,8 @@ export const agreementProblemService = {
 export type AgreementChangeTerms = {
   priceRsd: number; priceBasis: 'TOTAL' | 'HOURLY'; currency: 'RSD'; coveredSlots: number;
   scopeNote: string | null; startsAt: string | null; endsAt: string | null;
+  /** Immutable accepted alternative; absent only in legacy terms. */
+  executionScope?: 'ON_SITE' | 'REMOTE';
 };
 export type AgreementChangeProposal = {
   proposalId: string; agreementId: string; baseVersion: number; proposedBy: string;
@@ -424,6 +432,7 @@ function decodeChangeTerms(raw: unknown): AgreementChangeTerms | null {
     (terms.required_slots != null && (!positiveInteger(terms.required_slots) || terms.required_slots > 50 || terms.required_slots < terms.covered_slots)) ||
     (terms.scope_note != null && (typeof terms.scope_note !== 'string' || Array.from(terms.scope_note).length > 4000)) ||
     (Object.prototype.hasOwnProperty.call(terms, 'currency') && terms.currency !== 'RSD')) return null;
+  if (terms.executionScope !== undefined && terms.executionScope !== 'ON_SITE' && terms.executionScope !== 'REMOTE') return null;
   const start = terms.proposed_start_at ?? null, end = terms.proposed_end_at ?? null;
   if (start !== null || end !== null) {
     const s = calendarInstant(start), e = calendarInstant(end);
@@ -431,7 +440,8 @@ function decodeChangeTerms(raw: unknown): AgreementChangeTerms | null {
   }
   return { priceRsd: terms.price_rsd, priceBasis: terms.priceBasis, currency: 'RSD', coveredSlots: terms.covered_slots,
     scopeNote: terms.scope_note as string | null ?? null,
-    startsAt: start as string | null, endsAt: end as string | null };
+    startsAt: start as string | null, endsAt: end as string | null,
+    ...(terms.executionScope === undefined ? {} : { executionScope: terms.executionScope }) };
 }
 /** The workspace owns both pending rows and capability truth. One bounded
  * snapshot replaces the saved branch's unbounded history read and triple query.
@@ -449,7 +459,7 @@ function decodeChangeWorkspace(raw: unknown, agreementId: string, accountId: str
   for (const item of actions.pendingChanges) {
     const proposal = decodePendingProposal(item, agreementId, row.currentVersion, row.requesterAccountId, row.workerAccountId);
     if (!proposal || accepted && proposal.termsAvailable
-      && (proposal.terms.priceBasis !== accepted.priceBasis || proposal.terms.coveredSlots !== accepted.coveredSlots)) return null;
+      && (proposal.terms.priceBasis !== accepted.priceBasis || proposal.terms.coveredSlots !== accepted.coveredSlots || proposal.terms.executionScope !== accepted.executionScope)) return null;
     // An unreadable accepted unit cannot become TOTAL by accepting a later
     // proposal. Keep the identity so a party may still reject or withdraw it.
     proposals.push(accepted ? proposal : { ...proposal, termsAvailable: false, terms: null });
@@ -571,6 +581,7 @@ export const agreementChangeService = {
     if (proposal.status !== 'PENDING' && !(accept && proposal.status === 'ACCEPTED') && !(!accept && proposal.status === 'REJECTED'))
       return failure('PROPOSAL_NOT_PENDING', changeErrors.PROPOSAL_NOT_PENDING);
     if (accept && (!proposal.termsAvailable || !proposal.terms || !positiveInteger(proposal.baseVersion + 1)
+      || (proposal.terms.executionScope !== undefined && proposal.terms.executionScope !== 'REMOTE' && proposal.terms.executionScope !== 'ON_SITE')
       || !positiveInteger(proposal.terms.priceRsd) || proposal.terms.currency !== 'RSD'
       || (proposal.terms.priceBasis !== 'TOTAL' && proposal.terms.priceBasis !== 'HOURLY')
       || !positiveInteger(proposal.terms.coveredSlots) || proposal.terms.coveredSlots > 50))

@@ -397,6 +397,8 @@ export type DogovorProjekcija = {
   /** Immutable unit: HOURLY is RSD per person per hour; TOTAL covers the application. Missing legacy basis is unknown. */
   osnovaCene?: 'TOTAL' | 'HOURLY' | null;
   vremeTekst: string;
+  /** Exact alternative accepted in the originating application. Legacy absence stays unknown. */
+  nacinIzvrsenja?: 'ON_SITE' | 'REMOTE';
   /** Validated start from accepted terms only; never the source task's current start. Absent when terms were not read. */
   prihvacenPocetak?: string | null;
   /** Full accepted scope, within the server's 4,000-code-point bound. Absent when terms were not read. */

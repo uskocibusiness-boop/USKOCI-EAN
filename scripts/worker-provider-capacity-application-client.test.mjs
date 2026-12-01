@@ -77,3 +77,13 @@ test('owner reads immutable execution choice and blocks invalid mixed selections
  assert.ok(detail.includes('candidate.nacinIzvrsenjaZahtevaPotvrdu].join'));
  assert.ok(detail.includes('candidateExecutionLabel(candidate)'));
 });
+
+test('remote agreement projections do not inherit physical task location and change cannot erase scope',()=>{
+ const sql=read('scripts/sql/need_mixed_execution_application_candidate.sql'),client=read('src/data/agreementClientService.ts');
+ assert.ok(sql.includes('MIXED_AGREEMENT_READ_METADATA_DRIFT'));
+ assert.equal(sql.split("->>'executionScope'='REMOTE' THEN NULL ELSE").length,9);
+ assert.ok(client.includes("putanjaTekst: mode === 'REMOTE' ? ''"));
+ assert.ok(client.includes("AGREEMENT_EXECUTION_SCOPE_INVALID"));
+ assert.ok(client.includes("executionScope === 'ON_SITE' && mode !== 'PHYSICAL'"));
+ assert.equal(client.split('proposal.terms.executionScope !== accepted.executionScope').length,3);
+});
