@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {readWorkerProviderCapacityContext,bindWorkerProviderCapacityProposals,workerProviderCapacityFailureMessage} from '../supabase/functions/_shared/workerServiceModeContext.mjs';
+import {readWorkerProviderCapacityContext,workerProviderCapacityPromptContext,bindWorkerProviderCapacityProposals,workerProviderCapacityFailureMessage} from '../supabase/functions/_shared/workerServiceModeContext.mjs';
 const categoryId='00000000-0000-4000-8000-000000000001';
 const ctx=(body='Krečenje privatno.')=>({revision:3,candidate:{skills:['Krečenje']},messages:[{role:'USER',body}],providerCapacityContext:{schemaVersion:'WORKER_PROVIDER_CAPACITY_CONTEXT_V1',revision:3,services:[{service:'Krečenje',categoryId,capacity:'UNKNOWN',previousRevision:4}]}});
 const raw=(service='Krečenje',evidence='Krečenje privatno.')=>JSON.stringify([{service,capacity:'PRIVATE',evidence}]);
@@ -77,4 +77,15 @@ test('failed declaration identifies only an offered affected service, not a gene
  assert.match(workerProviderCapacityFailureMessage(['Krečenje']),/„Krečenje“.*privatno ili poslovno/);
  assert.match(workerProviderCapacityFailureMessage([]),/Ostale jasne izmene ostaju/);
  assert.doesNotMatch(workerProviderCapacityFailureMessage(['<invalid>']),/<invalid>/);
+});
+
+test('model context removes SQL revision metadata without altering the original binding authority',()=>{
+ const c=ctx('Krečenje privatno.');
+ const owned=readWorkerProviderCapacityContext(c);
+ const original=JSON.stringify(owned);
+ assert.deepEqual(workerProviderCapacityPromptContext(owned),[{service:'Krečenje',categoryId,capacity:'UNKNOWN'}]);
+ assert.equal(JSON.stringify(owned),original);
+ const result=bindWorkerProviderCapacityProposals(raw(),c,c.candidate.skills,owned);
+ assert.equal(result.changes[0].previousRevision,4);
+ assert.equal(result.changes[0].categoryId,categoryId);
 });
