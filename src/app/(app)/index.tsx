@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ScreenHeader } from '../../ui/system/ScreenHeader';
 import { ActualUserAvatar } from '../../ui/system/ActualUserAvatar';
 import { AppState } from 'react-native';
@@ -35,7 +35,7 @@ function Home() {
   const focus = useRef<object | null>(null), navigating = useRef(false);
   const retrying = useRef<object | null>(null);
   const workerRetrying = useRef<object | null>(null);
-  const retainedCompleteOverview = useRef(false);
+  const retainedCompleteOverview = useRef<{ source: typeof source; complete: boolean } | null>(null);
   const [scope, setScope] = useState<object | null>(null);
   const [focused, setFocused] = useState(false);
   useFocusEffect(useCallback(() => {
@@ -88,14 +88,16 @@ function Home() {
       // turn its exact counts into an unknown empty set. Retain that complete
       // snapshot with the resource's visible stale/retry state. An initial partial
       // read still exposes its known sections, and account/source changes start over.
-      if (retainedCompleteOverview.current && [needs, applications, agreements].some(part => part.kind === 'unavailable'))
+      if (retainedCompleteOverview.current?.source === source && retainedCompleteOverview.current.complete && [needs, applications, agreements].some(part => part.kind === 'unavailable'))
         throw new Error('HOME_PARTIAL_REFRESH_FAILED');
       return { needs, applications, agreements, opportunities, agreementCarousel };
     } finally { signal.removeEventListener('abort', retireRetry); }
   }, [source]);
   const resource = useFocusedResource(load, KEEP_LAST_READ);
-  retainedCompleteOverview.current = !!resource.data && [resource.data.needs, resource.data.applications,
-    resource.data.agreements].every(part => part.kind === 'known');
+  useLayoutEffect(() => {
+    retainedCompleteOverview.current = { source, complete: !!resource.data && [resource.data.needs, resource.data.applications,
+      resource.data.agreements].every(part => part.kind === 'known') };
+  }, [source, resource.data]);
   const loadWorker = useCallback((signal: AbortSignal) => readHomeOptional(() => source.mojRadnikProfil(), signal), [source]);
   const workerResource = useFocusedResource(loadWorker, KEEP_LAST_READ);
   const home = useMemo(() => resource.data ? composeHome({ ...resource.data,

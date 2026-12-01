@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Animated, Easing, Modal, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { FACE_EDGE, FaceEdge } from '../system/Avatar';
 import { FactRow } from '../system/FactRow';
@@ -47,7 +47,7 @@ const ACTION_AT = ROWS_AT + 3 * sys.motion.stagger + sys.motion.enter / 2;
  * app that are built the same way (the sent application), so there is one way to run a part.
  */
 export function useMomentPart(still: boolean, delay: number, length: number = sys.motion.enter): Animated.Value {
-  const value = useRef(new Animated.Value(still ? 1 : 0)).current;
+  const [value] = useState(() => new Animated.Value(still ? 1 : 0));
   useEffect(() => {
     if (still) { value.setValue(1); return; }
     value.setValue(0);

@@ -590,3 +590,36 @@ test('tab layout keeps one animation value and ignores obsolete native label mea
   assert.equal(animation(),first);assert.equal(allocations,1);
  }finally{await unmount(r);}
 });
+
+
+test('agreement moment retains one native animation value across rerenders and stops retired animation',async()=>{
+ const h=createHarness({'src/ui/system/FactRow.tsx':{FactRow:'FactRow'},'src/ui/system/haptics.ts':{tick:()=>{}},'src/ui/system/motion.ts':{useReducedMotion:()=>false}});
+ let allocations=0, starts=0, stops=0;
+ h.native.Animated={Value:class{constructor(v){this.v=v;allocations++;}setValue(v){this.v=v;}},timing:()=>({start(){starts++;},stop(){stops++;}})};
+ h.native.Easing={bezier:()=>()=>0};
+ const {useMomentPart}=h.load('src/ui/v2/DogovorenoMoment.tsx');
+ function C({still,delay}){return React.createElement('MomentProbe',{value:useMomentPart(still,delay,240)});}
+ const r=await mount(C,{still:false,delay:0});
+ try{const value=nodes(r,n=>n.type==='MomentProbe')[0].props.value;
+  await RTR.act(async()=>r.update(React.createElement(C,{still:false,delay:0})));
+  assert.equal(allocations,1);assert.equal(starts,1);assert.equal(nodes(r,n=>n.type==='MomentProbe')[0].props.value,value);
+  await RTR.act(async()=>r.update(React.createElement(C,{still:true,delay:0})));
+  assert.equal(allocations,1);assert.equal(stops,1);assert.equal(value.v,1);
+ }finally{await unmount(r);}
+});
+
+test('recent searches reject retired scope callbacks and late reads after account switch or unmount',async()=>{
+ const a=deferred(),b=deferred(),writes=[];let calls=0;
+ const h=createHarness({'@react-native-async-storage/async-storage':{__esModule:true,default:{getItem:()=>[a,b][calls++].promise,setItem:(key,value)=>{writes.push([key,value]);return Promise.resolve();}}}});
+ const {useRecentSearches}=h.load('src/ui/v2/discovery/recentSearches.ts');
+ function C({scopeKey}){return React.createElement('RecentProbe',useRecentSearches(scopeKey,true));}
+ const r=await mount(C,{scopeKey:'account-a:1'}), props=()=>nodes(r,n=>n.type==='RecentProbe')[0].props;
+ const old=props().remember;
+ try{await RTR.act(async()=>r.update(React.createElement(C,{scopeKey:'account-b:2'})));
+  await RTR.act(async()=>{old({query:'old',place:null});a.resolve(JSON.stringify([{query:'private A',place:null}]));});
+  assert.deepEqual(props().items,[]);assert.deepEqual(writes,[]);
+  await RTR.act(async()=>b.resolve(JSON.stringify([{query:'current B',place:null}])));
+  assert.equal(props().items[0].query,'current B');
+  const last=props().remember;await unmount(r);last({query:'retired',place:null});assert.deepEqual(writes,[]);
+ }catch(e){try{await unmount(r);}catch{}throw e;}
+});
