@@ -1890,7 +1890,7 @@ Deno.serve(async (req: Request) => {
         const [catalog, clarificationHint] = await Promise.all([
           measureAiPhase('NEED_FULL_CATALOG', () => loadFullCatalogTree(
             (name: string, args: Record<string, unknown>, sig?: AbortSignal, t?: number) => rpc(name, args, sig ?? research!.signal, t ?? 2500),
-            research.signal)).catch(() => null),
+            research.signal, { conditionalSnapshot: Deno.env.get('USKOCI_AI_CATALOG_CONDITIONAL_SNAPSHOT') === 'true' })).catch(() => null),
           fetchUnconsumedClarificationHint(null, conversationId, taskDraftRevision).catch(() => null),
         ]);
         fullCatalog = catalog;
