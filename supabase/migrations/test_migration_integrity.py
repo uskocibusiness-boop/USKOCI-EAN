@@ -1183,5 +1183,59 @@ class November30ExactDevLedgerTests(unittest.TestCase):
                 self.verify()
 
 
+class December1ConditionalCatalogLedgerTests(unittest.TestCase):
+    def setUp(self):
+        from check_migration_integrity import FORWARD_20261201
+        self.entry = FORWARD_20261201
+        self.section = json.loads(Path(__file__).with_name("MIGRATION_PROVENANCE.json").read_text(encoding="utf-8"))["forward_execution_20261201"]
+        self.manifest = {self.entry["file"]: self.entry["source_md5"]}
+        self.predecessor = "20261130103557_closure_auth_evidence_guard_20261130.sql"
+
+    def verify(self, section=None, manifest=None, predecessor=None):
+        from check_migration_integrity import check_forward_20261201_provenance
+        return check_forward_20261201_provenance(
+            self.section if section is None else section,
+            self.manifest if manifest is None else manifest,
+            self.predecessor if predecessor is None else predecessor,
+        )
+
+    def test_exact_source_and_terminal_lf_ledger_difference(self):
+        self.assertEqual(self.verify(), list(self.manifest))
+
+    def test_reject_missing_or_falsely_exact_or_production_provenance(self):
+        for section in ([], *[
+            [dict(self.section[0], **{key: value})]
+            for key, value in (
+                ("classification", "APPLIED_EXACT_DEV_LEDGER_BYTES"),
+                ("recorded_statement_md5", self.entry["source_md5"]),
+                ("recorded_statement_count", 2),
+                ("project", "fvyqqudqvizjrxaflhex"),
+                ("release", "GO"),
+            )
+        ]):
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                self.verify(section)
+
+    def test_reject_manifest_or_order_drift(self):
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            self.verify(manifest={self.entry["file"]: "0" * 32})
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            self.verify(predecessor=self.entry["file"])
+
+    def test_reject_changed_raw_bytes_or_missing_rollback(self):
+        root = Path(__file__).parent
+        target = root / self.entry["file"]
+        original = Path.read_bytes
+        for change in (lambda raw: raw[:-1], lambda raw: raw + b"\n"):
+            with mock.patch.object(Path, "read_bytes", lambda path: change(original(path)) if path == target else original(path)):
+                with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                    self.verify()
+        rollback = root.parent.parent / self.entry["rollback_preimage"]
+        original_is_file = Path.is_file
+        with mock.patch.object(Path, "is_file", lambda path: False if path == rollback else original_is_file(path)):
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                self.verify()
+
+
 if __name__ == "__main__":
     unittest.main()
