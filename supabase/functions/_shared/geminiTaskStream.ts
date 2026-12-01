@@ -313,21 +313,35 @@ export async function streamGeminiTask(input: {
       const lines = value.split('\n').filter(line => line.startsWith('data:')).map(line => line.slice(5).trim());
       if (!lines.length) return;
       const data = JSON.parse(lines.join('\n'));
+      if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('AI_STREAM_INVALID');
       if (data.promptFeedback?.blockReason) throw new GeminiSafetyBlockedError(data.promptFeedback.blockReason);
       if (data.error) throw new Error('AI_STREAM_REJECTED');
-      // Usage blocks are cumulative, not deltas. An explicit incomplete final block
-      // supersedes older counts too: settling an earlier partial total undercharges.
-      if (Object.hasOwn(data, 'usageMetadata')) lastUsage = decodeGeminiUsage(data.usageMetadata);
+      const hasUsage = Object.hasOwn(data, 'usageMetadata');
+      // A metadata-only trailer can follow STOP. It cannot supply text or
+      // replace STOP itself, and an explicit invalid trailer clears old counts.
+      if (stopped && !Object.hasOwn(data, 'candidates') && hasUsage) {
+        lastUsage = decodeGeminiUsage(data.usageMetadata);
+        return;
+      }
       if (!Array.isArray(data.candidates) || data.candidates.length > 1) throw new Error('AI_STREAM_INVALID');
+      if (!data.candidates.length) {
+        if (stopped && hasUsage) lastUsage = decodeGeminiUsage(data.usageMetadata);
+        return;
+      }
       const candidate = data.candidates[0];
-      if (!candidate) return;
+      if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) throw new Error('AI_STREAM_INVALID');
       if (candidate.finishReason && ['SAFETY', 'BLOCKLIST', 'PROHIBITED_CONTENT', 'SPII', 'RECITATION'].includes(candidate.finishReason)) {
         throw new GeminiSafetyBlockedError(candidate.finishReason);
       }
       if (Array.isArray(candidate.safetyRatings) && candidate.safetyRatings.some((rating: any) => rating?.blocked === true))
         throw new GeminiSafetyBlockedError('SAFETY');
       if (candidate.finishReason && candidate.finishReason !== 'STOP') throw new Error('AI_STREAM_INCOMPLETE');
-      if (candidate.finishReason === 'STOP') stopped = true;
+      if (candidate.finishReason === 'STOP') {
+        stopped = true;
+        // Cumulative counts before STOP are not proof of final usage. Leave
+        // absent/invalid final counts unknown for existing reconciliation.
+        lastUsage = decodeGeminiUsage(hasUsage ? data.usageMetadata : undefined);
+      } else if (stopped) throw new Error('AI_STREAM_INVALID');
       for (const part of candidate.content?.parts ?? []) {
         if (part.thought === true) continue;
         if (typeof part.text !== 'string') throw new Error('AI_STREAM_INVALID');
