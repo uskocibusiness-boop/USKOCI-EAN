@@ -138,3 +138,32 @@ test('both Edge interviews measure from request entry and count only emitted tex
   assert.ok(worker.includes("createAiFirstTextRecorder('WORKER',startedAt,'STREAM_DELIVERY')"));
   assert.ok(worker.includes("if(kind==='text_delta') recordStreamDelivery(extra.text);"));
 });
+
+test('provider fetch milestones use their own clock and emit only one safe count per phase', async () => {
+  const { createAiProviderStreamRecorder } = await import('../supabase/functions/_shared/aiPhaseTiming.mjs');
+  const originalNow = Date.now, originalInfo = console.info;
+  const events = [];
+  let now = 1000;
+  try {
+    Date.now = () => now;
+    console.info = (...args) => events.push(args);
+    const timer = createAiProviderStreamRecorder('WORKER', 1000);
+    now = 1300; timer.headers(); timer.headers();
+    now = 1400; timer.firstText(' ');
+    now = 1500; timer.firstText('PRIVATE TEXT'); timer.firstText('more');
+    console.info = () => { throw Error('log failure'); };
+    const other = createAiProviderStreamRecorder('private-id');
+    assert.doesNotThrow(() => { other.headers(); other.firstText('private'); });
+  } finally { Date.now = originalNow; console.info = originalInfo; }
+  assert.deepEqual(events, [['AI_PROVIDER_HEADERS_MS','WORKER',300],['AI_PROVIDER_FIRST_TEXT_MS','WORKER',500]]);
+});
+test('both AI handlers opt into the shared provider fetch clock', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const read = file => fs.readFileSync(path.join(__dirname,'..',file),'utf8');
+  assert.match(read('supabase/functions/uskoci-ai-interview/index.ts'), /purpose: 'NEED', onText:/);
+  assert.match(read('supabase/functions/uskoci-worker-interview/index.ts'), /purpose:'WORKER',onText:/);
+  const stream = read('supabase/functions/_shared/geminiTaskStream.ts');
+  assert.ok(stream.indexOf('createAiProviderStreamRecorder(input.purpose, Date.now())') < stream.indexOf('const pendingResponse = fetch(input.url'));
+  assert.match(stream, /const response = await Promise.race\(\[pendingResponse, stoppedIO\]\);\s*timing\?\.headers\(\)/);
+  assert.match(stream, /timing\?\.firstText\(delta\);\s*input.onText\(delta\)/);
+});

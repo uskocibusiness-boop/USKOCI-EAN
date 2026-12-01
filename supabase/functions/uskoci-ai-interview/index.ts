@@ -1028,7 +1028,7 @@ payloadBody = JSON.stringify({
   if (onText) {
     const raw = await measureAiPhase('PROVIDER', () => streamGeminiTask({
       url: `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
-      key, body: payloadBody, signal, onText: onText ?? (() => {}), onTextComplete, onUsage,
+      key, body: payloadBody, signal, purpose: 'NEED', onText: onText ?? (() => {}), onTextComplete, onUsage,
       onUsageDetails: details => recordGeminiUsage('NEED', model, 'SSE', details), timeoutMs: 30000,
     }));
     return parseOutput(JSON.parse(raw));

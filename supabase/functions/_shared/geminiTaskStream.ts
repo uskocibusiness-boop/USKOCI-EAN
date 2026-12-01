@@ -1,5 +1,6 @@
 import { AI_CREDITS_UNAVAILABLE } from '../../../src/contracts/aiAvailability.ts';
 import { createAssistantMessageExtractor } from './assistantMessageStream.ts';
+import { createAiProviderStreamRecorder } from './aiPhaseTiming.mjs';
 
 /** Constructed only from the actual provider HTTP status, never provider text. */
 export class GeminiCreditsUnavailableError extends Error {
@@ -270,6 +271,7 @@ export async function streamGeminiTask(input: {
   /** Count-only diagnostics, including unknown fields; never interpreted as a measured zero. */
   onUsageDetails?: (details: GeminiUsageDetails) => void;
   timeoutMs?: 30000;
+  purpose?: 'NEED' | 'WORKER';
 }): Promise<string> {
   const controller = new AbortController();
   let rejectStopped: (error: Error) => void = () => {};
@@ -284,8 +286,10 @@ export async function streamGeminiTask(input: {
   let lastUsage = decodeGeminiUsage(undefined), receivedCompleteBody = false;
   try {
     if (controller.signal.aborted) throw new Error('AI_STREAM_STOPPED');
+    const requestBody = geminiRequestBody(input.body);
+    const timing = input.purpose ? createAiProviderStreamRecorder(input.purpose, Date.now()) : null;
     const pendingResponse = fetch(input.url, { method: 'POST', redirect: 'error', signal: controller.signal,
-      headers: { 'x-goog-api-key': input.key, 'Content-Type': 'application/json', Accept: 'text/event-stream' }, body: geminiRequestBody(input.body) })
+      headers: { 'x-goog-api-key': input.key, 'Content-Type': 'application/json', Accept: 'text/event-stream' }, body: requestBody })
       .then(response => {
         // A transport may deliver headers after cancellation already won the race.
         // No reader owns that response, so release its body here without waiting.
@@ -296,6 +300,7 @@ export async function streamGeminiTask(input: {
         return response;
       });
     const response = await Promise.race([pendingResponse, stoppedIO]);
+    timing?.headers();
     if (!response.ok) {
       await reportGeminiHttpFailure(response, controller.signal);
       if (response.status === 402) throw new GeminiCreditsUnavailableError();
@@ -354,6 +359,7 @@ export async function streamGeminiTask(input: {
         if (delta) {
           emitted += delta;
           if (controller.signal.aborted) throw new Error('AI_STREAM_STOPPED');
+          timing?.firstText(delta);
           input.onText(delta);
         }
         if (!messageCompleted && assistantMessage.complete()) {
