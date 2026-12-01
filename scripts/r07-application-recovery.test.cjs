@@ -55,6 +55,7 @@ function harness(wireResult = found()) {
     return {
       select(fields) { query.fields = fields; return this; },
       eq(field, value) { query.filters.push([field, value]); return this; },
+      abortSignal(signal) { query.signal = signal; return this; },
       async maybeSingle() { return { data: structuredClone(controls.tableResult), error: null }; },
     };
   }, async rpc(name, args) {
@@ -304,6 +305,7 @@ test('legacy raw STALE can load its explicit price review only with unknown basi
   assert.equal(result.podatak.pricing.osnovaCene, 'HOURLY');
   assert.equal(result.podatak.pricing.ponudjenaCena.iznos, 1200);
   assert.equal(h.calls[0].query.table, 'marketplace_responses');
+  assert.ok(h.calls[0].query.signal instanceof AbortSignal, 'owned interval reader forwards its cancellation signal');
   assert.match(h.calls[0].query.fields, /price_basis/);
   for (const [delta, inputDelta] of [
     [{ price_basis: 'HOURLY' }, {}], [{}, { osnovicaZaProveru: false }],
