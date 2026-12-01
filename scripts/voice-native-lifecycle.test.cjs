@@ -11,7 +11,7 @@ function harness() {
   const data = new Map(), stored = new Map(), directories = new Set(['file:///cache']);
   const removed = [], recorders = [], players = [], listeners = new Set(), models = [];
   const session = { user: { id: ACCOUNT }, accountRevision: 1 };
-  const state = { authWait: null, authError: false, mapWait: null, prepareWait: null, stopWait: null, releaseError: false, eraseError: false,
+  const state = { authWait: null, authError: false, mapWait: null, prepareWait: null, stopWait: null, writeWait: null, releaseError: false, eraseError: false,
     closingWait: null, closingResult: { ok: true, podatak: { closing: false, execution: null } } };
   const uri = parts => parts.map(x => typeof x === 'string' ? x : x.uri).reduce((a, x, i) =>
     i === 0 ? x.replace(/\/$/, '') : a + '/' + x.replace(/^\/|\/$/g, ''), '');
@@ -21,7 +21,11 @@ function harness() {
     get exists() { return data.has(this.uri); }
     get size() { return data.get(this.uri)?.byteLength || 0; }
     create() { if (!data.has(this.uri)) data.set(this.uri, new Uint8Array()); }
-    write(bytes) { data.set(this.uri, new Uint8Array(bytes)); }
+    write(bytes) {
+      const pending = state.writeWait;
+      if (pending) return pending.promise.then(() => { data.set(this.uri, new Uint8Array(bytes)); });
+      data.set(this.uri, new Uint8Array(bytes));
+    }
     delete() { if (state.eraseError) throw Error('DISK_ERASE_FAILED'); removed.push(this.uri); data.delete(this.uri); }
     async arrayBuffer() { return data.get(this.uri).slice().buffer; }
     moveSync(destination) { data.set(destination.uri, data.get(this.uri)); data.delete(this.uri); this.uri = destination.uri; }
@@ -255,4 +259,23 @@ test('voice CLOSED: disk failure reports incomplete local erasure and never clai
     assert.equal(h.data.has(file), true); assert.match(h.closingProps().message, /nisu potpuno uklonjeni/);
     assert.equal(h.recorders[0].recording, false); await assert.rejects(() => h.write('blocked.m4a'), /VOICE_ERASURE_INCOMPLETE/);
   } finally { h.state.eraseError = false; await h.close(); }
+});
+
+test('voice SDK58 asynchronous file write is retired before cache purge and cannot revive old bytes', async () => {
+ const h=harness();let oldWrite,purge,newWrite;const pending=deferred();
+ const oldUri='file:///cache/uskoci-voice/late-old.m4a';
+ try {
+  h.state.writeWait=pending;
+  oldWrite=h.write('late-old.m4a');
+  const oldRejected=assert.rejects(oldWrite,/RETIRED/);
+  await tick();assert.equal(h.data.get(oldUri)?.byteLength,0);
+  const boundary=h.files.prepareVoiceFileErasure();
+  let purged=false;purge=boundary.confirm().then(()=>{purged=true;});
+  h.state.writeWait=null;
+  let newFinished=false;newWrite=h.write('fresh.m4a').then(uri=>{newFinished=true;return uri;});
+  await tick();assert.equal(purged,false);assert.equal(newFinished,false);
+  pending.resolve();await oldRejected;await purge;
+  const fresh=await newWrite;
+  assert.equal(h.data.has(oldUri),false);assert.equal(h.data.get(fresh)?.byteLength,3);
+ }finally{pending.resolve();await Promise.allSettled([oldWrite,purge,newWrite]);await h.close();}
 });
