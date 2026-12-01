@@ -522,7 +522,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           emit:text=>send('text_delta',{text,provisional:true}),
         });
         const raw=await measureAiPhase('PROVIDER', () => streamGeminiTask({url:`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
-          key,body,signal:research!.signal,purpose:'WORKER',projectUrl:Deno.env.get('SUPABASE_URL'),onText:relay.onText,onTextComplete:relay.onTextComplete,
+          key,body,signal:research!.signal,purpose:'WORKER',onText:relay.onText,projectUrl:Deno.env.get('SUPABASE_URL'),onTextComplete:relay.onTextComplete,
           onUsage:value=>{usage.value=value;},
           onUsageDetails:details=>recordGeminiUsage('WORKER',model,'SSE',details),timeoutMs:30000}));
         const {output: preparedOutput,serviceModeChangesJson,providerCapacityChangesJson,taxonomyDecisions,intentDecision,intentAllowsChanges,serviceChangesValid,finishRequested} = analyzeOutput(raw);
