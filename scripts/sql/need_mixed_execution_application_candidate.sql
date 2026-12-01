@@ -40,9 +40,11 @@ RETURNS boolean LANGUAGE sql STABLE SET search_path='pg_catalog'
 AS $location$
  SELECT EXISTS(SELECT 1 FROM public.agreements a JOIN public.needs n ON n.id=a.need_id
   LEFT JOIN public.agreement_versions first_version ON first_version.agreement_id=a.id AND first_version.version=1
+  LEFT JOIN public.agreement_versions current_version ON current_version.agreement_id=a.id AND current_version.version=a.current_version
   WHERE a.id=p_agreement_id AND n.execution_location_mode IS DISTINCT FROM 'REMOTE'
-   AND CASE WHEN n.accepts_remote OR first_version.terms ? 'executionScope'
-      THEN first_version.terms->>'executionScope'='ON_SITE'
+   AND NOT EXISTS(SELECT 1 FROM public.agreement_execution e WHERE e.agreement_id=a.id AND e.mode='REMOTE')
+   AND CASE WHEN n.accepts_remote OR first_version.terms ? 'executionScope' OR current_version.terms ? 'executionScope'
+      THEN first_version.terms->>'executionScope'='ON_SITE' AND current_version.terms->>'executionScope'='ON_SITE'
        AND EXISTS(SELECT 1 FROM public.agreement_execution e WHERE e.agreement_id=a.id AND e.agreement_version=a.current_version AND e.mode='PHYSICAL')
       ELSE true END);
 $location$;
@@ -1722,4 +1724,41 @@ BEGIN
 END $own_command$;
 REVOKE ALL ON FUNCTION public.rpc_read_own_application_command_state_v1(uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.rpc_read_own_application_command_state_v1(uuid,uuid) TO authenticated;
+-- Preserve each owned application's chosen execution scope in both list readers.
+DO $own_scope_read$
+DECLARE target regprocedure; expected text; patches text[][]; patch text[]; original jsonb; d text;
+BEGIN
+ FOR target,expected,patches IN SELECT v.sig::regprocedure,v.hash,v.replacements FROM (VALUES
+ ('public.rpc_list_my_applications()','c10facf02e711f85373458edc3cde10c',ARRAY[
+  ARRAY[$old$snap.pricing_mode as application_price_mode,$old$,$new$snap.pricing_mode as application_price_mode,
+      snap.execution_scope,$new$],
+  ARRAY[$old
+applicationPriceMode', m.application_price_mode,$old$,$new
+applicationPriceMode', m.application_price_mode,
+        'executionScope', m.execution_scope,$new$]
+ ]),
+ ('public.rpc_list_my_applications_page(text,integer,timestamp with time zone,uuid,integer)','28e460ff8b0f140bc9b41d50fc8a7640',ARRAY[
+  ARRAY[$old$snap.pricing_mode as application_price_mode
+    from private.own_application_rows$old$,$new$snap.pricing_mode as application_price_mode, snap.execution_scope
+    from private.own_application_rows$new$],
+  ARRAY[$old
+applicationPriceMode', p.application_price_mode, 'currency', 'RSD',$old$,$new
+applicationPriceMode', p.application_price_mode, 'executionScope', p.execution_scope, 'currency', 'RSD',$new$]
+ ])
+ ) v(sig,hash,replacements) LOOP
+  IF (SELECT md5(p.prosrc) FROM pg_proc p WHERE p.oid=target AND p.provolatile='s' AND p.prosecdef=true
+    AND p.proconfig=ARRAY['search_path=pg_catalog']::text[] AND pg_get_userbyid(p.proowner)='postgres'
+    AND p.proacl::text='{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}') IS DISTINCT FROM expected
+   THEN RAISE EXCEPTION 'MIXED_OWN_APPLICATION_READ_PREIMAGE_DRIFT: %',target; END IF;
+  SELECT to_jsonb(p)-'prosrc',pg_get_functiondef(p.oid) INTO original,d FROM pg_proc p WHERE p.oid=target;
+  FOREACH patch SLICE 1 IN ARRAY patches LOOP
+   IF array_length(string_to_array(d,patch[1]),1) IS DISTINCT FROM 2 THEN
+    RAISE EXCEPTION 'MIXED_OWN_APPLICATION_READ_ANCHOR_DRIFT: %',target; END IF;
+   d:=replace(d,patch[1],patch[2]);
+  END LOOP;
+  EXECUTE d;
+  IF (SELECT to_jsonb(p)-'prosrc' FROM pg_proc p WHERE p.oid=target) IS DISTINCT FROM original THEN
+   RAISE EXCEPTION 'MIXED_OWN_APPLICATION_READ_METADATA_DRIFT: %',target; END IF;
+ END LOOP;
+END $own_scope_read$;
 COMMIT;

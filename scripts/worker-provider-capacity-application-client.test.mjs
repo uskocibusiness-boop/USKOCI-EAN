@@ -100,3 +100,16 @@ test('mixed reconfirmation requires receipt and immutable own version scope',()=
  assert.ok(route.includes('receipt.executionScope === pending.intent.command.executionScope'));
  assert.ok(writer.includes('receipt.executionScope!==input.executionScope'));
 });
+
+
+test('owned application list and exact location preserve the accepted alternative',()=>{
+ const sql=read('scripts/sql/need_mixed_execution_application_candidate.sql'),client=read('src/data/applicationClientService.ts'),face=read('src/ui/v2/ApplicationFace.tsx'),card=read('src/ui/v2/PrijavaCard.tsx');
+ assert.ok(sql.includes('MIXED_OWN_APPLICATION_READ_METADATA_DRIFT'));
+ assert.ok(sql.includes("'executionScope', m.execution_scope"));
+ assert.ok(sql.includes("'executionScope', p.execution_scope"));
+ assert.ok(sql.includes("NOT EXISTS(SELECT 1 FROM public.agreement_execution e WHERE e.agreement_id=a.id AND e.mode='REMOTE')"));
+ assert.ok(sql.includes("first_version.terms->>'executionScope'='ON_SITE' AND current_version.terms->>'executionScope'='ON_SITE'"));
+ assert.ok(client.includes('APPLICATION_EXECUTION_SCOPE_INVALID'));
+ assert.ok(face.includes("row.nacinIzvrsenja==='REMOTE'?'Na daljinu':'Na lokaciji'"));
+ assert.ok(card.includes('model.term, model.executionLabel'));
+});

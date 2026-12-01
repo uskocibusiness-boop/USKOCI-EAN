@@ -284,6 +284,8 @@ export type ApplicationTaskFacts = {
 
 /** RU-5 / P0C-03 — Worker-facing own Application lifecycle DTO. */
 export type MojaPrijavaProjekcija = {
+  /** Immutable alternative chosen on the submitted version; absent on legacy rows. */
+  nacinIzvrsenja?: 'ON_SITE' | 'REMOTE';
   /** Paged read only (EX-04 S2); absent from the whole-list read, which keeps its older wording of place and time. */
   zadatak?: ApplicationTaskFacts;
   prijavaId: string;

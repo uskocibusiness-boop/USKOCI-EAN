@@ -7293,3 +7293,8 @@ Ovi ciljevi su istorijski predlozi iz povucenog UX materijala, a ne samostalno o
 ### 2026-12-01 — Mixed reconfirmation exact owned readback (SOURCE ONLY)
 - Explicit scope is carried in validated command receipt and reconciled against an owner-only, closure-checked current response/version snapshot read. Legacy non-scoped read remains unchanged; no extra request for a named readback, no private table grant, no inferred confirmation. Remote candidate detail avoids physical attendance wording.
 - Added source assertions for owner/version/receipt gates; full CI and staged SQL runtime still pending. SOURCE_ONLY fences retained; no DEV or production writes.
+
+
+### 2026-12-01 — Own application list parity and exact location hardening (SOURCE ONLY)
+- Whole-list and paged owner readers carry immutable execution scope with metadata/preimage checks; verified anchors against live DEV definitions read-only. No changes to keyset, counts or state/rank. Own application projection validates scope and shows the chosen mode including accessibility. Legacy null remains unknown.
+- Existing party/address grant gates now additionally refuse REMOTE execution regardless of task mode, require explicit ON_SITE in first and current agreement terms and current physical execution for scoped agreements. Legacy non-remote rules preserved. Added source assertions; staged runtime/CI still pending; no server deployment.

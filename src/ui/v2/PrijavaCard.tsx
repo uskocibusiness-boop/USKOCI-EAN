@@ -26,6 +26,7 @@ export type PrijavaModel = {
   who: { kind: 'task'; title: string };
   /** The term, written once by the app's one time format. */
   term: string;
+  executionLabel?: string;
   price: PrijavaPrice;
   /** "1 osoba", "2 osobe". */
   people: string;
@@ -50,7 +51,7 @@ export const prijavaPriceSpoken = (price: PrijavaPrice) => price.kind === 'amoun
  */
 export function prijavaSpoken(model: PrijavaModel, options: { message?: string | null; messageLabel?: string } = {}): string {
   const message = options.message === undefined ? model.message : options.message;
-  return [model.detail ? `${prijavaStatusWord(model.status)}, ${model.detail}` : prijavaStatusWord(model.status), model.reason?.text.replace(/\.$/, ''), model.term, `ponuda ${prijavaPriceSpoken(model.price)}`, model.people,
+  return [model.detail ? `${prijavaStatusWord(model.status)}, ${model.detail}` : prijavaStatusWord(model.status), model.reason?.text.replace(/\.$/, ''), model.term, model.executionLabel, `ponuda ${prijavaPriceSpoken(model.price)}`, model.people,
     message ? `${options.messageLabel ?? 'poruka'}: ${message}` : null].filter((part): part is string => typeof part === 'string' && part.trim().length > 0).join(', ');
 }
 
@@ -95,6 +96,7 @@ export const PrijavaCard = memo(function PrijavaCard({ model, large, noteLines =
     {/* The coins beside the price, as on every other card of the app (owner, 25.11.2026: one card style). */}
     <View style={s.moneyRow}><FactArt kind="money" size={FACT_ROW_ART} /><View style={s.moneyText}>{money}</View></View>
     <FactRow art="calendar" value={model.term} />
+    {model.executionLabel ? <T variant="note" tone="muted">{model.executionLabel}</T> : null}
     {model.message ? <T variant="note" tone="muted" numberOfLines={noteLines || undefined}>{model.message}</T> : null}
     <PrijavaState status={model.status} reason={model.reason} detail={model.detail} silent />
   </>;
