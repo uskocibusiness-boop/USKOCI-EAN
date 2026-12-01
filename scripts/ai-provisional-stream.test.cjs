@@ -625,3 +625,55 @@ test('mobile transport refuses already cancelled requests and releases bodies on
   assert.equal(calls, 1);
   assert.equal(cancelled, 1);
 });
+
+test('Gemini SSE accounting uses STOP or subsequent usage, not earlier cumulative counts', async () => {
+  const message = 'Kada Vam odgovara?';
+  const raw = JSON.stringify({ assistantMessage: message, safety: 'ALLOW', facts: [] });
+  const count = (n) => ({ promptTokenCount: 10, candidatesTokenCount: n, totalTokenCount: 10 + n });
+  const initial = { candidates: [{ content: { parts: [{ text: raw }] } }], usageMetadata: count(1) };
+  const stop = { candidates: [{ finishReason: 'STOP' }] };
+  const run = async (events, expected) => {
+    const payload = events.map(value => 'data: ' + JSON.stringify(value) + '\n\n').join('');
+    const { streamGeminiTask } = sourceLoader({}, { fetch: async () =>
+      new Response(payload, { headers: { 'content-type': 'text/event-stream' } })
+    })('supabase/functions/_shared/geminiTaskStream.ts');
+    const usage = [], details = [], deltas = [];
+    const result = await streamGeminiTask({ url: 'https://generativelanguage.googleapis.com/x', key: 'fixture',
+      body: JSON.stringify({ contents: [], generationConfig: {} }), onText: t => deltas.push(t),
+      onUsage: u => usage.push(u), onUsageDetails: d => details.push(d) });
+    assert.equal(result, raw);
+    assert.equal(deltas.join(''), message);
+    assert.equal(details.length, 1);
+    assert.equal(details[0].totalTokens, expected === null ? null : 10 + expected);
+    assert.deepEqual(usage, expected === null ? [] : [{ promptTokens: 10, outputTokens: expected, totalTokens: 10 + expected }]);
+  };
+  await run([initial, stop], null);
+  await run([initial, { ...stop, usageMetadata: count(4) }], 4);
+  await run([initial, stop, { usageMetadata: count(5) }], 5);
+  await run([initial, stop, { candidates: [], usageMetadata: count(6) }], 6);
+  await run([initial, { ...stop, usageMetadata: count(4) }, { usageMetadata: null }], null);
+});
+
+test('Gemini SSE metadata cannot complete a missing STOP or reopen a completed candidate', async () => {
+  const raw = JSON.stringify({ assistantMessage: 'Razumem.', safety: 'ALLOW', facts: [] });
+  const content = { candidates: [{ content: { parts: [{ text: raw }] } }] };
+  const stop = { candidates: [{ finishReason: 'STOP' }] };
+  const usageMetadata = { promptTokenCount: 10, candidatesTokenCount: 4, totalTokenCount: 14 };
+  for (const frames of [
+    [content, { candidates: [], usageMetadata }],
+    [content, { usageMetadata }],
+    [content, stop, content],
+    [content, stop, stop],
+    [content, stop, { candidates: [null] }],
+    [content, stop, { usageMetadata, promptFeedback: { blockReason: 'SAFETY' } }],
+  ]) {
+    const { streamGeminiTask } = sourceLoader({}, { fetch: async () => new Response(
+      frames.map(value => 'data: ' + JSON.stringify(value) + '\n\n').join(''),
+      { headers: { 'content-type': 'text/event-stream' } }) })('supabase/functions/_shared/geminiTaskStream.ts');
+    const usage = [];
+    await assert.rejects(streamGeminiTask({ url: 'https://generativelanguage.googleapis.com/x', key: 'fixture',
+      body: JSON.stringify({ contents: [], generationConfig: {} }), onText: () => {}, onUsage: u => usage.push(u) }),
+      /AI_STREAM_INVALID|AI_STREAM_INCOMPLETE|GEMINI_SAFETY_BLOCKED/);
+    assert.deepEqual(usage, []);
+  }
+});
