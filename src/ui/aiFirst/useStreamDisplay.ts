@@ -235,13 +235,9 @@ export function usePacedReveal(owner: object, target: string, options: { reduced
 export function useStreamDisplay(input: Input): StreamDisplay {
   const memory = useRef<Memory | null>(null);
   const raw = input.streamingText ?? '';
-  // Which received text has been quiet long enough to show whole (see quietStreamText).
-  const [quiet, setQuiet] = useState<string | null>(null);
-  useEffect(() => {
-    if (!raw) return;
-    const timer = setTimeout(() => setQuiet(raw), STREAM_QUIET_MS);
-    return () => clearTimeout(timer);
-  }, [raw]);
+  // Scope a quiet-tail timer to the actual reveal owner, not only its text.
+  // Identical text in a retry or different conversation is not the same turn.
+  const [quiet, setQuiet] = useState<{ owner: object; raw: string } | null>(null);
   const sent = input.sentMessage?.trim() || null;
   const lastAi = input.messages.findLast(message => message.fromAi);
   const previous = memory.current;
@@ -269,7 +265,7 @@ export function useStreamDisplay(input: Input): StreamDisplay {
       // A truncated/replaced provider snapshot cannot erase already visible
       // words. It stays a preview until its canonical readback or explicit clear.
       if (target.startsWith(next.target)) next = { ...next, received: raw, target };
-    } else if (quiet === raw && raw === next.received) {
+    } else if (quiet?.owner === next.owner && quiet.raw === raw && raw === next.received) {
       const whole = quietStreamText(raw);
       if (whole !== next.target && whole.startsWith(next.target)) next = { ...next, target: whole };
     }
@@ -280,5 +276,17 @@ export function useStreamDisplay(input: Input): StreamDisplay {
   // abandoned render cannot consume the next turn or overwrite visible text.
   const settled = next;
   useLayoutEffect(() => { memory.current = settled; });
+  const quietOwner = next.owner;
+  const waitForTail = !next.committedId && !next.ended && !!raw
+    && raw === next.received && quietStreamText(raw) !== next.target;
+  useEffect(() => {
+    if (!waitForTail) return;
+    const timer = setTimeout(() => {
+      if (memory.current?.owner === quietOwner && memory.current.received === raw) {
+        setQuiet({ owner: quietOwner, raw });
+      }
+    }, STREAM_QUIET_MS);
+    return () => clearTimeout(timer);
+  }, [raw, quietOwner, waitForTail]);
   return { owner: next.owner, text, committedId: next.committedId };
 }
