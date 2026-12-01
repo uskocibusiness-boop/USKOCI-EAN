@@ -106,9 +106,17 @@ function providerSchema(value: unknown, isRoot = true): unknown {
 // business decoders intact. Move non-critical enum constraints into field
 // descriptions, so Google need not compile all of those constrained choices.
 // No retry, second inference, or change to an already prepared request.
+const JSON_ONLY_MARKER = 'USKOCI_JSON_ONLY_V1:';
+const isDevGeminiProject = (url?: string) => url?.replace(/\/$/, '') === 'https://leqcwgzvjsxugfgzdmth.supabase.co';
+
 export function experimentalGeminiResponseSchema<T>(schema: T, readEnv: (key: string) => string | undefined): T {
-  if (readEnv('USKOCI_GEMINI_SCHEMA_MODE') !== 'compact-v1'
-    || readEnv('SUPABASE_URL')?.replace(/\/$/, '') !== 'https://leqcwgzvjsxugfgzdmth.supabase.co') return schema;
+  if (!isDevGeminiProject(readEnv('SUPABASE_URL'))) return schema;
+  const mode = readEnv('USKOCI_GEMINI_SCHEMA_MODE');
+  if (mode === 'json-only-v1') {
+    const root = schema as Record<string, unknown>;
+    return { ...root, description: [JSON_ONLY_MARKER, typeof root.description === 'string' ? root.description : ''].filter(Boolean).join(' ') } as T;
+  }
+  if (mode !== 'compact-v1') return schema;
   const retained = new Set(['properties.safety', 'properties.conversationIntent.properties.kind', 'properties.locationDecision.properties.action']);
   function compact(value: unknown, path: string): unknown {
     if (Array.isArray(value)) return value.map((item, index) => compact(item, path + '.' + index));
@@ -162,6 +170,38 @@ export function geminiRequestBody(raw: string): string {
     generation.responseSchema = providerSchema(schema);
   }
   return JSON.stringify(payload);
+}
+
+// R06 stores the exact server-owned schema and context as an immutable request
+// recipe. The version marker freezes the transport projection as well: no
+// environment-mode re-read, retry, or changed business decoder on recovery.
+// JSON-only is a DEV experiment, not a relaxation of persisted schema checks.
+export function geminiProviderWireBody(raw: string, projectUrl?: string): { body: string; mode: 'FULL' | 'COMPACT_V1' | 'JSON_ONLY_V1' } {
+  const normalized = geminiRequestBody(raw);
+  const payload = JSON.parse(normalized);
+  const schema = payload.generationConfig?.responseSchema;
+  const description = typeof schema?.description === 'string' ? schema.description : '';
+  if (!description.startsWith(JSON_ONLY_MARKER)) {
+    return { body: normalized, mode: description.includes('USKOCI_COMPACT_V1:') ? 'COMPACT_V1' : 'FULL' };
+  }
+  if (!isDevGeminiProject(projectUrl) || !Array.isArray(payload.contents) || !payload.contents.length)
+    throw new Error('AI_JSON_ONLY_NOT_ADMITTED');
+  // Instructions are server-owned; user messages and private cached context
+  // remain unchanged. The exact same schema is now a textual output guide,
+  // not a provider-enforced grammar. The application still validates the result.
+  const guide = { ...schema };
+  const remainingDescription = description.slice(JSON_ONLY_MARKER.length).trim();
+  if (remainingDescription) guide.description = remainingDescription; else delete guide.description;
+  const contract = 'USKOCI server output contract: Return exactly one JSON object, no markdown. Emit assistantMessage first, then the remaining required fields. Follow the original conversation instructions and this exact field/type/enum contract. Use empty arrays/values only as permitted; never invent facts or citations. JSON encoded strings remain strings. Contract: ' + JSON.stringify(guide);
+  payload.contents = [
+    { role: 'user', parts: [{ text: contract }] },
+    { role: 'model', parts: [{ text: 'Razumeo sam format odgovora; nastavljam postojeći razgovor.' }] },
+    ...payload.contents,
+  ];
+  delete payload.generationConfig.responseSchema;
+  const body = JSON.stringify(payload);
+  if (new TextEncoder().encode(body).byteLength > 10485760) throw new Error('AI_CONTEXT_TOO_LARGE');
+  return { body, mode: 'JSON_ONLY_V1' };
 }
 
 // Closed diagnostic vocabulary. Never emit raw provider messages, metadata, keys or task text.
@@ -298,6 +338,7 @@ export async function streamGeminiTask(input: {
   onUsageDetails?: (details: GeminiUsageDetails) => void;
   timeoutMs?: 30000;
   purpose?: 'NEED' | 'WORKER';
+  projectUrl?: string;
 }): Promise<string> {
   const controller = new AbortController();
   let rejectStopped: (error: Error) => void = () => {};
@@ -312,12 +353,8 @@ export async function streamGeminiTask(input: {
   let lastUsage = decodeGeminiUsage(undefined), receivedCompleteBody = false;
   try {
     if (controller.signal.aborted) throw new Error('AI_STREAM_STOPPED');
-    const requestBody = geminiRequestBody(input.body);
-    if (input.purpose) {
-      const schema = JSON.parse(requestBody).generationConfig?.responseSchema;
-      const mode = typeof schema?.description === 'string' && schema.description.includes('USKOCI_COMPACT_V1:') ? 'COMPACT_V1' : 'FULL';
-      console.info('AI_WIRE_SCHEMA_MODE', input.purpose, mode);
-    }
+    const { body: requestBody, mode } = geminiProviderWireBody(input.body, input.projectUrl);
+    if (input.purpose) console.info('AI_WIRE_SCHEMA_MODE', input.purpose, mode);
     const timing = input.purpose ? createAiProviderStreamRecorder(input.purpose, Date.now()) : null;
     const pendingResponse = fetch(input.url, { method: 'POST', redirect: 'error', signal: controller.signal,
       headers: { 'x-goog-api-key': input.key, 'Content-Type': 'application/json', Accept: 'text/event-stream' }, body: requestBody })

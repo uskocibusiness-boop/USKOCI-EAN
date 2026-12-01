@@ -30,7 +30,7 @@ import { validLocationContext, locationProviderSchema, locationInstruction, pars
 import { interviewVoiceInstruction } from '../_shared/interviewVoiceInstruction.mjs';
 import { needConversationInstruction } from '../_shared/needConversationInstruction.mjs';
 import { AI_TEST_LIMITS, reserveAiTestBudget } from '../_shared/aiTestBudget.ts';
-import { GeminiCreditsUnavailableError, GeminiSafetyBlockedError, experimentalGeminiResponseSchema, geminiRequestBody, decodeGeminiUsage, streamGeminiTask, type GeminiUsage } from '../_shared/geminiTaskStream.ts';
+import { GeminiCreditsUnavailableError, GeminiSafetyBlockedError, experimentalGeminiResponseSchema, geminiProviderWireBody, geminiRequestBody, decodeGeminiUsage, streamGeminiTask, type GeminiUsage } from '../_shared/geminiTaskStream.ts';
 import { singlePassTaxonomyInstruction, withSinglePassTaxonomySchema, takeSinglePassTaxonomy, singlePassCapturePlan, singlePassCompletion, withUnresolvedSinglePassReply, humanServiceLabel, needClassificationReminder, needCatalogIdentity, needMixedPlanIdentity } from '../_shared/singlePassTaxonomy.mjs';
 import { completeFirstPlan } from '../_shared/completeFirstPlan.ts';
 import { preparedAiInputEnabled, readPreparedInput, readPreparedInputByIdentity, preparedRecoveryStatus, prepareAiInput, dispatchPreparedInput, type PreparedInput } from '../_shared/preparedAiInput.ts';
@@ -1028,14 +1028,16 @@ payloadBody = JSON.stringify({
   if (onText) {
     const raw = await measureAiPhase('PROVIDER', () => streamGeminiTask({
       url: `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
-      key, body: payloadBody, signal, purpose: 'NEED', onText: onText ?? (() => {}), onTextComplete, onUsage,
+      key, body: payloadBody, signal, purpose: 'NEED', projectUrl: Deno.env.get('SUPABASE_URL'), onText: onText ?? (() => {}), onTextComplete, onUsage,
       onUsageDetails: details => recordGeminiUsage('NEED', model, 'SSE', details), timeoutMs: 30000,
     }));
     return parseOutput(JSON.parse(raw));
   }
+  const wire = geminiProviderWireBody(payloadBody, Deno.env.get('SUPABASE_URL'));
+  console.info('AI_WIRE_SCHEMA_MODE', 'NEED', wire.mode);
   const providerResponse = await boundedJson(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-    { method: 'POST', headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' }, body: geminiRequestBody(payloadBody) },
+    { method: 'POST', headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' }, body: wire.body },
     131072, 30000, signal, false,
   );
   if (!providerResponse.ok) {

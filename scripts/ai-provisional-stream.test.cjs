@@ -194,7 +194,7 @@ function handlerHarness(domain, message, options = {}) {
   const env = { SUPABASE_URL: 'https://leqcwgzvjsxugfgzdmth.supabase.co', SUPABASE_ANON_KEY: 'public-fixture',
     SUPABASE_SERVICE_ROLE_KEY: 'server-fixture', GEMINI_API_KEY: 'provider-fixture', GEMINI_MODEL: 'gemini-3.8-flash',
     AI_PROVIDER: 'gemini', USKOCI_GEMINI_PAID_TEST_ENABLED: 'true', USKOCI_TAXONOMY_DUAL_GEMINI: String(options.singlePass === true),
-    USKOCI_GEMINI_SCHEMA_MODE: options.compactSchema ? 'compact-v1' : undefined,
+    USKOCI_GEMINI_SCHEMA_MODE: options.jsonOnly ? 'json-only-v1' : options.compactSchema ? 'compact-v1' : undefined,
     USKOCI_TAXONOMY_ROLLOUT_SCOPE: 'DEV', USKOCI_TAXONOMY_ALLOWED_PROJECT_REF: 'leqcwgzvjsxugfgzdmth' };
   const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
   const processing = domain === 'NEED' ? needTurn({ state: 'PROCESSING', receipt: null })
@@ -732,4 +732,58 @@ for (const domain of ['NEED','WORKER']) test(domain+' compact schema: same actua
       }
     } finally {h.restore();}
   }
+});
+
+test('JSON-only DEV projection removes provider schema but preserves immutable recipe, mime, user context and mode', () => {
+  const {experimentalGeminiResponseSchema,geminiRequestBody,geminiProviderWireBody}=sourceLoader({})('supabase/functions/_shared/geminiTaskStream.ts');
+  const project='https://leqcwgzvjsxugfgzdmth.supabase.co';
+  const prod='https://fvyqqudqvizjrxaflhex.supabase.co';
+  const env=k=>({USKOCI_GEMINI_SCHEMA_MODE:'json-only-v1',SUPABASE_URL:project})[k];
+  const schema={type:'OBJECT',required:['assistantMessage','facts'],properties:{assistantMessage:{type:'STRING'},facts:{type:'ARRAY',items:{type:'STRING',enum:['allowed']}}}};
+  const original=JSON.stringify(schema);
+  const contents=[{role:'user',parts:[{text:'Ćao'}]}];
+  const raw=JSON.stringify({cachedContent:'cachedContents/test',contents,generationConfig:{responseMimeType:'application/json',responseSchema:experimentalGeminiResponseSchema(schema,env)}});
+  const frozen=geminiRequestBody(raw);
+  assert.equal(JSON.stringify(schema),original);
+  assert.ok(JSON.parse(frozen).generationConfig.responseSchema);
+  assert.equal(geminiRequestBody(frozen),frozen);
+  assert.throws(()=>geminiProviderWireBody(frozen,prod),/AI_JSON_ONLY_NOT_ADMITTED/);
+  assert.equal(experimentalGeminiResponseSchema(schema,k=>k==='SUPABASE_URL'?prod:env(k)),schema);
+  const wire=geminiProviderWireBody(frozen,project);
+  assert.equal(wire.mode,'JSON_ONLY_V1');
+  assert.equal(geminiProviderWireBody(frozen,project).body,wire.body);
+  const sent=JSON.parse(wire.body);
+  assert.equal(sent.generationConfig.responseMimeType,'application/json');
+  assert.equal(Object.hasOwn(sent.generationConfig,'responseSchema'),false);
+  assert.equal(sent.cachedContent,'cachedContents/test');
+  assert.deepEqual(sent.contents.slice(2),contents);
+  assert.match(sent.contents[0].parts[0].text,/assistantMessage first/);
+  assert.match(sent.contents[0].parts[0].text,/"enum":\["allowed"\]/);
+  assert.equal(geminiProviderWireBody(JSON.stringify({contents,generationConfig:{responseMimeType:'application/json',responseSchema:schema}}),project).mode,'FULL');
+});
+
+for (const domain of ['NEED','WORKER']) test(domain+' JSON-only: actual handler sends no responseSchema, retains output guard and one dispatch', async () => {
+  let expected;
+  for (const jsonOnly of [false,true]) {
+    const h=handlerHarness(domain,'Razumem. Kako Vam mogu pomoći?',{jsonOnly});
+    try {
+      const events=parseEvents(await (await h.start()).text());await h.settle();
+      assert.equal(events.at(-1).kind,'final');
+      const calls=h.calls.filter(c=>c.name.endsWith(':streamGenerateContent'));
+      assert.equal(calls.length,1);
+      assert.equal(h.calls.filter(c=>c.name==='rpc_ai_test_record_usage_service').length,1);
+      const writes=persisted(h.calls);assert.equal(writes.length,1);
+      assert.equal(Object.hasOwn(calls[0].args.generationConfig,'responseSchema'),!jsonOnly);
+      if(!jsonOnly)expected=writes[0];else {
+        assert.equal(calls[0].args.generationConfig.responseMimeType,'application/json');
+        assert.deepEqual(writes[0],expected);
+      }
+    }finally{h.restore();}
+  }
+  const bad=handlerHarness(domain,'',{jsonOnly:true,output:{unexpected:'invalid'}});
+  try {
+    await (await bad.start()).text();await bad.settle();
+    assert.equal(bad.calls.filter(c=>c.name.endsWith(':streamGenerateContent')).length,1);
+    assert.equal(persisted(bad.calls).length,0);
+  }finally{bad.restore();}
 });
