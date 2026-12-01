@@ -220,3 +220,39 @@ test('cancelled caller does not receive a cache handle or trigger new cache traf
   }, { signal: controller.signal })), /GEMINI_CONTEXT_CACHE_ABORTED/);
   assert.equal(calls, 0);
 });
+
+test('malformed successful cache listing cannot authorize creation', async () => {
+  const { getOrCreateGeminiContextCache, clearActiveGeminiCacheHandles } = await loadCache();
+  for (const payload of [null, [], { cachedContents: null }, { cachedContents: {} },
+    { nextPageToken: 42 }, { error: {} }]) {
+    clearActiveGeminiCacheHandles();
+    let reads = 0, creates = 0;
+    const fetcher = async (_, init) => {
+      if (init.method === 'GET') { reads++; return response(payload); }
+      creates++; throw new Error('unexpected creation');
+    };
+    assert.equal(await getOrCreateGeminiContextCache(options(fetcher)), null);
+    assert.equal(await getOrCreateGeminiContextCache(options(fetcher)), null);
+    assert.equal(reads, 1);
+    assert.equal(creates, 0);
+  }
+});
+
+test('truncated pagination falls back; a fully exhausted list permits creation', async () => {
+  const { getOrCreateGeminiContextCache, clearActiveGeminiCacheHandles } = await loadCache();
+  for (const pages of [null, 1, 2, 3]) {
+    clearActiveGeminiCacheHandles();
+    let reads = 0, creates = 0;
+    const fetcher = async (_, init) => {
+      if (init.method === 'GET') {
+        reads++;
+        return response(reads === pages ? {} : { cachedContents: [], nextPageToken: 'page-' + reads });
+      }
+      creates++;
+      return response({ name: 'cachedContents/new', expireTime: new Date(Date.now() + 3600000).toISOString() });
+    };
+    assert.equal(await getOrCreateGeminiContextCache(options(fetcher)), pages === null ? null : 'cachedContents/new');
+    assert.equal(reads, pages ?? 3);
+    assert.equal(creates, pages === null ? 0 : 1);
+  }
+});
