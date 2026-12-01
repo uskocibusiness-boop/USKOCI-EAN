@@ -1,7 +1,8 @@
 name: USKOCI Android DEV APK proof
 
 # Test-only; does not sign with the official EAS preview or Play keystore.
-# Old branch: automatic isolated QA. Integration: explicit milestone builds only.
+# Old branch: automatic isolated QA. Integration: manual or this one approved
+# phone-preview milestone commit only; ordinary future pushes skip the build.
 # Phone APK updates only an existing matching template-debug preview; verify certificate.
 on:
   workflow_dispatch:
@@ -13,20 +14,20 @@ on:
         type: choice
         options: [isolated-qa, phone-preview, emulator-qa]
   push:
-    branches: [work/uskoci-cist-proizvod-20261104]
+    branches: [work/uskoci-cist-proizvod-20261104, work/uskoci-integration-20261129]
     paths-ignore: ['docs/**', '**/*.md']
 
 permissions:
   contents: read
 
 concurrency:
-  group: uskoci-qa-apk-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.target || 'isolated-qa' }}
+  group: uskoci-qa-apk-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.target || (github.ref == 'refs/heads/work/uskoci-integration-20261129' && 'phone-preview' || 'isolated-qa') }}
   # Let a running integration APK finish; keep at most the newest pending build.
   cancel-in-progress: ${{ github.ref != 'refs/heads/work/uskoci-integration-20261129' }}
 
 jobs:
   qa-apk:
-    if: github.ref == 'refs/heads/work/uskoci-cist-proizvod-20261104' || (github.ref == 'refs/heads/work/uskoci-integration-20261129' && github.event_name == 'workflow_dispatch' && (inputs.target == 'isolated-qa' || inputs.target == 'phone-preview'))
+    if: github.ref == 'refs/heads/work/uskoci-cist-proizvod-20261104' || (github.ref == 'refs/heads/work/uskoci-integration-20261129' && ((github.event_name == 'workflow_dispatch' && (inputs.target == 'isolated-qa' || inputs.target == 'phone-preview')) || (github.event_name == 'push' && github.event.head_commit.message == 'Build approved DEV phone-preview milestone 20261201')))
     runs-on: ubuntu-latest
     outputs:
       ux_tests: ${{ steps.source_checks.outputs.ux_tests }}
@@ -36,7 +37,7 @@ jobs:
       CI: '1'
       EAS_BUILD_PROFILE: preview
       USKOCI_OTA_TARGET: preview
-      USKOCI_ANDROID_TEST_TARGET: ${{ github.event_name == 'workflow_dispatch' && inputs.target || 'isolated-qa' }}
+      USKOCI_ANDROID_TEST_TARGET: ${{ github.event_name == 'workflow_dispatch' && inputs.target || (github.ref == 'refs/heads/work/uskoci-integration-20261129' && 'phone-preview' || 'isolated-qa') }}
     steps:
       - name: Check out exact source
         uses: actions/checkout@v4

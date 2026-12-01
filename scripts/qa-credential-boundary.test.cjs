@@ -53,3 +53,13 @@ test('both historical QA scripts refuse missing environment credentials before a
     assert.match(result.stderr, /MISSING_QA_ENV:QA_REQUESTER_EMAIL|SUPABASE_SECRET_KEY/);
   }
 });
+
+test('bounded DEV Gemini benchmark exercises the actual shared transport offline', () => {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('QA_')
+    && !['SUPABASE_SECRET_KEY', 'SUPABASE_SERVICE_ROLE_KEY'].includes(key)));
+  const result = spawnSync(process.execPath, [path.join(__dirname, 'live_gemini_interview_test.mjs'), '--self-test'],
+    {cwd:root,env,encoding:'utf8',timeout:15000});
+  assert.equal(result.error, undefined);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /offline fixture passed \(no network, no provider\)/);
+});
