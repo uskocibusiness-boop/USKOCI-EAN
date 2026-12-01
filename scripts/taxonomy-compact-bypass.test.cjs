@@ -287,3 +287,67 @@ test('conditional refresh is opt-in in both handlers; legacy requests retain exi
     assert.match(source, /conditionalSnapshot: Deno\.env\.get\('USKOCI_AI_CATALOG_CONDITIONAL_SNAPSHOT'\) === 'true'/);
   }
 });
+
+test('conditional SQL candidate detects content changes without modifying the admission identity', async () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const { PGlite } = require('@electric-sql/pglite');
+  const candidate = fs.readFileSync(path.join(__dirname,'sql/ai_catalog_conditional_snapshot_20261201.candidate.sql'),'utf8');
+  assert.match(candidate, /AI_CATALOG_CONDITIONAL_SNAPSHOT_SOURCE_ONLY/);
+  const apply = candidate.slice(candidate.indexOf('BEGIN;\nCREATE OR REPLACE FUNCTION'));
+  assert.ok(apply.startsWith('BEGIN;'));
+  const db = new PGlite();
+  try {
+    await db.exec(`
+      CREATE SCHEMA private; CREATE SCHEMA auth;
+      CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
+      CREATE TABLE private.work_taxonomy_control(singleton boolean PRIMARY KEY,catalog_version bigint);
+      CREATE TABLE private.work_taxonomy_categories(id uuid PRIMARY KEY,canonical_key text,label text,parent_id uuid,state text,catalog_version bigint);
+      CREATE TABLE private.work_taxonomy_category_modes(category_id uuid,execution_scope text);
+      CREATE TABLE private.work_taxonomy_aliases(category_id uuid,locale text,normalized_key text,label text);
+      CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $jwt$
+        SELECT coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb
+      $jwt$;
+      INSERT INTO private.work_taxonomy_control VALUES (true,17);
+      INSERT INTO private.work_taxonomy_categories VALUES ('00000000-0000-4000-8000-000000000001','krecenje','Krečenje',NULL,'ESTABLISHED',17);
+      INSERT INTO private.work_taxonomy_category_modes VALUES ('00000000-0000-4000-8000-000000000001','ON_SITE');
+      INSERT INTO private.work_taxonomy_aliases VALUES ('00000000-0000-4000-8000-000000000001','sr','moleraj','Moleraj');
+      CREATE FUNCTION public.rpc_taxonomy_fetch_snapshot_v1(p_generation integer DEFAULT 1) RETURNS jsonb LANGUAGE sql STABLE AS $snap$
+        SELECT jsonb_build_object('catalogVersion',catalog_version,'catalogFingerprint',repeat('a',32),
+          'count',1,'categories',jsonb_build_array(jsonb_build_object('label',(SELECT label FROM private.work_taxonomy_categories LIMIT 1))))
+        FROM private.work_taxonomy_control WHERE singleton
+      $snap$;
+    `);
+    await db.exec(apply);
+    await db.query("select set_config('request.jwt.claims',$1,false)",[JSON.stringify({role:'service_role'})]);
+    const read = async known => (await db.query('select public.rpc_taxonomy_fetch_snapshot_if_changed_v1($1) as result',[known])).rows[0].result;
+    const cold = await read(null);
+    assert.match(cold.contentStamp,/^[0-9a-f]{64}$/); assert.equal(cold.notModified,false);
+    const same = await read(cold.contentStamp);
+    assert.deepEqual(same,{schemaVersion:'TAXONOMY_CATALOG_CONDITIONAL_SNAPSHOT_V1',contentStamp:cold.contentStamp,notModified:true,snapshot:null});
+    await db.exec("update private.work_taxonomy_categories set label='Krečenje zidova'");
+    const label = await read(cold.contentStamp);
+    assert.notEqual(label.contentStamp,cold.contentStamp);
+    assert.equal(label.snapshot.catalogVersion,cold.snapshot.catalogVersion);
+    assert.equal(label.snapshot.catalogFingerprint,cold.snapshot.catalogFingerprint);
+    await db.exec("update private.work_taxonomy_aliases set label='MOLERAJ'");
+    const alias = await read(label.contentStamp);
+    assert.notEqual(alias.contentStamp,label.contentStamp);
+    await db.exec("insert into private.work_taxonomy_category_modes values ('00000000-0000-4000-8000-000000000001','REMOTE')");
+    const mode = await read(alias.contentStamp);
+    assert.notEqual(mode.contentStamp,alias.contentStamp);
+    await db.exec("update private.work_taxonomy_control set catalog_version=18");
+    const version = await read(mode.contentStamp);
+    assert.equal(version.snapshot.catalogVersion,18);
+    assert.notEqual(version.contentStamp,mode.contentStamp);
+    await assert.rejects(read('bad'),/TAXONOMY_CONDITIONAL_SNAPSHOT_INVALID/);
+    // The unchanged path must not even invoke the full snapshot function.
+    await db.exec(`CREATE OR REPLACE FUNCTION public.rpc_taxonomy_fetch_snapshot_v1(p_generation integer DEFAULT 1)
+      RETURNS jsonb LANGUAGE plpgsql STABLE AS $snap$ BEGIN RAISE EXCEPTION 'FULL_SNAPSHOT_CALLED'; END; $snap$;`);
+    assert.equal((await read(version.contentStamp)).notModified,true);
+    await assert.rejects(read(null),/FULL_SNAPSHOT_CALLED/);
+    const grants = (await db.query("select has_function_privilege('service_role','public.rpc_taxonomy_fetch_snapshot_if_changed_v1(text)','execute') as service, has_function_privilege('anon','public.rpc_taxonomy_fetch_snapshot_if_changed_v1(text)','execute') as anon, has_function_privilege('authenticated','public.rpc_taxonomy_fetch_snapshot_if_changed_v1(text)','execute') as authenticated")).rows[0];
+    assert.deepEqual(grants,{service:true,anon:false,authenticated:false});
+    await db.query("select set_config('request.jwt.claims',$1,false)",[JSON.stringify({role:'authenticated'})]);
+    await assert.rejects(read(version.contentStamp),/TAXONOMY_CONDITIONAL_SNAPSHOT_DENIED/);
+  } finally { await db.close(); }
+});
