@@ -335,7 +335,7 @@ test('a technical need.category without a human label is dropped; a stored UUID 
 
 test('location (map) turns carry the decision schema and the same first-plan writer path', () => {
   const source = fs.readFileSync(path.join(ROOT, 'supabase/functions/uskoci-ai-interview/index.ts'), 'utf8');
-  assert.match(source, /const factSchema = schemaVersion === NEED_FACT_SCHEMA_V2\s*\?\s*\(locationContext \? locationProviderSchema\(v2ProviderSchema\(maxProposals\)\)/);
+  assert.match(source, /const factSchema = schemaVersion === NEED_FACT_SCHEMA_V2\s*\?\s*\(locationContext \? locationProviderSchema\(v2ProviderSchema\(maxProposals,mixedExecution\)\)/);
   assert.match(source, /const responseSchema = singlePass \? withSinglePassTaxonomySchema\(factSchema\) : factSchema;/,
     'the taxonomy schema wraps the location schema too');
   assert.match(source, /if \(singlePassActive && aiTurn\.intentAllowsChanges && !aiTurn\.geographyRejected && \['ALLOW','CLARIFY'\]\.includes\(aiTurn\.safety\)\) \{/,

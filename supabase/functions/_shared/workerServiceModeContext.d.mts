@@ -41,7 +41,8 @@ export function inspectWorkerProviderCapacityChanges(raw: unknown, context: { me
   effectiveSkills: readonly string[], owned?: readonly WorkerProviderCapacityContextRow[]): {
   changes: WorkerProviderCapacityProposal[]; invalidServices: string[]; valid: boolean;
 };
+export function workerProviderCapacityFailureMessage(invalidServices: readonly string[]): string;
 export function bindWorkerProviderCapacityProposals(raw: unknown, context: { messages: Array<{ role: string; body?: unknown }> },
   effectiveSkills: readonly string[], owned: WorkerProviderCapacityContext): {
-  changes: WorkerBoundProviderCapacityProposal[]; valid: boolean;
+  changes: WorkerBoundProviderCapacityProposal[]; invalidServices: string[]; valid: boolean;
 };

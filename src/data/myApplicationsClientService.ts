@@ -32,12 +32,11 @@ export function readApplicationCommandState(p: Pick<MojaPrijavaProjekcija, 'prij
   return readOwnedResult<ApplicationCommandState>({ account: { accountId, accountRevision: owner.accountRevision },
     errors: {}, fallback: 'APPLICATION_STATE_UNAVAILABLE', invalid: 'APPLICATION_STATE_INVALID',
     request: signal => {
-      const request = readScope
-      ? supabaseKlijent().rpc('rpc_read_own_application_command_state_v1', {p_response_id:p.prijavaId,p_need_id:p.potrebaId})
-      : supabaseKlijent().from('marketplace_responses')
+      if (readScope) return supabaseKlijent().rpc('rpc_read_own_application_command_state_v1', {p_response_id:p.prijavaId,p_need_id:p.potrebaId}).abortSignal(signal);
+      return supabaseKlijent()
+      .from('marketplace_responses')
       .select('id,need_id,worker_account_id,current_version,submitted_against_need_revision,status,price_rsd,price_basis,covered_slots,scope_note,proposed_start_at,proposed_end_at')
-       .eq('id', p.prijavaId).eq('need_id', p.potrebaId).eq('worker_account_id', accountId).maybeSingle();
-      return typeof request.abortSignal === 'function' ? request.abortSignal(signal) : request;
+       .eq('id', p.prijavaId).eq('need_id', p.potrebaId).eq('worker_account_id', accountId).abortSignal(signal).maybeSingle();
     },
     decode(raw) {
       const row = record(raw);
@@ -74,11 +73,10 @@ export function readExistingApplicationInterval(p: MojaPrijavaProjekcija) {
   return readOwnedResult<ExistingApplicationInterval>({ account: { accountId, accountRevision: owner.accountRevision },
     errors: {}, fallback: 'APPLICATION_INTERVAL_UNAVAILABLE', invalid: 'APPLICATION_INTERVAL_CHANGED',
     request: signal => {
-      const request = supabaseKlijent().from('marketplace_responses')
+      return supabaseKlijent().from('marketplace_responses')
       .select('id,need_id,worker_account_id,current_version,submitted_against_need_revision,status,price_basis,proposed_start_at,proposed_end_at,needs!inner(id,revision,mode,requester_price_rsd,price_basis,required_slots)')
       .eq('id', p.prijavaId).eq('need_id', p.potrebaId).eq('worker_account_id', accountId)
-       .eq('current_version', p.prijavaVerzija).eq('needs.revision', p.potrebaRevizija).maybeSingle();
-      return typeof request.abortSignal === 'function' ? request.abortSignal(signal) : request;
+       .eq('current_version', p.prijavaVerzija).eq('needs.revision', p.potrebaRevizija).abortSignal(signal).maybeSingle();
     },
     decode(raw) {
       const row = record(raw), need = record(row?.needs);

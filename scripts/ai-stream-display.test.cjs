@@ -284,7 +284,10 @@ test('provider preview text is opt-in, gated, never persisted and replaced by th
   assert.ok(needEdge.includes("const recordFirstText = createAiFirstTextRecorder('NEED');"));
   // Older clients (no opt-in header) keep the exact accepted→final event shape.
   assert.ok(needEdge.includes('req.headers.get(AI_PROVISIONAL_STREAM_HEADER) === AI_PROVISIONAL_STREAM_VERSION'));
-  assert.ok(needEdge.includes("const provisional = wantsProvisional ? createProvisionalTextGate(undefined, said) : null;"));
+  const relaySource = fs.readFileSync(path.join(ROOT, 'supabase/functions/_shared/assistantMessageStream.ts'), 'utf8');
+  assert.match(relaySource, /const gate = input\.enabled \? createProvisionalTextGate\(undefined,\s*input\.said\) : null;/);
+  assert.match(needEdge, /const relay = createProvisionalTextRelay\(\{\s*enabled: wantsProvisional, said: provisionalUserEvidence\(history,effectiveUserMessage\)/);
+  assert.match(needEdge, /execute\(relay\.onText, abort\.signal, relay\.onTextComplete\)/);
   assert.match(needEdge, /emit\(\{ kind: 'text_delta', text, provisional: true \}\)/);
   assert.equal((needEdge.match(/kind: 'text_delta'/g) ?? []).length, 1, 'NEED emits text only through the provisional gate');
   // Persistence uses the guarded assistantMessage, never provisional text.
@@ -292,7 +295,8 @@ test('provider preview text is opt-in, gated, never persisted and replaced by th
   assert.doesNotMatch(workerEdge, /previewStream/);
   assert.ok(workerEdge.includes('x-uskoci-worker-preview-stream'), 'legacy preflight remains accepted while the old preview flag is ignored');
   assert.ok(workerEdge.includes("const recordFirstText=createAiFirstTextRecorder('WORKER',startedAt);"));
-  assert.ok(workerEdge.includes("const provisional=wantsProvisional ? createProvisionalTextGate() : null;"));
+  assert.match(workerEdge, /const relay=createProvisionalTextRelay\(\{\s*enabled:wantsProvisional,said:provisionalUserEvidence\(context\.messages,input\.text\)/);
+  assert.match(workerEdge, /onText:relay\.onText,onTextComplete:relay\.onTextComplete/);
   assert.ok(workerEdge.includes("send('text_delta',{text,provisional:true})"));
   const completed = workerEdge.indexOf("const turn=await measureAiPhase('WORKER_COMPLETE'");
   const verifiedText = workerEdge.indexOf("if(!wantsProvisional)send('text_delta',{text:output.assistantMessage})");

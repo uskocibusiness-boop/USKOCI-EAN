@@ -84,14 +84,15 @@ export function decodeApplicationServiceResult(raw: unknown, input: ApplicationS
   if (!review || !sameId(review.profileId, input.profileId) || review.activate || !review.canAccept
     || review.classificationState !== 'READY' || (row.handoff !== null && (!handoff || row.mode !== 'REMOTE'))) return null;
   const plans = review.classificationCandidates?.filter(plan => plan.reason === `APPLICATION_SERVICE:${input.applicationId.toLowerCase()}:${input.applicationVersion}`);
+  const categoryId=row.categoryId;
   const modes=selectedModes??[row.mode];
   const target=plans?.find(plan=>plan.mode===row.mode);
   if(!target||!plans||plans.length!==modes.length||new Set(plans.map(p=>p.mode)).size!==modes.length
-    ||plans.some(p=>p.action!=='REUSE_EXISTING'||!sameId(p.categoryId,row.categoryId)||p.service!==row.service||!modes.includes(p.mode))
+    ||plans.some(p=>p.action!=='REUSE_EXISTING'||!sameId(p.categoryId,categoryId)||p.service!==row.service||!modes.includes(p.mode))
     ||JSON.stringify(target.handoff??null)!==JSON.stringify(handoff)) return null;
   // New optional-card receipts must use the exact canonical tree label in every selected mode.
-  if(selectedModes&&plans.some(p=>p.categoryLabel!==row.service))return null;
-  const capacity=review.reviewedProviderCapacities?.find(c=>c.service===row.service&&sameId(c.categoryId,row.categoryId));
+  if(selectedModes&&plans.some(p=>p.action!=='REUSE_EXISTING'||p.categoryLabel!==row.service))return null;
+  const capacity=review.reviewedProviderCapacities?.find(c=>c.service===row.service&&sameId(c.categoryId,categoryId));
   if(selectedModes&&(!capacity||!['PRIVATE','BUSINESS'].includes(capacity.capacity)||!Number.isInteger(capacity.previousRevision)||capacity.previousRevision<0))return null;
   const declaration=capacity&&(capacity.capacity==='PRIVATE'||capacity.capacity==='BUSINESS') ? {capacity:capacity.capacity,previousRevision:capacity.previousRevision} : undefined;
   return { state: row.state as ApplicationServiceReview['state'], service: row.service, mode: row.mode,
