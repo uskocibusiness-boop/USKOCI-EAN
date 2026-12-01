@@ -95,6 +95,21 @@ async function signIn(key,email,password){
  ensure(!error&&uuid(data?.user?.id)&&typeof data?.session?.access_token==='string','QA_BENCHMARK_AUTH_FAILED');
  return {client,accountId:data.user.id,token:data.session.access_token};
 }
+// Authentication-only preflight: no interview open, no model call and no budget mutation.
+async function authPreflight(key,credentials,login=signIn){
+ const sessions=[];
+ try{
+  for(const [email,password] of credentials)sessions.push(await login(key,email,password));
+  ensure(sessions.length===2&&!same(sessions[0].accountId,sessions[1].accountId),'QA_BENCHMARK_ACCOUNTS_MUST_DIFFER');
+ }finally{
+  // Local scope revokes only these newly established sessions, not other devices.
+  const cleanup=await Promise.allSettled(sessions.map(async ({client})=>{
+   const {error}=await client.auth.signOut({scope:'local'});
+   ensure(!error,'QA_BENCHMARK_AUTH_CLEANUP_FAILED');
+  }));
+  ensure(cleanup.every(result=>result.status==='fulfilled'),'QA_BENCHMARK_AUTH_CLEANUP_FAILED');
+ }
+}
 const skillPatterns={french:/francusk|француск/i,translation:/prevod|prevođ|prevo[dj]|превод|превођ/i};
 function checkFacts(purpose,scenario,snapshot){
  if(purpose==='NEED'){
@@ -173,6 +188,21 @@ async function selfTest(){
  assert.deepEqual(distribution([{x:3},{x:null},{x:1},{x:2}],'x'),{n:3,min:1,p50:2,p90:3,p95:3,max:3});
  assert.equal(distribution(Array.from({length:20},(_,i)=>({x:i+1})),'x').p95,19);
  assert.equal(distribution([],'x').p95,null);
+ // Exercise auth-only path with fake sessions; no network and no interview transport.
+ const ids=[randomUUID(),randomUUID()],closed=[];
+ const loginFixture=async(_key,email)=>({accountId:ids[Number(email)],client:{auth:{signOut:async({scope})=>{
+  assert.equal(scope,'local');closed.push(email);return {error:null};
+ }}}});
+ await authPreflight('fixture',[['0','fixture'],['1','fixture']],loginFixture);
+ assert.deepEqual(closed,['0','1']);
+ closed.length=0;
+ await assert.rejects(authPreflight('fixture',[['0','fixture'],['0','fixture']],loginFixture),/ACCOUNTS_MUST_DIFFER/);
+ assert.equal(closed.length,2);
+ closed.length=0;
+ await assert.rejects(authPreflight('fixture',[['0','fixture'],['1','fixture']],async(key,email,password)=>{
+  if(email==='1')throw Error('fixture login failure');return loginFixture(key,email,password);
+ }),/fixture login failure/);
+ assert.deepEqual(closed,['0']);
  const valid={terminalSucceeded:true,readbackSucceeded:true,checks:[{passed:true}]};
  assert.doesNotThrow(()=>assertBenchmarkTurn(valid));
  assert.throws(()=>assertBenchmarkTurn({...valid,terminalSucceeded:false}),/UNCONFIRMED_STOP/);
@@ -215,6 +245,11 @@ async function main(){
  ensure(preview.EXPO_PUBLIC_SUPABASE_URL===DEV&&/^sb_publishable_[A-Za-z0-9_-]{16,}$/.test(key??''),'QA_BENCHMARK_WRONG_TARGET');
  const budgetSource=readFileSync(new URL('../supabase/functions/_shared/aiTestBudget.ts',import.meta.url),'utf8');
  ensure(Number(/llmReservationMicrousd:\s*(\d+)/.exec(budgetSource)?.[1])===RESERVE,'QA_BENCHMARK_RESERVATION_CHANGED');
+ if(process.argv.includes('--auth-preflight')){
+  await authPreflight(key,[[requesterEmail,requesterPassword],[workerEmail,workerPassword]]);
+  console.log('QA_BENCHMARK_AUTH_PREFLIGHT_OK: two distinct DEV accounts; no inference or conversation opened');
+  return;
+ }
  const rawCeiling=requiredQaEnv('QA_AI_BENCHMARK_MAX_MICROUSD');
  ensure(/^\d+$/.test(rawCeiling),'QA_BENCHMARK_CEILING_REQUIRED');
  const selected=plan(process.env.QA_AI_BENCHMARK_MODE??'smoke',Number(rawCeiling));
