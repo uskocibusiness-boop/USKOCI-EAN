@@ -34,6 +34,17 @@ jobs:
         id: audit
         if: "!cancelled() && steps.install.outcome == 'success'"
         run: npm audit --omit=dev --audit-level=high
+      - name: Trace audited dependency chains (read only)
+        id: audit_chains
+        if: "!cancelled() && steps.install.outcome == 'success' && steps.audit.outcome == 'failure'"
+        shell: bash
+        run: |
+          # Identify why these packages are installed before proposing upgrades.
+          # No resolver changes, no audit threshold changes, no force fixes.
+          for package in cross-spawn compression brace-expansion node-forge source-map-js zod glob minimatch; do
+            printf '\n--- %s ---\n' "$package"
+            npm explain --omit=dev "$package" || echo 'Dependency chain unavailable; inspect lockfile.'
+          done
       - name: Expo SDK dependency compatibility (no fixes)
         id: expo_compat
         if: "!cancelled() && steps.install.outcome == 'success'"
