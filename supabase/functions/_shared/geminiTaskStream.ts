@@ -264,6 +264,8 @@ export function geminiUsage(raw: unknown): GeminiUsage | null {
 
 export async function streamGeminiTask(input: {
   url: string; key: string; body: string; signal?: AbortSignal; onText: (delta: string) => void;
+  /** Closing quote of the extracted message, not provider completion or SQL confirmation. */
+  onTextComplete?: () => void;
   onUsage?: (usage: GeminiUsage) => void;
   /** Count-only diagnostics, including unknown fields; never interpreted as a measured zero. */
   onUsageDetails?: (details: GeminiUsageDetails) => void;
@@ -306,6 +308,7 @@ export async function streamGeminiTask(input: {
     const decoder = new TextDecoder('utf-8', { fatal: true });
     let buffer = '', raw = '', emitted = '', total = 0, stopped = false;
     const assistantMessage = createAssistantMessageExtractor();
+    let messageCompleted = false;
     const event = (value: string) => {
       const lines = value.split('\n').filter(line => line.startsWith('data:')).map(line => line.slice(5).trim());
       if (!lines.length) return;
@@ -337,6 +340,11 @@ export async function streamGeminiTask(input: {
           emitted += delta;
           if (controller.signal.aborted) throw new Error('AI_STREAM_STOPPED');
           input.onText(delta);
+        }
+        if (!messageCompleted && assistantMessage.complete()) {
+          messageCompleted = true;
+          if (controller.signal.aborted) throw new Error('AI_STREAM_STOPPED');
+          input.onTextComplete?.();
         }
       }
     };

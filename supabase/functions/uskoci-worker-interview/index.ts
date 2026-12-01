@@ -6,7 +6,7 @@ import { aiProviderRuntimeEnabled, taxonomyIntakeEnabled } from '../_shared/taxo
 import { AI_CREDITS_UNAVAILABLE, AI_DIAGNOSTICS_HEADER, AI_DIAGNOSTICS_VERSION } from '../../../src/contracts/aiAvailability.ts';
 import { decodeWorkerAreas } from '../../../src/contracts/workerAreas.ts';
 import { AI_PROVISIONAL_STREAM_HEADER, AI_PROVISIONAL_STREAM_VERSION } from '../../../src/contracts/aiProvisionalStream.ts';
-import { createProvisionalTextGate } from '../_shared/assistantMessageStream.ts';
+import { createProvisionalTextRelay, provisionalUserEvidence } from '../_shared/assistantMessageStream.ts';
 // Immediate/current availability is not a Worker profile field. Legacy storage is read-only.
 // Distinct owned WORKER_PROFILE_V1 proposals. No task facts or canonical writes.
 import { interviewVoiceInstruction } from '../_shared/interviewVoiceInstruction.mjs';
@@ -517,15 +517,13 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
         // First-text latency is measured internally. Only opted-in clients receive
         // provisional deltas; they are never persisted and the final replaces them.
         const recordFirstText=createAiFirstTextRecorder('WORKER',startedAt);
-        const provisional=wantsProvisional ? createProvisionalTextGate() : null;
-        const onProviderText=(delta:string)=>{
-          recordFirstText(delta);
-          if(!provisional||abort.signal.aborted)return;
-          const text=provisional.push(delta);
-          if(text)send('text_delta',{text,provisional:true});
-        };
+        const relay=createProvisionalTextRelay({
+          enabled:wantsProvisional,said:provisionalUserEvidence(context.messages,input.text),
+          current:()=>!abort.signal.aborted,recordFirstText,
+          emit:text=>send('text_delta',{text,provisional:true}),
+        });
         const raw=await measureAiPhase('PROVIDER', () => streamGeminiTask({url:`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
-          key,body,signal:research!.signal,onText:onProviderText,
+          key,body,signal:research!.signal,onText:relay.onText,onTextComplete:relay.onTextComplete,
           onUsage:value=>{usage.value=value;},
           onUsageDetails:details=>recordGeminiUsage('WORKER',model,'SSE',details),timeoutMs:30000}));
         const {output: preparedOutput,serviceModeChangesJson,providerCapacityChangesJson,taxonomyDecisions,intentDecision,intentAllowsChanges,serviceChangesValid,finishRequested} = analyzeOutput(raw);
@@ -685,6 +683,6 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
       return work;
     }, cancel(){stop();req.signal.removeEventListener('abort',stop);}
   });
-  return new Response(stream,{headers:{...cors,'Content-Type':'text/event-stream; charset=utf-8','X-Accel-Buffering':'no'}});
+  return new Response(stream,{headers:{...cors,'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-store','X-Accel-Buffering':'no'}});
 }
 Deno.serve(handleWorkerInterview);

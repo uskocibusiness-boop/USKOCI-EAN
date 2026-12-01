@@ -6,7 +6,7 @@ import { aiProviderRuntimeEnabled, taxonomyIntakeEnabled } from '../_shared/taxo
 // New taxonomy operations have a single explicit server-side rollout owner.
 import { AI_CREDITS_UNAVAILABLE, AI_DIAGNOSTICS_HEADER, AI_DIAGNOSTICS_VERSION, AI_AVAILABILITY_HEADER } from '../../../src/contracts/aiAvailability.ts';
 import { AI_PROVISIONAL_STREAM_HEADER, AI_PROVISIONAL_STREAM_VERSION } from '../../../src/contracts/aiProvisionalStream.ts';
-import { createProvisionalTextGate } from '../_shared/assistantMessageStream.ts';
+import { createProvisionalTextRelay, provisionalUserEvidence } from '../_shared/assistantMessageStream.ts';
 // USKOCI server-side AI intake boundary.
 // Provider secrets live only in Supabase Edge Function environment. Never expose
 // GEMINI_API_KEY / SUPABASE_SERVICE_ROLE_KEY to Expo, source or logs.
@@ -889,6 +889,7 @@ async function callGemini(
   singlePass?: { catalog: any; onDecisions: (decisions: any[]) => void },
   prepared?: { current: PreparedInput | null; admit: (request: Record<string, unknown>) => Promise<PreparedInput> },
   mixedExecution = false,
+  onTextComplete?: () => void,
 ) {
   const parseOutput = async (value: any) => {
     const intentDecision = takeConversationIntent(value, text);
@@ -1027,7 +1028,7 @@ payloadBody = JSON.stringify({
   if (onText) {
     const raw = await measureAiPhase('PROVIDER', () => streamGeminiTask({
       url: `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
-      key, body: payloadBody, signal, onText: onText ?? (() => {}), onUsage,
+      key, body: payloadBody, signal, onText: onText ?? (() => {}), onTextComplete, onUsage,
       onUsageDetails: details => recordGeminiUsage('NEED', model, 'SSE', details), timeoutMs: 30000,
     }));
     return parseOutput(JSON.parse(raw));
@@ -1819,7 +1820,7 @@ Deno.serve(async (req: Request) => {
     const geminiKey = Deno.env.get('GEMINI_API_KEY') ?? '', geminiModel = Deno.env.get('GEMINI_MODEL') ?? '';
     const provider = Deno.env.get('AI_PROVIDER') ?? '';
     const timeContext = preparedRecovery?.snapshot.input.runtime.timeContext ?? serverTimeContext(new Date());
-    const execute = async (onText?: (delta: string) => void, clientSignal: AbortSignal = req.signal) => {
+    const execute = async (onText?: (delta: string) => void, clientSignal: AbortSignal = req.signal, onTextComplete?: () => void) => {
     // Before dispatch, a disconnected phone cancels the turn. Once dispatch is
     // durably persisted, the paid provider answer, guards and exact SQL
     // completion finish in the background (bounded by the research deadline,
@@ -1928,7 +1929,7 @@ Deno.serve(async (req: Request) => {
         (usage) => { reportedUsage = usage; }, locationContext, imageBase64, imageMime, pendingClarificationHint,
         maxProposals,
         needsTree ? {catalog:fullCatalog,onDecisions:(decisions) => { taxonomyDecisions=decisions; }} : undefined,
-        preparedPath ? {current:preparedRecovery,admit:admitPrepared} : undefined,mixedExecution);
+        preparedPath ? {current:preparedRecovery,admit:admitPrepared} : undefined,mixedExecution,onTextComplete);
       if (locationContext) {
         // A validated answer to the shown question (e.g. 'to je to') stays a map
         // confirmation. Explicit task publication can never take that route.
@@ -2124,27 +2125,13 @@ Deno.serve(async (req: Request) => {
         // Provisional text is display-only: never persisted, suppressed for
         // money/address/completion claims, and always replaced by `final`.
         const recordFirstText = createAiFirstTextRecorder('NEED');
-        // What the person said in this conversation: numbers they wrote themselves may flow (owner, 27.11.2026).
-        const said = [...history.filter((row: any) => row?.role !== 'ASSISTANT').map((row: any) => String(row.body ?? '')), effectiveUserMessage].join('\n');
-        const provisional = wantsProvisional ? createProvisionalTextGate(undefined, said) : null;
-        // Owner, 23.11.2026: the last word of a reply waited for the whole save. When the provider pauses for a moment
-        // after it (it is then writing the facts), that word is released by the same gate rules.
-        let tailTimer: ReturnType<typeof setTimeout> | undefined;
-        // The one place provisional text leaves the server: only what the gate released.
-        const emitGated = (text: string) => { if (text) emit({ kind: 'text_delta', text, provisional: true }); };
-        const onProviderText = (delta: string) => {
-          recordFirstText(delta);
-          if (!provisional || closed || abort.signal.aborted) return;
-          emitGated(provisional.push(delta));
-          if (tailTimer !== undefined) clearTimeout(tailTimer);
-          tailTimer = setTimeout(() => {
-            if (closed || abort.signal.aborted) return;
-            const tail = provisional.flush();
-            emitGated(tail);
-          }, 250);
-        };
+        const relay = createProvisionalTextRelay({
+          enabled: wantsProvisional, said: provisionalUserEvidence(history,effectiveUserMessage),
+          current: () => !closed && !abort.signal.aborted, recordFirstText,
+          emit: text => emit({ kind: 'text_delta', text, provisional: true }),
+        });
         try {
-          const work = execute(onProviderText, abort.signal);
+          const work = execute(relay.onText, abort.signal, relay.onTextComplete);
           void runInBackground(work);
           const result = await work;
           const data = await result.json();
@@ -2155,7 +2142,6 @@ Deno.serve(async (req: Request) => {
           await retireAttempt();
           emit({ kind: 'safe_error', code: 'AI_TURN_NOT_CONFIRMED' });
         } finally {
-          if (tailTimer !== undefined) clearTimeout(tailTimer);
           if (!closed) { closed = true; controller.close(); }
           abort.abort(); req.signal.removeEventListener('abort', abortFromRequest); release();
         }

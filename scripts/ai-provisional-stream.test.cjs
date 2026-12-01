@@ -128,12 +128,14 @@ test('Gemini SSE adapter emits incremental assistant deltas that equal the final
     ...(index === pieces.length - 1 ? { usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5, totalTokenCount: 15 } } : {}) }) + '\n\n').join('');
   const fetchMock = async () => new Response(events, { headers: { 'content-type': 'text/event-stream' } });
   const { streamGeminiTask } = sourceLoader({}, { fetch: fetchMock })('supabase/functions/_shared/geminiTaskStream.ts');
-  const deltas = [];
+  const deltas = []; let completionCount = 0, atCompletion = '';
   const raw = await streamGeminiTask({ url: 'https://generativelanguage.googleapis.com/x', key: 'k',
-    body: JSON.stringify({ contents: [], generationConfig: {} }), onText: delta => deltas.push(delta) });
+    body: JSON.stringify({ contents: [], generationConfig: {} }), onText: delta => deltas.push(delta),
+    onTextComplete: () => { completionCount++; atCompletion = deltas.join(''); } });
   assert.equal(raw, body);
   assert.ok(deltas.length > 5, 'text arrives incrementally, not once at the end');
   assert.equal(deltas.join(''), message);
+  assert.equal(completionCount, 1); assert.equal(atCompletion, message);
 });
 
 // ---- client decoder -------------------------------------------------------
@@ -454,7 +456,7 @@ test('NEED actual Edge: an unclassified but clear service receives technical sta
   } finally { h.restore(); }
 });
 
-test('a pause after the last word releases it (owner, 23.11.2026); a closed gate or a digit tail stays held', () => {
+test('a completed assistant string releases its safe last word; a closed gate or a digit tail stays held', () => {
   const plain = helper.createProvisionalTextGate();
   assert.equal(plain.push('Da li to treba da donese majstor?'), 'Da li to treba da donese ');
   assert.equal(plain.flush(), 'majstor?');
@@ -466,7 +468,9 @@ test('a pause after the last word releases it (owner, 23.11.2026); a closed gate
   price.push('Budžet je 5000 dinara ukupno');
   assert.equal(price.closed(), true); assert.equal(price.flush(), '', 'money never leaks through the pause');
   const src = fs.readFileSync(path.join(__dirname, '..', 'supabase/functions/uskoci-ai-interview/index.ts'), 'utf8');
-  assert.ok(src.includes('const tail = provisional.flush();') && src.includes('if (tailTimer !== undefined) clearTimeout(tailTimer);'));
+  const worker = fs.readFileSync(path.join(__dirname, '..', 'supabase/functions/uskoci-worker-interview/index.ts'), 'utf8');
+  assert.ok(src.includes('execute(relay.onText, abort.signal, relay.onTextComplete)') && !src.includes('tailTimer'));
+  assert.ok(worker.includes('onTextComplete:relay.onTextComplete'));
 });
 
 
@@ -540,4 +544,26 @@ test('known numeric facts stream across arbitrary provider splits, without revea
       assert.equal(gate.closed(), true);
     }
   }
+});
+
+test('both interview relays release only on actual message close, never on a pause, and never after disconnect', () => {
+  const out=[], recorded=[]; let current=true;
+  const relay=helper.createProvisionalTextRelay({enabled:true,said:'',current:()=>current,recordFirstText:t=>recorded.push(t),emit:t=>out.push(t)});
+  relay.onText('Kada Vam odgovara?');
+  assert.equal(out.join(''),'Kada Vam ');
+  relay.onTextComplete(); relay.onTextComplete();
+  assert.equal(out.join(''),'Kada Vam odgovara?');
+  assert.deepEqual(recorded,['Kada Vam odgovara?']);
+  const partial=[], unsafe=helper.createProvisionalTextRelay({enabled:true,said:'',current:()=>true,recordFirstText:()=>{},emit:t=>partial.push(t)});
+  unsafe.onText('Zadatak je objav'); unsafe.onText('ljen.');
+  unsafe.onTextComplete();
+  assert.doesNotMatch(partial.join(''),/objav/);
+  const disconnected=helper.createProvisionalTextRelay({enabled:true,said:'',current:()=>current,recordFirstText:()=>{},emit:()=>assert.fail('disconnected delivery')});
+  current=false; disconnected.onText('Bez isporuke.'); disconnected.onTextComplete();
+});
+test('provisional evidence only includes actual user text visible in the provider history window',()=>{
+  const history=[{role:'USER',body:'9999'},...Array.from({length:28},()=>({role:'USER',body:'Dobro'})),{role:'ASSISTANT',body:'5000 RSD'},{role:'SYSTEM',body:'8000 RSD'},{role:'USER',body:'x'.repeat(4000)+'7777'}];
+  const said=helper.provisionalUserEvidence(history,'Mogu u 12 sati.');
+  assert.doesNotMatch(said,/9999|5000|8000|7777/);
+  assert.match(said,/12 sati/);
 });

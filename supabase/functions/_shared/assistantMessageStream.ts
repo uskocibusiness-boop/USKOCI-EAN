@@ -187,8 +187,8 @@ export function createProvisionalTextGate(maxChars = ASSISTANT_MESSAGE_MAX_CHARS
       const out = all.slice(emitted, end); emitted = end;
       return out;
     },
-    /** The provider paused after the last word (usually the end of the message, while it writes the facts): release
-     * that last word too, unless the gate is closed or the tail holds a digit that still waits for its context. */
+    /** Call only when the extractor has reached the closing assistantMessage quote.
+     * A pause in transport alone cannot prove a word, number or claim is complete. */
     flush(): string {
       if (closed || emitted >= all.length) return '';
       const tail = all.slice(emitted);
@@ -197,5 +197,36 @@ export function createProvisionalTextGate(maxChars = ASSISTANT_MESSAGE_MAX_CHARS
       return tail;
     },
     closed: () => closed,
+  };
+}
+
+/** Owned user evidence only, bounded to what the provider can actually see.
+ * Never let assistant guesses or system/catalog text authorize a numeric preview. */
+export function provisionalUserEvidence(history: readonly {role?: unknown; body?: unknown}[], current: string): string {
+  return [...history.slice(-30).filter(row=>row?.role==='USER' && typeof row.body==='string')
+    .map(row=>(row.body as string).slice(0,4000)),current].join('\n');
+}
+
+/** Identical delivery policy for both interviews. A disconnect stops preview,
+ * not the already-dispatched paid turn. A completed assistant string can release
+ * its safe final word immediately while the provider is still emitting facts. */
+export function createProvisionalTextRelay(input: {
+  enabled: boolean; said: string; current: () => boolean;
+  recordFirstText: (delta: string) => void; emit: (text: string) => void;
+}) {
+  const gate = input.enabled ? createProvisionalTextGate(undefined,input.said) : null;
+  let completed = false;
+  const emit = (text: string) => { if (text && input.current()) input.emit(text); };
+  return {
+    onText(delta: string) {
+      input.recordFirstText(delta);
+      if (!gate || completed || !input.current()) return;
+      emit(gate.push(delta));
+    },
+    onTextComplete() {
+      if (completed) return;
+      completed = true;
+      if (gate && input.current()) emit(gate.flush());
+    },
   };
 }
