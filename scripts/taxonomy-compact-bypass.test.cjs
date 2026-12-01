@@ -351,3 +351,21 @@ test('conditional SQL candidate detects content changes without modifying the ad
     await assert.rejects(read(version.contentStamp),/TAXONOMY_CONDITIONAL_SNAPSHOT_DENIED/);
   } finally { await db.close(); }
 });
+
+test('NEED exact identity reuse distinguishes ordinary facts from actual scope changes', async () => {
+  const { needClassificationReminder } = await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
+  const { indexFullCatalog } = await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
+  const node = { categoryId:'00000000-0000-4000-8000-000000000001', label:'Krečenje', parentId:null,
+    isLeaf:true, aliases:[], modes:['ON_SITE','REMOTE'] };
+  const catalog = indexFullCatalog(1,'a'.repeat(32),[node],true);
+  for (const mode of ['ON_SITE','REMOTE','BOTH']) {
+    const prompt = needClassificationReminder('Krečenje',mode,catalog);
+    assert.match(prompt,/taxonomyDecisions=\[\]/);
+    assert.match(prompt,/Sama promena cene, termina, mesta ili broja ljudi nije nova klasifikacija/);
+    assert.match(prompt,/stvarnu promenu posla, obima, načina ili predaje/);
+    assert.doesNotMatch(needClassificationReminder('Krečenje',mode,catalog,false),/taxonomyDecisions=\[\]/);
+  }
+  assert.equal(needClassificationReminder('Krečenje','UNKNOWN',catalog),'');
+  const ambiguous = indexFullCatalog(1,'a'.repeat(32),[node,{...node,categoryId:'00000000-0000-4000-8000-000000000002'}],true);
+  assert.doesNotMatch(needClassificationReminder('Krečenje','ON_SITE',ambiguous),/taxonomyDecisions=\[\]/);
+});
