@@ -55,13 +55,14 @@ export function recordGeminiUsage(purpose, model, source, details) {
 }
 
 /** Records time to the first non-empty assistant text without logging or forwarding the text itself. */
-export function createAiFirstTextRecorder(purpose, startedAtMs = Date.now()) {
+export function createAiFirstTextRecorder(purpose, startedAtMs = Date.now(), phase = 'PROVIDER_TEXT') {
+  const event = phase === 'STREAM_DELIVERY' ? 'AI_FIRST_STREAM_DELIVERY_MS' : 'AI_FIRST_TEXT_MS';
   const start = Number.isFinite(startedAtMs) ? startedAtMs : Date.now();
   let recorded = false;
   return (delta) => {
     if (recorded || typeof delta !== 'string' || !delta.trim()) return;
     recorded = true;
-    try { console.info('AI_FIRST_TEXT_MS', purpose, Math.max(0, Math.round(Date.now() - start))); }
+    try { console.info(event, usagePurposes.has(purpose) ? purpose : 'UNKNOWN', Math.max(0, Math.round(Date.now() - start))); }
     catch { /* Telemetry must never affect the AI turn. */ }
   };
 }
