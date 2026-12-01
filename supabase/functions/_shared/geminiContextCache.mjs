@@ -43,7 +43,13 @@ async function findExistingCache(fetcher, apiKey, displayName, model, signal) {
     });
     if (!response.ok) throw new Error('GEMINI_CONTEXT_CACHE_LIST_FAILED');
     const payload = await response.json().catch(() => null);
-    const items = Array.isArray(payload?.cachedContents) ? payload.cachedContents : [];
+    // An omitted array is a valid empty page, but malformed or incomplete
+    // listings cannot establish that creating a new paid cache is necessary.
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)
+      || (Object.hasOwn(payload, 'cachedContents') && !Array.isArray(payload.cachedContents))
+      || (Object.hasOwn(payload, 'nextPageToken') && typeof payload.nextPageToken !== 'string')
+      || Object.hasOwn(payload, 'error')) throw new Error('GEMINI_CONTEXT_CACHE_LIST_INVALID');
+    const items = payload.cachedContents ?? [];
     const now = Date.now();
     const modelResource = 'models/' + model;
     const match = items.find(item => item?.displayName === displayName
@@ -57,9 +63,10 @@ async function findExistingCache(fetcher, apiKey, displayName, model, signal) {
       cachedTokens: Number.isSafeInteger(match.usageMetadata?.totalTokenCount) ? match.usageMetadata.totalTokenCount : null,
     };
     pageToken = typeof payload?.nextPageToken === 'string' ? payload.nextPageToken : '';
-    if (!pageToken) break;
+    if (!pageToken) return null;
   }
-  return null;
+  // Reaching the page cap is not proof of absence; inline fallback is safer.
+  throw new Error('GEMINI_CONTEXT_CACHE_LIST_INCOMPLETE');
 }
 
 /**
