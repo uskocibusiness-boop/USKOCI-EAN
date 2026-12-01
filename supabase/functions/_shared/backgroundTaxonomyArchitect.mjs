@@ -386,7 +386,7 @@ export function invalidateCatalogCache() {
   catalogLoadingFlight = null;
 }
 
-export async function loadFullCatalogTree(rpc, signal) {
+export async function loadFullCatalogTree(rpc, signal, { conditionalSnapshot = false } = {}) {
   const assertActive = () => {
     if (signal?.aborted) throw new Error('FULL_CATALOG_ABORTED');
   };
@@ -395,22 +395,25 @@ export async function loadFullCatalogTree(rpc, signal) {
   for (let attempt = 0; attempt < 2; attempt++) {
     assertActive();
     const now = Date.now();
-    if (memoryCachedCatalog && (now - memoryCachedCatalog.cachedAt < CATALOG_RAM_CACHE_TTL_MS)) {
+    if (!conditionalSnapshot && memoryCachedCatalog && (now - memoryCachedCatalog.cachedAt < CATALOG_RAM_CACHE_TTL_MS)) {
       return memoryCachedCatalog.catalog;
     }
     const generation = catalogGeneration;
     let flight = catalogLoadingFlight;
     if (!flight) {
-      flight = { generation, signal, promise: null };
+      flight = { generation, signal, conditionalSnapshot, promise: null };
+      const previous = memoryCachedCatalog;
       const ownFlight = flight;
       flight.promise = (async () => {
         try {
-          const indexed = await fetchFullCatalogTreeFromDb(rpc, signal);
+          const result = conditionalSnapshot
+            ? await fetchConditionalCatalogTree(rpc, signal, previous)
+            : { catalog: await fetchFullCatalogTreeFromDb(rpc, signal), contentStamp: null };
           assertActive();
-          if (indexed?.verifiedComplete && generation === catalogGeneration) {
-            memoryCachedCatalog = { catalog: indexed, cachedAt: Date.now() };
+          if (result.catalog?.verifiedComplete && generation === catalogGeneration) {
+            memoryCachedCatalog = { ...result, cachedAt: Date.now() };
           }
-          return indexed;
+          return result.catalog;
         } finally {
           if (catalogLoadingFlight === ownFlight) catalogLoadingFlight = null;
         }
@@ -420,13 +423,58 @@ export async function loadFullCatalogTree(rpc, signal) {
     try {
       const indexed = await flight.promise;
       assertActive();
-      if (generation === catalogGeneration) return indexed;
+      if (generation === catalogGeneration && (!conditionalSnapshot || flight.conditionalSnapshot)) return indexed;
     } catch (error) {
       assertActive();
       if (generation === catalogGeneration && !(flight.signal?.aborted && flight.signal !== signal)) throw error;
     }
   }
   throw new Error('FULL_CATALOG_RELOAD_REQUIRED');
+}
+
+function decodeFullCatalogSnapshot(snap) {
+  if (!snap || !Number.isSafeInteger(snap.catalogVersion) || snap.catalogVersion < 1
+      || typeof snap.catalogFingerprint !== 'string' || !snap.catalogFingerprint
+      || !Array.isArray(snap.categories) || !Number.isSafeInteger(snap.count)
+      || snap.count !== snap.categories.length) throw new Error('FULL_CATALOG_SNAPSHOT_INVALID');
+  const ids = new Set();
+  for (const item of snap.categories) {
+    if (!item || typeof item.categoryId !== 'string' || !item.categoryId || ids.has(item.categoryId)) {
+      throw new Error('FULL_CATALOG_SNAPSHOT_INVALID');
+    }
+    ids.add(item.categoryId);
+  }
+  return verifiedCatalogFromNodes(snap.catalogVersion, snap.catalogFingerprint, snap.categories);
+}
+
+// With the paired server contract enabled, each new non-recovery turn checks
+// the complete content identity; unchanged replies carry no categories at all.
+// Never treat admission metadata or a failed check as freshness evidence.
+async function fetchConditionalCatalogTree(rpc, signal, previous) {
+  const known = previous?.catalog?.verifiedComplete && /^[a-f0-9]{64}$/.test(previous.contentStamp ?? '')
+    ? previous.contentStamp : null;
+  try {
+    const res = await rpc('rpc_taxonomy_fetch_snapshot_if_changed_v1',
+      { p_known_content_stamp: known }, signal, 2500);
+    if (signal?.aborted) throw new Error('FULL_CATALOG_ABORTED');
+    const value = res?.ok ? res.data : res;
+    if (value?.schemaVersion !== 'TAXONOMY_CATALOG_CONDITIONAL_SNAPSHOT_V1'
+        || typeof value.contentStamp !== 'string' || !/^[a-f0-9]{64}$/.test(value.contentStamp)
+        || typeof value.notModified !== 'boolean') throw new Error('FULL_CATALOG_CONDITIONAL_INVALID');
+    if (value.notModified) {
+      if (!known || value.contentStamp !== known || value.snapshot !== null) {
+        throw new Error('FULL_CATALOG_CONDITIONAL_INVALID');
+      }
+      return { catalog: previous.catalog, contentStamp: known };
+    }
+    if (value.contentStamp === known) throw new Error('FULL_CATALOG_CONDITIONAL_INVALID');
+    return { catalog: decodeFullCatalogSnapshot(value.snapshot), contentStamp: value.contentStamp };
+  } catch {
+    if (signal?.aborted) throw new Error('FULL_CATALOG_ABORTED');
+    // A mismatched deployment or transient failure may use a freshly verified
+    // legacy snapshot. It may not reuse the previous, unverified cache.
+    return { catalog: await fetchFullCatalogTreeFromDb(rpc, signal), contentStamp: null };
+  }
 }
 
 async function fetchFullCatalogTreeFromDb(rpc, signal) {
@@ -439,24 +487,7 @@ async function fetchFullCatalogTreeFromDb(rpc, signal) {
   try {
     const snapRes = await rpc('rpc_taxonomy_fetch_snapshot_v1', { p_generation: 1 }, signal, 2500);
     assertActive();
-    const snap = snapRes?.ok ? snapRes.data : snapRes;
-    if (snap && Number.isSafeInteger(snap.catalogVersion) && snap.catalogVersion > 0
-        && typeof snap.catalogFingerprint === 'string' && snap.catalogFingerprint.length > 0
-        && Array.isArray(snap.categories) && Number.isSafeInteger(snap.count)
-        && snap.count === snap.categories.length) {
-      const ids = new Set();
-      for (const item of snap.categories) {
-        if (!item || typeof item.categoryId !== 'string' || !item.categoryId
-            || ids.has(item.categoryId)) throw new Error('FULL_CATALOG_SNAPSHOT_INVALID');
-        ids.add(item.categoryId);
-      }
-      // Use the fresh authoritative complete response even if metadata has not
-      // changed; the admission fingerprint does not cover every display label.
-      // Count alone cannot certify parent closure. Refuse malformed trees
-      // before returning the index used by either model path.
-      assertActive();
-      return verifiedCatalogFromNodes(snap.catalogVersion, snap.catalogFingerprint, snap.categories);
-    }
+    return decodeFullCatalogSnapshot(snapRes?.ok ? snapRes.data : snapRes);
   } catch {
     // Caller cancellation is not permission to start another catalog read.
     assertActive();
