@@ -7309,3 +7309,8 @@ Ovi ciljevi su istorijski predlozi iz povucenog UX materijala, a ne samostalno o
 
 ### 2026-12-01 — Executable database regression fixtures for scope and privacy
 - Added isolated PGlite tests extracting the actual staged helper and owner RPC bodies. Cases: current/first agreement mismatch, stale execution version, legacy physical/remote, caller mismatch, foreign need, closed account, missing authentication, old snapshot versus current, null legacy, and ACLs. No hosted writes. Tests are in npm test but have not yet been executed in this connector-only session; next full CI must include this commit.
+
+
+### 2026-12-01 — Named review transport and closure guard qualification
+- Verified live closure_assert_open(uuid,uuid DEFAULT NULL) is VOLATILE and takes shared transaction locks. Scoped read RPC now declares VOLATILE (read-only data operation, lock for closure serialization), fixture matches live signature/default. Owner command, old interval and stale capacity reads forward existing owned abort signal to SDK; retain mock compatibility. No new network calls.
+- Reviewed the four historical Madge cycles: each contains an explicit import type edge, hence not by itself a runtime circular dependency; no blind structural rewrite. Read actual previous quality run 46484944358: 11 npm findings (six high), SDK patch mismatches, AsyncStorage major mismatch and npm force recommendation to downgrade Expo to 52. Do not apply force or hand-edit registry lock metadata without installed checkout. Those issues remain open pending qualified dependency resolution; historical tests and Deno typecheck passed only for their SHA.

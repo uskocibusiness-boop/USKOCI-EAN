@@ -1706,7 +1706,8 @@ approximateCity', CASE WHEN ae.mode='REMOTE' OR av.terms->>'executionScope'='REM
 END $agreement_scope_read$;
 -- Read only the caller's own current response and its immutable snapshot in one statement.
 CREATE FUNCTION public.rpc_read_own_application_command_state_v1(p_response_id uuid,p_need_id uuid)
-RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='pg_catalog'
+-- The closure guard takes a shared transaction lock; keep a fresh read snapshot after it.
+RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path='pg_catalog'
 AS $own_command$
 DECLARE u uuid:=auth.uid(); result jsonb;
 BEGIN

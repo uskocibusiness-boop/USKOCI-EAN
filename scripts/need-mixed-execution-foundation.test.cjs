@@ -443,7 +443,7 @@ test('scoped command readback exposes only caller-owned current snapshot, includ
  try {
   await db.exec(`CREATE SCHEMA private; CREATE SCHEMA auth; CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
    CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT NULLIF(current_setting('fixture.uid',true),'')::uuid $$;
-   CREATE FUNCTION private.closure_assert_open(uuid) RETURNS void LANGUAGE plpgsql STABLE AS $$ BEGIN IF current_setting('fixture.closure',true)='closed' THEN RAISE EXCEPTION 'CLOSURE_BLOCKED'; END IF; END $$;
+   CREATE FUNCTION private.closure_assert_open(a uuid,b uuid DEFAULT NULL) RETURNS void LANGUAGE plpgsql VOLATILE AS $ BEGIN IF a IS NULL OR current_setting('fixture.closure',true)='closed' THEN RAISE EXCEPTION 'CLOSURE_BLOCKED'; END IF; END $$;
    CREATE TABLE public.marketplace_responses(id uuid PRIMARY KEY,need_id uuid,worker_account_id uuid,current_version integer,submitted_against_need_revision integer,
     status text,price_rsd integer,price_basis text,covered_slots integer,scope_note text,proposed_start_at timestamptz,proposed_end_at timestamptz);
    CREATE TABLE private.response_application_snapshots(response_id uuid,response_version integer,execution_scope text,PRIMARY KEY(response_id,response_version));

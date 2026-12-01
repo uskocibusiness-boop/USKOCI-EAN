@@ -113,3 +113,9 @@ test('owned application list and exact location preserve the accepted alternativ
  assert.ok(face.includes("row.nacinIzvrsenja==='REMOTE'?'Na daljinu':'Na lokaciji'"));
  assert.ok(card.includes('model.term, model.executionLabel'));
 });
+
+
+test('named application review reads forward the owned abort signal',()=>{
+ const client=read('src/data/myApplicationsClientService.ts');
+ assert.equal(client.split("typeof request.abortSignal === 'function' ? request.abortSignal(signal) : request").length,4);
+});
