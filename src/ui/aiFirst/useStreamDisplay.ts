@@ -84,6 +84,12 @@ export function stableStreamPrefix(raw: string): string {
   const boundaries = /[ \t\r\n]+(?=[!-~ČĆŠĐŽčćšđžА-Яа-яЂЈЉЊЋЏђјљњћџ])/g;
   let end = 0, match: RegExpExecArray | null;
   while ((match = boundaries.exec(valid))) end = match.index + match[0].length;
+  // A space terminates the preceding ordinary word even before the next
+  // grapheme arrives. Keep the space itself pending unless its right boundary
+  // is known; a combining mark may attach to it. Scan all such breaks so a
+  // subsequent emoji or combining mark cannot retract an already shown word.
+  const wordEnds = /[!-~ČĆŠĐŽčćšđžА-Яа-яЂЈЉЊЋЏђјљњћџ](?=[ \t\r\n])/g;
+  while ((match = wordEnds.exec(valid))) end = Math.max(end, match.index + 1);
   return valid.slice(0, end);
 }
 
