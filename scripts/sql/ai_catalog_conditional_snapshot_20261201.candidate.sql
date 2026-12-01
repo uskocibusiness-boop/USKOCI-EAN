@@ -50,7 +50,7 @@ BEGIN
   END IF;
   RETURN jsonb_build_object('schemaVersion','TAXONOMY_CATALOG_CONDITIONAL_SNAPSHOT_V1',
     'contentStamp',v_stamp,'notModified',false,'snapshot',v_snapshot);
-END
+END;
 $function$;
 REVOKE ALL ON FUNCTION public.rpc_taxonomy_fetch_snapshot_if_changed_v1(text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.rpc_taxonomy_fetch_snapshot_if_changed_v1(text) TO service_role;
