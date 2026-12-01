@@ -278,7 +278,7 @@ export function useStreamDisplay(input: Input): StreamDisplay {
   useLayoutEffect(() => { memory.current = settled; });
   const quietOwner = next.owner;
   const waitForTail = !next.committedId && !next.ended && !!raw
-    && raw === next.received && quietStreamText(raw) !== next.target;
+    && raw === next.received && raw !== next.target && PLAIN_LAST.test(raw);
   useEffect(() => {
     if (!waitForTail) return;
     const timer = setTimeout(() => {
