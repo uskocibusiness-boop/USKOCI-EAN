@@ -169,3 +169,54 @@ test('NEED and WORKER shared caches remain opt-in until the R06 SQL contract is 
   assert.match(need, /USKOCI_GEMINI_CONTEXT_CACHE_ENABLED/);
   assert.match(worker, /USKOCI_GEMINI_CONTEXT_CACHE_ENABLED/);
 });
+
+
+test('failed cache lookup does not create a cache and cooldown avoids repeated provider calls', async () => {
+  const { getOrCreateGeminiContextCache, clearActiveGeminiCacheHandles } = await loadCache();
+  clearActiveGeminiCacheHandles();
+  let reads = 0, creates = 0;
+  const fetcher = async (_, init) => {
+    if (init.method === 'GET') { reads++; return response({}, 503); }
+    creates++;
+    throw new Error('must not create after a failed lookup');
+  };
+  assert.equal(await getOrCreateGeminiContextCache(options(fetcher)), null);
+  assert.equal(await getOrCreateGeminiContextCache(options(fetcher)), null);
+  assert.equal(reads, 1);
+  assert.equal(creates, 0);
+  assert.equal(await getOrCreateGeminiContextCache(options(fetcher, { catalogVersion: 18 })), null);
+  assert.equal(reads, 2);
+});
+
+test('optional provider cache has a bounded wait and late lookup cannot trigger creation', async () => {
+  const { getOrCreateGeminiContextCache, clearActiveGeminiCacheHandles } = await loadCache();
+  clearActiveGeminiCacheHandles();
+  let release, creates = 0, providerSignal;
+  const fetcher = async (_, init) => {
+    providerSignal = init.signal;
+    if (init.method === 'GET') return new Promise(resolve => { release = resolve; });
+    creates++;
+    throw new Error('must not create after the deadline');
+  };
+  const started = Date.now();
+  assert.equal(await getOrCreateGeminiContextCache(options(fetcher)), null);
+  assert.ok(Date.now() - started < 2500);
+  assert.equal(providerSignal.aborted, true);
+  release(response({ cachedContents: [] }));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(creates, 0);
+  assert.equal(await getOrCreateGeminiContextCache(options(fetcher)), null);
+});
+
+test('cancelled caller does not receive a cache handle or trigger new cache traffic', async () => {
+  const { getOrCreateGeminiContextCache, clearActiveGeminiCacheHandles } = await loadCache();
+  clearActiveGeminiCacheHandles();
+  const controller = new AbortController();
+  controller.abort();
+  let calls = 0;
+  await assert.rejects(getOrCreateGeminiContextCache(options(async () => {
+    calls++;
+    throw new Error('unexpected fetch');
+  }, { signal: controller.signal })), /GEMINI_CONTEXT_CACHE_ABORTED/);
+  assert.equal(calls, 0);
+});
