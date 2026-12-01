@@ -8,19 +8,33 @@ ALTER TABLE private.response_application_snapshots ADD CONSTRAINT response_execu
  CHECK(execution_scope IS NULL OR execution_scope IN ('ON_SITE','REMOTE'));
 COMMENT ON COLUMN private.response_application_snapshots.execution_scope IS
  'Explicit reviewed execution alternative on this immutable response version. NULL preserves old single-mode receipts.';
-CREATE FUNCTION private.assert_application_execution_scope_v1(p_mode text,p_mixed boolean,p_scope text,p_match jsonb)
-RETURNS void LANGUAGE plpgsql IMMUTABLE SET search_path='pg_catalog'
+-- Manual application uses the reviewed task alternatives, not proactive matching.
+-- Existing hard admission is supplied by the caller; no profile service/area is
+-- added or inferred. Actual remote handoff compatibility is still required.
+CREATE FUNCTION private.application_execution_scopes_v1(p_need_id uuid,p_worker_account_id uuid,p_match jsonb)
+RETURNS text[] LANGUAGE sql STABLE SET search_path='pg_catalog'
+AS $scope$
+ SELECT CASE WHEN coalesce((p_match->>'responseAllowed')::boolean,false) THEN
+   ARRAY(SELECT s.scope FROM unnest(ARRAY['ON_SITE','REMOTE']::text[]) WITH ORDINALITY s(scope,ord)
+     WHERE private.need_signed_execution_scope_v1(p_need_id,s.scope)
+       AND (s.scope='ON_SITE' OR private.taxonomy_handoff_fit_v1(p_need_id,p_worker_account_id))
+     ORDER BY s.ord)
+ ELSE ARRAY[]::text[] END;
+$scope$;
+REVOKE ALL ON FUNCTION private.application_execution_scopes_v1(uuid,uuid,jsonb) FROM PUBLIC,anon,authenticated,service_role;
+CREATE FUNCTION private.assert_application_execution_scope_v1(p_need_id uuid,p_worker_account_id uuid,p_mode text,p_mixed boolean,p_scope text,p_match jsonb)
+RETURNS void LANGUAGE plpgsql STABLE SET search_path='pg_catalog'
 AS $scope$
 BEGIN
  IF p_mixed IS TRUE THEN
   IF p_scope IS NULL OR p_scope NOT IN ('ON_SITE','REMOTE')
-   OR NOT coalesce(p_match->'matchingExecutionScopes' @> jsonb_build_array(p_scope),false)
+   OR NOT coalesce(p_scope=ANY(private.application_execution_scopes_v1(p_need_id,p_worker_account_id,p_match)),false)
   THEN RAISE EXCEPTION 'APPLICATION_EXECUTION_SCOPE_REQUIRED' USING errcode='22023'; END IF;
  ELSIF p_scope IS NOT NULL AND NOT coalesce(p_scope=ANY(private.need_execution_scopes_v1(p_mode,false)),false) THEN
   RAISE EXCEPTION 'APPLICATION_EXECUTION_SCOPE_INVALID' USING errcode='22023';
  END IF;
 END $scope$;
-REVOKE ALL ON FUNCTION private.assert_application_execution_scope_v1(text,boolean,text,jsonb) FROM PUBLIC,anon,authenticated,service_role;
+REVOKE ALL ON FUNCTION private.assert_application_execution_scope_v1(uuid,uuid,text,boolean,text,jsonb) FROM PUBLIC,anon,authenticated,service_role;
 CREATE FUNCTION private.agreement_exact_location_allowed_v1(p_agreement_id uuid)
 RETURNS boolean LANGUAGE sql STABLE SET search_path='pg_catalog'
 AS $location$
@@ -271,7 +285,7 @@ begin
       detail=coalesce((v_match->'hardBlockers')::text, '[]');
   end if;
 
-  PERFORM private.assert_application_execution_scope_v1(n.execution_location_mode,n.accepts_remote,p_execution_scope,v_match);
+  PERFORM private.assert_application_execution_scope_v1(n.id,u,n.execution_location_mode,n.accepts_remote,p_execution_scope,v_match);
   select * into v_resp
     from public.marketplace_responses r
    where r.need_id = p_need_id
@@ -727,7 +741,7 @@ begin
   THEN RAISE EXCEPTION 'APPLICATION_PROVIDER_CAPACITY_REVIEW_REQUIRED' USING ERRCODE='PT409'; END IF;
 
   v_execution_scope:=v_price_snapshot.execution_scope;
-  PERFORM private.assert_application_execution_scope_v1(v_need.execution_location_mode,v_need.accepts_remote,v_execution_scope,v_match);
+  PERFORM private.assert_application_execution_scope_v1(v_need.id,v_resp.worker_account_id,v_need.execution_location_mode,v_need.accepts_remote,v_execution_scope,v_match);
   select * into v_policy
     from private.connection_policy_versions
    where policy_key='REQUESTER_SELECTION_V1' and version=1;
@@ -1365,7 +1379,7 @@ begin
     end if;
 
   PERFORM private.closure_assert_open(v_actor);
-  PERFORM private.assert_application_execution_scope_v1(v_need.execution_location_mode,v_need.accepts_remote,p_execution_scope,v_match);
+  PERFORM private.assert_application_execution_scope_v1(v_need.id,v_actor,v_need.execution_location_mode,v_need.accepts_remote,p_execution_scope,v_match);
    PERFORM pg_advisory_xact_lock(hashtextextended('uskoci:provider-capacity:'||v_actor::text,0));
   v_capacity := private.stale_response_capacity_v1(v_actor,v_response.id,v_response.current_version,v_need.category_id);
   IF v_capacity IS NOT NULL THEN
@@ -1518,7 +1532,7 @@ BEGIN
  IF n.category_id IS NULL THEN RAISE EXCEPTION 'APPLICATION_CATEGORY_REQUIRED' USING ERRCODE='PT409'; END IF;
  cap:=private.provider_service_capacity_snapshot_v1(u,n.category_id);
  RETURN jsonb_build_object('accountId',u,'needId',n.id,'needRevision',n.revision,'profileId',p_worker_profile_id,
- 'categoryId',n.category_id,'capacity',coalesce(cap->>'capacity','UNKNOWN'),'revision',coalesce((cap->>'revision')::integer,0),'authoritative',true) || CASE WHEN n.accepts_remote THEN jsonb_build_object('matchingExecutionScopes',coalesce(private.match_detail_without_calendar(n.id,p_worker_profile_id)->'matchingExecutionScopes','[]'::jsonb)) ELSE '{}'::jsonb END;
+ 'categoryId',n.category_id,'capacity',coalesce(cap->>'capacity','UNKNOWN'),'revision',coalesce((cap->>'revision')::integer,0),'authoritative',true) || CASE WHEN n.accepts_remote THEN jsonb_build_object('matchingExecutionScopes',to_jsonb(private.application_execution_scopes_v1(n.id,u,private.match_detail_without_calendar(n.id,p_worker_profile_id)))) ELSE '{}'::jsonb END;
 END $function$
 $definition$;
  IF (SELECT to_jsonb(p)-'prosrc' FROM pg_proc p WHERE p.oid=target) IS DISTINCT FROM original THEN RAISE EXCEPTION 'MIXED_SCOPE_READ_METADATA_DRIFT'; END IF;
@@ -1548,7 +1562,7 @@ BEGIN
  RETURN jsonb_build_object('responseId',r.id,'responseVersion',r.current_version,'needRevision',n.revision,
    'categoryId',n.category_id,'capacity',coalesce(cap->>'capacity','UNKNOWN'),
    'revision',coalesce((cap->>'revision')::integer,0),'authoritative',true)
-   || CASE WHEN n.accepts_remote THEN jsonb_build_object('matchingExecutionScopes',coalesce(private.match_detail_without_calendar(n.id,r.worker_profile_id)->'matchingExecutionScopes','[]'::jsonb)) ELSE '{}'::jsonb END;
+   || CASE WHEN n.accepts_remote THEN jsonb_build_object('matchingExecutionScopes',to_jsonb(private.application_execution_scopes_v1(n.id,a,private.match_detail_without_calendar(n.id,r.worker_profile_id)))) ELSE '{}'::jsonb END;
 END $function$
 $definition$;
  IF (SELECT to_jsonb(p)-'prosrc' FROM pg_proc p WHERE p.oid=target) IS DISTINCT FROM original THEN RAISE EXCEPTION 'MIXED_STALE_SCOPE_READ_METADATA_DRIFT'; END IF;

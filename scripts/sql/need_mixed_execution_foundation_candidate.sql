@@ -64,12 +64,10 @@ AS $function$
 $function$;
 REVOKE ALL ON FUNCTION private.need_execution_scopes_v1(text,boolean)
   FROM PUBLIC, anon, authenticated, service_role;
--- Explicit-scope overload of the existing signed admission rule. Keep the old
--- scalar entry point untouched until worker_need_fit_v1, remote handoff, candidate
--- enumeration and application selection can consume this SAME scope together.
--- This is not a second matcher and does not authorize an application or Dogovor.
-CREATE FUNCTION private.taxonomy_scope_eligible_v1(p_need_id uuid, p_worker_account_id uuid, p_scope text)
-RETURNS boolean LANGUAGE sql STABLE SET search_path = 'pg_catalog'
+-- The same signed task identity is authoritative for manual applications and matching.
+-- It never implies that a worker has this service in their profile.
+CREATE FUNCTION private.need_signed_execution_scope_v1(p_need_id uuid,p_scope text)
+RETURNS boolean LANGUAGE sql STABLE SET search_path='pg_catalog'
 AS $function$
   SELECT EXISTS (
     SELECT 1
@@ -84,6 +82,22 @@ AS $function$
         SELECT 1 FROM unnest(wanted.scopes) AS required(scope)
         WHERE NOT EXISTS (SELECT 1 FROM private.work_taxonomy_category_modes cm
           WHERE cm.category_id=c.id AND cm.execution_scope=required.scope))
+  );
+$function$;
+REVOKE ALL ON FUNCTION private.need_signed_execution_scope_v1(uuid,text)
+ FROM PUBLIC,anon,authenticated,service_role;
+-- Explicit-scope overload of the existing signed admission rule. Keep the old
+-- scalar entry point untouched until worker_need_fit_v1, remote handoff, candidate
+-- enumeration and application selection can consume this SAME scope together.
+-- This is not a second matcher and does not authorize an application or Dogovor.
+CREATE FUNCTION private.taxonomy_scope_eligible_v1(p_need_id uuid, p_worker_account_id uuid, p_scope text)
+RETURNS boolean LANGUAGE sql STABLE SET search_path = 'pg_catalog'
+AS $function$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.needs n
+    JOIN private.work_taxonomy_categories c ON c.id=n.category_id
+    WHERE n.id=p_need_id AND private.need_signed_execution_scope_v1(n.id,p_scope)
       AND EXISTS (SELECT 1 FROM private.worker_execution_mode_choices choice
         WHERE choice.worker_account_id=p_worker_account_id AND p_scope=ANY(choice.modes)
           AND choice.confirmed_at IS NOT NULL)

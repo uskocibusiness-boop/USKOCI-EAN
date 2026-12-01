@@ -372,3 +372,39 @@ test('signed mixed binder writes one exact revision snapshot only after both mod
     });
   } finally {await db.close();}
 });
+
+test('manual mixed application does not require a matching profile service or preferred area',async()=>{
+ const db=new PGlite();
+ try {
+  await schema(db);await db.exec(sql);
+  const need=id(1),cat=id(10),worker=id(20);
+  await db.exec(`CREATE FUNCTION private.taxonomy_handoff_fit_v1(uuid,uuid) RETURNS boolean LANGUAGE sql STABLE AS $$SELECT true$$;
+   INSERT INTO public.needs(id,execution_location_mode,category_id,accepts_remote) VALUES ('${need}','STATIONARY','${cat}',true);
+   INSERT INTO private.work_taxonomy_categories VALUES ('${cat}','ESTABLISHED');
+   INSERT INTO private.work_taxonomy_category_modes VALUES ('${cat}','ON_SITE'),('${cat}','REMOTE');
+   INSERT INTO private.work_taxonomy_need_snapshots(need_id,need_revision,category_id,reviewed_by_requester,classification_state,execution_scopes)
+     VALUES ('${need}',1,'${cat}',true,'CONFIRMED',ARRAY['ON_SITE','REMOTE']);`);
+  const app=candidateSource('application'),start=app.indexOf('CREATE FUNCTION private.application_execution_scopes_v1('),end=app.indexOf('CREATE FUNCTION private.agreement_exact_location_allowed_v1(');
+  assert.ok(start>=0&&end>start);await db.exec(app.slice(start,end));
+  const match={responseAllowed:true,dispatchEligible:false,matchingExecutionScopes:[]};
+  const options=async(m=match)=>(await db.query('SELECT private.application_execution_scopes_v1($1,$2,$3::jsonb) scopes',[need,worker,JSON.stringify(m)])).rows[0].scopes;
+  const apply=(scope,m=match)=>db.query("SELECT private.assert_application_execution_scope_v1($1,$2,'STATIONARY',true,$3,$4::jsonb)",[need,worker,scope,JSON.stringify(m)]);
+  assert.deepEqual(await options(),['ON_SITE','REMOTE']);
+  assert.equal((await db.query("SELECT private.taxonomy_scope_eligible_v1($1,$2,'REMOTE') eligible",[need,worker])).rows[0].eligible,false);
+  await apply('REMOTE');await apply('ON_SITE');
+  await assert.rejects(apply(null),/APPLICATION_EXECUTION_SCOPE_REQUIRED/);
+  await assert.rejects(apply('BOTH'),/APPLICATION_EXECUTION_SCOPE_REQUIRED/);
+  assert.deepEqual(await options({...match,responseAllowed:false}),[]);
+  await assert.rejects(apply('REMOTE',{...match,responseAllowed:false}),/APPLICATION_EXECUTION_SCOPE_REQUIRED/);
+  await db.exec('CREATE OR REPLACE FUNCTION private.taxonomy_handoff_fit_v1(uuid,uuid) RETURNS boolean LANGUAGE sql STABLE AS $$SELECT false$$;');
+  assert.deepEqual(await options(),['ON_SITE']);await assert.rejects(apply('REMOTE'),/APPLICATION_EXECUTION_SCOPE_REQUIRED/);
+  await db.exec('UPDATE public.needs SET revision=2');
+  assert.deepEqual(await options(),[]);await assert.rejects(apply('ON_SITE'),/APPLICATION_EXECUTION_SCOPE_REQUIRED/);
+  await db.exec('UPDATE public.needs SET revision=1; DELETE FROM private.work_taxonomy_category_modes WHERE execution_scope=\'REMOTE\';');
+  assert.deepEqual(await options(),[]);
+  for(const role of ['anon','authenticated','service_role']) {
+    const grant=await db.query("SELECT has_function_privilege($1,'private.application_execution_scopes_v1(uuid,uuid,jsonb)','EXECUTE') allowed",[role]);
+    assert.equal(grant.rows[0].allowed,false);
+  }
+ } finally {await db.close();}
+});
