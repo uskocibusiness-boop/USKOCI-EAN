@@ -7288,3 +7288,8 @@ Ovi ciljevi su istorijski predlozi iz povucenog UX materijala, a ne samostalno o
 ### 2026-12-01 — KRUG A compact Need and shared taxonomy/voice instructions (SOURCE_ONLY)
 - Parent ee252a5965048bf61ef4695d24e5cefd697d5ef0. Removed redundant instructions and compressed examples while retaining whole catalog, exact ID/path authority, competency distinctions, mixed execution, evidence and no repeated known facts. Need A→B prompt distinguishes actual transport from stationary loading-only help, preserving named POI/street and both route points. No schema changes here; prepared snapshots unchanged.
 - Actual before/after shared prompt functions executed with identical catalog renderer fixture: {"needConversationInstruction":335,"interviewVoiceInstruction":170,"NEED_SERVICE":859,"NEED_SERVICE_mixed":859,"WORKER_CAPABILITY":964} fewer chars. Need Edge source prompt shorter by 1456 chars; 17 isolated function/source checks passed. Not measured tokens/latency, no live model or deploy. Full npm/CI remains pending. Continue integration qualification and independent master packages.
+
+
+### 2026-12-01 — Mixed reconfirmation exact owned readback (SOURCE ONLY)
+- Explicit scope is carried in validated command receipt and reconciled against an owner-only, closure-checked current response/version snapshot read. Legacy non-scoped read remains unchanged; no extra request for a named readback, no private table grant, no inferred confirmation. Remote candidate detail avoids physical attendance wording.
+- Added source assertions for owner/version/receipt gates; full CI and staged SQL runtime still pending. SOURCE_ONLY fences retained; no DEV or production writes.

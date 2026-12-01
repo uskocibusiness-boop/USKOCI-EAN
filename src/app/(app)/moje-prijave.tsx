@@ -83,6 +83,7 @@ function observed(pending: Pending, row: ApplicationCommandState) {
     row.submittedNeedRevision === pending.row.potrebaRevizija &&
     row.priceRsd === (update ? update.cenaRsd : pending.row.cena.iznos) &&
     row.priceBasis === pending.expectedPriceBasis &&
+    (pending.intent.kind !== 'resolve' || pending.intent.command.executionScope === undefined || row.executionScope === pending.intent.command.executionScope) &&
     row.coveredSlots === (update ? update.pokrivenaMesta : pending.row.pokrivaMesta) &&
     row.scopeNote === (update ? update.napomena : pending.row.napomena) &&
     (!update || sameInstant(row.proposedStartAt, update.predlozeniPocetak) && sameInstant(row.proposedEndAt, update.predlozeniKraj));
@@ -158,7 +159,7 @@ export default function MojePrijave() {
         // Paged: the first page of the shown set is the read (the rows live in the pager); a page that did not arrive is a read that failed, like the whole list.
         pager ? boundedApplicationSelectionRead(pager.reload(hard ? 'keep' : 'auto')).then(fresh => { if (!fresh) throw new Error('APPLICATIONS_PAGE_NOT_READ'); return NO_ROWS; })
           : boundedApplicationSelectionRead(izvor.mojePrijave()),
-        pending ? readApplicationCommandState(pending.row) : Promise.resolve(null),
+        pending ? readApplicationCommandState(pending.row, pending.intent.kind==='resolve' && pending.intent.command.executionScope!==undefined) : Promise.resolve(null),
       ]);
       if (!owned()) return { ok: false, kod: 'STALE_READ', poruka: 'Učitajte trenutne prijave.' };
       let notice: string | null = null;
@@ -237,12 +238,13 @@ export default function MojePrijave() {
         if (!raw.ok) result = Object.prototype.hasOwnProperty.call(errors, raw.kod)
           ? { ok: false, kod: raw.kod, poruka: errors[raw.kod] } : unknown();
         else {
-          const receipt = raw.podatak as { stanje?: string; status?: string; verzija?: number; version?: number; priceBasis?: 'TOTAL' | 'HOURLY' };
+          const receipt = raw.podatak as { stanje?: string; status?: string; verzija?: number; version?: number; priceBasis?: 'TOTAL' | 'HOURLY'; executionScope?: 'ON_SITE' | 'REMOTE' };
           const status = pending.intent.kind === 'withdraw' ? receipt?.stanje : receipt?.status;
           const version = pending.intent.kind === 'withdraw' ? receipt?.verzija : receipt?.version;
           result = positiveInteger(version) && version === pending.row.prijavaVerzija + (withdrawal(pending) ? 0 : 1) &&
             status === (withdrawal(pending) ? 'WITHDRAWN' : 'SUBMITTED') &&
-            (withdrawal(pending) || receipt.priceBasis === pending.expectedPriceBasis) ? { ok: true, podatak: null } : unknown();
+            (withdrawal(pending) || receipt.priceBasis === pending.expectedPriceBasis &&
+              (pending.intent.kind !== 'resolve' || receipt.executionScope === pending.intent.command.executionScope)) ? { ok: true, podatak: null } : unknown();
         }
       } catch { result = unknown(); }
       finally { pending.inFlight = false; }

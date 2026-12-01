@@ -115,7 +115,7 @@ export const ru4Production = {
     } };
   },
 
-  async resolveChangedApplication(input: Ru4RazresiPrijavuInput): Promise<Ishod<{ status: string; version: number; priceBasis?: 'TOTAL' | 'HOURLY' }>> {
+  async resolveChangedApplication(input: Ru4RazresiPrijavuInput): Promise<Ishod<{ status: string; version: number; priceBasis?: 'TOTAL' | 'HOURLY'; executionScope?: 'ON_SITE' | 'REMOTE' }>> {
     if (input.executionScope!==undefined && (input.akcija==='WITHDRAW' || !input.capacityReview || (input.executionScope!=='ON_SITE' && input.executionScope!=='REMOTE'))) return failure('APPLICATION_EXECUTION_SCOPE_INVALID','Proverite način izvršenja.');
     const { data, error } = await supabase.rpc(input.executionScope ? 'rpc_resolve_stale_response_with_scope_v2' : 'rpc_resolve_stale_response_after_need_edit', {
       p_response_id: input.prijavaId,
@@ -153,6 +153,7 @@ export const ru4Production = {
         ...(receipt.applicationPriceBasis == null ? {} : { priceBasis: receipt.applicationPriceBasis }),
         status: expectedStatus,
         version: receipt.version,
+        ...(input.executionScope ? {executionScope:input.executionScope} : {}),
       },
     };
   },

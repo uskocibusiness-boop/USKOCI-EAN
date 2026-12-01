@@ -13,6 +13,7 @@ export type ApplicationCommandState = {
   applicationId: string; needId: string; version: number; submittedNeedRevision: number;
   status: string; priceRsd: number; priceBasis?: 'TOTAL' | 'HOURLY'; coveredSlots: number; scopeNote: string;
   proposedStartAt: string | null; proposedEndAt: string | null;
+  executionScope?: 'ON_SITE' | 'REMOTE';
 };
 const persistedStatuses = new Set(['SUBMITTED', 'DELIVERED', 'VIEWED', 'SHORTLISTED', 'SELECTED',
   'NOT_SELECTED', 'WITHDRAWN', 'EXPIRED', 'STALE', 'STALE_REVIEW_REQUIRED']);
@@ -21,15 +22,18 @@ const persistedStatuses = new Set(['SUBMITTED', 'DELIVERED', 'VIEWED', 'SHORTLIS
  * These are persisted command facts, NOT a replacement for the server's UI
  * lifecycle projection. No Need join: an own response remains readable even
  * when the task is no longer public. Worker RLS and the restrictive account
- * closure policy still apply; no new RPC, authority, grant or write is added. */
-export function readApplicationCommandState(p: Pick<MojaPrijavaProjekcija, 'prijavaId' | 'potrebaId' | 'prijavaVerzija'>) {
+ * closure policy still apply. For explicitly scoped commands the owner-only RPC
+ * joins the immutable response snapshot; legacy commands retain the existing read. */
+export function readApplicationCommandState(p: Pick<MojaPrijavaProjekcija, 'prijavaId' | 'potrebaId' | 'prijavaVerzija'>, readScope = false) {
   const owner = sesijaSada(), accountId = owner.user?.id;
   if (!accountId || !uuid(p.prijavaId) || !uuid(p.potrebaId) || !positiveInteger(p.prijavaVerzija)) {
     return Promise.resolve(failure('APPLICATION_STATE_UNAVAILABLE', 'Ne možemo da vidimo trenutno stanje prijave. Osveži listu.'));
   }
   return readOwnedResult<ApplicationCommandState>({ account: { accountId, accountRevision: owner.accountRevision },
     errors: {}, fallback: 'APPLICATION_STATE_UNAVAILABLE', invalid: 'APPLICATION_STATE_INVALID',
-    request: () => supabaseKlijent().from('marketplace_responses')
+    request: () => readScope
+      ? supabaseKlijent().rpc('rpc_read_own_application_command_state_v1', {p_response_id:p.prijavaId,p_need_id:p.potrebaId})
+      : supabaseKlijent().from('marketplace_responses')
       .select('id,need_id,worker_account_id,current_version,submitted_against_need_revision,status,price_rsd,price_basis,covered_slots,scope_note,proposed_start_at,proposed_end_at')
       .eq('id', p.prijavaId).eq('need_id', p.potrebaId).eq('worker_account_id', accountId).maybeSingle(),
     decode(raw) {
@@ -40,6 +44,7 @@ export function readApplicationCommandState(p: Pick<MojaPrijavaProjekcija, 'prij
           row.price_basis != null && row.price_basis !== 'TOTAL' && row.price_basis !== 'HOURLY' ||
           !positiveInteger(row.price_rsd) || !positiveInteger(row.covered_slots) || row.covered_slots > 50 ||
           row.scope_note !== null && typeof row.scope_note !== 'string') return null;
+      if (readScope && row.execution_scope !== null && row.execution_scope !== 'ON_SITE' && row.execution_scope !== 'REMOTE') return null;
       const start = row.proposed_start_at, end = row.proposed_end_at;
       if (start !== null || end !== null) {
         const from = calendarInstant(start), to = calendarInstant(end);
@@ -48,7 +53,8 @@ export function readApplicationCommandState(p: Pick<MojaPrijavaProjekcija, 'prij
       return { applicationId: row.id, needId: row.need_id, version: row.current_version,
         submittedNeedRevision: row.submitted_against_need_revision, status: row.status,
         priceRsd: row.price_rsd, ...(row.price_basis == null ? {} : { priceBasis: row.price_basis }), coveredSlots: row.covered_slots, scopeNote: row.scope_note ?? '',
-        proposedStartAt: start as string | null, proposedEndAt: end as string | null };
+        proposedStartAt: start as string | null, proposedEndAt: end as string | null,
+        ...(readScope && (row.execution_scope==='ON_SITE' || row.execution_scope==='REMOTE') ? {executionScope:row.execution_scope} : {}) };
     },
   });
 }

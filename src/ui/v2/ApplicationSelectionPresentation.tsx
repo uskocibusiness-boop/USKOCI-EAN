@@ -575,7 +575,7 @@ export function CandidateSelectionPresentation({ need, candidate, back, chooseNe
             : candidate.osnovaCene === 'TOTAL' ? `Ukupno za ${osobuAkuz(candidate.pokrivaMesta)}` : 'Osnovica cene nije potvrđena'} />
         : <FactRow art="money" size="detail" label="Ukupna ponuda" value={priceWords} />}
       <Surface kind="panel" variant="tinted" tone="wash" density="comfortable" style={s.offerFacts}>
-        <FactRow art="users" size="detail" label="Dolazi" value={osoba(candidate.pokrivaMesta)} />
+        <FactRow art="users" size="detail" label={candidate.nacinIzvrsenja==='REMOTE'?'Broj osoba':'Dolazi'} value={osoba(candidate.pokrivaMesta)} />
         <FactRow art="calendar" size="detail" label={time ? 'Predloženi termin' : 'Termin zadatka'} value={term} />
         {candidateExecutionLabel(candidate) ? <View style={s.notes}><T variant="note" tone="muted">Način rada</T><T variant="bodyStrong">{candidateExecutionLabel(candidate)}</T></View> : null}
         {has ? <FactRow art={has.art} size="detail" label="Ima" value={has.text.replace(/^Ima: /, '')} /> : null}

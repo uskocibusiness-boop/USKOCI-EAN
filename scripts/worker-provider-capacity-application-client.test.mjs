@@ -87,3 +87,16 @@ test('remote agreement projections do not inherit physical task location and cha
  assert.ok(client.includes("executionScope === 'ON_SITE' && mode !== 'PHYSICAL'"));
  assert.equal(client.split('proposal.terms.executionScope !== accepted.executionScope').length,3);
 });
+
+
+test('mixed reconfirmation requires receipt and immutable own version scope',()=>{
+ const sql=read('scripts/sql/need_mixed_execution_application_candidate.sql'),client=read('src/data/myApplicationsClientService.ts'),route=read('src/app/(app)/moje-prijave.tsx'),writer=read('src/data/ru4Production.ts');
+ assert.ok(sql.includes('r.id=p_response_id AND r.need_id=p_need_id AND r.worker_account_id=u'));
+ assert.ok(sql.includes('s.response_id=r.id AND s.response_version=r.current_version'));
+ assert.ok(sql.includes('PERFORM private.closure_assert_open(u)'));
+ assert.ok(sql.includes('GRANT EXECUTE ON FUNCTION public.rpc_read_own_application_command_state_v1(uuid,uuid) TO authenticated;'));
+ assert.ok(client.includes("row.execution_scope !== null && row.execution_scope !== 'ON_SITE' && row.execution_scope !== 'REMOTE'"));
+ assert.ok(route.includes('row.executionScope === pending.intent.command.executionScope'));
+ assert.ok(route.includes('receipt.executionScope === pending.intent.command.executionScope'));
+ assert.ok(writer.includes('receipt.executionScope!==input.executionScope'));
+});
