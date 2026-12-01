@@ -112,7 +112,24 @@ function checkFacts(purpose,scenario,snapshot){
 }
 function distribution(rows,key){
  const a=rows.map(r=>r[key]).filter(Number.isFinite).sort((a,b)=>a-b);
- return {n:a.length,min:a[0]??null,p50:a.length?a[Math.ceil(a.length*.5)-1]:null,p90:a.length?a[Math.ceil(a.length*.9)-1]:null,max:a.at(-1)??null};
+ const percentile=p=>a.length?a[Math.ceil(a.length*p)-1]:null;
+ return {n:a.length,min:a[0]??null,p50:percentile(.5),p90:percentile(.9),p95:percentile(.95),max:a.at(-1)??null};
+}
+function assertBenchmarkTurn(row){
+ ensure(row.terminalSucceeded&&row.readbackSucceeded,'QA_BENCHMARK_UNCONFIRMED_STOP_NO_RETRY');
+ ensure(Array.isArray(row.checks)&&row.checks.length>0,'QA_BENCHMARK_SNAPSHOT_UNAVAILABLE');
+ ensure(row.checks.every(check=>check.passed===true),'QA_BENCHMARK_SEMANTIC_STOP_NO_RETRY');
+}
+function summarizeDomain(domain,report){
+ const rows=report.filter(r=>r.purpose===domain.purpose);
+ return {purpose:domain.purpose,attemptedTurns:rows.length,
+  confirmed:rows.filter(r=>r.readbackSucceeded===true).length,
+  headersMs:distribution(rows,'headersMs'),firstTextMs:distribution(rows,'firstTextMs'),
+  completeMs:distribution(rows,'completeMs'),readbackMs:distribution(rows,'readbackMs'),
+  providerDispatched:rows.filter(r=>r.providerDispatched===true).length,
+  providerNotDispatched:rows.filter(r=>r.providerDispatched===false).length,
+  providerDispatchUnknown:rows.filter(r=>typeof r.providerDispatched!=='boolean').length,
+  semanticFailed:rows.reduce((n,r)=>n+(r.checks??[]).filter(c=>c.passed!==true).length,0)};
 }
 async function runDomain(domain,owner,key,preview,report){
  const need=domain.purpose==='NEED',openId=randomUUID();
@@ -123,7 +140,12 @@ async function runDomain(domain,owner,key,preview,report){
  const conversationId=opened.conversationId;
  for(const scenario of domain.cases){
   const clientRequestId=randomUUID();
+  // Record the attempt before transport: an exception cannot hide unknown dispatch.
+  const row={purpose:domain.purpose,scenario:scenario.id,terminalSucceeded:false,
+   readbackSucceeded:false,providerDispatched:null,checks:[]};
+  report.push(row);
   const result=await measureTurn({endpoint:domain.endpoint,conversationId,clientRequestId,text:scenario.text,token:owner.token,key});
+  Object.assign(row,result.metrics);
   const t=performance.now();let recovery=null,snapshot=null;
   const args={p_conversation_id:conversationId,p_client_request_id:clientRequestId};
   try{
@@ -135,11 +157,11 @@ async function runDomain(domain,owner,key,preview,report){
   const recovered=recovery?.authoritative===true&&same(recovery.accountId,owner.accountId)&&same(recovery.conversationId,conversationId)
    &&same(recovery.clientRequestId,clientRequestId)&&recovery.turn?.state==='SUCCEEDED'&&same(recovery.turn.turnId,result.turn?.turnId);
   const checks=snapshot?checkFacts(domain.purpose,scenario,snapshot):[];
-  const row={purpose:domain.purpose,scenario:scenario.id,...result.metrics,readbackMs:Math.round(performance.now()-t),
-   readbackSucceeded:recovered,providerDispatched:typeof recovery?.providerDispatched==='boolean'?recovery.providerDispatched:null,checks};
-  report.push(row);console.log(JSON.stringify(row));
-  ensure(result.succeeded&&recovered,'QA_BENCHMARK_UNCONFIRMED_STOP_NO_RETRY');
-  ensure(checks.length>0,'QA_BENCHMARK_SNAPSHOT_UNAVAILABLE');
+  Object.assign(row,{readbackMs:Math.round(performance.now()-t),
+   readbackSucceeded:recovered,providerDispatched:typeof recovery?.providerDispatched==='boolean'?recovery.providerDispatched:null,checks});
+  console.log(JSON.stringify(row));
+  // Stop on the first semantic regression; never pay for follow-up on invalid state.
+  assertBenchmarkTurn(row);
  }
 }
 async function selfTest(){
@@ -148,7 +170,26 @@ async function selfTest(){
  assert.throws(()=>plan('matrix',1000000),/CEILING_EXCEEDED/);
  assert.throws(()=>plan('smoke',0),/CEILING_REQUIRED/);
  assert.throws(()=>plan('invalid',1000000),/MODE_INVALID/);
- assert.deepEqual(distribution([{x:3},{x:null},{x:1},{x:2}],'x'),{n:3,min:1,p50:2,p90:3,max:3});
+ assert.deepEqual(distribution([{x:3},{x:null},{x:1},{x:2}],'x'),{n:3,min:1,p50:2,p90:3,p95:3,max:3});
+ assert.equal(distribution(Array.from({length:20},(_,i)=>({x:i+1})),'x').p95,19);
+ assert.equal(distribution([],'x').p95,null);
+ const valid={terminalSucceeded:true,readbackSucceeded:true,checks:[{passed:true}]};
+ assert.doesNotThrow(()=>assertBenchmarkTurn(valid));
+ assert.throws(()=>assertBenchmarkTurn({...valid,terminalSucceeded:false}),/UNCONFIRMED_STOP/);
+ assert.throws(()=>assertBenchmarkTurn({...valid,readbackSucceeded:false}),/UNCONFIRMED_STOP/);
+ assert.throws(()=>assertBenchmarkTurn({...valid,checks:[]}),/SNAPSHOT_UNAVAILABLE/);
+ assert.throws(()=>assertBenchmarkTurn({...valid,checks:[{passed:false}]}),/SEMANTIC_STOP/);
+ assert.throws(()=>assertBenchmarkTurn({...valid,checks:[{passed:1}]}),/SEMANTIC_STOP/);
+ const summary=summarizeDomain({purpose:'NEED'},[
+  {purpose:'NEED',providerDispatched:true,headersMs:10,checks:[{passed:false}]},
+  {purpose:'NEED',providerDispatched:false},{purpose:'NEED'},
+  {purpose:'WORKER',providerDispatched:true}]);
+ assert.equal(summary.attemptedTurns,3);
+ assert.equal(summary.providerDispatched,1);
+ assert.equal(summary.providerNotDispatched,1);
+ assert.equal(summary.providerDispatchUnknown,1);
+ assert.equal(summary.semanticFailed,1);
+ assert.equal(summary.headersMs.n,1);
  const conversationId=randomUUID(),clientRequestId=randomUUID(),turnId=randomUUID(),attemptId=randomUUID();
  const event=(sequence,kind,extra={})=>({conversationId,clientRequestId,turnId,attemptId,sequence,kind,...extra});
  const frames=[event(1,'accepted'),event(2,'text_delta',{text:'Razumem.',provisional:true}),
@@ -183,16 +224,12 @@ async function main(){
  try{
   for(const domain of selected.domains)await runDomain(domain,domain.purpose==='NEED'?requester:worker,key,preview,report);
  }finally{
-  const summaries=selected.domains.map(domain=>{const rows=report.filter(r=>r.purpose===domain.purpose);
-   return {purpose:domain.purpose,turns:rows.length,firstTextMs:distribution(rows,'firstTextMs'),completeMs:distribution(rows,'completeMs'),
-    readbackMs:distribution(rows,'readbackMs'),confirmed:rows.filter(r=>r.readbackSucceeded).length,
-    providerDispatched:rows.filter(r=>r.providerDispatched===true).length,
-    semanticFailed:rows.reduce((n,r)=>n+r.checks.filter(c=>!c.passed).length,0)};});
+  const summaries=selected.domains.map(domain=>summarizeDomain(domain,report));
   console.log(JSON.stringify({kind:'AI_DEV_BENCHMARK_SUMMARY',startedAt,endedAt:new Date().toISOString(),plannedTurns:selected.planned,
-   submittedTurns:report.length,reservedUpperBoundMicrousd:selected.reservedUpperBoundMicrousd,summaries,
+   attemptedTurns:report.length,reservedUpperBoundMicrousd:selected.reservedUpperBoundMicrousd,summaries,
    scope:'Node SSE and owned readback; no native render or exact inference count/token proof. Correlate server budget and usage separately.'}));
  }
- ensure(report.length===selected.planned&&report.every(r=>r.terminalSucceeded&&r.readbackSucceeded&&r.checks.every(c=>c.passed)),'QA_BENCHMARK_FAILED');
+ ensure(report.length===selected.planned&&report.every(r=>r.terminalSucceeded&&r.readbackSucceeded&&r.checks.length>0&&r.checks.every(c=>c.passed===true)),'QA_BENCHMARK_FAILED');
 }
 main().catch(error=>{
  const code=error instanceof Error&&/^(?:MISSING_QA_ENV|QA_BENCHMARK_)[A-Z0-9_:a-z]*$/.test(error.message)?error.message:'QA_BENCHMARK_FAILED';
