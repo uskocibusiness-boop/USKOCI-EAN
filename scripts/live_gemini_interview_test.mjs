@@ -1,125 +1,200 @@
-// Istorijska DEV Need proba sa običnim QA nalogom; nije native ili dva-naloga E2E dokaz.
+// Opt-in bounded DEV benchmark. Normal owned app path, never direct provider,
+// admin key, automatic replay, publication or profile activation. No native proof.
+// --self-test uses the actual shared mobile transport with an offline SSE fixture.
 import { createClient } from '@supabase/supabase-js';
-
-import { readFileSync } from 'node:fs';
-
-const preview = JSON.parse(readFileSync(new URL('../eas.json', import.meta.url), 'utf8')).build.preview.env;
-const SUPABASE_URL = preview.EXPO_PUBLIC_SUPABASE_URL;
-const ANON_KEY = preview.EXPO_PUBLIC_SUPABASE_ANON_KEY;
-if (SUPABASE_URL !== 'https://leqcwgzvjsxugfgzdmth.supabase.co'
-  || !/^sb_publishable_[A-Za-z0-9_-]{16,}$/.test(ANON_KEY ?? '')) {
-  console.error('Potreban je kanonski DEV preview sa važećim javnim ključem.'); process.exit(1);
+import { createRequire } from 'node:module';
+import { readFileSync, existsSync, statSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { randomUUID } from 'node:crypto';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+const require=createRequire(import.meta.url);
+const ROOT=fileURLToPath(new URL('../',import.meta.url));
+const DEV='https://leqcwgzvjsxugfgzdmth.supabase.co';
+const RESERVE=250000;
+const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v);
+const same=(a,b)=>uuid(a)&&uuid(b)&&a.toLowerCase()===b.toLowerCase();
+const ensure=(condition,code)=>{if(!condition)throw Error(code);};
+const price=(v,n=1)=>({'need.price_mode':'MY_PRICE','need.price_rsd':v,'need.price_basis':'HOURLY','need.people_needed':n});
+const offers={'need.price_mode':'OFFERS','need.people_needed':2};
+const NEED=[
+ {id:'need-start',text:'Treba mi jedna osoba za onlajn časove francuskog jezika, isključivo na daljinu, bez fizičke predaje. Plaćam 1200 RSD po osobi po satu. Sutra od 18 časova, samo početak.',facts:price(1200)},
+ {id:'need-price-correction',text:'Ipak 1500 dinara po osobi po satu, ostalo isto.',facts:price(1500)},
+ {id:'need-question-reuse',text:'Šta ste do sada razumeli? Ne menjajte ništa.',facts:price(1500)},
+ {id:'need-people-correction',text:'Potrebne su mi dve osobe, i dalje 1500 po osobi po satu.',facts:price(1500,2)},
+ {id:'need-cyrillic-offers',text:'Ипак желим да тражим понуде уместо своје цене. Две особе, остало исто.',facts:offers},
+ {id:'need-finish',text:'To je to, svi podaci su tačni.',facts:offers}];
+const WORKER=[
+ {id:'worker-start',text:'Zovem se Test Profil. Nudim časove francuskog jezika isključivo onlajn, bez fizičke predaje. Radim kao fizičko lice, privatno.',has:['french']},
+ {id:'worker-add',text:'Dodajte i prevođenje tekstova, samo na daljinu, bez fizičke predaje. I to radim privatno kao fizičko lice.',has:['french','translation']},
+ {id:'worker-question-reuse',text:'Koje usluge sam naveo? Nemojte menjati ništa.',has:['french','translation']},
+ {id:'worker-remove',text:'Više ne nudim prevođenje tekstova. Časovi francuskog ostaju.',has:['french'],absent:['translation']},
+ {id:'worker-cyrillic-reuse',text:'Да ли треба још нешто да наведем? Француски остаје на даљину.',has:['french'],absent:['translation']},
+ {id:'worker-finish',text:'To je sve, podaci su tačni.',has:['french'],absent:['translation']}];
+function plan(mode,ceiling){
+ ensure(mode==='smoke'||mode==='matrix','QA_BENCHMARK_MODE_INVALID');
+ ensure(Number.isSafeInteger(ceiling)&&ceiling>0,'QA_BENCHMARK_CEILING_REQUIRED');
+ const count=mode==='smoke'?2:6,domains=[
+  {purpose:'NEED',endpoint:'uskoci-ai-interview',cases:NEED.slice(0,count)},
+  {purpose:'WORKER',endpoint:'uskoci-worker-interview',cases:WORKER.slice(0,count)}];
+ const planned=count*2;
+ ensure(planned*RESERVE<=ceiling,'QA_BENCHMARK_RESERVATION_CEILING_EXCEEDED');
+ return {domains,planned,reservedUpperBoundMicrousd:planned*RESERVE};
 }
-
-function requiredQaEnv(name) {
-  const value = process.env[name];
-  if (typeof value !== 'string' || value.trim().length === 0) throw new Error(`MISSING_QA_ENV:${name}`);
-  return value;
+function loadTransport(fetchAdapter){
+ const ts=require('typescript'),cache=new Map();
+ const stubs={'expo/fetch':{fetch:fetchAdapter},'src/store/sesija.ts':{sesijaSada:()=>null},
+  'src/data/supabaseClient.ts':{supabaseKlijent:()=>{throw Error('NO_NATIVE_SDK');}}};
+ function load(relative){
+  if(Object.hasOwn(stubs,relative))return stubs[relative];
+  const file=['','.ts','.tsx','.js','.mjs'].map(ext=>path.resolve(ROOT,relative+ext))
+   .find(f=>existsSync(f)&&statSync(f).isFile());
+  ensure(file,'QA_BENCHMARK_SOURCE_IMPORT_MISSING');
+  relative=path.relative(ROOT,file).replaceAll(path.sep,'/');
+  if(Object.hasOwn(stubs,relative))return stubs[relative];
+  if(cache.has(relative))return cache.get(relative).exports;
+  const js=ts.transpileModule(readFileSync(file,'utf8'),{fileName:file,compilerOptions:{
+   module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+  const m={exports:{}};cache.set(relative,m);
+  new Function('require','module','exports',js)(spec=>{
+   if(spec.startsWith('.'))return load(path.relative(ROOT,path.resolve(path.dirname(file),spec)).replaceAll(path.sep,'/'));
+   if(Object.hasOwn(stubs,spec))return stubs[spec];
+   throw Error('QA_BENCHMARK_UNEXPECTED_EXTERNAL_IMPORT');
+  },m,m.exports);
+  return m.exports;
+ }
+ return load('src/data/aiNeedTurnStream.ts').requestAiTurnStream;
 }
-
-async function main() {
-  console.log('=== POKRETANJE PRAVOG RAZGOVORA SA GEMINIJEM NA DEV SERVERU ===\n');
-
-
-  const testEmail = requiredQaEnv('QA_REQUESTER_EMAIL');
-  const testPassword = requiredQaEnv('QA_REQUESTER_PASSWORD');
-  console.log('[1/5] Koristim QA nalog iz okruženja.');
-
-  // 2. Sign in to get user session / JWT
-  console.log('[2/5] Prijavljujem korisnika...');
-  const userClient = createClient(SUPABASE_URL, ANON_KEY);
-  const { data: sessionData, error: sessionError } = await userClient.auth.signInWithPassword({
-    email: testEmail,
-    password: testPassword
-  });
-
-  if (sessionError || !sessionData.session) {
-    console.error('Greška pri prijavi:', sessionError?.message);
-    return;
-  }
-  const token = sessionData.session.access_token;
-  console.log('  Korisnik uspešno prijavljen, dobijen JWT token.\n');
-
-  // 3. Open conversation via RPC
-  console.log('[3/5] Otvaram AI razgovor (rpc_ai_open_need_conversation_owned_v2)...');
-  const openRequestId = crypto.randomUUID();
-  const { data: openData, error: openError } = await userClient.rpc('rpc_ai_open_need_conversation_owned_v2', {
-    p_client_request_id: openRequestId
-  });
-
-  if (openError || !openData?.conversationId) {
-    console.error('Greška pri otvaranju razgovora:', openError?.message || openData);
-    return;
-  }
-  const conversationId = openData.conversationId;
-  console.log(`  Razgovor otvoren! ID: ${conversationId}\n`);
-
-  // Helper for sending turns
-  async function sendTurn(turnNumber, userMessage) {
-    console.log(`----------------------------------------------------------------`);
-    console.log(`KORISNIK [Poruka ${turnNumber}]: "${userMessage}"`);
-    console.log(`Slanje na uskoci-ai-interview...`);
-    const t0 = performance.now();
-
-    const clientRequestId = crypto.randomUUID();
-    const res = await fetch(`${SUPABASE_URL}/functions/v1/uskoci-ai-interview`, {
-      method: 'POST',
-      headers: {
-        'apikey': ANON_KEY,
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        conversationId,
-        clientRequestId,
-        text: userMessage
-      })
-    });
-
-    const elapsed = ((performance.now() - t0) / 1000).toFixed(2);
-    const data = await res.json();
-
-    console.log(`\nODGOVOR STIGAO ZA: ${elapsed} sekundi (Status: ${res.status})`);
-    
-    // Read turn recovery or review to see updated facts
-    const { data: review } = await userClient.rpc('rpc_ai_need_review_v2', {
-      p_conversation_id: conversationId
-    });
-
-    console.log(`\nGEMINI ODGOVARA:`);
-    console.log(`"${data.receipt?.assistantMessage || data.assistantMessage || JSON.stringify(data)}"`);
-
-    console.log(`\nTRENUTNA KARTICA U BAZI (Sve što je AI razumeo i spakovao):`);
-    if (review?.facts) {
-      for (const f of review.facts) {
-        if (f.status !== 'UNKNOWN') {
-          const k = f.key ?? f.fact_key ?? f.id;
-          const v = f.value ?? f.fact_value ?? f.displayValue;
-          console.log(`  • ${k}: ${JSON.stringify(v)}`);
-        }
-      }
-    } else {
-      console.log('  (Nema činjenica ili još uvek nepoznato)');
-    }
-    console.log(`----------------------------------------------------------------\n`);
-  }
-
-  // TURN 1: Novi, egzotičan zadatak sa emocijom
-  await sendTurn(1, 'Ćao druže! Treba mi neko da mi pomogne oko menjanja i skupljanja sličica za svetsko prvenstvo.');
-  await new Promise(r => setTimeout(r, 1500));
-
-  // TURN 2: Lokacija, termin, novac
-  await sendTurn(2, 'Ja sam u Novom Sadu kod Spensa. Voleo bih sutra u 17h ako neko može da uskoči, platio bih 1500 dinara.');
-  await new Promise(r => setTimeout(r, 1500));
-
-  // TURN 3: Promena i prelazak na online/daljinu
-  await sendTurn(3, 'A reci mi, ako se javi neko iz drugog grada, možemo li to da odradimo online preko video poziva i da pošaljemo sličice poštom?');
-  await new Promise(r => setTimeout(r, 1500));
-
-  // TURN 4: Završetak i potvrda
-  await sendTurn(4, 'Super, to je to, sve mi odgovara!');
-
-  console.log('[5/5] Završen razgovor.');
+async function measureTurn({endpoint,conversationId,clientRequestId,text,token,key,fetcher=fetch}){
+ let started,headersMs=null,firstTextMs=null,chars=0,chunks=0,requests=0,httpStatus=null;
+ const transport=loadTransport(async(url,init)=>{
+  requests++;ensure(requests===1,'QA_BENCHMARK_DUPLICATE_REQUEST');
+  const response=await fetcher(url,init);headersMs=Math.round(performance.now()-started);httpStatus=response.status;return response;
+ });
+ started=performance.now();
+ const response=await transport({endpoint,url:DEV,anonKey:key,accessToken:token,conversationId,clientRequestId,text,
+  deadline:Date.now()+55000,current:()=>true,onText:delta=>{
+   if(firstTextMs===null&&delta.trim())firstTextMs=Math.round(performance.now()-started);
+   chars+=delta.length;chunks++;
+  },onConversationIntent:()=>{}});
+ const turn=response.data;
+ const succeeded=!response.error&&turn?.state==='SUCCEEDED'&&same(turn.conversationId,conversationId)&&same(turn.clientRequestId,clientRequestId)&&uuid(turn.turnId);
+ return {turn,succeeded,metrics:{httpStatus,requests,headersMs,firstTextMs,completeMs:Math.round(performance.now()-started),
+  textChunks:chunks,previewCharacters:chars,terminalSucceeded:succeeded,intentKind:response.conversationIntent?.kind??null}};
 }
-
-main().catch(error => { console.error(error instanceof Error ? error.message : 'QA_SCRIPT_FAILED'); process.exitCode = 1; });
+function requiredQaEnv(name){
+ const v=process.env[name];if(typeof v!=='string'||!v.trim())throw Error('MISSING_QA_ENV:'+name);return v;
+}
+async function rpc(client,name,args){
+ const {data,error}=await client.rpc(name,args).abortSignal(AbortSignal.timeout(15000));
+ ensure(!error&&data!==null,'QA_BENCHMARK_RPC_FAILED:'+name);return data;
+}
+async function signIn(key,email,password){
+ const client=createClient(DEV,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+ const {data,error}=await client.auth.signInWithPassword({email,password});
+ ensure(!error&&uuid(data?.user?.id)&&typeof data?.session?.access_token==='string','QA_BENCHMARK_AUTH_FAILED');
+ return {client,accountId:data.user.id,token:data.session.access_token};
+}
+const skillPatterns={french:/francusk|француск/i,translation:/prevod|prevođ|prevo[dj]|превод|превођ/i};
+function checkFacts(purpose,scenario,snapshot){
+ if(purpose==='NEED'){
+  const facts=Object.fromEntries((snapshot.facts??[]).filter(f=>f.status==='CONFIRMED').map(f=>[f.key,f.value]));
+  return [...Object.entries(scenario.facts??{}).map(([key,v])=>({check:key,passed:facts[key]===v})),
+   {check:'remote-only',passed:facts['need.task_geography']?.mode==='REMOTE'},
+   {check:'no-exact-address',passed:!(snapshot.facts??[]).some(f=>f.key==='need.exact_address'&&f.status!=='UNKNOWN'&&f.value!=null)},
+   {check:'not-published',passed:snapshot.boundNeedId===null&&snapshot.status==='OPEN'}];
+ }
+ const skills=Array.isArray(snapshot.candidate?.skills)?snapshot.candidate.skills:[];
+ const has=key=>skills.some(s=>typeof s==='string'&&skillPatterns[key].test(s));
+ return [...(scenario.has??[]).map(key=>({check:'has-'+key,passed:has(key)})),
+  ...(scenario.absent??[]).map(key=>({check:'absent-'+key,passed:!has(key)})),
+  {check:'not-activated',passed:snapshot.profileStatus==='DRAFT'&&snapshot.status==='OPEN'}];
+}
+function distribution(rows,key){
+ const a=rows.map(r=>r[key]).filter(Number.isFinite).sort((a,b)=>a-b);
+ return {n:a.length,min:a[0]??null,p50:a.length?a[Math.ceil(a.length*.5)-1]:null,p90:a.length?a[Math.ceil(a.length*.9)-1]:null,max:a.at(-1)??null};
+}
+async function runDomain(domain,owner,key,preview,report){
+ const need=domain.purpose==='NEED',openId=randomUUID();
+ const opened=await rpc(owner.client,need?'rpc_ai_open_need_conversation_owned_v2':'rpc_open_worker_ai',{p_client_request_id:openId});
+ ensure(uuid(opened.conversationId),'QA_BENCHMARK_OPEN_INVALID');
+ if(need)ensure(opened.authoritative===true&&same(opened.clientRequestId,openId)&&opened.idempotentReplay===false,'QA_BENCHMARK_OPEN_INVALID');
+ else ensure(same(opened.accountId,owner.accountId)&&opened.profileStatus==='DRAFT'&&opened.status==='OPEN'&&Array.isArray(opened.messages)&&opened.messages.length===0&&Array.isArray(opened.candidate?.skills)&&opened.candidate.skills.length===0,'QA_BENCHMARK_WORKER_NOT_FRESH_DRAFT');
+ const conversationId=opened.conversationId;
+ for(const scenario of domain.cases){
+  const clientRequestId=randomUUID();
+  const result=await measureTurn({endpoint:domain.endpoint,conversationId,clientRequestId,text:scenario.text,token:owner.token,key});
+  const t=performance.now();let recovery=null,snapshot=null;
+  const args={p_conversation_id:conversationId,p_client_request_id:clientRequestId};
+  try{
+   recovery=await rpc(owner.client,need?'rpc_ai_recover_need_turn_v2':'rpc_read_worker_ai_turn_recovery',
+    need?args:{...args,p_expected_user_id:owner.accountId});
+   snapshot=await rpc(owner.client,need?'rpc_ai_need_review_v2':
+    preview.EXPO_PUBLIC_USKOCI_WORKER_SIGNED_REVIEW==='true'?'rpc_read_worker_ai_taxonomy':'rpc_read_worker_ai',{p_conversation_id:conversationId});
+  }catch{/* Uncertain outcome stops below; no automatic resend. */}
+  const recovered=recovery?.authoritative===true&&same(recovery.accountId,owner.accountId)&&same(recovery.conversationId,conversationId)
+   &&same(recovery.clientRequestId,clientRequestId)&&recovery.turn?.state==='SUCCEEDED'&&same(recovery.turn.turnId,result.turn?.turnId);
+  const checks=snapshot?checkFacts(domain.purpose,scenario,snapshot):[];
+  const row={purpose:domain.purpose,scenario:scenario.id,...result.metrics,readbackMs:Math.round(performance.now()-t),
+   readbackSucceeded:recovered,providerDispatched:typeof recovery?.providerDispatched==='boolean'?recovery.providerDispatched:null,checks};
+  report.push(row);console.log(JSON.stringify(row));
+  ensure(result.succeeded&&recovered,'QA_BENCHMARK_UNCONFIRMED_STOP_NO_RETRY');
+  ensure(checks.length>0,'QA_BENCHMARK_SNAPSHOT_UNAVAILABLE');
+ }
+}
+async function selfTest(){
+ assert.equal(plan('smoke',1000000).planned,4);
+ assert.equal(plan('matrix',3000000).planned,12);
+ assert.throws(()=>plan('matrix',1000000),/CEILING_EXCEEDED/);
+ assert.throws(()=>plan('smoke',0),/CEILING_REQUIRED/);
+ assert.throws(()=>plan('invalid',1000000),/MODE_INVALID/);
+ assert.deepEqual(distribution([{x:3},{x:null},{x:1},{x:2}],'x'),{n:3,min:1,p50:2,p90:3,max:3});
+ const conversationId=randomUUID(),clientRequestId=randomUUID(),turnId=randomUUID(),attemptId=randomUUID();
+ const event=(sequence,kind,extra={})=>({conversationId,clientRequestId,turnId,attemptId,sequence,kind,...extra});
+ const frames=[event(1,'accepted'),event(2,'text_delta',{text:'Razumem.',provisional:true}),
+  event(3,'final',{turn:{conversationId,clientRequestId,turnId,attemptId,state:'SUCCEEDED'}})];
+ let calls=0;
+ const result=await measureTurn({endpoint:'uskoci-ai-interview',conversationId,clientRequestId,text:'Test',token:'fixture',key:'fixture',
+  fetcher:async(url,init)=>{calls++;assert.equal(url,DEV+'/functions/v1/uskoci-ai-interview');
+   assert.equal(init.headers['x-uskoci-ai-provisional-stream'],'v1');assert.equal(init.headers['x-uskoci-need-facts'],'registry-v1');
+   return new Response(frames.map(f=>'data: '+JSON.stringify(f)+'\n\n').join(''),{headers:{'content-type':'text/event-stream'}});
+  }});
+ assert.equal(calls,1);assert.equal(result.succeeded,true);assert.equal(result.metrics.previewCharacters,8);
+ assert.ok(Number.isFinite(result.metrics.firstTextMs));assert.ok(result.metrics.completeMs>=result.metrics.firstTextMs);
+ assert.ok(checkFacts('WORKER',WORKER[0],{candidate:{skills:['Časovi francuskog']},profileStatus:'DRAFT',status:'OPEN'}).every(x=>x.passed));
+ console.log('AI DEV benchmark offline fixture passed (no network, no provider)');
+}
+async function main(){
+ if(process.argv.includes('--self-test'))return selfTest();
+ const requesterEmail=requiredQaEnv('QA_REQUESTER_EMAIL'),requesterPassword=requiredQaEnv('QA_REQUESTER_PASSWORD');
+ const workerEmail=requiredQaEnv('QA_WORKER_EMAIL'),workerPassword=requiredQaEnv('QA_WORKER_PASSWORD');
+ ensure(requesterEmail.trim().toLowerCase()!==workerEmail.trim().toLowerCase(),'QA_BENCHMARK_ACCOUNTS_MUST_DIFFER');
+ const preview=JSON.parse(readFileSync(new URL('../eas.json',import.meta.url),'utf8')).build.preview.env;
+ const key=preview.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+ ensure(preview.EXPO_PUBLIC_SUPABASE_URL===DEV&&/^sb_publishable_[A-Za-z0-9_-]{16,}$/.test(key??''),'QA_BENCHMARK_WRONG_TARGET');
+ const budgetSource=readFileSync(new URL('../supabase/functions/_shared/aiTestBudget.ts',import.meta.url),'utf8');
+ ensure(Number(/llmReservationMicrousd:\s*(\d+)/.exec(budgetSource)?.[1])===RESERVE,'QA_BENCHMARK_RESERVATION_CHANGED');
+ const rawCeiling=requiredQaEnv('QA_AI_BENCHMARK_MAX_MICROUSD');
+ ensure(/^\d+$/.test(rawCeiling),'QA_BENCHMARK_CEILING_REQUIRED');
+ const selected=plan(process.env.QA_AI_BENCHMARK_MODE??'smoke',Number(rawCeiling));
+ const [requester,worker]=await Promise.all([signIn(key,requesterEmail,requesterPassword),signIn(key,workerEmail,workerPassword)]);
+ ensure(!same(requester.accountId,worker.accountId),'QA_BENCHMARK_ACCOUNTS_MUST_DIFFER');
+ const report=[],startedAt=new Date().toISOString();
+ try{
+  for(const domain of selected.domains)await runDomain(domain,domain.purpose==='NEED'?requester:worker,key,preview,report);
+ }finally{
+  const summaries=selected.domains.map(domain=>{const rows=report.filter(r=>r.purpose===domain.purpose);
+   return {purpose:domain.purpose,turns:rows.length,firstTextMs:distribution(rows,'firstTextMs'),completeMs:distribution(rows,'completeMs'),
+    readbackMs:distribution(rows,'readbackMs'),confirmed:rows.filter(r=>r.readbackSucceeded).length,
+    providerDispatched:rows.filter(r=>r.providerDispatched===true).length,
+    semanticFailed:rows.reduce((n,r)=>n+r.checks.filter(c=>!c.passed).length,0)};});
+  console.log(JSON.stringify({kind:'AI_DEV_BENCHMARK_SUMMARY',startedAt,endedAt:new Date().toISOString(),plannedTurns:selected.planned,
+   submittedTurns:report.length,reservedUpperBoundMicrousd:selected.reservedUpperBoundMicrousd,summaries,
+   scope:'Node SSE and owned readback; no native render or exact inference count/token proof. Correlate server budget and usage separately.'}));
+ }
+ ensure(report.length===selected.planned&&report.every(r=>r.terminalSucceeded&&r.readbackSucceeded&&r.checks.every(c=>c.passed)),'QA_BENCHMARK_FAILED');
+}
+main().catch(error=>{
+ const code=error instanceof Error&&/^(?:MISSING_QA_ENV|QA_BENCHMARK_)[A-Z0-9_:a-z]*$/.test(error.message)?error.message:'QA_BENCHMARK_FAILED';
+ console.error(code);process.exitCode=1;
+});
