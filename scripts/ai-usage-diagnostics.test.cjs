@@ -107,3 +107,34 @@ test('first useful text telemetry records one duration and never logs provider t
   assert.deepEqual(calls, [['AI_FIRST_TEXT_MS', 'NEED', 350]]);
   assert.equal(JSON.stringify(calls).includes('Prva korisna rečenica'), false);
 });
+
+test('provider first text and first emitted stream text are separate count-only timings', async () => {
+  const { createAiFirstTextRecorder } = await import('../supabase/functions/_shared/aiPhaseTiming.mjs');
+  const originalNow = Date.now, originalInfo = console.info;
+  let now = 1000;
+  const calls = [];
+  try {
+    Date.now = () => now;
+    console.info = (...args) => calls.push(args);
+    const raw = createAiFirstTextRecorder('NEED', 900);
+    const delivered = createAiFirstTextRecorder('NEED', 900, 'STREAM_DELIVERY');
+    now = 1100; raw('PRIVATE TEXT');
+    now = 1500; delivered('PRIVATE TEXT'); delivered('again'); raw('again');
+  } finally {
+    Date.now = originalNow;
+    console.info = originalInfo;
+  }
+  assert.deepEqual(calls, [['AI_FIRST_TEXT_MS', 'NEED', 200], ['AI_FIRST_STREAM_DELIVERY_MS', 'NEED', 600]]);
+  assert.equal(JSON.stringify(calls).includes('PRIVATE TEXT'), false);
+});
+
+test('both Edge interviews measure from request entry and count only emitted text deltas', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const need = fs.readFileSync(path.join(__dirname, '../supabase/functions/uskoci-ai-interview/index.ts'), 'utf8');
+  const worker = fs.readFileSync(path.join(__dirname, '../supabase/functions/uskoci-worker-interview/index.ts'), 'utf8');
+  assert.ok(need.includes("createAiFirstTextRecorder('NEED', requestStartedAt)"));
+  assert.ok(need.includes("createAiFirstTextRecorder('NEED', requestStartedAt, 'STREAM_DELIVERY')"));
+  assert.ok(need.includes("if (event.kind === 'text_delta') recordStreamDelivery(event.text);"));
+  assert.ok(worker.includes("createAiFirstTextRecorder('WORKER',startedAt,'STREAM_DELIVERY')"));
+  assert.ok(worker.includes("if(kind==='text_delta') recordStreamDelivery(extra.text);"));
+});
