@@ -408,3 +408,59 @@ test('manual mixed application does not require a matching profile service or pr
   }
  } finally {await db.close();}
 });
+
+
+test('scoped agreement location is fail-closed across accepted versions and execution mode',async()=>{
+ const db=new PGlite();
+ try {
+  await schema(db); await db.exec(sql);
+  await db.exec(`CREATE TABLE public.agreements(id uuid PRIMARY KEY,need_id uuid,current_version integer NOT NULL);
+   CREATE TABLE public.agreement_versions(agreement_id uuid,version integer,terms jsonb,PRIMARY KEY(agreement_id,version));
+   CREATE TABLE public.agreement_execution(agreement_id uuid PRIMARY KEY,agreement_version integer,mode text);
+   INSERT INTO public.needs(id,execution_location_mode,accepts_remote) VALUES ('${id(1)}','STATIONARY',true);
+   INSERT INTO public.agreements VALUES ('${id(2)}','${id(1)}',2);
+   INSERT INTO public.agreement_versions VALUES ('${id(2)}',1,'{"executionScope":"ON_SITE"}'),('${id(2)}',2,'{"executionScope":"ON_SITE"}');
+   INSERT INTO public.agreement_execution VALUES ('${id(2)}',2,'PHYSICAL');`);
+  const app=candidateSource('application'),start=app.indexOf('CREATE FUNCTION private.agreement_exact_location_allowed_v1('),end=app.indexOf('DO $preimage$',start);
+  assert.ok(start>=0&&end>start);await db.exec(app.slice(start,end));
+  const allowed=async()=> (await db.query('SELECT private.agreement_exact_location_allowed_v1($1) allowed',[id(2)])).rows[0].allowed;
+  assert.equal(await allowed(),true);
+  await db.exec("UPDATE public.agreement_execution SET mode='REMOTE'");assert.equal(await allowed(),false);
+  await db.exec("UPDATE public.agreement_execution SET mode='PHYSICAL',agreement_version=1");assert.equal(await allowed(),false);
+  await db.exec("UPDATE public.agreement_execution SET agreement_version=2; UPDATE public.agreement_versions SET terms='{}' WHERE version=2");assert.equal(await allowed(),false);
+  await db.exec("UPDATE public.agreement_versions SET terms='{\"executionScope\":\"REMOTE\"}' WHERE version=2");assert.equal(await allowed(),false);
+  await db.exec("UPDATE public.agreement_versions SET terms='{\"executionScope\":\"ON_SITE\"}' WHERE version=2");assert.equal(await allowed(),true);
+  await db.exec("UPDATE public.agreement_versions SET terms='{}' WHERE version=1");assert.equal(await allowed(),false);
+  await db.exec("UPDATE public.needs SET accepts_remote=false; UPDATE public.agreement_versions SET terms='{}'");assert.equal(await allowed(),true,'legacy physical agreement remains readable');
+  await db.exec("UPDATE public.agreement_execution SET mode='REMOTE'");assert.equal(await allowed(),false,'legacy remote execution cannot inherit a physical task grant');
+  await db.exec("UPDATE public.agreement_execution SET mode='PHYSICAL'; UPDATE public.needs SET execution_location_mode='REMOTE'");assert.equal(await allowed(),false);
+  for(const role of ['anon','authenticated','service_role']) assert.equal((await db.query("SELECT has_function_privilege($1,'private.agreement_exact_location_allowed_v1(uuid)','EXECUTE') allowed",[role])).rows[0].allowed,false);
+ } finally {await db.close();}
+});
+
+test('scoped command readback exposes only caller-owned current snapshot, including legacy absence',async()=>{
+ const db=new PGlite();
+ try {
+  await db.exec(`CREATE SCHEMA private; CREATE SCHEMA auth; CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
+   CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT NULLIF(current_setting('fixture.uid',true),'')::uuid $$;
+   CREATE FUNCTION private.closure_assert_open(uuid) RETURNS void LANGUAGE plpgsql STABLE AS $$ BEGIN IF current_setting('fixture.closure',true)='closed' THEN RAISE EXCEPTION 'CLOSURE_BLOCKED'; END IF; END $$;
+   CREATE TABLE public.marketplace_responses(id uuid PRIMARY KEY,need_id uuid,worker_account_id uuid,current_version integer,submitted_against_need_revision integer,
+    status text,price_rsd integer,price_basis text,covered_slots integer,scope_note text,proposed_start_at timestamptz,proposed_end_at timestamptz);
+   CREATE TABLE private.response_application_snapshots(response_id uuid,response_version integer,execution_scope text,PRIMARY KEY(response_id,response_version));
+   INSERT INTO public.marketplace_responses VALUES ('${id(1)}','${id(2)}','${id(3)}',2,4,'SUBMITTED',1000,'TOTAL',1,'note',NULL,NULL);
+   INSERT INTO private.response_application_snapshots VALUES ('${id(1)}',1,'ON_SITE'),('${id(1)}',2,'REMOTE');
+   SET fixture.uid='${id(3)}'; SET fixture.closure='open';`);
+  const app=candidateSource('application'),start=app.indexOf('CREATE FUNCTION public.rpc_read_own_application_command_state_v1('),end=app.indexOf('-- Preserve each owned application',start);
+  assert.ok(start>=0&&end>start);await db.exec(app.slice(start,end));
+  const read=async(need=id(2))=>(await db.query('SELECT public.rpc_read_own_application_command_state_v1($1,$2) result',[id(1),need])).rows[0].result;
+  await db.exec('SET ROLE authenticated');
+  assert.equal((await read()).execution_scope,'REMOTE');assert.equal((await read()).current_version,2);assert.equal(await read(id(9)),null);
+  await db.exec(`SET fixture.uid='${id(8)}'`);assert.equal(await read(),null);
+  await db.exec(`SET fixture.uid='${id(3)}'; SET fixture.closure='closed'`);await assert.rejects(read(),/CLOSURE_BLOCKED/);
+  await db.exec("SET fixture.uid=''; SET fixture.closure='open'");await assert.rejects(read(),/AUTH_REQUIRED/);
+  await db.exec(`RESET ROLE; SET fixture.uid='${id(3)}'; UPDATE public.marketplace_responses SET current_version=3; SET ROLE authenticated`);
+  assert.equal((await read()).execution_scope,null,'old or absent snapshot never implies a scope');
+  await db.exec('RESET ROLE');
+  for(const role of ['anon','service_role']) assert.equal((await db.query("SELECT has_function_privilege($1,'public.rpc_read_own_application_command_state_v1(uuid,uuid)','EXECUTE') allowed",[role])).rows[0].allowed,false);
+ } finally {await db.close();}
+});
