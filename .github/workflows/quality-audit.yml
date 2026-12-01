@@ -39,6 +39,9 @@ jobs:
       - name: TypeScript
         if: "!cancelled() && steps.install.outcome == 'success'"
         run: npx --no-install tsc --noEmit
+      - name: Existing automated tests
+        if: "!cancelled() && steps.install.outcome == 'success'"
+        run: npm test
       - name: Expo Doctor (read-only diagnostic)
         if: "!cancelled() && steps.install.outcome == 'success'"
         run: npx --yes expo-doctor@1.20.6
@@ -60,9 +63,6 @@ jobs:
         if: "!cancelled() && steps.install.outcome == 'success'"
         continue-on-error: true
         run: node scripts/check-android-release-readiness.cjs
-      - name: Existing automated tests
-        if: "!cancelled() && steps.install.outcome == 'success'"
-        run: npm test
       - name: Confirm tracked source and lockfile are unchanged
         if: "!cancelled() && steps.install.outcome == 'success'"
         run: git diff --exit-code
