@@ -7,6 +7,8 @@ on:
     paths:
       - eslint.config.js
       - .github/workflows/quality-audit.yml
+      # Full CI at explicit AI execution checkpoints, not each small source commit.
+      - 'docs/plan/AI_P0_EXECUTION_*.md'
   workflow_dispatch:
 
 permissions:
