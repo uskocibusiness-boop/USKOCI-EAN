@@ -16,7 +16,7 @@ export function createAiTurnStreamDecoder(input: {
   text?: string; allowConversationIntent?: boolean;
 }) {
   let sequence = 0, attempt: string | null = null, turn: string | null = null;
-  let text = '', terminal = false, safeError = false, receipt: unknown = undefined;
+  let textLength = 0, terminal = false, safeError = false, receipt: unknown = undefined;
   // Provisional (pre-guard) and verified text never mix within one attempt.
   let textKind: 'provisional' | 'verified' | null = null;
   let failureCode: typeof AI_CREDITS_UNAVAILABLE | null = null;
@@ -41,12 +41,12 @@ export function createAiTurnStreamDecoder(input: {
     sequence++;
     if (e.kind === 'text_delta') {
       if (typeof e.text !== 'string' || !e.text || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(e.text)
-        || text.length + e.text.length > 1500) throw new Error('AI_STREAM_INVALID');
+        || textLength + e.text.length > 1500) throw new Error('AI_STREAM_INVALID');
       if (Object.hasOwn(e, 'provisional') && e.provisional !== true) throw new Error('AI_STREAM_INVALID');
       const kind = e.provisional === true ? 'provisional' : 'verified';
       if (textKind && textKind !== kind) throw new Error('AI_STREAM_INVALID');
       textKind = kind;
-      text += e.text; input.onText(e.text);
+      textLength += e.text.length; input.onText(e.text);
     } else if (e.kind === 'final') {
       const result = record(e.turn);
       if (!result || !turn || !attempt || result.state !== 'SUCCEEDED'
@@ -78,14 +78,22 @@ export async function requestAiTurnStream(input: AiTurnStreamOptions & {
   /** Recovery names only the existing command. No new text, media or intent is submitted. */
   preparedMode?: 'CHECK_PREPARED' | 'RESUME_PREPARED';
 }): Promise<{ data: unknown; error: { message: string } | null; conversationIntent?: AiConversationIntent | null }> {
-  const abort = new AbortController(), stop = () => abort.abort();
+  const abort = new AbortController();
+  let rejectStopped: (error: Error) => void = () => {};
+  const stoppedIO = new Promise<never>((_resolve, reject) => { rejectStopped = reject; });
+  // Some native transports may not settle their pending read on abort. Do not
+  // let an expired/abandoned turn block the existing owned receipt recovery.
+  void stoppedIO.catch(() => undefined);
+  const stop = () => { abort.abort(); rejectStopped(new Error('AI_STREAM_STOPPED')); };
   const timer = setTimeout(stop, Math.max(0, input.deadline - Date.now()));
   input.signal?.addEventListener('abort', stop, { once: true });
+  if (input.signal?.aborted) stop();
   const current = () => !abort.signal.aborted && !input.signal?.aborted && Date.now() < input.deadline && input.current();
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  let response: Awaited<ReturnType<typeof expoFetch>> | undefined;
   try {
     if (!current()) throw new Error('AI_STREAM_STOPPED');
-    const response = await expoFetch(input.url + '/functions/v1/' + (input.endpoint ?? 'uskoci-ai-interview'), {
+    const pendingResponse = expoFetch(input.url + '/functions/v1/' + (input.endpoint ?? 'uskoci-ai-interview'), {
       method: 'POST', signal: abort.signal, redirect: 'error',
       headers: { Authorization: 'Bearer ' + input.accessToken, apikey: input.anonKey, 'Content-Type': 'application/json', Accept: input.preparedMode === 'CHECK_PREPARED' ? 'application/json' : 'text/event-stream', [AI_DIAGNOSTICS_HEADER]: AI_DIAGNOSTICS_VERSION,
         ...(input.onConversationIntent && !input.preparedMode ? { [AI_CONVERSATION_INTENT_HEADER]: AI_CONVERSATION_INTENT_CAPABILITY } : {}),
@@ -98,10 +106,18 @@ export async function requestAiTurnStream(input: AiTurnStreamOptions & {
         ...(input.preparedMode ? { mode: input.preparedMode } : { text: input.text,
           ...(input.imageBase64 && input.imageMime ? { imageBase64: input.imageBase64, imageMime: input.imageMime } : {}) }),
       }),
+    }).then(value => {
+      // A native response can arrive after cancellation already won the race.
+      // No reader owns that response; release its body without waiting.
+      if (!current()) {
+        void value.body?.cancel().catch(() => undefined);
+        throw new Error('AI_STREAM_STOPPED');
+      }
+      return value;
     });
+    response = await Promise.race([pendingResponse, stoppedIO]);
     if (!current() || response.redirected || !response.body) throw new Error('AI_STREAM_STOPPED');
     if (!response.ok && response.status !== 409) {
-      void response.body.cancel().catch(() => undefined);
       return { data: null, error: { message: aiAvailabilityFromResponse(response.status, response.headers) ?? (response.status === 401 ? 'AUTH_REQUIRED' : response.status === 403 ? 'AI_ACCESS_DENIED'
         : response.status === 429 ? 'AI_RATE_LIMITED' : 'AI_SERVICE_UNAVAILABLE') } };
     }
@@ -120,7 +136,7 @@ export async function requestAiTurnStream(input: AiTurnStreamOptions & {
       if (lines.length) events.accept(JSON.parse(lines.join('\n')));
     };
     while (true) {
-      const part = await reader.read();
+      const part = await Promise.race([reader.read(), stoppedIO]);
       if (!current()) throw new Error('AI_STREAM_STOPPED');
       if (part.done) break;
       total += part.value.byteLength;
@@ -144,7 +160,8 @@ export async function requestAiTurnStream(input: AiTurnStreamOptions & {
     return { data: undefined, error: { message: 'AI_TURN_SEND_UNCONFIRMED' } };
   } finally {
     clearTimeout(timer); input.signal?.removeEventListener('abort', stop); abort.abort();
-    void reader?.cancel().catch(() => undefined);
+    if (reader) void reader.cancel().catch(() => undefined);
+    else void response?.body?.cancel().catch(() => undefined);
   }
 }
 

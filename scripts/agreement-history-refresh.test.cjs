@@ -259,3 +259,29 @@ test('the existing 15-second deadline bounds the whole refresh and forbids late 
   assert.equal(h.calls[0].signal.aborted, true); gate.resolve(); await Promise.resolve(); await Promise.resolve();
   assert.equal(h.calls.length, 1); assert.equal(h.timers.size, 0); h.model.stop();
 });
+
+test('focused resource ignores duplicate activation but refreshes on real refocus and fences old owners', async () => {
+  const source = fs.readFileSync(path.join(ROOT, 'src/data/focusedResource.ts'), 'utf8');
+  const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const mod = { exports: {} };
+  new Function('require', 'module', 'exports', compiled)(name => {
+    assert.equal(name, './readFailure'); return { readFailureReason: () => 'UNAVAILABLE' };
+  }, mod, mod.exports);
+  for (const coalesce of [false, true]) {
+    let owned = true;
+    const reads = [];
+    const model = mod.exports.createFocusedResource(signal => {
+      const waiting = deferred(); reads.push({ ...waiting, signal }); return waiting.promise;
+    }, () => owned, { coalesce, retainOnRefresh: true });
+    model.start(); model.start();
+    assert.equal(reads.length, 1); assert.equal(reads[0].signal.aborted, false);
+    reads[0].resolve('first'); await reads[0].promise; await Promise.resolve(); await Promise.resolve();
+    model.start(); assert.equal(reads.length, 1); assert.equal(model.snapshot().data, 'first');
+    model.stop(); model.start();
+    assert.equal(reads.length, 2); assert.equal(model.snapshot().data, 'first');
+    owned = false; model.start();
+    assert.equal(reads[1].signal.aborted, true); assert.equal(model.snapshot().data, null);
+    reads[1].resolve('previous owner'); await reads[1].promise; await Promise.resolve();
+    assert.equal(model.snapshot().data, null);
+  }
+});

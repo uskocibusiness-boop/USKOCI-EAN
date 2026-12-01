@@ -1,4 +1,4 @@
-import { formatFullCatalogHierarchy } from './backgroundTaxonomyArchitect.mjs';
+import { formatFullCatalogHierarchy, normalizedClassificationIdentity } from './backgroundTaxonomyArchitect.mjs';
 
 const actions = ['REUSE_EXISTING', 'EXTEND_MODE', 'CREATE_CHILD', 'CREATE_NEW_BRANCH', 'NEEDS_CLARIFICATION', 'AMBIGUOUS'];
 const fields = ['service', 'mode', 'action', 'categoryId', 'parentId', 'proposedPath', 'ambiguityPrompt', 'reason'];
@@ -21,19 +21,20 @@ export function withSinglePassTaxonomySchema(schema) {
   } }, required: [...(schema.required ?? []), 'taxonomyDecisions'] };
 }
 
-export function singlePassTaxonomyInstruction(catalog, purpose) {
-  const rules = 'CLASSIFICATION in this response: private taxonomyDecisions only, never assistantMessage/title/description/bio. Server resolves catalog IDs at turn completion; that is not Publish/Save or proof of either write. '
-    + 'SEMANTIC MATCHING: first understand the actual requested or explicitly offered work from the current USER message, owned history and confirmed facts. Then compare meanings across the WHOLE catalog, not merely words. Ask yourself: would someone who offers the existing service actually have the competency required by this work, and vice versa? REUSE/EXTEND_MODE only for the same competency, including genuine synonyms. A LEAF marker means no children yet, not that its meaning is sufficiently specific. If a related entry is a wider family and a distinction changes who can perform the work, select its deepest suitable parent and CREATE_CHILD with the concrete reusable service. If no suitable family exists, CREATE_NEW_BRANCH. Never silently drop a specific subject, language, material technique, equipment type or other distinction when it changes the required competency. Translation and proofreading are different competencies. Do not create children for size, location, dates, prices, customer purpose, delivery details or skill level alone unless they truly change the competency. Examples: painting a bedroom and living room reuse Krečenje i moleraj; painting a car is different. Teaching English and teaching French are separate competencies under Časovi stranih jezika; a tutor of one cannot be assumed to teach the other. Fixing a washer is not fixing any appliance; servicing a washing machine can reuse the same washer-repair service. Examples illustrate the decision, not an exhaustive service list. Never assume a broader competence than the USER stated. Avoid duplicate branches and unnecessary levels. decision.service exactly matches effective need.category/offered skill after this reply’s corrections. Branch labels describe reusable services, without personal/contact/address/price/date data. '
-    + 'REUSE_EXISTING: real leaf categoryId with requested mode. EXTEND_MODE: same leaf ID, missing requested mode. Both: parentId="", proposedPath=[]. CREATE_CHILD: deepest suitable real parentId, categoryId="", proposedPath = only the NEW labels below that parent, ending in service, never the parent or its ancestors (parent „Potrčko“ → ["Statiranje"], not ["Potrčko","Statiranje"]; 3–120 characters each). CREATE_NEW_BRANCH: empty IDs, complete new path ending in service. Never invent UUIDs. '
-    + 'NEEDS_CLARIFICATION/AMBIGUOUS: only a real work distinction; ambiguityPrompt is the ONE plain-language question also asked in assistantMessage. Otherwise ambiguityPrompt="". Never turn a technical failure into a request to repeat known facts. reason is internal: one short clause, 10–140 characters (longer text is discarded). ';
+export function singlePassTaxonomyInstruction(catalog, purpose, mixedExecution = false) {
+  const rules = "CLASSIFICATION: private taxonomyDecisions only, never assistantMessage/title/description/bio. SQL resolves IDs; no Publish/Save authority. "
+    + "SEMANTIC MATCHING: use current USER, owned history and confirmed facts across WHOLE catalog. REUSE/EXTEND_MODE only equivalent competency, including synonyms, not similar labels. LEAF is not proof of specificity. If distinction changes who can perform work, choose deepest suitable parent and CREATE_CHILD with the concrete reusable service; CREATE_NEW_BRANCH only if no family fits. Keep competency-changing subject/language/material/technique/equipment. Translation and proofreading are different competencies. Teaching English and teaching French are separate competencies. Room painting vs car painting differs; washer servicing can reuse washer repair, not broad appliance repair. Size/place/date/price/purpose/delivery/level alone do not create children. Never broaden consent/duplicate branches. decision.service matches effective need.category/offered skill after correction; labels exclude private/contact/address/price/date data. "
+    + "REUSE_EXISTING: real leaf ID with mode; EXTEND_MODE: same leaf missing mode. Both parentId=\"\", proposedPath=[]. CREATE_CHILD: real deepest parentId, categoryId=\"\", proposedPath=NEW labels below parent (e.g. Potrčko → [\"Statiranje\"]), ending in service, each 3–120 chars. CREATE_NEW_BRANCH: empty IDs, full new path ending in service. Never invent UUIDs. "
+    + "NEEDS_CLARIFICATION/AMBIGUOUS: real work ambiguity only; ambiguityPrompt=one plain question also in assistantMessage, otherwise \"\". No repeat of known facts for technical failure. reason=internal short clause, 10–140 chars. ";
   const scope = purpose === 'WORKER_CAPABILITY'
-    ? 'One decision per offered service/mode; BOTH = ON_SITE + REMOTE with one ID/path. serviceModeChangesJson follows intended modes; preserve unchanged saved/draft IDs, including mode/handoff edits. Never restore removed services. UNKNOWN only for clarification. '
-      + 'Keep independent competencies separate in serviceChanges, serviceModeChangesJson and taxonomyDecisions: a user offering English and French explicitly offers two services, not one umbrella. Combine only true equivalents, never adjacent specialties or independent offers. Existing saved identity is authoritative for unchanged scope, not a reason to retain a known broad mistake when the CURRENT USER explicitly clarifies it. In a scope correction use REPLACE of the exact old label plus ADD for each additional explicitly offered distinct competency, all with verbatim current USER evidence, and keep unrelated services. For a mixed correction use the existing WORKER_EDIT_SERVICE intent; do not emit conflicting edits or directly write patch.skills. Do not infer omitted modes or use an old quote to expand consent. If an umbrella is genuinely unclear, ask one natural question about the work and do not claim it is classified. Do not ask for known facts or technical catalog names. Preserve explicit exclusions. '
-    : 'Classify one effective service using typed task_geography, not city alone. The effective need.category must name the specific work, not its family; include the competency-changing detail in that label and taxonomyDecisions. Handoff/location/time/price stay in facts, not taxonomy metadata. Unknown mode: ask about execution and return no decision. '
-      + 'An existing category is context, not a ban on a user correction. Understand the latest message and owned history in either Serbian script. Return a decision for changed work/scope/execution/handoff in this same response, without asking the person for a catalog name. Whenever the effective service and its execution mode are known, return its ONE decision in EVERY response, even when unchanged: repeat the same valid choice (same categoryId, or the same parentId and path) because the server binds classification to each completed turn. If the previously chosen family was too broad, preserve the known concrete work and correct its classification using the supplied evidence contract. Never switch to a different branch merely to fill this array. ';
-  if (!catalog?.verifiedComplete) return rules + scope
+    ? "One decision per new/changed/unresolved service/mode; BOTH = ON_SITE + REMOTE with one ID/path. Omit unchanged owned saved/draft identities; server revalidates and carries them. serviceModeChangesJson follows modes; mode/handoff edits retain valid ID. Never restore removed services; UNKNOWN only for clarification. "
+      + "Keep distinct competencies in serviceChanges, serviceModeChangesJson and taxonomyDecisions (English + French = two). Current correction overrides broad old identity. REPLACE exact old label + ADD explicit additional competency, verbatim CURRENT USER evidence; preserve unrelated services/exclusions. Combined correction: WORKER_EDIT_SERVICE, no conflicting edits/patch.skills. No inferred omitted modes or expanded consent from old quotes. Genuine umbrella ambiguity: one natural work question, no known facts/catalog names. "
+    : "Classify one effective service by typed task_geography, not city. need.category names specific work, not family; include competency detail in label/decision. Handoff/location/time/price stay in facts. Unknown mode: ask execution, no decision. "
+      + "Existing category can be corrected. Either Serbian script: decisions for changed work/scope/execution/handoff now, no catalog question. With known service/mode return one decision per turn for server binding unless runtime permits empty taxonomyDecisions for unchanged exact identity. Otherwise reuse same valid ID/path; correct overbroad family from evidence. Never switch branch just to fill array. ";
+  const effectiveScope = purpose === 'NEED_SERVICE' && mixedExecution ? scope.replace('return one decision per turn for server binding', 'return one decision per allowed execution mode for server binding') + ' For explicitly interchangeable online or physical work, acceptsRemote=true requires ON_SITE and REMOTE for the same service and exactly the same category ID or new path. Never classify different services as one mixed task. Mandatory physical work stays ON_SITE.' : scope;
+  if (!catalog?.verifiedComplete) return rules + effectiveScope
     + 'Catalog unavailable: taxonomyDecisions=[]; keep useful facts, do not assume missing categories or promise classification readiness.';
-  return rules + scope + `Complete server catalog, version ${catalog.catalogVersion}. Indented tree nodes: [categoryId LEAF MODES] label ~ aliases. Indentation defines the hierarchy. Use only these existing IDs:\n`
+  return rules + effectiveScope + `Complete server catalog, version ${catalog.catalogVersion}. Indented tree nodes: [categoryId LEAF MODES] label ~ aliases. Indentation defines the hierarchy. Use only these existing IDs:\n`
     + formatFullCatalogHierarchy(catalog);
 }
 
@@ -62,6 +63,22 @@ export function takeSinglePassTaxonomy(value) {
 // Already validated model output only; no provider, retry, new authority or
 // partial truncation. Leave room for jsonb overhead under the existing 18KB
 // capture contract. Oversize metadata must not discard useful dialogue facts.
+/** Two alternatives for one task, never two distinct competencies. */
+export function needMixedPlanIdentity(proposals) {
+  if (!Array.isArray(proposals) || proposals.length !== 2) return false;
+  const [a,b]=proposals;
+  if (!a || !b || typeof a.service !== 'string' || a.service !== b.service
+    || !['ON_SITE','REMOTE'].includes(a.mode) || !['ON_SITE','REMOTE'].includes(b.mode) || a.mode===b.mode) return false;
+  const remote = a.mode==='REMOTE'?a:b;
+  const onsite = a.mode==='ON_SITE'?a:b;
+  if (!remote.handoff || Object.hasOwn(onsite,'handoff')) return false;
+  if (['REUSE_EXISTING','EXTEND_MODE'].includes(a.action) && ['REUSE_EXISTING','EXTEND_MODE'].includes(b.action))
+    return typeof a.categoryId==='string' && a.categoryId.length===36 && a.categoryId.toLowerCase()===String(b.categoryId).toLowerCase();
+  return ['CREATE_CHILD','CREATE_NEW_BRANCH'].includes(a.action) && a.action===b.action &&
+    a.parentId===b.parentId && Array.isArray(a.proposedPath) && a.proposedPath.length>0 &&
+    JSON.stringify(a.proposedPath)===JSON.stringify(b.proposedPath);
+}
+
 export function singlePassCapturePlan(built, catalog) {
   if (!Number.isSafeInteger(built?.catalogVersion) || built.catalogVersion < 1
       || !Array.isArray(built.proposals) || built.proposals.length < 1 || built.proposals.length > 24
@@ -118,16 +135,29 @@ export function serviceConfirmationQuestion(service) {
     : 'Kako biste jednom rečenicom opisali posao koji Vam treba?';
 }
 
-// Per-turn runtime reminder (request-local, never cached). When the effective
-// service and mode are known, every model turn must carry its decision so the
-// server can bind classification to the completed turn, including CLARIFY and
-// map/location turns. A technical stored category must be replaced by a label.
-export function needClassificationReminder(category, mode) {
+// Shared by the request-local reminder and the post-provider fallback. Exact
+// means the same normalized label or registered alias, never array order or a
+// lossy spelling heuristic. The returned identity is still a proposal to SQL.
+export function needCatalogIdentity(catalog, service) {
+  const key = normalizedClassificationIdentity(service);
+  const matches = catalog?.verifiedComplete && key ? catalog.byNormalizedKey?.get(key) ?? [] : [];
+  return { leaf: matches.length === 1 && matches[0].isLeaf === true ? matches[0] : null, ambiguous: matches.length > 1 };
+}
+
+// Per-turn runtime reminder (request-local, never cached). The server can bind
+// an unchanged, unambiguous existing identity without redundant provider output.
+// A changed scope or an unresolved semantic choice still requires a decision.
+export function needClassificationReminder(category, mode, catalog, allowReuse = true) {
   if (typeof category !== 'string' || category.trim().length < 3) return '';
   const label = humanServiceLabel(category);
-  if (!label) return 'Sačuvana need.category je tehnički identifikator, ne naziv usluge. U ovom odgovoru predložite need.category kao prirodan naziv posla iz opisa (nikada ID ili šifru) i za nju vratite taxonomyDecisions.';
-  if (mode !== 'ON_SITE' && mode !== 'REMOTE') return '';
-  return `Usluga ovog zadatka je „${label}“ (${mode}). taxonomyDecisions u ovom odgovoru mora da sadrži tačno jednu odluku za nju; ako se ništa nije promenilo, ponovite istu odluku.`;
+  if (!label) return 'Sačuvana need.category je tehnički identifikator, ne naziv usluge. U ovom odgovoru predložite need.category kao prirodan naziv posla iz opisa (nikada ID ili šifru).' + (catalog?.verifiedComplete ? ' Za nju vratite taxonomyDecisions.' : ' Katalog je nedostupan; taxonomyDecisions=[].');
+  if (!catalog?.verifiedComplete || !['ON_SITE','REMOTE','BOTH'].includes(mode)) return '';
+  const modes = mode === 'BOTH' ? ['ON_SITE','REMOTE'] : [mode];
+  const { leaf } = needCatalogIdentity(catalog, label);
+  if (allowReuse && modes.every(m => leaf?.modes?.includes(m)))
+    return `Usluga ovog zadatka je „${label}“ (${mode}) sa jednoznačnim poklapanjem u katalogu. Ako su usluga, obim, način rada i predaja nepromenjeni, taxonomyDecisions=[] (server proverava). Sama promena cene, termina, mesta ili broja ljudi nije nova klasifikacija. Za stvarnu promenu posla, obima, načina ili predaje vratite novu odluku.`;
+  return mode === 'BOTH' ? `Usluga ovog zadatka je „${label}“. Vratite dve odluke, ON_SITE i REMOTE, za isti ID ili putanju. Ako se ništa nije promenilo, ponovite istu odluku za oba načina.`
+    : `Usluga ovog zadatka je „${label}“ (${mode}). taxonomyDecisions u ovom odgovoru mora da sadrži tačno jednu odluku za nju; ako se ništa nije promenilo, ponovite istu odluku.`;
 }
 
 const PREMATURE_READINESS_OR_SAVE_RE = /sve je spremno|spremno za|vaš profil je sačuvan|profil je sačuvan|profil je aktiviran|zadatak je objavljen|želite li da objavite|odgovarajuću kategoriju|opis ostaje u nacrtu|^proverite sledeći korak\.$/iu;
@@ -135,9 +165,9 @@ const PREMATURE_READINESS_OR_SAVE_RE = /sve je spremno|spremno za|vaš profil je
 // Missing classification cannot turn a model's acknowledgement into a ready
 // card invitation. Keep real questions and every guarded business fact. This
 // message grants no authority: signed server review still owns actual readiness.
-// `serviceHint` (Need only): the effective service. Without a concrete question the
-// owner-facing fallback asks to confirm that service instead of a dead-end state.
-export function withUnresolvedSinglePassReply(turn, built, plan, serviceHint) {
+// `serviceHint` (Need only): the effective service. A known description needs
+// technical status, not another human confirmation of the same description.
+export function withUnresolvedSinglePassReply(turn, built, plan, serviceHint, technicalMessage = '') {
   if (!['ALLOW', 'CLARIFY'].includes(turn?.safety) || plan &&
       !built?.clarifications?.length && !built?.failures?.length && !built?.unresolvedServices?.length) return turn;
   // Only the Worker builder emits this list, after validating current quoted
@@ -148,7 +178,8 @@ export function withUnresolvedSinglePassReply(turn, built, plan, serviceHint) {
     ? built.unconfirmedModeServices.find(service => boundedText(service, 120) && service.trim().length >= 3) : null;
   // Need passes a string (possibly empty when its stored category was a
   // technical ID); Worker passes nothing and keeps its own fallback.
-  const serviceQuestion = typeof serviceHint === 'string' ? serviceConfirmationQuestion(serviceHint) : null;
+  const knownService = humanServiceLabel(serviceHint);
+  const serviceQuestion = typeof serviceHint === 'string' && !knownService ? serviceConfirmationQuestion(serviceHint) : null;
   const question = built?.clarifications?.[0]?.ambiguityPrompt
     || (unconfirmedService ? `Da li uslugu „${unconfirmedService}“ pružate na lokaciji, onlajn ili na oba načina?` : null);
   // An ordinary question can still collect a missing business fact. An internal
@@ -170,6 +201,14 @@ export function withUnresolvedSinglePassReply(turn, built, plan, serviceHint) {
   if (!question && pendingSemanticOnly && turn.dialogue?.next !== 'REVIEW'
       && cleanMessage.length > 0 && !PREMATURE_READINESS_OR_SAVE_RE.test(cleanMessage)) {
     return turn.dialogue ? { ...turn, dialogue: { ...turn.dialogue, next: 'ACK', questionKey: 'NONE' } } : turn;
+  }
+  // An absent or failed plan does not prove that a human fact is missing.
+  // Preserve the known description and the signed review gate.
+  const knownServiceFailure = knownService
+    ? 'Povezivanje usluge zahteva dodatnu proveru. Ne morate ponavljati opis posla.' : '';
+  if (!question && !pendingSemanticOnly && (technicalMessage || knownServiceFailure)) {
+    return { ...turn, assistantMessage: technicalMessage || knownServiceFailure,
+      ...(turn.dialogue ? { dialogue: { ...turn.dialogue, next: 'ACK', questionKey: 'NONE' } } : {}) };
   }
   const fallbackQuestion = !question && !pendingSemanticOnly ? serviceQuestion : null;
   return { ...turn, assistantMessage: question || (pendingSemanticOnly ? 'U redu, zabeležio sam 🙂 Ako želite još nešto da dodate ili promenite, slobodno recite.'

@@ -96,11 +96,17 @@ function mapCandidate(raw: any): KandidatProjekcija {
   // A count the read did not carry is unknown, never zero (review r4 rk item 4): "0 završenih poslova" was a number the
   // server never sent.
   const completed = Number.isInteger(trust?.completedCount) && trust.completedCount >= 0 ? trust.completedCount : null;
+  if (raw.providerCapacity !== undefined && !['PRIVATE','BUSINESS','UNKNOWN'].includes(raw.providerCapacity)) throw new Error('CANDIDATE_PROVIDER_CAPACITY_INVALID');
+  if (raw.executionScope != null && raw.executionScope !== 'ON_SITE' && raw.executionScope !== 'REMOTE') throw new Error('CANDIDATE_EXECUTION_SCOPE_INVALID');
+  if (raw.executionScopeReviewRequired !== undefined && typeof raw.executionScopeReviewRequired !== 'boolean') throw new Error('CANDIDATE_EXECUTION_SCOPE_REVIEW_INVALID');
   const evidence = dokaz(raw.applicationEvidence);
   const vozila = evidence.vozila;
 
   return {
     prijavaId: raw.responseId,
+    ...(raw.providerCapacity === undefined ? {} : { svojstvoPruzaoca: raw.providerCapacity }),
+    ...(raw.executionScope == null ? {} : { nacinIzvrsenja: raw.executionScope }),
+    ...(raw.executionScopeReviewRequired === undefined ? {} : { nacinIzvrsenjaZahtevaPotvrdu: raw.executionScopeReviewRequired }),
     radnikProfilId: raw.workerProfileId,
     verzija: raw.version,
     hash: raw.contentHash,
@@ -122,7 +128,7 @@ function mapCandidate(raw: any): KandidatProjekcija {
     prevozTekst: vozila === null ? 'Nije dokazano' : vozila.length ? vozila.join(', ') : 'Bez navedenog vozila',
     napomena: typeof raw.scopeNote === 'string' ? raw.scopeNote : '',
     stanje: raw.state,
-    mozeIzabrati: raw.canSelect === true && raw.state === 'SELECTABLE' && raw.calendarConflict !== true
+    mozeIzabrati: raw.canSelect === true && raw.state === 'SELECTABLE' && raw.calendarConflict !== true && raw.executionScopeReviewRequired !== true
       && (raw.applicationPriceBasis === 'TOTAL' || raw.applicationPriceBasis === 'HOURLY'),
     ...(raw.calendarConflict !== undefined ? { terminZauzet: raw.calendarConflict } : {}),
     dokazPrijave: evidence,

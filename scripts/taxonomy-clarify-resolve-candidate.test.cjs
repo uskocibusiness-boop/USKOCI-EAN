@@ -55,11 +55,11 @@ test('rollback preimage is the exact live DEV definition (functiondef + prosrc m
     assert.equal(fn.body_md5, LIVE_HELPERS[fn.signature], `${fn.signature} capture equals live DEV`);
 });
 
-test('Edge callers already build and send the plan for ALLOW and CLARIFY (no Edge change needed)', () => {
+test('Edge callers build plans for ALLOW and CLARIFY without admitting rejected geography', () => {
   const need = fs.readFileSync(path.join(ROOT, 'supabase/functions/uskoci-ai-interview/index.ts'), 'utf8');
   const worker = fs.readFileSync(path.join(ROOT, 'supabase/functions/uskoci-worker-interview/index.ts'), 'utf8');
   const shared = fs.readFileSync(path.join(ROOT, 'supabase/functions/_shared/singlePassTaxonomy.mjs'), 'utf8');
-  assert.match(need, /singlePassActive && aiTurn\.intentAllowsChanges && \['ALLOW','CLARIFY'\]\.includes\(aiTurn\.safety\)/);
+  assert.match(need, /singlePassActive && aiTurn\.intentAllowsChanges && !aiTurn\.geographyRejected && \['ALLOW','CLARIFY'\]\.includes\(aiTurn\.safety\)/);
   assert.match(need, /p_safety: aiTurn\.safety/);
   assert.match(worker, /singlePassActive && intentAllowsChanges && serviceChangesValid && \['ALLOW','CLARIFY'\]\.includes\(output\.safety\)/);
   // The receipt decoder still accepts both outcomes; SAFETY_UNRESOLVED remains valid for REVIEW/BLOCK replays.

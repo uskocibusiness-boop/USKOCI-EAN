@@ -80,10 +80,10 @@ export function clarificationQuestion(value) {
   return question;
 }
 
-export function withConversationIntentSchema(schema) {
+export function withConversationIntentSchema(schema, workerFinish = false) {
   return { ...schema, properties: {
     conversationIntent: { type: 'OBJECT', additionalProperties: false,
-      properties: { kind: { type: 'STRING', enum: CONVERSATION_INTENT_KINDS }, evidence: { type: 'STRING' } },
+      properties: { kind: { type: 'STRING', enum: workerFinish ? [...CONVERSATION_INTENT_KINDS, 'WORKER_FINISH'] : CONVERSATION_INTENT_KINDS }, evidence: { type: 'STRING' } },
       required: ['kind', 'evidence'] },
     ...schema.properties,
   }, required: [...(schema.required ?? []), 'conversationIntent'] };
@@ -94,7 +94,7 @@ export function takeConversationIntent(value, currentText) {
   if (!record(value)) return { output: value, intent: { kind: 'UNCLEAR', evidence: '' }, valid: false };
   const { conversationIntent, ...output } = value;
   const valid = exact(conversationIntent, ['kind', 'evidence'])
-    && CONVERSATION_INTENT_KINDS.includes(conversationIntent.kind)
+    && (CONVERSATION_INTENT_KINDS.includes(conversationIntent.kind) || conversationIntent.kind === 'WORKER_FINISH')
     && safeText(conversationIntent.evidence, 500)
     && (currentQuote(conversationIntent.evidence, currentText)
       || ['CONTINUE', 'UNCLEAR'].includes(conversationIntent.kind) && conversationIntent.evidence === '');
@@ -115,7 +115,15 @@ export function intentAllowsDomain(decision, domain, currentText) {
 export function guardInterviewIntentOutput(value, decision, domain, currentText) {
   if (!record(value) || !['ALLOW', 'CLARIFY', 'REVIEW', 'BLOCK'].includes(value.safety)) return value;
   const safetyHold = ['REVIEW', 'BLOCK'].includes(value.safety);
-  if (!safetyHold && intentAllowsDomain(decision, domain, currentText)) return value;
+  if (!safetyHold && intentAllowsDomain(decision, domain, currentText)) {
+    if (domain === 'WORKER' && decision.intent.kind === 'WORKER_FINISH') {
+      // Finish is read-only for new facts. The Worker still revalidates any
+      // earlier unresolved mode evidence against the owned conversation.
+      return { ...value, patch: { availability: null }, serviceChanges: [],
+        ...(Object.hasOwn(value, 'providerCapacityChangesJson') ? { providerCapacityChangesJson: '[]' } : {}) };
+    }
+    return value;
+  }
   const kind = decision.intent.kind;
   const roleSignal = explicitRoleSignal(currentText);
   let assistantMessage = value.assistantMessage;
@@ -152,7 +160,10 @@ export function guardInterviewIntentOutput(value, decision, domain, currentText)
 /** Attach only to an opted-in final event after the exact SQL receipt succeeds. */
 export function conversationIntentHint(decision, safety) {
   return decision?.valid && ['ALLOW', 'CLARIFY'].includes(safety)
-    ? { schemaVersion: INTERVIEW_INTENT_SCHEMA, ...decision.intent } : null;
+    ? { schemaVersion: INTERVIEW_INTENT_SCHEMA, ...decision.intent,
+      // V1 APKs already understand CONTINUE. Finish is server-internal and
+      // must not create a new client action or bypass signed review.
+      kind: decision.intent.kind === 'WORKER_FINISH' ? 'CONTINUE' : decision.intent.kind } : null;
 }
 
 export const workerServiceChangesSchema = { type: 'ARRAY', maxItems: 24, items: {
@@ -163,15 +174,16 @@ export const workerServiceChangesSchema = { type: 'ARRAY', maxItems: 24, items: 
 } };
 
 export function workerServiceChangesInstruction() {
-  return 'serviceChanges is the ONLY provider plan for changing services; NEVER output patch.skills. Return [] only when the current message contains no explicit service offer, re-offer, addition, removal or replacement. If the user explicitly re-offers a service already present in current candidate.skills, emit ADD with that EXACT existing label and a verbatim quote; this is an idempotent REUSE signal, the server keeps the service only once, and independent bio details may still be updated. Do NOT return [] for an explicit re-offer of an already-owned service. '
-    + 'Each item is {action,service,replacement,evidence}. ADD: service=exact existing candidate.skills label for an explicit re-offer (idempotent REUSE), or new concrete offered work, replacement="". REMOVE: service=EXACT existing candidate.skills label, replacement="". REPLACE: service=EXACT old label, replacement=new corrected work/scope. Every operation cites verbatim CURRENT USER evidence (1–500 characters). No duplicate/conflicting targets, renaming for style or speculative service suggestions. The server applies only these edits to the existing complete list; unmentioned services remain unchanged. '
-    + '“Takođe popravljam slavine”, “Sada radim i prevode”, “Додај и кошење траве” ADD the clearly offered service while retaining others. “Više ne radim selidbe” REMOVE only the identified existing moving service. “Prevoz radim, ali utovar više ne” keeps transport and removes only an identified loading service; if loading is part of a combined service, use REPLACE to retain its still-offered parts or ask if scope is unclear. A negative capability is never an ADD. '
-    + '“Mogu da nosim nameštaj, nemam kombi” offers physical moving help, not transport. “Imam kombi, ali ne radim utovar” does not by itself authorize adding every transport service. Initial concrete offers use ADD; knowledge, possessions, examples, questions, a different person’s skills, unclear removals and unsupported corrections use no service operation. Related service suggestions need explicit current-user agreement in the owned conversation. Existing availability/area/mode contracts remain separate.';
+  return "serviceChanges is the ONLY service edit plan; NEVER output patch.skills. Return [] only without an explicit offer/re-offer/add/remove/replace. Explicit re-offer: ADD with EXACT existing candidate.skills label and current quote (idempotent REUSE); keep one service, allow independent bio edits. Do NOT return [] for an explicit re-offer of an already-owned service. "
+    + "{action,service,replacement,evidence}: ADD new concrete work or exact owned label, replacement=\"\"; REMOVE EXACT existing label, replacement=\"\"; REPLACE EXACT old label with corrected work. Every operation needs verbatim CURRENT USER evidence (1–500 characters). No duplicate/conflicting targets, style renames or speculative additions. Server preserves unmentioned services. "
+    + "„Takođe popravljam slavine“, „Sada radim i prevode“, „Додај и кошење траве“ = ADD. „Više ne radim selidbe“ = REMOVE identified service only. „Prevoz radim, ali utovar više ne“ keeps transport, removes identified loading; combined service: REPLACE still-offered scope or clarify. Negative capability never ADD. "
+    + "„Mogu da nosim nameštaj, nemam kombi“ = moving help, not transport. „Imam kombi, ali ne radim utovar“ alone does not offer transport services. Knowledge, possessions, examples, questions, another person’s skills, unclear removals and unsupported corrections grant no operation. Suggestions require explicit current-user agreement. Availability/area/mode contracts separate.";
 }
 
 /** Translate a quoted mutation plan into the existing writer's complete list. */
 export function applyWorkerServiceChanges(output, changes, candidate, currentText, decision) {
   if (!intentAllowsDomain(decision, 'WORKER', currentText) || !['ALLOW', 'CLARIFY'].includes(output.safety)) return { output, valid: true };
+  if (decision.intent.kind === 'WORKER_FINISH') return { output: { ...output, patch: {} }, valid: true };
   const base = candidate?.skills;
   const { skills: providerSkills, ...independent } = output.patch;
   const kind = decision.intent.kind;

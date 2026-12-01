@@ -1,0 +1,143 @@
+name: USKOCI integration quality audit (integration audit)
+
+on:
+  push:
+    branches:
+      - work/uskoci-integration-20261129
+    paths:
+      - eslint.config.js
+      - .github/workflows/quality-audit.yml
+      # Full CI at explicit AI execution checkpoints, not each small source commit.
+      - 'docs/plan/AI_P0_EXECUTION_*.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    if: github.ref == 'refs/heads/work/uskoci-integration-20261129'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install existing locked application dependencies
+        id: install
+        run: npm ci
+      - name: Runtime dependency security audit (no fixes)
+        id: audit
+        if: "!cancelled() && steps.install.outcome == 'success'"
+        run: npm audit --omit=dev --audit-level=high
+      - name: Trace audited dependency chains (read only)
+        id: audit_chains
+        if: "!cancelled() && steps.install.outcome == 'success' && steps.audit.outcome == 'failure'"
+        shell: bash
+        run: |
+          # Identify why these packages are installed before proposing upgrades.
+          # No resolver changes, no audit threshold changes, no force fixes.
+          for package in cross-spawn compression brace-expansion node-forge source-map-js zod glob minimatch; do
+            printf '\n--- %s ---\n' "$package"
+            npm explain --omit=dev "$package" || echo 'Dependency chain unavailable; inspect lockfile.'
+          done
+      - name: Expo SDK dependency compatibility (no fixes)
+        id: expo_compat
+        if: "!cancelled() && steps.install.outcome == 'success'"
+        run: npx --no-install expo install --check
+      - name: TypeScript
+        id: typescript
+        if: "!cancelled() && steps.install.outcome == 'success'"
+        run: npx --no-install tsc --noEmit
+      - name: Existing automated tests
+        id: tests
+        if: "!cancelled() && steps.install.outcome == 'success'"
+        run: npm test
+      - name: Expo Doctor (read-only diagnostic)
+        id: doctor
+        if: "!cancelled() && steps.install.outcome == 'success'"
+        run: npx --yes expo-doctor@1.20.6
+      - name: ESLint (report only, no automatic fixes)
+        id: eslint
+        if: "!cancelled() && steps.install.outcome == 'success'"
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools_dir="$RUNNER_TEMP/uskoci-eslint"
+          npm install --prefix "$tools_dir" --no-save --package-lock=false --no-audit --no-fund eslint@9.39.4 eslint-config-expo@57.0.2
+          NODE_PATH="$tools_dir/node_modules" node "$tools_dir/node_modules/eslint/bin/eslint.js" src
+      - name: Knip unused-code audit (diagnostic only)
+        id: knip
+        if: "!cancelled() && steps.install.outcome == 'success'"
+        run: npx --yes knip@6.49.0 --no-exit-code
+      - name: Installed dependency tree integrity
+        id: tree
+        if: "!cancelled() && steps.install.outcome == 'success'"
+        run: npm ls --omit=dev
+      - name: Android production source readiness (report only)
+        id: android
+        if: "!cancelled() && steps.install.outcome == 'success'"
+        continue-on-error: true
+        run: node scripts/check-android-release-readiness.cjs
+      - name: Confirm tracked source and lockfile are unchanged
+        id: source_integrity
+        if: "!cancelled() && steps.install.outcome == 'success'"
+        run: git diff --exit-code
+
+      - name: Integration quality checkpoint summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo '### Source qualification — no deployment'
+            echo "Commit: $GITHUB_SHA"
+            echo '| Check | Outcome |'
+            echo '|---|---|'
+            echo '| Locked installation | ${{ steps.install.outcome }} |'
+            echo '| Runtime dependency security audit (no fixes) | ${{ steps.audit.outcome }} |'
+            echo '| Expo SDK dependency compatibility (no fixes) | ${{ steps.expo_compat.outcome }} |'
+            echo '| TypeScript | ${{ steps.typescript.outcome }} |'
+            echo '| Existing automated tests | ${{ steps.tests.outcome }} |'
+            echo '| Expo Doctor (read-only diagnostic) | ${{ steps.doctor.outcome }} |'
+            echo '| ESLint (report only, no automatic fixes) | ${{ steps.eslint.outcome }} |'
+            echo '| Knip unused-code audit (diagnostic only) | ${{ steps.knip.outcome }} |'
+            echo '| Installed dependency tree integrity | ${{ steps.tree.outcome }} |'
+            echo '| Android production source readiness (report only) | ${{ steps.android.outcome }} |'
+            echo '| Confirm tracked source and lockfile are unchanged | ${{ steps.source_integrity.outcome }} |'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  edge-static:
+    if: github.ref == 'refs/heads/work/uskoci-integration-20261129'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install locked dependencies for Deno npm imports
+        run: npm ci
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      # Validate the explicit environment-reader types at this integration milestone.
+      - name: Deno Edge import and type diagnostics (no deployment)
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(supabase/functions/*/index.ts)
+          test "${#files[@]}" -gt 0
+          deno check --node-modules-dir=manual --no-lock "${files[@]}"
+      - name: Deno Edge lint (report only)
+        if: "!cancelled()"
+        run: deno lint supabase/functions

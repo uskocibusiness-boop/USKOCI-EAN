@@ -1,0 +1,171 @@
+{
+  "status": "DRAFT_NOT_PUBLISHABLE",
+  "policyVersion": "candidate-20261130",
+  "counselReference": null,
+  "effectiveAt": null,
+  "executionEnabled": false,
+  "exportDelivery": {
+    "artifactLifetimeSeconds": 604800
+  },
+  "rules": [
+    {
+      "dataClass": "ACCOUNT_IDENTITY",
+      "purpose": "Nalog i autentifikacija",
+      "retentionPeriod": "Do zatvaranja naloga",
+      "deletionTrigger": "Zatvaranje i prestanak zakonitog osnova",
+      "state": "REVIEW",
+      "blocker": "Dokazati opoziv sesija, Auth i backup",
+      "legalBasis": null,
+      "exceptionRule": null
+    },
+    {
+      "dataClass": "PROFILE_DATA",
+      "purpose": "Profil i potvrđene sposobnosti",
+      "retentionPeriod": "Do zatvaranja naloga",
+      "deletionTrigger": "Zatvaranje ili validna izmena",
+      "state": "REVIEW",
+      "blocker": "Odvojiti istorijske ugovorne izjave od profila",
+      "legalBasis": null,
+      "exceptionRule": null
+    },
+    {
+      "dataClass": "AI_VOLATILE",
+      "purpose": "Napušteni AI razgovori i nacrti",
+      "retentionPeriod": "30 dana",
+      "deletionTrigger": "Napuštanje ili potvrđena neaktivnost",
+      "state": "REVIEW",
+      "blocker": "Potvrditi digest, aktivne sesije, obrađivača",
+      "legalBasis": null,
+      "exceptionRule": null
+    },
+    {
+      "dataClass": "NEED_PUBLIC",
+      "purpose": "Zadaci bez Dogovora",
+      "retentionPeriod": "30 dana",
+      "deletionTrigger": "Konačan istek ili zatvaranje",
+      "state": "REVIEW",
+      "blocker": "Ne obuhvatati aktivne Dogovore",
+      "legalBasis": null,
+      "exceptionRule": null
+    },
+    {
+      "dataClass": "NEED_SENSITIVE",
+      "purpose": "Precizna lokacija",
+      "retentionPeriod": "Dok je nužna",
+      "deletionTrigger": "Prestanak potrebe i pristupa",
+      "state": "UNRESOLVED",
+      "blocker": "Odrediti konkretan okidač i rok, A/B i kopije",
+      "legalBasis": null,
+      "exceptionRule": null
+    },
+    {
+      "dataClass": "RESPONSES_SELECTION",
+      "purpose": "Neuspešne prijave",
+      "retentionPeriod": "30 dana",
+      "deletionTrigger": "Konačna odluka ili povlačenje bez Dogovora",
+      "state": "REVIEW",
+      "blocker": "Istorijski minimum po AGREEMENT_CORE",
+      "legalBasis": null,
+      "exceptionRule": null
+    },
+    {
+      "dataClass": "PRESELECTION_QA",
+      "purpose": "Pitanja bez realizacije",
+      "retentionPeriod": "30 dana",
+      "deletionTrigger": "Konačno zatvaranje bez Dogovora",
+      "state": "REVIEW",
+      "blocker": "Sačuvati ugovorene uslove",
+      "legalBasis": null,
+      "exceptionRule": null
+    },
+    {
+      "dataClass": "AGREEMENT_CORE",
+      "purpose": "Minimalni dokaz Dogovora",
+      "retentionPeriod": "3 godine",
+      "deletionTrigger": "Konačan završetak ili otkazivanje",
+      "state": "REVIEW",
+      "blocker": "Ograničiti dokaz i pristup, legal hold",
+      "legalBasis": null,
+      "exceptionRule": null
+    },
+    {
+      "dataClass": "AGREEMENT_MESSAGES",
+      "purpose": "Poruke i mediji Dogovora",
+      "retentionPeriod": "1 godina",
+      "deletionTrigger": "Završetak Dogovora",
+      "state": "REVIEW",
+      "blocker": "Tuđa prava, deljeni objekti i hold",
+      "legalBasis": null,
+      "exceptionRule": null
+    },
+    {
+      "dataClass": "AGREEMENT_REVIEWS",
+      "purpose": "Ocene i reputacija",
+      "retentionPeriod": null,
+      "deletionTrigger": null,
+      "state": "UNRESOLVED",
+      "blocker": "Potvrditi rok i nepovezivu anonimizaciju",
+      "legalBasis": null,
+      "exceptionRule": null
+    },
+    {
+      "dataClass": "MEDIA_OBJECTS",
+      "purpose": "Mediji",
+      "retentionPeriod": "24h nedovršeni; profil do zatvaranja; Dogovor 1 godina",
+      "deletionTrigger": "Po vrsti objekta",
+      "state": "REVIEW",
+      "blocker": "Dokazati reference i fizičko brisanje",
+      "legalBasis": null,
+      "exceptionRule": null
+    },
+    {
+      "dataClass": "AUDIT_SECURITY_LOGS",
+      "purpose": "Tehnički i sigurnosni zapisi",
+      "retentionPeriod": "30 dana tehnički; 90 dana sigurnosni",
+      "deletionTrigger": "Od nastanka zapisa",
+      "state": "REVIEW",
+      "blocker": "Razdvojiti prijave i dokaze",
+      "legalBasis": null,
+      "exceptionRule": null
+    },
+    {
+      "dataClass": "LEGAL_CONSENT",
+      "purpose": "Dokaz prihvatanja verzije",
+      "retentionPeriod": "3 godine",
+      "deletionTrigger": "Zatvaranje naloga",
+      "state": "REVIEW",
+      "blocker": "Minimalni dokaz i opravdani izuzeci",
+      "legalBasis": null,
+      "exceptionRule": null
+    },
+    {
+      "dataClass": "COMMAND_LEDGERS",
+      "purpose": "Idempotency i retry",
+      "retentionPeriod": null,
+      "deletionTrigger": null,
+      "state": "UNRESOLVED",
+      "blocker": "Utvrditi retry horizont, zavisnosti i rok",
+      "legalBasis": null,
+      "exceptionRule": null
+    },
+    {
+      "dataClass": "NOTIFICATION_DELIVERY",
+      "purpose": "Tokeni i dostava",
+      "retentionPeriod": "Token do isteka, opoziva ili brisanja",
+      "deletionTrigger": null,
+      "state": "UNRESOLVED",
+      "blocker": "Odrediti rok delivery/attempt/dispatch i preference",
+      "legalBasis": null,
+      "exceptionRule": null
+    }
+  ],
+  "blockedClosureReasons": [
+    "LEGAL_POLICY_NOT_READY",
+    "RETENTION_POLICY_NOT_READY",
+    "CLOSURE_EXECUTION_NOT_READY"
+  ],
+  "processorInventoryReview": [
+    "Confirm live Gemini and OpenAI routes before changing required flags",
+    "Verify Expo/FCM, LocationIQ, SES and support providers"
+  ]
+}

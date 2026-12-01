@@ -36,9 +36,14 @@ function point(value: unknown): NeedTaskGeographyPoint | null {
 }
 export function normalizeTaskGeography(value: unknown): NeedTaskGeography | null {
   const input = object(value);
-  if (!input || !only(input, ['mode', 'start', 'end', 'waypoints', 'serviceArea'])) return null;
+  if (!input || !only(input, ['mode', 'start', 'end', 'waypoints', 'serviceArea', 'acceptsRemote'])) return null;
   const modes = ['STATIONARY', 'POINT_TO_POINT', 'MULTI_STOP', 'AREA_BASED', 'REMOTE'] as const;
   if (!modes.some(mode => mode === input.mode)) return null;
+  // Preserve explicit consent in the topology and in every derived pin binding.
+  // Remote-only and transport routes cannot carry an additional remote option.
+  if (Object.hasOwn(input, 'acceptsRemote') && typeof input.acceptsRemote !== 'boolean') return null;
+  if (input.acceptsRemote === true && input.mode !== 'STATIONARY' && input.mode !== 'AREA_BASED') return null;
+  const option = typeof input.acceptsRemote === 'boolean' ? { acceptsRemote: input.acceptsRemote } : {};
   // Null optional endpoints from old V2 providers mean absent, never GPS (0,0).
   const start = input.start == null ? undefined : point(input.start);
   const end = input.end == null ? undefined : point(input.end);
@@ -54,15 +59,22 @@ export function normalizeTaskGeography(value: unknown): NeedTaskGeography | null
     }
   }
   switch (input.mode) {
-    case 'REMOTE': return start || end || serviceArea || waypoints.length ? null : { mode: 'REMOTE' };
-    case 'STATIONARY': return !start || end || serviceArea || waypoints.length ? null : { mode: 'STATIONARY', start };
-    case 'POINT_TO_POINT': return !start || !end || serviceArea || waypoints.length ? null : { mode: 'POINT_TO_POINT', start, end };
+    case 'REMOTE': return start || end || serviceArea || waypoints.length ? null : { mode: 'REMOTE', ...option };
+    case 'STATIONARY': return !start || end || serviceArea || waypoints.length ? null : { mode: 'STATIONARY', start, ...option };
+    case 'POINT_TO_POINT': return !start || !end || serviceArea || waypoints.length ? null : { mode: 'POINT_TO_POINT', start, end, ...option };
     case 'MULTI_STOP': return !start || serviceArea || (!end && !waypoints.length) ? null
-      : { mode: 'MULTI_STOP', start, ...(end ? { end } : {}), ...(waypoints.length ? { waypoints } : {}) };
+      : { mode: 'MULTI_STOP', start, ...(end ? { end } : {}), ...(waypoints.length ? { waypoints } : {}), ...option };
     case 'AREA_BASED': return end || waypoints.length || (!start && !serviceArea) ? null
-      : { mode: 'AREA_BASED', ...(start ? { start } : {}), ...(serviceArea ? { serviceArea } : {}) };
+      : { mode: 'AREA_BASED', ...(start ? { start } : {}), ...(serviceArea ? { serviceArea } : {}), ...option };
     default: return null;
   }
+}
+/** Canonical scopes for a validated geography; same order as the SQL signed snapshot. */
+export function needExecutionScopes(geography: NeedTaskGeography | null | undefined): ('ON_SITE' | 'REMOTE')[] {
+  if (!geography) return [];
+  if (geography.mode === 'REMOTE') return geography.acceptsRemote === true ? [] : ['REMOTE'];
+  if (geography.acceptsRemote === true) return geography.mode === 'STATIONARY' || geography.mode === 'AREA_BASED' ? ['ON_SITE', 'REMOTE'] : [];
+  return ['STATIONARY', 'POINT_TO_POINT', 'MULTI_STOP', 'AREA_BASED'].includes(geography.mode) ? ['ON_SITE'] : [];
 }
 export function normalizeNeedLocation(value: unknown): NeedLocationInput | null {
   const input = object(value);

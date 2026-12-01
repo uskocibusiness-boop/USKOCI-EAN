@@ -25,6 +25,7 @@ function OwnedExport() {
   const latestIdentity = useRef(identity); latestIdentity.current = identity;
   const focus = useRef<object | null>(null), navigating = useRef(false), dialog = useRef<object | null>(null);
   const download = useRef<AbortController | null>(null), pendingKey = useRef<string | null>(null);
+  const [policyUnavailable, setPolicyUnavailable] = useState(false);
   const [savingFile, setSavingFile] = useState(false), [notice, setNoticeState] = useState<{ text: string; tone: NoticeTone } | null>(null);
   // The words are the screen's own; the tone says whether it went through (green), failed (danger) or only happened (ink).
   const setNotice = (text: string | null, tone: NoticeTone = 'ink') => setNoticeState(text === null ? null : { text, tone });
@@ -39,7 +40,7 @@ function OwnedExport() {
   // Wherever the screen retires `dialog.current`, the open question it belonged to leaves the screen too.
   const confirmSheet = useConfirmSheet(), retireConfirmation = confirmSheet.close;
   useFocusEffect(useCallback(() => {
-    const scope = {}; focus.current = scope; navigating.current = false; setSavingFile(false); setNotice(null);
+    const scope = {}; focus.current = scope; navigating.current = false; setSavingFile(false); setNotice(null); setPolicyUnavailable(false);
     return () => { if (focus.current === scope) focus.current = null; dialog.current = null; retireConfirmation();
       download.current?.abort(); download.current = null; };
   }, [identity, retireConfirmation]));
@@ -73,7 +74,13 @@ function OwnedExport() {
   const back = () => { if (!owned() || navigating.current) return; navigating.current = true; dialog.current = null; retireConfirmation();
     download.current?.abort(); if (router.canGoBack()) router.back(); else router.replace('/profil'); };
   const refresh = () => { if (!current() || editor.busy || download.current) return;
-    dialog.current = null; retireConfirmation(); setNotice(null); void editor.refresh(); };
+    dialog.current = null; retireConfirmation(); setNotice(null); setPolicyUnavailable(false); void editor.refresh(); };
+  const support = () => {
+    if (!current() || editor.busy || editor.loading || download.current || dialog.current) return;
+    // Navigation is not a new write; an uncertain export key remains in this route for reconciliation.
+    navigating.current = true; retireConfirmation();
+    router.push({ pathname: '/podrska/novi', params: { topic: 'PRIVACY_RIGHTS' } });
+  };
   // Both questions withdraw something (a request, a copy), so the confirm is drawn as the destructive one. The sheet
   // waits on the command it started and shows no outcome of its own: the notice below does.
   const ask = (title: string, copy: string, label: string, command: () => Promise<void>) => {
@@ -91,9 +98,10 @@ function OwnedExport() {
     let started = false;
     try {
       await editor.save(async () => {
-        started = true; setWorking(replay ? 'replay' : 'request');
+        started = true; setWorking(replay ? 'replay' : 'request'); setPolicyUnavailable(false);
         const result = await exports.requestExport(key);
-        if (!current()) return changed(); if (!result.ok) return result;
+        if (!current()) return changed();
+        if (!result.ok) { setPolicyUnavailable(result.kod === 'DATA_EXPORT_POLICY_NOT_READY'); return result; }
         if (result.podatak.clientRequestId !== key) return failure('EXPORT_INVALID_RECEIPT', 'Ne znamo da li je zahtev poslat. Osveži stanje.');
         pendingKey.current = null; setNotice('Zahtev za izvoz je zabeležen.', 'success'); return read();
       });
@@ -188,5 +196,6 @@ function OwnedExport() {
     failure={editor.loading || !failed ? null : { title: fileReadbackRequired ? 'Proverite stanje izvoza' : 'Stanje izvoza nije učitano',
       body: editor.error ?? (fileReadbackRequired ? 'Učitajte trenutno stanje pre novog pokušaja.' : 'Stanje izvoza nije dostupno.') }}
     now={Date.now()} busy={busy} notice={notice} primary={primary}
-    onCancel={cancelRequest} onRevoke={revoke} onRefresh={refresh} refreshDisabled={editor.busy} />{confirmSheet.sheet}</>;
+    onCancel={cancelRequest} onRevoke={revoke} onRefresh={refresh} refreshDisabled={editor.busy}
+    policyUnavailable={policyUnavailable} onSupport={support} supportDisabled={editor.busy || editor.loading || savingFile} />{confirmSheet.sheet}</>;
 }

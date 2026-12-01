@@ -169,3 +169,90 @@ test('NEED and WORKER shared caches remain opt-in until the R06 SQL contract is 
   assert.match(need, /USKOCI_GEMINI_CONTEXT_CACHE_ENABLED/);
   assert.match(worker, /USKOCI_GEMINI_CONTEXT_CACHE_ENABLED/);
 });
+
+
+test('failed cache lookup does not create a cache and cooldown avoids repeated provider calls', async () => {
+  const { getOrCreateGeminiContextCache, clearActiveGeminiCacheHandles } = await loadCache();
+  clearActiveGeminiCacheHandles();
+  let reads = 0, creates = 0;
+  const fetcher = async (_, init) => {
+    if (init.method === 'GET') { reads++; return response({}, 503); }
+    creates++;
+    throw new Error('must not create after a failed lookup');
+  };
+  assert.equal(await getOrCreateGeminiContextCache(options(fetcher)), null);
+  assert.equal(await getOrCreateGeminiContextCache(options(fetcher)), null);
+  assert.equal(reads, 1);
+  assert.equal(creates, 0);
+  assert.equal(await getOrCreateGeminiContextCache(options(fetcher, { catalogVersion: 18 })), null);
+  assert.equal(reads, 2);
+});
+
+test('optional provider cache has a bounded wait and late lookup cannot trigger creation', async () => {
+  const { getOrCreateGeminiContextCache, clearActiveGeminiCacheHandles } = await loadCache();
+  clearActiveGeminiCacheHandles();
+  let release, creates = 0, providerSignal;
+  const fetcher = async (_, init) => {
+    providerSignal = init.signal;
+    if (init.method === 'GET') return new Promise(resolve => { release = resolve; });
+    creates++;
+    throw new Error('must not create after the deadline');
+  };
+  const started = Date.now();
+  assert.equal(await getOrCreateGeminiContextCache(options(fetcher)), null);
+  assert.ok(Date.now() - started < 2500);
+  assert.equal(providerSignal.aborted, true);
+  release(response({ cachedContents: [] }));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(creates, 0);
+  assert.equal(await getOrCreateGeminiContextCache(options(fetcher)), null);
+});
+
+test('cancelled caller does not receive a cache handle or trigger new cache traffic', async () => {
+  const { getOrCreateGeminiContextCache, clearActiveGeminiCacheHandles } = await loadCache();
+  clearActiveGeminiCacheHandles();
+  const controller = new AbortController();
+  controller.abort();
+  let calls = 0;
+  await assert.rejects(getOrCreateGeminiContextCache(options(async () => {
+    calls++;
+    throw new Error('unexpected fetch');
+  }, { signal: controller.signal })), /GEMINI_CONTEXT_CACHE_ABORTED/);
+  assert.equal(calls, 0);
+});
+
+test('malformed successful cache listing cannot authorize creation', async () => {
+  const { getOrCreateGeminiContextCache, clearActiveGeminiCacheHandles } = await loadCache();
+  for (const payload of [null, [], { cachedContents: null }, { cachedContents: {} },
+    { nextPageToken: 42 }, { error: {} }]) {
+    clearActiveGeminiCacheHandles();
+    let reads = 0, creates = 0;
+    const fetcher = async (_, init) => {
+      if (init.method === 'GET') { reads++; return response(payload); }
+      creates++; throw new Error('unexpected creation');
+    };
+    assert.equal(await getOrCreateGeminiContextCache(options(fetcher)), null);
+    assert.equal(await getOrCreateGeminiContextCache(options(fetcher)), null);
+    assert.equal(reads, 1);
+    assert.equal(creates, 0);
+  }
+});
+
+test('truncated pagination falls back; a fully exhausted list permits creation', async () => {
+  const { getOrCreateGeminiContextCache, clearActiveGeminiCacheHandles } = await loadCache();
+  for (const pages of [null, 1, 2, 3]) {
+    clearActiveGeminiCacheHandles();
+    let reads = 0, creates = 0;
+    const fetcher = async (_, init) => {
+      if (init.method === 'GET') {
+        reads++;
+        return response(reads === pages ? {} : { cachedContents: [], nextPageToken: 'page-' + reads });
+      }
+      creates++;
+      return response({ name: 'cachedContents/new', expireTime: new Date(Date.now() + 3600000).toISOString() });
+    };
+    assert.equal(await getOrCreateGeminiContextCache(options(fetcher)), pages === null ? null : 'cachedContents/new');
+    assert.equal(reads, pages ?? 3);
+    assert.equal(creates, pages === null ? 0 : 1);
+  }
+});

@@ -79,3 +79,21 @@ for (const withoutSegmenter of [false, true]) {
     assert.equal(m.resolveReveal('Razumem, treba Vam pomoć', 'Razumem, treba ', { reduced: false, committed: false }), 'Razumem, treba ');
   });
 }
+
+test('cached Unicode boundaries preserve reveal behavior across frames and changed targets', () => {
+  for (const withoutSegmenter of [false, true]) {
+    const m = load({ withoutSegmenter });
+    for (const target of [REPLY, 'Ćao 👩🏽‍🚀, kako ste?', 'Ћао, како сте?', '']) {
+      const boundaries = m.revealBoundaries(target);
+      assert.equal(m.resolveReveal(target, '', { reduced: false, committed: false }, boundaries),
+        m.resolveReveal(target, '', { reduced: false, committed: false }));
+      for (const end of [0, ...boundaries]) {
+        const shown = target.slice(0, end);
+        for (const elapsed of [0, 16, 32, 1200]) {
+          assert.deepEqual(m.advanceReveal(target, shown, elapsed, 0.5, boundaries),
+            m.advanceReveal(target, shown, elapsed, 0.5));
+        }
+      }
+    }
+  }
+});

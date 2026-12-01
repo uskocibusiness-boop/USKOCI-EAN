@@ -7,6 +7,12 @@ import { supabaseKlijent } from './supabaseClient';
 import { sesijaSada } from '../store/sesija';
 
 export const applicationSelectionErrors: Readonly<Record<string, string>> = {
+  APPLICATION_PROVIDER_DECLARATION_REQUIRED: 'Izjasnite se u kom svojstvu pružate uslugu.',
+  APPLICATION_EXECUTION_SCOPE_REQUIRED: 'Proverite način rada koji nudite za ovaj zadatak.',
+  APPLICATION_EXECUTION_SCOPE_INVALID: 'Izabrani način rada nije dostupan. Osvežite zadatak.',
+  APPLICATION_EXECUTION_SCOPE_REVIEW_REQUIRED: 'Pregledajte i potvrdite način izvršenja u prijavi.',
+  APPLICATION_CATEGORY_REQUIRED: 'Kategorija zadatka nije potvrđena. Osvežite zadatak.',
+  PROVIDER_CAPACITY_STALE: 'Svojstvo pružaoca je promenjeno. Osvežite prijavu.',
   AUTH_REQUIRED: 'Prijavite se da nastavite.',
   OWN_NEED: 'Ne možete da se prijavite na svoj zadatak.',
   NOT_REQUESTER: 'Ove prijave vidi samo osoba koja je objavila zadatak.',
@@ -36,6 +42,7 @@ export const applicationSelectionErrors: Readonly<Record<string, string>> = {
   // Legacy pkg025b compatibility until the proportional TOTAL server package is applied.
   TOTAL_PRICE_REQUIRES_ALL_SLOTS: 'Cena ovog zadatka važi za ceo zadatak, pa prijava mora da pokrije sva mesta.',
   UNKNOWN_PRICE_BASIS: 'Ova verzija aplikacije ne podržava način računanja cene na ovom zadatku. Ažurirajte aplikaciju.',
+  APPLICATION_PROVIDER_CAPACITY_REVIEW_REQUIRED: 'Svojstvo pružaoca nije potvrđeno u ovoj prijavi. Potrebna je ažurirana prijava.',
   APPLICATION_PRICE_BASIS_REVIEW_REQUIRED: 'Osnovica cene nije potvrđena. Podnosilac treba da pregleda cenu i broj ljudi i potvrdi ažuriranu prijavu.',
   APPLICATION_PRICE_BASIS_CHANGED: 'Način obračuna cene je promenjen. Pregledajte i potvrdite ažuriranu prijavu.',
   INVALID_PROPOSED_INTERVAL: 'Kraj predloženog termina mora biti posle početka.',
@@ -57,7 +64,7 @@ export const APPLICATION_ELIGIBILITY_BLOCKERS = [
   'ACCOUNT_OR_PROFILE_RESTRICTED', 'OWN_NEED', 'IDENTITY_VERIFICATION_NOT_ADMITTED',
   'MISSING_REQUIRED_TOOL', 'MISSING_REQUIRED_LICENSE', 'MISSING_REQUIRED_VEHICLE',
   'INSUFFICIENT_EXPERIENCE', 'PROFILE_EXCLUSION', 'CALENDAR_CONFLICT',
-  'NEED_NOT_FOUND', 'WORKER_PROFILE_NOT_FOUND',
+  'NEED_NOT_FOUND', 'WORKER_PROFILE_NOT_FOUND', 'PROVIDER_CAPACITY_REQUIRED',
 ] as const;
 export type ApplicationEligibilityBlocker = typeof APPLICATION_ELIGIBILITY_BLOCKERS[number];
 const blockerCopy: Readonly<Record<ApplicationEligibilityBlocker, string>> = {
@@ -72,14 +79,20 @@ const blockerCopy: Readonly<Record<ApplicationEligibilityBlocker, string>> = {
   CALENDAR_CONFLICT: 'Termin se preklapa sa već potvrđenim Dogovorom.',
   NEED_NOT_FOUND: 'Zadatak više nije dostupan.',
   WORKER_PROFILE_NOT_FOUND: 'Radni profil više nije dostupan.',
+  PROVIDER_CAPACITY_REQUIRED: 'Dopunite svojstvo pružaoca za ovu uslugu kroz razgovor JA MOGU.',
 };
 const profileBlockers = new Set<ApplicationEligibilityBlocker>([
   'ACCOUNT_OR_PROFILE_RESTRICTED', 'MISSING_REQUIRED_TOOL', 'MISSING_REQUIRED_LICENSE',
-  'MISSING_REQUIRED_VEHICLE', 'INSUFFICIENT_EXPERIENCE', 'PROFILE_EXCLUSION', 'WORKER_PROFILE_NOT_FOUND',
+  'MISSING_REQUIRED_VEHICLE', 'INSUFFICIENT_EXPERIENCE', 'PROFILE_EXCLUSION', 'WORKER_PROFILE_NOT_FOUND', 'PROVIDER_CAPACITY_REQUIRED',
 ]);
 /** Exact no-write refusals observed in the deployed rpc_submit_response body.
  * Message text alone is not evidence; ID reuse and concurrency/transport errors are deliberately absent. */
 const conclusiveSubmitSqlstate: Readonly<Record<string, string>> = {
+  APPLICATION_PROVIDER_DECLARATION_REQUIRED: '22023',
+  APPLICATION_EXECUTION_SCOPE_REQUIRED: '22023',
+  APPLICATION_EXECUTION_SCOPE_INVALID: '22023',
+  APPLICATION_CATEGORY_REQUIRED: 'PT409',
+  PROVIDER_CAPACITY_STALE: 'PT409',
   APPLICATION_NOTE_CONTACT: '22023',
   NEED_NOT_FOUND: 'P0002',
   NEED_NOT_OPEN: '22023',
@@ -154,6 +167,7 @@ const conclusiveSelectionSqlstate: Readonly<Record<string, string>> = {
   WORKER_PROFILE_NOT_READY: 'P0001', WORKER_NO_LONGER_ELIGIBLE: 'P0001',
   WORKER_CALENDAR_CONFLICT: 'P0001', NEED_FIXED_INTERVAL_INVALID: '22023',
   AGREEMENT_CALENDAR_INTERVAL_INVALID: '22023', OVERFILL: 'P0001',
+  APPLICATION_PROVIDER_CAPACITY_REVIEW_REQUIRED: 'PT409',
   APPLICATION_PRICE_BASIS_REVIEW_REQUIRED: 'PT409', APPLICATION_PRICE_BASIS_CHANGED: 'PT409',
   CONNECTION_POLICY_NOT_READY: '55000',
   // Verified read-only on DEV 2026-11-21 in rpc_select_response, raised before any write.
@@ -193,6 +207,9 @@ function submitArguments(k: PodnesiPrijavuKomanda): Record<string, unknown> | nu
   if (!uuid(k.potrebaId) || !uuid(k.radnikProfilId) || !positiveInteger(k.potrebaRevizija) ||
       !positiveInteger(k.pokrivenaMesta) || !positiveInteger(k.cenaRsd) || !key(k.clientRequestId) ||
       !interval(k.predlozeniPocetak, k.predlozeniKraj) ||
+      (k.providerCapacity !== undefined && k.providerCapacity !== 'PRIVATE' && k.providerCapacity !== 'BUSINESS') ||
+      (k.executionScope !== undefined && (k.executionScope !== 'ON_SITE' && k.executionScope !== 'REMOTE' || k.providerCapacity === undefined || k.providerCapacityRevision === undefined)) ||
+      (k.providerCapacityRevision !== undefined && (k.providerCapacity === undefined || !Number.isSafeInteger(k.providerCapacityRevision) || k.providerCapacityRevision < 0)) ||
       (k.napomena !== null && (typeof k.napomena !== 'string' || k.napomena.length > 4000))) return null;
   // The original payload, including whitespace in scopeNote, also owns the
   // ledger read. Neither retry nor recovery may normalize its request digest.
@@ -201,9 +218,12 @@ function submitArguments(k: PodnesiPrijavuKomanda): Record<string, unknown> | nu
     p_covered_slots: k.pokrivenaMesta, p_price_rsd: k.cenaRsd,
     p_proposed_start_at: k.predlozeniPocetak, p_proposed_end_at: k.predlozeniKraj,
     p_scope_note: k.napomena, p_client_request_id: k.clientRequestId,
+    ...(k.providerCapacity === undefined ? {} : { p_provider_capacity: k.providerCapacity }),
+     ...(k.providerCapacityRevision === undefined ? {} : { p_expected_capacity_revision: k.providerCapacityRevision }),
+     ...(k.executionScope === undefined ? {} : { p_execution_scope: k.executionScope }),
   };
 }
-export type ApplicationSubmitReceipt = { prijavaId: string; verzija: number; hash: string; osnovaCene: 'TOTAL' | 'HOURLY' };
+export type ApplicationSubmitReceipt = { prijavaId: string; verzija: number; hash: string; osnovaCene: 'TOTAL' | 'HOURLY'; executionScope?: 'ON_SITE' | 'REMOTE' };
 type ApplicationSubmitIdentity = Pick<ApplicationSubmitReceipt, 'prijavaId' | 'verzija' | 'hash'>;
 export type ApplicationSubmitReadback =
   | { state: 'NOT_FOUND' }
@@ -218,16 +238,21 @@ function decodeSubmitResult(raw: unknown, k: PodnesiPrijavuKomanda): DecodedSubm
       !['MY_PRICE', 'OFFERS'].includes(String(value.pricingMode)) || value.coveredSlots !== k.pokrivenaMesta ||
       value.snapshotSchema !== 'APPLICATION_V1_SELF_DECLARED' || value.authoritative !== true ||
       typeof value.idempotentReplay !== 'boolean') return null;
+  if (k.providerCapacity !== undefined) {
+    const cap = record(value.providerCapacity);
+    if (!cap || cap.capacity !== k.providerCapacity || !positiveInteger(cap.revision) || !uuid(cap.categoryId) || (k.providerCapacityRevision !== undefined && k.providerCapacityRevision > 0 && cap.revision !== k.providerCapacityRevision)) return null;
+  }
+  if (value.executionScope !== k.executionScope) return null;
   const identity = { prijavaId: value.responseId, verzija: value.version, hash: value.contentHash };
   // The captured old writer returned none of these three keys. Its exact replay
   // proves that this command was saved, not whether its amount meant a total or
   // a rate. Partial or contradictory metadata is never accepted as legacy.
   if (value.idempotentReplay === true && ['applicationPriceBasis', 'currency', 'priceRsd'].every(field => !Object.hasOwn(value, field)))
-    return { state: 'LEGACY_REVIEW_REQUIRED', receipt: identity };
+    return k.executionScope === undefined ? { state: 'LEGACY_REVIEW_REQUIRED', receipt: identity } : null;
   if ((value.applicationPriceBasis !== 'TOTAL' && value.applicationPriceBasis !== 'HOURLY') ||
       value.currency !== 'RSD' || value.priceRsd !== k.cenaRsd ||
       value.pricingMode === 'OFFERS' && value.applicationPriceBasis === 'HOURLY') return null;
-  return { state: 'CONFIRMED', receipt: { ...identity, osnovaCene: value.applicationPriceBasis } };
+  return { state: 'CONFIRMED', receipt: { ...identity, osnovaCene: value.applicationPriceBasis, ...(k.executionScope === undefined ? {} : { executionScope:k.executionScope }) } };
 }
 
 /** Only the account's exact request key AND original request digest may prove
@@ -238,7 +263,7 @@ export function readApplicationSubmitResult(k: PodnesiPrijavuKomanda, account: R
   if (!args) return Promise.resolve(invalid());
   return readOwnedResult({ account, errors: applicationSelectionErrors,
     fallback: 'APPLICATION_SUBMIT_RESULT_UNAVAILABLE', invalid: 'APPLICATION_SUBMIT_RESULT_INVALID',
-    request: () => supabaseKlijent().rpc('rpc_read_response_submit_result', args),
+    request: () => supabaseKlijent().rpc(k.executionScope !== undefined ? 'rpc_read_response_submit_result_with_scope_v2' : k.providerCapacity === undefined ? 'rpc_read_response_submit_result' : 'rpc_read_response_submit_result_with_capacity_v1', args),
     decode(raw): ApplicationSubmitReadback | null {
       const envelope = record(raw);
       if (!envelope || envelope.authoritative !== true || typeof envelope.found !== 'boolean') return null;
@@ -335,7 +360,7 @@ export const applicationSelectionClientService: Pick<Izvor, 'podnesiPrijavu' | '
     const outcome = await readOwnedResult<Envelope>({ write: true, errors: applicationSelectionErrors,
       fallback: 'APPLICATION_SELECTION_UNCONFIRMED', invalid: 'APPLICATION_SELECTION_INVALID_RECEIPT',
       request: async () => {
-        const response = await supabaseKlijent().rpc('rpc_submit_response', args);
+        const response = await supabaseKlijent().rpc(k.executionScope !== undefined ? 'rpc_submit_response_with_scope_v2' : k.providerCapacity === undefined ? 'rpc_submit_response' : 'rpc_submit_response_with_capacity_v1', args);
         const refusal = decodeSubmitRefusal(response.error);
         if (refusal) return { data: { kind: 'REFUSAL', refusal }, error: null };
         const calendar = calendarFailure(response.error);
@@ -389,5 +414,24 @@ export function readSelectedAgreement(potrebaId: string, prijavaId: string): Pro
       return agreement && uuid(agreement.id) && sameId(agreement.need_id, potrebaId) && sameId(agreement.selected_response_id, prijavaId)
         ? { dogovorId: agreement.id } : null;
     },
+  });
+}
+
+export type ApplicationCapacityContext = Readonly<{ categoryId: string; capacity: 'PRIVATE' | 'BUSINESS' | 'UNKNOWN'; revision: number; executionScopes?: readonly ('ON_SITE' | 'REMOTE')[] }>;
+export function readApplicationCapacity(needId: string, needRevision: number, profileId: string, account: ReceiptAccount): Promise<Ishod<ApplicationCapacityContext>> {
+  return readOwnedResult({account, errors: applicationSelectionErrors, fallback:'APPLICATION_CAPACITY_READ_FAILED', invalid:'APPLICATION_CAPACITY_INVALID',
+    request:()=>supabaseKlijent().rpc('rpc_get_application_provider_capacity_v1',{p_need_id:needId,p_need_revision:needRevision,p_worker_profile_id:profileId}),
+    decode(raw) {
+      const r=record(raw);
+      if (!r || r.authoritative!==true || !sameId(r.accountId,account.accountId) || !sameId(r.needId,needId) || r.needRevision!==needRevision
+        || !sameId(r.profileId,profileId) || !uuid(r.categoryId)) return null;
+      const scopes = r.matchingExecutionScopes;
+      if (scopes !== undefined && (!Array.isArray(scopes) || scopes.length>2
+        || scopes.some(scope=>scope!=='ON_SITE'&&scope!=='REMOTE') || new Set(scopes).size!==scopes.length)) return null;
+      const option = scopes === undefined ? {} : {executionScopes:scopes as ('ON_SITE'|'REMOTE')[]};
+      if (r.capacity==='UNKNOWN' && r.revision===0) return {categoryId:r.categoryId,capacity:'UNKNOWN',revision:0,...option};
+      if ((r.capacity==='PRIVATE'||r.capacity==='BUSINESS') && positiveInteger(r.revision)) return {categoryId:r.categoryId,capacity:r.capacity,revision:r.revision,...option};
+      return null;
+    }
   });
 }

@@ -11,6 +11,7 @@ export type WorkerExecutionModeReceipt = {
   confirmedAt: string | null;
   /** Undefined on the legacy reader; never fill from an AI conversation draft. */
   services?: readonly WorkerSavedService[];
+  providerCapacityIncluded?: boolean;
 };
 
 export function canonicalWorkerExecutionModes(modes: readonly WorkerExecutionMode[]): WorkerExecutionMode[] {
@@ -65,12 +66,14 @@ export function decodeWorkerExecutionModeReceipt(value: unknown, profileId: stri
     || (row.confirmed ? row.modes.length < 1 : row.modes.length !== 0)
     || (row.confirmed ? !confirmedInstant(row.confirmedAt) : row.confirmedAt !== null)) throw new Error('WORKER_MODE_INVALID_RECEIPT');
   const hasServices = 'servicesVersion' in row || 'services' in row;
-  const services = hasServices ? decodeWorkerSavedServices(row.services) : undefined;
-  if (hasServices && (row.servicesVersion !== 'WORKER_SAVED_SERVICES_V1' || !services)) throw new Error('WORKER_MODE_INVALID_RECEIPT');
+  const version=row.servicesVersion;
+  if(hasServices&&version!=='WORKER_SAVED_SERVICES_V1'&&version!=='WORKER_SAVED_SERVICES_V2')throw new Error('WORKER_MODE_INVALID_RECEIPT');
+  const services = hasServices ? decodeWorkerSavedServices(row.services,version as 'WORKER_SAVED_SERVICES_V1'|'WORKER_SAVED_SERVICES_V2') : undefined;
+  if (hasServices && !services) throw new Error('WORKER_MODE_INVALID_RECEIPT');
   return { workerProfileId: profileId, confirmed: row.confirmed,
     modes: canonicalWorkerExecutionModes(row.modes as WorkerExecutionMode[]),
     confirmedAt: row.confirmed ? row.confirmedAt as string : null,
-    ...(services ? { services } : {}) };
+    ...(services ? { services } : {}), ...(version==='WORKER_SAVED_SERVICES_V2'?{providerCapacityIncluded:true}:{}) };
 }
 
 async function ownedWorkerId(accountId: string, accountRevision: number): Promise<string> {
@@ -84,12 +87,15 @@ async function ownedWorkerId(accountId: string, accountRevision: number): Promis
 export const workerExecutionModeClientService = {
   async read(accountId: string, accountRevision: number): Promise<WorkerExecutionModeReceipt> {
     const profileId = await ownedWorkerId(accountId, accountRevision);
-    const { data, error } = await supabaseKlijent().rpc('rpc_get_worker_execution_modes', {
-      p_worker_profile_id: profileId,
+    // Final reader must include per-service declarations; no V1 fallback.
+    const result=await supabaseKlijent().rpc('rpc_get_worker_execution_modes', {
+      p_worker_profile_id: profileId, p_include_provider_capacity:true,
     });
     scoped(accountId, accountRevision);
-    if (error) throw new Error('WORKER_MODE_READ_FAILED');
-    return decodeWorkerExecutionModeReceipt(data, profileId);
+    if (result.error) throw new Error('WORKER_MODE_READ_FAILED');
+    const receipt=decodeWorkerExecutionModeReceipt(result.data, profileId);
+    if(!receipt.providerCapacityIncluded)throw new Error('WORKER_SERVICE_CAPACITY_REQUIRED');
+    return receipt;
   },
 
   async save(accountId: string, accountRevision: number, modes: WorkerExecutionMode[]): Promise<WorkerExecutionModeReceipt> {

@@ -1,7 +1,7 @@
 import type { NeedFactV2Key } from '../contracts/needFactsV2';
 import { decodeServiceHandoff } from '../contracts/serviceHandoff';
 import { calendarInstant } from '../lib/calendarTime';
-import { normalizeTaskGeography } from '../lib/location';
+import { normalizeTaskGeography, needExecutionScopes } from '../lib/location';
 
 /** The server's own refusals for these facts, in the words the review shows before the tap. */
 export const REVIEW_FACT_COPY = {
@@ -22,7 +22,7 @@ type ReviewFacts = Readonly<{
 export function reviewMissingRemoteHandoff(review: ReviewFacts): boolean {
   const active = (key: NeedFactV2Key) => review.publicProjection.find(f => f.key === key && f.status !== 'UNKNOWN')?.value;
   const geography = normalizeTaskGeography(review.location?.geography ?? active('need.task_geography'));
-  return geography?.mode === 'REMOTE' && decodeServiceHandoff(active('need.handoff')) === null;
+  return needExecutionScopes(geography).includes('REMOTE') && decodeServiceHandoff(active('need.handoff')) === null;
 }
 
 /** A fixed time that has already begun cannot be offered to anyone (deep read 5.1). */

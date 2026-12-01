@@ -163,16 +163,6 @@ function OwnedWorkerProfile({ accountId, accountRevision }: { accountId?: string
     }
     await commit(pendingRef.current ?? { command: built.command, expected: built.expected!, profileId: draftRef.current.profileId, afterRead: readSequence.current });
   };
-  // "Koristi „<ime naloga>“" (the person's own action, never automatic): writes the account's name into the work profile through the same owned
-  // writer and the same readback as every other save. Unsaved edits are not thrown away by it: they have to be saved first.
-  const adoptAccountName = async () => {
-    if (!enabled || !current() || latestStatus.current === 'SUSPENDED' || transportRef.current || pendingRef.current || !draftRef.current || renderedDraft !== draftGeneration.current) return;
-    const name = accountName?.trim();
-    if (!name || draftRef.current.profileId === null) return;
-    if (JSON.stringify(draftRef.current.value) !== JSON.stringify(draftRef.current.initial)) { setValidation('Sačuvajte unos pre promene imena.'); return; }
-    const command: AzurirajProfilKomanda = { zavrsi: false, ime: name };
-    await commit({ command, expected: command, profileId: draftRef.current.profileId, afterRead: readSequence.current });
-  };
   const refresh = () => { if (current() && !transportRef.current) { setMessage(null); void editor.refresh(); } };
   const editAfterRead = () => {
     if (!enabled || !current() || transportRef.current || !editor.data || !pendingRef.current || editor.data.read <= pendingRef.current.afterRead) return;
@@ -191,17 +181,12 @@ function OwnedWorkerProfile({ accountId, accountRevision }: { accountId?: string
     // Capture before blur replaces the private form with a short status. Its
     // native scroll clamp must not overwrite where this owner was reading.
     returningTo.current = { y: readingOffset.current, fromFocus: focus };
+    if (path === '/profil/lokacija' || path === '/profil/svojstvo') { openConversation(path === '/profil/lokacija' ? 'area' : 'skills'); return; }
     if (path === '/profil/obavestenja') router.navigate({ pathname: path, params: { skup: 'WORKER' } });
-    else if (path === '/profil/lokacija' && pointOnly) router.navigate({ pathname: path, params: { mode: 'point', profileId: editor.data!.profile!.id } });
     else router.navigate(path);
   };
   // Every ordinary section edit is a local AI topic.
   const editPart = (part: SavedProfilePart) => openConversation(part === 'vehicles' ? 'tools' : part);
-  const guide = (target: WorkerProfileFocusRequest['target'], copy: string) => {
-    if (!enabled || !current() || pendingRef.current || transportRef.current) return;
-    setValidation(copy); setMessage(null);
-    setFocusRequest({ target, token: ++focusRequestSequence.current });
-  };
   const visible = foreground && !resumeRequired && !!editor.data && !!draft && !!focus;
   const rememberReading = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     if (visible && current() && !returningTo.current) readingOffset.current = Math.max(0, event.nativeEvent.contentOffset.y);
@@ -264,30 +249,11 @@ function OwnedWorkerProfile({ accountId, accountRevision }: { accountId?: string
   // Display and signed-review entry follow the saved territory/modes. They do not
   // grant activation or relax the separate legacy writer's location requirements.
   const locationReady = legacyLocationReady || savedAreasReady || remoteOnly;
-  // `activates` marks the one branch that really offers activation; the status note says "ready" only then, never while
-  // the primary still has to save a change first.
-  const primary: { label: string; run: () => void; activates?: boolean } = (() => {
-    if (status === 'SUSPENDED') return { label: 'Proverite profil', run: refresh };
-    if (status === 'ACTIVE') return localDirty
-      ? { label: 'Sačuvajte izmene', run: () => { void save(false); } }
-      : { label: 'Uredite kroz razgovor', run: () => openConversation() };
-    if (firstSave) return localDirty
-      ? { label: 'Sačuvajte profil', run: () => { void save(false); } }
-      : { label: 'Uredite kroz razgovor', run: () => openConversation() };
-    if (status !== 'DRAFT') return { label: 'Osvežite radni profil', run: refresh };
-    // Keep the existing city-only review entry: the signed server review decides
-    // which remaining facts are missing; the route never claims activation itself.
-    if (reading) return basicsReady && ((value?.grad.trim().length ?? 0) >= 2 || savedAreasReady || remoteOnly)
-      ? { label: 'Pregled za aktivaciju', run: () => openConversation(undefined, true) }
-      : { label: 'Nastavite kroz razgovor', run: () => openConversation() };
-    if (localDirty) return { label: 'Sačuvajte izmene', run: () => { void save(false); } };
-    if (!legacyLocationReady) return { label: 'Podesite područje rada', run: () => navigate('/profil/lokacija') };
-    // The name is not typed here: when it is missing, the primary leads to the one place it is written.
-    if (!basicsReady) return profileName.length < 2
-      ? { label: 'Dodajte ime', run: () => navigate('/profil/podaci') }
-      : { label: 'Dopunite osnovne podatke', run: () => guide('skill', 'Pre aktivacije dodajte bar jednu veštinu.') };
-    return { label: 'Proverite i aktivirajte profil', run: () => { if (account.state !== 'loading') void save(true); }, activates: true };
-  })();
+  // Ordinary service facts can only be changed through the interview.
+  const primary: { label: string; run: () => void; activates?: boolean } =
+    status === 'SUSPENDED' ? { label: 'Proverite profil', run: refresh } :
+    status === 'ACTIVE' ? { label: 'Uredite kroz razgovor', run: () => openConversation() } :
+    { label: firstSave ? 'Započnite razgovor' : 'Nastavite kroz razgovor', run: () => openConversation(undefined, true) };
   // The AI entry preserves ownership and any unresolved legacy save.
   const openConversation = (part?: WorkerAiPart, activation = false) => {
     if (!enabled || !current() || transportRef.current || pendingRef.current || latestStatus.current === 'SUSPENDED') return;
@@ -317,7 +283,6 @@ function OwnedWorkerProfile({ accountId, accountRevision }: { accountId?: string
         disabled={!enabled || (!!primary.activates && !pending && account.state === 'loading')} loading={transportBusy} success={!!message}
         onPress={() => { if (pending) void save(false); else primary.run(); }}
         style={brandAction} />}
-    {!reading && !pending && status === 'DRAFT' && primary.label !== 'Sačuvajte izmene' ? <V2Action tone="neutral" label="Sačuvajte kao nacrt" kind="quiet" disabled={!enabled} onPress={() => { void save(false); }} /> : null}
     {pending && enabled ? <V2Action tone="neutral" label="Izmenite podatke" kind="quiet" onPress={editAfterRead} /> : null}
   </WorkerProfileFooter> : undefined}>
     {!visible ? <WorkerProfileStatus loading={!foreground || resumeRequired || editor.loading || transportBusy} error={editor.error} retry={refresh} />
@@ -325,8 +290,8 @@ function OwnedWorkerProfile({ accountId, accountRevision }: { accountId?: string
         checks={{ basics: basicsReady, area: locationReady }} readyToActivate={!!primary.activates && !pending}
         openConversation={openConversation} showConversationAction={!(reading && status === 'DRAFT')} profileExists={profile !== null} introOnly={introOnly}
         reading={reading} aiOnly onEditPart={editPart} face={face} rating={accountId ? <RatingLine accountId={accountId} /> : undefined}
-        executionModes={executionModes.view} refreshModes={executionModes.refresh} confirmMap={() => navigate('/profil/lokacija', true)}
-        accountName={accountName} onUseAccountName={() => { void adoptAccountName(); }} nameWorking={nameWorking} /></View>}
+        executionModes={executionModes.view} refreshModes={executionModes.refresh} confirmMap={() => openConversation('area')}
+        accountName={accountName} onUseAccountName={() => openConversation('identity')} nameWorking={nameWorking} /></View>}
     {leave.sheet}
   </WorkerProfileFrame>;
 }

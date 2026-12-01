@@ -97,6 +97,15 @@ function harness({ withoutSegmenter = false, reduced = false, strict = false } =
 
 async function scenario(options, run) { const h = harness(options); try { await h.mount(); await run(h); } finally { await h.close(); } }
 
+test('finalizing voice has one pending user bubble in the conversation thread', () => scenario({}, async h => {
+  const text = 'Potreban mi je čas francuskog';
+  await h.update({ voice: {
+    state: { phase: 'FINALIZING', finalText: text, interimText: '', session: null, error: null, fallbackText: null },
+    controller: { getSnapshot: () => ({ phase: 'FINALIZING' }) }, disabled: true, onKeepText: () => false,
+  } });
+  assert.equal(h.tree.root.findAll(node => node.type === 'View' && node.props.accessibilityLabel === `Vi, šalje se: ${text}`).length, 1);
+}));
+
 test('first live chunk stays monotone through frames and snapshots; the paced reveal stops when caught up', () => scenario({}, async h => {
   await h.update({ pending: true, busy: true, sentMessage: 'Treba mi pomoć', streamingText: 'Važi' });
   const first = h.preview(); assert.ok(first.length >= 2, 'the first word replaces the dots at once');
@@ -256,6 +265,20 @@ if (!PREIMAGE) {
       assert.ok(!stableStreamPrefix('Pre \udc00 kasnije slovo.').includes('\udc00'), 'invalid low surrogate is withheld');
     });
   }
+  test('Hermes fallback immediately reveals a complete ordinary first word without exposing a growing grapheme', () => {
+    const { stableStreamPrefix } = harness({ withoutSegmenter: true }).load(HELPER);
+    for (const word of ['Razumem,', 'Разумем', 'Važi.']) {
+      assert.equal(stableStreamPrefix(word + ' '), word);
+      for (const suffix of ['👩🏽‍🚀', '\u0301tekst', 'sledeća']) {
+        assert.ok(stableStreamPrefix(word + ' ' + suffix).startsWith(word));
+      }
+    }
+    assert.equal(stableStreamPrefix('👩🏽‍🚀'), '');
+  });
+  test('first complete server word replaces typing dots on Hermes without waiting for another delta', () => scenario({ withoutSegmenter: true }, async h => {
+    await h.update({ pending: true, busy: true, sentMessage: 'Treba mi pomoć', streamingText: 'Razumem, ' });
+    assert.equal(h.preview(), 'Razumem,');
+  }));
   test('shell on a runtime without Segmenter shows stable words then the complete canonical tail', () => scenario({ withoutSegmenter: true, reduced: true }, async h => {
     await h.update({ pending: true, sentMessage: 'Ćao', streamingText: '👩🏽‍🚀' }); assert.equal(h.preview(), '');
     await h.update({ streamingText: '👩🏽‍🚀 Čujemo' }); assert.equal(h.preview(), '👩🏽‍🚀 ');
@@ -272,10 +295,13 @@ test('provider preview text is opt-in, gated, never persisted and replaced by th
   const workerEdge = fs.readFileSync(path.join(ROOT, 'supabase/functions/uskoci-worker-interview/index.ts'), 'utf8');
   const clientStream = fs.readFileSync(path.join(ROOT, 'src/data/aiNeedTurnStream.ts'), 'utf8');
   assert.ok(needEdge.includes("import { createAiFirstTextRecorder, measureAiPhase, recordGeminiUsage }"));
-  assert.ok(needEdge.includes("const recordFirstText = createAiFirstTextRecorder('NEED');"));
+  assert.ok(needEdge.includes("const recordFirstText = createAiFirstTextRecorder('NEED', requestStartedAt);"));
   // Older clients (no opt-in header) keep the exact accepted→final event shape.
   assert.ok(needEdge.includes('req.headers.get(AI_PROVISIONAL_STREAM_HEADER) === AI_PROVISIONAL_STREAM_VERSION'));
-  assert.ok(needEdge.includes("const provisional = wantsProvisional ? createProvisionalTextGate(undefined, said) : null;"));
+  const relaySource = fs.readFileSync(path.join(ROOT, 'supabase/functions/_shared/assistantMessageStream.ts'), 'utf8');
+  assert.match(relaySource, /const gate = input\.enabled \? createProvisionalTextGate\(undefined,\s*input\.said\) : null;/);
+  assert.match(needEdge, /const relay = createProvisionalTextRelay\(\{\s*enabled: wantsProvisional, said: provisionalUserEvidence\(history,effectiveUserMessage\)/);
+  assert.match(needEdge, /execute\(relay\.onText, abort\.signal, relay\.onTextComplete\)/);
   assert.match(needEdge, /emit\(\{ kind: 'text_delta', text, provisional: true \}\)/);
   assert.equal((needEdge.match(/kind: 'text_delta'/g) ?? []).length, 1, 'NEED emits text only through the provisional gate');
   // Persistence uses the guarded assistantMessage, never provisional text.
@@ -283,7 +309,8 @@ test('provider preview text is opt-in, gated, never persisted and replaced by th
   assert.doesNotMatch(workerEdge, /previewStream/);
   assert.ok(workerEdge.includes('x-uskoci-worker-preview-stream'), 'legacy preflight remains accepted while the old preview flag is ignored');
   assert.ok(workerEdge.includes("const recordFirstText=createAiFirstTextRecorder('WORKER',startedAt);"));
-  assert.ok(workerEdge.includes("const provisional=wantsProvisional ? createProvisionalTextGate() : null;"));
+  assert.match(workerEdge, /const relay=createProvisionalTextRelay\(\{\s*enabled:wantsProvisional,said:provisionalUserEvidence\(context\.messages,input\.text\)/);
+  assert.match(workerEdge, /onText:relay\.onText,onTextComplete:relay\.onTextComplete/);
   assert.ok(workerEdge.includes("send('text_delta',{text,provisional:true})"));
   const completed = workerEdge.indexOf("const turn=await measureAiPhase('WORKER_COMPLETE'");
   const verifiedText = workerEdge.indexOf("if(!wantsProvisional)send('text_delta',{text:output.assistantMessage})");
@@ -298,6 +325,24 @@ if (!PREIMAGE) test('a quiet stream shows its last plain word instead of waiting
     assert.equal(quietStreamText('Imate li okvirni budžet?'), 'Imate li okvirni budžet?');
     assert.equal(quietStreamText('Koliko kvadrata ima stan'), 'Koliko kvadrata ima stan');
     assert.equal(quietStreamText('Може ли у суботу'), 'Може ли у суботу');
+    // A later ordinary character must never make an earlier malformed UTF-16 unit visible.
+    for (const malformed of ['Pa \ud83d da', 'Pa \udc00 da', 'Pa \ud83d\ud83d da']) {
+      assert.equal(quietStreamText(malformed), stableStreamPrefix(malformed));
+    }
     for (const growing of ['Hvala 👍', 'Super 👩\u200d', 'Pa \ud83d']) assert.equal(quietStreamText(growing), stableStreamPrefix(growing), growing);
   }
 });
+
+test('thread notes preserve anchor order during stream updates and move after history removal', () => scenario({}, async h => {
+  const messages = [{ id: 'a0', fromAi: true, body: 'Gde Vam odgovara?' }, { id: 'u0', fromAi: false, body: 'Novi Sad' }];
+  const note = (key, afterMessageId) => ({ key, afterMessageId, node: React.createElement('T', null, key) });
+  const threadNotes = [note('first', 'a0'), note('trailing', null), note('second', 'a0'), note('last', 'u0'), note('orphan', 'missing')];
+  const labels = () => h.tree.root.findAll(n => n.type === 'View' && n.props.testID === 'ai-thread-note')
+    .map(n => n.findAll(x => x.type === 'T')[0].props.children);
+  await h.update({ messages, threadNotes });
+  assert.deepEqual(labels(), ['first', 'second', 'last', 'trailing', 'orphan']);
+  await h.update({ pending: true, sentMessage: 'Sutra', streamingText: 'U redu, sutra.' });
+  assert.deepEqual(labels(), ['first', 'second', 'last', 'trailing', 'orphan']);
+  await h.update({ conversationKey: 'account:a:conversation:2', messages: [messages[1]], streamingText: '', pending: false, sentMessage: null });
+  assert.deepEqual(labels(), ['last', 'first', 'trailing', 'second', 'orphan']);
+}));

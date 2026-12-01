@@ -86,6 +86,7 @@ function mapApplication(raw: any, options: { facts: 'optional' | 'required' } = 
     throw new Error('APPLICATION_PRICE_BASIS_INVALID');
   if (raw.currency != null && raw.currency !== 'RSD') throw new Error('APPLICATION_CURRENCY_INVALID');
   if (raw.priceReviewRequired !== undefined && typeof raw.priceReviewRequired !== 'boolean') throw new Error('APPLICATION_PRICE_REVIEW_INVALID');
+  if (raw.executionScope != null && raw.executionScope !== 'ON_SITE' && raw.executionScope !== 'REMOTE') throw new Error('APPLICATION_EXECUTION_SCOPE_INVALID');
   const facts = readTaskFacts(raw, options.facts === 'required');
   if (raw.calendarConflict !== undefined && typeof raw.calendarConflict !== 'boolean') throw new Error('MY_APPLICATIONS_CALENDAR_INVALID');
 
@@ -96,6 +97,7 @@ function mapApplication(raw: any, options: { facts: 'optional' | 'required' } = 
     prijavaRevizija: submittedNeedRevision,
     prijavaVerzija: version,
     stanje: state,
+    ...(raw.executionScope == null ? {} : {nacinIzvrsenja:raw.executionScope}),
     ...(raw.priceReviewRequired === undefined ? {} : { osnovicaZaProveru: raw.priceReviewRequired }),
     ...(raw.calendarConflict !== undefined ? { terminZauzet: raw.calendarConflict } : {}),
     naslov: String(raw?.title ?? 'Zadatak'),
@@ -110,7 +112,7 @@ function mapApplication(raw: any, options: { facts: 'optional' | 'required' } = 
     napomena: String(raw?.scopeNote ?? ''),
     // With the task's facts the card says what the task says: remote is "Na daljinu" (never a city), and the term is written the way the task card writes it,
     // end date and zone included. Without them (the whole-list read) it keeps its older wording.
-    podrucjeTekst: facts?.rezimLokacije === 'REMOTE' ? 'Na daljinu' : podrucjeTekst(raw?.approximateArea, raw?.approximateCity),
+    podrucjeTekst: raw.executionScope === 'REMOTE' || (raw.executionScope == null && facts?.rezimLokacije === 'REMOTE') ? 'Na daljinu' : podrucjeTekst(raw?.approximateArea, raw?.approximateCity),
     vremeTekst: facts ? needScheduleText(facts.raspored, facts.vremenskaZona ?? undefined) : dogovorenoVreme(raw?.startsAt, 'Fleksibilno'),
     dogovorId: raw?.agreementId ? String(raw.agreementId) : null,
     promenjenaPotreba: raw?.requiresStaleReview === true,

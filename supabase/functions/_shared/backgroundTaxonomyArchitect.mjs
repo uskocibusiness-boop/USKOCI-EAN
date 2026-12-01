@@ -32,15 +32,6 @@ function hintMemorySlot(conversationId, draftRevision) {
   pruneClarificationHints();
   return clarificationHintSlots.get(hintMemoryKey(conversationId, draftRevision));
 }
-function reserveHintMemorySlot(conversationId, draftRevision) {
-  // An absent slot also needs an immutable token before awaiting. Otherwise
-  // evicting a later consume marker could turn undefined back into undefined
-  // and admit a stale response after the eviction/expiry (an ABA race).
-  return hintMemorySlot(conversationId, draftRevision) ?? setHintMemorySlot({
-    conversationId, draftRevision, consumed: true, timestamp: Date.now(),
-  });
-}
-
 const executionMode = value => value === 'ON_SITE' || value === 'REMOTE';
 function recordFailure(failure, failures) {
   failures.push(failure);
@@ -181,6 +172,10 @@ export function hintDraftRevision(value) {
 }
 
 export function taskTaxonomyMode(geography) {
+  if (geography && Object.hasOwn(geography,'acceptsRemote')) {
+    if (typeof geography.acceptsRemote !== 'boolean') return null;
+    if (geography.acceptsRemote) return ['STATIONARY','AREA_BASED'].includes(geography.mode) ? 'BOTH' : null;
+  }
   if (geography?.mode === 'REMOTE') return 'REMOTE';
   if (['STATIONARY', 'POINT_TO_POINT', 'MULTI_STOP', 'AREA_BASED'].includes(geography?.mode)) return 'ON_SITE';
   return null;
@@ -204,10 +199,10 @@ function stableTaxonomyValue(value) {
 
 export function taskClassificationFingerprint({ service, scopeSummary, mode, handoff }) {
   const normalizedService = normalizedClassificationIdentity(service);
-  if (!normalizedService || !['ON_SITE','REMOTE'].includes(mode)) return null;
+  if (!normalizedService || !['ON_SITE','REMOTE','BOTH'].includes(mode)) return null;
   const normalizedScope = typeof scopeSummary === 'string'
     ? scopeSummary.normalize('NFKC').trim().replace(/\s+/gu,' ').toLocaleLowerCase('sr') : '';
-  const normalizedHandoff = mode === 'REMOTE' ? (decodeServiceHandoff(handoff) ?? null) : null;
+  const normalizedHandoff = mode === 'REMOTE' || mode === 'BOTH' ? (decodeServiceHandoff(handoff) ?? null) : null;
   return JSON.stringify(stableTaxonomyValue({ service: normalizedService, scope: normalizedScope, mode, handoff: normalizedHandoff }));
 }
 
@@ -254,29 +249,6 @@ export function consumeClarificationHint(conversationId, draftRevision, service)
 }
 
 const trimSqlSpaces = value => typeof value === 'string' ? value.replace(/^ +| +$/g, '') : value;
-
-function cacheConfirmedHint(hint, previous) {
-  // Same-isolate guard only: a late read/ACK cannot overwrite a newer hint or
-  // resurrect an entry consumed while the request was in flight.
-  const current = hintMemorySlot(hint.conversationId, hint.draftRevision);
-  if (current !== previous) return false;
-  storeClarificationHint(hint.conversationId, hint.draftRevision, hint);
-  return true;
-}
-
-function decodeClarificationHint(res, conversationId, draftRevision) {
-  if (res?.ok === false) return null;
-  const data = res?.ok === true ? res.data : res;
-  const canonicalText = (value, min, max) => typeof value === 'string' && value === trimSqlSpaces(value) &&
-    Array.from(value).length >= min && Array.from(value).length <= max;
-  if (!data || typeof data !== 'object' || Array.isArray(data) ||
-      data.conversationId !== conversationId || data.draftRevision !== draftRevision ||
-      !canonicalText(data.service, 1, 200) || ![null, 'ON_SITE', 'REMOTE'].includes(data.mode) ||
-      !canonicalText(data.ambiguityPrompt, 8, 600) ||
-      !(data.reason === null || canonicalText(data.reason, 1, 300))) return null;
-  return { conversationId, draftRevision, service: data.service, mode: data.mode,
-    ambiguityPrompt: data.ambiguityPrompt, reason: data.reason };
-}
 
 // In-memory clarification hints (0 database roundtrips per turn).
 // DB RPC calls (rpc_taxonomy_*_turn_hint_*) are retired to eliminate turn latency.
@@ -355,44 +327,122 @@ export function indexFullCatalog(catalogVersion, catalogFingerprint, categories,
   };
 }
 
-// In-Memory RAM cache for the Deno isolate (0 DB queries on warm turns).
+// Isolate-local RAM cache; a verified snapshot is immutable and formatted once.
+// Generation fences ensure that invalidation cannot resurrect a retired snapshot.
 let memoryCachedCatalog = null;
-let catalogLoadingPromise = null;
+let catalogLoadingFlight = null;
+let catalogGeneration = 0;
+const catalogHierarchies = new WeakMap();
 const CATALOG_RAM_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
 
-export function invalidateCatalogCache() {
-  memoryCachedCatalog = null;
-  catalogLoadingPromise = null;
+function verifiedCatalogFromNodes(catalogVersion, catalogFingerprint, nodes) {
+  const snapshot = Object.freeze(nodes.map(node => Object.freeze({
+    ...node,
+    ...Object.fromEntries(['aliases', 'modes', 'path', 'pathIds']
+      .filter(key => Array.isArray(node[key]))
+      .map(key => [key, Object.freeze([...node[key]])])),
+  })));
+  const hierarchy = formatFullCatalogHierarchy({ verifiedComplete: true, categories: snapshot });
+  const catalog = Object.freeze(indexFullCatalog(catalogVersion, catalogFingerprint, snapshot, true));
+  catalogHierarchies.set(catalog, hierarchy);
+  return catalog;
 }
 
-export async function loadFullCatalogTree(rpc, signal) {
+export function invalidateCatalogCache() {
+  catalogGeneration += 1;
+  memoryCachedCatalog = null;
+  catalogLoadingFlight = null;
+}
+
+export async function loadFullCatalogTree(rpc, signal, { conditionalSnapshot = false } = {}) {
   const assertActive = () => {
     if (signal?.aborted) throw new Error('FULL_CATALOG_ABORTED');
   };
-  assertActive();
-
-  const now = Date.now();
-  if (memoryCachedCatalog && (now - memoryCachedCatalog.cachedAt < CATALOG_RAM_CACHE_TTL_MS)) {
-    return memoryCachedCatalog.catalog;
-  }
-
-  if (catalogLoadingPromise) {
-    return catalogLoadingPromise;
-  }
-
-  catalogLoadingPromise = (async () => {
-    try {
-      const indexed = await fetchFullCatalogTreeFromDb(rpc, signal);
-      if (indexed?.verifiedComplete) {
-        memoryCachedCatalog = { catalog: indexed, cachedAt: Date.now() };
-      }
-      return indexed;
-    } finally {
-      catalogLoadingPromise = null;
+  // One retry for an invalidated generation or a different caller's cancellation.
+  // No unbounded retry loop, partial tree, or stale fallback.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    assertActive();
+    const now = Date.now();
+    if (!conditionalSnapshot && memoryCachedCatalog && (now - memoryCachedCatalog.cachedAt < CATALOG_RAM_CACHE_TTL_MS)) {
+      return memoryCachedCatalog.catalog;
     }
-  })();
+    const generation = catalogGeneration;
+    let flight = catalogLoadingFlight;
+    if (!flight) {
+      flight = { generation, signal, conditionalSnapshot, promise: null };
+      const previous = memoryCachedCatalog;
+      const ownFlight = flight;
+      flight.promise = (async () => {
+        try {
+          const result = conditionalSnapshot
+            ? await fetchConditionalCatalogTree(rpc, signal, previous)
+            : { catalog: await fetchFullCatalogTreeFromDb(rpc, signal), contentStamp: null };
+          assertActive();
+          if (result.catalog?.verifiedComplete && generation === catalogGeneration) {
+            memoryCachedCatalog = { ...result, cachedAt: Date.now() };
+          }
+          return result.catalog;
+        } finally {
+          if (catalogLoadingFlight === ownFlight) catalogLoadingFlight = null;
+        }
+      })();
+      catalogLoadingFlight = flight;
+    }
+    try {
+      const indexed = await flight.promise;
+      assertActive();
+      if (generation === catalogGeneration && (!conditionalSnapshot || flight.conditionalSnapshot)) return indexed;
+    } catch (error) {
+      assertActive();
+      if (generation === catalogGeneration && !(flight.signal?.aborted && flight.signal !== signal)) throw error;
+    }
+  }
+  throw new Error('FULL_CATALOG_RELOAD_REQUIRED');
+}
 
-  return catalogLoadingPromise;
+function decodeFullCatalogSnapshot(snap) {
+  if (!snap || !Number.isSafeInteger(snap.catalogVersion) || snap.catalogVersion < 1
+      || typeof snap.catalogFingerprint !== 'string' || !snap.catalogFingerprint
+      || !Array.isArray(snap.categories) || !Number.isSafeInteger(snap.count)
+      || snap.count !== snap.categories.length) throw new Error('FULL_CATALOG_SNAPSHOT_INVALID');
+  const ids = new Set();
+  for (const item of snap.categories) {
+    if (!item || typeof item.categoryId !== 'string' || !item.categoryId || ids.has(item.categoryId)) {
+      throw new Error('FULL_CATALOG_SNAPSHOT_INVALID');
+    }
+    ids.add(item.categoryId);
+  }
+  return verifiedCatalogFromNodes(snap.catalogVersion, snap.catalogFingerprint, snap.categories);
+}
+
+// With the paired server contract enabled, each new non-recovery turn checks
+// the complete content identity; unchanged replies carry no categories at all.
+// Never treat admission metadata or a failed check as freshness evidence.
+async function fetchConditionalCatalogTree(rpc, signal, previous) {
+  const known = previous?.catalog?.verifiedComplete && /^[a-f0-9]{64}$/.test(previous.contentStamp ?? '')
+    ? previous.contentStamp : null;
+  try {
+    const res = await rpc('rpc_taxonomy_fetch_snapshot_if_changed_v1',
+      { p_known_content_stamp: known }, signal, 2500);
+    if (signal?.aborted) throw new Error('FULL_CATALOG_ABORTED');
+    const value = res?.ok ? res.data : res;
+    if (value?.schemaVersion !== 'TAXONOMY_CATALOG_CONDITIONAL_SNAPSHOT_V1'
+        || typeof value.contentStamp !== 'string' || !/^[a-f0-9]{64}$/.test(value.contentStamp)
+        || typeof value.notModified !== 'boolean') throw new Error('FULL_CATALOG_CONDITIONAL_INVALID');
+    if (value.notModified) {
+      if (!known || value.contentStamp !== known || value.snapshot !== null) {
+        throw new Error('FULL_CATALOG_CONDITIONAL_INVALID');
+      }
+      return { catalog: previous.catalog, contentStamp: known };
+    }
+    if (value.contentStamp === known) throw new Error('FULL_CATALOG_CONDITIONAL_INVALID');
+    return { catalog: decodeFullCatalogSnapshot(value.snapshot), contentStamp: value.contentStamp };
+  } catch {
+    if (signal?.aborted) throw new Error('FULL_CATALOG_ABORTED');
+    // A mismatched deployment or transient failure may use a freshly verified
+    // legacy snapshot. It may not reuse the previous, unverified cache.
+    return { catalog: await fetchFullCatalogTreeFromDb(rpc, signal), contentStamp: null };
+  }
 }
 
 async function fetchFullCatalogTreeFromDb(rpc, signal) {
@@ -405,25 +455,7 @@ async function fetchFullCatalogTreeFromDb(rpc, signal) {
   try {
     const snapRes = await rpc('rpc_taxonomy_fetch_snapshot_v1', { p_generation: 1 }, signal, 2500);
     assertActive();
-    const snap = snapRes?.ok ? snapRes.data : snapRes;
-    if (snap && Number.isSafeInteger(snap.catalogVersion) && snap.catalogVersion > 0
-        && typeof snap.catalogFingerprint === 'string' && snap.catalogFingerprint.length > 0
-        && Array.isArray(snap.categories) && Number.isSafeInteger(snap.count)
-        && snap.count === snap.categories.length) {
-      const ids = new Set();
-      for (const item of snap.categories) {
-        if (!item || typeof item.categoryId !== 'string' || !item.categoryId
-            || ids.has(item.categoryId)) throw new Error('FULL_CATALOG_SNAPSHOT_INVALID');
-        ids.add(item.categoryId);
-      }
-      // Use the fresh authoritative complete response even if metadata has not
-      // changed; the admission fingerprint does not cover every display label.
-      // Count alone cannot certify parent closure. Refuse malformed trees
-      // before returning the index used by either model path.
-      formatFullCatalogHierarchy({ verifiedComplete: true, categories: snap.categories });
-      assertActive();
-      return indexFullCatalog(snap.catalogVersion, snap.catalogFingerprint, snap.categories, true);
-    }
+    return decodeFullCatalogSnapshot(snapRes?.ok ? snapRes.data : snapRes);
   } catch {
     // Caller cancellation is not permission to start another catalog read.
     assertActive();
@@ -528,9 +560,8 @@ async function fetchFullCatalogTreeFromDb(rpc, signal) {
 
   // A paged walk also needs coherent ancestry before it can claim completeness.
   const completeNodes = [...allNodes.values()];
-  formatFullCatalogHierarchy({ verifiedComplete: true, categories: completeNodes });
   assertActive();
-  return indexFullCatalog(catalogVersion, catalogFingerprint, completeNodes, true);
+  return verifiedCatalogFromNodes(catalogVersion, catalogFingerprint, completeNodes);
 }
 
 /**
@@ -542,6 +573,10 @@ async function fetchFullCatalogTreeFromDb(rpc, signal) {
  * change modes, or skip the signed review/save admission.
  */
 export function formatFullCatalogHierarchy(catalog) {
+  // Only snapshots verified and frozen by this module are memoized. Prepared
+  // recovery and arbitrary fixture objects still undergo full validation.
+  const cached = catalogHierarchies.get(catalog);
+  if (cached !== undefined) return cached;
   if (catalog?.verifiedComplete !== true || !Array.isArray(catalog.categories)
       || catalog.categories.length === 0 || catalog.categories.length > 20000) {
     throw new Error('FULL_CATALOG_HIERARCHY_UNVERIFIED');
@@ -638,6 +673,7 @@ export async function buildFullTreeTaxonomyProposals({
       );
       const decision = decisions.length === 1 ? normalizeTaxonomyDecision(decisions[0], catalog) : null;
       const newPath = checkedNewPath(decision, item.service);
+      const reusable = semanticReuseHint(decision, item.service, item.mode, catalog);
       if (validClarification(decision)) {
         const clarification = {
           conversationId: conversationId ?? null,
@@ -650,8 +686,7 @@ export async function buildFullTreeTaxonomyProposals({
           createdAt: new Date().toISOString(),
         };
         clarifications.push(clarification);
-      } else if (semanticReuseHint(decision, item.service, item.mode, catalog)) {
-        const reusable = semanticReuseHint(decision, item.service, item.mode, catalog);
+      } else if (reusable) {
         // Preserve the semantic ID for the owned SQL turn resolver.
         proposals.push({
           service: item.service, mode: item.mode, action: reusable.action,

@@ -23,13 +23,10 @@ const plain = value => JSON.parse(JSON.stringify(value));
 
 test('Worker schema cannot ask the provider to create weekly, dated or immediate availability', () => {
   const schema = plain(sandbox.exports.workerProviderSchema());
-  assert.deepEqual(schema.properties.availabilityChange.properties.kind.enum, ['NONE']);
-  assert.deepEqual(schema.properties.availabilityChange.properties.scope.enum, ['NONE']);
-  assert.deepEqual(schema.properties.patch.properties.availability, {
-    type: 'STRING', nullable: true, description: 'Retired compatibility field; always null.',
-  });
-  assert.deepEqual(schema.properties.patch.required, ['availability']);
-  assert.doesNotMatch(JSON.stringify(schema), /ruleChanges|windowsUpsert|windowIdsRemove|availableNow/);
+  assert.deepEqual(Object.keys(schema.properties.patch.properties).sort(), ['areaRequests','bio','displayName']);
+  assert.equal(Object.hasOwn(schema.properties,'availabilityChange'),false);
+  assert.equal(Object.hasOwn(schema.properties.patch,'required'),false,'empty patch is valid for unchanged facts');
+  assert.doesNotMatch(JSON.stringify(schema), /availability|ruleChanges|windowsUpsert|windowIdsRemove|availableNow/);
 });
 
 test('Worker model context excludes saved manual availability and immediate status', () => {
@@ -43,11 +40,11 @@ test('Worker model context excludes saved manual availability and immediate stat
 });
 
 test('completed Worker output strips legacy calendar proposals before saving', () => {
-  const start = source.indexOf('const {availabilityChange: _retiredAvailabilityChange,serviceChanges,...parsed} = extracted.output;');
+  const start = source.indexOf('const {availabilityChange: _retiredAvailabilityChange,serviceChanges,providerCapacityChangesJson:capacityRaw,...parsed} = extracted.output;');
   const strip = source.indexOf("const {availability: _unchanged,...rest}=parsed.patch;", start);
   const assignment = source.indexOf('parsed.patch=rest;', strip);
   const parse = source.indexOf('output=parseWorkerOutput(classified);', assignment);
   assert.ok(start > 0 && start < strip && strip < assignment && assignment < parse,
     'retired provider fields must be removed before business output parsing');
-  assert.match(source, /always return availabilityChange \{kind:"NONE",scope:"NONE",evidence:""\}/);
+  assert.match(source, /Omit retired availabilityChange, patch\.availability and patch\.location/);
 });

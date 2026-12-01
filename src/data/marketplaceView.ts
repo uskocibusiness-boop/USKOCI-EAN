@@ -128,13 +128,14 @@ export function hasNeedAttention(item: PotrebaProjekcija): boolean {
  * Kada filter; a view without the Zadaci filters never looks at it.
  */
 export function marketplaceItems(items: readonly MarketplaceItem[], view: MarketplaceView, owned: boolean, now: Date = new Date()): MarketplaceItem[] {
+  view = remoteDiscoveryScope(view);
   const query = view.query.trim().toLocaleLowerCase('sr-Latn-RS');
   const when = view.when ?? 'any', where = view.where ?? 'any', places = atLeast(view.places), dates = dateRange(view.dates);
   const place = typeof view.place === 'string' && view.place.trim() ? placeKey(view.place) : null;
   return items.filter(item => {
     // Dates and the flexible words are one choice; a range wins over a stale word.
     if (dates ? !happensBetween(item, dates, now) : when !== 'any' && !happensIn(item, when, now)) return false;
-    if (where !== 'any' && workMode(item) !== where) return false;
+    if (!matchesWorkMode(item, where)) return false;
     // "Koliko vas dolazi": a task that says it has fewer open places than people coming is left out. A task whose open
     // places are unknown is KEPT (a count the read did not give is not "full", so it is never hidden silently); it is
     // simply never counted as having room for n: the "N+ mesta" chip is offered only on a known count (`openPlaces`).
@@ -189,6 +190,15 @@ export function publicInitialBounds(items: readonly MarketplaceItem[]): PublicBo
 export function workMode(item: MarketplaceItem): 'onsite' | 'remote' | null {
   const mode = item.detalji?.rezimLokacije;
   return mode === 'REMOTE' ? 'remote' : typeof mode === 'string' && mode ? 'onsite' : null;
+}
+/** Physical topology stays physical for pins and area grouping. The optional
+ * remote alternative changes filter membership, not identity or coordinates. */
+export function acceptsRemoteAlternative(item: Pick<MarketplaceItem,'detalji'>): boolean {
+  const mode = item.detalji?.rezimLokacije, geo = item.detalji?.geografija;
+  return (mode==='STATIONARY'||mode==='AREA_BASED') && geo?.mode===mode && geo.acceptsRemote===true;
+}
+export function matchesWorkMode(item: MarketplaceItem, where: WhereFilter): boolean {
+  return where==='any' || workMode(item)===where || (where==='remote' && acceptsRemoteAlternative(item));
 }
 /** Whether any of these tasks says how it is done, so "Gde se radi" has something to choose from. */
 export const saysWorkMode = (items: readonly MarketplaceItem[]) => items.some(item => workMode(item) !== null);

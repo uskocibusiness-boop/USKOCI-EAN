@@ -121,11 +121,34 @@ function numbersIn(text: string): string[] {
  * may flow as it is written. Only a number the person never said, an amount in words they never used, or a claim that something
  * was published or saved still stops the preview; the final, guarded message still replaces it.
  */
-export function provisionalTextSensitiveGiven(text: string, said: string): boolean {
-  if (COMPLETED_CLAIM.test(text)) return true;
+/** Compile the unchanged user evidence once per turn, not once per provider delta. */
+function givenSensitivity(said: string) {
   const known = new Set(numbersIn(said));
-  if (numbersIn(text).some(number => !known.has(number))) return true;
-  return NUMBER_WORDS.test(text) && !NUMBER_WORDS.test(said);
+  const knownNumberWords = NUMBER_WORDS.test(said);
+  const sensitive = (text: string): boolean => COMPLETED_CLAIM.test(text)
+    || numbersIn(text).some(number => !known.has(number))
+    || (NUMBER_WORDS.test(text) && !knownNumberWords);
+  // A chunk can end at "3", "3." or "3.00" while the provider is writing the
+  // user's known 3000. Do not permanently close the preview on that unfinished
+  // number. Nothing from this suffix may be displayed until it validates.
+  const pendingNumberStart = (text: string): number => {
+    const tail = text.match(/[\p{N}.,\u00a0 ]+$/u)?.[0];
+    if (!tail) return -1;
+    const offset = text.length - tail.length;
+    for (const part of tail.matchAll(/\p{N}+/gu)) {
+      const suffix = tail.slice(part.index);
+      if (!/^\p{N}+(?:[.,\u00a0 ]\p{N}{3})*(?:[.,\u00a0 ]\p{N}{0,2})?$/u.test(suffix)) continue;
+      const digits = suffix.replace(/[^\p{N}]/gu, '');
+      const start = offset + part.index;
+      if ([...known].some(number => number.startsWith(digits)) && !sensitive(text.slice(0, start))) return start;
+    }
+    return -1;
+  };
+  return { sensitive, pendingNumberStart };
+}
+
+export function provisionalTextSensitiveGiven(text: string, said: string): boolean {
+  return givenSensitivity(said).sensitive(text);
 }
 
 /** Converts raw assistantMessage deltas into provisional display deltas.
@@ -134,14 +157,22 @@ export function provisionalTextSensitiveGiven(text: string, said: string): boole
  * known. Once anything sensitive appears, the gate latches closed for the turn. */
 export function createProvisionalTextGate(maxChars = ASSISTANT_MESSAGE_MAX_CHARS, said?: string) {
   let all = '', emitted = 0, closed = false;
-  const sensitive = typeof said === 'string' ? (text: string) => provisionalTextSensitiveGiven(text, said) : provisionalTextSensitive;
+  const given = typeof said === 'string' ? givenSensitivity(said) : null;
+  const sensitive = given?.sensitive ?? provisionalTextSensitive;
   return {
     push(delta: string): string {
       if (closed || typeof delta !== 'string' || !delta) return '';
       all += delta;
-      if (all.length > maxChars || FORBIDDEN_DECODED.test(all) || sensitive(all)) { closed = true; return ''; }
+      if (all.length > maxChars || FORBIDDEN_DECODED.test(all)) { closed = true; return ''; }
+      let pendingStart = -1;
+      if (sensitive(all)) {
+        pendingStart = given?.pendingNumberStart(all) ?? -1;
+        if (pendingStart < emitted) { closed = true; return ''; }
+      }
       let end = -1;
-      for (let i = all.length - 1; i >= emitted; i--) if (SPACE.test(all[i])) { end = i + 1; break; }
+      // Never release a partial number, including grouped digits separated by spaces.
+      const limit = pendingStart >= 0 ? pendingStart : all.length;
+      for (let i = limit - 1; i >= emitted; i--) if (SPACE.test(all[i])) { end = i + 1; break; }
       if (end <= emitted) return '';
       // Every digit needs its own word plus two complete following words; the
       // first digit without that context holds back its whole word and the rest.
@@ -156,15 +187,46 @@ export function createProvisionalTextGate(maxChars = ASSISTANT_MESSAGE_MAX_CHARS
       const out = all.slice(emitted, end); emitted = end;
       return out;
     },
-    /** The provider paused after the last word (usually the end of the message, while it writes the facts): release
-     * that last word too, unless the gate is closed or the tail holds a digit that still waits for its context. */
+    /** Call only when the extractor has reached the closing assistantMessage quote.
+     * A pause in transport alone cannot prove a word, number or claim is complete. */
     flush(): string {
       if (closed || emitted >= all.length) return '';
       const tail = all.slice(emitted);
-      if (DIGIT.test(tail)) return '';
+      if (DIGIT.test(tail) || sensitive(all)) return '';
       emitted = all.length;
       return tail;
     },
     closed: () => closed,
+  };
+}
+
+/** Owned user evidence only, bounded to what the provider can actually see.
+ * Never let assistant guesses or system/catalog text authorize a numeric preview. */
+export function provisionalUserEvidence(history: readonly {role?: unknown; body?: unknown}[], current: string): string {
+  return [...history.slice(-30).filter(row=>row?.role==='USER' && typeof row.body==='string')
+    .map(row=>(row.body as string).slice(0,4000)),current].join('\n');
+}
+
+/** Identical delivery policy for both interviews. A disconnect stops preview,
+ * not the already-dispatched paid turn. A completed assistant string can release
+ * its safe final word immediately while the provider is still emitting facts. */
+export function createProvisionalTextRelay(input: {
+  enabled: boolean; said: string; current: () => boolean;
+  recordFirstText: (delta: string) => void; emit: (text: string) => void;
+}) {
+  const gate = input.enabled ? createProvisionalTextGate(undefined,input.said) : null;
+  let completed = false;
+  const emit = (text: string) => { if (text && input.current()) input.emit(text); };
+  return {
+    onText(delta: string) {
+      input.recordFirstText(delta);
+      if (!gate || completed || !input.current()) return;
+      emit(gate.push(delta));
+    },
+    onTextComplete() {
+      if (completed) return;
+      completed = true;
+      if (gate && input.current()) emit(gate.flush());
+    },
   };
 }

@@ -46,7 +46,7 @@ import { QuietReadState } from './QuietReadState';
  * button shows its spinner. A prijava is everything the person sends (the term, the price, the people, the message); the offer
  * is only the price in it, and the words say so.
  */
-export type ApplicationDraft = { price: string; people: string; note: string; start: string | null; end: string | null };
+export type ApplicationDraft = { executionScope?: 'ON_SITE'|'REMOTE'; executionNeedRevision?: number; price: string; people: string; note: string; start: string | null; end: string | null; providerCapacity?: 'PRIVATE' | 'BUSINESS'; capacityCategoryId?: string; capacityNeedRevision?: number; capacityDeclarationRevision?: number };
 
 /** The largest amount the route accepts (a 32-bit integer), so the eye is told the same limit. */
 const MAX_PRICE = 2_147_483_647;
@@ -256,7 +256,7 @@ function SentReceipt({ fresh, price, hourly, title, people, time, timeNote, mess
 }
 
 /** A new application follows the task's term; historical frozen commands may still show an old proposed term in their receipt. */
-export function ApplicationComposerPresentation({ applicationPriceBasis, need, opportunity, draft, change, submit, back, busy, pending, uncertain, refresh, error, confirmed, openApplications, canSubmit, reset, blocked, pendingHelp, refreshHelps = true, initialSheet, afterConfirmation }: {
+export function ApplicationComposerPresentation({ applicationPriceBasis, need, opportunity, draft, change, submit, back, busy, pending, uncertain, refresh, error, confirmed, openApplications, canSubmit, reset, blocked, pendingHelp, refreshHelps = true, initialSheet, afterConfirmation, askProviderCapacity = false, executionScopes }: {
   applicationPriceBasis?: 'TOTAL' | 'HOURLY' | null;
   need: PotrebaProjekcija; opportunity: PrilikaProjekcija; draft: ApplicationDraft; change: (value: ApplicationDraft) => void;
   submit: () => void; back: () => void; busy: boolean; pending: boolean; uncertain: boolean; refresh: () => void;
@@ -271,6 +271,8 @@ export function ApplicationComposerPresentation({ applicationPriceBasis, need, o
   initialSheet?: 'review';
   /** A separate optional profile action, only after the application receipt. */
   afterConfirmation?: ReactNode;
+  askProviderCapacity?: boolean;
+  executionScopes?: readonly ('ON_SITE'|'REMOTE')[];
 }) {
   // The review only stages presentation. The route still validates, journals and sends the command.
   // A changed draft/task cannot be sent through a retained confirmation from the previous review.
@@ -307,7 +309,10 @@ export function ApplicationComposerPresentation({ applicationPriceBasis, need, o
   const proposedTaskTime = exact && exact !== fixed ? fixed ?? need.vremeTekst : null;
   const price = wholePrice(draft.price), count = wholePeople(draft.people);
   const shownPrice = price !== null ? novac(price) : null;
-  const issue = composerDraftIssue(draft, need);
+  const baseIssue = composerDraftIssue(draft, need);
+  const issue = askProviderCapacity && !draft.providerCapacity && !baseIssue.reason ? { ...baseIssue, reason:'Izaberite u kom svojstvu pružate uslugu.' } :
+    executionScopes!==undefined && !baseIssue.reason && (!draft.executionScope||!executionScopes.includes(draft.executionScope))
+      ? {...baseIssue,reason:executionScopes.length?'Izaberite način izvršenja.':'Način izvršenja još nije dostupan. Osvežite zadatak.'} : baseIssue;
   const offers = opportunity.rezimCene !== 'MY_PRICE';
   const priceBasis = applicationPriceBasis === undefined ? !offers && need.osnovaCene === 'HOURLY' ? 'HOURLY' : 'TOTAL' : applicationPriceBasis;
   const hourly = priceBasis === 'HOURLY';
@@ -381,6 +386,8 @@ export function ApplicationComposerPresentation({ applicationPriceBasis, need, o
     {locked ? <>
       {/* The receipt names its amount, people and time once, without another summary heading. */}
       {sentFacts}
+      {draft.executionScope ? <T variant="meta">Način rada: {draft.executionScope==='REMOTE'?'Na daljinu':'Na lokaciji'}</T> : null}
+      {draft.providerCapacity ? <T variant="meta">Svojstvo: {draft.providerCapacity === 'PRIVATE' ? 'Privatno lice' : 'Trgovac'}</T> : null}
       <SentMessage note={draft.note} />
       {/* After a known refusal the same offer is not repeated, so the sentence about repeating it is not said. */}
       {!reset ? <T variant="meta" tone="muted">Termin, cena i broj ljudi ostaju isti.</T> : null}
@@ -409,6 +416,21 @@ export function ApplicationComposerPresentation({ applicationPriceBasis, need, o
           <FactRow art="calendar" value={time} size="detail" />
         </View>
       </Section>
+      {executionScopes?.length ? <Section title="Način izvršenja">
+        {executionScopes.length===1 ? <T variant="body">{executionScopes[0]==='REMOTE'?'Na daljinu':'Na lokaciji'}</T> :
+          <View style={s.group}>{executionScopes.map(scope=><V2Action key={scope}
+            label={scope==='REMOTE'?'Na daljinu':'Na lokaciji'} kind={draft.executionScope===scope?'primary':'quiet'} disabled={disabled}
+            onPress={()=>{if(!disabled)change({...draft,executionScope:scope,executionNeedRevision:need.revizija});}} />)}</View>}
+      </Section> : null}
+      {askProviderCapacity ? <Section title="U kom svojstvu pružate uslugu?">
+        <View style={s.group}>
+          {(['PRIVATE','BUSINESS'] as const).map(value => <V2Action key={value}
+            label={`${draft.providerCapacity === value ? '✓ ' : ''}${value === 'PRIVATE' ? 'Kao privatno lice' : 'Kao trgovac'}`}
+            kind={draft.providerCapacity === value ? 'primary' : 'quiet'} disabled={disabled}
+            onPress={() => { if (!disabled) change({...draft,providerCapacity:value}); }} />)}
+          <T variant="note" tone="muted">Izjašnjenje se odnosi na ovu prijavu. Ne menja samo po sebi radni profil.</T>
+        </View>
+      </Section> : null}
       <Section title="Poruka (opciono)">
         <View style={s.group}>
           <TextInput accessibilityLabel="Poruka uz prijavu" multiline maxLength={NOTE_LIMIT} value={draft.note} editable={!disabled}
@@ -431,6 +453,7 @@ export function ApplicationComposerPresentation({ applicationPriceBasis, need, o
           <FactRow art="pin" value={opportunity.podrucjeTekst} />
         </View>
         {sentFacts}
+        {draft.executionScope ? <T variant="meta">Način rada: {draft.executionScope==='REMOTE'?'Na daljinu':'Na lokaciji'}</T> : null}
         <SentMessage note={draft.note} />
         <T variant="meta" tone="muted">Ako Vaša prijava bude izabrana, odmah nastaje Dogovor.</T>
       </View>}

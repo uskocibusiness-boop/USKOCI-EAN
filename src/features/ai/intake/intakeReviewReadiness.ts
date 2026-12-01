@@ -1,8 +1,9 @@
 import type { AiNeedV2Conversation } from '../../../contracts/aiNeedV2';
 import type { AiTaskReviewEnvelope } from '../../../data/aiTaskReviewClientService';
 import type { WorkerAiSnapshot } from '../../../data/workerAiClientService';
+import { WORKER_PROVIDER_CAPACITY_POLICY } from '../../../contracts/workerProviderCapacityReview';
 import { reviewFactProblem } from '../../../data/reviewFactProblem';
-import { normalizeNeedLocation, pointsMissing } from '../../../lib/location';
+import { normalizeNeedLocation, pointsMissing, needExecutionScopes } from '../../../lib/location';
 import { completeDraftProposal } from '../../../ui/v2/draftSummary';
 
 // In-memory comparison only. Neither conversation values nor this key belong in
@@ -36,10 +37,10 @@ export function taskReadyToPrepare(conversation: AiNeedV2Conversation): boolean 
 
 export function taskReviewReady(review: AiTaskReviewEnvelope | null | undefined, conversation: AiNeedV2Conversation, now = Date.now()): boolean {
   const location = taskLocation(conversation);
-  // The signed server review omits handoff outside REMOTE work. Compare that
+  // The signed server review omits handoff when no REMOTE option is accepted. Compare that
   // same projection after a mode correction, without changing conversation facts
   // or accepting an extra handoff in the signed on-site review.
-  const facts = location && location.geography.mode !== 'REMOTE'
+  const facts = location && !needExecutionScopes(location.geography).includes('REMOTE')
     ? conversation.facts.filter(fact => fact.key !== 'need.handoff') : conversation.facts;
   return !!review && taskReadyToPrepare(conversation) && review.conversationId === conversation.conversationId
     && review.canAccept && review.safety === 'ALLOW' && review.classificationState === 'READY'
@@ -57,7 +58,10 @@ export function workerReviewPresentable(snapshot: WorkerAiSnapshot): boolean {
   if (!review || snapshot.status !== 'OPEN' || snapshot.stale || snapshot.safety !== 'ALLOW'
     || review.accountId !== snapshot.accountId || review.conversationId !== snapshot.conversationId
     || review.profileId !== snapshot.profileId || review.revision !== snapshot.revision
-    || !review.canAccept || review.missingRequired.length || review.classificationState !== 'READY') return false;
+    || !review.canAccept || review.missingRequired.length || review.classificationState !== 'READY'
+    || review.providerCapacityPolicy!==WORKER_PROVIDER_CAPACITY_POLICY
+    || !review.profile.skills.length || review.reviewedProviderCapacities?.length!==review.profile.skills.length
+    || review.reviewedProviderCapacities.some(item=>item.capacity!=='PRIVATE'&&item.capacity!=='BUSINESS')) return false;
   const onSite = review.reviewedServiceModes?.some(item => item.mode === 'ON_SITE');
   return !onSite || !!review.profile.workAreas?.length
     || !!review.profile.location.operatingCountryCode && review.profile.location.city.trim().length >= 2;
@@ -90,14 +94,16 @@ export function serviceConfirmationQuestion(service: unknown): string {
 }
 
 // NEED only: why a prepared review could not open as the review card. A ready
-// interview never ends in a silent "not ready" state; a pending classification
-// becomes one concrete question in the chat.
+// interview never ends silently. A pending classification alone is not evidence
+// that the person must repeat a known service description.
 export function taskReviewPreparationMessage(review: Pick<AiTaskReviewEnvelope, 'classificationState' | 'missingRequired'>,
   conversation: AiNeedV2Conversation): string {
   const state = review.classificationState;
   if (state === undefined || state === 'PENDING_CLASSIFICATION') {
     const category = conversation.facts.find(fact => fact.key === 'need.category' && fact.status !== 'UNKNOWN')?.value;
-    return serviceConfirmationQuestion(category);
+    return humanServiceLabel(category)
+      ? 'Povezivanje usluge još nije potvrđeno. Proverite stanje; nije potrebno da ponavljate opis.'
+      : serviceConfirmationQuestion(category);
   }
   if (state === 'READY') return review.missingRequired.length
     ? 'Dopunite podatke koji nedostaju u razgovoru, pa će se pregled otvoriti.'

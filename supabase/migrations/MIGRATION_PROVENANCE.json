@@ -5417,5 +5417,87 @@
       "dev_migration_count_after": 391,
       "release": "NO-GO"
     }
+  ],
+  "forward_execution_20261130": [
+    {
+      "classification": "APPLIED_EXACT_DEV_LEDGER_BYTES",
+      "project": "leqcwgzvjsxugfgzdmth",
+      "version": "20261130085924",
+      "name": "worker_provider_capacity_release_20261130",
+      "file": "20261130085924_worker_provider_capacity_release_20261130.sql",
+      "source_md5": "3e44e8e7958a16af6b933951124c14cb",
+      "source_sha256": "af0161ce9f9d9d5194f05c96a7efae1ec6ff0480466456860ab0226786d7a4a6",
+      "source_bytes": 188911,
+      "recorded_statement_count": 1,
+      "recorded_statement_md5": "3e44e8e7958a16af6b933951124c14cb",
+      "recorded_statement_sha256": "af0161ce9f9d9d5194f05c96a7efae1ec6ff0480466456860ab0226786d7a4a6",
+      "dev_migration_count_before": 404,
+      "dev_migration_count_after": 405,
+      "rollback_preimage": "scripts/sql/worker_provider_capacity_release_20261130.rollback.sql",
+      "dev_applied": true,
+      "release": "NO-GO",
+      "replay_scope": "DEV-specific guarded ledger; not a generic production replay"
+    },
+    {
+      "classification": "APPLIED_EXACT_DEV_LEDGER_BYTES",
+      "project": "leqcwgzvjsxugfgzdmth",
+      "version": "20261130091246",
+      "name": "worker_capacity_privacy_digest_dependencies_20261130",
+      "file": "20261130091246_worker_capacity_privacy_digest_dependencies_20261130.sql",
+      "source_md5": "9535274d70889f78c07a57510add57ea",
+      "source_sha256": "8690504a013f4496159b527f3df214b567f724852a7dc34acedf11e6d4838d14",
+      "source_bytes": 6235,
+      "recorded_statement_count": 1,
+      "recorded_statement_md5": "9535274d70889f78c07a57510add57ea",
+      "recorded_statement_sha256": "8690504a013f4496159b527f3df214b567f724852a7dc34acedf11e6d4838d14",
+      "dev_migration_count_before": 405,
+      "dev_migration_count_after": 406,
+      "rollback_preimage": "scripts/sql/worker_capacity_privacy_digest_dependencies_20261130.rollback.sql",
+      "dev_applied": true,
+      "release": "NO-GO",
+      "replay_scope": "DEV-specific guarded ledger; not a generic production replay"
+    },
+    {
+      "classification": "APPLIED_EXACT_DEV_LEDGER_BYTES",
+      "project": "leqcwgzvjsxugfgzdmth",
+      "version": "20261130103557",
+      "name": "closure_auth_evidence_guard_20261130",
+      "file": "20261130103557_closure_auth_evidence_guard_20261130.sql",
+      "source_md5": "0f9a23d5f673426fe7554a3a9b3189bf",
+      "source_sha256": "2b7b3a21b78c571b499e9e7d07f78a84029064147783c0d77d949480cc706fab",
+      "source_bytes": 2644,
+      "recorded_statement_count": 1,
+      "recorded_statement_md5": "0f9a23d5f673426fe7554a3a9b3189bf",
+      "recorded_statement_sha256": "2b7b3a21b78c571b499e9e7d07f78a84029064147783c0d77d949480cc706fab",
+      "dev_migration_count_before": 406,
+      "dev_migration_count_after": 407,
+      "rollback_preimage": "scripts/sql/closure_auth_evidence_candidate_20261130.rollback.sql",
+      "dev_applied": true,
+      "release": "NO-GO",
+      "replay_scope": "DEV-specific guarded ledger; not a generic production replay"
+    }
+  ],
+  "forward_execution_20261201": [
+    {
+      "classification": "APPLIED_DEV_LEDGER_WITH_TERMINAL_LF",
+      "project": "leqcwgzvjsxugfgzdmth",
+      "version": "20261201154341",
+      "name": "ai_catalog_conditional_snapshot_v1",
+      "file": "20261201154341_ai_catalog_conditional_snapshot_v1.sql",
+      "source_md5": "46e7abf61375dfe2aa1a4606e0886572",
+      "source_sha256": "2af2eb998e30d92f70c8cdd3db0fb2773a036210e8c13e87addd3361ef189666",
+      "source_bytes": 4979,
+      "recorded_statement_count": 1,
+      "recorded_statement_md5": "6ae1eaa03d99e4fb31708584b47bd7d6",
+      "recorded_statement_sha256": "98944fa43b1cf5d149c604d73ece927468976f792fb2f129708cc8c960cf3305",
+      "recorded_statement_bytes": 4978,
+      "source_ledger_difference": "one terminal LF in Git only",
+      "dev_migration_count_before": 407,
+      "dev_migration_count_after": 408,
+      "rollback_preimage": "scripts/sql/ai_catalog_conditional_snapshot_20261201.rollback.sql",
+      "dev_applied": true,
+      "release": "NO-GO",
+      "replay_scope": "DEV-specific guarded ledger; not a generic production replay"
+    }
   ]
 }

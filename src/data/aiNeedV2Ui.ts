@@ -69,7 +69,7 @@ export function geographyPlaceLines(geography: NeedTaskGeography): { slot: Locat
   });
 }
 function geographyReview(geography: NeedTaskGeography): string {
-  return [GEOGRAPHY_LABELS[geography.mode], ...geographyPlaceLines(geography).map(place => place.line)].join('\n');
+  return [geography.acceptsRemote === true ? 'Na lokaciji ili na daljinu' : GEOGRAPHY_LABELS[geography.mode], ...geographyPlaceLines(geography).map(place => place.line)].join('\n');
 }
 
 /** Human review always reads the typed value, never model-supplied displayValue.

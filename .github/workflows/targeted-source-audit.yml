@@ -1,0 +1,57 @@
+name: USKOCI targeted source diagnostics (integration audit)
+
+on:
+  push:
+    branches: [work/uskoci-integration-20261129]
+    paths:
+      - .github/workflows/targeted-source-audit.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    if: github.ref == 'refs/heads/work/uskoci-integration-20261129'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Scan tracked snapshot for exposed credentials (redacted)
+        shell: bash
+        run: |
+          set -euo pipefail
+          scan="$RUNNER_TEMP/uskoci-secret-scan"
+          mkdir -p "$scan"
+          git archive HEAD | tar -xf - -C "$scan"
+          docker pull ghcr.io/gitleaks/gitleaks:v8.24.2
+          report="$RUNNER_TEMP/uskoci-secret-report"
+          mkdir -p "$report"
+          status=0
+          docker run --rm --network none -v "$scan:/scan:ro" -v "$report:/report" ghcr.io/gitleaks/gitleaks:v8.24.2 dir /scan --redact=100 --no-banner --report-format json --report-path /report/findings.json || status=$?
+          python3 - "$report/findings.json" <<'PY'
+          import json, pathlib, sys
+          path = pathlib.Path(sys.argv[1])
+          if not path.exists():
+              print("No structured scan report generated")
+              sys.exit(1)
+          for finding in json.loads(path.read_text()) or []:
+              print(json.dumps({k: finding.get(k) for k in ("RuleID", "File", "StartLine", "EndLine")}))
+          PY
+          exit "$status"
+
+  duplication:
+    if: github.ref == 'refs/heads/work/uskoci-integration-20261129'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Detect duplicated implementation (diagnostic only)
+        run: npx --yes jscpd@5.4.3 --min-lines 12 --min-tokens 80 --reporters console src supabase/functions

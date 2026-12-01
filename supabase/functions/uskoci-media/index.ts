@@ -119,7 +119,7 @@ function voiceTransfer(raw:unknown,accountId:string,agreementId:string,version:n
 export async function handleMedia(req:Request):Promise<Response>{
  if(req.method==='OPTIONS')return new Response(null,{status:204,headers:cors});
  if(req.method!=='POST')return json(405,{code:'METHOD_NOT_ALLOWED'});
- const authorization=req.headers.get('authorization')??'',base=Deno.env.get('SUPABASE_URL')??'',anon=readSupabasePublishableKey(name=>Deno.env.get(name))??'',service=readSupabaseServiceKey(name=>Deno.env.get(name))??'';
+ const authorization=req.headers.get('authorization')??'',base=Deno.env.get('SUPABASE_URL')??'',anon=readSupabasePublishableKey((name: string)=>Deno.env.get(name))??'',service=readSupabaseServiceKey((name: string)=>Deno.env.get(name))??'';
  if(!/^Bearer [^\s]+$/.test(authorization)||authorization.length>16384)return json(401,{code:'AUTH_REQUIRED'});
  let url:URL;try{url=new URL(base);if(url.protocol!=='https:'||url.username||url.password||url.pathname!=='/'||url.search||url.hash||!anon||!service)throw new Error();}catch{return json(503,{code:'MEDIA_UNAVAILABLE'});}
  const op=req.headers.get('x-media-operation');

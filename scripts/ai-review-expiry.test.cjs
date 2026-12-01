@@ -62,6 +62,7 @@ function harness(kind = 'task', options = {}) {
     availability: { availableNow: false, rules: [], windows: [] } };
   let review = kind === 'worker' ? { accountId: ID(1), conversationId: ID(2), reviewId: ID(3), profileId: ID(4), revision: 1,
     activate: false, canAccept: true, missingRequired: [], classificationState: 'READY', reviewedServiceModes: [{ service: 'Programiranje', mode: 'REMOTE' }],
+    providerCapacityPolicy: 'SIGNED_PROVIDER_CAPACITY_V1', reviewedProviderCapacities: [{ service: 'Programiranje', categoryId: ID(10), capacity: 'PRIVATE', previousRevision: 1 }],
     expiresAt: iso(options.expired ? START - 1 : EXPIRY), profile } :
     { accountId: ID(1), conversationId: ID(2), reviewId: ID(3), draftId: null, canAccept: true, safety: 'ALLOW',
       classificationState: 'READY', missingRequired: [], publicProjection: [], ownerPrivateProjection: [],

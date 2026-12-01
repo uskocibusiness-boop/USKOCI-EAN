@@ -28,6 +28,7 @@ const sandbox = {
   sameFactValue: (a, b) => JSON.stringify(a) === JSON.stringify(b),
   decodeServiceHandoff: require('../supabase/functions/_shared/serviceHandoff.mjs').decodeServiceHandoff,
   decodeTaskApplicationDeadlineFact: contract('src/contracts/taskApplicationDeadline.ts').decodeTaskApplicationDeadlineFact,
+  calendarInstant: contract('src/lib/calendarTime.ts').calendarInstant,
   NEED_FACT_V2_DEFINITIONS: contract('src/contracts/needFactsV2.ts').NEED_FACT_V2_DEFINITIONS,
 };
 vm.runInNewContext(js + '\nthis.run = guardConversationTurn; this.time = serverTimeContext; this.month = nextMonthDateEvidence; this.normalizeGeo = normalizeAiGeographyProposal;', sandbox);
@@ -67,6 +68,8 @@ test('task intake prompt rewrites the whole task only for an explicit scope repl
   assert.match(scope.prompt, /samo kada korisnik izričito naglasi da nema nikakvog termina ili roka/);
   assert.match(scope.prompt, /online sastanak ili čas u zakazano vreme je FIXED_WINDOW/);
   assert.match(scope.prompt, /remote posao sa rokom je FLEXIBLE/);
+  assert.match(scope.prompt, /FLEXIBLE=flexible choice with zero, one or two bounds/);
+  assert.match(scope.prompt, /FLEXIBLE_RANGE=only a genuinely bounded choice/);
   assert.doesNotMatch(scope.prompt, /Prioritize missing scope, execution\/place, time, budget\/offers/);
 });
 
@@ -198,10 +201,10 @@ test('G: active Worker prompt requires ON_SITE/BOTH work coverage and keeps REMO
   assert.match(scope.prompt,/REMOTE-only digital work does not require a city or physical address/);
   assert.match(scope.prompt,/Keep known areas and ask only the missing extent/);
   assert.match(scope.prompt,/preserve unmentioned services and keep distinct services separate/);
-  assert.match(scope.prompt,/explicitly replaces or narrows the overall profile focus, rewrite the complete bio/);
-  assert.match(scope.prompt,/service additions\/removals still go only through serviceChanges/);
+  assert.match(scope.prompt,/Explicit overall scope replacement\/narrowing: rewrite bio from still-confirmed facts and effective services, remove stale claims/);
+  assert.match(scope.prompt,/edit services only through serviceChanges/);
   assert.match(scope.prompt,/NO fixed order for services, execution mode, territory or bio/);
-  assert.match(scope.prompt,/Never ask for them, never save them or claim to have saved them/);
+  assert.match(scope.prompt,/Weekly working days\/hours and manual availability are retired; never ask, write or claim to have saved them/);
   assert.match(scope.prompt,/friendly, capable business conversation—not onboarding paperwork/);
   assert.doesNotMatch(scope.prompt,/Priorities: offered services, genuinely unclear execution/);
 });
@@ -258,11 +261,22 @@ test('worker area resolver rejects a list over the limit before geocoding or sav
   assert.equal(lookups,0);
 });
 
-test('month deadline without a stated hour asks only the missing hour',()=>{
+test('new explicit date-only application deadline defaults to the end of that day without a question',()=>{
   const input='Prijave do desetog sledeceg meseca.';
-  const out=run(turn('U redu.',[fact('need.response_deadline',{kind:'AT',at:'2026-12-10T17:00:00+01:00'},'do desetog sledeceg meseca')],'','ACK'),input);
-  assert.equal(out.safety,'CLARIFY'); assert.equal(out.proposals.length,0);
-  assert.equal(out.assistantMessage,'Do koliko sati 10.12.2026 treba da budu otvorene prijave?');
+  for(const hour of ['17:00:00','23:59:59']) {
+    const out=run(turn('U redu.',[fact('need.response_deadline',{kind:'AT',at:`2026-12-10T${hour}+01:00`},'do desetog sledeceg meseca')],'','ACK'),input);
+    assert.equal(out.safety,'ALLOW');
+    assert.equal(out.proposals[0].value.at,'2026-12-10T23:59:59+01:00');
+    assert.doesNotMatch(out.assistantMessage,/\?/);
+  }
+});
+
+test('date-only application deadline defaults in the offset at the end of the stated civil day',()=>{
+  const evidence='do dvadeset devetog sledećeg meseca';
+  const out=run(turn('U redu.',[fact('need.response_deadline',{kind:'AT',at:'2026-03-29T01:00:00+01:00'},evidence)],'','ACK'),
+    'Prijave '+evidence+'.',[],[],sandbox.time(new Date('2026-02-01T11:00:00Z')));
+  assert.equal(out.safety,'ALLOW');
+  assert.equal(out.proposals[0].value.at,'2026-03-29T23:59:59+02:00');
 });
 
 for (const [phrase,hour] of [['u pet popodne','17:00'],['u podne','12:00']]) {
@@ -289,8 +303,9 @@ test('exact date-only correction does not ask again for a known hour, but NONE i
   for(const prior of [{kind:'AT',at:'2026-11-20T17:00:00+01:00'},{kind:'NONE'}]) {
     const out=run(turn('U redu.',[fact('need.response_deadline',{kind:'AT',at},evidence)],'','ACK'),
       'Prijave '+evidence+'.',active([['need.response_deadline',prior]]));
-    assert.equal(out.safety,prior.kind==='AT'?'ALLOW':'CLARIFY');
-    assert.equal(out.proposals.length,prior.kind==='AT'?1:0);
+    assert.equal(out.safety,'ALLOW');
+    assert.equal(out.proposals.length,1);
+    assert.equal(out.proposals[0].value.at,prior.kind==='AT'?at:'2026-12-10T23:59:59+01:00');
   }
 });
 
@@ -334,6 +349,46 @@ test('an earliest boundary survives while only the missing latest date is reques
   assert.equal(out.proposals.some(p=>['need.ends_at','need.schedule_kind'].includes(p.key)),false);
   assert.match(out.assistantMessage,/Do kog datuma/); assert.doesNotMatch(out.assistantMessage,/Od kog/i);
   assert.equal(out.dialogue.questionKey,'need.ends_at');
+});
+
+test('an explicitly open flexible schedule accepts only the bound the person stated, or neither',()=>{
+  for (const [input, bounds] of [
+    ['Termin ćemo dogovoriti.', []],
+    ['Može od 1. decembra, kraj nije bitan.', [fact('need.starts_at','2026-12-01T00:00:00+01:00','od 1. decembra')]],
+    ['Do 10. decembra, početak po dogovoru.', [fact('need.ends_at','2026-12-11T00:00:00+01:00','Do 10. decembra')]],
+  ]) {
+    const facts=remotePhotoFacts().filter(f=>f.fact_key!=='need.schedule_kind');
+    const out=run(turn('U redu.',[fact('need.schedule_kind','FLEXIBLE',input),...bounds],'','REVIEW'),input,facts);
+    assert.equal(out.safety,'ALLOW');
+    assert.equal(out.dialogue.next,'REVIEW');
+    assert.equal(out.proposals.find(p=>p.key==='need.schedule_kind')?.value,'FLEXIBLE');
+    assert.deepEqual(out.proposals.filter(p=>['need.starts_at','need.ends_at'].includes(p.key)).map(p=>p.key),bounds.map(p=>p.key));
+  }
+});
+
+test('contradictory schedule boundaries cannot reach the writer even outside FLEXIBLE_RANGE',()=>{
+  const facts=active([['need.starts_at','2026-12-12T00:00:00+01:00']]);
+  const out=run(turn('U redu.',[fact('need.ends_at','2026-12-11T00:00:00+01:00','do desetog decembra'),
+    fact('need.people_needed',2,'dve osobe')],'','ACK'),'Do desetog decembra, dve osobe.',facts);
+  assert.equal(out.safety,'CLARIFY');
+  assert.equal(out.proposals.some(p=>p.key==='need.ends_at'),false);
+  assert.equal(out.proposals.find(p=>p.key==='need.people_needed')?.value,2);
+});
+
+test('two exact bounds within one millisecond are ordered at database precision',()=>{
+  const start='2026-12-01T09:00:00.000001+01:00',end='2026-12-01T09:00:00.000002+01:00';
+  const out=run(flexibleTurn([fact('need.schedule_kind','FLEXIBLE','period'),fact('need.starts_at',start,start),fact('need.ends_at',end,end)]),`Period ${start} do ${end}.`);
+  assert.equal(out.safety,'ALLOW');
+  assert.equal(out.proposals.find(p=>p.key==='need.ends_at')?.value,end);
+});
+
+test('a rejected application deadline does not allow a contradictory task interval to pass',()=>{
+  const out=run(turn('U redu.',[fact('need.response_deadline',{kind:'AT',at:'2026-11-10T17:00:00+01:00'},'do desetog sledeceg meseca'),
+    fact('need.ends_at','2026-12-11T00:00:00+01:00','do desetog decembra'),fact('need.people_needed',2,'dve osobe')],'','ACK'),
+    'Prijave do desetog sledeceg meseca. Zadatak do desetog decembra, dve osobe.',active([['need.starts_at','2026-12-12T00:00:00+01:00']]));
+  assert.equal(out.safety,'CLARIFY');
+  assert.equal(out.proposals.some(p=>['need.response_deadline','need.ends_at'].includes(p.key)),false);
+  assert.equal(out.proposals.find(p=>p.key==='need.people_needed')?.value,2);
 });
 
 test('a saved latest boundary is preserved and not requested again during another answer',()=>{
@@ -544,6 +599,32 @@ test('transport/moving geography normalizes alternative keys, routes and inherit
   assert.equal(norm3.mode, 'POINT_TO_POINT');
   assert.equal(norm3.start.city, 'Novi Sad');
   assert.equal(norm3.end.city, 'Novi Sad');
+});
+
+test('incomplete routes, invalid stops and unsupported modes are never silently narrowed',()=>{
+  const point={city:'Novi Sad',label:'Liman'};
+  for(const raw of [
+    {mode:'POINT_TO_POINT',start:point},
+    {mode:'MULTI_STOP',start:point,waypoints:[{city:'Novi Sad',label:'Centar'},null]},
+    {mode:'MULTI_STOP',start:point,waypoints:[]},
+    {mode:'STATIONARY',start:point,end:{city:'Beograd'}},
+    {mode:'REMOTE',start:point},
+    {mode:'BOTH',start:point},
+    {mode:'STATIONARY',start:point,acceptsRemote:true},
+    {mode:'STATIONARY',start:{city:'Novi Sad',label:42}},
+    {mode:'STATIONARY',start:{city:'Novi Sad',label:'Liman',latitude:45}},
+    {mode:'MULTI_STOP',start:point,waypoints:[{city:'Novi Sad',label:'x'.repeat(241)}]},
+  ]) assert.equal(sandbox.normalizeGeo(raw),null,JSON.stringify(raw));
+});
+
+test('an area-based task keeps its independently stated service area',()=>{
+  const start={city:'Novi Sad',label:'Liman'},serviceArea={city:'Novi Sad',label:'Centar'};
+  const withBoth=sandbox.normalizeGeo({mode:'AREA_BASED',start,serviceArea});
+  assert.equal(withBoth.start.label,'Liman');
+  assert.equal(withBoth.serviceArea.label,'Centar');
+  const areaOnly=sandbox.normalizeGeo({mode:'AREA_BASED',serviceArea});
+  assert.equal(areaOnly.serviceArea.label,'Centar');
+  assert.equal(areaOnly.start,undefined);
 });
 
 test('draft ready for REVIEW defaults need.task_country_code to RS and preserves natural assistant message',()=>{

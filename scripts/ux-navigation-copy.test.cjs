@@ -227,6 +227,7 @@ async function workerActivationRoute(profilePatch={},modeView={kind:'confirmed',
   'src/ui/profile/useAccountName.ts':{useAccountName:()=>({state:'ready',name:'Milan',profileId:null})},
   'src/lib/idempotencija.ts':{noviUuidZahtevId:()=> '00000000-0000-4000-8000-000000000123'},
   'src/data/aiCorrectionIntent.ts':{rememberAiCorrection:()=>null},
+  'src/data/providerCapacityClientService.ts':{providerCapacityPreviewBuilt:()=>false},
  });
  h.native.AppState={currentState:'active',addEventListener:(_,fn)=>{listeners.add(fn);return{remove:()=>listeners.delete(fn)};}};
  h.native.BackHandler={addEventListener:()=>({remove:()=>{}})};
@@ -241,56 +242,59 @@ async function workerActivationRoute(profilePatch={},modeView={kind:'confirmed',
   stop:()=>unmount(r)};
 }
 
-test('saved Worker with signed CITY area and empty legacy city enters activation review without writing',async()=>{
+test('saved Worker with signed CITY area enters existing conversation without writing',async()=>{
  const x=await workerActivationRoute();
  assert.equal(x.form().props.checks.area,true);assert.equal(x.form().props.readyToActivate,false);
- await press(target(x.r,'Pregled za aktivaciju'));
+ assert.equal(x.form().props.aiOnly,true);
+ await press(target(x.r,'Nastavite kroz razgovor'));
  assert.deepEqual(x.routes,[{pathname:'/profil/razgovor',params:{activationRequest:'00000000-0000-4000-8000-000000000123'}}]);
  assert.deepEqual(x.writes,[]);assert.equal(x.profile.stanje,'DRAFT');await x.stop();
 });
 
-test('saved Worker COUNTRY and RADIUS areas open the same signed review entry',async()=>{
+test('saved Worker COUNTRY and RADIUS areas open the same conversation entry',async()=>{
  for(const area of [{kind:'COUNTRY',countryCode:'RS',label:'Cela Srbija',city:null,sourceRef:null,latitude:null,longitude:null,radiusKm:null},
   {...WORKER_AREA_CITY,kind:'RADIUS',label:'Novi Sad · do 30 km',radiusKm:30}]){
   const x=await workerActivationRoute({workAreas:[area]});assert.equal(x.form().props.checks.area,true);
-  await press(target(x.r,'Pregled za aktivaciju'));assert.equal(x.routes[0].pathname,'/profil/razgovor');assert.deepEqual(x.writes,[]);await x.stop();
+  await press(target(x.r,'Nastavite kroz razgovor'));assert.equal(x.routes[0].pathname,'/profil/razgovor');assert.ok(x.routes[0].params.activationRequest);assert.deepEqual(x.writes,[]);await x.stop();
  }
 });
 
-test('confirmed REMOTE-only Worker needs no invented city to request activation review',async()=>{
+test('confirmed REMOTE-only Worker needs no invented city to enter conversation',async()=>{
  const x=await workerActivationRoute({workAreas:[],vestine:['Lektura']},{kind:'confirmed',modes:['REMOTE']});
  assert.equal(x.form().props.checks.area,true);assert.equal(x.form().props.readyToActivate,false);
- await press(target(x.r,'Pregled za aktivaciju'));assert.ok(x.routes[0].params.activationRequest);assert.deepEqual(x.writes,[]);await x.stop();
+ await press(target(x.r,'Nastavite kroz razgovor'));assert.ok(x.routes[0].params.activationRequest);assert.deepEqual(x.writes,[]);await x.stop();
 });
 
 test('unknown or on-site modes without a valid area do not fabricate area readiness',async()=>{
  for(const modes of [{kind:'loading'},{kind:'unavailable'},{kind:'unconfirmed'},
   {kind:'confirmed',modes:['ON_SITE']},{kind:'confirmed',modes:['ON_SITE','REMOTE']}]){
   const x=await workerActivationRoute({workAreas:[]},modes);assert.equal(x.form().props.checks.area,false);
-  await press(target(x.r,'Nastavite kroz razgovor'));assert.deepEqual(x.routes,['/profil/razgovor']);assert.deepEqual(x.writes,[]);await x.stop();
+  assert.equal(x.form().props.readyToActivate,false);
+  await press(target(x.r,'Nastavite kroz razgovor'));assert.equal(x.routes[0].pathname,'/profil/razgovor');assert.ok(x.routes[0].params.activationRequest);assert.deepEqual(x.writes,[]);await x.stop();
  }
  for(const workAreas of [[{...WORKER_AREA_CITY,sourceRef:null}],[{...WORKER_AREA_CITY,kind:'RADIUS',radiusKm:201}],[]]){
   const x=await workerActivationRoute({workAreas});assert.equal(x.form().props.checks.area,false);
-  assert.ok(target(x.r,'Nastavite kroz razgovor'));await x.stop();
+  assert.ok(target(x.r,'Nastavite kroz razgovor'));assert.equal(x.form().props.readyToActivate,false);await x.stop();
  }
 });
 
-test('legacy saved area still opens review; a missing skill does not become activation readiness',async()=>{
+test('legacy saved area never bypasses conversation; missing skill is not activation readiness',async()=>{
  for(const radijusKm of [25,0]){
   const x=await workerActivationRoute({workAreas:[],grad:'Novi Sad',radijusKm});
-  assert.equal(x.form().props.checks.area,radijusKm>0);await press(target(x.r,'Pregled za aktivaciju'));assert.deepEqual(x.writes,[]);await x.stop();
+  assert.equal(x.form().props.checks.area,radijusKm>0);await press(target(x.r,'Nastavite kroz razgovor'));assert.deepEqual(x.writes,[]);await x.stop();
  }
  const empty=await workerActivationRoute({vestine:[]});assert.equal(empty.form().props.checks.basics,false);
- assert.ok(target(empty.r,'Nastavite kroz razgovor'));await empty.stop();
+ assert.ok(target(empty.r,'Nastavite kroz razgovor'));assert.equal(empty.form().props.readyToActivate,false);await empty.stop();
 });
 
-test('activation review entry retains suspended, dirty, account and background guards',async()=>{
+test('conversation entry retains suspended, dirty, account and background guards',async()=>{
  const suspended=await workerActivationRoute({stanje:'SUSPENDED'});assert.equal(suspended.form().props.status,'SUSPENDED');
- assert.equal(nodes(suspended.r,n=>n.props.label==='Pregled za aktivaciju').length,0);await suspended.stop();
+ assert.equal(nodes(suspended.r,n=>n.props.label==='Nastavite kroz razgovor').length,0);await suspended.stop();
  const dirty=await workerActivationRoute();await RTR.act(async()=>dirty.form().props.change({...dirty.form().props.draft,biografija:'Izmenjen opis'}));
- assert.ok(target(dirty.r,'Sačuvajte izmene'));assert.equal(nodes(dirty.r,n=>n.props.label==='Pregled za aktivaciju').length,0);await dirty.stop();
+ assert.equal(dirty.form().props.aiOnly,true);assert.equal(nodes(dirty.r,n=>n.props.label==='Sačuvajte izmene').length,0);
+ await press(target(dirty.r,'Nastavite kroz razgovor'));assert.deepEqual(dirty.routes,[]);assert.deepEqual(dirty.writes,[]);await dirty.stop();
  for(const invalidate of [async x=>{x.session.accountRevision++;},x=>x.background()]){
-  const x=await workerActivationRoute(),stale=target(x.r,'Pregled za aktivaciju').props.onPress;await invalidate(x);
+  const x=await workerActivationRoute(),stale=target(x.r,'Nastavite kroz razgovor').props.onPress;await invalidate(x);
   await RTR.act(async()=>stale());assert.deepEqual(x.routes,[]);assert.deepEqual(x.writes,[]);await x.stop();
  }
 });
@@ -538,4 +542,84 @@ test('R11 Dogovori show no tip card in any state',async()=>{
   await RTR.act(async()=>r.update(React.createElement(C,{...props,...patch})));assert.equal(nodes(r,n=>n.type==='HowItWorks').length,0);
  }
  await unmount(r);
+});
+
+test('tab layout keeps one animation value and ignores obsolete native label measurements', async () => {
+ let width=390,scale=1,allocations=0;
+ const h=createHarness({
+  'react-native-safe-area-context':{useSafeAreaInsets:()=>({bottom:12})},
+  'src/ui/system/textScale.ts':{useTextScale:()=>scale},
+  'src/hooks/useSystemReducedMotion.ts':{useSystemReducedMotion:()=>true},
+  'src/data/conversationInboxGate.ts':{conversationInboxBuilt:()=>true},
+ });
+ const Tabs=h.host('Tabs');Tabs.Screen=h.host('TabScreen');
+ h.stubs['expo-router']={Tabs};
+ h.native.useWindowDimensions=()=>({width,height:800});
+ h.native.Easing={bezier:()=>()=>0};
+ h.native.Animated={Value:class{constructor(value){this.value=value;allocations++;}}};
+ const sys=h.stubs['src/ui/system/tokens.ts'].sys;
+ sys.type.navLabel={lineHeight:18};sys.navigation={foreground:'black',muted:'gray'};
+ h.stubs['src/ui/system/TabBarItem.tsx']={
+  TAB_BAR_PADDING:4,TAB_CAPSULE:12,TAB_ITEM_BOTTOM:4,TAB_ITEM_PADDING:4,TAB_ITEM_TOP:4,
+  TabCapsule:h.host('TabCapsule'),TabGlyph:h.host('TabGlyph'),TabLabel:h.host('TabLabel'),
+  tabBarHeight:height=>height+50,tabBarSurface:{},
+ };
+ h.stubs['src/ui/system/Poruka.tsx']={PorukaHost:h.host('PorukaHost')};
+ h.stubs['src/ui/v2/discovery/ZadaciNavigationBar.tsx']={ZadaciNavigationBar:h.host('ZadaciNavigationBar')};
+ const C=h.load('src/app/(app)/_layout.tsx').default,r=await mount(C,{});
+ try{
+  const tabs=()=>nodes(r,n=>n.type==='Tabs')[0].props;
+  const options=()=>tabs().screenOptions({route:{name:'index'},navigation:{getState:()=>({index:0,routes:[{name:'index',key:'home'}]})}});
+  const measure=()=>options().tabBarLabel({children:'Početna'}).props.onTextLayout;
+  const event=height=>({nativeEvent:{lines:[{y:0,height}]}});
+  const animation=()=>tabs().tabBar({}).props.bar.hidden;
+  const first=animation(),obsolete=measure();
+  assert.equal(allocations,1);assert.equal(options().tabBarStyle.height,68);
+  await RTR.act(async()=>obsolete(event(25)));
+  assert.equal(options().tabBarStyle.height,75);assert.equal(animation(),first);
+  width=320;scale=1.5;
+  await RTR.act(async()=>r.update(React.createElement(C,{})));
+  assert.equal(options().tabBarStyle.height,77);
+  const current=measure();
+  await RTR.act(async()=>obsolete(event(100)));
+  assert.equal(options().tabBarStyle.height,77);
+  await RTR.act(async()=>current(event(35)));
+  assert.equal(options().tabBarStyle.height,85);
+  await RTR.act(async()=>obsolete(event(200)));
+  assert.equal(options().tabBarStyle.height,85);
+  assert.equal(animation(),first);assert.equal(allocations,1);
+ }finally{await unmount(r);}
+});
+
+
+test('agreement moment retains one native animation value across rerenders and stops retired animation',async()=>{
+ const h=createHarness({'src/ui/system/FactRow.tsx':{FactRow:'FactRow'},'src/ui/system/haptics.ts':{tick:()=>{}},'src/ui/system/motion.ts':{useReducedMotion:()=>false}});
+ let allocations=0, starts=0, stops=0;
+ h.native.Animated={Value:class{constructor(v){this.v=v;allocations++;}setValue(v){this.v=v;}},timing:()=>({start(){starts++;},stop(){stops++;}})};
+ h.native.Easing={bezier:()=>()=>0};
+ const {useMomentPart}=h.load('src/ui/v2/DogovorenoMoment.tsx');
+ function C({still,delay}){return React.createElement('MomentProbe',{value:useMomentPart(still,delay,240)});}
+ const r=await mount(C,{still:false,delay:0});
+ try{const value=nodes(r,n=>n.type==='MomentProbe')[0].props.value;
+  await RTR.act(async()=>r.update(React.createElement(C,{still:false,delay:0})));
+  assert.equal(allocations,1);assert.equal(starts,1);assert.equal(nodes(r,n=>n.type==='MomentProbe')[0].props.value,value);
+  await RTR.act(async()=>r.update(React.createElement(C,{still:true,delay:0})));
+  assert.equal(allocations,1);assert.equal(stops,1);assert.equal(value.v,1);
+ }finally{await unmount(r);}
+});
+
+test('recent searches reject retired scope callbacks and late reads after account switch or unmount',async()=>{
+ const a=deferred(),b=deferred(),writes=[];let calls=0;
+ const h=createHarness({'@react-native-async-storage/async-storage':{__esModule:true,default:{getItem:()=>[a,b][calls++].promise,setItem:(key,value)=>{writes.push([key,value]);return Promise.resolve();}}}});
+ const {useRecentSearches}=h.load('src/ui/v2/discovery/recentSearches.ts');
+ function C({scopeKey}){return React.createElement('RecentProbe',useRecentSearches(scopeKey,true));}
+ const r=await mount(C,{scopeKey:'account-a:1'}), props=()=>nodes(r,n=>n.type==='RecentProbe')[0].props;
+ const old=props().remember;
+ try{await RTR.act(async()=>r.update(React.createElement(C,{scopeKey:'account-b:2'})));
+  await RTR.act(async()=>{old({query:'old',place:null});a.resolve(JSON.stringify([{query:'private A',place:null}]));});
+  assert.deepEqual(props().items,[]);assert.deepEqual(writes,[]);
+  await RTR.act(async()=>b.resolve(JSON.stringify([{query:'current B',place:null}])));
+  assert.equal(props().items[0].query,'current B');
+  const last=props().remember;await unmount(r);last({query:'retired',place:null});assert.deepEqual(writes,[]);
+ }catch(e){try{await unmount(r);}catch{}throw e;}
 });

@@ -159,7 +159,7 @@ export async function handleQaClassification(req: Request): Promise<Response> {
       || !Number.isInteger(body.needRevision) || Number(body.needRevision) < 1 || Number(body.needRevision) > 2147483647
       || (body.type === 'ASK' ? body.questionId !== null : !uuid(body.questionId)) || !text(body.text, body.type === 'ASK' ? 500 : 1000)) return failure(400, 'QA_INPUT_INVALID');
     const type = body.type as 'ASK' | 'ANSWER', input = body.text.trim();
-    const url = Deno.env.get('SUPABASE_URL'), anon = readSupabasePublishableKey(name => Deno.env.get(name)), service = readSupabaseServiceKey(name => Deno.env.get(name));
+    const url = Deno.env.get('SUPABASE_URL'), anon = readSupabasePublishableKey((name: string) => Deno.env.get(name)), service = readSupabaseServiceKey((name: string) => Deno.env.get(name));
     if (!url || !anon || !service) return failure(503);
     const auth = row(await fetchJson(url + '/auth/v1/user', { headers: { apikey: anon, Authorization: authorization } }, signal, 65536));
     if (!uuid(auth?.id) || auth.role !== 'authenticated') return failure(401, 'AUTH_REQUIRED');

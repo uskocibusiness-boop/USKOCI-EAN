@@ -106,8 +106,13 @@ export function createFocusedResource<T>(load: (signal: AbortSignal) => Promise<
      * between tabs used to cost two round trips and two skeletons.
      */
     start() {
+      if (!isCurrent()) {
+        active = false; generation++; flight = null; abortRead(); leftAt = 0; publish(empty); return;
+      }
+      // Focus and foreground notifications can overlap. A live resource already
+      // owns its read; only an explicit refresh or a real new visit starts another.
+      if (active) return;
       active = true;
-      if (!isCurrent()) { abortRead(); publish(empty); return; }
       const recent = state.data !== null && !state.error && Date.now() - leftAt < STALE_MS;
       void refresh(recent ? 'silent' : 'load');
     },

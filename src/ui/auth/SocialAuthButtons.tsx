@@ -35,6 +35,8 @@ export function SocialAuthButtons({
   onApple?: () => void;
   disabled?: boolean;
 }) {
+  // Never advertise a provider without a real, admitted authentication command.
+  if (!onGoogle && !onApple) return null;
   return (
     <View style={styles.container}>
       <View style={styles.dividerRow}>
@@ -43,7 +45,7 @@ export function SocialAuthButtons({
         <View style={styles.dividerLine} />
       </View>
       <View style={styles.buttonsRow}>
-        <Press
+        {onGoogle ? <Press
           accessibilityRole="button"
           accessibilityLabel="Prijavite se putem Google naloga"
           disabled={disabled}
@@ -53,8 +55,8 @@ export function SocialAuthButtons({
           style={styles.button}>
           <GoogleIcon size={20} />
           <T style={styles.buttonLabel}>Google</T>
-        </Press>
-        <Press
+        </Press> : null}
+        {onApple ? <Press
           accessibilityRole="button"
           accessibilityLabel="Prijavite se putem Apple naloga"
           disabled={disabled}
@@ -64,7 +66,7 @@ export function SocialAuthButtons({
           style={styles.button}>
           <AppleIcon size={20} />
           <T style={styles.buttonLabel}>Apple</T>
-        </Press>
+        </Press> : null}
       </View>
     </View>
   );

@@ -162,9 +162,8 @@ function ScopedWorkerLocationForm({ location, busy, uncertain, onSave, resolver,
 const quietStart = { alignSelf: 'flex-start' } as const;
 
 export default function PodrucjeRada() {
-  const params = useLocalSearchParams<{ mode?: string; profileId?: string }>();
-  return params.mode === 'point' ? <WorkerPointConfirmation expectedProfileId={typeof params.profileId === 'string' ? params.profileId : null} />
-    : <WorkerAiTopicEntry part="area" />;
+  // All old location links, including point confirmation, open the owned interview.
+  return <WorkerAiTopicEntry part="area" />;
 }
 
 /** The existing owned location writer is independent from the signed AI review. A point change invalidates an older

@@ -220,6 +220,11 @@ export type DokazPrijave = {
 };
 
 export type KandidatProjekcija = {
+  /** Self-declared capacity saved with this exact application; missing/UNKNOWN is not private. */
+  svojstvoPruzaoca?: 'PRIVATE' | 'BUSINESS' | 'UNKNOWN';
+  /** Confirmed on this exact application version; never inferred from profile or task. */
+  nacinIzvrsenja?: 'ON_SITE' | 'REMOTE';
+  nacinIzvrsenjaZahtevaPotvrdu?: boolean;
   /** Id prijave, ne id osobe. Izbor bira prijavu. */
   prijavaId: string;
   /** Current RPC values for this exact application; absent only in historical projections. */
@@ -279,6 +284,8 @@ export type ApplicationTaskFacts = {
 
 /** RU-5 / P0C-03 — Worker-facing own Application lifecycle DTO. */
 export type MojaPrijavaProjekcija = {
+  /** Immutable alternative chosen on the submitted version; absent on legacy rows. */
+  nacinIzvrsenja?: 'ON_SITE' | 'REMOTE';
   /** Paged read only (EX-04 S2); absent from the whole-list read, which keeps its older wording of place and time. */
   zadatak?: ApplicationTaskFacts;
   prijavaId: string;
@@ -392,6 +399,8 @@ export type DogovorProjekcija = {
   /** Immutable unit: HOURLY is RSD per person per hour; TOTAL covers the application. Missing legacy basis is unknown. */
   osnovaCene?: 'TOTAL' | 'HOURLY' | null;
   vremeTekst: string;
+  /** Exact alternative accepted in the originating application. Legacy absence stays unknown. */
+  nacinIzvrsenja?: 'ON_SITE' | 'REMOTE';
   /** Validated start from accepted terms only; never the source task's current start. Absent when terms were not read. */
   prihvacenPocetak?: string | null;
   /** Full accepted scope, within the server's 4,000-code-point bound. Absent when terms were not read. */

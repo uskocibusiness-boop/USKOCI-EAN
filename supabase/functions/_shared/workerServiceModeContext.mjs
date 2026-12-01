@@ -369,3 +369,108 @@ export function preserveWorkerServiceModes({ raw, hints, context, modeContext, c
   }
   return { output, hints: result, preserved, preservedServices, unresolvedChanges };
 }
+
+// STAGED: per-service declaration contract for the existing worker interview.
+// No live schema or prompt changes until SQL context, signed review and client
+// are paired. These functions do not create a declaration or grant eligibility.
+export function workerProviderCapacitySchema(schema) {
+  return {...schema, properties:{...schema.properties, providerCapacityChangesJson:{type:'STRING'}},
+    required:[...new Set([...(schema.required??[]),'providerCapacityChangesJson'])]};
+}
+
+export function workerProviderCapacityInstruction() {
+  return 'Per-service provider capacity (user declaration, not verified registration): PRIVATE means the user offers this service outside their business or professional activity; BUSINESS means the user offers it in the course of business or professional activity (trader). UNKNOWN is unresolved, never a declaration. '
+    + 'Understand the conversation in either Serbian script and ask naturally only for missing or ambiguous facts. An explicit statement can cover multiple services if its scope is clear; do not ask again for services already answered. Never infer capacity from the kind of work, price, experience, frequency, company name, tools, or execution mode. '
+    + 'Use the owned saved and draft context; preserve unmentioned declarations. For a new or replaced service, obtain its own explicit declaration; an earlier group answer does not cover later additions. If the user corrects an existing declaration, the latest clear statement wins. Do not claim an APR or identity check. '
+    + 'Return providerCapacityChangesJson as a STRING JSON array of {service,capacity,evidence}, or "[]" if none. service exactly matches an effective offered skill; capacity is PRIVATE or BUSINESS; evidence is a verbatim quote from the CURRENT USER message establishing the declaration, in its original script. For a short reply use the immediately preceding scoped question to understand it. Older admitted declarations are already in the owned draft context. Multiple clearly covered services may cite the same quote. No fabricated quotes or declarations. '
+    + 'Never put capacity into bio, taxonomy name, or execution mode; never invent a category ID. If a declaration is missing, ask one useful question instead of claiming readiness. This is a draft; only the existing signed review and explicit Save can confirm it. No automatic activation.';
+}
+
+export function inspectWorkerProviderCapacityChanges(raw, context, effectiveSkills, owned = []) {
+  // Structural/provenance admission only, not a second semantic classifier.
+  // Canonical category binding and stale revision checks belong to SQL.
+  if(!Array.isArray(effectiveSkills)||!effectiveSkills.every(s=>typeof s==='string'&&s.trim()&&s.length<=120)
+     ||new Set(effectiveSkills).size!==effectiveSkills.length||effectiveSkills.length>12
+     ||!Array.isArray(context?.messages)||!Array.isArray(owned))
+    return {changes:[],invalidServices:[],valid:false};
+  const offered=new Set(effectiveSkills);
+  const invalidAll=()=>({changes:[],invalidServices:[...offered],valid:false});
+  if(typeof raw!=='string'||raw.length>24000) return invalidAll();
+  let rows;
+  try { rows=JSON.parse(raw); } catch { return invalidAll(); }
+  if(!Array.isArray(rows)||rows.length>12) return invalidAll();
+  const current=context.messages.at(-1);
+  if(current?.role!=='USER'||typeof current.body!=='string'||!current.body.trim())return invalidAll();
+  const changes=new Map(), seen=new Set(), invalid=new Set();
+  let malformed=false;
+  for(const row of rows){
+    if(!row||typeof row!=='object'||Array.isArray(row)||!offered.has(row.service)){malformed=true;continue;}
+    const service=row.service;
+    if(seen.has(service)){changes.delete(service);invalid.add(service);continue;}
+    seen.add(service);
+    if(Object.keys(row).length!==3||!Object.hasOwn(row,'capacity')||!Object.hasOwn(row,'evidence')
+       ||!['PRIVATE','BUSINESS'].includes(row.capacity)||typeof row.evidence!=='string'
+       ||!row.evidence.trim()||row.evidence.length>1000){invalid.add(service);continue;}
+    const currentQuote=current.body.includes(row.evidence);
+    // The normal path already has current evidence. Only a historical quote
+    // needs to inspect earlier messages and the owned declaration.
+    if(!currentQuote){
+      const previous=context.messages.slice(0,-1).filter(m=>m?.role==='USER'&&typeof m.body==='string'&&m.body.includes(row.evidence));
+      const prior=owned.filter(x=>x?.service===service&&['PRIVATE','BUSINESS'].includes(x.capacity));
+      if(previous.length!==1||prior.some(x=>x.capacity!==row.capacity)){invalid.add(service);continue;}
+    }
+    changes.set(service,{service,capacity:row.capacity,evidence:row.evidence});
+  }
+  return {changes:[...changes.values()],invalidServices:[...invalid],valid:!malformed&&!invalid.size};
+}
+
+// The field is issued only by the paired server source. Old prepared turns
+// continue with their frozen legacy shape; no independent client-side rollout.
+export function readWorkerProviderCapacityContext(context) {
+  const raw=context?.providerCapacityContext;
+  if(!raw||raw.schemaVersion!=='WORKER_PROVIDER_CAPACITY_CONTEXT_V1'||raw.revision!==context.revision||
+     !Array.isArray(raw.services)||raw.services.length>12||!Array.isArray(context.candidate?.skills)||
+     raw.services.length!==context.candidate.skills.length)return null;
+  const seen=new Set();
+  for(const row of raw.services){
+    if(!row||typeof row.service!=='string'||!context.candidate.skills.includes(row.service)||seen.has(row.service)||
+      !['PRIVATE','BUSINESS','UNKNOWN'].includes(row.capacity)||(row.categoryId!==null&&!uuid(row.categoryId))||
+      !Number.isSafeInteger(row.previousRevision)||row.previousRevision<0||row.previousRevision>2147483647)return null;
+    seen.add(row.service);
+  }
+  return raw;
+}
+/** Provider-only projection: keep service identity and declaration, not SQL revision
+ * or transport envelope. The original owned context remains the binding authority. */
+export function workerProviderCapacityPromptContext(owned) {
+  return owned.services.map(({service, categoryId, capacity}) => ({service, categoryId, capacity}));
+}
+
+export function bindWorkerProviderCapacityProposals(raw, context, effectiveSkills, owned) {
+  const result=inspectWorkerProviderCapacityChanges(raw,context,effectiveSkills,owned.services);
+  // Only current USER evidence can create/change a declaration. A repeated
+  // historical quote for an identical, already confirmed owned identity is a
+  // no-op, not a new declaration and not a reason to discard independent edits.
+  const current=context.messages.at(-1);
+  const invalid=new Set(result.invalidServices);
+  const changes=[];
+  for(const item of result.changes){
+    const baseline=owned.services.find(x=>x.service===item.service);
+    if(current?.role==='USER'&&current.body.includes(item.evidence)){
+      changes.push({...item,categoryId:baseline?.categoryId??null,previousRevision:baseline?.previousRevision??0});
+    }else if(!(baseline?.capacity===item.capacity&&uuid(baseline.categoryId)
+      &&Number.isSafeInteger(baseline.previousRevision)&&baseline.previousRevision>0)){
+      invalid.add(item.service);
+    }
+  }
+  return {changes,valid:result.valid&&!invalid.size,invalidServices:[...invalid]};
+}
+
+/** A validation failure is not a new business question from the assistant. */
+export function workerProviderCapacityFailureMessage(invalidServices) {
+  const service=invalidServices.find(label);
+  return (service ? 'Nisam uspeo da potvrdim da li uslugu „'+service+'“ nudite privatno ili poslovno.'
+    : 'Nisam uspeo da potvrdim podatak o privatnom ili poslovnom pružanju usluge.')
+    +' Ostale jasne izmene ostaju u nacrtu.';
+
+}

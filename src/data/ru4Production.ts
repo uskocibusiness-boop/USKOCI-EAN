@@ -54,6 +54,9 @@ export type Ru4RazresiPrijavuInput = {
   predlozeniPocetak?: string | null;
   predlozeniKraj?: string | null;
   napomena?: string | null;
+  providerCapacity?: 'PRIVATE' | 'BUSINESS';
+  capacityReview?: { categoryId: string; revision: number };
+  executionScope?: 'ON_SITE'|'REMOTE';
 };
 
 export const ru4Production = {
@@ -112,8 +115,9 @@ export const ru4Production = {
     } };
   },
 
-  async resolveChangedApplication(input: Ru4RazresiPrijavuInput): Promise<Ishod<{ status: string; version: number; priceBasis?: 'TOTAL' | 'HOURLY' }>> {
-    const { data, error } = await supabase.rpc('rpc_resolve_stale_response_after_need_edit', {
+  async resolveChangedApplication(input: Ru4RazresiPrijavuInput): Promise<Ishod<{ status: string; version: number; priceBasis?: 'TOTAL' | 'HOURLY'; executionScope?: 'ON_SITE' | 'REMOTE' }>> {
+    if (input.executionScope!==undefined && (input.akcija==='WITHDRAW' || !input.capacityReview || (input.executionScope!=='ON_SITE' && input.executionScope!=='REMOTE'))) return failure('APPLICATION_EXECUTION_SCOPE_INVALID','Proverite način izvršenja.');
+    const { data, error } = await supabase.rpc(input.executionScope ? 'rpc_resolve_stale_response_with_scope_v2' : 'rpc_resolve_stale_response_after_need_edit', {
       p_response_id: input.prijavaId,
       p_expected_response_version: input.ocekivanaVerzija,
       p_expected_need_revision: input.ocekivanaPotrebaRevizija,
@@ -124,14 +128,24 @@ export const ru4Production = {
       p_proposed_start_at: input.predlozeniPocetak ?? null,
       p_proposed_end_at: input.predlozeniKraj ?? null,
       p_scope_note: input.napomena ?? null,
+      ...(input.capacityReview ? {p_provider_capacity:input.providerCapacity??null,p_expected_capacity_revision:input.capacityReview.revision} : {}),
+      ...(input.executionScope?{p_execution_scope:input.executionScope}:{}),
     });
     if (error) return fail(error, 'STALE_RESPONSE_RESOLUTION_FAILED', 'Prijava nije mogla da se uskladi sa izmenjenim zadatkom.');
     const receipt = record(data);
     const expectedStatus = input.akcija === 'WITHDRAW' ? 'WITHDRAWN' : 'SUBMITTED';
     // A missing version/status is UNKNOWN, never an accepted command. Do not infer the response version from the request.
-    if (!receipt || receipt.status !== expectedStatus || !positiveInteger(receipt.version)
+    if (!receipt || receipt.status !== expectedStatus || !positiveInteger(receipt.version) || receipt.executionScope!==input.executionScope
       || (receipt.applicationPriceBasis != null && receipt.applicationPriceBasis !== 'TOTAL' && receipt.applicationPriceBasis !== 'HOURLY')) {
       return failure('STALE_RESPONSE_RESOLUTION_UNCONFIRMED', 'Ishod usklađivanja prijave nije potvrđen. Osveži listu.');
+    }
+    if (input.capacityReview && input.akcija !== 'WITHDRAW') {
+      const cap=record(receipt.providerCapacity);
+      if (!cap || !sameId(cap.categoryId,input.capacityReview.categoryId) || !positiveInteger(cap.revision)
+        || (cap.capacity!=='PRIVATE' && cap.capacity!=='BUSINESS')
+        || (input.providerCapacity ? cap.capacity!==input.providerCapacity : cap.revision!==input.capacityReview.revision)) {
+        return failure('STALE_RESPONSE_RESOLUTION_UNCONFIRMED','Ishod usklađivanja prijave nije potvrđen. Osvežite listu.');
+      }
     }
     return {
       ok: true,
@@ -139,6 +153,7 @@ export const ru4Production = {
         ...(receipt.applicationPriceBasis == null ? {} : { priceBasis: receipt.applicationPriceBasis }),
         status: expectedStatus,
         version: receipt.version,
+        ...(input.executionScope ? {executionScope:input.executionScope} : {}),
       },
     };
   },

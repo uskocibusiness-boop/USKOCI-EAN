@@ -127,15 +127,19 @@ export const nativeVoiceFiles: VoiceFilePort = {
     });
   },
   async writeTemp(name, bytes) {
-    return withVoiceFileAccess(captureVoiceFileOwner(), () => {
+    return withVoiceFileAccess(captureVoiceFileOwner(), async () => {
       if (!LEAF.test(name) || /^\.+$/.test(name)) throw new Error('VOICE_FILE_NAME');
       if (!(bytes instanceof ArrayBuffer) || bytes.byteLength <= 0 || bytes.byteLength > VOICE_FILE_MAX_BYTES) throw new Error('VOICE_FILE_SIZE');
       const directory = voiceDirectory();
       directory.create({ intermediates: true, idempotent: true });
       const file = new File(directory, name);
       file.create({ overwrite: true, intermediates: true });
-      file.write(new Uint8Array(bytes));
-      return file.uri;
+      // SDK 58 writes asynchronously. Register the in-flight native write in
+      // the existing erasure fence so logout cannot purge ahead of late bytes.
+      const writing = Promise.resolve(file.write(new Uint8Array(bytes)));
+      const unregister = registerVoiceNativeCleanup(() => writing.then(() => undefined, () => undefined));
+      try { await writing; return file.uri; }
+      finally { unregister(); }
     });
   },
   async remove(uri) {

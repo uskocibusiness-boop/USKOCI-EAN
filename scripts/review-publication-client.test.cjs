@@ -319,3 +319,34 @@ test('actual screen checks an unknown outcome without sending, then an explicit 
   assert.equal(current().view.kind, 'saved'); assert.equal(current().view.rating, 5);
   await act(async () => rendered.unmount());
 });
+
+test('mixed task review preserves both options with one category, a physical map binding and visible remote handoff', () => {
+  const h = taskReviewHarness(async () => { throw new Error('NO_RPC_EXPECTED'); });
+  const geography = { mode: 'STATIONARY', start: { city: 'Novi Sad' }, acceptsRemote: true };
+  const handoff = { required: false };
+  const fact = (key, value) => ({ id: null, key, value, displayValue: key, privacyClass: 'PUBLIC', source: 'EXPLICIT_USER_ANSWER', status: 'CONFIRMED' });
+  const item = { action: 'REUSE_EXISTING', service: 'Časovi francuskog', mode: 'ON_SITE', categoryId: id(50), catalogVersion: 1, reason: 'Ista usluga' };
+  const review = taskReplacementReview({
+    publicProjection: [fact('need.category', item.service), fact('need.task_geography', geography), fact('need.handoff', handoff)],
+    location: { taskCountryCode: 'RS', geography, exactAddress: null, accessNotes: null, resolvedLocation: { version: 1,
+      binding: { taskCountryCode: 'RS', geography, exactAddress: null },
+      points: [{ slot: 'start', latitudeE6: 45000000, longitudeE6: 19000000, origin: { kind: 'MANUAL_PIN' } }] } },
+    classificationState: 'READY', classificationCandidates: [item, { ...item, mode: 'REMOTE', handoff }],
+    classificationCatalogVersion: 1, classificationCatalogFingerprint: 'a'.repeat(32), reviewedServiceModes: [],
+  });
+  const decoded = h.decode(review, ACCOUNT);
+  assert.ok(decoded);
+  assert.equal(decoded.location.geography.acceptsRemote, true);
+  assert.deepEqual(decoded.classificationCandidates.map(c => c.mode), ['ON_SITE', 'REMOTE']);
+  const reject = patch => assert.equal(h.decode({ ...review, ...patch }, ACCOUNT), null);
+  reject({ classificationCandidates: [item] });
+  reject({ classificationCandidates: [item, item] });
+  reject({ classificationCandidates: [item, { ...item, mode: 'REMOTE', handoff, categoryId: id(51) }] });
+  reject({ classificationCandidates: [item, { ...item, mode: 'REMOTE' }] });
+  reject({ publicProjection: review.publicProjection.filter(f => f.key !== 'need.handoff') });
+  reject({ publicProjection: review.publicProjection.map(f => f.key === 'need.task_geography' ? { ...f, value: { mode: 'STATIONARY', start: { city: 'Novi Sad' } } } : f) });
+  reject({ location: { ...review.location, resolvedLocation: { ...review.location.resolvedLocation,
+    binding: { ...review.location.resolvedLocation.binding, geography: { mode: 'STATIONARY', start: { city: 'Novi Sad' } } } } } });
+  const { classificationState, classificationCandidates, classificationCatalogVersion, classificationCatalogFingerprint, reviewedServiceModes, ...legacy } = review;
+  assert.equal(h.decode(legacy, ACCOUNT), null);
+});

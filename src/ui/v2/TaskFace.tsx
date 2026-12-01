@@ -1,7 +1,7 @@
 import { StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
 import type { NeedScheduleProjection, NeedUrgencyProjection, Pokrivenost, PotrebaProjekcija, StanjePotrebe } from '../../contracts/projections';
 import type { NeedTaskGeographyPoint } from '../../contracts/needFactsV2';
-import { hasNeedAttention, type MarketplaceItem } from '../../data/marketplaceView';
+import { acceptsRemoteAlternative, hasNeedAttention, type MarketplaceItem } from '../../data/marketplaceView';
 import type { FactArtKind } from '../system/FactArt';
 import { osobuAkuz, plural } from '../system/plural';
 import { sys } from '../system/tokens';
@@ -50,7 +50,7 @@ export function taskPlace(item: Pick<MarketplaceItem, 'detalji' | 'podrucjeTekst
     const from = publicName(geography.start);
     if (from) return { remote: false, text: from };
   }
-  return { remote: false, text: item.podrucjeTekst };
+  return { remote: false, text: acceptsRemoteAlternative(item) ? `${item.podrucjeTekst} · ili na daljinu` : item.podrucjeTekst };
 }
 const publicName = (point: NeedTaskGeographyPoint | undefined) => point?.label?.trim() || point?.area?.trim() || point?.city?.trim() || null;
 

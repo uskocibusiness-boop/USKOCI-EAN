@@ -28,24 +28,18 @@
               'assets/brand/reference-entry/provenance.json','vendor/decode-uri-component-compat/package.json'])
               assert.ok(exists(p),p);
           });
-          test('production tree excludes QA corpora and allows only the two recovered DEV ledger packages',()=>{
-            for(const p of ['supabase/proofs','supabase/candidates',
-              'src/data/__tests__','src/designLab','docs/continuation','jest.config.cjs',
+          test('runtime does not import QA SQL corpora or withdrawn product source',()=>{
+            for(const p of ['src/data/__tests__','src/designLab','jest.config.cjs',
               'docs/product/USKOCI_PRODUCT_UX_MASTER.md'])
               assert.equal(exists(p),false,p);
-            const operations=path.join(root,'supabase/operations');
-            if(fs.existsSync(operations)){
-              const files=[];
-              const walk=dir=>{for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
-                const full=path.join(dir,entry.name);
-                if(entry.isDirectory())walk(full);else files.push(path.relative(root,full).split(path.sep).join('/'));
-              }};
-              walk(operations);
-              assert.deepEqual(files.sort(),[
-                'supabase/operations/dev-alpha/ledger/20261101172612_owner_task_page_contract_v1.sql',
-                'supabase/operations/dev-alpha/ledger/20261101174446_application_attention_agreement_lifecycle_v1.sql'
-              ].sort(),'only the two provenance-recovered DEV ledger packages may remain');
-            }
+            // Proofs and reviewed DEV operations now belong in source control; they must stay out of app/Edge imports.
+            const forbidden=/\b(?:from\s*|require\s*\(|import\s*\()\s*['"][^'"]*(?:supabase\/(?:proofs|candidates|operations)|docs\/continuation)/;
+            const walk=dir=>{for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
+              const full=path.join(dir,entry.name);
+              if(entry.isDirectory())walk(full);
+              else if(/\.[cm]?[jt]sx?$/.test(entry.name))assert.doesNotMatch(fs.readFileSync(full,'utf8'),forbidden,full);
+            }};
+            for(const dir of ['src','supabase/functions'])walk(path.join(root,dir));
             for(const p of ['docs/plan/CODEX_PLAN_RADA.md','AGENTS.md'])
               assert.ok(exists(p),p);
           });
@@ -114,11 +108,27 @@ test('signed task readiness follows the server handoff projection',async t=>{
   const ts=require('typescript'),mod={exports:{}};
   const source=fs.readFileSync(path.join(root,'src/features/ai/intake/intakeReviewReadiness.ts'),'utf8');
   const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-  // Unit boundary: decoded location/summary inputs, no provider, transport or native calls.
+  // Use the actual pure execution-scope owner; the fixture supplies a completed
+  // physical pin projection without pulling in provider/transport/native code.
+  const locationModules = new Map();
+  const loadLocation = name => {
+    if (locationModules.has(name)) return locationModules.get(name);
+    const module = { exports: {} };
+    const input = fs.readFileSync(path.join(root, 'src/lib', name + '.ts'), 'utf8');
+    const output = ts.transpileModule(input, {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+    new Function('module','exports','require',output)(module,module.exports,spec=>{
+      if (spec==='./market'||spec==='./publicGrid') return loadLocation(spec.slice(2));
+      throw Error('UNEXPECTED_LOCATION_IMPORT:'+spec);
+    });
+    locationModules.set(name,module.exports);
+    return module.exports;
+  };
+  const {needExecutionScopes}=loadLocation('location');
   new Function('module','exports','require',js)(mod,mod.exports,id=>{
+    if(id==='../../../contracts/workerProviderCapacityReview')return {WORKER_PROVIDER_CAPACITY_POLICY:'SIGNED_PROVIDER_CAPACITY_V1'};
     if(id==='../../../data/reviewFactProblem')return {reviewFactProblem:()=>null};
     if(id==='../../../ui/v2/draftSummary')return {completeDraftProposal:()=>true};
-    if(id==='../../../lib/location')return {normalizeNeedLocation:v=>v?.geography?v:null,pointsMissing:()=>({total:1,done:1})};
+    if(id==='../../../lib/location')return {normalizeNeedLocation:v=>v?.geography?v:null,pointsMissing:()=>({total:1,done:1}),needExecutionScopes};
     throw Error('UNEXPECTED_READINESS_IMPORT:'+id);
   });
   const now=Date.parse('2026-11-04T12:00:00Z');
@@ -175,7 +185,10 @@ test('Worker Gemini text reaches legacy clients only after completion; opted-in 
   assert.ok(edge.includes('x-client-info,x-uskoci-worker-preview-stream'),'legacy preflight remains compatible');
   assert.doesNotMatch(edge,/previewStream/,'the server has no pre-confirmation preview branch');
   assert.ok(edge.includes("const recordFirstText=createAiFirstTextRecorder('WORKER',startedAt);"),'provider chunks are measured internally');
-  assert.ok(edge.includes("const provisional=wantsProvisional ? createProvisionalTextGate() : null;"),'provisional text exists only behind the versioned opt-in and its gate');
+  const relaySource=fs.readFileSync(path.join(root,'supabase/functions/_shared/assistantMessageStream.ts'),'utf8');
+  assert.match(relaySource,/const gate = input\.enabled \? createProvisionalTextGate\(undefined,\s*input\.said\) : null;/);
+  assert.match(edge,/const relay=createProvisionalTextRelay\(\{\s*enabled:wantsProvisional,said:provisionalUserEvidence\(context\.messages,input\.text\)/,'provisional text exists only behind the versioned opt-in and its gate');
+  assert.match(edge,/onText:relay\.onText,onTextComplete:relay\.onTextComplete/);
   const provider=edge.indexOf("const raw=await measureAiPhase('PROVIDER'");
   const completion=edge.indexOf("const completionRpc=",provider);
   const confirmedText=edge.indexOf("if(!wantsProvisional)send('text_delta',{text:output.assistantMessage})",completion);

@@ -4,11 +4,20 @@ import type { SupportPayloads, SupportReference } from '../../data/supportCaseTy
  * Never persistent storage: an unconfirmed submitted command belongs to the service journal,
  * NOT to this unsent-text cache. Switching account, revision, context or preset retires it.
  */
+export type SupportInitialTopic = 'NO_SHOW' | 'PRIVACY_RIGHTS';
+
+/** Only the existing agreement and account privacy entry points may preselect a topic. */
+export function supportInitialTopic(reference: SupportReference | null | 'INVALID', topic: unknown): SupportInitialTopic | undefined {
+  if (reference === null && topic === 'PRIVACY_RIGHTS') return 'PRIVACY_RIGHTS';
+  if (reference !== 'INVALID' && reference?.kind === 'AGREEMENT' && topic === 'NO_SHOW') return 'NO_SHOW';
+  return undefined;
+}
+
 export type SupportNewTextDraft = { topic: SupportPayloads['CREATE']['topic']; title: string; body: string; desired: string };
 let cached: { scope: string; draft: SupportNewTextDraft } | null = null;
 
 export function supportNewDraftScope(accountId: string, accountRevision: number,
-  reference: SupportReference | null | 'INVALID', preset?: { title: string; body: string }, initialTopic?: 'NO_SHOW'): string {
+  reference: SupportReference | null | 'INVALID', preset?: { title: string; body: string }, initialTopic?: SupportInitialTopic): string {
   const ref = reference && reference !== 'INVALID' ? reference : null;
   return JSON.stringify([accountId, accountRevision, ref?.kind ?? null, ref?.id ?? null,
     ref?.revision ?? null, preset?.title ?? null, preset?.body ?? null, initialTopic ?? null]);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { placeKey } from '../../../data/marketplaceView';
 import { recentSearchesKey } from '../../../data/recentSearchesKey';
@@ -54,8 +54,9 @@ export function useRecentSearches(scopeKey: string, enabled: boolean): { items: 
   const [snapshot, setSnapshot] = useState<{ scopeKey: string; items: readonly RecentSearch[] }>({ scopeKey, items: [] });
   const current = useRef(snapshot), loaded = useRef<string | null>(null);
   const liveScope = useRef(scopeKey), mounted = useRef(true);
-  liveScope.current = scopeKey;
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  useLayoutEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  // Publish only committed session scope; an abandoned render must not retire live callbacks.
+  useLayoutEffect(() => { liveScope.current = scopeKey; }, [scopeKey]);
   useEffect(() => {
     if (current.current.scopeKey !== scopeKey) {
       current.current = { scopeKey, items: [] }; loaded.current = null;
@@ -65,7 +66,7 @@ export function useRecentSearches(scopeKey: string, enabled: boolean): { items: 
     let alive = true;
     try {
       Promise.resolve(AsyncStorage.getItem(storageKey(account))).then(raw => {
-        if (!alive || liveScope.current !== scopeKey) return;
+        if (!alive || !mounted.current || liveScope.current !== scopeKey) return;
         const stored = parseRecent(raw);
         // A search made while the list was still being read stays on top of it.
         const merged = current.current.items.reduceRight<RecentSearch[]>((all, entry) => rememberRecent(all, entry), stored);

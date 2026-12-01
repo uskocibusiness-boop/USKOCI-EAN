@@ -1,0 +1,41 @@
+name: USKOCI DEV AI benchmark authentication preflight
+
+on:
+  push:
+    branches:
+      - work/uskoci-integration-20261129
+    paths:
+      - .github/workflows/dev-ai-benchmark-preflight.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uskoci-dev-ai-auth-preflight
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    if: github.ref == 'refs/heads/work/uskoci-integration-20261129'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install existing locked dependencies
+        run: npm ci
+      - name: Verify actual benchmark transport offline
+        run: node scripts/live_gemini_interview_test.mjs --self-test
+      - name: Verify dedicated DEV account credentials without inference
+        env:
+          QA_REQUESTER_EMAIL: ${{ secrets.QA_REQUESTER_EMAIL }}
+          QA_REQUESTER_PASSWORD: ${{ secrets.QA_REQUESTER_PASSWORD }}
+          QA_WORKER_EMAIL: ${{ secrets.QA_WORKER_EMAIL }}
+          QA_WORKER_PASSWORD: ${{ secrets.QA_WORKER_PASSWORD }}
+        run: node scripts/live_gemini_interview_test.mjs --auth-preflight

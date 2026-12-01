@@ -1,4 +1,4 @@
-import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated as NativeAnimated, AppState, Easing, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View, useWindowDimensions, type LayoutChangeEvent, type TextStyle, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { Easing as ReanimatedEasing, FadeIn, FadeInDown } from 'react-native-reanimated';
@@ -170,21 +170,25 @@ export function AiConversationShell(p: AiConversationShellProps) {
   const anchorConversation = useRef(p.conversationKey);
   const contextActive = useRef(false);
   const inlineContext = !!p.context && !!p.contextBeforeMessageId && p.messages.some(message => message.id === p.contextBeforeMessageId);
-  contextActive.current = !!p.context && p.interactiveContextKey !== undefined && (!inlineContext || !!p.revealInteractiveContext);
+  const hasInteractiveContext = !!p.context && p.interactiveContextKey !== undefined && (!inlineContext || !!p.revealInteractiveContext);
   const contextOwner = useRef<{ key: string; conversation: string | undefined; pending: boolean; measuring: boolean;
     /** The height last brought into view: a card that grows afterwards (its map arriving) is followed once more. */ shown?: number } | null>(null);
   // RN exposes innerViewRef for measurement relative to the actual scroll content, not its viewport.
   const threadContent = useRef<View>(null!);
   const interactiveContext = useRef<View>(null);
   const latestReply = useRef<View>(null);
-  const replyKey = useRef<string | null>(null);
   const lastMessage = p.messages.at(-1);
-  replyKey.current = (p.cardPlacement === 'end' || p.cardPlacement === 'beforeLatestReply') && lastMessage?.fromAi && !p.sentMessage && !p.streamingText && !p.pending && !p.closed
+  const replyKey = (p.cardPlacement === 'end' || p.cardPlacement === 'beforeLatestReply') && lastMessage?.fromAi && !p.sentMessage && !p.streamingText && !p.pending && !p.closed
     ? lastMessage.id : null;
   const geometry = useRef({ offset: 0, content: 0, viewport: 0 });
   const followFrame = useRef<number | null>(null);
   const hasActivity = !!(p.messages.length || p.sentMessage || p.pending || p.busy || p.streamingText);
-  const activity = useRef(hasActivity); activity.current = hasActivity;
+  const activity = useRef(hasActivity);
+  // Native callbacks consume committed layout/activity, not an abandoned render.
+  useLayoutEffect(() => {
+    contextActive.current = hasInteractiveContext;
+    activity.current = hasActivity;
+  }, [hasInteractiveContext, hasActivity]);
   const cancelFollow = useCallback(() => {
     if (followFrame.current !== null) cancelAnimationFrame(followFrame.current);
     followFrame.current = null;
@@ -263,7 +267,7 @@ export function AiConversationShell(p: AiConversationShellProps) {
   // An end card has one stable owner/location, including while the keyboard is open.
   // Default to end placement so the chat remains spacious and unobstructed (ChatGPT style) without top pinned clutter.
   const cardAtEnd = p.cardPlacement ? p.cardPlacement === 'end' || p.cardPlacement === 'beforeLatestReply' : true;
-  const cardBeforeReply = p.cardPlacement === 'beforeLatestReply' && !!replyKey.current;
+  const cardBeforeReply = p.cardPlacement === 'beforeLatestReply' && !!replyKey;
   const pinned = p.card(compact);
   const finalizingSpeech = p.voice?.state.phase === 'FINALIZING'
     ? [p.voice.state.finalText, p.voice.state.interimText].filter(Boolean).join(' ').trim()
@@ -365,7 +369,20 @@ export function AiConversationShell(p: AiConversationShellProps) {
     && transcriptReview.value === p.value && hasText;
   const openings = p.openings ?? [];
   // History notes are not messages: no entrance, no speaker, and nothing about them is docked outside the thread.
-  const notes = p.threadNotes ?? [], anchored = new Set(p.messages.map(message => message.id));
+  const { notesByMessage, trailingNotes } = useMemo(() => {
+    const notesByMessage = new Map<string, ConversationNote[]>();
+    const trailingNotes: ConversationNote[] = [];
+    if (!p.threadNotes?.length) return { notesByMessage, trailingNotes };
+    const anchored = new Set(p.messages.map(message => message.id));
+    for (const note of p.threadNotes) {
+      const id = note.afterMessageId;
+      if (id === null || !anchored.has(id)) { trailingNotes.push(note); continue; }
+      const existing = notesByMessage.get(id);
+      if (existing) existing.push(note);
+      else notesByMessage.set(id, [note]);
+    }
+    return { notesByMessage, trailingNotes };
+  }, [p.messages, p.threadNotes]);
   const drawNote = (note: ConversationNote) => <View key={`note:${note.key}`} testID="ai-thread-note">{note.node}</View>;
   const headerRight = p.onOptions
     ? <ChromeIconButton label="Opcije razgovora" glyph="more" quiet onPress={() => { Keyboard.dismiss(); p.onOptions?.(); }} />
@@ -374,7 +391,8 @@ export function AiConversationShell(p: AiConversationShellProps) {
           onPress={() => { if (!p.newConversation?.disabled) { Keyboard.dismiss(); p.newConversation?.onPress(); } }} />
       : undefined;
 
-  return <DraftDisclosure.Provider value={{ expanded, toggle: () => setDisclosure({ key: p.conversationKey, expanded: !expanded }) }}>
+  const disclosureValue = useMemo(() => ({ expanded, toggle: () => setDisclosure({ key: p.conversationKey, expanded: !expanded }) }), [expanded, p.conversationKey]);
+  return <DraftDisclosure.Provider value={disclosureValue}>
   {/* A closed conversation can keep its next action in the scroll. Without a composer/footer,
       the frame owns the bottom inset so that action stays above Android's gesture area. */}
   <SafeAreaView edges={p.closed && !p.footerAction ? ['top', 'bottom'] : ['top']} testID="ai-conversation-safe-area" style={s.canvas}>
@@ -392,7 +410,7 @@ export function AiConversationShell(p: AiConversationShellProps) {
       <ScrollView ref={thread} innerViewRef={threadContent} testID="ai-conversation-thread" style={s.flex}
         // Before the first word the invitation is the only thing on screen, so it sits in the space it has. As soon as
         // there is a thread, the thread starts at the top as threads do.
-        contentContainerStyle={[s.thread, p.messages.length === 0 && p.showWelcomeArt !== false && !p.introMessage && !p.sentMessage && !p.status && !p.context && !notes.length && s.threadEmpty]}
+        contentContainerStyle={[s.thread, p.messages.length === 0 && p.showWelcomeArt !== false && !p.introMessage && !p.sentMessage && !p.status && !p.context && !p.threadNotes?.length && s.threadEmpty]}
         keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}
         onScrollBeginDrag={() => { cancelContextReveal(); cancelFollow(); userScrolling.current = true; momentumAllowed.current = true; }}
         onScroll={syncReadingPosition}
@@ -472,12 +490,12 @@ export function AiConversationShell(p: AiConversationShellProps) {
         {/* One keyed list: a note keeps its identity when its anchor or the welcome changes, so it moves instead of remounting.
             The live assistant row is the same keyed element from the dots, through the streamed words, to the completed reply. */}
         {[...(welcomeShown ? [] : p.messages.flatMap((message, index) => [
-          ...(pinned && cardBeforeReply && replyKey.current === message.id
+          ...(pinned && cardBeforeReply && replyKey === message.id
             ? [<View key="understood-before-question" testID="ai-end-card">{pinned}</View>] : []),
           ...(inlineContext && message.id === p.contextBeforeMessageId
             ? [<View key="interactive-context" ref={interactiveContext} collapsable={false} testID="ai-task-context" onLayout={revealContext}>{p.context}</View>] : []),
-          <View key={message.id === live.committedId ? LIVE_ROW : message.id} ref={replyKey.current === message.id ? latestReply : undefined}
-            collapsable={false} testID={replyKey.current === message.id ? 'ai-latest-reply' : undefined} onLayout={replyKey.current === message.id ? () => followAfterLayout() : undefined}>
+          <View key={message.id === live.committedId ? LIVE_ROW : message.id} ref={replyKey === message.id ? latestReply : undefined}
+            collapsable={false} testID={replyKey === message.id ? 'ai-latest-reply' : undefined} onLayout={replyKey === message.id ? () => followAfterLayout() : undefined}>
           {message.id === live.committedId
             // The reply that was being written keeps its row and continues to its end; it gets no second entrance.
             ? <LiveReply owner={live.owner} text={message.body} committed reduced={reduced} typing={false} onRevealing={revealing}
@@ -489,8 +507,8 @@ export function AiConversationShell(p: AiConversationShellProps) {
           // Frequent updates and streamed text get no decorative entrance. A turn that arrives while you are watching is
           // feedback; the thread you already had when the screen opened is not, and must not replay.
           reduced={reduced || !arrival.shouldEnter(message.id)} />}</View>,
-          ...notes.filter(note => note.afterMessageId === message.id).map(drawNote)])),
-          ...notes.filter(note => note.afterMessageId === null || !anchored.has(note.afterMessageId)).map(drawNote),
+          ...(notesByMessage.get(message.id) ?? []).map(drawNote)])),
+          ...trailingNotes.map(drawNote),
           // Until the server read brings it back, what was said is still what was said: present, readable, and visibly
           // not yet part of the record.
           ...(shownSentMessage ? [<View key="sending" accessibilityLabel={`Vi, šalje se: ${shownSentMessage}`} style={[s.person, s.sending]}>

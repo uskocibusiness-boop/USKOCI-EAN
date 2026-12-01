@@ -843,6 +843,129 @@ def check_post_qa92_readmission(section: dict, manifest_map: dict) -> list[str]:
     return check_physical_suffix(section, manifest_map, load_catalog_evidence(section))
 
 
+# Exact bytes independently compared with hosted DEV migration statements.
+# This proves byte parity only, not release readiness or migration replay.
+FORWARD_20261129 = [
+    ("20261129140443_ai_verified_account_admission.sql", "7c6ca331c2879bcdf7499a80189fb63d", "7789c70288ad60d922cd1d1a4eeb61a249c8d15ca3db65ec4eca835c76577c9e", 7715),
+    ("20261129141158_agreement_personal_period_privacy_coverage.sql", "20e03586179b8a05cfbf7222f8b416fe", "3081a502e7f8357012e7aa38f3296379398eed6c53d8361fa7e1608542350fd1", 68060),
+    ("20261129142702_classification_hint_privacy_coverage.sql", "561216ae14484acc01ed828670498aae", "3a01756080ecf9f86afd5be7be082328ecb508238e6c8be760eab9bfcc148315", 73357),
+    ("20261129143513_pre_evaluation_decline_privacy_coverage.sql", "7547296956face9ae23622d5b4a0559d", "2104151ad05a6bc9efda6978750f02263569777539c7806a8093e90d79843822", 78672),
+    ("20261129143757_location_preimage_retention_cursor_privacy.sql", "3699e1696f951b3159eb885cb0afcfb6", "c23fb09724b25d3f566bd02914c3fdcb50e407a2e906107e93393c269e35cc48", 75655),
+    ("20261129144231_classification_hint_hold_safe_expiry.sql", "1700e74cc478e21f714e5a015c0306de", "5037e540ae2f27104e438830da97729fd320b9ecbe826415ae282ce1e963f127", 3869),
+    ("20261129144314_classification_hint_insert_clock.sql", "f9713c1de44e3633ba2d2fd9d95ee1ae", "4c7a574ac29a799e888bfbcf8d98d6dffe3cdef1104523bc74950f290b863c91", 3896),
+    ("20261129144451_privacy_digest_dependency_coverage.sql", "a47e518997525ea8df40b46727cf60ad", "9fbd32933e6c28e566c7aafcee6d455e44d9ebacd34d948df8cf843b253e53f0", 13017),
+    ("20261129150326_provider_capacity_declaration_staged.sql", "9c833e3e7f6948f1cd1ba25a3c11da61", "87ed6e26aa6a68ea82c033445318eff026ab831863711a92827d4978574e1e70", 88302),
+    ("20261129150447_provider_capacity_owner_receipt.sql", "35697b67821bc2b55375148b545cf554", "7376e4899ae88140a5ffda8e7d5f52301d8657b1db1a5e6f5135affdeb17eccc", 2272),
+    ("20261129151832_provider_capacity_application_snapshot_staged.sql", "630f586b623119a5b318a6c2905fa9f5", "d96cef33ee62402cb97bade3a312e06e7b24a214b3dbffca318511660764f203", 105285),
+    ("20261129155908_provider_capacity_per_service_staged.sql", "21eda5db392a8017e0a2535312378788", "fa9f703e2828085b3ec93e6de3e6932019fe244cdc58dc1624cb5e1496803554", 113636),
+    ("20261129160424_provider_capacity_requester_projection.sql", "68013d2cce89e89c64f6f3d56549367e", "54ffeb092073fa9252bfb2f2549baebed65b62aeff65ebb9ee6bc967c6c59fa8", 26932),
+]
+
+
+def check_forward_20261129(manifest_map: dict, predecessor_file: str) -> list[str]:
+    names: list[str] = []
+    previous = predecessor_file
+    for filename, md5, sha256, size in FORWARD_20261129:
+        if filename <= previous:
+            fail("Nov-29 migration order differs from verified DEV ledger")
+        path = ROOT / filename
+        raw = path.read_bytes() if path.is_file() else b""
+        if (len(raw) != size or hashlib.md5(raw).hexdigest() != md5
+                or hashlib.sha256(raw).hexdigest() != sha256
+                or manifest_map.get(filename) != md5):
+            fail(f"Nov-29 canonical bytes differ from verified DEV ledger: {filename}")
+        names.append(filename)
+        previous = filename
+    return names
+
+
+# Nov-30 exact hosted DEV ledger: never treat these guarded statements as a generic PROD replay.
+FORWARD_20261130 = [
+    ("20261130085924_worker_provider_capacity_release_20261130.sql", "3e44e8e7958a16af6b933951124c14cb", "af0161ce9f9d9d5194f05c96a7efae1ec6ff0480466456860ab0226786d7a4a6", 188911, 404, 405, "scripts/sql/worker_provider_capacity_release_20261130.rollback.sql"),
+    ("20261130091246_worker_capacity_privacy_digest_dependencies_20261130.sql", "9535274d70889f78c07a57510add57ea", "8690504a013f4496159b527f3df214b567f724852a7dc34acedf11e6d4838d14", 6235, 405, 406, "scripts/sql/worker_capacity_privacy_digest_dependencies_20261130.rollback.sql"),
+    ("20261130103557_closure_auth_evidence_guard_20261130.sql", "0f9a23d5f673426fe7554a3a9b3189bf", "2b7b3a21b78c571b499e9e7d07f78a84029064147783c0d77d949480cc706fab", 2644, 406, 407, "scripts/sql/closure_auth_evidence_candidate_20261130.rollback.sql"),
+]
+
+
+def check_forward_20261130_provenance(section: list, manifest_map: dict, predecessor_file: str) -> list[str]:
+    if not isinstance(section, list) or len(section) != len(FORWARD_20261130):
+        fail("Nov-30 exact DEV provenance is incomplete")
+    names: list[str] = []
+    previous = predecessor_file
+    for item, (filename, md5, sha256, size, before, after, rollback) in zip(section, FORWARD_20261130):
+        version, name = filename[:-4].split("_", 1)
+        expected = {
+            "classification": "APPLIED_EXACT_DEV_LEDGER_BYTES",
+            "project": "leqcwgzvjsxugfgzdmth",
+            "version": version, "name": name, "file": filename,
+            "source_md5": md5, "source_sha256": sha256, "source_bytes": size,
+            "recorded_statement_count": 1, "recorded_statement_md5": md5,
+            "recorded_statement_sha256": sha256,
+            "dev_migration_count_before": before, "dev_migration_count_after": after,
+            "rollback_preimage": rollback, "dev_applied": True, "release": "NO-GO",
+            "replay_scope": "DEV-specific guarded ledger; not a generic production replay",
+        }
+        if item != expected or filename <= previous:
+            fail(f"Nov-30 exact DEV provenance/order mismatch: {filename}")
+        path = ROOT / filename
+        raw = path.read_bytes() if path.is_file() else b""
+        if (len(raw) != size or hashlib.md5(raw).hexdigest() != md5
+                or hashlib.sha256(raw).hexdigest() != sha256 or manifest_map.get(filename) != md5):
+            fail(f"Nov-30 exact DEV ledger bytes mismatch: {filename}")
+        if not (ROOT.parent.parent / rollback).is_file():
+            fail(f"Nov-30 rollback artifact is absent: {filename}")
+        names.append(filename)
+        previous = filename
+    return names
+
+
+# Source is the one independently read-back DEV statement plus exactly one LF.
+# Keep both hashes pinned; do not misclassify it as an exact raw-byte mirror.
+FORWARD_20261201 = {
+    "classification": "APPLIED_DEV_LEDGER_WITH_TERMINAL_LF",
+    "project": "leqcwgzvjsxugfgzdmth",
+    "version": "20261201154341",
+    "name": "ai_catalog_conditional_snapshot_v1",
+    "file": "20261201154341_ai_catalog_conditional_snapshot_v1.sql",
+    "source_md5": "46e7abf61375dfe2aa1a4606e0886572",
+    "source_sha256": "2af2eb998e30d92f70c8cdd3db0fb2773a036210e8c13e87addd3361ef189666",
+    "source_bytes": 4979,
+    "recorded_statement_count": 1,
+    "recorded_statement_md5": "6ae1eaa03d99e4fb31708584b47bd7d6",
+    "recorded_statement_sha256": "98944fa43b1cf5d149c604d73ece927468976f792fb2f129708cc8c960cf3305",
+    "recorded_statement_bytes": 4978,
+    "source_ledger_difference": "one terminal LF in Git only",
+    "dev_migration_count_before": 407,
+    "dev_migration_count_after": 408,
+    "rollback_preimage": "scripts/sql/ai_catalog_conditional_snapshot_20261201.rollback.sql",
+    "dev_applied": True,
+    "release": "NO-GO",
+    "replay_scope": "DEV-specific guarded ledger; not a generic production replay",
+}
+
+
+def check_forward_20261201_provenance(section: list, manifest_map: dict, predecessor_file: str) -> list[str]:
+    expected = FORWARD_20261201
+    filename = expected["file"]
+    if section != [expected] or filename <= predecessor_file:
+        fail("Dec-1 DEV provenance/order mismatch")
+    path = ROOT / filename
+    raw = path.read_bytes() if path.is_file() else b""
+    if (len(raw) != expected["source_bytes"] or not raw.endswith(b"\n")
+            or hashlib.md5(raw).hexdigest() != expected["source_md5"]
+            or hashlib.sha256(raw).hexdigest() != expected["source_sha256"]
+            or manifest_map.get(filename) != expected["source_md5"]):
+        fail("Dec-1 canonical source bytes mismatch")
+    recorded = raw[:-1]
+    if (len(recorded) != expected["recorded_statement_bytes"]
+            or hashlib.md5(recorded).hexdigest() != expected["recorded_statement_md5"]
+            or hashlib.sha256(recorded).hexdigest() != expected["recorded_statement_sha256"]):
+        fail("Dec-1 recorded DEV statement bytes mismatch")
+    if not (ROOT.parent.parent / expected["rollback_preimage"]).is_file():
+        fail("Dec-1 rollback artifact is absent")
+    return [filename]
+
+
 def main() -> None:
     manifest_entries: list[tuple[str, str]] = []
     seen_names: set[str] = set()
@@ -1248,7 +1371,11 @@ def main() -> None:
         metadata.get("forward_execution_20261121"), manifest_map, urgency_retirement_file
     )
 
-    if history_names + pending_names + suffix_names + oct26_suffix_names + nov7_suffix_names + forward7_names + r08_names + r01_names + r08_reviews_names + r05_names + continuation_names + recovery_export_names + now_pause_names + schedule_pause_names + late_names + push_names + capacity_names + capacity2_names + v11_names + r13_names + push_wake_names + activation_names + applicant_names + post_qa92_names + shared_reuse_names + draft_activation_names + application_areas_names + candidate_areas_names + urgency_retirement_names + forward_20261121_names != disk_names:
+    forward_20261129_names = check_forward_20261129(manifest_map, forward_20261121_names[-1])
+    forward_20261130_names = check_forward_20261130_provenance(metadata.get("forward_execution_20261130"), manifest_map, forward_20261129_names[-1])
+    forward_20261201_names = check_forward_20261201_provenance(metadata.get("forward_execution_20261201"), manifest_map, forward_20261130_names[-1])
+
+    if history_names + pending_names + suffix_names + oct26_suffix_names + nov7_suffix_names + forward7_names + r08_names + r01_names + r08_reviews_names + r05_names + continuation_names + recovery_export_names + now_pause_names + schedule_pause_names + late_names + push_names + capacity_names + capacity2_names + v11_names + r13_names + push_wake_names + activation_names + applicant_names + post_qa92_names + shared_reuse_names + draft_activation_names + application_areas_names + candidate_areas_names + urgency_retirement_names + forward_20261121_names + forward_20261129_names + forward_20261130_names + forward_20261201_names != disk_names:
         fail(
             "frozen history/replay plus current physical suffix do not exactly match "
             "canonical migration files"
@@ -1355,6 +1482,9 @@ def main() -> None:
         f"worker_candidate_areas={len(candidate_areas_names)} "
         f"urgency_retirement={len(urgency_retirement_names)} "
         f"forward_20261121={len(forward_20261121_names)} "
+        f"forward_20261129={len(forward_20261129_names)} "
+        f"forward_20261130={len(forward_20261130_names)} "
+        f"forward_20261201={len(forward_20261201_names)} "
         f"nov7_forward={len(forward7_names)} "
         f"r08_forward={len(r08_names)} "
         f"r01_forward={len(r01_names)} "

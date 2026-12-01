@@ -87,7 +87,7 @@ export function reviewAsTask(review: ReviewSource, person: PreviewPerson | null 
         bitniUslovi: conditions.length || has('need.critical_conditions') ? [...new Set(conditions)] : null,
         iskustvoGodina: wholeNumber(fact('need.minimum_experience_years'), 0), potvrdjenIdentitet: fact('need.verified_identity_required') === true },
     },
-    podrucjeTekst: remote ? 'Na daljinu' : podrucjeTekst(area, city),
+    podrucjeTekst: remote ? 'Na daljinu' : podrucjeTekst(area, city) + (geography?.acceptsRemote === true ? ' · ili na daljinu' : ''),
     ...(text('need.task_country_code') ? { taskCountryCode: text('need.task_country_code')! } : {}),
     // Every moment of the review is stated in Serbian time; the published card reads the same zone.
     taskTimezone: DOGOVORENA_ZONA,

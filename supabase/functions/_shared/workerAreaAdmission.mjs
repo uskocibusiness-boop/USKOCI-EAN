@@ -1,14 +1,10 @@
 import { WORKER_AREA_LIMIT } from './workerRegions.mjs';
 /**
- * A conservative post-provider admission boundary for the V1 worker area wire format.
- * It cannot represent a region, country or a union of cities. The model may
- * discuss those wishes, but it must not turn them into one active city/radius
- * or a public biography claim while that wire format is in use.
- *
- * This is deliberately a bounded recognizer, not a gazetteer or geocoder.
- * The current handler also uses this guard when a provider omits areaRequests.
- * In that case, typed workAreas may already exist: this guard must not claim
- * the server only supports one city. It never grants new territory itself.
+ * Post-provider admission for the current Worker area list. Gemini proposes
+ * the list; the resolver and DB validate it. This guard checks bounds and
+ * radius provenance, and prevents new unvalidated territory claims in a bio.
+ * Its bounded recognizer is not a gazetteer or geocoder and never grants
+ * work territory, including when areaRequests is omitted.
  */
 const letters = '[\\p{L}]';
 const capitals = '[\\p{Lu}]';
@@ -52,7 +48,6 @@ const remoteAreaOnly = text => {
     /(?:ali|nego|[,;])\s*(?:samo|isključivo)\s+(?:za\s+)?(?:onlajn|online|na\s+daljinu|remote)/iu.test(text) ||
     /(?:živim|adres|prebivališt)/iu.test(text.slice(0, remote.index));
 };
-const travelQuestion = /(?:^|[.!?]\s*)([^.!?]{0,160}(?:koliko\s+(?:daleko|kilometara)|do\s+koliko\s+km|koliki\s+(?:krug|radijus)|dokle\s+(?:putuješ|ideš|dolaziš))[^.!?]*\?)/giu;
 const cyrillic = Object.fromEntries([
   ['А','A'],['Б','B'],['В','V'],['Г','G'],['Д','D'],['Ђ','Đ'],['Е','E'],['Ж','Ž'],['З','Z'],['И','I'],['Ј','J'],
   ['К','K'],['Л','L'],['Љ','Lj'],['М','M'],['Н','N'],['Њ','Nj'],['О','O'],['П','P'],['Р','R'],['С','S'],['Т','T'],
@@ -94,40 +89,10 @@ const samePlace = (one, other) => {
     return common >= Math.max(3, Math.min(word.length, match.length) - 2);
   });
 };
-const statedSurroundingCity = text => {
-  const value = normalize(text);
-  return new RegExp(`(?:(${namedPlace})\\s+i\\s+[Oo]kolin[\\p{L}]*|[Oo]kolin[\\p{L}]*\\s+(?:grada\\s+)?(${namedPlace}))`, 'u').exec(value)?.slice(1).find(Boolean);
-};
-const statedCityByRadius = text => new RegExp(`(?:^|[^\\p{L}])(${namedPlace})\\s*,?\\s*(?:(?:i\\s+)?okolin[\\p{L}]*\\s+)?do\\s+\\d{1,3}\\s*(?:km|kilomet(?:ar|ra|ara|ri))(?=$|[^\\p{L}])`, 'u')
-  .exec(normalize(text))?.[1];
-const statedCityByWork = text => {
-  const value = normalize(text);
-  const prepositional = new RegExp(`(?:^|[^\\p{L}])(?:u|za|i\\s+u|takođe\\s+(?:u\\s+)?|dodaj(?:te)?\\s+(?:i\\s+)?(?:u\\s+)?|ubaci(?:te)?\\s+(?:i\\s+)?(?:u\\s+)?|proširi(?:te)?\\s+(?:i\\s+)?na\\s+)(${namedPlace})(?=$|[\\s,.;!?])`, 'iu').exec(value)?.[1];
-  if (prepositional) return prepositional;
-  return new RegExp(`^(${namedPlace})$`, 'u').exec(value)?.[1];
-};
-const statedRadius = text => {
-  const value = normalize(text);
-  const correctionShape = /(?:^|[^\p{L}])(?:nije|ne|umesto)\s+\d{1,3}\s*(km|kilomet(?:ar|ra|ara|ri))?\s*,?\s*(?:nego|već)\s+\d{1,3}\s*(km|kilomet(?:ar|ra|ara|ri))?(?=$|[^\p{L}])/iu.exec(value);
-  if (correctionShape && (!correctionShape[1] || !correctionShape[2])) return 'AMBIGUOUS';
-  const numbers = [...value.matchAll(/(?:^|[^\p{L}])(\d{1,3})\s*(?:km|kilomet(?:ar|ra|ara|ri))(?=$|[^\p{L}])/giu)]
-    .map(match => Number(match[1]));
-  // Without both units, the correction may refer to price or experience. It
-  // still rejects the old number, so an area mutation needs clarification.
-  if (!numbers.length) return null;
-  if (numbers.every(number => number === numbers[0])) return numbers[0];
-  const correction = /(?:^|[^\p{L}])(?:nije|ne|umesto)\s+\d{1,3}\s*(?:km|kilomet(?:ar|ra|ara|ri))\s*,?\s*(?:nego|već)\s+(\d{1,3})\s*(?:km|kilomet(?:ar|ra|ara|ri))(?=$|[^\p{L}])/iu.exec(value);
-  return correction && numbers.at(-1) === Number(correction[1]) ? Number(correction[1]) : 'AMBIGUOUS';
-};
 const bioAreaClaim = text => broadScope.test(normalize(text)) || classifyWorkerAreaRequest(text) !== 'NONE';
 const scrubAreaBio = text => text.split(/(?<=[.!?])\s+|[,;]\s*/u).map(part => part.trim())
   .filter(part => part && !bioAreaClaim(part) && !country.test(part) && !namedRegion.test(part))
   .map(part => `${part.replace(/[.!?]+$/u, '')}.`).join(' ');
-const independentQuestions = message => (String(message).match(/[^.!?]{2,160}\?/gu) ?? [])
-  .map(question => question.trim())
-  .filter(question => !/(?:grad|područ|krug|km|kilomet|region|držav|okolin|srb|vojvodin)/iu.test(question))
-  .slice(0, 1);
-
 export function classifyWorkerAreaRequest(input) {
   const normalized = normalize(input);
   if (!normalized) return 'NONE';
@@ -169,49 +134,6 @@ export function classifyWorkerAreaRequest(input) {
     && !namedRegion.test(listed[1]) && !namedRegion.test(listed[2])) return 'MULTI_LOCALITY';
   if (surroundings.test(text) && !distance.test(text)) return 'LOCALITY_NEEDS_DISTANCE';
   return 'NONE';
-}
-
-function statedWorkerCities(input) {
-  const text = onSiteText(normalize(input));
-  const CANONICAL_CITIES = { NOVI_SAD: 'Novi Sad', BEOGRAD: 'Beograd', NIS: 'Niš', KRAGUJEVAC: 'Kragujevac' };
-  const STOP_WORDS = new Set([
-    'radim', 'radimo', 'dolazim', 'dolazimo', 'idem', 'idemo', 'pokrivam', 'pokrivamo',
-    'prihvatam', 'prihvatamo', 'nudim', 'nudimo', 'mogu', 'mozemo', 'možemo',
-    ...areaCommandWords,
-    'takodje', 'takođe', 'grad', 'gradovi', 'gradove', 'gradovima', 'podrucje', 'područje',
-    'teren', 'lokacija', 'lokacije', 'sve', 'svi', 'ja', 'mi', 'samo', 'vise', 'više'
-  ]);
-  const toNominative = name => {
-    const cid = knownCityId(name);
-    if (cid && CANONICAL_CITIES[cid]) return CANONICAL_CITIES[cid];
-    if (/ici$/iu.test(name)) return name.replace(/ici$/iu, 'ica');
-    if (/di$/iu.test(name)) return name.replace(/di$/iu, 'da');
-    if (/inu$/iu.test(name)) return name.replace(/u$/iu, '');
-    if (/evcu$/iu.test(name)) return name.replace(/evcu$/iu, 'evac');
-    if (/ovcu$/iu.test(name)) return name.replace(/ovcu$/iu, 'ovac');
-    if (/(?:evu|ovu)$/iu.test(name)) return name.replace(/u$/iu, 'o');
-    if (/u$/iu.test(name) && !/(?:valjev|pancev|kraljev|vranj)/iu.test(name)) return name.replace(/u$/iu, '');
-    return name;
-  };
-  const cities = [];
-  const seen = new Set();
-  const addCity = name => {
-    const clean = String(name || '').trim();
-    const lower = clean.toLocaleLowerCase('sr');
-    if (!clean || clean.length < 2 || STOP_WORDS.has(lower) || country.test(clean) || namedRegion.test(clean)) return;
-    const canonical = toNominative(clean);
-    const cid = knownCityId(canonical) || knownCityId(clean);
-    const key = cid || canonical.toLocaleLowerCase('sr');
-    if (!seen.has(key)) {
-      seen.add(key);
-      cities.push(canonical);
-    }
-  };
-  for (const match of text.matchAll(new RegExp(knownCity, 'giu'))) addCity(match[0]);
-  for (const match of text.matchAll(new RegExp(`(?:^|[\\s,;])(?:u\\s+)?(${namedPlace})`, 'gu'))) {
-    if (match[1]) addCity(match[1]);
-  }
-  return { text, cities };
 }
 
 /** Pure, post-provider guard. All returned patches still pass the DB validator. */

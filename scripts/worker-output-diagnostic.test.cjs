@@ -116,13 +116,15 @@ test('Worker diagnostic: retired seven-day correction completes without a calend
 test('Worker provider request excludes the retired calendar from its schema and prompt', async () => {
   const result=await run(weeklyOutput());
   const request=result.calls.find(call=>call.name.endsWith(':streamGenerateContent')).args;
-  const availability=request.generationConfig.responseSchema.properties.patch.properties.availability;
-  assert.equal(availability.nullable,true);
-  assert.equal(Object.hasOwn(availability,'properties'),false,
-    'retired calendar operations must not enter the provider schema');
+  const schema=request.generationConfig.responseSchema;
+  assert.equal(Object.hasOwn(schema.properties,'availabilityChange'),false);
+  assert.equal(Object.hasOwn(schema.properties.patch.properties,'availability'),false);
+  assert.equal(Object.hasOwn(schema.properties.patch.properties,'location'),false);
+  assert.ok(!schema.required.includes('availabilityChange'));
+  assert.ok(!schema.properties.patch.required?.includes('availability'));
   const instruction=request.systemInstruction.parts.map(part=>part.text).join('\n');
   assert.match(instruction,/Weekly working days\/hours and manual availability are retired/);
-  assert.match(instruction,/Always return patch.availability=null/);
+  assert.match(instruction,/Omit retired availabilityChange, patch\.availability and patch\.location/);
   assert.equal(result.calls.filter(call=>call.name.endsWith(':streamGenerateContent')).length,1);
   privateLogsAbsent(result);
 });
@@ -225,4 +227,15 @@ test('Worker equipment acknowledgement must match the effective biography, not m
   const legacy = guardWorkerEquipmentOutput(output('Nastavljamo.', { tools: ['alat'], vehicles: ['kombi'], bio: unrelatedBio }), { bio: unrelatedBio });
   assert.equal(Object.hasOwn(legacy.patch, 'tools'), false);
   assert.equal(Object.hasOwn(legacy.patch, 'vehicles'), false);
+});
+
+test('new Worker response omits retired fields and still persists one independent edit',async()=>{
+  const output=providerWorker('CORRECTION', 'Radim lekturu.', {assistantMessage:'U redu.',patch:{bio:'Radim lekturu.'},taxonomyDecisions:[],serviceModeChangesJson:'[]'});
+  delete output.availabilityChange;
+  const result=await handlerHarness('WORKER','Radim lekturu.',output,{singlePass:true,skills:['Lektura tekstova']}).run();
+  assert.equal(result.events.at(-1).kind,'final');
+  assert.equal(result.writes.length,1);
+  assert.equal(result.writes[0].args.p_output.patch.bio,'Radim lekturu.');
+  assert.equal(Object.hasOwn(result.writes[0].args.p_output.patch,'availability'),false);
+  assert.equal(result.calls.filter(call=>call.name.endsWith(':streamGenerateContent')).length,1);
 });

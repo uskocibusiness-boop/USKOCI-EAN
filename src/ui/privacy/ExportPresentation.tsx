@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { DataExportPreparation, DataExportStatus } from '../../contracts/dataExport';
 import { vreme } from '../../lib/vreme';
-import { SettingsGroup, SettingsScreen, SettingsText as T } from '../settings/SettingsPresentation';
+import { SettingsAction, SettingsGroup, SettingsScreen, SettingsText as T } from '../settings/SettingsPresentation';
 import { Glyph } from '../system/Glyph';
 import { ListRow } from '../system/ListRow';
 import { StateView } from '../system/StateView';
@@ -154,13 +154,14 @@ export function ExportNoticeLine({ text, tone }: { text: string; tone: NoticeTon
  * route owns every read, command, fence and label of the foot's action.
  */
 export function ExportScreenView({ onBack, loading, failure, status, preparation, now, busy, notice, primary,
-  onCancel, onRevoke, onRefresh, refreshDisabled }: {
+  onCancel, onRevoke, onRefresh, refreshDisabled, policyUnavailable, onSupport, supportDisabled }: {
   onBack: () => void; loading: boolean;
   /** The screen could not read, or must read before anything else: the one way forward is a refresh. */
   failure: { title: string; body: string } | null;
   status: DataExportStatus | null; preparation: DataExportPreparation | null;
   now: number; busy: boolean; notice: { text: string; tone: NoticeTone } | null; primary: ReactNode;
   onCancel: () => void; onRevoke: () => void; onRefresh: () => void; refreshDisabled: boolean;
+  policyUnavailable: boolean; onSupport: () => void; supportDisabled: boolean;
 }) {
   const request = status?.request;
   const noticeLine = notice ? <ExportNoticeLine text={notice.text} tone={notice.tone} /> : null;
@@ -191,6 +192,8 @@ export function ExportScreenView({ onBack, loading, failure, status, preparation
           {request?.status === 'READY' && status?.fulfillment && phase !== 'EXPIRED' ? <ListRow title="Opozovi kopiju" tone="danger" disabled={busy} onPress={onRevoke} last /> : null}
         </View> : null}
       </>}
+    {!loading && (policyUnavailable || (preparation?.kind === 'NOT_READY' && preparation.code === 'POLICY_NOT_READY'))
+      ? <SettingsAction label="Otvorite privatnu podršku" kind="secondary" disabled={supportDisabled} onPress={onSupport} /> : null}
   </SettingsScreen>;
 }
 

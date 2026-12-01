@@ -1,4 +1,6 @@
 # USKOČI — interna pravna i tehnička priprema
+
+> **Istorijski presek 29.11.2026.** Opisi globalnog svojstva, posebnog editora i ponavljanja izjave zamenjeni su odlukom po usluzi i prijavi u `release-legal-activation-20261130.md`. Brojke i statusi iz ovog fajla nisu aktuelni readback. Ne koristiti za aktivaciju.
 Status: radni paket 29.11.2026, nije pravno odobrenje niti dozvola za objavu. Ne servirati javno. Držati van web publish root-a.
 ## Odobrene produktne odluke
 - Operater fizičko lice, Miloš Šljivić, Novi Sad, Srbija; javno ime odobreno. Kontakt podrska@uskoci.rs. Adresa i registracioni status: proveriti obavezu, ne objavljivati kućnu adresu bez osnova.

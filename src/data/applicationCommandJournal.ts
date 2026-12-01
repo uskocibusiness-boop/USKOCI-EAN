@@ -30,7 +30,10 @@ export function parseApplicationCommand(raw: string, accountId: string, needId: 
   const value = record(JSON.parse(raw)), command = record(value?.command);
   if (!value || Object.keys(value).some(key => !['version', 'accountId', 'needId', 'command', 'applicationPriceBasis'].includes(key))
     || (value.applicationPriceBasis !== undefined && value.applicationPriceBasis !== 'TOTAL' && value.applicationPriceBasis !== 'HOURLY') || value.version !== 1 || !accountKey(accountId) || value.accountId !== accountId
-    || !uuid(needId) || value.needId !== needId || !command || Object.keys(command).length !== commandKeys.length
+    || !uuid(needId) || value.needId !== needId || !command || Object.keys(command).some(key => !(commandKeys as readonly string[]).includes(key) && key !== 'providerCapacity' && key !== 'providerCapacityRevision' && key !== 'executionScope')
+    || (Object.hasOwn(command, 'providerCapacity') && command.providerCapacity !== 'PRIVATE' && command.providerCapacity !== 'BUSINESS')
+    || (Object.hasOwn(command, 'providerCapacityRevision') && (!Object.hasOwn(command, 'providerCapacity') || typeof command.providerCapacityRevision !== 'number' || !Number.isSafeInteger(command.providerCapacityRevision) || command.providerCapacityRevision < 0))
+    || (Object.hasOwn(command,'executionScope') && ((command.executionScope!=='ON_SITE'&&command.executionScope!=='REMOTE') || !Object.hasOwn(command,'providerCapacityRevision')))
     || commandKeys.some(key => !Object.hasOwn(command, key)) || !requestKey(command.clientRequestId)
     || !uuid(command.potrebaId) || command.potrebaId.toLowerCase() !== needId.toLowerCase() || !positiveInteger(command.potrebaRevizija)
     || !uuid(command.radnikProfilId) || !positiveInteger(command.pokrivenaMesta) || !positiveInteger(command.cenaRsd)
@@ -42,6 +45,9 @@ export function parseApplicationCommand(raw: string, accountId: string, needId: 
     clientRequestId: command.clientRequestId, potrebaId: command.potrebaId, potrebaRevizija: command.potrebaRevizija,
     radnikProfilId: command.radnikProfilId, pokrivenaMesta: command.pokrivenaMesta, cenaRsd: command.cenaRsd,
     predlozeniPocetak: command.predlozeniPocetak, predlozeniKraj: command.predlozeniKraj, napomena: command.napomena,
+    ...(command.providerCapacity === 'PRIVATE' || command.providerCapacity === 'BUSINESS' ? { providerCapacity: command.providerCapacity } : {}),
+     ...(typeof command.providerCapacityRevision === 'number' ? { providerCapacityRevision: command.providerCapacityRevision } : {}),
+     ...(command.executionScope==='ON_SITE'||command.executionScope==='REMOTE' ? {executionScope:command.executionScope} : {}),
   }) };
 }
 function scope(accountId: string, needId: string) {
@@ -68,6 +74,9 @@ export const applicationCommandJournal = {
       if (old.state === 'PRESENT') {
         if (old.record.command.clientRequestId !== next.command.clientRequestId) throw new Error('APPLICATION_COMMAND_UNRESOLVED');
         if (commandKeys.some(key => old.record.command[key] !== next.command[key])
+          || old.record.command.providerCapacity !== next.command.providerCapacity
+          || old.record.command.providerCapacityRevision !== next.command.providerCapacityRevision
+          || old.record.command.executionScope !== next.command.executionScope
           || old.record.applicationPriceBasis !== next.applicationPriceBasis) throw new Error('APPLICATION_COMMAND_PAYLOAD_CHANGED');
       }
       await AsyncStorage.setItem(storageKey(next.accountId, next.needId), JSON.stringify(next));

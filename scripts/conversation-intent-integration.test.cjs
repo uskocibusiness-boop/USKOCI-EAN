@@ -649,6 +649,20 @@ for (const recovery of [false, true]) test('Worker actual Edge: ADD keeps an unr
   assertOnePaidAttempt(result);
 });
 
+test('Worker actual Edge: unchanged owned services need no repeated provider taxonomy decision', async () => {
+  const text = 'Promenite ime u Ana.';
+  const saved = [binding('Lektura', 'REMOTE', id(21), { required: false }), binding('Lektura', 'ON_SITE', id(21))];
+  const result = await handlerHarness('WORKER', text, providerWorker('CONTINUE', text, {
+    patch: { availability: null, displayName: 'Ana' }, serviceModeChangesJson: '[]', taxonomyDecisions: [],
+  }), { singlePass: true, skills: ['Lektura'], serviceModeContext: modeContext(saved), catalog: mutationCatalog }).run();
+  const request = result.calls.find(call => call.name.endsWith(':streamGenerateContent')).args;
+  assert.match(JSON.stringify(request.systemInstruction), /Omit unchanged owned saved\/draft identities; server revalidates and carries them/);
+  assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify(result.logs));
+  assert.deepEqual(result.writes[0].args.p_output.patch, { displayName: 'Ana' });
+  assert.deepEqual(planBindings(result), saved);
+  assertOnePaidAttempt(result);
+});
+
 test('Worker actual Edge: REMOVE does not restore the removed service or an intentionally removed half of BOTH', async () => {
   const text = 'Više ne kosim travu, lekturu nastavljam.', remaining = binding('Lektura', 'REMOTE', id(21), { required: false });
   const saved = [remaining, binding('Lektura', 'ON_SITE', id(21)), binding('Košenje trave', 'ON_SITE', id(22))];
@@ -756,8 +770,10 @@ test('Worker actual Edge: paused now toggle is rejected without changing weekly 
   assert.equal(result.writes[0].args.p_output.safety, 'ALLOW');
   assert.equal(result.calls.filter(call => /streamGenerateContent/.test(call.name)).length, 1);
   const request = result.calls.find(call => /streamGenerateContent/.test(call.name)).args;
-  assert.ok(request.generationConfig.responseSchema.properties.availabilityChange.required.includes('scope'));
-  assert.ok(!request.generationConfig.responseSchema.properties.availabilityChange.properties.scope.enum.includes('NOW'));
+  const schema = request.generationConfig.responseSchema;
+  assert.equal(Object.hasOwn(schema.properties, 'availabilityChange'), false, 'fresh schema must not solicit retired availability');
+  assert.equal(schema.required.includes('availabilityChange'), false);
+  assert.equal(Object.hasOwn(schema.properties.patch.properties, 'availability'), false);
 });
 
 test('Worker actual Edge: historical availability evidence cannot authorize a new calendar change', async () => {
@@ -908,9 +924,11 @@ test('production intake uses its own exact-project admission before one paid pro
 });
 
 test('Worker actual Edge: finish-only keeps the exact owned mode and cannot invent a new mode', async () => {
-  const text='To je to.',service='Lektura',retained=binding(service,'REMOTE',id(21),{required:false});
-  const output=providerWorker('CONTINUE',text,{
+  const text='Mislim da smo sve završili.',service='Lektura',retained=binding(service,'REMOTE',id(21),{required:false});
+  const output=providerWorker('WORKER_FINISH',text,{
     assistantMessage:'U redu, sada radite samo na lokaciji.',
+    patch:{availability:null,bio:'Izmišljena izmena',displayName:'Izmišljeno ime'},
+    serviceChanges:[{action:'ADD',service:'Košenje trave',replacement:'',evidence:text}],
     serviceModeChangesJson:JSON.stringify([{service,modes:['ON_SITE'],evidence:text}]),
     taxonomyDecisions:[reuseDecision(service,'ON_SITE',id(21))],
   });
@@ -924,8 +942,8 @@ test('Worker actual Edge: finish-only keeps the exact owned mode and cannot inve
 });
 
 test('Worker actual Edge: finish-only can recover an earlier explicit unresolved mode without inventing one', async () => {
-  const text='Хвала, то је то.',service='Lektura',prior='Nudim lekturu tekstova isključivo preko interneta, bez lične predaje.';
-  const output=providerWorker('CONTINUE',text,{
+  const text='Немам више ништа да додам.',service='Lektura',prior='Nudim lekturu tekstova isključivo preko interneta, bez lične predaje.';
+  const output=providerWorker('WORKER_FINISH',text,{
     serviceModeChangesJson:JSON.stringify([{service,modes:['REMOTE'],evidence:prior,handoff:{required:false}}]),
     taxonomyDecisions:[reuseDecision(service,'REMOTE',id(21))],
   });
@@ -983,8 +1001,8 @@ for(const text of ['Promeni na 1.500.','Промени на 1.500.']) test('NEED
 });
 
 test('Worker actual Edge: finish-only preserves one genuine missing work-area question', async () => {
-  const text='To je to.',service='Košenje trave',question='U kom gradu i području želite da radite?';
-  const output=providerWorker('CONTINUE',text,{safety:'CLARIFY',assistantMessage:question,
+  const text='Hajde da pogledamo kako profil izgleda.',service='Košenje trave',question='U kom gradu i području želite da radite?';
+  const output=providerWorker('WORKER_FINISH',text,{safety:'CLARIFY',assistantMessage:question,
     serviceModeChangesJson:'[]',taxonomyDecisions:[],
   });
   const result=await handlerHarness('WORKER',text,output,{singlePass:true,skills:[service],
@@ -999,7 +1017,7 @@ test('Worker actual Edge: finish-only preserves one genuine missing work-area qu
 test('Worker actual Edge: finishing never confirms Save or bypasses REVIEW', async () => {
   for(const safety of ['ALLOW','REVIEW']) {
     const text='Сачувај профил.',service='Lektura';
-    const output=providerWorker('CONTINUE',text,{safety,assistantMessage:'Profil je sačuvan i aktiviran.',
+    const output=providerWorker('WORKER_FINISH',text,{safety,assistantMessage:'Profil je sačuvan i aktiviran.',
       serviceModeChangesJson:'[]',taxonomyDecisions:[],
     });
     const result=await handlerHarness('WORKER',text,output,{singlePass:true,skills:[service],

@@ -17,6 +17,7 @@ import type { WorkerAvailabilityView } from '../../hooks/useWorkerAvailability';
 import type { WorkerExecutionModeView } from '../../hooks/useWorkerExecutionModes';
 import type { WorkerAiPart } from './workerProfileFacts';
 import { serviceHandoffText } from '../../contracts/serviceHandoff';
+import { workerProviderCapacityLabel } from '../../contracts/workerProviderCapacityReview';
 import type { WorkerSavedService, WorkerSavedServiceStatus } from '../../contracts/workerSavedServices';
 
 /** The places the saved profile opens: the area and the week of a worker. */
@@ -123,12 +124,14 @@ function SkillsRow({ skills, services, loading }: { skills: readonly string[]; s
             const detail = services?.find(service => service.service === skill);
             const modes = detail?.modes ?? [];
             const remoteOnly = modes.length > 0 && modes.every(mode => mode.mode === 'REMOTE');
-            const waiting = detail && (!modes.length || modes.some(mode => mode.status !== 'CONFIRMED'));
+            const capacity=workerProviderCapacityLabel(detail?.providerCapacity?.capacity);
+            const waiting = detail && (!modes.length || modes.some(mode => mode.status !== 'CONFIRMED') || detail.providerCapacity?.capacity==='UNKNOWN');
             return <View key={`${index}:${skill}`} style={[s.pill, waiting && s.pillWaiting]}
-              accessible accessibilityLabel={`${skill}${remoteOnly ? ', na daljinu' : ''}${waiting ? `, ${detail?.status === 'PENDING' ? 'čeka potvrdu' : 'nije potvrđeno'}` : ''}`}>
+              accessible accessibilityLabel={`${skill}${remoteOnly ? ', na daljinu' : ''}${capacity ? `, ${capacity}` : ''}${waiting ? `, ${detail?.status === 'PENDING' ? 'čeka potvrdu' : 'nije potvrđeno'}` : ''}`}>
               {remoteOnly ? <FactArt kind="remote" size={18} /> : null}
               <T variant="note" style={s.pillText}>{skill}</T>
-              {waiting ? <T testID="worker-saved-service-status" variant="meta" tone="muted">{detail?.status === 'PENDING' ? 'čeka potvrdu' : 'nije potvrđeno'}</T> : null}
+              {capacity?<T testID="worker-saved-service-capacity" variant="meta" tone="muted">{capacity}</T>:null}
+              {waiting && (!modes.length||modes.some(mode=>mode.status!=='CONFIRMED')) ? <T testID="worker-saved-service-status" variant="meta" tone="muted">{detail?.status === 'PENDING' ? 'čeka potvrdu' : 'nije potvrđeno'}</T> : null}
               {modes.find(mode => mode.handoff) ? <T testID="worker-saved-service-handoff" variant="meta" tone="muted">
                 {serviceHandoffText(modes.find(mode => mode.handoff)!.handoff!)}</T> : null}
             </View>;

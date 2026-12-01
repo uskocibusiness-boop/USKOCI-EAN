@@ -7,10 +7,9 @@ test('compact tree hierarchy formatting and smart bypass synthesis', async () =>
     indexFullCatalog,
     buildFullTreeTaxonomyProposals,
     buildWorkerFullTreeTaxonomyProposals,
-    normalizedClassificationIdentity,
     taskTaxonomyMode,
   } = await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
-  const { singlePassTaxonomyInstruction, singlePassCapturePlan } = await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
+  const { singlePassTaxonomyInstruction, singlePassCapturePlan, needCatalogIdentity } = await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
 
   const sampleNodes = [
     { categoryId: 'root-craft', parentId: null, label: 'Zanatske usluge', isLeaf: false, modes: ['ON_SITE'], aliases: [] },
@@ -35,19 +34,17 @@ test('compact tree hierarchy formatting and smart bypass synthesis', async () =>
   assert.ok(instruction.includes('[cat-lawn LEAF ON_SITE] Košenje trave'));
 
   // 3. Verify synthesis of effectiveDecisions when tree is bypassed on follow-up turn
-  const effCategory = 'kosenje trave';
+  const effCategory = 'kosenje dvorista';
   const effGeo = { mode: 'STATIONARY' };
   const effMode = taskTaxonomyMode(effGeo);
   assert.equal(effMode, 'ON_SITE');
 
-  const normCat = normalizedClassificationIdentity(effCategory.trim());
-  const catCandidates = catalog.byNormalizedKey.get(normCat) ?? [];
-  const stripDiacritics = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-  const effStripped = stripDiacritics(effCategory);
-  const matchingLeaf = catCandidates.find((c) => c.isLeaf && c.modes.includes(effMode))
-    ?? catCandidates.find((c) => c.isLeaf)
-    ?? catalog.categories.find((c) => c.isLeaf && normalizedClassificationIdentity(c.label) === normCat)
-    ?? catalog.categories.find((c) => c.isLeaf && (stripDiacritics(c.label) === effStripped || (Array.isArray(c.aliases) && c.aliases.some((a) => stripDiacritics(a) === effStripped))));
+  const { leaf: matchingLeaf, ambiguous } = needCatalogIdentity(catalog, effCategory);
+  assert.equal(ambiguous, false);
+  assert.equal(needCatalogIdentity(catalog, 'kosenje trave').leaf, null, 'unregistered lossy spelling is not an exact alias');
+  const collision = indexFullCatalog(42, 'sha-test-catalog', [...sampleNodes,
+    { categoryId: 'cat-other', parentId: null, label: 'Druga usluga', isLeaf: true, modes: ['REMOTE'], aliases: [effCategory] }], true);
+  assert.deepEqual(needCatalogIdentity(collision, effCategory), { leaf: null, ambiguous: true });
 
   assert.ok(matchingLeaf, 'Matching leaf must be found');
   assert.equal(matchingLeaf.categoryId, 'cat-lawn');
@@ -154,4 +151,221 @@ test('specific language lessons keep distinct service identities through need an
   });
   assert.deepEqual(worker.proposals.map(p => p.categoryId), [english, french]);
   assert.ok(worker.proposals.every(p => p.categoryId !== family));
+});
+
+function fullCatalogFixture(version, label = 'Krečenje', alias = 'Moleraj') {
+  return { ok: true, data: { catalogVersion: version, catalogFingerprint: 'a'.repeat(32), count: 2,
+    categories: [
+      { categoryId: 'root', parentId: null, label: 'Zanat', isLeaf: false, modes: ['ON_SITE'], aliases: [] },
+      { categoryId: 'leaf', parentId: 'root', label, isLeaf: true, modes: ['ON_SITE'], aliases: [alias] },
+    ] } };
+}
+
+test('full catalog RAM snapshot is immutable, reused and shares a single cold read', async () => {
+  const { loadFullCatalogTree, invalidateCatalogCache, formatFullCatalogHierarchy } =
+    await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
+  invalidateCatalogCache();
+  let reads = 0;
+  const rpc = async name => { assert.equal(name, 'rpc_taxonomy_fetch_snapshot_v1'); reads++; return fullCatalogFixture(1); };
+  try {
+    const [a, b] = await Promise.all([loadFullCatalogTree(rpc), loadFullCatalogTree(rpc)]);
+    assert.equal(a, b);
+    assert.equal(reads, 1);
+    assert.equal(await loadFullCatalogTree(rpc), a);
+    assert.equal(reads, 1);
+    assert.ok(Object.isFrozen(a.categories));
+    assert.ok(Object.isFrozen(a.categories[1]));
+    assert.ok(Object.isFrozen(a.categories[1].aliases));
+    assert.equal(formatFullCatalogHierarchy(a), formatFullCatalogHierarchy({ verifiedComplete: true, categories: a.categories }));
+    assert.throws(() => a.categories[1].aliases.push('invalid'), TypeError);
+  } finally { invalidateCatalogCache(); }
+});
+
+test('invalidated in-flight catalog cannot overwrite the newer snapshot or clear its pending load', async () => {
+  const { loadFullCatalogTree, invalidateCatalogCache, formatFullCatalogHierarchy } =
+    await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
+  invalidateCatalogCache();
+  let releaseOld, releaseNew, newReads = 0;
+  const oldRpc = () => new Promise(resolve => { releaseOld = resolve; });
+  const newRpc = () => { newReads++; return new Promise(resolve => { releaseNew = resolve; }); };
+  try {
+    const old = loadFullCatalogTree(oldRpc);
+    invalidateCatalogCache();
+    const newer = loadFullCatalogTree(newRpc);
+    releaseOld(fullCatalogFixture(1));
+    await new Promise(resolve => setImmediate(resolve));
+    const third = loadFullCatalogTree(newRpc);
+    assert.equal(newReads, 1);
+    releaseNew(fullCatalogFixture(2, 'Krečenje zidova', 'Molerisanje'));
+    const [a, b, c] = await Promise.all([old, newer, third]);
+    assert.equal(a, b); assert.equal(b, c);
+    assert.equal(c.catalogVersion, 2);
+    assert.match(formatFullCatalogHierarchy(c), /Molerisanje/);
+    assert.equal(await loadFullCatalogTree(newRpc), c);
+    assert.equal(newReads, 1);
+  } finally { invalidateCatalogCache(); }
+});
+
+test('one cancelled catalog reader does not poison a second live reader', async () => {
+  const { loadFullCatalogTree, invalidateCatalogCache } =
+    await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
+  invalidateCatalogCache();
+  let release, reads = 0;
+  const cancelled = new AbortController(), live = new AbortController();
+  try {
+    const first = loadFullCatalogTree(() => new Promise(resolve => { release = resolve; }), cancelled.signal);
+    const firstRejected = assert.rejects(first, /FULL_CATALOG_ABORTED/);
+    const second = loadFullCatalogTree(async () => { reads++; return fullCatalogFixture(3); }, live.signal);
+    cancelled.abort();
+    release(fullCatalogFixture(2));
+    await firstRejected;
+    assert.equal((await second).catalogVersion, 3);
+    assert.equal(reads, 1);
+  } finally { invalidateCatalogCache(); }
+});
+
+const conditionalCatalogOptions = { conditionalSnapshot: true };
+function conditionalCatalogFixture(contentStamp, snapshot = null) {
+  return { schemaVersion: 'TAXONOMY_CATALOG_CONDITIONAL_SNAPSHOT_V1',
+    contentStamp, notModified: snapshot === null, snapshot };
+}
+
+test('conditional catalog fetch sends full tree only when content changes, including label-only edits', async () => {
+  const { loadFullCatalogTree, invalidateCatalogCache, formatFullCatalogHierarchy } =
+    await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
+  invalidateCatalogCache();
+  const requests = [];
+  let fullTransfers = 0, stamp = 'a'.repeat(64), snapshot = fullCatalogFixture(1).data;
+  const rpc = async (name, args) => {
+    assert.equal(name, 'rpc_taxonomy_fetch_snapshot_if_changed_v1');
+    requests.push(args.p_known_content_stamp);
+    if (args.p_known_content_stamp === stamp) return conditionalCatalogFixture(stamp);
+    fullTransfers++;
+    return conditionalCatalogFixture(stamp, snapshot);
+  };
+  try {
+    const [a, b] = await Promise.all([loadFullCatalogTree(rpc, undefined, conditionalCatalogOptions),
+      loadFullCatalogTree(rpc, undefined, conditionalCatalogOptions)]);
+    assert.equal(a, b); assert.equal(fullTransfers, 1);
+    assert.deepEqual(requests, [null]);
+    assert.equal(await loadFullCatalogTree(rpc, undefined, conditionalCatalogOptions), a);
+    assert.equal(fullTransfers, 1); assert.deepEqual(requests, [null, stamp]);
+    stamp = 'b'.repeat(64);
+    snapshot = fullCatalogFixture(1, 'Krečenje zidova', 'Molerisanje').data;
+    const changed = await loadFullCatalogTree(rpc, undefined, conditionalCatalogOptions);
+    assert.notEqual(changed, a);
+    assert.equal(changed.catalogVersion, a.catalogVersion);
+    assert.equal(changed.catalogFingerprint, a.catalogFingerprint);
+    assert.equal(fullTransfers, 2);
+    assert.match(formatFullCatalogHierarchy(changed), /Molerisanje/);
+  } finally { invalidateCatalogCache(); }
+});
+
+test('invalid conditional reply never authorizes old RAM contents; uses fresh verified fallback', async () => {
+  const { loadFullCatalogTree, invalidateCatalogCache } =
+    await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
+  invalidateCatalogCache();
+  try {
+    const old = await loadFullCatalogTree(async () => conditionalCatalogFixture('a'.repeat(64), fullCatalogFixture(1).data),
+      undefined, conditionalCatalogOptions);
+    const calls = [];
+    const rpc = async name => {
+      calls.push(name);
+      return name === 'rpc_taxonomy_fetch_snapshot_if_changed_v1'
+        ? conditionalCatalogFixture('b'.repeat(64)) : fullCatalogFixture(2);
+    };
+    const fresh = await loadFullCatalogTree(rpc, undefined, conditionalCatalogOptions);
+    assert.notEqual(fresh, old); assert.equal(fresh.catalogVersion, 2);
+    assert.deepEqual(calls, ['rpc_taxonomy_fetch_snapshot_if_changed_v1', 'rpc_taxonomy_fetch_snapshot_v1']);
+  } finally { invalidateCatalogCache(); }
+});
+
+test('conditional refresh is opt-in in both handlers; legacy requests retain existing warm-cache path', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  for (const handler of ['uskoci-ai-interview','uskoci-worker-interview']) {
+    const source = fs.readFileSync(path.join(__dirname,'../supabase/functions',handler,'index.ts'),'utf8');
+    assert.match(source, /conditionalSnapshot: Deno\.env\.get\('USKOCI_AI_CATALOG_CONDITIONAL_SNAPSHOT'\) === 'true'/);
+  }
+});
+
+test('conditional SQL candidate detects content changes without modifying the admission identity', async () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const { PGlite } = require('@electric-sql/pglite');
+  const candidate = fs.readFileSync(path.join(__dirname,'sql/ai_catalog_conditional_snapshot_20261201.candidate.sql'),'utf8');
+  assert.match(candidate, /AI_CATALOG_CONDITIONAL_SNAPSHOT_SOURCE_ONLY/);
+  const apply = candidate.slice(candidate.indexOf('BEGIN;\nCREATE OR REPLACE FUNCTION'));
+  assert.ok(apply.startsWith('BEGIN;'));
+  const db = new PGlite();
+  try {
+    await db.exec(`
+      CREATE SCHEMA private; CREATE SCHEMA auth;
+      CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
+      CREATE TABLE private.work_taxonomy_control(singleton boolean PRIMARY KEY,catalog_version bigint);
+      CREATE TABLE private.work_taxonomy_categories(id uuid PRIMARY KEY,canonical_key text,label text,parent_id uuid,state text,catalog_version bigint);
+      CREATE TABLE private.work_taxonomy_category_modes(category_id uuid,execution_scope text);
+      CREATE TABLE private.work_taxonomy_aliases(category_id uuid,locale text,normalized_key text,label text);
+      CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $jwt$
+        SELECT coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb
+      $jwt$;
+      INSERT INTO private.work_taxonomy_control VALUES (true,17);
+      INSERT INTO private.work_taxonomy_categories VALUES ('00000000-0000-4000-8000-000000000001','krecenje','Krečenje',NULL,'ESTABLISHED',17);
+      INSERT INTO private.work_taxonomy_category_modes VALUES ('00000000-0000-4000-8000-000000000001','ON_SITE');
+      INSERT INTO private.work_taxonomy_aliases VALUES ('00000000-0000-4000-8000-000000000001','sr','moleraj','Moleraj');
+      CREATE FUNCTION public.rpc_taxonomy_fetch_snapshot_v1(p_generation integer DEFAULT 1) RETURNS jsonb LANGUAGE sql STABLE AS $snap$
+        SELECT jsonb_build_object('catalogVersion',catalog_version,'catalogFingerprint',repeat('a',32),
+          'count',1,'categories',jsonb_build_array(jsonb_build_object('label',(SELECT label FROM private.work_taxonomy_categories LIMIT 1))))
+        FROM private.work_taxonomy_control WHERE singleton
+      $snap$;
+    `);
+    await db.exec(apply);
+    await db.query("select set_config('request.jwt.claims',$1,false)",[JSON.stringify({role:'service_role'})]);
+    const read = async known => (await db.query('select public.rpc_taxonomy_fetch_snapshot_if_changed_v1($1) as result',[known])).rows[0].result;
+    const cold = await read(null);
+    assert.match(cold.contentStamp,/^[0-9a-f]{64}$/); assert.equal(cold.notModified,false);
+    const same = await read(cold.contentStamp);
+    assert.deepEqual(same,{schemaVersion:'TAXONOMY_CATALOG_CONDITIONAL_SNAPSHOT_V1',contentStamp:cold.contentStamp,notModified:true,snapshot:null});
+    await db.exec("update private.work_taxonomy_categories set label='Krečenje zidova'");
+    const label = await read(cold.contentStamp);
+    assert.notEqual(label.contentStamp,cold.contentStamp);
+    assert.equal(label.snapshot.catalogVersion,cold.snapshot.catalogVersion);
+    assert.equal(label.snapshot.catalogFingerprint,cold.snapshot.catalogFingerprint);
+    await db.exec("update private.work_taxonomy_aliases set label='MOLERAJ'");
+    const alias = await read(label.contentStamp);
+    assert.notEqual(alias.contentStamp,label.contentStamp);
+    await db.exec("insert into private.work_taxonomy_category_modes values ('00000000-0000-4000-8000-000000000001','REMOTE')");
+    const mode = await read(alias.contentStamp);
+    assert.notEqual(mode.contentStamp,alias.contentStamp);
+    await db.exec("update private.work_taxonomy_control set catalog_version=18");
+    const version = await read(mode.contentStamp);
+    assert.equal(version.snapshot.catalogVersion,18);
+    assert.notEqual(version.contentStamp,mode.contentStamp);
+    await assert.rejects(read('bad'),/TAXONOMY_CONDITIONAL_SNAPSHOT_INVALID/);
+    // The unchanged path must not even invoke the full snapshot function.
+    await db.exec(`CREATE OR REPLACE FUNCTION public.rpc_taxonomy_fetch_snapshot_v1(p_generation integer DEFAULT 1)
+      RETURNS jsonb LANGUAGE plpgsql STABLE AS $snap$ BEGIN RAISE EXCEPTION 'FULL_SNAPSHOT_CALLED'; END; $snap$;`);
+    assert.equal((await read(version.contentStamp)).notModified,true);
+    await assert.rejects(read(null),/FULL_SNAPSHOT_CALLED/);
+    const grants = (await db.query("select has_function_privilege('service_role','public.rpc_taxonomy_fetch_snapshot_if_changed_v1(text)','execute') as service, has_function_privilege('anon','public.rpc_taxonomy_fetch_snapshot_if_changed_v1(text)','execute') as anon, has_function_privilege('authenticated','public.rpc_taxonomy_fetch_snapshot_if_changed_v1(text)','execute') as authenticated")).rows[0];
+    assert.deepEqual(grants,{service:true,anon:false,authenticated:false});
+    await db.query("select set_config('request.jwt.claims',$1,false)",[JSON.stringify({role:'authenticated'})]);
+    await assert.rejects(read(version.contentStamp),/TAXONOMY_CONDITIONAL_SNAPSHOT_DENIED/);
+  } finally { await db.close(); }
+});
+
+test('NEED exact identity reuse distinguishes ordinary facts from actual scope changes', async () => {
+  const { needClassificationReminder } = await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
+  const { indexFullCatalog } = await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
+  const node = { categoryId:'00000000-0000-4000-8000-000000000001', label:'Krečenje', parentId:null,
+    isLeaf:true, aliases:[], modes:['ON_SITE','REMOTE'] };
+  const catalog = indexFullCatalog(1,'a'.repeat(32),[node],true);
+  for (const mode of ['ON_SITE','REMOTE','BOTH']) {
+    const prompt = needClassificationReminder('Krečenje',mode,catalog);
+    assert.match(prompt,/taxonomyDecisions=\[\]/);
+    assert.match(prompt,/Sama promena cene, termina, mesta ili broja ljudi nije nova klasifikacija/);
+    assert.match(prompt,/stvarnu promenu posla, obima, načina ili predaje/);
+    assert.doesNotMatch(needClassificationReminder('Krečenje',mode,catalog,false),/taxonomyDecisions=\[\]/);
+  }
+  assert.equal(needClassificationReminder('Krečenje','UNKNOWN',catalog),'');
+  const ambiguous = indexFullCatalog(1,'a'.repeat(32),[node,{...node,categoryId:'00000000-0000-4000-8000-000000000002'}],true);
+  assert.doesNotMatch(needClassificationReminder('Krečenje','ON_SITE',ambiguous),/taxonomyDecisions=\[\]/);
 });

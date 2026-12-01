@@ -128,12 +128,14 @@ test('Gemini SSE adapter emits incremental assistant deltas that equal the final
     ...(index === pieces.length - 1 ? { usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5, totalTokenCount: 15 } } : {}) }) + '\n\n').join('');
   const fetchMock = async () => new Response(events, { headers: { 'content-type': 'text/event-stream' } });
   const { streamGeminiTask } = sourceLoader({}, { fetch: fetchMock })('supabase/functions/_shared/geminiTaskStream.ts');
-  const deltas = [];
+  const deltas = []; let completionCount = 0, atCompletion = '';
   const raw = await streamGeminiTask({ url: 'https://generativelanguage.googleapis.com/x', key: 'k',
-    body: JSON.stringify({ contents: [], generationConfig: {} }), onText: delta => deltas.push(delta) });
+    body: JSON.stringify({ contents: [], generationConfig: {} }), onText: delta => deltas.push(delta),
+    onTextComplete: () => { completionCount++; atCompletion = deltas.join(''); } });
   assert.equal(raw, body);
   assert.ok(deltas.length > 5, 'text arrives incrementally, not once at the end');
   assert.equal(deltas.join(''), message);
+  assert.equal(completionCount, 1); assert.equal(atCompletion, message);
 });
 
 // ---- client decoder -------------------------------------------------------
@@ -192,6 +194,7 @@ function handlerHarness(domain, message, options = {}) {
   const env = { SUPABASE_URL: 'https://leqcwgzvjsxugfgzdmth.supabase.co', SUPABASE_ANON_KEY: 'public-fixture',
     SUPABASE_SERVICE_ROLE_KEY: 'server-fixture', GEMINI_API_KEY: 'provider-fixture', GEMINI_MODEL: 'gemini-3.8-flash',
     AI_PROVIDER: 'gemini', USKOCI_GEMINI_PAID_TEST_ENABLED: 'true', USKOCI_TAXONOMY_DUAL_GEMINI: String(options.singlePass === true),
+    USKOCI_GEMINI_SCHEMA_MODE: options.jsonOnly ? 'json-only-v1' : options.compactSchema ? 'compact-v1' : undefined,
     USKOCI_TAXONOMY_ROLLOUT_SCOPE: 'DEV', USKOCI_TAXONOMY_ALLOWED_PROJECT_REF: 'leqcwgzvjsxugfgzdmth' };
   const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
   const processing = domain === 'NEED' ? needTurn({ state: 'PROCESSING', receipt: null })
@@ -432,7 +435,7 @@ test('NEED actual Edge: a per-person payment after a budget question is a price,
   }
 });
 
-test('NEED actual Edge: an unclassified but clear service gets one concrete question, never the dead-end state', async () => {
+test('NEED actual Edge: an unclassified but clear service receives technical status, never a repeated question', async () => {
   const definitions = sourceLoader({})('src/contracts/needFactsV2.ts').NEED_FACT_V2_DEFINITIONS;
   const activeFacts = [['need.title', 'Statiranje'], ['need.category', SERVICE], ['need.description', 'Statiranje na snimanju spota'],
     ['need.people_needed', 20], ['need.task_country_code', 'RS'],
@@ -449,11 +452,12 @@ test('NEED actual Edge: an unclassified but clear service gets one concrete ques
     assert.equal(events.at(-1).kind, 'final');
     const message = persisted(h.calls)[0].args.p_assistant_message;
     assert.notEqual(message, 'Hvala, sve sam zapisao 🙂 Pregled još nije spreman, ali ne morate ništa da ponavljate.');
-    assert.ok(message.includes(SERVICE) && message.includes('?'), message);
+    assert.equal(message, 'Povezivanje usluge zahteva dodatnu proveru. Ne morate ponavljati opis posla.');
+    assert.equal(persisted(h.calls)[0].name, 'rpc_ai_complete_need_turn_v2_service');
   } finally { h.restore(); }
 });
 
-test('a pause after the last word releases it (owner, 23.11.2026); a closed gate or a digit tail stays held', () => {
+test('a completed assistant string releases its safe last word; a closed gate or a digit tail stays held', () => {
   const plain = helper.createProvisionalTextGate();
   assert.equal(plain.push('Da li to treba da donese majstor?'), 'Da li to treba da donese ');
   assert.equal(plain.flush(), 'majstor?');
@@ -465,7 +469,9 @@ test('a pause after the last word releases it (owner, 23.11.2026); a closed gate
   price.push('Budžet je 5000 dinara ukupno');
   assert.equal(price.closed(), true); assert.equal(price.flush(), '', 'money never leaks through the pause');
   const src = fs.readFileSync(path.join(__dirname, '..', 'supabase/functions/uskoci-ai-interview/index.ts'), 'utf8');
-  assert.ok(src.includes('const tail = provisional.flush();') && src.includes('if (tailTimer !== undefined) clearTimeout(tailTimer);'));
+  const worker = fs.readFileSync(path.join(__dirname, '..', 'supabase/functions/uskoci-worker-interview/index.ts'), 'utf8');
+  assert.ok(src.includes('execute(relay.onText, abort.signal, relay.onTextComplete)') && !src.includes('tailTimer'));
+  assert.ok(worker.includes('onTextComplete:relay.onTextComplete'));
 });
 
 
@@ -487,4 +493,297 @@ test('owner 27.11.2026: numbers the person said flow; a new number, an amount in
   const legacy = helper.createProvisionalTextGate();
   legacy.push('Važi, za 5.000 dinara ukupno. ');
   assert.equal(legacy.closed(), true, 'without what was said the old rule holds');
+});
+
+test('known user evidence is stable across every provider chunk size', () => {
+  const said = 'Termin 12. decembra u 9 sati, 3.000 RSD, dve osobe.';
+  for (const message of ['Razumem. Cena je 3000 RSD, a termin 12. decembra u 9 sati. Da li Vam odgovara?',
+    'Cena je 4000 RSD za posao.', 'Zadatak je objavljen.', 'Imate li još nešto da dodate?']) {
+    for (const size of [1, 2, 3, 7, 19, message.length]) {
+      const gate = helper.createProvisionalTextGate(undefined, said);
+      let shown = '';
+      for (let i = 0; i < message.length; i += size) shown += gate.push(message.slice(i, i + size));
+      shown += gate.flush();
+      assert.ok(message.startsWith(shown));
+      if (!gate.closed()) assert.equal(helper.provisionalTextSensitiveGiven(message, said), false);
+      if (message.includes('4000') || message.includes('objavljen')) assert.equal(gate.closed(), true);
+    }
+  }
+});
+
+test('client stream text bound uses cumulative UTF-16 length across deltas', () => {
+  const { d, texts } = decoder();
+  d.accept(ev(1, 'accepted'));
+  d.accept(ev(2, 'text_delta', { text: 'a'.repeat(1498), provisional: true }));
+  d.accept(ev(3, 'text_delta', { text: '🙂', provisional: true }));
+  assert.equal(texts.join('').length, 1500);
+  assert.throws(() => d.accept(ev(4, 'text_delta', { text: 'a', provisional: true })), /AI_STREAM_INVALID/);
+});
+
+test('known numeric facts stream across arbitrary provider splits, without revealing unfinished or unknown numbers', () => {
+  const said = 'Plaćam 3000 dinara, 12. decembra u 9 sati, u Takovskoj 25.';
+  for (const number of ['3000', '3.000', '3 000', '3,000', '12', '25', '9']) {
+    const message = 'Razumem. ' + number + ' je podatak koji ste naveli. Da li Vam odgovara?';
+    for (let size = 1; size <= message.length; size++) {
+      const gate = helper.createProvisionalTextGate(undefined, said);
+      let shown = '';
+      for (let i = 0; i < message.length; i += size) shown += gate.push(message.slice(i, i + size));
+      shown += gate.flush();
+      assert.equal(gate.closed(), false, number + ' / ' + size);
+      assert.equal(shown, message);
+    }
+  }
+  for (const number of ['4', '30', '3001', '3.001', '3 001', '123', '250', '30000', '9999', '3 0 0 0']) {
+    const message = 'Cena je ' + number + ' dinara za ceo posao. Da li Vam odgovara?';
+    for (let size = 1; size <= message.length; size++) {
+      const gate = helper.createProvisionalTextGate(undefined, said);
+      let shown = '';
+      for (let i = 0; i < message.length; i += size) {
+        shown += gate.push(message.slice(i, i + size)) + gate.flush();
+        assert.doesNotMatch(shown, /\p{N}/u);
+      }
+      assert.equal(gate.closed(), true);
+    }
+  }
+});
+
+test('both interview relays release only on actual message close, never on a pause, and never after disconnect', () => {
+  const out=[], recorded=[]; let current=true;
+  const relay=helper.createProvisionalTextRelay({enabled:true,said:'',current:()=>current,recordFirstText:t=>recorded.push(t),emit:t=>out.push(t)});
+  relay.onText('Kada Vam odgovara?');
+  assert.equal(out.join(''),'Kada Vam ');
+  relay.onTextComplete(); relay.onTextComplete();
+  assert.equal(out.join(''),'Kada Vam odgovara?');
+  assert.deepEqual(recorded,['Kada Vam odgovara?']);
+  const partial=[], unsafe=helper.createProvisionalTextRelay({enabled:true,said:'',current:()=>true,recordFirstText:()=>{},emit:t=>partial.push(t)});
+  unsafe.onText('Zadatak je objav'); unsafe.onText('ljen.');
+  unsafe.onTextComplete();
+  assert.doesNotMatch(partial.join(''),/objav/);
+  const disconnected=helper.createProvisionalTextRelay({enabled:true,said:'',current:()=>current,recordFirstText:()=>{},emit:()=>assert.fail('disconnected delivery')});
+  current=false; disconnected.onText('Bez isporuke.'); disconnected.onTextComplete();
+});
+test('provisional evidence only includes actual user text visible in the provider history window',()=>{
+  const history=[{role:'USER',body:'9999'},...Array.from({length:28},()=>({role:'USER',body:'Dobro'})),{role:'ASSISTANT',body:'5000 RSD'},{role:'SYSTEM',body:'8000 RSD'},{role:'USER',body:'x'.repeat(4000)+'7777'}];
+  const said=helper.provisionalUserEvidence(history,'Mogu u 12 sati.');
+  assert.doesNotMatch(said,/9999|5000|8000|7777/);
+  assert.match(said,/12 sati/);
+});
+
+function mobileStreamFixture(fetch, clock = {}) {
+  const { requestAiTurnStream } = sourceLoader({ 'expo/fetch': { fetch },
+    'src/store/sesija.ts': { sesijaSada: () => null },
+    'src/data/supabaseClient.ts': { supabaseKlijent: () => { throw Error('NO_SDK'); } },
+  }, clock)('src/data/aiNeedTurnStream.ts');
+  return (options = {}) => requestAiTurnStream({
+    url: 'https://fixture.supabase.co', anonKey: 'public', accessToken: 'fixture',
+    conversationId: CONVERSATION, clientRequestId: REQUEST, text: 'Treba mi pomoć.',
+    current: () => true, onText: () => {}, deadline: Date.now() + 60000, ...options,
+  });
+}
+function streamDeferred() {
+  let resolve;
+  const promise = new Promise(r => { resolve = r; });
+  return { promise, resolve };
+}
+test('mobile deadline ends a stalled native fetch and disposes late headers without a second request', async () => {
+  const pending = streamDeferred();
+  let timeout, requests = 0, cancelled = 0;
+  const request = mobileStreamFixture(() => { requests++; return pending.promise; },
+    { setTimeout: fn => { timeout = fn; return 1; }, clearTimeout: () => {} });
+  const result = request();
+  timeout();
+  assert.equal((await result).error.message, 'AI_TURN_SEND_UNCONFIRMED');
+  assert.equal(requests, 1);
+  pending.resolve({ body: { cancel: async () => { cancelled++; } } });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(cancelled, 1);
+});
+test('mobile deadline ends a stalled native reader even if cancel does not settle its read', async () => {
+  const pending = streamDeferred(), reading = streamDeferred();
+  let timeout, cancelled = 0, reads = 0;
+  const request = mobileStreamFixture(async () => ({
+    ok: true, redirected: false, headers: new Headers({ 'content-type': 'text/event-stream' }),
+    body: { getReader: () => ({ read: () => { reads++; reading.resolve(); return pending.promise; },
+      cancel: async () => { cancelled++; } }) },
+  }), { setTimeout: fn => { timeout = fn; return 1; }, clearTimeout: () => {} });
+  const result = request({ endpoint: 'uskoci-worker-interview' });
+  await reading.promise;
+  timeout();
+  assert.equal((await result).error.message, 'AI_TURN_SEND_UNCONFIRMED');
+  assert.equal(reads, 1);
+  assert.equal(cancelled, 1);
+  pending.resolve({ done: true });
+});
+test('mobile transport refuses already cancelled requests and releases bodies on HTTP failure', async () => {
+  let calls = 0, cancelled = 0;
+  const request = mobileStreamFixture(async () => {
+    calls++;
+    return { ok: false, redirected: false, status: 503, headers: new Headers(),
+      body: { cancel: async () => { cancelled++; } } };
+  });
+  const abort = new AbortController();
+  abort.abort();
+  assert.equal((await request({ signal: abort.signal })).error.message, 'AI_TURN_SEND_UNCONFIRMED');
+  assert.equal(calls, 0);
+  assert.equal((await request()).error.message, 'AI_SERVICE_UNAVAILABLE');
+  assert.equal(calls, 1);
+  assert.equal(cancelled, 1);
+});
+
+test('Gemini SSE accounting uses STOP or subsequent usage, not earlier cumulative counts', async () => {
+  const message = 'Kada Vam odgovara?';
+  const raw = JSON.stringify({ assistantMessage: message, safety: 'ALLOW', facts: [] });
+  const count = (n) => ({ promptTokenCount: 10, candidatesTokenCount: n, totalTokenCount: 10 + n });
+  const initial = { candidates: [{ content: { parts: [{ text: raw }] } }], usageMetadata: count(1) };
+  const stop = { candidates: [{ finishReason: 'STOP' }] };
+  const run = async (events, expected) => {
+    const payload = events.map(value => 'data: ' + JSON.stringify(value) + '\n\n').join('');
+    const { streamGeminiTask } = sourceLoader({}, { fetch: async () =>
+      new Response(payload, { headers: { 'content-type': 'text/event-stream' } })
+    })('supabase/functions/_shared/geminiTaskStream.ts');
+    const usage = [], details = [], deltas = [];
+    const result = await streamGeminiTask({ url: 'https://generativelanguage.googleapis.com/x', key: 'fixture',
+      body: JSON.stringify({ contents: [], generationConfig: {} }), onText: t => deltas.push(t),
+      onUsage: u => usage.push(u), onUsageDetails: d => details.push(d) });
+    assert.equal(result, raw);
+    assert.equal(deltas.join(''), message);
+    assert.equal(details.length, 1);
+    assert.equal(details[0].totalTokens, expected === null ? null : 10 + expected);
+    assert.deepEqual(usage, expected === null ? [] : [{ promptTokens: 10, outputTokens: expected, totalTokens: 10 + expected }]);
+  };
+  await run([initial, stop], null);
+  await run([initial, { ...stop, usageMetadata: count(4) }], 4);
+  await run([initial, stop, { usageMetadata: count(5) }], 5);
+  await run([initial, stop, { candidates: [], usageMetadata: count(6) }], 6);
+  await run([initial, { ...stop, usageMetadata: count(4) }, { usageMetadata: null }], null);
+});
+
+test('Gemini SSE metadata cannot complete a missing STOP or reopen a completed candidate', async () => {
+  const raw = JSON.stringify({ assistantMessage: 'Razumem.', safety: 'ALLOW', facts: [] });
+  const content = { candidates: [{ content: { parts: [{ text: raw }] } }] };
+  const stop = { candidates: [{ finishReason: 'STOP' }] };
+  const usageMetadata = { promptTokenCount: 10, candidatesTokenCount: 4, totalTokenCount: 14 };
+  for (const frames of [
+    [content, { candidates: [], usageMetadata }],
+    [content, { usageMetadata }],
+    [content, stop, content],
+    [content, stop, stop],
+    [content, stop, { candidates: [null] }],
+    [content, stop, { usageMetadata, promptFeedback: { blockReason: 'SAFETY' } }],
+  ]) {
+    const { streamGeminiTask } = sourceLoader({}, { fetch: async () => new Response(
+      frames.map(value => 'data: ' + JSON.stringify(value) + '\n\n').join(''),
+      { headers: { 'content-type': 'text/event-stream' } }) })('supabase/functions/_shared/geminiTaskStream.ts');
+    const usage = [];
+    await assert.rejects(streamGeminiTask({ url: 'https://generativelanguage.googleapis.com/x', key: 'fixture',
+      body: JSON.stringify({ contents: [], generationConfig: {} }), onText: () => {}, onUsage: u => usage.push(u) }),
+      /AI_STREAM_INVALID|AI_STREAM_INCOMPLETE|GEMINI_SAFETY_BLOCKED/);
+    assert.deepEqual(usage, []);
+  }
+});
+
+test('compact DEV wire schema retains required fields, semantic capability markers and full default; no mutation', () => {
+  const { experimentalGeminiResponseSchema, geminiRequestBody } = sourceLoader({})('supabase/functions/_shared/geminiTaskStream.ts');
+  const original = { type: 'OBJECT', required: ['assistantMessage','safety','facts','conversationIntent'], properties: {
+    assistantMessage:{type:'STRING'}, safety:{type:'STRING',enum:['ALLOW','BLOCK']},
+    facts:{type:'ARRAY',items:{type:'OBJECT',required:['key','valueJson'],properties:{
+      key:{type:'STRING',enum:['need.price_rsd','need.task_geography']}, valueJson:{type:'STRING',description:'mixed capability marker'}}}},
+    conversationIntent:{type:'OBJECT',properties:{kind:{type:'STRING',enum:['CONTINUE','WORKER_FINISH']}}}
+  }};
+  const before = JSON.stringify(original);
+  const dev = key => ({USKOCI_GEMINI_SCHEMA_MODE:'compact-v1',SUPABASE_URL:'https://leqcwgzvjsxugfgzdmth.supabase.co'})[key];
+  assert.equal(experimentalGeminiResponseSchema(original, () => undefined),original);
+  assert.equal(experimentalGeminiResponseSchema(original, key => key==='SUPABASE_URL'?'https://fvyqqudqvizjrxaflhex.supabase.co':dev(key)),original);
+  const compact=experimentalGeminiResponseSchema(original,dev);
+  assert.equal(JSON.stringify(original),before);
+  assert.deepEqual(compact.required,original.required);
+  assert.deepEqual(compact.properties.safety,original.properties.safety);
+  assert.deepEqual(compact.properties.conversationIntent,original.properties.conversationIntent);
+  assert.deepEqual(compact.properties.facts.items.properties.valueJson,original.properties.facts.items.properties.valueJson);
+  assert.equal(compact.properties.facts.items.properties.key.enum,undefined);
+  assert.match(compact.properties.facts.items.properties.key.description,/need.price_rsd/);
+  const wire = geminiRequestBody(JSON.stringify({generationConfig:{responseMimeType:'application/json',responseSchema:compact}}));
+  assert.equal(geminiRequestBody(wire),wire);
+  assert.equal(JSON.parse(wire).generationConfig.responseSchema.propertyOrdering[0],'assistantMessage');
+});
+
+for (const domain of ['NEED','WORKER']) test(domain+' compact schema: same actual handler completion with exactly one mocked provider dispatch', async () => {
+  let fullWrite,fullSchema;
+  for (const compactSchema of [false,true]) {
+    const h=handlerHarness(domain,'Razumem. Kako Vam mogu pomoći?',{compactSchema});
+    try {
+      const events=parseEvents(await (await h.start()).text()); await h.settle();
+      assert.equal(events.at(-1).kind,'final');
+      const paid=h.calls.filter(call=>call.name.endsWith(':streamGenerateContent'));
+      assert.equal(paid.length,1);
+      assert.equal(h.calls.filter(call=>call.name==='rpc_ai_test_record_usage_service').length,1);
+      const schema=paid[0].args.generationConfig.responseSchema;
+      const writes=persisted(h.calls); assert.equal(writes.length,1);
+      if (!compactSchema) {fullSchema=schema;fullWrite=writes[0];}
+      else {
+        assert.match(schema.description,/USKOCI_COMPACT_V1/);
+        assert.deepEqual(schema.required,fullSchema.required);
+        assert.deepEqual(schema.propertyOrdering,fullSchema.propertyOrdering);
+        assert.deepEqual(schema.properties.conversationIntent,fullSchema.properties.conversationIntent);
+        assert.deepEqual(schema.properties.safety,fullSchema.properties.safety);
+        const leaf=domain==='NEED'?schema.properties.facts.items.properties.key:schema.properties.serviceChanges.items.properties.action;
+        assert.equal(leaf.enum,undefined);assert.match(leaf.description,/Allowed values/);
+        assert.deepEqual(writes[0],fullWrite);
+      }
+    } finally {h.restore();}
+  }
+});
+
+test('JSON-only DEV projection removes provider schema but preserves immutable recipe, mime, user context and mode', () => {
+  const {experimentalGeminiResponseSchema,geminiRequestBody,geminiProviderWireBody}=sourceLoader({})('supabase/functions/_shared/geminiTaskStream.ts');
+  const project='https://leqcwgzvjsxugfgzdmth.supabase.co';
+  const prod='https://fvyqqudqvizjrxaflhex.supabase.co';
+  const env=k=>({USKOCI_GEMINI_SCHEMA_MODE:'json-only-v1',SUPABASE_URL:project})[k];
+  const schema={type:'OBJECT',required:['assistantMessage','facts'],properties:{assistantMessage:{type:'STRING'},facts:{type:'ARRAY',items:{type:'STRING',enum:['allowed']}}}};
+  const original=JSON.stringify(schema);
+  const contents=[{role:'user',parts:[{text:'Ćao'}]}];
+  const raw=JSON.stringify({cachedContent:'cachedContents/test',contents,generationConfig:{responseMimeType:'application/json',responseSchema:experimentalGeminiResponseSchema(schema,env)}});
+  const frozen=geminiRequestBody(raw);
+  assert.equal(JSON.stringify(schema),original);
+  assert.ok(JSON.parse(frozen).generationConfig.responseSchema);
+  assert.equal(geminiRequestBody(frozen),frozen);
+  assert.throws(()=>geminiProviderWireBody(frozen,prod),/AI_JSON_ONLY_NOT_ADMITTED/);
+  assert.equal(experimentalGeminiResponseSchema(schema,k=>k==='SUPABASE_URL'?prod:env(k)),schema);
+  const wire=geminiProviderWireBody(frozen,project);
+  assert.equal(wire.mode,'JSON_ONLY_V1');
+  assert.equal(geminiProviderWireBody(frozen,project).body,wire.body);
+  const sent=JSON.parse(wire.body);
+  assert.equal(sent.generationConfig.responseMimeType,'application/json');
+  assert.equal(Object.hasOwn(sent.generationConfig,'responseSchema'),false);
+  assert.equal(sent.cachedContent,'cachedContents/test');
+  assert.deepEqual(sent.contents.slice(2),contents);
+  assert.match(sent.contents[0].parts[0].text,/assistantMessage first/);
+  assert.match(sent.contents[0].parts[0].text,/"enum":\["allowed"\]/);
+  assert.equal(geminiProviderWireBody(JSON.stringify({contents,generationConfig:{responseMimeType:'application/json',responseSchema:schema}}),project).mode,'FULL');
+});
+
+for (const domain of ['NEED','WORKER']) test(domain+' JSON-only: actual handler sends no responseSchema, retains output guard and one dispatch', async () => {
+  let expected;
+  for (const jsonOnly of [false,true]) {
+    const h=handlerHarness(domain,'Razumem. Kako Vam mogu pomoći?',{jsonOnly});
+    try {
+      const events=parseEvents(await (await h.start()).text());await h.settle();
+      assert.equal(events.at(-1).kind,'final');
+      const calls=h.calls.filter(c=>c.name.endsWith(':streamGenerateContent'));
+      assert.equal(calls.length,1);
+      assert.equal(h.calls.filter(c=>c.name==='rpc_ai_test_record_usage_service').length,1);
+      const writes=persisted(h.calls);assert.equal(writes.length,1);
+      assert.equal(Object.hasOwn(calls[0].args.generationConfig,'responseSchema'),!jsonOnly);
+      if(!jsonOnly)expected=writes[0];else {
+        assert.equal(calls[0].args.generationConfig.responseMimeType,'application/json');
+        assert.deepEqual(writes[0],expected);
+      }
+    }finally{h.restore();}
+  }
+  const bad=handlerHarness(domain,'',{jsonOnly:true,output:{unexpected:'invalid'}});
+  try {
+    await (await bad.start()).text();await bad.settle();
+    assert.equal(bad.calls.filter(c=>c.name.endsWith(':streamGenerateContent')).length,1);
+    assert.equal(persisted(bad.calls).length,0);
+  }finally{bad.restore();}
 });

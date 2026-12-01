@@ -131,3 +131,52 @@ test('full viewer retains private context, uses Reduce Motion and closes through
   await RTR.act(async () => modal.props.onRequestClose()); assert.equal(closed, 1);
   await unmount(r);
 });
+
+test('task upload memory is scoped to account incarnation and draft without deleting an old journal', async () => {
+  let session = { user: { id: 'account-a' }, accountRevision: 1 };
+  const oldId = '00000000-0000-4000-8000-000000000001';
+  const oldKey = 'uskoci:media-upload:account-a:TASK:draft-a';
+  const journal = new Map([[oldKey, oldId]]);
+  const commands = [], reads = [], renders = [];
+  const h = createHarness({
+    'react-native': { AppState: { currentState: 'active', addEventListener: () => ({ remove() {} }) } },
+    'expo-router': { useFocusEffect: cb => React.useEffect(cb, [cb]) },
+    '@react-native-async-storage/async-storage': {
+      getItem: async key => journal.get(key) ?? null,
+      setItem: async (key, value) => { journal.set(key, value); },
+      removeItem: async key => { journal.delete(key); },
+    },
+    'src/store/sesija.ts': { useSesija: () => session, sesijaSada: () => session },
+    'src/data/serverReceipt.ts': { uuid: value => value === oldId },
+    'src/lib/idempotencija.ts': { noviUuidZahtevId: () => { throw Error('unexpected upload'); } },
+    'src/features/media/nativePhotoPicker.ts': { pickPreparedPhotos: () => { throw Error('unexpected pick'); } },
+    'src/data/mediaClientService.ts': { mediaClientService: {
+      readUploadCommand: async id => { commands.push([session.user.id, id]); return { ok: false, kod: 'MEDIA_NOT_FOUND' }; },
+      readTaskPhotos: async id => { reads.push([session.user.id, id]); return { ok: true, podatak: { photos: [] } }; },
+    } },
+  });
+  const { useTaskPhotoUploads } = h.load('src/ui/media/useTaskPhotoUploads.ts');
+  function Probe({ draft }) {
+    const model = useTaskPhotoUploads(draft);
+    renders.push({ draft, account: session.user.id, ids: model.items.map(x => x.requestId), unconfirmed: model.unconfirmed });
+    return React.createElement('Probe', { model });
+  }
+  const r = await mount(Probe, { draft: 'draft-a' });
+  const model = () => nodes(r, n => n.type === 'Probe')[0].props.model;
+  assert.equal(model().unconfirmed, true);
+  assert.deepEqual(model().items.map(x => x.requestId), [oldId]);
+  await RTR.act(async () => r.update(React.createElement(Probe, { draft: 'draft-b' })));
+  assert.equal(model().loaded, true); assert.equal(model().unconfirmed, false); assert.equal(model().items.length, 0);
+  assert.equal(commands.length, 1);
+  assert.ok(renders.filter(x => x.draft === 'draft-b').every(x => !x.ids.length && !x.unconfirmed));
+  assert.equal(journal.get(oldKey), oldId);
+  await RTR.act(async () => r.update(React.createElement(Probe, { draft: 'draft-a' })));
+  assert.deepEqual(commands, [['account-a', oldId], ['account-a', oldId]]);
+  session = { user: { id: 'account-b' }, accountRevision: 2 };
+  await RTR.act(async () => r.update(React.createElement(Probe, { draft: 'draft-a' })));
+  assert.equal(model().loaded, true); assert.equal(model().unconfirmed, false); assert.equal(model().items.length, 0);
+  assert.ok(renders.filter(x => x.account === 'account-b').every(x => !x.ids.length && !x.unconfirmed));
+  assert.equal(commands.length, 2); assert.equal(journal.get(oldKey), oldId);
+  assert.deepEqual(reads, [['account-a','draft-a'],['account-a','draft-b'],['account-a','draft-a'],['account-b','draft-a']]);
+  await unmount(r);
+});

@@ -1,4 +1,5 @@
 import type { AiNeedV2Fact } from '../../contracts/aiNeedV2';
+import { decodeServiceHandoff } from '../../contracts/serviceHandoff';
 import { REQUIRED_NEED_FACT_V2_KEYS, type NeedTaskGeography } from '../../contracts/needFactsV2';
 import { calendarInstant } from '../../lib/calendarTime';
 import { raspon, vreme } from '../../lib/vreme';
@@ -26,10 +27,8 @@ export function fixedRange(startsAt: unknown, endsAt: unknown): string | undefin
   }
   if (end <= start) return undefined;
   // A named day alone (midnight to the next midnight) reads as that day, as the review does (owner, 26.11.2026).
-  if (end - start === 86_400_000_000n) {
-    const day = needScheduleText({ kind: 'FIXED_WINDOW', startsAt: startsAt as string, endsAt: endsAt as string }, DOGOVORENA_ZONA);
-    if (!day.includes(':')) return day;
-  }
+  const day = needScheduleText({ kind: 'FIXED_WINDOW', startsAt: startsAt as string, endsAt: endsAt as string }, DOGOVORENA_ZONA);
+  if (!day.includes(':')) return day;
   // The app's one way to write a window (src/lib/vreme.ts: "26. sep · 17:00–19:00"), read in Serbian time as every agreed
   // term is, and named so only on a phone set to another zone. Display only; never inferred or saved as the task's timezone.
   const text = raspon(new Date(Number(start / 1000n)), new Date(Number(end / 1000n)), { zona: DOGOVORENA_ZONA });
@@ -61,6 +60,8 @@ export function completeDraftProposal(facts: readonly SummaryFact[]): boolean {
     const value = proposed.get(key);
     return value == null || (typeof value === 'string' && !value.trim());
   })) return false;
+  const geography = proposed.get('need.task_geography') as NeedTaskGeography | undefined;
+  if (geography?.acceptsRemote === true && !decodeServiceHandoff(proposed.get('need.handoff'))) return false;
   const summary = publicSummary(facts);
   if (!summary.title || !summary.value || !summary.schedule || !summary.peopleCount || summary.peopleCount < 1) return false;
   if (proposed.get('need.price_mode') === 'MY_PRICE') {
@@ -80,6 +81,7 @@ export function publicSummary(facts: readonly SummaryFact[]): Summary {
   const mode = value('need.price_mode'), amount = value('need.price_rsd'), people = value('need.people_needed');
   const basis = value('need.price_basis');
   const schedule = value('need.schedule_kind');
+  const startsAt = value('need.starts_at'), endsAt = value('need.ends_at');
   const publicPlace = geography?.start ?? geography?.serviceArea;
   // A free-form label can contain an accidentally repeated house number. Use
   // it only as a fallback when it has no digits; city/area remain preferred.
@@ -87,16 +89,17 @@ export function publicSummary(facts: readonly SummaryFact[]): Summary {
   const pointName = (point: typeof publicPlace) => point && ([point.area, point.city].filter(item => typeof item === 'string' && item.trim()).join(', ') || safeLabel(point.label));
   const route = geography?.mode === 'POINT_TO_POINT' || geography?.mode === 'MULTI_STOP';
   const stops = route ? [geography?.start, ...(geography?.waypoints ?? []), geography?.end].map(pointName).filter(Boolean) : [];
-  const zone = geography?.mode === 'REMOTE' ? 'Na daljinu'
+  const physicalZone = geography?.mode === 'REMOTE' ? 'Na daljinu'
     : route && stops.length > 1 ? stops.join(' → ')
       : [publicPlace?.city, publicPlace?.area].filter(item => typeof item === 'string' && item.trim()).join(' · ') || safeLabel(publicPlace?.label);
+  const zone = geography?.acceptsRemote === true && physicalZone ? `${physicalZone} · ili na daljinu` : physicalZone;
   const money = mode === 'MY_PRICE' && typeof amount === 'number' ? novac(amount) : '';
   return { title: typeof title === 'string' && title.trim() ? title : null,
     service: typeof category === 'string' && category.trim() && !/^[A-Z0-9_]+$/.test(category.trim())
       && !/^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i.test(category.trim()) ? category.trim() : null, zone,
-    schedule: schedule === 'FIXED_WINDOW' ? fixedRange(value('need.starts_at'), value('need.ends_at'))
-      : schedule === 'FLEXIBLE' ? flexibleRange(value('need.starts_at'), value('need.ends_at'))
-      : typeof schedule === 'string' ? schedules[schedule] : undefined,
+    schedule: schedule === 'FIXED_WINDOW' ? fixedRange(startsAt, endsAt)
+      : typeof schedule === 'string' && Object.hasOwn(schedules, schedule)
+        ? (startsAt != null || endsAt != null ? flexibleRange(startsAt, endsAt) : schedules[schedule]) : undefined,
     // An amount with what it buys, or "Tražim ponude" as a quiet word. A price not reached yet is no slot at all.
     value: mode === 'OFFERS' ? { kind: 'offers' }
       : money ? { kind: 'amount', amount: money, basis: basis === 'HOURLY' ? '/sat po osobi' : basis === 'TOTAL' ? 'ukupno' : basis === 'PER_PERSON' ? 'po osobi' : null } : null,

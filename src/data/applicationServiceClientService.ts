@@ -5,14 +5,27 @@ import { failure, readOwnedResult, record, sameId, uuid, type ReceiptAccount } f
 import { supabaseKlijent } from './supabaseClient';
 
 export type ApplicationServiceIntent = Readonly<ReceiptAccount & {
-  applicationId: string; needId: string; profileId: string;
+  applicationId: string; applicationVersion: number; needId: string; profileId: string;
 }>;
+export type ApplicationServiceMode = 'ON_SITE'|'REMOTE';
+export type ApplicationServiceCapacity = 'PRIVATE'|'BUSINESS';
+export type ApplicationServiceIdentity = Readonly<{categoryId:string;service:string}>;
+export function sameApplicationServiceIdentity(expected:ApplicationServiceIdentity,actual:ApplicationServiceIdentity):boolean {
+  return sameId(actual.categoryId,expected.categoryId)&&actual.service===expected.service;
+}
+export type ApplicationServiceDeclaration = Readonly<{capacity:ApplicationServiceCapacity;previousRevision:number}>;
+export type ApplicationServiceOfferFacts = Readonly<{service:string;categoryId:string;modes:readonly ApplicationServiceMode[];providerCapacity:ApplicationServiceCapacity|null;capacityRevision:number}>;
+/** Canonical order and exact membership; never infer a mode from the application. */
+export function applicationServiceModes(value:unknown): ApplicationServiceMode[]|null {
+  if (!Array.isArray(value)||value.length<1||value.length>2||value.some(x=>x!=='ON_SITE'&&x!=='REMOTE')||new Set(value).size!==value.length) return null;
+  return (['ON_SITE','REMOTE'] as const).filter(mode=>value.includes(mode));
+}
 export type ApplicationServiceReview = Readonly<{
   state: 'READY' | 'EXPIRED' | 'SAVED' | 'CONFIRMED' | 'CHANGED';
   service: string; mode: 'REMOTE' | 'ON_SITE'; categoryId: string;
-  handoff: ServiceHandoff | null; review: WorkerAiReview;
+  handoff: ServiceHandoff | null; review: WorkerAiReview; selectedModes?:readonly ApplicationServiceMode[]; declaration?:ApplicationServiceDeclaration;
 }>;
-export type ApplicationServiceResult = { state: 'NONE' } | ApplicationServiceReview;
+export type ApplicationServiceResult = { state: 'NONE'; offer?:ApplicationServiceOfferFacts } | ApplicationServiceReview;
 
 const errors: Readonly<Record<string, string>> = {
   AUTH_ACCOUNT_CHANGED: 'Nalog je promenjen. Ponovo otvorite prijavu.',
@@ -23,6 +36,9 @@ const errors: Readonly<Record<string, string>> = {
   APPLICATION_SERVICE_PROFILE_REVIEW_REQUIRED: 'Najpre dopunite postojeće usluge u radnom profilu.',
   APPLICATION_SERVICE_AREA_REQUIRED: 'Za rad na lokaciji najpre navedite područje rada u profilu.',
   APPLICATION_SERVICE_TASK_CHANGED: 'Podaci zadatka su promenjeni. Uslugu možete dodati kroz radni profil.',
+  APPLICATION_SERVICE_MODE_REQUIRED: 'Izaberite način na koji nudite ovu uslugu.',
+  APPLICATION_SERVICE_CAPACITY_REQUIRED: 'Izaberite u kom svojstvu pružate ovu uslugu.',
+  PROVIDER_CAPACITY_STALE: 'Podaci o usluzi su promenjeni. Osvežite prikaz i potvrdite ponovo.',
   APPLICATION_SERVICE_ALREADY_PRESENT: 'Ova usluga i način rada već su u Vašem profilu.',
   APPLICATION_SERVICE_LIMIT: 'Dostignut je broj usluga u profilu. Pregledajte postojeće usluge.',
   WORKER_PROFILE_RESTRICTED: 'Dopuna trenutno nije dostupna. Proverite radni profil.',
@@ -30,7 +46,9 @@ const errors: Readonly<Record<string, string>> = {
 
 function valid(input: ApplicationServiceIntent): boolean {
   return uuid(input.accountId) && Number.isSafeInteger(input.accountRevision)
-    && uuid(input.applicationId) && uuid(input.needId) && uuid(input.profileId);
+    && uuid(input.applicationId) && Number.isSafeInteger(input.applicationVersion)
+    && input.applicationVersion > 0 && input.applicationVersion <= 2147483647
+    && uuid(input.needId) && uuid(input.profileId);
 }
 export function applicationServiceAccountCurrent(input: ApplicationServiceIntent): boolean {
   const owner = sesijaSada();
@@ -38,12 +56,23 @@ export function applicationServiceAccountCurrent(input: ApplicationServiceIntent
 }
 export function decodeApplicationServiceResult(raw: unknown, input: ApplicationServiceIntent): ApplicationServiceResult | null {
   const row = record(raw);
-  if (!row || !sameId(row.accountId, input.accountId) || !sameId(row.applicationId, input.applicationId)
+  if (!valid(input) || !row || row.applicationVersion !== input.applicationVersion
+    || !sameId(row.accountId, input.accountId) || !sameId(row.applicationId, input.applicationId)
     || !sameId(row.needId, input.needId) || !sameId(row.profileId, input.profileId)) return null;
-  const common = ['accountId', 'applicationId', 'needId', 'profileId', 'state'];
-  if (row.state === 'NONE') return Object.keys(row).length === common.length ? { state: 'NONE' } : null;
+  const common = ['accountId', 'applicationId', 'applicationVersion', 'needId', 'profileId', 'state'];
+  if (row.state === 'NONE') {
+    if (Object.keys(row).length===common.length) return {state:'NONE'};
+    const o=record(row.offer),modes=applicationServiceModes(o?.modes);
+    if (Object.keys(row).length!==common.length+1||!o||Object.keys(o).length!==5
+      ||typeof o.service!=='string'||!o.service.trim()||o.service.length>120||!uuid(o.categoryId)
+      ||/[\u0000-\u001f\u007f]/.test(o.service)||!modes||(o.providerCapacity!==null&&o.providerCapacity!=='PRIVATE'&&o.providerCapacity!=='BUSINESS')
+      ||typeof o.capacityRevision!=='number'||!Number.isInteger(o.capacityRevision)||o.capacityRevision<0||o.capacityRevision>2147483647) return null;
+    return {state:'NONE',offer:{service:o.service,categoryId:o.categoryId,modes,providerCapacity:o.providerCapacity,capacityRevision:o.capacityRevision}};
+  }
+  const selectedModes=Object.hasOwn(row,'selectedModes')?applicationServiceModes(row.selectedModes):null;
+  if(Object.hasOwn(row,'selectedModes')&&!selectedModes)return null;
   if (!['READY', 'EXPIRED', 'SAVED', 'CONFIRMED', 'CHANGED'].includes(row.state as string)
-    || Object.keys(row).length !== common.length + 5
+    || Object.keys(row).length !== common.length + 5 + (selectedModes?1:0)
     || !['service', 'mode', 'categoryId', 'handoff', 'review'].every(key => Object.hasOwn(row, key))
     || typeof row.service !== 'string' || !row.service.trim() || row.service.length > 500
     || /[\u0000-\u001f\u007f]/.test(row.service) || !uuid(row.categoryId)
@@ -54,31 +83,52 @@ export function decodeApplicationServiceResult(raw: unknown, input: ApplicationS
   const handoff = row.handoff === null ? null : decodeServiceHandoff(row.handoff);
   if (!review || !sameId(review.profileId, input.profileId) || review.activate || !review.canAccept
     || review.classificationState !== 'READY' || (row.handoff !== null && (!handoff || row.mode !== 'REMOTE'))) return null;
-  const plans = review.classificationCandidates?.filter(plan => plan.reason === `APPLICATION_SERVICE:${input.applicationId.toLowerCase()}`);
-  const target = plans?.length === 1 ? plans[0] : null;
-  if (!target || target.action !== 'REUSE_EXISTING' || !sameId(target.categoryId, row.categoryId)
-    || target.service !== row.service || target.mode !== row.mode
-    || JSON.stringify(target.handoff ?? null) !== JSON.stringify(handoff)) return null;
+  const plans = review.classificationCandidates?.filter(plan => plan.reason === `APPLICATION_SERVICE:${input.applicationId.toLowerCase()}:${input.applicationVersion}`);
+  const categoryId=row.categoryId;
+  const modes=selectedModes??[row.mode];
+  const target=plans?.find(plan=>plan.mode===row.mode);
+  if(!target||!plans||plans.length!==modes.length||new Set(plans.map(p=>p.mode)).size!==modes.length
+    ||plans.some(p=>p.action!=='REUSE_EXISTING'||!sameId(p.categoryId,categoryId)||p.service!==row.service||!modes.includes(p.mode))
+    ||JSON.stringify(target.handoff??null)!==JSON.stringify(handoff)) return null;
+  // New optional-card receipts must use the exact canonical tree label in every selected mode.
+  if(selectedModes&&plans.some(p=>p.action!=='REUSE_EXISTING'||p.categoryLabel!==row.service))return null;
+  const capacity=review.reviewedProviderCapacities?.find(c=>c.service===row.service&&sameId(c.categoryId,categoryId));
+  if(selectedModes&&(!capacity||!['PRIVATE','BUSINESS'].includes(capacity.capacity)||!Number.isInteger(capacity.previousRevision)||capacity.previousRevision<0))return null;
+  const declaration=capacity&&(capacity.capacity==='PRIVATE'||capacity.capacity==='BUSINESS') ? {capacity:capacity.capacity,previousRevision:capacity.previousRevision} : undefined;
   return { state: row.state as ApplicationServiceReview['state'], service: row.service, mode: row.mode,
-    categoryId: row.categoryId, handoff, review };
+    categoryId: row.categoryId, handoff, review, ...(selectedModes?{selectedModes,declaration}: {}) };
 }
 
 export const applicationServiceClientService = {
   /** prepare=false is strictly read-only, including after an uncertain Save. */
-  async read(input: ApplicationServiceIntent, prepare = false) {
+  async read(input: ApplicationServiceIntent, prepare = false, modes?:readonly ApplicationServiceMode[], declaration?:ApplicationServiceDeclaration, identity?:ApplicationServiceIdentity) {
     if (!valid(input)) return failure('APPLICATION_SERVICE_INPUT_INVALID', errors.APPLICATION_SERVICE_INPUT_INVALID);
+    const selected=prepare?applicationServiceModes(modes):[];
+    if(!selected)return failure('APPLICATION_SERVICE_MODE_REQUIRED',errors.APPLICATION_SERVICE_MODE_REQUIRED);
+    if(prepare&&(!declaration||!['PRIVATE','BUSINESS'].includes(declaration.capacity)||!Number.isInteger(declaration.previousRevision)||declaration.previousRevision<0||declaration.previousRevision>2147483647))return failure('APPLICATION_SERVICE_CAPACITY_REQUIRED','Izaberite u kom svojstvu pružate ovu uslugu.');
+    if(prepare&&(!identity||!uuid(identity.categoryId)||typeof identity.service!=='string'||!identity.service.trim()))return failure('APPLICATION_SERVICE_TASK_CHANGED',errors.APPLICATION_SERVICE_TASK_CHANGED);
     return readOwnedResult<ApplicationServiceResult>({ account: input, errors, write: prepare,
       fallback: 'APPLICATION_SERVICE_UNCONFIRMED', invalid: 'APPLICATION_SERVICE_INVALID_RECEIPT',
       request: signal => supabaseKlijent().rpc('rpc_worker_service_from_application', {
         p_expected_user_id: input.accountId, p_application_id: input.applicationId,
-        p_worker_profile_id: input.profileId, p_prepare: prepare,
+        p_worker_profile_id: input.profileId, p_expected_application_version: input.applicationVersion, p_prepare: prepare, p_execution_modes:selected,
+        p_provider_capacity:prepare?declaration!.capacity:null,p_expected_capacity_revision:prepare?declaration!.previousRevision:null,
+        p_expected_category_id:prepare?identity!.categoryId:null,p_expected_service_label:prepare?identity!.service:null,
       }).abortSignal(signal),
-      decode: raw => decodeApplicationServiceResult(raw, input),
+      decode(raw) {
+        const result=decodeApplicationServiceResult(raw,input);
+        if(!result)return null;
+        if(result.state==='NONE')return !prepare&&result.offer?result:null;
+        if(!result.selectedModes||prepare&&(JSON.stringify(result.selectedModes)!==JSON.stringify(selected)||result.declaration?.capacity!==declaration?.capacity||result.declaration?.previousRevision!==declaration?.previousRevision||!identity||!sameApplicationServiceIdentity(identity,result)))return null;
+        return result;
+      },
     });
   },
   async save(input: ApplicationServiceIntent, value: ApplicationServiceReview) {
     if (!valid(input) || !applicationServiceAccountCurrent(input)) return failure('AUTH_ACCOUNT_CHANGED', errors.AUTH_ACCOUNT_CHANGED);
-    if (value.state !== 'READY' || Date.parse(value.review.expiresAt) <= Date.now()) {
+    if (value.state !== 'READY' || Date.parse(value.review.expiresAt) <= Date.now()
+      || !value.review.classificationCandidates?.some(plan => plan.reason ===
+        `APPLICATION_SERVICE:${input.applicationId.toLowerCase()}:${input.applicationVersion}`)) {
       return failure('APPLICATION_SERVICE_EXPIRED', 'Usluga nije dodata. Pokušajte ponovo.');
     }
     // Existing signed Save/outbox/binder, with one stable key after an app restart.
