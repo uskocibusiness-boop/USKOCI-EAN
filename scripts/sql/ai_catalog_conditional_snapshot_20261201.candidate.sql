@@ -1,6 +1,11 @@
--- Source candidate only. Do not apply until DEV/CI and permission qualification.
+-- SOURCE-ONLY CANDIDATE. Do not apply until DEV/CI and permission qualification.
 -- The admission fingerprint remains unchanged; this content stamp has no write authority.
 -- STABLE calls share the calling statement's MVCC snapshot.
+DO $source_only$
+BEGIN
+  RAISE EXCEPTION 'AI_CATALOG_CONDITIONAL_SNAPSHOT_SOURCE_ONLY';
+END;
+$source_only$;
 BEGIN;
 CREATE OR REPLACE FUNCTION public.rpc_taxonomy_fetch_snapshot_if_changed_v1(p_known_content_stamp text DEFAULT NULL)
 RETURNS jsonb
