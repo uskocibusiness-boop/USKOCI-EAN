@@ -265,6 +265,20 @@ if (!PREIMAGE) {
       assert.ok(!stableStreamPrefix('Pre \udc00 kasnije slovo.').includes('\udc00'), 'invalid low surrogate is withheld');
     });
   }
+  test('Hermes fallback immediately reveals a complete ordinary first word without exposing a growing grapheme', () => {
+    const { stableStreamPrefix } = harness({ withoutSegmenter: true }).load(HELPER);
+    for (const word of ['Razumem,', 'Разумем', 'Važi.']) {
+      assert.equal(stableStreamPrefix(word + ' '), word);
+      for (const suffix of ['👩🏽‍🚀', '\u0301tekst', 'sledeća']) {
+        assert.ok(stableStreamPrefix(word + ' ' + suffix).startsWith(word));
+      }
+    }
+    assert.equal(stableStreamPrefix('👩🏽‍🚀'), '');
+  });
+  test('first complete server word replaces typing dots on Hermes without waiting for another delta', () => scenario({ withoutSegmenter: true }, async h => {
+    await h.update({ pending: true, busy: true, sentMessage: 'Treba mi pomoć', streamingText: 'Razumem, ' });
+    assert.equal(h.preview(), 'Razumem,');
+  }));
   test('shell on a runtime without Segmenter shows stable words then the complete canonical tail', () => scenario({ withoutSegmenter: true, reduced: true }, async h => {
     await h.update({ pending: true, sentMessage: 'Ćao', streamingText: '👩🏽‍🚀' }); assert.equal(h.preview(), '');
     await h.update({ streamingText: '👩🏽‍🚀 Čujemo' }); assert.equal(h.preview(), '👩🏽‍🚀 ');
@@ -281,7 +295,7 @@ test('provider preview text is opt-in, gated, never persisted and replaced by th
   const workerEdge = fs.readFileSync(path.join(ROOT, 'supabase/functions/uskoci-worker-interview/index.ts'), 'utf8');
   const clientStream = fs.readFileSync(path.join(ROOT, 'src/data/aiNeedTurnStream.ts'), 'utf8');
   assert.ok(needEdge.includes("import { createAiFirstTextRecorder, measureAiPhase, recordGeminiUsage }"));
-  assert.ok(needEdge.includes("const recordFirstText = createAiFirstTextRecorder('NEED');"));
+  assert.ok(needEdge.includes("const recordFirstText = createAiFirstTextRecorder('NEED', requestStartedAt);"));
   // Older clients (no opt-in header) keep the exact accepted→final event shape.
   assert.ok(needEdge.includes('req.headers.get(AI_PROVISIONAL_STREAM_HEADER) === AI_PROVISIONAL_STREAM_VERSION'));
   const relaySource = fs.readFileSync(path.join(ROOT, 'supabase/functions/_shared/assistantMessageStream.ts'), 'utf8');
