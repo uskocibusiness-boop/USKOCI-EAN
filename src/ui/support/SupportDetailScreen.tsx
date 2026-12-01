@@ -17,6 +17,7 @@ import { supportMessageShown, supportMessageTone } from './supportCopy';
 import { useSupportController } from './useSupportController';
 import { clearSupportReplyDraft, readSupportReplyDraft, rememberSupportReplyDraft, supportReplyDraftScope } from './supportReplyDraft';
 import { SupportReferenceView, supportReferenceNames } from './SupportReferenceView';
+import { indexSupportThread } from './supportThreadIndex';
 
 type FormAction = 'REQUEST_INFO' | 'DECIDE' | 'APPEAL' | 'DECIDE_APPEAL';
 type Model = ReturnType<typeof useSupportController>;
@@ -147,16 +148,20 @@ export function SupportDetailView({ model, caseId }: { model: Model; caseId: str
   // The grey send area says why a written reply cannot go now.
   const replyReason = replyTooLong ? 'Skratite tekst pre slanja.' : state.pending ? 'Najpre proveri prethodno slanje.' : null;
 
+  // Index only the current authorized snapshot. Typing a reply must not scan
+  // the full evidence/appeal list for every event or decision.
+  const threadIndex = useMemo(() => detail ? indexSupportThread(detail) : null, [detail]);
   const thread: ReactNode[] = [];
-  if (detail) {
-    const decisions = new Map(detail.decisions.map(decision => [decision.id, decision]));
+  if (detail && threadIndex) {
+    const { decisions, evidenceByEvent, appealsByDecision } = threadIndex;
     const shown = new Set<string>();
     const decisionBlock = (decision: SupportDecision) => {
       shown.add(decision.id);
-      const openAppeal = detail.appeals.some(appeal => appeal.decisionId === decision.id && appeal.status !== 'DECIDED');
+      const appeals = appealsByDecision.get(decision.id) ?? [];
+      const openAppeal = appeals.some(appeal => appeal.status !== 'DECIDED');
       return <SupportDecisionBlock key={`decision:${decision.id}`} reconsideration={decision.reviewType === 'RECONSIDERATION'}
         outcome={decision.outcome} explanation={decision.explanation} time={supportTime(decision.createdAt)}>
-        {detail.appeals.filter(appeal => appeal.decisionId === decision.id).map(appeal => <AppealLine key={appeal.id} appeal={appeal}
+        {appeals.map(appeal => <AppealLine key={appeal.id} appeal={appeal}
           detail={detail} model={model} disabled={actionsDisabled} onDecide={() => open('DECIDE_APPEAL', appeal.id)} />)}
         {allowed('APPEAL') && !openAppeal ? <SettingsAction label="Zatražite ponovni pregled" kind="quiet" disabled={actionsDisabled}
           onPress={() => open('APPEAL', decision.id)} /> : null}
@@ -164,7 +169,7 @@ export function SupportDetailView({ model, caseId }: { model: Model; caseId: str
     };
     let previousAuthor: string | null = null;
     for (const event of detail.events) {
-      const evidence = detail.evidence.filter(item => item.eventId === event.id)
+      const evidence = (evidenceByEvent.get(event.id) ?? [])
         .map(item => <SupportReferenceView key={item.id} value={item.reference} caseId={caseId} />);
       const decision = (event.kind === 'DECIDE' || event.kind === 'DECIDE_APPEAL') && event.decisionId ? decisions.get(event.decisionId) : undefined;
       if (decision) { previousAuthor = null; if (!shown.has(decision.id)) thread.push(decisionBlock(decision)); continue; }

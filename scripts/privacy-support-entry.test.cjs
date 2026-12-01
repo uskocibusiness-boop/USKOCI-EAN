@@ -69,3 +69,50 @@ test('both flows navigate to existing privacy support without automatically subm
   assert.doesNotMatch(handler, /pendingKey\.current\s*=|\.save\(|\.requestExport\(/);
   for (const text of [handler, closure]) assert.match(text, /pathname: '\/podrska\/novi', params: \{ topic: 'PRIVACY_RIGHTS' \}/);
 });
+
+test('support thread indices retain order, all rows, missing groups and independent snapshots', () => {
+  const { indexSupportThread } = load('src/ui/support/supportThreadIndex.ts', () => { throw Error('Unexpected runtime dependency'); });
+  const evidence = Array.from({ length: 12 }, (_, i) => ({ id: 'e'+i, eventId: 'event'+i%3 }));
+  const appeals = Array.from({ length: 9 }, (_, i) => ({ id: 'a'+i, decisionId: 'd'+i%2, status: i%2 ? 'RECEIVED' : 'DECIDED' }));
+  const decisions = [{ id: 'd0' }, { id: 'd1' }];
+  const a = indexSupportThread({ evidence, appeals, decisions });
+  for (const id of ['event0', 'event1', 'event2', 'missing']) assert.deepEqual(Array.from(a.evidenceByEvent.get(id) ?? []), evidence.filter(x => x.eventId === id));
+  for (const id of ['d0', 'd1', 'missing']) assert.deepEqual(Array.from(a.appealsByDecision.get(id) ?? []), appeals.filter(x => x.decisionId === id));
+  assert.equal(a.decisions.get('d0'), decisions[0]);
+  const b = indexSupportThread({ evidence: [], appeals: [], decisions: [] });
+  assert.equal(b.evidenceByEvent.size, 0); assert.equal(b.appealsByDecision.size, 0);
+  assert.equal(a.evidenceByEvent.size, 3);
+});
+
+test('support lifecycle does not reload on duplicate active events, and retires private state on a real background transition', async () => {
+  const { React, RTR, createHarness, mount, nodes, unmount } = require('./ux-component-harness.cjs');
+  const session = { user: { id: 'account-a' }, accountRevision: 1 };
+  const listeners = new Set(), calls = [];
+  const AppState = { currentState: 'active', addEventListener: (_, fn) => { listeners.add(fn); return { remove() { listeners.delete(fn); } }; } };
+  const initial = { phase: 'LOADING', detail: null };
+  class Controller {
+    constructor() { this.state = initial; this.listeners = new Set(); }
+    subscribe(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
+    snapshot() { return this.state; }
+    load() { calls.push('load'); this.state = { phase: 'READY', detail: { id: 'private' } }; this.listeners.forEach(fn => fn()); }
+    dispose() { this.state = initial; }
+  }
+  const h = createHarness({
+    'react-native': { AppState },
+    'expo-router': { useFocusEffect: cb => React.useEffect(cb, [cb]) },
+    'src/store/sesija.ts': { useSesija: () => session, sesijaSada: () => session },
+    'src/ui/support/SupportController.ts': { initialSupportState: initial, SupportController: Controller },
+  });
+  const { useSupportController } = h.load('src/ui/support/useSupportController.ts');
+  function Probe() { return React.createElement('Probe', { model: useSupportController({ type: 'DETAIL', caseId: 'case' }) }); }
+  const r = await mount(Probe, {});
+  const model = () => nodes(r, n => n.type === 'Probe')[0].props.model;
+  const change = async next => { await RTR.act(async () => { AppState.currentState = next; [...listeners].forEach(fn => fn(next)); }); };
+  assert.equal(calls.length, 1); assert.equal(model().state.detail.id, 'private');
+  await change('active'); await change('active'); assert.equal(calls.length, 1);
+  await change('inactive'); assert.equal(model().state.detail, null);
+  await change('background'); assert.equal(calls.length, 1);
+  await change('active'); assert.equal(calls.length, 2); assert.equal(model().state.detail.id, 'private');
+  await change('active'); assert.equal(calls.length, 2);
+  await unmount(r);
+});

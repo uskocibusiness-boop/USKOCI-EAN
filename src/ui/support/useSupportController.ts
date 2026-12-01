@@ -20,9 +20,21 @@ export function useSupportController(target: SupportTarget) {
     engine.current = controller;
     const unsubscribe = controller.subscribe(() => { if (current()) setState(controller.snapshot()); });
     if (current()) void controller.load();
+    // Native lifecycle events can repeat (including active on first focus).
+    // Only a real foreground transition recreates a disposed controller.
+    let foreground = !['background', 'inactive'].includes(AppState.currentState);
     const listener = AppState.addEventListener('change', next => {
-      if (next !== 'active') { controller.dispose(); owner.current = null; setState(initialSupportState); }
-      else setEpoch(value => value + 1);
+      if (engine.current !== controller) return;
+      const active = next === 'active';
+      if (active === foreground) return;
+      foreground = active;
+      if (!active) {
+        controller.dispose();
+        if (owner.current === token) owner.current = null;
+        setState(initialSupportState);
+      } else {
+        setEpoch(value => value + 1);
+      }
     });
     return () => {
       listener.remove(); unsubscribe(); controller.dispose();
