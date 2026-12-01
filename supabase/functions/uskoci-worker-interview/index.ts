@@ -297,7 +297,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
   } else if (singlePassActive) {
     fullCatalog = await measureAiPhase('WORKER_FULL_CATALOG', () => loadFullCatalogTree(
       (name: string, args: Record<string, unknown>, sig?: AbortSignal, t?: number) => rpc(name, args, sig ?? research!.signal, t ?? 2500),
-      research.signal)).catch(() => null);
+      research.signal, { conditionalSnapshot: Deno.env.get('USKOCI_AI_CATALOG_CONDITIONAL_SNAPSHOT') === 'true' })).catch(() => null);
     pendingWorkerClarificationHint = await fetchUnconsumedClarificationHint(
       null,
       input.conversationId,
