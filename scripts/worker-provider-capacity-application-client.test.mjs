@@ -63,3 +63,17 @@ test('mixed stale review uses explicit scope across owned read, command and snap
  assert.ok(route.includes('matchingExecutionScopes?.includes(value)'));
  assert.equal(ui.split('|| scopeRequired').length,3);
 });
+
+test('owner reads immutable execution choice and blocks invalid mixed selections',()=>{
+ const sql=read('scripts/sql/need_mixed_execution_application_candidate.sql'),client=read('src/data/candidateClientService.ts'),face=read('src/ui/v2/CandidateFace.tsx'),detail=read('src/ui/v2/ApplicationSelectionPresentation.tsx');
+ assert.ok(sql.includes('public.rpc_list_need_candidates_page(uuid,integer,timestamp with time zone,uuid)'));
+ assert.ok(sql.includes('public.rpc_list_need_candidates(uuid)'));
+ assert.equal(sql.split("'executionScope', c.execution_scope").length,3);
+ assert.equal(sql.split('and not c.execution_scope_review_required').length,3);
+ assert.ok(sql.includes('MIXED_CANDIDATE_SCOPE_METADATA_DRIFT'));
+ assert.ok(client.includes('CANDIDATE_EXECUTION_SCOPE_INVALID'));
+ assert.ok(client.includes('raw.executionScopeReviewRequired !== true'));
+ assert.ok(face.includes("k.nacinIzvrsenja==='REMOTE'?'Na daljinu'"));
+ assert.ok(detail.includes('candidate.nacinIzvrsenjaZahtevaPotvrdu].join'));
+ assert.ok(detail.includes('candidateExecutionLabel(candidate)'));
+});

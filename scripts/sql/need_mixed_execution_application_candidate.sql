@@ -1567,4 +1567,84 @@ END $function$
 $definition$;
  IF (SELECT to_jsonb(p)-'prosrc' FROM pg_proc p WHERE p.oid=target) IS DISTINCT FROM original THEN RAISE EXCEPTION 'MIXED_STALE_SCOPE_READ_METADATA_DRIFT'; END IF;
 END $stale_scope_read$;
+-- Owner-only whole-list and keyset projections consume the immutable application
+-- version. Existing owner/block/calendar/price guards and private helper ACLs stay.
+DO $candidate_scope$
+DECLARE target regprocedure; expected text; expected_acl text; patches text[][]; patch text[]; original jsonb; d text;
+BEGIN
+ FOR target,expected,expected_acl,patches IN SELECT v.sig::regprocedure,v.hash,v.acl,v.replacements FROM (VALUES
+ ('private.need_candidate_states_v5(uuid,uuid[])','7b10a953cf2e7ae7b1da64055d1a169e','{postgres=X/postgres}',ARRAY[
+  ARRAY[$old$or (n.execution_location_mode='REMOTE'
+          and private.worker_remote_only_activation_ready_v1(c.worker_account_id,c.skills) IS TRUE)$old$,$new$or private.worker_remote_only_activation_ready_v1(c.worker_account_id,c.skills) IS TRUE$new$]
+ ]),
+ ('private.need_candidate_states_v5(uuid)','53e10b28a4c784f5d0866d58db80a94b','{postgres=X/postgres}',ARRAY[
+  ARRAY[$old$or (n.execution_location_mode='REMOTE'
+          and private.worker_remote_only_activation_ready_v1(c.worker_account_id,c.skills) IS TRUE)$old$,$new$or private.worker_remote_only_activation_ready_v1(c.worker_account_id,c.skills) IS TRUE$new$]
+ ]),
+ ('public.rpc_list_need_candidates_page(uuid,integer,timestamp with time zone,uuid)','5312172815c171aaf6d553d7fd73d907','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}',ARRAY[
+  ARRAY[$old$r.worker_profile_id,
+      r.current_version,$old$,$new$r.worker_profile_id,
+      r.worker_account_id,
+      r.current_version,$new$],
+  ARRAY[$old$snap.provider_capacity_revision,$old$,$new$snap.provider_capacity_revision,
+      snap.execution_scope,$new$],
+  ARRAY[$old$states.candidate_state
+    from candidate_rows c$old$,$new$states.candidate_state,
+      CASE WHEN states.candidate_state<>'SELECTABLE' THEN false
+        WHEN v_need.accepts_remote THEN NOT coalesce(c.execution_scope=ANY(
+          private.application_execution_scopes_v1(v_need.id,c.worker_account_id,jsonb_build_object('responseAllowed',true))),false)
+        WHEN c.execution_scope IS NOT NULL THEN NOT coalesce(c.execution_scope=ANY(
+          private.need_execution_scopes_v1(v_need.execution_location_mode,false)),false)
+        ELSE false END AS execution_scope_review_required
+    from candidate_rows c$new$],
+  ARRAY[$old
+providerCapacity', case when c.provider_capacity_category_id is not null and c.provider_capacity in ('PRIVATE','BUSINESS') then c.provider_capacity else 'UNKNOWN' end,$old$,$new
+providerCapacity', case when c.provider_capacity_category_id is not null and c.provider_capacity in ('PRIVATE','BUSINESS') then c.provider_capacity else 'UNKNOWN' end,
+        'executionScope', c.execution_scope,
+        'executionScopeReviewRequired', c.execution_scope_review_required,$new$],
+  ARRAY[$old
+canSelect', c.candidate_state = 'SELECTABLE' and coalesce($old$,$new
+canSelect', c.candidate_state = 'SELECTABLE' and not c.execution_scope_review_required and coalesce($new$]
+ ]),
+ ('public.rpc_list_need_candidates(uuid)','b97b31c842cf31df120579a443679cc5','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}',ARRAY[
+  ARRAY[$old$r.worker_profile_id,
+      r.status as raw_response_status,$old$,$new$r.worker_profile_id,
+      r.worker_account_id,
+      r.status as raw_response_status,$new$],
+  ARRAY[$old$snap.provider_capacity_revision,$old$,$new$snap.provider_capacity_revision,
+      snap.execution_scope,$new$],
+  ARRAY[$old$states.candidate_state
+    from candidate_rows c$old$,$new$states.candidate_state,
+      CASE WHEN states.candidate_state<>'SELECTABLE' THEN false
+        WHEN v_need.accepts_remote THEN NOT coalesce(c.execution_scope=ANY(
+          private.application_execution_scopes_v1(v_need.id,c.worker_account_id,jsonb_build_object('responseAllowed',true))),false)
+        WHEN c.execution_scope IS NOT NULL THEN NOT coalesce(c.execution_scope=ANY(
+          private.need_execution_scopes_v1(v_need.execution_location_mode,false)),false)
+        ELSE false END AS execution_scope_review_required
+    from candidate_rows c$new$],
+  ARRAY[$old
+providerCapacity', case when c.provider_capacity_category_id is not null and c.provider_capacity in ('PRIVATE','BUSINESS') then c.provider_capacity else 'UNKNOWN' end,$old$,$new
+providerCapacity', case when c.provider_capacity_category_id is not null and c.provider_capacity in ('PRIVATE','BUSINESS') then c.provider_capacity else 'UNKNOWN' end,
+        'executionScope', c.execution_scope,
+        'executionScopeReviewRequired', c.execution_scope_review_required,$new$],
+  ARRAY[$old
+canSelect', c.candidate_state = 'SELECTABLE' and coalesce($old$,$new
+canSelect', c.candidate_state = 'SELECTABLE' and not c.execution_scope_review_required and coalesce($new$]
+ ])
+ ) v(sig,hash,acl,replacements) LOOP
+  IF (SELECT md5(p.prosrc) FROM pg_proc p WHERE p.oid=target AND p.provolatile='s' AND p.prosecdef=true
+    AND p.proconfig=ARRAY['search_path=pg_catalog']::text[] AND pg_get_userbyid(p.proowner)='postgres'
+    AND p.proacl::text=expected_acl) IS DISTINCT FROM expected
+   THEN RAISE EXCEPTION 'MIXED_CANDIDATE_SCOPE_PREIMAGE_DRIFT: %',target; END IF;
+  SELECT to_jsonb(p)-'prosrc',pg_get_functiondef(p.oid) INTO original,d FROM pg_proc p WHERE p.oid=target;
+  FOREACH patch SLICE 1 IN ARRAY patches LOOP
+   IF array_length(string_to_array(d,patch[1]),1) IS DISTINCT FROM 2 THEN
+    RAISE EXCEPTION 'MIXED_CANDIDATE_SCOPE_ANCHOR_DRIFT: %',target; END IF;
+   d:=replace(d,patch[1],patch[2]);
+  END LOOP;
+  EXECUTE d;
+  IF (SELECT to_jsonb(p)-'prosrc' FROM pg_proc p WHERE p.oid=target) IS DISTINCT FROM original THEN
+   RAISE EXCEPTION 'MIXED_CANDIDATE_SCOPE_METADATA_DRIFT: %',target; END IF;
+ END LOOP;
+END $candidate_scope$;
 COMMIT;

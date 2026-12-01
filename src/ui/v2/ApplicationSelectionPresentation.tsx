@@ -28,7 +28,7 @@ import { LARGE_TEXT_SCALE, useLayoutClass, useWindowRoom } from '../system/textS
 import { brandAction, sys } from '../system/tokens';
 import { usePullRefresh } from '../system/usePullRefresh';
 import { T } from '../Text';
-import { CandidateCard, CandidateCompareCard, CandidatePerson, UNPRICED, candidateCapacityLabel, candidateChip, candidateHas, candidateStatus, candidateTime, candidateValue } from './CandidateFace';
+import { CandidateCard, CandidateCompareCard, CandidatePerson, UNPRICED, candidateCapacityLabel, candidateExecutionLabel, candidateChip, candidateHas, candidateStatus, candidateTime, candidateValue } from './CandidateFace';
 import { candidateRatingValue } from '../../data/candidateRating';
 import { DogovorenoMoment } from './DogovorenoMoment';
 import { ChoiceRow } from './offer/ChoiceRow';
@@ -401,7 +401,7 @@ const CHOICE_QUESTION = 'Izabrati ovog kandidata?';
 /** What is accepted: the price, the people and the term that applies (the person's proposal, or else the task's own), then what follows. */
 const choiceTerms = (candidate: KandidatProjekcija, term: string) => {
   const price = candidateValue(candidate);
-  return `Prihvatate: ${price.kind === 'amount' ? `${price.amount} ${price.basis}` : UNPRICED} · ${osoba(candidate.pokrivaMesta)} · ${term}. Dogovor odmah važi za obe strane.`;
+  return `Prihvatate: ${price.kind === 'amount' ? `${price.amount} ${price.basis}` : UNPRICED} · ${osoba(candidate.pokrivaMesta)} · ${term}${candidateExecutionLabel(candidate) ? ` · ${candidateExecutionLabel(candidate)}` : ''}. Dogovor odmah važi za obe strane.`;
 };
 const CHOICE_NOTE = 'Pri izboru proveravamo da li izabrana osoba i dalje ima slobodan termin.';
 /** The one name of the choice: the green button of the application and the confirm of the question it asks. */
@@ -478,7 +478,7 @@ export function CandidateSelectionPresentation({ need, candidate, back, chooseNe
   };
   const confirmation = useConfirmSheet(), retireConfirmation = confirmation.close;
   // A question asked about one exact offer is not an answer about a changed one.
-  const offerKey = [need.id, need.revizija, candidate.prijavaId, candidate.verzija, candidate.hash, candidate.stanje, candidate.mozeIzabrati].join(':');
+  const offerKey = [need.id, need.revizija, candidate.prijavaId, candidate.verzija, candidate.hash, candidate.stanje, candidate.mozeIzabrati, candidate.nacinIzvrsenja, candidate.nacinIzvrsenjaZahtevaPotvrdu].join(':');
   useEffect(() => { retireConfirmation(); }, [offerKey, retireConfirmation]);
   const value = candidateValue(candidate), time = candidateTime(candidate, need.taskTimezone), reason = candidateStatus(candidate), has = candidateHas(candidate);
   // The term that applies if this application is chosen: the person's own proposal, or else the task's.
@@ -577,6 +577,7 @@ export function CandidateSelectionPresentation({ need, candidate, back, chooseNe
       <Surface kind="panel" variant="tinted" tone="wash" density="comfortable" style={s.offerFacts}>
         <FactRow art="users" size="detail" label="Dolazi" value={osoba(candidate.pokrivaMesta)} />
         <FactRow art="calendar" size="detail" label={time ? 'Predloženi termin' : 'Termin zadatka'} value={term} />
+        {candidateExecutionLabel(candidate) ? <View style={s.notes}><T variant="note" tone="muted">Način rada</T><T variant="bodyStrong">{candidateExecutionLabel(candidate)}</T></View> : null}
         {has ? <FactRow art={has.art} size="detail" label="Ima" value={has.text.replace(/^Ima: /, '')} /> : null}
       </Surface>
       {message ? <Section title="Poruka"><T selectable variant="body">{candidate.napomena}</T></Section> : null}

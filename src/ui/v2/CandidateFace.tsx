@@ -143,12 +143,15 @@ export const CANDIDATE_REASON: Partial<Record<KandidatProjekcija['stanje'], stri
 };
 export type CandidateTone = 'warn' | 'muted';
 /** The reason line, only when it says something: an application that can simply be chosen, and one that was chosen or withdrawn, need none. */
-export function candidateStatus(k: Pick<KandidatProjekcija, 'stanje' | 'terminZauzet' | 'osnovaCene'>): { text: string; tone: CandidateTone } | null {
+export function candidateStatus(k: Pick<KandidatProjekcija, 'stanje' | 'terminZauzet' | 'osnovaCene' | 'nacinIzvrsenjaZahtevaPotvrdu'>): { text: string; tone: CandidateTone } | null {
   if (k.terminZauzet && (k.stanje === 'STALE' || k.stanje === 'SELECTABLE')) return {
     text: 'Termin zauzet · preklapa se sa drugim Dogovorom.', tone: 'warn',
   };
   if ((k.stanje === 'SELECTABLE' || k.stanje === 'STALE') && k.osnovaCene !== 'TOTAL' && k.osnovaCene !== 'HOURLY') return {
     text: 'Osnovica cene nije potvrđena. Podnosilac treba da pregleda i potvrdi prijavu.', tone: 'warn',
+  };
+  if ((k.stanje === 'SELECTABLE' || k.stanje === 'STALE') && k.nacinIzvrsenjaZahtevaPotvrdu) return {
+    text: 'Način izvršenja zahteva novu potvrdu prijave.', tone: 'warn',
   };
   const text = CANDIDATE_REASON[k.stanje];
   return text ? { text, tone: k.stanje === 'STALE' || k.stanje === 'OVERFILL' ? 'warn' : 'muted' } : null;
@@ -178,6 +181,10 @@ export function candidateCapacityLabel(k: Pick<KandidatProjekcija,'svojstvoPruza
   return k.svojstvoPruzaoca==='PRIVATE'?'Privatno lice':k.svojstvoPruzaoca==='BUSINESS'?'Poslovno (trgovac)':k.svojstvoPruzaoca==='UNKNOWN'?'Svojstvo nije potvrđeno':null;
 }
 
+export function candidateExecutionLabel(k: Pick<KandidatProjekcija,'nacinIzvrsenja'>): string | null {
+  return k.nacinIzvrsenja==='ON_SITE'?'Na licu mesta':k.nacinIzvrsenja==='REMOTE'?'Na daljinu':null;
+}
+
 export function candidateSpoken(k: KandidatProjekcija, taskTerm: string, timezone?: string | null, viewed = false, measure?: string | null): string {
   const trust = candidateTrust(k), reason = candidateStatus(k), has = candidateHas(k);
   const message = k.napomena?.trim() ?? '';
@@ -185,7 +192,7 @@ export function candidateSpoken(k: KandidatProjekcija, taskTerm: string, timezon
   const price = candidateValue(k), proposed = candidateTime(k, timezone);
   return [prijavaStatusWord(candidateChip(k, viewed)), `${trust.spoken.charAt(0).toLocaleUpperCase('sr-Latn-RS')}${trust.spoken.slice(1)}`,
     proposed ? `Može: ${proposed}` : `Termin: ${taskTerm}`, price.kind === 'amount' ? `Ponuda: ${price.amount} ${price.basis}` : UNPRICED, osoba(k.pokrivaMesta),
-    candidateCapacityLabel(k), has?.text ?? null,
+    candidateCapacityLabel(k), candidateExecutionLabel(k), has?.text ?? null,
     message ? `Poruka: „${preview.text}${preview.cut ? '…' : ''}“. Otvori prijavu za celu poruku` : null, reason?.text.replace(/\.$/, '') ?? measure ?? null]
     .filter((part): part is string => typeof part === 'string' && part.trim().length > 0).join('. ').concat('.');
 }
@@ -276,6 +283,7 @@ export const CandidateCard = memo(function CandidateCard({ candidate: k, timezon
         <View>
           <FactRow art="calendar" value={candidateTerm(k, timezone, fallbackTime)} />
           <FactRow art="users" value={osoba(k.pokrivaMesta)} />
+          {candidateExecutionLabel(k) ? <T variant="note">Način rada: {candidateExecutionLabel(k)}</T> : null}
           {has ? <FactRow art={has.art} value={has.text} /> : null}
         </View>
         {mark || message ? <View style={s.words}>
@@ -335,6 +343,7 @@ export const CandidateCompareCard = memo(function CandidateCompareCard({ candida
         {/* A column reads from its left edge: the quiet words too (review r4 rk item 7). */}
         <View style={s.cell}><T variant="label" tone="muted">Ponuda</T><PrijavaPriceText price={value} large={false} /></View>
         <View style={s.cell}><T variant="label" tone="muted">Ljudi</T><T variant="bodyStrong">{osoba(k.pokrivaMesta)}</T></View>
+        {candidateExecutionLabel(k) || k.nacinIzvrsenjaZahtevaPotvrdu ? <View style={s.cell}><T variant="label" tone="muted">Način rada</T><T variant="note">{candidateExecutionLabel(k) ?? 'Nije potvrđen'}</T></View> : null}
         {has ? <View style={s.cell}><T variant="label" tone="muted">Ima</T><T variant="note">{has.text.replace(/^Ima: /, '')}</T></View> : null}
         {message ? <View style={s.cell}><T variant="label" tone="muted">Poruka</T><T variant="note" tone="muted">{message}</T></View> : null}
       </Press>

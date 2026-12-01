@@ -222,6 +222,9 @@ export type DokazPrijave = {
 export type KandidatProjekcija = {
   /** Self-declared capacity saved with this exact application; missing/UNKNOWN is not private. */
   svojstvoPruzaoca?: 'PRIVATE' | 'BUSINESS' | 'UNKNOWN';
+  /** Confirmed on this exact application version; never inferred from profile or task. */
+  nacinIzvrsenja?: 'ON_SITE' | 'REMOTE';
+  nacinIzvrsenjaZahtevaPotvrdu?: boolean;
   /** Id prijave, ne id osobe. Izbor bira prijavu. */
   prijavaId: string;
   /** Current RPC values for this exact application; absent only in historical projections. */
