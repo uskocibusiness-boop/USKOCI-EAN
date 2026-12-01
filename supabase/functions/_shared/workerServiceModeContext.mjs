@@ -440,6 +440,12 @@ export function readWorkerProviderCapacityContext(context) {
   }
   return raw;
 }
+/** Provider-only projection: keep service identity and declaration, not SQL revision
+ * or transport envelope. The original owned context remains the binding authority. */
+export function workerProviderCapacityPromptContext(owned) {
+  return owned.services.map(({service, categoryId, capacity}) => ({service, categoryId, capacity}));
+}
+
 export function bindWorkerProviderCapacityProposals(raw, context, effectiveSkills, owned) {
   const result=inspectWorkerProviderCapacityChanges(raw,context,effectiveSkills,owned.services);
   // Only current USER evidence can create/change a declaration. A repeated
