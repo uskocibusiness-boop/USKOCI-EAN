@@ -152,3 +152,74 @@ test('specific language lessons keep distinct service identities through need an
   assert.deepEqual(worker.proposals.map(p => p.categoryId), [english, french]);
   assert.ok(worker.proposals.every(p => p.categoryId !== family));
 });
+
+function fullCatalogFixture(version, label = 'Krečenje', alias = 'Moleraj') {
+  return { ok: true, data: { catalogVersion: version, catalogFingerprint: 'a'.repeat(32), count: 2,
+    categories: [
+      { categoryId: 'root', parentId: null, label: 'Zanat', isLeaf: false, modes: ['ON_SITE'], aliases: [] },
+      { categoryId: 'leaf', parentId: 'root', label, isLeaf: true, modes: ['ON_SITE'], aliases: [alias] },
+    ] } };
+}
+
+test('full catalog RAM snapshot is immutable, reused and shares a single cold read', async () => {
+  const { loadFullCatalogTree, invalidateCatalogCache, formatFullCatalogHierarchy } =
+    await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
+  invalidateCatalogCache();
+  let reads = 0;
+  const rpc = async name => { assert.equal(name, 'rpc_taxonomy_fetch_snapshot_v1'); reads++; return fullCatalogFixture(1); };
+  try {
+    const [a, b] = await Promise.all([loadFullCatalogTree(rpc), loadFullCatalogTree(rpc)]);
+    assert.equal(a, b);
+    assert.equal(reads, 1);
+    assert.equal(await loadFullCatalogTree(rpc), a);
+    assert.equal(reads, 1);
+    assert.ok(Object.isFrozen(a.categories));
+    assert.ok(Object.isFrozen(a.categories[1]));
+    assert.ok(Object.isFrozen(a.categories[1].aliases));
+    assert.equal(formatFullCatalogHierarchy(a), formatFullCatalogHierarchy({ verifiedComplete: true, categories: a.categories }));
+    assert.throws(() => a.categories[1].aliases.push('invalid'), TypeError);
+  } finally { invalidateCatalogCache(); }
+});
+
+test('invalidated in-flight catalog cannot overwrite the newer snapshot or clear its pending load', async () => {
+  const { loadFullCatalogTree, invalidateCatalogCache, formatFullCatalogHierarchy } =
+    await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
+  invalidateCatalogCache();
+  let releaseOld, releaseNew, newReads = 0;
+  const oldRpc = () => new Promise(resolve => { releaseOld = resolve; });
+  const newRpc = () => { newReads++; return new Promise(resolve => { releaseNew = resolve; }); };
+  try {
+    const old = loadFullCatalogTree(oldRpc);
+    invalidateCatalogCache();
+    const newer = loadFullCatalogTree(newRpc);
+    releaseOld(fullCatalogFixture(1));
+    await new Promise(resolve => setImmediate(resolve));
+    const third = loadFullCatalogTree(newRpc);
+    assert.equal(newReads, 1);
+    releaseNew(fullCatalogFixture(2, 'Krečenje zidova', 'Molerisanje'));
+    const [a, b, c] = await Promise.all([old, newer, third]);
+    assert.equal(a, b); assert.equal(b, c);
+    assert.equal(c.catalogVersion, 2);
+    assert.match(formatFullCatalogHierarchy(c), /Molerisanje/);
+    assert.equal(await loadFullCatalogTree(newRpc), c);
+    assert.equal(newReads, 1);
+  } finally { invalidateCatalogCache(); }
+});
+
+test('one cancelled catalog reader does not poison a second live reader', async () => {
+  const { loadFullCatalogTree, invalidateCatalogCache } =
+    await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
+  invalidateCatalogCache();
+  let release, reads = 0;
+  const cancelled = new AbortController(), live = new AbortController();
+  try {
+    const first = loadFullCatalogTree(() => new Promise(resolve => { release = resolve; }), cancelled.signal);
+    const firstRejected = assert.rejects(first, /FULL_CATALOG_ABORTED/);
+    const second = loadFullCatalogTree(async () => { reads++; return fullCatalogFixture(3); }, live.signal);
+    cancelled.abort();
+    release(fullCatalogFixture(2));
+    await firstRejected;
+    assert.equal((await second).catalogVersion, 3);
+    assert.equal(reads, 1);
+  } finally { invalidateCatalogCache(); }
+});
