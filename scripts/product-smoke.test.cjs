@@ -108,12 +108,27 @@ test('signed task readiness follows the server handoff projection',async t=>{
   const ts=require('typescript'),mod={exports:{}};
   const source=fs.readFileSync(path.join(root,'src/features/ai/intake/intakeReviewReadiness.ts'),'utf8');
   const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-  // Unit boundary: decoded location/summary inputs, no provider, transport or native calls.
+  // Use the actual pure execution-scope owner; the fixture supplies a completed
+  // physical pin projection without pulling in provider/transport/native code.
+  const locationModules = new Map();
+  const loadLocation = name => {
+    if (locationModules.has(name)) return locationModules.get(name);
+    const module = { exports: {} };
+    const input = fs.readFileSync(path.join(root, 'src/lib', name + '.ts'), 'utf8');
+    const output = ts.transpileModule(input, {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+    new Function('module','exports','require',output)(module,module.exports,spec=>{
+      if (spec==='./market'||spec==='./publicGrid') return loadLocation(spec.slice(2));
+      throw Error('UNEXPECTED_LOCATION_IMPORT:'+spec);
+    });
+    locationModules.set(name,module.exports);
+    return module.exports;
+  };
+  const {needExecutionScopes}=loadLocation('location');
   new Function('module','exports','require',js)(mod,mod.exports,id=>{
     if(id==='../../../contracts/workerProviderCapacityReview')return {WORKER_PROVIDER_CAPACITY_POLICY:'SIGNED_PROVIDER_CAPACITY_V1'};
     if(id==='../../../data/reviewFactProblem')return {reviewFactProblem:()=>null};
     if(id==='../../../ui/v2/draftSummary')return {completeDraftProposal:()=>true};
-    if(id==='../../../lib/location')return {normalizeNeedLocation:v=>v?.geography?v:null,pointsMissing:()=>({total:1,done:1})};
+    if(id==='../../../lib/location')return {normalizeNeedLocation:v=>v?.geography?v:null,pointsMissing:()=>({total:1,done:1}),needExecutionScopes};
     throw Error('UNEXPECTED_READINESS_IMPORT:'+id);
   });
   const now=Date.parse('2026-11-04T12:00:00Z');

@@ -74,6 +74,9 @@ test('P6 PAGE traverses 5,001 public items through 101 bounded 50-item requests 
 
 test('mixed tasks are one identity in either work filter, with their physical point retained',()=>{
  const {matchesWorkMode,workMode,discoveryItems,publicFeatures,publicArea}=h.load('src/data/marketplaceView.ts');
+ // The harness supplies only inert native styles. TaskFace's actual module
+ // creates its title style at import time, so provide its expected token shape.
+ h.stubs['src/ui/system/tokens.ts'].sys.type.cardTitle={fontWeight:'600'};
  const {taskPlace}=h.load('src/ui/v2/TaskFace.tsx');
  const physical={id:id(801),naslov:'Časovi francuskog',podrucjeTekst:'Novi Sad',uslovi:[],
   detalji:{rezimLokacije:'STATIONARY',geografija:{mode:'STATIONARY',start:{city:'Novi Sad'}}},priblizno:{lat:45.25,lng:19.84}};

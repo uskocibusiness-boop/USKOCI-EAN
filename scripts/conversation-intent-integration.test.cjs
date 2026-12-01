@@ -656,7 +656,7 @@ test('Worker actual Edge: unchanged owned services need no repeated provider tax
     patch: { availability: null, displayName: 'Ana' }, serviceModeChangesJson: '[]', taxonomyDecisions: [],
   }), { singlePass: true, skills: ['Lektura'], serviceModeContext: modeContext(saved), catalog: mutationCatalog }).run();
   const request = result.calls.find(call => call.name.endsWith(':streamGenerateContent')).args;
-  assert.match(JSON.stringify(request.systemInstruction), /Omit taxonomyDecisions entries for unchanged owned saved or draft identities/);
+  assert.match(JSON.stringify(request.systemInstruction), /Omit unchanged owned saved\/draft identities; server revalidates and carries them/);
   assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify(result.logs));
   assert.deepEqual(result.writes[0].args.p_output.patch, { displayName: 'Ana' });
   assert.deepEqual(planBindings(result), saved);
@@ -770,8 +770,10 @@ test('Worker actual Edge: paused now toggle is rejected without changing weekly 
   assert.equal(result.writes[0].args.p_output.safety, 'ALLOW');
   assert.equal(result.calls.filter(call => /streamGenerateContent/.test(call.name)).length, 1);
   const request = result.calls.find(call => /streamGenerateContent/.test(call.name)).args;
-  assert.ok(request.generationConfig.responseSchema.properties.availabilityChange.required.includes('scope'));
-  assert.ok(!request.generationConfig.responseSchema.properties.availabilityChange.properties.scope.enum.includes('NOW'));
+  const schema = request.generationConfig.responseSchema;
+  assert.equal(Object.hasOwn(schema.properties, 'availabilityChange'), false, 'fresh schema must not solicit retired availability');
+  assert.equal(schema.required.includes('availabilityChange'), false);
+  assert.equal(Object.hasOwn(schema.properties.patch.properties, 'availability'), false);
 });
 
 test('Worker actual Edge: historical availability evidence cannot authorize a new calendar change', async () => {

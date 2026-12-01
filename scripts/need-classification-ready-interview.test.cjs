@@ -245,13 +245,13 @@ test('a unique known catalog leaf can skip repeated provider decision but still 
     aliases: ['Израда хербаријума'], modes: ['REMOTE'] }];
   const result = await needHarness(text, provider(text), { activeFacts: herbarium, catalog }).run();
   assert.equal(result.provider.length, 1);
-  assert.match(runtimeText(result.provider[0].args), /Ako se usluga, obim, način rada i predaja ne menjaju, vratite taxonomyDecisions=\[\]/);
-  assert.match(runtimeText(result.provider[0].args), /Ako se menjaju, vratite novu odluku/);
+  assert.match(runtimeText(result.provider[0].args), /Ako su usluga, obim, način rada i predaja nepromenjeni, taxonomyDecisions=\[\]/);
+  assert.match(runtimeText(result.provider[0].args), /Za stvarnu promenu posla, obima, načina ili predaje vratite novu odluku/);
   assert.equal(result.writes[0].name, 'rpc_ai_complete_need_turn_with_first_plan_service');
   assert.equal(result.writes[0].args.p_taxonomy_plan.proposals[0].categoryId, id(30));
   for (const entries of [[{ ...catalog[0], modes: ['ON_SITE'] }], [...catalog, { ...catalog[0], categoryId: id(31) }]]) {
     const other = await needHarness(text, provider(text), { activeFacts: herbarium, catalog: entries }).run();
-    assert.doesNotMatch(runtimeText(other.provider[0].args), /vratite taxonomyDecisions=\[\]/);
+    assert.doesNotMatch(runtimeText(other.provider[0].args), /Ako su usluga, obim, način rada i predaja nepromenjeni, taxonomyDecisions=\[\]/);
   }
 });
 

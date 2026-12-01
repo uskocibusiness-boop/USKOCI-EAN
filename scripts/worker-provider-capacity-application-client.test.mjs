@@ -115,7 +115,27 @@ test('owned application list and exact location preserve the accepted alternativ
 });
 
 
-test('named application review reads forward the owned abort signal',()=>{
- const client=read('src/data/myApplicationsClientService.ts');
- assert.equal(client.split("typeof request.abortSignal === 'function' ? request.abortSignal(signal) : request").length,4);
+test('named application review reads forward the exact owned abort signal on all four paths',async()=>{
+ const ts=requireTypeScript(), source=read('src/data/myApplicationsClientService.ts');
+ const compiled=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
+ const mod={exports:{}}, signal=new AbortController().signal, calls=[];
+ const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
+ const builder=kind=>({select(){return this},eq(){return this},abortSignal(value){calls.push([kind,value]);return this},
+   maybeSingle(){assert.deepEqual(calls.at(-1),[kind,signal]);return Promise.resolve({data:null})}});
+ const client={from:()=>builder('owned-row'),rpc:name=>builder(name)};
+ new Function('module','exports','require',compiled)(mod,mod.exports,name=>{
+   if(name==='./supabaseClient') return {supabaseKlijent:()=>client};
+   if(name==='../store/sesija') return {sesijaSada:()=>({user:{id:id(1)},accountRevision:1})};
+   if(name==='../lib/calendarTime') return {};
+   if(name==='./serverReceipt') return {uuid:v=>typeof v==='string',positiveInteger:v=>Number.isInteger(v)&&v>0,
+     failure:()=>{throw Error('UNEXPECTED_FAILURE')},readOwnedResult:async options=>options.request(signal)};
+   throw Error('UNEXPECTED_APPLICATION_IMPORT:'+name);
+ });
+ const p={prijavaId:id(2),potrebaId:id(3),prijavaVerzija:2,potrebaRevizija:3,prijavaRevizija:1};
+ await mod.exports.readApplicationCommandState(p);
+ await mod.exports.readApplicationCommandState(p,true);
+ await mod.exports.readExistingApplicationInterval(p);
+ await mod.exports.readStaleApplicationCapacity(p);
+ assert.deepEqual(calls,[['owned-row',signal],['rpc_read_own_application_command_state_v1',signal],
+   ['owned-row',signal],['rpc_get_stale_response_capacity_v1',signal]]);
 });

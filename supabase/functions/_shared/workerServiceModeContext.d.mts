@@ -37,6 +37,7 @@ export type WorkerBoundProviderCapacityProposal = WorkerProviderCapacityProposal
 export function workerProviderCapacitySchema(schema: Record<string, any>): Record<string, any>;
 export function workerProviderCapacityInstruction(): string;
 export function readWorkerProviderCapacityContext(context: Record<string, any>): WorkerProviderCapacityContext | null;
+export function workerProviderCapacityPromptContext(owned: WorkerProviderCapacityContext): Array<Pick<WorkerProviderCapacityContextRow, 'service' | 'categoryId' | 'capacity'>>;
 export function inspectWorkerProviderCapacityChanges(raw: unknown, context: { messages: Array<{ role: string; body?: unknown }> },
   effectiveSkills: readonly string[], owned?: readonly WorkerProviderCapacityContextRow[]): {
   changes: WorkerProviderCapacityProposal[]; invalidServices: string[]; valid: boolean;
