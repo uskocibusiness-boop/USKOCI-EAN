@@ -61,3 +61,14 @@ test('application shortcut locks the existing session and Need/Response before o
  const profile=rpc.indexOf('account_id=aid FOR UPDATE;',open);
  assert.ok(advisory>=0&&advisory<session&&session<need&&need<response&&response<open&&open<profile);
 });
+
+
+test('mixed optional service prepare binds the displayed identity before server draft creation',()=>{
+ const client=read('src/data/applicationServiceClientService.ts'),sql=read('scripts/sql/need_mixed_execution_profile_offer_candidate.sql');
+ assert.match(client,/p_expected_category_id:prepare\?identity!\.categoryId:null,p_expected_service_label:prepare\?identity!\.service:null/);
+ const rpc=sql.split('CREATE FUNCTION public.rpc_worker_service_from_application(')[1];
+ assert.ok(rpc.indexOf('task.category_id IS DISTINCT FROM p_expected_category_id')<rpc.indexOf('doc:=public.rpc_open_worker_ai(application.id)'));
+ assert.equal((rpc.match(/plan->>'categoryLabel' IS DISTINCT FROM p_expected_service_label/g)||[]).length,2);
+ assert.match(rpc,/p_prepare,NULL::text\[\],NULL::text,NULL::integer,NULL::uuid,NULL::text/);
+ assert.match(sql,/NEED_MIXED_EXECUTION_SOURCE_ONLY/);
+});

@@ -13,7 +13,7 @@ export function ApplicationServiceOffer({ input, openProfile, receiptOnly = fals
   input: ApplicationServiceIntent; openProfile: () => void; receiptOnly?: boolean; onDismiss?: () => void;
 }) {
   const owner = useMemo(() => ({ input: { ...input }, focused: false, generation: 0, busy: false, explicitAddition: false,
-    checkOnIdle: false, dismissed: false, selection: null as readonly ApplicationServiceMode[]|null, capacitySelection: null as ApplicationServiceCapacity|null, capacityRevision: null as number|null, cancelWait: null as (() => void) | null }),
+    checkOnIdle: false, dismissed: false, offerKey: null as string|null, selection: null as readonly ApplicationServiceMode[]|null, capacitySelection: null as ApplicationServiceCapacity|null, capacityRevision: null as number|null, cancelWait: null as (() => void) | null }),
     [input.accountId, input.accountRevision, input.applicationId, input.applicationVersion, input.needId, input.profileId]);
   const [value, setValue] = useState<ApplicationServiceResult | null>(null);
   const [busy, setBusy] = useState(false);
@@ -79,6 +79,14 @@ export function ApplicationServiceOffer({ input, openProfile, receiptOnly = fals
       }
       if (!current(generation)) return;
       if (result.ok) {
+        const freshOffer = result.podatak.state==='NONE' ? result.podatak.offer : undefined;
+        if (freshOffer) {
+          const offerKey = JSON.stringify([freshOffer.categoryId, freshOffer.service, freshOffer.modes, freshOffer.providerCapacity, freshOffer.capacityRevision]);
+          if (owner.offerKey !== offerKey) {
+            owner.selection = null; owner.capacitySelection = null; owner.capacityRevision = null;
+            owner.offerKey = offerKey;
+          }
+        }
         setValue(result.podatak); setAlreadyPresent(false); setNeedsProfile(null); setUncertain(false);
       }
       else if (result.kod === 'APPLICATION_SERVICE_ALREADY_PRESENT') {

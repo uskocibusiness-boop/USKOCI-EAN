@@ -172,3 +172,16 @@ test('UX01 optional profile-review fallback does not carry to another account',a
  assert.equal(nodes(h.r,n=>n.props.testID==='application-service-offer').length,0);
  assert.equal(count(h,'save'),0);await h.stop();
 });
+
+
+test('UX01 changed canonical offer resets previously selected modes and capacity',async()=>{
+ const offer={state:'NONE',offer:{service:'Časovi francuskog',categoryId:'category',modes:['ON_SITE','REMOTE'],providerCapacity:null,capacityRevision:0}};
+ const changed={...offer,offer:{...offer.offer,service:'Časovi engleskog',categoryId:'other'}};
+ const h=await setup([{ok:true,podatak:offer},{ok:true,podatak:changed}],{receiptOnly:true});
+ const add='Dodajte uslugu u radni profil';
+ await press(target(h.r,'Na oba načina'));await press(target(h.r,'Kao privatno lice'));
+ assert.equal(target(h.r,add).props.disabled,false);
+ await RTR.act(async()=>{h.blur();h.refocus();});
+ assert.equal(target(h.r,add).props.disabled,true);
+ assert.equal(count(h,'save'),0);assert.ok(h.calls.every(x=>x.kind!=='read'||!x.prepare));await h.stop();
+});

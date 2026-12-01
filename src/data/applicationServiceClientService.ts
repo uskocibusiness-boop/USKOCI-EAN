@@ -112,6 +112,7 @@ export const applicationServiceClientService = {
         p_expected_user_id: input.accountId, p_application_id: input.applicationId,
         p_worker_profile_id: input.profileId, p_expected_application_version: input.applicationVersion, p_prepare: prepare, p_execution_modes:selected,
         p_provider_capacity:prepare?declaration!.capacity:null,p_expected_capacity_revision:prepare?declaration!.previousRevision:null,
+        p_expected_category_id:prepare?identity!.categoryId:null,p_expected_service_label:prepare?identity!.service:null,
       }).abortSignal(signal),
       decode(raw) {
         const result=decodeApplicationServiceResult(raw,input);

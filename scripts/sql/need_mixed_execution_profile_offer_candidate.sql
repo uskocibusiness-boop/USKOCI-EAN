@@ -125,7 +125,7 @@ $definition$;
  IF (SELECT to_jsonb(p)-'prosrc' FROM pg_proc p WHERE p.oid=target) IS DISTINCT FROM original THEN RAISE EXCEPTION 'APPLICATION_SERVICE_METADATA_DRIFT'; END IF;
 END $checked$;
 
-CREATE FUNCTION public.rpc_worker_service_from_application(p_expected_user_id uuid, p_application_id uuid, p_worker_profile_id uuid, p_expected_application_version integer, p_prepare boolean, p_execution_modes text[], p_provider_capacity text, p_expected_capacity_revision integer)
+CREATE FUNCTION public.rpc_worker_service_from_application(p_expected_user_id uuid, p_application_id uuid, p_worker_profile_id uuid, p_expected_application_version integer, p_prepare boolean, p_execution_modes text[], p_provider_capacity text, p_expected_capacity_revision integer, p_expected_category_id uuid, p_expected_service_label text)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -164,10 +164,12 @@ BEGIN
     THEN RAISE EXCEPTION 'APPLICATION_SERVICE_MODE_REQUIRED' USING errcode='22023'; END IF;
     chosen:=ARRAY(SELECT m FROM unnest(p_execution_modes) m ORDER BY m);
   END IF;
-  IF (p_execution_modes IS NULL OR NOT p_prepare) AND (p_provider_capacity IS NOT NULL OR p_expected_capacity_revision IS NOT NULL) THEN
+  IF (p_execution_modes IS NULL OR NOT p_prepare) AND (p_provider_capacity IS NOT NULL OR p_expected_capacity_revision IS NOT NULL OR p_expected_category_id IS NOT NULL OR p_expected_service_label IS NOT NULL) THEN
     RAISE EXCEPTION 'APPLICATION_SERVICE_INPUT_INVALID' USING errcode='22023'; END IF;
   IF p_prepare AND p_execution_modes IS NOT NULL AND (coalesce(p_provider_capacity,'') NOT IN ('PRIVATE','BUSINESS') OR p_expected_capacity_revision IS NULL OR p_expected_capacity_revision<0) THEN
     RAISE EXCEPTION 'APPLICATION_SERVICE_CAPACITY_REQUIRED' USING errcode='22023'; END IF;
+  IF p_prepare AND p_execution_modes IS NOT NULL AND (p_expected_category_id IS NULL OR p_expected_service_label IS NULL OR btrim(p_expected_service_label)='' OR length(p_expected_service_label)>120) THEN
+    RAISE EXCEPTION 'APPLICATION_SERVICE_INPUT_INVALID' USING errcode='22023'; END IF;
   SELECT * INTO application FROM public.marketplace_responses
     WHERE id=p_application_id AND worker_account_id=aid AND worker_profile_id=p_worker_profile_id;
   IF NOT FOUND THEN RAISE EXCEPTION 'APPLICATION_SERVICE_DENIED' USING errcode='42501'; END IF;
@@ -182,6 +184,10 @@ BEGIN
   IF NOT FOUND OR profile.profile_status<>'ACTIVE' THEN
     RAISE EXCEPTION 'WORKER_PROFILE_RESTRICTED' USING errcode='42501';
   END IF;
+  -- Bind the current canonical identity before even reusing a prepared review.
+  IF p_prepare AND p_execution_modes IS NOT NULL AND (task.category_id IS DISTINCT FROM p_expected_category_id OR NOT EXISTS(
+    SELECT 1 FROM private.work_taxonomy_categories c WHERE c.id=task.category_id AND c.state='ESTABLISHED' AND c.label=p_expected_service_label)) THEN
+    RAISE EXCEPTION 'APPLICATION_SERVICE_TASK_CHANGED' USING errcode='PT409'; END IF;
   result:=jsonb_build_object('accountId',aid,'applicationId',application.id,
     'needId',application.need_id,'profileId',profile.id,'applicationVersion',p_expected_application_version);
   marker:='APPLICATION_SERVICE:'||application.id::text||':'||p_expected_application_version::text;
@@ -207,6 +213,8 @@ BEGIN
         WHERE cap->>'categoryId'=task.category_id::text AND cap->>'capacity'=p_provider_capacity
           AND cap->'previousRevision'=to_jsonb(p_expected_capacity_revision))))
       THEN RAISE EXCEPTION 'APPLICATION_SERVICE_DRAFT_CHANGED' USING errcode='PT409'; END IF;
+      IF p_prepare AND p_execution_modes IS NOT NULL AND EXISTS(SELECT 1 FROM jsonb_array_elements(targets) plan WHERE plan->>'categoryId' IS DISTINCT FROM p_expected_category_id::text OR plan->>'categoryLabel' IS DISTINCT FROM p_expected_service_label OR plan->>'service' IS DISTINCT FROM p_expected_service_label) THEN
+        RAISE EXCEPTION 'APPLICATION_SERVICE_TASK_CHANGED' USING errcode='PT409'; END IF;
       target:=targets->0;
       IF p_execution_modes IS NOT NULL THEN result:=result||jsonb_build_object('selectedModes',to_jsonb(reviewed)); END IF;
       IF target IS NULL THEN
@@ -295,6 +303,9 @@ BEGIN
     OR NOT EXISTS(SELECT 1 FROM private.work_taxonomy_category_modes m WHERE m.category_id=category.id AND m.execution_scope=scope)
   THEN RAISE EXCEPTION 'APPLICATION_SERVICE_TASK_CHANGED' USING errcode='PT409'; END IF;
 
+  IF p_prepare AND p_execution_modes IS NOT NULL AND (category.id IS DISTINCT FROM p_expected_category_id OR category.label IS DISTINCT FROM p_expected_service_label) THEN
+    RAISE EXCEPTION 'APPLICATION_SERVICE_TASK_CHANGED' USING errcode='PT409'; END IF;
+
   -- Existing service means no offer, even if the task has a different mode.
   -- The original area is preserved; adding a new area remains in JA MOGU.
   IF EXISTS(SELECT 1 FROM private.provider_service_categories_v1(aid) c WHERE c.category_id=task.category_id) THEN
@@ -369,7 +380,8 @@ BEGIN
     RAISE EXCEPTION 'PROVIDER_CAPACITY_STALE' USING errcode='PT409'; END IF;
   -- Re-read the actual canonical label/modes after acquiring the existing locks.
   -- A renamed/retired category must not yield a review for the old offer.
-  IF NOT EXISTS(SELECT 1 FROM private.work_taxonomy_categories c WHERE c.id=task.category_id
+  IF (p_execution_modes IS NOT NULL AND (task.category_id IS DISTINCT FROM p_expected_category_id OR category.label IS DISTINCT FROM p_expected_service_label))
+    OR NOT EXISTS(SELECT 1 FROM private.work_taxonomy_categories c WHERE c.id=task.category_id
       AND c.state='ESTABLISHED' AND c.label=category.label
       AND private.taxonomy_category_path_valid_v1(c.id)
       AND NOT EXISTS(SELECT 1 FROM private.work_taxonomy_categories child WHERE child.parent_id=c.id AND child.state='ESTABLISHED'))
@@ -404,6 +416,8 @@ BEGIN
         WHERE cap->>'categoryId'=task.category_id::text AND cap->>'capacity'=p_provider_capacity
           AND cap->'previousRevision'=to_jsonb(p_expected_capacity_revision))))
     THEN RAISE EXCEPTION 'APPLICATION_SERVICE_DRAFT_CHANGED' USING errcode='PT409'; END IF;
+    IF p_prepare AND p_execution_modes IS NOT NULL AND EXISTS(SELECT 1 FROM jsonb_array_elements(targets) plan WHERE plan->>'categoryId' IS DISTINCT FROM p_expected_category_id::text OR plan->>'categoryLabel' IS DISTINCT FROM p_expected_service_label OR plan->>'service' IS DISTINCT FROM p_expected_service_label) THEN
+        RAISE EXCEPTION 'APPLICATION_SERVICE_TASK_CHANGED' USING errcode='PT409'; END IF;
     target:=targets->0;
     IF p_execution_modes IS NOT NULL THEN result:=result||jsonb_build_object('selectedModes',to_jsonb(reviewed)); END IF;
     RETURN result||jsonb_build_object('state','READY','service',target->>'service','mode',target->>'mode',
@@ -502,8 +516,8 @@ BEGIN
   RETURN result||jsonb_build_object('state','READY','service',v_service,'mode',target->>'mode',
     'categoryId',task.category_id,'handoff',target->'handoff','review',doc);
 END $function$;
-REVOKE ALL ON FUNCTION public.rpc_worker_service_from_application(uuid,uuid,uuid,integer,boolean,text[],text,integer) FROM PUBLIC,anon,authenticated,service_role;
-GRANT EXECUTE ON FUNCTION public.rpc_worker_service_from_application(uuid,uuid,uuid,integer,boolean,text[],text,integer) TO authenticated;
+REVOKE ALL ON FUNCTION public.rpc_worker_service_from_application(uuid,uuid,uuid,integer,boolean,text[],text,integer,uuid,text) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.rpc_worker_service_from_application(uuid,uuid,uuid,integer,boolean,text[],text,integer,uuid,text) TO authenticated;
 DO $checked$
 DECLARE target regprocedure:=to_regprocedure('public.rpc_worker_service_from_application(uuid, uuid, uuid, integer, boolean)'); original jsonb;
 BEGIN
@@ -518,7 +532,7 @@ BEGIN
  SET search_path TO 'pg_catalog'
 AS $function$
 BEGIN
- RETURN public.rpc_worker_service_from_application(p_expected_user_id,p_application_id,p_worker_profile_id,p_expected_application_version,p_prepare,NULL::text[],NULL::text,NULL::integer);
+ RETURN public.rpc_worker_service_from_application(p_expected_user_id,p_application_id,p_worker_profile_id,p_expected_application_version,p_prepare,NULL::text[],NULL::text,NULL::integer,NULL::uuid,NULL::text);
 END;
 $function$
 $definition$;
