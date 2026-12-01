@@ -437,11 +437,13 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
   const stream=new ReadableStream<Uint8Array>({
     start(controller) {
       const work=(async()=>{
+      const recordStreamDelivery=createAiFirstTextRecorder('WORKER',startedAt,'STREAM_DELIVERY');
       const send=(kind:string,extra:Record<string,unknown>={})=> {
         // A gone client is not a failed turn: delivery stops, completion continues.
         if (abort.signal.aborted) return;
         controller.enqueue(encoder.encode('data: '+JSON.stringify({conversationId:input.conversationId,clientRequestId:input.clientRequestId,
           turnId:claim.turn.turnId,attemptId:claim.turn.attemptId,sequence:++sequence,kind,...extra})+'\n\n'));
+        if(kind==='text_delta') recordStreamDelivery(extra.text);
       };
       const usage:{value:GeminiUsage|null}={value:null};
       const finishKinds = JSON.parse(body)?.generationConfig?.responseSchema?.properties?.conversationIntent?.properties?.kind?.enum;
