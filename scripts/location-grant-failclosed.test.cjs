@@ -165,3 +165,11 @@ test('every account erasure uses the shared helper, never a bare multiRemove cal
     assert.match(src,/removeStorageKeys\(storage, keys\)/,f);
   }
 });
+
+test('WI-17: opening the screen never grants exact-location access from the client', () => {
+  assert.doesNotMatch(file, /autoGranted/);
+  // The only grant call is the requester's explicit action (button onPress).
+  const calls = [...file.matchAll(/setGrant\(([^)]*)\)/g)].map(m => m[1]);
+  assert.deepEqual(calls.filter(arg => arg !== 'allow: boolean'), ['!granted'], 'only the explicit Podelite/Sakrijte button calls setGrant');
+  assert.match(file, /onPress=\{\(\) => \{ void setGrant\(!granted\); \}\}/);
+});

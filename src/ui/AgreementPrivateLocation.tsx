@@ -156,7 +156,6 @@ function LocationSession({ agreementId, accountId, accountRevision, requesterId,
   });
   // Every fresh read (open, refresh, return to foreground) asks the server once more; one attempt per read.
   const autoShownFor = useRef<object | null>(null);
-  const autoGranted = useRef(false);
   useEffect(() => {
     if (!enabled || editor.loading || editor.busy || editor.uncertain || editor.error) return;
     if (accountId === workerId && granted && grant && !privateData) {
@@ -164,10 +163,9 @@ function LocationSession({ agreementId, accountId, accountRevision, requesterId,
         autoShownFor.current = editor.data;
         void show();
       }
-    } else if (accountId === requesterId && editor.data && editor.data.state.grants.length === 0 && !autoGranted.current) {
-      autoGranted.current = true;
-      void setGrant(true);
     }
+    // WI-17 / O-15: opening this screen never grants access. The server grants it when an ON_SITE Dogovor is
+    // confirmed; the requester's own Podelite/Sakrijte action stays available for an older Dogovor without a grant.
   });
   const locked = !enabled || editor.loading || editor.busy || editor.uncertain || !editor.data;
   // How long the access lasts, when the read says so: a grant with an end names it; one without lasts until it is
