@@ -7,7 +7,9 @@ import { ProfilePhoto } from '../media/ContextPhotos';
  * with that author's own stand-in, never the owner's letters or the owned-media path.
  */
 export function ownPreviewPhoto(ownProfileId: string | null | undefined, ownName: string | null | undefined) {
-  return (profileId: string, size?: number, fallback?: ReactNode): ReactNode => ownProfileId && profileId === ownProfileId
-    ? <ProfilePhoto profileId={profileId} size={size} initial={ownName} own />
-    : <ProfilePhoto profileId={profileId} size={size} fallback={fallback} />;
+  return function previewFace(profileId: string, size?: number, fallback?: ReactNode): ReactNode {
+    return ownProfileId && profileId === ownProfileId
+      ? <ProfilePhoto profileId={profileId} size={size} initial={ownName} own />
+      : <ProfilePhoto profileId={profileId} size={size} fallback={fallback} />;
+  };
 }
