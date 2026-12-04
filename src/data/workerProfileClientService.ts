@@ -1,5 +1,3 @@
-import { workerCapacityRevision, workerCapacityValue } from '../contracts/workerCapacity';
-import { workerCapacityClientService } from './workerCapacityClientService';
 import type { AzurirajProfilKomanda, Ishod, Izvor } from './ports';
 import { sesijaSada } from '../store/sesija';
 import { capabilityTerms } from '../lib/capabilityTerms';
@@ -138,9 +136,13 @@ export const workerProfileClientService: WorkerProfileClientService = {
     if (input.dostupanOdmah !== undefined) {
       return failure('PROFILE_AVAILABILITY_REQUIRES_REVIEW', 'Dostupnost menjajte kroz podešavanje dostupnosti.');
     }
-    const capacityEdit = input.kapacitetTima !== undefined || input.capacityRevision !== undefined;
-    if (capacityEdit && (!workerCapacityValue(input.kapacitetTima) || !workerCapacityRevision(input.capacityRevision))) {
-      return failure('WORKER_CAPACITY_INPUT_INVALID', 'Unesite ceo broj od 1 do 50 ljudi i učitaj aktuelni profil.');
+    // N-15 (WI-20): team capacity and activation are written only by the confirmed JA MOGU review (rpc_save_worker_ai_review).
+    // rpc_save_worker_capacity and rpc_complete_worker_profile are closed for authenticated on DEV; refuse here, never call them.
+    if (input.kapacitetTima !== undefined || input.capacityRevision !== undefined) {
+      return failure('PROFILE_CAPACITY_REQUIRES_REVIEW', 'Kapacitet tima menjajte kroz razgovor u radnom profilu.');
+    }
+    if (input.zavrsi === true) {
+      return failure('PROFILE_ACTIVATION_REQUIRES_REVIEW', 'Profil se aktivira potvrdom u razgovoru.');
     }
     const patch: Record<string, unknown> = {};
     for (const [field, column] of Object.entries(TEXT_FIELDS)) {
@@ -155,7 +157,6 @@ export const workerProfileClientService: WorkerProfileClientService = {
       patch[column] = terms;
     }
     if (input.zavrsi !== undefined && typeof input.zavrsi !== 'boolean') return failure('PROFILE_INPUT_INVALID', 'Radnja profila nije ispravna.');
-    const activate = input.zavrsi === true;
     inFlight.add(lock);
     async function run<T>(options: Omit<ReceiptOptions<T>, 'errors'> & { request: () => PromiseLike<unknown> }): Promise<Ishod<T>> {
       const result = await readOwnedResult({ ...options, errors: COPY, account });
@@ -202,17 +203,6 @@ export const workerProfileClientService: WorkerProfileClientService = {
           decode: raw => profileRow(raw, account.accountId, expectedId),
         });
         if (!updated.ok) return updated;
-      }
-      if (capacityEdit) {
-        const result = await workerCapacityClientService.save({ teamCapacity: input.kapacitetTima as number,
-          expectedRevision: input.capacityRevision as string }, account);
-        if (!result.ok) return result;
-        if (!sameId(result.podatak.capacity.profileId, profileId)) return failure('PROFILE_INVALID_RESPONSE', 'Ponovo učitaj radni profil.');
-      }
-      if (activate) {
-        const result = await run({ request: () => supabase.rpc('rpc_complete_worker_profile', { p_profile_id: profileId }),
-          fallback: 'PROFILE_ACTIVATION_FAILED', invalid: 'PROFILE_INVALID_RESPONSE', write: true, decode: raw => raw === null ? true : null });
-        if (!result.ok) return result;
       }
       return { ok: true, podatak: null };
     } catch {
