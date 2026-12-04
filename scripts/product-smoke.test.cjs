@@ -65,6 +65,22 @@
             } finally {console.info=original;}
           });
 
+
+// WI-01 (F-003/FA-018): check the relay callbacks by object properties of the one WORKER provider call, not by
+// textual adjacency. A harmless reorder passes; a missing callback fails (negative control below).
+function workerProviderCallBindsRelay(source){
+  const calls=[];
+  for(let at=source.indexOf('streamGeminiTask({');at>=0;at=source.indexOf('streamGeminiTask({',at+1)){
+    let depth=0,end=-1;
+    for(let i=at+'streamGeminiTask('.length;i<source.length;i++){
+      if(source[i]==='{')depth++; else if(source[i]==='}'&&--depth===0){end=i;break;}
+    }
+    if(end>0)calls.push(source.slice(at,end+1));
+  }
+  const worker=calls.filter(call=>call.includes("purpose:'WORKER'"));
+  return worker.length===1&&/[{,\s]onText:relay\.onText\s*[,}]/.test(worker[0])&&/[{,\s]onTextComplete:relay\.onTextComplete\s*[,}]/.test(worker[0]);
+}
+
 test('voice retry requires a retained send intent',async()=>{
   const ts=require('typescript');
   const source=fs.readFileSync(path.join(root,'src/features/voiceMessages/voiceMessageComposer.ts'),'utf8');
@@ -188,7 +204,8 @@ test('Worker Gemini text reaches legacy clients only after completion; opted-in 
   const relaySource=fs.readFileSync(path.join(root,'supabase/functions/_shared/assistantMessageStream.ts'),'utf8');
   assert.match(relaySource,/const gate = input\.enabled \? createProvisionalTextGate\(undefined,\s*input\.said\) : null;/);
   assert.match(edge,/const relay=createProvisionalTextRelay\(\{\s*enabled:wantsProvisional,said:provisionalUserEvidence\(context\.messages,input\.text\)/,'provisional text exists only behind the versioned opt-in and its gate');
-  assert.match(edge,/onText:relay\.onText,onTextComplete:relay\.onTextComplete/);
+  assert.ok(workerProviderCallBindsRelay(edge),'the WORKER provider call binds both relay callbacks');
+  assert.equal(workerProviderCallBindsRelay(edge.replace('onTextComplete:relay.onTextComplete,','')),false,'negative control: a missing completion callback fails');
   const provider=edge.indexOf("const raw=await measureAiPhase('PROVIDER'");
   const completion=edge.indexOf("const completionRpc=",provider);
   const confirmedText=edge.indexOf("if(!wantsProvisional)send('text_delta',{text:output.assistantMessage})",completion);
