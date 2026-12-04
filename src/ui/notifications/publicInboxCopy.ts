@@ -70,6 +70,8 @@ export const PLANNED_PUBLIC_INBOX_COPIES = Object.freeze([
  ['Podaci Dogovora su dostupni', 'Otvorite Dogovor da vidite podatke kojima sada imate pristup.'],
  ['Prijavljen je problem u Dogovoru', 'Otvorite Dogovor da vidite prijavljeni problem.'],
  ['Stigla Vam je nova ocena', 'Pogledajte novu ocenu saradnje.'],
+ // WI-33: RESPONSE_NOT_SELECTED is emitted only when the requester declines an application; nobody else was chosen.
+ ['Prijava nije izabrana', 'Vaša prijava za ovaj zadatak nije izabrana.'],
 ].map(([title, body]) => Object.freeze({ title, body })));
 
 export function isPublicInboxCopy(title: unknown, body: unknown): boolean {

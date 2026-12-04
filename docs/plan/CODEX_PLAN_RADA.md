@@ -7445,7 +7445,8 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 | 18 | WI-30 AI razgovor | DELIMIČNO (DEV Edge v242/v185: bezbedno Gemini pitanje posle odbijene geografije, EUR cene, Worker mesta i načina rada) | ostali per-field guardovi; telefon |
 | 19 | WI-31 AI brzina | DELIMIČNO (DEV: Worker kontekst jednom umesto dvaput kroz R10 paket; ukupni rok 12 s za lokaciju radnika u `uskoci-worker-interview` v185) | ostali dupli radovi; merenje uz budžet |
 | 20 | WI-32 Red taksonomije | DEV (NULL limit odbijen, zauzeti redovi ne skrivaju spremne; kroz R10 paket) | — |
-| 21–28 | WI-33 … WI-40 | NIJE POČETO | sve |
+| 21 | WI-33 Push isporuka | DELIMIČNO (IZVOR: tačan tekst za odbijenu prijavu; aplikacija ga prepoznaje pre servera) | Edge `uskoci-push-transport` prenos posle APK-a sa novim tekstom; SENT≠isporuka, izgladnjivanje reda, zaustavljanje na sistemskom FAIL, F-360 dva okidača |
+| 22–28 | WI-34 … WI-40 | NIJE POČETO | sve |
 | 29 | WI-50 Bez vibracija | DELIMIČNO (korak 1) | koraci 2–3 posle native build-a |
 | 30–33 | WI-51, 52, 53, 55 | NIJE POČETO | sve (WI-53 čeka vlasnika) |
 | 34 | WI-60 Mrtvi simboli | IZVOR | — |
@@ -7645,3 +7646,10 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 - **WI-22 SQL:** preflight ponovljen — `private.need_publication_context` md5 `9a029bb6…`, ACL samo `postgres`, nije u R10 digestima (pozivaoci: 5 RPC-ova koji porede samo `binding`), R10 kapije zatvorene; sve DEV vrednosti `price_basis` (TOTAL/PER_PERSON/HOURLY, NULL samo uz OFFERS) prolaze novi dekoder. Migracija `wi22_publication_context_price_basis_20261204` (ledger 421→422), post md5 `bbb4151d…`, ACL nepromenjen.
 - **Dokaz (poništeno):** svih 6 DEV nacrta vraća `READY`, a `publicNeed.priceBasis` je jednak `needs.price_basis` u 6/6 (uključujući NULL za „Tražim ponude“). R10 kapije i dalje zatvorene; R10 digesti nepromenjeni od R10 paketa.
 - **Ostaje:** `uskoci-data-export-download` (F-332) Edge prenos; AI provera objave na stvarnom potezu samo uz odobren budžet; telefon.
+
+### 2026-12-04 — WI-33 korak 1: tekst „Prijava nije izabrana“ (IZVOR)
+
+- **Uzrok:** na DEV-u `RESPONSE_NOT_SELECTED` emituje samo `rpc_decline_response` (naručilac odbije prijavu), a push je tvrdio „Za ovaj zadatak je izabrana druga osoba.“ — netačno; ni predlog „Zadatak je popunjen“ iz WI-33 nije tačan za odbijanje.
+- **Rešenje:** novi par „Prijava nije izabrana“ / „Vaša prijava za ovaj zadatak nije izabrana.“ u `pushNotificationCopy.mjs`; aplikacija (`publicInboxCopy.ts`) ga prihvata unapred, a stari par ostaje prepoznat za već isporučena obaveštenja.
+- **Test:** `scripts/wi33-not-selected-copy.test.mjs` 2/2 (stari tekst pada; svaki par koji server šalje aplikacija prepoznaje); susedni push testovi 54/54; TypeScript PASS.
+- **DEV:** ništa nije preneto. Redosled prenosa: prvo APK sa novim `publicInboxCopy`, zatim Edge `uskoci-push-transport`.
