@@ -227,13 +227,12 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
       setPoints(all); setPendingSlot(null); setSelected(complete ? point.slot : null);
       committedPoint.current = commit(all, review);
     };
-    // WI-16: a moved pin may leave the public place the task shows. Only the public text is shown here, never the address.
+    // WI-16: the first pin or a moved pin may contradict the public place. Never infer a new public place from an address.
     const place = movedPointNeedsPlaceCheck(geography, baseline.current, point);
     if (!place) { save(); return; }
-    confirmation.ask({ title: 'Da li je mesto isto?', message: `Zadatak javno prikazuje mesto „${place}“. Da li je nova tačka i dalje u tom mestu?`,
+    confirmation.ask({ title: 'Da li je mesto isto?', message: `Zadatak javno prikazuje „${place}“. Da li je označena tačka u tom mestu? Ako nije, vratite se u razgovor da ispravite javno mesto.`,
       confirmLabel: 'Da, mesto je isto', cancelLabel: 'Ne, ispravite mesto', onConfirm: () => { if (canAct()) save(); },
-      onCancel: () => { if (canAct()) setState({ kind: 'FAILED', review,
-        message: 'Nova tačka nije sačuvana; ostaje prethodno sačuvana. Ako je zadatak u drugom mestu, ispravite mesto u razgovoru, pa ponovo označite tačku.' }); } });
+      onCancel: () => { if (canAct()) { view.current = null; reportEditing(false); props.onClose(); } } });
   };
 
   const select = (slot: LocationSlot) => {

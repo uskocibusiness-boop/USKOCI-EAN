@@ -16,8 +16,8 @@ test('Detelinara -> Liman manual move asks about the public place, without the p
  assert.equal(place,'Detelinara, Novi Sad');
  assert.doesNotMatch(place,/Privatna|Bulevar|\d/);
 });
-test('first placement and an unchanged point need no extra question',()=>{
- assert.equal(movedPointNeedsPlaceCheck(stationary,[],P('start',1,2)),null);
+test('first placement also checks the public place; unchanged saved coordinates do not',()=>{
+ assert.equal(movedPointNeedsPlaceCheck(stationary,[],P('start',1,2,'Novo naselje, Novi Sad')),'Detelinara, Novi Sad');
  assert.equal(movedPointNeedsPlaceCheck(stationary,[P('start',1,2,'A')],P('start',1,2,'B')),null);
 });
 test('A->B: only the moved slot is checked, with that slot\'s public place',()=>{
@@ -43,4 +43,13 @@ test('the point editor asks before saving a moved pin and saves nothing on "Ne"'
  const cancel=body.slice(body.indexOf('onCancel:'));
  assert.doesNotMatch(cancel,/save\(|commit\(/,'"Ne" never saves');
  assert.doesNotMatch(body.slice(ask),/\.address/,'the question never shows the private address');
+});
+test('the final review map asks about the same public place before accepting its first or moved pin',()=>{
+ const src=fs.readFileSync(path.join(ROOT,'src/ui/location/NeedLocationForm.tsx'),'utf8');
+ const body=src.slice(src.indexOf('onConfirm={point => {'),src.indexOf('}} /> : null}',src.indexOf('onConfirm={point => {')));
+ assert.match(body,/movedPointNeedsPlaceCheck\(base\.geography, restored\?\.points \?\? \[\], point\)/);
+ assert.match(body,/confirmation\.ask\(\{ title: 'Da li je mesto isto\?'/);
+ assert.match(body,/onConfirm: \(\) => acceptPoint\.current\(point\)/);
+ assert.match(body,/onCancel: \(\) => \{ if \(alive\.current && ownsReview\(\)\) onEditInConversation\?\.\(\); \}/);
+ assert.doesNotMatch(body,/point\.address|point\.origin/,'the public-place question never uses a private address or unverified geocoder label');
 });

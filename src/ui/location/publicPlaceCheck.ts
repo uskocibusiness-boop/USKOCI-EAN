@@ -3,7 +3,7 @@ import type { ConfirmedLocationPoint, LocationSlot, NeedTaskGeography } from '..
 /**
  * WI-16 (FA-072). The public place of a task is text (naselje/mesto) without coordinates, so the app cannot prove that
  * a moved pin is still inside it, and it never guesses a place from a reverse-geocoder string. When a saved point is
- * moved, the person confirms that the public place still holds before the point is saved; otherwise the place is
+ * first selected or moved, the person confirms that the public place still holds before the point is saved; otherwise the place is
  * corrected in the conversation (a new signed review). The private street and number never enter this text.
  */
 export function publicPlaceText(geography: NeedTaskGeography | null | undefined, slot: LocationSlot): string | null {
@@ -18,10 +18,10 @@ export function publicPlaceText(geography: NeedTaskGeography | null | undefined,
 
 const sameSpot = (a: ConfirmedLocationPoint, b: ConfirmedLocationPoint) => a.latitudeE6 === b.latitudeE6 && a.longitudeE6 === b.longitudeE6;
 
-/** A point that was saved before and now sits elsewhere, for a slot that has a public place: the place must be confirmed. */
+/** A first or moved point with a public place needs explicit confirmation; an unchanged saved coordinate does not. */
 export function movedPointNeedsPlaceCheck(geography: NeedTaskGeography | null | undefined, saved: readonly ConfirmedLocationPoint[],
   point: ConfirmedLocationPoint): string | null {
   const before = saved.find(prior => prior.slot === point.slot);
-  if (!before || sameSpot(before, point)) return null;
+  if (before && sameSpot(before, point)) return null;
   return publicPlaceText(geography, point.slot);
 }

@@ -12,6 +12,8 @@ import { LocationChoice, LocationDetails } from './LocationControls';
 import { countryName, selectableCountry, useCountryOptions, type CountryOptions } from './CountryField';
 import { LocationPointEditor } from './LocationPointEditor';
 import { normalizedPlaceText } from './placeText';
+import { movedPointNeedsPlaceCheck } from './publicPlaceCheck';
+import { useConfirmSheet } from '../system/ConfirmSheet';
 import type { createConfiguredLocationResolver } from '../../data/configuredLocationResolver';
 
 type FormProps = {
@@ -65,6 +67,7 @@ function PointConfirmation({ review, busy, uncertain, onSave, resolver, onEditIn
   const restored = normalizeNeedLocation(review.value)?.resolvedLocation;
   const [state, setState] = useState(() => ({ points: restored?.points ?? [] as readonly ConfirmedLocationPoint[],
     activeSlot: null as LocationSlot | null, pendingPoint: false, pinEpoch: 0 }));
+  const confirmation = useConfirmSheet();
   const live = useRef(state); live.current = state;
   const alive = useRef(true), epoch = useRef(0);
   const rendered = ++epoch.current;
@@ -76,6 +79,15 @@ function PointConfirmation({ review, busy, uncertain, onSave, resolver, onEditIn
   const change = (next: typeof state) => {
     if (!owns()) return;
     epoch.current++; live.current = next; setState(next);
+  };
+  // The confirmation dialog re-renders this form. Its callback must use the current render's ownership fence.
+  const acceptPoint = useRef<(point: ConfirmedLocationPoint) => void>(() => {});
+  acceptPoint.current = point => {
+    if (!owns() || !base || point.slot !== selected) return;
+    const next = normalizeNeedLocation({ ...base, resolvedLocation: { version: 1,
+      binding: { taskCountryCode: base.taskCountryCode, geography: base.geography, exactAddress: base.exactAddress },
+      points: [...live.current.points.filter(item => item.slot !== point.slot), point] } });
+    if (next?.resolvedLocation) change({ ...live.current, points: next.resolvedLocation.points, pendingPoint: false });
   };
   const remote = review.value.geography?.mode === 'REMOTE';
   const slots = base && !remote ? locationSlots(base.geography) : [];
@@ -139,10 +151,13 @@ function PointConfirmation({ review, busy, uncertain, onSave, resolver, onEditIn
         onInvalidate={() => change({ ...live.current, pendingPoint: true })}
         onConfirm={point => {
           if (!owns() || point.slot !== selected) return;
-          const next = normalizeNeedLocation({ ...base, resolvedLocation: { version: 1,
-            binding: { taskCountryCode: base.taskCountryCode, geography: base.geography, exactAddress: base.exactAddress },
-            points: [...live.current.points.filter(item => item.slot !== selected), point] } });
-          if (next?.resolvedLocation) change({ ...live.current, points: next.resolvedLocation.points, pendingPoint: false });
+          const place = movedPointNeedsPlaceCheck(base.geography, restored?.points ?? [], point);
+          if (!place) { acceptPoint.current(point); return; }
+          confirmation.ask({ title: 'Da li je mesto isto?',
+            message: `Zadatak javno prikazuje „${place}“. Da li je označena tačka u tom mestu? Ako nije, vratite se u razgovor da ispravite javno mesto.`,
+            confirmLabel: 'Da, mesto je isto', cancelLabel: 'Ne, ispravite mesto',
+            onConfirm: () => acceptPoint.current(point),
+            onCancel: () => { if (alive.current && ownsReview()) onEditInConversation?.(); } });
         }} /> : null}
     </> : null}
     {!remote && (options.error || (!options.loading && !options.countries.length)) ? <View style={f.place}>
@@ -163,8 +178,9 @@ function PointConfirmation({ review, busy, uncertain, onSave, resolver, onEditIn
   if (layout === 'screen') return <View style={f.screen}>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={f.scroll}>{body}{consequence}</ScrollView>
     <FlowFooter reason={shownReason ?? undefined}>{actions}</FlowFooter>
+    {confirmation.sheet}
   </View>;
-  return <View style={f.inline}>{body}{shownReason ? <T variant="note" tone="muted" accessibilityLiveRegion="polite">{shownReason}</T> : consequence}{actions}</View>;
+  return <View style={f.inline}>{body}{shownReason ? <T variant="note" tone="muted" accessibilityLiveRegion="polite">{shownReason}</T> : consequence}{actions}{confirmation.sheet}</View>;
 }
 
 export function saveBlockReason(state: { busy: boolean; uncertain: boolean; editable: boolean; pendingPoint: boolean;
