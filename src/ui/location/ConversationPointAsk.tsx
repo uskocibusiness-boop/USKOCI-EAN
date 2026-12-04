@@ -12,6 +12,7 @@ import { V2Action as Button } from '../v2/V2Action';
 import { LocationPointEditor, type PointPrompt } from './LocationPointEditor';
 import type { LocationDialogueRequest, LocationDialogueResult } from '../../contracts/locationDialogue';
 import { useConfirmSheet } from '../system/ConfirmSheet';
+import { movedPointNeedsPlaceCheck } from './publicPlaceCheck';
 import { sys } from '../system/tokens';
 import { ConfirmedPlaceLine } from './ConfirmedPlaceLine';
 import { confirmedPlaceEntries, slotNeedsCloserPlace, slotSeed as seed, slotTitle as title } from './placeText';
@@ -219,11 +220,20 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
   // but a confirmed START must survive leaving the screen while END is collected later.
   const confirm = (point: ConfirmedLocationPoint) => {
     if (!canAct() || !editing || state.kind !== 'READY' || !review?.editable || point.slot !== activeSlot || !slots.includes(point.slot)) return;
-    view.current = null;
-    const all = [...points.filter(existing => existing.slot !== point.slot), point];
-    const complete = slots.every(slot => all.some(existing => existing.slot === slot));
-    setPoints(all); setPendingSlot(null); setSelected(complete ? point.slot : null);
-    committedPoint.current = commit(all, review);
+    const save = () => {
+      view.current = null;
+      const all = [...points.filter(existing => existing.slot !== point.slot), point];
+      const complete = slots.every(slot => all.some(existing => existing.slot === slot));
+      setPoints(all); setPendingSlot(null); setSelected(complete ? point.slot : null);
+      committedPoint.current = commit(all, review);
+    };
+    // WI-16: a moved pin may leave the public place the task shows. Only the public text is shown here, never the address.
+    const place = movedPointNeedsPlaceCheck(geography, baseline.current, point);
+    if (!place) { save(); return; }
+    confirmation.ask({ title: 'Da li je mesto isto?', message: `Zadatak javno prikazuje mesto „${place}“. Da li je nova tačka i dalje u tom mestu?`,
+      confirmLabel: 'Da, mesto je isto', cancelLabel: 'Ne, ispravite mesto', onConfirm: () => { if (canAct()) save(); },
+      onCancel: () => { if (canAct()) setState({ kind: 'FAILED', review,
+        message: 'Nova tačka nije sačuvana; ostaje prethodno sačuvana. Ako je zadatak u drugom mestu, ispravite mesto u razgovoru, pa ponovo označite tačku.' }); } });
   };
 
   const select = (slot: LocationSlot) => {
