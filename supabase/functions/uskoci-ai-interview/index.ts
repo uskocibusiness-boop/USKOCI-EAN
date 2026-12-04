@@ -1390,14 +1390,18 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
     // Keep independently understood job/people/place/time; do not persist a
     // public copy that carries the unsupported amount. A genuinely chosen
     // OFFERS mode is independent of that amount and needs no RSD question.
+    // A Gemini question may be useful even when its preceding sentence falsely
+    // claimed the EUR price was saved. Keep only the safe question, never the
+    // unconfirmed claim or a generic replacement when it already asks for RSD.
+    const question = clarificationQuestion(turn.assistantMessage);
+    const priceQuestion = question && /(?:iznos|cen|budžet|budzet|цен|износ|буџет|ponud|понуд)/iu.test(question)
+      && /(?:RSD|dinar|динар|ponud|понуд)/iu.test(question) ? question : null;
     turn = explicitOffers
       ? { ...turn, proposals: withoutUnsupportedPrice(turn.proposals),
           assistantMessage: offerMessage }
       : { ...turn, safety: 'CLARIFY', priceRetraction, proposals: withoutUnsupportedPrice(turn.proposals),
           dialogue: dialogue ? { ...dialogue, next: 'CLARIFY', questionKey: '' } : undefined,
-          assistantMessage: (/RSD|dinar|динар/iu.test(turn.assistantMessage) && !/sačuvan.*(?:evr|eur|€)/iu.test(turn.assistantMessage))
-            ? turn.assistantMessage
-            : priceMessage };
+          assistantMessage: priceQuestion ?? priceMessage };
     dialogue = turn.dialogue;
   } else if (spuriousNumericPriceProposal) {
     // An amount with no source in the conversation is not written; a reply that claims it was saved is replaced.

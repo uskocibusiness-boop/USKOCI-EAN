@@ -22,6 +22,7 @@ const sandbox = {
   applicationDeadlineEnabled: () => false,
   sameFactValue: (a, b) => JSON.stringify(a) === JSON.stringify(b),
   decodeServiceHandoff: () => null,
+  clarificationQuestion: require('../supabase/functions/_shared/conversationIntent.mjs').clarificationQuestion,
   NEED_FACT_V2_DEFINITIONS: {},
   Date,
 };
@@ -47,6 +48,14 @@ test('50 EUR never becomes 50 RSD; task description survives', () => {
   assert.equal(entries(out).some(x => x.key === 'need.price_rsd'), false);
   assert.equal(entries(out).some(x => x.key === 'need.description'), true);
   assert.match(out.assistantMessage, /RSD/);
+});
+test('unsupported EUR keeps Gemini’s RSD question but drops its false saved-price claim', () => {
+  const message = 'Zabeležio sam cenu od 50 evra. Koji iznos u RSD Vam odgovara?';
+  const out = run(turn(message, rsdFacts), 'Cena je 50 evra', [], [], time);
+  assert.equal(out.safety, 'CLARIFY');
+  assert.equal(entries(out).some(x => x.key === 'need.price_rsd'), false);
+  assert.equal(entries(out).some(x => x.key === 'need.description'), true);
+  assert.equal(out.assistantMessage, 'Koji iznos u RSD Vam odgovara?');
 });
 test('50 € cannot leak via REVIEW safety', () => {
   const review = turn('Cena je 50 €', rsdFacts);

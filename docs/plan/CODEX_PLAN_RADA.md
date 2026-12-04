@@ -7574,3 +7574,8 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 
 - Resolver nije smeo da potvrdi nejasno mesto; dosadašnji catch je ipak brisao i Gemini-jevo konkretno pitanje i zamenjivao ga šablonom. Sada zadržava samo bezbedno pitanje o mestu, bez nepotvrđene tvrdnje o čuvanju; tehnički pad ostaje tehnička poruka. Prethodna teritorija i opis nisu menjani.
 - Worker area/diagnostic/finish/regions 32/32 i TypeScript PASS. Samo IZVOR; DEV/Android nisu potvrđeni. WI-24 Cron ostaje STOP: zero-audio ne dokazuje da provider nije pozvan, jer WebSocket setup prethodi audiju.
+
+### 2026-12-04 — WI-30 Need: odbijena EUR cena bez lažne potvrde
+
+- Gemini pitanje za cenu u dinarima ostaje, ali prethodna tvrdnja „Zabeležio sam cenu od 50 evra“ se ne prikazuje kada guard odbije EUR upis. Nezavisan opis ostaje; nema konverzije ili izmišljenog RSD iznosa.
+- Regresioni test prvo FAIL, zatim Need currency/natural/classification 101/101, Edge intent fixture 64/64, TypeScript PASS. Samo IZVOR; potreban je kompatibilan Edge prenos i stvarna telefonska proba. WI-30 ostaje DELIMIČNO.
