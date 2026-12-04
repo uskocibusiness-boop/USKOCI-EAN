@@ -7438,7 +7438,7 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 | 11 | WI-17 Tačna lokacija i Dogovor | DEV | telefon |
 | 12 | WI-16 Pomeren pin i javno mesto | DELIMIČNO | Edge prenos (Codex); serverska provera naselja čeka O-17 (katalog) |
 | 13 | WI-20 JA MOGU kao jedini editor | DEV | telefon |
-| 14 | WI-21 Namera komande Dogovora | NIJE POČETO | ceo |
+| 14 | WI-21 Namera komande Dogovora | DEV + IZVOR (4 komande sa verzijom uslova, ključ odbijanja po celoj komandi) | telefon; PROD zajedno sa APK-om |
 | 15 | WI-22 Osnovica cene | NIJE POČETO | ceo |
 | 16 | WI-23 Mixed-mode ponuda | DELIMIČNO (faza A IZVOR) | faza B |
 | 17 | WI-24 AI budžet | NIJE POČETO | ceo |
@@ -7448,7 +7448,7 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 | 34 | WI-60 Mrtvi simboli | IZVOR | — |
 | 35–38 | WI-61, 62, 70, 71 | NIJE POČETO | sve (WI-70 pravno čeka vlasnika) |
 
-**Gde smo stali / sledeće:** ostatak WI-11 → WI-12 → WI-13, zatim WI-16 server, WI-21 i dalje redom. Radna grana `claude/r45b-location-flow-20261204` (draft PR #69, bez merge-a). Odstupanje od reda do sada: WI-14/16/17 uzeti pre WI-12/13 po Codex nalogu; WI-20/50/60 rađeni ranije kao nezavisni.
+**Gde smo stali / sledeće:** ostatak WI-11 → WI-12 → WI-13, zatim WI-16 server, WI-21 i dalje redom. Radna grana `claude/r45b-location-flow-20261204` (draft PR #69, bez merge-a). WI-21 urađen (DEV + IZVOR); sledeće WI-22. Odstupanje od reda do sada: WI-14/16/17 uzeti pre WI-12/13 po Codex nalogu; WI-20/50/60 rađeni ranije kao nezavisni.
 
 ### 2026-12-04 — WI-11 jedna provera sesije za sve zahteve: PRENETO NA DEV
 - **Uzrok:** posle odjave, opoziva ili zabrane naloga stari token je i dalje radio do isteka (do 1 h), jer je većina komandi proveravala samo `auth.uid()`. Provera prave sesije (`private.push_session_valid`) postojala je samo u push/media/support putanjama.
@@ -7522,3 +7522,11 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 - **Već postoji na DEV-u (pročitano iz tela funkcija):** potvrđena tačka (`need_sensitive.resolved_location`) nosi `binding.geography`; `private.normalize_resolved_location` traži da bude jednaka trenutnoj javnoj geografiji, a `need_publication_location_readiness` je inače proglašava nepotpunom. Svaka promena javnog mesta posle potvrde tačke (npr. AI ispravka Grbavica → Novo naselje) poništava tačku i blokira objavu dok se tačka ponovo ne potvrdi; WI-17 isto traži pri Dogovoru.
 - **Ne može bez novog izvora podataka:** obrnut slučaj (FA-072: tačka pomerena na Liman, javni tekst i dalje Detelinara). Server ima samo 25 granica okruga; javno mesto je slobodan tekst `{city, area, label}` (57 redova na DEV-u, bez šifara); javna približna tačka se računa iz same potvrđene tačke (200 m mreža). Provera „isto naselje“ bez kataloga bila bi pogađanje — suprotno planu („bez pogađanja naselja“). Predlog vlasniku **O-17** (katalog naselja/opština sa granicama, izvor i licenca) u `22_ODLUKE_VLASNIKA.csv`.
 - **Do odluke:** klijentska zaštita WI-16 (SOURCE, ranije) + gornje serversko pravilo. Bez izmene DEV-a. Sledeće: WI-21.
+
+### 2026-12-04 — WI-21 verzija uslova u komandama Dogovora: DEV PRIMENJENO + IZVOR
+- **Kvar:** otkazivanje, „gotovo“ (mark done), potvrda završetka i prijava problema nisu nosili verziju uslova koju je osoba videla; posle prihvaćene izmene (npr. novi termin) stari ekran je i dalje mogao da završi Dogovor. PGlite test na DEV preimage-u to reprodukuje.
+- **DEV (migracija `wi21_expected_terms_version_20261204`, ledger 417→418):** samo dodato. Četiri stare funkcije ostaju bajt-iste (md5 34a748ac…, d5bf8e8b…, bf716e45…, 1cbdeb2a…), pa instalirani APK radi kao do sada. Nove varijante sa još jednim obaveznim argumentom `p_expected_terms_version` zaključavaju Need → Dogovor istim redom, zastarelu verziju odbijaju sa `STALE_REVIEW_REQUIRED` (detail = važeća verzija) bez ikakvog upisa, pa pozivaju nepromenjenu funkciju u istoj transakciji. Završen Dogovor preskače proveru, pa ponovljena komanda vraća isti receipt. Neučesnik dobija `NOT_PARTY` (verzija se ne otkriva). Prava: `authenticated, service_role`; pomoćna `private.agreement_terms_current_v1` bez prava za klijente. Post md5 pročitan na DEV-u = test; R10 pečati (source/schema/program digest) nepromenjeni.
+- **DEV dokaz (vraćen, na pravom Dogovoru verzije 2):** `stale_mark=STALE_REVIEW_REQUIRED/current=2`, stanje ostalo CONFIRMED; tekuća verzija → AWAITING_REQUESTER; ponovljeno „gotovo“ isti rok; stranac → NOT_PARTY; zastarela potvrda odbijena; stari poziv bez verzije radi; ponovljena potvrda posle završetka → `idempotentReplay=true`. Readback posle: nepromenjeno.
+- **IZVOR:** ekran Dogovora šalje verziju sa pregleda koji je osoba potvrdila (završetak) i prikazanu verziju (problem); otkazivanje šalje verziju iz zapisane komande (ista komanda = isti hash pri ponovnom slanju). `STALE_REVIEW_REQUIRED` je poznato odbijanje sa čitljivom porukom („Uslovi Dogovora su se u međuvremenu promenili…“), ne „ne znamo“. Odbijanje prijave: ključ ponovnog slanja je sada vezan za celu komandu (prijava, revizija zadatka, verzija prijave); ranije bi posle osvežavanja isti ključ sa novim podacima dobijao `IDEMPOTENCY_KEY_REUSED` zauvek.
+- **Testovi:** `scripts/wi21-expected-terms-version.test.cjs` 10/10, `scripts/wi21-terms-version-client.test.cjs` 5/5; usklađeni pozivi u `r07-agreement-snapshot` (sada proverava i poslatu verziju) i `agreement-task-hub` (isti ključ za istu celu komandu). Ceo `npm test` 2218/2218, `tsc` čist, ESLint na izmenjenim fajlovima isti broj nalaza kao pre (22 + 5 postojećih `react-hooks/refs`).
+- **Napomena za izdanje:** novi klijent zove nove varijante, pa PROD migracija mora ići pre ili zajedno sa novim APK-om. Telefonska provera nije rađena. Sledeće: WI-22.

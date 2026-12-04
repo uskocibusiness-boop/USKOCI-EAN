@@ -212,13 +212,16 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   const decline = async (c: KandidatProjekcija) => {
     if (deciding?.id === c.prijavaId && !deciding.error) return;
     if (!c.potrebaRevizija) { setDeciding({ id: c.prijavaId, error: 'Osvežite prijave pa pokušajte ponovo.' }); return; }
-    const requestId = declineIds.current.get(c.prijavaId) ?? noviZahtevId('odbijanje');
-    declineIds.current.set(c.prijavaId, requestId);
+    // WI-21: one key per whole command (application, task revision, application version). A retry of the same command
+    // replays on the server; after a refresh the changed command gets a new key instead of IDEMPOTENCY_KEY_REUSED.
+    const command = `${c.prijavaId}:${c.potrebaRevizija}:${c.verzija}`;
+    const requestId = declineIds.current.get(command) ?? noviZahtevId('odbijanje');
+    declineIds.current.set(command, requestId);
     setDeciding({ id: c.prijavaId, error: null });
     const result = await declineApplication({ prijavaId: c.prijavaId, potrebaRevizija: c.potrebaRevizija, verzija: c.verzija, clientRequestId: requestId });
     if (!focused.current) return;
     if (result.ok) {
-      declineIds.current.delete(c.prijavaId); setDeciding(null);
+      declineIds.current.delete(command); setDeciding(null);
       setApps(current => current && 'items' in current ? { items: current.items.filter(x => x.prijavaId !== c.prijavaId) } : current);
     } else setDeciding({ id: c.prijavaId, error: result.poruka });
   };

@@ -191,7 +191,8 @@ export interface Komande {
    * M07 — Uskočer označava završetak; otvara serverski prozor od 48h.
    * Nema obaveznih koraka „Krenuo sam" i „Stigao sam" pre ovoga.
    */
-  oznaciZavrsetak(dogovorId: string): Promise<Ishod<{ rokPotvrdeIso: string }>>;
+  /** WI-21: `verzija` = the terms version the person was shown; a newer server version refuses (STALE_REVIEW_REQUIRED). */
+  oznaciZavrsetak(dogovorId: string, verzija: number): Promise<Ishod<{ rokPotvrdeIso: string }>>;
 
   /**
    * M07 — Naručilac potvrđuje. Može i NEZAVISNO, pre nego što Uskočer
@@ -199,10 +200,10 @@ export interface Komande {
    * PKG-007: server vraća terminalnu potvrdu (i za ponovljeni poziv);
    * prazan ACK nije završetak. Ekran završetak potvrđuje tek čitanjem COMPLETED.
    */
-  potvrdiZavrsetak(dogovorId: string): Promise<Ishod<PotvrdaZavrsetka>>;
+  potvrdiZavrsetak(dogovorId: string, verzija: number): Promise<Ishod<PotvrdaZavrsetka>>;
 
   /** M07 — prijavljen problem blokira automatsko zatvaranje po isteku prozora. */
-  prijaviProblem(dogovorId: string, opis: string): Promise<Ishod<null>>;
+  prijaviProblem(dogovorId: string, opis: string, verzija: number): Promise<Ishod<null>>;
 
   /**
    * M04 — deljenje telefona je usmereno i opozivo.

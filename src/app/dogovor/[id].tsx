@@ -370,7 +370,8 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
       const narrative = problemAttempt ?? problemText.trim();
       problemAttemptRef.current = narrative;
       setProblemAttempt(narrative);
-      const receipt = await agreementProblemService.submit(id, narrative, { accountId, accountRevision });
+      // WI-21: the report carries the terms version on screen; a newer one on the server is refused, not overwritten.
+      const receipt = await agreementProblemService.submit(id, narrative, dogovor.verzija, { accountId, accountRevision });
       if (!receipt.ok) return knownProblemRefusal(receipt.kod) ? receipt
         : { ok: false, kod: 'PROBLEM_REPORT_UNCONFIRMED', poruka: 'Ne znamo da li je problem prijavljen. Osvežite Dogovor pa pokušajte ponovo.' };
       const next = await read();
@@ -391,14 +392,15 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
     const y = anchors.current[name];
     if (y !== null) scroller.current?.scrollTo({ y: Math.max(0, y - sys.space.sm), animated: !reducedMotion });
   };
-  const complete = async (): Promise<boolean> => {
+  /** `shownVersion`: the terms version on the review the person confirmed (WI-21). */
+  const complete = async (shownVersion: number): Promise<boolean> => {
     if (!canComplete || !enabled || !me || !ownsAccount() || !activeRef.current || !freshRef.current) return false;
     const display = {};
     let succeeded = false;
     try { await workspace.save(async () => {
       // Display ownership only: the existing editor still decides whether this write can start.
       completionDisplay.current = display; setCompleting(true);
-      const result = await bounded<Ishod<unknown>>(() => worker ? izvor.oznaciZavrsetak(id) : izvor.potvrdiZavrsetak(id));
+      const result = await bounded<Ishod<unknown>>(() => worker ? izvor.oznaciZavrsetak(id, shownVersion) : izvor.potvrdiZavrsetak(id, shownVersion));
       // A known server denial keeps its own copy; anything else is an unconfirmed outcome.
       if (!result.ok) return { ok: false as const, kod: result.kod, poruka: completionDenial(result.kod) ?? 'Ne znamo da li je promena sačuvana. Osvežite Dogovor pa pokušajte ponovo.' };
       const next = await read();
@@ -431,8 +433,9 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
     if (!reviewingCompletion || completionReviewRef.current !== completionReview || !formCurrent() ||
       completionReview!.readEpoch !== completionReadEpoch.current || completionReview!.focus !== formFocus.current) return;
     // Consume before the async command starts, so two taps cannot reuse this review.
+    const shownVersion = completionReview!.agreement.verzija;
     closeCompletionReview();
-    void complete().then(ok => {
+    void complete(shownVersion).then(ok => {
       if (!completionFlowRef.current) return;
       // Sent and read back: back to the task screen, which reads every card again. Anything else stays here with its error.
       if (ok) backToAgreements(); else { completionFlowRef.current = false; setCompletionFlow(false); }
