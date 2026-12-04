@@ -1872,7 +1872,7 @@ Deno.serve(async (req: Request) => {
       const budget = await reserveAiTestBudget({ supabaseUrl, serviceRoleKey, accountId, operationId: requestId, kind: 'LLM', signal });
       if (!budget.admitted || budget.replay) {
         await retireAttempt();
-        return response(503, { code: budget.code, message: 'Probni AI zahtev nije odobren. Proverite prethodni ishod ili test limit.' });
+        return response(503, { code: budget.code, message: 'AI zahtev trenutno nije odobren. Proverite ishod prethodne poruke pre ponovnog slanja.' });
       }
       if (schemaVersion === NEED_FACT_SCHEMA_V2) {
         // Persist dispatch intent before any provider I/O. Lost ACK, timeout or

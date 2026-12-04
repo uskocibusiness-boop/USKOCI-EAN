@@ -7441,7 +7441,7 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 | 14 | WI-21 Namera komande Dogovora | DEV + IZVOR (4 komande sa verzijom uslova, ključ odbijanja po celoj komandi) | telefon; PROD zajedno sa APK-om |
 | 15 | WI-22 Osnova cene u otisku | DEV (osnova u otisku objave; zajednička provera i bigint već postojali) | AI provera objave bez osnove (Edge); osnova u `guard_need_write` uz R10 pečat |
 | 16 | WI-23 Mixed-mode ponuda | DELIMIČNO (faza A IZVOR) | faza B |
-| 17 | WI-24 AI budžet | NIJE POČETO | ceo |
+| 17 | WI-24 AI budžet | DELIMIČNO (IZVOR + DEV read-only) | DEV Cron i zero-audio odluka |
 | 18–28 | WI-30 … WI-40 | NIJE POČETO | sve |
 | 29 | WI-50 Bez vibracija | DELIMIČNO (korak 1) | koraci 2–3 posle native build-a |
 | 30–33 | WI-51, 52, 53, 55 | NIJE POČETO | sve (WI-53 čeka vlasnika) |
@@ -7546,3 +7546,7 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 - **Obrazac za svaku DEV migraciju (isti kao WI-12/21/22):** bajt-tačan preimage iz `pg_get_functiondef` (md5 u prvom redu), kandidat sa DO preflight drift proverom i „Expected post md5“, rollback koji proverava post md5, PGlite test koji reprodukuje kvar na preimage-u (registrovan u `package.json` pre `scripts/r09-public-profiles-batch.test.cjs`), pre/posle readback (md5, ACL, ledger, `private.closure_source_digest_v5()`), dokaz na DEV-u u DO bloku koji se završava `RAISE EXCEPTION`. Trigger funkcije na `public/private` tabelama ulaze u R10 `closure_schema_digest_v5_139` — menjati ih samo uz R10 ponovno pečaćenje.
 - **Otvoreno kod vlasnika:** O-03, O-04, O-06b, O-07, O-09, O-12, O-14, O-17, R10 pečat, Q-F pitanja; telefonske provere (Samsung S23, HONOR) nijedna nije urađena.
 
+### 2026-12-04 — WI-24 AI budžet: IZVOR kandidat + DEV READ-ONLY, promocija zaustavljena
+- DEV ima 266 otvorenih rezervacija (243 LLM, 23 STT); 265 je starije od 24 h. Kod 75 LLM je `provider_dispatched=true`; kod ostalih 191 nema trajan dokaz da model ili govor nisu pozvani. `release_unused` bi u tom slučaju lažno prijavio nulti trošak. Globalni limit i stanje nisu menjani.
+- Dodat je read-only zbirni upit, SQL kandidat koji stare nepoznate ishode označava konzervativnim maksimumom **bez oslobađanja limita**, i test 2/2. Susedni R06/QA/client/speech testovi 88/88. Korisnički tekst više ne zove živi budžet „probnim“; istorijska SQL imena su očuvana.
+- **STOP za DEV Cron:** 23 STT rezervacije nemaju potvrđen billing pri zero-audio/izgubljenom ishodu, što je izričit uslov WI-24. Kandidat nije migracija, nije primenjen na DEV i ne dokazuje stvarni provider trošak. Pre promocije razrešiti to pravilo, proveriti preflight/R10 i rollback, pa izvršiti readback. Detalji u `work_items/WI-24.md`.
