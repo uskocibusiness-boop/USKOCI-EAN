@@ -7445,7 +7445,7 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 | 18 | WI-30 AI razgovor | DELIMIČNO (DEV Edge v242/v185: bezbedno Gemini pitanje posle odbijene geografije, EUR cene, Worker mesta i načina rada) | ostali per-field guardovi; telefon |
 | 19 | WI-31 AI brzina | DELIMIČNO (DEV: Worker kontekst jednom umesto dvaput kroz R10 paket; ukupni rok 12 s za lokaciju radnika u `uskoci-worker-interview` v185) | ostali dupli radovi; merenje uz budžet |
 | 20 | WI-32 Red taksonomije | DEV (NULL limit odbijen, zauzeti redovi ne skrivaju spremne; kroz R10 paket) | — |
-| 21 | WI-33 Push isporuka | DELIMIČNO (IZVOR: tačan tekst za odbijenu prijavu; zaustavljanje slanja na grešci kredencijala) | Edge `uskoci-push-transport` ostaje v60 do APK-a; F-360 (okidač, R10 schema digest), F-053 merenje po potvrdi, F-289 kvalifikacija |
+| 21 | WI-33 Push isporuka | DELIMIČNO (DEV: merenje isporuke samo po potvrdi; IZVOR: tačan tekst za odbijenu prijavu, zaustavljanje slanja na grešci kredencijala) | Edge `uskoci-push-transport` ostaje v60 do APK-a; F-360 (okidač, R10 schema digest); F-289 kvalifikacija; FA-070 čeka odobrenje |
 | 22–28 | WI-34 … WI-40 | NIJE POČETO | sve |
 | 29 | WI-50 Bez vibracija | DELIMIČNO (korak 1) | koraci 2–3 posle native build-a |
 | 30–33 | WI-51, 52, 53, 55 | NIJE POČETO | sve (WI-53 čeka vlasnika) |
@@ -7665,3 +7665,11 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 - **Rešenje (`uskoci-push-transport/index.ts`):** takva greška postavlja `systemicSendFailure`; nijedan send lane ne uzima novi posao u tom tick-u, ostali obaveštaji ostaju u redu, tick je `TICK_DEGRADED`, izlaz nosi `systemicSendStop`. Greška jednog uređaja (`InvalidPushToken`) i dalje zatvara samo taj obaveštaj; receipt lane radi nezavisno; nema ponovnog slanja.
 - **Test:** `scripts/wi33-push-systemic-stop.test.cjs` 5/5 (≤4 poziva umesto 40; red sačuvan; receipt 5/5; per-device nastavlja); susedni push/ključevi 74/74; TypeScript PASS. `lint:ci` u ovom okruženju prijavljuje 1710 postojećih problema u celom repou — nije korišćen kao dokaz.
 - **DEV:** ništa; `uskoci-push-transport` ostaje v60 do APK-a (zajedno sa novim tekstom iz koraka 1).
+
+### 2026-12-04 — WI-33 / F-053: isporuka se meri samo po potvrdi (DEV)
+
+- **Stanje na DEV-u:** `notification_deliveries.state='SENT'` znači da je Expo primio poruku (ticket), ne isporuku; `DELIVERED` se namerno ne piše. Postojeći `rpc_get_push_transport_metrics` meri samo red čekanja i ne razlikuje ishode — nije bilo mesta koje broji isporuke po potvrdi. Nije menjan (Edge v60 proverava njegove tačne ključeve).
+- **Dodato (aditivno):** `public.rpc_get_push_outcome_metrics(p_window_hours)` — samo `service_role`, prozor 1–720 h, bez identiteta: `deliveredByReceipt` (PROVIDER_ACCEPTED), `awaitingReceipt`, `unknown`, `deviceNotRegistered`, `finalOther`, `inProgress`, `suppressed`, `receiptOkRate`. Migracija `wi33_push_outcome_metrics_20261204` (ledger 422→423), md5 `bbc48274…`, ACL `postgres`, `service_role`. Rollback: `rollback_wi33_push_outcome_metrics_20261204.sql`.
+- **Readback (720 h):** 49 pokušaja — 7 potvrđeno, 28 nepoznato, 14 neregistrovan uređaj, 0 ostalo; `receiptOkRate` 0,1429. Isto kao FA-020. R10 digesti i kapije nepromenjeni; `rpc_get_push_transport_metrics` md5 `3431ea98…` nepromenjen.
+- **Test:** `scripts/wi33-push-outcome-metrics.test.cjs` 2/2.
+- **F-360 (dva BEFORE INSERT okidača, safety prepisuje razlog zatvaranja):** samo razlog se menja, ne i SUPPRESSED; okidači su u `closure_schema_digest_v5_139`, pa izmena ide u sledeći R10 paket. **F-289:** uslovni rizik, nije dokazano izgladnjivanje — ostaje kvalifikacija. **FA-070:** prema evidenciji „suziti predikat tek uz odobrenje“ — čeka vlasnika.
