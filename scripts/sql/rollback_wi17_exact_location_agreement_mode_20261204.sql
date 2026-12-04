@@ -10,10 +10,8 @@ BEGIN
  IF to_regprocedure('private.auto_grant_exact_location_on_execution_v1()') IS NULL THEN RAISE EXCEPTION 'WI17_NOT_APPLIED'; END IF;
 END $wi17_rollback_preflight$;
 DROP TRIGGER IF EXISTS trg_auto_grant_exact_location_on_execution ON public.agreement_execution;
-DROP TRIGGER IF EXISTS trg_require_exact_location_onsite ON public.agreement_execution;
 CREATE TRIGGER trg_auto_grant_exact_location_on_agreement AFTER INSERT ON public.agreements
   FOR EACH ROW EXECUTE FUNCTION private.auto_grant_exact_location_on_agreement();
 DROP FUNCTION private.auto_grant_exact_location_on_execution_v1();
-DROP FUNCTION private.require_exact_location_for_onsite_execution_v1();
 -- private.agreement_exact_location_applicable_v1 stays: the tightened reveal/grant functions call it.
 COMMIT;

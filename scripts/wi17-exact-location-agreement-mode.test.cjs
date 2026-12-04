@@ -86,7 +86,7 @@ test('preimage snapshot is byte-exact with DEV (md5 of pg_get_functiondef)', () 
 });
 
 test('candidate is prepared only: one transaction, no data DML, preflight first', () => {
-  assert.match(candidate, /^-- WI-17 \/ O-15 \/ N-14 — CANDIDATE, NOT APPLIED/);
+  assert.match(candidate, /^-- WI-17 \/ O-15 \/ N-14 — APPLIED TO DEV leqcwgzvjsxugfgzdmth 2026-12-04 as migration 20261204105254/);
   assert.ok(candidate.indexOf('DO $wi17_preflight$') < candidate.indexOf('CREATE FUNCTION'));
   assert.equal((candidate.match(/^BEGIN;$/gm) ?? []).length, 1);
   assert.equal((candidate.match(/^COMMIT;$/gm) ?? []).length, 1);
@@ -127,9 +127,11 @@ test('after the candidate: REMOTE Dogovor (also on a mixed task) never grants or
   assert.equal(await grants(db, remote), 0);
 });
 
-test('after the candidate: an ON_SITE Dogovor cannot be created without a complete exact location', async () => {
+test('after the candidate: an ON_SITE Dogovor with an incomplete location gets no grant and reveals no invented address', async () => {
   const db = await database({ applyCandidate: true });
-  await assert.rejects(confirm(db, { complete: false }), /LOCATION_INCOMPLETE/);
+  const agreement = await confirm(db, { complete: false });
+  assert.equal(await grants(db, agreement), 0);
+  assert.match((await reveal(db, W, agreement)).message, /NO_ACTIVE_GRANT/);
 });
 
 test('after the candidate: AWAITING_REQUESTER keeps access; cancelled Dogovor refuses it', async () => {

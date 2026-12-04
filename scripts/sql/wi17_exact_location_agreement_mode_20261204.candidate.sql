@@ -1,7 +1,9 @@
--- WI-17 / O-15 / N-14 — CANDIDATE, NOT APPLIED. Prepared locally 2026-12-04 (R45b). DEV leqcwgzvjsxugfgzdmth only,
--- after a separate owner approval, in one transaction, with readback. Never PROD without its own package.
+-- WI-17 / O-15 / N-14 — APPLIED TO DEV leqcwgzvjsxugfgzdmth 2026-12-04 as migration 20261204105254 (owner approval R45b,
+-- preflight md5 match, postflight + rolled-back behaviour proof). NOT PROD: PROD needs its own package.
 -- Goal: the exact location is granted at confirmation and revealed ONLY for a Dogovor whose own execution mode is not
--- REMOTE; an ON_SITE Dogovor cannot be created without a complete confirmed exact location (G-LOC-01 / I-23).
+-- REMOTE, and only with a complete confirmed exact location (an incomplete one grants and reveals nothing).
+-- DEV preflight 2026-12-04: one PUBLISHED STATIONARY task has no complete location and the current client does not map
+-- LOCATION_INCOMPLETE on selection, so blocking such a Dogovor (G-LOC-01 / I-23) is a separate later package.
 -- Preimage: scripts/sql/wi17_dev_preimage_20261204.sql (byte-exact, md5(pg_get_functiondef)).
 -- Does not touch rpc_select_response (17.7 KB): grant and guard move to triggers on public.agreement_execution,
 -- which rpc_select_response inserts AFTER public.agreements (so the Dogovor's mode exists when they run).
@@ -36,26 +38,6 @@ AS $function$
     false)
 $function$;
 REVOKE ALL ON FUNCTION private.agreement_exact_location_applicable_v1(uuid) FROM PUBLIC, anon, authenticated, service_role;
-
-CREATE FUNCTION private.require_exact_location_for_onsite_execution_v1()
- RETURNS trigger
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'pg_catalog'
-AS $function$
-declare v_need uuid;
-begin
-  if new.mode = 'REMOTE' then return new; end if;
-  select a.need_id into v_need from public.agreements a where a.id = new.agreement_id;
-  -- Same readiness the canonical publication uses; never an invented or public-approximate address.
-  if v_need is null or not coalesce((private.need_publication_location_readiness(v_need)->>'complete')::boolean, false) then
-    raise exception 'LOCATION_INCOMPLETE' using errcode = 'P0001',
-      detail = 'An ON_SITE Dogovor needs the task''s confirmed exact location.';
-  end if;
-  return new;
-end;
-$function$;
-REVOKE ALL ON FUNCTION private.require_exact_location_for_onsite_execution_v1() FROM PUBLIC, anon, authenticated, service_role;
 
 CREATE FUNCTION private.auto_grant_exact_location_on_execution_v1()
  RETURNS trigger
@@ -289,8 +271,6 @@ end;
 $function$;
 -- WI17_FUNCTIONS_END
 
-CREATE TRIGGER trg_require_exact_location_onsite BEFORE INSERT ON public.agreement_execution
-  FOR EACH ROW EXECUTE FUNCTION private.require_exact_location_for_onsite_execution_v1();
 CREATE TRIGGER trg_auto_grant_exact_location_on_execution AFTER INSERT ON public.agreement_execution
   FOR EACH ROW EXECUTE FUNCTION private.auto_grant_exact_location_on_execution_v1();
 -- One automatic source only: the task-mode trigger (with its dead AWAITING_REQUESTER branch) stops. Its function is
@@ -302,7 +282,6 @@ SELECT p.oid::regprocedure::text AS sig, md5(pg_get_functiondef(p.oid)) AS md5, 
   FROM pg_proc p WHERE p.oid IN ('public.rpc_reveal_contact(uuid,text)'::regprocedure,
     'public.rpc_set_contact_grant(uuid,text,boolean)'::regprocedure,
     'private.agreement_exact_location_applicable_v1(uuid)'::regprocedure,
-    'private.require_exact_location_for_onsite_execution_v1()'::regprocedure,
     'private.auto_grant_exact_location_on_execution_v1()'::regprocedure) ORDER BY 1;
 SELECT tgname, tgrelid::regclass FROM pg_trigger WHERE NOT tgisinternal AND tgname LIKE '%exact_location%' ORDER BY 1;
 -- Impact report (no change): open ON_SITE tasks that could no longer reach a Dogovor until their location is complete.

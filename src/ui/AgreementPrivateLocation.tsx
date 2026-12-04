@@ -173,7 +173,7 @@ function LocationSession({ agreementId, accountId, accountRevision, requesterId,
   const requester = accountId === requesterId;
   const lasts = !granted ? null : grant?.expiresAt ? `Važi do ${vreme(grant.expiresAt)}.`
     // Only the requester can revoke, so each side is told who can end it.
-    : requester ? 'Tačna lokacija je podeljena sa izvršiocem dok traje Dogovor.' : 'Tačna lokacija za ovaj Dogovor.';
+    : requester ? 'Adresa je podeljena sa izvršiocem jer je Dogovor potvrđen. Važi dok traje Dogovor.' : 'Tačna lokacija za ovaj Dogovor.';
   // The section above carries the title ("Mesto i tačna adresa"); this part shows the live address & map immediately when granted.
   const words = addressWords({ requester, granted });
   const accessWords = !requester && granted ? 'Tačna lokacija rada' : words.title;
