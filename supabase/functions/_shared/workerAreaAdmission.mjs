@@ -1,4 +1,5 @@
 import { WORKER_AREA_LIMIT } from './workerRegions.mjs';
+import { clarificationQuestion } from './conversationIntent.mjs';
 /**
  * Post-provider admission for the current Worker area list. Gemini proposes
  * the list; the resolver and DB validate it. This guard checks bounds and
@@ -93,6 +94,19 @@ const bioAreaClaim = text => broadScope.test(normalize(text)) || classifyWorkerA
 const scrubAreaBio = text => text.split(/(?<=[.!?])\s+|[,;]\s*/u).map(part => part.trim())
   .filter(part => part && !bioAreaClaim(part) && !country.test(part) && !namedRegion.test(part))
   .map(part => `${part.replace(/[.!?]+$/u, '')}.`).join(' ');
+
+/** A failed geocoder cannot confirm the area, but it need not erase Gemini's
+ * useful question. Strip any preceding save claim and keep only an area
+ * clarification; a provider outage remains a technical status. */
+export function workerAreaFailureReply(message, code) {
+  if (code === 'WORKER_AREA_INVALID' || code === 'WORKER_AREA_UNRESOLVED') {
+    const question = clarificationQuestion(message);
+    if (question && /\b(?:gde|grad\w*|mest\w*|područ\w*|okolin\w*|udaljen\w*|radijus|kilomet\w*|km)\b/iu.test(question))
+      return question;
+    return 'Područje rada nije jednoznačno određeno. Navedite tačan grad u Srbiji ili „cela Srbija“. Prethodno područje i opis ostaju u nacrtu, uz ostale jasne izmene.';
+  }
+  return 'Provera područja rada trenutno nije dostupna. Vaša poruka ostaje u razgovoru; prethodno područje i opis ostaju u nacrtu, uz ostale jasne izmene.';
+}
 export function classifyWorkerAreaRequest(input) {
   const normalized = normalize(input);
   if (!normalized) return 'NONE';

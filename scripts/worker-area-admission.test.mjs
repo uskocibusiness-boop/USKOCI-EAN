@@ -1,11 +1,22 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { guardWorkerAreaOutput } from '../supabase/functions/_shared/workerAreaAdmission.mjs';
+import { guardWorkerAreaOutput, workerAreaFailureReply } from '../supabase/functions/_shared/workerAreaAdmission.mjs';
 import { WORKER_AREA_LIMIT } from '../supabase/functions/_shared/workerRegions.mjs';
 
 const area = city => ({ kind: 'CITY', countryCode: 'RS', query: city, radiusKm: null });
 // Distinct capitalized place names, more than the area limit.
 const many = Array.from({ length: WORKER_AREA_LIMIT + 1 }, (_, i) => `Mesto${String.fromCharCode(65 + (i % 26))}${String.fromCharCode(97 + Math.floor(i / 26))}`);
+
+describe('Worker area lookup keeps a useful Gemini clarification', () => {
+  it('keeps only the location question when an unverified save claim precedes it', () => {
+    assert.equal(workerAreaFailureReply('Zabeležio sam Novi Sad. Koji grad u Srbiji želite da dodate?', 'WORKER_AREA_UNRESOLVED'),
+      'Koji grad u Srbiji želite da dodate?');
+  });
+  it('does not reuse an unrelated question or a technical failure as a location answer', () => {
+    assert.match(workerAreaFailureReply('Zabeležio sam Novi Sad. Koju cenu nudite?', 'WORKER_AREA_UNRESOLVED'), /Područje rada nije jednoznačno/);
+    assert.match(workerAreaFailureReply('Koji grad u Srbiji želite da dodate?', 'WORKER_AREA_UNAVAILABLE'), /trenutno nije dostupna/);
+  });
+});
 
 describe('Worker area admission respects the area limit without silent loss', () => {
   it('six cities are a normal list now (owner decision 22.11.2026: no five-city limit)', () => {

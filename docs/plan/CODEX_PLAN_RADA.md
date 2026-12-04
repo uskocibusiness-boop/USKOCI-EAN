@@ -7569,3 +7569,8 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 
 - Reprodukovano: model predloži 50 km koje korisnik nije rekao; Worker guard odbaci `areaRequests`, ali zadrži novi `bio` sa tih 50 km. Sada se pri odbijenom radijusu ili predugačkoj listi ne upisuje nov opis vezan za odbijeno područje; stari opis, nezavisan naziv i usluge ostaju. Pozitivni test čuva eksplicitno navedeni radijus.
 - Lokalno 26/26 usmerenih i 36/36 susednih Worker testova, TypeScript PASS. Samo IZVOR, bez DEV/Android potvrde; ostali WI-30 razgovorni guardovi su otvoreni.
+
+### 2026-12-04 — WI-30 Worker: korisno pitanje ostaje posle odbijene lokacije
+
+- Resolver nije smeo da potvrdi nejasno mesto; dosadašnji catch je ipak brisao i Gemini-jevo konkretno pitanje i zamenjivao ga šablonom. Sada zadržava samo bezbedno pitanje o mestu, bez nepotvrđene tvrdnje o čuvanju; tehnički pad ostaje tehnička poruka. Prethodna teritorija i opis nisu menjani.
+- Worker area/diagnostic/finish/regions 32/32 i TypeScript PASS. Samo IZVOR; DEV/Android nisu potvrđeni. WI-24 Cron ostaje STOP: zero-audio ne dokazuje da provider nije pozvan, jer WebSocket setup prethodi audiju.
