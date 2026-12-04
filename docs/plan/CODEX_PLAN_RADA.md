@@ -7431,7 +7431,7 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 | 4 | WI-02 Snimci tela SQL funkcija | DELIMIČNO | snimak se pravi po paketu; nema centralnog snimka |
 | 5 | WI-03 Matrica build zastavica | DELIMIČNO | stvarne EAS vrednosti (O-07) |
 | 6 | WI-10 Jedan autoritet sesije | IZVOR | telefon |
-| 7 | WI-11 Serverski admission sesije | DELIMIČNO (F-307 na DEV-u) | session-aware helper i idempotency za ostale JWT RPC; matrica EXECUTE po ulozi |
+| 7 | WI-11 Serverski admission sesije | DELIMIČNO (F-307 i provera sesije na DEV-u) | idempotency kao cela komanda za preostale ulaze; matrica EXECUTE po ulozi (deli se sa WI-13); telefon |
 | 8 | WI-12 Zatvaranje naloga i izvoz | NIJE POČETO | ceo |
 | 9 | WI-13 Izložene šeme / matrica pristupa | NIJE POČETO | ceo |
 | 10 | WI-14 Ugovor tačke i javne aproksimacije | DELIMIČNO | FA-089 serverski anchor; mapa na vreme je IZVOR |
@@ -7449,3 +7449,10 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 | 35–38 | WI-61, 62, 70, 71 | NIJE POČETO | sve (WI-70 pravno čeka vlasnika) |
 
 **Gde smo stali / sledeće:** ostatak WI-11 → WI-12 → WI-13, zatim WI-16 server, WI-21 i dalje redom. Radna grana `claude/r45b-location-flow-20261204` (draft PR #69, bez merge-a). Odstupanje od reda do sada: WI-14/16/17 uzeti pre WI-12/13 po Codex nalogu; WI-20/50/60 rađeni ranije kao nezavisni.
+
+### 2026-12-04 — WI-11 jedna provera sesije za sve zahteve: PRENETO NA DEV
+- **Uzrok:** posle odjave, opoziva ili zabrane naloga stari token je i dalje radio do isteka (do 1 h), jer je većina komandi proveravala samo `auth.uid()`. Provera prave sesije (`private.push_session_valid`) postojala je samo u push/media/support putanjama.
+- **Rešenje (jedno mesto, ne desetine zakrpa):** postojeći PostgREST pre-request hook `public.rpc_closure_api_guard` sada za svaki zahtev prijavljenog korisnika traži živu Auth sesiju iz tokena (`session_id`), korisnika koji nije obrisan ni zabranjen. Inače `SESSION_NOT_ACTIVE` / 28000, što klijent već tumači kao `AUTH_REQUIRED`. Izuzetak: čitanje statusa zatvaranja naloga (završetak zatvaranja namerno briše sve sesije). Anon i service_role nepromenjeni; pravila zatvaranja (`ACCOUNT_CLOSING`, podrška) ista.
+- **Preflight:** preimage `scripts/sql/wi11_session_guard_dev_preimage_20261204.sql` (md5 `5058f4c9…`), helper md5 `3d029986…`, hook u `authenticator` konfiguraciji; rollback vraća bajtno isti preimage. Kompatibilnost: tokeni aplikacije nose `session_id` (Edge `uskoci-media` ga već obavezno traži); nema ručno pravljenih JWT-ova.
+- **Test:** `scripts/wi11-session-guard.test.cjs` 6/6 (preimage pokazuje kvar; živa sesija i refresh prolaze; odjava, tuđa/nepostojeća/neispravna sesija, istekla, zabranjen, obrisan → 28000; anon/service nepromenjeni; zatvaranje očuvano; preflight drift i rollback).
+- **DEV:** migracija `wi11_session_guard_20261204`, post md5 `7d906807…`, ACL nepromenjen. Dokaz sa stvarnom DEV sesijom (poništeno): živa → OK; nepostojeća → 28000; posle brisanja sesije → 28000; anon → OK. Logovi posle primene: samo 200, bez novih 403. **Android:** odjava/ponovna prijava i rad aplikacije posle ove izmene nisu provereni na telefonu — to je prvi telefonski prioritet, jer greška ovde blokira sve.
