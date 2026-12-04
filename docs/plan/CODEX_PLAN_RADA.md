@@ -7564,3 +7564,8 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 
 - Ako Gemini u istoj poruci pogrešno kaže da je mesto sačuvano, ali postavi valjano pitanje za njegovu ispravku, Need Edge zadržava samo to pitanje; nepotvrđena tvrdnja se ne prikazuje. Bez bezbednog pitanja ostaje iskrena rezervna poruka. Izmenjen je samo izbor odgovora posle odbijene geografije; prihvatanje činjenica, potpisani pregled i server autoritet nisu dirani.
 - Source testovi `ai-natural-dialogue`, `conversation-intent-server` i `need-classification-ready-interview` 132/132, TypeScript PASS. Nema DEV deploy-a, plaćenog modela ili Android dokaza. WI-30 ostaje DELIMIČNO; ne predstavljati ovo kao celokupno rešenje generičkih odgovora.
+
+### 2026-12-04 — WI-30 Worker: odbačeni radijus ne sme ostati u opisu
+
+- Reprodukovano: model predloži 50 km koje korisnik nije rekao; Worker guard odbaci `areaRequests`, ali zadrži novi `bio` sa tih 50 km. Sada se pri odbijenom radijusu ili predugačkoj listi ne upisuje nov opis vezan za odbijeno područje; stari opis, nezavisan naziv i usluge ostaju. Pozitivni test čuva eksplicitno navedeni radijus.
+- Lokalno 26/26 usmerenih i 36/36 susednih Worker testova, TypeScript PASS. Samo IZVOR, bez DEV/Android potvrde; ostali WI-30 razgovorni guardovi su otvoreni.

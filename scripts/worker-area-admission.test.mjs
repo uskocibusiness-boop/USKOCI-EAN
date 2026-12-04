@@ -52,6 +52,29 @@ describe('Worker area admission respects the area limit without silent loss', ()
     assert.equal(said.patch.areaRequests[0].radiusKm, 30);
   });
 
+  it('an invented radius cannot survive in the biography while independent profile facts remain', () => {
+    const output = { safety: 'ALLOW', assistantMessage: 'Zabeležio sam područje rada.', patch: {
+      displayName: 'Milica', skills: ['Selidbe'], bio: 'Radim selidbe u krugu od 50 km.',
+      areaRequests: [{ kind: 'RADIUS', countryCode: 'RS', query: 'Novi Sad', radiusKm: 50 }],
+    } };
+    const result = guardWorkerAreaOutput(output, 'Radim selidbe u Novom Sadu', {
+      candidate: { skills: [], bio: '', workAreas: [] },
+    });
+    assert.equal(result.safety, 'CLARIFY');
+    assert.equal(Object.hasOwn(result.patch, 'areaRequests'), false);
+    assert.equal(Object.hasOwn(result.patch, 'bio'), false);
+    assert.equal(result.patch.displayName, 'Milica');
+    assert.deepEqual(result.patch.skills, ['Selidbe']);
+    const confirmed = guardWorkerAreaOutput(output, 'Radim selidbe u Novom Sadu, do 50 km', {
+      candidate: { skills: [], bio: '', workAreas: [] },
+    });
+    assert.equal(confirmed.patch.bio, output.patch.bio);
+    assert.equal(confirmed.patch.areaRequests[0].radiusKm, 50);
+    const owned = guardWorkerAreaOutput({ ...output, patch: { ...output.patch, bio: 'Prevoz i selidbe.' } },
+      'Radim selidbe u Novom Sadu', { candidate: { skills: [], bio: 'Prevoz i selidbe.', workAreas: [] } });
+    assert.equal(owned.patch.bio, 'Prevoz i selidbe.');
+  });
+
   it('keeps an explicit valid multi-city proposal unchanged', () => {
     const output = { safety: 'ALLOW', assistantMessage: 'Ažurirano.', patch: {
       areaRequests: ['Novi Sad', 'Beograd'].map(area),

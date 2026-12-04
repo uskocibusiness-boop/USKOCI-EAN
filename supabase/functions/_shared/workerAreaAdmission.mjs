@@ -150,7 +150,9 @@ export function guardWorkerAreaOutput(output, userText, context) {
   const requests = Array.isArray(patch.areaRequests) ? patch.areaRequests : null;
   if (requests && requests.length > WORKER_AREA_LIMIT) {
     delete patch.areaRequests;
-    if (typeof patch.bio === 'string' && bioAreaClaim(patch.bio)) delete patch.bio;
+    // A newly composed bio may repeat a rejected area even when its wording
+    // evades the bounded area recognizer. Keep only an unchanged owned bio.
+    if (typeof patch.bio === 'string' && patch.bio !== context?.candidate?.bio) delete patch.bio;
     return { ...output, safety: 'CLARIFY', patch,
       assistantMessage: `Profil može da sadrži najviše ${WORKER_AREA_LIMIT} mesta. Možete navesti i celu regiju, na primer celu Vojvodinu. Koja mesta želite da zadržite?` };
   }
@@ -162,6 +164,9 @@ export function guardWorkerAreaOutput(output, userText, context) {
     && !owned.some(own => own?.kind === 'RADIUS' && own.radiusKm === area.radiusKm && samePlace(own.city, area.query)));
   if (unsourcedRadius) {
     delete patch.areaRequests;
+    // The entire proposed area list was withheld. A new biography based on it
+    // cannot be admitted as an independent fact; other patch fields survive.
+    if (typeof patch.bio === 'string' && patch.bio !== context?.candidate?.bio) delete patch.bio;
     return { ...output, safety: 'CLARIFY', patch,
       assistantMessage: 'Do koliko kilometara Vam odgovara da putujete?' };
   }
