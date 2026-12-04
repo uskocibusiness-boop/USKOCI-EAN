@@ -1,6 +1,7 @@
 import type { PrilikaProjekcija } from '../contracts/projections';
 import { novac } from '../lib/novac';
 import { podrucjeTekst } from '../lib/location';
+import { isPublicGrid } from '../lib/publicGrid';
 import { needScheduleText } from './needDetailPresentation';
 import { readPublicNeedDetail } from './needClientService';
 import { atLeast, dateRange, pointKey, publicBounds, remoteDiscoveryScope, type MarketplaceView, type PublicBounds } from './marketplaceView';
@@ -19,11 +20,14 @@ export type DiscoveryV1MapMarker =
   | { kind: 'PLACE'; key: string; point: DiscoveryV1Point; taskCount: number }
   | { kind: 'CLUSTER'; key: string; point: DiscoveryV1Point; taskCount: number; distinctPointCount: number; memberBounds: PublicBounds };
 
+// WI-14 / FA-094: a public point key is what pointKey writes for the 0.002° grid (0 to 3 decimals, e.g. "45,19.5" or
+// "45.254,19.842"); the old parser accepted only the retired 0.01° form with exactly two decimals and refused valid pins.
 function pinPoint(value: string): DiscoveryV1Point {
-  const match=/^(-?(?:0|[1-9]\d*)\.\d{2}),(-?(?:0|[1-9]\d*)\.\d{2})$/.exec(value);
+  const match=/^(-?(?:0|[1-9]\d*)(?:\.\d{1,3})?),(-?(?:0|[1-9]\d*)(?:\.\d{1,3})?)$/.exec(value);
   if(!match) throw new Error('DISCOVERY_V1_VIEW_PIN_INVALID');
   const point={lat:Number(match[1]),lng:Number(match[2])};
-  if(!Number.isFinite(point.lat)||!Number.isFinite(point.lng)||Math.abs(point.lat)>90||Math.abs(point.lng)>180||pointKey(point)!==value)
+  if(!Number.isFinite(point.lat)||!Number.isFinite(point.lng)||Math.abs(point.lat)>90||Math.abs(point.lng)>180
+    ||!isPublicGrid(point.lat)||!isPublicGrid(point.lng)||pointKey(point)!==value)
     throw new Error('DISCOVERY_V1_VIEW_PIN_INVALID');
   return point;
 }

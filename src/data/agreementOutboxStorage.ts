@@ -43,7 +43,9 @@ export function prepareAgreementOutboxErasure(accountId: string, storage: Erasur
     `uskoci:agreement-voice-outbox:v1:${accountId}:`, `uskoci:agreement-voice-draft:v1:${accountId}:`,
     `uskoci.agreement.photos.v1.${accountId}.`, `uskoci.agreement.voice.v1.${accountId}.`,
     // WI-15: exact addresses an older build may have stored for this account.
-    `${LEGACY_AGREEMENT_LOCATION_PREFIX}${accountId}:`];
+    `${LEGACY_AGREEMENT_LOCATION_PREFIX}${accountId}:`,
+    // WI-14: the place chosen on the Zadaci map (a geocoder label and point) is this account's, not the next one's.
+    `uskoci.zadaci.confirmed-map-place.v1.${accountId}`];
   let decide!: (erase: boolean) => void, decided = false;
   const decision = new Promise<boolean>(resolve => { decide = resolve; });
   const task = agreementStorageSerial(accountId, async () => {
