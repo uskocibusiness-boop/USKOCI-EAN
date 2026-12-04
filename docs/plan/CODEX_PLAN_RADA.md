@@ -7432,7 +7432,7 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 | 5 | WI-03 Matrica build zastavica | DELIMIČNO | stvarne EAS vrednosti (O-07) |
 | 6 | WI-10 Jedan autoritet sesije | IZVOR | telefon |
 | 7 | WI-11 Serverski admission sesije | DELIMIČNO (F-307 i provera sesije na DEV-u) | idempotency kao cela komanda za preostale ulaze; matrica EXECUTE po ulozi (deli se sa WI-13); telefon |
-| 8 | WI-12 Zatvaranje naloga i izvoz | DELIMIČNO (F-358 na DEV-u) | F-329/F-325 trajni blokeri, F-312 digest, F-332, F-345, FA-080 |
+| 8 | WI-12 Zatvaranje naloga i izvoz | DELIMIČNO (F-358, F-329 na DEV-u) | F-325 trajni bloker, F-312 digest, F-332, F-345, FA-080 |
 | 9 | WI-13 Izložene šeme / matrica pristupa | NIJE POČETO | ceo |
 | 10 | WI-14 Ugovor tačke i javne aproksimacije | DELIMIČNO | FA-089 serverski anchor; mapa na vreme je IZVOR |
 | 11 | WI-17 Tačna lokacija i Dogovor | DEV | telefon |
@@ -7463,3 +7463,11 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 - **Dokaz:** stvaran PostgreSQL 16, dve sesije (`scripts/wi12-export-lock-order-native.sh`): preimage → `DEADLOCK`, kandidat → bez deadlock-a, zatvaranje sačeka izvoz i završi (`CANCELLED`); ponovljeno 3 puta, isti ishod. PGlite `scripts/wi12-export-lock-order.test.cjs` 2/2 (redosled u oba ogranka, isti rezultati i greške, preflight drift, rollback na tačan preimage). Susedni: legal-quarantine 15/15, closure-privacy-support 4/4, data-export-maintenance 6/6.
 - **DEV:** preimage md5 `09895629…` (sačuvan), migracija `wi12_export_lock_order_20261204`, post md5 `19f6f474…`, ACL `postgres=X` nepromenjen, ledger 413→414. Funkcijska proba sa privremenim zahtevom (poništeno): blokirajući poziv vraća red i drži deljenu ogradu; `skip_locked` u istoj transakciji radi; nepostojeći → null. DEV ima 0 zahteva za izvoz.
 - **Ostaje u WI-12:** F-329/F-325 (neverifikovan izvoz / DISPATCHED bez DELETE kao trajni bloker zatvaranja), F-312 (digest posle redigovanja grupne poruke), F-332 (preuzimanje izvoza vezano za živu sesiju), F-345, FA-080. Rokovi čuvanja se ne menjaju (uslov zaustavljanja).
+
+### 2026-12-04 — WI-12 / F-329 neverifikovan izvoz više ne blokira zatvaranje naloga zauvek: PRENETO NA DEV
+- **Uzrok:** `private.closure_blockers_v5` vraća `STORAGE_PRODUCER_UNSETTLED` za svaki izvozni artefakt bez `verified_at`, bez obzira na to da li je čišćenje potvrdilo brisanje. Prekinut izvoz (lease istekao, objekat obrisan) tako trajno blokira zatvaranje naloga.
+- **Rešenje (samo taj uslov):** artefakt je „smiren“ tek kada je lease proizvođača istekao, nema čišćenja u toku (`cleanup_lease_until` prazno) i čišćenje je potvrdilo brisanje (`deleted_at` + `cleanup_deleted=true`). Svako drugo stanje i dalje blokira. Kasni upload iste putanje ostaje pod prefiksom vlasnika i hvata ga inventar skladišta pri zatvaranju. Rokovi čuvanja nepromenjeni.
+- **Test:** `scripts/wi12-unverified-export-settled.test.cjs` 4/4 (kvar na preimage-u, svih 7 stanja, preflight drift, rollback na tačan preimage); dodat u `npm test`.
+- **DEV:** preimage md5 `a1e1bcf6…` (`scripts/sql/wi12_blockers_dev_preimage_20261204.sql`), migracija `wi12_unverified_export_settled_20261204`, post md5 `45721884…`, ACL `postgres=X` nepromenjen, ledger 414→415. Pre primene: 0 artefakata, 0 naloga sa ovim blokerom (i posle 0 od 21). Poništena proba (`scripts/sql/wi12_unverified_export_settled_dev_proof_20261204.sql`): živ lease / istekao bez čišćenja / čišćenje u toku / čišćenje bez brisanja / obrisan ali lease živ → blokira; potvrđeno obrisan → ne blokira; verifikovan → ne blokira. Posle probe 0 redova.
+- **Važno za R10 pečat:** `private.closure_blockers_v5` i `public.rpc_closure_api_guard` (WI-11) ulaze u `private.closure_erasure_program_digest_v5`. Pečat je na DEV-u bio pokvaren i pre ovih izmena (`retention_ai_source_ready()=false`, dokazano i sa vraćenim WI-11 preimage-om u transakciji) — to je postojeća R10 blokada. Kada se R10 rešava (pravna/vlasnička kapija), pečat se mora ponovo izračunati sa ovim telima; ne vraćati bezbednosne izmene radi zelenog pečata.
+- **Ostaje u WI-12:** F-325, F-312, F-332, F-345, FA-080.
