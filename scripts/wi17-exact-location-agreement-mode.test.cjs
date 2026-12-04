@@ -13,6 +13,8 @@ const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8').replace(/\r\n/
 const preimage = read('scripts/sql/wi17_dev_preimage_20261204.sql');
 const candidate = read('scripts/sql/wi17_exact_location_agreement_mode_20261204.candidate.sql');
 const rollback = read('scripts/sql/rollback_wi17_exact_location_agreement_mode_20261204.sql');
+const selectionGuard = read('scripts/sql/wi17_selection_location_guard_20261204.candidate.sql');
+const selectionGuardRollback = read('scripts/sql/rollback_wi17_selection_location_guard_20261204.sql');
 const md5 = text => crypto.createHash('md5').update(text, 'utf8').digest('hex');
 const segments = [...preimage.matchAll(/-- WI17_PREIMAGE_START (\S+) md5=([0-9a-f]{32})\n([\s\S]*?)\n-- WI17_PREIMAGE_END \1/g)]
   .map(m => ({ sig: m[1], md5: m[2], def: m[3] + '\n' }));
@@ -21,7 +23,7 @@ const R = '11111111-1111-4111-8111-111111111111', W = '22222222-2222-4222-8222-2
 const POINT = { mode: 'STATIONARY', start: { label: 'približno' } };
 const RESOLVED = { value: { points: [{ slot: 'start' }] } };
 
-async function database({ applyCandidate }) {
+async function database({ applyCandidate, applyGuard = false }) {
   const db = new PGlite();
   await db.exec(`
     create schema private; create schema auth;
@@ -54,6 +56,7 @@ async function database({ applyCandidate }) {
   await db.exec(`create trigger trg_auto_grant_exact_location_on_agreement after insert on public.agreements
     for each row execute function private.auto_grant_exact_location_on_agreement();`);
   if (applyCandidate) await db.exec(candidate.replace(/DO \$wi17_preflight\$[\s\S]*?END \$wi17_preflight\$;/, ''));
+  if (applyGuard) await db.exec(selectionGuard.replace(/DO \$wi17_selection_preflight\$[\s\S]*?END \$wi17_selection_preflight\$;/, ''));
   return db;
 }
 let seq = 0;
@@ -70,6 +73,19 @@ async function confirm(db, { needMode = 'STATIONARY', agreementMode = 'PHYSICAL'
   await db.query(`insert into public.agreements(id, need_id, requester_account_id, worker_account_id) values ($1,$2,$3,$4)`, [agreement, need, R, W]);
   await db.query(`insert into public.agreement_execution(agreement_id, mode) values ($1,$2)`, [agreement, agreementMode]);
   return agreement;
+}
+async function confirmAtomic(db, options) {
+  const before = (await db.query('select count(*)::int n from public.agreements')).rows[0].n;
+  await db.exec('BEGIN;');
+  try {
+    const agreement = await confirm(db, options);
+    await db.exec('COMMIT;');
+    return { ok: true, agreement };
+  } catch (error) {
+    await db.exec('ROLLBACK;');
+    const after = (await db.query('select count(*)::int n from public.agreements')).rows[0].n;
+    return { ok: false, error, before, after };
+  }
 }
 const grants = async (db, agreement) => (await db.query(`select count(*)::int n from public.access_grants where agreement_id=$1 and status='GRANTED'`, [agreement])).rows[0].n;
 async function as(db, uid, sql, params) {
@@ -150,4 +166,42 @@ test('rollback restores the previous trigger arrangement and keeps the REMOTE re
   assert.deepEqual(triggers, ['trg_auto_grant_exact_location_on_agreement']);
   const mixed = await confirm(db, { needMode: 'STATIONARY', agreementMode: 'REMOTE' });
   assert.match((await reveal(db, W, mixed)).message, /EXACT_LOCATION_NOT_APPLICABLE/);
+});
+
+test('WI-17 continuation changes only the existing grant owner and has an exact rollback', async () => {
+  const db = await database({ applyCandidate: true, applyGuard: true });
+  const post = (await db.query(`select md5(pg_get_functiondef('private.auto_grant_exact_location_on_execution_v1()'::regprocedure)) h`)).rows[0].h;
+  assert.equal(post, '98443583eb64fec1779503bdebbc066d');
+  assert.ok(selectionGuard.includes("'633440d265bd332c91c1c531a8a7a68e'"));
+  assert.ok(selectionGuard.includes("'d9d83a07850f5b9ea02537bfa81d5450'"));
+  assert.doesNotMatch(selectionGuard.replace(/AS \$function\$[\s\S]*?\$function\$;/, ''),
+    /^\s*(insert|update|delete)\s/mi, 'the migration itself changes no data rows');
+  await db.exec(selectionGuardRollback.replace(/DO \$wi17_selection_rollback_preflight\$[\s\S]*?END \$wi17_selection_rollback_preflight\$;/, ''));
+  const restored = (await db.query(`select md5(pg_get_functiondef('private.auto_grant_exact_location_on_execution_v1()'::regprocedure)) h`)).rows[0].h;
+  assert.equal(restored, '633440d265bd332c91c1c531a8a7a68e');
+});
+
+test('WI-17 continuation atomically refuses incomplete physical selection without inventing an address', async () => {
+  const db = await database({ applyCandidate: true, applyGuard: true });
+  const refused = await confirmAtomic(db, { complete: false });
+  assert.equal(refused.ok, false);
+  assert.match(refused.error.message, /LOCATION_INCOMPLETE/);
+  assert.equal(refused.error.code, '22023');
+  assert.equal(refused.after, refused.before, 'a failed execution row cannot leave a confirmed Agreement');
+  const grantsAfter = (await db.query('select count(*)::int n from public.access_grants')).rows[0].n;
+  assert.equal(grantsAfter, 0);
+  const accepted = await confirmAtomic(db, { complete: true });
+  assert.equal(accepted.ok, true);
+  assert.equal(await grants(db, accepted.agreement), 1);
+});
+
+test('WI-17 continuation permits REMOTE but refuses physical execution of a REMOTE-only task', async () => {
+  const db = await database({ applyCandidate: true, applyGuard: true });
+  const remote = await confirmAtomic(db, { needMode: 'REMOTE', agreementMode: 'REMOTE' });
+  assert.equal(remote.ok, true);
+  assert.equal(await grants(db, remote.agreement), 0);
+  const impossible = await confirmAtomic(db, { needMode: 'REMOTE', agreementMode: 'PHYSICAL' });
+  assert.equal(impossible.ok, false);
+  assert.match(impossible.error.message, /LOCATION_INCOMPLETE/);
+  assert.equal(impossible.after, 1);
 });
