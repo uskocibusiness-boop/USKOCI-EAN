@@ -7441,7 +7441,7 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 | 14 | WI-21 Namera komande Dogovora | DEV + IZVOR (4 komande sa verzijom uslova, ključ odbijanja po celoj komandi) | telefon; PROD zajedno sa APK-om |
 | 15 | WI-22 Osnova cene u otisku | DEV + IZVOR (otisk na DEV-u; Edge paket upoređen, SQL preflight PASS) | Edge CLI prenos, zatim SQL i readback; `guard_need_write` uz R10 pečat |
 | 16 | WI-23 Mixed-mode ponuda | DELIMIČNO (faza A IZVOR) | faza B |
-| 17 | WI-24 AI budžet | DELIMIČNO (IZVOR + DEV read-only) | DEV Cron i zero-audio odluka |
+| 17 | WI-24 AI budžet | DEV (sweeper + Cron, zero-audio = potrošeno po O-20) | readback posle Cron prolaza do 0 otvorenih |
 | 18 | WI-30 AI razgovor | DELIMIČNO (IZVOR: bezbedno Gemini pitanje posle odbijene geografije, EUR cene, Worker mesta i načina rada) | ostali per-field guardovi, Worker, DEV i telefon |
 | 19–28 | WI-31 … WI-40 | NIJE POČETO | sve |
 | 29 | WI-50 Bez vibracija | DELIMIČNO (korak 1) | koraci 2–3 posle native build-a |
@@ -7595,3 +7595,10 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 ### 2026-12-04 — Tekst spremnosti objave na Vi
 
 - Poruke kada zadatak još ne može da se objavi (`needPublicationReadiness.ts`, `aiTaskReviewClientService.ts`), dugme „Otvorite razgovor i dopunite“ (`ownTaskOverview.ts`) i upozorenje o državi na mapi (`ConversationPointAsk.tsx`) su prebačene sa „ti“ na Vi oblik; smisao i kodovi nepromenjeni. Ceo `npm test` 2237/2237 (pre tekstualne izmene), zatim pogođeni testovi 93/93, TypeScript PASS, lint isti broj starih nalaza kao osnova (18). Samo IZVOR.
+
+### 2026-12-04 — WI-24 AI budžet: DEV sweeper i Cron (O-20)
+
+- **O-20 (vlasnik, 04.12.2026):** glasovna (STT) sesija prekinuta pre zvuka računa se kao potrošena, po najvećem iznosu, jer provider veza nastaje pre zvuka. Limit se nikad ne oslobađa bez dokaza.
+- Preflight (DEV, čitanje): sweeper ne postoji; kolone i CHECK dozvoljavaju `CONSERVATIVE_ESTIMATE_UNMEASURED`; nema trigera na budžet tabelama (R10 nije pogođen); 266 otvorenih (LLM 243, STT 23), nijedna sa usage zapisom; `reserved_microusd` 80.479.725 već uključuje njihov maksimum (postojeći settle/release putevi računaju tako), pa zatvaranje na maksimumu ne menja limit.
+- Primenjeno `wi24_ai_budget_reconcile_20261204` (ledger 419→420), post md5 `2e5bddd6…`, ACL `postgres` only, R10 `bb7db64c…` nepromenjen. Dokaz (poništen): 100 zatvoreno, limit isti, 0 van maksimuma, klijentske uloge bez prava. Cron `uskoci_ai_budget_reconcile_dev` (job 5, `17 * * * *`, 100 po prolazu). Prvi stvarni prolaz: 100 zatvoreno (24.850.000 µUSD procena), limit isti, ostaje 166. 19 starih procena iz 17.09. (3.054 µUSD) nisu dirane.
+- Kasni provider usage i dalje tačno zamenjuje procenu (`rpc_ai_test_record_usage_service`). Rollback `rollback_wi24_ai_budget_reconcile_20261204.sql` gasi Cron i briše funkciju; već zatvorene stavke se ne „vraćaju“ ručno. Test 4/4 (md5, preflight drift, tačan rollback, jedan ograničen Cron posao).

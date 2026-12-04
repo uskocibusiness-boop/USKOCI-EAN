@@ -67,3 +67,29 @@ test('WI-24 leaves an existing usage record and rejects client execution', async
     await assert.rejects(db.exec('SELECT private.ai_budget_reconcile_stale_v1(10)'), error => error.code === '42501');
   } finally { await db.close(); }
 });
+
+test('WI-24 DEV package: header md5, preflight drift and exact rollback', async () => {
+  const crypto = require('node:crypto');
+  const rollback = fs.readFileSync(path.join(__dirname, 'sql/rollback_wi24_ai_budget_reconcile_20261204.sql'), 'utf8');
+  const post = sql.match(/Expected post md5 ([0-9a-f]{32})/)[1];
+  const def = async d => (await d.query(`SELECT pg_get_functiondef('private.ai_budget_reconcile_stale_v1(integer)'::regprocedure) AS d`)).rows[0].d;
+  const db = await fixture();
+  try {
+    assert.equal(crypto.createHash('md5').update(await def(db), 'utf8').digest('hex'), post);
+    assert.match(rollback, new RegExp(post));
+    await assert.rejects(db.exec(sql), /WI24_PREIMAGE_DRIFT/, 'a second apply stops at preflight');
+    await db.exec(rollback);
+    assert.equal((await db.query(`SELECT to_regprocedure('private.ai_budget_reconcile_stale_v1(integer)') AS f`)).rows[0].f, null);
+    await assert.rejects(db.exec(rollback), /WI24_ROLLBACK_DRIFT/);
+  } finally { await db.close(); }
+  const bare = new PGlite();
+  try {
+    await bare.exec('CREATE SCHEMA private; CREATE TABLE private.ai_test_reservations_v5(operation_id uuid);');
+    await assert.rejects(bare.exec(sql), /WI24_PREIMAGE_DRIFT/, 'missing budget columns stop the apply');
+  } finally { await bare.close(); }
+});
+
+test('WI-24 schedule is one named, bounded job', () => {
+  const cron = fs.readFileSync(path.join(__dirname, 'sql/wi24_ai_budget_reconcile_cron_dev_20261204.sql'), 'utf8');
+  assert.match(cron, /cron\.schedule\('uskoci_ai_budget_reconcile_dev', '17 \* \* \* \*', 'select private\.ai_budget_reconcile_stale_v1\(100\)'\)/);
+});

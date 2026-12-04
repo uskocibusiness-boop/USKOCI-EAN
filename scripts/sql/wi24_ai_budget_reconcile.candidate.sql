@@ -1,6 +1,22 @@
+-- STATUS: APPLIED to DEV leqcwgzvjsxugfgzdmth 2026-12-04 as wi24_ai_budget_reconcile_20261204 (ledger 419->420); post md5 read back equal; R10 unchanged; Cron job 5 hourly at :17
+-- Expected post md5 2e5bddd676aad03a850dcdee81f6bef7
 -- WI-24 candidate: close only stale unknown-cost holds as conservative estimates.
 -- This never refunds an operation merely because no usage receipt was recorded.
 -- The existing measured-usage RPC can later replace this estimate exactly.
+-- WI-24 DEV package. Owner decision 04.12.2026: a voice (STT) session cut off before any audio counts as consumed
+-- (its maximum), because the provider WebSocket opens before audio; the limit is never released without proof.
+do $preflight$
+begin
+  if to_regprocedure('private.ai_budget_reconcile_stale_v1(integer)') is not null then
+    raise exception 'WI24_PREIMAGE_DRIFT' using detail = 'sweeper already present';
+  end if;
+  if (select count(*) from information_schema.columns where table_schema='private' and table_name='ai_test_reservations_v5'
+      and column_name in ('operation_id','created_at','max_cost_microusd','settled_microusd','settlement_basis','settled_at')) <> 6
+     or to_regclass('private.ai_test_usage_v5') is null or to_regclass('private.ai_test_budget_v5') is null then
+    raise exception 'WI24_PREIMAGE_DRIFT' using detail = 'budget tables differ';
+  end if;
+end
+$preflight$;
 CREATE OR REPLACE FUNCTION private.ai_budget_reconcile_stale_v1(p_limit integer DEFAULT 50)
 RETURNS jsonb
 LANGUAGE plpgsql
