@@ -7443,7 +7443,7 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 | 16 | WI-23 Mixed-mode ponuda | DELIMIČNO (faza A IZVOR) | faza B |
 | 17 | WI-24 AI budžet | DEV (sweeper + Cron, zero-audio = potrošeno po O-20) | readback posle Cron prolaza do 0 otvorenih |
 | 18 | WI-30 AI razgovor | DELIMIČNO (IZVOR: bezbedno Gemini pitanje posle odbijene geografije, EUR cene, Worker mesta i načina rada) | ostali per-field guardovi, Worker, DEV i telefon |
-| 19 | WI-31 AI brzina | DELIMIČNO (IZVOR: Worker kontekst jednom umesto dvaput, kandidat čeka R10) | R10 pečat; ostali dupli radovi; merenje uz budžet |
+| 19 | WI-31 AI brzina | DELIMIČNO (IZVOR: Worker kontekst jednom umesto dvaput — kandidat čeka R10; ukupni rok 12 s za lokaciju radnika) | R10 pečat; ostali dupli radovi; merenje uz budžet |
 | 20–28 | WI-32 … WI-40 | NIJE POČETO | sve |
 | 29 | WI-50 Bez vibracija | DELIMIČNO (korak 1) | koraci 2–3 posle native build-a |
 | 30–33 | WI-51, 52, 53, 55 | NIJE POČETO | sve (WI-53 čeka vlasnika) |
@@ -7609,3 +7609,8 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 - DEV (samo čitanje): `rpc_read_worker_ai_context_service` poziva `private.worker_ai_service_mode_context_v1` dva puta u istom izrazu (jednom za `serviceModeContext`, jednom kao ulaz za kapacitet). Izmereno na 9 stvarnih DEV razgovora: ~91 ms po pozivu (kapacitet ~9 ms). Kontekst se čita pri prijemu poteza (claim), pri završetku i u R06 vlasniku pripremljenog ulaza, pa se dvostruki rad plaća više puta po potezu.
 - Kandidat `wi31_worker_context_single_mode_read_20261204.candidate.sql` računa ga jednom i isti podatak daje kapacitetu; provere, redosled odbijanja i izlaz su isti. Preimage bajt-tačan (md5 `94b1cd81…`), očekivani posle `d45bbf5a…`. Test `wi31-worker-context-single-read` 4/4 (2→1 računanje, identičan izlaz, odbijanja pre računanja, drift).
 - **Nije primenjeno:** telo je zapečaćeno u R10 (`closure_erasure_program_digest_v5` hešira `md5(prosrc)`, a `retention_ai_source_ready()` drži odobreni digest). Primeniti samo u R10 paketu, zajedno sa `guard_need_write` (`price_basis`).
+
+### 2026-12-04 — WI-31: ukupni rok za proveru područja radnika
+
+- `resolveWorkerAreas` je imao samo rok po pretrazi (7 s); potez sa 5 nepoznatih mesta i sporim geokoderom mogao je da čeka ~45 s (5×7 s + razmak + 429 ponovni pokušaj). Sada svi upiti u potezu dele ukupni rok `WORKER_AREA_LOOKUP_DEADLINE_MS` = 12 s; svaki upit dobija najviše preostalo vreme, a kada ostane manje od 0,5 s potez završava kao `WORKER_AREA_UNAVAILABLE` — postojeća iskrena poruka, prethodno područje i opis ostaju. Razmak 600 ms i jedan 429 pokušaj su nepromenjeni; poznati gradovi i regioni i dalje ne zovu geokoder.
+- `wi31-worker-area-deadline` 3/3 (na starom kodu FAIL); susedni Worker/natural-dialogue 256/256; TypeScript PASS. Samo IZVOR; ulazi u isti `uskoci-worker-interview` CLI prenos.
