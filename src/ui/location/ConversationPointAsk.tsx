@@ -12,7 +12,7 @@ import { V2Action as Button } from '../v2/V2Action';
 import { LocationPointEditor, type PointPrompt } from './LocationPointEditor';
 import type { LocationDialogueRequest, LocationDialogueResult } from '../../contracts/locationDialogue';
 import { useConfirmSheet } from '../system/ConfirmSheet';
-import { movedPointNeedsPlaceCheck } from './publicPlaceCheck';
+import { heldDeclinedPoint, holdDeclinedPoint, movedPointNeedsPlaceCheck, releaseDeclinedPoints } from './publicPlaceCheck';
 import { sys } from '../system/tokens';
 import { ConfirmedPlaceLine } from './ConfirmedPlaceLine';
 import { confirmedPlaceEntries, slotNeedsCloserPlace, slotSeed as seed, slotTitle as title } from './placeText';
@@ -117,6 +117,7 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
     focus.current = true; focusEpoch.current++; setFocusVisit({});
     return () => { focus.current = false; activeReply.current?.cancel(); activeReply.current = null; focusEpoch.current++; view.current = null; setFocusVisit(null); resolver.cancel(); closeConfirmation(); };
   }, [resolver, closeConfirmation]));
+  const holdScope = `${props.accountId ?? ''}:${props.accountRevision}:${props.conversationId}`;
   const canAct = () => ownsAccount() && focus.current && renderedFocus === focusEpoch.current
     && view.current === renderedView && !saving.current && !disabled.current && !props.disabled;
 
@@ -200,6 +201,7 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
     saving.current = false;
     if (!ownsAccount()) return false;
     if (!result.ok) { setState({ kind: 'FAILED', message: result.poruka, review: current }); return false; }
+    releaseDeclinedPoints(holdScope);
     const saved = result.podatak.review, confirmed = savedPoints(saved.value);
     const savedSlots = saved.value.geography ? locationSlots(saved.value.geography) : [];
     const complete = savedSlots.length > 0 && savedSlots.every(slot => confirmed.some(point => point.slot === slot));
@@ -214,7 +216,7 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
     // revision even for a partial route, while publication readiness still requires every slot.
     if (focus.current && focusEpoch.current === visit) props.onSaved();
     return true;
-  }, [props, ownsAccount]);
+  }, [props, ownsAccount, holdScope]);
 
   // Each point is confirmed by hand and persisted immediately. A route may remain incomplete,
   // but a confirmed START must survive leaving the screen while END is collected later.
@@ -230,9 +232,10 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
     // WI-16: the first pin or a moved pin may contradict the public place. Never infer a new public place from an address.
     const place = movedPointNeedsPlaceCheck(geography, baseline.current, point);
     if (!place) { save(); return; }
-    confirmation.ask({ title: 'Da li je mesto isto?', message: `Zadatak javno prikazuje „${place}“. Da li je označena tačka u tom mestu? Ako nije, vratite se u razgovor da ispravite javno mesto.`,
+    confirmation.ask({ title: 'Da li je mesto isto?', message: `Zadatak javno prikazuje „${place}“. Da li je označena tačka u tom mestu? Ako nije, napišite u razgovoru tačno naselje. Označena tačka ostaje da je potvrdite posle ispravke.`,
       confirmLabel: 'Da, mesto je isto', cancelLabel: 'Ne, ispravite mesto', onConfirm: () => { if (canAct()) save(); },
-      onCancel: () => { if (canAct()) { view.current = null; reportEditing(false); props.onClose(); } } });
+      // The pin is kept unconfirmed in memory; it is never saved here and never changes the public place by itself.
+      onCancel: () => { if (canAct()) { holdDeclinedPoint(holdScope, point); view.current = null; reportEditing(false); props.onClose(); } } });
   };
 
   const select = (slot: LocationSlot) => {
@@ -399,7 +402,8 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
     </View> : null}
     {state.kind === 'SAVING' ? <T accessibilityLiveRegion="polite" tone="muted">Čuvamo mesto…</T> : null}
     {activeSlot ? <LocationPointEditor key={`${editorEpoch}:${activeSlot}`} slot={activeSlot} title={title(activeSlot, geography)}
-      point={points.find(point => point.slot === activeSlot)} scopeKey={`${props.accountId}:${props.accountRevision}:${review.conversationId}:${review.revision}:${editorEpoch}`}
+      point={points.find(point => point.slot === activeSlot)}
+      heldPoint={points.some(point => point.slot === activeSlot) ? undefined : heldDeclinedPoint(holdScope, activeSlot)} scopeKey={`${props.accountId}:${props.accountRevision}:${review.conversationId}:${review.revision}:${editorEpoch}`}
       countryCode={country} initialQuery={seed(activeSlot, review.value)} autoLocate={!inactive} resolver={resolver}
       initialQuestion={!points.some(point => point.slot === activeSlot) && slotNeedsCloserPlace(activeSlot, review.value)
         ? `${title(activeSlot, geography)} — koja ulica, objekat ili bliže mesto?` : undefined}

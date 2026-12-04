@@ -371,10 +371,10 @@ export function IntakePresentation(props: Props) {
   const addressReady = !!requestedPlace && (namedPlace || place?.geography?.mode === 'POINT_TO_POINT'
     ? !slotNeedsCloserPlace('start', requestedPlace) || !slotNeedsCloserPlace('end', requestedPlace)
     : place?.geography?.mode !== 'STATIONARY' || !slotNeedsCloserPlace('start', requestedPlace));
-  const proposedKeys = new Set(conversation.facts.filter(fact => fact.status !== 'UNKNOWN').map(fact => fact.key));
-  const coreFactsReady = (['need.description', 'need.schedule_kind', 'need.price_mode'] as const).every(key => proposedKeys.has(key));
-  const mapExplicitlyRequested = mapReveal?.placeKey === placeKey;
-  const askOpen = !props.roleSwitchPrompt && showPlace && (placeComplete ? editingSavedPlace : addressReady && (coreFactsReady || mapExplicitlyRequested) && !pointAskHidden);
+  // R45b (WI-14/16): the map is offered as soon as the place is clear enough. It used to wait for description, schedule
+  // and price as well, so a place said first came back only at the very end. The final card keeps its own readiness
+  // (`canReview`); the map never gates or replaces it, and the composer stays usable while the map is open.
+  const askOpen = !props.roleSwitchPrompt && showPlace && (placeComplete ? editingSavedPlace : addressReady && !pointAskHidden);
   if (askOpen) askSeen.current = true;
   // Arrival animation keeps the route's stable key; retained history uses the durable ID after the first send.
   const orderScope = conversation.conversationId || props.conversationKey || '';

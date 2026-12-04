@@ -174,6 +174,8 @@ const resolveLocalPlaceFallback = (query: string): ResolvedPinPosition | null =>
 
 type Props = {
   slot: LocationSlot; title: string; point?: ConfirmedLocationPoint; scopeKey: string; disabled: boolean;
+  /** A pin the person marked and then declined because the public place was wrong. It reopens where they left it, unconfirmed. */
+  heldPoint?: ConfirmedLocationPoint;
   countryCode: string; initialQuery?: string; resolver?: ReturnType<typeof createConfiguredLocationResolver>;
   /** Look the seeded query up once, so a caller that already knows the address can show the pin
    *  standing on it instead of asking the person to search for what they just said. Opt-in: a
@@ -201,17 +203,19 @@ export function LocationPointEditor(props: Props) {
   // A new point/country/account incarnation owns a fresh editor, including A-B-A.
   return <ScopedPointEditor key={JSON.stringify([props.scopeKey, props.countryCode, props.slot])} {...props} />;
 }
-function ScopedPointEditor({ slot, title, point, scopeKey, countryCode, initialQuery = '', resolver: injectedResolver,
+function ScopedPointEditor({ slot, title, point, heldPoint, scopeKey, countryCode, initialQuery = '', resolver: injectedResolver,
   autoLocate = false, initialQuestion, allowCityContextLookup = false, presentation = 'form', allowManualDetails = true, conversationSummary, onCorrectInConversation, onPromptReady, confirmAsPrimary = true, disabled, onInvalidate, onConfirm }: Props) {
   const conversation = presentation === 'conversation';
   const [defaultResolver] = useState(() => createConfiguredLocationResolver());
   const resolver = injectedResolver ?? defaultResolver;
-  const [position, setPosition] = useState<ResolvedPinPosition | null>(point
-    ? { latitude: point.latitudeE6 / 1e6, longitude: point.longitudeE6 / 1e6 } : null);
-  const [origin, setOrigin] = useState<LocationPinOrigin>(point?.origin ?? { kind: 'MANUAL_PIN' });
-  const [address, setAddress] = useState(point?.address ?? '');
-  const [notes, setNotes] = useState(point?.accessNotes ?? '');
-  const [pending, setPending] = useState(false);
+  const seed = point ?? (heldPoint && heldPoint.slot === slot ? heldPoint : undefined);
+  const [position, setPosition] = useState<ResolvedPinPosition | null>(seed
+    ? { latitude: seed.latitudeE6 / 1e6, longitude: seed.longitudeE6 / 1e6 } : null);
+  const [origin, setOrigin] = useState<LocationPinOrigin>(seed?.origin ?? { kind: 'MANUAL_PIN' });
+  const [address, setAddress] = useState(seed?.address ?? '');
+  const [notes, setNotes] = useState(seed?.accessNotes ?? '');
+  // A held pin is not confirmed: it waits for the person's confirmation against the corrected public place.
+  const [pending, setPending] = useState(!point && !!seed);
   const [error, setError] = useState(false);
   // With no point the map opens at [0,0] zoom 1 - a hemisphere of empty ocean, which reads as
   // broken. Where the address is already known the map has no job until something resolves,
@@ -250,7 +254,7 @@ function ScopedPointEditor({ slot, title, point, scopeKey, countryCode, initialQ
   const retireEditing = () => { editEpoch.current++; setEditRevision(editEpoch.current); };
   const located = useRef(false);
   const alive = useRef(true);
-  const current = useRef({ disabled, point }); current.current = { disabled, point };
+  const current = useRef({ disabled, point: seed }); current.current = { disabled, point: seed };
   const invalidateParent = useRef(onInvalidate); invalidateParent.current = onInvalidate;
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   useFocusEffect(useCallback(() => {
@@ -385,10 +389,10 @@ function ScopedPointEditor({ slot, title, point, scopeKey, countryCode, initialQ
   // but dismissing an untouched suggestion must not claim an unsaved manual change.
   // A saved point wins: nothing here may move a point the person already confirmed.
   useEffect(() => {
-    if (!autoLocate || located.current || !focused || disabled || point || !searchText.trim()) return;
+    if (!autoLocate || located.current || !focused || disabled || seed || !searchText.trim()) return;
     located.current = true;
     void runSearch(!conversation);
-  }, [autoLocate, initialQuestion, cityContextOnly, focused, disabled, point, searchText]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [autoLocate, initialQuestion, cityContextOnly, focused, disabled, seed, searchText]); // eslint-disable-line react-hooks/exhaustive-deps
   const useHere = async () => {
     if (!owns() || hereRequest.current) return;
     retireSearch();

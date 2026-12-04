@@ -28,6 +28,7 @@ import { calendarInstant } from '../../../src/lib/calendarTime.ts';
 import { validLocationContext, locationProviderSchema, locationInstruction, parseLocationOutput, validLocationEnvelope, type LocationContext, type LocationAction } from '../_shared/locationReply.ts';
 
 import { interviewVoiceInstruction } from '../_shared/interviewVoiceInstruction.mjs';
+import { staleExactAddressRealignment } from '../_shared/placeCorrection.mjs';
 import { needConversationInstruction } from '../_shared/needConversationInstruction.mjs';
 import { AI_TEST_LIMITS, reserveAiTestBudget } from '../_shared/aiTestBudget.ts';
 import { GeminiCreditsUnavailableError, GeminiSafetyBlockedError, experimentalGeminiResponseSchema, geminiProviderWireBody, geminiRequestBody, decodeGeminiUsage, streamGeminiTask, type GeminiUsage } from '../_shared/geminiTaskStream.ts';
@@ -938,6 +939,11 @@ async function callGemini(
           questionKey: locationQuestion ? 'need.task_geography' : '' } : undefined };
     }
     guarded = scrubPublicTaskProposals(guarded).turn;
+    // R45b: a corrected public place must not leave the private lookup text naming the rejected place.
+    if (!guarded.geographyRejected && ['ALLOW','CLARIFY'].includes(guarded.safety) && guarded.proposals.length < maxProposals) {
+      const realigned = staleExactAddressRealignment(guarded.proposals, activeFacts);
+      if (realigned) guarded = { ...guarded, proposals: [...guarded.proposals, realigned] };
+    }
     return { ...guarded, intentDecision, intentAllowsChanges };
   };
   let payloadBody: string;
