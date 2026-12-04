@@ -11,6 +11,7 @@ import { useWorkerExecutionModes } from '../../hooks/useWorkerExecutionModes';
 import { AccountReputation } from '../../ui/reviews/AccountReputation';
 import { ProfilePhoto } from '../../ui/media/ContextPhotos';
 import { ProfileWorkSummary } from '../../ui/profile/ProfileWorkSummary';
+import { ownPreviewPhoto } from '../../ui/profile/ownPreviewPhoto';
 import { cityLabel } from '../../ui/profile/cityLabel';
 import { workProfileSummary } from '../../ui/profile/workProfileSummary';
 import { Avatar } from '../../ui/system/Avatar';
@@ -170,7 +171,7 @@ export default function Profil() {
       workerProfileId={capability?.profileId ?? null} onOpen={openFinished} /> : undefined}
     onViewPublic={hubIdentity.state === 'ready' && publicProfileId ? openPublicProfile : undefined}
     sheet={publicView ? <PublicProfileSheet state={publicView} onClose={closePublicProfile} onRetry={openPublicProfile}
-      photo={(profileId, size) => <ProfilePhoto profileId={profileId} size={size} initial={identity?.ime} own />} /> : undefined}
+      photo={ownPreviewPhoto(publicView.data?.profilId, identity?.ime)} /> : undefined}
     open={(path: ProfileHubPath) => navigate(() => router.navigate(path))}
     onBack={() => navigate(() => router.canGoBack() ? router.back() : router.replace('/'))} />{confirmation.sheet}</>;
 }

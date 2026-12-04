@@ -7432,7 +7432,7 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 | 5 | WI-03 Matrica build zastavica | DELIMIČNO | stvarne EAS vrednosti (O-07) |
 | 6 | WI-10 Jedan autoritet sesije | IZVOR | telefon |
 | 7 | WI-11 Serverski admission sesije | DELIMIČNO (F-307 i provera sesije na DEV-u) | idempotency kao cela komanda za preostale ulaze; matrica EXECUTE po ulozi (deli se sa WI-13); telefon |
-| 8 | WI-12 Zatvaranje naloga i izvoz | DELIMIČNO (F-358, F-329, F-325, F-332 SQL na DEV-u; F-312 već rešeno; F-332 Edge SOURCE) | FA-080, Edge prenos (F-345 SOURCE) |
+| 8 | WI-12 Zatvaranje naloga i izvoz | DEV + IZVOR (F-358, F-329, F-325, F-332 SQL na DEV-u; F-312 već rešeno; F-332 Edge, F-345, FA-080 SOURCE) | Edge prenos, R10 pečat, telefon |
 | 9 | WI-13 Izložene šeme / matrica pristupa | NIJE POČETO | ceo |
 | 10 | WI-14 Ugovor tačke i javne aproksimacije | DELIMIČNO | FA-089 serverski anchor; mapa na vreme je IZVOR |
 | 11 | WI-17 Tačna lokacija i Dogovor | DEV | telefon |
@@ -7497,3 +7497,9 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 - **Test:** `scripts/wi12-closure-intent-recovery.test.cjs` 4/4 (stari kod pada na 2 — kvar reprodukovan); susedni lifecycle testovi 66/66; tsc bez grešaka u closure delu.
 - **DEV:** nije primenljivo (klijent). **Android:** nije provereno; ulazi u APK paket.
 - **Ostaje u WI-12:** FA-080, Edge prenos (F-332 i ranije `placeCorrection`).
+
+### 2026-12-04 — WI-12 / FA-080 pregled sopstvenog javnog profila: tuđi autori komentara više nisu „moji“: SOURCE
+- **Uzrok:** `profil.tsx` daje listu jednu funkciju za lica koja svako lice (i autora komentara) čita kao sopstveni medij (`own`) sa vlasnikovim inicijalima; `PublicProfileSheet` nije prosleđivao zamenu autora.
+- **Rešenje:** `src/ui/profile/ownPreviewPhoto.tsx` — kao sopstveno samo lice vlasnika (`profilId` otvorenog profila); autor komentara ide kroz tuđi put, sa sopstvenom zamenom (njegovi inicijali). `PublicProfileSheet` prosleđuje zamenu autora; ostali pozivaoci nepromenjeni (dodat opcioni argument).
+- **Test:** `scripts/wi12-own-preview-authors.test.cjs` 4/4; susedni 56/56; tsc i eslint čisti za izmenjene fajlove. **Android:** nije provereno (APK paket).
+- **WI-12 zaokružen na SOURCE/DEV nivou.** Otvoreno: prenos Edge funkcija (`uskoci-data-export-download` za F-332, `uskoci-ai-interview` za `placeCorrection`) — nema CLI/tokena u ovoj sesiji; R10 novi pečat; telefonska provera. Sledeće po planu: **WI-13**.

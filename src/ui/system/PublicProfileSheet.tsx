@@ -74,7 +74,7 @@ export const memberSinceFact = memberSincePhrase;
 export function PublicProfileSheet({ state, onClose, onRetry, photo, safety, trust }: {
   state: PublicProfileState; onClose: () => void; onRetry: () => void;
   /** The public portrait at the size asked for (72); its initials stand-in has the same size. */
-  photo?: (profileId: string, size?: number) => ReactNode;
+  photo?: (profileId: string, size?: number, fallback?: ReactNode) => ReactNode;
   safety?: SafetyEntry;
   /** The trust read of this person (see `PublicProfileTrust`). Left out, or HIDDEN: nothing of it is drawn. */
   trust?: PublicProfileTrust;
@@ -112,7 +112,7 @@ export function PublicProfileSheet({ state, onClose, onRetry, photo, safety, tru
         {facts ? <Confirmations facts={facts} trust={trust} /> : null}
         {/* The D12 server alone chooses which written reviews this visitor may read; a denied/null response draws nothing. */}
         {CommentsSection ? <CommentsSection profileId={profile.profilId}
-          photo={photo ? (authorProfileId, size, fallback) => photo(authorProfileId, size) ?? fallback : undefined} /> : null}
+          photo={photo ? (authorProfileId, size, fallback) => photo(authorProfileId, size, fallback) ?? fallback : undefined} /> : null}
         {safety ? <View>
           {/* A command with its words in red and its arrow: it opens the report, so the row says where it goes. */}
           <ListRow leading={<FactArt kind="shield" size={32} muted />} title={safety.busy ? 'Otvaramo…' : SAFETY_LABEL} tone="danger" arrow last
