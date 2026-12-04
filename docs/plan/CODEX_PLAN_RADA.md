@@ -7432,7 +7432,7 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 | 5 | WI-03 Matrica build zastavica | DELIMIČNO | stvarne EAS vrednosti (O-07) |
 | 6 | WI-10 Jedan autoritet sesije | IZVOR | telefon |
 | 7 | WI-11 Serverski admission sesije | DELIMIČNO (F-307 i provera sesije na DEV-u) | idempotency kao cela komanda za preostale ulaze; matrica EXECUTE po ulozi (deli se sa WI-13); telefon |
-| 8 | WI-12 Zatvaranje naloga i izvoz | DELIMIČNO (F-358, F-329, F-325 na DEV-u) | F-312 digest, F-332, F-345, FA-080 |
+| 8 | WI-12 Zatvaranje naloga i izvoz | DELIMIČNO (F-358, F-329, F-325, F-332 SQL na DEV-u; F-312 već rešeno; F-332 Edge SOURCE) | F-345, FA-080, Edge prenos |
 | 9 | WI-13 Izložene šeme / matrica pristupa | NIJE POČETO | ceo |
 | 10 | WI-14 Ugovor tačke i javne aproksimacije | DELIMIČNO | FA-089 serverski anchor; mapa na vreme je IZVOR |
 | 11 | WI-17 Tačna lokacija i Dogovor | DEV | telefon |
@@ -7479,3 +7479,14 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 - **DEV:** preimage md5 `0805ee61…` (`scripts/sql/wi12_closure_claim_dev_preimage_20261204.sql`), migracija `wi12_closure_storage_redispatch_20261204`, post md5 `e0e360e8…`, ACL `postgres,service_role` nepromenjen, ledger 415→416, 0 koraka zatvaranja na DEV-u. Poništena proba (`…_dev_proof_20261204.sql`): pun RPC na DEV-u staje ranije na `CLOSURE_POLICY_CHANGED` (nema važeće politike zatvaranja / R10 pečat — važi za svako zatvaranje na DEV-u), pa je pun tok dokazan u PGlite; sam novi korak na stvarnoj DEV šemi: 1 red promenjen (stari + fajl postoji), svež / obrisan / AUTH netaknuti.
 - **R10 pečat:** i ova funkcija je u `closure_erasure_program_digest_v5` (pečat već pokvaren pre izmena) — novi pečat pri rešavanju R10.
 - **Ostaje u WI-12:** F-312, F-332, F-345, FA-080; isti obrazac za zaglavljen `AUTH_IDENTITY_ERASE` nije rađen (osetljivije, traži odluku uz R10).
+
+### 2026-12-04 — WI-12 / F-312 digest redigovane grupne poruke: VEĆ REŠENO na DEV-u (bez izmene)
+- Stari nalaz (CP51) opisuje raniji patch. Aktuelni DEV `private.closure_redaction_patch_v5` (md5 `d87ff480…`) menja `body` u „Sadržaj uklonjen pri zatvaranju naloga.“ i `body_sha256` u oznaku brisanja `sha256('AF-D22:ERASED:<tabela>:<id>')` — ne čuva stari otisak i ne tvrdi da je otisak trenutnog teksta. Jedini drugi čitalac (`rpc_send_group_message_v5`, ponovljeno slanje) poredi tekst, ne otisak; ograničenje kolone traži samo 64 hex znaka. Dokaz (samo čitanje) u `scripts/sql/wi12_export_download_session_dev_proof_20261204.sql`.
+
+### 2026-12-04 — WI-12 / F-332 preuzimanje izvoza vezano za živu sesiju: SQL NA DEV-u, Edge SOURCE
+- **Uzrok:** `uskoci-data-export-download` posle preuzimanja fajla radi završnu proveru servisnim ključem — vezana za dozvolu, ne za sesiju. Odjava ili zatvaranje sesije tokom preuzimanja ne zaustavlja predaju fajla.
+- **Rešenje:** nova funkcija samo za čitanje `public.rpc_confirm_data_export_download(receipt, grant)` (vlasnik, ista živa dozvola, verifikovan i neobrisan artefakt). Edge je poziva **korisnikovim tokenom** kao poslednji korak pre predaje bajtova; kroz WI-11 čuvar to traži i živu sesiju. Bilo šta osim `true` → 409, ništa se ne predaje.
+- **Test:** `scripts/wi12-export-download-session.test.cjs` 4/4 (vlasnik, tuđi nalog, bez korisnika, zamenjena/istekla dozvola, istekao/neverifikovan/obrisan artefakt, stara generacija, ACL, preflight, rollback); `scripts/supabase-key-compatibility.test.cjs` 34/34 sa dva nova slučaja (potvrda je poslednji poziv; završena sesija ili zamenjena dozvola → bez fajla). Stari Edge kod pada na oba nova testa (kvar reprodukovan).
+- **DEV:** migracija `wi12_export_download_session_20261204` (samo dodata funkcija), ACL `authenticated, service_role`, ledger 416→417. Poništena proba: vlasnik true; pogrešna dozvola / drugi nalog / istekla → false.
+- **Edge NIJE prenet** (nema CLI/tokena u ovoj sesiji): dok se ne prenese, DEV radi kao ranije; posle prenosa važi nova provera. Rollback redosled: prvo Edge, pa DROP funkcije.
+- **Ostaje u WI-12:** F-345 (lokalni oštećeni zapis blokira ekran zatvaranja), FA-080 (prikaz sopstvenog profila — tuđi autori komentara).
