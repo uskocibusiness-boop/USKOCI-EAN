@@ -7445,7 +7445,7 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 | 18 | WI-30 AI razgovor | DELIMIČNO (DEV Edge v242/v185: bezbedno Gemini pitanje posle odbijene geografije, EUR cene, Worker mesta i načina rada) | ostali per-field guardovi; telefon |
 | 19 | WI-31 AI brzina | DELIMIČNO (DEV: Worker kontekst jednom umesto dvaput kroz R10 paket; ukupni rok 12 s za lokaciju radnika u `uskoci-worker-interview` v185) | ostali dupli radovi; merenje uz budžet |
 | 20 | WI-32 Red taksonomije | DEV (NULL limit odbijen, zauzeti redovi ne skrivaju spremne; kroz R10 paket) | — |
-| 21 | WI-33 Push isporuka | DELIMIČNO (IZVOR: tačan tekst za odbijenu prijavu; aplikacija ga prepoznaje pre servera) | Edge `uskoci-push-transport` prenos posle APK-a sa novim tekstom; SENT≠isporuka, izgladnjivanje reda, zaustavljanje na sistemskom FAIL, F-360 dva okidača |
+| 21 | WI-33 Push isporuka | DELIMIČNO (IZVOR: tačan tekst za odbijenu prijavu; zaustavljanje slanja na grešci kredencijala) | Edge `uskoci-push-transport` ostaje v60 do APK-a; F-360 (okidač, R10 schema digest), F-053 merenje po potvrdi, F-289 kvalifikacija |
 | 22–28 | WI-34 … WI-40 | NIJE POČETO | sve |
 | 29 | WI-50 Bez vibracija | DELIMIČNO (korak 1) | koraci 2–3 posle native build-a |
 | 30–33 | WI-51, 52, 53, 55 | NIJE POČETO | sve (WI-53 čeka vlasnika) |
@@ -7658,3 +7658,10 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 
 - Zapis „F-332 Edge prenos ostaje“ u redu 8 i u checkpointu o WI-22 bio je zastareo: `uskoci-data-export-download` je već prenet v37 → v38 (checkpoint WI-12 iznad). Ponovo provereno, bez novog prenosa: v38 ACTIVE, `verify_jwt` uključen, 3/3 izvršna fajla bajtno jednaka izvoru (nezavisno potvrđeno i za commit `72748aa46`); `index.ts` na DEV-u poziva `rpc_confirm_data_export_download` pre puštanja bajtova. SQL `rpc_confirm_data_export_download(uuid,uuid)` md5 `e09eee28c47ff9e40f745649cdb088fe`, ACL `postgres`, `authenticated`, `service_role`. F-332 je zatvoren na DEV-u; ostaje samo telefon.
 - `uskoci-push-transport` ostaje v60 dok novi APK ne prepoznaje novi tekst iz WI-33.
+
+### 2026-12-04 — WI-33 / F-290: greška kredencijala zaustavlja slanje (IZVOR)
+
+- **Uzrok:** send lane je stajao samo na UNKNOWN/RETRYABLE. Greška koja važi za ceo projekat (HTTP 401/403, Expo `InvalidCredentials`/`MismatchSenderId`) završavala se kao FATAL→FINAL za svaki obaveštaj redom — na staroj verziji 40/40 poslatih i zatvorenih u jednom tick-u (proba sa fixture-om).
+- **Rešenje (`uskoci-push-transport/index.ts`):** takva greška postavlja `systemicSendFailure`; nijedan send lane ne uzima novi posao u tom tick-u, ostali obaveštaji ostaju u redu, tick je `TICK_DEGRADED`, izlaz nosi `systemicSendStop`. Greška jednog uređaja (`InvalidPushToken`) i dalje zatvara samo taj obaveštaj; receipt lane radi nezavisno; nema ponovnog slanja.
+- **Test:** `scripts/wi33-push-systemic-stop.test.cjs` 5/5 (≤4 poziva umesto 40; red sačuvan; receipt 5/5; per-device nastavlja); susedni push/ključevi 74/74; TypeScript PASS. `lint:ci` u ovom okruženju prijavljuje 1710 postojećih problema u celom repou — nije korišćen kao dokaz.
+- **DEV:** ništa; `uskoci-push-transport` ostaje v60 do APK-a (zajedno sa novim tekstom iz koraka 1).
