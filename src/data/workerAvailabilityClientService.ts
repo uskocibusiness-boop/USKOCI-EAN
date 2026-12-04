@@ -1,5 +1,5 @@
-import type { AvailabilityReceipt, AvailabilitySave, WorkerAvailability } from '../contracts/workerAvailability';
-import { availabilityRevision, normalizeWorkerAvailability, sameWorkerAvailability } from '../lib/workerAvailability';
+import type { WorkerAvailability } from '../contracts/workerAvailability';
+import { availabilityRevision, normalizeWorkerAvailability } from '../lib/workerAvailability';
 import { sesijaSada } from '../store/sesija';
 import type { Ishod } from './ports';
 import { failure, readReceipt, record, sameId, uuid } from './serverReceipt';

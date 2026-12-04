@@ -1,7 +1,6 @@
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { T } from '../Text';
-import { sys } from './tokens';
 
 /**
  * ONE chip for where a thing STANDS (plan 2.2, "jedan sistem stanja"). Today the same state has several names and several

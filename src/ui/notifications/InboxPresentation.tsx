@@ -18,7 +18,7 @@ import { Surface } from '../system/Surface';
 import { sys } from '../system/tokens';
 import { usePullRefresh } from '../system/usePullRefresh';
 import { ILLUSTRATION_ASSETS } from '../v3/UskociVisuals';
-import { INBOX_SET_LABEL, canMarkRead, inboxActionLabel, inboxDestination, inboxTaskTitle, readableServerCopy } from './inboxCopy';
+import { INBOX_SET_LABEL, canMarkRead, inboxDestination, inboxTaskTitle, readableServerCopy } from './inboxCopy';
 import { NotificationLoading } from './NotificationLoading';
 import { SwipeToRead, type SwipeableRowHandle } from './SwipeToRead';
 import { TimedRow } from './TimedRow';
@@ -128,7 +128,6 @@ function InboxRowBase({ item, moment, last, acting, busy, onOpen, onMarkRead, on
   const { primary, secondary } = rowCopy(item);
   const when = moment ? `. ${moment.dan}, ${moment.sat}` : '';
   const where = inboxDestination(item);
-  const actionLabel = inboxActionLabel(item);
   const markable = canMarkRead(item, !!onMarkRead);
   // One picture, 32: the event's own, a spinner while this row is being opened, and the unread dot on its corner (the dot shares the
   // picture's footprint instead of taking a gutter of its own). The picture keeps its colour once the row is read: what is read is said

@@ -4,8 +4,7 @@ import { useFocusEffect } from 'expo-router';
 import Constants from 'expo-constants';
 import { runOnJS, useAnimatedReaction } from 'react-native-reanimated';
 import { Camera, GeoJSONSource, Images, Layer, Map, ViewAnnotation, type CameraOptions, type CameraRef, type GeoJSONSourceRef, type MapRef, type ViewAnnotationRef } from '@maplibre/maplibre-react-native';
-import { pinLabel, pinPlaces, pointKey, publicFeatures, publicInitialBounds, publicPoint, publicViewport, publicBounds, type MarketplaceItem, type PinPlace, type PublicBounds }
-  from '../../data/marketplaceView';
+import { pinLabel, pinPlaces, pointKey, publicFeatures, publicInitialBounds, publicPoint, publicViewport, publicBounds, type PinPlace, type PublicBounds } from '../../data/marketplaceView';
 import { readableTitle } from '../../data/needDetailPresentation';
 import { useMapStyle, type MapStyle } from '../location/mapStyle';
 import { T } from '../Text';
@@ -59,7 +58,6 @@ const showsBounds = (view: PublicBounds, wanted: PublicBounds) => {
 };
 /** A pill's own press may also reach the map as a tap on empty ground; within this long it is not one. */
 const PILL_TAP_MS = 400;
-const GAP = sys.space.md;
 /** A public pin selection opens at neighbourhood scale; this never increases coordinate precision. */
 export const NEARBY_ZOOM = 12;
 /** Five kilometres each way, fitted inside the usable map; camera framing is not a strict distance filter. */
@@ -518,7 +516,7 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
   // directly ABOVE the list sheet that "moja lokacija" (drawn by the screen) ends on the right, and the row moves with the sheet. A pin's
   // card that lies over the map's bottom lifts the row above the card; when the list is all the way up no map is left and the row fades.
   // All of it is arithmetic on the UI thread (`mapControls`), none of it springs.
-  const height = frame?.height ?? 0, sheetTop = props.sheetTop, locked = !!props.locked;
+  const sheetTop = props.sheetTop, locked = !!props.locked;
   // Where the person is, for as long as this visit lasts: one point, never a track (see `useNearbyMap`). A native layer, as the markers are.
   const meSource = useMemo(() => props.me ? JSON.stringify({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: props.me } }) : null,
     [props.me?.[0], props.me?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps

@@ -4,8 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { T } from '../Text';
 import { Press } from '../Press';
-import { Surface } from '../system/Surface';
-import { FactArt, type FactArtKind } from '../system/FactArt';
+import { FactArt } from '../system/FactArt';
 import { FACT_ROW_ART, FactRow } from '../system/FactRow';
 import { Glyph } from '../system/Glyph';
 import { Avatar, type AvatarSize } from '../system/Avatar';
@@ -236,7 +235,6 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
         onPress: () => go(() => router.navigate({ pathname: '/dogovor/[id]/izmene', params: { id, start: 'cancel' } })) }] : []),
     ];
   };
-  const toggle = (next: Pane) => setPane(current => current === next ? 'overview' : next);
   // Poruke (owner's choice, 25.11.2026, after WhatsApp/Slack/Airbnb): one person on the task opens that conversation at once;
   // several open a short list - the group of everyone on top, then a private conversation with each person.
   const hasGroup = (anchor?.pokrivenost.ukupno ?? 1) > 1;

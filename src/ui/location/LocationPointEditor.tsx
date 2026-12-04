@@ -451,28 +451,6 @@ function ScopedPointEditor({ slot, title, point, scopeKey, countryCode, initialQ
     const label = selectedLabel;
     retireSearch(); setAddress(label); invalidate();
   };
-  // Explicit manual-map entry may use the city as camera context, never as a chosen/confirmed point.
-  const openManualMap = async () => {
-    if (!owns()) return;
-    const context = lookupMode === 'search' && lookup.status === 'PROPOSALS'
-      ? lookup.candidates.map(candidate => ({ ...candidate.position })) : undefined;
-    retireSearch();
-    if (context?.length || !initialQuestion || !searchText.trim()) {
-      setCameraHint(context?.length ? context : undefined); setPlaceByHand(true); return;
-    }
-    const epoch = requestEpoch.current, owner = sesijaSada();
-    const currentRequest = () => alive.current && focus.current && !current.current.disabled && epoch === requestEpoch.current
-      && sesijaSada().user?.id === owner.user?.id && sesijaSada().accountRevision === owner.accountRevision;
-    setLookupMode('search'); setLookup({ status: 'LOADING' });
-    try {
-      const result = await resolver.search({ text: searchText, countryCode, scopeKey });
-      if (!currentRequest()) return;
-      setCameraHint(result.status === 'PROPOSALS' ? result.candidates.map(candidate => candidate.position) : undefined);
-      setLookup({ status: 'IDLE' }); setPlaceByHand(true);
-    } catch {
-      if (currentRequest()) { setLookup({ status: 'UNAVAILABLE' }); setPlaceByHand(true); }
-    }
-  };
   const cancelSearch = () => { if (owns()) { retireSearch(lookupMode === 'search'); if (lookupMode === 'search') invalidate(); } };
   const confirm = () => {
     if (!owns() || !position || lookup.status === 'LOADING') return false;

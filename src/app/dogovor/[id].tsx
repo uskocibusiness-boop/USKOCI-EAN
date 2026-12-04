@@ -11,16 +11,13 @@ import { ActionSheet } from '../../ui/system/ActionSheet';
 import { useReducedMotion } from '../../ui/system/motion';
 import { PorukaHost } from '../../ui/system/Poruka';
 import { V2Action } from '../../ui/v2/V2Action';
-import { isNoTermText, type AgreementTab } from '../../ui/v2/AgreementPresentation';
-import { agreementNextStep, agreementQuietLine, agreementStepsInfo, agreementWaitsForMe } from '../../ui/agreements/AgreementWorkspace';
+import { type AgreementTab } from '../../ui/v2/AgreementPresentation';
+import { agreementWaitsForMe } from '../../ui/agreements/AgreementWorkspace';
 import { AgreementCompletionReview } from '../../ui/agreements/AgreementCompletionReview';
-import { ADDRESS_REQUEST_TEXT } from '../../ui/agreements/agreementContactModel';
-import { AgreementProblemExits, AgreementStatusView, AgreementProblemForm, AgreementProblemNote, AgreementProblemUnknown, overviewContent, type OwnerCapacitySummary } from '../../ui/agreements/AgreementOverviewParts';
+import { AgreementProblemExits, AgreementStatusView, AgreementProblemForm, AgreementProblemNote, AgreementProblemUnknown, overviewContent } from '../../ui/agreements/AgreementOverviewParts';
 import { agreementMenuActions } from '../../ui/agreements/agreementMenu';
 import type { OwnRating } from '../../ui/agreements/agreementStepsModel';
 import { ProductHeader } from '../../ui/product/ProductDetails';
-import type { NeedSearchState } from '../../contracts/needSearchRecovery';
-import { needSearchRecoveryClientService } from '../../data/needSearchRecoveryClientService';
 import { useIzvor } from '../../store/uloga';
 import { useAgreementHistory } from '../../hooks/useAgreementHistory';
 import { useOwnedEditor } from '../../hooks/useOwnedEditor';
@@ -33,9 +30,7 @@ import { useSesija, sesijaSada } from '../../store/sesija';
 import { AgreementThreadPresentation } from '../../ui/v2/AgreementThreadPresentation';
 import { useGroupContext } from '../../ui/groups/useGroupContext';
 import { ConversationChannels, privateConversationChoices } from '../../ui/groups/ConversationChannels';
-import { needScheduleText } from '../../data/needDetailPresentation';
 import { agreementProblemService, knownProblemRefusal, type AgreementProblemSnapshot } from '../../data/agreementClientService';
-import { agreementCancellationService, cancellationOf, type AgreementCancellation } from '../../data/agreementCancellationClientService';
 import { reviewsClientService } from '../../data/reviewsClientService';
 import { completionDenial } from '../../data/agreementCompletion';
 import { calendarInstant } from '../../lib/calendarTime';
@@ -121,8 +116,6 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
   const anchors = useRef<{ problem: number | null; place: number | null }>({ problem: null, place: null });
   // A menu entry chosen in the conversation names a section of the overview: it waits here until the overview has been laid out.
   const waitingAnchor = useRef<'problem' | 'place' | null>(null);
-  // The footer's height, so the outcome bar (Poruka) floats above it.
-  const [footerHeight, setFooterHeight] = useState(0);
   const reducedMotion = useReducedMotion();
   const completionDisplay = useRef<object | null>(null);
   const completionReviewRef = useRef<CompletionReview | null>(null), completionReadEpoch = useRef(0);
@@ -214,27 +207,6 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
   }, [foreground, resumeRequired, resumeEpoch, workspace.busy, workspace.refresh]);
   const messages = useAgreementHistory(accountId, accountRevision, id, chatReadingPosition);
   const dogovor = workspace.data;
-  // When, by whom and why a cancelled Dogovor was cancelled (CANCEL-INFO): asked once the read says it is cancelled, in one call. A read that
-  // fails, or has not come, leaves the step bar saying only "Otkazano" - nothing is guessed.
-  const cancelled = dogovor?.stanje === 'CANCELLED';
-  const [cancellation, setCancellation] = useState<AgreementCancellation | null>(null);
-  useEffect(() => {
-    if (!cancelled) return;
-    let live = true;
-    void agreementCancellationService.read([id], { accountId, accountRevision })
-      .then(result => { if (live && result.ok) setCancellation(cancellationOf(result.podatak, id)); }).catch(() => undefined);
-    return () => { live = false; };
-  }, [cancelled, id, accountId, accountRevision]);
-  const ownerNeedId = dogovor?.ucesnici.some(p => p.viSte && p.id === accountId && p.uloga === 'narucilac')
-    ? dogovor.izvor?.zadatakId ?? null : null;
-  const [ownerSearchState, setOwnerSearchState] = useState<NeedSearchState | null>(null);
-  useEffect(() => {
-    if (!ownerNeedId) { setOwnerSearchState(null); return; }
-    let live = true;
-    void needSearchRecoveryClientService.read(ownerNeedId, { accountId, accountRevision })
-      .then(result => { if (live && result.ok) setOwnerSearchState(result.podatak); }).catch(() => undefined);
-    return () => { live = false; };
-  }, [ownerNeedId, accountId, accountRevision, dogovor?.verzija]);
   // The adapter can only say "Ja" or "Sagovornik"; the workspace knows who the other person is, and a bubble
   // carries that name the way the header above it already does.
   const namedMessages = useMemo(() => (messages.data ?? []).map(message => {
@@ -419,11 +391,6 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
     const y = anchors.current[name];
     if (y !== null) scroller.current?.scrollTo({ y: Math.max(0, y - sys.space.sm), animated: !reducedMotion });
   };
-  const flushAnchor = (name: 'problem' | 'place') => {
-    if (waitingAnchor.current !== name) return;
-    waitingAnchor.current = null;
-    scrollToAnchor(name);
-  };
   const complete = async (): Promise<boolean> => {
     if (!canComplete || !enabled || !me || !ownsAccount() || !activeRef.current || !freshRef.current) return false;
     const display = {};
@@ -484,33 +451,12 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
     // The server does not allow this step (any more): the page itself says why and what is left.
     if (completionFlowRef.current && !workspace.loading && !completing && !canComplete) { completionFlowRef.current = false; setCompletionFlow(false); }
   };
-  const deadline = dogovor.rokPotvrdeIso ? needScheduleText({ kind: 'FIXED_WINDOW', startsAt: null, endsAt: dogovor.rokPotvrdeIso }, 'Europe/Belgrade') : 'Rok trenutno nije dostupan';
 
   // ---- presentation (state above is untouched by PKG-011) ----
-  // The words of the one action, and of the one that is its result: "Zadatak je gotov" is the worker's, "Potvrdite završetak" the
-  // requester's - on the button, in the review it opens and in the sentences around them.
-  const completeLabel = worker ? 'Zadatak je gotov' : 'Potvrdite završetak';
-  // A quiet line, never a skeleton: the page is being read again (back from the background, or "Osvežite") or is saving.
-  const footerStatus = resumeRequired || workspace.loading ? 'Osvežavamo…'
-    : workspace.busy && !completing ? 'Čuvamo promenu…' : null;
-  const review = () => { if (formCurrent()) router.navigate({ pathname: '/oceni-dogovor', params: { agreementId: id } }); };
-  // At most one brand action per state, and it is the only green thing on the screen: completion when the server allows it,
-  // answering a proposal, or the rating. When nothing waits for the person there is NO button - the footer says the state in
-  // one grey sentence. The conversation is not offered again: it is the Poruke tab at the top of the same screen.
-  // A change proposal waiting for my answer blocks both completions, so answering it is the step.
   const pendingChange = active && me && radnje?.izmenaNaCekanju ? radnje.predlogIzmene : null;
   const changeWaits = active && me && !!radnje?.izmenaNaCekanju;
-  const openChanges = () => { if (formCurrent()) router.push({ pathname: '/dogovor/[id]/izmene', params: { id } }); };
-  // The rating is offered only while it can still be given: once the review read says it is saved (or closed), nothing waits
-  // for the person and the footer says so. A read that did not answer keeps the offer; the rating screen re-reads.
-  const ratingOpen = dogovor.ownRating === 'DUE' || dogovor.ownRating === 'UNKNOWN';
-  const brand = canComplete ? { label: completeLabel, disabled: !enabled, onPress: openCompletionReview }
-    : pendingChange?.mozeOdgovoriti ? { label: 'Odgovorite na predlog', disabled: !enabled, onPress: openChanges }
-      : dogovor.stanje === 'COMPLETED' && me && ratingOpen ? { label: 'Ocenite saradnju', disabled: !enabled, onPress: review }
-        : null;
   // The one place the state is said (round-1 critique A13); the words live beside the step card.
   const stepChange = { waits: !!changeWaits, mine: pendingChange ? pendingChange.moj : null };
-  const quiet = brand ? null : agreementQuietLine({ state: dogovor.stanje, party: !!me, worker, otherName: other?.ime, change: stepChange, permissionsKnown: !!radnje });
   // What can be changed or cancelled: the rows "Izmenite uslove" and "Otkažite Dogovor" of the overview, and the same entries of the conversation's menu.
   const canChange = active && !!me && !(requester && dogovor.stanje === 'AWAITING_REQUESTER');
   const toChanges = (start: 'propose' | 'cancel') => { if (formCurrent()) router.push({ pathname: '/dogovor/[id]/izmene', params: { id, start } }); };
@@ -522,13 +468,6 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
   };
   /** "Dogovorite se u Porukama": the conversation of this same screen. */
   const openMessages = () => { if (formCurrent()) setTab('poruke'); };
-  /** "Zatražite adresu" (R03): the question is written into the conversation's draft - never sent for the person - and the conversation opens. */
-  const requestAddress = () => {
-    if (!formCurrent()) return;
-    // Only into an empty draft that has been read: a draft the person already wrote is not touched.
-    if (outboxState.phase === 'ready' && !outboxState.draft?.trim()) void outbox.setDraft(ADDRESS_REQUEST_TEXT);
-    setTab('poruke');
-  };
   /** "Prijavite nedolazak" (R04): support opens with this Dogovor and the matching topic selected. */
   const reportNoShow = () => {
     if (formCurrent()) router.push({ pathname: '/podrska/novi', params: { contextKind: 'AGREEMENT', contextId: id.toLowerCase(), contextRevision: String(dogovor.verzija), topic: 'NO_SHOW' } });
@@ -538,16 +477,6 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
     if (!needId || !formCurrent()) return;
     router.push(requester ? { pathname: '/potrebe/[id]/pregled', params: { id: needId } } : { pathname: '/prilike/[id]', params: { id: needId } });
   } : undefined;
-  const ownerCapacity: OwnerCapacitySummary | null = requester && ownerSearchState && ownerSearchState.requiredSlots > 1 ? {
-    coveredSlots: ownerSearchState.coveredSlots,
-    requiredSlots: ownerSearchState.requiredSlots,
-    missingSlots: ownerSearchState.missingSlots,
-    disabled: !enabled,
-    onOpenCandidates: () => {
-      if (!formCurrent()) return;
-      router.push({ pathname: '/potrebe/[id]/kandidati', params: { id: ownerSearchState.needId } });
-    },
-  } : null;
   // The Dogovor's "···" menu, reachable from both Pregled and Poruke.
   const menuActions = agreementMenuActions({ party: !!me, hasOther: !!other, active, requester, canChange,
     // A conversation on its own has no overview to scroll to: the place is on the task screen.
@@ -559,10 +488,6 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
     onProblem: standaloneChat ? () => { if (formCurrent()) router.push({ pathname: '/dogovor/[id]', params: { id, action: 'problem' } }); } : openProblemForm,
     onSafety: () => { if (other && formCurrent()) router.navigate({ pathname: '/bezbednost', params: { targetAccountId: other.id, agreementId: id } }); },
   });
-  const nextStep = agreementNextStep({ state: dogovor.stanje, party: !!me, worker, change: stepChange,
-    ownRating: dogovor.ownRating, problemOpen: dogovor.problemOtvoren, deadline });
-  // How a Dogovor goes is behind an "ⓘ" at its head, for a side of a Dogovor that is still open (J5: one sentence on the page, the rest one tap away).
-  const stepsInfo = active && me ? agreementStepsInfo({ worker }) : null;
   // The same step, said at the head of Poruke only when it is mine (review r4 rd): words, never an action.
   const waitingForMe = me ? agreementWaitsForMe({ state: dogovor.stanje, requester, change: stepChange, ownRating: dogovor.ownRating }) : null;
   // ---- a problem: the note about one that was reported (and the three ways on, R04), or the form that reports one ----
@@ -582,8 +507,6 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
       canSend={enabled && !!(problemAttempt ?? problemText.trim())} onSend={() => { void reportProblem(); }}
       onCancel={() => { if (formCurrent() && !problemAttemptRef.current) setProblemOpen(false); }} />
     : null;
-  /** A Dogovor with no term at all, agreed and with nothing else waiting: it says what is still to do, and where (R02). */
-  const needsTerm = dogovor.stanje === 'CONFIRMED' && isNoTermText(dogovor.vremeTekst) && !!me && canChange && !changeWaits && !dogovor.problemOtvoren;
 
   const openPrivateConversation = (targetId: string) => {
     if (!formCurrent() || !groupModel.current() || !groupModel.context

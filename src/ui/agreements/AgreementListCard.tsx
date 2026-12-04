@@ -89,8 +89,6 @@ function AgreementCard({ item, now, stale = false, cancellation, capacity, onOpe
   const { style: lift, give, settle } = usePressLift();
 
   const other = item.ucesnici.find(person => !person.viSte);
-  const ownRole = item.ucesnici.find(person => person.viSte)?.uloga;
-  const roleLabel = ownRole === 'narucilac' ? 'Vi objavljujete' : ownRole === 'uskocer' ? 'Vi uskačete' : null;
   // A retained list is a last-known snapshot. Its urgent action needs a fresh read.
   const attention = stale ? null : agreementAttention(item);
   const title = readableTitle(item.naslov);

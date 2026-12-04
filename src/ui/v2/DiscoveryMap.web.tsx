@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { pinLabel, pinPlaces, publicPoint, type MarketplaceItem } from '../../data/marketplaceView';
+import { pinLabel, pinPlaces, type MarketplaceItem } from '../../data/marketplaceView';
 import type { DiscoveryMapProps } from './DiscoveryMap.types';
 import { T } from '../Text';
 import { Press } from '../Press';

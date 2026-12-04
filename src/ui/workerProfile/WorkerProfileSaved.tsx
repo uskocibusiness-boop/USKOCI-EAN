@@ -8,7 +8,7 @@ import { FactArt } from '../system/FactArt';
 import { Glyph } from '../system/Glyph';
 import { layout, ruleWidth } from '../system/layout';
 import { ListRow } from '../system/ListRow';
-import { brandAction, profileLift, sys } from '../system/tokens';
+import { profileLift, sys } from '../system/tokens';
 import { SettingsGroup, SettingsRow } from '../settings/SettingsPresentation';
 import { V2Action } from '../v2/V2Action';
 import { NameDifference, namesDiffer } from './NameDifference';
@@ -18,7 +18,7 @@ import type { WorkerExecutionModeView } from '../../hooks/useWorkerExecutionMode
 import type { WorkerAiPart } from './workerProfileFacts';
 import { serviceHandoffText } from '../../contracts/serviceHandoff';
 import { workerProviderCapacityLabel } from '../../contracts/workerProviderCapacityReview';
-import { savedServiceScope, savedServiceScopeText, type WorkerSavedService, type WorkerSavedServiceStatus } from '../../contracts/workerSavedServices';
+import { savedServiceScope, savedServiceScopeText, type WorkerSavedService } from '../../contracts/workerSavedServices';
 
 /** The places the saved profile opens: the area and the week of a worker. */
 export type SavedProfilePath = '/profil/lokacija' | '/profil/dostupnost';
@@ -101,11 +101,6 @@ export function WorkerProfileSaved({ draft, status, disabled, navigate, openConv
       onPress={() => { if (!disabled) confirmMap(); }} /> : null}
   </View>;
 }
-
-/** All skills are readable; the disclosure changes only presentation. */
-const savedStatus: Record<WorkerSavedServiceStatus, string> = {
-  CONFIRMED: 'Potvrđeno', PENDING: 'Čeka potvrdu', UNCONFIRMED: 'Nije potvrđeno',
-};
 
 function SkillsRow({ skills, services, loading }: { skills: readonly string[]; services?: readonly WorkerSavedService[]; loading?: boolean }) {
   const [expanded, setExpanded] = useState(false);

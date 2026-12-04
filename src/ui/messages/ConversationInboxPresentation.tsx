@@ -1,5 +1,5 @@
-import { memo, useCallback, useMemo, useState, type ReactNode } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, View, type ListRenderItemInfo } from 'react-native';
+import { memo, useCallback, useMemo, type ReactNode } from 'react';
+import { FlatList, StyleSheet, View, type ListRenderItemInfo } from 'react-native';
 import type { ConversationInboxItem } from '../../contracts/conversationInbox';
 import { DOGOVORENA_ZONA } from '../../lib/dogovorenoVreme';
 import { inicijali } from '../../lib/inicijali';
@@ -7,7 +7,6 @@ import { trenutak, type Trenutak } from '../../lib/trenutak';
 import { T } from '../Text';
 import { Avatar } from '../system/Avatar';
 import { FactArt } from '../system/FactArt';
-import { Segmented } from '../system/Segmented';
 import { StateView } from '../system/StateView';
 import { Surface } from '../system/Surface';
 import { layout } from '../system/layout';
