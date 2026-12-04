@@ -17,6 +17,7 @@ import { V2Action } from './v2/V2Action';
 import { T } from './Text';
 import { LocationMapPreview } from './location/LocationMapPreview';
 import { locationSlots } from '../lib/location';
+import { legacyAgreementLocationKey } from '../data/agreementLocationLegacy';
 
 type Props = { agreement: DogovorProjekcija; enabled: boolean;
   /** "Zatražite adresu" for the side that does not own it: the route writes the question into the conversation and takes the person there. */
@@ -25,42 +26,13 @@ type Snapshot = { state: LocationGrantState; revealed: ExactLocationReveal | nul
 const activeGrant = (grant: LocationGrant | undefined) => !!grant && grant.status === 'GRANTED'
   && (grant.expiresAt === null || Date.parse(grant.expiresAt) > Date.now());
 const invalid = (): Ishod<never> => ({ ok: false, kod: 'LOCATION_SCOPE_CHANGED', poruka: 'Dozvola za lokaciju je promenjena. Osvežite prikaz.' });
-const locationCacheKey = (accountId: string, agreementId: string) => `uskoci:agreement-location:v1:${accountId}:${agreementId}`;
-
-async function readCachedLocation(accountId: string, agreementId: string, requesterId: string, workerId: string): Promise<Snapshot | null> {
-  try {
-    const raw = await AsyncStorage.getItem(locationCacheKey(accountId, agreementId));
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Snapshot;
-    const grant = parsed?.state?.grants?.[0];
-    const revealed = parsed?.revealed;
-    if (!parsed?.state || parsed.state.agreementId !== agreementId || parsed.state.accountId !== accountId
-      || !grant || !activeGrant(grant) || grant.ownerAccountId !== requesterId || grant.recipientAccountId !== workerId
-      || !revealed || revealed.agreementId !== agreementId || revealed.grantId !== grant.id
-      || (revealed.expiresAt !== null && Date.parse(revealed.expiresAt) <= Date.now())) {
-      await AsyncStorage.removeItem(locationCacheKey(accountId, agreementId)).catch(() => undefined);
-      return null;
-    }
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
-async function writeCachedLocation(accountId: string, agreementId: string, snapshot: Snapshot): Promise<void> {
-  try {
-    await AsyncStorage.setItem(locationCacheKey(accountId, agreementId), JSON.stringify(snapshot));
-  } catch {
-    // Ignore storage quota errors; live view still works.
-  }
-}
-
+// WI-15: no persistent copy of the exact address. The only storage use left is deleting keys an older build wrote.
 export async function clearCachedAgreementLocation(accountId: string | undefined, agreementId: string): Promise<void> {
   if (!accountId) return;
   try {
-    await AsyncStorage.removeItem(locationCacheKey(accountId, agreementId));
+    await AsyncStorage.removeItem(legacyAgreementLocationKey(accountId, agreementId));
   } catch {
-    // Ignore storage removal errors.
+    // Ignore storage removal errors; the launch purge retries.
   }
 }
 
@@ -128,13 +100,9 @@ function LocationSession({ agreementId, accountId, accountRevision, requesterId,
       await clearCachedAgreementLocation(accountId, agreementId);
       return { ok: true, podatak: { state, revealed: null } };
     }
-    const cached = await readCachedLocation(accountId, agreementId, requesterId, workerId);
-    if (!appActive()) return invalid();
-    const retainedReveal = cached?.revealed && cached.revealed.grantId === latestGrant.id
-      && Date.parse(cached.revealed.grantedAt) === Date.parse(latestGrant.grantedAt)
-      ? cached.revealed
-      : null;
-    return { ok: true, podatak: { state, revealed: retainedReveal } };
+    // WI-15: a grant row is not a display authority. The exact address is shown only from a fresh
+    // rpc_reveal_contact answer (agreement, participant, safety and expiry checked by the server) and kept in memory.
+    return { ok: true, podatak: { state, revealed: null } };
   }, [source, agreementId, accountId, requesterId, workerId, appActive]);
   const editor = useOwnedEditor(read);
   const grant = editor.data?.state.grants[0];
@@ -183,18 +151,17 @@ function LocationSession({ agreementId, accountId, accountRevision, requesterId,
       || value.grantId !== latest.id || Date.parse(value.grantedAt) !== Date.parse(latest.grantedAt)
       || (value.expiresAt === null ? latest.expiresAt !== null
         : latest.expiresAt === null || Date.parse(value.expiresAt) !== Date.parse(latest.expiresAt))) return invalid();
-    const nextSnapshot: Snapshot = { ...current.podatak, revealed: value };
-    await writeCachedLocation(accountId, agreementId, nextSnapshot);
-    return { ok: true, podatak: nextSnapshot };
+    // Memory only (WI-15): never written to AsyncStorage or any other persistent store.
+    return { ok: true, podatak: { ...current.podatak, revealed: value } };
   });
-  const autoShownGrant = useRef<string | null>(null);
+  // Every fresh read (open, refresh, return to foreground) asks the server once more; one attempt per read.
+  const autoShownFor = useRef<object | null>(null);
   const autoGranted = useRef(false);
   useEffect(() => {
     if (!enabled || editor.loading || editor.busy || editor.uncertain || editor.error) return;
     if (accountId === workerId && granted && grant && !privateData) {
-      const key = `${grant.id}:${grant.grantedAt}`;
-      if (autoShownGrant.current !== key) {
-        autoShownGrant.current = key;
+      if (editor.data && autoShownFor.current !== editor.data) {
+        autoShownFor.current = editor.data;
         void show();
       }
     } else if (accountId === requesterId && editor.data && editor.data.state.grants.length === 0 && !autoGranted.current) {
