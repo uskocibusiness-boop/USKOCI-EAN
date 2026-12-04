@@ -7432,7 +7432,7 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 | 5 | WI-03 Matrica build zastavica | DELIMIČNO | stvarne EAS vrednosti (O-07) |
 | 6 | WI-10 Jedan autoritet sesije | IZVOR | telefon |
 | 7 | WI-11 Serverski admission sesije | DELIMIČNO (F-307 i provera sesije na DEV-u) | idempotency kao cela komanda za preostale ulaze; matrica EXECUTE po ulozi (deli se sa WI-13); telefon |
-| 8 | WI-12 Zatvaranje naloga i izvoz | DELIMIČNO (F-358, F-329, F-325, F-332 SQL na DEV-u; F-312 već rešeno; F-332 Edge SOURCE) | F-345, FA-080, Edge prenos |
+| 8 | WI-12 Zatvaranje naloga i izvoz | DELIMIČNO (F-358, F-329, F-325, F-332 SQL na DEV-u; F-312 već rešeno; F-332 Edge SOURCE) | FA-080, Edge prenos (F-345 SOURCE) |
 | 9 | WI-13 Izložene šeme / matrica pristupa | NIJE POČETO | ceo |
 | 10 | WI-14 Ugovor tačke i javne aproksimacije | DELIMIČNO | FA-089 serverski anchor; mapa na vreme je IZVOR |
 | 11 | WI-17 Tačna lokacija i Dogovor | DEV | telefon |
@@ -7490,3 +7490,10 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 - **DEV:** migracija `wi12_export_download_session_20261204` (samo dodata funkcija), ACL `authenticated, service_role`, ledger 416→417. Poništena proba: vlasnik true; pogrešna dozvola / drugi nalog / istekla → false.
 - **Edge NIJE prenet** (nema CLI/tokena u ovoj sesiji): dok se ne prenese, DEV radi kao ranije; posle prenosa važi nova provera. Rollback redosled: prvo Edge, pa DROP funkcije.
 - **Ostaje u WI-12:** F-345 (lokalni oštećeni zapis blokira ekran zatvaranja), FA-080 (prikaz sopstvenog profila — tuđi autori komentara).
+
+### 2026-12-04 — WI-12 / F-345 oštećen lokalni zapis više ne zaključava ekran zatvaranja naloga: SOURCE
+- **Uzrok:** `src/ui/closure/closureIntent.ts` baca `CLOSURE_LOCAL_STATE_INVALID` za svaki nečitljiv zapis (loš JSON, pogrešan oblik ili vlasnik). Ekran zatvaranja i ekran „nalog se zatvara“ na tom uređaju zauvek prikazuju grešku — ne može se ni pokrenuti ni pratiti zatvaranje.
+- **Rešenje:** samo nečitljiv zapis se uklanja i tok nastavlja od serverskog stanja (server ima jedno izvršenje po nalogu, PREPARE proverava reviziju, START traži novi pregled i potvrdu). Ispravan zapis se čuva bajtno isti i i dalje blokira drugačiju nameru; ostali nalozi netaknuti; neispravan ID naloga se i dalje odbija.
+- **Test:** `scripts/wi12-closure-intent-recovery.test.cjs` 4/4 (stari kod pada na 2 — kvar reprodukovan); susedni lifecycle testovi 66/66; tsc bez grešaka u closure delu.
+- **DEV:** nije primenljivo (klijent). **Android:** nije provereno; ulazi u APK paket.
+- **Ostaje u WI-12:** FA-080, Edge prenos (F-332 i ranije `placeCorrection`).
