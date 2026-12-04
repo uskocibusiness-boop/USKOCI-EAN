@@ -56,10 +56,11 @@ test('WI-24 leaves an existing usage record and rejects client execution', async
   try {
     await db.query(`INSERT INTO private.ai_test_reservations_v5
       (operation_id,kind,created_at,max_cost_microusd) VALUES
-      ($1,'LLM',now()-interval '2 days',250000)`, [id(4)]);
+      ($1,'LLM',now()-interval '3 days',250000),
+      ($2,'LLM',now()-interval '2 days',250000)`, [id(4), id(5)]);
     await db.query('INSERT INTO private.ai_test_usage_v5 VALUES($1)', [id(4)]);
-    const result = (await db.query('SELECT private.ai_budget_reconcile_stale_v1(10) AS result')).rows[0].result;
-    assert.equal(result.estimatedCount, 0);
+    const result = (await db.query('SELECT private.ai_budget_reconcile_stale_v1(1) AS result')).rows[0].result;
+    assert.equal(result.estimatedCount, 1, 'an older usage row must not starve a later eligible hold');
     assert.equal((await db.query('SELECT settled_microusd FROM private.ai_test_reservations_v5 WHERE operation_id=$1', [id(4)])).rows[0].settled_microusd, null);
     await assert.rejects(db.exec('SELECT private.ai_budget_reconcile_stale_v1(0)'), error => error.code === '22023');
     await db.exec('SET ROLE authenticated');

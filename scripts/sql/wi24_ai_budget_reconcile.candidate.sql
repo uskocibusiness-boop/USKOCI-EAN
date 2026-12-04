@@ -18,11 +18,13 @@ BEGIN
   END IF;
 
   FOR candidate IN
-    SELECT operation_id
-      FROM private.ai_test_reservations_v5
-     WHERE settled_microusd IS NULL
-       AND created_at < statement_timestamp() - interval '24 hours'
-     ORDER BY created_at, operation_id
+    SELECT stale.operation_id
+      FROM private.ai_test_reservations_v5 AS stale
+     WHERE stale.settled_microusd IS NULL
+       AND stale.created_at < statement_timestamp() - interval '24 hours'
+       AND NOT EXISTS (SELECT 1 FROM private.ai_test_usage_v5 AS usage
+                        WHERE usage.operation_id = stale.operation_id)
+     ORDER BY stale.created_at, stale.operation_id
      LIMIT p_limit
   LOOP
     -- Same lock order as the existing reserve/record/release RPCs.
