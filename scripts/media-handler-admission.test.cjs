@@ -14,9 +14,17 @@ const preimageBytes = fs.readFileSync(path.join(__dirname, 'media-v28.preimage.j
 assert.equal(createHash('sha256').update(preimageBytes).digest('hex'), 'f88b3d710976e718d1c1e460dfcb346bbd7643860a2f00042de68b40821a8fa6');
 const preimage = JSON.parse(preimageBytes);
 assert.equal(createHash('sha256').update(preimage.file.content).digest('hex'), preimage.file.sha256);
+// WI-35 changed only voiceM4a.mjs (FA-019 layouts; scripts/wi35-voice-m4a-layouts.test.mjs). Its v28 hash
+// stays pinned in the preimage and the source must be exactly the reviewed WI-35 revision.
+const REVIEWED_SOURCE = { 'functions/_shared/voiceM4a.mjs': {
+  v28: 'f3b073845d08f3c81ac48ae48ffee4d93e48f460a971fed2c3f9ef1f3b17a6fe',
+  source: 'c12427640a6aa838adb38dee5f67dd1ad77f89ca96f265c050eff004ffcea449' } };
 for (const f of preimage.full_package_manifest.filter(x => !x.name.endsWith('/uskoci-media/index.ts'))) {
-  assert.equal(createHash('sha256').update(fs.readFileSync(path.join(ROOT, 'supabase', f.name))).digest('hex'), f.sha256,
-    'The two unchanged codec dependencies match the captured v28 package');
+  const actual = createHash('sha256').update(fs.readFileSync(path.join(ROOT, 'supabase', f.name))).digest('hex');
+  const reviewed = REVIEWED_SOURCE[f.name];
+  if (reviewed) assert.equal(f.sha256, reviewed.v28, 'v28 preimage pin unchanged');
+  assert.equal(actual, reviewed ? reviewed.source : f.sha256,
+    'Codec dependencies match the captured v28 package or their reviewed source revision');
 }
 const ACCOUNT = '11111111-1111-4111-8111-111111111111';
 const FOREIGN = '22222222-2222-4222-8222-222222222222';
@@ -462,4 +470,28 @@ test('photo upload retains its 25s absolute deadline including auth and body', a
     assert.equal(h.pending().length, 0); assert.equal(h.posts.length, 0);
   } finally { req.controller.abort(); authGate.resolve(); await pending; }
   assert.equal(h.timer.active.size, 0);
+});
+
+test('F-276: a rejected voice upload logs only the finite parser phase and keeps the public code', async () => {
+  const valid = new Uint8Array(fs.readFileSync(path.join(__dirname, 'fixtures', 'voice-m4a', 'v2_16k_default.m4a')));
+  const badRate = valid.slice(), elst = Buffer.from(valid).indexOf('elst') - 4;
+  badRate.set([0, 2, 0, 0], elst + 24);
+  const cases = [[badRate, 'VOICE_FORMAT_UNSUPPORTED', 400], [valid.slice(0, valid.length - 10), 'VOICE_CONTAINER_INVALID', 400],
+    [new Uint8Array(SAMPLE), 'VOICE_SIZE_INVALID', 400]];
+  const original = console.warn, lines = [];
+  console.warn = (...args) => lines.push(args);
+  try {
+    for (const [bytes, reason, status] of cases) {
+      const h = harness({ full: true }), result = await h.decode(request('VOICE', { body: body([bytes]) }));
+      assert.equal(result.status, status);
+      assert.equal(result.body.code, reason === 'VOICE_SIZE_INVALID' ? 'MEDIA_INPUT_INVALID' : 'MEDIA_FORMAT_UNSUPPORTED');
+      assert.equal(h.posts.length, 0, 'nothing reaches Storage');
+      assert.equal([...h.records.values()][0].state, 'FAILED', 'the transfer is terminal, not left PROCESSING');
+      const last = lines.at(-1);
+      assert.equal(last.length, 1);
+      assert.deepEqual(JSON.parse(last[0]), { event: 'voice_admission_rejected', reason, byteSize: bytes.length });
+      assert.equal(h.timer.active.size, 0);
+    }
+    assert.equal(lines.length, cases.length);
+  } finally { console.warn = original; }
 });

@@ -7447,7 +7447,8 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 | 20 | WI-32 Red taksonomije | DEV (NULL limit odbijen, zauzeti redovi ne skrivaju spremne; kroz R10 paket) | — |
 | 21 | WI-33 Push isporuka | DELIMIČNO (DEV: merenje isporuke samo po potvrdi; IZVOR: tačan tekst za odbijenu prijavu, zaustavljanje slanja na grešci kredencijala) | Edge `uskoci-push-transport` ostaje v60 do APK-a; F-360 (okidač, R10 schema digest); F-289 kvalifikacija; FA-070 čeka odobrenje |
 | 22 | WI-34 Push saglasnost | DELIMIČNO (DEV: jedno pravilo za push pri emisiji, bez reda = isključeno, isti početak i kraj tihih sati = bez prozora; IZVOR: ekran odbija iste krajeve) | provera pre slanja (`push_suppression`) u sledeći R10 paket; F-144 jedan upis za obe uloge; F-373 delimična auto-registracija; telefon |
-| 23–28 | WI-35 … WI-40 | NIJE POČETO | sve |
+| 23 | WI-35 Glasovne poruke | DELIMIČNO (IZVOR: parser prihvata obične FFmpeg/Android AAC-LC rasporede, 4/4 arhivirana snimka; server beleži tačnu fazu odbijanja bez bajtova) | Edge `uskoci-media` deploy (vlasnik/Codex) i DEV readback; FA-107, F-352, F-353 klijent; telefon |
+| 24–28 | WI-36 … WI-40 | NIJE POČETO | sve |
 | 29 | WI-50 Bez vibracija | DELIMIČNO (korak 1) | koraci 2–3 posle native build-a |
 | 30–33 | WI-51, 52, 53, 55 | NIJE POČETO | sve (WI-53 čeka vlasnika) |
 | 34 | WI-60 Mrtvi simboli | IZVOR | — |
@@ -7683,3 +7684,12 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 - **R10 kandidat (nije primenjen):** `wi34_push_suppression_one_rule_20261204.candidate.sql` — provera pre slanja koristi isti pomoćnik (post md5 `2395042a…`). Do tada je ishod i dalje usklađen: emisija bez reda već piše SUPPRESSED, a za iste krajeve provera pre slanja i dalje ućutkuje (isto kao pre).
 - **Test:** `wi34-push-preference-one-rule` 5/5 (pre: emisija UKLJUČENO dok ekran pokazuje ISKLJUČENO; posle: emisija i provera isto u 9 slučajeva; IN_APP isti; rollback), `wi34-quiet-hours-draft` 2/2; push-session-enrollment, notification-audio, ux-checkpoint 46/46; TypeScript PASS. Rollback: `rollback_wi34_push_preference_one_rule_20261204.sql`.
 - **Ostaje:** F-144 (ekran upisuje dve uloge jednu za drugom — jedan atomski upis traži novi RPC i popis starih APK-a), F-373 (delimična DEV auto-registracija), O-06 Android kanal bez vibracije (predlog, nije odobren), telefon.
+
+### 2026-12-04 — WI-35 korak 1: M4A parser i dijagnostika odbijanja (IZVOR)
+
+- **Uzrok (FA-019):** `inspectVoiceM4a` je odbijao svaki običan AAC-LC snimak koji pravi FFmpeg (isti raspored kao Android `MediaRecorder`): `moov/udta` metapodaci, `edts/elst` koji preskače 1024 uzorka kašnjenja enkodera, `sgpd/sbgp` 'roll' grupe i 5-bajtni AAC config sa sinhronim proširenjem „SBR nije prisutan“. Stari parser na sva 4 nova arhivirana snimka: `VOICE_FORMAT_UNSUPPORTED`.
+- **Rešenje (usko):** dozvoljeno samo: neprotumačen `udta` u `moov` do 4 KiB; jedan edit normalne brzine koji preskače najviše 4096 uzoraka i traje tačno koliko film; 'roll' grupe sa negativnim razmakom 1–256 koje ne pokrivaju više uzoraka nego što postoji; config tačno `56 e5 00`. Trajanje = prikazano trajanje (bez kašnjenja enkodera). Sve ostalo i dalje odbijeno.
+- **F-276:** `uskoci-media` pri odbijanju upisuje jednu liniju `{event:'voice_admission_rejected', reason, byteSize}` — razlog je jedna od 4 konačne faze parsera ili `VOICE_PARSER_EXCEPTION`; bez bajtova, ID-jeva i putanja. Kod prema klijentu nepromenjen (stari APK isto radi).
+- **Test:** novi `wi35-voice-m4a-layouts` 5/5 (4 fixture-a prihvaćena: 44,1 kHz faststart, 16 kHz, 48 kHz bitexact, 22,05 kHz bez edita; odbijeno 16 pokvarenih varijanti: brzina edita, prazan edit, preveliki preskok, kraći segment, dva edita, druga grupa, pozitivan roll, previše uzoraka, loš indeks, nepoznat box, SBR prisutan, drugo proširenje, `udta` > 4 KiB, `udta` u `trak`, odsečen fajl, stereo); `media-handler-admission` 21/21 (novi F-276 test pada na starom kodu); media-binary-deadline, voice-gesture-lifecycle, voice-native-lifecycle, voice-recovery-ownership PASS; TypeScript PASS. `media-handler-admission` i dalje proverava v28 pin za `voiceM4a.mjs` i tačan novi hash izvora.
+- **Nije izvedeno:** Edge deploy `uskoci-media` (vlasnik/Codex), DEV readback, stvarni snimci sa Samsung S23 i HONOR telefona — fixture-i su FFmpeg, nisu dokaz telefona.
+
