@@ -92,9 +92,9 @@ test('an explicit NULL limit is refused instead of meaning "no limit"', async ()
   await assert.rejects(claim(now, 21), /OUTBOX_CLAIM_LIMIT_INVALID/);
 });
 
-test('preflight stops on drift; the candidate is not marked applied while R10 is unsealed', async () => {
+test('preflight stops on drift; the candidate is marked applied only through the R10 re-seal package', async () => {
   const d = await db(false);
   await d.exec(claimPre.replace('DECLARE v_docs jsonb;', 'DECLARE v_docs jsonb; -- x'));
   await assert.rejects(d.exec(candidate), /WI32_PREIMAGE_DRIFT/);
-  assert.match(candidate, /^-- STATUS: SOURCE candidate, NOT applied\. Blocked on the R10 re-seal/);
+  assert.match(candidate, /^-- STATUS: APPLIED on DEV 2026-12-04 inside r10_reseal_package_20261204 /);
 });

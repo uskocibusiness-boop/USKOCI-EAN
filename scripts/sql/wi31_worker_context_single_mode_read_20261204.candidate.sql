@@ -1,5 +1,4 @@
--- STATUS: SOURCE candidate, NOT applied. Blocked on the R10 re-seal: this body is sealed by private.closure_erasure_program_digest_v5
--- (md5(prosrc)) and private.retention_ai_source_ready() holds the approved digest literal. Apply only inside the R10 re-seal package.
+-- STATUS: APPLIED on DEV 2026-12-04 inside r10_reseal_package_20261204 (ledger 420->421, migration 20261204211243); all R10 gates closed before and after.
 -- Expected post md5 d45bbf5aa2ab75a399e4839ae998ad91 (the R10 re-seal must record this source md5)
 -- WI-31: the Worker AI context read computed private.worker_ai_service_mode_context_v1 twice per call (~91 ms each on DEV,
 -- 9 real conversations); the context is read at claim, at completion and by the R06 prepared-input owner. Compute it once and

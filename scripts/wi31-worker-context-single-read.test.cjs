@@ -71,9 +71,9 @@ test('every refusal is unchanged and happens before any context is computed', as
   assert.equal(await calls(d), 0);
 });
 
-test('preflight stops on a drifted body; the candidate is not marked applied while R10 is unsealed', async () => {
+test('preflight stops on a drifted body; the candidate is marked applied only through the R10 re-seal package', async () => {
   const d = await db(false);
   await d.exec(preimage.replace('declare doc jsonb;', 'declare doc jsonb; -- x'));
   await assert.rejects(d.exec(candidate), /WI31_PREIMAGE_DRIFT/);
-  assert.match(candidate, /^-- STATUS: SOURCE candidate, NOT applied\. Blocked on the R10 re-seal/);
+  assert.match(candidate, /^-- STATUS: APPLIED on DEV 2026-12-04 inside r10_reseal_package_20261204 /);
 });

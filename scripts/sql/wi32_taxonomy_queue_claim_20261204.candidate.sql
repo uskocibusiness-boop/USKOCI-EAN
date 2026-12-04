@@ -1,5 +1,4 @@
--- STATUS: SOURCE candidate, NOT applied. Blocked on the R10 re-seal: both bodies are sealed by private.closure_source_digest_v5
--- and private.closure_erasure_program_digest_v5. Apply only inside the R10 re-seal package.
+-- STATUS: APPLIED on DEV 2026-12-04 inside r10_reseal_package_20261204 (ledger 420->421, migration 20261204211243); all R10 gates closed before and after.
 -- Expected post md5 claim=a5ed6e3a0057b9031e505e3308df24d0 bind=1afbb477451d1a7ce6c1367560a56f43 (the R10 re-seal must record these source md5s)
 -- WI-32: taxonomy post-save queue. (1) An explicit NULL limit passed `NOT BETWEEN` and became LIMIT NULL (no limit); it is
 -- now refused. (2) Both ticks took the oldest p_limit rows BEFORE skipping held rows and owners under closure, so busy rows
