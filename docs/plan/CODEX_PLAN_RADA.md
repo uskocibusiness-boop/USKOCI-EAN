@@ -7436,7 +7436,7 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 | 9 | WI-13 Izložene šeme / matrica pristupa | DEV (provereno, bez izmene) | PROD očitavanje (vlasnik) |
 | 10 | WI-14 Ugovor tačke i javne aproksimacije | DELIMIČNO | FA-089 serverski anchor; mapa na vreme je IZVOR |
 | 11 | WI-17 Tačna lokacija i Dogovor | DEV | telefon |
-| 12 | WI-16 Pomeren pin i javno mesto | DELIMIČNO | Edge zaštita samo IZVOR (nije na DEV-u); serverska provera pri objavi |
+| 12 | WI-16 Pomeren pin i javno mesto | DELIMIČNO | Edge prenos (Codex); serverska provera naselja čeka O-17 (katalog) |
 | 13 | WI-20 JA MOGU kao jedini editor | DEV | telefon |
 | 14 | WI-21 Namera komande Dogovora | NIJE POČETO | ceo |
 | 15 | WI-22 Osnovica cene | NIJE POČETO | ceo |
@@ -7517,3 +7517,8 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 - **Katalog:** `anon`/`authenticated` nemaju USAGE na šemi `private`; od 411 privatnih funkcija 8 ima EXECUTE za klijente (5 bez ACL-a = podrazumevani PUBLIC, uglavnom trigger/pomoćne; `private.viewer_same_world` za `authenticated`) — nedostupne preko API-ja jer šema nije izložena i nema USAGE. Opciono kasnije ojačanje (REVOKE PUBLIC) zapisano kao kandidat, bez izmene sada.
 - **PROD:** nije dirano (nalog vlasnika). Ista skripta, pokrenuta od strane vlasnika ili uz izričito odobrenje, zatvara WI-13 za PROD; alternativno Dashboard → API → Exposed schemas.
 - **WI-11 ostatak (matrica EXECUTE po ulozi):** gornji katalog je osnova; idempotentnost cele komande ostaje otvorena.
+
+### 2026-12-04 — WI-16 serverski deo: šta server već štiti i šta traži odluku (O-17)
+- **Već postoji na DEV-u (pročitano iz tela funkcija):** potvrđena tačka (`need_sensitive.resolved_location`) nosi `binding.geography`; `private.normalize_resolved_location` traži da bude jednaka trenutnoj javnoj geografiji, a `need_publication_location_readiness` je inače proglašava nepotpunom. Svaka promena javnog mesta posle potvrde tačke (npr. AI ispravka Grbavica → Novo naselje) poništava tačku i blokira objavu dok se tačka ponovo ne potvrdi; WI-17 isto traži pri Dogovoru.
+- **Ne može bez novog izvora podataka:** obrnut slučaj (FA-072: tačka pomerena na Liman, javni tekst i dalje Detelinara). Server ima samo 25 granica okruga; javno mesto je slobodan tekst `{city, area, label}` (57 redova na DEV-u, bez šifara); javna približna tačka se računa iz same potvrđene tačke (200 m mreža). Provera „isto naselje“ bez kataloga bila bi pogađanje — suprotno planu („bez pogađanja naselja“). Predlog vlasniku **O-17** (katalog naselja/opština sa granicama, izvor i licenca) u `22_ODLUKE_VLASNIKA.csv`.
+- **Do odluke:** klijentska zaštita WI-16 (SOURCE, ranije) + gornje serversko pravilo. Bez izmene DEV-a. Sledeće: WI-21.
