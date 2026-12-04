@@ -7432,7 +7432,7 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 | 5 | WI-03 Matrica build zastavica | DELIMIČNO | stvarne EAS vrednosti (O-07) |
 | 6 | WI-10 Jedan autoritet sesije | IZVOR | telefon |
 | 7 | WI-11 Serverski admission sesije | DELIMIČNO (F-307 i provera sesije na DEV-u) | idempotency kao cela komanda za preostale ulaze; matrica EXECUTE po ulozi (deli se sa WI-13); telefon |
-| 8 | WI-12 Zatvaranje naloga i izvoz | NIJE POČETO | ceo |
+| 8 | WI-12 Zatvaranje naloga i izvoz | DELIMIČNO (F-358 na DEV-u) | F-329/F-325 trajni blokeri, F-312 digest, F-332, F-345, FA-080 |
 | 9 | WI-13 Izložene šeme / matrica pristupa | NIJE POČETO | ceo |
 | 10 | WI-14 Ugovor tačke i javne aproksimacije | DELIMIČNO | FA-089 serverski anchor; mapa na vreme je IZVOR |
 | 11 | WI-17 Tačna lokacija i Dogovor | DEV | telefon |
@@ -7456,3 +7456,10 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 - **Preflight:** preimage `scripts/sql/wi11_session_guard_dev_preimage_20261204.sql` (md5 `5058f4c9…`), helper md5 `3d029986…`, hook u `authenticator` konfiguraciji; rollback vraća bajtno isti preimage. Kompatibilnost: tokeni aplikacije nose `session_id` (Edge `uskoci-media` ga već obavezno traži); nema ručno pravljenih JWT-ova.
 - **Test:** `scripts/wi11-session-guard.test.cjs` 6/6 (preimage pokazuje kvar; živa sesija i refresh prolaze; odjava, tuđa/nepostojeća/neispravna sesija, istekla, zabranjen, obrisan → 28000; anon/service nepromenjeni; zatvaranje očuvano; preflight drift i rollback).
 - **DEV:** migracija `wi11_session_guard_20261204`, post md5 `7d906807…`, ACL nepromenjen. Dokaz sa stvarnom DEV sesijom (poništeno): živa → OK; nepostojeća → 28000; posle brisanja sesije → 28000; anon → OK. Logovi posle primene: samo 200, bez novih 403. **Android:** odjava/ponovna prijava i rad aplikacije posle ove izmene nisu provereni na telefonu — to je prvi telefonski prioritet, jer greška ovde blokira sve.
+
+### 2026-12-04 — WI-12 / F-358 jedan redosled zaključavanja izvoza i zatvaranja naloga: PRENETO NA DEV
+- **Uzrok (potvrđen na DEV kodu):** `rpc_claim_data_export` → `private.data_export_lock` zaključa red zahteva, a ogradu zatvaranja naloga (deljenu) uzima tek kasnije kroz okidač `pre_v3_closure_export_claim` pri prelasku u PROCESSING. Zatvaranje naloga uzima ogradu ekskluzivno pa menja iste redove: obrnut redosled.
+- **Rešenje:** `data_export_lock` uzima deljenu ogradu zatvaranja pre izvoznog zaključavanja i reda (oba ogranka; `skip_locked` koristi `try` varijantu i vraća null kao ranije). Važi za svih 9 pozivalaca (claim, cleanup, complete, fail, renew, download, revoke).
+- **Dokaz:** stvaran PostgreSQL 16, dve sesije (`scripts/wi12-export-lock-order-native.sh`): preimage → `DEADLOCK`, kandidat → bez deadlock-a, zatvaranje sačeka izvoz i završi (`CANCELLED`); ponovljeno 3 puta, isti ishod. PGlite `scripts/wi12-export-lock-order.test.cjs` 2/2 (redosled u oba ogranka, isti rezultati i greške, preflight drift, rollback na tačan preimage). Susedni: legal-quarantine 15/15, closure-privacy-support 4/4, data-export-maintenance 6/6.
+- **DEV:** preimage md5 `09895629…` (sačuvan), migracija `wi12_export_lock_order_20261204`, post md5 `19f6f474…`, ACL `postgres=X` nepromenjen, ledger 413→414. Funkcijska proba sa privremenim zahtevom (poništeno): blokirajući poziv vraća red i drži deljenu ogradu; `skip_locked` u istoj transakciji radi; nepostojeći → null. DEV ima 0 zahteva za izvoz.
+- **Ostaje u WI-12:** F-329/F-325 (neverifikovan izvoz / DISPATCHED bez DELETE kao trajni bloker zatvaranja), F-312 (digest posle redigovanja grupne poruke), F-332 (preuzimanje izvoza vezano za živu sesiju), F-345, FA-080. Rokovi čuvanja se ne menjaju (uslov zaustavljanja).
