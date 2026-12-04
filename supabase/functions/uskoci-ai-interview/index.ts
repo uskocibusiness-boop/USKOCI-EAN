@@ -39,7 +39,7 @@ import { serviceExecutionInstruction } from '../_shared/serviceExecutionInstruct
 import { decodeServiceHandoff } from '../_shared/serviceHandoff.mjs';
 import { createResearchDeadline } from '../_shared/researchDeadline.ts';
 import { INTERVIEW_INTENT_HEADER, INTERVIEW_INTENT_CAPABILITY, withConversationIntentSchema,
-  takeConversationIntent, intentAllowsDomain, guardInterviewIntentOutput, conversationIntentHint } from '../_shared/conversationIntent.mjs';
+  takeConversationIntent, intentAllowsDomain, guardInterviewIntentOutput, conversationIntentHint, clarificationQuestion } from '../_shared/conversationIntent.mjs';
 import { needConversationIntentInstruction } from '../_shared/needConversationIntentInstruction.mjs';
 import { scrubPublicTaskProposals } from '../_shared/publicTextPrivacy.mjs';
 
@@ -871,6 +871,15 @@ function parseV2Output(parsed: any, maxProposals = 12, mixedExecution = false): 
     ...(geographyRejected ? { geographyRejected: true } : {}) };
 }
 
+function rejectedGeographyReply(turn: ParsedTurn): { assistantMessage: string; next: 'ASK' | 'ACK'; questionKey: string } {
+  // The model may have prefixed a useful question with an unverified claim
+  // ("Location saved. Which street?"). Keep only its own safe question.
+  const question = turn.dialogue?.next === 'ASK' && turn.dialogue.questionKey === 'need.task_geography'
+    ? clarificationQuestion(turn.assistantMessage) : null;
+  return { assistantMessage: question ?? 'Lokaciju još nisam mogao pouzdano da povežem. Ne morate ponavljati ostale podatke.',
+    next: question ? 'ASK' : 'ACK', questionKey: question ? 'need.task_geography' : '' };
+}
+
 async function callGemini(
   key: string,
   model: string,
@@ -929,14 +938,12 @@ async function callGemini(
       const priorGeography = activeFacts.some(f => f.fact_key === 'need.task_geography' && f.status !== 'UNKNOWN');
       const coupled = ['need.exact_address','need.access_notes','need.handoff',
         ...(priorGeography ? ['need.task_country_code','need.title','need.description','need.category'] : [])];
-      const locationQuestion = parsedTurn.dialogue?.next === 'ASK' && parsedTurn.dialogue.questionKey === 'need.task_geography'
-        && parsedTurn.assistantMessage.includes('?');
+      const locationReply = rejectedGeographyReply(parsedTurn);
       guarded = { ...guarded, geographyRejected: true, safety: 'CLARIFY',
         proposals: guarded.proposals.filter(p => !coupled.includes(String(p.key))),
-        assistantMessage: locationQuestion ? parsedTurn.assistantMessage
-          : 'Lokaciju još nisam mogao pouzdano da povežem. Ne morate ponavljati ostale podatke.',
-        dialogue: guarded.dialogue ? { ...guarded.dialogue, next: locationQuestion ? 'ASK' : 'ACK',
-          questionKey: locationQuestion ? 'need.task_geography' : '' } : undefined };
+        assistantMessage: locationReply.assistantMessage,
+        dialogue: guarded.dialogue ? { ...guarded.dialogue, next: locationReply.next,
+          questionKey: locationReply.questionKey } : undefined };
     }
     guarded = scrubPublicTaskProposals(guarded).turn;
     // R45b: a corrected public place must not leave the private lookup text naming the rejected place.

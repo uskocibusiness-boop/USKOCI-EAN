@@ -248,6 +248,64 @@ test('Edge pre-evaluation: dry-run context, one deterministic budget operation, 
   assert.ok(!second.h.calls.some(c => c.origin !== H.ORIGIN));
 });
 
+test('WI-22: publication provider sees the confirmed price basis, while the old context remains readable', async () => {
+  const cases = [
+    { basis: 'TOTAL', amount: 3000 },
+    { basis: 'PER_PERSON', amount: 3000 },
+    { basis: 'HOURLY', amount: 3000 },
+    { basis: null, amount: null },
+    { basis: undefined, amount: 3000 }, // Old DEV projection during ordered rollout.
+  ];
+  const digests = new Map();
+  for (const { basis, amount } of cases) {
+    const ctx = H.publicationContext();
+    ctx.publicNeed.priceMode = amount === null ? 'OFFERS' : 'MY_PRICE';
+    ctx.publicNeed.requesterPriceRsd = amount;
+    if (basis !== undefined) ctx.publicNeed.priceBasis = basis;
+    let digest, providerText;
+    const h = edge(ENV, call => {
+      if (call.path === '/auth/v1/user') return H.json({ id: H.ACCOUNT, role: 'authenticated' });
+      if (call.path.endsWith('/rpc_preview_ai_task_review_publication_context'))
+        return H.json({ kind: 'PREVIEW', context: ctx, authoritative: false });
+      if (call.path.endsWith('/rpc_claim_ai_task_review_pre_evaluation_service')) {
+        digest = call.args.p_input_digest;
+        return H.json({ state: 'ACQUIRED', attemptId: PRE_ATTEMPT });
+      }
+      if (call.path.endsWith('/rpc_ai_test_budget_reserve_service'))
+        return H.json({ admitted: true, reservationId: '55555555-5555-4555-8555-555555555555', replay: false, code: 'AI_TEST_RESERVED' });
+      if (call.origin === 'https://generativelanguage.googleapis.com') {
+        providerText = JSON.parse(call.args.contents[0].parts[0].text);
+        return provider('ALLOW');
+      }
+      if (call.path.endsWith('/rpc_complete_ai_task_review_pre_evaluation_service'))
+        return H.json({ state: 'DECIDED', authoritative: false });
+      assert.fail('unexpected call ' + call.path);
+    });
+    const result = await (await h.handler(preRequest())).json();
+    assert.equal(result.state, 'READY');
+    assert.equal(providerText.need.requesterPriceRsd, amount);
+    assert.equal(providerText.need.priceBasis, basis);
+    digests.set(basis ?? String(basis), digest);
+  }
+  assert.equal(new Set(['TOTAL', 'PER_PERSON', 'HOURLY'].map(basis => digests.get(basis))).size, 3,
+    'the same amount with a different basis must not reuse a prior provider decision');
+});
+
+test('WI-22: malformed or contradictory price basis never reaches the provider', async () => {
+  for (const [mode, basis, amount] of [['MY_PRICE', 'CASH', 3000], ['OFFERS', 'HOURLY', null]]) {
+    const ctx = H.publicationContext();
+    Object.assign(ctx.publicNeed, { priceMode: mode, priceBasis: basis, requesterPriceRsd: amount });
+    const h = edge(ENV, call => call.path === '/auth/v1/user'
+      ? H.json({ id: H.ACCOUNT, role: 'authenticated' })
+      : call.path.endsWith('/rpc_preview_ai_task_review_publication_context')
+        ? H.json({ kind: 'PREVIEW', context: ctx, authoritative: false })
+        : assert.fail('invalid basis cannot claim, reserve budget or call Gemini'));
+    const result = await h.handler(preRequest());
+    assert.equal(result.status, 503);
+    assert.equal((await result.json()).code, 'EVALUATOR_UNAVAILABLE');
+  }
+});
+
 test('Edge pre-evaluation is off unless explicitly enabled, skips photos and never fails the review', async () => {
   const off = edge({ ...ENV, USKOCI_PUBLICATION_PRE_EVALUATION_ENABLED: undefined }, call => call.path === '/auth/v1/user'
     ? H.json({ id: H.ACCOUNT, role: 'authenticated' }) : call.path.endsWith('/rpc_preview_ai_task_review_publication_context') ? preview()

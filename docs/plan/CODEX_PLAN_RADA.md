@@ -7439,10 +7439,11 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 | 12 | WI-16 Pomeren pin i javno mesto | DELIMIČNO | Edge prenos (Codex); serverska provera naselja čeka O-17 (katalog) |
 | 13 | WI-20 JA MOGU kao jedini editor | DEV | telefon |
 | 14 | WI-21 Namera komande Dogovora | DEV + IZVOR (4 komande sa verzijom uslova, ključ odbijanja po celoj komandi) | telefon; PROD zajedno sa APK-om |
-| 15 | WI-22 Osnova cene u otisku | DEV (osnova u otisku objave; zajednička provera i bigint već postojali) | AI provera objave bez osnove (Edge); osnova u `guard_need_write` uz R10 pečat |
+| 15 | WI-22 Osnova cene u otisku | DEV + IZVOR (otisk na DEV-u; Edge/SQL kandidat za AI proveru u izvoru) | kontrolisana Edge→SQL DEV promocija i readback; `guard_need_write` uz R10 pečat |
 | 16 | WI-23 Mixed-mode ponuda | DELIMIČNO (faza A IZVOR) | faza B |
 | 17 | WI-24 AI budžet | DELIMIČNO (IZVOR + DEV read-only) | DEV Cron i zero-audio odluka |
-| 18–28 | WI-30 … WI-40 | NIJE POČETO | sve |
+| 18 | WI-30 AI razgovor | DELIMIČNO (IZVOR: bezbedno Gemini pitanje posle odbijene geografije) | ostali per-field guardovi, Worker, DEV i telefon |
+| 19–28 | WI-31 … WI-40 | NIJE POČETO | sve |
 | 29 | WI-50 Bez vibracija | DELIMIČNO (korak 1) | koraci 2–3 posle native build-a |
 | 30–33 | WI-51, 52, 53, 55 | NIJE POČETO | sve (WI-53 čeka vlasnika) |
 | 34 | WI-60 Mrtvi simboli | IZVOR | — |
@@ -7550,3 +7551,15 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 - DEV ima 266 otvorenih rezervacija (243 LLM, 23 STT); 265 je starije od 24 h. Kod 75 LLM je `provider_dispatched=true`; kod ostalih 191 nema trajan dokaz da model ili govor nisu pozvani. `release_unused` bi u tom slučaju lažno prijavio nulti trošak. Globalni limit i stanje nisu menjani.
 - Dodat je read-only zbirni upit, SQL kandidat koji stare nepoznate ishode označava konzervativnim maksimumom **bez oslobađanja limita**, i test 2/2. Susedni R06/QA/client/speech testovi 88/88. Korisnički tekst više ne zove živi budžet „probnim“; istorijska SQL imena su očuvana.
 - **STOP za DEV Cron:** 23 STT rezervacije nemaju potvrđen billing pri zero-audio/izgubljenom ishodu, što je izričit uslov WI-24. Kandidat nije migracija, nije primenjen na DEV i ne dokazuje stvarni provider trošak. Pre promocije razrešiti to pravilo, proveriti preflight/R10 i rollback, pa izvršiti readback. Detalji u `work_items/WI-24.md`.
+
+### 2026-12-04 — WI-22 ostatak, osnovica u AI proveri objave: IZVOR kandidat
+
+- DEV read-only: `private.need_publication_context(uuid,integer,uuid)` md5 `9a029bb6686eb74edadc2e6b620f1b00`, owner `postgres`, ACL samo `postgres`; `publicNeed` ne sadrži `priceBasis`. Postojeći otisak objave na DEV-u već razlikuje promenu osnovice.
+- Edge evaluator u izvoru sada prihvata i stari i prošireni kontekst; sa proširenim kontekstom šalje `TOTAL`/`PER_PERSON`/`HOURLY` u isti model ulaz i digest. Izveden je SQL kandidat sa tačnim DEV preimage guardom i rollbackom; kandidat nije migracija i nije primenjen. Fokusirani testovi 27/27, TypeScript, integritet migracija i `git diff --check` PASS; bez plaćenih poziva.
+- Pre DEV promocije proveriti trenutnu Edge verziju, R10/ACL i kompatibilnost; preneti Edge pre SQL projekcije, zatim postflight i autoritativni readback. `guard_need_write` ostaje posebno vezan za R10 pečat. WI-30 razgovorni guardovi su sledeći nezavisni source paket.
+- Cela lokalna `npm test` svita: 2230/2230 PASS. `npm run lint:ci` sada radi i na Windows-u (ispravljen samo poziv npm CLI-ja u `scripts/lint-ci.cjs`), ali prijavljuje 1710 postojećih `src/` nalaza (1545 errors, 165 warnings); nijedan `src/` fajl nije menjan u ovom paketu. Lint nije zelen i ne sme se predstavljati kao prolaz.
+
+### 2026-12-04 — WI-30 prvi uski korak: odbijena geografija bez lažne tvrdnje
+
+- Ako Gemini u istoj poruci pogrešno kaže da je mesto sačuvano, ali postavi valjano pitanje za njegovu ispravku, Need Edge zadržava samo to pitanje; nepotvrđena tvrdnja se ne prikazuje. Bez bezbednog pitanja ostaje iskrena rezervna poruka. Izmenjen je samo izbor odgovora posle odbijene geografije; prihvatanje činjenica, potpisani pregled i server autoritet nisu dirani.
+- Source testovi `ai-natural-dialogue`, `conversation-intent-server` i `need-classification-ready-interview` 132/132, TypeScript PASS. Nema DEV deploy-a, plaćenog modela ili Android dokaza. WI-30 ostaje DELIMIČNO; ne predstavljati ovo kao celokupno rešenje generičkih odgovora.
