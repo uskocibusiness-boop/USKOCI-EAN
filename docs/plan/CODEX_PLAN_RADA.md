@@ -7443,7 +7443,8 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 | 16 | WI-23 Mixed-mode ponuda | DELIMIČNO (faza A IZVOR) | faza B |
 | 17 | WI-24 AI budžet | DEV (sweeper + Cron, zero-audio = potrošeno po O-20) | readback posle Cron prolaza do 0 otvorenih |
 | 18 | WI-30 AI razgovor | DELIMIČNO (IZVOR: bezbedno Gemini pitanje posle odbijene geografije, EUR cene, Worker mesta i načina rada) | ostali per-field guardovi, Worker, DEV i telefon |
-| 19–28 | WI-31 … WI-40 | NIJE POČETO | sve |
+| 19 | WI-31 AI brzina | DELIMIČNO (IZVOR: Worker kontekst jednom umesto dvaput, kandidat čeka R10) | R10 pečat; ostali dupli radovi; merenje uz budžet |
+| 20–28 | WI-32 … WI-40 | NIJE POČETO | sve |
 | 29 | WI-50 Bez vibracija | DELIMIČNO (korak 1) | koraci 2–3 posle native build-a |
 | 30–33 | WI-51, 52, 53, 55 | NIJE POČETO | sve (WI-53 čeka vlasnika) |
 | 34 | WI-60 Mrtvi simboli | IZVOR | — |
@@ -7602,3 +7603,9 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 - Preflight (DEV, čitanje): sweeper ne postoji; kolone i CHECK dozvoljavaju `CONSERVATIVE_ESTIMATE_UNMEASURED`; nema trigera na budžet tabelama (R10 nije pogođen); 266 otvorenih (LLM 243, STT 23), nijedna sa usage zapisom; `reserved_microusd` 80.479.725 već uključuje njihov maksimum (postojeći settle/release putevi računaju tako), pa zatvaranje na maksimumu ne menja limit.
 - Primenjeno `wi24_ai_budget_reconcile_20261204` (ledger 419→420), post md5 `2e5bddd6…`, ACL `postgres` only, R10 `bb7db64c…` nepromenjen. Dokaz (poništen): 100 zatvoreno, limit isti, 0 van maksimuma, klijentske uloge bez prava. Cron `uskoci_ai_budget_reconcile_dev` (job 5, `17 * * * *`, 100 po prolazu). Prvi stvarni prolaz: 100 zatvoreno (24.850.000 µUSD procena), limit isti, ostaje 166. 19 starih procena iz 17.09. (3.054 µUSD) nisu dirane.
 - Kasni provider usage i dalje tačno zamenjuje procenu (`rpc_ai_test_record_usage_service`). Rollback `rollback_wi24_ai_budget_reconcile_20261204.sql` gasi Cron i briše funkciju; već zatvorene stavke se ne „vraćaju“ ručno. Test 4/4 (md5, preflight drift, tačan rollback, jedan ograničen Cron posao).
+
+### 2026-12-04 — WI-31 prvi korak: Worker kontekst računa način rada jednom
+
+- DEV (samo čitanje): `rpc_read_worker_ai_context_service` poziva `private.worker_ai_service_mode_context_v1` dva puta u istom izrazu (jednom za `serviceModeContext`, jednom kao ulaz za kapacitet). Izmereno na 9 stvarnih DEV razgovora: ~91 ms po pozivu (kapacitet ~9 ms). Kontekst se čita pri prijemu poteza (claim), pri završetku i u R06 vlasniku pripremljenog ulaza, pa se dvostruki rad plaća više puta po potezu.
+- Kandidat `wi31_worker_context_single_mode_read_20261204.candidate.sql` računa ga jednom i isti podatak daje kapacitetu; provere, redosled odbijanja i izlaz su isti. Preimage bajt-tačan (md5 `94b1cd81…`), očekivani posle `d45bbf5a…`. Test `wi31-worker-context-single-read` 4/4 (2→1 računanje, identičan izlaz, odbijanja pre računanja, drift).
+- **Nije primenjeno:** telo je zapečaćeno u R10 (`closure_erasure_program_digest_v5` hešira `md5(prosrc)`, a `retention_ai_source_ready()` drži odobreni digest). Primeniti samo u R10 paketu, zajedno sa `guard_need_write` (`price_basis`).
