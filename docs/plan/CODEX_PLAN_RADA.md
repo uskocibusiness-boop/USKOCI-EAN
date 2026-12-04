@@ -7433,7 +7433,7 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 | 6 | WI-10 Jedan autoritet sesije | IZVOR | telefon |
 | 7 | WI-11 Serverski admission sesije | DELIMIČNO (F-307 i provera sesije na DEV-u) | idempotency kao cela komanda za preostale ulaze; matrica EXECUTE po ulozi (deli se sa WI-13); telefon |
 | 8 | WI-12 Zatvaranje naloga i izvoz | DEV + IZVOR (F-358, F-329, F-325, F-332 SQL na DEV-u; F-312 već rešeno; F-332 Edge, F-345, FA-080 SOURCE) | Edge prenos, R10 pečat, telefon |
-| 9 | WI-13 Izložene šeme / matrica pristupa | NIJE POČETO | ceo |
+| 9 | WI-13 Izložene šeme / matrica pristupa | DEV (provereno, bez izmene) | PROD očitavanje (vlasnik) |
 | 10 | WI-14 Ugovor tačke i javne aproksimacije | DELIMIČNO | FA-089 serverski anchor; mapa na vreme je IZVOR |
 | 11 | WI-17 Tačna lokacija i Dogovor | DEV | telefon |
 | 12 | WI-16 Pomeren pin i javno mesto | DELIMIČNO | Edge zaštita samo IZVOR (nije na DEV-u); serverska provera pri objavi |
@@ -7511,3 +7511,9 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 ### 2026-12-04 — Prenos Edge funkcija na DEV
 - **`uskoci-data-export-download` (F-332): PRENETO, v37 → v38.** Pre prenosa: DEV v37 `index.ts` bajtno isti kao polazni izvor (2841a3298), `_shared/supabaseKeys.mjs` bajtno isti kao repo; `_shared/data-export.ts` razlikuje se samo u tri TS anotacije `(name: string)` (bez uticaja na izvršavanje). Preneto kroz Supabase alat iz repo fajlova, `verify_jwt=true` nepromenjen. Readback v38: `index.ts` bajtno isti kao repo; deljeni fajlovi isti sadržaj. Funkcija posle prenosa još nije pozvana stvarnim korisničkim tokenom (nema DEV izvoza; telefonska provera).
 - **`uskoci-ai-interview` (`placeCorrection`): NIJE PRENETO.** `index.ts` 158 KB + ~20 deljenih modula — prenos kroz alat bez CLI-ja nije bezbedno proverljiv. Od izvora poslednjeg prenosa (52d80f290, DEV v241) razlika je samo +46 linija (`_shared/placeCorrection.mjs` +40, `index.ts` +6). Za Codex: `supabase functions deploy uskoci-ai-interview --project-ref leqcwgzvjsxugfgzdmth` sa ove grane, zatim readback verzije. Mora pre APK-a za telefonsku proveru lokacijskog toka.
+
+### 2026-12-04 — WI-13 izložene šeme (Data API): DEV PROVERENO, PROD čeka vlasnika
+- **DEV dokaz (samo čitanje, javni publishable ključ, bez upisa):** `scripts/wi13-exposed-schemas-probe.sh`. Izložene su samo `public, graphql_public`; `private`, `rls_private`, `auth`, `storage`, `extensions` → 406 `PGRST106`. Ime privatne funkcije na javnoj putanji (`/rpc/closure_blockers_v5`) → 404. OpenAPI koren sa publishable ključem → 401 (popis API-ja nije dostupan klijentu). GraphQL: `pg_graphql` nije uključen.
+- **Katalog:** `anon`/`authenticated` nemaju USAGE na šemi `private`; od 411 privatnih funkcija 8 ima EXECUTE za klijente (5 bez ACL-a = podrazumevani PUBLIC, uglavnom trigger/pomoćne; `private.viewer_same_world` za `authenticated`) — nedostupne preko API-ja jer šema nije izložena i nema USAGE. Opciono kasnije ojačanje (REVOKE PUBLIC) zapisano kao kandidat, bez izmene sada.
+- **PROD:** nije dirano (nalog vlasnika). Ista skripta, pokrenuta od strane vlasnika ili uz izričito odobrenje, zatvara WI-13 za PROD; alternativno Dashboard → API → Exposed schemas.
+- **WI-11 ostatak (matrica EXECUTE po ulozi):** gornji katalog je osnova; idempotentnost cele komande ostaje otvorena.
