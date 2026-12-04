@@ -7419,3 +7419,33 @@ Ovi ciljevi su istorijski predlozi iz povucenog UX materijala, a ne samostalno o
 - **Dokaz (DEV, sve poništeno):** nepotpun STATIONARY zadatak → novi fizički Dogovor odbijen; isti Dogovor kao REMOTE → prihvaćen, bez dodele adrese; REMOTE zadatak kao fizički → odbijen. Pozitivnu dodelu (potpuna lokacija) DEV nema čime da proveri, pa je dokazana samo u PGlite testu. Readback: 11 izvršenja, 0 dodela adrese, test-red netaknut. [Dokaz](../../scripts/sql/wi17_selection_dev_proof_20261204.sql).
 - **Stari nepotpuni DEV zadaci:** 3 STATIONARY (2 sa ukupno 3 postojeća Dogovora). Okidač je samo za novi upis, pa postojeći Dogovori ostaju; novi fizički izbor na njima je odbijen. Bez popravke podataka: vlasnik briše DEV zadatke pre PROD-a.
 - **Android:** poruka pri odbijenom izboru nije proverena na telefonu.
+
+### 2026-12-04 — R45b stanje stavki (jedina tabela napretka; ažurira se posle svakog paketa)
+Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/README.md). Oznake: **NIJE POČETO** · **DELIMIČNO** (deo urađen, ostatak naveden) · **IZVOR** (kod + testovi) · **DEV** (preneto i provereno na DEV-u). Nijedna stavka nije **GOTOVO** dok nije proverena na telefonu (S23 + HONOR) — telefonska provera još nije rađena ni za jednu.
+
+| Red | Stavka | Stanje | Šta ostaje |
+|---|---|---|---|
+| 1 | WI-00 Preflight i baseline | IZVOR | — |
+| 2 | WI-15 Adresa se ne čuva na telefonu | IZVOR | telefon |
+| 3 | WI-01 Test/CI higijena | DELIMIČNO | ostale tekstualne provere, jedan runner |
+| 4 | WI-02 Snimci tela SQL funkcija | DELIMIČNO | snimak se pravi po paketu; nema centralnog snimka |
+| 5 | WI-03 Matrica build zastavica | DELIMIČNO | stvarne EAS vrednosti (O-07) |
+| 6 | WI-10 Jedan autoritet sesije | IZVOR | telefon |
+| 7 | WI-11 Serverski admission sesije | DELIMIČNO (F-307 na DEV-u) | session-aware helper i idempotency za ostale JWT RPC; matrica EXECUTE po ulozi |
+| 8 | WI-12 Zatvaranje naloga i izvoz | NIJE POČETO | ceo |
+| 9 | WI-13 Izložene šeme / matrica pristupa | NIJE POČETO | ceo |
+| 10 | WI-14 Ugovor tačke i javne aproksimacije | DELIMIČNO | FA-089 serverski anchor; mapa na vreme je IZVOR |
+| 11 | WI-17 Tačna lokacija i Dogovor | DEV | telefon |
+| 12 | WI-16 Pomeren pin i javno mesto | DELIMIČNO | Edge zaštita samo IZVOR (nije na DEV-u); serverska provera pri objavi |
+| 13 | WI-20 JA MOGU kao jedini editor | DEV | telefon |
+| 14 | WI-21 Namera komande Dogovora | NIJE POČETO | ceo |
+| 15 | WI-22 Osnovica cene | NIJE POČETO | ceo |
+| 16 | WI-23 Mixed-mode ponuda | DELIMIČNO (faza A IZVOR) | faza B |
+| 17 | WI-24 AI budžet | NIJE POČETO | ceo |
+| 18–28 | WI-30 … WI-40 | NIJE POČETO | sve |
+| 29 | WI-50 Bez vibracija | DELIMIČNO (korak 1) | koraci 2–3 posle native build-a |
+| 30–33 | WI-51, 52, 53, 55 | NIJE POČETO | sve (WI-53 čeka vlasnika) |
+| 34 | WI-60 Mrtvi simboli | IZVOR | — |
+| 35–38 | WI-61, 62, 70, 71 | NIJE POČETO | sve (WI-70 pravno čeka vlasnika) |
+
+**Gde smo stali / sledeće:** ostatak WI-11 → WI-12 → WI-13, zatim WI-16 server, WI-21 i dalje redom. Radna grana `claude/r45b-location-flow-20261204` (draft PR #69, bez merge-a). Odstupanje od reda do sada: WI-14/16/17 uzeti pre WI-12/13 po Codex nalogu; WI-20/50/60 rađeni ranije kao nezavisni.
