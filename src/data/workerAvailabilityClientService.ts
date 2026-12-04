@@ -1,5 +1,5 @@
-import type { AvailabilityReceipt, AvailabilitySave, WorkerAvailability } from '../contracts/workerAvailability';
-import { availabilityRevision, normalizeWorkerAvailability, sameWorkerAvailability } from '../lib/workerAvailability';
+import type { WorkerAvailability } from '../contracts/workerAvailability';
+import { availabilityRevision, normalizeWorkerAvailability } from '../lib/workerAvailability';
 import { sesijaSada } from '../store/sesija';
 import type { Ishod } from './ports';
 import { failure, readReceipt, record, sameId, uuid } from './serverReceipt';
@@ -35,23 +35,5 @@ export const workerAvailabilityClientService = {
     return receipt({ rpc: 'rpc_get_worker_availability', args: {}, errors: COPY,
       fallback: 'WORKER_AVAILABILITY_READ_FAILED', invalid: INVALID,
       decode: raw => decode(raw, accountId) });
-  },
-  save(command: AvailabilitySave): Promise<Ishod<AvailabilityReceipt>> {
-    const value = normalizeWorkerAvailability(command?.value);
-    if (!value || !availabilityRevision(command?.expectedRevision)) {
-      return Promise.resolve(failure('AVAILABILITY_INPUT_INVALID', COPY.AVAILABILITY_INPUT_INVALID));
-    }
-    const accountId = sesijaSada().user?.id;
-    return receipt({ rpc: 'rpc_save_worker_availability',
-      args: { p_expected_revision: command.expectedRevision, p_value: value }, errors: COPY,
-      fallback: 'WORKER_AVAILABILITY_SAVE_UNCONFIRMED', invalid: INVALID, write: true,
-      decode(raw): AvailabilityReceipt | null {
-        const result = record(raw);
-        if (!result || result.saved !== true || typeof result.idempotentReplay !== 'boolean') return null;
-        const availability = decode(result.availability, accountId);
-        if (!availability || !sameWorkerAvailability(value, availability)) return null;
-        return { saved: true, idempotentReplay: result.idempotentReplay, availability };
-      },
-    });
   },
 };

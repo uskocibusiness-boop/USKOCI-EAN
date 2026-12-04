@@ -12,8 +12,9 @@ test('the active list draws no "Čeka Vas" heading; waiting items stay on top in
 });
 
 test('"Čeka Vas" is the filter chip and covers every action that waits for me', () => {
-  assert.match(src, />Čeka Vas<\/T>/);
-  assert.match(src, /accessibilityLabel="Čeka Vas"/);
+  // The rendered filter is the "Čeka Vas" capsule (WI-60: the older chip JSX was never rendered and was removed).
+  assert.match(src, /\{ key: 'waiting', label: 'Čeka Vas', selected: section === 'active' && confirmationOnly,\s*onPress: \(\) => \{ props\.onSection\('active'\); props\.onConfirmationOnly\(!\(section === 'active' && confirmationOnly\)\); \} \}/);
+  assert.match(src, /<DiscoveryChipRow chips=\{capsules\}/);
   assert.match(src, /!filtering \|\| task\.items\.some\(item => agreementAttention\(item\) !== null\)/);
   assert.doesNotMatch(src, /Čeka Vašu potvrdu/);
 });

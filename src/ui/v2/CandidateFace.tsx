@@ -22,41 +22,6 @@ import { T } from '../Text';
 import { RecordFoot, recordBody, recordFlush } from './offer/RecordParts';
 import { PRICE_NOT_STORED, PrijavaPriceText, PrijavaState, prijavaStatusWord, type PrijavaPrice, type PrijavaStatus } from './PrijavaCard';
 
-/**
- * The requester's side of an application (owner's step 7, 2026-09-24; one `Surface record` since 2026-10-08, composition spec 4.7; "Ponude
- * preko stola" since the owner's pick of 2026-10-08). An application is chosen as a PERSON first, and an offer is the person and the
- * price together, so the card is ONE shape for every offer in the list, five rows a person can compare at a glance:
- *
- *   1. the person and the offer: the face (56), the name and the rating with the count it stands on, and the TOTAL on the right in
- *      the same row ("4.500" large, "RSD ukupno" under it): the owner's note is that the price belongs beside the person it is the
- *      price of. An amount nobody stored is words, never a figure ("Cena nije navedena");
- *   2. the term, always: the exact time the person can ("Može: …") or else the task's own, which then applies;
- *   3. how many people they bring, and what they have (a vehicle, a tool: "Ima: Kombi · Trake");
- *   4. one MARK, a dot and a few words, for what can be told from the fields and from nothing else: why the application cannot be
- *      chosen now (the server's own reasons), or, when the list is whole, that it is the lowest price or the best rating among the
- *      applications that can still be chosen. No mark when nothing is true: never a "best", never a guess;
- *   5. their message in quotes, two lines of it;
- *   6. the foot, "Izaberite", for an application that can be chosen now: the one thing to do, a target of its own under a line (the approved
- *      draft R4). It opens the application, where the choice is asked once more and made; the body opens it too.
- *
- * The state chip (Poslata, Viđena, Izabrana, Nije izabrana, Povučena) is only drawn when it says something: every application of the
- * list was sent, so "Poslata" is not repeated on each card, but "Viđena" (the server confirmed that this phone opened it), a chosen
- * one and one that is over are always said. The card is ONE press that opens the application and is heard once, as the person
- * and everything the card shows.
- *
- * Nothing here invents a rating, a count, a time or a state: a missing rating says it is missing, a count is the server's own
- * words, and "Viđena" is said only for an application the server confirmed as seen on this phone (the candidate read merges SUBMITTED,
- * VIEWED and SHORTLISTED into one SELECTABLE and carries no viewed flag; until it does, an application opened earlier reads as
- * a plain one again after a restart, which is still true).
- *
- * Pure helpers first (tested on their own), then the parts the list, the comparison and the offer are built from.
- */
-
-/* ------------------------------------------------------------------------------------------------ what it says */
-
-/** What the service writes when the read carried no rating (`candidateClientService`). */
-const NO_RATING = '—';
-
 
 
 export { candidateRatingValue } from '../../data/candidateRating';

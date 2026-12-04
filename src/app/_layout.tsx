@@ -18,6 +18,8 @@ import { BrandMark } from '../ui/entry/BrandAssets';
 import { T } from '../ui/Text';
 import { useEntrySplashReady } from '../hooks/useEntrySplashReady';
 import { AccountClosingScreen, useAccountClosing } from '../ui/auth/AccountClosingState';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { purgeLegacyAgreementLocationCache } from '../data/agreementLocationLegacy';
 
 // A screen that throws while rendering shows a way out instead of a white page (release, 2026-09-23). The
 // screen-level boundary catches it at the screen, so "Pokušajte ponovo" redraws that screen and the back stack stays;
@@ -56,6 +58,8 @@ export default function RootLayout() {
   // marketplace shell. Auth is one screen in the same app, not a second app.
   // Two and a half seconds of nothing is where a person decides the app is frozen.
   const [slowStart, setSlowStart] = useState(false);
+  // WI-15: every launch removes exact addresses an older build stored on the phone (also after a downgrade).
+  useEffect(() => { void purgeLegacyAgreementLocationCache(AsyncStorage); }, []);
   useEffect(() => {
     if (!isLoaded || !session) return;
     const returned = signupConfirmationIntent.snapshot();

@@ -1,5 +1,5 @@
 import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Animated as NativeAnimated, AppState, Easing, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View, useWindowDimensions, type LayoutChangeEvent, type TextStyle, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { Animated as NativeAnimated, AppState, Easing, Keyboard, KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, View, useWindowDimensions, type LayoutChangeEvent, type TextStyle, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { Easing as ReanimatedEasing, FadeIn, FadeInDown } from 'react-native-reanimated';
 import { T } from '../Text';
@@ -18,7 +18,7 @@ import { useReducedMotion } from '../system/motion';
 import { useLayoutClass, useTextScale } from '../system/textScale';
 import { sys } from '../system/tokens';
 import { VOICE_PROCESSING_NOTICE } from '../../features/voice/useHoldToTalk';
-import { HOLD_HINT, VoiceComposer, VoiceNotice, useVoiceScreenReader, type VoiceInput } from './VoiceComposer';
+import { HOLD_HINT, VoiceComposer, VoiceNotice, type VoiceInput } from './VoiceComposer';
 import { useConversationArrival } from './useConversationArrival';
 import { usePacedReveal, useStreamDisplay } from './useStreamDisplay';
 import type { AiCorrectionIntent } from '../../data/aiCorrectionIntent';
@@ -125,7 +125,6 @@ export function AiConversationShell(p: AiConversationShellProps) {
   const [keyboard, setKeyboard] = useState(false);
   const [tapToTalk, setTapToTalk] = useState(false);
   const [reviewFirst, setReviewFirst] = useState(false);
-  const reader = useVoiceScreenReader();
   const [modeChoice, setModeChoice] = useState({ key: p.conversationKey, mode: 'auto' });
   const selectedInputMode = !p.voice ? 'keyboard' : modeChoice.key === p.conversationKey && modeChoice.mode !== 'auto'
     ? modeChoice.mode : p.value.trim() ? 'keyboard' : p.initialInputMode ?? 'voice';

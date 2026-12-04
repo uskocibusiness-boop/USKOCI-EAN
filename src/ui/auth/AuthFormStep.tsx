@@ -4,7 +4,6 @@ import { Press } from '../Press';
 import { T } from '../Text';
 import { FactArt } from '../system/FactArt';
 import { layout } from '../system/layout';
-import { Segmented, type SegmentedOption } from '../system/Segmented';
 import { sys } from '../system/tokens';
 import { AuthField, AuthNote, LinkAction, PrimaryButton, RevealWhenShown } from './AuthControls';
 import { SocialAuthButtons } from './SocialAuthButtons';
@@ -17,9 +16,6 @@ import type { LegalDocumentKind } from '../../contracts/legal';
 import type { SignupReturnKind } from '../../data/signupConfirmationReturn';
 
 export type AuthWay = 'LOGIN' | 'SIGNUP';
-
-/** The two ways in on one screen, in the order of the design proposal (N2): creating an account leads, because the entry's choice opens it. */
-const WAYS: readonly SegmentedOption<AuthWay>[] = [{ key: 'SIGNUP', label: authCopy.signUp }, { key: 'LOGIN', label: authCopy.signInWay }];
 
 /** What the check of the other ways in has found so far. `failed` is a quiet note, never a closed form. */
 export type AuthCheck = 'loading' | 'failed' | 'done';

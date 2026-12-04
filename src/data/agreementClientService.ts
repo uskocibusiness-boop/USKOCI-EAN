@@ -12,7 +12,7 @@ import { supabaseKlijent } from './supabaseClient';
 import { novac as novacTekst } from '../lib/novac';
 import { vreme } from '../lib/vreme';
 import { inicijali } from '../lib/inicijali';
-import { sesijaSada } from '../store/sesija';
+import { onAccountChange, sesijaSada } from '../store/sesija';
 import { ratingReadOwnerCurrent, withAgreementRatings } from './agreementRatingsRead';
 import { decodeOwnAgreementPage, isOwnAgreementPageRequest } from './ownAgreementGroupsPage';
 
@@ -654,7 +654,7 @@ export const agreementClientService: AgreementService = {
     const stop = (code: string) => { controller.abort(); rejectBoundary(new Error(code)); };
     const externalAbort = () => stop('AGREEMENT_LIST_ABORTED');
     const timeout = setTimeout(() => stop('AGREEMENTS_READ_TIMEOUT'), 15_000);
-    const accountWatch = setInterval(() => { if (!ratingReadOwnerCurrent(owner)) stop('AUTH_ACCOUNT_CHANGED'); }, 100);
+    const unwatch = onAccountChange(() => { if (!ratingReadOwnerCurrent(owner)) stop('AUTH_ACCOUNT_CHANGED'); });
     request.signal?.addEventListener('abort', externalAbort, { once: true });
     const current = () => {
       if (!ratingReadOwnerCurrent(owner)) throw new Error('AUTH_ACCOUNT_CHANGED');
@@ -677,7 +677,7 @@ export const agreementClientService: AgreementService = {
         return page;
       })()]);
     } finally {
-      clearTimeout(timeout); clearInterval(accountWatch);
+      clearTimeout(timeout); unwatch();
       request.signal?.removeEventListener('abort', externalAbort);
       controller.abort();
     }

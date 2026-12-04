@@ -1,9 +1,9 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { FlatList, Keyboard, Platform, StyleSheet, TextInput, View, type ListRenderItemInfo } from 'react-native';
+import { FlatList, Keyboard, StyleSheet, TextInput, View, type ListRenderItemInfo } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { PotrebaProjekcija } from '../../contracts/projections';
 import type { MarketplaceItem, MarketplaceView, OwnedTaskCounts } from '../../data/marketplaceView';
-import { initialMarketplaceView, isOwnedNeed, marketplaceItems, ownedTaskCounts, ownTasksScope } from '../../data/marketplaceView';
+import { isOwnedNeed, marketplaceItems, ownedTaskCounts, ownTasksScope } from '../../data/marketplaceView';
 import { Press } from '../Press';
 import { Appear, useAppear } from '../system/Appear';
 import { FactArt } from '../system/FactArt';

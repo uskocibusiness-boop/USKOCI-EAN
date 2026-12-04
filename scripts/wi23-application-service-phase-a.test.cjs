@@ -1,0 +1,87 @@
+'use strict';
+// WI-23 phase A (O-01, O-11): after a manual application the worker is offered to add the service to JA MOGU, but the
+// client never calls a signature the server does not have (DEV SELECT 04.12.2026: only the 5-arg
+// rpc_worker_service_from_application; no *_with_scope_v2 function).
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const {React,RTR,createHarness,mount,nodes,target,press,unmount,ROOT}=require('./ux-component-harness.cjs');
+const MODULE='src/ui/workerProfile/ApplicationServiceOffer.tsx';
+const input={accountId:'owner',accountRevision:1,applicationId:'application',applicationVersion:1,needId:'need',profileId:'profile'};
+
+function setup(built){
+ const calls=[];
+ const h=createHarness({
+  'expo-router':{useFocusEffect:fn=>React.useEffect(()=>fn(),[fn])},
+  'src/data/applicationServiceOfferGate.ts':{applicationServiceOfferV2Built:()=>built},
+  'src/data/applicationServiceClientService.ts':{applicationServiceAccountCurrent:()=>true,applicationServiceClientService:{
+   read:async(...a)=>{calls.push(['read',a[1]===true]);return {ok:true,podatak:{state:'NONE'}};},
+   save:async()=>{calls.push(['save']);return {ok:true,podatak:null};}}},
+ });
+ return {h,calls,C:h.load(MODULE).ApplicationReceiptServiceOffer};
+}
+const text=r=>nodes(r,n=>n.type==='T').map(n=>JSON.stringify(n.props.children)).join(' ');
+
+test('flag off: the card stays after the application, is truthful, and makes 0 server calls',async()=>{
+ const {C,calls}=setup(false);const opened=[];
+ const r=await mount(C,{input,receiptOnly:true,openProfile:()=>{},service:'Krečenje',openConversation:s=>opened.push(s)});
+ assert.equal(nodes(r,n=>n.props.testID==='application-service-suggestion').length,1);
+ assert.match(text(r),/Usluga nije dodata\. Možete je dodati u JA MOGU\./);
+ assert.doesNotMatch(text(r),/Dodato/);
+ await press(target(r,'Dodajte ovu uslugu u JA MOGU'));
+ assert.deepEqual(opened,['Želim da dodam uslugu: Krečenje.'],'opens JA MOGU with the service as an editable suggestion');
+ assert.deepEqual(calls,[],'no read, prepare or save');
+ await unmount(r);
+});
+test('flag off: "Ne sada" hides the card without touching the application',async()=>{
+ const {C,calls}=setup(false);let dismissed=0;
+ const r=await mount(C,{input,receiptOnly:true,openProfile:()=>{},service:'Krečenje',openConversation:()=>{},onDismiss:()=>dismissed++});
+ await press(target(r,'Ne sada'));
+ assert.equal(nodes(r,n=>n.props.testID==='application-service-suggestion').length,0);
+ assert.equal(dismissed,1);assert.deepEqual(calls,[]);
+ await unmount(r);
+});
+test('negative control: with the flag on, the signed v2 offer reads the server (so the 0 above is the gate)',async()=>{
+ const {C,calls}=setup(true);
+ const r=await mount(C,{input,openProfile:()=>{},service:'Krečenje',openConversation:()=>{}});
+ assert.deepEqual(calls,[['read',false]]);
+ await unmount(r);
+});
+
+function loadData(rel,flag){
+ const rpcs=[];
+ const h=createHarness({
+  'src/data/applicationServiceOfferGate.ts':{applicationServiceOfferV2Built:()=>flag,APPLICATION_SCOPE_V2_UNAVAILABLE:'APPLICATION_EXECUTION_SCOPE_UNAVAILABLE',
+   APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE:'Izbor načina izvršenja još nije dostupan. Osvežite zadatak.'},
+  'src/data/supabaseClient.ts':{supabaseKlijent:()=>({rpc:name=>{rpcs.push(name);throw new Error('NETWORK_FORBIDDEN_IN_TEST');}})},
+  'src/store/sesija.ts':{sesijaSada:()=>({user:{id:input.accountId},accountRevision:1})},
+  'src/data/workerAiClientService.ts':{decodeWorkerAiReview:()=>null,workerAiClientService:{save:async()=>{throw new Error('NO_SAVE');}}},
+  'src/contracts/serviceHandoff.ts':{decodeServiceHandoff:()=>null},
+ });
+ return {mod:h.load(rel),rpcs};
+}
+test('flag off: the service client refuses before any rpc (no 10-arg call, not even a passive read)',async()=>{
+ const {mod,rpcs}=loadData('src/data/applicationServiceClientService.ts',false);
+ const id='11111111-1111-4111-8111-111111111111';
+ const r=await mod.applicationServiceClientService.read({accountId:id,accountRevision:1,applicationId:id,applicationVersion:1,needId:id,profileId:id});
+ assert.equal(r.ok,false);assert.equal(r.kod,'APPLICATION_SERVICE_OFFER_UNAVAILABLE');assert.deepEqual(rpcs,[]);
+});
+test('flag off: scope_v2 submit/readback/resolve are never called; the plain paths stay',()=>{
+ const sel=fs.readFileSync(path.join(ROOT,'src/data/applicationSelectionClientService.ts'),'utf8');
+ const ru4=fs.readFileSync(path.join(ROOT,'src/data/ru4Production.ts'),'utf8');
+ for(const [src,name] of [[sel,'rpc_read_response_submit_result_with_scope_v2'],[sel,'rpc_submit_response_with_scope_v2'],[ru4,'rpc_resolve_stale_response_with_scope_v2']]){
+  const call=src.indexOf(`'${name}'`),guard=src.lastIndexOf('applicationServiceOfferV2Built()',call);
+  assert.ok(guard>0&&call-guard<700,name+' is behind the gate just before the call');
+ }
+ const route=fs.readFileSync(path.join(ROOT,'src/app/(app)/prilike/[id]/prijava.tsx'),'utf8');
+ assert.match(route,/const mixed=applicationServiceOfferV2Built\(\) && /);
+ assert.match(route,/executionScopes=\{!applicationServiceOfferV2Built\(\) \? undefined/);
+ assert.match(route,/<ApplicationReceiptServiceOffer/);
+});
+test('gate defaults to off and only "1" turns it on',()=>{
+ const {applicationServiceOfferV2Built}=createHarness().load('src/data/applicationServiceOfferGate.ts');
+ assert.equal(applicationServiceOfferV2Built(undefined),false);
+ assert.equal(applicationServiceOfferV2Built('true'),false);
+ assert.equal(applicationServiceOfferV2Built('1'),true);
+});

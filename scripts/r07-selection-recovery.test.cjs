@@ -102,7 +102,8 @@ test('terminal Agreement state from the reader is preserved for honest recovery 
 
 test('last-place and stale-review refusals settle only with the real selection SQLSTATE',async()=>{
   for(const [message,code] of [['OVERFILL','P0001'],['NEED_NOT_OPEN','P0001'],
-    ['STALE_REVIEW_REQUIRED','P0001'],['APPLICATION_PRICE_BASIS_REVIEW_REQUIRED','PT409']]) {
+    ['STALE_REVIEW_REQUIRED','P0001'],['APPLICATION_PRICE_BASIS_REVIEW_REQUIRED','PT409'],
+    ['LOCATION_INCOMPLETE','22023']]) {
     const h=harness();h.control.selectError={message,code};h.session.pending.reconciled=true;
     const outcome=await h.choose();
     assert.equal(h.service.conclusiveSelectionRefusal(outcome),true);
@@ -113,6 +114,7 @@ test('last-place and stale-review refusals settle only with the real selection S
 
 test('a bare rejection message, ID collision or concurrency failure remains unknown',async()=>{
   for(const error of [{message:'OVERFILL'},{message:'OVERFILL',code:'40001'},
+    {message:'LOCATION_INCOMPLETE',code:'P0001'},
     {message:'IDEMPOTENCY_KEY_REUSED',code:'22023'},{message:'serialization failure',code:'40001'}]) {
     const h=harness();h.control.selectError=error;h.session.pending.reconciled=true;
     const outcome=await h.choose();

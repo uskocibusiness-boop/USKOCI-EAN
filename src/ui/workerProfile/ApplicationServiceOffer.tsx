@@ -6,6 +6,7 @@ import { applicationServiceAccountCurrent, applicationServiceClientService,
 import { T } from '../Text';
 import { Section } from '../system/Section';
 import { V2Action } from '../v2/V2Action';
+import { applicationServiceOfferV2Built } from '../../data/applicationServiceOfferGate';
 
 /** One opt-in for the service of the submitted application. Preparing the signed
  * document is internal; reopening/checking never restores consent or retries Save. */
@@ -160,3 +161,33 @@ export function ApplicationServiceOffer({ input, openProfile, receiptOnly = fals
   </Section>;
 }
 const styles = StyleSheet.create({ body: { gap: 12 } });
+
+/**
+ * WI-23 phase A (O-01, O-11). After a successful manual application the worker is always offered to add the service to
+ * JA MOGU. While the server has no 10-argument contract (flag off), nothing is read or written here: the action opens
+ * the existing JA MOGU conversation with the service as an editable suggestion; nothing is sent until the person sends it.
+ */
+export function ApplicationServiceSuggestion({ service, openConversation, onDismiss }: {
+  service: string; openConversation: (suggestion: string) => void; onDismiss?: () => void;
+}) {
+  const [dismissed, setDismissed] = useState(false);
+  if (dismissed) return null;
+  const name = service.trim();
+  return <Section>
+    <View style={styles.body} testID="application-service-suggestion">
+      <T variant="bodyStrong" accessibilityLiveRegion="polite">Usluga nije dodata. Možete je dodati u JA MOGU.</T>
+      {name ? <T variant="meta">{name}</T> : null}
+      <V2Action compact label="Dodajte ovu uslugu u JA MOGU"
+        onPress={() => openConversation(name ? `Želim da dodam uslugu: ${name}.` : 'Želim da dodam uslugu iz prijave.')} />
+      <V2Action compact kind="quiet" label="Ne sada" onPress={() => { setDismissed(true); onDismiss?.(); }} />
+    </View>
+  </Section>;
+}
+
+/** The receipt entry: the signed v2 offer only in a build whose server contract is approved; otherwise the suggestion. */
+export function ApplicationReceiptServiceOffer({ service, openConversation, ...props }: Parameters<typeof ApplicationServiceOffer>[0] & {
+  service: string; openConversation: (suggestion: string) => void;
+}) {
+  return applicationServiceOfferV2Built() ? <ApplicationServiceOffer {...props} />
+    : <ApplicationServiceSuggestion service={service} openConversation={openConversation} onDismiss={props.onDismiss} />;
+}

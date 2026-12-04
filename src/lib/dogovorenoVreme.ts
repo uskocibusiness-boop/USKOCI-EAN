@@ -15,7 +15,7 @@
  * same on both phones, and a phone set to another zone is told so with "po vremenu u Srbiji". The
  * accepted Agreement window and the change form read this constant too, so there is one answer.
  */
-import { vreme, zonaTelefona } from './vreme';
+import { vreme } from './vreme';
 
 export const DOGOVORENA_ZONA = 'Europe/Belgrade';
 

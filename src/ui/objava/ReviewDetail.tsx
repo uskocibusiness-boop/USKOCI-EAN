@@ -180,7 +180,6 @@ function Publisher({ person }: { person: DetailPerson }) {
  */
 export function OwnerAddress({ frame, map, part }: { frame: AddressFrame; map?: ReactNode; part: PreviewPart }) {
   const named = frame.places.length > 1;
-  const pencil = part.pencil ?? null;
   return <Surface kind="panel">
     <View style={s.frame}>
       <View style={s.frameHead}>

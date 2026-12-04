@@ -1,5 +1,4 @@
 import { StyleSheet, View } from 'react-native';
-import { T } from '../../Text';
 import { StateView } from '../../system/StateView';
 import { sys } from '../../system/tokens';
 import { SkeletonList } from '../../system/Skeleton';

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Keyboard, StyleSheet, TextInput, View } from 'react-native';
+import { Animated, Keyboard, StyleSheet, TextInput, View } from 'react-native';
 import type { PotrebaProjekcija, PrilikaProjekcija } from '../../contracts/projections';
 import { fixedApplicationPrice, needScheduleText, readableTitle } from '../../data/needDetailPresentation';
 import { calendarInstant } from '../../lib/calendarTime';
@@ -102,8 +102,6 @@ function windowText(start: string | null | undefined, end: string | null | undef
   if (from === null || to === null || from >= to) return null;
   return needScheduleText({ kind: 'FIXED_WINDOW', startsAt: start!, endsAt: end! }, timezone);
 }
-
-const capitalised = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /**
  * What the person with the task sees of an application, as the lines of the ⓘ in the bar of the form (the approved draft U7): only what the
@@ -326,12 +324,6 @@ export function ApplicationComposerPresentation({ applicationPriceBasis, need, o
   const sendNow = () => {
     if (disabled || !canSubmit || issue.reason) return;
     Keyboard.dismiss(); closeReview(); submit();
-  };
-  const openReview = () => {
-    if (!disabled && canSubmit && !reviewing && !issue.reason) {
-      setKeyboard(Keyboard.isVisible());
-      Keyboard.dismiss(); setReview({ key: reviewKey });
-    }
   };
   // Every green action is label-only, as the brand action is drawn everywhere else (r6: two of them carried a glyph).
   const primary = confirmed ? <V2Action label="Otvorite moje prijave" onPress={openApplications} style={brandAction} />

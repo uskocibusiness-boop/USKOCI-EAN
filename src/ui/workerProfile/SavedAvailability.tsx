@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { WorkerAvailabilityView } from '../../hooks/useWorkerAvailability';
 import { raspon } from '../../lib/vreme';
-import { civilClock, civilDay, scheduleZone, weekdays } from '../calendar/calendarPresentation';
+import { civilClock, civilDay, weekdays } from '../calendar/calendarPresentation';
 import { T } from '../Text';
 import { sys } from '../system/tokens';
 import { V2Action } from '../v2/V2Action';

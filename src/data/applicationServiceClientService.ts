@@ -3,6 +3,7 @@ import { sesijaSada } from '../store/sesija';
 import { decodeWorkerAiReview, workerAiClientService, type WorkerAiReview } from './workerAiClientService';
 import { failure, readOwnedResult, record, sameId, uuid, type ReceiptAccount } from './serverReceipt';
 import { supabaseKlijent } from './supabaseClient';
+import { applicationServiceOfferV2Built } from './applicationServiceOfferGate';
 
 export type ApplicationServiceIntent = Readonly<ReceiptAccount & {
   applicationId: string; applicationVersion: number; needId: string; profileId: string;
@@ -103,6 +104,8 @@ export const applicationServiceClientService = {
   /** prepare=false is strictly read-only, including after an uncertain Save. */
   async read(input: ApplicationServiceIntent, prepare = false, modes?:readonly ApplicationServiceMode[], declaration?:ApplicationServiceDeclaration, identity?:ApplicationServiceIdentity) {
     if (!valid(input)) return failure('APPLICATION_SERVICE_INPUT_INVALID', errors.APPLICATION_SERVICE_INPUT_INVALID);
+    // WI-23 A: the server has only the 5-argument signature; no read or prepare is sent while the flag is off.
+    if (!applicationServiceOfferV2Built()) return failure('APPLICATION_SERVICE_OFFER_UNAVAILABLE', 'Usluga nije dodata. Možete je dodati u JA MOGU.');
     const selected=prepare?applicationServiceModes(modes):[];
     if(!selected)return failure('APPLICATION_SERVICE_MODE_REQUIRED',errors.APPLICATION_SERVICE_MODE_REQUIRED);
     if(prepare&&(!declaration||!['PRIVATE','BUSINESS'].includes(declaration.capacity)||!Number.isInteger(declaration.previousRevision)||declaration.previousRevision<0||declaration.previousRevision>2147483647))return failure('APPLICATION_SERVICE_CAPACITY_REQUIRED','Izaberite u kom svojstvu pružate ovu uslugu.');

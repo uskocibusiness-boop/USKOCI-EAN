@@ -1,5 +1,5 @@
-import type { NeedLocationReceipt, NeedLocationReview, NeedLocationSave, WorkerLocation, WorkerLocationReceipt, WorkerLocationSave } from '../contracts/location';
-import { coarsePosition, locationText, locationPrivateText, normalizeResolvedLocation, normalizeTaskGeography, locationRevision, normalizeNeedLocation, normalizeWorkerLocation, sameNeedLocation, sameWorkerLocation } from '../lib/location';
+import type { NeedLocationReceipt, NeedLocationReview, NeedLocationSave, WorkerLocation } from '../contracts/location';
+import { coarsePosition, locationText, locationPrivateText, normalizeResolvedLocation, normalizeTaskGeography, locationRevision, normalizeNeedLocation, normalizeWorkerLocation, sameNeedLocation } from '../lib/location';
 import { countryCode } from '../lib/market';
 import { sesijaSada } from '../store/sesija';
 import type { Ishod } from './ports';
@@ -91,18 +91,5 @@ export const workerLocationClientService = {
     const account = sesijaSada().user?.id;
     return receipt({ rpc: 'rpc_get_worker_location', args: {}, errors: COPY,
       fallback: 'WORKER_LOCATION_READ_FAILED', invalid: INVALID, decode: raw => worker(raw, account) });
-  },
-  save(command: WorkerLocationSave): Promise<Ishod<WorkerLocationReceipt>> {
-    const value = normalizeWorkerLocation(command?.value);
-    if (!value || !locationRevision(command?.expectedRevision)) return invalidInput();
-    if (command.confirmed !== true) return Promise.resolve(failure('LOCATION_CONFIRMATION_REQUIRED', COPY.LOCATION_CONFIRMATION_REQUIRED));
-    const account = sesijaSada().user?.id;
-    return receipt({ rpc: 'rpc_save_worker_location', args: { p_expected_revision: command.expectedRevision, p_confirmed: true, p_value: value },
-      errors: COPY, fallback: 'WORKER_LOCATION_SAVE_UNCONFIRMED', invalid: INVALID, write: true,
-      decode(raw): WorkerLocationReceipt | null {
-        const input = record(raw), location = worker(input?.location, account);
-        if (!input || input.saved !== true || typeof input.idempotentReplay !== 'boolean' || !location || !sameWorkerLocation(value, { operatingCountryCode: location.operatingCountryCode, city: location.city, radiusKm: location.radiusKm, approximatePosition: location.approximatePosition })) return null;
-        return { saved: true, idempotentReplay: input.idempotentReplay, location };
-      } });
   },
 };

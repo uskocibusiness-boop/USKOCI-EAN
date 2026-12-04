@@ -206,7 +206,6 @@ function Levels({ level }: { level: number }) {
  * `hint` is the composer's own quiet advice, shown only while the microphone has nothing to say.
  */
 export function VoiceNotice(p: VoiceInput & { tapToTalk?: boolean; hint?: string | null; hintAction?: { label: string; onPress: () => void } }) {
-  const reader = useVoiceScreenReader();
   const { state } = p;
   const active = voiceActive(state), listening = state.phase === 'LISTENING';
   if (active || state.phase === 'FINALIZING') {

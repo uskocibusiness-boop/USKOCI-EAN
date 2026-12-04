@@ -11,10 +11,7 @@ import { useAppear } from '../system/Appear';
 import { usePullRefresh } from '../system/usePullRefresh';
 import { Glyph } from '../system/Glyph';
 import { layout } from '../system/layout';
-import { ChromeIconButton, ScreenChrome } from '../system/ScreenChrome';
-import { ScreenHeader } from '../system/ScreenHeader';
-import { Segmented } from '../system/Segmented';
-import { zadataka } from '../system/plural';
+import { ChromeIconButton } from '../system/ScreenChrome';
 import { StateView } from '../system/StateView';
 import { SkeletonList } from '../system/Skeleton';
 import { Surface } from '../system/Surface';
@@ -22,17 +19,12 @@ import { sys } from '../system/tokens';
 import { T } from '../Text';
 import { SearchField } from './discovery/SearchParts';
 import { agreementGroupMatchesSearch, agreementSearchQuery, AGREEMENT_SEARCH_MAX_LENGTH } from '../agreements/agreementSearch';
-import { AgreementRoleRail } from '../agreements/AgreementRoleRail';
 import { AgreementTaskRow } from '../agreements/AgreementListCard';
 import { AgreementTaskCard } from '../agreements/AgreementTaskCard';
 import { DiscoveryChipRow, type QuickChip } from './discovery/DiscoveryChipRow';
 import { DateRangeGrid } from './discovery/DateRangeGrid';
-import { QuietReadState } from './QuietReadState';
 import { GroupHeader } from '../agreements/GroupHeader';
-import {
-  agreementAttention, filterHistory, groupActiveAgreementTasks, HISTORY_FILTERS, type HistoryFilter,
-  filterAgreementRole, groupAgreementTasks, isActiveAgreementTask, type AgreementTaskGroup, type AgreementRoleFilter,
-} from '../agreements/agreementListModel';
+import { agreementAttention, filterHistory, groupActiveAgreementTasks, type HistoryFilter, filterAgreementRole, groupAgreementTasks, isActiveAgreementTask, type AgreementTaskGroup, type AgreementRoleFilter } from '../agreements/agreementListModel';
 
 /** The root and its previous-collaborations view share the same owned list and filters. */
 export type AgreementCollectionSection = 'active' | 'history';
@@ -101,7 +93,6 @@ function inRange(task: AgreementTaskGroup, range: { from: string; to: string | n
     return day >= range.from && day <= to;
   });
 }
-const waitingTitle = (count: number) => `Čeka Vas · ${zadataka(count)}`;
 /** D01 shares the accepted Agreement projection in both account roles. Presentation only. */
 export function AgreementCollectionPresentation(props: Props) {
   const { items, section, confirmationOnly, loading, error, onOpen, onRate } = props;
@@ -130,14 +121,7 @@ export function AgreementCollectionPresentation(props: Props) {
   const roleFilter = props.roleFilter ?? ownRoleFilter;
   const setRoleFilter = props.onRoleFilter ?? setOwnRoleFilter;
   const roleItems = useMemo(() => filterAgreementRole(items, roleFilter), [items, roleFilter]);
-  // This is a filter over actual collaborations, not a second account/persona switch.
-  // Keep an active filter available even when its last result disappears, so it can be cleared.
-  const loadedBothRoles = useMemo(() => new Set(items.flatMap(item => {
-    const role = item.ucesnici.find(person => person.viSte)?.uloga;
-    return role ? [role] : [];
-  })).size > 1, [items]);
   const counts = props.pagination?.counts;
-  const hasBothRoles = counts?.hasBothRoles ?? loadedBothRoles;
   const now = minuteOf(props.now);
   const todayDay = serbianDayOf(new Date(now));
   const tasks = useMemo(() => groupAgreementTasks(roleItems), [roleItems]);
@@ -168,13 +152,8 @@ export function AgreementCollectionPresentation(props: Props) {
       return [...heading, ...group.items.map(task => ({ id: task.key, kind: 'item' as const, task }))];
     });
   }, [section, filtering, activeItems, historyItems, historyFilter, now, query, dateRange]);
-  const loadedWaiting = useMemo(() => roleItems.filter(item => agreementAttention(item) !== null).length, [roleItems]);
-  const waiting = counts?.activeAttention ?? counts?.attention ?? loadedWaiting;
   const settledRead = !loading && !error;
   const freshRead = settledRead && !stale;
-  // The count belongs to "Čeka tebe". In history a direct link keeps outstanding actions discoverable.
-  const loadedAttention = useMemo(() => activeItems.filter(task => task.items.some(item => agreementAttention(item) !== null)).length, [activeItems]);
-  const attention = counts?.activeAttention ?? loadedAttention;
   const activeCount = counts?.active ?? activeItems.length, historyCount = counts?.history ?? historyItems.length;
   const appear = useAppear();
   // The waiting state was on screen before these rows: they are news, so the first few arrive once (M-02). A warm return
@@ -241,28 +220,6 @@ export function AgreementCollectionPresentation(props: Props) {
             body={section === 'history' ? 'Ovde će biti završeni i otkazani Dogovori.' : 'Dogovor nastaje kada izaberete prijavu ili druga strana prihvati Vašu prijavu.'}
             primary={first} quiet={second} />}
   </View>;
-  // Keep controls backed by a settled read. An initial read or a failed read must not offer filters over stale rows.
-  const chips = section === 'active' ? stale && confirmationOnly ? <Press accessibilityRole="button" accessibilityLabel="Prikažite sve aktivne"
-    onPress={() => props.onConfirmationOnly(false)} haptic="select" style={s.chip}>
-    <T variant="meta" style={s.chipText}>Prikažite sve aktivne</T>
-  </Press> : (freshRead && (waiting || confirmationOnly) ? <Press accessibilityRole="checkbox" accessibilityLabel="Čeka Vas"
-    accessibilityState={{ checked: confirmationOnly }} onPress={() => props.onConfirmationOnly(!confirmationOnly)} haptic="select"
-    style={[s.chip, confirmationOnly && s.chipOn]}>
-    {confirmationOnly ? <Glyph name="check" size={16} tone="green" /> : null}
-    <T variant="meta" style={[s.chipText, confirmationOnly && s.chipTextOn]}>Čeka Vas</T>
-  </Press> : null) : settledRead && historyCount ? <View accessibilityRole="radiogroup" accessibilityLabel="Ishod Dogovora" style={s.outcomeRow}>
-    {HISTORY_FILTERS.map(option => {
-      const on = historyFilter === option.key;
-      return <Press key={option.key} accessibilityRole="radio" accessibilityLabel={option.key === 'all' ? 'Svi ishodi' : option.label}
-        accessibilityState={{ checked: on }} onPress={() => setHistoryFilter(option.key)} haptic="select"
-        style={[s.outcomeChoice, on && s.outcomeChoiceOn]}>
-        <T variant="meta" style={[s.outcomeText, on && s.outcomeTextOn]}>{option.label}</T>
-      </Press>;
-    })}
-  </View> : null;
-  const searchControl = search.open || search.query || settledRead && items.length > 0
-    ? <ChromeIconButton glyph="search" label={search.open ? 'Zatvorite pretragu Dogovora' : 'Pretražite Dogovore'} active={search.open}
-      onPress={() => { if (search.open) Keyboard.dismiss(); search.onToggle(); }} /> : null;
   // Owner's Dogovori screen (22.11.2026): back, a search by task name, a filter button; below, quick capsules as on the map.
   const capsules: QuickChip[] = [
     { key: 'active', label: 'Aktivni', selected: section === 'active' && roleFilter === 'all' && !filtering,

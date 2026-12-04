@@ -23,7 +23,7 @@ test('R09 complete Agreement groups: scoped SQL, real client decoder, keysets an
   const sql=(view=base,limit=20,cursor=null)=>f.value('select public.rpc_list_my_agreement_groups_page($1,$2,$3) as value',[view,limit,cursor]);
   const session={user:{id:f.REQUESTER},accountRevision:1},calls=[];
   const h=createHarness({
-   'src/store/sesija.ts':{sesijaSada:()=>session},
+   'src/store/sesija.ts':{sesijaSada:()=>session,onAccountChange:()=>()=>{}},
    'src/data/supabaseClient.ts':{supabaseKlijent:()=>({auth:{getUser:async()=>({data:{user:session.user},error:null})},rpc:(name,args)=>{
     calls.push({name,args});assert.equal(name,'rpc_list_my_agreement_groups_page');
     return {abortSignal:async signal=>{assert.equal(signal.aborted,false);return{data:await sql(args.p_view,args.p_limit,args.p_cursor),error:null};}};

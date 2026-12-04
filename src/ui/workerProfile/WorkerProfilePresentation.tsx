@@ -9,7 +9,6 @@ import { FactArt } from '../system/FactArt';
 import { layout, ruleWidth } from '../system/layout';
 import { StateView } from '../system/StateView';
 import { sys } from '../system/tokens';
-import { ConversationArt } from '../system/ConversationArt';
 import { V2Action } from '../v2/V2Action';
 import { QuietReadState } from '../v2/QuietReadState';
 import { ROBOT_ASSETS } from '../v3/UskociVisuals';

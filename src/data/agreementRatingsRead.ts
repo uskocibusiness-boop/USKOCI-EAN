@@ -1,5 +1,5 @@
 import type { DogovorProjekcija } from '../contracts/projections';
-import { sesijaSada } from '../store/sesija';
+import { onAccountChange, sesijaSada } from '../store/sesija';
 import { decodeReviewContext } from './reviewsClientService';
 import { record, type ReceiptAccount } from './serverReceipt';
 import { supabaseKlijent } from './supabaseClient';
@@ -30,7 +30,7 @@ export async function withAgreementRatings(rows: DogovorProjekcija[], owner: Rec
   const timer = setTimeout(stop, AGREEMENT_RATING_BUDGET_MS);
   // Account retirement also stops a stalled request before the budget expires. Token refresh
   // does not retire this owner; an A -> B -> A switch does through accountRevision.
-  const accountWatch = setInterval(() => { if (!ratingReadOwnerCurrent(owner)) stop(); }, 100);
+  const unwatch = onAccountChange(() => { if (!ratingReadOwnerCurrent(owner)) stop(); });
   const current = () => !stopped && Date.now() < deadline && ratingReadOwnerCurrent(owner);
   const worker = async () => {
     while (current() && next < finished.length) {
@@ -50,7 +50,7 @@ export async function withAgreementRatings(rows: DogovorProjekcija[], owner: Rec
   try {
     await Promise.race([Promise.all(Array.from({ length: Math.min(AGREEMENT_RATING_CONCURRENCY, finished.length) }, worker)), boundary]);
   } finally {
-    stop(); clearTimeout(timer); clearInterval(accountWatch);
+    stop(); clearTimeout(timer); unwatch();
   }
   if (!ratingReadOwnerCurrent(owner)) throw new Error('AUTH_ACCOUNT_CHANGED');
   return rows.map(row => {

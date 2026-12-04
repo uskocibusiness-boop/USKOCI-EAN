@@ -97,6 +97,22 @@ function harness({ withoutSegmenter = false, reduced = false, strict = false } =
 
 async function scenario(options, run) { const h = harness(options); try { await h.mount(); await run(h); } finally { await h.close(); } }
 
+
+// WI-01 (F-003/FA-018): check the relay callbacks by object properties of the one WORKER provider call, not by
+// textual adjacency. A harmless reorder passes; a missing callback fails (negative control below).
+function workerProviderCallBindsRelay(source){
+  const calls=[];
+  for(let at=source.indexOf('streamGeminiTask({');at>=0;at=source.indexOf('streamGeminiTask({',at+1)){
+    let depth=0,end=-1;
+    for(let i=at+'streamGeminiTask('.length;i<source.length;i++){
+      if(source[i]==='{')depth++; else if(source[i]==='}'&&--depth===0){end=i;break;}
+    }
+    if(end>0)calls.push(source.slice(at,end+1));
+  }
+  const worker=calls.filter(call=>call.includes("purpose:'WORKER'"));
+  return worker.length===1&&/[{,\s]onText:relay\.onText\s*[,}]/.test(worker[0])&&/[{,\s]onTextComplete:relay\.onTextComplete\s*[,}]/.test(worker[0]);
+}
+
 test('finalizing voice has one pending user bubble in the conversation thread', () => scenario({}, async h => {
   const text = 'Potreban mi je čas francuskog';
   await h.update({ voice: {
@@ -310,7 +326,8 @@ test('provider preview text is opt-in, gated, never persisted and replaced by th
   assert.ok(workerEdge.includes('x-uskoci-worker-preview-stream'), 'legacy preflight remains accepted while the old preview flag is ignored');
   assert.ok(workerEdge.includes("const recordFirstText=createAiFirstTextRecorder('WORKER',startedAt);"));
   assert.match(workerEdge, /const relay=createProvisionalTextRelay\(\{\s*enabled:wantsProvisional,said:provisionalUserEvidence\(context\.messages,input\.text\)/);
-  assert.match(workerEdge, /onText:relay\.onText,onTextComplete:relay\.onTextComplete/);
+  assert.ok(workerProviderCallBindsRelay(workerEdge),'the WORKER provider call binds both relay callbacks');
+  assert.equal(workerProviderCallBindsRelay(workerEdge.replace('onTextComplete:relay.onTextComplete,','')),false,'negative control: a missing completion callback fails');
   assert.ok(workerEdge.includes("send('text_delta',{text,provisional:true})"));
   const completed = workerEdge.indexOf("const turn=await measureAiPhase('WORKER_COMPLETE'");
   const verifiedText = workerEdge.indexOf("if(!wantsProvisional)send('text_delta',{text:output.assistantMessage})");

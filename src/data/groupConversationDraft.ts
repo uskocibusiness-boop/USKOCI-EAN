@@ -1,4 +1,5 @@
 import { groupBody, groupBodyHash, normalizeGroupBody, type GroupJournal, type GroupReceipt } from './groupConversationService';
+import { removeStorageKeys, type KeyErasureStorage } from './storageErase';
 import { record, uuid } from './serverReceipt';
 
 const PREFIX = 'uskoci:group-draft:v1:';
@@ -154,9 +155,7 @@ export function createGroupConversationDraft(options: { accountId: string; agree
 }
 export type GroupConversationDraft = ReturnType<typeof createGroupConversationDraft>;
 
-type ErasureStorage = {
-  getAllKeys(): Promise<readonly string[]>; multiRemove(keys: readonly string[]): Promise<unknown>;
-};
+type ErasureStorage = KeyErasureStorage;
 /** Capture the logout boundary BEFORE awaiting Auth. New account incarnations
  * queue behind this decision and use a new epoch, so a late old logout cannot
  * erase their edits. An Auth failure releases the boundary without deleting.
@@ -169,7 +168,7 @@ export function prepareGroupDraftErasure(accountId: string, storage: ErasureStor
   const task = serial(accountId, async () => {
     if (!await decision) return 0;
     const keys = (await storage.getAllKeys()).filter(key => key.startsWith(`${PREFIX}${accountId}:`));
-    if (keys.length) await storage.multiRemove(keys); return keys.length;
+    await removeStorageKeys(storage, keys); return keys.length;
   });
   const finish = (erase: boolean) => {
     if (!decided) {

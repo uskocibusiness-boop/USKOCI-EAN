@@ -8,7 +8,7 @@ import { FactArt } from '../system/FactArt';
 import { Glyph } from '../system/Glyph';
 import { layout, ruleWidth } from '../system/layout';
 import { ListRow } from '../system/ListRow';
-import { brandAction, profileLift, sys } from '../system/tokens';
+import { profileLift, sys } from '../system/tokens';
 import { SettingsGroup, SettingsRow } from '../settings/SettingsPresentation';
 import { V2Action } from '../v2/V2Action';
 import { NameDifference, namesDiffer } from './NameDifference';
@@ -18,7 +18,7 @@ import type { WorkerExecutionModeView } from '../../hooks/useWorkerExecutionMode
 import type { WorkerAiPart } from './workerProfileFacts';
 import { serviceHandoffText } from '../../contracts/serviceHandoff';
 import { workerProviderCapacityLabel } from '../../contracts/workerProviderCapacityReview';
-import type { WorkerSavedService, WorkerSavedServiceStatus } from '../../contracts/workerSavedServices';
+import { savedServiceScope, savedServiceScopeText, type WorkerSavedService } from '../../contracts/workerSavedServices';
 
 /** The places the saved profile opens: the area and the week of a worker. */
 export type SavedProfilePath = '/profil/lokacija' | '/profil/dostupnost';
@@ -102,11 +102,6 @@ export function WorkerProfileSaved({ draft, status, disabled, navigate, openConv
   </View>;
 }
 
-/** All skills are readable; the disclosure changes only presentation. */
-const savedStatus: Record<WorkerSavedServiceStatus, string> = {
-  CONFIRMED: 'Potvrđeno', PENDING: 'Čeka potvrdu', UNCONFIRMED: 'Nije potvrđeno',
-};
-
 function SkillsRow({ skills, services, loading }: { skills: readonly string[]; services?: readonly WorkerSavedService[]; loading?: boolean }) {
   const [expanded, setExpanded] = useState(false);
   // The owned reader replaces the names as well as the details. A stale local
@@ -123,13 +118,16 @@ function SkillsRow({ skills, services, loading }: { skills: readonly string[]; s
           {shown.map((skill, index) => {
             const detail = services?.find(service => service.service === skill);
             const modes = detail?.modes ?? [];
-            const remoteOnly = modes.length > 0 && modes.every(mode => mode.mode === 'REMOTE');
+            // WI-20: ON_SITE, REMOTE and BOTH read differently, from confirmed modes only.
+            const scope = savedServiceScope(detail);
+            const remoteOnly = scope === 'REMOTE';
             const capacity=workerProviderCapacityLabel(detail?.providerCapacity?.capacity);
             const waiting = detail && (!modes.length || modes.some(mode => mode.status !== 'CONFIRMED') || detail.providerCapacity?.capacity==='UNKNOWN');
             return <View key={`${index}:${skill}`} style={[s.pill, waiting && s.pillWaiting]}
-              accessible accessibilityLabel={`${skill}${remoteOnly ? ', na daljinu' : ''}${capacity ? `, ${capacity}` : ''}${waiting ? `, ${detail?.status === 'PENDING' ? 'čeka potvrdu' : 'nije potvrđeno'}` : ''}`}>
-              {remoteOnly ? <FactArt kind="remote" size={18} /> : null}
+              accessible accessibilityLabel={`${skill}${scope ? `, ${savedServiceScopeText[scope]}` : ''}${capacity ? `, ${capacity}` : ''}${waiting ? `, ${detail?.status === 'PENDING' ? 'čeka potvrdu' : 'nije potvrđeno'}` : ''}`}>
+              {remoteOnly || scope === 'BOTH' ? <FactArt kind="remote" size={18} /> : null}
               <T variant="note" style={s.pillText}>{skill}</T>
+              {scope === 'BOTH' ? <T testID="worker-saved-service-scope" variant="meta" tone="muted">i na lokaciji</T> : null}
               {capacity?<T testID="worker-saved-service-capacity" variant="meta" tone="muted">{capacity}</T>:null}
               {waiting && (!modes.length||modes.some(mode=>mode.status!=='CONFIRMED')) ? <T testID="worker-saved-service-status" variant="meta" tone="muted">{detail?.status === 'PENDING' ? 'čeka potvrdu' : 'nije potvrđeno'}</T> : null}
               {modes.find(mode => mode.handoff) ? <T testID="worker-saved-service-handoff" variant="meta" tone="muted">

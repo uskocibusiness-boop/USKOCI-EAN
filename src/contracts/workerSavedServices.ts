@@ -52,3 +52,16 @@ export function decodeWorkerSavedServices(value: unknown, version:'WORKER_SAVED_
   }
   return services;
 }
+
+/** WI-20: the CONFIRMED execution scope of one saved service, read only from its confirmed modes. A pending or
+ * unconfirmed mode never widens the scope, so an unconfirmed second mode can never show as BOTH. */
+export type WorkerSavedServiceScope = 'ON_SITE' | 'REMOTE' | 'BOTH' | null;
+export function savedServiceScope(service: WorkerSavedService | undefined): WorkerSavedServiceScope {
+  const confirmed = new Set((service?.modes ?? []).filter(mode => mode.status === 'CONFIRMED').map(mode => mode.mode));
+  return confirmed.has('ON_SITE') && confirmed.has('REMOTE') ? 'BOTH' : confirmed.has('ON_SITE') ? 'ON_SITE'
+    : confirmed.has('REMOTE') ? 'REMOTE' : null;
+}
+/** Spoken and shown text of a confirmed scope: three different texts for the three scopes. */
+export const savedServiceScopeText: Record<Exclude<WorkerSavedServiceScope, null>, string> = {
+  ON_SITE: 'na lokaciji', REMOTE: 'na daljinu', BOTH: 'na lokaciji i na daljinu',
+};

@@ -1,4 +1,6 @@
 import { uuid } from './serverReceipt';
+import { removeStorageKeys, type KeyErasureStorage } from './storageErase';
+import { LEGACY_AGREEMENT_LOCATION_PREFIX } from './agreementLocationLegacy';
 
 type Epoch = { retired: boolean; listeners: Set<() => void> };
 const epochs = new Map<string, Epoch>();
@@ -31,7 +33,7 @@ export function captureAgreementStorageOwner(accountId: string) {
   };
 }
 
-type ErasureStorage = { getAllKeys(): Promise<readonly string[]>; multiRemove(keys: readonly string[]): Promise<unknown> };
+type ErasureStorage = KeyErasureStorage;
 /** Reserve BEFORE awaiting Auth. Older owners are retired only on confirmation;
  * newer incarnations wait behind this exact purge and then write safely. */
 export function prepareAgreementOutboxErasure(accountId: string, storage: ErasureStorage) {
@@ -39,13 +41,17 @@ export function prepareAgreementOutboxErasure(accountId: string, storage: Erasur
   const before = [...(history.get(accountId) ?? [])]; newEpoch(accountId);
   const prefixes = [`uskoci:agreement-outbox:v1:${accountId}:`, `uskoci:agreement-draft:v1:${accountId}:`,
     `uskoci:agreement-voice-outbox:v1:${accountId}:`, `uskoci:agreement-voice-draft:v1:${accountId}:`,
-    `uskoci.agreement.photos.v1.${accountId}.`, `uskoci.agreement.voice.v1.${accountId}.`];
+    `uskoci.agreement.photos.v1.${accountId}.`, `uskoci.agreement.voice.v1.${accountId}.`,
+    // WI-15: exact addresses an older build may have stored for this account.
+    `${LEGACY_AGREEMENT_LOCATION_PREFIX}${accountId}:`,
+    // WI-14: the place chosen on the Zadaci map (a geocoder label and point) is this account's, not the next one's.
+    `uskoci.zadaci.confirmed-map-place.v1.${accountId}`];
   let decide!: (erase: boolean) => void, decided = false;
   const decision = new Promise<boolean>(resolve => { decide = resolve; });
   const task = agreementStorageSerial(accountId, async () => {
     if (!await decision) return 0;
     const keys = (await storage.getAllKeys()).filter(key => prefixes.some(prefix => key.startsWith(prefix)));
-    if (keys.length) await storage.multiRemove(keys);
+    await removeStorageKeys(storage, keys);
     return keys.length;
   });
   const finish = (erase: boolean) => {

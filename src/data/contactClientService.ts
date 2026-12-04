@@ -20,6 +20,8 @@ const locationErrors = {
   GRANT_NOT_OWNABLE: 'Lokaciju može da podeli njen vlasnik.',
   GRANT_NOT_TO_COUNTERPARTY: 'Dozvola ne pripada ovom učesniku Dogovora.',
   NO_PHYSICAL_LOCATION: 'Ovaj Dogovor nema fizičku lokaciju.',
+  // WI-17 (DEV 2026-12-04): the server refuses an exact location for a Dogovor whose own mode is REMOTE.
+  EXACT_LOCATION_NOT_APPLICABLE: 'Ovaj Dogovor se izvršava na daljinu, pa nema tačnu adresu.',
 };
 const validExpiry = (value: unknown): value is string | null => value === null || (timestamp(value) && Date.parse(value) > Date.now());
 

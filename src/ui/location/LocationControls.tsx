@@ -7,7 +7,6 @@ import { Glyph } from '../system/Glyph';
 import { OUTCOME_ACTION } from '../system/outcomeCopy';
 import { layout } from '../system/layout';
 import { useReducedMotion } from '../system/motion';
-import { StateView } from '../system/StateView';
 import { QuietReadState } from '../v2/QuietReadState';
 import { Surface } from '../system/Surface';
 import { sys, field } from '../system/tokens';

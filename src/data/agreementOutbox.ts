@@ -1,4 +1,5 @@
 import { agreementStorageSerial as serial, captureAgreementStorageOwner, prepareAgreementOutboxErasure } from './agreementOutboxStorage';
+import type { KeyErasureStorage } from './storageErase';
 export { prepareAgreementOutboxErasure } from './agreementOutboxStorage';
 import { AgreementMessageError, validMessagePhotos, validMessageVoice, type AgreementMessageCommand, type AgreementMessageErrorCode, type AgreementMessagePort } from '../contracts/agreementMessages';
 
@@ -62,9 +63,7 @@ const EMPTY_SNAPSHOT: OutboxSnapshot = Object.freeze({ phase: 'idle', draft: '',
 
 /** An authoritative closed account retires existing writers immediately. Logout
  * instead captures prepareAgreementOutboxErasure before awaiting the Auth SDK. */
-export function forgetAgreementOutboxes(accountId: string, storage: {
-  getAllKeys(): Promise<readonly string[]>; multiRemove(keys: readonly string[]): Promise<unknown>;
-}): Promise<number> {
+export function forgetAgreementOutboxes(accountId: string, storage: KeyErasureStorage): Promise<number> {
   return prepareAgreementOutboxErasure(accountId, storage).confirm();
 }
 

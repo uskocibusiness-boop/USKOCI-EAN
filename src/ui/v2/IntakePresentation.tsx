@@ -306,10 +306,8 @@ export function IntakePresentation(props: Props) {
   const closePlace = useRef<(() => void) | null>(null);
   const registerPlaceClose = useCallback((close: (() => void) | null) => { closePlace.current = close; }, []);
   const promptChanged = useRef(props.onLocationPromptReady); promptChanged.current = props.onLocationPromptReady;
-  const [promptToken, setPromptToken] = useState<string | null>(null);
   const registerPlacePrompt = useCallback((prompt: LocationReplyPrompt | null) => {
     promptChanged.current?.(prompt);
-    setPromptToken(previous => previous === (prompt?.context.promptToken ?? null) ? previous : prompt?.context.promptToken ?? null);
   }, []);
   const reportEditingPlace = useCallback((editing: boolean) => {
     editingPlaceNow.current = editing; setEditingPlace(editing);
@@ -397,7 +395,6 @@ export function IntakePresentation(props: Props) {
   orderMemory.write(orderScope, ordered.state);
   const anchor = placeComplete && ordered.state.active === null ? anchorPlace(conversation.conversationId, placeKey, confirmedPoints,
     ordered.placement ? ordered.placement.after : conversation.messages.at(-1)?.id ?? null, askSeen.current, !!ordered.placement) : null;
-  const contextualReply = !!props.locationDialogueEnabled && askOpen && !!promptToken && !placeDisabled;
   const send = () => { props.onSend(); };
   const reviewContentReady = props.canReview && !editingPlace;
   const reviewAllowed = reviewContentReady && !props.reviewDisabledReason;

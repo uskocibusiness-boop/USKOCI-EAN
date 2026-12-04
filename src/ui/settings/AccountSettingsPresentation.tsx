@@ -46,12 +46,6 @@ function AccountGroup({ title, children }: { title: string; children: ReactNode 
   </View>;
 }
 
-type SettingsIconTone = 'green' | 'info' | 'violet' | 'orange' | 'muted';
-const iconSurface: Record<SettingsIconTone, string> = {
-  green: sys.color.greenSoft, info: sys.color.infoSoft, violet: sys.color.violetSoft,
-  orange: sys.color.orangeSoft, muted: sys.color.wash,
-};
-
 /** The whole row is one target; the leading symbol names its subject and the
  * trailing caret consistently tells the user that another screen opens. */
 function AccountRow({ label, detail, art, disabled, onPress }: {
