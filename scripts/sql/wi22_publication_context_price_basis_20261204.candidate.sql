@@ -1,4 +1,4 @@
--- WI-22 source candidate, not applied to DEV. Edge decoder must be deployed first.
+-- STATUS: APPLIED on DEV 2026-12-04 as wi22_publication_context_price_basis_20261204 (ledger 421->422), after Edge uskoci-publication-evaluate v43.
 -- Exact DEV preimage: private.need_publication_context(uuid,integer,uuid) md5 9a029bb6686eb74edadc2e6b620f1b00
 -- Adds the existing needs.price_basis to the public provider projection; no private fields change.
 DO $preflight$ BEGIN

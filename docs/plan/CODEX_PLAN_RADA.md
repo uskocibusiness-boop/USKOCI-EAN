@@ -7432,18 +7432,18 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 | 5 | WI-03 Matrica build zastavica | DELIMIČNO | stvarne EAS vrednosti (O-07) |
 | 6 | WI-10 Jedan autoritet sesije | IZVOR | telefon |
 | 7 | WI-11 Serverski admission sesije | DELIMIČNO (F-307 i provera sesije na DEV-u) | idempotency kao cela komanda za preostale ulaze; matrica EXECUTE po ulozi (deli se sa WI-13); telefon |
-| 8 | WI-12 Zatvaranje naloga i izvoz | DEV + IZVOR (F-358, F-329, F-325, F-332 SQL na DEV-u; F-312 već rešeno; F-332 Edge, F-345, FA-080 SOURCE) | Edge prenos, R10 pečat, telefon |
+| 8 | WI-12 Zatvaranje naloga i izvoz | DEV + IZVOR (F-358, F-329, F-325, F-332 SQL na DEV-u; `placeCorrection` Edge na DEV-u v242; F-312 već rešeno; F-332 Edge, F-345, FA-080 SOURCE) | Edge prenos `uskoci-data-export-download` (F-332), telefon |
 | 9 | WI-13 Izložene šeme / matrica pristupa | DEV (provereno, bez izmene) | PROD očitavanje (vlasnik) |
 | 10 | WI-14 Ugovor tačke i javne aproksimacije | DELIMIČNO | FA-089 serverski anchor; mapa na vreme je IZVOR |
 | 11 | WI-17 Tačna lokacija i Dogovor | DEV | telefon |
-| 12 | WI-16 Pomeren pin i javno mesto | DELIMIČNO | Edge prenos (Codex); serverska provera naselja čeka O-17 (katalog) |
+| 12 | WI-16 Pomeren pin i javno mesto | DELIMIČNO (Edge na DEV-u: `uskoci-ai-interview` v242) | serverska provera naselja čeka O-17 (katalog); telefon |
 | 13 | WI-20 JA MOGU kao jedini editor | DEV | telefon |
 | 14 | WI-21 Namera komande Dogovora | DEV + IZVOR (4 komande sa verzijom uslova, ključ odbijanja po celoj komandi) | telefon; PROD zajedno sa APK-om |
-| 15 | WI-22 Osnova cene u otisku | DEV + IZVOR (otisk na DEV-u; `guard_need_write` sa `price_basis` na DEV-u kroz R10 paket; Edge paket upoređen, SQL preflight PASS) | Edge CLI prenos, zatim SQL konteksta objave i readback |
+| 15 | WI-22 Osnova cene u otisku | DEV (otisak, `guard_need_write` kroz R10 paket, kontekst objave sa `priceBasis`, Edge `uskoci-publication-evaluate` v43) | AI provera objave na stvarnom potezu (plaćeno, uz odobrenje); telefon |
 | 16 | WI-23 Mixed-mode ponuda | DELIMIČNO (faza A IZVOR) | faza B |
 | 17 | WI-24 AI budžet | DEV (sweeper + Cron, zero-audio = potrošeno po O-20) | readback posle Cron prolaza do 0 otvorenih |
-| 18 | WI-30 AI razgovor | DELIMIČNO (IZVOR: bezbedno Gemini pitanje posle odbijene geografije, EUR cene, Worker mesta i načina rada) | ostali per-field guardovi, Worker, DEV i telefon |
-| 19 | WI-31 AI brzina | DELIMIČNO (DEV: Worker kontekst jednom umesto dvaput kroz R10 paket; IZVOR: ukupni rok 12 s za lokaciju radnika) | Edge prenos; ostali dupli radovi; merenje uz budžet |
+| 18 | WI-30 AI razgovor | DELIMIČNO (DEV Edge v242/v185: bezbedno Gemini pitanje posle odbijene geografije, EUR cene, Worker mesta i načina rada) | ostali per-field guardovi; telefon |
+| 19 | WI-31 AI brzina | DELIMIČNO (DEV: Worker kontekst jednom umesto dvaput kroz R10 paket; ukupni rok 12 s za lokaciju radnika u `uskoci-worker-interview` v185) | ostali dupli radovi; merenje uz budžet |
 | 20 | WI-32 Red taksonomije | DEV (NULL limit odbijen, zauzeti redovi ne skrivaju spremne; kroz R10 paket) | — |
 | 21–28 | WI-33 … WI-40 | NIJE POČETO | sve |
 | 29 | WI-50 Bez vibracija | DELIMIČNO (korak 1) | koraci 2–3 posle native build-a |
@@ -7638,3 +7638,10 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 - **Dokaz na DEV-u (poništeno):** izmena samo `price_basis` na stvarnom PUBLISHED zadatku → `PUBLIC_NEED_EDIT_REQUIRES_CONFIRM_COMMAND`; claim `NULL` → `OUTBOX_CLAIM_LIMIT_INVALID`; bind `NULL` → `BINDING_TICK_LIMIT_INVALID`; Worker kontekst na 20 DEV razgovora: 4 otvorena vraćaju oba konteksta, 16 zatvorenih odbija kao ranije (`55000`).
 - **Fajlovi:** `scripts/sql/r10_reseal_package_20261204.sql`, `rollback_r10_reseal_package_20261204.sql` (vraća sva četiri bajt-tačna preimage-a, samo ako su živa tela tačno post-image i kapije zatvorene), `r10_guard_need_write_dev_preimage_20261204.sql`, `r10_guard_need_write_price_basis_20261204.candidate.sql`; STATUS WI-31/WI-32 kandidata ažuriran. Test `scripts/r10-reseal-package-20261204.test.cjs` 5/5 (post md5, verbatim kandidati, bez pisanja pina, guard pre/posle, otvorena kapija i drift odbijeni, rollback), WI-31 4/4, WI-32 5/5.
 - **Ostaje:** Edge CLI prenos (`uskoci-ai-interview`, `uskoci-worker-interview`, `uskoci-publication-evaluate`), zatim WI-22 SQL konteksta objave i readback. R10 kapije ostaju zatvorene do posebnog odobrenja; ovo nije otvaranje R10.
+
+### 2026-12-04 — Edge prenos (izvršio vlasnik preko Codex/MCP) i WI-22 kontekst objave na DEV-u
+
+- **Edge (nije ponavljan, nezavisno provereno):** `uskoci-ai-interview` v242, `uskoci-worker-interview` v185, `uskoci-publication-evaluate` v43, sve ACTIVE, `verify_jwt` isti kao ranije (false/false/true). Sadržaj preuzet sa DEV-a i upoređen bajt po bajt sa commit-om `37ead5b1b`: 29/29, 29/29 i 7/7 fajlova jednako (65/65). Logovi funkcija posle prenosa: samo `booted`, bez grešaka. Time su na DEV-u i: WI-30 odgovor posle odbijenog načina rada, WI-31 rok 12 s za područja radnika, WI-16/WI-12 `placeCorrection`, WI-22 dekoder `priceBasis`. Funkcionalni AI pozivi nisu rađeni (plaćeni).
+- **WI-22 SQL:** preflight ponovljen — `private.need_publication_context` md5 `9a029bb6…`, ACL samo `postgres`, nije u R10 digestima (pozivaoci: 5 RPC-ova koji porede samo `binding`), R10 kapije zatvorene; sve DEV vrednosti `price_basis` (TOTAL/PER_PERSON/HOURLY, NULL samo uz OFFERS) prolaze novi dekoder. Migracija `wi22_publication_context_price_basis_20261204` (ledger 421→422), post md5 `bbb4151d…`, ACL nepromenjen.
+- **Dokaz (poništeno):** svih 6 DEV nacrta vraća `READY`, a `publicNeed.priceBasis` je jednak `needs.price_basis` u 6/6 (uključujući NULL za „Tražim ponude“). R10 kapije i dalje zatvorene; R10 digesti nepromenjeni od R10 paketa.
+- **Ostaje:** `uskoci-data-export-download` (F-332) Edge prenos; AI provera objave na stvarnom potezu samo uz odobren budžet; telefon.
