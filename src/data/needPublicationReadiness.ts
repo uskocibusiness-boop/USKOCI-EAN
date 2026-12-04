@@ -60,20 +60,20 @@ export function readinessCopy(readiness: NeedPublicationReadiness): { title: str
   if (readiness.code === 'LOCATION_INCOMPLETE') {
     return { title: 'Još nedostaje mesto na mapi',
       detail: readiness.missingSlots.length > 1
-        ? 'Ime ulice nije dovoljno da neko dođe. Otvori razgovor i potvrdi obe tačke na mapi.'
-        : 'Ime ulice nije dovoljno da neko dođe. Otvori razgovor i potvrdi tačku na mapi.' };
+        ? 'Ime ulice nije dovoljno da neko dođe. Otvorite razgovor i potvrdite obe tačke na mapi.'
+        : 'Ime ulice nije dovoljno da neko dođe. Otvorite razgovor i potvrdite tačku na mapi.' };
   }
   if (readiness.code === 'COUNTRY_NOT_READY') {
-    return { title: 'Država zadatka nije spremna', detail: 'Otvorite razgovor i reci u kojoj državi je zadatak.' };
+    return { title: 'Država zadatka nije spremna', detail: 'Otvorite razgovor i navedite u kojoj državi je zadatak.' };
   }
   if (readiness.code === 'PUBLIC_MEDIA_NOT_READY') {
-    return { title: 'Fotografije se još obrađuju', detail: 'Sačekaj da se obrade pa pokušaj ponovo.' };
+    return { title: 'Fotografije se još obrađuju', detail: 'Sačekajte da se obrade pa pokušajte ponovo.' };
   }
   if (readiness.code === 'POLICY_NOT_READY' || readiness.code === 'POLICY_CONTENT_NOT_READY') {
-    return { title: 'Pravila objave nisu spremna', detail: 'Nije do tebe. Nacrt je sačuvan, pokušaj kasnije.' };
+    return { title: 'Pravila objave nisu spremna', detail: 'Nije do Vas. Nacrt je sačuvan, pokušajte kasnije.' };
   }
   if (readiness.code === 'EVALUATOR_UNAVAILABLE') {
-    return { title: 'Provera objave trenutno ne radi', detail: 'Nije do tebe. Nacrt je sačuvan, pokušaj kasnije.' };
+    return { title: 'Provera objave trenutno ne radi', detail: 'Nije do Vas. Nacrt je sačuvan, pokušajte kasnije.' };
   }
-  return { title: 'Zadatak još ne može da se objavi', detail: 'Otvorite pregled da vidiš šta nedostaje.' };
+  return { title: 'Zadatak još ne može da se objavi', detail: 'Otvorite pregled da vidite šta nedostaje.' };
 }

@@ -331,18 +331,18 @@ function notReadyCopy(code: string, missing?: readonly string[], stationary = fa
   const slots = names.length ? ' (' + names.join(', ') + ')' : '';
   switch (code) {
     case 'LOCATION_INCOMPLETE':
-      return 'Lokacija nije potvrđena na mapi' + slots + '. Dodirni lokaciju u pregledu i postavi je, pa objavi.';
+      return 'Lokacija nije potvrđena na mapi' + slots + '. Dodirnite lokaciju u pregledu i postavite je, pa objavite.';
     case 'COUNTRY_NOT_READY':
-      return 'Država nije potvrđena. Dodirni je u pregledu i potvrdi.';
+      return 'Država nije potvrđena. Dodirnite je u pregledu i potvrdite.';
     case 'PUBLIC_MEDIA_NOT_READY':
-      return 'Fotografije još nisu proverene. Sačekaj proveru ili ih ukloni, pa objavi.';
+      return 'Fotografije još nisu proverene. Sačekajte proveru ili ih uklonite, pa objavite.';
     case 'POLICY_NOT_READY':
     case 'POLICY_CONTENT_NOT_READY':
-      return 'Objava trenutno nije moguća. Nije do tebe — nacrt je sačuvan, pokušaj kasnije.';
+      return 'Objava trenutno nije moguća. Nije do Vas — nacrt je sačuvan, pokušajte kasnije.';
     case 'EVALUATOR_UNAVAILABLE':
-      return 'Provera objave trenutno nije dostupna. Nacrt je sačuvan, pokušaj ponovo za koji minut.';
+      return 'Provera objave trenutno nije dostupna. Nacrt je sačuvan, pokušajte ponovo za koji minut.';
     default:
-      return 'Objava još nije moguća' + slots + '. Nacrt je sačuvan; učitaj pregled ponovo.';
+      return 'Objava još nije moguća' + slots + '. Nacrt je sačuvan; učitajte pregled ponovo.';
   }
 }
 
@@ -379,7 +379,7 @@ async function resumeFor(s: ReceiptAccount, command: AiTaskPublicationCommand): 
       return failure(evaluated.podatak.kind === 'NOT_READY' ? evaluated.podatak.code : 'TASK_REVIEW_OUTCOME_UNCONFIRMED',
         evaluated.podatak.kind === 'NOT_READY' ? notReadyCopy(evaluated.podatak.code, evaluated.podatak.missingSlots,
           read.podatak.review.location?.geography?.mode === 'STATIONARY')
-          : 'Ishod objave nije potvrđen. Nacrt je sačuvan; učitaj pregled ponovo.');
+          : 'Ishod objave nije potvrđen. Nacrt je sačuvan; učitajte pregled ponovo.');
     }
   }
   if (stored.state !== 'EVALUATED' || stored.evaluation?.kind !== 'DECISION' || stored.evaluation.decision.outcome !== 'ALLOW') return { ok: true, podatak: stored };

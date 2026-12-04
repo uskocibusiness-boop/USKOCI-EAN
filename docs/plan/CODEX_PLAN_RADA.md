@@ -7439,10 +7439,10 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 | 12 | WI-16 Pomeren pin i javno mesto | DELIMIČNO | Edge prenos (Codex); serverska provera naselja čeka O-17 (katalog) |
 | 13 | WI-20 JA MOGU kao jedini editor | DEV | telefon |
 | 14 | WI-21 Namera komande Dogovora | DEV + IZVOR (4 komande sa verzijom uslova, ključ odbijanja po celoj komandi) | telefon; PROD zajedno sa APK-om |
-| 15 | WI-22 Osnova cene u otisku | DEV + IZVOR (otisk na DEV-u; Edge/SQL kandidat za AI proveru u izvoru) | kontrolisana Edge→SQL DEV promocija i readback; `guard_need_write` uz R10 pečat |
+| 15 | WI-22 Osnova cene u otisku | DEV + IZVOR (otisk na DEV-u; Edge paket upoređen, SQL preflight PASS) | Edge CLI prenos, zatim SQL i readback; `guard_need_write` uz R10 pečat |
 | 16 | WI-23 Mixed-mode ponuda | DELIMIČNO (faza A IZVOR) | faza B |
 | 17 | WI-24 AI budžet | DELIMIČNO (IZVOR + DEV read-only) | DEV Cron i zero-audio odluka |
-| 18 | WI-30 AI razgovor | DELIMIČNO (IZVOR: bezbedno Gemini pitanje posle odbijene geografije) | ostali per-field guardovi, Worker, DEV i telefon |
+| 18 | WI-30 AI razgovor | DELIMIČNO (IZVOR: bezbedno Gemini pitanje posle odbijene geografije, EUR cene, Worker mesta i načina rada) | ostali per-field guardovi, Worker, DEV i telefon |
 | 19–28 | WI-31 … WI-40 | NIJE POČETO | sve |
 | 29 | WI-50 Bez vibracija | DELIMIČNO (korak 1) | koraci 2–3 posle native build-a |
 | 30–33 | WI-51, 52, 53, 55 | NIJE POČETO | sve (WI-53 čeka vlasnika) |
@@ -7579,3 +7579,19 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 
 - Gemini pitanje za cenu u dinarima ostaje, ali prethodna tvrdnja „Zabeležio sam cenu od 50 evra“ se ne prikazuje kada guard odbije EUR upis. Nezavisan opis ostaje; nema konverzije ili izmišljenog RSD iznosa.
 - Regresioni test prvo FAIL, zatim Need currency/natural/classification 101/101, Edge intent fixture 64/64, TypeScript PASS. Samo IZVOR; potreban je kompatibilan Edge prenos i stvarna telefonska proba. WI-30 ostaje DELIMIČNO.
+
+### 2026-12-04 — WI-22 DEV prenos: Edge paket upoređen, prenos ide kroz CLI
+
+- DEV `uskoci-publication-evaluate` v42 (ezbr `42a39dfe…`) upoređen fajl po fajl sa izvorom: `supabaseKeys.mjs` isti; `aiTestBudget.ts` razlika samo u komentaru; `geminiTaskStream.ts`/`assistantMessageStream.ts` na DEV-u su stariji (bez DEV JSON-only/compact transporta, provisional gate-a i `aiPhaseTiming.mjs`). Funkcija za objavu iz njih koristi samo `geminiUsage`/`decodeGeminiUsage`, koji su identični; `aiPhaseTiming.mjs` je čist modul bez sporednog efekta. Zaključak: ceo izvorni paket je bezbedan za prenos.
+- SQL preflight na DEV-u (samo čitanje): `need_publication_context` md5 `9a029bb6…` = preimage kandidata, ACL `postgres` only, ledger 419, R10 `bb7db64c…`. Svih pet SQL pozivalaca porede samo `binding`, ne `publicNeed`; klijent (`needPublicationReadiness`) čita samo `kind`/`code`, pa novo polje ne utiče na instalirani APK.
+- Edge nije prenet iz ove sesije: MCP deploy zahteva ručno prepisivanje 111 KB u 7 fajlova, što nije bajt-tačno iz git-a. Prenos ide Codex CLI-jem uz `uskoci-ai-interview`: `supabase functions deploy uskoci-publication-evaluate --project-ref leqcwgzvjsxugfgzdmth`, zatim readback fajlova prema izvoru; tek posle toga `wi22_publication_context_price_basis_20261204.candidate.sql` (ima sopstveni preflight/postflight `bbb4151d…`) i readback. Napomena za kasnije: `needPublicationReadiness.ts` tekstovi koriste „ti“ oblik (reci, sačekaj, pokušaj, vidiš) — za usklađivanje na Vi.
+
+### 2026-12-04 — WI-30 Worker: odbijena promena načina rada čuva Gemini pitanje
+
+- Kada server odbije predlog promene načina rada/predaje (`WORKER_MODE_REQUEST_INVALID`), odgovor je bio uvek šablon. Sada `workerModeRejectedReply` (u `workerServiceModeContext.mjs`) zadržava samo Gemini pitanje o načinu rada (daljina/uživo/dolazak/predaja/preuzimanje/dostava), bez prethodne nepotvrđene tvrdnje; nepovezano pitanje, pitanje o čuvanju ili poruka bez pitanja daju istu iskrenu statusnu poruku kao ranije. Novi `bio` se i dalje ne upisuje; slučaj odbačenih istorijskih načina ostaje nepromenjen.
+- `scripts/wi30-worker-mode-reply.test.mjs` prvo FAIL (nema funkcije), zatim 3/3; susedni Worker/intent/klasifikacija 297/297; TypeScript PASS. Samo IZVOR; Edge prenos i telefon nisu izvedeni.
+- Need strana, svesno nepromenjena: kada je geografija odbijena, a postoji ranija geografija, naslov/opis/kategorija se ne upisuju (bff53407b — nova namera se ne klasifikuje prema staroj lokaciji). Cena i ostale nezavisne činjenice već opstaju. Relaksacija bi bila proizvodna odluka, ne tehnička ispravka.
+
+### 2026-12-04 — Tekst spremnosti objave na Vi
+
+- Poruke kada zadatak još ne može da se objavi (`needPublicationReadiness.ts`, `aiTaskReviewClientService.ts`), dugme „Otvorite razgovor i dopunite“ (`ownTaskOverview.ts`) i upozorenje o državi na mapi (`ConversationPointAsk.tsx`) su prebačene sa „ti“ na Vi oblik; smisao i kodovi nepromenjeni. Ceo `npm test` 2237/2237 (pre tekstualne izmene), zatim pogođeni testovi 93/93, TypeScript PASS, lint isti broj starih nalaza kao osnova (18). Samo IZVOR.
