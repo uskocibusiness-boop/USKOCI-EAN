@@ -7501,5 +7501,5 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 ### 2026-12-04 — WI-12 / FA-080 pregled sopstvenog javnog profila: tuđi autori komentara više nisu „moji“: SOURCE
 - **Uzrok:** `profil.tsx` daje listu jednu funkciju za lica koja svako lice (i autora komentara) čita kao sopstveni medij (`own`) sa vlasnikovim inicijalima; `PublicProfileSheet` nije prosleđivao zamenu autora.
 - **Rešenje:** `src/ui/profile/ownPreviewPhoto.tsx` — kao sopstveno samo lice vlasnika (`profilId` otvorenog profila); autor komentara ide kroz tuđi put, sa sopstvenom zamenom (njegovi inicijali). `PublicProfileSheet` prosleđuje zamenu autora; ostali pozivaoci nepromenjeni (dodat opcioni argument).
-- **Test:** `scripts/wi12-own-preview-authors.test.cjs` 4/4; susedni 56/56; tsc i eslint čisti za izmenjene fajlove. **Android:** nije provereno (APK paket).
+- **Test:** `scripts/wi12-own-preview-authors.test.cjs` 4/4; susedni 56/56; tsc bez grešaka za izmenjene fajlove. ESLint NIJE pokrenut (u ovom okruženju nedostaje `eslint-config-expo`) — ostaje za CI. **Android:** nije provereno (APK paket).
 - **WI-12 zaokružen na SOURCE/DEV nivou.** Otvoreno: prenos Edge funkcija (`uskoci-data-export-download` za F-332, `uskoci-ai-interview` za `placeCorrection`) — nema CLI/tokena u ovoj sesiji; R10 novi pečat; telefonska provera. Sledeće po planu: **WI-13**.
