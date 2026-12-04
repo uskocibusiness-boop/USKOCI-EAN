@@ -7444,7 +7444,8 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 | 17 | WI-24 AI budžet | DEV (sweeper + Cron, zero-audio = potrošeno po O-20) | readback posle Cron prolaza do 0 otvorenih |
 | 18 | WI-30 AI razgovor | DELIMIČNO (IZVOR: bezbedno Gemini pitanje posle odbijene geografije, EUR cene, Worker mesta i načina rada) | ostali per-field guardovi, Worker, DEV i telefon |
 | 19 | WI-31 AI brzina | DELIMIČNO (IZVOR: Worker kontekst jednom umesto dvaput — kandidat čeka R10; ukupni rok 12 s za lokaciju radnika) | R10 pečat; ostali dupli radovi; merenje uz budžet |
-| 20–28 | WI-32 … WI-40 | NIJE POČETO | sve |
+| 20 | WI-32 Red taksonomije | IZVOR kandidat (NULL limit, preskakanje zauzetih), čeka R10 | R10 pečat i DEV readback |
+| 21–28 | WI-33 … WI-40 | NIJE POČETO | sve |
 | 29 | WI-50 Bez vibracija | DELIMIČNO (korak 1) | koraci 2–3 posle native build-a |
 | 30–33 | WI-51, 52, 53, 55 | NIJE POČETO | sve (WI-53 čeka vlasnika) |
 | 34 | WI-60 Mrtvi simboli | IZVOR | — |
@@ -7621,3 +7622,9 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 - DEV `function_logs`, poslednja 24 h, Need razgovor (15 poteza, postojeći count-only zapisi; bez novih plaćenih poziva): ulaz→prvi tekst p50 5,93 s / p95 14,0 s; od toga od početka Gemini poziva do HTTP zaglavlja p50 4,56 s / p95 13,0 s i do prvog teksta p50 4,73 s; ceo provider p50 6,68 s. Serverski deo pre poziva ≈ 1,2 s (katalog p50 96 ms, keš konteksta 170–200 ms, ostalo nemereno: auth, claim, priprema). Završetak posle odgovora p50 186 ms.
 - Tokeni: ~10,2–11,0 hilj. ulaznih po potezu, od toga ~9,2 hilj. iz Gemini keša (≈85 %), izlaz 86–645, thoughtTokens 0; DEV koristi `JSON_ONLY_V1` transport.
 - Zaključak: ~80 % čekanja je vreme Gemini-ja pre prvog bajta, ne naš kod. Cilj 1–2 s nije dostižan samo serverskim izmenama; sledeći korak je mereni A/B (npr. FULL vs JSON_ONLY vs COMPACT, ili manji prompt) — to su plaćeni pozivi i čekaju izričito odobrenje sa brojem poziva i gornjom granicom troška. Serverski ~1,2 s: sledeće dodati count-only merenje za claim/pripremu da se vidi gde ide ostatak.
+
+### 2026-12-04 — WI-32 red taksonomije: kandidat, čeka R10
+
+- DEV (samo čitanje): `rpc_taxonomy_claim_reviewed_batches_service` i `rpc_taxonomy_bind_ready_reviews_service` (1) uzimaju najstarijih `p_limit` redova PRE preskakanja zauzetih redova i vlasnika u zatvaranju, pa zauzeti redovi mogu sakriti spremne; (2) eksplicitni `NULL` prolazi `NOT BETWEEN` i postaje `LIMIT NULL` (bez ograničenja). Red trenutno: 70/70 `COMMITTED`, svaka stavka iz prvog pokušaja, bez duplikata (70 redova = 70 pregleda; `ON CONFLICT(owner_account_id,request_key)`), pa kvar sada nije vidljiv u praksi.
+- Kandidat `wi32_taxonomy_queue_claim_20261204.candidate.sql`: odbija `NULL`; eksplicitni kursor ide od najstarijeg, `FOR UPDATE SKIP LOCKED`, preskače vlasnike koje `closure_taxonomy_try_owner_v1` ne pušta, dok ne skupi `p_limit`. Stanja, lease, retry/backoff, priznanice i izlaz isti. Preimage bajt-tačni (`c611f870…`, `e86cdfd3…`), posle `a5ed6e3a…`/`1afbb477…`. Test `wi32-taxonomy-queue-claim` 5/5 (oba kvara pokazana na preimage-u).
+- **Nije primenjeno:** obe funkcije su u `closure_source_digest_v5` i `closure_erasure_program_digest_v5`. R10 paket sada nosi: `guard_need_write` (`price_basis`), WI-31 Worker kontekst, WI-32 red.
