@@ -133,13 +133,21 @@ export const nativeVoiceFiles: VoiceFilePort = {
       const directory = voiceDirectory();
       directory.create({ intermediates: true, idempotent: true });
       const file = new File(directory, name);
-      file.create({ overwrite: true, intermediates: true });
-      // SDK 58 writes asynchronously. Register the in-flight native write in
-      // the existing erasure fence so logout cannot purge ahead of late bytes.
-      const writing = Promise.resolve(file.write(new Uint8Array(bytes)));
-      const unregister = registerVoiceNativeCleanup(() => writing.then(() => undefined, () => undefined));
-      try { await writing; return file.uri; }
-      finally { unregister(); }
+      try {
+        file.create({ overwrite: true, intermediates: true });
+        // SDK 58 writes asynchronously. Register the in-flight native write in
+        // the existing erasure fence so logout cannot purge ahead of late bytes.
+        const writing = Promise.resolve(file.write(new Uint8Array(bytes)));
+        const unregister = registerVoiceNativeCleanup(() => writing.then(() => undefined, () => undefined));
+        try { await writing; return file.uri; }
+        finally { unregister(); }
+      } catch (error) {
+        // F-353: no URI ever reached the caller, so this attempt removes its own partial file
+        // once the write has settled. If removal fails it stays inside the voice directory,
+        // which logout and account change erase as a whole.
+        try { if (file.exists) file.delete(); } catch { /* bounded by the voice directory purge */ }
+        throw error;
+      }
     });
   },
   async remove(uri) {

@@ -22,6 +22,8 @@ function harness() {
     get size() { return data.get(this.uri)?.byteLength || 0; }
     create() { if (!data.has(this.uri)) data.set(this.uri, new Uint8Array()); }
     write(bytes) {
+      if (state.writeFail === 'sync') { data.set(this.uri, new Uint8Array([9])); throw Error('DISK_FULL'); }
+      if (state.writeFail === 'async') return Promise.resolve().then(() => { data.set(this.uri, new Uint8Array([9])); throw Error('DISK_FULL'); });
       const pending = state.writeWait;
       if (pending) return pending.promise.then(() => { data.set(this.uri, new Uint8Array(bytes)); });
       data.set(this.uri, new Uint8Array(bytes));
@@ -88,7 +90,8 @@ function harness() {
   let tree;
   const useClosing = h.load('src/ui/auth/AccountClosingState.tsx').useAccountClosing;
   function Probe({ revision }) { return React.createElement('ClosingProbe', useClosing({ accountId: ACCOUNT, accountRevision: revision })); }
-  return { state, session, data, removed, recorders, players, listeners, files,
+  const ports = h.load('src/features/voiceMessages/ports.ts');
+  return { state, session, data, removed, recorders, players, listeners, files, ports,
     auth: h.load('src/data/authClientService.ts').authClientService,
     recorder() { const r = adapters.createNativeVoiceRecorder(); models.push(() => r.cancel()); return r; },
     player() { const p = adapters.createNativeVoicePlayer(); models.push(() => p.release()); return p; },
@@ -279,3 +282,54 @@ test('voice SDK58 asynchronous file write is retired before cache purge and cann
   assert.equal(h.data.has(oldUri),false);assert.equal(h.data.get(fresh)?.byteLength,3);
  }finally{pending.resolve();await Promise.allSettled([oldWrite,purge,newWrite]);await h.close();}
 });
+
+test('F-353: a failed temp write leaves no partial file, quarantines inside the voice directory, and a same-name retry works', async () => {
+  const h = harness();
+  try {
+    for (const mode of ['sync', 'async']) {
+      h.state.writeFail = mode;
+      await assert.rejects(h.write('retry.m4a'), /DISK_FULL/);
+      assert.deepEqual([...h.data.keys()].filter(key => key.endsWith('/retry.m4a')), [], mode + ' failure removes its partial file');
+    }
+    h.state.writeFail = 'async'; h.state.eraseError = true;
+    await assert.rejects(h.write('retry.m4a'), /DISK_FULL/, 'the write error wins over a failed cleanup');
+    const kept = [...h.data.keys()].filter(key => key.endsWith('/retry.m4a'));
+    assert.equal(kept.length, 1); assert.match(kept[0], /^file:\/\/\/cache\/.+\/retry\.m4a$/);
+    h.state.eraseError = false; h.state.writeFail = null;
+    const uri = await h.write('retry.m4a');
+    assert.equal(uri, kept[0]); assert.deepEqual([...h.data.get(uri)], [1, 2, 3], 'same-name retry overwrites the quarantined bytes');
+  } finally { await h.close(); }
+});
+
+test('F-352: a transient native release failure holds the fence, then a retry releases and audio resumes', async () => {
+  const h = harness();
+  try {
+    const first = await h.write('first.m4a'), second = await h.write('second.m4a');
+    const player = h.player(), arbiter = h.ports.createAudioArbiter();
+    const playback = await arbiter.claim('playback', () => player.release());
+    await player.load(first); await player.play(); assert.equal(h.players.length, 1);
+    h.state.releaseError = true;
+    await assert.rejects(() => arbiter.claim('speech', () => undefined), /NATIVE_RELEASE_FAILED/);
+    assert.equal(arbiter.current(), 'playback', 'speech never starts beside a player that is still alive');
+    assert.equal(h.players[0].removed, false);
+    await assert.rejects(() => player.load(second), /NATIVE_RELEASE_FAILED/);
+    assert.equal(h.players.length, 1, 'no second native player while the first is held');
+    h.state.releaseError = false;
+    const speech = await arbiter.claim('speech', () => undefined);
+    assert.equal(arbiter.current(), 'speech'); assert.equal(h.players[0].removed, true, 'the retry really released the native player');
+    assert.equal(playback.isCurrent(), false); speech();
+    await player.load(second); await player.play();
+    assert.equal(h.players.length, 2); assert.equal(h.players[1].currentStatus.playing, true, 'the same player instance works again');
+
+    const recorder = h.recorder(); await recorder.start(); const native = h.recorders[0];
+    h.state.releaseError = true;
+    await assert.rejects(() => recorder.cancel(), /NATIVE_RELEASE_FAILED/);
+    await assert.rejects(() => recorder.start(), /VOICE_RECORDING_BUSY/); assert.equal(h.recorders.length, 1);
+    await assert.rejects(() => recorder.cancel(), /NATIVE_RELEASE_FAILED/, 'a permanent failure keeps refusing');
+    assert.equal(native.released, false);
+    h.state.releaseError = false;
+    await recorder.cancel(); assert.equal(native.released, true);
+    await recorder.start(); assert.equal(h.recorders.length, 2); assert.equal(h.recorders[1].recording, true);
+  } finally { h.state.releaseError = false; await h.close(); }
+});
+
