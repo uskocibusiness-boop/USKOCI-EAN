@@ -7448,7 +7448,8 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 | 21 | WI-33 Push isporuka | DELIMIČNO (DEV: merenje isporuke samo po potvrdi; IZVOR: tačan tekst za odbijenu prijavu, zaustavljanje slanja na grešci kredencijala) | Edge `uskoci-push-transport` ostaje v60 do APK-a; F-360 (okidač, R10 schema digest); F-289 kvalifikacija; FA-070 čeka odobrenje |
 | 22 | WI-34 Push saglasnost | DELIMIČNO (DEV: jedno pravilo za push pri emisiji, bez reda = isključeno, isti početak i kraj tihih sati = bez prozora; IZVOR: ekran odbija iste krajeve) | provera pre slanja (`push_suppression`) u sledeći R10 paket; F-144 jedan upis za obe uloge; F-373 delimična auto-registracija; telefon |
 | 23 | WI-35 Glasovne poruke | IZVOR GOTOV (parser prihvata obične FFmpeg/Android AAC-LC rasporede, 4/4 arhivirana snimka; server beleži tačnu fazu odbijanja; nema zaglavljenog „uploading“; privremena greška oslobađanja audija se ponovo pokušava; neuspeli privremeni fajl se briše) | Edge `uskoci-media` deploy (vlasnik/Codex) i DEV readback; novi APK; provera na S23 i HONOR |
-| 24–28 | WI-36 … WI-40 | NIJE POČETO | sve |
+| 24 | WI-36 Fotografije | DELIMIČNO (IZVOR: jedno mrežno čitanje za više istovremenih prikaza iste fotografije u istom kontekstu; preveliko platno odbijeno pre dekodiranja; tekstovi u Vi formi) | F-055 i F-355 provera na telefonu (neuspela foto u četu, prekid procesa tokom izbora); novi APK |
+| 25–28 | WI-37 … WI-40 | NIJE POČETO | sve |
 | 29 | WI-50 Bez vibracija | DELIMIČNO (korak 1) | koraci 2–3 posle native build-a |
 | 30–33 | WI-51, 52, 53, 55 | NIJE POČETO | sve (WI-53 čeka vlasnika) |
 | 34 | WI-60 Mrtvi simboli | IZVOR | — |
@@ -7700,4 +7701,12 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 - **F-353:** ako upis privremenog fajla za reprodukciju pukne (sinhrono ili asinhrono, npr. pun disk), delimični fajl se briše posle završetka upisa; ako ni brisanje ne uspe, fajl ostaje samo u glasovnom direktorijumu koji odjava i promena naloga brišu u celini. Ponovni pokušaj sa istim imenom radi.
 - **Test:** `voice-gesture-lifecycle` 15/15, `voice-native-lifecycle` 17/17 (sva tri nova testa padaju na starom kodu: „uploading“ umesto „failed“, trajna blokada, ostao delimičan fajl); ceo `npm test` 2281/2281; TypeScript PASS.
 - **Nije izvedeno:** Edge deploy `uskoci-media`, novi APK, provera snimanja i reprodukcije na Samsung S23 i HONOR telefonu.
+
+### 2026-12-04 — WI-36 fotografije: zajedničko čitanje i granica pre dekodiranja (IZVOR)
+
+- **FA-057:** kada se ista fotografija istovremeno prikazuje na više mesta (npr. lista i portret), svaki prikaz je slao svoj mrežni zahtev. `mediaClientService.readMedia` sada deli jedno čitanje po tačnom ključu (nalog, revizija naloga, fotografija, vrsta čitanja i svi ID-jevi konteksta). Svaki prikaz zadržava svoj prekid: odlazak jednog ne prekida ostale, a tek odlazak poslednjeg prekida mrežni zahtev. Posle završetka ništa se ne čuva — novo otvaranje, ponovni pokušaj posle greške, drugi nalog/revizija ili drugi kontekst uvek čitaju ponovo. Privatni Dogovor ostaje bez keša (deli se samo zahtev u toku).
+- **F-076:** Expo manipulator dekodira celu sliku pre smanjivanja. Pre dekodiranja se sada proverava platno iz zaglavlja: najviše 52 MP (prolazi 50 MP kamera 8160×6120) i najviše 16 384 px po strani. Veće se odbija porukom „Fotografija ima previše piksela za pripremu na telefonu. Izaberite manju fotografiju.“, a njegova kopija iz keša se briše. Dekodiranje direktno na ciljnu veličinu nije dostupno u postojećem API-ju; granica je zamena bez nove biblioteke. Server i dalje sam sanitizuje svaku sliku.
+- **Tekst:** poruke izbora fotografija prebačene na Vi formu („Pokušajte ponovo ili izaberite drugu.“, „…ili izaberite fotografiju iz galerije.“).
+- **Test:** `wi36-photo-read-flight` 4/4 (5 istovremenih prikaza → 1 čitanje, i za Dogovor; drugi kontekst i nova revizija ne dele; delimičan i potpun odlazak; zajednička greška i ponovni pokušaj) — 3 od 4 padaju na starom kodu, četvrti je negativna kontrola; `wi36-photo-predecode-limit` 2/2 (pada na starom kodu); photo-cache-privacy, photo-gallery-states, agreement-photo-efficiency, jpeg-data-uri PASS; ceo `npm test` 2287/2287; TypeScript PASS.
+- **Ostaje (kvalifikacija, bez automatske izmene):** F-055 tačan razlog neuspele fotografije u četu pre Storage-a i F-355 izbor fotografije posle gašenja procesa („Don't keep activities“) — oba traže stvarni telefon i APK.
 

@@ -24,7 +24,7 @@ export const PHOTO_WORDS = {
   /** A read of what the server holds now. */
   check: 'Proverite fotografije',
   /** A photo the server could not process. The read model carries no reason (technical or content), so none is invented. */
-  failed: 'Fotografija nije obrađena. Pokušaj ponovo ili izaberi drugu.',
+  failed: 'Fotografija nije obrađena. Pokušajte ponovo ili izaberite drugu.',
 } as const;
 
 export type PhotoScope = 'TASK' | 'AGREEMENT';

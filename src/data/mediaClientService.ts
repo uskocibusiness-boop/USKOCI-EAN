@@ -3,6 +3,7 @@ import { sesijaSada } from '../store/sesija';
 import { supabaseKlijent } from './supabaseClient';
 import { failure, readOwnedResult, record, sameId, uuid } from './serverReceipt';
 import { readMediaBinary } from './mediaBinaryRead';
+import { createReadFlights } from './mediaReadFlight';
 
 export type MediaAsset = Readonly<{ assetId:string; accountId:string; scope:'TASK'|'AVATAR'; conversationId:string|null; profileId:string|null;
   clientRequestId:string; state:'PROCESSING'|'STAGED'|'READY'|'FAILED'; selected:boolean; ref:string|null; sha256:string|null;
@@ -95,6 +96,7 @@ async function upload(scope:'TASK'|'AVATAR',targetId:string,input:MediaUpload,op
     },decode:v=>{const a=decodeMediaAsset(v,account.accountId);return a&&sameId(a.clientRequestId,input.clientRequestId)&&a.scope===scope
       &&sameId(scope==='TASK'?a.conversationId:a.profileId,targetId)?a:null;}});
 }
+const mediaReads=createReadFlights<Ishod<MediaImage>>();
 export const mediaClientService={
   uploadTaskPhoto:(input:MediaUpload&{conversationId:string},options?:MediaRequestOptions)=>upload('TASK',input.conversationId,input,options),
   uploadAvatar:(input:MediaUpload&{profileId:string},options?:MediaRequestOptions)=>upload('AVATAR',input.profileId,input,options),
@@ -140,10 +142,13 @@ export const mediaClientService={
     const readContext={...(context.needId?{needId:context.needId}:{}),...(context.profileId?{profileId:context.profileId}:{}),
       ...(context.caseId?{caseId:context.caseId}:{}), ...(context.agreementId?{agreementId:context.agreementId}:{}),
       ...(context.messageId?{messageId:context.messageId}:{})};
-    return readOwnedResult({account,errors,fallback:'MEDIA_UNAVAILABLE',invalid:'MEDIA_INVALID_RESPONSE',signal:options.signal,timeoutMs:30_000,request:async signal=>{
+    // FA-057: one network read per exact account, revision, asset and context while it is in flight.
+    const key=JSON.stringify([account.accountId,account.accountRevision,assetId,agreement?'agreement-read':'read',
+      readContext.needId??null,readContext.profileId??null,readContext.caseId??null,readContext.agreementId??null,readContext.messageId??null]);
+    return mediaReads.join(key,signal=>readOwnedResult({account,errors,fallback:'MEDIA_UNAVAILABLE',invalid:'MEDIA_INVALID_RESPONSE',signal,timeoutMs:30_000,request:async signal=>{
       const result=await readMediaBinary({account,body:{assetId,...readContext},operation:agreement?'agreement-read':'read',signal});
       return result.data ? {data:{...result.data,assetId},error:null} : result;
     },decode:raw=>{const r=record(raw);return r&&r.bytes instanceof ArrayBuffer&&r.contentType==='image/jpeg'&&sameId(r.assetId,assetId)
-      ?{bytes:r.bytes,contentType:'image/jpeg',assetId}:null;}});
+      ?{bytes:r.bytes,contentType:'image/jpeg',assetId}:null;}}),options.signal,()=>failure('MEDIA_UNAVAILABLE','Podaci trenutno nisu dostupni. Pokušajte ponovo da ih učitate.'));
   },
 };
