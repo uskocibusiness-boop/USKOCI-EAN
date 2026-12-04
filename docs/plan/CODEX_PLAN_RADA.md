@@ -7432,7 +7432,7 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 | 5 | WI-03 Matrica build zastavica | DELIMIČNO | stvarne EAS vrednosti (O-07) |
 | 6 | WI-10 Jedan autoritet sesije | IZVOR | telefon |
 | 7 | WI-11 Serverski admission sesije | DELIMIČNO (F-307 i provera sesije na DEV-u) | idempotency kao cela komanda za preostale ulaze; matrica EXECUTE po ulozi (deli se sa WI-13); telefon |
-| 8 | WI-12 Zatvaranje naloga i izvoz | DEV + IZVOR (F-358, F-329, F-325, F-332 SQL na DEV-u; `placeCorrection` Edge na DEV-u v242; F-312 već rešeno; F-332 Edge, F-345, FA-080 SOURCE) | Edge prenos `uskoci-data-export-download` (F-332), telefon |
+| 8 | WI-12 Zatvaranje naloga i izvoz | DEV + IZVOR (F-358, F-329, F-325, F-332 SQL i Edge `uskoci-data-export-download` v38 na DEV-u; `placeCorrection` Edge v242; F-312 već rešeno; F-345, FA-080 SOURCE) | telefon |
 | 9 | WI-13 Izložene šeme / matrica pristupa | DEV (provereno, bez izmene) | PROD očitavanje (vlasnik) |
 | 10 | WI-14 Ugovor tačke i javne aproksimacije | DELIMIČNO | FA-089 serverski anchor; mapa na vreme je IZVOR |
 | 11 | WI-17 Tačna lokacija i Dogovor | DEV | telefon |
@@ -7645,7 +7645,7 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 - **Edge (nije ponavljan, nezavisno provereno):** `uskoci-ai-interview` v242, `uskoci-worker-interview` v185, `uskoci-publication-evaluate` v43, sve ACTIVE, `verify_jwt` isti kao ranije (false/false/true). Sadržaj preuzet sa DEV-a i upoređen bajt po bajt sa commit-om `37ead5b1b`: 29/29, 29/29 i 7/7 fajlova jednako (65/65). Logovi funkcija posle prenosa: samo `booted`, bez grešaka. Time su na DEV-u i: WI-30 odgovor posle odbijenog načina rada, WI-31 rok 12 s za područja radnika, WI-16/WI-12 `placeCorrection`, WI-22 dekoder `priceBasis`. Funkcionalni AI pozivi nisu rađeni (plaćeni).
 - **WI-22 SQL:** preflight ponovljen — `private.need_publication_context` md5 `9a029bb6…`, ACL samo `postgres`, nije u R10 digestima (pozivaoci: 5 RPC-ova koji porede samo `binding`), R10 kapije zatvorene; sve DEV vrednosti `price_basis` (TOTAL/PER_PERSON/HOURLY, NULL samo uz OFFERS) prolaze novi dekoder. Migracija `wi22_publication_context_price_basis_20261204` (ledger 421→422), post md5 `bbb4151d…`, ACL nepromenjen.
 - **Dokaz (poništeno):** svih 6 DEV nacrta vraća `READY`, a `publicNeed.priceBasis` je jednak `needs.price_basis` u 6/6 (uključujući NULL za „Tražim ponude“). R10 kapije i dalje zatvorene; R10 digesti nepromenjeni od R10 paketa.
-- **Ostaje:** `uskoci-data-export-download` (F-332) Edge prenos; AI provera objave na stvarnom potezu samo uz odobren budžet; telefon.
+- **Ostaje:** AI provera objave na stvarnom potezu samo uz odobren budžet; telefon. (Ispravka 04.12: F-332 Edge nije otvoren — vidi sledeći checkpoint.)
 
 ### 2026-12-04 — WI-33 korak 1: tekst „Prijava nije izabrana“ (IZVOR)
 
@@ -7653,3 +7653,8 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 - **Rešenje:** novi par „Prijava nije izabrana“ / „Vaša prijava za ovaj zadatak nije izabrana.“ u `pushNotificationCopy.mjs`; aplikacija (`publicInboxCopy.ts`) ga prihvata unapred, a stari par ostaje prepoznat za već isporučena obaveštenja.
 - **Test:** `scripts/wi33-not-selected-copy.test.mjs` 2/2 (stari tekst pada; svaki par koji server šalje aplikacija prepoznaje); susedni push testovi 54/54; TypeScript PASS.
 - **DEV:** ništa nije preneto. Redosled prenosa: prvo APK sa novim `publicInboxCopy`, zatim Edge `uskoci-push-transport`.
+
+### 2026-12-04 — Ispravka evidencije F-332 (Edge izvoza je već na DEV-u)
+
+- Zapis „F-332 Edge prenos ostaje“ u redu 8 i u checkpointu o WI-22 bio je zastareo: `uskoci-data-export-download` je već prenet v37 → v38 (checkpoint WI-12 iznad). Ponovo provereno, bez novog prenosa: v38 ACTIVE, `verify_jwt` uključen, 3/3 izvršna fajla bajtno jednaka izvoru (nezavisno potvrđeno i za commit `72748aa46`); `index.ts` na DEV-u poziva `rpc_confirm_data_export_download` pre puštanja bajtova. SQL `rpc_confirm_data_export_download(uuid,uuid)` md5 `e09eee28c47ff9e40f745649cdb088fe`, ACL `postgres`, `authenticated`, `service_role`. F-332 je zatvoren na DEV-u; ostaje samo telefon.
+- `uskoci-push-transport` ostaje v60 dok novi APK ne prepoznaje novi tekst iz WI-33.
