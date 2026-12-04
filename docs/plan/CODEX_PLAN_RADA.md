@@ -7446,7 +7446,8 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 | 19 | WI-31 AI brzina | DELIMIČNO (DEV: Worker kontekst jednom umesto dvaput kroz R10 paket; ukupni rok 12 s za lokaciju radnika u `uskoci-worker-interview` v185) | ostali dupli radovi; merenje uz budžet |
 | 20 | WI-32 Red taksonomije | DEV (NULL limit odbijen, zauzeti redovi ne skrivaju spremne; kroz R10 paket) | — |
 | 21 | WI-33 Push isporuka | DELIMIČNO (DEV: merenje isporuke samo po potvrdi; IZVOR: tačan tekst za odbijenu prijavu, zaustavljanje slanja na grešci kredencijala) | Edge `uskoci-push-transport` ostaje v60 do APK-a; F-360 (okidač, R10 schema digest); F-289 kvalifikacija; FA-070 čeka odobrenje |
-| 22–28 | WI-34 … WI-40 | NIJE POČETO | sve |
+| 22 | WI-34 Push saglasnost | DELIMIČNO (DEV: jedno pravilo za push pri emisiji, bez reda = isključeno, isti početak i kraj tihih sati = bez prozora; IZVOR: ekran odbija iste krajeve) | provera pre slanja (`push_suppression`) u sledeći R10 paket; F-144 jedan upis za obe uloge; F-373 delimična auto-registracija; telefon |
+| 23–28 | WI-35 … WI-40 | NIJE POČETO | sve |
 | 29 | WI-50 Bez vibracija | DELIMIČNO (korak 1) | koraci 2–3 posle native build-a |
 | 30–33 | WI-51, 52, 53, 55 | NIJE POČETO | sve (WI-53 čeka vlasnika) |
 | 34 | WI-60 Mrtvi simboli | IZVOR | — |
@@ -7673,3 +7674,12 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 - **Readback (720 h):** 49 pokušaja — 7 potvrđeno, 28 nepoznato, 14 neregistrovan uređaj, 0 ostalo; `receiptOkRate` 0,1429. Isto kao FA-020. R10 digesti i kapije nepromenjeni; `rpc_get_push_transport_metrics` md5 `3431ea98…` nepromenjen.
 - **Test:** `scripts/wi33-push-outcome-metrics.test.cjs` 2/2.
 - **F-360 (dva BEFORE INSERT okidača, safety prepisuje razlog zatvaranja):** samo razlog se menja, ne i SUPPRESSED; okidači su u `closure_schema_digest_v5_139`, pa izmena ide u sledeći R10 paket. **F-289:** uslovni rizik, nije dokazano izgladnjivanje — ostaje kvalifikacija. **FA-070:** prema evidenciji „suziti predikat tek uz odobrenje“ — čeka vlasnika.
+
+### 2026-12-04 — WI-34 jedno pravilo za push saglasnost (DEV + IZVOR)
+
+- **Uzrok (DEV, md5 isti kao u nalazima):** za ulogu bez reda podešavanja ekran (`rpc_get_notification_preferences`) prikazuje push ISKLJUČEN, `emit_event` je nasleđivao push druge uloge ili UKLJUČEN, a provera pre slanja (`push_suppression`) je propuštala. Isti početak i kraj tihih sati ućutkivali su ceo dan (1440/1440 minuta) i u emisiji i u proveri.
+- **Rešenje:** novi `private.push_preference_suppression_v1(user, role, eventType, at)` — jedino mesto odluke za PUSH: bez reda → `PUSH_OFF` (isto kao ekran), kategorija, tihi sati sa istim granicama kao ranije, a isti početak i kraj = nema prozora. `emit_event` ga koristi za PUSH; IN_APP i ostali koraci nepromenjeni. Ekran (`quietHours.ts`) odbija iste krajeve porukom „Početak i kraj tihih sati moraju biti različiti.“
+- **DEV:** preflight `emit_event` md5 `6816fb46…`, ACL samo `postgres`, nije u R10 digestima; svi DEV nalozi sa aktivnim uređajem imaju oba reda podešavanja (nikome se ne gasi postojeći push); nijedan red nema iste krajeve. Migracija `wi34_push_preference_one_rule_20261204` (ledger 423→424): `emit_event` `bb525106…`, pomoćnik `4869dab0…`, ACL samo `postgres`. Dokaz (poništeno) na stvarnom DEV redu: uključeno → dozvoljeno; nepostojeći red → `PUSH_OFF`; isti krajevi → dozvoljeno; unutar prozora → `QUIET_HOURS`. R10 digesti i kapije nepromenjeni.
+- **R10 kandidat (nije primenjen):** `wi34_push_suppression_one_rule_20261204.candidate.sql` — provera pre slanja koristi isti pomoćnik (post md5 `2395042a…`). Do tada je ishod i dalje usklađen: emisija bez reda već piše SUPPRESSED, a za iste krajeve provera pre slanja i dalje ućutkuje (isto kao pre).
+- **Test:** `wi34-push-preference-one-rule` 5/5 (pre: emisija UKLJUČENO dok ekran pokazuje ISKLJUČENO; posle: emisija i provera isto u 9 slučajeva; IN_APP isti; rollback), `wi34-quiet-hours-draft` 2/2; push-session-enrollment, notification-audio, ux-checkpoint 46/46; TypeScript PASS. Rollback: `rollback_wi34_push_preference_one_rule_20261204.sql`.
+- **Ostaje:** F-144 (ekran upisuje dve uloge jednu za drugom — jedan atomski upis traži novi RPC i popis starih APK-a), F-373 (delimična DEV auto-registracija), O-06 Android kanal bez vibracije (predlog, nije odobren), telefon.

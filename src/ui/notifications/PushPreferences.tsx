@@ -8,6 +8,7 @@ import { nativePushDevice, type NativePushState, type PushPermissionWait } from 
 import { pushDeviceClientService, type PushDevice } from '../../data/pushDeviceClientService';
 import { pushReadinessClientService, type PushReadiness } from '../../data/pushReadinessClientService';
 import { sesijaSada, useSesija } from '../../store/sesija';
+import { quietHoursDraftProblem } from './quietHours';
 import { T } from '../Text';
 import { V2Action } from '../v2/V2Action';
 import { CivilField } from '../calendar/CalendarControls';
@@ -48,7 +49,6 @@ const SETTING_KEYS: (keyof NotificationSettings)[] = [
 ];
 const QUIET_KEYS = ['quiet_hours_enabled', 'quiet_start', 'quiet_end', 'quiet_timezone'] as const;
 type QuietKey = typeof QUIET_KEYS[number];
-const TIME = /^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,6})?)?$/;
 function sameSettings(a: NotificationSettings, b: NotificationSettings) { return SETTING_KEYS.every(key => a[key] === b[key]); }
 function cloneSettings(value: NotificationSettings): NotificationSettings { return { ...value }; }
 /** Re-read before any retry: only unchanged rows can retain an unfinished explicit choice. */
@@ -64,13 +64,7 @@ function reconcilePendingWrite(pending: PendingWrite, snapshot: Snapshot) {
  if (!conflict) for (const role of incomplete) settings[role] = cloneSettings(pending.wanted[role]);
  return { settings, conflict, confirmed: incomplete.length === 0 };
 }
-function validateDraft(value: NotificationSettings): string | null {
- if (!value.quiet_timezone.trim()) return 'Izaberite vremensku zonu za tihe sate.';
- if (!value.quiet_hours_enabled) return null;
- if (!value.quiet_start || !value.quiet_end) return 'Za tihe sate izaberite početak i kraj.';
- if (!TIME.test(value.quiet_start) || !TIME.test(value.quiet_end)) return 'Vreme tihih sati nije ispravno. Izaberite ga ponovo.';
- return null;
-}
+const validateDraft = (value: NotificationSettings): string | null => quietHoursDraftProblem(value);
 
 /** The quiet hours of the account as ONE value: the set that has them on speaks for both, otherwise the first set does. */
 export function sharedQuiet(sets: Roles<NotificationSettings>): Pick<NotificationSettings, QuietKey> {
