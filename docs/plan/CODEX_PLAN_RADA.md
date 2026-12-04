@@ -7439,7 +7439,7 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 | 12 | WI-16 Pomeren pin i javno mesto | DELIMIČNO | Edge prenos (Codex); serverska provera naselja čeka O-17 (katalog) |
 | 13 | WI-20 JA MOGU kao jedini editor | DEV | telefon |
 | 14 | WI-21 Namera komande Dogovora | DEV + IZVOR (4 komande sa verzijom uslova, ključ odbijanja po celoj komandi) | telefon; PROD zajedno sa APK-om |
-| 15 | WI-22 Osnovica cene | NIJE POČETO | ceo |
+| 15 | WI-22 Osnova cene u otisku | DEV (osnova u otisku objave; zajednička provera i bigint već postojali) | AI provera objave bez osnove (Edge); osnova u `guard_need_write` uz R10 pečat |
 | 16 | WI-23 Mixed-mode ponuda | DELIMIČNO (faza A IZVOR) | faza B |
 | 17 | WI-24 AI budžet | NIJE POČETO | ceo |
 | 18–28 | WI-30 … WI-40 | NIJE POČETO | sve |
@@ -7448,7 +7448,7 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 | 34 | WI-60 Mrtvi simboli | IZVOR | — |
 | 35–38 | WI-61, 62, 70, 71 | NIJE POČETO | sve (WI-70 pravno čeka vlasnika) |
 
-**Gde smo stali / sledeće:** ostatak WI-11 → WI-12 → WI-13, zatim WI-16 server, WI-21 i dalje redom. Radna grana `claude/r45b-location-flow-20261204` (draft PR #69, bez merge-a). WI-21 urađen (DEV + IZVOR); sledeće WI-22. Odstupanje od reda do sada: WI-14/16/17 uzeti pre WI-12/13 po Codex nalogu; WI-20/50/60 rađeni ranije kao nezavisni.
+**Gde smo stali / sledeće:** ostatak WI-11 → WI-12 → WI-13, zatim WI-16 server, WI-21 i dalje redom. Radna grana `claude/r45b-location-flow-20261204` (draft PR #69, bez merge-a). WI-21 urađen (DEV + IZVOR); WI-22 DEV; sledeće WI-23 faza A. Odstupanje od reda do sada: WI-14/16/17 uzeti pre WI-12/13 po Codex nalogu; WI-20/50/60 rađeni ranije kao nezavisni.
 
 ### 2026-12-04 — WI-11 jedna provera sesije za sve zahteve: PRENETO NA DEV
 - **Uzrok:** posle odjave, opoziva ili zabrane naloga stari token je i dalje radio do isteka (do 1 h), jer je većina komandi proveravala samo `auth.uid()`. Provera prave sesije (`private.push_session_valid`) postojala je samo u push/media/support putanjama.
@@ -7530,3 +7530,12 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 - **IZVOR:** ekran Dogovora šalje verziju sa pregleda koji je osoba potvrdila (završetak) i prikazanu verziju (problem); otkazivanje šalje verziju iz zapisane komande (ista komanda = isti hash pri ponovnom slanju). `STALE_REVIEW_REQUIRED` je poznato odbijanje sa čitljivom porukom („Uslovi Dogovora su se u međuvremenu promenili…“), ne „ne znamo“. Odbijanje prijave: ključ ponovnog slanja je sada vezan za celu komandu (prijava, revizija zadatka, verzija prijave); ranije bi posle osvežavanja isti ključ sa novim podacima dobijao `IDEMPOTENCY_KEY_REUSED` zauvek.
 - **Testovi:** `scripts/wi21-expected-terms-version.test.cjs` 10/10, `scripts/wi21-terms-version-client.test.cjs` 5/5; usklađeni pozivi u `r07-agreement-snapshot` (sada proverava i poslatu verziju) i `agreement-task-hub` (isti ključ za istu celu komandu). Ceo `npm test` 2218/2218, `tsc` čist, ESLint na izmenjenim fajlovima isti broj nalaza kao pre (22 + 5 postojećih `react-hooks/refs`).
 - **Napomena za izdanje:** novi klijent zove nove varijante, pa PROD migracija mora ići pre ili zajedno sa novim APK-om. Telefonska provera nije rađena. Sledeće: WI-22.
+
+### 2026-12-04 — WI-22 osnova cene u otisku objave: DEV PRIMENJENO
+- **Šta je sada provereno na DEV-u (ne istorijski nalaz):** zajednička provera cene već postoji (`private.assert_application_price_v5`) i zovu je sva tri writer-a (`rpc_submit_response_with_capacity_v1`, `rpc_select_response`, `rpc_resolve_stale_response_after_need_edit`); PER_PERSON×broj mesta se već računa u `bigint`/`numeric` (50 × 50.000 RSD bez prekoračenja). Nepoznata osnova se odbija (`UNKNOWN_PRICE_BASIS`). Ti delovi WI-22 su zatvoreni bez izmene.
+- **Kvar koji je postojao:** `private.need_publication_fingerprint_snapshot` nije sadržao `price_basis`. Na nacrtu je promena samo osnove (3.000 RSD „ukupno“ → „po satu“, isti iznos, ista revizija) ostavljala isti otisak, pa je ranija odluka o objavi (ALLOW) i dalje važila, kao i baza otvorene izmene (`need_edit_base_marker`).
+- **DEV (migracija `wi22_publication_fingerprint_price_basis_20261204`, ledger 418→419):** pun create-or-replace tačnog tela + jedna naredba: `priceBasis` ulazi u otisak samo kad postoji (isti obrazac kao `handoff`). Oblik odgovora i oznaka `NEED_PUBLICATION_FINGERPRINT_V1` nepromenjeni (Edge `uskoci-publication-evaluate` ih proverava strogo). Prava ista (samo postgres). Post md5 `f9c12b4a…` = test.
+- **Readback:** 27 zadataka bez osnove — otisak i marker izmene bajt-isti kao pre (stari otisci važe); 38 sa osnovom — nov otisak (jednokratno: na DEV-u 0 nacrta sa ALLOW odlukom koja čeka objavu, 2 otvorena razgovora izmene koji se otvaraju iznova). R10 `closure_source_digest_v5` nepromenjen. Dokaz (vraćen) na pravom nacrtu: promena samo osnove → `fingerprint_changed=t edit_marker_changed=t`.
+- **Test:** `scripts/wi22-fingerprint-price-basis.test.cjs` 5/5 (kvar na preimage-u, nov otisak po osnovi, stari bez osnove isti, drift, rollback). Ceo `npm test` 2223/2223.
+- **Namerno ostavljeno:** (1) `price_basis` u listi bitnih izmena `private.guard_need_write` je samo dodatna odbrana (klijent sme direktno da menja samo DRAFT; objavljen zadatak menja se samo kroz potvrđenu izmenu koja podiže reviziju), a md5 tog trigger-a ulazi u R10 `closure_schema_digest_v5_139` — radi se zajedno sa R10 ponovnim pečaćenjem. (2) `need_publication_context.publicNeed` koji dobija AI provera objave nema osnovu cene (AI vidi „3.000 RSD“ bez „po satu/ukupno“); dodavanje traži i izmenu Edge dekodera — zaseban paket za Codex Edge prenos. (3) PROD: pre migracije vlasnik može izbrojati nacrte sa ALLOW odlukom i osnovom; oni jednom traže novu proveru (moguć plaćeni poziv). Sledeće: WI-23 faza A.
+
