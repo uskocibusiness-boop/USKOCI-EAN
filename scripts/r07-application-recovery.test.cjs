@@ -28,7 +28,7 @@ function deferred() {
   let resolve; const promise = new Promise(done => { resolve = done; });
   return { promise, resolve };
 }
-function harness(wireResult = found()) {
+function harness(wireResult = found(), { scopeV2 = false } = {}) {
   const account = { accountId, accountRevision: 1 };
   const session = { user: { id: accountId }, accountRevision: 1 };
   const lifecycle = { focused: true };
@@ -68,6 +68,9 @@ function harness(wireResult = found()) {
   const stubs = {
     'src/data/supabaseClient.ts': { supabaseKlijent: () => wire },
     'src/store/sesija.ts': { sesijaSada: () => session },
+    // WI-23 A: a build flag; the scope_v2 server functions are not on DEV (SELECT 04.12.2026).
+    'src/data/applicationServiceOfferGate.ts': { applicationServiceOfferV2Built: () => scopeV2,
+      APPLICATION_SCOPE_V2_UNAVAILABLE: 'APPLICATION_EXECUTION_SCOPE_UNAVAILABLE', APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE: 'Izbor načina izvršenja još nije dostupan. Osvežite zadatak.' },
   };
   const cache = new Map();
   function load(relative) {
@@ -337,12 +340,21 @@ test('unknown pending unit never reaches submit, including after a task revision
 test('scoped application journal retains exact choice and rejects changed receipt or request', async()=>{
  const scoped=record(); scoped.command={...scoped.command,providerCapacity:'PRIVATE',providerCapacityRevision:2,executionScope:'REMOTE'};
  const wire=found(); wire.result={...wire.result,providerCapacity:{capacity:'PRIVATE',revision:2,categoryId:ID(9)},executionScope:'REMOTE'};
- const h=harness(wire); await h.seed(scoped);
+ const h=harness(wire,{scopeV2:true}); await h.seed(scoped);
  await assert.rejects(()=>h.seed({...scoped,command:{...scoped.command,executionScope:'ON_SITE'}}),/APPLICATION_COMMAND_PAYLOAD_CHANGED/);
  assert.equal((await h.applicationCommandJournal.load(accountId,needId)).record.command.executionScope,'REMOTE');
  const result=await h.recover(scoped,h.account,h.current); assert.equal(result.ok,true);
  assert.equal(h.calls[0].name,'rpc_read_response_submit_result_with_scope_v2');assert.equal(h.calls[0].args.p_execution_scope,'REMOTE');
- const wrong=harness({...wire,result:{...wire.result,executionScope:'ON_SITE'}});await wrong.seed(scoped);
+ const wrong=harness({...wire,result:{...wire.result,executionScope:'ON_SITE'}},{scopeV2:true});await wrong.seed(scoped);
  assert.equal((await wrong.recover(scoped,wrong.account,wrong.current)).ok,false);
  assert.equal((await wrong.applicationCommandJournal.load(accountId,needId)).state,'PRESENT');
+});
+
+test('WI-23 A: with the scope_v2 flag off, a scoped journal is not sent to a missing server function and stays saved', async()=>{
+ const scoped=record(); scoped.command={...scoped.command,providerCapacity:'PRIVATE',providerCapacityRevision:2,executionScope:'REMOTE'};
+ const h=harness(found()); await h.seed(scoped);
+ const result=await h.recover(scoped,h.account,h.current);
+ assert.equal(result.ok,false);
+ assert.equal(h.calls.filter(call=>/^rpc_/.test(call.name)).length,0);
+ assert.equal((await h.applicationCommandJournal.load(accountId,needId)).state,'PRESENT');
 });

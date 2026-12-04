@@ -13,7 +13,9 @@ import { noviZahtevId } from '../../../../lib/idempotencija';
 import { sesijaSada, useSesija } from '../../../../store/sesija';
 import { useIzvor } from '../../../../store/uloga';
 import { ApplicationComposerPresentation, ComposerUnavailable, type ApplicationDraft } from '../../../../ui/v2/ApplicationComposerPresentation';
-import { ApplicationServiceOffer } from '../../../../ui/workerProfile/ApplicationServiceOffer';
+import { ApplicationReceiptServiceOffer } from '../../../../ui/workerProfile/ApplicationServiceOffer';
+import { applicationServiceOfferV2Built } from '../../../../data/applicationServiceOfferGate';
+import { stageRoleHandoffText } from '../../../../data/aiRoleHandoff.mjs';
 
 /** The phone could not keep the request: a fresh read of the task cannot fix that, so no refresh is offered beside it. */
 const NOT_SAVED_ON_DEVICE = 'Prijava nije sačuvana na telefonu. Oslobodite prostor na telefonu i pokušajte ponovo.';
@@ -186,7 +188,8 @@ export default function Prijava() {
       const providerCapacity = data.capacity?.capacity === 'UNKNOWN' ? (draft.capacityDeclarationRevision === 0 && draft.capacityCategoryId === data.capacity.categoryId && draft.capacityNeedRevision === data.need.revizija ? draft.providerCapacity : undefined) : data.capacity?.capacity;
       if (!data.capacity || (providerCapacity !== 'PRIVATE' && providerCapacity !== 'BUSINESS')) { setValidation('Izaberite u kom svojstvu pružate ovu uslugu.'); return; }
       const scopes=data.capacity.executionScopes;
-      const mixed=data.need.detalji?.geografija?.acceptsRemote===true || scopes!==undefined;
+      // WI-23 A / O-15: no mixed ON_SITE/REMOTE application is sent until the server scope_v2 contract exists.
+      const mixed=applicationServiceOfferV2Built() && (data.need.detalji?.geografija?.acceptsRemote===true || scopes!==undefined);
       const executionScope=draft.executionNeedRevision===data.need.revizija?draft.executionScope:undefined;
       if(mixed&&(!executionScope||!scopes?.includes(executionScope))){setValidation('Proverite način izvršenja zadatka.');return;}
       const command: PodnesiPrijavuKomanda = Object.freeze({ clientRequestId: noviZahtevId('prijava'), potrebaId: data.need.id, potrebaRevizija: data.need.revizija,
@@ -290,7 +293,7 @@ export default function Prijava() {
   const currentOpp = pending?.opportunity ?? data.opportunity;
   return <ApplicationComposerPresentation applicationPriceBasis={pending?.applicationPriceBasis} need={currentNeed} opportunity={currentOpp}
     askProviderCapacity={data.capacity?.capacity === 'UNKNOWN'}
-    executionScopes={data.capacity?.executionScopes ?? (currentNeed.detalji?.geografija?.acceptsRemote===true?[]:undefined)}
+    executionScopes={!applicationServiceOfferV2Built() ? undefined : data.capacity?.executionScopes ?? (currentNeed.detalji?.geografija?.acceptsRemote===true?[]:undefined)}
     draft={session.draft} change={draft => { if (current() && !editor.busy && !session.pending && !session.resetting && !session.journaling && !session.journalRecovery && !session.reading) {
       const previous = session.draft;
       const explicitChoice = data.capacity?.capacity === 'UNKNOWN' && data.capacity.revision === 0 && (draft.providerCapacity === 'PRIVATE' || draft.providerCapacity === 'BUSINESS') && (draft.providerCapacity !== previous?.providerCapacity || previous?.capacityDeclarationRevision === 0);
@@ -320,11 +323,14 @@ export default function Prijava() {
       : data.opportunity.primaNovePrijave !== true ? { reason: 'Zadatak više ne prima prijave.', actionLabel: 'Pogledajte druge zadatke',
         onAction: () => { if (current() && !session.navigated) { session.navigated = true; router.replace('/zadaci'); } } } : null}
     // Owner, 30.11.2026: optional one-time offer ONLY on the fresh receipt.
-    afterConfirmation={data.receipt && pending?.result?.ok && user?.id && session.offerReceiptId === data.receipt.prijavaId && session.offerReceiptVersion === data.receipt.verzija ? <ApplicationServiceOffer
+    afterConfirmation={data.receipt && pending?.result?.ok && user?.id && session.offerReceiptId === data.receipt.prijavaId && session.offerReceiptVersion === data.receipt.verzija ? <ApplicationReceiptServiceOffer
       key={`${user.id}:${accountRevision}:${data.receipt.prijavaId}:${data.receipt.verzija}`} receiptOnly
       input={{accountId:user.id,accountRevision,applicationId:data.receipt.prijavaId,applicationVersion:data.receipt.verzija,needId:currentNeed.id,profileId:data.profile.id}}
       onDismiss={() => { if (current()) { session.offerReceiptId = null; render(v => v + 1); } }}
-      openProfile={() => { if (current()) router.push('/profil/razgovor'); }} /> : undefined}
+      openProfile={() => { if (current()) router.push('/profil/razgovor'); }}
+      service={currentNeed.detalji?.kategorija?.trim() || currentNeed.naslov}
+      openConversation={suggestion => { if (!current()) return; const handoffToken = stageRoleHandoffText('WORKER', suggestion);
+        router.push(handoffToken ? { pathname: '/profil/razgovor', params: { handoffToken } } : '/profil/razgovor'); }} /> : undefined}
     submit={submit} back={back} refresh={refresh} reset={reset} pendingHelp={pendingHelp}
     openApplications={() => { if (!current() || !data.receipt || session.navigated) return; session.navigated = true;
       router.replace({ pathname: '/moje-prijave', params: { prijavaId: data.receipt.prijavaId, nova: '1' } }); }} />;

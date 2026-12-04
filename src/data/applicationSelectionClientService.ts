@@ -5,6 +5,7 @@ import { calendarInstant } from '../lib/calendarTime';
 import { failure, positiveInteger, readOwnedResult, record, sameId, uuid, type ReceiptAccount } from './serverReceipt';
 import { supabaseKlijent } from './supabaseClient';
 import { sesijaSada } from '../store/sesija';
+import { APPLICATION_SCOPE_V2_UNAVAILABLE, APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE, applicationServiceOfferV2Built } from './applicationServiceOfferGate';
 
 export const applicationSelectionErrors: Readonly<Record<string, string>> = {
   APPLICATION_PROVIDER_DECLARATION_REQUIRED: 'Izjasnite se u kom svojstvu pružate uslugu.',
@@ -261,6 +262,9 @@ function decodeSubmitResult(raw: unknown, k: PodnesiPrijavuKomanda): DecodedSubm
 export function readApplicationSubmitResult(k: PodnesiPrijavuKomanda, account: ReceiptAccount): Promise<Ishod<ApplicationSubmitReadback>> {
   const args = submitArguments(k);
   if (!args) return Promise.resolve(invalid());
+  // WI-23 A: the scope_v2 readers are not on the server; never call them while the build flag is off.
+  if (k.executionScope !== undefined && !applicationServiceOfferV2Built())
+    return Promise.resolve(failure(APPLICATION_SCOPE_V2_UNAVAILABLE, APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE));
   return readOwnedResult({ account, errors: applicationSelectionErrors,
     fallback: 'APPLICATION_SUBMIT_RESULT_UNAVAILABLE', invalid: 'APPLICATION_SUBMIT_RESULT_INVALID',
     request: () => supabaseKlijent().rpc(k.executionScope !== undefined ? 'rpc_read_response_submit_result_with_scope_v2' : k.providerCapacity === undefined ? 'rpc_read_response_submit_result' : 'rpc_read_response_submit_result_with_capacity_v1', args),
@@ -354,6 +358,9 @@ export const applicationSelectionClientService: Pick<Izvor, 'podnesiPrijavu' | '
       applicationRefusal: true, hardBlockers: [] } as ApplicationSubmitRefusal;
     const args = submitArguments(k);
     if (!args) return invalid();
+    // WI-23 A: nothing is sent to a submit signature the server does not have (an unknown outcome would follow).
+    if (k.executionScope !== undefined && !applicationServiceOfferV2Built())
+      return failure(APPLICATION_SCOPE_V2_UNAVAILABLE, APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE);
     type Envelope =
       | { kind: 'SUCCESS'; result: DecodedSubmitResult }
       | { kind: 'REFUSAL'; refusal: ApplicationSubmitRefusal };
