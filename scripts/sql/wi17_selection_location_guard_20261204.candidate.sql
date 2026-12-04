@@ -1,5 +1,8 @@
--- WI-17 continuation / G-LOC-01: SOURCE ONLY. Do not run on DEV while the published
--- STATIONARY Need with incomplete exact location remains unresolved.
+-- WI-17 continuation / G-LOC-01. APPLIED TO DEV leqcwgzvjsxugfgzdmth on 2026-12-04 as migration
+-- 20261204144101 wi17_selection_location_guard_20261204 (pre md5 633440d2..., post md5 98443583...; ledger 411 -> 412).
+-- Old incomplete DEV tasks (3 STATIONARY, 3 existing CONFIRMED agreements): the trigger is AFTER INSERT only, so existing
+-- executions are untouched; a NEW physical Dogovor on such a task is refused with LOCATION_INCOMPLETE. Owner decision:
+-- DEV tasks/users are deleted before PROD, so no data repair is made. Preimage: wi17_selection_dev_preimage_20261204.sql.
 -- The existing AFTER INSERT trigger is the sole automatic location-grant path.
 -- A failed INSERT into agreement_execution rolls back rpc_select_response atomically.
 BEGIN;
