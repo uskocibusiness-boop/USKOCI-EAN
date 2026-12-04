@@ -18,6 +18,13 @@ function insideCache(uri: string): boolean {
   return !(uri.includes('/../') || uri.includes('/./') || uri.endsWith('/..') || uri.endsWith('/.') || /%2e|%2f|%5c/i.test(uri) || uri.includes('\\'));
 }
 const voiceDirectory = () => new Directory(Paths.cache, VOICE_CACHE_DIRECTORY);
+/** F-356: read/remove accept only a plain leaf directly inside uskoci-voice, the only place the recorder's
+ * finalized output and writeTemp put voice files; never another cache folder of the app or the SDK. */
+function ownedVoiceFile(uri: string): boolean {
+  if (!insideCache(uri)) return false;
+  const directory = voiceDirectory().uri, prefix = directory.endsWith('/') ? directory : `${directory}/`;
+  return uri.startsWith(prefix) && LEAF.test(uri.slice(prefix.length));
+}
 
 // Expo 57.0.5 writes recorder output here before finalization into uskoci-voice.
 // Native source: Android AudioRecorder.createRecordingFilePath; iOS AudioUtils.createRecordingUrl.
@@ -116,7 +123,7 @@ export function prepareVoiceFileErasure(): VoiceFileErasure {
 export const nativeVoiceFiles: VoiceFilePort = {
   async read(uri) {
     return withVoiceFileAccess(captureVoiceFileOwner(), async () => {
-      if (!insideCache(uri)) throw new Error('VOICE_FILE_PATH');
+      if (!ownedVoiceFile(uri)) throw new Error('VOICE_FILE_PATH');
       const file = new File(uri);
       if (!file.exists) throw new Error('VOICE_FILE_MISSING');
       const size = file.size;
@@ -151,7 +158,7 @@ export const nativeVoiceFiles: VoiceFilePort = {
     });
   },
   async remove(uri) {
-    if (!insideCache(uri)) throw new Error('VOICE_FILE_PATH');
+    if (!ownedVoiceFile(uri)) throw new Error('VOICE_FILE_PATH');
     const file = new File(uri);
     if (file.exists) file.delete();
   },

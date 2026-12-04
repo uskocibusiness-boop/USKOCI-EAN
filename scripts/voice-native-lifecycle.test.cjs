@@ -333,3 +333,21 @@ test('F-352: a transient native release failure holds the fence, then a retry re
   } finally { h.state.releaseError = false; await h.close(); }
 });
 
+test('F-356: voice read and remove touch only plain files inside the voice directory', async () => {
+  const h = harness();
+  try {
+    const own = await h.write('own.m4a');
+    assert.match(own, /^file:\/\/\/cache\/uskoci-voice\/own\.m4a$/);
+    const foreign = ['file:///cache/photos/image.jpg', 'file:///cache/ImagePicker/p1.jpg', 'file:///cache/Audio/recording-00000000-0000-4000-8000-000000000001.m4a',
+      'file:///cache/uskoci-voice/nested/x.m4a', 'file:///cache/uskoci-voice-other/x.m4a', 'file:///cache/uskoci-voice/../photos/image.jpg', 'file:///cache/uskoci-voice/'];
+    for (const uri of foreign) {
+      h.data.set(uri, new Uint8Array([7]));
+      await assert.rejects(() => h.files.nativeVoiceFiles.remove(uri), /VOICE_FILE_PATH/, uri);
+      await assert.rejects(() => h.files.nativeVoiceFiles.read(uri), /VOICE_FILE_PATH/, uri);
+      assert.equal(h.data.has(uri), true, 'never deleted: ' + uri);
+    }
+    assert.deepEqual([...new Uint8Array(await h.files.nativeVoiceFiles.read(own))], [1, 2, 3]);
+    await h.files.nativeVoiceFiles.remove(own); assert.equal(h.data.has(own), false);
+  } finally { await h.close(); }
+});
+
