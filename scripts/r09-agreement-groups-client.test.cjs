@@ -19,7 +19,7 @@ function serviceHarness(options={}){
  const session={user:{id:account},accountRevision:1},calls=[],signals=[],timers=[];
  const data=options.data??envelope();
  const h=createHarness({
-  'src/store/sesija.ts':{sesijaSada:()=>session},
+  'src/store/sesija.ts':{sesijaSada:()=>session,onAccountChange:()=>()=>{}},
   'src/data/supabaseClient.ts':{supabaseKlijent:()=>({auth:{getUser:options.auth??(async()=>({data:{user:session.user},error:null}))},rpc:(name,args)=>{
    calls.push({name,args});return{abortSignal:signal=>{signals.push(signal);return options.reply?options.reply(name,args):Promise.resolve({data,error:null});}};
   }})},

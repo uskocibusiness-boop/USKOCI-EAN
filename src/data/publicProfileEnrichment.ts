@@ -1,4 +1,5 @@
 import type { JavniProfilProjekcija } from '../contracts/projections';
+import { onAccountChange } from '../store/sesija';
 
 export const PUBLIC_PROFILE_CONCURRENCY = 4;
 export const PUBLIC_PROFILE_BUDGET_MS = 4000;
@@ -32,7 +33,7 @@ export async function enrichPublicProfiles(
   };
   const timeout = setTimeout(stop, PUBLIC_PROFILE_BUDGET_MS);
   // A stalled transport must also retire after an A -> B -> A account change.
-  const accountWatch = setInterval(() => { if (!isCurrent()) stop(); }, 100);
+  const unwatch = onAccountChange(() => { if (!isCurrent()) stop(); });
   signal?.addEventListener('abort', stop, { once: true });
   const worker = async () => {
     while (active() && next < ids.length) {
@@ -55,7 +56,7 @@ export async function enrichPublicProfiles(
   } finally {
     stop();
     clearTimeout(timeout);
-    clearInterval(accountWatch);
+    unwatch();
     signal?.removeEventListener('abort', stop);
   }
 }
