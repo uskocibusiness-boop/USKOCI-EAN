@@ -79,6 +79,7 @@ const CLEAN = [
   'src/ui/safety/SafetyScreen.tsx',
   'src/ui/notifications/InboxPresentation.tsx',
   'src/ui/v2/IntakePresentation.tsx',
+  'src/ui/v2/discovery/DiscoveryV1Route.tsx', 'src/ui/v2/discovery/DiscoveryV1Screen.tsx',
 ];
 
 test('WI-40 compiler: target files compile with no bailout', () => {
