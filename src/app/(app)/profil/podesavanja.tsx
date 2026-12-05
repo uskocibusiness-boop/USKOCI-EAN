@@ -11,6 +11,9 @@ const STATE_ROWS: readonly HubStateKey[] = ['support', 'legal'];
 type Visit = { accountId: string; revision: number; busy: boolean };
 
 /** Separate settings destination, with the same account/focus/single-flight protection as the profile. */
+/** The visit's busy flag lives on its scope object, shared with handlers; set outside render (WI-40). */
+function markVisitBusy(visit: Visit) { visit.busy = true; }
+
 export default function Podesavanja() {
   const { user, accountRevision } = useSesija();
   const accountId = user?.id;
@@ -27,7 +30,7 @@ export default function Podesavanja() {
     && sesijaSada().accountRevision === scope.revision;
   const begin = () => {
     if (!visit || visit.busy || !owns(visit)) return null;
-    visit.busy = true; setBusy(true); return visit;
+    markVisitBusy(visit); setBusy(true); return visit;
   };
   const navigate = (action: () => void) => { if (begin()) action(); };
   return <AccountSettings busy={busy} words={words}

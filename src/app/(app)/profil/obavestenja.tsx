@@ -19,6 +19,9 @@ type ActionScope = { accountId: string; revision: number; leaving: boolean };
  * The bar says "Podešavanja": the screen is opened from Profil and from the gear of Obaveštenja, and the name it had ("Podešavanja
  * obaveštenja") wrapped to two lines on the owner's phone. Nothing here owns the data: this route owns only the leaving.
  */
+/** The visit dispatches its exit once: the flag lives on its scope object, set outside render (WI-40). */
+function markLeaving(scope: ActionScope) { scope.leaving = true; }
+
 export default function PushSettings() {
  const { user, accountRevision } = useSesija(); const accountId = user?.id;
  // Unsaved changes. Going back used to throw them away without a word.
@@ -47,7 +50,7 @@ export default function PushSettings() {
   // must not retire the only screen that owns its readback/unknown outcome.
   if (!current() || !renderedOwner || latestView.current.writing) return;
   // Native blur may follow another press: this visit dispatches its exit only once.
-  renderedOwner.leaving = true;
+  markLeaving(renderedOwner);
   if (router.canGoBack()) router.back(); else router.replace('/profil');
  }
  /** Asks before unsaved changes are thrown away; the step itself runs its own checks when it is confirmed. */

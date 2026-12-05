@@ -52,6 +52,10 @@ const CLEAN = [
   'src/ui/support/useSupportController.ts', 'src/ui/qa/useTaskQaInline.ts', 'src/ui/qa/TaskQaScreen.tsx', 'src/ui/product/ProductSheet.tsx',
   'src/ui/system/ConfirmSheet.tsx', 'src/ui/objava/PublishedMoment.tsx', 'src/ui/v2/detail/useTaskFit.ts', 'src/hooks/useEntrySplashReady.ts',
   'src/features/ai/intake/useReviewExpiry.ts', 'src/ui/media/ContextPhotos.tsx',
+  // lazy native imports, synced refs, scope-mutation helpers, rendered-owner mirrors
+  'src/hooks/useAgreementIncomingRefresh.ts', 'src/hooks/useConversationInbox.ts', 'src/ui/safety/useSafetyEntry.ts',
+  'src/hooks/useMessagePushIngress.ts', 'src/ui/auth/keyboardReveal.ts', 'src/app/(app)/profil/podesavanja.tsx',
+  'src/app/(app)/profil/obavestenja.tsx', 'src/ui/v2/discovery/useNearbyMap.ts', 'src/ui/groups/GroupConversationScreen.tsx',
 ];
 
 test('WI-40 compiler: target files compile with no bailout', () => {

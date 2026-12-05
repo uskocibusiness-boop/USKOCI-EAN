@@ -1,3 +1,4 @@
+import { useSyncRef } from './useSyncRef';
 import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { useFocusEffect } from 'expo-router';
@@ -21,7 +22,7 @@ export function useMessagePushIngress(onTarget: (target: Target) => void) {
   const [status, setStatus] = useState<{ serial: number; phase: Phase } | null>(null);
   const rendered = useRef({ accountId, accountRevision, sessionEpoch, onTarget });
   const visitIntent = useRef<typeof intent>(null);
-  rendered.current = { accountId, accountRevision, sessionEpoch, onTarget };
+  useSyncRef(rendered, { accountId, accountRevision, sessionEpoch, onTarget });
   const cancel = useCallback(() => {
     if (!intent) return;
     pendingRoute.delivered(intent.coldRoute, intent);

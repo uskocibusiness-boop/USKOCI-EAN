@@ -1,3 +1,4 @@
+import { useSyncRef } from '../../hooks/useSyncRef';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, type RefObject } from 'react';
 import { Keyboard, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useReducedMotion } from '../system/motion';
@@ -64,7 +65,7 @@ export function useFocusReveal(scroll: RefObject<RevealScroll | null>) {
   // The scroll glides unless the person asked the phone for no motion (one source for that: `ui/system/motion`).
   const reduced = useReducedMotion();
   const glide = useRef(!reduced);
-  glide.current = !reduced;
+  useSyncRef(glide, !reduced);
 
   const reveal = useCallback(() => {
     const view = scroll.current, box = focused.current?.current, input = control.current?.current;
