@@ -71,7 +71,7 @@ const CLEAN = [
   'src/ui/location/ResolvedPinMap.tsx',
   // photos: state mirrors of pending/previews/focus, outbox reservation from the rendered snapshot
   'src/ui/media/AuthorizedPhoto.tsx', 'src/ui/media/useTaskPhotoUploads.ts', 'src/hooks/useAgreementPhotos.ts',
-  'src/app/dogovor/[id].tsx', 'src/app/(app)/potrebe/[id]/pregled.tsx',
+  'src/app/dogovor/[id].tsx', 'src/app/(app)/potrebe/[id]/pregled.tsx', 'src/app/(app)/dogovori.tsx',
 ];
 
 test('WI-40 compiler: target files compile with no bailout', () => {
