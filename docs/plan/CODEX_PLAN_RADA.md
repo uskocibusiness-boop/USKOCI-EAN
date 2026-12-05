@@ -7451,7 +7451,7 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 | 24 | WI-36 Fotografije | DELIMIČNO (IZVOR: jedno mrežno čitanje za više istovremenih prikaza iste fotografije u istom kontekstu; preveliko platno odbijeno pre dekodiranja; tekstovi u Vi formi) | F-055 i F-355 provera na telefonu (neuspela foto u četu, prekid procesa tokom izbora); novi APK |
 | 25 | WI-37 Životni ciklus medija | DELIMIČNO (DEV popis: 0 upload-a bez završnog stanja; IZVOR: journal briše prazan ključ, glasovni fajlovi samo iz sopstvenog direktorijuma; R10 kandidat NULL provera u foto pomoćniku) | FA-085 traži AVATAR tombstone (ograničenje tabele pod R10); FA-027 kandidat u sledeći R10 paket; F-272 sweeper tek kad DEV pokaže zaglavljene; ostalo merenje/kvalifikacija/odluke vlasnika |
 | 26 | WI-38 Grupni razgovor na hint | DELIMIČNO (DEV ledger 425: grupna poruka podiže postojeći hint Dogovora; IZVOR: ekran grupe sluša hint, poll 8 s → oporavak 60 s) | F-294/FA-041/FA-037/F-357/F-363–F-367 traže PG lab merenje (1k–300k sintetičkih) pre izmene; ostali F u WI-38 kvalifikacija; telefon |
-| 27–28 | WI-39 … WI-40 | WI-39 DELIMIČNO (Početna IZVOR); WI-40 NIJE POČETO | WI-39 inbox/pager i telefon; WI-40 sve |
+| 27–28 | WI-39 … WI-40 | WI-39 DELIMIČNO (Početna + pager IZVOR); WI-40 NIJE POČETO | WI-39 inbox revalidacija i telefon; WI-40 sve |
 | 29 | WI-50 Bez vibracija | DELIMIČNO (korak 1) | koraci 2–3 posle native build-a |
 | 30–33 | WI-51, 52, 53, 55 | NIJE POČETO | sve (WI-53 čeka vlasnika) |
 | 34 | WI-60 Mrtvi simboli | IZVOR | — |

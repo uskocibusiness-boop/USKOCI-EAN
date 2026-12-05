@@ -53,7 +53,7 @@ async function retirePendingSelection(command: IzborKomanda, accountId: string, 
  * choice; the pager owns the rows, the server's total and the next page. `complete` asks for the whole set (the order by price and the comparison are only right over every application).
  */
 function usePagedCandidates(source: Izvor, taskId: string | undefined, complete: boolean, focusId: string | null) {
-  const readPage = useCallback((request: CandidatesPageRequest) => taskId ? source.prijaveZaPotrebuStrana(taskId, { limit: request.limit, cursor: request.cursor })
+  const readPage = useCallback((request: CandidatesPageRequest, signal?: AbortSignal) => taskId ? source.prijaveZaPotrebuStrana(taskId, { limit: request.limit, cursor: request.cursor }, { signal })
     : Promise.reject(new Error('CANDIDATE_PAGE_NEED_REQUIRED')), [source, taskId]);
   const until = useCallback((items: readonly KandidatProjekcija[]) => !!focusId && items.some(row => row.prijavaId.toLowerCase() === focusId), [focusId]);
   const { state, pager } = useCandidatesPager(readPage, complete || !!focusId, focusId && !complete ? until : undefined);

@@ -43,7 +43,7 @@ const NO_TASKS: readonly PotrebaProjekcija[] = [];
  * the screen is loading, never showing another set's tasks under this one's title.
  */
 function usePagedTasks(source: Izvor, view: MarketplaceView): OwnedTasks {
-  const readPage = useCallback((request: OwnTasksPageRequest) => source.mojePotrebeStrana(request), [source]);
+  const readPage = useCallback((request: OwnTasksPageRequest, signal?: AbortSignal) => source.mojePotrebeStrana(request, { signal }), [source]);
   const scope = ownTasksScope(view);
   const pager = useOwnTasksPager(readPage, scope, ownTasksRefined(view));
   const settled = pager.scope === scope;

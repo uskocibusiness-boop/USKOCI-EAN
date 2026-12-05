@@ -33,7 +33,7 @@ const NO_ROWS: MojaPrijavaProjekcija[] = [];
  * set's applications under this one's title. `destination` is the application a notification named: the rest of the shown set is read until it is met.
  */
 function usePagedApplications(source: Izvor, tab: ApplicationsTab, destination: string | null) {
-  const readPage = useCallback((request: OwnApplicationsPageRequest) => source.mojePrijaveStrana(request), [source]);
+  const readPage = useCallback((request: OwnApplicationsPageRequest, signal?: AbortSignal) => source.mojePrijaveStrana(request, { signal }), [source]);
   const scope = ownApplicationsScope(tab);
   const { state, pager } = useOwnApplicationsPager(readPage, scope, destination);
   const settled = state.scope === scope;

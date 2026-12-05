@@ -7,7 +7,7 @@ import { OWN_APPLICATIONS_PAGE_LIMIT, type OwnApplicationsCursor, type OwnApplic
  * EX-04 S2 (B10 Moje prijave): the one owner of the paged read of my own applications, one set per tab (Sve, Čeka te, Aktivne, Završene). Every rule lives in
  * `pagedListPager`; an application is known by its `prijavaId`, and one that moved to another section between two pages is shown where the walk first met it.
  */
-export type OwnApplicationsPageReader = (request: OwnApplicationsPageRequest) => Promise<OwnApplicationsPage>;
+export type OwnApplicationsPageReader = (request: OwnApplicationsPageRequest, signal?: AbortSignal) => Promise<OwnApplicationsPage>;
 export type OwnApplicationsPagerState = PagedListState<MojaPrijavaProjekcija, OwnApplicationsScope, ApplicationCounts>;
 type Options = Omit<PagedListOptions<MojaPrijavaProjekcija, OwnApplicationsScope, OwnApplicationsCursor, ApplicationCounts>, 'keyOf' | 'limit'> & { limit?: number };
 

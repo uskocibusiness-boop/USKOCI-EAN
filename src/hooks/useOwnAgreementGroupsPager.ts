@@ -20,7 +20,7 @@ export function useOwnAgreementGroupsPager(readPage: (request: OwnAgreementPageR
     return () => clearTimeout(timer);
   }, [scope, requestedScope]); // eslint-disable-line react-hooks/exhaustive-deps
   const create = useCallback((isCurrent: () => boolean) => createPagedListPager<OwnAgreementGroup, string, OwnAgreementCursor, OwnAgreementCounts>({
-    readPage: request => readPage({ view: ownAgreementViewFromScope(request.scope), limit: request.limit, cursor: request.cursor }),
+    readPage: (request, signal) => readPage({ view: ownAgreementViewFromScope(request.scope), limit: request.limit, cursor: request.cursor, signal }),
     isCurrent, keyOf: item => item.key, limit: OWN_AGREEMENT_PAGE_LIMIT, countsByScope: true,
   }), [readPage]);
   const { state, pager } = usePagedList(create, requestedScope, false, 'start');
