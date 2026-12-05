@@ -7429,7 +7429,7 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 | 2 | WI-15 Adresa se ne čuva na telefonu | IZVOR | telefon |
 | 3 | WI-01 Test/CI higijena | DELIMIČNO | ostale tekstualne provere, jedan runner |
 | 4 | WI-02 Snimci tela SQL funkcija | DELIMIČNO | snimak se pravi po paketu; nema centralnog snimka |
-| 5 | WI-03 Matrica build zastavica | DELIMIČNO | stvarne EAS vrednosti (O-07) |
+| 5 | WI-03 Matrica build zastavica | DELIMIČNO (O-07 pročitan 05.12: preview = `eas.json`; production EAS build ne postoji) | tabela odluka za 8 nepostavljenih zastavica; production vrednosti pri prvom production build-u |
 | 6 | WI-10 Jedan autoritet sesije | IZVOR | telefon |
 | 7 | WI-11 Serverski admission sesije | DELIMIČNO (F-307 i provera sesije na DEV-u) | idempotency kao cela komanda za preostale ulaze; matrica EXECUTE po ulozi (deli se sa WI-13); telefon |
 | 8 | WI-12 Zatvaranje naloga i izvoz | DEV + IZVOR (F-358, F-329, F-325, F-332 SQL i Edge `uskoci-data-export-download` v38 na DEV-u; `placeCorrection` Edge v242; F-312 već rešeno; F-345, FA-080 SOURCE) | telefon |
@@ -7453,10 +7453,10 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 | 26 | WI-38 Grupni razgovor na hint | DELIMIČNO (DEV ledger 425: grupna poruka podiže postojeći hint Dogovora; IZVOR: ekran grupe sluša hint, poll 8 s → oporavak 60 s) | F-294/FA-041/FA-037/F-357/F-363–F-367 traže PG lab merenje (1k–300k sintetičkih) pre izmene; ostali F u WI-38 kvalifikacija; telefon |
 | 27 | WI-39 Klijentska čitanja | DELIMIČNO (Početna + pager IZVOR) | inbox revalidacija (serverski signal) i telefon |
 | 28 | WI-40 React Compiler | DELIMIČNO (IZVOR: 646→810 kompajliranih, 161→5 preskočenih funkcija u 753 fajla; svi planirani ekrani čisti osim pet obrazloženih izuzetaka: lokacija i mape, fotografije, Dogovor, Dogovori, pregled zadatka vlasnika, glas, zatvaranje, životni ciklus zadatka, push podešavanja, Početna, pregled pre objave, bezbednost, inbox, razgovor pri objavi, P6 Discovery ruta i ekran; novi deljeni pomoćnici `useDrawFence` i `useCommittedGetter` sa testovima pod pravim kompajlerom; test-ratchet) | namerno van kompajlera: `DiscoveryMap` omotač i četiri ekrana sa deljenim promenljivim objektom sesije (`moje-prijave`, `prilike/[id]/prijava`, `potrebe/[id]/kandidati`, `ApplicationServiceOffer`) — prevođenje bi prepisalo zaštitu komandi (idempotentnost, upis u toku, usaglašavanje), pa ostaju kakvi jesu; Profiler merenje; telefon S23/HONOR |
-| 29 | WI-50 Bez vibracija | DELIMIČNO (koraci 1–3 u izvoru; expo-haptics uklonjen) | native dokaz = phone-preview APK build na radnoj grani; uređaj nije proveren |
-| 30–33 | WI-51, 52, 53, 55 | WI-51 DELIMIČNO (Početna očišćena u IZVORU); WI-52 DELIMIČNO (istinit tekst povlačenja; Vi/Vam/Vas u celom `src/` uz test-ratchet); ostalo NIJE POČETO | WI-51 ulaz u „Za mene“ i telefon; WI-52 ostala stanja; WI-55; WI-53 čeka vlasnika |
+| 29 | WI-50 Bez vibracija | IZVOR + APK 481 (koraci 1–3; build bez expo-haptics) | telefon (S23/HONOR) |
+| 30–33 | WI-51, 52, 53, 55 | WI-51 DELIMIČNO (Početna očišćena u IZVORU); WI-52 DELIMIČNO (istinit tekst povlačenja; Vi/Vam/Vas u celom `src/`; avatar na karticama bez spinera; sopstvena fotografija ostaje u memoriji); WI-53 odluka O-03 = C; WI-55 odluka O-04 = da; WI-53/55 NIJE POČETO u kodu | WI-51 ulaz u „Za mene“; WI-52 jedinstvena stanja učitavanja i „kartice skaču“; WI-53 ikonica C; WI-55 javni profil; telefon |
 | 34 | WI-60 Mrtvi simboli | IZVOR | — |
-| 35–38 | WI-61, 62, 70, 71 | NIJE POČETO | sve (WI-70 pravno čeka vlasnika) |
+| 35–38 | WI-61, 62, 70, 71 | NIJE POČETO (WI-70: vlasnik 05.12 javlja pravno odobrenje dokumenata, hash-evi upisani) | sve; WI-70 objava i aktivacija dokumenata, rokova i mape obrađivača; WI-62 posle O-12 |
 
 **Gde smo stali / sledeće:** ostatak WI-11 → WI-12 → WI-13, zatim WI-16 server, WI-21 i dalje redom. Radna grana `claude/r45b-location-flow-20261204` (draft PR #69, bez merge-a). WI-21 urađen (DEV + IZVOR); WI-22 DEV; WI-23 faza A već urađena (IZVOR), faza B po O-18 posle telefona; sledeće WI-24. Odstupanje od reda do sada: WI-14/16/17 uzeti pre WI-12/13 po Codex nalogu; WI-20/50/60 rađeni ranije kao nezavisni.
 
