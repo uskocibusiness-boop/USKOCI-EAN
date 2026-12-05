@@ -1,4 +1,4 @@
--- STATUS: CANDIDATE (not applied). WI-55 / O-04 (owner, 05.12.2026): a stranger's public profile shows no city.
+-- STATUS: APPLIED on DEV 2026-12-05 (ledger 426->427, migration 20261205231158). Postflight passed. Not PROD. WI-55 / O-04 (owner, 05.12.2026): a stranger's public profile shows no city.
 -- One change to public.rpc_get_public_profile(uuid): the 'city' key stays (old APKs read it as optional) but is always null, so
 -- profiles.city never leaves the server through this read. Nothing else in the body changes; CREATE OR REPLACE keeps the ACL.
 -- Not sealed by R10 (absent from the closure digest lists, checked on DEV 05.12). The batch read already returns no city.
