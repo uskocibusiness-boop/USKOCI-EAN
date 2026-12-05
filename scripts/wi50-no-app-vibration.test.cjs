@@ -1,7 +1,7 @@
 'use strict';
 // WI-50 / O-06: the app never vibrates. Step 1 made the one tick wrapper a no-op; step 2 removed the wrapper, every call
-// and every haptic prop, so no source file can ask for a vibration. The expo-haptics dependency itself goes only after a
-// native build proves the app builds without it (step 3). A Press still runs its callback exactly once.
+// and every haptic prop, so no source file can ask for a vibration. Step 3 removed the expo-haptics dependency, so no
+// native vibration module ships (the phone-preview APK build is its native proof). A Press runs its callback exactly once.
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -20,6 +20,10 @@ test('no source file plays haptics, vibrates or asks for a tick',()=>{
   if(/expo-haptics|Vibration\.vibrate|system\/haptics|\bhaptic(On)?\s*[=:?]|\btickKind\b|\bHapticKind\b/.test(code))hits.push(path.relative(ROOT,p));
  }
  assert.deepEqual(hits,[]);
+ const pkg=JSON.parse(fs.readFileSync(path.join(ROOT,'package.json'),'utf8'));
+ const lock=JSON.parse(fs.readFileSync(path.join(ROOT,'package-lock.json'),'utf8'));
+ assert.equal({...pkg.dependencies,...pkg.devDependencies}['expo-haptics'],undefined,'the app does not depend on expo-haptics');
+ assert.equal(lock.packages['node_modules/expo-haptics'],undefined,'and the lockfile installs no copy of it');
 });
 test('Press hands the callback through untouched and calls it exactly once, for both kinds of surface',async()=>{
  const {React,RTR}=require('./ux-component-harness.cjs');

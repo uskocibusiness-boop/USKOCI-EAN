@@ -156,7 +156,6 @@ function harness(kind = 'task', options = {}) {
   overrides['src/ui/objava/ReviewPresentation.tsx'].reviewStyles = {};
   overrides['@supabase/supabase-js'] = require('@supabase/supabase-js');
   overrides['react-native-gesture-handler'] = { GestureHandlerRootView: host('GestureHandlerRootView'), ScrollView: 'ScrollView' };
-  overrides['expo-haptics'] = { impactAsync: async () => {}, selectionAsync: async () => {}, notificationAsync: async () => {} };
   overrides['expo/fetch'] = { fetch: globalThis.fetch };
   overrides['expo'] = {};
   overrides['expo-image'] = { Image: host('Image') };
