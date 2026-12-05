@@ -7447,7 +7447,7 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 | 20 | WI-32 Red taksonomije | DEV (NULL limit odbijen, zauzeti redovi ne skrivaju spremne; kroz R10 paket) | — |
 | 21 | WI-33 Push isporuka | DELIMIČNO (DEV: merenje isporuke samo po potvrdi; IZVOR: tačan tekst za odbijenu prijavu, zaustavljanje slanja na grešci kredencijala) | Edge `uskoci-push-transport` ostaje v60 do APK-a; F-360 (okidač, R10 schema digest); F-289 kvalifikacija; FA-070 čeka odobrenje |
 | 22 | WI-34 Push saglasnost | DELIMIČNO (DEV: jedno pravilo za push pri emisiji, bez reda = isključeno, isti početak i kraj tihih sati = bez prozora; IZVOR: ekran odbija iste krajeve) | provera pre slanja (`push_suppression`) u sledeći R10 paket; F-144 jedan upis za obe uloge; F-373 delimična auto-registracija; telefon |
-| 23 | WI-35 Glasovne poruke | IZVOR GOTOV (parser prihvata obične FFmpeg/Android AAC-LC rasporede, 4/4 arhivirana snimka; server beleži tačnu fazu odbijanja; nema zaglavljenog „uploading“; privremena greška oslobađanja audija se ponovo pokušava; neuspeli privremeni fajl se briše) | Edge `uskoci-media` deploy (vlasnik/Codex) i DEV readback; novi APK; provera na S23 i HONOR |
+| 23 | WI-35 Glasovne poruke | IZVOR + DEV Edge `uskoci-media` v40 (parser prihvata obične FFmpeg/Android AAC-LC rasporede, 4/4 arhivirana snimka; server beleži tačnu fazu odbijanja; nema zaglavljenog „uploading“; privremena greška oslobađanja audija se ponovo pokušava; neuspeli privremeni fajl se briše) | novi APK; funkcionalna provera glasovnih poruka na S23 i HONOR |
 | 24 | WI-36 Fotografije | DELIMIČNO (IZVOR: jedno mrežno čitanje za više istovremenih prikaza iste fotografije u istom kontekstu; preveliko platno odbijeno pre dekodiranja; tekstovi u Vi formi) | F-055 i F-355 provera na telefonu (neuspela foto u četu, prekid procesa tokom izbora); novi APK |
 | 25 | WI-37 Životni ciklus medija | DELIMIČNO (DEV popis: 0 upload-a bez završnog stanja; IZVOR: journal briše prazan ključ, glasovni fajlovi samo iz sopstvenog direktorijuma; R10 kandidat NULL provera u foto pomoćniku) | FA-085 traži AVATAR tombstone (ograničenje tabele pod R10); FA-027 kandidat u sledeći R10 paket; F-272 sweeper tek kad DEV pokaže zaglavljene; ostalo merenje/kvalifikacija/odluke vlasnika |
 | 26 | WI-38 Grupni razgovor na hint | DELIMIČNO (DEV ledger 425: grupna poruka podiže postojeći hint Dogovora; IZVOR: ekran grupe sluša hint, poll 8 s → oporavak 60 s) | F-294/FA-041/FA-037/F-357/F-363–F-367 traže PG lab merenje (1k–300k sintetičkih) pre izmene; ostali F u WI-38 kvalifikacija; telefon |
@@ -7743,3 +7743,10 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 ### 2026-12-05 — WI-52 podešavanja obaveštenja (IZVOR)
 
 - Usklađeno obraćanje Vi/Vam, ulaz iz inboxa i kratka poruka oporavka u podešavanjima obaveštenja; poslovna pravila push-a nisu menjana. Ciljani test je reprodukovao stari tekst, potom prošao; povezani UX/notification testovi 86/86 i TypeScript PASS. DEV, CI i Android nisu provereni za ovu source izmenu; WI-52 ostaje DELIMIČNO.
+
+### 2026-12-05 — WI-35 Edge `uskoci-media` v40 na DEV-u (deploy ChatGPT, readback Claude)
+
+- **Deploy (ChatGPT, nije ponavljan):** v39 → v40 iz commit-a `371a27c12`, paket sha256 `baebc857…` → `af70071e1ca5fb7cfae90b98c4cf2fba605b66b2c1483629ed97c6bf968dc444`, `verify_jwt=true`, `import_map=false`.
+- **Readback (Claude):** ACTIVE v40, ezbr `af70071e…`; 5/5 fajlova (`index.ts`, `_shared/voiceM4a.mjs`, `mediaImageSanitizer.mjs`, `mediaUploadAdmission.mjs`, `supabaseKeys.mjs`) bajtno isti kao `371a27c12`. Ostale Edge verzije nepromenjene: ai-interview v242, worker-interview v185, publication-evaluate v43, data-export-download v38, push-transport v60 (namerno do APK uslova).
+- **Ostaje:** stvarna kvalifikacija glasovnih poruka (snimanje, slanje, prijem, reprodukcija) na S23 i HONOR uz novi APK. Rollback: ponovni deploy v39 izvora (`2841a3298`) ako telefon pokaže regresiju.
+
