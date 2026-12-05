@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { qaRecoveryClientService, type QaContext } from '../../data/qaRecoveryClientService';
 import { preselectionQaClientService as qa } from '../../data/preselectionQaClientService';
 import type { OwnerPreselectionQuestion, PublicPreselectionQa } from '../../contracts/preselectionQa';
@@ -40,12 +40,12 @@ export function useTaskQaInline(needId: string | null, revision: number | null =
   const { user, accountRevision } = useSesija();
   const accountId = user?.id;
   // The resource knows that a read failed, not why. The words of the failure the section says are kept beside it.
-  const failure = useRef(UNAVAILABLE);
+  const [failure, setFailure] = useState(UNAVAILABLE);
   const load = useCallback(async (signal: AbortSignal): Promise<QaRead> => {
     if (!needId || !accountId) return { kind: 'NONE' };
-    failure.current = UNAVAILABLE;
+    setFailure(UNAVAILABLE);
     const fail = (result: { kod: string; poruka: string }) => {
-      if (!signal.aborted) failure.current = wording(result);
+      if (!signal.aborted) setFailure(wording(result));
       return new Error('QA_READ_FAILED');
     };
     const account = { accountId, accountRevision };
@@ -57,18 +57,17 @@ export function useTaskQaInline(needId: string | null, revision: number | null =
     if (!feed.ok) throw fail(feed);
     return { kind: 'READ', needId, accountId, context: context.podatak, rows: feed.podatak };
     // `revision` is not read inside: a new version of the task is a new read, and the resource is rebuilt with the callback.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [needId, revision, accountId, accountRevision]);
   const resource = useFocusedResource(load);
   const { data, loading, error } = resource;
   const state = useMemo<TaskQaInlineState>(() => {
     if (!needId || !accountId) return { phase: 'idle' };
-    if (error) return { phase: 'error', message: failure.current };
+    if (error) return { phase: 'error', message: failure };
     if (!data) return { phase: 'loading' };
     // Never another task's or another account's thread, whatever a late read left in the resource.
     if (data.kind !== 'READ' || data.needId !== needId || data.accountId !== accountId) return { phase: loading ? 'loading' : 'idle' };
     return { phase: 'ready', ...buildQaInline(data.context, data.rows) };
-  }, [needId, accountId, data, loading, error]);
+  }, [needId, accountId, data, loading, error, failure]);
   const { refresh } = resource;
   const retry = useCallback(() => { void refresh(); }, [refresh]);
   return { state, retry };

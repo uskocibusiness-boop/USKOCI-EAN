@@ -47,6 +47,11 @@ const CLEAN = [
   'src/hooks/useWorkerAvailability.ts', 'src/hooks/useWorkerExecutionModes.ts', 'src/ui/notifications/NotificationAudioPreferences.tsx',
   'src/ui/notifications/PushRuntime.tsx', 'src/ui/v2/MarketplacePresentation.tsx', 'src/ui/v2/discovery/SearchBackdrop.tsx',
   'src/ui/home/HowItWorks.tsx', 'src/ui/auth/AuthFormStep.tsx', 'src/ui/media/TaskPhotoLine.tsx', 'src/ui/v2/offer/RecordParts.tsx',
+  // suppressed effect deps made complete (effect event / synced ref), sheets and render-prop slots
+  'src/hooks/useFocusedResource.ts', 'src/app/oporavak.tsx', 'src/ui/auth/AccountClosingState.tsx', 'src/ui/reviews/useGivenRatings.ts',
+  'src/ui/support/useSupportController.ts', 'src/ui/qa/useTaskQaInline.ts', 'src/ui/qa/TaskQaScreen.tsx', 'src/ui/product/ProductSheet.tsx',
+  'src/ui/system/ConfirmSheet.tsx', 'src/ui/objava/PublishedMoment.tsx', 'src/ui/v2/detail/useTaskFit.ts', 'src/hooks/useEntrySplashReady.ts',
+  'src/features/ai/intake/useReviewExpiry.ts', 'src/ui/media/ContextPhotos.tsx',
 ];
 
 test('WI-40 compiler: target files compile with no bailout', () => {

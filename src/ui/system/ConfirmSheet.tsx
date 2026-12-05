@@ -6,6 +6,7 @@ import { ProductSheet, SHEET_TOUCH } from '../product/ProductSheet';
 import { useReducedMotion } from './motion';
 import { brandAction, sheetLift, sys } from './tokens';
 import { useSyncRef } from '../../hooks/useSyncRef';
+import { attemptNow } from '../../lib/settle';
 
 /**
  * How long a confirmed command holds the sheet before Back and a tap outside work again. A command and its re-read can
@@ -87,8 +88,9 @@ function useConfirmFlow({ onConfirm, onCancel, onClosed }: Pick<ConfirmRequest, 
   const confirm = (dismiss: () => void) => {
     if (decided.current) return;
     decided.current = true;
-    let result: unknown;
-    try { result = onConfirm?.(); } catch (error) { dismiss(); throw error; }
+    const run = attemptNow((): unknown => onConfirm?.());
+    if (run.threw) { dismiss(); throw run.error; }
+    const result = run.value;
     if (result && typeof (result as PromiseLike<unknown>).then === 'function') {
       setBusy(true);
       // Busy until the question is gone: the button does not flash back to pressable while it leaves.

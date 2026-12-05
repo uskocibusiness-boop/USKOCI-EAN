@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Press } from '../Press';
@@ -34,23 +34,14 @@ export const accountClosingCopy = {
 
 type Found = { key: string; execution: ClosureExecutionState | null };
 
-/**
- * After sign-in, and after every restore, the root asks once whether this account is closing (data/accountClosingStanding).
- * Only a confirmed ACCOUNT_CLOSING answer shows the closing state; an open account, an offline read or any other failure shows
- * nothing and blocks nothing, so an ordinary sign-in never waits for this read.
- *
- * The data modules are required when the read runs, not when the root layout loads: they pull the Supabase client, which the
- * root's own test harnesses keep out on purpose, and a failure to load them is "nothing known", like any failed read.
- */
-export function useAccountClosing(scope: AccountClosingScope) {
-  const key = scope ? `${scope.accountId}:${scope.accountRevision}` : null;
-  const [found, setFound] = useState<Found | null>(null);
-  const [working, setWorking] = useState<'check' | 'signOut' | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  // One object per account incarnation: a read or a sign-out that outlives it changes nothing.
-  const visit = useRef<{ scope: NonNullable<AccountClosingScope>; key: string } | null>(null);
 
-  const read = useCallback(async (manual: boolean) => {
+type ClosingVisit = { current: { scope: NonNullable<AccountClosingScope>; key: string } | null };
+/**
+ * The closing read and the sign-out, outside the hook so React Compiler can compile the hook (WI-40): their
+ * try/catch/finally and `throw` stay plain JavaScript. Moved verbatim; the hook passes its ref and setters.
+ */
+async function readClosingStanding(manual: boolean, visit: ClosingVisit, setFound: (value: Found | null) => void,
+  setWorking: (value: 'check' | 'signOut' | null) => void, setMessage: (value: string | null) => void) {
     const owner = visit.current;
     if (!owner) return;
     if (manual) { setWorking('check'); setMessage(null); }
@@ -97,22 +88,9 @@ export function useAccountClosing(scope: AccountClosingScope) {
       }
     }
     else if (manual) setMessage(accountClosingCopy.checkFailed);
-  }, []);
-
-  useEffect(() => {
-    setFound(null); setWorking(null); setMessage(null);
-    if (!scope || !key) { visit.current = null; return; }
-    const owner = { scope: { accountId: scope.accountId, accountRevision: scope.accountRevision }, key };
-    visit.current = owner;
-    void read(false);
-    return () => { if (visit.current === owner) visit.current = null; };
-    // The account incarnation is the scope: a token refresh is not a new account and asks nothing again.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, read]);
-
-  const check = useCallback(() => { if (!working) void read(true); }, [read, working]);
-
-  const signOut = useCallback(async () => {
+}
+async function signOutClosing(visit: ClosingVisit, working: 'check' | 'signOut' | null,
+  setWorking: (value: 'check' | 'signOut' | null) => void, setMessage: (value: string | null) => void) {
     const owner = visit.current;
     if (!owner || working) return;
     setWorking('signOut'); setMessage(null);
@@ -124,7 +102,42 @@ export function useAccountClosing(scope: AccountClosingScope) {
     } finally {
       if (visit.current === owner) setWorking(null);
     }
-  }, [working]);
+}
+
+/**
+ * After sign-in, and after every restore, the root asks once whether this account is closing (data/accountClosingStanding).
+ * Only a confirmed ACCOUNT_CLOSING answer shows the closing state; an open account, an offline read or any other failure shows
+ * nothing and blocks nothing, so an ordinary sign-in never waits for this read.
+ *
+ * The data modules are required when the read runs, not when the root layout loads: they pull the Supabase client, which the
+ * root's own test harnesses keep out on purpose, and a failure to load them is "nothing known", like any failed read.
+ */
+export function useAccountClosing(scope: AccountClosingScope) {
+  const key = scope ? `${scope.accountId}:${scope.accountRevision}` : null;
+  const [found, setFound] = useState<Found | null>(null);
+  const [working, setWorking] = useState<'check' | 'signOut' | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  // One object per account incarnation: a read or a sign-out that outlives it changes nothing.
+  const visit = useRef<{ scope: NonNullable<AccountClosingScope>; key: string } | null>(null);
+
+  const read = useCallback((manual: boolean) => readClosingStanding(manual, visit, setFound, setWorking, setMessage), []);
+
+  // The scope is sampled when the account incarnation (`key`) changes, never on its own: a token refresh is not a new
+  // account and asks nothing again. Read through an effect event so the effect's dependencies are complete (WI-40).
+  const sampledScope = useEffectEvent(() => scope);
+  useEffect(() => {
+    const scope = sampledScope();
+    setFound(null); setWorking(null); setMessage(null);
+    if (!scope || !key) { visit.current = null; return; }
+    const owner = { scope: { accountId: scope.accountId, accountRevision: scope.accountRevision }, key };
+    visit.current = owner;
+    void read(false);
+    return () => { if (visit.current === owner) visit.current = null; };
+  }, [key, read]);
+
+  const check = useCallback(() => { if (!working) void read(true); }, [read, working]);
+
+  const signOut = useCallback(() => signOutClosing(visit, working, setWorking, setMessage), [working]);
 
   const state = found && found.key === key ? found : null;
   return { closing: !!state, execution: state?.execution ?? null, working, message, check, signOut: () => { void signOut(); } };

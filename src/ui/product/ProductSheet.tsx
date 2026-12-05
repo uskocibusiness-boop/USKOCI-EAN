@@ -8,6 +8,7 @@ import { T } from '../Text';
 import { Glyph } from '../system/Glyph';
 import { brandAction, sheetLift, sys } from '../system/tokens';
 import { useSystemReducedMotion } from '../../hooks/useSystemReducedMotion';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 export const SHEET_TOUCH = Math.max(48, sys.touch.min);
 /** How far a bottom menu travels as it rises into place. */
@@ -45,6 +46,9 @@ export type ProductSheetProps = {
   placement?: 'center' | 'bottom';
 };
 
+/** Calls a render prop as its own component, so the sheet's render never invokes a function that reads refs (WI-40). */
+function Slot({ render, dismiss }: { render: (dismiss: () => void) => ReactNode; dismiss: () => void }) { return <>{render(dismiss)}</>; }
+
 /** Centred application dialog. The API name remains compatible with existing callers.
  * Native Modal owns focus and Back; the map retains its separate Gorhom panels.
  * Header/footer participate in layout, so no estimated overlay can cover the content.
@@ -61,7 +65,7 @@ export function ProductSheet({ title, label, closeLabel = 'Zatvorite', backdropH
   const [asking, setAsking] = useState(false);
   const contentScroll = useRef<ScrollView>(null);
   const state = useRef({ dirty, dismissible, asking, onClose });
-  state.current = { dirty, dismissible, asking, onClose };
+  useSyncRef(state, { dirty, dismissible, asking, onClose });
   const scale = useSharedValue(reduced ? 1 : sys.motion.dialog.from);
   const rise = useSharedValue(reduced || !bottom ? 0 : RISE);
   const animated = useAnimatedStyle(() => bottom ? { transform: [{ translateY: rise.value }] } : { transform: [{ scale: scale.value }] });
@@ -99,7 +103,7 @@ export function ProductSheet({ title, label, closeLabel = 'Zatvorite', backdropH
     <Press accessibilityRole="button" accessibilityLabel="Nastavite uređivanje" testID="product-sheet-keep" haptic="select"
       onPress={() => setAsking(false)} style={s.command}>
       <T variant="action" style={s.quiet}>Nastavite uređivanje</T></Press>
-  </View> : footer ? footer(dismiss) : null;
+  </View> : footer ? <Slot render={footer} dismiss={dismiss} /> : null;
   return <Modal visible transparent animationType={reduced ? 'none' : 'fade'} statusBarTranslucent onRequestClose={requestClose}
     onShow={resetContent}>
     <GestureHandlerRootView style={s.root}>
@@ -122,7 +126,7 @@ export function ProductSheet({ title, label, closeLabel = 'Zatvorite', backdropH
           <ScrollView ref={contentScroll} testID="product-sheet-content" style={s.body} contentContainerStyle={s.content}
             keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" persistentScrollbar>
             <View style={s.stack} accessibilityElementsHidden={asking} importantForAccessibility={asking ? 'no-hide-descendants' : 'auto'}
-              pointerEvents={asking ? 'none' : 'auto'}>{children(dismiss)}</View>
+              pointerEvents={asking ? 'none' : 'auto'}><Slot render={children} dismiss={dismiss} /></View>
           </ScrollView>
           {pinned ? <ScrollView testID="product-sheet-actions-scroll" style={s.actionsScroll} keyboardShouldPersistTaps="handled"
             contentContainerStyle={s.footer} bounces={false}>

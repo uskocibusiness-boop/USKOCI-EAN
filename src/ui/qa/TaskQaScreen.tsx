@@ -1,3 +1,5 @@
+import { useSyncRef } from '../../hooks/useSyncRef';
+import { attempt, settle } from '../../lib/settle';
 import {useCallback,useRef,useState} from 'react';
 import {AppState} from 'react-native';
 import {useFocusEffect} from 'expo-router';
@@ -120,10 +122,14 @@ export function TaskQaScreen({needId,onBack,onWorkerProfile,initialQuestionId}:{
   async function run(work:(token:object)=>Promise<void>,token=visit) {
     if(!live(token)||lock.current)return;
     lock.current=true;setBusy(true);say('');
-    try{await work(token!);}catch{if(live(token))say('Stanje radnje nije potvrđeno. Proveri ponovo pre slanja.');}
-    finally{if(live(token)){lock.current=false;setBusy(false);}}
+    await settle(async()=>{if((await attempt(()=>work(token!))).threw&&live(token))say('Stanje radnje nije potvrđeno. Proveri ponovo pre slanja.');},
+      ()=>{if(live(token)){lock.current=false;setBusy(false);}});
   }
+  // The focus visit starts with the handlers of the latest committed render (WI-40). They read the same Task and account
+  // incarnation as the render the callback was made in, because the callback is rebuilt whenever that identity changes.
+  const visitHandlers=useRef({run,restore,say});useSyncRef(visitHandlers,{run,restore,say});
   useFocusEffect(useCallback(()=>{
+    const {run,restore,say}=visitHandlers.current;
     const token={};focus.current=token;setVisit(token);leaving.current=false;active.current=AppState.currentState==='active';lock.current=false;
     if(needId&&accountId)void run(restore,token);else{setBusy(false);say('Ponovo otvori zadatak sa prijavljenog naloga.');}
     const subscription=AppState.addEventListener('change',next=>{
@@ -135,7 +141,6 @@ export function TaskQaScreen({needId,onBack,onWorkerProfile,initialQuestionId}:{
     return()=>{focus.current=null;lock.current=false;subscription.remove();};
   // The screen is keyed by Task and account incarnation, and explicitly checks
   // that identity before every asynchronous boundary and network dispatch.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   },[needId,accountId,accountRevision]));
 
   async function send(i:QaIntent,body:string,token:object) {

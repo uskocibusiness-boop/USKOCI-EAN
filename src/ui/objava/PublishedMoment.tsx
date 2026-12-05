@@ -9,6 +9,7 @@ import { PECAT_FALL_MS, Pecat } from '../system/Pecat';
 import { Screen } from '../system/Screen';
 import { sys } from '../system/tokens';
 import { useSyncRef } from '../../hooks/useSyncRef';
+import { attemptSync } from '../../lib/settle';
 
 /**
  * "Objavljeno" (plan 2.9, owner 2026-10-07; "Papir i pečat", owner's pick of 2026-10-08): the one calm moment right after a publication the
@@ -33,9 +34,10 @@ function useScreenReaderOn(): boolean {
   const [on, setOn] = useState(false);
   useEffect(() => {
     let alive = true;
-    try { void AccessibilityInfo.isScreenReaderEnabled?.()?.then(value => { if (alive) setOn(value === true); }, () => undefined); } catch { /* none here */ }
+    // Where there is no such API, nothing happens: the answer stays "off".
+    attemptSync(() => { void AccessibilityInfo.isScreenReaderEnabled?.()?.then(value => { if (alive) setOn(value === true); }, () => undefined); });
     let subscription: { remove?: () => void } | undefined;
-    try { subscription = AccessibilityInfo.addEventListener?.('screenReaderChanged', value => { if (alive) setOn(value === true); }) as typeof subscription; } catch { /* none here */ }
+    attemptSync(() => { subscription = AccessibilityInfo.addEventListener?.('screenReaderChanged', value => { if (alive) setOn(value === true); }) as typeof subscription; });
     return () => { alive = false; subscription?.remove?.(); };
   }, []);
   return on;

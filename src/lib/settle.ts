@@ -28,3 +28,7 @@ export async function withDeadline<T>(work: () => Promise<T>, ms: number, timeou
     return await Promise.race([work(), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(timeout()), ms); })]);
   } finally { if (timer !== undefined) clearTimeout(timer); }
 }
+/** Synchronous `try … catch` as a value: the caller branches (or rethrows) outside any `try`. */
+export function attemptNow<T>(work: () => T): Attempt<T> {
+  try { return { threw: false, value: work() }; } catch (error) { return { threw: true, error }; }
+}

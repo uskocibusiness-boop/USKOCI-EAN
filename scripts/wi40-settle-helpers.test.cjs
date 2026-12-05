@@ -14,7 +14,7 @@ function load(relative) {
   new Function('module', 'exports', 'require', js)(module, module.exports, require);
   return module.exports;
 }
-const { attempt, attemptSync, settle, withDeadline } = load('src/lib/settle.ts');
+const { attempt, attemptNow, attemptSync, settle, withDeadline } = load('src/lib/settle.ts');
 
 /** The inline shape every rewritten handler had: try { A } catch { B } finally { C }. */
 async function inline(work, onError, after) {
@@ -64,6 +64,13 @@ test('WI-40 attemptSync: true when the work finishes, false (and nothing thrown)
   assert.equal(attemptSync(() => { ran++; }), true);
   assert.equal(attemptSync(() => { ran++; throw new Error('native'); }), false);
   assert.equal(ran, 2);
+});
+
+test('WI-40 attemptNow: the value, or the very error object, as the inline try/catch would see it', () => {
+  assert.deepEqual(attemptNow(() => 5), { threw: false, value: 5 });
+  const boom = new Error('boom');
+  const run = attemptNow(() => { throw boom; });
+  assert.equal(run.threw, true); assert.equal(run.error, boom);
 });
 
 test('WI-40 settle helpers: negative control, a rewrite that drops the catch is caught', async () => {

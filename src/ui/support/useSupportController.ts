@@ -1,3 +1,4 @@
+import { useSyncRef } from '../../hooks/useSyncRef';
 import { useCallback, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { useFocusEffect } from 'expo-router';
@@ -11,13 +12,20 @@ export function useSupportController(target: SupportTarget) {
   const [state, setState] = useState(initialSupportState), [epoch, setEpoch] = useState(0);
   const owner = useRef<{ id: number; accountId: string; accountRevision: number; identity: string } | null>(null), generation = useRef(0);
   const engine = useRef<SupportController | null>(null), leaving = useRef(false);
+  // Render reads the owner token and the controller from these mirrors, written together with the refs (WI-40). Every
+  // write below is followed by `setState(initialSupportState)` in the same task, so render saw the same values before.
+  const [shownOwner, setShownOwner] = useState<{ id: number; accountId: string; accountRevision: number; identity: string } | null>(null);
+  const [shownEngine, setShownEngine] = useState<SupportController | null>(null);
+  // Target identity encodes every route input: the target is sampled when the identity changes, never on its own.
+  const latestTarget = useRef(target); useSyncRef(latestTarget, target);
   useFocusEffect(useCallback(() => {
-    const token = { id: ++generation.current, accountId, accountRevision, identity }; owner.current = token; leaving.current = false; setState(initialSupportState);
+    const target = latestTarget.current;
+    const token = { id: ++generation.current, accountId, accountRevision, identity }; owner.current = token; setShownOwner(token); leaving.current = false; setState(initialSupportState);
     const current = () => owner.current === token && !leaving.current && !!accountId
       && !['background', 'inactive'].includes(AppState.currentState)
       && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision;
     const controller = new SupportController({ target, scope: { accountId, accountRevision, isCurrent: current } });
-    engine.current = controller;
+    engine.current = controller; setShownEngine(controller);
     const unsubscribe = controller.subscribe(() => { if (current()) setState(controller.snapshot()); });
     if (current()) void controller.load();
     // Native lifecycle events can repeat (including active on first focus).
@@ -30,7 +38,7 @@ export function useSupportController(target: SupportTarget) {
       foreground = active;
       if (!active) {
         controller.dispose();
-        if (owner.current === token) owner.current = null;
+        if (owner.current === token) { owner.current = null; setShownOwner(null); }
         setState(initialSupportState);
       } else {
         setEpoch(value => value + 1);
@@ -38,17 +46,15 @@ export function useSupportController(target: SupportTarget) {
     });
     return () => {
       listener.remove(); unsubscribe(); controller.dispose();
-      if (owner.current === token) owner.current = null;
-      if (engine.current === controller) engine.current = null;
+      if (owner.current === token) { owner.current = null; setShownOwner(null); }
+      if (engine.current === controller) { engine.current = null; setShownEngine(null); }
       setState(initialSupportState);
     };
-  // Target identity encodes every route input. A new focus creates a new owner
-  // token; no promise from the previous screen may update this one.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // A new focus creates a new owner token; no promise from the previous screen may update this one.
   }, [identity, accountId, accountRevision, epoch]));
-  const candidate = owner.current;
+  const candidate = shownOwner;
   const renderedOwner = candidate?.accountId === accountId && candidate.accountRevision === accountRevision && candidate.identity === identity ? candidate : null;
-  const controller = engine.current;
+  const controller = shownEngine;
   const current = () => renderedOwner !== null && renderedOwner === owner.current && engine.current === controller
     && !!accountId && !leaving.current && controller?.snapshot() === state
     && !['background', 'inactive'].includes(AppState.currentState)
