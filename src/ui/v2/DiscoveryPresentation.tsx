@@ -1,6 +1,6 @@
 import type { WorkAreaCamera } from '../../data/discoveryWorkArea';
 import type { ReadFailureReason } from '../../data/readFailure';
-import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type Context, type ReactNode } from 'react';
+import { createContext, memo, useCallback, useContext, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, type Context, type ReactNode } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Animated as NativeAnimated, BackHandler, Easing, Keyboard, Platform, StyleSheet, View, useWindowDimensions, type ListRenderItemInfo,
   type CellRendererProps, type NativeScrollEvent, type ViewToken } from 'react-native';
 import * as SafeArea from 'react-native-safe-area-context';
@@ -51,6 +51,7 @@ import type { TaskCardRelation } from './TaskFace';
 import type { TaskRelationIndex } from '../../data/taskRelation';
 import { TaskPublisherPortrait } from './TaskPublisherPortrait';
 import { useSyncRef } from '../../hooks/useSyncRef';
+import { advanceSheetMount, departedMount, type SheetMount } from './discovery/sheetMount';
 
 /** Internal diagnosis. Route owns the exact package gate, numeric validation and per-visit limit. */
 export type DiscoveryTrace = (event: 'route-trace' | 'route-focus' | 'route-blur' | 'route-open' | 'route-view' | 'focus' | 'blur'
@@ -161,6 +162,13 @@ export const OFFSET_SETTLE_MS = 250;
 /** How long the list's area stays still before iOS VoiceOver hears the new count (Android hears it by the live region). */
 export const AREA_ANNOUNCE_MS = 1000;
 const Separator = () => <View style={s.separator} />;
+/** WI-40: owner tokens are identities with mutable fields. A module helper writes those fields, so a memoized token
+ * keeps its identity for the compiler, and its sequence comes from a counter instead of a ref bumped in render. */
+let ownerSequence = 0;
+const nextOwnerSequence = () => { ownerSequence += 1; return ownerSequence; };
+type EmptyFacts = { kind: 'place'; point: boolean } | { kind: 'forMe' | 'filtered' | 'none' } | null;
+const sameEmpty = (a: EmptyFacts, b: EmptyFacts) => a === b
+  || (!!a && !!b && a.kind === b.kind && (a.kind !== 'place' || (b.kind === 'place' && a.point === b.point)));
 /** What the list says while the next page is read (UX plan 2.16: a list of a thousand tasks is read page by page). */
 export const PAGING_WORDS = 'Učitavamo još zadataka…';
 const keyOf = (item: MarketplaceItem) => item.id;
@@ -340,7 +348,8 @@ function usePillFade(shown: boolean, reduced: boolean) {
 export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   const { items, loading, error, refreshing = false } = props, view = remoteDiscoveryScope(props.view), reduced = useReducedMotion(), focused = useIsFocused();
   const pendingFacetPlace = useRef<{ scopeKey: string; place: string; intentKey: string } | null>(null);
-  const userIntent = useCallback(() => { pendingFacetPlace.current = null; props.onUserIntent?.(); }, [props.onUserIntent]);
+  const onUserIntent = props.onUserIntent;
+  const userIntent = useCallback(() => { pendingFacetPlace.current = null; onUserIntent?.(); }, [onUserIntent]);
   const placeAccount = props.scopeKey.split(':')[0];
   const [activeMapPlace, setActiveMapPlace] = useState<{ scopeKey: string; place: ConfirmedMapPlace | null } | null>(null);
   const [restoredMapPlace, setRestoredMapPlace] = useState<{ scopeKey: string; place: SettledMapPlace | null } | null>(null);
@@ -440,8 +449,9 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   const publicationToken = props.publicationFocus?.kind === 'map' ? props.publicationFocus.token : null;
   const cameraOwner = useRef({ token: publicationToken, scopeKey: props.scopeKey, filterKey: cameraFilterKey,
     selected: !!publicationToken && props.publicationFocus?.id === view.selectedId, focused });
-  cameraOwner.current = { token: publicationToken, scopeKey: props.scopeKey, filterKey: cameraFilterKey,
-    selected: !!publicationToken && props.publicationFocus?.id === view.selectedId, focused };
+  // Published after commit (insertion effects run before every layout/passive effect and native callback).
+  useSyncRef(cameraOwner, { token: publicationToken, scopeKey: props.scopeKey, filterKey: cameraFilterKey,
+    selected: !!publicationToken && props.publicationFocus?.id === view.selectedId, focused });
   useEffect(() => {
     setCameraIntent(current => {
       const owner = cameraOwner.current;
@@ -582,7 +592,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     const next = { index, sequence: sheetCommand.current.sequence + 1, pending: true };
     sheetCommand.current = next; applySheet(next);
     sheetAnimatedIndex.set(index);
-  }, [trace, sheetAnimatedIndex]);
+  }, [trace, sheetAnimatedIndex, applySheet]);
   const appliedPublication = useRef<string | null>(null);
   useEffect(() => {
     const request = props.publicationFocus;
@@ -605,7 +615,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
       sheetCommand.current = { ...command, pending: false };
     }
     return true;
-  }, [cameraListDetent, sheetAnimatedIndex]);
+  }, [cameraListDetent, sheetAnimatedIndex, applySheet]);
   // Requested React index and physically settled native index are deliberately separate.
   // This lets a quiet return keep native FlatList geometry, while an interrupted spring still forces a fresh mount.
   const nativeSettledIndex = useRef(sheetIndex), nativeSpringMoving = useRef(false);
@@ -719,29 +729,10 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     if (props.p6Seam) props.p6Seam.onShowAll(); else change({ area: null, pinPlace: null });
   };
   const announceBarRef = useRef<((next: boolean) => void) | null>(null);
-  const onIndex = (index: number) => {
-    trace('index', index, sheetIndex, currentSheet());
-    // A spring completion can already be queued when this screen loses focus. It belongs to that visit,
-    // not to the requested stop or selected pin restored when the person comes back.
-    if (!currentSheet()) return;
-    if (sheetCommand.current.pending) sheetCommand.current = { ...sheetCommand.current, pending: false };
-    if (!acceptSheetIndex(index)) return;
-    nativeSettledIndex.current = index; nativeSpringMoving.current = false;
-    // Pulling the list up is looking at the list: a pin's card does not stay over it.
-    if (index > SNAP.peek) clearSelection();
-    announceBarRef.current?.(!cardShown);
-    if (bar) {
-      if (cardShown) {
-        bar.hidden.setValue(1);
-        bar.setVisible?.(false);
-      } else {
-        bar.hidden.setValue(0);
-        bar.setVisible?.(true);
-      }
-    }
-  };
   // The list follows the map: a settled move of the person's own hands up the bounds it shows, and it is a new "where",
   // so the one point a place's list was narrowed to is let go.
+  // Declared before `followArea`, which clears it (WI-40: no use before declaration).
+  const [geocodedTarget, setGeocodedTarget] = useState<NearbyCameraTarget | null>(null);
   const followArea = (bounds: PublicBounds, frame?: PublicBounds) => {
     userIntent?.(); retireListFocus();
     const pending = pendingMapPlace.current;
@@ -813,12 +804,38 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   const locateRide = useRidingStyle({ sheetTop: position, cover: locateCover, height: bodyHeight, rowHeight: footerRow, gap: GAP, minTop: toolsBottom + GAP });
   // Requested index is not physical coverage: a button's spring can return to its old stop without onChange.
   // Only crossing the actual full-height boundary reaches JS. New scope/focus owners reject already queued work.
-  const coverageSequence = useRef(0);
-  const coverageOwner = useMemo(() => ({ sequence: ++coverageSequence.current, active: true }), [props.scopeKey, focused]);
+  const coverageOwner = useMemo(() => ({ sequence: nextOwnerSequence() }), [props.scopeKey, focused]);
   const currentCoverageOwner = useRef(coverageOwner); useSyncRef(currentCoverageOwner, coverageOwner);
-  useEffect(() => { coverageOwner.active = true; return () => { coverageOwner.active = false; }; }, [coverageOwner]);
-  const currentSheet = useCallback(() => focused && coverageOwner.active && currentCoverageOwner.current === coverageOwner,
+  // The live owner (it was a mutable `active` flag on the token): live from its commit, as the flag was true from the
+  // token's creation, until its passive cleanup, as the flag was cleared. The token itself is never written (WI-40).
+  const liveCoverage = useRef<object | null>(null);
+  useInsertionEffect(() => { liveCoverage.current = coverageOwner; }, [coverageOwner]);
+  useEffect(() => { liveCoverage.current = coverageOwner;
+    return () => { if (liveCoverage.current === coverageOwner) liveCoverage.current = null; }; }, [coverageOwner]);
+  const currentSheet = useCallback(() => focused && liveCoverage.current === coverageOwner && currentCoverageOwner.current === coverageOwner,
     [focused, coverageOwner]);
+  // After `currentSheet` and `cardShown`, which it reads (WI-40: no use before declaration).
+  const onIndex = (index: number) => {
+    trace('index', index, sheetIndex, currentSheet());
+    // A spring completion can already be queued when this screen loses focus. It belongs to that visit,
+    // not to the requested stop or selected pin restored when the person comes back.
+    if (!currentSheet()) return;
+    if (sheetCommand.current.pending) sheetCommand.current = { ...sheetCommand.current, pending: false };
+    if (!acceptSheetIndex(index)) return;
+    nativeSettledIndex.current = index; nativeSpringMoving.current = false;
+    // Pulling the list up is looking at the list: a pin's card does not stay over it.
+    if (index > SNAP.peek) clearSelection();
+    announceBarRef.current?.(!cardShown);
+    if (bar) {
+      if (cardShown) {
+        bar.hidden.setValue(1);
+        bar.setVisible?.(false);
+      } else {
+        bar.hidden.setValue(0);
+        bar.setVisible?.(true);
+      }
+    }
+  };
   const contentHeight = useRef(0), listHeight = useRef(0), listReady = useRef(false), listRestoreReady = useRef(false);
   const restore = useRef<number | null>(null), restoreTarget = useRef<number | null>(null), restoreAttempted = useRef(false);
   // A fresh focus owner retires stale callbacks, but it no longer automatically replaces the native list.
@@ -840,42 +857,39 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     undated, sectionsSignature,
     ...snapSignature([collapsedSnap, ...snapPoints.slice(1)]),
   ].join(':');
-  const sheetMount = useRef({
+  // The keyed native sheet mount is state, advanced during render by the pure `advanceSheetMount` (WI-40). What only the
+  // physical sheet knows at departure is read once that departure commits, below; a render never reads those refs.
+  const [sheetMount, setSheetMount] = useState<SheetMount>(() => ({
     key: 1, focused, scopeKey: props.scopeKey, rows: rowMountSignature, layout: layoutMountSignature, reusable: true,
-  });
-  const previousFocused = sheetMount.current.focused;
-  const unchangedMount = sheetMount.current.scopeKey === props.scopeKey
-    && sheetMount.current.rows === rowMountSignature && sheetMount.current.layout === layoutMountSignature;
-  if (previousFocused && !focused) {
+  }));
+  const mount = advanceSheetMount(sheetMount, { focused, scopeKey: props.scopeKey, rows: rowMountSignature, layout: layoutMountSignature });
+  if (mount !== sheetMount) setSheetMount(mount);
+  const nativeMountKey = mount.key;
+  const wasFocused = useRef(focused);
+  useLayoutEffect(() => {
+    // Only a real departure decides; a screen that starts unfocused has left nothing.
+    if (focused) { wasFocused.current = true; return; }
+    if (!wasFocused.current) return;
+    wasFocused.current = false;
     // Round31 proved a retained FULL Android sheet can come back with its native body reset to Gorhom's hidden
     // mount props (alpha 0 / off-screen translation) while shared index/position and the saved list offset still
     // report the correct FULL state. Retire only that native FULL mount on route departure. The logical view,
     // viewport, filters, selection and listOffset live above this keyed boundary; the existing bounded restore
     // rebuilds the list at the saved offset after the fresh native sheet becomes unlocked. Peek/half mounts may
     // still be retained when their physical state is settled. Do not replace this with a global Reanimated flag.
-    const nativeMountMaySurviveReturn = sheetIndex !== SNAP.full;
-    sheetMount.current.reusable = nativeMountMaySurviveReturn && unchangedMount && !nativeSpringMoving.current
+    // Read in the commit of the departure (before any native callback), where the render used to read it.
+    const settled = sheetIndex !== SNAP.full && !nativeSpringMoving.current
       && nativeSettledIndex.current === sheetIndex && restore.current === null
       && Math.abs(offset.current - (latestView.current.listOffset ?? 0)) <= 1;
-  } else if (!previousFocused && focused) {
-    const reusable = sheetMount.current.reusable && unchangedMount;
-    if (!reusable) {
-      sheetMount.current.key++;
-      nativeSettledIndex.current = sheetIndex; nativeSpringMoving.current = false;
-    }
-  } else if (focused && sheetMount.current.scopeKey !== props.scopeKey) {
-    sheetMount.current.key++;
+    setSheetMount(current => departedMount(current, settled, props.scopeKey, rowMountSignature, layoutMountSignature));
+  }, [focused]); // eslint-disable-line react-hooks/exhaustive-deps -- only the departure itself decides
+  // A new native mount starts from its requested index; written before any child effect or native event of that mount.
+  const appliedMountKey = useRef(nativeMountKey);
+  useInsertionEffect(() => {
+    if (appliedMountKey.current === nativeMountKey) return;
+    appliedMountKey.current = nativeMountKey;
     nativeSettledIndex.current = sheetIndex; nativeSpringMoving.current = false;
-  }
-  // A changed-away-and-back dataset has already disturbed native cell geometry while hidden.
-  if (!focused && !unchangedMount) sheetMount.current.reusable = false;
-  sheetMount.current.focused = focused;
-  if (focused) {
-    sheetMount.current.scopeKey = props.scopeKey;
-    sheetMount.current.rows = rowMountSignature;
-    sheetMount.current.layout = layoutMountSignature;
-  }
-  const nativeMountKey = sheetMount.current.key;
+  });
   useEffect(() => { chromeOffset.set(0); }, [nativeMountKey, props.scopeKey, chromeOffset]);
   const chipsOwner = useMemo(() => ({ visit: coverageOwner, mount: nativeMountKey }), [coverageOwner, nativeMountKey]);
   const currentChipsOwner = useRef(chipsOwner); useSyncRef(currentChipsOwner, chipsOwner);
@@ -909,7 +923,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     return () => bar.hidden.removeListener(listener);
   }, [props.trace, trace, bar]);
   const { announce: announceBar } = useZadaciBarMotion({ bar, shown: !cardShown, active: focused, reduced });
-  announceBarRef.current = announceBar;
+  useSyncRef(announceBarRef, announceBar);
   const onSheetAnimate = useCallback((_fromIndex: number, toIndex: number) => {
     if (!currentSheet()) return;
     nativeSpringMoving.current = true; // A same-index geometry spring can also be interrupted.
@@ -939,7 +953,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   }, [hasBar, focused, cardShown, barVisit, coverageOwner, receiveBarProgress, position, bodyHeight, barHalfTop, barLowTop]);
   const [coverage, setCoverage] = useState<{ owner: typeof coverageOwner; covered: boolean } | null>(null);
   const receiveCoverage = useCallback((covered: boolean) => {
-    if (!focused || !coverageOwner.active || currentCoverageOwner.current !== coverageOwner) return;
+    if (!focused || liveCoverage.current !== coverageOwner || currentCoverageOwner.current !== coverageOwner) return;
     setCoverage(previous => previous?.owner === coverageOwner && previous.covered === covered ? previous : { owner: coverageOwner, covered });
   }, [coverageOwner, focused]);
   const coverageSequenceValue = coverageOwner.sequence;
@@ -987,7 +1001,6 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     const bounds = publicBounds(props.p6Seam.map.wholeBounds);
     if (bounds) setFit({ key: ++fits.current, bounds, bottom: (sheetIndex === SNAP.peek ? collapsedSnap : halfSheet) + GAP + footerRow });
   }, [props.p6Seam?.map.wholeBounds, props.scopeKey, view.place, refreshing, loading, error, sheetIndex, collapsedSnap, halfSheet, footerRow]);
-  const [geocodedTarget, setGeocodedTarget] = useState<NearbyCameraTarget | null>(null);
   const geocodedKey = useRef(0);
   const findNearby = () => {
     if (!nearby.start()) return;
@@ -1029,9 +1042,11 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   // which change with every move of the map, so a chip read from them came and went while the person panned: there the server's
   // whole-filter availability says it (kept through a read that has not answered yet).
   const p6 = props.p6Seam;
-  const lastAvailability = useRef<{ scopeKey: string; value: DiscoveryV1Availability } | null>(null);
-  if (p6?.availability) lastAvailability.current = { scopeKey: props.scopeKey, value: p6.availability };
-  const availability = p6 && lastAvailability.current?.scopeKey === props.scopeKey ? lastAvailability.current.value : null;
+  // The last answer is previous-render state, advanced during render only when it changes (WI-40).
+  const [lastAvailability, setLastAvailability] = useState<{ scopeKey: string; value: DiscoveryV1Availability } | null>(null);
+  if (p6?.availability && (lastAvailability?.scopeKey !== props.scopeKey || lastAvailability.value !== p6.availability))
+    setLastAvailability({ scopeKey: props.scopeKey, value: p6.availability });
+  const availability = !p6 ? null : p6.availability ?? (lastAvailability?.scopeKey === props.scopeKey ? lastAvailability.value : null);
   const timed = useMemo(() => p6 ? !!availability?.hasKnownSchedule : saysWhen(items, now), [p6, availability, items, now]);
   const workModes = useMemo(() => p6 ? !!availability?.hasKnownWorkMode : saysWorkMode(items), [p6, availability, items]);
   const priceSaid = (key: 'MY_PRICE' | 'OFFERS') => p6 ? !!availability?.priceModes.includes(key) : items.some(item => item.rezimCene === key);
@@ -1094,21 +1109,33 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   const retainedRestoreOwner = useRef<number | null>(null);
   const restoreFrame = useRef(0);
   const restoreCommand = useRef(-1);
-  const hasRows = listed.length > 0;
+  const hasRows = listed.length > 0, hasP6Seam = !!props.p6Seam;
   // RN limits the unmeasured tail spacer to measured cells. Content size alone cannot
   // prove that an offset is unreachable: only the actual final cell and footer can.
-  const extentSequence = useRef(0);
-  const extent = useMemo(() => ({ sequence: ++extentSequence.current, bottom: null as number | null, footer: undated ? null as number | null : 0 }),
+  const extent = useMemo(() => ({ sequence: nextOwnerSequence(), footerless: !undated }),
     [rowMountSignature, nativeMountKey, rowGeometrySignature, undated]);
   const currentExtent = useRef(extent);
-  if (currentExtent.current !== extent) {
+  // What the final cell and the footer measured for this extent. Kept beside the token, never on it (WI-40):
+  // a token written by a layout callback made every value that callback captured "mutable" for the compiler.
+  const measured = useRef<{ extent: object; bottom: number | null; footer: number | null }>({ extent, bottom: null, footer: undated ? null : 0 });
+  const measure = useCallback((key: 'bottom' | 'footer', value: number) => {
+    if (measured.current.extent !== extent) measured.current = { extent, bottom: null, footer: extent.footerless ? 0 : null };
+    measured.current[key] = value;
+  }, [extent]);
+  const measuredEnd = useCallback(() => measured.current.extent === extent ? measured.current
+    : { bottom: null, footer: extent.footerless ? 0 : null }, [extent]);
+  // WI-40: the restore bookkeeping below ran in render so that it preceded every child effect and native event of the
+  // new commit. Insertion effects keep that order (they all run before any layout effect or native callback) without
+  // a render that writes refs. They run in declaration order: mount, extent, then seed.
+  useInsertionEffect(() => {
+    if (currentExtent.current === extent) return;
     // Keep this mount's last native content height as a provisional bound: unchanged dimensions produce no
     // new content-size event. Fresh final-cell/footer geometry must agree before it can certify a shorter end.
     // A previous data/layout owner's scroll acknowledgement cannot settle the new restore.
     restoreTarget.current = null; restoreAck.current = null; restoreAttempted.current = false;
     retainedRestoreOwner.current = null;
     currentExtent.current = extent;
-  }
+  });
   const currentList = useCallback(() => currentSheet() && currentExtent.current === extent, [currentSheet, extent]);
   // Keep the final card clear of both the tab bar and the floating Mapa action.
   // This stays fixed when the pill fades so restoring a scroll position does not move the list's end.
@@ -1117,30 +1144,34 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   const listPadding = useMemo(() => ({ paddingHorizontal: sys.space.lg, paddingTop: sys.space.xs, paddingBottom: endPadding, flexGrow: 1,
     ...(minimumListContent ? { minHeight: minimumListContent } : {}) }), [endPadding, minimumListContent]);
   const hasMeasuredEnd = useCallback(() => {
-    if (extent.bottom === null || extent.footer === null) return false;
-    const end = extent.bottom + extent.footer + endPadding;
+    const { bottom, footer } = measuredEnd();
+    if (bottom === null || footer === null) return false;
+    const end = bottom + footer + endPadding;
     return contentHeight.current >= end - 1
       && (contentHeight.current <= minimumListContent || Math.abs(contentHeight.current - end) <= 1);
-  }, [extent, endPadding, minimumListContent]);
+  }, [measuredEnd, endPadding, minimumListContent]);
   const restoreVisit = useRef<number | null>(null), restoreMount = useRef<number | null>(null), restoreHadRows = useRef(hasRows);
-  traceState.current = { scrolled: scrolledRef.current, index: sheetIndex };
+  useInsertionEffect(() => { traceState.current = { scrolled: scrolledRef.current, index: sheetIndex }; });
   const tracedScroll = useRef<number | null>(null);
   const tracedRejectedScroll = useRef<string | null>(null);
   const tracedZero = useRef<string | null>(null);
-  // Seed before mounting children: initial native scroll/layout events may precede the parent's effect.
+  // Seed before the children's effects: initial native scroll/layout events may precede the parent's effect.
   // A newly empty loading surface must not replace a retained logical offset with its synthetic zero either.
-  if (focused && (restoreVisit.current !== coverageOwner.sequence || (restoreHadRows.current && !hasRows))) {
-    if (restoreVisit.current !== coverageOwner.sequence) { listReady.current = false; listRestoreReady.current = false; }
-    retainedRestoreOwner.current = restoreMount.current === nativeMountKey && sheetMount.current.reusable && hasRows ? coverageOwner.sequence : null;
-    if (restoreMount.current !== nativeMountKey || !hasRows) { listHeight.current = 0; contentHeight.current = 0; }
-    restoreVisit.current = coverageOwner.sequence; restoreMount.current = nativeMountKey;
-    const at = latestView.current.listOffset ?? 0;
-    trace('seed', coverageOwner.sequence, at, offset.current, hasRows, scrolledRef.current, sheetIndex);
-    offset.current = at; restore.current = at > 0 ? at : null;
-    restoreTarget.current = null; restoreAck.current = null; restoreAttempted.current = false; stalls.current = 0;
-  }
-  if (hasRows && !restoreHadRows.current) contentHeight.current = 0; // the loading/empty view's height is not row geometry
-  restoreHadRows.current = hasRows;
+  const mountReusable = mount.reusable;
+  useInsertionEffect(() => {
+    if (focused && (restoreVisit.current !== coverageOwner.sequence || (restoreHadRows.current && !hasRows))) {
+      if (restoreVisit.current !== coverageOwner.sequence) { listReady.current = false; listRestoreReady.current = false; }
+      retainedRestoreOwner.current = restoreMount.current === nativeMountKey && mountReusable && hasRows ? coverageOwner.sequence : null;
+      if (restoreMount.current !== nativeMountKey || !hasRows) { listHeight.current = 0; contentHeight.current = 0; }
+      restoreVisit.current = coverageOwner.sequence; restoreMount.current = nativeMountKey;
+      const at = latestView.current.listOffset ?? 0;
+      trace('seed', coverageOwner.sequence, at, offset.current, hasRows, scrolledRef.current, sheetIndex);
+      offset.current = at; restore.current = at > 0 ? at : null;
+      restoreTarget.current = null; restoreAck.current = null; restoreAttempted.current = false; stalls.current = 0;
+    }
+    if (hasRows && !restoreHadRows.current) contentHeight.current = 0; // the loading/empty view's height is not row geometry
+    restoreHadRows.current = hasRows;
+  });
   const tryRestore = useCallback(() => {
     const at = restore.current;
     if (at !== null) trace('restore-check', currentSheet(), hasRows, listReady.current, at, restoreAttempted.current, !!listRef.current,
@@ -1180,8 +1211,9 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     restoreCommand.current = sheetCommand.current.sequence;
     trace('request', at, target, contentHeight.current, listWindow);
     listRef.current.scrollToOffset({ offset: target, animated: false });
-    if (props.p6Seam) armStallRef.current();
-  }, [currentSheet, currentList, hasRows, loading, error, listWindow, hasMeasuredEnd, writeOffset, trace, sheetIndex]);
+    if (hasP6Seam) armStallRef.current();
+  }, [currentSheet, currentList, hasRows, loading, error, listWindow, hasMeasuredEnd, writeOffset, trace, sheetIndex,
+    setListScrolled, nativeSettledIndex, hasP6Seam]);
   const retryRestore = useRef(tryRestore); useSyncRef(retryRestore, tryRestore);
   const armStall = useCallback(() => {
     clearStall();
@@ -1194,7 +1226,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
       const wanted = restore.current;
       const reachable = restoreTarget.current !== null && restoreTarget.current >= wanted;
       stalls.current += 1;
-      trace('stall', stalls.current, wanted, restoreTarget.current ?? -1, contentHeight.current, observedY.current, extent.bottom ?? -1, extent.footer ?? -1);
+      trace('stall', stalls.current, wanted, restoreTarget.current ?? -1, contentHeight.current, observedY.current, measuredEnd().bottom ?? -1, measuredEnd().footer ?? -1);
       if (stalls.current <= RESTORE_STALL_RETRIES) {
         restoreAttempted.current = false;
         if (stalls.current === 1 || reachable) retryRestore.current(); else listRef.current.scrollToEnd?.({ animated: false });
@@ -1206,18 +1238,18 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
       trace('ack', reached, reached, reached, false);
       offset.current = reached; writeOffset();
     }, RESTORE_STALL_MS);
-  }, [clearStall, currentList, extent, trace, writeOffset]);
-  armStallRef.current = armStall;
+  }, [clearStall, currentList, extent, trace, writeOffset, nativeSettledIndex, measuredEnd]);
+  useSyncRef(armStallRef, armStall);
   useEffect(() => clearStall, [coverageOwner, clearStall]);
   const receiveCellLayout = useCallback((index: number, bottom: number) => {
     if (!currentSheet() || currentExtent.current !== extent || index !== listed.length - 1) return;
-    extent.bottom = bottom;
+    measure('bottom', bottom);
     retryRestore.current();
-  }, [currentSheet, extent, listed.length]);
+  }, [currentSheet, extent, listed.length, measure]);
   const cellLayoutContext = useMemo(() => ({ sequence: extent.sequence, receiveLayout: receiveCellLayout }), [extent, receiveCellLayout]);
   const receiveListReady = useCallback(({ ready, canRestore, gestureStarted, state, settledIndex, offset: observed, command }: NativeListSnapshot) => {
     trace('ready', ready, state, currentSheet(), restore.current ?? -1, offset.current, position.value,
-      focused, coverageOwner.active, currentCoverageOwner.current === coverageOwner, listHeight.current, contentHeight.current, listWindow, settledIndex, observed, canRestore);
+      focused, liveCoverage.current === coverageOwner, currentCoverageOwner.current === coverageOwner, listHeight.current, contentHeight.current, listWindow, settledIndex, observed, canRestore);
     if (!currentList() || command !== sheetCommand.current.sequence) return;
     if (gestureStarted) { interacted.current = true; userIntent?.(); }
     if (gestureStarted && sheetCommand.current.pending) {
@@ -1246,21 +1278,22 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
         restoreAttempted.current = false; retainedRestoreOwner.current = null; writeOffset();
       } else tryRestore();
     }
-  }, [currentSheet, currentList, tryRestore, trace, position, focused, coverageOwner, listWindow, highest, writeOffset, acceptSheetIndex, userIntent]);
+  }, [currentSheet, currentList, tryRestore, trace, position, focused, coverageOwner, listWindow, highest, writeOffset, acceptSheetIndex, userIntent,
+    applySheet, nativeSettledIndex]);
   const onScroll = useCallback((event: { nativeEvent: NativeScrollEvent }) => {
     const y = Math.max(0, event?.nativeEvent?.contentOffset?.y ?? 0);
     observedY.current = y;
     if (y === 0) {
       const values = [currentSheet(), listReady.current, restore.current ?? -1, restoreTarget.current ?? -1,
-        restoreAttempted.current, offset.current, scrolledRef.current, focused, coverageOwner.active, currentCoverageOwner.current === coverageOwner];
+        restoreAttempted.current, offset.current, scrolledRef.current, focused, liveCoverage.current === coverageOwner, currentCoverageOwner.current === coverageOwner];
       const signature = values.join(':');
       if (signature !== tracedZero.current) { tracedZero.current = signature; trace('scroll0', ...values); }
     } else tracedZero.current = null;
     if (!currentList() || !listReady.current) {
-      const rejected = [Math.floor(y / 64), focused, coverageOwner.active, currentCoverageOwner.current === coverageOwner, listReady.current].join(':');
+      const rejected = [Math.floor(y / 64), focused, liveCoverage.current === coverageOwner, currentCoverageOwner.current === coverageOwner, listReady.current].join(':');
       if (rejected !== tracedRejectedScroll.current) {
         tracedRejectedScroll.current = rejected;
-        trace('scroll-reject', y, focused, coverageOwner.active, currentCoverageOwner.current === coverageOwner, listReady.current);
+        trace('scroll-reject', y, focused, liveCoverage.current === coverageOwner, currentCoverageOwner.current === coverageOwner, listReady.current);
       }
       return;
     }
@@ -1286,7 +1319,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     if (offsetTimer.current) clearTimeout(offsetTimer.current);
     // An accepted user scroll still belongs to this visit if folding the chips changes the viewport before saving.
     offsetTimer.current = setTimeout(() => { if (currentSheet()) writeOffset(); }, OFFSET_SETTLE_MS);
-  }, [writeOffset, currentSheet, currentList, hasMeasuredEnd, trace, focused, coverageOwner]);
+  }, [writeOffset, currentSheet, currentList, hasMeasuredEnd, trace, focused, coverageOwner, setListScrolled]);
   // Opening a row flushes deliberately before navigation; background scroll deliveries and a pending
   // debounce from the retired visit must not overwrite the position restored on the next visit.
   useEffect(() => () => {
@@ -1329,7 +1362,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   const published = props.p6Seam?.published;
   const ageOf = useMemo(() => taskAgeOf(published, new Date()), [published]);
   const appear = useAppear();
-  const cameFromSkeleton = useRef(props.arriveAfterLoading ?? props.loading).current;
+  const [cameFromSkeleton] = useState(props.arriveAfterLoading ?? props.loading);
   appear.settle(listed.map(keyOf), searchKey, { afterLoading: cameFromSkeleton });
   const appearRef = useRef(appear); useSyncRef(appearRef, appear);
   const sectionsRef = useRef(sections); useSyncRef(sectionsRef, sections);
@@ -1337,7 +1370,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   // and unmount them when the sheet is hidden or this route loses focus; AuthorizedPhoto aborts on unmount.
   // Gorhom sizes its content to the highest detent even at half height, so native viewability is trusted only at full.
   const [portraitIds, setPortraitIds] = useState<ReadonlySet<string>>(() => new Set());
-  const portraitViewability = useRef({ itemVisiblePercentThreshold: 30, minimumViewTime: 180 }).current;
+  const [portraitViewability] = useState(() => ({ itemVisiblePercentThreshold: 30, minimumViewTime: 180 }));
   const visibleRangeRef = useRef(props.p6Seam?.onVisibleRange); useSyncRef(visibleRangeRef, props.p6Seam?.onVisibleRange);
   const sourceIndexes = useMemo(() => new Map(mapped.map((item, index) => [item.id, index])), [mapped]);
   const sourceIndexesRef = useRef(sourceIndexes); useSyncRef(sourceIndexesRef, sourceIndexes);
@@ -1389,9 +1422,10 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   // "Za mene" on, and nothing else narrowing the list: what the person asked for is what leaves nothing, and the way on is every task again.
   const emptyKey = JSON.stringify([props.scopeKey, query, price, when, where, freePlaces, chosenPlace, dates, forMeOn, offMap]);
   type EmptyDescriptor = { kind: 'place'; point: boolean } | { kind: 'forMe' | 'filtered' | 'none' };
-  const confirmedEmpty = useRef<{ key: string; value: EmptyDescriptor | null }>({ key: emptyKey, value: null });
-  if (confirmedEmpty.current.key !== emptyKey) confirmedEmpty.current = { key: emptyKey, value: null };
-  const heldEmpty = refreshing && !loading && !error && !props.collectionStatus ? confirmedEmpty.current.value : null;
+  // Confirmed after commit and kept as state; a changed key reads as nothing confirmed yet (WI-40).
+  const [confirmedEmpty, setConfirmedEmpty] = useState<{ key: string; value: EmptyDescriptor | null }>({ key: emptyKey, value: null });
+  const confirmedValue = confirmedEmpty.key === emptyKey ? confirmedEmpty.value : null;
+  const heldEmpty = refreshing && !loading && !error && !props.collectionStatus ? confirmedValue : null;
   const computedState: DiscoveryListStateKind = loading || (refreshing && !heldEmpty) || props.collectionStatus === 'loading' || offMapMore || (offMap && !!p6?.loadingMore && !listed.length) ? { kind: 'loading' }
     : error || props.collectionStatus === 'error' ? { kind: 'error', onRetry: refreshList, errorReason: props.errorReason }
       // Only the map's area or its one point leaves nothing: the tasks are elsewhere on the map, one move or one tap away.
@@ -1408,14 +1442,15 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
           : { kind: 'none', onRefresh: refreshList, onNew: props.onNew };
   useLayoutEffect(() => {
     if (loading || refreshing || props.collectionStatus || offMapMore || p6?.loadingMore) return;
-    confirmedEmpty.current.value = error || listed.length || computedState.kind === 'loading' || computedState.kind === 'error' ? null
+    const value: EmptyDescriptor | null = error || listed.length || computedState.kind === 'loading' || computedState.kind === 'error' ? null
       : computedState.kind === 'place' ? { kind: 'place', point: computedState.point } : { kind: computedState.kind };
+    setConfirmedEmpty(previous => previous.key === emptyKey && sameEmpty(previous.value, value) ? previous : { key: emptyKey, value });
   });
   const empty = <View style={s.empty}><DiscoveryListState state={listState} clearAllLabel={CLEAR_ALL} compact={mapShown} /></View>;
   // A time choice leaves out the tasks whose schedule names no day; the list says how many instead of hiding them silently.
   const footer = undated ? <View key={extent.sequence} onLayout={event => {
     if (!currentSheet() || currentExtent.current !== extent) return;
-    extent.footer = event.nativeEvent.layout.height; tryRestore();
+    measure('footer', event.nativeEvent.layout.height); tryRestore();
   }}><T variant="note" tone="muted" style={s.undated}>{undatedWords(undated)}</T></View> : null;
 
   const line = countLineWords({ status: loading ? 'loading' : error ? 'error' : 'ready', listed: exactListed, inArea: exactInArea,
@@ -1581,8 +1616,8 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
         animateOnMount={nativeMountKey === 1 && !props.p6Seam}
         onIndex={onIndex} onAnimate={onSheetAnimate} header={scrollHeader ? null : header}
         sunk={cardShown}>
-        <DiscoveryScrollReadiness owner={coverageOwner.sequence} extent={extent.sequence} command={sheetCommand.current.sequence}
-          requestedIndex={sheetIndex} pendingRequest={sheetCommand.current.pending} onReady={receiveListReady} chromeOffset={chromeOffset}>
+        <DiscoveryScrollReadiness owner={coverageOwner.sequence} extent={extent.sequence} command={sheet.sequence}
+          requestedIndex={sheetIndex} pendingRequest={sheet.pending} onReady={receiveListReady} chromeOffset={chromeOffset}>
         {/* The content drag raises the sheet, then scrolls the list; at offset zero a downward drag lowers it again.
             An onRefresh prop makes Gorhom reserve that FULL gesture for refresh. Refresh has its own action beside the list count. */}
         <CellLayoutContext.Provider value={cellLayoutContext}>

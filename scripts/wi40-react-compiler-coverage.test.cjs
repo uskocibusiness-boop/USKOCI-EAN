@@ -36,6 +36,7 @@ const CLEAN = [
   'src/ui/agreements/AgreementSteps.tsx', 'src/ui/InboxBell.tsx', 'src/ui/entry/EntryWelcome.tsx',
   // owned editor (18 screens) and discovery helpers
   'src/hooks/useOwnedEditor.ts', 'src/hooks/useSyncRef.ts', 'src/ui/v2/discovery/mapControls.ts',
+  'src/ui/v2/DiscoveryPresentation.tsx',
 ];
 
 test('WI-40 compiler: target files compile with no bailout', () => {
