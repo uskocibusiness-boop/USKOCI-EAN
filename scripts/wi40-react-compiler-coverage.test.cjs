@@ -78,6 +78,7 @@ const CLEAN = [
   'src/app/(app)/pregled-zadatka.tsx',
   'src/ui/safety/SafetyScreen.tsx',
   'src/ui/notifications/InboxPresentation.tsx',
+  'src/ui/v2/IntakePresentation.tsx',
 ];
 
 test('WI-40 compiler: target files compile with no bailout', () => {

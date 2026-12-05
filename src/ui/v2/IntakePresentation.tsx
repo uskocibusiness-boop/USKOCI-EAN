@@ -94,6 +94,28 @@ function anchorPhotos(conversationId: string, items: readonly TaskPhotoItem[], l
   for (const item of items) if (!anchors.has(item.requestId)) anchors.set(item.requestId, last);
   return anchors;
 }
+/**
+ * One ordering step of the thread, kept whole outside the component (WI-40): the account-scoped memory is read, ordered
+ * and written back in one call, and the anchors above are forgotten with that memory. Repeating the step with the same
+ * input returns the same order, so React Compiler may keep its last result while nothing it is given has changed.
+ */
+function placeEditingFlag() {
+  let editing = false;
+  return {
+    now: () => editing,
+    set: (value: boolean) => { editing = value; },
+    outside: (action: () => void) => () => { if (!editing) action(); },
+  };
+}
+function orderThread(owner: string, input: Parameters<typeof orderIntakeLocation>[1]) {
+  const memory = intakeLocationMemory(owner);
+  if (anchorGeneration !== memory.generation) {
+    placeAnchors.clear(); photoAnchors.clear(); anchorGeneration = memory.generation;
+  }
+  const ordered = orderIntakeLocation(memory.read(input.scope), input);
+  memory.write(input.scope, ordered.state);
+  return ordered;
+}
 /** Consecutive photos with one anchor are one line; the line of the newest moment also says what is happening now. */
 type PhotoGroup = { key: string; after: string | null; items: TaskPhotoItem[] };
 function groupPhotos(items: readonly TaskPhotoItem[], anchors: Map<string, string | null>, first: string | null): PhotoGroup[] {
@@ -301,9 +323,12 @@ export function IntakePresentation(props: Props) {
   const [mapReveal, setMapReveal] = useState<{ placeKey: string; tick: number; messageId?: string } | null>(null);
   // A confirmed place reopens its editor only on an explicit tap of its line; this is the place that tap was for.
   const [savedPlaceEdit, setSavedPlaceEdit] = useState<string | null>(null);
-  const askSeen = useRef(false);
+  // Whether this visit has shown the place's editor; set during the render that first shows it.
+  const [askSeen, setAskSeen] = useState(false);
   const [editingPlace, setEditingPlace] = useState(false);
-  const editingPlaceNow = useRef(false);
+  // Whether the place's editor is open right now, for handlers; a closure made once, so a guard built from it during render
+  // reads it only when pressed (WI-40: no ref passed through render).
+  const [placeEditing] = useState(placeEditingFlag);
   const closePlace = useRef<(() => void) | null>(null);
   const registerPlaceClose = useCallback((close: (() => void) | null) => { closePlace.current = close; }, []);
   const promptChanged = useRef(props.onLocationPromptReady); useSyncRef(promptChanged, props.onLocationPromptReady);
@@ -311,9 +336,9 @@ export function IntakePresentation(props: Props) {
     promptChanged.current?.(prompt);
   }, []);
   const reportEditingPlace = useCallback((editing: boolean) => {
-    editingPlaceNow.current = editing; setEditingPlace(editing);
-  }, []);
-  const outsidePlace = (action: () => void) => () => { if (!editingPlaceNow.current) action(); };
+    placeEditing.set(editing); setEditingPlace(editing);
+  }, [placeEditing]);
+  const outsidePlace = placeEditing.outside;
   const reduced = useReducedMotion();
   const photoConfirm = useConfirmSheet({ reduced });
   const summary = publicSummary(conversation.facts);
@@ -321,8 +346,8 @@ export function IntakePresentation(props: Props) {
   // the first pictures land; one that was opened with something in it is what was already there, and its pictures are simply in place. The memory
   // lives here, not in the card: the card moves from the top of the screen to the end of the thread when the draft is ready, and must not land them again.
   const landed = useAppear();
-  const beganEmpty = useRef(!conversation.facts.length && !conversation.messages.length);
-  landed.settle(draftStickers(summary), undefined, { afterLoading: beganEmpty.current });
+  const [beganEmpty] = useState(() => !conversation.facts.length && !conversation.messages.length);
+  landed.settle(draftStickers(summary), undefined, { afterLoading: beganEmpty });
   // Empty readback defaults to REVIEW for admission safety. It is not an AI
   // content assessment (for example, after the first provider call failed).
   const unassessedEmpty = conversation.safety === 'REVIEW'
@@ -376,15 +401,12 @@ export function IntakePresentation(props: Props) {
   // and price as well, so a place said first came back only at the very end. The final card keeps its own readiness
   // (`canReview`); the map never gates or replaces it, and the composer stays usable while the map is open.
   const askOpen = !props.roleSwitchPrompt && showPlace && (placeComplete ? editingSavedPlace : addressReady && !pointAskHidden);
-  if (askOpen) askSeen.current = true;
+  if (askOpen && !askSeen) setAskSeen(true);
+  const placeSeen = askSeen || askOpen;
   // Arrival animation keeps the route's stable key; retained history uses the durable ID after the first send.
   const orderScope = conversation.conversationId || props.conversationKey || '';
-  const orderMemory = intakeLocationMemory(props.conversationOwnerKey ?? orderScope);
-  if (anchorGeneration !== orderMemory.generation) {
-    placeAnchors.clear(); photoAnchors.clear(); anchorGeneration = orderMemory.generation;
-  }
   const geographyId = conversation.facts.find(fact => fact.key === 'need.task_geography')?.id;
-  const ordered = orderIntakeLocation(orderMemory.read(orderScope), {
+  const ordered = orderThread(props.conversationOwnerKey ?? orderScope, {
     scope: orderScope, messages: conversation.messages, roles: props.turnRoles ?? {},
     causalMessageId: geographyId ? [...conversation.messages].reverse().find(message => message.fromAi && message.proposedFactIds.includes(geographyId))?.id : undefined,
     pendingLocation: askOpen && needsPoint && !!requestedPlace,
@@ -393,9 +415,8 @@ export function IntakePresentation(props: Props) {
     preserveHistory: !open || conversation.safety === 'BLOCK', confirmationKey: fingerprint(placeKey),
     dismissed: pointAskHidden,
   });
-  orderMemory.write(orderScope, ordered.state);
   const anchor = placeComplete && ordered.state.active === null ? anchorPlace(conversation.conversationId, placeKey, confirmedPoints,
-    ordered.placement ? ordered.placement.after : conversation.messages.at(-1)?.id ?? null, askSeen.current, !!ordered.placement) : null;
+    ordered.placement ? ordered.placement.after : conversation.messages.at(-1)?.id ?? null, placeSeen, !!ordered.placement) : null;
   const send = () => { props.onSend(); };
   const reviewContentReady = props.canReview && !editingPlace;
   const reviewAllowed = reviewContentReady && !props.reviewDisabledReason;
@@ -461,7 +482,7 @@ export function IntakePresentation(props: Props) {
   const placeLine = placeComplete && anchor && place ? <ConfirmedPlaceLine testID="intake-place-line"
     entries={confirmedPlaceEntries(confirmedPoints, { geography: place.geography, exactAddress: place.exactAddress }, new Set(anchor.acknowledged))}
     onEdit={!placeDisabled && !editingSavedPlace && !editingPlace ? () => {
-      if (editingPlaceNow.current || placeLocked.current) return;
+      if (placeEditing.now() || placeLocked.current) return;
       Keyboard.dismiss(); setSavedPlaceEdit(placeKey);
     } : undefined} /> : null;
   // The photos: the controller's own list when it has one, otherwise what the conversation's facts already hold (read only).
@@ -511,7 +532,7 @@ export function IntakePresentation(props: Props) {
     welcomeDetail=""
     openings={conversation.review.boundNeedId ? [] : TASK_OPENINGS}
     placeholder="Opišite zadatak"
-    onBack={() => { if (editingPlaceNow.current && closePlace.current) closePlace.current(); else props.onBack(); }}
+    onBack={() => { if (placeEditing.now() && closePlace.current) closePlace.current(); else props.onBack(); }}
     onChange={props.onChange} onSend={send}
     onOptions={menu.length ? () => { Keyboard.dismiss(); setPanel('options'); } : undefined} voice={props.voice}
     // The "+" opens the photo sheet here, in the conversation, before the first word too: choosing a source is what opens
@@ -594,7 +615,7 @@ export function IntakePresentation(props: Props) {
     {panel === 'options' ? <ActionSheet label="Opcije razgovora" actions={menu} reduced={reduced} onClose={() => setPanel(null)} /> : null}
     {panel === 'photos' && attach ? <PhotoAttachSheet remaining={attach.remaining} disabledReason={attach.addReason}
       limits={photoLimits('TASK')} notice={TASK_PHOTO_NOTICE} reduced={reduced}
-      onPick={source => { if (!editingPlaceNow.current) props.onPhotoSource?.(source); }} onClose={() => setPanel(null)} /> : null}
+      onPick={source => { if (!placeEditing.now()) props.onPhotoSource?.(source); }} onClose={() => setPanel(null)} /> : null}
     {photoConfirm.sheet}
   </AiConversationShell>;
 }
