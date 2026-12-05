@@ -58,3 +58,10 @@ export function agreementMenuActions(input: AgreementMenuInput, commands: Agreem
   if (input.hasOther) rows.push({ key: 'safety', label: 'Prijavite ili blokirajte osobu', icon: 'shield', destructive: true, onPress: commands.onSafety, ...live });
   return rows;
 }
+
+const NO_COMMAND = () => {};
+/** Whether the menu has any row for this input (the "···" is offered only then), without the route's commands. */
+export function agreementMenuHasActions(input: AgreementMenuInput, hasTask: boolean): boolean {
+  return agreementMenuActions(input, { onOpenTask: hasTask ? NO_COMMAND : undefined, onChange: NO_COMMAND, onCancel: NO_COMMAND,
+    onLocation: NO_COMMAND, onProblem: NO_COMMAND, onSafety: NO_COMMAND }).length > 0;
+}

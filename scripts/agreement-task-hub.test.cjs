@@ -89,6 +89,7 @@ test('completion per person: the card offers the next step and opens the existin
   has(hub,"params: { id: person.agreementId, action: 'complete' }");
   has(hub,"item.radnje ? item.radnje.mozePotvrditiZavrsetak && item.stanje === 'AWAITING_REQUESTER'",'the server\'s allowed actions decide');
   has(page,"requestedCompletion={action === 'complete' && tab !== 'poruke'}");
-  has(page,"if (!completionAsked.current || !canComplete || !formCurrent()) return;",'the review opens only when this screen would allow it');
-  assert.ok(page.indexOf('useEffect(() => { requestedCompletionStep.current(); });') < page.indexOf("if (!foreground || (resumeRequired && !keepsContent)) return"),'the hook stays before the early returns');
+  const step="if (!pageDrawn || !completionAsked.current || !canComplete || !formCurrent()) return;";
+  has(page,step,'the review opens only when this screen would allow it, and only from a commit that draws the page');
+  assert.ok(page.indexOf(step) > 0 && page.indexOf(step) < page.indexOf("if (!foreground || (resumeRequired && !keepsContent)) return"),'the hook stays before the early returns');
 });

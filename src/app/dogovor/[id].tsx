@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, View, ScrollView, Platform, KeyboardAvoidingView, Keyboard, BackHandler, AppState, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -15,7 +15,9 @@ import { type AgreementTab } from '../../ui/v2/AgreementPresentation';
 import { agreementWaitsForMe } from '../../ui/agreements/AgreementWorkspace';
 import { AgreementCompletionReview } from '../../ui/agreements/AgreementCompletionReview';
 import { AgreementProblemExits, AgreementStatusView, AgreementProblemForm, AgreementProblemNote, AgreementProblemUnknown, overviewContent } from '../../ui/agreements/AgreementOverviewParts';
-import { agreementMenuActions } from '../../ui/agreements/agreementMenu';
+import { agreementMenuActions, agreementMenuHasActions, type AgreementMenuCommands, type AgreementMenuInput } from '../../ui/agreements/agreementMenu';
+import { useSyncRef } from '../../hooks/useSyncRef';
+import { settle } from '../../lib/settle';
 import type { OwnRating } from '../../ui/agreements/agreementStepsModel';
 import { ProductHeader } from '../../ui/product/ProductDetails';
 import { useIzvor } from '../../store/uloga';
@@ -56,7 +58,45 @@ async function bounded<T>(operation: () => Promise<T>, ms = 15_000): Promise<T> 
     })]);
   } finally { if (timer !== undefined) clearTimeout(timer); }
 }
+/** The workspace read of one Dogovor (module level, WI-40: the compiler does not lower value blocks inside a try). */
+async function readWorkspace({ izvor, id, accountId, accountRevision, ownsAccount }: { izvor: ReturnType<typeof useIzvor>; id: string;
+  accountId: string; accountRevision: number; ownsAccount: () => boolean }): Promise<Ishod<ProblemWorkspace | null>> {
+  try {
+    const data = await bounded(() => izvor.dogovor(id));
+    if (!ownsAccount()) return { ok: false, kod: 'ACCOUNT_CHANGED', poruka: 'Nalog je promenjen. Ponovo otvorite Dogovor.' };
+    if (data && data.id !== id) return { ok: false, kod: 'INVALID_RESPONSE', poruka: 'Dogovor nije dostupan.' };
+    if (!data) return { ok: true, podatak: null };
+    // "Ocenite saradnju" stayed on the footer after the rating was saved (phone, 2026-09-23): the workspace read does
+    // not say whether MY review exists. The existing own-review read does; it is asked only for a finished Dogovor
+    // I am a party of, inside this same guarded read, and like the problem details below it can never erase the
+    // Agreement it describes: a read that fails leaves the rating on offer.
+    let ownRating: OwnRating = 'NOT_APPLICABLE';
+    if (data.stanje === 'COMPLETED' && data.ucesnici.some(party => party.viSte && party.id === accountId)) {
+      // It runs after the workspace read, before the Dogovor first shows; a failed read changes nothing (the rating
+      // stays on offer), so it gets 5 s rather than the 15 s a command gets.
+      const review = await bounded(() => reviewsClientService.context(id, { accountId, accountRevision }), 5_000).catch(() => null);
+      if (!ownsAccount()) return { ok: false, kod: 'ACCOUNT_CHANGED', poruka: 'Nalog je promenjen. Ponovo otvorite Dogovor.' };
+      ownRating = !review?.ok ? 'UNKNOWN' : review.podatak.review ? 'GIVEN' : review.podatak.eligible ? 'DUE' : 'CLOSED';
+    }
+    if (data.problemOtvoren) {
+      const result = await agreementProblemService.read(id, data.verzija, data.ucesnici.map(party => party.id), { accountId, accountRevision })
+        .catch(() => null);
+      if (!ownsAccount()) return { ok: false, kod: 'ACCOUNT_CHANGED', poruka: 'Nalog je promenjen. Ponovo otvorite Dogovor.' };
+      if (result?.ok && result.podatak.state === 'AVAILABLE') {
+        return { ok: true, podatak: { ...data, problemReport: result.podatak.report, problemReportState: 'AVAILABLE', ownRating } };
+      }
+      // Optional report details cannot erase an independently read Agreement.
+      // The base open flag remains authoritative; absent/conflicting detail is unknown.
+      return { ok: true, podatak: { ...data, problemReport: null,
+        problemReportState: result?.ok && result.podatak.state === 'LEGACY_UNAVAILABLE' ? 'LEGACY_UNAVAILABLE' : 'UNAVAILABLE', ownRating } };
+    }
+    return { ok: true, podatak: { ...data, problemReport: null, problemReportState: 'ABSENT', ownRating } };
+  } catch { return { ok: false, kod: 'AGREEMENT_READ_FAILED', poruka: 'Dogovor nije učitan. Proverite vezu i pokušajte ponovo.' }; }
+}
 function backToAgreements() { if (router.canGoBack()) router.back(); else router.replace('/dogovori'); }
+function AgreementMenuSheet({ input, commands, onClose }: { input: AgreementMenuInput; commands: AgreementMenuCommands; onClose: () => void }) {
+  return <ActionSheet label="Radnje Dogovora" actions={agreementMenuActions(input, commands)} onClose={onClose} />;
+}
 function AgreementStatus(props: { loading?: boolean; error?: boolean; retry?: () => void }) { return <AgreementStatusView {...props} back={backToAgreements} />; }
 export default function Dogovor() {
   // A notification about a message opens the conversation itself, not the overview it lives behind.
@@ -84,15 +124,17 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
   const standaloneChat = requestedTab === 'poruke';
   const leaveChat = useCallback(() => { if (router.canGoBack()) router.back(); else router.replace('/dogovori'); }, []);
   // A retained geometry callback from a prior Poruke visit cannot acknowledge a later visit.
-  const chatVisit = useRef<object>({}), tabRef = useRef(tab);
+  // The visit is drawn from state (WI-40): the ref answers retained handlers, the state the render that made them.
+  const [renderedChatVisit, setChatVisitShown] = useState<object>(() => ({}));
+  const chatVisit = useRef<object>(renderedChatVisit), tabRef = useRef(tab);
+  const renewChatVisit = useCallback(() => { const visit = {}; chatVisit.current = visit; setChatVisitShown(visit); }, []);
   const setTab = useCallback((next: AgreementTab) => {
-    if (next !== tabRef.current) { chatVisit.current = {}; tabRef.current = next; }
+    if (next !== tabRef.current) { renewChatVisit(); tabRef.current = next; }
     updateTab(next);
-  }, []);
+  }, [renewChatVisit]);
   // The router may retain this account/Agreement while changing its tab intent.
   // Consume that change once; later renders/focus must preserve the user's tab.
   useEffect(() => { setTab(requestedTab); }, [requestedTab, requestedMessageId, setTab]);
-  const renderedChatVisit = chatVisit.current;
   // Survives the foreground freshness gate and the Pregled/Poruke switch, but not
   // a different account incarnation or Agreement (the route content is keyed above).
   // An arriving P4 target creates a fresh bounded B3 window/geometry owner. It does
@@ -119,6 +161,8 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
   const reducedMotion = useReducedMotion();
   const completionDisplay = useRef<object | null>(null);
   const completionReviewRef = useRef<CompletionReview | null>(null), completionReadEpoch = useRef(0);
+  // The read a review may belong to, as drawn: written together with `completionReadEpoch` (WI-40).
+  const [renderedCompletionRead, setCompletionRead] = useState(0);
   const closeCompletionReview = useCallback(() => {
     completionReviewRef.current = null; setCompletionReview(null);
   }, []);
@@ -137,46 +181,16 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
   const read = useCallback(async (): Promise<Ishod<ProblemWorkspace | null>> => {
     // A review belongs to one exact read. Invalidate synchronously, before a refresh
     // can yield: neither a retained confirm nor a retained opener may reuse its terms.
-    completionReadEpoch.current++; closeCompletionReview();
+    completionReadEpoch.current++; setCompletionRead(completionReadEpoch.current); closeCompletionReview();
     if (!ownsAccount()) return { ok: false, kod: 'ACCOUNT_CHANGED', poruka: 'Nalog je promenjen. Ponovo otvorite Dogovor.' };
-    try {
-      const data = await bounded(() => izvor.dogovor(id));
-      if (!ownsAccount()) return { ok: false, kod: 'ACCOUNT_CHANGED', poruka: 'Nalog je promenjen. Ponovo otvorite Dogovor.' };
-      if (data && data.id !== id) return { ok: false, kod: 'INVALID_RESPONSE', poruka: 'Dogovor nije dostupan.' };
-      if (!data) return { ok: true, podatak: null };
-      // "Ocenite saradnju" stayed on the footer after the rating was saved (phone, 2026-09-23): the workspace read does
-      // not say whether MY review exists. The existing own-review read does; it is asked only for a finished Dogovor
-      // I am a party of, inside this same guarded read, and like the problem details below it can never erase the
-      // Agreement it describes: a read that fails leaves the rating on offer.
-      let ownRating: OwnRating = 'NOT_APPLICABLE';
-      if (data.stanje === 'COMPLETED' && data.ucesnici.some(party => party.viSte && party.id === accountId)) {
-        // It runs after the workspace read, before the Dogovor first shows; a failed read changes nothing (the rating
-        // stays on offer), so it gets 5 s rather than the 15 s a command gets.
-        const review = await bounded(() => reviewsClientService.context(id, { accountId, accountRevision }), 5_000).catch(() => null);
-        if (!ownsAccount()) return { ok: false, kod: 'ACCOUNT_CHANGED', poruka: 'Nalog je promenjen. Ponovo otvorite Dogovor.' };
-        ownRating = !review?.ok ? 'UNKNOWN' : review.podatak.review ? 'GIVEN' : review.podatak.eligible ? 'DUE' : 'CLOSED';
-      }
-      if (data.problemOtvoren) {
-        const result = await agreementProblemService.read(id, data.verzija, data.ucesnici.map(party => party.id), { accountId, accountRevision })
-          .catch(() => null);
-        if (!ownsAccount()) return { ok: false, kod: 'ACCOUNT_CHANGED', poruka: 'Nalog je promenjen. Ponovo otvorite Dogovor.' };
-        if (result?.ok && result.podatak.state === 'AVAILABLE') {
-          return { ok: true, podatak: { ...data, problemReport: result.podatak.report, problemReportState: 'AVAILABLE', ownRating } };
-        }
-        // Optional report details cannot erase an independently read Agreement.
-        // The base open flag remains authoritative; absent/conflicting detail is unknown.
-        return { ok: true, podatak: { ...data, problemReport: null,
-          problemReportState: result?.ok && result.podatak.state === 'LEGACY_UNAVAILABLE' ? 'LEGACY_UNAVAILABLE' : 'UNAVAILABLE', ownRating } };
-      }
-      return { ok: true, podatak: { ...data, problemReport: null, problemReportState: 'ABSENT', ownRating } };
-    } catch { return { ok: false, kod: 'AGREEMENT_READ_FAILED', poruka: 'Dogovor nije učitan. Proverite vezu i pokušajte ponovo.' }; }
+    return readWorkspace({ izvor, id, accountId, accountRevision, ownsAccount });
   }, [izvor, id, accountId, accountRevision, ownsAccount, closeCompletionReview]);
   const workspace = useOwnedEditor(read);
-  const renderedCompletionRead = completionReadEpoch.current;
-  const activeRef = useRef(!AppState.currentState || AppState.currentState === 'active');
-  const freshRef = useRef(activeRef.current), resumeGeneration = useRef(0);
-  const [foreground, setForeground] = useState(activeRef.current);
-  const [resumeRequired, setResumeRequired] = useState(!activeRef.current);
+  const [initiallyActive] = useState(() => !AppState.currentState || AppState.currentState === 'active');
+  const activeRef = useRef(initiallyActive);
+  const freshRef = useRef(initiallyActive), resumeGeneration = useRef(0);
+  const [foreground, setForeground] = useState(initiallyActive);
+  const [resumeRequired, setResumeRequired] = useState(!initiallyActive);
   const [resumeEpoch, setResumeEpoch] = useState(0);
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
@@ -184,7 +198,7 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
       // It is not a new visit: keep chat controls and the current workspace until a real lifecycle edge.
       if (state === 'active' && activeRef.current) return;
       closeCompletionReview();
-      chatVisit.current = {};
+      renewChatVisit();
       activeRef.current = state === 'active';
       freshRef.current = false;
       resumeGeneration.current++;
@@ -192,7 +206,7 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
       setForeground(activeRef.current); setResumeRequired(true);
     });
     return () => { subscription.remove(); activeRef.current = false; freshRef.current = false; resumeGeneration.current++; };
-  }, [closeCompletionReview]);
+  }, [closeCompletionReview, renewChatVisit]);
   useEffect(() => {
     // Wait for an in-flight mutation, then replace the pre-background snapshot.
     // A retained callback remains fenced throughout the resume read.
@@ -221,13 +235,14 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
   const groupModel = useGroupContext(id, enabled && !!dogovor
     && dogovor.ucesnici.some(party => party.viSte && party.id === accountId));
   const incomingChatAvailable = useRef(false);
-  incomingChatAvailable.current = dogovor?.chatDostupan === true;
+  useSyncRef(incomingChatAvailable, dogovor?.chatDostupan === true);
+  const workspaceRefresh = workspace.refresh, historyRefresh = messages.refresh;
   const refreshIncoming = useCallback(async () => {
     // Independent owned reads: permissions/terms stay fresh even while Poruke is
     // open. History never sends a message or acknowledges its display.
-    await Promise.all([workspace.refresh(),
-      ...(tabRef.current === 'poruke' && incomingChatAvailable.current ? [messages.refresh('silent')] : [])]);
-  }, [messages.refresh, workspace.refresh]);
+    await Promise.all([workspaceRefresh(),
+      ...(tabRef.current === 'poruke' && incomingChatAvailable.current ? [historyRefresh('silent')] : [])]);
+  }, [historyRefresh, workspaceRefresh]);
   // A join itself schedules a fresh read. Tying this owner to `enabled` would
   // close its channel on loading, rejoin after the read, then repeat forever.
   // Transient write/read fences still disable actions; they do not own a channel.
@@ -254,7 +269,7 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
     && foreground && !resumeRequired && !messages.loading && !messages.error && !!messages.data?.length;
   const chatAdmitted = !!dogovor && !workspace.loading && !workspace.error && !workspace.uncertain && foreground && !resumeRequired;
   const currentChat = useRef({ rows: messages.data, dogovor, ready: messageReadReady, admitted: chatAdmitted });
-  currentChat.current = { rows: messages.data, dogovor, ready: messageReadReady, admitted: chatAdmitted };
+  useSyncRef(currentChat, { rows: messages.data, dogovor, ready: messageReadReady, admitted: chatAdmitted });
   const displayedAcks = useRef<{ focus: object | null; visit: object; rows: typeof messages.data; ids: Set<string> }>(
     { focus: null, visit: renderedChatVisit, rows: null, ids: new Set() });
   const chatCurrent = () => tabRef.current === 'poruke' && chatVisit.current === renderedChatVisit
@@ -317,14 +332,10 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
   // Opened from the task screen's "Potvrdite završetak" / "Zadatak je gotov": the same review opens once, when the
   // server's actions allow it; every permission and readback rule of this screen still applies.
   const completionAsked = useRef(requestedCompletion);
-  const requestedCompletionStep = useRef<() => void>(() => {});
-  useEffect(() => { requestedCompletionStep.current(); });
   // Opened from a person's card on the task screen (owner's Dogovor concept, 21.11.2026): only the completion review shows, over a
   // plain page, and the person is back on the task screen once it is sent or closed. No permission or an error falls back to the page.
   const [completionFlow, setCompletionFlow] = useState(requestedCompletion);
   const completionFlowRef = useRef(requestedCompletion);
-  const completionFlowStep = useRef<() => void>(() => {});
-  useEffect(() => { completionFlowStep.current(); });
   // Owner's Dogovor concept (21.11.2026): a Dogovor lives on the screen of its task (people, steps, group, changes). Opened from
   // anywhere else (a notification, Home, the schedule, ratings), the overview hands over to that screen once it knows the task.
   const handedOver = useRef(false);
@@ -346,21 +357,45 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
     const timer = setInterval(() => { if (!workspaceBusy) void refreshWorkspace(); }, 20_000);
     return () => clearInterval(timer);
   }, [runningDogovor, foreground, resumeRequired, renderedFormFocus, completionReview, completing, workspaceBusy, refreshWorkspace]);
-  if (!foreground || (resumeRequired && !keepsContent)) return <AgreementStatus loading />;
-  if (!dogovor) return <AgreementStatus loading={workspace.loading} error={!!workspace.error} retry={() => void osvezi()} />;
-
   // Party identity comes from the Agreement, not the user's currently selected intent.
-  const me = dogovor.ucesnici.find(party => party.viSte && party.id === accountId);
+  const me = dogovor?.ucesnici.find(party => party.viSte && party.id === accountId);
   const worker = me?.uloga === 'uskocer', requester = me?.uloga === 'narucilac';
-  const active = dogovor.stanje === 'CONFIRMED' || dogovor.stanje === 'AWAITING_REQUESTER';
+  const active = dogovor?.stanje === 'CONFIRMED' || dogovor?.stanje === 'AWAITING_REQUESTER';
   // PKG-007: the server's actionState (already excluding a pending change) is the only
   // completion authority; status and party stay a necessary display condition, never a
   // substitute. Missing or unconfirmed permissions fail closed until an explicit readback.
-  const radnje = dogovor.radnje ?? null;
+  const radnje = dogovor?.radnje ?? null;
   const canComplete = active && !!me && !!radnje && (worker ? radnje.mozeOznacitiZavrsetak : requester && radnje.mozePotvrditiZavrsetak);
-  const other = dogovor.ucesnici.find(party => !party.viSte);
+  const other = dogovor?.ucesnici.find(party => !party.viSte);
   const formCurrent = () => enabled && !!me && ownsAccount() && activeRef.current && freshRef.current &&
     renderedFormFocus !== null && formFocus.current === renderedFormFocus;
+  // What the page draws (WI-40): the same condition without the live refs, which belong to handlers and effects.
+  const formShown = enabled && !!me && ownsAccount() && renderedFormFocus !== null;
+  // This is presentation staging only. The existing completion command still
+  // owns every permission, serialization, timeout and readback rule.
+  const openCompletionReview = () => {
+    if (!dogovor || !canComplete || !formCurrent() || completionReviewRef.current ||
+      completionReadEpoch.current !== renderedCompletionRead) return;
+    const review = { agreement: dogovor, focus: renderedFormFocus!, readEpoch: renderedCompletionRead };
+    completionReviewRef.current = review; setCompletionReview(review);
+  };
+  // The two completion steps run after each commit that draws the page, with that commit's values (WI-40: they were refs
+  // rewritten on every render, so a render that drew only the status screen ran a closure of an earlier page).
+  const pageDrawn = foreground && !(resumeRequired && !keepsContent) && !!dogovor;
+  useEffect(() => {
+    if (!pageDrawn || !completionAsked.current || !canComplete || !formCurrent()) return;
+    completionAsked.current = false;
+    openCompletionReview();
+  });
+  const leaveCompletionFlow = useEffectEvent(() => { completionFlowRef.current = false; setCompletionFlow(false); });
+  const workspaceLoading = workspace.loading;
+  useEffect(() => {
+    // The server does not allow this step (any more): the page itself says why and what is left.
+    if (pageDrawn && completionFlowRef.current && !workspaceLoading && !completing && !canComplete) leaveCompletionFlow();
+  }, [pageDrawn, workspaceLoading, completing, canComplete]);
+  if (!foreground || (resumeRequired && !keepsContent)) return <AgreementStatus loading />;
+  if (!dogovor) return <AgreementStatus loading={workspace.loading} error={!!workspace.error} retry={() => void osvezi()} />;
+
   const report = dogovor.problemReport;
   const reportProblem = async () => {
     if (!formCurrent() || !active || dogovor.problemOtvoren || !(problemAttempt ?? problemText.trim())) return;
@@ -397,7 +432,7 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
     if (!canComplete || !enabled || !me || !ownsAccount() || !activeRef.current || !freshRef.current) return false;
     const display = {};
     let succeeded = false;
-    try { await workspace.save(async () => {
+    await settle(() => workspace.save(async () => {
       // Display ownership only: the existing editor still decides whether this write can start.
       completionDisplay.current = display; setCompleting(true);
       const result = await bounded<Ishod<unknown>>(() => worker ? izvor.oznaciZavrsetak(id, shownVersion) : izvor.potvrdiZavrsetak(id, shownVersion));
@@ -413,22 +448,16 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
         ? 'Nismo uspeli da zabeležimo da je zadatak gotov. Osvežite Dogovor pa pokušajte ponovo.' : 'Nismo uspeli da zabeležimo potvrdu završetka. Osvežite Dogovor pa pokušajte ponovo.' };
       succeeded = true;
       return next;
-    }); } finally {
+    }), () => {
       if (completionDisplay.current === display) { completionDisplay.current = null; setCompleting(false); }
-    }
+    });
     return succeeded;
   };
-  // This is presentation staging only. The existing completion command still
-  // owns every permission, serialization, timeout and readback rule.
-  const openCompletionReview = () => {
-    if (!canComplete || !formCurrent() || completionReviewRef.current ||
-      completionReadEpoch.current !== renderedCompletionRead) return;
-    const review = { agreement: dogovor, focus: renderedFormFocus!, readEpoch: renderedCompletionRead };
-    completionReviewRef.current = review; setCompletionReview(review);
-  };
-  const reviewingCompletion = completionReview !== null && completionReviewRef.current === completionReview &&
-    completionReview.agreement === dogovor && completionReview.focus === formFocus.current &&
-    completionReview.readEpoch === completionReadEpoch.current && canComplete && formCurrent();
+  // Drawn from state only (WI-40): the review, its focus and its read are written together with their refs, and a blur or a new
+  // read closes the review in the same step, so the handlers below still check the live refs before they act.
+  const reviewingCompletion = completionReview !== null &&
+    completionReview.agreement === dogovor && completionReview.focus === renderedFormFocus &&
+    completionReview.readEpoch === renderedCompletionRead && canComplete && formShown;
   const confirmCompletionReview = () => {
     if (!reviewingCompletion || completionReviewRef.current !== completionReview || !formCurrent() ||
       completionReview!.readEpoch !== completionReadEpoch.current || completionReview!.focus !== formFocus.current) return;
@@ -441,18 +470,9 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
       if (ok) backToAgreements(); else { completionFlowRef.current = false; setCompletionFlow(false); }
     });
   };
-  requestedCompletionStep.current = () => {
-    if (!completionAsked.current || !canComplete || !formCurrent()) return;
-    completionAsked.current = false;
-    openCompletionReview();
-  };
   const dismissCompletionReview = () => {
     if (completionReviewRef.current === completionReview) closeCompletionReview();
     if (completionFlowRef.current && !completing) backToAgreements();
-  };
-  completionFlowStep.current = () => {
-    // The server does not allow this step (any more): the page itself says why and what is left.
-    if (completionFlowRef.current && !workspace.loading && !completing && !canComplete) { completionFlowRef.current = false; setCompletionFlow(false); }
   };
 
   // ---- presentation (state above is untouched by PKG-011) ----
@@ -481,16 +501,19 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
     router.push(requester ? { pathname: '/potrebe/[id]/pregled', params: { id: needId } } : { pathname: '/prilike/[id]', params: { id: needId } });
   } : undefined;
   // The Dogovor's "···" menu, reachable from both Pregled and Poruke.
-  const menuActions = agreementMenuActions({ party: !!me, hasOther: !!other, active, requester, canChange,
+  const menuInput: AgreementMenuInput = { party: !!me, hasOther: !!other, active, requester, canChange,
     // A conversation on its own has no overview to scroll to: the place is on the task screen.
     hasLocation: !standaloneChat && dogovor.rezim !== 'DALJINSKI' && dogovor.kontakt.lokacijaPostoji,
-    problemFree: !dogovor.problemOtvoren && !report, enabled }, {
+    problemFree: !dogovor.problemOtvoren && !report, enabled };
+  // The commands reach the sheet as props, and the sheet builds its rows (WI-40: they are handlers, never called while drawing).
+  const menuCommands: AgreementMenuCommands = {
     onOpenTask: openTask,
     onChange: () => toChanges('propose'), onCancel: () => toChanges('cancel'),
     onLocation: () => scrollToAnchor('place'),
     onProblem: standaloneChat ? () => { if (formCurrent()) router.push({ pathname: '/dogovor/[id]', params: { id, action: 'problem' } }); } : openProblemForm,
     onSafety: () => { if (other && formCurrent()) router.navigate({ pathname: '/bezbednost', params: { targetAccountId: other.id, agreementId: id } }); },
-  });
+  };
+  const hasMenu = agreementMenuHasActions(menuInput, !!me && !!dogovor.izvor?.zadatakId);
   // The same step, said at the head of Poruke only when it is mine (review r4 rd): words, never an action.
   const waitingForMe = me ? agreementWaitsForMe({ state: dogovor.stanje, requester, change: stepChange, ownRating: dogovor.ownRating }) : null;
   // ---- a problem: the note about one that was reported (and the three ways on, R04), or the form that reports one ----
@@ -552,7 +575,7 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
         channels={channels} standalone={standaloneChat}
         waiting={waitingForMe} onOverview={standaloneChat ? leaveChat : () => setTab('pregled')}
         // The conversation's own "···" (the overview has none, J15), so "Prijavite ili blokirajte osobu" and the rest are reachable while Poruke is shown.
-        onMore={menuActions.length ? () => { if (ownsAccount()) setMenuOpen(true); } : undefined}
+        onMore={hasMenu ? () => { if (ownsAccount()) setMenuOpen(true); } : undefined}
         onBack={standaloneChat && !fromInbox ? leaveChat : fromInbox ? () => {
           if (renderedFormFocus !== null && formFocus.current === renderedFormFocus && ownsAccount() && activeRef.current && freshRef.current) {
             if (router.canGoBack()) router.back(); else router.replace('/poruke');
@@ -574,7 +597,7 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
     </KeyboardAvoidingView>
     {/* This screen covers the navigator that hosts the outcome bar, so it carries its own host, above its footer. Only the
         overview: the conversation has a composer in that place. */}
-    {menuOpen && menuActions.length ? <ActionSheet label="Radnje Dogovora" actions={menuActions} onClose={() => setMenuOpen(false)} /> : null}
+    {menuOpen && hasMenu ? <AgreementMenuSheet input={menuInput} commands={menuCommands} onClose={() => setMenuOpen(false)} /> : null}
   </SafeAreaView>;
 }
 
