@@ -89,11 +89,15 @@ export function PeekSheet({ label, active, onClose, children, bottomInset = sys.
     backgroundComponent={PeekBackground} handleComponent={handle ? PeekHandle : null}>
     {scrollable ? <BottomSheetScrollView key={contentKey} contentContainerStyle={[s.content, !handle && s.unhandled]}
       keyboardShouldPersistTaps="handled" bounces={false} showsVerticalScrollIndicator>
-      {children(dismiss)}
-    </BottomSheetScrollView> : <BottomSheetView style={[s.content, !handle && s.unhandled]}>{children(dismiss)}</BottomSheetView>}
-    {overlay ? <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>{overlay(dismiss)}</View> : null}
+      <Slot render={children} dismiss={dismiss} />
+    </BottomSheetScrollView> : <BottomSheetView style={[s.content, !handle && s.unhandled]}><Slot render={children} dismiss={dismiss} /></BottomSheetView>}
+    {overlay ? <View pointerEvents="box-none" style={StyleSheet.absoluteFill}><Slot render={overlay} dismiss={dismiss} /></View> : null}
   </BottomSheet>;
 }
+
+/** Draws a render prop with the sheet's `dismiss`. A component boundary, so the sheet's render never calls a function
+ * that holds its ref-reading close command (WI-40); the drawn content is the same. */
+function Slot({ render, dismiss }: { render: (dismiss: () => void) => ReactNode; dismiss: () => void }) { return <>{render(dismiss)}</>; }
 
 const s = StyleSheet.create({
   sheet: { marginHorizontal: sys.space.base },

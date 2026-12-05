@@ -14,3 +14,7 @@ export type Attempt<T> = { threw: false; value: T } | { threw: true; error: unkn
 export async function attempt<T>(work: () => Promise<T>): Promise<Attempt<T>> {
   try { return { threw: false, value: await work() }; } catch (error) { return { threw: true, error }; }
 }
+/** Synchronous `try … catch` that only reports whether `work` finished without throwing. */
+export function attemptSync(work: () => void): boolean {
+  try { work(); return true; } catch { return false; }
+}

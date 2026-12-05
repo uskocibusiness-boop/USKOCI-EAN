@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useInsertionEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { ActivityIndicator, Platform, RefreshControl, ScrollView, StyleSheet, TextInput, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { Image } from 'expo-image';
 import type { PorukaProjekcija } from '../contracts/projections';
+import { observeOutbox, type ObservedOutbox } from './agreementObservedOutbox';
 import { sameMessagePhotos, sameMessageVoice, type createAgreementOutbox, type OutboxError } from '../data/agreementOutbox';
 import { voiceMessagesBuilt } from '../data/voiceMessagesGate';
 import { useAgreementVoice, type AgreementVoiceScope, type AgreementVoiceController } from '../hooks/useAgreementVoice';
@@ -178,6 +179,20 @@ function TerminalPhotoRecovery({ photos, capturing }: { photos: AgreementPhotosC
  * 2.000-character limit. An unknown outcome is checked with an authoritative message read, never an automatic retry. Explicit resend retains the same client message id. A closed Dogovor
  * draws no field, only one grey sentence under the thread. The composer stays above the keyboard.
  */
+/** The screen's reading position lives in a ref the screen passes down; written through here, never as a prop (WI-40). */
+function keepReadingPosition(target: { current: AgreementReadingPosition }, value: AgreementReadingPosition) { target.current = value; }
+
+/** Whether a gallery still shows what its message holds now (the read, the outbox and the photos it was opened from). */
+function galleryStillShows(value: MessageGallery, now: { loading: boolean; error: unknown; outbox: Outbox;
+  photos?: { agreementId?: string } | null; state: { entries: readonly { command: { clientMessageId: string; photos?: { assetIds: readonly string[] } }; messageId?: string | null }[] };
+  messages: readonly PorukaProjekcija[] }) {
+  if (now.loading || now.error || now.outbox !== value.outbox || now.photos?.agreementId !== value.context.agreementId) return false;
+  const entry = value.localId ? now.state.entries.find(item => item.command.clientMessageId === value.localId) : null;
+  const ids = value.localId ? entry?.messageId === value.context.messageId ? entry?.command.photos?.assetIds : undefined
+    : now.messages.find(item => item.id === value.context.messageId)?.fotografije?.map(item => item.assetId);
+  return !!ids && ids.length === value.photos.length && ids.every((id, index) => id === value.photos[index].assetId);
+}
+
 export function AgreementChat(props: Props) {
   return voiceMessagesBuilt() && Platform.OS === 'android' && props.voiceScope
     ? <VoiceEnabledAgreementChat {...props} voiceScope={props.voiceScope} /> : <AgreementChatContent {...props} />;
@@ -205,10 +220,12 @@ function AgreementChatContent({ messages, loading, error, writable, terminal, re
   const [focused, setFocused] = useState(false);
   const list = useRef<ScrollView>(null);
   // Native layout/keyboard scroll events describe geometry, not a decision to stop following.
-  const following = useRef(readingPosition?.current.following ?? true);
+  // Read once, when the chat mounts (lazy state, WI-40); the refs below then follow the person's scrolling.
+  const [initiallyFollowing] = useState(() => readingPosition?.current.following ?? true);
+  const following = useRef(initiallyFollowing);
   const userScrolling = useRef(false);
   const readingOffset = useRef(readingPosition?.current.offset ?? 0);
-  const restoring = useRef(!following.current);
+  const restoring = useRef(!initiallyFollowing);
   const rowPositions = useRef(new Map<string, number>());
   const bubblePositions = useRef(new Map<string, { y: number; height: number }>());
   const visibilityFrame = useRef<number | null>(null);
@@ -219,19 +236,21 @@ function AgreementChatContent({ messages, loading, error, writable, terminal, re
   const previousLayout = useRef(layoutIdentity);
   // Insertion, eviction, a changed bubble/day/photo or font size retires old native
   // measurements. In particular an unchanged first ID does not prove the rest stayed put.
-  if (previousLayout.current !== layoutIdentity) {
+  // Ran in render; an insertion effect keeps it before every child effect and native layout event of the commit (WI-40).
+  useInsertionEffect(() => {
+    if (previousLayout.current === layoutIdentity) return;
     previousLayout.current = layoutIdentity;
     if (!following.current) restoring.current = true;
     rowPositions.current.clear();
     bubblePositions.current.clear();
     scrollObserved.current = false;
-  }
+  });
   const restoreFrame = useRef<number | null>(null);
   const mounted = useRef(true);
   const geometry = useRef({ offset: 0, viewport: 0, content: 0 });
   const contextHeight = useRef(0);
   const followFrame = useRef<number | null>(null);
-  const [showLatest, setShowLatest] = useState(!following.current);
+  const [showLatest, setShowLatest] = useState(!initiallyFollowing);
   const remember = () => {
     if (!mounted.current || !readingPosition) return;
     const offset = readingOffset.current;
@@ -243,7 +262,7 @@ function AgreementChatContent({ messages, loading, error, writable, terminal, re
         closest = y; anchor = { messageId: message.id, within: offset - y };
       }
     }
-    readingPosition.current = { following: following.current, offset, ...(anchor ? { anchor } : {}) };
+    keepReadingPosition(readingPosition, { following: following.current, offset, ...(anchor ? { anchor } : {}) });
   };
   const cancelRestoreFrame = () => {
     if (restoreFrame.current !== null) cancelAnimationFrame(restoreFrame.current);
@@ -342,20 +361,14 @@ function AgreementChatContent({ messages, loading, error, writable, terminal, re
   };
   const source = useRef({ messages, support, loading, error, photos, terminal, writable, outbox, state, refresh, onDisplayedMessageIds });
   useSyncRef(source, { messages, support, loading, error, photos, terminal, writable, outbox, state, refresh, onDisplayedMessageIds });
-  const galleryCurrent = (value: MessageGallery) => {
-    const now = source.current;
-    if (!mounted.current || now.loading || now.error || now.outbox !== value.outbox || now.photos?.agreementId !== value.context.agreementId) return false;
-    const entry = value.localId ? now.state.entries.find(item => item.command.clientMessageId === value.localId) : null;
-    const ids = value.localId ? entry?.messageId === value.context.messageId ? entry?.command.photos?.assetIds : undefined
-      : now.messages.find(item => item.id === value.context.messageId)?.fotografije?.map(item => item.assetId);
-    return !!ids && ids.length === value.photos.length && ids.every((id, index) => id === value.photos[index].assetId);
-  };
+  const galleryCurrent = (value: MessageGallery) => mounted.current && galleryStillShows(value, source.current);
   const openGallery = (value: MessageGallery) => {
     if (!galleryCurrent(value)) return;
     covered.current = true; setGallery(value);
   };
   const closeGallery = () => { covered.current = false; setGallery(null); reportDisplayed(); };
-  const visibleGallery = gallery && galleryCurrent(gallery) ? gallery : null;
+  // This render's props are what `source` will hold; the render asks them directly (WI-40: no ref read in render).
+  const visibleGallery = gallery && galleryStillShows(gallery, { loading, error, outbox, photos, state, messages }) ? gallery : null;
   useEffect(() => { if (gallery && !visibleGallery) closeGallery(); }, [gallery, visibleGallery]);
   const loadHistory = (direction: 'older' | 'newer') => {
     if (!mounted.current || source.current.messages !== messages || loadingOlder || loadingNewer || loading || error) return;
@@ -428,29 +441,17 @@ function AgreementChatContent({ messages, loading, error, writable, terminal, re
       && sameMessageVoice(entry.command.voice, message.glas ? { agreementVersion: message.dogovorVerzija!, assetId: message.glas.assetId } : undefined)
       && (!entry.messageId || message.id === entry.messageId));
   const receiptKey = (entry: typeof state.entries[number]) => JSON.stringify(entry.command);
-  const observedOutbox = useRef({ owner: outbox, hydrated: false, historical: new Set<string>(), canonical: new Set<string>() });
-  if (observedOutbox.current.owner !== outbox) observedOutbox.current = {
-    owner: outbox, hydrated: false, historical: new Set(), canonical: new Set(),
-  };
-  const observed = observedOutbox.current;
-  if (ready && !observed.hydrated) {
-    observed.hydrated = true;
-    for (const entry of state.entries) if (entry.state === 'confirmed') observed.historical.add(receiptKey(entry));
-  }
-  const observedVoice = useRef({ owner: voice?.outbox, hydrated: false });
-  if (observedVoice.current.owner !== voice?.outbox) observedVoice.current = { owner: voice?.outbox, hydrated: false };
-  if (voice?.outboxState.phase === 'ready' && !observedVoice.current.hydrated) {
-    observedVoice.current.hydrated = true;
-    for (const entry of voice.outboxState.entries) if (entry.state === 'confirmed') observed.historical.add(receiptKey(entry));
-  }
-  // Confirmed receipts have no chronological timestamp. Hydrated receipts and already
-  // observed canonical rows must never reappear at the end of an older server window.
-  // Newly confirmed sends still show until their first exact canonical read, even if
-  // React batches away the intermediate sending render. Keep bookkeeping outbox-bounded.
-  const currentKeys = new Set(entries.map(receiptKey));
-  for (const key of observed.historical) if (!currentKeys.has(key)) observed.historical.delete(key);
-  for (const key of observed.canonical) if (!currentKeys.has(key)) observed.canonical.delete(key);
-  for (const entry of entries) if (matchesCanonical(entry)) observed.canonical.add(receiptKey(entry));
+  // Which confirmed receipts were already there (hydration) or already read back: previous-render state advanced during
+  // render only when it changes, by the pure `observeOutbox` (WI-40; it was a ref mutated in render).
+  const [observedState, setObservedState] = useState<ObservedOutbox>(() => ({ owner: outbox, hydrated: false,
+    voiceOwner: voice?.outbox, voiceHydrated: false, historical: new Set(), canonical: new Set() }));
+  const observed = observeOutbox(observedState, {
+    owner: outbox, ready, confirmed: state.entries.filter(entry => entry.state === 'confirmed').map(receiptKey),
+    voiceOwner: voice?.outbox, voiceReady: voice?.outboxState.phase === 'ready',
+    voiceConfirmed: voice ? voice.outboxState.entries.filter(entry => entry.state === 'confirmed').map(receiptKey) : [],
+    current: new Set(entries.map(receiptKey)), canonical: entries.filter(matchesCanonical).map(receiptKey),
+  });
+  if (observed !== observedState) setObservedState(observed);
   const local = entries.filter(entry => !matchesCanonical(entry)
     && !(entry.state === 'confirmed' && (observed.historical.has(receiptKey(entry)) || observed.canonical.has(receiptKey(entry)))));
   const denied = entries.some(entry => entry.error === 'READ_ONLY' || entry.error === 'NOT_AVAILABLE');
@@ -510,7 +511,7 @@ function AgreementChatContent({ messages, loading, error, writable, terminal, re
             geometry.current.offset = readingOffset.current;
             // Native row layouts follow this context measurement; retain the same anchor
             // while updating only its fallback offset.
-            if (readingPosition) readingPosition.current = { ...readingPosition.current, offset: readingOffset.current };
+            if (readingPosition) keepReadingPosition(readingPosition, { ...readingPosition.current, offset: readingOffset.current });
             list.current?.scrollTo({ y: readingOffset.current, animated: false });
           }
         }}>{context}

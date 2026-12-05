@@ -62,6 +62,9 @@ export type GroupConversationPresentationProps = {
  * The people of the group sit in a sheet behind the bar's people button; opening it preserves the thread's position. Presentation only: the screen owns the controller, the
  * journal, the read marking of truly visible rows and every fence.
  */
+/** Who wrote a message, as the thread names it (module level so the thread's memo depends on `group` itself). */
+const senderName = (message: GroupMessage, group: NonNullable<GroupConversationPresentationProps['state']['context']>['group'] | null) =>
+  message.mine ? 'Vi' : group?.members.find(member => member.accountId === message.senderAccountId)?.displayName ?? 'Učesnik';
 export function GroupConversationPresentation(p: GroupConversationPresentationProps) {
   const scope = `${p.listKey}:${p.state.context?.accountId ?? ''}:${p.state.context?.group?.groupId ?? ''}`;
   return <ScopedGroupConversation key={scope} {...p} />;
@@ -81,7 +84,8 @@ function ScopedGroupConversation(p: GroupConversationPresentationProps) {
   const me = state.context?.accountId;
   // The pull spinner answers a pull only; a read of its own does not raise it (the owner's "dot", 8 Oct 2026).
   const [privatePicker, setPrivatePicker] = useState(false);
-  const reading = useGroupReading({ messages: state.messages, ready, initialTargetId: state.targetMessageId, covered: p.showPeople || privatePicker, onVisible: p.onVisible,
+  // The list ref apart from the rest: a ref prop marks its whole object as a ref for the compiler (WI-40).
+  const { list: readingList, ...reading } = useGroupReading({ messages: state.messages, ready, initialTargetId: state.targetMessageId, covered: p.showPeople || privatePicker, onVisible: p.onVisible,
     minimumViewTime: p.viewability.minimumViewTime });
   const nativeViewability = useMemo(() => ({ ...p.viewability, minimumViewTime: 0 }), [p.viewability]);
   // Refresh explicitly reads the latest page; older() alone retains the loaded history.
@@ -102,12 +106,12 @@ function ScopedGroupConversation(p: GroupConversationPresentationProps) {
   const composer = group?.canSend && ['READY', 'SENDING', 'UNKNOWN', 'CONFIRMED'].includes(state.phase);
   const editable = p.draftEditable ?? (ready || retry);
   const sendAvailable = ready || retry;
-  const name = (message: GroupMessage) => message.mine ? 'Vi' : group?.members.find(member => member.accountId === message.senderAccountId)?.displayName ?? 'Učesnik';
+  const name = (message: GroupMessage) => senderName(message, group);
   // The same runs, Serbian day lines and tails as the Dogovor's conversation (proposal R): the group only adds the sender's
   // name at the start of another person's run. The thread is text only (decision A07).
   const today = serbianToday();
   const thread = useMemo(() => buildThread(state.messages.map((message): ThreadMessage => ({ id: message.messageId, moja: message.mine,
-    posiljalacAccountId: message.senderAccountId, posiljalacIme: name(message), telo: message.body, vremeTekst: '', procitano: null,
+    posiljalacAccountId: message.senderAccountId, posiljalacIme: senderName(message, group), telo: message.body, vremeTekst: '', procitano: null,
     createdAt: message.createdAt }))), [state.messages, group, today]); // eslint-disable-line react-hooks/exhaustive-deps
   const peopleSheet = p.showPeople && group ? <ProductSheet title="Učesnici razgovora" closeLabel="Zatvorite učesnike" onClose={p.onTogglePeople}>
     {() => <View style={s.people}>
@@ -185,7 +189,7 @@ function ScopedGroupConversation(p: GroupConversationPresentationProps) {
     <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       {state.context?.group && p.onPrivate && !p.embedded ? <View style={s.gutter}><ConversationChannels context={state.context} selected="group" disabled={!ready}
         onGroup={() => undefined} onPrivate={p.onPrivate} onMore={p.onManagementNext} onPickerVisibilityChange={picker} /></View> : null}
-      <FlatList ref={reading.list} key={p.listKey} data={state.messages} keyExtractor={item => item.messageId} contentContainerStyle={[s.content, centred ? s.listCentred : s.listBottom]} keyboardShouldPersistTaps="handled"
+      <FlatList ref={readingList} key={p.listKey} data={state.messages} keyExtractor={item => item.messageId} contentContainerStyle={[s.content, centred ? s.listCentred : s.listBottom]} keyboardShouldPersistTaps="handled"
         onViewableItemsChanged={reading.onVisible} viewabilityConfig={nativeViewability}
         maintainVisibleContentPosition={GROUP_READING_POSITION} scrollEventThrottle={32}
         accessibilityActions={[{ name: 'scrollBackward', label: 'Starije poruke' }, { name: 'scrollForward', label: 'Novije poruke' }]}
