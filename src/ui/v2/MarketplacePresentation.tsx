@@ -299,7 +299,7 @@ export function MarketplacePresentation(props: MarketplacePresentationProps) {
             <TextInput accessibilityLabel="Pretražite zadatke" placeholder="Pretražite zadatke" placeholderTextColor={sys.color.muted}
               value={queryDraft} onChangeText={query => setQueryDraft(query.slice(0, 1000))} maxLength={1000} style={s.input}
               returnKeyType="search" onSubmitEditing={() => Keyboard.dismiss()} />
-            {queryDraft ? <Press accessibilityRole="button" accessibilityLabel="Obrišite pretragu" onPress={() => setQueryDraft('')} haptic="select" style={s.clear}>
+            {queryDraft ? <Press accessibilityRole="button" accessibilityLabel="Obrišite pretragu" onPress={() => setQueryDraft('')} style={s.clear}>
               <Glyph name="close" size={20} /></Press> : null}
           </View>
         </Section>

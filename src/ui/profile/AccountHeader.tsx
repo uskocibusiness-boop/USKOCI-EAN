@@ -10,7 +10,7 @@ export function AccountHeader({ title, onBack, disabled = false }: {
 }) {
   return <View style={s.header}>
     <Press accessibilityRole="button" accessibilityLabel="Nazad" accessibilityState={{ disabled }}
-      disabled={disabled} onPress={onBack} haptic="none" style={s.back}>
+      disabled={disabled} onPress={onBack} style={s.back}>
       <Glyph name="back" size={24} tone={disabled ? 'muted' : 'ink'} />
     </Press>
     <T variant="title" accessibilityRole="header" style={s.title}>{title}</T>

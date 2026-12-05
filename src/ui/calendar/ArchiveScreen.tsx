@@ -110,7 +110,7 @@ function ArchiveRow({ entry, scale, onOpen }: { entry: ArchiveEntry; scale: numb
   const spoken = [statusSpoken(entry.status), entry.role, entry.timeText || null, entry.person, entry.place || null].filter((part): part is string => !!part).join(', ');
   return <Animated.View style={lift}>
     <Surface kind="record">
-      <Press accessibilityRole="button" accessibilityLabel={nameOf(entry)} accessibilityValue={{ text: spoken }} haptic="select"
+      <Press accessibilityRole="button" accessibilityLabel={nameOf(entry)} accessibilityValue={{ text: spoken }}
         scaleTo={1} onPressIn={give} onPressOut={settle} onPress={() => onOpen(entry)} style={s.body}>
         <T variant="cardTitleCompact" numberOfLines={scale >= 1.3 ? 3 : 2}>{entry.title ?? entry.fallbackTitle}</T>
         <View style={s.facts}>

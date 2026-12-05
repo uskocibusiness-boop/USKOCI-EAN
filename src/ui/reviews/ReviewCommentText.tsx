@@ -34,7 +34,7 @@ export function ReviewCommentText({ text }: { text: string }) {
   return <View style={s.wrap}>
     <T variant="body" selectable={false} dataDetectorType="none" numberOfLines={long && !open ? REVIEW_COMMENT_CLIP_LINES : undefined}
       style={s.text}>{text}</T>
-    {long ? <Press accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded: open }} haptic="select"
+    {long ? <Press accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded: open }}
       scaleTo={1} onPress={() => setOpen(value => !value)} style={s.toggle}>
       <T variant="note" style={s.action}>{label}</T>
     </Press> : null}

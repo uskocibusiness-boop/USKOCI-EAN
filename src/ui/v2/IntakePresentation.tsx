@@ -286,7 +286,7 @@ export function DraftCard({ summary, stillNeeded, open, busy, compact, canReview
       : !locationEditing && !ended ? <Press testID="intake-draft-review" accessibilityRole="button" accessibilityLabel={reviewLabel}
         accessibilityHint={editing ? 'Otvara pregled izmena.' : 'Otvara pregled svih podataka pre objave.'}
         accessibilityState={{ disabled: !canReview }} disabled={!canReview}
-        onPress={() => { if (canReview) onReview(); }} haptic={canReview ? 'select' : 'none'}
+        onPress={() => { if (canReview) onReview(); }}
         style={[s.reviewAction, !canReview && s.reviewActionDisabled]}>
         <T variant="note" style={[s.readyText, !canReview && s.muted]}>{reviewLabel}</T>
         <Glyph name="caret-right" tone={canReview ? 'onGreen' : 'muted'} />

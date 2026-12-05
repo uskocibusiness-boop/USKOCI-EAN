@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Animated, Easing, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { BrandLockup } from '../entry/BrandAssets';
-import { Press, type HapticKind } from '../Press';
+import { Press } from '../Press';
 import { T } from '../Text';
 import { GLYPH_COLOUR, Glyph, type GlyphIcon, type GlyphName } from './Glyph';
 import { layout } from './layout';
@@ -41,7 +41,6 @@ type ChromeArt = { icon: GlyphIcon; glyph?: never } | { glyph: GlyphName; icon?:
  * without knowing it. A Phosphor component handed in as `icon` is a component, not a name: nothing is guessed from which one it is
  * (a week arrow is an ArrowLeft too, and it is a change of state), so it keeps the tick it had.
  */
-const SILENT_GLYPHS: ReadonlySet<GlyphName> = new Set<GlyphName>(['back', 'close']);
 
 type ChromeIconButtonProps = ChromeArt & {
   label: string; hint?: string;
@@ -59,11 +58,6 @@ type ChromeIconButtonProps = ChromeArt & {
    * in name: "Filteri zadataka" for the caption "Filteri").
    */
   caption?: string;
-  /**
-   * The tick. `select` by default; the glyph names `back` and `close` are silent by default (`none`, see `SILENT_GLYPHS`). A caller can
-   * ask for either. A disabled control ticks nothing whatever this says.
-   */
-  haptic?: HapticKind;
   /** A moving style for the glyph alone (the bell's swing). */ glyphStyle?: Animated.WithAnimatedValue<StyleProp<ViewStyle>>;
   /** Drawn over the circle, as the bell's count. */ children?: ReactNode;
 };
@@ -83,7 +77,6 @@ type ChromeIconButtonProps = ChromeArt & {
  */
 export function ChromeIconButton(props: ChromeIconButtonProps) {
   const { label, hint, active, disabled = false, onPress, tone = 'ink', quiet = false, caption, glyphStyle, children } = props;
-  const haptic = props.haptic ?? (props.glyph !== undefined && SILENT_GLYPHS.has(props.glyph) ? 'none' : 'select');
   const glyphTone = disabled ? 'muted' : active ? 'green' : tone;
   const size = caption ? chrome.captionIcon : chrome.icon;
   const drawing = props.glyph !== undefined
@@ -93,7 +86,7 @@ export function ChromeIconButton(props: ChromeIconButtonProps) {
   return <Press accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint}
     // A toggle speaks whether it is on; a plain control speaks only whether it can be pressed.
     accessibilityState={active === undefined ? { disabled } : disabled ? { selected: active, disabled } : { selected: active }} disabled={disabled}
-    onPress={onPress} haptic={disabled ? 'none' : haptic} hitSlop={0} style={caption ? s.controlWide : s.control}>
+    onPress={onPress} hitSlop={0} style={caption ? s.controlWide : s.control}>
     <View testID="chrome-circle" style={[caption ? s.pill : s.circle, props.raised && !quiet && materialControl.raised, quiet && s.quiet, active && s.active]}>
       <Animated.View style={glyphStyle}>{drawing}</Animated.View>
       {caption ? <T variant="meta" tone={glyphTone} numberOfLines={1} maxFontSizeMultiplier={SCROLL_TITLE_MAX_SCALE}>{caption}</T> : null}

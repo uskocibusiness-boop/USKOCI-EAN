@@ -37,7 +37,6 @@ import { useReducedMotion } from '../../ui/system/motion';
 import { poruka } from '../../ui/system/Poruka';
 import { FlowFooter } from '../../ui/system/FlowFooter';
 import { CHECK_SPOKEN, OUTCOME_ACTION, UNCERTAIN_ABOUT, cannotLoad } from '../../ui/system/outcomeCopy';
-import { tick } from '../../ui/system/haptics';
 import { layout } from '../../ui/system/layout';
 import { Surface } from '../../ui/system/Surface';
 import { brandAction, sys } from '../../ui/system/tokens';
@@ -545,9 +544,6 @@ function ReviewedTask({ conversationId, intakeReturn }: { conversationId: string
   // says what it does by its name and has no sentence over it ("Objavljuješ ovu verziju zadatka." said what "Objavi zadatak" is; the owner, 8 Oct 2026).
   const caption = expired && !editor.busy && !editor.uncertain ? expiredCopy : todos.length || unavailableIdentityFact ? 'Prvo uradite ono što piše pod „Još treba“.' :
     classificationPending ? classificationReason : null;
-  // A command that fails ticks once with the failure pattern (haptics rule R5), whether it ends in a refusal or in an outcome not known.
-  const failedWith = useRef<string | null>(null);
-  useEffect(() => { if (editor.error && editor.error !== failedWith.current) tick('error'); failedWith.current = editor.error; }, [editor.error]);
   const reduced = useReducedMotion();
   const scroll = useRef<ScrollView>(null);
   // The place is its own step: the arrow and Android Back both return to the review, and nothing is saved by leaving.

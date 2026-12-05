@@ -13,7 +13,6 @@ import { AgreementPhotoComposer, AgreementPhotoSheet } from './media/AgreementPh
 import { PHOTO_WORDS, removalRequest } from './media/photoWords';
 import { Glyph } from './system/Glyph';
 import { useConfirmSheet } from './system/ConfirmSheet';
-import { tick } from './system/haptics';
 import { AuthorizedPhoto } from './media/AuthorizedPhoto';
 import { PhotoViewer, type PhotoReadContext, type PagePhoto } from './media/PhotoViewer';
 import { Press } from './Press';
@@ -96,26 +95,6 @@ const errors: Record<OutboxError, string> = {
   NOT_READY: 'Sačekajte da se učitaju sačuvane poruke.',
 };
 
-/**
- * A send that FAILED ticks once (haptic rule R5: a tick is an outcome, never a touch; `system/haptics`, kind `error`). Failed is the
- * entry's own state, the one that says "Nije poslato": a send whose outcome is merely unknown ("Ne znamo da li je stigla") is a wait
- * that requires an authoritative read or a separate explicit resend, not a failure, and ticks nothing. What had already failed when the thread opened is not news and is not
- * ticked; the same failed attempt is ticked once, and a new attempt that fails is a new failure. A tick is not movement, so this
- * does not touch the conversation's rule of no motion.
- */
-function useFailedSendTick(entries: readonly { command: { clientMessageId: string }; state: string; attempt: number }[], hydrated: boolean) {
-  const failed = entries.filter(entry => entry.state === 'failed').map(entry => `${entry.command.clientMessageId}:${entry.attempt}`).join('|');
-  const known = useRef<Set<string> | null>(null);
-  useEffect(() => {
-    if (!hydrated) return;
-    const now = failed ? failed.split('|') : [];
-    if (known.current === null) { known.current = new Set(now); return; }
-    let news = false;
-    for (const key of now) if (!known.current.has(key)) { known.current.add(key); news = true; }
-    if (news) tick('error');
-  }, [failed, hydrated]);
-}
-
 /** A command in the conversation (send, the "+", retry) is at least 48 high; the touch token is the 44 of a row. */
 const COMMAND = 48;
 /** The "+" inside the pill: the 44 touch token, a round well. */
@@ -126,7 +105,7 @@ export const CLOSED_SENTENCE = 'Dogovor je zatvoren. Poruke možete samo da čit
 /** Quiet text action used inside the conversation (retry, refresh). The spoken label may be longer than the visible text. */
 function ChatAction({ label, text = label, onPress, tone = 'green', center = false, end = false, refresh = false, busy = false, quiet = false }: { label: string; text?: string; onPress: () => void;
   tone?: 'green' | 'ink' | 'onMine'; center?: boolean; end?: boolean; refresh?: boolean; busy?: boolean; quiet?: boolean }) {
-  return <Press accessibilityRole="button" accessibilityLabel={label} haptic="select" onPress={onPress}
+  return <Press accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
     disabled={busy} accessibilityState={{ busy, disabled: busy }}
     style={[s.chatAction, refresh && s.refreshAction, quiet && s.refreshQuiet, center && s.center, end && s.end]}>
     {refresh ? busy ? <ActivityIndicator size="small" color={sys.color.ink} /> : <Glyph name="refresh" size={16} tone={quiet ? 'muted' : 'ink'} /> : null}
@@ -385,7 +364,6 @@ function AgreementChatContent({ messages, loading, error, writable, terminal, re
     && !source.current.loading && !source.current.error && support.canAct();
   const ready = state.phase === 'ready';
   const entries = voice ? [...state.entries, ...voice.outboxState.entries] : state.entries;
-  useFailedSendTick(entries, ready && (!voice || voice.outboxState.phase === 'ready'));
   const voiceBusy = !!voice && voice.recording.phase !== 'idle';
   const hideEmptyTextForVoiceReview = voice?.recording.phase === 'review' && state.draft.length === 0;
   const length = Array.from(state.draft.trim()).length;
@@ -570,7 +548,7 @@ function AgreementChatContent({ messages, loading, error, writable, terminal, re
             onLongPress: support ? selectForSupport : undefined,
             accessibilityActions: support ? [{ name: 'activate', label: 'Izaberite ovu poruku za podršku' }] : undefined,
             onAccessibilityAction: support ? selectForSupport : undefined,
-            haptic: support ? 'select' as const : 'none' as const, scaleTo: 1 as const };
+            scaleTo: 1 as const };
           const hasPhotos = !!photos && !!message.fotografije?.length;
           const common = { mine: message.moja, first: entry.first, last: entry.last, afterSeparator: entry.separator !== null, summary,
             mark: kind ? <MessageMark kind={kind} /> : null };
@@ -588,7 +566,7 @@ function AgreementChatContent({ messages, loading, error, writable, terminal, re
                 and the play button are separate reachable actions, never buttons hidden inside an accessible message
                 button; a photo is also held (long press) to offer the message to support, without being a stop itself. */}
             {hasPhotos ? <PhotoBubble {...common} caption={message.telo || null}
-              photos={message.fotografije?.map((photo, photoIndex) => <Press key={photo.assetId} accessible={false} scaleTo={1} haptic="select"
+              photos={message.fotografije?.map((photo, photoIndex) => <Press key={photo.assetId} accessible={false} scaleTo={1}
                 onLongPress={summary.onLongPress}><AuthorizedPhoto assetId={photo.assetId} agreementId={photos!.agreementId} messageId={message.id}
                 label={`Fotografija poruke ${photoIndex + 1}`} style={s.photo}
                 open={{ label: `Otvorite fotografiju poruke ${photoIndex + 1}`, hint: 'Pregled preko celog ekrana.',
@@ -671,8 +649,7 @@ function AgreementChatContent({ messages, loading, error, writable, terminal, re
       </View> : null}
       </ScrollView>
       {showLatest || hasNewer ? <View style={s.latestRow}>
-        <Press accessibilityRole="button" accessibilityLabel="Najnovije poruke" onPress={chooseLatest}
-          haptic="select" hitSlop={0} style={s.latest}>
+        <Press accessibilityRole="button" accessibilityLabel="Najnovije poruke" onPress={chooseLatest} hitSlop={0} style={s.latest}>
           <Glyph name="caret-down" size={20} />
           <T variant="note" tone="ink">Najnovije poruke</T>
         </Press>
@@ -692,7 +669,7 @@ function AgreementChatContent({ messages, loading, error, writable, terminal, re
             <View style={[s.commandSlot, !inlineTools && showMic && s.hidden]}>
             <Press accessibilityRole="button" accessibilityLabel="Pošaljite poruku" disabled={!canSend}
               accessibilityElementsHidden={showMic} importantForAccessibility={showMic ? 'no-hide-descendants' : 'auto'}
-              accessibilityState={{ disabled: !canSend, busy: state.capturing }} onPress={send} haptic={canSend ? 'light' : 'none'} hitSlop={0} style={[s.sendArea, showMic && s.hidden]}>
+              accessibilityState={{ disabled: !canSend, busy: state.capturing }} onPress={send} hitSlop={0} style={[s.sendArea, showMic && s.hidden]}>
               <View style={[s.send, canSend && s.sendReady]}>
                 {state.capturing ? <ActivityIndicator color={sys.color.muted} />
                   : <Glyph name="send" size={20} tone={canSend ? 'onGreen' : 'muted'} on />}
@@ -703,7 +680,7 @@ function AgreementChatContent({ messages, loading, error, writable, terminal, re
         {photos || voice ? <View pointerEvents="box-none" style={[s.toolbar, inlineTools && s.toolbarInline]}>
           {photos ? <Press accessibilityRole="button" accessibilityLabel={PHOTO_WORDS.add} accessibilityHint="Galerija ili kamera."
             accessibilityState={{ disabled: voiceBusy }} disabled={voiceBusy}
-            onPress={() => { chooseLatest(); setSheetOpen(true); }} haptic={voiceBusy ? 'none' : 'select'} hitSlop={0}
+            onPress={() => { chooseLatest(); setSheetOpen(true); }} hitSlop={0}
             style={[s.tool, inlineTools && s.toolInline]}>
             <Glyph name="plus" size={24} tone={voiceBusy ? 'muted' : 'ink'} />
             {!inlineTools ? <T variant="meta" style={[s.toolLabel, voiceBusy && s.toolLabelDisabled]}>{PHOTO_WORDS.add}</T> : null}

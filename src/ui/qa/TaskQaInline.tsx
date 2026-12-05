@@ -81,7 +81,7 @@ function Thread({ ready, disabled, now, onAsk, onAnswer, onOpenAll }: Pick<TaskQ
       </View>}
     {ready.shown.length && ready.olderVersion ? <T variant="note" tone="muted">Neka ranija pitanja pripadaju starijoj verziji zadatka.</T> : null}
     {ready.all > ready.shown.length ? <Press accessibilityRole="button" accessibilityLabel={`Prikažite sva pitanja (${ready.all})`}
-      accessibilityState={{ disabled }} disabled={disabled} onPress={onOpenAll} haptic="select" scaleTo={sys.motion.scale.row} style={s.more}>
+      accessibilityState={{ disabled }} disabled={disabled} onPress={onOpenAll} scaleTo={sys.motion.scale.row} style={s.more}>
       <T variant="bodyStrong" style={s.moreText}>{`Prikažite sva pitanja (${ready.all})`}</T>
       <Glyph name="caret-right" size={16} tone="green" />
     </Press> : null}

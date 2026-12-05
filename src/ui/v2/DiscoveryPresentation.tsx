@@ -1518,24 +1518,20 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     {/* A polite live region: TalkBack hears the count when it changes (a new area, a new read), without moving its focus. */}
     <View style={s.countLine}>
     <Press testID="list-count" accessibilityRole="button" accessibilityLabel={spoken} accessibilityValue={sorted ? { text: sortedWords } : undefined}
-      accessibilityState={{ expanded: sheetIndex > SNAP.peek, busy: loading || refreshing }} accessibilityHint={handleHint(sheetIndex)} accessibilityLiveRegion="polite"
-      haptic="select" scaleTo={sys.motion.scale.row} onPress={cycleSheet} style={s.countRow}>
+      accessibilityState={{ expanded: sheetIndex > SNAP.peek, busy: loading || refreshing }} accessibilityHint={handleHint(sheetIndex)} accessibilityLiveRegion="polite" scaleTo={sys.motion.scale.row} onPress={cycleSheet} style={s.countRow}>
       {count}{sheetIndex > SNAP.peek && sorted && !areaOnly && !pillShown ? <T variant="note" tone="muted" style={s.sortedBy}>{sortedWords}</T> : null}
     </Press>
     {/* Always in its place while the list is up, quiet during a read, so the count line never shifts when the read ends. */}
     {sheetIndex > SNAP.peek ? <Press testID="discovery-refresh" accessibilityRole="button" accessibilityLabel="Osvežite zadatke"
-      accessibilityState={{ disabled: loading || refreshing }} disabled={loading || refreshing}
-      haptic="select" scaleTo={sys.motion.scale.button} hitSlop={0} onPress={refreshList} style={[s.headerIcon, (loading || refreshing) && s.headerIconQuiet]}>
+      accessibilityState={{ disabled: loading || refreshing }} disabled={loading || refreshing} scaleTo={sys.motion.scale.button} hitSlop={0} onPress={refreshList} style={[s.headerIcon, (loading || refreshing) && s.headerIconQuiet]}>
       <Glyph name="refresh" size={20} tone="green" />
     </Press> : null}
     </View>
-    {areaOnly ? <Press testID="clear-map-area" accessibilityRole="button" accessibilityLabel="Prikažite sve zadatke"
-      haptic="select" hitSlop={0} onPress={showAll} style={s.areaReset}>
+    {areaOnly ? <Press testID="clear-map-area" accessibilityRole="button" accessibilityLabel="Prikažite sve zadatke" hitSlop={0} onPress={showAll} style={s.areaReset}>
       <T variant="note" style={s.areaResetText}>Sve oblasti</T>
     </Press> : null}
     {/* The focused point-free list remains reachable even before an ALL page set has a known count. */}
-    {showOffMap ? <Press testID="off-map-entry" accessibilityRole="button" accessibilityLabel={`${offMapEntryWords}. Prikažite samo te zadatke.`}
-      haptic="select" scaleTo={sys.motion.scale.row} onPress={openOffMap} style={s.offMapRow}>
+    {showOffMap ? <Press testID="off-map-entry" accessibilityRole="button" accessibilityLabel={`${offMapEntryWords}. Prikažite samo te zadatke.`} scaleTo={sys.motion.scale.row} onPress={openOffMap} style={s.offMapRow}>
       <T variant="note" style={s.offMapText}>{offMapEntryWords}</T><Glyph name="caret-right" size={16} tone="muted" />
     </Press> : null}
     </View>
@@ -1601,8 +1597,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
         <Surface kind="float" style={[s.locate, { top: Math.round((footerRow - CONTROL_SIZE) / 2) }]}>
           <Press testID="locate" accessibilityRole="button" accessibilityLabel="Moja lokacija"
             accessibilityHint="Jednom koristi lokaciju da centrira mapu. Ne čuva je i ne menja uslove pretrage."
-            accessibilityState={{ disabled: nearby.busy, busy: nearby.busy }} disabled={nearby.busy}
-            haptic="select" scaleTo={sys.motion.scale.button} hitSlop={2} onPress={findNearby} style={s.locateTouch}>
+            accessibilityState={{ disabled: nearby.busy, busy: nearby.busy }} disabled={nearby.busy} scaleTo={sys.motion.scale.button} hitSlop={2} onPress={findNearby} style={s.locateTouch}>
             {nearby.busy ? <ActivityIndicator size="small" color={sys.color.ink} /> : <Crosshair size={22} color={sys.color.ink} />}
           </Press>
         </Surface>
@@ -1666,7 +1661,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
       {pillFade.mounted ? <NativeAnimated.View pointerEvents={pillShown ? 'box-none' : 'none'} style={[s.mapPillFloat, { bottom: sys.space.base + barHeight, opacity: pillFade.opacity }]}
       accessibilityElementsHidden={!pillShown} importantForAccessibility={pillShown ? 'auto' : 'no-hide-descendants'}>
       <Surface kind="float" style={[s.mapPillSurface, emptyOverMap && s.mapPillQuiet]}>
-        <Press accessibilityRole="button" accessibilityLabel="Mapa" accessibilityHint="Spušta listu i prikazuje mapu." haptic="select" scaleTo={sys.motion.scale.button}
+        <Press accessibilityRole="button" accessibilityLabel="Mapa" accessibilityHint="Spušta listu i prikazuje mapu." scaleTo={sys.motion.scale.button}
       onPress={() => { userIntent?.(); setSheetIndex(SNAP.peek); }} style={s.mapPill}>
         <Glyph name="map" size={20} tone={emptyOverMap ? 'green' : 'onGreen'} on />
         <T variant="action" style={[s.mapPillText, emptyOverMap && s.mapPillQuietText]}>Mapa</T>

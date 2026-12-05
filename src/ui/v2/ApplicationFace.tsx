@@ -177,14 +177,14 @@ function ApplicationCardBase({ row, onTask, onAgreement, onWithdraw, onReview, e
   return <Animated.View style={lift.style}>
     <Surface kind="record" style={recordFlush}>
       <Press accessibilityRole="button" accessibilityLabel={`${opensAgreement ? 'Otvorite Dogovor' : 'Otvorite zadatak'}: ${title}`} accessibilityValue={{ text: applicationSpoken(row, fresh) }}
-        accessibilityState={{ disabled }} disabled={disabled} onPress={opensAgreement ? onAgreement : onTask} onPressIn={lift.give} onPressOut={lift.settle} haptic="select" scaleTo={1}
+        accessibilityState={{ disabled }} disabled={disabled} onPress={opensAgreement ? onAgreement : onTask} onPressIn={lift.give} onPressOut={lift.settle} scaleTo={1}
         style={recordBody}>
         <ApplicationSummary row={row} large={large} disabled={disabled} noteCollapsed={longNote && !noteExpanded} fresh={fresh} />
       </Press>
       {/* A read-only sibling, never a nested press inside the task destination or the application command. */}
       {longNote ? <Press accessibilityRole="button" accessibilityLabel={noteLabel}
         accessibilityHint={`Poruka uz prijavu: ${title}`} accessibilityState={{ expanded: noteExpanded, disabled }}
-        disabled={disabled} onPress={toggleNote} haptic="select" scaleTo={1} hitSlop={0} style={s.noteToggle}>
+        disabled={disabled} onPress={toggleNote} scaleTo={1} hitSlop={0} style={s.noteToggle}>
         <T variant="note" tone={disabled ? 'muted' : 'ink'}>{noteLabel}</T>
       </Press> : null}
       {/* No hit slop: the line is the border between reading controls and the application command. */}

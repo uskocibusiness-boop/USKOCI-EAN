@@ -2,7 +2,6 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Animated, Easing, Modal, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { FACE_EDGE, FaceEdge } from '../system/Avatar';
 import { FactRow } from '../system/FactRow';
-import { tick } from '../system/haptics';
 import { layout } from '../system/layout';
 import { useReducedMotion } from '../system/motion';
 import { Screen } from '../system/Screen';
@@ -92,18 +91,13 @@ export function DogovorenoMoment({ youFace, themFace, people, taskTitle, term, a
   action: ReactNode;
   /** Secondary action for multi-worker tasks to select remaining helpers. */
   secondaryAction?: ReactNode;
-  /** The Dogovor was made while this screen was open: the faces meet and the tick plays. Otherwise the last frame, still. */
+  /** The Dogovor was made while this screen was open: the faces meet. Otherwise the last frame, still. */
   fresh: boolean;
   /** Android Back. */
   onBack: () => void;
 }) {
   const reduced = useReducedMotion();
   const still = !fresh || reduced;
-  useEffect(() => {
-    if (!fresh) return;
-    const timer = setTimeout(() => tick('success'), reduced ? 0 : MEET);
-    return () => clearTimeout(timer);
-  }, [fresh, reduced]);
   return <Modal visible animationType="none" statusBarTranslucent onRequestClose={onBack}>
     <Screen kind="detail" testID="agreement-moment" contentStyle={s.stage}>
       <Meeting still={still} label={people} you={youFace} them={themFace} />

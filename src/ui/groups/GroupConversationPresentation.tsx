@@ -151,8 +151,7 @@ function ScopedGroupConversation(p: GroupConversationPresentationProps) {
       {ownAgreementId && !p.embedded ? <Press testID="group-task-anchor" accessibilityRole="button"
         accessibilityLabel={`Otvorite svoj Dogovor: ${group.title}`}
         accessibilityHint="Otvara Vaše pojedinačne uslove uz ovaj zadatak."
-        accessibilityState={{ disabled: !ready }} disabled={!ready}
-        haptic="select" scaleTo={sys.motion.scale.row} hitSlop={0} style={s.taskAnchor}
+        accessibilityState={{ disabled: !ready }} disabled={!ready} scaleTo={sys.motion.scale.row} hitSlop={0} style={s.taskAnchor}
         onPress={ready ? () => p.onOpenAgreement(ownAgreementId) : undefined}>
         <T variant="meta" tone="muted">Zadatak</T>
         <View style={s.taskRow}><T variant="bodyStrong" style={s.taskTitle}>{group.title}</T>
@@ -211,7 +210,7 @@ function ScopedGroupConversation(p: GroupConversationPresentationProps) {
             {entry.separator ? <T accessibilityRole="header" variant="label" tone="muted" style={s.day}>{entry.separator}</T> : null}
             {entry.first ? <Press testID={`group-message-sender-${item.messageId}`} accessibilityRole="button" disabled={item.mine}
               accessibilityLabel={item.mine ? 'Vi' : `${sender?.displayName ?? name(item)}: učesnici i privatna poruka`}
-              onPress={item.mine ? undefined : p.onTogglePeople} haptic="select" hitSlop={0} style={[s.member, item.mine && s.supportMine]}>
+              onPress={item.mine ? undefined : p.onTogglePeople} hitSlop={0} style={[s.member, item.mine && s.supportMine]}>
               {sender && p.photo ? p.photo(sender, senderFallback) : senderFallback}
               <T variant="note" tone="muted">{item.mine ? 'Vi' : sender?.displayName ?? name(item)}{entry.moment.clock ? ` · ${entry.moment.clock}` : ''}</T>
             </Press> : null}
@@ -222,7 +221,7 @@ function ScopedGroupConversation(p: GroupConversationPresentationProps) {
               sender={null} mark={mark ? <MessageMark kind={mark} /> : null}
               summary={{ accessibilityRole: p.support ? 'button' : 'text',
                 accessibilityLabel: messageSpoken({ moja: item.mine, posiljalacIme: name(item), telo: item.body }, entry.moment, mark ? MARK_WORDS[mark].toLowerCase() : undefined),
-                accessibilityHint: p.support ? 'Dodirom birate poruku za prijavu podršci.' : undefined, haptic: p.support ? 'select' : 'none', scaleTo: 1,
+                accessibilityHint: p.support ? 'Dodirom birate poruku za prijavu podršci.' : undefined, scaleTo: 1,
                 disabled: !p.support, onPress: p.support ? () => toggle(item.messageId) : undefined,
                 onLongPress: p.support ? () => toggle(item.messageId) : undefined,
                 accessibilityActions: p.support ? [{ name: 'activate', label: 'Izaberite ovu poruku za podršku' }] : undefined,

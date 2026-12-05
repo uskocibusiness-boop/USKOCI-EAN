@@ -394,7 +394,7 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
         const label = title(slot, geography), place = points.find(point => point.slot === slot)?.address || seed(slot, review.value);
         return <Press key={slot} accessibilityRole="radio" accessibilityLabel={`${label}${place ? `, ${place}` : ''}, ${status}`}
           accessibilityState={{ selected: slot === activeSlot, disabled: state.kind === 'SAVING' || inactive }}
-          disabled={state.kind === 'SAVING' || inactive} onPress={() => select(slot)} haptic="select"
+          disabled={state.kind === 'SAVING' || inactive} onPress={() => select(slot)}
           style={{ minHeight: 44, paddingHorizontal: 12, paddingVertical: 8, borderRadius: sys.radius.pill, borderWidth: 1,
             borderColor: slot === activeSlot ? sys.color.green : sys.color.line, backgroundColor: sys.color.surface,
             flexDirection: 'row', alignItems: 'center', gap: 6 }}>

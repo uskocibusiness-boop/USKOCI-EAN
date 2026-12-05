@@ -339,7 +339,7 @@ export function CandidateListPresentation({ need, candidates, open, back, refres
           {candidates.length ? <View style={s.toolbar}>
             <T variant="note" tone="muted" style={s.counts}>{counts}</T>
             {candidates.length > 1 && known ? <Press accessibilityRole="button" accessibilityLabel={`Redosled prijava: ${SORT_LABEL[sort]}`}
-              accessibilityHint="Otvara izbor redosleda" accessibilityState={{ expanded: sorting }} haptic="select"
+              accessibilityHint="Otvara izbor redosleda" accessibilityState={{ expanded: sorting }}
               onPress={() => setSorting(true)} style={s.sortButton}>
               <T variant="copy" tone="green" style={s.sortText}>{SORT_LABEL[sort]}</T><Glyph name="caret-down" size={16} tone="green" />
             </Press> : null}</View> : null}

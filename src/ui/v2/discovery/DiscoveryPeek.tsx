@@ -47,8 +47,7 @@ function PinTask({ item, relation, priceUnverified, onOpen, onLayout }: {
 }) {
   const model = useTaskRecord(item, relation, undefined, priceUnverified ? { kind: 'unverified' } : undefined);
   return <View style={s.pin} onLayout={onLayout}>
-    <Press accessibilityRole="button" accessibilityLabel={`Otvorite zadatak: ${model.title}`} accessibilityValue={{ text: model.spoken }}
-      haptic="select" scaleTo={sys.motion.scale.row} onPress={onOpen} style={s.pinBody}>
+    <Press accessibilityRole="button" accessibilityLabel={`Otvorite zadatak: ${model.title}`} accessibilityValue={{ text: model.spoken }} scaleTo={sys.motion.scale.row} onPress={onOpen} style={s.pinBody}>
       <TaskRecordBody model={model} portrait={<TaskPublisherPortrait item={item} size={40} />} clearOfClose mapPreview />
     </Press>
   </View>;
@@ -115,8 +114,7 @@ export function DiscoveryPeek({ selectionKey, item, place, placeTotalCount, pric
         <View style={[s.head, s.clearOfClose]}>
           <T variant="heading" accessibilityRole="header" style={s.title}>{`${zadataka(totalCount)} na ovom mestu`}</T>
         </View>
-        {place.slice(0, PLACE_ROWS).map(task => <Press key={task.id} accessibilityRole="button" accessibilityLabel={`Pogledajte zadatak ${readableTitle(task.naslov)}`}
-          haptic="select" scaleTo={sys.motion.scale.row} onPress={() => onOpen(task)} style={s.row}>
+        {place.slice(0, PLACE_ROWS).map(task => <Press key={task.id} accessibilityRole="button" accessibilityLabel={`Pogledajte zadatak ${readableTitle(task.naslov)}`} scaleTo={sys.motion.scale.row} onPress={() => onOpen(task)} style={s.row}>
           <View style={s.grow}>
             <T variant="cardTitleCompact" style={s.rowTitle} numberOfLines={2}>{readableTitle(task.naslov)}</T>
             {taskStatus(task, relation(task)) ? <T variant="note" tone="muted">{taskStatus(task, relation(task))!.text}</T> : null}

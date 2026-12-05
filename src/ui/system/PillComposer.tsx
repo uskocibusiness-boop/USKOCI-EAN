@@ -47,7 +47,7 @@ export function PillComposer({ value, onChange, label, placeholder, sendLabel, c
         style={[s.input, !lead && s.inputAlone]} />
       <Press accessibilityRole="button" accessibilityLabel={sendLabel} accessibilityHint={!ready && !busy ? reason ?? undefined : undefined}
         accessibilityState={busy ? { disabled: true, busy: true } : { disabled: !ready }} disabled={!ready}
-        onPress={onSend} haptic={ready ? 'light' : 'none'} style={s.sendArea}>
+        onPress={onSend} style={s.sendArea}>
         <View style={[s.send, ready && s.sendReady]}>
           {busy ? <ActivityIndicator color={sys.color.muted} />
             : <PaperPlaneTilt size={20} color={ready ? sys.color.onGreen : sys.color.muted} weight="fill" />}

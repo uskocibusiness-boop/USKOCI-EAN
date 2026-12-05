@@ -61,7 +61,7 @@ export function PhotoAttachTile({ tile, index, size, context = {}, onOpen, pictu
   const n = index + 1, frame = { width: size, height: size };
   // The corner control: a 48 px target around a 32 px white circle; a greyed one stays readable, never faded.
   const remove = tile.onRemove ? <Press accessibilityRole="button" accessibilityLabel={tile.removeLabel ?? `Uklonite fotografiju ${n}`}
-    accessibilityState={{ disabled: !!tile.removeDisabled }} disabled={tile.removeDisabled} haptic={tile.removeDisabled ? 'none' : 'select'}
+    accessibilityState={{ disabled: !!tile.removeDisabled }} disabled={tile.removeDisabled}
     onPress={tile.onRemove} hitSlop={0} style={s.removeTarget}>
     <View style={s.removeCircle}><Glyph name="close" size={16} tone={tile.removeDisabled ? 'muted' : 'ink'} /></View>
   </Press> : null;
@@ -87,7 +87,7 @@ export function PhotoAttachTile({ tile, index, size, context = {}, onOpen, pictu
   const body = <>{tile.preview ? <LocalPhoto bytes={tile.preview} /> : null}{state}</>;
   return <View testID={`photo-tile-${n}`} style={[frame, s.frame, s.well, unsaved && s.unsaved]}>
     {tile.onRetry ? <Press accessibilityRole="button" accessibilityLabel={`${PHOTO_WORDS.retry} · fotografija ${n}`} accessibilityHint={words}
-      accessibilityState={{ disabled: !!tile.retryDisabled }} disabled={tile.retryDisabled} haptic={tile.retryDisabled ? 'none' : 'select'}
+      accessibilityState={{ disabled: !!tile.retryDisabled }} disabled={tile.retryDisabled}
       onPress={tile.onRetry} scaleTo={1} style={s.fill}>{body}</Press>
       : <View accessible accessibilityLabel={`Fotografija ${n}: ${words}`} style={s.fill}>{body}</View>}
     {remove}

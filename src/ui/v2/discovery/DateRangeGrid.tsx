@@ -92,7 +92,7 @@ function Day({ day, today, from, to, now, dot, onDay }: {
   // radius; the circle stays inside the same full-height touch cell and the range band still joins at its centre.
   const round = { width: dot, height: dot, borderRadius: dot / 2 };
   return <Press accessibilityRole="button" accessibilityLabel={`${dayHeading(day, now)}${day === today ? ', danas' : ''}${past ? ', prošao dan' : ''}`}
-    accessibilityState={{ disabled: past, selected: chosen }} disabled={past} haptic={past ? 'none' : 'select'} scaleTo={1} hitSlop={0}
+    accessibilityState={{ disabled: past, selected: chosen }} disabled={past} scaleTo={1} hitSlop={0}
     onPress={() => onDay(day)} style={s.cell}>
     {band ? <View testID="range-band" style={[s.band, { top: (CELL - dot) / 2, height: dot }, band]} /> : null}
     <View testID={start || end ? 'range-end' : undefined} style={[s.dot, round, (start || end) && s.dotChosen]}>

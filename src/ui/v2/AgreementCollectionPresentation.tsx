@@ -266,7 +266,7 @@ export function AgreementCollectionPresentation(props: Props) {
     <DiscoveryChipRow chips={capsules} testID="agreement-capsules" />
     {dateLabel ? <View style={s.activeFilter}>
       <T variant="meta" tone="muted">Datum: {dateLabel}</T>
-      <Press accessibilityRole="button" accessibilityLabel="Uklonite filter datuma" onPress={() => setDateRange(null)} haptic="select" style={s.clearFilter}>
+      <Press accessibilityRole="button" accessibilityLabel="Uklonite filter datuma" onPress={() => setDateRange(null)} style={s.clearFilter}>
         <Glyph name="close" size={16} tone="muted" />
       </Press>
     </View> : null}
@@ -282,15 +282,14 @@ export function AgreementCollectionPresentation(props: Props) {
           <V2Action tone="neutral" kind="quiet" label="Poništite" onPress={() => { setPendingRange(null); setDateRange(null); setFiltersOpen(false); }} />
           <V2Action tone="neutral" label="Primenite" disabled={!pendingRange} onPress={() => { setDateRange(pendingRange); setFiltersOpen(false); }} />
         </View>
-        {props.onCalendar ? <Press accessibilityRole="button" accessibilityLabel="Otvorite Raspored" onPress={() => { setFiltersOpen(false); props.onCalendar?.(); }}
-          haptic="select" style={s.calendarLink}><Glyph name="calendar" size={20} tone="green" /><T variant="note" tone="green">Otvorite Raspored</T></Press> : null}
+        {props.onCalendar ? <Press accessibilityRole="button" accessibilityLabel="Otvorite Raspored" onPress={() => { setFiltersOpen(false); props.onCalendar?.(); }} style={s.calendarLink}><Glyph name="calendar" size={20} tone="green" /><T variant="note" tone="green">Otvorite Raspored</T></Press> : null}
       </View>
     </Modal> : null}
     {props.refreshError && !loading && !error ? <View style={s.refreshNotice} accessibilityLiveRegion="polite">
       <Surface kind="note" tone="warn">
         <T variant="note">Nismo uspeli da osvežimo Dogovore. Prikazano je poslednje učitano stanje.</T>
         <Press accessibilityRole="button" accessibilityLabel="Ponovo osvežite Dogovore"
-          onPress={props.onRefresh} haptic="select" style={s.refreshAction}>
+          onPress={props.onRefresh} style={s.refreshAction}>
           <Glyph name="refresh" size={20} tone="green" />
           <T variant="note" tone="green">Pokušajte ponovo</T>
         </Press>

@@ -484,7 +484,7 @@ export function AiConversationShell(p: AiConversationShellProps) {
             </Section>
           </View> : null}
           {/* The speech disclosure is reachable before the first word, and from voice mode at any time. */}
-          {p.voice && !compactWelcome ? <Press accessibilityRole="button" accessibilityLabel="O govornom unosu i privatnosti" haptic="select"
+          {p.voice && !compactWelcome ? <Press accessibilityRole="button" accessibilityLabel="O govornom unosu i privatnosti"
             onPress={privacy} style={s.privacy}>
             <Glyph name="info" size={16} tone="muted" /><T variant="meta" tone="muted">O govornom unosu i privatnosti</T>
           </Press> : null}
@@ -543,7 +543,7 @@ export function AiConversationShell(p: AiConversationShellProps) {
           shrinking the thread preserves its reading anchor through onLayout instead of covering its content. */}
       {readingEarlier && hasActivity ? <View testID="ai-latest-region" style={s.latestRegion}>
         <Press testID="ai-latest" accessibilityRole="button"
-        accessibilityLabel="Najnovija poruka" onPress={() => latest(!reduced)} haptic="select" style={s.latest}>
+        accessibilityLabel="Najnovija poruka" onPress={() => latest(!reduced)} style={s.latest}>
         <Glyph name="caret-down" /><T variant="note" style={s.latestText}>Najnovija poruka</T>
       </Press></View> : null}
       </View>
@@ -588,7 +588,7 @@ export function AiConversationShell(p: AiConversationShellProps) {
           style={[s.pill, voiceMode && s.voicePill, !voiceMode && stackedComposer && s.pillExpanded, inputFocused && s.pillFocused]}>
           {p.attach ? <View style={[s.attachmentSlot, !voiceMode && stackedComposer && s.attachmentBelow]}>
             <Press accessibilityRole="button" accessibilityLabel={p.attach.label} accessibilityHint={p.attach.hint}
-              accessibilityState={{ disabled: !!p.attach.disabled }} disabled={p.attach.disabled} haptic={p.attach.disabled ? 'none' : 'select'}
+              accessibilityState={{ disabled: !!p.attach.disabled }} disabled={p.attach.disabled}
               hitSlop={0} onPress={p.attach.onPress} style={s.target}>
               <View style={s.toolCircle}><Glyph name="plus" size={24} tone={p.attach.disabled ? 'muted' : 'ink'} /></View>
             </Press>
@@ -612,20 +612,20 @@ export function AiConversationShell(p: AiConversationShellProps) {
               <VoiceComposer {...p.voice} size={64} tapToTalk={tapToTalk} reviewFirst={reviewFirst} onTooShort={() => setHoldHint(true)} />
             ) : <Press testID="ai-input-mode" accessibilityRole="button" accessibilityLabel="Pređite na govor"
                 accessibilityHint={modeBlocked ? modeReason : 'Izaberite govor; snimanje počinje tek na mikrofonu.'}
-                accessibilityState={{ disabled: modeBlocked || p.pending }} disabled={modeBlocked || p.pending} haptic="select"
+                accessibilityState={{ disabled: modeBlocked || p.pending }} disabled={modeBlocked || p.pending}
                 onPress={() => { if (!p.pending) chooseInput('voice'); }} style={s.target}>
                 <Glyph name="mic" size={24} tone={p.pending ? 'muted' : 'green'} />
               </Press> : null}
             {sendShown ? <Press testID="ai-send" accessibilityRole="button" accessibilityLabel={p.pending ? 'Pošaljite ponovo' : 'Pošaljite poruku'}
               accessibilityHint={sendReason ?? undefined} accessibilityState={{ disabled: !p.canSend }} disabled={!p.canSend}
-              onPress={() => { if (!p.canSend) return; latest(false); p.onSend(); }} haptic={p.canSend ? 'light' : 'none'} hitSlop={0} style={s.target}>
+              onPress={() => { if (!p.canSend) return; latest(false); p.onSend(); }} hitSlop={0} style={s.target}>
               <View style={[s.round, s.send, !p.canSend && s.roundOff]}>
                 <Glyph name="send" size={24} on tone={p.canSend ? 'onGreen' : 'muted'} /></View>
             </Press> : null}
           </View>
           {voiceMode ? <Press testID="ai-input-mode" accessibilityRole="button" accessibilityLabel="Pređite na tastaturu"
             accessibilityHint={modeBlocked ? modeReason : hasText ? 'Neposlata poruka je sačuvana.' : 'Napišite poruku umesto govora.'}
-            accessibilityState={{ disabled: modeBlocked }} disabled={modeBlocked} haptic="select" style={s.target}
+            accessibilityState={{ disabled: modeBlocked }} disabled={modeBlocked} style={s.target}
             onPress={() => chooseInput('keyboard', true)}>
             <Glyph name="keyboard" size={26} tone={modeBlocked ? 'muted' : 'ink'} />
           </Press> : null}

@@ -6,7 +6,6 @@ import { V2Action } from '../v2/V2Action';
 import { VOICE_ERROR_COPY, voiceErrorCopy, type HoldToTalkController, type VoicePhase, type VoiceSnapshot } from '../../features/voice/holdToTalk';
 import { noviUuidZahtevId } from '../../lib/idempotencija';
 import { PermissionRecovery } from '../system/PermissionRecovery';
-import { tick } from '../system/haptics';
 import { useReducedMotion } from '../system/motion';
 import Reanimated, { FadeIn } from 'react-native-reanimated';
 import { sys } from '../system/tokens';
@@ -79,12 +78,6 @@ export function VoiceComposer(p: VoiceInput & { onTooShort?: () => void; size?: 
   // Pressable's onPressOut also fires on leaving its press rectangle or losing the responder.
   // Held speech must finish only on actual responder release; termination cancels it unsent.
   const MicTarget = explicit ? Pressable : View;
-  // The three ticks of holding to talk are outcomes (haptics rule R5): the recording really began, the finger was lifted to send what
-  // was said, the recording was called off. The first is read from the phase, not from the touch: a hold that never got the
-  // microphone (permission, a busy adapter) has not started anything to feel.
-  useEffect(() => { if (phase === 'LISTENING' && gesture.current) tick('gestureStart'); }, [phase]);
-  // A recording that fails says so with the error tick, here and not in the notice, so the same error is not felt twice.
-  useEffect(() => { if (p.state.error) tick('error'); }, [p.state.error]);
   useEffect(() => { if (phase === 'IDLE') { gesture.current = null; latched.current = false; stopping.current = false; setShown(SHOWN_IDLE); } }, [phase]);
   useEffect(() => {
     if (listening && !reduced && targetSize === 64) {
@@ -114,7 +107,6 @@ export function VoiceComposer(p: VoiceInput & { onTooShort?: () => void; size?: 
     show(false);
     // A tap on a held control does nothing a person can see, so the composer says how it works.
     const early = phase !== 'LISTENING';
-    if (!early) tick('gestureEnd');
     void p.controller.release(id);
     if (early && !explicit) p.onTooShort?.();
   };
@@ -124,7 +116,7 @@ export function VoiceComposer(p: VoiceInput & { onTooShort?: () => void; size?: 
     : review ? 'Slušamo — pustite za pregled' : 'Slušamo — pustite da pošaljete'
     : PHASE_WORDS[phase] ?? (explicit ? 'Pokrenite govorni unos' : 'Dodirnite ili držite da govorite');
   const waiting = phase === 'PERMISSION_PENDING' || phase === 'PREPARING' || phase === 'STARTING' || phase === 'FINALIZING';
-  const cancel = () => { if (gesture.current) { gesture.current = null; latched.current = false; show(false); tick('cancel'); p.controller.cancel('gesture'); } };
+  const cancel = () => { if (gesture.current) { gesture.current = null; latched.current = false; show(false); p.controller.cancel('gesture'); } };
   // The second touch of a tap-started recording only stops it; the first decides by how long it was held.
   const press = () => {
     if (gesture.current && latched.current) { stopping.current = true; return; }

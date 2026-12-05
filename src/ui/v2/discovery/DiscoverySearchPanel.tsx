@@ -451,7 +451,7 @@ export function DiscoverySearchPanel({ items, view, mine, now, mapArea, blurTarg
           onChange={when => { setRangeStart(null); edit({ when: draft.when === when && !draft.dates ? 'any' : when, dates: null }); }} />
         <Press testID="search-date-toggle" accessibilityRole="button" accessibilityLabel="Datumi"
           accessibilityValue={{ text: draft.dates ? whenWords(draft, now) : 'Izaberite datume' }} accessibilityState={{ expanded: datesOpen }}
-          onPress={toggleDates} haptic="select" hitSlop={0} scaleTo={sys.motion.scale.row} style={s.dateToggle}>
+          onPress={toggleDates} hitSlop={0} scaleTo={sys.motion.scale.row} style={s.dateToggle}>
           <T variant="copy" style={[s.grow, draft.dates ? s.dateOn : s.ink]}>{draft.dates ? whenWords(draft, now) : 'Izaberite datume'}</T>
           <TurningCaret open={datesOpen} />
         </Press>

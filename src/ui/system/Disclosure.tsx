@@ -32,8 +32,7 @@ export function Disclosure({ label, hint, art, expanded, defaultExpanded = false
   const toggle = () => { if (expanded === undefined) setOwn(!open); onToggle?.(!open); };
   return <View style={[divider && s.divider, style]}>
     {/* The hint is a fact about what the row holds ("Tvoj broj je podeljen"), so a screen reader hears it too. */}
-    <Press accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{ expanded: open }} onPress={toggle}
-      haptic="select" scaleTo={0.99} style={[s.row, inset && s.inset]}>
+    <Press accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{ expanded: open }} onPress={toggle} scaleTo={0.99} style={[s.row, inset && s.inset]}>
       {art ? <View style={s.art}><FactArt kind={art} size={26} /></View> : null}
       <View style={s.copy}>
         <T variant="bodyStrong" style={s.label}>{label}</T>

@@ -48,7 +48,7 @@ function MeasuredRail({ value, onChange, width }: Props & { width: number }) {
     {AGREEMENT_ROLE_FILTERS.map(option => {
       const on = value === option.key;
       return <Press key={option.key} accessibilityRole="radio" accessibilityLabel={option.spoken}
-        accessibilityState={{ checked: on }} onPress={() => onChange(option.key)} haptic="select"
+        accessibilityState={{ checked: on }} onPress={() => onChange(option.key)}
         onLayout={event => {
           const { x, width: measured } = event.nativeEvent.layout;
           const previous = bounds.current.get(option.key);

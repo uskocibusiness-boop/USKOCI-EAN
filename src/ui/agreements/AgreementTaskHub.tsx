@@ -99,7 +99,7 @@ function PersonCard({ person, owner, remote, place, now, rating, onProfile, onOp
   return <View style={s.person}>
     <View style={s.personHead}>
       <Press accessibilityRole="button" accessibilityLabel={`Profil: ${person.name}`} accessibilityHint="Otvara profil, ocene i recenzije."
-        onPress={onProfile} haptic="select" style={s.personWho}>
+        onPress={onProfile} style={s.personWho}>
         <Face person={person} size={48} />
         <View style={s.flex}>
           <T variant="bodyStrong" numberOfLines={1}>{person.name}</T>
@@ -125,7 +125,7 @@ function PersonCard({ person, owner, remote, place, now, rating, onProfile, onOp
       {/* No message icon beside the step (owner, 26.11.2026): Poruke is one tap away in the bar on top. */}
       {/* The rest of this Dogovor, one tap away (owner's choice, 25.11.2026): problem, report or block, cancel. */}
       {onMore ? <Press accessibilityRole="button" accessibilityLabel={`Više radnji: ${person.name}`}
-        accessibilityHint="Prijava problema, prijava ili blokiranje osobe, otkazivanje." onPress={onMore} haptic="select" style={s.iconButton}>
+        accessibilityHint="Prijava problema, prijava ili blokiranje osobe, otkazivanje." onPress={onMore} style={s.iconButton}>
         <Glyph name="more" size={22} tone="ink" />
       </Press> : null}
     </View>
@@ -303,7 +303,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
           const flexible = !!anchor && isLiveAgreement(anchor) && anchor.stanje === 'CONFIRMED' && (isNoTermText(anchor.vremeTekst) || !anchor.prihvacenPocetak);
           const text = mine ? periodLine(mine) : summary.whenText;
           return flexible || mine ? <Press accessibilityRole="button" accessibilityLabel={mine ? `U Vašem rasporedu: ${text}` : `${text}. Dodajte u raspored`}
-            onPress={() => setPeriodFor(anchor!.id)} haptic="select" style={s.calendarRow}>
+            onPress={() => setPeriodFor(anchor!.id)} style={s.calendarRow}>
             <FactRow art="calendar" value={text} size="detail" />
             <T variant="note" style={s.periodAdd}>{mine ? 'U Vašem rasporedu · promenite' : 'Dodajte u raspored'}</T>
           </Press> : <FactRow art="calendar" value={text} size="detail" />;
@@ -318,7 +318,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
         {/* A worker's Dogovor: the task owner, the message, "···" and the next step stand right here (owner, 25.11.2026). */}
         {!owner && live[0] ? card(live[0], false, false) : live.length ? <Press accessibilityRole="button" accessibilityLabel={`${owner ? 'Dogovoreno sa' : 'Objavio zadatak'}: ${live.map(person => person.name).join(', ')}`}
           accessibilityHint={owner ? 'Otvara dogovorene osobe.' : 'Otvara profil i ocene.'}
-          onPress={() => owner ? setPane('agreed') : openProfile(live[0].profileId)} haptic="select" style={s.peopleRow}>
+          onPress={() => owner ? setPane('agreed') : openProfile(live[0].profileId)} style={s.peopleRow}>
           <View style={s.peopleCopy}>
             <T variant="bodyStrong">{owner ? 'Dogovoreno sa' : 'Objavio zadatak'}</T>
             <T variant="note" tone="muted" numberOfLines={1}>{live.map(person => person.name.split(' ')[0]).join(', ')}</T>
@@ -347,15 +347,14 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
               </>}
       </View> : null}
       {pane === 'messages' ? <View style={s.list}>
-        {hasGroup ? <Press accessibilityRole="button" accessibilityLabel="Grupni razgovor, svi učesnici zadatka" onPress={() => setPane('group')}
-          haptic="select" style={s.peopleRow}>
+        {hasGroup ? <Press accessibilityRole="button" accessibilityLabel="Grupni razgovor, svi učesnici zadatka" onPress={() => setPane('group')} style={s.peopleRow}>
           <FactArt kind="chat" size={40} />
           <View style={s.peopleCopy}><T variant="bodyStrong">Grupni razgovor</T>
             <T variant="note" tone="muted" numberOfLines={1}>Svi učesnici zadatka</T></View>
           <Glyph name="caret-right" size={20} tone="muted" />
         </Press> : null}
         {live.map(person => <Press key={person.agreementId} accessibilityRole="button" accessibilityLabel={`Privatna poruka: ${person.name}`}
-          onPress={() => openAgreement(person.agreementId, 'poruke')} haptic="select" style={s.peopleRow}>
+          onPress={() => openAgreement(person.agreementId, 'poruke')} style={s.peopleRow}>
           <Face person={person} size={40} />
           <View style={s.peopleCopy}><T variant="bodyStrong" numberOfLines={1}>{person.name}</T>
             <T variant="note" tone="muted" numberOfLines={1}>Privatna poruka</T></View>

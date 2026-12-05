@@ -62,7 +62,7 @@ export const AgreementTaskCard = memo(function AgreementTaskCard({ group, index,
   return <Appear index={index} animate={animate}><Animated.View style={lift}>
     <Surface kind="record">
       <Press accessibilityRole="button" accessibilityLabel={`Otvorite Dogovor: ${task.title}`} accessibilityValue={{ text: spoken }}
-        onPress={() => onOpen(group)} onPressIn={give} onPressOut={settle} haptic="select" scaleTo={1} style={s.body}>
+        onPress={() => onOpen(group)} onPressIn={give} onPressOut={settle} scaleTo={1} style={s.body}>
         <T variant="cardTitle" numberOfLines={2} style={s.title}>{task.title}</T>
         <View style={s.facts}>
           <View style={s.valueWithArt}>
@@ -95,7 +95,7 @@ export const AgreementTaskCard = memo(function AgreementTaskCard({ group, index,
         </View>
       </Press>
       {rateItem ? <Press accessibilityRole="button" accessibilityLabel={`Ocenite saradnju, ${task.title}`} accessibilityHint="Otvara ocenu saradnje."
-        onPress={() => onRate?.(rateItem)} onPressIn={give} onPressOut={settle} haptic="select" scaleTo={1} hitSlop={0} style={s.rateFoot}>
+        onPress={() => onRate?.(rateItem)} onPressIn={give} onPressOut={settle} scaleTo={1} hitSlop={0} style={s.rateFoot}>
         <View style={s.dot} /><T variant="note" style={[s.attentionText, s.flex]}>Ocenite saradnju</T><Glyph name="caret-right" size={20} tone="muted" />
       </Press> : null}
     </Surface>

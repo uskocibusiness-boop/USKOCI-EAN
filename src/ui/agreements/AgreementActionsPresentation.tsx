@@ -240,8 +240,7 @@ export const CANCEL_REASONS = ['Promenio se termin', 'Zadatak više nije potreba
 
 /** One reason, a pill: a chosen one wears the system's chosen-chip edge and a green word. At least 44 high. */
 function ReasonChip({ label, on, disabled, onPress }: { label: string; on: boolean; disabled: boolean; onPress: () => void }) {
-  return <Press accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{ checked: on, disabled }} disabled={disabled}
-    haptic="select" onPress={onPress} style={[s.reason, on && s.reasonOn]}>
+  return <Press accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{ checked: on, disabled }} disabled={disabled} onPress={onPress} style={[s.reason, on && s.reasonOn]}>
     <T variant="meta" style={[s.reasonText, on && s.reasonTextOn]}>{label}</T>
   </Press>;
 }

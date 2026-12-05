@@ -20,7 +20,7 @@ export function NoticeSwitchRow({ label, spoken, value, mixed = false, disabled 
   label: string; spoken?: string; value: boolean; mixed?: boolean; disabled?: boolean; onChange: (value: boolean) => void; last?: boolean;
 }) {
   return <Press accessibilityRole="switch" accessibilityLabel={spoken ?? label} accessibilityHint={mixed ? MIXED_WORDS : undefined}
-    accessibilityState={{ checked: value, disabled }} disabled={disabled} haptic={disabled ? 'none' : 'select'} scaleTo={sys.motion.scale.none}
+    accessibilityState={{ checked: value, disabled }} disabled={disabled} scaleTo={sys.motion.scale.none}
     onPress={() => onChange(!value)} style={s.row}>
     <View style={s.heading}>
       <T variant="bodyStrong" tone={disabled ? 'muted' : 'ink'} style={s.label}>{label}</T>

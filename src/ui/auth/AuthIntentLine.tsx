@@ -25,7 +25,7 @@ export function AuthIntentLine({ intent, disabled = false, onChange }: {
   intent: AuthIntentName; disabled?: boolean; onChange: (next: AuthIntentName) => void;
 }) {
   const next = otherAuthIntent(intent);
-  return <Press testID="auth-intent" accessibilityRole="button" disabled={disabled} haptic="select"
+  return <Press testID="auth-intent" accessibilityRole="button" disabled={disabled}
     accessibilityLabel={`${authIntentSentence[intent]}. Promenite`} accessibilityHint={`Prebacuje na „${authIntentSentence[next]}“.`}
     accessibilityState={{ disabled }} onPress={() => onChange(next)} style={s.row}>
     <View accessible={false} importantForAccessibility="no-hide-descendants">

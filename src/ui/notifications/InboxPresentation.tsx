@@ -160,7 +160,7 @@ function DayHeader({ label, first, readAll }: { label: string; first: boolean;
   return <View style={[s.day, first ? s.dayFirst : s.dayLater]}>
     <T variant="bodyStrong" tone="muted" accessibilityRole="header" style={s.dayLabel}>{label}</T>
     {readAll ? <Press accessibilityRole="button" accessibilityLabel={readAllSpoken(readAll.unread)} accessibilityState={{ disabled: readAll.disabled, busy: readAll.busy }}
-      disabled={readAll.disabled} haptic="select" scaleTo={sys.motion.scale.button} onPress={readAll.onPress} style={s.readAll}>
+      disabled={readAll.disabled} scaleTo={sys.motion.scale.button} onPress={readAll.onPress} style={s.readAll}>
       {readAll.busy ? <ActivityIndicator size="small" color={sys.color.green} /> : null}
       <T variant="copy" tone="green" style={s.readAllText}>{READ_ALL_LABEL}</T>
     </Press> : null}

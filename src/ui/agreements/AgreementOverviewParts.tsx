@@ -123,7 +123,7 @@ export function AgreementHead({ title, roleLabel, coverageLine, step, steps, inf
 export function AgreementTermNote({ onPropose, disabled = false }: { onPropose: () => void; disabled?: boolean }) {
   return <Surface kind="note" tone="warn" testID="agreement-term-note" style={s.termNote}>
     <T accessibilityRole="header" variant="bodyStrong" style={s.title}>Termin još nije dogovoren</T>
-    <Press accessibilityRole="button" accessibilityLabel="Predložite termin" accessibilityState={{ disabled }} disabled={disabled} haptic="select"
+    <Press accessibilityRole="button" accessibilityLabel="Predložite termin" accessibilityState={{ disabled }} disabled={disabled}
       onPress={onPropose} style={s.termAction}>
       <T variant="copy" tone="green" style={s.actionWord}>Predložite termin</T>
     </Press>

@@ -20,7 +20,7 @@ export type PartPencil = { label: string; word?: string; onPress: () => void };
  */
 export function EditPencil({ pencil, pill = false }: { pencil: PartPencil; pill?: boolean }) {
   const { stacked } = useLayoutClass();
-  return <Press accessibilityRole="button" accessibilityLabel={pencil.label} onPress={() => pencil.onPress()} haptic="select"
+  return <Press accessibilityRole="button" accessibilityLabel={pencil.label} onPress={() => pencil.onPress()}
     scaleTo={sys.motion.scale.button} style={pill ? s.pill : s.pencilBare}>
     <Glyph name="edit" size={20} tone="green" />
     {pill && !stacked ? <T variant="copy" style={s.word}>{pencil.word ?? 'Izmenite'}</T> : null}

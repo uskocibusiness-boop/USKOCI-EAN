@@ -39,7 +39,7 @@ export function LocationDetails({ label, shownLabel, summary, children, disabled
   const [open, setOpen] = useState(initiallyOpen);
   return <View style={locationStyles.section}>
     <Press accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded: open, disabled }}
-      disabled={disabled} haptic="select" scaleTo={sys.motion.scale.row} onPress={() => { if (!disabled) setOpen(value => !value); }}
+      disabled={disabled} scaleTo={sys.motion.scale.row} onPress={() => { if (!disabled) setOpen(value => !value); }}
       style={[locationStyles.row, { minHeight: layout.rowMinPlain, paddingVertical: sys.space.sm }]}>
       <View style={{ flex: 1, gap: sys.space.xs }}>
         <T variant="bodyStrong" style={{ color: sys.color.ink }}>{shownLabel ?? label}</T>
@@ -77,7 +77,7 @@ export function LocationChoice({ label, value, options, disabled, onChange }: {
   return <View style={{ gap: sys.space.sm }}>
     <T variant="meta" tone="muted">{label}</T>
     <Press accessibilityRole="button" accessibilityLabel={label} accessibilityValue={{ text: selected?.label ?? 'Nije izabrano' }}
-      accessibilityState={{ disabled, expanded: open }} disabled={disabled} haptic="select" scaleTo={sys.motion.scale.row} onPress={() => setOpen(true)}
+      accessibilityState={{ disabled, expanded: open }} disabled={disabled} scaleTo={sys.motion.scale.row} onPress={() => setOpen(true)}
       style={[locationStyles.input, locationStyles.row, disabled && { backgroundColor: sys.color.wash }]}>
       <T variant="body" style={{ flex: 1, color: selected ? sys.color.ink : sys.color.muted }}>{selected?.label ?? 'Izaberite'}</T>
       <Glyph name="caret-down" tone="muted" />
@@ -87,7 +87,7 @@ export function LocationChoice({ label, value, options, disabled, onChange }: {
     {open ? <ProductSheet title={label} reduced={reduced} onClose={() => setOpen(false)}>{dismiss => <View accessibilityRole="radiogroup" style={{ gap: sys.space.sm }}>
       {options.map(option => <Press key={option.value} accessibilityRole="radio" accessibilityLabel={option.label}
         accessibilityHint={option.disabled ? 'Još nije dostupno.' : undefined}
-        accessibilityState={{ selected: option.value === value, disabled: !!option.disabled }} disabled={option.disabled} haptic="select"
+        accessibilityState={{ selected: option.value === value, disabled: !!option.disabled }} disabled={option.disabled}
         onPress={() => { onChange(option.value); dismiss(); }}
         style={[locationStyles.row, { minHeight: layout.rowMinPlain, paddingHorizontal: sys.space.base, paddingVertical: sys.space.sm, borderRadius: sys.radius.control, borderWidth: 1,
           borderColor: value === option.value ? sys.color.green : sys.color.line, backgroundColor: value === option.value ? sys.color.greenSoft : sys.color.surface }]}>

@@ -57,8 +57,7 @@ export function Surface({ kind, tone, variant, density, onPress, disabled = fals
     pressed ? s.touch : null, style];
   const body = onPress
     ? <Press testID={testID} accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled }} disabled={disabled} onPress={() => { if (!disabled) onPress(); }}
-      haptic={disabled ? 'none' : 'select'} scaleTo={sys.motion.scale.row} style={look}>{children}</Press>
+      accessibilityState={{ disabled }} disabled={disabled} onPress={() => { if (!disabled) onPress(); }} scaleTo={sys.motion.scale.row} style={look}>{children}</Press>
     : <View testID={testID} accessible={accessibilityLabel ? true : undefined} accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint} style={look}>{children}</View>;
   return <Enclosing.Provider value={context}>{body}</Enclosing.Provider>;

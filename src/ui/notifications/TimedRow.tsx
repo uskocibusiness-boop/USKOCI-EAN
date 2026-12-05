@@ -51,7 +51,7 @@ export function TimedRow({ leading, slot, title, titleLines = 1, strong = true, 
   const blocked = disabled || interactionDisabled;
   return <Press testID={testID} accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityHint={accessibilityHint}
     accessibilityState={{ disabled: blocked }} accessibilityActions={accessibilityActions} onAccessibilityAction={onAccessibilityAction}
-    disabled={blocked} haptic={blocked ? 'none' : 'select'} scaleTo={sys.motion.scale.row} onPress={onPress} style={[s.row, card && s.card]}>
+    disabled={blocked} scaleTo={sys.motion.scale.row} onPress={onPress} style={[s.row, card && s.card]}>
     <View style={[s.slot, { width: slot }]}>{leading}</View>
     <View style={s.copy}>
       <View style={s.line}>

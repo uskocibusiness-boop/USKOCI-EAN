@@ -10,7 +10,6 @@ import { Press } from '../Press';
 import { T } from '../Text';
 import { Glyph } from '../system/Glyph';
 import { useReducedMotion } from '../system/motion';
-import { tick } from '../system/haptics';
 import { MapCredits, MapSources } from '../v2/discovery/MapCredits';
 import { cameraHintBounds, displayedPinPosition, type ResolvedPinMapProps } from './ResolvedPinMap.types';
 import { useMapStyle } from './mapStyle';
@@ -163,7 +162,6 @@ function NativePinSession(props: ResolvedPinMapProps & { owns: () => boolean; re
     const start = touch(event), nativeMap = map.current;
     if (!canDrag() || !start || !nativeMap || !pin || drag.current) return;
     event.stopPropagation();
-    tick('gestureStart');
     // Both projection directions come from the native map. Screen movement is
     // the real marker responder delta in DIP, matching Map.project/unproject.
     let stop!: () => void;
@@ -187,7 +185,6 @@ function NativePinSession(props: ResolvedPinMapProps & { owns: () => boolean; re
     const session = drag.current, point = touch(event), nativeMap = map.current;
     if (!session || !currentDrag(session) || session.released) return;
     event.stopPropagation(); session.released = true;
-    tick('gestureEnd');
     // The try was the handler's last statement: `settle` + `attempt` keep its exits, its silent catch and its cleanup (WI-40).
     await settle(async () => {
       // Failed projection leaves the parent-owned point untouched.
@@ -275,7 +272,7 @@ function NativePinSession(props: ResolvedPinMapProps & { owns: () => boolean; re
       {/* Drawn after the loading/failure layer so it stays reachable while the tiles arrive; a real 44 dp target. */}
       {props.expand ? <Press accessibilityRole="button" accessibilityLabel={props.expand.label}
         accessibilityHint="Otvara mapu preko celog ekrana." accessibilityState={{ disabled: !!props.expand.disabled }}
-        disabled={props.expand.disabled} haptic={props.expand.disabled ? 'none' : 'select'} hitSlop={0}
+        disabled={props.expand.disabled} hitSlop={0}
         onPress={() => { const expand = latest.current.props.expand; if (expand && !expand.disabled && owns()) expand.onPress(); }}
         style={styles.expand}>
         <Glyph name="expand" size={20} tone={props.expand.disabled ? 'muted' : 'ink'} />

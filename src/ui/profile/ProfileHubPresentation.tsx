@@ -81,8 +81,7 @@ export function ProfileHub({ identity, capabilityDetail, capabilityNeedsAttentio
       accessibilityRole="none" accessibilityLabel="" accessibilityState={{ busy: false }} style={s.identity}>
       {/* The photo itself opens the photo screen; the small camera badge says so without a second control. */}
       <Press accessibilityRole="button" accessibilityLabel="Fotografija profila" accessibilityHint="Otvara izbor fotografije profila."
-        disabled={!identity.photoReady || busy} accessibilityState={{ disabled: !identity.photoReady || busy }} onPress={identity.openPhoto}
-        haptic="select" scaleTo={sys.motion.scale.row} style={s.face}>
+        disabled={!identity.photoReady || busy} accessibilityState={{ disabled: !identity.photoReady || busy }} onPress={identity.openPhoto} scaleTo={sys.motion.scale.row} style={s.face}>
         <FaceEdge>{identity.photo}</FaceEdge>
         {identity.photoReady ? <View style={s.badge}><Glyph name="camera" size={16} /></View> : null}
       </Press>
@@ -117,7 +116,7 @@ export function ProfileHub({ identity, capabilityDetail, capabilityNeedsAttentio
     <View style={s.exit}>
       {logoutError ? <T tone="danger" accessibilityRole="alert" style={s.detail}>Odjava nije uspela. Pokušajte ponovo.</T> : null}
       <Press accessibilityRole="button" accessibilityLabel="Odjavite se" accessibilityHint="Otvara potvrdu odjave."
-        accessibilityState={{ disabled: busy, busy }} disabled={busy} onPress={onLogout} haptic="select" style={s.logout}>
+        accessibilityState={{ disabled: busy, busy }} disabled={busy} onPress={onLogout} style={s.logout}>
         <Glyph name="logout" size={20} tone={busy ? 'muted' : 'ink'} />
         <T style={s.linkTitle} tone={busy ? 'muted' : 'ink'}>{busy ? 'Sačekajte…' : 'Odjavite se'}</T>
       </Press>
@@ -145,12 +144,12 @@ function ProfileLink({ icon, label, subtitle, detail, attention, settings, disab
   </>;
   if (onRetry) return <Surface kind="record" variant="elevated" style={s.link}>
     <Press accessibilityRole="button" accessibilityLabel={label} accessibilityHint={[subtitle, detail].filter(Boolean).join('. ')}
-      accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} haptic="select" scaleTo={sys.motion.scale.row} style={s.linkPrimary}>
+      accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} scaleTo={sys.motion.scale.row} style={s.linkPrimary}>
       {content}
     </Press>
     <Press accessibilityRole="button" accessibilityLabel="Osvežite radni profil"
       accessibilityHint="Ponovo učitava stanje profila za uskakanje." accessibilityState={{ disabled }}
-      disabled={disabled} onPress={onRetry} haptic="select" scaleTo={sys.motion.scale.row} style={s.retryWork}>
+      disabled={disabled} onPress={onRetry} scaleTo={sys.motion.scale.row} style={s.retryWork}>
       <Glyph name="refresh" size={20} tone={disabled ? 'muted' : 'ink'} />
     </Press>
   </Surface>;

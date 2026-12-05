@@ -51,7 +51,7 @@ export function ApplicationSwipeCard({ candidate, busy, error, onAccept, onDecli
         onAccessibilityAction={event => { if (event.nativeEvent.actionName === 'accept') onAccept(); else setConfirming(true); }}
         style={s.row}>
         <Press accessibilityRole="button" accessibilityLabel={`Profil: ${candidate.ime}`} accessibilityHint="Otvara profil, ocene i recenzije."
-          onPress={onAvatar} disabled={!onAvatar} haptic="select">
+          onPress={onAvatar} disabled={!onAvatar}>
           {candidate.radnikProfilId ? <ProfilePhoto profileId={candidate.radnikProfilId} size={48} fallback={letters} /> : letters}
         </Press>
         <View style={s.copy}>
@@ -71,9 +71,9 @@ export function ApplicationSwipeCard({ candidate, busy, error, onAccept, onDecli
         </View>
       </View> : <View style={s.hintRow}>
         <Press accessibilityRole="button" accessibilityLabel={`Odbijte prijavu: ${candidate.ime}`} onPress={() => setConfirming(true)}
-          disabled={busy} haptic="select" style={s.hint}><Glyph name="caret-left" size={20} tone="danger" /><T variant="meta" tone="danger">Odbijte</T></Press>
+          disabled={busy} style={s.hint}><Glyph name="caret-left" size={20} tone="danger" /><T variant="meta" tone="danger">Odbijte</T></Press>
         <Press accessibilityRole="button" accessibilityLabel={`Prihvatite prijavu: ${candidate.ime}`} onPress={onAccept}
-          disabled={busy} haptic="select" style={s.hint}><T variant="meta" tone="green">Prihvatite</T><Glyph name="caret-right" size={20} tone="green" /></Press>
+          disabled={busy} style={s.hint}><T variant="meta" tone="green">Prihvatite</T><Glyph name="caret-right" size={20} tone="green" /></Press>
       </View>}
       {error ? <T variant="note" tone="danger">{error}</T> : null}
     </Surface>

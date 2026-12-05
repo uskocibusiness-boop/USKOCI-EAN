@@ -10,7 +10,6 @@ import { ProductSheet } from '../product/ProductSheet';
 import { FactArt } from '../system/FactArt';
 import { FactRow } from '../system/FactRow';
 import { FlowFooter } from '../system/FlowFooter';
-import { tick } from '../system/haptics';
 import { InfoButton } from '../system/InfoButton';
 import { KeyValueRow } from '../system/KeyValueRow';
 import { layout } from '../system/layout';
@@ -213,11 +212,6 @@ function SentReceipt({ fresh, price, hourly, title, people, time, timeNote, mess
 }) {
   const reduced = useReducedMotion();
   const still = !fresh || reduced;
-  useEffect(() => {
-    if (!fresh) return;
-    const timer = setTimeout(() => tick('light'), reduced ? 0 : TAG_GONE);
-    return () => clearTimeout(timer);
-  }, [fresh, reduced]);
   const leaving = useMomentPart(still, TAG_HOLDS, sys.motion.exit);
   const tag = { opacity: leaving.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
     transform: [{ translateY: leaving.interpolate({ inputRange: [0, 1], outputRange: [0, -sys.space.sm] }) }] };

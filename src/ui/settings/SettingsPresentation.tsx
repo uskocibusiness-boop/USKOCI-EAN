@@ -115,7 +115,7 @@ export function SettingsSwitchRow({ label, help, value, disabled = false, reason
   const why = disabled && reason ? reason : null;
   const hint = [help, why].filter(Boolean).join(' ') || undefined;
   return <Press accessibilityRole="switch" accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{ checked: value, disabled }}
-    disabled={disabled} haptic={disabled ? 'none' : 'select'} scaleTo={sys.motion.scale.none} onPress={() => onChange(!value)} style={styles.switchRow}>
+    disabled={disabled} scaleTo={sys.motion.scale.none} onPress={() => onChange(!value)} style={styles.switchRow}>
     <View style={styles.switchHeading}>
       <View style={styles.rowCopy}>
         <SettingsText variant="bodyStrong" tone={disabled ? 'muted' : 'ink'}>{label}</SettingsText>
@@ -143,7 +143,7 @@ export function SettingsPersonRow({ name, initials, onOpen, openHint, action, la
   last?: boolean;
 }) {
   return <View style={styles.person}>
-    <Press accessibilityRole="button" accessibilityLabel={name} accessibilityHint={openHint} haptic="select" scaleTo={sys.motion.scale.row}
+    <Press accessibilityRole="button" accessibilityLabel={name} accessibilityHint={openHint} scaleTo={sys.motion.scale.row}
       onPress={onOpen} style={styles.personOpen}>
       <View style={styles.personFace}><Avatar initials={initials} size={layout.slot} /></View>
       <SettingsText variant="bodyStrong" numberOfLines={2} style={styles.personName}>{name}</SettingsText>

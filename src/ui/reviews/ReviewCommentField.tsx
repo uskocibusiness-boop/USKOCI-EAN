@@ -61,7 +61,7 @@ export function ReviewCommentField({ field: view }: { field: ReviewCommentFieldV
   if (!view.open) {
     return <View style={s.section}>
       <Press accessibilityRole="button" accessibilityLabel="Dodajte komentar" accessibilityHint="Nije obavezno. Otvara polje za komentar."
-        accessibilityState={{ disabled: !view.editable }} disabled={!view.editable} haptic="select" scaleTo={sys.motion.scale.row} hitSlop={0}
+        accessibilityState={{ disabled: !view.editable }} disabled={!view.editable} scaleTo={sys.motion.scale.row} hitSlop={0}
         onPress={view.onOpen} style={s.row}>
         <T variant="bodyStrong" style={s.add}>Dodajte komentar</T>
         <T variant="note" tone="muted">Nije obavezno</T>

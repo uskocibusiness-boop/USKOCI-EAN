@@ -33,7 +33,7 @@ export function AiHistoryListScreen({ accountId, accountRevision, focused, initi
     <View accessibilityRole="tablist" style={s.tabs}>
       {purposes.map(purpose => <Press key={purpose} accessibilityRole="tab"
         accessibilityLabel={historyPurposeLabel(purpose)} accessibilityState={{ selected: selected === purpose }}
-        onPress={() => setSelected(purpose)} haptic="select"
+        onPress={() => setSelected(purpose)}
         style={[s.tab, selected === purpose && s.tabSelected]}>
         <T variant="note" tone={selected === purpose ? 'green' : 'muted'} style={s.tabLabel}>
           {purpose === 'NEED_INTAKE' ? 'Zadaci' : 'Radni profil'}
@@ -141,7 +141,7 @@ const HistoryRow = memo(function HistoryRow({ purpose, row, onOpen }: {
     : row.canRead ? 'Sačuvan tekst razgovora.' : 'Pregled poruka trenutno nije dostupan.';
   return <Press accessibilityRole="button" accessibilityLabel={`${row.title}, ${historyStatusLabel(purpose, row)}`}
     accessibilityHint={action ?? detail ?? undefined} accessibilityState={{ disabled: !action }}
-    disabled={!action} onPress={() => onOpen(row)} haptic={action ? 'select' : 'none'} style={s.row}>
+    disabled={!action} onPress={() => onOpen(row)} style={s.row}>
     <View style={s.rowTop}>
       <T variant="bodyStrong" style={s.rowTitle}>{row.title}</T>
       {action ? <Glyph name="caret-right" size={20} tone="green" /> : null}

@@ -101,7 +101,7 @@ function GivenItem({ row, last }: { row: GivenRow; last: boolean }) {
   const name = row.person?.name ?? null, day = trenutak(row.createdAt)?.dan ?? null;
   const spoken = ['Ocena ' + row.rating + ' od 5', name ?? 'Ime nije dostupno', row.title, day].filter(Boolean).join('. ');
   return <View style={s.item}>
-    <Press accessibilityRole="button" accessibilityLabel={spoken} accessibilityHint="Otvara Dogovor." haptic="select"
+    <Press accessibilityRole="button" accessibilityLabel={spoken} accessibilityHint="Otvara Dogovor."
       scaleTo={sys.motion.scale.row} onPress={row.onOpen} style={s.open}>
       <View style={s.face}><Avatar initials={row.person?.initials ?? null} size={layout.slot} /></View>
       <View style={s.copy}>

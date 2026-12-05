@@ -52,7 +52,7 @@ export function SwipeToRead({ enabled, label, hint, busy, onRead, onOpen, childr
       // Hidden from a screen reader: it is reached by the row's own custom action, and a button parked off screen is noise.
       <View testID="swipe-read-panel" style={s.panel} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Press accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{ disabled: busy }}
-          disabled={busy} haptic="none" scaleTo={1} hitSlop={0} onPress={run} style={s.action}>
+          disabled={busy} scaleTo={1} hitSlop={0} onPress={run} style={s.action}>
           <Glyph name="check" size={20} tone="green" />
           <T variant="action" numberOfLines={1} style={s.label}>{label}</T>
         </Press>

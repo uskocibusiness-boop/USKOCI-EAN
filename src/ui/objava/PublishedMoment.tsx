@@ -71,7 +71,7 @@ export function PublishedMoment({ title, taskTitle, actionLabel = 'Otvorite zada
       <View style={s.words} accessible accessibilityRole="header" accessibilityLiveRegion="polite"
         accessibilityLabel={name ? `${name}. ${title}` : title}>
         {name ? <T accessible={false} variant="title" style={s.title}>{name}</T> : null}
-        {/* Announce the name and confirmation once; the existing stamp keeps its motion and haptic. */}
+        {/* Announce the name and confirmation once; the existing stamp keeps its motion. */}
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Pecat label={confirmation} tone="green" play delay={sys.motion.arrive.duration} />
         </View>

@@ -79,8 +79,7 @@ export function RecordFoot({ label, tone, caret: givenCaret, disabled = false, a
   return <>
     <View pointerEvents="none" style={s.rule} />
     <Press testID={testID} accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} onPressIn={onPressIn} onPressOut={onPressOut}
-      haptic="select" scaleTo={1} hitSlop={0} style={s.foot}>
+      accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} onPressIn={onPressIn} onPressOut={onPressOut} scaleTo={1} hitSlop={0} style={s.foot}>
       {tone === 'waiting' ? <View style={[s.dot, disabled && s.dotQuiet]} /> : null}
       <T variant={tone === 'muted' ? 'note' : 'bodyStrong'} tone={tone === 'muted' || disabled ? 'muted' : undefined} style={[s.footWords, color ? { color } : null]}>{label}</T>
       {caret === 'none' ? null : <Glyph name={caret === 'down' ? 'caret-down' : 'caret-right'} size={20} tone={color === WORDS.green ? 'green' : 'muted'} />}

@@ -29,7 +29,6 @@ import { SEND_UNCONFIRMED_CODE, conversationErrorLine } from '../../features/ai/
 import { taskReadinessKey, taskReadyToPrepare, taskReviewPreparationMessage, taskReviewReady } from '../../features/ai/intake/intakeReviewReadiness';
 import { useHoldToTalk } from '../../features/voice/useHoldToTalk';
 import { useConfirmSheet } from '../../ui/system/ConfirmSheet';
-import { tick } from '../../ui/system/haptics';
 import { UNCERTAIN_ABOUT } from '../../ui/system/outcomeCopy';
 import type { PhotoSource } from '../../features/media/nativePhotoPicker';
 import { useTaskPhotoUploads } from '../../ui/media/useTaskPhotoUploads';
@@ -335,9 +334,6 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
     const timer = setTimeout(() => expireReview(value => value + 1), delay + 1);
     return () => clearTimeout(timer);
   }, [editor.data?.readyReview]);
-  // A command that fails ticks once with the failure pattern (haptics rule R5); the same words showing again do not tick twice.
-  const failed = useRef<string | null>(null);
-  useEffect(() => { if (greska && greska !== failed.current) tick('error'); failed.current = greska; }, [greska]);
   // The draft's photos (the conversation's "+"): the task photo screen's own upload path and journal, bound to this conversation.
   const photos = useTaskPhotoUploads(razgovorId || null);
   // A source chosen before the conversation existed waits here until opening it is confirmed and its photos are read.

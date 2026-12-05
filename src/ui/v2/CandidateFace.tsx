@@ -232,8 +232,7 @@ export const CandidateCard = memo(function CandidateCard({ candidate: k, timezon
   return <Animated.View style={lift.style}>
     <Surface kind="record" style={[recordFlush, k.stanje === 'SELECTED' && s.chosen]}>
       <Press disabled={disabled} accessibilityState={{ disabled }} accessibilityRole="button" accessibilityLabel={`Pogledajte prijavu: ${k.ime}`}
-        accessibilityValue={{ text: candidateSpoken(k, fallbackTime, timezone, viewed, mark && !reason ? mark.text : null) }} accessibilityHint="Otvara celu prijavu."
-        haptic="select" scaleTo={1} onPressIn={lift.give} onPressOut={lift.settle} onPress={onOpen} style={recordBody}>
+        accessibilityValue={{ text: candidateSpoken(k, fallbackTime, timezone, viewed, mark && !reason ? mark.text : null) }} accessibilityHint="Otvara celu prijavu." scaleTo={1} onPressIn={lift.give} onPressOut={lift.settle} onPress={onOpen} style={recordBody}>
         {chip === 'application.sent' ? null : <PrijavaState status={chip} reason={null} silent />}
         <View style={s.head}>
           <CandidateAvatar candidate={k} size={layout.slotFace} photo={photo} />
@@ -291,8 +290,7 @@ export const CandidateCompareCard = memo(function CandidateCompareCard({ candida
   return <Animated.View style={[s.column, lift.style]}>
     <Surface kind="record" style={[recordFlush, s.column, k.stanje === 'SELECTED' && s.chosen]}>
       <Press disabled={disabled} accessibilityState={{ disabled }} accessibilityRole="button" accessibilityLabel={`Otvorite prijavu: ${k.ime}`}
-        accessibilityValue={{ text: candidateSpoken(k, fallbackTime, timezone, viewed) }} accessibilityHint="Otvara celu prijavu."
-        haptic="select" scaleTo={1} onPressIn={lift.give} onPressOut={lift.settle} onPress={onOpen} style={[recordBody, s.columnBody]}>
+        accessibilityValue={{ text: candidateSpoken(k, fallbackTime, timezone, viewed) }} accessibilityHint="Otvara celu prijavu." scaleTo={1} onPressIn={lift.give} onPressOut={lift.settle} onPress={onOpen} style={[recordBody, s.columnBody]}>
         <View style={[s.compareHead, aligned && { minHeight: compareIdentityHeight(scale) }]}>
           <View style={[s.compareIdentity, !aligned && s.comparePhoneHead]}>
             <CandidateAvatar candidate={k} size={40} photo={photo} />
@@ -328,7 +326,7 @@ export function CandidatePerson({ candidate: k, photo, onPress, disabled = false
   // No heading role inside the press: a screen reader never reaches a heading that lives in a button (review r4 rk item
   // 3). The sheet's own title is the heading.
   return <Press accessibilityRole="button" accessibilityLabel={`${k.ime}, ${trust.spoken}`} accessibilityHint="Otvara javni profil"
-    accessibilityState={{ disabled }} disabled={disabled} haptic="select" scaleTo={sys.motion.scale.row} onPress={onPress} style={s.person}>
+    accessibilityState={{ disabled }} disabled={disabled} scaleTo={sys.motion.scale.row} onPress={onPress} style={s.person}>
     <CandidateAvatar candidate={k} size={layout.slotFace} photo={photo} />
     <View style={s.identity}>
       <CandidateTrustLine candidate={k} lines={3} />

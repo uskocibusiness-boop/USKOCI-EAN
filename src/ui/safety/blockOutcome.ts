@@ -24,8 +24,7 @@ const sameOwner = (owner: BlockOwner) => sesijaSada().user?.id === owner.account
 
 /**
  * Says a confirmed change in the outcome bar, with "Vratite". `text` is the sentence (the list of blocked people names the
- * person it removed); the haptic tick is the bar's own and goes with `confirmed`, which this is: the receipt is the server's
- * word. The undo is one new revisioned command from the receipt's revision (the server refuses it if the block moved on in
+ * person it removed); it is `confirmed`, because the receipt is the server's word. The undo is one new revisioned command from the receipt's revision (the server refuses it if the block moved on in
  * between), with a request id of its own; `onSettled` runs when it is over, whatever came of it, so the screen can read again.
  */
 export function announceBlockChange(receipt: Receipt, owner: BlockOwner,

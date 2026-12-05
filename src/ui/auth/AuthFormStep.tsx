@@ -112,8 +112,7 @@ export function AuthFormStep(p: AuthFormStepProps) {
       <LinkAction title={authCopy.retry} onPress={p.onRetryCheck} />
     </View> : p.phoneOpen ? <View style={s.methods}>
       <T variant="meta" tone="muted" style={s.methodsTitle}>Drugi načini prijave</T>
-      <Press accessibilityRole="button" accessibilityLabel="Telefon" accessibilityState={{ disabled: p.busy }} disabled={p.busy}
-        haptic="select" onPress={p.onPhone} style={s.method}>
+      <Press accessibilityRole="button" accessibilityLabel="Telefon" accessibilityState={{ disabled: p.busy }} disabled={p.busy} onPress={p.onPhone} style={s.method}>
         <View accessible={false} importantForAccessibility="no-hide-descendants"><FactArt kind="phone" size={24} /></View>
         <T variant="bodyStrong">Telefon</T>
       </Press>

@@ -54,7 +54,7 @@ export function InboxBell() {
   const rotate = swing.interpolate({ inputRange: [0, 0.22, 0.48, 0.72, 1], outputRange: ['0deg', '-12deg', '9deg', '-5deg', '0deg'] });
   // The same quiet control family as navigation; only the real unread count controls badge and swing.
   return <Press accessibilityRole="button" accessibilityLabel={spoken} accessibilityState={{ disabled: false }} disabled={false}
-    onPress={() => router.push('/obavestenja')} haptic="select" hitSlop={0} style={s.control}>
+    onPress={() => router.push('/obavestenja')} hitSlop={0} style={s.control}>
     <Animated.View testID="inbox-bell-drawing" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
       style={{ transform: [{ rotate }] }}>
       <Image source={require('../../assets/illustrations/natural-v1/bell.webp')} style={s.bellIcon} contentFit="contain" />

@@ -47,7 +47,7 @@ export function KeyValueRow({ label, value, emphasis, action, last = false, test
       {text ? <T variant={price ? 'priceLarge' : 'body'} style={stacked ? undefined : s.value}>{value}</T>
         : <View style={stacked ? undefined : s.node}>{value}</View>}
     </View>
-    {action ? <Press accessibilityRole="button" accessibilityLabel={`${action.label}, ${label}`} onPress={action.onPress} haptic="select"
+    {action ? <Press accessibilityRole="button" accessibilityLabel={`${action.label}, ${label}`} onPress={action.onPress}
       scaleTo={sys.motion.scale.button} style={stacked ? s.actionStacked : s.action}>
       <T variant="copy" tone="green" style={s.actionText}>{action.label}</T>
     </Press> : null}

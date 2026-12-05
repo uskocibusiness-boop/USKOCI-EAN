@@ -32,8 +32,7 @@ export function DayBlockCard({ block, day, range, zoneNote, overlap, photo, onOp
   const time = entryTime(entry, day);
   const face = height >= FACE_FROM ? entryFace(entry, photo) : null;
   const second = height >= SECOND_LINE_FROM ? [height >= FACE_FROM ? null : entry.person, time].filter(Boolean).join(' · ') : null;
-  return <Press accessibilityRole="button" accessibilityLabel={entryOpens(entry)} accessibilityValue={{ text: entrySpoken(entry, { day, zoneNote, overlap }) }}
-    haptic="select" scaleTo={sys.motion.scale.row} onPress={() => onOpen(entry)}
+  return <Press accessibilityRole="button" accessibilityLabel={entryOpens(entry)} accessibilityValue={{ text: entrySpoken(entry, { day, zoneNote, overlap }) }} scaleTo={sys.motion.scale.row} onPress={() => onOpen(entry)}
     style={[s.slot, { top, height, left: `${(block.column / block.columns) * 100}%`, width: `${100 / block.columns}%` }]}>
     <View testID="day-block" style={[s.card, { backgroundColor: tone.soft }]}>
       <View testID="role-edge" style={[s.edge, { backgroundColor: tone.front }]} />

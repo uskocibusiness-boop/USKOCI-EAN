@@ -27,7 +27,7 @@ export function InfoButton({ title, lines, label, testID }: {
 }) {
   const [open, setOpen] = useState(false);
   return <>
-    <Press testID={testID} accessibilityRole="button" accessibilityLabel={label ?? `Objašnjenje: ${title}`} haptic="select"
+    <Press testID={testID} accessibilityRole="button" accessibilityLabel={label ?? `Objašnjenje: ${title}`}
       hitSlop={REACH} onPress={() => setOpen(true)} style={s.button}>
       <Glyph name="info" size={20} tone="muted" />
     </Press>

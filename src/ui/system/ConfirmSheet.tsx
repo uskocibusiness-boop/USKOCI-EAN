@@ -133,13 +133,13 @@ function ConfirmContentDialog({ title, message, confirmLabel, cancelLabel = 'Odu
     backdropHint={outsideHint(busy, cancelLabel)}
     footer={dismiss => <View style={s.actions}>
       <Press testID="confirm-sheet-confirm" accessibilityRole="button" accessibilityLabel={confirmLabel}
-        accessibilityState={{ disabled: busy, busy }} disabled={busy} haptic={busy ? 'none' : danger ? 'medium' : 'light'}
+        accessibilityState={{ disabled: busy, busy }} disabled={busy}
         onPress={() => confirm(dismiss)} style={[s.confirm, danger && s.danger]}>
         {busy ? <ActivityIndicator accessibilityElementsHidden importantForAccessibility="no-hide-descendants" color={sys.color.onGreen} /> : null}
         <T variant="action" style={s.onFilled}>{confirmLabel}</T>
       </Press>
       {cancelLabel === null ? null : <Press testID="confirm-sheet-cancel" accessibilityRole="button" accessibilityLabel={cancelLabel}
-        accessibilityState={{ disabled: busy }} disabled={busy} haptic="select" onPress={() => cancel(dismiss)} style={s.cancel}>
+        accessibilityState={{ disabled: busy }} disabled={busy} onPress={() => cancel(dismiss)} style={s.cancel}>
         {/* While the command runs the quiet way out is grey, as a button that cannot be used is: never a faded ghost. */}
         <T variant="action" style={busy ? s.quietOff : s.quiet}>{cancelLabel}</T>
       </Press>}
@@ -193,13 +193,13 @@ function ConfirmDialog({ title, message, confirmLabel, cancelLabel = 'Odustanite
         </ScrollView>
         <View style={s.actions}>
           <Press testID="confirm-sheet-confirm" accessibilityRole="button" accessibilityLabel={confirmLabel}
-            accessibilityState={{ disabled: busy, busy }} disabled={busy} haptic={busy ? 'none' : danger ? 'medium' : 'light'}
+            accessibilityState={{ disabled: busy, busy }} disabled={busy}
             onPress={() => confirm(ended)} style={[s.confirm, danger && s.danger]}>
             {busy ? <ActivityIndicator accessibilityElementsHidden importantForAccessibility="no-hide-descendants" color={sys.color.onGreen} /> : null}
             <T variant="action" style={s.onFilled}>{confirmLabel}</T>
           </Press>
           {cancelLabel === null ? null : <Press testID="confirm-sheet-cancel" accessibilityRole="button" accessibilityLabel={cancelLabel}
-            accessibilityState={{ disabled: busy }} disabled={busy} haptic="select" onPress={() => cancel(ended)} style={s.cancel}>
+            accessibilityState={{ disabled: busy }} disabled={busy} onPress={() => cancel(ended)} style={s.cancel}>
             {/* While the command runs the quiet way out is grey, as a button that cannot be used is: never a faded ghost. */}
             <T variant="action" style={busy ? s.quietOff : s.quiet}>{cancelLabel}</T>
           </Press>}

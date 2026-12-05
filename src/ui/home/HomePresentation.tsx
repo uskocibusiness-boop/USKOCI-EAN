@@ -72,15 +72,13 @@ const DOOR_ART = 48;
 function StartActions({ onPublish, onEarn }: { onPublish: () => void; onEarn: () => void }) {
   const { stacked } = useLayoutClass();
   return <View testID="home-intentions" style={[s.actions, stacked && s.actionsStacked]}>
-    <Press accessibilityRole="button" accessibilityLabel="Objavi zadatak"
-      haptic="select" onPress={onPublish} scaleTo={sys.motion.scale.row} style={[s.door, stacked && s.doorStacked]}>
+    <Press accessibilityRole="button" accessibilityLabel="Objavi zadatak" onPress={onPublish} scaleTo={sys.motion.scale.row} style={[s.door, stacked && s.doorStacked]}>
       <View style={[s.doorMain, stacked && s.doorMainStacked]}>
         <HomeLaunchArt kind="publish" size={DOOR_ART} />
         <T variant="heading" style={s.doorTitle}>Objavi zadatak</T>
       </View>
     </Press>
-    <Press accessibilityRole="button" accessibilityLabel="Uskoči i zaradi"
-      haptic="select" onPress={onEarn} scaleTo={sys.motion.scale.row} style={[s.door, stacked && s.doorStacked]}>
+    <Press accessibilityRole="button" accessibilityLabel="Uskoči i zaradi" onPress={onEarn} scaleTo={sys.motion.scale.row} style={[s.door, stacked && s.doorStacked]}>
       <View style={[s.doorMain, stacked && s.doorMainStacked]}>
         <HomeLaunchArt kind="discover" size={DOOR_ART} />
         <T variant="heading" style={s.doorTitle}>Uskoči i zaradi</T>
