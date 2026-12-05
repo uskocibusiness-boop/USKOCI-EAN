@@ -94,6 +94,23 @@ function inRange(task: AgreementTaskGroup, range: { from: string; to: string | n
     return day >= range.from && day <= to;
   });
 }
+/**
+ * The offsets of the lists (WI-40): a search result starts at its top and keeps its place while the same search stays, the
+ * plain list of a section keeps its place. Kept outside React state on purpose: a scroll must not draw the list again.
+ */
+function scrollMemory() {
+  const search: Record<AgreementCollectionSection, { query: string; offset: number }> = { active: { query: '', offset: 0 }, history: { query: '', offset: 0 } };
+  const plain: Record<AgreementCollectionSection, number> = { active: 0, history: 0 };
+  const own = (section: AgreementCollectionSection, query: string) => {
+    if (search[section].query !== query) search[section] = { query, offset: 0 };
+    return search[section];
+  };
+  return {
+    // Every read and write first retires the search offset of a different query, also the empty one (as drawing did before).
+    read: (section: AgreementCollectionSection, query: string) => { const held = own(section, query); return query ? held.offset : plain[section]; },
+    write(section: AgreementCollectionSection, query: string, y: number) { const held = own(section, query); if (query) held.offset = y; else plain[section] = y; },
+  };
+}
 /** D01 shares the accepted Agreement projection in both account roles. Presentation only. */
 export function AgreementCollectionPresentation(props: Props) {
   const { items, section, confirmationOnly, loading, error, onOpen, onRate } = props;
@@ -102,9 +119,8 @@ export function AgreementCollectionPresentation(props: Props) {
     onChange: (query: string) => setOwnSearch(value => ({ ...value, [section]: { open: true, query: query.slice(0, AGREEMENT_SEARCH_MAX_LENGTH) } })),
     onToggle: () => setOwnSearch(value => ({ ...value, [section]: value[section].open ? { query: '', open: false } : { ...value[section], open: true } })) };
   const query = agreementSearchQuery(search.query);
-  const searchOffsets = useRef({ active: { query: '', offset: 0 }, history: { query: '', offset: 0 } });
-  if (searchOffsets.current[section].query !== query) searchOffsets.current[section] = { query, offset: 0 };
-  const scrollOffsets = useRef<Record<AgreementCollectionSection, number>>({ active: 0, history: 0 });
+  // Where each list stood, kept across its remounts (one per section and search); written by scrolling, read when a list mounts.
+  const [offsets] = useState(scrollMemory);
   const stale = !!props.refreshError && !loading && !error;
   // The pull spinner answers a pull only; a read of its own (a focus, a tab) does not raise it (the owner's "dot", 8 Oct 2026).
   const pull = usePullRefresh(props.onRefresh, !!(props.refreshing ?? loading));
@@ -159,9 +175,10 @@ export function AgreementCollectionPresentation(props: Props) {
   const appear = useAppear();
   // The waiting state was on screen before these rows: they are news, so the first few arrive once (M-02). A warm return
   // with rows already there and a change of set or filter stay still.
-  const sawLoading = useRef(false);
-  if (loading) sawLoading.current = true;
-  appear.settle(rows.filter(row => row.kind === 'item').map(keyOf), JSON.stringify([section, filtering, historyFilter, roleFilter, query]), { afterLoading: sawLoading.current });
+  // Once loading was seen it stays seen (WI-40: state adjusted while drawing, instead of a ref written there).
+  const [sawLoading, setSawLoading] = useState(false);
+  if (loading && !sawLoading) setSawLoading(true);
+  appear.settle(rows.filter(row => row.kind === 'item').map(keyOf), JSON.stringify([section, filtering, historyFilter, roleFilter, query]), { afterLoading: sawLoading || loading });
   // `useAppear` returns a new object each render over the same two refs, and the route's `onOpen`
   // is a fresh closure each render; both are read through refs so `renderItem` keeps its identity.
   const appearRef = useRef(appear); useSyncRef(appearRef, appear);
@@ -280,9 +297,8 @@ export function AgreementCollectionPresentation(props: Props) {
       </Surface>
     </View> : null}
     <FlatList<ListRow> key={`${section}:${query}`} data={loading || error ? [] : rows} keyExtractor={keyOf} refreshing={pull.refreshing}
-      contentOffset={{ x: 0, y: query ? searchOffsets.current[section].offset : scrollOffsets.current[section] }}
-      onScroll={event => { const y = Math.max(0, event.nativeEvent.contentOffset.y);
-        if (query) searchOffsets.current[section].offset = y; else scrollOffsets.current[section] = y; }} scrollEventThrottle={32}
+      contentOffset={{ x: 0, y: offsets.read(section, query) }}
+      onScroll={event => { offsets.write(section, query, Math.max(0, event.nativeEvent.contentOffset.y)); }} scrollEventThrottle={32}
       onRefresh={pull.onRefresh} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false} contentContainerStyle={s.list} ListEmptyComponent={empty}
       onEndReached={() => { if (freshRead && !props.refreshing && props.pagination?.hasMore && !props.pagination.loadingMore && !props.pagination.moreError) props.pagination.onMore(); }}
       onEndReachedThreshold={0.4}

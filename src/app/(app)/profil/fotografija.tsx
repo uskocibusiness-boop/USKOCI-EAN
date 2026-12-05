@@ -1,4 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
+import { attempt as attemptRun, settle as settleAfter } from '../../../lib/settle';
+import { useSyncRef } from '../../../hooks/useSyncRef';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { mediaClientService, type MediaAsset, type ProfileAvatar } from '../../../data/mediaClientService';
@@ -45,6 +47,12 @@ function AvatarEditor({ profileId }: { profileId: string | null }) {
   const focus = useRef<object | null>(null), bytes = useRef<PreparedPhoto | null>(null), abort = useRef<AbortController | null>(null);
   const intent = useRef<Intent | null>(null), readAttempted = useRef(false), navigating = useRef(false);
   const storedIntent = useRef<string | null>(null);
+  // The focus and the journal as drawn (WI-40): published after every change of the refs above, so the render reads state.
+  const [drawnFocus, setDrawnFocus] = useState<object | null>(null);
+  const [journal, setJournal] = useState<{ intent: Intent | null; readAttempted: boolean; hasBytes: boolean }>({ intent: null, readAttempted: false, hasBytes: false });
+  const publishJournal = useCallback(() => {
+    setJournal({ intent: intent.current, readAttempted: readAttempted.current, hasBytes: !!bytes.current });
+  }, []);
   const [notice, setNotice] = useState<string | null>(null);
   // A refusal on the phone itself, before anything is journaled or sent (camera permission, a file over 10 MB, a picture
   // that could not be prepared): there is nothing to reconcile, so the choice stays open under the message, which names
@@ -61,13 +69,13 @@ function AvatarEditor({ profileId }: { profileId: string | null }) {
   const initials = who.data && who.data.profileId === profileId ? inicijali(who.data.ime) : null;
   const owns = useCallback(() => !!accountId && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision,
     [accountId, accountRevision]);
-  useFocusEffect(useCallback(() => { const token = {}; focus.current = token; navigating.current = false; setPickError(null);
-    return () => { if (focus.current === token) focus.current = null; bytes.current = null; abort.current?.abort(); };
-  }, [owns, profileId]));
+  useFocusEffect(useCallback(() => { const token = {}; focus.current = token; setDrawnFocus(token); navigating.current = false; setPickError(null);
+    return () => { if (focus.current === token) { focus.current = null; setDrawnFocus(null); } bytes.current = null; publishJournal(); abort.current?.abort(); };
+  }, [owns, profileId, publishJournal]));
   const read = useCallback(async (): Promise<Ishod<Snapshot>> => {
     const token = focus.current, current = () => !!token && focus.current === token && owns();
     if (!accountId || !profileId || !key || !current()) return changed();
-    try {
+    const outcome = await attemptRun(async (): Promise<Ishod<Snapshot>> => {
       const profile = await mediaClientService.readProfileAvatar(profileId);
       if (!current()) return changed(); if (!profile.ok) return profile;
       if (!sameId(profile.podatak.accountId, accountId) || !sameId(profile.podatak.profileId, profileId)
@@ -105,26 +113,28 @@ function AvatarEditor({ profileId }: { profileId: string | null }) {
           : discarded ? 'Izabrana fotografija je odbačena.' : resolved ? 'Fotografija profila je sačuvana.' : 'Fotografija nije dodata. Možete izabrati drugu.');
       }
       return { ok: true, podatak: { profile: profile.podatak, asset, intent: intent.current } };
-    } catch { return failure('MEDIA_READ_UNCONFIRMED', 'Ne znamo da li je fotografija sačuvana. Proveri to.'); }
-  }, [profileId, key, owns, accountId]);
+    });
+    publishJournal();
+    return outcome.threw ? failure('MEDIA_READ_UNCONFIRMED', 'Ne znamo da li je fotografija sačuvana. Proveri to.') : outcome.value;
+  }, [profileId, key, owns, accountId, publishJournal]);
   const editor = useOwnedEditor(read), snapshot = editor.data, candidate = snapshot?.asset;
-  const token = focus.current, view = useRef(snapshot); view.current = snapshot;
+  const token = drawnFocus, view = useRef(snapshot); useSyncRef(view, snapshot);
   const current = () => !!token && focus.current === token && owns() && !navigating.current;
   const canAct = () => current() && !editor.loading && !editor.busy && !editor.uncertain && !editor.error && view.current === snapshot;
   const persist = async (next: Intent) => {
     if (!key || !current()) return false;
     const encoded = JSON.stringify(next);
     if (!(await replaceAvatarIntent(key, storedIntent.current, encoded, current)) || !current()) return false;
-    intent.current = next; storedIntent.current = encoded; readAttempted.current = false; return true;
+    intent.current = next; storedIntent.current = encoded; readAttempted.current = false; publishJournal(); return true;
   };
   const track = async (kind: Exclude<Running, null>, command: () => Promise<void>) => {
     const run = ++runSeq.current; setRunning(kind); setPickError(null);
-    try { await command(); } finally { if (runSeq.current === run) { setRunning(null); setSending(false); } }
+    await settleAfter(command, () => { if (runSeq.current === run) { setRunning(null); setSending(false); } });
   };
   const finishCommand = async (): Promise<Ishod<Snapshot>> => {
     if (!key || !current()) return changed();
     if (!(await replaceAvatarIntent(key, storedIntent.current, null, current)) || !current()) return changed();
-    intent.current = null; storedIntent.current = null; bytes.current = null;
+    intent.current = null; storedIntent.current = null; bytes.current = null; publishJournal();
     setNotice('Promena je zabeležena. Prikazujemo trenutnu fotografiju.'); return read();
   };
   const upload = async (command: Intent, photo: PreparedPhoto): Promise<Ishod<Snapshot>> => {
@@ -140,19 +150,19 @@ function AvatarEditor({ profileId }: { profileId: string | null }) {
   const pick = async (source: PhotoSource) => {
     if (!canAct() || !snapshot || intent.current) return;
     await track(source, () => editor.save(async () => {
-      try {
-        setNotice(null); const photo = await pickPreparedPhoto(source, current);
-        if (!current()) return changed(); if (!photo) return { ok: true, podatak: snapshot };
-        bytes.current = photo; readAttempted.current = false;
-        // Not awaited here: a failed upload rejects into the editor's own catch, never into the picker's below.
-        return upload({ phase: 'UPLOAD', requestId: noviUuidZahtevId(), assetId: null, expectedPath: null }, photo);
-      } catch (error) {
+      const picked = await attemptRun(async () => { setNotice(null); return pickPreparedPhoto(source, current); });
+      if (picked.threw) {
         // The picker refused on the phone (every error it throws is a PhotoSelectionError, raised before persist() and
         // before any request): nothing was written, so this settles like a cancelled pick and the choice stays open. It
         // used to settle as a failed command, which demanded a read and hid the gallery the message pointed to.
         if (!current()) return changed();
-        setPickError(photoSelectionMessage(error)); return { ok: true, podatak: snapshot };
+        setPickError(photoSelectionMessage(picked.error)); return { ok: true, podatak: snapshot };
       }
+      const photo = picked.value;
+      if (!current()) return changed(); if (!photo) return { ok: true, podatak: snapshot };
+      bytes.current = photo; readAttempted.current = false; publishJournal();
+      // Not awaited inside the picker's attempt: a failed upload rejects into the editor's own catch, never into the picker's above.
+      return upload({ phase: 'UPLOAD', requestId: noviUuidZahtevId(), assetId: null, expectedPath: null }, photo);
     }));
   };
   const apply = async () => {
@@ -204,7 +214,7 @@ function AvatarEditor({ profileId }: { profileId: string | null }) {
         // The profile was changed from somewhere else: what is remembered of its photograph cannot be believed either.
         ownPhotoCache.forget();
         if (!(await replaceAvatarIntent(key, storedIntent.current, null, current)) || !current()) return changed();
-        intent.current = null; storedIntent.current = null; bytes.current = null;
+        intent.current = null; storedIntent.current = null; bytes.current = null; publishJournal();
         setNotice('Profil je promenjen. Pregledaj sadašnju fotografiju pre novog izbora.'); return read();
       }
       return result.ok ? command.phase === 'DISCARD' ? read() : finishCommand() : result;
@@ -219,7 +229,9 @@ function AvatarEditor({ profileId }: { profileId: string | null }) {
   // refusal the editor requires a read before any new command, so the read is the one action then. A pick in flight
   // journals its intent before the upload settles; while its own spinner runs, that is sending, not an unknown outcome.
   const picking = (running === 'LIBRARY' || running === 'CAMERA') && !trouble;
-  const mode: ProfilePhotoMode = !profileId ? 'none' : intent.current && !picking && (trouble || !staged) ? 'unresolved'
+  // What the page draws (WI-40): the drawn journal and focus; every command keeps its live checks.
+  const canActShown = !!token && !!accountId && !editor.loading && !editor.busy && !editor.uncertain && !editor.error;
+  const mode: ProfilePhotoMode = !profileId ? 'none' : journal.intent && !picking && (trouble || !staged) ? 'unresolved'
     : trouble ? 'reconcile' : staged ? 'staged' : 'pick';
   const stage: ProfilePhotoStage | null = !profileId ? null : !snapshot ? { kind: editor.loading ? 'loading' : 'unavailable' }
     : staged ? { kind: 'photo', assetId: staged.assetId, staged: true }
@@ -229,8 +241,8 @@ function AvatarEditor({ profileId }: { profileId: string | null }) {
     // A retry in flight keeps its own pressed button and spinner (review 5b): the upload it sends resets `readAttempted`,
     // which would otherwise swap it for a grey check with no reason. Display only; retry() and the editor keep every guard.
     mode={mode} retryable={running === 'RETRY'
-      || (!trouble && !!intent.current && readAttempted.current && (intent.current.phase !== 'UPLOAD' || !!bytes.current))}
-    discardable={discardable} running={running} sending={sending && waiting} canAct={canAct()} waiting={waiting} hasPhoto={!!snapshot?.profile.avatarPath}
+      || (!trouble && !!journal.intent && journal.readAttempted && (journal.intent.phase !== 'UPLOAD' || journal.hasBytes))}
+    discardable={discardable} running={running} sending={sending && waiting} canAct={canActShown} waiting={waiting} hasPhoto={!!snapshot?.profile.avatarPath}
     onBack={() => { if (!current()) return; navigating.current = true;
       if (router.canGoBack()) router.back(); else router.replace('/profil'); }}
     onLibrary={() => { void pick('LIBRARY'); }} onCamera={() => { void pick('CAMERA'); }}
