@@ -1,3 +1,4 @@
+import { attempt, settle } from '../../lib/settle';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Image, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 import Svg, { Ellipse } from 'react-native-svg';
@@ -93,7 +94,7 @@ function NativePinSession(props: ResolvedPinMapProps & { owns: () => boolean; re
   const singleHint = props.cameraHint?.length === 1 ? displayedPinPosition(props.cameraHint[0], coarse) : null;
   const requestedHintZoom = typeof props.cameraHintZoom === 'number' && Number.isFinite(props.cameraHintZoom)
     ? Math.max(0, Math.min(maximumZoom, props.cameraHintZoom)) : null;
-  const initial = useRef(pin ? { center: [pin.longitude, pin.latitude] as [number, number], zoom: detailZoom }
+  const [initial] = useState(() => pin ? { center: [pin.longitude, pin.latitude] as [number, number], zoom: detailZoom }
     : singleHint && requestedHintZoom !== null
       ? { center: [singleHint.longitude, singleHint.latitude] as [number, number], zoom: requestedHintZoom }
       : singleHint
@@ -187,18 +188,21 @@ function NativePinSession(props: ResolvedPinMapProps & { owns: () => boolean; re
     if (!session || !currentDrag(session) || session.released) return;
     event.stopPropagation(); session.released = true;
     tick('gestureEnd');
-    try {
-      if (!point || !nativeMap) return;
-      const delta: Pixel = [point[0] - session.start[0], point[1] - session.start[1]];
-      if (Math.hypot(...delta) < 4) return;
-      const origin = await Promise.race([session.origin, session.cancelled]);
-      if (!currentDrag(session) || !origin) return;
-      const target: Pixel = [origin[0] + delta[0], origin[1] + delta[1]], size = frameSize.current;
-      if (!size || target.some((value, index) => value < 0 || value > size[index])) return;
-      const lngLat = await Promise.race([nativeMap.unproject(target), session.cancelled]);
-      if (currentDrag(session)) choose(lngLat);
-    } catch { /* Failed projection leaves the parent-owned point untouched. */ }
-    finally { if (drag.current === session) cancelDrag(); }
+    // The try was the handler's last statement: `settle` + `attempt` keep its exits, its silent catch and its cleanup (WI-40).
+    await settle(async () => {
+      // Failed projection leaves the parent-owned point untouched.
+      await attempt(async () => {
+        if (!point || !nativeMap) return;
+        const delta: Pixel = [point[0] - session.start[0], point[1] - session.start[1]];
+        if (Math.hypot(...delta) < 4) return;
+        const origin = await Promise.race([session.origin, session.cancelled]);
+        if (!currentDrag(session) || !origin) return;
+        const target: Pixel = [origin[0] + delta[0], origin[1] + delta[1]], size = frameSize.current;
+        if (!size || target.some((value, index) => value < 0 || value > size[index])) return;
+        const lngLat = await Promise.race([nativeMap.unproject(target), session.cancelled]);
+        if (currentDrag(session)) choose(lngLat);
+      });
+    }, () => { if (drag.current === session) cancelDrag(); });
   };
   const offset = dragOffset?.token === token ? dragOffset.delta : null;
   // Place names in Serbian Latin (2026-09-24): the map mounts once the style is known, and meanwhile shows the same
@@ -235,7 +239,7 @@ function NativePinSession(props: ResolvedPinMapProps & { owns: () => boolean; re
         onRegionWillChange={() => { if (owns()) { idle.current = null; cancelDrag(); setIdleToken(null); setCenteredToken(null); } }}
         onRegionDidChange={event => observeCenter(event.nativeEvent)}
         onPress={event => { if (!drag.current) choose(event.nativeEvent.lngLat); }}>
-        <Camera ref={camera} initialViewState={initial.current} minZoom={0} maxZoom={maximumZoom} />
+        <Camera ref={camera} initialViewState={initial} minZoom={0} maxZoom={maximumZoom} />
         {pin && area ? <Marker id="location-area" lngLat={[pin.longitude, pin.latitude]} anchor="center">
           {/* The brand mark gives the task detail the same identity as Discovery's pins. The halo, rather than a
               sharp pin tip, continues to say that this public point is approximate. */}
@@ -307,7 +311,8 @@ export function ResolvedPinMap(props: ResolvedPinMapProps) {
     current.current = session; setOwner(session);
     return () => { session.active = false; if (current.current === session) current.current = null; setOwner(null); };
   }, [props.scopeKey]));
-  const valid = owner?.active && owner.key === props.scopeKey && current.current === owner;
+  // `owner` is written together with `current`, so the render gate reads the state alone (WI-40).
+  const valid = owner?.active && owner.key === props.scopeKey;
   if (!valid) return <View style={[styles.container, props.fill && styles.fill]}><T variant="meta" tone="muted">Mapa je dostupna dok je ovaj unos otvoren.</T></View>;
   const owns = () => current.current === owner && owner.active && latestKey.current === owner.key;
   return <NativePinSession key={`${owner.epoch}:${attempt}`} {...props} owns={owns}

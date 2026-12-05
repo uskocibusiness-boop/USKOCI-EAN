@@ -65,6 +65,10 @@ const CLEAN = [
   'src/ui/v2/ApplicationSelectionPresentation.tsx', 'src/ui/v2/discovery/DiscoverySearchPanel.tsx', 'src/data/discoveryV1PresentationBridge.tsx',
   // sign-in entry (effect events, entry token as state) and agreement voice gestures
   'src/app/auth.tsx', 'src/hooks/useAgreementVoice.ts',
+  // location: draw fences (useDrawFence) instead of render-phase epochs, state-only render gates
+  'src/hooks/useDrawFence.ts', 'src/ui/location/WorkerAreaSearch.tsx', 'src/ui/location/LocationPointEditor.tsx',
+  'src/ui/location/NeedLocationForm.tsx', 'src/ui/location/ConversationPointAsk.tsx', 'src/ui/location/LocationOverviewMap.tsx',
+  'src/ui/location/ResolvedPinMap.tsx',
 ];
 
 test('WI-40 compiler: target files compile with no bailout', () => {

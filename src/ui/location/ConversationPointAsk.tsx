@@ -77,6 +77,8 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
   const [state, setState] = useState<State>({ kind: 'LOADING' });
   const [points, setPoints] = useState<readonly ConfirmedLocationPoint[]>([]);
   const baseline = useRef<readonly ConfirmedLocationPoint[]>([]);
+  // What render shows of the saved points: written together with `baseline`, which handlers keep reading (WI-40).
+  const [shownBaseline, setShownBaseline] = useState<readonly ConfirmedLocationPoint[]>([]);
   const [editing, setEditing] = useState(false);
   // The points this visit's last save changed: a pin the person placed by hand there is acknowledged as the new place.
   const [changedSlots, setChangedSlots] = useState<ReadonlySet<LocationSlot>>(new Set());
@@ -87,6 +89,8 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
   const [focusVisit, setFocusVisit] = useState<object | null>(null);
   const focused = focusVisit !== null;
   const focus = useRef(false), focusEpoch = useRef(0), saving = useRef(false), loadEpoch = useRef(0);
+  // The focus visit handlers must belong to: the same object as the rendered `focusVisit` (WI-40: not an epoch read in render).
+  const focusOwner = useRef<object | null>(null);
   const disabled = useRef(props.disabled); useSyncRef(disabled, props.disabled);
   const latestState = useRef(state); useSyncRef(latestState, state);
   const editingChanged = useRef(props.onEditingChange); useSyncRef(editingChanged, props.onEditingChange);
@@ -106,8 +110,7 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
   const activeReply = useRef<LocationReplyLease | null>(null);
   const committedPoint = useRef<Promise<boolean> | null>(null);
   const view = useRef<object | null>(null);
-  const renderedView = useMemo(() => ({}), [state, points, selected, pendingSlot, editorEpoch, focusVisit, editing, props.disabled]); view.current = renderedView;
-  const renderedFocus = focusEpoch.current;
+  const renderedView = useMemo(() => ({}), [state, points, selected, pendingSlot, editorEpoch, focusVisit, editing, props.disabled]); useSyncRef(view, renderedView);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const confirmation = useConfirmSheet(), closeConfirmation = confirmation.close;
@@ -115,11 +118,11 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
     && sesijaSada().user?.id === props.accountId && sesijaSada().accountRevision === props.accountRevision,
   [props.accountId, props.accountRevision]);
   useFocusEffect(useCallback(() => {
-    focus.current = true; focusEpoch.current++; setFocusVisit({});
-    return () => { focus.current = false; activeReply.current?.cancel(); activeReply.current = null; focusEpoch.current++; view.current = null; setFocusVisit(null); resolver.cancel(); closeConfirmation(); };
+    const visit = {}; focus.current = true; focusEpoch.current++; focusOwner.current = visit; setFocusVisit(visit);
+    return () => { focus.current = false; activeReply.current?.cancel(); activeReply.current = null; focusEpoch.current++; focusOwner.current = null; view.current = null; setFocusVisit(null); resolver.cancel(); closeConfirmation(); };
   }, [resolver, closeConfirmation]));
   const holdScope = `${props.accountId ?? ''}:${props.accountRevision}:${props.conversationId}`;
-  const canAct = () => ownsAccount() && focus.current && renderedFocus === focusEpoch.current
+  const canAct = () => ownsAccount() && focus.current && focusVisit !== null && focusOwner.current === focusVisit
     && view.current === renderedView && !saving.current && !disabled.current && !props.disabled;
 
   const load = useCallback(async () => {
@@ -132,7 +135,7 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
     if (!ownsAccount() || disabled.current || epoch !== loadEpoch.current) return;
     if (!result.ok) { setState({ kind: 'FAILED', message: result.poruka }); return; }
     const loaded = savedPoints(result.podatak.value);
-    baseline.current = loaded; setPoints(loaded);
+    baseline.current = loaded; setShownBaseline(loaded); setPoints(loaded);
     const required = result.podatak.value.geography ? locationSlots(result.podatak.value.geography) : [];
     const incomplete = required.some(slot => !loaded.some(point => point.slot === slot));
     // Opened from the confirmed-place line: the saved place goes straight to its editor (the old summary's "Izmenite").
@@ -159,7 +162,7 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
   const next = slots.find(slot => !placed.has(slot));
   const activeSlot = selected && slots.includes(selected) ? selected : next ?? slots[0];
   const dirtyPoints = points.filter(point => {
-    const previous = baseline.current.find(saved => saved.slot === point.slot);
+    const previous = shownBaseline.find(saved => saved.slot === point.slot);
     return !previous || pointKey(previous) !== pointKey(point);
   });
   const editingDecision = focused && !props.disabled && ((state.kind === 'READY' && editing && !!review?.editable && !!country && !!slots.length)
@@ -210,7 +213,7 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
       const before = baseline.current.find(prior => prior.slot === point.slot);
       return !before || pointKey(before) !== pointKey(point);
     }).map(point => point.slot)));
-    baseline.current = confirmed; setPoints(confirmed); setPendingSlot(null); setSelected(null);
+    baseline.current = confirmed; setShownBaseline(confirmed); setPoints(confirmed); setPendingSlot(null); setSelected(null);
     setEditing(!complete); setEditorEpoch(value => value + 1);
     setState(complete ? { kind: 'SAVED', review: saved } : { kind: 'READY', review: saved });
     // Every explicit point confirmation is durable immediately. Parent readback receives the new
@@ -381,7 +384,7 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
     <Button kind="quiet" label="Zatvorite" disabled={inactive} onPress={leave} />
   </View>;
 
-  const editingSavedRoute = slots.length > 1 && baseline.current.length === slots.length;
+  const editingSavedRoute = slots.length > 1 && shownBaseline.length === slots.length;
 
   return <View style={{ gap: 14 }}>
     {editingSavedRoute ? <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>

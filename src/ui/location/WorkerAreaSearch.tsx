@@ -1,3 +1,5 @@
+import { attempt, attemptNow } from '../../lib/settle';
+import { useDrawFence } from '../../hooks/useDrawFence';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { Linking, View } from 'react-native';
@@ -18,6 +20,17 @@ type Lookup = { status: 'IDLE' | 'LOADING' | 'PROVIDER_ACTIVATION_BLOCKED' | 'IN
 type Props = { city: string; countryCode: string; scopeKey: string; disabled: boolean;
   resolver?: Pick<ReturnType<typeof createConfiguredLocationResolver>, 'search' | 'cancel'>; onChoose: (position: CoarsePosition) => void };
 
+/** The lookup a search result shows: precise coordinates and provider metadata are dropped before any state/UI update. */
+function coarseLookup(result: Awaited<ReturnType<NonNullable<Props['resolver']>['search']>>, countryCode: string): Lookup {
+  if (result.status !== 'PROPOSALS') return { status: result.status === 'CANCELLED' ? 'IDLE' : result.status };
+  const coarse: CoarseCandidate[] = [];
+  for (const candidate of result.candidates) {
+    const position = displayedPinPosition(candidate.position, true);
+    if (candidate.countryCode !== countryCode || !position) return { status: 'UNAVAILABLE' };
+    coarse.push({ label: candidate.label, position });
+  }
+  return { status: 'PROPOSALS', candidates: coarse };
+}
 /** Public city lookup only. Precise candidate coordinates never enter Worker state. */
 export function WorkerAreaSearch(props: Props) {
   return <ScopedAreaSearch key={JSON.stringify([props.scopeKey, props.countryCode, props.city])} {...props} />;
@@ -27,41 +40,34 @@ function ScopedAreaSearch({ city, countryCode, scopeKey, disabled, resolver: inj
   const resolver = injectedResolver ?? productionResolver;
   const [lookup, setLookup] = useState<Lookup>({ status: 'IDLE' });
   const [focused, setFocused] = useState(false);
-  const alive = useRef(true), focus = useRef(false), requestEpoch = useRef(0), renderEpoch = useRef(0);
+  const alive = useRef(true), focus = useRef(false), requestEpoch = useRef(0);
   const currentDisabled = useRef(disabled); useSyncRef(currentDisabled, disabled);
-  const rendered = ++renderEpoch.current;
+  // A press belongs to the values it was drawn from (WI-40: `useDrawFence` instead of a counter bumped in every render).
+  const fence = useDrawFence([lookup, focused, disabled, city, countryCode, scopeKey, resolver, onChoose]), retireDrawn = fence.retire;
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   useFocusEffect(useCallback(() => {
     focus.current = true; setFocused(true);
     return () => {
-      focus.current = false; requestEpoch.current++; renderEpoch.current++; resolver.cancel();
+      focus.current = false; requestEpoch.current++; retireDrawn(); resolver.cancel();
       setFocused(false); setLookup({ status: 'IDLE' });
     };
-  }, [resolver]));
+  }, [resolver, retireDrawn]));
   useEffect(() => {
     if (disabled) { requestEpoch.current++; resolver.cancel(); setLookup({ status: 'IDLE' }); }
   }, [disabled, resolver]);
-  const owns = () => alive.current && focus.current && !currentDisabled.current && rendered === renderEpoch.current;
-  const retire = () => { requestEpoch.current++; renderEpoch.current++; resolver.cancel(); setLookup({ status: 'IDLE' }); };
+  const owns = () => alive.current && focus.current && !currentDisabled.current && fence.current();
+  const retire = () => { requestEpoch.current++; retireDrawn(); resolver.cancel(); setLookup({ status: 'IDLE' }); };
   const search = async () => {
     if (!owns() || lookup.status === 'LOADING') return;
     retire(); setLookup({ status: 'LOADING' });
     const epoch = requestEpoch.current;
     const ownsRequest = () => alive.current && focus.current && !currentDisabled.current && epoch === requestEpoch.current;
-    try {
-      // No private address input, point metadata or radius is sent to the proxy.
-      const result = await resolver.search({ text: city, countryCode, scopeKey });
-      if (!ownsRequest()) return;
-      if (result.status !== 'PROPOSALS') { setLookup({ status: result.status === 'CANCELLED' ? 'IDLE' : result.status }); return; }
-      const coarse: CoarseCandidate[] = [];
-      for (const candidate of result.candidates) {
-        const position = displayedPinPosition(candidate.position, true);
-        if (candidate.countryCode !== countryCode || !position) { setLookup({ status: 'UNAVAILABLE' }); return; }
-        coarse.push({ label: candidate.label, position });
-      }
-      // Drop all precise coordinates and provider metadata before any state/UI update.
-      setLookup({ status: 'PROPOSALS', candidates: coarse });
-    } catch { if (ownsRequest()) setLookup({ status: 'UNAVAILABLE' }); }
+    // No private address input, point metadata or radius is sent to the proxy.
+    const read = await attempt(() => resolver.search({ text: city, countryCode, scopeKey }));
+    if (!ownsRequest()) return;
+    // A failed read or a candidate that cannot be shown coarsely is UNAVAILABLE, exactly as the inline try/catch was (WI-40).
+    const next = read.threw ? null : attemptNow(() => coarseLookup(read.value, countryCode));
+    setLookup(next && !next.threw ? next.value : { status: 'UNAVAILABLE' });
   };
   const select = (candidate: CoarseCandidate) => {
     if (!owns()) return;

@@ -1,3 +1,4 @@
+import { useDrawFence } from '../../hooks/useDrawFence';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import type { NeedTaskGeographyPoint } from '../../contracts/needFactsV2';
@@ -46,11 +47,14 @@ function searchSeed(parts: readonly (string | null | undefined)[]): string {
 /** Every visit/revision owns its local points. Returning A→B→A cannot revive callbacks from the first A. */
 export function NeedLocationForm(props: FormProps) {
   const identity = JSON.stringify([props.review.accountId, props.review.conversationId, props.review.revision, props.review.value]);
-  const owner = useRef({ identity, token: {} });
-  if (owner.current.identity !== identity) owner.current = { identity, token: {} };
-  const token = owner.current.token;
+  // A fresh token per review identity, held as state adjusted during render; callbacks compare it with the committed one (WI-40).
+  const [owner, setOwner] = useState(() => ({ identity, token: {} }));
+  let drawn = owner;
+  if (owner.identity !== identity) { drawn = { identity, token: {} }; setOwner(drawn); }
+  const token = drawn.token;
+  const committedToken = useRef<object | null>(null); useSyncRef(committedToken, token);
   const live = useRef(props); useSyncRef(live, props);
-  const owns = () => owner.current.token === token && !live.current.busy && !live.current.uncertain && live.current.review.editable;
+  const owns = () => committedToken.current === token && !live.current.busy && !live.current.uncertain && live.current.review.editable;
   return props.countries
     ? <PointConfirmation key={identity} {...props} options={props.countries} ownsReview={owns} />
     : <WithCountries key={identity} {...props} ownsReview={owns} />;
@@ -70,29 +74,31 @@ function PointConfirmation({ review, busy, uncertain, onSave, resolver, onEditIn
     activeSlot: null as LocationSlot | null, pendingPoint: false, pinEpoch: 0 }));
   const confirmation = useConfirmSheet();
   const live = useRef(state); useSyncRef(live, state);
-  const alive = useRef(true), epoch = useRef(0);
-  const rendered = ++epoch.current;
-  useEffect(() => { alive.current = true; return () => { alive.current = false; epoch.current++; }; }, []);
+  const alive = useRef(true);
+  // A press belongs to the values it was drawn from (WI-40: `useDrawFence` instead of a counter bumped in every render).
+  const fence = useDrawFence([review, busy, uncertain, onSave, resolver, onEditInConversation, reviewOnly, layout, options, ownsReview,
+    state, confirmation]), retireDrawn = fence.retire;
+  useEffect(() => { alive.current = true; return () => { alive.current = false; retireDrawn(); }; }, [retireDrawn]);
   const countryAvailable = !!country && country === base?.taskCountryCode && !options.loading && !options.error
     && selectableCountry(options.countries, country);
   const available = useRef(countryAvailable); useSyncRef(available, countryAvailable);
-  const owns = () => alive.current && ownsReview() && rendered === epoch.current;
+  const owns = () => alive.current && ownsReview() && fence.current();
   const change = (next: typeof state) => {
     if (!owns()) return;
-    epoch.current++; live.current = next; setState(next);
+    retireDrawn(); live.current = next; setState(next);
   };
+  const remote = review.value.geography?.mode === 'REMOTE';
+  const slots = base && !remote ? locationSlots(base.geography) : [];
+  const selected = state.activeSlot && slots.includes(state.activeSlot) ? state.activeSlot : slots[0];
   // The confirmation dialog re-renders this form. Its callback must use the current render's ownership fence.
-  const acceptPoint = useRef<(point: ConfirmedLocationPoint) => void>(() => {});
-  acceptPoint.current = point => {
+  const acceptLatest = (point: ConfirmedLocationPoint) => {
     if (!owns() || !base || point.slot !== selected) return;
     const next = normalizeNeedLocation({ ...base, resolvedLocation: { version: 1,
       binding: { taskCountryCode: base.taskCountryCode, geography: base.geography, exactAddress: base.exactAddress },
       points: [...live.current.points.filter(item => item.slot !== point.slot), point] } });
     if (next?.resolvedLocation) change({ ...live.current, points: next.resolvedLocation.points, pendingPoint: false });
   };
-  const remote = review.value.geography?.mode === 'REMOTE';
-  const slots = base && !remote ? locationSlots(base.geography) : [];
-  const selected = state.activeSlot && slots.includes(state.activeSlot) ? state.activeSlot : slots[0];
+  const acceptPoint = useRef(acceptLatest); useSyncRef(acceptPoint, acceptLatest);
   const titleFor = (slot: LocationSlot) => slot === 'start' ? (base?.geography.mode === 'STATIONARY' ? 'Mesto rada' : 'Polazište')
     : slot === 'end' ? 'Odredište' : slot === 'serviceArea' ? 'Područje rada' : `Stanica ${Number(slot.split('/')[1]) + 1}`;
   const descriptionFor = (slot: LocationSlot): NeedTaskGeographyPoint | undefined => slot === 'start' ? base?.geography.start
