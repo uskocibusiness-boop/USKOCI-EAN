@@ -47,7 +47,7 @@ const COMMENTS_UNAVAILABLE = 'Komentari trenutno nisu dostupni.';
 /** What a person reads when a page of comments is asked for and cannot be, apart from the shared sentences. */
 const LIST_ERRORS: Readonly<Record<string, string>> = {
   AUTH_REQUIRED: REVIEW_COMMENT_MESSAGES.AUTH_REQUIRED,
-  INVALID_PAGE: 'Komentari se nisu učitali kako treba. Pokušaj ponovo.',
+  INVALID_PAGE: 'Komentari se nisu učitali kako treba. Pokušajte ponovo.',
   PROFILE_ID_REQUIRED: COMMENTS_UNAVAILABLE,
   REVIEW_COMMENTS_UNAVAILABLE: COMMENTS_UNAVAILABLE,
 };

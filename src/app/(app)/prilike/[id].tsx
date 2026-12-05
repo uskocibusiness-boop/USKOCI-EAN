@@ -19,6 +19,7 @@ import type { TaskRelation } from '../../../data/taskRelation';
 import { useSesija, sesijaSada } from '../../../store/sesija';
 import { useFocusedResource } from '../../../hooks/useFocusedResource';
 import type { PrilikaProjekcija } from '../../../contracts/projections';
+import { settle } from '../../../lib/settle';
 
 type ActionScope = { id: string | null; accountId: string | undefined; accountRevision: number; busy: boolean; refreshing: boolean };
 
@@ -41,13 +42,11 @@ export default function PrilikaDetaljiEkran() {
     const relationRead: Promise<TaskRelation> | null = id
       ? izvor.odnosiPremaZadacima([id]).then(index => index.relation(id), () => ({ kind: 'UNKNOWN' }))
       : null;
-    try {
-      prilika = id ? await Promise.race([izvor.prilika(id), new Promise<never>((_, reject) => {
-        cancel = () => reject(new Error('TASK_READ_RETIRED'));
-        readCancellations.current.add(cancel);
-        timer = setTimeout(() => reject(new Error('TASK_READ_TIMEOUT')), 15_000);
-      })]) : null;
-    } finally { if (timer !== undefined) clearTimeout(timer); if (cancel) readCancellations.current.delete(cancel); }
+    prilika = await settle(async () => id ? await Promise.race([izvor.prilika(id), new Promise<never>((_, reject) => {
+      cancel = () => reject(new Error('TASK_READ_RETIRED'));
+      readCancellations.current.add(cancel);
+      timer = setTimeout(() => reject(new Error('TASK_READ_TIMEOUT')), 15_000);
+    })]) : null, () => { if (timer !== undefined) clearTimeout(timer); if (cancel) readCancellations.current.delete(cancel); });
     if (sesijaSada().accountRevision !== accountRevision || sesijaSada().user?.id !== accountId) throw new Error('STALE_TASK_READ');
     const relation: TaskRelation = relationRead ? await relationRead : { kind: 'UNKNOWN' };
     if (sesijaSada().accountRevision !== accountRevision || sesijaSada().user?.id !== accountId) throw new Error('STALE_TASK_READ');
@@ -57,7 +56,10 @@ export default function PrilikaDetaljiEkran() {
   const resource = useFocusedResource(load);
   // The cache is display-only and cannot survive a task/source or account-incarnation change.
   // Same-account token refresh does not change who may see this task or remount its presentation.
-  const cache = useMemo(() => ({ data: null as PrilikaProjekcija | null }), [load]);
+  // The last task shown for this read, kept while a refresh loads or fails. Recorded in the render that shows a
+  // settled read (WI-40); a new `load` starts with nothing, as the memo object keyed on it did.
+  const readKey = useMemo(() => ({}), [load]);
+  const [cache, setCache] = useState<{ readKey: object; data: PrilikaProjekcija | null }>(() => ({ readKey, data: null }));
   const fresh = resource.data?.prilika?.id === id ? resource.data.prilika : null;
   const deadlineAt = fresh?.rokZaPrijaveIso === null ? null
     : typeof fresh?.rokZaPrijaveIso === 'string' ? Date.parse(fresh.rokZaPrijaveIso) : undefined;
@@ -72,11 +74,9 @@ export default function PrilikaDetaljiEkran() {
     // Long deadlines are rechecked before scheduling another bounded timer.
     const timer = setTimeout(() => setDeadlineTick(tick => tick + 1), Math.min(remaining, 2_147_483_647));
     return () => clearTimeout(timer);
-  }, [deadlineAt, deadlineTick]));
-  useEffect(() => {
-    if (!resource.loading && !resource.error) cache.data = fresh;
-  }, [cache, fresh, resource.loading, resource.error]);
-  const prilika = fresh ?? ((resource.loading || resource.error) ? cache.data : null);
+  }, [deadlineAt, deadlineTick, setDeadlineTick]));
+  if (!resource.loading && !resource.error && (cache.readKey !== readKey || cache.data !== fresh)) setCache({ readKey, data: fresh });
+  const prilika = fresh ?? ((resource.loading || resource.error) && cache.readKey === readKey ? cache.data : null);
   const relation: TaskRelation = fresh && resource.data ? resource.data.relation : { kind: 'UNKNOWN' };
   // What people asked about this task and what its owner answered is read here, beside the task, and not where it is drawn:
   // the section is hidden while the task reads again, and what was read must survive that. It reads once there is a task
@@ -170,7 +170,7 @@ export default function PrilikaDetaljiEkran() {
     if (safetyWasBusy.current && !busyNow) setSafetyError(safetyEntry?.error ?? null);
     safetyWasBusy.current = busyNow;
   }, [safetyEntry?.busy, safetyEntry?.error]);
-  useFocusEffect(useCallback(() => { setSafetyError(null); }, []));
+  useFocusEffect(useCallback(() => { setSafetyError(null); }, [setSafetyError]));
   const safety = safetyEntry ? { ...safetyEntry, error: safetyError } : undefined;
   function closeRequesterProfile() { profileRequest.current++; setRequesterProfile(null); setSafetyError(null); }
 

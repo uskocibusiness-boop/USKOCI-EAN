@@ -110,6 +110,10 @@ export function resolveWorkerAreaRows(request,raw){
 // This is per-turn pacing, not a distributed cross-worker rate limiter; one
 // bounded 429 retry handles a concurrent request from another isolate/client.
 const LOOKUP_GAP_MS=600;
+// WI-31: one turn's lookups share a total deadline (it was up to ~45 s: 5 x 7 s + pacing + a 429 retry). Past it the
+// turn fails as WORKER_AREA_UNAVAILABLE, the same honest reply as a geocoder outage; the prior area and bio stay.
+export const WORKER_AREA_LOOKUP_DEADLINE_MS=12000;
+const MIN_LOOKUP_MS=500;
 function waitLookupGap(ms,signal){
  if(signal?.aborted)return Promise.reject(Error('WORKER_AI_CANCELLED'));
  if(ms<=0)return Promise.resolve();
@@ -121,11 +125,17 @@ function waitLookupGap(ms,signal){
   if(signal?.aborted)aborted();
  });
 }
-export async function resolveWorkerAreas(raw,{token,requestJson,signal,
+export async function resolveWorkerAreas(raw,{token,requestJson,signal,deadlineMs=WORKER_AREA_LOOKUP_DEADLINE_MS,
  ownedAreas=/** @type {ReadonlyArray<import('../../../src/contracts/workerAreas.ts').WorkerArea>} */([])}){
  const requests=parseWorkerAreaRequests(raw);
  const areas=[];
  let lastProviderStart=0,rateRetryUsed=false;
+ const deadline=Date.now()+deadlineMs;
+ const remainingFor=wait=>{
+  const left=deadline-Date.now()-Math.max(0,wait);
+  if(left<MIN_LOOKUP_MS){console.warn('WORKER_AREA_LOOKUP','DEADLINE');throw Error('WORKER_AREA_UNAVAILABLE');}
+  return left;
+ };
  for(const a of requests){
   if(signal?.aborted)throw Error('WORKER_AI_CANCELLED');
   if(a.kind==='COUNTRY'){
@@ -157,11 +167,14 @@ export async function resolveWorkerAreas(raw,{token,requestJson,signal,
   const url=new URL('https://eu1.locationiq.com/v1/search');
   for(const [key,value] of Object.entries({key:token,q:a.query,format:'json',countrycodes:'rs',addressdetails:'1',limit:'5','accept-language':'sr-Latn'}))url.searchParams.set(key,value);
   for(;;){
-   await waitLookupGap(Math.max(0,lastProviderStart+LOOKUP_GAP_MS-Date.now()),signal);
+   const gap=Math.max(0,lastProviderStart+LOOKUP_GAP_MS-Date.now());
+   remainingFor(gap);
+   await waitLookupGap(gap,signal);
    if(signal?.aborted)throw Error('WORKER_AI_CANCELLED');
+   const timeoutMs=Math.min(7000,remainingFor(0));
    lastProviderStart=Date.now();
    let response;
-   try{response=await requestJson(url.toString(),{method:'GET'},131072,7000,signal);}
+   try{response=await requestJson(url.toString(),{method:'GET'},131072,timeoutMs,signal);}
    catch(error){
     if(signal?.aborted)throw error;
     console.warn('WORKER_AREA_LOOKUP','TRANSPORT');
@@ -171,6 +184,7 @@ export async function resolveWorkerAreas(raw,{token,requestJson,signal,
    if(response?.status===429&&!rateRetryUsed){
     rateRetryUsed=true;
     console.warn('WORKER_AREA_LOOKUP','RATE_LIMIT_RETRY');
+    remainingFor(1100);
     await waitLookupGap(1100,signal);
     continue;
    }

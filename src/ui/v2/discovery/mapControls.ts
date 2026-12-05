@@ -25,13 +25,13 @@ export function useCoverValue(coverBottom: number, reduced: boolean): SharedValu
   const target = useRef(Math.max(0, coverBottom));
   useEffect(() => {
     const next = Math.max(0, coverBottom);
-    if (reduced) { target.current = next; cover.value = next; return; }
+    if (reduced) { target.current = next; cover.set(next); return; }
     if (next === target.current) return;
     const rising = next > target.current;
     target.current = next;
-    cover.value = rising
+    cover.set(rising
       ? withSpring(next, sys.motion.sheetSpring)
-      : withTiming(next, { duration: sys.motion.sheetClose, easing: Easing.bezier(...sys.motion.easeOut) });
+      : withTiming(next, { duration: sys.motion.sheetClose, easing: Easing.bezier(...sys.motion.easeOut) }));
   }, [coverBottom, reduced]); // eslint-disable-line react-hooks/exhaustive-deps
   return cover;
 }

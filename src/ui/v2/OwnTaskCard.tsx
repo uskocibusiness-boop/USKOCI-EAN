@@ -83,7 +83,7 @@ function OwnTaskCardBase({ item, onOpen, onApplications, disabled = false, secti
   return <Animated.View style={lift.style}>
     <Surface kind="record" style={recordFlush}>
       <Press accessibilityRole="button" accessibilityLabel={`Otvorite zadatak ${title}`} accessibilityValue={{ text: spoken }}
-        accessibilityState={{ disabled }} disabled={disabled} onPress={onOpen} onPressIn={lift.give} onPressOut={lift.settle} haptic="select" scaleTo={1}
+        accessibilityState={{ disabled }} disabled={disabled} onPress={onOpen} onPressIn={lift.give} onPressOut={lift.settle} scaleTo={1}
         style={recordBody}>
         <View pointerEvents="none">
           {drawnChip || urgent ? <View style={s.top}>

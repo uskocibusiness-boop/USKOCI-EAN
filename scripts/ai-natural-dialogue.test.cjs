@@ -27,6 +27,7 @@ const sandbox = {
   GEOGRAPHY_MODES: new Set(['STATIONARY', 'POINT_TO_POINT', 'MULTI_STOP', 'AREA_BASED', 'REMOTE']),
   sameFactValue: (a, b) => JSON.stringify(a) === JSON.stringify(b),
   decodeServiceHandoff: require('../supabase/functions/_shared/serviceHandoff.mjs').decodeServiceHandoff,
+  clarificationQuestion: require('../supabase/functions/_shared/conversationIntent.mjs').clarificationQuestion,
   decodeTaskApplicationDeadlineFact: contract('src/contracts/taskApplicationDeadline.ts').decodeTaskApplicationDeadlineFact,
   calendarInstant: contract('src/lib/calendarTime.ts').calendarInstant,
   NEED_FACT_V2_DEFINITIONS: contract('src/contracts/needFactsV2.ts').NEED_FACT_V2_DEFINITIONS,
@@ -41,6 +42,23 @@ const turn = (assistantMessage, proposals = [], questionKey = '', next = 'ASK') 
 });
 const run = (value, input, facts = [], history = [], currentTime = time, pendingDeadline = false) =>
   sandbox.run(value, input, history, facts, currentTime, undefined, pendingDeadline);
+
+test('WI-30: a rejected place keeps Gemini’s safe question without claiming it was saved', async () => {
+  const node = parsed.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === 'rejectedGeographyReply');
+  assert.ok(node, 'exercise the real Need Edge reply guard');
+  const { clarificationQuestion } = await import('../supabase/functions/_shared/conversationIntent.mjs');
+  const scope = { clarificationQuestion };
+  vm.runInNewContext(ts.transpileModule(node.getText(parsed), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  }).outputText + '\nthis.reply = rejectedGeographyReply;', scope);
+  const dialogue = { next: 'ASK', questionKey: 'need.task_geography' };
+  const clear = scope.reply({ assistantMessage: 'Lokacija je sačuvana. Koju ulicu ili orijentir da potražimo?', dialogue });
+  assert.equal(clear.assistantMessage, 'Koju ulicu ili orijentir da potražimo?');
+  assert.equal(clear.questionKey, 'need.task_geography');
+  const unsafe = scope.reply({ assistantMessage: 'Mesto je potvrđeno, možete objaviti zadatak.', dialogue });
+  assert.match(unsafe.assistantMessage, /Lokaciju još nisam mogao/);
+  assert.equal(unsafe.next, 'ACK');
+});
 
 test('task intake prompt rewrites the whole task only for an explicit scope replacement', async () => {
   const node = parsed.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === 'v2Instruction');

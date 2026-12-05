@@ -324,7 +324,11 @@ export function createVoiceMessageComposer(options: VoiceComposerOptions) {
       }
     }
     const assetId = item.assetId!;
-    if (!alive(g) || !agreementNow().writable) return;
+    if (!alive(g)) return;
+    // FA-107: the server already holds this READY asset. Losing write admission now ends in a
+    // visible failed state that keeps the asset id, so an explicit retry hands the same asset to
+    // the outbox without a second upload; never a silent 'uploading' with no owner.
+    if (!agreementNow().writable) { phase = 'failed'; fail(error('NOT_AVAILABLE')); publish(); return; }
     await options.outbox.sendVoice({ agreementVersion: item.ref.agreementVersion, assetId });
     if (!alive(g)) return;
     let stored = false;

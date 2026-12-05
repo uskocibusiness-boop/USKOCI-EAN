@@ -71,8 +71,7 @@ export function WorkerProfileSaved({ draft, status, disabled, navigate, openConv
           </View>
           {/* Owner, 26.11.2026: editing is the pencil of the card, not a green button in the middle of the page. */}
           {openConversation && showConversationAction && !readOnly ? <Press accessibilityRole="button" accessibilityLabel="Uredite radni profil"
-            accessibilityHint="Otvara razgovor za izmenu profila." disabled={disabled} onPress={() => { if (!disabled) openConversation(); }}
-            haptic="select" style={s.edit}><Glyph name="edit" size={22} tone="ink" /></Press> : null}
+            accessibilityHint="Otvara razgovor za izmenu profila." disabled={disabled} onPress={() => { if (!disabled) openConversation(); }} style={s.edit}><Glyph name="edit" size={22} tone="ink" /></Press> : null}
         </View>
         {draft.biografija.trim() ? <Biography text={draft.biografija} /> : null}
         {rating ? <View style={s.rating}><View pointerEvents="none" style={s.identityRule} />{rating}</View> : null}
@@ -145,7 +144,7 @@ function SkillsRow({ skills, services, loading }: { skills: readonly string[]; s
 
 function Disclosure({ label, expanded, onPress }: { label: string; expanded: boolean; onPress: () => void }) {
   return <Press accessibilityRole="button" accessibilityLabel={`${expanded ? 'Prikažite manje' : 'Prikažite sve'}: ${label}`}
-    accessibilityState={{ expanded }} onPress={onPress} haptic="select" style={s.disclosure}>
+    accessibilityState={{ expanded }} onPress={onPress} style={s.disclosure}>
     <T variant="note" style={s.ink}>{expanded ? 'Prikažite manje' : 'Prikažite sve'}</T>
   </Press>;
 }

@@ -241,7 +241,7 @@ const CAMERA = require('../../../assets/illustrations/natural-v1/camera.webp');
 export function AddPhotos({ pencil, title = 'Dodajte fotografije' }: { pencil?: PartPencil; title?: string }) {
   if (!pencil) return null;
   // Owner, 26.11.2026: a small modern 3D camera with a plus, at the top right, instead of a green row across the page.
-  return <Press accessibilityRole="button" accessibilityLabel={pencil.label} onPress={pencil.onPress} haptic="select" style={s.addPhotos}>
+  return <Press accessibilityRole="button" accessibilityLabel={pencil.label} onPress={pencil.onPress} style={s.addPhotos}>
     <View>
       <Image source={CAMERA} style={s.addCamera} contentFit="contain" accessible={false} />
       <View style={s.addPlus}><Glyph name="plus" size={12} tone="onGreen" /></View>

@@ -86,11 +86,11 @@ export function ProfilePhotoEditor({ onBack, stage, notice, error, permissionDen
     {mode === 'unresolved' ? <View style={s.actions}>
       {/* After the read a retry is offered, so the line no longer asks for a check first; before it, the check is the one action. */}
       {retryable ? <>
-        <T>{discardable ? 'Fotografija se još obrađuje. Možeš proveriti ishod ili odustati od nje.' : 'Ne znamo da li je promena sačuvana.'}</T>
+        <T>{discardable ? 'Fotografija se još obrađuje. Možete proveriti ishod ili odustati od nje.' : 'Ne znamo da li je promena sačuvana.'}</T>
         <SettingsAction label="Pošaljite promenu ponovo" loading={running === 'RETRY'} disabled={waiting} onPress={onRetry} />
         <SettingsAction label="Proverite sačuvanu fotografiju" kind="quiet" disabled={waiting} onPress={onCheck} />
       </> : <>
-        <T>{discardable ? 'Fotografija se još obrađuje. Možeš proveriti ishod ili odustati od nje.' : 'Ne znamo da li je fotografija poslata. Proveri to pre novog izbora.'}</T>
+        <T>{discardable ? 'Fotografija se još obrađuje. Možete proveriti ishod ili odustati od nje.' : 'Ne znamo da li je fotografija poslata. Proverite to pre novog izbora.'}</T>
         <SettingsAction label="Proverite sačuvanu fotografiju" disabled={waiting} onPress={onCheck} />
       </>}
       {discardable ? <SettingsAction label="Odustanite od izabrane fotografije" kind="quiet" loading={running === 'DISCARD'}
@@ -104,7 +104,7 @@ export function ProfilePhotoEditor({ onBack, stage, notice, error, permissionDen
       <SettingsAction label="Odustanite od izabrane fotografije" kind="quiet" loading={running === 'DISCARD'} disabled={!canAct} onPress={onDiscard} />
     </View> : mode === 'pick' && stage && stage.kind !== 'loading' ? <View style={s.actions}>
       <SettingsAction label="Izaberite iz galerije" loading={running === 'LIBRARY'} disabled={!canAct} onPress={onLibrary} />
-      <SettingsAction label="Fotografiši" kind="secondary" loading={running === 'CAMERA'} disabled={!canAct} onPress={onCamera} />
+      <SettingsAction label="Fotografišite" kind="secondary" loading={running === 'CAMERA'} disabled={!canAct} onPress={onCamera} />
       {/* The same width and the same centre as the two above: it stood indented at the start, as if it were part of the note. */}
       {hasPhoto ? <SettingsAction label="Uklonite fotografiju profila" kind="destructive" loading={running === 'CLEAR'}
         disabled={!canAct} onPress={onRemove} /> : null}
@@ -117,7 +117,7 @@ export function ProfilePhotoEditor({ onBack, stage, notice, error, permissionDen
 export const PHOTO_LIMIT = 'Najviše 10 MB.';
 export const PHOTO_STRIPPED = 'Pre slanja uklanjamo podatke o mestu i vremenu snimanja.';
 /** Only once a new picture has been chosen, when the button that saves it exists: when others see it. */
-export const PHOTO_SEEN_AFTER_SAVE = 'Drugi je vide tek kad izabereš „Sačuvaj fotografiju“.';
+export const PHOTO_SEEN_AFTER_SAVE = 'Drugi je vide tek kad izaberete „Sačuvajte fotografiju“.';
 /** What the "ⓘ" says: the size and the stripping always, and once a picture is chosen, when it becomes visible to others (the old note named a button the screen did not have yet). */
 export const photoInfoLines = (staged: boolean): string[] => staged ? [PHOTO_STRIPPED, PHOTO_SEEN_AFTER_SAVE] : [PHOTO_LIMIT, PHOTO_STRIPPED];
 

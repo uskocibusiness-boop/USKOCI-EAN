@@ -21,6 +21,8 @@ import { DISCOVERY_V1_PIN_IMAGES, DiscoveryV1ServerMarkerLayer } from './discove
 import { clearBandBounds } from './discovery/mapClearBand';
 import { MapCredits, MapSources } from './discovery/MapCredits';
 import { traceDiscoveryV1 } from '../../data/discoveryV1Trace';
+import { useSyncRef } from '../../hooks/useSyncRef';
+import { attempt, attemptSync } from '../../lib/settle';
 
 type Owner = { key: string; active: boolean; epoch: number };
 type LoadTraceEvent = 'map-mounted' | 'deadline' | 'native-error' | 'map-loaded' | 'frame-fully' | 'retired';
@@ -95,7 +97,7 @@ export function PillAnnotation({ id, point, label, content, urgent, selected, re
   urgent?: boolean; selected?: boolean; relation?: PinRelation; onPress?: () => void; nativeReady: boolean; owns: () => boolean;
 }) {
   const annotation = useRef<ViewAnnotationRef>(null), draw = useRef<number | null>(null), alive = useRef(true);
-  const laidOut = useRef(false), latest = useRef({ nativeReady, owns }); latest.current = { nativeReady, owns };
+  const laidOut = useRef(false), latest = useRef({ nativeReady, owns }); useSyncRef(latest, { nativeReady, owns });
   useEffect(() => { alive.current = true; return () => { alive.current = false; if (draw.current !== null) cancelAnimationFrame(draw.current); }; }, []);
   const canDraw = useCallback(() => alive.current && latest.current.owns() && latest.current.nativeReady && laidOut.current && annotation.current !== null, []);
   const refreshLogo = useCallback(() => {
@@ -160,19 +162,11 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
   // A pin preview can keep the native map alive under task details. Its camera is temporary even if the
   // server clears the selected key while the route is away; restore the person's saved area on return.
   const previewCameraActive = useRef(false);
-  useFocusEffect(useCallback(() => {
-    focused.current = true; setNativeFrameReady(false); setFocusEpoch(epoch => epoch + 1);
-    return () => {
-      focused.current = false; traceLoad('retired');
-      cancelArea(); query.current++; intent.current = 0; openedCluster.current = null;
-      pendingFocus.current = null; pendingServerFocus.current = null; resetSheetCamera(); setSourcesOpen(false);
-    };
-  }, [traceLoad]));
   const [viewport, setViewport] = useState(props.viewport);
   // Discovery V47: there is no "Pretražite ovu oblast" any more. A move of the person's own settles, the map waits
   // `AREA_SETTLE_MS`, and the list follows the bounds; a new move of theirs before that starts the wait again.
   const areaTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const cancelArea = () => { if (areaTimer.current) { clearTimeout(areaTimer.current); areaTimer.current = null; } };
+  const cancelArea = useCallback(() => { if (areaTimer.current) { clearTimeout(areaTimer.current); areaTimer.current = null; } }, []);
   /** When the person last asked the camera to move by a tap (a cluster, "moja lokacija"); 0 when nothing is asked. */
   const intent = useRef(0);
   /** The members' bounds a tapped P6 cluster asked the camera to show, and when (see CLUSTER_OPEN_MS). */
@@ -204,8 +198,20 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
   const pillTap = useRef(0);
   const [visibleIds, setVisibleIds] = useState<readonly string[]>([]);
   const [frame, setFrame] = useState<{ width: number; height: number } | null>(null);
-  const frameNow = useRef(frame); frameNow.current = frame;
+  const frameNow = useRef(frame); useSyncRef(frameNow, frame);
   const [sourcesOpen, setSourcesOpen] = useState(false);
+  const query = useRef(0);
+  useFocusEffect(useCallback(() => {
+    focused.current = true; setNativeFrameReady(false); setFocusEpoch(epoch => epoch + 1);
+    return () => {
+      focused.current = false; traceLoad('retired');
+      cancelArea(); query.current++; intent.current = 0; openedCluster.current = null;
+      pendingFocus.current = null; pendingServerFocus.current = null;
+      // The same reset as `resetSheetCamera` with the detent this callback has always closed over: the first
+      // render's `undefined`, so the next settled detent after a return re-bases instead of moving the camera.
+      sheetCamera.current = { detent: undefined, baseZoom: null, center: null }; setSourcesOpen(false);
+    };
+  }, [traceLoad, cancelArea, setSourcesOpen]));
   const mounted = useRef(true), load = useRef(status);
   const serverMap = props.p6Server ?? null;
   const data = useMemo(() => publicFeatures(props.items), [props.items]);
@@ -214,13 +220,14 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
   const stacked = useMemo(() => !serverMap && [...places.values()].some(place => place.ids.length > 1), [serverMap, places]);
   // P6 MAP buckets already own clustering. Geometry ownership intentionally excludes selectedKey/callbacks:
   // selecting a bucket must not remount the native map or lose its viewport.
-  const dataKey = useMemo(() => serverMap
-    ? JSON.stringify(serverMap.markers.map(marker => marker.kind === 'TASK'
+  const serverMarkers = serverMap?.markers;
+  const dataKey = useMemo(() => serverMarkers
+    ? JSON.stringify(serverMarkers.map(marker => marker.kind === 'TASK'
       ? [marker.kind, marker.key, marker.point, marker.taskId]
       : marker.kind === 'PLACE' ? [marker.kind, marker.key, marker.point, marker.taskCount]
         : [marker.kind, marker.key, marker.point, marker.taskCount, marker.distinctPointCount, marker.memberBounds]))
-    : JSON.stringify(data), [serverMap?.markers, data]);
-  const latest = useRef({ props, dataKey, places, byId }); latest.current = { props, dataKey, places, byId };
+    : JSON.stringify(data), [serverMarkers, data]);
+  const latest = useRef({ props, dataKey, places, byId }); useSyncRef(latest, { props, dataKey, places, byId });
   const owns = () => mounted.current && props.owns() && latest.current.dataKey === dataKey;
   const receiveDetent = useCallback((value: number | undefined) => {
     if (mounted.current && props.owns()) setListDetent(value);
@@ -265,15 +272,15 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
   };
   // Which pins stand on their own at this zoom: the map's own answer, read after it settles. Only IDs come back, and
   // only IDs of the current read become pills. A failed read leaves the native logo markers.
-  const query = useRef(0);
   const readVisiblePins = async () => {
     if (serverMap || !owns() || load.current !== 'ready') return;
     const ask = ++query.current;
-    try {
+    // A failed read leaves the native logo markers: nothing is invented.
+    await attempt(async () => {
       const features = await map.current?.queryRenderedFeatures?.({ layers: ['need-pins'] });
       if (!owns() || ask !== query.current || !Array.isArray(features)) return;
       setVisibleIds([...new Set(features.flatMap(feature => typeof feature?.properties?.needId === 'string' ? [feature.properties.needId as string] : []))]);
-    } catch { /* Native logo markers remain; nothing is invented. */ }
+    });
   };
   useEffect(() => {
     if (status !== 'ready') return;
@@ -289,7 +296,7 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
   /** Several tasks on one point are one place: its cluster opens the place instead of zooming into a single spot. */
   const stackOf = async (clusterId: number, count: number): Promise<string | null> => {
     if (!stacked || !latest.current.props.onSelectPlace || !Number.isInteger(count) || count < 2 || count > 100) return null;
-    try {
+    const read = await attempt(async (): Promise<string | null> => {
       const leaves = await source.current?.getClusterLeaves?.(clusterId, count, 0);
       if (!owns() || !Array.isArray(leaves)) return null;
       const keys = new Set(leaves.map(leaf => {
@@ -298,7 +305,8 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
       }));
       const [key] = [...keys];
       return leaves.length === count && keys.size === 1 && typeof key === 'string' && (latest.current.places.get(key)?.ids.length ?? 0) > 1 ? key : null;
-    } catch { return null; }
+    });
+    return read.threw ? null : read.value;
   };
   const pressFeature = async (features: GeoJSON.Feature[]) => {
     if (serverMap || !owns() || load.current !== 'ready' || !Array.isArray(features)) return;
@@ -311,13 +319,14 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
       const place = await stackOf(properties.cluster_id, Number(properties.point_count));
       if (!owns() || load.current !== 'ready') return;
       if (place) { latest.current.props.onSelectPlace?.(place); return; }
-      try {
+      // The native source may retire during a refresh: a failure makes no invented selection.
+      await attempt(async () => {
         const zoom = await source.current?.getClusterExpansionZoom(properties.cluster_id);
         if (!owns() || load.current !== 'ready' || typeof zoom !== 'number' || !Number.isFinite(zoom)) return;
         // Opening a cluster is the person's move, though the camera makes it: the list follows where it lands.
         intent.current = Date.now();
         moveCamera({ center: [coordinates[0], coordinates[1]] as [number, number], zoom: Math.min(18, Math.max(0, zoom)) }, sys.motion.camera);
-      } catch { /* Native source may retire during a refresh; no invented selection. */ }
+      });
     } else if (typeof properties?.needId === 'string') {
       const actual = latest.current.props.items.find(item => item.id === properties.needId), point = actual && publicPoint(actual);
       // Android reports rendered/tile geometry, which need not equal source
@@ -474,10 +483,9 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
     workAreaMayApply.current = false;
     if (bounds && bounds[0] <= bounds[2]) {
       cancelArea(); intent.current = 0; openedCluster.current = null;
-      try {
-        camera.current.fitBounds(bounds, { padding: boundedFitPadding(frame, props.toolsBottom ?? 0, props.fitBottom ?? 56), duration: 0 });
-        initialFitPending.current = false;
-      } catch { /* Optional failure leaves the existing initial-fit/retry path intact. */ }
+      // An optional failure leaves the existing initial-fit/retry path intact.
+      const padding = boundedFitPadding(frame, props.toolsBottom ?? 0, props.fitBottom ?? 56), nativeCamera = camera.current;
+      if (attemptSync(() => nativeCamera.fitBounds(bounds, { padding, duration: 0 }))) initialFitPending.current = false;
     }
     props.onInitialWorkAreaHandled?.(request.key);
   }, [props.initialWorkArea, status, frame, props.cameraLayoutReady, props.toolsBottom, props.fitBottom,
@@ -518,8 +526,9 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
   // All of it is arithmetic on the UI thread (`mapControls`), none of it springs.
   const sheetTop = props.sheetTop, locked = !!props.locked;
   // Where the person is, for as long as this visit lasts: one point, never a track (see `useNearbyMap`). A native layer, as the markers are.
-  const meSource = useMemo(() => props.me ? JSON.stringify({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: props.me } }) : null,
-    [props.me?.[0], props.me?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
+  const meLng = props.me?.[0], meLat = props.me?.[1];
+  const meSource = useMemo(() => meLng !== undefined && meLat !== undefined
+    ? JSON.stringify({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [meLng, meLat] } }) : null, [meLng, meLat]);
   return <View style={s.container} onLayout={event => { const { width, height: tall } = event.nativeEvent.layout; if (width > 0 && tall > 0) setFrame(current => current?.width === width && current.height === tall ? current : { width, height: tall }); }}>
     {/* With the list at its full height the map is a strip: it takes no gesture and a screen reader skips it (the strip below asks for the half height). */}
     <View testID="discovery-map-box" style={s.mapBox} pointerEvents={locked ? 'none' : 'auto'} accessibilityElementsHidden={locked}
@@ -632,8 +641,7 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
           content={pinLabel(selected)} urgent={displaysUrgent(selected.urgency, urgencyNow)} relation={relationFor(selected.id)} selected nativeReady={status === 'ready' && nativeFrameReady} owns={owns} /> : null}
     </Map>
     </View>
-    {locked ? <Press testID="discovery-map-strip" accessibilityRole="button" accessibilityLabel="Prikažite više mape" accessibilityHint="Spušta listu do pola."
-      haptic="select" scaleTo={1} onPress={() => { if (owns()) props.onStripPress?.(); }} style={StyleSheet.absoluteFill} /> : null}
+    {locked ? <Press testID="discovery-map-strip" accessibilityRole="button" accessibilityLabel="Prikažite više mape" accessibilityHint="Spušta listu do pola." scaleTo={1} onPress={() => { if (owns()) props.onStripPress?.(); }} style={StyleSheet.absoluteFill} /> : null}
     <MapCredits bottom={props.creditsBottom} covered={props.creditsCovered || locked}
       locate={!!props.locateShown} onPress={() => { if (owns()) setSourcesOpen(true); }} />
     {sourcesOpen ? <MapSources reduced={reduced} onClose={() => setSourcesOpen(false)} /> : null}
@@ -646,10 +654,14 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
   </View>;
 }
 export function DiscoveryMap(props: DiscoveryMapProps) {
+  // WI-40: this wrapper stays outside the compiler on purpose. Leaving the screen must not re-render it: the native
+  // map stays under a pushed screen until a later render decides from the blur-time retention refs. Moving those refs
+  // into state would re-render on blur and show the placeholder during the push animation. It only chooses the
+  // compiled MapSession's key, so there is nothing to memoize here.
   const [owner, setOwner] = useState<Owner | null>(null), [attempt, setAttempt] = useState(0);
   const current = useRef<Owner | null>(null), epoch = useRef(0), latestKey = useRef(props.scopeKey); latestKey.current = props.scopeKey;
   const surface = useRef(0), retained = useRef(false), ready = useRef(false);
-  const latestRetention = useRef(props.canRetainMap); latestRetention.current = props.canRetainMap;
+  const latestRetention = useRef(props.canRetainMap); useSyncRef(latestRetention, props.canRetainMap);
   // Place names in Serbian Latin: the map mounts once its style is known (read once for the whole app).
   const mapStyle = useMapStyle();
   useFocusEffect(useCallback(() => {

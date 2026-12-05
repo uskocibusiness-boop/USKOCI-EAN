@@ -8,6 +8,7 @@ import { announceBlockChange, blockWords } from '../../../ui/safety/blockOutcome
 import { useConfirmSheet } from '../../../ui/system/ConfirmSheet';
 import { BlockedAccountsList, type BlockedAccount } from '../../../ui/settings/BlockedAccountsList';
 import { SettingsScreen } from '../../../ui/settings/SettingsPresentation';
+import { attempt, settle } from '../../../lib/settle';
 
 export default function BlockedAccounts() {
   const { user, accountRevision } = useSesija();
@@ -62,8 +63,7 @@ function OwnedBlocks() {
     // The server's receipt for this unblock, if it gets one: it is what the outcome bar is said from.
     const done: { receipt?: AccountBlockReceipt } = {};
     setPending(target);
-    try {
-      await editor.save(async () => {
+    await settle(() => editor.save(async () => {
         const result = await safetyClientService.setBlock({ targetAccountId: target, blocked: false,
           expectedRevision: frozen.revision, clientRequestId: frozen.id });
         if (!result.ok) return result;
@@ -73,15 +73,11 @@ function OwnedBlocks() {
         // unblock is still confirmed, so it is not reported as unconfirmed: the page shown stays, without that person.
         // Everyone else on it keeps the revision that was read, and any later command is checked against the server.
         const fallback = () => shown ? { ok: true as const, podatak: { ...shown, items: shown.items.filter(item => item.targetAccountId !== target) } } : null;
-        try {
-          const list = await safetyClientService.listMyBlocks(cursor);
-          return list.ok ? list : fallback() ?? list;
-        } catch (error) {
-          const kept = fallback(); if (kept) return kept;
-          throw error;
-        }
-      });
-    } finally { if (originCurrent()) setPending(null); }
+        const read = await attempt(() => safetyClientService.listMyBlocks(cursor));
+        if (!read.threw) return read.value.ok ? read.value : fallback() ?? read.value;
+        const kept = fallback(); if (kept) return kept;
+        throw read.error;
+      }), () => { if (originCurrent()) setPending(null); });
     // Said once the server has confirmed it, in the one outcome bar (the person's name when the server returned it), with the way to put it back.
     if (done.receipt && accountId && done.receipt.targetAccountId === target)
       announceBlockChange(done.receipt, { accountId, accountRevision }, {

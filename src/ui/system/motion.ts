@@ -23,8 +23,7 @@ import { AccessibilityInfo, AppState } from 'react-native';
  *
  * "Reduced" means the same thing everywhere. Movement is off and a state change is instant: a press does not scale, a row
  * does not arrive, a sheet settles with `{ duration: 0 }`, a loop (skeleton breath, typing dots, glow) does not start,
- * Lottie shows its first frame, and a screen change uses the navigation animation 'none'. A haptic is not movement: it
- * stays, because a person who asked for less motion has not asked for less feedback.
+ * Lottie shows its first frame, and a screen change uses the navigation animation 'none'. The app makes no vibration (WI-50).
  * A component that moves on its own reads `useReducedMotion` from here, never Reanimated's launch-time value and never
  * `AccessibilityInfo` itself.
  */

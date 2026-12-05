@@ -16,6 +16,7 @@ import { layout } from '../ui/system/layout';
 import { sys } from '../ui/system/tokens';
 import { T } from '../ui/Text';
 import { V2Action } from '../ui/v2/V2Action';
+import { useSyncRef } from '../hooks/useSyncRef';
 
 /**
  * The inbox. The list is drawn by `InboxList` (day groups, white cards, a dot for unread); this route owns what
@@ -89,14 +90,14 @@ export default function Obavestenja() {
     navigate(go);
   }
   // The rows are memoised, so they get one stable handler that always runs the latest `open`.
-  const latestOpen = useRef(open); latestOpen.current = open;
+  const latestOpen = useRef(open); useSyncRef(latestOpen, open);
   const onOpen = useCallback((item: InboxItem) => { void latestOpen.current(item); }, []);
   // Settling ONE row without opening it (the swipe). The check is the screen's own `current()` read at the moment of use, so a
   // press that outlives its visit, its account or its set does nothing; the outcome is said once, after the server confirmed it.
-  const latestCurrent = useRef(current); latestCurrent.current = current;
+  const latestCurrent = useRef(current); useSyncRef(latestCurrent, current);
   const owns = useCallback(() => latestCurrent.current(), []);
   const reads = useInboxReads(model, owns);
-  const latestMarkRead = useRef(reads.markRead); latestMarkRead.current = reads.markRead;
+  const latestMarkRead = useRef(reads.markRead); useSyncRef(latestMarkRead, reads.markRead);
   const onMarkRead = useCallback((item: InboxItem) => {
     void latestMarkRead.current(item).then(done => { if (done) poruka.show({ text: 'Označeno kao pročitano.', confirmed: true }); });
   }, []);
@@ -111,7 +112,7 @@ export default function Obavestenja() {
     <Stack.Screen options={{headerShown:false}}/>
     <DetailTopBar title="Obaveštenja"
       onBack={()=>navigate(()=>router.canGoBack()?router.back():router.replace('/'))}
-      right={<ChromeIconButton label="Podesi obaveštenja" icon={GearSix} onPress={settings} />} />
+      right={<ChromeIconButton label="Podesite obaveštenja" icon={GearSix} onPress={settings} />} />
     {ingress.phase ? <View style={styles.opening} accessibilityLiveRegion="polite">
       {ingress.phase === 'loading' ? <View style={styles.openingLine}><ActivityIndicator color={sys.color.green} />
         <T variant="copy">Otvaramo obaveštenje…</T></View> : <>

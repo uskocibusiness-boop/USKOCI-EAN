@@ -10,13 +10,13 @@ type WorkerProfileClientService = Pick<Izvor, 'azurirajRadnikProfil'> & {
 };
 const inFlight = new Set<string>();
 const COPY: Readonly<Record<string, string>> = {
-  AUTH_REQUIRED: 'Prijavite se da izmeniš profil.',
+  AUTH_REQUIRED: 'Prijavite se da izmenite profil.',
   DISPLAY_NAME_REQUIRED: 'Unesite ime pre završetka profila.',
   CITY_REQUIRED: 'Unesite mesto rada pre završetka profila.',
   SKILL_REQUIRED: 'Unesite bar jednu veštinu pre završetka profila.',
   PROFILE_NOT_ACTIVATABLE: 'Profil trenutno ne može da se aktivira.',
-  PROFILE_NOT_FOUND: 'Profil nije pronađen. Osveži prikaz.',
-  NOT_WORKER_PROFILE_OWNER: 'Nalog je promenjen. Ponovo otvori profil.',
+  PROFILE_NOT_FOUND: 'Profil nije pronađen. Osvežite prikaz.',
+  NOT_WORKER_PROFILE_OWNER: 'Nalog je promenjen. Ponovo otvorite profil.',
   V2_FACT_TYPE_INVALID: 'Unesite najviše 50 stavki u svaku listu.',
   V2_FACT_ARRAY_ITEM_INVALID: 'Svaka stavka mora imati tekst do 500 znakova.',
   V2_FACT_VALUE_REQUIRED: 'Unesite ispravne podatke profila.',
@@ -60,7 +60,7 @@ export const workerProfileClientService: WorkerProfileClientService = {
         !term || term[0].includes('\0')) return failure('PROFILE_INPUT_INVALID', 'Podaci za dodavanje veštine nisu ispravni.');
     const account: ReceiptAccount = { accountId: raw.accountId, accountRevision: raw.accountRevision as number };
     const profileId = raw.profileId, skill = term[0];
-    const stale = () => failure('PROFILE_SKILL_INTENT_EXPIRED', 'Ponovo otvori radni profil da dodaš veštinu.');
+    const stale = () => failure('PROFILE_SKILL_INTENT_EXPIRED', 'Ponovo otvorite radni profil da dodate veštinu.');
     if (!stillCurrent()) return stale();
     const lock = `${account.accountId}:${account.accountRevision}`;
     if (inFlight.has(lock)) return failure('PROFILE_BUSY', 'Prethodno čuvanje profila se još obrađuje.');
@@ -110,9 +110,9 @@ export const workerProfileClientService: WorkerProfileClientService = {
         if (!updated.ok) return updated;
         if (updated.podatak.changed) return { ok: true, podatak: null };
       }
-      return failure('PROFILE_SKILLS_CHANGED', 'Veštine su u međuvremenu izmenjene. Proveri ih u radnom profilu.');
+      return failure('PROFILE_SKILLS_CHANGED', 'Veštine su u međuvremenu izmenjene. Proverite ih u radnom profilu.');
     } catch {
-      return failure('PROFILE_UPDATE_FAILED', 'Dodavanje veštine nije potvrđeno. Proveri radni profil.');
+      return failure('PROFILE_UPDATE_FAILED', 'Dodavanje veštine nije potvrđeno. Proverite radni profil.');
     } finally { inFlight.delete(lock); }
   },
   async azurirajRadnikProfil(k: AzurirajProfilKomanda): Promise<Ishod<null>> {
@@ -161,7 +161,7 @@ export const workerProfileClientService: WorkerProfileClientService = {
     async function run<T>(options: Omit<ReceiptOptions<T>, 'errors'> & { request: () => PromiseLike<unknown> }): Promise<Ishod<T>> {
       const result = await readOwnedResult({ ...options, errors: COPY, account });
       if (!result.ok && result.kod === 'AUTH_ACCOUNT_CHANGED') {
-        return failure(result.kod, 'Nalog je promenjen. Ponovo otvori profil.');
+        return failure(result.kod, 'Nalog je promenjen. Ponovo otvorite profil.');
       }
       return result;
     }
@@ -207,9 +207,9 @@ export const workerProfileClientService: WorkerProfileClientService = {
       return { ok: true, podatak: null };
     } catch {
       if (sesijaSada().user?.id !== account.accountId || sesijaSada().accountRevision !== account.accountRevision) {
-        return failure('AUTH_ACCOUNT_CHANGED', 'Nalog je promenjen. Ponovo otvori profil.');
+        return failure('AUTH_ACCOUNT_CHANGED', 'Nalog je promenjen. Ponovo otvorite profil.');
       }
-      return failure('PROFILE_UPDATE_FAILED', 'Ishod čuvanja nije potvrđen. Osveži profil pre ponovnog pokušaja.');
+      return failure('PROFILE_UPDATE_FAILED', 'Ishod čuvanja nije potvrđen. Osvežite profil pre ponovnog pokušaja.');
     } finally {
       inFlight.delete(lock);
     }

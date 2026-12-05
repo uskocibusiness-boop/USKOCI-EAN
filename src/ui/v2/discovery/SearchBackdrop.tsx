@@ -3,6 +3,7 @@ import { AccessibilityInfo, AppState, PixelRatio, Platform, Pressable, StyleShee
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { BlurView } from 'expo-blur';
 import { sys } from '../../system/tokens';
+import { attemptSync } from '../../../lib/settle';
 
 /**
  * What lies behind the search panel: the screen it opened over, softly blurred (`blur`), or the same screen only dimmed
@@ -42,21 +43,22 @@ export function useReducedTransparency(): boolean {
     if (Platform.OS !== 'ios') return;
     let alive = true, revision = 0;
     const ask = () => {
-      const request = ++revision;
-      try {
+      revision += 1; const request = revision;
+      // The safe fallback (a dim) remains when the preference cannot be read.
+      attemptSync(() => {
         AccessibilityInfo.isReduceTransparencyEnabled?.()?.then(value => {
           if (alive && revision === request && typeof value === 'boolean') setReduced(value);
         }, () => undefined);
-      } catch { /* The safe fallback (a dim) remains when the preference cannot be read. */ }
+      });
     };
     let preference: { remove?: () => void } | undefined, foreground: { remove?: () => void } | undefined;
-    try { preference = AccessibilityInfo.addEventListener?.('reduceTransparencyChanged', value => {
-      if (alive) { revision++; setReduced(!!value); }
-    }); } catch { /* Older adapters keep the last known preference. */ }
-    try { foreground = AppState.addEventListener?.('change', value => { if (value === 'active') ask(); }); }
-    catch { /* No foreground API in this environment. */ }
+    // Older adapters keep the last known preference; an environment without a foreground API simply has none.
+    attemptSync(() => { preference = AccessibilityInfo.addEventListener?.('reduceTransparencyChanged', value => {
+      if (alive) { revision += 1; setReduced(!!value); }
+    }); });
+    attemptSync(() => { foreground = AppState.addEventListener?.('change', value => { if (value === 'active') ask(); }); });
     ask();
-    return () => { alive = false; revision++; preference?.remove?.(); foreground?.remove?.(); };
+    return () => { alive = false; revision += 1; preference?.remove?.(); foreground?.remove?.(); };
   }, []);
   return reduced;
 }

@@ -1,3 +1,4 @@
+import { useSyncRef } from '../../../hooks/useSyncRef';
 import { discoveryWorkMode } from '../../../data/discoveryWorkMode';
 import type { CoarsePosition } from '../../../contracts/location';
 import type { ConfirmedMapPlace } from '../../../data/confirmedDiscoveryMapPlace';
@@ -144,8 +145,8 @@ export function DiscoverySearchPanel({ items, view, mine, now, mapArea, blurTarg
   const clearingMapPlace = mode === 'filters' && !!appliedMapPlace && !locationQuery.trim() && draft.where !== 'remote';
   const previewDraft = useMemo(() => clearingMapPlace ? { ...draft, area: null, pinPlace: null } : draft,
     [clearingMapPlace, draft]);
-  const localCount = useMemo(() => serverOwned ? 0 : discoveryItems(items, viewOf(previewDraft), mine, now).length, [serverOwned, items, view, previewDraft, mine, now]); // eslint-disable-line react-hooks/exhaustive-deps
-  const localUndated = useMemo(() => serverOwned ? 0 : undatedCount(items, viewOf(previewDraft), mine, now), [serverOwned, items, view, previewDraft, mine, now]); // eslint-disable-line react-hooks/exhaustive-deps
+  const localCount = useMemo(() => serverOwned ? 0 : discoveryItems(items, { ...view, ...previewDraft }, mine, now).length, [serverOwned, items, view, previewDraft, mine, now]);
+  const localUndated = useMemo(() => serverOwned ? 0 : undatedCount(items, { ...view, ...previewDraft }, mine, now), [serverOwned, items, view, previewDraft, mine, now]);
   const serverKey = discoveryV1SearchPreviewKey({ ...viewOf(previewDraft), placeSearch } as SearchPreviewView, mapArea);
   const serverCurrent = !!p6Search && p6Search.snapshot.active && p6Search.snapshot.key === serverKey;
   const effectiveReadiness: SearchReadiness = p6Search
@@ -167,7 +168,8 @@ export function DiscoverySearchPanel({ items, view, mine, now, mapArea, blurTarg
 
   // Once the panel has begun to leave, nothing in it is acted on again: a second "Prikažite" or × during the exit
   // must not apply the draft twice or close twice.
-  const [leaving] = useState({ value: false });
+  // Read only by handlers and effects: a ref (a mutated state object hid this from the compiler, WI-40).
+  const leaving = useRef(false);
   const chosenTask = useRef<{ item: MarketplaceItem; key: string } | null>(null);
   const alive = useRef(true);
   const searchInput = useRef<TextInput | null>(null), shownOnce = useRef(false);
@@ -181,15 +183,15 @@ export function DiscoverySearchPanel({ items, view, mine, now, mapArea, blurTarg
   // onShow can still precede Android's window/input connection hand-off. Wait for
   // the modal's next painted frame; focusing immediately can leave only a cursor.
   const focusSearch = () => {
-    if (!alive.current || leaving.value || shownOnce.current || mode !== 'search') return;
+    if (!alive.current || leaving.current || shownOnce.current || mode !== 'search') return;
     shownOnce.current = true;
     const generation = ++focusGeneration.current;
     focusFrame.current = requestAnimationFrame(() => {
       focusFrame.current = null;
-      if (!alive.current || leaving.value || generation !== focusGeneration.current) return;
+      if (!alive.current || leaving.current || generation !== focusGeneration.current) return;
       focusFrame.current = requestAnimationFrame(() => {
         focusFrame.current = null;
-        if (alive.current && !leaving.value && generation === focusGeneration.current) searchInput.current?.focus();
+        if (alive.current && !leaving.current && generation === focusGeneration.current) searchInput.current?.focus();
       });
     });
   };
@@ -197,7 +199,7 @@ export function DiscoverySearchPanel({ items, view, mine, now, mapArea, blurTarg
     alive.current = false; chosenTask.current = null; cancelSearchFocus();
   }; }, []);
   const taskState = useRef({ serverKey, serverCurrent, p6Search, onOpenTask });
-  taskState.current = { serverKey, serverCurrent, p6Search, onOpenTask };
+  useSyncRef(taskState, { serverKey, serverCurrent, p6Search, onOpenTask });
   const closed = () => {
     if (!alive.current) return;
     const selected = chosenTask.current; chosenTask.current = null;
@@ -210,22 +212,22 @@ export function DiscoverySearchPanel({ items, view, mine, now, mapArea, blurTarg
     if (selected && stillListed) latest.onOpenTask?.(selected.item);
   };
   const beginClose = () => {
-    if (leaving.value) return;
-    leaving.value = true;
+    if (leaving.current) return;
+    leaving.current = true;
     cancelSearchFocus();
     Keyboard.dismiss();
     if (reduced) closed(); else setClosing(true);
   };
-  const onCloseButton = () => { if (!leaving.value) beginClose(); };
+  const onCloseButton = () => { if (!leaving.current) beginClose(); };
   const requestClose = () => {
-    if (leaving.value) return;
+    if (leaving.current) return;
     cancelSearchFocus();
     // Android Modal owns Back: first leave the keyboard, keeping this same draft and field mounted.
     if (Platform.OS === 'android' && Keyboard.isVisible()) { Keyboard.dismiss(); return; }
     beginClose();
   };
   const applyDraft = (next: SearchDraft) => {
-    if (leaving.value) return;
+    if (leaving.current) return;
     const clearMapPlace = mode === 'filters' && !!appliedMapPlace && (!locationQuery.trim() || next.where === 'remote');
     onApply(clearMapPlace && !locationQuery.trim() ? { ...next, area: null, pinPlace: null } : next, { clearMapPlace });
     if (mode === 'filters' && next.where !== 'remote' && selectedCenter) onCenterPlace?.(selectedCenter);
@@ -345,7 +347,7 @@ export function DiscoverySearchPanel({ items, view, mine, now, mapArea, blurTarg
           {tasks.map(item => <Row key={item.id} art="tasks" text={item.title} note={[item.approximateArea, item.approximateCity].filter(Boolean).join(', ')}
             label={`Otvorite zadatak: ${item.title}${item.approximateCity ? `, ${item.approximateCity}` : ''}`} role="button" onPress={() => {
               const latest = taskState.current;
-              if (!alive.current || leaving.value || !latest.serverCurrent || latest.serverKey !== serverKey
+              if (!alive.current || leaving.current || !latest.serverCurrent || latest.serverKey !== serverKey
                 || latest.p6Search?.snapshot.status !== 'ready'
                 || !latest.p6Search.snapshot.tasks?.some(current => current.id === item.id && current.revision === item.revision)) return;
               chosenTask.current = { item: discoveryV1Opportunity(item), key: serverKey }; beginClose();
@@ -449,7 +451,7 @@ export function DiscoverySearchPanel({ items, view, mine, now, mapArea, blurTarg
           onChange={when => { setRangeStart(null); edit({ when: draft.when === when && !draft.dates ? 'any' : when, dates: null }); }} />
         <Press testID="search-date-toggle" accessibilityRole="button" accessibilityLabel="Datumi"
           accessibilityValue={{ text: draft.dates ? whenWords(draft, now) : 'Izaberite datume' }} accessibilityState={{ expanded: datesOpen }}
-          onPress={toggleDates} haptic="select" hitSlop={0} scaleTo={sys.motion.scale.row} style={s.dateToggle}>
+          onPress={toggleDates} hitSlop={0} scaleTo={sys.motion.scale.row} style={s.dateToggle}>
           <T variant="copy" style={[s.grow, draft.dates ? s.dateOn : s.ink]}>{draft.dates ? whenWords(draft, now) : 'Izaberite datume'}</T>
           <TurningCaret open={datesOpen} />
         </Press>

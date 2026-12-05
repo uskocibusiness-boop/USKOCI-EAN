@@ -65,7 +65,7 @@ export function StarsRow({ rating }: { rating: number }) {
 export function ReceivedRatings({ view, comments }: { view: ReceivedView; comments?: ReactNode }) {
   return <View style={s.body}>
     {view.kind === 'loading' ? <T variant="note" tone="muted" accessibilityLiveRegion="polite">Učitavamo prosek ocena…</T>
-      : view.kind === 'error' ? <StateView kind="error" title="Ocene trenutno nisu dostupne" body="Proverite vezu i pokušaj ponovo."
+      : view.kind === 'error' ? <StateView kind="error" title="Ocene trenutno nisu dostupne" body="Proverite vezu i pokušajte ponovo."
         primary={{ label: 'Pokušajte ponovo', onPress: view.onRetry }} />
         : view.kind === 'none' ? <StateView kind="empty" art="star" title="Još nema ocena" body="Ocene stižu posle završenih Dogovora." />
           : <View style={s.summary}>
@@ -80,13 +80,13 @@ export function ReceivedRatings({ view, comments }: { view: ReceivedView; commen
 
 export function GivenRatings({ view }: { view: GivenView }) {
   if (view.kind === 'loading') return <QuietReadState art="star" title="Učitavamo date ocene…"
-    body="Proveravamo ocene koje si ostavio." />;
-  if (view.kind === 'error') return <StateView kind="error" title="Date ocene nisu učitane" body="Proverite vezu i pokušaj ponovo."
+    body="Proveravamo ocene koje ste ostavili." />;
+  if (view.kind === 'error') return <StateView kind="error" title="Date ocene nisu učitane" body="Proverite vezu i pokušajte ponovo."
     primary={{ label: 'Pokušajte ponovo', onPress: view.onRetry }} />;
   const empty = view.rows.length === 0;
   return <View style={s.body}>
     {empty && !view.older && view.failed === 0 ? <StateView kind="empty" art="star" title="Još nema datih ocena"
-      body="Ocene koje ostaviš posle završenog Dogovora pojaviće se ovde." /> : null}
+      body="Ocene koje ostavite posle završenog Dogovora pojaviće se ovde." /> : null}
     {empty && view.older ? <T variant="note" tone="muted">U poslednjim Dogovorima nema datih ocena.</T> : null}
     {view.rows.map((row, index) => <GivenItem key={row.agreementId} row={row} last={index === view.rows.length - 1} />)}
     {view.failed > 0 ? <View style={s.notice} accessibilityLiveRegion="polite">
@@ -101,7 +101,7 @@ function GivenItem({ row, last }: { row: GivenRow; last: boolean }) {
   const name = row.person?.name ?? null, day = trenutak(row.createdAt)?.dan ?? null;
   const spoken = ['Ocena ' + row.rating + ' od 5', name ?? 'Ime nije dostupno', row.title, day].filter(Boolean).join('. ');
   return <View style={s.item}>
-    <Press accessibilityRole="button" accessibilityLabel={spoken} accessibilityHint="Otvara Dogovor." haptic="select"
+    <Press accessibilityRole="button" accessibilityLabel={spoken} accessibilityHint="Otvara Dogovor."
       scaleTo={sys.motion.scale.row} onPress={row.onOpen} style={s.open}>
       <View style={s.face}><Avatar initials={row.person?.initials ?? null} size={layout.slot} /></View>
       <View style={s.copy}>

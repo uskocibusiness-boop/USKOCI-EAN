@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useInsertionEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import type { Izvor } from '../../../data/ports';
 import { createDiscoveryV1SupabaseTransport, DISCOVERY_V1_FOR_ME_REFUSED } from '../../../data/discoveryV1ClientTransport';
@@ -18,6 +18,9 @@ import { layout } from '../../system/layout';
 import { DiscoveryListState } from './DiscoveryListState';
 import { CLEAR_ALL } from './discoveryWords';
 import type { DiscoveryTrace } from '../DiscoveryPresentation';
+import { useSyncRef } from '../../../hooks/useSyncRef';
+import { useCommittedGetter } from '../../../hooks/useCommittedGetter';
+import { attempt as attemptRun, settle as settleAfter } from '../../../lib/settle';
 
 type Coordinator = ReturnType<typeof createDiscoveryV1RouteCoordinator>;
 
@@ -53,93 +56,115 @@ export type DiscoveryV1ScreenProps = {
 const SEARCH_SETTLE_MS = 250;
 /** The next frame (or the next turn where there is no frame clock, as in a test): what must not share a commit with the work that came first. */
 const nextFrame = (work: () => void) => { if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => work()); else setTimeout(work, 0); };
+/**
+ * A call through to the handler of the latest commit, made once per screen (WI-40). The coordinator is built during render and
+ * must reach `commit`, which is declared after it; `execute` must reach `refuseForMe`, which refers back to it. Each handler is
+ * handed in by an insertion effect; before the first commit a call does nothing, as the render-assigned ref it replaces did
+ * before the coordinator's first asynchronous call.
+ */
+function lateHandler() {
+  let latest: () => void = () => {};
+  return { call: () => latest(), set: (next: () => void) => { latest = next; } };
+}
 
 export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
   const initialViewRef = useRef(discoveryWorkMode(props.initialView));
-  const currentRef = useRef(props.isCurrent); currentRef.current = props.isCurrent;
-  const persistRef = useRef(props.onPersistView); persistRef.current = props.onPersistView;
-  const optionalCommitRef = useRef<() => void>(() => {});
+  const currentNow = useCommittedGetter(props.isCurrent);
+  const persistRef = useRef(props.onPersistView); useSyncRef(persistRef, props.onPersistView);
   // EX-03 (owner approval 2026-09-30): the coordinator the route kept from the last visit, if it is still warm for this account and this view, is shown again without a read. It is picked
-  // once, in the first render (a pure read); the effect below takes it over.
-  const kept = useRef<{ coordinator: Coordinator; ageMs: number; source: DiscoveryV1ScreenProps['source'] } | null | undefined>(undefined);
-  if (kept.current === undefined) {
+  // once, in the first render (a pure read); the effect below takes it over. A kept coordinator that was retired in the meantime is
+  // never used again: the screen is then `replaced` and builds its own.
+  const [kept] = useState<{ coordinator: Coordinator; ageMs: number; source: DiscoveryV1ScreenProps['source'] } | null>(() => {
     const offered = props.warmReturn?.candidate(props.scopeKey, props.source, props.initialView) ?? null;
-    kept.current = offered && { ...offered, source: props.source };
-  }
+    return offered && { ...offered, source: props.source };
+  });
   const [replaced, setReplaced] = useState(false);
-  const coordinator = useMemo<Coordinator>(() => (!replaced && kept.current && kept.current.source === props.source ? kept.current.coordinator : null) ?? createDiscoveryV1RouteCoordinator(
+  // `commit` and `refuseForMe` are declared below; the coordinator and `execute` reach the latest committed ones through these.
+  const [optionalCommit] = useState(lateHandler), [refusal] = useState(lateHandler);
+  const coordinator = useMemo<Coordinator>(() => (!replaced && kept && kept.source === props.source ? kept.coordinator : null) ?? createDiscoveryV1RouteCoordinator(
     createDiscoveryV1SupabaseTransport(),
     createDiscoveryV1ExistingOverlayLoaders(props.source),
-    () => currentRef.current(),
-    () => optionalCommitRef.current(),
-  ), [props.source, replaced]);
-  const warmStart = !replaced && !!kept.current && coordinator === kept.current.coordinator;
+    () => currentNow()(),
+    optionalCommit.call,
+  ), [props.source, replaced, kept, currentNow, optionalCommit]);
+  const warmStart = !replaced && !!kept && coordinator === kept.coordinator;
   const [state, setState] = useState<DiscoveryV1RouteSnapshot | null>(() => warmStart ? coordinator.snapshot() : null);
   const [loading, setLoading] = useState(!warmStart), [error, setError] = useState(false);
   // "Za mene" was refused (no active work profile): the switch is back off and the screen says why, once, until the person closes it.
   const [forMeRefused, setForMeRefused] = useState(false);
-  const errorRef = useRef(false); errorRef.current = error;
+  const errorRef = useRef(false); useSyncRef(errorRef, error);
   const mounted = useRef(true), searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null), searchGeneration = useRef(0);
 
   const visit = useMemo(() => ({}), [props.activity, coordinator]);
-  const latestVisit = useRef(visit); latestVisit.current = visit;
+  const latestVisit = useRef(visit); useSyncRef(latestVisit, visit);
   const resumed = useRef(false);
-  const activityRef = useRef(props.activity); activityRef.current = props.activity;
+  const activityRef = useRef(props.activity); useSyncRef(activityRef, props.activity);
   const live = useCallback(() => mounted.current && latestVisit.current === visit
-    && props.activity !== null && currentRef.current(), [visit, props.activity]);
+    && props.activity !== null && currentNow()(), [visit, props.activity, currentNow]);
   const commit = useCallback(() => {
     if (!live()) return;
     const next = coordinator.snapshot();
     setState(next);
     if (next.view) persistRef.current(next.view);
   }, [coordinator, live]);
-  optionalCommitRef.current = commit;
+  useInsertionEffect(() => { optionalCommit.set(commit); });
 
   const execute = useCallback(async (action: () => Promise<unknown>, busy = false, publishPending = false) => {
     if (!live()) return;
     if (busy && live()) { setLoading(true); setError(false); }
-    try {
-      const pending = action();
-      // Only replacement/paging actions publish their start. Pin feedback deliberately keeps
-      // the halo in its own frame before the known card, even while another read is pending.
-      if (publishPending) commit();
-      const result = await pending;
-      // A read that failed keeps the error state until a later read APPLIES: a passive or superseded action proves nothing.
-      if (live() && (result as { kind?: string } | undefined)?.kind === 'applied') setError(false);
-    } catch (failure) {
+    await settleAfter(async () => {
+      const outcome = await attemptRun(async () => {
+        const pending = action();
+        // Only replacement/paging actions publish their start. Pin feedback deliberately keeps
+        // the halo in its own frame before the known card, even while another read is pending.
+        if (publishPending) commit();
+        return await pending;
+      });
+      if (!outcome.threw) {
+        // A read that failed keeps the error state until a later read APPLIES: a passive or superseded action proves nothing.
+        if (live() && (outcome.value as { kind?: string } | undefined)?.kind === 'applied') setError(false);
+        return;
+      }
+      const failure = outcome.error;
       if (live()) {
         // The one refusal that is about the person and not about the read: the list is read again WITHOUT "Za mene" and the reason is said beside it.
-        if (failure instanceof Error && failure.message === DISCOVERY_V1_FOR_ME_REFUSED) { refuseForMe(); return; }
+        if (failure instanceof Error && failure.message === DISCOVERY_V1_FOR_ME_REFUSED) { refusal.call(); return; }
         traceDiscoveryV1('read-failed', discoveryV1ErrorCode(failure)); setError(true);
       }
-    } finally {
+    }, () => {
       if (busy && live()) setLoading(false);
       commit();
-    }
-  }, [commit, live]);
+    });
+  }, [commit, live, refusal]);
 
   // MAP has its own status. Only anchor recovery that actually accepted a new PAGE can clear a list failure.
   const executeMap = useCallback(async (action: () => Promise<unknown>) => {
     if (!live()) return;
-    try {
-      const pending = action(); commit();
-      const result = await pending as { kind?: string; pageApplied?: boolean };
-      if (live() && result.kind === 'applied' && result.pageApplied) setError(false);
-    } catch (failure) {
+    await settleAfter(async () => {
+      const outcome = await attemptRun(async () => {
+        const pending = action(); commit();
+        return await pending as { kind?: string; pageApplied?: boolean };
+      });
+      if (!outcome.threw) {
+        if (live() && outcome.value.kind === 'applied' && outcome.value.pageApplied) setError(false);
+        return;
+      }
       // Ordinary MAP failures are contained by the session; rejection here is a failed traversal renewal.
+      const failure = outcome.error;
       if (live()) {
-        if (failure instanceof Error && failure.message === DISCOVERY_V1_FOR_ME_REFUSED) { refuseForMe(); return; }
+        if (failure instanceof Error && failure.message === DISCOVERY_V1_FOR_ME_REFUSED) { refusal.call(); return; }
         traceDiscoveryV1('read-failed', discoveryV1ErrorCode(failure)); setError(true);
       }
-    } finally { commit(); }
-  }, [commit, live]);
+    }, () => { commit(); });
+  }, [commit, live, refusal]);
 
-  const refuseForMe = () => {
-    setForMeRefused(true);
-    const view = coordinator.snapshot().view;
-    if (view?.forMe) handleView({ ...view, forMe: false });
-  };
-
+  // Declared before the visit's effect, whose cleanup resets them (see `handleView` and `selectMarker` below).
+  const askedView = useRef<MarketplaceView | null>(null);
+  // The asked view as render sees it, written with the ref.
+  const [askedShown, setAskedShown] = useState<MarketplaceView | null>(null);
+  const [pendingKey, setPendingKey] = useState<string | null>(null);
+  const touches = useRef(0);
+  const tap = useRef<{ key: string; at: number; feedback: number | null; touch: number; cardAt: number | null } | null>(null);
   useEffect(() => {
     if (props.activity === null) return;
     mounted.current = true;
@@ -154,16 +179,16 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
     }
     if (warmStart || resumed.current) {
       resumed.current = false;
-      if (coordinator.attach({ isCurrent: () => currentRef.current(), onOptionalState: () => optionalCommitRef.current() })) {
+      if (coordinator.attach({ isCurrent: () => currentNow()(), onOptionalState: optionalCommit.call })) {
         // The kept picture is already on screen (first render). Nothing is read: attaching asks the optional overlay again in the background.
         props.warmReturn?.claim(coordinator);
         const read = coordinator.snapshot().screen, rows = Math.min(read.items.length, 9999);
         traceDiscoveryV1('restored', `${rows}/${Math.min(read.mapMarkers.length, 9999)}`);
-        traceDiscoveryV1('warm', `${Math.min(Math.round((kept.current?.ageMs ?? 0) / 1000), 9999)}/${rows}`);
+        traceDiscoveryV1('warm', `${Math.min(Math.round((kept?.ageMs ?? 0) / 1000), 9999)}/${rows}`);
         commit();
       } else {
         // Retired in the meantime: a fresh coordinator of our own reads this visit like a first one.
-        parkable = false; kept.current = null; setState(null); setReplaced(true);
+        parkable = false; setState(null); setReplaced(true);
       }
     } else {
       props.warmReturn?.discard(coordinator);
@@ -188,7 +213,7 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
     return () => {
       mounted.current = false;
       if (searchTimer.current) clearTimeout(searchTimer.current);
-      searchGeneration.current++; touches.current++; tap.current = null; askedView.current = null;
+      searchGeneration.current++; touches.current++; tap.current = null; askedView.current = null; setAskedShown(null);
       if (activityRef.current === null) setPendingKey(null);
       // The route may keep the coordinator for the next screen (a screen that leaves in its error state is not worth keeping).
       if (parkable && props.warmReturn && !errorRef.current) {
@@ -207,18 +232,22 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
   // The view the person has just asked for, until the read for it lands. The presentation builds its next change on the view it was last
   // handed, and the committed view is one read behind: the search panel applied a place, the sheet then settled, and that change (built on the
   // old view) read the place away again (found on the emulator: the place was read and, next, read away). The asked view is handed back at once.
-  const askedView = useRef<MarketplaceView | null>(null);
-  const [, showAsked] = useState(0);
   const handleView = useCallback((requested: MarketplaceView) => {
     if (!live()) return;
     const view = discoveryWorkMode(requested);
     // Asking "Za mene" again is a new attempt: the last refusal is not repeated until this one is refused too.
     if (view.forMe) setForMeRefused(false);
-    askedView.current = view; showAsked(count => count + 1);
+    askedView.current = view; setAskedShown(view);
     void execute(() => coordinator.updateView(view), false, true).finally(() => {
-      if (askedView.current === view) { askedView.current = null; if (live()) showAsked(count => count + 1); }
+      if (askedView.current === view) { askedView.current = null; setAskedShown(shown => shown === view ? null : shown); }
     });
   }, [coordinator, execute, live]);
+  const refuseForMe = useCallback(() => {
+    setForMeRefused(true);
+    const view = coordinator.snapshot().view;
+    if (view?.forMe) handleView({ ...view, forMe: false });
+  }, [coordinator, handleView]);
+  useInsertionEffect(() => { refusal.set(refuseForMe); });
   const handleRefresh = useCallback(() => {
     const view = coordinator.snapshot().view;
     if (view) void execute(() => coordinator.open(view), true, true);
@@ -227,9 +256,6 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
   // A touch on a task or a place answers at once: the bucket's halo shows while the exact read is on its way and the card follows when that lands. The halo
   // is the map layer's own filter (no geometry, no card); the read still owns the selection, so one that does not apply takes the halo away again, and the
   // newest touch keeps it when an older read finishes late. The DEV package traces the milliseconds to the halo and to the card data (P6-10).
-  const [pendingKey, setPendingKey] = useState<string | null>(null);
-  const touches = useRef(0);
-  const tap = useRef<{ key: string; at: number; feedback: number | null; touch: number; cardAt: number | null } | null>(null);
   useEffect(() => {
     const touch = tap.current;
     if (pendingKey !== null && touch && touch.key === pendingKey && touch.feedback === null) touch.feedback = Date.now() - touch.at;
@@ -263,7 +289,7 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
       }
       if (live() && touches.current === touch) setPendingKey(null);
     });
-  }, [coordinator, execute]);
+  }, [coordinator, execute, live, commit]);
   // The list reads what the person can see; the map reads its whole frame.
   const onArea = useCallback((bounds: PublicBounds, frame?: PublicBounds) => { void execute(() => coordinator.settleMap(bounds, frame), false, true); }, [coordinator, execute]);
   // The rows the list shows: their details are read in the background when they are outside the window read so far; the overlay commits when it lands.
@@ -288,20 +314,19 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
       if (generation !== searchGeneration.current || !live()) return;
       void execute(async () => { await coordinator.previewSearch(draft, mapArea); });
     }, SEARCH_SETTLE_MS);
-  }, [coordinator, execute]);
+  }, [coordinator, execute, live]);
   const onNextSearchPlaces = useCallback(() => {
     if (!live()) return;
-    void (async () => {
-      try {
+    void settleAfter(async () => {
+      const outcome = await attemptRun(async () => {
         const pending = coordinator.nextSearchPlaces();
         commit();
         await pending;
-      } catch (failure) {
-        // The search owner retains its rows and exposes facetError for this retry.
-        // A places read cannot set or clear the independent list/map error.
-        if (live()) traceDiscoveryV1('read-failed', discoveryV1ErrorCode(failure));
-      } finally { commit(); }
-    })();
+      });
+      // The search owner retains its rows and exposes facetError for this retry.
+      // A places read cannot set or clear the independent list/map error.
+      if (outcome.threw && live()) traceDiscoveryV1('read-failed', discoveryV1ErrorCode(outcome.error));
+    }, () => { commit(); });
   }, [coordinator, commit, live]);
 
   // Before the first read lands (or when it failed) there is no list to hold the state, so the state stands on its own, in the words of the list's own states.
@@ -312,8 +337,8 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
   }
 
   return <DiscoveryV1PresentationBridge snapshot={pendingKey && pendingKey !== state.selectedMarkerKey
-      ? { ...state.screen, view: askedView.current ?? state.screen.view, exactTaskId: null, verifiedPlaceKey: null }
-      : askedView.current ? { ...state.screen, view: askedView.current } : state.screen} overlay={state.overlay} search={state.search}
+      ? { ...state.screen, view: askedShown ?? state.screen.view, exactTaskId: null, verifiedPlaceKey: null }
+      : askedShown ? { ...state.screen, view: askedShown } : state.screen} overlay={state.overlay} search={state.search}
     selectedMarkerKey={pendingKey ?? state.selectedMarkerKey} loadingMore={state.loadingMore}
     actions={{ onSelectMarker: selectMarker, onViewportSettled, onRetryMap, onArea, onClearPeek, onShowPlace, onShowAll, onNextPage, onSearchDraft, onNextSearchPlaces, onVisibleRange }}
     canRetainMap={props.canRetainMap}

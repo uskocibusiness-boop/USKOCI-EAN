@@ -105,8 +105,8 @@ export function ownTaskOverview(input: {
     const primary: OverviewPrimary | null = !held ? { kind: 'REVIEW', label: 'Pregledajte za objavu' }
       : waits ? null
         // The place and the country are fixed where they are asked, in the conversation. The copy of every other answer sends the
-        // owner to the review ("Otvorite pregled da vidiš šta nedostaje"), which lists what is missing.
-        : code && FIX_CODES.has(code) ? { kind: 'EDIT', label: 'Otvorite razgovor i dopuni' }
+        // owner to the review ("Otvorite pregled da vidite šta nedostaje"), which lists what is missing.
+        : code && FIX_CODES.has(code) ? { kind: 'EDIT', label: 'Otvorite razgovor i dopunite' }
           : { kind: 'REVIEW', label: 'Pregledajte za objavu' };
     // The chip says "Nacrt" and the one action says what to do with it: a sentence about the draft would say the same a third time.
     return { chip: standing.chip, notice: null, line: null, applicants: 0, note: null, primary, waits,

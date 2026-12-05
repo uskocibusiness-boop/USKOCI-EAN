@@ -22,7 +22,7 @@ export type ArchiveKind = 'dogovor' | 'zadatak' | 'prijava';
 /** The words of a task and an application that have no title to go by, and what I am to an application. */
 export const TASK_FALLBACK_TITLE = 'Zadatak';
 export const APPLICATION_FALLBACK_TITLE = 'Prijava';
-export const ROLE_APPLICANT = 'Tvoja prijava';
+export const ROLE_APPLICANT = 'Vaša prijava';
 
 /** Why a thing is over, as far as the read says. `closed` is over for a reason the read does not keep. */
 export type ArchiveEnd = 'completed' | 'cancelled' | 'expired' | 'closed';
@@ -53,7 +53,7 @@ export type ArchiveEntry = Readonly<{
 /** The sentence under the list: a deleted draft is gone, not archived. */
 export const DRAFTS_NOT_KEPT = 'Obrisani nacrti se ne čuvaju.';
 /** Said under a filter while some entries have no kept reason: they are under "Sve" and nowhere else. */
-export const REASON_NOT_KEPT = 'Neke stavke nemaju zabeležen razlog zatvaranja. Vidiš ih pod „Sve“.';
+export const REASON_NOT_KEPT = 'Neke stavke nemaju zabeležen razlog zatvaranja. Vidite ih pod „Sve“.';
 
 const tidy = (value: unknown): string | null => typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') || null : null;
 

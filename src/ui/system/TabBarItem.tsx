@@ -123,7 +123,7 @@ export function TabBarPreview() {
   const labelHeight = sys.type.navLabel.lineHeight * useTextScale();
   return <View style={[tabBarSurface, s.preview, { height: tabBarHeight(labelHeight, TAB_BAR_PADDING) }]}>
     {PREVIEW.map((tab, index) => <Press key={tab.kind} accessibilityRole="tab" accessibilityLabel={tab.title}
-      accessibilityState={{ selected: chosen === index }} onPress={() => setChosen(index)} haptic="none" scaleTo={1}
+      accessibilityState={{ selected: chosen === index }} onPress={() => setChosen(index)} scaleTo={1}
       hitSlop={0} style={s.previewTab}>
       <TabCapsule selected={chosen === index} radius={TAB_CAPSULE} />
       <View style={s.previewIcon}><TabGlyph kind={tab.kind} selected={chosen === index} /></View>

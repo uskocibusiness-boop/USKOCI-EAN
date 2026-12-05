@@ -1,3 +1,4 @@
+import { useSyncRef } from '../../hooks/useSyncRef';
 import { useCallback, useRef, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 import { safetyClientService } from '../../data/safetyClientService';
@@ -17,7 +18,7 @@ export function useSafetyEntry(profileId: string | null | undefined,
   const needId = context?.needId ?? null, agreementId = context?.agreementId ?? null;
   const scope = useRef<{ profileId: typeof profileId; needId: string | null; agreementId: string | null; pending: boolean } | null>(null);
   const rendered = useRef({ profileId, needId, agreementId });
-  rendered.current = { profileId, needId, agreementId };
+  useSyncRef(rendered, { profileId, needId, agreementId });
   useFocusEffect(useCallback(() => {
     const next = { profileId, needId, agreementId, pending: false };
     scope.current = next; setBusy(false); setError(null);
@@ -44,7 +45,7 @@ export function useSafetyEntry(profileId: string | null | undefined,
       router.navigate({ pathname: '/bezbednost', params: { targetAccountId: target.targetAccountId,
         ...(safetyTargetNameBuilt() ? { profileId } : {}),
         ...(needId ? { needId } : {}), ...(agreementId ? { agreementId } : {}) } });
-    }, () => { if (!current()) return; settle(); setError('Ne možemo da otvorimo Bezbednost. Pokušaj ponovo.'); });
+    }, () => { if (!current()) return; settle(); setError('Ne možemo da otvorimo Bezbednost. Pokušajte ponovo.'); });
   }, [profileId, needId, agreementId]);
   return profileId ? { onPress, busy, error } : undefined;
 }

@@ -1,7 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { T } from '../Text';
-import { tick, type Tick } from './haptics';
 import { useReducedMotion } from './motion';
 import { STATUS_TONES, StatusMark, type StatusShape } from './StatusChip';
 import { sys } from './tokens';
@@ -35,25 +34,23 @@ export type PecatProps = {
   delay?: number;
   /** The chip's mark. Left out: a dot for `green` (it goes), a ring for `neutral` (it waits), as the state table draws them. */
   shape?: StatusShape;
-  /** The tick as it lands: `light` (the main action, the contract's default) or `success` where the stamp IS the outcome the server confirmed (a saved rating). */
-  tickKind?: Tick;
   /** Where the stamp sits (a corner of something, a row); the pill itself is centred on its own cross axis. */
   style?: StyleProp<ViewStyle>;
   testID?: string;
 };
 
-export function Pecat({ label, tone = 'neutral', play = false, delay = 0, shape, tickKind = 'light', style, testID = 'pecat' }: PecatProps) {
+export function Pecat({ label, tone = 'neutral', play = false, delay = 0, shape, style, testID = 'pecat' }: PecatProps) {
   const reduced = useReducedMotion();
   // The first frame is already the right one: a pill that is going to fall starts invisible, one that is not starts whole.
-  const progress = useRef(new Animated.Value(play && !reduced ? 0 : 1)).current;
+  const [progress] = useState(() => new Animated.Value(play && !reduced ? 0 : 1));
   useEffect(() => {
     if (!play) { progress.setValue(1); return; }
-    if (reduced) { progress.setValue(1); tick(tickKind); return; }
+    if (reduced) { progress.setValue(1); return; }
     progress.setValue(0);
     const fall = Animated.timing(progress, { toValue: 1, duration: PECAT_FALL_MS, delay, easing: Easing.bezier(...sys.motion.easeOut), useNativeDriver: true });
-    fall.start(({ finished }) => { if (finished) tick(tickKind); });
+    fall.start();
     return () => fall.stop();
-  }, [play, reduced, delay, tickKind, progress]);
+  }, [play, reduced, delay, progress]);
   const scale = progress.interpolate({ inputRange: [0, 1], outputRange: [FALL_FROM, 1] });
   const palette = STATUS_TONES[tone];
   return <Animated.View testID={testID} accessible accessibilityRole="text" accessibilityLabel={label}

@@ -8,7 +8,7 @@ import { OWN_TASKS_PAGE_LIMIT, type OwnTasksCursor, type OwnTasksPage, type OwnT
  * Every rule (fencing by account, focus, scope and epoch; no duplicate; counts from the first page; depth kept on return; the rest of a refined set read to its end;
  * a failed later page keeps the list) lives in `pagedListPager`; this file only says which list it is.
  */
-export type OwnTasksPageReader = (request: OwnTasksPageRequest) => Promise<OwnTasksPage>;
+export type OwnTasksPageReader = (request: OwnTasksPageRequest, signal?: AbortSignal) => Promise<OwnTasksPage>;
 export type OwnTasksPagerState = PagedListState<PotrebaProjekcija, OwnTasksScope, OwnedTaskCounts>;
 type Options = Omit<PagedListOptions<PotrebaProjekcija, OwnTasksScope, OwnTasksCursor, OwnedTaskCounts>, 'keyOf' | 'limit'> & { limit?: number };
 

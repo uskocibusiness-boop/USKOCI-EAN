@@ -25,3 +25,23 @@ export function movedPointNeedsPlaceCheck(geography: NeedTaskGeography | null | 
   if (before && sameSpot(before, point)) return null;
   return publicPlaceText(geography, point.slot);
 }
+
+/**
+ * "Ne, ispravite mesto" used to throw the marked pin away, so after the person corrected the public place in the
+ * conversation they had to find the same spot again. The pin is kept here, in memory only (never storage: WI-15), for
+ * this account, conversation and slot. It is not a saved or confirmed point: the reopened map shows it unconfirmed and
+ * the person confirms it again against the corrected public place. Nothing is inferred from it.
+ */
+const heldPoints = new Map<string, ConfirmedLocationPoint>();
+const heldKey = (scope: string, slot: LocationSlot) => `${scope}\u0000${slot}`;
+export function holdDeclinedPoint(scope: string, point: ConfirmedLocationPoint): void {
+  if (!scope) return;
+  heldPoints.set(heldKey(scope, point.slot), point);
+}
+export function heldDeclinedPoint(scope: string, slot: LocationSlot): ConfirmedLocationPoint | undefined {
+  return scope ? heldPoints.get(heldKey(scope, slot)) : undefined;
+}
+/** A save (or a different account/conversation) ends the hold; held pins of other scopes are untouched. */
+export function releaseDeclinedPoints(scope: string): void {
+  for (const key of [...heldPoints.keys()]) if (key.startsWith(`${scope}\u0000`)) heldPoints.delete(key);
+}

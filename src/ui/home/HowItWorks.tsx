@@ -103,7 +103,7 @@ export function useHowItWorks(topic: HowItWorksTopic = 'home') {
     // Independently handle the legacy Home read: even a failed/slow new-format read cannot erase its prior suppression.
     let remaining = topic === 'home' ? 2 : 1, readFailed = false;
     const finishRead = (hidden: boolean, failed = false) => {
-      remaining -= 1; readFailed ||= failed;
+      remaining -= 1; readFailed = readFailed || failed;
       if (hidden) settle(true);
       else if (remaining === 0) { if (readFailed) omitThisVisit(); else settle(false); }
     };
@@ -137,10 +137,10 @@ export function HowItWorks({ stacked = false, topic = 'home' }: { stacked?: bool
       <HowItWorksContent topic={topic} stacked={stacked} />
       <View style={s.actions}>
         <Press accessibilityRole="button" accessibilityLabel="Razumem" accessibilityHint="Pamti da ste pročitali ovo uputstvo."
-          onPress={acknowledge} haptic="select" style={s.action}><T variant="note" tone="green" style={s.actionText}>Razumem</T></Press>
+          onPress={acknowledge} style={s.action}><T variant="note" tone="green" style={s.actionText}>Razumem</T></Press>
         <Press accessibilityRole="button" accessibilityLabel="Ne prikazuj ponovo"
           accessibilityHint="Isključuje automatski prikaz ovog uputstva. Ostaje dostupno u Podešavanjima, Kako radi."
-          onPress={hide} haptic="select" style={s.action}><T variant="note" tone="muted">Ne prikazuj ponovo</T></Press>
+          onPress={hide} style={s.action}><T variant="note" tone="muted">Ne prikazuj ponovo</T></Press>
       </View>
     </Section>
   </View>;

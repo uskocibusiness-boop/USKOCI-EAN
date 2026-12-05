@@ -69,12 +69,12 @@ export function listAiHistoryMessages(purpose: AiHistoryPurpose, conversationId:
   limit = AI_HISTORY_MESSAGES_PAGE_SIZE): Promise<Ishod<AiHistoryMessagesPage>> {
   const session = sesijaSada(), accountId = session.user?.id;
   if (!uuid(accountId) || !Number.isSafeInteger(session.accountRevision) || session.accountRevision < 0)
-    return Promise.resolve(failure('AUTH_REQUIRED', 'Prijavite se da vidiš razgovor.'));
+    return Promise.resolve(failure('AUTH_REQUIRED', 'Prijavite se da vidite razgovor.'));
   if (purpose !== 'NEED_INTAKE' && purpose !== 'PROFILE')
-    return Promise.resolve(failure('AI_HISTORY_PURPOSE_INVALID', 'Ponovo otvori istoriju razgovora.'));
+    return Promise.resolve(failure('AI_HISTORY_PURPOSE_INVALID', 'Ponovo otvorite istoriju razgovora.'));
   if (!uuid(conversationId) || !Number.isInteger(limit) || limit < 1 || limit > AI_HISTORY_MESSAGES_PAGE_SIZE
     || (before !== null && !aiHistoryMessageCursor(before)))
-    return Promise.resolve(failure('AI_HISTORY_MESSAGES_PAGE_INVALID', 'Ponovo otvori razgovor.'));
+    return Promise.resolve(failure('AI_HISTORY_MESSAGES_PAGE_INVALID', 'Ponovo otvorite razgovor.'));
   const account = { accountId, accountRevision: session.accountRevision };
   return readReceipt({ account, rpc: 'rpc_list_owned_ai_history_messages_v1',
     args: { p_purpose: purpose, p_conversation_id: conversationId,
@@ -83,7 +83,7 @@ export function listAiHistoryMessages(purpose: AiHistoryPurpose, conversationId:
       ACCOUNT_CLOSING: 'Nalog se zatvara. Istorija trenutno nije dostupna.',
       AI_HISTORY_NOT_FOUND: 'Razgovor nije dostupan.',
       AI_HISTORY_NOT_CLOSED: 'Otvoreni razgovor nastavi iz njegovog aktivnog prikaza.',
-      AI_HISTORY_CURSOR_INVALID: 'Starije poruke trenutno nisu dostupne. Osveži razgovor.',
+      AI_HISTORY_CURSOR_INVALID: 'Starije poruke trenutno nisu dostupne. Osvežite razgovor.',
     },
     fallback: 'AI_HISTORY_MESSAGES_UNAVAILABLE', invalid: 'AI_HISTORY_MESSAGES_INVALID_RESPONSE',
     readTransportUnavailable: 'AI_HISTORY_MESSAGES_OFFLINE',

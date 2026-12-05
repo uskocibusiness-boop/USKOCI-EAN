@@ -156,7 +156,6 @@ function harness(kind = 'task', options = {}) {
   overrides['src/ui/objava/ReviewPresentation.tsx'].reviewStyles = {};
   overrides['@supabase/supabase-js'] = require('@supabase/supabase-js');
   overrides['react-native-gesture-handler'] = { GestureHandlerRootView: host('GestureHandlerRootView'), ScrollView: 'ScrollView' };
-  overrides['expo-haptics'] = { impactAsync: async () => {}, selectionAsync: async () => {}, notificationAsync: async () => {} };
   overrides['expo/fetch'] = { fetch: globalThis.fetch };
   overrides['expo'] = {};
   overrides['expo-image'] = { Image: host('Image') };
@@ -166,7 +165,7 @@ function harness(kind = 'task', options = {}) {
   const reanimatedMock = {
     View: 'View',
     createAnimatedComponent: c => c,
-    useSharedValue: v => ({ value: v }),
+    useSharedValue: value => { const shared = { value, get: () => shared.value, set: next => { shared.value = typeof next === 'function' ? next(shared.value) : next; } }; return shared; },
     useAnimatedStyle: () => ({}),
     withTiming: v => v,
     withSpring: v => v,

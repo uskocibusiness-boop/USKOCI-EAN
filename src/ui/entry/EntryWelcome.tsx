@@ -12,6 +12,7 @@ import { authCopy } from '../auth/authCopy';
 import { profileLift, sys } from '../system/tokens';
 
 import { BrandLockup } from './BrandAssets';
+import { settle } from '../../lib/settle';
 
 type Intent = 'REQUESTER' | 'WORKER';
 export type EntryIntentSelection = { isCurrent: () => boolean };
@@ -51,8 +52,8 @@ export function EntryWelcome({ onRequester, onWorker, onSignIn, onSignUp, busy =
     if (loaded.current.size === 2) onSceneReady();
   }, [onSceneReady]);
 
-  const enterAnim = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
-  const pulseAnim = useRef(new Animated.Value(1)).current;
+  const [enterAnim] = useState(() => new Animated.Value(reducedMotion ? 1 : 0));
+  const [pulseAnim] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
     if (reducedMotion) return;
@@ -111,14 +112,15 @@ export function EntryWelcome({ onRequester, onWorker, onSignIn, onSignUp, busy =
     const callback = intent === 'REQUESTER' ? onRequester : onWorker;
     const deliver = async () => {
       if (!isCurrent()) return;
-      try { await callback({ isCurrent }); }
-      catch { if (isCurrent()) setSelectionError('Izbor trenutno nije sačuvan. Pokušajte ponovo.'); }
-      finally {
+      await settle(async () => {
+        try { await callback({ isCurrent }); }
+        catch { if (isCurrent()) setSelectionError('Izbor trenutno nije sačuvan. Pokušajte ponovo.'); }
+      }, () => {
         if (generation.current === id) {
           pending.current = null;
           setSelected(null);
         }
-      }
+      });
     };
     // Artwork never delays the real intent write. Press supplies the shared
     // tactile response and honors the system's reduced-motion preference.
@@ -160,7 +162,7 @@ export function EntryWelcome({ onRequester, onWorker, onSignIn, onSignUp, busy =
             <Press testID="entry-requester" accessibilityRole="button" accessibilityLabel="Objavi zadatak"
               accessibilityHint="Pripremite objavljivanje zadatka. Isti nalog može i da se prijavljuje na zadatke."
               accessibilityState={{ disabled: !available, busy: selected === 'REQUESTER' }}
-              disabled={!available} haptic={available ? 'select' : 'none'} scaleTo={sys.motion.scale.button}
+              disabled={!available} scaleTo={sys.motion.scale.button}
               onPress={() => choose('REQUESTER')} style={[styles.choice, { width: artSize }]}>
               <Image testID="entry-art-publish" source={publish} contentFit="contain" transition={0}
                 style={{ width: artSize, height: artSize }} accessible={false} onLoad={() => acknowledgeImage('publish')} />
@@ -170,7 +172,7 @@ export function EntryWelcome({ onRequester, onWorker, onSignIn, onSignUp, busy =
           <Press testID="entry-worker" accessibilityRole="button" accessibilityLabel="Uskoči i zaradi"
             accessibilityHint="Pronađite zadatke koji Vam odgovaraju. Isti nalog može i da objavljuje zadatke."
             accessibilityState={{ disabled: !available, busy: selected === 'WORKER' }}
-            disabled={!available} haptic={available ? 'select' : 'none'} scaleTo={sys.motion.scale.button}
+            disabled={!available} scaleTo={sys.motion.scale.button}
             onPress={() => choose('WORKER')} style={[styles.choice, { width: artSize }]}>
             <Image testID="entry-art-discover" source={discover} contentFit="contain" transition={0}
               style={{ width: artSize, height: artSize }} accessible={false} onLoad={() => acknowledgeImage('discover')} />
@@ -180,12 +182,12 @@ export function EntryWelcome({ onRequester, onWorker, onSignIn, onSignUp, busy =
       </Animated.View>
       <Animated.View testID="entry-auth-footer" style={[styles.authFooter, { opacity: enterAnim }]}>
         <Press accessibilityRole="button" accessibilityLabel={authCopy.signIn} disabled={!available}
-          accessibilityState={{ disabled: !available }} haptic={available ? 'select' : 'none'}
+          accessibilityState={{ disabled: !available }}
           scaleTo={sys.motion.scale.button} onPress={() => openAuth(onSignIn)} style={styles.signIn}>
           <T style={styles.signInText}>{authCopy.signIn}</T>
         </Press>
         {onSignUp ? <Press accessibilityRole="button" accessibilityLabel={authCopy.signUp} disabled={!available}
-          accessibilityState={{ disabled: !available }} haptic={available ? 'select' : 'none'}
+          accessibilityState={{ disabled: !available }}
           scaleTo={sys.motion.scale.button} onPress={() => openAuth(onSignUp)} style={styles.signUp}>
           <T style={styles.signUpText}>{authCopy.signUp}</T>
         </Press> : null}

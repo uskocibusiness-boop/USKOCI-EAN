@@ -72,7 +72,6 @@ export function ActionSheet({ title, label = 'Radnje', actions, onClose, reduced
           {index > 0 && index === firstDestructive ? <View style={s.rule} /> : null}
           <Press accessibilityRole="menuitem" accessibilityLabel={action.label} accessibilityHint={[line, action.hint].filter(Boolean).join(' ') || undefined}
             accessibilityState={{ disabled: off }} disabled={action.disabled}
-            haptic={off ? 'none' : action.destructive ? 'medium' : 'select'}
             onPress={() => { if (off || chosen.current) return; chosen.current = action; dismiss(); }}
             style={[s.row, off && s.off]}>
             <View style={[pictureWell, action.destructive && !off && s.dangerWell, off && s.offWell]}>

@@ -626,7 +626,7 @@ export const lazniIzvor: Izvor = {
         ok: false,
         kod: "STALE_REVIEW_REQUIRED",
         naslov: "Potreba je izmenjena",
-        poruka: "Potreba je promenjena. Osveži pregled prilike.",
+        poruka: "Potreba je promenjena. Osvežite pregled prilike.",
       };
     }
     if (k.cenaRsd <= 0) {
@@ -678,7 +678,7 @@ export const lazniIzvor: Izvor = {
       return { ok: false, kod: 'RESPONSE_ALREADY_SELECTED', poruka: 'Izabrana Prijava se više ne može povući.' };
     }
     if ((stanje.prijavaRevizije[k.prijavaId] ?? stanje.potrebaRevizija) !== k.potrebaRevizija || kandidat.verzija !== k.prijavaVerzija) {
-      return { ok: false, kod: 'STALE_REVIEW_REQUIRED', poruka: 'Prijava ili Potreba su promenjene. Osveži pregled.' };
+      return { ok: false, kod: 'STALE_REVIEW_REQUIRED', poruka: 'Prijava ili Potreba su promenjene. Osvežite pregled.' };
     }
     stanje.povlacenja.set(k.clientRequestId, signature);
     stanje.povucenePrijave.add(k.prijavaId);
@@ -698,7 +698,7 @@ export const lazniIzvor: Izvor = {
         ok: false,
         kod: 'STALE_REVIEW_REQUIRED',
         naslov: 'Potreba je izmenjena',
-        poruka: 'Prijave su ponovo na proveri jer je Potreba promenjena. Pogledaj ih ponovo pre izbora.',
+        poruka: 'Prijave su ponovo na proveri jer je Potreba promenjena. Pogledajte ih ponovo pre izbora.',
       };
     }
 
@@ -711,7 +711,7 @@ export const lazniIzvor: Izvor = {
         ok: false,
         kod: 'STALE_REVIEW_REQUIRED',
         naslov: 'Prijava je izmenjena',
-        poruka: 'Prijava je izmenjena posle tvog pregleda. Proveri je ponovo.',
+        poruka: 'Prijava je izmenjena posle Vašeg pregleda. Proverite je ponovo.',
       };
     }
 
@@ -761,7 +761,7 @@ export const lazniIzvor: Izvor = {
         ok: false,
         kod: 'VERSION_CONFLICT',
         naslov: 'Dogovor je u međuvremenu promenjen',
-        poruka: 'Osvežite Dogovor pa pokušaj ponovo.',
+        poruka: 'Osvežite Dogovor pa pokušajte ponovo.',
       };
     }
     return { ok: true, podatak: { predlogId: `pred-${k.dogovorId}-${trenutna}` } };

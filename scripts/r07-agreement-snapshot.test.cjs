@@ -269,8 +269,11 @@ test('unknown old price basis does not remove authorized cancellation or read-on
   assert.equal(result.ok, true);
   assert.equal(result.podatak.actions.canCancel, true);
   assert.equal(result.podatak.actions.canProposeChange, false);
-  const cancelled = await h.agreementChangeService.cancel(agreementId, 'Dogovoreno otkazivanje.', h.account);
+  // WI-21: the cancellation carries the terms version the person was shown.
+  const cancelled = await h.agreementChangeService.cancel(agreementId, 'Dogovoreno otkazivanje.', result.podatak.agreementVersion, h.account);
   assert.equal(cancelled.ok, true);
+  assert.deepEqual(h.calls.find(call => call.name === 'rpc_cancel_agreement').args,
+    { p_agreement_id: agreementId, p_reason: 'Dogovoreno otkazivanje.', p_expected_terms_version: result.podatak.agreementVersion });
   const detail = await h.agreementClientService.dogovor(agreementId);
   assert.equal(detail.pokrivenost.popunjeno, 2);
   assert.equal(detail.prihvacenObim, 'Utovar i istovar nameštaja.');

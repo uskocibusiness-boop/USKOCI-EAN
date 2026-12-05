@@ -51,8 +51,7 @@ export function DiscoveryChipRow({ forMeAvailable = false, scope = 'all', onScop
 function Capsule({ label, selected, removable = false, hint, testID, onPress }: {
   label: string; selected: boolean; removable?: boolean; hint?: string; testID?: string; onPress: () => void;
 }) {
-  return <Press testID={testID} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{ selected }}
-    haptic="select" scaleTo={sys.motion.scale.button} hitSlop={0} onPress={onPress}
+  return <Press testID={testID} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{ selected }} scaleTo={sys.motion.scale.button} hitSlop={0} onPress={onPress}
     style={s.touch}>
     <View style={[s.chip, selected && s.chipOn]}>
     {selected && !removable ? <Glyph name="check" size={16} tone="ink" /> : null}

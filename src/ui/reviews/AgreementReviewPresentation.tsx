@@ -115,7 +115,7 @@ export function AgreementReviewPresentation({ backLabel, onBack, view, retry, no
               {/* A star takes its colour on the press, with no scale or bounce: the rating is a fact. */}
               {STARS.map(value => <Press key={value} accessibilityRole="radio" accessibilityLabel={`Ocena ${value} od 5`}
                 accessibilityHint={ratingLabels[value]}
-                accessibilityState={{ checked: view.rating === value, disabled: !view.editable }} disabled={!view.editable} haptic="select" scaleTo={1} hitSlop={0}
+                accessibilityState={{ checked: view.rating === value, disabled: !view.editable }} disabled={!view.editable} scaleTo={1} hitSlop={0}
                 onPress={() => view.onRate(value)} style={s.star}>
                 <RatingStar full={value <= view.rating} />
               </Press>)}
@@ -130,7 +130,7 @@ export function AgreementReviewPresentation({ backLabel, onBack, view, retry, no
                 const selected = view.tags.includes(tag), capped = !selected && tagsFull, disabled = !view.editable || capped;
                 return <Press key={tag} accessibilityRole="checkbox" accessibilityLabel={tagLabels[tag]}
                   accessibilityHint={capped ? fullHint(view.catalog.maxTags) : undefined}
-                  accessibilityState={{ checked: selected, disabled }} disabled={disabled} haptic="select" hitSlop={0}
+                  accessibilityState={{ checked: selected, disabled }} disabled={disabled} hitSlop={0}
                   onPress={() => { if (!disabled) view.onToggleTag(tag); }} style={[s.tag, selected && s.tagSelected]}>
                   {selected ? <Glyph name="check" size={16} tone="green" /> : null}
                   <T variant="note" style={selected ? s.tagTextSelected : capped ? s.tagTextCapped : s.ink}>{tagLabels[tag]}</T>
@@ -167,7 +167,7 @@ function SavedRating({ view, person, face }: { view: Extract<ReviewView, { kind:
             {STARS.map(value => <View key={value} style={s.star}><RatingStar full={value <= view.rating} /></View>)}
           </View>
         </StarGlow>
-        <Pecat label="Ocenjeno" tone="green" shape="check" tickKind="success" play={view.fresh} style={s.pecat} />
+        <Pecat label="Ocenjeno" tone="green" shape="check" play={view.fresh} style={s.pecat} />
       </View>
       <T variant="body" style={[s.ink, s.center]}>{`Vaša ocena: ${view.rating} od 5`}</T>
       {view.tags.length ? <T variant="note" tone="muted" style={s.center}>{reviewedTags(view.tags)}</T> : null}

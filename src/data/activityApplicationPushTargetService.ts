@@ -27,9 +27,9 @@ export function createActivityApplicationPushTargetService(rpc: Rpc) {
     async resolve(eventId: string, eventType: ApplicationPushEventType, options: { signal?: AbortSignal } = {}, scope?: ReceiptAccount): Promise<Ishod<ActivityApplicationPushTarget>> {
       const session = sesijaSada();
       const account = scope ?? (session.user ? { accountId: session.user.id, accountRevision: session.accountRevision } : null);
-      if (!account || !uuid(account.accountId)) return failure('AUTH_REQUIRED', 'Prijavite se da nastaviš.');
+      if (!account || !uuid(account.accountId)) return failure('AUTH_REQUIRED', 'Prijavite se da nastavite.');
       if (session.user?.id !== account.accountId || session.accountRevision !== account.accountRevision)
-        return failure('AUTH_ACCOUNT_CHANGED', 'Nalog je promenjen. Ponovo otvori zadatak.');
+        return failure('AUTH_ACCOUNT_CHANGED', 'Nalog je promenjen. Ponovo otvorite zadatak.');
       if (!uuid(eventId) || (eventType !== 'RESPONSE_RECEIVED' && eventType !== 'RESPONSE_UPDATED'))
         return failure('ACTIVITY_APPLICATION_INPUT_INVALID', 'Obaveštenje nije dostupno.');
       if (options.signal?.aborted) return failure('ACTIVITY_APPLICATION_CANCELLED', 'Čitanje je prekinuto.');

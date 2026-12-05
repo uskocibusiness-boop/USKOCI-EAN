@@ -312,6 +312,9 @@ function exportDownload(options = {}) {
     if (call.path === '/auth/v1/user') { userHeaders(call.headers); return json({ id: ACCOUNT, role: options.invalidRole ? 'service_role' : 'authenticated' }); }
     if (call.path.endsWith('/rpc_authorize_data_export_download')) { userHeaders(call.headers);
       return json({ receiptId: RECEIPT, downloadGrantId: GRANT, artifactGeneration: GENERATION, expiresAt: expires }); }
+    if (call.path.endsWith('/rpc_confirm_data_export_download')) { userHeaders(call.headers);
+      assert.deepEqual(call.args, { p_receipt_id: RECEIPT, p_download_grant_id: GRANT });
+      return options.sessionEnded ? new Response(JSON.stringify({ code: '28000', message: 'SESSION_NOT_ACTIVE' }), { status: 401 }) : json(options.notConfirmed ? false : true); }
     serviceHeaders(call.headers);
     if (call.path.endsWith('/rpc_resolve_data_export_download')) {
       resolves++; assert.equal(call.args.p_account_id, ACCOUNT);
@@ -327,6 +330,16 @@ test('actual private export download verifies owner, bytes and the final grant u
   const h = exportDownload(), r = await h.run();
   assert.equal(r.status, 200); assert.equal(await r.text(), h.payload);
   assert.equal(h.calls.filter(c => c.path.endsWith('/rpc_resolve_data_export_download')).length, 2);
+  const order = h.calls.map(c => c.path.split('/').pop());
+  assert.equal(order.at(-1), 'rpc_confirm_data_export_download', 'user-token live-session confirmation is the last call before release');
+});
+
+test('WI-12 F-332: a session ended or a grant replaced during the GET releases no byte', async () => {
+  for (const options of [{ sessionEnded: true }, { notConfirmed: true }]) {
+    const h = exportDownload(options), r = await h.run();
+    assert.ok([401, 409].includes(r.status)); assert.notEqual(await r.text(), h.payload);
+    assert.ok(h.calls.some(c => c.path.endsWith('/rpc_confirm_data_export_download')));
+  }
 });
 
 test('modern export keys never bypass ordinary Auth, foreign ownership or a revoked grant', async () => {

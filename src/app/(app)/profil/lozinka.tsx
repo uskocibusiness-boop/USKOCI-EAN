@@ -3,6 +3,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { NEW_PASSWORD_MIN, passwordChangeClientService, passwordChangeMessages } from '../../../data/passwordChangeClientService';
 import { sesijaSada, useSesija } from '../../../store/sesija';
 import { ChangePasswordView, type ChangePasswordField, type ChangePasswordPhase } from '../../../ui/settings/ChangePasswordPresentation';
+import { attempt, settle } from '../../../lib/settle';
 
 const EMPTY = { current: '', next: '', repeat: '' } as const;
 
@@ -45,17 +46,18 @@ function OwnedPasswordChange({ email }: { email: string | null }) {
     if (!current() || sending.current || phase !== 'form' || reason !== null) return;
     sending.current = true;
     setPhase('saving'); setError(null);
-    try {
-      const result = await passwordChangeClientService.change(values.current, values.next);
-      if (!current()) return;
-      if (result.ok) { setValues({ ...EMPTY }); setPhase('done'); return; }
-      setError(passwordChangeMessages[result.code]);
-      // A refusal that is about the typed words keeps the form for another try; a lost answer too, with its sentence above.
-      setPhase('form');
-    } catch {
+    await settle(async () => {
+      const run = await attempt(async () => {
+        const result = await passwordChangeClientService.change(values.current, values.next);
+        if (!current()) return;
+        if (result.ok) { setValues({ ...EMPTY }); setPhase('done'); return; }
+        setError(passwordChangeMessages[result.code]);
+        // A refusal that is about the typed words keeps the form for another try; a lost answer too, with its sentence above.
+        setPhase('form');
+      });
       // The service normally returns a classified result. If an unexpected client error escapes it, the write's outcome is unknown.
-      if (current()) { setError(passwordChangeMessages.UNKNOWN_OUTCOME); setPhase('form'); }
-    } finally { sending.current = false; }
+      if (run.threw && current()) { setError(passwordChangeMessages.UNKNOWN_OUTCOME); setPhase('form'); }
+    }, () => { sending.current = false; });
   };
   return <ChangePasswordView email={email} values={values} phase={phase} error={error} reason={reason}
     onChange={(field, value) => { if (current() && phase === 'form') { setValues(previous => ({ ...previous, [field]: value })); setError(null); } }}

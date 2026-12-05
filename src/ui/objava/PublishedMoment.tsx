@@ -8,6 +8,8 @@ import { layout } from '../system/layout';
 import { PECAT_FALL_MS, Pecat } from '../system/Pecat';
 import { Screen } from '../system/Screen';
 import { sys } from '../system/tokens';
+import { useSyncRef } from '../../hooks/useSyncRef';
+import { attemptSync } from '../../lib/settle';
 
 /**
  * "Objavljeno" (plan 2.9, owner 2026-10-07; "Papir i pečat", owner's pick of 2026-10-08): the one calm moment right after a publication the
@@ -32,9 +34,10 @@ function useScreenReaderOn(): boolean {
   const [on, setOn] = useState(false);
   useEffect(() => {
     let alive = true;
-    try { void AccessibilityInfo.isScreenReaderEnabled?.()?.then(value => { if (alive) setOn(value === true); }, () => undefined); } catch { /* none here */ }
+    // Where there is no such API, nothing happens: the answer stays "off".
+    attemptSync(() => { void AccessibilityInfo.isScreenReaderEnabled?.()?.then(value => { if (alive) setOn(value === true); }, () => undefined); });
     let subscription: { remove?: () => void } | undefined;
-    try { subscription = AccessibilityInfo.addEventListener?.('screenReaderChanged', value => { if (alive) setOn(value === true); }) as typeof subscription; } catch { /* none here */ }
+    attemptSync(() => { subscription = AccessibilityInfo.addEventListener?.('screenReaderChanged', value => { if (alive) setOn(value === true); }) as typeof subscription; });
     return () => { alive = false; subscription?.remove?.(); };
   }, []);
   return on;
@@ -56,7 +59,7 @@ export function PublishedMoment({ title, taskTitle, actionLabel = 'Otvorite zada
   const confirmation = title === 'Zadatak je objavljen.' ? 'Objavljen'
     : title === 'Izmene su objavljene.' ? 'Izmene objavljene' : title;
   // The timer runs the newest `onContinue`, which holds the route's newest guards, never the one of the render that started it.
-  const latest = useRef(onContinue); latest.current = onContinue;
+  const latest = useRef(onContinue); useSyncRef(latest, onContinue);
   useEffect(() => {
     if (screenReader) return;
     const timer = setTimeout(() => latest.current(), PUBLISHED_MOMENT_MS);
@@ -68,7 +71,7 @@ export function PublishedMoment({ title, taskTitle, actionLabel = 'Otvorite zada
       <View style={s.words} accessible accessibilityRole="header" accessibilityLiveRegion="polite"
         accessibilityLabel={name ? `${name}. ${title}` : title}>
         {name ? <T accessible={false} variant="title" style={s.title}>{name}</T> : null}
-        {/* Announce the name and confirmation once; the existing stamp keeps its motion and haptic. */}
+        {/* Announce the name and confirmation once; the existing stamp keeps its motion. */}
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Pecat label={confirmation} tone="green" play delay={sys.motion.arrive.duration} />
         </View>

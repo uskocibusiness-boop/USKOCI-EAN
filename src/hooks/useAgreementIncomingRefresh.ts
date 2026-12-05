@@ -1,3 +1,5 @@
+import { attemptSync } from '../lib/settle';
+import { useSyncRef } from './useSyncRef';
 import { useCallback, useRef } from 'react';
 import { AppState, Platform } from 'react-native';
 import { useFocusEffect } from 'expo-router';
@@ -10,13 +12,16 @@ import { publicInboxNotificationId } from '../ui/notifications/publicInboxCopy';
 /** Foreground incoming hints complement the focused resource's existing focus /
  * foreground re-read. No permission prompt, registration, polling or read receipt.
  */
+/** Loaded when a subscription starts (module scope: React Compiler cannot lower `import()` inside a hook, WI-40). */
+const loadNotifications = () => import('expo-notifications');
+
 export function useAgreementIncomingRefresh({ accountId, accountRevision, agreementId, enabled, source, refresh }: {
   accountId: string; accountRevision: number; agreementId: string; enabled: boolean;
   source: Pick<Izvor, 'poreklo'>; refresh: () => Promise<void>;
 }): void {
   const { sessionEpoch } = useSesija();
   const rendered = useRef({ accountId, accountRevision, agreementId, enabled, source, refresh, sessionEpoch });
-  rendered.current = { accountId, accountRevision, agreementId, enabled, source, refresh, sessionEpoch };
+  useSyncRef(rendered, { accountId, accountRevision, agreementId, enabled, source, refresh, sessionEpoch });
   useFocusEffect(useCallback(() => {
     if (!enabled || (Platform.OS !== 'ios' && Platform.OS !== 'android')) return;
     let alive = true, foreground = AppState.currentState === 'active';
@@ -40,16 +45,17 @@ export function useAgreementIncomingRefresh({ accountId, accountRevision, agreem
       if (!current()) return;
       coordinator = createAgreementIncomingRefresh({ refresh, isCurrent: current });
       const onHint = coordinator.hint;
-      try {
+      const subscribed = attemptSync(() => {
         stopIncoming = subscribeAgreementIncomingRefresh({
-          load: () => import('expo-notifications'), identifier: publicInboxNotificationId, refresh, isCurrent: current, onHint,
+          load: loadNotifications, identifier: publicInboxNotificationId, refresh, isCurrent: current, onHint,
         });
         if (source.poreklo === 'supabase' && current()) {
           stopInvalidations = subscribeAgreementInvalidations({
             accountId, accountRevision, sessionEpoch, agreementId, refresh, isCurrent: current, onHint,
           });
         }
-      } catch { stop(); }
+      });
+      if (!subscribed) stop();
     };
     const app = AppState.addEventListener('change', state => {
       const nextForeground = state === 'active';

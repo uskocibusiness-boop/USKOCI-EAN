@@ -1,3 +1,4 @@
+import { useDrawFence } from '../../hooks/useDrawFence';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import type { NeedTaskGeographyPoint } from '../../contracts/needFactsV2';
@@ -15,6 +16,7 @@ import { normalizedPlaceText } from './placeText';
 import { movedPointNeedsPlaceCheck } from './publicPlaceCheck';
 import { useConfirmSheet } from '../system/ConfirmSheet';
 import type { createConfiguredLocationResolver } from '../../data/configuredLocationResolver';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 type FormProps = {
   review: NeedLocationReview; busy: boolean; uncertain: boolean; onSave: (value: NeedLocationInput) => void;
@@ -45,11 +47,14 @@ function searchSeed(parts: readonly (string | null | undefined)[]): string {
 /** Every visit/revision owns its local points. Returning A→B→A cannot revive callbacks from the first A. */
 export function NeedLocationForm(props: FormProps) {
   const identity = JSON.stringify([props.review.accountId, props.review.conversationId, props.review.revision, props.review.value]);
-  const owner = useRef({ identity, token: {} });
-  if (owner.current.identity !== identity) owner.current = { identity, token: {} };
-  const token = owner.current.token;
-  const live = useRef(props); live.current = props;
-  const owns = () => owner.current.token === token && !live.current.busy && !live.current.uncertain && live.current.review.editable;
+  // A fresh token per review identity, held as state adjusted during render; callbacks compare it with the committed one (WI-40).
+  const [owner, setOwner] = useState(() => ({ identity, token: {} }));
+  let drawn = owner;
+  if (owner.identity !== identity) { drawn = { identity, token: {} }; setOwner(drawn); }
+  const token = drawn.token;
+  const committedToken = useRef<object | null>(null); useSyncRef(committedToken, token);
+  const live = useRef(props); useSyncRef(live, props);
+  const owns = () => committedToken.current === token && !live.current.busy && !live.current.uncertain && live.current.review.editable;
   return props.countries
     ? <PointConfirmation key={identity} {...props} options={props.countries} ownsReview={owns} />
     : <WithCountries key={identity} {...props} ownsReview={owns} />;
@@ -68,30 +73,32 @@ function PointConfirmation({ review, busy, uncertain, onSave, resolver, onEditIn
   const [state, setState] = useState(() => ({ points: restored?.points ?? [] as readonly ConfirmedLocationPoint[],
     activeSlot: null as LocationSlot | null, pendingPoint: false, pinEpoch: 0 }));
   const confirmation = useConfirmSheet();
-  const live = useRef(state); live.current = state;
-  const alive = useRef(true), epoch = useRef(0);
-  const rendered = ++epoch.current;
-  useEffect(() => { alive.current = true; return () => { alive.current = false; epoch.current++; }; }, []);
+  const live = useRef(state); useSyncRef(live, state);
+  const alive = useRef(true);
+  // A press belongs to the values it was drawn from (WI-40: `useDrawFence` instead of a counter bumped in every render).
+  const fence = useDrawFence([review, busy, uncertain, onSave, resolver, onEditInConversation, reviewOnly, layout, options, ownsReview,
+    state, confirmation]), retireDrawn = fence.retire;
+  useEffect(() => { alive.current = true; return () => { alive.current = false; retireDrawn(); }; }, [retireDrawn]);
   const countryAvailable = !!country && country === base?.taskCountryCode && !options.loading && !options.error
     && selectableCountry(options.countries, country);
-  const available = useRef(countryAvailable); available.current = countryAvailable;
-  const owns = () => alive.current && ownsReview() && rendered === epoch.current;
+  const available = useRef(countryAvailable); useSyncRef(available, countryAvailable);
+  const owns = () => alive.current && ownsReview() && fence.current();
   const change = (next: typeof state) => {
     if (!owns()) return;
-    epoch.current++; live.current = next; setState(next);
+    retireDrawn(); live.current = next; setState(next);
   };
+  const remote = review.value.geography?.mode === 'REMOTE';
+  const slots = base && !remote ? locationSlots(base.geography) : [];
+  const selected = state.activeSlot && slots.includes(state.activeSlot) ? state.activeSlot : slots[0];
   // The confirmation dialog re-renders this form. Its callback must use the current render's ownership fence.
-  const acceptPoint = useRef<(point: ConfirmedLocationPoint) => void>(() => {});
-  acceptPoint.current = point => {
+  const acceptLatest = (point: ConfirmedLocationPoint) => {
     if (!owns() || !base || point.slot !== selected) return;
     const next = normalizeNeedLocation({ ...base, resolvedLocation: { version: 1,
       binding: { taskCountryCode: base.taskCountryCode, geography: base.geography, exactAddress: base.exactAddress },
       points: [...live.current.points.filter(item => item.slot !== point.slot), point] } });
     if (next?.resolvedLocation) change({ ...live.current, points: next.resolvedLocation.points, pendingPoint: false });
   };
-  const remote = review.value.geography?.mode === 'REMOTE';
-  const slots = base && !remote ? locationSlots(base.geography) : [];
-  const selected = state.activeSlot && slots.includes(state.activeSlot) ? state.activeSlot : slots[0];
+  const acceptPoint = useRef(acceptLatest); useSyncRef(acceptPoint, acceptLatest);
   const titleFor = (slot: LocationSlot) => slot === 'start' ? (base?.geography.mode === 'STATIONARY' ? 'Mesto rada' : 'Polazište')
     : slot === 'end' ? 'Odredište' : slot === 'serviceArea' ? 'Područje rada' : `Stanica ${Number(slot.split('/')[1]) + 1}`;
   const descriptionFor = (slot: LocationSlot): NeedTaskGeographyPoint | undefined => slot === 'start' ? base?.geography.start
@@ -120,13 +127,13 @@ function PointConfirmation({ review, busy, uncertain, onSave, resolver, onEditIn
   const cityOnly = !!selected && !base?.exactAddress && !descriptionFor(selected)?.area && !descriptionFor(selected)?.label;
   const body = <>
     <T variant="heading" accessibilityRole="header">Proverite mesto iz razgovora</T>
-    <T variant="note" tone="muted">Ovde potvrđuješ tačke na mapi. Opis mesta i rutu menjaš kroz razgovor.</T>
+    <T variant="note" tone="muted">Ovde potvrđujete tačke na mapi. Opis mesta i rutu menjate kroz razgovor.</T>
     {country ? <T variant="meta" tone="muted">{countryName(country)}</T> : null}
     {slots.map(slot => <View key={slot} style={f.place}>
       <T variant="bodyStrong">{titleFor(slot)}</T><T>{placeText(descriptionFor(slot))}</T>
     </View>)}
     {remote ? <T>Za rad bez dolaska na lokaciju zadatka nije potrebna potvrda tačke na mapi.</T>
-      : !base ? <T>Mesto još nije dovoljno razjašnjeno. Dopuni ga u istom razgovoru, pa se vrati na potvrdu.</T> : null}
+      : !base ? <T>Mesto još nije dovoljno razjašnjeno. Dopunite ga u istom razgovoru, pa se vratite na potvrdu.</T> : null}
     {!remote && (review.value.exactAddress || review.value.accessNotes) ? <LocationDetails label="Privatni detalji iz razgovora"
       summary="Pregled adrese i napomena" disabled={disabled}>
       {review.value.exactAddress ? <View style={f.place}><T variant="meta" tone="muted">Tačna adresa</T><T>{review.value.exactAddress}</T></View> : null}
@@ -135,7 +142,7 @@ function PointConfirmation({ review, busy, uncertain, onSave, resolver, onEditIn
     </LocationDetails> : null}
     {!remote && base && countryAvailable && slots.length ? <>
       <T variant="body" accessibilityLiveRegion="polite">Potvrđeno tačaka: {confirmed.length} od {slots.length}</T>
-      {slots.length > 1 ? <LocationChoice label="Tačka koju potvrđuješ" value={selected}
+      {slots.length > 1 ? <LocationChoice label="Tačka koju potvrđujete" value={selected}
         options={slots.map(slot => ({ value: slot, label: `${titleFor(slot)}${state.pendingPoint && slot === selected ? ' · čeka potvrdu'
           : confirmed.some(point => point.slot === slot) ? ' · potvrđeno' : ''}` }))}
         disabled={disabled || state.pendingPoint} onChange={slot => {
@@ -162,7 +169,7 @@ function PointConfirmation({ review, busy, uncertain, onSave, resolver, onEditIn
     </> : null}
     {!remote && (options.error || (!options.loading && !options.countries.length)) ? <View style={f.place}>
       <T accessibilityRole="alert" tone="danger">Dostupnost države trenutno nije proverena.</T>
-      <Button kind="quiet" label="Ponovo proveri dostupnost" disabled={disabled}
+      <Button kind="quiet" label="Ponovo proverite dostupnost" disabled={disabled}
         onPress={() => { if (owns()) void options.refresh(); }} />
     </View> : null}
     {onEditInConversation ? <Button kind="quiet" label="Izmenite kroz razgovor" disabled={disabled} onPress={editInConversation} /> : null}
@@ -170,7 +177,7 @@ function PointConfirmation({ review, busy, uncertain, onSave, resolver, onEditIn
   const actions = <>
     {base && !remote ? <Button style={brandAction} label={reviewOnly ? 'Primenite potvrđene tačke' : 'Sačuvajte mesto'} loading={busy}
       disabled={disabled || !countryAvailable || state.pendingPoint || !complete} onPress={submit} /> : null}
-    {state.pendingPoint ? <Button label="Odbaci nepotvrđenu tačku" kind="quiet" disabled={disabled}
+    {state.pendingPoint ? <Button label="Odbacite nepotvrđenu tačku" kind="quiet" disabled={disabled}
       onPress={() => change({ ...live.current, pendingPoint: false, pinEpoch: live.current.pinEpoch + 1 })} /> : null}
   </>;
   const shownReason = remote && !disabled ? null : reason;
@@ -188,11 +195,11 @@ export function saveBlockReason(state: { busy: boolean; uncertain: boolean; edit
   if (state.busy) return null;
   if (!state.editable) return 'Ovaj pregled više nije dostupan za izmene.';
   if (state.uncertain) return 'Ne znamo da li je prethodna radnja uspela.';
-  if (!state.countryChosen) return 'Dopuni državu kroz razgovor pre potvrde mesta.';
+  if (!state.countryChosen) return 'Dopunite državu kroz razgovor pre potvrde mesta.';
   if (state.countryLoading) return 'Proveravamo dostupnost države…';
   if (!state.countrySelectable) return 'Potvrda mesta za ovu državu trenutno nije dostupna.';
-  if (state.geographyReady === false) return 'Dopuni mesto kroz razgovor pre potvrde tačaka.';
-  if (state.pendingPoint) return 'Potvrdite tačku na mapi ili odbaci nepotvrđenu izmenu.';
+  if (state.geographyReady === false) return 'Dopunite mesto kroz razgovor pre potvrde tačaka.';
+  if (state.pendingPoint) return 'Potvrdite tačku na mapi ili odbacite nepotvrđenu izmenu.';
   if (state.allPointsConfirmed === false) return 'Potvrdite sve potrebne tačke na mapi.';
   return null;
 }

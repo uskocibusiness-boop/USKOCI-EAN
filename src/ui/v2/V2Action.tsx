@@ -13,7 +13,7 @@ export const ACTION_MIN_HEIGHT = 48;
 
 /**
  * The one action of the app (master design plan, 2026-09-24: `V2Action` keeps its name, the old `Button` is gone).
- * Reuses existing UI-thread press feedback, system reduced motion and haptics.
+ * Reuses existing UI-thread press feedback, and system reduced motion.
  *
  * Brand commands use deep green; `tone="accent"` supports publication and important next actions in orange.
  * The label follows the actual material: white on green, dark ink on orange. Neutral secondary controls use body ink.
@@ -74,7 +74,7 @@ export function V2Action({ label, accessibilityLabel, onPress, disabled = false,
   useAnnouncedReason(why, loading);
   const button = <Press accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} accessibilityHint={why ?? undefined}
     accessibilityState={{ disabled: inactive, busy: loading }}
-    onPress={onPress} disabled={inactive} haptic={inactive ? 'none' : kind === 'primary' ? 'light' : 'select'}
+    onPress={onPress} disabled={inactive}
     style={[{ minHeight: kind === 'primary' ? 54 : ACTION_MIN_HEIGHT, borderRadius: sys.radius.control,
       paddingHorizontal: sys.space.base, paddingVertical: sys.space.sm, gap: sys.space.sm,
       flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
@@ -136,7 +136,7 @@ function useConfirmed(success: boolean): boolean {
 /** The check settles in with a short scale on a real confirmation; under reduced motion it is simply there. */
 function ConfirmedCheck({ color }: { color: string }) {
   const reduced = useReducedMotion();
-  const scale = useRef(new Animated.Value(reduced ? 1 : 0.6)).current;
+  const [scale] = useState(() => new Animated.Value(reduced ? 1 : 0.6));
   useEffect(() => {
     if (reduced) { scale.setValue(1); return; }
     const run = Animated.timing(scale, { toValue: 1, duration: sys.motion.toggle, easing: Easing.bezier(...sys.motion.easeOut), useNativeDriver: true });

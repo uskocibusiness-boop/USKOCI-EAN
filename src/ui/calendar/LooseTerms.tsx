@@ -20,7 +20,7 @@ export const PROPOSE_TERM_LABEL = 'Predloži termin';
  * Dogovori themselves are in the sheet it opens, or, when there is one that may ask for a term, in the form that does.
  */
 export function LooseBar({ count, hint, onPress }: { count: number; hint: string; onPress: () => void }) {
-  return <Press accessibilityRole="button" accessibilityLabel={looseBarLabel(count)} accessibilityHint={hint} haptic="select"
+  return <Press accessibilityRole="button" accessibilityLabel={looseBarLabel(count)} accessibilityHint={hint}
     scaleTo={sys.motion.scale.row} onPress={onPress} style={s.bar}>
     <View style={s.dot} />
     <T variant="bodyStrong" style={s.words}>{looseBarLabel(count)}</T>

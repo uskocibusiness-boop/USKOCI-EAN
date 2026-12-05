@@ -128,11 +128,14 @@ export function AiConversationShell(p: AiConversationShellProps) {
   const [modeChoice, setModeChoice] = useState({ key: p.conversationKey, mode: 'auto' });
   const selectedInputMode = !p.voice ? 'keyboard' : modeChoice.key === p.conversationKey && modeChoice.mode !== 'auto'
     ? modeChoice.mode : p.value.trim() ? 'keyboard' : p.initialInputMode ?? 'voice';
-  const captureInputMode = useRef({ key: p.conversationKey, mode: selectedInputMode });
-  if (!p.voice || p.voice.state.phase === 'IDLE' || captureInputMode.current.key !== p.conversationKey) {
-    captureInputMode.current = { key: p.conversationKey, mode: selectedInputMode };
+  // While the microphone is busy the input control stays as it was when capture began (state from the previous
+  // render, advanced during render only when it differs; no ref is read while rendering).
+  const [captured, setCaptured] = useState({ key: p.conversationKey, mode: selectedInputMode });
+  const followSelection = !p.voice || p.voice.state.phase === 'IDLE' || captured.key !== p.conversationKey;
+  if (followSelection && (captured.key !== p.conversationKey || captured.mode !== selectedInputMode)) {
+    setCaptured({ key: p.conversationKey, mode: selectedInputMode });
   }
-  const inputMode = captureInputMode.current.mode;
+  const inputMode = followSelection ? selectedInputMode : captured.mode;
   const voiceMode = inputMode === 'voice';
   // The alternative gesture uses this same controller, never a second conversation screen.
   const [holdHint, setHoldHint] = useState(false);
@@ -257,6 +260,7 @@ export function AiConversationShell(p: AiConversationShellProps) {
   const streamText = live.committedId ? '' : live.text;
   // The live row is still adding words: its growth may glide the thread instead of stepping it.
   const revealing = useRef(false);
+  const setRevealing = useCallback((value: boolean) => { revealing.current = value; }, []);
   const notice = useConfirmSheet({ reduced });
   const arrival = useConversationArrival(p);
   const compact = keyboard || height < 760 || textScale >= 1.3 || p.pending;
@@ -277,11 +281,6 @@ export function AiConversationShell(p: AiConversationShellProps) {
     const hide = Keyboard.addListener('keyboardDidHide', () => { setKeyboard(false); followAfterLayout(); });
     return () => { show.remove(); hide.remove(); cancelFollow(); };
   }, [cancelFollow, followAfterLayout]);
-  useEffect(() => {
-    if (shownSentMessage) {
-      latest(true);
-    }
-  }, [shownSentMessage]);
   const phase = p.voice?.state.phase ?? 'IDLE';
   // The advice after a tap goes as soon as the microphone does anything.
   useEffect(() => { if (phase !== 'IDLE') setHoldHint(false); }, [phase]);
@@ -326,6 +325,10 @@ export function AiConversationShell(p: AiConversationShellProps) {
     cancelContextReveal(); cancelFollow(); userScrolling.current = false; momentumAllowed.current = false;
     followLatest.current = true; setReadingEarlier(false); scrollLatest(animated);
   };
+  // A message you just sent brings the thread to its end (declared after `latest`, which it uses).
+  useEffect(() => {
+    if (shownSentMessage) latest(true);
+  }, [shownSentMessage]);
 
   const hasText = p.value.trim().length > 0;
   // Unknown does not mean failed: only the caller's explicit retry grant can
@@ -341,7 +344,7 @@ export function AiConversationShell(p: AiConversationShellProps) {
   }, [p.value]);
   const voiceIdle = phase === 'IDLE';
   const modeBlocked = !voiceIdle;
-  const modeReason = phase === 'FINALIZING' ? 'Sačekaj da završimo govorni unos.' : 'Završite ili otkažite govor pre promene unosa.';
+  const modeReason = phase === 'FINALIZING' ? 'Sačekajte da završimo govorni unos.' : 'Završite ili otkažite govor pre promene unosa.';
   // Snapshot closes the brief responder→React-render race: a tap cannot unmount
   // the held microphone after begin has acquired the controller but before render.
   const canSwitch = () => voiceIdle && (!p.voice || p.voice.controller.getSnapshot().phase === 'IDLE');
@@ -481,7 +484,7 @@ export function AiConversationShell(p: AiConversationShellProps) {
             </Section>
           </View> : null}
           {/* The speech disclosure is reachable before the first word, and from voice mode at any time. */}
-          {p.voice && !compactWelcome ? <Press accessibilityRole="button" accessibilityLabel="O govornom unosu i privatnosti" haptic="select"
+          {p.voice && !compactWelcome ? <Press accessibilityRole="button" accessibilityLabel="O govornom unosu i privatnosti"
             onPress={privacy} style={s.privacy}>
             <Glyph name="info" size={16} tone="muted" /><T variant="meta" tone="muted">O govornom unosu i privatnosti</T>
           </Press> : null}
@@ -497,7 +500,7 @@ export function AiConversationShell(p: AiConversationShellProps) {
             collapsable={false} testID={replyKey === message.id ? 'ai-latest-reply' : undefined} onLayout={replyKey === message.id ? () => followAfterLayout() : undefined}>
           {message.id === live.committedId
             // The reply that was being written keeps its row and continues to its end; it gets no second entrance.
-            ? <LiveReply owner={live.owner} text={message.body} committed reduced={reduced} typing={false} onRevealing={revealing}
+            ? <LiveReply owner={live.owner} text={message.body} committed reduced={reduced} typing={false} onRevealing={setRevealing}
                 showSpeaker={index === 0 || !p.messages[index - 1].fromAi} accessibilityLabel={`USKOČI: ${message.body}`}
                 textStyle={!p.questionFocus || p.closed ? s.answer : index === p.messages.length - 1 && !p.sentMessage ? s.question : s.earlier} />
             : <Turn {...message}
@@ -518,10 +521,10 @@ export function AiConversationShell(p: AiConversationShellProps) {
           ...(!live.committedId && (streamText || typingShown) ? [<View key={LIVE_ROW} collapsable={false}>
             {streamText
               ? <LiveReply testID="ai-stream-preview" owner={live.owner} text={streamText} committed={false} reduced={reduced} typing={false}
-                  onRevealing={revealing} showSpeaker={!!shownSentMessage || !last?.fromAi} accessibilityLabel={`USKOČI: ${streamText}`}
+                  onRevealing={setRevealing} showSpeaker={!!shownSentMessage || !last?.fromAi} accessibilityLabel={`USKOČI: ${streamText}`}
                   textStyle={p.questionFocus ? s.question : s.answer} />
               : <LiveReply testID="ai-typing" owner={live.owner} text="" committed={false} reduced={reduced} typing
-                  onRevealing={revealing} showSpeaker={!!shownSentMessage || !last?.fromAi} accessibilityLabel="USKOČI piše odgovor"
+                  onRevealing={setRevealing} showSpeaker={!!shownSentMessage || !last?.fromAi} accessibilityLabel="USKOČI piše odgovor"
                   textStyle={p.questionFocus ? s.question : s.answer} />}
           </View>] : [])]}
         {p.busy && !streamText && p.busyLabel ? <View testID="ai-command-progress"
@@ -540,7 +543,7 @@ export function AiConversationShell(p: AiConversationShellProps) {
           shrinking the thread preserves its reading anchor through onLayout instead of covering its content. */}
       {readingEarlier && hasActivity ? <View testID="ai-latest-region" style={s.latestRegion}>
         <Press testID="ai-latest" accessibilityRole="button"
-        accessibilityLabel="Najnovija poruka" onPress={() => latest(!reduced)} haptic="select" style={s.latest}>
+        accessibilityLabel="Najnovija poruka" onPress={() => latest(!reduced)} style={s.latest}>
         <Glyph name="caret-down" /><T variant="note" style={s.latestText}>Najnovija poruka</T>
       </Press></View> : null}
       </View>
@@ -585,7 +588,7 @@ export function AiConversationShell(p: AiConversationShellProps) {
           style={[s.pill, voiceMode && s.voicePill, !voiceMode && stackedComposer && s.pillExpanded, inputFocused && s.pillFocused]}>
           {p.attach ? <View style={[s.attachmentSlot, !voiceMode && stackedComposer && s.attachmentBelow]}>
             <Press accessibilityRole="button" accessibilityLabel={p.attach.label} accessibilityHint={p.attach.hint}
-              accessibilityState={{ disabled: !!p.attach.disabled }} disabled={p.attach.disabled} haptic={p.attach.disabled ? 'none' : 'select'}
+              accessibilityState={{ disabled: !!p.attach.disabled }} disabled={p.attach.disabled}
               hitSlop={0} onPress={p.attach.onPress} style={s.target}>
               <View style={s.toolCircle}><Glyph name="plus" size={24} tone={p.attach.disabled ? 'muted' : 'ink'} /></View>
             </Press>
@@ -609,20 +612,20 @@ export function AiConversationShell(p: AiConversationShellProps) {
               <VoiceComposer {...p.voice} size={64} tapToTalk={tapToTalk} reviewFirst={reviewFirst} onTooShort={() => setHoldHint(true)} />
             ) : <Press testID="ai-input-mode" accessibilityRole="button" accessibilityLabel="Pređite na govor"
                 accessibilityHint={modeBlocked ? modeReason : 'Izaberite govor; snimanje počinje tek na mikrofonu.'}
-                accessibilityState={{ disabled: modeBlocked || p.pending }} disabled={modeBlocked || p.pending} haptic="select"
+                accessibilityState={{ disabled: modeBlocked || p.pending }} disabled={modeBlocked || p.pending}
                 onPress={() => { if (!p.pending) chooseInput('voice'); }} style={s.target}>
                 <Glyph name="mic" size={24} tone={p.pending ? 'muted' : 'green'} />
               </Press> : null}
             {sendShown ? <Press testID="ai-send" accessibilityRole="button" accessibilityLabel={p.pending ? 'Pošaljite ponovo' : 'Pošaljite poruku'}
               accessibilityHint={sendReason ?? undefined} accessibilityState={{ disabled: !p.canSend }} disabled={!p.canSend}
-              onPress={() => { if (!p.canSend) return; latest(false); p.onSend(); }} haptic={p.canSend ? 'light' : 'none'} hitSlop={0} style={s.target}>
+              onPress={() => { if (!p.canSend) return; latest(false); p.onSend(); }} hitSlop={0} style={s.target}>
               <View style={[s.round, s.send, !p.canSend && s.roundOff]}>
                 <Glyph name="send" size={24} on tone={p.canSend ? 'onGreen' : 'muted'} /></View>
             </Press> : null}
           </View>
           {voiceMode ? <Press testID="ai-input-mode" accessibilityRole="button" accessibilityLabel="Pređite na tastaturu"
             accessibilityHint={modeBlocked ? modeReason : hasText ? 'Neposlata poruka je sačuvana.' : 'Napišite poruku umesto govora.'}
-            accessibilityState={{ disabled: modeBlocked }} disabled={modeBlocked} haptic="select" style={s.target}
+            accessibilityState={{ disabled: modeBlocked }} disabled={modeBlocked} style={s.target}
             onPress={() => chooseInput('keyboard', true)}>
             <Glyph name="keyboard" size={26} tone={modeBlocked ? 'muted' : 'ink'} />
           </Press> : null}
@@ -652,7 +655,8 @@ function Mark() {
 
 /** One of three dots that rise and fall while an answer is being written. */
 function TypingDot({ index, reduced }: { index: number; reduced: boolean }) {
-  const life = useRef(new NativeAnimated.Value(0)).current;
+  // One driver for the life of the dot (a ref initializer allocated a new, unused Value on every render).
+  const [life] = useState(() => new NativeAnimated.Value(0));
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => setForeground(state === 'active'));
@@ -685,11 +689,11 @@ const TEXT_FADE = FadeIn.duration(sys.motion.enter).easing(ReanimatedEasing.bezi
  */
 const LiveReply = memo(function LiveReply({ owner, text, committed, reduced, typing, showSpeaker, textStyle, testID, accessibilityLabel, onRevealing }: {
   owner: object; text: string; committed: boolean; reduced: boolean; typing: boolean; showSpeaker: boolean;
-  textStyle: TextStyle; testID?: string; accessibilityLabel: string; onRevealing: { current: boolean };
+  textStyle: TextStyle; testID?: string; accessibilityLabel: string; onRevealing: (revealing: boolean) => void;
 }) {
   const shown = usePacedReveal(owner, text, { reduced, committed });
-  useLayoutEffect(() => { onRevealing.current = !!text && shown !== text; });
-  useEffect(() => () => { onRevealing.current = false; }, [onRevealing]);
+  useLayoutEffect(() => { onRevealing(!!text && shown !== text); });
+  useEffect(() => () => onRevealing(false), [onRevealing]);
   return <View testID={testID} accessibilityLabel={accessibilityLabel}
     accessibilityLiveRegion={typing && !shown ? 'polite' : 'none'} style={s.assistant}>
     {showSpeaker ? <Mark /> : null}

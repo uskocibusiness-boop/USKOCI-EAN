@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useInsertionEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { ActivityIndicator, Platform, RefreshControl, ScrollView, StyleSheet, TextInput, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { Image } from 'expo-image';
 import type { PorukaProjekcija } from '../contracts/projections';
+import { observeOutbox, type ObservedOutbox } from './agreementObservedOutbox';
 import { sameMessagePhotos, sameMessageVoice, type createAgreementOutbox, type OutboxError } from '../data/agreementOutbox';
 import { voiceMessagesBuilt } from '../data/voiceMessagesGate';
 import { useAgreementVoice, type AgreementVoiceScope, type AgreementVoiceController } from '../hooks/useAgreementVoice';
@@ -12,7 +13,6 @@ import { AgreementPhotoComposer, AgreementPhotoSheet } from './media/AgreementPh
 import { PHOTO_WORDS, removalRequest } from './media/photoWords';
 import { Glyph } from './system/Glyph';
 import { useConfirmSheet } from './system/ConfirmSheet';
-import { tick } from './system/haptics';
 import { AuthorizedPhoto } from './media/AuthorizedPhoto';
 import { PhotoViewer, type PhotoReadContext, type PagePhoto } from './media/PhotoViewer';
 import { Press } from './Press';
@@ -28,6 +28,7 @@ import { PhotoBubble, TextBubble, VoiceBubble } from './messages/MessageBubbles'
 import { MessageMark } from './messages/MessageMark';
 import { ROBOT_ASSETS } from './v3/UskociVisuals';
 import { MARK_WORDS, buildThread, entryMark, messageSpoken, readMark, type ThreadMessage } from './messages/threadModel';
+import { useSyncRef } from '../hooks/useSyncRef';
 
 // The day/clock words and the spoken summary live with the thread model; they stay importable from here.
 export { messageMoment, messageSpoken } from './messages/threadModel';
@@ -35,7 +36,7 @@ export { messageMoment, messageSpoken } from './messages/threadModel';
 type Outbox = ReturnType<typeof createAgreementOutbox>;
 type MessageGallery = { outbox: Outbox; context: PhotoReadContext; photos: readonly PagePhoto[]; index: number; localId?: string };
 function FocusedMessageGallery(props: React.ComponentProps<typeof PhotoViewer>) {
-  const close = useRef(props.onClose); close.current = props.onClose;
+  const close = useRef(props.onClose); useSyncRef(close, props.onClose);
   useFocusEffect(useCallback(() => () => close.current(), []));
   return <PhotoViewer {...props} />;
 }
@@ -94,26 +95,6 @@ const errors: Record<OutboxError, string> = {
   NOT_READY: 'Sačekajte da se učitaju sačuvane poruke.',
 };
 
-/**
- * A send that FAILED ticks once (haptic rule R5: a tick is an outcome, never a touch; `system/haptics`, kind `error`). Failed is the
- * entry's own state, the one that says "Nije poslato": a send whose outcome is merely unknown ("Ne znamo da li je stigla") is a wait
- * that requires an authoritative read or a separate explicit resend, not a failure, and ticks nothing. What had already failed when the thread opened is not news and is not
- * ticked; the same failed attempt is ticked once, and a new attempt that fails is a new failure. A tick is not movement, so this
- * does not touch the conversation's rule of no motion.
- */
-function useFailedSendTick(entries: readonly { command: { clientMessageId: string }; state: string; attempt: number }[], hydrated: boolean) {
-  const failed = entries.filter(entry => entry.state === 'failed').map(entry => `${entry.command.clientMessageId}:${entry.attempt}`).join('|');
-  const known = useRef<Set<string> | null>(null);
-  useEffect(() => {
-    if (!hydrated) return;
-    const now = failed ? failed.split('|') : [];
-    if (known.current === null) { known.current = new Set(now); return; }
-    let news = false;
-    for (const key of now) if (!known.current.has(key)) { known.current.add(key); news = true; }
-    if (news) tick('error');
-  }, [failed, hydrated]);
-}
-
 /** A command in the conversation (send, the "+", retry) is at least 48 high; the touch token is the 44 of a row. */
 const COMMAND = 48;
 /** The "+" inside the pill: the 44 touch token, a round well. */
@@ -124,7 +105,7 @@ export const CLOSED_SENTENCE = 'Dogovor je zatvoren. Poruke možete samo da čit
 /** Quiet text action used inside the conversation (retry, refresh). The spoken label may be longer than the visible text. */
 function ChatAction({ label, text = label, onPress, tone = 'green', center = false, end = false, refresh = false, busy = false, quiet = false }: { label: string; text?: string; onPress: () => void;
   tone?: 'green' | 'ink' | 'onMine'; center?: boolean; end?: boolean; refresh?: boolean; busy?: boolean; quiet?: boolean }) {
-  return <Press accessibilityRole="button" accessibilityLabel={label} haptic="select" onPress={onPress}
+  return <Press accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
     disabled={busy} accessibilityState={{ busy, disabled: busy }}
     style={[s.chatAction, refresh && s.refreshAction, quiet && s.refreshQuiet, center && s.center, end && s.end]}>
     {refresh ? busy ? <ActivityIndicator size="small" color={sys.color.ink} /> : <Glyph name="refresh" size={16} tone={quiet ? 'muted' : 'ink'} /> : null}
@@ -177,6 +158,20 @@ function TerminalPhotoRecovery({ photos, capturing }: { photos: AgreementPhotosC
  * 2.000-character limit. An unknown outcome is checked with an authoritative message read, never an automatic retry. Explicit resend retains the same client message id. A closed Dogovor
  * draws no field, only one grey sentence under the thread. The composer stays above the keyboard.
  */
+/** The screen's reading position lives in a ref the screen passes down; written through here, never as a prop (WI-40). */
+function keepReadingPosition(target: { current: AgreementReadingPosition }, value: AgreementReadingPosition) { target.current = value; }
+
+/** Whether a gallery still shows what its message holds now (the read, the outbox and the photos it was opened from). */
+function galleryStillShows(value: MessageGallery, now: { loading: boolean; error: unknown; outbox: Outbox;
+  photos?: { agreementId?: string } | null; state: { entries: readonly { command: { clientMessageId: string; photos?: { assetIds: readonly string[] } }; messageId?: string | null }[] };
+  messages: readonly PorukaProjekcija[] }) {
+  if (now.loading || now.error || now.outbox !== value.outbox || now.photos?.agreementId !== value.context.agreementId) return false;
+  const entry = value.localId ? now.state.entries.find(item => item.command.clientMessageId === value.localId) : null;
+  const ids = value.localId ? entry?.messageId === value.context.messageId ? entry?.command.photos?.assetIds : undefined
+    : now.messages.find(item => item.id === value.context.messageId)?.fotografije?.map(item => item.assetId);
+  return !!ids && ids.length === value.photos.length && ids.every((id, index) => id === value.photos[index].assetId);
+}
+
 export function AgreementChat(props: Props) {
   return voiceMessagesBuilt() && Platform.OS === 'android' && props.voiceScope
     ? <VoiceEnabledAgreementChat {...props} voiceScope={props.voiceScope} /> : <AgreementChatContent {...props} />;
@@ -204,10 +199,12 @@ function AgreementChatContent({ messages, loading, error, writable, terminal, re
   const [focused, setFocused] = useState(false);
   const list = useRef<ScrollView>(null);
   // Native layout/keyboard scroll events describe geometry, not a decision to stop following.
-  const following = useRef(readingPosition?.current.following ?? true);
+  // Read once, when the chat mounts (lazy state, WI-40); the refs below then follow the person's scrolling.
+  const [initiallyFollowing] = useState(() => readingPosition?.current.following ?? true);
+  const following = useRef(initiallyFollowing);
   const userScrolling = useRef(false);
   const readingOffset = useRef(readingPosition?.current.offset ?? 0);
-  const restoring = useRef(!following.current);
+  const restoring = useRef(!initiallyFollowing);
   const rowPositions = useRef(new Map<string, number>());
   const bubblePositions = useRef(new Map<string, { y: number; height: number }>());
   const visibilityFrame = useRef<number | null>(null);
@@ -218,19 +215,21 @@ function AgreementChatContent({ messages, loading, error, writable, terminal, re
   const previousLayout = useRef(layoutIdentity);
   // Insertion, eviction, a changed bubble/day/photo or font size retires old native
   // measurements. In particular an unchanged first ID does not prove the rest stayed put.
-  if (previousLayout.current !== layoutIdentity) {
+  // Ran in render; an insertion effect keeps it before every child effect and native layout event of the commit (WI-40).
+  useInsertionEffect(() => {
+    if (previousLayout.current === layoutIdentity) return;
     previousLayout.current = layoutIdentity;
     if (!following.current) restoring.current = true;
     rowPositions.current.clear();
     bubblePositions.current.clear();
     scrollObserved.current = false;
-  }
+  });
   const restoreFrame = useRef<number | null>(null);
   const mounted = useRef(true);
   const geometry = useRef({ offset: 0, viewport: 0, content: 0 });
   const contextHeight = useRef(0);
   const followFrame = useRef<number | null>(null);
-  const [showLatest, setShowLatest] = useState(!following.current);
+  const [showLatest, setShowLatest] = useState(!initiallyFollowing);
   const remember = () => {
     if (!mounted.current || !readingPosition) return;
     const offset = readingOffset.current;
@@ -242,7 +241,7 @@ function AgreementChatContent({ messages, loading, error, writable, terminal, re
         closest = y; anchor = { messageId: message.id, within: offset - y };
       }
     }
-    readingPosition.current = { following: following.current, offset, ...(anchor ? { anchor } : {}) };
+    keepReadingPosition(readingPosition, { following: following.current, offset, ...(anchor ? { anchor } : {}) });
   };
   const cancelRestoreFrame = () => {
     if (restoreFrame.current !== null) cancelAnimationFrame(restoreFrame.current);
@@ -340,21 +339,15 @@ function AgreementChatContent({ messages, loading, error, writable, terminal, re
     reportDisplayed();
   };
   const source = useRef({ messages, support, loading, error, photos, terminal, writable, outbox, state, refresh, onDisplayedMessageIds });
-  source.current = { messages, support, loading, error, photos, terminal, writable, outbox, state, refresh, onDisplayedMessageIds };
-  const galleryCurrent = (value: MessageGallery) => {
-    const now = source.current;
-    if (!mounted.current || now.loading || now.error || now.outbox !== value.outbox || now.photos?.agreementId !== value.context.agreementId) return false;
-    const entry = value.localId ? now.state.entries.find(item => item.command.clientMessageId === value.localId) : null;
-    const ids = value.localId ? entry?.messageId === value.context.messageId ? entry?.command.photos?.assetIds : undefined
-      : now.messages.find(item => item.id === value.context.messageId)?.fotografije?.map(item => item.assetId);
-    return !!ids && ids.length === value.photos.length && ids.every((id, index) => id === value.photos[index].assetId);
-  };
+  useSyncRef(source, { messages, support, loading, error, photos, terminal, writable, outbox, state, refresh, onDisplayedMessageIds });
+  const galleryCurrent = (value: MessageGallery) => mounted.current && galleryStillShows(value, source.current);
   const openGallery = (value: MessageGallery) => {
     if (!galleryCurrent(value)) return;
     covered.current = true; setGallery(value);
   };
   const closeGallery = () => { covered.current = false; setGallery(null); reportDisplayed(); };
-  const visibleGallery = gallery && galleryCurrent(gallery) ? gallery : null;
+  // This render's props are what `source` will hold; the render asks them directly (WI-40: no ref read in render).
+  const visibleGallery = gallery && galleryStillShows(gallery, { loading, error, outbox, photos, state, messages }) ? gallery : null;
   useEffect(() => { if (gallery && !visibleGallery) closeGallery(); }, [gallery, visibleGallery]);
   const loadHistory = (direction: 'older' | 'newer') => {
     if (!mounted.current || source.current.messages !== messages || loadingOlder || loadingNewer || loading || error) return;
@@ -371,7 +364,6 @@ function AgreementChatContent({ messages, loading, error, writable, terminal, re
     && !source.current.loading && !source.current.error && support.canAct();
   const ready = state.phase === 'ready';
   const entries = voice ? [...state.entries, ...voice.outboxState.entries] : state.entries;
-  useFailedSendTick(entries, ready && (!voice || voice.outboxState.phase === 'ready'));
   const voiceBusy = !!voice && voice.recording.phase !== 'idle';
   const hideEmptyTextForVoiceReview = voice?.recording.phase === 'review' && state.draft.length === 0;
   const length = Array.from(state.draft.trim()).length;
@@ -427,29 +419,17 @@ function AgreementChatContent({ messages, loading, error, writable, terminal, re
       && sameMessageVoice(entry.command.voice, message.glas ? { agreementVersion: message.dogovorVerzija!, assetId: message.glas.assetId } : undefined)
       && (!entry.messageId || message.id === entry.messageId));
   const receiptKey = (entry: typeof state.entries[number]) => JSON.stringify(entry.command);
-  const observedOutbox = useRef({ owner: outbox, hydrated: false, historical: new Set<string>(), canonical: new Set<string>() });
-  if (observedOutbox.current.owner !== outbox) observedOutbox.current = {
-    owner: outbox, hydrated: false, historical: new Set(), canonical: new Set(),
-  };
-  const observed = observedOutbox.current;
-  if (ready && !observed.hydrated) {
-    observed.hydrated = true;
-    for (const entry of state.entries) if (entry.state === 'confirmed') observed.historical.add(receiptKey(entry));
-  }
-  const observedVoice = useRef({ owner: voice?.outbox, hydrated: false });
-  if (observedVoice.current.owner !== voice?.outbox) observedVoice.current = { owner: voice?.outbox, hydrated: false };
-  if (voice?.outboxState.phase === 'ready' && !observedVoice.current.hydrated) {
-    observedVoice.current.hydrated = true;
-    for (const entry of voice.outboxState.entries) if (entry.state === 'confirmed') observed.historical.add(receiptKey(entry));
-  }
-  // Confirmed receipts have no chronological timestamp. Hydrated receipts and already
-  // observed canonical rows must never reappear at the end of an older server window.
-  // Newly confirmed sends still show until their first exact canonical read, even if
-  // React batches away the intermediate sending render. Keep bookkeeping outbox-bounded.
-  const currentKeys = new Set(entries.map(receiptKey));
-  for (const key of observed.historical) if (!currentKeys.has(key)) observed.historical.delete(key);
-  for (const key of observed.canonical) if (!currentKeys.has(key)) observed.canonical.delete(key);
-  for (const entry of entries) if (matchesCanonical(entry)) observed.canonical.add(receiptKey(entry));
+  // Which confirmed receipts were already there (hydration) or already read back: previous-render state advanced during
+  // render only when it changes, by the pure `observeOutbox` (WI-40; it was a ref mutated in render).
+  const [observedState, setObservedState] = useState<ObservedOutbox>(() => ({ owner: outbox, hydrated: false,
+    voiceOwner: voice?.outbox, voiceHydrated: false, historical: new Set(), canonical: new Set() }));
+  const observed = observeOutbox(observedState, {
+    owner: outbox, ready, confirmed: state.entries.filter(entry => entry.state === 'confirmed').map(receiptKey),
+    voiceOwner: voice?.outbox, voiceReady: voice?.outboxState.phase === 'ready',
+    voiceConfirmed: voice ? voice.outboxState.entries.filter(entry => entry.state === 'confirmed').map(receiptKey) : [],
+    current: new Set(entries.map(receiptKey)), canonical: entries.filter(matchesCanonical).map(receiptKey),
+  });
+  if (observed !== observedState) setObservedState(observed);
   const local = entries.filter(entry => !matchesCanonical(entry)
     && !(entry.state === 'confirmed' && (observed.historical.has(receiptKey(entry)) || observed.canonical.has(receiptKey(entry)))));
   const denied = entries.some(entry => entry.error === 'READ_ONLY' || entry.error === 'NOT_AVAILABLE');
@@ -509,7 +489,7 @@ function AgreementChatContent({ messages, loading, error, writable, terminal, re
             geometry.current.offset = readingOffset.current;
             // Native row layouts follow this context measurement; retain the same anchor
             // while updating only its fallback offset.
-            if (readingPosition) readingPosition.current = { ...readingPosition.current, offset: readingOffset.current };
+            if (readingPosition) keepReadingPosition(readingPosition, { ...readingPosition.current, offset: readingOffset.current });
             list.current?.scrollTo({ y: readingOffset.current, animated: false });
           }
         }}>{context}
@@ -568,7 +548,7 @@ function AgreementChatContent({ messages, loading, error, writable, terminal, re
             onLongPress: support ? selectForSupport : undefined,
             accessibilityActions: support ? [{ name: 'activate', label: 'Izaberite ovu poruku za podršku' }] : undefined,
             onAccessibilityAction: support ? selectForSupport : undefined,
-            haptic: support ? 'select' as const : 'none' as const, scaleTo: 1 as const };
+            scaleTo: 1 as const };
           const hasPhotos = !!photos && !!message.fotografije?.length;
           const common = { mine: message.moja, first: entry.first, last: entry.last, afterSeparator: entry.separator !== null, summary,
             mark: kind ? <MessageMark kind={kind} /> : null };
@@ -586,7 +566,7 @@ function AgreementChatContent({ messages, loading, error, writable, terminal, re
                 and the play button are separate reachable actions, never buttons hidden inside an accessible message
                 button; a photo is also held (long press) to offer the message to support, without being a stop itself. */}
             {hasPhotos ? <PhotoBubble {...common} caption={message.telo || null}
-              photos={message.fotografije?.map((photo, photoIndex) => <Press key={photo.assetId} accessible={false} scaleTo={1} haptic="select"
+              photos={message.fotografije?.map((photo, photoIndex) => <Press key={photo.assetId} accessible={false} scaleTo={1}
                 onLongPress={summary.onLongPress}><AuthorizedPhoto assetId={photo.assetId} agreementId={photos!.agreementId} messageId={message.id}
                 label={`Fotografija poruke ${photoIndex + 1}`} style={s.photo}
                 open={{ label: `Otvorite fotografiju poruke ${photoIndex + 1}`, hint: 'Pregled preko celog ekrana.',
@@ -669,8 +649,7 @@ function AgreementChatContent({ messages, loading, error, writable, terminal, re
       </View> : null}
       </ScrollView>
       {showLatest || hasNewer ? <View style={s.latestRow}>
-        <Press accessibilityRole="button" accessibilityLabel="Najnovije poruke" onPress={chooseLatest}
-          haptic="select" hitSlop={0} style={s.latest}>
+        <Press accessibilityRole="button" accessibilityLabel="Najnovije poruke" onPress={chooseLatest} hitSlop={0} style={s.latest}>
           <Glyph name="caret-down" size={20} />
           <T variant="note" tone="ink">Najnovije poruke</T>
         </Press>
@@ -690,7 +669,7 @@ function AgreementChatContent({ messages, loading, error, writable, terminal, re
             <View style={[s.commandSlot, !inlineTools && showMic && s.hidden]}>
             <Press accessibilityRole="button" accessibilityLabel="Pošaljite poruku" disabled={!canSend}
               accessibilityElementsHidden={showMic} importantForAccessibility={showMic ? 'no-hide-descendants' : 'auto'}
-              accessibilityState={{ disabled: !canSend, busy: state.capturing }} onPress={send} haptic={canSend ? 'light' : 'none'} hitSlop={0} style={[s.sendArea, showMic && s.hidden]}>
+              accessibilityState={{ disabled: !canSend, busy: state.capturing }} onPress={send} hitSlop={0} style={[s.sendArea, showMic && s.hidden]}>
               <View style={[s.send, canSend && s.sendReady]}>
                 {state.capturing ? <ActivityIndicator color={sys.color.muted} />
                   : <Glyph name="send" size={20} tone={canSend ? 'onGreen' : 'muted'} on />}
@@ -701,7 +680,7 @@ function AgreementChatContent({ messages, loading, error, writable, terminal, re
         {photos || voice ? <View pointerEvents="box-none" style={[s.toolbar, inlineTools && s.toolbarInline]}>
           {photos ? <Press accessibilityRole="button" accessibilityLabel={PHOTO_WORDS.add} accessibilityHint="Galerija ili kamera."
             accessibilityState={{ disabled: voiceBusy }} disabled={voiceBusy}
-            onPress={() => { chooseLatest(); setSheetOpen(true); }} haptic={voiceBusy ? 'none' : 'select'} hitSlop={0}
+            onPress={() => { chooseLatest(); setSheetOpen(true); }} hitSlop={0}
             style={[s.tool, inlineTools && s.toolInline]}>
             <Glyph name="plus" size={24} tone={voiceBusy ? 'muted' : 'ink'} />
             {!inlineTools ? <T variant="meta" style={[s.toolLabel, voiceBusy && s.toolLabelDisabled]}>{PHOTO_WORDS.add}</T> : null}

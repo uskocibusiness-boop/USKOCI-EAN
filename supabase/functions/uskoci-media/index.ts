@@ -94,6 +94,7 @@ function photoTransfer(raw:unknown,accountId:string,agreementId:string,version:n
  if(r.state==='READY'&&(t.dispatchOutcome!=='STORED'||r.photo.byteSize!==t.byteSize))throw new Error('INVALID_PHOTO_TRANSFER');return t;
 }
 const VOICE_MAX=4194304;
+const VOICE_REASONS=['VOICE_SIZE_INVALID','VOICE_CONTAINER_INVALID','VOICE_FORMAT_UNSUPPORTED','VOICE_DURATION_INVALID'];
 function voiceReceipt(raw:unknown,accountId:string,agreementId:string,version?:number,key?:string):Row{
  const r=row(raw),p=row(r?.voice);if(!r||!exact(r,['accountId','agreementId','agreementVersion','clientRequestId','assetId','state','attachedMessageId','voice','authoritative'])
  ||r.accountId!==accountId||r.agreementId!==agreementId||!Number.isSafeInteger(r.agreementVersion)||r.agreementVersion<1||r.agreementVersion>2147483647
@@ -198,8 +199,12 @@ export async function handleMedia(req:Request):Promise<Response>{
     }
     if(t.receipt.state!=='PROCESSING'||t.path!==null)throw new Error('INVALID_VOICE_CLAIM');
     let info:{durationMs:number;byteSize:number};
-    try{info=inspectVoiceM4a(input);}catch(error){await call('FAIL');
-     throw new Safe(row(error)?.message==='VOICE_SIZE_INVALID'?'MEDIA_INPUT_INVALID':'MEDIA_FORMAT_UNSUPPORTED');}
+    try{info=inspectVoiceM4a(input);}catch(error){const parsed=row(error)?.message;
+     // F-276: one fixed-shape operator line with the finite parser phase; never bytes, ids or paths. Client code unchanged.
+     const reason=typeof parsed==='string'&&VOICE_REASONS.includes(parsed)?parsed:'VOICE_PARSER_EXCEPTION';
+     console.warn(JSON.stringify({event:'voice_admission_rejected',reason,byteSize:input.length}));
+     await call('FAIL');
+     throw new Safe(reason==='VOICE_SIZE_INVALID'?'MEDIA_INPUT_INVALID':'MEDIA_FORMAT_UNSUPPORTED');}
     if(info.byteSize!==input.length)throw new Error('INVALID_VOICE_INSPECTION');
     t=await call('STAGE',{attemptId:t.attemptId,sha256,byteSize:input.length,durationMs:info.durationMs});
     if(t.receipt.state==='CANCELLED')return json(200,t.receipt);

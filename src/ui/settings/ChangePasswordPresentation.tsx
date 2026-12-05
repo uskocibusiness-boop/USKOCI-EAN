@@ -24,7 +24,7 @@ export function ChangePasswordView({ email, values, onChange, phase, error, reas
     <View style={s.done}>
       <SuccessMark fresh size={64} />
       <T variant="title" accessibilityRole="header" accessibilityLiveRegion="polite">Lozinka je promenjena.</T>
-      <T variant="copy" tone="muted">Sledeći put se prijavljuješ novom lozinkom.</T>
+      <T variant="copy" tone="muted">Sledeći put se prijavljujete novom lozinkom.</T>
     </View>
   </SettingsScreen>;
   const saving = phase === 'saving';

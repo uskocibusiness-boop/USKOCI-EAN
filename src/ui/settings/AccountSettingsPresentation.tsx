@@ -52,7 +52,7 @@ function AccountRow({ label, detail, art, disabled, onPress }: {
   label: string; detail?: string; art: FactArtKind; disabled: boolean; onPress: () => void;
 }) {
   return <Press accessibilityRole="button" accessibilityLabel={label} accessibilityHint={detail}
-    accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} haptic="select"
+    accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
     scaleTo={sys.motion.scale.row} style={s.row}>
     <View style={s.iconWell}><FactArt kind={art} size={30} /></View>
     <View style={s.copy}>

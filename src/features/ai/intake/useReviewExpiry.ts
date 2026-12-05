@@ -37,6 +37,6 @@ export function useReviewExpiry(expiresAt: string | null): boolean {
     });
     check();
     return () => { alive = false; clear(); subscription.remove(); };
-  }, [expiresAt]));
+  }, [expiresAt, redraw]));
   return expiresAt !== null && reviewExpired(expiresAt);
 }

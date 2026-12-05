@@ -18,8 +18,8 @@ import { completeFirstPlan } from '../_shared/completeFirstPlan.ts';
 import { preparedAiInputEnabled, readPreparedInput, readPreparedInputByIdentity, preparedRecoveryStatus, prepareAiInput, dispatchPreparedInput } from '../_shared/preparedAiInput.ts';
 import { serviceExecutionInstruction } from '../_shared/serviceExecutionInstruction.mjs';
 import { createResearchDeadline } from '../_shared/researchDeadline.ts';
-import { readWorkerServiceModeContext, workerServiceModeSchema, workerServiceModeInstruction, workerFinishModeChanges, workerProviderCapacitySchema, workerProviderCapacityInstruction, readWorkerProviderCapacityContext, workerProviderCapacityPromptContext, bindWorkerProviderCapacityProposals, workerProviderCapacityFailureMessage } from '../_shared/workerServiceModeContext.mjs';
-import { guardWorkerAreaOutput } from '../_shared/workerAreaAdmission.mjs';
+import { readWorkerServiceModeContext, workerServiceModeSchema, workerServiceModeInstruction, workerFinishModeChanges, workerProviderCapacitySchema, workerProviderCapacityInstruction, readWorkerProviderCapacityContext, workerProviderCapacityPromptContext, bindWorkerProviderCapacityProposals, workerProviderCapacityFailureMessage, workerModeRejectedReply } from '../_shared/workerServiceModeContext.mjs';
+import { guardWorkerAreaOutput, workerAreaFailureReply } from '../_shared/workerAreaAdmission.mjs';
 import { workerAreaRequestSchema, parseWorkerAreaRequests, resolveWorkerAreas } from '../_shared/workerAreaResolver.mjs';
 import { indexFullCatalog, loadFullCatalogTree, buildWorkerFullTreeTaxonomyProposals, runInBackground, fetchUnconsumedClarificationHint, persistClarificationHint, persistConsumeClarificationHint } from '../_shared/backgroundTaxonomyArchitect.mjs';
 import { INTERVIEW_INTENT_HEADER, INTERVIEW_INTENT_CAPABILITY, withConversationIntentSchema,
@@ -559,11 +559,8 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
               // the previous bio together with the previous areas until both
               // can be saved coherently; independent services/calendar survive.
               const {bio:_unresolvedAreaBio,...areaIndependent}=independent;
-              const clarify=error instanceof Error && ['WORKER_AREA_INVALID','WORKER_AREA_UNRESOLVED'].includes(error.message);
               output={...output,safety:'CLARIFY',patch:areaIndependent,
-                assistantMessage:clarify
-                  ? 'Područje rada nije jednoznačno određeno. Navedite tačan grad u Srbiji ili „cela Srbija“. Prethodno područje i opis ostaju u nacrtu, uz ostale jasne izmene.'
-                  : 'Provera područja rada trenutno nije dostupna. Vaša poruka ostaje u razgovoru; prethodno područje i opis ostaju u nacrtu, uz ostale jasne izmene.'};
+                assistantMessage:workerAreaFailureReply(output.assistantMessage,error instanceof Error?error.message:'WORKER_AREA_UNAVAILABLE')};
             }
           }
         }
@@ -607,7 +604,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           const {bio: _unconfirmedModeBio, ...independent}=output.patch;
           output={...output,patch:independent,
             assistantMessage:invalidModeRequest
-              ? 'Promena načina rada ili predaje nije potvrđena. Ostali jasni podaci ostaju u nacrtu.'
+              ? workerModeRejectedReply(output.assistantMessage)
               : 'Prethodni način rada, predaja i opis profila su zadržani. Pregledajte nacrt pre čuvanja.'};
         }
         const taxonomyPlan = singlePassCapturePlan(builtTaxonomy, fullCatalog);

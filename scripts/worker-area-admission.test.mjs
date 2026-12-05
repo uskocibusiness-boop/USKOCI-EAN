@@ -1,11 +1,22 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { guardWorkerAreaOutput } from '../supabase/functions/_shared/workerAreaAdmission.mjs';
+import { guardWorkerAreaOutput, workerAreaFailureReply } from '../supabase/functions/_shared/workerAreaAdmission.mjs';
 import { WORKER_AREA_LIMIT } from '../supabase/functions/_shared/workerRegions.mjs';
 
 const area = city => ({ kind: 'CITY', countryCode: 'RS', query: city, radiusKm: null });
 // Distinct capitalized place names, more than the area limit.
 const many = Array.from({ length: WORKER_AREA_LIMIT + 1 }, (_, i) => `Mesto${String.fromCharCode(65 + (i % 26))}${String.fromCharCode(97 + Math.floor(i / 26))}`);
+
+describe('Worker area lookup keeps a useful Gemini clarification', () => {
+  it('keeps only the location question when an unverified save claim precedes it', () => {
+    assert.equal(workerAreaFailureReply('Zabeležio sam Novi Sad. Koji grad u Srbiji želite da dodate?', 'WORKER_AREA_UNRESOLVED'),
+      'Koji grad u Srbiji želite da dodate?');
+  });
+  it('does not reuse an unrelated question or a technical failure as a location answer', () => {
+    assert.match(workerAreaFailureReply('Zabeležio sam Novi Sad. Koju cenu nudite?', 'WORKER_AREA_UNRESOLVED'), /Područje rada nije jednoznačno/);
+    assert.match(workerAreaFailureReply('Koji grad u Srbiji želite da dodate?', 'WORKER_AREA_UNAVAILABLE'), /trenutno nije dostupna/);
+  });
+});
 
 describe('Worker area admission respects the area limit without silent loss', () => {
   it('six cities are a normal list now (owner decision 22.11.2026: no five-city limit)', () => {
@@ -50,6 +61,29 @@ describe('Worker area admission respects the area limit without silent loss', ()
     assert.equal(Object.hasOwn(invented.patch, 'areaRequests'), false);
     const said = guardWorkerAreaOutput(output(30), 'Novi Sad i 30 km oko njega', context);
     assert.equal(said.patch.areaRequests[0].radiusKm, 30);
+  });
+
+  it('an invented radius cannot survive in the biography while independent profile facts remain', () => {
+    const output = { safety: 'ALLOW', assistantMessage: 'Zabeležio sam područje rada.', patch: {
+      displayName: 'Milica', skills: ['Selidbe'], bio: 'Radim selidbe u krugu od 50 km.',
+      areaRequests: [{ kind: 'RADIUS', countryCode: 'RS', query: 'Novi Sad', radiusKm: 50 }],
+    } };
+    const result = guardWorkerAreaOutput(output, 'Radim selidbe u Novom Sadu', {
+      candidate: { skills: [], bio: '', workAreas: [] },
+    });
+    assert.equal(result.safety, 'CLARIFY');
+    assert.equal(Object.hasOwn(result.patch, 'areaRequests'), false);
+    assert.equal(Object.hasOwn(result.patch, 'bio'), false);
+    assert.equal(result.patch.displayName, 'Milica');
+    assert.deepEqual(result.patch.skills, ['Selidbe']);
+    const confirmed = guardWorkerAreaOutput(output, 'Radim selidbe u Novom Sadu, do 50 km', {
+      candidate: { skills: [], bio: '', workAreas: [] },
+    });
+    assert.equal(confirmed.patch.bio, output.patch.bio);
+    assert.equal(confirmed.patch.areaRequests[0].radiusKm, 50);
+    const owned = guardWorkerAreaOutput({ ...output, patch: { ...output.patch, bio: 'Prevoz i selidbe.' } },
+      'Radim selidbe u Novom Sadu', { candidate: { skills: [], bio: 'Prevoz i selidbe.', workAreas: [] } });
+    assert.equal(owned.patch.bio, 'Prevoz i selidbe.');
   });
 
   it('keeps an explicit valid multi-city proposal unchanged', () => {

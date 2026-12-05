@@ -136,7 +136,7 @@ export function AgreementTaskLink({ agreement: a, onOpenTask, disabled = false }
   </View>;
   return onOpenTask ? <Press accessibilityRole="button" accessibilityLabel={`Otvorite zadatak: ${title}`}
     accessibilityHint="Otvara detalje zadatka iz kog je nastao ovaj Dogovor."
-    accessibilityState={{ disabled }} disabled={disabled} haptic="select" onPress={onOpenTask} style={s.hero}>{content}</Press>
+    accessibilityState={{ disabled }} disabled={disabled} onPress={onOpenTask} style={s.hero}>{content}</Press>
     : <View style={s.hero}>{content}</View>;
 }
 

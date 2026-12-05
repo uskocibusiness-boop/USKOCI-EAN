@@ -1,4 +1,6 @@
-// Shared V5 controlled-provider test budget. No retries or refunds after uncertain I/O.
+// Shared V5 provider budget. The SQL `ai_test_*` names are historical wire
+// compatibility; this is the live global cost guard, not a disposable test cap.
+// No retries or refunds after uncertain I/O.
 import { supabaseServiceHeaders } from './supabaseKeys.mjs';
 export const AI_TEST_LIMITS = Object.freeze({
   // Per model call, including the complete catalog and owned conversation.

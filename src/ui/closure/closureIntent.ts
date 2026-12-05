@@ -11,10 +11,18 @@ function parse(raw:string|null,a:string):ClosureIntent|null{
  if(i.kind==='START'&&(!uuid(i.requestId)||Number(i.expectedRevision)===0||typeof i.policySha256!=='string'||!/^[a-f0-9]{64}$/.test(i.policySha256)))throw new Error('CLOSURE_LOCAL_STATE_INVALID');
  return i as ClosureIntent;
 }
+// WI-12 / F-345: an unreadable record (bad JSON, wrong shape or owner) has no exact key left to reconcile, while the
+// server keeps the authoritative closure state (one execution per account; PREPARE is revision-checked). Throwing on it
+// forever only locked this device out of starting or following the closure. Drop that record alone and continue from the
+// server's own review/status; a valid record is never dropped and still blocks a different intent.
+async function stored(a:string):Promise<ClosureIntent|null>{
+ const raw=await AsyncStorage.getItem(key(a));
+ try{return parse(raw,a);}catch{await AsyncStorage.removeItem(key(a));return null;}
+}
 /** Opaque coordinates only, no transcript, identity, policy prose or secret. A
  * persisted unknown intent survives logout/restart; only its own account reads it. */
 export const closureIntentJournal={
- load:(a:string)=>queue(a,async()=>{if(!uuid(a))throw new Error('CLOSURE_LOCAL_STATE_INVALID');return parse(await AsyncStorage.getItem(key(a)),a);}),
- save:(intent:ClosureIntent)=>queue(intent.accountId,async()=>{const existing=parse(await AsyncStorage.getItem(key(intent.accountId)),intent.accountId);if(existing&&JSON.stringify(existing)!==JSON.stringify(intent))throw new Error('CLOSURE_UNRESOLVED_INTENT');await AsyncStorage.setItem(key(intent.accountId),JSON.stringify(intent));}),
- clear:(a:string,clientRequestId:string,isCurrent:()=>boolean=()=>true)=>queue(a,async()=>{if(!isCurrent())return;const existing=parse(await AsyncStorage.getItem(key(a)),a);if(isCurrent()&&existing?.clientRequestId===clientRequestId)await AsyncStorage.removeItem(key(a));})
+ load:(a:string)=>queue(a,async()=>{if(!uuid(a))throw new Error('CLOSURE_LOCAL_STATE_INVALID');return stored(a);}),
+ save:(intent:ClosureIntent)=>queue(intent.accountId,async()=>{const existing=await stored(intent.accountId);if(existing&&JSON.stringify(existing)!==JSON.stringify(intent))throw new Error('CLOSURE_UNRESOLVED_INTENT');await AsyncStorage.setItem(key(intent.accountId),JSON.stringify(intent));}),
+ clear:(a:string,clientRequestId:string,isCurrent:()=>boolean=()=>true)=>queue(a,async()=>{if(!isCurrent())return;const existing=await stored(a);if(isCurrent()&&existing?.clientRequestId===clientRequestId)await AsyncStorage.removeItem(key(a));})
 };

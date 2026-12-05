@@ -7,8 +7,18 @@ export type PreparedPhoto = { bytes: ArrayBuffer; contentType: 'image/jpeg'; wid
 export type PhotoSource = 'LIBRARY' | 'CAMERA';
 const INPUT_LIMIT = 10 * 1024 * 1024;
 const OUTPUT_LIMIT = 5 * 1024 * 1024;
+/** F-076: the native manipulator decodes the whole picture before it resizes. A small file can still
+ * declare a huge canvas, so the picker's header dimensions are checked before any decode. 52 MP admits
+ * 50 MP phone sensors (8160×6120); larger canvases would need hundreds of MB of bitmap memory. */
+export const INPUT_PIXEL_LIMIT = 52_000_000;
+export const INPUT_EDGE_LIMIT = 16_384;
 export class PhotoSelectionError extends Error {
-  constructor(readonly code: 'PERMISSION' | 'SIZE' | 'PROCESSING') { super(code); }
+  constructor(readonly code: 'PERMISSION' | 'SIZE' | 'DIMENSIONS' | 'PROCESSING') { super(code); }
+}
+/** True only for a canvas the phone can decode before resizing (F-076). */
+export function photoDimensionsDecodable(width: number, height: number): boolean {
+  return Number.isInteger(width) && Number.isInteger(height) && width >= 1 && height >= 1
+    && width <= INPUT_EDGE_LIMIT && height <= INPUT_EDGE_LIMIT && width * height <= INPUT_PIXEL_LIMIT;
 }
 
 /** Only the selected picker cache copy and our generated output are disposable.
@@ -72,6 +82,7 @@ async function prepare(asset: PickedAsset | undefined, current: () => boolean, o
     const input = new File(selected);
     if (!input.exists || input.size <= 0) throw new PhotoSelectionError('PROCESSING');
     if (input.size > INPUT_LIMIT || (asset.fileSize ?? 0) > INPUT_LIMIT) throw new PhotoSelectionError('SIZE');
+    if (!photoDimensionsDecodable(asset.width, asset.height)) throw new PhotoSelectionError('DIMENSIONS');
     onProcessing();
     context = ImageManipulator.manipulate(selected);
     if (asset.width > 1600 || asset.height > 1600) {
@@ -152,16 +163,19 @@ export async function pickPreparedPhotos(source: PhotoSource, current: () => boo
 }
 
 /** Exact copy shown when the camera permission is denied; presentation matches it to offer settings recovery. */
-export const PHOTO_PERMISSION_MESSAGE = 'Dozvolite pristup kameri u podešavanjima ili izaberi fotografiju iz galerije.';
+export const PHOTO_PERMISSION_MESSAGE = 'Dozvolite pristup kameri u podešavanjima ili izaberite fotografiju iz galerije.';
 const isPhotoPermissionDenied = (error: unknown): boolean => error instanceof PhotoSelectionError && error.code === 'PERMISSION';
 export function photoSelectionMessage(error: unknown): string {
   return isPhotoPermissionDenied(error)
     ? PHOTO_PERMISSION_MESSAGE
     : error instanceof PhotoSelectionError && error.code === 'SIZE' ? 'Izaberite fotografiju do 10 MB.'
-      : 'Fotografija nije pripremljena. Pokušaj ponovo ili izaberi drugu.';
+      : error instanceof PhotoSelectionError && error.code === 'DIMENSIONS' ? 'Fotografija ima previše piksela za pripremu na telefonu. Izaberite manju fotografiju.'
+      : 'Fotografija nije pripremljena. Pokušajte ponovo ili izaberite drugu.';
 }
 /** Said after a multi-photo pick when some were left out and the rest went on. */
 export function photoSelectionSkipped(rejected: number, firstError: PhotoSelectionError | null): string {
   const what = rejected === 1 ? 'Jedna fotografija nije dodata' : rejected < 5 ? `${rejected} fotografije nisu dodate` : `${rejected} fotografija nije dodato`;
-  return firstError?.code === 'SIZE' ? `${what}. Dozvoljeno je do 10 MB po slici.` : `${what}. Pokušaj ponovo ili izaberi drugu.`;
+  return firstError?.code === 'SIZE' ? `${what}. Dozvoljeno je do 10 MB po slici.`
+    : firstError?.code === 'DIMENSIONS' ? `${what}. Fotografija ima previše piksela; izaberite manju.`
+    : `${what}. Pokušajte ponovo ili izaberite drugu.`;
 }

@@ -49,7 +49,6 @@ export function SocialAuthButtons({
           accessibilityRole="button"
           accessibilityLabel="Prijavite se putem Google naloga"
           disabled={disabled}
-          haptic="select"
           scaleTo={0.98}
           onPress={onGoogle}
           style={styles.button}>
@@ -60,7 +59,6 @@ export function SocialAuthButtons({
           accessibilityRole="button"
           accessibilityLabel="Prijavite se putem Apple naloga"
           disabled={disabled}
-          haptic="select"
           scaleTo={0.98}
           onPress={onApple}
           style={styles.button}>

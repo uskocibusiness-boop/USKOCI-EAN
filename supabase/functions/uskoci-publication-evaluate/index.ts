@@ -201,14 +201,19 @@ function topology(raw: unknown): Row | null {
 }
 function publicNeed(raw: unknown): Row | null {
   const value = row(raw);
-  const fields = ['title', 'description', 'category', 'scheduleKind', 'startsAt', 'endsAt', 'requiredSlots', 'priceMode', 'requesterPriceRsd', 'requiredSkills', 'requiredTools', 'requiredVehicles', 'requiredLicenses', 'minimumExperienceYears', 'verifiedIdentityRequired', 'criticalConditions', 'publicGeography', 'publicMediaRefs'];
-  if (!value || Object.keys(value).length !== fields.length || !only(value, fields)
+  const fields = ['title', 'description', 'category', 'scheduleKind', 'startsAt', 'endsAt', 'requiredSlots', 'priceMode', 'priceBasis', 'requesterPriceRsd', 'requiredSkills', 'requiredTools', 'requiredVehicles', 'requiredLicenses', 'minimumExperienceYears', 'verifiedIdentityRequired', 'criticalConditions', 'publicGeography', 'publicMediaRefs'];
+  // Accept the old projection while the additive SQL change is rolled out.
+  // Never infer a basis from an amount: 3,000 RSD total and per hour are different terms.
+  const hasPriceBasis = !!value && Object.hasOwn(value, 'priceBasis');
+  if (!value || Object.keys(value).length !== fields.length - (hasPriceBasis ? 0 : 1) || !only(value, fields)
     || !text(value.title, 1000) || !text(value.description, 16000) || !text(value.category, 240)
     || !['FIXED_WINDOW', 'FLEXIBLE', 'REMOTE_ANYTIME', 'TODAY_FLEXIBLE', 'TOMORROW_FLEXIBLE', 'WEEK_FLEXIBLE'].includes(String(value.scheduleKind))
     || (value.startsAt !== null && !time(value.startsAt)) || (value.endsAt !== null && !time(value.endsAt))
     || !positive(value.requiredSlots) || value.requiredSlots > 10000 || !['MY_PRICE', 'OFFERS'].includes(String(value.priceMode))
     || (value.requesterPriceRsd !== null && (!positive(value.requesterPriceRsd) || value.requesterPriceRsd > 2147483647))
     || (value.priceMode === 'MY_PRICE' ? value.requesterPriceRsd === null : value.requesterPriceRsd !== null)
+    || (hasPriceBasis && (value.priceBasis !== null && !['TOTAL', 'PER_PERSON', 'HOURLY'].includes(String(value.priceBasis))
+      || value.priceMode === 'OFFERS' && value.priceBasis !== null))
     || (value.minimumExperienceYears !== null && (typeof value.minimumExperienceYears !== 'number' || !Number.isInteger(value.minimumExperienceYears) || value.minimumExperienceYears < 0 || value.minimumExperienceYears > 100))
     || typeof value.verifiedIdentityRequired !== 'boolean' || !Array.isArray(value.publicMediaRefs) || value.publicMediaRefs.length > 6
     || new Set(value.publicMediaRefs).size !== value.publicMediaRefs.length || value.publicMediaRefs.some(ref=>typeof ref!=='string'
@@ -227,7 +232,7 @@ function publicNeed(raw: unknown): Row | null {
   if (route.mode === 'REMOTE' && (geo.approximateLat !== null || geo.approximateLng !== null || geo.approximateCity || geo.approximateArea)) return null;
   // Explicit projection. Even public coarse coordinates are unnecessary for
   // classification; private points, provider hints and binding hashes never pass.
-  return { ...Object.fromEntries(fields.filter(key => key !== 'publicGeography').map(key => [key, value[key]])),
+  return { ...Object.fromEntries(fields.filter(key => key !== 'publicGeography' && (hasPriceBasis || key !== 'priceBasis')).map(key => [key, value[key]])),
     publicGeography: { executionLocationMode: route.mode, approximateCity: geo.approximateCity, approximateArea: geo.approximateArea, topology: route } };
 }
 function context(raw: unknown, needId: string, revision: number): Context | null {

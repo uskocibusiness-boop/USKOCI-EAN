@@ -73,7 +73,7 @@ export const WORK_NAME_NOT_WRITTEN = 'Ime je sačuvano na nalogu, ali nije upisa
 export function ProfilePhotoBlock({ photo, ready, onOpen }: { photo: ReactNode; ready: boolean; onOpen: () => void }) {
   return <View style={s.photoBlock}>
     <Press accessibilityRole="button" accessibilityLabel="Promenite fotografiju" accessibilityHint="Otvara izbor fotografije profila."
-      accessibilityState={{ disabled: !ready }} disabled={!ready} haptic="select" scaleTo={sys.motion.scale.button} onPress={onOpen} style={s.photoPress}>
+      accessibilityState={{ disabled: !ready }} disabled={!ready} scaleTo={sys.motion.scale.button} onPress={onOpen} style={s.photoPress}>
       <View style={s.photoFrame}>
         {photo}
         {ready ? <View style={s.camera} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden><Glyph name="camera" size={16} /></View> : null}

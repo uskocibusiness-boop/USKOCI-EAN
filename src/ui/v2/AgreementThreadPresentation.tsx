@@ -73,7 +73,7 @@ export function AgreementThreadPresentation({ agreement, person, onOverview, onB
         {scale < 1.6 ? <T variant="meta" tone="muted" numberOfLines={1}>{title}</T> : null}
       </View>
       <Press accessibilityRole="button" accessibilityLabel={`Uslovi Dogovora: ${title}${waiting ? `. ${waiting}` : ''}`}
-        accessibilityHint="Otvara pregled prihvaćenih uslova i narednih koraka." onPress={onOverview} haptic="select" hitSlop={0} style={s.overview}>
+        accessibilityHint="Otvara pregled prihvaćenih uslova i narednih koraka." onPress={onOverview} hitSlop={0} style={s.overview}>
         {waiting ? <View style={s.dot} /> : null}
         <T variant="note" tone="green">Uslovi</T>
       </Press>
@@ -85,7 +85,7 @@ export function AgreementThreadPresentation({ agreement, person, onOverview, onB
             beside the person, with one explicit way back to its accepted terms (the Pregled tab says the same below). */}
         <Press accessibilityRole="button" accessibilityLabel={`Dogovor: ${title}${person ? `. ${person.ime}` : ''}`}
           accessibilityHint="Otvara pregled prihvaćenih uslova i narednih koraka."
-          onPress={onOverview} haptic="select" hitSlop={0} style={s.threadIdentity}>
+          onPress={onOverview} hitSlop={0} style={s.threadIdentity}>
           {/* The name in the type the bar of Pregled gives it (the chrome's title), and the task under it in the chrome's own second line, so the
               bar does not change its look when the tab does. */}
           <View style={s.identity}>

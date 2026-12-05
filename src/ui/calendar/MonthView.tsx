@@ -41,7 +41,7 @@ export function MonthView({ month, selected, today, now, byDay, shaded, onSelect
         const dots = entries ? dayDots(entries) : null;
         const chosen = day === selected;
         return <Press key={day} accessibilityRole="button" accessibilityLabel={daySpoken(day, entries ?? [], { today, now })}
-          accessibilityState={{ selected: chosen }} haptic="select" scaleTo={1} hitSlop={0} onPress={() => onSelect(day)} style={s.cell}>
+          accessibilityState={{ selected: chosen }} scaleTo={1} hitSlop={0} onPress={() => onSelect(day)} style={s.cell}>
           {shaded(day) ? <DayShade /> : null}
           <DayNumber day={day} selected={chosen} today={day === today} />
           <RoleDots dots={dots} />

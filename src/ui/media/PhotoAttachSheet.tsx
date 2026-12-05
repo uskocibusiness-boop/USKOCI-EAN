@@ -39,7 +39,7 @@ export function PhotoAttachSheet({ remaining, multiple = true, disabledReason, l
   const all: Row[] = [
     { key: 'LIBRARY', label: PHOTO_SOURCE_WORDS.LIBRARY, subtitle: multiple ? librarySubtitle(remaining) : librarySubtitle(1),
       glyph: 'image', disabled: blocked, run: () => onPick('LIBRARY') },
-    { key: 'CAMERA', label: PHOTO_SOURCE_WORDS.CAMERA, subtitle: 'Fotografiši sada', glyph: 'camera', disabled: blocked, run: () => onPick('CAMERA') },
+    { key: 'CAMERA', label: PHOTO_SOURCE_WORDS.CAMERA, subtitle: 'Fotografišite sada', glyph: 'camera', disabled: blocked, run: () => onPick('CAMERA') },
     ...extra.map(row => ({ key: row.key, label: row.label, subtitle: row.subtitle, glyph: row.glyph ?? 'image', disabled: !!row.disabled, run: row.onPress })),
   ];
   return <ProductSheet title={PHOTO_WORDS.add} reduced={reduced} onClose={closed} backdropHint="Zatvara bez izbora fotografije.">
@@ -47,7 +47,7 @@ export function PhotoAttachSheet({ remaining, multiple = true, disabledReason, l
       <View accessibilityRole="menu" style={s.list}>
         {all.map(row => <Press key={row.key} testID={`photo-source-${row.key}`} accessibilityRole="menuitem" accessibilityLabel={row.label}
           accessibilityHint={(row.disabled && row.key in PHOTO_SOURCE_WORDS ? disabledReason : row.subtitle) ?? undefined}
-          accessibilityState={{ disabled: row.disabled }} disabled={row.disabled} haptic={row.disabled ? 'none' : 'select'}
+          accessibilityState={{ disabled: row.disabled }} disabled={row.disabled}
           onPress={() => { if (row.disabled || chosen.current) return; chosen.current = row.run; dismiss(); }} style={s.row}>
           <View style={pictureWell}><Glyph name={row.glyph} size={24} tone={row.disabled ? 'muted' : 'ink'} /></View>
           <View style={s.copy}>

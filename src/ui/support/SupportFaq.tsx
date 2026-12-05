@@ -17,13 +17,13 @@ export const SUPPORT_FAQ: readonly { question: string; answer: string }[] = [
   { question: 'Kako da se čujemo sa drugom osobom?',
     answer: 'Posle izbora otvara se Dogovor i u njemu razgovarate. Tačnu adresu vide samo izabrani, u Dogovoru.' },
   { question: 'Šta ako se nešto promeni?',
-    answer: 'U Dogovoru izaberite „Izmeni uslove“ da predložite izmenu ili „Otkaži Dogovor“ da ga otkažete.' },
+    answer: 'U Dogovoru izaberite „Izmenite uslove“ da predložite izmenu ili „Otkažite Dogovor“ da ga otkažete.' },
   { question: 'Šta ako osoba ne dođe ili nešto krene loše?',
-    answer: 'U Dogovoru izaberite „Prijavi problem“. Druga strana vidi prijavu, a automatsko završavanje se zaustavlja. Možete i da napišete podršci.' },
+    answer: 'U Dogovoru izaberite „Prijavite problem“. Druga strana vidi prijavu, a automatsko završavanje se zaustavlja. Možete i da napišete podršci.' },
   { question: 'Kako se završava Dogovor i kako se ocenjuje?',
     answer: 'Kad je zadatak urađen, osoba koja uskače izabere „Zadatak je gotov“, a druga strana potvrdi završetak. Posle toga možete da ocenite saradnju.' },
   { question: 'Kako da prijavim ili blokiram osobu?',
-    answer: 'Otvorite profil osobe, zadatak ili Dogovor i izaberite „Prijavi ili blokiraj osobu“. Prijavu prima podrška, a druga osoba ne vidi kategoriju, razlog ni opis.' },
+    answer: 'Otvorite profil osobe, zadatak ili Dogovor i izaberite „Prijavite ili blokirajte osobu“. Prijavu prima podrška, a druga osoba ne vidi kategoriju, razlog ni opis.' },
 ];
 
 /** The questions, each folded to its words until opened (one row each, like the retention rules), under the one title. */

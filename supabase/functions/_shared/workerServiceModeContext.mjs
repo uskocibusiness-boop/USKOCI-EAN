@@ -1,5 +1,6 @@
 import { normalizedClassificationIdentity, reviewClassificationProposal } from './classificationEngine.mjs';
 import { decodeServiceHandoff } from './serviceHandoff.mjs';
+import { clarificationQuestion } from './conversationIntent.mjs';
 
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const uuid = value => typeof value === 'string' && /^[a-f\d]{8}(-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(value);
@@ -473,4 +474,14 @@ export function workerProviderCapacityFailureMessage(invalidServices) {
     : 'Nisam uspeo da potvrdim podatak o privatnom ili poslovnom pružanju usluge.')
     +' Ostale jasne izmene ostaju u nacrtu.';
 
+}
+
+const MODE_QUESTION = /(?:^|[^\p{L}])(?:način\p{L}*|daljin\p{L}*|online|onlajn|internet\p{L}*|uživo|licu mesta|dolaz\p{L}*|kod klijent\p{L}*|kod Vas|radionic\p{L}*|predaj\p{L}*|preda\p{L}*|preuzim\p{L}*|preuze\p{L}*|dostav\p{L}*|pošt\p{L}*|kurir\p{L}*)(?=$|[^\p{L}])/iu;
+
+/** WI-30: a rejected mode/handoff change cannot be confirmed, but Gemini's own question about the way of working stays.
+ * Any preceding (unconfirmed) claim is dropped; an unrelated question keeps the honest status. */
+export function workerModeRejectedReply(message) {
+  const question = typeof message === 'string' ? clarificationQuestion(message) : null;
+  return question && MODE_QUESTION.test(question) ? question
+    : 'Promena načina rada ili predaje nije potvrđena. Ostali jasni podaci ostaju u nacrtu.';
 }

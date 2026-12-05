@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import type { AuthAvailability } from '../contracts/authAvailability';
 import { authAvailabilityClientService } from '../data/authAvailabilityClientService';
+import { attempt, settle } from '../lib/settle';
 
 type AvailabilityState =
   | { status: 'loading'; data: null }
@@ -29,17 +30,15 @@ export function useAuthAvailability(enabled: boolean) {
     pending.current = controller;
     setState({ status: 'loading', data: null });
     const current = () => active.current && ownRevision === revision.current && !controller.signal.aborted;
-    try {
-      const data = await authAvailabilityClientService.read(controller.signal);
-      if (current()) {
-        currentData.current = data;
-        setState({ status: 'ready', data });
-      }
-    } catch {
-      if (current()) setState({ status: 'error', data: null });
-    } finally {
+    await settle(async () => {
+      const read = await attempt(() => authAvailabilityClientService.read(controller.signal));
+      if (!current()) return;
+      if (read.threw) { setState({ status: 'error', data: null }); return; }
+      currentData.current = read.value;
+      setState({ status: 'ready', data: read.value });
+    }, () => {
       if (pending.current === controller) pending.current = null;
-    }
+    });
   }, [cancel]);
   useEffect(() => {
     active.current = enabled;

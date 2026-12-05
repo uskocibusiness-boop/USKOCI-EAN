@@ -223,7 +223,7 @@ export function NeedPresentation(props: NeedPresentationProps) {
             <TaskDecisionTitle prominent onLayout={scrollTitle.onTitleLayout}>{readableTitle(need.naslov)}</TaskDecisionTitle>
           </View>
           {loading || error ? <Surface kind="note"><View accessibilityLiveRegion="polite" style={s.notice}>
-            <T variant="note" tone="muted">{loading ? 'Osvežavamo podatke…' : 'Vidiš starije podatke.'}</T>
+            <T variant="note" tone="muted">{loading ? 'Osvežavamo podatke…' : 'Vidite starije podatke.'}</T>
             {error && !loading ? <T variant="note" tone="danger" accessibilityRole="alert">{error}</T> : null}
             {error && !loading ? <V2Action label={OUTCOME_ACTION.refresh} accessibilityLabel="Osvežite zadatak" kind="quiet" compact onPress={props.onRefresh} style={s.noticeAction} /> : null}
           </View></Surface> : null}

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AppState, type FlatList, type NativeScrollEvent, type NativeSyntheticEvent, type ViewToken } from 'react-native';
 import type { GroupMessage } from '../../data/groupConversationService';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 type Input = {
   initialTargetId?: string; messages: GroupMessage[]; ready: boolean; covered: boolean; minimumViewTime?: number;
@@ -20,7 +21,7 @@ export function useGroupReading(input: Input) {
   const targetPositioned=useRef(false),headerHeight=useRef<number|null>(null);
   const [showLatest, setShowLatest] = useState(!!input.initialTargetId), [readingLost, setReadingLost] = useState(false);
   const [epoch, setEpoch] = useState(0);
-  const now = useRef(input); now.current = input;
+  const now = useRef(input); useSyncRef(now, input);
   const blocked = useRef(input.covered);
   const foreground = () => !['background', 'inactive'].includes(AppState.currentState);
   const cancelAck = () => { if (ackTimer.current !== null) clearTimeout(ackTimer.current); ackTimer.current = null; };

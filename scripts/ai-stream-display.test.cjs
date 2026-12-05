@@ -363,3 +363,43 @@ test('thread notes preserve anchor order during stream updates and move after hi
   await h.update({ conversationKey: 'account:a:conversation:2', messages: [messages[1]], streamingText: '', pending: false, sentMessage: null });
   assert.deepEqual(labels(), ['last', 'first', 'trailing', 'second', 'orphan']);
 }));
+
+test('WI-40 arrival ledger: history is still, a new row enters once, survives unrelated renders and retires on the next change', async () => {
+  const h = harness({ strict: true });
+  const { useConversationArrival } = h.load('src/ui/aiFirst/useConversationArrival.ts');
+  let input, seen;
+  function Probe() { const a = useConversationArrival(input); seen = id => a.shouldEnter(id); return null; }
+  const row = (id, fromAi, body) => ({ id, fromAi, body });
+  const history = [row('h1', false, 'Zdravo'), row('h2', true, 'Dobar dan')];
+  input = { conversationKey: 'k1', messages: history };
+  let tree; await act(async () => { tree = create(React.createElement(React.StrictMode, null, React.createElement(Probe))); });
+  const rerender = async () => act(async () => tree.update(React.createElement(React.StrictMode, null, React.createElement(Probe))));
+  assert.equal(seen('h2'), false, 'restored history never enters');
+  input = { conversationKey: 'k1', messages: [...history, row('a3', true, 'Novi odgovor')] };
+  await rerender();
+  assert.equal(seen('a3'), true, 'a reply arriving while watching enters');
+  assert.deepEqual(h.announcements, ['USKOČI: Novi odgovor'], 'announced once, StrictMode replay is silent');
+  await rerender();
+  assert.equal(seen('a3'), true, 'an unrelated render keeps the same entrance (no prop flip, no extra row render)');
+  input = { conversationKey: 'k1', messages: input.messages, sentMessage: 'Sledeće pitanje' };
+  await rerender();
+  assert.equal(seen('a3'), false, 'the next real change retires it: a later remount of that row does not replay');
+  input = { conversationKey: 'k2', messages: [row('a3', true, 'Novi odgovor')] };
+  await rerender();
+  assert.equal(seen('a3'), false, 'a replaced conversation is history even with the same ID');
+  assert.equal(h.announcements.length, 1);
+  await act(async () => tree.unmount());
+});
+
+test('WI-40 input control is captured while the microphone is busy and follows the text again when it is idle', () => scenario({}, async h => {
+  const voice = phase => ({ controller: { start() {}, stop() {}, cancel() {} }, state: { phase, session: 1 }, disabled: false, onKeepText: () => true });
+  const field = () => h.tree.root.findAll(node => node.type === 'TextInput' && node.props.accessibilityLabel === 'Poruka za asistenta').length;
+  const composer = () => h.tree.root.findAll(node => node.type === 'VoiceComposer').length;
+  await h.update({ voice: voice('IDLE'), value: '' });
+  assert.equal(composer(), 1); assert.equal(field(), 0, 'empty draft opens with the microphone');
+  await h.update({ voice: voice('RECORDING'), value: 'Diktirani tekst' });
+  assert.equal(composer(), 1, 'text arriving during capture does not swap the control under the finger');
+  assert.equal(field(), 0);
+  await h.update({ voice: voice('IDLE') });
+  assert.equal(field(), 1, 'idle with text: the field takes over');
+}));

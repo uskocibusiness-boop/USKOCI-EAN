@@ -42,10 +42,10 @@ function SystemAudioReadback() {
     let alive = true, sequence = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const read = () => {
-      const own = ++sequence;
+      sequence += 1; const own = sequence;
       if (timer !== undefined) clearTimeout(timer);
       setNative('CHECKING');
-      timer = setTimeout(() => { if (alive && sequence === own) { sequence++; setNative('UNKNOWN'); } }, 3000);
+      timer = setTimeout(() => { if (alive && sequence === own) { sequence += 1; setNative('UNKNOWN'); } }, 3000);
       void readNativeNotificationAudio().then(value => {
         if (alive && sequence === own) { clearTimeout(timer); setNative(value); }
       }, () => { if (alive && sequence === own) { clearTimeout(timer); setNative('UNKNOWN'); } });
@@ -53,9 +53,9 @@ function SystemAudioReadback() {
     if (AppState.currentState === 'active') read();
     const subscription = AppState.addEventListener('change', state => {
       if (state === 'active') read();
-      else { sequence++; if (timer !== undefined) clearTimeout(timer); }
+      else { sequence += 1; if (timer !== undefined) clearTimeout(timer); }
     });
-    return () => { alive = false; sequence++; if (timer !== undefined) clearTimeout(timer); subscription.remove(); };
+    return () => { alive = false; sequence += 1; if (timer !== undefined) clearTimeout(timer); subscription.remove(); };
   }, []));
   if (Platform.OS !== 'android') return null;
   const text = native === 'CHECKING' ? 'Proveravamo sistemska podešavanja…'

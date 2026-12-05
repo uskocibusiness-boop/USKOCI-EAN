@@ -29,7 +29,7 @@ function createHarness(extra = {}, timerModules = {}) {
     'src/ui/system/usePullRefresh.ts': { usePullRefresh:(fn,refreshing)=>({onRefresh:fn,refreshing}) },
     'src/ui/system/tokens.ts': { sys:{color:{},space:{},radius:{},motion:{scale:{row:1,button:1},easeOut:[0,0,1,1],press:100,spring:{}},type:{heading:{lineHeight:24}},touch:{min:48}},brandAction:{},profileLift:{} },
     'src/ui/system/layout.ts': { layout:{group:16,rowMin:48,gutter:20,touch:48},ruleWidth:1 },
-    'react-native-reanimated': { default:{View:'AnimatedView'}, Easing:{bezier:()=>()=>0}, ReduceMotion:{System:'system'}, useSharedValue:v=>({get:()=>v,set:()=>{}}), useAnimatedStyle:()=>({}), withTiming:v=>v, withSpring:v=>v },
+    'react-native-reanimated': { default:{View:'AnimatedView'}, Easing:{bezier:()=>()=>0}, ReduceMotion:{System:'system'}, useSharedValue:v=>{const shared={value:v,get:()=>shared.value,set:next=>{shared.value=typeof next==='function'?next(shared.value):next;}};return shared;}, useAnimatedStyle:()=>({}), withTiming:v=>v, withSpring:v=>v },
     'src/ui/system/usePressLift.ts': { usePressLift:()=>({style:{},give:()=>{},settle:()=>{}}) },
     ...Object.fromEntries(['Avatar','FactArt','ScreenHeader','ListRow','Screen','Section','Surface','Glyph','ChromeIconButton','Segmented'].map(n=>['src/ui/system/'+n+'.tsx',ui([n])])),
     'src/ui/Press.tsx':ui(['Press']), 'src/ui/Text.tsx':ui(['T']), 'src/ui/v2/V2Action.tsx':ui(['V2Action']),

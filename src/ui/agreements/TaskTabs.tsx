@@ -37,7 +37,7 @@ export function TaskTopBar({ onBack, backLabel = 'Nazad', right, ...tabs }: Para
   onBack: () => void; backLabel?: string; right?: ReactNode;
 }) {
   return <View style={s.bar}>
-    <Press accessibilityRole="button" accessibilityLabel={backLabel} onPress={onBack} haptic="select" style={s.back}>
+    <Press accessibilityRole="button" accessibilityLabel={backLabel} onPress={onBack} style={s.back}>
       <Glyph name="back" size={24} tone="ink" />
     </Press>
     <View style={s.tabs}><TaskTabs {...tabs} /></View>
@@ -49,7 +49,7 @@ function Tab({ label, short, art, selected, dot, onPress }: {
   label: string; short: string; art: FactArtKind; selected: boolean; dot?: boolean; onPress: () => void;
 }) {
   return <Press accessibilityRole="tab" accessibilityLabel={short !== label ? `${label}, ${short}` : label} accessibilityState={{ selected }}
-    onPress={onPress} haptic="select" style={[s.tab, selected && s.tabOn]}>
+    onPress={onPress} style={[s.tab, selected && s.tabOn]}>
     <View style={s.art}><FactArt kind={art} size={26} /></View>
     <T variant="meta" numberOfLines={1} maxFontSizeMultiplier={1.3} style={[s.label, selected && s.labelOn]}>{short}</T>
     {dot ? <View style={s.dot} /> : null}

@@ -8,6 +8,7 @@ import { T } from '../Text';
 import { Glyph } from '../system/Glyph';
 import { brandAction, sheetLift, sys } from '../system/tokens';
 import { useSystemReducedMotion } from '../../hooks/useSystemReducedMotion';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 export const SHEET_TOUCH = Math.max(48, sys.touch.min);
 /** How far a bottom menu travels as it rises into place. */
@@ -45,6 +46,9 @@ export type ProductSheetProps = {
   placement?: 'center' | 'bottom';
 };
 
+/** Calls a render prop as its own component, so the sheet's render never invokes a function that reads refs (WI-40). */
+function Slot({ render, dismiss }: { render: (dismiss: () => void) => ReactNode; dismiss: () => void }) { return <>{render(dismiss)}</>; }
+
 /** Centred application dialog. The API name remains compatible with existing callers.
  * Native Modal owns focus and Back; the map retains its separate Gorhom panels.
  * Header/footer participate in layout, so no estimated overlay can cover the content.
@@ -61,13 +65,13 @@ export function ProductSheet({ title, label, closeLabel = 'Zatvorite', backdropH
   const [asking, setAsking] = useState(false);
   const contentScroll = useRef<ScrollView>(null);
   const state = useRef({ dirty, dismissible, asking, onClose });
-  state.current = { dirty, dismissible, asking, onClose };
+  useSyncRef(state, { dirty, dismissible, asking, onClose });
   const scale = useSharedValue(reduced ? 1 : sys.motion.dialog.from);
   const rise = useSharedValue(reduced || !bottom ? 0 : RISE);
   const animated = useAnimatedStyle(() => bottom ? { transform: [{ translateY: rise.value }] } : { transform: [{ scale: scale.value }] });
   useEffect(() => {
-    if (bottom) rise.value = reduced ? 0 : withTiming(0, { duration: sys.motion.dialog.enter + 60, easing: Easing.bezier(...sys.motion.easeOut) });
-    else scale.value = reduced ? 1 : withTiming(1, { duration: sys.motion.dialog.enter, easing: Easing.bezier(...sys.motion.easeOut) });
+    if (bottom) rise.set(reduced ? 0 : withTiming(0, { duration: sys.motion.dialog.enter + 60, easing: Easing.bezier(...sys.motion.easeOut) }));
+    else scale.set(reduced ? 1 : withTiming(1, { duration: sys.motion.dialog.enter, easing: Easing.bezier(...sys.motion.easeOut) }));
     return () => { cancelAnimation(scale); cancelAnimation(rise); };
   }, [reduced, scale, rise, bottom]);
   useEffect(() => { if (!dirty) setAsking(false); }, [dirty]);
@@ -93,13 +97,13 @@ export function ProductSheet({ title, label, closeLabel = 'Zatvorite', backdropH
   const pinned = asking ? <View style={s.discard} accessibilityLiveRegion="polite">
     <T accessibilityRole="alert" variant="heading">Odbaciti izmene?</T>
     <T variant="copy" tone="muted">Unete izmene neće biti sačuvane.</T>
-    <Press accessibilityRole="button" accessibilityLabel="Odbaci izmene" testID="product-sheet-discard" haptic="medium"
+    <Press accessibilityRole="button" accessibilityLabel="Odbacite izmene" testID="product-sheet-discard"
       disabled={!dismissible} onPress={() => { if (state.current.dismissible) dismiss(); }} style={[s.command, s.danger]}>
-      <T variant="action" style={s.onFilled}>Odbaci izmene</T></Press>
-    <Press accessibilityRole="button" accessibilityLabel="Nastavite uređivanje" testID="product-sheet-keep" haptic="select"
+      <T variant="action" style={s.onFilled}>Odbacite izmene</T></Press>
+    <Press accessibilityRole="button" accessibilityLabel="Nastavite uređivanje" testID="product-sheet-keep"
       onPress={() => setAsking(false)} style={s.command}>
       <T variant="action" style={s.quiet}>Nastavite uređivanje</T></Press>
-  </View> : footer ? footer(dismiss) : null;
+  </View> : footer ? <Slot render={footer} dismiss={dismiss} /> : null;
   return <Modal visible transparent animationType={reduced ? 'none' : 'fade'} statusBarTranslucent onRequestClose={requestClose}
     onShow={resetContent}>
     <GestureHandlerRootView style={s.root}>
@@ -116,13 +120,13 @@ export function ProductSheet({ title, label, closeLabel = 'Zatvorite', backdropH
             {title ? <T accessibilityRole="header" variant="title" style={s.title}>{title}</T>
               : <View style={s.closeSpacer} />}
             {closeButton ? <Press testID="product-sheet-close" accessibilityRole="button" accessibilityLabel={closeLabel}
-              accessibilityState={{ disabled: !dismissible }} disabled={!dismissible} onPress={requestClose} haptic="none" style={s.close}>
+              accessibilityState={{ disabled: !dismissible }} disabled={!dismissible} onPress={requestClose} style={s.close}>
               <Glyph name="close" size={24} /></Press> : null}
           </View> : null}
           <ScrollView ref={contentScroll} testID="product-sheet-content" style={s.body} contentContainerStyle={s.content}
             keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" persistentScrollbar>
             <View style={s.stack} accessibilityElementsHidden={asking} importantForAccessibility={asking ? 'no-hide-descendants' : 'auto'}
-              pointerEvents={asking ? 'none' : 'auto'}>{children(dismiss)}</View>
+              pointerEvents={asking ? 'none' : 'auto'}><Slot render={children} dismiss={dismiss} /></View>
           </ScrollView>
           {pinned ? <ScrollView testID="product-sheet-actions-scroll" style={s.actionsScroll} keyboardShouldPersistTaps="handled"
             contentContainerStyle={s.footer} bounces={false}>

@@ -20,10 +20,10 @@ export async function resolveLocationDialogue(
   const text = typeof request.text === 'string' ? request.text.trim() : '';
   if (request.mode !== 'locationReply' || !uuid(request.conversationId) || !uuid(request.clientRequestId) || !context
     || !text || Array.from(text).length > 4000 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(text)) {
-    return failure('LOCATION_DIALOGUE_INVALID', 'Ponovo proveri lokaciju i poruku.');
+    return failure('LOCATION_DIALOGUE_INVALID', 'Ponovo proverite lokaciju i poruku.');
   }
   const owner = sesijaSada();
-  if (!owner.user?.id) return failure('AUTH_REQUIRED', 'Prijavite se da nastaviš.');
+  if (!owner.user?.id) return failure('AUTH_REQUIRED', 'Prijavite se da nastavite.');
   const account = { accountId: owner.user.id, accountRevision: owner.accountRevision };
   const body: LocationDialogueRequest = { mode: 'locationReply', conversationId: request.conversationId,
     clientRequestId: request.clientRequestId, text, locationContext: context };
@@ -33,11 +33,11 @@ export async function resolveLocationDialogue(
     const code = character.codePointAt(0)!;
     bytes += code <= 0x7f ? 1 : code <= 0x7ff ? 2 : code <= 0xffff ? 3 : 4;
   }
-  if (bytes > 18_000) return failure('LOCATION_DIALOGUE_TOO_LONG', 'Skrati poruku o lokaciji pa pokušaj ponovo.');
+  if (bytes > 18_000) return failure('LOCATION_DIALOGUE_TOO_LONG', 'Skratite poruku o lokaciji pa pokušajte ponovo.');
   const controller = new AbortController();
   const current = () => !controller.signal.aborted && !options.signal?.aborted && (options.isCurrent?.() ?? true)
     && sesijaSada().user?.id === account.accountId && sesijaSada().accountRevision === account.accountRevision;
-  const cancelled = () => failure('LOCATION_DIALOGUE_INTERRUPTED', 'Obrada je prekinuta. Proveri ishod poruke pre ponavljanja.');
+  const cancelled = () => failure('LOCATION_DIALOGUE_INTERRUPTED', 'Obrada je prekinuta. Proverite ishod poruke pre ponavljanja.');
   const abort = () => controller.abort();
   if (!current()) return cancelled();
   options.signal?.addEventListener('abort', abort, { once: true });

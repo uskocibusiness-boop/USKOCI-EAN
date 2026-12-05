@@ -1,3 +1,5 @@
+import { useSyncRef } from '../../hooks/useSyncRef';
+import { attempt, settle } from '../../lib/settle';
 import {useCallback,useRef,useState} from 'react';
 import {AppState} from 'react-native';
 import {useFocusEffect} from 'expo-router';
@@ -76,7 +78,7 @@ export function TaskQaScreen({needId,onBack,onWorkerProfile,initialQuestionId}:{
   async function consumeAi(i:Exclude<QaIntent,{type:'DISPOSITION'}>,s:QaSubmissionStatus,token:object):Promise<'FOUND'|'ABSENT'|'UNKNOWN'|'TERMINAL'> {
     if(!live(token))return 'UNKNOWN';
     if(s.state!=='ABSENT'&&(s.type!==i.type||s.needRevision!==i.needRevision||s.textSha256!==i.textSha256||s.questionId!==(i.type==='ANSWER'?i.questionId:null))){
-      setClassification(null);setAbsent(false);say('Ne znamo da li je pitanje obrađeno. Osveži pa proveri.');return 'UNKNOWN';
+      setClassification(null);setAbsent(false);say('Ne znamo da li je pitanje obrađeno. Osvežite pa proverite.');return 'UNKNOWN';
     }
     setClassification(s);setAbsent(s.state==='ABSENT'||s.state==='READY');
     if(s.state==='COMMITTED')return finish(i,{type:i.type,needRevision:i.needRevision,textSha256:i.textSha256,receipt:s.receipt!},token);
@@ -94,8 +96,8 @@ export function TaskQaScreen({needId,onBack,onWorkerProfile,initialQuestionId}:{
               :'Predloženi tekst nije objavljen. Pregledajte ga pre novog slanja.');
       return 'TERMINAL';
     }
-    if(s.state==='PROCESSING'){say('Prethodno slanje se još proverava. Sačekaj ishod ili odustani od ovog slanja.','info');return 'UNKNOWN';}
-    if(s.state==='READY')say('Tekst je proveren, ali još nije objavljen. Upiši isti tekst pa pošalji ponovo.','info');
+    if(s.state==='PROCESSING'){say('Prethodno slanje se još proverava. Sačekajte ishod ili odustanite od ovog slanja.','info');return 'UNKNOWN';}
+    if(s.state==='READY')say('Tekst je proveren, ali još nije objavljen. Upišite isti tekst pa pošaljite ponovo.','info');
     return 'ABSENT';
   }
   async function readIntent(i:QaIntent,token:object):Promise<'FOUND'|'ABSENT'|'UNKNOWN'|'TERMINAL'> {
@@ -120,12 +122,16 @@ export function TaskQaScreen({needId,onBack,onWorkerProfile,initialQuestionId}:{
   async function run(work:(token:object)=>Promise<void>,token=visit) {
     if(!live(token)||lock.current)return;
     lock.current=true;setBusy(true);say('');
-    try{await work(token!);}catch{if(live(token))say('Stanje radnje nije potvrđeno. Proveri ponovo pre slanja.');}
-    finally{if(live(token)){lock.current=false;setBusy(false);}}
+    await settle(async()=>{if((await attempt(()=>work(token!))).threw&&live(token))say('Stanje radnje nije potvrđeno. Proverite ponovo pre slanja.');},
+      ()=>{if(live(token)){lock.current=false;setBusy(false);}});
   }
+  // The focus visit starts with the handlers of the latest committed render (WI-40). They read the same Task and account
+  // incarnation as the render the callback was made in, because the callback is rebuilt whenever that identity changes.
+  const visitHandlers=useRef({run,restore,say});useSyncRef(visitHandlers,{run,restore,say});
   useFocusEffect(useCallback(()=>{
+    const {run,restore,say}=visitHandlers.current;
     const token={};focus.current=token;setVisit(token);leaving.current=false;active.current=AppState.currentState==='active';lock.current=false;
-    if(needId&&accountId)void run(restore,token);else{setBusy(false);say('Ponovo otvori zadatak sa prijavljenog naloga.');}
+    if(needId&&accountId)void run(restore,token);else{setBusy(false);say('Ponovo otvorite zadatak sa prijavljenog naloga.');}
     const subscription=AppState.addEventListener('change',next=>{
       active.current=next==='active';
       if(leaving.current)return;
@@ -135,7 +141,6 @@ export function TaskQaScreen({needId,onBack,onWorkerProfile,initialQuestionId}:{
     return()=>{focus.current=null;lock.current=false;subscription.remove();};
   // The screen is keyed by Task and account incarnation, and explicitly checks
   // that identity before every asynchronous boundary and network dispatch.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   },[needId,accountId,accountRevision]));
 
   async function send(i:QaIntent,body:string,token:object) {
@@ -166,7 +171,7 @@ export function TaskQaScreen({needId,onBack,onWorkerProfile,initialQuestionId}:{
       if(action?context.mode!=='OWNER'||q?.status!=='PENDING_ANSWER'
         :q?(!context.canComposeAnswer||q.needRevision!==context.needRevision||!body)
         :(!context.canAsk||!body))return;
-      if(!action&&((q?context.answerMaxChars:context.questionMaxChars)??Infinity)<Array.from(body).length){say('Tekst je duži od dozvoljenog. Skrati ga pre slanja.');return;}
+      if(!action&&((q?context.answerMaxChars:context.questionMaxChars)??Infinity)<Array.from(body).length){say('Tekst je duži od dozvoljenog. Skratite ga pre slanja.');return;}
       const common={accountId:accountId!,needId:needId!,needRevision:q?.needRevision??context.needRevision,clientRequestId:noviUuidZahtevId()};
       const i:QaIntent=action?{...common,type:'DISPOSITION',questionId:q!.questionId,action,textSha256:null}
         :q?{...common,type:'ANSWER',questionId:q.questionId,textSha256:qaTextHash(body)}

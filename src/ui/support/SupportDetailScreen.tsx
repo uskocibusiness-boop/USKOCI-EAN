@@ -18,6 +18,7 @@ import { useSupportController } from './useSupportController';
 import { clearSupportReplyDraft, readSupportReplyDraft, rememberSupportReplyDraft, supportReplyDraftScope } from './supportReplyDraft';
 import { SupportReferenceView, supportReferenceNames } from './SupportReferenceView';
 import { indexSupportThread } from './supportThreadIndex';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 type FormAction = 'REQUEST_INFO' | 'DECIDE' | 'APPEAL' | 'DECIDE_APPEAL';
 type Model = ReturnType<typeof useSupportController>;
@@ -62,12 +63,16 @@ export function SupportDetailView({ model, caseId }: { model: Model; caseId: str
   // `detail` is what is DRAWN: while the person's own refresh runs, the case they were reading stays on screen under the
   // spinner (read-only, every command waits grey) instead of being swapped for a skeleton. The first read has nothing to keep.
   const live = state.detail, busy = state.phase === 'LOADING' || state.phase === 'SENDING';
-  const settled = useRef<{ incarnation: unknown; detail: SupportDetail } | null>(null);
+  // Held as state adjusted during render (WI-40), so the memory the compiler sees is the memory drawn.
+  const [settled, setSettled] = useState<{ incarnation: unknown; detail: SupportDetail } | null>(null);
   // A new visit, a backgrounded app or another account drops it at once: a private conversation is never kept in memory past
   // the controller that read it (the controller wipes its own state on dispose, and this memory goes with it).
-  if (settled.current && settled.current.incarnation !== model.incarnation) settled.current = null;
-  if (state.phase === 'READY' && live) settled.current = { incarnation: model.incarnation, detail: live };
-  const kept = !live && state.phase === 'LOADING' && state.command === 'READ' && settled.current?.incarnation === model.incarnation ? settled.current.detail : null;
+  let remembered = settled && settled.incarnation === model.incarnation ? settled : null;
+  if (state.phase === 'READY' && live && (remembered?.detail !== live || remembered.incarnation !== model.incarnation)) {
+    remembered = { incarnation: model.incarnation, detail: live };
+  }
+  if (remembered !== settled) setSettled(remembered);
+  const kept = !live && state.phase === 'LOADING' && state.command === 'READ' && remembered?.incarnation === model.incarnation ? remembered.detail : null;
   const detail = live ?? kept;
   // `key` is one revision of the case (a stale press, the form sheet and the scroll follow it); the reply follows the case.
   const key = live ? `${live.case.id}:${live.case.revision}` : '';
@@ -137,7 +142,7 @@ export function SupportDetailView({ model, caseId }: { model: Model; caseId: str
   const replyTooLong = Array.from(replyText).length > REPLY_LIMIT;
   const canSend = !actionsDisabled && !!replyText.trim() && !replyTooLong;
   const draftView = useMemo(() => ({}), [replyText, actionsDisabled, key]);
-  const latestDraft = useRef(draftView); latestDraft.current = draftView;
+  const latestDraft = useRef(draftView); useSyncRef(latestDraft, draftView);
   const send = () => {
     if (!current() || latestDraft.current !== draftView || actionsDisabled || !detail || !allowed(replyKind) || !canSend) return;
     if (replyKind === 'AUTHOR_REPLY') void controller?.submit('AUTHOR_REPLY', { body: replyText, evidence: [] }, state);
@@ -146,7 +151,7 @@ export function SupportDetailView({ model, caseId }: { model: Model; caseId: str
   // One look for "failed": a failed mark or read is danger; a word about a reply still unconfirmed waits (round 5 review).
   const tone = supportMessageTone(state), messageTone = tone === 'success' ? 'success' : tone === 'danger' ? 'danger' : 'ink';
   // The grey send area says why a written reply cannot go now.
-  const replyReason = replyTooLong ? 'Skratite tekst pre slanja.' : state.pending ? 'Najpre proveri prethodno slanje.' : null;
+  const replyReason = replyTooLong ? 'Skratite tekst pre slanja.' : state.pending ? 'Najpre proverite prethodno slanje.' : null;
 
   // Index only the current authorized snapshot. Typing a reply must not scan
   // the full evidence/appeal list for every event or decision.
@@ -234,7 +239,7 @@ export function SupportDetailView({ model, caseId }: { model: Model; caseId: str
         </View>
         {thread}
         {detail.nextAfterSequence ? <SettingsAction label="Sledeći događaji" kind="quiet" disabled={busy} onPress={() => page(detail.nextAfterSequence!)} /> : null}
-        {detail.events.length ? <SettingsAction label="Označi prikazane događaje kao pročitane" kind="quiet" disabled={busy}
+        {detail.events.length ? <SettingsAction label="Označite prikazane događaje kao pročitane" kind="quiet" disabled={busy}
           onPress={() => { if (current()) void controller?.markRead(state); }} /> : null}
         {detail.viewerRole === 'OPERATOR' ? <View style={s.operator}>
           <T variant="meta" tone="muted">Operaterske radnje za ovaj nalog i trenutno stanje predmeta.</T>
@@ -281,7 +286,7 @@ function SupportFormSheet({ action, targetId, detail, model, onClose }: {
   const [evidenceIds, setEvidenceIds] = useState<string[]>([]);
   const disabled = state.phase !== 'READY' || !!state.pending;
   const draftView = useMemo(() => ({}), [action, targetId, body, reason, outcome, evidenceIds, disabled]);
-  const latestDraft = useRef(draftView); latestDraft.current = draftView;
+  const latestDraft = useRef(draftView); useSyncRef(latestDraft, draftView);
   const allowed = (kind: SupportAction) => supportActionAllowed(detail, kind);
   const deciding = action === 'DECIDE' || action === 'DECIDE_APPEAL';
   const valid = !!body.trim() && Array.from(body).length <= 4000 && (!deciding || /^[A-Z][A-Z0-9_]{0,63}$/.test(reason));

@@ -48,7 +48,7 @@ export function WorkerAiCard({profile,compact,review,disabled,reviewInFooter=fal
       accessibilityLabel={expanded ? 'Sakrijte detalje nacrta radnog profila' : 'Prikažite detalje nacrta radnog profila'}
       accessibilityValue={{text:skills}} accessibilityState={{expanded}}
       accessibilityHint="Prikazuje sažetak unetih podataka u razgovoru."
-      onPress={toggle} haptic="select" style={s.previewHead}>
+      onPress={toggle} style={s.previewHead}>
       <FactArt kind="tasks" size={32} cut="art" />
       <View style={[s.grow,s.previewSummary]}>
         <T variant="bodyStrong">Razumeo sam</T>
@@ -83,7 +83,7 @@ export function WorkerAiCard({profile,compact,review,disabled,reviewInFooter=fal
       <Press testID="worker-draft-review" accessibilityRole="button" accessibilityLabel="Pregledajte profil"
         accessibilityHint={disabled&&reviewReason?reviewReason:'Otvara sve podatke pre završnog čuvanja.'}
         accessibilityState={{disabled}} disabled={disabled}
-        onPress={() => { if (!disabled) review(); }} haptic={disabled?'none':'select'}
+        onPress={() => { if (!disabled) review(); }}
         style={[s.reviewButton, disabled && s.reviewButtonDisabled]}>
         <T variant="note" style={[s.reviewButtonText, disabled && s.muted]}>Pregledajte profil</T>
         <ReviewCue disabled={disabled}/>
@@ -198,7 +198,7 @@ export function WorkerAiReviewDetails({review,onEdit,editDisabled=false,onAddNam
       <T selectable variant="body" style={p.bio?s.ink:s.muted}>{p.bio||EMPTY}</T>
     </ReviewGroup>
     {onEdit?<Press accessibilityRole="button" accessibilityLabel="Izmenite kroz razgovor" accessibilityState={{disabled:editDisabled}}
-      disabled={editDisabled} haptic={editDisabled?'none':'select'} onPress={()=>{if(!editDisabled)onEdit();}} style={s.edit}>
+      disabled={editDisabled} onPress={()=>{if(!editDisabled)onEdit();}} style={s.edit}>
       <FactArt kind="chat" size={20} cut="art" />
       <T variant="tab" style={editDisabled?s.muted:s.editText}>Izmenite kroz razgovor</T>
     </Press>:null}

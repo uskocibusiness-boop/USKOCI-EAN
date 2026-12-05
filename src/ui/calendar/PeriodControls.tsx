@@ -28,8 +28,8 @@ export function PeriodHeader({ view, title, zoneNote, below, onPrevious, onNext,
         {/* Owner, 26.11.2026: Serbian time is never spelled out. */}
       </View>
       <View style={s.arrows}>
-        <ChromeIconButton quiet label={labels.previous} glyph="caret-left" haptic="select" onPress={onPrevious} />
-        <ChromeIconButton quiet label={labels.next} glyph="caret-right" haptic="select" onPress={onNext} />
+        <ChromeIconButton quiet label={labels.previous} glyph="caret-left" onPress={onPrevious} />
+        <ChromeIconButton quiet label={labels.next} glyph="caret-right" onPress={onNext} />
       </View>
     </View>
     {below}
@@ -42,7 +42,7 @@ export function PeriodHeader({ view, title, zoneNote, below, onPrevious, onNext,
  */
 export function TodayButton({ here, onPress }: { here: boolean; onPress: () => void }) {
   return <Press accessibilityRole="button" accessibilityLabel="Danas" accessibilityHint="Prelazi na današnji dan" accessibilityState={{ disabled: here }}
-    disabled={here} haptic="select" scaleTo={sys.motion.scale.button} hitSlop={0} onPress={onPress} style={s.todayTouch}>
+    disabled={here} scaleTo={sys.motion.scale.button} hitSlop={0} onPress={onPress} style={s.todayTouch}>
     <View style={s.todayPill}>
       <T variant="tab" style={{ color: here ? sys.color.muted : sys.color.ink }}>Danas</T>
     </View>

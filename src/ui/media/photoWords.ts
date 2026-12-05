@@ -24,7 +24,7 @@ export const PHOTO_WORDS = {
   /** A read of what the server holds now. */
   check: 'Proverite fotografije',
   /** A photo the server could not process. The read model carries no reason (technical or content), so none is invented. */
-  failed: 'Fotografija nije obrađena. Pokušaj ponovo ili izaberi drugu.',
+  failed: 'Fotografija nije obrađena. Pokušajte ponovo ili izaberite drugu.',
 } as const;
 
 export type PhotoScope = 'TASK' | 'AGREEMENT';
@@ -32,7 +32,7 @@ export type PhotoScope = 'TASK' | 'AGREEMENT';
 /** The one limits sentence, word for word what each surface promised before (privacy text), now said the same way. */
 export function photoLimits(scope: PhotoScope): string {
   return scope === 'TASK'
-    ? `Do ${PHOTO_LIMIT} fotografija, do 10 MB po slici. Uklanjamo metapodatke i smanjujemo slike. Nacrt vidiš samo ti; fotografije postaju dostupne uz objavljen zadatak.`
+    ? `Do ${PHOTO_LIMIT} fotografija, do 10 MB po slici. Uklanjamo metapodatke i smanjujemo slike. Nacrt vidite samo Vi; fotografije postaju dostupne uz objavljen zadatak.`
     : `Do ${PHOTO_LIMIT} fotografija uz poruku, do 10 MB po slici. Fotografije su privatne za ovaj Dogovor; uklanjamo metapodatke.`;
 }
 
@@ -50,5 +50,5 @@ export function librarySubtitle(remaining: number): string {
 /** Removing a saved photo asks first; the sheet stays open until the removal settles. */
 export function removalRequest(scope: PhotoScope, onConfirm: () => void | Promise<unknown>): ConfirmRequest {
   return { title: 'Ukloniti fotografiju?', message: scope === 'TASK' ? 'Fotografija se uklanja iz nacrta zadatka.'
-    : 'Fotografija se uklanja iz poruke koju pripremaš.', confirmLabel: 'Uklonite', tone: 'danger', onConfirm };
+    : 'Fotografija se uklanja iz poruke koju pripremate.', confirmLabel: 'Uklonite', tone: 'danger', onConfirm };
 }

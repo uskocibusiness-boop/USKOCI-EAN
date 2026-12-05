@@ -162,7 +162,9 @@ export function AgendaScreen({ selected, today, schedule, list, availability = n
   const dayTops = useRef<Record<string, number>>({});
   const scrollTo = (y: number, animated = false) => scroller.current?.scrollTo({ y: Math.max(0, y), animated });
   useEffect(() => { scroller.current?.scrollTo({ y: 0, animated: false }); }, [view]);
-  const place = (top: { current: number }) => (event: LayoutChangeEvent) => { top.current = event.nativeEvent.layout.y; };
+  // Plain layout handlers (WI-40): a factory called with a ref during render is opaque to the compiler.
+  const placeBody = (event: LayoutChangeEvent) => { bodyTop.current = event.nativeEvent.layout.y; };
+  const placeWeek = (event: LayoutChangeEvent) => { weekTop.current = event.nativeEvent.layout.y; };
   const chooseInWeek = (day: string) => {
     onSelect(day);
     const y = dayTops.current[day];
@@ -204,9 +206,9 @@ export function AgendaScreen({ selected, today, schedule, list, availability = n
       </View>
     </View>;
   } else if (view === 'week') {
-    body = <View {...swipe} onLayout={place(bodyTop)} style={s.stack}>
+    body = <View {...swipe} onLayout={placeBody} style={s.stack}>
       <WeekStrip days={stripDays} selected={selected} today={today} onSelect={chooseInWeek} />
-      {stateOf ?? <View onLayout={place(weekTop)} style={s.stack}>
+      {stateOf ?? <View onLayout={placeWeek} style={s.stack}>
         {notice}
         <WeekDays days={days} today={today} now={clock} byDay={byDay ?? {}} partial={partial} row={row} onDayLayout={(day, y) => { dayTops.current[day] = y; }} />
       </View>}
@@ -214,7 +216,7 @@ export function AgendaScreen({ selected, today, schedule, list, availability = n
   } else {
     body = <View style={s.stack}>
       {stateOf ?? notice}
-      {stateOf ? null : <View {...swipe} onLayout={place(bodyTop)}>
+      {stateOf ? null : <View {...swipe} onLayout={placeBody}>
         {dayEntries.length === 0 && !partial ? <T variant="note" tone="muted" style={s.emptyDay}>{EMPTY_DAY}</T> : null}
         <DayView day={selected} entries={dayEntries} spans={spans} now={clock} zoneNote={zoneNote} overlaps={overlapNotes(dayEntries)} photo={photo}
           onOpen={entry => onOpen(entry.id)} row={row} onFocus={y => scrollTo(bodyTop.current + y)} />

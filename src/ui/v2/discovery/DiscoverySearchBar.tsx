@@ -60,7 +60,7 @@ export function DiscoverySearchBar({ where, onBack, onClearWhere, filters, onLay
           <View style={s.controls}>
             {filters ? <Press testID="filters-button" accessibilityRole="button" accessibilityLabel={filtersSpoken(filters.count)}
               accessibilityValue={where ? { text: where } : undefined} accessibilityHint={FILTERS_HINT}
-              accessibilityState={{ selected: filters.count > 0 }} haptic="select" scaleTo={sys.motion.scale.row} onPress={filters.onPress}
+              accessibilityState={{ selected: filters.count > 0 }} scaleTo={sys.motion.scale.row} onPress={filters.onPress}
               hitSlop={0} style={s.searchButton}>
               <Glyph name="filters" size={24} tone="ink" />
               <View style={s.searchCopy}>
@@ -70,8 +70,7 @@ export function DiscoverySearchBar({ where, onBack, onClearWhere, filters, onLay
               {filters.count > 0 ? <View testID="filters-count" pointerEvents="none" importantForAccessibility="no-hide-descendants"
                 accessibilityElementsHidden style={s.badge}><T variant="label" style={s.badgeText}>{filters.count}</T></View> : null}
             </Press> : null}
-            {where && onClearWhere ? <Press testID="clear-where" accessibilityRole="button" accessibilityLabel="Uklonite pretragu ili mesto"
-              haptic="select" scaleTo={sys.motion.scale.button} hitSlop={0} onPress={onClearWhere} style={s.clear}>
+            {where && onClearWhere ? <Press testID="clear-where" accessibilityRole="button" accessibilityLabel="Uklonite pretragu ili mesto" scaleTo={sys.motion.scale.button} hitSlop={0} onPress={onClearWhere} style={s.clear}>
               <Glyph name="close" size={16} tone="muted" />
             </Press> : null}
           </View>

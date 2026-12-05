@@ -61,13 +61,14 @@ function addedWords(count: number): string {
  * moment also carries what is happening now: the status sentence, a denied camera's way forward, and the recovery of an
  * unconfirmed send.
  */
-export function TaskPhotoLine({ photos, items, total = items.length, latest, ask, disabled = false, onGallery }: {
+export function TaskPhotoLine({ photos, items, total: givenTotal, latest, ask, disabled = false, onGallery }: {
   photos: TaskPhotosController; items: readonly TaskPhotoItem[];
   /** Every photo the draft holds now, across all its lines (the "(2/6)"). */ total?: number; latest: boolean;
   ask: (request: ConfirmRequest) => void; disabled?: boolean;
   /** The gallery as the way forward after a denied camera. */
   onGallery?: () => void;
 }) {
+  const total = givenTotal ?? items.length;
   const saved = items.filter(item => item.state.kind === 'READY').length;
   const used = Math.min(PHOTO_LIMIT, Math.max(PHOTO_LIMIT - photos.remaining, total));
   const caption = saved ? `${addedWords(saved)}${latest ? ` (${used}/${PHOTO_LIMIT})` : ''}` : null;

@@ -45,11 +45,11 @@ export function PermissionAskDialog({ open, onAnswer }: { open: PermissionAskOpe
         <T accessibilityRole="header" variant="heading" style={s.centred}>{copy.title}</T>
         <T variant="copy" tone="muted" style={s.centred}>{copy.message}</T>
         <View style={s.actions}>
-          <Press testID="permission-ask-allow" accessibilityRole="button" accessibilityLabel={copy.allow} haptic="light"
+          <Press testID="permission-ask-allow" accessibilityRole="button" accessibilityLabel={copy.allow}
             onPress={() => answer('allow')} style={s.allow}>
             <T variant="action" style={s.onFilled}>{copy.allow}</T>
           </Press>
-          <Press testID="permission-ask-later" accessibilityRole="button" accessibilityLabel={copy.later} haptic="select"
+          <Press testID="permission-ask-later" accessibilityRole="button" accessibilityLabel={copy.later}
             onPress={() => answer('later')} style={s.later}>
             <T variant="action" style={s.quiet}>{copy.later}</T>
           </Press>

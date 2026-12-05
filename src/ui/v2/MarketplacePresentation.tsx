@@ -28,6 +28,7 @@ import { OwnTaskCard } from './OwnTaskCard';
 import { ownTaskPhases } from './ownTaskPhases';
 import { QuietReadState } from './QuietReadState';
 import { V2Action } from './V2Action';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 /**
  * EX-04 S1: what a paged read of my own tasks says besides the tasks. Absent, the list is the whole list and counts itself; present, the tasks are the
@@ -113,10 +114,10 @@ export function MarketplacePresentation(props: MarketplacePresentationProps) {
   const pull = usePullRefresh(props.onRefresh, props.refreshing ?? loading);
   // The route hands down a fresh `onOpen` closure on every render (its guards read the latest
   // read). The rows get one function that never changes and calls whatever is current at press time.
-  const openRef = useRef(onOpen); openRef.current = onOpen;
+  const openRef = useRef(onOpen); useSyncRef(openRef, onOpen);
   const openItem = useCallback((item: MarketplaceItem) => openRef.current(item), []);
   // The same for the card's foot, which opens the applications that wait for my choice.
-  const applicationsRef = useRef(props.onApplications); applicationsRef.current = props.onApplications;
+  const applicationsRef = useRef(props.onApplications); useSyncRef(applicationsRef, props.onApplications);
   const hasApplications = !!props.onApplications;
   const openApplications = useCallback((item: MarketplaceItem) => applicationsRef.current?.(item), []);
   const [filterOpen, setFilterOpen] = useState(false), [priceDraft, setPriceDraft] = useState(view.price);
@@ -166,7 +167,7 @@ export function MarketplacePresentation(props: MarketplacePresentationProps) {
   appear.settle(visible.map(keyOf), criteria);
   // `useAppear` returns a new object each render over the same two refs; read it through a ref so
   // `renderItem` keeps its identity and the list does not re-render every cell on every render.
-  const appearRef = useRef(appear); appearRef.current = appear;
+  const appearRef = useRef(appear); useSyncRef(appearRef, appear);
 
   const rows = useMemo<Row[]>(() => {
     if (reading || error || (paging?.moreError && visible.length === 0)) return [];
@@ -178,7 +179,9 @@ export function MarketplacePresentation(props: MarketplacePresentationProps) {
         const count = group.items.length;
         out.push({ id: `head:${group.key}`, kind: 'head', first: out.length === 0,
           title: exact ? `${group.title} · ${count}` : group.title, spoken: exact ? `${group.title}, ${zadataka(count)}` : group.title });
-        group.items.forEach((item, at) => out.push({ id: `card:${item.id}`, kind: 'card', item, index: n++, first: at === 0, sectionSays: true }));
+        const start = n;
+        group.items.forEach((item, at) => out.push({ id: `card:${item.id}`, kind: 'card', item, index: start + at, first: at === 0, sectionSays: true }));
+        n += count;
       }
       // Nothing is active, but there are drafts or finished tasks: say so once, and the two rows are right under it.
       if (!out.length && hasOthers && !filterActive) out.push({ id: 'none', kind: 'none' });
@@ -200,7 +203,7 @@ export function MarketplacePresentation(props: MarketplacePresentationProps) {
   // What the rows call is the route's latest, read at press time, so `renderItem` never changes and the cards under it stay as they are.
   const show = (section: MarketplaceView['section']) => change({ section, selectedId: null });
   const latest = useRef({ onNew: props.onNew, onLoadMore: paging?.onLoadMore, show });
-  latest.current = { onNew: props.onNew, onLoadMore: paging?.onLoadMore, show };
+  useSyncRef(latest, { onNew: props.onNew, onLoadMore: paging?.onLoadMore, show });
   const renderItem = useCallback(({ item: row }: ListRenderItemInfo<Row>) => {
     switch (row.kind) {
       case 'head': return <T variant="heading" accessibilityRole="header" accessibilityLabel={row.spoken} style={row.first ? s.head : s.headAfter}>{row.title}</T>;
@@ -296,7 +299,7 @@ export function MarketplacePresentation(props: MarketplacePresentationProps) {
             <TextInput accessibilityLabel="Pretražite zadatke" placeholder="Pretražite zadatke" placeholderTextColor={sys.color.muted}
               value={queryDraft} onChangeText={query => setQueryDraft(query.slice(0, 1000))} maxLength={1000} style={s.input}
               returnKeyType="search" onSubmitEditing={() => Keyboard.dismiss()} />
-            {queryDraft ? <Press accessibilityRole="button" accessibilityLabel="Obrišite pretragu" onPress={() => setQueryDraft('')} haptic="select" style={s.clear}>
+            {queryDraft ? <Press accessibilityRole="button" accessibilityLabel="Obrišite pretragu" onPress={() => setQueryDraft('')} style={s.clear}>
               <Glyph name="close" size={20} /></Press> : null}
           </View>
         </Section>

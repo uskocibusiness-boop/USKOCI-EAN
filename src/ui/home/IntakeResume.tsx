@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useRef, useState, type RefObject } from 'react';
+import { attempt as attemptRun, settle as settleAfter } from '../../lib/settle';
 import { AppState, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { aiNeedV2Izvor } from '../../data';
@@ -17,9 +18,14 @@ import { V2Action } from '../v2/V2Action';
 
 const readFirstPage = () => aiNeedV2Izvor.listOpenIntakes();
 type Removal = { item: OpenIntake; phase: 'unknown' | 'confirmed' | 'open'; message: string };
-const hasUnresolvedRemoval = (removals: Map<string, Removal>) => [...removals.values()].some(value => value.phase !== 'open');
+type Removals = ReadonlyMap<string, Removal>;
+/** The removals of one account incarnation: the live map answers handlers, every change publishes a copy to draw (WI-40). */
+type RemovalStore = { get: (id: string) => Removal | undefined; set: (id: string, value: Removal) => void; delete: (id: string) => void;
+  unresolved: () => boolean };
+const NO_REMOVALS: Removals = new Map();
+const hasUnresolvedRemoval = (removals: Removals) => [...removals.values()].some(value => value.phase !== 'open');
 /** Keep recovery rows visible after a refresh/return, without exceeding a page. */
-function withRemovals(page: OpenIntakePage, removals: Map<string, Removal>): OpenIntakePage {
+function withRemovals(page: OpenIntakePage, removals: Removals): OpenIntakePage {
   const extras = [...removals.values()].map(value => value.item).filter(item => !page.rows.some(row => row.id === item.id));
   if (!extras.length) return page;
   const kept = page.rows.slice(0, Math.max(0, OPEN_INTAKE_PAGE_SIZE - extras.length));
@@ -32,7 +38,20 @@ export function IntakeResume({ onOpen }: { onOpen: (id: string) => void }) {
   const { user, accountRevision } = useSesija();
   // Retain an uncertain command across closing/reopening the sheet or backgrounding,
   // but never across account/session scope. No message content is retained here.
-  const removals = useMemo(() => new Map<string, Removal>(), [user?.id, accountRevision]);
+  // The map was mutated in place, so a compiled Home kept an old answer of `hasUnresolvedRemoval` (WI-40): the live map now
+  // sits in a ref, scoped to the account incarnation, and each change draws a copy.
+  const scopeKey = `${user?.id ?? ''}:${accountRevision}`;
+  const live = useRef<{ key: string; map: Map<string, Removal> }>({ key: scopeKey, map: new Map() });
+  const [shown, setShown] = useState<{ key: string; map: Removals }>({ key: scopeKey, map: NO_REMOVALS });
+  const removals = shown.key === scopeKey ? shown.map : NO_REMOVALS;
+  const liveMap = () => { if (live.current.key !== scopeKey) live.current = { key: scopeKey, map: new Map() }; return live.current.map; };
+  const publish = () => { setShown({ key: scopeKey, map: new Map(liveMap()) }); };
+  const store: RemovalStore = {
+    get: id => liveMap().get(id),
+    set: (id, value) => { liveMap().set(id, value); publish(); },
+    delete: id => { liveMap().delete(id); publish(); },
+    unresolved: () => hasUnresolvedRemoval(liveMap()),
+  };
   const focus = useRef<object | null>(null), pending = useRef<string | null>(null);
   const [token, setToken] = useState<object | null>(null);
   const [sheet, setSheet] = useState<object | null>(null), sheetOwner = useRef<object | null>(null);
@@ -57,10 +76,10 @@ export function IntakeResume({ onOpen }: { onOpen: (id: string) => void }) {
   return <>
     <ListRow leading={<FactArt kind="chat" size={32} />} title={single?.title ?? 'Nastavite razgovor o zadatku'} last accessibilityLabel={single?.title ? `Nastavite razgovor: ${single.title}` : 'Nastavite razgovor o zadatku'}
       accessibilityHint={unresolvedRemoval ? 'Proverite stanje prethodnog napuštanja.' : recoveredOpen && resource.error ? 'Razgovor je potvrđen otvoren, ali lista trenutno nije dostupna.'
-        : resource.error ? 'Razgovori nisu učitani. Pokušaj ponovo.'
+        : resource.error ? 'Razgovori nisu učitani. Pokušajte ponovo.'
         : page?.rows.length === 1 && !page.next ? `Otvara razgovor započet ${vreme(page.rows[0].createdAt)}.` : 'Otvara listu započetih razgovora.'}
       subtitle={unresolvedRemoval ? 'Prethodno napuštanje čeka proveru.' : recoveredOpen && resource.error ? 'Razgovor je otvoren · lista trenutno nije dostupna.'
-        : resource.error ? 'Razgovori nisu učitani. Dodirni da pokušaš ponovo.'
+        : resource.error ? 'Razgovori nisu učitani. Dodirnite da pokušate ponovo.'
         : page?.rows.length === 1 && !page.next ? `Započeto ${vreme(page.rows[0].createdAt)}` : 'Izaberite započeti razgovor.'}
       onPress={() => {
         if (!current()) return;
@@ -74,102 +93,109 @@ export function IntakeResume({ onOpen }: { onOpen: (id: string) => void }) {
       if (sheetOwner.current !== sheet) return;
       const selected = pending.current; pending.current = null; sheetOwner.current = null; setSheet(null);
       if (selected && current()) onOpen(selected);
-    }}>{dismiss => <IntakePages initial={page} current={current} removals={removals} onChanged={() => { if (current()) void resource.refresh(true); }} onSelect={id => {
+    }}>{dismiss => <IntakePages initial={page} current={current} removals={removals} store={store} onChanged={() => { if (current()) void resource.refresh(true); }} onSelect={id => {
       if (!current() || sheetOwner.current !== sheet || pending.current) return;
       pending.current = id; dismiss();
     }} />}</ProductSheet> : null}
   </>;
 }
 
+/** `alive` holds while the screen is focused; leaving it also retires the request in flight. */
+function useAliveWhileFocused(aliveRef: RefObject<boolean>, flightRef: RefObject<object | null>) {
+  useFocusEffect(useCallback(() => {
+    aliveRef.current = true;
+    return () => { aliveRef.current = false; flightRef.current = null; };
+  }, [aliveRef, flightRef]));
+}
 /** At most twenty rows mounted, with keyset paging. A failed page keeps the preceding rows and its retry. */
-function IntakePages({ initial, current, onSelect, removals, onChanged }: {
+function IntakePages({ initial, current, onSelect, removals, store, onChanged }: {
   initial: OpenIntakePage; current: () => boolean; onSelect: (id: string) => void;
-  removals: Map<string, Removal>; onChanged: () => void;
+  removals: Removals; store: RemovalStore; onChanged: () => void;
 }) {
-  const [page, setPage] = useState(initial), [cursors, setCursors] = useState<(OpenIntake | null)[]>([null]);
+  // The page and the token of its incarnation are drawn together (WI-40); `pageOwner` answers retained handlers.
+  const [{ page, token: pageToken }, setPageState] = useState(() => ({ page: initial, token: {} as object }));
+  const [cursors, setCursors] = useState<(OpenIntake | null)[]>([null]);
   const [busy, setBusy] = useState(false), [failed, setFailed] = useState(false);
-  const [, changed] = useState(0), confirm = useConfirmSheet();
+  const confirm = useConfirmSheet();
   const confirmation = useRef<object | null>(null);
-  const flight = useRef<object | null>(null), alive = useRef(false), pageOwner = useRef<object>({});
-  const pageToken = pageOwner.current;
+  const flight = useRef<object | null>(null);
+  const alive = useRef(false);
+  const pageOwner = useRef<object>(pageToken);
+  const showPage = (next: OpenIntakePage) => { const token = {}; pageOwner.current = token; setPageState({ page: next, token }); };
   const visible = withRemovals(page, removals);
   const usable = () => current() && alive.current && pageOwner.current === pageToken;
-  useFocusEffect(useCallback(() => {
-    alive.current = true;
-    return () => { alive.current = false; flight.current = null; };
-  }, []));
+  useAliveWhileFocused(alive, flight);
   const move = async (nextCursors: (OpenIntake | null)[]) => {
     if (!current() || !alive.current || pageOwner.current !== pageToken || flight.current) return;
     const request = {}; flight.current = request; setBusy(true); setFailed(false);
-    try {
-      const next = await aiNeedV2Izvor.listOpenIntakes(nextCursors[nextCursors.length - 1]);
-      if (!alive.current || flight.current !== request || !current()) return;
-      pageOwner.current = {}; setPage(next); setCursors(nextCursors);
-    } catch {
-      if (alive.current && flight.current === request && current()) setFailed(true);
-    } finally {
-      if (alive.current && flight.current === request) { flight.current = null; setBusy(false); }
-    }
+    await settleAfter(async () => {
+      const outcome = await attemptRun(async () => {
+        const next = await aiNeedV2Izvor.listOpenIntakes(nextCursors[nextCursors.length - 1]);
+        if (!alive.current || flight.current !== request || !current()) return;
+        showPage(next); setCursors(nextCursors);
+      });
+      if (outcome.threw && alive.current && flight.current === request && current()) setFailed(true);
+    }, () => { if (alive.current && flight.current === request) { flight.current = null; setBusy(false); } });
   };
   const reconcile = async (item: OpenIntake, write: boolean) => {
-    if (!usable() || flight.current || (write && hasUnresolvedRemoval(removals))) return;
+    if (!usable() || flight.current || (write && store.unresolved())) return;
     const request = {}; flight.current = request; setBusy(true); setFailed(false);
     const owns = () => usable() && flight.current === request;
-    try {
-      // Fresh metadata prevents a stale Home row from abandoning a now-bound or
-      // already finished conversation. This read contains no messages/facts.
-      let state = await readIntakeLifecycle(item.id);
-      if (!owns()) return;
-      if (write && state.status === 'OPEN' && state.boundNeedId === null) {
-        removals.set(item.id, { item, phase: 'unknown', message: 'Ishod napuštanja nije potvrđen. Proveri stanje pre nastavka.' }); changed(n => n + 1);
-        const result = await aiNeedV2Izvor.abandonConversation(item.id);
+    await settleAfter(async () => {
+      const outcome = await attemptRun(async () => {
+        // Fresh metadata prevents a stale Home row from abandoning a now-bound or
+        // already finished conversation. This read contains no messages/facts.
+        let state = await readIntakeLifecycle(item.id);
         if (!owns()) return;
-        if (!result.ok) return; // A receipt error never authorizes a second write.
-        state = await readIntakeLifecycle(item.id);
-        if (!owns()) return;
-      }
-      if (state.status === 'OPEN' && state.boundNeedId === null) {
-        if (write) {
-          removals.set(item.id, { item, phase: 'unknown', message: 'Napuštanje još nije potvrđeno. Proveri stanje pre nastavka.' });
-        } else {
-          // This is an explicit read, not a write replay. A future removal needs
-          // another user confirmation; the same callback cannot do both.
-          // The lifecycle read is authoritative even if the paged list is stale or
-          // the row has moved off its first page. Keep that proven OPEN row reachable.
-          removals.set(item.id, { item, phase: 'open', message: '' });
+        if (write && state.status === 'OPEN' && state.boundNeedId === null) {
+          store.set(item.id, { item, phase: 'unknown', message: 'Ishod napuštanja nije potvrđen. Proverite stanje pre nastavka.' });
+          const result = await aiNeedV2Izvor.abandonConversation(item.id);
+          if (!owns()) return;
+          if (!result.ok) return; // A receipt error never authorizes a second write.
+          state = await readIntakeLifecycle(item.id);
+          if (!owns()) return;
         }
-        changed(n => n + 1); return;
+        if (state.status === 'OPEN' && state.boundNeedId === null) {
+          if (write) {
+            store.set(item.id, { item, phase: 'unknown', message: 'Napuštanje još nije potvrđeno. Proverite stanje pre nastavka.' });
+          } else {
+            // This is an explicit read, not a write replay. A future removal needs
+            // another user confirmation; the same callback cannot do both.
+            // The lifecycle read is authoritative even if the paged list is stale or
+            // the row has moved off its first page. Keep that proven OPEN row reachable.
+            store.set(item.id, { item, phase: 'open', message: '' });
+          }
+          return;
+        }
+        store.set(item.id, { item, phase: 'confirmed', message: state.status === 'ABANDONED'
+          ? 'Razgovor je napušten. Podaci nisu trajno obrisani. Osvežavamo listu.'
+          : 'Ovaj razgovor više nije otvoren nacrt. Osvežavamo listu.' });
+        const next = await aiNeedV2Izvor.listOpenIntakes(cursors[cursors.length - 1]);
+        if (!owns()) return;
+        // Do not accept a contradictory list as proof that removal completed.
+        if (next.rows.some(row => row.id === item.id)) return;
+        store.delete(item.id); showPage(next); onChanged();
+      });
+      if (outcome.threw) {
+        if (owns()) {
+          const prior = store.get(item.id);
+          if (prior?.phase === 'confirmed') store.set(item.id, { ...prior, message: 'Razgovor više nije otvoren nacrt, ali lista nije osvežena. Proverite stanje.' });
+          else if (!prior) store.set(item.id, { item, phase: 'unknown', message: 'Stanje razgovora nije učitano. Proverite ponovo; ništa nećemo ponovo poslati.' });
+        }
       }
-      removals.set(item.id, { item, phase: 'confirmed', message: state.status === 'ABANDONED'
-        ? 'Razgovor je napušten. Podaci nisu trajno obrisani. Osvežavamo listu.'
-        : 'Ovaj razgovor više nije otvoren nacrt. Osvežavamo listu.' }); changed(n => n + 1);
-      const next = await aiNeedV2Izvor.listOpenIntakes(cursors[cursors.length - 1]);
-      if (!owns()) return;
-      // Do not accept a contradictory list as proof that removal completed.
-      if (next.rows.some(row => row.id === item.id)) return;
-      removals.delete(item.id); pageOwner.current = {}; setPage(next); onChanged();
-    } catch {
-      if (owns()) {
-        const prior = removals.get(item.id);
-        if (prior?.phase === 'confirmed') removals.set(item.id, { ...prior, message: 'Razgovor više nije otvoren nacrt, ali lista nije osvežena. Proveri stanje.' });
-        else if (!prior) removals.set(item.id, { item, phase: 'unknown', message: 'Stanje razgovora nije učitano. Proveri ponovo; ništa nećemo ponovo poslati.' });
-        changed(n => n + 1);
-      }
-    } finally {
-      if (alive.current && flight.current === request) { flight.current = null; setBusy(false); }
-    }
+    }, () => { if (alive.current && flight.current === request) { flight.current = null; setBusy(false); } });
   };
   const remove = (item: OpenIntake) => {
-    if (!usable() || flight.current || hasUnresolvedRemoval(removals)) return;
+    if (!usable() || flight.current || store.unresolved()) return;
     const decision = {}; confirmation.current = decision;
     confirm.ask({ title: 'Napustiti razgovor?',
       message: `Razgovor „${item.title ?? 'Razgovor o zadatku'}” više neće moći da se nastavi. Njegovi podaci se ovim ne brišu trajno.`,
-      confirmLabel: 'Napusti razgovor', tone: 'danger',
+      confirmLabel: 'Napustite razgovor', tone: 'danger',
       onCancel: () => { if (confirmation.current === decision) confirmation.current = null; },
       onConfirm: () => { if (confirmation.current !== decision) return; confirmation.current = null; return reconcile(item, true); } });
   };
   return <Section>
-    <T variant="note" tone="muted" style={styles.intro}>Ovde su samo razgovori koje možeš da nastaviš. Napuštanjem nestaju iz ove liste, ali se ne brišu trajno.</T>
+    <T variant="note" tone="muted" style={styles.intro}>Ovde su samo razgovori koje možete da nastavite. Napuštanjem nestaju iz ove liste, ali se ne brišu trajno.</T>
     {visible.rows.map(item => <View key={item.id}>
       <View style={styles.conversation}>
         <View style={styles.resumeTarget}>
@@ -179,7 +205,7 @@ function IntakePages({ initial, current, onSelect, removals, onChanged }: {
             onPress={() => { if (usable() && !flight.current && (!removals.has(item.id) || removals.get(item.id)?.phase === 'open')) onSelect(item.id); }} />
         </View>
         {(!removals.has(item.id) || removals.get(item.id)?.phase === 'open') ? <ChromeIconButton glyph="close" tone="danger" quiet caption="Napusti"
-          label={`Napusti razgovor: ${item.title ?? 'Razgovor o zadatku'}`}
+          label={`Napustite razgovor: ${item.title ?? 'Razgovor o zadatku'}`}
           hint="Otvara potvrdu. Razgovor se ne briše trajno."
           disabled={busy || hasUnresolvedRemoval(removals)} onPress={() => remove(item)} /> : null}
       </View>
@@ -189,7 +215,7 @@ function IntakePages({ initial, current, onSelect, removals, onChanged }: {
       </> : null}
     </View>)}
     {!visible.rows.length ? <T variant="note">Ovde više nema otvorenih razgovora.</T> : null}
-    {failed ? <T variant="note" accessibilityRole="alert">Razgovori nisu učitani. Pokušaj ponovo istim dugmetom.</T> : null}
+    {failed ? <T variant="note" accessibilityRole="alert">Razgovori nisu učitani. Pokušajte ponovo istim dugmetom.</T> : null}
     {cursors.length > 1 ? <V2Action label="Noviji razgovori" kind="secondary" disabled={busy} onPress={() => { void move(cursors.slice(0, -1)); }} /> : null}
     {visible.next ? <V2Action label="Stariji razgovori" kind="secondary" loading={busy} disabled={busy} onPress={() => { void move([...cursors, visible.next]); }} /> : null}
     {confirm.sheet}

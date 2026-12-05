@@ -18,18 +18,18 @@ const isoInstant = (value: unknown): value is string => typeof value === 'string
 // PKG-036: audited against the live remaining-search writer. Keep the retry-key
 // wording local: a close-search command is not an application/offer command.
 const remainingSearchErrors: Readonly<Record<string, string>> = {
-  AUTH_REQUIRED: 'Prijavite se da nastaviš.',
-  ACCOUNT_CLOSING: 'Radnja je zaustavljena zbog postupka zatvaranja naloga. Osveži prikaz.',
-  NEED_ID_REVISION_REQUIRED: 'Ponovo otvori zadatak i pregledaj aktuelne podatke.',
-  CLIENT_REQUEST_ID_INVALID: 'Zahtev nije spreman. Ponovo otvori zadatak.',
-  IDEMPOTENCY_KEY_REUSED: 'Ovaj zahtev već pripada drugoj radnji. Učitaj aktuelno stanje zadatka.',
+  AUTH_REQUIRED: 'Prijavite se da nastavite.',
+  ACCOUNT_CLOSING: 'Radnja je zaustavljena zbog postupka zatvaranja naloga. Osvežite prikaz.',
+  NEED_ID_REVISION_REQUIRED: 'Ponovo otvorite zadatak i pregledajte aktuelne podatke.',
+  CLIENT_REQUEST_ID_INVALID: 'Zahtev nije spreman. Ponovo otvorite zadatak.',
+  IDEMPOTENCY_KEY_REUSED: 'Ovaj zahtev već pripada drugoj radnji. Učitajte aktuelno stanje zadatka.',
   NEED_NOT_FOUND: 'Zadatak nije dostupan.',
   NEED_NOT_OWNED: 'Potragu može da zatvori samo osoba koja je objavila zadatak.',
-  STALE_REVIEW_REQUIRED: 'Zadatak je izmenjen. Pregledaj važeće uslove.',
-  REMAINING_SEARCH_CLOSE_REQUIRES_DOGOVOR: 'Najpre izaberi prijavu i napravi Dogovor. Ako odustaješ od celog zadatka, otkaži zadatak.',
-  NEED_REMAINING_SEARCH_NOT_OPEN: 'Ovaj zadatak više nema otvorenu potragu. Učitaj aktuelno stanje.',
-  REMAINING_SEARCH_CLOSE_REQUIRES_SELECTED_CAPACITY: 'Trenutno nema izabranih ljudi. Pregledaj Dogovore i prijave pre zatvaranja potrage.',
-  NO_REMAINING_SEARCH: 'Sva mesta su već popunjena. Učitaj aktuelno stanje zadatka.',
+  STALE_REVIEW_REQUIRED: 'Zadatak je izmenjen. Pregledajte važeće uslove.',
+  REMAINING_SEARCH_CLOSE_REQUIRES_DOGOVOR: 'Najpre izaberite prijavu i napravite Dogovor. Ako odustajete od celog zadatka, otkažite zadatak.',
+  NEED_REMAINING_SEARCH_NOT_OPEN: 'Ovaj zadatak više nema otvorenu potragu. Učitajte aktuelno stanje.',
+  REMAINING_SEARCH_CLOSE_REQUIRES_SELECTED_CAPACITY: 'Trenutno nema izabranih ljudi. Pregledajte Dogovore i prijave pre zatvaranja potrage.',
+  NO_REMAINING_SEARCH: 'Sva mesta su već popunjena. Učitajte aktuelno stanje zadatka.',
 };
 export const knownRemainingSearchRefusal = (kod: string) => Object.prototype.hasOwnProperty.call(remainingSearchErrors, kod);
 
@@ -89,7 +89,7 @@ export const ru4Production = {
       const code = record(error)?.message;
       return typeof code === 'string' && knownRemainingSearchRefusal(code)
         ? failure(code, remainingSearchErrors[code])
-        : failure('REMAINING_SEARCH_CLOSE_FAILED', 'Potraga nije potvrđeno zatvorena. Učitaj trenutno stanje.');
+        : failure('REMAINING_SEARCH_CLOSE_FAILED', 'Potraga nije potvrđeno zatvorena. Učitajte trenutno stanje.');
     }
     const receipt = record(data);
     if (!receipt || receipt.authoritative !== true || receipt.remainingSearchClosed !== true
@@ -140,7 +140,7 @@ export const ru4Production = {
     // A missing version/status is UNKNOWN, never an accepted command. Do not infer the response version from the request.
     if (!receipt || receipt.status !== expectedStatus || !positiveInteger(receipt.version) || receipt.executionScope!==input.executionScope
       || (receipt.applicationPriceBasis != null && receipt.applicationPriceBasis !== 'TOTAL' && receipt.applicationPriceBasis !== 'HOURLY')) {
-      return failure('STALE_RESPONSE_RESOLUTION_UNCONFIRMED', 'Ishod usklađivanja prijave nije potvrđen. Osveži listu.');
+      return failure('STALE_RESPONSE_RESOLUTION_UNCONFIRMED', 'Ishod usklađivanja prijave nije potvrđen. Osvežite listu.');
     }
     if (input.capacityReview && input.akcija !== 'WITHDRAW') {
       const cap=record(receipt.providerCapacity);

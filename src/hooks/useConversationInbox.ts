@@ -8,6 +8,9 @@ import { subscribeInboxAgreementInvalidations } from '../data/agreementInvalidat
 import { publicInboxNotificationId } from '../ui/notifications/publicInboxCopy';
 import { sesijaSada, useSesija } from '../store/sesija';
 
+/** Loaded when a subscription starts (module scope: React Compiler cannot lower `import()` inside a hook, WI-40). */
+const loadNotifications = () => import('expo-notifications');
+
 export function useConversationInbox() {
   const { user, accountRevision, sessionEpoch } = useSesija();
   const accountId = user?.id ?? '';
@@ -50,7 +53,7 @@ export function useConversationInbox() {
         refresh: model.revalidate, onHint: coordinator.hint,
       });
       stopIncoming = subscribeAgreementIncomingRefresh({
-        load: () => import('expo-notifications'), identifier: publicInboxNotificationId,
+        load: loadNotifications, identifier: publicInboxNotificationId,
         refresh: model.revalidate, isCurrent: current, onHint: coordinator.hint,
       });
     };

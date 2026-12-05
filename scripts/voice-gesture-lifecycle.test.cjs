@@ -24,7 +24,7 @@ async function fixture({permission='granted',startError=false,screenReader=false
   'src/store/sesija.ts':{sesijaSada:()=>session},
   'src/hooks/useAgreementOutbox.ts':{useAgreementVoiceOutbox:()=>({model:outbox,state:outboxState})},
   'src/data/agreementVoiceClientService.ts':{agreementVoiceClientService:{
-   upload:async(ref,bytes,scope,signal)=>{calls.upload.push({ref,bytes,scope,signal});return{ok:true,podatak:{state:'READY',assetId:id(++sequence),voice:{durationMs:4200},attachedMessageId:null}};},
+   upload:async(ref,bytes,scope,signal)=>{calls.upload.push({ref,bytes,scope,signal});calls.onUpload?.();calls.lastAsset=id(++sequence);return{ok:true,podatak:{state:'READY',assetId:calls.lastAsset,voice:{durationMs:4200},attachedMessageId:null}};},
    read:async()=>{calls.read++;return{ok:false,kod:'UNEXPECTED_READ',poruka:'Unexpected read'};},cancel:async()=>({ok:true,podatak:{state:'CANCELLED'}}),
    playback:async()=>({ok:true,podatak:{bytes:new ArrayBuffer(64)}})}},
   'src/data/agreementPhotoJournal.ts':{agreementVoiceJournal:{load:async()=>[],save:async()=>{},clear:async()=>{}}},
@@ -135,3 +135,19 @@ test('message switching and unmount release the player and remove private tempor
   await h.stop();assert.equal(player.state.playing,false);assert.equal(player.listenerCount(),0);assert.equal(player.state.loaded,null);assert.ok(h.files.log.removed.includes(second));assert.equal(h.arbiter.current(),null);
  }finally{await h.stop();}
 });
+test('FA-107: write admission lost after READY ends in a visible failure; retry sends the same asset once without re-uploading',async()=>{
+ const h=await fixture();try{
+  h.calls.onUpload=()=>{h.options.writable=false;};
+  await h.grant();await h.release();
+  assert.equal(h.calls.upload.length,1);assert.equal(h.calls.send.length,0,'no outbox capture without write admission');
+  assert.equal(h.voice().recording.phase,'failed','never stranded in uploading');
+  assert.equal(h.voice().recording.error.code,'NOT_AVAILABLE');assert.equal(h.voice().recording.canRetry,false);
+  h.calls.onUpload=null;h.options.writable=true;await h.rerender();
+  assert.equal(h.voice().recording.canRetry,true);
+  await press(target(h.r,'Proverite isto slanje'));
+  assert.equal(h.calls.upload.length,1,'the READY asset is reused, not uploaded again');
+  assert.equal(h.calls.send.length,1);assert.equal(h.calls.send[0].assetId,h.calls.lastAsset);
+  assert.equal(h.voice().recording.phase,'idle');
+ }finally{await h.stop();}
+});
+

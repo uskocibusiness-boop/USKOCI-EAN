@@ -28,6 +28,7 @@ import { calendarInstant } from '../../../src/lib/calendarTime.ts';
 import { validLocationContext, locationProviderSchema, locationInstruction, parseLocationOutput, validLocationEnvelope, type LocationContext, type LocationAction } from '../_shared/locationReply.ts';
 
 import { interviewVoiceInstruction } from '../_shared/interviewVoiceInstruction.mjs';
+import { staleExactAddressRealignment } from '../_shared/placeCorrection.mjs';
 import { needConversationInstruction } from '../_shared/needConversationInstruction.mjs';
 import { AI_TEST_LIMITS, reserveAiTestBudget } from '../_shared/aiTestBudget.ts';
 import { GeminiCreditsUnavailableError, GeminiSafetyBlockedError, experimentalGeminiResponseSchema, geminiProviderWireBody, geminiRequestBody, decodeGeminiUsage, streamGeminiTask, type GeminiUsage } from '../_shared/geminiTaskStream.ts';
@@ -38,7 +39,7 @@ import { serviceExecutionInstruction } from '../_shared/serviceExecutionInstruct
 import { decodeServiceHandoff } from '../_shared/serviceHandoff.mjs';
 import { createResearchDeadline } from '../_shared/researchDeadline.ts';
 import { INTERVIEW_INTENT_HEADER, INTERVIEW_INTENT_CAPABILITY, withConversationIntentSchema,
-  takeConversationIntent, intentAllowsDomain, guardInterviewIntentOutput, conversationIntentHint } from '../_shared/conversationIntent.mjs';
+  takeConversationIntent, intentAllowsDomain, guardInterviewIntentOutput, conversationIntentHint, clarificationQuestion } from '../_shared/conversationIntent.mjs';
 import { needConversationIntentInstruction } from '../_shared/needConversationIntentInstruction.mjs';
 import { scrubPublicTaskProposals } from '../_shared/publicTextPrivacy.mjs';
 
@@ -870,6 +871,15 @@ function parseV2Output(parsed: any, maxProposals = 12, mixedExecution = false): 
     ...(geographyRejected ? { geographyRejected: true } : {}) };
 }
 
+function rejectedGeographyReply(turn: ParsedTurn): { assistantMessage: string; next: 'ASK' | 'ACK'; questionKey: string } {
+  // The model may have prefixed a useful question with an unverified claim
+  // ("Location saved. Which street?"). Keep only its own safe question.
+  const question = turn.dialogue?.next === 'ASK' && turn.dialogue.questionKey === 'need.task_geography'
+    ? clarificationQuestion(turn.assistantMessage) : null;
+  return { assistantMessage: question ?? 'Lokaciju još nisam mogao pouzdano da povežem. Ne morate ponavljati ostale podatke.',
+    next: question ? 'ASK' : 'ACK', questionKey: question ? 'need.task_geography' : '' };
+}
+
 async function callGemini(
   key: string,
   model: string,
@@ -928,16 +938,19 @@ async function callGemini(
       const priorGeography = activeFacts.some(f => f.fact_key === 'need.task_geography' && f.status !== 'UNKNOWN');
       const coupled = ['need.exact_address','need.access_notes','need.handoff',
         ...(priorGeography ? ['need.task_country_code','need.title','need.description','need.category'] : [])];
-      const locationQuestion = parsedTurn.dialogue?.next === 'ASK' && parsedTurn.dialogue.questionKey === 'need.task_geography'
-        && parsedTurn.assistantMessage.includes('?');
+      const locationReply = rejectedGeographyReply(parsedTurn);
       guarded = { ...guarded, geographyRejected: true, safety: 'CLARIFY',
         proposals: guarded.proposals.filter(p => !coupled.includes(String(p.key))),
-        assistantMessage: locationQuestion ? parsedTurn.assistantMessage
-          : 'Lokaciju još nisam mogao pouzdano da povežem. Ne morate ponavljati ostale podatke.',
-        dialogue: guarded.dialogue ? { ...guarded.dialogue, next: locationQuestion ? 'ASK' : 'ACK',
-          questionKey: locationQuestion ? 'need.task_geography' : '' } : undefined };
+        assistantMessage: locationReply.assistantMessage,
+        dialogue: guarded.dialogue ? { ...guarded.dialogue, next: locationReply.next,
+          questionKey: locationReply.questionKey } : undefined };
     }
     guarded = scrubPublicTaskProposals(guarded).turn;
+    // R45b: a corrected public place must not leave the private lookup text naming the rejected place.
+    if (!guarded.geographyRejected && ['ALLOW','CLARIFY'].includes(guarded.safety) && guarded.proposals.length < maxProposals) {
+      const realigned = staleExactAddressRealignment(guarded.proposals, activeFacts);
+      if (realigned) guarded = { ...guarded, proposals: [...guarded.proposals, realigned] };
+    }
     return { ...guarded, intentDecision, intentAllowsChanges };
   };
   let payloadBody: string;
@@ -1377,14 +1390,18 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
     // Keep independently understood job/people/place/time; do not persist a
     // public copy that carries the unsupported amount. A genuinely chosen
     // OFFERS mode is independent of that amount and needs no RSD question.
+    // A Gemini question may be useful even when its preceding sentence falsely
+    // claimed the EUR price was saved. Keep only the safe question, never the
+    // unconfirmed claim or a generic replacement when it already asks for RSD.
+    const question = clarificationQuestion(turn.assistantMessage);
+    const priceQuestion = question && /(?:iznos|cen|budžet|budzet|цен|износ|буџет|ponud|понуд)/iu.test(question)
+      && /(?:RSD|dinar|динар|ponud|понуд)/iu.test(question) ? question : null;
     turn = explicitOffers
       ? { ...turn, proposals: withoutUnsupportedPrice(turn.proposals),
           assistantMessage: offerMessage }
       : { ...turn, safety: 'CLARIFY', priceRetraction, proposals: withoutUnsupportedPrice(turn.proposals),
           dialogue: dialogue ? { ...dialogue, next: 'CLARIFY', questionKey: '' } : undefined,
-          assistantMessage: (/RSD|dinar|динар/iu.test(turn.assistantMessage) && !/sačuvan.*(?:evr|eur|€)/iu.test(turn.assistantMessage))
-            ? turn.assistantMessage
-            : priceMessage };
+          assistantMessage: priceQuestion ?? priceMessage };
     dialogue = turn.dialogue;
   } else if (spuriousNumericPriceProposal) {
     // An amount with no source in the conversation is not written; a reply that claims it was saved is replaced.
@@ -1866,7 +1883,7 @@ Deno.serve(async (req: Request) => {
       const budget = await reserveAiTestBudget({ supabaseUrl, serviceRoleKey, accountId, operationId: requestId, kind: 'LLM', signal });
       if (!budget.admitted || budget.replay) {
         await retireAttempt();
-        return response(503, { code: budget.code, message: 'Probni AI zahtev nije odobren. Proverite prethodni ishod ili test limit.' });
+        return response(503, { code: budget.code, message: 'AI zahtev trenutno nije odobren. Proverite ishod prethodne poruke pre ponovnog slanja.' });
       }
       if (schemaVersion === NEED_FACT_SCHEMA_V2) {
         // Persist dispatch intent before any provider I/O. Lost ACK, timeout or

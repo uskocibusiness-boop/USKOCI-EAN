@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSyncRef } from '../../../hooks/useSyncRef';
+import { attempt as attemptRun, settle as settleAfter } from '../../../lib/settle';
 import { AppState, BackHandler, ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import type { RadnikProfilProjekcija } from '../../../contracts/projections';
@@ -50,17 +52,21 @@ function OwnedWorkerProfile({ accountId, accountRevision }: { accountId?: string
   const accountName = account.state === 'ready' ? account.name : null;
   const owns = useCallback(() => !!accountId && sesijaSada().user?.id === accountId &&
     sesijaSada().accountRevision === accountRevision, [accountId, accountRevision]);
-  const lifecycle = useRef({ focus: null as object | null, active: !AppState.currentState || AppState.currentState === 'active', generation: 0 });
-  const [foreground, setForeground] = useState(lifecycle.current.active), [resumeRequired, setResumeRequired] = useState(false);
+  const [initialLife] = useState(() => ({ focus: null as object | null, active: !AppState.currentState || AppState.currentState === 'active', generation: 0 }));
+  const lifecycle = useRef({ ...initialLife });
+  // The lifecycle as drawn (WI-40): a copy published after every change of the ref, so the render reads state and the
+  // handlers it made compare the live ref with the focus and generation they were drawn with.
+  const [life, setLife] = useState(initialLife);
+  const [foreground, setForeground] = useState(initialLife.active), [resumeRequired, setResumeRequired] = useState(false);
   const [focusEpoch, setFocusEpoch] = useState(0);
   const scroll = useRef<ScrollView>(null), readingOffset = useRef(0);
   const returningTo = useRef<{ y: number; fromFocus: object | null } | null>(null);
   useFocusEffect(useCallback(() => {
-    const token = {}; lifecycle.current.focus = token; setFocusEpoch(value => value + 1);
-    return () => { if (lifecycle.current.focus === token) { lifecycle.current.focus = null; lifecycle.current.generation++; } };
+    const token = {}; lifecycle.current.focus = token; setLife({ ...lifecycle.current }); setFocusEpoch(value => value + 1);
+    return () => { if (lifecycle.current.focus === token) { lifecycle.current.focus = null; lifecycle.current.generation++; setLife({ ...lifecycle.current }); } };
   }, []));
   useEffect(() => { const subscription = AppState.addEventListener('change', state => {
-    lifecycle.current.active = state === 'active'; lifecycle.current.generation++;
+    lifecycle.current.active = state === 'active'; lifecycle.current.generation++; setLife({ ...lifecycle.current });
     setForeground(lifecycle.current.active); setResumeRequired(true);
   }); return () => { subscription.remove(); lifecycle.current.active = false; }; }, []);
   const readSequence = useRef(0);
@@ -76,17 +82,20 @@ function OwnedWorkerProfile({ accountId, accountRevision }: { accountId?: string
   const editor = useOwnedEditor(read);
   const executionModes = useWorkerExecutionModes(editor.data?.profile?.id ?? null, editor.data?.read ?? 0);
   const latestModes = useRef(executionModes.view);
-  latestModes.current = executionModes.view;
+  useSyncRef(latestModes, executionModes.view);
   const latestStatus = useRef(editor.data?.profile?.stanje);
-  latestStatus.current = editor.data?.profile?.stanje;
+  useSyncRef(latestStatus, editor.data?.profile?.stanje);
   const [draft, setDraft] = useState<Draft | null>(null), draftRef = useRef<Draft | null>(null), draftGeneration = useRef(0);
+  // The draft generation as drawn (WI-40): written together with the ref.
+  const [renderedDraft, setDraftRevision] = useState(0);
+  const nextDraftGeneration = () => { draftGeneration.current++; setDraftRevision(draftGeneration.current); };
   const [pending, setPending] = useState<Attempt | null>(null), pendingRef = useRef<Attempt | null>(null);
   const [transportBusy, setTransportBusy] = useState(false), transportRef = useRef(false);
   const [message, setMessage] = useState<string | null>(null), [validation, setValidation] = useState<string | null>(null);
   const [focusRequest, setFocusRequest] = useState<WorkerProfileFocusRequest | null>(null), focusRequestSequence = useRef(0);
   // Legacy identity links continue the same AI conversation.
   const params = useLocalSearchParams<{ uredi?: string; n?: string }>(), openedFor = useRef<string | null>(null);
-  const setLocal = (next: Draft) => { draftGeneration.current++; draftRef.current = next; setDraft(next); };
+  const setLocal = (next: Draft) => { nextDraftGeneration(); draftRef.current = next; setDraft(next); };
   useEffect(() => {
     if (!editor.data || transportBusy) return;
     const { profile, read: sequence } = editor.data, attempt = pendingRef.current;
@@ -112,9 +121,9 @@ function OwnedWorkerProfile({ accountId, accountRevision }: { accountId?: string
     });
     return () => { current = false; };
   }, [foreground, resumeRequired, transportBusy, editor.refresh, focusEpoch, owns]);
-  const focus = lifecycle.current.focus, generation = lifecycle.current.generation, renderedDraft = draftGeneration.current;
+  const focus = life.focus, generation = life.generation;
   const current = () => owns() && !!focus && lifecycle.current.focus === focus && lifecycle.current.active && lifecycle.current.generation === generation;
-  const enabled = current() && !resumeRequired && !transportBusy && !editor.busy && !editor.loading && !editor.error && !editor.uncertain;
+  const enabled = owns() && !!focus && life.active && !resumeRequired && !transportBusy && !editor.busy && !editor.loading && !editor.error && !editor.uncertain;
   const goBack = () => {
     if (!current() || transportRef.current || pendingRef.current) return;
     returningTo.current = null;
@@ -131,24 +140,39 @@ function OwnedWorkerProfile({ accountId, accountRevision }: { accountId?: string
     if (!enabled || latestStatus.current === 'SUSPENDED' || transportRef.current || pendingRef.current || renderedDraft !== draftGeneration.current || !draftRef.current || !current()) return;
     setLocal({ ...draftRef.current, value }); setMessage(null); setValidation(null); setFocusRequest(null);
   };
+  // The AI entry preserves ownership and any unresolved legacy save.
+  const openConversation = (part?: WorkerAiPart, activation = false) => {
+    if (!enabled || !current() || transportRef.current || pendingRef.current || latestStatus.current === 'SUSPENDED') return;
+    if (draftRef.current && JSON.stringify(draftRef.current.value) !== JSON.stringify(draftRef.current.initial)) {
+      setValidation('Sačuvajte unos pre otvaranja razgovora.'); return;
+    }
+    if(activation){
+      router.navigate({pathname:'/profil/razgovor',params:{activationRequest:noviUuidZahtevId()}});
+    }else if(part && accountId){
+      const correction = rememberAiCorrection({accountId,accountRevision},`worker.${part}`);
+      if(correction)router.navigate({pathname:'/profil/razgovor',params:{aiCorrection:correction.token}});
+    }else router.navigate('/profil/razgovor');
+  };
   // One attempt at a time: a command is sent once, its whole pipeline stays owned until it settles, and the profile is read back before it is called saved.
   const commit = async (attempt: Attempt) => {
     await editor.save(async () => {
       transportRef.current = true; setTransportBusy(true); pendingRef.current = attempt; setPending(attempt); setMessage(null); setValidation(null);
-      try {
-        // The existing writer bounds each of its four authenticated operations
-        // to 15s. Keep its whole pipeline owned until it settles; never replay it.
-        const result = await bounded(() => izvor.azurirajRadnikProfil(attempt.command), 65_000);
-        if (!current()) return failed();
-        if (!result.ok) return failed();
-        const refreshed = await read();
-        if (!current() || !refreshed.ok || !workerReadbackMatches(refreshed.podatak.profile, attempt.expected, attempt.profileId)) return failed();
-        return refreshed;
-      } catch { return failed(); }
-      finally {
+      return settleAfter(async () => {
+        const outcome = await attemptRun(async () => {
+          // The existing writer bounds each of its four authenticated operations
+          // to 15s. Keep its whole pipeline owned until it settles; never replay it.
+          const result = await bounded(() => izvor.azurirajRadnikProfil(attempt.command), 65_000);
+          if (!current()) return failed();
+          if (!result.ok) return failed();
+          const refreshed = await read();
+          if (!current() || !refreshed.ok || !workerReadbackMatches(refreshed.podatak.profile, attempt.expected, attempt.profileId)) return failed();
+          return refreshed;
+        });
+        return outcome.threw ? failed() : outcome.value;
+      }, () => {
         transportRef.current = false;
         if (owns()) { setTransportBusy(false); if (!current()) setResumeRequired(true); }
-      }
+      });
     });
   };
   const save = async (activate: boolean) => {
@@ -166,7 +190,7 @@ function OwnedWorkerProfile({ accountId, accountRevision }: { accountId?: string
   const refresh = () => { if (current() && !transportRef.current) { setMessage(null); void editor.refresh(); } };
   const editAfterRead = () => {
     if (!enabled || !current() || transportRef.current || !editor.data || !pendingRef.current || editor.data.read <= pendingRef.current.afterRead) return;
-    pendingRef.current = null; setPending(null); setMessage(null); setValidation(null); draftGeneration.current++;
+    pendingRef.current = null; setPending(null); setMessage(null); setValidation(null); nextDraftGeneration();
   };
   const navigate = (path: WorkerNavigation, pointOnly = false) => {
     if (!enabled || !current() || transportRef.current || pendingRef.current) return;
@@ -221,7 +245,7 @@ function OwnedWorkerProfile({ accountId, accountRevision }: { accountId?: string
     openConversation('identity');
   }, [params.uredi, params.n, profile, enabled]);
   const leave = useUnsavedProfileBack({ dirty: localDirty, busy: transportBusy || editor.busy, uncertain: !!pending || editor.uncertain,
-    revision: draftGeneration.current, onBack: goBack });
+    revision: renderedDraft, onBack: goBack });
   const pendingBack = () => {
     if (!transportRef.current && !pendingRef.current) return false;
     setValidation('Prvo proverite ishod čuvanja. Vaš unos je zadržan.'); return true;
@@ -250,23 +274,13 @@ function OwnedWorkerProfile({ accountId, accountRevision }: { accountId?: string
   // grant activation or relax the separate legacy writer's location requirements.
   const locationReady = legacyLocationReady || savedAreasReady || remoteOnly;
   // Ordinary service facts can only be changed through the interview.
-  const primary: { label: string; run: () => void; activates?: boolean } =
+  // No entry of this screen activates the profile itself: activation is asked in the interview (WI-40 keeps this a plain value,
+  // because the compiler cannot read a flag out of an object that also holds the handlers).
+  const primaryActivates = false as boolean;
+  const primary: { label: string; run: () => void } =
     status === 'SUSPENDED' ? { label: 'Proverite profil', run: refresh } :
     status === 'ACTIVE' ? { label: 'Uredite kroz razgovor', run: () => openConversation() } :
     { label: firstSave ? 'Započnite razgovor' : 'Nastavite kroz razgovor', run: () => openConversation(undefined, true) };
-  // The AI entry preserves ownership and any unresolved legacy save.
-  const openConversation = (part?: WorkerAiPart, activation = false) => {
-    if (!enabled || !current() || transportRef.current || pendingRef.current || latestStatus.current === 'SUSPENDED') return;
-    if (draftRef.current && JSON.stringify(draftRef.current.value) !== JSON.stringify(draftRef.current.initial)) {
-      setValidation('Sačuvajte unos pre otvaranja razgovora.'); return;
-    }
-    if(activation){
-      router.navigate({pathname:'/profil/razgovor',params:{activationRequest:noviUuidZahtevId()}});
-    }else if(part && accountId){
-      const correction = rememberAiCorrection({accountId,accountRevision},`worker.${part}`);
-      if(correction)router.navigate({pathname:'/profil/razgovor',params:{aiCorrection:correction.token}});
-    }else router.navigate('/profil/razgovor');
-  };
   // The answer to a save stands in the footer, above the button that was pressed (it used to sit at the top of the scroll).
   // What the profile does with its data is behind the "ⓘ" in the bar, not a block of sentences on the screen (owner's phone, 8 Oct 2026).
   const nameWorking = transportBusy && nameOnly;
@@ -280,14 +294,14 @@ function OwnedWorkerProfile({ accountId, accountRevision }: { accountId?: string
     held={!!pending && !transportBusy}>
     {pending && (editor.uncertain || editor.error || status === 'SUSPENDED') ? <V2Action label="Pogledajte sačuvani profil" disabled={transportBusy} onPress={refresh} style={brandAction} />
       : <V2Action label={transportBusy ? 'Čuvamo profil…' : pending ? 'Sačuvajte ponovo' : primary.label}
-        disabled={!enabled || (!!primary.activates && !pending && account.state === 'loading')} loading={transportBusy} success={!!message}
+        disabled={!enabled || (primaryActivates && !pending && account.state === 'loading')} loading={transportBusy} success={!!message}
         onPress={() => { if (pending) void save(false); else primary.run(); }}
         style={brandAction} />}
     {pending && enabled ? <V2Action tone="neutral" label="Izmenite podatke" kind="quiet" onPress={editAfterRead} /> : null}
   </WorkerProfileFooter> : undefined}>
     {!visible ? <WorkerProfileStatus loading={!foreground || resumeRequired || editor.loading || transportBusy} error={editor.error} retry={refresh} />
       : <View testID="worker-profile-reading" onLayout={resumeReading}><WorkerProfileForm draft={reading ? workerDraft(profile) : draft!.value} change={change} disabled={!enabled || !!pending} status={status} navigate={navigate} focusRequest={focusRequest}
-        checks={{ basics: basicsReady, area: locationReady }} readyToActivate={!!primary.activates && !pending}
+        checks={{ basics: basicsReady, area: locationReady }} readyToActivate={primaryActivates && !pending}
         openConversation={openConversation} showConversationAction={!(reading && status === 'DRAFT')} profileExists={profile !== null} introOnly={introOnly}
         reading={reading} aiOnly onEditPart={editPart} face={face} rating={accountId ? <RatingLine accountId={accountId} /> : undefined}
         executionModes={executionModes.view} refreshModes={executionModes.refresh} confirmMap={() => openConversation('area')}

@@ -12,6 +12,8 @@ import { SettingsRow } from '../settings/SettingsPresentation';
 import { useConfirmSheet } from '../system/ConfirmSheet';
 import { useReducedMotion } from '../system/motion';
 import { ClosureView, closureUnconfirmedCopy, type ClosureBlockerPlace, type ClosureModel } from './ClosurePresentation';
+import { useSyncRef } from '../../hooks/useSyncRef';
+import { attempt as attemptRun, settle as settleAfter } from '../../lib/settle';
 
 /**
  * The entry on Privatnost i podaci: a quiet row for something done once in a long while, with no red (the seriousness is
@@ -49,39 +51,49 @@ export function ClosureDialog({ onClose, closeRequestRef }: { onClose: () => voi
   // question's own token and by the review it asked about: a confirm kept across a refresh or a refocus starts nothing.
   const confirm = useConfirmSheet(), closeQuestion = confirm.close;
   const dialog = useRef<object | null>(null);
-  const reviewRef = useRef(review); reviewRef.current = review;
+  const reviewRef = useRef(review); useSyncRef(reviewRef, review);
   const retireQuestion = () => { dialog.current = null; closeQuestion(); };
   const live = (token: object | null) => token !== null && focus.current === token && !leaving.current && active.current && !!accountId
     && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision;
 
-  async function finishIntent(i: ClosureIntent, token: object) {
-    if (!live(token)) return;
-    await closureIntentJournal.clear(i.accountId, i.clientRequestId, () => live(token)); if (!live(token)) return;
-    // A different dialog may have saved another intent. Clearing this key is
-    // not permission to discard its successor or to start a new command.
-    const pending = await closureIntentJournal.load(i.accountId); if (!live(token)) return;
-    setIntent(pending); setAbsent(false); setReview(null); setState(null);
-    if (pending) await readIntent(pending, token); else await readReview(token);
-  }
-  async function readIntent(i: ClosureIntent, token: object, knownRefusal = false) {
-    if (i.kind === 'START') {
-      const result = await closureExecutionClientService.read(i.clientRequestId, owner); if (!live(token)) return;
-      if (!result.ok) { setMessage(result.poruka); return; }
-      if (!result.podatak.found && knownRefusal) { await finishIntent(i, token); return; }
-      setAbsent(!result.podatak.found); setState(result.podatak.execution);
-      setMessage(result.podatak.found ? '' : closureUnconfirmedCopy.START);
-    } else {
-      const result = await accountClosureClientService.readReceipt(i.clientRequestId, owner); if (!live(token)) return;
-      if (!result.ok) { setMessage(result.poruka); return; }
-      if (!result.podatak.found && !knownRefusal) { setAbsent(true); setMessage(closureUnconfirmedCopy.PREPARE); return; }
-      await finishIntent(i, token);
-    }
-  }
   async function readReview(token: object) {
     const result = await closureExecutionClientService.review(owner); if (!live(token)) return;
     if (!result.ok) { setMessage(result.poruka); return; }
     setReview(result.podatak);
   }
+  // Reading an intent can finish it, and finishing one reads the next saved intent: one loop instead of two functions that
+  // call each other (WI-40: the compiler does not rewrite hoisted mutual references). The steps are the ones they took.
+  async function followIntent(first: ClosureIntent, token: object, knownRefusal: boolean, finishFirst: boolean) {
+    let i = first, refusal = knownRefusal, finishing = finishFirst;
+    while (true) {
+      if (!finishing) {
+        if (i.kind === 'START') {
+          const result = await closureExecutionClientService.read(i.clientRequestId, owner); if (!live(token)) return;
+          if (!result.ok) { setMessage(result.poruka); return; }
+          if (!(!result.podatak.found && refusal)) {
+            setAbsent(!result.podatak.found); setState(result.podatak.execution);
+            setMessage(result.podatak.found ? '' : closureUnconfirmedCopy.START);
+            return;
+          }
+        } else {
+          const result = await accountClosureClientService.readReceipt(i.clientRequestId, owner); if (!live(token)) return;
+          if (!result.ok) { setMessage(result.poruka); return; }
+          if (!result.podatak.found && !refusal) { setAbsent(true); setMessage(closureUnconfirmedCopy.PREPARE); return; }
+        }
+      }
+      // Finishing: clear this intent, then read the one a different dialog may have saved.
+      if (!live(token)) return;
+      await closureIntentJournal.clear(i.accountId, i.clientRequestId, () => live(token)); if (!live(token)) return;
+      // A different dialog may have saved another intent. Clearing this key is
+      // not permission to discard its successor or to start a new command.
+      const pending = await closureIntentJournal.load(i.accountId); if (!live(token)) return;
+      setIntent(pending); setAbsent(false); setReview(null); setState(null);
+      if (!pending) { await readReview(token); return; }
+      i = pending; refusal = false; finishing = false;
+    }
+  }
+  const finishIntent = (i: ClosureIntent, token: object) => followIntent(i, token, false, true);
+  const readIntent = (i: ClosureIntent, token: object, knownRefusal = false) => followIntent(i, token, knownRefusal, false);
   async function restore(token: object) {
     if (!live(token)) return;
     retireQuestion();
@@ -96,24 +108,28 @@ export function ClosureDialog({ onClose, closeRequestRef }: { onClose: () => voi
   async function run(work: (token: object) => Promise<void>, doing: Working = null, token = visit) {
     if (!live(token) || locked.current) return;
     locked.current = true; setBusy(true); setWorking(doing); setMessage('');
-    try { await work(token!); } catch { if (live(token)) setMessage(closureUnconfirmedCopy.CAUGHT); }
-    finally { if (live(token)) { locked.current = false; setBusy(false); setWorking(null); } }
+    await settleAfter(async () => {
+      const outcome = await attemptRun(() => work(token!));
+      if (outcome.threw && live(token)) setMessage(closureUnconfirmedCopy.CAUGHT);
+    }, () => { if (live(token)) { locked.current = false; setBusy(false); setWorking(null); } });
   }
+  // The focus scope opens with the committed flow (WI-40: a synced ref instead of a suppressed dependency list).
+  const flow = useRef({ restore, run, retireQuestion, live }); useSyncRef(flow, { restore, run, retireQuestion, live });
   useFocusEffect(useCallback(() => {
+    const { restore, run, live } = flow.current;
     const token = {}; focus.current = token; setVisit(token); leaving.current = false; locked.current = true; setBusy(true); setWorking(null);
-    void restore(token).catch(() => { if (live(token)) setMessage('Sačuvani zahtev trenutno nije dostupan. Pokušaj ponovo.'); })
+    void restore(token).catch(() => { if (live(token)) setMessage('Sačuvani zahtev trenutno nije dostupan. Pokušajte ponovo.'); })
       .finally(() => { if (live(token)) { locked.current = false; setBusy(false); setWorking(null); } });
     const subscription = AppState.addEventListener('change', next => {
       active.current = next === 'active';
       if (leaving.current) return;
-      if (!active.current) { focus.current = null; locked.current = false; retireQuestion(); }
+      if (!active.current) { focus.current = null; locked.current = false; flow.current.retireQuestion(); }
       // Back in the foreground the flow reads again, and says so on its own check button (round 5 review: every button
       // went grey with no spinner and no words).
       else if (focus.current === null) { const foreground = {}; focus.current = foreground; setVisit(foreground); void run(restore, 'refresh', foreground); }
     });
-    return () => { focus.current = null; locked.current = false; retireQuestion(); subscription.remove(); };
+    return () => { focus.current = null; locked.current = false; flow.current.retireQuestion(); subscription.remove(); };
   // Scope follows account incarnation; token refresh leaves the pending intent intact.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accountId, accountRevision]));
   async function send(i: ClosureIntent, token: object) {
     if (!live(token)) return;
@@ -146,7 +162,7 @@ export function ClosureDialog({ onClose, closeRequestRef }: { onClose: () => voi
   const askStart = () => {
     if (!live(visit) || busy || locked.current || intent || !review?.ready || dialog.current) return;
     const token = {}, asked = review; dialog.current = token;
-    confirm.ask({ title: 'Zatvoriti nalog?', message: 'Posle ovog koraka nalog se zaključava i podaci se uklanjaju. To ne možeš da poništiš.',
+    confirm.ask({ title: 'Zatvoriti nalog?', message: 'Posle ovog koraka nalog se zaključava i podaci se uklanjaju. To ne možete da poništite.',
       confirmLabel: 'Da, trajno zatvori nalog', cancelLabel: 'Odustanite', tone: 'danger',
       onCancel: () => { if (dialog.current === token) dialog.current = null; },
       onConfirm: () => {

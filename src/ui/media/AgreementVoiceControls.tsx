@@ -7,7 +7,6 @@ import { voiceClock } from '../../features/voiceMessages/voiceCopy';
 import { Press } from '../Press';
 import { T } from '../Text';
 import { Glyph } from '../system/Glyph';
-import { tick } from '../system/haptics';
 import { sys } from '../system/tokens';
 import { usePressLift } from '../system/usePressLift';
 import { useLayoutClass } from '../system/textScale';
@@ -52,14 +51,6 @@ export function AgreementVoiceMic({ voice }: { voice: AgreementVoiceController }
     ? capturing ? 'Zaustavite snimanje i pregledajte glasovnu poruku' : 'Snimite glasovnu poruku'
     : 'Držite za glasovnu poruku';
   const MicTarget = voice.screenReader ? Press : Animated.View;
-  // The recording REALLY began (the microphone is open, not merely touched): one tick, as the picture changes (spec M-04, rule R5).
-  // A tick is not movement and follows no reduced-motion setting (`system/haptics`).
-  const recording = state.phase === 'recording';
-  const wasRecording = useRef(false);
-  useEffect(() => {
-    if (recording && !wasRecording.current) tick('gestureStart');
-    wasRecording.current = recording;
-  }, [recording]);
   useEffect(() => {
     if (!capturing && held.current) {
       held.current = false;
@@ -67,7 +58,7 @@ export function AgreementVoiceMic({ voice }: { voice: AgreementVoiceController }
     }
   }, [capturing, lift]);
   // Called off by dragging away or by the system taking the touch: the recording is dropped, and that is felt as a refusal.
-  const cancel = () => { if (held.current) { held.current = false; lift.settle(); tick('cancel'); void voice.cancel(); } };
+  const cancel = () => { if (held.current) { held.current = false; lift.settle(); void voice.cancel(); } };
   return <MicTarget accessible accessibilityRole="button" accessibilityLabel={label}
     accessibilityHint={voice.review ? `Snimak prvo preslušajte, pa izaberite „Pošaljite snimak“.${voice.screenReader ? '' : ' Povucite nagore da odustanete.'}` : 'Držite dok govorite. Puštanje dugmeta šalje snimak. Povucite nagore da otkažete.'}
     accessibilityState={{ disabled, busy: state.phase === 'requesting' }} disabled={disabled}
@@ -79,14 +70,14 @@ export function AgreementVoiceMic({ voice }: { voice: AgreementVoiceController }
     }}
     onResponderRelease={voice.screenReader ? undefined : () => {
       if (!held.current) return;
-      held.current = false; lift.settle(); tick('gestureEnd'); void voice.release();
+      held.current = false; lift.settle(); void voice.release();
     }}
     onResponderTerminate={voice.screenReader ? undefined : cancel}
     onResponderTerminationRequest={voice.screenReader ? undefined : () => true}
     onResponderMove={voice.screenReader ? undefined : event => {
       if (held.current && (startY.current - event.nativeEvent.pageY > 70 || Math.abs(startX.current - (event.nativeEvent.pageX ?? startX.current)) > 70)) cancel();
     }}
-    onPress={voice.screenReader ? () => { if (capturing) tick('gestureEnd'); void (capturing ? voice.release() : voice.begin()); } : undefined}
+    onPress={voice.screenReader ? () => { void (capturing ? voice.release() : voice.begin()); } : undefined}
     style={[s.mic, capturing && s.primary, disabled && s.disabled, !voice.screenReader && lift.style]}>
     <Glyph name="mic" size={24} tone={capturing ? 'onGreen' : 'ink'} />
   </MicTarget>;

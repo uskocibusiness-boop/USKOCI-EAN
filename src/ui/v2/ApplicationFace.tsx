@@ -1,3 +1,4 @@
+import { useSyncRef } from '../../hooks/useSyncRef';
 import { memo, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -77,7 +78,7 @@ export function applicationValue(row: Pick<MojaPrijavaProjekcija, 'cena' | 'osno
 export function workerPrijava(row: MojaPrijavaProjekcija, fresh = false): PrijavaModel {
   const note = row.napomena?.trim();
   const calendarReason: PrijavaModel['reason'] = row.terminZauzet && ['SUBMITTED', 'VIEWED', 'SHORTLISTED'].includes(row.stanje)
-    ? { text: 'Termin zauzet · imaš drugi Dogovor u ovo vreme. Prijava ostaje sačuvana.', tone: 'warn' } : null;
+    ? { text: 'Termin zauzet · imate drugi Dogovor u ovo vreme. Prijava ostaje sačuvana.', tone: 'warn' } : null;
   const priceReason: PrijavaModel['reason'] = row.osnovicaZaProveru
     ? { text: 'Proverite cenu i način obračuna prijave.', tone: 'warn' } : null;
   return { status: STATUS[row.stanje], reason: calendarReason ?? priceReason ?? REASON[row.stanje] ?? null, who: { kind: 'task', title: readableTitle(row.naslov) },
@@ -153,17 +154,20 @@ function ApplicationCardBase({ row, onTask, onAgreement, onWithdraw, onReview, e
   // A conservative text rule, not measured line count: short notes are never clipped. Every clipped note has a control.
   const longNote = note.length > 80 || /[\r\n]/.test(note);
   const noteIdentity = [row.prijavaId, row.potrebaId, row.potrebaRevizija, row.prijavaRevizija, row.prijavaVerzija, row.stanje].join(':');
-  const noteScope = useRef({ identity: noteIdentity, note, disabled });
-  if (noteScope.current.identity !== noteIdentity || noteScope.current.note !== note) {
-    noteScope.current = { identity: noteIdentity, note, disabled };
+  // A fresh owner object for every note identity, held as state adjusted during render (WI-40); the callbacks read the
+  // committed owner and `disabled` through a synced ref, as they read the mutated field before.
+  const [noteScope, setNoteScope] = useState(() => ({ identity: noteIdentity, note }));
+  let noteOwner = noteScope;
+  if (noteScope.identity !== noteIdentity || noteScope.note !== note) {
+    noteOwner = { identity: noteIdentity, note };
+    setNoteScope(noteOwner);
   }
-  const noteOwner = noteScope.current;
-  noteOwner.disabled = disabled;
+  const noteLatest = useRef({ owner: noteOwner, disabled }); useSyncRef(noteLatest, { owner: noteOwner, disabled });
   const [openNote, setOpenNote] = useState<typeof noteOwner | null>(null);
   const noteExpanded = openNote === noteOwner;
   const toggleNote = () => {
     // Retired callbacks cannot reopen a replacement row, including identity A -> B -> A.
-    if (noteScope.current !== noteOwner || noteOwner.disabled) return;
+    if (noteLatest.current.owner !== noteOwner || noteLatest.current.disabled) return;
     setOpenNote(current => current === noteOwner ? null : noteOwner);
   };
   const noteLabel = noteExpanded ? 'Prikažite manje' : 'Prikažite celu poruku';
@@ -173,14 +177,14 @@ function ApplicationCardBase({ row, onTask, onAgreement, onWithdraw, onReview, e
   return <Animated.View style={lift.style}>
     <Surface kind="record" style={recordFlush}>
       <Press accessibilityRole="button" accessibilityLabel={`${opensAgreement ? 'Otvorite Dogovor' : 'Otvorite zadatak'}: ${title}`} accessibilityValue={{ text: applicationSpoken(row, fresh) }}
-        accessibilityState={{ disabled }} disabled={disabled} onPress={opensAgreement ? onAgreement : onTask} onPressIn={lift.give} onPressOut={lift.settle} haptic="select" scaleTo={1}
+        accessibilityState={{ disabled }} disabled={disabled} onPress={opensAgreement ? onAgreement : onTask} onPressIn={lift.give} onPressOut={lift.settle} scaleTo={1}
         style={recordBody}>
         <ApplicationSummary row={row} large={large} disabled={disabled} noteCollapsed={longNote && !noteExpanded} fresh={fresh} />
       </Press>
       {/* A read-only sibling, never a nested press inside the task destination or the application command. */}
       {longNote ? <Press accessibilityRole="button" accessibilityLabel={noteLabel}
         accessibilityHint={`Poruka uz prijavu: ${title}`} accessibilityState={{ expanded: noteExpanded, disabled }}
-        disabled={disabled} onPress={toggleNote} haptic="select" scaleTo={1} hitSlop={0} style={s.noteToggle}>
+        disabled={disabled} onPress={toggleNote} scaleTo={1} hitSlop={0} style={s.noteToggle}>
         <T variant="note" tone={disabled ? 'muted' : 'ink'}>{noteLabel}</T>
       </Press> : null}
       {/* No hit slop: the line is the border between reading controls and the application command. */}

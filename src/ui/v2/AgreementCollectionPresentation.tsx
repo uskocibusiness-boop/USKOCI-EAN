@@ -25,6 +25,7 @@ import { DiscoveryChipRow, type QuickChip } from './discovery/DiscoveryChipRow';
 import { DateRangeGrid } from './discovery/DateRangeGrid';
 import { GroupHeader } from '../agreements/GroupHeader';
 import { agreementAttention, filterHistory, groupActiveAgreementTasks, type HistoryFilter, filterAgreementRole, groupAgreementTasks, isActiveAgreementTask, type AgreementTaskGroup, type AgreementRoleFilter } from '../agreements/agreementListModel';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 /** The root and its previous-collaborations view share the same owned list and filters. */
 export type AgreementCollectionSection = 'active' | 'history';
@@ -93,6 +94,23 @@ function inRange(task: AgreementTaskGroup, range: { from: string; to: string | n
     return day >= range.from && day <= to;
   });
 }
+/**
+ * The offsets of the lists (WI-40): a search result starts at its top and keeps its place while the same search stays, the
+ * plain list of a section keeps its place. Kept outside React state on purpose: a scroll must not draw the list again.
+ */
+function scrollMemory() {
+  const search: Record<AgreementCollectionSection, { query: string; offset: number }> = { active: { query: '', offset: 0 }, history: { query: '', offset: 0 } };
+  const plain: Record<AgreementCollectionSection, number> = { active: 0, history: 0 };
+  const own = (section: AgreementCollectionSection, query: string) => {
+    if (search[section].query !== query) search[section] = { query, offset: 0 };
+    return search[section];
+  };
+  return {
+    // Every read and write first retires the search offset of a different query, also the empty one (as drawing did before).
+    read: (section: AgreementCollectionSection, query: string) => { const held = own(section, query); return query ? held.offset : plain[section]; },
+    write(section: AgreementCollectionSection, query: string, y: number) { const held = own(section, query); if (query) held.offset = y; else plain[section] = y; },
+  };
+}
 /** D01 shares the accepted Agreement projection in both account roles. Presentation only. */
 export function AgreementCollectionPresentation(props: Props) {
   const { items, section, confirmationOnly, loading, error, onOpen, onRate } = props;
@@ -101,9 +119,8 @@ export function AgreementCollectionPresentation(props: Props) {
     onChange: (query: string) => setOwnSearch(value => ({ ...value, [section]: { open: true, query: query.slice(0, AGREEMENT_SEARCH_MAX_LENGTH) } })),
     onToggle: () => setOwnSearch(value => ({ ...value, [section]: value[section].open ? { query: '', open: false } : { ...value[section], open: true } })) };
   const query = agreementSearchQuery(search.query);
-  const searchOffsets = useRef({ active: { query: '', offset: 0 }, history: { query: '', offset: 0 } });
-  if (searchOffsets.current[section].query !== query) searchOffsets.current[section] = { query, offset: 0 };
-  const scrollOffsets = useRef<Record<AgreementCollectionSection, number>>({ active: 0, history: 0 });
+  // Where each list stood, kept across its remounts (one per section and search); written by scrolling, read when a list mounts.
+  const [offsets] = useState(scrollMemory);
   const stale = !!props.refreshError && !loading && !error;
   // The pull spinner answers a pull only; a read of its own (a focus, a tab) does not raise it (the owner's "dot", 8 Oct 2026).
   const pull = usePullRefresh(props.onRefresh, !!(props.refreshing ?? loading));
@@ -129,7 +146,7 @@ export function AgreementCollectionPresentation(props: Props) {
   const historyItems = useMemo(() => tasks.filter(task => !isActiveAgreementTask(task)), [tasks]);
   const [ownExpandedKey, setOwnExpandedKey] = useState<string | null>(null);
   const expandedKey = props.expandedTaskKey === undefined ? ownExpandedKey : props.expandedTaskKey;
-  const expandRef = useRef(props.onExpandedTask); expandRef.current = props.onExpandedTask;
+  const expandRef = useRef(props.onExpandedTask); useSyncRef(expandRef, props.onExpandedTask);
   const expand = useCallback((key: string | null, witness: DogovorProjekcija) => {
     if (expandRef.current) expandRef.current(key, witness); else setOwnExpandedKey(key);
   }, []);
@@ -158,22 +175,23 @@ export function AgreementCollectionPresentation(props: Props) {
   const appear = useAppear();
   // The waiting state was on screen before these rows: they are news, so the first few arrive once (M-02). A warm return
   // with rows already there and a change of set or filter stay still.
-  const sawLoading = useRef(false);
-  if (loading) sawLoading.current = true;
-  appear.settle(rows.filter(row => row.kind === 'item').map(keyOf), JSON.stringify([section, filtering, historyFilter, roleFilter, query]), { afterLoading: sawLoading.current });
+  // Once loading was seen it stays seen (WI-40: state adjusted while drawing, instead of a ref written there).
+  const [sawLoading, setSawLoading] = useState(false);
+  if (loading && !sawLoading) setSawLoading(true);
+  appear.settle(rows.filter(row => row.kind === 'item').map(keyOf), JSON.stringify([section, filtering, historyFilter, roleFilter, query]), { afterLoading: sawLoading || loading });
   // `useAppear` returns a new object each render over the same two refs, and the route's `onOpen`
   // is a fresh closure each render; both are read through refs so `renderItem` keeps its identity.
-  const appearRef = useRef(appear); appearRef.current = appear;
-  const openRef = useRef(onOpen); openRef.current = onOpen;
-  const rateRef = useRef(onRate); rateRef.current = onRate;
+  const appearRef = useRef(appear); useSyncRef(appearRef, appear);
+  const openRef = useRef(onOpen); useSyncRef(openRef, onOpen);
+  const rateRef = useRef(onRate); useSyncRef(rateRef, onRate);
   const openItem = useCallback((item: DogovorProjekcija) => openRef.current(item), []);
   const rateItem = useCallback((item: DogovorProjekcija) => rateRef.current?.(item), []);
   const rates = !!onRate;
   const cancellations = props.cancellations;
   const ownerCapacities = props.ownerCapacities;
-  const ownerTaskRef = useRef(props.onOpenOwnerTask); ownerTaskRef.current = props.onOpenOwnerTask;
+  const ownerTaskRef = useRef(props.onOpenOwnerTask); useSyncRef(ownerTaskRef, props.onOpenOwnerTask);
   const openOwnerTask = useCallback((taskId: string, witness: DogovorProjekcija) => ownerTaskRef.current?.(taskId, witness), []);
-  const taskRef = useRef(props.onOpenTask); taskRef.current = props.onOpenTask;
+  const taskRef = useRef(props.onOpenTask); useSyncRef(taskRef, props.onOpenTask);
   const openTask = useCallback((group: AgreementTaskGroup) => taskRef.current?.(group), []);
   const renderItem = useCallback(({ item: row, index }: ListRenderItemInfo<ListRow>) => row.kind === 'group'
     ? <GroupHeader title={row.title} first={index === 0} />
@@ -248,7 +266,7 @@ export function AgreementCollectionPresentation(props: Props) {
     <DiscoveryChipRow chips={capsules} testID="agreement-capsules" />
     {dateLabel ? <View style={s.activeFilter}>
       <T variant="meta" tone="muted">Datum: {dateLabel}</T>
-      <Press accessibilityRole="button" accessibilityLabel="Uklonite filter datuma" onPress={() => setDateRange(null)} haptic="select" style={s.clearFilter}>
+      <Press accessibilityRole="button" accessibilityLabel="Uklonite filter datuma" onPress={() => setDateRange(null)} style={s.clearFilter}>
         <Glyph name="close" size={16} tone="muted" />
       </Press>
     </View> : null}
@@ -264,24 +282,22 @@ export function AgreementCollectionPresentation(props: Props) {
           <V2Action tone="neutral" kind="quiet" label="Poništite" onPress={() => { setPendingRange(null); setDateRange(null); setFiltersOpen(false); }} />
           <V2Action tone="neutral" label="Primenite" disabled={!pendingRange} onPress={() => { setDateRange(pendingRange); setFiltersOpen(false); }} />
         </View>
-        {props.onCalendar ? <Press accessibilityRole="button" accessibilityLabel="Otvorite Raspored" onPress={() => { setFiltersOpen(false); props.onCalendar?.(); }}
-          haptic="select" style={s.calendarLink}><Glyph name="calendar" size={20} tone="green" /><T variant="note" tone="green">Otvorite Raspored</T></Press> : null}
+        {props.onCalendar ? <Press accessibilityRole="button" accessibilityLabel="Otvorite Raspored" onPress={() => { setFiltersOpen(false); props.onCalendar?.(); }} style={s.calendarLink}><Glyph name="calendar" size={20} tone="green" /><T variant="note" tone="green">Otvorite Raspored</T></Press> : null}
       </View>
     </Modal> : null}
     {props.refreshError && !loading && !error ? <View style={s.refreshNotice} accessibilityLiveRegion="polite">
       <Surface kind="note" tone="warn">
         <T variant="note">Nismo uspeli da osvežimo Dogovore. Prikazano je poslednje učitano stanje.</T>
         <Press accessibilityRole="button" accessibilityLabel="Ponovo osvežite Dogovore"
-          onPress={props.onRefresh} haptic="select" style={s.refreshAction}>
+          onPress={props.onRefresh} style={s.refreshAction}>
           <Glyph name="refresh" size={20} tone="green" />
           <T variant="note" tone="green">Pokušajte ponovo</T>
         </Press>
       </Surface>
     </View> : null}
     <FlatList<ListRow> key={`${section}:${query}`} data={loading || error ? [] : rows} keyExtractor={keyOf} refreshing={pull.refreshing}
-      contentOffset={{ x: 0, y: query ? searchOffsets.current[section].offset : scrollOffsets.current[section] }}
-      onScroll={event => { const y = Math.max(0, event.nativeEvent.contentOffset.y);
-        if (query) searchOffsets.current[section].offset = y; else scrollOffsets.current[section] = y; }} scrollEventThrottle={32}
+      contentOffset={{ x: 0, y: offsets.read(section, query) }}
+      onScroll={event => { offsets.write(section, query, Math.max(0, event.nativeEvent.contentOffset.y)); }} scrollEventThrottle={32}
       onRefresh={pull.onRefresh} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false} contentContainerStyle={s.list} ListEmptyComponent={empty}
       onEndReached={() => { if (freshRead && !props.refreshing && props.pagination?.hasMore && !props.pagination.loadingMore && !props.pagination.moreError) props.pagination.onMore(); }}
       onEndReachedThreshold={0.4}

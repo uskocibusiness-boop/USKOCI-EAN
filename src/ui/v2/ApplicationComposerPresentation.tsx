@@ -1,3 +1,4 @@
+import { useSyncRef } from '../../hooks/useSyncRef';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Keyboard, StyleSheet, TextInput, View } from 'react-native';
 import type { PotrebaProjekcija, PrilikaProjekcija } from '../../contracts/projections';
@@ -9,7 +10,6 @@ import { ProductSheet } from '../product/ProductSheet';
 import { FactArt } from '../system/FactArt';
 import { FactRow } from '../system/FactRow';
 import { FlowFooter } from '../system/FlowFooter';
-import { tick } from '../system/haptics';
 import { InfoButton } from '../system/InfoButton';
 import { KeyValueRow } from '../system/KeyValueRow';
 import { layout } from '../system/layout';
@@ -212,11 +212,6 @@ function SentReceipt({ fresh, price, hourly, title, people, time, timeNote, mess
 }) {
   const reduced = useReducedMotion();
   const still = !fresh || reduced;
-  useEffect(() => {
-    if (!fresh) return;
-    const timer = setTimeout(() => tick('light'), reduced ? 0 : TAG_GONE);
-    return () => clearTimeout(timer);
-  }, [fresh, reduced]);
   const leaving = useMomentPart(still, TAG_HOLDS, sys.motion.exit);
   const tag = { opacity: leaving.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
     transform: [{ translateY: leaving.interpolate({ inputRange: [0, 1], outputRange: [0, -sys.space.sm] }) }] };
@@ -278,7 +273,7 @@ export function ApplicationComposerPresentation({ applicationPriceBasis, need, o
   const [review, setReview] = useState<{ key: string } | null>(() => initialSheet === 'review' ? { key: reviewKey } : null);
   const [focused, setFocused] = useState<'price' | 'note' | null>(null);
   // The success mark springs only when the send was confirmed while this screen was open.
-  const confirmedAtMount = useRef(confirmed).current;
+  const [confirmedAtMount] = useState(confirmed);
   // While the keyboard is up the footer keeps only the action and its reason: at 320 dp and Large text the summary
   // would leave almost no room for the field being typed into.
   const [keyboard, setKeyboard] = useState(false);
@@ -291,7 +286,7 @@ export function ApplicationComposerPresentation({ applicationPriceBasis, need, o
   // during Android's keyboard resize can retain an offset below its price.
   const reviewing = !!review && review.key === reviewKey && !keyboard && !busy && !pending && !confirmed && canSubmit;
   const liveReview = useRef<typeof review>(null);
-  liveReview.current = reviewing ? review : null;
+  useSyncRef(liveReview, reviewing ? review : null);
   const closeReview = () => { liveReview.current = null; setReview(null); };
   const confirmReview = () => {
     if (!review || liveReview.current !== review) return;
@@ -329,7 +324,7 @@ export function ApplicationComposerPresentation({ applicationPriceBasis, need, o
   const primary = confirmed ? <V2Action label="Otvorite moje prijave" onPress={openApplications} style={brandAction} />
     : uncertain ? <V2Action label="Proverite da li je poslato" onPress={refresh} disabled={busy} style={brandAction} />
     // A known refusal cannot be undone by repeating the same command: the one way on is a new application on fresh terms.
-    : reset ? <V2Action label="Sastavi novu prijavu" onPress={reset} disabled={busy} style={brandAction} />
+    : reset ? <V2Action label="Sastavite novu prijavu" onPress={reset} disabled={busy} style={brandAction} />
     : pending || busy ? <V2Action label={busy ? 'Slanje…' : 'Pošaljite ponovo'} onPress={submit} disabled={busy} loading={busy} style={brandAction} />
     // Owner, 26.11.2026: one step - the form itself is what is sent, with its summary right above this button.
     : <V2Action label="Pošaljite prijavu" onPress={sendNow} disabled={!canSubmit || !!issue.reason} style={brandAction} />;

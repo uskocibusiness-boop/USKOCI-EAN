@@ -7,6 +7,7 @@ import { safetyTargetNameBuilt } from '../../data/safetyTargetNameGate';
 import { uuid } from '../../data/serverReceipt';
 import { useOwnedEditor } from '../../hooks/useOwnedEditor';
 import { noviUuidZahtevId } from '../../lib/idempotencija';
+import { attempt as attemptRun, settle as settleAfter } from '../../lib/settle';
 import { sesijaSada, useSesija } from '../../store/sesija';
 
 import { SettingsText as T, SettingsScreen, SettingsAction, SettingsGroup } from '../settings/SettingsPresentation';
@@ -37,9 +38,10 @@ export function SafetyScreen({ profileId, ...p }: Context & { profileId?: string
   const confirmation = useConfirmSheet(), closeConfirmation = confirmation.close;
   const questionGeneration = useRef(0);
   const focusLifetime = useRef({ epoch: 0, active: false });
-  const [, redrawQuestion] = useState(0);
+  // The generation of the question on screen: render reads this copy, handlers compare it with the live count.
+  const [renderedGeneration, setRenderedGeneration] = useState(0);
   const retireConfirmation = useCallback(() => {
-    questionGeneration.current++; closeConfirmation(); redrawQuestion(value => value + 1);
+    questionGeneration.current++; closeConfirmation(); setRenderedGeneration(questionGeneration.current);
   }, [closeConfirmation]);
   const read = useCallback(() => { retireConfirmation(); return safetyClientService.readBlock(p.targetAccountId); }, [p.targetAccountId, retireConfirmation]);
   const editor = useOwnedEditor(read), blockCommand = useRef<{
@@ -57,7 +59,6 @@ export function SafetyScreen({ profileId, ...p }: Context & { profileId?: string
       retireConfirmation();
     };
   }, [accountId, accountRevision, p.targetAccountId, p.needId, p.agreementId, retireConfirmation]));
-  const renderedGeneration = questionGeneration.current;
   const currentChoice = () => questionGeneration.current === renderedGeneration && !!accountId &&
     sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision &&
     !!editor.data && editor.data.accountId === accountId && editor.data.targetAccountId === p.targetAccountId &&
@@ -119,7 +120,7 @@ export function SafetyScreen({ profileId, ...p }: Context & { profileId?: string
         {/* Keeps its words while the choice is saved, with a spinner: the same button, never a different one. */}
         <SettingsAction label={editor.data.blocked ? 'Odblokirajte osobu' : 'Blokirajte osobu'} loading={editor.busy}
           kind={editor.data.blocked ? 'secondary' : 'destructive'} disabled={editor.loading || editor.busy || editor.uncertain}
-          reason={editor.loading ? 'Proveravamo blokiranje…' : editor.uncertain ? 'Najpre proveri blokiranje.' : null} onPress={askBlock} />
+          reason={editor.loading ? 'Proveravamo blokiranje…' : editor.uncertain ? 'Najpre proverite blokiranje.' : null} onPress={askBlock} />
       </> : null}
       {editor.error ? <SettingsAction label="Proverite blokiranje" kind="quiet" disabled={editor.busy || editor.loading} onPress={() => { void editor.refresh(); }} /> : null}
     </View></SettingsGroup>
@@ -146,6 +147,11 @@ function PrivateReport(context: Context) {
   const storageKey = `uskoci:safety-command:v1:${accountId}:${context.targetAccountId}:${context.needId ?? ''}:${context.agreementId ?? ''}`;
   const scope = useRef<{ busy: boolean; current: () => boolean } | null>(null);
   const key = useRef<string | null>(null), frozen = useRef<SafetyReportCommand | null>(null);
+  // Render reads these copies, written together with the refs: the scope it was drawn for, and whether an ID or a frozen command exists.
+  const [rendered, setRendered] = useState<{ busy: boolean; current: () => boolean } | null>(null);
+  const [keyShown, setKeyShown] = useState(false), [frozenShown, setFrozenShown] = useState(false);
+  const putKey = (value: string | null) => { key.current = value; setKeyShown(!!value); };
+  const putFrozen = (value: SafetyReportCommand | null) => { frozen.current = value; setFrozenShown(!!value); };
   const [category, setCategory] = useState<SafetyCategory | null>(null), [reason, setReason] = useState(''), [narrative, setNarrative] = useState('');
   const [busy, setBusy] = useState(true), [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -156,24 +162,28 @@ function PrivateReport(context: Context) {
   const readReceipt = useCallback(async (current: () => boolean, requestId: string, news = false) => {
     const result = await safetyClientService.readReportCommand(requestId);
     if (!current()) return;
-    if (result.ok && result.podatak.receipt) { setReceipt(result.podatak.receipt); setFresh(news); setPending(false); setError(null); setReason(''); setNarrative(''); frozen.current = null; }
-    else { setPending(true); setError(result.ok ? 'Ne znamo da li je prijava stigla. Proveri ili pošalji ponovo.' : result.poruka); }
+    if (result.ok && result.podatak.receipt) { setReceipt(result.podatak.receipt); setFresh(news); setPending(false); setError(null); setReason(''); setNarrative(''); frozen.current = null; setFrozenShown(false); }
+    else { setPending(true); setError(result.ok ? 'Ne znamo da li je prijava stigla. Proverite ili pošaljite ponovo.' : result.poruka); }
   }, []);
   useFocusEffect(useCallback(() => {
     const s = { busy: true, current: () => scope.current === s && !!accountId && sesijaSada().user?.id === accountId &&
       sesijaSada().accountRevision === accountRevision };
-    scope.current = s; setBusy(true); setLoaded(false); setError(null); setReceipt(null); setFresh(false); setWorking(null); setPending(false); key.current = null; frozen.current = null;
+    scope.current = s; setRendered(s); setBusy(true); setLoaded(false); setError(null); setReceipt(null); setFresh(false); setWorking(null); setPending(false);
+    key.current = null; setKeyShown(false); frozen.current = null; setFrozenShown(false);
     setCategory(null); setReason(''); setNarrative('');
-    void (async () => {
-      try { const stored = await AsyncStorage.getItem(storageKey); if (!s.current()) return;
-        if (stored !== null && !uuid(stored)) { setError('Potvrda prethodne prijave nije čitljiva. Ponovo otvori ovaj ekran.'); return; }
-        key.current = stored; if (stored) await readReceipt(s.current, stored); if (s.current()) setLoaded(true);
-      } catch { if (s.current()) setError('Prethodna prijava nije proverena. Ponovo otvori ekran.'); }
-      finally { if (s.current()) { s.busy = false; setBusy(false); } }
-    })();
-    return () => { closeConfirmation(); if (scope.current === s) scope.current = null; frozen.current = null; setReason(''); setNarrative(''); setReceipt(null); };
+    void settleAfter(async () => {
+      const outcome = await attemptRun(async () => {
+        const stored = await AsyncStorage.getItem(storageKey); if (!s.current()) return;
+        if (stored !== null && !uuid(stored)) { setError('Potvrda prethodne prijave nije čitljiva. Ponovo otvorite ovaj ekran.'); return; }
+        key.current = stored; setKeyShown(!!stored); if (stored) await readReceipt(s.current, stored); if (s.current()) setLoaded(true);
+      });
+      if (outcome.threw && s.current()) setError('Prethodna prijava nije proverena. Ponovo otvorite ekran.');
+    }, () => { if (s.current()) { s.busy = false; setBusy(false); } });
+    return () => {
+      closeConfirmation(); if (scope.current === s) { scope.current = null; setRendered(null); }
+      frozen.current = null; setFrozenShown(false); setReason(''); setNarrative(''); setReceipt(null);
+    };
   }, [accountId, accountRevision, storageKey, readReceipt, closeConfirmation]));
-  const rendered = scope.current;
   const begin = (kind: 'send' | 'replay' | 'check' | 'new') => { const s = scope.current; if (!s || s !== rendered || !s.current() || s.busy) return null;
     s.busy = true; setBusy(true); setWorking(kind); setError(null); return s; };
   const finish = (s: NonNullable<typeof rendered>) => { if (s.current()) { s.busy = false; setBusy(false); setWorking(null); } };
@@ -183,56 +193,61 @@ function PrivateReport(context: Context) {
     if (!loaded || receipt || (pending && !frozen.current) || (!frozen.current && (!category || !reason.trim()))) return;
     // A send that repeats the frozen command is a replay: its button says so; the first send keeps the words it was pressed with.
     const s = begin(frozen.current ? 'replay' : 'send'); if (!s) return;
-    try {
-      const id = key.current ?? noviUuidZahtevId();
-      await AsyncStorage.setItem(storageKey, id); if (!s.current()) return;
-      key.current = id;
-      const command = frozen.current ?? { ...context, category: category!, reason: reason.trim(), narrative: narrative.trim(), clientRequestId: id };
-      frozen.current = command; setPending(true);
-      const result = await safetyClientService.report(command); if (!s.current()) return;
-      if (result.ok) { setReceipt(result.podatak); setFresh(true); setPending(false); setReason(''); setNarrative(''); frozen.current = null; }
-      else setError(result.poruka);
-    } catch { if (s.current()) setError('Ne znamo da li je prijava stigla. Proveri to pre novog pokušaja.'); }
-    finally { finish(s); }
+    await settleAfter(async () => {
+      const outcome = await attemptRun(async () => {
+        const id = key.current ?? noviUuidZahtevId();
+        await AsyncStorage.setItem(storageKey, id); if (!s.current()) return;
+        putKey(id);
+        const command = frozen.current ?? { ...context, category: category!, reason: reason.trim(), narrative: narrative.trim(), clientRequestId: id };
+        putFrozen(command); setPending(true);
+        const result = await safetyClientService.report(command); if (!s.current()) return;
+        if (result.ok) { setReceipt(result.podatak); setFresh(true); setPending(false); setReason(''); setNarrative(''); putFrozen(null); }
+        else setError(result.poruka);
+      });
+      if (outcome.threw && s.current()) setError('Ne znamo da li je prijava stigla. Proverite to pre novog pokušaja.');
+    }, () => finish(s));
   }
   async function check() { const s = begin('check'); if (!s) return;
-    try { if (key.current) await readReceipt(s.current, key.current, true); }
-    finally { finish(s); }
+    await settleAfter(async () => { if (key.current) await readReceipt(s.current, key.current, true); }, () => finish(s));
   }
   async function newReport() { if (!receipt) return; const s = begin('new'); if (!s) return;
-    try { await AsyncStorage.removeItem(storageKey); if (!s.current()) return;
-      key.current = null; frozen.current = null; setCategory(null); setReason(''); setNarrative(''); setReceipt(null); setFresh(false); setPending(false);
-    } catch { if (s.current()) setError('Novi obrazac trenutno nije dostupan. Pokušaj ponovo.'); }
-    finally { finish(s); }
+    await settleAfter(async () => {
+      const outcome = await attemptRun(async () => { await AsyncStorage.removeItem(storageKey); if (!s.current()) return;
+        putKey(null); putFrozen(null); setCategory(null); setReason(''); setNarrative(''); setReceipt(null); setFresh(false); setPending(false);
+      });
+      if (outcome.threw && s.current()) setError('Novi obrazac trenutno nije dostupan. Pokušajte ponovo.');
+    }, () => finish(s));
   }
   async function startFreshAfterUnknown(requestId: string) {
     if (!loaded || !pending || frozen.current || key.current !== requestId) return;
     const s = begin('new'); if (!s) return;
-    try {
-      // A receipt may have appeared since the question opened. Do one last read before retiring its ID.
-      const result = await safetyClientService.readReportCommand(requestId); if (!s.current() || key.current !== requestId) return;
-      if (!result.ok) { setError(result.poruka); return; }
-      if (result.podatak.receipt) {
-        setReceipt(result.podatak.receipt); setFresh(false); setPending(false); setError(null); return;
-      }
-      await AsyncStorage.removeItem(storageKey); if (!s.current() || key.current !== requestId) return;
-      key.current = null; setPending(false); setError(null); setCategory(null); setReason(''); setNarrative('');
-    } catch { if (s.current()) setError('Nova prijava trenutno nije dostupna. Proveri prethodnu potvrdu i pokušaj ponovo.'); }
-    finally { finish(s); }
+    await settleAfter(async () => {
+      const outcome = await attemptRun(async () => {
+        // A receipt may have appeared since the question opened. Do one last read before retiring its ID.
+        const result = await safetyClientService.readReportCommand(requestId); if (!s.current() || key.current !== requestId) return;
+        if (!result.ok) { setError(result.poruka); return; }
+        if (result.podatak.receipt) {
+          setReceipt(result.podatak.receipt); setFresh(false); setPending(false); setError(null); return;
+        }
+        await AsyncStorage.removeItem(storageKey); if (!s.current() || key.current !== requestId) return;
+        putKey(null); setPending(false); setError(null); setCategory(null); setReason(''); setNarrative('');
+      });
+      if (outcome.threw && s.current()) setError('Nova prijava trenutno nije dostupna. Proverite prethodnu potvrdu i pokušajte ponovo.');
+    }, () => finish(s));
   }
-  const unknownWithoutDraft = loaded && pending && !frozen.current && !!key.current && !receipt;
+  const unknownWithoutDraft = loaded && pending && !frozenShown && keyShown && !receipt;
   const askFreshAfterUnknown = () => {
     if (!unknownWithoutDraft || busy || !key.current) return;
     const requestId = key.current;
     confirmation.ask({ title: 'Započeti novu prijavu?',
       message: 'Prethodna prijava nije potvrđena. Ako naknadno stigne, nova prijava može biti duplikat.',
-      confirmLabel: 'Započni novu prijavu', onConfirm: () => startFreshAfterUnknown(requestId) });
+      confirmLabel: 'Započnite novu prijavu', onConfirm: () => startFreshAfterUnknown(requestId) });
   };
-  const editable = loaded && !busy && !frozen.current && !receipt && !unknownWithoutDraft;
+  const editable = loaded && !busy && !frozenShown && !receipt && !unknownWithoutDraft;
   // A grey send carries its reason beside it (owner's rule): what the form still lacks, or that the earlier report is being checked.
-  const lacking = !category && !reason.trim() ? 'Izaberite vrstu prijave i upiši kratak razlog.'
+  const lacking = !category && !reason.trim() ? 'Izaberite vrstu prijave i upišite kratak razlog.'
     : !category ? 'Izaberite vrstu prijave.' : !reason.trim() ? 'Upišite kratak razlog.' : null;
-  const sendWhy = !loaded ? busy ? 'Proveravamo prijavu…' : null : !busy && !frozen.current ? lacking : null;
+  const sendWhy = !loaded ? busy ? 'Proveravamo prijavu…' : null : !busy && !frozenShown ? lacking : null;
   return <SettingsGroup title="Bezbednosna prijava podršci"><View style={s.section}>
     <T variant="note" tone="muted">Prijavu prima podrška. Druga osoba ne vidi kategoriju, razlog ni opis. Ovo je odvojeno od problema u Dogovoru.</T>
     {/* The final state is a state of its own, not a line under the form: the form is gone, the receipt says what happened and when. */}
@@ -243,9 +258,9 @@ function PrivateReport(context: Context) {
       <SettingsAction label="Nova privatna prijava" kind="quiet" disabled={busy} loading={working === 'new'} onPress={() => { void newReport(); }} /></View>
       : unknownWithoutDraft ? <View style={s.done}>
         <T variant="heading" accessibilityRole="header">Prethodna prijava nije potvrđena</T>
-        <T variant="note" tone="muted">Sačuvan je samo njen ID, ne i tekst. Možeš ponovo da proveriš potvrdu ili svesno započneš novu prijavu.</T>
+        <T variant="note" tone="muted">Sačuvan je samo njen ID, ne i tekst. Možete ponovo da proverite potvrdu ili svesno započnete novu prijavu.</T>
         <SettingsAction label="Proverite potvrdu prijave" kind="secondary" disabled={busy} loading={working === 'check'} onPress={() => { void check(); }} />
-        <SettingsAction label="Započni novu prijavu" kind="quiet" disabled={busy} loading={working === 'new'} onPress={askFreshAfterUnknown} />
+        <SettingsAction label="Započnite novu prijavu" kind="quiet" disabled={busy} loading={working === 'new'} onPress={askFreshAfterUnknown} />
       </View> : <>
       <View accessibilityRole="radiogroup">{SAFETY_CATEGORIES.map((value, index) => <Press key={value} accessibilityRole="radio"
         accessibilityLabel={safetyCategoryCopy[value]} accessibilityState={{ selected: category === value, checked: category === value, disabled: !editable }}
@@ -263,12 +278,12 @@ function PrivateReport(context: Context) {
           onChangeText={value => { if (editable && scope.current === rendered && rendered?.current()) setReason(value); }} editable={editable} style={input} />
       </View>
       <View style={s.field}>
-        <T variant="note" tone="muted">Dodatni opis, ako želiš</T><TextInput accessibilityLabel="Dodatni privatni opis" value={narrative} maxLength={2000}
+        <T variant="note" tone="muted">Dodatni opis, ako želite</T><TextInput accessibilityLabel="Dodatni privatni opis" value={narrative} maxLength={2000}
           onChangeText={value => { if (editable && scope.current === rendered && rendered?.current()) setNarrative(value); }} editable={editable} multiline textAlignVertical="top" style={[input, { minHeight: 120 }]} />
       </View>
       {/* The button keeps its words while it works, with a spinner; a failed restore speaks through `error` below. */}
       <SettingsAction label={pending && working !== 'send' ? 'Pošaljite ponovo' : 'Pošaljite privatnu prijavu'} loading={working === 'send' || working === 'replay'} reason={sendWhy}
-        disabled={!loaded || busy || (!frozen.current && (!category || !reason.trim()))} onPress={() => { void send(); }} />
+        disabled={!loaded || busy || (!frozenShown && (!category || !reason.trim()))} onPress={() => { void send(); }} />
     </>}
     {error ? <T tone="danger" accessibilityRole="alert">{error}</T> : null}
     {pending && !unknownWithoutDraft ? <SettingsAction label="Proverite potvrdu prijave" kind="secondary" disabled={busy} loading={working === 'check'} onPress={() => { void check(); }} /> : null}

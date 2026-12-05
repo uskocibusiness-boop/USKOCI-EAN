@@ -3,6 +3,7 @@ import { sesijaSada } from '../store/sesija';
 import { supabaseKlijent } from './supabaseClient';
 import { failure, readOwnedResult, record, sameId, uuid } from './serverReceipt';
 import { readMediaBinary } from './mediaBinaryRead';
+import { createReadFlights } from './mediaReadFlight';
 
 export type MediaAsset = Readonly<{ assetId:string; accountId:string; scope:'TASK'|'AVATAR'; conversationId:string|null; profileId:string|null;
   clientRequestId:string; state:'PROCESSING'|'STAGED'|'READY'|'FAILED'; selected:boolean; ref:string|null; sha256:string|null;
@@ -24,15 +25,15 @@ export type MediaUploadCancelled=Readonly<{accountId:string;conversationId:strin
   assetId:string|null;selected:false;cancelled:true;authoritative:true}>;
 const hash=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 const integer=(v:unknown,max:number):v is number=>typeof v==='number'&&Number.isInteger(v)&&v>=1&&v<=max;
-const errors={ AUTH_REQUIRED:'Prijavite se da nastaviš.',MEDIA_NOT_FOUND:'Fotografija nije dostupna.',
+const errors={ AUTH_REQUIRED:'Prijavite se da nastavite.',MEDIA_NOT_FOUND:'Fotografija nije dostupna.',
   MEDIA_INPUT_INVALID:'Fotografija mora biti JPEG, PNG ili WebP do 10 MB.',MEDIA_FORMAT_UNSUPPORTED:'Izaberite JPEG, PNG ili WebP fotografiju.',
   MEDIA_DIMENSIONS_TOO_LARGE:'Smanjite fotografiju pre slanja.',MEDIA_LIMIT_REACHED:'Jedan zadatak može imati najviše šest fotografija.',
   // Deep read 11.3: the media worker serialises every upload on an isolate, so this refusal is usually
   // about someone else's photo; it must not claim the person's own upload is unconfirmed.
-  MEDIA_UPLOAD_PENDING:'Slanje fotografije je trenutno zauzeto. Sačekaj nekoliko sekundi pa pokušaj ponovo.',MEDIA_BUSY:'Slanje fotografije je trenutno zauzeto. Sačekaj nekoliko sekundi pa pokušaj ponovo.',MEDIA_TURN_PENDING:'Sačekaj završetak AI poruke.',
-  MEDIA_NOT_EDITABLE:'Fotografije sada ne mogu da se menjaju.',MEDIA_VERSION_CONFLICT:'Avatar je promenjen. Osveži profil.',
-  IDEMPOTENCY_KEY_REUSED:'Zahtev pripada drugoj fotografiji. Osveži prikaz.',PUBLIC_MEDIA_NOT_READY:'Sačekaj da se fotografije obrade.',
-  MEDIA_COMMAND_CONFLICT:'Ovaj zahtev pripada drugoj fotografiji ili zadatku. Osveži prikaz.',
+  MEDIA_UPLOAD_PENDING:'Slanje fotografije je trenutno zauzeto. Sačekajte nekoliko sekundi pa pokušajte ponovo.',MEDIA_BUSY:'Slanje fotografije je trenutno zauzeto. Sačekajte nekoliko sekundi pa pokušajte ponovo.',MEDIA_TURN_PENDING:'Sačekajte završetak AI poruke.',
+  MEDIA_NOT_EDITABLE:'Fotografije sada ne mogu da se menjaju.',MEDIA_VERSION_CONFLICT:'Avatar je promenjen. Osvežite profil.',
+  IDEMPOTENCY_KEY_REUSED:'Zahtev pripada drugoj fotografiji. Osvežite prikaz.',PUBLIC_MEDIA_NOT_READY:'Sačekajte da se fotografije obrade.',
+  MEDIA_COMMAND_CONFLICT:'Ovaj zahtev pripada drugoj fotografiji ili zadatku. Osvežite prikaz.',
   // PKG-046: a delayed first send of a command the owner already cancelled is refused by the server.
   MEDIA_COMMAND_CANCELLED:'Ovo slanje je otkazano. Fotografija nije prihvaćena.',
   MEDIA_SANITIZATION_FAILED:'Fotografija nije mogla bezbedno da se obradi.' };
@@ -95,6 +96,7 @@ async function upload(scope:'TASK'|'AVATAR',targetId:string,input:MediaUpload,op
     },decode:v=>{const a=decodeMediaAsset(v,account.accountId);return a&&sameId(a.clientRequestId,input.clientRequestId)&&a.scope===scope
       &&sameId(scope==='TASK'?a.conversationId:a.profileId,targetId)?a:null;}});
 }
+const mediaReads=createReadFlights<Ishod<MediaImage>>();
 export const mediaClientService={
   uploadTaskPhoto:(input:MediaUpload&{conversationId:string},options?:MediaRequestOptions)=>upload('TASK',input.conversationId,input,options),
   uploadAvatar:(input:MediaUpload&{profileId:string},options?:MediaRequestOptions)=>upload('AVATAR',input.profileId,input,options),
@@ -140,10 +142,13 @@ export const mediaClientService={
     const readContext={...(context.needId?{needId:context.needId}:{}),...(context.profileId?{profileId:context.profileId}:{}),
       ...(context.caseId?{caseId:context.caseId}:{}), ...(context.agreementId?{agreementId:context.agreementId}:{}),
       ...(context.messageId?{messageId:context.messageId}:{})};
-    return readOwnedResult({account,errors,fallback:'MEDIA_UNAVAILABLE',invalid:'MEDIA_INVALID_RESPONSE',signal:options.signal,timeoutMs:30_000,request:async signal=>{
+    // FA-057: one network read per exact account, revision, asset and context while it is in flight.
+    const key=JSON.stringify([account.accountId,account.accountRevision,assetId,agreement?'agreement-read':'read',
+      readContext.needId??null,readContext.profileId??null,readContext.caseId??null,readContext.agreementId??null,readContext.messageId??null]);
+    return mediaReads.join(key,signal=>readOwnedResult({account,errors,fallback:'MEDIA_UNAVAILABLE',invalid:'MEDIA_INVALID_RESPONSE',signal,timeoutMs:30_000,request:async signal=>{
       const result=await readMediaBinary({account,body:{assetId,...readContext},operation:agreement?'agreement-read':'read',signal});
       return result.data ? {data:{...result.data,assetId},error:null} : result;
     },decode:raw=>{const r=record(raw);return r&&r.bytes instanceof ArrayBuffer&&r.contentType==='image/jpeg'&&sameId(r.assetId,assetId)
-      ?{bytes:r.bytes,contentType:'image/jpeg',assetId}:null;}});
+      ?{bytes:r.bytes,contentType:'image/jpeg',assetId}:null;}}),options.signal,()=>failure('MEDIA_UNAVAILABLE','Podaci trenutno nisu dostupni. Pokušajte ponovo da ih učitate.'));
   },
 };

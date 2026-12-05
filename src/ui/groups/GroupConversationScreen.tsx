@@ -1,8 +1,10 @@
+import { useSyncRef } from '../../hooks/useSyncRef';
 import { useCallback,useEffect,useMemo,useRef,useState,useSyncExternalStore } from 'react';
 import { AppState,type ViewToken } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router,useFocusEffect } from 'expo-router';
 import { useSesija,sesijaSada } from '../../store/sesija';
+import { subscribeAgreementInvalidations } from '../../data/agreementInvalidationService';
 
 import { groupBody,normalizeGroupBody,type GroupMessage } from '../../data/groupConversationService';
 import { createGroupConversationDraft } from '../../data/groupConversationDraft';
@@ -11,10 +13,16 @@ import { GroupConversationPresentation } from './GroupConversationPresentation';
 import { privateConversationChoices } from './ConversationChannels';
 import { ProfilePhoto } from '../media/ContextPhotos';
 import { SupportContextEntry } from '../support/SupportContextEntry';
+/** WI-38: recovery read only; arrivals come through the Agreement reread hint. */
+export const GROUP_RECOVERY_SYNC_MS=60_000;
 export function GroupConversationScreen({agreementId,fromInbox=false,initialTarget,embedded=false}:{agreementId:string;fromInbox?:boolean;initialTarget?:{groupId:string;messageId:string;sequence:string};embedded?:boolean}){
- const {user,accountRevision}=useSesija(),accountId=user?.id??'';
+ const {user,accountRevision,sessionEpoch}=useSesija(),accountId=user?.id??'';
  const [state,setState]=useState(initialGroupState),[epoch,setEpoch]=useState(0),[generation,setGeneration]=useState(0),[showPeople,setShowPeople]=useState(false);
  const owner=useRef<object|null>(null),engine=useRef<GroupConversationController|null>(null);
+ // Render reads the owner and the controller from mirrors written with the refs (WI-40); each write is followed by a
+ // state change in the same task, so render saw the same values before. The target is read when its fields change.
+ const [shownOwner,setShownOwner]=useState<object|null>(null),[shownEngine,setShownEngine]=useState<GroupConversationController|null>(null);
+ const latestTarget=useRef(initialTarget);useSyncRef(latestTarget,initialTarget);
  const draftModel=useMemo(()=>createGroupConversationDraft({accountId,agreementId,storage:AsyncStorage,
   owns:()=>sesijaSada().user?.id===accountId&&sesijaSada().accountRevision===accountRevision}),[accountId,accountRevision,agreementId]);
  useEffect(()=>{draftModel.activate();return()=>draftModel.dispose();},[draftModel]);
@@ -22,13 +30,18 @@ export function GroupConversationScreen({agreementId,fromInbox=false,initialTarg
  const draft=state.context?.accountId===accountId&&state.context?.group?.groupId===draftState.groupId
   &&state.phase!=='ERROR'&&!['background','inactive'].includes(AppState.currentState)?draftState.text:'';
  useFocusEffect(useCallback(()=>{
-  const scope={};owner.current=scope;setGeneration(x=>x+1);setState(initialGroupState);setShowPeople(false);
+  const initialTarget=latestTarget.current;
+  const scope={};owner.current=scope;setShownOwner(scope);setGeneration(x=>x+1);setState(initialGroupState);setShowPeople(false);
   const current=()=>owner.current===scope&&!['background','inactive'].includes(AppState.currentState)&&sesijaSada().user?.id===accountId
    &&sesijaSada().accountRevision===accountRevision;
-  const controller=new GroupConversationController({agreementId,initialTarget,account:{accountId,accountRevision},current,storage:AsyncStorage,draft:draftModel});engine.current=controller;
+  const controller=new GroupConversationController({agreementId,initialTarget,account:{accountId,accountRevision},current,storage:AsyncStorage,draft:draftModel});engine.current=controller;setShownEngine(controller);
   controller.subscribe(()=>{if(current())setState(controller.snapshot());});void controller.load();
   // Focus-scoped reads: no background traffic and no automatic write retries.
-  const syncTimer=setInterval(()=>{if(current())void controller.syncLatest();},8000);
+  // WI-38: a group message bumps this Agreement's reread hint (Realtime, RLS-checked, no message content), so new
+  // messages arrive on the hint; the timer is only a 60 s recovery read for a lost hint or a roster/lifecycle change.
+  const stopHints=subscribeAgreementInvalidations({accountId,accountRevision,sessionEpoch,agreementId,
+   isCurrent:()=>current()&&sesijaSada().sessionEpoch===sessionEpoch,refresh:()=>controller.syncLatest()});
+  const syncTimer=setInterval(()=>{if(current())void controller.syncLatest();},GROUP_RECOVERY_SYNC_MS);
   let foreground=!AppState.currentState||AppState.currentState==='active';
   const listener=AppState.addEventListener('change',next=>{
    const nextForeground=next==='active';
@@ -36,12 +49,12 @@ export function GroupConversationScreen({agreementId,fromInbox=false,initialTarg
    // Replacing this owner mid-send would strand its journal and lose the text.
    if(nextForeground===foreground)return;
    foreground=nextForeground;
-   if(!foreground){controller.dispose();owner.current=null;setState(initialGroupState);}
+   if(!foreground){controller.dispose();owner.current=null;setShownOwner(null);setState(initialGroupState);}
    else setEpoch(x=>x+1);
   });
-  return()=>{clearInterval(syncTimer);listener.remove();controller.dispose();if(owner.current===scope)owner.current=null;if(engine.current===controller)engine.current=null;setShowPeople(false);setState(initialGroupState);};
- },[agreementId,accountId,accountRevision,draftModel,epoch,initialTarget?.groupId,initialTarget?.messageId,initialTarget?.sequence]));
- const renderedOwner=owner.current,controller=engine.current;
+  return()=>{stopHints();clearInterval(syncTimer);listener.remove();controller.dispose();if(owner.current===scope){owner.current=null;setShownOwner(null);}if(engine.current===controller){engine.current=null;setShownEngine(null);}setShowPeople(false);setState(initialGroupState);};
+ },[agreementId,accountId,accountRevision,sessionEpoch,draftModel,epoch,initialTarget?.groupId,initialTarget?.messageId,initialTarget?.sequence]));
+ const renderedOwner=shownOwner,controller=shownEngine;
  const current=()=>renderedOwner!==null&&owner.current===renderedOwner&&engine.current===controller&&controller?.snapshot()===state
   &&!['background','inactive'].includes(AppState.currentState)&&sesijaSada().user?.id===accountId&&sesijaSada().accountRevision===accountRevision;
  const invoke=(method:'refresh'|'older'|'acknowledge'|'managementNext')=>{if(current())void controller?.[method]();};
@@ -58,7 +71,7 @@ export function GroupConversationScreen({agreementId,fromInbox=false,initialTarg
   // late callbacks. Only actually viewable message IDs enter the bounded RPC.
   if(renderedOwner!==null&&owner.current===renderedOwner&&engine.current===controller)void controller?.markVisible(viewableItems.filter(x=>x.isViewable).map(x=>x.item.messageId));
  },[renderedOwner,controller]);
- const viewability=useRef({viewAreaCoveragePercentThreshold:60,minimumViewTime:600}).current;
+ const [viewability]=useState(()=>({viewAreaCoveragePercentThreshold:60,minimumViewTime:600}));
  const allowedPrivate=(id:string)=>current()&&!!state.context&&privateConversationChoices(state.context).some(choice=>choice.id===id);
  const openAgreement=(id:string)=>{if(allowedPrivate(id))router.push({pathname:'/dogovor/[id]',params:{id}});};
  const openPrivate=(id:string)=>{if(allowedPrivate(id))router.push({pathname:'/dogovor/[id]',params:{id,tab:'poruke'}});};

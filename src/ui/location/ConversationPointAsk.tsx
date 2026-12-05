@@ -12,10 +12,11 @@ import { V2Action as Button } from '../v2/V2Action';
 import { LocationPointEditor, type PointPrompt } from './LocationPointEditor';
 import type { LocationDialogueRequest, LocationDialogueResult } from '../../contracts/locationDialogue';
 import { useConfirmSheet } from '../system/ConfirmSheet';
-import { movedPointNeedsPlaceCheck } from './publicPlaceCheck';
+import { heldDeclinedPoint, holdDeclinedPoint, movedPointNeedsPlaceCheck, releaseDeclinedPoints } from './publicPlaceCheck';
 import { sys } from '../system/tokens';
 import { ConfirmedPlaceLine } from './ConfirmedPlaceLine';
 import { confirmedPlaceEntries, slotNeedsCloserPlace, slotSeed as seed, slotTitle as title } from './placeText';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 /**
  * The conversation asks for the map point instead of waiting for the person to discover a form.
@@ -76,37 +77,40 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
   const [state, setState] = useState<State>({ kind: 'LOADING' });
   const [points, setPoints] = useState<readonly ConfirmedLocationPoint[]>([]);
   const baseline = useRef<readonly ConfirmedLocationPoint[]>([]);
+  // What render shows of the saved points: written together with `baseline`, which handlers keep reading (WI-40).
+  const [shownBaseline, setShownBaseline] = useState<readonly ConfirmedLocationPoint[]>([]);
   const [editing, setEditing] = useState(false);
   // The points this visit's last save changed: a pin the person placed by hand there is acknowledged as the new place.
   const [changedSlots, setChangedSlots] = useState<ReadonlySet<LocationSlot>>(new Set());
-  const startEditing = useRef(props.startEditing); startEditing.current = props.startEditing;
+  const startEditing = useRef(props.startEditing); useSyncRef(startEditing, props.startEditing);
   const [selected, setSelected] = useState<LocationSlot | null>(null);
   const [pendingSlot, setPendingSlot] = useState<LocationSlot | null>(null);
   const [editorEpoch, setEditorEpoch] = useState(0);
   const [focusVisit, setFocusVisit] = useState<object | null>(null);
   const focused = focusVisit !== null;
   const focus = useRef(false), focusEpoch = useRef(0), saving = useRef(false), loadEpoch = useRef(0);
-  const disabled = useRef(props.disabled); disabled.current = props.disabled;
-  const latestState = useRef(state); latestState.current = state;
-  const editingChanged = useRef(props.onEditingChange); editingChanged.current = props.onEditingChange;
+  // The focus visit handlers must belong to: the same object as the rendered `focusVisit` (WI-40: not an epoch read in render).
+  const focusOwner = useRef<object | null>(null);
+  const disabled = useRef(props.disabled); useSyncRef(disabled, props.disabled);
+  const latestState = useRef(state); useSyncRef(latestState, state);
+  const editingChanged = useRef(props.onEditingChange); useSyncRef(editingChanged, props.onEditingChange);
   const reportedEditing = useRef<boolean | null>(null);
   const reportEditing = useCallback((value: boolean) => {
     if (reportedEditing.current === value) return;
     reportedEditing.current = value; editingChanged.current?.(value);
   }, []);
-  const closeRequestChanged = useRef(props.onCloseRequestReady); closeRequestChanged.current = props.onCloseRequestReady;
+  const closeRequestChanged = useRef(props.onCloseRequestReady); useSyncRef(closeRequestChanged, props.onCloseRequestReady);
   const editorPrompt = useRef<PointPrompt | null>(null);
   const [promptToken, setPromptToken] = useState<string | null>(null);
   const registerEditorPrompt = useCallback((prompt: PointPrompt | null) => {
     editorPrompt.current = prompt;
     setPromptToken(previous => previous === (prompt?.context.promptToken ?? null) ? previous : prompt?.context.promptToken ?? null);
   }, []);
-  const promptChanged = useRef(props.onPromptReady); promptChanged.current = props.onPromptReady;
+  const promptChanged = useRef(props.onPromptReady); useSyncRef(promptChanged, props.onPromptReady);
   const activeReply = useRef<LocationReplyLease | null>(null);
   const committedPoint = useRef<Promise<boolean> | null>(null);
   const view = useRef<object | null>(null);
-  const renderedView = useMemo(() => ({}), [state, points, selected, pendingSlot, editorEpoch, focusVisit, editing, props.disabled]); view.current = renderedView;
-  const renderedFocus = focusEpoch.current;
+  const renderedView = useMemo(() => ({}), [state, points, selected, pendingSlot, editorEpoch, focusVisit, editing, props.disabled]); useSyncRef(view, renderedView);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const confirmation = useConfirmSheet(), closeConfirmation = confirmation.close;
@@ -114,10 +118,11 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
     && sesijaSada().user?.id === props.accountId && sesijaSada().accountRevision === props.accountRevision,
   [props.accountId, props.accountRevision]);
   useFocusEffect(useCallback(() => {
-    focus.current = true; focusEpoch.current++; setFocusVisit({});
-    return () => { focus.current = false; activeReply.current?.cancel(); activeReply.current = null; focusEpoch.current++; view.current = null; setFocusVisit(null); resolver.cancel(); closeConfirmation(); };
+    const visit = {}; focus.current = true; focusEpoch.current++; focusOwner.current = visit; setFocusVisit(visit);
+    return () => { focus.current = false; activeReply.current?.cancel(); activeReply.current = null; focusEpoch.current++; focusOwner.current = null; view.current = null; setFocusVisit(null); resolver.cancel(); closeConfirmation(); };
   }, [resolver, closeConfirmation]));
-  const canAct = () => ownsAccount() && focus.current && renderedFocus === focusEpoch.current
+  const holdScope = `${props.accountId ?? ''}:${props.accountRevision}:${props.conversationId}`;
+  const canAct = () => ownsAccount() && focus.current && focusVisit !== null && focusOwner.current === focusVisit
     && view.current === renderedView && !saving.current && !disabled.current && !props.disabled;
 
   const load = useCallback(async () => {
@@ -126,11 +131,11 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
     view.current = null;
     setState({ kind: 'LOADING' });
     const result = await needLocationClientService.read(props.conversationId).catch(() => ({ ok: false as const,
-      kod: 'NEED_LOCATION_READ_FAILED', poruka: 'Mesto nije učitano. Pokušaj ponovo.' }));
+      kod: 'NEED_LOCATION_READ_FAILED', poruka: 'Mesto nije učitano. Pokušajte ponovo.' }));
     if (!ownsAccount() || disabled.current || epoch !== loadEpoch.current) return;
     if (!result.ok) { setState({ kind: 'FAILED', message: result.poruka }); return; }
     const loaded = savedPoints(result.podatak.value);
-    baseline.current = loaded; setPoints(loaded);
+    baseline.current = loaded; setShownBaseline(loaded); setPoints(loaded);
     const required = result.podatak.value.geography ? locationSlots(result.podatak.value.geography) : [];
     const incomplete = required.some(slot => !loaded.some(point => point.slot === slot));
     // Opened from the confirmed-place line: the saved place goes straight to its editor (the old summary's "Izmenite").
@@ -157,7 +162,7 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
   const next = slots.find(slot => !placed.has(slot));
   const activeSlot = selected && slots.includes(selected) ? selected : next ?? slots[0];
   const dirtyPoints = points.filter(point => {
-    const previous = baseline.current.find(saved => saved.slot === point.slot);
+    const previous = shownBaseline.find(saved => saved.slot === point.slot);
     return !previous || pointKey(previous) !== pointKey(point);
   });
   const editingDecision = focused && !props.disabled && ((state.kind === 'READY' && editing && !!review?.editable && !!country && !!slots.length)
@@ -170,7 +175,7 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
       || current.accountId !== props.accountId || current.conversationId !== props.conversationId) return false;
     const taskCountryCode = current.value.taskCountryCode || 'RS';
     if (!current.value.geography) {
-      setState({ kind: 'FAILED', message: 'Zadatku još fali država ili mesto. Dopuni ih u razgovoru pa se vrati.' });
+      setState({ kind: 'FAILED', message: 'Zadatku još fali država ili mesto. Dopunite ih u razgovoru pa se vratite.' });
       return false;
     }
     saving.current = true;
@@ -200,6 +205,7 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
     saving.current = false;
     if (!ownsAccount()) return false;
     if (!result.ok) { setState({ kind: 'FAILED', message: result.poruka, review: current }); return false; }
+    releaseDeclinedPoints(holdScope);
     const saved = result.podatak.review, confirmed = savedPoints(saved.value);
     const savedSlots = saved.value.geography ? locationSlots(saved.value.geography) : [];
     const complete = savedSlots.length > 0 && savedSlots.every(slot => confirmed.some(point => point.slot === slot));
@@ -207,14 +213,14 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
       const before = baseline.current.find(prior => prior.slot === point.slot);
       return !before || pointKey(before) !== pointKey(point);
     }).map(point => point.slot)));
-    baseline.current = confirmed; setPoints(confirmed); setPendingSlot(null); setSelected(null);
+    baseline.current = confirmed; setShownBaseline(confirmed); setPoints(confirmed); setPendingSlot(null); setSelected(null);
     setEditing(!complete); setEditorEpoch(value => value + 1);
     setState(complete ? { kind: 'SAVED', review: saved } : { kind: 'READY', review: saved });
     // Every explicit point confirmation is durable immediately. Parent readback receives the new
     // revision even for a partial route, while publication readiness still requires every slot.
     if (focus.current && focusEpoch.current === visit) props.onSaved();
     return true;
-  }, [props, ownsAccount]);
+  }, [props, ownsAccount, holdScope]);
 
   // Each point is confirmed by hand and persisted immediately. A route may remain incomplete,
   // but a confirmed START must survive leaving the screen while END is collected later.
@@ -230,9 +236,10 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
     // WI-16: the first pin or a moved pin may contradict the public place. Never infer a new public place from an address.
     const place = movedPointNeedsPlaceCheck(geography, baseline.current, point);
     if (!place) { save(); return; }
-    confirmation.ask({ title: 'Da li je mesto isto?', message: `Zadatak javno prikazuje „${place}“. Da li je označena tačka u tom mestu? Ako nije, vratite se u razgovor da ispravite javno mesto.`,
+    confirmation.ask({ title: 'Da li je mesto isto?', message: `Zadatak javno prikazuje „${place}“. Da li je označena tačka u tom mestu? Ako nije, napišite u razgovoru tačno naselje. Označena tačka ostaje da je potvrdite posle ispravke.`,
       confirmLabel: 'Da, mesto je isto', cancelLabel: 'Ne, ispravite mesto', onConfirm: () => { if (canAct()) save(); },
-      onCancel: () => { if (canAct()) { view.current = null; reportEditing(false); props.onClose(); } } });
+      // The pin is kept unconfirmed in memory; it is never saved here and never changes the public place by itself.
+      onCancel: () => { if (canAct()) { holdDeclinedPoint(holdScope, point); view.current = null; reportEditing(false); props.onClose(); } } });
   };
 
   const select = (slot: LocationSlot) => {
@@ -243,7 +250,7 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
       setSelected(slot); setPendingSlot(null); setEditorEpoch(value => value + 1);
     };
     if (pendingSlot) confirmation.ask({ title: 'Izmena tačke nije potvrđena',
-      message: 'Ako pređeš na drugu tačku, ova izmena se odbacuje. Prethodno potvrđene tačke ostaju.',
+      message: 'Ako pređete na drugu tačku, ova izmena se odbacuje. Prethodno potvrđene tačke ostaju.',
       cancelLabel: 'Nastavite uređivanje', confirmLabel: 'Pređi na drugu tačku', onConfirm: open });
     else open();
   };
@@ -258,9 +265,9 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
     if (pendingSlot || baseline.current.length) {
       confirmation.ask({ title: dirtyPoints.length ? 'Izmene mesta nisu sačuvane' : 'Izmena tačke nije potvrđena',
         message: `${dirtyPoints.length
-          ? 'Ako sad izađeš, izmene koje još nisu sačuvane se odbacuju.'
-          : 'Ako sad izađeš, nepotvrđena izmena se odbacuje.'}${baseline.current.length ? ' Sačuvane tačke ostaju.' : ''}`,
-        cancelLabel: 'Nastavite uređivanje', confirmLabel: 'Izađi ipak', tone: 'danger', onConfirm: close });
+          ? 'Ako sad izađete, izmene koje još nisu sačuvane se odbacuju.'
+          : 'Ako sad izađete, nepotvrđena izmena se odbacuje.'}${baseline.current.length ? ' Sačuvane tačke ostaju.' : ''}`,
+        cancelLabel: 'Nastavite uređivanje', confirmLabel: 'Izađite ipak', tone: 'danger', onConfirm: close });
       return;
     }
     const one = dirtyPoints.length === 1;
@@ -268,13 +275,13 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
       // This path now exists only for an unsaved in-memory edit/failure. Successful point confirmations
       // are persisted immediately, even while the rest of a route is still missing.
       message: one
-        ? 'Ova potvrđena izmena još nije sačuvana. Ako sad izađeš, odbaciće se.'
-        : 'Ove potvrđene izmene još nisu sačuvane. Ako sad izađeš, odbaciće se.',
-      cancelLabel: 'Nastavite potvrđivanje', confirmLabel: 'Izađi ipak', tone: 'danger', onConfirm: close });
+        ? 'Ova potvrđena izmena još nije sačuvana. Ako sad izađete, odbaciće se.'
+        : 'Ove potvrđene izmene još nisu sačuvane. Ako sad izađete, odbaciće se.',
+      cancelLabel: 'Nastavite potvrđivanje', confirmLabel: 'Izađite ipak', tone: 'danger', onConfirm: close });
   };
 
   const inactive = !!props.disabled || !focused;
-  const requestClose = useRef(leave); requestClose.current = leave;
+  const requestClose = useRef(leave); useSyncRef(requestClose, leave);
   useEffect(() => {
     if (!editingDecision || inactive) { closeRequestChanged.current?.(null); return; }
     let active = true;
@@ -353,8 +360,8 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
   // draft with no country yet met "Fali još mesto na mapi" and, two lines below, "nije potrebno".
   // A missing country is a question for the conversation, not a statement about the task.
   if (review && geography && slots.length && !country) return <View style={{ gap: 12 }}>
-    <T accessibilityRole="alert" tone="muted">Prvo reci u kojoj je državi zadatak — bez toga mapa ne zna gde da traži.</T>
-    <Button kind="primary" label="Reci u razgovoru" disabled={inactive} onPress={leave} />
+    <T accessibilityRole="alert" tone="muted">Prvo navedite u kojoj je državi zadatak — bez toga mapa ne zna gde da traži.</T>
+    <Button kind="primary" label="Recite u razgovoru" disabled={inactive} onPress={leave} />
   </View>;
   if (!review || !country || !geography || !slots.length) return <View style={{ gap: 12 }}>
     <T accessibilityRole="alert" tone="muted">Za ovaj zadatak mesto na mapi nije potrebno.</T>
@@ -373,11 +380,11 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
   }
 
   if (!review.editable) return <View style={{ gap: 12 }}>
-    <T accessibilityRole="alert" tone="muted">Ovaj razgovor je već sačuvan. Otvori njegov zadatak da izmeniš mesto.</T>
+    <T accessibilityRole="alert" tone="muted">Ovaj razgovor je već sačuvan. Otvorite njegov zadatak da izmenite mesto.</T>
     <Button kind="quiet" label="Zatvorite" disabled={inactive} onPress={leave} />
   </View>;
 
-  const editingSavedRoute = slots.length > 1 && baseline.current.length === slots.length;
+  const editingSavedRoute = slots.length > 1 && shownBaseline.length === slots.length;
 
   return <View style={{ gap: 14 }}>
     {editingSavedRoute ? <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -387,7 +394,7 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
         const label = title(slot, geography), place = points.find(point => point.slot === slot)?.address || seed(slot, review.value);
         return <Press key={slot} accessibilityRole="radio" accessibilityLabel={`${label}${place ? `, ${place}` : ''}, ${status}`}
           accessibilityState={{ selected: slot === activeSlot, disabled: state.kind === 'SAVING' || inactive }}
-          disabled={state.kind === 'SAVING' || inactive} onPress={() => select(slot)} haptic="select"
+          disabled={state.kind === 'SAVING' || inactive} onPress={() => select(slot)}
           style={{ minHeight: 44, paddingHorizontal: 12, paddingVertical: 8, borderRadius: sys.radius.pill, borderWidth: 1,
             borderColor: slot === activeSlot ? sys.color.green : sys.color.line, backgroundColor: sys.color.surface,
             flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -399,7 +406,8 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
     </View> : null}
     {state.kind === 'SAVING' ? <T accessibilityLiveRegion="polite" tone="muted">Čuvamo mesto…</T> : null}
     {activeSlot ? <LocationPointEditor key={`${editorEpoch}:${activeSlot}`} slot={activeSlot} title={title(activeSlot, geography)}
-      point={points.find(point => point.slot === activeSlot)} scopeKey={`${props.accountId}:${props.accountRevision}:${review.conversationId}:${review.revision}:${editorEpoch}`}
+      point={points.find(point => point.slot === activeSlot)}
+      heldPoint={points.some(point => point.slot === activeSlot) ? undefined : heldDeclinedPoint(holdScope, activeSlot)} scopeKey={`${props.accountId}:${props.accountRevision}:${review.conversationId}:${review.revision}:${editorEpoch}`}
       countryCode={country} initialQuery={seed(activeSlot, review.value)} autoLocate={!inactive} resolver={resolver}
       initialQuestion={!points.some(point => point.slot === activeSlot) && slotNeedsCloserPlace(activeSlot, review.value)
         ? `${title(activeSlot, geography)} — koja ulica, objekat ili bliže mesto?` : undefined}

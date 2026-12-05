@@ -13,7 +13,7 @@ export const blockWords = {
   removed: 'Blokiranje je uklonjeno.',
   restored: 'Blokiranje je vraćeno.',
   /** The undo went out and the server did not confirm it: the person is told to look, never that it worked. */
-  unconfirmed: 'Ne znamo da li je promena sačuvana. Osveži pa pokušaj ponovo.',
+  unconfirmed: 'Ne znamo da li je promena sačuvana. Osvežite pa pokušajte ponovo.',
 } as const;
 
 /** The account that made the change. A "Vratite" pressed after the account changed under the bar does nothing at all. */
@@ -24,8 +24,7 @@ const sameOwner = (owner: BlockOwner) => sesijaSada().user?.id === owner.account
 
 /**
  * Says a confirmed change in the outcome bar, with "Vratite". `text` is the sentence (the list of blocked people names the
- * person it removed); the haptic tick is the bar's own and goes with `confirmed`, which this is: the receipt is the server's
- * word. The undo is one new revisioned command from the receipt's revision (the server refuses it if the block moved on in
+ * person it removed); it is `confirmed`, because the receipt is the server's word. The undo is one new revisioned command from the receipt's revision (the server refuses it if the block moved on in
  * between), with a request id of its own; `onSettled` runs when it is over, whatever came of it, so the screen can read again.
  */
 export function announceBlockChange(receipt: Receipt, owner: BlockOwner,

@@ -137,12 +137,34 @@ test('R09 foreground/account retirement discards an outstanding page and forgets
  assert.deepEqual(h.pager.snapshot().items,[]);
 });
 test('R09 a slow old search cannot overwrite the current view counts',async()=>{
- const old=deferred();const pager=createPagedListPager({isCurrent:()=>true,keyOf:x=>x.key,limit:20,countsByScope:true,
-  readPage:request=>request.scope==='old'?old.promise:Promise.resolve({items:[{key:'new'}],cursor:1,hasMore:false,counts:{matching:1}})});
+ const old=deferred();let oldSignal;const pager=createPagedListPager({isCurrent:()=>true,keyOf:x=>x.key,limit:20,countsByScope:true,
+  readPage:(request,signal)=>{if(request.scope==='old'){oldSignal=signal;return old.promise;}
+   return Promise.resolve({items:[{key:'new'}],cursor:1,hasMore:false,counts:{matching:1}});}});
  pager.setScope('old');pager.start();pager.setScope('new');await tick();assert.deepEqual(pager.snapshot().counts,{matching:1});
+ assert.equal(oldSignal.aborted,true,'switching the search scope aborts the old network read');
  old.resolve({items:[{key:'old'}],cursor:1,hasMore:false,counts:{matching:999}});await tick();
  assert.equal(pager.snapshot().scope,'new');assert.deepEqual(pager.snapshot().counts,{matching:1});
  pager.forget();assert.equal(pager.snapshot().counts,null);pager.stop();
+});
+test('WI-39 pager aborts a pending network read when the screen loses focus',async()=>{
+ const pending=deferred();let signal;const pager=createPagedListPager({isCurrent:()=>true,keyOf:x=>x.key,limit:20,
+  readPage:(_request,readSignal)=>{signal=readSignal;return pending.promise;}});
+ pager.setScope('active');pager.start();assert.equal(signal.aborted,false);
+ pager.stop();assert.equal(signal.aborted,true);
+ pending.resolve({items:[{key:'late'}],cursor:null,hasMore:false,counts:null});await tick();
+ assert.deepEqual(pager.snapshot().items,[]);
+});
+test('WI-39 search pager retains only the eight most recent query scopes',async()=>{
+ const pager=createPagedListPager({isCurrent:()=>true,keyOf:x=>x.key,limit:20,countsByScope:true,
+  readPage:async request=>({items:[{key:request.scope}],cursor:null,hasMore:false,counts:{matching:1}})});
+ pager.activate();
+ for(let n=0;n<9;n++){pager.setScope(`query-${n}`);await tick();}
+ pager.setScope('query-1');
+ assert.deepEqual(pager.snapshot().items,[{key:'query-1'}],'recent scope stays visible during its silent reread');
+ pager.setScope('query-0');
+ assert.deepEqual(pager.snapshot().items,[],'oldest query must be evicted rather than held for the whole screen lifetime');
+ assert.equal(pager.snapshot().counts,null,'evicted scope must not retain a stale query count');
+ await tick();pager.stop();
 });
 
 async function routeHarness(){

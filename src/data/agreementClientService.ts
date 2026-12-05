@@ -257,6 +257,7 @@ const problemErrors = {
   AGREEMENT_NOT_REPORTABLE: 'Problem se može prijaviti samo dok je Dogovor aktivan.',
   EXECUTION_NOT_REPORTABLE: 'Dogovor je promenjen. Proverite njegovo stanje.',
   NARRATIVE_REQUIRED: 'Opišite problem.', NARRATIVE_TOO_LONG: 'Opis može imati najviše 4.000 znakova.',
+  STALE_REVIEW_REQUIRED: 'Uslovi Dogovora su se u međuvremenu promenili. Pogledajte važeće uslove pa pokušajte ponovo.',
 };
 const problemOptions = { errors: problemErrors, fallback: 'PROBLEM_REPORT_UNCONFIRMED', invalid: 'PROBLEM_REPORT_INVALID' };
 /** A problem report refused for a known reason (deep read 8.8): its own sentence, not "Prijava nije potvrđena". */
@@ -267,13 +268,14 @@ const exactKeys = (row: Record<string, unknown>, keys: readonly string[]) =>
 /** One existing P0E writer. Its narrative is shared in Agreement messages;
  * this is not a confidential abuse report or a separate moderation case. */
 export const agreementProblemService = {
-  async submit(agreementId: string, description: string, account?: ReceiptAccount): Promise<Ishod<AgreementProblemReceipt>> {
+  /** WI-21: `expectedVersion` is the terms version the screen showed; the server refuses a newer one (STALE_REVIEW_REQUIRED). */
+  async submit(agreementId: string, description: string, expectedVersion: number, account?: ReceiptAccount): Promise<Ishod<AgreementProblemReceipt>> {
     const narrative = description.trim();
     if (!narrative) return failure('NARRATIVE_REQUIRED', problemErrors.NARRATIVE_REQUIRED);
     if (Array.from(narrative).length > 4000) return failure('NARRATIVE_TOO_LONG', problemErrors.NARRATIVE_TOO_LONG);
-    if (!uuid(agreementId)) return failure('AGREEMENT_NOT_FOUND', problemErrors.AGREEMENT_NOT_FOUND);
+    if (!uuid(agreementId) || !positiveInteger(expectedVersion)) return failure('AGREEMENT_NOT_FOUND', problemErrors.AGREEMENT_NOT_FOUND);
     return readOwnedResult({ ...problemOptions, account, write: true,
-      request: () => supabase.rpc('rpc_report_problem', { p_agreement_id: agreementId, p_narrative: narrative }),
+      request: () => supabase.rpc('rpc_report_problem', { p_agreement_id: agreementId, p_narrative: narrative, p_expected_terms_version: expectedVersion }),
       decode: raw => {
         const row = record(raw);
         if (!row || !exactKeys(row, ['agreementId', 'problemOpenedAt', 'problemOpenedBy', 'idempotentReplay', 'noAutomaticFaultOrDebt', 'authoritative']) ||
@@ -374,6 +376,7 @@ const changeErrors = {
   NEED_NOT_FOUND: 'Zadatak ovog Dogovora nije dostupan. Osvežite prikaz.',
   AGREEMENT_NEED_MISMATCH: 'Dogovor se promenio. Osvežite ga i pokušajte ponovo; ako problem ostane, otvorite podršku.',
   REASON_REQUIRED: 'Unesite razlog otkazivanja.',
+  STALE_REVIEW_REQUIRED: 'Uslovi Dogovora su se u međuvremenu promenili. Pogledajte važeće uslove pa pokušajte ponovo.',
   AGREEMENT_CAPABILITIES_NOT_READY: 'Radnje Dogovora još nisu spremne. Osvežite prikaz malo kasnije.',
   AGREEMENT_CHANGE_AFTER_WORK_DONE: 'Rad je označen kao završen. Uslovi se više ne mogu menjati.',
   AGREEMENT_CHANGE_PENDING: 'Najpre odgovorite na postojeći predlog izmene.',
@@ -528,12 +531,12 @@ export const agreementChangeService = {
   },
   /** The existing RPC returns void. Its ACK is not a terminal-state receipt;
    * callers still read the canonical workspace before displaying CANCELLED. */
-  cancel(agreementId: string, reason: string, account: ReceiptAccount): Promise<Ishod<{ acknowledged: true }>> {
+  cancel(agreementId: string, reason: string, expectedVersion: number, account: ReceiptAccount): Promise<Ishod<{ acknowledged: true }>> {
     const owner = changeAccount(account);
-    if (!owner || !uuid(agreementId) || typeof reason !== 'string' || !reason.trim() || Array.from(reason).length > 4000)
+    if (!owner || !uuid(agreementId) || !positiveInteger(expectedVersion) || typeof reason !== 'string' || !reason.trim() || Array.from(reason).length > 4000)
       return Promise.resolve(failure('AGREEMENT_CHANGE_INVALID', 'Unesite razlog otkazivanja, do 4.000 znakova.'));
     return readOwnedResult({ ...changeOptions, account: owner, write: true,
-      request: () => supabase.rpc('rpc_cancel_agreement', { p_agreement_id: agreementId, p_reason: reason.trim() }),
+      request: () => supabase.rpc('rpc_cancel_agreement', { p_agreement_id: agreementId, p_reason: reason.trim(), p_expected_terms_version: expectedVersion }),
       decode: raw => raw === null ? { acknowledged: true } : null,
     });
   },
@@ -766,14 +769,15 @@ export const agreementClientService: AgreementService = {
     return { ok: true, podatak: null };
   },
 
-  async prijaviProblem(dogovorId, opis) {
-    const result = await agreementProblemService.submit(dogovorId, opis);
+  async prijaviProblem(dogovorId, opis, verzija) {
+    const result = await agreementProblemService.submit(dogovorId, opis, verzija);
     return result.ok ? { ok: true, podatak: null } : result;
   },
 
-  async oznaciZavrsetak(dogovorId) {
+  async oznaciZavrsetak(dogovorId, verzija) {
+    if (!uuid(dogovorId) || !positiveInteger(verzija)) return failure('COMPLETION_COMMAND_INVALID', 'Dogovor nije dostupan. Ponovo ga otvorite.');
     const { data, error } = await supabase.rpc('rpc_mark_work_done', {
-      p_agreement_id: dogovorId,
+      p_agreement_id: dogovorId, p_expected_terms_version: verzija,
     });
     // PKG-007: the pending-change and completion guards are known denials with their own copy.
     if (error || !data) return completionFailure(error) ?? fail(error, 'COMPLETION_FAILED', 'Završetak nije mogao da se označi.');
@@ -783,10 +787,10 @@ export const agreementClientService: AgreementService = {
   /** PKG-007 / GAP-0033: sole production owner of the requester confirmation. The
    * server's structured terminal receipt (original or already-completed replay) is
    * required; the screen still confirms only by reading COMPLETED back. */
-  async potvrdiZavrsetak(dogovorId) {
-    if (!uuid(dogovorId)) return failure('COMPLETION_COMMAND_INVALID', 'Dogovor nije dostupan. Ponovo ga otvorite.');
+  async potvrdiZavrsetak(dogovorId, verzija) {
+    if (!uuid(dogovorId) || !positiveInteger(verzija)) return failure('COMPLETION_COMMAND_INVALID', 'Dogovor nije dostupan. Ponovo ga otvorite.');
     return readOwnedResult({ write: true, errors: completionErrors, fallback: 'COMPLETION_UNCONFIRMED', invalid: 'COMPLETION_RECEIPT_INVALID',
-      request: () => supabase.rpc('rpc_confirm_completion', { p_agreement_id: dogovorId }),
+      request: () => supabase.rpc('rpc_confirm_completion', { p_agreement_id: dogovorId, p_expected_terms_version: verzija }),
       decode: raw => decodeCompletionReceipt(raw, dogovorId) });
   },
 };

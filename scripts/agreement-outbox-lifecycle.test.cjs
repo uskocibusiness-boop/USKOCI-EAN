@@ -250,3 +250,25 @@ test('private outbox: an unresolved ordinary message retry preserves its command
     await box.retry(first.command.clientMessageId); assert.equal(h.sends.length, 2);
   } finally { await h.close(); }
 });
+
+for (const kind of ['photos', 'voice']) {
+  test(`F-348: clearing the last ${kind} identity removes the key; an old empty envelope still reads as empty`, async () => {
+    const h = harness();
+    try {
+      const journal = kind === 'photos' ? h.uploads.agreementPhotoJournal : h.uploads.agreementVoiceJournal;
+      const key = `uskoci.agreement.${kind}.v1.${ACCOUNT}.${AGREEMENT}`, now = () => true;
+      const first = { agreementId: AGREEMENT, agreementVersion: 1, clientRequestId: id(30) }, second = { ...first, clientRequestId: id(31) };
+      await journal.save(ACCOUNT, first, now); await journal.save(ACCOUNT, second, now);
+      await journal.clear(ACCOUNT, first, now);
+      assert.deepEqual(JSON.parse(h.stored.get(key)).uploads, [second], 'remaining identity is kept');
+      await journal.clear(ACCOUNT, second, now);
+      assert.equal(h.stored.has(key), false, 'no empty envelope is left behind');
+      assert.deepEqual(await journal.load(ACCOUNT, AGREEMENT), []);
+      h.stored.set(key, JSON.stringify({ version: 1, accountId: ACCOUNT, agreementId: AGREEMENT, uploads: [] }));
+      assert.deepEqual(await journal.load(ACCOUNT, AGREEMENT), [], 'an envelope written by an older build is still readable');
+      await journal.clear(ACCOUNT, first, now);
+      assert.equal(h.stored.has(key), false, 'and is removed by the next clear');
+    } finally { await h.close(); }
+  });
+}
+

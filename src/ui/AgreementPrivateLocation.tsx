@@ -18,6 +18,7 @@ import { T } from './Text';
 import { LocationMapPreview } from './location/LocationMapPreview';
 import { locationSlots } from '../lib/location';
 import { legacyAgreementLocationKey } from '../data/agreementLocationLegacy';
+import { useSyncRef } from '../hooks/useSyncRef';
 
 type Props = { agreement: DogovorProjekcija; enabled: boolean;
   /** "Zatražite adresu" for the side that does not own it: the route writes the question into the conversation and takes the person there. */
@@ -108,7 +109,7 @@ function LocationSession({ agreementId, accountId, accountRevision, requesterId,
   const grant = editor.data?.state.grants[0];
   const granted = activeGrant(grant);
   const privateData = !editor.loading && !editor.busy && !editor.uncertain && !editor.error && granted ? editor.data?.revealed : null;
-  const latestPrivate = useRef({ grant, privateData }); latestPrivate.current = { grant, privateData };
+  const latestPrivate = useRef({ grant, privateData }); useSyncRef(latestPrivate, { grant, privateData });
   const renderedFocus = focus.current, renderedIntent = intent.current;
   // Timers remove the visible data, but a queued tap must check the lease clock itself.
   // The exact reveal and read intent also prevent an old callback reviving after regrant.

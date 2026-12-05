@@ -66,37 +66,37 @@ export type AiTaskReviewPrepare = Readonly<{
 }>;
 
 const COPY: Readonly<Record<string, string>> = {
-  REPLACEMENT_SOURCE_STALE: 'Postojeći zadatak je u međuvremenu promenjen. Otvori ga i proveri stanje pre novih izmena.',
+  REPLACEMENT_SOURCE_STALE: 'Postojeći zadatak je u međuvremenu promenjen. Otvorite ga i proverite stanje pre novih izmena.',
   PUBLISHED_TASK_EDIT_NOT_READY: 'Objavljivanje izmena trenutno nije dostupno. Postojeća objava nije promenjena; izmene ostaju u razgovoru.',
-  IDENTITY_VERIFICATION_UNAVAILABLE: 'Provera identiteta nije dostupna. U pregledu ukloni taj uslov da nastaviš običnim zadatkom.',
-  AUTH_REQUIRED: 'Prijavite se da nastaviš.', AUTH_ACCOUNT_CHANGED: 'Nalog je promenjen. Ponovo otvori zadatak.',
-  TASK_REVIEW_NOT_FOUND: 'Pregled nije pronađen. Ponovo otvori zadatak.',
-  TASK_REVIEW_NOT_EDITABLE: 'Ovaj razgovor je već sačuvan. Učitaj njegov zadatak.',
-  TASK_REVIEW_DIGEST_MISMATCH: 'Pregled je promenjen. Učitaj tačnu verziju pre objave.',
-  TASK_REVIEW_STALE: 'Podaci su promenjeni posle pregleda. Pregledaj novu verziju.',
-  TASK_REVIEW_EXPIRED: 'Pregled je istekao. Osveži ga pre objave.',
-  TASK_REVIEW_POLICY_STALE: 'Uslovi za objavu su promenjeni. Osveži pregled.',
-  TASK_REVIEW_INCOMPLETE: 'Dopuni podatke koji nedostaju pre objave.',
+  IDENTITY_VERIFICATION_UNAVAILABLE: 'Provera identiteta nije dostupna. U pregledu ukloni taj uslov da nastavite običnim zadatkom.',
+  AUTH_REQUIRED: 'Prijavite se da nastavite.', AUTH_ACCOUNT_CHANGED: 'Nalog je promenjen. Ponovo otvorite zadatak.',
+  TASK_REVIEW_NOT_FOUND: 'Pregled nije pronađen. Ponovo otvorite zadatak.',
+  TASK_REVIEW_NOT_EDITABLE: 'Ovaj razgovor je već sačuvan. Učitajte njegov zadatak.',
+  TASK_REVIEW_DIGEST_MISMATCH: 'Pregled je promenjen. Učitajte tačnu verziju pre objave.',
+  TASK_REVIEW_STALE: 'Podaci su promenjeni posle pregleda. Pregledajte novu verziju.',
+  TASK_REVIEW_EXPIRED: 'Pregled je istekao. Osvežite ga pre objave.',
+  TASK_REVIEW_POLICY_STALE: 'Uslovi za objavu su promenjeni. Osvežite pregled.',
+  TASK_REVIEW_INCOMPLETE: 'Dopunite podatke koji nedostaju pre objave.',
   TASK_REVIEW_COMMAND_MISMATCH: 'Zahtev za objavu više ne odgovara ovom pregledu.',
-  TASK_REVIEW_ATTEMPT_STALE: 'Ishod provere još nije potvrđen. Učitaj stanje zahteva.',
+  TASK_REVIEW_ATTEMPT_STALE: 'Ishod provere još nije potvrđen. Učitajte stanje zahteva.',
   TASK_REVIEW_INPUT_INVALID: 'Proverite podatke i ponovo otvori pregled.',
-  IDEMPOTENCY_KEY_REUSED: 'Ovaj zahtev već pripada drugom pregledu. Učitaj sačuvano stanje.',
-  LOCATION_VERSION_CONFLICT: 'Mesto je promenjeno. Pregledaj novu lokaciju.',
+  IDEMPOTENCY_KEY_REUSED: 'Ovaj zahtev već pripada drugom pregledu. Učitajte sačuvano stanje.',
+  LOCATION_VERSION_CONFLICT: 'Mesto je promenjeno. Pregledajte novu lokaciju.',
   LOCATION_INPUT_INVALID: 'Proverite mesto i privatne tačke lokacije.',
-  LOCATION_BINDING_CHANGED: 'Mesto je promenjeno. Ponovo označi potrebne tačke.',
+  LOCATION_BINDING_CHANGED: 'Mesto je promenjeno. Ponovo označite potrebne tačke.',
   ACCOUNT_CLOSING: 'Nalog se zatvara i ne može da objavi novi zadatak.',
-  REQUESTER_PROFILE_NOT_READY: 'Dopuni svoj profil pre objave.',
+  REQUESTER_PROFILE_NOT_READY: 'Dopunite svoj profil pre objave.',
   RESPONSE_DEADLINE_INVALID: 'Rok za prijave mora biti u budućnosti.',
   ...REVIEW_FACT_COPY,
   // Refusals a person causes on the accept path (deep read 7.21); unmapped they read "Ishod radnje nije potvrđen".
-  NO_MATERIAL_CHANGE: 'Nijedan podatak nije promenjen. Izmeni nešto ili se vrati na zadatak.',
+  NO_MATERIAL_CHANGE: 'Nijedan podatak nije promenjen. Izmenite nešto ili se vratite na zadatak.',
   PUBLICATION_DECISION_NOT_ALLOW: 'Zadatak još nije odobren za objavu.',
-  NEED_REVISION_STALE: 'Zadatak je promenjen. Pregledaj novu verziju.',
-  STALE_REVIEW_REQUIRED: 'Zadatak je promenjen. Ponovo otvori uređivanje.',
+  NEED_REVISION_STALE: 'Zadatak je promenjen. Pregledajte novu verziju.',
+  STALE_REVIEW_REQUIRED: 'Zadatak je promenjen. Ponovo otvorite uređivanje.',
   NEED_NOT_EDITABLE_PUBLIC_STATE: 'Ovaj zadatak trenutno ne može da se menja.',
   NEED_EDIT_LOCKED_AFTER_FIRST_DOGOVOR: 'Uslovi zadatka su već deo Dogovora i ne mogu ovde da se menjaju.',
   EVALUATOR_UNAVAILABLE: 'Provera objave trenutno nije dostupna. Nacrt je sačuvan.',
-  RATE_LIMITED: 'Sačekaj pre sledeće provere. Nacrt je sačuvan.',
+  RATE_LIMITED: 'Sačekajte pre sledeće provere. Nacrt je sačuvan.',
 };
 const hash = (x: unknown): x is string => typeof x === 'string' && /^[a-f0-9]{64}$/.test(x);
 const only = (x: Record<string, unknown>, keys: readonly string[]) => Object.keys(x).length === keys.length && keys.every(k => Object.hasOwn(x, k));
@@ -331,18 +331,18 @@ function notReadyCopy(code: string, missing?: readonly string[], stationary = fa
   const slots = names.length ? ' (' + names.join(', ') + ')' : '';
   switch (code) {
     case 'LOCATION_INCOMPLETE':
-      return 'Lokacija nije potvrđena na mapi' + slots + '. Dodirni lokaciju u pregledu i postavi je, pa objavi.';
+      return 'Lokacija nije potvrđena na mapi' + slots + '. Dodirnite lokaciju u pregledu i postavite je, pa objavite.';
     case 'COUNTRY_NOT_READY':
-      return 'Država nije potvrđena. Dodirni je u pregledu i potvrdi.';
+      return 'Država nije potvrđena. Dodirnite je u pregledu i potvrdite.';
     case 'PUBLIC_MEDIA_NOT_READY':
-      return 'Fotografije još nisu proverene. Sačekaj proveru ili ih ukloni, pa objavi.';
+      return 'Fotografije još nisu proverene. Sačekajte proveru ili ih uklonite, pa objavite.';
     case 'POLICY_NOT_READY':
     case 'POLICY_CONTENT_NOT_READY':
-      return 'Objava trenutno nije moguća. Nije do tebe — nacrt je sačuvan, pokušaj kasnije.';
+      return 'Objava trenutno nije moguća. Nije do Vas — nacrt je sačuvan, pokušajte kasnije.';
     case 'EVALUATOR_UNAVAILABLE':
-      return 'Provera objave trenutno nije dostupna. Nacrt je sačuvan, pokušaj ponovo za koji minut.';
+      return 'Provera objave trenutno nije dostupna. Nacrt je sačuvan, pokušajte ponovo za koji minut.';
     default:
-      return 'Objava još nije moguća' + slots + '. Nacrt je sačuvan; učitaj pregled ponovo.';
+      return 'Objava još nije moguća' + slots + '. Nacrt je sačuvan; učitajte pregled ponovo.';
   }
 }
 
@@ -379,7 +379,7 @@ async function resumeFor(s: ReceiptAccount, command: AiTaskPublicationCommand): 
       return failure(evaluated.podatak.kind === 'NOT_READY' ? evaluated.podatak.code : 'TASK_REVIEW_OUTCOME_UNCONFIRMED',
         evaluated.podatak.kind === 'NOT_READY' ? notReadyCopy(evaluated.podatak.code, evaluated.podatak.missingSlots,
           read.podatak.review.location?.geography?.mode === 'STATIONARY')
-          : 'Ishod objave nije potvrđen. Nacrt je sačuvan; učitaj pregled ponovo.');
+          : 'Ishod objave nije potvrđen. Nacrt je sačuvan; učitajte pregled ponovo.');
     }
   }
   if (stored.state !== 'EVALUATED' || stored.evaluation?.kind !== 'DECISION' || stored.evaluation.decision.outcome !== 'ALLOW') return { ok: true, podatak: stored };

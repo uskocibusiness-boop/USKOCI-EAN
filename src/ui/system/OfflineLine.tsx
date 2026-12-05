@@ -27,7 +27,7 @@ export function OfflineLine({ onRefresh, hasLast = true, refreshing = false, tes
     <View accessibilityLiveRegion="polite" style={[s.row, stacked && s.stacked]}>
       <T variant="note" accessibilityRole="alert" {...BALANCED_LINES} style={[s.sentence, stacked && s.sentenceStacked, balancedStyle]}>{hasLast ? OFFLINE_LINE.withLast : OFFLINE_LINE.bare}</T>
       {onRefresh ? <Press accessibilityRole="button" accessibilityLabel={word} accessibilityState={{ disabled: refreshing }} disabled={refreshing}
-        onPress={onRefresh} haptic={refreshing ? 'none' : 'select'} scaleTo={sys.motion.scale.button} style={[s.action, stacked && s.actionStacked]}>
+        onPress={onRefresh} scaleTo={sys.motion.scale.button} style={[s.action, stacked && s.actionStacked]}>
         <T variant="copy" tone={refreshing ? 'muted' : 'green'} style={s.word}>{word}</T>
       </Press> : null}
     </View>

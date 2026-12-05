@@ -70,7 +70,7 @@ export class NeedSearchRecoveryController {
     catch {
       this.set({
         phase: this.persisted ? 'UNKNOWN' : 'ERROR',
-        error: 'Podaci trenutno nisu dostupni. Pokušaj ponovo.',
+        error: 'Podaci trenutno nisu dostupni. Pokušajte ponovo.',
         retryAllowed: false,
       });
     } finally { this.busy = false; }
