@@ -63,6 +63,8 @@ const CLEAN = [
   'src/ui/location/LocationMapPreview.tsx',
   // candidate choice, search panel memo deps, stable discovery rows
   'src/ui/v2/ApplicationSelectionPresentation.tsx', 'src/ui/v2/discovery/DiscoverySearchPanel.tsx', 'src/data/discoveryV1PresentationBridge.tsx',
+  // sign-in entry (effect events, entry token as state) and agreement voice gestures
+  'src/app/auth.tsx', 'src/hooks/useAgreementVoice.ts',
 ];
 
 test('WI-40 compiler: target files compile with no bailout', () => {
