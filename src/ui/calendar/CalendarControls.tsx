@@ -59,7 +59,7 @@ export function CalendarScreen({ title, back, children, loading = false, scroll 
   title: string; back: () => void; children: ReactNode; loading?: boolean; scroll?: boolean; footer?: ReactNode;
 }) {
   const body = loading ? <QuietReadState art="calendar" title="Učitavamo sačuvanu dostupnost…"
-    body="Proveravamo dane i termine koje si sačuvao." /> : children;
+    body="Proveravamo dane i termine koje ste sačuvali." /> : children;
   return <SafeAreaView edges={['top', 'bottom']} style={calendarStyles.screen}>
     <DetailTopBar title={title} onBack={back} />
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>

@@ -151,7 +151,7 @@ export function SupportDetailView({ model, caseId }: { model: Model; caseId: str
   // One look for "failed": a failed mark or read is danger; a word about a reply still unconfirmed waits (round 5 review).
   const tone = supportMessageTone(state), messageTone = tone === 'success' ? 'success' : tone === 'danger' ? 'danger' : 'ink';
   // The grey send area says why a written reply cannot go now.
-  const replyReason = replyTooLong ? 'Skratite tekst pre slanja.' : state.pending ? 'Najpre proveri prethodno slanje.' : null;
+  const replyReason = replyTooLong ? 'Skratite tekst pre slanja.' : state.pending ? 'Najpre proverite prethodno slanje.' : null;
 
   // Index only the current authorized snapshot. Typing a reply must not scan
   // the full evidence/appeal list for every event or decision.
@@ -239,7 +239,7 @@ export function SupportDetailView({ model, caseId }: { model: Model; caseId: str
         </View>
         {thread}
         {detail.nextAfterSequence ? <SettingsAction label="Sledeći događaji" kind="quiet" disabled={busy} onPress={() => page(detail.nextAfterSequence!)} /> : null}
-        {detail.events.length ? <SettingsAction label="Označi prikazane događaje kao pročitane" kind="quiet" disabled={busy}
+        {detail.events.length ? <SettingsAction label="Označite prikazane događaje kao pročitane" kind="quiet" disabled={busy}
           onPress={() => { if (current()) void controller?.markRead(state); }} /> : null}
         {detail.viewerRole === 'OPERATOR' ? <View style={s.operator}>
           <T variant="meta" tone="muted">Operaterske radnje za ovaj nalog i trenutno stanje predmeta.</T>

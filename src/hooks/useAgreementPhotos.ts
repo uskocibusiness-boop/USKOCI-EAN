@@ -64,7 +64,7 @@ export function useAgreementPhotos(accountId: string, agreementId: string, agree
     if (!current()) return;
     if (!inventory.ok) { apply({ loaded: false, items, saved: [], message: inventory.poruka }); return; }
     apply({ loaded: true, items, saved: inventory.podatak.filter(upload => !items.some(item => item.ref.clientRequestId === upload.clientRequestId)),
-      ...(unknown ? { message: 'Ne znamo da li je fotografija poslata. Osveži fotografije pre novog izbora.' } : {}) });
+      ...(unknown ? { message: 'Ne znamo da li je fotografija poslata. Osvežite fotografije pre novog izbora.' } : {}) });
   }
   // The focus callback uses the committed `owns` and `read` (WI-40: render functions; `identity` stays the only trigger).
   const focusWork = useRef({ owns, read }); useSyncRef(focusWork, { owns, read });
@@ -73,7 +73,7 @@ export function useAgreementPhotos(accountId: string, agreementId: string, agree
     const token = {}; focus.current = token; setFocusShown(token); operation.current = token;
     const current = () => focus.current === token && ownsNow();
     apply({ loaded: false, busy: true, items: [], saved: [], message: null, sending: null });
-    void readNow(current).catch(() => { if (current()) apply({ loaded: false, message: 'Sačuvani izbor nije učitan. Osveži fotografije.' }); })
+    void readNow(current).catch(() => { if (current()) apply({ loaded: false, message: 'Sačuvani izbor nije učitan. Osvežite fotografije.' }); })
       .finally(() => { if (current()) { operation.current = null; apply({ busy: false }); } });
     return () => { if (focus.current === token) { focus.current = null; setFocusShown(null); } operation.current = null; abort.current?.abort(); prepared.current.clear(); };
   }, [identity]));
@@ -84,7 +84,7 @@ export function useAgreementPhotos(accountId: string, agreementId: string, agree
     const token = {}; operation.current = token; apply({ busy: true, message: null });
     const valid = () => current() && operation.current === token;
     await settle(async () => {
-      if ((await attempt(() => work(valid))).threw && valid()) apply({ loaded: false, message: 'Ishod nije potvrđen. Proveri fotografije pre novog pokušaja.' });
+      if ((await attempt(() => work(valid))).threw && valid()) apply({ loaded: false, message: 'Ishod nije potvrđen. Proverite fotografije pre novog pokušaja.' });
     }, () => { if (valid()) { operation.current = null; apply({ busy: false, sending: null }); } });
   }
   async function upload(ref: AgreementUploadRef, photo: PreparedPhoto, valid: () => boolean) {

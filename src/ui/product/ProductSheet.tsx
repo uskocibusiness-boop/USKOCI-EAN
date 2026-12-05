@@ -97,9 +97,9 @@ export function ProductSheet({ title, label, closeLabel = 'Zatvorite', backdropH
   const pinned = asking ? <View style={s.discard} accessibilityLiveRegion="polite">
     <T accessibilityRole="alert" variant="heading">Odbaciti izmene?</T>
     <T variant="copy" tone="muted">Unete izmene neće biti sačuvane.</T>
-    <Press accessibilityRole="button" accessibilityLabel="Odbaci izmene" testID="product-sheet-discard" haptic="medium"
+    <Press accessibilityRole="button" accessibilityLabel="Odbacite izmene" testID="product-sheet-discard" haptic="medium"
       disabled={!dismissible} onPress={() => { if (state.current.dismissible) dismiss(); }} style={[s.command, s.danger]}>
-      <T variant="action" style={s.onFilled}>Odbaci izmene</T></Press>
+      <T variant="action" style={s.onFilled}>Odbacite izmene</T></Press>
     <Press accessibilityRole="button" accessibilityLabel="Nastavite uređivanje" testID="product-sheet-keep" haptic="select"
       onPress={() => setAsking(false)} style={s.command}>
       <T variant="action" style={s.quiet}>Nastavite uređivanje</T></Press>

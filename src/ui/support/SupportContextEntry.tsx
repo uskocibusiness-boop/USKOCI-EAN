@@ -112,7 +112,7 @@ export function SupportMessagePreviewSheet({ previewText, busy, disabled, error,
     {() => <View style={styles.preview}>
       {/* The chosen words as the system's note (a flat tint, not a card): a quotation inside the sheet. */}
       <Surface kind="note"><T selectable>{previewText}</T></Surface>
-      <T variant="note" tone="muted">Uz privatni zahtev prilažeš samo ovu poruku. Ostatak razgovora se ne kopira i druga strana ne dobija zahtev.</T>
+      <T variant="note" tone="muted">Uz privatni zahtev prilažete samo ovu poruku. Ostatak razgovora se ne kopira i druga strana ne dobija zahtev.</T>
       {error ? <T variant="note" tone="danger" accessibilityRole="alert">{error}</T> : null}
     </View>}
   </ProductSheet>;

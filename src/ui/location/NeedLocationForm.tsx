@@ -127,13 +127,13 @@ function PointConfirmation({ review, busy, uncertain, onSave, resolver, onEditIn
   const cityOnly = !!selected && !base?.exactAddress && !descriptionFor(selected)?.area && !descriptionFor(selected)?.label;
   const body = <>
     <T variant="heading" accessibilityRole="header">Proverite mesto iz razgovora</T>
-    <T variant="note" tone="muted">Ovde potvrđuješ tačke na mapi. Opis mesta i rutu menjaš kroz razgovor.</T>
+    <T variant="note" tone="muted">Ovde potvrđujete tačke na mapi. Opis mesta i rutu menjate kroz razgovor.</T>
     {country ? <T variant="meta" tone="muted">{countryName(country)}</T> : null}
     {slots.map(slot => <View key={slot} style={f.place}>
       <T variant="bodyStrong">{titleFor(slot)}</T><T>{placeText(descriptionFor(slot))}</T>
     </View>)}
     {remote ? <T>Za rad bez dolaska na lokaciju zadatka nije potrebna potvrda tačke na mapi.</T>
-      : !base ? <T>Mesto još nije dovoljno razjašnjeno. Dopuni ga u istom razgovoru, pa se vrati na potvrdu.</T> : null}
+      : !base ? <T>Mesto još nije dovoljno razjašnjeno. Dopunite ga u istom razgovoru, pa se vratite na potvrdu.</T> : null}
     {!remote && (review.value.exactAddress || review.value.accessNotes) ? <LocationDetails label="Privatni detalji iz razgovora"
       summary="Pregled adrese i napomena" disabled={disabled}>
       {review.value.exactAddress ? <View style={f.place}><T variant="meta" tone="muted">Tačna adresa</T><T>{review.value.exactAddress}</T></View> : null}
@@ -142,7 +142,7 @@ function PointConfirmation({ review, busy, uncertain, onSave, resolver, onEditIn
     </LocationDetails> : null}
     {!remote && base && countryAvailable && slots.length ? <>
       <T variant="body" accessibilityLiveRegion="polite">Potvrđeno tačaka: {confirmed.length} od {slots.length}</T>
-      {slots.length > 1 ? <LocationChoice label="Tačka koju potvrđuješ" value={selected}
+      {slots.length > 1 ? <LocationChoice label="Tačka koju potvrđujete" value={selected}
         options={slots.map(slot => ({ value: slot, label: `${titleFor(slot)}${state.pendingPoint && slot === selected ? ' · čeka potvrdu'
           : confirmed.some(point => point.slot === slot) ? ' · potvrđeno' : ''}` }))}
         disabled={disabled || state.pendingPoint} onChange={slot => {
@@ -169,7 +169,7 @@ function PointConfirmation({ review, busy, uncertain, onSave, resolver, onEditIn
     </> : null}
     {!remote && (options.error || (!options.loading && !options.countries.length)) ? <View style={f.place}>
       <T accessibilityRole="alert" tone="danger">Dostupnost države trenutno nije proverena.</T>
-      <Button kind="quiet" label="Ponovo proveri dostupnost" disabled={disabled}
+      <Button kind="quiet" label="Ponovo proverite dostupnost" disabled={disabled}
         onPress={() => { if (owns()) void options.refresh(); }} />
     </View> : null}
     {onEditInConversation ? <Button kind="quiet" label="Izmenite kroz razgovor" disabled={disabled} onPress={editInConversation} /> : null}
@@ -177,7 +177,7 @@ function PointConfirmation({ review, busy, uncertain, onSave, resolver, onEditIn
   const actions = <>
     {base && !remote ? <Button style={brandAction} label={reviewOnly ? 'Primenite potvrđene tačke' : 'Sačuvajte mesto'} loading={busy}
       disabled={disabled || !countryAvailable || state.pendingPoint || !complete} onPress={submit} /> : null}
-    {state.pendingPoint ? <Button label="Odbaci nepotvrđenu tačku" kind="quiet" disabled={disabled}
+    {state.pendingPoint ? <Button label="Odbacite nepotvrđenu tačku" kind="quiet" disabled={disabled}
       onPress={() => change({ ...live.current, pendingPoint: false, pinEpoch: live.current.pinEpoch + 1 })} /> : null}
   </>;
   const shownReason = remote && !disabled ? null : reason;
@@ -195,11 +195,11 @@ export function saveBlockReason(state: { busy: boolean; uncertain: boolean; edit
   if (state.busy) return null;
   if (!state.editable) return 'Ovaj pregled više nije dostupan za izmene.';
   if (state.uncertain) return 'Ne znamo da li je prethodna radnja uspela.';
-  if (!state.countryChosen) return 'Dopuni državu kroz razgovor pre potvrde mesta.';
+  if (!state.countryChosen) return 'Dopunite državu kroz razgovor pre potvrde mesta.';
   if (state.countryLoading) return 'Proveravamo dostupnost države…';
   if (!state.countrySelectable) return 'Potvrda mesta za ovu državu trenutno nije dostupna.';
-  if (state.geographyReady === false) return 'Dopuni mesto kroz razgovor pre potvrde tačaka.';
-  if (state.pendingPoint) return 'Potvrdite tačku na mapi ili odbaci nepotvrđenu izmenu.';
+  if (state.geographyReady === false) return 'Dopunite mesto kroz razgovor pre potvrde tačaka.';
+  if (state.pendingPoint) return 'Potvrdite tačku na mapi ili odbacite nepotvrđenu izmenu.';
   if (state.allPointsConfirmed === false) return 'Potvrdite sve potrebne tačke na mapi.';
   return null;
 }

@@ -293,9 +293,9 @@ function NativePinSession(props: ResolvedPinMapProps & { owns: () => boolean; re
       <T accessible accessibilityRole="text" accessibilityLiveRegion="polite"
         accessibilityLabel={`${coarse ? 'Približna tačka na mapi' : 'Predložena tačka na mapi'}. ${coordinateText}`}
         variant="meta" tone="muted">{centeredToken === token && imageToken === token && status === 'ready' && !offset
-          ? 'Tačka je na sredini mape. Pomeri oznaku ako treba.'
-          : 'Dodirni mapu ili prevuci oznaku do pravog mesta.'}</T>
-      : !disabled ? <T variant="meta" tone="muted">Tačka nije izabrana. Pronađi područje i dodirni mapu.</T> : null) : null}
+          ? 'Tačka je na sredini mape. Pomerite oznaku ako treba.'
+          : 'Dodirnite mapu ili prevuci oznaku do pravog mesta.'}</T>
+      : !disabled ? <T variant="meta" tone="muted">Tačka nije izabrana. Pronađite područje i dodirnite mapu.</T> : null) : null}
   </View>;
 }
 

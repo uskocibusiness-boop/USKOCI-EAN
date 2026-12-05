@@ -24,7 +24,7 @@ export type PublicProfileState = { loading: boolean; data: JavniProfilProjekcija
  *  this profile into the person behind it; the sheet only offers it and shows what came back. */
 export type SafetyEntry = { onPress: () => void; busy: boolean; error: string | null };
 /** The label of the safety entry, the same words as the "···" row of a task (review of step 5b). */
-export const SAFETY_LABEL = 'Prijavite ili blokiraj osobu';
+export const SAFETY_LABEL = 'Prijavite ili blokirajte osobu';
 
 /**
  * The trust block of a worker profile (PROFILE-TRUST, 2026-10-07; R30), as the SERVER answered it (`rpc_public_work_trust_v1`):
@@ -93,7 +93,7 @@ export function PublicProfileSheet({ state, onClose, onRetry, photo, safety, tru
     {() => state.loading ? <QuietReadState art="person" title="Učitavamo javni profil…" body="Proveravamo podatke koji smeju da budu javni." />
       : !profile && state.notFound ? <StateView kind="empty" art="person" title="Javni profil nije pronađen."
         body="Nema podataka za javni prikaz ovog profila." />
-      : !profile ? <StateView kind="error" title="Javni profil trenutno nije dostupan." body="Proverite vezu i pokušaj ponovo."
+      : !profile ? <StateView kind="error" title="Javni profil trenutno nije dostupan." body="Proverite vezu i pokušajte ponovo."
         primary={{ label: 'Pokušajte ponovo', onPress: onRetry }} />
       : <View style={s.content}>
         <View style={s.identity}>

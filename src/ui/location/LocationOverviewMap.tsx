@@ -89,7 +89,7 @@ function OverviewSession({ points, owns, retry, ...props }: Omit<LocationOvervie
     try { await Linking.openURL(url); }
     catch { if (current()) setLinkError(true); }
   };
-  const linkProblem = linkError ? <T variant="meta" accessibilityRole="alert">Veza ka izvoru mape nije otvorena. Pokušaj ponovo.</T> : null;
+  const linkProblem = linkError ? <T variant="meta" accessibilityRole="alert">Veza ka izvoru mape nije otvorena. Pokušajte ponovo.</T> : null;
   return <View testID={props.testID} style={[s.container, props.height === 'fill' && s.fill]}>
     <View testID="location-overview-frame" style={[s.frame, props.height === 'fill' ? s.fill : { height: props.height }]}
       onLayout={event => {

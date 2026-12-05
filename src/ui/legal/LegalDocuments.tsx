@@ -149,7 +149,7 @@ function PublicLegalContents() {
     await settle(async () => {
       const run = await attempt(() => boundedLegalRead(() => legalClientService.readBundle()));
       if (!current(token)) return;
-      if (run.threw) { setError('Dokumenti trenutno nisu dostupni. Pokušaj ponovo.'); return; }
+      if (run.threw) { setError('Dokumenti trenutno nisu dostupni. Pokušajte ponovo.'); return; }
       const result = run.value;
       if (result.ok) setBundle(result.podatak); else setError(result.poruka);
     }, () => { if (current(token)) setLoading(false); });
@@ -160,7 +160,7 @@ function PublicLegalContents() {
     if (!current(token) || !url || opening.current) return;
     opening.current = true; setError(null);
     await settle(async () => {
-      if ((await attempt(() => Linking.openURL(url))).threw && current(token)) setError('Dokument nije otvoren. Pokušaj ponovo.');
+      if ((await attempt(() => Linking.openURL(url))).threw && current(token)) setError('Dokument nije otvoren. Pokušajte ponovo.');
     }, () => { opening.current = false; });
   };
   return <PublicLegalBody loading={loading} bundle={bundle} error={error} onOpen={doc => { void open(doc); }} onRefresh={() => { void read(); }} />;

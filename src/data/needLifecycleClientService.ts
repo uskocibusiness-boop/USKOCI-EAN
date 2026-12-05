@@ -28,7 +28,7 @@ export const needLifecycleClientService = {
     const invalid = invalidInput(command.needId, command.expectedRevision, command.reason);
     if (invalid) return invalid;
     if (command.action !== 'CANCEL' && command.action !== 'DELETE_DRAFT')
-      return failure('NEED_COMMAND_INVALID_INPUT', 'Ponovo otvori zadatak da vidiš najnovije podatke.');
+      return failure('NEED_COMMAND_INVALID_INPUT', 'Ponovo otvorite zadatak da vidite najnovije podatke.');
     return readReceipt({
       rpc: 'rpc_get_need_lifecycle_receipt',
       args: { p_need_id: command.needId, p_need_revision: command.expectedRevision, p_action: command.action },

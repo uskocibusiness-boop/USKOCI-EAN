@@ -61,7 +61,7 @@ export function SupportInboxView({ model, mode, onMode }: {
   };
   const reload = () => { if (current()) void controller?.load(); };
   const messageTone = supportMessageTone(state);
-  const newReason = busy ? 'Učitavamo zahteve…' : !capabilities?.canCreate ? NEW_UNAVAILABLE : state.pending ? 'Najpre proveri prethodno slanje.' : null;
+  const newReason = busy ? 'Učitavamo zahteve…' : !capabilities?.canCreate ? NEW_UNAVAILABLE : state.pending ? 'Najpre proverite prethodno slanje.' : null;
   return <SupportFrame title={mode === 'OWN' ? 'Podrška' : mode === 'SAFETY' ? 'Bezbednosni zahtevi' : 'Zahtevi'}
     onBack={() => navigate(() => router.canGoBack() ? router.back() : router.replace('/profil'))}
     // A failed list read has its own green retry in the error state; the footer's green action waits for the list, so the
@@ -74,7 +74,7 @@ export function SupportInboxView({ model, mode, onMode }: {
       options={[{ key: 'OPERATOR', label: 'Svi zahtevi' }, { key: 'SAFETY', label: 'Bezbednosni zahtevi' }]}
       onChange={next => { if (current() && !busy) onMode(next); }} /> : null}
     {/* Staff need the rule of the list; a person's own list explains itself. */}
-    {mode !== 'OWN' ? <SettingsIntro>Otvaranje predmeta ne znači da je obrada preuzeta. Preuzmi ga iz detalja kada započneš pregled.</SettingsIntro> : null}
+    {mode !== 'OWN' ? <SettingsIntro>Otvaranje predmeta ne znači da je obrada preuzeta. Preuzmite ga iz detalja kada započnete pregled.</SettingsIntro> : null}
     <SupportRecoveryPanel model={model} />
     {state.message && !state.pending && state.phase !== 'ERROR' ? <SupportNote tone={messageTone === 'success' ? 'info' : messageTone}>{state.message}</SupportNote> : null}
     {state.phase === 'LOADING' && !kept ? <SupportLoading />

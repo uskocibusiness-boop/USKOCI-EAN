@@ -30,7 +30,7 @@ export function nameForSave(draftName: string, initialName: string, activate: bo
  * the name written is that one; left out, the draft's own name is written as it always was.
  */
 export function workerCommand(draft: WorkerDraft, initial: WorkerDraft, activate: boolean, accountName?: string | null): { command?: AzurirajProfilKomanda; expected?: AzurirajProfilKomanda; error?: string } {
-  if ([draft.newSkill, draft.newTool, draft.newVehicle, draft.newLicense].some(value => value.trim())) return { error: 'Uneta stavka još nije dodata. Dodaj je u listu pre čuvanja.' };
+  if ([draft.newSkill, draft.newTool, draft.newVehicle, draft.newLicense].some(value => value.trim())) return { error: 'Uneta stavka još nije dodata. Dodajte je u listu pre čuvanja.' };
   if (draft.grad !== initial.grad || draft.radius !== initial.radius || draft.dostupanOdmah !== initial.dostupanOdmah) {
     return { error: 'Mesto i radijus menjaj u području rada, a dostupnost u podešavanju dostupnosti.' };
   }

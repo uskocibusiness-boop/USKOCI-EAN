@@ -158,7 +158,7 @@ export function candidateSpoken(k: KandidatProjekcija, taskTerm: string, timezon
   return [prijavaStatusWord(candidateChip(k, viewed)), `${trust.spoken.charAt(0).toLocaleUpperCase('sr-Latn-RS')}${trust.spoken.slice(1)}`,
     proposed ? `Može: ${proposed}` : `Termin: ${taskTerm}`, price.kind === 'amount' ? `Ponuda: ${price.amount} ${price.basis}` : UNPRICED, osoba(k.pokrivaMesta),
     candidateCapacityLabel(k), candidateExecutionLabel(k), has?.text ?? null,
-    message ? `Poruka: „${preview.text}${preview.cut ? '…' : ''}“. Otvori prijavu za celu poruku` : null, reason?.text.replace(/\.$/, '') ?? measure ?? null]
+    message ? `Poruka: „${preview.text}${preview.cut ? '…' : ''}“. Otvorite prijavu za celu poruku` : null, reason?.text.replace(/\.$/, '') ?? measure ?? null]
     .filter((part): part is string => typeof part === 'string' && part.trim().length > 0).join('. ').concat('.');
 }
 

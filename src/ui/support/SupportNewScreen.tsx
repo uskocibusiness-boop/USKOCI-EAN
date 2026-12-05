@@ -265,7 +265,7 @@ function NewContents({ model, initialReference, initialTopic, preset, readAgreem
         </View>
       </View></SettingsGroup> : null}
       {topic === 'PRIVACY_RIGHTS' ? <View style={s.rights}>
-        <SupportNote>Ovde možeš da pošalješ zahtev u vezi sa svojim pravima. Slobodna poruka ne izvršava izvoz ili zatvaranje naloga.</SupportNote>
+        <SupportNote>Ovde možete da pošaljete zahtev u vezi sa svojim pravima. Slobodna poruka ne izvršava izvoz ili zatvaranje naloga.</SupportNote>
         {/* This screen starts empty on its next focus, so leaving it here with typed words asks first, as Back does. */}
         <SettingsAction label="Otvorite izvoz i zatvaranje naloga" kind="quiet" disabled={disabled}
           onPress={() => discard(() => exits.current.navigate(() => router.push('/profil/privatnost')))} />

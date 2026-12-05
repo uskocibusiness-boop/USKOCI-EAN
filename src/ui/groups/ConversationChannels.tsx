@@ -38,7 +38,7 @@ export function ConversationChannels({ context, selected, disabled = false, erro
     else { onPickerVisibilityChange?.(true); setChoosing(true); }
   };
   const actions: SheetAction[] = choices.map(choice => ({ key: choice.id, label: choice.name, icon: 'chat',
-    subtitle: 'Privatna prepiska uz ovaj Dogovor.', disabled, reason: disabled ? 'Sačekaj da se razgovor osveži.' : undefined,
+    subtitle: 'Privatna prepiska uz ovaj Dogovor.', disabled, reason: disabled ? 'Sačekajte da se razgovor osveži.' : undefined,
     onPress: () => { if (!disabled) onPrivate(choice.id); } }));
   if (context.group.managementNextId && onMore) actions.push({ key: 'more', label: 'Još privatnih razgovora', icon: 'users', onPress: onMore, disabled });
   return <View style={s.channel}>

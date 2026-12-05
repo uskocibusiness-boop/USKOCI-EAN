@@ -157,7 +157,7 @@ export const candidateClientService: CandidateService = {
         } catch { return null; }
       },
     });
-    if (!result.ok) throw new Error('Prijave trenutno nije moguće učitati. Pokušaj ponovo.');
+    if (!result.ok) throw new Error('Prijave trenutno nije moguće učitati. Pokušajte ponovo.');
     return result.podatak;
   },
 

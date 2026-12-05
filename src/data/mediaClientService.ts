@@ -25,15 +25,15 @@ export type MediaUploadCancelled=Readonly<{accountId:string;conversationId:strin
   assetId:string|null;selected:false;cancelled:true;authoritative:true}>;
 const hash=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 const integer=(v:unknown,max:number):v is number=>typeof v==='number'&&Number.isInteger(v)&&v>=1&&v<=max;
-const errors={ AUTH_REQUIRED:'Prijavite se da nastaviš.',MEDIA_NOT_FOUND:'Fotografija nije dostupna.',
+const errors={ AUTH_REQUIRED:'Prijavite se da nastavite.',MEDIA_NOT_FOUND:'Fotografija nije dostupna.',
   MEDIA_INPUT_INVALID:'Fotografija mora biti JPEG, PNG ili WebP do 10 MB.',MEDIA_FORMAT_UNSUPPORTED:'Izaberite JPEG, PNG ili WebP fotografiju.',
   MEDIA_DIMENSIONS_TOO_LARGE:'Smanjite fotografiju pre slanja.',MEDIA_LIMIT_REACHED:'Jedan zadatak može imati najviše šest fotografija.',
   // Deep read 11.3: the media worker serialises every upload on an isolate, so this refusal is usually
   // about someone else's photo; it must not claim the person's own upload is unconfirmed.
-  MEDIA_UPLOAD_PENDING:'Slanje fotografije je trenutno zauzeto. Sačekaj nekoliko sekundi pa pokušaj ponovo.',MEDIA_BUSY:'Slanje fotografije je trenutno zauzeto. Sačekaj nekoliko sekundi pa pokušaj ponovo.',MEDIA_TURN_PENDING:'Sačekaj završetak AI poruke.',
-  MEDIA_NOT_EDITABLE:'Fotografije sada ne mogu da se menjaju.',MEDIA_VERSION_CONFLICT:'Avatar je promenjen. Osveži profil.',
-  IDEMPOTENCY_KEY_REUSED:'Zahtev pripada drugoj fotografiji. Osveži prikaz.',PUBLIC_MEDIA_NOT_READY:'Sačekaj da se fotografije obrade.',
-  MEDIA_COMMAND_CONFLICT:'Ovaj zahtev pripada drugoj fotografiji ili zadatku. Osveži prikaz.',
+  MEDIA_UPLOAD_PENDING:'Slanje fotografije je trenutno zauzeto. Sačekajte nekoliko sekundi pa pokušajte ponovo.',MEDIA_BUSY:'Slanje fotografije je trenutno zauzeto. Sačekajte nekoliko sekundi pa pokušajte ponovo.',MEDIA_TURN_PENDING:'Sačekajte završetak AI poruke.',
+  MEDIA_NOT_EDITABLE:'Fotografije sada ne mogu da se menjaju.',MEDIA_VERSION_CONFLICT:'Avatar je promenjen. Osvežite profil.',
+  IDEMPOTENCY_KEY_REUSED:'Zahtev pripada drugoj fotografiji. Osvežite prikaz.',PUBLIC_MEDIA_NOT_READY:'Sačekajte da se fotografije obrade.',
+  MEDIA_COMMAND_CONFLICT:'Ovaj zahtev pripada drugoj fotografiji ili zadatku. Osvežite prikaz.',
   // PKG-046: a delayed first send of a command the owner already cancelled is refused by the server.
   MEDIA_COMMAND_CANCELLED:'Ovo slanje je otkazano. Fotografija nije prihvaćena.',
   MEDIA_SANITIZATION_FAILED:'Fotografija nije mogla bezbedno da se obradi.' };

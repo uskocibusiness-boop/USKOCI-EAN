@@ -7454,7 +7454,7 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 | 27 | WI-39 Klijentska čitanja | DELIMIČNO (Početna + pager IZVOR) | inbox revalidacija (serverski signal) i telefon |
 | 28 | WI-40 React Compiler | DELIMIČNO (IZVOR: 646→810 kompajliranih, 161→5 preskočenih funkcija u 753 fajla; svi planirani ekrani čisti osim pet obrazloženih izuzetaka: lokacija i mape, fotografije, Dogovor, Dogovori, pregled zadatka vlasnika, glas, zatvaranje, životni ciklus zadatka, push podešavanja, Početna, pregled pre objave, bezbednost, inbox, razgovor pri objavi, P6 Discovery ruta i ekran; novi deljeni pomoćnici `useDrawFence` i `useCommittedGetter` sa testovima pod pravim kompajlerom; test-ratchet) | namerno van kompajlera: `DiscoveryMap` omotač i četiri ekrana sa deljenim promenljivim objektom sesije (`moje-prijave`, `prilike/[id]/prijava`, `potrebe/[id]/kandidati`, `ApplicationServiceOffer`) — prevođenje bi prepisalo zaštitu komandi (idempotentnost, upis u toku, usaglašavanje), pa ostaju kakvi jesu; Profiler merenje; telefon S23/HONOR |
 | 29 | WI-50 Bez vibracija | DELIMIČNO (korak 1) | koraci 2–3 posle native build-a |
-| 30–33 | WI-51, 52, 53, 55 | WI-51 DELIMIČNO (Početna očišćena u IZVORU); WI-52 DELIMIČNO (istinit tekst povlačenja); ostalo NIJE POČETO | WI-51 ulaz u „Za mene“ i telefon; WI-52 ostala stanja; WI-55; WI-53 čeka vlasnika |
+| 30–33 | WI-51, 52, 53, 55 | WI-51 DELIMIČNO (Početna očišćena u IZVORU); WI-52 DELIMIČNO (istinit tekst povlačenja; Vi/Vam/Vas u celom `src/` uz test-ratchet); ostalo NIJE POČETO | WI-51 ulaz u „Za mene“ i telefon; WI-52 ostala stanja; WI-55; WI-53 čeka vlasnika |
 | 34 | WI-60 Mrtvi simboli | IZVOR | — |
 | 35–38 | WI-61, 62, 70, 71 | NIJE POČETO | sve (WI-70 pravno čeka vlasnika) |
 
@@ -7831,6 +7831,14 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 - **`useAgreementVoice` (rešenje):** tri `try/catch/finally` u rukovaocima pokreta → `attempt` i zatim isto čišćenje (`attempt` ne baca, pa čišćenje uvek prolazi kao `finally`).
 - **Pokušano i vraćeno:** `LocationPointEditor` (`++renderEpoch.current` u svakom render-u kao zaštita), `IntakeResume` (props `Map` menjan na mestu, token strane čitan u render-u), `potrebe/[id]/pregled.tsx` (`canAct()` u `disabled` props-ovima). Svi traže poseban zahvat.
 - **Test i lint:** CLEAN +2. Ceo `npm test` 2318/2318 (uključujući `voice-gesture-lifecycle`), TypeScript PASS. `lint:ci`: na HEAD-u 25 grešaka, posle 2 (postojeći `set-state-in-effect`). Census 767/43 → 769/41.
+- **Rollback:** revert commita.
+
+### 2026-12-05 — WI-52 obraćanje Vi/Vam/Vas u celoj aplikaciji (IZVOR)
+
+- **Izmena:** 390 korisniku vidljivih tekstova u 120 fajlova prevedeno je iz Ti u Vi oblik: greške servisa, dugmad, potvrde, prazna stanja i stanja oporavka. Uputstva koja navode dugme sada navode njegov stvarni natpis. „Objavi zadatak“ i „Uskoči i zaradi“ su netaknuti.
+- **Namerno nepromenjeno:** tabele za prepoznavanje teksta koji stiže od servera ili starijih verzija (push parovi, odredišta inboxa, oznake odnosa, stari završeci AI pregleda) čuvaju obe varijante. Edge funkcije već koriste Vi oblik; server, SQL i DEV nisu menjani.
+- **Test:** novi `wi52-formal-address.test.cjs` (u `npm test`) pada na kodu pre izmene, a prolazi posle; ima negativnu kontrolu i čuva tačne reči glavnih akcija. `ux-navigation-copy` je dobio novo očekivanje za „Ostanite prijavljeni“. Ceo `npm test` 2327/2327, TypeScript PASS.
+- **Otvoreno:** jedinstven vizuelni ugovor stanja (StateView/OfflineLine/OutcomeUncertain) i provera na telefonu S23/HONOR.
 - **Rollback:** revert commita.
 
 ### 2026-12-05 — WI-40 lokacija, fotografije, Dogovor i preostali ekrani (IZVOR)

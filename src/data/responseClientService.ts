@@ -3,7 +3,7 @@ import { failure, readReceipt, uuid } from './serverReceipt';
 
 type ResponseClientService = Pick<Izvor, 'oznaciPrijavuVidjenom'>;
 const errors = {
-  AUTH_REQUIRED: 'Prijavite se da otvoriš prijavu.',
+  AUTH_REQUIRED: 'Prijavite se da otvorite prijavu.',
   NOT_REQUESTER: 'Ova prijava ne pripada Vašem zadatku.',
   RESPONSE_NOT_FOUND: 'Prijava više nije dostupna.',
   RESPONSE_NOT_SUBMITTED: 'Ova prijava još nije poslata.',
@@ -14,7 +14,7 @@ const errors = {
  * and event deduplication; a transport timeout never causes an automatic replay. */
 export const responseClientService: ResponseClientService = {
   async oznaciPrijavuVidjenom(prijavaId) {
-    if (!uuid(prijavaId)) return failure('RESPONSE_ID_INVALID', 'Ponovo otvori prijavu iz svog zadatka.');
+    if (!uuid(prijavaId)) return failure('RESPONSE_ID_INVALID', 'Ponovo otvorite prijavu iz svog zadatka.');
     const result = await readReceipt({
       rpc: 'rpc_mark_response_viewed', args: { p_response_id: prijavaId },
       errors, fallback: 'RESPONSE_VIEW_UNCONFIRMED', invalid: 'RESPONSE_VIEW_INVALID_RECEIPT', write: true,

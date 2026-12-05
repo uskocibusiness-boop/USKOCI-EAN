@@ -165,7 +165,7 @@ export default function MojePrijave() {
       let notice: string | null = null;
       if (pending && session.pending === pending && !pending.inFlight && named) {
         pending.reconciled = named.ok;
-        if (!named.ok) notice = 'Ne možemo da vidimo trenutno stanje ove prijave. Osveži listu pre nove radnje.';
+        if (!named.ok) notice = 'Ne možemo da vidimo trenutno stanje ove prijave. Osvežite listu pre nove radnje.';
         else if (observed(pending, named.podatak)) {
           // What happened is said once, in the app's one bar, and only after the readback confirmed it (a tick belongs to an outcome).
           // Neither command has an undo, so the bar carries no "Vratite".
@@ -193,7 +193,7 @@ export default function MojePrijave() {
       const review = session.editRevision;
       confirmation.ask({ title: 'Otvoriti drugu prijavu?',
         message: 'Nesačuvane izmene ove prijave biće odbačene pre otvaranja tražene prijave.',
-        cancelLabel: 'Nastavite uređivanje', confirmLabel: 'Odbaci i otvori', tone: 'danger',
+        cancelLabel: 'Nastavite uređivanje', confirmLabel: 'Odbacite i otvorite', tone: 'danger',
         onCancel: () => {
           if (landing.current !== id) return;
           askedLanding.current = null;
@@ -255,7 +255,7 @@ export default function MojePrijave() {
       if (!session.focused || !session.active || token !== session.token) return unknown();
       if (!result.ok) return result;
       const fresh = await read();
-      if (!fresh.ok) return { ok: false, kod: 'APPLICATION_REFRESH_REQUIRED', poruka: 'Radnja je uspela, ali se lista nije osvežila. Osveži je.' };
+      if (!fresh.ok) return { ok: false, kod: 'APPLICATION_REFRESH_REQUIRED', poruka: 'Radnja je uspela, ali se lista nije osvežila. Osvežite je.' };
       // A command moves an application between sections: the sets that are not shown are read again as new when they are asked for.
       pager?.forgetOtherSets();
       return fresh;
@@ -326,7 +326,7 @@ export default function MojePrijave() {
     if (!changedOffer(session.draft, session.original)) { next(); return; }
     const review = session.editRevision;
     confirmation.ask({ title: 'Odbaciti izmene prijave?', message: 'Uneta cena, broj ljudi ili napomena neće biti sačuvani.',
-      cancelLabel: 'Nastavite uređivanje', confirmLabel: 'Odbaci izmene', tone: 'danger',
+      cancelLabel: 'Nastavite uređivanje', confirmLabel: 'Odbacite izmene', tone: 'danger',
       onConfirm: () => { if (current() && review === session.editRevision) next(); } });
   };
   const withdraw = (p: MojaPrijavaProjekcija) => {

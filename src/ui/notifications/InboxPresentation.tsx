@@ -46,11 +46,11 @@ export const INBOX_FILTERS: { label: string; role: InboxRole | null }[] = [
 export const MARK_READ_LABEL = 'Pročitano';
 const MARK_READ_HINT = 'Označava obaveštenje kao pročitano.';
 /** "Označi sve", the word at the end of the first day's heading; the screen reader says the whole of it, and how many that is. */
-const READ_ALL_LABEL = 'Označi sve';
-const readAllSpoken = (unread: number) => `Označi sve kao pročitano, ${neprocitanih(unread)}`;
+const READ_ALL_LABEL = 'Označite sve';
+const readAllSpoken = (unread: number) => `Označite sve kao pročitano, ${neprocitanih(unread)}`;
 /** The same command, in the actions menu of a screen reader (a swipe is never the only way). */
 const MARK_READ_ACTION = 'markRead';
-const MARK_READ_ACTIONS = [{ name: MARK_READ_ACTION, label: 'Označi kao pročitano' }];
+const MARK_READ_ACTIONS = [{ name: MARK_READ_ACTION, label: 'Označite kao pročitano' }];
 
 const EMPTY_TITLE: Record<'ALL' | InboxRole, string> = {
   ALL: 'Još nema obaveštenja',

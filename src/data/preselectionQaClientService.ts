@@ -7,7 +7,7 @@ import { failure, positiveInteger, readReceipt, record, sameId, timestamp, uuid 
 
 const NOT_READY_COPY = 'Pitanja o zadatku još nisu dostupna.';
 const PUBLIC_FLOOR_COPY = 'Pitanja i odgovori su javni: bez telefona, e-pošte, linkova i naloga.';
-const STALE_COPY = 'Zadatak je u međuvremenu izmenjen. Osveži prikaz.';
+const STALE_COPY = 'Zadatak je u međuvremenu izmenjen. Osvežite prikaz.';
 const QA_COPY: Readonly<Record<string, string>> = {
   RU4B_BLOCK_AUTHORITY_NOT_READY: NOT_READY_COPY, RU4B_RATE_POLICY_NOT_READY: NOT_READY_COPY,
   PRESELECTION_QA_POLICY_NOT_READY: NOT_READY_COPY, RU4B_MATERIALITY_NOT_READY: NOT_READY_COPY,

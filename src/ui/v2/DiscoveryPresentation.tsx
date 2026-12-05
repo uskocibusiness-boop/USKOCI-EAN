@@ -1534,7 +1534,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
       <T variant="note" style={s.areaResetText}>Sve oblasti</T>
     </Press> : null}
     {/* The focused point-free list remains reachable even before an ALL page set has a known count. */}
-    {showOffMap ? <Press testID="off-map-entry" accessibilityRole="button" accessibilityLabel={`${offMapEntryWords}. Prikaži samo te zadatke.`}
+    {showOffMap ? <Press testID="off-map-entry" accessibilityRole="button" accessibilityLabel={`${offMapEntryWords}. Prikažite samo te zadatke.`}
       haptic="select" scaleTo={sys.motion.scale.row} onPress={openOffMap} style={s.offMapRow}>
       <T variant="note" style={s.offMapText}>{offMapEntryWords}</T><Glyph name="caret-right" size={16} tone="muted" />
     </Press> : null}

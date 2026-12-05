@@ -131,7 +131,7 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
     view.current = null;
     setState({ kind: 'LOADING' });
     const result = await needLocationClientService.read(props.conversationId).catch(() => ({ ok: false as const,
-      kod: 'NEED_LOCATION_READ_FAILED', poruka: 'Mesto nije učitano. Pokušaj ponovo.' }));
+      kod: 'NEED_LOCATION_READ_FAILED', poruka: 'Mesto nije učitano. Pokušajte ponovo.' }));
     if (!ownsAccount() || disabled.current || epoch !== loadEpoch.current) return;
     if (!result.ok) { setState({ kind: 'FAILED', message: result.poruka }); return; }
     const loaded = savedPoints(result.podatak.value);
@@ -175,7 +175,7 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
       || current.accountId !== props.accountId || current.conversationId !== props.conversationId) return false;
     const taskCountryCode = current.value.taskCountryCode || 'RS';
     if (!current.value.geography) {
-      setState({ kind: 'FAILED', message: 'Zadatku još fali država ili mesto. Dopuni ih u razgovoru pa se vrati.' });
+      setState({ kind: 'FAILED', message: 'Zadatku još fali država ili mesto. Dopunite ih u razgovoru pa se vratite.' });
       return false;
     }
     saving.current = true;
@@ -250,7 +250,7 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
       setSelected(slot); setPendingSlot(null); setEditorEpoch(value => value + 1);
     };
     if (pendingSlot) confirmation.ask({ title: 'Izmena tačke nije potvrđena',
-      message: 'Ako pređeš na drugu tačku, ova izmena se odbacuje. Prethodno potvrđene tačke ostaju.',
+      message: 'Ako pređete na drugu tačku, ova izmena se odbacuje. Prethodno potvrđene tačke ostaju.',
       cancelLabel: 'Nastavite uređivanje', confirmLabel: 'Pređi na drugu tačku', onConfirm: open });
     else open();
   };
@@ -265,9 +265,9 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
     if (pendingSlot || baseline.current.length) {
       confirmation.ask({ title: dirtyPoints.length ? 'Izmene mesta nisu sačuvane' : 'Izmena tačke nije potvrđena',
         message: `${dirtyPoints.length
-          ? 'Ako sad izađeš, izmene koje još nisu sačuvane se odbacuju.'
-          : 'Ako sad izađeš, nepotvrđena izmena se odbacuje.'}${baseline.current.length ? ' Sačuvane tačke ostaju.' : ''}`,
-        cancelLabel: 'Nastavite uređivanje', confirmLabel: 'Izađi ipak', tone: 'danger', onConfirm: close });
+          ? 'Ako sad izađete, izmene koje još nisu sačuvane se odbacuju.'
+          : 'Ako sad izađete, nepotvrđena izmena se odbacuje.'}${baseline.current.length ? ' Sačuvane tačke ostaju.' : ''}`,
+        cancelLabel: 'Nastavite uređivanje', confirmLabel: 'Izađite ipak', tone: 'danger', onConfirm: close });
       return;
     }
     const one = dirtyPoints.length === 1;
@@ -275,9 +275,9 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
       // This path now exists only for an unsaved in-memory edit/failure. Successful point confirmations
       // are persisted immediately, even while the rest of a route is still missing.
       message: one
-        ? 'Ova potvrđena izmena još nije sačuvana. Ako sad izađeš, odbaciće se.'
-        : 'Ove potvrđene izmene još nisu sačuvane. Ako sad izađeš, odbaciće se.',
-      cancelLabel: 'Nastavite potvrđivanje', confirmLabel: 'Izađi ipak', tone: 'danger', onConfirm: close });
+        ? 'Ova potvrđena izmena još nije sačuvana. Ako sad izađete, odbaciće se.'
+        : 'Ove potvrđene izmene još nisu sačuvane. Ako sad izađete, odbaciće se.',
+      cancelLabel: 'Nastavite potvrđivanje', confirmLabel: 'Izađite ipak', tone: 'danger', onConfirm: close });
   };
 
   const inactive = !!props.disabled || !focused;
@@ -361,7 +361,7 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
   // A missing country is a question for the conversation, not a statement about the task.
   if (review && geography && slots.length && !country) return <View style={{ gap: 12 }}>
     <T accessibilityRole="alert" tone="muted">Prvo navedite u kojoj je državi zadatak — bez toga mapa ne zna gde da traži.</T>
-    <Button kind="primary" label="Reci u razgovoru" disabled={inactive} onPress={leave} />
+    <Button kind="primary" label="Recite u razgovoru" disabled={inactive} onPress={leave} />
   </View>;
   if (!review || !country || !geography || !slots.length) return <View style={{ gap: 12 }}>
     <T accessibilityRole="alert" tone="muted">Za ovaj zadatak mesto na mapi nije potrebno.</T>
@@ -380,7 +380,7 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
   }
 
   if (!review.editable) return <View style={{ gap: 12 }}>
-    <T accessibilityRole="alert" tone="muted">Ovaj razgovor je već sačuvan. Otvori njegov zadatak da izmeniš mesto.</T>
+    <T accessibilityRole="alert" tone="muted">Ovaj razgovor je već sačuvan. Otvorite njegov zadatak da izmenite mesto.</T>
     <Button kind="quiet" label="Zatvorite" disabled={inactive} onPress={leave} />
   </View>;
 

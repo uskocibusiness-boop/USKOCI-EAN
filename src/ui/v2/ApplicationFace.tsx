@@ -78,7 +78,7 @@ export function applicationValue(row: Pick<MojaPrijavaProjekcija, 'cena' | 'osno
 export function workerPrijava(row: MojaPrijavaProjekcija, fresh = false): PrijavaModel {
   const note = row.napomena?.trim();
   const calendarReason: PrijavaModel['reason'] = row.terminZauzet && ['SUBMITTED', 'VIEWED', 'SHORTLISTED'].includes(row.stanje)
-    ? { text: 'Termin zauzet · imaš drugi Dogovor u ovo vreme. Prijava ostaje sačuvana.', tone: 'warn' } : null;
+    ? { text: 'Termin zauzet · imate drugi Dogovor u ovo vreme. Prijava ostaje sačuvana.', tone: 'warn' } : null;
   const priceReason: PrijavaModel['reason'] = row.osnovicaZaProveru
     ? { text: 'Proverite cenu i način obračuna prijave.', tone: 'warn' } : null;
   return { status: STATUS[row.stanje], reason: calendarReason ?? priceReason ?? REASON[row.stanje] ?? null, who: { kind: 'task', title: readableTitle(row.naslov) },

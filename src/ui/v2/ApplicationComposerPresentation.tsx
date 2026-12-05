@@ -330,7 +330,7 @@ export function ApplicationComposerPresentation({ applicationPriceBasis, need, o
   const primary = confirmed ? <V2Action label="Otvorite moje prijave" onPress={openApplications} style={brandAction} />
     : uncertain ? <V2Action label="Proverite da li je poslato" onPress={refresh} disabled={busy} style={brandAction} />
     // A known refusal cannot be undone by repeating the same command: the one way on is a new application on fresh terms.
-    : reset ? <V2Action label="Sastavi novu prijavu" onPress={reset} disabled={busy} style={brandAction} />
+    : reset ? <V2Action label="Sastavite novu prijavu" onPress={reset} disabled={busy} style={brandAction} />
     : pending || busy ? <V2Action label={busy ? 'Slanje…' : 'Pošaljite ponovo'} onPress={submit} disabled={busy} loading={busy} style={brandAction} />
     // Owner, 26.11.2026: one step - the form itself is what is sent, with its summary right above this button.
     : <V2Action label="Pošaljite prijavu" onPress={sendNow} disabled={!canSubmit || !!issue.reason} style={brandAction} />;

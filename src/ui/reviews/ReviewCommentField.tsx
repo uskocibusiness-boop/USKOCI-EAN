@@ -22,7 +22,7 @@ const NATIVE_LIMIT_FACTOR = 2;
 /** The room left, or how much to shorten, once the text is near the limit; `null` while it is not worth saying. */
 export function commentCounter(count: number, max: number): string | null {
   if (count < REVIEW_COMMENT_COUNTER_FROM) return null;
-  return count <= max ? `Još ${plural(max - count, 'znak', 'znaka', 'znakova')}` : `Skrati za ${plural(count - max, 'znak', 'znaka', 'znakova')}`;
+  return count <= max ? `Još ${plural(max - count, 'znak', 'znaka', 'znakova')}` : `Skratite za ${plural(count - max, 'znak', 'znaka', 'znakova')}`;
 }
 
 /** What the rating screen holds for the comment; the screen owns every value and every guard, this component only draws them. */

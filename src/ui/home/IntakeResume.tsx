@@ -76,10 +76,10 @@ export function IntakeResume({ onOpen }: { onOpen: (id: string) => void }) {
   return <>
     <ListRow leading={<FactArt kind="chat" size={32} />} title={single?.title ?? 'Nastavite razgovor o zadatku'} last accessibilityLabel={single?.title ? `Nastavite razgovor: ${single.title}` : 'Nastavite razgovor o zadatku'}
       accessibilityHint={unresolvedRemoval ? 'Proverite stanje prethodnog napuštanja.' : recoveredOpen && resource.error ? 'Razgovor je potvrđen otvoren, ali lista trenutno nije dostupna.'
-        : resource.error ? 'Razgovori nisu učitani. Pokušaj ponovo.'
+        : resource.error ? 'Razgovori nisu učitani. Pokušajte ponovo.'
         : page?.rows.length === 1 && !page.next ? `Otvara razgovor započet ${vreme(page.rows[0].createdAt)}.` : 'Otvara listu započetih razgovora.'}
       subtitle={unresolvedRemoval ? 'Prethodno napuštanje čeka proveru.' : recoveredOpen && resource.error ? 'Razgovor je otvoren · lista trenutno nije dostupna.'
-        : resource.error ? 'Razgovori nisu učitani. Dodirni da pokušaš ponovo.'
+        : resource.error ? 'Razgovori nisu učitani. Dodirnite da pokušate ponovo.'
         : page?.rows.length === 1 && !page.next ? `Započeto ${vreme(page.rows[0].createdAt)}` : 'Izaberite započeti razgovor.'}
       onPress={() => {
         if (!current()) return;
@@ -148,7 +148,7 @@ function IntakePages({ initial, current, onSelect, removals, store, onChanged }:
         let state = await readIntakeLifecycle(item.id);
         if (!owns()) return;
         if (write && state.status === 'OPEN' && state.boundNeedId === null) {
-          store.set(item.id, { item, phase: 'unknown', message: 'Ishod napuštanja nije potvrđen. Proveri stanje pre nastavka.' });
+          store.set(item.id, { item, phase: 'unknown', message: 'Ishod napuštanja nije potvrđen. Proverite stanje pre nastavka.' });
           const result = await aiNeedV2Izvor.abandonConversation(item.id);
           if (!owns()) return;
           if (!result.ok) return; // A receipt error never authorizes a second write.
@@ -157,7 +157,7 @@ function IntakePages({ initial, current, onSelect, removals, store, onChanged }:
         }
         if (state.status === 'OPEN' && state.boundNeedId === null) {
           if (write) {
-            store.set(item.id, { item, phase: 'unknown', message: 'Napuštanje još nije potvrđeno. Proveri stanje pre nastavka.' });
+            store.set(item.id, { item, phase: 'unknown', message: 'Napuštanje još nije potvrđeno. Proverite stanje pre nastavka.' });
           } else {
             // This is an explicit read, not a write replay. A future removal needs
             // another user confirmation; the same callback cannot do both.
@@ -179,8 +179,8 @@ function IntakePages({ initial, current, onSelect, removals, store, onChanged }:
       if (outcome.threw) {
         if (owns()) {
           const prior = store.get(item.id);
-          if (prior?.phase === 'confirmed') store.set(item.id, { ...prior, message: 'Razgovor više nije otvoren nacrt, ali lista nije osvežena. Proveri stanje.' });
-          else if (!prior) store.set(item.id, { item, phase: 'unknown', message: 'Stanje razgovora nije učitano. Proveri ponovo; ništa nećemo ponovo poslati.' });
+          if (prior?.phase === 'confirmed') store.set(item.id, { ...prior, message: 'Razgovor više nije otvoren nacrt, ali lista nije osvežena. Proverite stanje.' });
+          else if (!prior) store.set(item.id, { item, phase: 'unknown', message: 'Stanje razgovora nije učitano. Proverite ponovo; ništa nećemo ponovo poslati.' });
         }
       }
     }, () => { if (alive.current && flight.current === request) { flight.current = null; setBusy(false); } });
@@ -190,12 +190,12 @@ function IntakePages({ initial, current, onSelect, removals, store, onChanged }:
     const decision = {}; confirmation.current = decision;
     confirm.ask({ title: 'Napustiti razgovor?',
       message: `Razgovor „${item.title ?? 'Razgovor o zadatku'}” više neće moći da se nastavi. Njegovi podaci se ovim ne brišu trajno.`,
-      confirmLabel: 'Napusti razgovor', tone: 'danger',
+      confirmLabel: 'Napustite razgovor', tone: 'danger',
       onCancel: () => { if (confirmation.current === decision) confirmation.current = null; },
       onConfirm: () => { if (confirmation.current !== decision) return; confirmation.current = null; return reconcile(item, true); } });
   };
   return <Section>
-    <T variant="note" tone="muted" style={styles.intro}>Ovde su samo razgovori koje možeš da nastaviš. Napuštanjem nestaju iz ove liste, ali se ne brišu trajno.</T>
+    <T variant="note" tone="muted" style={styles.intro}>Ovde su samo razgovori koje možete da nastavite. Napuštanjem nestaju iz ove liste, ali se ne brišu trajno.</T>
     {visible.rows.map(item => <View key={item.id}>
       <View style={styles.conversation}>
         <View style={styles.resumeTarget}>
@@ -205,7 +205,7 @@ function IntakePages({ initial, current, onSelect, removals, store, onChanged }:
             onPress={() => { if (usable() && !flight.current && (!removals.has(item.id) || removals.get(item.id)?.phase === 'open')) onSelect(item.id); }} />
         </View>
         {(!removals.has(item.id) || removals.get(item.id)?.phase === 'open') ? <ChromeIconButton glyph="close" tone="danger" quiet caption="Napusti"
-          label={`Napusti razgovor: ${item.title ?? 'Razgovor o zadatku'}`}
+          label={`Napustite razgovor: ${item.title ?? 'Razgovor o zadatku'}`}
           hint="Otvara potvrdu. Razgovor se ne briše trajno."
           disabled={busy || hasUnresolvedRemoval(removals)} onPress={() => remove(item)} /> : null}
       </View>
@@ -215,7 +215,7 @@ function IntakePages({ initial, current, onSelect, removals, store, onChanged }:
       </> : null}
     </View>)}
     {!visible.rows.length ? <T variant="note">Ovde više nema otvorenih razgovora.</T> : null}
-    {failed ? <T variant="note" accessibilityRole="alert">Razgovori nisu učitani. Pokušaj ponovo istim dugmetom.</T> : null}
+    {failed ? <T variant="note" accessibilityRole="alert">Razgovori nisu učitani. Pokušajte ponovo istim dugmetom.</T> : null}
     {cursors.length > 1 ? <V2Action label="Noviji razgovori" kind="secondary" disabled={busy} onPress={() => { void move(cursors.slice(0, -1)); }} /> : null}
     {visible.next ? <V2Action label="Stariji razgovori" kind="secondary" loading={busy} disabled={busy} onPress={() => { void move([...cursors, visible.next]); }} /> : null}
     {confirm.sheet}

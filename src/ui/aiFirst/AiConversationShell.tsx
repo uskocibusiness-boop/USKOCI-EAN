@@ -344,7 +344,7 @@ export function AiConversationShell(p: AiConversationShellProps) {
   }, [p.value]);
   const voiceIdle = phase === 'IDLE';
   const modeBlocked = !voiceIdle;
-  const modeReason = phase === 'FINALIZING' ? 'Sačekaj da završimo govorni unos.' : 'Završite ili otkažite govor pre promene unosa.';
+  const modeReason = phase === 'FINALIZING' ? 'Sačekajte da završimo govorni unos.' : 'Završite ili otkažite govor pre promene unosa.';
   // Snapshot closes the brief responder→React-render race: a tap cannot unmount
   // the held microphone after begin has acquired the controller but before render.
   const canSwitch = () => voiceIdle && (!p.voice || p.voice.controller.getSnapshot().phase === 'IDLE');

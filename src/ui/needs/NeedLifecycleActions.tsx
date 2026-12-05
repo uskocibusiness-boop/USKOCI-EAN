@@ -121,7 +121,7 @@ export function NeedLifecycleActions(p: { need: PotrebaProjekcija | null; needId
         await engine.reconcile();
       });
       if (outcome.threw && !retired && current(owner)) setView({ ...initial, loading: false,
-        error: 'Prethodni zahtev nije moguće proveriti. Pokušaj ponovo pre nove radnje.' });
+        error: 'Prethodni zahtev nije moguće proveriti. Pokušajte ponovo pre nove radnje.' });
     };
     void restore();
     const app = AppState.addEventListener('change', state => {
@@ -154,7 +154,7 @@ export function NeedLifecycleActions(p: { need: PotrebaProjekcija | null; needId
         if (!current(owner)) return;
         const engine = install(owner, command, false); await engine.submit();
       });
-      if (outcome.threw && current(owner)) setView({ ...view, error: 'Zahtev nije poslat jer nije sačuvana njegova potvrda. Pokušaj ponovo.' });
+      if (outcome.threw && current(owner)) setView({ ...view, error: 'Zahtev nije poslat jer nije sačuvana njegova potvrda. Pokušajte ponovo.' });
     }, () => { if (current(owner)) latch.current = false; });
   };
   // The sheet's way out, and the end of a confirm that installed no command: the review goes, an error it left stays.
@@ -204,7 +204,7 @@ export function NeedLifecycleActions(p: { need: PotrebaProjekcija | null; needId
         controller.current?.dispose(); controller.current = null;
         if (navigate) router.replace('/potrebe'); else { setReload(value => value + 1); p.onRefresh(); }
       });
-      if (outcome.threw && current(owner)) setView({ ...view, error: 'Potvrda je sačuvana. Pokušaj ponovo da nastaviš.' });
+      if (outcome.threw && current(owner)) setView({ ...view, error: 'Potvrda je sačuvana. Pokušajte ponovo da nastavite.' });
     }, () => { if (current(owner)) latch.current = false; });
   };
   const phase = view.state?.phase;
@@ -216,7 +216,7 @@ export function NeedLifecycleActions(p: { need: PotrebaProjekcija | null; needId
       <T accessibilityLiveRegion="polite" style={s.copy}>{phase === 'CONFIRMED'
         ? view.command?.action === 'DELETE_DRAFT' ? 'Nacrt je obrisan.' : 'Zadatak je otkazan.'
         : phase === 'SUBMITTING' ? 'Šaljemo pregledani zahtev…' : phase === 'RECONCILING' ? 'Proveravamo potvrdu…'
-          : view.state.error?.poruka ?? 'Ponovo otvori zadatak.'}</T>
+          : view.state.error?.poruka ?? 'Ponovo otvorite zadatak.'}</T>
       {phase === 'UNKNOWN_OUTCOME' ? <>
         <V2Action label="Proverite da li je uspelo" kind="quiet" style={s.quiet} onPress={() => run('reconcile')} />
         <V2Action label="Pošaljite ponovo" kind="quiet" style={s.quiet} disabled={!view.canRetrySame} onPress={() => run('retrySame')} />
@@ -225,7 +225,7 @@ export function NeedLifecycleActions(p: { need: PotrebaProjekcija | null; needId
         {view.state.collectionRefreshRequired ? <V2Action label="Osvežite moje zadatke" kind="quiet" style={s.quiet} onPress={() => run('refreshCollection')} /> : null}
         <V2Action label="Moji zadaci" onPress={() => { void finish(true); }} />
       </> : phase === 'REJECTED' ? <V2Action label="Učitajte aktuelni zadatak" kind="quiet" style={s.quiet} onPress={() => { void finish(false); }} /> : null}
-    </> : view.error ? <V2Action label="Ponovo proveri prethodni zahtev" kind="quiet" style={s.quiet} onPress={() => { if (current(owner)) setReload(value => value + 1); }} />
+    </> : view.error ? <V2Action label="Ponovo proverite prethodni zahtev" kind="quiet" style={s.quiet} onPress={() => { if (current(owner)) setReload(value => value + 1); }} />
       : null;
   if (!view.error && body === null) return confirmation.sheet;
   return <>

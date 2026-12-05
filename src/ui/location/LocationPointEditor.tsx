@@ -499,7 +499,7 @@ function ScopedPointEditor({ slot, title, point, heldPoint, scopeKey, countryCod
   const phase: DialogueContext['phase'] = position ? 'PROPOSAL'
     : lookupMode === 'search' && alternatives.length > 1 ? 'AMBIGUOUS' : 'UNRESOLVED';
   const pointQuestion = `Da li je ovo ${title.toLocaleLowerCase()}?`;
-  const clarificationQuestion = `Gde tačno je ${title.toLocaleLowerCase()}? Dopuni opis ili označi tačku na mapi.`;
+  const clarificationQuestion = `Gde tačno je ${title.toLocaleLowerCase()}? Dopunite opis ili označite tačku na mapi.`;
   const promptAlternatives = phase === 'AMBIGUOUS' ? alternatives.slice(0, 3) : [];
   // Incarnations, not coordinate equality: A→B→A cannot revive a reply to an older pin.
   const promptToken = useMemo(() => noviUuidZahtevId(), [scopeKey, position, origin, address, notes, searchText, lookup, candidatePage]);
@@ -587,7 +587,7 @@ function ScopedPointEditor({ slot, title, point, heldPoint, scopeKey, countryCod
       {/* Clean, minimal location shortcuts: GPS or address search. Map is always visible right below. */}
       <View testID="location-quick-actions" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
         {!position || correctionOpen ? <Button tone="neutral" label={here === 'BUSY' ? 'Tražimo…' : 'Moja lokacija'}
-          accessibilityLabel={here === 'BUSY' ? 'Tražimo gde si…' : 'Ovde gde sam'} kind="secondary" compact
+          accessibilityLabel={here === 'BUSY' ? 'Tražimo gde ste…' : 'Ovde gde sam'} kind="secondary" compact
           style={{ alignSelf: 'flex-start', borderRadius: sys.radius.pill, paddingHorizontal: 12 }}
           disabled={controlDisabled || !focused || here === 'BUSY'} onPress={useHere} /> : null}
         {(!position || correctionOpen) && !searchOpen && !loading ? <Button tone="neutral" label="Pretražite adresu" accessibilityLabel="Pronađite drugo mesto" kind="quiet" compact
@@ -607,14 +607,14 @@ function ScopedPointEditor({ slot, title, point, heldPoint, scopeKey, countryCod
       <ResolvedPinMap position={position} cameraHint={shownCameraHint}
         cameraHintZoom={streetContextOnly ? 16.5 : shownCameraHint?.length === 1 ? 14 : undefined} onChoose={choose} scopeKey={scopeKey}
         disabled={controlDisabled || !focused} height={210} compact slot={slot}
-        expand={{ label: `Uvećaj mapu za: ${title}`, disabled: controlDisabled || !focused,
+        expand={{ label: `Uvećajte mapu za: ${title}`, disabled: controlDisabled || !focused,
           onPress: () => { if (owns()) setExpandedMap(true); } }} />
       <Modal visible={expandedMap} animationType="slide" onRequestClose={() => { if (owns()) setExpandedMap(false); }}>
         <SafeAreaView style={editorStyles.fullScreen} edges={['top', 'bottom']} accessibilityViewIsModal>
           <View style={editorStyles.fullHeader}>
             <View style={editorStyles.fullHeaderCopy}>
               <T variant="meta" tone="muted">{title}</T>
-              <T accessibilityRole="header" variant="title" style={editorStyles.fullTitle}>Podesi tačno mesto</T>
+              <T accessibilityRole="header" variant="title" style={editorStyles.fullTitle}>Podesite tačno mesto</T>
             </View>
             <Button tone="neutral" label="Zatvorite" kind="quiet" onPress={() => { if (owns()) setExpandedMap(false); }} />
           </View>
@@ -682,21 +682,21 @@ function ScopedPointEditor({ slot, title, point, heldPoint, scopeKey, countryCod
   // surface (a card here was a card in a card).
   return <View style={{ gap: sys.space.md }}>
     <T variant="bodyStrong">{title} na mapi</T>
-    <T variant="meta" tone="muted">Izaberite tačno mesto i potvrdi ga. Tačka i detalji ispod ostaju privatni.</T>
+    <T variant="meta" tone="muted">Izaberite tačno mesto i potvrdite ga. Tačka i detalji ispod ostaju privatni.</T>
     <LocationField label={`${title} — pronađi mesto`} shownLabel="Pronađite mesto" value={searchText} maxLength={1000} editable={!controlDisabled && focused} onChangeText={changeSearch} />
     <Button label={lookup.status === 'LOADING' ? 'Tražimo mesto…' : lookup.status === 'UNAVAILABLE' ? 'Pokušajte ponovo' : 'Pronađite na mapi'}
       kind="secondary" disabled={controlDisabled || !focused || !searchText.trim() || !countryCode || lookup.status === 'LOADING'} onPress={search} />
-    {autoLocate ? <Button label={here === 'BUSY' ? 'Tražimo gde si…' : 'Koristi moju lokaciju'} kind="quiet"
+    {autoLocate ? <Button label={here === 'BUSY' ? 'Tražimo gde ste…' : 'Koristite moju lokaciju'} kind="quiet"
       disabled={controlDisabled || !focused || here === 'BUSY'} onPress={useHere} /> : null}
-    {here === 'DENIED' ? <T variant="meta" accessibilityRole="alert">Pristup lokaciji nije dozvoljen. Možeš ga dozvoliti u podešavanjima ili upisati mesto iznad.</T> : null}
-    {here === 'UNAVAILABLE' ? <T variant="meta" accessibilityRole="alert">Ne možemo da očitamo gde si. Upiši mesto iznad ili izaberi tačku na mapi.</T> : null}
+    {here === 'DENIED' ? <T variant="meta" accessibilityRole="alert">Pristup lokaciji nije dozvoljen. Možete ga dozvoliti u podešavanjima ili upisati mesto iznad.</T> : null}
+    {here === 'UNAVAILABLE' ? <T variant="meta" accessibilityRole="alert">Ne možemo da očitamo gde ste. Upišite mesto iznad ili izaberite tačku na mapi.</T> : null}
     {lookup.status === 'LOADING' ? <T variant="meta" accessibilityLiveRegion="polite">Tražimo predloge za uneto mesto…</T> : null}
     {lookup.status === 'PROVIDER_ACTIVATION_BLOCKED' ? <T variant="meta" accessibilityLiveRegion="polite">Pretraga mesta još nije aktivirana. Tačku izaberi dodirom na mapi.</T> : null}
-    {lookup.status === 'UNAVAILABLE' ? <T variant="meta" accessibilityRole="alert">Predlozi trenutno nisu dostupni. Pokušaj ponovo ili izaberi tačku na mapi.</T> : null}
-    {lookup.status === 'RATE_LIMITED' ? <T variant="meta" accessibilityRole="alert">Previše pretraga za kratko vreme. Sačekaj pa pokušaj ponovo ili izaberi tačku na mapi.</T> : null}
-    {lookup.status === 'INVALID_QUERY' ? <T variant="meta" accessibilityRole="alert">Unesite mesto i proveri izabranu državu.</T> : null}
+    {lookup.status === 'UNAVAILABLE' ? <T variant="meta" accessibilityRole="alert">Predlozi trenutno nisu dostupni. Pokušajte ponovo ili izaberite tačku na mapi.</T> : null}
+    {lookup.status === 'RATE_LIMITED' ? <T variant="meta" accessibilityRole="alert">Previše pretraga za kratko vreme. Sačekajte pa pokušajte ponovo ili izaberite tačku na mapi.</T> : null}
+    {lookup.status === 'INVALID_QUERY' ? <T variant="meta" accessibilityRole="alert">Unesite mesto i proverite izabranu državu.</T> : null}
     {lookup.status === 'PROPOSALS' && lookup.candidates.length === 0 ? <T variant="meta" accessibilityLiveRegion="polite">{lookupMode === 'reverse'
-      ? 'Adresa za ovu tačku nije pronađena. Upiši je ručno.' : 'Nema predloga za uneti tekst. Preciziraj mesto ili izaberi tačku na mapi.'}</T> : null}
+      ? 'Adresa za ovu tačku nije pronađena. Upišite je ručno.' : 'Nema predloga za uneti tekst. Preciziraj mesto ili izaberi tačku na mapi.'}</T> : null}
     {/* Each proposal is the address itself, on a white row with a pin; what the tap does is its spoken name. */}
     {lookup.status === 'PROPOSALS' ? lookup.candidates.map((candidate, index) => <Button
       key={`${candidate.origin.candidateHint ?? 'candidate'}:${index}`} label={candidate.label}
@@ -710,7 +710,7 @@ function ScopedPointEditor({ slot, title, point, heldPoint, scopeKey, countryCod
     </Press> : null}
     {/* The address the person is about to confirm is content, not a caption: body size, readable. */}
     {selectedLabel ? <T variant="body">Predlog za proveru: <T variant="bodyStrong">{selectedLabel}</T></T> : null}
-    {selectedLabel && selectedLabel !== address.trim() ? <Button label="Koristi predlog kao privatnu adresu" kind="quiet"
+    {selectedLabel && selectedLabel !== address.trim() ? <Button label="Koristite predlog kao privatnu adresu" kind="quiet"
       disabled={controlDisabled || !focused} onPress={useCandidateAddress} /> : null}
     {/* After a suggestion is applied there is no search in flight, so "Otkažite pretragu" was really
         "delete the pin I just chose", under a name that promised the opposite. */}
@@ -734,7 +734,7 @@ function ScopedPointEditor({ slot, title, point, heldPoint, scopeKey, countryCod
     <T variant="meta" tone={point && !pending ? 'success' : 'muted'}>
       {point && !pending ? 'Tačka je potvrđena u ovom obrascu.'
         : pending ? `Izmena tačke još nije potvrđena.${position ? '' : ' Izaberi tačku na mapi ili predlog iz pretrage.'}`
-          : position ? 'Tačka još nije potvrđena.' : 'Izaberite tačku na mapi ili predlog iz pretrage, pa je potvrdi.'}
+          : position ? 'Tačka još nije potvrđena.' : 'Izaberite tačku na mapi ili predlog iz pretrage, pa je potvrdite.'}
     </T>
     <Button label={`Potvrdite tačku: ${title}`} kind="secondary" style={confirmAsPrimary ? brandAction : undefined} disabled={controlDisabled || !focused || !position || lookup.status === 'LOADING'} onPress={confirm} />
   </View>;

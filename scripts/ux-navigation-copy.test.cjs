@@ -89,7 +89,7 @@ test('profile logout remains available after an identity read failure and keeps 
  const x=await accountMenuRoute({readFailure:true});await press(target(x.r,'Odjavite se'));
  assert.ok(visibleText(x.r).includes('neposlate poruke u Dogovorima i lokalni glasovni snimci'));
  assert.equal(confirmButton(x.r).props.accessibilityLabel,'Odjavite se');
- assert.equal(cancelButton(x.r).props.accessibilityLabel,'Ostani prijavljen');assert.deepEqual(x.calls,[]);
+ assert.equal(cancelButton(x.r).props.accessibilityLabel,'Ostanite prijavljeni');assert.deepEqual(x.calls,[]);
  await press(cancelButton(x.r));assert.equal(confirmButton(x.r),undefined);assert.deepEqual(x.calls,[]);
  await press(target(x.r,'Podešavanja'));assert.deepEqual(x.routes,['/profil/podesavanja']);await x.stop();
 });

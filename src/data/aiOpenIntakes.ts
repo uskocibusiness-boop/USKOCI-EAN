@@ -11,18 +11,18 @@ const TITLE_FIELDS = ['account_id', 'conversation_id', 'fact_key', 'fact_schema_
 const ownerNow = () => {
   const session = sesijaSada(), accountId = session.user?.id;
   if (!uuid(accountId) || !Number.isSafeInteger(session.accountRevision) || session.accountRevision < 0)
-    throw new Error('Prijavite se da nastaviš.');
+    throw new Error('Prijavite se da nastavite.');
   return { accountId, accountRevision: session.accountRevision };
 };
 const assertOwner = (account: ReturnType<typeof ownerNow>) => {
   if (sesijaSada().user?.id !== account.accountId || sesijaSada().accountRevision !== account.accountRevision)
-    throw new Error('Nalog je promenjen. Ponovo otvori započete razgovore.');
+    throw new Error('Nalog je promenjen. Ponovo otvorite započete razgovore.');
 };
 
 /** Metadata only: no prompts, addresses or message bodies on Home. Existing SELECT RLS still owns access.
  * Keep PostgreSQL's microseconds in the cursor; Date.toISOString() would skip rows born in the same millisecond. */
 export async function listOpenIntakes(before: OpenIntake | null = null): Promise<OpenIntakePage> {
-  if (before && (!uuid(before.id) || !timestamp(before.createdAt))) throw new Error('Ponovo otvori započete razgovore.');
+  if (before && (!uuid(before.id) || !timestamp(before.createdAt))) throw new Error('Ponovo otvorite započete razgovore.');
   const account = ownerNow();
   const result = await readOwnedResult({ account, errors: {}, fallback: 'AI_INTAKE_LIST_UNAVAILABLE', invalid: 'AI_INTAKE_LIST_INVALID',
     request: () => {
@@ -85,7 +85,7 @@ export async function listOpenIntakes(before: OpenIntake | null = null): Promise
 
 /** Readback for removal recovery; absence is not a successful abandonment receipt. */
 export async function readIntakeLifecycle(id: string): Promise<{ id: string; status: 'OPEN' | 'COMPLETED' | 'ABANDONED'; boundNeedId: string | null }> {
-  if (!uuid(id)) throw new Error('Ponovo otvori započete razgovore.');
+  if (!uuid(id)) throw new Error('Ponovo otvorite započete razgovore.');
   const account = ownerNow();
   const result = await readOwnedResult({ account, errors: {}, fallback: 'AI_INTAKE_STATE_UNAVAILABLE', invalid: 'AI_INTAKE_STATE_INVALID',
     request: () => supabaseKlijent().from('ai_conversations').select(FIELDS.join(','))

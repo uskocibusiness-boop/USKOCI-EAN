@@ -138,7 +138,7 @@ function PreviewSession({ points, scopeKey, coarse = false, route = false, heigh
               style={brandAction}
               icon={<Glyph name="external" tone="onGreen" />} loading={launch === 'opening'}
               onPress={() => openLink(selected ? pointMapUrl(selected, coarse) : null)}
-              error={launch === 'error' ? 'Ne znamo da li se mapa otvorila. Pokušaj ponovo.' : null} />
+              error={launch === 'error' ? 'Ne znamo da li se mapa otvorila. Pokušajte ponovo.' : null} />
             {routeUrl ? <V2Action label="Cela putanja u Google mapama" kind="secondary" disabled={launch === 'opening'} onPress={() => openLink(routeUrl)} /> : null}
             {route && points.length > 2 ? <T variant="meta" tone="muted">{routeUrl
               ? 'Proverite redosled stanica u Google mapama pre polaska.'

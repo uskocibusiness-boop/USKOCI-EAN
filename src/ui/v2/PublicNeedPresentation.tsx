@@ -100,7 +100,7 @@ export function PublicNeedPresentation({ need, loading, error, missing, stale, b
     ...(ready && onShare ? [{ key: 'share', label: 'Podelite zadatak', icon: 'send' as const, onPress: onShare }] : []),
     ...(reportable ? [{
       key: 'report-or-block',
-      label: 'Prijavite ili blokiraj osobu',
+      label: 'Prijavite ili blokirajte osobu',
       icon: 'shield' as const,
       destructive: true,
       disabled: busy || !!safety?.busy,

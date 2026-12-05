@@ -58,7 +58,7 @@ export default function PushSettings() {
   if (!current() || latestView.current.writing) return;
   if (!dirty) { proceed(); return; }
   // "Odustanite" could be read as giving up the changes; the way out of this question keeps them (as on Dostupnost).
-  confirm.ask({ title: 'Odbaciti izmene?', message: 'Izmene vrsta obaveštenja i tihih sati nisu sačuvane.', confirmLabel: 'Odbaci izmene',
+  confirm.ask({ title: 'Odbaciti izmene?', message: 'Izmene vrsta obaveštenja i tihih sati nisu sačuvane.', confirmLabel: 'Odbacite izmene',
    cancelLabel: 'Nastavite uređivanje', tone: 'danger', onConfirm: () => { if (current()) proceed(); } });
  }
  const requestBack = () => discardThen(back);

@@ -11,7 +11,7 @@ type QaRead =
   | { kind: 'NONE' }
   | { kind: 'READ'; needId: string; accountId: string; context: QaContext; rows: (OwnerPreselectionQuestion | PublicPreselectionQa)[] };
 
-const UNAVAILABLE = 'Pitanja trenutno nisu učitana. Proveri vezu i pokušaj ponovo.';
+const UNAVAILABLE = 'Pitanja trenutno nisu učitana. Proverite vezu i pokušajte ponovo.';
 /**
  * The thread is not shown to this account at all (a blocked pair, a task that is not public). The whole thread says it as
  * "Zadatak nije dostupan ovom nalogu", which is true on a screen of its own and false here: the task is on this screen.

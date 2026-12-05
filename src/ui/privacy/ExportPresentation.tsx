@@ -90,16 +90,16 @@ export function exportSteps(phase: ExportPhase, status: DataExportStatus | null 
   switch (phase) {
     case 'REQUESTED': return [requested, { label: 'Priprema kopije', state: 'current', copy: 'Priprema još nije pokrenuta.' }, waiting];
     case 'PROCESSING': return [requested, { label: 'Priprema kopije', state: 'current', copy: 'Kopija se priprema.' }, waiting];
-    case 'READY_AVAILABLE': return [requested, prepared, { label: 'Preuzimanje', state: 'current', copy: 'Kopija je dostupna. Izaberi fasciklu za čuvanje.',
+    case 'READY_AVAILABLE': return [requested, prepared, { label: 'Preuzimanje', state: 'current', copy: 'Kopija je dostupna. Izaberite fasciklu za čuvanje.',
       meta: artifact ? [`Dostupno do ${vreme(Date.parse(artifact.artifactExpiresAt))}.`, `Datoteka JSON · ${exportSizeLabel(artifact.byteLength)}`] : undefined }];
     // Not a step still to come: this copy cannot be saved and the footer offers a new one (round 5 review).
     case 'READY_UNAVAILABLE': return [requested, prepared, { label: 'Preuzimanje', state: 'stopped', copy: exportPreparationCopy.NOT_AVAILABLE }];
     case 'EXPIRED': return [requested, prepared, { label: 'Preuzimanje', state: 'stopped', copy: 'Dostupnost kopije je istekla.' }];
     case 'FAILED': return [requested, { label: 'Priprema kopije', state: 'stopped', copy: 'Priprema nije završena.' }, waiting];
     case 'CANCELLED': return [{ ...requested, state: 'stopped', copy: 'Zahtev je otkazan.' },
-      { label: 'Priprema kopije', state: 'pending', copy: 'Priprema počinje nakon tvog zahteva.' }, waiting];
-    default: return [{ label: 'Zahtev', state: 'pending', copy: 'Kopija podataka tvog naloga.' },
-      { label: 'Priprema kopije', state: 'pending', copy: 'Priprema počinje nakon tvog zahteva.' }, waiting];
+      { label: 'Priprema kopije', state: 'pending', copy: 'Priprema počinje nakon Vašeg zahteva.' }, waiting];
+    default: return [{ label: 'Zahtev', state: 'pending', copy: 'Kopija podataka Vašeg naloga.' },
+      { label: 'Priprema kopije', state: 'pending', copy: 'Priprema počinje nakon Vašeg zahteva.' }, waiting];
   }
 }
 

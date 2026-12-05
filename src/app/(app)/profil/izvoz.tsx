@@ -15,7 +15,7 @@ import { useSyncRef } from '../../../hooks/useSyncRef';
 import { attempt, settle } from '../../../lib/settle';
 
 type Snapshot = { status: DataExportStatus; preparation: DataExportPreparation | null };
-const changed = () => failure('EXPORT_SCOPE_CHANGED', 'Ponovo otvori izvoz podataka.');
+const changed = () => failure('EXPORT_SCOPE_CHANGED', 'Ponovo otvorite izvoz podataka.');
 
 export default function IzvozPodataka() {
   const { user, accountRevision } = useSesija();
@@ -106,7 +106,7 @@ function OwnedExport() {
         const result = await exports.requestExport(key);
         if (!current()) return changed();
         if (!result.ok) { setPolicyUnavailable(result.kod === 'DATA_EXPORT_POLICY_NOT_READY'); return result; }
-        if (result.podatak.clientRequestId !== key) return failure('EXPORT_INVALID_RECEIPT', 'Ne znamo da li je zahtev poslat. Osveži stanje.');
+        if (result.podatak.clientRequestId !== key) return failure('EXPORT_INVALID_RECEIPT', 'Ne znamo da li je zahtev poslat. Osvežite stanje.');
         setPendingKey(null); setNotice('Zahtev za izvoz je zabeležen.', 'success'); return read();
       }), () => { if (started) setWorking(null); });
   };
@@ -117,7 +117,7 @@ function OwnedExport() {
         started = true; setWorking('prepare');
         const result = await exports.prepareExport(request.receiptId);
         if (!current()) return changed(); if (!result.ok) return result;
-        if (!sameId(result.podatak.receiptId, request.receiptId)) return failure('EXPORT_INVALID_RECEIPT', 'Ne znamo da li je priprema počela. Osveži stanje.');
+        if (!sameId(result.podatak.receiptId, request.receiptId)) return failure('EXPORT_INVALID_RECEIPT', 'Ne znamo da li je priprema počela. Osvežite stanje.');
         if (result.podatak.kind === 'NOT_READY') return { ok: true, podatak: { ...editor.data!, preparation: result.podatak } };
         setNotice(result.podatak.kind === 'PROCESSING' ? 'Priprema kopije je pokrenuta.' : 'Priprema je počela. Proveravamo da li je kopija spremna.', 'success');
         return read();
@@ -155,7 +155,7 @@ function OwnedExport() {
       bytes = result.podatak;
       if (!sameId(bytes.receiptId, request.receiptId) || !sameId(bytes.artifactGeneration, artifact.artifactGeneration)
         || bytes.byteLength !== artifact.byteLength || bytes.sha256 !== artifact.sha256 || bytes.md5 !== artifact.md5) {
-        requireFileReadback(true); setNotice('Preuzeta kopija nije potvrđena. Osveži stanje.', 'danger'); return;
+        requireFileReadback(true); setNotice('Preuzeta kopija nije potvrđena. Osvežite stanje.', 'danger'); return;
       }
       const saved = await saveDataExportFile({ artifact: bytes, isCurrent: ownedDownload, signal: controller.signal });
       // Expiry can require deletion after a local write. A failed deletion still matters to this owner;
@@ -166,13 +166,13 @@ function OwnedExport() {
           : saved.status === 'CANCELLED' ? 'Čuvanje je otkazano. Kopija nije sačuvana.'
             : saved.status === 'UNSUPPORTED' ? 'Čuvanje fajla nije podržano na ovom uređaju.'
               : saved.status === 'BUSY' ? 'Završite prethodni izbor fascikle pre novog pokušaja.'
-                : saved.status === 'FAILED' && saved.code === 'EXISTS' ? 'Ova kopija već postoji u izabranoj fascikli. Izaberi drugu fasciklu.'
+                : saved.status === 'FAILED' && saved.code === 'EXISTS' ? 'Ova kopija već postoji u izabranoj fascikli. Izaberite drugu fasciklu.'
                   : saved.status === 'FAILED' && saved.code === 'CLEANUP_FAILED' ? 'Ne znamo da li je kopija sačuvana. U izabranoj fascikli može biti nepotpun fajl.'
-                    : 'Čuvanje nije potvrđeno. Proveri stanje pa pokušaj ponovo.';
+                    : 'Čuvanje nije potvrđeno. Proverite stanje pa pokušajte ponovo.';
       setNotice(copy, saved.status === 'SAVED' ? 'success'
         : saved.status === 'DOWNLOAD_STARTED' || saved.status === 'CANCELLED' || saved.status === 'BUSY' ? 'ink' : 'danger');
       });
-      if (run.threw && ownedDownload()) { requireFileReadback(true); setNotice('Preuzimanje nije potvrđeno. Proveri vezu pa pokušaj ponovo.', 'danger'); }
+      if (run.threw && ownedDownload()) { requireFileReadback(true); setNotice('Preuzimanje nije potvrđeno. Proverite vezu pa pokušajte ponovo.', 'danger'); }
     }, () => { bytes?.bytes.fill(0); if (download.current === controller) { download.current = null; if (current()) setSavingFile(false); } });
   };
   // A re-read the person asked for keeps the card and the footer on screen: the action waits grey and says why, so the layout
@@ -183,10 +183,10 @@ function OwnedExport() {
   const primary = readyView ? available
     // The button whose own write is in flight keeps its words and shows a spinner (its green kept); the others wait grey
     // with theirs (round 5 review: the words no longer change while it works).
-    ? <Button label="Preuzmite i sačuvaj" disabled={busy || editor.loading} loading={savingFile} reason={rereading}
+    ? <Button label="Preuzmite i sačuvajte" disabled={busy || editor.loading} loading={savingFile} reason={rereading}
       onPress={() => { void saveFile(); }} />
     : request && ['REQUESTED', 'PROCESSING'].includes(request.status)
-      ? <Button label="Pripremi kopiju" disabled={busy || editor.loading} loading={editor.busy && working === 'prepare'} reason={rereading}
+      ? <Button label="Pripremite kopiju" disabled={busy || editor.loading} loading={editor.busy && working === 'prepare'} reason={rereading}
         onPress={() => { void prepare(); }} />
       // The retained key is set before the write, so while a first request runs its label is taken from `working`, not
       // from the key: the very first request never reads "Ponovite isti zahtev" beside its spinner.

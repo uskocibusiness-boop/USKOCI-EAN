@@ -19,7 +19,7 @@ export default function Poruke() {
   // An unpaired build never probes for a missing reader or calls notifications a conversation list.
   if (!conversationInboxBuilt()) return <SafeAreaView style={{ flex: 1, backgroundColor: sys.color.surface }}>
     <DetailTopBar title="Poruke" onBack={() => router.canGoBack() ? router.back() : router.replace('/dogovori')} />
-    <StateView kind="empty" title="Razgovori su u Dogovorima" body="Otvorite Dogovor da nastaviš dopisivanje."
+    <StateView kind="empty" title="Razgovori su u Dogovorima" body="Otvorite Dogovor da nastavite dopisivanje."
       primary={{ label: 'Otvorite Dogovore', onPress: () => router.replace('/dogovori') }} />
   </SafeAreaView>;
   return <ConversationInbox />;

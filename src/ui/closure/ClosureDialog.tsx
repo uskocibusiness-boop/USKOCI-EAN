@@ -118,7 +118,7 @@ export function ClosureDialog({ onClose, closeRequestRef }: { onClose: () => voi
   useFocusEffect(useCallback(() => {
     const { restore, run, live } = flow.current;
     const token = {}; focus.current = token; setVisit(token); leaving.current = false; locked.current = true; setBusy(true); setWorking(null);
-    void restore(token).catch(() => { if (live(token)) setMessage('Sačuvani zahtev trenutno nije dostupan. Pokušaj ponovo.'); })
+    void restore(token).catch(() => { if (live(token)) setMessage('Sačuvani zahtev trenutno nije dostupan. Pokušajte ponovo.'); })
       .finally(() => { if (live(token)) { locked.current = false; setBusy(false); setWorking(null); } });
     const subscription = AppState.addEventListener('change', next => {
       active.current = next === 'active';
@@ -162,7 +162,7 @@ export function ClosureDialog({ onClose, closeRequestRef }: { onClose: () => voi
   const askStart = () => {
     if (!live(visit) || busy || locked.current || intent || !review?.ready || dialog.current) return;
     const token = {}, asked = review; dialog.current = token;
-    confirm.ask({ title: 'Zatvoriti nalog?', message: 'Posle ovog koraka nalog se zaključava i podaci se uklanjaju. To ne možeš da poništiš.',
+    confirm.ask({ title: 'Zatvoriti nalog?', message: 'Posle ovog koraka nalog se zaključava i podaci se uklanjaju. To ne možete da poništite.',
       confirmLabel: 'Da, trajno zatvori nalog', cancelLabel: 'Odustanite', tone: 'danger',
       onCancel: () => { if (dialog.current === token) dialog.current = null; },
       onConfirm: () => {

@@ -134,7 +134,7 @@ export function AuthorizedPhoto(p: { assetId: string; needId?: string; profileId
       // The entire failure frame is the target: a separate button below the old
       // multi-line notice would be clipped in the 96px prepared-photo thumbnail.
       : shown?.attempt.phase === 'failed' ? p.unavailable ?? <Press accessibilityRole="button"
-        accessibilityLabel={`Pokušajte ponovo · ${p.label}`} accessibilityHint="Fotografija trenutno nije dostupna. Ponovo učitaj fotografiju."
+        accessibilityLabel={`Pokušajte ponovo · ${p.label}`} accessibilityHint="Fotografija trenutno nije dostupna. Ponovo učitajte fotografiju."
         onPress={() => read(shown.attempt.visit, shown.attempt)}
         style={{ width: '100%', height: '100%', minHeight: 48, alignItems: 'center', justifyContent: 'center', gap: sys.space.xs, padding: sys.space.xs }}>
         <FactArt kind="photo" size={24} muted />

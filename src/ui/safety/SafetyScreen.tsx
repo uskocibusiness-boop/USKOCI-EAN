@@ -120,7 +120,7 @@ export function SafetyScreen({ profileId, ...p }: Context & { profileId?: string
         {/* Keeps its words while the choice is saved, with a spinner: the same button, never a different one. */}
         <SettingsAction label={editor.data.blocked ? 'Odblokirajte osobu' : 'Blokirajte osobu'} loading={editor.busy}
           kind={editor.data.blocked ? 'secondary' : 'destructive'} disabled={editor.loading || editor.busy || editor.uncertain}
-          reason={editor.loading ? 'Proveravamo blokiranje…' : editor.uncertain ? 'Najpre proveri blokiranje.' : null} onPress={askBlock} />
+          reason={editor.loading ? 'Proveravamo blokiranje…' : editor.uncertain ? 'Najpre proverite blokiranje.' : null} onPress={askBlock} />
       </> : null}
       {editor.error ? <SettingsAction label="Proverite blokiranje" kind="quiet" disabled={editor.busy || editor.loading} onPress={() => { void editor.refresh(); }} /> : null}
     </View></SettingsGroup>
@@ -163,7 +163,7 @@ function PrivateReport(context: Context) {
     const result = await safetyClientService.readReportCommand(requestId);
     if (!current()) return;
     if (result.ok && result.podatak.receipt) { setReceipt(result.podatak.receipt); setFresh(news); setPending(false); setError(null); setReason(''); setNarrative(''); frozen.current = null; setFrozenShown(false); }
-    else { setPending(true); setError(result.ok ? 'Ne znamo da li je prijava stigla. Proveri ili pošalji ponovo.' : result.poruka); }
+    else { setPending(true); setError(result.ok ? 'Ne znamo da li je prijava stigla. Proverite ili pošaljite ponovo.' : result.poruka); }
   }, []);
   useFocusEffect(useCallback(() => {
     const s = { busy: true, current: () => scope.current === s && !!accountId && sesijaSada().user?.id === accountId &&
@@ -174,10 +174,10 @@ function PrivateReport(context: Context) {
     void settleAfter(async () => {
       const outcome = await attemptRun(async () => {
         const stored = await AsyncStorage.getItem(storageKey); if (!s.current()) return;
-        if (stored !== null && !uuid(stored)) { setError('Potvrda prethodne prijave nije čitljiva. Ponovo otvori ovaj ekran.'); return; }
+        if (stored !== null && !uuid(stored)) { setError('Potvrda prethodne prijave nije čitljiva. Ponovo otvorite ovaj ekran.'); return; }
         key.current = stored; setKeyShown(!!stored); if (stored) await readReceipt(s.current, stored); if (s.current()) setLoaded(true);
       });
-      if (outcome.threw && s.current()) setError('Prethodna prijava nije proverena. Ponovo otvori ekran.');
+      if (outcome.threw && s.current()) setError('Prethodna prijava nije proverena. Ponovo otvorite ekran.');
     }, () => { if (s.current()) { s.busy = false; setBusy(false); } });
     return () => {
       closeConfirmation(); if (scope.current === s) { scope.current = null; setRendered(null); }
@@ -204,7 +204,7 @@ function PrivateReport(context: Context) {
         if (result.ok) { setReceipt(result.podatak); setFresh(true); setPending(false); setReason(''); setNarrative(''); putFrozen(null); }
         else setError(result.poruka);
       });
-      if (outcome.threw && s.current()) setError('Ne znamo da li je prijava stigla. Proveri to pre novog pokušaja.');
+      if (outcome.threw && s.current()) setError('Ne znamo da li je prijava stigla. Proverite to pre novog pokušaja.');
     }, () => finish(s));
   }
   async function check() { const s = begin('check'); if (!s) return;
@@ -215,7 +215,7 @@ function PrivateReport(context: Context) {
       const outcome = await attemptRun(async () => { await AsyncStorage.removeItem(storageKey); if (!s.current()) return;
         putKey(null); putFrozen(null); setCategory(null); setReason(''); setNarrative(''); setReceipt(null); setFresh(false); setPending(false);
       });
-      if (outcome.threw && s.current()) setError('Novi obrazac trenutno nije dostupan. Pokušaj ponovo.');
+      if (outcome.threw && s.current()) setError('Novi obrazac trenutno nije dostupan. Pokušajte ponovo.');
     }, () => finish(s));
   }
   async function startFreshAfterUnknown(requestId: string) {
@@ -232,7 +232,7 @@ function PrivateReport(context: Context) {
         await AsyncStorage.removeItem(storageKey); if (!s.current() || key.current !== requestId) return;
         putKey(null); setPending(false); setError(null); setCategory(null); setReason(''); setNarrative('');
       });
-      if (outcome.threw && s.current()) setError('Nova prijava trenutno nije dostupna. Proveri prethodnu potvrdu i pokušaj ponovo.');
+      if (outcome.threw && s.current()) setError('Nova prijava trenutno nije dostupna. Proverite prethodnu potvrdu i pokušajte ponovo.');
     }, () => finish(s));
   }
   const unknownWithoutDraft = loaded && pending && !frozenShown && keyShown && !receipt;
@@ -241,11 +241,11 @@ function PrivateReport(context: Context) {
     const requestId = key.current;
     confirmation.ask({ title: 'Započeti novu prijavu?',
       message: 'Prethodna prijava nije potvrđena. Ako naknadno stigne, nova prijava može biti duplikat.',
-      confirmLabel: 'Započni novu prijavu', onConfirm: () => startFreshAfterUnknown(requestId) });
+      confirmLabel: 'Započnite novu prijavu', onConfirm: () => startFreshAfterUnknown(requestId) });
   };
   const editable = loaded && !busy && !frozenShown && !receipt && !unknownWithoutDraft;
   // A grey send carries its reason beside it (owner's rule): what the form still lacks, or that the earlier report is being checked.
-  const lacking = !category && !reason.trim() ? 'Izaberite vrstu prijave i upiši kratak razlog.'
+  const lacking = !category && !reason.trim() ? 'Izaberite vrstu prijave i upišite kratak razlog.'
     : !category ? 'Izaberite vrstu prijave.' : !reason.trim() ? 'Upišite kratak razlog.' : null;
   const sendWhy = !loaded ? busy ? 'Proveravamo prijavu…' : null : !busy && !frozenShown ? lacking : null;
   return <SettingsGroup title="Bezbednosna prijava podršci"><View style={s.section}>
@@ -258,9 +258,9 @@ function PrivateReport(context: Context) {
       <SettingsAction label="Nova privatna prijava" kind="quiet" disabled={busy} loading={working === 'new'} onPress={() => { void newReport(); }} /></View>
       : unknownWithoutDraft ? <View style={s.done}>
         <T variant="heading" accessibilityRole="header">Prethodna prijava nije potvrđena</T>
-        <T variant="note" tone="muted">Sačuvan je samo njen ID, ne i tekst. Možeš ponovo da proveriš potvrdu ili svesno započneš novu prijavu.</T>
+        <T variant="note" tone="muted">Sačuvan je samo njen ID, ne i tekst. Možete ponovo da proverite potvrdu ili svesno započnete novu prijavu.</T>
         <SettingsAction label="Proverite potvrdu prijave" kind="secondary" disabled={busy} loading={working === 'check'} onPress={() => { void check(); }} />
-        <SettingsAction label="Započni novu prijavu" kind="quiet" disabled={busy} loading={working === 'new'} onPress={askFreshAfterUnknown} />
+        <SettingsAction label="Započnite novu prijavu" kind="quiet" disabled={busy} loading={working === 'new'} onPress={askFreshAfterUnknown} />
       </View> : <>
       <View accessibilityRole="radiogroup">{SAFETY_CATEGORIES.map((value, index) => <Press key={value} accessibilityRole="radio"
         accessibilityLabel={safetyCategoryCopy[value]} accessibilityState={{ selected: category === value, checked: category === value, disabled: !editable }}
@@ -278,7 +278,7 @@ function PrivateReport(context: Context) {
           onChangeText={value => { if (editable && scope.current === rendered && rendered?.current()) setReason(value); }} editable={editable} style={input} />
       </View>
       <View style={s.field}>
-        <T variant="note" tone="muted">Dodatni opis, ako želiš</T><TextInput accessibilityLabel="Dodatni privatni opis" value={narrative} maxLength={2000}
+        <T variant="note" tone="muted">Dodatni opis, ako želite</T><TextInput accessibilityLabel="Dodatni privatni opis" value={narrative} maxLength={2000}
           onChangeText={value => { if (editable && scope.current === rendered && rendered?.current()) setNarrative(value); }} editable={editable} multiline textAlignVertical="top" style={[input, { minHeight: 120 }]} />
       </View>
       {/* The button keeps its words while it works, with a spinner; a failed restore speaks through `error` below. */}

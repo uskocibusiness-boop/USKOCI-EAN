@@ -70,7 +70,7 @@ export function ArchiveScreen({ agreements, needs, applications, refreshing, onB
   </View> : null;
 
   let empty: ReactNode;
-  if (everythingFailed) empty = <StateView kind="error" art="document" title="Arhiva nije učitana." body="Proverite vezu pa probaj ponovo."
+  if (everythingFailed) empty = <StateView kind="error" art="document" title="Arhiva nije učitana." body="Proverite vezu pa probajte ponovo."
     primary={{ label: 'Pokušajte ponovo', onPress: onRetry }} />;
   // Never say the archive is empty before every read it is made of has answered.
   else if (loading) empty = <>

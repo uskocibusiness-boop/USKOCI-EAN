@@ -65,7 +65,7 @@ function intakeOnly(value: Record<string, unknown>): boolean {
 async function exportReceipt<T>(options: Parameters<typeof readReceipt<T>>[0]): Promise<Ishod<T>> {
   const result = await readReceipt(options);
   if (!result.ok && result.kod === 'AUTH_ACCOUNT_CHANGED') {
-    return failure(result.kod, 'Nalog je promenjen. Ponovo otvori stanje izvoza podataka.');
+    return failure(result.kod, 'Nalog je promenjen. Ponovo otvorite stanje izvoza podataka.');
   }
   if (!result.ok && result.kod === 'AUTH_REQUIRED') return failure(result.kod, EXPORT_COPY.AUTH_REQUIRED);
   return result;

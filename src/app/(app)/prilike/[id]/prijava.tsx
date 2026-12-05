@@ -20,7 +20,7 @@ import { stageRoleHandoffText } from '../../../../data/aiRoleHandoff.mjs';
 /** The phone could not keep the request: a fresh read of the task cannot fix that, so no refresh is offered beside it. */
 const NOT_SAVED_ON_DEVICE = 'Prijava nije sačuvana na telefonu. Oslobodite prostor na telefonu i pokušajte ponovo.';
 const NOT_RETIRED_ON_DEVICE = 'Stara prijava nije uklonjena sa telefona. Pokušajte ponovo; nova prijava još nije otvorena.';
-const JOURNAL_RECOVERY_REQUIRED = 'Prvo proverite da li je prethodna prijava poslata. Izaberite „Proveri da li je poslato“.';
+const JOURNAL_RECOVERY_REQUIRED = 'Prvo proverite da li je prethodna prijava poslata. Izaberite „Proverite da li je poslato“.';
 type Receipt = { prijavaId: string; verzija: number; hash: string; osnovaCene?: 'TOTAL' | 'HOURLY' };
 type Loaded = { need: PotrebaProjekcija; opportunity: PrilikaProjekcija; profile: RadnikProfilProjekcija; applications: MojaPrijavaProjekcija[]; receipt: Receipt | null; capacity: ApplicationCapacityContext | null };
 type Pending = { applicationPriceBasis: 'TOTAL' | 'HOURLY' | null; command: PodnesiPrijavuKomanda; need: PotrebaProjekcija; opportunity: PrilikaProjekcija; profile: RadnikProfilProjekcija; result: Ishod<Receipt> | null; inFlight: boolean; reconciled: boolean; offerEligible?: boolean };

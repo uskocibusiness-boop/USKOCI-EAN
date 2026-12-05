@@ -26,7 +26,7 @@ export function AuthIntentLine({ intent, disabled = false, onChange }: {
 }) {
   const next = otherAuthIntent(intent);
   return <Press testID="auth-intent" accessibilityRole="button" disabled={disabled} haptic="select"
-    accessibilityLabel={`${authIntentSentence[intent]}. Promeni`} accessibilityHint={`Prebacuje na „${authIntentSentence[next]}“.`}
+    accessibilityLabel={`${authIntentSentence[intent]}. Promenite`} accessibilityHint={`Prebacuje na „${authIntentSentence[next]}“.`}
     accessibilityState={{ disabled }} onPress={() => onChange(next)} style={s.row}>
     <View accessible={false} importantForAccessibility="no-hide-descendants">
       <FactArt kind={intent === 'REQUESTER' ? 'publish' : 'money'} size={24} cut="art" />

@@ -19,7 +19,7 @@ export type NeedPublicationReadiness =
   | Readonly<{ kind: 'UNKNOWN' }>;
 
 const COPY: Readonly<Record<string, string>> = {
-  AUTH_REQUIRED: 'Prijavite se da vidiš stanje zadatka.',
+  AUTH_REQUIRED: 'Prijavite se da vidite stanje zadatka.',
 };
 
 function decode(raw: unknown): NeedPublicationReadiness | null {

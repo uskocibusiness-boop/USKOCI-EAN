@@ -41,7 +41,7 @@ import { useIzvor } from '../../../../store/uloga';
 import { useSyncRef } from '../../../../hooks/useSyncRef';
 
 type Snapshot = { need: PotrebaProjekcija; remainingClosed: boolean };
-const changed = () => failure('REVIEW_CHANGED', 'Ponovo otvori zadatak i pregledaj trenutno stanje.');
+const changed = () => failure('REVIEW_CHANGED', 'Ponovo otvorite zadatak i pregledajte trenutno stanje.');
 
 export default function PregledPotrebe() {
   const params = useLocalSearchParams<{ id?: string | string[] }>();
@@ -117,9 +117,9 @@ function OwnedNeed({ id }: { id: string }) {
     let timer: ReturnType<typeof setTimeout> | undefined;
     return settleAfter(async () => {
       const run = await attemptRun(() => Promise.race([load(), new Promise<Ishod<Snapshot>>(resolve => {
-        timer = setTimeout(() => resolve(failure('NEED_READ_TIMEOUT', 'Učitavanje traje predugo. Proveri vezu i pokušaj ponovo.')), 15_000);
+        timer = setTimeout(() => resolve(failure('NEED_READ_TIMEOUT', 'Učitavanje traje predugo. Proverite vezu i pokušajte ponovo.')), 15_000);
       })]));
-      return run.threw ? failure('NEED_READ_FAILED', 'Zadatak trenutno nije moguće učitati. Proveri vezu i pokušaj ponovo.') : run.value;
+      return run.threw ? failure('NEED_READ_FAILED', 'Zadatak trenutno nije moguće učitati. Proverite vezu i pokušajte ponovo.') : run.value;
     }, () => {
       if (timer !== undefined) clearTimeout(timer);
       // SDK reads may finish after the timeout. Retire their side-effect authority.

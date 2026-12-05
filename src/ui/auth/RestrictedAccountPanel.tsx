@@ -18,10 +18,10 @@ import { attempt, settle } from '../../lib/settle';
  */
 export const restrictedAccountCopy = {
   title: 'Pristup nalogu je ograničen',
-  body: 'Trenutno ne možeš da koristiš obične funkcije aplikacije.',
-  support: 'Ako misliš da je u pitanju greška, javi nam se.',
+  body: 'Trenutno ne možete da koristite obične funkcije aplikacije.',
+  support: 'Ako mislite da je u pitanju greška, javite nam se.',
   supportAction: 'Obrati se podršci',
-  supportFailed: 'Pošta se nije otvorila. Pokušaj ponovo.',
+  supportFailed: 'Pošta se nije otvorila. Pokušajte ponovo.',
 } as const;
 
 /**

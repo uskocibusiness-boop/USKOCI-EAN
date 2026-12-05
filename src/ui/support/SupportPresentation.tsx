@@ -117,10 +117,10 @@ export function SupportRecovery({ busy, absent, working = null, onRead, onCancel
 }) {
   return <View style={supportStyles.recovery}>
     <InlineNote tone="warn" alert>
-      <T variant="bodyStrong" accessibilityRole="header">Najpre proveri prethodno slanje</T>
+      <T variant="bodyStrong" accessibilityRole="header">Najpre proverite prethodno slanje</T>
       <T variant="note">{absent ? 'Ne znamo da li je zahtev stigao. Moguće je da će ipak stići.'
-        : 'Ne znamo da li je prethodno slanje uspelo. Novo slanje čeka da proveriš.'}</T>
-      <T variant="note" tone="muted">Provera ništa ne šalje ponovo. Ako zaustaviš slanje, ranije primljen zahtev ostaje.</T>
+        : 'Ne znamo da li je prethodno slanje uspelo. Novo slanje čeka da proverite.'}</T>
+      <T variant="note" tone="muted">Provera ništa ne šalje ponovo. Ako zaustavite slanje, ranije primljen zahtev ostaje.</T>
     </InlineNote>
     <View style={supportStyles.recoveryActions}>
       <SettingsAction kind="secondary" label="Proverite da li je uspelo" disabled={busy} loading={working === 'read'} onPress={onRead} />

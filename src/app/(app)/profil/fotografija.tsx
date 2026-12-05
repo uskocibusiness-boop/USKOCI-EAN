@@ -24,7 +24,7 @@ type Running = ProfilePhotoRunning;
 
 type Intent = { phase: 'UPLOAD' | 'APPLY' | 'CLEAR' | 'DISCARD'; requestId: string | null; assetId: string | null; expectedPath: string | null };
 type Snapshot = { profile: ProfileAvatar; asset: MediaAsset | null; intent: Intent | null };
-const changed = () => failure('MEDIA_SCOPE_CHANGED', 'Ponovo otvori fotografiju za trenutni profil.');
+const changed = () => failure('MEDIA_SCOPE_CHANGED', 'Ponovo otvorite fotografiju za trenutni profil.');
 /** A saved change of the photograph makes what the app remembers of the old one (`ownPhotoCache`) of no use, whether or not this screen is still in front when the answer comes. */
 const saved = <T extends Ishod<unknown>>(result: T): T => { if (result.ok) ownPhotoCache.forget(); return result; };
 function decodeIntent(value: string | null): Intent | null {
@@ -109,13 +109,13 @@ function AvatarEditor({ profileId }: { profileId: string | null }) {
         if (resolved && !discarded) ownPhotoCache.forget();
         if (!(await replaceAvatarIntent(key, stored, null, current)) || !current()) return changed();
         intent.current = null; storedIntent.current = null; bytes.current = null; asset = null;
-        setNotice(alreadyApplied ? 'Fotografija je već sačuvana na profilu. Ako želite da je uklonite, izaberite „Ukloni fotografiju profila“.'
+        setNotice(alreadyApplied ? 'Fotografija je već sačuvana na profilu. Ako želite da je uklonite, izaberite „Uklonite fotografiju profila“.'
           : discarded ? 'Izabrana fotografija je odbačena.' : resolved ? 'Fotografija profila je sačuvana.' : 'Fotografija nije dodata. Možete izabrati drugu.');
       }
       return { ok: true, podatak: { profile: profile.podatak, asset, intent: intent.current } };
     });
     publishJournal();
-    return outcome.threw ? failure('MEDIA_READ_UNCONFIRMED', 'Ne znamo da li je fotografija sačuvana. Proveri to.') : outcome.value;
+    return outcome.threw ? failure('MEDIA_READ_UNCONFIRMED', 'Ne znamo da li je fotografija sačuvana. Proverite to.') : outcome.value;
   }, [profileId, key, owns, accountId, publishJournal]);
   const editor = useOwnedEditor(read), snapshot = editor.data, candidate = snapshot?.asset;
   const token = drawnFocus, view = useRef(snapshot); useSyncRef(view, snapshot);
@@ -215,7 +215,7 @@ function AvatarEditor({ profileId }: { profileId: string | null }) {
         ownPhotoCache.forget();
         if (!(await replaceAvatarIntent(key, storedIntent.current, null, current)) || !current()) return changed();
         intent.current = null; storedIntent.current = null; bytes.current = null; publishJournal();
-        setNotice('Profil je promenjen. Pregledaj sadašnju fotografiju pre novog izbora.'); return read();
+        setNotice('Profil je promenjen. Pregledajte sadašnju fotografiju pre novog izbora.'); return read();
       }
       return result.ok ? command.phase === 'DISCARD' ? read() : finishCommand() : result;
     }));

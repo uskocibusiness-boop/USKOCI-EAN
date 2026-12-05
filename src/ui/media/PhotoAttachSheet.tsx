@@ -39,7 +39,7 @@ export function PhotoAttachSheet({ remaining, multiple = true, disabledReason, l
   const all: Row[] = [
     { key: 'LIBRARY', label: PHOTO_SOURCE_WORDS.LIBRARY, subtitle: multiple ? librarySubtitle(remaining) : librarySubtitle(1),
       glyph: 'image', disabled: blocked, run: () => onPick('LIBRARY') },
-    { key: 'CAMERA', label: PHOTO_SOURCE_WORDS.CAMERA, subtitle: 'Fotografiši sada', glyph: 'camera', disabled: blocked, run: () => onPick('CAMERA') },
+    { key: 'CAMERA', label: PHOTO_SOURCE_WORDS.CAMERA, subtitle: 'Fotografišite sada', glyph: 'camera', disabled: blocked, run: () => onPick('CAMERA') },
     ...extra.map(row => ({ key: row.key, label: row.label, subtitle: row.subtitle, glyph: row.glyph ?? 'image', disabled: !!row.disabled, run: row.onPress })),
   ];
   return <ProductSheet title={PHOTO_WORDS.add} reduced={reduced} onClose={closed} backdropHint="Zatvara bez izbora fotografije.">

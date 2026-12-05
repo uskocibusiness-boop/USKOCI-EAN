@@ -83,7 +83,7 @@ export function useTaskPhotoUploads(conversationId: string | null) {
       pending.current = null; setPendingShown(null); setUnconfirmed(false); setCanRetry(false); setProcessingPending(false);
       if (asset.selected && asset.state === 'READY') { readyInSequence.current += 1; say('Fotografija je dodata privatnom nacrtu.', 'success'); }
       else if (asset.selected && asset.state === 'FAILED') say(failure.current ? `${failure.current} Izaberi drugu fotografiju.` : PHOTO_WORDS.failed, 'error');
-      else say('Fotografija nije dodata. Možeš izabrati drugu.');
+      else say('Fotografija nije dodata. Možete izabrati drugu.');
       failure.current = null;
     } else {
       // Admitted and still processing: the identity stays until the outcome is known, and the bounded check below asks again.
@@ -111,8 +111,8 @@ export function useTaskPhotoUploads(conversationId: string | null) {
         const missing = receipt.kod === 'MEDIA_NOT_FOUND', retained = !!pending.current?.photo;
         setCanRetry(retained); setProcessingPending(false);
         say(!missing ? 'Ne znamo da li je slanje uspelo.'
-          : retained ? 'Slanje još nije primljeno. Možeš da pošalješ istu fotografiju ponovo ili da odustaneš od slanja.'
-            : 'Slanje još nije primljeno, a fotografija više nije na uređaju. Odustani od slanja pa izaberi fotografiju ponovo.', 'error');
+          : retained ? 'Slanje još nije primljeno. Možete da pošaljete istu fotografiju ponovo ili da odustanete od slanja.'
+            : 'Slanje još nije primljeno, a fotografija više nije na uređaju. Odustanite od slanja pa izaberite fotografiju ponovo.', 'error');
       }
     }
     if (!current()) return;
@@ -142,9 +142,9 @@ export function useTaskPhotoUploads(conversationId: string | null) {
     operation.current = true; setBusy(true); setRecovered(false);
     // Photos chosen but not yet sent when the screen was left are gone with their bytes; say so once on return.
     if (interrupted.current) {
-      say(`Slanje je prekinuto pre kraja. Izaberi ponovo fotografije koje nisu poslate (${interrupted.current}).`); interrupted.current = 0;
+      say(`Slanje je prekinuto pre kraja. Izaberite ponovo fotografije koje nisu poslate (${interrupted.current}).`); interrupted.current = 0;
     }
-    void readLatest.current(current).catch(() => { if (current()) say('Ne možemo da učitamo fotografije. Proveri vezu.', 'error'); })
+    void readLatest.current(current).catch(() => { if (current()) say('Ne možemo da učitamo fotografije. Proverite vezu.', 'error'); })
       .finally(() => { if (current()) { operation.current = false; setBusy(false); } });
     return () => {
       if (focused.current === token) { focused.current = null; setFocusToken(null); } abort.current?.abort();
@@ -193,7 +193,7 @@ export function useTaskPhotoUploads(conversationId: string | null) {
   const refresh = async () => { if (!begin('REFRESH')) return;
     await settleAfter(async () => {
       const run = await attemptRun(async () => { await read(current); if (current() && !pending.current && queue.current.length) await drain(); });
-      if (run.threw && current()) say('Ne možemo da učitamo fotografije. Proveri vezu.', 'error');
+      if (run.threw && current()) say('Ne možemo da učitamo fotografije. Proverite vezu.', 'error');
     }, () => { finish(); }); };
   const list = photos?.photos ?? [];
   const pendingInList = !!pendingShown && list.some(asset => asset.clientRequestId === pendingShown.id);
@@ -296,11 +296,11 @@ export function useTaskPhotoUploads(conversationId: string | null) {
   // front (not in the background), and never on top of another command.
   const processing = scopeVisible && recovered && (list.some(asset => !settledState(asset.state)) || processingPending);
   // Forward navigation must not abandon a picked batch. Back remains available with its existing recovery journal.
-  const continueReason = !conversationId ? null : busy ? working === 'PICK' || working === 'RETRY' ? 'Sačekaj da se pošalju izabrane fotografije.' : 'Proveravamo fotografije…'
-    : !recovered ? 'Prvo učitaj fotografije.' : unconfirmed ? 'Proverite ili otkaži nepotvrđeno slanje.'
-      : queued.length || sending ? 'Sačekaj da se pošalju izabrane fotografije.'
+  const continueReason = !conversationId ? null : busy ? working === 'PICK' || working === 'RETRY' ? 'Sačekajte da se pošalju izabrane fotografije.' : 'Proveravamo fotografije…'
+    : !recovered ? 'Prvo učitajte fotografije.' : unconfirmed ? 'Proverite ili otkažite nepotvrđeno slanje.'
+      : queued.length || sending ? 'Sačekajte da se pošalju izabrane fotografije.'
       : processing ? 'Fotografije se još obrađuju.' : list.some(asset => asset.state === 'FAILED')
-        ? 'Uklonite fotografiju koja nije obrađena ili je pošalji ponovo.' : null;
+        ? 'Uklonite fotografiju koja nije obrađena ili je pošaljite ponovo.' : null;
   const latestContinueReason = useRef(continueReason); useSyncRef(latestContinueReason, continueReason);
   const canContinue = () => current() && !operation.current && !pending.current && !queue.current.length && !latestContinueReason.current;
   const checkQuietly = async () => {
@@ -348,8 +348,8 @@ export function useTaskPhotoUploads(conversationId: string | null) {
   const full = taken >= PHOTO_LIMIT;
   // A grey add action always says why (owner rule); while one is at work its spinner says it.
   const addReason = !conversationId ? null : busy ? null : !recovered ? 'Fotografije još nisu učitane.'
-    : unconfirmed ? 'Prvo završi ili otkaži nepotvrđeno slanje.' : queued.length ? 'Sačekaj da se pošalju izabrane fotografije.'
-      : full ? 'Dodato je najviše fotografija. Ukloni jednu da dodaš drugu.' : null;
+    : unconfirmed ? 'Prvo završite ili otkažite nepotvrđeno slanje.' : queued.length ? 'Sačekajte da se pošalju izabrane fotografije.'
+      : full ? 'Dodato je najviše fotografija. Uklonite jednu da dodate drugu.' : null;
   // React may render a new account/draft before the focus effect runs. Never
   // expose old private previews, command IDs, errors or readiness in that render.
   if (!scopeVisible) return {

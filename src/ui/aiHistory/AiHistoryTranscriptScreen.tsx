@@ -117,7 +117,7 @@ export function AiHistoryTranscriptScreen({ purpose, row, accountId, accountRevi
 function TranscriptFailure({ offline, compact = false, onRetry }: { offline: boolean; compact?: boolean; onRetry: () => void }) {
   return <View style={[s.state, compact && s.compactState]} accessibilityLiveRegion="polite">
     <T variant="bodyStrong">{offline ? 'Nema veze sa serverom.' : 'Razgovor trenutno nije dostupan.'}</T>
-    <T variant="note" tone="muted">{offline ? 'Proverite vezu i pokušaj ponovo.' : 'Pokušajte ponovo ili se vrati na istoriju.'}</T>
+    <T variant="note" tone="muted">{offline ? 'Proverite vezu i pokušajte ponovo.' : 'Pokušajte ponovo ili se vratite na istoriju.'}</T>
     <V2Action label="Pokušajte ponovo" onPress={onRetry} style={s.retry} />
   </View>;
 }

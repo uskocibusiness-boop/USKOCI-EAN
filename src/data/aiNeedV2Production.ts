@@ -331,7 +331,7 @@ export const aiNeedV2Production = {
   },
 
   async loadConversation(conversationId: string): Promise<AiNeedV2Conversation | null> {
-    if (!uuid(conversationId)) throw new Error('Razgovor nije ispravan. Ponovo otvori unos.');
+    if (!uuid(conversationId)) throw new Error('Razgovor nije ispravan. Ponovo otvorite unos.');
     const account = scope(), deadline = Date.now() + REQUEST_TIMEOUT_MS;
     const result = await readOwnedResult({ account, errors: ERRORS, fallback: 'AI_V2_CONVERSATION_READ_FAILED', invalid: 'AI_V2_CONVERSATION_INVALID_RESPONSE',
       request: async () => {
@@ -463,7 +463,7 @@ export const aiNeedV2Production = {
   },
 
   async saveDraft(conversationId: string, clientRequestId: string): Promise<Ishod<AiNeedDraftSaved>> {
-    if (!uuid(conversationId) || !commandKey(clientRequestId)) return fail('DRAFT_IDENTITY_REQUIRED', 'Ponovo otvori pregled nacrta.');
+    if (!uuid(conversationId) || !commandKey(clientRequestId)) return fail('DRAFT_IDENTITY_REQUIRED', 'Ponovo otvorite pregled nacrta.');
     const account = scope(), deadline = Date.now() + REQUEST_TIMEOUT_MS;
     return readOwnedResult({ account, errors: ERRORS, write: true, fallback: 'NEED_V2_DRAFT_SAVE_FAILED', invalid: 'NEED_V2_DRAFT_INVALID_RESPONSE',
       request: async () => {
