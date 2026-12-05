@@ -36,7 +36,7 @@ const outcome = async (d, actor, writing) => {
 
 test('preimage is the exact DEV body and the candidate states its expected post md5', async () => {
   assert.equal(md5(pre), 'ba30d6019f4b233e032496cf2ff4a57c');
-  assert.match(cand, /^-- STATUS: SOURCE candidate, NOT applied\. R10-sealed/);
+  assert.match(cand, /^-- STATUS: APPLIED on DEV 2026-12-05 inside r10_reseal_package_20261205\.sql/);
   const d = await db(pre);
   await d.exec(cand);
   const post = (await d.query(`select pg_get_functiondef('${SIG}'::regprocedure) f`)).rows[0].f;

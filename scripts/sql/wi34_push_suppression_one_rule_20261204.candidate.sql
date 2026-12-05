@@ -1,5 +1,5 @@
--- STATUS: SOURCE candidate, NOT applied. R10-sealed (closure_source_digest_v5, closure_erasure_program_digest_v5): apply only
--- inside the next R10 re-seal package, after wi34_push_preference_one_rule_20261204.sql is on DEV.
+-- STATUS: APPLIED on DEV 2026-12-05 inside r10_reseal_package_20261205.sql (ledger 425->426, migration 20261205212447).
+-- R10-sealed (closure_source_digest_v5, closure_erasure_program_digest_v5); not PROD.
 -- Expected post md5 2395042a9235a67ea160e051b0a427f4
 -- WI-34: the send recheck uses the same helper as emission. A missing row is push OFF (was ON); equal quiet-hour bounds are
 -- no window (were the whole day). Delivery/event/ALREADY_RESPONDED checks are unchanged and come first as before.

@@ -1,5 +1,5 @@
--- STATUS: SOURCE candidate, NOT applied. R10-sealed (closure_source_digest_v5, closure_erasure_program_digest_v5): apply only
--- inside the next R10 re-seal package.
+-- STATUS: APPLIED on DEV 2026-12-05 inside r10_reseal_package_20261205.sql (ledger 425->426, migration 20261205212447).
+-- R10-sealed (closure_source_digest_v5, closure_erasure_program_digest_v5); not PROD.
 -- Expected post md5 34727877cafe444d2be02f8e547e2f3b
 -- WI-37 / FA-027: the photo context helper used `a not in(requester, worker)`, which is NULL (not true) for a NULL actor
 -- and so did not refuse. Both agreement columns are NOT NULL and every public caller derives the actor from auth.uid(),
