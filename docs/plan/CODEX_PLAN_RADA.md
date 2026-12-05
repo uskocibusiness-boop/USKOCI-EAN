@@ -7926,3 +7926,7 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 - **O-23 (IZVOR, build):** `EXPO_PUBLIC_EX07_SAFETY_TARGET_NAME=1` u `eas.json` preview profilu (DEV `rpc_read_safety_target` postoji); production profil nepromenjen. Vidi se tek u sledećem APK-u.
 - **Nije:** PROD; uređaj.
 
+
+### 2026-12-05 — O-24/O-25: broj mesta bez izmene, cena po osobi na pinu (IZVOR)
+- **F-012 (O-24):** vlasnik potvrdio postojeće ponašanje; kod nije menjan. **FA-056 (O-25):** pin cene po osobi kaže „5.000 RSD/os.“; ceo posao i satnica nepromenjeni. Test `discovery-pin-price` (4/4; novi slučaj pada na starom kodu).
+- **F-265:** otvoreno — predlog vlasniku: istorija Dogovora bez filter čipova, svaka kartica sa jednom sivom rečju ishoda. DEV nije menjan. Android: NIJE provereno.

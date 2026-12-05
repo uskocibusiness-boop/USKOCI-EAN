@@ -23,3 +23,5 @@ O-20,POTVRĐENO_2026-12-04,"Glasovna (STT) sesija prekinuta pre bilo kakvog zvuk
 O-21,POTVRĐENO_2026-12-05,"Istekla obaveštenja ostaju na spisku, ali se ne broje kao nepročitana",WI-52,F-173,"DEV primenjeno: rpc_list_inbox ledger 427->428"
 O-22,POTVRĐENO_2026-12-05,"Na sopstvenom zadatku bez izabranih „0/6 izabrano"" ostaje pored „Još nema prijava""; samo „0/1"" se ne prikazuje (odluka 26.11)",WI-52,FA-005,IZVOR
 O-23,POTVRĐENO_2026-12-05,"Ekran prijave/blokiranja prikazuje ime osobe (EXPO_PUBLIC_EX07_SAFETY_TARGET_NAME=1 u preview profilu)",WI-03,,"eas.json preview; production nepromenjen"
+O-24,POTVRĐENO_2026-12-05,"Prikaz broja mesta ostaje kakav jeste (razlike su namerne po R02/R03/R11); bez izmene",WI-52,F-012,"potvrda postojećeg ponašanja"
+O-25,POTVRĐENO_2026-12-05,"Cena ispod pina: ceo posao „5.000 RSD“, po satu „1.200 RSD/sat“, po osobi „5.000 RSD/os.“",WI-52,FA-056,IZVOR

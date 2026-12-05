@@ -21,3 +21,8 @@ test('no price without the same task, the same point or a valid amount',()=>{
   assert.equal(price(marker(),item({ponudjenaCena:{iznos:-5,valuta:'RSD',prikaz:''}})),null);
   assert.equal(price(marker(),item({ponudjenaCena:{iznos:30,valuta:'EUR',prikaz:'30 EUR'}})),null);
 });
+
+test('FA-056: a price per person says /os., the whole job stays bare',()=>{
+  assert.equal(price(marker(),item({osnovaCene:'PER_PERSON',ponudjenaCena:{iznos:1500,valuta:'RSD',prikaz:'1.500 RSD'}})),'1.500 RSD/os.');
+  assert.equal(price(marker(),item({osnovaCene:'TOTAL',ponudjenaCena:{iznos:1500,valuta:'RSD',prikaz:'1.500 RSD'}})),'1.500 RSD');
+});
