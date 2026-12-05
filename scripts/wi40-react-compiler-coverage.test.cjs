@@ -29,6 +29,7 @@ const CLEAN = [
   // AI conversation (F-011 streaming jank, F-069 render-phase ref writes)
   'src/ui/aiFirst/useStreamDisplay.ts', 'src/ui/aiFirst/useConversationArrival.ts', 'src/ui/aiFirst/AiConversationShell.tsx',
   'src/ui/aiFirst/VoiceComposer.tsx', 'src/ui/aiFirst/AiAssistantArt.tsx', 'src/app/(app)/profil/razgovor.tsx',
+  'src/app/(app)/nova.tsx',
   // shared motion and chrome
   'src/ui/system/Arrive.tsx', 'src/ui/system/Segmented.tsx', 'src/ui/system/Disclosure.tsx', 'src/ui/system/ScreenChrome.tsx',
   'src/ui/system/Pecat.tsx', 'src/ui/system/SuccessMark.tsx', 'src/ui/v2/V2Action.tsx', 'src/ui/reviews/RatingStar.tsx',

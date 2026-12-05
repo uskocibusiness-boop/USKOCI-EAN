@@ -94,16 +94,23 @@ for (const state of ['FAILED', 'SUCCEEDED', 'PROCESSING']) test(`Need: budget re
   const previous = { conversationId: CONVERSATION, messages: [{ id: id(20), body: 'Prethodni odgovor.', fromAi: true }] };
   const checked = ok({ conversation: previous, turn: { state } });
   let returned;
+  // The route writes these refs through helpers that also publish them to the render (WI-40).
+  const request = { current: null }, locationFlight = { current: null }, sendFlight = { current: null }, turnRoles = { current: {} };
+  const unconfirmedSend = { current: null };
   const submit = actualNeedSubmit({
     settle: h.load('src/lib/settle.ts').settle,
-    canAct: () => true, canSubmit: true, setRoleSuggestion() {}, request: { current: null },
+    canAct: () => true, canSubmit: true, setRoleSuggestion() {}, request,
+    setRequest: next => { request.current = next; },
     roleOfferPrompted: { current: null }, isExplicitWorkerOffer: () => false,
-    locationFlight: { current: null }, sendFlight: { current: null },
+    locationFlight, sendFlight, setLocationFlight: next => { locationFlight.current = next; },
+    setSendFlight: next => { sendFlight.current = next; },
+    recordTurnRole: (messageId, role) => { turnRoles.current[messageId] = role; },
+    setUnconfirmedSend: next => { unconfirmedSend.current = next; },
     editor: { save: async command => { returned = await command(); } }, conversation: { current: CONVERSATION },
     aiNeedV2Izvor: h.need, noviUuidZahtevId: () => REQUEST, accountId: ACCOUNT,
     aiTurnIntentJournal: { save: async value => calls.push(['journal', value]) }, isCurrent: () => true,
-    streamAbort: { current: null }, restartOwner: { current: {} }, setStreamingText() {}, turnRoles: { current: {} },
-    unconfirmedSend: { current: null }, SEND_UNCONFIRMED_CODE: 'AI_SEND_UNCONFIRMED',
+    streamAbort: { current: null }, restartOwner: { current: {} }, setStreamingText() {}, turnRoles,
+    unconfirmedSend, SEND_UNCONFIRMED_CODE: 'AI_SEND_UNCONFIRMED',
     read: async () => { calls.push(['read']); return checked; },
   });
   await submit(draft.value, draft);

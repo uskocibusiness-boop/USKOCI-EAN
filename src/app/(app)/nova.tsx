@@ -19,7 +19,7 @@ import { uuid } from '../../data/serverReceipt';
 import { takeAiCorrection, type AiCorrectionIntent } from '../../data/aiCorrectionIntent';
 import { useOwnedEditor } from '../../hooks/useOwnedEditor';
 import { noviUuidZahtevId } from '../../lib/idempotencija';
-import { settle } from '../../lib/settle';
+import { attempt, settle } from '../../lib/settle';
 import { sesijaSada, useSesija } from '../../store/sesija';
 
 
@@ -64,21 +64,35 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
   const { user, accountRevision } = useSesija(), accountId = user?.id;
   const [openRequestId] = useState(noviUuidZahtevId);
   const conversation = useRef<string | null>(resumeId ?? null);
+  // WI-40: a ref that a render must reflect has a state mirror written by the same helper, so handlers keep the
+  // live ref and the render reads only state.
   const request = useRef<PendingTurn | null>(null), abandoning = useRef(false);
+  const [pending, setPendingShown] = useState<PendingTurn | null>(null);
+  const [abandoningShown, setAbandoningShown] = useState(false);
+  const setRequest = useCallback((next: PendingTurn | null) => { request.current = next; setPendingShown(next); }, []);
+  const setAbandoning = useCallback((next: boolean) => { abandoning.current = next; setAbandoningShown(next); }, []);
   const roleOfferPrompted = useRef<string | null>(null);
   const preparedReview = useRef<{ key: string; review: AiTaskReviewEnvelope } | null>(null);
   // The data layer's sentence for the last send it could not prove delivered: the status line says that once (`conversationErrorLine`).
   const unconfirmedSend = useRef<string | null>(null);
+  const [unconfirmedShown, setUnconfirmedShown] = useState<string | null>(null);
+  const setUnconfirmedSend = useCallback((next: string | null) => { unconfirmedSend.current = next; setUnconfirmedShown(next); }, []);
   const dialogueEnabled = locationDialogueEnabled();
   const locationPrompt = useRef<LocationReplyPrompt | null>(null);
   const locationFlight = useRef<LocationReplyLease | null>(null);
-  const turnRoles = useRef<Record<string, IntakeTurnRole>>({});
+  const [locationFlying, setLocationFlying] = useState(false);
+  const setLocationFlight = useCallback((next: LocationReplyLease | null) => { locationFlight.current = next; setLocationFlying(next !== null); }, []);
+  // What each answer did with the location: only drawn, never read by a handler, so it is plain state.
+  const [turnRoles, setTurnRoles] = useState<Record<string, IntakeTurnRole>>({});
+  const recordTurnRole = useCallback((messageId: string, role: IntakeTurnRole) => {
+    setTurnRoles(roles => roles[messageId] === role ? roles : { ...roles, [messageId]: role });
+  }, []);
   const speechPrompt = useRef<{ generation: number; lease: LocationReplyLease | null; blocked: boolean } | null>(null);
   const registerLocationPrompt = useCallback((prompt: LocationReplyPrompt | null) => { locationPrompt.current = prompt; }, []);
   const retireLocation = useCallback(() => {
     speechPrompt.current?.lease?.cancel(); speechPrompt.current = null;
-    locationFlight.current?.cancel(); locationFlight.current = null;
-  }, []);
+    locationFlight.current?.cancel(); setLocationFlight(null);
+  }, [setLocationFlight]);
 
   const [unos, setUnos] = useState('');
   const [roleSuggestion, setRoleSuggestion] = useState<AiRoleSuggestion | null>(null);
@@ -105,7 +119,10 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
   // The send command that is running right now, if any. While it runs its outcome is not unknown, it is not here yet:
   // the owned editor is busy with exactly this command, and only once it settles may the screen say what is uncertain.
   const sendFlight = useRef<object | null>(null);
+  const [sendingFlight, setSendingFlight] = useState(false);
+  const setSendFlight = useCallback((next: object | null) => { sendFlight.current = next; setSendingFlight(next !== null); }, []);
   const focus = useRef<object | null>(null), navigating = useRef(false);
+  const [renderedFocus, setRenderedFocus] = useState<object | null>(null), [navigatingShown, setNavigatingShown] = useState(false);
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
       if (state === 'active') return;
@@ -119,25 +136,26 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
   const reviewReturn = useRef<IntakeReviewReturn | null>(null);
   useEffect(() => () => retireIntakeReviewReturn(reviewReturn.current), []);
   const confirmation = useConfirmSheet(), retireConfirmation = confirmation.close;
-  const restartOwner = useRef<object | null>(!AppState.currentState || AppState.currentState === 'active' ? {} : null);
-  const [, renderRestartAvailability] = useState(0);
+  const [renderedForeground, setRenderedForeground] = useState<object | null>(() =>
+    !AppState.currentState || AppState.currentState === 'active' ? {} : null);
+  const restartOwner = useRef<object | null>(renderedForeground);
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
       if (state !== 'active') {
-        if (restartOwner.current) { restartOwner.current = null; renderRestartAvailability(value => value + 1); }
+        if (restartOwner.current) { restartOwner.current = null; setRenderedForeground(null); }
         setRoleSuggestion(null);
         retireConfirmation();
-      } else if (!restartOwner.current) { restartOwner.current = {}; renderRestartAvailability(value => value + 1); }
+      } else if (!restartOwner.current) { const owner = {}; restartOwner.current = owner; setRenderedForeground(owner); }
     });
     return () => { restartOwner.current = null; subscription.remove(); };
   }, [retireConfirmation]);
   useFocusEffect(useCallback(() => {
-    const scope = {}; focus.current = scope; navigating.current = false;
+    const scope = {}; focus.current = scope; navigating.current = false; setRenderedFocus(scope); setNavigatingShown(false);
     preparedReview.current = null;
     // A completed return (including Android Back) cannot be reused by an older review route.
     retireIntakeReviewReturn(reviewReturn.current); reviewReturn.current = null;
     // Leaving retires an open question: its answer checks this focus and would do nothing any more.
-    return () => { if (focus.current === scope) focus.current = null; retireLocation(); retireConfirmation(); setRoleSuggestion(null);
+    return () => { if (focus.current === scope) focus.current = null; setRenderedFocus(shown => shown === scope ? null : shown); retireLocation(); retireConfirmation(); setRoleSuggestion(null);
       streamAbort.current?.abort(); streamAbort.current = null; setStreamingText(''); setPhotoSourceAfterOpen(null); };
   }, [accountId, accountRevision, retireConfirmation]));
   const read = useCallback(async (confirmedTurn?: AiNeedTurnStatus): Promise<Ishod<IntakeSnapshot>> => {
@@ -147,7 +165,9 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
     const unavailable = (): Ishod<never> => ({ ok: false, kod: 'AI_INTAKE_UNAVAILABLE',
       poruka: 'Razgovor trenutno nije dostupan. Proverite vezu i učitajte ga ponovo.' });
     if (invalidRoute || !current()) return unavailable();
-    try {
+    // The whole read runs as one attempt: what it throws is decided below, as the catch did (WI-40: the compiler
+    // cannot lower value blocks inside try).
+    const owned = await attempt(async (): Promise<Ishod<IntakeSnapshot>> => {
       const stored = await aiTurnIntentJournal.load(accountId!);
       if (!current()) return unavailable();
       setCorruptLocalIntent(false);
@@ -159,7 +179,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
         if (conversation.current && conversation.current !== stored.conversationId) return unavailable();
         conversation.current = stored.conversationId;
         if (!request.current || request.current.id !== stored.clientRequestId)
-          request.current = { id: stored.clientRequestId, body: null, submittedDraft: null };
+          setRequest({ id: stored.clientRequestId, body: null, submittedDraft: null });
       }
       // Opening the screen used to open a row: 38 of 62 conversations had no message in them, one
       // for every time someone looked and left. Merely viewing still creates nothing.
@@ -187,7 +207,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
             if (!current()) return unavailable();
             if (conversation.current === id && request.current?.id === pending.id) {
               conversation.current = null;
-              request.current = null;
+              setRequest(null);
               return { ok: true, podatak: { conversation: BLANK, turn: null, recovery: null } };
             }
             return unavailable();
@@ -201,7 +221,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
       // A canonical OPEN read settles an earlier abandon attempt without
       // discarding the typed draft. An unavailable read keeps that attempt
       // unresolved and blocks a second command until the person checks again.
-      if (abandoning.current && next.status === 'OPEN') abandoning.current = false;
+      if (abandoning.current && next.status === 'OPEN') setAbandoning(false);
       // Persisted FAILED after dispatch is terminal: SQL cannot reclaim this key
       // or complete a late attempt. PROCESSING (including expired) stays unknown.
       const terminalFailure = turn?.state === 'FAILED' && recovery?.providerDispatched && !turn.retryAllowed;
@@ -209,7 +229,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
         await aiTurnIntentJournal.clear({ accountId: accountId!, conversationId: id, clientRequestId: pending.id });
         if (!current()) return unavailable();
         if (request.current?.id === pending.id) {
-          request.current = null;
+          setRequest(null);
           // Only a typed Send owns this exact draft revision. Speech and restored IDs own none;
           // retries keep the original ownership, and later edits survive successful readback.
           const submittedDraft = pending.submittedDraft;
@@ -244,53 +264,57 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
         if (cached?.key === key && taskReviewReady(cached.review, next)) readyReview = cached.review;
         else {
           preparedReview.current = null;
-          try {
+          // One attempt: a thrown read or prepare is "not available", a stale owner returns nothing (WI-40, no value block in try).
+          type Reviewing = { stale: true } | { stale: false; ready: AiTaskReviewEnvelope | null; problem: string | null; publication: boolean };
+          const reviewing = await attempt(async (): Promise<Reviewing> => {
             const latest = await aiTaskReviewClientService.readLatest(id);
-            if (!current()) return unavailable();
-            if (!latest.ok) reviewPreparationProblem = 'Potvrda pregleda nije učitana. Proverite stanje; razgovor ostaje sačuvan.';
-            else if (latest.podatak?.command) publicationPending = true;
-            else if (latest.podatak && taskReviewReady(latest.podatak.review, next)) {
-              readyReview = latest.podatak.review;
-              preparedReview.current = { key, review: readyReview };
+            if (!current()) return { stale: true };
+            if (!latest.ok) return { stale: false, ready: null, problem: 'Potvrda pregleda nije učitana. Proverite stanje; razgovor ostaje sačuvan.', publication: false };
+            if (latest.podatak?.command) return { stale: false, ready: null, problem: null, publication: true };
+            if (latest.podatak && taskReviewReady(latest.podatak.review, next)) {
+              preparedReview.current = { key, review: latest.podatak.review };
+              return { stale: false, ready: latest.podatak.review, problem: null, publication: false };
             }
-            else {
-              const prepared = await aiTaskReviewClientService.prepare({ conversationId: id,
-                responseDeadline: latest.podatak?.review.responseDeadline ?? null });
-              if (!current()) return unavailable();
-              if (prepared.ok && prepared.podatak.accountId === accountId && taskReviewReady(prepared.podatak, next)) {
-                readyReview = prepared.podatak;
-                preparedReview.current = { key, review: readyReview };
-              } else reviewPreparationProblem = prepared.ok
-                // A pending classification is a status, not proof that the
-                // person needs to repeat an already known description.
-                ? taskReviewPreparationMessage(prepared.podatak, next)
-                : 'Priprema pregleda nije potvrđena. Proverite stanje; nije potrebno da ponavljate opis zadatka.';
+            const prepared = await aiTaskReviewClientService.prepare({ conversationId: id,
+              responseDeadline: latest.podatak?.review.responseDeadline ?? null });
+            if (!current()) return { stale: true };
+            if (prepared.ok && prepared.podatak.accountId === accountId && taskReviewReady(prepared.podatak, next)) {
+              preparedReview.current = { key, review: prepared.podatak };
+              return { stale: false, ready: prepared.podatak, problem: null, publication: false };
             }
-          } catch {
-            reviewPreparationProblem = 'Potvrda pregleda trenutno nije dostupna. Proverite vezu i stanje razgovora.';
-          }
+            return { stale: false, ready: null, publication: false, problem: prepared.ok
+              // A pending classification is a status, not proof that the
+              // person needs to repeat an already known description.
+              ? taskReviewPreparationMessage(prepared.podatak, next)
+              : 'Priprema pregleda nije potvrđena. Proverite stanje; nije potrebno da ponavljate opis zadatka.' };
+          });
+          if (reviewing.threw) reviewPreparationProblem = 'Potvrda pregleda trenutno nije dostupna. Proverite vezu i stanje razgovora.';
+          else if (reviewing.value.stale) return unavailable();
+          else { readyReview = reviewing.value.ready; reviewPreparationProblem = reviewing.value.problem; publicationPending = reviewing.value.publication; }
           if (!current()) return unavailable();
         }
       } else preparedReview.current = null;
       setResumeIssue(null);
       return { ok: true, podatak: { conversation: next, turn, recovery, readyReview, reviewPreparationProblem, publicationPending, preparedRecovery } };
-    } catch (error) {
-      if (error instanceof Error && error.message === 'AI_LOCAL_INTENT_INVALID' && current()) {
-        setCorruptLocalIntent(true);
-        return { ok: false, kod: 'AI_LOCAL_INTENT_INVALID', poruka: 'Lokalni zapis prethodnog slanja nije ispravan. Slanje je zaustavljeno dok ne izaberete oporavak.' };
-      }
-      return unavailable();
+    });
+    if (!owned.threw) return owned.value;
+    const error = owned.error;
+    if (error instanceof Error && error.message === 'AI_LOCAL_INTENT_INVALID' && current()) {
+      setCorruptLocalIntent(true);
+      return { ok: false, kod: 'AI_LOCAL_INTENT_INVALID', poruka: 'Lokalni zapis prethodnog slanja nije ispravan. Slanje je zaustavljeno dok ne izaberete oporavak.' };
     }
-  }, [accountId, accountRevision, invalidRoute, openRequestId, resumeId]);
+    return unavailable();
+  }, [accountId, accountRevision, invalidRoute, openRequestId, resumeId, setRequest, setAbandoning]);
   const editor = useOwnedEditor(read);
   // The two controls offered at the worst moment - "Proverite ishod" and "Osvežite razgovor" - used to
   // unmount the whole thread and, if the re-read then failed, leave "Razgovor nije dostupan" where
   // the conversation had been. Every word looked deleted by the button meant to save them. This
   // component is keyed by account, revision, intent and conversation id, so what it remembers can
   // only ever belong to the conversation on screen.
-  const lastGood = useRef<AiNeedV2Conversation | null>(null);
-  if (editor.data?.conversation) lastGood.current = editor.data.conversation;
-  const stanje = editor.data?.conversation ?? lastGood.current, turn = editor.data?.turn ?? null;
+  // Kept from the previous render as state, advanced during render only when it changes (WI-40).
+  const [lastGood, setLastGood] = useState<AiNeedV2Conversation | null>(null);
+  if (editor.data?.conversation && editor.data.conversation !== lastGood) setLastGood(editor.data.conversation);
+  const stanje = editor.data?.conversation ?? lastGood, turn = editor.data?.turn ?? null;
   const razgovorId = stanje?.conversationId ?? null;
   useFocusEffect(useCallback(() => {
     if (!accountId || !razgovorId || stanje?.status !== 'OPEN') return;
@@ -298,7 +322,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
     if (next) setCorrection(next);
   }, [correctionToken, accountId, accountRevision, razgovorId, stanje?.status]));
   const radi = editor.busy, greska = editor.error ?? (resumeIssue?.conversationId === razgovorId
-    && resumeIssue.clientRequestId === request.current?.id ? resumeIssue.message : null);
+    && resumeIssue.clientRequestId === pending?.id ? resumeIssue.message : null);
   const [, expireReview] = useState(0);
   useEffect(() => {
     const review = editor.data?.readyReview;
@@ -318,20 +342,21 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
   const photos = useTaskPhotoUploads(razgovorId || null);
   // A source chosen before the conversation existed waits here until opening it is confirmed and its photos are read.
   const view = useMemo(() => ({}), [editor.data]), currentView = useRef(view);
-  currentView.current = view;
-  const renderedFocus = focus.current;
-  const renderedForeground = restartOwner.current;
+  useSyncRef(currentView, view);
   const isCurrent = () => renderedFocus !== null && focus.current === renderedFocus && currentView.current === view
     && renderedForeground !== null && restartOwner.current === renderedForeground
     && !!accountId && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision;
   const canAct = () => isCurrent() && !navigating.current && editor.loaded && !editor.loading && !editor.busy && !editor.uncertain && !!stanje;
+  // The same answers for this render, from state alone (this render's session is useSesija's). Handlers still ask
+  // `isCurrent`/`canAct`, which read the live refs and session at the moment of the press.
+  const shownCurrent = renderedFocus !== null && renderedForeground !== null && !!accountId;
+  const actable = shownCurrent && !navigatingShown && editor.loaded && !editor.loading && !editor.busy && !editor.uncertain && !!stanje;
   const navigate = (action: () => void) => { if (!isCurrent() || navigating.current) return;
-    navigating.current = true; voice.controller.cancel('navigation'); action(); };
+    navigating.current = true; setNavigatingShown(true); voice.controller.cancel('navigation'); action(); };
   const back = () => navigate(() => router.canGoBack() ? router.back() : router.replace('/potrebe'));
-  const pending = request.current;
   const knownRetry = !!pending?.body && (!pending.locationContext || dialogueEnabled) && turn?.clientRequestId === pending.id && turn.retryAllowed;
-  const writable = stanje?.status === 'OPEN' && stanje.safety !== 'BLOCK' && !abandoning.current;
-  const canSubmit = isCurrent() && writable && editor.loaded && !editor.loading && !radi && !editor.uncertain && (!pending || knownRetry);
+  const writable = stanje?.status === 'OPEN' && stanje.safety !== 'BLOCK' && !abandoningShown;
+  const canSubmit = shownCurrent && writable && editor.loaded && !editor.loading && !radi && !editor.uncertain && (!pending || knownRetry);
   const prepared = editor.data?.preparedRecovery;
   const preparedAvailable = !!pending && pending.body === null && prepared?.canResume === true && prepared.state === 'PREPARED'
     && prepared.conversationId === razgovorId && prepared.clientRequestId === pending.id
@@ -378,22 +403,22 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
     }
     // Context remains attached to the original request key, including in-memory safe retries. A restored journal id
     // has no context/lease and can only recover its receipt; it cannot replay a confirmation against a new map.
-    locationFlight.current = pointLease;
+    setLocationFlight(pointLease);
     // Marked inside the admitted command only: a retained second tap that the editor refuses must not clear the first one.
     const flight = {};
     await settle(() => editor.save(async () => {
-      sendFlight.current = flight;
+      setSendFlight(flight);
       // The first word is what makes the conversation exist. `openRequestId` is fixed for this
       // screen, so a second tap or a retry asks for the same conversation rather than another one.
       const command: PendingTurn = request.current ?? { id: noviUuidZahtevId(), body, submittedDraft, image,
         ...(pointLease ? { locationContext: pointLease.context } : {}) };
-      request.current = command;
+      setRequest(command);
       let id = conversation.current;
       if (!id) {
         const opened = await aiNeedV2Izvor.openConversation(openRequestId);
         if (!isCurrent()) return { ok: false, kod: 'AI_INTAKE_CHANGED', poruka: 'Ponovo otvorite razgovor.' };
         if (!opened.ok) {
-          if (request.current === command) request.current = null;
+          if (request.current === command) setRequest(null);
           return opened;
         }
         conversation.current = id = opened.podatak.conversationId;
@@ -424,7 +449,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
             result = { ok: true, podatak: resolved.podatak.turn };
             if (resolved.podatak.turn.state === 'SUCCEEDED' && resolved.podatak.location
               && isCurrent() && request.current === command && !abort.signal.aborted)
-              turnRoles.current[resolved.podatak.turn.receipt.assistantMessageId] = resolved.podatak.location.action;
+              recordTurnRole(resolved.podatak.turn.receipt.assistantMessageId, resolved.podatak.location.action);
             // A recovered/retried receipt without this live lease updates the conversation but never presses a map button.
             if (resolved.podatak.turn.state === 'SUCCEEDED' && resolved.podatak.location && pointLease
               && isCurrent() && request.current === command && !abort.signal.aborted && pointLease.isCurrent()) {
@@ -450,14 +475,14 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
             command.image,
           );
           if (result.ok && result.podatak.state === 'SUCCEEDED' && isCurrent() && request.current === command && !abort.signal.aborted)
-            turnRoles.current[result.podatak.receipt.assistantMessageId] = 'ordinary';
+            recordTurnRole(result.podatak.receipt.assistantMessageId, 'ordinary');
         }
         return result;
       }, () => {
         if (streamAbort.current === abort) streamAbort.current = null;
       });
       if (!isCurrent()) return { ok: false, kod: 'AI_INTAKE_CHANGED', poruka: 'Ponovo otvorite razgovor.' };
-      unconfirmedSend.current = !result.ok && result.kod === SEND_UNCONFIRMED_CODE ? result.poruka : null;
+      setUnconfirmedSend(!result.ok && result.kod === SEND_UNCONFIRMED_CODE ? result.poruka : null);
       if (!result.ok) {
         // A refused/lost turn drops its provisional preview immediately; the
         // command and the user's text stay for the existing recovery path.
@@ -471,7 +496,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
           if (!isCurrent()) return { ok: false, kod: 'AI_INTAKE_CHANGED', poruka: 'Ponovo otvorite razgovor.' };
           if (checked.ok && (checked.podatak.turn?.state === 'SUCCEEDED'
             || checked.podatak.turn?.state === 'PROCESSING')) {
-            unconfirmedSend.current = null;
+            setUnconfirmedSend(null);
             return checked;
           }
         }
@@ -494,9 +519,9 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
       if (isCurrent()) setStreamingText('');
       return nextRead;
     }), () => {
-      if (sendFlight.current === flight) sendFlight.current = null;
+      if (sendFlight.current === flight) setSendFlight(null);
       pointLease?.cancel();
-      if (locationFlight.current === pointLease) locationFlight.current = null;
+      if (locationFlight.current === pointLease) setLocationFlight(null);
     });
   };
   const resumePrepared = async () => {
@@ -506,7 +531,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
       || voice.controller.getSnapshot().phase !== 'IDLE') return;
     const flight = {};
     await settle(() => editor.save(async () => {
-      sendFlight.current = flight; preparedFlight.current = flight; setRoleSuggestion(null); setResumeIssue(null); setStreamingText('');
+      setSendFlight(flight); preparedFlight.current = flight; setRoleSuggestion(null); setResumeIssue(null); setStreamingText('');
       const abort = new AbortController(); streamAbort.current?.abort(); streamAbort.current = abort;
       const currentResume = () => isCurrent() && restartOwner.current === renderedForeground && !abort.signal.aborted;
       return settle(async () => {
@@ -524,7 +549,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
         return checked.ok ? checked : sent.ok ? checked : sent;
       }, () => { if (streamAbort.current === abort) streamAbort.current = null;
         if (preparedFlight.current === flight) preparedFlight.current = null; });
-    }), () => { if (sendFlight.current === flight) sendFlight.current = null; });
+    }), () => { if (sendFlight.current === flight) setSendFlight(null); });
   };
   const cancelPendingTurn = () => {
     const command = request.current;
@@ -595,6 +620,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
   }, [voice.controller]);
   const voiceBusy = voice.state.phase !== 'IDLE';
   const photosBlocked = () => !canAct() || !writable || !!request.current || voiceBusy;
+  const photosBlockedShown = !actable || !writable || !!pending || voiceBusy;
   /**
    * A source chosen in the conversation's photo sheet. With a conversation it picks at once. Before the first word there is
    * none, and choosing a source is the explicit gesture that opens it (owner, 2026-10-07: "+" works before the first word
@@ -639,6 +665,8 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
   // Starting over is a visible action. Never erase a journal or leave a still-unconfirmed write behind.
   const restartBlocked = () => !canAct() || !restartOwner.current || !!request.current || voice.controller.getSnapshot().phase !== 'IDLE'
     || (!!razgovorId && !photos.loaded) || photos.busy || !!photos.working || photos.unconfirmed || !!photoSourceAfterOpen || !!locationFlight.current;
+  const restartBlockedShown = !actable || !renderedForeground || !!pending || voiceBusy
+    || (!!razgovorId && !photos.loaded) || photos.busy || !!photos.working || photos.unconfirmed || !!photoSourceAfterOpen || locationFlying;
   const abandonAndRead = async (expectedId: string, owns: () => boolean): Promise<Ishod<IntakeSnapshot>> => {
     // A lost or rejected command receipt is not proof that the server kept the
     // conversation OPEN. Read exactly the owned conversation before deciding.
@@ -662,7 +690,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
         if (restartBlocked() || !ownsRestart()) return;
         if (!razgovorId) { navigate(() => router.replace({ pathname: '/nova', params: { entryKey: noviUuidZahtevId() } })); return; }
         return editor.save(async () => {
-          abandoning.current = true;
+          setAbandoning(true);
           const confirmed = await abandonAndRead(razgovorId, ownsRestart);
           if (confirmed.ok)
             navigate(() => router.replace({ pathname: '/nova', params: { entryKey: noviUuidZahtevId() } }));
@@ -679,14 +707,11 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
       cancelLabel: 'Odustanite', confirmLabel: 'Oporavite zapis',
       onConfirm: async () => {
         if (!entry || entry !== focus.current || !isCurrent()) return;
-        try {
-          const removed = await aiTurnIntentJournal.discardCorrupt(ownerId);
-          if (entry !== focus.current || !isCurrent()) return;
-          if (removed) setCorruptLocalIntent(false);
-          await editor.refresh(); // A valid concurrent intent is reconciled, never discarded.
-        } catch {
-          if (entry === focus.current && isCurrent()) await editor.refresh();
-        }
+        const removing = await attempt(() => aiTurnIntentJournal.discardCorrupt(ownerId));
+        if (removing.threw) { if (entry === focus.current && isCurrent()) await editor.refresh(); return; }
+        if (entry !== focus.current || !isCurrent()) return;
+        if (removing.value) setCorruptLocalIntent(false);
+        await editor.refresh(); // A valid concurrent intent is reconciled, never discarded.
       },
     });
   };
@@ -702,7 +727,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
       voice.controller.cancel('navigation');
       // Returned so the confirmation waits on it (a busy confirm) instead of closing before the command is sent.
       return editor.save(async () => {
-        abandoning.current = true;
+        setAbandoning(true);
         return abandonAndRead(razgovorId, isCurrent);
       });
     };
@@ -721,7 +746,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
   // Before 2026-10-07 the request was already pending here while the last read held no turn for it, and the copy below fell
   // through to "Ishod slanja nije potvrđen" with a disabled "Proverite ishod" under a reply that was arriving. Every recovery
   // branch below still applies the moment the command settles without a confirmed outcome.
-  const sending = radi && sendFlight.current !== null;
+  const sending = radi && sendingFlight;
   const readyToReview = taskReviewReady(editor.data?.readyReview, stanje);
   const canOpenOutcome = stanje.status === 'COMPLETED' || !!editor.data?.publicationPending;
   const preparationProblem = editor.data?.reviewPreparationProblem
@@ -730,7 +755,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
     ? stanje.status === 'ABANDONED' ? 'Razgovor je napušten.'
       : stanje.status === 'COMPLETED' ? 'Razgovor je završen. Sačuvani zadatak možete otvoriti iz pregleda.'
         : 'Nastavak ovog razgovora nije dostupan.'
-    : abandoning.current ? 'Ne znamo da li je razgovor napušten.'
+    : abandoningShown ? 'Ne znamo da li je razgovor napušten.'
       // A dispatched attempt that can already be cancelled is one whose lease the server has let
       // go: on 2026-09-18 two of these sat at "AI još obrađuje poruku" for over two hours while the
       // function had already logged AI_PROVIDER_FAILED. The server still cannot call the turn
@@ -754,49 +779,49 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
       : turn?.state === 'PROCESSING' && !editor.data?.recovery?.canCancel ? 'Čekamo odgovor…' : 'Proveravamo poruku' : undefined}
     correction={correction && writable ? { ...correction, onDismiss: () => { if (canAct() && !request.current) setCorrection(null); } } : undefined}
     conversationOwnerKey={`${accountId}:${accountRevision}`}
-    turnRoles={turnRoles.current}
-    conversation={stanje} value={sending && request.current?.submittedDraft ? '' : unos} busy={radi}
-    busyLabel={radi && !sending ? abandoning.current ? 'Proveravamo da li je razgovor napušten…' : 'Proveravamo promenu…' : undefined}
-    error={conversationErrorLine(greska, { hasDraft: stanje.facts.length > 0, unconfirmedSend: unconfirmedSend.current, statusCopy })}
-    canSubmit={!!canSubmit && !voiceBusy && !!(request.current?.body ?? unos).trim()}
-    canEdit={!!canSubmit && !voiceBusy && !request.current} pending={!!request.current} statusCopy={statusCopy}
+    turnRoles={turnRoles}
+    conversation={stanje} value={sending && pending?.submittedDraft ? '' : unos} busy={radi}
+    busyLabel={radi && !sending ? abandoningShown ? 'Proveravamo da li je razgovor napušten…' : 'Proveravamo promenu…' : undefined}
+    error={conversationErrorLine(greska, { hasDraft: stanje.facts.length > 0, unconfirmedSend: unconfirmedShown, statusCopy })}
+    canSubmit={!!canSubmit && !voiceBusy && !!(pending?.body ?? unos).trim()}
+    canEdit={!!canSubmit && !voiceBusy && !pending} pending={!!pending} statusCopy={statusCopy}
     locationDialogueEnabled={dialogueEnabled} onLocationPromptReady={registerLocationPrompt}
     retainedLocationSpeech={retainedLocationSpeech ? { text: retainedLocationSpeech,
-      canRestore: !!canSubmit && !voiceBusy && !request.current
+      canRestore: !!canSubmit && !voiceBusy && !pending
         && [unos.trimEnd(), retainedLocationSpeech.trim()].filter(Boolean).join('\n').length <= 4000,
       onRestore: () => { if (voice.controller.getSnapshot().phase === 'IDLE' && keepTranscript(retainedLocationSpeech)) setRetainedLocationSpeech(null); },
     } : undefined}
     locationDisabled={dialogueEnabled ? !writable || editor.loading || editor.uncertain
-      || (!!request.current && !locationFlight.current) || (radi && !locationFlight.current) || !!greska : undefined}
-    sentMessage={request.current?.body ?? null}
+      || (!!pending && !locationFlying) || (radi && !locationFlying) || !!greska : undefined}
+    sentMessage={pending?.body ?? null}
     streamingText={streamingText}
     // The "+" opens the photo sheet inside the conversation (no separate screen for adding), before the first word too.
-    photosDisabled={photosBlocked() || !!photoSourceAfterOpen}
+    photosDisabled={photosBlockedShown || !!photoSourceAfterOpen}
     photos={writable ? photos : undefined} onPhotoSource={writable ? choosePhotoSource : undefined}
     // The shell draws the microphone, its notice and voice mode from this one controller; every transcript still comes
     // back through `onTranscript` above, so each guard on sending stays here.
-    voice={stanje.status === 'OPEN' ? { controller: voice.controller, state: voice.state, disabled: !canSubmit || !!request.current,
+    voice={stanje.status === 'OPEN' ? { controller: voice.controller, state: voice.state, disabled: !canSubmit || !!pending,
       onKeepText: keepTranscript } : undefined}
     roleSwitchPrompt={currentRoleSuggestion ? { onPress: openSuggestedWorker,
-      disabled: !canAct() || !!request.current || voiceBusy } : undefined}
-    canReview={!currentRoleSuggestion && !!razgovorId && (readyToReview || canOpenOutcome) && editor.loaded && !radi && !editor.loading && !editor.uncertain && !request.current}
+      disabled: !actable || !!pending || voiceBusy } : undefined}
+    canReview={!currentRoleSuggestion && !!razgovorId && (readyToReview || canOpenOutcome) && editor.loaded && !radi && !editor.loading && !editor.uncertain && !pending}
     reviewReady={!currentRoleSuggestion && readyToReview}
     reviewDisabledReason={voiceBusy ? 'Završite govor pre otvaranja pregleda.' : writable ? photos.continueReason : null}
     reviewLabel={canOpenOutcome ? 'Proverite sačuvani zadatak' : stanje.review.boundNeedId ? 'Pregledajte izmene' : 'Pregledajte zadatak'}
-    showReadback={!sending && !!(editor.uncertain || ((request.current || abandoning.current) && stanje.status === 'OPEN') || greska || preparationProblem)}
+    showReadback={!sending && !!(editor.uncertain || ((pending || abandoningShown) && stanje.status === 'OPEN') || greska || preparationProblem)}
     readbackDisabled={radi || editor.loading}
     onResumePrepared={!sending && preparedAvailable ? () => { void resumePrepared(); } : undefined}
-    resumePreparedDisabled={!canAct() || !writable || voiceBusy || !renderedForeground}
+    resumePreparedDisabled={!actable || !writable || voiceBusy || !renderedForeground}
     onCancelPending={!sending && pending && editor.data?.recovery?.canCancel ? cancelPendingTurn : undefined}
-    cancelPendingDisabled={!canAct()}
+    cancelPendingDisabled={!actable}
     cancelPendingDispatched={editor.data?.recovery?.providerDispatched}
     showAbandon={!!razgovorId && stanje.status === 'OPEN' && !stanje.review.boundNeedId}
     abandonDisabled={radi || !editor.loaded || editor.loading || editor.uncertain}
-    abandonLabel={abandoning.current ? 'Pokušajte ponovo da napustite razgovor' : 'Napustite razgovor'}
+    abandonLabel={abandoningShown ? 'Pokušajte ponovo da napustite razgovor' : 'Napustite razgovor'}
     onNewTask={stanje.status === 'COMPLETED' || stanje.status === 'ABANDONED' ? noviZadatak : undefined}
-    newTaskDisabled={!canAct() || !!request.current}
+    newTaskDisabled={!actable || !!pending}
     onRestart={stanje.status === 'OPEN' && stanje.safety !== 'BLOCK' && !stanje.review.boundNeedId && (!!razgovorId || !!unos) ? restart : undefined}
-    restartDisabled={restartBlocked()}
+    restartDisabled={restartBlockedShown}
     onBack={back} onSend={posalji} onRefresh={osvezi} onAbandon={napusti}
     onChange={value => { if (canAct() && writable && !request.current) {
       draftRevision.current += 1; draftText.current = value; setUnos(value);
