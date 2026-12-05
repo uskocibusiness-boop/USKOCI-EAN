@@ -1,3 +1,4 @@
+import { useSyncRef } from '../../../hooks/useSyncRef';
 import { discoveryWorkMode } from '../../../data/discoveryWorkMode';
 import type { CoarsePosition } from '../../../contracts/location';
 import type { ConfirmedMapPlace } from '../../../data/confirmedDiscoveryMapPlace';
@@ -144,8 +145,8 @@ export function DiscoverySearchPanel({ items, view, mine, now, mapArea, blurTarg
   const clearingMapPlace = mode === 'filters' && !!appliedMapPlace && !locationQuery.trim() && draft.where !== 'remote';
   const previewDraft = useMemo(() => clearingMapPlace ? { ...draft, area: null, pinPlace: null } : draft,
     [clearingMapPlace, draft]);
-  const localCount = useMemo(() => serverOwned ? 0 : discoveryItems(items, viewOf(previewDraft), mine, now).length, [serverOwned, items, view, previewDraft, mine, now]); // eslint-disable-line react-hooks/exhaustive-deps
-  const localUndated = useMemo(() => serverOwned ? 0 : undatedCount(items, viewOf(previewDraft), mine, now), [serverOwned, items, view, previewDraft, mine, now]); // eslint-disable-line react-hooks/exhaustive-deps
+  const localCount = useMemo(() => serverOwned ? 0 : discoveryItems(items, { ...view, ...previewDraft }, mine, now).length, [serverOwned, items, view, previewDraft, mine, now]);
+  const localUndated = useMemo(() => serverOwned ? 0 : undatedCount(items, { ...view, ...previewDraft }, mine, now), [serverOwned, items, view, previewDraft, mine, now]);
   const serverKey = discoveryV1SearchPreviewKey({ ...viewOf(previewDraft), placeSearch } as SearchPreviewView, mapArea);
   const serverCurrent = !!p6Search && p6Search.snapshot.active && p6Search.snapshot.key === serverKey;
   const effectiveReadiness: SearchReadiness = p6Search
@@ -198,7 +199,7 @@ export function DiscoverySearchPanel({ items, view, mine, now, mapArea, blurTarg
     alive.current = false; chosenTask.current = null; cancelSearchFocus();
   }; }, []);
   const taskState = useRef({ serverKey, serverCurrent, p6Search, onOpenTask });
-  taskState.current = { serverKey, serverCurrent, p6Search, onOpenTask };
+  useSyncRef(taskState, { serverKey, serverCurrent, p6Search, onOpenTask });
   const closed = () => {
     if (!alive.current) return;
     const selected = chosenTask.current; chosenTask.current = null;

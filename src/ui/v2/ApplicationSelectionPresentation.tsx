@@ -1,3 +1,4 @@
+import { attempt } from '../../lib/settle';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { readableTitle } from '../../data/needDetailPresentation';
 import { novac } from '../../lib/novac';
@@ -384,10 +385,8 @@ function SelectedAgreementAction({ load, open }: { load: () => Promise<Ishod<{ d
   const read = async () => {
     const generation = ++request.current;
     setState({ loading: true, id: null });
-    try {
-      const result = await load();
-      if (request.current === generation) setState({ loading: false, id: result.ok ? result.podatak.dogovorId : null });
-    } catch { if (request.current === generation) setState({ loading: false, id: null }); }
+    const result = await attempt(load);
+    if (request.current === generation) setState({ loading: false, id: !result.threw && result.value.ok ? result.value.podatak.dogovorId : null });
   };
   useEffect(() => { void read(); return () => { request.current++; }; }, [load]);
   if (state.id) return <BrandAction label="Otvorite Dogovor" onPress={() => { if (state.id) open(state.id); }} />;
@@ -458,7 +457,7 @@ export function CandidateSelectionPresentation({ need, candidate, back, chooseNe
 }) {
   const [profile, setProfile] = useState<PublicProfileState>(null);
   const [trust, setTrust] = useState<PublicWorkTrust | null>(null);
-  const confirmedAtMount = useRef(confirmed).current;
+  const [confirmedAtMount] = useState(confirmed);
   const profileRequest = useRef(0);
   useEffect(() => () => { profileRequest.current++; }, []);
   const closeProfile = () => { profileRequest.current++; setProfile(null); setTrust(null); };
@@ -466,16 +465,16 @@ export function CandidateSelectionPresentation({ need, candidate, back, chooseNe
     if (profile?.loading) return;
     const request = ++profileRequest.current;
     setProfile({ loading: true, data: null }); setTrust(null);
-    try {
-      const value = await publicProfile();
-      if (request !== profileRequest.current) return;
-      const mine = value?.profilId === candidate.radnikProfilId ? value : null;
-      setProfile({ loading: false, data: mine });
-      // The trust block is read after the profile, for that profile only, and is optional: whatever happens to it, the profile stays as it is.
-      if (mine && publicTrust) {
-        void Promise.resolve().then(() => publicTrust(candidate.radnikProfilId)).then(answer => { if (request === profileRequest.current) setTrust(answer); }, () => {});
-      }
-    } catch { if (request === profileRequest.current) setProfile({ loading: false, data: null }); }
+    const read = await attempt(publicProfile);
+    if (request !== profileRequest.current) return;
+    if (read.threw) { setProfile({ loading: false, data: null }); return; }
+    const value = read.value;
+    const mine = value?.profilId === candidate.radnikProfilId ? value : null;
+    setProfile({ loading: false, data: mine });
+    // The trust block is read after the profile, for that profile only, and is optional: whatever happens to it, the profile stays as it is.
+    if (mine && publicTrust) {
+      void Promise.resolve().then(() => publicTrust(candidate.radnikProfilId)).then(answer => { if (request === profileRequest.current) setTrust(answer); }, () => {});
+    }
   };
   const confirmation = useConfirmSheet(), retireConfirmation = confirmation.close;
   // A question asked about one exact offer is not an answer about a changed one.

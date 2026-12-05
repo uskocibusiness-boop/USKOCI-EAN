@@ -61,6 +61,8 @@ const CLEAN = [
   'src/ui/support/SupportInboxScreen.tsx', 'src/ui/support/SupportDetailScreen.tsx', 'src/ui/v2/ApplicationFace.tsx',
   'src/ui/agreements/AgreementActionsPresentation.tsx', 'src/ui/v2/ApplicationComposerPresentation.tsx', 'src/ui/calendar/AgendaScreen.tsx',
   'src/ui/location/LocationMapPreview.tsx',
+  // candidate choice, search panel memo deps, stable discovery rows
+  'src/ui/v2/ApplicationSelectionPresentation.tsx', 'src/ui/v2/discovery/DiscoverySearchPanel.tsx', 'src/data/discoveryV1PresentationBridge.tsx',
 ];
 
 test('WI-40 compiler: target files compile with no bailout', () => {
