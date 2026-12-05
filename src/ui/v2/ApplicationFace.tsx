@@ -1,3 +1,4 @@
+import { useSyncRef } from '../../hooks/useSyncRef';
 import { memo, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -153,17 +154,20 @@ function ApplicationCardBase({ row, onTask, onAgreement, onWithdraw, onReview, e
   // A conservative text rule, not measured line count: short notes are never clipped. Every clipped note has a control.
   const longNote = note.length > 80 || /[\r\n]/.test(note);
   const noteIdentity = [row.prijavaId, row.potrebaId, row.potrebaRevizija, row.prijavaRevizija, row.prijavaVerzija, row.stanje].join(':');
-  const noteScope = useRef({ identity: noteIdentity, note, disabled });
-  if (noteScope.current.identity !== noteIdentity || noteScope.current.note !== note) {
-    noteScope.current = { identity: noteIdentity, note, disabled };
+  // A fresh owner object for every note identity, held as state adjusted during render (WI-40); the callbacks read the
+  // committed owner and `disabled` through a synced ref, as they read the mutated field before.
+  const [noteScope, setNoteScope] = useState(() => ({ identity: noteIdentity, note }));
+  let noteOwner = noteScope;
+  if (noteScope.identity !== noteIdentity || noteScope.note !== note) {
+    noteOwner = { identity: noteIdentity, note };
+    setNoteScope(noteOwner);
   }
-  const noteOwner = noteScope.current;
-  noteOwner.disabled = disabled;
+  const noteLatest = useRef({ owner: noteOwner, disabled }); useSyncRef(noteLatest, { owner: noteOwner, disabled });
   const [openNote, setOpenNote] = useState<typeof noteOwner | null>(null);
   const noteExpanded = openNote === noteOwner;
   const toggleNote = () => {
     // Retired callbacks cannot reopen a replacement row, including identity A -> B -> A.
-    if (noteScope.current !== noteOwner || noteOwner.disabled) return;
+    if (noteLatest.current.owner !== noteOwner || noteLatest.current.disabled) return;
     setOpenNote(current => current === noteOwner ? null : noteOwner);
   };
   const noteLabel = noteExpanded ? 'Prikažite manje' : 'Prikažite celu poruku';

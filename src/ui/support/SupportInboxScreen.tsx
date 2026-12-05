@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import type { SupportMode } from '../../data/supportCaseTypes';
@@ -41,12 +41,15 @@ export function SupportInboxView({ model, mode, onMode }: {
   useEffect(() => { setCursors([null]); }, [model.incarnation]);
   // The last full read of THIS visit (a new focus, account or incarnation is a new visit and starts empty): a re-read
   // the person asked for draws it again instead of the first-read state. It is read-only here; every command still needs a READY state.
-  const settled = useRef<{ incarnation: unknown; state: SupportState } | null>(null);
+  // Held as state adjusted during render (WI-40), so the memory the compiler sees is the memory drawn.
+  const [settled, setSettled] = useState<{ incarnation: unknown; state: SupportState } | null>(null);
   // A new visit, a backgrounded app or another account drops it at once: a private list is never kept in memory past the
   // controller that read it (the controller wipes its own state on dispose, and this memory goes with it).
-  if (settled.current && settled.current.incarnation !== model.incarnation) settled.current = null;
-  if (state.phase === 'READY' && state.inbox && state.capabilities) settled.current = { incarnation: model.incarnation, state };
-  const kept = state.phase === 'LOADING' && state.command === 'READ' && settled.current?.incarnation === model.incarnation ? settled.current.state : null;
+  let remembered = settled && settled.incarnation === model.incarnation ? settled : null;
+  if (state.phase === 'READY' && state.inbox && state.capabilities
+    && (remembered?.state !== state || remembered.incarnation !== model.incarnation)) remembered = { incarnation: model.incarnation, state };
+  if (remembered !== settled) setSettled(remembered);
+  const kept = state.phase === 'LOADING' && state.command === 'READ' && remembered?.incarnation === model.incarnation ? remembered.state : null;
   const shown = kept ?? state;
   const busy = state.phase === 'LOADING' || state.phase === 'SENDING', inbox = shown.inbox, capabilities = shown.capabilities;
   // Rows and ways onward wait only while something is being sent or read for the first time; a re-read keeps them usable.

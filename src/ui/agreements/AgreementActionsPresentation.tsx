@@ -1,3 +1,4 @@
+import { useSyncRef } from '../../hooks/useSyncRef';
 import { useRef, useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -251,7 +252,7 @@ function Form({ form, base, busy, onEdit }: { form: AgreementActionForm; base: A
   // deleting it must not remove the focused input. Adjust before committing children, without a reset effect.
   const hasScope = form.scope.trim().length > 0;
   const currentScope = useRef({ token: form.token, busy });
-  currentScope.current = { token: form.token, busy };
+  useSyncRef(currentScope, { token: form.token, busy });
   const [scopeEditor, setScopeEditor] = useState({ token: form.token, open: hasScope });
   if (scopeEditor.token !== form.token || (hasScope && !scopeEditor.open)) {
     setScopeEditor({ token: form.token, open: hasScope });

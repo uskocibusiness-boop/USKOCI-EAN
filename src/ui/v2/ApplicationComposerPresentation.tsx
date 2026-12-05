@@ -1,3 +1,4 @@
+import { useSyncRef } from '../../hooks/useSyncRef';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Keyboard, StyleSheet, TextInput, View } from 'react-native';
 import type { PotrebaProjekcija, PrilikaProjekcija } from '../../contracts/projections';
@@ -278,7 +279,7 @@ export function ApplicationComposerPresentation({ applicationPriceBasis, need, o
   const [review, setReview] = useState<{ key: string } | null>(() => initialSheet === 'review' ? { key: reviewKey } : null);
   const [focused, setFocused] = useState<'price' | 'note' | null>(null);
   // The success mark springs only when the send was confirmed while this screen was open.
-  const confirmedAtMount = useRef(confirmed).current;
+  const [confirmedAtMount] = useState(confirmed);
   // While the keyboard is up the footer keeps only the action and its reason: at 320 dp and Large text the summary
   // would leave almost no room for the field being typed into.
   const [keyboard, setKeyboard] = useState(false);
@@ -291,7 +292,7 @@ export function ApplicationComposerPresentation({ applicationPriceBasis, need, o
   // during Android's keyboard resize can retain an offset below its price.
   const reviewing = !!review && review.key === reviewKey && !keyboard && !busy && !pending && !confirmed && canSubmit;
   const liveReview = useRef<typeof review>(null);
-  liveReview.current = reviewing ? review : null;
+  useSyncRef(liveReview, reviewing ? review : null);
   const closeReview = () => { liveReview.current = null; setReview(null); };
   const confirmReview = () => {
     if (!review || liveReview.current !== review) return;

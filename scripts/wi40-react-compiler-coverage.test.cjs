@@ -56,6 +56,11 @@ const CLEAN = [
   'src/hooks/useAgreementIncomingRefresh.ts', 'src/hooks/useConversationInbox.ts', 'src/ui/safety/useSafetyEntry.ts',
   'src/hooks/useMessagePushIngress.ts', 'src/ui/auth/keyboardReveal.ts', 'src/app/(app)/profil/podesavanja.tsx',
   'src/app/(app)/profil/obavestenja.tsx', 'src/ui/v2/discovery/useNearbyMap.ts', 'src/ui/groups/GroupConversationScreen.tsx',
+  // render-time memory as adjusted state, synced guards, plain layout handlers
+  'src/ui/aiHistory/AiHistoryListScreen.tsx', 'src/ui/aiHistory/AiHistoryTranscriptScreen.tsx', 'src/ui/agreements/AgreementTaskHub.tsx',
+  'src/ui/support/SupportInboxScreen.tsx', 'src/ui/support/SupportDetailScreen.tsx', 'src/ui/v2/ApplicationFace.tsx',
+  'src/ui/agreements/AgreementActionsPresentation.tsx', 'src/ui/v2/ApplicationComposerPresentation.tsx', 'src/ui/calendar/AgendaScreen.tsx',
+  'src/ui/location/LocationMapPreview.tsx',
 ];
 
 test('WI-40 compiler: target files compile with no bailout', () => {

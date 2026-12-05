@@ -156,6 +156,8 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   const [profile, setProfile] = useState<PublicProfileState>(null);
   const [deciding, setDeciding] = useState<{ id: string; error: string | null } | null>(null);
   const declineIds = useRef(new Map<string, string>());
+  // Rendered mirror of `focused` for the private location (WI-40): the ref stays the async guard.
+  const [shownFocused, setShownFocused] = useState(false);
   const generation = useRef(0), focused = useRef(false), navigating = useRef(false), profileRequest = useRef(0);
   const owns = useCallback((run: number, account: string | undefined) => run === generation.current && sesijaSada().user?.id === account
     && sesijaSada().accountRevision === accountRevision && izvorSada() === source, [accountRevision, source]);
@@ -181,8 +183,8 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
     }
   }, [source, needId, role, title, user?.id, owner, owns]);
   useFocusEffect(useCallback(() => {
-    focused.current = true; navigating.current = false; void load();
-    return () => { focused.current = false; generation.current++; profileRequest.current++; };
+    focused.current = true; setShownFocused(true); navigating.current = false; void load();
+    return () => { focused.current = false; setShownFocused(false); generation.current++; profileRequest.current++; };
   }, [load]));
   const go = (action: () => void) => {
     if (!focused.current || navigating.current || AppState.currentState !== 'active') return;
@@ -308,7 +310,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
         })()}
         {(owner ? need?.opis?.trim() : taskText) ? <View style={s.block}><T variant="label" tone="muted">Opis</T><T variant="copy">{owner ? need!.opis!.trim() : taskText}</T></View> : null}
         {!summary.remote && anchor && isLiveAgreement(anchor)
-          ? <AgreementPrivateLocation agreement={anchor} enabled={focused.current} onRequestAddress={() => openAgreement(anchor.id, 'poruke')} />
+          ? <AgreementPrivateLocation agreement={anchor} enabled={shownFocused} onRequestAddress={() => openAgreement(anchor.id, 'poruke')} />
           : !summary.remote && approx ? <View style={s.block}>
             <LocationMapPreview points={[{ id: 'area', label: 'Približno mesto', latitude: approx.lat, longitude: approx.lng }]} coarse height={184} scopeKey={`dogovor:${needId}`} />
             <T variant="meta" tone="muted">Približno mesto, oko 200 m. Tačna adresa se vidi posle Dogovora.</T>

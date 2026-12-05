@@ -34,8 +34,8 @@ export function LocationMapPreview(props: Props) {
   const live = useRef<Owner | null>(null);
   const authority = useRef(props.canUse); useSyncRef(authority, props.canUse);
   const [visit, setVisit] = useState<Owner | null>(null);
-  const foreground = useRef(AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
-  const [active, setActive] = useState(foreground.current);
+  const [active, setActive] = useState(() => AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
+  const foreground = useRef(active);
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
       foreground.current = state === 'active';
@@ -52,7 +52,10 @@ export function LocationMapPreview(props: Props) {
   const owns = () => !!visit && visit.active && visit.identity === identity && live.current === visit && foreground.current
     && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision
     && (!authority.current || authority.current());
-  if (!accountId || !active || !owns()) return null;
+  // The render gate reads the same facts from state (WI-40): `visit` and `active` are written together with `live` and `foreground`.
+  const drawn = !!visit && visit.active && visit.identity === identity
+    && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision && (!props.canUse || props.canUse());
+  if (!accountId || !active || !drawn) return null;
   return <PreviewSession key={`${accountId}:${accountRevision}:${props.scopeKey}:${geometry}:${props.coarse}:${props.route}`}
     {...props} owns={owns} />;
 }

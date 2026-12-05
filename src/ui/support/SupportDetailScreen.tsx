@@ -63,12 +63,16 @@ export function SupportDetailView({ model, caseId }: { model: Model; caseId: str
   // `detail` is what is DRAWN: while the person's own refresh runs, the case they were reading stays on screen under the
   // spinner (read-only, every command waits grey) instead of being swapped for a skeleton. The first read has nothing to keep.
   const live = state.detail, busy = state.phase === 'LOADING' || state.phase === 'SENDING';
-  const settled = useRef<{ incarnation: unknown; detail: SupportDetail } | null>(null);
+  // Held as state adjusted during render (WI-40), so the memory the compiler sees is the memory drawn.
+  const [settled, setSettled] = useState<{ incarnation: unknown; detail: SupportDetail } | null>(null);
   // A new visit, a backgrounded app or another account drops it at once: a private conversation is never kept in memory past
   // the controller that read it (the controller wipes its own state on dispose, and this memory goes with it).
-  if (settled.current && settled.current.incarnation !== model.incarnation) settled.current = null;
-  if (state.phase === 'READY' && live) settled.current = { incarnation: model.incarnation, detail: live };
-  const kept = !live && state.phase === 'LOADING' && state.command === 'READ' && settled.current?.incarnation === model.incarnation ? settled.current.detail : null;
+  let remembered = settled && settled.incarnation === model.incarnation ? settled : null;
+  if (state.phase === 'READY' && live && (remembered?.detail !== live || remembered.incarnation !== model.incarnation)) {
+    remembered = { incarnation: model.incarnation, detail: live };
+  }
+  if (remembered !== settled) setSettled(remembered);
+  const kept = !live && state.phase === 'LOADING' && state.command === 'READ' && remembered?.incarnation === model.incarnation ? remembered.detail : null;
   const detail = live ?? kept;
   // `key` is one revision of the case (a stale press, the form sheet and the scroll follow it); the reply follows the case.
   const key = live ? `${live.case.id}:${live.case.revision}` : '';

@@ -1,3 +1,4 @@
+import { useSyncRef } from '../../hooks/useSyncRef';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import type { ListRenderItemInfo } from 'react-native';
@@ -55,7 +56,7 @@ function HistoryPane({ purpose, accountId, accountRevision, active, onOpen }: {
 }) {
   const [page, setPage] = useState<PageState>(initial);
   const pageRef = useRef(page), request = useRef(0), activeRef = useRef(active);
-  activeRef.current = active;
+  useSyncRef(activeRef, active);
   const commit = useCallback((next: PageState) => { pageRef.current = next; setPage(next); }, []);
   const owns = useCallback(() => !!accountId && sesijaSada().user?.id === accountId
     && sesijaSada().accountRevision === accountRevision, [accountId, accountRevision]);

@@ -1,3 +1,4 @@
+import { useSyncRef } from '../../hooks/useSyncRef';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 import type { ListRenderItemInfo } from 'react-native';
@@ -24,7 +25,7 @@ export function AiHistoryTranscriptScreen({ purpose, row, accountId, accountRevi
   const [state, setState] = useState<TranscriptState>(initial);
   const stateRef = useRef(state), request = useRef(0), focusedRef = useRef(focused);
   const list = useRef<FlatList<AiHistoryMessage>>(null), scrollToLatest = useRef(false);
-  focusedRef.current = focused;
+  useSyncRef(focusedRef, focused);
   const commit = useCallback((next: TranscriptState) => { stateRef.current = next; setState(next); }, []);
   const owns = useCallback(() => sesijaSada().user?.id === accountId
     && sesijaSada().accountRevision === accountRevision, [accountId, accountRevision]);
