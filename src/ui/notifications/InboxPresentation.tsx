@@ -272,7 +272,7 @@ export function InboxList({ state, role, onRole, onOpen, onMarkRead, onReadAll, 
         // A filtered empty is only this view, not proof that the whole inbox is empty. During a refresh it remains the last confirmed result.
         : <StateView kind="empty" hero={!role} art="bell" illustration={!role ? ILLUSTRATION_ASSETS.waitingReply : undefined} title={EMPTY_TITLE[role ?? 'ALL']}
             body={!role ? 'Nove prijave, poruke i važne promene stižu ovde.' : undefined}
-            primary={!role ? { label: 'Podesi obaveštenja', onPress: onSettings }
+            primary={!role ? { label: 'Podesite obaveštenja', onPress: onSettings }
               : { label: 'Prikažite sva obaveštenja', onPress: () => onRole(null), disabled: busy }} />;
 
   const footer = error === 'page' || page?.hasMore ? <View style={s.footer}>

@@ -111,7 +111,7 @@ export default function Obavestenja() {
     <Stack.Screen options={{headerShown:false}}/>
     <DetailTopBar title="Obaveštenja"
       onBack={()=>navigate(()=>router.canGoBack()?router.back():router.replace('/'))}
-      right={<ChromeIconButton label="Podesi obaveštenja" icon={GearSix} onPress={settings} />} />
+      right={<ChromeIconButton label="Podesite obaveštenja" icon={GearSix} onPress={settings} />} />
     {ingress.phase ? <View style={styles.opening} accessibilityLiveRegion="polite">
       {ingress.phase === 'loading' ? <View style={styles.openingLine}><ActivityIndicator color={sys.color.green} />
         <T variant="copy">Otvaramo obaveštenje…</T></View> : <>

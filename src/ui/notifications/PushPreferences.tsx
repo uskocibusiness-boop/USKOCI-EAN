@@ -32,7 +32,7 @@ import { vreme } from '../../lib/vreme';
  * phone, in-app and quiet-hours blocks, and the approved blueprint, P4, makes it one). The server keeps two sets of settings for one
  * account, one for the tasks it publishes (REQUESTER) and one for the work it applies to (WORKER); this screen reads both, draws what is
  * the account's once ("Ovaj telefon", "Tihi sati", "Obaveštenja u aplikaciji") and what is a set's under its own heading ("Kad
- * objavljuješ", "Kad uskačeš"), and writes each set it changed, one after the other, with its own revision. An edit of what is shared
+ * objavljujete", "Kad uskačete"), and writes each set it changed, one after the other, with its own revision. An edit of what is shared
  * is made in both drafts, so the two sets agree from the first save on; a screen that finds them apart (they were once kept apart, one
  * per tab) shows them as they are and changes nothing the person did not touch.
  */
@@ -196,7 +196,7 @@ export function PushPreferences({ onDirtyChange, onWritingChange }: {
     if (pending) {
      pendingWrite.current = null;
      savedSnapshot.current = kind === 'save' && recovered?.confirmed ? snapshot : null;
-     if (recovered?.conflict) setValidation('Podešavanja su promenjena na drugom mestu. Proveri obe uloge pre novog čuvanja.');
+     if (recovered?.conflict) setValidation('Podešavanja su promenjena na drugom mestu. Proverite obe uloge pre novog čuvanja.');
     } else if (kind === 'save') savedSnapshot.current = null;
    }
   }
@@ -295,7 +295,7 @@ export function PushPreferences({ onDirtyChange, onWritingChange }: {
    // Retain only this account/revision's explicit intention; never replay it on an unknown result.
    pendingWrite.current = { owner: scope, original, wanted: payload, roles: changed };
    // Only the set that changed is written, each against the revision it was read at; the first that fails leaves the others as they were,
-   // and the read-back (the "Pokušajte ponovo" of an unconfirmed outcome) shows which of them the server holds.
+   // and the read-back shows which of them the server holds before another save.
    for (const role of changed) {
     await notificationPreferencesClientService.save(scope.accountId, role, payload[role], original[role].revision);
     if (!current(scope, generation)) throw Error('STALE');
@@ -349,7 +349,7 @@ export function choiceState(settings: NotificationSettings, choice: Notification
 const CHOICES: readonly NotificationChoice[] = ['tasks', 'talk', 'other'];
 const CHOICE_LABEL: Record<NotificationChoice, string> = { tasks: 'Novi zadaci', talk: 'Prijave i poruke', other: 'Ostalo' };
 /** The two sets by what the person is doing in them, as the approved blueprint names them (P4), and as a screen reader hears them after a label. */
-const SECTION: Record<NotificationRole, string> = { REQUESTER: 'Kad objavljuješ', WORKER: 'Kad uskačeš' };
+const SECTION: Record<NotificationRole, string> = { REQUESTER: 'Kad objavljujete', WORKER: 'Kad uskačete' };
 const SPOKEN: Record<NotificationRole, string> = { REQUESTER: 'kad objavljujete', WORKER: 'kad uskačete' };
 /** The categories one by one, under "Napredno", for each set. "Novi zadaci" is the one category of its choice and is not drawn twice. */
 const CATEGORIES: readonly { key: keyof NotificationSettings; label: string }[] = [
@@ -357,10 +357,10 @@ const CATEGORIES: readonly { key: keyof NotificationSettings; label: string }[] 
  { key: 'execution_enabled', label: 'Završetak zadatka' }, { key: 'recovery_enabled', label: 'Nedovršeno' }, { key: 'account_enabled', label: 'Nalog i ostalo' },
 ];
 /** The one sentence of the screen: what a switch off means for the whole of it. It stands at the bottom, after everything it is about. */
-export const SWITCHED_OFF = 'Ono što isključiš ne stiže ni u aplikaciju ni na telefon.';
-const PRIVACY = 'Na zaključanom ekranu prikazujemo samo da imaš novo obaveštenje. Poruke i privatne lokacije ostaju u aplikaciji.';
-const SAVE_FIRST = 'Prvo sačuvaj izmene.';
-const CHECK_FIRST = 'Prvo pokušaj ponovo.';
+export const SWITCHED_OFF = 'Ono što isključite ne stiže ni u aplikaciju ni na telefon.';
+const PRIVACY = 'Na zaključanom ekranu prikazujemo samo da imate novo obaveštenje. Poruke i privatne lokacije ostaju u aplikaciji.';
+const SAVE_FIRST = 'Prvo sačuvajte izmene.';
+const CHECK_FIRST = 'Prvo proverite stanje.';
 /** Said once a save has been read back, in place of the reason the grey button otherwise gives. */
 const SAVED = 'Podešavanja su sačuvana.';
 
@@ -378,7 +378,7 @@ export type PushPreferencesViewProps = {
 
 /**
  * The notification settings, drawn from what the container read. In the order the approved blueprint gives (P4): "Ovaj telefon" (its
- * state in one row and the one step that connects it), "Kad objavljuješ" and "Kad uskačeš" (each set's three choices), "Tihi sati"
+ * state in one row and the one step that connects it), "Kad objavljujete" and "Kad uskačete" (each set's three choices), "Tihi sati"
  * (the account's, with the explanation one tap away), "Napredno" (the app's own list, every category one by one, and the facts of the
  * phone and of the last sending check), and the one sentence under it all. "Sačuvajte podešavanja" sits in the footer, so a change at the
  * top does not need a scroll to be saved; the phone's own actions are white and never compete with it.
@@ -387,10 +387,10 @@ export function PushPreferencesView({ signedIn, data, busy, error, locked, dirty
  onEdit, onSave, onEnable, onDisable, onRefresh, onOpenSystemSettings, deviceZone: fixedZone }: PushPreferencesViewProps) {
  const { stacked } = useLayoutClass();
  if (!signedIn) return <View style={styles.fill}><ScrollView contentContainerStyle={styles.content}>
-  <StateView kind="error" title="Prijavite se da urediš obaveštenja." />
+  <StateView kind="error" title="Prijavite se da uredite obaveštenja." />
  </ScrollView></View>;
  if (!data) return <View style={styles.fill}><ScrollView contentContainerStyle={styles.content}>
-  {error ? <StateView kind="error" title="Podešavanja nisu učitana" body="Ne možemo da učitamo podešavanja. Pokušaj ponovo."
+  {error ? <StateView kind="error" title="Podešavanja nisu učitana" body="Ne možemo da učitamo podešavanja. Proverite vezu."
    primary={{ label: 'Pokušajte ponovo', onPress: onRefresh, disabled: busy }} />
    : <NotificationLoading label="Učitavamo podešavanja obaveštenja…" />}
  </ScrollView></View>;
@@ -414,7 +414,7 @@ export function PushPreferencesView({ signedIn, data, busy, error, locked, dirty
     : readiness?.state === 'OPERATIONAL' ? null : 'Stanje slanja na telefon još nije potvrđeno.'
   : null;
  // Sending is already on for both sets and only this phone is missing: the step is to connect it, not to switch on.
- if (deviceCanAsk && (!registered || push.state !== 'all')) phoneActions.push({ label: push.state === 'all' ? 'Poveži ovaj telefon' : 'Uključite obaveštenja na telefonu',
+ if (deviceCanAsk && (!registered || push.state !== 'all')) phoneActions.push({ label: push.state === 'all' ? 'Povežite ovaj telefon' : 'Uključite obaveštenja na telefonu',
   kind: 'secondary', onPress: onEnable, working: 'enable', guarded: true });
  if (enabled && deviceKnowsPush) phoneActions.push({ label: 'Isključite obaveštenja na telefonu', kind: 'quiet', onPress: onDisable, working: 'disable', guarded: true });
  // Reading again is offered only where it can change something, and not beside "Pokušajte ponovo", which already does it.
@@ -424,7 +424,7 @@ export function PushPreferencesView({ signedIn, data, busy, error, locked, dirty
  const primaryPhoneAction = native === 'DENIED' ? null : phoneActions.find(action => action.working !== 'read') ?? null;
  const secondaryPhoneActions = phoneActions.filter(action => action !== primaryPhoneAction);
  // While the state is unconfirmed the alert and "Pokušajte ponovo" stand directly above the phone buttons, and Save says
- // "Prvo pokušaj ponovo." already; a second copy here was spoken twice in a row.
+ // The recovery action is already present; a second explanation here was spoken twice in a row.
  const waitReason = dirty && !error ? SAVE_FIRST : null;
  const showZone = quiet.quiet_timezone !== zone && (quiet.quiet_hours_enabled || !quiet.quiet_timezone.trim());
  // Reading clean settings needs no disabled action blocking the choices. Preserve the footer throughout a save,
@@ -440,7 +440,7 @@ export function PushPreferencesView({ signedIn, data, busy, error, locked, dirty
     <T variant="note" tone="muted">Proveravamo stanje…</T>
    </View> : null}
    {error ? <View style={styles.block} accessibilityLiveRegion="polite">
-    <T tone="danger" accessibilityRole="alert">Ne možemo da učitamo podešavanja. Pokušaj ponovo.</T>
+    <T tone="danger" accessibilityRole="alert">Ne možemo da učitamo podešavanja. Proverite vezu.</T>
     <V2Action label="Pokušajte ponovo" kind="secondary" onPress={onRefresh} disabled={busy} />
    </View> : null}
 
@@ -504,7 +504,7 @@ export function PushPreferencesView({ signedIn, data, busy, error, locked, dirty
         is gone. The device knows its zone; the stored value is shown only when it is not the phone's own. */}
     {showZone ? <View style={quiet.quiet_hours_enabled ? styles.zone : undefined}>
      <SettingsInfo title="Vremenska zona tihih sati" last>{quiet.quiet_timezone.trim() ? zoneLabel(quiet.quiet_timezone) : 'Nije izabrana.'}</SettingsInfo>
-     {zone ? <V2Action label={`Koristi zonu telefona (${zoneLabel(zone)})`} kind="quiet" compact disabled={locked}
+     {zone ? <V2Action label={`Koristite zonu telefona (${zoneLabel(zone)})`} kind="quiet" compact disabled={locked}
       onPress={() => onEdit('ALL', 'quiet_timezone', zone)} style={styles.inline} /> : null}
     </View> : null}
    </View>

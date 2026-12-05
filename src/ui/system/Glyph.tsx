@@ -40,7 +40,7 @@ const REGISTRY: Record<GlyphName, Icon> = {
   trash: Trash, camera: Camera, image: Image, eye: Eye, 'eye-off': EyeSlash, external: ArrowSquareOut, expand: ArrowsOutSimple, info: Info,
   map: MapTrifold, profile: User, calendar: CalendarBlank,
   home: House, agreements: Handshake, messages: ChatText, notifications: Bell, edit: PencilSimpleLine,
-  // The cog of "Podesi obaveštenja" (the inbox bar) and of every settings control after it: the notification screens drew it with a Phosphor import of their own.
+  // The cog of "Podesite obaveštenja" (the inbox bar) and of every settings control after it: the notification screens drew it with a Phosphor import of their own.
   settings: GearSix, cancel: Prohibit, keyboard: Keyboard,
   location: MapPin, remote: GlobeHemisphereWest, people: Users, tool: Wrench, vehicle: Truck,
   shield: ShieldCheck, logout: SignOut,

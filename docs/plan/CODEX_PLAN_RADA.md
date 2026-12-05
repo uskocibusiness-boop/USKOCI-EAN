@@ -7739,3 +7739,7 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 ### 2026-12-05 — WI-52 istinita potvrda povlačenja (IZVOR)
 
 - Dijalog više ne obećava novu prijavu posle konačnog povlačenja. Povezani R09/UX testovi 60/60 i TypeScript PASS; DEV i Android nisu menjani. Ostala stanja iz WI-52 su otvorena.
+
+### 2026-12-05 — WI-52 podešavanja obaveštenja (IZVOR)
+
+- Usklađeno obraćanje Vi/Vam, ulaz iz inboxa i kratka poruka oporavka u podešavanjima obaveštenja; poslovna pravila push-a nisu menjana. Ciljani test je reprodukovao stari tekst, potom prošao; povezani UX/notification testovi 86/86 i TypeScript PASS. DEV, CI i Android nisu provereni za ovu source izmenu; WI-52 ostaje DELIMIČNO.

@@ -10,7 +10,7 @@ export const MIXED_WORDS = 'Delimično uključeno. Pojedinosti su u Naprednom.';
 /**
  * One switch of the notification settings: the same row as `SettingsSwitchRow` (the whole row is the switch, one focus stop, a green track
  * and a white thumb, the hairline under it), with the one thing that row cannot do: speak a name other than the one it draws. The settings
- * hold the same words twice, "Prijave i poruke" under "Kad objavljuješ" and under "Kad uskačeš" (one screen for both sets, the approved
+ * hold the same words twice, "Prijave i poruke" under "Kad objavljujete" and under "Kad uskačete" (one screen for both sets, the approved
  * blueprint of 8 Oct 2026, P4), and a screen reader that hears "Prijave i poruke" twice cannot tell which is which.
  *
  * It goes away when `SettingsSwitchRow` takes a spoken name of its own (the proposal is in the round's report: `src/ui/settings` is not
