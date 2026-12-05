@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Animated, Easing, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { CaretDown } from 'phosphor-react-native';
 import { Press } from '../Press';
@@ -51,7 +51,7 @@ export function Disclosure({ label, hint, art, expanded, defaultExpanded = false
  */
 export function TurningCaret({ open }: { open: boolean }) {
   const reduced = useReducedMotion();
-  const turn = useRef(new Animated.Value(open ? 1 : 0)).current;
+  const [turn] = useState(() => new Animated.Value(open ? 1 : 0));
   useEffect(() => {
     if (reduced) { turn.setValue(open ? 1 : 0); return; }
     const run = Animated.timing(turn, { toValue: open ? 1 : 0, duration: sys.motion.toggle,

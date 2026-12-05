@@ -85,8 +85,8 @@ export function Segmented<K extends string>({ options, value, onChange, scroll =
   const reduced = useReducedMotion();
   const [layouts, setLayouts] = useState<Partial<Record<K, { x: number; width: number }>>>({});
   const target = sliding ? layouts[value] : undefined;
-  const translateX = useRef(new Animated.Value(0)).current;
-  const lineWidth = useRef(new Animated.Value(1)).current;
+  const [translateX] = useState(() => new Animated.Value(0));
+  const [lineWidth] = useState(() => new Animated.Value(1));
   const placed = useRef(false);
   useLayoutEffect(() => {
     if (!target) return;

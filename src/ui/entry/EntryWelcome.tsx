@@ -12,6 +12,7 @@ import { authCopy } from '../auth/authCopy';
 import { profileLift, sys } from '../system/tokens';
 
 import { BrandLockup } from './BrandAssets';
+import { settle } from '../../lib/settle';
 
 type Intent = 'REQUESTER' | 'WORKER';
 export type EntryIntentSelection = { isCurrent: () => boolean };
@@ -51,8 +52,8 @@ export function EntryWelcome({ onRequester, onWorker, onSignIn, onSignUp, busy =
     if (loaded.current.size === 2) onSceneReady();
   }, [onSceneReady]);
 
-  const enterAnim = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
-  const pulseAnim = useRef(new Animated.Value(1)).current;
+  const [enterAnim] = useState(() => new Animated.Value(reducedMotion ? 1 : 0));
+  const [pulseAnim] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
     if (reducedMotion) return;
@@ -111,14 +112,15 @@ export function EntryWelcome({ onRequester, onWorker, onSignIn, onSignUp, busy =
     const callback = intent === 'REQUESTER' ? onRequester : onWorker;
     const deliver = async () => {
       if (!isCurrent()) return;
-      try { await callback({ isCurrent }); }
-      catch { if (isCurrent()) setSelectionError('Izbor trenutno nije sačuvan. Pokušajte ponovo.'); }
-      finally {
+      await settle(async () => {
+        try { await callback({ isCurrent }); }
+        catch { if (isCurrent()) setSelectionError('Izbor trenutno nije sačuvan. Pokušajte ponovo.'); }
+      }, () => {
         if (generation.current === id) {
           pending.current = null;
           setSelected(null);
         }
-      }
+      });
     };
     // Artwork never delays the real intent write. Press supplies the shared
     // tactile response and honors the system's reduced-motion preference.

@@ -136,7 +136,7 @@ function useConfirmed(success: boolean): boolean {
 /** The check settles in with a short scale on a real confirmation; under reduced motion it is simply there. */
 function ConfirmedCheck({ color }: { color: string }) {
   const reduced = useReducedMotion();
-  const scale = useRef(new Animated.Value(reduced ? 1 : 0.6)).current;
+  const [scale] = useState(() => new Animated.Value(reduced ? 1 : 0.6));
   useEffect(() => {
     if (reduced) { scale.setValue(1); return; }
     const run = Animated.timing(scale, { toValue: 1, duration: sys.motion.toggle, easing: Easing.bezier(...sys.motion.easeOut), useNativeDriver: true });

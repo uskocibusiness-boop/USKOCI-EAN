@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Animated, Easing, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { BrandLockup } from '../entry/BrandAssets';
 import { Press, type HapticKind } from '../Press';
@@ -205,7 +205,7 @@ function ChromeTitle({ title, subtitle, scrolled = false, conversation = false }
  */
 function FadingTitle({ visible, children }: { visible: boolean; children: ReactNode }) {
   const reduced = useReducedMotion();
-  const shown = useRef(new Animated.Value(visible ? 1 : 0)).current;
+  const [shown] = useState(() => new Animated.Value(visible ? 1 : 0));
   useEffect(() => {
     if (reduced) { shown.setValue(visible ? 1 : 0); return; }
     const run = Animated.timing(shown, { toValue: visible ? 1 : 0, duration: sys.motion.toggle,

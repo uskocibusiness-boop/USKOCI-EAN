@@ -318,7 +318,7 @@ function DiscoveryCell({ cellKey: _key, index, item: _item, onLayout, ...nativeP
  * while it fades out and is gone after; under reduced motion it is simply there, and simply gone.
  */
 function usePillFade(shown: boolean, reduced: boolean) {
-  const opacity = useRef(new NativeAnimated.Value(shown ? 1 : 0)).current;
+  const [opacity] = useState(() => new NativeAnimated.Value(shown ? 1 : 0));
   const [leaving, setLeaving] = useState(false);
   const was = useRef(shown);
   useEffect(() => {

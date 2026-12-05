@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { T } from '../Text';
 import { tick, type Tick } from './haptics';
@@ -45,7 +45,7 @@ export type PecatProps = {
 export function Pecat({ label, tone = 'neutral', play = false, delay = 0, shape, tickKind = 'light', style, testID = 'pecat' }: PecatProps) {
   const reduced = useReducedMotion();
   // The first frame is already the right one: a pill that is going to fall starts invisible, one that is not starts whole.
-  const progress = useRef(new Animated.Value(play && !reduced ? 0 : 1)).current;
+  const [progress] = useState(() => new Animated.Value(play && !reduced ? 0 : 1));
   useEffect(() => {
     if (!play) { progress.setValue(1); return; }
     if (reduced) { progress.setValue(1); tick(tickKind); return; }

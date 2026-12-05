@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, type ReactNode, useState } from 'react';
 import { Animated, StyleSheet } from 'react-native';
 import { Check } from 'phosphor-react-native';
 import { tick } from './haptics';
@@ -20,8 +20,8 @@ export function SuccessMark({ fresh = false, tone = 'green', size = 64, children
   fresh?: boolean; tone?: 'green' | 'orange'; size?: number; children?: ReactNode;
 }) {
   const reduced = useReducedMotion();
-  const scale = useRef(new Animated.Value(fresh ? 0.6 : 1)).current;
-  const opacity = useRef(new Animated.Value(fresh ? 0 : 1)).current;
+  const [scale] = useState(() => new Animated.Value(fresh ? 0.6 : 1));
+  const [opacity] = useState(() => new Animated.Value(fresh ? 0 : 1));
   useEffect(() => {
     // The tick of an outcome that has JUST happened; how it is made, and that it never throws, is `system/haptics`.
     if (fresh) tick('success');

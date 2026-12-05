@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, type ReactNode, useState } from 'react';
 import { Animated, Easing } from 'react-native';
 import { useReducedMotion } from './motion';
 import { sys } from './tokens';
@@ -16,7 +16,7 @@ import { sys } from './tokens';
  */
 export function Arrive({ children, delay = 80 }: { children: ReactNode; delay?: number }) {
   const reduced = useReducedMotion();
-  const progress = useRef(new Animated.Value(reduced ? 1 : 0)).current;
+  const [progress] = useState(() => new Animated.Value(reduced ? 1 : 0));
   useEffect(() => {
     if (reduced) { progress.setValue(1); return; }
     const run = Animated.timing(progress, { toValue: 1, duration: sys.motion.arrive.duration, delay,
@@ -36,7 +36,7 @@ export function Arrive({ children, delay = 80 }: { children: ReactNode; delay?: 
  */
 export function useBreath(): Animated.Value | Animated.AnimatedInterpolation<number> {
   const reduced = useReducedMotion();
-  const value = useRef(Animated?.Value ? new Animated.Value(1) : (1 as any)).current;
+  const [value] = useState(() => Animated?.Value ? new Animated.Value(1) : (1 as any));
   useEffect(() => {
     if (reduced || !Animated?.Value || !Animated?.timing || !Animated?.loop) return;
     const easing = typeof Easing?.inOut === 'function' && typeof Easing?.quad === 'function' ? Easing.inOut(Easing.quad) : undefined;
