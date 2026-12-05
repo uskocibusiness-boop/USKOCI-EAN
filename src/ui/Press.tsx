@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, type GestureResponderEvent, type PressableProps, type ViewStyle, type StyleProp } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { tick as playTick } from './system/haptics';
@@ -104,7 +104,7 @@ function split({ style, scaleTo, haptic = 'none', hapticOn = 'release', onPressI
  */
 export function Press(props: Props) {
   // Chosen once: a surface never swaps its element type, which would remount everything inside it.
-  const still = useRef(props.scaleTo === 1).current;
+  const [still] = useState(props.scaleTo === 1);
   return still ? <StaticPress {...props} /> : <GivingPress {...props} />;
 }
 

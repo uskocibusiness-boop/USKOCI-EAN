@@ -13,6 +13,7 @@ import { brandAction, sys } from '../system/tokens';
 import { QuietReadState } from '../v2/QuietReadState';
 import { V2Action } from '../v2/V2Action';
 import { boundedLegalRead, legalHttpsUrl, reviewedDocuments, type LegalReviewState } from './legalReview';
+import { attempt, settle } from '../../lib/settle';
 
 const legalTitle = (kind: LegalDocumentKind) => kind === 'TERMS' ? 'Uslovi korišćenja' : 'Politika privatnosti';
 export const processorRoles: Record<ProcessorLegalRole, string> = { PROCESSOR: 'Obrađivač', SUBPROCESSOR: 'Podobrađivač', INDEPENDENT_CONTROLLER: 'Samostalni rukovalac' };
@@ -145,20 +146,22 @@ function PublicLegalContents() {
     sesijaSada().user?.id === owner.current.user?.id && sesijaSada().accountRevision === owner.current.accountRevision;
   const read = useCallback(async () => {
     const token = {}; scope.current = token; setLoading(true); setError(null); setBundle(null);
-    try { const result = await boundedLegalRead(() => legalClientService.readBundle());
+    await settle(async () => {
+      const run = await attempt(() => boundedLegalRead(() => legalClientService.readBundle()));
       if (!current(token)) return;
+      if (run.threw) { setError('Dokumenti trenutno nisu dostupni. Pokušaj ponovo.'); return; }
+      const result = run.value;
       if (result.ok) setBundle(result.podatak); else setError(result.poruka);
-    } catch { if (current(token)) setError('Dokumenti trenutno nisu dostupni. Pokušaj ponovo.'); }
-    finally { if (current(token)) setLoading(false); }
+    }, () => { if (current(token)) setLoading(false); });
   }, []);
   useEffect(() => { void read(); return () => { scope.current = null; }; }, [read]);
   const open = async (document: LegalDocument) => {
     const token = scope.current, url = legalHttpsUrl(document.url);
     if (!current(token) || !url || opening.current) return;
     opening.current = true; setError(null);
-    try { await Linking.openURL(url); }
-    catch { if (current(token)) setError('Dokument nije otvoren. Pokušaj ponovo.'); }
-    finally { opening.current = false; }
+    await settle(async () => {
+      if ((await attempt(() => Linking.openURL(url))).threw && current(token)) setError('Dokument nije otvoren. Pokušaj ponovo.');
+    }, () => { opening.current = false; });
   };
   return <PublicLegalBody loading={loading} bundle={bundle} error={error} onOpen={doc => { void open(doc); }} onRefresh={() => { void read(); }} />;
 }

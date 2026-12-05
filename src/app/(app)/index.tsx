@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { ScreenHeader } from '../../ui/system/ScreenHeader';
 import { ActualUserAvatar } from '../../ui/system/ActualUserAvatar';
 import { AppState } from 'react-native';
@@ -36,7 +36,7 @@ function Home() {
   const focus = useRef<object | null>(null), navigating = useRef(false);
   const retrying = useRef<object | null>(null);
   const workerRetrying = useRef<object | null>(null);
-  const retainedCompleteOverview = useRef<{ source: typeof source; reads: HomeReads } | null>(null);
+  const [retainedCompleteOverview, setRetainedCompleteOverview] = useState<{ source: typeof source; reads: HomeReads } | null>(null);
   const [scope, setScope] = useState<object | null>(null);
   const [focused, setFocused] = useState(false);
   useFocusEffect(useCallback(() => {
@@ -90,27 +90,29 @@ function Home() {
     ...(opportunitiesResource.data ? { opportunities: { kind: 'known' as const, value: opportunitiesResource.data.value } } : {}),
     ...(agreementCarouselResource.data ? { agreementCarousel: { kind: 'known' as const, value: agreementCarouselResource.data.value } } : {}),
   }), [needsResource.data, applicationsResource.data, agreementsResource.data, opportunitiesResource.data, agreementCarouselResource.data]);
-  useLayoutEffect(() => {
-    if (!stale && [reads.needs, reads.applications, reads.agreements].every(part => part.kind === 'known'))
-      retainedCompleteOverview.current = { source, reads };
-  }, [source, reads, stale]);
+  // The last complete overview, kept for a stale refresh: recorded in the render that shows it (WI-40), so a render
+  // that React throws away records nothing, as the layout effect before it did.
+  if (!stale && [reads.needs, reads.applications, reads.agreements].every(part => part.kind === 'known')
+    && (retainedCompleteOverview?.source !== source || retainedCompleteOverview.reads !== reads))
+    setRetainedCompleteOverview({ source, reads });
   const loadWorker = useCallback((signal: AbortSignal) => readHomeOptional(() => source.mojRadnikProfil(), signal), [source]);
   const workerResource = useFocusedResource(loadWorker, KEEP_LAST_READ);
   const home = useMemo(() => {
     const hasRead = !!(needsResource.data || applicationsResource.data || agreementsResource.data
       || opportunitiesResource.data?.value.length || agreementCarouselResource.data?.value.length);
     if (!hasRead) return null;
-    const complete = retainedCompleteOverview.current;
+    const complete = retainedCompleteOverview;
     const visibleReads = stale && complete?.source === source ? complete.reads : reads;
     return composeHome({ ...visibleReads,
     workerProfile: workerResource.data ? { kind: 'known', value: workerResource.data.value }
       : workerResource.error ? { kind: 'unavailable' } : undefined,
     });
-  }, [reads, source, stale, needsResource.data, applicationsResource.data, agreementsResource.data,
+  }, [reads, source, stale, retainedCompleteOverview, needsResource.data, applicationsResource.data, agreementsResource.data,
     opportunitiesResource.data, agreementCarouselResource.data, workerResource.data, workerResource.error]);
-  const current = useCallback(() => !!scope && focus.current === scope && !!user?.id && sesijaSada().user?.id === user.id
+  const userId = user?.id;
+  const current = useCallback(() => !!scope && focus.current === scope && !!userId && sesijaSada().user?.id === userId
     && sesijaSada().accountRevision === accountRevision && izvorSada() === source
-    && AppState.currentState !== 'background' && AppState.currentState !== 'inactive', [scope, user?.id, accountRevision, source]);
+    && AppState.currentState !== 'background' && AppState.currentState !== 'inactive', [scope, userId, accountRevision, source]);
   const navigate = (action: () => void) => { if (current() && !navigating.current) { navigating.current = true; action(); } };
   const refreshWorker = () => {
     if (!current() || workerResource.loading || workerResource.refreshing || workerRetrying.current) return;

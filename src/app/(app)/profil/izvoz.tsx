@@ -12,6 +12,7 @@ import { SettingsAction as Button } from '../../../ui/settings/SettingsPresentat
 import { ExportScreenView, type NoticeTone } from '../../../ui/privacy/ExportPresentation';
 import { useConfirmSheet } from '../../../ui/system/ConfirmSheet';
 import { useSyncRef } from '../../../hooks/useSyncRef';
+import { attempt, settle } from '../../../lib/settle';
 
 type Snapshot = { status: DataExportStatus; preparation: DataExportPreparation | null };
 const changed = () => failure('EXPORT_SCOPE_CHANGED', 'Ponovo otvori izvoz podataka.');
@@ -26,6 +27,9 @@ function OwnedExport() {
   const latestIdentity = useRef(identity); useSyncRef(latestIdentity, identity);
   const focus = useRef<object | null>(null), navigating = useRef(false), dialog = useRef<object | null>(null);
   const download = useRef<AbortController | null>(null), pendingKey = useRef<string | null>(null);
+  // The retained request key drives the button's label: a state mirror written with the key (WI-40).
+  const [pendingShown, setPendingShown] = useState(false);
+  const setPendingKey = useCallback((key: string | null) => { pendingKey.current = key; setPendingShown(key !== null); }, []);
   const [policyUnavailable, setPolicyUnavailable] = useState(false);
   const [savingFile, setSavingFile] = useState(false), [notice, setNoticeState] = useState<{ text: string; tone: NoticeTone } | null>(null);
   // The words are the screen's own; the tone says whether it went through (green), failed (danger) or only happened (ink).
@@ -54,7 +58,7 @@ function OwnedExport() {
       || sesijaSada().accountRevision !== accountRevision) return changed();
     if (!result.ok) return result;
     requireFileReadback(false);
-    if (pendingKey.current && result.podatak.request?.clientRequestId === pendingKey.current) pendingKey.current = null;
+    if (pendingKey.current && result.podatak.request?.clientRequestId === pendingKey.current) setPendingKey(null);
     return { ok: true, podatak: { status: result.podatak, preparation: null } };
   }, [identity, accountId, accountRevision]);
   const editor = useOwnedEditor(read), status = editor.data?.status, request = status?.request;
@@ -94,25 +98,22 @@ function OwnedExport() {
   const requestExport = async () => {
     if (!canAct() || (request && ['REQUESTED', 'PROCESSING'].includes(request.status))) return;
     const replay = pendingKey.current !== null;
-    const key = pendingKey.current ?? noviZahtevId('izvoz'); pendingKey.current = key;
+    const key = pendingKey.current ?? noviZahtevId('izvoz'); setPendingKey(key);
     // Marked only once the editor has taken the write, so a refused second press never clears the first one's spinner.
     let started = false;
-    try {
-      await editor.save(async () => {
+    await settle(() => editor.save(async () => {
         started = true; setWorking(replay ? 'replay' : 'request'); setPolicyUnavailable(false);
         const result = await exports.requestExport(key);
         if (!current()) return changed();
         if (!result.ok) { setPolicyUnavailable(result.kod === 'DATA_EXPORT_POLICY_NOT_READY'); return result; }
         if (result.podatak.clientRequestId !== key) return failure('EXPORT_INVALID_RECEIPT', 'Ne znamo da li je zahtev poslat. Osveži stanje.');
-        pendingKey.current = null; setNotice('Zahtev za izvoz je zabeležen.', 'success'); return read();
-      });
-    } finally { if (started) setWorking(null); }
+        setPendingKey(null); setNotice('Zahtev za izvoz je zabeležen.', 'success'); return read();
+      }), () => { if (started) setWorking(null); });
   };
   const prepare = async () => {
     if (!canAct() || !request || !['REQUESTED', 'PROCESSING'].includes(request.status)) return;
     let started = false;
-    try {
-      await editor.save(async () => {
+    await settle(() => editor.save(async () => {
         started = true; setWorking('prepare');
         const result = await exports.prepareExport(request.receiptId);
         if (!current()) return changed(); if (!result.ok) return result;
@@ -120,8 +121,7 @@ function OwnedExport() {
         if (result.podatak.kind === 'NOT_READY') return { ok: true, podatak: { ...editor.data!, preparation: result.podatak } };
         setNotice(result.podatak.kind === 'PROCESSING' ? 'Priprema kopije je pokrenuta.' : 'Priprema je počela. Proveravamo da li je kopija spremna.', 'success');
         return read();
-      });
-    } finally { if (started) setWorking(null); }
+      }), () => { if (started) setWorking(null); });
   };
   const cancelRequest = () => {
     if (!request || request.status !== 'REQUESTED') return;
@@ -147,7 +147,8 @@ function OwnedExport() {
     let bytes: DataExportFile | null = null;
     const ownsDownload = () => current() && download.current === controller && !controller.signal.aborted;
     const ownedDownload = () => ownsDownload() && Date.now() < expires;
-    try {
+    await settle(async () => {
+      const run = await attempt(async () => {
       const result = await exports.downloadExport({ receiptId: request.receiptId, artifactGeneration: artifact.artifactGeneration }, controller.signal);
       if (!ownedDownload()) { if (result.ok) result.podatak.bytes.fill(0); return; }
       if (!result.ok) { requireFileReadback(true); setNotice(result.poruka, 'danger'); return; }
@@ -170,8 +171,9 @@ function OwnedExport() {
                     : 'Čuvanje nije potvrđeno. Proveri stanje pa pokušaj ponovo.';
       setNotice(copy, saved.status === 'SAVED' ? 'success'
         : saved.status === 'DOWNLOAD_STARTED' || saved.status === 'CANCELLED' || saved.status === 'BUSY' ? 'ink' : 'danger');
-    } catch { if (ownedDownload()) { requireFileReadback(true); setNotice('Preuzimanje nije potvrđeno. Proveri vezu pa pokušaj ponovo.', 'danger'); } }
-    finally { bytes?.bytes.fill(0); if (download.current === controller) { download.current = null; if (current()) setSavingFile(false); } }
+      });
+      if (run.threw && ownedDownload()) { requireFileReadback(true); setNotice('Preuzimanje nije potvrđeno. Proveri vezu pa pokušaj ponovo.', 'danger'); }
+    }, () => { bytes?.bytes.fill(0); if (download.current === controller) { download.current = null; if (current()) setSavingFile(false); } });
   };
   // A re-read the person asked for keeps the card and the footer on screen: the action waits grey and says why, so the layout
   // does not jump and nothing is pressed over a state that is being read. The footer is absent only when there is nothing
@@ -189,7 +191,7 @@ function OwnedExport() {
       // The retained key is set before the write, so while a first request runs its label is taken from `working`, not
       // from the key: the very first request never reads "Ponovite isti zahtev" beside its spinner.
       : <Button label={editor.busy && working === 'request' ? request ? 'Zatražite novu kopiju' : 'Zatražite izvoz'
-          : pendingKey.current ? 'Pošaljite ponovo' : request ? 'Zatražite novu kopiju' : 'Zatražite izvoz'} disabled={busy || editor.loading}
+          : pendingShown ? 'Pošaljite ponovo' : request ? 'Zatražite novu kopiju' : 'Zatražite izvoz'} disabled={busy || editor.loading}
         loading={editor.busy && (working === 'request' || working === 'replay')} reason={rereading} onPress={() => { void requestExport(); }} />
     : null;
   const failed = editor.error || !status || fileReadbackRequired;

@@ -18,3 +18,13 @@ export async function attempt<T>(work: () => Promise<T>): Promise<Attempt<T>> {
 export function attemptSync(work: () => void): boolean {
   try { work(); return true; } catch { return false; }
 }
+/**
+ * `Promise.race` of `work()` against a timer that rejects with `timeout()` after `ms`; the timer is cleared however the
+ * race ends. The same order as the inline form it replaces: `work()` starts first, then the timer.
+ */
+export async function withDeadline<T>(work: () => Promise<T>, ms: number, timeout: () => Error): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([work(), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(timeout()), ms); })]);
+  } finally { if (timer !== undefined) clearTimeout(timer); }
+}

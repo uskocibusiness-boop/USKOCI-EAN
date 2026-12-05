@@ -19,6 +19,7 @@ import { EDIT_PHOTO, NameSaveButton, ProfileFactRows, ProfilePhotoBlock, Visibil
 import { writeWorkName } from '../../../ui/profile/writeWorkName';
 import { rememberAiCorrection } from '../../../data/aiCorrectionIntent';
 import { T } from '../../../ui/Text';
+import { settle } from '../../../lib/settle';
 
 /**
  * Lični podaci (T4a, 2026-10-07; "Izmenite profil" until the product draft the owner approved on 8 Oct 2026, P2). The pencil on the profile opens this, and it
@@ -77,10 +78,11 @@ function OwnedPersonalProfile() {
     // A missing/stale work read is not permission to overwrite an unknown profile name.
     if (!work.data || work.loading || work.error) { void work.refresh(); return; }
     retryingRef.current = true; setRetrying(true);
-    try {
-      const outcome = await writeWorkName(izvor, profile.displayName, sameAccount, work.data?.ime);
+    const known = work.data?.ime;
+    await settle(async () => {
+      const outcome = await writeWorkName(izvor, profile.displayName, sameAccount, known);
       if (sameAccount()) { setWorkNameFailed(outcome === 'failed'); void work.refresh(); }
-    } finally { retryingRef.current = false; if (sameAccount()) setRetrying(false); }
+    }, () => { retryingRef.current = false; if (sameAccount()) setRetrying(false); });
   };
   return <SettingsScreen title="Lični podaci" onBack={leave.back} right={profile && nameSave ? <NameSaveButton control={nameSave} /> : undefined}>
     {profile ? <>

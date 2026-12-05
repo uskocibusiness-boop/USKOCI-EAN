@@ -7,6 +7,7 @@ import { FactArt } from '../system/FactArt';
 import { layout } from '../system/layout';
 import { sys } from '../system/tokens';
 import { PrimaryButton, QuietButton } from './AuthControls';
+import { attempt, settle } from '../../lib/settle';
 
 /**
  * Owner decision 2026-10-07, design proposal N3: signing in to a banned, blocked or closed account gets its own clear
@@ -59,7 +60,7 @@ export function RestrictedAccountScreen({ exitLabel, onExit, busy = false, onSup
   const support = async () => {
     if (!onSupport || asking.current) return;
     asking.current = true; setFailed(false);
-    try { await onSupport(); } catch { setFailed(true); } finally { asking.current = false; }
+    await settle(async () => { if ((await attempt(async () => { await onSupport(); })).threw) setFailed(true); }, () => { asking.current = false; });
   };
   return <View testID="restricted-account-screen" accessibilityViewIsModal style={[s.screen, { paddingTop: insets.top }]}>
     <ScrollView keyboardShouldPersistTaps="handled"

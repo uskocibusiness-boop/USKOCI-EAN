@@ -37,6 +37,12 @@ const CLEAN = [
   // owned editor (18 screens) and discovery helpers
   'src/hooks/useOwnedEditor.ts', 'src/hooks/useSyncRef.ts', 'src/ui/v2/discovery/mapControls.ts',
   'src/ui/v2/DiscoveryPresentation.tsx', 'src/ui/AgreementChat.tsx', 'src/ui/system/Appear.tsx', 'src/ui/system/PeekSheet.tsx', 'src/ui/groups/GroupConversationPresentation.tsx',
+  // tabs, profile screens and auth/support handlers (try/finally onto lib/settle)
+  'src/ui/Press.tsx', 'src/ui/system/ActualUserAvatar.tsx', 'src/app/(app)/index.tsx', 'src/app/(app)/potrebe.tsx', 'src/app/(app)/zadaci.tsx',
+  'src/app/(app)/prilike/[id].tsx', 'src/app/(app)/profil.tsx', 'src/app/(app)/profil/blokirani.tsx', 'src/app/(app)/profil/izvoz.tsx',
+  'src/app/(app)/profil/lozinka.tsx', 'src/app/(app)/profil/podaci.tsx', 'src/hooks/useAuthAvailability.ts', 'src/hooks/useAuthFormCommand.ts',
+  'src/hooks/usePasswordRecovery.ts', 'src/ui/agreements/AgreementActionsScreen.tsx', 'src/ui/auth/RestrictedAccountPanel.tsx',
+  'src/ui/groups/useGroupContext.ts', 'src/ui/legal/LegalDocuments.tsx', 'src/ui/notifications/useInboxReads.ts', 'src/ui/support/SupportNewScreen.tsx',
 ];
 
 test('WI-40 compiler: target files compile with no bailout', () => {

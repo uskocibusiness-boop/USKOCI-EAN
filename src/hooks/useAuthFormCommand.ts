@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { sesijaSada } from '../store/sesija';
+import { attempt, settle } from '../lib/settle';
 
 /** One Auth mutation at a time; Auth events retain ownership of session changes. */
 export function useAuthFormCommand() {
@@ -40,15 +41,16 @@ export function useAuthFormCommand() {
     setBusy(true);
     const current = () => mounted.current && lifetime.current === ownLifetime && formRevision.current === revision &&
       !sesijaSada().user && sesijaSada().accountRevision === accountRevision;
-    try {
-      const value = await command();
-      if (current()) success(value);
-    } catch (error) {
-      if (current()) failure(error);
-    } finally {
+    await settle(async () => {
+      const outcome = await attempt(async () => {
+        const value = await command();
+        if (current()) success(value);
+      });
+      if (outcome.threw && current()) failure(outcome.error);
+    }, () => {
       inFlight.current = false;
       if (current()) setBusy(false);
-    }
+    });
   }, [renderedRevision, accountAtRender, signedOutAtRender]);
   return { busy, changeForm, run };
 }

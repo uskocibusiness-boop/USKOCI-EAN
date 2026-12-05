@@ -4,6 +4,7 @@ import { PasswordRecoveryError } from '../contracts/passwordRecovery';
 import { passwordRecoveryClientService } from '../data/passwordRecoveryClientService';
 import { recoveryError } from '../data/passwordRecoveryErrors';
 import { sesijaSada, useSesija } from '../store/sesija';
+import { attempt as attemptRun, settle } from '../lib/settle';
 
 type State =
   | { status: 'verifying' }
@@ -60,18 +61,19 @@ export function usePasswordRecovery(link: string | null, intentId: number | null
     saving.current = true;
     const identity = state.identity;
     setState({ status: 'saving', identity });
-    try {
-      await lease.service.updatePassword(password);
-      if (current()) setState({ status: 'success' });
-    } catch (error) {
-      if (!current()) return;
-      const failure = recoveryError(error, 'update');
+    await settle(async () => {
+      const outcome = await attemptRun(async () => {
+        await lease.service.updatePassword(password);
+        if (current()) setState({ status: 'success' });
+      });
+      if (!outcome.threw || !current()) return;
+      const failure = recoveryError(outcome.error, 'update');
       if (['WEAK_PASSWORD', 'SAME_PASSWORD', 'RATE_LIMITED'].includes(failure.code)) {
         setState({ status: 'ready', identity, error: failure });
       } else setState({ status: 'error', error: failure });
-    } finally {
+    }, () => {
       if (active.current === lease) saving.current = false;
-    }
+    });
   }, [state]);
 
   const retry = useCallback(() => {

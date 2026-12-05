@@ -15,6 +15,7 @@ import { sesijaSada, useSesija } from '../../store/sesija';
 import { izvorSada, useIzvor } from '../../store/uloga';
 import { MarketplacePresentation, type MarketplacePaging } from '../../ui/v2/MarketplacePresentation';
 import { useSyncRef } from '../../hooks/useSyncRef';
+import { withDeadline } from '../../lib/settle';
 
 export default function Potrebe() {
   const { user, accountRevision } = useSesija();
@@ -26,12 +27,7 @@ type OwnedTasks = { items: readonly PotrebaProjekcija[]; loading: boolean; refre
 
 /** The whole list in one read: every build before the backend carries the ex04a package. */
 function useWholeListTasks(source: Izvor, _view: MarketplaceView): OwnedTasks {
-  const load = useCallback(async () => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try { return await Promise.race([source.mojePotrebe(), new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error('MARKETPLACE_READ_TIMEOUT')), 15_000);
-    })]); } finally { if (timer) clearTimeout(timer); }
-  }, [source]);
+  const load = useCallback(() => withDeadline(() => source.mojePotrebe(), 15_000, () => new Error('MARKETPLACE_READ_TIMEOUT')), [source]);
   const resource = useFocusedResource(load);
   return { items: resource.data ?? [], loading: resource.loading, refreshing: resource.refreshing, error: !!resource.error,
     refresh: () => { void resource.refresh(true); } };

@@ -13,6 +13,7 @@ import { DiscoveryPresentation, type DiscoveryTrace } from '../../ui/v2/Discover
 import { selectDiscoveryReader } from '../../data/discoveryV1ReaderGate';
 import { DiscoveryV1Route } from '../../ui/v2/discovery/DiscoveryV1Route';
 import { useSyncRef } from '../../hooks/useSyncRef';
+import { attempt, withDeadline } from '../../lib/settle';
 
 /**
  * Zadaci, the middle tab: open tasks with this account's relationship labeled (Početna | Zadaci |
@@ -81,15 +82,12 @@ function Discovery() {
     return () => { subscription.remove(); leave(); };
   }, [trace]));
   const load = useCallback(async (signal: AbortSignal) => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-      return await Promise.race([source.otvorenePrilike({ signal }), new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error('MARKETPLACE_READ_TIMEOUT')), 15_000);
-      })]);
-    } catch (err) {
-      console.error('[ZADACI_LOAD_ERROR]', readFailureReason(err));
-      throw err;
-    } finally { if (timer) clearTimeout(timer); }
+    const read = await attempt(() => withDeadline(() => source.otvorenePrilike({ signal }), 15_000, () => new Error('MARKETPLACE_READ_TIMEOUT')));
+    if (read.threw) {
+      console.error('[ZADACI_LOAD_ERROR]', readFailureReason(read.error));
+      throw read.error;
+    }
+    return read.value;
   }, [source]);
   const resource = useFocusedResource(load, { coalesce: true });
   const items = resource.data ?? NO_ITEMS;
@@ -100,12 +98,9 @@ function Discovery() {
   const visible = items.map(row => row.id).join(',');
   // The same 15 s limit as the list read: a read that never answers is a failed read, not one still running, so it costs
   // the labels and never the count, the sheet's start or the map (review r3b).
-  const loadRelations = useCallback(async (signal: AbortSignal) => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try { return await Promise.race([source.odnosiPremaZadacima(visible ? visible.split(',') : [], { signal }), new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error('TASK_RELATIONS_READ_TIMEOUT')), 15_000);
-    })]); } finally { if (timer) clearTimeout(timer); }
-  }, [source, visible]);
+  const loadRelations = useCallback((signal: AbortSignal) => withDeadline(
+    () => source.odnosiPremaZadacima(visible ? visible.split(',') : [], { signal }), 15_000, () => new Error('TASK_RELATIONS_READ_TIMEOUT')),
+  [source, visible]);
   const relations = useFocusedResource(loadRelations, { coalesce: true });
   // Ownership is an overlay, never a visibility filter. A missing answer stays unknown while the
   // public rows, counts and map remain usable. Every explicit refresh retries both reads, even if

@@ -21,6 +21,7 @@ import { supportMessageShown, supportMessageTone } from './supportCopy';
 import { useSupportController } from './useSupportController';
 import { clearSupportNewDraft, readSupportNewDraft, rememberSupportNewDraft, supportNewDraftScope, supportInitialTopic, type SupportInitialTopic } from './supportNewDraft';
 import { useSyncRef } from '../../hooks/useSyncRef';
+import { attempt, settle } from '../../lib/settle';
 
 type CreateTopic = SupportPayloads['CREATE']['topic'];
 const topics: CreateTopic[] = ['TECHNICAL', 'COLLABORATION', 'NO_SHOW', 'SERVICE_COMPLAINT', 'CONTENT_NOTICE', 'PRIVACY_RIGHTS', 'OTHER'];
@@ -159,11 +160,14 @@ function NewContents({ model, initialReference, initialTopic, preset, readAgreem
   async function loadAgreements() {
     if (!current() || disabled) return;
     setChoosing(true); setChoiceError('');
-    try { const result = await readAgreements();
-      if (!current()) return;
-      setChoices(result.filter(item => uuid(item.id) && positiveInteger(item.verzija))); setChoicePage(0);
-    } catch { if (current()) setChoiceError('Dogovori nisu učitani. Pokušajte ponovo.'); }
-    finally { if (current()) setChoosing(false); }
+    await settle(async () => {
+      const run = await attempt(async () => {
+        const result = await readAgreements();
+        if (!current()) return;
+        setChoices(result.filter(item => uuid(item.id) && positiveInteger(item.verzija))); setChoicePage(0);
+      });
+      if (run.threw && current()) setChoiceError('Dogovori nisu učitani. Pokušajte ponovo.');
+    }, () => { if (current()) setChoosing(false); });
   }
   // The words exist only in memory: leaving with some asks first. An unsent form with nothing typed leaves at once.
   const discard = (go: () => void) => {

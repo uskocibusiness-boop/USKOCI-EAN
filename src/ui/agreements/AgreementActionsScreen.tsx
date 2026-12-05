@@ -14,6 +14,7 @@ import { AgreementActionsController, type AgreementActionsState } from './Agreem
 import { journalFor, normalizeAgreementCommand, validProposal, type AgreementActionCommand } from './agreementActionsModel';
 import { clearAgreementUnsentDraft, readAgreementUnsentDraft, rememberAgreementUnsentDraft, agreementUnsentDraftScope } from './agreementUnsentDraft';
 import { useSyncRef } from '../../hooks/useSyncRef';
+import { settle } from '../../lib/settle';
 
 type Form = AgreementActionForm;
 const initial: AgreementActionsState = { phase: 'LOADING', snapshot: null, journal: null, error: null, message: null, canRetry: false, needsReentry: false };
@@ -148,8 +149,9 @@ export function AgreementActionsScreen({ agreementId, start }: {
     if (!current() || busy || submitting.current || !review || reviewRef.current !== review || controller?.snapshot().snapshot !== reviewBase.current) return;
     submitting.current = true;
     // The controller must commit its existing journal first; only that durable proof retires unsent RAM.
-    try { await controller.submit(review); if (current()) { setReview(null); reviewRef.current = null; reviewDraft.current = null; } }
-    finally { if (current()) submitting.current = false; }
+    const committing = controller;
+    await settle(async () => { await committing.submit(review); if (current()) { setReview(null); reviewRef.current = null; reviewDraft.current = null; } },
+      () => { if (current()) submitting.current = false; });
   };
   const run = (name: 'refresh' | 'retry') => { if (actionCurrent() && !busy && !submitting.current && !formRef.current && !reviewRef.current) void controller?.[name](); };
   // "Prikažite aktuelni Dogovor" shows the Dogovor (plan 3.6; it used to show this hub again): the outcome is acknowledged - the journal
@@ -193,7 +195,7 @@ export function AgreementActionsScreen({ agreementId, start }: {
   // A step of the flow is closed by the system Back as by its X, so a typed proposal or reason is never lost to a whole-
   // screen exit; while a command runs, Back waits with the step (review r6).
   const stepBack = useRef<() => boolean>(() => false);
-  stepBack.current = () => {
+  useSyncRef(stepBack, () => {
     if (leaving.current) return true;
     if (!current()) return false;
     if (!form && !review) { back(); return true; }
@@ -205,7 +207,7 @@ export function AgreementActionsScreen({ agreementId, start }: {
       }
     }
     return true;
-  };
+  });
   useFocusEffect(useCallback(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => stepBack.current());
     return () => subscription.remove();
