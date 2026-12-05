@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 import type { InboxItem, InboxRole } from '../../contracts/inbox';
 import type { InboxState } from '../../data/inboxModel';
@@ -6,7 +6,7 @@ import { trenutak, type Trenutak } from '../../lib/trenutak';
 import { Press } from '../Press';
 import { T } from '../Text';
 import { V2Action } from '../v2/V2Action';
-import { Appear, useAppear } from '../system/Appear';
+import { Appear, useAppear, type AppearList } from '../system/Appear';
 import { FactArt, type FactArtKind } from '../system/FactArt';
 import { Glyph } from '../system/Glyph';
 import { ConversationArt } from '../system/ConversationArt';
@@ -200,17 +200,25 @@ const occurredMs = (item: InboxItem): number | null => { const ms = Date.parse(i
  */
 function useArrivals(items: readonly InboxItem[], list: string) {
   const appear = useAppear();
-  const newest = useRef<number | null>(null);
-  const shown = useRef(list);
-  if (shown.current !== list) { shown.current = list; newest.current = null; }
-  appear.settle(items.map(item => item.id));
-  const before = newest.current;
-  for (const item of items) {
-    const ms = occurredMs(item);
-    if (ms === null || before === null || ms <= before) appear.isNew(item.id);
-    if (ms !== null && (newest.current === null || ms > newest.current)) newest.current = ms;
-  }
+  // The newest moment on screen and the list it belongs to live in one closure made once (WI-40: no ref in render).
+  const [arrivals] = useState(() => arrivalsOf(appear, list));
+  arrivals.mark(items, list);
   return appear;
+}
+function arrivalsOf(appear: AppearList, initial: string) {
+  let newest: number | null = null, shown = initial;
+  return {
+    mark(items: readonly InboxItem[], list: string) {
+      if (shown !== list) { shown = list; newest = null; }
+      appear.settle(items.map(item => item.id));
+      const before = newest;
+      for (const item of items) {
+        const ms = occurredMs(item);
+        if (ms === null || before === null || ms <= before) appear.isNew(item.id);
+        if (ms !== null && (newest === null || ms > newest)) newest = ms;
+      }
+    },
+  };
 }
 
 export function InboxList({ state, role, onRole, onOpen, onMarkRead, onReadAll, onRefresh, onMore, onSettings, zona, sada }: {
@@ -247,7 +255,9 @@ export function InboxList({ state, role, onRole, onOpen, onMarkRead, onReadAll, 
   // "Označi sve" stands at the end of the heading of the first day. A list whose first row is not a day (an event that has no readable
   // moment) has no heading to carry it, and then it stands alone above the rows, so it is never missing while something is unread.
   const hasUnread = !!page && page.unreadCount > 0;
-  const readAll = hasUnread ? { unread: page.unreadCount, busy: acting === 'all', disabled: busy, onPress: onReadAll } : undefined;
+  // One object while nothing it carries changes, so the row renderer below keeps its identity across unrelated renders.
+  const readAll = useMemo(() => hasUnread && unreadCount !== undefined
+    ? { unread: unreadCount, busy: acting === 'all', disabled: busy, onPress: onReadAll } : undefined, [hasUnread, unreadCount, acting, busy, onReadAll]);
   const firstIsDay = rows[0]?.kind === 'day';
 
   const header = <View style={s.header}>
@@ -290,7 +300,7 @@ export function InboxList({ state, role, onRole, onOpen, onMarkRead, onReadAll, 
     : <Appear animate={appear.isNew(row.item.id)}>
       <InboxRow item={row.item} moment={row.moment} last={row.last} acting={acting === row.item.id} busy={busy}
         onOpen={onOpen} onMarkRead={onMarkRead} onSwipeOpen={onSwipeOpen} />
-    </Appear>, [appear, acting, busy, unreadCount, onOpen, onMarkRead, onSwipeOpen, onReadAll]); // eslint-disable-line react-hooks/exhaustive-deps
+    </Appear>, [appear, acting, busy, readAll, onOpen, onMarkRead, onSwipeOpen]);
 
   return <FlatList data={rows} keyExtractor={rowKey}
     contentContainerStyle={s.content} showsVerticalScrollIndicator={false}
