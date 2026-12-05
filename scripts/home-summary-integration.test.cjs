@@ -154,13 +154,17 @@ test('Home S01 shows one next appointment and no "Čeka Vas" section (owner deci
   await unmount(r);
 });
 
-async function routeHarness({ initialFailure = false } = {}) {
+async function routeHarness({ initialFailure = false, pendingSummary = null, allFailure = false } = {}) {
   const calls = [], states = new Set(), navigation = [], session = { user: { id: A }, accountRevision: 1 };
   let failSummary = initialFailure;
   const source = {
-    mojePotrebe: async () => [], mojePrijaveStrana: async (request, options) => { calls.push(['applications', request, options]);
+    mojePotrebe: async () => { if (allFailure) throw Error('NETWORK_ERROR'); return []; },
+    mojePotrebeZaPocetnu: async () => { if (allFailure) throw Error('NETWORK_ERROR'); return []; },
+    mojePrijaveStrana: async (request, options) => { calls.push(['applications', request, options]);
+      if (allFailure) throw Error('NETWORK_ERROR');
       return { counts: { total: 0, active: 0, attention: 0, finished: 0 }, items: [] }; },
-    dogovoriZaPocetnu: async options => { calls.push(['summary', options]); if (failSummary) throw Error('MISSING_RPC'); return summary({ accountId: session.user.id }); },
+    dogovoriZaPocetnu: async options => { calls.push(['summary', options]); if (pendingSummary) await pendingSummary.promise;
+      if (failSummary || allFailure) throw Error('MISSING_RPC'); return summary({ accountId: session.user.id }); },
     podsetniciDogovoraZaPocetnu: async () => assert.fail('Home must not page "Čeka Vas" prompts'),
     mojiDogovori: async () => assert.fail('Home must not read ALL Agreement history'),
     prilikeZaPocetnu: async () => [],
@@ -181,6 +185,32 @@ async function routeHarness({ initialFailure = false } = {}) {
   const props = () => nodes(r, n => n.type === 'HomePresentation')[0].props;
   return { r, C, h, calls, props, states, source, session, navigation, fail: () => { failSummary = true; }, stop: () => unmount(r) };
 }
+test('Home shows a finished section while the Dogovori summary is still waiting', async () => {
+  const pendingSummary = deferred(), h = await routeHarness({ pendingSummary });
+  assert.equal(h.props().home?.mine.tasks.kind, 'known', 'own tasks must not wait for the slower Dogovori read');
+  assert.equal(h.props().home?.mine.applications.kind, 'known');
+  assert.equal(h.props().home?.firstRun, false, 'unknown Dogovori must not look like a new account');
+  assert.equal(h.props().loading, true, 'the slower summary is still pending');
+  await RTR.act(async () => pendingSummary.resolve());
+  assert.equal(h.props().home.agreements.kind, 'known');
+  await h.stop();
+});
+test('Home with all core reads failed and an empty optional carousel reports a failed read', async () => {
+  const h = await routeHarness({ allFailure: true });
+  assert.equal(h.props().home, null);
+  assert.equal(h.props().error, true);
+  await h.stop();
+});
+test('Home presentation does not call an unfinished section a failure', async () => {
+  const h = createHarness(dataSeams), C = h.load('src/ui/home/HomePresentation.tsx').HomePresentation;
+  const noop = () => {}, home = composeHome({ needs: known([]), applications: known([]), agreements: { kind: 'unavailable' } });
+  const r = await mount(C, { home, active: true, loading: true, refreshing: false, error: false,
+    onPublish: noop, onEarn: noop, onProfile: noop, onOpen: noop, onRatings: noop,
+    onMyTasks: noop, onMyApplications: noop, onRefresh: noop });
+  assert.equal(nodes(r, n => n.props?.testID === 'home-recovery').length, 0);
+  assert.equal(nodes(r, n => n.type === 'Unavailable').length, 0);
+  await unmount(r);
+});
 test('Mounted Home retains its verified summary on partial refresh failure without ALL fallback', async () => {
   const h = await routeHarness();
   assert.deepEqual(h.calls.map(c => c[0]).filter(name => name === 'applications' || name === 'summary'), ['applications', 'summary']);

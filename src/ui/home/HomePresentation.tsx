@@ -222,11 +222,14 @@ export function HomePresentation(p: HomePresentationProps) {
   const raspored = next?.raspored;
   agreements.settle(next && raspored ? [next.id] : []);
   // Before the first answer a front door has no line; after a failed read it says so, never "0".
-  const tasksDetail = home ? tasksLine(home.mine.tasks) : p.error ? 'Trenutno nedostupno' : null;
-  const applicationsDetail = home ? applicationsLine(home.mine.applications) : p.error ? 'Trenutno nedostupno' : null;
+  const tasksDetail = home && !(p.loading && home.mine.tasks.kind === 'unavailable')
+    ? tasksLine(home.mine.tasks) : p.error ? 'Trenutno nedostupno' : null;
+  const applicationsDetail = home && !(p.loading && home.mine.applications.kind === 'unavailable')
+    ? applicationsLine(home.mine.applications) : p.error ? 'Trenutno nedostupno' : null;
   const profile = home?.workerProfile?.kind === 'known' ? home.workerProfile.value : null;
   const setupProfile = !!profile && (profile.state === 'NONE' || profile.state === 'DRAFT');
-  const recovery = p.stale ? 'stale' as const : home?.partial ? 'partial' as const : p.error && !home ? 'failed' as const : null;
+  const recovery = p.stale ? 'stale' as const : home?.partial && !p.loading ? 'partial' as const
+    : p.error && !home ? 'failed' as const : null;
   // The pull spinner is for a pull. "Osvežite pregled" has a spinner of its own, and no read the route starts by itself may raise the white
   // disc of Android's pull at the top of the screen (the owner's phone, 8 Oct 2026).
   const pull = usePullRefresh(p.onRefresh, p.refreshing);
@@ -246,7 +249,7 @@ export function HomePresentation(p: HomePresentationProps) {
     </Section> : null}
 
     {/* A Dogovori read that failed says so here, never as an empty schedule; with no appointment ahead there is no block and no placeholder. */}
-    {home?.agreements.kind === 'unavailable' ? <Section title="Sledeće"><Unavailable text="Ne možemo da učitamo Dogovore." /></Section> : null}
+    {home?.agreements.kind === 'unavailable' && !p.loading ? <Section title="Sledeće"><Unavailable text="Ne možemo da učitamo Dogovore." /></Section> : null}
 
     {home?.opportunityItems && home.opportunityItems.length > 0 ? <Section title="Prilike za Vas"
       action={{ label: 'Mapa zadataka', onPress: p.onEarn }}>
