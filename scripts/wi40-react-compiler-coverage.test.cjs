@@ -73,6 +73,7 @@ const CLEAN = [
   'src/ui/media/AuthorizedPhoto.tsx', 'src/ui/media/useTaskPhotoUploads.ts', 'src/hooks/useAgreementPhotos.ts',
   'src/app/dogovor/[id].tsx', 'src/app/(app)/potrebe/[id]/pregled.tsx', 'src/app/(app)/dogovori.tsx',
   'src/hooks/useCommittedGetter.ts', 'src/features/voice/useHoldToTalk.ts', 'src/hooks/useAgreementOutbox.ts', 'src/ui/calendar/weekSwipe.ts',
+  'src/ui/closure/ClosureDialog.tsx', 'src/ui/needs/NeedLifecycleActions.tsx', 'src/ui/notifications/PushPreferences.tsx', 'src/hooks/useDiscoveryWorkArea.ts',
 ];
 
 test('WI-40 compiler: target files compile with no bailout', () => {

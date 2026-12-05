@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { attempt as attemptRun, settle as settleAfter } from '../../lib/settle';
 import { AccessibilityInfo, ActivityIndicator, AppState, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import type { AuthAccountScope } from '../../contracts/auth';
@@ -113,12 +114,18 @@ export function PushPreferences({ onDirtyChange, onWritingChange }: {
  const { user, accountRevision } = useSesija(); const accountId = user?.id ?? '';
  const renderedOwner = useRef({ accountId, accountRevision }); useSyncRef(renderedOwner, { accountId, accountRevision });
  const scopeRef = useRef<Scope | null>(null);
+ // The scope and its generation as drawn (WI-40): published after every change of either, so the render reads state and its
+ // handlers compare the live scope with the generation they were drawn at.
+ const [drawn, setDrawn] = useState<{ scope: Scope | null; generation: number | undefined }>({ scope: null, generation: undefined });
+ const publishScope = (scope: Scope | null) => { setDrawn({ scope, generation: scope?.generation }); };
  const [view, setView] = useState<{ owner: Scope; snapshot: Snapshot } | null>(null);
  const [draft, setDraft] = useState<Draft | null>(null);
  const [busy, setBusy] = useState(false); const [error, setError] = useState(false); const [validation, setValidation] = useState<string | null>(null);
  const [working, setWorking] = useState<Working>(null);
  /** The snapshot a save's own re-read returned; the check shows only once that very read-back is on screen. */
  const savedSnapshot = useRef<Snapshot | null>(null);
+ const [savedShown, setSavedShown] = useState<Snapshot | null>(null);
+ const markSaved = (value: Snapshot | null) => { savedSnapshot.current = value; setSavedShown(value); };
  const pendingWrite = useRef<PendingWrite | null>(null);
  const current = (scope: Scope, generation: number) => scopeRef.current === scope && scope.alive && scope.generation === generation
   && sesijaSada().user?.id === scope.accountId && sesijaSada().accountRevision === scope.accountRevision
@@ -131,7 +138,7 @@ export function PushPreferences({ onDirtyChange, onWritingChange }: {
   const stop = (code: string) => {
    if (settled || retired) return;
    retired = true; if (timer !== undefined) clearTimeout(timer);
-   scope.generation++; scope.resumePermission?.(); rejectPending(Error(code));
+   scope.generation++; if (scopeRef.current === scope) publishScope(scope); scope.resumePermission?.(); rejectPending(Error(code));
   };
   const cancel = () => stop('STALE');
   const arm = () => { startedAt = Date.now(); timer = setTimeout(() => stop('TIMEOUT'), remaining); };
@@ -153,12 +160,11 @@ export function PushPreferences({ onDirtyChange, onWritingChange }: {
    }
   };
   scope.cancelPending = cancel; arm();
-  try { return await Promise.race([work(permissionWait), cancelled]); }
-  finally {
+  return settleAfter(() => Promise.race([work(permissionWait), cancelled]), () => {
    settled = true; if (timer !== undefined) clearTimeout(timer);
    scope.resumePermission?.(); scope.permissionPending = false;
    if (scope.cancelPending === cancel) scope.cancelPending = undefined;
-  }
+  });
  }
  async function read(scope: Scope, generation: number, ask: boolean, permissionWait?: PushPermissionWait): Promise<Snapshot> {
   const transport = readTransport();
@@ -181,35 +187,39 @@ export function PushPreferences({ onDirtyChange, onWritingChange }: {
   // and waits (every control is locked) while the work runs; only a first read has nothing to show.
   // The spinner goes to the command that really starts, after the busy check: a press or a foreground re-read that is
   // refused here must not move it onto its own button while another command runs.
-  scope.busy = true; const generation = ++scope.generation; setBusy(true); setError(false); setValidation(null); setWorking(kind);
-  try {
-   // Keep the same command lock and remaining network deadline while allowing
-   // an unhurried answer to the OS dialog. No token/RPC work is unbounded.
-   const snapshot = await bounded(permissionWait => work(generation, permissionWait), scope);
-   if (current(scope, generation)) {
-    const pending = pendingWrite.current?.owner === scope ? pendingWrite.current : null;
-    const recovered = pending ? reconcilePendingWrite(pending, snapshot) : null;
-    setView({ owner: scope, snapshot });
-    setDraft({ owner: scope, settings: recovered?.settings ?? {
-     REQUESTER: cloneSettings(snapshot.preferences.REQUESTER.settings),
-     WORKER: cloneSettings(snapshot.preferences.WORKER.settings),
-    } });
-    if (pending) {
-     pendingWrite.current = null;
-     savedSnapshot.current = kind === 'save' && recovered?.confirmed ? snapshot : null;
-     if (recovered?.conflict) setValidation('Podešavanja su promenjena na drugom mestu. Proverite obe uloge pre novog čuvanja.');
-    } else if (kind === 'save') savedSnapshot.current = null;
-   }
-  }
-  catch { if (scopeRef.current === scope && scope.alive) setError(true); }
-  finally { if (scopeRef.current === scope && scope.alive) { scope.busy = false; setBusy(false); setWorking(null); } }
+  scope.busy = true; const generation = ++scope.generation; publishScope(scope); setBusy(true); setError(false); setValidation(null); setWorking(kind);
+  await settleAfter(async () => {
+   const outcome = await attemptRun(async () => {
+    // Keep the same command lock and remaining network deadline while allowing
+    // an unhurried answer to the OS dialog. No token/RPC work is unbounded.
+    const snapshot = await bounded(permissionWait => work(generation, permissionWait), scope);
+    if (current(scope, generation)) {
+     const pending = pendingWrite.current?.owner === scope ? pendingWrite.current : null;
+     const recovered = pending ? reconcilePendingWrite(pending, snapshot) : null;
+     setView({ owner: scope, snapshot });
+     setDraft({ owner: scope, settings: recovered?.settings ?? {
+      REQUESTER: cloneSettings(snapshot.preferences.REQUESTER.settings),
+      WORKER: cloneSettings(snapshot.preferences.WORKER.settings),
+     } });
+     if (pending) {
+      pendingWrite.current = null;
+      markSaved(kind === 'save' && recovered?.confirmed ? snapshot : null);
+      if (recovered?.conflict) setValidation('Podešavanja su promenjena na drugom mestu. Proverite obe uloge pre novog čuvanja.');
+     } else if (kind === 'save') markSaved(null);
+    }
+   });
+   if (outcome.threw && scopeRef.current === scope && scope.alive) setError(true);
+  }, () => { if (scopeRef.current === scope && scope.alive) { scope.busy = false; setBusy(false); setWorking(null); publishScope(scope); } });
  }
  // What the foreground re-read below reads at the moment the app comes back; never a value captured at focus.
  const latest = useRef({ snapshot: null as Snapshot | null, busy: false, dirty: false });
+ // The focus scope runs the committed commands (a synced ref, WI-40, instead of a suppressed dependency list).
+ const commands = useRef({ run, read, publishScope, markSaved }); useSyncRef(commands, { run, read, publishScope, markSaved });
  useFocusEffect(useCallback(() => {
+  const { run, read, publishScope, markSaved } = commands.current;
   const scope: Scope = { accountId, accountRevision, alive: true, busy: false, generation: 0,
    foreground: AppState.currentState !== 'background' && AppState.currentState !== 'inactive' };
-  scopeRef.current = scope; pendingWrite.current = null; savedSnapshot.current = null;
+  scopeRef.current = scope; publishScope(scope); pendingWrite.current = null; markSaved(null);
   setView(null); setDraft(null); setError(false); setValidation(null); setBusy(false); setWorking(null);
   if (accountId) void run(scope, generation => read(scope, generation, false));
   // Back from the phone's own settings, where the person may just have allowed notifications: read the state again, but
@@ -227,11 +237,11 @@ export function PushPreferences({ onDirtyChange, onWritingChange }: {
     || (now.snapshot.native.kind !== 'DENIED' && now.snapshot.native.kind !== 'PERMISSION_REQUIRED')) return;
    void run(scope, generation => read(scope, generation, false), 'read');
   });
-  return () => { foreground?.remove(); scope.alive = false; scope.generation++; scope.cancelPending?.(); if (scopeRef.current === scope) scopeRef.current = null; };
- // eslint-disable-next-line react-hooks/exhaustive-deps
+  return () => { foreground?.remove(); scope.alive = false; scope.generation++; scope.cancelPending?.();
+   if (scopeRef.current === scope) { scopeRef.current = null; commands.current.publishScope(null); } };
  }, [accountId, accountRevision]));
- const owner = scopeRef.current;
- const renderedGeneration = owner?.generation;
+ const owner = drawn.scope;
+ const renderedGeneration = drawn.generation;
  const snapshot = owner && owner.accountId === accountId && owner.accountRevision === accountRevision && view?.owner === owner ? view.snapshot : null;
  const settings = owner && draft?.owner === owner ? draft.settings : null;
  function refresh() { const scope = scopeRef.current; if (scope) void run(scope, generation => read(scope, generation, false), 'read'); }
@@ -307,7 +317,7 @@ export function PushPreferences({ onDirtyChange, onWritingChange }: {
  const push = snapshot ? pushScope({ REQUESTER: snapshot.preferences.REQUESTER.settings, WORKER: snapshot.preferences.WORKER.settings }) : null;
  const registered = snapshot?.native.kind === 'READY' && snapshot.device?.active && snapshot.device.sessionBound;
  const dirty = !!snapshot && !!settings && ROLES.some(role => !sameSettings(snapshot.preferences[role].settings, settings[role]));
- latest.current = { snapshot, busy, dirty };
+ useSyncRef(latest, { snapshot, busy, dirty });
  // While "Sačuvajte podešavanja" runs the changes are on their way, so Back must not offer to throw them away. After an
  // unconfirmed outcome it is not known whether they were saved, so Back must not say they were not: until "Pokušajte
  // ponovo" reads the state again, every control is locked and nothing on screen is a draft worth keeping.
@@ -318,11 +328,11 @@ export function PushPreferences({ onDirtyChange, onWritingChange }: {
  // An unconfirmed outcome used to remove the controls by wiping the whole body. Keeping them on
  // screen must not make them usable: until the state is read back, everything here is locked.
  const locked = busy || error;
- const change: Edit = (role, key, value) => { savedSnapshot.current = null; edit(role, key, value); };
+ const change: Edit = (role, key, value) => { markSaved(null); edit(role, key, value); };
  return <PushPreferencesView signedIn={!!accountId}
   data={snapshot && settings && push ? { settings, native: snapshot.native.kind, push, registered: !!registered, readiness: snapshot.readiness } : null}
   busy={busy} error={error} locked={locked} dirty={dirty} validation={validation} working={busy ? working : null}
-  justSaved={!!snapshot && snapshot === savedSnapshot.current && !dirty && !busy}
+  justSaved={!!snapshot && snapshot === savedShown && !dirty && !busy}
   onEdit={change} onSave={saveSettings} onEnable={enable} onDisable={disable} onRefresh={refresh} />;
 }
 
