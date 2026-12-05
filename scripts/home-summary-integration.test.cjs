@@ -199,6 +199,10 @@ async function routeHarness({ initialFailure = false, pendingSummary = null, all
 }
 test('Home shows a finished section while the Dogovori summary is still waiting', async () => {
   const pendingSummary = deferred(), h = await routeHarness({ pendingSummary });
+  // Owner, 05.12.2026 ("kartice skaču"): the first paint waits for every read, but never longer than FIRST_PAINT_WAIT_MS.
+  assert.equal(h.props().home, null, 'within the wait the sections do not land one by one');
+  assert.equal(h.props().loading, true);
+  await RTR.act(async () => { await new Promise(resolve => setTimeout(resolve, 1250)); });
   assert.equal(h.props().home?.mine.tasks.kind, 'known', 'own tasks must not wait for the slower Dogovori read');
   assert.equal(h.props().home?.mine.applications.kind, 'known');
   assert.equal(h.props().home?.firstRun, false, 'unknown Dogovori must not look like a new account');

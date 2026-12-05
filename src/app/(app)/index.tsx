@@ -6,6 +6,9 @@ import { noviUuidZahtevId } from '../../lib/idempotencija';
 import { router, useFocusEffect } from 'expo-router';
 import { composeHome, readHomeOptional, type HomeReads, type HomeTarget } from '../../data/homeSnapshot';
 import { useFocusedResource } from '../../hooks/useFocusedResource';
+import { useSettledReveal } from '../../hooks/useSettledReveal';
+import { askForMe } from '../../store/forMeIntent';
+import { FOR_ME_SWITCH_EXISTS } from '../../ui/workerProfile/workerProfileFacts';
 import { sesijaSada, useSesija } from '../../store/sesija';
 import { izvorSada, useIzvor } from '../../store/uloga';
 import { HomePresentation } from '../../ui/home/HomePresentation';
@@ -109,6 +112,12 @@ function Home() {
     });
   }, [reads, source, stale, retainedCompleteOverview, needsResource.data, applicationsResource.data, agreementsResource.data,
     opportunitiesResource.data, agreementCarouselResource.data, workerResource.data, workerResource.error]);
+  // The sections are separate reads; drawn as each answered, they landed one above another and every card moved (owner, 05.12.2026).
+  // The first paint waits for all of them, at most FIRST_PAINT_WAIT_MS; after that a refresh keeps its rows in place.
+  const everySettled = [needsResource, applicationsResource, agreementsResource, opportunitiesResource, agreementCarouselResource, workerResource]
+    .every(resource => !resource.loading);
+  const revealed = useSettledReveal(everySettled, !home);
+  const shownHome = revealed ? home : null;
   const userId = user?.id;
   const current = useCallback(() => !!scope && focus.current === scope && !!userId && sesijaSada().user?.id === userId
     && sesijaSada().accountRevision === accountRevision && izvorSada() === source
@@ -135,13 +144,14 @@ function Home() {
   // My own tasks and my applications are reached from here, as two front doors; "Moje aktivnosti" is no longer a
   // destination (2026-09-23). Every press keeps the focus, account and foreground guards above.
   const onProfile = () => navigate(() => router.navigate('/profil'));
-  return <HomePresentation active={focused} header={<ScreenHeader title="Početna" onProfile={onProfile} profileEntry={<ActualUserAvatar onPress={onProfile} />} />} home={home} loading={loading} refreshing={refreshing}
+  return <HomePresentation active={focused} header={<ScreenHeader title="Početna" onProfile={onProfile} profileEntry={<ActualUserAvatar onPress={onProfile} />} />} home={shownHome} loading={loading || (!!home && !revealed)} refreshing={refreshing}
     error={!home && !loading && needsResource.error && applicationsResource.error && agreementsResource.error}
     workProfileRead={{ loading: workerResource.loading, refreshing: workerResource.refreshing, error: workerResource.error,
       stale: !!workerResource.refreshError, onRetry: refreshWorker }}
-    stale={stale && !!home}
+    stale={stale && !!shownHome}
     intakeResume={<IntakeResume onOpen={conversationId => navigate(() => router.navigate({ pathname: '/nova', params: { conversationId } }))} />}
     onPublish={() => navigate(() => router.push({ pathname: '/nova', params: { entryKey: noviUuidZahtevId() } }))} onEarn={() => navigate(() => router.navigate('/zadaci'))}
+    onForMe={FOR_ME_SWITCH_EXISTS ? () => navigate(() => { askForMe(sesijaSada().user?.id, sesijaSada().accountRevision); router.navigate('/zadaci'); }) : undefined}
     onProfile={onProfile} onOpen={open}
     // One completed Dogovor waiting for my rating, named by the Dogovori read: its rating opens in one tap (critique A1,
     // 2026-09-24), exactly as the Dogovor screen opens it. Several, or none known: Dogovori, where each one waits.

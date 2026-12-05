@@ -4,8 +4,7 @@ import type { JavniProfilPoverenje, JavniProfilProjekcija } from '../../contract
 import type { PublicWorkTrust } from '../../data/workTrustClientService';
 import { reviewCommentBuilt } from '../../data/reviewCommentGate';
 import { inicijali } from '../../lib/inicijali';
-import { tidyPlaceLabel } from '../location/placeText';
-import { FigureCell, FigureRow, NEW_RATING, finishedFigure, ratingFigure, reliabilityFigure, type Figure } from '../profile/ProfileFigures';
+import { FigureCell, FigureRow, NEW_RATING, ratingFigure, type Figure } from '../profile/ProfileFigures';
 import { memberSincePhrase, publicTrustFacts } from '../profile/workTrustModel';
 import { ProductSheet } from '../product/ProductSheet';
 import { T } from '../Text';
@@ -60,12 +59,12 @@ export const memberSinceFact = memberSincePhrase;
  * are). Presentation over the existing `javniProfil` read: a rating, a review count or a verified identity appear solely
  * when the server marks them available. The caller owns the read and its guards.
  *
- * "Lice i tri broja" (owner's pick of 8 Oct 2026): the face at 72 with its sticker edge, centred, the person's own line under it
- * (`naslov`) and the city; then the three figures in one row (the rating, "završenih", "dolazi kako je dogovoreno": each only when the
- * server returned it), the person's own "O meni" when they wrote one, and the confirmations as `FactRow`s with their 2.5D pictures:
- * "Identitet je potvrđen" only when it is true, and what the trust read adds when the server lets this viewer have it ("Dogovoreno N
- * zadataka", "Na USKOČI-ju od ..."). Nothing here is a control except the safety entry, which is last and red: no row opens another
- * person's private received ratings; the existing public-comment reader is a separate, server-authorized list.
+ * O-04 (owner, 05.12.2026, the picture O04_profil_javni_i_sopstveni.png): a stranger's profile shows the face at 72 with its sticker
+ * edge, centred, the person's own line under it (`naslov`), the rating with its count, the person's own "O meni" when they wrote one and
+ * the written reviews the server lets this visitor read. No city, work area, services, address, pin or task history ("završenih",
+ * "Dogovoreno N zadataka", how reliably they come): those stay on the person's own profile. "Identitet je potvrđen" (only when true) and
+ * "Na USKOČI-ju od ..." (only when the server lets this viewer have it) remain, as `FactRow`s. Nothing here is a control except the
+ * safety entry, which is last and red: no row opens another person's private received ratings.
  *
  * Reporting and blocking are rare, so they close the sheet's content, apart from the facts by the sheet's own spacing and not by a
  * line: one row that names the person's action ("Prijavite ili blokiraj osobu") and says the report is private. The row keeps the
@@ -101,10 +100,8 @@ export function PublicProfileSheet({ state, onClose, onRetry, photo, safety, tru
             <FaceEdge>{photo?.(profile.profilId, FACE) ?? <Avatar initials={initials} size={FACE} />}</FaceEdge>
           </View>
           {profile.naslov ? <T variant="heading" style={s.line}>{profile.naslov}</T> : null}
-          {profile.grad ? <View style={s.place}><FactArt kind="pin" size={16} />
-            <T variant="note" tone="muted" style={s.grow}>{tidyPlaceLabel(profile.grad)}</T></View> : null}
         </View>
-        {facts ? <TrustFigures facts={facts} trust={trust} /> : null}
+        {facts ? <TrustFigures facts={facts} /> : null}
         {about ? <View style={s.section}>
           <T accessibilityRole="header" variant="heading" style={s.ink}>O meni</T>
           <T selectable variant="body" style={s.ink}>{about}</T>
@@ -126,20 +123,13 @@ export function PublicProfileSheet({ state, onClose, onRetry, photo, safety, tru
 }
 
 /**
- * The three figures of a person, in one row with no line and no box, each only when the server returned it: the rating ("4,8" with the
- * count it stands on, or "Nova ocena" while there is none), "završenih" (zero too, as zero: the server counted it) and how reliably they
- * come as agreed (a percentage from five Dogovori, or "Još nema procenta"; for a viewer who may not read it, nothing).
+ * The rating of a person (O-04, owner 05.12.2026): the average with the count it stands on, or "Nova ocena" while there is none, and
+ * only when the server returned it. What the person did on USKOČI ("završenih", how reliably they come, "Dogovoreno N zadataka") is
+ * their task history, which a stranger's profile does not show.
  */
-function TrustFigures({ facts, trust }: { facts: JavniProfilPoverenje; trust?: PublicProfileTrust }) {
-  const reliability = publicTrustFacts(trust)?.reliability;
-  const cells: [string, Figure | null][] = [
-    ['rating', publicRatingFigure(facts)],
-    ['finished', finishedFigure(facts.zavrseniBroj)],
-    ['reliability', reliability ? reliabilityFigure(reliability.kind === 'percent' ? reliability.percent : null) : null],
-  ];
-  return <FigureRow testID="public-profile-figures">
-    {cells.map(([key, figure]) => figure ? <FigureCell key={key} figure={figure} testID={`public-profile-figure-${key}`} /> : null)}
-  </FigureRow>;
+function TrustFigures({ facts }: { facts: JavniProfilPoverenje }) {
+  const rating = publicRatingFigure(facts);
+  return rating ? <FigureRow testID="public-profile-figures"><FigureCell figure={rating} testID="public-profile-figure-rating" /></FigureRow> : null;
 }
 
 /**
@@ -150,22 +140,19 @@ function TrustFigures({ facts, trust }: { facts: JavniProfilPoverenje; trust?: P
 function Confirmations({ facts, trust }: { facts: JavniProfilPoverenje; trust?: PublicProfileTrust }) {
   const verified = facts.verifikacijaIdentitetaDostupna && facts.identitetVerifikovan;
   const more = publicTrustFacts(trust);
-  if (!verified && !more?.agreed && !more?.since) return null;
+  if (!verified && !more?.since) return null;
   return <View testID="public-profile-facts" style={s.facts}>
     {verified ? <FactRow size="detail" art="shield" testID="public-profile-fact-verified" value="Identitet je potvrđen" /> : null}
-    {more?.agreed ? <FactRow size="detail" art="agreements" testID="public-profile-fact-agreed" value={more.agreed} /> : null}
     {more?.since ? <FactRow size="detail" art="calendar" testID="public-profile-fact-since" value={more.since} /> : null}
   </View>;
 }
 
 const s = StyleSheet.create({
   ink: { color: sys.color.ink },
-  grow: { flexShrink: 1, minWidth: 0 },
   content: { gap: layout.section, paddingTop: sys.space.sm, paddingBottom: sys.space.sm },
-  // The face, the person's own line and the city stand in one centred column: a long line wraps and stays centred.
+  // The face and the person's own line stand in one centred column: a long line wraps and stays centred.
   identity: { alignItems: 'center', gap: sys.space.sm },
   line: { color: sys.color.ink, textAlign: 'center' },
-  place: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: sys.space.xs, maxWidth: '100%' },
   facts: { gap: layout.group },
   section: { gap: sys.space.md },
 });

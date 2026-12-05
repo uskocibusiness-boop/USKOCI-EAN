@@ -44,6 +44,13 @@ test('voice transcript moves from listening notice to one pending conversation b
       'while finalizing, the conversation thread is the sole transcript owner');
     assert.ok(JSON.stringify(tree.toJSON()).includes('Šaljemo poruku…'),
       'the microphone still reports progress');
+    // FA-076: a capture that ends in review is not being sent; the line says it is being prepared for review.
+    await RTR.act(async () => tree.update(React.createElement(VoiceNotice, {
+      ...voice, state: { ...state, phase: 'FINALIZING', session: { mode: 'accessible' } },
+    })));
+    const json = JSON.stringify(tree.toJSON());
+    assert.ok(json.includes('Pripremamo tekst za pregled…'), 'review mode says what is happening');
+    assert.ok(!json.includes('Šaljemo poruku…'), 'and never claims a send before the explicit one');
   } finally {
     await unmount(tree);
   }
@@ -89,4 +96,9 @@ test('WI-40 microphone label follows a tap-started capture at once (display stat
     await RTR.act(async () => tree.update(React.createElement(VoiceComposer, props(idle))));
     assert.equal(mic().props.accessibilityLabel, 'Dodirnite ili držite da govorite');
   } finally { await unmount(tree); }
+});
+
+test('FA-076: the conversation shows no pending sent bubble for speech that ends in review', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src/ui/aiFirst/AiConversationShell.tsx'), 'utf8');
+  assert.match(src, /const finalizingSpeech = p\.voice\?\.state\.phase === 'FINALIZING' && p\.voice\.state\.session\?\.mode !== 'accessible'/);
 });

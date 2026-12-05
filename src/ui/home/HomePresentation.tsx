@@ -40,6 +40,8 @@ export type HomePresentationProps = {
   /** Account-owned AI conversations, read separately from tasks and decisions. */
   intakeResume?: ReactNode;
   onPublish: () => void; onEarn: () => void; onProfile: () => void; onOpen: (target: HomeTarget) => void;
+  /** WI-51: Zadaci with "Za mene" already on; without it the section opens all Zadaci. */
+  onForMe?: () => void;
   /**
    * What waits for my rating. With the one Dogovor's id (the Dogovori read already gave it) the route opens that
    * rating; with null — several, or none known — it opens Dogovori, where each one waits (critique A1, 2026-09-24).
@@ -143,7 +145,7 @@ export function HomePresentation(p: HomePresentationProps) {
     </Section> : null}
 
     {home?.opportunityItems && home.opportunityItems.length > 0 ? <Section title="Za mene"
-      action={{ label: 'Svi zadaci', onPress: p.onEarn }}>
+      action={p.onForMe ? { label: 'Sve za mene', onPress: p.onForMe } : { label: 'Svi zadaci', onPress: p.onEarn }}>
       <ScrollView horizontal nestedScrollEnabled showsHorizontalScrollIndicator={false}
         contentContainerStyle={s.carousel} style={s.carouselScroll}>
         {home.opportunityItems.map(item => <View key={item.id} style={[s.carouselCard, widthFor(home.opportunityItems?.length ?? 0)]}>

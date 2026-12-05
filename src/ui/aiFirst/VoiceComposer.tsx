@@ -36,6 +36,8 @@ const PHASE_WORDS: Partial<Record<VoicePhase, string>> = {
 /** A touch shorter than this starts listening that continues until the next touch. */
 const TAP_MS = 400;
 /** Shown when the microphone was only tapped: it listens while it is held. */
+/** What the line says while speech that ends in review is being finished (FA-076): nothing is sent until the person sends it. */
+export const FINALIZING_FOR_REVIEW = 'Pripremamo tekst za pregled…';
 export const HOLD_HINT = 'Držite mikrofon dok govorite, pa pustite da pošaljete.';
 
 export function useVoiceScreenReader(): boolean {
@@ -210,7 +212,8 @@ export function VoiceNotice(p: VoiceInput & { tapToTalk?: boolean; hint?: string
   if (active || state.phase === 'FINALIZING') {
     const words = [state.finalText, state.interimText].filter(Boolean).join(' ');
     const line = listening ? 'Slušamo…'
-      : state.phase === 'FINALIZING' ? 'Šaljemo poruku…' : PHASE_WORDS[state.phase] ?? '';
+      // FA-076: a capture that ends in review is not sent; it is being prepared for the person to read and send.
+      : state.phase === 'FINALIZING' ? state.session?.mode === 'accessible' ? FINALIZING_FOR_REVIEW : 'Šaljemo poruku…' : PHASE_WORDS[state.phase] ?? '';
     return <View testID="voice-notice" style={s.notice}>
       {/* While finishing, the conversation thread already owns the pending user bubble. */}
       {listening && words ? <View style={s.heardBubble}>

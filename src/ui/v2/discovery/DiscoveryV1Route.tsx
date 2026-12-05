@@ -7,6 +7,7 @@ import type { DiscoveryV1RouteCoordinator } from '../../../data/discoveryV1Route
 import { createDiscoveryV1WarmReturn, DISCOVERY_V1_WARM_RETURN_MS, type DiscoveryV1WarmReturn } from '../../../data/discoveryV1WarmReturn';
 import type { TaskRelation } from '../../../data/taskRelation';
 import { sesijaSada, useSesija } from '../../../store/sesija';
+import { takeForMe } from '../../../store/forMeIntent';
 import { izvorSada, useIzvor } from '../../../store/uloga';
 import { QuietReadState } from '../QuietReadState';
 import { FOR_ME_SWITCH_EXISTS } from '../../workerProfile/workerProfileFacts';
@@ -59,6 +60,10 @@ export function DiscoveryV1Route() {
   // EX-03 (owner approval 2026-09-30): what this route keeps of a screen that left, for the next screen of the same account (see discoveryV1WarmReturn). It goes with the route.
   const [warmReturn] = useState<DiscoveryV1WarmReturn<DiscoveryV1RouteCoordinator>>(() => createDiscoveryV1WarmReturn<DiscoveryV1RouteCoordinator>());
   useEffect(() => { warmReturn.reopen(); return () => warmReturn.dispose(); }, [warmReturn]);
+  // WI-51: "Za mene" asked from Početna, taken once when this tab gains focus (see forMeIntent). The view the next screen opens
+  // with already has it on; a screen that is already open is handed the token and turns the switch on itself.
+  const [forMeRequest, setForMeRequest] = useState<string | null>(null);
+  const forMeHandled = useCallback((token: string) => setForMeRequest(current => current === token ? null : current), []);
   const persistView = useCallback((next: MarketplaceView) => {
     traceRef.current?.('route-view', next.listOffset ?? 0, next.sheet === 'full' ? 2 : next.sheet === 'half' ? 1 : next.sheet === 'peek' ? 0 : -1);
     setView(next);
@@ -74,6 +79,8 @@ export function DiscoveryV1Route() {
       focus.current = owner;
       navigating.current = false;
       traceRef.current?.('route-focus');
+      const asked = FOR_ME_SWITCH_EXISTS ? takeForMe(sesijaSada().user?.id, sesijaSada().accountRevision) : null;
+      if (asked) { setView(current => ({ ...current, forMe: true })); setForMeRequest(asked); }
       setScope(owner);
     };
     const leave = () => {
@@ -136,5 +143,5 @@ export function DiscoveryV1Route() {
     onBack={() => navigate(() => router.canGoBack() ? router.back() : router.navigate('/'))}
     onProfile={() => navigate(() => router.navigate('/profil'))}
     onNotifications={() => navigate(() => router.navigate('/obavestenja'))}
-    onNew={() => navigate(() => router.navigate('/nova'))} forMeAvailable={FOR_ME_SWITCH_EXISTS} onWorkProfile={() => navigate(() => router.navigate('/profil/radnik'))} />;
+    onNew={() => navigate(() => router.navigate('/nova'))} forMeAvailable={FOR_ME_SWITCH_EXISTS} forMeRequest={forMeRequest} onForMeRequestHandled={forMeHandled} onWorkProfile={() => navigate(() => router.navigate('/profil/radnik'))} />;
 }

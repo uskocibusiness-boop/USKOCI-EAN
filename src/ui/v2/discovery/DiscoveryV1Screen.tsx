@@ -48,6 +48,12 @@ export type DiscoveryV1ScreenProps = {
   forMeAvailable?: boolean;
   /** The way into the work profile, offered beside the refusal when "Za mene" is asked of a person without an active one. */
   onWorkProfile?: () => void;
+  /**
+   * WI-51: "Za mene" asked from Početna, as a one-shot token. Once the screen has a view it turns the switch on (if it is not on already)
+   * and hands the token back; the server may still refuse it, which the refusal path below says.
+   */
+  forMeRequest?: string | null;
+  onForMeRequestHandled?: (token: string) => void;
   trace?: DiscoveryTrace;
   /** What the route keeps of a screen that left (EX-03 warm return). Without it the screen retires its coordinator on the way out, as before. */
   warmReturn?: DiscoveryV1WarmReturn<Coordinator>;
@@ -248,6 +254,14 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
     if (view?.forMe) handleView({ ...view, forMe: false });
   }, [coordinator, handleView]);
   useInsertionEffect(() => { refusal.set(refuseForMe); });
+  const shownView = state?.view ?? null;
+  const forMeRequest = props.forMeAvailable ? props.forMeRequest ?? null : null;
+  const forMeHandledRef = useRef(props.onForMeRequestHandled); useSyncRef(forMeHandledRef, props.onForMeRequestHandled);
+  useEffect(() => {
+    if (!forMeRequest || !shownView || !live()) return;
+    if (!shownView.forMe) handleView({ ...shownView, forMe: true });
+    forMeHandledRef.current?.(forMeRequest);
+  }, [forMeRequest, shownView, handleView, live]);
   const handleRefresh = useCallback(() => {
     const view = coordinator.snapshot().view;
     if (view) void execute(() => coordinator.open(view), true, true);

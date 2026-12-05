@@ -1,4 +1,4 @@
-# Provera na telefonu — APK od 05.12.2026 (Samsung S23 i HONOR)
+# Provera na telefonu — sledeći APK (Samsung S23 i HONOR)
 
 Ovo je spisak za ručnu proveru, ne izveštaj. Dok vlasnik ne prođe korake na oba telefona, nijedna stavka se ne vodi kao proverena na uređaju.
 
@@ -24,9 +24,12 @@ Za svaki korak upišite **OK** ili **NE** i kratko šta se desilo (snimak ekrana
 | 14 | Podesite tihe sate (početak različit od kraja) i pošaljite poruku u tom periodu. | Obaveštenje ne zvoni u tihim satima; ekran ne dozvoljava isti početak i kraj (WI-34). | | |
 | 15 | Odjavite se, prijavite se drugim nalogom, pa ponovo prvim. | Svaki put vidite samo podatke naloga kojim ste prijavljeni; ništa od prethodnog ne ostaje (WI-10/11). | | |
 | 16 | „JA MOGU“ (profil rada) → izmenite uslugu. | Izmena ide kroz razgovor i potvrdu, bez tehničkih naziva (WI-20). | | |
-| 17 | Otvorite tuđi javni profil. | Samo zapišite šta se sada vidi; to je polazna slika za odluku O-04 (novi izgled još nije urađen). | | |
+| 17 | Otvorite tuđi javni profil. | Vide se fotografija, ime, opis, ocena sa brojem ocena i komentari; **nema** grada, broja završenih ni istorije zadataka (O-04, WI-55). | | |
 | 18 | Isključite internet na Početnoj, Zadacima i Porukama. | Jasna poruka da nema veze, unos se ne gubi. | | |
 | 19 | Brzo listajte duge liste (Zadaci, Poruke, mapa). | Nema seckanja ni zamrzavanja (WI-40). | | |
 | 20 | Profil → izvoz podataka; zatim pogledajte zatvaranje naloga (ne zatvarajte ga). | Izvoz se priprema i preuzima; ekran zatvaranja jasno objašnjava posledice (WI-12). | | |
+| 21 | Otvorite aplikaciju na Početnoj (i posle povratka na nju). | Odeljci se pojave zajedno, kartice ne skaču dok se učitava (WI-52). | | |
+| 22 | Pogledajte donju traku i dodirujte tabove. | „Zadaci“ ima ikonicu liste sa kvačicama; izabrani tab samo pozeleni, bez uvećanja i podebljavanja (WI-53). | | |
+| 23 | Na Početnoj u odeljku „Za mene“ dodirnite „Sve za mene“ (i jednom kada je tab Zadaci već otvoren). | Otvore se Zadaci sa uključenim „Za mene“; čip piše „Za mene“ (WI-51). | | |
 
 **Na kraju:** pošaljite tabelu (ili samo redove sa NE i snimke ekrana). Na osnovu toga u planu označavam šta je provereno na uređaju i popravljam ono što nije u redu.

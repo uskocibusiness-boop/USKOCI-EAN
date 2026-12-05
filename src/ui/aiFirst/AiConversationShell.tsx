@@ -272,7 +272,8 @@ export function AiConversationShell(p: AiConversationShellProps) {
   const cardAtEnd = p.cardPlacement ? p.cardPlacement === 'end' || p.cardPlacement === 'beforeLatestReply' : true;
   const cardBeforeReply = p.cardPlacement === 'beforeLatestReply' && !!replyKey;
   const pinned = p.card(compact);
-  const finalizingSpeech = p.voice?.state.phase === 'FINALIZING'
+  // FA-076: speech that ends in review goes to the field, not to the thread: no sent bubble before the person's own explicit send.
+  const finalizingSpeech = p.voice?.state.phase === 'FINALIZING' && p.voice.state.session?.mode !== 'accessible'
     ? [p.voice.state.finalText, p.voice.state.interimText].filter(Boolean).join(' ').trim()
     : '';
   const shownSentMessage = p.sentMessage || (finalizingSpeech ? finalizingSpeech : null);

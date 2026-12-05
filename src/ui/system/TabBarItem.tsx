@@ -17,12 +17,11 @@ export const TAB_LABEL_GAP = 3;
 export const TAB_ITEM_PADDING = 3;
 export const TAB_ITEM_TOP = 7;
 export const TAB_ITEM_BOTTOM = 5;
-export const TAB_POP = 1.04;
 export const TAB_BAR_PADDING = 4;
 export const TAB_CAPSULE = sys.radius.hero - TAB_BAR_PADDING;
 type TabKind = 'home' | 'map' | 'agreements' | 'chat';
 const TAB_SYMBOL: Record<TabKind, GlyphName> = {
-  home: 'home', map: 'map', agreements: 'agreements', chat: 'messages',
+  home: 'home', map: 'tasks', agreements: 'agreements', chat: 'messages',
 };
 
 /** A quiet white bar; the navigator owns its external margin and safe-area clearance. */
@@ -73,29 +72,13 @@ export function TabCapsule({ selected, radius }: { selected: boolean; radius: nu
 }
 
 /**
- * Familiar control symbols stay readable in both states. Fill, well, label and accessible state identify selection.
- * A small selection response runs only on a rising selection, never on initial display or deselection.
+ * The tab's symbol. Choosing a tab only turns its symbol and name green (owner, O-03, 05.12.2026): no pop, no heavier line, so
+ * the visible size stays the same in both states and nothing on the bar moves.
  */
 export function TabGlyph({ kind, selected }: { kind: TabKind; selected: boolean }) {
-  const reduced = useReducedMotion();
-  const [pop] = useState(() => new Animated.Value(1));
-  const was = useRef(selected);
-  useEffect(() => {
-    const rose = selected && !was.current;
-    was.current = selected;
-    // Anything that is not a rise puts the scale back at rest (and stops a pop that a quick second tap interrupted).
-    if (!rose || reduced) { pop.setValue(1); return; }
-    const run = Animated.sequence([
-      Animated.timing(pop, { toValue: TAB_POP, duration: sys.motion.press, easing: EASE_OUT, useNativeDriver: true }),
-      Animated.timing(pop, { toValue: 1, duration: sys.motion.toggle, easing: EASE_OUT, useNativeDriver: true }),
-    ]);
-    run.start();
-    return () => run.stop();
-  }, [selected, reduced, pop]);
-  return <Animated.View testID="tab-glyph" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-    style={[s.glyph, { transform: [{ scale: pop }] }]}>
-    <Glyph name={TAB_SYMBOL[kind]} size={TAB_ICON} tone={selected ? 'green' : 'muted'} strong={selected} />
-  </Animated.View>;
+  return <View testID="tab-glyph" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={s.glyph}>
+    <Glyph name={TAB_SYMBOL[kind]} size={TAB_ICON} tone={selected ? 'green' : 'muted'} />
+  </View>;
 }
 
 /**
@@ -114,7 +97,7 @@ const PREVIEW: readonly { kind: TabKind; title: string }[] = [
 
 /**
  * The bar drawn by hand from the same parts, for the design board on the phone (`uskociapp://dizajn-tabla`, internal build): four
- * tabs that can be tapped, so the owner can feel the capsule, the pill and the pop and compare them with the
+ * tabs that can be tapped, so the owner can feel the capsule and the colour change and compare them with the
  * build already on his phone. It holds no navigation and no data. The real bar's layout is the navigator's; this one mirrors it
  * (the control glyphs, tab padding and corner), and the height is the same `tabBarHeight`.
  */
