@@ -7929,4 +7929,4 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 
 ### 2026-12-05 — O-24/O-25: broj mesta bez izmene, cena po osobi na pinu (IZVOR)
 - **F-012 (O-24):** vlasnik potvrdio postojeće ponašanje; kod nije menjan. **FA-056 (O-25):** pin cene po osobi kaže „5.000 RSD/os.“; ceo posao i satnica nepromenjeni. Test `discovery-pin-price` (4/4; novi slučaj pada na starom kodu).
-- **F-265:** otvoreno — predlog vlasniku: istorija Dogovora bez filter čipova, svaka kartica sa jednom sivom rečju ishoda. DEV nije menjan. Android: NIJE provereno.
+- **F-265 (O-26, vlasnik „B da“):** istorija Dogovora je jedna lista (čipova ishoda u ekranu već nema); zatvorena kartica kaže „Završen“, „Otkazan“ ili „Završen · 1 otkazan“. Test `f265-agreement-outcome` (pada na starom kodu). DEV nije menjan. Android: NIJE provereno.

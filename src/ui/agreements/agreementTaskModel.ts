@@ -51,6 +51,21 @@ export function agreementTaskSummary(group: AgreementTaskGroup): AgreementTaskSu
   };
 }
 
+/**
+ * F-265 (owner, 05.12.2026: one history list, no filters): the one quiet word a closed task card says about how it ended. "Završen",
+ * "Otkazan", or, in the rare task where some collaborations were cancelled and others finished, "Završen · 1 otkazan". Null while any
+ * collaboration of the task is still open: an active card says nothing of its closed siblings.
+ */
+export function agreementOutcomeText(group: AgreementTaskGroup): string | null {
+  if (!group.items.length || group.items.some(item => item.stanje !== 'COMPLETED' && item.stanje !== 'CANCELLED')) return null;
+  const completed = group.items.filter(item => item.stanje === 'COMPLETED').length, cancelled = group.items.length - completed;
+  if (!cancelled) return 'Završen';
+  if (!completed) return 'Otkazan';
+  const word = cancelled % 10 === 1 && cancelled % 100 !== 11 ? 'otkazan'
+    : [2, 3, 4].includes(cancelled % 10) && ![12, 13, 14].includes(cancelled % 100) ? 'otkazana' : 'otkazanih';
+  return `Završen · ${cancelled} ${word}`;
+}
+
 /** "2 od 3 osobe", or "2 osobe" when the requested number is not known. */
 export function fillText(summary: Pick<AgreementTaskSummary, 'filled' | 'total'>): string {
   const word = (n: number) => n % 10 === 1 && n % 100 !== 11 ? 'osoba' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'osobe' : 'osoba';
