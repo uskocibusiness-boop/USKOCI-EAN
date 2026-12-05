@@ -50,6 +50,7 @@ import { TaskCard } from './TaskCard';
 import type { TaskCardRelation } from './TaskFace';
 import type { TaskRelationIndex } from '../../data/taskRelation';
 import { TaskPublisherPortrait } from './TaskPublisherPortrait';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 /** Internal diagnosis. Route owns the exact package gate, numeric validation and per-visit limit. */
 export type DiscoveryTrace = (event: 'route-trace' | 'route-focus' | 'route-blur' | 'route-open' | 'route-view' | 'focus' | 'blur'
@@ -230,10 +231,10 @@ const useDiscoveryScrollEvents: ScrollEventsHandlersHookType = (ref, contentOffs
     if (!alive.value) return;
     const ready = animatedSheetState.value === SHEET_STATE.EXTENDED || animatedSheetState.value === SHEET_STATE.FILL_PARENT;
     const y = event.contentOffset.y;
-    if (ready && animatedScrollableStatus.value === SCROLLABLE_STATUS.UNLOCKED && Number.isFinite(y)) chromeOffset.value = Math.max(0, y);
+    if (ready && animatedScrollableStatus.value === SCROLLABLE_STATUS.UNLOCKED && Number.isFinite(y)) chromeOffset.set(Math.max(0, y));
     // A LOCKED handler may itself scroll to another position: its incoming y is not evidence of that result.
-    witness.value = { extent, offset: ready && animatedScrollableStatus.value === SCROLLABLE_STATUS.UNLOCKED && Number.isFinite(y)
-      ? Math.max(0, y) : -1, dragging: dragging ?? witness.value.dragging, momentum: momentum ?? witness.value.momentum };
+    witness.set({ extent, offset: ready && animatedScrollableStatus.value === SCROLLABLE_STATUS.UNLOCKED && Number.isFinite(y)
+      ? Math.max(0, y) : -1, dragging: dragging ?? witness.value.dragging, momentum: momentum ?? witness.value.momentum });
   }, [extent, witness, chromeOffset, alive, animatedSheetState, animatedScrollableStatus]);
   // Gorhom can reset (or lock) native content itself while the sheet is below FULL. Its incoming event is not
   // the resulting position. Mirror only that explicit lock target for the chrome; it never acknowledges a restore.
@@ -241,7 +242,7 @@ const useDiscoveryScrollEvents: ScrollEventsHandlersHookType = (ref, contentOffs
     'worklet';
     if (alive.value && animatedScrollableStatus.value === SCROLLABLE_STATUS.LOCKED) {
       const y = context.shouldLockInitialPosition ? context.initialContentOffsetY ?? 0 : 0;
-      if (Number.isFinite(y)) chromeOffset.value = Math.max(0, y);
+      if (Number.isFinite(y)) chromeOffset.set(Math.max(0, y));
     }
   }, [alive, animatedScrollableStatus, chromeOffset]);
   // Preserve every Gorhom handler and its context. This witness reads actual native deliveries, including hidden
@@ -254,6 +255,8 @@ const useDiscoveryScrollEvents: ScrollEventsHandlersHookType = (ref, contentOffs
     handleOnMomentumEnd: (event, context) => { 'worklet'; defaults.handleOnMomentumEnd?.(event, context); observe(event, false, false); lockedChrome(context); },
   }), [defaults, observe, lockedChrome]);
 };
+/** Gorhom's list calls this hook itself; the component only hands it over (a hook passed by its `use` name reads as a call site). */
+const discoveryScrollEventsHook: ScrollEventsHandlersHookType = useDiscoveryScrollEvents;
 
 function DiscoveryScrollReadiness({ owner, extent, command, requestedIndex, pendingRequest, onReady, chromeOffset, children }: {
   owner: number; extent: number; command: number; requestedIndex: number; pendingRequest: boolean;
@@ -263,7 +266,7 @@ function DiscoveryScrollReadiness({ owner, extent, command, requestedIndex, pend
   // This provider is inside the keyed sheet: a native replacement can never inherit the previous list's witness.
   const witness = useSharedValue<NativeScrollWitness>({ extent: -1, offset: -1, dragging: false, momentum: false });
   const alive = useSharedValue(true);
-  useEffect(() => { alive.value = true; return () => { alive.value = false; }; }, [alive]);
+  useEffect(() => { alive.set(true); return () => { alive.set(false); }; }, [alive]);
   const context = useMemo(() => ({ extent, witness, chromeOffset, alive }), [extent, witness, chromeOffset, alive]);
   const { animatedSheetState, animatedIndex, animatedPosition, animatedDetentsState, animatedAnimationState,
     animatedContentGestureState, animatedHandleGestureState, isInTemporaryPosition, animatedScrollableStatus } = useBottomSheetInternal();
@@ -285,7 +288,7 @@ function DiscoveryScrollReadiness({ owner, extent, command, requestedIndex, pend
       offset: canRestore && settled && observed.extent === extent ? observed.offset : -1 };
   }, (next, previous) => {
     if ((!next.ready || !next.unlocked || witness.value.extent !== extent) && witness.value.offset >= 0) {
-      witness.value = { ...witness.value, offset: -1 };
+      witness.set({ ...witness.value, offset: -1 });
     }
     // Sample on focus/geometry/native settlement, not every scroll frame or React index request. Otherwise an
     // old physical stop could undo a new button command before its native animation begins.
@@ -375,7 +378,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     setRestoredMapPlace({ scopeKey: props.scopeKey, place: settled });
     if (p6PlaceStorage) void writeSettledMapPlace(placeAccount, settled).catch(() => undefined);
   };
-  const traceRef = useRef(props.trace); traceRef.current = props.trace;
+  const traceRef = useRef(props.trace); useSyncRef(traceRef, props.trace);
   const trace = useCallback<DiscoveryTrace>((...args) => traceRef.current?.(...args), []);
   const traceState = useRef({ scrolled: false, index: -1 });
   const nearby = useNearbyMap(props.scopeKey, focused);
@@ -390,8 +393,8 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   const pending = !!props.relationsPending;
   // Every change goes through the route's latest guarded `onView`, and two changes in one turn (a chip that also closes a
   // pin's card) build on each other, not on the same render's view.
-  const latestView = useRef(view); latestView.current = view;
-  const onViewRef = useRef(props.onView); onViewRef.current = props.onView;
+  const latestView = useRef(view); useSyncRef(latestView, view);
+  const onViewRef = useRef(props.onView); useSyncRef(onViewRef, props.onView);
   const change = useCallback((patch: Partial<MarketplaceView>) => {
     const next = remoteDiscoveryScope({ ...latestView.current, ...patch });
     latestView.current = next;
@@ -408,7 +411,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   // The route hands down a fresh `onOpen` closure on every render (its guards read the latest read); rows get one
   // stable function that calls whatever is current at press time. A scroll that is not written yet is written first:
   // once the task is open, this screen is not in front and the route takes no more changes of its view.
-  const openRef = useRef(props.onOpen); openRef.current = props.onOpen;
+  const openRef = useRef(props.onOpen); useSyncRef(openRef, props.onOpen);
   const openItem = useCallback((item: MarketplaceItem) => {
     trace('preopen', latestView.current.listOffset ?? 0, offset.current, traceState.current.scrolled, traceState.current.index, !!offsetTimer.current);
     if (offsetTimer.current) { clearTimeout(offsetTimer.current); writeOffset(); }
@@ -578,7 +581,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     trace('want', index, sheetCommand.current.index);
     const next = { index, sequence: sheetCommand.current.sequence + 1, pending: true };
     sheetCommand.current = next; applySheet(next);
-    sheetAnimatedIndex.value = index;
+    sheetAnimatedIndex.set(index);
   }, [trace, sheetAnimatedIndex]);
   const appliedPublication = useRef<string | null>(null);
   useEffect(() => {
@@ -591,8 +594,8 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     const command = sheetCommand.current;
     // Native observations may reconcile a drag, but cannot cancel an explicit target before its spring starts.
     if (command.pending && command.index !== index) return false;
-    cameraListDetent.value = index;
-    sheetAnimatedIndex.value = index;
+    cameraListDetent.set(index);
+    sheetAnimatedIndex.set(index);
     if (command.index !== index) {
       const next = { index, sequence: command.sequence + 1, pending: false };
       sheetCommand.current = next; applySheet(next);
@@ -812,7 +815,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   // Only crossing the actual full-height boundary reaches JS. New scope/focus owners reject already queued work.
   const coverageSequence = useRef(0);
   const coverageOwner = useMemo(() => ({ sequence: ++coverageSequence.current, active: true }), [props.scopeKey, focused]);
-  const currentCoverageOwner = useRef(coverageOwner); currentCoverageOwner.current = coverageOwner;
+  const currentCoverageOwner = useRef(coverageOwner); useSyncRef(currentCoverageOwner, coverageOwner);
   useEffect(() => { coverageOwner.active = true; return () => { coverageOwner.active = false; }; }, [coverageOwner]);
   const currentSheet = useCallback(() => focused && coverageOwner.active && currentCoverageOwner.current === coverageOwner,
     [focused, coverageOwner]);
@@ -873,9 +876,9 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     sheetMount.current.layout = layoutMountSignature;
   }
   const nativeMountKey = sheetMount.current.key;
-  useEffect(() => { chromeOffset.value = 0; }, [nativeMountKey, props.scopeKey, chromeOffset]);
+  useEffect(() => { chromeOffset.set(0); }, [nativeMountKey, props.scopeKey, chromeOffset]);
   const chipsOwner = useMemo(() => ({ visit: coverageOwner, mount: nativeMountKey }), [coverageOwner, nativeMountKey]);
-  const currentChipsOwner = useRef(chipsOwner); currentChipsOwner.current = chipsOwner;
+  const currentChipsOwner = useRef(chipsOwner); useSyncRef(currentChipsOwner, chipsOwner);
   const [chipsState, setChipsState] = useState<{ owner: typeof chipsOwner; hidden: boolean } | null>(null);
   const receiveChipsHidden = useCallback((hidden: boolean) => {
     if (currentSheet() && currentChipsOwner.current === chipsOwner)
@@ -1179,7 +1182,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     listRef.current.scrollToOffset({ offset: target, animated: false });
     if (props.p6Seam) armStallRef.current();
   }, [currentSheet, currentList, hasRows, loading, error, listWindow, hasMeasuredEnd, writeOffset, trace, sheetIndex]);
-  const retryRestore = useRef(tryRestore); retryRestore.current = tryRestore;
+  const retryRestore = useRef(tryRestore); useSyncRef(retryRestore, tryRestore);
   const armStall = useCallback(() => {
     clearStall();
     stallTimer.current = setTimeout(() => {
@@ -1328,19 +1331,19 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   const appear = useAppear();
   const cameFromSkeleton = useRef(props.arriveAfterLoading ?? props.loading).current;
   appear.settle(listed.map(keyOf), searchKey, { afterLoading: cameFromSkeleton });
-  const appearRef = useRef(appear); appearRef.current = appear;
-  const sectionsRef = useRef(sections); sectionsRef.current = sections;
+  const appearRef = useRef(appear); useSyncRef(appearRef, appear);
+  const sectionsRef = useRef(sections); useSyncRef(sectionsRef, sections);
   // The render window is wider than the visible list. Start authorized photo reads only for settled visible rows,
   // and unmount them when the sheet is hidden or this route loses focus; AuthorizedPhoto aborts on unmount.
   // Gorhom sizes its content to the highest detent even at half height, so native viewability is trusted only at full.
   const [portraitIds, setPortraitIds] = useState<ReadonlySet<string>>(() => new Set());
   const portraitViewability = useRef({ itemVisiblePercentThreshold: 30, minimumViewTime: 180 }).current;
-  const visibleRangeRef = useRef(props.p6Seam?.onVisibleRange); visibleRangeRef.current = props.p6Seam?.onVisibleRange;
+  const visibleRangeRef = useRef(props.p6Seam?.onVisibleRange); useSyncRef(visibleRangeRef, props.p6Seam?.onVisibleRange);
   const sourceIndexes = useMemo(() => new Map(mapped.map((item, index) => [item.id, index])), [mapped]);
-  const sourceIndexesRef = useRef(sourceIndexes); sourceIndexesRef.current = sourceIndexes;
+  const sourceIndexesRef = useRef(sourceIndexes); useSyncRef(sourceIndexesRef, sourceIndexes);
   // One function for the life of the list: React Native refuses a FlatList whose `onViewableItemsChanged` changes on the fly ("Changing
   // onViewableItemsChanged on the fly is not supported", in development builds and on the web), so the current guard is read through a ref.
-  const currentListRef = useRef(currentList); currentListRef.current = currentList;
+  const currentListRef = useRef(currentList); useSyncRef(currentListRef, currentList);
   const onVisibleRows = useCallback(({ viewableItems }: { viewableItems: ViewToken<MarketplaceItem>[] }) => {
     if (!currentListRef.current()) return;
     const shown = viewableItems.filter(token => token.isViewable);
@@ -1455,7 +1458,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   const offMapEntryWords = pinlessCountKnown ? offMapWords(exactPinless) : OFF_MAP_CHIP;
   const openOffMap = () => { userIntent?.(); retireCameraIntent(); retireListFocus(); clearSelection(); setOffMap(true); setSheetIndex(SNAP.half); };
   // iOS has no live region: a screen reader hears the new count once the list's area has stayed still for a second.
-  const spokenRef = useRef(spoken); spokenRef.current = spoken;
+  const spokenRef = useRef(spoken); useSyncRef(spokenRef, spoken);
   const whereKey = JSON.stringify([area ?? null, pinPlace ?? null]), lastWhere = useRef(whereKey);
   useEffect(() => {
     if (lastWhere.current === whereKey) return;
@@ -1584,7 +1587,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
             An onRefresh prop makes Gorhom reserve that FULL gesture for refresh. Refresh has its own action beside the list count. */}
         <CellLayoutContext.Provider value={cellLayoutContext}>
         <BottomSheetFlatList<MarketplaceItem> ref={listRef} data={listed} keyExtractor={keyOf} renderItem={renderItem} CellRendererComponent={DiscoveryCell}
-          scrollEventsHandlersHook={useDiscoveryScrollEvents}
+          scrollEventsHandlersHook={discoveryScrollEventsHook}
           style={[listWindow > 0 ? { height: listWindow, flexGrow: 0, flexShrink: 0 } : undefined, listMotion]}
           viewabilityConfig={portraitViewability} onViewableItemsChanged={onVisibleRows}
           ListHeaderComponent={<View testID="discovery-scrolling-header" style={s.scrollingHeader}>

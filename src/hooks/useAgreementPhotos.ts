@@ -7,6 +7,7 @@ import type { AgreementMessageCommand } from '../contracts/agreementMessages';
 import { pickPreparedPhoto, photoSelectionMessage, type PhotoSource, type PreparedPhoto } from '../features/media/nativePhotoPicker';
 import { noviUuidZahtevId } from '../lib/idempotencija';
 import { sesijaSada, useSesija } from '../store/sesija';
+import { useSyncRef } from './useSyncRef';
 
 
 type Item = { ref: AgreementUploadRef; receipt: AgreementPhotoUpload | null };
@@ -14,12 +15,12 @@ type State = { loaded: boolean; busy: boolean; items: readonly Item[]; saved: re
 export function useAgreementPhotos(accountId: string, agreementId: string, agreementVersion: number | null, writable: boolean,
   outbox: { getSnapshot(): Pick<OutboxSnapshot, 'capturing' | 'entries'> }) {
   const { accountRevision } = useSesija();
-  const live = useRef({ agreementVersion, writable, outbox }); live.current = { agreementVersion, writable, outbox };
+  const live = useRef({ agreementVersion, writable, outbox }); useSyncRef(live, { agreementVersion, writable, outbox });
   const identity = useMemo(() => ({ accountId, accountRevision, agreementId }), [accountId, accountRevision, agreementId]);
   const focus = useRef<object | null>(null), operation = useRef<object | null>(null), navigate = useRef(false);
   const prepared = useRef(new Map<string, PreparedPhoto>()), abort = useRef<AbortController | null>(null);
   const [state, setState] = useState<State>({ loaded: false, busy: false, items: [], saved: [], message: null });
-  const latest = useRef(state); latest.current = state;
+  const latest = useRef(state); useSyncRef(latest, state);
   const owns = () => sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision;
   const apply = (patch: Partial<State> | ((old: State) => Partial<State>)) => setState(old => {
     const next = { ...old, ...(typeof patch === 'function' ? patch(old) : patch) }; latest.current = next; return next;

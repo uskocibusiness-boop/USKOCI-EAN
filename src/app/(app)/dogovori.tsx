@@ -17,6 +17,7 @@ import { visibleAgreementTaskGroups, cancelledIdsForVisibleAgreementGroups } fro
 import { ownerCapacityNeedIds, sameOwnerTaskId } from '../../ui/agreements/ownerTaskCapacity';
 import { AGREEMENT_SEARCH_MAX_LENGTH } from '../../ui/agreements/agreementSearch';
 import { AgreementCollectionPresentation, type AgreementCollectionSection } from '../../ui/v2/AgreementCollectionPresentation';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 export default function Dogovori() {
   const { user, accountRevision } = useSesija();
@@ -106,7 +107,7 @@ function OwnedAgreements({ foreground, section, confirmationOnly, historyFilter,
     error: inView && pages.error, refreshError: inView && pages.refreshError, refresh: () => pager.refresh() };
   const pageCounts = inView && pages.counts?.viewKey === ownAgreementScope(view) ? pages.counts : null;
   const renderedReadGeneration = readGeneration.current;
-  const latest = useRef(resource); latest.current = resource;
+  const latest = useRef(resource); useSyncRef(latest, resource);
   const current = () => foreground.active && foreground.generation === foregroundGeneration && renderedReadGeneration === readGeneration.current
     && !!scope && focus.current === scope && !!user?.id && sesijaSada().user?.id === user.id
     && sesijaSada().accountRevision === accountRevision && izvorSada() === source

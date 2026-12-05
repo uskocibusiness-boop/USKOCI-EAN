@@ -21,6 +21,7 @@ import { DISCOVERY_V1_PIN_IMAGES, DiscoveryV1ServerMarkerLayer } from './discove
 import { clearBandBounds } from './discovery/mapClearBand';
 import { MapCredits, MapSources } from './discovery/MapCredits';
 import { traceDiscoveryV1 } from '../../data/discoveryV1Trace';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 type Owner = { key: string; active: boolean; epoch: number };
 type LoadTraceEvent = 'map-mounted' | 'deadline' | 'native-error' | 'map-loaded' | 'frame-fully' | 'retired';
@@ -204,7 +205,7 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
   const pillTap = useRef(0);
   const [visibleIds, setVisibleIds] = useState<readonly string[]>([]);
   const [frame, setFrame] = useState<{ width: number; height: number } | null>(null);
-  const frameNow = useRef(frame); frameNow.current = frame;
+  const frameNow = useRef(frame); useSyncRef(frameNow, frame);
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const mounted = useRef(true), load = useRef(status);
   const serverMap = props.p6Server ?? null;
@@ -220,7 +221,7 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
       : marker.kind === 'PLACE' ? [marker.kind, marker.key, marker.point, marker.taskCount]
         : [marker.kind, marker.key, marker.point, marker.taskCount, marker.distinctPointCount, marker.memberBounds]))
     : JSON.stringify(data), [serverMap?.markers, data]);
-  const latest = useRef({ props, dataKey, places, byId }); latest.current = { props, dataKey, places, byId };
+  const latest = useRef({ props, dataKey, places, byId }); useSyncRef(latest, { props, dataKey, places, byId });
   const owns = () => mounted.current && props.owns() && latest.current.dataKey === dataKey;
   const receiveDetent = useCallback((value: number | undefined) => {
     if (mounted.current && props.owns()) setListDetent(value);
@@ -649,7 +650,7 @@ export function DiscoveryMap(props: DiscoveryMapProps) {
   const [owner, setOwner] = useState<Owner | null>(null), [attempt, setAttempt] = useState(0);
   const current = useRef<Owner | null>(null), epoch = useRef(0), latestKey = useRef(props.scopeKey); latestKey.current = props.scopeKey;
   const surface = useRef(0), retained = useRef(false), ready = useRef(false);
-  const latestRetention = useRef(props.canRetainMap); latestRetention.current = props.canRetainMap;
+  const latestRetention = useRef(props.canRetainMap); useSyncRef(latestRetention, props.canRetainMap);
   // Place names in Serbian Latin: the map mounts once its style is known (read once for the whole app).
   const mapStyle = useMapStyle();
   useFocusEffect(useCallback(() => {

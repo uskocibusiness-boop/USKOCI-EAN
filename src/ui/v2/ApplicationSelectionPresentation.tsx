@@ -37,6 +37,7 @@ import { V2Action } from './V2Action';
 import { splitFirstSentence } from './ApplicationComposerPresentation';
 import { QuietReadState } from './QuietReadState';
 import { TaskCapacity } from './detail/TaskCapacity';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 /**
  * The worker's application composer lives in its own module since round 6 (unit `prijava`, 2026-09-24). It is re-exported
@@ -307,8 +308,8 @@ export function CandidateListPresentation({ need, candidates, open, back, refres
   appear.settle(candidates.map(candidateKey));
   // The route's `open` is a fresh closure every render (its guards read the latest read); the rows
   // get one function that never changes. `useAppear` is read through a ref for the same reason.
-  const appearRef = useRef(appear); appearRef.current = appear;
-  const openRef = useRef(open); openRef.current = open;
+  const appearRef = useRef(appear); useSyncRef(appearRef, appear);
+  const openRef = useRef(open); useSyncRef(openRef, open);
   const openCandidate = useCallback((k: KandidatProjekcija) => openRef.current(k), []);
   // PKG-035: the list keeps every application, historical ones included; the ones that can still be
   // chosen are a different number and are named as such, never mixed into the total.

@@ -13,6 +13,7 @@ import { V2Action } from '../v2/V2Action';
 import { LocationOverviewMap } from './LocationOverviewMap';
 import type { LocationOverviewPoint } from './LocationOverviewMap.types';
 import { pointMapUrl, routeMapUrl } from './locationMapLinks';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 type Props = {
   points: readonly LocationOverviewPoint[]; scopeKey: string; coarse?: boolean;
@@ -31,7 +32,7 @@ export function LocationMapPreview(props: Props) {
   const geometry = JSON.stringify(props.points);
   const identity = useMemo(() => ({}), [accountId, accountRevision, props.scopeKey, geometry, props.coarse, props.route]);
   const live = useRef<Owner | null>(null);
-  const authority = useRef(props.canUse); authority.current = props.canUse;
+  const authority = useRef(props.canUse); useSyncRef(authority, props.canUse);
   const [visit, setVisit] = useState<Owner | null>(null);
   const foreground = useRef(AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
   const [active, setActive] = useState(foreground.current);
@@ -63,7 +64,7 @@ function PreviewSession({ points, scopeKey, coarse = false, route = false, heigh
   const [cameraIntent, setCameraIntent] = useState(0);
   const [launch, setLaunch] = useState<'idle' | 'opening' | 'error'>('idle');
   const life = useRef({ alive: true, sequence: 0, busy: false, timer: undefined as ReturnType<typeof setTimeout> | undefined });
-  const currentOwns = useRef(owns); currentOwns.current = owns;
+  const currentOwns = useRef(owns); useSyncRef(currentOwns, owns);
   const reduced = useReducedMotion();
   const selected = points.find(p => p.id === selectedId) ?? points[0];
   const routeUrl = route && !coarse ? routeMapUrl(points) : null;

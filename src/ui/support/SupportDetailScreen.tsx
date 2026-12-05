@@ -18,6 +18,7 @@ import { useSupportController } from './useSupportController';
 import { clearSupportReplyDraft, readSupportReplyDraft, rememberSupportReplyDraft, supportReplyDraftScope } from './supportReplyDraft';
 import { SupportReferenceView, supportReferenceNames } from './SupportReferenceView';
 import { indexSupportThread } from './supportThreadIndex';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 type FormAction = 'REQUEST_INFO' | 'DECIDE' | 'APPEAL' | 'DECIDE_APPEAL';
 type Model = ReturnType<typeof useSupportController>;
@@ -137,7 +138,7 @@ export function SupportDetailView({ model, caseId }: { model: Model; caseId: str
   const replyTooLong = Array.from(replyText).length > REPLY_LIMIT;
   const canSend = !actionsDisabled && !!replyText.trim() && !replyTooLong;
   const draftView = useMemo(() => ({}), [replyText, actionsDisabled, key]);
-  const latestDraft = useRef(draftView); latestDraft.current = draftView;
+  const latestDraft = useRef(draftView); useSyncRef(latestDraft, draftView);
   const send = () => {
     if (!current() || latestDraft.current !== draftView || actionsDisabled || !detail || !allowed(replyKind) || !canSend) return;
     if (replyKind === 'AUTHOR_REPLY') void controller?.submit('AUTHOR_REPLY', { body: replyText, evidence: [] }, state);
@@ -281,7 +282,7 @@ function SupportFormSheet({ action, targetId, detail, model, onClose }: {
   const [evidenceIds, setEvidenceIds] = useState<string[]>([]);
   const disabled = state.phase !== 'READY' || !!state.pending;
   const draftView = useMemo(() => ({}), [action, targetId, body, reason, outcome, evidenceIds, disabled]);
-  const latestDraft = useRef(draftView); latestDraft.current = draftView;
+  const latestDraft = useRef(draftView); useSyncRef(latestDraft, draftView);
   const allowed = (kind: SupportAction) => supportActionAllowed(detail, kind);
   const deciding = action === 'DECIDE' || action === 'DECIDE_APPEAL';
   const valid = !!body.trim() && Array.from(body).length <= 4000 && (!deciding || /^[A-Z][A-Z0-9_]{0,63}$/.test(reason));

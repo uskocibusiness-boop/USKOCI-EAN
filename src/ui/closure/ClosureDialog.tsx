@@ -12,6 +12,7 @@ import { SettingsRow } from '../settings/SettingsPresentation';
 import { useConfirmSheet } from '../system/ConfirmSheet';
 import { useReducedMotion } from '../system/motion';
 import { ClosureView, closureUnconfirmedCopy, type ClosureBlockerPlace, type ClosureModel } from './ClosurePresentation';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 /**
  * The entry on Privatnost i podaci: a quiet row for something done once in a long while, with no red (the seriousness is
@@ -49,7 +50,7 @@ export function ClosureDialog({ onClose, closeRequestRef }: { onClose: () => voi
   // question's own token and by the review it asked about: a confirm kept across a refresh or a refocus starts nothing.
   const confirm = useConfirmSheet(), closeQuestion = confirm.close;
   const dialog = useRef<object | null>(null);
-  const reviewRef = useRef(review); reviewRef.current = review;
+  const reviewRef = useRef(review); useSyncRef(reviewRef, review);
   const retireQuestion = () => { dialog.current = null; closeQuestion(); };
   const live = (token: object | null) => token !== null && focus.current === token && !leaving.current && active.current && !!accountId
     && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision;

@@ -130,7 +130,7 @@ test('ProductSheet resets only a changed bounded page viewport and keeps the dia
   h.stubs['src/hooks/useSystemReducedMotion.ts'] = { useSystemReducedMotion: () => true };
   h.stubs['src/ui/system/tokens.ts'].sheetLift = { detached: {} };
   h.stubs['react-native-reanimated'] = { ...h.stubs['react-native-reanimated'], __esModule: true,
-    cancelAnimation: () => {}, useSharedValue: value => ({ value }) };
+    cancelAnimation: () => {}, useSharedValue: value => { const shared = { value, get: () => shared.value, set: next => { shared.value = typeof next === 'function' ? next(shared.value) : next; } }; return shared; } };
   const C = h.load('src/ui/product/ProductSheet.tsx').ProductSheet, props = { onClose: () => {}, children: () => null };
   const r = await mount(C, props); assert.equal(scrolls.length, 0);
   await RTR.act(async () => r.update(React.createElement(C, { ...props, contentKey: 'first' })));

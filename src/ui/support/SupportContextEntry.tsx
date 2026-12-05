@@ -9,6 +9,7 @@ import { ProductSheet } from '../product/ProductSheet';
 import { SettingsAction, SettingsText as T } from '../settings/SettingsPresentation';
 import { Surface } from '../system/Surface';
 import { sys } from '../system/tokens';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 /** An explicit read opens an owned existing case or a new unsent form.
  * The route contains only an opaque reference, never a narrative or snapshot. */
@@ -21,7 +22,7 @@ export function SupportContextEntry({ reference, label = 'Otvorite podršku', di
   const selection = useRef<{ focus: object; view: object; accountId: string; accountRevision: number } | null>(null);
   const focus = useRef<object | null>(null), lock = useRef<object | null>(null);
   const view = useMemo(() => ({}), [reference.kind, reference.id, reference.revision, disabled, previewText]);
-  const latestView = useRef(view); latestView.current = view;
+  const latestView = useRef(view); useSyncRef(latestView, view);
   useFocusEffect(useCallback(() => {
     const token = {}; focus.current = token; lock.current = null; selection.current = null; setBusy(false); setError(null); setSelected(false); setEpoch(x => x + 1);
     const listener = AppState.addEventListener('change', state => {

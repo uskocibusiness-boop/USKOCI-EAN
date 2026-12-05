@@ -13,6 +13,7 @@ import { ActualUserAvatar } from '../../ui/system/ActualUserAvatar';
 import { DetailTopBar } from '../../ui/system/DetailTopBar';
 import { StateView } from '../../ui/system/StateView';
 import { sys } from '../../ui/system/tokens';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 export default function Poruke() {
   // An unpaired build never probes for a missing reader or calls notifications a conversation list.
@@ -46,7 +47,7 @@ function ConversationInbox() {
       ? router.push({ pathname: '/dogovor/[id]/grupa', params: { id: row.routeAgreementId, from: 'poruke' } })
       : router.push({ pathname: '/dogovor/[id]', params: { id: row.routeAgreementId, tab: 'poruke', from: 'poruke' } }));
   };
-  const latestOpen = useRef(open); latestOpen.current = open;
+  const latestOpen = useRef(open); useSyncRef(latestOpen, open);
   const onOpen = useCallback((row: ConversationInboxItem) => latestOpen.current(row), []);
   const onProfile = () => navigate(() => router.push('/profil'));
   return <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: sys.color.surface }}>

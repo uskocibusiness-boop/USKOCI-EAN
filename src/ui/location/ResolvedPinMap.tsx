@@ -14,6 +14,7 @@ import { MapCredits, MapSources } from '../v2/discovery/MapCredits';
 import { cameraHintBounds, displayedPinPosition, type ResolvedPinMapProps } from './ResolvedPinMap.types';
 import { useMapStyle } from './mapStyle';
 import { MAP_PIN_SPECS } from '../v3/UskociVisuals';
+import { useSyncRef } from '../../hooks/useSyncRef';
 export type { ResolvedPinMapProps, ResolvedPinPosition } from './ResolvedPinMap.types';
 
 type FocusOwner = { active: boolean; key: string; epoch: number };
@@ -81,7 +82,7 @@ function NativePinSession(props: ResolvedPinMapProps & { owns: () => boolean; re
   const idle = useRef<object | null>(null);
   const [centeredToken, setCenteredToken] = useState<object | null>(null);
   const token = useMemo(() => ({}), [position?.latitude, position?.longitude, coarse, disabled]);
-  const latest = useRef({ token, props }); latest.current = { token, props };
+  const latest = useRef({ token, props }); useSyncRef(latest, { token, props });
   // Initial context fits every real resolver candidate, without choosing any of them.
   // Keep it initial-only: ordinary rerenders must not undo the person's pan/zoom.
   const hintBounds = cameraHintBounds(props.cameraHint, coarse);
@@ -298,7 +299,7 @@ export function ResolvedPinMap(props: ResolvedPinMapProps) {
   const [owner, setOwner] = useState<FocusOwner | null>(null);
   const [attempt, setAttempt] = useState(0);
   const current = useRef<FocusOwner | null>(null);
-  const latestKey = useRef(props.scopeKey); latestKey.current = props.scopeKey;
+  const latestKey = useRef(props.scopeKey); useSyncRef(latestKey, props.scopeKey);
   const generation = useRef(0);
   useFocusEffect(useCallback(() => {
     if (!props.scopeKey) return;

@@ -11,6 +11,7 @@ import { sesijaSada, useSesija } from '../../../store/sesija';
 import { SettingsAction as Button } from '../../../ui/settings/SettingsPresentation';
 import { ExportScreenView, type NoticeTone } from '../../../ui/privacy/ExportPresentation';
 import { useConfirmSheet } from '../../../ui/system/ConfirmSheet';
+import { useSyncRef } from '../../../hooks/useSyncRef';
 
 type Snapshot = { status: DataExportStatus; preparation: DataExportPreparation | null };
 const changed = () => failure('EXPORT_SCOPE_CHANGED', 'Ponovo otvori izvoz podataka.');
@@ -22,7 +23,7 @@ export default function IzvozPodataka() {
 function OwnedExport() {
   const { user, accountRevision } = useSesija(); const accountId = user?.id;
   const identity = useMemo(() => ({}), [accountId, accountRevision]);
-  const latestIdentity = useRef(identity); latestIdentity.current = identity;
+  const latestIdentity = useRef(identity); useSyncRef(latestIdentity, identity);
   const focus = useRef<object | null>(null), navigating = useRef(false), dialog = useRef<object | null>(null);
   const download = useRef<AbortController | null>(null), pendingKey = useRef<string | null>(null);
   const [policyUnavailable, setPolicyUnavailable] = useState(false);
@@ -57,7 +58,7 @@ function OwnedExport() {
     return { ok: true, podatak: { status: result.podatak, preparation: null } };
   }, [identity, accountId, accountRevision]);
   const editor = useOwnedEditor(read), status = editor.data?.status, request = status?.request;
-  const latestData = useRef(editor.data); latestData.current = editor.data;
+  const latestData = useRef(editor.data); useSyncRef(latestData, editor.data);
   const renderedFocus = focus.current;
   const current = () => owned() && focus.current === renderedFocus && latestData.current === editor.data && !navigating.current;
   const canAct = () => current() && !!editor.data && !editor.busy && !editor.loading && !editor.uncertain && !fileReadback.current && !download.current;

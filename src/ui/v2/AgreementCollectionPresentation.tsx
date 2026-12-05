@@ -25,6 +25,7 @@ import { DiscoveryChipRow, type QuickChip } from './discovery/DiscoveryChipRow';
 import { DateRangeGrid } from './discovery/DateRangeGrid';
 import { GroupHeader } from '../agreements/GroupHeader';
 import { agreementAttention, filterHistory, groupActiveAgreementTasks, type HistoryFilter, filterAgreementRole, groupAgreementTasks, isActiveAgreementTask, type AgreementTaskGroup, type AgreementRoleFilter } from '../agreements/agreementListModel';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 /** The root and its previous-collaborations view share the same owned list and filters. */
 export type AgreementCollectionSection = 'active' | 'history';
@@ -129,7 +130,7 @@ export function AgreementCollectionPresentation(props: Props) {
   const historyItems = useMemo(() => tasks.filter(task => !isActiveAgreementTask(task)), [tasks]);
   const [ownExpandedKey, setOwnExpandedKey] = useState<string | null>(null);
   const expandedKey = props.expandedTaskKey === undefined ? ownExpandedKey : props.expandedTaskKey;
-  const expandRef = useRef(props.onExpandedTask); expandRef.current = props.onExpandedTask;
+  const expandRef = useRef(props.onExpandedTask); useSyncRef(expandRef, props.onExpandedTask);
   const expand = useCallback((key: string | null, witness: DogovorProjekcija) => {
     if (expandRef.current) expandRef.current(key, witness); else setOwnExpandedKey(key);
   }, []);
@@ -163,17 +164,17 @@ export function AgreementCollectionPresentation(props: Props) {
   appear.settle(rows.filter(row => row.kind === 'item').map(keyOf), JSON.stringify([section, filtering, historyFilter, roleFilter, query]), { afterLoading: sawLoading.current });
   // `useAppear` returns a new object each render over the same two refs, and the route's `onOpen`
   // is a fresh closure each render; both are read through refs so `renderItem` keeps its identity.
-  const appearRef = useRef(appear); appearRef.current = appear;
-  const openRef = useRef(onOpen); openRef.current = onOpen;
-  const rateRef = useRef(onRate); rateRef.current = onRate;
+  const appearRef = useRef(appear); useSyncRef(appearRef, appear);
+  const openRef = useRef(onOpen); useSyncRef(openRef, onOpen);
+  const rateRef = useRef(onRate); useSyncRef(rateRef, onRate);
   const openItem = useCallback((item: DogovorProjekcija) => openRef.current(item), []);
   const rateItem = useCallback((item: DogovorProjekcija) => rateRef.current?.(item), []);
   const rates = !!onRate;
   const cancellations = props.cancellations;
   const ownerCapacities = props.ownerCapacities;
-  const ownerTaskRef = useRef(props.onOpenOwnerTask); ownerTaskRef.current = props.onOpenOwnerTask;
+  const ownerTaskRef = useRef(props.onOpenOwnerTask); useSyncRef(ownerTaskRef, props.onOpenOwnerTask);
   const openOwnerTask = useCallback((taskId: string, witness: DogovorProjekcija) => ownerTaskRef.current?.(taskId, witness), []);
-  const taskRef = useRef(props.onOpenTask); taskRef.current = props.onOpenTask;
+  const taskRef = useRef(props.onOpenTask); useSyncRef(taskRef, props.onOpenTask);
   const openTask = useCallback((group: AgreementTaskGroup) => taskRef.current?.(group), []);
   const renderItem = useCallback(({ item: row, index }: ListRenderItemInfo<ListRow>) => row.kind === 'group'
     ? <GroupHeader title={row.title} first={index === 0} />

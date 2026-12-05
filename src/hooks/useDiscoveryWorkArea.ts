@@ -4,6 +4,7 @@ import { maySeedWorkArea, workAreaBounds, type WorkAreaCamera } from '../data/di
 import { workerLocationClientService } from '../data/locationClientService';
 import { sesijaSada } from '../store/sesija';
 import { izvorSada } from '../store/uloga';
+import { useSyncRef } from './useSyncRef';
 
 export const WORK_AREA_CAMERA_WAIT_MS = 4_000;
 type Visit = { valid: boolean; dispatched: boolean; focus: object; timer?: ReturnType<typeof setTimeout> };
@@ -14,9 +15,9 @@ export function useDiscoveryWorkArea({ accountId, accountRevision, source, focus
   view: MarketplaceView; publication: boolean;
 }) {
   const lifetime = useMemo(() => ({ started: false, retired: false, visit: null as Visit | null }), [accountId, accountRevision, source]);
-  const live = useRef({ lifetime, focus, publication }); live.current = { lifetime, focus, publication };
+  const live = useRef({ lifetime, focus, publication }); useSyncRef(live, { lifetime, focus, publication });
   const [entry, setEntry] = useState<{ lifetime: typeof lifetime; visit: Visit; target: WorkAreaCamera } | null>(null);
-  const entryRef = useRef(entry); entryRef.current = entry;
+  const entryRef = useRef(entry); useSyncRef(entryRef, entry);
   const owns = useCallback(() => !!accountId && live.current.lifetime === lifetime && !lifetime.retired
     && live.current.focus !== null && focusRef.current === live.current.focus
     && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision && izvorSada() === source,

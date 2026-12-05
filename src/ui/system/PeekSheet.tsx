@@ -4,6 +4,7 @@ import BottomSheet, { BottomSheetScrollView, BottomSheetView, type BottomSheetBa
 import { SHEET_SPRING, sheetCloseConfig } from '../product/ProductSheet';
 import { useSystemReducedMotion } from '../../hooks/useSystemReducedMotion';
 import { sheetLift, sys } from './tokens';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 const PeekBackground = ({ style }: BottomSheetBackgroundProps) => <View pointerEvents="none" accessible={false}
   importantForAccessibility="no" style={[style, s.background]} />;
@@ -49,7 +50,7 @@ export function PeekSheet({ label, active, onClose, children, bottomInset = sys.
   const reduced = callerReduced ?? systemReduced;
   const sheet = useRef<BottomSheet>(null), closing = useRef(false);
   const identity = useMemo(() => ({}), [contentKey]);
-  const current = useRef(identity); current.current = identity;
+  const current = useRef(identity); useSyncRef(current, identity);
   const closeOwner = useRef<object | null>(null), recovering = useRef(false), previous = useRef(identity);
   useLayoutEffect(() => {
     if (previous.current === identity) return;

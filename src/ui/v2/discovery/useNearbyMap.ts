@@ -4,6 +4,7 @@ import { createNearbyCapture, type NearbyStatus } from './nearbyCapture';
 import type { NearbyCameraTarget } from '../DiscoveryMap.types';
 import { loadNearbyLocation } from './nearbyLocation';
 import { askForLocation } from '../../permissions/locationPermission';
+import { useSyncRef } from '../../../hooks/useSyncRef';
 
 export const NEARBY_COPY: Partial<Record<NearbyStatus, string>> = {
   locating: 'Tražimo Vašu lokaciju…',
@@ -22,7 +23,7 @@ export const NEARBY_COPY: Partial<Record<NearbyStatus, string>> = {
 export function useNearbyMap(scopeKey: string, focused: boolean) {
   const [status, setStatus] = useState<NearbyStatus>('idle');
   const [located, setLocated] = useState<{ scopeKey: string; owner: object; target: NearbyCameraTarget | null; me: [number, number] } | null>(null);
-  const latest = useRef({ scopeKey, focused }); latest.current = { scopeKey, focused };
+  const latest = useRef({ scopeKey, focused }); useSyncRef(latest, { scopeKey, focused });
   const incarnation = useRef<object | null>(null), sequence = useRef(0);
   const capture = useRef<ReturnType<typeof createNearbyCapture> | null>(null);
   const [foreground, setForeground] = useState(AppState.currentState !== 'background');

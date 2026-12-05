@@ -5,6 +5,7 @@ import { T } from '../Text';
 import { ProductSheet, SHEET_TOUCH } from '../product/ProductSheet';
 import { useReducedMotion } from './motion';
 import { brandAction, sheetLift, sys } from './tokens';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 /**
  * How long a confirmed command holds the sheet before Back and a tap outside work again. A command and its re-read can
@@ -73,7 +74,7 @@ function useConfirmFlow({ onConfirm, onCancel, onClosed }: Pick<ConfirmRequest, 
   // A command that has run for SLOW_COMMAND_MS no longer holds the person in the question.
   const [slow, setSlow] = useState(false);
   const decided = useRef(false), closed = useRef(false), alive = useRef(true);
-  const latest = useRef({ onCancel, onClosed }); latest.current = { onCancel, onClosed };
+  const latest = useRef({ onCancel, onClosed }); useSyncRef(latest, { onCancel, onClosed });
   const decline = useCallback(() => { if (decided.current) return; decided.current = true; latest.current.onCancel?.(); }, []);
   const ended = useCallback(() => { decline(); if (closed.current) return; closed.current = true; latest.current.onClosed(); }, [decline]);
   // Taken away by its screen (retired, or the branch that drew it is gone): that is not a confirm.

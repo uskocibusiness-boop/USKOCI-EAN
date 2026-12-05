@@ -15,6 +15,7 @@ import { normalizedPlaceText } from './placeText';
 import { movedPointNeedsPlaceCheck } from './publicPlaceCheck';
 import { useConfirmSheet } from '../system/ConfirmSheet';
 import type { createConfiguredLocationResolver } from '../../data/configuredLocationResolver';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 type FormProps = {
   review: NeedLocationReview; busy: boolean; uncertain: boolean; onSave: (value: NeedLocationInput) => void;
@@ -48,7 +49,7 @@ export function NeedLocationForm(props: FormProps) {
   const owner = useRef({ identity, token: {} });
   if (owner.current.identity !== identity) owner.current = { identity, token: {} };
   const token = owner.current.token;
-  const live = useRef(props); live.current = props;
+  const live = useRef(props); useSyncRef(live, props);
   const owns = () => owner.current.token === token && !live.current.busy && !live.current.uncertain && live.current.review.editable;
   return props.countries
     ? <PointConfirmation key={identity} {...props} options={props.countries} ownsReview={owns} />
@@ -68,13 +69,13 @@ function PointConfirmation({ review, busy, uncertain, onSave, resolver, onEditIn
   const [state, setState] = useState(() => ({ points: restored?.points ?? [] as readonly ConfirmedLocationPoint[],
     activeSlot: null as LocationSlot | null, pendingPoint: false, pinEpoch: 0 }));
   const confirmation = useConfirmSheet();
-  const live = useRef(state); live.current = state;
+  const live = useRef(state); useSyncRef(live, state);
   const alive = useRef(true), epoch = useRef(0);
   const rendered = ++epoch.current;
   useEffect(() => { alive.current = true; return () => { alive.current = false; epoch.current++; }; }, []);
   const countryAvailable = !!country && country === base?.taskCountryCode && !options.loading && !options.error
     && selectableCountry(options.countries, country);
-  const available = useRef(countryAvailable); available.current = countryAvailable;
+  const available = useRef(countryAvailable); useSyncRef(available, countryAvailable);
   const owns = () => alive.current && ownsReview() && rendered === epoch.current;
   const change = (next: typeof state) => {
     if (!owns()) return;

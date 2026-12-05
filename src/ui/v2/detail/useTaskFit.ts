@@ -4,6 +4,7 @@ import type { Izvor } from '../../../data/ports';
 import type { TaskRelation } from '../../../data/taskRelation';
 import { sesijaSada } from '../../../store/sesija';
 import { taskFit, type TaskFitContext } from './taskFit';
+import { useSyncRef } from '../../../hooks/useSyncRef';
 
 /**
  * R25: what my own plans and work area say about the task I am reading, read once beside the task and never in front of it. The reads are optional: the page is complete
@@ -19,7 +20,7 @@ export function useTaskFit({ prilika, relation, izvor, accountId, accountRevisio
     prilika.schedule?.kind, prilika.schedule?.startsAt, prilika.schedule?.endsAt,
     prilika.priblizno?.lat, prilika.priblizno?.lng, prilika.detalji?.rezimLokacije,
   ]) : null;
-  const live = useRef({ prilika, izvor, key }); live.current = { prilika, izvor, key };
+  const live = useRef({ prilika, izvor, key }); useSyncRef(live, { prilika, izvor, key });
   useEffect(() => {
     // Retiring a read also retires its result, even if the same task returns after a refresh.
     setRead(null);

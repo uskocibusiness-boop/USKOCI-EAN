@@ -18,6 +18,7 @@ import { layout } from '../../system/layout';
 import { DiscoveryListState } from './DiscoveryListState';
 import { CLEAR_ALL } from './discoveryWords';
 import type { DiscoveryTrace } from '../DiscoveryPresentation';
+import { useSyncRef } from '../../../hooks/useSyncRef';
 
 type Coordinator = ReturnType<typeof createDiscoveryV1RouteCoordinator>;
 
@@ -56,8 +57,8 @@ const nextFrame = (work: () => void) => { if (typeof requestAnimationFrame === '
 
 export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
   const initialViewRef = useRef(discoveryWorkMode(props.initialView));
-  const currentRef = useRef(props.isCurrent); currentRef.current = props.isCurrent;
-  const persistRef = useRef(props.onPersistView); persistRef.current = props.onPersistView;
+  const currentRef = useRef(props.isCurrent); useSyncRef(currentRef, props.isCurrent);
+  const persistRef = useRef(props.onPersistView); useSyncRef(persistRef, props.onPersistView);
   const optionalCommitRef = useRef<() => void>(() => {});
   // EX-03 (owner approval 2026-09-30): the coordinator the route kept from the last visit, if it is still warm for this account and this view, is shown again without a read. It is picked
   // once, in the first render (a pure read); the effect below takes it over.
@@ -82,9 +83,9 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
   const mounted = useRef(true), searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null), searchGeneration = useRef(0);
 
   const visit = useMemo(() => ({}), [props.activity, coordinator]);
-  const latestVisit = useRef(visit); latestVisit.current = visit;
+  const latestVisit = useRef(visit); useSyncRef(latestVisit, visit);
   const resumed = useRef(false);
-  const activityRef = useRef(props.activity); activityRef.current = props.activity;
+  const activityRef = useRef(props.activity); useSyncRef(activityRef, props.activity);
   const live = useCallback(() => mounted.current && latestVisit.current === visit
     && props.activity !== null && currentRef.current(), [visit, props.activity]);
   const commit = useCallback(() => {

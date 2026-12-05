@@ -33,6 +33,7 @@ import { tick } from '../../ui/system/haptics';
 import { UNCERTAIN_ABOUT } from '../../ui/system/outcomeCopy';
 import type { PhotoSource } from '../../features/media/nativePhotoPicker';
 import { useTaskPhotoUploads } from '../../ui/media/useTaskPhotoUploads';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 type IntakeSnapshot = { conversation: AiNeedV2Conversation; turn: AiNeedTurnStatus | null; recovery: AiNeedTurnRecovery | null;
   readyReview?: AiTaskReviewEnvelope | null; reviewPreparationProblem?: string | null; publicationPending?: boolean;
@@ -83,7 +84,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
   const [roleSuggestion, setRoleSuggestion] = useState<AiRoleSuggestion | null>(null);
   const [correction, setCorrection] = useState<AiCorrectionIntent | null>(null);
   const [retainedLocationSpeech, setRetainedLocationSpeech] = useState<string | null>(null);
-  const draftText = useRef(unos); draftText.current = unos;
+  const draftText = useRef(unos); useSyncRef(draftText, unos);
   const draftRevision = useRef(0);
   useEffect(() => {
     if (!handoffToken || resumeId) return;
@@ -577,7 +578,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
     } });
 
   const speechScope = useRef({ dialogueEnabled, canStart: () => canAct() && !!canSubmit && !request.current });
-  speechScope.current = { dialogueEnabled, canStart: () => canAct() && !!canSubmit && !request.current };
+  useSyncRef(speechScope, { dialogueEnabled, canStart: () => canAct() && !!canSubmit && !request.current });
   useEffect(() => {
     const changed = () => {
       const snapshot = voice.controller.getSnapshot();

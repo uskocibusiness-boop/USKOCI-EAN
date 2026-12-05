@@ -13,6 +13,7 @@ import { V2Action } from '../v2/V2Action';
 import { useConfirmSheet } from '../system/ConfirmSheet';
 import { inset, sys } from '../system/tokens';
 import { CancelReasons, TASK_CANCEL_REASONS } from './CancelReasons';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 type Action = NeedLifecycleCommand['action'];
 type Controller = ReturnType<typeof createNeedLifecycleController>;
@@ -65,7 +66,7 @@ export function NeedLifecycleActions(p: { need: PotrebaProjekcija | null; needId
   const accountId = user?.id ?? '', needId = p.need?.id ?? p.needId ?? '';
   const storageKey = `uskoci:need-lifecycle:v5:${accountId}:${needId}`;
   const [view, setView] = useState<ViewState>(initial), [reload, setReload] = useState(0);
-  const latestView = useRef(view); latestView.current = view;
+  const latestView = useRef(view); useSyncRef(latestView, view);
   const scope = useRef<object | null>(null), controller = useRef<Controller | null>(null);
   const latch = useRef(false), latest = useRef(p); latest.current = p;
   // The chip the person chose in the cancellation question ('' = none): it is read once, when the command is built.
@@ -151,7 +152,7 @@ export function NeedLifecycleActions(p: { need: PotrebaProjekcija | null; needId
     setView(value => value.review !== null && value.command === null ? { ...value, review: null } : value);
   };
   // The sheet always calls the newest of these: the confirm must be the submit of the render that holds the review.
-  const commands = useRef({ submit, dismissReview }); commands.current = { submit, dismissReview };
+  const commands = useRef({ submit, dismissReview }); useSyncRef(commands, { submit, dismissReview });
   const request = (action: Action) => {
     if (latestView.current !== view || active || !eligible(action)) return;
     // The answer belongs to the version of the task the person was asked about. A newer one that arrived under the open

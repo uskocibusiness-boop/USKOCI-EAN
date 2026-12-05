@@ -56,6 +56,7 @@ import { AddPhotos, OwnerAddress, ReviewDetail, ReviewGallery, type PreviewPart,
 import type { PartPencil } from '../../ui/objava/EditPencil';
 import { reviewAsTask } from '../../ui/objava/reviewAsTask';
 import { useReviewPerson } from '../../ui/objava/useReviewPerson';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 type Snapshot = { review: AiTaskReviewEnvelope | null; abandoned?: boolean; command: AiTaskPublicationCommand | null; publishedReadback: boolean; locationConflict: boolean;
   /** The task this review is bound to, when it reads as a private draft that was never published: then the review is its FIRST publication. */
@@ -463,7 +464,7 @@ function ReviewedTask({ conversationId, intakeReturn }: { conversationId: string
       momentShown.current = true; setMoment(true);
     }
   }, [published, command, review, editor.busy, editor.loading, editor.uncertain]); // eslint-disable-line react-hooks/exhaustive-deps
-  const openPublishedNow = useRef(openPublished); openPublishedNow.current = openPublished;
+  const openPublishedNow = useRef(openPublished); useSyncRef(openPublishedNow, openPublished);
   const momentOpen = moment && !!published;
   // Back must not return into a finished conversation: during the moment it goes where the moment goes. If the way on cannot start
   // (a fence refused it), Back is not swallowed: the person is never held on this screen.
@@ -541,7 +542,7 @@ function ReviewedTask({ conversationId, intakeReturn }: { conversationId: string
   // The place is its own step: the arrow and Android Back both return to the review, and nothing is saved by leaving.
   // Leaving saves nothing, so only a write in flight holds it: after an unconfirmed outcome the way out stays open.
   const closePlace = () => { if (editor.busy) return; resolver.cancel(); setLocationEditor(null); };
-  const closePlaceNow = useRef(closePlace); closePlaceNow.current = closePlace;
+  const closePlaceNow = useRef(closePlace); useSyncRef(closePlaceNow, closePlace);
   const placeOpen = !!locationEditor;
   useFocusEffect(useCallback(() => {
     if (!placeOpen) return;

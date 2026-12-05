@@ -1,0 +1,59 @@
+'use strict';
+// WI-40: React Compiler 1.0 (the version Expo's preset runs, target 19) must compile every component and hook in the
+// files below with no bailout. A regression here means a hot screen silently lost automatic memoization again.
+// Full-tree census (slow, ~40 s): `node scripts/wi40-react-compiler-coverage.test.cjs --census`.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), path = require('node:path');
+const { execFileSync } = require('node:child_process');
+const ROOT = path.resolve(__dirname, '..');
+const babel = require(path.join(ROOT, 'node_modules/@babel/core'));
+const plugin = require.resolve(path.join(ROOT, 'node_modules/babel-plugin-react-compiler'));
+
+function probe(file, source = fs.readFileSync(path.join(ROOT, file), 'utf8')) {
+  const result = { compiled: 0, failed: new Set(), reasons: [] };
+  const logger = { logEvent(_name, event) {
+    if (event.kind === 'CompileSuccess') result.compiled += 1;
+    else if (event.kind === 'CompileError' || event.kind === 'PipelineError') {
+      if (event.fnLoc) result.failed.add(event.fnLoc.start.line);
+      const detail = event.detail || {};
+      result.reasons.push(String(detail.reason || (detail.options && detail.options.reason) || event.kind).slice(0, 80));
+    }
+  } };
+  babel.transformSync(source, { filename: file, babelrc: false, configFile: false,
+    code: false, parserOpts: { plugins: ['typescript', 'jsx'] }, plugins: [[plugin, { target: '19', logger, panicThreshold: 'none' }]] });
+  return result;
+}
+
+const CLEAN = [
+  // AI conversation (F-011 streaming jank, F-069 render-phase ref writes)
+  'src/ui/aiFirst/useStreamDisplay.ts', 'src/ui/aiFirst/useConversationArrival.ts', 'src/ui/aiFirst/AiConversationShell.tsx',
+  'src/ui/aiFirst/VoiceComposer.tsx', 'src/ui/aiFirst/AiAssistantArt.tsx',
+  // shared motion and chrome
+  'src/ui/system/Arrive.tsx', 'src/ui/system/Segmented.tsx', 'src/ui/system/Disclosure.tsx', 'src/ui/system/ScreenChrome.tsx',
+  'src/ui/system/Pecat.tsx', 'src/ui/system/SuccessMark.tsx', 'src/ui/v2/V2Action.tsx', 'src/ui/reviews/RatingStar.tsx',
+  'src/ui/agreements/AgreementSteps.tsx', 'src/ui/InboxBell.tsx', 'src/ui/entry/EntryWelcome.tsx',
+  // owned editor (18 screens) and discovery helpers
+  'src/hooks/useOwnedEditor.ts', 'src/hooks/useSyncRef.ts', 'src/ui/v2/discovery/mapControls.ts',
+];
+
+test('WI-40 compiler: target files compile with no bailout', () => {
+  for (const file of CLEAN) {
+    const result = probe(file);
+    assert.equal(result.failed.size, 0, `${file}: ${result.reasons.join(' | ')}`);
+    assert.ok(result.compiled > 0, `${file}: nothing compiled`);
+  }
+});
+
+test('WI-40 compiler: the probe still detects a render-phase ref read (negative control)', () => {
+  const bad = "import { useRef } from 'react';\nexport function Bad() { const r = useRef(0); r.current += 1; return r.current; }\n";
+  assert.equal(probe('src/ui/Bad.tsx', bad).failed.size, 1);
+});
+
+if (process.argv.includes('--census')) {
+  const files = execFileSync('git', ['ls-files', 'src/*.ts', 'src/*.tsx'], { cwd: ROOT, encoding: 'utf8' }).split('\n')
+    .filter(file => file && !file.endsWith('.d.ts'));
+  let compiled = 0, failed = 0;
+  for (const file of files) { const result = probe(file); compiled += result.compiled; failed += result.failed.size; }
+  console.log(JSON.stringify({ files: files.length, compiled, failed }));
+}

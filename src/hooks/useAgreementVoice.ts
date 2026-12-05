@@ -12,6 +12,7 @@ import { sharedAudioArbiter } from '../features/voiceMessages/audioArbiter';
 import { noviUuidZahtevId } from '../lib/idempotencija';
 import { sesijaSada } from '../store/sesija';
 import { useAgreementVoiceOutbox } from './useAgreementOutbox';
+import { useSyncRef } from './useSyncRef';
 
 export type AgreementVoiceScope = Readonly<{
   accountId: string; accountRevision: number; agreementId: string; version: number;
@@ -31,7 +32,7 @@ type Hold = { runtime: Runtime; cancelled: boolean; completed: boolean; review: 
 
 /** Mounted only in an admitted Android voice-enabled thread. Leaving Poruke unmounts it, even though the route remains. */
 export function useAgreementVoice(options: Options) {
-  const latest = useRef(options); latest.current = options;
+  const latest = useRef(options); useSyncRef(latest, options);
   const owns = () => sesijaSada().user?.id === latest.current.accountId
     && sesijaSada().accountRevision === latest.current.accountRevision && latest.current.isCurrent()
     && AppState.currentState === 'active';
@@ -56,7 +57,7 @@ export function useAgreementVoice(options: Options) {
   const [screenReader, setScreenReader] = useState(true);
   const [reviewFirst, setReviewFirst] = useState(false);
   const review = screenReader || reviewFirst;
-  const reviewRef = useRef(review); reviewRef.current = review;
+  const reviewRef = useRef(review); useSyncRef(reviewRef, review);
   useEffect(() => {
     let mounted = true;
     void AccessibilityInfo.isScreenReaderEnabled().then(value => { if (mounted) setScreenReader(value); }).catch(() => {});

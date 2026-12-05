@@ -13,6 +13,7 @@ import { AgreementActionsPresentation, type AgreementActionForm } from './Agreem
 import { AgreementActionsController, type AgreementActionsState } from './AgreementActionsController';
 import { journalFor, normalizeAgreementCommand, validProposal, type AgreementActionCommand } from './agreementActionsModel';
 import { clearAgreementUnsentDraft, readAgreementUnsentDraft, rememberAgreementUnsentDraft, agreementUnsentDraftScope } from './agreementUnsentDraft';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 type Form = AgreementActionForm;
 const initial: AgreementActionsState = { phase: 'LOADING', snapshot: null, journal: null, error: null, message: null, canRetry: false, needsReentry: false };
@@ -28,8 +29,8 @@ export function AgreementActionsScreen({ agreementId, start }: {
   const [review, setReview] = useState<AgreementActionCommand | null>(null), [error, setError] = useState<string | null>(null), [epoch, setEpoch] = useState(0);
   const owner = useRef<object | null>(null), engine = useRef<AgreementActionsController | null>(null), arrived = useRef(false);
   const leaving = useRef(false);
-  const formRef = useRef(form); formRef.current = form;
-  const reviewRef = useRef(review); reviewRef.current = review;
+  const formRef = useRef(form); useSyncRef(formRef, form);
+  const reviewRef = useRef(review); useSyncRef(reviewRef, review);
   const reviewBase = useRef(state.snapshot), reviewDraft = useRef<Form | null>(null), submitting = useRef(false);
   useFocusEffect(useCallback(() => {
     const scope = {}; owner.current = scope; leaving.current = false; submitting.current = false; arrived.current = false; reviewDraft.current = null;

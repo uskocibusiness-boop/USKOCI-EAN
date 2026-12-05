@@ -21,6 +21,7 @@ import { brandAction, sys } from '../system/tokens';
 import { LocationDetails, LocationField } from './LocationControls';
 import { ResolvedPinMap, type ResolvedPinPosition } from './ResolvedPinMap';
 import { candidatePlaceLabel, toSerbianLatin } from './placeText';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 type DialogueContext = LocationDialogueRequest['locationContext'];
 export type PointPromptLease = { isCurrent: () => boolean; confirm: () => boolean; correct: () => boolean; cancel: () => void };
@@ -254,8 +255,8 @@ function ScopedPointEditor({ slot, title, point, heldPoint, scopeKey, countryCod
   const retireEditing = () => { editEpoch.current++; setEditRevision(editEpoch.current); };
   const located = useRef(false);
   const alive = useRef(true);
-  const current = useRef({ disabled, point: seed }); current.current = { disabled, point: seed };
-  const invalidateParent = useRef(onInvalidate); invalidateParent.current = onInvalidate;
+  const current = useRef({ disabled, point: seed }); useSyncRef(current, { disabled, point: seed });
+  const invalidateParent = useRef(onInvalidate); useSyncRef(invalidateParent, onInvalidate);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   useFocusEffect(useCallback(() => {
     focus.current = true; setFocused(true);
@@ -486,8 +487,8 @@ function ScopedPointEditor({ slot, title, point, heldPoint, scopeKey, countryCod
   // Incarnations, not coordinate equality: A→B→A cannot revive a reply to an older pin.
   const promptToken = useMemo(noviUuidZahtevId, [scopeKey, position, origin, address, notes, searchText, lookup, candidatePage]);
   const proposalId = useMemo(noviUuidZahtevId, [scopeKey, position, origin, address, notes]);
-  const currentPrompt = useRef(promptToken); currentPrompt.current = promptToken;
-  const latestActions = useRef({ confirm, correct }); latestActions.current = { confirm, correct };
+  const currentPrompt = useRef(promptToken); useSyncRef(currentPrompt, promptToken);
+  const latestActions = useRef({ confirm, correct }); useSyncRef(latestActions, { confirm, correct });
   const acquire = (): PointPromptLease | null => {
     if (!conversation || !owns() || lookup.status === 'LOADING' || hereRequest.current) return null;
     const owner = sesijaSada(), lease = {};
@@ -511,7 +512,7 @@ function ScopedPointEditor({ slot, title, point, heldPoint, scopeKey, countryCod
       setCorrectionOpen(true); return true;
     } };
   };
-  const promptChanged = useRef(onPromptReady); promptChanged.current = onPromptReady;
+  const promptChanged = useRef(onPromptReady); useSyncRef(promptChanged, onPromptReady);
   useEffect(() => {
     promptChanged.current?.(conversation && focused && !disabled && lookup.status !== 'LOADING' ? {
       context: { version: 1, promptToken, phase,

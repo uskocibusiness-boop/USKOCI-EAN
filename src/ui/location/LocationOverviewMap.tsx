@@ -11,6 +11,7 @@ import { MapCredits, MapSources } from '../v2/discovery/MapCredits';
 import { V2Action } from '../v2/V2Action';
 import { useMapStyle } from './mapStyle';
 import { overviewDisplayPoints, type LocationOverviewMapProps, type OverviewDisplayPoint } from './LocationOverviewMap.types';
+import { useSyncRef } from '../../hooks/useSyncRef';
 export type { LocationOverviewMapProps, LocationOverviewPoint } from './LocationOverviewMap.types';
 
 /** A place on its own is a pin of 40; a numbered stop is a pin of 24 beside its number. */
@@ -31,7 +32,7 @@ function OverviewSession({ points, owns, retry, ...props }: Omit<LocationOvervie
   const [linkError, setLinkError] = useState(false);
   const [frame, setFrame] = useState<Frame | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const latest = useRef({ owns, props }); latest.current = { owns, props };
+  const latest = useRef({ owns, props }); useSyncRef(latest, { owns, props });
   const current = () => mounted.current && owns();
   const fail = () => { if (current()) { state.current = 'failed'; clearTimeout(timer.current); setStatus('failed'); } };
   useEffect(() => {
@@ -142,7 +143,7 @@ export function LocationOverviewMap(props: LocationOverviewMapProps) {
   const points = useMemo(() => parsed, [geometryKey]);
   // A→B→A geometry is a new rendered visit, even if its final coordinates match.
   const identity = useMemo(() => ({}), [accountId, accountRevision, props.scopeKey, props.coarse, geometryKey]);
-  const latestIdentity = useRef(identity); latestIdentity.current = identity;
+  const latestIdentity = useRef(identity); useSyncRef(latestIdentity, identity);
   const [owner, setOwner] = useState<Owner | null>(null), ownerRef = useRef<Owner | null>(null), epoch = useRef(0);
   const [attempt, setAttempt] = useState(0);
   useFocusEffect(useCallback(() => {

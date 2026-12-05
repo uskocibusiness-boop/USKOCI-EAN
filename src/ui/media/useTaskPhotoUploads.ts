@@ -10,6 +10,7 @@ import { sesijaSada, useSesija } from '../../store/sesija';
 import type { PhotoTone } from '../objava/TaskPhotosPresentation';
 import type { AttachTileState } from './PhotoAttachTiles';
 import { PHOTO_LIMIT, PHOTO_WORDS, photoCount } from './photoWords';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 /**
  * The task draft's photos, one controller for the conversation's "+" and the task's photo screen (/fotografije-zadatka).
@@ -281,7 +282,7 @@ export function useTaskPhotoUploads(conversationId: string | null) {
       : queued.length || sending ? 'Sačekaj da se pošalju izabrane fotografije.'
       : processing ? 'Fotografije se još obrađuju.' : list.some(asset => asset.state === 'FAILED')
         ? 'Uklonite fotografiju koja nije obrađena ili je pošalji ponovo.' : null;
-  const latestContinueReason = useRef(continueReason); latestContinueReason.current = continueReason;
+  const latestContinueReason = useRef(continueReason); useSyncRef(latestContinueReason, continueReason);
   const canContinue = () => current() && !operation.current && !pending.current && !queue.current.length && !latestContinueReason.current;
   const quiet = useRef<() => Promise<boolean>>(async () => false);
   quiet.current = async () => {

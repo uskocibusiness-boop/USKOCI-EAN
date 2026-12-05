@@ -20,6 +20,7 @@ import { SupportRecoveryPanel } from './SupportRecoveryPanel';
 import { supportMessageShown, supportMessageTone } from './supportCopy';
 import { useSupportController } from './useSupportController';
 import { clearSupportNewDraft, readSupportNewDraft, rememberSupportNewDraft, supportNewDraftScope, supportInitialTopic, type SupportInitialTopic } from './supportNewDraft';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 type CreateTopic = SupportPayloads['CREATE']['topic'];
 const topics: CreateTopic[] = ['TECHNICAL', 'COLLABORATION', 'NO_SHOW', 'SERVICE_COMPLAINT', 'CONTENT_NOTICE', 'PRIVACY_RIGHTS', 'OTHER'];
@@ -122,7 +123,7 @@ function NewContents({ model, initialReference, initialTopic, preset, readAgreem
   const confirm = useConfirmSheet();
   const disabled = state.phase !== 'READY' || !state.capabilities?.canCreate || !!state.pending || choosing;
   const draftView = useMemo(() => ({}), [topic, context, title, body, desired, disabled, selectedEvidence]);
-  const latestDraft = useRef(draftView); latestDraft.current = draftView;
+  const latestDraft = useRef(draftView); useSyncRef(latestDraft, draftView);
   const requiresAgreement = topic === 'COLLABORATION' || topic === 'NO_SHOW';
   const valid = !!title.trim() && Array.from(title).length <= 200 && !!body.trim() && Array.from(body).length <= 4000
     && written && Array.from(desired).length <= 1000 && (!requiresAgreement || context?.kind === 'AGREEMENT')
@@ -174,12 +175,12 @@ function NewContents({ model, initialReference, initialTopic, preset, readAgreem
   };
   // The question may outlive the render that asked it (a reload that settles while it is open), so its answer leaves
   // through the latest render's exits, not the ones it was asked with, which would be fenced out (round 5c review).
-  const exits = useRef({ back, navigate }); exits.current = { back, navigate };
+  const exits = useRef({ back, navigate }); useSyncRef(exits, { back, navigate });
   const leave = () => discard(() => exits.current.back());
   // The (app) navigator is Tabs with a history back behaviour, so a screen being removed is never announced there: the
   // hardware Back (and Android's back gesture) is heard directly while this screen has focus, as on Dostupnost. The
   // question's own sheet takes Back before this does.
-  const latest = useRef({ guarded, leave }); latest.current = { guarded, leave };
+  const latest = useRef({ guarded, leave }); useSyncRef(latest, { guarded, leave });
   useFocusEffect(useCallback(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (!latest.current.guarded) return false;

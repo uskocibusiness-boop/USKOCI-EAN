@@ -7,6 +7,7 @@ import { useSesija, sesijaSada } from '../../../store/sesija';
 import { useConfirmSheet } from '../../../ui/system/ConfirmSheet';
 import { DetailTopBar } from '../../../ui/system/DetailTopBar';
 import { sys } from '../../../ui/system/tokens';
+import { useSyncRef } from '../../../hooks/useSyncRef';
 type ActionScope = { accountId: string; revision: number; leaving: boolean };
 
 /**
@@ -28,7 +29,7 @@ export default function PushSettings() {
  const owner = useRef<ActionScope | null>(null);
  const [renderedOwner, setRenderedOwner] = useState<ActionScope | null>(null);
  const view = useMemo(() => ({ dirty, writing }), [dirty, writing]);
- const latestView = useRef(view); latestView.current = view;
+ const latestView = useRef(view); useSyncRef(latestView, view);
  const closeConfirm = confirm.close;
  useFocusEffect(useCallback(() => {
   const scope = accountId ? { accountId, revision: accountRevision, leaving: false } : null; owner.current = scope;
@@ -59,7 +60,7 @@ export default function PushSettings() {
  }
  const requestBack = () => discardThen(back);
  // Android's own Back asks the same question while something is unsaved; with nothing unsaved it leaves as always.
- const latestBack = useRef({ dirty, writing, requestBack }); latestBack.current = { dirty, writing, requestBack };
+ const latestBack = useRef({ dirty, writing, requestBack }); useSyncRef(latestBack, { dirty, writing, requestBack });
  useFocusEffect(useCallback(() => {
   const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
    if (latestBack.current.writing) return true;

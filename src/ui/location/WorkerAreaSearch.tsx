@@ -8,6 +8,7 @@ import { V2Action } from '../v2/V2Action';
 import { T } from '../Text';
 import { displayedPinPosition } from './ResolvedPinMap.types';
 import { locationStyles as s } from './LocationControls';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 type CoarseCandidate = Readonly<{ label: string; position: CoarsePosition }>;
 /** A quiet action keeps to its own width under the search, as the location screens have always drawn it. */
@@ -27,7 +28,7 @@ function ScopedAreaSearch({ city, countryCode, scopeKey, disabled, resolver: inj
   const [lookup, setLookup] = useState<Lookup>({ status: 'IDLE' });
   const [focused, setFocused] = useState(false);
   const alive = useRef(true), focus = useRef(false), requestEpoch = useRef(0), renderEpoch = useRef(0);
-  const currentDisabled = useRef(disabled); currentDisabled.current = disabled;
+  const currentDisabled = useRef(disabled); useSyncRef(currentDisabled, disabled);
   const rendered = ++renderEpoch.current;
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   useFocusEffect(useCallback(() => {

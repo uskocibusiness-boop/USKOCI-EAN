@@ -13,6 +13,7 @@ import { sys } from '../system/tokens';
 import { jpegDataUri } from './jpegDataUri';
 import { ownPhotoCache } from './ownPhotoCache';
 import { createPhotoMemoryCache } from './photoMemoryCache';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 const inMemoryPhotoCache = createPhotoMemoryCache();
 
@@ -41,8 +42,8 @@ export function AuthorizedPhoto(p: { assetId: string; needId?: string; profileId
   // A remembered picture is kept under the exact account, revision, profile and asset that read it (null: nothing about this photograph is remembered).
   const scope = useMemo(() => canRemember && p.own && user?.id ? { accountId: user.id, accountRevision } : null, [canRemember, p.own, user?.id, accountRevision]);
   const profileKey = p.profileId ?? '';
-  const renderedBinding = useRef(binding); renderedBinding.current = binding;
-  const opening = useRef(p.open); opening.current = p.open;
+  const renderedBinding = useRef(binding); useSyncRef(renderedBinding, binding);
+  const opening = useRef(p.open); useSyncRef(opening, p.open);
   const [state, setState] = useState<PhotoState>(null);
   const active = useRef<object | null>(null);
   const request = useRef<PhotoAttempt | null>(null);

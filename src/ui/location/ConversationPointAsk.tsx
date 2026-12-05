@@ -16,6 +16,7 @@ import { heldDeclinedPoint, holdDeclinedPoint, movedPointNeedsPlaceCheck, releas
 import { sys } from '../system/tokens';
 import { ConfirmedPlaceLine } from './ConfirmedPlaceLine';
 import { confirmedPlaceEntries, slotNeedsCloserPlace, slotSeed as seed, slotTitle as title } from './placeText';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 /**
  * The conversation asks for the map point instead of waiting for the person to discover a form.
@@ -79,29 +80,29 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
   const [editing, setEditing] = useState(false);
   // The points this visit's last save changed: a pin the person placed by hand there is acknowledged as the new place.
   const [changedSlots, setChangedSlots] = useState<ReadonlySet<LocationSlot>>(new Set());
-  const startEditing = useRef(props.startEditing); startEditing.current = props.startEditing;
+  const startEditing = useRef(props.startEditing); useSyncRef(startEditing, props.startEditing);
   const [selected, setSelected] = useState<LocationSlot | null>(null);
   const [pendingSlot, setPendingSlot] = useState<LocationSlot | null>(null);
   const [editorEpoch, setEditorEpoch] = useState(0);
   const [focusVisit, setFocusVisit] = useState<object | null>(null);
   const focused = focusVisit !== null;
   const focus = useRef(false), focusEpoch = useRef(0), saving = useRef(false), loadEpoch = useRef(0);
-  const disabled = useRef(props.disabled); disabled.current = props.disabled;
-  const latestState = useRef(state); latestState.current = state;
-  const editingChanged = useRef(props.onEditingChange); editingChanged.current = props.onEditingChange;
+  const disabled = useRef(props.disabled); useSyncRef(disabled, props.disabled);
+  const latestState = useRef(state); useSyncRef(latestState, state);
+  const editingChanged = useRef(props.onEditingChange); useSyncRef(editingChanged, props.onEditingChange);
   const reportedEditing = useRef<boolean | null>(null);
   const reportEditing = useCallback((value: boolean) => {
     if (reportedEditing.current === value) return;
     reportedEditing.current = value; editingChanged.current?.(value);
   }, []);
-  const closeRequestChanged = useRef(props.onCloseRequestReady); closeRequestChanged.current = props.onCloseRequestReady;
+  const closeRequestChanged = useRef(props.onCloseRequestReady); useSyncRef(closeRequestChanged, props.onCloseRequestReady);
   const editorPrompt = useRef<PointPrompt | null>(null);
   const [promptToken, setPromptToken] = useState<string | null>(null);
   const registerEditorPrompt = useCallback((prompt: PointPrompt | null) => {
     editorPrompt.current = prompt;
     setPromptToken(previous => previous === (prompt?.context.promptToken ?? null) ? previous : prompt?.context.promptToken ?? null);
   }, []);
-  const promptChanged = useRef(props.onPromptReady); promptChanged.current = props.onPromptReady;
+  const promptChanged = useRef(props.onPromptReady); useSyncRef(promptChanged, props.onPromptReady);
   const activeReply = useRef<LocationReplyLease | null>(null);
   const committedPoint = useRef<Promise<boolean> | null>(null);
   const view = useRef<object | null>(null);
@@ -277,7 +278,7 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
   };
 
   const inactive = !!props.disabled || !focused;
-  const requestClose = useRef(leave); requestClose.current = leave;
+  const requestClose = useRef(leave); useSyncRef(requestClose, leave);
   useEffect(() => {
     if (!editingDecision || inactive) { closeRequestChanged.current?.(null); return; }
     let active = true;

@@ -66,8 +66,8 @@ export function ProductSheet({ title, label, closeLabel = 'Zatvorite', backdropH
   const rise = useSharedValue(reduced || !bottom ? 0 : RISE);
   const animated = useAnimatedStyle(() => bottom ? { transform: [{ translateY: rise.value }] } : { transform: [{ scale: scale.value }] });
   useEffect(() => {
-    if (bottom) rise.value = reduced ? 0 : withTiming(0, { duration: sys.motion.dialog.enter + 60, easing: Easing.bezier(...sys.motion.easeOut) });
-    else scale.value = reduced ? 1 : withTiming(1, { duration: sys.motion.dialog.enter, easing: Easing.bezier(...sys.motion.easeOut) });
+    if (bottom) rise.set(reduced ? 0 : withTiming(0, { duration: sys.motion.dialog.enter + 60, easing: Easing.bezier(...sys.motion.easeOut) }));
+    else scale.set(reduced ? 1 : withTiming(1, { duration: sys.motion.dialog.enter, easing: Easing.bezier(...sys.motion.easeOut) }));
     return () => { cancelAnimation(scale); cancelAnimation(rise); };
   }, [reduced, scale, rise, bottom]);
   useEffect(() => { if (!dirty) setAsking(false); }, [dirty]);

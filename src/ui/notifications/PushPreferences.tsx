@@ -26,6 +26,7 @@ import { layout, ruleWidth } from '../system/layout';
 import { useLayoutClass } from '../system/textScale';
 import { brandAction, sys } from '../system/tokens';
 import { vreme } from '../../lib/vreme';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 /**
  * The notification settings, ONE screen (the owner's phone of 8 Oct 2026: two tabs, "Moji zadaci" and "Moje prijave", repeated the same
@@ -110,7 +111,7 @@ export function PushPreferences({ onDirtyChange, onWritingChange }: {
  /** Told while one of this screen's writes (save, enable, disable) runs, so the route keeps the screen where it is. */
  onWritingChange?: (writing: boolean) => void }) {
  const { user, accountRevision } = useSesija(); const accountId = user?.id ?? '';
- const renderedOwner = useRef({ accountId, accountRevision }); renderedOwner.current = { accountId, accountRevision };
+ const renderedOwner = useRef({ accountId, accountRevision }); useSyncRef(renderedOwner, { accountId, accountRevision });
  const scopeRef = useRef<Scope | null>(null);
  const [view, setView] = useState<{ owner: Scope; snapshot: Snapshot } | null>(null);
  const [draft, setDraft] = useState<Draft | null>(null);

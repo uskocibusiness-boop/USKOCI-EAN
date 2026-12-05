@@ -8,6 +8,7 @@ import { layout } from '../system/layout';
 import { PECAT_FALL_MS, Pecat } from '../system/Pecat';
 import { Screen } from '../system/Screen';
 import { sys } from '../system/tokens';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 /**
  * "Objavljeno" (plan 2.9, owner 2026-10-07; "Papir i pečat", owner's pick of 2026-10-08): the one calm moment right after a publication the
@@ -56,7 +57,7 @@ export function PublishedMoment({ title, taskTitle, actionLabel = 'Otvorite zada
   const confirmation = title === 'Zadatak je objavljen.' ? 'Objavljen'
     : title === 'Izmene su objavljene.' ? 'Izmene objavljene' : title;
   // The timer runs the newest `onContinue`, which holds the route's newest guards, never the one of the render that started it.
-  const latest = useRef(onContinue); latest.current = onContinue;
+  const latest = useRef(onContinue); useSyncRef(latest, onContinue);
   useEffect(() => {
     if (screenReader) return;
     const timer = setTimeout(() => latest.current(), PUBLISHED_MOMENT_MS);

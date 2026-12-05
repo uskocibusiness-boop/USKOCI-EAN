@@ -8,6 +8,7 @@ import { noviUuidZahtevId } from '../../lib/idempotencija';
 import { HoldToTalkController, type HoldToTalkOptions } from './holdToTalk';
 import { createNativeSpeechAdapter } from './nativeSpeechAdapter';
 import { SPEECH_LIMITS } from './speechProtocol';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 /**
  * The speech privacy notice. Round 4 review (ra item 1, 2026-09-24): the middle sentence used to say the text reaches the
@@ -25,7 +26,7 @@ export function useHoldToTalk(options: {
   isAiSpeaking?: () => boolean;
 }) {
   const { user, accountRevision } = useSesija();
-  const latest = useRef(options); latest.current = options;
+  const latest = useRef(options); useSyncRef(latest, options);
   const focused = useRef(false);
   const readConversationId = () => typeof latest.current.conversationId === 'function'
     ? latest.current.conversationId() : latest.current.conversationId;

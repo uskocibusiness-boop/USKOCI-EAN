@@ -3,6 +3,7 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import { noviUuidZahtevId } from '../../lib/idempotencija';
 import { SettingsText as T, SettingsAction } from '../settings/SettingsPresentation';
 import { field, sys } from '../system/tokens';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 /** What the bar's "Sačuvajte" needs to be drawn and pressed: it exists only while the name differs from the saved one. */
 export type NameSaveControl = { disabled: boolean; loading: boolean; press: () => void };
@@ -33,7 +34,7 @@ export function DisplayNameForm(p: { savedName: string; /** The name already typ
   const reason = p.busy || p.uncertain ? null : !name.trim() ? 'Ime ne može da ostane prazno.' : p.checking ? 'Učitavamo sačuvano ime…' : null;
   const reconcile = p.uncertain || !!p.error;
   const send = () => { const command = request.current ?? { name: name.trim(), id: noviUuidZahtevId() }; request.current = command; void p.save(command.name, command.id); };
-  const sendNow = useRef(send); sendNow.current = send;
+  const sendNow = useRef(send); useSyncRef(sendNow, send);
   // The bar's "Sačuvajte": there while the name has changed and no recovery is waiting; the same numbers as the action under the field.
   const inBar = !!p.onSaveControl, offered = !reconcile && !unchanged;
   const disabled = p.checking || !name.trim(), loading = p.busy, report = p.onSaveControl;

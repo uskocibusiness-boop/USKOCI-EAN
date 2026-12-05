@@ -40,6 +40,7 @@ import { PhotoAttachSheet } from '../media/PhotoAttachSheet';
 import { TaskPhotoLine } from '../media/TaskPhotoLine';
 import type { TaskPhotoItem, TaskPhotosController } from '../media/useTaskPhotoUploads';
 import { PHOTO_WORDS, TASK_PHOTO_NOTICE, photoLimits } from '../media/photoWords';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 // The point sheet reaches the native map through the point editor, so it loads only when opened.
 const ConversationPointAsk = lazy(() => import('../location/ConversationPointAsk'));
@@ -305,7 +306,7 @@ export function IntakePresentation(props: Props) {
   const editingPlaceNow = useRef(false);
   const closePlace = useRef<(() => void) | null>(null);
   const registerPlaceClose = useCallback((close: (() => void) | null) => { closePlace.current = close; }, []);
-  const promptChanged = useRef(props.onLocationPromptReady); promptChanged.current = props.onLocationPromptReady;
+  const promptChanged = useRef(props.onLocationPromptReady); useSyncRef(promptChanged, props.onLocationPromptReady);
   const registerPlacePrompt = useCallback((prompt: LocationReplyPrompt | null) => {
     promptChanged.current?.(prompt);
   }, []);
@@ -353,7 +354,7 @@ export function IntakePresentation(props: Props) {
   const needsPoint = open && gap.total > 0 && gap.done < gap.total;
   const showPlace = open && hasConversation && conversation.safety !== 'BLOCK' && gap.total > 0;
   const placeDisabled = props.locationDisabled ?? (busy || pending || !props.canEdit || !!props.error);
-  const placeLocked = useRef(placeDisabled); placeLocked.current = placeDisabled;
+  const placeLocked = useRef(placeDisabled); useSyncRef(placeLocked, placeDisabled);
   // Owner, phone test 2026-10-07: once the place is confirmed the conversation simply continues. The confirmation becomes
   // one line of the thread (`threadNotes` below) instead of a block docked above the composer; its editor is mounted only
   // while the place is still missing, or after an explicit tap on that line.

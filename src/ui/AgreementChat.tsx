@@ -28,6 +28,7 @@ import { PhotoBubble, TextBubble, VoiceBubble } from './messages/MessageBubbles'
 import { MessageMark } from './messages/MessageMark';
 import { ROBOT_ASSETS } from './v3/UskociVisuals';
 import { MARK_WORDS, buildThread, entryMark, messageSpoken, readMark, type ThreadMessage } from './messages/threadModel';
+import { useSyncRef } from '../hooks/useSyncRef';
 
 // The day/clock words and the spoken summary live with the thread model; they stay importable from here.
 export { messageMoment, messageSpoken } from './messages/threadModel';
@@ -35,7 +36,7 @@ export { messageMoment, messageSpoken } from './messages/threadModel';
 type Outbox = ReturnType<typeof createAgreementOutbox>;
 type MessageGallery = { outbox: Outbox; context: PhotoReadContext; photos: readonly PagePhoto[]; index: number; localId?: string };
 function FocusedMessageGallery(props: React.ComponentProps<typeof PhotoViewer>) {
-  const close = useRef(props.onClose); close.current = props.onClose;
+  const close = useRef(props.onClose); useSyncRef(close, props.onClose);
   useFocusEffect(useCallback(() => () => close.current(), []));
   return <PhotoViewer {...props} />;
 }
@@ -340,7 +341,7 @@ function AgreementChatContent({ messages, loading, error, writable, terminal, re
     reportDisplayed();
   };
   const source = useRef({ messages, support, loading, error, photos, terminal, writable, outbox, state, refresh, onDisplayedMessageIds });
-  source.current = { messages, support, loading, error, photos, terminal, writable, outbox, state, refresh, onDisplayedMessageIds };
+  useSyncRef(source, { messages, support, loading, error, photos, terminal, writable, outbox, state, refresh, onDisplayedMessageIds });
   const galleryCurrent = (value: MessageGallery) => {
     const now = source.current;
     if (!mounted.current || now.loading || now.error || now.outbox !== value.outbox || now.photos?.agreementId !== value.context.agreementId) return false;

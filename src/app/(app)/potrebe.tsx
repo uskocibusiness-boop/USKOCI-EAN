@@ -14,6 +14,7 @@ import type { Izvor } from '../../data/ports';
 import { sesijaSada, useSesija } from '../../store/sesija';
 import { izvorSada, useIzvor } from '../../store/uloga';
 import { MarketplacePresentation, type MarketplacePaging } from '../../ui/v2/MarketplacePresentation';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 export default function Potrebe() {
   const { user, accountRevision } = useSesija();
@@ -70,7 +71,7 @@ function OwnedCollection() {
     return () => { if (focus.current === owner) focus.current = null; };
   }, []));
   const owned = useOwnedTasks(source, view);
-  const latestOwned = useRef(owned); latestOwned.current = owned;
+  const latestOwned = useRef(owned); useSyncRef(latestOwned, owned);
   const current = () => !!scope && focus.current === scope && !!user?.id && sesijaSada().user?.id === user.id
     && sesijaSada().accountRevision === accountRevision && izvorSada() === source
     && AppState.currentState !== 'background' && AppState.currentState !== 'inactive';

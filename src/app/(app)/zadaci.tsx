@@ -12,6 +12,7 @@ import { izvorSada, useIzvor } from '../../store/uloga';
 import { DiscoveryPresentation, type DiscoveryTrace } from '../../ui/v2/DiscoveryPresentation';
 import { selectDiscoveryReader } from '../../data/discoveryV1ReaderGate';
 import { DiscoveryV1Route } from '../../ui/v2/discovery/DiscoveryV1Route';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 /**
  * Zadaci, the middle tab: open tasks with this account's relationship labeled (Početna | Zadaci |
@@ -38,7 +39,7 @@ function Discovery() {
   // Bounded native diagnosis only: the gallery's package gate, narrowed to this exact DEV package.
   // No __DEV__ override, persisted flag, UI entry, identifiers, free text or native event objects.
   const traceEnabled = Constants.expoConfig?.android?.package === 'rs.uskoci.dev' && params.discoveryTrace === '1';
-  const traceGate = useRef(traceEnabled); traceGate.current = traceEnabled;
+  const traceGate = useRef(traceEnabled); useSyncRef(traceGate, traceEnabled);
   const traceCount = useRef(0);
   const traceSamples = useRef(0);
   const trace = useCallback<DiscoveryTrace>((event, ...values) => {
@@ -55,7 +56,7 @@ function Discovery() {
   const [view, setView] = useState<MarketplaceView>(() => ({ ...initialMarketplaceView(), mode: 'map' }));
   const workArea = useDiscoveryWorkArea({ accountId: user?.id ?? null, accountRevision, source,
     focus: scope, focusRef: focus, view, publication: false });
-  const traceView = useRef(view); traceView.current = view;
+  const traceView = useRef(view); useSyncRef(traceView, view);
   useEffect(() => { if (traceEnabled) trace('route-trace', traceView.current.listOffset ?? 0, traceSheet(traceView.current)); }, [traceEnabled, trace]);
   useFocusEffect(useCallback(() => {
     let owner: object | null = null;
@@ -110,9 +111,9 @@ function Discovery() {
   // public rows, counts and map remain usable. Every explicit refresh retries both reads, even if
   // the public task IDs did not change since a failed overlay read.
   const relationsPending = relations.loading || relations.refreshing;
-  const latestResource = useRef(resource); latestResource.current = resource;
-  const latestItems = useRef(items); latestItems.current = items;
-  const latestRelations = useRef(relations); latestRelations.current = relations;
+  const latestResource = useRef(resource); useSyncRef(latestResource, resource);
+  const latestItems = useRef(items); useSyncRef(latestItems, items);
+  const latestRelations = useRef(relations); useSyncRef(latestRelations, relations);
   const current = () => !!scope && focus.current === scope && !!user?.id && sesijaSada().user?.id === user.id
     && sesijaSada().accountRevision === accountRevision && izvorSada() === source
     && AppState.currentState !== 'background' && AppState.currentState !== 'inactive';

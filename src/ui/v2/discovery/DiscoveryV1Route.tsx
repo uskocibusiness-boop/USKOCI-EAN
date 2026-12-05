@@ -12,6 +12,7 @@ import { QuietReadState } from '../QuietReadState';
 import { FOR_ME_SWITCH_EXISTS } from '../../workerProfile/workerProfileFacts';
 import { DiscoveryV1Screen } from './DiscoveryV1Screen';
 import { useDiscoveryNativeTrace } from './discoveryNativeTrace';
+import { useSyncRef } from '../../../hooks/useSyncRef';
 
 /**
  * The P6 server-read Zadaci route: the real presentation components over the P6 coordinator. Which reader a build mounts is decided
@@ -26,7 +27,7 @@ export function DiscoveryV1Route() {
   // A source/account ABA creates a different surface even when its displayed key repeats.
   const identitySequence = useRef(0);
   const identity = useMemo(() => ({ number: ++identitySequence.current }), [source, user?.id, accountRevision]);
-  const latestIdentity = useRef(identity); latestIdentity.current = identity;
+  const latestIdentity = useRef(identity); useSyncRef(latestIdentity, identity);
   const held = useRef<{ identity: object; until: number } | null>(null);
   const deadline = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [surfaceAttempt, setSurfaceAttempt] = useState(0);
@@ -49,7 +50,7 @@ export function DiscoveryV1Route() {
     return () => { subscription.remove(); clearHold(); };
   }, [retireSurface, clearHold]);
   const trace = useDiscoveryNativeTrace();
-  const traceRef = useRef(trace); traceRef.current = trace;
+  const traceRef = useRef(trace); useSyncRef(traceRef, trace);
   // EX-03 (owner approval 2026-09-30): what this route keeps of a screen that left, for the next screen of the same account (see discoveryV1WarmReturn). It goes with the route.
   const warmReturn = useRef<DiscoveryV1WarmReturn<DiscoveryV1RouteCoordinator> | null>(null);
   if (!warmReturn.current) warmReturn.current = createDiscoveryV1WarmReturn<DiscoveryV1RouteCoordinator>();

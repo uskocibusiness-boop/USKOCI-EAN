@@ -7,6 +7,7 @@ import { layout } from '../system/layout';
 import { useTextScale } from '../system/textScale';
 import { sys } from '../system/tokens';
 import { AGREEMENT_ROLE_FILTERS, type AgreementRoleFilter } from './agreementListModel';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 type Props = { value: AgreementRoleFilter; onChange: (value: AgreementRoleFilter) => void };
 type Bounds = { x: number; width: number };
@@ -25,7 +26,7 @@ function MeasuredRail({ value, onChange, width }: Props & { width: number }) {
   const bounds = useRef(new Map<AgreementRoleFilter, Bounds>());
   const offset = useRef(0);
   const contentWidth = useRef(0);
-  const selected = useRef(value); selected.current = value;
+  const selected = useRef(value); useSyncRef(selected, value);
   const reveal = () => {
     if (width <= 0 || contentWidth.current <= 0 || bounds.current.size !== AGREEMENT_ROLE_FILTERS.length) return;
     const item = bounds.current.get(selected.current);

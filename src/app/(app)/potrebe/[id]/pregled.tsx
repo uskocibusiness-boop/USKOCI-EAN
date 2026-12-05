@@ -37,6 +37,7 @@ import { plural } from '../../../../ui/system/plural';
 import { useConfirmSheet } from '../../../../ui/system/ConfirmSheet';
 import { sesijaSada, useSesija } from '../../../../store/sesija';
 import { useIzvor } from '../../../../store/uloga';
+import { useSyncRef } from '../../../../hooks/useSyncRef';
 
 type Snapshot = { need: PotrebaProjekcija; remainingClosed: boolean };
 const changed = () => failure('REVIEW_CHANGED', 'Ponovo otvori zadatak i pregledaj trenutno stanje.');
@@ -52,7 +53,7 @@ function OwnedNeed({ id }: { id: string }) {
   const { user, accountRevision } = useSesija();
   const accountId = user?.id;
   const identity = useMemo(() => ({}), [id, izvor, accountId, accountRevision]);
-  const latestIdentity = useRef(identity); latestIdentity.current = identity;
+  const latestIdentity = useRef(identity); useSyncRef(latestIdentity, identity);
   const focus = useRef<object | null>(null), life = useRef(0), navigating = useRef(false), dialog = useRef<object | null>(null);
   const foreground = useRef(AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
   const [lifecycle, setLifecycle] = useState(0);
@@ -153,7 +154,7 @@ function OwnedNeed({ id }: { id: string }) {
   const recoveryBusy = recoveryView.phase === 'SENDING' || (recoveryView.phase === 'LOADING' && !!recoveryView.command);
   const ucitava = editor.loading, greska = editor.error, akcijaUToku = editor.busy || editor.uncertain || recoveryBusy;
   const renderedFocus = focus.current, renderedLife = life.current;
-  const latestData = useRef(editor.data); latestData.current = editor.data;
+  const latestData = useRef(editor.data); useSyncRef(latestData, editor.data);
   const current = () => focus.current !== null && focus.current === renderedFocus && foreground.current
     && life.current === renderedLife && latestIdentity.current === identity && latestData.current === editor.data
     && !!accountId && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision;

@@ -166,7 +166,7 @@ function harness(kind = 'task', options = {}) {
   const reanimatedMock = {
     View: 'View',
     createAnimatedComponent: c => c,
-    useSharedValue: v => ({ value: v }),
+    useSharedValue: value => { const shared = { value, get: () => shared.value, set: next => { shared.value = typeof next === 'function' ? next(shared.value) : next; } }; return shared; },
     useAnimatedStyle: () => ({}),
     withTiming: v => v,
     withSpring: v => v,
