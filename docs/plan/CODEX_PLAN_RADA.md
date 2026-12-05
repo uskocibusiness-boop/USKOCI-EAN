@@ -7919,3 +7919,10 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 - **Postflight (DEV):** ledger 427 (`20261205231158`), md5 `f5a22389…`, ACL isti, kapije zatvorene, R10 otisci nepromenjeni (`787176376d43…`, `a87d81b881f7…`, `59228eff0791…`). Readback kao drugi nalog nad aktivnim radnikom sa upisanim gradom: profil vraćen, ključ `city` postoji, vrednost null.
 - **Nije:** PROD; Android/uređaj (APK 481 nema klijentsku izmenu).
 
+### 2026-12-05 — Odluke vlasnika O-21/O-22/O-23 (F-173, FA-005, EX07) — DEV + IZVOR
+
+- **O-21 / F-173 (DEV primenjeno):** `public.rpc_list_inbox` više ne broji kao nepročitano obaveštenje u stanju EXPIRED ili posle `expires_at`; spisak, straničenje i naslovi nepromenjeni. Paket `scripts/sql/f173_inbox_unread_not_expired_20261205.sql` (+ rollback, preimage md5 `4897d93c…`, test `f173-inbox-unread-not-expired.test.cjs`). Preflight: md5 i ACL = preimage, ledger 427, funkcija nije u R10 listama. Postflight: ledger 428, md5 `e7566c31…`, ACL isti. Readback kao probni nalog sa isteklim obaveštenjima: nepročitano 15 (staro pravilo 21), stavki 21.
+- **O-22 / FA-005 (IZVOR):** `OwnTaskCard` skriva broj izabranih samo za jedno mesto („0/1“); „0/6 izabrano“ ostaje uz „Još nema prijava“. Test `fa005-own-task-capacity.test.cjs` (pada na starom kodu).
+- **O-23 (IZVOR, build):** `EXPO_PUBLIC_EX07_SAFETY_TARGET_NAME=1` u `eas.json` preview profilu (DEV `rpc_read_safety_target` postoji); production profil nepromenjen. Vidi se tek u sledećem APK-u.
+- **Nije:** PROD; uređaj.
+

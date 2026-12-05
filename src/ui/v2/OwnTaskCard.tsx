@@ -72,8 +72,9 @@ function OwnTaskCardBase({ item, onOpen, onApplications, disabled = false, secti
   const people = item.stanje === 'NACRT'
     ? ukupno > 1 ? `Treba ${osoba(ukupno)}` : null
     : knownCapacity ? `${popunjeno}/${ukupno} izabrano` : 'Popunjenost nije dostupna';
-  // "Još nema prijava" already says nobody is chosen; "0/1 izabrano" beside it said it twice (owner, 26.11.2026).
-  const shownPeople = knownCapacity && popunjeno === 0 && sentence && item.stanje !== 'NACRT' ? null : people;
+  // "Još nema prijava" already says nobody is chosen; "0/1 izabrano" beside it said it twice (owner, 26.11.2026). With more than one
+  // place the count still tells how many people the task needs, so "0/6 izabrano" stays (owner, 05.12.2026, FA-005).
+  const shownPeople = knownCapacity && popunjeno === 0 && ukupno === 1 && sentence && item.stanje !== 'NACRT' ? null : people;
   const spokenPeople = item.stanje === 'NACRT' ? people
     : knownCapacity ? `Izabrani izvršioci: ${popunjeno} od ${ukupno}` : people;
   const spoken = taskSpoken({ status: chipWords, urgent, value, budget: true, place: place.text, schedule, requirement: null,
