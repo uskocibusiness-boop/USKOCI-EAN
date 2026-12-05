@@ -128,11 +128,14 @@ export function AiConversationShell(p: AiConversationShellProps) {
   const [modeChoice, setModeChoice] = useState({ key: p.conversationKey, mode: 'auto' });
   const selectedInputMode = !p.voice ? 'keyboard' : modeChoice.key === p.conversationKey && modeChoice.mode !== 'auto'
     ? modeChoice.mode : p.value.trim() ? 'keyboard' : p.initialInputMode ?? 'voice';
-  const captureInputMode = useRef({ key: p.conversationKey, mode: selectedInputMode });
-  if (!p.voice || p.voice.state.phase === 'IDLE' || captureInputMode.current.key !== p.conversationKey) {
-    captureInputMode.current = { key: p.conversationKey, mode: selectedInputMode };
+  // While the microphone is busy the input control stays as it was when capture began (state from the previous
+  // render, advanced during render only when it differs; no ref is read while rendering).
+  const [captured, setCaptured] = useState({ key: p.conversationKey, mode: selectedInputMode });
+  const followSelection = !p.voice || p.voice.state.phase === 'IDLE' || captured.key !== p.conversationKey;
+  if (followSelection && (captured.key !== p.conversationKey || captured.mode !== selectedInputMode)) {
+    setCaptured({ key: p.conversationKey, mode: selectedInputMode });
   }
-  const inputMode = captureInputMode.current.mode;
+  const inputMode = followSelection ? selectedInputMode : captured.mode;
   const voiceMode = inputMode === 'voice';
   // The alternative gesture uses this same controller, never a second conversation screen.
   const [holdHint, setHoldHint] = useState(false);
@@ -257,6 +260,7 @@ export function AiConversationShell(p: AiConversationShellProps) {
   const streamText = live.committedId ? '' : live.text;
   // The live row is still adding words: its growth may glide the thread instead of stepping it.
   const revealing = useRef(false);
+  const setRevealing = useCallback((value: boolean) => { revealing.current = value; }, []);
   const notice = useConfirmSheet({ reduced });
   const arrival = useConversationArrival(p);
   const compact = keyboard || height < 760 || textScale >= 1.3 || p.pending;
@@ -277,11 +281,6 @@ export function AiConversationShell(p: AiConversationShellProps) {
     const hide = Keyboard.addListener('keyboardDidHide', () => { setKeyboard(false); followAfterLayout(); });
     return () => { show.remove(); hide.remove(); cancelFollow(); };
   }, [cancelFollow, followAfterLayout]);
-  useEffect(() => {
-    if (shownSentMessage) {
-      latest(true);
-    }
-  }, [shownSentMessage]);
   const phase = p.voice?.state.phase ?? 'IDLE';
   // The advice after a tap goes as soon as the microphone does anything.
   useEffect(() => { if (phase !== 'IDLE') setHoldHint(false); }, [phase]);
@@ -326,6 +325,10 @@ export function AiConversationShell(p: AiConversationShellProps) {
     cancelContextReveal(); cancelFollow(); userScrolling.current = false; momentumAllowed.current = false;
     followLatest.current = true; setReadingEarlier(false); scrollLatest(animated);
   };
+  // A message you just sent brings the thread to its end (declared after `latest`, which it uses).
+  useEffect(() => {
+    if (shownSentMessage) latest(true);
+  }, [shownSentMessage]);
 
   const hasText = p.value.trim().length > 0;
   // Unknown does not mean failed: only the caller's explicit retry grant can
@@ -497,7 +500,7 @@ export function AiConversationShell(p: AiConversationShellProps) {
             collapsable={false} testID={replyKey === message.id ? 'ai-latest-reply' : undefined} onLayout={replyKey === message.id ? () => followAfterLayout() : undefined}>
           {message.id === live.committedId
             // The reply that was being written keeps its row and continues to its end; it gets no second entrance.
-            ? <LiveReply owner={live.owner} text={message.body} committed reduced={reduced} typing={false} onRevealing={revealing}
+            ? <LiveReply owner={live.owner} text={message.body} committed reduced={reduced} typing={false} onRevealing={setRevealing}
                 showSpeaker={index === 0 || !p.messages[index - 1].fromAi} accessibilityLabel={`USKOČI: ${message.body}`}
                 textStyle={!p.questionFocus || p.closed ? s.answer : index === p.messages.length - 1 && !p.sentMessage ? s.question : s.earlier} />
             : <Turn {...message}
@@ -518,10 +521,10 @@ export function AiConversationShell(p: AiConversationShellProps) {
           ...(!live.committedId && (streamText || typingShown) ? [<View key={LIVE_ROW} collapsable={false}>
             {streamText
               ? <LiveReply testID="ai-stream-preview" owner={live.owner} text={streamText} committed={false} reduced={reduced} typing={false}
-                  onRevealing={revealing} showSpeaker={!!shownSentMessage || !last?.fromAi} accessibilityLabel={`USKOČI: ${streamText}`}
+                  onRevealing={setRevealing} showSpeaker={!!shownSentMessage || !last?.fromAi} accessibilityLabel={`USKOČI: ${streamText}`}
                   textStyle={p.questionFocus ? s.question : s.answer} />
               : <LiveReply testID="ai-typing" owner={live.owner} text="" committed={false} reduced={reduced} typing
-                  onRevealing={revealing} showSpeaker={!!shownSentMessage || !last?.fromAi} accessibilityLabel="USKOČI piše odgovor"
+                  onRevealing={setRevealing} showSpeaker={!!shownSentMessage || !last?.fromAi} accessibilityLabel="USKOČI piše odgovor"
                   textStyle={p.questionFocus ? s.question : s.answer} />}
           </View>] : [])]}
         {p.busy && !streamText && p.busyLabel ? <View testID="ai-command-progress"
@@ -652,7 +655,8 @@ function Mark() {
 
 /** One of three dots that rise and fall while an answer is being written. */
 function TypingDot({ index, reduced }: { index: number; reduced: boolean }) {
-  const life = useRef(new NativeAnimated.Value(0)).current;
+  // One driver for the life of the dot (a ref initializer allocated a new, unused Value on every render).
+  const [life] = useState(() => new NativeAnimated.Value(0));
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => setForeground(state === 'active'));
@@ -685,11 +689,11 @@ const TEXT_FADE = FadeIn.duration(sys.motion.enter).easing(ReanimatedEasing.bezi
  */
 const LiveReply = memo(function LiveReply({ owner, text, committed, reduced, typing, showSpeaker, textStyle, testID, accessibilityLabel, onRevealing }: {
   owner: object; text: string; committed: boolean; reduced: boolean; typing: boolean; showSpeaker: boolean;
-  textStyle: TextStyle; testID?: string; accessibilityLabel: string; onRevealing: { current: boolean };
+  textStyle: TextStyle; testID?: string; accessibilityLabel: string; onRevealing: (revealing: boolean) => void;
 }) {
   const shown = usePacedReveal(owner, text, { reduced, committed });
-  useLayoutEffect(() => { onRevealing.current = !!text && shown !== text; });
-  useEffect(() => () => { onRevealing.current = false; }, [onRevealing]);
+  useLayoutEffect(() => { onRevealing(!!text && shown !== text); });
+  useEffect(() => () => onRevealing(false), [onRevealing]);
   return <View testID={testID} accessibilityLabel={accessibilityLabel}
     accessibilityLiveRegion={typing && !shown ? 'polite' : 'none'} style={s.assistant}>
     {showSpeaker ? <Mark /> : null}

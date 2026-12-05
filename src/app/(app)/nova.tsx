@@ -19,6 +19,7 @@ import { uuid } from '../../data/serverReceipt';
 import { takeAiCorrection, type AiCorrectionIntent } from '../../data/aiCorrectionIntent';
 import { useOwnedEditor } from '../../hooks/useOwnedEditor';
 import { noviUuidZahtevId } from '../../lib/idempotencija';
+import { settle } from '../../lib/settle';
 import { sesijaSada, useSesija } from '../../store/sesija';
 
 
@@ -95,6 +96,8 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
   const [recoveryConversation, setRecoveryConversation] = useState<string | null>(null);
   const [corruptLocalIntent, setCorruptLocalIntent] = useState(false);
   const [streamingText, setStreamingText] = useState('');
+  // Declared before the focus cleanup that clears it (WI-40: no use before declaration).
+  const [photoSourceAfterOpen, setPhotoSourceAfterOpen] = useState<PhotoSource | null>(null);
   const [resumeIssue, setResumeIssue] = useState<{ conversationId: string; clientRequestId: string; message: string } | null>(null);
   const preparedFlight = useRef<object | null>(null);
   const streamAbort = useRef<AbortController | null>(null);
@@ -313,7 +316,6 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
   // The draft's photos (the conversation's "+"): the task photo screen's own upload path and journal, bound to this conversation.
   const photos = useTaskPhotoUploads(razgovorId || null);
   // A source chosen before the conversation existed waits here until opening it is confirmed and its photos are read.
-  const [photoSourceAfterOpen, setPhotoSourceAfterOpen] = useState<PhotoSource | null>(null);
   const view = useMemo(() => ({}), [editor.data]), currentView = useRef(view);
   currentView.current = view;
   const renderedFocus = focus.current;
@@ -378,7 +380,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
     locationFlight.current = pointLease;
     // Marked inside the admitted command only: a retained second tap that the editor refuses must not clear the first one.
     const flight = {};
-    try { await editor.save(async () => {
+    await settle(() => editor.save(async () => {
       sendFlight.current = flight;
       // The first word is what makes the conversation exist. `openRequestId` is fixed for this
       // screen, so a second tap or a retry asks for the same conversation rather than another one.
@@ -408,8 +410,9 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
       const presence = restartOwner.current;
       const semanticHint: { value: AiConversationIntent | null } = { value: null };
       setStreamingText('');
-      let result: Ishod<AiNeedTurnStatus>;
-      try {
+      // settle = try/finally the compiler can lower (WI-40).
+      const result = await settle(async () => {
+        let result: Ishod<AiNeedTurnStatus>;
         if (command.locationContext) {
           const resolved = await resolveLocationDialogue({ mode: 'locationReply', conversationId: id,
             text: command.body ?? '', clientRequestId: command.id, locationContext: command.locationContext }, {
@@ -448,9 +451,10 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
           if (result.ok && result.podatak.state === 'SUCCEEDED' && isCurrent() && request.current === command && !abort.signal.aborted)
             turnRoles.current[result.podatak.receipt.assistantMessageId] = 'ordinary';
         }
-      } finally {
+        return result;
+      }, () => {
         if (streamAbort.current === abort) streamAbort.current = null;
-      }
+      });
       if (!isCurrent()) return { ok: false, kod: 'AI_INTAKE_CHANGED', poruka: 'Ponovo otvorite razgovor.' };
       unconfirmedSend.current = !result.ok && result.kod === SEND_UNCONFIRMED_CODE ? result.poruka : null;
       if (!result.ok) {
@@ -488,11 +492,11 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
       }
       if (isCurrent()) setStreamingText('');
       return nextRead;
-    }); } finally {
+    }), () => {
       if (sendFlight.current === flight) sendFlight.current = null;
       pointLease?.cancel();
       if (locationFlight.current === pointLease) locationFlight.current = null;
-    }
+    });
   };
   const resumePrepared = async () => {
     const command = request.current, id = razgovorId;
@@ -500,11 +504,11 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
       || !renderedForeground || restartOwner.current !== renderedForeground
       || voice.controller.getSnapshot().phase !== 'IDLE') return;
     const flight = {};
-    try { await editor.save(async () => {
+    await settle(() => editor.save(async () => {
       sendFlight.current = flight; preparedFlight.current = flight; setRoleSuggestion(null); setResumeIssue(null); setStreamingText('');
       const abort = new AbortController(); streamAbort.current?.abort(); streamAbort.current = abort;
       const currentResume = () => isCurrent() && restartOwner.current === renderedForeground && !abort.signal.aborted;
-      try {
+      return settle(async () => {
         const sent = await aiNeedV2Izvor.resumePrepared(id, command.id, { signal: abort.signal,
           onText: delta => { if (currentResume() && request.current === command) setStreamingText(value => value + delta); } });
         if (!currentResume()) return { ok: false, kod: 'AI_INTAKE_CHANGED', poruka: 'Ponovo otvorite razgovor.' };
@@ -517,9 +521,9 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
         if (checked.ok && !sent.ok && request.current === command && checked.podatak.turn?.state !== 'SUCCEEDED')
           setResumeIssue({ conversationId: id, clientRequestId: command.id, message: sent.poruka });
         return checked.ok ? checked : sent.ok ? checked : sent;
-      } finally { if (streamAbort.current === abort) streamAbort.current = null;
-        if (preparedFlight.current === flight) preparedFlight.current = null; }
-    }); } finally { if (sendFlight.current === flight) sendFlight.current = null; }
+      }, () => { if (streamAbort.current === abort) streamAbort.current = null;
+        if (preparedFlight.current === flight) preparedFlight.current = null; });
+    }), () => { if (sendFlight.current === flight) sendFlight.current = null; });
   };
   const cancelPendingTurn = () => {
     const command = request.current;

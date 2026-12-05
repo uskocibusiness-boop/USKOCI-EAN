@@ -95,6 +95,7 @@ for (const state of ['FAILED', 'SUCCEEDED', 'PROCESSING']) test(`Need: budget re
   const checked = ok({ conversation: previous, turn: { state } });
   let returned;
   const submit = actualNeedSubmit({
+    settle: h.load('src/lib/settle.ts').settle,
     canAct: () => true, canSubmit: true, setRoleSuggestion() {}, request: { current: null },
     roleOfferPrompted: { current: null }, isExplicitWorkerOffer: () => false,
     locationFlight: { current: null }, sendFlight: { current: null },

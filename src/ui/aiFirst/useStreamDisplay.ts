@@ -227,20 +227,28 @@ export function usePacedReveal(owner: object, target: string, options: { reduced
   return shown;
 }
 
+function sameMemory(a: Memory | null, b: Memory): boolean {
+  return !!a && a.owner === b.owner && a.key === b.key && a.sent === b.sent && a.pending === b.pending && a.baseline === b.baseline
+    && a.received === b.received && a.target === b.target && a.live === b.live && a.committedId === b.committedId && a.ended === b.ended;
+}
+
 /**
  * Presentation only: which received text belongs to the live assistant row and
  * which completed row has taken that row over. Real deltas only; a readback row
  * always wins. Pacing happens where the text is drawn (usePacedReveal).
  */
 export function useStreamDisplay(input: Input): StreamDisplay {
-  const memory = useRef<Memory | null>(null);
+  // WI-40: the previous turn is React state, updated during render when it changes ("storing information from
+  // previous renders"). An abandoned or StrictMode render discards its own update, exactly like the former
+  // commit-time ref, but nothing reads a ref during render, so the compiler can memoize this hook.
+  const [previous, setMemory] = useState<Memory | null>(null);
+  const committed = useRef<Memory | null>(null);
   const raw = input.streamingText ?? '';
   // Scope a quiet-tail timer to the actual reveal owner, not only its text.
   // Identical text in a retry or different conversation is not the same turn.
   const [quiet, setQuiet] = useState<{ owner: object; raw: string } | null>(null);
   const sent = input.sentMessage?.trim() || null;
   const lastAi = input.messages.findLast(message => message.fromAi);
-  const previous = memory.current;
   // Callers already clear their stream on abort, retry and account teardown.
   // A new sent draft or a fresh pending turn also separates back-to-back turns.
   const replace = !previous || previous.key !== input.conversationKey
@@ -272,17 +280,17 @@ export function useStreamDisplay(input: Input): StreamDisplay {
   }
   const text = next.committedId ? input.messages.find(message => message.id === next.committedId)?.body ?? '' : next.target;
   if (!next.live && (text || input.typing)) next = { ...next, live: true };
-  // Commit bookkeeping only after React commits this render. StrictMode or an
-  // abandoned render cannot consume the next turn or overwrite visible text.
+  // Converges in one extra pass: recomputing from `next` yields an equal memory.
+  if (!sameMemory(previous, next)) setMemory(next);
   const settled = next;
-  useLayoutEffect(() => { memory.current = settled; });
+  useLayoutEffect(() => { committed.current = settled; });
   const quietOwner = next.owner;
   const waitForTail = !next.committedId && !next.ended && !!raw
     && raw === next.received && raw !== next.target && PLAIN_LAST.test(raw);
   useEffect(() => {
     if (!waitForTail) return;
     const timer = setTimeout(() => {
-      if (memory.current?.owner === quietOwner && memory.current.received === raw) {
+      if (committed.current?.owner === quietOwner && committed.current.received === raw) {
         setQuiet({ owner: quietOwner, raw });
       }
     }, STREAM_QUIET_MS);

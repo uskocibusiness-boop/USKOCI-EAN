@@ -11,6 +11,7 @@ import { uuid } from '../../../data/serverReceipt';
 import { rememberAiCorrection, takeAiCorrection, type AiCorrectionIntent } from '../../../data/aiCorrectionIntent';
 import { useOwnedEditor } from '../../../hooks/useOwnedEditor';
 import { noviUuidZahtevId } from '../../../lib/idempotencija';
+import { settle } from '../../../lib/settle';
 import { sesijaSada, useSesija } from '../../../store/sesija';
 
 import { useHoldToTalk } from '../../../features/voice/useHoldToTalk';
@@ -43,18 +44,20 @@ export default function WorkerConversationRoute(){
   // A topic-only navigation can replace search params on a retained route. Keep
   // its owned conversation, including an unsent draft; an explicit new ID or
   // account generation still starts a separate boundary.
-  const retained=useRef({owner,id:cid,entryKey});
+  const [kept,setKept]=useState({owner,id:cid,entryKey});
   // Explicit restart must clear the retained ID on the same mounted tab. Merely
   // removing conversationId is also used by topic navigation, so it cannot reset.
-  if(retained.current.owner!==owner||(entryKey!==undefined&&entryKey!==retained.current.entryKey))retained.current={owner,id:cid,entryKey};
-  else if(cid!==undefined)retained.current.id=cid;
-  const conversationId=cid??retained.current.id;
+  // (WI-40: state from the previous render, advanced during render only when it changes; no ref read while rendering.)
+  const retained=kept.owner!==owner||(entryKey!==undefined&&entryKey!==kept.entryKey)?{owner,id:cid,entryKey}
+   :cid!==undefined&&cid!==kept.id?{...kept,id:cid}:kept;
+  if(retained!==kept)setKept(retained);
+  const conversationId=cid??retained.id;
   const invalid=(params.conversationId!==undefined&&cid===undefined)
     ||(params.entryKey!==undefined&&entryKey===undefined)
     ||(params.activationRequest!==undefined&&activationRequest===undefined)
     ||(params.handoffToken!==undefined&&handoffToken===undefined)
     ||(conversationId!==undefined&&!uuid(conversationId));
-  return <OwnedWorkerConversation key={`${owner}:${retained.current.entryKey??''}:${conversationId??''}:${handoffToken??''}`}
+  return <OwnedWorkerConversation key={`${owner}:${retained.entryKey??''}:${conversationId??''}:${handoffToken??''}`}
     initialId={conversationId} invalid={invalid} correctionToken={params.aiCorrection} activationRequest={activationRequest} handoffToken={handoffToken}/>;
 }
 function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRequest,handoffToken}:{initialId?:string;invalid:boolean;correctionToken?:unknown;activationRequest?:string;handoffToken?:string}){
@@ -243,9 +246,9 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
   const canAct=()=>current()&&panelScope.current===renderedPanel&&!resuming&&!editor.busy&&!editor.loading&&editor.loaded&&!editor.uncertain&&!!data;
   const savePanel=async(activity:Exclude<ReviewActivity,null>,command:()=>Promise<Ishod<WorkerAiSnapshot>>)=>{
     setReviewActivity(activity);
-    try{return await editor.save(async()=>{
-      panelWrite.current=true;try{return await command();}finally{panelWrite.current=false;}
-    });}finally{setReviewActivity(null);}
+    return settle(()=>editor.save(async()=>{
+      panelWrite.current=true;return settle(command,()=>{panelWrite.current=false;});
+    }),()=>{setReviewActivity(null);});
   };
   const turn=data?.turn,awaiting=turn?.state==='PROCESSING'||turn?.state==='UNKNOWN_OUTCOME';
   const writable=data?.status==='OPEN'&&!data.stale&&data.safety!=='BLOCK'&&data.safety!=='REVIEW';
@@ -268,10 +271,10 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
       if(!command.text)return unavailable();pending.current=command;intentChanged(n=>n+1);setRecovery(null);
       const controller=new AbortController();abort.current=controller;setStream('');
       const semanticHint:{value:AiConversationIntent|null}={value:null};
-      try{
+      return settle(async()=>{
         await journal.save({accountId:accountId!,conversationId:data.conversationId,clientRequestId:command.id});
         if(!current()||controller.signal.aborted)return unavailable();
-        const sent=await api.send(data.conversationId,command.text,command.id,{signal:controller.signal,
+        const sent=await api.send(data.conversationId,command.text!,command.id,{signal:controller.signal,
           onConversationIntent:intent=>{semanticHint.value=intent;},
           onText:delta=>{if(current()&&!controller.signal.aborted&&pending.current===command)setStream(value=>value+delta);}});
         if(!current())return unavailable();
@@ -287,8 +290,8 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
           if(canonical.conversationId===data.conversationId&&canonical.turn?.state==='SUCCEEDED'
             &&canonical.turn.turnId===sent.podatak.turnId&&canonical.turn.clientRequestId===command.id
             &&canonical.safety!=='BLOCK'&&canonical.safety!=='REVIEW'&&last?.role==='ASSISTANT'
-            &&userMessage?.role==='USER'&&userMessage.body.trim()===command.text.trim()){
-            setRoleSuggestion({text:command.text,conversationId:data.conversationId,clientRequestId:command.id,
+            &&userMessage?.role==='USER'&&userMessage.body.trim()===command.text!.trim()){
+            setRoleSuggestion({text:command.text!,conversationId:data.conversationId,clientRequestId:command.id,
               turnId:sent.podatak.turnId,assistantMessageId:last.id});
           }
         }
@@ -302,7 +305,7 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
           &&(recovered.state==='SUCCEEDED'||recovered.state==='PROCESSING');
         if(result.ok&&!sent.ok&&!reconciled)setTurnIssue({conversationId:result.podatak.conversationId,message:sent.poruka});
         return result.ok?result:sent.ok?result:sent;
-      }finally{if(abort.current===controller)abort.current=null;}
+      },()=>{if(abort.current===controller)abort.current=null;});
     });
   };
   const keepTranscript=(text:string)=>{
@@ -353,7 +356,7 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
       setPreparedRecovery(null);setRoleSuggestion(null);setTurnIssue(null);setStream('');
       const controller=new AbortController();abort.current=controller;
       const currentResume=()=>current()&&foregroundGeneration.current===renderedForeground&&!controller.signal.aborted;
-      try{
+      return settle(async()=>{
         const sent=await api.resumePrepared(data.conversationId,command.id,{signal:controller.signal,
           onText:delta=>{if(currentResume()&&pending.current===command)setStream(value=>value+delta);}});
         if(!currentResume())return unavailable();
@@ -364,7 +367,7 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
         if(checked.ok&&!sent.ok&&pending.current===command&&checked.podatak.turn?.state!=='SUCCEEDED')
           setTurnIssue({conversationId:checked.podatak.conversationId,message:sent.poruka});
         return checked.ok?checked:sent.ok?checked:sent;
-      }finally{if(abort.current===controller)abort.current=null;}
+      },()=>{if(abort.current===controller)abort.current=null;});
     });
   };
   const leave=(navigate:()=>void)=>{

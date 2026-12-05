@@ -48,3 +48,45 @@ test('voice transcript moves from listening notice to one pending conversation b
     await unmount(tree);
   }
 });
+
+test('WI-40 microphone label follows a tap-started capture at once (display state, not a ref read during render)', async () => {
+  const h = createHarness();
+  h.native.AccessibilityInfo = { isScreenReaderEnabled: async () => false, addEventListener: () => ({ remove() {} }) };
+  h.stubs['react-native-reanimated'] = { __esModule: true, default: { Text: 'AnimatedText', View: 'AnimatedView' }, FadeIn: { duration: () => ({}) } };
+  h.stubs['phosphor-react-native'] = { HourglassMedium: 'HourglassMedium', Microphone: 'Microphone', StopCircle: 'StopCircle' };
+  h.stubs['src/features/voice/holdToTalk.ts'] = { VOICE_ERROR_COPY: {}, voiceErrorCopy: () => 'Greška u govoru' };
+  h.stubs['src/lib/idempotencija.ts'] = { noviUuidZahtevId: () => 'request-id' };
+  h.stubs['src/ui/system/PermissionRecovery.tsx'] = { PermissionRecovery: 'PermissionRecovery' };
+  h.stubs['src/ui/system/haptics.ts'] = { tick() {} };
+  h.stubs['src/ui/system/motion.ts'] = { useReducedMotion: () => true };
+  h.stubs['src/ui/system/tokens.ts'] = { sys: { color: { green: '#123', ink: '#123', muted: '#456', danger: '#f00', wash: '#fff', lineStrong: '#ddd', onGreen: '#fff',
+    artRole: { ai: { soft: '#eee', front: '#123' } } }, conversation: { userSoft: '#eee', userSoftEdge: '#ddd' }, type: { body: { lineHeight: 24 } },
+    radius: { pill: 100 }, motion: { arrive: { duration: 100 } } } };
+  const anim = () => ({ start() {}, stop() {} });
+  h.native.Animated = { View: 'AnimatedView', Value: class { setValue() {} interpolate() { return 0; } }, loop: anim, sequence: anim, timing: anim };
+  h.native.Easing = { inOut: v => v, ease: 0 };
+  h.native.ActivityIndicator = 'ActivityIndicator';
+  h.native.Pressable = 'Pressable';
+  const { VoiceComposer } = h.load('src/ui/aiFirst/VoiceComposer.tsx');
+  const calls = [];
+  const controller = { begin: id => { calls.push(['begin', id]); return true; }, release: id => { calls.push(['release', id]); }, cancel() {} };
+  const idle = { phase: 'IDLE', finalText: '', interimText: '', audioLevel: null, error: null, fallbackText: null, session: null };
+  const props = state => ({ state, controller, disabled: false, onKeepText: () => false });
+  const tree = await mount(VoiceComposer, props(idle));
+  const mic = () => nodes(tree, n => n.props.testID === 'voice-mic')[0];
+  try {
+    await RTR.act(async () => mic().props.onResponderGrant({ nativeEvent: { pageX: 0, pageY: 0 } }));
+    assert.deepEqual(calls[0], ['begin', 'request-id']);
+    const listening = { ...idle, phase: 'LISTENING', session: { mode: 'hold' } };
+    await RTR.act(async () => tree.update(React.createElement(VoiceComposer, props(listening))));
+    assert.equal(mic().props.accessibilityLabel, 'Slušamo — pustite da pošaljete', 'a press that is still down is a hold');
+    await RTR.act(async () => mic().props.onResponderRelease());
+    assert.equal(mic().props.accessibilityLabel, 'Zaustavite i pošaljite', 'a short tap latches: the label says the next tap sends, without waiting for another render');
+    assert.equal(calls.length, 1, 'the tap itself sends nothing');
+    await RTR.act(async () => mic().props.onResponderGrant({ nativeEvent: { pageX: 0, pageY: 0 } }));
+    await RTR.act(async () => mic().props.onResponderRelease());
+    assert.deepEqual(calls[1], ['release', 'request-id'], 'the second tap stops and sends');
+    await RTR.act(async () => tree.update(React.createElement(VoiceComposer, props(idle))));
+    assert.equal(mic().props.accessibilityLabel, 'Dodirnite ili držite da govorite');
+  } finally { await unmount(tree); }
+});

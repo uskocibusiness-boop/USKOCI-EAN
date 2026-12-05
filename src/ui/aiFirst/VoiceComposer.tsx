@@ -52,18 +52,23 @@ export function useVoiceScreenReader(): boolean {
 /** Whether the text of this capture goes to the field for review: from the running session, else from the screen reader. */
 const reviewing = (state: VoiceSnapshot, reader: boolean) => state.session ? state.session.mode === 'accessible' : reader;
 
+const SHOWN_IDLE = { held: false, tap: false, latched: false };
+
 /** The microphone keeps its gesture; the ordinary AI pill uses a practical 52 px target. */
 export function VoiceComposer(p: VoiceInput & { onTooShort?: () => void; size?: 48 | 52 | 60 | 64; tapToTalk?: boolean; reviewFirst?: boolean }) {
   const reader = useVoiceScreenReader();
   const reduced = useReducedMotion();
-  const pulseAnim = useRef(new Animated.Value(0)).current;
+  const [pulseAnim] = useState(() => new Animated.Value(0));
+  // Refs answer the touch handlers synchronously; what the control shows is the `shown` state, set at the same points.
   const gesture = useRef<string | null>(null), startX = useRef(0), startY = useRef(0);
   const gestureTap = useRef(false);
+  const [shown, setShown] = useState({ held: false, tap: false, latched: false });
   // Gesture and delivery are independent. A held recording can be reviewed; a tapped
   // recording can auto-send. Screen readers always retain the explicit review step.
-  const explicit = p.state.phase !== 'IDLE' && gesture.current ? gestureTap.current : reader;
+  const explicit = p.state.phase !== 'IDLE' && shown.held ? shown.tap : reader;
   // Owner, 26.11.2026: a short tap starts listening and the next tap sends; holding still works and sends on release.
   const latched = useRef(false), pressedAt = useRef(0), stopping = useRef(false);
+  const show = (held: boolean) => setShown({ held, tap: gestureTap.current, latched: latched.current });
   const { phase } = p.state;
   const active = voiceActive(p.state);
   const occupied = phase !== 'IDLE' && !active;
@@ -80,7 +85,7 @@ export function VoiceComposer(p: VoiceInput & { onTooShort?: () => void; size?: 
   useEffect(() => { if (phase === 'LISTENING' && gesture.current) tick('gestureStart'); }, [phase]);
   // A recording that fails says so with the error tick, here and not in the notice, so the same error is not felt twice.
   useEffect(() => { if (p.state.error) tick('error'); }, [p.state.error]);
-  useEffect(() => { if (phase === 'IDLE') { gesture.current = null; latched.current = false; stopping.current = false; } }, [phase]);
+  useEffect(() => { if (phase === 'IDLE') { gesture.current = null; latched.current = false; stopping.current = false; setShown(SHOWN_IDLE); } }, [phase]);
   useEffect(() => {
     if (listening && !reduced && targetSize === 64) {
       const loop = Animated.loop(
@@ -101,10 +106,12 @@ export function VoiceComposer(p: VoiceInput & { onTooShort?: () => void; size?: 
     // The controller's existing `accessible` mode routes the transcript to the draft.
     // It does not define the responder gesture used by this component.
     if (!p.controller.begin(id, reader || p.reviewFirst ? 'accessible' : 'hold')) gesture.current = null;
+    show(gesture.current !== null);
   };
   const release = () => {
     const id = gesture.current; gesture.current = null; latched.current = false;
     if (!id) return;
+    show(false);
     // A tap on a held control does nothing a person can see, so the composer says how it works.
     const early = phase !== 'LISTENING';
     if (!early) tick('gestureEnd');
@@ -113,11 +120,11 @@ export function VoiceComposer(p: VoiceInput & { onTooShort?: () => void; size?: 
   };
   // A running capture is said and drawn in its own mode; before one starts, the mode is the screen reader's.
   const review = reviewing(p.state, reader || !!p.reviewFirst);
-  const label = listening ? explicit || latched.current ? review ? 'Zaustavite i pregledajte tekst' : 'Zaustavite i pošaljite'
+  const label = listening ? explicit || shown.latched ? review ? 'Zaustavite i pregledajte tekst' : 'Zaustavite i pošaljite'
     : review ? 'Slušamo — pustite za pregled' : 'Slušamo — pustite da pošaljete'
     : PHASE_WORDS[phase] ?? (explicit ? 'Pokrenite govorni unos' : 'Dodirnite ili držite da govorite');
   const waiting = phase === 'PERMISSION_PENDING' || phase === 'PREPARING' || phase === 'STARTING' || phase === 'FINALIZING';
-  const cancel = () => { if (gesture.current) { gesture.current = null; latched.current = false; tick('cancel'); p.controller.cancel('gesture'); } };
+  const cancel = () => { if (gesture.current) { gesture.current = null; latched.current = false; show(false); tick('cancel'); p.controller.cancel('gesture'); } };
   // The second touch of a tap-started recording only stops it; the first decides by how long it was held.
   const press = () => {
     if (gesture.current && latched.current) { stopping.current = true; return; }
@@ -126,7 +133,7 @@ export function VoiceComposer(p: VoiceInput & { onTooShort?: () => void; size?: 
   const lift = () => {
     if (stopping.current) { stopping.current = false; release(); return; }
     if (!gesture.current) return;
-    if (Date.now() - pressedAt.current < TAP_MS) { latched.current = true; return; }
+    if (Date.now() - pressedAt.current < TAP_MS) { latched.current = true; show(true); return; }
     release();
   };
   return <MicTarget testID="voice-mic" accessible accessibilityRole="button" accessibilityLabel={label}
@@ -229,7 +236,7 @@ export function VoiceNotice(p: VoiceInput & { tapToTalk?: boolean; hint?: string
   if (state.error || keep) return <View testID="voice-notice" style={s.notice}>
     {state.error ? <T accessibilityLiveRegion="polite" variant="note" style={s.error}>{voiceErrorCopy(state.error, state.fallbackText)}</T> : null}
     {keep ? <V2Action tone="neutral" kind="quiet" compact label="Uredite sačuvani tekst" style={s.start}
-      onPress={() => p.controller.useFallback(p.onKeepText)} /> : null}
+      onPress={() => p.controller.keepFallback(p.onKeepText)} /> : null}
   </View>;
   if (!p.hint) return null;
   // Switch/Voice Access can request the same alternative gesture from the held
