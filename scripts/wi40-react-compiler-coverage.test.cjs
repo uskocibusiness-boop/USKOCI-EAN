@@ -69,6 +69,8 @@ const CLEAN = [
   'src/hooks/useDrawFence.ts', 'src/ui/location/WorkerAreaSearch.tsx', 'src/ui/location/LocationPointEditor.tsx',
   'src/ui/location/NeedLocationForm.tsx', 'src/ui/location/ConversationPointAsk.tsx', 'src/ui/location/LocationOverviewMap.tsx',
   'src/ui/location/ResolvedPinMap.tsx',
+  // photos: state mirrors of pending/previews/focus, outbox reservation from the rendered snapshot
+  'src/ui/media/AuthorizedPhoto.tsx', 'src/ui/media/useTaskPhotoUploads.ts', 'src/hooks/useAgreementPhotos.ts',
 ];
 
 test('WI-40 compiler: target files compile with no bailout', () => {

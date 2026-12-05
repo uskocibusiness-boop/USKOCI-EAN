@@ -45,7 +45,9 @@ function hookFixture() {
   });
   const { useAgreementPhotos } = h.load('src/hooks/useAgreementPhotos.ts');
   const outbox = { getSnapshot: () => ({ capturing: false, entries: [] }) };
-  function Host() { current = useAgreementPhotos(accountId, agreementId, 1, true, outbox); return null; }
+  // The screen hands the hook the outbox snapshot it renders (useAgreementOutbox().state); this outbox never changes.
+  const outboxState = outbox.getSnapshot();
+  function Host() { current = useAgreementPhotos(accountId, agreementId, 1, true, outbox, outboxState); return null; }
   return { Host, session, refs, calls, get current() { return current; },
     setUpload: r => { uploadResult = r; }, setRead: r => { readResult = r; },
     deferUpload: () => { pending = deferred(); return pending; } };

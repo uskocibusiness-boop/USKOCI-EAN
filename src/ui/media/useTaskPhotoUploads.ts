@@ -1,3 +1,4 @@
+import { attempt as attemptRun, settle as settleAfter } from '../../lib/settle';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { useFocusEffect } from 'expo-router';
@@ -49,8 +50,13 @@ export function useTaskPhotoUploads(conversationId: string | null) {
   const [visibleScope, setVisibleScope] = useState<string | null>(null);
   const scopeVisible = visibleScope === scope;
   const focused = useRef<object | null>(null), operation = useRef(false), pending = useRef<Command | null>(null);
+  // What render shows of `pending`: written with it everywhere it changes (WI-40: render does not read the ref).
+  const [pendingShown, setPendingShown] = useState<Command | null>(null);
   const abort = useRef<AbortController | null>(null), leaving = useRef(false), bound = useRef<string | null>(null);
   const queue = useRef<Command[]>([]), kept = useRef(new Map<string, PreparedPhoto>());
+  // The previews render draws: a copy published after every change of `kept`, which handlers keep using (WI-40).
+  const [keptShown, setKeptShown] = useState<ReadonlyMap<string, PreparedPhoto>>(() => new Map());
+  const publishKept = () => setKeptShown(new Map(kept.current));
   const failure = useRef<string | null>(null), skipped = useRef<string | null>(null), interrupted = useRef(0);
   const [photos, setPhotos] = useState<TaskPhotos | null>(null), [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null), [unconfirmed, setUnconfirmed] = useState(false);
@@ -74,7 +80,7 @@ export function useTaskPhotoUploads(conversationId: string | null) {
     if (!asset.selected || settledState(asset.state)) {
       if (key) await AsyncStorage.removeItem(key);
       if (!current()) return;
-      pending.current = null; setUnconfirmed(false); setCanRetry(false); setProcessingPending(false);
+      pending.current = null; setPendingShown(null); setUnconfirmed(false); setCanRetry(false); setProcessingPending(false);
       if (asset.selected && asset.state === 'READY') { readyInSequence.current += 1; say('Fotografija je dodata privatnom nacrtu.', 'success'); }
       else if (asset.selected && asset.state === 'FAILED') say(failure.current ? `${failure.current} Izaberi drugu fotografiju.` : PHOTO_WORDS.failed, 'error');
       else say('Fotografija nije dodata. Možeš izabrati drugu.');
@@ -93,7 +99,7 @@ export function useTaskPhotoUploads(conversationId: string | null) {
       await AsyncStorage.removeItem(key);
       if (!current()) return;
       say('Zapis o slanju nije mogao da se pročita, pa je uklonjen. Ne znamo da li je fotografija stigla.');
-    } else if (stored && !pending.current) pending.current = { id: stored };
+    } else if (stored && !pending.current) { pending.current = { id: stored }; setPendingShown(pending.current); }
     if (pending.current) {
       setUnconfirmed(true);
       const receipt = await mediaClientService.readUploadCommand(pending.current.id);
@@ -115,14 +121,18 @@ export function useTaskPhotoUploads(conversationId: string | null) {
     if (result.ok) { setPhotos(result.podatak); setRecovered(true); }
     else { say(result.poruka, 'error'); setRecovered(false); }
   };
+  // The focus callback reads the latest committed `read` (WI-40: listing it would re-run focus on every render).
+  const readLatest = useRef(read); useSyncRef(readLatest, read);
+  // The visit render belongs to: written with `focused` (WI-40: render does not read the ref).
+  const [focusToken, setFocusToken] = useState<object | null>(null);
   useFocusEffect(useCallback(() => {
-    const token = {}; focused.current = token; leaving.current = false;
+    const token = {}; focused.current = token; setFocusToken(token); leaving.current = false;
     const current = () => focused.current === token && bound.current === scope && owns();
     // Retire the previous scope's memory, NOT its durable journal. That journal
     // is reconciled only when the original account/draft is opened again.
     if (bound.current !== scope) {
       bound.current = scope; abort.current?.abort(); abort.current = null;
-      pending.current = null; kept.current.clear(); setQueue([]); setBatch(null);
+      pending.current = null; setPendingShown(null); kept.current.clear(); publishKept(); setQueue([]); setBatch(null);
       failure.current = null; skipped.current = null; interrupted.current = 0; readyInSequence.current = 0;
       setPhotos(null); setSending(null); setWorking(null); setUnconfirmed(false);
       setCanRetry(false); setProcessingPending(false); setPermissionDenied(false); say(null);
@@ -134,17 +144,17 @@ export function useTaskPhotoUploads(conversationId: string | null) {
     if (interrupted.current) {
       say(`Slanje je prekinuto pre kraja. Izaberi ponovo fotografije koje nisu poslate (${interrupted.current}).`); interrupted.current = 0;
     }
-    void read(current).catch(() => { if (current()) say('Ne možemo da učitamo fotografije. Proveri vezu.', 'error'); })
+    void readLatest.current(current).catch(() => { if (current()) say('Ne možemo da učitamo fotografije. Proveri vezu.', 'error'); })
       .finally(() => { if (current()) { operation.current = false; setBusy(false); } });
     return () => {
-      if (focused.current === token) focused.current = null; abort.current?.abort();
-      if (pending.current) pending.current = { id: pending.current.id };
+      if (focused.current === token) { focused.current = null; setFocusToken(null); } abort.current?.abort();
+      if (pending.current) { pending.current = { id: pending.current.id }; setPendingShown(pending.current); }
       // Bytes never outlive the visit: the waiting photos and every kept preview are dropped.
-      interrupted.current += queue.current.length; setQueue([]); kept.current.clear(); setSending(null); setBatch(null);
+      interrupted.current += queue.current.length; setQueue([]); kept.current.clear(); publishKept(); setSending(null); setBatch(null);
       operation.current = false; setBusy(false); setWorking(null);
     };
   }, [conversationId, key, owns, scope]));
-  const token = focused.current;
+  const token = focusToken;
   const current = () => !!token && focused.current === token && bound.current === scope && owns() && !leaving.current;
   const begin = (what: TaskPhotoWork = null) => { if (!current() || operation.current) return false; operation.current = true; setBusy(true); setWorking(what); return true; };
   const finish = () => { if (current()) { operation.current = false; setBusy(false); setWorking(null); } };
@@ -168,8 +178,8 @@ export function useTaskPhotoUploads(conversationId: string | null) {
     let sent = 0;
     while (current() && !pending.current && queue.current.length) {
       const [command, ...rest] = queue.current; setQueue(rest);
-      pending.current = command; setUnconfirmed(true); setSending(command.id);
-      try { await send(command); } finally { if (current()) setSending(null); }
+      pending.current = command; setPendingShown(command); setUnconfirmed(true); setSending(command.id);
+      await settleAfter(() => send(command), () => { if (current()) setSending(null); });
       if (!current()) return;
       sent += 1; const run = sequence.current; if (run) setBatch({ ...run, done: run.done + 1 });
     }
@@ -181,41 +191,48 @@ export function useTaskPhotoUploads(conversationId: string | null) {
     skipped.current = null; readyInSequence.current = 0; setBatch(null);
   };
   const refresh = async () => { if (!begin('REFRESH')) return;
-    try { await read(current); if (current() && !pending.current && queue.current.length) await drain(); }
-    catch { if (current()) say('Ne možemo da učitamo fotografije. Proveri vezu.', 'error'); } finally { finish(); } };
+    await settleAfter(async () => {
+      const run = await attemptRun(async () => { await read(current); if (current() && !pending.current && queue.current.length) await drain(); });
+      if (run.threw && current()) say('Ne možemo da učitamo fotografije. Proveri vezu.', 'error');
+    }, () => { finish(); }); };
   const list = photos?.photos ?? [];
-  const pendingInList = !!pending.current && list.some(asset => asset.clientRequestId === pending.current?.id);
-  const taken = list.length + (pending.current && !pendingInList ? 1 : 0) + queued.length;
+  const pendingInList = !!pendingShown && list.some(asset => asset.clientRequestId === pendingShown.id);
+  const taken = list.length + (pendingShown && !pendingInList ? 1 : 0) + queued.length;
   const remaining = Math.max(0, PHOTO_LIMIT - taken);
   const pick = async (source: PhotoSource) => {
     if (!recovered || !photos || !key || pending.current || queue.current.length) return;
     const free = PHOTO_LIMIT - photos.photos.length;
     if (free < 1 || !begin('PICK')) return;
-    try {
-      say(null); setPermissionDenied(false); skipped.current = null;
-      const selection = await pickPreparedPhotos(source, current, { limit: free, onProcessing: (index, total) => {
-        if (current()) say(total > 1 ? `Pripremamo fotografije · ${index} od ${total}` : 'Pripremamo fotografiju…', 'progress'); } });
-      if (!selection || !current()) { if (current()) say(null); return; }
-      // Each photo gets its request identity now; it is persisted only when its turn comes, before its bytes leave.
-      const commands = selection.photos.slice(0, free).map(photo => ({ id: noviUuidZahtevId(), photo }));
-      for (const command of commands) kept.current.set(command.id, command.photo);
-      skipped.current = selection.rejected ? photoSelectionSkipped(selection.rejected, selection.firstError) : null;
-      readyInSequence.current = 0; setBatch({ total: commands.length, done: 0 }); setPollRound(value => value + 1);
-      setQueue(commands);
-      await drain();
-    } catch (error) { if (current()) { say(pending.current ? 'Ne znamo da li je slanje uspelo.' : photoSelectionMessage(error), 'error'); setUnconfirmed(!!pending.current);
+    await settleAfter(async () => {
+      const run = await attemptRun(async () => {
+        say(null); setPermissionDenied(false); skipped.current = null;
+        const selection = await pickPreparedPhotos(source, current, { limit: free, onProcessing: (index, total) => {
+          if (current()) say(total > 1 ? `Pripremamo fotografije · ${index} od ${total}` : 'Pripremamo fotografiju…', 'progress'); } });
+        if (!selection || !current()) { if (current()) say(null); return; }
+        // Each photo gets its request identity now; it is persisted only when its turn comes, before its bytes leave.
+        const commands = selection.photos.slice(0, free).map(photo => ({ id: noviUuidZahtevId(), photo }));
+        for (const command of commands) kept.current.set(command.id, command.photo);
+        publishKept();
+        skipped.current = selection.rejected ? photoSelectionSkipped(selection.rejected, selection.firstError) : null;
+        readyInSequence.current = 0; setBatch({ total: commands.length, done: 0 }); setPollRound(value => value + 1);
+        setQueue(commands);
+        await drain();
+      });
+      if (run.threw) { const error = run.error; if (current()) { say(pending.current ? 'Ne znamo da li je slanje uspelo.' : photoSelectionMessage(error), 'error'); setUnconfirmed(!!pending.current);
       // Owner decision 4: a denied camera permission always leaves a way forward (settings or the gallery).
-      setPermissionDenied(!pending.current && (error as { code?: string } | null)?.code === 'PERMISSION'); } }
-    finally { finish(); }
+      setPermissionDenied(!pending.current && (error as { code?: string } | null)?.code === 'PERMISSION'); } } }, () => { finish(); });
   };
   const retry = async () => {
     if (!canRetry || !pending.current?.photo || !begin('RETRY')) return;
-    try {
-      const command = pending.current; setSending(command.id);
-      await send(command);
-      if (current()) setSending(null);
-      if (current() && !pending.current && queue.current.length) await drain();
-    } catch { if (current()) say('Ne znamo da li su fotografije poslate.', 'error'); } finally { if (current()) setSending(null); finish(); }
+    const command = pending.current;
+    await settleAfter(async () => {
+      const run = await attemptRun(async () => {
+        setSending(command.id);
+        await send(command);
+        if (current()) setSending(null);
+        if (current() && !pending.current && queue.current.length) await drain();
+      });
+      if (run.threw) { if (current()) say('Ne znamo da li su fotografije poslate.', 'error'); } }, () => { if (current()) setSending(null); finish(); });
   };
   // PKG-008 / GAP-0036: the server owns the exit. A tombstone (absent key) or a
   // deselection (admitted key) is the only thing that retires the journal identity;
@@ -223,51 +240,53 @@ export function useTaskPhotoUploads(conversationId: string | null) {
   const cancel = async () => {
     const command = pending.current;
     if (!command || !conversationId || !key || !begin('CANCEL')) return;
-    try {
-      abort.current?.abort();
-      const result = await mediaClientService.cancelUploadCommand({ conversationId, clientRequestId: command.id });
-      if (!current()) return;
-      if (!result.ok) { say(result.poruka, 'error'); return; }
-      await AsyncStorage.removeItem(key);
-      if (!current()) return;
-      pending.current = null; setUnconfirmed(false); setCanRetry(false); setProcessingPending(false); kept.current.delete(command.id);
-      // Stopping one send stops the sequence it belonged to: the photos still waiting are not sent behind the person's back.
-      const dropped = queue.current.length; setQueue([]); setBatch(null); skipped.current = null;
-      say([result.podatak.previousState === null ? 'Slanje je otkazano. Fotografija koja stigne kasnije neće biti prihvaćena.'
-        : 'Slanje je otkazano. Fotografija nije u nacrtu.', dropped ? `Ostale izabrane fotografije nisu poslate (${dropped}).` : null].filter(Boolean).join(' '), 'success');
-      await read(current);
-    } catch { if (current()) say('Ne znamo da li je otkazivanje uspelo.', 'error'); }
-    finally { finish(); }
+    await settleAfter(async () => {
+      const run = await attemptRun(async () => {
+        abort.current?.abort();
+        const result = await mediaClientService.cancelUploadCommand({ conversationId, clientRequestId: command.id });
+        if (!current()) return;
+        if (!result.ok) { say(result.poruka, 'error'); return; }
+        await AsyncStorage.removeItem(key);
+        if (!current()) return;
+        pending.current = null; setPendingShown(null); setUnconfirmed(false); setCanRetry(false); setProcessingPending(false); kept.current.delete(command.id); publishKept();
+        // Stopping one send stops the sequence it belonged to: the photos still waiting are not sent behind the person's back.
+        const dropped = queue.current.length; setQueue([]); setBatch(null); skipped.current = null;
+        say([result.podatak.previousState === null ? 'Slanje je otkazano. Fotografija koja stigne kasnije neće biti prihvaćena.'
+          : 'Slanje je otkazano. Fotografija nije u nacrtu.', dropped ? `Ostale izabrane fotografije nisu poslate (${dropped}).` : null].filter(Boolean).join(' '), 'success');
+        await read(current);
+      });
+      if (run.threw) { if (current()) say('Ne znamo da li je otkazivanje uspelo.', 'error'); } }, () => { finish(); });
   };
   const remove = async (assetId: string) => {
     if (!recovered || pending.current || !conversationId || !begin(`REMOVE:${assetId}`)) return;
-    try {
+    await settleAfter(async () => {
       const result = await mediaClientService.removeTaskPhoto({ conversationId, assetId });
       if (!current()) return;
       if (result.ok) { setPhotos(result.podatak); say('Fotografija je uklonjena iz nacrta.', 'success'); }
       else { setRecovered(false); say(result.poruka, 'error'); }
-    } finally { finish(); }
+    }, () => { finish(); });
   };
   /** A photo the server could not process goes out of the draft, and the same picture is sent again under a new identity. */
   const again = async (assetId: string) => {
     const asset = list.find(item => item.assetId === assetId && item.state === 'FAILED');
     const photo = asset ? kept.current.get(asset.clientRequestId) : undefined;
     if (!asset || !photo || !recovered || pending.current || queue.current.length || !conversationId || !begin('RETRY')) return;
-    try {
-      const result = await mediaClientService.removeTaskPhoto({ conversationId, assetId });
-      if (!current()) return;
-      if (!result.ok) { setRecovered(false); say(result.poruka, 'error'); return; }
-      setPhotos(result.podatak); kept.current.delete(asset.clientRequestId);
-      const command = { id: noviUuidZahtevId(), photo }; kept.current.set(command.id, photo);
-      readyInSequence.current = 0; setBatch({ total: 1, done: 0 }); setPollRound(value => value + 1); setQueue([command]);
-      await drain();
-    } catch { if (current()) say(pending.current ? 'Ne znamo da li je slanje uspelo.' : 'Ne znamo da li su fotografije poslate.', 'error'); }
-    finally { finish(); }
+    await settleAfter(async () => {
+      const run = await attemptRun(async () => {
+        const result = await mediaClientService.removeTaskPhoto({ conversationId, assetId });
+        if (!current()) return;
+        if (!result.ok) { setRecovered(false); say(result.poruka, 'error'); return; }
+        setPhotos(result.podatak); kept.current.delete(asset.clientRequestId);
+        const command = { id: noviUuidZahtevId(), photo }; kept.current.set(command.id, photo); publishKept();
+        readyInSequence.current = 0; setBatch({ total: 1, done: 0 }); setPollRound(value => value + 1); setQueue([command]);
+        await drain();
+      });
+      if (run.threw) { if (current()) say(pending.current ? 'Ne znamo da li je slanje uspelo.' : 'Ne znamo da li su fotografije poslate.', 'error'); } }, () => { finish(); });
   };
   /** A photo that has not left the phone yet goes without a question: nothing about it was saved. */
   const drop = (requestId: string) => {
     if (!current()) return;
-    setQueue(queue.current.filter(command => command.id !== requestId)); kept.current.delete(requestId);
+    setQueue(queue.current.filter(command => command.id !== requestId)); kept.current.delete(requestId); publishKept();
     const run = sequence.current; if (run) setBatch({ ...run, total: Math.max(run.done, run.total - 1) });
   };
   /** The screen is being left: nothing that settles later may act on it. False when it already was (a second tap of Back). */
@@ -284,15 +303,15 @@ export function useTaskPhotoUploads(conversationId: string | null) {
         ? 'Uklonite fotografiju koja nije obrađena ili je pošalji ponovo.' : null;
   const latestContinueReason = useRef(continueReason); useSyncRef(latestContinueReason, continueReason);
   const canContinue = () => current() && !operation.current && !pending.current && !queue.current.length && !latestContinueReason.current;
-  const quiet = useRef<() => Promise<boolean>>(async () => false);
-  quiet.current = async () => {
+  const checkQuietly = async () => {
     if (!current() || operation.current) return false;
     operation.current = true;
-    try { await read(current); } catch { /* The next check, or the person's own, reads again. */ }
-    finally { if (current()) operation.current = false; }
-    if (current() && !pending.current && queue.current.length && begin(null)) { try { await drain(); } finally { finish(); } }
+    // The next check, or the person's own, reads again after a failed read.
+    await settleAfter(() => attemptRun(() => read(current)), () => { if (current()) operation.current = false; });
+    if (current() && !pending.current && queue.current.length && begin(null)) await settleAfter(() => drain(), () => { finish(); });
     return true;
   };
+  const quiet = useRef(checkQuietly); useSyncRef(quiet, checkQuietly);
   useEffect(() => { setPollSpent(false); }, [pollRound, visit]);
   useEffect(() => {
     if (!processing || !conversationId) return;
@@ -309,19 +328,19 @@ export function useTaskPhotoUploads(conversationId: string | null) {
     return () => { stopped = true; stop(); subscription.remove(); };
   }, [processing, conversationId, visit, pollRound]);
 
-  const pendingCommand = pending.current;
+  const pendingCommand = pendingShown;
   const items: TaskPhotoItem[] = [
     ...list.map((asset): TaskPhotoItem => {
       const mine = !!pendingCommand && asset.clientRequestId === pendingCommand.id;
       const state: AttachTileState = asset.state === 'READY' ? { kind: 'READY', assetId: asset.assetId }
         : { kind: asset.state === 'FAILED' ? 'FAILED' : 'PROCESSING' };
       return { key: asset.assetId, requestId: asset.clientRequestId, assetId: asset.assetId, state,
-        preview: kept.current.get(asset.clientRequestId)?.bytes, exit: mine ? 'CANCEL' : 'REMOVE',
-        retry: asset.state === 'FAILED' && kept.current.has(asset.clientRequestId) ? 'AGAIN' : null };
+        preview: keptShown.get(asset.clientRequestId)?.bytes, exit: mine ? 'CANCEL' : 'REMOVE',
+        retry: asset.state === 'FAILED' && keptShown.has(asset.clientRequestId) ? 'AGAIN' : null };
     }),
     ...(pendingCommand && !pendingInList ? [{ key: `pending:${pendingCommand.id}`, requestId: pendingCommand.id, assetId: null,
       state: { kind: sending === pendingCommand.id ? 'SENDING' : 'UNCONFIRMED' } as AttachTileState,
-      preview: (pendingCommand.photo ?? kept.current.get(pendingCommand.id))?.bytes, exit: 'CANCEL' as const,
+      preview: (pendingCommand.photo ?? keptShown.get(pendingCommand.id))?.bytes, exit: 'CANCEL' as const,
       retry: sending !== pendingCommand.id && canRetry && !!pendingCommand.photo ? 'SAME' as const : null }] : []),
     ...queued.map((command): TaskPhotoItem => ({ key: `queued:${command.id}`, requestId: command.id, assetId: null,
       state: { kind: 'QUEUED' }, preview: command.photo?.bytes, exit: 'DROP', retry: null })),

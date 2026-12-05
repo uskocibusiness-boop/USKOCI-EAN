@@ -236,7 +236,7 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
       && dogovor.ucesnici.some(party => party.viSte && party.id === accountId),
     refresh: refreshIncoming });
   const { model: outbox, state: outboxState } = useAgreementOutbox(accountId, id, writable);
-  const photos = useAgreementPhotos(accountId, id, dogovor?.verzija ?? null, writable, outbox);
+  const photos = useAgreementPhotos(accountId, id, dogovor?.verzija ?? null, writable, outbox, outboxState);
   const osvezi = workspace.refresh;
   useEffect(() => {
     if (messages.data && !messages.error) void outbox.reconcile(messages.data
