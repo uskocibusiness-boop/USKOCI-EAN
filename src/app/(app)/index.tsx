@@ -10,7 +10,6 @@ import { sesijaSada, useSesija } from '../../store/sesija';
 import { izvorSada, useIzvor } from '../../store/uloga';
 import { HomePresentation } from '../../ui/home/HomePresentation';
 import { IntakeResume } from '../../ui/home/IntakeResume';
-import { ProfilePhoto } from '../../ui/media/ContextPhotos';
 import { homeOwnedTasksSummaryBuilt } from '../../data/homeOwnedTasksSummaryGate';
 import type { HomeOwnedTasksSummary } from '../../data/homeOwnedTasksContract';
 import type { PotrebaProjekcija } from '../../contracts/projections';
@@ -150,10 +149,6 @@ function Home() {
     onMyTasks={() => navigate(() => router.navigate('/potrebe'))}
     onMyApplications={() => navigate(() => router.navigate('/moje-prijave'))}
     onAgreements={() => navigate(() => router.navigate('/dogovori'))}
-    // "Sledeće": the face of the other person in the card of the next Dogovor is read by the route's own photo element (a data client),
-    // as the header's avatar is, so the presentation and its gallery load none. The whole schedule is reached from Dogovori only (the
-    // blueprint of 8 Oct 2026: one home for each thing), so the card has no way into it.
-    photo={(profileId, standIn) => <ProfilePhoto profileId={profileId} size={32} fallback={standIn} />}
     onRefresh={() => {
       if (!current() || loading || retrying.current) return;
       const retry = {}; retrying.current = retry;

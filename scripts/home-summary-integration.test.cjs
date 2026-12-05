@@ -140,17 +140,29 @@ test('ProductSheet resets only a changed bounded page viewport and keeps the dia
   await RTR.act(async () => r.update(React.createElement(C, { ...props, contentKey: 'second' })));
   assert.equal(scrolls.length, 2); assert.equal(mounts, 1); await unmount(r);
 });
-test('Home S01 shows one next appointment and no "Čeka Vas" section (owner decision 2026-11-20)', async () => {
+test('Home shows each activity once: no redundant next appointment or duplicated list shortcuts', async () => {
   const h = createHarness(dataSeams);
   const C = h.load('src/ui/home/HomePresentation.tsx').HomePresentation, noop = () => {};
   const r = await mount(C, { home: compose(), active: true, loading: false, refreshing: false, error: false,
     onPublish: noop, onEarn: noop, onProfile: noop, onOpen: noop, onRatings: noop, onMyTasks: noop, onMyApplications: noop, onRefresh: noop });
-  assert.equal(nodes(r, n => n.type === 'Section' && n.props.title === 'Sledeće').length, 1);
+  assert.equal(nodes(r, n => n.type === 'Section' && n.props.title === 'Sledeće').length, 0);
   assert.equal(nodes(r, n => n.type === 'Section' && n.props.title === 'Čeka Vas').length, 0);
+  assert.equal(nodes(r, n => n.type === 'MineRow').length, 0);
   const labels = nodes(r, n => typeof n.props?.title === 'string' || typeof n.props?.label === 'string' || typeof n.props?.accessibilityLabel === 'string')
     .map(n => [n.props.title, n.props.label, n.props.accessibilityLabel].filter(v => typeof v === 'string').join(' ')).join(' | ');
   assert.doesNotMatch(labels, /Čeka Vas|Prikažite pregled obaveza|Saradnja 9000|Ocenite/);
   for (const name of ['TaskCard', 'OwnTaskCard', 'ApplicationCard', 'AgreementRow']) assert.equal(nodes(r, n => n.type === name).length, 0);
+  await unmount(r);
+});
+test('Home puts active agreements before matching opportunities and offers a truthful all-tasks link', async () => {
+  const h = createHarness(dataSeams);
+  const C = h.load('src/ui/home/HomePresentation.tsx').HomePresentation, noop = () => {};
+  const r = await mount(C, { home: { ...compose(), opportunityItems: [{ id: ID(1) }], agreementItems: [{ id: ID(2) }] },
+    active: true, loading: false, refreshing: false, error: false, onPublish: noop, onEarn: noop,
+    onProfile: noop, onOpen: noop, onRatings: noop, onMyTasks: noop, onMyApplications: noop, onRefresh: noop });
+  const sections = nodes(r, n => n.type === 'Section').map(n => n.props.title);
+  assert.ok(sections.indexOf('Aktuelni dogovori') < sections.indexOf('Za mene'));
+  assert.equal(nodes(r, n => n.type === 'Section' && n.props.title === 'Za mene')[0].props.action.label, 'Svi zadaci');
   await unmount(r);
 });
 

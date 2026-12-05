@@ -104,7 +104,7 @@ export type HomeSnapshot = { attention: HomeAttention[]; attentionMore: number; 
   workerProfile?: HomeSection<HomeWorkProfile>;
   /** The two front doors. A side that could not be read is unavailable, never zero. */
   mine: { tasks: HomeSection<OwnedTaskCounts>; applications: HomeSection<ApplicationCounts> };
-  /** Card carousel projections for Početna (Prilike za Vas, Vaši objavljeni zadaci, Vaše prijave, Aktuelni dogovori). */
+  /** Card carousel projections for Početna (Za mene, Vaši objavljeni zadaci, Vaše prijave, Aktuelni dogovori). */
   opportunityItems?: PrilikaProjekcija[];
   ownTaskItems?: PotrebaProjekcija[];
   applicationItems?: MojaPrijavaProjekcija[];

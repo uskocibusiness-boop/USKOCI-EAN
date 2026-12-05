@@ -7453,7 +7453,7 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 | 26 | WI-38 Grupni razgovor na hint | DELIMIČNO (DEV ledger 425: grupna poruka podiže postojeći hint Dogovora; IZVOR: ekran grupe sluša hint, poll 8 s → oporavak 60 s) | F-294/FA-041/FA-037/F-357/F-363–F-367 traže PG lab merenje (1k–300k sintetičkih) pre izmene; ostali F u WI-38 kvalifikacija; telefon |
 | 27–28 | WI-39 … WI-40 | WI-39 DELIMIČNO (Početna + pager IZVOR); WI-40 NIJE POČETO | WI-39 inbox revalidacija i telefon; WI-40 sve |
 | 29 | WI-50 Bez vibracija | DELIMIČNO (korak 1) | koraci 2–3 posle native build-a |
-| 30–33 | WI-51, 52, 53, 55 | NIJE POČETO | sve (WI-53 čeka vlasnika) |
+| 30–33 | WI-51, 52, 53, 55 | WI-51 DELIMIČNO (Početna očišćena u IZVORU); ostalo NIJE POČETO | WI-51 ulaz u „Za mene“ i telefon; WI-52/55; WI-53 čeka vlasnika |
 | 34 | WI-60 Mrtvi simboli | IZVOR | — |
 | 35–38 | WI-61, 62, 70, 71 | NIJE POČETO | sve (WI-70 pravno čeka vlasnika) |
 
@@ -7730,3 +7730,8 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 - **Stari APK:** i dalje čita na 8 s; najviše jedno dodatno čitanje privatnog razgovora po hintu. Kompatibilno.
 - **Test:** `wi38-group-send-hint` 2/2 (PGlite: tačan preimage, post md5, drugi prolaz odbijen, rollback vraća; preimage ne piše hint; paket hintuje CONFIRMED novi red + SUPERSEDED +1, preskače COMPLETED, završeno članstvo, blokadu, closure; replay bez hinta); `group-conversation-lifecycle` 41/41 (novi WI-38 test pada na starom ekranu); ceo `npm test` 2295/2295; TypeScript PASS.
 - **Ostaje:** F-294/FA-041 (discovery), FA-037 (dispatch), F-357 (Cron), F-363/364/365/367 (indeksi/RLS) — prvo PG lab merenje; Dogovor 20 s osvežavanje ostaje (odluka vlasnika 25.11.2026); telefon S23/HONOR.
+
+### 2026-12-05 — WI-51 Početna bez dupliranih celina (IZVOR)
+
+- Uklonjeni su „Sledeće“ i donje duple prečice; sva četiri karusela, ulaz u profil i čitanje Dogovora za ocene/pažnju ostaju. „Za mene“ stoji posle Dogovora; akcija iskreno otvara „Svi zadaci“, dok se automatski filter ne poveže sa već otvorenim tabom.
+- Lokalno: `home-summary-integration` 20/20, povezani Home/UX testovi 100/100, TypeScript PASS, diff check PASS. DEV, Android, APK i GitHub CI nisu testirani ovim zahvatom. WI-51 ostaje DELIMIČNO; detalj i preostali ulaz u filter su u `WI-51.md`.
