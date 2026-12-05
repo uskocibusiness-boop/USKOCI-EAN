@@ -19,7 +19,9 @@ import { sesijaSada } from '../../store/sesija';
  *   face is never replaced by a letter while the app stays in front; older than that it is forgotten. A profile without a photograph is not
  *   remembered, and the answer that says so also forgets the pictures it had.
  * - At most `OWN_PHOTO_MAX_ENTRIES` descriptions and pictures; the least recently used goes first. A picture too large to hold is not remembered.
- * - Leaving the foreground (AppState is not 'active') forgets everything, and a read that began before that cannot remember anything after it.
+ * - Leaving the foreground keeps what is remembered (owner, 05.12.2026: the own face and name must not load again after a short trip out of the
+ *   app); it is still memory only and still forgotten after `OWN_PHOTO_KEEP_MS`. A read that began before the app left the foreground cannot
+ *   remember anything after it.
  * - `forget()` is for whoever knows the records are of no use: the screen that saves, replaces or removes the photograph (profil/fotografija), and the
  *   header when its account goes away (signed out, or another one signed in).
  */
@@ -58,7 +60,8 @@ function forgetAll() {
 function watch(): boolean {
   if (watching) return true;
   try {
-    AppState.addEventListener('change', state => { if (state !== 'active') forgetAll(); });
+    // Leaving the foreground keeps the records but retires every read under way (see the rules above).
+    AppState.addEventListener('change', state => { if (state !== 'active') generation++; });
     watching = true;
   } catch { watching = false; }
   return watching;
@@ -146,6 +149,6 @@ export const ownPhotoCache = {
     pictures.delete(pictureKey(scopeKey(scope), profileId, assetId));
   },
 
-  /** Everything: the person changed or removed the photograph, or the app left the foreground. */
+  /** Everything: the person changed or removed the photograph, or the account went away. */
   forget: forgetAll,
 };
