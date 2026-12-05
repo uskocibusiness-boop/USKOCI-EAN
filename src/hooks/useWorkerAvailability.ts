@@ -22,7 +22,7 @@ export function useWorkerAvailability(profileId: string | null, profileRead = 0)
     const owned = () => alive && !!accountId && sesijaSada().user?.id === accountId
       && sesijaSada().accountRevision === accountRevision;
     const read = () => {
-      const turn = ++request;
+      request += 1; const turn = request;
       setState({ key, view: { kind: 'loading' } });
       if (!owned() || !profileId || AppState.currentState === 'background' || AppState.currentState === 'inactive') return;
       void workerAvailabilityClientService.read().then(result => {
@@ -35,10 +35,10 @@ export function useWorkerAvailability(profileId: string | null, profileRead = 0)
     read();
     const subscription = AppState.addEventListener('change', next => {
       if (next === 'active') read();
-      else { request++; setState({ key, view: { kind: 'loading' } }); }
+      else { request += 1; setState({ key, view: { kind: 'loading' } }); }
     });
     return () => {
-      alive = false; request++; refreshRef.current = () => undefined; subscription.remove();
+      alive = false; request += 1; refreshRef.current = () => undefined; subscription.remove();
       setState({ key, view: { kind: 'loading' } });
     };
   }, [accountId, accountRevision, profileId, profileRead, key]));

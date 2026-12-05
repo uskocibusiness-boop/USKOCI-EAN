@@ -68,8 +68,8 @@ export function AuthFormStep(p: AuthFormStepProps) {
   const signingUp = p.way === 'SIGNUP' && p.signUpOpen;
   const ref = (name: AuthFieldName) => p.inputRefs?.[name];
   const next = (name: AuthFieldName) => () => ref(name)?.current?.focus();
-  const text = (name: AuthFieldName, editable = !p.busy) => ({
-    value: p.values[name], onChangeText: (value: string) => p.onValue(name, value), editable, error: p.errors[name] ?? null, inputRef: ref(name),
+  const text = (name: AuthFieldName, editableAs?: boolean) => ({
+    value: p.values[name], onChangeText: (value: string) => p.onValue(name, value), editable: editableAs ?? !p.busy, error: p.errors[name] ?? null, inputRef: ref(name),
   });
   return <>
     <AuthIntro title={signingUp ? authCopy.signUp : authCopy.signIn} />

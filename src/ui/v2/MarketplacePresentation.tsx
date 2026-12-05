@@ -179,7 +179,9 @@ export function MarketplacePresentation(props: MarketplacePresentationProps) {
         const count = group.items.length;
         out.push({ id: `head:${group.key}`, kind: 'head', first: out.length === 0,
           title: exact ? `${group.title} · ${count}` : group.title, spoken: exact ? `${group.title}, ${zadataka(count)}` : group.title });
-        group.items.forEach((item, at) => out.push({ id: `card:${item.id}`, kind: 'card', item, index: n++, first: at === 0, sectionSays: true }));
+        const start = n;
+        group.items.forEach((item, at) => out.push({ id: `card:${item.id}`, kind: 'card', item, index: start + at, first: at === 0, sectionSays: true }));
+        n += count;
       }
       // Nothing is active, but there are drafts or finished tasks: say so once, and the two rows are right under it.
       if (!out.length && hasOthers && !filterActive) out.push({ id: 'none', kind: 'none' });

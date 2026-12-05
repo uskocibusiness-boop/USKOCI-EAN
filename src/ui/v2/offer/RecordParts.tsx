@@ -67,13 +67,14 @@ const WORDS: Record<Exclude<RecordFootTone, 'muted'>, string> = { green: sys.col
  * question, not a screen); `waiting` is what waits for me (an orange dot and the words in the `warn` ink, a caret down for what opens
  * under the card); `muted` is a sentence of fact in grey words with a caret to the right. Disabled draws the words muted, never faded.
  */
-export function RecordFoot({ label, tone, caret = tone === 'ink' ? 'none' : 'right', disabled = false, accessibilityLabel, accessibilityHint,
+export function RecordFoot({ label, tone, caret: givenCaret, disabled = false, accessibilityLabel, accessibilityHint,
   onPress, onPressIn, onPressOut, testID }: {
   label: string; tone: RecordFootTone; caret?: 'right' | 'down' | 'none'; disabled?: boolean;
   accessibilityLabel: string; accessibilityHint?: string;
   onPress: () => void; onPressIn?: (event: GestureResponderEvent) => void; onPressOut?: (event: GestureResponderEvent) => void;
   testID?: string;
 }) {
+  const caret = givenCaret ?? (tone === 'ink' ? 'none' : 'right');
   const color = disabled ? sys.color.muted : tone === 'muted' ? undefined : WORDS[tone];
   return <>
     <View pointerEvents="none" style={s.rule} />

@@ -103,7 +103,7 @@ export function useHowItWorks(topic: HowItWorksTopic = 'home') {
     // Independently handle the legacy Home read: even a failed/slow new-format read cannot erase its prior suppression.
     let remaining = topic === 'home' ? 2 : 1, readFailed = false;
     const finishRead = (hidden: boolean, failed = false) => {
-      remaining -= 1; readFailed ||= failed;
+      remaining -= 1; readFailed = readFailed || failed;
       if (hidden) settle(true);
       else if (remaining === 0) { if (readFailed) omitThisVisit(); else settle(false); }
     };
