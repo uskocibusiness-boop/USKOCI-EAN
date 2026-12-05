@@ -171,7 +171,7 @@ export default function MojePrijave() {
           // Neither command has an undo, so the bar carries no "Vratite".
           poruka.show({ text: withdrawal(pending) ? 'Prijava je povučena.' : 'Prijava je ažurirana prema izmenjenom zadatku.', confirmed: true });
           session.pending = null; clearReview();
-        } else if (pending.result === 'receipt') notice = 'Radnja je uspela, ali je prijava u međuvremenu promenjena. Pregledaj je ponovo.';
+        } else if (pending.result === 'receipt') notice = 'Radnja je uspela, ali je prijava u međuvremenu promenjena. Pregledajte je ponovo.';
       }
       return { ok: true, podatak: { rows, notice } };
     // The failure's cause is not known here, so the words do not guess one (verify r4b item B).
@@ -338,8 +338,8 @@ export default function MojePrijave() {
       // The card shows the title without its stored wrapping quotes; the dialog names the same task the same way.
       // The question names the task and says what follows for the other person and for the worker (plan 2.3): no reason is asked.
       confirmation.ask({ title: 'Povući prijavu?',
-        message: `Osoba koja je objavila zadatak više ne vidi Vašu ponudu za „${readableTitle(p.naslov)}”. Ako zadatak i dalje prima prijave, možete da pošaljete novu.`,
-        cancelLabel: 'Odustanite', confirmLabel: 'Povucite prijavu', tone: 'danger', onConfirm: () => {
+        message: `Osoba koja je objavila zadatak više neće videti Vašu ponudu za „${readableTitle(p.naslov)}”. Povlačenje je konačno; na ovaj zadatak se nećete moći ponovo prijaviti.`,
+        cancelLabel: 'Zadržite prijavu', confirmLabel: 'Povucite prijavu', tone: 'danger', onConfirm: () => {
           if (review === session.editRevision) makeIntent(p, 'WITHDRAW');
         } });
     });

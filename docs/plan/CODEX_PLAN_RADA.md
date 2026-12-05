@@ -7453,7 +7453,7 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 | 26 | WI-38 Grupni razgovor na hint | DELIMIČNO (DEV ledger 425: grupna poruka podiže postojeći hint Dogovora; IZVOR: ekran grupe sluša hint, poll 8 s → oporavak 60 s) | F-294/FA-041/FA-037/F-357/F-363–F-367 traže PG lab merenje (1k–300k sintetičkih) pre izmene; ostali F u WI-38 kvalifikacija; telefon |
 | 27–28 | WI-39 … WI-40 | WI-39 DELIMIČNO (Početna + pager IZVOR); WI-40 NIJE POČETO | WI-39 inbox revalidacija i telefon; WI-40 sve |
 | 29 | WI-50 Bez vibracija | DELIMIČNO (korak 1) | koraci 2–3 posle native build-a |
-| 30–33 | WI-51, 52, 53, 55 | WI-51 DELIMIČNO (Početna očišćena u IZVORU); ostalo NIJE POČETO | WI-51 ulaz u „Za mene“ i telefon; WI-52/55; WI-53 čeka vlasnika |
+| 30–33 | WI-51, 52, 53, 55 | WI-51 DELIMIČNO (Početna očišćena u IZVORU); WI-52 DELIMIČNO (istinit tekst povlačenja); ostalo NIJE POČETO | WI-51 ulaz u „Za mene“ i telefon; WI-52 ostala stanja; WI-55; WI-53 čeka vlasnika |
 | 34 | WI-60 Mrtvi simboli | IZVOR | — |
 | 35–38 | WI-61, 62, 70, 71 | NIJE POČETO | sve (WI-70 pravno čeka vlasnika) |
 
@@ -7735,3 +7735,7 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 
 - Uklonjeni su „Sledeće“ i donje duple prečice; sva četiri karusela, ulaz u profil i čitanje Dogovora za ocene/pažnju ostaju. „Za mene“ stoji posle Dogovora; akcija iskreno otvara „Svi zadaci“, dok se automatski filter ne poveže sa već otvorenim tabom.
 - Lokalno: `home-summary-integration` 20/20, povezani Home/UX testovi 100/100, TypeScript PASS, diff check PASS. DEV, Android, APK i GitHub CI nisu testirani ovim zahvatom. WI-51 ostaje DELIMIČNO; detalj i preostali ulaz u filter su u `WI-51.md`.
+
+### 2026-12-05 — WI-52 istinita potvrda povlačenja (IZVOR)
+
+- Dijalog više ne obećava novu prijavu posle konačnog povlačenja. Povezani R09/UX testovi 60/60 i TypeScript PASS; DEV i Android nisu menjani. Ostala stanja iz WI-52 su otvorena.
