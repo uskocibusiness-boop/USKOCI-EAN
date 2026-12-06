@@ -252,6 +252,8 @@ function guardTimestampProposals(turn: ParsedTurn, input: string, activeFacts: a
     }
   }
   const country = turn.proposals.find(p => p.key === 'need.task_country_code')?.value ?? known.get('need.task_country_code');
+  // A relative kind and an explicit bound must describe the same calendar window; never replace a contradictory bound with a default.
+  if (relativeScheduleConflict(turn.proposals, time)) return rejectRelativeSchedule(turn);
   // Validate the candidate after the existing KEEP/REPLACE settlement, not against a bound that this turn withdraws.
   // The projection is pure and does not authorize persistence. Validate the supplied timestamps below as before.
   const scheduleChanged = turn.proposals.some(p => ['need.schedule_kind','need.starts_at','need.ends_at'].includes(p.key));
@@ -1326,6 +1328,43 @@ const RELATIVE_KINDS = new Set(['TODAY_FLEXIBLE', 'TOMORROW_FLEXIBLE', 'WEEK_FLE
 const shortDate = (localDate: string) => { const [, m, d] = localDate.split('-'); return `${Number(d)}.${Number(m)}.`; };
 const dayAfter = (localDate: string, days: number) => new Date(Date.parse(localDate + 'T12:00:00Z') + days * 86400000).toISOString().slice(0, 10);
 
+// One calendar window for the validator and the writer. Date arithmetic uses the
+// Belgrade civil calendar, including the real offset at each midnight.
+function relativeScheduleWindow(kind: string, time: ServerTimeContext) {
+  const today = time.localDate;
+  const weekStart = dayAfter(today, -((new Date(today + 'T12:00:00Z').getUTCDay() + 6) % 7));
+  if (kind === 'TODAY_FLEXIBLE') return { start: null, lower: serbiaMidnight(today), end: serbiaMidnight(dayAfter(today, 1)), label: `Danas (${shortDate(today)})` };
+  if (kind === 'TOMORROW_FLEXIBLE') {
+    const start = serbiaMidnight(dayAfter(today, 1));
+    return { start, lower: start, end: serbiaMidnight(dayAfter(today, 2)), label: `Sutra (${shortDate(dayAfter(today, 1))})` };
+  }
+  if (kind === 'WEEK_FLEXIBLE') return { start: null, lower: serbiaMidnight(weekStart), end: time.nextCalendarWeek?.startsAt ?? null,
+    label: time.nextCalendarWeek ? `Ove nedelje (do ${shortDate(dayAfter(time.nextCalendarWeek.startsAt.slice(0, 10), -1))})` : '' };
+  return null;
+}
+function relativeScheduleConflict(proposals: Array<Record<string, unknown>>, time: ServerTimeContext): boolean {
+  const kind = String(proposals.find(p => p.key === 'need.schedule_kind')?.value);
+  const window = relativeScheduleWindow(kind, time);
+  if (!window) return false;
+  if (!window.lower || !window.end) return true;
+  const lo = Date.parse(window.lower), hi = Date.parse(window.end);
+  return proposals.some(p => {
+    if (p.key !== 'need.starts_at' && p.key !== 'need.ends_at') return false;
+    if (!validTimestamp(p.value)) return true;
+    const at = Date.parse(p.value);
+    return p.key === 'need.starts_at' ? at < lo || at >= hi : at <= lo || at > hi;
+  });
+}
+function rejectRelativeSchedule(turn: ParsedTurn): ParsedTurn {
+  return { ...turn, safety: turn.safety === 'REVIEW' ? 'REVIEW' : 'CLARIFY',
+    proposals: turn.proposals.filter(p => !['need.schedule_kind','need.starts_at','need.ends_at','need.title','need.description'].includes(String(p.key))),
+    scheduleBoundsCleared: undefined, stepChecked: undefined,
+    ...(turn.safety === 'REVIEW' ? {} : {
+      dialogue: turn.dialogue ? { ...turn.dialogue, next: 'CLARIFY', questionKey: '', scheduleLimits: 'KEEP', schedulePattern: 'UNSPECIFIED' } : undefined,
+      assistantMessage: 'Nisam siguran koji termin ste mislili. Možete li da navedete dan ili period koji Vam odgovara?'
+    }) };
+}
+
 // Owner, 06.12.2026: "sutra" means the day the person meant, not the day after a later publish, and a schedule changed to flexible
 // or "po dogovoru" keeps no stale bound. Runs after every time guard has accepted the turn. A relative kind (today / tomorrow /
 // this week) is stored as FLEXIBLE with the actual calendar bounds of that day or week; a bound the model set inside that window is
@@ -1347,20 +1386,23 @@ function settleSchedule(turn: ParsedTurn, stated: Array<Record<string, unknown>>
   const kind = String(proposals[kindAt].value);
   let pinned = false;
   if (RELATIVE_KINDS.has(kind)) {
-    const today = time.localDate;
-    const window = kind === 'TODAY_FLEXIBLE' ? { start: null, end: serbiaMidnight(dayAfter(today, 1)), label: `Danas (${shortDate(today)})` }
-      : kind === 'TOMORROW_FLEXIBLE' ? { start: serbiaMidnight(dayAfter(today, 1)), end: serbiaMidnight(dayAfter(today, 2)), label: `Sutra (${shortDate(dayAfter(today, 1))})` }
-        : { start: null, end: time.nextCalendarWeek?.startsAt ?? null, label: time.nextCalendarWeek ? `Ove nedelje (do ${shortDate(dayAfter(time.nextCalendarWeek.startsAt.slice(0, 10), -1))})` : '' };
+    const window = relativeScheduleWindow(kind, time);
+    // Equal-value deduplication is not evidence that a bound was withdrawn.
+    const explicit = (key: string) => proposals.find(p => p.key === key) ?? stated.find(p => p.key === key);
+    const statedBounds = ['need.starts_at','need.ends_at'].flatMap(key => {
+      const proposal = explicit(key);
+      return proposal ? [proposal] : [];
+    });
+    if (!window?.end || relativeScheduleConflict([proposals[kindAt], ...statedBounds], time)) return rejectRelativeSchedule(turn);
     if (window.end) {
-      const lo = window.start ? Date.parse(window.start) : Date.parse(time.nowUtc) - 86400000, hi = Date.parse(window.end);
-      const inside = (key: string) => {
-        const value = proposals.find(p => p.key === key)?.value;
-        const at = typeof value === 'string' ? Date.parse(value) : NaN;
-        return Number.isFinite(at) && at >= lo && at <= hi ? value as string : null;
-      };
-      const start = inside('need.starts_at') ?? window.start, end = inside('need.ends_at') ?? window.end;
+      const start = (explicit('need.starts_at')?.value as string | undefined) ?? window.start;
+      const end = (explicit('need.ends_at')?.value as string | undefined) ?? window.end;
+      if (start && Date.parse(end) <= Date.parse(start)) return rejectRelativeSchedule(turn);
       const evidence = String(proposals[kindAt].evidence ?? '');
-      const bound = (key: string, value: string, display: string) => ({ key, value, displayValue: display, evidence, confidence: 0.9 });
+      const bound = (key: string, value: string, display: string) => {
+        const source = explicit(key);
+        return { ...source, key, value, displayValue: display, evidence: source?.evidence ?? evidence, confidence: source?.confidence ?? 0.9 };
+      };
       const localOf = (value: string) => serbiaTimeParts(new Date(value));
       proposals = proposals.filter(p => !['need.starts_at', 'need.ends_at'].includes(String(p.key)))
         .map(p => p.key === 'need.schedule_kind' ? { ...p, value: 'FLEXIBLE', displayValue: window.label } : p);
@@ -1382,7 +1424,7 @@ function settleSchedule(turn: ParsedTurn, stated: Array<Record<string, unknown>>
   const staleBound = ['need.starts_at', 'need.ends_at'].some(key => active(key) !== undefined && !withKept.some(p => p.key === key));
   if (placeState && changed && staleBound) return { ...turn, proposals: withKept, scheduleBoundsCleared: true };
   // Without a clear, a kind only restated for it is not sent again.
-  return restatedKind ? turn : { ...turn, proposals };
+  return restatedKind && !pinned ? turn : { ...turn, proposals };
 }
 
 // Apply the same admitted delta for validation, readiness and persistence. Keep equal values available only for intentional replacement.
