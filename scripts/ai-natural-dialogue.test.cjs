@@ -12,7 +12,9 @@ const source = fs.readFileSync(path.join(root, 'supabase/functions/uskoci-ai-int
 const parsed = ts.createSourceFile('index.ts', source, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
 const names = ['serbiaTimeParts', 'serbiaMidnight', 'serverTimeContext', 'validTimestamp', 'nextMonthDateEvidence', 'guardTimestampProposals', 'normalizeLocationPoint', 'unfoldPointAliases', 'normalizeAiGeographyProposal',
   'NEED_MISSING_WORDS', 'needMissingFacts', 'mapStepPending', 'needNextStepMessage', 'SLOT_NAME', 'slotName', 'needStepState', 'claimPlaceState', 'needProcessState', 'guardConversationTurn',
-  'RELATIVE_KINDS', 'shortDate', 'dayAfter', 'settleSchedule', 'needTurnPersistenceProposals'];
+  'RELATIVE_KINDS', 'shortDate', 'dayAfter', 'settleSchedule', 'needTurnPersistenceProposals',
+  'PRICE_MODES', 'PRICE_BASES', 'SCHEDULE_KINDS', 'interviewFactKeySet', 'DIALOGUE_VALUES', 'SCHEDULE_LIMITS',
+  'parseSafety', 'rejectManualOnlyFacts', 'valueMatchesType', 'valueMatchesContract', 'parseV2Output'];
 const code = names.map(name => {
   const node = parsed.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === name
     || ts.isVariableStatement(n) && n.declarationList.declarations.some(d => d.name.getText(parsed) === name));
@@ -34,6 +36,8 @@ const sandbox = {
   decodeTaskApplicationDeadlineFact: contract('src/contracts/taskApplicationDeadline.ts').decodeTaskApplicationDeadlineFact,
   calendarInstant: contract('src/lib/calendarTime.ts').calendarInstant,
   NEED_FACT_V2_DEFINITIONS: contract('src/contracts/needFactsV2.ts').NEED_FACT_V2_DEFINITIONS,
+  INTERVIEW_NEED_FACT_V2_KEYS: contract('src/contracts/needFactsV2.ts').AI_PROPOSABLE_NEED_FACT_V2_KEYS,
+  isNeedFactV2Key: contract('src/contracts/needFactsV2.ts').isNeedFactV2Key,
   mapCanOpen: contract('src/contracts/placeReadiness.ts').mapCanOpen,
   placeStateForAi: contract('src/contracts/placeReadiness.ts').placeStateForAi,
   confirmedSlots: contract('src/contracts/placeReadiness.ts').confirmedSlots,
@@ -41,7 +45,7 @@ const sandbox = {
   cleanGeography: v => v,
   exact: (v, keys) => !!v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === keys.length && keys.every(k => Object.hasOwn(v, k)),
 };
-vm.runInNewContext(js + '\nthis.run = guardConversationTurn; this.time = serverTimeContext; this.month = nextMonthDateEvidence; this.normalizeGeo = normalizeAiGeographyProposal; this.state = needProcessState; this.claimPlace = claimPlaceState; this.settle = (turn, facts, now, ps, stated = turn.proposals) => settleSchedule(turn, stated, facts, now, ps); this.persist = needTurnPersistenceProposals;', sandbox);
+vm.runInNewContext(js + '\nthis.run = guardConversationTurn; this.time = serverTimeContext; this.month = nextMonthDateEvidence; this.normalizeGeo = normalizeAiGeographyProposal; this.state = needProcessState; this.claimPlace = claimPlaceState; this.settle = (turn, facts, now, ps, stated = turn.proposals) => settleSchedule(turn, stated, facts, now, ps); this.persist = needTurnPersistenceProposals; this.parse = parseV2Output;', sandbox);
 const time = sandbox.time(new Date('2026-11-09T11:00:00Z'));
 const fact = (key, value, evidence = '') => ({ key, value, evidence, confidence: 1, displayValue: String(value) });
 const active = entries => entries.map(([key, value]) => ({fact_key: key, fact_value: value, status: 'CONFIRMED'}));
@@ -1123,4 +1127,56 @@ test('AI-8 candidate: validate the effective schedule, never clear after a rejec
   const legacy = execute(scheduleTurn([kind,fact('need.ends_at',earlier,'do utorka')]),'Ipak samo do utorka.',null);
   assert.equal(legacy.safety,'CLARIFY'); assert.deepEqual(persisted(legacy),[]);
   assert.equal(JSON.stringify(range),JSON.stringify(active([['need.schedule_kind','FLEXIBLE'],['need.starts_at',start],['need.ends_at',end]])));
+});
+
+test('AI-8.1: rejected parser schedule facts never become intentional withdrawal or reach the writer', () => {
+  const now = sandbox.time(new Date('2026-12-06T10:00:00Z'));
+  const ps = { confirmedSlots: [], reviewPrepared: false };
+  const range = active([['need.schedule_kind','FLEXIBLE'],
+    ['need.starts_at','2026-12-10T00:00:00+01:00'], ['need.ends_at','2026-12-12T00:00:00+01:00']]);
+  const prior = JSON.stringify(range);
+  const wire = (key, valueJson, evidence = 'novi termin') => ({ key, valueJson, displayValue: 'Predlog', evidence, confidence: 1 });
+  const kind = wire('need.schedule_kind', '"FLEXIBLE"');
+  const end = wire('need.ends_at', '"2026-12-08T00:00:00+01:00"');
+  const people = wire('need.people_needed', '2', 'dva čoveka');
+  const publicCopy = wire('need.description', '"Novi termin"', 'novi termin');
+  const raw = (facts, safety = 'ALLOW', limits = 'REPLACE', pattern = 'FLEXIBLE_RANGE') => ({
+    safety, assistantMessage: 'Termin je zabeležen.', facts,
+    dialogue: { next: 'ACK', questionKey: 'NONE', taskRelation: 'CONTINUE', priceUnit: 'UNSPECIFIED',
+      schedulePattern: pattern, scheduleLimits: limits },
+  });
+  const execute = parsed => {
+    // REVIEW is not eligible for change admission in callGemini/parseOutput.
+    if (!['ALLOW','CLARIFY'].includes(parsed.safety)) return parsed;
+    const checked = run(parsed, 'Ipak novi termin, potrebna su mi dva čoveka.', range, [], now, false, ps);
+    return sandbox.settle(checked, range, now, ps, checked.validatedScheduleProposals ?? checked.proposals);
+  };
+  const keys = result => JSON.parse(JSON.stringify(sandbox.persist(result))).map(p => p.action ?? p.key).sort();
+  for (const facts of [
+    [kind,wire('need.ends_at','{'),people,publicCopy],
+    [kind,wire('need.ends_at','8'),people],
+    [kind,wire('need.starts_at','null'),people],
+    [wire('need.schedule_kind','"INVALID"'),end,people],
+    [kind,end,wire('need.starts_at','{}'),people],
+    [kind,wire('need.ends_at','false'),people],
+    [kind,wire('need.ends_at','[]'),people],
+  ]) {
+    const parsed = sandbox.parse(raw(facts));
+    assert.equal(parsed.safety, 'CLARIFY');
+    assert.equal(parsed.dialogue.scheduleLimits, 'KEEP');
+    assert.equal(parsed.dialogue.schedulePattern, 'UNSPECIFIED');
+    const result = execute(parsed);
+    assert.deepEqual(keys(result), ['need.people_needed']);
+    assert.equal(result.scheduleBoundsCleared, undefined);
+  }
+  const review = sandbox.parse(raw([kind,wire('need.ends_at','null'),people],'REVIEW'));
+  assert.equal(review.safety,'REVIEW');
+  assert.deepEqual(keys(execute(review)), ['need.people_needed']);
+  const blocked = sandbox.parse(raw([], 'BLOCK'));
+  assert.equal(blocked.safety,'BLOCK');
+  assert.deepEqual(keys(execute(blocked)), []);
+  // No rejected value: an explicit withdrawal remains legal.
+  const withdrawn = execute(sandbox.parse(raw([kind], 'ALLOW','REPLACE','UNSPECIFIED')));
+  assert.deepEqual(keys(withdrawn), ['CLEAR_SCHEDULE_BOUNDS','need.schedule_kind']);
+  assert.equal(JSON.stringify(range), prior);
 });
