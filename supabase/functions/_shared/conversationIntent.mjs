@@ -199,24 +199,30 @@ export function applyWorkerServiceChanges(output, changes, candidate, currentTex
   // Only an explicit service-intent kind may carry ADD/REMOVE/REPLACE writes.
   if (!serviceMutation) return rejected();
 
-  if (['WORKER_AVAILABILITY', 'WORKER_AREA'].includes(kind)) return rejected();
   const next = [...base], touched = new Set();
+  // One identity comparison for both lookup and conflict detection.
+  // A non-exact alias may resolve only to a unique owned label.
   const findSkillIndex = (list, target) => {
     const exactIdx = list.indexOf(target);
     if (exactIdx >= 0) return exactIdx;
-    const foldedTarget = foldSameScript(target);
-    return foldedTarget ? list.findIndex(item => foldSameScript(item) === foldedTarget) : -1;
+    const key = foldSameScript(target);
+    if (!key) return -1;
+    const matches = list.map((item, index) => foldSameScript(item) === key ? index : -1).filter(index => index >= 0);
+    return matches.length === 1 ? matches[0] : matches.length > 1 ? -2 : -1;
   };
   for (const change of changes) {
     if (!exact(change, ['action', 'service', 'replacement', 'evidence'])
         || !['ADD', 'REMOVE', 'REPLACE'].includes(change.action) || !skillLabel(change.service)
-        || !currentQuote(change.evidence, currentText) || touched.has(change.service)
+        || !currentQuote(change.evidence, currentText) || !foldSameScript(change.service)
+        || touched.has(foldSameScript(change.service))
         || kind === 'WORKER_ADD_SERVICE' && change.action !== 'ADD'
         || kind === 'WORKER_REMOVE_SERVICE' && change.action !== 'REMOVE') return rejected();
-    touched.add(change.service);
+    touched.add(foldSameScript(change.service));
     if (change.action === 'ADD') {
       if (change.replacement !== '') return rejected();
-      if (findSkillIndex(next, change.service) < 0) next.push(change.service);
+      const index = findSkillIndex(next, change.service);
+      if (index === -2) return rejected();
+      if (index === -1) next.push(change.service);
     } else {
       const index = findSkillIndex(base, change.service), current = findSkillIndex(next, change.service);
       if (index < 0 || current < 0) return rejected();
@@ -224,9 +230,10 @@ export function applyWorkerServiceChanges(output, changes, candidate, currentTex
         if (change.replacement !== '') return rejected();
         next.splice(current, 1);
       } else {
-        if (!skillLabel(change.replacement) || findSkillIndex(next, change.replacement) >= 0 || touched.has(change.replacement)) return rejected();
+        if (!skillLabel(change.replacement) || !foldSameScript(change.replacement)
+            || findSkillIndex(next, change.replacement) !== -1 || touched.has(foldSameScript(change.replacement))) return rejected();
         next[current] = change.replacement;
-        touched.add(change.replacement);
+        touched.add(foldSameScript(change.replacement));
       }
     }
   }

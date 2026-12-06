@@ -447,3 +447,35 @@ test('final intent metadata never offers the opposite interview, even to V1 clie
   assert.equal(h.conversationIntentHint(d,'ALLOW'),null);
   assert.equal(h.conversationIntentHint(d,'ALLOW','UNKNOWN'),null);
 });
+
+// AI-11.7a: mutations target one identity, not a spelling variant.
+test('normalized duplicate and conflicting operations are atomic, not silently combined',async()=>{
+  const current='Promeni usluge.';
+  for(const changes of [
+    [change('ADD','Košenje trave',current),change('ADD','KOSENJE TRAVE',current)],
+    [change('ADD','PREVOZ',current),change('REMOVE','Prevoz',current)],
+    [change('REMOVE','Prevoz',current),change('ADD','prevoz',current)],
+    [change('REPLACE','Prevoz',current,'Košenje trave'),change('ADD','kosenje trave',current)],
+    [change('REMOVE','Prevoz',current),change('REPLACE','Utovar i istovar',current,'PREVOZ')],
+  ]) {
+    const out=await mutation({kind:'WORKER_EDIT_SERVICE',current,changes,patch:{bio:'Novo.',displayName:'Ana'}});
+    assert.equal(out.valid,false);assert.deepEqual(out.output.patch,{displayName:'Ana'});assert.equal(out.output.safety,'CLARIFY');
+  }
+});
+test('non-exact ambiguous owned aliases never choose a service arbitrarily',async()=>{
+  const current='Ukloni uslugu.';
+  const base=['Šivenje','Sivenje','Prevoz'];
+  for(const action of ['ADD','REMOVE','REPLACE']) {
+    const out=await mutation({kind:'WORKER_EDIT_SERVICE',current,base,changes:[change(action,'SIVENJE',current,action==='REPLACE'?'Krojenje':'')]});
+    assert.equal(out.valid,false);assert.equal(Object.hasOwn(out.output.patch,'skills'),false);
+  }
+  const exact=await mutation({kind:'WORKER_REMOVE_SERVICE',current,base,changes:[change('REMOVE','Šivenje',current)]});
+  assert.equal(exact.valid,true);assert.deepEqual(exact.output.patch.skills,['Sivenje','Prevoz']);
+  const independent=await mutation({current,base,changes:[change('ADD','Lektura',current)]});
+  assert.equal(independent.valid,true);assert.deepEqual(independent.output.patch.skills,[...base,'Lektura']);
+});
+test('unique spelling reuse is idempotent and unrelated edits remain independent',async()=>{
+  const current='Nudim prevoz i lekturu.';
+  const out=await mutation({current,changes:[change('ADD','PREVOZ',current),change('ADD','Lektura',current)]});
+  assert.equal(out.valid,true);assert.deepEqual(out.output.patch.skills,['Prevoz','Utovar i istovar','Lektura']);
+});
