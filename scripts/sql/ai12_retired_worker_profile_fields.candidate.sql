@@ -2,6 +2,9 @@
 -- Exact DEV preimages from leqcwgzvjsxugfgzdmth. No historical data deletion.
 -- Retire availability writes and parsing; preserve V1 signed compatibility values read-only.
 BEGIN;
+-- Fail closed inside the transaction: even a client which continues after an error cannot commit the following DDL.
+-- This is a source specimen, NOT the coordinated, reviewed R10 migration.
+DO $ai12_source_only$ BEGIN RAISE EXCEPTION 'AI12_SOURCE_ONLY_R10_REVIEW_REQUIRED'; END; $ai12_source_only$;
 DO $ai12_guard$
 BEGIN
   IF md5(pg_get_functiondef('private.worker_ai_patch(jsonb,jsonb,uuid,uuid,boolean)'::regprocedure)) IS DISTINCT FROM 'be02113a7793650154d3879aabf05dc1' THEN RAISE EXCEPTION 'AI12_PREIMAGE_PATCH'; END IF;

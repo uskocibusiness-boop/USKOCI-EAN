@@ -22,3 +22,36 @@ Still open: review full V1 transport contract (worker_ai_initial/source, client 
 Retired client correction topics, unused equipment-specific information helper, obsolete profile section props and retired navigation paths were removed from active profile code. The legacy redirect route remains a compatibility boundary; signed V1 payload decoder and legacy pending-command recovery are not silently deleted. Added source regression for active topic set. Full dependency census and full TypeScript/npm/Deno remain pending.
 
 **AI-12.3 SQL candidate is NOT APPLY-READY.** Live DEV readback showed that both prepare-review RPCs and signed Save RPC are included in private.closure_erasure_program_digest_v5(). Any change to these requires a coordinated R10 audit and reseal, with real closure/retention/export regression and current policy checks, not a blind digest replacement. Do not run the candidate as a standalone migration. Old data must stay covered by erasure/export until actually retired; no historical data deletion or policy bypass is authorized by this candidate. Before deployment verify all routine dependencies, exact current DEV preimages, migration order, active sessions, old-client behavior and rollback. The original Codex WI-20/30/60/61/62 remain evidence and acceptance inputs. No DEV/PROD write or paid provider call.
+
+
+## AI-12.5 — live dependency and data inventory (read-only DEV)
+
+DEV: leqcwgzvjsxugfgzdmth. Aggregate counts only; no user content collected, no rows changed.
+
+| Current legacy surface | Count |
+|---|---:|
+| Worker profiles | 11 |
+| Nonempty separate tool / vehicle / license fields on worker profiles | 0 / 0 / 0 |
+| Nondefault team capacity | 0 |
+| available_now=true | 2 |
+| profile_availability_rules rows | 3 |
+| profile_availability_windows rows | 2 |
+| worker_ai_sessions with legacy availability/equipment keys | 27 / 27 |
+| worker_ai_reviews with legacy profile availability | 119 / 119 |
+| Needs with nonempty retired requirement arrays (tools/vehicles/licenses, combined) | 5 |
+| OPEN PROFILE conversations | 7 |
+
+Actual dependent routines found: 19 routines whose bodies reference profile_availability_rules, profile_availability_windows, worker_availability_document, available_now or worker_available_periods. Group by responsibility:
+
+- Active draft/read/save: worker_ai_initial, worker_ai_source, worker_availability_document, rpc_get_worker_availability, rpc_save_worker_ai_review, rpc_save_worker_availability, normalize_worker_ai_availability.
+- Historical schedule helpers: schedule_fit, worker_available_periods.
+- Profile authority/bootstrap: guard_persistent_availability, guard_worker_fact_authority, handle_uskoci_auth_user_created, my_cloud_profile_bundle.
+- Data lifecycle: closure_redaction_patch_v5, closure_redaction_relations_v5, closure_redaction_scope_v5, closure_taxonomy_inventory_v1, closure_taxonomy_reset_sections_v1, data_export_snapshot.
+
+R10 readback: data_export_policy_binding, closure_binding_v5, closure_erasure_binding_v5, retention_execution_binding all NULL; retention_ai_source_ready=false. Current erasure program digest: 0ad7b7f28c255b0e7f5287f406d64d6c7b8709c1c39ec21c7b9b6dcf8d68e439. All six AI-12.3 preimage definitions still match. Existing approved prior R10 procedure (scripts/sql/r10_reseal_package_20261206.sql) guards closed gates pre/post, verifies exact preimages/ACL, and never writes new authorization pins. Do not bypass the gate or claim legal readiness.
+
+Physical removal boundary: stored legacy fields are not absent. Do not mutate historical signed review envelopes, original receipts, or open session state in place without a reviewed compatibility/recovery migration. Need requirements must be audited independently from profile fields; preserve the user's actual free-form task description. Version the active wire contract and coordinate server/client, read/export/closure inventory and historical retention before physical drop. Separate current task/agreement schedule from retired manual availability. Preserve legal provider status and per-application people count.
+
+The SQL source specimen now contains an unconditional exception inside its transaction, preventing standalone accidental execution. No candidate SQL executed, no migration applied. The final migration must be a distinct reviewed package with real regression and rollback verification.
+
+CI evidence: run 47718770316 for source commit 2d55acdc72e32be230cf6174a4f026e623877e7b; locked install and TypeScript PASS at readback; npm and Deno not yet concluded at time of this record. This inventory/SQL guard commit does not alter runtime TS/Edge. No additional workflow run requested for this documentation-only/source-specimen safeguard.
