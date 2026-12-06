@@ -12,7 +12,7 @@ const source = fs.readFileSync(path.join(root, 'supabase/functions/uskoci-ai-int
 const parsed = ts.createSourceFile('index.ts', source, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
 const names = ['serbiaTimeParts', 'serbiaMidnight', 'serverTimeContext', 'validTimestamp', 'nextMonthDateEvidence', 'guardTimestampProposals', 'normalizeLocationPoint', 'unfoldPointAliases', 'normalizeAiGeographyProposal',
   'NEED_MISSING_WORDS', 'needMissingFacts', 'mapStepPending', 'needNextStepMessage', 'SLOT_NAME', 'slotName', 'needStepState', 'claimPlaceState', 'needProcessState', 'guardConversationTurn',
-  'RELATIVE_KINDS', 'shortDate', 'dayAfter', 'settleSchedule', 'needTurnPersistenceProposals',
+  'RELATIVE_KINDS', 'shortDate', 'dayAfter', 'settleSchedule', 'settleAdmittedSchedule', 'effectiveNeedFacts', 'needTurnPersistenceProposals',
   'PRICE_MODES', 'PRICE_BASES', 'SCHEDULE_KINDS', 'interviewFactKeySet', 'DIALOGUE_VALUES', 'SCHEDULE_LIMITS',
   'parseSafety', 'rejectManualOnlyFacts', 'valueMatchesType', 'valueMatchesContract', 'parseV2Output'];
 const code = names.map(name => {
@@ -45,7 +45,7 @@ const sandbox = {
   cleanGeography: v => v,
   exact: (v, keys) => !!v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === keys.length && keys.every(k => Object.hasOwn(v, k)),
 };
-vm.runInNewContext(js + '\nthis.run = guardConversationTurn; this.time = serverTimeContext; this.month = nextMonthDateEvidence; this.normalizeGeo = normalizeAiGeographyProposal; this.state = needProcessState; this.claimPlace = claimPlaceState; this.settle = (turn, facts, now, ps, stated = turn.proposals) => settleSchedule(turn, stated, facts, now, ps); this.persist = needTurnPersistenceProposals; this.parse = parseV2Output;', sandbox);
+vm.runInNewContext(js + '\nthis.run = guardConversationTurn; this.time = serverTimeContext; this.month = nextMonthDateEvidence; this.normalizeGeo = normalizeAiGeographyProposal; this.state = needProcessState; this.claimPlace = claimPlaceState; this.settle = (turn, facts, now, ps, stated = turn.proposals) => settleSchedule(turn, stated, facts, now, ps); this.persist = needTurnPersistenceProposals; this.parse = parseV2Output; this.admit = settleAdmittedSchedule; this.effective = effectiveNeedFacts;', sandbox);
 const time = sandbox.time(new Date('2026-11-09T11:00:00Z'));
 const fact = (key, value, evidence = '') => ({ key, value, evidence, confidence: 1, displayValue: String(value) });
 const active = entries => entries.map(([key, value]) => ({fact_key: key, fact_value: value, status: 'CONFIRMED'}));
@@ -870,7 +870,7 @@ test('"Od danas do nedelje" as this week (WEEK_FLEXIBLE) is a bounded range, not
   week.assistantMessage='U redu, bilo koji dan ove nedelje.';
   const out=run(week,'Bilo koji dan od danas do nedelje');
   assert.doesNotMatch(out.assistantMessage,/Do kada Vam je ovo potrebno/u);
-  assert.equal(out.proposals.find(p=>p.key==='need.schedule_kind')?.value,'WEEK_FLEXIBLE');
+  assert.equal(out.proposals.find(p=>p.key==='need.schedule_kind')?.value,'FLEXIBLE'); // calendar-pinned before readiness
 });
 
 // Owner's conversation, 06.12.2026: pljeskavica iz Niša u Novi Sad, "sutra do 8", then "do 8 uveče".
@@ -1103,8 +1103,8 @@ test('AI-8 candidate: validate the effective schedule, never clear after a rejec
   });
   const execute = (raw, input, place = ps, facts = range) => {
     const checked = run(raw, input, facts, [], now, false, place);
-    // Same production ordering: only admitted pre-deduplication proposals may be re-emitted.
-    return sandbox.settle(checked, facts, now, place, checked.validatedScheduleProposals ?? checked.proposals);
+    // Normal path is already settled; early returns only settle surviving proposals.
+    return checked.scheduleSettled ? checked : sandbox.settle(checked, facts, now, place);
   };
   const persisted = r => JSON.parse(JSON.stringify(sandbox.persist(r))).map(p => p.action ?? `${p.key}=${p.value}`);
   const kind = fact('need.schedule_kind','FLEXIBLE','samo do utorka');
@@ -1149,7 +1149,7 @@ test('AI-8.1: rejected parser schedule facts never become intentional withdrawal
     // REVIEW is not eligible for change admission in callGemini/parseOutput.
     if (!['ALLOW','CLARIFY'].includes(parsed.safety)) return parsed;
     const checked = run(parsed, 'Ipak novi termin, potrebna su mi dva čoveka.', range, [], now, false, ps);
-    return sandbox.settle(checked, range, now, ps, checked.validatedScheduleProposals ?? checked.proposals);
+    return checked.scheduleSettled ? checked : sandbox.settle(checked, range, now, ps);
   };
   const keys = result => JSON.parse(JSON.stringify(sandbox.persist(result))).map(p => p.action ?? p.key).sort();
   for (const facts of [
@@ -1179,4 +1179,54 @@ test('AI-8.1: rejected parser schedule facts never become intentional withdrawal
   const withdrawn = execute(sandbox.parse(raw([kind], 'ALLOW','REPLACE','UNSPECIFIED')));
   assert.deepEqual(keys(withdrawn), ['CLEAR_SCHEDULE_BOUNDS','need.schedule_kind']);
   assert.equal(JSON.stringify(range), prior);
+});
+
+test('AI-8.2: readiness sees a withdrawn start, converts a deadline-only replacement and uses the actual write delta', () => {
+  const now = sandbox.time(new Date('2026-12-06T10:00:00Z'));
+  const ps = { confirmedSlots: ['start','end'], reviewPrepared: false };
+  const previous = [...pljeskavica, ...active([['need.schedule_kind','FIXED_WINDOW'],
+    ['need.starts_at','2026-12-10T10:00:00+01:00'],['need.ends_at','2026-12-10T12:00:00+01:00']])];
+  const kind = fact('need.schedule_kind','FIXED_WINDOW','novi termin');
+  const deadline = fact('need.ends_at','2026-12-08T20:00:00+01:00','do utorka u 20h');
+  const response = turn('Važi, do utorka u 20h.',[kind,deadline],'','REVIEW');
+  response.dialogue.scheduleLimits='REPLACE';
+  const result = run(response,'Ipak mi treba samo do utorka u 20h.',previous,[],now,false,ps);
+  assert.equal(result.scheduleSettled,true);
+  assert.equal(result.scheduleBoundsCleared,true);
+  const effective = sandbox.effective(previous,result);
+  assert.equal(effective.get('need.schedule_kind'),'FLEXIBLE');
+  assert.equal(effective.get('need.ends_at'),deadline.value);
+  assert.equal(effective.has('need.starts_at'),false);
+  assert.equal(result.stepChecked,true);
+  const packed = JSON.parse(JSON.stringify(sandbox.persist(result)));
+  assert.equal(packed[0].action,'CLEAR_SCHEDULE_BOUNDS');
+  assert.equal(packed.find(p=>p.key==='need.schedule_kind').value,'FLEXIBLE');
+  assert.equal(packed.some(p=>p.key==='need.starts_at'),false);
+  assert.equal(sandbox.settle(result,previous,now,ps),result,'no second settlement after readiness');
+
+  // An incomplete fixed replacement cannot be considered ready using the withdrawn old start.
+  const incomplete = turn('Pregled je spreman.',[kind],'','REVIEW');
+  incomplete.dialogue.scheduleLimits='REPLACE';
+  const pending = run(incomplete,'Ipak drugi fiksni termin.',previous,[],now,false,ps);
+  assert.equal(sandbox.effective(previous,pending).has('need.starts_at'),false);
+  assert.equal(pending.stepChecked,undefined);
+  assert.doesNotMatch(pending.assistantMessage,/Pregled je spreman/);
+});
+
+test('AI-8.2: effective facts mirror both supported writer actions without modifying the previous snapshot', () => {
+  const now = sandbox.time(new Date('2026-12-06T10:00:00Z'));
+  const ps = { confirmedSlots: [], reviewPrepared: false };
+  const previous = active([['need.schedule_kind','FIXED_WINDOW'],['need.starts_at','2026-12-10T10:00:00+01:00'],
+    ['need.ends_at','2026-12-10T12:00:00+01:00'],['need.price_mode','MY_PRICE'],['need.price_rsd',5000],['need.price_basis','TOTAL']]);
+  const before = JSON.stringify(previous);
+  const response = {...turn('U redu.',[fact('need.schedule_kind','FLEXIBLE','po dogovoru')],'','ACK'),
+    safety:'CLARIFY',priceRetraction:'UNSUPPORTED_CURRENCY'};
+  response.dialogue.scheduleLimits='REPLACE';
+  const result = sandbox.admit(response,previous,now,ps);
+  const effective = sandbox.effective(previous,result);
+  const persisted = JSON.parse(JSON.stringify(sandbox.persist(result)));
+  assert.deepEqual(persisted.filter(p=>p.action).map(p=>p.action),['INVALIDATE_PRICE','CLEAR_SCHEDULE_BOUNDS']);
+  for (const key of ['need.starts_at','need.ends_at','need.price_mode','need.price_rsd','need.price_basis']) assert.equal(effective.has(key),false);
+  assert.equal(effective.get('need.schedule_kind'),'FLEXIBLE');
+  assert.equal(JSON.stringify(previous),before);
 });
