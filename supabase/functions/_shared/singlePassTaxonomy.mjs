@@ -160,14 +160,14 @@ export function needClassificationReminder(category, mode, catalog, allowReuse =
     : `Usluga ovog zadatka je „${label}“ (${mode}). taxonomyDecisions u ovom odgovoru mora da sadrži tačno jednu odluku za nju; ako se ništa nije promenilo, ponovite istu odluku.`;
 }
 
-const PREMATURE_READINESS_OR_SAVE_RE = /sve je spremno|spremno za|vaš profil je sačuvan|profil je sačuvan|profil je aktiviran|zadatak je objavljen|želite li da objavite|odgovarajuću kategoriju|opis ostaje u nacrtu|^proverite sledeći korak\.$/iu;
+const PREMATURE_READINESS_OR_SAVE_RE = /sve je spremno|spremno za|(?:pregled|nacrt) je (?:spreman|pripremljen|potvrđen|sačuvan)|kategorija je (?:potvrđena|sačuvana)|vaš profil je sačuvan|profil je sačuvan|profil je aktiviran|zadatak je objavljen|želite li da objavite|odgovarajuću kategoriju|opis ostaje u nacrtu|све је спремно|спремно за|(?:преглед|нацрт) је (?:спреман|припремљен|потврђен|сачуван)|категорија је (?:потврђена|сачувана)|задатак је објављен|профил је (?:сачуван|активиран)|^proverite sledeći korak\.$/iu;
 
 // Missing classification cannot turn a model's acknowledgement into a ready
 // card invitation. Keep real questions and every guarded business fact. This
 // message grants no authority: signed server review still owns actual readiness.
 // `serviceHint` (Need only): the effective service. A known description needs
 // technical status, not another human confirmation of the same description.
-export function withUnresolvedSinglePassReply(turn, built, plan, serviceHint, technicalMessage = '') {
+export function withUnresolvedSinglePassReply(turn, built, plan, serviceHint, technicalMessage = '', options = {}) {
   if (!['ALLOW', 'CLARIFY'].includes(turn?.safety) || plan &&
       !built?.clarifications?.length && !built?.failures?.length && !built?.unresolvedServices?.length) return turn;
   // Only the Worker builder emits this list, after validating current quoted
@@ -187,6 +187,11 @@ export function withUnresolvedSinglePassReply(turn, built, plan, serviceHint, te
     && turn.assistantMessage.includes('?') && !PREMATURE_READINESS_OR_SAVE_RE.test(turn.assistantMessage.trim());
   const question = built?.clarifications?.[0]?.ambiguityPrompt
     || (unconfirmedService && !ownQuestion ? `Da li uslugu „${unconfirmedService}“ pružate na lokaciji, onlajn ili na oba načina?` : null);
+  // NEED: unchanged input with no new classification outcome permits ordinary
+  // conversation, not a readiness claim. Use the existing explicit-claim guard,
+  // not a second list of generic words (price confirmation is not publication).
+  if (!question && options.allowOrdinaryNeedAcknowledgement && knownService && !built && !plan
+      && turn.dialogue?.next === 'ACK' && !PREMATURE_READINESS_OR_SAVE_RE.test(turn.assistantMessage.trim())) return turn;
   // An ordinary question can still collect a missing business fact. An internal
   // REVIEW invitation, however natural the prose, cannot certify an absent plan.
   // A validated work distinction takes precedence over a generic invitation.

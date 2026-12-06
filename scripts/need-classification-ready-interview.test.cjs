@@ -408,3 +408,13 @@ test('one mixed task preserves both allowed scopes and sends one complete canoni
   assert.equal(disabled.writes[0].name,'rpc_ai_complete_need_turn_v2_service');
   assert.ok(!disabled.writes[0].args.p_proposals.some(p=>p.key==='need.task_geography'));
 });
+
+test('a neutral budget confirmation with unchanged work is not replaced by classification status', async () => {
+  const text = 'Da, potvrdio sam da želim ponude.';
+  const reply = 'U redu, potvrdili ste da želite ponude.';
+  const result = await needHarness(text, provider(text, { assistantMessage: reply, dialogue: dialogue('ACK') }),
+    { activeFacts: herbarium }).run();
+  assert.equal(result.writes.length, 1, JSON.stringify(result.logs));
+  assert.equal(result.writes[0].args.p_assistant_message, reply);
+  assert.equal(result.provider.length, 1);
+});

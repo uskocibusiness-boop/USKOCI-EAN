@@ -116,3 +116,23 @@ test('unconfirmed taxonomy never announces review or a successful category write
     }
   });
 });
+
+test('NEED: independent acknowledgement is not a claim of readiness',async()=>{
+  const {withUnresolvedSinglePassReply:guard}=await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
+  const facts=[{key:'need.price_rsd',value:3000}];
+  const options={allowOrdinaryNeedAcknowledgement:true};
+  const make=(assistantMessage,next='ACK')=>({assistantMessage,safety:'ALLOW',proposals:facts,stepChecked:true,dialogue:{next,questionKey:'NONE'}});
+  for(const message of ['Važi, potvrdili ste budžet od 3.000 dinara.','Termin je zabeležen.','Još treba da potvrdite tačku na mapi, a pregled se zatim pojavljuje sam.','Да, цена остаје 3.000 динара.']){
+    const turn=make(message);assert.equal(guard(turn,null,null,'Prenos kutija','',options),turn);
+  }
+  for(const message of ['Sve je spremno za objavljivanje.','Pregled je spreman.','Nacrt je pripremljen.','Преглед је спреман.','Задатак је објављен.','Kategorija je potvrđena.']){
+    const turn=make(message);const result=guard(turn,null,null,'Prenos kutija','',options);
+    assert.notEqual(result.assistantMessage,message);assert.equal(result.proposals,facts);
+  }
+  const review=make('Hvala, imam sve potrebne podatke.','REVIEW');
+  assert.notEqual(guard(review,null,null,'Prenos kutija','',options).assistantMessage,review.assistantMessage);
+  const changed=make('Razumem, potrebna je maketa.');
+  assert.notEqual(guard(changed,null,null,'Izrada maketa').assistantMessage,changed.assistantMessage);
+  const question={clarifications:[{ambiguityPrompt:'Da li je potreban i prevoz?'}]};
+  assert.equal(guard(make('U redu.'),question,null,'Prenos kutija','',options).assistantMessage,'Da li je potreban i prevoz?');
+});

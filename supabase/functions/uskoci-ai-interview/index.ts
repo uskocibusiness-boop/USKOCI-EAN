@@ -1951,6 +1951,8 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
     // invitation gets the honest answer; an answer to another question stays the model's.
     assistantMessage = personAsks ? 'Još ne: prvo označite i potvrdite mesto na mapi, a pregled zadatka se zatim pojavljuje sam.'
       : needNextStepMessage(place, true);
+    // This is guidance to the map, not a REVIEW invitation or a classification result.
+    if (dialogue?.next === 'REVIEW') dialogue = { ...dialogue, next: 'ACK', questionKey: '' };
   }
   // ACK is not permission to replace the answer with another robotic template.
   // The validated assistantMessage is already bounded and is not publication authority.
@@ -2355,22 +2357,13 @@ Deno.serve(async (req: Request) => {
         }
       }
       const taxonomyPlan = singlePassCapturePlan(builtTaxonomy, fullCatalog);
-      // An ordinary ACK neither promises a ready review nor claims a taxonomy
-      // write. If this turn has no classification result, keep Gemini's natural
-      // answer instead of asking the person to reconfirm the same known work.
-      // A REVIEW invitation, a failed/ambiguous decision, or any claim of a
-      // completed operation still goes through the existing fail-closed guard.
-      const plainAcknowledgement = unchangedClassificationInput && !pendingClarificationHint
-        && !taxonomyPlan && !builtTaxonomy
-        && aiTurn.dialogue?.next === 'ACK'
-        && !/\?|sprem|pregled|objav|sačuv|sacuv|upis|potvrd|kategor|poveza|vezan|aktiv/iu.test(aiTurn.assistantMessage);
-      // AI-7 DEV probe 06.12: the work was already classified on an earlier turn (nothing about it changed now, no pending
-      // question) and this reply's next-step claims were checked against the server map/review state. A missing repeated decision
-      // is not "still checking the work": the model's checked reply stays.
-      const checkedUnchangedWork = unchangedClassificationInput && !pendingClarificationHint && !taxonomyPlan && !builtTaxonomy
-        && aiTurn.stepChecked === true;
-      if (categoryPresent && !locationContext && !plainAcknowledgement && !checkedUnchangedWork)
-        aiTurn = withUnresolvedSinglePassReply(aiTurn, builtTaxonomy, taxonomyPlan, classificationService ?? '', classificationTechnicalMessage);
+      // An unchanged fingerprint is not proof that an earlier classification succeeded.
+      // Only an independent acknowledgement may pass without a plan. REVIEW still
+      // requires the existing catalog/review authority; no readiness shortcut.
+      if (categoryPresent && !locationContext)
+        aiTurn = withUnresolvedSinglePassReply(aiTurn, builtTaxonomy, taxonomyPlan, classificationService ?? '', classificationTechnicalMessage, {
+          allowOrdinaryNeedAcknowledgement: unchangedClassificationInput && !pendingClarificationHint && !taxonomyPlan && !builtTaxonomy,
+        });
       if (builtTaxonomy?.proposals?.length && !taxonomyPlan) console.info('NEED_TAXONOMY_HINT_CAPTURE', 'PAYLOAD_UNAVAILABLE');
       // Paired SQL/Edge promotion is required. Never fall back to a split write
       // or run Gemini again when the atomic RPC is absent or its ACK is lost.

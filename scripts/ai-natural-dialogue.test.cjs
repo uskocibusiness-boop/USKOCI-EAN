@@ -1087,9 +1087,8 @@ test('AI-7 DEV probe: "Može li sad pregled?" is answered honestly; a checked re
   // Without the server state, or with something still missing, nothing is marked as checked.
   assert.equal(run(turn('U redu.', [], '', 'ACK'), 'Hvala', known).stepChecked, undefined);
   assert.equal(run(turn('U redu.', [], '', 'ACK'), 'Hvala', known.filter(f => f.fact_key !== 'need.price_rsd'), [], time, false, ps).stepChecked, undefined);
-  // The call site keeps the checked reply when the work did not change (the earlier turn already classified it).
-  assert.ok(source.includes("const checkedUnchangedWork = unchangedClassificationInput && !pendingClarificationHint && !taxonomyPlan && !builtTaxonomy\n        && aiTurn.stepChecked === true;"));
-  assert.ok(source.includes('if (categoryPresent && !locationContext && !plainAcknowledgement && !checkedUnchangedWork)'));
+  // Map guidance is not a REVIEW invitation or evidence of a classified service.
+  assert.equal(asked.dialogue.next, 'ACK');
 });
 
 test('AI-8 candidate: validate the effective schedule, never clear after a rejected schedule change', () => {
