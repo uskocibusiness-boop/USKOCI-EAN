@@ -126,7 +126,7 @@ export function factReviewValue(fact: AiNeedV2Fact): string {
 export function safetyMessage(safety: AiNeedSafety): string | null {
   switch (safety) {
     case 'BLOCK':
-      return 'Ovaj zahtev ne može da nastavi kroz AI unos.';
+      return 'Ovaj zahtev ne možemo da prihvatimo. Možete nastaviti sa drugim, dozvoljenim zadatkom.';
     case 'REVIEW':
       return 'Zahtev traži dodatnu proveru pre objavljivanja. Nacrt možete pregledati i sačuvati.';
     case 'CLARIFY':

@@ -148,7 +148,8 @@ function readOtherPhoto(key: string, profileId: string): Promise<Ishod<ProfilePh
 export function ProfilePhoto({ profileId, fallback, size, initial, own = false }: { profileId: string; fallback?: ReactNode; size?: number; initial?: string | null;
   own?: boolean }) {
   const { user, accountRevision } = useSesija();
-  const scope = useMemo(() => own && user?.id ? { accountId: user.id, accountRevision } : null, [own, user?.id, accountRevision]);
+  const userId = user?.id;
+  const scope = useMemo(() => own && userId ? { accountId: userId, accountRevision } : null, [own, userId, accountRevision]);
   const sharedKey = otherPhotoKey(user?.id, accountRevision, profileId);
   const read = useCallback(() => scope ? readOwnProfilePhoto(scope, profileId) : readOtherPhoto(sharedKey, profileId), [scope, profileId, sharedKey]);
   const editor = useOwnedEditor(read);

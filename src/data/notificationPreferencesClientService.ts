@@ -86,6 +86,36 @@ export function createNotificationPreferencesService(rpc: Rpc): NotificationPref
       }
       return result;
     },
+    async saveBoth(accountId, writes) {
+      const roles = (['REQUESTER', 'WORKER'] as const).filter(role => writes[role]);
+      if (!roles.length) return fail('INVALID_SETTINGS');
+      const wanted: Partial<Record<NotificationRole, { settings: NotificationSettings; expectedRevision: number }>> = {};
+      for (const role of roles) {
+        scope(accountId, role);
+        const { settings: input, expectedRevision } = writes[role]!;
+        if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0
+          || expectedRevision >= Number.MAX_SAFE_INTEGER) return fail('INVALID_SETTINGS');
+        wanted[role] = { settings: settings(input, 'INVALID_SETTINGS'), expectedRevision };
+      }
+      const raw = await call('rpc_set_notification_preferences_pair_v1', {
+        p_expected_user_id: accountId,
+        p_requester_settings: wanted.REQUESTER?.settings ?? null, p_requester_revision: wanted.REQUESTER?.expectedRevision ?? null,
+        p_worker_settings: wanted.WORKER?.settings ?? null, p_worker_revision: wanted.WORKER?.expectedRevision ?? null,
+      });
+      if (!object(raw)) return fail('INVALID_RESPONSE');
+      const out: Partial<Record<NotificationRole, NotificationPreferences>> = {};
+      for (const role of ['REQUESTER', 'WORKER'] as const) {
+        const asked = wanted[role];
+        if (!asked) { if (raw[role] !== null) return fail('INVALID_RESPONSE'); continue; }
+        const result = projection(raw[role], accountId, role);
+        if (!result.exists || result.revision !== asked.expectedRevision + 1
+          || keys.some(key => result.settings[key as keyof NotificationSettings] !== asked.settings[key as keyof NotificationSettings])) {
+          return fail('INVALID_RESPONSE');
+        }
+        out[role] = result;
+      }
+      return out;
+    },
   };
 }
 

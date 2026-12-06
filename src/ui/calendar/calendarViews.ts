@@ -91,7 +91,7 @@ export function daySpoken(day: string, entries: readonly PlannerEntry[], { today
     parts.push(dogovora(entries.length));
     const roles = [...new Set(entries.map(entry => entry.role).filter((role): role is string => !!role))];
     if (roles.length) parts.push(roles.join(' i '));
-    if (entries.some(entry => entry.waits)) parts.push('nešto čeka tebe');
+    if (entries.some(entry => entry.waits)) parts.push('nešto čeka Vas');
   }
   return parts.join(', ');
 }

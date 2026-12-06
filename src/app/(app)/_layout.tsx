@@ -220,7 +220,7 @@ export default function TabLayout() {
       // touches and taps on the current tab. The button does not scale: a plain Pressable saves one Reanimated view per tab (B22).
       tabBarButton: ({ children, style, onPress, onLongPress, testID, 'aria-label': label }) =>
         <Press accessibilityRole="tab" accessibilityLabel={label ?? (isPrimary(route.name) ? PRIMARY_LABEL[route.name] : undefined)} accessibilityState={{ selected }}
-          onPress={onPress} onLongPress={onLongPress} testID={testID} haptic="none" scaleTo={1} hitSlop={0}
+          onPress={onPress} onLongPress={onLongPress} testID={testID} scaleTo={1} hitSlop={0}
           style={[style, { paddingHorizontal: roomyLabels ? 0 : TAB_ITEM_PADDING, paddingTop: TAB_ITEM_TOP, paddingBottom: TAB_ITEM_BOTTOM,
             borderRadius: TAB_CAPSULE, flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }]}>
           <TabCapsule selected={selected} radius={TAB_CAPSULE} />

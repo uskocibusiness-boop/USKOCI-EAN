@@ -127,6 +127,13 @@ test('signed task readiness follows the server handoff projection',async t=>{
   // Use the actual pure execution-scope owner; the fixture supplies a completed
   // physical pin projection without pulling in provider/transport/native code.
   const locationModules = new Map();
+  // The place rules shared with the NEED Edge function (owner, 06.12.2026); import-free at run time.
+  const loadPlace = () => {
+    const module = { exports: {} };
+    const input = fs.readFileSync(path.join(root, 'src/contracts/placeReadiness.ts'), 'utf8');
+    new Function('module','exports',ts.transpileModule(input,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(module,module.exports);
+    return module.exports;
+  };
   const loadLocation = name => {
     if (locationModules.has(name)) return locationModules.get(name);
     const module = { exports: {} };
@@ -134,6 +141,7 @@ test('signed task readiness follows the server handoff projection',async t=>{
     const output = ts.transpileModule(input, {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
     new Function('module','exports','require',output)(module,module.exports,spec=>{
       if (spec==='./market'||spec==='./publicGrid') return loadLocation(spec.slice(2));
+      if (spec==='../contracts/placeReadiness') return loadPlace();
       throw Error('UNEXPECTED_LOCATION_IMPORT:'+spec);
     });
     locationModules.set(name,module.exports);

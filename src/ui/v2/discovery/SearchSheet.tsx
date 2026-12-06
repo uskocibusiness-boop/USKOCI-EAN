@@ -7,6 +7,7 @@ import { T } from '../../Text';
 import { ChromeIconButton } from '../../system/ScreenChrome';
 import { sheetLift, sys } from '../../system/tokens';
 import { SearchBackdrop, type BackdropKind } from './SearchBackdrop';
+import { useSyncRef } from '../../../hooks/useSyncRef';
 
 export const SHEET_RATIO = 0.85;
 type Insets = { top: number; bottom: number };
@@ -33,7 +34,7 @@ export function SearchSheet({ reduced, backdrop, blurTarget, closing, title, clo
   const fade = useSharedValue(reduced ? 1 : 0);
   const scale = useSharedValue(reduced || screen ? 1 : sys.motion.dialog.from);
   const motion = useAnimatedStyle(() => ({ opacity: fade.value, transform: [{ scale: scale.value }] }));
-  const latest = useRef(onClosed); latest.current = onClosed;
+  const latest = useRef(onClosed); useSyncRef(latest, onClosed);
   const closed = useRef(false);
   const finish = useCallback(() => { if (!closed.current) { closed.current = true; latest.current(); } }, []);
   useEffect(() => {
@@ -43,18 +44,18 @@ export function SearchSheet({ reduced, backdrop, blurTarget, closing, title, clo
   }, []);
   useEffect(() => {
     if (closing) return;
-    if (reduced) { scale.value = 1; fade.value = 1; return; }
-    scale.value = withTiming(1, { duration: sys.motion.dialog.enter, easing: easeOut });
-    fade.value = withTiming(1, { duration: sys.motion.dialog.enter, easing: easeOut });
+    if (reduced) { scale.set(1); fade.set(1); return; }
+    scale.set(withTiming(1, { duration: sys.motion.dialog.enter, easing: easeOut }));
+    fade.set(withTiming(1, { duration: sys.motion.dialog.enter, easing: easeOut }));
     return () => { cancelAnimation(scale); cancelAnimation(fade); };
   }, [closing, reduced, scale, fade]);
   useEffect(() => {
     if (!closing) return;
     if (reduced) { finish(); return; }
-    scale.value = withTiming(screen ? 1 : sys.motion.dialog.from, { duration: sys.motion.dialog.exit, easing: easeOut });
-    fade.value = withTiming(0, { duration: sys.motion.dialog.exit, easing: easeOut }, completed => {
+    scale.set(withTiming(screen ? 1 : sys.motion.dialog.from, { duration: sys.motion.dialog.exit, easing: easeOut }));
+    fade.set(withTiming(0, { duration: sys.motion.dialog.exit, easing: easeOut }, completed => {
       if (completed) scheduleOnRN(finish);
-    });
+    }));
     const guard = setTimeout(finish, sys.motion.dialog.exit + 250);
     return () => { cancelAnimation(scale); cancelAnimation(fade); clearTimeout(guard); };
   }, [closing, reduced, screen, scale, fade, finish]);

@@ -21,7 +21,7 @@ export type HowItWorksTopic = typeof HOW_IT_WORKS_TOPICS[number];
 export const HOW_IT_WORKS_GUIDES: Readonly<Record<HowItWorksTopic, { version: number; title: string; body: string }>> = {
   home: { version: 2, title: 'Kako radi', body: 'Izaberite „Objavi zadatak“ kada Vam treba pomoć ili „Uskoči i zaradi“ kada želite da pružite uslugu. Isti nalog koristite za obe mogućnosti.' },
   tasks: { version: 1, title: 'Zadaci', body: 'Ovde su dostupni zadaci. Koristite listu, mapu i filtere da pronađete ono što Vam odgovara.' },
-  forMe: { version: 1, title: 'Zadaci za Vas', body: 'U prikazu „Za Vas“ su zadaci koji odgovaraju Vašem aktivnom radnom profilu. Pre prijave proverite cenu, termin i uslove zadatka.' },
+  forMe: { version: 1, title: 'Zadaci za Vas', body: 'U prikazu „Za mene“ su zadaci koji odgovaraju Vašem aktivnom radnom profilu. Pre prijave proverite cenu, termin i uslove zadatka.' },
   agreements: { version: 1, title: 'Dogovori', body: 'Kada autor prihvati prijavu, nastaje Dogovor. U njemu proveravate uslove i termin, razgovarate i potvrđujete završetak saradnje.' },
   messages: { version: 1, title: 'Poruke', body: 'Ovde su razgovori o Vašim saradnjama. Novi razgovor otvarate iz Dogovora, gde su i uslovi saradnje.' },
   workerProfile: { version: 1, title: 'Radni profil', body: 'Ovde kažete šta zaista možete da radite, uživo ili na daljinu, i kada ste dostupni. Pregledajte podatke pre aktivacije.' },
@@ -103,7 +103,7 @@ export function useHowItWorks(topic: HowItWorksTopic = 'home') {
     // Independently handle the legacy Home read: even a failed/slow new-format read cannot erase its prior suppression.
     let remaining = topic === 'home' ? 2 : 1, readFailed = false;
     const finishRead = (hidden: boolean, failed = false) => {
-      remaining -= 1; readFailed ||= failed;
+      remaining -= 1; readFailed = readFailed || failed;
       if (hidden) settle(true);
       else if (remaining === 0) { if (readFailed) omitThisVisit(); else settle(false); }
     };
@@ -137,10 +137,10 @@ export function HowItWorks({ stacked = false, topic = 'home' }: { stacked?: bool
       <HowItWorksContent topic={topic} stacked={stacked} />
       <View style={s.actions}>
         <Press accessibilityRole="button" accessibilityLabel="Razumem" accessibilityHint="Pamti da ste pročitali ovo uputstvo."
-          onPress={acknowledge} haptic="select" style={s.action}><T variant="note" tone="green" style={s.actionText}>Razumem</T></Press>
+          onPress={acknowledge} style={s.action}><T variant="note" tone="green" style={s.actionText}>Razumem</T></Press>
         <Press accessibilityRole="button" accessibilityLabel="Ne prikazuj ponovo"
           accessibilityHint="Isključuje automatski prikaz ovog uputstva. Ostaje dostupno u Podešavanjima, Kako radi."
-          onPress={hide} haptic="select" style={s.action}><T variant="note" tone="muted">Ne prikazuj ponovo</T></Press>
+          onPress={hide} style={s.action}><T variant="note" tone="muted">Ne prikazuj ponovo</T></Press>
       </View>
     </Section>
   </View>;

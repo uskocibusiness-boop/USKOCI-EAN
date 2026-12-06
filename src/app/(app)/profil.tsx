@@ -11,6 +11,7 @@ import { useWorkerExecutionModes } from '../../hooks/useWorkerExecutionModes';
 import { AccountReputation } from '../../ui/reviews/AccountReputation';
 import { ProfilePhoto } from '../../ui/media/ContextPhotos';
 import { ProfileWorkSummary } from '../../ui/profile/ProfileWorkSummary';
+import { ownPreviewPhoto } from '../../ui/profile/ownPreviewPhoto';
 import { cityLabel } from '../../ui/profile/cityLabel';
 import { workProfileSummary } from '../../ui/profile/workProfileSummary';
 import { Avatar } from '../../ui/system/Avatar';
@@ -18,10 +19,14 @@ import { PublicProfileSheet, type PublicProfileState } from '../../ui/system/Pub
 import { useConfirmSheet } from '../../ui/system/ConfirmSheet';
 import { inicijali } from '../../lib/inicijali';
 import { PROFILE_AVATAR, ProfileHub, type ProfileHubIdentity, type ProfileHubPath } from '../../ui/profile/ProfileHubPresentation';
+import { attempt, settle } from '../../lib/settle';
 
 type ActionScope = { accountId: string; accountRevision: number; busy: boolean };
 /** The work profile's saved skills and territory, as read by the profile screen. */
 type WorkCapability = OwnProfileIdentity & Pick<RadnikProfilProjekcija, 'vestine' | 'radijusKm' | 'workAreas'>;
+
+/** The visit's own busy flag lives on its scope object, which handlers share; set outside render (WI-40). */
+function markBusy(scope: ActionScope, busy: boolean) { scope.busy = busy; }
 
 export default function Profil() {
   const { user, accountRevision } = useSesija();
@@ -75,7 +80,7 @@ export default function Profil() {
     // A retained callback belongs to the visit that rendered it, never a later account or focus.
     const scope = renderedScope;
     if (!scope || scope.busy || logoutQuestion.current || !isCurrent(scope)) return null;
-    scope.busy = true;
+    markBusy(scope, true);
     setBusy(true);
     return scope;
   }
@@ -88,9 +93,10 @@ export default function Profil() {
   async function logout() {
     const scope = beginAction(); if (!scope) return;
     setLogoutError(false);
-    try { await authClientService.signOutLocal({ accountId: scope.accountId, accountRevision: scope.accountRevision }); }
-    catch { if (isCurrent(scope)) setLogoutError(true); }
-    finally { if (isCurrent(scope)) { scope.busy = false; setBusy(false); } }
+    await settle(async () => {
+      const out = await attempt(() => authClientService.signOutLocal({ accountId: scope.accountId, accountRevision: scope.accountRevision }));
+      if (out.threw && isCurrent(scope)) setLogoutError(true);
+    }, () => { if (isCurrent(scope)) { markBusy(scope, false); setBusy(false); } });
   }
 
   function askLogout() {
@@ -99,7 +105,7 @@ export default function Profil() {
     logoutQuestion.current = scope;
     confirmation.ask({ title: 'Odjaviti se?',
       message: 'Ako se odjavite, neposlate poruke u Dogovorima i lokalni glasovni snimci možda više neće biti dostupni na ovom uređaju.',
-      confirmLabel: 'Odjavite se', cancelLabel: 'Ostani prijavljen', tone: 'danger',
+      confirmLabel: 'Odjavite se', cancelLabel: 'Ostanite prijavljeni', tone: 'danger',
       onCancel: () => { if (logoutQuestion.current === scope) logoutQuestion.current = null; },
       onConfirm: () => { if (logoutQuestion.current !== scope || !isCurrent(scope)) return;
         logoutQuestion.current = null; return logout(); },
@@ -149,6 +155,7 @@ export default function Profil() {
       .then(value => settle(value?.profilId === profileId ? value : null, value === null)).catch(() => settle(null));
   }
   const closePublicProfile = () => { publicRequest.current++; setPublicView(null); };
+  const identityReady = !identityLoading && !identityError;
   const hubIdentity: ProfileHubIdentity = identityLoading ? { state: 'loading' }
     : identityError ? { state: 'error', retry: () => retryRead(retryIdentity) }
       : { state: 'ready', name: identity?.ime || null,
@@ -165,12 +172,12 @@ export default function Profil() {
   return <><ProfileHub identity={hubIdentity} capabilityDetail={capabilityDetail} capabilityNeedsAttention={capabilityNeedsAttention}
     capabilityError={capabilityRead.error} onRetryCapability={() => retryRead(capabilityRead.refresh)}
     busy={busy} email={user?.email} logoutError={logoutError} onLogout={askLogout}
-    workSummary={hubIdentity.state === 'ready' ? <ProfileWorkSummary
+    workSummary={identityReady ? <ProfileWorkSummary
       requesterProfileId={identity?.kind === 'REQUESTER' ? identity.profileId : null}
       workerProfileId={capability?.profileId ?? null} onOpen={openFinished} /> : undefined}
-    onViewPublic={hubIdentity.state === 'ready' && publicProfileId ? openPublicProfile : undefined}
+    onViewPublic={identityReady && publicProfileId ? openPublicProfile : undefined}
     sheet={publicView ? <PublicProfileSheet state={publicView} onClose={closePublicProfile} onRetry={openPublicProfile}
-      photo={(profileId, size) => <ProfilePhoto profileId={profileId} size={size} initial={identity?.ime} own />} /> : undefined}
+      photo={ownPreviewPhoto(publicView.data?.profilId, identity?.ime)} /> : undefined}
     open={(path: ProfileHubPath) => navigate(() => router.navigate(path))}
     onBack={() => navigate(() => router.canGoBack() ? router.back() : router.replace('/'))} />{confirmation.sheet}</>;
 }

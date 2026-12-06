@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useState } from 'react';
 import { DiscoveryPresentation, type DiscoveryPresentationProps, type DiscoveryV1PresentationSeam } from '../ui/v2/DiscoveryPresentation';
 import type { SearchDraft } from '../ui/v2/discovery/DiscoverySearchPanel';
 import type { DiscoveryV1ScreenSnapshot } from './discoveryV1ScreenSession';
@@ -98,10 +98,10 @@ export function discoveryV1PresentationBridgeModel(snapshot: DiscoveryV1ScreenSn
 
 /** The same array as last time when every row is the same object, so the list's memoised work (signatures, rows) is not redone for an unchanged read. */
 function useStableRows<T>(rows: readonly T[]): readonly T[] {
-  const last = useRef(rows);
-  const previous = last.current;
-  if (previous !== rows && (previous.length !== rows.length || rows.some((row, index) => row !== previous[index]))) last.current = rows;
-  return last.current;
+  // State adjusted during render (WI-40): a changed read is kept at once; an equal one keeps the earlier array.
+  const [last, setLast] = useState(rows);
+  if (last !== rows && (last.length !== rows.length || rows.some((row, index) => row !== last[index]))) { setLast(rows); return rows; }
+  return last;
 }
 
 export type DiscoveryV1PresentationBridgeProps =

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import type { DogovorProjekcija } from '../../contracts/projections';
 import { T } from '../Text';
@@ -23,7 +23,7 @@ const DOT_FROM = 0.6;
  */
 function CurrentDot({ pop }: { pop: boolean }) {
   const reduced = useReducedMotion();
-  const scale = useRef(new Animated.Value(pop && !reduced ? DOT_FROM : 1)).current;
+  const [scale] = useState(() => new Animated.Value(pop && !reduced ? DOT_FROM : 1));
   useEffect(() => {
     if (!pop || reduced) return;
     const run = Animated.timing(scale, { toValue: 1, duration: sys.motion.enter, easing: Easing.bezier(...sys.motion.easeOut), useNativeDriver: true });
@@ -70,9 +70,10 @@ export function AgreementSteps({ state, ownRating, cancellation, now, room }: {
   const windowRoom = useWindowRoom();
   const row = stepsFitInRow(steps.map(step => step.label), room ?? windowRoom);
   // A dot that comes to be the current one AFTER the first drawing is news (the Dogovor moved on while it was open); the first drawing is not.
-  const drawn = useRef(false);
-  const pop = drawn.current;
-  useEffect(() => { drawn.current = true; }, []);
+  // State, not a ref read while rendering (WI-40). The one extra render after mount changes nothing visible:
+  // a dot reads `pop` only when it mounts.
+  const [pop, setDrawn] = useState(false);
+  useEffect(() => { setDrawn(true); }, []);
   const cancelled = state === 'CANCELLED';
   const position = steps.findIndex(step => step.status === 'current');
   const wordStyle = (status: StepStatus, beside = false) => [s.label, beside && s.labelBeside, status === 'current' && s.labelCurrent, (status === 'upcoming' || cancelled) && s.labelAhead];

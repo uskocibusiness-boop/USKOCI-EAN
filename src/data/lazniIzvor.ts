@@ -387,7 +387,7 @@ export const lazniIzvor: Izvor = {
     await kasnjenje();
     const accountId = sesijaSada().user?.id;
     if (!accountId) throw new Error('AUTH_REQUIRED');
-    const all = await lazniIzvor.mojePotrebe({ includeUrgency: false });
+    const all = await lazniIzvor.mojePotrebe();
     const asOf = new Date().toISOString();
     const home = composeHome({ needs: { kind: 'known', value: all }, applications: { kind: 'known', value: [] },
       agreements: { kind: 'known', value: [] } }, undefined, Date.parse(asOf));
@@ -400,7 +400,7 @@ export const lazniIzvor: Izvor = {
   // EX-04 S1: the same sets, counted and paged by the client's own rules over the local list (the cursor is a position here, never a timestamp).
   async mojePotrebeStrana(request) {
     await kasnjenje();
-    const all = await lazniIzvor.mojePotrebe({ includeUrgency: false });
+    const all = await lazniIzvor.mojePotrebe();
     const section = { ALL: 'all', ACTIVE: 'active', DRAFTS: 'drafts', HISTORY: 'history' } as const;
     const inScope = request.scope === 'WAITING' ? all.filter(hasNeedAttention)
       : marketplaceItems(all, { ...initialMarketplaceView(), section: section[request.scope] }, true).filter(isOwnedNeed);
@@ -438,7 +438,7 @@ export const lazniIzvor: Izvor = {
   async prilikeZaPocetnu(options) {
     if (options?.signal?.aborted) throw new Error('HOME_OPPORTUNITIES_READ_ABORTED');
     // The only current fake fixture belongs to this requester; it is not an opportunity for them.
-    const [rows, own] = await Promise.all([this.otvorenePrilike(options), this.mojePotrebe({ includeUrgency: false })]);
+    const [rows, own] = await Promise.all([this.otvorenePrilike(options), this.mojePotrebe()]);
     if (options?.signal?.aborted) throw new Error('HOME_OPPORTUNITIES_READ_ABORTED');
     const ownIds = new Set(own.map(row => row.id));
     return rows.filter(row => !ownIds.has(row.id) && row.primaNovePrijave !== false).slice(0, 3);
@@ -626,7 +626,7 @@ export const lazniIzvor: Izvor = {
         ok: false,
         kod: "STALE_REVIEW_REQUIRED",
         naslov: "Potreba je izmenjena",
-        poruka: "Potreba je promenjena. Osveži pregled prilike.",
+        poruka: "Potreba je promenjena. Osvežite pregled prilike.",
       };
     }
     if (k.cenaRsd <= 0) {
@@ -678,7 +678,7 @@ export const lazniIzvor: Izvor = {
       return { ok: false, kod: 'RESPONSE_ALREADY_SELECTED', poruka: 'Izabrana Prijava se više ne može povući.' };
     }
     if ((stanje.prijavaRevizije[k.prijavaId] ?? stanje.potrebaRevizija) !== k.potrebaRevizija || kandidat.verzija !== k.prijavaVerzija) {
-      return { ok: false, kod: 'STALE_REVIEW_REQUIRED', poruka: 'Prijava ili Potreba su promenjene. Osveži pregled.' };
+      return { ok: false, kod: 'STALE_REVIEW_REQUIRED', poruka: 'Prijava ili Potreba su promenjene. Osvežite pregled.' };
     }
     stanje.povlacenja.set(k.clientRequestId, signature);
     stanje.povucenePrijave.add(k.prijavaId);
@@ -698,7 +698,7 @@ export const lazniIzvor: Izvor = {
         ok: false,
         kod: 'STALE_REVIEW_REQUIRED',
         naslov: 'Potreba je izmenjena',
-        poruka: 'Prijave su ponovo na proveri jer je Potreba promenjena. Pogledaj ih ponovo pre izbora.',
+        poruka: 'Prijave su ponovo na proveri jer je Potreba promenjena. Pogledajte ih ponovo pre izbora.',
       };
     }
 
@@ -711,7 +711,7 @@ export const lazniIzvor: Izvor = {
         ok: false,
         kod: 'STALE_REVIEW_REQUIRED',
         naslov: 'Prijava je izmenjena',
-        poruka: 'Prijava je izmenjena posle tvog pregleda. Proveri je ponovo.',
+        poruka: 'Prijava je izmenjena posle Vašeg pregleda. Proverite je ponovo.',
       };
     }
 
@@ -761,7 +761,7 @@ export const lazniIzvor: Izvor = {
         ok: false,
         kod: 'VERSION_CONFLICT',
         naslov: 'Dogovor je u međuvremenu promenjen',
-        poruka: 'Osvežite Dogovor pa pokušaj ponovo.',
+        poruka: 'Osvežite Dogovor pa pokušajte ponovo.',
       };
     }
     return { ok: true, podatak: { predlogId: `pred-${k.dogovorId}-${trenutna}` } };

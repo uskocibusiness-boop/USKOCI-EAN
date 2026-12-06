@@ -76,12 +76,13 @@ export function createNativeVoiceRecorder(): VoiceRecorderPort {
     recorderSubscription?.remove(); recorderSubscription = null;
   }
   function releaseNative() {
-    // No nulling before release: a failed release must remain visible to the next cancellation/claim.
-    if (releaseFailed) throw new Error('VOICE_RECORDING_RELEASE_FAILED');
+    // No nulling before release: a failed release stays visible to the next cancellation/claim,
+    // which retries the native call itself (F-352). Only a native release that returns clears the fence.
     try {
       if (probe) { probe.remove(); probe = null; }
       if (recorder) { recorder.release(); recorder = null; }
     } catch (error) { releaseFailed = true; throw error; }
+    releaseFailed = false;
     capturing = false;
   }
   function dropRaw() {
@@ -259,10 +260,12 @@ export function createNativeVoicePlayer(): VoicePlayerPort {
     emit();
   }
   async function releaseNative() {
-    if (releaseFailed) throw new Error('VOICE_PLAYER_RELEASE_FAILED');
+    // F-352: a failed remove() keeps the handle and the fence; the next release retries the native
+    // call and only a remove() that returns clears it. Until then prepare/play stay closed.
     subscription?.remove(); subscription = null;
     appSubscription?.remove(); appSubscription = null;
     try { if (player) { player.remove(); player = null; } } catch (error) { releaseFailed = true; throw error; }
+    releaseFailed = false;
     latest = { ...latest, playing: false };
   }
   function release(): Promise<void> {
@@ -273,7 +276,7 @@ export function createNativeVoicePlayer(): VoicePlayerPort {
     // Expo resumes internally paused players on focus/foreground gain. Destroy that native owner;
     // keep only the local URI/position so an explicit next play can prepare a new one.
     epoch += 1; wanted = false;
-    void enqueue(async () => { await releaseNative(); emit(); }).catch(() => { /* permanent releaseFailed fence blocks the next play/load */ });
+    void enqueue(async () => { await releaseNative(); emit(); }).catch(() => { /* releaseFailed fence: the next play/load/release retries native removal */ });
   }
   async function prepare(uri: string, own: number) {
     if (!audio || !current(own) || !foreground() || releaseFailed) throw new Error('VOICE_PLAYER_UNAVAILABLE');
@@ -315,6 +318,7 @@ export function createNativeVoicePlayer(): VoicePlayerPort {
       return withVoiceFileAccess(owner, () => enqueue(async () => {
         if (!audio || !sourceUri || !current(own) || !foreground()) throw new Error('VOICE_PLAYER_RETIRED');
         try {
+          if (releaseFailed) await releaseNative(); // never resume a handle whose removal failed
           if (!player) {
             const position = latest.positionMs;
             await prepare(sourceUri, own);

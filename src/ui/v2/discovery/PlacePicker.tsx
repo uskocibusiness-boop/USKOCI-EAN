@@ -92,8 +92,7 @@ export function PlacePicker({ within, onWithin, anywhere, remote, remoteNote = n
   }
   return <View testID="search-place-editor" style={s.editor}>
     <View accessibilityRole="radiogroup" accessibilityLabel="Mesta" style={s.list}>
-      {typing ? <Press testID="search-place-back" accessibilityRole="button" accessibilityLabel={PLACE_WORDS.backToCities} accessibilityHint={PLACE_WORDS.backHint}
-        haptic="select" scaleTo={sys.motion.scale.row} hitSlop={0} onPress={() => onWithin('')} style={s.back}>
+      {typing ? <Press testID="search-place-back" accessibilityRole="button" accessibilityLabel={PLACE_WORDS.backToCities} accessibilityHint={PLACE_WORDS.backHint} scaleTo={sys.motion.scale.row} hitSlop={0} onPress={() => onWithin('')} style={s.back}>
         <Glyph name="caret-left" tone="ink" /><T variant="body" style={s.ink}>{typed}</T>
       </Press> : <>
         <PlaceRow count={anywhere.count} text={anywhere.label ?? PLACE_WORDS.everything} label={anywhereCount.label} checked={anywhere.checked} onPress={anywhere.onPress} />

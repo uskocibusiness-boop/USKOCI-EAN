@@ -36,7 +36,7 @@ export function ConfirmedPlaceLine({ entries, onEdit, announce = false, testID =
   </>;
   return onEdit
     ? <Press testID={testID} accessibilityRole="button" accessibilityLabel={spoken} accessibilityHint="Otvara mapu da promenite mesto."
-      accessibilityLiveRegion={announce ? 'polite' : undefined} haptic="select" onPress={onEdit} style={s.line}>{body}</Press>
+      accessibilityLiveRegion={announce ? 'polite' : undefined} onPress={onEdit} style={s.line}>{body}</Press>
     : <View testID={testID} accessible accessibilityLabel={spoken} accessibilityLiveRegion={announce ? 'polite' : undefined}
       style={s.line}>{body}</View>;
 }

@@ -67,19 +67,19 @@ const WORDS: Record<Exclude<RecordFootTone, 'muted'>, string> = { green: sys.col
  * question, not a screen); `waiting` is what waits for me (an orange dot and the words in the `warn` ink, a caret down for what opens
  * under the card); `muted` is a sentence of fact in grey words with a caret to the right. Disabled draws the words muted, never faded.
  */
-export function RecordFoot({ label, tone, caret = tone === 'ink' ? 'none' : 'right', disabled = false, accessibilityLabel, accessibilityHint,
+export function RecordFoot({ label, tone, caret: givenCaret, disabled = false, accessibilityLabel, accessibilityHint,
   onPress, onPressIn, onPressOut, testID }: {
   label: string; tone: RecordFootTone; caret?: 'right' | 'down' | 'none'; disabled?: boolean;
   accessibilityLabel: string; accessibilityHint?: string;
   onPress: () => void; onPressIn?: (event: GestureResponderEvent) => void; onPressOut?: (event: GestureResponderEvent) => void;
   testID?: string;
 }) {
+  const caret = givenCaret ?? (tone === 'ink' ? 'none' : 'right');
   const color = disabled ? sys.color.muted : tone === 'muted' ? undefined : WORDS[tone];
   return <>
     <View pointerEvents="none" style={s.rule} />
     <Press testID={testID} accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} onPressIn={onPressIn} onPressOut={onPressOut}
-      haptic="select" scaleTo={1} hitSlop={0} style={s.foot}>
+      accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} onPressIn={onPressIn} onPressOut={onPressOut} scaleTo={1} hitSlop={0} style={s.foot}>
       {tone === 'waiting' ? <View style={[s.dot, disabled && s.dotQuiet]} /> : null}
       <T variant={tone === 'muted' ? 'note' : 'bodyStrong'} tone={tone === 'muted' || disabled ? 'muted' : undefined} style={[s.footWords, color ? { color } : null]}>{label}</T>
       {caret === 'none' ? null : <Glyph name={caret === 'down' ? 'caret-down' : 'caret-right'} size={20} tone={color === WORDS.green ? 'green' : 'muted'} />}

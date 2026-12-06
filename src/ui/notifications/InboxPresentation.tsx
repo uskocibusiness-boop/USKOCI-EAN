@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 import type { InboxItem, InboxRole } from '../../contracts/inbox';
 import type { InboxState } from '../../data/inboxModel';
@@ -6,7 +6,7 @@ import { trenutak, type Trenutak } from '../../lib/trenutak';
 import { Press } from '../Press';
 import { T } from '../Text';
 import { V2Action } from '../v2/V2Action';
-import { Appear, useAppear } from '../system/Appear';
+import { Appear, useAppear, type AppearList } from '../system/Appear';
 import { FactArt, type FactArtKind } from '../system/FactArt';
 import { Glyph } from '../system/Glyph';
 import { ConversationArt } from '../system/ConversationArt';
@@ -46,11 +46,11 @@ export const INBOX_FILTERS: { label: string; role: InboxRole | null }[] = [
 export const MARK_READ_LABEL = 'Pročitano';
 const MARK_READ_HINT = 'Označava obaveštenje kao pročitano.';
 /** "Označi sve", the word at the end of the first day's heading; the screen reader says the whole of it, and how many that is. */
-const READ_ALL_LABEL = 'Označi sve';
-const readAllSpoken = (unread: number) => `Označi sve kao pročitano, ${neprocitanih(unread)}`;
+const READ_ALL_LABEL = 'Označite sve';
+const readAllSpoken = (unread: number) => `Označite sve kao pročitano, ${neprocitanih(unread)}`;
 /** The same command, in the actions menu of a screen reader (a swipe is never the only way). */
 const MARK_READ_ACTION = 'markRead';
-const MARK_READ_ACTIONS = [{ name: MARK_READ_ACTION, label: 'Označi kao pročitano' }];
+const MARK_READ_ACTIONS = [{ name: MARK_READ_ACTION, label: 'Označite kao pročitano' }];
 
 const EMPTY_TITLE: Record<'ALL' | InboxRole, string> = {
   ALL: 'Još nema obaveštenja',
@@ -160,7 +160,7 @@ function DayHeader({ label, first, readAll }: { label: string; first: boolean;
   return <View style={[s.day, first ? s.dayFirst : s.dayLater]}>
     <T variant="bodyStrong" tone="muted" accessibilityRole="header" style={s.dayLabel}>{label}</T>
     {readAll ? <Press accessibilityRole="button" accessibilityLabel={readAllSpoken(readAll.unread)} accessibilityState={{ disabled: readAll.disabled, busy: readAll.busy }}
-      disabled={readAll.disabled} haptic="select" scaleTo={sys.motion.scale.button} onPress={readAll.onPress} style={s.readAll}>
+      disabled={readAll.disabled} scaleTo={sys.motion.scale.button} onPress={readAll.onPress} style={s.readAll}>
       {readAll.busy ? <ActivityIndicator size="small" color={sys.color.green} /> : null}
       <T variant="copy" tone="green" style={s.readAllText}>{READ_ALL_LABEL}</T>
     </Press> : null}
@@ -200,17 +200,25 @@ const occurredMs = (item: InboxItem): number | null => { const ms = Date.parse(i
  */
 function useArrivals(items: readonly InboxItem[], list: string) {
   const appear = useAppear();
-  const newest = useRef<number | null>(null);
-  const shown = useRef(list);
-  if (shown.current !== list) { shown.current = list; newest.current = null; }
-  appear.settle(items.map(item => item.id));
-  const before = newest.current;
-  for (const item of items) {
-    const ms = occurredMs(item);
-    if (ms === null || before === null || ms <= before) appear.isNew(item.id);
-    if (ms !== null && (newest.current === null || ms > newest.current)) newest.current = ms;
-  }
+  // The newest moment on screen and the list it belongs to live in one closure made once (WI-40: no ref in render).
+  const [arrivals] = useState(() => arrivalsOf(appear, list));
+  arrivals.mark(items, list);
   return appear;
+}
+function arrivalsOf(appear: AppearList, initial: string) {
+  let newest: number | null = null, shown = initial;
+  return {
+    mark(items: readonly InboxItem[], list: string) {
+      if (shown !== list) { shown = list; newest = null; }
+      appear.settle(items.map(item => item.id));
+      const before = newest;
+      for (const item of items) {
+        const ms = occurredMs(item);
+        if (ms === null || before === null || ms <= before) appear.isNew(item.id);
+        if (ms !== null && (newest === null || ms > newest)) newest = ms;
+      }
+    },
+  };
 }
 
 export function InboxList({ state, role, onRole, onOpen, onMarkRead, onReadAll, onRefresh, onMore, onSettings, zona, sada }: {
@@ -247,7 +255,9 @@ export function InboxList({ state, role, onRole, onOpen, onMarkRead, onReadAll, 
   // "Označi sve" stands at the end of the heading of the first day. A list whose first row is not a day (an event that has no readable
   // moment) has no heading to carry it, and then it stands alone above the rows, so it is never missing while something is unread.
   const hasUnread = !!page && page.unreadCount > 0;
-  const readAll = hasUnread ? { unread: page.unreadCount, busy: acting === 'all', disabled: busy, onPress: onReadAll } : undefined;
+  // One object while nothing it carries changes, so the row renderer below keeps its identity across unrelated renders.
+  const readAll = useMemo(() => hasUnread && unreadCount !== undefined
+    ? { unread: unreadCount, busy: acting === 'all', disabled: busy, onPress: onReadAll } : undefined, [hasUnread, unreadCount, acting, busy, onReadAll]);
   const firstIsDay = rows[0]?.kind === 'day';
 
   const header = <View style={s.header}>
@@ -272,7 +282,7 @@ export function InboxList({ state, role, onRole, onOpen, onMarkRead, onReadAll, 
         // A filtered empty is only this view, not proof that the whole inbox is empty. During a refresh it remains the last confirmed result.
         : <StateView kind="empty" hero={!role} art="bell" illustration={!role ? ILLUSTRATION_ASSETS.waitingReply : undefined} title={EMPTY_TITLE[role ?? 'ALL']}
             body={!role ? 'Nove prijave, poruke i važne promene stižu ovde.' : undefined}
-            primary={!role ? { label: 'Podesi obaveštenja', onPress: onSettings }
+            primary={!role ? { label: 'Podesite obaveštenja', onPress: onSettings }
               : { label: 'Prikažite sva obaveštenja', onPress: () => onRole(null), disabled: busy }} />;
 
   const footer = error === 'page' || page?.hasMore ? <View style={s.footer}>
@@ -290,7 +300,7 @@ export function InboxList({ state, role, onRole, onOpen, onMarkRead, onReadAll, 
     : <Appear animate={appear.isNew(row.item.id)}>
       <InboxRow item={row.item} moment={row.moment} last={row.last} acting={acting === row.item.id} busy={busy}
         onOpen={onOpen} onMarkRead={onMarkRead} onSwipeOpen={onSwipeOpen} />
-    </Appear>, [appear, acting, busy, unreadCount, onOpen, onMarkRead, onSwipeOpen, onReadAll]); // eslint-disable-line react-hooks/exhaustive-deps
+    </Appear>, [appear, acting, busy, readAll, onOpen, onMarkRead, onSwipeOpen]);
 
   return <FlatList data={rows} keyExtractor={rowKey}
     contentContainerStyle={s.content} showsVerticalScrollIndicator={false}

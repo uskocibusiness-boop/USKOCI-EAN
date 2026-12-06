@@ -167,7 +167,7 @@ export function ClosureView({ model, commands }: { model: ClosureModel; commands
     // An unconfirmed command: the same key waits for a read, and a replay is offered only once the read finds it absent.
     const replay = absent ? intent.kind === 'START'
       ? <DangerAction label="Pošaljite zahtev za zatvaranje ponovo" busy={busy} loading={working === 'retry'} onPress={commands.onRetry} />
-      : <SettingsAction label="Pripremi ponovo" kind="secondary" disabled={busy} loading={working === 'retry'} onPress={commands.onRetry} /> : null;
+      : <SettingsAction label="Pripremite ponovo" kind="secondary" disabled={busy} loading={working === 'retry'} onPress={commands.onRetry} /> : null;
     return <ClosureFrame onClose={commands.onClose} footer={replay ? <>{replay}{check('quiet')}</> : check('primary')}>
       {header}{note}{exceptions}{retention}
     </ClosureFrame>;
@@ -178,13 +178,13 @@ export function ClosureView({ model, commands }: { model: ClosureModel; commands
     const preparation = ready.code === 'CLOSURE_PREPARATION_REQUIRED';
     const policyMissing = ready.code === 'CLOSURE_POLICY_NOT_READY';
     return <ClosureFrame onClose={commands.onClose} footer={preparation ? <>
-      <SettingsAction label="Pripremi pregled" disabled={busy} loading={working === 'prepare'} onPress={commands.onPrepare} />
+      <SettingsAction label="Pripremite pregled" disabled={busy} loading={working === 'prepare'} onPress={commands.onPrepare} />
       {check('quiet', 'Proverite ponovo')}
     </> : check('secondary', 'Proverite ponovo')}>
       {header}{note}
       <T variant="copy">{policyMissing ? (erasure ? 'Provereni postupak zatvaranja trenutno nije dostupan. Sačuvani podaci nisu označeni kao obrisani.'
         : 'Zatvaranje naloga trenutno nije dostupno. Potpuna pravila zatvaranja i čuvanja još nisu objavljena.')
-        : preparation ? 'Pripremi pregled trenutnih obaveza pre zatvaranja.' : 'Najpre reši obaveze navedene ispod.'}</T>
+        : preparation ? 'Pripremite pregled trenutnih obaveza pre zatvaranja.' : 'Najpre reši obaveze navedene ispod.'}</T>
       {ready.blockers.length ? <SettingsGroup title="Obaveze">{ready.blockers.map((code, index) => {
         const place = blockerPlace[code], last = index === ready.blockers.length - 1;
         return place ? <SettingsRow key={code} compact last={last} label={closureBlockerLabels[code]} disabled={busy}
@@ -195,7 +195,7 @@ export function ClosureView({ model, commands }: { model: ClosureModel; commands
       {policyMissing && !exceptions ? <SettingsAction label="Otvorite privatnu podršku" kind="secondary" disabled={busy} onPress={commands.onSupport} /> : null}
       {/* The irreversible command is always the last thing on the screen: when it cannot be used it stands here grey, with the reason beside it. */}
       <DangerAction label="Pokrenite zatvaranje naloga" busy={busy} onPress={commands.onAskStart}
-        unavailable={policyMissing ? 'Zatvaranje trenutno nije dostupno.' : preparation ? 'Najpre pripremi pregled.' : 'Najpre reši obaveze navedene iznad.'} />
+        unavailable={policyMissing ? 'Zatvaranje trenutno nije dostupno.' : preparation ? 'Najpre pripremite pregled.' : 'Najpre reši obaveze navedene iznad.'} />
     </ClosureFrame>;
   }
 

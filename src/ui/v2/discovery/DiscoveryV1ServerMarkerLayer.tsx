@@ -1,8 +1,8 @@
-import { memo, useEffect, useMemo } from 'react';
+import { memo, useEffect, useMemo, type ComponentProps } from 'react';
 import { GeoJSONSource, Layer } from '@maplibre/maplibre-react-native';
 import type { DiscoveryV1MapMarker } from '../../../data/discoveryV1MarketplaceAdapter';
 import type { MarketplaceItem } from '../../../data/marketplaceView';
-import { discoveryV1PinPrice, discoveryV1SelectedTaskPrice, discoveryV1ServerMarkerSpecs,
+import { DISCOVERY_V1_SPREAD_ZOOM, discoveryV1PinPrice, discoveryV1PlaceSpread, discoveryV1SelectedTaskPrice, discoveryV1ServerMarkerSpecs,
   type DiscoveryV1ExactSelectedTask } from '../../../data/discoveryV1ServerMarkerPresentation';
 import { traceDiscoveryV1 } from '../../../data/discoveryV1Trace';
 import { sys } from '../../system/tokens';
@@ -15,6 +15,8 @@ export type DiscoveryV1ServerMarkerLayerProps = {
   items?: readonly MarketplaceItem[];
   onSelect: (marker: DiscoveryV1MapMarker) => void;
 };
+
+type LayerProps = ComponentProps<typeof Layer>;
 
 export const SERVER_MARKER_SOURCE_ID = 'p6-buckets';
 
@@ -43,6 +45,12 @@ const ANCHOR: ['case', ['==', ['get', string], string], 'bottom', 'center'] = ['
 // on one public point) says its count in ink, as PricePill's count does; an area says it in green, as the clusters of the map always have.
 // The halo in the same colour gives the regular face the weight of PricePill's 600.
 
+const PIN_LAYOUT = { 'symbol-sort-key': ['get', 'order'], 'icon-image': ['get', 'image'], 'icon-size': PIN_ICON_SIZE, 'icon-anchor': ANCHOR,
+  'icon-offset': ['get', 'iconOffset'], 'icon-allow-overlap': true, 'icon-ignore-placement': false,
+  'text-field': ['get', 'label'], 'text-font': ['literal', ['Noto Sans Regular']], 'text-size': COUNT_SIZE, 'text-offset': COUNT_OFFSET,
+  'text-allow-overlap': true, 'text-ignore-placement': true } satisfies LayerProps['layout'];
+const PIN_PAINT = { 'text-color': sys.color.onGreen, 'text-halo-color': sys.color.onGreen, 'text-halo-width': 0.4 } satisfies LayerProps['paint'];
+
 /**
  * The server's MAP buckets as native map layers: one GeoJSON point per bucket, drawn on the GL surface. A bucket is at most 256 points, and a
  * view annotation (a bitmap of a React view) is the wrong tool for that many: it needs its child laid out inside an offscreen container and
@@ -58,20 +66,33 @@ const ANCHOR: ['case', ['==', ['get', string], string], 'bottom', 'center'] = ['
 export const DiscoveryV1ServerMarkerLayer = memo(function DiscoveryV1ServerMarkerLayer(props: DiscoveryV1ServerMarkerLayerProps) {
   // Validates the bound and the keys (a duplicate or an oversized set is refused, never truncated). Selection plays no part in the data.
   const specs = useMemo(() => discoveryV1ServerMarkerSpecs(props.markers, null), [props.markers]);
-  const byKey = useMemo(() => new Map(props.markers.map(marker => [marker.key, marker] as const)), [props.markers]);
+  // Owner, 06.12.2026: tasks that share one public point stand side by side once the map is close enough (see discoveryV1PlaceSpread).
+  const spread = useMemo(() => discoveryV1PlaceSpread(props.markers, props.items ?? []), [props.markers, props.items]);
+  const spreadPlaces = useMemo(() => new Set(spread.map(pin => pin.placeKey)), [spread]);
+  const byKey = useMemo(() => new Map([...props.markers, ...spread.map(pin => pin.marker)].map(marker => [marker.key, marker] as const)),
+    [props.markers, spread]);
   const chosen = props.selectedKey ?? '';
   const itemById = useMemo(() => new Map((props.items ?? []).map(item => [item.id, item] as const)), [props.items]);
   const selectedPrice = useMemo(() => {
     const marker = byKey.get(chosen);
     return marker ? discoveryV1SelectedTaskPrice(marker, props.selectedKey, props.selectedTask) : null;
   }, [byKey, chosen, props.selectedKey, props.selectedTask]);
-  const data = useMemo(() => JSON.stringify({ type: 'FeatureCollection', features: specs.map(spec => ({
+  const data = useMemo(() => JSON.stringify({ type: 'FeatureCollection', features: [...specs.map(spec => ({
     type: 'Feature', geometry: { type: 'Point', coordinates: [spec.point.lng, spec.point.lat] },
     properties: { key: spec.marker.key, kind: spec.marker.kind, count: spec.marker.taskCount, label: spec.pin.count,
-      image: spec.pin.image, chosenImage: spec.pin.chosenImage, order: spec.order,
+      image: spec.pin.image, chosenImage: spec.pin.chosenImage, order: spec.order, iconOffset: [0, 0], textOffset: [0, 0.4],
+      ...(spreadPlaces.has(spec.marker.key) ? { spreadPlace: true } : {}),
       ...(spec.marker.kind === 'TASK' ? { price: discoveryV1PinPrice(spec.marker, itemById.get(spec.marker.taskId)) ?? '' } : {}),
       ...(selectedPrice && spec.marker.key === chosen ? { selectedPrice } : {}) },
-  })) }), [specs, chosen, selectedPrice, itemById]);
+  })), ...spread.map((pin, index) => ({
+    // The shared public point itself; only the drawn icon moves. icon-offset is multiplied by icon-size, so dp are given in sprite pixels.
+    type: 'Feature', geometry: { type: 'Point', coordinates: [pin.marker.point.lng, pin.marker.point.lat] },
+    properties: { key: pin.marker.key, kind: 'TASK', count: 1, label: '', image: 'p6-pin-task', chosenImage: 'p6-pin-task-chosen',
+      order: specs.length + index, spreadTask: true, iconOffset: [pin.offset[0] / PIN_ICON_SIZE, pin.offset[1] / PIN_ICON_SIZE],
+      // The chosen task's price line follows its pin (text-offset is in ems of the 14 dp price text).
+      textOffset: [Math.round(pin.offset[0] / 14 * 100) / 100, Math.round((pin.offset[1] / 14 + 0.4) * 100) / 100],
+      ...(selectedPrice && pin.marker.key === chosen ? { selectedPrice } : {}) },
+  }))] }), [specs, spread, spreadPlaces, chosen, selectedPrice, itemById]);
   // DEV package only: how many buckets are on the native map.
   useEffect(() => { traceDiscoveryV1('markers', `${Math.min(specs.length, 9999)}/1`); }, [specs.length]);
   return <GeoJSONSource id={SERVER_MARKER_SOURCE_ID} data={data} hitbox={{ top: 24, right: 24, bottom: 24, left: 24 }}
@@ -83,25 +104,26 @@ export const DiscoveryV1ServerMarkerLayer = memo(function DiscoveryV1ServerMarke
     }}>
     {/* Owner, 25.11.2026: the price sits under an unchosen task pin. It is drawn under the pins and placed after them, so a price that
         would run into a pin or a count bubble is left out; the pins themselves always show (they allow overlap but claim their room). */}
-    <Layer id="p6-pin-price" type="symbol" filter={['all', ['!=', ['get', 'key'], chosen], ['==', ['get', 'kind'], 'TASK'], ['!=', ['get', 'price'], '']]}
+    <Layer id="p6-pin-price" type="symbol" filter={['all', ['!=', ['get', 'key'], chosen], ['==', ['get', 'kind'], 'TASK'], ['!', ['has', 'spreadTask']], ['!=', ['get', 'price'], '']]}
       layout={{ 'symbol-sort-key': ['get', 'order'], 'text-field': ['get', 'price'], 'text-font': ['literal', ['Noto Sans Regular']], 'text-size': 13,
         'text-anchor': 'top', 'text-offset': [0, 0.6], 'text-max-width': 12, 'text-optional': true }}
       paint={{ 'text-color': sys.color.ink, 'text-halo-color': sys.color.surface, 'text-halo-width': 2 }} />
-    <Layer id="p6-pins" type="symbol" filter={['!=', ['get', 'key'], chosen]}
-      layout={{ 'symbol-sort-key': ['get', 'order'], 'icon-image': ['get', 'image'], 'icon-size': PIN_ICON_SIZE, 'icon-anchor': ANCHOR,
-        'icon-allow-overlap': true, 'icon-ignore-placement': false,
-        'text-field': ['get', 'label'], 'text-font': ['literal', ['Noto Sans Regular']], 'text-size': COUNT_SIZE, 'text-offset': COUNT_OFFSET,
-        'text-allow-overlap': true, 'text-ignore-placement': true }}
-      paint={{ 'text-color': sys.color.onGreen, 'text-halo-color': sys.color.onGreen, 'text-halo-width': 0.4 }} />
+    <Layer id="p6-pins" type="symbol" filter={['all', ['!=', ['get', 'key'], chosen], ['!', ['has', 'spreadPlace']], ['!', ['has', 'spreadTask']]]}
+      layout={PIN_LAYOUT} paint={PIN_PAINT} />
+    {/* A place whose tasks can stand apart: its capsule farther out, its own task pins from DISCOVERY_V1_SPREAD_ZOOM on. */}
+    <Layer id="p6-place-far" type="symbol" maxzoom={DISCOVERY_V1_SPREAD_ZOOM} filter={['all', ['!=', ['get', 'key'], chosen], ['has', 'spreadPlace']]}
+      layout={PIN_LAYOUT} paint={PIN_PAINT} />
+    <Layer id="p6-place-spread" type="symbol" minzoom={DISCOVERY_V1_SPREAD_ZOOM} filter={['all', ['!=', ['get', 'key'], chosen], ['has', 'spreadTask']]}
+      layout={PIN_LAYOUT} paint={PIN_PAINT} />
     <Layer id="p6-chosen" type="symbol" filter={['==', ['get', 'key'], chosen]}
-      layout={{ 'icon-image': ['get', 'chosenImage'], 'icon-size': PIN_ICON_SIZE * PIN_CHOSEN_SCALE, 'icon-anchor': ANCHOR,
+      layout={{ 'icon-image': ['get', 'chosenImage'], 'icon-size': PIN_ICON_SIZE * PIN_CHOSEN_SCALE, 'icon-anchor': ANCHOR, 'icon-offset': ['get', 'iconOffset'],
         'icon-allow-overlap': true, 'icon-ignore-placement': true,
         'text-field': ['get', 'label'], 'text-font': ['literal', ['Noto Sans Regular']], 'text-size': COUNT_SIZE * PIN_CHOSEN_SCALE, 'text-offset': COUNT_OFFSET,
         'text-allow-overlap': true, 'text-ignore-placement': true }}
       paint={{ 'text-color': sys.color.onGreen, 'text-halo-color': sys.color.onGreen, 'text-halo-width': 0.4 }} />
     {selectedPrice ? <Layer id="p6-selected-price" type="symbol" filter={['==', ['get', 'key'], chosen]}
       layout={{ 'text-field': ['get', 'selectedPrice'], 'text-font': ['literal', ['Noto Sans Regular']], 'text-size': 14,
-        'text-anchor': 'top', 'text-offset': [0, 0.4], 'text-max-width': 18, 'text-justify': 'center',
+        'text-anchor': 'top', 'text-offset': ['get', 'textOffset'], 'text-max-width': 18, 'text-justify': 'center',
         'text-allow-overlap': true, 'text-ignore-placement': true }}
       paint={{ 'text-color': sys.color.orangeInk, 'text-halo-color': sys.color.surface, 'text-halo-width': 2.5 }} /> : null}
   </GeoJSONSource>;

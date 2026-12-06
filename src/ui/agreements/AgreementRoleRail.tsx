@@ -7,6 +7,7 @@ import { layout } from '../system/layout';
 import { useTextScale } from '../system/textScale';
 import { sys } from '../system/tokens';
 import { AGREEMENT_ROLE_FILTERS, type AgreementRoleFilter } from './agreementListModel';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 type Props = { value: AgreementRoleFilter; onChange: (value: AgreementRoleFilter) => void };
 type Bounds = { x: number; width: number };
@@ -25,7 +26,7 @@ function MeasuredRail({ value, onChange, width }: Props & { width: number }) {
   const bounds = useRef(new Map<AgreementRoleFilter, Bounds>());
   const offset = useRef(0);
   const contentWidth = useRef(0);
-  const selected = useRef(value); selected.current = value;
+  const selected = useRef(value); useSyncRef(selected, value);
   const reveal = () => {
     if (width <= 0 || contentWidth.current <= 0 || bounds.current.size !== AGREEMENT_ROLE_FILTERS.length) return;
     const item = bounds.current.get(selected.current);
@@ -47,7 +48,7 @@ function MeasuredRail({ value, onChange, width }: Props & { width: number }) {
     {AGREEMENT_ROLE_FILTERS.map(option => {
       const on = value === option.key;
       return <Press key={option.key} accessibilityRole="radio" accessibilityLabel={option.spoken}
-        accessibilityState={{ checked: on }} onPress={() => onChange(option.key)} haptic="select"
+        accessibilityState={{ checked: on }} onPress={() => onChange(option.key)}
         onLayout={event => {
           const { x, width: measured } = event.nativeEvent.layout;
           const previous = bounds.current.get(option.key);

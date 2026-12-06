@@ -22,7 +22,7 @@ export function discoveryV1SelectedTaskPrice(marker: DiscoveryV1MapMarker, selec
 /**
  * The short price beside an unchosen task pin (owner, 25.11.2026: „Dozvoli cenu na pinu“). The MAP bucket carries no price, so it comes from
  * the list item with the same task ID, and only when that item's public point is the pin's point. A price the person set says its amount
- * („3.000 RSD“, „800 RSD/sat“); a task that waits for offers says „Ponude“. Anything else stays the plain mark.
+ * („3.000 RSD“ for the whole job, „800 RSD/sat“, „1.500 RSD/os.“ per person, FA-056); a task that waits for offers says „Ponude“. Anything else stays the plain mark.
  */
 export function discoveryV1PinPrice(marker: DiscoveryV1MapMarker, item: MarketplaceItem | undefined): string | null {
   if (marker.kind !== 'TASK' || !item || item.id !== marker.taskId) return null;
@@ -32,7 +32,8 @@ export function discoveryV1PinPrice(marker: DiscoveryV1MapMarker, item: Marketpl
   if (item.rezimCene !== 'MY_PRICE') return null;
   const price = item.ponudjenaCena, amount = price?.iznos;
   if (!price || price.valuta !== 'RSD' || typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount < 1 || amount > 2_147_483_647) return null;
-  return item.osnovaCene === 'HOURLY' ? `${novac(amount)}/sat` : novac(amount);
+  // FA-056 (owner, 05.12.2026): a price per person says so, or „5.000 RSD“ would read as the whole job.
+  return item.osnovaCene === 'HOURLY' ? `${novac(amount)}/sat` : item.osnovaCene === 'PER_PERSON' ? `${novac(amount)}/os.` : novac(amount);
 }
 
 /** The sprite of a capsule: the mark alone for one task, the mark and room for 1 to 4 characters of count for several. */
@@ -84,4 +85,51 @@ export function discoveryV1ServerMarkerSpecs(markers: readonly DiscoveryV1MapMar
       content: { text: zadataka(marker.taskCount), tone: 'count', spoken: label }, selected: selectedKey === marker.key,
       pin: { image, chosenImage: `${image}-chosen`, count }, order: order.get(marker.key)! };
   });
+}
+
+/**
+ * Owner, 06.12.2026: several tasks on one public point must each be reachable on the map. From this zoom on, a PLACE whose tasks the list
+ * already holds is drawn as their own task pins, set side by side around the point; farther out it stays one capsule with its count, and a
+ * tap on it still opens the list of that place. A place with more tasks than fit, or whose tasks the list does not hold, stays the capsule.
+ */
+export const DISCOVERY_V1_SPREAD_ZOOM = 15;
+export const DISCOVERY_V1_SPREAD_MAX = 6;
+/** Distance of each pin from the shared point, in dp: a pin is about 28 dp wide, so neighbours do not cover each other. */
+export const DISCOVERY_V1_SPREAD_RADIUS = 24;
+
+export type DiscoveryV1SpreadPin = {
+  placeKey: string;
+  marker: Extract<DiscoveryV1MapMarker, { kind: 'TASK' }>;
+  /** Screen offset from the public point in dp, [right, down]. Presentation only: the point, the data and the selection stay the task's. */
+  offset: [number, number];
+};
+
+/**
+ * The pins of the places that can be spread. Stable by construction: the same tasks give the same positions on every refresh (ordered by task
+ * ID), nothing is random, and nothing comes from a private location: the offsets are screen distances around the rounded public point.
+ */
+export function discoveryV1PlaceSpread(markers: readonly DiscoveryV1MapMarker[], items: readonly MarketplaceItem[]): DiscoveryV1SpreadPin[] {
+  const taskMarkers = new Set(markers.filter(marker => marker.kind === 'TASK').map(marker => marker.key));
+  const byPoint = new Map<string, Set<string>>();
+  for (const item of items) {
+    const point = publicPoint(item);
+    if (!point) continue;
+    const key = pointKey(point);
+    byPoint.set(key, (byPoint.get(key) ?? new Set()).add(item.id));
+  }
+  const pins: DiscoveryV1SpreadPin[] = [];
+  for (const marker of markers) {
+    if (marker.kind !== 'PLACE' || marker.taskCount < 2 || marker.taskCount > DISCOVERY_V1_SPREAD_MAX) continue;
+    const ids = [...(byPoint.get(pointKey(marker.point)) ?? [])].sort();
+    // Only a place whose every task is known is spread; a partial set would hide the rest behind invented completeness.
+    if (ids.length !== marker.taskCount || ids.some(id => taskMarkers.has(`task:${id}`))) continue;
+    // Two side by side; three or more on a circle starting at the top, clockwise.
+    ids.forEach((taskId, index) => {
+      const angle = ids.length === 2 ? (index === 0 ? Math.PI : 0) : -Math.PI / 2 + index * 2 * Math.PI / ids.length;
+      const round = (value: number) => Math.round(value * 10) / 10 || 0;
+      pins.push({ placeKey: marker.key, marker: { kind: 'TASK', key: `task:${taskId}`, point: { ...marker.point }, taskId, taskCount: 1 },
+        offset: [round(DISCOVERY_V1_SPREAD_RADIUS * Math.cos(angle)), round(DISCOVERY_V1_SPREAD_RADIUS * Math.sin(angle))] });
+    });
+  }
+  return pins;
 }

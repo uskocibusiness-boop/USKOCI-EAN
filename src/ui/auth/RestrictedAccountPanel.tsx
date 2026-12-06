@@ -7,6 +7,7 @@ import { FactArt } from '../system/FactArt';
 import { layout } from '../system/layout';
 import { sys } from '../system/tokens';
 import { PrimaryButton, QuietButton } from './AuthControls';
+import { attempt, settle } from '../../lib/settle';
 
 /**
  * Owner decision 2026-10-07, design proposal N3: signing in to a banned, blocked or closed account gets its own clear
@@ -17,10 +18,10 @@ import { PrimaryButton, QuietButton } from './AuthControls';
  */
 export const restrictedAccountCopy = {
   title: 'Pristup nalogu je ograničen',
-  body: 'Trenutno ne možeš da koristiš obične funkcije aplikacije.',
-  support: 'Ako misliš da je u pitanju greška, javi nam se.',
+  body: 'Trenutno ne možete da koristite obične funkcije aplikacije.',
+  support: 'Ako mislite da je u pitanju greška, javite nam se.',
   supportAction: 'Obrati se podršci',
-  supportFailed: 'Pošta se nije otvorila. Pokušaj ponovo.',
+  supportFailed: 'Pošta se nije otvorila. Pokušajte ponovo.',
 } as const;
 
 /**
@@ -59,7 +60,7 @@ export function RestrictedAccountScreen({ exitLabel, onExit, busy = false, onSup
   const support = async () => {
     if (!onSupport || asking.current) return;
     asking.current = true; setFailed(false);
-    try { await onSupport(); } catch { setFailed(true); } finally { asking.current = false; }
+    await settle(async () => { if ((await attempt(async () => { await onSupport(); })).threw) setFailed(true); }, () => { asking.current = false; });
   };
   return <View testID="restricted-account-screen" accessibilityViewIsModal style={[s.screen, { paddingTop: insets.top }]}>
     <ScrollView keyboardShouldPersistTaps="handled"

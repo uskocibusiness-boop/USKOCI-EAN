@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import type { InboxItem } from '../../contracts/inbox';
 import { inboxClientService } from '../../data/inboxClientService';
 import type { ReadStamps } from './inboxCopy';
+import { attempt, settle } from '../../lib/settle';
 
 /**
  * Reading ONE notification without opening it (the swipe on a row, T4a 2026-10-07).
@@ -20,7 +21,8 @@ import type { ReadStamps } from './inboxCopy';
 type Held = { owner: object; stamps: ReadStamps; pending: string | null; failed: boolean };
 const empty = (owner: object): Held => ({ owner, stamps: {}, pending: null, failed: false });
 
-export function useInboxReads(owner: object, owns: () => boolean, read: (id: string) => Promise<string> = id => inboxClientService.read(id)) {
+const readOnServer = (id: string) => inboxClientService.read(id);
+export function useInboxReads(owner: object, owns: () => boolean, read: (id: string) => Promise<string> = readOnServer) {
   const [held, setHeld] = useState<Held>(() => empty(owner));
   const mine = held.owner === owner ? held : empty(owner);
   const running = useRef(false);
@@ -33,17 +35,19 @@ export function useInboxReads(owner: object, owns: () => boolean, read: (id: str
       return { ...base, ...patch(base) };
     });
     keep(() => ({ pending: item.id, failed: false }));
-    try {
-      const readAt = await read(item.id);
-      if (!owns()) { keep(() => ({ pending: null })); return false; }
-      keep(base => ({ pending: null, failed: false, stamps: { ...base.stamps, [item.id]: readAt } }));
-      return true;
-    } catch {
+    return settle(async () => {
+      const outcome = await attempt(async () => {
+        const readAt = await read(item.id);
+        if (!owns()) { keep(() => ({ pending: null })); return false; }
+        keep(base => ({ pending: null, failed: false, stamps: { ...base.stamps, [item.id]: readAt } }));
+        return true;
+      });
+      if (!outcome.threw) return outcome.value;
       if (owns()) keep(() => ({ pending: null, failed: true })); else keep(() => ({ pending: null }));
       return false;
-    } finally {
+    }, () => {
       running.current = false;
-    }
+    });
   }, [owner, owns, read]);
 
   /** The notice was answered (the list is being read again): its failure is no longer news. */

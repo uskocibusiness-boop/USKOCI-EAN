@@ -13,6 +13,7 @@ import { createForegroundAlertPolicy } from './foregroundAlertPolicy';
 import { foregroundNotificationAudio } from '../../data/foregroundNotificationAudio';
 import { ownsForegroundEvent } from '../../data/inboxClientService';
 import { isPublicInboxNotification } from './publicInboxCopy';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 /** Fixed owned Inbox navigation + permitted enrollment and rotation for the current session.
  * Mount once under the existing router/Auth runtime. Never asks OS permission,
@@ -23,7 +24,7 @@ export function PushRuntime({ ready = false }: { ready?: boolean }) {
  const seen = useRef(new Set<string>()), coldStarted = useRef(false), blocked = useRef(new Set<string>());
  const foregroundAlerts = useRef(createForegroundAlertPolicy());
  const rendered = useRef({ ready, accountId, accountRevision, sessionEpoch });
- rendered.current = { ready, accountId, accountRevision, sessionEpoch };
+ useSyncRef(rendered, { ready, accountId, accountRevision, sessionEpoch });
  useEffect(() => {
   if (!ready || !accountId || (Platform.OS !== 'ios' && Platform.OS !== 'android')) return;
   let alive = true, pending = false, generation = 0, tapGeneration = 0;
@@ -93,7 +94,7 @@ export function PushRuntime({ ready = false }: { ready?: boolean }) {
    // for the other: the consumer resolves a stored intent and replaces the route, which lands on
    // top of the Inbox this push just opened. Recording the same destination makes the order stop
    // mattering — whichever of the two finishes last, both of them mean the Inbox.
-   tapGeneration++;
+   tapGeneration += 1;
    const prior = messagePushIntent.snapshot();
    if (prior && ownsMessagePush(prior, identity)) pendingRoute.delivered(prior.coldRoute, prior);
    const coldRoute = cold ? pendingRoute.remember('/obavestenja') : null;
@@ -107,9 +108,9 @@ export function PushRuntime({ ready = false }: { ready?: boolean }) {
   }
   function reconcile() {
    if (!owned() || pending) return;
-   pending = true; const operation = ++generation;
+   pending = true; generation += 1; const operation = generation;
    const current = () => owned() && operation === generation;
-   const timer = setTimeout(() => { if (operation === generation) { generation++; pending = false; } }, 20000);
+   const timer = setTimeout(() => { if (operation === generation) { generation += 1; pending = false; } }, 20000);
    activeTimer = timer;
    void (async () => {
     const existing = await pushDeviceClientService.sessionDevice(scope);
@@ -171,7 +172,7 @@ export function PushRuntime({ ready = false }: { ready?: boolean }) {
   }
   reconcile();
   return () => {
-   alive = false; generation++; Notifications.setNotificationHandler(null);
+   alive = false; generation += 1; Notifications.setNotificationHandler(null);
    for (const check of foregroundChecks.values()) check.controller.abort();
    foregroundChecks.clear();
    const intent = messagePushIntent.snapshot();

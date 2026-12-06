@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, BackHandler } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useFocusEffect } from 'expo-router';
@@ -11,8 +11,11 @@ import { DOGOVORENA_ZONA } from '../../lib/dogovorenoVreme';
 import { civilInstant, zonedParts } from '../calendar/calendarPresentation';
 import { AgreementActionsPresentation, type AgreementActionForm } from './AgreementActionsPresentation';
 import { AgreementActionsController, type AgreementActionsState } from './AgreementActionsController';
+import { MutualCancelSection } from './MutualCancelSection';
 import { journalFor, normalizeAgreementCommand, validProposal, type AgreementActionCommand } from './agreementActionsModel';
 import { clearAgreementUnsentDraft, readAgreementUnsentDraft, rememberAgreementUnsentDraft, agreementUnsentDraftScope } from './agreementUnsentDraft';
+import { useSyncRef } from '../../hooks/useSyncRef';
+import { settle } from '../../lib/settle';
 
 type Form = AgreementActionForm;
 const initial: AgreementActionsState = { phase: 'LOADING', snapshot: null, journal: null, error: null, message: null, canRetry: false, needsReentry: false };
@@ -28,8 +31,8 @@ export function AgreementActionsScreen({ agreementId, start }: {
   const [review, setReview] = useState<AgreementActionCommand | null>(null), [error, setError] = useState<string | null>(null), [epoch, setEpoch] = useState(0);
   const owner = useRef<object | null>(null), engine = useRef<AgreementActionsController | null>(null), arrived = useRef(false);
   const leaving = useRef(false);
-  const formRef = useRef(form); formRef.current = form;
-  const reviewRef = useRef(review); reviewRef.current = review;
+  const formRef = useRef(form); useSyncRef(formRef, form);
+  const reviewRef = useRef(review); useSyncRef(reviewRef, review);
   const reviewBase = useRef(state.snapshot), reviewDraft = useRef<Form | null>(null), submitting = useRef(false);
   useFocusEffect(useCallback(() => {
     const scope = {}; owner.current = scope; leaving.current = false; submitting.current = false; arrived.current = false; reviewDraft.current = null;
@@ -89,7 +92,8 @@ export function AgreementActionsScreen({ agreementId, start }: {
   useEffect(() => {
     if (arrived.current || state.phase !== 'READY' || !snapshot || form || review || !actionCurrent()) return;
     const cached = readAgreementUnsentDraft(draftScope);
-    const kind = start ?? cached?.form.kind;
+    // O-35: "Otkažite Dogovor" opens the hub, where ending by agreement and the one-sided cancellation stand together.
+    const kind = (start === 'CANCEL' ? undefined : start) ?? cached?.form.kind;
     if (!kind) return;
     arrived.current = true;
     openForm(kind);
@@ -147,8 +151,9 @@ export function AgreementActionsScreen({ agreementId, start }: {
     if (!current() || busy || submitting.current || !review || reviewRef.current !== review || controller?.snapshot().snapshot !== reviewBase.current) return;
     submitting.current = true;
     // The controller must commit its existing journal first; only that durable proof retires unsent RAM.
-    try { await controller.submit(review); if (current()) { setReview(null); reviewRef.current = null; reviewDraft.current = null; } }
-    finally { if (current()) submitting.current = false; }
+    const committing = controller;
+    await settle(async () => { await committing.submit(review); if (current()) { setReview(null); reviewRef.current = null; reviewDraft.current = null; } },
+      () => { if (current()) submitting.current = false; });
   };
   const run = (name: 'refresh' | 'retry') => { if (actionCurrent() && !busy && !submitting.current && !formRef.current && !reviewRef.current) void controller?.[name](); };
   // "Prikažite aktuelni Dogovor" shows the Dogovor (plan 3.6; it used to show this hub again): the outcome is acknowledged - the journal
@@ -192,7 +197,7 @@ export function AgreementActionsScreen({ agreementId, start }: {
   // A step of the flow is closed by the system Back as by its X, so a typed proposal or reason is never lost to a whole-
   // screen exit; while a command runs, Back waits with the step (review r6).
   const stepBack = useRef<() => boolean>(() => false);
-  stepBack.current = () => {
+  useSyncRef(stepBack, () => {
     if (leaving.current) return true;
     if (!current()) return false;
     if (!form && !review) { back(); return true; }
@@ -204,12 +209,21 @@ export function AgreementActionsScreen({ agreementId, start }: {
       }
     }
     return true;
-  };
+  });
   useFocusEffect(useCallback(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => stepBack.current());
     return () => subscription.remove();
   }, []));
-  return <AgreementActionsPresentation phase={state.phase} snapshot={snapshot} accountId={accountId} error={error || state.error} message={state.message}
+  const account = useMemo(() => ({ accountId, accountRevision }), [accountId, accountRevision]);
+  const mutualCurrent = useCallback(() => sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision
+    && !['background','inactive'].includes(AppState.currentState), [accountId, accountRevision]);
+  const mutual = snapshot && state.phase === 'READY' && (snapshot.agreementStatus === 'CONFIRMED' || snapshot.agreementStatus === 'CANCELLED')
+    ? <MutualCancelSection key={`${agreementId}:${snapshot.agreementVersion}:${snapshot.agreementStatus}`} agreementId={agreementId} account={account}
+      termsVersion={snapshot.agreementStatus === 'CONFIRMED' ? snapshot.agreementVersion : null} counterpartName={snapshot.counterpartName ?? null}
+      current={mutualCurrent} disabled={busy || !!form || !!review} onEnded={() => run('refresh')}
+      onCancelAlone={snapshot.actions.canCancel ? () => openForm('CANCEL') : undefined} />
+    : undefined;
+  return <AgreementActionsPresentation phase={state.phase} mutual={mutual} snapshot={snapshot} accountId={accountId} error={error || state.error} message={state.message}
     canRetry={state.canRetry} needsReentry={state.needsReentry} journalKind={state.journal?.kind ?? null}
     form={form} review={review} proposed={proposed}
     onBack={back} onRefresh={() => run('refresh')} onOpenForm={openForm} onEdit={edit} onPrepareForm={prepareForm}

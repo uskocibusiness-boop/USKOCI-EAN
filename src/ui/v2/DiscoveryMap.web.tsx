@@ -59,7 +59,7 @@ function MapSketch(props: DiscoveryMapProps) {
   }, [frame, spots, props.toolsBottom]);
   return <View testID="discovery-map-sketch" style={s.container}
     onLayout={event => { const { width, height } = event.nativeEvent.layout; if (width > 0 && height > 0) setFrame(current => current?.width === width && current.height === height ? current : { width, height }); }}>
-    <Press accessibilityRole="button" accessibilityLabel="Mapa približnih lokacija zadatka" haptic="none" scaleTo={1} hitSlop={0}
+    <Press accessibilityRole="button" accessibilityLabel="Mapa približnih lokacija zadatka" scaleTo={1} hitSlop={0}
       onPress={() => props.onClear?.()} style={StyleSheet.absoluteFill}>
       <View pointerEvents="none" style={[s.shape, s.park]} />
       <View pointerEvents="none" style={[s.shape, s.water]} />
@@ -69,15 +69,14 @@ function MapSketch(props: DiscoveryMapProps) {
       <View pointerEvents="none" style={[s.road, s.main, s.roadD]} />
     </Press>
     {placed.map(({ spot, x, y }) => <View key={spot.key} style={[s.pin, { left: x, top: y }]}>
-      <Press accessibilityRole="button" accessibilityLabel={spot.label} haptic="none" scaleTo={1} hitSlop={0} onPress={spot.onPress}>
+      <Press accessibilityRole="button" accessibilityLabel={spot.label} scaleTo={1} hitSlop={0} onPress={spot.onPress}>
         <PricePill content={spot.content} selected={spot.selected} />
       </Press>
     </View>)}
     <View pointerEvents="none" style={[s.note, { top: (props.toolsBottom ?? 0) + sys.space.sm }]}>
       <T variant="label" tone="muted">Skica mape za laboratoriju</T>
     </View>
-    {props.locked ? <Press testID="discovery-map-strip" accessibilityRole="button" accessibilityLabel="Prikažite više mape" accessibilityHint="Spušta listu do pola."
-      haptic="none" scaleTo={1} onPress={() => props.onStripPress?.()} style={StyleSheet.absoluteFill} /> : null}
+    {props.locked ? <Press testID="discovery-map-strip" accessibilityRole="button" accessibilityLabel="Prikažite više mape" accessibilityHint="Spušta listu do pola." scaleTo={1} onPress={() => props.onStripPress?.()} style={StyleSheet.absoluteFill} /> : null}
     <MapCredits bottom={props.creditsBottom} covered={props.creditsCovered || props.locked} locate={!!props.locateShown}
       onPress={() => setSourcesOpen(true)} />
     {sourcesOpen ? <MapSources reduced={reduced} onClose={() => setSourcesOpen(false)} /> : null}

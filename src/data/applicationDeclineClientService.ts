@@ -16,6 +16,7 @@ const MESSAGES: Readonly<Record<string, string>> = {
   APPLICATION_WITHDRAWN_FINAL: 'Radnik je već povukao ovu prijavu.',
   RESPONSE_NOT_DECLINABLE: 'Ova prijava više ne može da se odbije.',
   STALE_REVIEW_REQUIRED: 'Zadatak ili prijava su se promenili. Osvežite prijave pa pokušajte ponovo.',
+  IDEMPOTENCY_KEY_REUSED: 'Zadatak ili prijava su se promenili. Osvežite prijave pa pokušajte ponovo.',
 };
 
 export async function declineApplication(k: DeclineCommand): Promise<Ishod<{ status: 'NOT_SELECTED' }>> {

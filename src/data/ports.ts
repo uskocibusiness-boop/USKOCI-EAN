@@ -54,12 +54,12 @@ export type ExactPublicOpportunityRead = {
 export interface PotrebeCitanje {
   /** Account-owned server attention; failure is unavailable, never an empty list. */
   paznjaZaPocetnu(options?: { signal?: AbortSignal }): Promise<HomeAttentionPreview>;
-  /** R03 — moje Potrebe. Defaults to urgency enrichment; count-only surfaces may leave it unobserved. */
-  mojePotrebe(options?: { includeUrgency?: boolean; signal?: AbortSignal }): Promise<PotrebaProjekcija[]>;
+  /** R03 — moje Potrebe. */
+  mojePotrebe(options?: { signal?: AbortSignal }): Promise<PotrebaProjekcija[]>;
   /** Home-only bounded summary; enabled only after its exact DEV RPC is installed. */
   mojePotrebeZaPocetnu(options?: { signal?: AbortSignal }): Promise<HomeOwnedTasksSummary>;
   /** EX-04 S1 (A09) — one keyset page of my own tasks in one of the server's sets. Needs the ex04a server contract: a build flag keeps the screen on `mojePotrebe` until DEV has it. */
-  mojePotrebeStrana(request: OwnTasksPageRequest, options?: { includeUrgency?: boolean; signal?: AbortSignal }): Promise<OwnTasksPage>;
+  mojePotrebeStrana(request: OwnTasksPageRequest, options?: { signal?: AbortSignal }): Promise<OwnTasksPage>;
   /** R04 — radni prostor jedne Potrebe. */
   potreba(id: string): Promise<PotrebaProjekcija | null>;
   /** W03 — javno bezbedan skup za Lista | Mapa | Kombinovano. */
@@ -82,7 +82,7 @@ export interface PrijaveCitanje {
   /** R05 — vlasnik kompletne liste prijava i kandidata. */
   prijaveZaPotrebu(potrebaId: string): Promise<KandidatProjekcija[]>;
   /** EX-04 S4 (A11) — one keyset page of the applications to one of my tasks, in the whole-list order. Needs the ex04d server contract: a build flag keeps the screen on `prijaveZaPotrebu` until DEV has it. */
-  prijaveZaPotrebuStrana(potrebaId: string, request: CandidatesPageRequest): Promise<CandidatesPage>;
+  prijaveZaPotrebuStrana(potrebaId: string, request: CandidatesPageRequest, options?: { signal?: AbortSignal }): Promise<CandidatesPage>;
   /** W06 / P0C-03 — kanonska projekcija sopstvenih Prijava. */
   mojePrijave(): Promise<MojaPrijavaProjekcija[]>;
   /** EX-04 S2 (B10) — one keyset page of my own applications in one of the screen's sets, in the whole-list order. Needs the ex04b server contract: a build flag keeps the screen on `mojePrijave` until DEV has it. */
@@ -191,7 +191,8 @@ export interface Komande {
    * M07 — Uskočer označava završetak; otvara serverski prozor od 48h.
    * Nema obaveznih koraka „Krenuo sam" i „Stigao sam" pre ovoga.
    */
-  oznaciZavrsetak(dogovorId: string): Promise<Ishod<{ rokPotvrdeIso: string }>>;
+  /** WI-21: `verzija` = the terms version the person was shown; a newer server version refuses (STALE_REVIEW_REQUIRED). */
+  oznaciZavrsetak(dogovorId: string, verzija: number): Promise<Ishod<{ rokPotvrdeIso: string }>>;
 
   /**
    * M07 — Naručilac potvrđuje. Može i NEZAVISNO, pre nego što Uskočer
@@ -199,10 +200,10 @@ export interface Komande {
    * PKG-007: server vraća terminalnu potvrdu (i za ponovljeni poziv);
    * prazan ACK nije završetak. Ekran završetak potvrđuje tek čitanjem COMPLETED.
    */
-  potvrdiZavrsetak(dogovorId: string): Promise<Ishod<PotvrdaZavrsetka>>;
+  potvrdiZavrsetak(dogovorId: string, verzija: number): Promise<Ishod<PotvrdaZavrsetka>>;
 
   /** M07 — prijavljen problem blokira automatsko zatvaranje po isteku prozora. */
-  prijaviProblem(dogovorId: string, opis: string): Promise<Ishod<null>>;
+  prijaviProblem(dogovorId: string, opis: string, verzija: number): Promise<Ishod<null>>;
 
   /**
    * M04 — deljenje telefona je usmereno i opozivo.

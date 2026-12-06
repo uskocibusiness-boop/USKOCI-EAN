@@ -1,3 +1,4 @@
+import { attempt, settle } from '../../lib/settle';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Image, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 import Svg, { Ellipse } from 'react-native-svg';
@@ -9,11 +10,11 @@ import { Press } from '../Press';
 import { T } from '../Text';
 import { Glyph } from '../system/Glyph';
 import { useReducedMotion } from '../system/motion';
-import { tick } from '../system/haptics';
 import { MapCredits, MapSources } from '../v2/discovery/MapCredits';
 import { cameraHintBounds, displayedPinPosition, type ResolvedPinMapProps } from './ResolvedPinMap.types';
 import { useMapStyle } from './mapStyle';
 import { MAP_PIN_SPECS } from '../v3/UskociVisuals';
+import { useSyncRef } from '../../hooks/useSyncRef';
 export type { ResolvedPinMapProps, ResolvedPinPosition } from './ResolvedPinMap.types';
 
 type FocusOwner = { active: boolean; key: string; epoch: number };
@@ -33,7 +34,10 @@ type ModernMapPinProps = {
   slot?: string;
 };
 
-export function ModernMapPin({ isDragging = false, disabled = false, slot }: ModernMapPinProps) {
+export function ModernMapPin({ isDragging = false, disabled = false, slot, onLoad, onError }: ModernMapPinProps & {
+  /** The visible pin art decoded (or failed): the only art drag readiness depends on (FA-077). */
+  onLoad?: () => void; onError?: () => void;
+}) {
   const isEnd = slot === 'end';
   const specKey = isEnd ? 'map-route-end' : slot === 'start' ? 'map-route-start' : 'map-task-selected';
   const spec = MAP_PIN_SPECS[specKey];
@@ -51,6 +55,8 @@ export function ModernMapPin({ isDragging = false, disabled = false, slot }: Mod
           style={{ width: spec.widthDp, height: spec.heightDp }}
           resizeMode="contain"
           accessible={false}
+          onLoad={onLoad}
+          onError={onError}
         />
       </View>
     </View>
@@ -76,12 +82,14 @@ function NativePinSession(props: ResolvedPinMapProps & { owns: () => boolean; re
   const frameSize = useRef<Pixel | null>(null);
   const drag = useRef<PinDrag | null>(null);
   const [dragOffset, setDragOffset] = useState<{ token: object; delta: Pixel } | null>(null);
-  const [imageToken, setImageToken] = useState<object | null>(null);
+  // FA-077: drag waits for the pin art the person actually sees. Its failure only withholds the drag (a tap still chooses the point);
+  // it never fails the whole map.
+  const [pinArt, setPinArt] = useState(false);
   const [idleToken, setIdleToken] = useState<object | null>(null);
   const idle = useRef<object | null>(null);
   const [centeredToken, setCenteredToken] = useState<object | null>(null);
   const token = useMemo(() => ({}), [position?.latitude, position?.longitude, coarse, disabled]);
-  const latest = useRef({ token, props }); latest.current = { token, props };
+  const latest = useRef({ token, props }); useSyncRef(latest, { token, props });
   // Initial context fits every real resolver candidate, without choosing any of them.
   // Keep it initial-only: ordinary rerenders must not undo the person's pan/zoom.
   const hintBounds = cameraHintBounds(props.cameraHint, coarse);
@@ -92,7 +100,7 @@ function NativePinSession(props: ResolvedPinMapProps & { owns: () => boolean; re
   const singleHint = props.cameraHint?.length === 1 ? displayedPinPosition(props.cameraHint[0], coarse) : null;
   const requestedHintZoom = typeof props.cameraHintZoom === 'number' && Number.isFinite(props.cameraHintZoom)
     ? Math.max(0, Math.min(maximumZoom, props.cameraHintZoom)) : null;
-  const initial = useRef(pin ? { center: [pin.longitude, pin.latitude] as [number, number], zoom: detailZoom }
+  const [initial] = useState(() => pin ? { center: [pin.longitude, pin.latitude] as [number, number], zoom: detailZoom }
     : singleHint && requestedHintZoom !== null
       ? { center: [singleHint.longitude, singleHint.latitude] as [number, number], zoom: requestedHintZoom }
       : singleHint
@@ -152,7 +160,7 @@ function NativePinSession(props: ResolvedPinMapProps & { owns: () => boolean; re
     if (chosen) latest.current.props.onChoose(chosen);
   };
   const canDrag = () => owns() && !!pin && load.current === 'ready' && !disabled
-    && idle.current === token && idleToken === token && imageToken === token && !!map.current && !!frameSize.current;
+    && idle.current === token && idleToken === token && pinArt && !!map.current && !!frameSize.current;
   const touch = (event: GestureResponderEvent) => event.nativeEvent.touches?.length > 1 ? null
     : pixel([event.nativeEvent.pageX, event.nativeEvent.pageY]);
   const currentDrag = (session: PinDrag) => owns() && drag.current === session && session.token === token
@@ -161,7 +169,6 @@ function NativePinSession(props: ResolvedPinMapProps & { owns: () => boolean; re
     const start = touch(event), nativeMap = map.current;
     if (!canDrag() || !start || !nativeMap || !pin || drag.current) return;
     event.stopPropagation();
-    tick('gestureStart');
     // Both projection directions come from the native map. Screen movement is
     // the real marker responder delta in DIP, matching Map.project/unproject.
     let stop!: () => void;
@@ -185,19 +192,21 @@ function NativePinSession(props: ResolvedPinMapProps & { owns: () => boolean; re
     const session = drag.current, point = touch(event), nativeMap = map.current;
     if (!session || !currentDrag(session) || session.released) return;
     event.stopPropagation(); session.released = true;
-    tick('gestureEnd');
-    try {
-      if (!point || !nativeMap) return;
-      const delta: Pixel = [point[0] - session.start[0], point[1] - session.start[1]];
-      if (Math.hypot(...delta) < 4) return;
-      const origin = await Promise.race([session.origin, session.cancelled]);
-      if (!currentDrag(session) || !origin) return;
-      const target: Pixel = [origin[0] + delta[0], origin[1] + delta[1]], size = frameSize.current;
-      if (!size || target.some((value, index) => value < 0 || value > size[index])) return;
-      const lngLat = await Promise.race([nativeMap.unproject(target), session.cancelled]);
-      if (currentDrag(session)) choose(lngLat);
-    } catch { /* Failed projection leaves the parent-owned point untouched. */ }
-    finally { if (drag.current === session) cancelDrag(); }
+    // The try was the handler's last statement: `settle` + `attempt` keep its exits, its silent catch and its cleanup (WI-40).
+    await settle(async () => {
+      // Failed projection leaves the parent-owned point untouched.
+      await attempt(async () => {
+        if (!point || !nativeMap) return;
+        const delta: Pixel = [point[0] - session.start[0], point[1] - session.start[1]];
+        if (Math.hypot(...delta) < 4) return;
+        const origin = await Promise.race([session.origin, session.cancelled]);
+        if (!currentDrag(session) || !origin) return;
+        const target: Pixel = [origin[0] + delta[0], origin[1] + delta[1]], size = frameSize.current;
+        if (!size || target.some((value, index) => value < 0 || value > size[index])) return;
+        const lngLat = await Promise.race([nativeMap.unproject(target), session.cancelled]);
+        if (currentDrag(session)) choose(lngLat);
+      });
+    }, () => { if (drag.current === session) cancelDrag(); });
   };
   const offset = dragOffset?.token === token ? dragOffset.delta : null;
   // Place names in Serbian Latin (2026-09-24): the map mounts once the style is known, and meanwhile shows the same
@@ -234,7 +243,7 @@ function NativePinSession(props: ResolvedPinMapProps & { owns: () => boolean; re
         onRegionWillChange={() => { if (owns()) { idle.current = null; cancelDrag(); setIdleToken(null); setCenteredToken(null); } }}
         onRegionDidChange={event => observeCenter(event.nativeEvent)}
         onPress={event => { if (!drag.current) choose(event.nativeEvent.lngLat); }}>
-        <Camera ref={camera} initialViewState={initial.current} minZoom={0} maxZoom={maximumZoom} />
+        <Camera ref={camera} initialViewState={initial} minZoom={0} maxZoom={maximumZoom} />
         {pin && area ? <Marker id="location-area" lngLat={[pin.longitude, pin.latitude]} anchor="center">
           {/* The brand mark gives the task detail the same identity as Discovery's pins. The halo, rather than a
               sharp pin tip, continues to say that this public point is approximate. */}
@@ -252,12 +261,8 @@ function NativePinSession(props: ResolvedPinMapProps & { owns: () => boolean; re
             onResponderTerminate={() => { if (owns()) cancelDrag(); }} onResponderTerminationRequest={() => !owns() || !drag.current}
             style={[styles.marker, offset ? { transform: [{ translateX: offset[0] }, { translateY: offset[1] }] } : null]}>
             <View style={[styles.pinWrapper, offset ? styles.pinDragging : null]}>
-              <ModernMapPin slot={props.slot} isDragging={!!offset} disabled={disabled} />
-              <Image key={`${pin.latitude}:${pin.longitude}:${coarse}:${disabled}`}
-                source={require('../../../assets/resolved-location-pin.png')}
-                accessible={false} fadeDuration={0} resizeMode="contain" style={styles.hiddenImage}
-                onLoad={() => { if (owns()) setImageToken(token); }}
-                onError={() => { if (owns()) { setImageToken(null); mark('failed'); } }} />
+              <ModernMapPin slot={props.slot} isDragging={!!offset} disabled={disabled}
+                onLoad={() => { if (owns()) setPinArt(true); }} onError={() => { if (owns()) setPinArt(false); }} />
             </View>
           </View>
         </Marker> : null}
@@ -270,7 +275,7 @@ function NativePinSession(props: ResolvedPinMapProps & { owns: () => boolean; re
       {/* Drawn after the loading/failure layer so it stays reachable while the tiles arrive; a real 44 dp target. */}
       {props.expand ? <Press accessibilityRole="button" accessibilityLabel={props.expand.label}
         accessibilityHint="Otvara mapu preko celog ekrana." accessibilityState={{ disabled: !!props.expand.disabled }}
-        disabled={props.expand.disabled} haptic={props.expand.disabled ? 'none' : 'select'} hitSlop={0}
+        disabled={props.expand.disabled} hitSlop={0}
         onPress={() => { const expand = latest.current.props.expand; if (expand && !expand.disabled && owns()) expand.onPress(); }}
         style={styles.expand}>
         <Glyph name="expand" size={20} tone={props.expand.disabled ? 'muted' : 'ink'} />
@@ -287,10 +292,10 @@ function NativePinSession(props: ResolvedPinMapProps & { owns: () => boolean; re
     {!compact ? (pin && !disabled ?
       <T accessible accessibilityRole="text" accessibilityLiveRegion="polite"
         accessibilityLabel={`${coarse ? 'Približna tačka na mapi' : 'Predložena tačka na mapi'}. ${coordinateText}`}
-        variant="meta" tone="muted">{centeredToken === token && imageToken === token && status === 'ready' && !offset
-          ? 'Tačka je na sredini mape. Pomeri oznaku ako treba.'
-          : 'Dodirni mapu ili prevuci oznaku do pravog mesta.'}</T>
-      : !disabled ? <T variant="meta" tone="muted">Tačka nije izabrana. Pronađi područje i dodirni mapu.</T> : null) : null}
+        variant="meta" tone="muted">{centeredToken === token && pinArt && status === 'ready' && !offset
+          ? 'Tačka je na sredini mape. Pomerite oznaku ako treba.'
+          : 'Dodirnite mapu ili prevucite oznaku do pravog mesta.'}</T>
+      : !disabled ? <T variant="meta" tone="muted">Tačka nije izabrana. Pronađite područje i dodirnite mapu.</T> : null) : null}
   </View>;
 }
 
@@ -298,7 +303,7 @@ export function ResolvedPinMap(props: ResolvedPinMapProps) {
   const [owner, setOwner] = useState<FocusOwner | null>(null);
   const [attempt, setAttempt] = useState(0);
   const current = useRef<FocusOwner | null>(null);
-  const latestKey = useRef(props.scopeKey); latestKey.current = props.scopeKey;
+  const latestKey = useRef(props.scopeKey); useSyncRef(latestKey, props.scopeKey);
   const generation = useRef(0);
   useFocusEffect(useCallback(() => {
     if (!props.scopeKey) return;
@@ -306,7 +311,8 @@ export function ResolvedPinMap(props: ResolvedPinMapProps) {
     current.current = session; setOwner(session);
     return () => { session.active = false; if (current.current === session) current.current = null; setOwner(null); };
   }, [props.scopeKey]));
-  const valid = owner?.active && owner.key === props.scopeKey && current.current === owner;
+  // `owner` is written together with `current`, so the render gate reads the state alone (WI-40).
+  const valid = owner?.active && owner.key === props.scopeKey;
   if (!valid) return <View style={[styles.container, props.fill && styles.fill]}><T variant="meta" tone="muted">Mapa je dostupna dok je ovaj unos otvoren.</T></View>;
   const owns = () => current.current === owner && owner.active && latestKey.current === owner.key;
   return <NativePinSession key={`${owner.epoch}:${attempt}`} {...props} owns={owns}
@@ -329,7 +335,6 @@ const styles = StyleSheet.create({
   modernPinShadowDragging: { opacity: 0.5, transform: [{ scale: 0.8 }] },
   modernPinBody: { width: 38, height: 46, alignItems: 'center', justifyContent: 'center' },
   modernPinBodyDragging: { transform: [{ translateY: -10 }, { scale: 1.08 }] },
-  hiddenImage: { position: 'absolute', width: 0, height: 0, opacity: 0 },
   // A white map control (as Discovery's zoom), above the credits at the bottom of the rounded frame.
   expand: { position: 'absolute', top: sys.space.sm, right: sys.space.sm, width: 44, height: 44, borderRadius: sys.radius.pill,
     backgroundColor: sys.color.surface, borderWidth: 1, borderColor: sys.color.line, alignItems: 'center', justifyContent: 'center',

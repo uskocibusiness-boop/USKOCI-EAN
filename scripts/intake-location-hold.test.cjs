@@ -35,6 +35,25 @@ test('putting the map away ("Kasnije") brings the held question back', () => {
 
 test('a named place (a village that is also the town) opens the map instead of waiting for a street', () => {
   const src=require('node:fs').readFileSync(require('node:path').join(__dirname,'..','src/ui/v2/IntakePresentation.tsx'),'utf8');
-  assert.ok(src.includes("const addressReady = !!requestedPlace && (namedPlace || place?.geography?.mode === 'POINT_TO_POINT'"));
-  assert.ok(src.includes("const namedPlace = typeof place?.exactAddress === 'string' && !!place.exactAddress.trim();"));
+  // The rule itself is shared with the NEED Edge function and proven in place-readiness.test.cjs (a named village opens the map).
+  assert.ok(src.includes("const addressReady = !!requestedPlace && mapCanOpen(requestedPlace, completeDraftProposal(conversation.facts));"));
+});
+
+test('WI-40: ordering again with the same input changes nothing, so the compiled screen may keep its last order', () => {
+  // IntakePresentation orders the thread once per distinct input (React Compiler keeps the last result while the input is
+  // the same). That is only right if a second step over the state it wrote, with the same input, gives the same order.
+  const messages=[msg('u1',false,'Liman'),msg('a1',true,'Kada Vam odgovara?'),msg('u2',false,'Sutra'),msg('a2',true,'Koji je budžet?')];
+  const roles={a1:'ordinary',a2:'ordinary'};
+  const steps=[{pendingLocation:true,confirmedLocation:false},{pendingLocation:false,confirmedLocation:true},
+    {pendingLocation:false,confirmedLocation:false,dismissed:true},{pendingLocation:true,confirmedLocation:false,canRelease:false},
+    {pendingLocation:false,confirmedLocation:true,preserveHistory:true}];
+  for (const first of steps) for (const second of steps) {
+    const one=orderIntakeLocation(null,{...base,messages,roles,...first});
+    const input={...base,messages,roles,...second};
+    const two=orderIntakeLocation(one.state,input), three=orderIntakeLocation(two.state,input);
+    assert.deepEqual(ids(three),ids(two),JSON.stringify([first,second]));
+    assert.deepEqual(three.placement,two.placement);
+    assert.deepEqual(three.state.active,two.state.active);
+    assert.deepEqual(three.state.released,two.state.released);
+  }
 });

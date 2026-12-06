@@ -142,7 +142,7 @@ export function TaskDecisionPublisher({ name, rating, count, reliabilityPercent,
   const pressable = !!onPress && !disabled;
   return <Section title="Objavio">
     {/* One soft grey row, as "Objavio zadatak" on the task screen of a Dogovor (owner, 25.11.2026): no shadowed card. */}
-    <Press accessibilityRole={pressable ? 'button' : undefined} disabled={!pressable} onPress={pressable ? onPress : undefined} haptic="select"
+    <Press accessibilityRole={pressable ? 'button' : undefined} disabled={!pressable} onPress={pressable ? onPress : undefined}
       accessibilityLabel={[name, publisherRatingLine(rating, count), reliability].filter(Boolean).join(', ')}
       accessibilityHint={pressable ? 'Otvara javni profil' : undefined} style={s.publisherRow}>
       <View style={s.person}>

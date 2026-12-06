@@ -1,3 +1,5 @@
+import { attempt, settle } from '../../lib/settle';
+import { useDrawFence } from '../../hooks/useDrawFence';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { Linking, Modal, StyleSheet, View } from 'react-native';
@@ -21,6 +23,7 @@ import { brandAction, sys } from '../system/tokens';
 import { LocationDetails, LocationField } from './LocationControls';
 import { ResolvedPinMap, type ResolvedPinPosition } from './ResolvedPinMap';
 import { candidatePlaceLabel, toSerbianLatin } from './placeText';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 type DialogueContext = LocationDialogueRequest['locationContext'];
 export type PointPromptLease = { isCurrent: () => boolean; confirm: () => boolean; correct: () => boolean; cancel: () => void };
@@ -174,6 +177,8 @@ const resolveLocalPlaceFallback = (query: string): ResolvedPinPosition | null =>
 
 type Props = {
   slot: LocationSlot; title: string; point?: ConfirmedLocationPoint; scopeKey: string; disabled: boolean;
+  /** A pin the person marked and then declined because the public place was wrong. It reopens where they left it, unconfirmed. */
+  heldPoint?: ConfirmedLocationPoint;
   countryCode: string; initialQuery?: string; resolver?: ReturnType<typeof createConfiguredLocationResolver>;
   /** Look the seeded query up once, so a caller that already knows the address can show the pin
    *  standing on it instead of asking the person to search for what they just said. Opt-in: a
@@ -201,17 +206,19 @@ export function LocationPointEditor(props: Props) {
   // A new point/country/account incarnation owns a fresh editor, including A-B-A.
   return <ScopedPointEditor key={JSON.stringify([props.scopeKey, props.countryCode, props.slot])} {...props} />;
 }
-function ScopedPointEditor({ slot, title, point, scopeKey, countryCode, initialQuery = '', resolver: injectedResolver,
+function ScopedPointEditor({ slot, title, point, heldPoint, scopeKey, countryCode, initialQuery = '', resolver: injectedResolver,
   autoLocate = false, initialQuestion, allowCityContextLookup = false, presentation = 'form', allowManualDetails = true, conversationSummary, onCorrectInConversation, onPromptReady, confirmAsPrimary = true, disabled, onInvalidate, onConfirm }: Props) {
   const conversation = presentation === 'conversation';
   const [defaultResolver] = useState(() => createConfiguredLocationResolver());
   const resolver = injectedResolver ?? defaultResolver;
-  const [position, setPosition] = useState<ResolvedPinPosition | null>(point
-    ? { latitude: point.latitudeE6 / 1e6, longitude: point.longitudeE6 / 1e6 } : null);
-  const [origin, setOrigin] = useState<LocationPinOrigin>(point?.origin ?? { kind: 'MANUAL_PIN' });
-  const [address, setAddress] = useState(point?.address ?? '');
-  const [notes, setNotes] = useState(point?.accessNotes ?? '');
-  const [pending, setPending] = useState(false);
+  const seed = point ?? (heldPoint && heldPoint.slot === slot ? heldPoint : undefined);
+  const [position, setPosition] = useState<ResolvedPinPosition | null>(seed
+    ? { latitude: seed.latitudeE6 / 1e6, longitude: seed.longitudeE6 / 1e6 } : null);
+  const [origin, setOrigin] = useState<LocationPinOrigin>(seed?.origin ?? { kind: 'MANUAL_PIN' });
+  const [address, setAddress] = useState(seed?.address ?? '');
+  const [notes, setNotes] = useState(seed?.accessNotes ?? '');
+  // A held pin is not confirmed: it waits for the person's confirmation against the corrected public place.
+  const [pending, setPending] = useState(!point && !!seed);
   const [error, setError] = useState(false);
   // With no point the map opens at [0,0] zoom 1 - a hemisphere of empty ocean, which reads as
   // broken. Where the address is already known the map has no job until something resolves,
@@ -241,22 +248,32 @@ function ScopedPointEditor({ slot, title, point, scopeKey, countryCode, initialQ
   const replyLease = useRef<object | null>(null);
   const controlDisabled = disabled || replyLocked;
 
-  const focus = useRef(false), requestEpoch = useRef(0), renderEpoch = useRef(0);
-  const rendered = ++renderEpoch.current;
+  const focus = useRef(false), requestEpoch = useRef(0);
   // Native TextInput can deliver several complete values before React commits.
   // Those edits share ownership; one-shot map/confirmation actions still retire on every edit.
-  const editEpoch = useRef(0), editing = editEpoch.current;
-  const [, setEditRevision] = useState(0);
+  // `editing` is the committed edit revision: the state written together with `editEpoch` (WI-40: not read from the ref in render).
+  const editEpoch = useRef(0);
+  const [editing, setEditRevision] = useState(0);
+  // One-shot actions belong to the values they were drawn from (WI-40: `useDrawFence` instead of a counter bumped in every render).
+  // Every prop and state value of this editor is listed: a press drawn from any earlier value is refused.
+  const fence = useDrawFence([slot, title, point, heldPoint, scopeKey, countryCode, initialQuery, resolver, autoLocate, initialQuestion,
+    allowCityContextLookup, presentation, allowManualDetails, conversationSummary, onCorrectInConversation, onPromptReady, confirmAsPrimary,
+    disabled, onInvalidate, onConfirm, position, origin, address, notes, pending, error, placeByHand, cameraHint, here, searchText, lookup,
+    lookupMode, selectedLabel, correctionOpen, searchOpen, expandedMap, candidatePage, focused, replyLocked, editing]);
+  const retireDrawn = fence.retire;
   const retireEditing = () => { editEpoch.current++; setEditRevision(editEpoch.current); };
   const located = useRef(false);
   const alive = useRef(true);
-  const current = useRef({ disabled, point }); current.current = { disabled, point };
-  const invalidateParent = useRef(onInvalidate); invalidateParent.current = onInvalidate;
+  const current = useRef({ disabled, point: seed }); useSyncRef(current, { disabled, point: seed });
+  const invalidateParent = useRef(onInvalidate); useSyncRef(invalidateParent, onInvalidate);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  // Leaving restores the seed of the latest committed props (WI-40: read through a synced ref, so focus does not re-run on them).
+  const blurSeed = useRef({ conversation, initialQuery }); useSyncRef(blurSeed, { conversation, initialQuery });
   useFocusEffect(useCallback(() => {
     focus.current = true; setFocused(true);
     return () => {
-      focus.current = false; replyLease.current = null; setReplyLocked(false); retireEditing(); renderEpoch.current++; requestEpoch.current++; resolver.cancel();
+      const { conversation, initialQuery } = blurSeed.current;
+      focus.current = false; replyLease.current = null; setReplyLocked(false); retireEditing(); retireDrawn(); requestEpoch.current++; resolver.cancel();
       hereRequest.current?.abort(); hereRequest.current = null; setHere(null);
       const saved = current.current.point;
       // Clearing the search text on blur left the point ask seedless for the rest of the session:
@@ -267,7 +284,7 @@ function ScopedPointEditor({ slot, title, point, scopeKey, countryCode, initialQ
       setPosition(saved ? { latitude: saved.latitudeE6 / 1e6, longitude: saved.longitudeE6 / 1e6 } : null);
       setOrigin(saved?.origin ?? { kind: 'MANUAL_PIN' });setAddress(saved?.address ?? '');setNotes(saved?.accessNotes ?? '');
     };
-  }, [resolver]));
+  }, [resolver, retireDrawn]));
   useEffect(() => {
     if (!disabled) return;
     retireEditing();
@@ -283,11 +300,11 @@ function ScopedPointEditor({ slot, title, point, scopeKey, countryCode, initialQ
     setOrigin(saved?.origin ?? { kind: 'MANUAL_PIN' });
     if (conversation) setAddress(saved?.address ?? '');
   }, [disabled, resolver, conversation]);
-  const owns = () => alive.current && focus.current && !current.current.disabled && !replyLease.current && rendered === renderEpoch.current;
+  const owns = () => alive.current && focus.current && !current.current.disabled && !replyLease.current && fence.current();
   const ownsEdit = () => alive.current && focus.current && !current.current.disabled && !replyLease.current && editing === editEpoch.current;
   const retireSearch = (clearCandidatePin = false, keepEditing = false) => {
     if (!keepEditing) retireEditing();
-    renderEpoch.current++; requestEpoch.current++; resolver.cancel(); setLookup({ status: 'IDLE' }); setSelectedLabel(null);
+    retireDrawn(); requestEpoch.current++; resolver.cancel(); setLookup({ status: 'IDLE' }); setSelectedLabel(null);
     setCandidatePage(0); setCameraHint(undefined);
     hereRequest.current?.abort(); hereRequest.current = null; setHere(null);
     if (clearCandidatePin && origin.kind === 'PROVIDER_CANDIDATE') { setPosition(null); setOrigin({ kind: 'MANUAL_PIN' }); }
@@ -300,18 +317,20 @@ function ScopedPointEditor({ slot, title, point, scopeKey, countryCode, initialQ
     const ownsRequest = () => alive.current && focus.current && !current.current.disabled && epoch === requestEpoch.current
       && sesijaSada().user?.id === owner.user?.id && sesijaSada().accountRevision === owner.accountRevision;
     setLookupMode('reverse'); setLookup({ status: 'LOADING' });
-    try {
-      const result = await resolver.reverse({ position: next, countryCode, scopeKey });
-      if (!ownsRequest()) return;
-      setLookup(result.status === 'CANCELLED' ? { status: 'IDLE' } : result);
-      // The reverse contract admits at most one address. It labels the user's pin;
-      // the provider's nearest coordinates must never replace that exact selection.
-      // Adopted by the conversation, it reads in Latin like a searched address (provider labels are often Cyrillic).
-      if (adoptProposal && result.status === 'PROPOSALS' && result.candidates.length === 1) {
-        const shown = toSerbianLatin(result.candidates[0].label);
-        setAddress(shown); setSelectedLabel(shown);
-      }
-    } catch {
+    // The try was the handler's last statement: `attempt` keeps its exits and its catch exactly (WI-40).
+    const run = await attempt(async () => {
+        const result = await resolver.reverse({ position: next, countryCode, scopeKey });
+        if (!ownsRequest()) return;
+        setLookup(result.status === 'CANCELLED' ? { status: 'IDLE' } : result);
+        // The reverse contract admits at most one address. It labels the user's pin;
+        // the provider's nearest coordinates must never replace that exact selection.
+        // Adopted by the conversation, it reads in Latin like a searched address (provider labels are often Cyrillic).
+        if (adoptProposal && result.status === 'PROPOSALS' && result.candidates.length === 1) {
+          const shown = toSerbianLatin(result.candidates[0].label);
+          setAddress(shown); setSelectedLabel(shown);
+        }
+    });
+    if (run.threw) {
       if (ownsRequest()) setLookup({ status: 'UNAVAILABLE' });
     }
   };
@@ -336,43 +355,45 @@ function ScopedPointEditor({ slot, title, point, scopeKey, countryCode, initialQ
     retireSearch(); setLookupMode('search'); setPosition(null); setOrigin({ kind: 'MANUAL_PIN' }); invalidate(notifyEdit); setLookup({ status: 'LOADING' });
     if (conversation) { setAddress(''); setPlaceByHand(true); setCorrectionOpen(false); }
     const epoch = requestEpoch.current;
-    try {
-      const normalizedSeed = conversation ? normalizeConversationalPlaceQuery(searchText) : searchText;
-      let raw = await resolver.search({ text: searchText, countryCode, scopeKey });
-      if (!alive.current || !focus.current || current.current.disabled || epoch !== requestEpoch.current) return;
-      let usedFallbackQuery: string | null = null;
-      if (conversation && (raw.status !== 'PROPOSALS' || raw.candidates.length === 0)) {
-        for (const fallbackText of fallbackSearchQueries(searchText)) {
-          const fallbackRaw = await resolver.search({ text: fallbackText, countryCode, scopeKey });
-          if (!alive.current || !focus.current || current.current.disabled || epoch !== requestEpoch.current) return;
-          if (fallbackRaw.status === 'PROPOSALS' && fallbackRaw.candidates.length > 0) {
-            raw = fallbackRaw;
-            usedFallbackQuery = fallbackText;
-            break;
+    // The try was the handler's last statement: `attempt` keeps its exits and its catch exactly (WI-40).
+    const run = await attempt(async () => {
+        const normalizedSeed = conversation ? normalizeConversationalPlaceQuery(searchText) : searchText;
+        let raw = await resolver.search({ text: searchText, countryCode, scopeKey });
+        if (!alive.current || !focus.current || current.current.disabled || epoch !== requestEpoch.current) return;
+        let usedFallbackQuery: string | null = null;
+        if (conversation && (raw.status !== 'PROPOSALS' || raw.candidates.length === 0)) {
+          for (const fallbackText of fallbackSearchQueries(searchText)) {
+            const fallbackRaw = await resolver.search({ text: fallbackText, countryCode, scopeKey });
+            if (!alive.current || !focus.current || current.current.disabled || epoch !== requestEpoch.current) return;
+            if (fallbackRaw.status === 'PROPOSALS' && fallbackRaw.candidates.length > 0) {
+              raw = fallbackRaw;
+              usedFallbackQuery = fallbackText;
+              break;
+            }
           }
         }
-      }
-      const matchQuery = usedFallbackQuery ?? normalizedSeed;
-      const result = raw.status === 'PROPOSALS' ? { ...raw, candidates: samePlaceCandidates(matchQuery, raw.candidates) } : raw;
-      setLookup(result.status === 'CANCELLED' ? { status: 'IDLE' } : result);
-      if (conversation && result.status === 'PROPOSALS' && result.candidates.length > 0) {
-        const matchingCandidate = !cityContextOnly
-          ? result.candidates.find(candidate => candidateFitsSeed(matchQuery, candidate.label) || candidateFitsSeed(normalizedSeed, candidate.label))
-            ?? (result.candidates.length === 1 ? result.candidates[0] : null)
-          : null;
-        if (matchingCandidate) {
-          const shown = toSerbianLatin(matchingCandidate.label);
-          setPosition(matchingCandidate.position); setOrigin(matchingCandidate.origin); setSelectedLabel(shown);
-          setAddress(shown);
-          setCorrectionOpen(false);
-          return;
+        const matchQuery = usedFallbackQuery ?? normalizedSeed;
+        const result = raw.status === 'PROPOSALS' ? { ...raw, candidates: samePlaceCandidates(matchQuery, raw.candidates) } : raw;
+        setLookup(result.status === 'CANCELLED' ? { status: 'IDLE' } : result);
+        if (conversation && result.status === 'PROPOSALS' && result.candidates.length > 0) {
+          const matchingCandidate = !cityContextOnly
+            ? result.candidates.find(candidate => candidateFitsSeed(matchQuery, candidate.label) || candidateFitsSeed(normalizedSeed, candidate.label))
+              ?? (result.candidates.length === 1 ? result.candidates[0] : null)
+            : null;
+          if (matchingCandidate) {
+            const shown = toSerbianLatin(matchingCandidate.label);
+            setPosition(matchingCandidate.position); setOrigin(matchingCandidate.origin); setSelectedLabel(shown);
+            setAddress(shown);
+            setCorrectionOpen(false);
+            return;
+          }
+          setCameraHint(result.candidates.map(candidate => candidate.position));
+        } else if (conversation) {
+          const localHint = resolveLocalPlaceFallback(searchText);
+          if (localHint) setCameraHint([localHint]);
         }
-        setCameraHint(result.candidates.map(candidate => candidate.position));
-      } else if (conversation) {
-        const localHint = resolveLocalPlaceFallback(searchText);
-        if (localHint) setCameraHint([localHint]);
-      }
-    } catch {
+    });
+    if (run.threw) {
       if (alive.current && focus.current && !current.current.disabled && epoch === requestEpoch.current) {
         const localHint = conversation ? resolveLocalPlaceFallback(searchText) : null;
         if (localHint) setCameraHint([localHint]);
@@ -385,10 +406,10 @@ function ScopedPointEditor({ slot, title, point, scopeKey, countryCode, initialQ
   // but dismissing an untouched suggestion must not claim an unsaved manual change.
   // A saved point wins: nothing here may move a point the person already confirmed.
   useEffect(() => {
-    if (!autoLocate || located.current || !focused || disabled || point || !searchText.trim()) return;
+    if (!autoLocate || located.current || !focused || disabled || seed || !searchText.trim()) return;
     located.current = true;
     void runSearch(!conversation);
-  }, [autoLocate, initialQuestion, cityContextOnly, focused, disabled, point, searchText]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [autoLocate, initialQuestion, cityContextOnly, focused, disabled, seed, searchText]); // eslint-disable-line react-hooks/exhaustive-deps
   const useHere = async () => {
     if (!owns() || hereRequest.current) return;
     retireSearch();
@@ -401,30 +422,31 @@ function ScopedPointEditor({ slot, title, point, scopeKey, countryCode, initialQ
     const ownsRequest = () => alive.current && focus.current && !current.current.disabled && !request.signal.aborted
       && hereRequest.current === request && requestEpoch.current === epoch
       && sesijaSada().user?.id === owner.user?.id && sesijaSada().accountRevision === owner.accountRevision;
-    try {
-      // The system is about to ask for the person's place: say why first (design proposal N). "Ne sada" reads no position and
-      // says nothing; the button is as it was and the place can still be typed or marked on the map.
-      if (await askForLocation() === 'later') return;
-      if (!ownsRequest()) return;
-      const result = await captureCurrentLocation(request.signal, ownsRequest);
-      if (!ownsRequest()) return;
-      hereRequest.current = null;
-      if (result.kind === 'POINT') {
-        retireSearch(); setPlaceByHand(true);
-        // Apply a manual proposal under the live request, not the pre-await render's choose callback.
-        // Nothing confirms or saves it until the person presses the existing confirmation.
-        setPosition({ latitude: result.point.latitude, longitude: result.point.longitude });
-        setOrigin({ kind: 'MANUAL_PIN' }); invalidate();
-        if (conversation) {
-          setAddress(''); setSelectedLabel(null); setCorrectionOpen(false);
-          void lookupAddress({ latitude: result.point.latitude, longitude: result.point.longitude }, true);
+    // The try is the handler's last statement, so `settle` keeps its exits and its cleanup exactly (WI-40).
+    await settle(async () => {
+        // The system is about to ask for the person's place: say why first (design proposal N). "Ne sada" reads no position and
+        // says nothing; the button is as it was and the place can still be typed or marked on the map.
+        if (await askForLocation() === 'later') return;
+        if (!ownsRequest()) return;
+        const result = await captureCurrentLocation(request.signal, ownsRequest);
+        if (!ownsRequest()) return;
+        hereRequest.current = null;
+        if (result.kind === 'POINT') {
+          retireSearch(); setPlaceByHand(true);
+          // Apply a manual proposal under the live request, not the pre-await render's choose callback.
+          // Nothing confirms or saves it until the person presses the existing confirmation.
+          setPosition({ latitude: result.point.latitude, longitude: result.point.longitude });
+          setOrigin({ kind: 'MANUAL_PIN' }); invalidate();
+          if (conversation) {
+            setAddress(''); setSelectedLabel(null); setCorrectionOpen(false);
+            void lookupAddress({ latitude: result.point.latitude, longitude: result.point.longitude }, true);
+          }
+          return;
         }
-        return;
-      }
-      setHere(result.kind === 'CANCELLED' ? null : result.kind === 'DENIED' ? 'DENIED' : 'UNAVAILABLE');
-    } finally {
+        setHere(result.kind === 'CANCELLED' ? null : result.kind === 'DENIED' ? 'DENIED' : 'UNAVAILABLE');
+    }, () => {
       if (hereRequest.current === request) { hereRequest.current = null; if (alive.current) setHere(null); }
-    }
+    });
   };
   const reverse = async () => {
     if (!owns() || !position || lookup.status === 'LOADING') return;
@@ -468,7 +490,7 @@ function ScopedPointEditor({ slot, title, point, scopeKey, countryCode, initialQ
   const correct = () => {
     if (!owns() || lookup.status === 'LOADING') return false;
     // Retire a second activation synchronously, without cancelling the pin or lookup results.
-    retireEditing(); renderEpoch.current++; setCorrectionOpen(true); return true;
+    retireEditing(); retireDrawn(); setCorrectionOpen(true); return true;
   };
   const alternatives = lookup.status === 'PROPOSALS' ? lookup.candidates : [];
   const weakSingleProposal = !position && lookupMode === 'search' && alternatives.length === 1
@@ -477,13 +499,13 @@ function ScopedPointEditor({ slot, title, point, scopeKey, countryCode, initialQ
   const phase: DialogueContext['phase'] = position ? 'PROPOSAL'
     : lookupMode === 'search' && alternatives.length > 1 ? 'AMBIGUOUS' : 'UNRESOLVED';
   const pointQuestion = `Da li je ovo ${title.toLocaleLowerCase()}?`;
-  const clarificationQuestion = `Gde tačno je ${title.toLocaleLowerCase()}? Dopuni opis ili označi tačku na mapi.`;
+  const clarificationQuestion = `Gde tačno je ${title.toLocaleLowerCase()}? Dopunite opis ili označite tačku na mapi.`;
   const promptAlternatives = phase === 'AMBIGUOUS' ? alternatives.slice(0, 3) : [];
   // Incarnations, not coordinate equality: A→B→A cannot revive a reply to an older pin.
-  const promptToken = useMemo(noviUuidZahtevId, [scopeKey, position, origin, address, notes, searchText, lookup, candidatePage]);
-  const proposalId = useMemo(noviUuidZahtevId, [scopeKey, position, origin, address, notes]);
-  const currentPrompt = useRef(promptToken); currentPrompt.current = promptToken;
-  const latestActions = useRef({ confirm, correct }); latestActions.current = { confirm, correct };
+  const promptToken = useMemo(() => noviUuidZahtevId(), [scopeKey, position, origin, address, notes, searchText, lookup, candidatePage]);
+  const proposalId = useMemo(() => noviUuidZahtevId(), [scopeKey, position, origin, address, notes]);
+  const currentPrompt = useRef(promptToken); useSyncRef(currentPrompt, promptToken);
+  const latestActions = useRef({ confirm, correct }); useSyncRef(latestActions, { confirm, correct });
   const acquire = (): PointPromptLease | null => {
     if (!conversation || !owns() || lookup.status === 'LOADING' || hereRequest.current) return null;
     const owner = sesijaSada(), lease = {};
@@ -507,7 +529,7 @@ function ScopedPointEditor({ slot, title, point, scopeKey, countryCode, initialQ
       setCorrectionOpen(true); return true;
     } };
   };
-  const promptChanged = useRef(onPromptReady); promptChanged.current = onPromptReady;
+  const promptChanged = useRef(onPromptReady); useSyncRef(promptChanged, onPromptReady);
   useEffect(() => {
     promptChanged.current?.(conversation && focused && !disabled && lookup.status !== 'LOADING' ? {
       context: { version: 1, promptToken, phase,
@@ -565,7 +587,7 @@ function ScopedPointEditor({ slot, title, point, scopeKey, countryCode, initialQ
       {/* Clean, minimal location shortcuts: GPS or address search. Map is always visible right below. */}
       <View testID="location-quick-actions" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
         {!position || correctionOpen ? <Button tone="neutral" label={here === 'BUSY' ? 'Tražimo…' : 'Moja lokacija'}
-          accessibilityLabel={here === 'BUSY' ? 'Tražimo gde si…' : 'Ovde gde sam'} kind="secondary" compact
+          accessibilityLabel={here === 'BUSY' ? 'Tražimo gde ste…' : 'Ovde gde sam'} kind="secondary" compact
           style={{ alignSelf: 'flex-start', borderRadius: sys.radius.pill, paddingHorizontal: 12 }}
           disabled={controlDisabled || !focused || here === 'BUSY'} onPress={useHere} /> : null}
         {(!position || correctionOpen) && !searchOpen && !loading ? <Button tone="neutral" label="Pretražite adresu" accessibilityLabel="Pronađite drugo mesto" kind="quiet" compact
@@ -585,14 +607,14 @@ function ScopedPointEditor({ slot, title, point, scopeKey, countryCode, initialQ
       <ResolvedPinMap position={position} cameraHint={shownCameraHint}
         cameraHintZoom={streetContextOnly ? 16.5 : shownCameraHint?.length === 1 ? 14 : undefined} onChoose={choose} scopeKey={scopeKey}
         disabled={controlDisabled || !focused} height={210} compact slot={slot}
-        expand={{ label: `Uvećaj mapu za: ${title}`, disabled: controlDisabled || !focused,
+        expand={{ label: `Uvećajte mapu za: ${title}`, disabled: controlDisabled || !focused,
           onPress: () => { if (owns()) setExpandedMap(true); } }} />
       <Modal visible={expandedMap} animationType="slide" onRequestClose={() => { if (owns()) setExpandedMap(false); }}>
         <SafeAreaView style={editorStyles.fullScreen} edges={['top', 'bottom']} accessibilityViewIsModal>
           <View style={editorStyles.fullHeader}>
             <View style={editorStyles.fullHeaderCopy}>
               <T variant="meta" tone="muted">{title}</T>
-              <T accessibilityRole="header" variant="title" style={editorStyles.fullTitle}>Podesi tačno mesto</T>
+              <T accessibilityRole="header" variant="title" style={editorStyles.fullTitle}>Podesite tačno mesto</T>
             </View>
             <Button tone="neutral" label="Zatvorite" kind="quiet" onPress={() => { if (owns()) setExpandedMap(false); }} />
           </View>
@@ -660,21 +682,21 @@ function ScopedPointEditor({ slot, title, point, scopeKey, countryCode, initialQ
   // surface (a card here was a card in a card).
   return <View style={{ gap: sys.space.md }}>
     <T variant="bodyStrong">{title} na mapi</T>
-    <T variant="meta" tone="muted">Izaberite tačno mesto i potvrdi ga. Tačka i detalji ispod ostaju privatni.</T>
+    <T variant="meta" tone="muted">Izaberite tačno mesto i potvrdite ga. Tačka i detalji ispod ostaju privatni.</T>
     <LocationField label={`${title} — pronađi mesto`} shownLabel="Pronađite mesto" value={searchText} maxLength={1000} editable={!controlDisabled && focused} onChangeText={changeSearch} />
     <Button label={lookup.status === 'LOADING' ? 'Tražimo mesto…' : lookup.status === 'UNAVAILABLE' ? 'Pokušajte ponovo' : 'Pronađite na mapi'}
       kind="secondary" disabled={controlDisabled || !focused || !searchText.trim() || !countryCode || lookup.status === 'LOADING'} onPress={search} />
-    {autoLocate ? <Button label={here === 'BUSY' ? 'Tražimo gde si…' : 'Koristi moju lokaciju'} kind="quiet"
+    {autoLocate ? <Button label={here === 'BUSY' ? 'Tražimo gde ste…' : 'Koristite moju lokaciju'} kind="quiet"
       disabled={controlDisabled || !focused || here === 'BUSY'} onPress={useHere} /> : null}
-    {here === 'DENIED' ? <T variant="meta" accessibilityRole="alert">Pristup lokaciji nije dozvoljen. Možeš ga dozvoliti u podešavanjima ili upisati mesto iznad.</T> : null}
-    {here === 'UNAVAILABLE' ? <T variant="meta" accessibilityRole="alert">Ne možemo da očitamo gde si. Upiši mesto iznad ili izaberi tačku na mapi.</T> : null}
+    {here === 'DENIED' ? <T variant="meta" accessibilityRole="alert">Pristup lokaciji nije dozvoljen. Možete ga dozvoliti u podešavanjima ili upisati mesto iznad.</T> : null}
+    {here === 'UNAVAILABLE' ? <T variant="meta" accessibilityRole="alert">Ne možemo da očitamo gde ste. Upišite mesto iznad ili izaberite tačku na mapi.</T> : null}
     {lookup.status === 'LOADING' ? <T variant="meta" accessibilityLiveRegion="polite">Tražimo predloge za uneto mesto…</T> : null}
     {lookup.status === 'PROVIDER_ACTIVATION_BLOCKED' ? <T variant="meta" accessibilityLiveRegion="polite">Pretraga mesta još nije aktivirana. Tačku izaberi dodirom na mapi.</T> : null}
-    {lookup.status === 'UNAVAILABLE' ? <T variant="meta" accessibilityRole="alert">Predlozi trenutno nisu dostupni. Pokušaj ponovo ili izaberi tačku na mapi.</T> : null}
-    {lookup.status === 'RATE_LIMITED' ? <T variant="meta" accessibilityRole="alert">Previše pretraga za kratko vreme. Sačekaj pa pokušaj ponovo ili izaberi tačku na mapi.</T> : null}
-    {lookup.status === 'INVALID_QUERY' ? <T variant="meta" accessibilityRole="alert">Unesite mesto i proveri izabranu državu.</T> : null}
+    {lookup.status === 'UNAVAILABLE' ? <T variant="meta" accessibilityRole="alert">Predlozi trenutno nisu dostupni. Pokušajte ponovo ili izaberite tačku na mapi.</T> : null}
+    {lookup.status === 'RATE_LIMITED' ? <T variant="meta" accessibilityRole="alert">Previše pretraga za kratko vreme. Sačekajte pa pokušajte ponovo ili izaberite tačku na mapi.</T> : null}
+    {lookup.status === 'INVALID_QUERY' ? <T variant="meta" accessibilityRole="alert">Unesite mesto i proverite izabranu državu.</T> : null}
     {lookup.status === 'PROPOSALS' && lookup.candidates.length === 0 ? <T variant="meta" accessibilityLiveRegion="polite">{lookupMode === 'reverse'
-      ? 'Adresa za ovu tačku nije pronađena. Upiši je ručno.' : 'Nema predloga za uneti tekst. Preciziraj mesto ili izaberi tačku na mapi.'}</T> : null}
+      ? 'Adresa za ovu tačku nije pronađena. Upišite je ručno.' : 'Nema predloga za uneti tekst. Preciziraj mesto ili izaberi tačku na mapi.'}</T> : null}
     {/* Each proposal is the address itself, on a white row with a pin; what the tap does is its spoken name. */}
     {lookup.status === 'PROPOSALS' ? lookup.candidates.map((candidate, index) => <Button
       key={`${candidate.origin.candidateHint ?? 'candidate'}:${index}`} label={candidate.label}
@@ -688,7 +710,7 @@ function ScopedPointEditor({ slot, title, point, scopeKey, countryCode, initialQ
     </Press> : null}
     {/* The address the person is about to confirm is content, not a caption: body size, readable. */}
     {selectedLabel ? <T variant="body">Predlog za proveru: <T variant="bodyStrong">{selectedLabel}</T></T> : null}
-    {selectedLabel && selectedLabel !== address.trim() ? <Button label="Koristi predlog kao privatnu adresu" kind="quiet"
+    {selectedLabel && selectedLabel !== address.trim() ? <Button label="Koristite predlog kao privatnu adresu" kind="quiet"
       disabled={controlDisabled || !focused} onPress={useCandidateAddress} /> : null}
     {/* After a suggestion is applied there is no search in flight, so "Otkažite pretragu" was really
         "delete the pin I just chose", under a name that promised the opposite. */}
@@ -712,7 +734,7 @@ function ScopedPointEditor({ slot, title, point, scopeKey, countryCode, initialQ
     <T variant="meta" tone={point && !pending ? 'success' : 'muted'}>
       {point && !pending ? 'Tačka je potvrđena u ovom obrascu.'
         : pending ? `Izmena tačke još nije potvrđena.${position ? '' : ' Izaberi tačku na mapi ili predlog iz pretrage.'}`
-          : position ? 'Tačka još nije potvrđena.' : 'Izaberite tačku na mapi ili predlog iz pretrage, pa je potvrdi.'}
+          : position ? 'Tačka još nije potvrđena.' : 'Izaberite tačku na mapi ili predlog iz pretrage, pa je potvrdite.'}
     </T>
     <Button label={`Potvrdite tačku: ${title}`} kind="secondary" style={confirmAsPrimary ? brandAction : undefined} disabled={controlDisabled || !focused || !position || lookup.status === 'LOADING'} onPress={confirm} />
   </View>;

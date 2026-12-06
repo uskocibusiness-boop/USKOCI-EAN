@@ -24,6 +24,8 @@ export const completionErrors: Readonly<Record<string, string>> = Object.freeze(
   COMPLETION_STATE_CORRUPT: 'Stanje završetka nije čitljivo. Osvežite status Dogovora.',
   COMPLETION_TRANSITION_RACE: 'Dogovor se upravo promenio. Osvežite status pre novog pokušaja.',
   AGREEMENT_CHANGE_PENDING: 'Najpre odgovorite na postojeći predlog izmene.',
+  // WI-21: the command carried the terms version on screen and the server holds a newer one.
+  STALE_REVIEW_REQUIRED: 'Uslovi Dogovora su se u međuvremenu promenili. Pogledajte važeće uslove pa pokušajte ponovo.',
 });
 
 /** Screen-owned copy for a known completion denial; any other code stays generic. */

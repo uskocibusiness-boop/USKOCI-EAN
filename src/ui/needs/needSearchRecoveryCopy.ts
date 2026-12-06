@@ -32,7 +32,7 @@ export function needSearchRecoveryCopy(view: SearchRecoveryView): SearchRecovery
   };
   if (view.phase === 'ERROR') return {
     title: 'Proverite stanje potrage',
-    detail: 'Podaci trenutno nisu dostupni. Proveri vezu pa pokušaj ponovo.',
+    detail: 'Podaci trenutno nisu dostupni. Proverite vezu pa pokušajte ponovo.',
     art: 'info',
     quiet: true,
     primary: { label: 'Pokušajte ponovo', action: 'CHECK' },
@@ -88,7 +88,7 @@ export function needSearchRecoveryCopy(view: SearchRecoveryView): SearchRecovery
   };
   if (state.searchAuthority === 'CLOSED' && state.missingSlots > 0) return {
     title: 'Potraga je zatvorena',
-    detail: missingPeople(state.missingSlots) + ' Ti odlučuješ kada nastavljamo.',
+    detail: missingPeople(state.missingSlots) + ' Vi odlučujete kada nastavljamo.',
     art: 'users',
     quiet: false,
     primary: state.canReopen ? { label: 'Ponovo traži ljude', action: 'REOPEN', disabled: view.phase === 'REVIEW' } : null,

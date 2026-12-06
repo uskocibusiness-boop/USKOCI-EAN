@@ -74,8 +74,11 @@ const skillLabel = value => safeText(value, 120) && value.trim().length >= 3 && 
 // classifier; the structured decision still freezes all proposed writes.
 export function clarificationQuestion(value) {
   if (!safeText(value, 500)) return null;
-  const match = value.trim().match(/(?:^|[.!]\s+)([^.!?]+\?)$/u);
-  const question = match?.[1]?.trim();
+  // WI-30 (DEV probe 06.12.2026): an abbreviation ("npr.", "tj.") is not the end of a sentence; it cut a question in half
+  // ("ulica ili bliža odrednica), i da li…"). Hide their dots while splitting, then put them back.
+  const masked = value.trim().replace(/(^|[^\p{L}])(npr|tj|itd|ul|br|sl|odn|нпр|тј|итд|ул|бр)\./giu, '$1$2\u2024');
+  const match = masked.match(/(?:^|[.!]\s+)([^.!?]+\?)$/u);
+  const question = match?.[1]?.trim().replace(/\u2024/gu, '.');
   if (!question || /(?:sačuv|sacuv|objav|aktivir|prebac|preusmer|сачув|објав|активир|пребац|преусмер)/iu.test(question)) return null;
   return question;
 }

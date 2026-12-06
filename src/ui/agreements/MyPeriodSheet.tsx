@@ -77,7 +77,7 @@ export function MyPeriodSheet({ agreementId, current, day, onClose, onSaved }: {
         <CivilField label="Dan" mode="date" value={date} onChange={setDate} disabled={busy} />
         <View accessibilityRole="radiogroup" style={s.chips}>
           {PARTS.map(p => <Press key={p.key} accessibilityRole="radio" accessibilityLabel={p.label} accessibilityState={{ checked: part === p.key, disabled: busy }}
-            disabled={busy} haptic="select" onPress={() => setPart(p.key)} style={[s.chip, part === p.key && s.chipOn]}>
+            disabled={busy} onPress={() => setPart(p.key)} style={[s.chip, part === p.key && s.chipOn]}>
             <T variant="meta" style={[s.chipText, part === p.key && s.chipTextOn]}>{p.label}</T>
           </Press>)}
         </View>

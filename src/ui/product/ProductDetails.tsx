@@ -150,7 +150,7 @@ export function DetailDescription({ text }: { text: string }) {
   return <View style={s.description}>
     <T selectable variant="body" numberOfLines={long && !open ? 8 : undefined} style={s.descriptionText}>{text}</T>
     {long ? <Press accessibilityRole="button" accessibilityLabel={open ? 'Prikažite kraći opis' : 'Prikažite ceo opis'} accessibilityState={{ expanded: open }}
-      onPress={() => setOpen(value => !value)} haptic="select" scaleTo={0.99} style={s.more}>
+      onPress={() => setOpen(value => !value)} scaleTo={0.99} style={s.more}>
       <T variant="bodyStrong" style={s.moreText}>{open ? 'Prikažite kraći opis' : 'Prikažite ceo opis'}</T>
     </Press> : null}
   </View>;
@@ -182,7 +182,7 @@ export function ProductFooterAction({ label, count, accessibilityLabel, onPress,
 }) {
   const text = typeof count === 'number' ? `${label} · ${count}` : label;
   return <Press accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? text} accessibilityState={{ disabled }}
-    disabled={disabled} onPress={onPress} haptic={disabled ? 'none' : 'select'} style={[s.footerAction, brandAction, disabled && s.footerDisabled]}>
+    disabled={disabled} onPress={onPress} style={[s.footerAction, brandAction, disabled && s.footerDisabled]}>
     <T variant="action" style={s.footerText}>{text}</T>
     {arrow && !disabled ? <ArrowRight size={20} weight="bold" color={sys.color.onGreen} /> : null}
   </Press>;

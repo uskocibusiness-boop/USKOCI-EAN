@@ -14,6 +14,8 @@ import type { Izvor } from '../../data/ports';
 import { sesijaSada, useSesija } from '../../store/sesija';
 import { izvorSada, useIzvor } from '../../store/uloga';
 import { MarketplacePresentation, type MarketplacePaging } from '../../ui/v2/MarketplacePresentation';
+import { useSyncRef } from '../../hooks/useSyncRef';
+import { withDeadline } from '../../lib/settle';
 
 export default function Potrebe() {
   const { user, accountRevision } = useSesija();
@@ -25,12 +27,7 @@ type OwnedTasks = { items: readonly PotrebaProjekcija[]; loading: boolean; refre
 
 /** The whole list in one read: every build before the backend carries the ex04a package. */
 function useWholeListTasks(source: Izvor, _view: MarketplaceView): OwnedTasks {
-  const load = useCallback(async () => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try { return await Promise.race([source.mojePotrebe(), new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error('MARKETPLACE_READ_TIMEOUT')), 15_000);
-    })]); } finally { if (timer) clearTimeout(timer); }
-  }, [source]);
+  const load = useCallback(() => withDeadline(() => source.mojePotrebe(), 15_000, () => new Error('MARKETPLACE_READ_TIMEOUT')), [source]);
   const resource = useFocusedResource(load);
   return { items: resource.data ?? [], loading: resource.loading, refreshing: resource.refreshing, error: !!resource.error,
     refresh: () => { void resource.refresh(true); } };
@@ -43,7 +40,7 @@ const NO_TASKS: readonly PotrebaProjekcija[] = [];
  * the screen is loading, never showing another set's tasks under this one's title.
  */
 function usePagedTasks(source: Izvor, view: MarketplaceView): OwnedTasks {
-  const readPage = useCallback((request: OwnTasksPageRequest) => source.mojePotrebeStrana(request), [source]);
+  const readPage = useCallback((request: OwnTasksPageRequest, signal?: AbortSignal) => source.mojePotrebeStrana(request, { signal }), [source]);
   const scope = ownTasksScope(view);
   const pager = useOwnTasksPager(readPage, scope, ownTasksRefined(view));
   const settled = pager.scope === scope;
@@ -70,7 +67,7 @@ function OwnedCollection() {
     return () => { if (focus.current === owner) focus.current = null; };
   }, []));
   const owned = useOwnedTasks(source, view);
-  const latestOwned = useRef(owned); latestOwned.current = owned;
+  const latestOwned = useRef(owned); useSyncRef(latestOwned, owned);
   const current = () => !!scope && focus.current === scope && !!user?.id && sesijaSada().user?.id === user.id
     && sesijaSada().accountRevision === accountRevision && izvorSada() === source
     && AppState.currentState !== 'background' && AppState.currentState !== 'inactive';

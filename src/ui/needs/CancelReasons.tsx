@@ -27,7 +27,7 @@ export function CancelReasons({ onChange }: { onChange: (reason: string) => void
     <T variant="note" tone="muted">Razlog (nije obavezan)</T>
     <View accessibilityRole="radiogroup" style={s.reasons}>
       {TASK_CANCEL_REASONS.map(reason => <Press key={reason} accessibilityRole="radio" accessibilityLabel={reason}
-        accessibilityState={{ checked: chosen === reason }} haptic="select" onPress={() => pick(reason)} style={[s.reason, chosen === reason && s.reasonOn]}>
+        accessibilityState={{ checked: chosen === reason }} onPress={() => pick(reason)} style={[s.reason, chosen === reason && s.reasonOn]}>
         <T variant="meta" style={[s.reasonText, chosen === reason && s.reasonTextOn]}>{reason}</T>
       </Press>)}
     </View>

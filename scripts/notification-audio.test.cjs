@@ -274,7 +274,9 @@ test('actual PushRuntime checks active scope and rejects retained callbacks afte
   addNotificationResponseReceivedListener: () => ({ remove() {} }), addPushTokenListener: () => ({ remove() {} }),
   getLastNotificationResponseAsync: async () => null, clearLastNotificationResponseAsync: async () => {} };
  const load = loader({
-  react: { useRef: value => refs[cursor++] ??= { current: value }, useEffect: effect => { effects.push(effect); } },
+  react: { useRef: value => refs[cursor++] ??= { current: value }, useEffect: effect => { effects.push(effect); },
+   // Each call of the component stands for a committed render: its insertion effects (useSyncRef) run at that commit.
+   useInsertionEffect: effect => { effect(); } },
   'react-native': { AppState: app, Platform: { OS: 'android' } }, 'expo-notifications': notifications,
   'expo-router': { router: { navigate() { throw Error('Unexpected navigation'); } } },
   '../../store/pendingRoute': { pendingRoute: {} }, '../../store/messagePushIntent': { messagePushIntent: { snapshot: () => null, clear() {} }, ownsMessagePush: () => false },
@@ -307,7 +309,8 @@ function foregroundRuntime(readEvent) {
  const app = { currentState: 'active', addEventListener: (_name, callback) => { appStateListener = callback; return { remove() {} }; } };
  const calls = [];
  const load = loader({
-  react: { useRef: value => refs[cursor++] ??= { current: value }, useEffect: effect => effects.push(effect) },
+  react: { useRef: value => refs[cursor++] ??= { current: value }, useEffect: effect => effects.push(effect),
+   useInsertionEffect: effect => { effect(); } },
   'react-native': { AppState: app, Platform: { OS: 'android' } },
   'expo-notifications': { setNotificationHandler: value => { handler = value; },
    addNotificationResponseReceivedListener: () => ({ remove() {} }), addPushTokenListener: () => ({ remove() {} }),

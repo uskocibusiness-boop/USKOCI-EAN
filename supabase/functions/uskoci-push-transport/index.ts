@@ -221,6 +221,9 @@ Deno.serve(async req => {
    else if (code === 'InvalidPushToken') receiptErrorKinds.invalidPushToken += 1;
    else receiptErrorKinds.other += 1;
   }
+  // WI-33 / F-290: a project-wide credential failure (HTTP 401/403 or Expo InvalidCredentials/MismatchSenderId) fails
+  // every send the same way. Stop all send lanes for this tick instead of closing each queued push as FINAL.
+  let systemicSendFailure = false;
   const failedReceiptReads = () => receiptReadFailures.http + receiptReadFailures.transport + receiptReadFailures.invalid;
   async function readReceipts(ids: string[]): Promise<Map<string, ProviderResult>> {
    const outcomes = new Map<string, ProviderResult>();
@@ -329,13 +332,17 @@ Deno.serve(async req => {
      void response.body?.cancel().catch(() => undefined);
      // Only explicit throttle rejection is known safe to resend. 5xx/network/
      // deadline may follow provider acceptance; SQL preserves them as UNKNOWN.
+     if (response.status === 401 || response.status === 403) systemicSendFailure = true;
      parsed.result = response.status === 429 ? 'RETRYABLE'
       : response.status >= 400 && response.status < 500 ? 'FATAL' : 'UNKNOWN';
     } else {
      const envelope = await read(response.body, 32768, localSignal);
      if (!row(envelope) || !only(envelope, ['data'])) throw new Invalid();
      if (!Array.isArray(envelope.data) || envelope.data.length !== 1) throw new Invalid();
-     parsed = expoResult(envelope.data[0], false);
+     const item = envelope.data[0];
+     if (row(item) && item.status === 'error' && row(item.details) && ['InvalidCredentials', 'MismatchSenderId'].includes(String(item.details.error)))
+      systemicSendFailure = true;
+     parsed = expoResult(item, false);
     }
     });
    } catch { /* No blind resend and no raw provider exception reaches output. */ }
@@ -405,7 +412,7 @@ Deno.serve(async req => {
   async function drain(kind: 'SEND' | 'RECEIPT') {
    const summary = summaries[kind];
    try {
-    while (!signal.aborted && Date.now() < startedAt + CLAIM_WINDOW_MS) {
+    while (!signal.aborted && Date.now() < startedAt + CLAIM_WINDOW_MS && !(kind === 'SEND' && systemicSendFailure)) {
      const state = await once(kind);
      if (state === 'NONE' || state === 'STOP') break;
      if (state === 'WAIT') continue;
@@ -413,7 +420,7 @@ Deno.serve(async req => {
      summary.states[state] = (summary.states[state] ?? 0) + 1;
      // Stop this send lane on an uncertain or throttled provider. Do not turn
      // an outage into 100 uncertain deliveries or an immediate retry storm.
-     if (kind === 'SEND' && ['UNKNOWN', 'RETRYABLE'].includes(state)) break;
+     if (kind === 'SEND' && (['UNKNOWN', 'RETRYABLE'].includes(state) || systemicSendFailure)) break;
     }
    } catch { summary.failures += 1; }
   }
@@ -431,11 +438,11 @@ Deno.serve(async req => {
     || ages.some(key => metrics[key] !== null && (typeof metrics[key] !== 'number' || !Number.isFinite(metrics[key]) || Number(metrics[key]) < 0))) throw new Invalid();
    queue = metrics;
   } catch { /* Deployment bridge: unavailable telemetry never resends or masks a settled push. */ }
-  const unhealthy = failedReceiptReads() > 0 || Object.values(summaries).some(s => s.failures > 0 || ['UNKNOWN', 'FINAL', 'RETRYABLE'].some(state => s.states[state] > 0));
+  const unhealthy = systemicSendFailure || failedReceiptReads() > 0 || Object.values(summaries).some(s => s.failures > 0 || ['UNKNOWN', 'FINAL', 'RETRYABLE'].some(state => s.states[state] > 0));
   await observe(unhealthy ? 'TICK_DEGRADED' : 'TICK_OK');
   return json({ kind: 'TICK_COMPLETED', receipt: summaries.RECEIPT.lastState, send: summaries.SEND.lastState,
    processed: { send: summaries.SEND.processed, receipt: summaries.RECEIPT.processed },
-   failures: { send: summaries.SEND.failures, receipt: summaries.RECEIPT.failures }, receiptReadFailures, receiptInvalidReasons, receiptErrorKinds, queue });
+   failures: { send: summaries.SEND.failures, receipt: summaries.RECEIPT.failures }, systemicSendStop: systemicSendFailure, receiptReadFailures, receiptInvalidReasons, receiptErrorKinds, queue });
  } catch {
   // No late writes after cancellation; failed telemetry never masks the original
   // unknown outcome and never causes a resend. Stale/no observation stays UNKNOWN.

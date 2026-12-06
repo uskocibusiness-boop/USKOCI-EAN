@@ -96,7 +96,7 @@ export class AgreementActionsController {
     const result = command.kind === 'PROPOSE' ? await this.service.propose(command.value, this.deps.account)
       : command.kind === 'RESPOND' ? await this.service.respond(command.proposal, command.accept, this.deps.account)
         : command.kind === 'WITHDRAW' ? await this.service.withdraw(command.proposal.proposalId, this.deps.account)
-          : await this.service.cancel(command.agreementId, command.reason, this.deps.account);
+          : await this.service.cancel(command.agreementId, command.reason, command.version, this.deps.account);
     if (!this.current()) return;
     if (!result.ok && knownAgreementChangeRefusal(result.kod)) { this.update({ phase: 'REJECTED', error: result.poruka, canRetry: false }); return; }
     await this.readOutcome();

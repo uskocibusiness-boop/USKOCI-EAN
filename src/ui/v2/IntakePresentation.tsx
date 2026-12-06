@@ -29,7 +29,8 @@ import { taskInterviewOpening } from '../../features/ai/intake/aiInterviewWelcom
 import type { VoiceInput } from '../aiFirst/VoiceComposer';
 import type { LocationReplyPrompt } from '../location/ConversationPointAsk';
 import { ConfirmedPlaceLine } from '../location/ConfirmedPlaceLine';
-import { confirmedPlaceEntries, slotNeedsCloserPlace } from '../location/placeText';
+import { confirmedPlaceEntries } from '../location/placeText';
+import { mapCanOpen } from '../../contracts/placeReadiness';
 import type { ConfirmedLocationPoint, LocationSlot } from '../../contracts/location';
 import { completeDraftProposal, publicSummary, type Summary } from './draftSummary';
 import { intakeLocationMemory, orderIntakeLocation, type IntakeTurnRole } from './intakeLocationOrder';
@@ -40,6 +41,7 @@ import { PhotoAttachSheet } from '../media/PhotoAttachSheet';
 import { TaskPhotoLine } from '../media/TaskPhotoLine';
 import type { TaskPhotoItem, TaskPhotosController } from '../media/useTaskPhotoUploads';
 import { PHOTO_WORDS, TASK_PHOTO_NOTICE, photoLimits } from '../media/photoWords';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 // The point sheet reaches the native map through the point editor, so it loads only when opened.
 const ConversationPointAsk = lazy(() => import('../location/ConversationPointAsk'));
@@ -92,6 +94,28 @@ function anchorPhotos(conversationId: string, items: readonly TaskPhotoItem[], l
   }
   for (const item of items) if (!anchors.has(item.requestId)) anchors.set(item.requestId, last);
   return anchors;
+}
+/**
+ * One ordering step of the thread, kept whole outside the component (WI-40): the account-scoped memory is read, ordered
+ * and written back in one call, and the anchors above are forgotten with that memory. Repeating the step with the same
+ * input returns the same order, so React Compiler may keep its last result while nothing it is given has changed.
+ */
+function placeEditingFlag() {
+  let editing = false;
+  return {
+    now: () => editing,
+    set: (value: boolean) => { editing = value; },
+    outside: (action: () => void) => () => { if (!editing) action(); },
+  };
+}
+function orderThread(owner: string, input: Parameters<typeof orderIntakeLocation>[1]) {
+  const memory = intakeLocationMemory(owner);
+  if (anchorGeneration !== memory.generation) {
+    placeAnchors.clear(); photoAnchors.clear(); anchorGeneration = memory.generation;
+  }
+  const ordered = orderIntakeLocation(memory.read(input.scope), input);
+  memory.write(input.scope, ordered.state);
+  return ordered;
 }
 /** Consecutive photos with one anchor are one line; the line of the newest moment also says what is happening now. */
 type PhotoGroup = { key: string; after: string | null; items: TaskPhotoItem[] };
@@ -263,7 +287,7 @@ export function DraftCard({ summary, stillNeeded, open, busy, compact, canReview
       : !locationEditing && !ended ? <Press testID="intake-draft-review" accessibilityRole="button" accessibilityLabel={reviewLabel}
         accessibilityHint={editing ? 'Otvara pregled izmena.' : 'Otvara pregled svih podataka pre objave.'}
         accessibilityState={{ disabled: !canReview }} disabled={!canReview}
-        onPress={() => { if (canReview) onReview(); }} haptic={canReview ? 'select' : 'none'}
+        onPress={() => { if (canReview) onReview(); }}
         style={[s.reviewAction, !canReview && s.reviewActionDisabled]}>
         <T variant="note" style={[s.readyText, !canReview && s.muted]}>{reviewLabel}</T>
         <Glyph name="caret-right" tone={canReview ? 'onGreen' : 'muted'} />
@@ -300,19 +324,22 @@ export function IntakePresentation(props: Props) {
   const [mapReveal, setMapReveal] = useState<{ placeKey: string; tick: number; messageId?: string } | null>(null);
   // A confirmed place reopens its editor only on an explicit tap of its line; this is the place that tap was for.
   const [savedPlaceEdit, setSavedPlaceEdit] = useState<string | null>(null);
-  const askSeen = useRef(false);
+  // Whether this visit has shown the place's editor; set during the render that first shows it.
+  const [askSeen, setAskSeen] = useState(false);
   const [editingPlace, setEditingPlace] = useState(false);
-  const editingPlaceNow = useRef(false);
+  // Whether the place's editor is open right now, for handlers; a closure made once, so a guard built from it during render
+  // reads it only when pressed (WI-40: no ref passed through render).
+  const [placeEditing] = useState(placeEditingFlag);
   const closePlace = useRef<(() => void) | null>(null);
   const registerPlaceClose = useCallback((close: (() => void) | null) => { closePlace.current = close; }, []);
-  const promptChanged = useRef(props.onLocationPromptReady); promptChanged.current = props.onLocationPromptReady;
+  const promptChanged = useRef(props.onLocationPromptReady); useSyncRef(promptChanged, props.onLocationPromptReady);
   const registerPlacePrompt = useCallback((prompt: LocationReplyPrompt | null) => {
     promptChanged.current?.(prompt);
   }, []);
   const reportEditingPlace = useCallback((editing: boolean) => {
-    editingPlaceNow.current = editing; setEditingPlace(editing);
-  }, []);
-  const outsidePlace = (action: () => void) => () => { if (!editingPlaceNow.current) action(); };
+    placeEditing.set(editing); setEditingPlace(editing);
+  }, [placeEditing]);
+  const outsidePlace = placeEditing.outside;
   const reduced = useReducedMotion();
   const photoConfirm = useConfirmSheet({ reduced });
   const summary = publicSummary(conversation.facts);
@@ -320,8 +347,8 @@ export function IntakePresentation(props: Props) {
   // the first pictures land; one that was opened with something in it is what was already there, and its pictures are simply in place. The memory
   // lives here, not in the card: the card moves from the top of the screen to the end of the thread when the draft is ready, and must not land them again.
   const landed = useAppear();
-  const beganEmpty = useRef(!conversation.facts.length && !conversation.messages.length);
-  landed.settle(draftStickers(summary), undefined, { afterLoading: beganEmpty.current });
+  const [beganEmpty] = useState(() => !conversation.facts.length && !conversation.messages.length);
+  landed.settle(draftStickers(summary), undefined, { afterLoading: beganEmpty });
   // Empty readback defaults to REVIEW for admission safety. It is not an AI
   // content assessment (for example, after the first provider call failed).
   const unassessedEmpty = conversation.safety === 'REVIEW'
@@ -353,7 +380,7 @@ export function IntakePresentation(props: Props) {
   const needsPoint = open && gap.total > 0 && gap.done < gap.total;
   const showPlace = open && hasConversation && conversation.safety !== 'BLOCK' && gap.total > 0;
   const placeDisabled = props.locationDisabled ?? (busy || pending || !props.canEdit || !!props.error);
-  const placeLocked = useRef(placeDisabled); placeLocked.current = placeDisabled;
+  const placeLocked = useRef(placeDisabled); useSyncRef(placeLocked, placeDisabled);
   // Owner, phone test 2026-10-07: once the place is confirmed the conversation simply continues. The confirmation becomes
   // one line of the thread (`threadNotes` below) instead of a block docked above the composer; its editor is mounted only
   // while the place is still missing, or after an explicit tap on that line.
@@ -367,23 +394,19 @@ export function IntakePresentation(props: Props) {
   // The point is still unverified until the owner confirms it manually.
   // Owner, 23.11.2026 ("selo Kalenić"): a village is often both the town and the place. Once the conversation has a
   // named place (need.exact_address), the map opens so the person marks the point; it never waits for a street.
-  const namedPlace = typeof place?.exactAddress === 'string' && !!place.exactAddress.trim();
-  const addressReady = !!requestedPlace && (namedPlace || place?.geography?.mode === 'POINT_TO_POINT'
-    ? !slotNeedsCloserPlace('start', requestedPlace) || !slotNeedsCloserPlace('end', requestedPlace)
-    : place?.geography?.mode !== 'STATIONARY' || !slotNeedsCloserPlace('start', requestedPlace));
-  const proposedKeys = new Set(conversation.facts.filter(fact => fact.status !== 'UNKNOWN').map(fact => fact.key));
-  const coreFactsReady = (['need.description', 'need.schedule_kind', 'need.price_mode'] as const).every(key => proposedKeys.has(key));
-  const mapExplicitlyRequested = mapReveal?.placeKey === placeKey;
-  const askOpen = !props.roleSwitchPrompt && showPlace && (placeComplete ? editingSavedPlace : addressReady && (coreFactsReady || mapExplicitlyRequested) && !pointAskHidden);
-  if (askOpen) askSeen.current = true;
+  // Owner, 06.12.2026: one rule with the NEED Edge function (`mapCanOpen`). Once everything else is known, a city alone opens the map,
+  // centred on that city, so a person who knows only the city is never left waiting in the conversation ("Niš → Novi Sad").
+  const addressReady = !!requestedPlace && mapCanOpen(requestedPlace, completeDraftProposal(conversation.facts));
+  // R45b (WI-14/16): the map is offered as soon as the place is clear enough. It used to wait for description, schedule
+  // and price as well, so a place said first came back only at the very end. The final card keeps its own readiness
+  // (`canReview`); the map never gates or replaces it, and the composer stays usable while the map is open.
+  const askOpen = !props.roleSwitchPrompt && showPlace && (placeComplete ? editingSavedPlace : addressReady && !pointAskHidden);
+  if (askOpen && !askSeen) setAskSeen(true);
+  const placeSeen = askSeen || askOpen;
   // Arrival animation keeps the route's stable key; retained history uses the durable ID after the first send.
   const orderScope = conversation.conversationId || props.conversationKey || '';
-  const orderMemory = intakeLocationMemory(props.conversationOwnerKey ?? orderScope);
-  if (anchorGeneration !== orderMemory.generation) {
-    placeAnchors.clear(); photoAnchors.clear(); anchorGeneration = orderMemory.generation;
-  }
   const geographyId = conversation.facts.find(fact => fact.key === 'need.task_geography')?.id;
-  const ordered = orderIntakeLocation(orderMemory.read(orderScope), {
+  const ordered = orderThread(props.conversationOwnerKey ?? orderScope, {
     scope: orderScope, messages: conversation.messages, roles: props.turnRoles ?? {},
     causalMessageId: geographyId ? [...conversation.messages].reverse().find(message => message.fromAi && message.proposedFactIds.includes(geographyId))?.id : undefined,
     pendingLocation: askOpen && needsPoint && !!requestedPlace,
@@ -392,9 +415,8 @@ export function IntakePresentation(props: Props) {
     preserveHistory: !open || conversation.safety === 'BLOCK', confirmationKey: fingerprint(placeKey),
     dismissed: pointAskHidden,
   });
-  orderMemory.write(orderScope, ordered.state);
   const anchor = placeComplete && ordered.state.active === null ? anchorPlace(conversation.conversationId, placeKey, confirmedPoints,
-    ordered.placement ? ordered.placement.after : conversation.messages.at(-1)?.id ?? null, askSeen.current, !!ordered.placement) : null;
+    ordered.placement ? ordered.placement.after : conversation.messages.at(-1)?.id ?? null, placeSeen, !!ordered.placement) : null;
   const send = () => { props.onSend(); };
   const reviewContentReady = props.canReview && !editingPlace;
   const reviewAllowed = reviewContentReady && !props.reviewDisabledReason;
@@ -460,7 +482,7 @@ export function IntakePresentation(props: Props) {
   const placeLine = placeComplete && anchor && place ? <ConfirmedPlaceLine testID="intake-place-line"
     entries={confirmedPlaceEntries(confirmedPoints, { geography: place.geography, exactAddress: place.exactAddress }, new Set(anchor.acknowledged))}
     onEdit={!placeDisabled && !editingSavedPlace && !editingPlace ? () => {
-      if (editingPlaceNow.current || placeLocked.current) return;
+      if (placeEditing.now() || placeLocked.current) return;
       Keyboard.dismiss(); setSavedPlaceEdit(placeKey);
     } : undefined} /> : null;
   // The photos: the controller's own list when it has one, otherwise what the conversation's facts already hold (read only).
@@ -510,7 +532,7 @@ export function IntakePresentation(props: Props) {
     welcomeDetail=""
     openings={conversation.review.boundNeedId ? [] : TASK_OPENINGS}
     placeholder="Opišite zadatak"
-    onBack={() => { if (editingPlaceNow.current && closePlace.current) closePlace.current(); else props.onBack(); }}
+    onBack={() => { if (placeEditing.now() && closePlace.current) closePlace.current(); else props.onBack(); }}
     onChange={props.onChange} onSend={send}
     onOptions={menu.length ? () => { Keyboard.dismiss(); setPanel('options'); } : undefined} voice={props.voice}
     // The "+" opens the photo sheet here, in the conversation, before the first word too: choosing a source is what opens
@@ -593,7 +615,7 @@ export function IntakePresentation(props: Props) {
     {panel === 'options' ? <ActionSheet label="Opcije razgovora" actions={menu} reduced={reduced} onClose={() => setPanel(null)} /> : null}
     {panel === 'photos' && attach ? <PhotoAttachSheet remaining={attach.remaining} disabledReason={attach.addReason}
       limits={photoLimits('TASK')} notice={TASK_PHOTO_NOTICE} reduced={reduced}
-      onPick={source => { if (!editingPlaceNow.current) props.onPhotoSource?.(source); }} onClose={() => setPanel(null)} /> : null}
+      onPick={source => { if (!placeEditing.now()) props.onPhotoSource?.(source); }} onClose={() => setPanel(null)} /> : null}
     {photoConfirm.sheet}
   </AiConversationShell>;
 }

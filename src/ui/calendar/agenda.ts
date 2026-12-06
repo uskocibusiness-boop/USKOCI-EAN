@@ -27,6 +27,13 @@ export type AgendaState = 'CONFIRMED' | 'AWAITING_REQUESTER' | 'COMPLETED';
 
 export const ROLE_WORKER = 'Uskačete';
 export const ROLE_REQUESTER = 'Vaš zadatak';
+/**
+ * The event id prefix of my own marked time for a Dogovor (owner, 25.11.2026), which the route adds to the schedule's events. Unlike a
+ * schedule event (always my confirmed work), such a time may belong to a Dogovor where I am the task owner, or to one that has since
+ * closed (FA-097): its side and state come from the Dogovor itself.
+ */
+export const OWN_PERIOD_EVENT = 'period:';
+
 /** A schedule row whose Dogovor the list did not confirm at the same version is still a confirmed term, never a guess. */
 export const SCHEDULE_FALLBACK_TITLE = 'Potvrđen Dogovor';
 export const LIST_FALLBACK_TITLE = 'Dogovor';
@@ -102,16 +109,22 @@ function candidate(agreement: AgendaAgreement, schedule: ReadonlySet<string>): b
 export function agendaItems({ events, agreements, from, to }: {
   events: readonly WorkerCalendarEvent[]; agreements: readonly AgendaAgreement[] | null; from: string; to: string;
 }): AgendaItem[] {
-  const items: AgendaItem[] = events.map(event => {
+  const items: AgendaItem[] = events.flatMap(event => {
+    const own = event.eventId.startsWith(OWN_PERIOD_EVENT);
+    // FA-097: my own marked time of a Dogovor the list knows to be closed is not drawn as a confirmed term.
+    if (own && agreements?.some(item => same(item.id, event.agreementId) && !(ACTIVE as readonly string[]).includes(item.stanje))) return [];
     const match = agreements?.find(item => same(item.id, event.agreementId) && item.verzija === event.agreementVersion
       && (ACTIVE as readonly string[]).includes(item.stanje));
     const known = match ? agendaFacts(match) : null;
-    return { key: `event:${event.eventId}`, agreementId: event.agreementId, startsAt: event.startsAt, endsAt: event.endsAt,
-      state: match ? match.stanje as AgendaState : 'CONFIRMED', role: ROLE_WORKER, title: known?.title ?? null,
-      // A waiting row without a title is not called confirmed (round-5c): only a confirmed term takes that name.
-      fallbackTitle: match && match.stanje !== 'CONFIRMED' ? LIST_FALLBACK_TITLE : SCHEDULE_FALLBACK_TITLE, amount: known ? known.amount : null, person: known?.person ?? null,
+    // A schedule event is my work; my own marked time says the side its Dogovor says, and none while the Dogovor is not known.
+    const role = !own ? ROLE_WORKER : match ? agendaRole(match) : null;
+    return [{ key: `event:${event.eventId}`, agreementId: event.agreementId, startsAt: event.startsAt, endsAt: event.endsAt,
+      state: match ? match.stanje as AgendaState : 'CONFIRMED', role, title: known?.title ?? null,
+      // A waiting row without a title is not called confirmed (round-5c): only a confirmed term takes that name; nor is my own marked
+      // time of a Dogovor not known here.
+      fallbackTitle: match && match.stanje !== 'CONFIRMED' || own && !match ? LIST_FALLBACK_TITLE : SCHEDULE_FALLBACK_TITLE, amount: known ? known.amount : null, person: known?.person ?? null,
       personProfileId: known?.personProfileId ?? null, personInitials: known?.personInitials ?? null, place: known?.place ?? '',
-      ratingDue: false, problem: match?.problemOtvoren === true };
+      ratingDue: false, problem: match?.problemOtvoren === true }];
   });
   if (agreements) {
     const schedule = new Set(events.map(event => event.agreementId.toLowerCase()));

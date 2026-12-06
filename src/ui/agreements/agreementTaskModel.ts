@@ -35,7 +35,10 @@ export function agreementTaskSummary(group: AgreementTaskGroup): AgreementTaskSu
   const live = items.filter(isLiveAgreement);
   const shown = live.length ? live : items;
   const people = shown.flatMap(item => item.ucesnici.filter(party => !party.viSte).map(party => person(item, party)));
-  const ownerParty = myRole === 'uskocer' ? first.ucesnici.find(party => party.uloga === 'narucilac') ?? null : null;
+  // F-266: the task owner a worker sees is bound to the worker's live collaboration (a reselection after a cancellation), not to the
+  // newest row of the task, which may be the cancelled one.
+  const anchor = shown[0];
+  const ownerParty = myRole === 'uskocer' ? anchor.ucesnici.find(party => party.uloga === 'narucilac') ?? null : null;
   const prices = [...new Set(shown.filter(item => item.cena.prikaz).map(item => cenaSaOsnovom(item.cena.prikaz, item.osnovaCene)))];
   const total = Number.isInteger(first.pokrivenost?.ukupno) && first.pokrivenost.ukupno > 0 ? first.pokrivenost.ukupno : null;
   const filled = live.reduce((sum, item) => sum + Math.max(1, item.pokrivenost?.popunjeno ?? 1), 0);
@@ -43,12 +46,28 @@ export function agreementTaskSummary(group: AgreementTaskGroup): AgreementTaskSu
   return {
     key: group.key, needId: first.izvor?.zadatakId ?? null, title: first.naslov.trim() || 'Zadatak', myRole,
     priceText: prices.length === 1 ? prices[0] : prices.length > 1 ? 'Različite cene po osobi' : null,
-    remote: first.rezim === 'DALJINSKI', placeText: first.rezim === 'DALJINSKI' ? 'Na daljinu' : first.putanjaTekst || 'Mesto nije navedeno',
-    whenText: first.vremeTekst || 'Termin po dogovoru', description: first.prihvacenObim?.trim() || null,
-    people, owner: ownerParty ? person(first, ownerParty) : null, me,
+    // The accepted place, time and scope of the live collaboration (they may differ per Dogovor after an accepted change).
+    remote: anchor.rezim === 'DALJINSKI', placeText: anchor.rezim === 'DALJINSKI' ? 'Na daljinu' : anchor.putanjaTekst || 'Mesto nije navedeno',
+    whenText: anchor.vremeTekst || 'Termin po dogovoru', description: anchor.prihvacenObim?.trim() || null,
+    people, owner: ownerParty ? person(anchor, ownerParty) : null, me,
     filled: myRole === 'narucilac' ? filled : Math.min(filled, total ?? filled), total,
     attention, anyActive: items.some(isOpenAgreement),
   };
+}
+
+/**
+ * F-265 (owner, 05.12.2026: one history list, no filters): the one quiet word a closed task card says about how it ended. "Završen",
+ * "Otkazan", or, in the rare task where some collaborations were cancelled and others finished, "Završen · 1 otkazan". Null while any
+ * collaboration of the task is still open: an active card says nothing of its closed siblings.
+ */
+export function agreementOutcomeText(group: AgreementTaskGroup): string | null {
+  if (!group.items.length || group.items.some(item => item.stanje !== 'COMPLETED' && item.stanje !== 'CANCELLED')) return null;
+  const completed = group.items.filter(item => item.stanje === 'COMPLETED').length, cancelled = group.items.length - completed;
+  if (!cancelled) return 'Završen';
+  if (!completed) return 'Otkazan';
+  const word = cancelled % 10 === 1 && cancelled % 100 !== 11 ? 'otkazan'
+    : [2, 3, 4].includes(cancelled % 10) && ![12, 13, 14].includes(cancelled % 100) ? 'otkazana' : 'otkazanih';
+  return `Završen · ${cancelled} ${word}`;
 }
 
 /** "2 od 3 osobe", or "2 osobe" when the requested number is not known. */

@@ -51,9 +51,6 @@ export type StanjePotrebe = (typeof STANJA_POTREBE)[number];
 
 export type RezimCene = 'MY_PRICE' | 'OFFERS';
 
-/** Existing fn_need_urgency result; missing means unobserved, never active. */
-export type NeedUrgencyProjection = { level: 'NORMAL'; expiresAt: null } | { level: 'HITNO'; expiresAt: string };
-
 /** Exact current Need schedule columns; absence never means a guessed interval. */
 export type NeedScheduleProjection = {
   kind: 'FIXED_WINDOW' | 'FLEXIBLE' | 'REMOTE_ANYTIME' | 'TODAY_FLEXIBLE' | 'TOMORROW_FLEXIBLE' | 'WEEK_FLEXIBLE';
@@ -74,7 +71,6 @@ export type PotrebaProjekcija = {
   id: string;
   /** Owner read's update instant; Home uses it only to keep a recent draft in "Čeka te". Older readers may omit it. */
   azurirano?: string;
-  urgency?: NeedUrgencyProjection;
   /** Tačna revizija. Izbor mora da se veže za nju. */
   revizija: number;
   naslov: string;
@@ -115,7 +111,6 @@ export type PrilikaProjekcija = {
   id: string;
   /** Public task revision for read invalidation; older projections may omit it. */
   revision?: number;
-  urgency?: NeedUrgencyProjection;
   naslov: string;
   opis?: string;
   detalji?: NeedDetailProjection;

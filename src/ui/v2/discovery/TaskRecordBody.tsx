@@ -1,11 +1,10 @@
 import type { ReactNode } from 'react';
 import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
-import type { NeedUrgencyProjection, Pokrivenost, StanjePotrebe } from '../../../contracts/projections';
+import type { Pokrivenost, StanjePotrebe } from '../../../contracts/projections';
 import { isOwnedNeed, type MarketplaceItem } from '../../../data/marketplaceView';
 import { needScheduleText, readableTitle } from '../../../data/needDetailPresentation';
 import { inicijali } from '../../../lib/inicijali';
-import { displaysUrgent } from '../../../lib/needUrgency';
 import { T } from '../../Text';
 import { Avatar } from '../../system/Avatar';
 import { FactArt } from '../../system/FactArt';
@@ -13,8 +12,7 @@ import { FACT_ROW_ART, FactRow } from '../../system/FactRow';
 import { layout } from '../../system/layout';
 import { useLayoutClass } from '../../system/textScale';
 import { sys } from '../../system/tokens';
-import { useUrgencyClock } from '../NeedUrgencyBadge';
-import { CardStatus, CardStatusLine, VALUE_WORDS, capacityWords, personSpoken, ratingWords, taskPlace, taskRequirement, taskSpoken, taskStatus, taskValue,
+import { CardStatus, CardStatusLine, REQUIREMENT_ART, VALUE_WORDS, capacityWords, personSpoken, ratingWords, taskPlace, taskRequirement, taskSpoken, taskStatus, taskValue,
   type TaskCardRelation, type TaskRequirement, type TaskValue } from '../TaskFace';
 import { useTaskAge } from './taskAge';
 import { distanceOf, useDistanceFrom } from './taskDistance';
@@ -35,10 +33,6 @@ export type TaskRecordModel = {
   head: { text: string; quiet: boolean } | null;
   /** What this account is to the task, in the short words of a mark ("Tvoj", "Prijava poslata"): beside the amount or on its own line below. */
   mark: { text: string; quiet: boolean } | null;
-  urgency: NeedUrgencyProjection | undefined;
-  /** The one clock the HITNO badge and the card read, so the two never disagree for a frame. */
-  urgencyNow: number;
-  urgent: boolean;
   value: TaskValue;
   /** Who reads it: a worker is told how many places are left, the owner follows the progress of the task. */
   audience: 'worker' | 'owner';
@@ -80,9 +74,6 @@ export function useTaskRecord(item: MarketplaceItem, relation?: TaskCardRelation
   // While the relation is still being checked nothing is drawn there: "Proveravamo…" on its own line and then "Vaš" beside the amount
   // moved the whole card (owner, 27.11.2026). The answer appears in its place; a screen reader still hears the state.
   const mark = 'stanje' in item || !status || relation === 'PENDING' ? null : { text: MARK_WORDS[status.text] ?? status.text, quiet: status.quiet };
-  // HITNO counts only until the server's expiry, on the one clock the badge is given: an expired HITNO on a task with no state drew an empty first row.
-  const urgencyNow = useUrgencyClock([item.urgency]);
-  const urgent = displaysUrgent(item.urgency, urgencyNow);
   const value = valueOverride ?? taskValue(item);
   const place = taskPlace(item);
   const from = useDistanceFrom();
@@ -97,12 +88,12 @@ export function useTaskRecord(item: MarketplaceItem, relation?: TaskCardRelation
   const age = useTaskAge(item.id);
   const audience = ownerView ? 'owner' : 'worker';
   const capacity = capacityWords(item.pokrivenost, audience);
-  const spoken = taskSpoken({ status: status?.text, urgent, value, budget: true, place: distance ? `${place.text}, ${distance}` : place.text, schedule, requirement,
+  const spoken = taskSpoken({ status: status?.text, value, budget: true, place: distance ? `${place.text}, ${distance}` : place.text, schedule, requirement,
     places: capacity?.spoken ?? null,
     person: person ? personSpoken(person.name, person.rating, person.count) : null,
     next: age ? `Objavljeno: ${age.charAt(0).toLocaleLowerCase('sr-Latn-RS')}${age.slice(1)}` : null });
   const personPending = !person && !('stanje' in item) && 'narucilacProfilId' in item && !!item.narucilacProfilId;
-  return { title, personPending, status, head, mark, urgency: item.urgency, urgencyNow, urgent, value, audience, offersWord: OFFERS_WORD[audience], places: item.pokrivenost, place,
+  return { title, personPending, status, head, mark, value, audience, offersWord: OFFERS_WORD[audience], places: item.pokrivenost, place,
     distance, schedule, requirement, capacity, person, age, spoken: spokenWithOffers(spoken, value, OFFERS_WORD[audience]) };
 }
 
@@ -157,11 +148,11 @@ export function TaskRecordBody({ model, portrait, clearOfClose = false, mapPrevi
   const { stacked } = useLayoutClass();
   // Longer application states keep the value's full width, including at the phone's 1.15 text scale.
   const stackedValue = stacked || (!!model.mark && model.audience === 'worker');
-  const head = !!model.head || model.urgent;
+  const head = !!model.head;
   const first = clearOfClose ? s.clearOfClose : undefined;
   const placesFraction = model.places && model.places.ukupno > 1 ? `${model.places.popunjeno}/${model.places.ukupno}` : null;
   return <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={[s.body, mapPreview && s.mapBody]}>
-    {head ? <View style={first}><CardStatus status={model.head} urgency={model.urgency} now={model.urgencyNow} /></View> : null}
+    {head ? <View style={first}><CardStatus status={model.head} /></View> : null}
     <View style={head ? undefined : first}><T variant="cardTitle" style={s.title}>{model.title}</T></View>
     <View style={s.facts}>
       {/* Only the short ownership mark shares this row; application states follow the complete value. */}
@@ -173,21 +164,24 @@ export function TaskRecordBody({ model, portrait, clearOfClose = false, mapPrevi
       </View>
       <FactRow art={model.place.remote ? 'remote' : 'pin'} value={model.distance ? `${model.place.text} · ${model.distance}` : model.place.text} />
       <FactRow art="calendar" value={model.schedule} />
+      {/* F-114: an important condition, vehicle or tool is drawn as well as spoken, so the eye reads what a screen reader hears. */}
+      {model.requirement ? <FactRow testID="task-face-requirement" art={REQUIREMENT_ART[model.requirement.kind]} value={model.requirement.text} /> : null}
     </View>
-    {/* Publisher at bottom with optional capacity fraction on the right */}
-    {model.person ? <View testID="task-face-foot" style={[s.foot, mapPreview && s.mapFoot]}>
+    {/* Publisher at the bottom and the places on the right. F-111: the places are the task's own fact, drawn whether the name has
+        arrived, is still on its way or is not known, so they neither hide nor appear late with the name. */}
+    {model.person || model.personPending || placesFraction ? <View testID={model.person || !model.personPending ? 'task-face-foot' : 'task-face-foot-pending'}
+      style={[s.foot, mapPreview && s.mapFoot]}>
       <View style={s.personArea}>
-        <Person model={model} portrait={portrait} mapPreview={mapPreview} />
+        {model.person ? <Person model={model} portrait={portrait} mapPreview={mapPreview} />
+          : model.personPending ? <View style={s.person}>
+            <View style={[s.face, s.pendingFace]} />
+            <View style={[s.personText, s.pendingLines]}><View style={[s.pendingLine, { width: '46%' }]} /><View style={[s.pendingLine, { width: '64%' }]} /></View>
+          </View> : null}
       </View>
-      {placesFraction ? <View style={s.capacityBadge}>
+      {placesFraction ? <View testID="task-face-places" style={s.capacityBadge}>
         <Image source={require('../../../../assets/illustrations/natural-v1/users.webp')} style={s.capacityIcon} contentFit="contain" />
         <T variant="note" style={s.capacityFraction}>{placesFraction}</T>
       </View> : null}
-    </View> : model.personPending ? <View testID="task-face-foot-pending" style={[s.foot, mapPreview && s.mapFoot]}>
-      <View style={s.person}>
-        <View style={[s.face, s.pendingFace]} />
-        <View style={[s.personText, s.pendingLines]}><View style={[s.pendingLine, { width: '46%' }]} /><View style={[s.pendingLine, { width: '64%' }]} /></View>
-      </View>
     </View> : null}
   </View>;
 }

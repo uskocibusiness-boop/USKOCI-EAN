@@ -33,7 +33,7 @@ const NO_ROWS: MojaPrijavaProjekcija[] = [];
  * set's applications under this one's title. `destination` is the application a notification named: the rest of the shown set is read until it is met.
  */
 function usePagedApplications(source: Izvor, tab: ApplicationsTab, destination: string | null) {
-  const readPage = useCallback((request: OwnApplicationsPageRequest) => source.mojePrijaveStrana(request), [source]);
+  const readPage = useCallback((request: OwnApplicationsPageRequest, signal?: AbortSignal) => source.mojePrijaveStrana(request, { signal }), [source]);
   const scope = ownApplicationsScope(tab);
   const { state, pager } = useOwnApplicationsPager(readPage, scope, destination);
   const settled = state.scope === scope;
@@ -165,13 +165,13 @@ export default function MojePrijave() {
       let notice: string | null = null;
       if (pending && session.pending === pending && !pending.inFlight && named) {
         pending.reconciled = named.ok;
-        if (!named.ok) notice = 'Ne možemo da vidimo trenutno stanje ove prijave. Osveži listu pre nove radnje.';
+        if (!named.ok) notice = 'Ne možemo da vidimo trenutno stanje ove prijave. Osvežite listu pre nove radnje.';
         else if (observed(pending, named.podatak)) {
           // What happened is said once, in the app's one bar, and only after the readback confirmed it (a tick belongs to an outcome).
           // Neither command has an undo, so the bar carries no "Vratite".
           poruka.show({ text: withdrawal(pending) ? 'Prijava je povučena.' : 'Prijava je ažurirana prema izmenjenom zadatku.', confirmed: true });
           session.pending = null; clearReview();
-        } else if (pending.result === 'receipt') notice = 'Radnja je uspela, ali je prijava u međuvremenu promenjena. Pregledaj je ponovo.';
+        } else if (pending.result === 'receipt') notice = 'Radnja je uspela, ali je prijava u međuvremenu promenjena. Pregledajte je ponovo.';
       }
       return { ok: true, podatak: { rows, notice } };
     // The failure's cause is not known here, so the words do not guess one (verify r4b item B).
@@ -193,7 +193,7 @@ export default function MojePrijave() {
       const review = session.editRevision;
       confirmation.ask({ title: 'Otvoriti drugu prijavu?',
         message: 'Nesačuvane izmene ove prijave biće odbačene pre otvaranja tražene prijave.',
-        cancelLabel: 'Nastavite uređivanje', confirmLabel: 'Odbaci i otvori', tone: 'danger',
+        cancelLabel: 'Nastavite uređivanje', confirmLabel: 'Odbacite i otvorite', tone: 'danger',
         onCancel: () => {
           if (landing.current !== id) return;
           askedLanding.current = null;
@@ -255,7 +255,7 @@ export default function MojePrijave() {
       if (!session.focused || !session.active || token !== session.token) return unknown();
       if (!result.ok) return result;
       const fresh = await read();
-      if (!fresh.ok) return { ok: false, kod: 'APPLICATION_REFRESH_REQUIRED', poruka: 'Radnja je uspela, ali se lista nije osvežila. Osveži je.' };
+      if (!fresh.ok) return { ok: false, kod: 'APPLICATION_REFRESH_REQUIRED', poruka: 'Radnja je uspela, ali se lista nije osvežila. Osvežite je.' };
       // A command moves an application between sections: the sets that are not shown are read again as new when they are asked for.
       pager?.forgetOtherSets();
       return fresh;
@@ -326,7 +326,7 @@ export default function MojePrijave() {
     if (!changedOffer(session.draft, session.original)) { next(); return; }
     const review = session.editRevision;
     confirmation.ask({ title: 'Odbaciti izmene prijave?', message: 'Uneta cena, broj ljudi ili napomena neće biti sačuvani.',
-      cancelLabel: 'Nastavite uređivanje', confirmLabel: 'Odbaci izmene', tone: 'danger',
+      cancelLabel: 'Nastavite uređivanje', confirmLabel: 'Odbacite izmene', tone: 'danger',
       onConfirm: () => { if (current() && review === session.editRevision) next(); } });
   };
   const withdraw = (p: MojaPrijavaProjekcija) => {
@@ -338,8 +338,8 @@ export default function MojePrijave() {
       // The card shows the title without its stored wrapping quotes; the dialog names the same task the same way.
       // The question names the task and says what follows for the other person and for the worker (plan 2.3): no reason is asked.
       confirmation.ask({ title: 'Povući prijavu?',
-        message: `Osoba koja je objavila zadatak više ne vidi Vašu ponudu za „${readableTitle(p.naslov)}”. Ako zadatak i dalje prima prijave, možete da pošaljete novu.`,
-        cancelLabel: 'Odustanite', confirmLabel: 'Povucite prijavu', tone: 'danger', onConfirm: () => {
+        message: `Osoba koja je objavila zadatak više neće videti Vašu ponudu za „${readableTitle(p.naslov)}”. Povlačenje je konačno; na ovaj zadatak se nećete moći ponovo prijaviti.`,
+        cancelLabel: 'Zadržite prijavu', confirmLabel: 'Povucite prijavu', tone: 'danger', onConfirm: () => {
           if (review === session.editRevision) makeIntent(p, 'WITHDRAW');
         } });
     });

@@ -452,7 +452,7 @@ test('NEED actual Edge: an unclassified but clear service receives technical sta
     assert.equal(events.at(-1).kind, 'final');
     const message = persisted(h.calls)[0].args.p_assistant_message;
     assert.notEqual(message, 'Hvala, sve sam zapisao 🙂 Pregled još nije spreman, ali ne morate ništa da ponavljate.');
-    assert.equal(message, 'Povezivanje usluge zahteva dodatnu proveru. Ne morate ponavljati opis posla.');
+    assert.equal(message, 'Hvala. Vrstu posla još proveravamo; ne morate ništa da ponavljate.');
     assert.equal(persisted(h.calls)[0].name, 'rpc_ai_complete_need_turn_v2_service');
   } finally { h.restore(); }
 });

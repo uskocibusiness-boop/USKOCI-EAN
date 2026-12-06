@@ -14,7 +14,7 @@ function harness(options = {}) {
     storageBeforeWait: null, removeBeforeWait: null, removeError: false, draftBeforeWait: null, draftAckBeforeWait: null,
     draftError: false, draftAckError: false, draftReadWait: null, journalError: false, messages: [], receipt: null,
     authWait: null, authError: false, eraseWait: null, eraseError: false, mapCleanupWait: null, contextError: false, readbackError: false,
-    closingResult: { ok: true, podatak: { closing: false, execution: null } }, closingWait: null };
+    closingResult: { ok: true, podatak: { closing: false, execution: null } }, closingWait: null, hints: [] };
   // Command journals and draft payloads occupy separate real key namespaces.
   const calls = [], io = [], stored = options.stored ?? new Map(), drafts = options.drafts ?? new Map(), listeners = new Set(), Focus = React.createContext(true);
   let requestNumber = options.requestStart ?? 5;
@@ -99,6 +99,9 @@ function harness(options = {}) {
       if (state.mapCleanupWait) await state.mapCleanupWait.promise;
     } },
     'src/data/voiceMessagesGate.ts': { voiceMessagesBuilt: () => false },
+    'src/data/agreementInvalidationService.ts': { subscribeAgreementInvalidations: options => {
+      const hint = { options, stopped: false }; state.hints.push(hint); return () => { hint.stopped = true; };
+    } },
     'src/data/accountClosingStanding.ts': { readAccountClosingStanding: async () => {
       if (state.closingWait) await state.closingWait.promise; return state.closingResult;
     } },
@@ -998,4 +1001,31 @@ test('group: closed-account draft cleanup error offers the stated formal sign-ou
     assert.equal(native(node => node.props.title === 'Proverite stanje' || node.props.label === 'Proverite stanje').length, 0);
     await RTR.act(async () => buttons[0].props.onPress()); assert.equal(signOut, 1); assert.equal(check, 0);
   } finally { await RTR.act(async () => tree.unmount()); }
+});
+
+test('group WI-38: an Agreement reread hint pulls the group tail; recovery read is 60 s and both stop on blur', async () => {
+  const realSet = global.setInterval, realClear = global.clearInterval, timers = new Map(); let next = 1;
+  global.setInterval = (fn, ms) => { const handle = next++; timers.set(handle, { fn, ms }); return handle; };
+  global.clearInterval = handle => { timers.delete(handle); };
+  const h = harness();
+  try {
+    await h.mount();
+    assert.equal(h.state.hints.length, 1, 'focused screen subscribes to its Agreement hint');
+    const hint = h.state.hints[0];
+    assert.equal(hint.options.agreementId, AGREEMENT); assert.equal(hint.options.accountId, ACCOUNT);
+    assert.equal(hint.options.isCurrent(), true);
+    const recovery = [...timers.values()].filter(timer => timer.ms === 60_000);
+    assert.equal(recovery.length, 1, 'one 60 s recovery read');
+    assert.equal([...timers.values()].some(timer => timer.ms === 8_000), false, 'the 8 s group poll is gone');
+    h.state.messages = [{ messageId: id(9), sequence: '1', senderAccountId: OTHER, body: 'Nova poruka', createdAt: CREATED, mine: false }];
+    const before = h.count('rpc_read_group_messages_v5');
+    await RTR.act(async () => { await hint.options.refresh(); });
+    assert.equal(h.count('rpc_read_group_messages_v5'), before + 1, 'hint reads the group tail once');
+    await RTR.act(async () => { await recovery[0].fn(); });
+    assert.equal(h.count('rpc_read_group_messages_v5'), before + 2, 'recovery tick reads the tail');
+    await h.focus(false);
+    assert.equal(hint.stopped, true, 'blur stops the hint subscription');
+    assert.equal([...timers.values()].some(timer => timer.ms === 60_000), false, 'blur clears the recovery timer');
+    assert.equal(hint.options.isCurrent(), false, 'a late hint after blur is not current');
+  } finally { await h.close(); global.setInterval = realSet; global.clearInterval = realClear; }
 });

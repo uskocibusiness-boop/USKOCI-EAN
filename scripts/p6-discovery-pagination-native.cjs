@@ -21,7 +21,7 @@ const evidence = { capturedAt: new Date().toISOString(),
     'Existing R05 fixture has synthetic account/world lineage and taxonomy/area eligibility seams. Ordinary hosted Auth is a separate proof.',
     'All pagination walks run in Node on a local machine. The actual screen is separately checked for one initial 50-row PAGE and lazy continuation; 30000 rows are never loaded on a phone.',
     'One sequential SQL connection; no concurrency/capacity, provider, Realtime or Android performance claim.',
-    'Optional profile/relations/urgency loaders are inert injected boundaries and their request sizes are checked. Real profile HTTP is a separate boundary.',
+    'Optional profile/relations loaders are inert injected boundaries and their request sizes are checked. Real profile HTTP is a separate boundary.',
     'Timing includes the local RPC wrapper. p99 at small page counts is just the maximum and does not establish an SLO.',
   ] };
 for (const name of ['src/data/discoveryV1Contract.ts', 'src/data/discoveryV1SpatialContract.ts', 'src/data/discoveryV1ClientTransport.ts',

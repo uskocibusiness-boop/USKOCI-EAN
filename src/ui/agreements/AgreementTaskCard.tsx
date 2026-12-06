@@ -16,7 +16,7 @@ import { usePressLift } from '../system/usePressLift';
 import { applicationPriceBasisText } from '../../lib/novac';
 import type { DogovorProjekcija } from '../../contracts/projections';
 import type { AgreementTaskGroup } from './agreementListModel';
-import { agreementTaskSummary, isLiveAgreement, type AgreementTaskPerson } from './agreementTaskModel';
+import { agreementOutcomeText, agreementTaskSummary, isLiveAgreement, type AgreementTaskPerson } from './agreementTaskModel';
 
 const OVERLAP = 12, MAX_FACES = 3;
 
@@ -47,10 +47,13 @@ export const AgreementTaskCard = memo(function AgreementTaskCard({ group, index,
   const { style: lift, give, settle } = usePressLift();
   const task = agreementTaskSummary(group);
   const first = group.items[0];
+  const outcome = agreementOutcomeText(group);
   const attention = stale ? null : task.attention;
   const owner = task.myRole === 'narucilac';
   const fraction = task.total ? `${task.filled}/${task.total}` : null;
-  const amount = first.cena.prikaz, basis = amount ? applicationPriceBasisText(first.osnovaCene) : null;
+  // F-264: the drawn price comes from the same collaboration the spoken price does (a live one first), never a cancelled newer row.
+  const priced = task.people[0]?.agreement ?? first;
+  const amount = priced.cena.prikaz, basis = amount ? applicationPriceBasisText(priced.osnovaCene) : null;
   const priceSame = task.priceText !== 'Različite cene po osobi';
   const left = owner ? { profileId: task.me?.profilId ?? null, initials: task.me?.inicijali ?? '', name: task.me?.ime || 'Vi', line: 'Vaš zadatak' }
     : { profileId: task.owner?.profileId ?? null, initials: task.owner?.initials ?? '', name: task.owner?.name ?? 'Naručilac', line: 'Objavio zadatak' };
@@ -58,11 +61,11 @@ export const AgreementTaskCard = memo(function AgreementTaskCard({ group, index,
   const rateItem = attention?.kind === 'rate' && onRate ? group.items.find(item => item.stanje === 'COMPLETED' && item.ocenaMoguca) : undefined;
   const spoken = [task.title, task.priceText, task.placeText, task.whenText, owner ? 'Vaš zadatak' : `Objavio: ${left.name}`,
     fraction ? `popunjeno ${fraction}` : null, owner && chosen.length ? `Dogovoreno sa: ${chosen.map(p => p.name).join(', ')}` : null,
-    attention ? attention.title : null].filter(Boolean).join(', ');
+    outcome, attention ? attention.title : null].filter(Boolean).join(', ');
   return <Appear index={index} animate={animate}><Animated.View style={lift}>
     <Surface kind="record">
       <Press accessibilityRole="button" accessibilityLabel={`Otvorite Dogovor: ${task.title}`} accessibilityValue={{ text: spoken }}
-        onPress={() => onOpen(group)} onPressIn={give} onPressOut={settle} haptic="select" scaleTo={1} style={s.body}>
+        onPress={() => onOpen(group)} onPressIn={give} onPressOut={settle} scaleTo={1} style={s.body}>
         <T variant="cardTitle" numberOfLines={2} style={s.title}>{task.title}</T>
         <View style={s.facts}>
           <View style={s.valueWithArt}>
@@ -75,6 +78,7 @@ export const AgreementTaskCard = memo(function AgreementTaskCard({ group, index,
           <FactRow art={task.remote ? 'remote' : 'pin'} value={task.placeText} />
           <FactRow art="calendar" value={task.whenText} />
         </View>
+        {outcome ? <T testID="agreement-outcome" variant="note" tone="muted">{outcome}</T> : null}
         {attention && !rateItem ? <View style={s.attention}><View style={s.dot} />
           <T variant="note" style={s.attentionText} numberOfLines={2}>{attention.title}</T></View> : null}
         <View style={s.foot}>
@@ -95,7 +99,7 @@ export const AgreementTaskCard = memo(function AgreementTaskCard({ group, index,
         </View>
       </Press>
       {rateItem ? <Press accessibilityRole="button" accessibilityLabel={`Ocenite saradnju, ${task.title}`} accessibilityHint="Otvara ocenu saradnje."
-        onPress={() => onRate?.(rateItem)} onPressIn={give} onPressOut={settle} haptic="select" scaleTo={1} hitSlop={0} style={s.rateFoot}>
+        onPress={() => onRate?.(rateItem)} onPressIn={give} onPressOut={settle} scaleTo={1} hitSlop={0} style={s.rateFoot}>
         <View style={s.dot} /><T variant="note" style={[s.attentionText, s.flex]}>Ocenite saradnju</T><Glyph name="caret-right" size={20} tone="muted" />
       </Press> : null}
     </Surface>

@@ -6,7 +6,6 @@ import { countryCode, timeZone } from '../lib/market';
 import { normalizeTaskGeography, podrucjeTekst } from '../lib/location';
 import { needScheduleText } from './needDetailPresentation';
 import { supabaseKlijent } from './supabaseClient';
-import { readNeedUrgencies } from './needUrgencyClientService';
 import { novac } from '../lib/novac';
 import { decodeOwnTasksPage, isOwnTasksPageRequest } from './ownTasksPage';
 import { endingOfStatus, type WithEnding } from './needEnding';
@@ -185,9 +184,7 @@ export const needClientService: NeedReadService = {
     if (signal?.aborted) throw new Error('NEED_LIST_RETIRED');
     if (error) throw new Error(error.message || 'NEED_LIST_FAILED');
     if (!Array.isArray(data)) throw new Error('NEED_LIST_INVALID_PROJECTION');
-    // Home counts do not consume urgency badges. A skipped read stays unobserved, never inferred NORMAL.
-    const urgency = options?.includeUrgency === false ? null : await readNeedUrgencies(data);
-    return data.map(row => ({ ...mapNeed(row), urgency: urgency?.get(row.id) }));
+    return data.map(row => mapNeed(row));
   },
 
   /** Home-only bounded summary; its RPC is called only after the matching DEV build gate is enabled. */
@@ -209,7 +206,7 @@ export const needClientService: NeedReadService = {
   /**
    * EX-04 S1 (A09): one keyset page of my own tasks, read by `rpc_list_my_needs_page`. Each item is the same `rpc_read_task` document the whole list
    * returns and goes through the same `mapNeed`, so a card cannot differ from the one the whole-list read draws. The first page also answers the five
-   * counts of the sets. A page that does not add up is an invalid read, never a short one; the optional urgency badges share their own 4 s budget.
+   * counts of the sets. A page that does not add up is an invalid read, never a short one.
    */
   async mojePotrebeStrana(request, options) {
     if (!isOwnTasksPageRequest(request)) throw new Error('OWN_TASKS_PAGE_INVALID');
@@ -229,10 +226,8 @@ export const needClientService: NeedReadService = {
     // Cancellation is not an unavailable read: classify retirement before the receipt fallback.
     if (signal?.aborted) throw new Error('OWN_TASKS_PAGE_RETIRED');
     if (!result.ok) throw new Error(result.kod);
-    const { documents, ...page } = result.podatak;
-    const urgency = options?.includeUrgency === false ? null : await readNeedUrgencies(documents, signal);
-    if (signal?.aborted) throw new Error('OWN_TASKS_PAGE_RETIRED');
-    return { ...page, items: page.items.map(item => ({ ...item, urgency: urgency?.get(item.id) })) };
+    const { documents: _documents, ...page } = result.podatak;
+    return page;
   },
 
   async potreba(id) {
@@ -262,9 +257,8 @@ export const needClientService: NeedReadService = {
     const document = record(data);
     if (!document) throw new Error('NEED_DETAIL_INVALID_PROJECTION');
     const need = mapNeed(document);
-    const urgency = await readNeedUrgencies([{ id: document.id, urgent: document.urgent }]);
     if (sesijaSada().user?.id !== owner.user?.id || sesijaSada().accountRevision !== owner.accountRevision)
       throw new Error('AUTH_ACCOUNT_CHANGED');
-    return { ...need, urgency: urgency.get(need.id) };
+    return need;
   },
 };

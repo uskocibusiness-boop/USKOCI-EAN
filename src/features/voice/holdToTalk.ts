@@ -341,7 +341,7 @@ export class HoldToTalkController {
   }
 
   /** Move retained speech into the current editable composer once, without dispatching it. */
-  useFallback(accept: (text: string) => boolean): boolean {
+  keepFallback(accept: (text: string) => boolean): boolean {
     this.contextChanged();
     const previous = this.snapshot;
     if (this.active || previous.phase !== 'IDLE' || !previous.fallbackText) return false;

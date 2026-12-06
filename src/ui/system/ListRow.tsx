@@ -102,7 +102,7 @@ export function ListRow({ leading, title, subtitle, meta, trailing, onPress, ton
   </>;
 
   if (tap) return <Press testID={testID} accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityHint={accessibilityHint}
-    accessibilityState={expandable ? { disabled, expanded } : { disabled }} disabled={disabled} onPress={onPress} haptic={disabled ? 'none' : 'select'}
+    accessibilityState={expandable ? { disabled, expanded } : { disabled }} disabled={disabled} onPress={onPress}
     scaleTo={sys.motion.scale.row} style={[s.row, { minHeight }]}>{row}</Press>;
   // A row that only tells is one stop for a screen reader, unless it holds a node of its own that has to be reached.
   const grouped = !trailing;

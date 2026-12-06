@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Animated, Easing, Modal, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AppState, Animated, Easing, Modal, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { onAccountChange } from '../../store/sesija';
 import { Press } from '../Press';
 import { T } from '../Text';
 import { DIALOG_MAX_WIDTH } from '../system/ConfirmSheet';
@@ -45,11 +46,11 @@ export function PermissionAskDialog({ open, onAnswer }: { open: PermissionAskOpe
         <T accessibilityRole="header" variant="heading" style={s.centred}>{copy.title}</T>
         <T variant="copy" tone="muted" style={s.centred}>{copy.message}</T>
         <View style={s.actions}>
-          <Press testID="permission-ask-allow" accessibilityRole="button" accessibilityLabel={copy.allow} haptic="light"
+          <Press testID="permission-ask-allow" accessibilityRole="button" accessibilityLabel={copy.allow}
             onPress={() => answer('allow')} style={s.allow}>
             <T variant="action" style={s.onFilled}>{copy.allow}</T>
           </Press>
-          <Press testID="permission-ask-later" accessibilityRole="button" accessibilityLabel={copy.later} haptic="select"
+          <Press testID="permission-ask-later" accessibilityRole="button" accessibilityLabel={copy.later}
             onPress={() => answer('later')} style={s.later}>
             <T variant="action" style={s.quiet}>{copy.later}</T>
           </Press>
@@ -67,6 +68,13 @@ export function PermissionAskDialog({ open, onAnswer }: { open: PermissionAskOpe
 export function PermissionAskHost() {
   const [host] = useState(() => ({}));
   useEffect(() => permissionAsk.mountHost(host), [host]);
+  // FA-101: a question belongs to the account and the visit that asked it. An account change or the app going to the background
+  // retires every waiting question ("later"), so none comes back later over another screen or account.
+  useEffect(() => {
+    const stopAccount = onAccountChange(() => permissionAsk.retireAll());
+    const app = AppState.addEventListener('change', state => { if (state === 'background') permissionAsk.retireAll(); });
+    return () => { stopAccount(); app.remove(); };
+  }, []);
   const open = useSyncExternalStore(permissionAsk.subscribe, () => permissionAsk.current(host), () => null);
   if (!open) return null;
   return <PermissionAskDialog key={open.id} open={open} onAnswer={value => permissionAsk.answer(open.id, value)} />;

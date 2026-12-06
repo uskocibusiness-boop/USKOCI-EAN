@@ -1,6 +1,7 @@
+import { attempt } from '../../lib/settle';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { readableTitle } from '../../data/needDetailPresentation';
-import { novac } from '../../lib/novac';
+import { novac, udeoPoOsobi } from '../../lib/novac';
 import { FlatList, StyleSheet, View, type ListRenderItemInfo } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { JavniProfilProjekcija, KandidatProjekcija, PotrebaProjekcija } from '../../contracts/projections';
@@ -37,6 +38,7 @@ import { V2Action } from './V2Action';
 import { splitFirstSentence } from './ApplicationComposerPresentation';
 import { QuietReadState } from './QuietReadState';
 import { TaskCapacity } from './detail/TaskCapacity';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 /**
  * The worker's application composer lives in its own module since round 6 (unit `prijava`, 2026-09-24). It is re-exported
@@ -307,8 +309,8 @@ export function CandidateListPresentation({ need, candidates, open, back, refres
   appear.settle(candidates.map(candidateKey));
   // The route's `open` is a fresh closure every render (its guards read the latest read); the rows
   // get one function that never changes. `useAppear` is read through a ref for the same reason.
-  const appearRef = useRef(appear); appearRef.current = appear;
-  const openRef = useRef(open); openRef.current = open;
+  const appearRef = useRef(appear); useSyncRef(appearRef, appear);
+  const openRef = useRef(open); useSyncRef(openRef, open);
   const openCandidate = useCallback((k: KandidatProjekcija) => openRef.current(k), []);
   // PKG-035: the list keeps every application, historical ones included; the ones that can still be
   // chosen are a different number and are named as such, never mixed into the total.
@@ -337,7 +339,7 @@ export function CandidateListPresentation({ need, candidates, open, back, refres
           {candidates.length ? <View style={s.toolbar}>
             <T variant="note" tone="muted" style={s.counts}>{counts}</T>
             {candidates.length > 1 && known ? <Press accessibilityRole="button" accessibilityLabel={`Redosled prijava: ${SORT_LABEL[sort]}`}
-              accessibilityHint="Otvara izbor redosleda" accessibilityState={{ expanded: sorting }} haptic="select"
+              accessibilityHint="Otvara izbor redosleda" accessibilityState={{ expanded: sorting }}
               onPress={() => setSorting(true)} style={s.sortButton}>
               <T variant="copy" tone="green" style={s.sortText}>{SORT_LABEL[sort]}</T><Glyph name="caret-down" size={16} tone="green" />
             </Press> : null}</View> : null}
@@ -383,10 +385,8 @@ function SelectedAgreementAction({ load, open }: { load: () => Promise<Ishod<{ d
   const read = async () => {
     const generation = ++request.current;
     setState({ loading: true, id: null });
-    try {
-      const result = await load();
-      if (request.current === generation) setState({ loading: false, id: result.ok ? result.podatak.dogovorId : null });
-    } catch { if (request.current === generation) setState({ loading: false, id: null }); }
+    const result = await attempt(load);
+    if (request.current === generation) setState({ loading: false, id: !result.threw && result.value.ok ? result.value.podatak.dogovorId : null });
   };
   useEffect(() => { void read(); return () => { request.current++; }; }, [load]);
   if (state.id) return <BrandAction label="Otvorite Dogovor" onPress={() => { if (state.id) open(state.id); }} />;
@@ -457,7 +457,7 @@ export function CandidateSelectionPresentation({ need, candidate, back, chooseNe
 }) {
   const [profile, setProfile] = useState<PublicProfileState>(null);
   const [trust, setTrust] = useState<PublicWorkTrust | null>(null);
-  const confirmedAtMount = useRef(confirmed).current;
+  const [confirmedAtMount] = useState(confirmed);
   const profileRequest = useRef(0);
   useEffect(() => () => { profileRequest.current++; }, []);
   const closeProfile = () => { profileRequest.current++; setProfile(null); setTrust(null); };
@@ -465,16 +465,16 @@ export function CandidateSelectionPresentation({ need, candidate, back, chooseNe
     if (profile?.loading) return;
     const request = ++profileRequest.current;
     setProfile({ loading: true, data: null }); setTrust(null);
-    try {
-      const value = await publicProfile();
-      if (request !== profileRequest.current) return;
-      const mine = value?.profilId === candidate.radnikProfilId ? value : null;
-      setProfile({ loading: false, data: mine });
-      // The trust block is read after the profile, for that profile only, and is optional: whatever happens to it, the profile stays as it is.
-      if (mine && publicTrust) {
-        void Promise.resolve().then(() => publicTrust(candidate.radnikProfilId)).then(answer => { if (request === profileRequest.current) setTrust(answer); }, () => {});
-      }
-    } catch { if (request === profileRequest.current) setProfile({ loading: false, data: null }); }
+    const read = await attempt(publicProfile);
+    if (request !== profileRequest.current) return;
+    if (read.threw) { setProfile({ loading: false, data: null }); return; }
+    const value = read.value;
+    const mine = value?.profilId === candidate.radnikProfilId ? value : null;
+    setProfile({ loading: false, data: mine });
+    // The trust block is read after the profile, for that profile only, and is optional: whatever happens to it, the profile stays as it is.
+    if (mine && publicTrust) {
+      void Promise.resolve().then(() => publicTrust(candidate.radnikProfilId)).then(answer => { if (request === profileRequest.current) setTrust(answer); }, () => {});
+    }
   };
   const confirmation = useConfirmSheet(), retireConfirmation = confirmation.close;
   // A question asked about one exact offer is not an answer about a changed one.
@@ -572,7 +572,7 @@ export function CandidateSelectionPresentation({ need, candidate, back, chooseNe
             ? (candidate.pokrivaMesta > 1 && Number.isSafeInteger(candidate.cena?.iznos)
                 ? `Po osobi po satu (${candidate.pokrivaMesta} pomagača × ${priceWords} = ${novac(candidate.pokrivaMesta * candidate.cena.iznos)}/h ukupno)`
                 : 'Po osobi po satu')
-            : candidate.osnovaCene === 'TOTAL' ? `Ukupno za ${osobuAkuz(candidate.pokrivaMesta)}` : 'Osnovica cene nije potvrđena'} />
+            : candidate.osnovaCene === 'TOTAL' ? `Ukupno za ${osobuAkuz(candidate.pokrivaMesta)}${udeoPoOsobi(candidate.cena?.iznos, candidate.pokrivaMesta) ? ` · ${udeoPoOsobi(candidate.cena?.iznos, candidate.pokrivaMesta)}` : ''}` : 'Osnovica cene nije potvrđena'} />
         : <FactRow art="money" size="detail" label="Ukupna ponuda" value={priceWords} />}
       <Surface kind="panel" variant="tinted" tone="wash" density="comfortable" style={s.offerFacts}>
         <FactRow art="users" size="detail" label={candidate.nacinIzvrsenja==='REMOTE'?'Broj osoba':'Dolazi'} value={osoba(candidate.pokrivaMesta)} />

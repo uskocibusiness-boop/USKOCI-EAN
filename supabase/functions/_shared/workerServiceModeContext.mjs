@@ -1,5 +1,6 @@
 import { normalizedClassificationIdentity, reviewClassificationProposal } from './classificationEngine.mjs';
 import { decodeServiceHandoff } from './serviceHandoff.mjs';
+import { clarificationQuestion } from './conversationIntent.mjs';
 
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const uuid = value => typeof value === 'string' && /^[a-f\d]{8}(-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(value);
@@ -383,7 +384,7 @@ export function workerProviderCapacityInstruction() {
     + 'Understand the conversation in either Serbian script and ask naturally only for missing or ambiguous facts. An explicit statement can cover multiple services if its scope is clear; do not ask again for services already answered. Never infer capacity from the kind of work, price, experience, frequency, company name, tools, or execution mode. '
     + 'Use the owned saved and draft context; preserve unmentioned declarations. For a new or replaced service, obtain its own explicit declaration; an earlier group answer does not cover later additions. If the user corrects an existing declaration, the latest clear statement wins. Do not claim an APR or identity check. '
     + 'Return providerCapacityChangesJson as a STRING JSON array of {service,capacity,evidence}, or "[]" if none. service exactly matches an effective offered skill; capacity is PRIVATE or BUSINESS; evidence is a verbatim quote from the CURRENT USER message establishing the declaration, in its original script. For a short reply use the immediately preceding scoped question to understand it. Older admitted declarations are already in the owned draft context. Multiple clearly covered services may cite the same quote. No fabricated quotes or declarations. '
-    + 'Never put capacity into bio, taxonomy name, or execution mode; never invent a category ID. If a declaration is missing, ask one useful question instead of claiming readiness. This is a draft; only the existing signed review and explicit Save can confirm it. No automatic activation.';
+    + 'Never put capacity into bio, taxonomy name, or execution mode; never invent a category ID. If a declaration is missing, ask one useful question instead of claiming readiness. Ask it naturally and not in every reply: once you have asked and the user goes on with other details without answering, answer what they said and do not append the same question again; ask once more, for all services still without a declaration, when they want to finish or review, when nothing else is missing, or when a newly added service needs it and you have not asked since. If your previous message already asked it and the user now changes something else (an area, a correction, a detail), only confirm that change in this reply, without the question. It stays required before the profile can be saved. This is a draft; only the existing signed review and explicit Save can confirm it. No automatic activation.';
 }
 
 export function inspectWorkerProviderCapacityChanges(raw, context, effectiveSkills, owned = []) {
@@ -473,4 +474,14 @@ export function workerProviderCapacityFailureMessage(invalidServices) {
     : 'Nisam uspeo da potvrdim podatak o privatnom ili poslovnom pružanju usluge.')
     +' Ostale jasne izmene ostaju u nacrtu.';
 
+}
+
+const MODE_QUESTION = /(?:^|[^\p{L}])(?:način\p{L}*|daljin\p{L}*|online|onlajn|internet\p{L}*|uživo|licu mesta|dolaz\p{L}*|kod klijent\p{L}*|kod Vas|radionic\p{L}*|predaj\p{L}*|preda\p{L}*|preuzim\p{L}*|preuze\p{L}*|dostav\p{L}*|pošt\p{L}*|kurir\p{L}*)(?=$|[^\p{L}])/iu;
+
+/** WI-30: a rejected mode/handoff change cannot be confirmed, but Gemini's own question about the way of working stays.
+ * Any preceding (unconfirmed) claim is dropped; an unrelated question keeps the honest status. */
+export function workerModeRejectedReply(message) {
+  const question = typeof message === 'string' ? clarificationQuestion(message) : null;
+  return question && MODE_QUESTION.test(question) ? question
+    : 'Promena načina rada ili predaje nije potvrđena. Ostali jasni podaci ostaju u nacrtu.';
 }

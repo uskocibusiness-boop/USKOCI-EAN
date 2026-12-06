@@ -70,7 +70,8 @@ const LOADING = <QuietReadState art="calendar" title="Učitavamo raspored…" bo
  * stand still while the view under them scrolls. Presentation only: the route owns the reads and every command.
  */
 export function AgendaScreen({ selected, today, schedule, list, availability = null, readWindow, refreshing, retrying = false, initialView = 'month',
-  onSelect, onBack, onRefresh, onRetry, onRetryList, onOpen, onProposeTerm, onAvailability, onPreviousAgreements, photo, phoneZone = zonaTelefona(), now }: {
+  onSelect, onBack, onRefresh, onRetry, onRetryList, onOpen, onProposeTerm, onAvailability, onPreviousAgreements, photo, phoneZone = zonaTelefona(), now,
+  periodsFailed = false }: {
   selected: string; today: string; schedule: AgendaSchedule; list: AgendaList;
   availability?: AgendaAvailability | null;
   /** The window of weeks the schedule was read for (`plannerWindow`); the month of the chosen day when left out. Everything outside it is unknown, not empty. */
@@ -90,6 +91,9 @@ export function AgendaScreen({ selected, today, schedule, list, availability = n
   /** The face of the other person in a Dogovor, read by the route (a data client); the letters of their name stand in without it. */
   photo?: EntryFace;
   phoneZone?: string; now?: Date;
+  /** FA-071: the read of my own marked times failed. The view says so and offers to try again (`onRetryList` reads them too); it never
+   *  presents their absence as "no term". */
+  periodsFailed?: boolean;
 }) {
   const { width } = useWindowDimensions();
   const { stacked } = useLayoutClass();
@@ -126,6 +130,7 @@ export function AgendaScreen({ selected, today, schedule, list, availability = n
   const dogovoriFailed = list.state === 'error', dogovoriSilent = !!agreements && coverage === 'unknown';
   const dogovoriPending = ready && list.state === 'loading';
   const partial = ready && (dogovoriFailed || dogovoriSilent);
+  const periodsMissing = ready && periodsFailed && !partial;
 
   // The Dogovori of each day the view shows and the planner has read.
   const days = useMemo(() => weekDates(selected), [selected]);
@@ -162,7 +167,9 @@ export function AgendaScreen({ selected, today, schedule, list, availability = n
   const dayTops = useRef<Record<string, number>>({});
   const scrollTo = (y: number, animated = false) => scroller.current?.scrollTo({ y: Math.max(0, y), animated });
   useEffect(() => { scroller.current?.scrollTo({ y: 0, animated: false }); }, [view]);
-  const place = (top: { current: number }) => (event: LayoutChangeEvent) => { top.current = event.nativeEvent.layout.y; };
+  // Plain layout handlers (WI-40): a factory called with a ref during render is opaque to the compiler.
+  const placeBody = (event: LayoutChangeEvent) => { bodyTop.current = event.nativeEvent.layout.y; };
+  const placeWeek = (event: LayoutChangeEvent) => { weekTop.current = event.nativeEvent.layout.y; };
   const chooseInWeek = (day: string) => {
     onSelect(day);
     const y = dayTops.current[day];
@@ -177,6 +184,9 @@ export function AgendaScreen({ selected, today, schedule, list, availability = n
   const notice = partial ? <View style={s.partial}>
     <View style={s.partialLines}><T variant="note" tone="muted">{nothing ? 'Nema termina u kojima uskačete.' : 'Učitani su samo termini u kojima uskačete.'}</T></View>
     {dogovoriFailed ? <V2Action label="Pokušajte ponovo" kind="quiet" compact onPress={onRetryList} /> : null}
+  </View> : periodsMissing ? <View style={s.partial}>
+    <View style={s.partialLines}><T variant="note" tone="muted">Vaša označena vremena trenutno nisu učitana.</T></View>
+    <V2Action label="Pokušajte ponovo" kind="quiet" compact onPress={onRetryList} />
   </View> : dogovoriPending && !nothing ? <View accessibilityLiveRegion="polite" style={s.partial}>
     <T variant="note" tone="muted">Još učitavamo Vaše Dogovore. Za sada se vide termini u kojima uskačete.</T>
   </View> : null;
@@ -204,9 +214,9 @@ export function AgendaScreen({ selected, today, schedule, list, availability = n
       </View>
     </View>;
   } else if (view === 'week') {
-    body = <View {...swipe} onLayout={place(bodyTop)} style={s.stack}>
+    body = <View {...swipe} onLayout={placeBody} style={s.stack}>
       <WeekStrip days={stripDays} selected={selected} today={today} onSelect={chooseInWeek} />
-      {stateOf ?? <View onLayout={place(weekTop)} style={s.stack}>
+      {stateOf ?? <View onLayout={placeWeek} style={s.stack}>
         {notice}
         <WeekDays days={days} today={today} now={clock} byDay={byDay ?? {}} partial={partial} row={row} onDayLayout={(day, y) => { dayTops.current[day] = y; }} />
       </View>}
@@ -214,7 +224,7 @@ export function AgendaScreen({ selected, today, schedule, list, availability = n
   } else {
     body = <View style={s.stack}>
       {stateOf ?? notice}
-      {stateOf ? null : <View {...swipe} onLayout={place(bodyTop)}>
+      {stateOf ? null : <View {...swipe} onLayout={placeBody}>
         {dayEntries.length === 0 && !partial ? <T variant="note" tone="muted" style={s.emptyDay}>{EMPTY_DAY}</T> : null}
         <DayView day={selected} entries={dayEntries} spans={spans} now={clock} zoneNote={zoneNote} overlaps={overlapNotes(dayEntries)} photo={photo}
           onOpen={entry => onOpen(entry.id)} row={row} onFocus={y => scrollTo(bodyTop.current + y)} />

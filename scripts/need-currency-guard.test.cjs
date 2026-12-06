@@ -12,7 +12,11 @@ const source = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'functions
 const parsed = ts.createSourceFile('index.ts', source, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
 const ast = parsed.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'guardConversationTurn');
 assert.ok(ast, 'live Need price guard must remain present');
-const { outputText, diagnostics } = ts.transpileModule(ast.getText(parsed), {
+// The guard reads the required facts and the next step from the same file (owner, 06.12.2026).
+const helpers = parsed.statements.filter(node => ts.isFunctionDeclaration(node) && ['needMissingFacts', 'needNextStepMessage', 'mapStepPending'].includes(node.name?.text)
+  || ts.isVariableStatement(node) && node.declarationList.declarations.some(d => d.name.getText(parsed) === 'NEED_MISSING_WORDS'));
+assert.equal(helpers.length, 4);
+const { outputText, diagnostics } = ts.transpileModule([...helpers, ast].map(node => node.getText(parsed)).join('\n'), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS }, reportDiagnostics: true,
 });
 assert.equal(diagnostics.length, 0);
@@ -22,7 +26,11 @@ const sandbox = {
   applicationDeadlineEnabled: () => false,
   sameFactValue: (a, b) => JSON.stringify(a) === JSON.stringify(b),
   decodeServiceHandoff: () => null,
+  clarificationQuestion: require('../supabase/functions/_shared/conversationIntent.mjs').clarificationQuestion,
   NEED_FACT_V2_DEFINITIONS: {},
+  mapCanOpen: () => false,
+  placeSlots: () => [],
+  confirmedSlots: () => [],
   Date,
 };
 vm.runInNewContext(outputText + '\nthis.extractedGuard = guardConversationTurn;', sandbox, { timeout: 1000 });
@@ -47,6 +55,14 @@ test('50 EUR never becomes 50 RSD; task description survives', () => {
   assert.equal(entries(out).some(x => x.key === 'need.price_rsd'), false);
   assert.equal(entries(out).some(x => x.key === 'need.description'), true);
   assert.match(out.assistantMessage, /RSD/);
+});
+test('unsupported EUR keeps Gemini’s RSD question but drops its false saved-price claim', () => {
+  const message = 'Zabeležio sam cenu od 50 evra. Koji iznos u RSD Vam odgovara?';
+  const out = run(turn(message, rsdFacts), 'Cena je 50 evra', [], [], time);
+  assert.equal(out.safety, 'CLARIFY');
+  assert.equal(entries(out).some(x => x.key === 'need.price_rsd'), false);
+  assert.equal(entries(out).some(x => x.key === 'need.description'), true);
+  assert.equal(out.assistantMessage, 'Koji iznos u RSD Vam odgovara?');
 });
 test('50 € cannot leak via REVIEW safety', () => {
   const review = turn('Cena je 50 €', rsdFacts);

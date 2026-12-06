@@ -4,7 +4,7 @@ import { useSesija, sesijaSada } from '../../store/sesija';
 import { nativePushDevice } from '../../data/nativePushDevice';
 import { pushDeviceClientService } from '../../data/pushDeviceClientService';
 import { notificationPreferencesClientService } from '../../data/notificationPreferencesClientService';
-import type { NotificationRole } from '../../contracts/notificationPreferences';
+import type { NotificationPairWrite, NotificationRole } from '../../contracts/notificationPreferences';
 
 /**
  * Dedicated Android DEV push-proof build ONLY. A signed-in test account receives
@@ -57,14 +57,14 @@ export function DevAutoPushEnrollment({ ready = false }: { ready?: boolean }) {
       if (!owns() || !result.ok) return;
       // Never broaden granular event subscriptions (opportunities, messages
       // etc.). Only enable the transport switch for the consenting DEV user.
-      for (let i = 0; i < ROLES.length; i++) {
-        if (!owns()) return;
+      // Both sets in one server transaction (F-373): never one switched on and the other left behind.
+      if (!owns()) return;
+      const writes: NotificationPairWrite = {};
+      ROLES.forEach((role, i) => {
         const saved = preferences[i];
-        if (!saved.settings.push_enabled) {
-          await notificationPreferencesClientService.save(
-            scope.accountId, ROLES[i], { ...saved.settings, push_enabled: true }, saved.revision);
-        }
-      }
+        if (!saved.settings.push_enabled) writes[role] = { settings: { ...saved.settings, push_enabled: true }, expectedRevision: saved.revision };
+      });
+      if (Object.keys(writes).length) await notificationPreferencesClientService.saveBoth(scope.accountId, writes);
       // Let Settings perform the ordinary readback. Never log push tokens.
     }
     function attempt() {

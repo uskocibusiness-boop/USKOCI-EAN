@@ -17,13 +17,13 @@ export type PasswordChangeResult = { ok: true } | { ok: false; code: PasswordCha
 
 /** What a person reads for each refusal. The words are the app's, never the provider's. */
 export const passwordChangeMessages: Readonly<Record<PasswordChangeFailure, string>> = {
-  NO_ACCOUNT: 'Prijavite se da nastaviš.',
-  WEAK_PASSWORD: 'Nova lozinka je preslaba. Izaberi drugu.',
+  NO_ACCOUNT: 'Prijavite se da nastavite.',
+  WEAK_PASSWORD: 'Nova lozinka je preslaba. Izaberite drugu.',
   SAME_PASSWORD: 'Nova lozinka mora da bude drugačija od trenutne.',
   WRONG_CURRENT: 'Trenutna lozinka nije tačna.',
-  RATE_LIMITED: 'Previše pokušaja. Probaj ponovo malo kasnije.',
-  UNAVAILABLE: 'Lozinka nije promenjena. Proveri vezu i pokušaj ponovo.',
-  UNKNOWN_OUTCOME: 'Ne znamo da li je lozinka promenjena. Odjavi se pa se prijavi novom lozinkom; ako ne uspe, starom.',
+  RATE_LIMITED: 'Previše pokušaja. Probajte ponovo malo kasnije.',
+  UNAVAILABLE: 'Lozinka nije promenjena. Proverite vezu i pokušajte ponovo.',
+  UNKNOWN_OUTCOME: 'Ne znamo da li je lozinka promenjena. Odjavite se pa se prijavite novom lozinkom; ako ne uspe, starom.',
 };
 
 /** The shortest a password may be (the sign-up's own rule); the provider decides the rest. */

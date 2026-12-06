@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type RefObject } from 'react';
+import { attempt as attemptRun, settle as settleAfter } from '../../lib/settle';
 import { AppState, BackHandler, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -36,7 +37,6 @@ import { useReducedMotion } from '../../ui/system/motion';
 import { poruka } from '../../ui/system/Poruka';
 import { FlowFooter } from '../../ui/system/FlowFooter';
 import { CHECK_SPOKEN, OUTCOME_ACTION, UNCERTAIN_ABOUT, cannotLoad } from '../../ui/system/outcomeCopy';
-import { tick } from '../../ui/system/haptics';
 import { layout } from '../../ui/system/layout';
 import { Surface } from '../../ui/system/Surface';
 import { brandAction, sys } from '../../ui/system/tokens';
@@ -56,6 +56,7 @@ import { AddPhotos, OwnerAddress, ReviewDetail, ReviewGallery, type PreviewPart,
 import type { PartPencil } from '../../ui/objava/EditPencil';
 import { reviewAsTask } from '../../ui/objava/reviewAsTask';
 import { useReviewPerson } from '../../ui/objava/useReviewPerson';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 type Snapshot = { review: AiTaskReviewEnvelope | null; abandoned?: boolean; command: AiTaskPublicationCommand | null; publishedReadback: boolean; locationConflict: boolean;
   /** The task this review is bound to, when it reads as a private draft that was never published: then the review is its FIRST publication. */
@@ -69,6 +70,14 @@ function displayFact(fact: AiTaskReviewFact): AiNeedV2Fact {
     requiredForDraft: definition.requiredForDraft, evidence: null };
 }
 
+/** While `open`, Android Back runs the committed handler; it answers whether Back was taken. */
+function useHardwareBackWhile(open: boolean, handlerRef: RefObject<() => boolean>) {
+  useFocusEffect(useCallback(() => {
+    if (!open) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => handlerRef.current());
+    return () => subscription.remove();
+  }, [open, handlerRef]));
+}
 export default function ReviewedTaskRoute() {
   const params = useLocalSearchParams<{ conversationId?: string | string[]; intakeReturn?: string | string[] }>();
   const { user, accountRevision } = useSesija();
@@ -81,6 +90,8 @@ function ReviewedTask({ conversationId, intakeReturn }: { conversationId: string
   const { user, accountRevision } = useSesija();
   const accountId = user?.id;
   const focus = useRef<object | null>(null), navigating = useRef(false);
+  // The focus as drawn (WI-40): written together with the ref.
+  const [renderedFocus, setRenderedFocus] = useState<object | null>(null);
   const pending = useRef<{ review: AiTaskReviewEnvelope; id: string } | null>(null);
   const pendingAbandon = useRef<string | null>(null);
   const [locationEditor, setLocationEditor] = useState<NeedLocationReview | null>(null);
@@ -100,6 +111,9 @@ function ReviewedTask({ conversationId, intakeReturn }: { conversationId: string
   // True once a publish or resume started on this screen read back its publication: only that confirms itself with the
   // spring. A published review restored on opening is simply shown (motion only on a real state change).
   const publishedHere = useRef(false);
+  // Drawn as "fresh" from state written together with the ref (WI-40).
+  const [publishedHereShown, setPublishedHereShown] = useState(false);
+  const markPublishedHere = (value: boolean) => { publishedHere.current = value; setPublishedHereShown(value); };
   // The calm "Objavljeno" moment that follows a publication confirmed on this screen (see `PublishedMoment`). It is shown once per
   // publication, and it ends in the task's own overview.
   const [moment, setMoment] = useState(false);
@@ -116,8 +130,8 @@ function ReviewedTask({ conversationId, intakeReturn }: { conversationId: string
   // The bound task that last read as a private draft. Once the review is accepted the next read is of the stored command, no longer of the
   // task, and the screen must go on saying "first publication" (and "Zadatak je objavljen.") until the task is published.
   const firstPublicationOf = useRef<string | null>(null);
-  useFocusEffect(useCallback(() => { const scope = {}; focus.current = scope; navigating.current = false;
-    return () => { if (focus.current === scope) focus.current = null;
+  useFocusEffect(useCallback(() => { const scope = {}; focus.current = scope; setRenderedFocus(scope); navigating.current = false;
+    return () => { if (focus.current === scope) { focus.current = null; setRenderedFocus(null); }
       if (locationOpening.current) locationOpening.current.active = false;
       locationOpening.current = null; setOpening(false);
       question.current = null; closeConfirmation();
@@ -160,7 +174,7 @@ function ReviewedTask({ conversationId, intakeReturn }: { conversationId: string
     }
     // Also check after remount/refocus: an in-memory pending action can be lost,
     // while the server's abandoned state survives. Never prepare a closed intake.
-    lifecycle ??= await readIntakeLifecycle(conversationId);
+    if (lifecycle === null || lifecycle === undefined) lifecycle = await readIntakeLifecycle(conversationId);
     if (!current()) return changed();
     if (lifecycle.status === 'ABANDONED') {
       return lifecycle.boundNeedId === null ? abandoned() : { ok: false, kod: 'AI_INTAKE_STATE_UNCONFIRMED',
@@ -196,16 +210,17 @@ function ReviewedTask({ conversationId, intakeReturn }: { conversationId: string
     // and may delete it; other confirmed bound states are edits. An unconfirmed read is retried before presenting actions.
     let draftNeed: PotrebaProjekcija | null = null;
     if (prepared.podatak.draftId) {
-      try {
-        const need = await izvor.potreba(prepared.podatak.draftId);
-        if (!current()) return changed();
-        if (!need || need.id !== prepared.podatak.draftId) return { ok: false, kod: 'BOUND_TASK_READ_UNCONFIRMED',
-          poruka: 'Nismo uspeli da proverimo trenutno stanje zadatka. Učitajte pregled ponovo.' };
-        draftNeed = need && need.id === prepared.podatak.draftId && need.stanje === 'NACRT' ? need : null;
-      } catch {
+      const draftId = prepared.podatak.draftId;
+      const bound = await attemptRun(() => izvor.potreba(draftId));
+      if (bound.threw) {
         return current() ? { ok: false, kod: 'BOUND_TASK_READ_UNCONFIRMED',
           poruka: 'Nismo uspeli da proverimo trenutno stanje zadatka. Učitajte pregled ponovo.' } : changed();
       }
+      const need = bound.value;
+      if (!current()) return changed();
+      if (!need || need.id !== draftId) return { ok: false, kod: 'BOUND_TASK_READ_UNCONFIRMED',
+        poruka: 'Nismo uspeli da proverimo trenutno stanje zadatka. Učitajte pregled ponovo.' };
+      draftNeed = need.stanje === 'NACRT' ? need : null;
       if (!current()) return changed();
     }
     firstPublicationOf.current = draftNeed ? draftNeed.id : null;
@@ -216,8 +231,8 @@ function ReviewedTask({ conversationId, intakeReturn }: { conversationId: string
   // The newest render's word on whether the editor is reading, writing or waiting for an outcome, and on whether the lifecycle is asking about
   // or deleting the draft. A press kept from an earlier render sees only that render's state; the exits below are not writes of the editor,
   // so its own single-writer rule does not cover them, and nothing may be sent while the draft is being deleted.
-  const busyNow = useRef(false); busyNow.current = editor.busy || editor.loading || editor.uncertain;
-  const lifecycleNow = useRef(false); lifecycleNow.current = lifecycleActive;
+  const busyNow = useRef(false); useSyncRef(busyNow, editor.busy || editor.loading || editor.uncertain);
+  const lifecycleNow = useRef(false); useSyncRef(lifecycleNow, lifecycleActive);
   const snapshot = editor.data, review = snapshot?.review, command = snapshot?.command;
   const expired = useReviewExpiry(review && !command ? review.expiresAt : null);
   const expiredCopy = 'Ovaj pregled više ne važi. Osvežite ga pre potvrde; podaci iz razgovora ostaju sačuvani.';
@@ -240,8 +255,7 @@ function ReviewedTask({ conversationId, intakeReturn }: { conversationId: string
   // Legacy public reviews remain contained; historical commands still recover.
   const publishedEditUnavailable = revising && !replacement && !command;
   const replacementNotice = 'Provera izmena ne povlači postojeću objavu. Kada nova objava uspe, prethodna objava i njene prijave se zatvaraju. Prijave se ne prenose na nove uslove.';
-  const view = useMemo(() => ({}), [snapshot, locationEditor, intakeReturn]), currentView = useRef(view); currentView.current = view;
-  const renderedFocus = focus.current;
+  const view = useMemo(() => ({}), [snapshot, locationEditor, intakeReturn]), currentView = useRef(view); useSyncRef(currentView, view);
   const current = () => renderedFocus !== null && focus.current === renderedFocus && currentView.current === view
     && !!accountId && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision
     && AppState.currentState !== 'background' && AppState.currentState !== 'inactive';
@@ -277,15 +291,14 @@ function ReviewedTask({ conversationId, intakeReturn }: { conversationId: string
     // Marked only once the editor has taken the write (the export screen's rule), so a refused second press never
     // clears the first one's spinner.
     let started = false;
-    try {
-      await editor.save(async () => {
+    await settleAfter(() => editor.save(async () => {
         started = true; if (andPublish) setPublishing(true);
         // A tap while the background check of this same review still runs waits for it ("Proveravamo…"), so the
         // tap settles that one check instead of starting a second one. Any outcome of it is fine: the tap goes on.
         const check = preCheck.current;
         if (andPublish && check?.running && check.key === `${accepted.review.reviewId}:${accepted.review.displayedContentDigest}`) {
           setCheckingBeforePublish(true);
-          try { await check.done; } finally { setCheckingBeforePublish(false); }
+          await settleAfter(() => check.done, () => { setCheckingBeforePublish(false); });
           if (!current()) return changed();
         }
         const request = { review: accepted.review, clientRequestId: accepted.id };
@@ -293,12 +306,11 @@ function ReviewedTask({ conversationId, intakeReturn }: { conversationId: string
         if (!current()) return changed();
         if (!result.ok) return result;
         return publishedRead(await read());
-      });
-    } finally { if (started) setPublishing(false); }
+      }), () => { if (started) setPublishing(false); });
   };
   const publish = () => accept(true);
   function publishedRead(next: Ishod<Snapshot>): Ishod<Snapshot> {
-    if (next.ok && next.podatak.command?.state === 'PUBLISHED' && next.podatak.publishedReadback) publishedHere.current = true;
+    if (next.ok && next.podatak.command?.state === 'PUBLISHED' && next.podatak.publishedReadback) markPublishedHere(true);
     return next;
   }
   const resume = async () => {
@@ -326,10 +338,10 @@ function ReviewedTask({ conversationId, intakeReturn }: { conversationId: string
     if (!mapGeography || mapGeography.mode === 'REMOTE') return;
     const request = { active: true }; locationOpening.current = request;
     setOpening(true); setOpenError(null);
-    let result: Awaited<ReturnType<typeof needLocationClientService.read>>;
-    try { result = await needLocationClientService.read(conversationId); }
-    catch { if (current() && request.active) { setOpenError('Mesto trenutno nije učitano. Pokušajte ponovo.'); showAtTop(); } return; }
-    finally { if (locationOpening.current === request) { locationOpening.current = null; setOpening(false); } }
+    const read = await settleAfter(() => attemptRun(() => needLocationClientService.read(conversationId)),
+      () => { if (locationOpening.current === request) { locationOpening.current = null; setOpening(false); } });
+    if (read.threw) { if (current() && request.active) { setOpenError('Mesto trenutno nije učitano. Pokušajte ponovo.'); showAtTop(); } return; }
+    const result = read.value;
     if (!current() || !request.active) return;
     if (!result.ok) { setOpenError(result.poruka); showAtTop(); return; }
     const proposed = locationProposal.current ?? (review.location
@@ -451,7 +463,7 @@ function ReviewedTask({ conversationId, intakeReturn }: { conversationId: string
       || AppState.currentState === 'background' || AppState.currentState === 'inactive') return false;
     const handoff = rememberPublication({ review, command, publishedReadback: true }, { accountId, accountRevision });
     if (!handoff) return false;
-    publishedHere.current = false;
+    markPublishedHere(false);
     navigate(() => router.replace(publishedTaskRoute(handoff)));
     return navigating.current;
   };
@@ -462,16 +474,12 @@ function ReviewedTask({ conversationId, intakeReturn }: { conversationId: string
     if (publishedHere.current && published && !momentShown.current && !editor.busy && !editor.loading && !editor.uncertain) {
       momentShown.current = true; setMoment(true);
     }
-  }, [published, command, review, editor.busy, editor.loading, editor.uncertain]); // eslint-disable-line react-hooks/exhaustive-deps
-  const openPublishedNow = useRef(openPublished); openPublishedNow.current = openPublished;
+  }, [published, command, review, editor.busy, editor.loading, editor.uncertain]);
+  const openPublishedNow = useRef(openPublished); useSyncRef(openPublishedNow, openPublished);
   const momentOpen = moment && !!published;
   // Back must not return into a finished conversation: during the moment it goes where the moment goes. If the way on cannot start
   // (a fence refused it), Back is not swallowed: the person is never held on this screen.
-  useFocusEffect(useCallback(() => {
-    if (!momentOpen) return;
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => openPublishedNow.current());
-    return () => subscription.remove();
-  }, [momentOpen]));
+  useHardwareBackWhile(momentOpen, openPublishedNow);
   // The signed replacement retains edit language even after reopening its private candidate.
   const acceptLabel = revising ? 'Potvrdite izmene' : 'Objavi zadatak';
   // What the server would refuse about the facts themselves: no amount for "Moja cena", a fixed time without
@@ -516,13 +524,16 @@ function ReviewedTask({ conversationId, intakeReturn }: { conversationId: string
   const preEligible = !!review && !command && review.accountId === accountId && review.canAccept && !expired && !publishedEditUnavailable
     && !classificationPending && locationReadiness.ready && !factProblem && !unavailableIdentityFact && !draftWriteProblem && !locationEditor;
   const preKey = review ? `${review.reviewId}:${review.displayedContentDigest}` : null;
+  // The check is keyed by the displayed content: the review object itself is sampled when the key changes (WI-40).
+  const displayedReview = useEffectEvent(() => review);
   useEffect(() => {
+    const review = displayedReview();
     if (!preEligible || !review || !preKey || preCheck.current?.key === preKey) return;
     let finish: () => void = () => {};
     const entry = { key: preKey, done: new Promise<void>(resolve => { finish = resolve; }), running: true };
     preCheck.current = entry;
     void aiTaskReviewClientService.preEvaluate(review).catch(() => undefined).finally(() => { entry.running = false; finish(); });
-  }, [preEligible, preKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [preEligible, preKey]);
   // "Loading = the write this action started": only the publish spins the publish button; while a draft or a fact saves
   // it simply waits grey.
   const publishWorking = editor.busy && publishing;
@@ -533,15 +544,12 @@ function ReviewedTask({ conversationId, intakeReturn }: { conversationId: string
   // says what it does by its name and has no sentence over it ("Objavljuješ ovu verziju zadatka." said what "Objavi zadatak" is; the owner, 8 Oct 2026).
   const caption = expired && !editor.busy && !editor.uncertain ? expiredCopy : todos.length || unavailableIdentityFact ? 'Prvo uradite ono što piše pod „Još treba“.' :
     classificationPending ? classificationReason : null;
-  // A command that fails ticks once with the failure pattern (haptics rule R5), whether it ends in a refusal or in an outcome not known.
-  const failedWith = useRef<string | null>(null);
-  useEffect(() => { if (editor.error && editor.error !== failedWith.current) tick('error'); failedWith.current = editor.error; }, [editor.error]);
   const reduced = useReducedMotion();
   const scroll = useRef<ScrollView>(null);
   // The place is its own step: the arrow and Android Back both return to the review, and nothing is saved by leaving.
   // Leaving saves nothing, so only a write in flight holds it: after an unconfirmed outcome the way out stays open.
   const closePlace = () => { if (editor.busy) return; resolver.cancel(); setLocationEditor(null); };
-  const closePlaceNow = useRef(closePlace); closePlaceNow.current = closePlace;
+  const closePlaceNow = useRef(closePlace); useSyncRef(closePlaceNow, closePlace);
   const placeOpen = !!locationEditor;
   useFocusEffect(useCallback(() => {
     if (!placeOpen) return;
@@ -701,7 +709,7 @@ function ReviewedTask({ conversationId, intakeReturn }: { conversationId: string
           : <StateView kind="error" art="document" title={cannotLoad('pregled').title} body={editor.error ?? cannotLoad('pregled').copy}
             primary={{ label: OUTCOME_ACTION.retry, onPress: refresh, disabled: editor.busy || editor.loading }} />
         : <>
-          {resultCopy ? <ReviewStatus published={!!published} fresh={!!published && publishedHere.current} text={resultCopy}
+          {resultCopy ? <ReviewStatus published={!!published} fresh={!!published && publishedHereShown} text={resultCopy}
             action={command?.state === 'ACCEPTED' ? <V2Action label={OUTCOME_ACTION.refresh} accessibilityLabel="Osvežite pregled" kind="quiet" style={frame.noteAction}
               disabled={editor.busy || editor.loading} loading={editor.loading} onPress={refresh} /> : undefined} /> : null}
           {replacement && command && command.state !== 'PUBLISHED' ? <Surface kind="note"><T variant="note" tone="muted" testID="task-edit-publication-consequence">{replacementNotice}</T></Surface> : null}

@@ -1,4 +1,5 @@
 import type { InboxItem, InboxPage, InboxRole } from '../../contracts/inbox';
+import { MUTUAL_CANCEL_NOTICE_TITLES } from '../../data/mutualCancelClientService';
 
 /**
  * Words and small pure rules of the inbox that belong to no screen (T4a, 2026-10-07).
@@ -8,7 +9,9 @@ import type { InboxItem, InboxPage, InboxRole } from '../../contracts/inbox';
  * will land, in the words the owner uses ("zadatak", "Moje prijave", "Dogovor"). It follows what the resolver and the
  * route do today, event by event, and an event this table does not know says nothing: a destination is never invented.
  */
-export function inboxDestination(item: Pick<InboxItem, 'eventType' | 'role'>): string | null {
+export function inboxDestination(item: Pick<InboxItem, 'eventType' | 'role'> & { title?: string }): string | null {
+  // O-35: the notices about ending a Dogovor by agreement open its changes, where the proposal is answered.
+  if (item.eventType === 'EXECUTION_STATE_CHANGED' && item.title !== undefined && MUTUAL_CANCEL_NOTICE_TITLES.has(item.title)) return 'Otvara predlog za sporazumni prekid';
   switch (item.eventType) {
     // The conversation itself, on the message that arrived.
     case 'MESSAGE_RECEIVED': return 'Otvara poruku u Dogovoru';
@@ -35,11 +38,12 @@ export function inboxDestination(item: Pick<InboxItem, 'eventType' | 'role'>): s
 }
 
 /** Visible cue for the same known destination, never a second routing authority. */
-export function inboxActionLabel(item: Pick<InboxItem, 'eventType' | 'role'>): string | null {
+export function inboxActionLabel(item: Pick<InboxItem, 'eventType' | 'role'> & { title?: string }): string | null {
   const destination = inboxDestination(item);
   return destination ? ({
     'Otvara poruku u Dogovoru': 'Otvorite poruku',
     'Otvara predlog izmene Dogovora': 'Pregledajte izmenu',
+    'Otvara predlog za sporazumni prekid': 'Pogledajte predlog',
     'Otvara Dogovor': 'Otvorite Dogovor',
     'Otvara zadatak': 'Pogledajte zadatak',
     'Otvara prijave za Vaš zadatak': 'Pregledajte prijave',

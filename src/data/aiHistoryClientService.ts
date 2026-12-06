@@ -92,11 +92,11 @@ export function listAiHistory(purpose: AiHistoryPurpose, before: AiHistoryCursor
   limit = AI_HISTORY_PAGE_SIZE): Promise<Ishod<AiHistoryPage>> {
   const session = sesijaSada(), accountId = session.user?.id;
   if (!uuid(accountId) || !Number.isSafeInteger(session.accountRevision) || session.accountRevision < 0)
-    return Promise.resolve(failure('AUTH_REQUIRED', 'Prijavite se da vidiš razgovore.'));
+    return Promise.resolve(failure('AUTH_REQUIRED', 'Prijavite se da vidite razgovore.'));
   if (purpose !== 'NEED_INTAKE' && purpose !== 'PROFILE')
-    return Promise.resolve(failure('AI_HISTORY_PURPOSE_INVALID', 'Ponovo otvori istoriju razgovora.'));
+    return Promise.resolve(failure('AI_HISTORY_PURPOSE_INVALID', 'Ponovo otvorite istoriju razgovora.'));
   if (!Number.isInteger(limit) || limit < 1 || limit > AI_HISTORY_PAGE_SIZE || (before !== null && !decodeAiHistoryCursor(before)))
-    return Promise.resolve(failure('AI_HISTORY_PAGE_INVALID', 'Ponovo otvori istoriju razgovora.'));
+    return Promise.resolve(failure('AI_HISTORY_PAGE_INVALID', 'Ponovo otvorite istoriju razgovora.'));
   const account = { accountId, accountRevision: session.accountRevision };
   return readReceipt({ account, rpc: 'rpc_list_owned_ai_history_v1',
     args: { p_purpose: purpose, p_before_created_at: before?.createdAt ?? null,

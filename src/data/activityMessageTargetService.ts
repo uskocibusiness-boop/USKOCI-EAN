@@ -15,10 +15,10 @@ const uuid = (value: unknown): value is string => receiptUuid(value) && value.le
 const exact = (value: Record<string, unknown>, keys: readonly string[]) =>
   Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
 const errors = {
-  AUTH_REQUIRED: 'Prijavite se da nastaviš.',
-  AUTH_CONTEXT_CHANGED: 'Nalog je promenjen. Ponovo otvori Dogovor.',
+  AUTH_REQUIRED: 'Prijavite se da nastavite.',
+  AUTH_CONTEXT_CHANGED: 'Nalog je promenjen. Ponovo otvorite Dogovor.',
 };
-const changed = () => failure('AUTH_ACCOUNT_CHANGED', 'Nalog je promenjen. Ponovo otvori Dogovor.');
+const changed = () => failure('AUTH_ACCOUNT_CHANGED', 'Nalog je promenjen. Ponovo otvorite Dogovor.');
 const cancelled = () => failure('ACTIVITY_MESSAGE_TARGET_CANCELLED', 'Čitanje poruke je prekinuto.');
 
 /** An event is only a hint until this exact, body-free server envelope has been admitted. */

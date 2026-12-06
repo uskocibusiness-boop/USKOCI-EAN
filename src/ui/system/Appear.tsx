@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import Animated, { Easing, FadeInDown } from 'react-native-reanimated';
 import { sys } from './tokens';
@@ -48,8 +48,8 @@ export function useAppear(): AppearList {
   const settled = useRef(false);
   const view = useRef<string | undefined>(undefined);
   // One object for the life of the list, so a memoised renderItem can depend on it directly (2026-09-23).
-  const api = useRef<AppearList | null>(null);
-  if (!api.current) api.current = {
+  // Made once (lazy state, WI-40: no ref read in render); its methods read the refs above only when called.
+  const [api] = useState<AppearList>(() => ({
     settle(keys, viewKey, options) {
       // The first rows after a skeleton are news; until the list has settled once, nothing else may baseline them.
       const arriving = !settled.current && options?.afterLoading === true && keys.length > 0;
@@ -74,8 +74,8 @@ export function useAppear(): AppearList {
       seen.current.add(key);
       return true;
     },
-  };
-  return api.current;
+  }));
+  return api;
 }
 
 /**
@@ -119,9 +119,8 @@ export function Appear({ index = 0, animate = true, from = 'below', children, st
   from?: AppearFrom; children: ReactNode; style?: object;
 }) {
   const reduced = useReducedMotion();
-  const mode = useRef<{ entering: ReturnType<typeof arrival> | undefined } | null>(null);
-  if (!mode.current) mode.current = { entering: reduced || !animate ? undefined : arrival(index, from) };
-  const { entering } = mode.current;
+  // Decided once, when the row mounts (lazy state, WI-40: no ref read in render).
+  const [entering] = useState(() => reduced || !animate ? undefined : arrival(index, from));
   if (!entering) return <View style={style}>{children}</View>;
   return <Animated.View style={style} entering={entering}>{children}</Animated.View>;
 }

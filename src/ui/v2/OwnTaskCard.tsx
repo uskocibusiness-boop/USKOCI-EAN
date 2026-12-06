@@ -5,7 +5,6 @@ import Animated from 'react-native-reanimated';
 import type { PotrebaProjekcija } from '../../contracts/projections';
 import { needScheduleText, readableTitle } from '../../data/needDetailPresentation';
 import { ownTaskStanding } from '../../data/ownTaskStanding';
-import { displaysUrgent } from '../../lib/needUrgency';
 import { FactRow } from '../system/FactRow';
 import { osoba } from '../system/plural';
 import { STATUS_CHIPS, StatusChip } from '../system/StatusChip';
@@ -14,7 +13,6 @@ import { sys } from '../system/tokens';
 import { usePressLift } from '../system/usePressLift';
 import { Press } from '../Press';
 import { T } from '../Text';
-import { NeedUrgencyBadge, useUrgencyClock } from './NeedUrgencyBadge';
 import { TaskDecisionValue } from './detail/TaskDecision';
 import { RecordFoot, recordBody, recordFlush } from './offer/RecordParts';
 import { taskPlace, taskSpoken, taskValue } from './TaskFace';
@@ -26,8 +24,7 @@ import { taskPlace, taskSpoken, taskValue } from './TaskFace';
  *
  *   1. the state, as the app's one `StatusChip` in the owner's eight words (Nacrt, Objavljen, Bira se · N, Dogovoren, U toku, Završen,
  *      Otkazan, Istekao); every row that has an honest word wears one (`ownTaskStanding` says which, and says nothing it cannot
- *      support). HITNO keeps its badge beside the chip (a word with a symbol, never a colour alone); it counts only until the
- *      server's expiry, on one clock;
+ *      support);
  *   2. the title (18/24, two lines at most; the whole of it is what a screen reader hears);
  *   3. the facts as rows of one kind, each with its picture: what it pays (the sum with what it buys, or the price tag and "Tražim ponude"; a
  *      word is never drawn as an amount), where, when and chosen/required people. Drafts show the requirement when more than one person is needed;
@@ -46,8 +43,8 @@ function OwnTaskCardBase({ item, onOpen, onApplications, disabled = false, secti
   disabled?: boolean;
   /**
    * The list's own group already says what state the task is in ("Čeka tvoj izbor", "Objavljeno", "Dogovoreno", or the list of drafts), so
-   * the card does not wear the state chip a second time (a division said twice, "Papir na stolu", the owner's pick of 2026-10-08). HITNO
-   * keeps its badge, and the card is still heard with its state, so it stands alone for a screen reader that lands on it.
+   * the card does not wear the state chip a second time (a division said twice, "Papir na stolu", the owner's pick of 2026-10-08), and
+   * the card is still heard with its state, so it stands alone for a screen reader that lands on it.
    */
   sectionSays?: boolean;
 }) {
@@ -56,8 +53,6 @@ function OwnTaskCardBase({ item, onOpen, onApplications, disabled = false, secti
   const chip = standing.chip;
   // What is drawn: the chip, unless the group the card stands in says it already.
   const drawnChip = sectionSays ? null : chip;
-  const urgencyNow = useUrgencyClock([item.urgency]);
-  const urgent = displaysUrgent(item.urgency, urgencyNow);
   const value = taskValue(item);
   const place = taskPlace(item);
   const schedule = item.schedule ? needScheduleText(place.remote && item.schedule.kind === 'REMOTE_ANYTIME'
@@ -72,25 +67,25 @@ function OwnTaskCardBase({ item, onOpen, onApplications, disabled = false, secti
   const people = item.stanje === 'NACRT'
     ? ukupno > 1 ? `Treba ${osoba(ukupno)}` : null
     : knownCapacity ? `${popunjeno}/${ukupno} izabrano` : 'Popunjenost nije dostupna';
-  // "Još nema prijava" already says nobody is chosen; "0/1 izabrano" beside it said it twice (owner, 26.11.2026).
-  const shownPeople = knownCapacity && popunjeno === 0 && sentence && item.stanje !== 'NACRT' ? null : people;
+  // "Još nema prijava" already says nobody is chosen; "0/1 izabrano" beside it said it twice (owner, 26.11.2026). With more than one
+  // place the count still tells how many people the task needs, so "0/6 izabrano" stays (owner, 05.12.2026, FA-005).
+  const shownPeople = knownCapacity && popunjeno === 0 && ukupno === 1 && sentence && item.stanje !== 'NACRT' ? null : people;
   const spokenPeople = item.stanje === 'NACRT' ? people
     : knownCapacity ? `Izabrani izvršioci: ${popunjeno} od ${ukupno}` : people;
-  const spoken = taskSpoken({ status: chipWords, urgent, value, budget: true, place: place.text, schedule, requirement: null,
+  const spoken = taskSpoken({ status: chipWords, value, budget: true, place: place.text, schedule, requirement: null,
     places: spokenPeople, next: sentence });
   const lift = usePressLift();
 
   return <Animated.View style={lift.style}>
     <Surface kind="record" style={recordFlush}>
       <Press accessibilityRole="button" accessibilityLabel={`Otvorite zadatak ${title}`} accessibilityValue={{ text: spoken }}
-        accessibilityState={{ disabled }} disabled={disabled} onPress={onOpen} onPressIn={lift.give} onPressOut={lift.settle} haptic="select" scaleTo={1}
+        accessibilityState={{ disabled }} disabled={disabled} onPress={onOpen} onPressIn={lift.give} onPressOut={lift.settle} scaleTo={1}
         style={recordBody}>
         <View pointerEvents="none">
-          {drawnChip || urgent ? <View style={s.top}>
-            {/* The card is heard once, as one sentence (`taskSpoken`); its chip and badge are not stops of their own. */}
-            {drawnChip ? <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-              <StatusChip status={drawnChip.status} detail={drawnChip.detail} /></View> : <View style={s.grow} />}
-            <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden><NeedUrgencyBadge urgency={item.urgency} now={urgencyNow} /></View>
+          {drawnChip ? <View style={s.top}>
+            {/* The card is heard once, as one sentence (`taskSpoken`); its chip is not a stop of its own. */}
+            <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+              <StatusChip status={drawnChip.status} detail={drawnChip.detail} /></View>
           </View> : null}
           <T variant="heading" numberOfLines={2}>{title}</T>
           <View style={s.facts}>

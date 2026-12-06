@@ -130,7 +130,7 @@ test('ProductSheet resets only a changed bounded page viewport and keeps the dia
   h.stubs['src/hooks/useSystemReducedMotion.ts'] = { useSystemReducedMotion: () => true };
   h.stubs['src/ui/system/tokens.ts'].sheetLift = { detached: {} };
   h.stubs['react-native-reanimated'] = { ...h.stubs['react-native-reanimated'], __esModule: true,
-    cancelAnimation: () => {}, useSharedValue: value => ({ value }) };
+    cancelAnimation: () => {}, useSharedValue: value => { const shared = { value, get: () => shared.value, set: next => { shared.value = typeof next === 'function' ? next(shared.value) : next; } }; return shared; } };
   const C = h.load('src/ui/product/ProductSheet.tsx').ProductSheet, props = { onClose: () => {}, children: () => null };
   const r = await mount(C, props); assert.equal(scrolls.length, 0);
   await RTR.act(async () => r.update(React.createElement(C, { ...props, contentKey: 'first' })));
@@ -140,27 +140,43 @@ test('ProductSheet resets only a changed bounded page viewport and keeps the dia
   await RTR.act(async () => r.update(React.createElement(C, { ...props, contentKey: 'second' })));
   assert.equal(scrolls.length, 2); assert.equal(mounts, 1); await unmount(r);
 });
-test('Home S01 shows one next appointment and no "Čeka Vas" section (owner decision 2026-11-20)', async () => {
+test('Home shows each activity once: no redundant next appointment or duplicated list shortcuts', async () => {
   const h = createHarness(dataSeams);
   const C = h.load('src/ui/home/HomePresentation.tsx').HomePresentation, noop = () => {};
   const r = await mount(C, { home: compose(), active: true, loading: false, refreshing: false, error: false,
     onPublish: noop, onEarn: noop, onProfile: noop, onOpen: noop, onRatings: noop, onMyTasks: noop, onMyApplications: noop, onRefresh: noop });
-  assert.equal(nodes(r, n => n.type === 'Section' && n.props.title === 'Sledeće').length, 1);
+  assert.equal(nodes(r, n => n.type === 'Section' && n.props.title === 'Sledeće').length, 0);
   assert.equal(nodes(r, n => n.type === 'Section' && n.props.title === 'Čeka Vas').length, 0);
+  assert.equal(nodes(r, n => n.type === 'MineRow').length, 0);
   const labels = nodes(r, n => typeof n.props?.title === 'string' || typeof n.props?.label === 'string' || typeof n.props?.accessibilityLabel === 'string')
     .map(n => [n.props.title, n.props.label, n.props.accessibilityLabel].filter(v => typeof v === 'string').join(' ')).join(' | ');
   assert.doesNotMatch(labels, /Čeka Vas|Prikažite pregled obaveza|Saradnja 9000|Ocenite/);
   for (const name of ['TaskCard', 'OwnTaskCard', 'ApplicationCard', 'AgreementRow']) assert.equal(nodes(r, n => n.type === name).length, 0);
   await unmount(r);
 });
+test('Home puts active agreements before matching opportunities and offers a truthful all-tasks link', async () => {
+  const h = createHarness(dataSeams);
+  const C = h.load('src/ui/home/HomePresentation.tsx').HomePresentation, noop = () => {};
+  const r = await mount(C, { home: { ...compose(), opportunityItems: [{ id: ID(1) }], agreementItems: [{ id: ID(2) }] },
+    active: true, loading: false, refreshing: false, error: false, onPublish: noop, onEarn: noop,
+    onProfile: noop, onOpen: noop, onRatings: noop, onMyTasks: noop, onMyApplications: noop, onRefresh: noop });
+  const sections = nodes(r, n => n.type === 'Section').map(n => n.props.title);
+  assert.ok(sections.indexOf('Aktuelni dogovori') < sections.indexOf('Za mene'));
+  assert.equal(nodes(r, n => n.type === 'Section' && n.props.title === 'Za mene')[0].props.action.label, 'Svi zadaci');
+  await unmount(r);
+});
 
-async function routeHarness({ initialFailure = false } = {}) {
+async function routeHarness({ initialFailure = false, pendingSummary = null, allFailure = false } = {}) {
   const calls = [], states = new Set(), navigation = [], session = { user: { id: A }, accountRevision: 1 };
   let failSummary = initialFailure;
   const source = {
-    mojePotrebe: async () => [], mojePrijaveStrana: async (request, options) => { calls.push(['applications', request, options]);
+    mojePotrebe: async () => { if (allFailure) throw Error('NETWORK_ERROR'); return []; },
+    mojePotrebeZaPocetnu: async () => { if (allFailure) throw Error('NETWORK_ERROR'); return []; },
+    mojePrijaveStrana: async (request, options) => { calls.push(['applications', request, options]);
+      if (allFailure) throw Error('NETWORK_ERROR');
       return { counts: { total: 0, active: 0, attention: 0, finished: 0 }, items: [] }; },
-    dogovoriZaPocetnu: async options => { calls.push(['summary', options]); if (failSummary) throw Error('MISSING_RPC'); return summary({ accountId: session.user.id }); },
+    dogovoriZaPocetnu: async options => { calls.push(['summary', options]); if (pendingSummary) await pendingSummary.promise;
+      if (failSummary || allFailure) throw Error('MISSING_RPC'); return summary({ accountId: session.user.id }); },
     podsetniciDogovoraZaPocetnu: async () => assert.fail('Home must not page "Čeka Vas" prompts'),
     mojiDogovori: async () => assert.fail('Home must not read ALL Agreement history'),
     prilikeZaPocetnu: async () => [],
@@ -181,6 +197,36 @@ async function routeHarness({ initialFailure = false } = {}) {
   const props = () => nodes(r, n => n.type === 'HomePresentation')[0].props;
   return { r, C, h, calls, props, states, source, session, navigation, fail: () => { failSummary = true; }, stop: () => unmount(r) };
 }
+test('Home shows a finished section while the Dogovori summary is still waiting', async () => {
+  const pendingSummary = deferred(), h = await routeHarness({ pendingSummary });
+  // Owner, 05.12.2026 ("kartice skaču"): the first paint waits for every read, but never longer than FIRST_PAINT_WAIT_MS.
+  assert.equal(h.props().home, null, 'within the wait the sections do not land one by one');
+  assert.equal(h.props().loading, true);
+  await RTR.act(async () => { await new Promise(resolve => setTimeout(resolve, 1250)); });
+  assert.equal(h.props().home?.mine.tasks.kind, 'known', 'own tasks must not wait for the slower Dogovori read');
+  assert.equal(h.props().home?.mine.applications.kind, 'known');
+  assert.equal(h.props().home?.firstRun, false, 'unknown Dogovori must not look like a new account');
+  assert.equal(h.props().loading, true, 'the slower summary is still pending');
+  await RTR.act(async () => pendingSummary.resolve());
+  assert.equal(h.props().home.agreements.kind, 'known');
+  await h.stop();
+});
+test('Home with all core reads failed and an empty optional carousel reports a failed read', async () => {
+  const h = await routeHarness({ allFailure: true });
+  assert.equal(h.props().home, null);
+  assert.equal(h.props().error, true);
+  await h.stop();
+});
+test('Home presentation does not call an unfinished section a failure', async () => {
+  const h = createHarness(dataSeams), C = h.load('src/ui/home/HomePresentation.tsx').HomePresentation;
+  const noop = () => {}, home = composeHome({ needs: known([]), applications: known([]), agreements: { kind: 'unavailable' } });
+  const r = await mount(C, { home, active: true, loading: true, refreshing: false, error: false,
+    onPublish: noop, onEarn: noop, onProfile: noop, onOpen: noop, onRatings: noop,
+    onMyTasks: noop, onMyApplications: noop, onRefresh: noop });
+  assert.equal(nodes(r, n => n.props?.testID === 'home-recovery').length, 0);
+  assert.equal(nodes(r, n => n.type === 'Unavailable').length, 0);
+  await unmount(r);
+});
 test('Mounted Home retains its verified summary on partial refresh failure without ALL fallback', async () => {
   const h = await routeHarness();
   assert.deepEqual(h.calls.map(c => c[0]).filter(name => name === 'applications' || name === 'summary'), ['applications', 'summary']);
@@ -218,9 +264,10 @@ test('Own task page service contract forwards Home cancellation through the rece
   const fs = require('node:fs');
   const service = fs.readFileSync('src/data/needClientService.ts', 'utf8');
   const ports = fs.readFileSync('src/data/ports.ts', 'utf8');
-  assert.match(ports, /mojePotrebeStrana\(request: OwnTasksPageRequest, options\?: \{ includeUrgency\?: boolean; signal\?: AbortSignal \}\)/);
+  assert.match(ports, /mojePotrebeStrana\(request: OwnTasksPageRequest, options\?: \{ signal\?: AbortSignal \}\)/);
+  assert.doesNotMatch(ports + service, /includeUrgency|readNeedUrgencies/);
   assert.match(service, /const signal = options\?\.signal;[\s\S]*?if \(signal\?\.aborted\) throw new Error\('OWN_TASKS_PAGE_RETIRED'\);[\s\S]*?readOwnedResult\(\{[\s\S]*?signal,[\s\S]*?request: readSignal =>[\s\S]*?rpc\.abortSignal\(readSignal\)/);
-  assert.match(service, /if \(signal\?\.aborted\) throw new Error\('OWN_TASKS_PAGE_RETIRED'\);[\s\S]*?readNeedUrgencies\(documents, signal\)[\s\S]*?if \(signal\?\.aborted\) throw new Error\('OWN_TASKS_PAGE_RETIRED'\)/);
+  assert.match(service, /if \(signal\?\.aborted\) throw new Error\('OWN_TASKS_PAGE_RETIRED'\);\n    if \(!result\.ok\) throw new Error\(result\.kod\);/);
 });
 
 

@@ -55,7 +55,7 @@ export function discoveryV1ViewPlan(view: MarketplaceView): DiscoveryV1ViewPlan 
   return {filter,pageScope,mapBounds,mapSeed:scoped.where!=='remote'&&mapBounds===null,placesFacetArea};
 }
 function rawItem(item:DiscoveryV1Item):Record<string,unknown>{
-  return { id:item.id,title:item.title,status:item.status,urgent:item.urgent,category:item.category,schedule_kind:item.scheduleKind,
+  return { id:item.id,title:item.title,status:item.status,category:item.category,schedule_kind:item.scheduleKind,
     starts_at:item.startsAt,ends_at:item.endsAt,execution_location_mode:item.executionLocationMode,
     approximate_area:item.approximateArea ?? '',approximate_city:item.approximateCity ?? '',approximate_lat:item.pin?.lat ?? null,
     approximate_lng:item.pin?.lng ?? null,required_slots:item.requiredSlots,covered_slots:item.coveredSlots,
@@ -73,7 +73,7 @@ function rawItem(item:DiscoveryV1Item):Record<string,unknown>{
  * The same object also lets the list keep its memoised rows. Nothing may mutate what this returns.
  */
 const opportunities=new WeakMap<DiscoveryV1Item,PrilikaProjekcija & {revision:number}>();
-/** Core task facts only. Optional profile/rating/avatar/urgency reads are bounded overlays and never membership authority. */
+/** Core task facts only. Optional profile/rating/avatar reads are bounded overlays and never membership authority. */
 export function discoveryV1Opportunity(item:DiscoveryV1Item):PrilikaProjekcija & {revision:number}{
   const known=opportunities.get(item);
   if(known) return known;

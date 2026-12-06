@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import type { DogovorProjekcija } from '../../contracts/projections';
 import { agreementClientService } from '../../data/agreementClientService';
 import type { Ishod } from '../../data/ports';
 import { reviewCommentsClientService } from '../../data/reviewCommentsClientService';
 import type { ReviewContext } from '../../data/reviewsClientService';
 import { useFocusedResource } from '../../hooks/useFocusedResource';
+import { useSyncRef } from '../../hooks/useSyncRef';
 import { GIVEN_STEP, afterNextGiven, afterRetryGiven, failedGiven, finishedAgreements, hasOlderGiven, newestFirst, nextGiven, readGivenStep, startGiven,
   type GivenRating, type GivenState } from './givenRatings';
 
@@ -45,9 +46,12 @@ export function useGivenRatings(readAgreements: () => Promise<DogovorProjekcija[
   const [held, setHeld] = useState<{ key: string; state: GivenState } | null>(null);
   const [working, setWorking] = useState<'first' | 'more' | 'retry' | null>(null);
   const run = useRef(0), busy = useRef(false), latest = useRef(held);
-  latest.current = held;
+  useSyncRef(latest, held);
+  // The finished set is sampled when its identity (`key`) changes, not for every new array that carries the same set.
+  const sampledFinished = useEffectEvent(() => finished);
 
   useEffect(() => {
+    const finished = sampledFinished();
     if (finished === null || key === null) return;
     const mine = ++run.current;
     busy.current = false;
@@ -70,7 +74,6 @@ export function useGivenRatings(readAgreements: () => Promise<DogovorProjekcija[
     });
     return () => { run.current++; };
     // A different finished set or an explicit screen-return revision restarts the owner receipt read.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, readContext, refreshRevision]);
 
   const step = useCallback((kind: 'more' | 'retry') => {

@@ -28,6 +28,7 @@ import { calendarInstant } from '../../../src/lib/calendarTime.ts';
 import { validLocationContext, locationProviderSchema, locationInstruction, parseLocationOutput, validLocationEnvelope, type LocationContext, type LocationAction } from '../_shared/locationReply.ts';
 
 import { interviewVoiceInstruction } from '../_shared/interviewVoiceInstruction.mjs';
+import { staleExactAddressRealignment } from '../_shared/placeCorrection.mjs';
 import { needConversationInstruction } from '../_shared/needConversationInstruction.mjs';
 import { AI_TEST_LIMITS, reserveAiTestBudget } from '../_shared/aiTestBudget.ts';
 import { GeminiCreditsUnavailableError, GeminiSafetyBlockedError, experimentalGeminiResponseSchema, geminiProviderWireBody, geminiRequestBody, decodeGeminiUsage, streamGeminiTask, type GeminiUsage } from '../_shared/geminiTaskStream.ts';
@@ -36,9 +37,10 @@ import { completeFirstPlan } from '../_shared/completeFirstPlan.ts';
 import { preparedAiInputEnabled, readPreparedInput, readPreparedInputByIdentity, preparedRecoveryStatus, prepareAiInput, dispatchPreparedInput, type PreparedInput } from '../_shared/preparedAiInput.ts';
 import { serviceExecutionInstruction } from '../_shared/serviceExecutionInstruction.mjs';
 import { decodeServiceHandoff } from '../_shared/serviceHandoff.mjs';
+import { confirmedSlots, mapCanOpen, placeSlots, placeStateForAi } from '../../../src/contracts/placeReadiness.ts';
 import { createResearchDeadline } from '../_shared/researchDeadline.ts';
 import { INTERVIEW_INTENT_HEADER, INTERVIEW_INTENT_CAPABILITY, withConversationIntentSchema,
-  takeConversationIntent, intentAllowsDomain, guardInterviewIntentOutput, conversationIntentHint } from '../_shared/conversationIntent.mjs';
+  takeConversationIntent, intentAllowsDomain, guardInterviewIntentOutput, conversationIntentHint, clarificationQuestion } from '../_shared/conversationIntent.mjs';
 import { needConversationIntentInstruction } from '../_shared/needConversationIntentInstruction.mjs';
 import { scrubPublicTaskProposals } from '../_shared/publicTextPrivacy.mjs';
 
@@ -103,10 +105,15 @@ type ParsedTurn = {
   locationAction?: LocationAction;
   // A rejected provider topology is never a new fact or permission to bind the old mode.
   geographyRejected?: boolean;
-  dialogue?: { next: string; questionKey: string; taskRelation: string; priceUnit: string; schedulePattern: string };
+  dialogue?: { next: string; questionKey: string; taskRelation: string; priceUnit: string; schedulePattern: string; scheduleLimits?: string };
   // Validated current-turn provider proposal. Never part of a fact/SQL receipt.
   intentDecision?: ReturnType<typeof takeConversationIntent>;
   intentAllowsChanges?: boolean;
+  // Set only by settleSchedule (server): this turn decides a new schedule, so bounds it does not set again are superseded.
+  scheduleBoundsCleared?: boolean;
+  // Set only by guardConversationTurn: nothing required is missing and the server state of the map/review (AI-7) was known, so
+  // the reply's claims about the next step were already checked against it.
+  stepChecked?: boolean;
 };
 
 const DIALOGUE_VALUES = {
@@ -119,6 +126,9 @@ const DIALOGUE_VALUES = {
   priceUnit: ['WHOLE_JOB', 'PER_DAY', 'PER_HOUR', 'PER_TEAM_HOUR', 'UNSPECIFIED'],
   schedulePattern: ['SINGLE', 'FLEXIBLE_RANGE', 'REPEATED', 'UNSPECIFIED'],
 };
+// AI-7 (owner, 06.12.2026): the model's reading of whether THIS message intentionally withdraws known time limits. A separate
+// field (not in DIALOGUE_VALUES) so an output from an earlier prepared request without it stays valid and means KEEP.
+const SCHEDULE_LIMITS = ['KEEP', 'REPLACE'];
 
 type ServerTimeContext = {
   nowUtc: string;
@@ -396,8 +406,20 @@ function validTurn(value: unknown, conversationId: string, requestId: string) {
 }
 const turnResponse = (turn: any) => response(turn.state === 'SUCCEEDED' ? 200 : turn.state === 'PROCESSING' ? 202 : 409, turn);
 
+/** AI-7: what the server knows about the map and the review (slot names and one flag, never coordinates). */
+type NeedPlaceState = { confirmedSlots: string[]; reviewPrepared: boolean };
+function claimPlaceState(value: unknown): NeedPlaceState | null {
+  if (!exact(value, ['confirmedSlots', 'reviewPrepared']) || typeof value.reviewPrepared !== 'boolean' || !Array.isArray(value.confirmedSlots)
+    || value.confirmedSlots.length > 22 || value.confirmedSlots.some((slot: unknown) => typeof slot !== 'string'
+      || !/^(?:start|end|serviceArea|waypoints\/(?:1?\d|20))$/.test(slot))) return null;
+  return { confirmedSlots: [...value.confirmedSlots], reviewPrepared: value.reviewPrepared };
+}
+
 function validClaimContext(context: unknown) {
-  if (!exact(context, ['schemaVersion', 'history', 'activeFacts']) || context.schemaVersion !== NEED_FACT_SCHEMA_V2 ||
+  // `placeState` (AI-7, ai7_turn_state_20261206.sql) is optional so this Edge works before and after that SQL package.
+  const withPlace = exact(context, ['schemaVersion', 'history', 'activeFacts', 'placeState']);
+  if (withPlace && !claimPlaceState(context.placeState)) return false;
+  if (!withPlace && !exact(context, ['schemaVersion', 'history', 'activeFacts']) || context.schemaVersion !== NEED_FACT_SCHEMA_V2 ||
     !Array.isArray(context.history) || context.history.length > 40 || !Array.isArray(context.activeFacts) || context.activeFacts.length > 64) return false;
   return context.history.every((row: unknown) => exact(row, ['role', 'body', 'sequence_no']) &&
     ['USER', 'ASSISTANT', 'SYSTEM'].includes(row.role) && typeof row.body === 'string' && row.body.length <= 6000 &&
@@ -474,8 +496,8 @@ function v2ProviderSchema(maxProposals = 12, mixedExecution = false) {
         // Gemini rejects an empty string enum member. Keep the internal no-question
         // marker at the decoder boundary; only the nonempty sentinel travels on wire.
         properties: Object.fromEntries(Object.entries(DIALOGUE_VALUES).map(([key, values]) =>
-          [key, { type: 'STRING', enum: values.map(value => value === '' ? 'NONE' : value) }])),
-        required: Object.keys(DIALOGUE_VALUES) },
+          [key, { type: 'STRING', enum: values.map(value => value === '' ? 'NONE' : value) }]).concat([['scheduleLimits', { type: 'STRING', enum: SCHEDULE_LIMITS }]])),
+        required: [...Object.keys(DIALOGUE_VALUES), 'scheduleLimits'] },
       facts: {
         type: 'ARRAY',
         maxItems: maxProposals,
@@ -514,6 +536,106 @@ function needRuntimeContext(activeFacts: any[], timeContext: ServerTimeContext) 
   ].join(' ');
 }
 
+/** What each required fact is, in the person's words: the AI state names it, and the one fallback asks it. Not a script of questions. */
+const NEED_MISSING_WORDS: Record<string, string> = {
+  'need.title': 'kratak naslov zadatka', 'need.description': 'šta tačno treba da se uradi', 'need.category': 'vrsta posla',
+  'need.people_needed': 'koliko ljudi Vam treba', 'need.price_mode': 'da li imate okvirni budžet ili želite ponude',
+  'need.price_rsd': 'okvirni budžet u dinarima', 'need.price_basis': 'da li je budžet ukupan, po osobi ili po satu',
+  'need.schedule_kind': 'kada to treba da bude urađeno', 'need.starts_at': 'kada zakazani termin počinje',
+  'need.task_country_code': 'u kojoj državi je zadatak', 'need.task_geography': 'gde se zadatak obavlja',
+  'need.handoff': 'kako želite da preuzmete rezultat: digitalno, slanjem ili lično',
+};
+
+/** The required facts of a NEED draft that the given facts do not hold yet (the same rule as before, in one place). */
+function needMissingFacts(facts: Map<string, unknown>): string[] {
+  const geography = facts.get('need.task_geography') as any;
+  return [...new Set(['need.description', 'need.people_needed', 'need.price_mode',
+    ...(facts.get('need.price_mode') === 'MY_PRICE' ? ['need.price_rsd', ...(Number(facts.get('need.people_needed')) > 1 ? ['need.price_basis'] : [])] : []),
+    'need.schedule_kind', ...(facts.get('need.schedule_kind') === 'FIXED_WINDOW' ? ['need.starts_at'] : []),
+    'need.task_country_code', 'need.task_geography',
+    ...((geography?.mode === 'REMOTE' || geography?.acceptsRemote === true) && !decodeServiceHandoff(facts.get('need.handoff')) ? ['need.handoff'] : []),
+    ...Object.entries(NEED_FACT_V2_DEFINITIONS).filter(([, definition]) => definition.requiredForDraft).map(([key]) => key)])]
+    .filter(key => !facts.has(key) || key === 'need.handoff' && !decodeServiceHandoff(facts.get(key)));
+}
+
+/**
+ * The map step as the server knows it (AI-7): `null` when the turn context carries no place state (older SQL), otherwise whether a
+ * point of the CURRENT place still waits on the map. Points confirmed for an earlier place never count (SQL compares the binding), and
+ * a reply that changes the place makes them stale again.
+ */
+function mapStepPending(place: { geography: any }, placeState: NeedPlaceState | null, placeChanged = false): boolean | null {
+  if (!place.geography || place.geography.mode === 'REMOTE') return false;
+  if (!placeState) return null;
+  const done = placeChanged ? [] : confirmedSlots(place.geography, { points: placeState.confirmedSlots.map(slot => ({ slot })) });
+  return placeSlots(place.geography).some(slot => !done.includes(slot));
+}
+
+/** The true next step once nothing required is missing: the map while a point waits there, otherwise the review. */
+function needNextStepMessage(place: { geography: any; exactAddress: string | null }, mapPending: boolean | null = null): string {
+  return place.geography && place.geography.mode !== 'REMOTE' && mapPending !== false
+    ? 'Hvala, to već imam 🙂 Sledeći korak je mesto na mapi: označite ga i potvrdite, a pregled zadatka se zatim pojavljuje sam.'
+    : 'Hvala, to već imam 🙂 Pregled zadatka pojaviće se čim ga server potvrdi, a ništa se ne objavljuje bez Vaše potvrde.';
+}
+
+/**
+ * Owner, 06.12.2026: the model is told where the task stands BEFORE this message, so it asks what is really missing, phrases it
+ * itself and never claims a step the app has not taken. The state is semantic only: no coordinates, no private address, no ids.
+ * What the person says in this message wins over it; the server recomputes the state after the reply (guardConversationTurn).
+ */
+function needProcessState(activeFacts: any[], timeContext: ServerTimeContext, placeState: NeedPlaceState | null = null): string {
+  const known = activeFacts.filter(fact => fact?.status !== 'UNKNOWN');
+  const facts = new Map(known.map(fact => [fact.fact_key, fact.fact_value]));
+  if (!facts.has('need.task_country_code')) facts.set('need.task_country_code', 'RS');
+  // One worker unless the work clearly needs a crew (commonInstruction): the count is not a question by itself.
+  if (!facts.has('need.people_needed')) facts.set('need.people_needed', 1);
+  const missing = needMissingFacts(facts);
+  const geography = facts.get('need.task_geography') as any;
+  const place = { geography: geography && typeof geography === 'object' ? geography : null,
+    exactAddress: typeof facts.get('need.exact_address') === 'string' ? facts.get('need.exact_address') as string : null };
+  const restComplete = !missing.some(key => key !== 'need.task_geography');
+  // A relative day said on an earlier date ("sutra" yesterday) no longer means the same day: the person is asked, naturally.
+  const relative = known.find(fact => fact.fact_key === 'need.schedule_kind' && ['TODAY_FLEXIBLE', 'TOMORROW_FLEXIBLE', 'WEEK_FLEXIBLE'].includes(String(fact.fact_value)));
+  const saidOn = relative && typeof relative.created_at === 'string' && Number.isFinite(Date.parse(relative.created_at))
+    ? serbiaTimeParts(new Date(relative.created_at)).localDate : null;
+  return [
+    'STANJE PROCESA PRE OVE PORUKE (ono što korisnik kaže u ovoj poruci ima prednost; ne pitajte za ono što upravo daje):',
+    missing.length
+      ? `Za nacrt još nedostaje: ${missing.map(key => NEED_MISSING_WORDS[key] ?? key).join('; ')}. Naslov i vrstu posla određujete sami iz opisa; za ostalo pitajte najviše jedno, svojim rečima.`
+      : 'Svi obavezni podaci za nacrt su poznati; ne tražite opcione detalje.',
+    placeStateForAi(place, restComplete),
+    ...needStepState(place, placeState, !missing.length),
+    ...(saidOn && saidOn !== timeContext.localDate
+      ? [`Termin „${relative.fact_value === 'TODAY_FLEXIBLE' ? 'danas' : relative.fact_value === 'TOMORROW_FLEXIBLE' ? 'sutra' : 'ove nedelje'}“ je rečen ${saidOn.split('-').reverse().join('.')}, a danas je ${timeContext.localDate.split('-').reverse().join('.')}: kratko proverite koji dan korisnik misli i zabeležite ga ponovo.`] : []),
+    'Dalje: kada su podaci poznati, aplikacija nudi mapu; korisnik na njoj označava i potvrđuje tačke (zadatak na daljinu nema mapu); pregled se zatim pojavljuje sam i ništa se ne objavljuje bez korisnikove potvrde.',
+    placeState
+      ? 'O mapi i pregledu tvrdite samo ono što piše u ovom stanju i recite koji je sledeći korak; objava se nikada ne dešava bez korisnikove potvrde.'
+      : 'Da li je mapa otvorena, tačka potvrđena ili pregled pripremljen vidi samo aplikacija: nikada ne tvrdite da je nešto od toga urađeno; recite koji je sledeći korak. Ne recite da je nacrt ili pregled spreman ili pripremljen: pregled se pojavljuje sam kada su tačke na mapi potvrđene, pa je za zadatak na fizičkom mestu sledeći korak mapa ako mesto na njoj još nije potvrđeno.',
+    'Sat koji može biti ujutru ili uveče: ako ga priroda zadatka ili razgovor jasno određuje, zabeležite to značenje i navedite ga u odgovoru da ga korisnik vidi. Ako su obe mogućnosti stvarno podjednako verovatne, pitajte jednom. Ako korisnik na to ne odgovori ili traži da nastavi, ne ponavljajte pitanje i ne izmišljajte sat: zabeležite samo dan, bez sata, izgovoreni sat ostavite u opisu i jednom kratko recite da sat može da doda ili ispravi pre objave.',
+  ].join(' ');
+}
+
+const SLOT_NAME: Record<string, string> = { start: 'polazište', end: 'odredište', serviceArea: 'područje rada' };
+const slotName = (slot: string, geography: any) => slot === 'start' && geography?.mode === 'STATIONARY' ? 'mesto zadatka'
+  : SLOT_NAME[slot] ?? `stanica ${Number(slot.split('/')[1]) + 1}`;
+
+/** AI-7: the map and the review as the server holds them before this message (only when the turn context carries them). */
+function needStepState(place: { geography: any }, placeState: NeedPlaceState | null, complete: boolean): string[] {
+  if (!placeState || !place.geography) return [];
+  const remote = place.geography.mode === 'REMOTE';
+  const slots = remote ? [] : placeSlots(place.geography);
+  const done = remote ? [] : confirmedSlots(place.geography, { points: placeState.confirmedSlots.map(slot => ({ slot })) });
+  const map = remote ? '' : !done.length ? 'Na mapi još nije potvrđena nijedna tačka.'
+    : done.length === slots.length ? 'Sve tačke na mapi korisnik je potvrdio.'
+      : `Na mapi je potvrđeno: ${done.map(slot => slotName(slot, place.geography)).join(', ')}; još nije: ${slots.filter(slot => !done.includes(slot)).map(slot => slotName(slot, place.geography)).join(', ')}.`;
+  const review = placeState.reviewPrepared
+    ? 'Pregled zadatka je pripremljen u aplikaciji za ove podatke; ako ova poruka nešto promeni, aplikacija ga priprema ponovo.'
+    // Conditions met is not a prepared review: the app prepares it on its own and that can still fail or wait (e.g. photos).
+    : complete && (remote || done.length === slots.length)
+      ? 'Pregled zadatka još nije pripremljen; uslovi za njega su ispunjeni i sledeći korak je pregled u aplikaciji. Ne tvrdite da je spreman niti da se upravo priprema.'
+      : 'Pregled zadatka još nije pripremljen.';
+  return [map, review].filter(Boolean);
+}
+
 function commonInstruction() {
   return [
     interviewVoiceInstruction(),
@@ -548,20 +670,21 @@ function v2Instruction(activeFacts: any[], timeContext: ServerTimeContext, finis
     return `${key}:${definition.valueType}${definition.requiredForDraft ? ' required' : ''}${definition.privacyClass === 'PRIVATE' ? ' private' : ''}`;
   }).join(', ');
   return [
-    'CONVERSATIONAL TASK INTAKE: Understand the situation behind the request (e.g. spremanje stana za rođendan) before logistics. NO fixed order for scope, place, time, people or budget. Leave optional details for later agreement; an empty optional schema field is not a reason to ask. When asking about money, use "okvirni budžet ili ponude", not "cena" / "cenu" / "predviđena cena". As soon as business essentials are clear, set dialogue.next=REVIEW; server review and Publish remain separate. Use the declared schema.',
+    'CONVERSATIONAL TASK INTAKE: Understand the situation behind the request (e.g. spremanje stana za rođendan) before logistics. NO fixed order for scope, place, time, people or budget. Leave optional details for later agreement; an empty optional schema field is not a reason to ask. ONE question per message. An optional detail you already asked about and the person did not answer (floor, lift, carrying, size) is never asked again; continue with what is still essential. When a correction changes a fact the saved description mentions (day, time, place, people), propose need.description again so it agrees with the correction. When asking about money, use "okvirni budžet ili ponude", not "cena" / "cenu" / "predviđena cena". As soon as business essentials are clear, set dialogue.next=REVIEW; server review and Publish remain separate. Use the declared schema.',
     ...commonInstruction(),
     needConversationIntentInstruction(),
     'ROLE BOUNDARY: For a provider offer return dialogue.next=ANSWER and no task facts; follow the intent instruction for mixed requests. The app offers the actual switch, never the model.',
     'Scope: ask only relevant distinctions (area, load/access, lesson subject/level, route, digital deliverable). Do not ask trade-specific size, material or tool questions for errands, care, pet walking, queueing or digital work. Keep stated stairs/no lift, size/fragility, access, material, route, equipment and limits in need.description/need.critical_conditions or private access_notes. Unknown optional details stay for agreement. Title/description exclude uncertain execution, private address and duplicated price/dates. Corrections remove stale claims only. When the user explicitly replaces or narrows the core task, rewrite the complete title and description from the correction plus still-valid confirmed facts, remove contradicted scope, and retain independent details. A date, price or location correction alone does not replace the task. Omit unchanged need.title and need.description; keep all independent facts.',
-    'need.people_needed: positive integer (1..50), default 1 for standard individual work; ask about count or propose >1 only for inherently team work (heavy moving, construction crew) or explicitly multiple workers. If not mentioned, propose need.people_needed=1.',
+    'need.people_needed: positive integer (1..50), default 1 for standard individual work. Propose >1 only when the person said how many; for inherently team work (heavy moving, construction crew) ask how many people are needed instead of guessing. If not mentioned and not team work, propose need.people_needed=1.',
     'need.category: internal natural action+object, no path/place/price/date/quantity or generic fallback. Keep a stated specialty when it changes who can do the work: lessons in Chinese are "Časovi kineskog jezika", not general "Časovi stranih jezika"; ask which language only if unknown. Derive from clear work: room size does not change service; painting a car does. facts contains only new/changed schema keys; valueJson is a JSON-encoded value of its registered type. evidence: short verbatim USER quote; title/description synthesis may use "Sinteza potvrđenih činjenica i razgovora". An acknowledgement alone is not a fact update.',
     'dialogue.next: ASK=one missing fact with questionKey; CLARIFY=ambiguity, including known description; ACK=correction without question; ANSWER=explanation; REVIEW=business essentials clear, an internal intent only. Non-ASK questionKey=NONE.',
     'Finish-only adds no conditions or changed values. Only missing title/category may derive from clear saved description, with its literal excerpt as evidence. taskRelation CONTINUE=initial/same task; DIFFERENT_TASK=explicit separate task, keep this draft and direct to Novi zadatak; UNCLEAR=ask intent. Replacing the work in this draft requires deciding which old price/time/place remain; until clear use CONTINUE/CLARIFY, facts [], one question. Never silently transfer/erase terms.',
     'Price: MY_PRICE needs a positive integer amount in need.price_rsd; OFFERS requests offers. If user specifies EUR/evri/€ (e.g. 50 evra or 50€), NEVER put its numeral in need.price_rsd: only whole RSD is supported. Do not convert it or claim EUR was saved. Ask for a user-confirmed amount in RSD while preserving independent scope/place/time/people details (you can politely mention the approximate RSD equivalent e.g. 50€ ≈ 6.000 RSD and ask for their confirmation in dinars or if they prefer offers). If user says dinari, RSD, or enters a bare positive integer without currency (e.g. 3000), default to RSD. need.price_basis (MY_PRICE): TOTAL=whole job, PER_PERSON=each person, HOURLY=each person/hour. Store the unit amount, not people×hours. Honor explicit units; clarify ambiguous multi-person/team-hour amounts, never divide them. Day rates unsupported. TOTAL partial-team price=round(total × offered people / requested people), explain only on request.',
     'dialogue.priceUnit reports stated unit: WHOLE_JOB / PER_HOUR / PER_TEAM_HOUR / PER_DAY, otherwise UNSPECIFIED; do not substitute a calculated total. An amount-only correction ("Promeni na 1.500", "Промени на 1.500") keeps the known currency, price basis, people and times. Propose only the new amount; if the current question makes its target unclear, ask one short clarification.',
-    'need.schedule_kind: FIXED_WINDOW=known start date/time, ends_at only if stated and later; TODAY_FLEXIBLE/TOMORROW_FLEXIBLE=no fixed hour; WEEK_FLEXIBLE=this calendar week; REMOTE_ANYTIME=truly unrestricted remote time (samo kada korisnik izričito naglasi da nema nikakvog termina ili roka); FLEXIBLE=flexible choice with zero, one or two bounds, including timing to be agreed later. Korisnikovo vremensko određenje tumačite prirodno i semantički: kada navede krajnji rok uz želju da se počne odmah ili što pre, termin je FLEXIBLE sa početkom od danas (starts_at) do navedenog roka (ends_at), bez postavljanja suvišnih pitanja. REMOTE je isključivo način rada na daljinu u geografiji (need.task_geography mode=REMOTE), a termin za rad na daljinu se procenjuje nezavisno: online sastanak ili čas u zakazano vreme je FIXED_WINDOW, remote posao sa rokom je FLEXIBLE, a ne automatski bezvremenski. Store starts_at/ends_at; whole dates use first local midnight to exclusive midnight after last date, with each bound’s DST offset. Next week uses server nextCalendarWeek. Preserve explicitly open or unspecified bounds; ask for a missing boundary only when the person actually requires a bounded interval. Never invent a start from a deadline or an end from an earliest start.',
+    'need.schedule_kind: FIXED_WINDOW=known start date/time, ends_at only if stated and later; TODAY_FLEXIBLE/TOMORROW_FLEXIBLE=no fixed hour; WEEK_FLEXIBLE=this calendar week; REMOTE_ANYTIME=truly unrestricted remote time (samo kada korisnik izričito naglasi da nema nikakvog termina ili roka); FLEXIBLE=flexible choice with zero, one or two bounds, including timing to be agreed later. Korisnikovo vremensko određenje tumačite prirodno i semantički: kada navede krajnji rok uz želju da se počne odmah ili što pre, termin je FLEXIBLE sa početkom od danas (starts_at) do navedenog roka (ends_at), bez postavljanja suvišnih pitanja. REMOTE je isključivo način rada na daljinu u geografiji (need.task_geography mode=REMOTE), a termin za rad na daljinu se procenjuje nezavisno: online sastanak ili čas u zakazano vreme je FIXED_WINDOW, remote posao sa rokom je FLEXIBLE, a ne automatski bezvremenski. Store starts_at/ends_at; whole dates use first local midnight to exclusive midnight after last date, with each bound’s DST offset. Next week uses server nextCalendarWeek. Preserve explicitly open or unspecified bounds; ask for a missing boundary only when the person actually requires a bounded interval. Never invent a start from a deadline or an end from an earliest start. MEANING, not wording: a scheduled event or a required working interval ("čas sutra u 18h", "radite od 8 do 12h") is FIXED_WINDOW; a delivery or result time ("torta sutra u 18h") and a deadline alone ("sutra do 20h", "do petka") are FLEXIBLE with ends_at only, never asking when it starts; a choice within hours ("može između 8 i 12h") is FLEXIBLE with both bounds; an earliest start ("posle 15h") is FLEXIBLE with starts_at only; "kad se dogovorimo" is FLEXIBLE without bounds, a valid answer and not a missing fact; a day without an hour is that day, not a question about the hour; a duration ("dva sata") belongs in need.description, not in the bounds. Ask about an hour only when the context leaves it really open (e.g. "do 8" for something that could be morning or evening); 08:00, 20h or the nature of the task settle it.',
+    'dialogue.scheduleLimits: REPLACE samo kada korisnik u OVOJ poruci namerno menja vremensko ograničenje tako da neka već poznata granica više ne važi (rok mu više nije bitan, dogovoriće se sa izvršiocem, ostaje samo početak ili samo rok, drugi period). Tada u facts navedite need.schedule_kind i svaku granicu koja i dalje važi; poznata granica koju ne navedete se uklanja. KEEP u svim ostalim slučajevima, i kada poruka ne govori o vremenu ili samo ne ponavlja poznatu granicu: tada poznate granice ostaju.',
     'dialogue.schedulePattern: FLEXIBLE_RANGE=only a genuinely bounded choice, even while clarifying; SINGLE=one continuous time or today/tomorrow/this week; REPEATED=separate days/shifts; UNSPECIFIED=open-ended or entirely flexible timing, or no scheduling intent. Do not claim unsupported repeated schedules saved.',
-    'need.task_geography: only mode/start/end/waypoints/serviceArea' + (mixedExecution ? '/acceptsRemote' : '') + '; points only label/city/area. Modes STATIONARY, POINT_TO_POINT, MULTI_STOP, AREA_BASED (needs start/serviceArea), REMOTE (no work points). Each physical point needs city + street/neighborhood/landmark, not a house number. CRITICAL GEOCODING RULE: write city/area/label in NOMINATIVE Serbian, not conversational cases. "na Limanu kod pošte" → {"city":"Novi Sad","area":"Liman","label":"Pošta, Liman"}. LANDMARK & POI RETENTION: never drop a named facility, institution, landmark, POI or street; preserve it in label and propose need.exact_address with landmark/city for stationary lookup ("Glavna pošta, Takovska, Beograd"). City-only label is allowed only when no more specific place is given. TRANSPORT / MOVING / DRIVING with A->B: mode="POINT_TO_POINT"; capture BOTH start and end, each with correct city and area/label ("sa Dorćola na Zvezdaru" → both Beograd, distinct areas). Moving help only at one worksite is STATIONARY, not invented transport. need.task_country_code="RS" for Serbian tasks. Complete job/route/time/budget in one message → dialogue.next=REVIEW. CITYWIDE TASKS: city-only, whole-city or center means city name or "Centar"; do not repeat street questions.',
+    'need.task_geography: only mode/start/end/waypoints/serviceArea' + (mixedExecution ? '/acceptsRemote' : '') + '; points only label/city/area. Modes STATIONARY, POINT_TO_POINT, MULTI_STOP, AREA_BASED (needs start/serviceArea), REMOTE (no work points). Each physical point needs city + street/neighborhood/landmark, not a house number. A well-known neighborhood or municipality of one city carries that city even when the person names only the neighborhood ("Dorćol", "Banovo brdo" → city Beograd; "Liman" → Novi Sad); ask for the city only when the name is genuinely ambiguous. CRITICAL GEOCODING RULE: write city/area/label in NOMINATIVE Serbian, not conversational cases. "na Limanu kod pošte" → {"city":"Novi Sad","area":"Liman","label":"Pošta, Liman"}. LANDMARK & POI RETENTION: never drop a named facility, institution, landmark, POI or street; preserve it in label and propose need.exact_address with landmark/city for stationary lookup ("Glavna pošta, Takovska, Beograd"). City-only label is allowed only when no more specific place is given. TRANSPORT / MOVING / DRIVING with A->B: mode="POINT_TO_POINT"; capture BOTH start and end, each with correct city and area/label ("sa Dorćola na Zvezdaru" → both Beograd, distinct areas). Moving help only at one worksite is STATIONARY, not invented transport. need.task_country_code="RS" for Serbian tasks. Complete job/route/time/budget in one message → dialogue.next=REVIEW. CITYWIDE TASKS: city-only, whole-city or center means city name or "Centar"; do not repeat street questions.',
     ...(mixedExecution ? ['For explicitly interchangeable online or on-site execution of one task, use physical STATIONARY or AREA_BASED plus acceptsRemote=true. Keep that choice in unrelated location corrections; use explicit false when user removes remote. A job requiring a physical step is not a mixed alternative.'] : []),
     'Public points use privacy-safe street/POI; exact address/access notes use private facts, never copied between stops. Stationary need.exact_address may be the stated street/landmark without number for lookup. Known city+landmark lets the app geocode and user check the map: no invented coordinates, prose geocoding or repeated interview. Provider pickup/shipping belongs to need.handoff, not a work pin.',
     `Fact types; required = complete-draft requirement, not a repeated question: ${registry}`,
@@ -662,6 +785,17 @@ function geographyValid(value: unknown): boolean {
   return false;
 }
 
+/** Keys and enum values only (no text the person wrote), for the log of a refused place. */
+function geographyShape(raw: unknown): string {
+  const keys = (v: unknown) => v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v as object).sort().join('+')
+    : v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return 'top=' + keys(raw);
+  const r = raw as Record<string, unknown>;
+  const mode = typeof r.mode === 'string' && /^[A-Z_]{2,20}$/.test(r.mode) ? r.mode : typeof r.mode;
+  return ['top=' + keys(r), 'mode=' + mode, ...['start','end','serviceArea'].filter(k => k in r).map(k => k + '=' + keys(r[k])),
+    ...(Array.isArray(r.waypoints) ? ['waypoints=' + r.waypoints.length] : [])].join(' ');
+}
+
 function normalizeLocationPoint(p: unknown, fallbackCity = ''): { city: string; area: string; label: string } | null {
   if (!p) return null;
   let city = '';
@@ -715,9 +849,31 @@ function normalizeLocationPoint(p: unknown, fallbackCity = ''): { city: string; 
   return { city, area, label };
 }
 
+/**
+ * AI-6 (DEV probe 06.12.2026, Edge v244): for one place the model often sends `point` or a `points` list instead of `start`
+ * (NEED_AI_GEOGRAPHY_SHAPE top=mode+point / mode+points), and "Vračar, Njegoševa", "Niš, Medijana", "u Novom Sadu" were refused.
+ * The list is read only when its order says which point is which: one point is the start; for a route the first is the start,
+ * the last the end and (several stops only) the rest the stops. Anything else stays refused.
+ */
+function unfoldPointAliases(raw: Record<string, any>): Record<string, any> | null {
+  const hasPoint = Object.hasOwn(raw, 'point'), hasPoints = Object.hasOwn(raw, 'points');
+  if (!hasPoint && !hasPoints) return raw;
+  if (hasPoint && hasPoints || ['start','origin','from','pickup','end','destination','to','finish','dropoff','arrival','waypoints']
+    .some(key => Object.hasOwn(raw, key))) return null;
+  const { point, points, ...rest } = raw;
+  if (hasPoint) return point && typeof point === 'object' && !Array.isArray(point) || typeof point === 'string' ? { ...rest, start: point } : null;
+  if (!Array.isArray(points) || !points.length || points.length > 22) return null;
+  const mode = typeof rest.mode === 'string' ? rest.mode.toUpperCase() : '';
+  if (points.length === 1) return mode === 'POINT_TO_POINT' || mode === 'MULTI_STOP' ? null : { ...rest, start: points[0] };
+  if (mode === 'POINT_TO_POINT' && points.length === 2) return { ...rest, start: points[0], end: points[1] };
+  if (mode === 'MULTI_STOP') return { ...rest, start: points[0], waypoints: points.slice(1, -1), end: points[points.length - 1] };
+  return null;
+}
+
 function normalizeAiGeographyProposal(val: unknown, mixedExecution = false): unknown {
   if (!val || typeof val !== 'object' || Array.isArray(val)) return null;
-  const raw = val as Record<string, any>;
+  const raw = unfoldPointAliases(val as Record<string, any>);
+  if (!raw) return null;
   // Compatibility aliases may repair a wire shape, never discard an explicit
   // execution option or turn an incomplete transport into a stationary task.
   if (Object.keys(raw).some(key => !['mode','start','end','waypoints','serviceArea','origin','from','pickup',
@@ -792,12 +948,13 @@ function parseV2Output(parsed: any, maxProposals = 12, mixedExecution = false): 
       'factCount', Array.isArray(parsed.facts) ? parsed.facts.length : -1);
     throw new Error('AI_V2_OUTPUT_INVALID');
   }
-  if (!exact(parsed.dialogue, Object.keys(DIALOGUE_VALUES))) {
+  if (!exact(parsed.dialogue, Object.keys(DIALOGUE_VALUES)) && !exact(parsed.dialogue, [...Object.keys(DIALOGUE_VALUES), 'scheduleLimits'])) {
     console.info('NEED_AI_OUTPUT_GATE', 'DIALOGUE_SHAPE');
     throw new Error('AI_V2_OUTPUT_INVALID');
   }
   const dialogue = { ...parsed.dialogue, questionKey: parsed.dialogue.questionKey === 'NONE' ? '' : parsed.dialogue.questionKey };
-  if (Object.entries(DIALOGUE_VALUES).some(([key, values]) => !values.includes(dialogue[key]))) {
+  if (Object.entries(DIALOGUE_VALUES).some(([key, values]) => !values.includes(dialogue[key]))
+    || (Object.hasOwn(dialogue, 'scheduleLimits') && !SCHEDULE_LIMITS.includes(dialogue.scheduleLimits))) {
     console.info('NEED_AI_OUTPUT_GATE', 'DIALOGUE_ENUM');
     throw new Error('AI_V2_OUTPUT_INVALID');
   }
@@ -828,12 +985,16 @@ function parseV2Output(parsed: any, maxProposals = 12, mixedExecution = false): 
         if (key === 'need.task_geography') geographyRejected = true;
         continue;
       }
+      const rawGeography = key === 'need.task_geography' ? value : undefined;
       if (key === 'need.task_geography') {
         value = normalizeAiGeographyProposal(value, mixedExecution);
       }
       if (!valueMatchesContract(key, value)) {
         if (key === 'need.task_geography') geographyRejected = true;
         console.warn('NEED_AI_OUTPUT_GATE_FACT_SKIPPED', key);
+        // WI-30 (DEV probe 06.12.2026: 13 rejected places in ~115 turns). The SHAPE only, never a place name: which keys and
+        // which mode the model sent, so the next probe shows why a plain "Novi Beograd" was refused.
+        if (key === 'need.task_geography') console.warn('NEED_AI_GEOGRAPHY_SHAPE', geographyShape(rawGeography));
         continue;
       }
       const displayValue = typeof fact?.displayValue === 'string' ? fact.displayValue.trim() : '';
@@ -870,6 +1031,17 @@ function parseV2Output(parsed: any, maxProposals = 12, mixedExecution = false): 
     ...(geographyRejected ? { geographyRejected: true } : {}) };
 }
 
+function rejectedGeographyReply(turn: ParsedTurn): { assistantMessage: string; next: 'ASK' | 'ACK'; questionKey: string } {
+  // The model may have prefixed a useful question with an unverified claim
+  // ("Location saved. Which street?"). Keep only its own safe question.
+  const question = turn.dialogue?.next === 'ASK' && turn.dialogue.questionKey === 'need.task_geography'
+    ? clarificationQuestion(turn.assistantMessage) : null;
+  // WI-30 (DEV probe 06.12.2026): a place that could not be matched is asked again as ONE real question, never left as a
+  // statement the person cannot answer ("Banovo brdo" alone came back as "nisam mogao pouzdano da povežem").
+  return { assistantMessage: question ?? 'U kom gradu i delu grada je to? Na primer: „Vračar, Beograd“.',
+    next: 'ASK', questionKey: 'need.task_geography' };
+}
+
 async function callGemini(
   key: string,
   model: string,
@@ -890,6 +1062,7 @@ async function callGemini(
   prepared?: { current: PreparedInput | null; admit: (request: Record<string, unknown>) => Promise<PreparedInput> },
   mixedExecution = false,
   onTextComplete?: () => void,
+  placeState: NeedPlaceState | null = null,
 ) {
   const parseOutput = async (value: any) => {
     const intentDecision = takeConversationIntent(value, text);
@@ -921,23 +1094,27 @@ async function callGemini(
     // same complete catalog. No tool loop or second model can alter the answer.
     // Public title/description never carry a contact or exact house number,
     // whatever the model wrote; the reply says once what was left out.
-    let guarded = guardConversationTurn(parsedTurn,text,history,activeFacts,timeContext,locationContext,pendingDeadlineQuestion);
+    let guarded = guardConversationTurn(parsedTurn,text,history,activeFacts,timeContext,locationContext,pendingDeadlineQuestion,placeState);
     if (parsedTurn.geographyRejected && ['ALLOW','CLARIFY'].includes(guarded.safety)) {
       // Keep independent facts and the prior coherent location. Do not treat a
       // rejected model topology as confirmation of the previous execution mode.
       const priorGeography = activeFacts.some(f => f.fact_key === 'need.task_geography' && f.status !== 'UNKNOWN');
       const coupled = ['need.exact_address','need.access_notes','need.handoff',
         ...(priorGeography ? ['need.task_country_code','need.title','need.description','need.category'] : [])];
-      const locationQuestion = parsedTurn.dialogue?.next === 'ASK' && parsedTurn.dialogue.questionKey === 'need.task_geography'
-        && parsedTurn.assistantMessage.includes('?');
+      const locationReply = rejectedGeographyReply(parsedTurn);
       guarded = { ...guarded, geographyRejected: true, safety: 'CLARIFY',
         proposals: guarded.proposals.filter(p => !coupled.includes(String(p.key))),
-        assistantMessage: locationQuestion ? parsedTurn.assistantMessage
-          : 'Lokaciju još nisam mogao pouzdano da povežem. Ne morate ponavljati ostale podatke.',
-        dialogue: guarded.dialogue ? { ...guarded.dialogue, next: locationQuestion ? 'ASK' : 'ACK',
-          questionKey: locationQuestion ? 'need.task_geography' : '' } : undefined };
+        assistantMessage: locationReply.assistantMessage,
+        dialogue: guarded.dialogue ? { ...guarded.dialogue, next: locationReply.next,
+          questionKey: locationReply.questionKey } : undefined };
     }
+    guarded = settleSchedule(guarded, parsedTurn.proposals, activeFacts, timeContext, placeState);
     guarded = scrubPublicTaskProposals(guarded).turn;
+    // R45b: a corrected public place must not leave the private lookup text naming the rejected place.
+    if (!guarded.geographyRejected && ['ALLOW','CLARIFY'].includes(guarded.safety) && guarded.proposals.length < maxProposals) {
+      const realigned = staleExactAddressRealignment(guarded.proposals, activeFacts);
+      if (realigned) guarded = { ...guarded, proposals: [...guarded.proposals, realigned] };
+    }
     return { ...guarded, intentDecision, intentAllowsChanges };
   };
   let payloadBody: string;
@@ -959,7 +1136,7 @@ async function callGemini(
   const instruction = schemaVersion === NEED_FACT_SCHEMA_V2 ? v2Instruction(activeFacts, timeContext, false, false, mixedExecution) : legacyInstruction(activeFacts, timeContext);
   const stableParts = [{ text: instruction }, { text: serviceExecutionInstruction('NEED_SERVICE', mixedExecution) }];
   const runtimeParts = [
-    ...(schemaVersion === NEED_FACT_SCHEMA_V2 ? [{text:needRuntimeContext(activeFacts,timeContext)},
+    ...(schemaVersion === NEED_FACT_SCHEMA_V2 ? [{text:needRuntimeContext(activeFacts,timeContext)},{text:needProcessState(activeFacts,timeContext,placeState)},
       {text:needFinishContext(activeFacts,taskFinishOnly(text) && !locationContext)}].filter(part=>part.text) : []),
     ...(clarificationHint?.ambiguityPrompt ? [{
       text: `Ranije je nedostajalo razjašnjenje: „${clarificationHint.ambiguityPrompt}“. Najpre proveri da li ga je korisnik već dao u ovoj poruci. Pitaj samo ako ta poslovna činjenica još nedostaje.`,
@@ -1106,12 +1283,14 @@ function cleanGeography(geo: any) {
 }
 
 function needTurnPersistenceProposals(turn: ParsedTurn): Array<Record<string, unknown>> {
-  const proposals = turn.proposals.map(p => {
+  const mapped = turn.proposals.map(p => {
     if (p.key === 'need.task_geography' && p.value && typeof p.value === 'object') {
       return { ...p, value: cleanGeography(p.value) };
     }
     return p;
   });
+  const proposals = turn.scheduleBoundsCleared && ['ALLOW', 'CLARIFY'].includes(turn.safety)
+    && mapped.some(p => p.key === 'need.schedule_kind') ? [{ action: 'CLEAR_SCHEDULE_BOUNDS' }, ...mapped] : mapped;
   if (!turn.priceRetraction) return proposals;
   if (!['CLARIFY', 'REVIEW'].includes(turn.safety) || proposals.some(p =>
     ['need.price_mode', 'need.price_rsd', 'need.price_basis'].includes(String(p.key)))) {
@@ -1120,7 +1299,70 @@ function needTurnPersistenceProposals(turn: ParsedTurn): Array<Record<string, un
   return [{ action: 'INVALIDATE_PRICE', reason: turn.priceRetraction }, ...proposals];
 }
 
-function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], activeFacts: any[], time: ServerTimeContext, contextualLocation?: LocationContext, pendingDeadlineQuestion = false): ParsedTurn {
+const RELATIVE_KINDS = new Set(['TODAY_FLEXIBLE', 'TOMORROW_FLEXIBLE', 'WEEK_FLEXIBLE']);
+const shortDate = (localDate: string) => { const [, m, d] = localDate.split('-'); return `${Number(d)}.${Number(m)}.`; };
+const dayAfter = (localDate: string, days: number) => new Date(Date.parse(localDate + 'T12:00:00Z') + days * 86400000).toISOString().slice(0, 10);
+
+// Owner, 06.12.2026: "sutra" means the day the person meant, not the day after a later publish, and a schedule changed to flexible
+// or "po dogovoru" keeps no stale bound. Runs after every time guard has accepted the turn. A relative kind (today / tomorrow /
+// this week) is stored as FLEXIBLE with the actual calendar bounds of that day or week; a bound the model set inside that window is
+// kept. Known bounds this turn does not set again are cleared (server action) when the schedule kind changes, or when the model
+// reads the message as an intentional withdrawal of a time limit (dialogue.scheduleLimits REPLACE: "rok mi više nije bitan",
+// "dogovorićemo se") even if the kind stays FLEXIBLE. A message that merely does not repeat a known bound (KEEP) clears nothing.
+// `stated` is the model's own output before the guards dropped proposals equal to active facts: a bound restated with the same value
+// is sent again, so the clear never removes a bound the person kept. The clear needs the AI-7 writer, which comes with the AI-7
+// context: without placeState nothing is cleared (old behaviour).
+function settleSchedule(turn: ParsedTurn, stated: Array<Record<string, unknown>>, activeFacts: any[], time: ServerTimeContext, placeState: NeedPlaceState | null): ParsedTurn {
+  if (!['ALLOW', 'CLARIFY'].includes(turn.safety)) return turn;
+  const active = (key: string) => activeFacts.find(f => f.fact_key === key && f.status !== 'UNKNOWN')?.fact_value;
+  const restated = (key: string) => stated.find(p => p.key === key && active(key) !== undefined && sameFactValue(p.value, active(key)));
+  const replace = turn.dialogue?.scheduleLimits === 'REPLACE';
+  const restatedKind = replace && !turn.proposals.some(p => p.key === 'need.schedule_kind') ? restated('need.schedule_kind') : undefined;
+  let proposals = restatedKind ? [...turn.proposals, restatedKind] : turn.proposals;
+  const kindAt = proposals.findIndex(p => p.key === 'need.schedule_kind');
+  if (kindAt < 0) return turn;
+  const kind = String(proposals[kindAt].value);
+  let pinned = false;
+  if (RELATIVE_KINDS.has(kind)) {
+    const today = time.localDate;
+    const window = kind === 'TODAY_FLEXIBLE' ? { start: null, end: serbiaMidnight(dayAfter(today, 1)), label: `Danas (${shortDate(today)})` }
+      : kind === 'TOMORROW_FLEXIBLE' ? { start: serbiaMidnight(dayAfter(today, 1)), end: serbiaMidnight(dayAfter(today, 2)), label: `Sutra (${shortDate(dayAfter(today, 1))})` }
+        : { start: null, end: time.nextCalendarWeek?.startsAt ?? null, label: time.nextCalendarWeek ? `Ove nedelje (do ${shortDate(dayAfter(time.nextCalendarWeek.startsAt.slice(0, 10), -1))})` : '' };
+    if (window.end) {
+      const lo = window.start ? Date.parse(window.start) : Date.parse(time.nowUtc) - 86400000, hi = Date.parse(window.end);
+      const inside = (key: string) => {
+        const value = proposals.find(p => p.key === key)?.value;
+        const at = typeof value === 'string' ? Date.parse(value) : NaN;
+        return Number.isFinite(at) && at >= lo && at <= hi ? value as string : null;
+      };
+      const start = inside('need.starts_at') ?? window.start, end = inside('need.ends_at') ?? window.end;
+      const evidence = String(proposals[kindAt].evidence ?? '');
+      const bound = (key: string, value: string, display: string) => ({ key, value, displayValue: display, evidence, confidence: 0.9 });
+      const localOf = (value: string) => serbiaTimeParts(new Date(value));
+      proposals = proposals.filter(p => !['need.starts_at', 'need.ends_at'].includes(String(p.key)))
+        .map(p => p.key === 'need.schedule_kind' ? { ...p, value: 'FLEXIBLE', displayValue: window.label } : p);
+      if (start) {
+        const s = localOf(start);
+        proposals.push(bound('need.starts_at', start, s.localTime === '00:00:00' ? `Od ${shortDate(s.localDate)}` : `Od ${shortDate(s.localDate)} u ${s.localTime.slice(0, 5)}`));
+      }
+      const e = localOf(end);
+      proposals.push(bound('need.ends_at', end, e.localTime === '00:00:00'
+        ? `Do kraja ${shortDate(dayAfter(e.localDate, -1))}` : `Do ${shortDate(e.localDate)} u ${e.localTime.slice(0, 5)}`));
+      pinned = true;
+    }
+  }
+  const newKind = String(proposals.find(p => p.key === 'need.schedule_kind')?.value);
+  const changed = pinned || replace || active('need.schedule_kind') !== newKind;
+  // A bound the model restated unchanged still applies: send it again so the clear keeps it.
+  const kept = ['need.starts_at', 'need.ends_at'].flatMap(key => proposals.some(p => p.key === key) ? [] : [restated(key)].filter(Boolean)) as Array<Record<string, unknown>>;
+  const withKept = [...proposals, ...kept];
+  const staleBound = ['need.starts_at', 'need.ends_at'].some(key => active(key) !== undefined && !withKept.some(p => p.key === key));
+  if (placeState && changed && staleBound) return { ...turn, proposals: withKept, scheduleBoundsCleared: true };
+  // Without a clear, a kind only restated for it is not sent again.
+  return restatedKind ? turn : { ...turn, proposals };
+}
+
+function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], activeFacts: any[], time: ServerTimeContext, contextualLocation?: LocationContext, pendingDeadlineQuestion = false, placeState: NeedPlaceState | null = null): ParsedTurn {
   if (turn.safety === 'BLOCK') return turn;
   // A new, explicitly date-only application deadline has a product-defined
   // end-of-day default. Apply it only to a complete quoted date expression
@@ -1377,14 +1619,18 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
     // Keep independently understood job/people/place/time; do not persist a
     // public copy that carries the unsupported amount. A genuinely chosen
     // OFFERS mode is independent of that amount and needs no RSD question.
+    // A Gemini question may be useful even when its preceding sentence falsely
+    // claimed the EUR price was saved. Keep only the safe question, never the
+    // unconfirmed claim or a generic replacement when it already asks for RSD.
+    const question = clarificationQuestion(turn.assistantMessage);
+    const priceQuestion = question && /(?:iznos|cen|budžet|budzet|цен|износ|буџет|ponud|понуд)/iu.test(question)
+      && /(?:RSD|dinar|динар|ponud|понуд)/iu.test(question) ? question : null;
     turn = explicitOffers
       ? { ...turn, proposals: withoutUnsupportedPrice(turn.proposals),
           assistantMessage: offerMessage }
       : { ...turn, safety: 'CLARIFY', priceRetraction, proposals: withoutUnsupportedPrice(turn.proposals),
           dialogue: dialogue ? { ...dialogue, next: 'CLARIFY', questionKey: '' } : undefined,
-          assistantMessage: (/RSD|dinar|динар/iu.test(turn.assistantMessage) && !/sačuvan.*(?:evr|eur|€)/iu.test(turn.assistantMessage))
-            ? turn.assistantMessage
-            : priceMessage };
+          assistantMessage: priceQuestion ?? priceMessage };
     dialogue = turn.dialogue;
   } else if (spuriousNumericPriceProposal) {
     // An amount with no source in the conversation is not written; a reply that claims it was saved is replaced.
@@ -1467,8 +1713,24 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
     for (const proposal of turn.proposals) effective.set(proposal.key, proposal.value);
     const start = calendarInstant(effective.get('need.starts_at')), end = calendarInstant(effective.get('need.ends_at'));
     // "Od danas do nedelje" is this week (WEEK_FLEXIBLE): a bounded range just like FLEXIBLE.
-    if (!['FLEXIBLE', 'WEEK_FLEXIBLE', 'TODAY_FLEXIBLE', 'TOMORROW_FLEXIBLE'].includes(String(effective.get('need.schedule_kind')))
-      || start === null || end === null || end <= start) {
+    // Owner, 06.12.2026 (AI-7 DEV probe): a deadline alone ("do petka") or an earliest start alone is a complete flexible schedule,
+    // never a reason to ask for the other end; a fixed window with a valid start and end ("u subotu od 10 do 14h") is complete
+    // whatever the label. Asked only: reversed bounds, or a range label with no usable schedule at all.
+    const effectiveKind = String(effective.get('need.schedule_kind'));
+    const kindKnown = effective.has('need.schedule_kind');
+    const flexibleKind = ['FLEXIBLE', 'WEEK_FLEXIBLE', 'TODAY_FLEXIBLE', 'TOMORROW_FLEXIBLE'].includes(effectiveKind);
+    const singleBound = (start !== null) !== (end !== null);
+    const complete = start !== null && end !== null ? end > start && (flexibleKind || !kindKnown)
+      : (flexibleKind || !kindKnown) && singleBound;
+    const fixedComplete = effectiveKind === 'FIXED_WINDOW' && start !== null && (end === null || end > start);
+    const bound = turn.proposals.find(p => p.key === (end !== null ? 'need.ends_at' : 'need.starts_at'));
+    if ((complete || fixedComplete) && !kindKnown && bound) {
+      // Bounds said in THIS message without a kind: a deadline or a range of days is a flexible schedule (the same reading as above).
+      turn = { ...turn, proposals: [...turn.proposals, { key: 'need.schedule_kind', value: 'FLEXIBLE',
+        displayValue: singleBound ? (end !== null ? 'Do roka' : 'Od navedenog dana') : 'U navedenom periodu',
+        evidence: String(bound?.evidence ?? input).slice(0, 500), confidence: 0.9 }] };
+    }
+    if (!complete && !fixedComplete) {
       // Preserve a partial boundary only after every existing time guard has
       // accepted it. A deadline error may return before checking task bounds;
       // retain the clarification but withhold all unconfirmed schedule proposals.
@@ -1516,6 +1778,18 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
   }
   const facts = new Map(activeFacts.filter(f => f.status !== 'UNKNOWN').map(f => [f.fact_key, f.fact_value]));
   for (const proposal of proposals) facts.set(proposal.key, proposal.value);
+  // Owner, 06.12.2026: "sutra do 8 uveče" is a deadline, not a start. The review requires a start for FIXED_WINDOW, so a window
+  // without one would be asked "u koliko sati počinje", which the person never meant. Only a schedule decided in THIS message is
+  // read this way (an older fact is not re-interpreted), only when no start is known or proposed, and the deadline's own quote
+  // stays its evidence. A person who does need a fixed hour still says it, and the review shows "do" + the deadline to correct.
+  const deadlineNow = proposals.find(proposal => proposal.key === 'need.ends_at');
+  if (facts.get('need.schedule_kind') === 'FIXED_WINDOW' && !facts.has('need.starts_at') && calendarInstant(facts.get('need.ends_at')) !== null
+    && (deadlineNow || proposals.some(proposal => proposal.key === 'need.schedule_kind'))) {
+    facts.set('need.schedule_kind', 'FLEXIBLE');
+    const at = proposals.findIndex(proposal => proposal.key === 'need.schedule_kind');
+    if (at >= 0) proposals[at] = { ...proposals[at], value: 'FLEXIBLE', displayValue: 'Do roka' };
+    else proposals.push({ key: 'need.schedule_kind', value: 'FLEXIBLE', displayValue: 'Do roka', evidence: String(deadlineNow?.evidence ?? '') });
+  }
   if (!facts.has('need.people_needed') && dialogue?.next === 'REVIEW') {
     facts.set('need.people_needed', 1);
     proposals.push({ key: 'need.people_needed', value: 1, displayValue: '1 izvršilac', evidence: 'Podrazumevano za pojedinačni zadatak' });
@@ -1526,115 +1800,58 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
       proposals.push({ key: 'need.task_country_code', value: 'RS', displayValue: 'Srbija', evidence: 'Podrazumevano za izdanje za Srbiju' });
     }
   }
-  const missing = [...new Set(['need.description', 'need.people_needed', 'need.price_mode',
-    ...(facts.get('need.price_mode') === 'MY_PRICE' ? ['need.price_rsd', ...(Number(facts.get('need.people_needed')) > 1 ? ['need.price_basis'] : [])] : []),
-    'need.schedule_kind', ...(facts.get('need.schedule_kind') === 'FIXED_WINDOW' ? ['need.starts_at'] : []),
-    'need.task_country_code', 'need.task_geography',
-    ...(((facts.get('need.task_geography') as any)?.mode==='REMOTE'||(facts.get('need.task_geography') as any)?.acceptsRemote===true)&&!decodeServiceHandoff(facts.get('need.handoff'))?['need.handoff']:[]),
-    ...Object.entries(NEED_FACT_V2_DEFINITIONS).filter(([, definition]) => definition.requiredForDraft).map(([key]) => key)])]
-    .filter(key => !facts.has(key) || key==='need.handoff'&&!decodeServiceHandoff(facts.get(key)));
-  const questions: Record<string, string> = {
-    'need.description': 'Šta treba da se uradi?', 'need.people_needed': 'Koliko ljudi Vam treba?',
-    'need.price_mode': 'Imate li okvirni budžet ili želite da dobijete ponude?', 'need.price_rsd': facts.get('need.price_basis') === 'HOURLY' ? 'Koji budžet u dinarima po osobi po satu nudite?'
-      : facts.get('need.price_basis') === 'PER_PERSON' ? 'Koji budžet u dinarima po osobi nudite?' : 'Koji okvirni budžet u dinarima nudite?',
-    'need.price_basis': 'Da li je taj budžet ukupan za ceo zadatak ili po osobi?', 'need.schedule_kind': 'Kada treba da se uradi?',
-    'need.starts_at': 'Kog datuma i u koliko sati zadatak počinje?', 'need.ends_at': 'Kada se zadatak završava?',
-    'need.task_country_code': 'U kojoj državi je zadatak?', 'need.task_geography': 'Gde treba da se uradi?',
-    'need.handoff': 'Kako želite da preuzmete rezultat: digitalno, slanjem ili lično?',
-  };
-  const incompleteMessage = () => {
-    const key = missing.find(key => questions[key]);
-    return key ? questions[key] : 'Hvala! Fali mi još poneki detalj, pa da pripremim pregled.';
-  };
-  // A city-only stationary task is valid geography for categorisation, but not a
-  // ready point on the map. This is a conversation gate, NOT a public address or
-  // permission to publish; server-owned review still controls actual readiness.
+  // The state after this message: what the server will hold once these proposals are accepted. The model was told the state
+  // BEFORE the message (needProcessState); this is recomputed so a fact given right now is never asked again.
+  const missing = needMissingFacts(facts);
   const geography = facts.get('need.task_geography') as any;
-  const streetOrLandmark = facts.get('need.exact_address');
-  // A spoken neighborhood or POI belongs to the geography that Gemini already
-  // proposed. It starts a map SEARCH, never a verified coordinate or exact address.
-  // Requiring the private exact-address field caused endless repeated questions.
-  const tidyPlace = (part: unknown) => typeof part === 'string'
-    ? part.normalize('NFKC').toLocaleLowerCase('sr-Latn-RS').replace(/[^\p{L}\p{N}]+/gu, ' ').trim() : '';
-  const city = tidyPlace(geography?.start?.city);
-  const nearHint = [geography?.start?.area, geography?.start?.label].some(part => {
-    const hint = tidyPlace(part);
-    return !!hint && (hint !== city || /(?:centar|trg|korzo|bilo gde|ceo grad)/iu.test(hint)) && !['ovde', 'moja lokacija', 'trenutna lokacija', 'gde se nalazim'].includes(hint);
-  });
-  const hasPlaceHint = (typeof streetOrLandmark === 'string' && !!streetOrLandmark.trim()) || nearHint;
-  const cityOnlyStationary = geography?.mode === 'STATIONARY' && !hasPlaceHint;
-  const routePoints: Array<{name: string; target: string; point: any}> = geography?.mode === 'POINT_TO_POINT' || geography?.mode === 'MULTI_STOP'
-    ? [{name:'polazište',target:'polazište',point:geography.start},
-      ...(geography.waypoints ?? []).map((point: any, index: number) => ({name:`stanica ${index + 1}`,target:`stanicu ${index + 1}`,point})),
-      ...(geography.end ? [{name:'odredište',target:'odredište',point:geography.end}] : [])] : [];
-  const incompleteRoutePoint = routePoints.find(({point}) => {
-    const pCity = tidyPlace(point?.city);
-    const hasHint = [point?.area, point?.label, point?.city].some(part => {
-      const hint = tidyPlace(part);
-      return !!hint && !['ovde','moja lokacija','trenutna lokacija','gde se nalazim'].includes(hint);
-    });
-    return !pCity || !hasHint;
-  });
-  const routeQuestion = incompleteRoutePoint && (!tidyPlace(incompleteRoutePoint.point?.city)
-    ? `U kom gradu je ${incompleteRoutePoint.name}?`
-    : `Koju ulicu, deo grada ili orijentir da koristimo za ${incompleteRoutePoint.target}?`);
-  const nearestPlaceQuestion = 'U kom delu grada je to? Dovoljna je ulica ili neki poznat orijentir, a tačno mesto ćemo proveriti na mapi.';
-  const mapConfirmationMessage = 'Na mapi sam predložio mesto. Pomerite pin ako treba, pa ga potvrdite.';
-  const routeMapMessage = 'Odlično 🙂 Još samo na mapi proverite polazište i odredište, pa ih potvrdite.';
-  const nextPlaceMessage = cityOnlyStationary ? nearestPlaceQuestion : routeQuestion
-    || (routePoints.length ? routeMapMessage : geography?.mode === 'STATIONARY' && hasPlaceHint ? mapConfirmationMessage
-      : 'Hvala, skoro smo gotovi. Pregled zadatka pojaviće se čim sve proverim.');
+  const place = { geography: geography && typeof geography === 'object' ? geography : null,
+    exactAddress: typeof facts.get('need.exact_address') === 'string' ? facts.get('need.exact_address') as string : null };
   let assistantMessage = turn.assistantMessage;
+  const placeChanged = proposals.some(p => ['need.task_geography', 'need.task_country_code', 'need.exact_address'].includes(p.key));
+  const mapPending = mapStepPending(place, placeState, placeChanged);
+  const personAsks = /[?？]\s*$/u.test(input.trim());
+  // The one fallback of the ordinary conversation: used only when the model's own reply does not ask for what is still required.
+  const stillNeeded = () => {
+    const key = missing.find(key => NEED_MISSING_WORDS[key]);
+    return key ? `Hvala! Još mi treba ${NEED_MISSING_WORDS[key]}.` : turn.assistantMessage;
+  };
   if (dialogue?.next === 'ASK') {
-    // A city-only geography fact does not answer which part of that city. Keep
-    // the model's complete reply (including a direct answer before its question)
-    // when that human location detail is genuinely missing. This is typed-state
-    // completeness, not keyword detection of the user's intent or map approval.
-    const needsPlaceDetail = dialogue.questionKey === 'need.task_geography' && (cityOnlyStationary || !!incompleteRoutePoint);
+    // A city alone does not answer which part of it while the map cannot open yet: a question about the place stays the model's.
+    const placeDetailWanted = dialogue.questionKey === 'need.task_geography' && !!place.geography && place.geography.mode !== 'REMOTE'
+      && !mapCanOpen(place, false);
     const clarifyingApplicationDeadline = applicationDeadlineEnabled() && dialogue.questionKey === 'need.response_deadline'
       && !facts.has('need.response_deadline') && pendingDeadlineQuestion;
-    // Use the effective facts, including this very reply. A general description
-    // does not prove that its scope is clear; CLARIFY/description may still ask
-    // a useful detail such as room area without restarting the whole interview.
+    // Use the effective facts, including this very reply. A general description does not prove its scope is clear.
     const askingAlreadyKnown = dialogue.questionKey !== 'need.description' && facts.has(dialogue.questionKey);
-    // A complete REMOTE draft does not require the person to say "završi".
-    // The model cannot prolong it by asking for optional facts or a known fact.
-    // This is only a REVIEW intent: server-signed preparation and Publish stay
-    // separate; an explicit user question is answered before any next step.
-    const personAsks = /[?？]\s*$/u.test(input.trim());
-    // Filled fields do not prove that a generic description is unambiguous.
-    // Keep one explicit scope clarification; optional ALLOW questions and
-    // repeated scalar/location questions still stop at the complete draft.
     const clarifyingScope = turn.safety === 'CLARIFY' && dialogue.questionKey === 'need.description';
     if (!missing.length && geography?.mode === 'REMOTE' && !clarifyingApplicationDeadline && !clarifyingScope && !personAsks) {
+      // A complete REMOTE draft does not wait for optional questions; the review is prepared by the app, not by this reply.
       assistantMessage = 'Super, imam sve što mi treba 🙂 Pregled zadatka pojaviće se čim ga server potvrdi, a ništa se ne objavljuje bez Vaše potvrde.';
       dialogue = { ...dialogue, next: 'REVIEW', questionKey: '' };
-    } else if (missing.length && !questions[dialogue.questionKey] && !needsPlaceDetail && !clarifyingApplicationDeadline && !personAsks) {
-      // Required information takes priority over unrelated optional details,
-      // while preserving natural AI phrasing when it already asks a genuine question.
-      const key = missing.find(key => questions[key]);
-      if (key) {
-        if (!turn.assistantMessage.includes('?') || dialogue.questionKey === 'need.exact_address') {
-          assistantMessage = incompleteMessage();
-        }
-        dialogue = { ...dialogue, next: 'ASK', questionKey: key };
-      }
-    } else if (askingAlreadyKnown && !needsPlaceDetail && !clarifyingApplicationDeadline && !personAsks) {
-      assistantMessage = missing.length ? incompleteMessage() : nextPlaceMessage;
-      const key = missing.find(key => questions[key]);
+    } else if (askingAlreadyKnown && !placeDetailWanted && !clarifyingApplicationDeadline && !personAsks) {
+      // Asking again for what is already known was the loop of the WI-30 check; the next real step is said instead.
+      assistantMessage = missing.length ? stillNeeded() : needNextStepMessage(place, mapPending);
+      const key = missing[0];
       dialogue = { ...dialogue, next: key ? 'ASK' : 'ACK', questionKey: key ?? '' };
+    } else if (missing.length && !turn.assistantMessage.includes('?') && !clarifyingApplicationDeadline && !personAsks) {
+      // ASK without a question: something required is still missing, so it is asked.
+      assistantMessage = stillNeeded();
+      dialogue = { ...dialogue, questionKey: missing[0] };
     }
-  } else if (dialogue?.next === 'REVIEW' && missing.length) {
-    assistantMessage = turn.assistantMessage.includes('?') ? turn.assistantMessage : incompleteMessage();
-  } else if (!missing.length && dialogue?.next === 'REVIEW' && routePoints.length) {
-    assistantMessage = routeQuestion || (turn.assistantMessage.trim() || routeMapMessage);
-  } else if (!missing.length && dialogue?.next === 'REVIEW' && geography?.mode === 'STATIONARY'
-    && !(typeof streetOrLandmark === 'string' && streetOrLandmark.trim())) {
-    assistantMessage = cityOnlyStationary ? (turn.assistantMessage.includes('?') ? turn.assistantMessage : nearestPlaceQuestion) : (turn.assistantMessage.trim() || mapConfirmationMessage);
+  } else if (dialogue?.next === 'REVIEW' && missing.length && !turn.assistantMessage.includes('?')) {
+    // "Ready" while something required is missing is not said: the missing piece is asked.
+    assistantMessage = stillNeeded();
+  } else if (!missing.length && mapPending === true && (!personAsks || dialogue?.next === 'REVIEW')
+    && /nacrt|pregled|нацрт|преглед/iu.test(turn.assistantMessage) && !/map|мап/iu.test(turn.assistantMessage)) {
+    // AI-7: the server KNOWS a point of the current place still waits on the map, so "the draft is ready" is not said; the real
+    // next step is. Without that knowledge (no placeState) the model's reply stays. "Može li sad pregled?" answered with a review
+    // invitation gets the honest answer; an answer to another question stays the model's.
+    assistantMessage = personAsks ? 'Još ne: prvo označite i potvrdite mesto na mapi, a pregled zadatka se zatim pojavljuje sam.'
+      : needNextStepMessage(place, true);
   }
   // ACK is not permission to replace the answer with another robotic template.
   // The validated assistantMessage is already bounded and is not publication authority.
-  return { ...turn, proposals, assistantMessage, dialogue };
+  return { ...turn, proposals, assistantMessage, dialogue, ...(placeState && !missing.length ? { stepChecked: true } : {}) };
 }
 
 Deno.serve(async (req: Request) => {
@@ -1750,7 +1967,7 @@ Deno.serve(async (req: Request) => {
     }
     serviceRoleKey = readSupabaseServiceKey(name => Deno.env.get(name)) ?? '';
     if (!serviceRoleKey) return response(500, { code: 'SERVER_CONFIG_ERROR', message: 'Serverska konfiguracija nije dostupna.' });
-    let history: any[], activeFacts: any[];
+    let history: any[], activeFacts: any[], placeState: NeedPlaceState | null = null;
     if (recoveryMode) {
       const runtimeReady = preparedPath && schemaVersion === NEED_FACT_SCHEMA_V2
         && Deno.env.get('AI_PROVIDER') === 'gemini' && Deno.env.get('GEMINI_MODEL') === 'gemini-3.8-flash'
@@ -1806,7 +2023,7 @@ Deno.serve(async (req: Request) => {
       attemptId = claim.attemptId; claimedTurnId = value.turn.turnId;
       if (!validClaimContext(claim.context)) throw new Error('AI_CONTEXT_INVALID');
       preparedSourceContext = claim.context;
-      history = claim.context.history; activeFacts = claim.context.activeFacts;
+      history = claim.context.history; activeFacts = claim.context.activeFacts; placeState = claimPlaceState(claim.context.placeState);
     } else {
       const headers = { apikey: anonKey, Authorization: authorization };
       const [messages, facts] = await Promise.all([
@@ -1866,7 +2083,7 @@ Deno.serve(async (req: Request) => {
       const budget = await reserveAiTestBudget({ supabaseUrl, serviceRoleKey, accountId, operationId: requestId, kind: 'LLM', signal });
       if (!budget.admitted || budget.replay) {
         await retireAttempt();
-        return response(503, { code: budget.code, message: 'Probni AI zahtev nije odobren. Proverite prethodni ishod ili test limit.' });
+        return response(503, { code: budget.code, message: 'AI zahtev trenutno nije odobren. Proverite ishod prethodne poruke pre ponovnog slanja.' });
       }
       if (schemaVersion === NEED_FACT_SCHEMA_V2) {
         // Persist dispatch intent before any provider I/O. Lost ACK, timeout or
@@ -1931,7 +2148,7 @@ Deno.serve(async (req: Request) => {
         (usage) => { reportedUsage = usage; }, locationContext, imageBase64, imageMime, pendingClarificationHint,
         maxProposals,
         needsTree ? {catalog:fullCatalog,onDecisions:(decisions) => { taxonomyDecisions=decisions; }} : undefined,
-        preparedPath ? {current:preparedRecovery,admit:admitPrepared} : undefined,mixedExecution,onTextComplete);
+        preparedPath ? {current:preparedRecovery,admit:admitPrepared} : undefined,mixedExecution,onTextComplete,placeState);
       if (locationContext) {
         // A validated answer to the shown question (e.g. 'to je to') stays a map
         // confirmation. Explicit task publication can never take that route.
@@ -1999,7 +2216,7 @@ Deno.serve(async (req: Request) => {
         if (effectiveDecisions.length === 0 && exactReuseAllowed && classificationService && effMode && fullCatalog?.verifiedComplete) {
           const { leaf: matchingLeaf, ambiguous } = needCatalogIdentity(fullCatalog, classificationService);
           if (ambiguous)
-            classificationTechnicalMessage = 'Povezivanje usluge zahteva dodatnu proveru. Ne morate ponavljati opis posla.';
+            classificationTechnicalMessage = 'Hvala. Vrstu posla još proveravamo; ne morate ništa da ponavljate.';
           if (matchingLeaf) {
             effectiveDecisions = effModes.map(mode => ({
               service: classificationService,
@@ -2044,7 +2261,12 @@ Deno.serve(async (req: Request) => {
         && !taxonomyPlan && !builtTaxonomy
         && aiTurn.dialogue?.next === 'ACK'
         && !/\?|sprem|pregled|objav|sačuv|sacuv|upis|potvrd|kategor|poveza|vezan|aktiv/iu.test(aiTurn.assistantMessage);
-      if (categoryPresent && !locationContext && !plainAcknowledgement)
+      // AI-7 DEV probe 06.12: the work was already classified on an earlier turn (nothing about it changed now, no pending
+      // question) and this reply's next-step claims were checked against the server map/review state. A missing repeated decision
+      // is not "still checking the work": the model's checked reply stays.
+      const checkedUnchangedWork = unchangedClassificationInput && !pendingClarificationHint && !taxonomyPlan && !builtTaxonomy
+        && aiTurn.stepChecked === true;
+      if (categoryPresent && !locationContext && !plainAcknowledgement && !checkedUnchangedWork)
         aiTurn = withUnresolvedSinglePassReply(aiTurn, builtTaxonomy, taxonomyPlan, classificationService ?? '', classificationTechnicalMessage);
       if (builtTaxonomy?.proposals?.length && !taxonomyPlan) console.info('NEED_TAXONOMY_HINT_CAPTURE', 'PAYLOAD_UNAVAILABLE');
       // Paired SQL/Edge promotion is required. Never fall back to a split write

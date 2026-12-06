@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
+import { memo, useEffect, useMemo, useState, type MutableRefObject } from 'react';
 import { Animated, AppState, Easing, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useReducedMotion } from '../system/motion';
@@ -42,7 +42,7 @@ function AnimatedAssistantArt({ size }: Pick<AiAssistantArtProps, 'size'>) {
     let running = false, generation = 0;
     const stop = () => {
       // Invalidate callbacks before stopping: native stop may call completion synchronously.
-      running = false; generation++;
+      running = false; generation = generation + 1;
       if (timer !== undefined) clearTimeout(timer);
       timer = undefined;
       floatLoop?.stop(); eyeRun?.stop();
@@ -78,7 +78,7 @@ function AnimatedAssistantArt({ size }: Pick<AiAssistantArtProps, 'size'>) {
     const start = () => {
       if (running) return;
       running = true;
-      const owner = ++generation;
+      generation = generation + 1; const owner = generation;
       floatLoop = Animated.loop(Animated.sequence([
         Animated.timing(floatAnim, { toValue: 1, duration: sys.motion.assistant.floatHalf,
           easing: Easing.inOut(Easing.sin), useNativeDriver: true, isInteraction: false }),
@@ -168,6 +168,12 @@ function AnimatedAssistantArt({ size }: Pick<AiAssistantArtProps, 'size'>) {
 }
 
 export type AssistantWelcomeMemory = { key: string | undefined; consumed: boolean };
+/** True the first time this conversation's opening is shown; marks it consumed (the shell owns the memory). */
+function consumeWelcome(memory: MutableRefObject<AssistantWelcomeMemory>, key: string | undefined): boolean {
+  const first = memory.current.key !== key || !memory.current.consumed;
+  memory.current = { key, consumed: true };
+  return first;
+}
 
 /** One short opacity arrival for an empty conversation. Not a hand-wave or listening animation.
  * The shell owns the memory so hiding the opening for the keyboard cannot replay it. */
@@ -176,10 +182,9 @@ export function AiAssistantWelcome({ conversationKey, memory }: {
   memory: MutableRefObject<AssistantWelcomeMemory>;
 }) {
   const reduced = useReducedMotion();
-  const opacity = useRef(new Animated.Value(1)).current;
+  const [opacity] = useState(() => new Animated.Value(1));
   useEffect(() => {
-    const first = memory.current.key !== conversationKey || !memory.current.consumed;
-    memory.current = { key: conversationKey, consumed: true };
+    const first = consumeWelcome(memory, conversationKey);
     opacity.stopAnimation(); opacity.setValue(1);
     if (!first || reduced || AppState.currentState !== 'active') return;
     opacity.setValue(0);

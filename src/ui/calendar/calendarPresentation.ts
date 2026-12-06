@@ -51,8 +51,8 @@ export function civilInstant(date: string, time: string, timezone: string): { va
         return wall.date === date && wall.time === fullTime;
       });
     if (candidates.length !== 1) return { value: null, error: candidates.length === 0
-      ? 'Ovo vreme ne postoji zbog pomeranja sata. Izaberi drugo vreme.'
-      : 'Ovo vreme se ponavlja zbog pomeranja sata. Izaberi nedvosmisleno vreme.' };
+      ? 'Ovo vreme ne postoji zbog pomeranja sata. Izaberite drugo vreme.'
+      : 'Ovo vreme se ponavlja zbog pomeranja sata. Izaberite nedvosmisleno vreme.' };
     return { value: candidates[0].toISOString(), error: null };
   } catch { return { value: null, error: 'Proverite vremensku zonu.' }; }
 }

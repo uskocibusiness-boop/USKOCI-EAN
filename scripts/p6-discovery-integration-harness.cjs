@@ -27,9 +27,6 @@ function clients(client, options = {}) {
       assert.ok(ids.length <= 100); overlayCalls.push({ mode: 'profiles', rows: ids.length });
       return new Map(ids.map(value => [value, null]));
     },
-    urgencies: async rows => {
-      assert.ok(rows.length <= 100); overlayCalls.push({ mode: 'urgencies', rows: rows.length }); return new Map();
-    },
   };
   return { ...h, transport, overlayCalls, ...page, ...spatial,
     owner: () => h.load('src/data/discoveryV1Owner.ts').createDiscoveryV1Owner(transport, options.isCurrent),

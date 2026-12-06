@@ -5,6 +5,8 @@ import { T } from '../Text';
 import { ProductSheet, SHEET_TOUCH } from '../product/ProductSheet';
 import { useReducedMotion } from './motion';
 import { brandAction, sheetLift, sys } from './tokens';
+import { useSyncRef } from '../../hooks/useSyncRef';
+import { attemptNow } from '../../lib/settle';
 
 /**
  * How long a confirmed command holds the sheet before Back and a tap outside work again. A command and its re-read can
@@ -73,7 +75,7 @@ function useConfirmFlow({ onConfirm, onCancel, onClosed }: Pick<ConfirmRequest, 
   // A command that has run for SLOW_COMMAND_MS no longer holds the person in the question.
   const [slow, setSlow] = useState(false);
   const decided = useRef(false), closed = useRef(false), alive = useRef(true);
-  const latest = useRef({ onCancel, onClosed }); latest.current = { onCancel, onClosed };
+  const latest = useRef({ onCancel, onClosed }); useSyncRef(latest, { onCancel, onClosed });
   const decline = useCallback(() => { if (decided.current) return; decided.current = true; latest.current.onCancel?.(); }, []);
   const ended = useCallback(() => { decline(); if (closed.current) return; closed.current = true; latest.current.onClosed(); }, [decline]);
   // Taken away by its screen (retired, or the branch that drew it is gone): that is not a confirm.
@@ -86,8 +88,9 @@ function useConfirmFlow({ onConfirm, onCancel, onClosed }: Pick<ConfirmRequest, 
   const confirm = (dismiss: () => void) => {
     if (decided.current) return;
     decided.current = true;
-    let result: unknown;
-    try { result = onConfirm?.(); } catch (error) { dismiss(); throw error; }
+    const run = attemptNow((): unknown => onConfirm?.());
+    if (run.threw) { dismiss(); throw run.error; }
+    const result = run.value;
     if (result && typeof (result as PromiseLike<unknown>).then === 'function') {
       setBusy(true);
       // Busy until the question is gone: the button does not flash back to pressable while it leaves.
@@ -130,13 +133,13 @@ function ConfirmContentDialog({ title, message, confirmLabel, cancelLabel = 'Odu
     backdropHint={outsideHint(busy, cancelLabel)}
     footer={dismiss => <View style={s.actions}>
       <Press testID="confirm-sheet-confirm" accessibilityRole="button" accessibilityLabel={confirmLabel}
-        accessibilityState={{ disabled: busy, busy }} disabled={busy} haptic={busy ? 'none' : danger ? 'medium' : 'light'}
+        accessibilityState={{ disabled: busy, busy }} disabled={busy}
         onPress={() => confirm(dismiss)} style={[s.confirm, danger && s.danger]}>
         {busy ? <ActivityIndicator accessibilityElementsHidden importantForAccessibility="no-hide-descendants" color={sys.color.onGreen} /> : null}
         <T variant="action" style={s.onFilled}>{confirmLabel}</T>
       </Press>
       {cancelLabel === null ? null : <Press testID="confirm-sheet-cancel" accessibilityRole="button" accessibilityLabel={cancelLabel}
-        accessibilityState={{ disabled: busy }} disabled={busy} haptic="select" onPress={() => cancel(dismiss)} style={s.cancel}>
+        accessibilityState={{ disabled: busy }} disabled={busy} onPress={() => cancel(dismiss)} style={s.cancel}>
         {/* While the command runs the quiet way out is grey, as a button that cannot be used is: never a faded ghost. */}
         <T variant="action" style={busy ? s.quietOff : s.quiet}>{cancelLabel}</T>
       </Press>}
@@ -190,13 +193,13 @@ function ConfirmDialog({ title, message, confirmLabel, cancelLabel = 'Odustanite
         </ScrollView>
         <View style={s.actions}>
           <Press testID="confirm-sheet-confirm" accessibilityRole="button" accessibilityLabel={confirmLabel}
-            accessibilityState={{ disabled: busy, busy }} disabled={busy} haptic={busy ? 'none' : danger ? 'medium' : 'light'}
+            accessibilityState={{ disabled: busy, busy }} disabled={busy}
             onPress={() => confirm(ended)} style={[s.confirm, danger && s.danger]}>
             {busy ? <ActivityIndicator accessibilityElementsHidden importantForAccessibility="no-hide-descendants" color={sys.color.onGreen} /> : null}
             <T variant="action" style={s.onFilled}>{confirmLabel}</T>
           </Press>
           {cancelLabel === null ? null : <Press testID="confirm-sheet-cancel" accessibilityRole="button" accessibilityLabel={cancelLabel}
-            accessibilityState={{ disabled: busy }} disabled={busy} haptic="select" onPress={() => cancel(ended)} style={s.cancel}>
+            accessibilityState={{ disabled: busy }} disabled={busy} onPress={() => cancel(ended)} style={s.cancel}>
             {/* While the command runs the quiet way out is grey, as a button that cannot be used is: never a faded ghost. */}
             <T variant="action" style={busy ? s.quietOff : s.quiet}>{cancelLabel}</T>
           </Press>}

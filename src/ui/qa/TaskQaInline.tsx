@@ -81,7 +81,7 @@ function Thread({ ready, disabled, now, onAsk, onAnswer, onOpenAll }: Pick<TaskQ
       </View>}
     {ready.shown.length && ready.olderVersion ? <T variant="note" tone="muted">Neka ranija pitanja pripadaju starijoj verziji zadatka.</T> : null}
     {ready.all > ready.shown.length ? <Press accessibilityRole="button" accessibilityLabel={`Prikažite sva pitanja (${ready.all})`}
-      accessibilityState={{ disabled }} disabled={disabled} onPress={onOpenAll} haptic="select" scaleTo={sys.motion.scale.row} style={s.more}>
+      accessibilityState={{ disabled }} disabled={disabled} onPress={onOpenAll} scaleTo={sys.motion.scale.row} style={s.more}>
       <T variant="bodyStrong" style={s.moreText}>{`Prikažite sva pitanja (${ready.all})`}</T>
       <Glyph name="caret-right" size={16} tone="green" />
     </Press> : null}
@@ -97,7 +97,7 @@ function Row({ item, viewer, canAnswer, disabled, now, onAnswer }: {
     // Who answered: to the owner it is his own answer. Only the stranger's read says when; the owner's read does not.
     // "Upravo" is a sentence's first word elsewhere; in the middle of this line it is not capitalised.
     const age = item.answeredAt ? starost(item.answeredAt, { sada: now }) : null;
-    const by = [viewer === 'OWNER' ? 'Tvoj odgovor' : 'Odgovor osobe koja je objavila zadatak', age === 'Upravo' ? 'upravo' : age, item.edited ? 'izmenjeno' : null]
+    const by = [viewer === 'OWNER' ? 'Vaš odgovor' : 'Odgovor osobe koja je objavila zadatak', age === 'Upravo' ? 'upravo' : age, item.edited ? 'izmenjeno' : null]
       .filter(Boolean).join(' · ');
     return <View style={s.item}>
       <T variant="bodyStrong">{item.question}</T>

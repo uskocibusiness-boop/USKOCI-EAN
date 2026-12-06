@@ -13,7 +13,8 @@ export type QuickChip = { key: string; label: string; selected: boolean; onPress
 /** Which tasks the list is about: every open task, or only the ones that match the person's own work profile. */
 export type ScopeKey = 'all' | 'forMe';
 /** The one word of the scope that is a capsule: on, the list is about the tasks that fit the person's own work profile. */
-export const FOR_ME = 'Za Vas';
+// O-05: one name, "Za mene", everywhere (Početna's section and this capsule).
+export const FOR_ME = 'Za mene';
 
 /**
  * The one row of capsules over the map, under the primary Filteri control (UX plan 2.13 and section P; the owner's phone of 7 and 8 Oct
@@ -51,8 +52,7 @@ export function DiscoveryChipRow({ forMeAvailable = false, scope = 'all', onScop
 function Capsule({ label, selected, removable = false, hint, testID, onPress }: {
   label: string; selected: boolean; removable?: boolean; hint?: string; testID?: string; onPress: () => void;
 }) {
-  return <Press testID={testID} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{ selected }}
-    haptic="select" scaleTo={sys.motion.scale.button} hitSlop={0} onPress={onPress}
+  return <Press testID={testID} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{ selected }} scaleTo={sys.motion.scale.button} hitSlop={0} onPress={onPress}
     style={s.touch}>
     <View style={[s.chip, selected && s.chipOn]}>
     {selected && !removable ? <Glyph name="check" size={16} tone="ink" /> : null}

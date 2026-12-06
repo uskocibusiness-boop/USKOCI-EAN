@@ -7,7 +7,7 @@ import { createPagedListPager, type PagedListOptions, type PagedListState } from
  * version fences, the dedupe by key, the depth a return re-reads, the bounded read of the rest — lives in `pagedListPager` and is proved there. An application is known by its `prijavaId`; the
  * reader is bound to the task by the screen, so a pager never outlives the task it was made for.
  */
-export type CandidatesPageReader = (request: CandidatesPageRequest) => Promise<CandidatesPage>;
+export type CandidatesPageReader = (request: CandidatesPageRequest, signal?: AbortSignal) => Promise<CandidatesPage>;
 export type CandidatesPagerState = PagedListState<KandidatProjekcija, CandidatesScope, CandidatesCounts>;
 type Options = Omit<PagedListOptions<KandidatProjekcija, CandidatesScope, CandidatesCursor, CandidatesCounts>, 'keyOf' | 'limit' | 'readPage'> & { readPage: CandidatesPageReader; limit?: number };
 

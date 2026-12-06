@@ -7,6 +7,7 @@ import { useSesija, sesijaSada } from '../../../store/sesija';
 import { useConfirmSheet } from '../../../ui/system/ConfirmSheet';
 import { DetailTopBar } from '../../../ui/system/DetailTopBar';
 import { sys } from '../../../ui/system/tokens';
+import { useSyncRef } from '../../../hooks/useSyncRef';
 type ActionScope = { accountId: string; revision: number; leaving: boolean };
 
 /**
@@ -18,6 +19,9 @@ type ActionScope = { accountId: string; revision: number; leaving: boolean };
  * The bar says "Podešavanja": the screen is opened from Profil and from the gear of Obaveštenja, and the name it had ("Podešavanja
  * obaveštenja") wrapped to two lines on the owner's phone. Nothing here owns the data: this route owns only the leaving.
  */
+/** The visit dispatches its exit once: the flag lives on its scope object, set outside render (WI-40). */
+function markLeaving(scope: ActionScope) { scope.leaving = true; }
+
 export default function PushSettings() {
  const { user, accountRevision } = useSesija(); const accountId = user?.id;
  // Unsaved changes. Going back used to throw them away without a word.
@@ -28,7 +32,7 @@ export default function PushSettings() {
  const owner = useRef<ActionScope | null>(null);
  const [renderedOwner, setRenderedOwner] = useState<ActionScope | null>(null);
  const view = useMemo(() => ({ dirty, writing }), [dirty, writing]);
- const latestView = useRef(view); latestView.current = view;
+ const latestView = useRef(view); useSyncRef(latestView, view);
  const closeConfirm = confirm.close;
  useFocusEffect(useCallback(() => {
   const scope = accountId ? { accountId, revision: accountRevision, leaving: false } : null; owner.current = scope;
@@ -46,7 +50,7 @@ export default function PushSettings() {
   // must not retire the only screen that owns its readback/unknown outcome.
   if (!current() || !renderedOwner || latestView.current.writing) return;
   // Native blur may follow another press: this visit dispatches its exit only once.
-  renderedOwner.leaving = true;
+  markLeaving(renderedOwner);
   if (router.canGoBack()) router.back(); else router.replace('/profil');
  }
  /** Asks before unsaved changes are thrown away; the step itself runs its own checks when it is confirmed. */
@@ -54,12 +58,12 @@ export default function PushSettings() {
   if (!current() || latestView.current.writing) return;
   if (!dirty) { proceed(); return; }
   // "Odustanite" could be read as giving up the changes; the way out of this question keeps them (as on Dostupnost).
-  confirm.ask({ title: 'Odbaciti izmene?', message: 'Izmene vrsta obaveštenja i tihih sati nisu sačuvane.', confirmLabel: 'Odbaci izmene',
+  confirm.ask({ title: 'Odbaciti izmene?', message: 'Izmene vrsta obaveštenja i tihih sati nisu sačuvane.', confirmLabel: 'Odbacite izmene',
    cancelLabel: 'Nastavite uređivanje', tone: 'danger', onConfirm: () => { if (current()) proceed(); } });
  }
  const requestBack = () => discardThen(back);
  // Android's own Back asks the same question while something is unsaved; with nothing unsaved it leaves as always.
- const latestBack = useRef({ dirty, writing, requestBack }); latestBack.current = { dirty, writing, requestBack };
+ const latestBack = useRef({ dirty, writing, requestBack }); useSyncRef(latestBack, { dirty, writing, requestBack });
  useFocusEffect(useCallback(() => {
   const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
    if (latestBack.current.writing) return true;

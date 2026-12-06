@@ -3,7 +3,7 @@ import { agreementStorageSerial, captureAgreementStorageOwner } from './agreemen
 import type { AgreementUploadRef } from './agreementPhotoClientService';
 import { positiveInteger, record, uuid } from './serverReceipt';
 
-type Storage = { getItem(key: string): Promise<string | null>; setItem(key: string, value: string): Promise<void> };
+type Storage = { getItem(key: string): Promise<string | null>; setItem(key: string, value: string): Promise<void>; removeItem(key: string): Promise<void> };
 /** One journal per upload kind: its own key space (an older build that only knows photos never reads a voice key), its own capacity and error names. */
 type Kind = Readonly<{ namespace: 'photos' | 'voice'; capacity: number; prefix: 'PHOTO' | 'VOICE' }>;
 const PHOTOS: Kind = { namespace: 'photos', capacity: 6, prefix: 'PHOTO' };
@@ -51,7 +51,10 @@ function createJournal(kind: Kind, storage: Storage) {
       if (found && !exactRef(found, captured)) throw new Error(`${kind.prefix}_JOURNAL_CONFLICT`);
       const uploads = remove ? old.filter(v => !exactRef(v, captured)) : found ? old : [...old, captured];
       if (uploads.length > kind.capacity) throw new Error(`${kind.prefix}_JOURNAL_CAPACITY`);
-      await storage.setItem(key, JSON.stringify({ version: 1, accountId, agreementId: captured.agreementId, uploads }));
+      // F-348: the last identity leaves no empty envelope behind; the key itself is removed in the
+      // same owner-scoped serial step. Older empty envelopes still read as an empty journal.
+      if (uploads.length === 0) await storage.removeItem(key);
+      else await storage.setItem(key, JSON.stringify({ version: 1, accountId, agreementId: captured.agreementId, uploads }));
       return uploads;
     });
   }

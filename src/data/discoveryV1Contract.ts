@@ -31,7 +31,7 @@ export type DiscoveryV1Cursor = { scopeKey: string; section: 0 | 1; sortAt: stri
 export type DiscoveryV1Pin = { lat: number; lng: number; precision: 'COARSE_1KM' };
 export type DiscoveryV1Item = {
   id: string; revision: number; sortAt: string; publishedAt: string; title: string; category: string;
-  status: 'PUBLISHED' | 'SELECTION'; urgent: boolean; scheduleKind: string; startsAt: string | null; endsAt: string | null;
+  status: 'PUBLISHED' | 'SELECTION'; scheduleKind: string; startsAt: string | null; endsAt: string | null;
   executionLocationMode: string | null; taskCountryCode: string | null; taskTimezone: string | null;
   verifiedIdentityRequired: boolean; approximateCity: string | null; approximateArea: string | null; pin: DiscoveryV1Pin | null;
   requiredSlots: number; coveredSlots: number; requiredSkills: string[]; requiredTools: string[]; requiredVehicles: string[];
@@ -110,8 +110,8 @@ function decodeItem(value: unknown, asOf: string): DiscoveryV1Item {
     'executionLocationMode','taskCountryCode','taskTimezone','verifiedIdentityRequired','approximateCity','approximateArea','pin',
     'requiredSlots','coveredSlots','requiredSkills','requiredTools','requiredVehicles','requiredLicenses','minimumExperienceYears',
     'priceMode','requesterPriceRsd','priceBasis','requesterProfileId','responseDeadline','acceptsApplications','publicTopology','criticalConditions'];
-  // The retired DB projection omits urgency. Accept the old boolean during the
-  // staged rollout, but never allow historical data to affect the new client.
+  // The retired DB projection omits urgency. An older server may still send the boolean: it is shape-checked
+  // and dropped, so historical data never reaches the client.
   exact(row, Object.hasOwn(row, 'urgent') ? [...fields, 'urgent'] : fields, 'DISCOVERY_V1_ITEM_SHAPE');
   if (Object.hasOwn(row, 'urgent') && typeof row.urgent !== 'boolean') invalid('DISCOVERY_V1_ITEM_SHAPE');
 
@@ -124,7 +124,6 @@ function decodeItem(value: unknown, asOf: string): DiscoveryV1Item {
   const category = text(row.category, 'DISCOVERY_V1_ITEM_CATEGORY', 120);
   if (!title.trim() || !category.trim()) invalid('DISCOVERY_V1_ITEM_TEXT_EMPTY');
   if (row.status !== 'PUBLISHED' && row.status !== 'SELECTION') invalid('DISCOVERY_V1_ITEM_STATUS');
-  const urgent = false;
   const scheduleKind = text(row.scheduleKind, 'DISCOVERY_V1_ITEM_SCHEDULE', 32);
   if (!scheduleKinds.has(scheduleKind)) invalid('DISCOVERY_V1_ITEM_SCHEDULE');
   const startsAt = nullableInstant(row.startsAt, 'DISCOVERY_V1_ITEM_START');
@@ -168,7 +167,7 @@ function decodeItem(value: unknown, asOf: string): DiscoveryV1Item {
     if (!normalized || normalized.mode !== executionLocationMode) invalid('DISCOVERY_V1_ITEM_TOPOLOGY');
   }
   const criticalConditions = nullableStrings(row.criticalConditions, 'DISCOVERY_V1_ITEM_CONDITIONS');
-  return { id, revision, sortAt, publishedAt, title, category, status: row.status as 'PUBLISHED'|'SELECTION', urgent, scheduleKind,
+  return { id, revision, sortAt, publishedAt, title, category, status: row.status as 'PUBLISHED'|'SELECTION', scheduleKind,
     startsAt, endsAt, executionLocationMode, taskCountryCode, taskTimezone, verifiedIdentityRequired, approximateCity,
     approximateArea, pin, requiredSlots, coveredSlots, requiredSkills, requiredTools, requiredVehicles, requiredLicenses,
     minimumExperienceYears, priceMode, requesterPriceRsd, priceBasis, requesterProfileId, responseDeadline, acceptsApplications,

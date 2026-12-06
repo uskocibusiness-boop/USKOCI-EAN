@@ -25,6 +25,8 @@ export type GivenRating = {
   /** The Dogovor's own title, as the list read it. */ title: string;
   /** The written comment (D12), only where the build and the backend carry comments. */ comment: string | null;
   /** The other side of the Dogovor, as the Dogovor named them; absent when it did not. */ person: GivenPerson | null;
+  /** O-33: the role the person had in that Dogovor (the same words as on a received review); null when the Dogovor did not say. */
+  givenAs: 'REQUESTER' | 'WORKER' | null;
 };
 
 /** The finished Dogovori of a list, in the order it came (newest first). Only a finished Dogovor can have been rated. */
@@ -36,10 +38,12 @@ export function givenRating(agreement: DogovorProjekcija, context: ReviewContext
   const review = context.review;
   if (!review) return null;
   const other = agreement.ucesnici.find(participant => participant.id === context.targetAccountId);
+  const own = agreement.ucesnici.find(participant => participant.viSte);
   const comment = typeof review.comment === 'string' && review.comment.trim() ? review.comment : null;
   return {
     agreementId: agreement.id, rating: review.rating, createdAt: review.createdAt, title: agreement.naslov, comment,
     person: other ? { name: other.ime?.trim() || null, initials: other.inicijali?.trim() || null, profileId: other.profilId } : null,
+    givenAs: own?.uloga === 'uskocer' ? 'WORKER' : own?.uloga === 'narucilac' ? 'REQUESTER' : null,
   };
 }
 

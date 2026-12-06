@@ -47,7 +47,7 @@ test('the task screen: back and four premium 3D icons on top (handshake, blue pa
   has(page,"<TaskTopBar owner selected=\"overview\"",'the published task of the owner wears the same row (owner, 25.11.2026)');
   has(route,"params: { needId: id, role: 'narucilac', title: potreba.naslov, pane: tab }",'its parts open the task screen of the Dogovor');
   has(hub,"router.replace({ pathname: '/potrebe/[id]/pregled', params: { id: needId } })",'Pregled of the owner is the task page');
-  has(page,"{overview?.chip && !tabs ? <StatusChip",'no "Objavljen" chip on the owner page (owner, 25.11.2026)');
+  has(page,"{overview?.chip && !tabs ? <View style={s.badgeRow}>\n              <StatusChip",'no "Objavljen" chip on the owner page (owner, 25.11.2026)');
   has(hub,"if (!hasGroup && live.length === 1) openAgreement(live[0].agreementId, 'poruke');",'one person: that conversation opens at once');
   has(hub,"Grupni razgovor</T>",'several people: the group on top of the list');
   has(hub,"<GroupConversationScreen agreementId={anchor.id} embedded />",'the group conversation is on the same screen');
@@ -72,7 +72,7 @@ test('Prijave: swipe right opens the existing selection review, swipe left decli
   has(hub,"pathname: '/potrebe/[id]/kandidati', params: { id: needId, prijavaId: c.prijavaId }");
   has(card,'onPress={onAvatar}','the applicant avatar opens the profile');
   has(hub,"const OPEN_APPLICATION = new Set(['SELECTABLE', 'STALE', 'OVERFILL'])");
-  has(hub,"declineIds.current.get(c.prijavaId) ?? noviZahtevId('odbijanje')",'a retry reuses the same request id');
+  has(hub,"declineIds.current.get(command) ?? noviZahtevId('odbijanje')",'a retry of the same whole command (WI-21) reuses the same request id');
   const svc=read('src/data/applicationDeclineClientService.ts');
   has(svc,"rpc('rpc_decline_response'"); has(svc,"receipt.status !== 'NOT_SELECTED'");
   const sql=read('supabase/migrations/20261122162908_decline_response_for_task_owner.sql');
@@ -89,6 +89,7 @@ test('completion per person: the card offers the next step and opens the existin
   has(hub,"params: { id: person.agreementId, action: 'complete' }");
   has(hub,"item.radnje ? item.radnje.mozePotvrditiZavrsetak && item.stanje === 'AWAITING_REQUESTER'",'the server\'s allowed actions decide');
   has(page,"requestedCompletion={action === 'complete' && tab !== 'poruke'}");
-  has(page,"if (!completionAsked.current || !canComplete || !formCurrent()) return;",'the review opens only when this screen would allow it');
-  assert.ok(page.indexOf('useEffect(() => { requestedCompletionStep.current(); });') < page.indexOf("if (!foreground || (resumeRequired && !keepsContent)) return"),'the hook stays before the early returns');
+  const step="if (!pageDrawn || !completionAsked.current || !canComplete || !formCurrent()) return;";
+  has(page,step,'the review opens only when this screen would allow it, and only from a commit that draws the page');
+  assert.ok(page.indexOf(step) > 0 && page.indexOf(step) < page.indexOf("if (!foreground || (resumeRequired && !keepsContent)) return"),'the hook stays before the early returns');
 });

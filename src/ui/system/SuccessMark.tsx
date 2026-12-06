@@ -1,16 +1,15 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, type ReactNode, useState } from 'react';
 import { Animated, StyleSheet } from 'react-native';
 import { Check } from 'phosphor-react-native';
-import { tick } from './haptics';
 import { useReducedMotion } from './motion';
 import { sys } from './tokens';
 
 /**
  * A finished thing, confirmed once: a Zadatak published, a rating saved.
  *
- * Motion is feedback here, never decoration (DESIGN_SKILLS.md). The mark settles in with one spring and
- * one success haptic only when the thing has JUST happened (`fresh`). The same receipt opened again later
- * is still, because nothing new happened then. Reduced motion keeps the haptic and drops the movement.
+ * Motion is feedback here, never decoration (DESIGN_SKILLS.md). The mark settles in with one spring only when the
+ * thing has JUST happened (`fresh`). The same receipt opened again later is still, because nothing new happened then.
+ * Reduced motion drops the movement.
  *
  * Core `Animated` with the native driver, not Reanimated: this sits on route screens whose tests isolate
  * the Reanimated runtime, and a transform plus an opacity is exactly what the native driver runs off the
@@ -20,12 +19,8 @@ export function SuccessMark({ fresh = false, tone = 'green', size = 64, children
   fresh?: boolean; tone?: 'green' | 'orange'; size?: number; children?: ReactNode;
 }) {
   const reduced = useReducedMotion();
-  const scale = useRef(new Animated.Value(fresh ? 0.6 : 1)).current;
-  const opacity = useRef(new Animated.Value(fresh ? 0 : 1)).current;
-  useEffect(() => {
-    // The tick of an outcome that has JUST happened; how it is made, and that it never throws, is `system/haptics`.
-    if (fresh) tick('success');
-  }, [fresh]);
+  const [scale] = useState(() => new Animated.Value(fresh ? 0.6 : 1));
+  const [opacity] = useState(() => new Animated.Value(fresh ? 0 : 1));
   useEffect(() => {
     if (!fresh || reduced) { scale.setValue(1); opacity.setValue(1); return; }
     const settle = Animated.parallel([

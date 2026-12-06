@@ -61,7 +61,7 @@ export function PhotoAttachTile({ tile, index, size, context = {}, onOpen, pictu
   const n = index + 1, frame = { width: size, height: size };
   // The corner control: a 48 px target around a 32 px white circle; a greyed one stays readable, never faded.
   const remove = tile.onRemove ? <Press accessibilityRole="button" accessibilityLabel={tile.removeLabel ?? `Uklonite fotografiju ${n}`}
-    accessibilityState={{ disabled: !!tile.removeDisabled }} disabled={tile.removeDisabled} haptic={tile.removeDisabled ? 'none' : 'select'}
+    accessibilityState={{ disabled: !!tile.removeDisabled }} disabled={tile.removeDisabled}
     onPress={tile.onRemove} hitSlop={0} style={s.removeTarget}>
     <View style={s.removeCircle}><Glyph name="close" size={16} tone={tile.removeDisabled ? 'muted' : 'ink'} /></View>
   </Press> : null;
@@ -87,7 +87,7 @@ export function PhotoAttachTile({ tile, index, size, context = {}, onOpen, pictu
   const body = <>{tile.preview ? <LocalPhoto bytes={tile.preview} /> : null}{state}</>;
   return <View testID={`photo-tile-${n}`} style={[frame, s.frame, s.well, unsaved && s.unsaved]}>
     {tile.onRetry ? <Press accessibilityRole="button" accessibilityLabel={`${PHOTO_WORDS.retry} · fotografija ${n}`} accessibilityHint={words}
-      accessibilityState={{ disabled: !!tile.retryDisabled }} disabled={tile.retryDisabled} haptic={tile.retryDisabled ? 'none' : 'select'}
+      accessibilityState={{ disabled: !!tile.retryDisabled }} disabled={tile.retryDisabled}
       onPress={tile.onRetry} scaleTo={1} style={s.fill}>{body}</Press>
       : <View accessible accessibilityLabel={`Fotografija ${n}: ${words}`} style={s.fill}>{body}</View>}
     {remove}
@@ -99,15 +99,20 @@ export function PhotoAttachTile({ tile, index, size, context = {}, onOpen, pictu
  * saved tile and nothing for any other.
  */
 export function usePhotoViewer(tiles: readonly AttachTile[], context: PhotoReadContext, title: string) {
-  const [open, setOpen] = useState<number | null>(null);
+  // FA-092: the viewer holds WHICH photo is open (its asset), not a position: when the list changes under it (a photo is added, removed
+  // or reordered) the same photo stays open, and when it is gone the viewer closes instead of showing whatever now sits at that place.
+  const [openAsset, setOpenAsset] = useState<string | null>(null);
   const ready = tiles.flatMap(tile => tile.state.kind === 'READY' ? [{ assetId: tile.state.assetId }] : []);
   const openFor = (tile: AttachTile) => {
     const state = tile.state;
     if (state.kind !== 'READY') return undefined;
-    return () => { const at = ready.findIndex(photo => photo.assetId === state.assetId); if (at >= 0) setOpen(at); };
+    return () => setOpenAsset(state.assetId);
   };
-  const viewer = open !== null && ready.length ? <PhotoViewer title={title} context={context} photos={ready} index={open}
-    onIndex={setOpen} onClose={() => setOpen(null)} /> : null;
+  const at = openAsset === null ? -1 : ready.findIndex(photo => photo.assetId === openAsset);
+  // A photo that left the list is forgotten, so it does not open again by itself if it comes back.
+  if (openAsset !== null && at < 0) setOpenAsset(null);
+  const viewer = at >= 0 ? <PhotoViewer title={title} context={context} photos={ready} index={at}
+    onIndex={index => { const photo = ready[index]; if (photo) setOpenAsset(photo.assetId); }} onClose={() => setOpenAsset(null)} /> : null;
   return { openFor, viewer };
 }
 

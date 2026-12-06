@@ -13,6 +13,7 @@ import { V2Action } from '../v2/V2Action';
 import { LocationOverviewMap } from './LocationOverviewMap';
 import type { LocationOverviewPoint } from './LocationOverviewMap.types';
 import { pointMapUrl, routeMapUrl } from './locationMapLinks';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 type Props = {
   points: readonly LocationOverviewPoint[]; scopeKey: string; coarse?: boolean;
@@ -31,10 +32,10 @@ export function LocationMapPreview(props: Props) {
   const geometry = JSON.stringify(props.points);
   const identity = useMemo(() => ({}), [accountId, accountRevision, props.scopeKey, geometry, props.coarse, props.route]);
   const live = useRef<Owner | null>(null);
-  const authority = useRef(props.canUse); authority.current = props.canUse;
+  const authority = useRef(props.canUse); useSyncRef(authority, props.canUse);
   const [visit, setVisit] = useState<Owner | null>(null);
-  const foreground = useRef(AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
-  const [active, setActive] = useState(foreground.current);
+  const [active, setActive] = useState(() => AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
+  const foreground = useRef(active);
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
       foreground.current = state === 'active';
@@ -51,7 +52,10 @@ export function LocationMapPreview(props: Props) {
   const owns = () => !!visit && visit.active && visit.identity === identity && live.current === visit && foreground.current
     && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision
     && (!authority.current || authority.current());
-  if (!accountId || !active || !owns()) return null;
+  // The render gate reads the same facts from state (WI-40): `visit` and `active` are written together with `live` and `foreground`.
+  const drawn = !!visit && visit.active && visit.identity === identity
+    && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision && (!props.canUse || props.canUse());
+  if (!accountId || !active || !drawn) return null;
   return <PreviewSession key={`${accountId}:${accountRevision}:${props.scopeKey}:${geometry}:${props.coarse}:${props.route}`}
     {...props} owns={owns} />;
 }
@@ -63,7 +67,7 @@ function PreviewSession({ points, scopeKey, coarse = false, route = false, heigh
   const [cameraIntent, setCameraIntent] = useState(0);
   const [launch, setLaunch] = useState<'idle' | 'opening' | 'error'>('idle');
   const life = useRef({ alive: true, sequence: 0, busy: false, timer: undefined as ReturnType<typeof setTimeout> | undefined });
-  const currentOwns = useRef(owns); currentOwns.current = owns;
+  const currentOwns = useRef(owns); useSyncRef(currentOwns, owns);
   const reduced = useReducedMotion();
   const selected = points.find(p => p.id === selectedId) ?? points[0];
   const routeUrl = route && !coarse ? routeMapUrl(points) : null;
@@ -134,7 +138,7 @@ function PreviewSession({ points, scopeKey, coarse = false, route = false, heigh
               style={brandAction}
               icon={<Glyph name="external" tone="onGreen" />} loading={launch === 'opening'}
               onPress={() => openLink(selected ? pointMapUrl(selected, coarse) : null)}
-              error={launch === 'error' ? 'Ne znamo da li se mapa otvorila. Pokušaj ponovo.' : null} />
+              error={launch === 'error' ? 'Ne znamo da li se mapa otvorila. Pokušajte ponovo.' : null} />
             {routeUrl ? <V2Action label="Cela putanja u Google mapama" kind="secondary" disabled={launch === 'opening'} onPress={() => openLink(routeUrl)} /> : null}
             {route && points.length > 2 ? <T variant="meta" tone="muted">{routeUrl
               ? 'Proverite redosled stanica u Google mapama pre polaska.'

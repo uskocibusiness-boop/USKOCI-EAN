@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { LayoutChangeEvent } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import { releaseEntrySplash } from '../bootstrap/entrySplashBootstrap';
+import { attempt } from '../lib/settle';
 
 export type EntrySplashReadiness = 'pending' | 'ready' | 'skip';
 
@@ -66,7 +67,7 @@ export function useEntrySplashReady({ enabled = true, waitForScene = false }: {
     // A timeout is never treated as evidence that the animation is visible.
     const timeout = setTimeout(() => settle('skip'), 1000);
     const reveal = async () => {
-      try {
+      const run = await attempt(async () => {
         // SDK57 hideAsync requests removal; disable its default 400ms exit fade.
         SplashScreen.setOptions({ duration: 0, fade: false });
         await releaseEntrySplash();
@@ -78,9 +79,8 @@ export function useEntrySplashReady({ enabled = true, waitForScene = false }: {
           if (!active || settled) return;
           frame = requestAnimationFrame(() => settle('ready'));
         });
-      } catch {
-        settle('skip');
-      }
+      });
+      if (run.threw) settle('skip');
     };
     void reveal();
     return () => {

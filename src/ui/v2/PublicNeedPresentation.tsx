@@ -20,7 +20,6 @@ import { T } from '../Text';
 import { V2Action } from './V2Action';
 import { QuietReadState } from './QuietReadState';
 import type { TaskFitContext } from './detail/taskFit';
-import { useUrgencyClock } from './NeedUrgencyBadge';
 import { CardStatus, taskPlace } from './TaskFace';
 import { TaskDecisionPublisher, TaskDecisionRequirements, TaskDecisionTitle,
   applyActionLabel } from './detail/TaskDecision';
@@ -93,14 +92,13 @@ export function PublicNeedPresentation({ need, loading, error, missing, stale, b
   // The server's own deadline, said only when there is one and a person can still apply before it.
   const deadline = canApply && typeof need?.rokZaPrijaveIso === 'string' ? vreme(need.rokZaPrijaveIso) : null;
   const scrollTitle = useDetailScrollTitle();
-  const urgencyNow = useUrgencyClock([need?.urgency]);
   // Sharing and reporting/blocking sit cleanly in the header "···" menu (as well as inside the publisher's profile sheet).
   const reportable = ready && !!safety && relation.kind !== 'OWNER';
   const rare: SheetAction[] = [
     ...(ready && onShare ? [{ key: 'share', label: 'Podelite zadatak', icon: 'send' as const, onPress: onShare }] : []),
     ...(reportable ? [{
       key: 'report-or-block',
-      label: 'Prijavite ili blokiraj osobu',
+      label: 'Prijavite ili blokirajte osobu',
       icon: 'shield' as const,
       destructive: true,
       disabled: busy || !!safety?.busy,
@@ -109,7 +107,6 @@ export function PublicNeedPresentation({ need, loading, error, missing, stale, b
   ];
   const menu = useDetailMenu(rare, { disabled: busy });
   const status = ready ? relationStatus(relation) : null;
-  const urgent = !!need?.urgency && ready;
   // The one foot: what I am to this task decides the one action, and the reason stands above it when there is one.
   const foot = !ready ? null : relation.kind === 'OWNER'
     ? <FlowFooter>
@@ -148,7 +145,7 @@ export function PublicNeedPresentation({ need, loading, error, missing, stale, b
       </Surface> : null}
       {need ? <>
         <View style={s.hero} onLayout={scrollTitle.onHeroLayout}>
-          {status || urgent ? <View style={s.status}><CardStatus status={status} urgency={need.urgency} now={urgencyNow} /></View> : null}
+          {status ? <View style={s.status}><CardStatus status={status} /></View> : null}
           <TaskDecisionTitle prominent onLayout={scrollTitle.onTitleLayout}>{readableTitle(need.naslov)}</TaskDecisionTitle>
         </View>
         <TaskDetailSummary need={need} audience="worker" place={taskPlace(need).text} remote={remote} />

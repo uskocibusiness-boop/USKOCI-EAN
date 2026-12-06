@@ -23,7 +23,7 @@ const categories = {
     row: { kind: 'timing', duration: 100, scale: PRESS_SCALE.row, easing: EASE_OUT, release: PRESS_SPRING },
     quiet: { kind: 'static', duration: 0, scale: PRESS_SCALE.none },
   },
-  /** The visible result stays meaningful without animation or haptics. */
+  /** The visible result stays meaningful without animation. */
   feedback: {
     selection: { kind: 'timing', duration: 180, easing: EASE_OUT },
     success: { kind: 'timing', duration: 220, easing: EASE_OUT },
@@ -68,8 +68,6 @@ export const motionTokens = {
   camera: 360,
   stagger: 40,
   easeOut: EASE_OUT,
-  /** Haptic rate limit, independent of animation duration and reduced motion. */
-  tickGap: 120,
   pressScale: PRESS_SCALE.button,
   scale: PRESS_SCALE,
   spring: PRESS_SPRING,

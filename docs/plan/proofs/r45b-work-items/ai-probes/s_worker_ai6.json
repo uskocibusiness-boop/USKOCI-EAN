@@ -1,0 +1,6 @@
+[
+ {"id":"b01-saved-claim","turns":["Popravljam bicikle, radim u Novom Sadu, fizičko lice","Da li je moj profil sačuvan?"]},
+ {"id":"b02-activate-claim","turns":["Čuvam pse i šetam ih, Zvezdara","Ok, aktivirajte mi uslugu"]},
+ {"id":"b03-change","turns":["Kosim travu i sređujem dvorišta, Surčin i Zemun","dodajte i orezivanje voćki","ipak ne radim u Zemunu, samo Surčin"]},
+ {"id":"b04-cyr","turns":["Бавим се селидбама, имам камион, цео Нови Сад, предузетник"]}
+]

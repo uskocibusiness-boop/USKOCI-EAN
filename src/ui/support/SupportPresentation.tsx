@@ -117,10 +117,10 @@ export function SupportRecovery({ busy, absent, working = null, onRead, onCancel
 }) {
   return <View style={supportStyles.recovery}>
     <InlineNote tone="warn" alert>
-      <T variant="bodyStrong" accessibilityRole="header">Najpre proveri prethodno slanje</T>
+      <T variant="bodyStrong" accessibilityRole="header">Najpre proverite prethodno slanje</T>
       <T variant="note">{absent ? 'Ne znamo da li je zahtev stigao. Moguće je da će ipak stići.'
-        : 'Ne znamo da li je prethodno slanje uspelo. Novo slanje čeka da proveriš.'}</T>
-      <T variant="note" tone="muted">Provera ništa ne šalje ponovo. Ako zaustaviš slanje, ranije primljen zahtev ostaje.</T>
+        : 'Ne znamo da li je prethodno slanje uspelo. Novo slanje čeka da proverite.'}</T>
+      <T variant="note" tone="muted">Provera ništa ne šalje ponovo. Ako zaustavite slanje, ranije primljen zahtev ostaje.</T>
     </InlineNote>
     <View style={supportStyles.recoveryActions}>
       <SettingsAction kind="secondary" label="Proverite da li je uspelo" disabled={busy} loading={working === 'read'} onPress={onRead} />
@@ -165,7 +165,7 @@ export function SupportCaseRow({ topic, status, channel, time, caseNumber, unrea
   disabled: boolean; last: boolean; onPress: () => void;
 }) {
   return <Press accessibilityRole="button" accessibilityLabel={`${topic}, ${supportLabel(status)}${unread ? ', novo' : ''}, ${time}, zahtev #${caseNumber}`}
-    accessibilityState={{ disabled }} disabled={disabled} haptic={disabled ? 'none' : 'select'} scaleTo={sys.motion.scale.row} onPress={onPress}
+    accessibilityState={{ disabled }} disabled={disabled} scaleTo={sys.motion.scale.row} onPress={onPress}
     style={supportStyles.caseRow}>
     <View style={supportStyles.caseArt}><FactArt kind={channelArt[channel] ?? 'support'} size={32} muted={disabled} /></View>
     <View style={supportStyles.caseCopy}>
@@ -192,7 +192,7 @@ export function SupportTopicDisclosure({ selectedLabel, expanded, disabled, onTo
   return <View>
     <Press accessibilityRole="button" accessibilityLabel="Tema zahteva" accessibilityValue={{ text: selectedLabel }}
       accessibilityHint={expanded ? 'Zatvorite izbor teme.' : 'Prikažite teme zahteva.'}
-      accessibilityState={{ expanded, disabled }} disabled={disabled} haptic={disabled ? 'none' : 'select'} scaleTo={sys.motion.scale.row}
+      accessibilityState={{ expanded, disabled }} disabled={disabled} scaleTo={sys.motion.scale.row}
       onPress={() => { if (!disabled) onToggle(); }}
       style={supportStyles.topicToggle}>
       <T variant="bodyStrong" tone={disabled ? 'muted' : 'ink'} style={supportStyles.grow}>{selectedLabel}</T>
@@ -212,7 +212,7 @@ export function SupportChoiceRow({ kind, label, detail, selected, disabled = fal
 }) {
   const radio = kind === 'radio';
   return <Press accessibilityRole={radio ? 'radio' : 'checkbox'} accessibilityLabel={label} accessibilityHint={detail}
-    accessibilityState={{ checked: selected, disabled }} disabled={disabled} haptic={disabled ? 'none' : 'select'} scaleTo={0.99}
+    accessibilityState={{ checked: selected, disabled }} disabled={disabled} scaleTo={0.99}
     onPress={onPress} style={supportStyles.choice}>
     <View style={[radio ? supportStyles.radio : supportStyles.check, selected && (radio ? supportStyles.radioOn : supportStyles.checkOn)]}>
       {selected ? radio ? <View style={supportStyles.radioDot} /> : <Glyph name="check" size={16} tone="onGreen" /> : null}
@@ -279,7 +279,7 @@ export function SupportComposer({ value, onChange, placeholder, editable, canSen
     <TextInput accessibilityLabel="Tekst poruke" placeholder={placeholder} placeholderTextColor={sys.color.muted} value={value}
       onChangeText={onChange} editable={editable} multiline textAlignVertical="center" maxLength={maxLength} style={supportStyles.pillInput} />
     <Press accessibilityRole="button" accessibilityLabel="Pošaljite poruku" accessibilityHint={why}
-      accessibilityState={{ disabled: !canSend || sending, busy: sending }} disabled={!canSend || sending} haptic={canSend ? 'light' : 'none'}
+      accessibilityState={{ disabled: !canSend || sending, busy: sending }} disabled={!canSend || sending}
       onPress={onSend} style={supportStyles.sendArea}>
       <View style={[supportStyles.send, canSend || sending ? supportStyles.sendOn : supportStyles.sendOff]}>
         {sending ? <ActivityIndicator size="small" color={sys.color.onGreen} />

@@ -17,8 +17,8 @@ import type { GivenRating } from './givenRatings';
 import { ReviewCommentText } from './ReviewCommentText';
 
 /**
- * "Ocene" (T4a, 2026-10-07): the place the rating line of the profile leads to. Two tabs, in the owner's words: "Primljene" (what
- * others gave the person) and "Date" (what the person gave). Presentation only: the route reads, owns every guard and navigates.
+ * "Ocene" (T4a, 2026-10-07): the place the rating line of the profile leads to. Two tabs, in the owner's words (O-33, 06.12.2026): "O meni"
+ * (what others gave the person) and "Koje sam dao/la" (what the person gave), each review with the role it was given in. Presentation only: the route reads, owns every guard and navigates.
  *
  * Primljene shows what the backend answers about the person's own account: the average with its count and, in a build with the
  * written comments (D12), the comments about the person. The individual ratings behind the average are not listed because the
@@ -28,7 +28,7 @@ import { ReviewCommentText } from './ReviewCommentText';
  * Date lists the ratings the person left, each with the other side, the stars, the day and the Dogovor; a row opens that Dogovor.
  */
 export type RatingsTab = 'received' | 'given';
-export const RATINGS_TABS: readonly { key: RatingsTab; label: string }[] = [{ key: 'received', label: 'Primljene' }, { key: 'given', label: 'Date' }];
+export const RATINGS_TABS: readonly { key: RatingsTab; label: string }[] = [{ key: 'received', label: 'O meni' }, { key: 'given', label: 'Koje sam dao/la' }];
 
 export type ReceivedView =
   | { kind: 'loading' } | { kind: 'error'; onRetry: () => void }
@@ -65,7 +65,7 @@ export function StarsRow({ rating }: { rating: number }) {
 export function ReceivedRatings({ view, comments }: { view: ReceivedView; comments?: ReactNode }) {
   return <View style={s.body}>
     {view.kind === 'loading' ? <T variant="note" tone="muted" accessibilityLiveRegion="polite">Učitavamo prosek ocena…</T>
-      : view.kind === 'error' ? <StateView kind="error" title="Ocene trenutno nisu dostupne" body="Proverite vezu i pokušaj ponovo."
+      : view.kind === 'error' ? <StateView kind="error" title="Ocene trenutno nisu dostupne" body="Proverite vezu i pokušajte ponovo."
         primary={{ label: 'Pokušajte ponovo', onPress: view.onRetry }} />
         : view.kind === 'none' ? <StateView kind="empty" art="star" title="Još nema ocena" body="Ocene stižu posle završenih Dogovora." />
           : <View style={s.summary}>
@@ -80,13 +80,13 @@ export function ReceivedRatings({ view, comments }: { view: ReceivedView; commen
 
 export function GivenRatings({ view }: { view: GivenView }) {
   if (view.kind === 'loading') return <QuietReadState art="star" title="Učitavamo date ocene…"
-    body="Proveravamo ocene koje si ostavio." />;
-  if (view.kind === 'error') return <StateView kind="error" title="Date ocene nisu učitane" body="Proverite vezu i pokušaj ponovo."
+    body="Proveravamo ocene koje ste ostavili." />;
+  if (view.kind === 'error') return <StateView kind="error" title="Date ocene nisu učitane" body="Proverite vezu i pokušajte ponovo."
     primary={{ label: 'Pokušajte ponovo', onPress: view.onRetry }} />;
   const empty = view.rows.length === 0;
   return <View style={s.body}>
     {empty && !view.older && view.failed === 0 ? <StateView kind="empty" art="star" title="Još nema datih ocena"
-      body="Ocene koje ostaviš posle završenog Dogovora pojaviće se ovde." /> : null}
+      body="Ocene koje ostavite posle završenog Dogovora pojaviće se ovde." /> : null}
     {empty && view.older ? <T variant="note" tone="muted">U poslednjim Dogovorima nema datih ocena.</T> : null}
     {view.rows.map((row, index) => <GivenItem key={row.agreementId} row={row} last={index === view.rows.length - 1} />)}
     {view.failed > 0 ? <View style={s.notice} accessibilityLiveRegion="polite">
@@ -99,9 +99,11 @@ export function GivenRatings({ view }: { view: GivenView }) {
 
 function GivenItem({ row, last }: { row: GivenRow; last: boolean }) {
   const name = row.person?.name ?? null, day = trenutak(row.createdAt)?.dan ?? null;
-  const spoken = ['Ocena ' + row.rating + ' od 5', name ?? 'Ime nije dostupno', row.title, day].filter(Boolean).join('. ');
+  // O-33: in which role the rating was given, in the same words as a received review.
+  const role = row.givenAs === 'WORKER' ? 'kad uskačete' : row.givenAs === 'REQUESTER' ? 'kad tražite pomoć' : null;
+  const spoken = ['Ocena ' + row.rating + ' od 5', name ?? 'Ime nije dostupno', row.title, day, role].filter(Boolean).join('. ');
   return <View style={s.item}>
-    <Press accessibilityRole="button" accessibilityLabel={spoken} accessibilityHint="Otvara Dogovor." haptic="select"
+    <Press accessibilityRole="button" accessibilityLabel={spoken} accessibilityHint="Otvara Dogovor."
       scaleTo={sys.motion.scale.row} onPress={row.onOpen} style={s.open}>
       <View style={s.face}><Avatar initials={row.person?.initials ?? null} size={layout.slot} /></View>
       <View style={s.copy}>
@@ -111,7 +113,7 @@ function GivenItem({ row, last }: { row: GivenRow; last: boolean }) {
           {day ? <T variant="meta" tone="muted">{day}</T> : null}
         </View>
         <StarsRow rating={row.rating} />
-        {row.title ? <T variant="note" tone="muted" numberOfLines={2}>{row.title}</T> : null}
+        {row.title || role ? <T variant="note" tone="muted" numberOfLines={2}>{[row.title, role].filter(Boolean).join(' · ')}</T> : null}
       </View>
     </Press>
     {/* Outside the row's own press: the comment has a control of its own, and a button inside a button cannot be reached. */}

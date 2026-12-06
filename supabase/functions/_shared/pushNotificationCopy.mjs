@@ -8,7 +8,8 @@ const COPY = Object.freeze({
   RESPONSE_VIEWED: ['Prijava je pregledana', 'Vaša prijava je pregledana.'],
   RESPONSE_SHORTLISTED: ['U užem ste izboru', 'Vaša prijava je izdvojena za dalji izbor.'],
   RESPONSE_SELECTED: ['Vaša prijava je izabrana', 'Otvorite Dogovor.'],
-  RESPONSE_NOT_SELECTED: ['Prijava je završena', 'Za ovaj zadatak je izabrana druga osoba.'],
+  // Emitted only by rpc_decline_response: the requester declined; it does not mean someone else was chosen (WI-33).
+  RESPONSE_NOT_SELECTED: ['Prijava nije izabrana', 'Vaša prijava za ovaj zadatak nije izabrana.'],
   RESPONSE_STALE: ['Proverite prijavu', 'Zadatak je promenjen nakon Vaše prijave.'],
   RESPONSE_WITHDRAWN: ['Prijava je povučena', 'Jedna prijava više nije aktivna.'],
   RESPONSE_EXPIRED: ['Prijava je istekla', 'Ova prijava više nije aktivna.'],

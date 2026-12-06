@@ -42,8 +42,8 @@ type Dependencies = {
   accept: (key: string, terms: string, privacy: string) => Promise<LegalAcceptanceResult>;
   readAcceptance: (key: string) => Promise<Ishod<{ found: boolean; receipt: LegalAcceptanceReceipt | null }>>;
 };
-const unavailable = 'Dokumenti trenutno nisu dostupni. Pokušaj ponovo.';
-const unknown = 'Ne znamo da li je prihvatanje sačuvano. Proveri ponovo.';
+const unavailable = 'Dokumenti trenutno nisu dostupni. Pokušajte ponovo.';
+const unknown = 'Ne znamo da li je prihvatanje sačuvano. Proverite ponovo.';
 
 /** Keeps one exact reviewed intent across blur/readback/replay; no automatic write retry. */
 export class LegalReviewController {

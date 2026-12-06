@@ -18,7 +18,7 @@ export function historyActionLabel(purpose: AiHistoryPurpose, row: AiHistoryRow)
     if (!row.canContinue) return null;
     return purpose === 'NEED_INTAKE' && row.titleSource === 'LINKED_TASK_TITLE' ? 'Nastavite izmenu' : 'Nastavite';
   }
-  return row.canRead ? 'Pročitaj razgovor' : null;
+  return row.canRead ? 'Pročitajte razgovor' : null;
 }
 
 export function historyDate(iso: string): string {

@@ -22,7 +22,7 @@ const NATIVE_LIMIT_FACTOR = 2;
 /** The room left, or how much to shorten, once the text is near the limit; `null` while it is not worth saying. */
 export function commentCounter(count: number, max: number): string | null {
   if (count < REVIEW_COMMENT_COUNTER_FROM) return null;
-  return count <= max ? `Još ${plural(max - count, 'znak', 'znaka', 'znakova')}` : `Skrati za ${plural(count - max, 'znak', 'znaka', 'znakova')}`;
+  return count <= max ? `Još ${plural(max - count, 'znak', 'znaka', 'znakova')}` : `Skratite za ${plural(count - max, 'znak', 'znaka', 'znakova')}`;
 }
 
 /** What the rating screen holds for the comment; the screen owns every value and every guard, this component only draws them. */
@@ -61,7 +61,7 @@ export function ReviewCommentField({ field: view }: { field: ReviewCommentFieldV
   if (!view.open) {
     return <View style={s.section}>
       <Press accessibilityRole="button" accessibilityLabel="Dodajte komentar" accessibilityHint="Nije obavezno. Otvara polje za komentar."
-        accessibilityState={{ disabled: !view.editable }} disabled={!view.editable} haptic="select" scaleTo={sys.motion.scale.row} hitSlop={0}
+        accessibilityState={{ disabled: !view.editable }} disabled={!view.editable} scaleTo={sys.motion.scale.row} hitSlop={0}
         onPress={view.onOpen} style={s.row}>
         <T variant="bodyStrong" style={s.add}>Dodajte komentar</T>
         <T variant="note" tone="muted">Nije obavezno</T>

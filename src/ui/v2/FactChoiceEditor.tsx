@@ -20,8 +20,7 @@ export function FactChoiceEditor({ label, options, value, disabled, onChange }: 
       const checked = option.value === value;
       return <Press key={option.value} accessibilityRole="radio" accessibilityLabel={option.label}
         accessibilityState={{ checked, disabled }} aria-checked={checked} disabled={disabled}
-        // The tick is the change, so a chip already chosen says nothing.
-        haptic={checked ? 'none' : 'select'} scaleTo={sys.motion.scale.button}
+        scaleTo={sys.motion.scale.button}
         onPress={() => { if (!disabled && !checked) onChange(option.value); }}
         style={[s.chip, checked && s.chipOn, disabled && !checked && s.chipResting]}>
         {checked ? <Glyph name="check" size={16} /> : null}

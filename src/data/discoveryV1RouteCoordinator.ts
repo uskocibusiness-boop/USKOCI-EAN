@@ -21,7 +21,7 @@ export type DiscoveryV1RouteSnapshot = {
 /** A return to the screen reads at most this many pages again before it restores the list offset (8 pages of 50 rows). */
 export const DISCOVERY_V1_RESTORE_PAGES=8;
 /**
- * The optional details (the account's relations, urgency, the publisher's name and rating) are read for one window of at most
+ * The optional details (the account's relations, the publisher's name and rating) are read for one window of at most
  * DISCOVERY_V1_OVERLAY_LIMIT rows. The window follows the rows the list shows: it starts this many rows before the first one shown, on a step of
  * DISCOVERY_V1_OVERLAY_STEP rows, and moves only when a shown row comes within DISCOVERY_V1_OVERLAY_MARGIN rows of an edge that has rows beyond it.
  */
@@ -365,10 +365,10 @@ export function createDiscoveryV1RouteCoordinator(transport:DiscoveryV1OwnerTran
     screen.suspend();overlay.suspend();search.suspend();
     return keep;
   };
-  /** The next screen takes the coordinator over with its own callbacks. The public picture is shown as it is; the optional overlay (relations, urgency, profiles) is asked again in the background. */
+  /** The next screen takes the coordinator over with its own callbacks. The public picture is shown as it is; the optional overlay (relations, profiles) is asked again in the background. */
   const attach=(next:{isCurrent:()=>boolean;onOptionalState:()=>void}):boolean=>{
     if(!active)return false;
-    // The profiles it already holds are kept (the warm window is minutes): what is asked again is the account's own relations and urgencies, and the profiles it does not know.
+    // The profiles it already holds are kept (the warm window is minutes): what is asked again is the account's own relations, and the profiles it does not know.
     binding=next;attached=true;refreshOverlayInBackground(generation,{reuseProfiles:true});
     // Suspend retires exact price proof; a warm card rechecks without delaying the saved map, list or gestures.
     refreshSelectedExactInBackground(generation,selections);

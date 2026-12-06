@@ -26,7 +26,7 @@ export const SEARCH_RECOVERY_ERRORS: Readonly<Record<string, string>> = {
 export const knownSearchRecoveryRefusal = (code: string) =>
   Object.prototype.hasOwnProperty.call(SEARCH_RECOVERY_ERRORS, code);
 
-const invalid = () => failure('SEARCH_RECOVERY_INVALID_INPUT', 'Ponovo otvori zadatak i pregledaj stanje potrage.');
+const invalid = () => failure('SEARCH_RECOVERY_INVALID_INPUT', 'Ponovo otvorite zadatak i pregledajte stanje potrage.');
 
 export const needSearchRecoveryClientService = {
   read(needId: string, account: ReceiptAccount): Promise<Ishod<NeedSearchState>> {

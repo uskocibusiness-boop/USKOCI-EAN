@@ -4,6 +4,7 @@ import { createNearbyCapture, type NearbyStatus } from './nearbyCapture';
 import type { NearbyCameraTarget } from '../DiscoveryMap.types';
 import { loadNearbyLocation } from './nearbyLocation';
 import { askForLocation } from '../../permissions/locationPermission';
+import { useSyncRef } from '../../../hooks/useSyncRef';
 
 export const NEARBY_COPY: Partial<Record<NearbyStatus, string>> = {
   locating: 'Tražimo Vašu lokaciju…',
@@ -22,12 +23,14 @@ export const NEARBY_COPY: Partial<Record<NearbyStatus, string>> = {
 export function useNearbyMap(scopeKey: string, focused: boolean) {
   const [status, setStatus] = useState<NearbyStatus>('idle');
   const [located, setLocated] = useState<{ scopeKey: string; owner: object; target: NearbyCameraTarget | null; me: [number, number] } | null>(null);
-  const latest = useRef({ scopeKey, focused }); latest.current = { scopeKey, focused };
+  const latest = useRef({ scopeKey, focused }); useSyncRef(latest, { scopeKey, focused });
   const incarnation = useRef<object | null>(null), sequence = useRef(0);
+  // The incarnation as render reads it, written with the ref (WI-40); each write is followed by a render anyway.
+  const [renderedIncarnation, setRenderedIncarnation] = useState<object | null>(null);
   const capture = useRef<ReturnType<typeof createNearbyCapture> | null>(null);
   const [foreground, setForeground] = useState(AppState.currentState !== 'background');
   useEffect(() => {
-    const owner = {}; incarnation.current = owner;
+    const owner = {}; incarnation.current = owner; setRenderedIncarnation(owner);
     let active = focused && AppState.currentState !== 'background';
     const owns = () => incarnation.current === owner && active && latest.current.focused && latest.current.scopeKey === scopeKey
       && AppState.currentState !== 'background';
@@ -46,7 +49,7 @@ export function useNearbyMap(scopeKey: string, focused: boolean) {
     });
     return () => {
       active = false; controller.cancel(); listener.remove();
-      if (incarnation.current === owner) incarnation.current = null;
+      if (incarnation.current === owner) { incarnation.current = null; setRenderedIncarnation(null); }
       if (capture.current === controller) capture.current = null;
     };
   }, [scopeKey, focused]);
@@ -71,7 +74,7 @@ export function useNearbyMap(scopeKey: string, focused: boolean) {
       if (owner === incarnation.current && latest.current.scopeKey === scopeKey && latest.current.focused) setStatus('unavailable');
     });
   } : undefined;
-  const mapRequested = focused && foreground && located?.scopeKey === scopeKey && located.owner === incarnation.current;
+  const mapRequested = focused && foreground && located?.scopeKey === scopeKey && located.owner === renderedIncarnation;
   return { status, target: mapRequested ? located.target : null, me: mapRequested ? located.me : null, mapRequested, start, consume, settings,
     message: NEARBY_COPY[status], busy: status === 'locating' };
 }

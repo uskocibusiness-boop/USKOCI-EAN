@@ -1,3 +1,4 @@
+import { attemptSync } from '../../lib/settle';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Linking, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
@@ -11,6 +12,7 @@ import { MapCredits, MapSources } from '../v2/discovery/MapCredits';
 import { V2Action } from '../v2/V2Action';
 import { useMapStyle } from './mapStyle';
 import { overviewDisplayPoints, type LocationOverviewMapProps, type OverviewDisplayPoint } from './LocationOverviewMap.types';
+import { useSyncRef } from '../../hooks/useSyncRef';
 export type { LocationOverviewMapProps, LocationOverviewPoint } from './LocationOverviewMap.types';
 
 /** A place on its own is a pin of 40; a numbered stop is a pin of 24 beside its number. */
@@ -31,7 +33,7 @@ function OverviewSession({ points, owns, retry, ...props }: Omit<LocationOvervie
   const [linkError, setLinkError] = useState(false);
   const [frame, setFrame] = useState<Frame | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const latest = useRef({ owns, props }); latest.current = { owns, props };
+  const latest = useRef({ owns, props }); useSyncRef(latest, { owns, props });
   const current = () => mounted.current && owns();
   const fail = () => { if (current()) { state.current = 'failed'; clearTimeout(timer.current); setStatus('failed'); } };
   useEffect(() => {
@@ -64,11 +66,13 @@ function OverviewSession({ points, owns, retry, ...props }: Omit<LocationOvervie
     // Installed 11.3.10 API: flat [west,south,east,north] plus an options object.
     const padding = { top: Math.min(52, frame.height / 4), bottom: Math.min(52, frame.height / 4),
       left: Math.min(52, frame.width / 4), right: Math.min(52, frame.width / 4) };
-    try {
+    const view = camera.current;
+    const moved = attemptSync(() => {
       const center = selectedPoint ?? (groups.length === 1 ? first : undefined);
-      if (center) camera.current.jumpTo({ center: [center.longitude, center.latitude], zoom, padding });
-      else camera.current.fitBounds(bounds, { padding, duration: 0 });
-    } catch { fail(); }
+      if (center) view.jumpTo({ center: [center.longitude, center.latitude], zoom, padding });
+      else view.fitBounds(bounds, { padding, duration: 0 });
+    });
+    if (!moved) fail();
   }, [status, frame, points, props.coarse, selectedPoint, props.cameraIntent]);
   const loaded = () => {
     if (!current() || (state.current !== 'loading' && state.current !== 'deadline')) return;
@@ -85,7 +89,7 @@ function OverviewSession({ points, owns, retry, ...props }: Omit<LocationOvervie
     try { await Linking.openURL(url); }
     catch { if (current()) setLinkError(true); }
   };
-  const linkProblem = linkError ? <T variant="meta" accessibilityRole="alert">Veza ka izvoru mape nije otvorena. Pokušaj ponovo.</T> : null;
+  const linkProblem = linkError ? <T variant="meta" accessibilityRole="alert">Veza ka izvoru mape nije otvorena. Pokušajte ponovo.</T> : null;
   return <View testID={props.testID} style={[s.container, props.height === 'fill' && s.fill]}>
     <View testID="location-overview-frame" style={[s.frame, props.height === 'fill' ? s.fill : { height: props.height }]}
       onLayout={event => {
@@ -142,7 +146,7 @@ export function LocationOverviewMap(props: LocationOverviewMapProps) {
   const points = useMemo(() => parsed, [geometryKey]);
   // A→B→A geometry is a new rendered visit, even if its final coordinates match.
   const identity = useMemo(() => ({}), [accountId, accountRevision, props.scopeKey, props.coarse, geometryKey]);
-  const latestIdentity = useRef(identity); latestIdentity.current = identity;
+  const latestIdentity = useRef(identity); useSyncRef(latestIdentity, identity);
   const [owner, setOwner] = useState<Owner | null>(null), ownerRef = useRef<Owner | null>(null), epoch = useRef(0);
   const [attempt, setAttempt] = useState(0);
   useFocusEffect(useCallback(() => {
@@ -158,7 +162,12 @@ export function LocationOverviewMap(props: LocationOverviewMapProps) {
   const owns = () => !!owner && owner.active && ownerRef.current === owner && owner.accountId === accountId
     && owner.accountRevision === accountRevision && owner.scopeKey === props.scopeKey && latestIdentity.current === identity
     && foreground() && !!accountId && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision;
-  if (!owns()) return <View testID={props.testID}><T variant="meta" tone="muted">Mapa je dostupna dok je ovaj prikaz otvoren.</T></View>;
+  // The render gate reads only what this render holds (WI-40). `latestIdentity` is published at commit, so reading it here
+  // refused the first render of a changed geometry and, with nothing else re-rendering, kept the placeholder on screen.
+  const drawn = !!owner && owner.active && owner.accountId === accountId && owner.accountRevision === accountRevision
+    && owner.scopeKey === props.scopeKey && foreground() && !!accountId && sesijaSada().user?.id === accountId
+    && sesijaSada().accountRevision === accountRevision;
+  if (!drawn) return <View testID={props.testID}><T variant="meta" tone="muted">Mapa je dostupna dok je ovaj prikaz otvoren.</T></View>;
   if (!points.length) return <View testID={props.testID} style={s.empty}><T variant="meta" tone="muted">Nema potvrđenih tačaka za prikaz na mapi.</T></View>;
   const height = props.height === 'fill' ? 'fill' : Number.isFinite(props.height) && props.height > 0 ? props.height : 240;
   return <View style={[s.container, height === 'fill' && s.fill]}>

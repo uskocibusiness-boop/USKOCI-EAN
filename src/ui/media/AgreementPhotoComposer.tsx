@@ -25,7 +25,7 @@ type Item = AgreementPhotosController['items'][number];
 export function agreementPhotoReason(photos: AgreementPhotosController, capturing: boolean): string | null {
   if (photos.available || photos.busy || capturing) return null;
   const pending = photos.items.some(item => !item.receipt || !['READY', 'CANCELLED', 'FAILED'].includes(item.receipt.state));
-  return pending ? 'Sačekaj da se fotografija pošalje.' : photos.items.length >= PHOTO_LIMIT ? SIX
+  return pending ? 'Sačekajte da se fotografija pošalje.' : photos.items.length >= PHOTO_LIMIT ? SIX
     : photos.loaded ? 'Osvežite uslove Dogovora pre nove fotografije.' : null;
 }
 
@@ -38,7 +38,7 @@ export function AgreementPhotoSheet({ photos, capturing, onClose, onShowSaved }:
 }) {
   const reduced = useReducedMotion();
   const reason = photos.available && !photos.busy && !capturing ? null
-    : photos.busy || capturing ? 'Sačekaj da se završi prethodna radnja sa fotografijom.'
+    : photos.busy || capturing ? 'Sačekajte da se završi prethodna radnja sa fotografijom.'
       : agreementPhotoReason(photos, capturing) ?? 'Fotografije još nisu učitane.';
   return <PhotoAttachSheet multiple={false} remaining={Math.max(0, PHOTO_LIMIT - photos.items.length)} disabledReason={reason}
     limits={photoLimits('AGREEMENT')} reduced={reduced} onPick={source => { void photos.pick(source); }} onClose={onClose}

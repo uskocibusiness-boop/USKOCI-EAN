@@ -43,7 +43,7 @@ export function TaskQaPresentation(p:TaskQaPresentationProps) {
   // The saved text is not on the phone: until it is written again the retry is grey and says so.
   const sameTextMissing=p.recovery?.kind==='TEXT'&&length===0;
   const ask=(action:'IGNORE'|'REPORT',q:OwnerPreselectionQuestion)=>confirm.ask(action==='IGNORE'
-    ?{title:'Preskočiti pitanje?',message:'Pitanje se sklanja iz neodgovorenih i ne objavljuje se. Ovo se ne može vratiti.',confirmLabel:'Preskoči',onConfirm:()=>p.onDispose(action,q)}
+    ?{title:'Preskočiti pitanje?',message:'Pitanje se sklanja iz neodgovorenih i ne objavljuje se. Ovo se ne može vratiti.',confirmLabel:'Preskočite',onConfirm:()=>p.onDispose(action,q)}
     :{title:'Prijaviti pitanje?',message:'Pitanje se označava kao prijavljeno i sklanja se iz neodgovorenih. Ovo se ne može vratiti.',confirmLabel:'Prijavite',tone:'danger',onConfirm:()=>p.onDispose(action,q)});
   const item=(q:Question,history=false)=>{
     const status='status'in q?q.status:null;
@@ -59,7 +59,7 @@ export function TaskQaPresentation(p:TaskQaPresentationProps) {
         :<View style={s.actions}>
           {p.canAnswer?<V2Action label={q.status==='ANSWERED_PUBLIC'?'Izmenite odgovor':'Odgovorite'} compact disabled={locked} onPress={()=>p.onChoose(q)}/>:null}
           {q.status==='PENDING_ANSWER'?<>
-            <V2Action label="Preskoči pitanje" kind="quiet" compact disabled={locked} onPress={()=>ask('IGNORE',q)}/>
+            <V2Action label="Preskočite pitanje" kind="quiet" compact disabled={locked} onPress={()=>ask('IGNORE',q)}/>
             <V2Action label="Prijavite pitanje" kind="destructive" compact disabled={locked} onPress={()=>ask('REPORT',q)}/></>:null}
         </View>:null}
     </View>;
@@ -79,7 +79,7 @@ export function TaskQaPresentation(p:TaskQaPresentationProps) {
             primary={p.canRetryRead?{label:'Pokušajte ponovo',onPress:p.onRefresh}:undefined}/>:null}
         {p.loaded||p.recovery?<>
           {/* The rule of the thread, said once: it holds for reading as much as for writing. */}
-          <T variant="copy" tone="muted">Pitanja su anonimna. Javno se prikazuju samo pitanja na koja je odgovoreno. Ne unosiš kontakt, preciznu adresu ni podatke za pristup.</T>
+          <T variant="copy" tone="muted">Pitanja su anonimna. Javno se prikazuju samo pitanja na koja je odgovoreno. Ne unosite kontakt, preciznu adresu ni podatke za pristup.</T>
           {p.busy?<T variant="meta" tone="muted" accessibilityLiveRegion="polite">Proveravamo pitanja…</T>:null}
           {p.message?p.messageTone==='info'
             ?<T accessibilityLiveRegion="polite">{p.message}</T>
@@ -87,7 +87,7 @@ export function TaskQaPresentation(p:TaskQaPresentationProps) {
           {p.receipt?<T accessibilityLiveRegion="polite">{p.receipt}</T>:null}
           {p.material?<V2Action label="Nazad na zadatak radi izmene" onPress={p.onEditTask} disabled={p.busy}/>:null}
           {p.recovery?<Surface kind="note" style={s.notice}><T variant="bodyStrong">Provera prethodnog slanja</T>
-            <T>Ne znamo da li je prethodno slanje uspelo. Ako izađeš, ništa se ne šalje ponovo.</T>
+            <T>Ne znamo da li je prethodno slanje uspelo. Ako izađete, ništa se ne šalje ponovo.</T>
             {p.recovery.kind==='TEXT'?<><T>Za ponovno slanje upiši isti tekst; nije sačuvan na telefonu.</T>
               <View style={s.fieldBlock}><T variant="label" tone="muted">Isti tekst kao ranije</T>
                 <TextInput accessibilityLabel="Isti tekst kao ranije" placeholder="Napišite isti tekst…" placeholderTextColor={sys.color.muted}
@@ -122,7 +122,7 @@ export function TaskQaPresentation(p:TaskQaPresentationProps) {
             <ChromeIconButton label="Zatvorite odgovor" glyph="close" quiet disabled={p.busy} onPress={p.onCloseAnswer}/>
           </View>:null}
           {c.answering!==null?<PillNote>Odgovor razjašnjava postojeće uslove. Za promenu uslova vrati se na zadatak i izmeni ga kroz pregled i objavu.</PillNote>:null}
-          {c.revisionChanged?<PillNote tone="danger" alert>Zadatak je izmenjen. Zatvori odgovor i pregledaj trenutna pitanja pre slanja.</PillNote>:null}
+          {c.revisionChanged?<PillNote tone="danger" alert>Zadatak je izmenjen. Zatvorite odgovor i pregledajte trenutna pitanja pre slanja.</PillNote>:null}
           {over?<PillNote tone="danger">{length.toLocaleString('sr-Latn-RS')} / {c.maxChars!.toLocaleString('sr-Latn-RS')} znakova — skrati tekst.</PillNote>:null}
         </>}/>:null}
       {confirm.sheet}

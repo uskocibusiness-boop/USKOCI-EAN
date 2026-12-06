@@ -8,6 +8,6 @@ export type { ResolvedPinMapProps, ResolvedPinPosition } from './ResolvedPinMap.
 export function ResolvedPinMap(_props: ResolvedPinMapProps) {
   return <View style={locationStyles.notice} accessibilityLabel="Mapa zahteva mobilnu aplikaciju">
     <T variant="bodyStrong">Otvorite mobilnu aplikaciju za izbor na mapi.</T>
-    <T variant="meta" tone="muted">U ovom pregledu možeš nastaviti unos lokacije. Mapa i potvrda tačke dostupne su u mobilnoj aplikaciji.</T>
+    <T variant="meta" tone="muted">U ovom pregledu možete nastaviti unos lokacije. Mapa i potvrda tačke dostupne su u mobilnoj aplikaciji.</T>
   </View>;
 }

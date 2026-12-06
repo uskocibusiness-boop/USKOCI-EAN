@@ -89,7 +89,7 @@ test('profile logout remains available after an identity read failure and keeps 
  const x=await accountMenuRoute({readFailure:true});await press(target(x.r,'Odjavite se'));
  assert.ok(visibleText(x.r).includes('neposlate poruke u Dogovorima i lokalni glasovni snimci'));
  assert.equal(confirmButton(x.r).props.accessibilityLabel,'Odjavite se');
- assert.equal(cancelButton(x.r).props.accessibilityLabel,'Ostani prijavljen');assert.deepEqual(x.calls,[]);
+ assert.equal(cancelButton(x.r).props.accessibilityLabel,'Ostanite prijavljeni');assert.deepEqual(x.calls,[]);
  await press(cancelButton(x.r));assert.equal(confirmButton(x.r),undefined);assert.deepEqual(x.calls,[]);
  await press(target(x.r,'Podešavanja'));assert.deepEqual(x.routes,['/profil/podesavanja']);await x.stop();
 });
@@ -305,6 +305,18 @@ test('UX05 planner presents previous collaborations and retains independent avai
 test('UX07 numeric filter describes stated price without changing the MY_PRICE business value',()=>{const code=read('src/ui/v2/discovery/DiscoverySearchPanel.tsx');assert.match(code,/Sa navedenom cenom/);assert.match(code,/Najmanja navedena cena u dinarima/);assert.match(code,/MY_PRICE/);assert.doesNotMatch(literals('src/ui/v2/discovery/DiscoverySearchPanel.tsx'),/Fiksna cena|Najmanja fiksna cena/);});
 test('UX08 the two work-profile entrances name the same broad service profile',()=>{assert.match(literals('src/ui/home/HomePresentation.tsx'),/Podesite radni profil/);assert.match(literals('src/ui/profile/ProfileHubPresentation.tsx'),/Radni profil/);for(const p of ['src/ui/home/HomePresentation.tsx','src/ui/profile/ProfileHubPresentation.tsx','src/ui/workerProfile/WorkerProfilePresentation.tsx'])assert.doesNotMatch(literals(p),/profil majstora|[Pp]rofil za uskakanje/);});
 test('UX08 reviewed auth, application and support commands use formal address',()=>{const paths=['src/app/auth.tsx','src/ui/v2/ApplicationComposerPresentation.tsx',...fs.readdirSync(path.join(ROOT,'src/ui/support')).filter(p=>p.endsWith('.tsx')).map(p=>'src/ui/support/'+p)];for(const p of paths){const text=literals(p);assert.doesNotMatch(text,/Poslali smo ti kod|Ako te izaberu|a ti još nemaš|zahtev povežeš|Tvoji Dogovori/);assert.doesNotMatch(text,/(?:^|\n)(?:Pošalji|Sačuvaj|Pokušaj ponovo|Proveri|Unesi|Otvori|Nastavi|Izaberi)(?:\s|\n|$)/);}});
+test('WI52 notification settings use formal, truthful recovery wording',()=>{
+ const words=literals('src/ui/notifications/PushPreferences.tsx');
+ assert.match(words,/Kad objavljujete/);
+ assert.match(words,/Kad uskačete/);
+ assert.match(words,/Prijavite se da uredite obaveštenja/);
+ assert.match(words,/Ne možemo da učitamo podešavanja\. Proverite vezu\./);
+ assert.doesNotMatch(words,/\b(?:imaš|isključiš|sačuvaj|pokušaj|urediš|Poveži|Proveri|Koristi zonu)\b/);
+ for(const p of ['src/ui/notifications/InboxPresentation.tsx','src/app/obavestenja.tsx']){
+  assert.match(literals(p),/Podesite obaveštenja/);
+  assert.doesNotMatch(literals(p),/Podesi obaveštenja/);
+ }
+});
 test('owner applicant instruction: person count is supplied by the applicant, not an invented team',()=>{
  const composer=literals('src/ui/v2/ApplicationComposerPresentation.tsx');
  const people=read('src/ui/v2/ApplicationPeopleInput.tsx');

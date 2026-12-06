@@ -118,7 +118,7 @@ function AgreementCard({ item, now, stale = false, cancellation, capacity, onOpe
     <Surface kind="record">
       <Press accessibilityRole="button" accessibilityLabel={`Otvorite Dogovor ${title}`} accessibilityValue={{ text: spoken }}
         accessibilityHint={footInside ? `${footInside.title}. ${footInside.line}` : undefined} onPress={onOpen}
-        onPressIn={give} onPressOut={settle} haptic="select" scaleTo={1} style={s.body}>
+        onPressIn={give} onPressOut={settle} scaleTo={1} style={s.body}>
         <View style={s.main}>
           <View style={s.head}>
             <View style={s.headCopy}>
@@ -163,13 +163,13 @@ function AgreementCard({ item, now, stale = false, cancellation, capacity, onOpe
       {capacity && onOpenOwnerTask ? <Press accessibilityRole="button"
         accessibilityLabel={capacity.count ? `Otvorite zadatak: ${title}` : `Proverite popunjenost zadatka: ${title}`}
         accessibilityHint="Otvara vlasnikov zadatak i proverava trenutno stanje i dozvoljene radnje."
-        onPress={onOpenOwnerTask} haptic="select" style={s.taskFoot}>
+        onPress={onOpenOwnerTask} style={s.taskFoot}>
         <T variant="note" tone="green">{capacity.count ? 'Otvorite zadatak' : 'Proverite popunjenost zadatka'}</T>
         <Glyph name="arrow-right" size={20} tone="green" />
       </Press> : null}
       {/* No hit slop: the rule is the border between the two targets, and a touch just above it opens the Dogovor. */}
       {rateAside ? <Press accessibilityRole="button" accessibilityLabel={`${rateAside.title}, ${title}`} accessibilityHint="Otvara ocenu saradnje."
-        onPress={onRate} onPressIn={give} onPressOut={settle} haptic="select" scaleTo={1} hitSlop={0} style={s.foot}>
+        onPress={onRate} onPressIn={give} onPressOut={settle} scaleTo={1} hitSlop={0} style={s.foot}>
         <AttentionFoot attention={rateAside} />
       </Press> : null}
     </Surface>
@@ -231,7 +231,7 @@ export const AgreementTaskRow = memo(function AgreementTaskRow({ group, index, n
       {capacity && onOpenOwnerTask ? <Press accessibilityRole="button"
         accessibilityLabel={capacity.count ? `Otvorite zadatak: ${title}` : `Proverite popunjenost zadatka: ${title}`}
         accessibilityHint="Otvara vlasnikov zadatak i proverava trenutno stanje i dozvoljene radnje."
-        onPress={() => onOpenOwnerTask(capacity.taskId, first)} haptic="select" style={s.taskLink}>
+        onPress={() => onOpenOwnerTask(capacity.taskId, first)} style={s.taskLink}>
         <T variant="note" tone="green">{capacity.count ? 'Otvorite zadatak' : 'Proverite popunjenost zadatka'}</T>
         <Glyph name="arrow-right" size={20} tone="green" />
       </Press> : null}
@@ -239,7 +239,7 @@ export const AgreementTaskRow = memo(function AgreementTaskRow({ group, index, n
     {shown.map(item => <AgreementCollaborator key={item.id} item={item} taskTitle={title} now={at} stale={stale}
       cancellation={cancellationOf(cancellations, item.id)} onOpen={onOpen} onRate={onRate} />)}
     {ordered.length > 3 ? <Press accessibilityRole="button" accessibilityLabel={`${expanded ? 'Sažmite' : 'Prikažite sve'} saradnje za ${title}`}
-      accessibilityState={{ expanded }} onPress={() => onExpand(expanded ? null : group.key, first)} haptic="select" style={s.more}>
+      accessibilityState={{ expanded }} onPress={() => onExpand(expanded ? null : group.key, first)} style={s.more}>
       <T variant="note">{expanded ? 'Prikažite manje' : `Sve saradnje (${ordered.length})`}</T>
       <Glyph name={expanded ? 'caret-up' : 'caret-down'} size={20} tone="muted" />
     </Press> : null}
@@ -265,7 +265,7 @@ function AgreementCollaborator({ item, taskTitle, now, stale = false, cancellati
   return <View style={s.collaborator}>
     <Press accessibilityRole="button" accessibilityLabel={`Otvorite Dogovor ${taskTitle}, ${name}`}
       accessibilityValue={{ text: spoken }}
-      onPress={() => onOpen(item)} haptic="select" style={s.main}>
+      onPress={() => onOpen(item)} style={s.main}>
       <View style={s.head}>
         {other?.profilId ? <ProfilePhoto profileId={other.profilId} size={AVATAR} fallback={initials} /> : initials}
         <View style={s.headCopy}><T variant="bodyStrong">{name}</T>
@@ -284,7 +284,7 @@ function AgreementCollaborator({ item, taskTitle, now, stale = false, cancellati
       {attention && !(attention.kind === 'rate' && onRate) ? <T variant="note" style={s.footTitle}>{attention.title}</T> : null}
     </Press>
     {attention?.kind === 'rate' && onRate ? <Press accessibilityRole="button" accessibilityLabel={`${attention.title}, ${taskTitle}, ${name}`}
-      onPress={() => onRate(item)} haptic="select" style={s.more}><AttentionFoot attention={attention} /></Press> : null}
+      onPress={() => onRate(item)} style={s.more}><AttentionFoot attention={attention} /></Press> : null}
   </View>;
 }
 

@@ -2,7 +2,6 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-native';
 import { Press } from '../Press';
 import { T } from '../Text';
-import { tick as playTick } from './haptics';
 import { useReducedMotion } from './motion';
 import { sheetLift, sys } from './tokens';
 
@@ -90,14 +89,6 @@ const RISE = sys.space.sm;
 export const PORUKA_MAX_WIDTH = 560;
 
 /**
- * The tick of a confirmed outcome. How it is made (the system's own `Confirm` on Android, the Taptic success on iOS, silence
- * when there is no engine and never a crash) is `system/haptics`; this file only says when.
- */
-function tick() {
-  playTick('success');
-}
-
-/**
  * Draws the message on show. `clearance` is how far from the window's bottom edge the bar must stay clear (the tab bar and
  * the system's gesture area): the bar floats `sys.space.base` above it. Mount it as the last child beside a navigator, so it
  * lies over every screen of that navigator; on a screen with no bar `clearance` is the system inset, or the height of the
@@ -117,13 +108,12 @@ export function PorukaHost({ clearance }: { clearance: number }) {
   const leaving = shown?.leaving === true;
   const present = shown !== null;
 
-  // A message that has just appeared: said aloud once and ticked once, when the server confirmed it. Said once even when two
+  // A message that has just appeared: said aloud once. Said once even when two
   // hosts draw it (a screen above the navigator may mount its own host; only the one on top is seen).
   useEffect(() => {
     if (!live || delivered === live.id) return;
     delivered = live.id;
     AccessibilityInfo.announceForAccessibility(live.text);
-    if (live.confirmed) tick();
   }, [live]);
 
   useEffect(() => {
@@ -151,7 +141,7 @@ export function PorukaHost({ clearance }: { clearance: number }) {
     <Animated.View testID="poruka" pointerEvents={leaving ? 'none' : 'auto'}
       style={[s.bar, !action && s.barPlain, reduced ? null : { opacity, transform: [{ translateY: rise }] }]}>
       <T variant="copy" style={s.text} numberOfLines={3}>{text}</T>
-      {action ? <Press testID="poruka-action" accessibilityRole="button" accessibilityLabel={action.label} haptic="select"
+      {action ? <Press testID="poruka-action" accessibilityRole="button" accessibilityLabel={action.label}
         disabled={leaving} onPress={() => { poruka.hide(id); action.onPress(); }} style={s.action}>
         <T variant="action" style={s.actionText}>{action.label}</T>
       </Press> : null}

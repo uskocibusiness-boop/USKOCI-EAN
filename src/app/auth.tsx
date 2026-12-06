@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useEffectEvent, useInsertionEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { BackHandler, KeyboardAvoidingView, Linking, Platform, StyleSheet, View, type ScrollView, type TextInput } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -41,16 +41,18 @@ type FailureNext = 'HAVE_ACCOUNT' | 'RESEND' | null;
 export default function AuthScreen() {
   const params = useLocalSearchParams<{ form?: string }>();
   const [entryFocusRevision, refreshEntryFocus] = useState(0);
-  const entryScope = useRef({ focused: true, revision: 0, form: params.form });
-  if (entryScope.current.form !== params.form) {
-    entryScope.current.form = params.form;
-    entryScope.current.revision++;
-  }
-  const entryRevision = entryScope.current.revision;
+  // One entry incarnation per route form and per focus (WI-40: a token held as state, not a counter bumped during render).
+  // A callback of an older incarnation compares its token with the committed one and does nothing.
+  const [entryToken, setEntryToken] = useState(() => ({ form: params.form }));
+  let entryRevision = entryToken;
+  if (entryToken.form !== params.form) { entryRevision = { form: params.form }; setEntryToken(entryRevision); }
+  const entryScope = useRef({ focused: true, revision: entryRevision as object });
+  useInsertionEffect(() => { entryScope.current.revision = entryRevision; });
   useFocusEffect(useCallback(() => {
     entryScope.current.focused = true;
     refreshEntryFocus(value => value + 1);
-    return () => { entryScope.current.focused = false; entryScope.current.revision++; };
+    // Leaving retires every callback of this incarnation at once; the next render publishes a fresh one.
+    return () => { entryScope.current.focused = false; entryScope.current.revision = {}; setEntryToken(token => ({ form: token.form })); };
   }, []));
   const [otvoren, setOtvoren] = useState(params.form === 'login' || params.form === 'recovery');
   const [entrySeen, setEntrySeen] = useState(!otvoren);
@@ -87,10 +89,11 @@ export default function AuthScreen() {
   // closed sign-up). A read that is slow or fails leaves the form fully usable and says so quietly, under the form, with a way to
   // try again (owner, on the phone and on the emulator, 2026-10-07: "Ne možemo da proverimo dostupne načine prijave" locked it).
   // While the read is made again (the app came back to the front) the last answer stands, so nothing flickers.
-  const lastRead = useRef<AuthAvailability | null>(null);
-  if (availability.status === 'ready') lastRead.current = availability.data;
-  const methods: AuthAvailability = availability.status === 'ready' ? availability.data : lastRead.current ?? defaultAuthMethods();
-  const check: AuthCheck = availability.status === 'error' ? 'failed' : availability.status === 'ready' || lastRead.current ? 'done' : 'loading';
+  const [lastRead, setLastRead] = useState<AuthAvailability | null>(null);
+  if (availability.status === 'ready' && lastRead !== availability.data) setLastRead(availability.data);
+  const known = availability.status === 'ready' ? availability.data : lastRead;
+  const methods: AuthAvailability = known ?? defaultAuthMethods();
+  const check: AuthCheck = availability.status === 'error' ? 'failed' : known ? 'done' : 'loading';
   /** What the commands may rely on: a fresh answer if there is one, otherwise what the form offers by default. */
   const offered = () => availability.current() ?? defaultAuthMethods();
 
@@ -105,13 +108,12 @@ export default function AuthScreen() {
   // Owner decision 2026-10-07: a restricted account is its own screen, not a line of red text under the form. Nobody is signed
   // in then, so there is no private support to open; "Obrati se podršci" is drawn only when the owner has given a public address.
   const supportUrl = publicSupportMailto();
-  const inputRefs: Record<AuthFieldName, RefObject<TextInput | null>> = {
-    ime: useRef<TextInput>(null), prezime: useRef<TextInput>(null),
-    email: useRef<TextInput>(null), lozinka: useRef<TextInput>(null),
-  };
+  const imeInput = useRef<TextInput>(null), prezimeInput = useRef<TextInput>(null);
+  const emailInput = useRef<TextInput>(null), lozinkaInput = useRef<TextInput>(null);
+  const inputRefs: Record<AuthFieldName, RefObject<TextInput | null>> = { ime: imeInput, prezime: prezimeInput, email: emailInput, lozinka: lozinkaInput };
 
   // Every callback is an event, including a second link to the same form. It never starts an Auth command.
-  useEffect(() => {
+  const applyReturnedSignup = useEffectEvent(() => {
     if (!returnedSignup || !authLoaded) return;
     const owner = sesijaSada();
     // Native intent publishes before Router brings a covered Auth screen back into focus.
@@ -146,11 +148,12 @@ export default function AuthScreen() {
     }
     signupConfirmationIntent.clear(returnedSignup.id);
     // Focus may arrive after the callback. Keystrokes and command completion must not replay it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [returnedSignup?.id, entryFocusRevision, authLoaded, commands.busy]);
+  });
+  // The same triggers as before; the body reads the values of the render that runs it (WI-40).
+  useEffect(() => { applyReturnedSignup(); }, [returnedSignup?.id, entryFocusRevision, authLoaded, commands.busy]);
 
   // A session the provider ended because the account is restricted shows that screen, once.
-  useEffect(() => {
+  const showRestricted = useEffectEvent(() => {
     if (signOutReason?.kind !== 'RESTRICTED_ACCOUNT') return;
     const shown = commands.changeForm(() => {
       setPreparedIntent(null); setRezim('LOGIN'); setFaza('RESTRICTED');
@@ -159,11 +162,12 @@ export default function AuthScreen() {
     });
     // While an Auth command runs the form cannot change; `radi` re-runs this once it has settled.
     if (shown) potvrdiRazlogOdjave(signOutReason.revision);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signOutReason?.kind, signOutReason?.revision, commands.changeForm, radi]);
+  });
+  // The same triggers as before; the body reads the values of the render that runs it (WI-40).
+  useEffect(() => { showRestricted(); }, [signOutReason?.kind, signOutReason?.revision, commands.changeForm, radi]);
 
   const handledRouteForm = useRef(params.form);
-  useEffect(() => {
+  const consumeRouteForm = useEffectEvent(() => {
     if (handledRouteForm.current === params.form) return;
     handledRouteForm.current = params.form;
     if (params.form !== 'login' && params.form !== 'recovery') return;
@@ -177,8 +181,9 @@ export default function AuthScreen() {
       setLozinka(''); clearFeedback();
       setOtvoren(true);
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params.form, commands.changeForm]);
+  });
+  // The same triggers as before; the body reads the values of the render that runs it (WI-40).
+  useEffect(() => { consumeRouteForm(); }, [params.form, commands.changeForm]);
 
   // One step back, for the arrow and for the phone's Back: any step after the form returns to the sign-in form, and the form
   // itself, in either mode (they are two sides of one screen), closes the sheet and shows the entry again.
@@ -188,15 +193,15 @@ export default function AuthScreen() {
     else setOtvoren(false);
     clearFeedback();
   });
+  const retreatOnBack = useEffectEvent(() => { retreat(); });
   useEffect(() => {
     if (!otvoren) return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (!confirmingId.current) retreat();
+      if (!confirmingId.current) retreatOnBack();
       return true;
     });
     return () => subscription.remove();
-    // `retreat` closes over exactly the values listed; the subscription is renewed whenever one of them changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // The subscription is still renewed whenever one of these changes (the same order of Back listeners as before).
   }, [commands.changeForm, otvoren, faza]);
 
   function otvori(mode: Rezim = 'LOGIN') {
@@ -353,7 +358,7 @@ export default function AuthScreen() {
     // What was said about a field is not true any more once it is edited; neither is the answer to the last command.
     setFieldErrors(current => {
       if (current[name] === undefined) return current;
-      const { [name]: _gone, ...rest } = current;
+      const rest = { ...current }; delete rest[name];
       return rest;
     });
     if (name === 'email' || name === 'lozinka') { setGreska(null); setFailureNext(null); }
@@ -409,7 +414,7 @@ export default function AuthScreen() {
     }
   } else if (faza === 'RECOVERY') {
     content = <RecoveryStep available={methods.passwordRecovery} email={email} onChange={value => onValue('email', value)} editable={!radi}
-      error={fieldErrors.email ?? null} inputRef={inputRefs.email} failure={greska} onSubmit={() => void zatraziOporavak()} />;
+      error={fieldErrors.email ?? null} inputRef={emailInput} failure={greska} onSubmit={() => void zatraziOporavak()} />;
     footer = methods.passwordRecovery ? <PrimaryButton title="Pošaljite link" busy={radi} onPress={() => void zatraziOporavak()} /> : toSignIn;
   } else if (faza === 'RECOVERY_SENT') {
     content = <RecoverySentStep email={email} onChangeEmail={() => commands.changeForm(() => { setFaza('RECOVERY'); clearFeedback(); })} />;

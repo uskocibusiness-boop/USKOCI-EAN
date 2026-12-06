@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -31,15 +31,16 @@ export function InboxBell() {
   // focus, so the number vanished at each return until the next read finished. The bell answers from the last count it was
   // given by THIS model (one account, one set) while that read is on its way. A read that failed is not a count, and another
   // account starts with nothing: the held number belongs to the model it came from.
-  const held = useRef<{ model: unknown; count: number } | null>(null);
+  // Previous-render state, advanced during render only when a new count arrives (WI-40: no ref read while rendering).
+  const [held, setHeld] = useState<{ model: unknown; count: number } | null>(null);
   const live = state.error ? null : state.page?.unreadCount;
-  if (live != null) held.current = { model, count: live };
-  const count = live ?? (!state.error && held.current !== null && held.current.model === model ? held.current.count : null);
+  if (live != null && (held?.model !== model || held.count !== live)) setHeld({ model, count: live });
+  const count = live ?? (!state.error && held !== null && held.model === model ? held.count : null);
   const spoken = count == null ? 'Obaveštenja, broj nepročitanih nije dostupan' : `Obaveštenja, ${neprocitanih(count)}`;
   // V41's bell notice: when the unread count grows while the screen is open, the bell swings once. The first count
   // the screen reads is not news, and reduced motion keeps it still.
   const reduced = useReducedMotion();
-  const swing = useRef(new Animated.Value(0)).current;
+  const [swing] = useState(() => new Animated.Value(0));
   const seen = useRef<number | null | undefined>(undefined);
   useEffect(() => {
     const before = seen.current; seen.current = count;
@@ -53,7 +54,7 @@ export function InboxBell() {
   const rotate = swing.interpolate({ inputRange: [0, 0.22, 0.48, 0.72, 1], outputRange: ['0deg', '-12deg', '9deg', '-5deg', '0deg'] });
   // The same quiet control family as navigation; only the real unread count controls badge and swing.
   return <Press accessibilityRole="button" accessibilityLabel={spoken} accessibilityState={{ disabled: false }} disabled={false}
-    onPress={() => router.push('/obavestenja')} haptic="select" hitSlop={0} style={s.control}>
+    onPress={() => router.push('/obavestenja')} hitSlop={0} style={s.control}>
     <Animated.View testID="inbox-bell-drawing" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
       style={{ transform: [{ rotate }] }}>
       <Image source={require('../../assets/illustrations/natural-v1/bell.webp')} style={s.bellIcon} contentFit="contain" />

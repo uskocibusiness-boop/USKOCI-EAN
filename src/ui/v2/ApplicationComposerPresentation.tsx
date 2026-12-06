@@ -1,15 +1,15 @@
+import { useSyncRef } from '../../hooks/useSyncRef';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Keyboard, StyleSheet, TextInput, View } from 'react-native';
 import type { PotrebaProjekcija, PrilikaProjekcija } from '../../contracts/projections';
 import { fixedApplicationPrice, needScheduleText, readableTitle } from '../../data/needDetailPresentation';
 import { calendarInstant } from '../../lib/calendarTime';
-import { applicationPriceBasisText, cenaSaOsnovom, novac } from '../../lib/novac';
+import { applicationPriceBasisText, cenaSaOsnovom, novac, udeoPoOsobi } from '../../lib/novac';
 import { ProductHeader } from '../product/ProductDetails';
 import { ProductSheet } from '../product/ProductSheet';
 import { FactArt } from '../system/FactArt';
 import { FactRow } from '../system/FactRow';
 import { FlowFooter } from '../system/FlowFooter';
-import { tick } from '../system/haptics';
 import { InfoButton } from '../system/InfoButton';
 import { KeyValueRow } from '../system/KeyValueRow';
 import { layout } from '../system/layout';
@@ -162,11 +162,11 @@ function TaskHead({ opportunity, showTerms = true }: { opportunity: PrilikaProje
  * What was sent (or saved to be checked), as read-only facts: never a greyed form. A time the worker proposed says so,
  * with the task's own window beside it (`proposed`), the same word the composer's Termin row uses; otherwise nothing.
  */
-function SentFacts({ price, basis, people, time, flexible, proposed }: { price: string | null; basis: 'TOTAL' | 'HOURLY' | null; people: string; time: string; flexible: boolean; proposed: string | null }) {
+function SentFacts({ price, basis, people, time, flexible, proposed, share }: { price: string | null; basis: 'TOTAL' | 'HOURLY' | null; people: string; time: string; flexible: boolean; proposed: string | null; share?: string | null }) {
   const timeNote = flexible ? 'Tačan početak i kraj još nisu dogovoreni.' : proposed ? `Vaš predlog · termin zadatka je ${proposed}` : null;
   return <View style={s.reviewBody}>
     {price ? <MoneySummary label={basis === "HOURLY" ? "Satnica" : basis === "TOTAL" ? "Ukupna ponuda" : "Ponuđeni iznos"} amount={price}
-      basis={basis === "TOTAL" ? "Za sve ljude iz Vaše prijave" : applicationPriceBasisText(basis)} />
+      basis={basis === "TOTAL" ? `Za sve ljude iz Vaše prijave${share ? ` · ${share}` : ''}` : applicationPriceBasisText(basis)} />
       : <FactRow art="money" label="Ukupna ponuda" value="Proverite unetu cenu" size="detail" />}
     <Surface kind="panel" variant="tinted" tone="wash" density="comfortable" style={s.reviewBody}>
       <FactRow art="users" label="Ljudi" value={people} size="detail" />
@@ -212,11 +212,6 @@ function SentReceipt({ fresh, price, hourly, title, people, time, timeNote, mess
 }) {
   const reduced = useReducedMotion();
   const still = !fresh || reduced;
-  useEffect(() => {
-    if (!fresh) return;
-    const timer = setTimeout(() => tick('light'), reduced ? 0 : TAG_GONE);
-    return () => clearTimeout(timer);
-  }, [fresh, reduced]);
   const leaving = useMomentPart(still, TAG_HOLDS, sys.motion.exit);
   const tag = { opacity: leaving.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
     transform: [{ translateY: leaving.interpolate({ inputRange: [0, 1], outputRange: [0, -sys.space.sm] }) }] };
@@ -278,7 +273,7 @@ export function ApplicationComposerPresentation({ applicationPriceBasis, need, o
   const [review, setReview] = useState<{ key: string } | null>(() => initialSheet === 'review' ? { key: reviewKey } : null);
   const [focused, setFocused] = useState<'price' | 'note' | null>(null);
   // The success mark springs only when the send was confirmed while this screen was open.
-  const confirmedAtMount = useRef(confirmed).current;
+  const [confirmedAtMount] = useState(confirmed);
   // While the keyboard is up the footer keeps only the action and its reason: at 320 dp and Large text the summary
   // would leave almost no room for the field being typed into.
   const [keyboard, setKeyboard] = useState(false);
@@ -291,7 +286,7 @@ export function ApplicationComposerPresentation({ applicationPriceBasis, need, o
   // during Android's keyboard resize can retain an offset below its price.
   const reviewing = !!review && review.key === reviewKey && !keyboard && !busy && !pending && !confirmed && canSubmit;
   const liveReview = useRef<typeof review>(null);
-  liveReview.current = reviewing ? review : null;
+  useSyncRef(liveReview, reviewing ? review : null);
   const closeReview = () => { liveReview.current = null; setReview(null); };
   const confirmReview = () => {
     if (!review || liveReview.current !== review) return;
@@ -329,7 +324,7 @@ export function ApplicationComposerPresentation({ applicationPriceBasis, need, o
   const primary = confirmed ? <V2Action label="Otvorite moje prijave" onPress={openApplications} style={brandAction} />
     : uncertain ? <V2Action label="Proverite da li je poslato" onPress={refresh} disabled={busy} style={brandAction} />
     // A known refusal cannot be undone by repeating the same command: the one way on is a new application on fresh terms.
-    : reset ? <V2Action label="Sastavi novu prijavu" onPress={reset} disabled={busy} style={brandAction} />
+    : reset ? <V2Action label="Sastavite novu prijavu" onPress={reset} disabled={busy} style={brandAction} />
     : pending || busy ? <V2Action label={busy ? 'Slanje…' : 'Pošaljite ponovo'} onPress={submit} disabled={busy} loading={busy} style={brandAction} />
     // Owner, 26.11.2026: one step - the form itself is what is sent, with its summary right above this button.
     : <V2Action label="Pošaljite prijavu" onPress={sendNow} disabled={!canSubmit || !!issue.reason} style={brandAction} />;
@@ -364,7 +359,7 @@ export function ApplicationComposerPresentation({ applicationPriceBasis, need, o
     {shownBlock?.actionLabel && shownBlock.onAction ? <V2Action kind="quiet" compact label={shownBlock.actionLabel} onPress={shownBlock.onAction} /> : null}
   </FlowFooter>;
   const sentFacts = <SentFacts basis={priceBasis} price={shownPrice} people={count !== null ? osoba(count) : 'Proverite broj osoba'} time={time} flexible={!exact && !fixed}
-    proposed={proposedTaskTime} />;
+    proposed={proposedTaskTime} share={priceBasis === 'TOTAL' ? udeoPoOsobi(price, count) : null} />;
   const noteLeft = NOTE_LIMIT - draft.note.length;
   // The sent receipt ("Etiketa odlazi") is a moment with its own way on right under it, not a form with a foot: it has no pinned footer.
   return <ComposerFrame key={confirmed ? 'receipt' : 'form'} back={() => { closeReview(); back(); }} footer={confirmed ? undefined : footer} info={!confirmed}>

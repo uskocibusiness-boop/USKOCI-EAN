@@ -93,8 +93,7 @@ export const sys = {
    * their screen is unfocused, the app is backgrounded or reduced motion is on.
    *
    * Read the live preference from `ui/system/motion`: under reduced motion settle
-   * immediately, stop loops and keep state changes readable. Haptics remain separate
-   * and use `ui/system/haptics` for consistent feedback and rate limiting.
+   * immediately, stop loops and keep state changes readable. The app makes no vibration (WI-50).
    */
   motion: motionTokens,
   touch,

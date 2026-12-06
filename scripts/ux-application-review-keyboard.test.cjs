@@ -26,7 +26,7 @@ async function composer(){
  h.stubs['react-native-gesture-handler']={GestureHandlerRootView:'GestureHandlerRootView'};
  h.stubs['react-native-safe-area-context']={SafeAreaInsetsContext:React.createContext(null)};
  h.stubs['src/hooks/useSystemReducedMotion.ts']={useSystemReducedMotion:()=>true};
- h.stubs['react-native-reanimated']={...h.stubs['react-native-reanimated'],__esModule:true,cancelAnimation(){},useSharedValue:value=>({value})};
+ h.stubs['react-native-reanimated']={...h.stubs['react-native-reanimated'],__esModule:true,cancelAnimation(){},useSharedValue: value => { const shared = { value, get: () => shared.value, set: next => { shared.value = typeof next === 'function' ? next(shared.value) : next; } }; return shared; }};
  const need={id:'need',revizija:1,naslov:'Čas engleskog',vremeTekst:'Fleksibilno',taskTimezone:'Europe/Belgrade',rezimCene:'OFFERS',osnovaCene:null,ponudjenaCena:null,pokrivenost:{preostalo:1,potrebno:1,pokriveno:0}};
  let props={need,opportunity:{...need,primaNovePrijave:true,podrucjeTekst:'Na daljinu'},draft:{price:'1000',people:'1',note:'Probna prijava radi provere Dogovora.',start:null,end:null},
   change:value=>{props={...props,draft:value}},submit:()=>calls.push('submit'),back:()=>calls.push('back'),busy:false,pending:false,uncertain:false,refresh(){},error:null,confirmed:false,openApplications(){},canSubmit:true};

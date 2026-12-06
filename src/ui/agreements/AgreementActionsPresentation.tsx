@@ -1,3 +1,4 @@
+import { useSyncRef } from '../../hooks/useSyncRef';
 import { useRef, useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -105,6 +106,8 @@ export type AgreementActionsPresentationProps = {
   onEdit: (patch: Partial<AgreementActionForm>) => void; onPrepareForm: () => void; onCloseForm: () => void;
   onPrepare: (command: AgreementActionCommand) => void; onSend: () => void; onCloseReview: () => void;
   onRetry: () => void; onAcknowledge: () => void;
+  /** O-35: the section that ends the Dogovor by agreement; it carries the one-sided "Otkažite Dogovor" as its last line. */
+  mutual?: ReactNode;
 };
 
 /**
@@ -175,7 +178,7 @@ export function AgreementActionsPresentation(p: AgreementActionsPresentationProp
         <V2Action tone="neutral" label="Prikažite aktuelni Dogovor" style={brandAction} onPress={p.onAcknowledge} />
       </View>;
     } else if (snapshot) {
-      body = <Hub snapshot={snapshot} accountId={p.accountId} error={p.error} busy={busy} onOpenForm={p.onOpenForm} onPrepare={p.onPrepare} />;
+      body = <Hub snapshot={snapshot} accountId={p.accountId} error={p.error} busy={busy} onOpenForm={p.onOpenForm} onPrepare={p.onPrepare} mutual={p.mutual} />;
     }
   }
 
@@ -186,8 +189,8 @@ export function AgreementActionsPresentation(p: AgreementActionsPresentationProp
   </KeyboardAvoidingView></SafeAreaView>;
 }
 
-function Hub({ snapshot, accountId, error, busy, onOpenForm, onPrepare }: { snapshot: AgreementChangeSnapshot; accountId: string; error: string | null; busy: boolean;
-  onOpenForm: AgreementActionsPresentationProps['onOpenForm']; onPrepare: AgreementActionsPresentationProps['onPrepare'] }) {
+function Hub({ snapshot, accountId, error, busy, onOpenForm, onPrepare, mutual }: { snapshot: AgreementChangeSnapshot; accountId: string; error: string | null; busy: boolean;
+  onOpenForm: AgreementActionsPresentationProps['onOpenForm']; onPrepare: AgreementActionsPresentationProps['onPrepare']; mutual?: ReactNode }) {
   const actions = snapshot.actions;
   // One primary decision: the other side's proposal, when one waits for my answer; otherwise proposing a change.
   const answerWaits = actions.canRespondChange && snapshot.proposals.some(proposal => proposal.proposedBy !== accountId);
@@ -212,12 +215,13 @@ function Hub({ snapshot, accountId, error, busy, onOpenForm, onPrepare }: { snap
       </View>;
     })}
     <View style={s.section}><T variant="heading" accessibilityRole="header">Važeći uslovi</T><Terms terms={snapshot.terms} /></View>
-    {actions.canProposeChange && snapshot.terms || actions.canCancel ? <View style={[s.section, s.parted]}>
+    {mutual ? <View style={[s.section, s.parted]}>{mutual}</View> : null}
+    {actions.canProposeChange && snapshot.terms || (actions.canCancel && !mutual) ? <View style={[s.section, s.parted]}>
       {/* Owner, 25.11.2026: once agreed, the price and the term are not renegotiated here (the time is arranged in Poruke and each
           person marks their own period); a proposal already waiting can still be answered above. */}
       {PROPOSALS_OPEN && actions.canProposeChange && snapshot.terms ? <V2Action tone="neutral" label="Predložite izmenu" style={answerWaits ? undefined : brandAction}
         disabled={busy} onPress={() => onOpenForm('PROPOSE')} /> : null}
-      {actions.canCancel ? <V2Action tone="neutral" label="Otkažite Dogovor" kind="destructive" disabled={busy} onPress={() => onOpenForm('CANCEL')} /> : null}
+      {actions.canCancel && !mutual ? <V2Action tone="neutral" label="Otkažite Dogovor" kind="destructive" disabled={busy} onPress={() => onOpenForm('CANCEL')} /> : null}
     </View> : null}
   </View>;
 }
@@ -239,8 +243,7 @@ export const CANCEL_REASONS = ['Promenio se termin', 'Zadatak više nije potreba
 
 /** One reason, a pill: a chosen one wears the system's chosen-chip edge and a green word. At least 44 high. */
 function ReasonChip({ label, on, disabled, onPress }: { label: string; on: boolean; disabled: boolean; onPress: () => void }) {
-  return <Press accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{ checked: on, disabled }} disabled={disabled}
-    haptic="select" onPress={onPress} style={[s.reason, on && s.reasonOn]}>
+  return <Press accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{ checked: on, disabled }} disabled={disabled} onPress={onPress} style={[s.reason, on && s.reasonOn]}>
     <T variant="meta" style={[s.reasonText, on && s.reasonTextOn]}>{label}</T>
   </Press>;
 }
@@ -251,7 +254,7 @@ function Form({ form, base, busy, onEdit }: { form: AgreementActionForm; base: A
   // deleting it must not remove the focused input. Adjust before committing children, without a reset effect.
   const hasScope = form.scope.trim().length > 0;
   const currentScope = useRef({ token: form.token, busy });
-  currentScope.current = { token: form.token, busy };
+  useSyncRef(currentScope, { token: form.token, busy });
   const [scopeEditor, setScopeEditor] = useState({ token: form.token, open: hasScope });
   if (scopeEditor.token !== form.token || (hasScope && !scopeEditor.open)) {
     setScopeEditor({ token: form.token, open: hasScope });
