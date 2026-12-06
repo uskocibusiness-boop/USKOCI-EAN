@@ -1087,3 +1087,40 @@ test('AI-7 DEV probe: "Može li sad pregled?" is answered honestly; a checked re
   assert.ok(source.includes("const checkedUnchangedWork = unchangedClassificationInput && !pendingClarificationHint && !taxonomyPlan && !builtTaxonomy\n        && aiTurn.stepChecked === true;"));
   assert.ok(source.includes('if (categoryPresent && !locationContext && !plainAcknowledgement && !checkedUnchangedWork)'));
 });
+
+test('AI-8 candidate: validate the effective schedule, never clear after a rejected schedule change', () => {
+  const now = sandbox.time(new Date('2026-12-06T10:00:00Z'));
+  const ps = { confirmedSlots: [], reviewPrepared: false };
+  const start = '2026-12-10T00:00:00+01:00', end = '2026-12-12T00:00:00+01:00', earlier = '2026-12-08T00:00:00+01:00';
+  const range = active([['need.schedule_kind','FLEXIBLE'], ['need.starts_at',start], ['need.ends_at',end]]);
+  const scheduleTurn = (proposals, limits = 'REPLACE', pattern = 'UNSPECIFIED') => ({
+    ...turn('U redu.', proposals, '', 'ACK'),
+    dialogue: { ...turn('').dialogue, next: 'ACK', scheduleLimits: limits, schedulePattern: pattern },
+  });
+  const execute = (raw, input, place = ps, facts = range) => {
+    const checked = run(raw, input, facts, [], now, false, place);
+    // Same production ordering: only admitted pre-deduplication proposals may be re-emitted.
+    return sandbox.settle(checked, facts, now, place, checked.validatedScheduleProposals ?? checked.proposals);
+  };
+  const persisted = r => JSON.parse(JSON.stringify(sandbox.persist(r))).map(p => p.action ?? `${p.key}=${p.value}`);
+  const kind = fact('need.schedule_kind','FLEXIBLE','samo do utorka');
+  for (const pattern of ['UNSPECIFIED','FLEXIBLE_RANGE']) {
+    const out = execute(scheduleTurn([kind, fact('need.ends_at',earlier,'do utorka')], 'REPLACE', pattern), 'Ipak samo do utorka.');
+    assert.equal(out.safety,'ALLOW');
+    assert.equal(out.scheduleBoundsCleared,true);
+    assert.deepEqual(persisted(out).sort(), ['CLEAR_SCHEDULE_BOUNDS','need.schedule_kind=FLEXIBLE',`need.ends_at=${earlier}`].sort());
+  }
+  // A genuinely reversed supplied pair remains invalid; neither old bound may be removed.
+  const reversed = execute(scheduleTurn([kind,fact('need.starts_at',end,'od subote'),fact('need.ends_at',start,'do četvrtka')]),'Od subote do četvrtka.');
+  assert.equal(reversed.safety,'CLARIFY'); assert.equal(reversed.scheduleBoundsCleared,undefined);
+  assert.deepEqual(persisted(reversed),[]);
+  const keep = execute(scheduleTurn([fact('need.ends_at',earlier,'do utorka')],'KEEP'),'Do utorka.');
+  assert.equal(keep.safety,'CLARIFY'); assert.deepEqual(persisted(keep),[]);
+  const retained = execute(scheduleTurn([kind,fact('need.starts_at',start,'od četvrtka')]),'Bitno je samo da ne počne pre četvrtka.');
+  assert.deepEqual(persisted(retained).sort(),['CLEAR_SCHEDULE_BOUNDS','need.schedule_kind=FLEXIBLE',`need.starts_at=${start}`].sort());
+  const invalidOffset = execute(scheduleTurn([kind,fact('need.ends_at','2026-12-08T10:00:00+02:00','do utorka')]),'Ipak samo do utorka.');
+  assert.equal(invalidOffset.safety,'CLARIFY'); assert.deepEqual(persisted(invalidOffset),[]);
+  const legacy = execute(scheduleTurn([kind,fact('need.ends_at',earlier,'do utorka')]),'Ipak samo do utorka.',null);
+  assert.equal(legacy.safety,'CLARIFY'); assert.deepEqual(persisted(legacy),[]);
+  assert.equal(JSON.stringify(range),JSON.stringify(active([['need.schedule_kind','FLEXIBLE'],['need.starts_at',start],['need.ends_at',end]])));
+});
