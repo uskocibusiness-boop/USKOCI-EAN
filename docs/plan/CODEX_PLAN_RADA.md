@@ -7989,3 +7989,7 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 ### 2026-12-06 — WI-34 F-144/F-373: jedan upis za obe uloge (DEV primenjeno)
 - `scripts/sql/wi34_notification_preferences_pair_20261206.sql`: `public.rpc_set_notification_preferences_pair_v1` (security invoker, `search_path=''`, authenticated/service_role) poziva postojeći `rpc_set_notification_preferences` za REQUESTER pa WORKER u istoj transakciji; preflight md5 `d07d80e3…` i ACL starog RPC-a, postflight isto. DEV ledger 432→433 (20261206112938). Poništen readback: par 3→4; konflikt druge uloge vraća i prvu; samo WORKER; anon bez EXECUTE; `closure_schema_digest_v5_139` nepromenjen (R10 osnova ista).
 - Klijent: `saveBoth` u servisu/portu; `PushPreferences` (enable/disable/save) i `DevAutoPushEnrollment` bez upisa uloga jedne za drugom. Test `wi34-notification-pair` 5/5, tsc čist. Telefon nije proveren.
+
+### 2026-12-06 — O-34: „ukupno · po osobi“ za prijavu na više mesta (IZVOR)
+- `udeoPoOsobi` u `src/lib/novac.ts` (samo prikaz, ništa se ne pretvara ni ne čuva; „oko“ kad se ne deli tačno). Prikazano: pregled nove prijave („Za sve ljude iz Vaše prijave · 2.000 RSD po osobi“), izmena prijave („4.000 RSD ukupno · 2.000 RSD po osobi“), izbor prijava kod naručioca („Ukupno za 2 osobe · 2.000 RSD po osobi“). Test `o34-per-person-share` 3/3, susedni testovi 131/131, tsc čist. Telefon nije proveren.
+

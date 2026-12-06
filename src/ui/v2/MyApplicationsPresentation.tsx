@@ -12,6 +12,7 @@ import { layout, ruleWidth } from '../system/layout';
 import { ListRow } from '../system/ListRow';
 import { Segmented } from '../system/Segmented';
 import { osobuAkuz, prijava } from '../system/plural';
+import { novac, udeoPoOsobi } from '../../lib/novac';
 import { StateView } from '../system/StateView';
 import { Surface } from '../system/Surface';
 import { brandAction, field, sys } from '../system/tokens';
@@ -171,6 +172,8 @@ export function MyApplicationsPresentation(props: Props) {
             : draft.pricing.osnovaCene === 'TOTAL' ? 'Vaša cena se računa srazmerno broju ljudi, zaokruženo na najbliži dinar.' : 'Cena je određena u zadatku.'}</T>
           <T variant="meta" tone="muted">{draft.pricing.osnovaCene === 'HOURLY' ? 'Satnica po osobi (RSD po satu)' : 'Cena prijave ukupno (RSD)'}</T>
           <TextInput accessibilityLabel={draft.pricing.osnovaCene === 'HOURLY' ? 'Satnica po osobi (RSD po satu)' : 'Cena ponude (RSD)'} value={draft.price} keyboardType="number-pad" editable={!disabled && draft.pricing.rezimCene === 'OFFERS'} onChangeText={price => props.onChange({ ...draft, price })} style={s.input} />
+          {draft.pricing.osnovaCene !== 'HOURLY' && /^\d+$/.test(draft.price.trim()) && udeoPoOsobi(Number(draft.price.trim()), people)
+            ? <T variant="note" tone="muted">{`${novac(Number(draft.price.trim()))} ukupno · ${udeoPoOsobi(Number(draft.price.trim()), people)}`}</T> : null}
           {invalidFixedPrice ? <T accessibilityRole="alert" variant="note">Cena za ovaj broj ljudi mora biti najmanje 1 RSD. Proverite broj ljudi.</T> : null}
           <T variant="meta" tone="muted">Ljudi koje obezbeđujete</T>
           <ApplicationPeopleInput label="Broj ljudi" value={draft.people} maximum={draft.pricing.pokrivenost.ukupno} disabled={disabled}

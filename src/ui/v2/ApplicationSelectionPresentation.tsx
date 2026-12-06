@@ -1,7 +1,7 @@
 import { attempt } from '../../lib/settle';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { readableTitle } from '../../data/needDetailPresentation';
-import { novac } from '../../lib/novac';
+import { novac, udeoPoOsobi } from '../../lib/novac';
 import { FlatList, StyleSheet, View, type ListRenderItemInfo } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { JavniProfilProjekcija, KandidatProjekcija, PotrebaProjekcija } from '../../contracts/projections';
@@ -572,7 +572,7 @@ export function CandidateSelectionPresentation({ need, candidate, back, chooseNe
             ? (candidate.pokrivaMesta > 1 && Number.isSafeInteger(candidate.cena?.iznos)
                 ? `Po osobi po satu (${candidate.pokrivaMesta} pomagača × ${priceWords} = ${novac(candidate.pokrivaMesta * candidate.cena.iznos)}/h ukupno)`
                 : 'Po osobi po satu')
-            : candidate.osnovaCene === 'TOTAL' ? `Ukupno za ${osobuAkuz(candidate.pokrivaMesta)}` : 'Osnovica cene nije potvrđena'} />
+            : candidate.osnovaCene === 'TOTAL' ? `Ukupno za ${osobuAkuz(candidate.pokrivaMesta)}${udeoPoOsobi(candidate.cena?.iznos, candidate.pokrivaMesta) ? ` · ${udeoPoOsobi(candidate.cena?.iznos, candidate.pokrivaMesta)}` : ''}` : 'Osnovica cene nije potvrđena'} />
         : <FactRow art="money" size="detail" label="Ukupna ponuda" value={priceWords} />}
       <Surface kind="panel" variant="tinted" tone="wash" density="comfortable" style={s.offerFacts}>
         <FactRow art="users" size="detail" label={candidate.nacinIzvrsenja==='REMOTE'?'Broj osoba':'Dolazi'} value={osoba(candidate.pokrivaMesta)} />

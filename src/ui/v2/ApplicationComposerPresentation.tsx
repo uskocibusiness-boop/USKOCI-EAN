@@ -4,7 +4,7 @@ import { Animated, Keyboard, StyleSheet, TextInput, View } from 'react-native';
 import type { PotrebaProjekcija, PrilikaProjekcija } from '../../contracts/projections';
 import { fixedApplicationPrice, needScheduleText, readableTitle } from '../../data/needDetailPresentation';
 import { calendarInstant } from '../../lib/calendarTime';
-import { applicationPriceBasisText, cenaSaOsnovom, novac } from '../../lib/novac';
+import { applicationPriceBasisText, cenaSaOsnovom, novac, udeoPoOsobi } from '../../lib/novac';
 import { ProductHeader } from '../product/ProductDetails';
 import { ProductSheet } from '../product/ProductSheet';
 import { FactArt } from '../system/FactArt';
@@ -162,11 +162,11 @@ function TaskHead({ opportunity, showTerms = true }: { opportunity: PrilikaProje
  * What was sent (or saved to be checked), as read-only facts: never a greyed form. A time the worker proposed says so,
  * with the task's own window beside it (`proposed`), the same word the composer's Termin row uses; otherwise nothing.
  */
-function SentFacts({ price, basis, people, time, flexible, proposed }: { price: string | null; basis: 'TOTAL' | 'HOURLY' | null; people: string; time: string; flexible: boolean; proposed: string | null }) {
+function SentFacts({ price, basis, people, time, flexible, proposed, share }: { price: string | null; basis: 'TOTAL' | 'HOURLY' | null; people: string; time: string; flexible: boolean; proposed: string | null; share?: string | null }) {
   const timeNote = flexible ? 'Tačan početak i kraj još nisu dogovoreni.' : proposed ? `Vaš predlog · termin zadatka je ${proposed}` : null;
   return <View style={s.reviewBody}>
     {price ? <MoneySummary label={basis === "HOURLY" ? "Satnica" : basis === "TOTAL" ? "Ukupna ponuda" : "Ponuđeni iznos"} amount={price}
-      basis={basis === "TOTAL" ? "Za sve ljude iz Vaše prijave" : applicationPriceBasisText(basis)} />
+      basis={basis === "TOTAL" ? `Za sve ljude iz Vaše prijave${share ? ` · ${share}` : ''}` : applicationPriceBasisText(basis)} />
       : <FactRow art="money" label="Ukupna ponuda" value="Proverite unetu cenu" size="detail" />}
     <Surface kind="panel" variant="tinted" tone="wash" density="comfortable" style={s.reviewBody}>
       <FactRow art="users" label="Ljudi" value={people} size="detail" />
@@ -359,7 +359,7 @@ export function ApplicationComposerPresentation({ applicationPriceBasis, need, o
     {shownBlock?.actionLabel && shownBlock.onAction ? <V2Action kind="quiet" compact label={shownBlock.actionLabel} onPress={shownBlock.onAction} /> : null}
   </FlowFooter>;
   const sentFacts = <SentFacts basis={priceBasis} price={shownPrice} people={count !== null ? osoba(count) : 'Proverite broj osoba'} time={time} flexible={!exact && !fixed}
-    proposed={proposedTaskTime} />;
+    proposed={proposedTaskTime} share={priceBasis === 'TOTAL' ? udeoPoOsobi(price, count) : null} />;
   const noteLeft = NOTE_LIMIT - draft.note.length;
   // The sent receipt ("Etiketa odlazi") is a moment with its own way on right under it, not a form with a foot: it has no pinned footer.
   return <ComposerFrame key={confirmed ? 'receipt' : 'form'} back={() => { closeReview(); back(); }} footer={confirmed ? undefined : footer} info={!confirmed}>
