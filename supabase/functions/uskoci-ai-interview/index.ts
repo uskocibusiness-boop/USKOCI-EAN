@@ -979,6 +979,8 @@ function parseV2Output(parsed: any, maxProposals = 12, mixedExecution = false): 
   if (!assistantMessage || assistantMessage.length > 1200 || safety === 'BLOCK' && parsed.facts.length) throw new Error('ASSISTANT_MESSAGE_INVALID');
   const proposals: Array<Record<string, unknown>> = [];
   let geographyRejected = false;
+  let scheduleRejected = false;
+  const scheduleKeys = ['need.schedule_kind', 'need.starts_at', 'need.ends_at'];
   if (safety !== 'BLOCK') {
     const seen = new Set<string>();
     for (const fact of Array.isArray(parsed?.facts) ? parsed.facts : []) {
@@ -988,6 +990,7 @@ function parseV2Output(parsed: any, maxProposals = 12, mixedExecution = false): 
       let value: unknown;
       try { value = JSON.parse(fact.valueJson); } catch {
         if (key === 'need.task_geography') geographyRejected = true;
+        if (scheduleKeys.includes(key)) scheduleRejected = true;
         continue;
       }
       const rawGeography = key === 'need.task_geography' ? value : undefined;
@@ -996,6 +999,7 @@ function parseV2Output(parsed: any, maxProposals = 12, mixedExecution = false): 
       }
       if (!valueMatchesContract(key, value)) {
         if (key === 'need.task_geography') geographyRejected = true;
+        if (scheduleKeys.includes(key)) scheduleRejected = true;
         console.warn('NEED_AI_OUTPUT_GATE_FACT_SKIPPED', key);
         // WI-30 (DEV probe 06.12.2026: 13 rejected places in ~115 turns). The SHAPE only, never a place name: which keys and
         // which mode the model sent, so the next probe shows why a plain "Novi Beograd" was refused.
@@ -1031,6 +1035,17 @@ function parseV2Output(parsed: any, maxProposals = 12, mixedExecution = false): 
         evidence,
       });
     }
+  }
+  // A missing model fact can mean withdrawal; a rejected fact cannot. Reject the whole coupled
+  // schedule change before KEEP/REPLACE settlement, while retaining independent valid proposals.
+  // Withhold synthesized public copy too: it can repeat the rejected date.
+  if (scheduleRejected) {
+    return { safety: safety === 'REVIEW' ? 'REVIEW' : 'CLARIFY',
+      assistantMessage: safety === 'REVIEW' ? assistantMessage : 'Nisam mogao pouzdano da zabeležim termin. Koji Vam termin odgovara?',
+      proposals: proposals.filter(p => ![...scheduleKeys, 'need.title', 'need.description'].includes(String(p.key))),
+      dialogue: { ...dialogue, scheduleLimits: 'KEEP', schedulePattern: 'UNSPECIFIED',
+        ...(safety === 'REVIEW' ? {} : { next: 'CLARIFY', questionKey: '' }) },
+      ...(geographyRejected ? { geographyRejected: true } : {}) };
   }
   return { safety: geographyRejected && safety === 'ALLOW' ? 'CLARIFY' : safety, assistantMessage, proposals, dialogue,
     ...(geographyRejected ? { geographyRejected: true } : {}) };
