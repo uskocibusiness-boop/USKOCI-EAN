@@ -29,5 +29,5 @@ O-26,POTVRĐENO_2026-12-05,"Istorija Dogovora: jedna lista bez filtera ishoda; k
 O-27,POTVRĐENO_2026-12-06,"Grupni čet treba da podržava fotografije i glasovne poruke kao razgovor jedan na jedan (vlasnik: „ne znam šta je problem“); nova celina posle tekuće runde APK-a",WI-37,F-005,"nova serverska i klijentska celina; R10 brisanje pri zatvaranju naloga"
 O-28,POTVRĐENO_2026-12-06,"Radnik koji kasnije uđe u grupu vidi raniju istoriju; ponovnog ulaska nema jer je otkazivanje konačno",WI-37,F-304,"bez izmene istorije"
 O-29,POTVRĐENO_2026-12-06,"Radnik koji je završio ostaje u grupi dok poslednji ne potvrdi završetak; otkazani izlazi odmah",WI-37,F-306,"postojeće ponašanje"
-O-30,POTVRĐENO_2026-12-06,"Push se ne šalje za obaveštenje koje je korisnik već video u aplikaciji",WI-33,F-288,"izmena u WI-33"
+O-30,POTVRĐENO_2026-12-06,"Push se ne šalje za obaveštenje koje je korisnik već video u aplikaciji",WI-33,F-288,"DEV primenjeno 06.12 (R10 paket 4, ledger 432)"
 O-31,POTVRĐENO_2026-12-06,"Posle otkazanog Dogovora isti radnik ne može ponovo da se prijavi ni da bude izabran na isti zadatak (kao povlačenje, odluka 20.11)",WI-21,,"DEV nalaz: rpc_cancel_agreement vraća prijavu u NOT_SELECTED, a rpc_submit_response_with_capacity_v1 ne broji CANCELLED → ponovna prijava trenutno moguća; ispravka kroz R10 paket (funkcija je u closure_erasure_program_digest_v5)"

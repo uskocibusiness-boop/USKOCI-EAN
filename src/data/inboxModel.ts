@@ -35,6 +35,26 @@ export function createInboxModel(port: InboxPort, role: InboxRole | null, isCurr
       if (valid(token)) set({loading:false,error:'load'});
     }
   }
+  /**
+   * WI-39: something new arrived (a server hint, never content). The first page is read again quietly: no spinner, no
+   * error over what is shown, and older pages the person already loaded stay below the fresh head. While the person is
+   * acting, loading or paging the hint is left to that read or to the next one.
+   */
+  async function arrived() {
+    if (!active || !isCurrent() || state.acting || state.loading || state.paging) return;
+    if (!state.page) return refresh();
+    const token = ++epoch;
+    try {
+      const head = await port.list(role);
+      if (!valid(token) || state.acting || !state.page) return;
+      const previous = state.page, last = head.items.at(-1);
+      const ids = new Set(head.items.map(item => item.id));
+      const older = (item: InboxItem) => !!last && (Date.parse(item.occurredAt) < Date.parse(last.occurredAt)
+        || (item.occurredAt === last.occurredAt && item.id < last.id));
+      const tail = head.hasMore ? previous.items.filter(item => !ids.has(item.id) && older(item)) : [];
+      set({page: tail.length ? {...head, items: [...head.items, ...tail], hasMore: previous.hasMore} : head, error: null});
+    } catch { /* The list on screen stays; the next focus, pull or hint reads again. */ }
+  }
   async function more() {
     if (!active || !isCurrent() || state.loading || state.paging || state.acting || !state.page?.hasMore) return;
     const token = epoch;
@@ -119,6 +139,6 @@ export function createInboxModel(port: InboxPort, role: InboxRole | null, isCurr
     subscribe(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn); }; },
     start() { if (active) return; active=true; set({acting:null}); void refresh(); },
     stop() { active=false; epoch++; messageRead?.abort(); messageRead=null; set({page:null,loading:false,paging:false,acting:null,error:null,unavailable:false}); },
-    refresh,more,open,readAll,
+    refresh,arrived,more,open,readAll,
   };
 }

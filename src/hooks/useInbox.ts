@@ -7,9 +7,11 @@ import { inboxClientService } from '../data/inboxClientService';
 import { activityMessageTargetService } from '../data/activityMessageTargetService';
 import { activityApplicationTargetService } from '../data/activityApplicationTargetService';
 import { sesijaSada, useSesija } from '../store/sesija';
+import { subscribeInboxSignal } from '../data/inboxSignalService';
+import { createAgreementIncomingRefresh } from '../data/agreementIncomingRefresh';
 
 export function useInbox(role: InboxRole | null) {
-  const {user, accountRevision} = useSesija();
+  const {user, accountRevision, sessionEpoch} = useSesija();
   const accountId = user?.id;
   const model = useMemo(() => createInboxModel(inboxClientService,role,
     () => !!accountId && sesijaSada().user?.id===accountId && sesijaSada().accountRevision===accountRevision,
@@ -32,11 +34,22 @@ export function useInbox(role: InboxRole | null) {
     }),[accountId,accountRevision,role]);
   const state = useSyncExternalStore(model.subscribe,model.snapshot,model.snapshot);
   useFocusEffect(useCallback(() => {
-    if (!AppState.currentState || AppState.currentState==='active') model.start();
+    // WI-39: while the list or bell is in view and the app is in front, a server hint re-reads it (no polling).
+    let listening: (() => void) | null = null, arrivals: ReturnType<typeof createAgreementIncomingRefresh> | null = null;
+    const quiet = () => { listening?.(); listening = null; arrivals?.stop(); arrivals = null; };
+    const listen = () => {
+      quiet();
+      if (!accountId || !model.canNavigate()) return;
+      const coordinator = createAgreementIncomingRefresh({ refresh: () => model.arrived(), isCurrent: model.canNavigate });
+      arrivals = coordinator;
+      listening = subscribeInboxSignal({ accountId, accountRevision, sessionEpoch, isCurrent: model.canNavigate, onHint: () => coordinator.hint() });
+    };
+    const open = () => { model.start(); listen(); };
+    if (!AppState.currentState || AppState.currentState==='active') open();
     const sub = AppState.addEventListener('change', value => {
-      if (value==='active') model.start(); else model.stop();
+      if (value==='active') open(); else { quiet(); model.stop(); }
     });
-    return () => {sub.remove(); model.stop();};
-  },[model]));
+    return () => {sub.remove(); quiet(); model.stop();};
+  },[model,accountId,accountRevision,sessionEpoch]));
   return {state,model};
 }
