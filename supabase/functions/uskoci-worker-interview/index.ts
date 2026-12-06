@@ -113,7 +113,9 @@ function workerRuntimeContext(context: Record<string, any>, now: string) {
   })) : undefined;
   const personalCandidate = { displayName, bio, skills, location: locationForModel,
     ...(areasForModel ? {workAreas: areasForModel} : {}) };
-  return `Server UTC now: ${now}. Server-owned worker profile status: ${context.profileStatus}. Owned candidate (not verified claims): ${JSON.stringify(personalCandidate)}.`;
+  // Owner, 06.12.2026: the same rule as the NEED interview. The review is prepared and confirmed in the app; the reply never claims it.
+  return `Server UTC now: ${now}. Server-owned worker profile status: ${context.profileStatus}. Owned candidate (not verified claims): ${JSON.stringify(personalCandidate)}. `
+    + 'Pregled profila priprema i prikazuje aplikacija, a čuva ga i aktivira samo korisnikova potvrda: nikada ne tvrdite da je profil sačuvan, objavljen ili da je usluga aktivirana; recite koji je sledeći korak.';
 }
 
 function instruction() {

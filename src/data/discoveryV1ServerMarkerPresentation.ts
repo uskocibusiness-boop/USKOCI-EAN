@@ -86,3 +86,50 @@ export function discoveryV1ServerMarkerSpecs(markers: readonly DiscoveryV1MapMar
       pin: { image, chosenImage: `${image}-chosen`, count }, order: order.get(marker.key)! };
   });
 }
+
+/**
+ * Owner, 06.12.2026: several tasks on one public point must each be reachable on the map. From this zoom on, a PLACE whose tasks the list
+ * already holds is drawn as their own task pins, set side by side around the point; farther out it stays one capsule with its count, and a
+ * tap on it still opens the list of that place. A place with more tasks than fit, or whose tasks the list does not hold, stays the capsule.
+ */
+export const DISCOVERY_V1_SPREAD_ZOOM = 15;
+export const DISCOVERY_V1_SPREAD_MAX = 6;
+/** Distance of each pin from the shared point, in dp: a pin is about 28 dp wide, so neighbours do not cover each other. */
+export const DISCOVERY_V1_SPREAD_RADIUS = 24;
+
+export type DiscoveryV1SpreadPin = {
+  placeKey: string;
+  marker: Extract<DiscoveryV1MapMarker, { kind: 'TASK' }>;
+  /** Screen offset from the public point in dp, [right, down]. Presentation only: the point, the data and the selection stay the task's. */
+  offset: [number, number];
+};
+
+/**
+ * The pins of the places that can be spread. Stable by construction: the same tasks give the same positions on every refresh (ordered by task
+ * ID), nothing is random, and nothing comes from a private location: the offsets are screen distances around the rounded public point.
+ */
+export function discoveryV1PlaceSpread(markers: readonly DiscoveryV1MapMarker[], items: readonly MarketplaceItem[]): DiscoveryV1SpreadPin[] {
+  const taskMarkers = new Set(markers.filter(marker => marker.kind === 'TASK').map(marker => marker.key));
+  const byPoint = new Map<string, Set<string>>();
+  for (const item of items) {
+    const point = publicPoint(item);
+    if (!point) continue;
+    const key = pointKey(point);
+    byPoint.set(key, (byPoint.get(key) ?? new Set()).add(item.id));
+  }
+  const pins: DiscoveryV1SpreadPin[] = [];
+  for (const marker of markers) {
+    if (marker.kind !== 'PLACE' || marker.taskCount < 2 || marker.taskCount > DISCOVERY_V1_SPREAD_MAX) continue;
+    const ids = [...(byPoint.get(pointKey(marker.point)) ?? [])].sort();
+    // Only a place whose every task is known is spread; a partial set would hide the rest behind invented completeness.
+    if (ids.length !== marker.taskCount || ids.some(id => taskMarkers.has(`task:${id}`))) continue;
+    // Two side by side; three or more on a circle starting at the top, clockwise.
+    ids.forEach((taskId, index) => {
+      const angle = ids.length === 2 ? (index === 0 ? Math.PI : 0) : -Math.PI / 2 + index * 2 * Math.PI / ids.length;
+      const round = (value: number) => Math.round(value * 10) / 10 || 0;
+      pins.push({ placeKey: marker.key, marker: { kind: 'TASK', key: `task:${taskId}`, point: { ...marker.point }, taskId, taskCount: 1 },
+        offset: [round(DISCOVERY_V1_SPREAD_RADIUS * Math.cos(angle)), round(DISCOVERY_V1_SPREAD_RADIUS * Math.sin(angle))] });
+    });
+  }
+  return pins;
+}
