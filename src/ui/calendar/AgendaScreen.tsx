@@ -1,11 +1,9 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
-import type { WorkerAvailability } from '../../contracts/workerAvailability';
 import type { WorkerCalendarEvent } from '../../contracts/workerCalendar';
 import { DOGOVORENA_ZONA } from '../../lib/dogovorenoVreme';
 import { zonaTelefona } from '../../lib/vreme';
 import { T } from '../Text';
-import { ClockArt } from '../system/ClockArt';
 import { DetailTopBar } from '../system/DetailTopBar';
 import { FactArt } from '../system/FactArt';
 import { layout } from '../system/layout';
@@ -21,7 +19,6 @@ import { V2Action } from '../v2/V2Action';
 import { QuietReadState } from '../v2/QuietReadState';
 import { AgendaRow, type EntryFace } from './AgendaRow';
 import { agendaCoverage, type AgendaAgreement } from './agenda';
-import { availabilitySpans, dayAvailability } from './availabilityShade';
 import { CALENDAR_VIEWS, dayLabel, daySpoken, dayDots, periodTitle, stepDay, type CalendarView } from './calendarViews';
 import { DayView } from './DayView';
 import { LooseBar, LooseSheet } from './LooseTerms';
@@ -38,13 +35,6 @@ import { weekDates } from './calendarPresentation';
 export type AgendaSchedule = { state: 'loading' } | { state: 'error'; message: string | null }
   | { state: 'ready'; events: readonly WorkerCalendarEvent[] };
 export type AgendaList = { state: 'loading' } | { state: 'error' } | { state: 'ready'; agreements: readonly AgendaAgreement[] };
-/**
- * What the worker has said about when they can work, with whether their work profile is active. Null for a person who has no work profile
- * (or whose availability is not known): nothing is shaded and there is no "Moja dostupnost". The shade and the band of hours are only for an
- * ACTIVE profile (a draft profile offers nobody anything, so its days are not "days I can work").
- */
-export type AgendaAvailability = Readonly<{ value: Pick<WorkerAvailability, 'timezone' | 'rules' | 'windows'>; active: boolean }>;
-
 const NO_EVENTS: readonly WorkerCalendarEvent[] = [];
 const VIEW_OPTIONS = CALENDAR_VIEWS.map(({ key, label }) => ({ key, label }));
 const LOADING = <QuietReadState art="calendar" title="Učitavamo raspored…" body="Proveravamo dogovorene termine za izabrani period." />;
@@ -57,23 +47,22 @@ const LOADING = <QuietReadState art="calendar" title="Učitavamo raspored…" bo
  * with its two arrows, and under it the view:
  *
  *  - MESEC: the grid of the month with up to two dots a day in the colour of the side of each Dogovor, today ringed, the chosen day a green
- *    disc, the days the worker can work on a soft tint, and under it the list of the chosen day. A swipe changes the month.
+ *    disc, and under it the list of the chosen day. A swipe changes the month.
  *  - NEDELJA: the strip of seven days with their dots, and the seven days one under another, each with its Dogovori or "Slobodno". A swipe
  *    changes the week.
  *  - DAN: the day on its hours, 07:00 to 22:00 (moving outwards to a Dogovor that stands outside them), each Dogovor a block from its
- *    start to its end, the worker's hours as a band, and on today the red line where "sada" is. A swipe changes the day.
+ *    start to its end, and on today the red line where "sada" is. A swipe changes the day.
  *
- * Under every view: "Moja dostupnost" (only for someone who has a work profile) and "Prethodne saradnje". A view: it has no primary command.
+ * Under every view: "Prethodne saradnje". A view: it has no primary command.
  *
  * Everything is Serbian time (`planner.ts`, `serbianDays.ts`). A read that failed is said, never drawn as an empty day, and a day the
  * schedule was not read for is a plain number, never an empty one. The frame is the system's `Screen`; the switch, the bar and the period
  * stand still while the view under them scrolls. Presentation only: the route owns the reads and every command.
  */
-export function AgendaScreen({ selected, today, schedule, list, availability = null, readWindow, refreshing, retrying = false, initialView = 'month',
-  onSelect, onBack, onRefresh, onRetry, onRetryList, onOpen, onProposeTerm, onAvailability, onPreviousAgreements, photo, phoneZone = zonaTelefona(), now,
+export function AgendaScreen({ selected, today, schedule, list, readWindow, refreshing, retrying = false, initialView = 'month',
+  onSelect, onBack, onRefresh, onRetry, onRetryList, onOpen, onProposeTerm, onPreviousAgreements, photo, phoneZone = zonaTelefona(), now,
   periodsFailed = false }: {
   selected: string; today: string; schedule: AgendaSchedule; list: AgendaList;
-  availability?: AgendaAvailability | null;
   /** The window of weeks the schedule was read for (`plannerWindow`); the month of the chosen day when left out. Everything outside it is unknown, not empty. */
   readWindow?: PlannerWindow;
   /** A pull re-reads every source while what is on screen stays. */ refreshing: boolean;
@@ -85,7 +74,6 @@ export function AgendaScreen({ selected, today, schedule, list, availability = n
   onOpen: (agreementId: string) => void;
   /** "Predloži termin" for a Dogovor that has none: the form of Izmene Dogovora that proposes one. Without it nothing offers the command. */
   onProposeTerm?: (agreementId: string) => void;
-  onAvailability: () => void;
   /** Opens previous collaborations in Dogovori; never a second cross-domain archive. */
   onPreviousAgreements?: () => void;
   /** The face of the other person in a Dogovor, read by the route (a data client); the letters of their name stand in without it. */
@@ -143,13 +131,6 @@ export function AgendaScreen({ selected, today, schedule, list, availability = n
   // What the view's own entries are, to say "empty" only when every read it depends on has settled.
   const nothing = view === 'week' ? weekEntries === 0 : dayEntries.length === 0;
   const loose = ready ? planner.loose : [];
-  // The worker's own hours, for an ACTIVE profile only: the days of the month that carry the tint (worked out once per month, not on every render:
-  // each day is a walk through the rules), and the stretches of the chosen day for the band beside its hours.
-  const shading = !!availability?.active;
-  const tinted = useMemo(() => view === 'month' && shading && availability ? new Set(shown.filter(day => dayAvailability(availability.value, day) !== null)) : null,
-    [view, shading, availability, shown]);
-  const shaded = useCallback((day: string) => !!tinted?.has(day), [tinted]);
-  const spans = useMemo(() => view === 'day' && shading && availability ? availabilitySpans(availability.value, selected) : [], [view, shading, availability, selected]);
 
   // Pressing the bar of the Dogovori without a term: the form that proposes one when there is just that one and it may ask; the list otherwise.
   const soleProposal = loose.length === 1 && loose[0].proposesTerm && onProposeTerm ? loose[0] : null;
@@ -206,7 +187,7 @@ export function AgendaScreen({ selected, today, schedule, list, availability = n
     const entries = chosenKnown ? dayEntries : [];
     const overlaps = overlapNotes(entries);
     body = <View {...swipe}>
-      <MonthView month={month} selected={selected} today={today} now={clock} byDay={byDay} shaded={shaded} onSelect={onSelect} />
+      <MonthView month={month} selected={selected} today={today} now={clock} byDay={byDay} onSelect={onSelect} />
       <View style={s.dayList}>
         <T variant="heading" accessibilityRole="header">{dayLabel(selected, today, clock)}</T>
         {stateOf ?? (entries.length ? <View style={s.cards}>{notice}{entries.map(entry => row(entry, selected, overlaps.get(entry.key) ?? null))}</View>
@@ -226,7 +207,7 @@ export function AgendaScreen({ selected, today, schedule, list, availability = n
       {stateOf ?? notice}
       {stateOf ? null : <View {...swipe} onLayout={placeBody}>
         {dayEntries.length === 0 && !partial ? <T variant="note" tone="muted" style={s.emptyDay}>{EMPTY_DAY}</T> : null}
-        <DayView day={selected} entries={dayEntries} spans={spans} now={clock} zoneNote={zoneNote} overlaps={overlapNotes(dayEntries)} photo={photo}
+        <DayView day={selected} entries={dayEntries} now={clock} zoneNote={zoneNote} overlaps={overlapNotes(dayEntries)} photo={photo}
           onOpen={entry => onOpen(entry.id)} row={row} onFocus={y => scrollTo(bodyTop.current + y)} />
       </View>}
     </View>;
@@ -236,7 +217,7 @@ export function AgendaScreen({ selected, today, schedule, list, availability = n
   const goToday = <TodayButton here={here} onPress={() => onSelect(today)} />;
   return <>
     <Screen kind="detail" scroll={false} contentStyle={s.screenBody}
-      header={<DetailTopBar title="Raspored" onBack={onBack} right={<View style={s.controls}>{narrow ? null : goToday}<LegendButton shading={shading} /></View>} />}>
+      header={<DetailTopBar title="Raspored" onBack={onBack} right={<View style={s.controls}>{narrow ? null : goToday}<LegendButton /></View>} />}>
       <View style={s.page}>
         <View style={s.fixed}>
           <Segmented appearance="underline" equal options={VIEW_OPTIONS} value={view} onChange={setView} />
@@ -247,10 +228,8 @@ export function AgendaScreen({ selected, today, schedule, list, availability = n
         <ScrollView ref={scroller} style={s.fill} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled"
           refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={sys.color.green} colors={[sys.color.green]} />}>
           {body}
-          {/* Set once in a while, read every time: the quiet rows stand under the view, not before it. Two rows of the one list. */}
-          {availability || onPreviousAgreements ? <View style={s.foot}>
-            {availability ? <ListRow leading={<ClockArt size={32} />} title="Moja dostupnost" accessibilityLabel="Moja dostupnost" last={!onPreviousAgreements} onPress={onAvailability} /> : null}
-            {onPreviousAgreements ? <ListRow leading={<FactArt kind="document" size={32} />} title="Prethodne saradnje" accessibilityLabel="Prethodne saradnje" last onPress={onPreviousAgreements} /> : null}
+          {onPreviousAgreements ? <View style={s.foot}>
+            <ListRow leading={<FactArt kind="document" size={32} />} title="Prethodne saradnje" accessibilityLabel="Prethodne saradnje" last onPress={onPreviousAgreements} />
           </View> : null}
         </ScrollView>
       </View>

@@ -4,7 +4,7 @@ import { T } from '../Text';
 import { sys } from '../system/tokens';
 import { weekdays } from './calendarPresentation';
 import { dayDots, daySpoken } from './calendarViews';
-import { DayNumber, DayShade, RoleDots } from './DayCell';
+import { DayNumber, RoleDots } from './DayCell';
 import { monthGrid } from './months';
 import type { PlannerEntry } from './planner';
 
@@ -14,16 +14,15 @@ export const CELL_HEIGHT = 56;
 /**
  * The month (owner's sketch and words, 8 Oct 2026: "ceo mesec na prvi pogled"): seven columns, Monday first, five weeks or six. Under each
  * day's number go up to two dots in the colour of the side of its Dogovori ("+1" for the rest); today is ringed, the chosen day is a green
- * disc, and the days the worker has said they can work lie on a soft tint. A day of a neighbouring month only fills the week: dimmed,
+ * disc. A day of a neighbouring month only fills the week: dimmed,
  * not touched, with nothing under it. Pressing a day chooses it (the list of its Dogovori stands under the grid).
  *
  * `byDay` holds the Dogovori of every day the planner has read, and nothing for a day it has not: such a day is drawn as a plain number,
  * never as an empty one, and a month whose schedule is still being read has no dots at all (`byDay` null).
  */
-export function MonthView({ month, selected, today, now, byDay, shaded, onSelect }: {
+export function MonthView({ month, selected, today, now, byDay, onSelect }: {
   month: string; selected: string; today: string; now?: Date;
   byDay: Readonly<Record<string, readonly PlannerEntry[]>> | null;
-  shaded: (day: string) => boolean;
   onSelect: (day: string) => void;
 }) {
   return <View testID="month-grid">
@@ -42,7 +41,6 @@ export function MonthView({ month, selected, today, now, byDay, shaded, onSelect
         const chosen = day === selected;
         return <Press key={day} accessibilityRole="button" accessibilityLabel={daySpoken(day, entries ?? [], { today, now })}
           accessibilityState={{ selected: chosen }} scaleTo={1} hitSlop={0} onPress={() => onSelect(day)} style={s.cell}>
-          {shaded(day) ? <DayShade /> : null}
           <DayNumber day={day} selected={chosen} today={day === today} />
           <RoleDots dots={dots} />
         </Press>;

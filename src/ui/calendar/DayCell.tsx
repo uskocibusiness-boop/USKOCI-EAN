@@ -35,11 +35,6 @@ export function RoleDots({ dots }: { dots: DayDots | null }) {
   </View>;
 }
 
-/** The soft ground of a day the worker has said they can work: a tint behind the cell, never a line or a word. */
-export function DayShade() {
-  return <View testID="day-shade" pointerEvents="none" style={s.shade} />;
-}
-
 const s = StyleSheet.create({
   number: { width: NUMBER_SIZE, height: NUMBER_SIZE, borderRadius: sys.radius.pill, alignItems: 'center', justifyContent: 'center' },
   numberSelected: { backgroundColor: sys.color.green },
@@ -52,5 +47,4 @@ const s = StyleSheet.create({
   dots: { height: DOTS_HEIGHT, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: sys.space.xs },
   dot: { width: DOT, height: DOT, borderRadius: sys.radius.pill },
   more: { letterSpacing: 0 },
-  shade: { ...StyleSheet.absoluteFill, margin: 2, borderRadius: sys.radius.control, backgroundColor: sys.color.artRole.location.soft },
 });

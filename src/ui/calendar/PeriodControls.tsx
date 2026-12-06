@@ -49,15 +49,15 @@ export function TodayButton({ here, onPress }: { here: boolean; onPress: () => v
   </Press>;
 }
 
-/** What the dots and the colours mean, one short line each (the screen itself carries no explanation). The line about the shade is only said when the shade is drawn. */
-export function legendLines(shading: boolean): string[] {
+/** What the dots and the colours mean, one short line each (the screen itself carries no explanation). */
+export function legendLines(): string[] {
   return ['Zelena tačka: Dogovor u kome uskačete.', 'Koralna tačka: Dogovor za Vaš zadatak.',
-    ...(shading ? ['Osenčen dan: dan iz Vaše dostupnosti za rad.'] : []), 'Crvena linija u prikazu dana: trenutno vreme.',
+    'Crvena linija u prikazu dana: trenutno vreme.',
     'Narandžasta tačka u prikazu dana: nešto čeka na Vas.'];
 }
-export function LegendButton({ shading }: { shading: boolean }) {
+export function LegendButton() {
   // The mark is 20 dp and its touch reaches to 48 round it: the box keeps that touch from lying over "Danas" beside it.
-  return <View style={s.legend}><InfoButton title="Šta znače boje" lines={legendLines(shading)} testID="calendar-legend" /></View>;
+  return <View style={s.legend}><InfoButton title="Šta znače boje" lines={legendLines()} testID="calendar-legend" /></View>;
 }
 
 const s = StyleSheet.create({
