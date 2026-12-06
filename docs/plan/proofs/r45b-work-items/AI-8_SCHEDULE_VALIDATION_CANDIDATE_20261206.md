@@ -105,3 +105,132 @@ GitHub konektor: profil Uskoci business (uskocibusiness-boop). Supabase konektor
 - Server commit `e9d55ae4fa84ed349611f68f6cedbbc363959487`: NEED/WORKER intent i NEED role instrukcija ne upućuju u drugu ulogu; centralni guard i dalje blokira cross-role upis i daje neutralno pitanje o izabranom domenu. QUESTION zadržava odgovor, MIXED/UNCLEAR bezbedno lokalno pitanje, safety hold nepromenjen. Nije uklonjena lexical write zaštita niti postojeći advisory metadata format zbog kompatibilnosti; novi route ga ne koristi za navigaciju. Potrebno proveriti da li drugi potrošači, istorijski prepared izlazi ili slobodan Gemini tekst još sadrže preporuku druge uloge. Nije dokazano da svi odgovori modela prate novo pravilo.
 - Testovi: prethodne role-handoff i route-switch asercije zamenjene zahtevima nove vlasničke odluke (bez transfera/sugestije, map/review bez zavisnosti); wire receipt testovi sačuvani. 3 source-route test callback-a i 4 ciljane opposite/CONTINUE provere izvršene na kandidatu pre commita; 41/41 pure intent test callback-a nad novim guard-om (3 eksterno-zavisna testa nisu izvršena; ostaju u repo). Četiri JS test fajla syntax PASS. Prvi atomski pokušaj svih 11 fajlova zaustavljen na limitu operacija, potvrđeno da branch nije pomeren, zatim uspešna dva manja commita. Nema full TS/TSX/Node suite/Deno/Gemini ili Android runtime potvrde.
 - Dalje: pregled preostalih caller referenci i zastarelih testova, izmeriti kompletne promptove istom metodom, preispitati server price/time/geo/role regex i response overrides, proveriti klasifikaciju bez ponovljenih odluka i tačan novi cache. Stvarni DEV deploy tek uz posebno odobrenje i autoritativni budžet. Nema DEV/PROD promene, dodatnih AI troškova, merge-a. NO-GO release dok integralni testovi i QA ne prođu.
+
+## AI-11.3 — 06.12.2026: dodatna zaštita nezavisnih razgovora i stvarni katalog
+
+- Preflight: poslovni GitHub nalog, DEV Ooooo; početni HEAD 33cee6925584e94196a102787b04ba35cea4c83e, integracioni 194f6cc97805fcfcd9ab6a5b626f3825032ce216, DEV NEED v246/WORKER v189. Direktan checkout blokiran DNS-om, Node v22.16.0 dostupan, Deno nije instaliran, nema checkout-a ni push CI run-a za novi source commit.
+- Atomski source commit `806b38057d9e4812b0f8ddd27cecf24603866e1e`: server više ne emituje optional V1 advisory kind suprotne uloge ni za stariji APK, koji ga je koristio za ponudu prelaska. Same-role/neutral metadata i potvrđena SQL final poruka/replay ostaju kompatibilni; cross-role guard i svi business writer-i nepromenjeni. 114/114 izolovanih provera nad stvarnim izmenjenim JS modulom (112 domain×kind×safety kombinacija + 2 nevažeća domena), bez Node runner-a, uz dva ažurirana trajna test fajla; fake-HTTP/tsc/Deno/Gemini/Android nisu pokrenuti. Pet fajlova, +36/-10; compare pokazao jedan fast-forward commit. Stari APK i dalje može imati lokalni pre-send regex; novi APK obavezan. Helperi aiRoleHandoff/aiRoleOfferConfirmation i oppositeInterviewDomain još postoje; default-branch search nije dokaz potpunih referenci izdvojene grane, pa nisu brisani.
+- Početni inventar serverskih jezičkih mehanizama (ne završena FAZA B): NEED 53, WORKER 7, shared conversationIntent 12, singlePassTaxonomy 9, workerServiceModeContext 7, workerAreaAdmission 44, workerEquipmentGuard 3 linije sa .test/.match/new RegExp; broj nije broj funkcija ili nezavisnih regex-a. Sledeće: price currency/units, deadlines, finish legacy fallback, geographic inference/city cross-copy i template replacements; ne skidati admission/safety/ownership/privacy. Posebno dokazano u normalizeLocationPoint: ručni spisak može dodeliti Beograd za Palilulu pre Niša; route destination/waypoints mogu naslediti grad polazišta, a string sa zarezom se rastavlja bez semantičke potvrde. Potrebno proveriti SQL/geocoder i parcijalni location model pre uklanjanja; stari testovi zahtevaju hardcoded prepoznavanje Dorćola/Limana.
+- DEV katalog v40: 225 ukupno, 148 RETIRED i 77 ESTABLISHED (1 tehnički root + 10 glavnih + 61 drugi vidljivi nivo + 5 treći vidljivi nivo; 63 aktivna lista); dubina s root-om max4, avg2,91; bez root-a max3, avg1,93 za 76 vidljivih čvorova. 2 aktivna jedino-dete roditelja. Nema nedostupnih ESTABLISHED potomaka. 72 alias reda ukupno, 0 normalizovanih alias ključeva vezanih za više ID-jeva. 23 worker capability, 64 need binding, 11 worker binding redova; 34 aktivna lista bez need_skills/worker_capabilities/need_bindings veze (nije dokaz da su bez upotrebe ili za brisanje). 56 standard_coverage, 4 relation; service_scopes/service_meanings prazni. Kompletan aktivni inventar u proof dokumentu.
+- Važan konkretan nalaz za vlasničku odluku o katalogu: kontrola auto_registration_enabled=false ali `private.taxonomy_resolve_turn_catalog_v1` (MD5 f468d6019b2586f62cc69809b54761af) direktno kreira ESTABLISHED AI_REVIEWED čvorove i proširuje mod, bez čitanja te zastavice ili posebnog operator approval; poziva ga `taxonomy_first_plan_complete_receipt_v1`. Stvarni audit TURN_CATALOG_V1: 25 AUTO_CREATED i 3 CORRECTED. Postojeći risk triage, service_role, anchor, conflict, version, replay i subtransaction rollback ostaju vredne zaštite, ali nisu odobrenje vlasnika proizvoda. Drugi admission RPC ima owner_account_id=auth.uid i vezuje approval za Save/Accept, ne za posebnog administratora kataloga; tabela admissions prazna. Ne menjati SQL/katalog bez posebnog odobrenja. Predlog: jedan autoritativni gate za nove čvorove i modove, postojeći pending/REUSE tok umesto paralelnog kataloga; definisati nenametljiv UX za stvarno novu kompetenciju. Potrebno dokazati matching/scope pre spajanja.
+- Aktivni režimi: glavni čvor Časovi, digitalne i administrativne usluge ima samo REMOTE, a dva direktna potomka ON_SITE+REMOTE; dva lista matematike su samo ON_SITE. SQL taxonomy_ai_catalog_context_v1 filtrira po sopstvenom mode-u čvora, ne nasleđuje mod od roditelja. Ovo je kandidat za reviziju ne dokaz ukupnog E2E kvara.
+- Bez SQL migracija, DEV upisa/deploy-a, plaćenih poziva, PROD pristupa ili PR merge-a. NO-GO release. FAZA A/B delimične; katalog preliminarni inventar, ne konačno odobren stablo. Sledeća obavezna provera: geografska semantika i price/time/reply guards, pa potpuniji inventar, racionalizacija kataloga uz vlasničku odluku, integralni testovi i poseban DEV gate.
+
+### Tačan tok i dokaz izmene
+
+Prethodni integracioni ekrani na 194f6cc9: nova.tsx oko linija 465/506, profil/razgovor.tsx oko 303/313, receipt callback -> oppositeInterviewDomain -> roleSuggestion. Na 33cee692 klijentske putanje uklonjene, ali oba Edge call-site-a bez domena zvala su conversationIntentHint posle potvrđenog upisa. Izmena na 806b3805: zahtev za NEEd/WORKER domain parametar, opcioni hint izostavljen kada je prefiks vrste suprotan domenu; sigurnosni REVIEW/BLOCK i nevalidan domen bez hint-a, WORKER_FINISH ostaje CONTINUE za Worker V1. Očuvani source guard, SQL receipt, parser i wire schema. Izmena ne dodaje mrežni/AI poziv. Integraciona regresija proverava odsustvo opposite meta i ranije provere zabrane upisa; stari client transport fixture sa primljenim advisory metapodacima ostaje kao kompatibilnost. Isolated matrix izvršen direktno na sadržaju stvarnog izmenjenog conversationIntent.mjs, uklonjeni samo ESM export prefiksi za V8 Function runner; svih 114 očekivanih vrednosti potvrđeno. Nije Node test runner i nije izvršen full harness. GitHub compare 33cee692...806b3805 pokazuje tačno pet predviđenih fajlova; push workflow_runs prazno. Prva dva lokalna pokušaja pripreme diff-a zaustavljena na proverenoj tačnosti podudaranja teksta pre bilo kakvog upisa; uspešan atomski tree/commit/update_ref force=false expected_sha.
+
+### Početni pregled jezičkih mehanizama (ne završena revizija)
+
+| Mehanizam | Za sada odluka | Razlog / naredna provera |
+|---|---|---|
+| UUID, tip, broj, control chars, timestamp format, slot, authorization | ZADRŽATI | tehnička validacija, ne tumačenje jezika |
+| Shared role signal / worker service mutation | ZADRŽATI dok se ne dokaže zamena | sprečava cross-role upis i bio-smuggling; preostali false positive; modelov strukturisan intent sam nije dokaz |
+| V1 opposite hint | UKLONJENO na server output-u | source 806b3805, format final-a nepromenjen |
+| aiRoleHandoff/aiRoleOfferConfirmation | kandidat UKLONITI | obavezna branch-wide referentna analiza; stari helperi nisu brisani |
+| NEED normalizer lokacija | ZAMENITI STRUKTURISANOM VALIDACIJOM, kandidat | ručne liste 4 grada i cross-slot kopiranje grada bez dokaza; geocoder/map/SQL i recovery pre izmene |
+| NEED cena/valuta/jedinica | PREGLEDATI/OBJEDINITI | citat i stvarna saglasnost valute moraju ostati; regex brojeva i fraza trenutno utiču i na odgovor |
+| NEED relativni i named-month datum, deadline question | PREGLEDATI/OBJEDINITI | DST/typed bounds i stvarni rok zadržati, istorijski tekst pitanja ne koristiti kao jedini autoritet |
+| NEED/WORKER finish | PREGLEDATI legacy | WORKER_FINISH postoji; finishOnly fallback za ranije prepared ugovore se ne uklanja naslepo |
+| Shared clarificationQuestion, taxonomy readiness and save prose guard, worker saved-state guard | POJEDNOSTAVITI posle trace-a | samo rezervni odgovor i istina o izvršenju, ne široko leksičko vođenje razgovora |
+| workerAreaAdmission / workerEquipmentGuard | PREGLEDATI | ručna poznata mesta i jezički signali; dokazati geografske scope i privatnost pre smanjenja |
+| Worker mode context | ZADRŽATI typed/evidence | legacy yes/no i tekst pitanja odvojiti od authorization/confirmed scope |
+
+### DEV katalog — stvarni inventar aktivnih čvorova (read-only)
+
+Izvor private.work_taxonomy_categories / category_modes / aliases / need_bindings / worker_capabilities. Root je tehnički, ne vidljiva kategorija. Brojevi vezivanja su broj redova, ne broj različitih korisnika/zadataka; nula nije dokaz da kategorija nema nikakvu zavisnost. Nema korisničkih ID-jeva ni privatnog teksta. Katalog nije menjan.
+
+| Putanja | Dubina sa root-om | Aktivna deca | Mod | Aliasi | NEED veze | WORKER kompetencije |
+|---|---:|---:|---|---:|---:|---:|
+| Uskoci zadaci i usluge | 1 | 10 | ON_SITE,REMOTE | 2 | 0 | 0 |
+| Uskoci zadaci i usluge > Časovi, digitalne i administrativne usluge | 2 | 10 | REMOTE | 0 | 0 | 0 |
+| Uskoci zadaci i usluge > Časovi, digitalne i administrativne usluge > 3D štampa i modelovanje | 3 | 0 | REMOTE | 0 | 0 | 0 |
+| Uskoci zadaci i usluge > Časovi, digitalne i administrativne usluge > Časovi stranih jezika | 3 | 2 | ON_SITE,REMOTE | 0 | 6 | 2 |
+| Uskoci zadaci i usluge > Časovi, digitalne i administrativne usluge > Časovi stranih jezika > Časovi engleskog jezika | 4 | 0 | ON_SITE,REMOTE | 0 | 5 | 2 |
+| Uskoci zadaci i usluge > Časovi, digitalne i administrativne usluge > Časovi stranih jezika > Časovi francuskog jezika | 4 | 0 | ON_SITE,REMOTE | 0 | 0 | 2 |
+| Uskoci zadaci i usluge > Časovi, digitalne i administrativne usluge > Grafički dizajn i brending | 3 | 0 | REMOTE | 0 | 0 | 0 |
+| Uskoci zadaci i usluge > Časovi, digitalne i administrativne usluge > Izrada i održavanje web sajtova | 3 | 0 | REMOTE | 0 | 0 | 0 |
+| Uskoci zadaci i usluge > Časovi, digitalne i administrativne usluge > Izrada prezentacija i seminarskih radova | 3 | 0 | REMOTE | 0 | 0 | 1 |
+| Uskoci zadaci i usluge > Časovi, digitalne i administrativne usluge > Prevođenje i lektura tekstova | 3 | 0 | REMOTE | 0 | 2 | 1 |
+| Uskoci zadaci i usluge > Časovi, digitalne i administrativne usluge > Privatni časovi i podučavanje | 3 | 2 | ON_SITE,REMOTE | 0 | 0 | 0 |
+| Uskoci zadaci i usluge > Časovi, digitalne i administrativne usluge > Privatni časovi i podučavanje > Časovi matematike za osnovnu školu | 4 | 0 | ON_SITE | 0 | 1 | 0 |
+| Uskoci zadaci i usluge > Časovi, digitalne i administrativne usluge > Privatni časovi i podučavanje > Privatni časovi matematike za fakultet | 4 | 0 | ON_SITE | 0 | 0 | 0 |
+| Uskoci zadaci i usluge > Časovi, digitalne i administrativne usluge > Programiranje i razvoj softvera | 3 | 0 | REMOTE | 0 | 1 | 0 |
+| Uskoci zadaci i usluge > Časovi, digitalne i administrativne usluge > Video montaža i obrada fotografija | 3 | 0 | REMOTE | 0 | 0 | 0 |
+| Uskoci zadaci i usluge > Časovi, digitalne i administrativne usluge > Virtuelna asistencija i unos podataka | 3 | 0 | REMOTE | 0 | 0 | 2 |
+| Uskoci zadaci i usluge > Čišćenje i održavanje prostora | 2 | 5 | ON_SITE,REMOTE | 2 | 0 | 0 |
+| Uskoci zadaci i usluge > Čišćenje i održavanje prostora > Čišćenje nakon radova i krečenja | 3 | 0 | ON_SITE | 0 | 0 | 0 |
+| Uskoci zadaci i usluge > Čišćenje i održavanje prostora > Čišćenje stanova, kuća i lokala | 3 | 0 | ON_SITE | 0 | 4 | 0 |
+| Uskoci zadaci i usluge > Čišćenje i održavanje prostora > Dubinsko pranje nameštaja i tepiha | 3 | 0 | ON_SITE | 0 | 0 | 0 |
+| Uskoci zadaci i usluge > Čišćenje i održavanje prostora > Pranje i peglanje veša | 3 | 0 | ON_SITE | 0 | 0 | 0 |
+| Uskoci zadaci i usluge > Čišćenje i održavanje prostora > Pranje prozora i izloga | 3 | 0 | ON_SITE | 0 | 0 | 0 |
+| Uskoci zadaci i usluge > Dvorište, bašta i teren | 2 | 5 | ON_SITE | 2 | 0 | 0 |
+| Uskoci zadaci i usluge > Dvorište, bašta i teren > Čišćenje snega i sakupljanje lišća | 3 | 0 | ON_SITE | 0 | 0 | 0 |
+| Uskoci zadaci i usluge > Dvorište, bašta i teren > Košenje trave i održavanje travnjaka | 3 | 0 | ON_SITE | 3 | 0 | 2 |
+| Uskoci zadaci i usluge > Dvorište, bašta i teren > Krčenje placeva i seča granja | 3 | 0 | ON_SITE | 1 | 0 | 0 |
+| Uskoci zadaci i usluge > Dvorište, bašta i teren > Orezivanje voćki | 3 | 0 | ON_SITE | 0 | 0 | 0 |
+| Uskoci zadaci i usluge > Dvorište, bašta i teren > Šišanje žive ograde i baštovanstvo | 3 | 0 | ON_SITE | 0 | 0 | 0 |
+| Uskoci zadaci i usluge > Fizička pomoć, rušenje i građevinska ispomoć | 2 | 8 | ON_SITE | 2 | 0 | 0 |
+| Uskoci zadaci i usluge > Fizička pomoć, rušenje i građevinska ispomoć > Cepanje i unošenje ogreva | 3 | 0 | ON_SITE | 3 | 0 | 0 |
+| Uskoci zadaci i usluge > Fizička pomoć, rušenje i građevinska ispomoć > Iznošenje i odvoz šuta | 3 | 0 | ON_SITE | 3 | 0 | 0 |
+| Uskoci zadaci i usluge > Fizička pomoć, rušenje i građevinska ispomoć > Kopanje i zemljani radovi | 3 | 0 | ON_SITE | 1 | 0 | 0 |
+| Uskoci zadaci i usluge > Fizička pomoć, rušenje i građevinska ispomoć > Nošenje teškog tereta na sprat | 3 | 0 | ON_SITE | 2 | 0 | 2 |
+| Uskoci zadaci i usluge > Fizička pomoć, rušenje i građevinska ispomoć > Pomoć pri selidbi | 3 | 0 | ON_SITE | 0 | 2 | 0 |
+| Uskoci zadaci i usluge > Fizička pomoć, rušenje i građevinska ispomoć > Rušenje, štemovanje i razbijanje | 3 | 0 | ON_SITE | 4 | 0 | 0 |
+| Uskoci zadaci i usluge > Fizička pomoć, rušenje i građevinska ispomoć > Univerzalni fizički pomoćnik (ispomoć na dan) | 3 | 0 | ON_SITE | 3 | 0 | 1 |
+| Uskoci zadaci i usluge > Fizička pomoć, rušenje i građevinska ispomoć > Utovar, istovar i pretovar materijala | 3 | 0 | ON_SITE | 3 | 7 | 1 |
+| Uskoci zadaci i usluge > Kultura, mediji i zabava | 2 | 1 | ON_SITE | 0 | 0 | 0 |
+| Uskoci zadaci i usluge > Kultura, mediji i zabava > Statisti za snimanja | 3 | 0 | ON_SITE | 0 | 1 | 0 |
+| Uskoci zadaci i usluge > Majstori i zanatski radovi | 2 | 13 | ON_SITE | 2 | 0 | 0 |
+| Uskoci zadaci i usluge > Majstori i zanatski radovi > Bravarski radovi | 3 | 0 | ON_SITE | 3 | 0 | 0 |
+| Uskoci zadaci i usluge > Majstori i zanatski radovi > Električarski radovi | 3 | 0 | ON_SITE | 5 | 0 | 0 |
+| Uskoci zadaci i usluge > Majstori i zanatski radovi > Farbanje ograde | 3 | 0 | ON_SITE | 0 | 2 | 0 |
+| Uskoci zadaci i usluge > Majstori i zanatski radovi > Keramičarski radovi | 3 | 0 | ON_SITE | 3 | 0 | 0 |
+| Uskoci zadaci i usluge > Majstori i zanatski radovi > Krečenje i moleraj | 3 | 0 | ON_SITE | 4 | 8 | 2 |
+| Uskoci zadaci i usluge > Majstori i zanatski radovi > Krovopokrivački i limarski radovi | 3 | 0 | ON_SITE | 0 | 0 | 0 |
+| Uskoci zadaci i usluge > Majstori i zanatski radovi > Oslikavanje zidova i murali | 3 | 0 | ON_SITE | 0 | 1 | 0 |
+| Uskoci zadaci i usluge > Majstori i zanatski radovi > Parketarski i podopolagački radovi | 3 | 0 | ON_SITE | 0 | 0 | 0 |
+| Uskoci zadaci i usluge > Majstori i zanatski radovi > Projektovanje i dizajn enterijera | 3 | 0 | ON_SITE | 0 | 1 | 0 |
+| Uskoci zadaci i usluge > Majstori i zanatski radovi > Sitne kućne popravke (Hausmajstor) | 3 | 1 | ON_SITE | 0 | 0 | 0 |
+| Uskoci zadaci i usluge > Majstori i zanatski radovi > Sitne kućne popravke (Hausmajstor) > Montaža televizora na zid | 4 | 0 | ON_SITE | 0 | 0 | 0 |
+| Uskoci zadaci i usluge > Majstori i zanatski radovi > Stolarski radovi i montaža nameštaja | 3 | 0 | ON_SITE | 4 | 3 | 0 |
+| Uskoci zadaci i usluge > Majstori i zanatski radovi > Vodoinstalaterski radovi | 3 | 0 | ON_SITE | 5 | 1 | 0 |
+| Uskoci zadaci i usluge > Majstori i zanatski radovi > Zidarski i gipsarski radovi | 3 | 0 | ON_SITE | 0 | 0 | 0 |
+| Uskoci zadaci i usluge > Potrčko, svakodnevna pomoć i briga | 2 | 7 | ON_SITE | 0 | 0 | 0 |
+| Uskoci zadaci i usluge > Potrčko, svakodnevna pomoć i briga > Briga o kućnim ljubimcima | 3 | 0 | ON_SITE | 0 | 0 | 1 |
+| Uskoci zadaci i usluge > Potrčko, svakodnevna pomoć i briga > Čekanje u redovima i administracija | 3 | 0 | ON_SITE | 0 | 1 | 0 |
+| Uskoci zadaci i usluge > Potrčko, svakodnevna pomoć i briga > Čuvanje dece (Bejbisiting) | 3 | 0 | ON_SITE | 0 | 0 | 0 |
+| Uskoci zadaci i usluge > Potrčko, svakodnevna pomoć i briga > Pomoć i nega starijih lica | 3 | 0 | ON_SITE | 0 | 0 | 0 |
+| Uskoci zadaci i usluge > Potrčko, svakodnevna pomoć i briga > Potrčko i brza gradska dostava | 3 | 0 | ON_SITE | 3 | 5 | 2 |
+| Uskoci zadaci i usluge > Potrčko, svakodnevna pomoć i briga > Potrčko i brza međugradska dostava | 3 | 0 | ON_SITE | 0 | 0 | 0 |
+| Uskoci zadaci i usluge > Potrčko, svakodnevna pomoć i briga > Skupljanje i razmena sličica | 3 | 0 | ON_SITE | 0 | 1 | 0 |
+| Uskoci zadaci i usluge > Selidbe, transport i vozila | 2 | 6 | ON_SITE,REMOTE | 2 | 0 | 0 |
+| Uskoci zadaci i usluge > Selidbe, transport i vozila > Automehaničarske usluge | 3 | 0 | ON_SITE | 0 | 1 | 0 |
+| Uskoci zadaci i usluge > Selidbe, transport i vozila > Kombi prevoz tereta i robe | 3 | 0 | ON_SITE | 2 | 0 | 0 |
+| Uskoci zadaci i usluge > Selidbe, transport i vozila > Kompletne selidbe | 3 | 0 | ON_SITE | 2 | 1 | 1 |
+| Uskoci zadaci i usluge > Selidbe, transport i vozila > Odvoz kabastog otpada | 3 | 0 | ON_SITE | 0 | 0 | 0 |
+| Uskoci zadaci i usluge > Selidbe, transport i vozila > Popravka bicikala | 3 | 0 | ON_SITE | 0 | 0 | 0 |
+| Uskoci zadaci i usluge > Selidbe, transport i vozila > Šlep služba i pomoć na putu | 3 | 0 | ON_SITE | 0 | 1 | 0 |
+| Uskoci zadaci i usluge > Tehnika i kućni aparati | 2 | 4 | ON_SITE,REMOTE | 2 | 0 | 0 |
+| Uskoci zadaci i usluge > Tehnika i kućni aparati > Servis bele tehnike | 3 | 0 | ON_SITE | 0 | 0 | 0 |
+| Uskoci zadaci i usluge > Tehnika i kućni aparati > Servis grejanja, kotlova i radijatora | 3 | 0 | ON_SITE | 0 | 0 | 0 |
+| Uskoci zadaci i usluge > Tehnika i kućni aparati > Servis i montaža klima uređaja | 3 | 0 | ON_SITE | 1 | 0 | 0 |
+| Uskoci zadaci i usluge > Tehnika i kućni aparati > Servis računara, laptopova i telefona | 3 | 0 | ON_SITE,REMOTE | 0 | 2 | 0 |
+| Uskoci zadaci i usluge > Ugostiteljstvo i hrana | 2 | 2 | ON_SITE | 0 | 0 | 0 |
+| Uskoci zadaci i usluge > Ugostiteljstvo i hrana > Izrada torti i kolača | 3 | 0 | ON_SITE | 0 | 2 | 0 |
+| Uskoci zadaci i usluge > Ugostiteljstvo i hrana > Usluge konobara | 3 | 0 | ON_SITE | 0 | 0 | 0 |
+
+SQL za ponavljanje inventara:
+```sql
+with recursive t as (select id,parent_id,label,state,1 depth,label::text path from private.work_taxonomy_categories where parent_id is null and state='ESTABLISHED' union all select c.id,c.parent_id,c.label,c.state,t.depth+1,t.path||' > '||c.label from private.work_taxonomy_categories c join t on c.parent_id=t.id where c.state='ESTABLISHED'), kids as (select parent_id,count(*) n from t group by parent_id), modes as (select category_id,string_agg(execution_scope,',' order by execution_scope) modes from private.work_taxonomy_category_modes group by category_id), aliases as (select category_id,count(*) n from private.work_taxonomy_aliases group by category_id), bindings as (select category_id,count(*) n from private.work_taxonomy_need_bindings_v1 group by category_id), caps as (select category_id,count(*) n from private.work_taxonomy_worker_capabilities group by category_id) select t.path,t.depth,coalesce(k.n,0) children,m.modes,coalesce(a.n,0) aliases,coalesce(b.n,0) need_bindings,coalesce(c.n,0) worker_capabilities from t left join kids k on k.parent_id=t.id left join modes m on m.category_id=t.id left join aliases a on a.category_id=t.id left join bindings b on b.category_id=t.id left join caps c on c.category_id=t.id order by t.path
+```
+
+### Nalaz — auto_registration_enabled nije globalni kill switch
+
+Stvarni `taxonomy_resolve_turn_catalog_v1`: service_role, owned hint, exact replay digest, safety ALLOW/CLARIFY, catalog lock/version, validated anchors, risk triage, collision/alias checks, transaction rollback. REUSE/EXTEND zahtevaju postojeći list bez aktivnog deteta. CREATE_CHILD/CREATE_NEW_BRANCH mogu dodati do 12 koraka puta, svaki sa ESTABLISHED i AI_REVIEWED; ne čitaju auto_registration_enabled, ne traže operator approval; audit AUTO_CREATED. EXTEND_MODE takođe menja postojeći mode. `taxonomy_first_plan_complete_receipt_v1` direktno poziva resolver; 25 AUTO_CREATED i 3 CORRECTED audit zapisa iz TURN_CATALOG_V1 pokazuju da put nije samo mrtav kod. Kontrola trenutno false, verzija 40. Drugi `rpc_taxonomy_approve_admission` MD5 98916c75b4b4aa7e3ba711472126263f provera auth.uid/owner_account_id i postojeći Save/Accept receipt, nije administrator proizvoda. `rpc_taxonomy_commit_admission_service` MD5 e109f516f90fa93b2ef3d10de7c85a51 traži APPROVED. Ne zaključivati da flag nikad nije korišćen u drugim tokovima; konkretno ovaj ga ne proverava.
+
+Predlog za vlasnika, ne implementacija: (1) zadržati REUSE po stvarnoj kompetenciji; (2) novi čvor ili stvarno novi mode postaje predlog za pregled, ne automatski globalni čvor; (3) proveriti postojeći pending/outbox i odvojiti potvrdu korisnikovog zadatka od operator odobrenja globalnog kataloga; (4) odrediti UX i matching za zadatak koji nema odgovarajući čvor pre promene gate-a, bez lažnog REUSE i bez zaustavljanja normalnih klasifikacija; (5) diff predloga stabla/kompetencija, migration preimage, mapiranje starih ID-jeva, rollback i E2E. Ne menjati live flag, SQL, postojeće čvorove niti mode u ovom prolazu.
+
+### Početni semantički predlog, ne odobreno novo stablo
+
+Aktivno stablo već ima maksimalno tri korisnički vidljiva nivoa, pa problem nije prvenstveno dubina. Dublji listovi: dva jezika, dva nivoa matematike, montaža televizora. Predlog: razdvojiti IT/digitalne, obrazovanje/časove, administrativne usluge (glavni čvor trenutno kombinuje tri različita domena); generalizovati sitne radove, dostavu i selidbe samo gde stvarno ista potvrđena kompetencija pokriva zadatak. NE spajati jezike, nivoe matematike, transport sa fizičkim utovarom ili hardver sa programiranjem samo zbog sličnog naziva. `work_taxonomy_service_meanings` i `work_taxonomy_service_scopes` nemaju redova, a aktivni worker capability vezan za category_id. Zato se specijalnost ne može bez dokaza smatrati odvojenim autoritativnim matching filterom. Prvo pregledati standard_coverage, related, match_detail, service bindings i potvrđene per-service modes; tek zatim odlučiti da li postojeće kompetencije mogu opstati izvan zasebnih listova. Grane sa jednim detetom (Kultura > Statisti i Hausmajstor > Montaža TV) nisu automatski redundanse; proceniti buduće značenje i zavisnosti. Nema odluke o ID spajanju ili brisanju.
