@@ -1201,7 +1201,7 @@ async function callGemini(
       parts: [{ text: `[KONTEKST TRENUTNOG ZADATKA I VREMENA]:\n${runtimeParts.map(p => p.text).join('\n')}` }],
     }, {
       role: 'model',
-      parts: [{ text: 'Razumeo sam server kontekst zadatka. Nastavljam razgovor po zanatskim smernicama.' }],
+      parts: [{ text: 'Interni kontekst zadatka primljen; nije poruka korisnika.' }],
     }] : []),
     ...contents,
   ];

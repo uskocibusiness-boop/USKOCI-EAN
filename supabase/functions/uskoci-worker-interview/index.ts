@@ -347,10 +347,10 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
   const augmentedHistory = [
     ...(dynamicWorkerParts.length ? [{
       role: 'user',
-      parts: [{ text: `[KONTEKST MAJSTORA I VREMENA]:\n${dynamicWorkerParts.map(p => p.text).join('\n')}` }],
+      parts: [{ text: `[KONTEKST PROFILA I VREMENA]:\n${dynamicWorkerParts.map(p => p.text).join('\n')}` }],
     }, {
       role: 'model',
-      parts: [{ text: 'Razumeo sam server kontekst profila. Nastavljam intervju po zanatskim pravilima.' }],
+      parts: [{ text: 'Interni kontekst profila primljen; nije poruka korisnika.' }],
     }] : []),
     ...history,
   ];

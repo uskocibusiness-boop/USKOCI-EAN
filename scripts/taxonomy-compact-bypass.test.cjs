@@ -121,8 +121,8 @@ test('specific language lessons keep distinct service identities through need an
   const needInstruction = singlePassTaxonomyInstruction(familyOnly, 'NEED_SERVICE');
   const workerInstruction = singlePassTaxonomyInstruction(familyOnly, 'WORKER_CAPABILITY');
   for (const instruction of [needInstruction, workerInstruction]) {
-    assert.match(instruction, /Teaching English and teaching French are separate competencies/);
-    assert.match(instruction, /Translation and proofreading are different competencies/);
+    assert.match(instruction, /Keep separate competencies even within the same profession/);
+    assert.match(instruction, /equivalent synonyms may reuse the same specific leaf/);
     assert.match(instruction, /CREATE_CHILD with the concrete reusable service/);
   }
   const chinese = 'Časovi kineskog jezika';

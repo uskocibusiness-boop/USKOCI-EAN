@@ -177,10 +177,8 @@ export const workerServiceChangesSchema = { type: 'ARRAY', maxItems: 24, items: 
 } };
 
 export function workerServiceChangesInstruction() {
-  return "serviceChanges is the ONLY service edit plan; NEVER output patch.skills. Return [] only without an explicit offer/re-offer/add/remove/replace. Explicit re-offer: ADD with EXACT existing candidate.skills label and current quote (idempotent REUSE); keep one service, allow independent bio edits. Do NOT return [] for an explicit re-offer of an already-owned service. "
-    + "{action,service,replacement,evidence}: ADD new concrete work or exact owned label, replacement=\"\"; REMOVE EXACT existing label, replacement=\"\"; REPLACE EXACT old label with corrected work. Every operation needs verbatim CURRENT USER evidence (1–500 characters). No duplicate/conflicting targets, style renames or speculative additions. Server preserves unmentioned services. "
-    + "„Takođe popravljam slavine“, „Sada radim i prevode“, „Додај и кошење траве“ = ADD. „Više ne radim selidbe“ = REMOVE identified service only. „Prevoz radim, ali utovar više ne“ keeps transport, removes identified loading; combined service: REPLACE still-offered scope or clarify. Negative capability never ADD. "
-    + "„Mogu da nosim nameštaj, nemam kombi“ = moving help, not transport. „Imam kombi, ali ne radim utovar“ alone does not offer transport services. Knowledge, possessions, examples, questions, another person’s skills, unclear removals and unsupported corrections grant no operation. Suggestions require explicit current-user agreement. Availability/area/mode contracts separate.";
+  return 'serviceChanges is the ONLY service edit plan; NEVER output patch.skills. ADD new concrete work or EXACT existing label for an explicit re-offer (idempotent REUSE). Do NOT return [] for an explicit re-offer. REMOVE EXACT existing label; REPLACE EXACT old label with corrected work. {action,service,replacement,evidence}; replacement="" for ADD/REMOVE. Every operation needs verbatim CURRENT USER evidence (1–500 characters). '
+    + 'Preserve unmentioned services and independent bio changes. No duplicate/conflicting targets, style renames, speculative additions or negative capabilities. An exclusion narrows only the relevant service; REPLACE the combined scope or clarify. Knowledge, equipment, examples, questions and another person’s skills are not offers. Suggestions require explicit current-user agreement. Availability/area/mode contracts separate.';
 }
 
 /** Translate a quoted mutation plan into the existing writer's complete list. */
