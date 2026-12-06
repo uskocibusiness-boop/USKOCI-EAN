@@ -189,3 +189,28 @@ test('bounded amount correction keeps the maximum supported integer and never gu
   assert.equal(entries(out).some(p=>p.key==='need.price_basis'),false);
   assert.doesNotMatch(out.assistantMessage,/po osobi po satu/);
 });
+
+// AI-11.5c: exact guard, no paid call or SQL write.
+for(const [input,amount,accepted] of [
+  ['Cena je 50 RSD; ipak 50 EUR',50,false],
+  ['Cena je 50 EUR; ipak 50 RSD',50,true],
+  ['Cena je 1,500 EUR',1500,false],
+  ['Cena je 1,500 RSD',1500,true],
+  ['Cena je 100 USD',100,false],
+  ['Cena je £200',200,false],
+  ['Cena je 100 CHF',100,false],
+  ['Cena je 100 BAM',100,false],
+]) test('currency evidence: '+input,()=>{
+  const out=run(turn('U redu.',[['need.price_rsd',amount],['need.people_needed',2]]),input,[],[],time);
+  assert.equal(entries(out).some(p=>p.key==='need.price_rsd'),accepted);
+  assert.equal(entries(out).some(p=>p.key==='need.people_needed'),true);
+  if(!accepted) {assert.match(out.assistantMessage,/RSD/);assert.doesNotMatch(out.assistantMessage,/okvirno oko/);}
+});
+
+test('historical foreign numeral alone is not RSD consent; explicit RSD question can be confirmed',()=>{
+  for(const [question,accepted] of [['Koji iznos u RSD?',false],['Da li želite 50 RSD?',true]]) {
+    const history=[{role:'USER',body:'Cena je 50 EUR'},{role:'ASSISTANT',body:question}];
+    const out=run(turn('U redu.',[['need.price_rsd',50]]),'Važi',history,[],time);
+    assert.equal(entries(out).some(p=>p.key==='need.price_rsd'),accepted);
+  }
+});

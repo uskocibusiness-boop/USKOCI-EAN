@@ -1491,20 +1491,21 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
   // to the immediately preceding bare-number user turn. Neither is RSD consent.
   const hasAmountIn = (text: string, unit: string) => new RegExp(
     `(?:^|[^\\p{L}\\p{N}])(?:\\d[\\d\\s.,]*\\s*(?:(?:u|na|у|на)\\s+)?${unit}|${unit}\\s*\\d[\\d\\s.,]*)(?=$|[^\\p{L}])`, 'iu').test(text);
-  const euroUnit = '(?:€|eur|evr(?:o|a|i|ima)?|euro|eura|евр(?:о|а|и|има)?|еур(?:о|а)?)';
+  const foreignUnit = '(?:€|eur|evr(?:o|a|i|ima)?|euro|eura|евр(?:о|а|и|има)?|еур(?:о|а)?|[$£¥₽₺₴]|usd|gbp|chf|bam|cad|aud|jpy|cny|huf|rub|try|mkd|all|bgn)';
   const dinarUnit = '(?:rsd|рсд|din(?:ar(?:a|i|e|ima)?)?|дин(?:ар(?:а|и|е|има)?)?)';
   // Owner, 23.11.2026: Gemini understands the person and sends a packet (value + a quote of this message as evidence);
   // the server checks the packet's structure and where each value came from, never which words the person used.
   // Numeric clauses only: the currency attached to a number is structure, not wording.
-  const priceClauses = input.split(/[;,!?\n]|\.(?!\d)/u).filter(clause => /\d/u.test(clause));
+  const monetaryClauses = (value: string) => value.split(/[;!?\n]|(?<!\d)[.,]|[.,](?!\d)/u).filter(clause => /\d/u.test(clause));
+  const priceClauses = monetaryClauses(input);
   const previousUser = [...history].reverse().find(row => row?.role === 'USER');
   const previousAssistant = [...history].reverse().find(row => row?.role === 'ASSISTANT');
   const previousBareAmount = typeof previousUser?.body === 'string' && /\d/u.test(previousUser.body);
   const activeRsdPrice = activeFacts.some(fact => fact.fact_key === 'need.price_rsd' && fact.status !== 'UNKNOWN');
-  const euroOnlyReply = new RegExp(
-    `^\\s*(?:(?:ipak|zapravo|mislio sam|mislim|to je|iznos je|cena je|u|na|ипак|заправо|мислио сам|мислим|то је|износ је|цена је|у|на)\\s+)*(?:${euroUnit})[\\s.!?]*$`, 'iu').test(input);
+  const foreignOnlyReply = new RegExp(
+    `^\\s*(?:(?:ipak|zapravo|mislio sam|mislim|to je|iznos je|cena je|u|na|ипак|заправо|мислио сам|мислим|то је|износ је|цена је|у|на)\\s+)*(?:${foreignUnit})[\\s.!?]*$`, 'iu').test(input);
   const priceProposal = turn.proposals.find(proposal => proposal.key === 'need.price_rsd');
-  const euroFollowup = euroOnlyReply && (previousBareAmount || activeRsdPrice || !!priceProposal);
+  const foreignFollowup = foreignOnlyReply && (previousBareAmount || activeRsdPrice || !!priceProposal);
   const priceEvidence = typeof priceProposal?.evidence === 'string' ? priceProposal.evidence : '';
   // Currency must be attached to the proposed amount, not merely appear
   // elsewhere in the message (e.g. material 100 RSD; labour budget 500).
@@ -1543,15 +1544,13 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
   // an earlier RSD amount even when the same numeral appears in both clauses.
   const numberIn = (text: string) => !!proposedAmountToken
     && new RegExp(`(?:^|[^\\p{N}])${proposedAmountToken}(?=$|[^\\p{N}])`, 'u').test(text);
-  const priceClause = priceClauses.find(clause => numberIn(clause)) ?? priceClauses.at(-1) ?? '';
+  const priceClause = priceClauses.filter(clause => numberIn(clause)).at(-1) ?? priceClauses.at(-1) ?? '';
   const amountHasUnit = (text: string, unit: string) => !!proposedAmountToken && new RegExp(
     `(?:^|[^\\p{L}\\p{N}])(?:${unit}\\s*${proposedAmountToken}|${proposedAmountToken}\\s*(?:(?:u|na|у|на)\\s+)?${unit})(?=$|[^\\p{L}\\p{N}])`, 'iu').test(text);
   const proposedRsdExplicit = !!priceProposal && amountHasUnit(priceClause, dinarUnit);
-  const proposedEuroExplicit = !!priceProposal && amountHasUnit(priceClause, euroUnit);
-  const euroPriceProposed = !!priceProposal && (proposedEuroExplicit || hasAmountIn(priceClause, euroUnit)
-    || hasAmountIn(priceEvidence, euroUnit) && !proposedRsdExplicit || euroFollowup);
-  const numericPriceProposalWithoutCurrency = !!priceProposal && !proposedEuroExplicit && !proposedRsdExplicit
-    && /(?:^|[^\p{L}\p{N}])\d[\d\s.,]*(?=$|[^\p{L}])/u.test(input);
+  const proposedForeignExplicit = !!priceProposal && amountHasUnit(priceClause, foreignUnit);
+  const foreignPriceProposed = !!priceProposal && (proposedForeignExplicit || hasAmountIn(priceClause, foreignUnit)
+    || hasAmountIn(priceEvidence, foreignUnit) && !proposedRsdExplicit || foreignFollowup);
   // The amount stands in this message as a number of its own (not part of a date "7.12" or a time "18:00").
   const amountStandsInInput = !!proposedAmountToken && new RegExp(
     `(?:^|[^\\p{L}\\p{N}.:])${proposedAmountToken}(?![\\p{N}]|[.:]\\d)`, 'u').test(input);
@@ -1559,12 +1558,19 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
   // (e.g. the computed total for several days). An amount from nowhere is not
   // the person's price, whatever the model proposed.
   const knownRsdAmount = Number(activeFacts.find(fact => fact.fact_key === 'need.price_rsd' && fact.status !== 'UNKNOWN')?.fact_value);
-  const amountInPreviousQuestion = typeof previousAssistant?.body === 'string' && numberIn(previousAssistant.body);
-  const amountInPreviousAnswer = !!proposedAmountToken && history.filter(row => row?.role === 'USER').slice(-3)
-    .some(row => typeof row.body === 'string' && new RegExp(`(?:^|[^\\p{N}])${proposedAmountToken}(?=$|[^\\p{N}])`, 'u').test(row.body));
+  const amountInPreviousQuestion = typeof previousAssistant?.body === 'string' && previousAssistant.body.trim().endsWith('?')
+    && amountHasUnit(previousAssistant.body, dinarUnit) && !amountHasUnit(previousAssistant.body, foreignUnit);
+  const previousAmountClause = history.filter(row => row?.role === 'USER').slice(-3)
+    .flatMap(row => typeof row.body === 'string' ? monetaryClauses(row.body) : [])
+    .filter(clause => numberIn(clause)).at(-1) ?? '';
+  const amountInPreviousAnswer = !!previousAmountClause && !amountHasUnit(previousAmountClause, foreignUnit);
+  // A foreign numeral from history is not RSD consent. An explicit current RSD
+  // amount or a subsequent RSD confirmation question can establish a new amount.
+  const historicalForeignAmount = !!priceProposal && !proposedRsdExplicit && !amountInPreviousQuestion
+    && amountHasUnit(previousAmountClause, foreignUnit);
   // Provenance: the person said this amount now or a few turns ago, or confirms the amount our own question stated.
   // A bare number below 100 without a currency is not a credible task price ("2 radnika"); that is a value check.
-  const amountSourced = amountStandsInInput && (proposedAmount >= 100 || proposedRsdExplicit) || proposedRsdExplicit || proposedEuroExplicit
+  const amountSourced = amountStandsInInput && (proposedAmount >= 100 || proposedRsdExplicit) || proposedRsdExplicit || proposedForeignExplicit
     || amountInPreviousQuestion || amountInPreviousAnswer || proposedAmount === knownRsdAmount;
   const spuriousNumericPriceProposal = amountOnlyMismatch || !!priceProposal && !amountSourced;
   // A bad amount proposal must not erase a separate, explicit choice to
@@ -1577,21 +1583,17 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
   // currency. Independent task details are retained.
   // Euro counts when it is attached to the proposed amount (or, without a proposal, to a number in this message);
   // "materijal 50 evra; rad 2.000 RSD" keeps the RSD task price.
-  const euroFromUser = euroFollowup || (priceProposal ? proposedEuroExplicit
-    : priceClauses.some(clause => hasAmountIn(clause, euroUnit)));
-  const isEuroStated = euroFromUser || euroPriceProposed;
-  if (priceProposal && !isEuroStated
+  const foreignFromUser = foreignFollowup || (priceProposal ? proposedForeignExplicit
+    : priceClauses.some(clause => hasAmountIn(clause, foreignUnit)));
+  const isForeignStated = foreignFromUser || foreignPriceProposed || historicalForeignAmount;
+  if (priceProposal && !isForeignStated
     && (!priceProposal.displayValue || priceProposal.displayValue === `${proposedAmount}`))
     priceProposal.displayValue = `${proposedAmount} RSD`;
-  const unsupportedPrice = explicitOffers && !!priceProposal || isEuroStated && !explicitOffers;
-  const priceRetraction = euroFromUser && activeRsdPrice && !explicitOffers
+  const unsupportedPrice = explicitOffers && !!priceProposal || isForeignStated && !explicitOffers;
+  const priceRetraction = foreignFromUser && activeRsdPrice && !explicitOffers
     ? 'UNSUPPORTED_CURRENCY' as const : undefined;
-  const euroMatch = input.match(/(\d+[\d.,]*)\s*(?:evr|eur|€|евр)/iu) ?? input.match(/(?:evr|eur|€|евр)\s*(\d+[\d.,]*)/iu);
-  const euroVal = euroMatch ? parseFloat(euroMatch[1].replace(',', '.')) : null;
-  const approxRsd = euroVal && !isNaN(euroVal) && euroVal > 0 ? Math.round(euroVal * 117 / 100) * 100 : null;
-  const suggestionText = approxRsd ? ` (okvirno oko ${approxRsd.toLocaleString('sr-RS')} RSD)` : '';
-  const priceMessage = isEuroStated
-    ? `Na platformi se budžet evidentira u dinarima (RSD)${suggestionText}. Koji iznos u RSD želite da unesemo, ili želite da majstori sami ponude iznos?`
+  const priceMessage = isForeignStated
+    ? 'Budžet se evidentira u dinarima (RSD). Koji iznos u RSD želite da ponudite ili želite da primate ponude?'
     : '';
   const offerMessage = explicitOffers && !!priceProposal
     ? 'Razumem, tražite ponude.'
@@ -1606,7 +1608,7 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
     // A clean title and job description are independent answers and need not
     // be lost just because the same turn also contained an unsupported price.
     if (['need.title', 'need.description'].includes(proposal.key) && typeof proposal.value === 'string')
-      return !hasAmountIn(proposal.value, euroUnit) && !hasAmountIn(proposal.value, dinarUnit)
+      return !hasAmountIn(proposal.value, foreignUnit) && !hasAmountIn(proposal.value, dinarUnit)
         && !(unsupportedPrice && containsSuspectAmount(proposal.value));
     return true;
   });
@@ -1640,7 +1642,7 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
     // A clean title/description is an independent answer; only copy that
     // carries the unsupported amount or schedule stays out of the draft.
     ...turn.proposals.filter(p => ['need.title', 'need.description'].includes(p.key) && (typeof p.value !== 'string'
-      || hasAmountIn(p.value, dinarUnit) || hasAmountIn(p.value, euroUnit) || /\d/u.test(p.value) && (unitPriceAmountIn(p.value) || repeated)))
+      || hasAmountIn(p.value, dinarUnit) || hasAmountIn(p.value, foreignUnit) || /\d/u.test(p.value) && (unitPriceAmountIn(p.value) || repeated)))
       .map(p => p.key),
     ...(repeated ? ['need.schedule_kind', 'need.starts_at', 'need.ends_at'] : [])]);
   // For a daily rate Gemini computes the total for the whole period and asks the
@@ -1717,7 +1719,7 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
   } else if (spuriousNumericPriceProposal) {
     // An amount with no source in the conversation is not written; a reply that claims it was saved is replaced.
     const falsePriceClaim = hasAmountIn(turn.assistantMessage, dinarUnit)
-      || hasAmountIn(turn.assistantMessage, euroUnit)
+      || hasAmountIn(turn.assistantMessage, foreignUnit)
       || /cen(?:a|u|e)\s+(?:je\s+)?\d|цен[ауе]\s+(?:је\s+)?\d/iu.test(turn.assistantMessage);
     turn = { ...turn, safety: 'CLARIFY',
       proposals: withoutUnsupportedPrice(turn.proposals),
