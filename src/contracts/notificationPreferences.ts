@@ -35,4 +35,8 @@ export class NotificationPreferenceError extends Error {
 export type NotificationPreferencesPort = {
   read(accountId: string, role: NotificationRole): Promise<NotificationPreferences>;
   save(accountId: string, role: NotificationRole, settings: NotificationSettings, expectedRevision: number): Promise<NotificationPreferences>;
+  /** WI-34 F-144: both sets (or the one given) in ONE server transaction; either every given set is written or none is. */
+  saveBoth(accountId: string, writes: NotificationPairWrite): Promise<Partial<Record<NotificationRole, NotificationPreferences>>>;
 };
+
+export type NotificationPairWrite = Partial<Record<NotificationRole, { settings: NotificationSettings; expectedRevision: number }>>;

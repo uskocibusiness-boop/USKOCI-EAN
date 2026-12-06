@@ -3,7 +3,7 @@ import { attempt as attemptRun, settle as settleAfter } from '../../lib/settle';
 import { AccessibilityInfo, ActivityIndicator, AppState, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import type { AuthAccountScope } from '../../contracts/auth';
-import type { NotificationPreferences, NotificationRole, NotificationSettings } from '../../contracts/notificationPreferences';
+import type { NotificationPairWrite, NotificationPreferences, NotificationRole, NotificationSettings } from '../../contracts/notificationPreferences';
 import { notificationPreferencesClientService } from '../../data/notificationPreferencesClientService';
 import { nativePushDevice, type NativePushState, type PushPermissionWait } from '../../data/nativePushDevice';
 import { pushDeviceClientService, type PushDevice } from '../../data/pushDeviceClientService';
@@ -34,7 +34,7 @@ import { useSyncRef } from '../../hooks/useSyncRef';
  * phone, in-app and quiet-hours blocks, and the approved blueprint, P4, makes it one). The server keeps two sets of settings for one
  * account, one for the tasks it publishes (REQUESTER) and one for the work it applies to (WORKER); this screen reads both, draws what is
  * the account's once ("Ovaj telefon", "Tihi sati", "Obaveštenja u aplikaciji") and what is a set's under its own heading ("Kad
- * objavljujete", "Kad uskačete"), and writes each set it changed, one after the other, with its own revision. An edit of what is shared
+ * objavljujete", "Kad uskačete"), and writes the sets it changed together, in one server transaction, each against its own revision. An edit of what is shared
  * is made in both drafts, so the two sets agree from the first save on; a screen that finds them apart (they were once kept apart, one
  * per tab) shows them as they are and changes nothing the person did not touch.
  */
@@ -65,6 +65,11 @@ function reconcilePendingWrite(pending: PendingWrite, snapshot: Snapshot) {
  // An external change to either role invalidates the proposed shared edit as a whole.
  if (!conflict) for (const role of incomplete) settings[role] = cloneSettings(pending.wanted[role]);
  return { settings, conflict, confirmed: incomplete.length === 0 };
+}
+/** The sets to write, each with the revision it was read at; null when nothing changes. */
+function pairWrite(original: Roles<NotificationPreferences>, roles: readonly NotificationRole[], wanted: Roles<NotificationSettings>): NotificationPairWrite | null {
+ if (!roles.length) return null;
+ return Object.fromEntries(roles.map(role => [role, { settings: wanted[role], expectedRevision: original[role].revision }])) as NotificationPairWrite;
 }
 const validateDraft = (value: NotificationSettings): string | null => quietHoursDraftProblem(value);
 
@@ -253,19 +258,17 @@ export function PushPreferences({ onDirtyChange, onWritingChange }: {
    const registered = await pushDeviceClientService.set(scope, fresh.native.token, fresh.native.platform, true, fresh.device.revision);
    if (!current(scope, generation) || !registered.ok) throw Error('REGISTRATION_UNCONFIRMED');
    // A partially acknowledged two-role switch is resumed only after readback, never by registering again.
-   pendingWrite.current = { owner: scope, original: fresh.preferences,
+   const on: PendingWrite = { owner: scope, original: fresh.preferences,
     roles: ROLES.filter(role => !fresh.preferences[role].settings.push_enabled),
     wanted: {
      REQUESTER: { ...fresh.preferences.REQUESTER.settings, push_enabled: true },
      WORKER: { ...fresh.preferences.WORKER.settings, push_enabled: true },
     } };
-   // Switching on is the one consent of the account: both sets send to the phone, each written with its own revision.
-   for (const role of ROLES) {
-    const held = fresh.preferences[role];
-    if (held.settings.push_enabled) continue;
-    if (!current(scope, generation)) throw Error('STALE');
-    await notificationPreferencesClientService.save(scope.accountId, role, { ...held.settings, push_enabled: true }, held.revision);
-   }
+   pendingWrite.current = on;
+   // Switching on is the one consent of the account: both sets send to the phone, written together in one server transaction (F-144).
+   if (!current(scope, generation)) throw Error('STALE');
+   const switchOn = pairWrite(fresh.preferences, on.roles, on.wanted);
+   if (switchOn) await notificationPreferencesClientService.saveBoth(scope.accountId, switchOn);
    if (!current(scope, generation)) throw Error('STALE');
    return read(scope, generation, false);
   }, 'enable');
@@ -274,17 +277,17 @@ export function PushPreferences({ onDirtyChange, onWritingChange }: {
   const scope = scopeRef.current; if (!scope || !snapshot || view?.owner !== scope || scope.busy || scope.generation !== renderedGeneration) return;
   const original = snapshot.preferences;
   void run(scope, async generation => {
-   pendingWrite.current = { owner: scope, original,
+   const off: PendingWrite = { owner: scope, original,
     roles: ROLES.filter(role => original[role].settings.push_enabled),
     wanted: {
      REQUESTER: { ...original.REQUESTER.settings, push_enabled: false },
      WORKER: { ...original.WORKER.settings, push_enabled: false },
     } };
-   for (const role of ROLES) {
-    if (!original[role].settings.push_enabled) continue;
-    await notificationPreferencesClientService.save(scope.accountId, role, { ...original[role].settings, push_enabled: false }, original[role].revision);
-    if (!current(scope, generation)) throw Error('STALE');
-   }
+   pendingWrite.current = off;
+   // Both sets stop together or neither does (F-144).
+   const switchOff = pairWrite(original, off.roles, off.wanted);
+   if (switchOff) await notificationPreferencesClientService.saveBoth(scope.accountId, switchOff);
+   if (!current(scope, generation)) throw Error('STALE');
    return read(scope, generation, false);
   }, 'disable');
  }
@@ -305,12 +308,11 @@ export function PushPreferences({ onDirtyChange, onWritingChange }: {
   void run(scope, async generation => {
    // Retain only this account/revision's explicit intention; never replay it on an unknown result.
    pendingWrite.current = { owner: scope, original, wanted: payload, roles: changed };
-   // Only the set that changed is written, each against the revision it was read at; the first that fails leaves the others as they were,
-   // and the read-back shows which of them the server holds before another save.
-   for (const role of changed) {
-    await notificationPreferencesClientService.save(scope.accountId, role, payload[role], original[role].revision);
-    if (!current(scope, generation)) throw Error('STALE');
-   }
+   // Only the sets that changed are written, each against the revision it was read at, in ONE server transaction (F-144): a conflict on
+   // either leaves both as they were, and the read-back shows what the server holds before another save.
+   const write = pairWrite(original, changed, payload);
+   if (write) await notificationPreferencesClientService.saveBoth(scope.accountId, write);
+   if (!current(scope, generation)) throw Error('STALE');
    return read(scope, generation, false);
   }, 'save');
  }
