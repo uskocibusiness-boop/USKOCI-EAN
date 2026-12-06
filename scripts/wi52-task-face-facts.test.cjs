@@ -11,7 +11,6 @@ function body() {
     h.stubs[file] = Object.fromEntries(names.map(n => [n, h.host(n)]));
   h.stubs['src/ui/system/FactRow.tsx'] = { FactRow: h.host('FactRow'), FACT_ROW_ART: 32 };
   h.stubs['src/ui/system/layout.ts'] = { layout: { touch: 48 } };
-  h.stubs['src/ui/v2/NeedUrgencyBadge.tsx'] = { useUrgencyClock: () => 0 };
   h.stubs['src/ui/v2/discovery/taskAge.ts'] = { useTaskAge: () => null };
   h.stubs['src/ui/v2/discovery/taskDistance.ts'] = { distanceOf: () => null, useDistanceFrom: () => null };
   h.stubs['src/ui/v2/TaskFace.tsx'] = { CardStatus: h.host('CardStatus'), CardStatusLine: h.host('CardStatusLine'),

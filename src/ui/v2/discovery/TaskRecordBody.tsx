@@ -1,11 +1,10 @@
 import type { ReactNode } from 'react';
 import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
-import type { NeedUrgencyProjection, Pokrivenost, StanjePotrebe } from '../../../contracts/projections';
+import type { Pokrivenost, StanjePotrebe } from '../../../contracts/projections';
 import { isOwnedNeed, type MarketplaceItem } from '../../../data/marketplaceView';
 import { needScheduleText, readableTitle } from '../../../data/needDetailPresentation';
 import { inicijali } from '../../../lib/inicijali';
-import { displaysUrgent } from '../../../lib/needUrgency';
 import { T } from '../../Text';
 import { Avatar } from '../../system/Avatar';
 import { FactArt } from '../../system/FactArt';
@@ -13,7 +12,6 @@ import { FACT_ROW_ART, FactRow } from '../../system/FactRow';
 import { layout } from '../../system/layout';
 import { useLayoutClass } from '../../system/textScale';
 import { sys } from '../../system/tokens';
-import { useUrgencyClock } from '../NeedUrgencyBadge';
 import { CardStatus, CardStatusLine, REQUIREMENT_ART, VALUE_WORDS, capacityWords, personSpoken, ratingWords, taskPlace, taskRequirement, taskSpoken, taskStatus, taskValue,
   type TaskCardRelation, type TaskRequirement, type TaskValue } from '../TaskFace';
 import { useTaskAge } from './taskAge';
@@ -35,10 +33,6 @@ export type TaskRecordModel = {
   head: { text: string; quiet: boolean } | null;
   /** What this account is to the task, in the short words of a mark ("Tvoj", "Prijava poslata"): beside the amount or on its own line below. */
   mark: { text: string; quiet: boolean } | null;
-  urgency: NeedUrgencyProjection | undefined;
-  /** The one clock the HITNO badge and the card read, so the two never disagree for a frame. */
-  urgencyNow: number;
-  urgent: boolean;
   value: TaskValue;
   /** Who reads it: a worker is told how many places are left, the owner follows the progress of the task. */
   audience: 'worker' | 'owner';
@@ -80,9 +74,6 @@ export function useTaskRecord(item: MarketplaceItem, relation?: TaskCardRelation
   // While the relation is still being checked nothing is drawn there: "Proveravamo…" on its own line and then "Vaš" beside the amount
   // moved the whole card (owner, 27.11.2026). The answer appears in its place; a screen reader still hears the state.
   const mark = 'stanje' in item || !status || relation === 'PENDING' ? null : { text: MARK_WORDS[status.text] ?? status.text, quiet: status.quiet };
-  // HITNO counts only until the server's expiry, on the one clock the badge is given: an expired HITNO on a task with no state drew an empty first row.
-  const urgencyNow = useUrgencyClock([item.urgency]);
-  const urgent = displaysUrgent(item.urgency, urgencyNow);
   const value = valueOverride ?? taskValue(item);
   const place = taskPlace(item);
   const from = useDistanceFrom();
@@ -97,12 +88,12 @@ export function useTaskRecord(item: MarketplaceItem, relation?: TaskCardRelation
   const age = useTaskAge(item.id);
   const audience = ownerView ? 'owner' : 'worker';
   const capacity = capacityWords(item.pokrivenost, audience);
-  const spoken = taskSpoken({ status: status?.text, urgent, value, budget: true, place: distance ? `${place.text}, ${distance}` : place.text, schedule, requirement,
+  const spoken = taskSpoken({ status: status?.text, value, budget: true, place: distance ? `${place.text}, ${distance}` : place.text, schedule, requirement,
     places: capacity?.spoken ?? null,
     person: person ? personSpoken(person.name, person.rating, person.count) : null,
     next: age ? `Objavljeno: ${age.charAt(0).toLocaleLowerCase('sr-Latn-RS')}${age.slice(1)}` : null });
   const personPending = !person && !('stanje' in item) && 'narucilacProfilId' in item && !!item.narucilacProfilId;
-  return { title, personPending, status, head, mark, urgency: item.urgency, urgencyNow, urgent, value, audience, offersWord: OFFERS_WORD[audience], places: item.pokrivenost, place,
+  return { title, personPending, status, head, mark, value, audience, offersWord: OFFERS_WORD[audience], places: item.pokrivenost, place,
     distance, schedule, requirement, capacity, person, age, spoken: spokenWithOffers(spoken, value, OFFERS_WORD[audience]) };
 }
 
@@ -157,11 +148,11 @@ export function TaskRecordBody({ model, portrait, clearOfClose = false, mapPrevi
   const { stacked } = useLayoutClass();
   // Longer application states keep the value's full width, including at the phone's 1.15 text scale.
   const stackedValue = stacked || (!!model.mark && model.audience === 'worker');
-  const head = !!model.head || model.urgent;
+  const head = !!model.head;
   const first = clearOfClose ? s.clearOfClose : undefined;
   const placesFraction = model.places && model.places.ukupno > 1 ? `${model.places.popunjeno}/${model.places.ukupno}` : null;
   return <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={[s.body, mapPreview && s.mapBody]}>
-    {head ? <View style={first}><CardStatus status={model.head} urgency={model.urgency} now={model.urgencyNow} /></View> : null}
+    {head ? <View style={first}><CardStatus status={model.head} /></View> : null}
     <View style={head ? undefined : first}><T variant="cardTitle" style={s.title}>{model.title}</T></View>
     <View style={s.facts}>
       {/* Only the short ownership mark shares this row; application states follow the complete value. */}

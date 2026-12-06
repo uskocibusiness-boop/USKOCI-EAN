@@ -22,7 +22,6 @@ import { sys } from '../system/tokens';
 import { T } from '../Text';
 import { V2Action } from './V2Action';
 import { QuietReadState } from './QuietReadState';
-import { NeedUrgencyBadge } from './NeedUrgencyBadge';
 import { osoba, prijava as prijave } from '../system/plural';
 import { TaskDecisionRequirements, TaskDecisionTitle } from './detail/TaskDecision';
 import { TaskTopBar, type TaskTab } from '../agreements/TaskTabs';
@@ -216,9 +215,8 @@ export function NeedPresentation(props: NeedPresentationProps) {
           <View style={s.hero} onLayout={scrollTitle.onHeroLayout}>
             {/* ONE state, in the owner's eight words (the chip every list of tasks wears); then the name. People never see a category
                 (owner decision 2026-09-21); the server reads kinds of work only to match. */}
-            {(overview?.chip && !tabs) || need.urgency ? <View style={s.badgeRow}>
-              {overview?.chip && !tabs ? <StatusChip status={overview.chip.status} detail={overview.chip.detail} /> : null}
-              {need.urgency ? <NeedUrgencyBadge urgency={need.urgency} /> : null}
+            {overview?.chip && !tabs ? <View style={s.badgeRow}>
+              <StatusChip status={overview.chip.status} detail={overview.chip.detail} />
             </View> : null}
             <TaskDecisionTitle prominent onLayout={scrollTitle.onTitleLayout}>{readableTitle(need.naslov)}</TaskDecisionTitle>
           </View>

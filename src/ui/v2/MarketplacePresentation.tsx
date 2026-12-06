@@ -82,7 +82,7 @@ type Row =
  * Moji zadaci, "Papir na stolu" (the owner's pick of 2026-10-08): the person's own ACTIVE tasks in groups by what each one is doing now
  * ("Čeka tvoj izbor · 2", "Objavljeno · 2", "Dogovoreno · 1"; `ownTaskPhases`), the cards under each group's name, and under the groups two
  * quiet rows, "Nacrti" and "Istorija", each with how many it holds. There are no tabs: either groups or tabs, never both. A group says the
- * state, so the card does not wear the state chip a second time (`sectionSays`); HITNO keeps its badge. A row that is touched opens that set
+ * state, so the card does not wear the state chip a second time (`sectionSays`). A row that is touched opens that set
  * in this screen (`view.section` is `drafts` or `history`): the bar then says its name and its arrow comes back to the groups. In the list
  * of drafts the card says nothing about its state either (the list is that state); in the history it keeps its chip, because Istorija holds
  * three different endings (Završen, Otkazan, Istekao).

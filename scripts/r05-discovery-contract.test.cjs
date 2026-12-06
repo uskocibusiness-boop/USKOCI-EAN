@@ -252,6 +252,6 @@ test('urgency-free discovery projection is accepted and historical urgency is ig
   expiresAt:'2026-11-20T14:30:00Z'},items:[item],hasMore:false,nextCursor:null,
   counts:{kind:'exact_live',observedAt:asOf,mapped:1,listed:1,inArea:1,withoutPoint:0,undated:1},
   availability:{hasKnownWorkMode:true,hasKnownSchedule:true,priceModes:['MY_PRICE']}};
- assert.equal(decodeDiscoveryV1Page(wire).items[0].urgent,false);
- assert.equal(decodeDiscoveryV1Page({...wire,items:[{...item,urgent:true}]}).items[0].urgent,false);
+ assert.equal(Object.hasOwn(decodeDiscoveryV1Page(wire).items[0],'urgent'),false);
+ assert.equal(Object.hasOwn(decodeDiscoveryV1Page({...wire,items:[{...item,urgent:true}]}).items[0],'urgent'),false);
 });

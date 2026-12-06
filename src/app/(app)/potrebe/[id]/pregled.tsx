@@ -18,7 +18,6 @@ import { NeedPresentation } from '../../../../ui/v2/NeedPresentation';
 import { TaskDecisionPublisher } from '../../../../ui/v2/detail/TaskDecision';
 import { taskShareMessage } from '../../../../ui/v2/detail/taskShare';
 import { missingPeople, noApplicationsHelp } from '../../../../ui/v2/ownTaskOverview';
-import { UrgentActivationActions, useUrgentActivationActions } from '../../../../ui/v2/UrgentActivationActions';
 import { LocationMapPreview } from '../../../../ui/location/LocationMapPreview';
 import { NeedPhotos, ProfilePhoto } from '../../../../ui/media/ContextPhotos';
 import { NeedLifecycleActions, needLifecycleEntries, type NeedLifecycleMenu } from '../../../../ui/needs/NeedLifecycleActions';
@@ -74,9 +73,6 @@ function OwnedNeed({ id }: { id: string }) {
   const lifecycleMenu = useRef<NeedLifecycleMenu | null>(null);
   const [terminalActive, setTerminalActive] = useState(false);
   const terminalActiveRef = useRef(false);
-  const [urgentActive, setUrgentActive] = useState(false);
-  const urgentActiveRef = useRef(false);
-  const setUrgent = useCallback((active: boolean) => { urgentActiveRef.current = active; setUrgentActive(active); }, []);
   const setTerminal = useCallback((active: boolean) => { terminalActiveRef.current = active; setTerminalActive(active); }, []);
   // Wherever the screen retires `dialog.current`, the open question it belonged to leaves the screen too.
   const confirmSheet = useConfirmSheet(), retireConfirmation = confirmSheet.close;
@@ -220,19 +216,15 @@ function OwnedNeed({ id }: { id: string }) {
   }, [potreba?.id, potreba?.revizija, potreba?.stanje, identity, lifecycle, readinessRun]);
   // This screen shows a Zadatak returned by the owner-only read, so whoever sees it owns it; the
   // server checks that again on every command. No app-wide mode stands in for that any more.
-  const canAct = () => current() && !terminalActiveRef.current && !urgentActiveRef.current && !navigating.current
+  const canAct = () => current() && !terminalActiveRef.current && !navigating.current
     && !editor.loading && !editor.busy && !editor.uncertain && !recoveryBusy && !!editor.data;
   // What the page draws as enabled (WI-40): the same fence from state, without the live refs that belong to the handlers.
-  const actShown = drawn.focus !== null && drawn.foreground && !drawn.navigating && !!accountId && !terminalActive && !urgentActive
+  const actShown = drawn.focus !== null && drawn.foreground && !drawn.navigating && !!accountId && !terminalActive
     && !editor.loading && !editor.busy && !editor.uncertain && !recoveryBusy && !!editor.data;
   const navigate = (action: () => void) => { if (!current() || navigating.current) return;
     dialog.current = null; retireConfirmation(); navigating.current = true; publishScope(); action(); };
   const refresh = () => { if (!current() || editor.busy) return; dialog.current = null; retireConfirmation();
     setReadinessRun(value => value + 1); void editor.refresh(); void recoveryController.current?.check(); };
-  const urgent = useUrgentActivationActions({
-    needId: id, need: potreba, disabled: akcijaUToku || ucitava || !!greska || terminalActive,
-    onActiveChange: setUrgent, onRefresh: refresh,
-  });
   // `danger` for a question whose confirm cannot be undone (closing the search), drawn like izvoz's withdrawals.
   const ask = (title: string, description: string, label: string, tone: 'default' | 'danger', command: () => Promise<void>,
     onCancel?: () => void) => {
@@ -337,7 +329,6 @@ function OwnedNeed({ id }: { id: string }) {
   const deleteDraftNow = () => { if (canAct()) lifecycleMenu.current?.request('DELETE_DRAFT'); };
   const deleteDraft = entries.deleteDraft ? deleteDraftNow : undefined;
   const lifecycleMenuActions: SheetAction[] = [
-    ...(urgent.entry ? [urgent.entry] : []),
     // A task with agreed places cannot be cancelled as a whole, and the menu says why where it is seen, not only to a
     // screen reader: the line under the row replaces the inline sentence the lifecycle used to draw.
     ...(entries.agreements ? [{ key: 'agreements', label: 'Otvorite moje Dogovore', icon: 'agreements' as const, subtitle: 'Postojeći Dogovori se otkazuju zasebno.',
@@ -384,11 +375,10 @@ function OwnedNeed({ id }: { id: string }) {
         disabled={!actShown} onRetry={questions.retry} onAsk={() => openQuestions()} onAnswer={openQuestions} onOpenAll={() => openQuestions()} /> : undefined}
     onShare={potreba && potreba.stanje !== 'NACRT' ? () => { void Share.share({ message: taskShareMessage(potreba) }, { dialogTitle: 'Podelite zadatak' }).catch(() => {}); } : undefined}
     lifecycleActions={uuid(id) ? <>
-      <UrgentActivationActions control={urgent} />
       <NeedLifecycleActions need={potreba} needId={id} menu={lifecycleMenu}
-        disabled={akcijaUToku || ucitava || !!greska || urgentActive} onActiveChange={setTerminal} onRefresh={refresh} />
+        disabled={akcijaUToku || ucitava || !!greska} onActiveChange={setTerminal} onRefresh={refresh} />
       {recoveryCopy && !routineClosed ? <NeedSearchRecoverySection copy={recoveryCopy}
-        disabled={akcijaUToku || terminalActive || urgentActive} onAction={handleRecoveryAction} /> : null}
+        disabled={akcijaUToku || terminalActive} onAction={handleRecoveryAction} /> : null}
     </> : undefined}
     lifecycleMenu={lifecycleMenuActions} onDeleteDraft={deleteDraft}
     // Owner, 25.11.2026: the published task wears the four parts of its Dogovor on top; Dogovoreni, Prijave and Poruke open the
@@ -404,7 +394,7 @@ function OwnedNeed({ id }: { id: string }) {
       arrow: recoveryCopy.primary.action === 'REOPEN' || recoveryCopy.primary.action === 'AGREEMENTS',
       onPress: () => handleRecoveryAction(recoveryCopy.primary!.action),
     } : undefined}
-    error={greska} busy={akcijaUToku || terminalActive || urgentActive} remainingClosed={preostalaPotragaZatvorena}
+    error={greska} busy={akcijaUToku || terminalActive} remainingClosed={preostalaPotragaZatvorena}
     readiness={readiness}
     // R16 (F3's `noApplicationsHelp`): the page says "Nema prijava već 24 sata" only when the read can tell the truth. Today the owner's read of a
     // task carries neither `publishedAt` nor the photo count, so the answer is null; the day the server gives them (and the switch is on), the
@@ -424,5 +414,5 @@ function OwnedNeed({ id }: { id: string }) {
     // Opened from a notification on a cold start there is nothing behind this screen; the arrow then
     // lands on the person's own tasks instead of doing nothing.
     onBack={() => navigate(() => router.canGoBack() ? router.back() : router.replace('/potrebe'))} onRefresh={refresh} onReview={() => { void openOwnedReview('/pregled-zadatka'); }} onEdit={otvoriIzmenu} onCloseRemaining={zatvoriPreostaluPotragu}
-    onCandidates={() => navigate(() => router.push({ pathname: '/potrebe/[id]/kandidati', params: { id } }))} />{confirmSheet.sheet}{urgent.sheet}</>;
+    onCandidates={() => navigate(() => router.push({ pathname: '/potrebe/[id]/kandidati', params: { id } }))} />{confirmSheet.sheet}</>;
 }

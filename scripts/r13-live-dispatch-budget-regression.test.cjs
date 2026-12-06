@@ -49,20 +49,14 @@ test('unsafe one-Need-per-transaction split demonstrably violates original cycle
 
 
 test('retired urgency UI has no activation, badges, timers or quiet-hours bypass',()=>{
- const urgency=fs.readFileSync(path.join(__dirname,'..','src/lib/needUrgency.ts'),'utf8');
- const activation=fs.readFileSync(path.join(__dirname,'..','src/ui/v2/UrgentActivationActions.tsx'),'utf8');
- const badge=fs.readFileSync(path.join(__dirname,'..','src/ui/v2/NeedUrgencyBadge.tsx'),'utf8');
+ // WI-61: the no-op urgency helpers, badge and activation are gone from the client (see the WI-61 test below).
+ for(const gone of ['src/lib/needUrgency.ts','src/ui/v2/UrgentActivationActions.tsx','src/ui/v2/NeedUrgencyBadge.tsx'])
+  assert.equal(fs.existsSync(path.join(__dirname,'..',gone)),false,gone);
  const push=fs.readFileSync(path.join(__dirname,'..','src/ui/notifications/PushPreferences.tsx'),'utf8');
  const profile=fs.readFileSync(path.join(__dirname,'..','src/ui/workerProfile/WorkerProfileSaved.tsx'),'utf8');
  const workerAi=fs.readFileSync(path.join(__dirname,'..','src/ui/workerProfile/WorkerAiPresentation.tsx'),'utf8');
  const home=fs.readFileSync(path.join(__dirname,'..','src/ui/home/HomePresentation.tsx'),'utf8');
  const facts=fs.readFileSync(path.join(__dirname,'..','src/ui/workerProfile/workerProfileFacts.ts'),'utf8');
- assert.match(urgency,/urgentBuilt[\s\S]*return false/);
- assert.match(urgency,/displaysUrgent[\s\S]*return false/);
- assert.doesNotMatch(activation,/urgentActivationClientService|urgentActivationPreviewClientService|useConfirmSheet/);
- assert.match(activation,/export function UrgentActivationActions[\s\S]*return null/);
- assert.doesNotMatch(badge,/Lightning|setTimeout|accessibilityLabel="HITNO"/);
- assert.match(badge,/export function NeedUrgencyBadge[\s\S]*return null/);
  assert.doesNotMatch(push,/urgentBuilt|Hitno može i tokom tihih sati|Hitni događaji mogu da prođu/);
  assert.doesNotMatch(profile,/<SwitchRow[^>]*label="Mogu odmah"/);
  assert.doesNotMatch(workerAi,/Mogu odmah|WORKER_AVAILABLE_NOW_ENABLED/);
@@ -140,13 +134,15 @@ test('canonical matcher is service, geography and calendar based; resources, pri
  assert.match(conflict.definition,/worker_calendar_events/);assert.match(conflict.definition,/BLOCKING/);assert.match(conflict.definition,/agreement_id/);
  assert.match(interval.definition,/worker_calendar_conflict/);assert.match(interval.definition,/CALENDAR_CONFLICT/);assert.match(interval.definition,/dispatchEligible/);
 });
-test('retired urgency client adapters and badges cannot issue urgency reads or display an urgency state',()=>{
- const read=require('node:fs').readFileSync,join=require('node:path').join;
- const client=read(join(__dirname,'../src/data/needUrgencyClientService.ts'),'utf8');
- const badge=read(join(__dirname,'../src/ui/v2/NeedUrgencyBadge.tsx'),'utf8');
- const activation=read(join(__dirname,'../src/ui/v2/UrgentActivationActions.tsx'),'utf8');
- assert.match(client,/return new Map\(\)/);assert.doesNotMatch(client,/supabaseKlijent|fn_need_urgency|readOwnedResult/);
- assert.match(badge,/return null/);assert.match(activation,/return null/);
+test('WI-61: the client has no urgency reader, badge, activation or field left',()=>{
+ const fs=require('node:fs'),join=require('node:path').join,root=join(__dirname,'..');
+ for(const gone of ['src/data/needUrgencyClientService.ts','src/ui/v2/NeedUrgencyBadge.tsx','src/ui/v2/UrgentActivationActions.tsx','src/lib/needUrgency.ts'])
+  assert.equal(fs.existsSync(join(root,gone)),false,gone);
+ const walk=dir=>fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(join(dir,e.name)):/\.tsx?$/.test(e.name)?[join(dir,e.name)]:[]);
+ for(const file of walk(join(root,'src'))){
+  const text=fs.readFileSync(file,'utf8');
+  assert.doesNotMatch(text,/fn_need_urgency|readNeedUrgencies|NeedUrgencyProjection|NeedUrgencyBadge|includeUrgency|displaysUrgent|\bHITNO\b/,file);
+ }
 });
 
  

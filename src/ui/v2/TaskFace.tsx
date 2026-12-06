@@ -1,5 +1,5 @@
 import { StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
-import type { NeedScheduleProjection, NeedUrgencyProjection, Pokrivenost, PotrebaProjekcija, StanjePotrebe } from '../../contracts/projections';
+import type { NeedScheduleProjection, Pokrivenost, PotrebaProjekcija, StanjePotrebe } from '../../contracts/projections';
 import type { NeedTaskGeographyPoint } from '../../contracts/needFactsV2';
 import { acceptsRemoteAlternative, hasNeedAttention, type MarketplaceItem } from '../../data/marketplaceView';
 import type { FactArtKind } from '../system/FactArt';
@@ -7,7 +7,6 @@ import { osobuAkuz, plural } from '../system/plural';
 import { sys } from '../system/tokens';
 import { T } from '../Text';
 import { TITLE_SIZE } from './cardHeadFit';
-import { NeedUrgencyBadge } from './NeedUrgencyBadge';
 
 /**
  * A compact work brief: conditional state, title with truthful terms, grouped place/time/material requirements,
@@ -177,23 +176,22 @@ export function scheduleConfirmed(schedule: NeedScheduleProjection | undefined):
 }
 
 /**
- * Everything the card shows, as one sentence after its command name, in this order: HITNO, status, the value, where,
- * when, the requirement, the places, the person and what comes next. It is the order the card is drawn in, except that
- * HITNO, drawn after the status on the first line, is said before it. Empty parts are left out.
+ * Everything the card shows, as one sentence after its command name, in this order: status, the value, where,
+ * when, the requirement, the places, the person and what comes next. It is the order the card is drawn in. Empty parts are left out.
  */
-export function taskSpoken(parts: { status?: string | null; urgent?: boolean; value: TaskValue;
+export function taskSpoken(parts: { status?: string | null; value: TaskValue;
   /** The face draws no word for the amount (the owner, 8 Oct 2026), so it is the face that says what it is: "Budžet 6.000 RSD ukupno". */
   budget?: boolean; place: string; schedule: string;
   requirement?: TaskRequirement | null; places?: string | null; person?: string | null; next?: string | null }): string {
   const value = parts.budget && parts.value.kind === 'amount' ? `Budžet ${valueSpoken(parts.value)}` : valueSpoken(parts.value);
-  return [parts.urgent ? 'HITNO' : null, parts.status, value, parts.place, parts.schedule, parts.requirement?.spoken,
+  return [parts.status, value, parts.place, parts.schedule, parts.requirement?.spoken,
     parts.places, parts.person, parts.next].filter((part): part is string => typeof part === 'string' && part.trim().length > 0).join(', ');
 }
 
 /* ------------------------------------------------------------------------------------------------ the parts */
 
-/** Line 1. The HITNO badge reads the card's one clock; the card says HITNO itself, so the badge is not a stop of its own. */
-export function CardStatus({ status, urgency, now }: { status: { text: string; quiet: boolean } | null; urgency?: NeedUrgencyProjection; now: number }) {
+/** Line 1: the card's status. */
+export function CardStatus({ status }: { status: { text: string; quiet: boolean } | null }) {
   const tone = status?.quiet ? sys.color.muted : sys.color.green;
   const bg = status?.quiet ? sys.color.wash : sys.color.greenSoft;
   return <View style={s.statusRow}>
@@ -201,7 +199,6 @@ export function CardStatus({ status, urgency, now }: { status: { text: string; q
       <View style={[s.dot, { backgroundColor: tone }]} />
       <T variant="label" numberOfLines={1} style={[s.statusText, { color: tone }]}>{status.text}</T>
     </View> : <View style={s.grow} />}
-    <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden><NeedUrgencyBadge urgency={urgency} now={now} /></View>
   </View>;
 }
 

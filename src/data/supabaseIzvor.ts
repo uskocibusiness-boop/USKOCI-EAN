@@ -12,7 +12,6 @@ import { enrichPublicProfiles } from './publicProfileEnrichment';
 import { mediaAssetId } from './mediaAssetId';
 import { readPublicNeedDetail } from './needClientService';
 import { needScheduleText } from './needDetailPresentation';
-import { readNeedUrgencies } from './needUrgencyClientService';
 import { supabaseKlijent } from './supabaseClient';
 import type {
   JavniProfilProjekcija,
@@ -148,15 +147,12 @@ async function safePublicProfiles(profileIds: Array<string | null | undefined>, 
 async function projectOpenTasks(items: Record<string, unknown>[], assertCurrent: () => void, signal?: AbortSignal): Promise<PrilikaProjekcija[]> {
   const openData = items.map(openTaskRow);
   assertCurrent();
-  const [profiles, urgency] = await Promise.all([
-    safePublicProfiles(openData.map(r => r.requester_profile_id), signal), readNeedUrgencies(openData, signal),
-  ]);
+  const profiles = await safePublicProfiles(openData.map(r => r.requester_profile_id), signal);
   assertCurrent();
   return openData.map(r => {
     const narucilac = profiles.get(r.requester_profile_id) ?? null;
     return {
       id: r.id,
-      urgency: urgency.get(r.id),
       naslov: r.title,
       statusTekst: r.status === 'ACTIVE' ? 'Aktivno' : 'Traži ponude',
       ...publicTaskContext(r),
@@ -319,7 +315,7 @@ export const supabaseIzvor: SupabaseIzvor = {
         || (row.pin !== null && (!pin || pin.precision !== 'COARSE_1KM'
           || typeof pin.lat !== 'number' || !Number.isFinite(pin.lat) || Math.abs(pin.lat) > 90
           || typeof pin.lng !== 'number' || !Number.isFinite(pin.lng) || Math.abs(pin.lng) > 180))) throw invalid();
-      // Decode before optional author/urgency IO; malformed rows are not empty state.
+      // Decode before optional author IO; malformed rows are not empty state.
       publicTaskContext(openTaskRow(row));
       seen.add(id); previous = { instant, id }; items.push({ ...row, id });
     }
@@ -430,13 +426,12 @@ export const supabaseIzvor: SupabaseIzvor = {
     if (remainingClosedAt !== null && !validPublicInstant(remainingClosedAt)) throw new Error('TASK_REMAINING_SEARCH_STATE_INVALID');
     const remainingClosed = remainingClosedAt !== null;
 
-    const [profiles, urgency] = await Promise.all([safePublicProfiles([data.requester_profile_id]), readNeedUrgencies([data])]);
+    const profiles = await safePublicProfiles([data.requester_profile_id]);
     const narucilac = profiles.get(data.requester_profile_id) ?? null;
 
     return {
       id: data.id,
       revision: Number.isSafeInteger(data.revision) && data.revision > 0 ? data.revision : undefined,
-      urgency: urgency.get(data.id),
       naslov: data.title,
       statusTekst: !remainingClosed && ['PUBLISHED', 'SELECTION'].includes(data.status) ? 'Traži ponude' : 'Prijave zatvorene',
       primaNovePrijave: !remainingClosed && ['PUBLISHED', 'SELECTION'].includes(data.status)

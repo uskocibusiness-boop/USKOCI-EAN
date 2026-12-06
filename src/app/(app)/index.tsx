@@ -60,7 +60,7 @@ function Home() {
   // had already returned. Agreement prompt pages still belong only to the panel.
   const loadNeeds = useCallback((signal: AbortSignal) => readHomeOptional<PotrebaProjekcija[] | HomeOwnedTasksSummary>(readSignal =>
     homeOwnedTasksSummaryBuilt() ? source.mojePotrebeZaPocetnu({ signal: readSignal })
-      : source.mojePotrebe({ includeUrgency: false, signal: readSignal }), signal), [source]);
+      : source.mojePotrebe({ signal: readSignal }), signal), [source]);
   const loadApplications = useCallback((signal: AbortSignal) => readHomeOptional(async readSignal => {
     const page = await source.mojePrijaveStrana({ scope: 'ALL', limit: 6, cursor: null }, { signal: readSignal });
     if (!page.counts) throw new Error('HOME_APPLICATION_COUNTS_UNAVAILABLE');

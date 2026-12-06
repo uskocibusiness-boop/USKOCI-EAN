@@ -13,8 +13,6 @@ import { V2Action } from './V2Action';
 import { sys } from '../system/tokens';
 import { zadataka } from '../system/plural';
 import { useReducedMotion } from '../system/motion';
-import { displaysUrgent } from '../../lib/needUrgency';
-import { useUrgencyClock } from './NeedUrgencyBadge';
 import { pinRelationWords, PricePill, type PillContent, type PinRelation } from './discovery/PricePill';
 import type { DiscoveryMapProps } from './DiscoveryMap.types';
 import { DISCOVERY_V1_PIN_IMAGES, DiscoveryV1ServerMarkerLayer } from './discovery/DiscoveryV1ServerMarkerLayer';
@@ -92,9 +90,9 @@ function initialCameraBounds(bounds: PublicBounds | null): PublicBounds | null {
 const placeWords = (place: PinPlace) => `${zadataka(place.ids.length)} na ovom mestu`;
 
 /** Snapshot native vector paths only after the annotation has a measured view in the active rendered map. */
-export function PillAnnotation({ id, point, label, content, urgent, selected, relation, onPress, nativeReady, owns }: {
+export function PillAnnotation({ id, point, label, content, selected, relation, onPress, nativeReady, owns }: {
   id: string; point: { lng: number; lat: number }; label: string; content: PillContent;
-  urgent?: boolean; selected?: boolean; relation?: PinRelation; onPress?: () => void; nativeReady: boolean; owns: () => boolean;
+  selected?: boolean; relation?: PinRelation; onPress?: () => void; nativeReady: boolean; owns: () => boolean;
 }) {
   const annotation = useRef<ViewAnnotationRef>(null), draw = useRef<number | null>(null), alive = useRef(true);
   const laidOut = useRef(false), latest = useRef({ nativeReady, owns }); useSyncRef(latest, { nativeReady, owns });
@@ -114,11 +112,11 @@ export function PillAnnotation({ id, point, label, content, urgent, selected, re
   }, [refreshLogo]);
   // BrandMark's paths draw synchronously into the native snapshot: no image-load event is required or fabricated.
   // A retained annotation still needs a fresh snapshot after its map reattaches or its displayed terms change.
-  useEffect(refreshLogo, [nativeReady, content.text, content.tone, urgent, selected, relation, refreshLogo]);
+  useEffect(refreshLogo, [nativeReady, content.text, content.tone, selected, relation, refreshLogo]);
   return <ViewAnnotation ref={setAnnotation} id={id} lngLat={[point.lng, point.lat]} anchor="center" onPress={onPress}>
     <View collapsable={false} onLayout={onLayout} accessible accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={[label, content.tone === 'count' ? '' : pinRelationWords(relation)].filter(Boolean).join(', ')}>
-      <PricePill content={content} urgent={urgent} selected={selected} relation={relation} />
+      <PricePill content={content} selected={selected} relation={relation} />
     </View>
   </ViewAnnotation>;
 }
@@ -337,9 +335,6 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
   };
   const selected = props.items.find(item => item.id === props.selectedId), point = selected && publicPoint(selected);
   const selectedPlace = props.selectedPlace ? places.get(props.selectedPlace) : undefined;
-  const urgencyNow = useUrgencyClock(props.items.map(item => item.urgency));
-  const urgentIds = props.items.filter(item => displaysUrgent(item.urgency, urgencyNow)).map(item => item.id);
-  const urgentPlace = (place: PinPlace) => place.ids.some(id => displaysUrgent(byId.get(id)?.urgency, urgencyNow));
   // A new choice gets a neighborhood view, never a tighter location: the target is still the rounded public point.
   // Native padding and zoom are applied together, avoiding a geographic offset computed at the old, possibly
   // continent-wide zoom. A closer settled/user-requested zoom survives; a choice restored on mount stays put.
@@ -606,7 +601,7 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
           layout={{ 'text-field': ['to-string', ['get', 'point_count_abbreviated']], 'text-size': 14, 'text-font': ['literal', ['Noto Sans Regular']], 'text-allow-overlap': true }} paint={{ 'text-color': sys.color.green }} />
         <Layer id="need-pins" type="circle" filter={['!', ['has', 'point_count']]}
           paint={{ 'circle-radius': 16, 'circle-color': sys.color.surface, 'circle-stroke-width': 2,
-            'circle-stroke-color': ['case', ['in', ['get', 'needId'], ['literal', urgentIds]], sys.color.danger, sys.color.green] }} />
+            'circle-stroke-color': sys.color.green }} />
         <Layer id="need-pin-marks" type="symbol" filter={['!', ['has', 'point_count']]}
           layout={{ 'icon-image': 'uskoci-task', 'icon-size': 30 / 640, 'icon-allow-overlap': true, 'icon-ignore-placement': true }} />
       </GeoJSONSource> : null}
@@ -621,24 +616,24 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
           latest.current.props.p6Server?.onSelect(marker);
         }} /> : null}
       {!serverMap ? pills.filter(place => place.key !== chosenKey).map(place => {
-        const content = contentOf(place), urgent = urgentPlace(place);
+        const content = contentOf(place);
         const relation = place.ids.length === 1 ? relationFor(place.ids[0]) : undefined;
         // The native side keys its annotations by `id`: an id that changes with the content, as the React key does, keeps
         // an insert-before-remove in one commit from leaving a dead pill behind (review r3 item 8).
-        const identity = `${place.key}-${content.text}-${urgent}${relation ? `-${relation}` : ''}`;
+        const identity = `${place.key}-${content.text}${relation ? `-${relation}` : ''}`;
         return <PillAnnotation key={`pill:${identity}`} id={`pill-${identity}`} point={place.point}
-          content={content} urgent={urgent} relation={relation} nativeReady={status === 'ready' && nativeFrameReady} owns={owns}
-          label={place.ids.length > 1 ? placeWords(place) : `${urgent ? 'HITNO, ' : ''}${readableTitle(byId.get(place.ids[0])?.naslov)}, ${content.spoken}`}
+          content={content} relation={relation} nativeReady={status === 'ready' && nativeFrameReady} owns={owns}
+          label={place.ids.length > 1 ? placeWords(place) : `${readableTitle(byId.get(place.ids[0])?.naslov)}, ${content.spoken}`}
           onPress={() => { if (!owns() || load.current !== 'ready') return;
             pillTap.current = Date.now();
             if (place.ids.length > 1 && latest.current.props.onSelectPlace) latest.current.props.onSelectPlace(place.key);
             else latest.current.props.onSelect(place.ids[0]); }} />;
       }) : null}
       {!serverMap && selectedPlace ? <PillAnnotation key={`selected-place:${selectedPlace.key}`} id="selected-place" point={selectedPlace.point}
-        label={`${placeWords(selectedPlace)}, izabrano`} content={contentOf(selectedPlace)} urgent={urgentPlace(selectedPlace)} selected nativeReady={status === 'ready' && nativeFrameReady} owns={owns} />
+        label={`${placeWords(selectedPlace)}, izabrano`} content={contentOf(selectedPlace)} selected nativeReady={status === 'ready' && nativeFrameReady} owns={owns} />
         : point && selected ? <PillAnnotation key={`selected-need:${selected.id}`} id="selected-need" point={point}
-          label={`${displaysUrgent(selected.urgency, urgencyNow) ? 'HITNO, ' : ''}${readableTitle(selected.naslov)}, ${pinLabel(selected).spoken}, približna lokacija`}
-          content={pinLabel(selected)} urgent={displaysUrgent(selected.urgency, urgencyNow)} relation={relationFor(selected.id)} selected nativeReady={status === 'ready' && nativeFrameReady} owns={owns} /> : null}
+          label={`${readableTitle(selected.naslov)}, ${pinLabel(selected).spoken}, približna lokacija`}
+          content={pinLabel(selected)} relation={relationFor(selected.id)} selected nativeReady={status === 'ready' && nativeFrameReady} owns={owns} /> : null}
     </Map>
     </View>
     {locked ? <Press testID="discovery-map-strip" accessibilityRole="button" accessibilityLabel="Prikažite više mape" accessibilityHint="Spušta listu do pola." scaleTo={1} onPress={() => { if (owns()) props.onStripPress?.(); }} style={StyleSheet.absoluteFill} /> : null}

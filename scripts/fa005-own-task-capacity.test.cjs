@@ -14,7 +14,6 @@ function card(next) {
     'src/ui/system/FactRow.tsx': { FactRow: H('FactRow') }, 'src/ui/system/StatusChip.tsx': { STATUS_CHIPS: {}, StatusChip: H('StatusChip') },
     'src/ui/system/Surface.tsx': { Surface: H('Surface') }, 'src/ui/system/usePressLift.ts': { usePressLift: () => ({ style: {}, give() {}, settle() {} }) },
     'src/ui/Press.tsx': { Press: H('Press') }, 'src/ui/Text.tsx': { T: H('T') },
-    'src/ui/v2/NeedUrgencyBadge.tsx': { NeedUrgencyBadge: H('NeedUrgencyBadge'), useUrgencyClock: () => 0 },
     'src/ui/v2/detail/TaskDecision.tsx': { TaskDecisionValue: H('TaskDecisionValue') },
     'src/ui/v2/offer/RecordParts.tsx': { RecordFoot: H('RecordFoot'), recordBody: {}, recordFlush: {} },
     'src/ui/v2/TaskFace.tsx': { taskPlace: () => ({ text: 'Novi Sad', remote: false }), taskSpoken: () => '', taskValue: () => ({ kind: 'offers' }) },

@@ -216,7 +216,7 @@ test('abort settles even when transport ignores it; late replies cannot populate
 test('optional injected batch loader rejects foreign map keys and preserves the individual-loader compatibility path', async () => {
   const h = clientHarness(mockRpc), loaders = {
     relations: async () => ({ owned: new Set(), applied: new Set(), relation: () => ({ kind: 'NONE' }) }),
-    urgencies: async () => new Map(), profile: async () => { throw Error('SINGLE_MUST_NOT_RUN'); },
+    profile: async () => { throw Error('SINGLE_MUST_NOT_RUN'); },
     profiles: async () => new Map([[id(999), { profilId: id(999), uloga: 'narucilac' }]]),
   };
   const owner = h.overlay.createDiscoveryV1OverlayOwner(loaders); await owner.load(items([id(1)]));

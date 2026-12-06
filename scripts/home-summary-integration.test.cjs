@@ -264,9 +264,10 @@ test('Own task page service contract forwards Home cancellation through the rece
   const fs = require('node:fs');
   const service = fs.readFileSync('src/data/needClientService.ts', 'utf8');
   const ports = fs.readFileSync('src/data/ports.ts', 'utf8');
-  assert.match(ports, /mojePotrebeStrana\(request: OwnTasksPageRequest, options\?: \{ includeUrgency\?: boolean; signal\?: AbortSignal \}\)/);
+  assert.match(ports, /mojePotrebeStrana\(request: OwnTasksPageRequest, options\?: \{ signal\?: AbortSignal \}\)/);
+  assert.doesNotMatch(ports + service, /includeUrgency|readNeedUrgencies/);
   assert.match(service, /const signal = options\?\.signal;[\s\S]*?if \(signal\?\.aborted\) throw new Error\('OWN_TASKS_PAGE_RETIRED'\);[\s\S]*?readOwnedResult\(\{[\s\S]*?signal,[\s\S]*?request: readSignal =>[\s\S]*?rpc\.abortSignal\(readSignal\)/);
-  assert.match(service, /if \(signal\?\.aborted\) throw new Error\('OWN_TASKS_PAGE_RETIRED'\);[\s\S]*?readNeedUrgencies\(documents, signal\)[\s\S]*?if \(signal\?\.aborted\) throw new Error\('OWN_TASKS_PAGE_RETIRED'\)/);
+  assert.match(service, /if \(signal\?\.aborted\) throw new Error\('OWN_TASKS_PAGE_RETIRED'\);\n    if \(!result\.ok\) throw new Error\(result\.kod\);/);
 });
 
 
