@@ -111,8 +111,8 @@ type ParsedTurn = {
   intentAllowsChanges?: boolean;
   // Set only by settleSchedule (server): this turn decides a new schedule, so bounds it does not set again are superseded.
   scheduleBoundsCleared?: boolean;
-  // Only schedule facts surviving the guards, before equal-value deduplication. Never the raw model output.
-  validatedScheduleProposals?: Array<Record<string, unknown>>;
+  // The normal guard path has already settled admitted schedule facts before evaluating readiness.
+  scheduleSettled?: boolean;
   // Set only by guardConversationTurn: nothing required is missing and the server state of the map/review (AI-7) was known, so
   // the reply's claims about the next step were already checked against it.
   stepChecked?: boolean;
@@ -255,10 +255,10 @@ function guardTimestampProposals(turn: ParsedTurn, input: string, activeFacts: a
   // Validate the candidate after the existing KEEP/REPLACE settlement, not against a bound that this turn withdraws.
   // The projection is pure and does not authorize persistence. Validate the supplied timestamps below as before.
   const scheduleChanged = turn.proposals.some(p => ['need.schedule_kind','need.starts_at','need.ends_at'].includes(p.key));
-  const projected = placeState && scheduleChanged ? settleSchedule(turn, turn.proposals, activeFacts, time, placeState) : turn;
-  const effectiveTime = (key: string) => projected.proposals.find(p => p.key === key)?.value ?? (projected.scheduleBoundsCleared ? undefined : known.get(key));
-  const start = calendarInstant(effectiveTime('need.starts_at'));
-  const end = calendarInstant(effectiveTime('need.ends_at'));
+  const projected = scheduleChanged ? settleAdmittedSchedule(turn, activeFacts, time, placeState) : turn;
+  const effective = effectiveNeedFacts(activeFacts, projected);
+  const start = calendarInstant(effective.get('need.starts_at'));
+  const end = calendarInstant(effective.get('need.ends_at'));
   const suppliedStart = calendarInstant(turn.proposals.find(p => p.key === 'need.starts_at')?.value);
   const suppliedEnd = calendarInstant(turn.proposals.find(p => p.key === 'need.ends_at')?.value);
   const reversedBounds = scheduleChanged && (start !== null && end !== null && end <= start
@@ -1124,17 +1124,19 @@ async function callGemini(
       const locationReply = rejectedGeographyReply(parsedTurn);
       guarded = { ...guarded, geographyRejected: true, safety: 'CLARIFY',
         proposals: guarded.proposals.filter(p => !coupled.includes(String(p.key))),
+        stepChecked: undefined,
         assistantMessage: locationReply.assistantMessage,
         dialogue: guarded.dialogue ? { ...guarded.dialogue, next: locationReply.next,
           questionKey: locationReply.questionKey } : undefined };
     }
-    // Re-emit equal facts only from the admitted, pre-deduplication set. A rejected schedule cannot resurrect a kind and clear old bounds.
-    guarded = settleSchedule(guarded, guarded.validatedScheduleProposals ?? guarded.proposals, activeFacts, timeContext, placeState);
-    guarded = scrubPublicTaskProposals(guarded).turn;
+    // Normal turns already carry the exact settled schedule used for readiness. Early returns can only settle their surviving facts.
+    if (!guarded.scheduleSettled) guarded = settleSchedule(guarded, guarded.proposals, activeFacts, timeContext, placeState);
+    const scrubbed = scrubPublicTaskProposals(guarded);
+    guarded = scrubbed.removed.length ? { ...scrubbed.turn, stepChecked: undefined } : scrubbed.turn;
     // R45b: a corrected public place must not leave the private lookup text naming the rejected place.
     if (!guarded.geographyRejected && ['ALLOW','CLARIFY'].includes(guarded.safety) && guarded.proposals.length < maxProposals) {
       const realigned = staleExactAddressRealignment(guarded.proposals, activeFacts);
-      if (realigned) guarded = { ...guarded, proposals: [...guarded.proposals, realigned] };
+      if (realigned) guarded = { ...guarded, proposals: [...guarded.proposals, realigned], stepChecked: undefined };
     }
     return { ...guarded, intentDecision, intentAllowsChanges };
   };
@@ -1334,7 +1336,7 @@ const dayAfter = (localDate: string, days: number) => new Date(Date.parse(localD
 // so the clear never removes a bound the person kept. The caller must not supply raw rejected proposals. The clear needs the AI-7 writer, which comes with the AI-7
 // context: without placeState nothing is cleared (old behaviour).
 function settleSchedule(turn: ParsedTurn, stated: Array<Record<string, unknown>>, activeFacts: any[], time: ServerTimeContext, placeState: NeedPlaceState | null): ParsedTurn {
-  if (!['ALLOW', 'CLARIFY'].includes(turn.safety)) return turn;
+  if (turn.scheduleSettled || !['ALLOW', 'CLARIFY'].includes(turn.safety)) return turn;
   const active = (key: string) => activeFacts.find(f => f.fact_key === key && f.status !== 'UNKNOWN')?.fact_value;
   const restated = (key: string) => stated.find(p => p.key === key && active(key) !== undefined && sameFactValue(p.value, active(key)));
   const replace = turn.dialogue?.scheduleLimits === 'REPLACE';
@@ -1381,6 +1383,25 @@ function settleSchedule(turn: ParsedTurn, stated: Array<Record<string, unknown>>
   if (placeState && changed && staleBound) return { ...turn, proposals: withKept, scheduleBoundsCleared: true };
   // Without a clear, a kind only restated for it is not sent again.
   return restatedKind ? turn : { ...turn, proposals };
+}
+
+// Apply the same admitted delta for validation, readiness and persistence. Keep equal values available only for intentional replacement.
+function settleAdmittedSchedule(turn: ParsedTurn, activeFacts: any[], time: ServerTimeContext, placeState: NeedPlaceState | null): ParsedTurn {
+  if (turn.scheduleSettled) return turn;
+  const distinct = turn.proposals.filter(proposal => !activeFacts.some(fact =>
+    fact.fact_key === proposal.key && fact.status !== 'UNKNOWN' && sameFactValue(fact.fact_value, proposal.value)));
+  return { ...settleSchedule({ ...turn, proposals: distinct }, turn.proposals, activeFacts, time, placeState), scheduleSettled: true };
+}
+
+// Mirror the schedule writer: the clear action removes both old bounds before this turn writes the retained/new bounds.
+function effectiveNeedFacts(activeFacts: any[], turn: ParsedTurn): Map<string, unknown> {
+  const facts = new Map<string, unknown>(activeFacts.filter(f => f.status !== 'UNKNOWN').map(f => [f.fact_key, f.fact_value]));
+  if (turn.scheduleBoundsCleared && ['ALLOW', 'CLARIFY'].includes(turn.safety) && turn.proposals.some(p => p.key === 'need.schedule_kind')) {
+    facts.delete('need.starts_at');
+    facts.delete('need.ends_at');
+  }
+  for (const proposal of turn.proposals) facts.set(String(proposal.key), proposal.value);
+  return facts;
 }
 
 function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], activeFacts: any[], time: ServerTimeContext, contextualLocation?: LocationContext, pendingDeadlineQuestion = false, placeState: NeedPlaceState | null = null): ParsedTurn {
@@ -1730,13 +1751,8 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
     // This checks effective facts, so an answer about price/place can retain an
     // already complete range. It neither parses arbitrary user language nor
     // invents dates, removes old facts or authorizes publication.
-    const effective = new Map(activeFacts.filter(f => f.status !== 'UNKNOWN').map(f => [f.fact_key, f.fact_value]));
-    const projected = placeState ? settleSchedule(turn, turn.proposals, activeFacts, time, placeState) : turn;
-    if (projected.scheduleBoundsCleared) {
-      effective.delete('need.starts_at');
-      effective.delete('need.ends_at');
-    }
-    for (const proposal of projected.proposals) effective.set(proposal.key, proposal.value);
+    const projected = settleAdmittedSchedule(turn, activeFacts, time, placeState);
+    const effective = effectiveNeedFacts(activeFacts, projected);
     const start = calendarInstant(effective.get('need.starts_at')), end = calendarInstant(effective.get('need.ends_at'));
     // "Od danas do nedelje" is this week (WEEK_FLEXIBLE): a bounded range just like FLEXIBLE.
     // Owner, 06.12.2026 (AI-7 DEV probe): a deadline alone ("do petka") or an earliest start alone is a complete flexible schedule,
@@ -1771,7 +1787,7 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
         // A contradictory complete pair still withholds both proposed bounds.
         proposals: turn.proposals.filter(proposal => proposal.key !== 'need.schedule_kind'
           && (!['need.starts_at', 'need.ends_at'].includes(proposal.key)
-            || !!missingBoundary && proposal.key !== missingBoundary)),
+            || !projected.scheduleBoundsCleared && !!missingBoundary && proposal.key !== missingBoundary)),
         dialogue: { ...dialogue, next: missingBoundary ? 'ASK' : 'CLARIFY', questionKey: missingBoundary },
         assistantMessage: missingBoundary === 'need.starts_at'
           ? 'Od kog datuma Vam odgovara da se zadatak uradi?'
@@ -1781,9 +1797,8 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
   }
   const timeChecked = guardTimestampProposals(turn, input, activeFacts, time, pendingDeadlineQuestion, placeState);
   if (timeChecked !== turn) return timeChecked;
-  turn = { ...turn, validatedScheduleProposals: turn.proposals.filter(p => ['need.schedule_kind','need.starts_at','need.ends_at'].includes(p.key)) };
-  const proposals = turn.proposals.filter(proposal => !activeFacts.some(fact =>
-    fact.fact_key === proposal.key && fact.status !== 'UNKNOWN' && sameFactValue(fact.fact_value, proposal.value)));
+  turn = settleAdmittedSchedule(turn, activeFacts, time, placeState);
+  const proposals = turn.proposals;
   // Contextual map questions remain about the visible place. All safety, task,
   // time, price and typed-fact guards above still run; generic ACK/review prose does not replace them.
   if (contextualLocation) {
@@ -1803,8 +1818,7 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
         : 'Za ovu tačku još nemamo jednoznačno mesto. U kom je gradu i koji naziv ili orijentir da potražimo?'
     } : {}) };
   }
-  const facts = new Map(activeFacts.filter(f => f.status !== 'UNKNOWN').map(f => [f.fact_key, f.fact_value]));
-  for (const proposal of proposals) facts.set(proposal.key, proposal.value);
+  const facts = effectiveNeedFacts(activeFacts, turn);
   // Owner, 06.12.2026: "sutra do 8 uveče" is a deadline, not a start. The review requires a start for FIXED_WINDOW, so a window
   // without one would be asked "u koliko sati počinje", which the person never meant. Only a schedule decided in THIS message is
   // read this way (an older fact is not re-interpreted), only when no start is known or proposed, and the deadline's own quote
@@ -1827,8 +1841,8 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
       proposals.push({ key: 'need.task_country_code', value: 'RS', displayValue: 'Srbija', evidence: 'Podrazumevano za izdanje za Srbiju' });
     }
   }
-  // The state after this message: what the server will hold once these proposals are accepted. The model was told the state
-  // BEFORE the message (needProcessState); this is recomputed so a fact given right now is never asked again.
+  // The state after this message: use the same settled schedule and proposal array the writer will receive.
+  // BEFORE this message the model saw needProcessState; do not ask again for a fact supplied or retained now.
   const missing = needMissingFacts(facts);
   const geography = facts.get('need.task_geography') as any;
   const place = { geography: geography && typeof geography === 'object' ? geography : null,
