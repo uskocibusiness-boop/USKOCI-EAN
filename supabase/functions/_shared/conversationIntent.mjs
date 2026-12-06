@@ -16,10 +16,11 @@ const quoteText = value => value.normalize('NFKC').replace(/\s+/gu, ' ').trim();
 const foldSameScript = value => value.normalize('NFKC').toLowerCase()
   .replace(/[čć]/gu, 'c').replace(/š/gu, 's').replace(/ž/gu, 'z').replace(/đ/gu, 'dj')
   .replace(/[.,!?;:"„”«»()]/gu, ' ').replace(/\s+/gu, ' ').trim();
+// Same quote contract as the V1 client: NFKC and whitespace only.
+// Label normalization is not evidence normalization.
 const currentQuote = (evidence, currentText) => safeText(evidence, 500) && !!evidence.trim()
-  && typeof currentText === 'string'
-  && (quoteText(currentText).includes(quoteText(evidence))
-    || (!!foldSameScript(evidence) && foldSameScript(currentText).includes(foldSameScript(evidence))));
+  && typeof currentText === 'string' && !!quoteText(evidence)
+  && quoteText(currentText).includes(quoteText(evidence));
 const ROLE_CYRILLIC = {
   а:'a', б:'b', в:'v', г:'g', д:'d', ђ:'dj', е:'e', ж:'z', з:'z', и:'i', ј:'j',
   к:'k', л:'l', љ:'lj', м:'m', н:'n', њ:'nj', о:'o', п:'p', р:'r', с:'s', т:'t',

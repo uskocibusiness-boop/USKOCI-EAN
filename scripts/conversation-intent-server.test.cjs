@@ -479,3 +479,28 @@ test('unique spelling reuse is idempotent and unrelated edits remain independent
   const out=await mutation({current,changes:[change('ADD','PREVOZ',current),change('ADD','Lektura',current)]});
   assert.equal(out.valid,true);assert.deepEqual(out.output.patch.skills,['Prevoz','Utovar i istovar','Lektura']);
 });
+
+// AI-11.7b: do not confuse fuzzy service identity with current-message provenance.
+test('server and V1 client share the verbatim intent evidence contract',async()=>{
+  const h=await helper;
+  for(const [current,evidence,valid] of [
+    ['Nudim\n  časove francuskog.','Nudim časove',true],
+    ['Нудим\n часове француског.','Нудим часове',true],
+    ['Nudim časove francuskog.','nudim časove',false],
+    ['Nudim časove francuskog.','Nudim casove',false],
+    ['Нудим часове француског.','Nudim časove',false],
+    ['Ne, radim utovar.','Ne radim utovar',false],
+    ['Radim prevoz.','radim prevoz',false],
+    ['Radim prevoz.','Prevoz',false],
+    ['Radim prevoz.','prevoz',true],
+  ]) assert.equal((await decision('WORKER_OFFER',evidence,current)).valid,valid,current+' / '+evidence);
+});
+test('service mutation quote cannot use label-style folding, but service label reuse can',async()=>{
+  const current='Nudim košenje trave.';
+  for(const evidence of ['nudim kosenje trave','Nudim kosenje trave.','Nudim košenje trave!']) {
+    const out=await mutation({current,changes:[change('ADD','Košenje trave',evidence)]});
+    assert.equal(out.valid,false);assert.equal(Object.hasOwn(out.output.patch,'skills'),false);
+  }
+  const out=await mutation({current,base:['Košenje trave'],changes:[change('ADD','KOSENJE TRAVE',current)]});
+  assert.equal(out.valid,true);assert.deepEqual(out.output.patch.skills,['Košenje trave']);
+});
