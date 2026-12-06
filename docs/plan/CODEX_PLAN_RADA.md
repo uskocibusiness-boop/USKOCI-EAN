@@ -7996,3 +7996,8 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 ### 2026-12-06 — O-33: ocene „O meni“ / „Koje sam dao/la“ sa ulogom (IZVOR)
 - Kartice ekrana Ocene nose reči vlasnika; svaka data ocena nosi ulogu iz Dogovora (`givenAs` iz učesnika `viSte`), istim rečima kao primljena („kad uskačete“ / „kad tražite pomoć“). Jedna reputacija po nalogu već važi. „Objavljena ocena se ne menja“: DEV `rpc_submit_agreement_review(_v2)` samo upisuje (bez UPDATE/upsert) — bez izmene. Test `o33-ratings-tabs` 3/3. Telefon nije proveren.
 
+### 2026-12-06 — WI-30: plaćena AI provera (O-32) i popravke (IZVOR)
+- 32 scenarija / 108 poruka na DEV-u, dva QA naloga, trošak ≈1,06 USD (`ai_test_budget_v5` pre/posle), limit nediran. Izveštaj: `docs/plan/proofs/r45b-work-items/WI-30_AI_PROVERA_20261206.md`.
+- Glavni nalazi: lokacija odbijena 13× sa rečenicom bez pitanja; radnik u petlji na pitanju o staroj usluzi; šablonski tehnički odgovori; ponavljanje neobaveznih pitanja; pitanje odsečeno na „npr.“; opis ne prati ispravku.
+- Popravke u izvoru (testovi: ai-classification-feedback 14, ai-natural-dialogue 72, worker-area-admission 10, susedni 188 zeleni). **Nisu na DEV-u** — Edge prenos `uskoci-ai-interview`/`uskoci-worker-interview` čeka (vlasnički kanal kao 04.12), zatim ponovljena provera ≈40 poruka.
+
