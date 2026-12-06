@@ -267,41 +267,38 @@ test('actual Need invalid-fact diagnostic never logs private provider values',()
 });
 
 
-test('generic CONTINUE and CORRECTION cannot bypass the opposite-domain write guard',async()=>{
+test('selected domain is fixed; incidental role words never veto a validated local continuation',async()=>{
   const h=await helper;
-  const cases=[
-    {domain:'NEED',current:'Nudim prevoz, ne radim utovar.',other:/Koji zadatak Vam je potreban/},
-    {domain:'WORKER',current:'Treba mi neko da popravi slavinu.',other:/Koju uslugu želite da ponudite/},
-    {domain:'WORKER',current:'Treba mi pomoć oko selidbe.',other:/Koju uslugu želite da ponudite/},
-    {domain:'NEED',current:'Нудим превоз, не радим утовар.',other:/Koji zadatak Vam je potreban/},
-    {domain:'WORKER',current:'Треба ми неко да поправи славину.',other:/Koju uslugu želite da ponudite/},
-  ];
-  for(const item of cases) for(const kind of ['CONTINUE','CORRECTION']) {
-    const evidence=kind==='CONTINUE'?'':item.current;
-    const d=await decision(kind,evidence,item.current);
-    assert.equal(d.valid,true,kind+' remains a structurally valid generic intent');
-    assert.equal(h.intentAllowsDomain(d,item.domain,item.current),false,
-      kind+' cannot authorize writes when current text explicitly belongs to the other role');
-    const guarded=h.guardInterviewIntentOutput(item.domain==='NEED'?need():worker(),d,item.domain,item.current);
-    assert.equal(guarded.safety,'CLARIFY');
-    if(item.domain==='NEED') {
-      assert.deepEqual(guarded.facts,[]);
-      assert.deepEqual(guarded.taxonomyDecisions,[]);
-      assert.match(guarded.assistantMessage,item.other);
-    } else {
-      assert.deepEqual(guarded.patch,{availability:null});
-      assert.deepEqual(guarded.serviceChanges,[]);
-      assert.match(guarded.assistantMessage,item.other);
-    }
+  for(const [domain,current] of [
+    ['NEED','Radim kao nastavnik, treba mi pomoć oko računara.'],
+    ['NEED','Nudim prevoz do mesta zadatka, a tražim pomoć sa utovarom.'],
+    ['WORKER','Treba mi neko da objasni kako da ponudim časove.'],
+    ['WORKER','Треба ми помоћ око описа услуге.'],
+    ['NEED','Нудим 2000 динара за помоћ.'],
+  ]) for(const kind of ['CONTINUE','CORRECTION']) {
+    const d=await decision(kind,kind==='CONTINUE'?'':current,current);
+    const source=domain==='NEED'?need():worker();
+    assert.equal(d.valid,true);
+    assert.equal(h.intentAllowsDomain(d,domain,current),true);
+    assert.equal(h.guardInterviewIntentOutput(source,d,domain,current),source);
+    assert.equal(h.intentAllowsDomain(d,'INVALID',current),false);
   }
 });
 
-test('mixed explicit task and service-offer intent cannot authorize either domain',async()=>{
-  const h=await helper,current='Nudim prevoz, ali treba mi neko da utovari nameštaj.';
-  const d=await decision('CONTINUE','',current);
-  assert.equal(d.valid,true);
-  assert.equal(h.intentAllowsDomain(d,'NEED',current),false);
-  assert.equal(h.intentAllowsDomain(d,'WORKER',current),false);
+test('structured opposite, mixed, question and unclear decisions still freeze every write path',async()=>{
+  const h=await helper,current='Potvrđena poruka.';
+  for(const domain of ['NEED','WORKER']) for(const kind of [
+    ...(domain==='NEED'?['WORKER_OFFER','WORKER_ADD_SERVICE','WORKER_FINISH']:['NEED_REQUEST','NEED_EDIT']),
+    'MIXED','QUESTION','UNCLEAR'
+  ]) for(const safety of ['ALLOW','CLARIFY','REVIEW','BLOCK']) {
+    const d=await decision(kind,current),source={...(domain==='NEED'?need():worker()),safety};
+    const out=h.guardInterviewIntentOutput(source,d,domain,current);
+    assert.equal(h.intentAllowsDomain(d,domain,current),false);
+    assert.deepEqual(out.taxonomyDecisions,[]);
+    if(domain==='NEED') {assert.deepEqual(out.facts,[]);assert.equal(out.locationDecision.explicitConfirmation,false);}
+    else {assert.deepEqual(out.patch,{availability:null});assert.deepEqual(out.serviceChanges,[]);assert.equal(out.serviceModeChangesJson,'[]');}
+    if(safety==='REVIEW'||safety==='BLOCK') {assert.equal(out.safety,safety);assert.equal(out.assistantMessage,source.assistantMessage);}
+  }
 });
 
 test('ordinary continuation, same-domain correction, negation, questions and quoted third-party offers stay precise',async()=>{

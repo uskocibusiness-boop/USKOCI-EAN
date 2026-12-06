@@ -34,9 +34,6 @@ const ROLE_OFFER_PREDICATE = 'nudim|pruzam|pozelim da ponudim|zelim da (?:nudim|
 const ROLE_POSITIVE_OFFER = new RegExp('(?:^| )(?:' + ROLE_OFFER_PREDICATE + ')(?: |$)');
 const ROLE_NEGATED_OFFER = new RegExp('(?:^| )(?:ne|nisam|necu(?: da)?) (?:' + ROLE_OFFER_PREDICATE + ')(?: |$)');
 const ROLE_PRICE_OFFER = /(?:^| )nudim (?:\d[\d ]*|cenu(?: od)? \d[\d ]*|iznos od \d[\d ]*) (?:rsd|din(?:ar|ara|arima)?|eur|evro|evra|evrima)(?: |$)/gu;
-const ROLE_NEED_REQUEST_PREDICATE = 'treba mi (?:neko|nekoga|nekome|covek|coveka|osoba|osobu|ekipa|ljudi|pomoc (?:oko|za)|majstor|majstora|radnik|radnika|prevoz|kombi|selidba|utovar)|meni treba (?:neko|nekoga|covek|coveka|majstor|majstora|radnik|radnika|pomoc (?:oko|za)|prevoz)|potreban mi je (?:neko|majstor|radnik|pomocnik)|potrebna mi je (?:pomoc (?:oko|za)|osoba|majstor|usluga)|potrebno mi je (?:neko|pomoc (?:oko|za)|vozilo|prevoz)|potrebni su mi (?:ljudi|radnici|majstori|pomocnici)|trazim (?:nekog|nekoga|majstora|radnika|pomoc (?:oko|za)|prevoz)|neko da mi|da mi neko|zelim da mi neko|hocu da mi neko|potrebno (?:je )?\\d+ (?:ljudi|osoba|radnika|majstora|pomocnika)|trebaju mi (?:dva|tri|cetiri|pet|sest|sedam|osam|devet|deset|nekoliko|par) (?:coveka|ljudi|osoba|radnika|majstora|pomocnika)';
-const ROLE_NEED_REQUEST = new RegExp('(?:^| )(?:' + ROLE_NEED_REQUEST_PREDICATE + ')(?: |$)');
-const ROLE_NEGATED_NEED = /(?:^| )(?:ne|nikako) (?:treba mi|meni treba|potreban mi je|potrebna mi je|potrebno mi je|potrebni su mi|trazim|trebaju mi)(?: |$)/;
 function explicitWorkerOffer(text) {
   if (!safeText(text, 4000) || !text.trim()) return false;
   const unquoted = withoutQuotedRoleText(text);
@@ -44,22 +41,6 @@ function explicitWorkerOffer(text) {
   if (!normalized || /[?？]/u.test(unquoted) || ROLE_QUESTION.test(normalized) || ROLE_NEGATED_OFFER.test(normalized)) return false;
   return ROLE_POSITIVE_OFFER.test(normalized.replace(ROLE_PRICE_OFFER, ' '));
 }
-function explicitNeedRequest(text) {
-  if (!safeText(text, 4000) || !text.trim()) return false;
-  const unquoted = withoutQuotedRoleText(text);
-  const normalized = normalizeRoleText(unquoted);
-  if (!normalized || /[?？]/u.test(unquoted) || ROLE_QUESTION.test(normalized) || ROLE_NEGATED_NEED.test(normalized)) return false;
-  return ROLE_NEED_REQUEST.test(normalized);
-}
-function explicitRoleSignal(text) {
-  if (typeof text !== 'string') return null;
-  const worker = explicitWorkerOffer(text), need = explicitNeedRequest(text);
-  if (worker && need) return 'MIXED';
-  if (worker) return 'WORKER';
-  if (need) return 'NEED';
-  return null;
-}
-
 // Generic dialogue intent must not smuggle a service-list edit through bio.
 // Keep this narrow: ordinary vehicle/equipment and availability facts are not service mutations.
 function explicitWorkerServiceMutationSignal(text) {
@@ -104,22 +85,23 @@ export function takeConversationIntent(value, currentText) {
   return { output, intent: valid ? { ...conversationIntent } : { kind: 'UNCLEAR', evidence: '' }, valid };
 }
 
-export function intentAllowsDomain(decision, domain, currentText) {
-  if (!decision?.valid) return false;
+// The authenticated interview endpoint owns the domain. Model intent describes
+// an operation in that conversation; Serbian word patterns cannot select a role.
+export function intentAllowsDomain(decision, domain) {
+  if (!decision?.valid || !['NEED', 'WORKER'].includes(domain)) return false;
   const kind = decision.intent.kind;
-  const writeIntent = ['CONTINUE', 'CORRECTION'].includes(kind)
-    || domain === 'NEED' && kind.startsWith('NEED_')
-    || domain === 'WORKER' && kind.startsWith('WORKER_');
-  if (!writeIntent) return false;
-  const roleSignal = explicitRoleSignal(currentText);
-  return roleSignal !== 'MIXED' && (!roleSignal || roleSignal === domain);
+  if (['CONTINUE', 'CORRECTION'].includes(kind)) return true;
+  return domain === 'NEED'
+    ? ['NEED_REQUEST', 'NEED_EDIT'].includes(kind)
+    : ['WORKER_OFFER', 'WORKER_ADD_SERVICE', 'WORKER_REMOVE_SERVICE', 'WORKER_EDIT_SERVICE',
+        'WORKER_AVAILABILITY', 'WORKER_AREA', 'WORKER_FINISH'].includes(kind);
 }
 
 /** Remove proposed writes before the ordinary strict field parsers/writers. */
 export function guardInterviewIntentOutput(value, decision, domain, currentText) {
   if (!record(value) || !['ALLOW', 'CLARIFY', 'REVIEW', 'BLOCK'].includes(value.safety)) return value;
   const safetyHold = ['REVIEW', 'BLOCK'].includes(value.safety);
-  if (!safetyHold && intentAllowsDomain(decision, domain, currentText)) {
+  if (!safetyHold && intentAllowsDomain(decision, domain)) {
     if (domain === 'WORKER' && decision.intent.kind === 'WORKER_FINISH') {
       // Finish is read-only for new facts. The Worker still revalidates any
       // earlier unresolved mode evidence against the owned conversation.
@@ -132,20 +114,16 @@ export function guardInterviewIntentOutput(value, decision, domain, currentText)
   // A validated QUESTION is read-only irrespective of incidental role phrases.
   // A MIXED turn also cannot write: retain a safe local clarification, not a
   // second lexical classification. Safety holds always retain their own reply.
-  const readOnlyIntent = decision.valid && (kind === 'QUESTION' || kind === 'MIXED');
-  const roleSignal = safetyHold || readOnlyIntent ? null : explicitRoleSignal(currentText);
   let assistantMessage = value.assistantMessage;
-  const crossRoleSignal = roleSignal === 'MIXED' || roleSignal && roleSignal !== domain;
   if (!safetyHold && kind !== 'QUESTION') {
     // A role mismatch freezes edits; it never recommends another chat.
     // Keep the user in the selected domain. The fallback asks only about that domain.
     const localQuestion = domain === 'NEED' ? 'Koji zadatak Vam je potreban?' : 'Koju uslugu želite da ponudite?';
-    assistantMessage = (decision.valid && (kind === 'MIXED' || kind === 'UNCLEAR') && !crossRoleSignal)
+    assistantMessage = (decision.valid && (kind === 'MIXED' || kind === 'UNCLEAR'))
       ? clarificationQuestion(value.assistantMessage) || localQuestion
       : localQuestion;
   }
-  const safety = safetyHold ? value.safety : crossRoleSignal ? 'CLARIFY'
-    : kind === 'QUESTION' || kind.startsWith('NEED_') || kind.startsWith('WORKER_') ? value.safety : 'CLARIFY';
+  const safety = safetyHold ? value.safety : kind === 'QUESTION' || kind.startsWith('NEED_') || kind.startsWith('WORKER_') ? value.safety : 'CLARIFY';
   if (domain === 'WORKER') return { ...value, safety, assistantMessage, patch: { availability: null },
     availabilityChange: { kind: 'NONE', evidence: '' }, serviceChanges: [],
     ...(Object.hasOwn(value, 'serviceModeChangesJson') ? { serviceModeChangesJson: '[]' } : {}),
@@ -189,7 +167,7 @@ export function workerServiceChangesInstruction() {
 
 /** Translate a quoted mutation plan into the existing writer's complete list. */
 export function applyWorkerServiceChanges(output, changes, candidate, currentText, decision) {
-  if (!intentAllowsDomain(decision, 'WORKER', currentText) || !['ALLOW', 'CLARIFY'].includes(output.safety)) return { output, valid: true };
+  if (!intentAllowsDomain(decision, 'WORKER') || !['ALLOW', 'CLARIFY'].includes(output.safety)) return { output, valid: true };
   if (decision.intent.kind === 'WORKER_FINISH') return { output: { ...output, patch: {} }, valid: true };
   const base = candidate?.skills;
   const { skills: providerSkills, ...independent } = output.patch;
