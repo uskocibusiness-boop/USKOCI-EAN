@@ -401,3 +401,35 @@ test('generic CONTINUE and CORRECTION cannot authorize worker service ADD/REMOVE
     assert.equal(Object.hasOwn(out.output.patch,'bio'),false);
   }
 });
+
+test('read-only QUESTION preserves the model reply even when incidental words resemble the opposite role',async()=>{
+  const h=await helper;
+  for(const [domain,current,reply] of [
+    ['NEED','Nudim prevoz kao primer za opis usluge. Zanima me način obračuna.','Cena može biti ukupna, po osobi ili po satu.'],
+    ['WORKER','Treba mi neko kao primer za objašnjenje. Zanima me rad aplikacije.','Ponudu usluge uređujete u svom profilu.'],
+    ['NEED','Нудим превоз као пример.','Цена се договара за конкретан задатак.'],
+  ]) {
+    const d=await decision('QUESTION',current),source={...(domain==='NEED'?need():worker()),assistantMessage:reply,
+      ...(domain==='WORKER'?{providerCapacityChangesJson:'[{"service":"Prevoz","capacity":"BUSINESS"}]'}:{})};
+    const out=h.guardInterviewIntentOutput(source,d,domain,current);
+    assert.equal(out.assistantMessage,reply);
+    assert.equal(h.intentAllowsDomain(d,domain,current),false);
+    assert.deepEqual(out.taxonomyDecisions,[]);
+    if(domain==='NEED'){assert.deepEqual(out.facts,[]);assert.equal(out.locationDecision.explicitConfirmation,false);}
+    else {assert.deepEqual(out.serviceChanges,[]);assert.equal(out.serviceModeChangesJson,'[]');assert.equal(out.providerCapacityChangesJson,'[]');assert.deepEqual(out.patch,{availability:null});}
+  }
+});
+test('MIXED keeps a local natural clarification, freezes both write paths and does not claim Save',async()=>{
+  const h=await helper,current='Nudim prevoz, ali treba mi neko da utovari nameštaj.',d=await decision('MIXED',current);
+  for(const domain of ['NEED','WORKER']){
+    const source=domain==='NEED'?need():{...worker(),providerCapacityChangesJson:'[{"service":"Prevoz"}]'};
+    const reply='Šta Vam je sada važnije: pomoć pri utovaru ili ponuda prevoza?';
+    const out=h.guardInterviewIntentOutput({...source,assistantMessage:reply},d,domain,current);
+    assert.equal(out.assistantMessage,reply);assert.equal(out.safety,'CLARIFY');
+    assert.equal(h.intentAllowsDomain(d,domain,current),false);assert.deepEqual(out.taxonomyDecisions,[]);
+    if(domain==='NEED')assert.deepEqual(out.facts,[]);
+    else {assert.deepEqual(out.serviceChanges,[]);assert.equal(out.providerCapacityChangesJson,'[]');}
+    const prefixed=h.guardInterviewIntentOutput({...source,assistantMessage:'Profil je sačuvan. '+reply},d,domain,current);
+    assert.equal(prefixed.assistantMessage,reply);
+  }
+});

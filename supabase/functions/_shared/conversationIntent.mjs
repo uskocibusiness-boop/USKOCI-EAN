@@ -106,12 +106,13 @@ export function takeConversationIntent(value, currentText) {
 
 export function intentAllowsDomain(decision, domain, currentText) {
   if (!decision?.valid) return false;
-  const roleSignal = explicitRoleSignal(currentText);
-  if (roleSignal === 'MIXED' || roleSignal && roleSignal !== domain) return false;
   const kind = decision.intent.kind;
-  return ['CONTINUE', 'CORRECTION'].includes(kind)
+  const writeIntent = ['CONTINUE', 'CORRECTION'].includes(kind)
     || domain === 'NEED' && kind.startsWith('NEED_')
     || domain === 'WORKER' && kind.startsWith('WORKER_');
+  if (!writeIntent) return false;
+  const roleSignal = explicitRoleSignal(currentText);
+  return roleSignal !== 'MIXED' && (!roleSignal || roleSignal === domain);
 }
 
 /** Remove proposed writes before the ordinary strict field parsers/writers. */
@@ -128,11 +129,17 @@ export function guardInterviewIntentOutput(value, decision, domain, currentText)
     return value;
   }
   const kind = decision.intent.kind;
-  const roleSignal = explicitRoleSignal(currentText);
+  // A validated QUESTION is read-only irrespective of incidental role phrases.
+  // A MIXED turn also cannot write: retain a safe local clarification, not a
+  // second lexical classification. Safety holds always retain their own reply.
+  const readOnlyIntent = decision.valid && (kind === 'QUESTION' || kind === 'MIXED');
+  const roleSignal = safetyHold || readOnlyIntent ? null : explicitRoleSignal(currentText);
   let assistantMessage = value.assistantMessage;
   const crossRoleSignal = roleSignal === 'MIXED' || roleSignal && roleSignal !== domain;
-  if (!safetyHold && (kind !== 'QUESTION' || crossRoleSignal)) {
-    assistantMessage = roleSignal === 'MIXED'
+  if (!safetyHold && kind !== 'QUESTION') {
+    assistantMessage = decision.valid && kind === 'MIXED'
+      ? clarificationQuestion(value.assistantMessage) || 'Da li sada želite da objavite zadatak ili da uredite ponudu svojih usluga?'
+      : roleSignal === 'MIXED'
       ? 'Da li sada želite da objavite zadatak ili da uredite ponudu svojih usluga?'
       : roleSignal === 'WORKER' && domain === 'NEED'
         ? 'Za ponudu svojih usluga otvorite „Uskoči i zaradi“. Otvoriće se nov, prazan razgovor; ova poruka se neće preneti niti poslati.'
@@ -151,6 +158,7 @@ export function guardInterviewIntentOutput(value, decision, domain, currentText)
   if (domain === 'WORKER') return { ...value, safety, assistantMessage, patch: { availability: null },
     availabilityChange: { kind: 'NONE', evidence: '' }, serviceChanges: [],
     ...(Object.hasOwn(value, 'serviceModeChangesJson') ? { serviceModeChangesJson: '[]' } : {}),
+    ...(Object.hasOwn(value, 'providerCapacityChangesJson') ? { providerCapacityChangesJson: '[]' } : {}),
     ...(Object.hasOwn(value, 'taxonomyDecisions') ? { taxonomyDecisions: [] } : {}) };
   return { ...value, safety, assistantMessage, facts: [],
     ...(Object.hasOwn(value, 'taxonomyDecisions') ? { taxonomyDecisions: [] } : {}),
