@@ -205,28 +205,22 @@ test('Worker diagnostic: local JSON catch is closed even when diagnostics themse
   }
 });
 
-test('Worker equipment acknowledgement must match the effective biography, not merely a non-empty old bio', async () => {
+test('retired equipment fields are stripped without lexical rewriting of ordinary dialogue', async () => {
   const { guardWorkerEquipmentOutput } = await import('../supabase/functions/_shared/workerEquipmentGuard.mjs');
-  const output = (assistantMessage, patch = {}) => ({ safety: 'ALLOW', assistantMessage, patch });
-  const unrelatedBio = 'Radim keramiku i završne radove.';
-  const falseAdd = guardWorkerEquipmentOutput(output('Kombi je dodat u opis profila.', { displayName: 'Miloš' }), { bio: unrelatedBio });
-  assert.match(falseAdd.assistantMessage, /nije zabeležena/u);
-  assert.equal(falseAdd.patch.displayName, 'Miloš', 'unrelated profile edits remain intact');
-
-  const existingFact = guardWorkerEquipmentOutput(output('Kombi je dodat u opis profila.'), { bio: 'Za posao koristim kombi.' });
-  assert.equal(existingFact.assistantMessage, 'Kombi je dodat u opis profila.');
-
-  const newlyRecordedFact = guardWorkerEquipmentOutput(output('Kombi je dodat u opis profila.', { bio: 'Radim keramiku i koristim kombi za prevoz materijala.' }), { bio: unrelatedBio });
-  assert.equal(newlyRecordedFact.assistantMessage, 'Kombi je dodat u opis profila.');
-
-  const falseRemoval = guardWorkerEquipmentOutput(output('Kombi je uklonjen iz opisa profila.'), { bio: 'Za posao koristim kombi.' });
-  assert.match(falseRemoval.assistantMessage, /nije zabeležena/u);
-  const realRemoval = guardWorkerEquipmentOutput(output('Kombi je uklonjen iz opisa profila.', { bio: 'Radim keramiku.' }), { bio: 'Za posao koristim kombi.' });
-  assert.equal(realRemoval.assistantMessage, 'Kombi je uklonjen iz opisa profila.');
-
-  const legacy = guardWorkerEquipmentOutput(output('Nastavljamo.', { tools: ['alat'], vehicles: ['kombi'], bio: unrelatedBio }), { bio: unrelatedBio });
-  assert.equal(Object.hasOwn(legacy.patch, 'tools'), false);
-  assert.equal(Object.hasOwn(legacy.patch, 'vehicles'), false);
+  const output = (assistantMessage, patch = {}, safety = 'ALLOW') => ({ safety, assistantMessage, patch });
+  for (const message of ['Kombi je potreban za tu vrstu prevoza.', 'Da li želite da nudite prevoz?', 'Koristim alat za keramiku.', 'Радите ли монтажу?']) {
+    const normal = output(message, { displayName: 'Miloš' });
+    assert.equal(guardWorkerEquipmentOutput(normal), normal);
+  }
+  for (const safety of ['ALLOW','CLARIFY','REVIEW','BLOCK']) {
+    for (const legacy of [{tools:['alat']},{vehicles:['kombi']},{tools:[],vehicles:[]}]) {
+      const original = output('Poruka.', {...legacy, bio:'Radim keramiku.'}, safety);
+      const result = guardWorkerEquipmentOutput(original);
+      assert.equal(result.safety,safety);
+      assert.deepEqual(result.patch,{bio:'Radim keramiku.'});
+      assert.equal(result.assistantMessage,['REVIEW','BLOCK'].includes(safety) ? original.assistantMessage : 'Oprema i vozila se ne evidentiraju kao posebna polja profila.');
+    }
+  }
 });
 
 test('new Worker response omits retired fields and still persists one independent edit',async()=>{
