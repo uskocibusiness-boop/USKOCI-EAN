@@ -7936,3 +7936,6 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 
 ### 2026-12-06 — WI-52 FA-097/FA-071: označeno vreme u Rasporedu (IZVOR)
 - Strana i stanje označenog vremena dolaze iz Dogovora; zatvoren Dogovor se ne crta kao potvrđen termin; neuspelo čitanje se kaže i ponovo čita. Test `fa097-calendar-own-period` 3/3; npm test 2363/2363; tsc PASS. DEV nije menjan. Android: NIJE provereno.
+
+### 2026-12-06 — WI-52 FA-077: prevlačenje oznake ne zavisi od skrivene slike (IZVOR)
+- Spremnost za prevlačenje prati vidljivu oznaku; greška slike ne obara mapu. Test `fa077-pin-art-readiness` 4/4 (pada na starom kodu); npm test 2367/2367; tsc PASS. Android: NIJE provereno (dodaj u listu za telefon).

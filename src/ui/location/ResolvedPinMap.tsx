@@ -34,7 +34,10 @@ type ModernMapPinProps = {
   slot?: string;
 };
 
-export function ModernMapPin({ isDragging = false, disabled = false, slot }: ModernMapPinProps) {
+export function ModernMapPin({ isDragging = false, disabled = false, slot, onLoad, onError }: ModernMapPinProps & {
+  /** The visible pin art decoded (or failed): the only art drag readiness depends on (FA-077). */
+  onLoad?: () => void; onError?: () => void;
+}) {
   const isEnd = slot === 'end';
   const specKey = isEnd ? 'map-route-end' : slot === 'start' ? 'map-route-start' : 'map-task-selected';
   const spec = MAP_PIN_SPECS[specKey];
@@ -52,6 +55,8 @@ export function ModernMapPin({ isDragging = false, disabled = false, slot }: Mod
           style={{ width: spec.widthDp, height: spec.heightDp }}
           resizeMode="contain"
           accessible={false}
+          onLoad={onLoad}
+          onError={onError}
         />
       </View>
     </View>
@@ -77,7 +82,9 @@ function NativePinSession(props: ResolvedPinMapProps & { owns: () => boolean; re
   const frameSize = useRef<Pixel | null>(null);
   const drag = useRef<PinDrag | null>(null);
   const [dragOffset, setDragOffset] = useState<{ token: object; delta: Pixel } | null>(null);
-  const [imageToken, setImageToken] = useState<object | null>(null);
+  // FA-077: drag waits for the pin art the person actually sees. Its failure only withholds the drag (a tap still chooses the point);
+  // it never fails the whole map.
+  const [pinArt, setPinArt] = useState(false);
   const [idleToken, setIdleToken] = useState<object | null>(null);
   const idle = useRef<object | null>(null);
   const [centeredToken, setCenteredToken] = useState<object | null>(null);
@@ -153,7 +160,7 @@ function NativePinSession(props: ResolvedPinMapProps & { owns: () => boolean; re
     if (chosen) latest.current.props.onChoose(chosen);
   };
   const canDrag = () => owns() && !!pin && load.current === 'ready' && !disabled
-    && idle.current === token && idleToken === token && imageToken === token && !!map.current && !!frameSize.current;
+    && idle.current === token && idleToken === token && pinArt && !!map.current && !!frameSize.current;
   const touch = (event: GestureResponderEvent) => event.nativeEvent.touches?.length > 1 ? null
     : pixel([event.nativeEvent.pageX, event.nativeEvent.pageY]);
   const currentDrag = (session: PinDrag) => owns() && drag.current === session && session.token === token
@@ -254,12 +261,8 @@ function NativePinSession(props: ResolvedPinMapProps & { owns: () => boolean; re
             onResponderTerminate={() => { if (owns()) cancelDrag(); }} onResponderTerminationRequest={() => !owns() || !drag.current}
             style={[styles.marker, offset ? { transform: [{ translateX: offset[0] }, { translateY: offset[1] }] } : null]}>
             <View style={[styles.pinWrapper, offset ? styles.pinDragging : null]}>
-              <ModernMapPin slot={props.slot} isDragging={!!offset} disabled={disabled} />
-              <Image key={`${pin.latitude}:${pin.longitude}:${coarse}:${disabled}`}
-                source={require('../../../assets/resolved-location-pin.png')}
-                accessible={false} fadeDuration={0} resizeMode="contain" style={styles.hiddenImage}
-                onLoad={() => { if (owns()) setImageToken(token); }}
-                onError={() => { if (owns()) { setImageToken(null); mark('failed'); } }} />
+              <ModernMapPin slot={props.slot} isDragging={!!offset} disabled={disabled}
+                onLoad={() => { if (owns()) setPinArt(true); }} onError={() => { if (owns()) setPinArt(false); }} />
             </View>
           </View>
         </Marker> : null}
@@ -289,9 +292,9 @@ function NativePinSession(props: ResolvedPinMapProps & { owns: () => boolean; re
     {!compact ? (pin && !disabled ?
       <T accessible accessibilityRole="text" accessibilityLiveRegion="polite"
         accessibilityLabel={`${coarse ? 'Približna tačka na mapi' : 'Predložena tačka na mapi'}. ${coordinateText}`}
-        variant="meta" tone="muted">{centeredToken === token && imageToken === token && status === 'ready' && !offset
+        variant="meta" tone="muted">{centeredToken === token && pinArt && status === 'ready' && !offset
           ? 'Tačka je na sredini mape. Pomerite oznaku ako treba.'
-          : 'Dodirnite mapu ili prevuci oznaku do pravog mesta.'}</T>
+          : 'Dodirnite mapu ili prevucite oznaku do pravog mesta.'}</T>
       : !disabled ? <T variant="meta" tone="muted">Tačka nije izabrana. Pronađite područje i dodirnite mapu.</T> : null) : null}
   </View>;
 }
@@ -332,7 +335,6 @@ const styles = StyleSheet.create({
   modernPinShadowDragging: { opacity: 0.5, transform: [{ scale: 0.8 }] },
   modernPinBody: { width: 38, height: 46, alignItems: 'center', justifyContent: 'center' },
   modernPinBodyDragging: { transform: [{ translateY: -10 }, { scale: 1.08 }] },
-  hiddenImage: { position: 'absolute', width: 0, height: 0, opacity: 0 },
   // A white map control (as Discovery's zoom), above the credits at the bottom of the rounded frame.
   expand: { position: 'absolute', top: sys.space.sm, right: sys.space.sm, width: 44, height: 44, borderRadius: sys.radius.pill,
     backgroundColor: sys.color.surface, borderWidth: 1, borderColor: sys.color.line, alignItems: 'center', justifyContent: 'center',
