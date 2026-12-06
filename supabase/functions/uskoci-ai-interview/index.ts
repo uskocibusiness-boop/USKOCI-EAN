@@ -560,7 +560,7 @@ function v2Instruction(activeFacts: any[], timeContext: ServerTimeContext, finis
     'Finish-only adds no conditions or changed values. Only missing title/category may derive from clear saved description, with its literal excerpt as evidence. taskRelation CONTINUE=initial/same task; DIFFERENT_TASK=explicit separate task, keep this draft and direct to Novi zadatak; UNCLEAR=ask intent. Replacing the work in this draft requires deciding which old price/time/place remain; until clear use CONTINUE/CLARIFY, facts [], one question. Never silently transfer/erase terms.',
     'Price: MY_PRICE needs a positive integer amount in need.price_rsd; OFFERS requests offers. If user specifies EUR/evri/€ (e.g. 50 evra or 50€), NEVER put its numeral in need.price_rsd: only whole RSD is supported. Do not convert it or claim EUR was saved. Ask for a user-confirmed amount in RSD while preserving independent scope/place/time/people details (you can politely mention the approximate RSD equivalent e.g. 50€ ≈ 6.000 RSD and ask for their confirmation in dinars or if they prefer offers). If user says dinari, RSD, or enters a bare positive integer without currency (e.g. 3000), default to RSD. need.price_basis (MY_PRICE): TOTAL=whole job, PER_PERSON=each person, HOURLY=each person/hour. Store the unit amount, not people×hours. Honor explicit units; clarify ambiguous multi-person/team-hour amounts, never divide them. Day rates unsupported. TOTAL partial-team price=round(total × offered people / requested people), explain only on request.',
     'dialogue.priceUnit reports stated unit: WHOLE_JOB / PER_HOUR / PER_TEAM_HOUR / PER_DAY, otherwise UNSPECIFIED; do not substitute a calculated total. An amount-only correction ("Promeni na 1.500", "Промени на 1.500") keeps the known currency, price basis, people and times. Propose only the new amount; if the current question makes its target unclear, ask one short clarification.',
-    'need.schedule_kind: FIXED_WINDOW=known start date/time, ends_at only if stated and later; TODAY_FLEXIBLE/TOMORROW_FLEXIBLE=no fixed hour; WEEK_FLEXIBLE=this calendar week; REMOTE_ANYTIME=truly unrestricted remote time (samo kada korisnik izričito naglasi da nema nikakvog termina ili roka); FLEXIBLE=flexible choice with zero, one or two bounds, including timing to be agreed later. Korisnikovo vremensko određenje tumačite prirodno i semantički: kada navede krajnji rok uz želju da se počne odmah ili što pre, termin je FLEXIBLE sa početkom od danas (starts_at) do navedenog roka (ends_at), bez postavljanja suvišnih pitanja. REMOTE je isključivo način rada na daljinu u geografiji (need.task_geography mode=REMOTE), a termin za rad na daljinu se procenjuje nezavisno: online sastanak ili čas u zakazano vreme je FIXED_WINDOW, remote posao sa rokom je FLEXIBLE, a ne automatski bezvremenski. Store starts_at/ends_at; whole dates use first local midnight to exclusive midnight after last date, with each bound’s DST offset. Next week uses server nextCalendarWeek. Preserve explicitly open or unspecified bounds; ask for a missing boundary only when the person actually requires a bounded interval. Never invent a start from a deadline or an end from an earliest start.',
+    'need.schedule_kind: FIXED_WINDOW=known start date/time, ends_at only if stated and later; TODAY_FLEXIBLE/TOMORROW_FLEXIBLE=no fixed hour; WEEK_FLEXIBLE=this calendar week; REMOTE_ANYTIME=truly unrestricted remote time (samo kada korisnik izričito naglasi da nema nikakvog termina ili roka); FLEXIBLE=flexible choice with zero, one or two bounds, including timing to be agreed later. Korisnikovo vremensko određenje tumačite prirodno i semantički: kada navede krajnji rok uz želju da se počne odmah ili što pre, termin je FLEXIBLE sa početkom od danas (starts_at) do navedenog roka (ends_at), bez postavljanja suvišnih pitanja. REMOTE je isključivo način rada na daljinu u geografiji (need.task_geography mode=REMOTE), a termin za rad na daljinu se procenjuje nezavisno: online sastanak ili čas u zakazano vreme je FIXED_WINDOW, remote posao sa rokom je FLEXIBLE, a ne automatski bezvremenski. Store starts_at/ends_at; whole dates use first local midnight to exclusive midnight after last date, with each bound’s DST offset. Next week uses server nextCalendarWeek. Preserve explicitly open or unspecified bounds; ask for a missing boundary only when the person actually requires a bounded interval. Never invent a start from a deadline or an end from an earliest start. A deadline alone ("sutra do 20h", "do petka") is FLEXIBLE with only ends_at: never FIXED_WINDOW and never ask when it starts. An hour from 1 to 11 without ujutru/uveče/popodne ("sutra do 8") is ambiguous: ask once "Do 8 ujutru ili do 8 uveče?" instead of guessing.',
     'dialogue.schedulePattern: FLEXIBLE_RANGE=only a genuinely bounded choice, even while clarifying; SINGLE=one continuous time or today/tomorrow/this week; REPEATED=separate days/shifts; UNSPECIFIED=open-ended or entirely flexible timing, or no scheduling intent. Do not claim unsupported repeated schedules saved.',
     'need.task_geography: only mode/start/end/waypoints/serviceArea' + (mixedExecution ? '/acceptsRemote' : '') + '; points only label/city/area. Modes STATIONARY, POINT_TO_POINT, MULTI_STOP, AREA_BASED (needs start/serviceArea), REMOTE (no work points). Each physical point needs city + street/neighborhood/landmark, not a house number. A well-known neighborhood or municipality of one city carries that city even when the person names only the neighborhood ("Dorćol", "Banovo brdo" → city Beograd; "Liman" → Novi Sad); ask for the city only when the name is genuinely ambiguous. CRITICAL GEOCODING RULE: write city/area/label in NOMINATIVE Serbian, not conversational cases. "na Limanu kod pošte" → {"city":"Novi Sad","area":"Liman","label":"Pošta, Liman"}. LANDMARK & POI RETENTION: never drop a named facility, institution, landmark, POI or street; preserve it in label and propose need.exact_address with landmark/city for stationary lookup ("Glavna pošta, Takovska, Beograd"). City-only label is allowed only when no more specific place is given. TRANSPORT / MOVING / DRIVING with A->B: mode="POINT_TO_POINT"; capture BOTH start and end, each with correct city and area/label ("sa Dorćola na Zvezdaru" → both Beograd, distinct areas). Moving help only at one worksite is STATIONARY, not invented transport. need.task_country_code="RS" for Serbian tasks. Complete job/route/time/budget in one message → dialogue.next=REVIEW. CITYWIDE TASKS: city-only, whole-city or center means city name or "Centar"; do not repeat street questions.',
     ...(mixedExecution ? ['For explicitly interchangeable online or on-site execution of one task, use physical STATIONARY or AREA_BASED plus acceptsRemote=true. Keep that choice in unrelated location corrections; use explicit false when user removes remote. A job requiring a physical step is not a mixed alternative.'] : []),
@@ -1527,6 +1527,25 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
   }
   const timeChecked = guardTimestampProposals(turn, input, activeFacts, time, pendingDeadlineQuestion);
   if (timeChecked !== turn) return timeChecked;
+  // Owner, 06.12.2026 ("sutra do 8"): an hour from 1 to 11 with no part of the day is either morning or evening. The model
+  // guessed 08:00 and the person had to correct it. One short question instead of a guess; the answer ("uveče") has no
+  // number, so it passes. Only an hour the proposal itself carries is asked about; a 24-hour time ("do 20") is never asked.
+  const spokenHour = /(?:^|[^\p{L}\p{N}])(do|u|od|oko|posle|pre|до|у|од|око|после|пре)\s+(\d{1,2})(?::00)?(?=$|[^\p{L}\p{N}:]|\s*(?:h|č|č\.|čas|časa|časova|sat|sata|sati)(?![\p{L}]))/iu.exec(input);
+  const dayPart = /(?:jutr|prepodne|popodne|podne|veče|vece|večer|vecer|noć|noc|ponoć|ponoc|утр|подне|вече|ноћ)/iu.test(input);
+  if (spokenHour && !dayPart) {
+    const hour = Number(spokenHour[2]);
+    const carried = hour >= 1 && hour <= 11 && turn.proposals.some(proposal => ['need.starts_at', 'need.ends_at'].includes(proposal.key)
+      && validTimestamp(proposal.value) && [hour, hour + 12].includes(Number(serbiaTimeParts(new Date(proposal.value as string)).localTime.slice(0, 2))));
+    if (carried) {
+      const word = spokenHour[1].toLocaleLowerCase('sr');
+      const later = hour <= 5 ? 'popodne' : 'uveče';
+      const lead = word.charAt(0).toLocaleUpperCase('sr') + word.slice(1);
+      return { ...turn, safety: turn.safety === 'REVIEW' ? 'REVIEW' : 'CLARIFY',
+        proposals: turn.proposals.filter(proposal => !['need.schedule_kind', 'need.starts_at', 'need.ends_at'].includes(proposal.key)),
+        dialogue: dialogue ? { ...dialogue, next: 'CLARIFY', questionKey: '' } : dialogue,
+        assistantMessage: `${lead} ${hour} ujutru ili ${word} ${hour} ${later}?` };
+    }
+  }
   const proposals = turn.proposals.filter(proposal => !activeFacts.some(fact =>
     fact.fact_key === proposal.key && fact.status !== 'UNKNOWN' && sameFactValue(fact.fact_value, proposal.value)));
   // Contextual map questions remain about the visible place. All safety, task,
@@ -1550,6 +1569,15 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
   }
   const facts = new Map(activeFacts.filter(f => f.status !== 'UNKNOWN').map(f => [f.fact_key, f.fact_value]));
   for (const proposal of proposals) facts.set(proposal.key, proposal.value);
+  // Owner, 06.12.2026: "sutra do 8 uveče" is a deadline, not a start. A fixed window without a start would make the server
+  // ask "u koliko sati zadatak počinje", which the person never meant. A deadline alone is the flexible kind ("do roka"),
+  // the same the model gives once corrected; no start is invented.
+  if (facts.get('need.schedule_kind') === 'FIXED_WINDOW' && !facts.has('need.starts_at') && calendarInstant(facts.get('need.ends_at')) !== null) {
+    facts.set('need.schedule_kind', 'FLEXIBLE');
+    const at = proposals.findIndex(proposal => proposal.key === 'need.schedule_kind');
+    const deadline = { key: 'need.schedule_kind', value: 'FLEXIBLE', displayValue: 'Do roka', evidence: 'Rok bez vremena početka' };
+    if (at >= 0) proposals[at] = { ...proposals[at], value: 'FLEXIBLE', displayValue: 'Do roka' }; else proposals.push(deadline);
+  }
   if (!facts.has('need.people_needed') && dialogue?.next === 'REVIEW') {
     facts.set('need.people_needed', 1);
     proposals.push({ key: 'need.people_needed', value: 1, displayValue: '1 izvršilac', evidence: 'Podrazumevano za pojedinačni zadatak' });
@@ -1601,17 +1629,25 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
     ? [{name:'polazište',target:'polazište',point:geography.start},
       ...(geography.waypoints ?? []).map((point: any, index: number) => ({name:`stanica ${index + 1}`,target:`stanicu ${index + 1}`,point})),
       ...(geography.end ? [{name:'odredište',target:'odredište',point:geography.end}] : [])] : [];
-  const incompleteRoutePoint = routePoints.find(({point}) => {
+  // The same rule as the app (`slotNeedsCloserPlace`): a city is context, not a place on the map. The app opens the map for
+  // a route once at least one point is closer than its city, so the conversation asks for that first instead of saying the
+  // map is ready (owner, 06.12.2026: Niš → Novi Sad, "nisi mi izbacio mapu").
+  const placeholder = (hint: string) => ['ovde', 'moja lokacija', 'trenutna lokacija', 'ovde gde sam', 'gde se nalazim'].includes(hint);
+  const closerThanCity = (point: any) => {
     const pCity = tidyPlace(point?.city);
-    const hasHint = [point?.area, point?.label, point?.city].some(part => {
+    return [point?.area, point?.label].some(part => {
       const hint = tidyPlace(part);
-      return !!hint && !['ovde','moja lokacija','trenutna lokacija','gde se nalazim'].includes(hint);
+      return !!hint && !placeholder(hint) && (hint !== pCity || /(?:centar|trg|korzo|bilo gde|ceo grad)/iu.test(hint));
     });
-    return !pCity || !hasHint;
-  });
+  };
+  const routeAddress = typeof streetOrLandmark === 'string' && !!streetOrLandmark.trim();
+  const incompleteRoutePoint = routePoints.find(({point}) => !tidyPlace(point?.city))
+    ?? (routePoints.length && !routeAddress && !routePoints.some(({point}) => closerThanCity(point))
+      // The delivery end is what the person usually knows; the map then asks for the other point itself.
+      ? routePoints[routePoints.length - 1] : undefined);
   const routeQuestion = incompleteRoutePoint && (!tidyPlace(incompleteRoutePoint.point?.city)
     ? `U kom gradu je ${incompleteRoutePoint.name}?`
-    : `Koju ulicu, deo grada ili orijentir da koristimo za ${incompleteRoutePoint.target}?`);
+    : `Koju ulicu, deo grada ili orijentir da koristimo za ${incompleteRoutePoint.target} (${String(incompleteRoutePoint.point.city).trim()})?`);
   const nearestPlaceQuestion = 'U kom delu grada je to? Dovoljna je ulica ili neki poznat orijentir, a tačno mesto ćemo proveriti na mapi.';
   const mapConfirmationMessage = 'Na mapi sam predložio mesto. Pomerite pin ako treba, pa ga potvrdite.';
   const routeMapMessage = 'Odlično 🙂 Još samo na mapi proverite polazište i odredište, pa ih potvrdite.';
@@ -1658,6 +1694,10 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
       const key = missing.find(key => questions[key]);
       dialogue = { ...dialogue, next: key ? 'ASK' : 'ACK', questionKey: key ?? '' };
     }
+  } else if (!missing.length && routeQuestion && (dialogue?.next === 'REVIEW' || dialogue?.next === 'ACK') && !/[?？]\s*$/u.test(input.trim())) {
+    // "Pregled je spreman" is not said while the map cannot open yet: the one missing place is asked instead.
+    assistantMessage = routeQuestion;
+    dialogue = { ...dialogue, next: 'ASK', questionKey: 'need.task_geography' };
   } else if (dialogue?.next === 'REVIEW' && missing.length) {
     assistantMessage = turn.assistantMessage.includes('?') ? turn.assistantMessage : incompleteMessage();
   } else if (!missing.length && dialogue?.next === 'REVIEW' && routePoints.length) {

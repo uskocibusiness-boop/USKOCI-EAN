@@ -840,3 +840,47 @@ test('"Od danas do nedelje" as this week (WEEK_FLEXIBLE) is a bounded range, not
   assert.doesNotMatch(out.assistantMessage,/Do kada Vam je ovo potrebno/u);
   assert.equal(out.proposals.find(p=>p.key==='need.schedule_kind')?.value,'WEEK_FLEXIBLE');
 });
+
+// Owner's conversation, 06.12.2026: pljeskavica iz Niša u Novi Sad, "sutra do 8", then "do 8 uveče".
+const pljeskavica = active([
+  ['need.title', 'Kupovina i dostava pljeskavice iz Niša u Novi Sad'], ['need.description', 'Kupovina pljeskavice u Nišu i dostava u Novi Sad.'],
+  ['need.category', 'Potrčko i brza gradska dostava'], ['need.people_needed', 1], ['need.task_country_code', 'RS'],
+  ['need.price_mode', 'MY_PRICE'], ['need.price_rsd', 5000], ['need.price_basis', 'TOTAL'],
+  ['need.task_geography', { mode: 'POINT_TO_POINT', start: { city: 'Niš', label: 'Niš' }, end: { city: 'Novi Sad', label: 'Novi Sad' } }],
+]);
+
+test('owner 06.12: "sutra do 8" is asked as morning or evening once, never guessed and never "kad počinje"', () => {
+  const guessed = run(turn('Zabeležio sam rok.', [fact('need.schedule_kind', 'FIXED_WINDOW', 'Sutra do 8 časova'),
+    fact('need.ends_at', '2026-11-10T08:00:00+01:00', 'Sutra do 8 časova')], '', 'ACK'), 'Sutra do 8 časova.', pljeskavica);
+  assert.equal(guessed.assistantMessage, 'Do 8 ujutru ili do 8 uveče?');
+  assert.equal(guessed.proposals.some(p => p.key.startsWith('need.schedule') || p.key.endsWith('_at')), false, 'the guessed hour is not saved');
+  // The answer names the part of the day: a deadline alone, never a question about the start.
+  for (const kind of ['FIXED_WINDOW', 'FLEXIBLE']) {
+    const answered = run(turn('Zabeležio sam rok sutra do 20 časova.', [fact('need.schedule_kind', kind, 'do 8 uveče'),
+      fact('need.ends_at', '2026-11-10T20:00:00+01:00', 'do 8 uveče')], '', 'ACK'), 'Do 8 uveče mi treba.', pljeskavica);
+    assert.doesNotMatch(answered.assistantMessage, /počinje|početk/u, kind);
+    assert.equal(answered.proposals.find(p => p.key === 'need.schedule_kind').value, 'FLEXIBLE', kind);
+    assert.equal(answered.proposals.some(p => p.key === 'need.starts_at'), false, 'no start is invented');
+  }
+  // A 24-hour time and an explicit part of the day are not asked about.
+  const plain = run(turn('Važi.', [fact('need.schedule_kind', 'FLEXIBLE', 'sutra do 20h'), fact('need.ends_at', '2026-11-10T20:00:00+01:00', 'sutra do 20h')], '', 'ACK'),
+    'Sutra do 20h.', pljeskavica);
+  assert.doesNotMatch(plain.assistantMessage, /ujutru ili/u);
+  const morning = run(turn('Važi.', [fact('need.schedule_kind', 'FIXED_WINDOW', 'u 9 ujutru'), fact('need.starts_at', '2026-11-10T09:00:00+01:00', 'u 9 ujutru')], '', 'ACK'),
+    'Sutra u 9 ujutru.', pljeskavica);
+  assert.doesNotMatch(morning.assistantMessage, /ujutru ili/u);
+});
+
+test('owner 06.12: a route of two cities asks for one closer place instead of claiming the review and map are ready', () => {
+  const facts = [...pljeskavica, ...active([['need.schedule_kind', 'FLEXIBLE'], ['need.ends_at', '2026-11-10T20:00:00+01:00']])];
+  for (const next of ['REVIEW', 'ACK']) {
+    const out = run(turn('Pregled zadatka je spreman na ekranu. Možete pregledati nacrt i potvrditi objavu.', [], '', next), 'Da.', facts);
+    assert.equal(out.assistantMessage, 'Koju ulicu, deo grada ili orijentir da koristimo za odredište (Novi Sad)?', next);
+    assert.equal(out.dialogue.next, 'ASK');
+    assert.doesNotMatch(out.assistantMessage, /spreman|objav/u);
+  }
+  // Once one point is closer than its city, the app opens the map: the conversation says so.
+  const closer = active([['need.task_geography', { mode: 'POINT_TO_POINT', start: { city: 'Niš', label: 'Niš' }, end: { city: 'Novi Sad', label: 'Liman 3', area: 'Liman' } }]]);
+  const ready = run(turn('', [], '', 'REVIEW'), 'Na Liman 3.', [...facts.filter(f => f.fact_key !== 'need.task_geography'), ...closer]);
+  assert.equal(ready.assistantMessage, 'Odlično 🙂 Još samo na mapi proverite polazište i odredište, pa ih potvrdite.');
+});
