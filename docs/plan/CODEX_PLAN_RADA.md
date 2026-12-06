@@ -7948,3 +7948,7 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 
 ### 2026-12-06 — WI-52 presek: svih 18 F/FA obrađeno (IZVOR)
 - Ispravljeno: F-111, F-114, F-173 (DEV), F-264, F-265, F-266, FA-056, FA-071, FA-076, FA-077, FA-092, FA-096, FA-097, FA-101, FA-106; odlukom vlasnika: F-012 (bez izmene), FA-005; zaštita testom: F-180. Otvoreno: jedinstven vizuelni ugovor stanja (`OutcomeUncertain`/`OfflineLine` nekorišćeni) i Android provera. WI-52 ostaje DELIMIČNO.
+
+### 2026-12-06 — Odluke O-27..O-31 (grupni čet, push, otkazivanje konačno)
+- O-27 grupni čet dobija fotografije i glas (nova celina); O-28 kasniji član vidi istoriju; O-29 završeni ostaje do poslednjeg završetka; O-30 bez push-a za već viđeno (WI-33).
+- **O-31 i DEV nalaz (samo čitanje):** `rpc_cancel_agreement` vraća izabranu prijavu u `NOT_SELECTED`, a `rpc_submit_response_with_capacity_v1` odbija samo `SELECTED` ili Dogovor `CONFIRMED/SUPERSEDED/COMPLETED` → posle otkazivanja radnik trenutno MOŽE ponovo da se prijavi i bude izabran. Na DEV-u danas 0 takvih parova (11 parova zadatak–radnik). Ispravka ide kroz R10 paket (funkcija je zapečaćena u `closure_erasure_program_digest_v5`).
