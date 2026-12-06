@@ -1400,6 +1400,9 @@ function effectiveNeedFacts(activeFacts: any[], turn: ParsedTurn): Map<string, u
     facts.delete('need.starts_at');
     facts.delete('need.ends_at');
   }
+  if (turn.priceRetraction && ['CLARIFY', 'REVIEW'].includes(turn.safety)) {
+    for (const key of ['need.price_mode', 'need.price_rsd', 'need.price_basis']) facts.delete(key);
+  }
   for (const proposal of turn.proposals) facts.set(String(proposal.key), proposal.value);
   return facts;
 }
