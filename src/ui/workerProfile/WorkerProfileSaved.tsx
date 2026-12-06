@@ -13,7 +13,6 @@ import { SettingsGroup, SettingsRow } from '../settings/SettingsPresentation';
 import { V2Action } from '../v2/V2Action';
 import { NameDifference, namesDiffer } from './NameDifference';
 import type { WorkerDraft } from './workerProfileDraft';
-import type { WorkerAvailabilityView } from '../../hooks/useWorkerAvailability';
 import type { WorkerExecutionModeView } from '../../hooks/useWorkerExecutionModes';
 import type { WorkerAiPart } from './workerProfileFacts';
 import { serviceHandoffText } from '../../contracts/serviceHandoff';
@@ -28,8 +27,6 @@ export type SavedProfilePart = 'skills' | 'tools' | 'vehicles';
 /** Number of services shown before the disclosure. */
 export const SKILL_CHIPS_MAX = 8;
 
-/** Legacy availability datum retained for caller/older-client compatibility, not an ordinary profile UI control. */
-
 /**
  * The saved card reads the MVP facts. Optional legacy equipment remains in data,
  * but does not add a separate section to the ordinary profile reading. Disclosures reveal long lists without
@@ -41,14 +38,13 @@ export function WorkerProfileSaved({ draft, status, disabled, navigate, openConv
   draft: WorkerDraft; status: ReactNode; disabled: boolean; navigate: (path: SavedProfilePath) => void;
   /** A part opens as local context in the same owned AI conversation. */ openConversation?: (part?: WorkerAiPart) => void;
   /** Hide the generic entry when the route already supplies its main conversation action. */ showConversationAction?: boolean;
-  /** A suspended profile remains readable; its area and week cannot be edited. */ readOnly?: boolean;
+  /** A suspended profile remains readable; its area cannot be edited. */ readOnly?: boolean;
   /** The name of the account, when it could be read. */ accountName?: string | null;
   /** Writes the account's name into the work profile; without it the difference is only said. */ onUseAccountName?: () => void;
   /** That write is in flight. */ nameWorking?: boolean;
   /** The face in the card: the photo, or what stands in for it. */ face?: ReactNode;
   /** The rating in the card (a line, or nothing). */ rating?: ReactNode;
   executionModes?: WorkerExecutionModeView; refreshModes?: () => void;
-  availability?: WorkerAvailabilityView; refreshAvailability?: () => void;
   /** A separate, explicit confirmation of the saved area's approximate point. */ confirmMap?: () => void;
 }) {
   const grad = draft.grad.trim() ? cityLabel(draft.grad) : '';

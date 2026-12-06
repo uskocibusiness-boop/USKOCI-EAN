@@ -23,7 +23,6 @@ import { WORKER_PART_TITLE, type WorkerAiPart } from './workerProfileFacts';
 
 /** One word for nothing given (2026-09-24): three different empty words read as three different states. */
 const EMPTY='Nije navedeno';
-const list=(values:readonly string[])=>values.length?values.join(' · '):EMPTY;
 const artRole=(kind:FactArtKind):FactArtRole => kind==='pin'||kind==='map'||kind==='remote'?'location'
   :kind==='clock'||kind==='calendar'?'time':kind==='tool'||kind==='vehicle'||kind==='tasks'?'skills'
     :kind==='person'||kind==='users'?'people':'ai';
@@ -127,8 +126,8 @@ export function WorkerAiNotificationsNote({matchingReady=false}:{matchingReady?:
 /** The server names the missing name "Ime"; it is the name of the ACCOUNT now (owner, 8 Oct 2026), so that is what the person is told to add. */
 const missingLabel=(label:string)=>label==='Ime'?'Ime naloga':label;
 /**
- * Frozen personal-profile review: what the conversation understood, with one AI correction action. Legacy
- * equipment remains visible here while the V1 signed Save still writes it. Nothing here is a location editor: the
+ * Frozen personal-profile review: services, territory and the proposed description, with one AI correction action.
+ * Nothing here is a location editor: the
  * map is the frozen approximate centre, and every correction returns to the same conversation and a fresh review.
  *
  * There is no row for the name: the profile is saved under the name of the account (owner, 8 Oct 2026: one name for everything), which the route puts into
@@ -190,10 +189,6 @@ export function WorkerAiReviewDetails({review,onEdit,editDisabled=false,onAddNam
         onChoose={()=>{ /* Frozen review, never a location editor. */ }}/>:null}
       </>}
     </ReviewGroup>
-    {review.equipmentPolicy!=='PRESERVE_LEGACY_NO_WRITE_V1'&&(p.tools.length||p.vehicles.length)?<ReviewGroup part="tools">
-      {p.tools.length?<Fact art="tool">{list(p.tools)}</Fact>:null}
-      {p.vehicles.length?<Fact art="vehicle">{list(p.vehicles)}</Fact>:null}
-    </ReviewGroup>:null}
     <ReviewGroup part="identity">
       <T selectable variant="body" style={p.bio?s.ink:s.muted}>{p.bio||EMPTY}</T>
     </ReviewGroup>

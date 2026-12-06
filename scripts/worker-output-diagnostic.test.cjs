@@ -205,21 +205,18 @@ test('Worker diagnostic: local JSON catch is closed even when diagnostics themse
   }
 });
 
-test('retired equipment fields are stripped without lexical rewriting of ordinary dialogue', async () => {
-  const { guardWorkerEquipmentOutput } = await import('../supabase/functions/_shared/workerEquipmentGuard.mjs');
-  const output = (assistantMessage, patch = {}, safety = 'ALLOW') => ({ safety, assistantMessage, patch });
-  for (const message of ['Kombi je potreban za tu vrstu prevoza.', 'Da li želite da nudite prevoz?', 'Koristim alat za keramiku.', 'Радите ли монтажу?']) {
-    const normal = output(message, { displayName: 'Miloš' });
-    assert.equal(guardWorkerEquipmentOutput(normal), normal);
-  }
-  for (const safety of ['ALLOW','CLARIFY','REVIEW','BLOCK']) {
-    for (const legacy of [{tools:['alat']},{vehicles:['kombi']},{tools:[],vehicles:[]}]) {
-      const original = output('Poruka.', {...legacy, bio:'Radim keramiku.'}, safety);
-      const result = guardWorkerEquipmentOutput(original);
-      assert.equal(result.safety,safety);
-      assert.deepEqual(result.patch,{bio:'Radim keramiku.'});
-      assert.equal(result.assistantMessage,['REVIEW','BLOCK'].includes(safety) ? original.assistantMessage : 'Oprema i vozila se ne evidentiraju kao posebna polja profila.');
-    }
+test('legacy profile keys are discarded at the real Worker boundary without rewriting the description or reply', async () => {
+  const text='Imam sopstveni alat.';
+  const reply='Opis možete da pregledate i dopunite.';
+  for (const legacy of [{tools:['alat']},{vehicles:['kombi']},{tools:[],vehicles:[]}]) {
+    const output=providerWorker('CORRECTION',text,{assistantMessage:reply,patch:{...legacy,bio:text},
+      taxonomyDecisions:[],serviceModeChangesJson:'[]'});
+    const result=await handlerHarness('WORKER',text,output,{singlePass:true,skills:['Lektura tekstova']}).run();
+    assert.equal(result.events.at(-1).kind,'final');
+    assert.equal(result.writes.length,1);
+    assert.deepEqual(result.writes[0].args.p_output.patch,{bio:text});
+    assert.equal(result.writes[0].args.p_output.assistantMessage,reply);
+    privateLogsAbsent(result);
   }
 });
 

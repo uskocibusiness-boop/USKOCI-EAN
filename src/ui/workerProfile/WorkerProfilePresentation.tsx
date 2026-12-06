@@ -14,7 +14,6 @@ import { QuietReadState } from '../v2/QuietReadState';
 import { ROBOT_ASSETS } from '../v3/UskociVisuals';
 import type { WorkerDraft } from './workerProfileDraft';
 import { WorkerProfileSaved, type SavedProfilePart } from './WorkerProfileSaved';
-import type { WorkerAvailabilityView } from '../../hooks/useWorkerAvailability';
 import type { WorkerExecutionModeView } from '../../hooks/useWorkerExecutionModes';
 import { type WorkerAiPart } from './workerProfileFacts';
 
@@ -168,7 +167,7 @@ export type WorkerProfileFocusRequest = { target: 'skill' | 'tool' | 'vehicle'; 
 /** Saved profile or first AI entry. Legacy draft command recovery stays in the route.
  * Compatibility props do not re-enable the retired manual editor. */
 export function WorkerProfileForm({ draft, disabled, status, navigate, openConversation, showConversationAction = true, profileExists = true, introOnly = false,
-  accountName = null, onUseAccountName, nameWorking = false, face, rating, executionModes, refreshModes, confirmMap, checks, readyToActivate, availability, refreshAvailability }: {
+  accountName = null, onUseAccountName, nameWorking = false, face, rating, executionModes, refreshModes, confirmMap, checks, readyToActivate }: {
   draft: WorkerDraft; change: (value: WorkerDraft) => void; disabled: boolean; status: StanjeProfila | null;
   navigate: (path: WorkerNavigation) => void; focusRequest?: WorkerProfileFocusRequest | null;
   checks?: WorkerActivationChecks; readyToActivate?: boolean; openConversation?: (part?: WorkerAiPart) => void; profileExists?: boolean;
@@ -177,7 +176,6 @@ export function WorkerProfileForm({ draft, disabled, status, navigate, openConve
   reading?: boolean;
   /** Compatibility flag; ordinary facts always use AI, even when omitted. */ aiOnly?: boolean;
   executionModes?: WorkerExecutionModeView; refreshModes?: () => void;
-  availability?: WorkerAvailabilityView; refreshAvailability?: () => void;
   confirmMap?: () => void;
   /** Opens the AI topic for a profile section. */ onEditPart?: (part: SavedProfilePart) => void;
   /** The face in the card of the read profile. */ face?: ReactNode;
@@ -198,7 +196,6 @@ export function WorkerProfileForm({ draft, disabled, status, navigate, openConve
     <WorkerProfileSaved draft={draft} disabled={disabled} navigate={navigate} openConversation={openConversation}
     showConversationAction={showConversationAction}
     executionModes={executionModes} refreshModes={refreshModes} confirmMap={confirmMap}
-    availability={availability} refreshAvailability={refreshAvailability}
     readOnly={status === 'SUSPENDED'} face={face} rating={rating}
     accountName={accountName} onUseAccountName={onUseAccountName} nameWorking={nameWorking}
     status={<ActivationStatus status={status} checks={checks} readyToActivate={readyToActivate ?? false} disabled={disabled} navigate={navigate} />} />

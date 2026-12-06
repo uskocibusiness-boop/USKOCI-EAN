@@ -41,7 +41,7 @@ test('Worker model context excludes saved manual availability and immediate stat
 
 test('completed Worker output strips legacy calendar proposals before saving', () => {
   const start = source.indexOf('const {availabilityChange: _retiredAvailabilityChange,serviceChanges,providerCapacityChangesJson:capacityRaw,...parsed} = extracted.output;');
-  const strip = source.indexOf("const {availability: _unchanged,...rest}=parsed.patch;", start);
+  const strip = source.indexOf("const {availability: _unchanged,tools: _tools,vehicles: _vehicles,...rest}=parsed.patch;", start);
   const assignment = source.indexOf('parsed.patch=rest;', strip);
   const parse = source.indexOf('output=parseWorkerOutput(classified);', assignment);
   assert.ok(start > 0 && start < strip && strip < assignment && assignment < parse,

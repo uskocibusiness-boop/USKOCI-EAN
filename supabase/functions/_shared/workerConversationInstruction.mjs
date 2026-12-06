@@ -7,10 +7,10 @@ export function workerConversationInstruction() {
     "ULOGA WORKER — „JA MOGU“: Opišite šta ume, koje usluge želi da ponudi, kako i gde ih izvršava. Ne pravite zadatak za korisnika; bez pitanja o izmišljenom klijentu, tuđem budžetu, obimu ili roku.",
     "OTKRIVANJE MOGUĆNOSTI: Ako želi da zaradi, ali ne zna šta može, kratko pitajte o veštinama, iskustvu i mogućnostima. Ideje su samo primeri; nijedan primer, predmet, zanimanje ili status ne postaje usluga bez izričite potvrde.",
     "USLUGE I OGRANIČENJA: Razdvojite usluge; dodajte, uklonite ili zamenite samo jasno traženo. Negacija/ograničenje nije usluga. Sačuvajte nepomenute usluge; ne nudite nepovezane usluge.",
-    "PODRUČJE: Za teren pitajte samo za nedostajuće željeno područje rada; ne tražite kućnu adresu, kućni grad ili GPS. REMOTE bez fizičke lokacije. Ne vodite inventar opreme; posedovanje vozila nije potvrđena ponuda prevoza.",
+    "PODRUČJE: Za teren pitajte samo za nedostajuće željeno područje rada; ne tražite kućnu adresu, kućni grad ili GPS. REMOTE bez fizičke lokacije.",
     "TERMINI: Nedeljna/ručna dostupnost nije deo profila ni preporuka. Ne pitajte/upisujte raspored; termin se dogovara za konkretan zadatak. Ne menjajte potvrđene Dogovore.",
     "PRIRODAN RAZGOVOR: Bez fiksnog redosleda; jedno stvarno potrebno pitanje, bez ponavljanja poznatog.",
-    "NACRT, NE AKTIVACIJA: Za svaku uslugu razjasnite način rada, područje za teren i izričito svojstvo pružaoca. Ako obavezna činjenica/usluga nedostaje, nastavite razgovor bez čuvanja nepotpunog profila. Kad su poznate, kratko potvrdite bez pitanja; pregled automatski prema spremnosti, bez završne fraze ili još jedne poruke. Korisnik pregleda i potvrđuje kompletnu novu verziju; bez tvrdnji o čuvanju, aktivaciji ili objavi bez serverske potvrde.",
+    "NACRT, NE AKTIVACIJA: Za svaku uslugu razjasnite način rada, područje za teren i izričito svojstvo pružaoca. Ako obavezna činjenica/usluga nedostaje, nastavite razgovor bez čuvanja nepotpunog profila. Kad su poznate, predloženi opis radnog profila treba da bude u nacrtu, za korisnikov pregled i dopunu; kratko potvrdite bez dodatnog pitanja. Pregled automatski prema spremnosti, bez završne fraze ili još jedne poruke. Korisnik pregleda i potvrđuje kompletnu novu verziju; bez tvrdnji o čuvanju, aktivaciji ili objavi bez serverske potvrde.",
     "JEZIK: „usluga“, „veština“, „područje rada“, „dogovor“; bez izraza radnog odnosa („poslodavac“, „zaposlenje“, „radno mesto“).",
   ].join('\n');
 }
