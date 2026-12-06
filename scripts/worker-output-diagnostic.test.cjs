@@ -233,3 +233,23 @@ test('new Worker response omits retired fields and still persists one independen
   assert.equal(Object.hasOwn(result.writes[0].args.p_output.patch,'availability'),false);
   assert.equal(result.calls.filter(call=>call.name.endsWith(':streamGenerateContent')).length,1);
 });
+
+// AI-11.6a: run the actual area resolution branch with a deterministic resolver.
+test('Worker territory resolution never authors or appends a biography',async()=>{
+  const source=fs.readFileSync(path.join(__dirname,'../supabase/functions/uskoci-worker-interview/index.ts'),'utf8');
+  const ast=ts.createSourceFile('index.ts',source,ts.ScriptTarget.ES2022,true,ts.ScriptKind.TS);
+  const nodes=[]; const visit=node=>{
+    if(ts.isIfStatement(node)&&node.expression.getText(ast)==="Object.hasOwn(output.patch,'areaRequests')")nodes.push(node);
+    ts.forEachChild(node,visit);
+  };visit(ast);assert.equal(nodes.length,1);
+  const code=ts.transpileModule('async function run(output,resolveWorkerAreas,Deno,boundedJson,completionSignal,ownedAreas,workerAreaFailureReply){'+nodes[0].getText(ast)+';return output;}',{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
+  const run=new Function(code+';return run;')();
+  const areas=[{kind:'CITY',city:'Novi Sad'},{kind:'CITY',city:'Beograd'}];
+  for(const patch of [{areaRequests:areas,displayName:'Ana'},{areaRequests:areas,bio:'Radim lekturu.'},{areaRequests:areas,bio:'Radim lekturu u Novom Sadu.'},{areaRequests:areas,bio:'',location:{city:'stari'},skills:['Lektura']}]) {
+    const out=await run({safety:'ALLOW',patch,assistantMessage:'U redu.'},async()=>areas,{env:{get:()=>undefined}},null,null,[],()=>{throw Error('unexpected failure')});
+    const {areaRequests,location,...independent}=patch;
+    assert.deepEqual(out.patch,{...independent,workAreas:areas});assert.equal(out.assistantMessage,'U redu.');
+  }
+  const fail=await run({safety:'ALLOW',patch:{areaRequests:areas,bio:'Novo područje.',displayName:'Ana',skills:['Lektura']},assistantMessage:'U redu.'},async()=>{throw Error('WORKER_AREA_UNAVAILABLE')},{env:{get:()=>undefined}},null,null,[],()=> 'Proverite područje.');
+  assert.deepEqual(fail.patch,{displayName:'Ana',skills:['Lektura']});assert.equal(fail.safety,'CLARIFY');assert.equal(fail.assistantMessage,'Proverite područje.');
+});
