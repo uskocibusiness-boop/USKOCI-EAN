@@ -70,7 +70,8 @@ const LOADING = <QuietReadState art="calendar" title="Učitavamo raspored…" bo
  * stand still while the view under them scrolls. Presentation only: the route owns the reads and every command.
  */
 export function AgendaScreen({ selected, today, schedule, list, availability = null, readWindow, refreshing, retrying = false, initialView = 'month',
-  onSelect, onBack, onRefresh, onRetry, onRetryList, onOpen, onProposeTerm, onAvailability, onPreviousAgreements, photo, phoneZone = zonaTelefona(), now }: {
+  onSelect, onBack, onRefresh, onRetry, onRetryList, onOpen, onProposeTerm, onAvailability, onPreviousAgreements, photo, phoneZone = zonaTelefona(), now,
+  periodsFailed = false }: {
   selected: string; today: string; schedule: AgendaSchedule; list: AgendaList;
   availability?: AgendaAvailability | null;
   /** The window of weeks the schedule was read for (`plannerWindow`); the month of the chosen day when left out. Everything outside it is unknown, not empty. */
@@ -90,6 +91,9 @@ export function AgendaScreen({ selected, today, schedule, list, availability = n
   /** The face of the other person in a Dogovor, read by the route (a data client); the letters of their name stand in without it. */
   photo?: EntryFace;
   phoneZone?: string; now?: Date;
+  /** FA-071: the read of my own marked times failed. The view says so and offers to try again (`onRetryList` reads them too); it never
+   *  presents their absence as "no term". */
+  periodsFailed?: boolean;
 }) {
   const { width } = useWindowDimensions();
   const { stacked } = useLayoutClass();
@@ -126,6 +130,7 @@ export function AgendaScreen({ selected, today, schedule, list, availability = n
   const dogovoriFailed = list.state === 'error', dogovoriSilent = !!agreements && coverage === 'unknown';
   const dogovoriPending = ready && list.state === 'loading';
   const partial = ready && (dogovoriFailed || dogovoriSilent);
+  const periodsMissing = ready && periodsFailed && !partial;
 
   // The Dogovori of each day the view shows and the planner has read.
   const days = useMemo(() => weekDates(selected), [selected]);
@@ -179,6 +184,9 @@ export function AgendaScreen({ selected, today, schedule, list, availability = n
   const notice = partial ? <View style={s.partial}>
     <View style={s.partialLines}><T variant="note" tone="muted">{nothing ? 'Nema termina u kojima uskačete.' : 'Učitani su samo termini u kojima uskačete.'}</T></View>
     {dogovoriFailed ? <V2Action label="Pokušajte ponovo" kind="quiet" compact onPress={onRetryList} /> : null}
+  </View> : periodsMissing ? <View style={s.partial}>
+    <View style={s.partialLines}><T variant="note" tone="muted">Vaša označena vremena trenutno nisu učitana.</T></View>
+    <V2Action label="Pokušajte ponovo" kind="quiet" compact onPress={onRetryList} />
   </View> : dogovoriPending && !nothing ? <View accessibilityLiveRegion="polite" style={s.partial}>
     <T variant="note" tone="muted">Još učitavamo Vaše Dogovore. Za sada se vide termini u kojima uskačete.</T>
   </View> : null;

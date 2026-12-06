@@ -7933,3 +7933,6 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 
 ### 2026-12-06 — WI-52 F-264/F-266: kartica i hub vezani za aktivni Dogovor (IZVOR)
 - Ponovni izbor posle otkazivanja: cena, vlasnik, mesto i termin sada dolaze iz aktivne saradnje, ne iz najnovijeg otkazanog reda. Test `f265-agreement-outcome` 4/4 (novi slučajevi padaju na starom kodu); npm test 2360/2360; tsc PASS. DEV nije menjan. Android: NIJE provereno.
+
+### 2026-12-06 — WI-52 FA-097/FA-071: označeno vreme u Rasporedu (IZVOR)
+- Strana i stanje označenog vremena dolaze iz Dogovora; zatvoren Dogovor se ne crta kao potvrđen termin; neuspelo čitanje se kaže i ponovo čita. Test `fa097-calendar-own-period` 3/3; npm test 2363/2363; tsc PASS. DEV nije menjan. Android: NIJE provereno.

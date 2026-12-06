@@ -7,6 +7,7 @@ import type { WorkerCalendarEvent } from '../../contracts/workerCalendar';
 import { useFocusedResource } from '../../hooks/useFocusedResource';
 import { ProfilePhoto } from '../../ui/media/ContextPhotos';
 import { AgendaScreen, type AgendaList, type AgendaSchedule } from '../../ui/calendar/AgendaScreen';
+import { OWN_PERIOD_EVENT } from '../../ui/calendar/agenda';
 import { monthDistance } from '../../ui/calendar/months';
 import { plannerWindow, serbianToday } from '../../ui/calendar/serbianDays';
 
@@ -46,7 +47,7 @@ export default function Raspored() {
     const others = events.filter(event => !marked.has(event.agreementId.toLowerCase()));
     // The Dogovor's current version, so the card finds its title and person (a stale version reads as an unnamed Dogovor).
     const version = (id: string) => (agreements.data ?? []).find(item => item.id.toLowerCase() === id.toLowerCase())?.verzija ?? 1;
-    return [...others, ...mine.map(period => ({ eventId: `period:${period.agreementId}`, agreementId: period.agreementId, agreementVersion: version(period.agreementId),
+    return [...others, ...mine.map(period => ({ eventId: `${OWN_PERIOD_EVENT}${period.agreementId}`, agreementId: period.agreementId, agreementVersion: version(period.agreementId),
       startsAt: period.startsAt, endsAt: period.endsAt, agreementStatus: 'CONFIRMED' as const, source: 'AGREEMENT' as const }))]
       .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
   };
@@ -58,10 +59,12 @@ export default function Raspored() {
   const everything = [calendar, agreements, periods];
   // A pull keeps what is on screen under the spinner; a retry after an error reads the schedule from the start.
   const refresh = () => { for (const resource of everything) void resource.refresh('keep'); };
-  const retry = () => { void calendar.refresh(); void agreements.refresh('keep'); };
-  const retryRest = () => { if (agreements.error) void agreements.refresh('keep'); };
+  // FA-071: a retry reads my own marked times again too; their failure is said on screen, never shown as "no term".
+  const periodsFailed = !!periods.error || (!!periods.data && !periods.data.ok);
+  const retry = () => { void calendar.refresh(); void agreements.refresh('keep'); void periods.refresh('keep'); };
+  const retryRest = () => { if (agreements.error) void agreements.refresh('keep'); if (periodsFailed) void periods.refresh('keep'); };
   return <AgendaScreen selected={selected} today={serbianToday()} schedule={schedule} list={list} availability={null}
-    readWindow={read} refreshing={[calendar, agreements].some(resource => !!resource.refreshing)} retrying={calendar.loading}
+    readWindow={read} refreshing={[calendar, agreements].some(resource => !!resource.refreshing)} retrying={calendar.loading} periodsFailed={periodsFailed}
     onSelect={setSelected} onRefresh={refresh} onRetry={retry} onRetryList={retryRest}
     onBack={() => router.canGoBack() ? router.back() : router.replace('/dogovori')}
     onOpen={id => router.navigate({ pathname: '/dogovor/[id]', params: { id } })}
