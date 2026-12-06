@@ -20,3 +20,15 @@ Postojeći kod: prethodni FLEXIBLE 10–12.12, REPLACE samo rok 8.12 -> CLARIFY,
 - Posebno proveriti rano odbijanje nevalidne vrednosti u parseV2Output, relativne termine i usklađenost finalnog izračunavanja readiness sa stanjem nakon settleSchedule; nisu obuhvaćeni ovim kandidatom.
 - DEV ostaje na v246/v189 iz 4e160424, već primenjena AI-7 migracija. PROD, DEV, postojeća radna grana i prethodni fajlovi nisu menjani ovim kandidatom.
 - Dalje: završiti ciljanu reviziju klasifikacije, precizirati semantiku dana bez sata (stvarni a02 AI-6 je dobio FIXED_WINDOW ponoć–ponoć), ponoviti reprezentativne QA probe i proveriti Android. Ne dodavati zakrpe po pojedinačnoj rečenici.
+
+## AI-8.1 — parser: odbijena granica nije povlačenje (06.12.2026)
+
+- Izvor: `33f5a3bf4353aeb690c0cfcfd3973527c43b921d`; regresija: `24dbd84400ba024884916d57e4a5dabad570b1a8`.
+- Uzrok potvrđen čitanjem izvora: parseV2Output može preskočiti schedule_kind/starts_at/ends_at zbog neispravnog JSON-a ili ugovora tipa, a zadržati REPLACE i ostale granice. Sledeći settleSchedule može protumačiti odbijeni podatak kao namerno povlačenje.
+- Kandidat odbija celu povezanu izmenu termina pri parser grešci, zadržava prethodno stanje preko KEEP, neutrališe oznaku raspona, zadržava nezavisne validne činjenice, sprečava curenje odbijenog termina u novom naslovu/opisu, ne spušta REVIEW u CLARIFY. Namerno povlačenje bez nevalidnog predloga ostaje nepromenjeno. Nema novih regex-a, AI poziva ili SQL promena.
+- Izolovana provera 10/10: izvršen tačan parser i ugovorne funkcije valueMatchesType/valueMatchesContract iz preimage i kandidata uz ručno uklonjene TS anotacije i ograničene pomoćne zavisnosti za ispitivane tipove. Sedam slučajeva odbijanja (nečitljiv JSON, broj, null, nepoznata vrsta, kombinacija validne i odbijene granice, REVIEW, KEEP sa nevalidnom granicom) zadržava nezavisni broj izvršilaca i ne predaje nijednu vremensku činjenicu; tri kontrolna slučaja (namerno povlačenje, validna zamena, običan KEEP) identična preimage-u. Ovo nije izvršavanje cele Edge funkcije niti stvarnog SQL upisa.
+- Dodat trajni test koji koristi AST stvarnog parsera, guardConversationTurn, settleSchedule i needTurnPersistenceProposals; JS sintaksa fajla proverena. Integralni test, npm test, tsc i Deno check još nisu izvršeni (direktan checkout nije dostupan). Bez merge-a/deploy-a; DEV ostaje v246/v189 prema poslednjoj verifikaciji; PROD nije pristupan.
+- Naredno: utvrditi jedinstveno konačno stanje za readiness i persistence, uključujući FIXED_WINDOW bez početka, REPLACE iste vrste i relativne datume, rane return grane i klasifikaciju. Ne proglasiti AI-8 zatvorenim dok ne prođu integralne provere.
+
+### Pristup za nastavak rada
+GitHub konektor: profil Uskoci business (uskocibusiness-boop). Supabase konektor: profil Ooooo, samo DEV projekt leqcwgzvjsxugfgzdmth. Oba proverena čitanjem; alternativni lični GitHub nalog vraća 403, alternativni Supabase profil nema dozvolu. Direktni checkout u ovom okruženju je odvojeno mrežno ograničenje. Bez tajnih podataka u dokumentaciji.
