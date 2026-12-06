@@ -15,8 +15,6 @@ const WORDS = {
   'worker.details': ['Izmena radnog profila', 'Napišite šta želite da promenite. Nastavljamo isti razgovor; sačuvani profil ostaje isti do potvrde.'],
   'worker.skills': ['Usluge koje nudite', 'Napišite koju uslugu dodajete, menjate ili više ne nudite.'],
   'worker.area': ['Područje rada', 'Napišite gde želite da radite i da li radite na lokaciji ili na daljinu.'],
-  'worker.time': ['Kada imate vremena', 'Napišite dane i vreme kada možete da radite, ili šta menjate u dostupnosti.'],
-  'worker.tools': ['Alat i vozilo', 'Ako želite, napišite šta od opreme dodajete ili uklanjate. Ovaj podatak nije obavezan.'],
   'worker.identity': ['O meni', 'Napišite kako želite da Vas predstavimo drugim ljudima.'],
 } as const;
 export type AiCorrectionTarget = keyof typeof WORDS;

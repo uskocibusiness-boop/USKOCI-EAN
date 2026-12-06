@@ -13,7 +13,7 @@ import { V2Action } from '../v2/V2Action';
 import { QuietReadState } from '../v2/QuietReadState';
 import { ROBOT_ASSETS } from '../v3/UskociVisuals';
 import type { WorkerDraft } from './workerProfileDraft';
-import { WorkerProfileSaved, type SavedProfilePart } from './WorkerProfileSaved';
+import { WorkerProfileSaved } from './WorkerProfileSaved';
 import type { WorkerExecutionModeView } from '../../hooks/useWorkerExecutionModes';
 import { type WorkerAiPart } from './workerProfileFacts';
 
@@ -122,7 +122,7 @@ export type WorkerActivationChecks = { basics: boolean; area: boolean; capacity?
 // The name is not typed here any more (owner, 8 Oct 2026: one name for everything, and "Lični podaci" is where it is changed), so the first check says
 // what is still done here: the skills (and the account's name, which the work profile takes when it is activated).
 const CHECKS: [keyof WorkerActivationChecks, string][] = [['basics', 'Veštine i ime naloga'], ['area', 'Područje rada']];
-export type WorkerNavigation = '/profil/svojstvo' | '/profil/lokacija' | '/profil/dostupnost' | '/profil/obavestenja' | '/profil/podaci' | '/podrska';
+export type WorkerNavigation = '/profil/svojstvo' | '/profil/lokacija' | '/profil/obavestenja' | '/profil/podaci' | '/podrska';
 
 /**
  * Whether tasks can be offered to you, first. Active is one line with a colored check. A draft is an open section with
@@ -177,11 +177,8 @@ export function WorkerProfileForm({ draft, disabled, status, navigate, openConve
   /** Compatibility flag; ordinary facts always use AI, even when omitted. */ aiOnly?: boolean;
   executionModes?: WorkerExecutionModeView; refreshModes?: () => void;
   confirmMap?: () => void;
-  /** Opens the AI topic for a profile section. */ onEditPart?: (part: SavedProfilePart) => void;
   /** The face in the card of the read profile. */ face?: ReactNode;
   /** The rating line in that card. */ rating?: ReactNode;
-  /** Retained caller compatibility only; cannot reopen the removed manual editor. */
-  openSection?: { section: 'identity' | 'skills' | 'tools' | 'vehicles'; token: number } | null;
   /** The name of the account, when it could be read. */ accountName?: string | null;
   /** Writes the account's name into the work profile; without it the difference is not offered a way out. */ onUseAccountName?: () => void;
   /** That write is in flight. */ nameWorking?: boolean;

@@ -633,3 +633,17 @@ test('recent searches reject retired scope callbacks and late reads after accoun
   const last=props().remember;await unmount(r);last({query:'retired',place:null});assert.deepEqual(writes,[]);
  }catch(e){try{await unmount(r);}catch{}throw e;}
 });
+
+// AI-12: retired correction destinations cannot be opened by the current profile UI.
+test('worker profile exposes only active AI correction topics',()=>{
+ const facts=read('src/ui/workerProfile/workerProfileFacts.ts');
+ const correction=read('src/data/aiCorrectionIntent.ts');
+ const route=read('src/app/(app)/profil/radnik.tsx');
+ const presentation=read('src/ui/workerProfile/WorkerProfilePresentation.tsx');
+ assert.match(facts,/WorkerAiPart = 'identity' \| 'skills' \| 'area';/);
+ for(const topic of ['identity','skills','area'])assert.ok(correction.includes("'worker."+topic+"'"));
+ assert.doesNotMatch(correction,/worker\.(?:time|tools)/);
+ assert.doesNotMatch(route,/SavedProfilePart|onEditPart|\/profil\/dostupnost/);
+ assert.doesNotMatch(presentation,/SavedProfilePart|onEditPart|openSection|\/profil\/dostupnost/);
+ assert.doesNotMatch(facts,/toolsAndVehiclesNote|TOOLS_AND_VEHICLES_ARE_INFORMATION_ONLY|Kada imate vremena|Alat i vozilo/);
+});

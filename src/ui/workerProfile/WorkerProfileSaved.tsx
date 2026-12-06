@@ -19,10 +19,8 @@ import { serviceHandoffText } from '../../contracts/serviceHandoff';
 import { workerProviderCapacityLabel } from '../../contracts/workerProviderCapacityReview';
 import { savedServiceScope, savedServiceScopeText, type WorkerSavedService } from '../../contracts/workerSavedServices';
 
-/** The places the saved profile opens: the area and the week of a worker. */
-export type SavedProfilePath = '/profil/lokacija' | '/profil/dostupnost';
-/** Profile sections accepted by contextual AI edits. */
-export type SavedProfilePart = 'skills' | 'tools' | 'vehicles';
+/** The existing area entry is the only profile-specific navigation fallback. */
+export type SavedProfilePath = '/profil/lokacija';
 
 /** Number of services shown before the disclosure. */
 export const SKILL_CHIPS_MAX = 8;

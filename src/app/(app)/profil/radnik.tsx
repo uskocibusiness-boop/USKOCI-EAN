@@ -25,7 +25,6 @@ import { workerCommand, workerDraft, workerReadbackMatches, type WorkerDraft } f
 import { workerProfileInfoLines } from '../../../ui/workerProfile/workerProfileFacts';
 import { rememberAiCorrection } from '../../../data/aiCorrectionIntent';
 import type { WorkerAiPart } from '../../../ui/workerProfile/workerProfileFacts';
-import type { SavedProfilePart } from '../../../ui/workerProfile/WorkerProfileSaved';
 
 type Snapshot = { profile: RadnikProfilProjekcija | null; read: number };
 type Draft = { value: WorkerDraft; initial: WorkerDraft; profileId: string | null };
@@ -194,7 +193,7 @@ function OwnedWorkerProfile({ accountId, accountRevision }: { accountId?: string
   };
   const navigate = (path: WorkerNavigation, pointOnly = false) => {
     if (!enabled || !current() || transportRef.current || pendingRef.current) return;
-    if (latestStatus.current === 'SUSPENDED' && (path === '/profil/lokacija' || path === '/profil/dostupnost')) return;
+    if (latestStatus.current === 'SUSPENDED' && path === '/profil/lokacija') return;
     if (pointOnly && (latestModes.current.kind !== 'confirmed'
       || !latestModes.current.modes.includes('ON_SITE') || !editor.data?.profile)) return;
     if (draftRef.current && JSON.stringify(draftRef.current.value) !== JSON.stringify(draftRef.current.initial)
@@ -209,8 +208,6 @@ function OwnedWorkerProfile({ accountId, accountRevision }: { accountId?: string
     if (path === '/profil/obavestenja') router.navigate({ pathname: path, params: { skup: 'WORKER' } });
     else router.navigate(path);
   };
-  // Every ordinary section edit is a local AI topic.
-  const editPart = (part: SavedProfilePart) => openConversation(part === 'vehicles' ? 'tools' : part);
   const visible = foreground && !resumeRequired && !!editor.data && !!draft && !!focus;
   const rememberReading = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     if (visible && current() && !returningTo.current) readingOffset.current = Math.max(0, event.nativeEvent.contentOffset.y);
@@ -289,7 +286,7 @@ function OwnedWorkerProfile({ accountId, accountRevision }: { accountId?: string
   const stand = <Avatar initials={inicijali(accountName ?? value?.ime ?? null)} size={56} />;
   const face = accountProfileId ? <ProfilePhoto profileId={accountProfileId} size={56} fallback={stand} own /> : stand;
   return <WorkerProfileFrame back={back} scrollRef={scroll} onScroll={rememberReading} onScrollBeginDrag={beginReading}
-    right={visible ? <HeaderInfo title="Na šta utiče radni profil" testID="worker-profile-info" info={workerProfileInfoLines(false)} /> : undefined}
+    right={visible ? <HeaderInfo title="Na šta utiče radni profil" testID="worker-profile-info" info={workerProfileInfoLines()} /> : undefined}
     footer={visible && showFooter ? <WorkerProfileFooter message={message ?? (status === 'SUSPENDED' && localDirty ? 'Nesačuvani unos je zadržan. Izmene nisu dostupne dok traje suspenzija.' : null)} error={validation ?? editor.error}
     held={!!pending && !transportBusy}>
     {pending && (editor.uncertain || editor.error || status === 'SUSPENDED') ? <V2Action label="Pogledajte sačuvani profil" disabled={transportBusy} onPress={refresh} style={brandAction} />
@@ -303,7 +300,7 @@ function OwnedWorkerProfile({ accountId, accountRevision }: { accountId?: string
       : <View testID="worker-profile-reading" onLayout={resumeReading}><WorkerProfileForm draft={reading ? workerDraft(profile) : draft!.value} change={change} disabled={!enabled || !!pending} status={status} navigate={navigate} focusRequest={focusRequest}
         checks={{ basics: basicsReady, area: locationReady }} readyToActivate={primaryActivates && !pending}
         openConversation={openConversation} showConversationAction={!(reading && status === 'DRAFT')} profileExists={profile !== null} introOnly={introOnly}
-        reading={reading} aiOnly onEditPart={editPart} face={face} rating={accountId ? <RatingLine accountId={accountId} /> : undefined}
+        reading={reading} aiOnly face={face} rating={accountId ? <RatingLine accountId={accountId} /> : undefined}
         executionModes={executionModes.view} refreshModes={executionModes.refresh} confirmMap={() => openConversation('area')}
         accountName={accountName} onUseAccountName={() => openConversation('identity')} nameWorking={nameWorking} /></View>}
     {leave.sheet}

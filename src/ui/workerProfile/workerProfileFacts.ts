@@ -9,16 +9,6 @@ import type { WorkerAiProfile } from '../../data/workerAiClientService';
  */
 
 /**
- * Owner 2026-10-07: tools and vehicles are information, never a condition (PUT_RADNIKA_NACRT_20261007, point 5).
- *
- * ON since MATCH-V1 is applied to canonical DEV (ledger 231, 2026-10-07): `private.match_detail_without_calendar` no longer
- * treats a missing required tool or vehicle as a hard blocker, so such a task is offered and `rpc_submit_response` accepts the
- * application. Before that (final check 2026-10-07, finding G1) the switch was off, because the words would have promised what
- * the server did not do. A server without MATCH-V1 (a future production project) needs this off again.
- */
-export const TOOLS_AND_VEHICLES_ARE_INFORMATION_ONLY = true;
-
-/**
  * The "Za mene" switch on the map and the list (owner 2026-10-07; final check finding G4). ON since DISCOVERY-ZAMENE is applied
  * to canonical DEV (ledger 232, 2026-10-07): the server reads the optional filter key `forMe` (`DiscoveryChipRow` draws its
  * switch from it, and the Zadaci request carries the key only while it is on). A server without the package refuses the key
@@ -26,8 +16,6 @@ export const TOOLS_AND_VEHICLES_ARE_INFORMATION_ONLY = true;
  * must not promise a list that does not exist.
  */
 export const FOR_ME_SWITCH_EXISTS = true;
-
-/** Legacy time keys remain wire-compatible; no weekly availability is shown or required. */
 
 /** How many kinds of work the card others see names before it says how many more. */
 export const SKILLS_IN_CARD = 3;
@@ -46,15 +34,15 @@ export function skillsLine(skills: readonly string[]): string {
 }
 
 /** The parts of the profile a person can correct in one step. */
-export type WorkerAiPart = 'identity' | 'skills' | 'area' | 'time' | 'tools';
+export type WorkerAiPart = 'identity' | 'skills' | 'area';
 
 /** The group titles of the review, and of the editors they open. */
 export const WORKER_PART_TITLE: Readonly<Record<WorkerAiPart, string>> = {
-  identity: 'O meni', skills: 'Usluge koje nudite', area: 'Područje', time: 'Kada imate vremena', tools: 'Alat i vozilo',
+  identity: 'O meni', skills: 'Usluge koje nudite', area: 'Područje',
 };
 
 /** What the conversation has captured so far, from the draft itself (never from how many questions were asked). */
-export type CapturedPart = { key: 'skills' | 'area' | 'time'; label: string; done: boolean };
+export type CapturedPart = { key: 'skills' | 'area'; label: string; done: boolean };
 export function capturedParts(profile: WorkerAiProfile): CapturedPart[] {
   const place = profile.location;
   return [
@@ -75,18 +63,12 @@ export function capturedSpeech(parts: readonly CapturedPart[]): string {
     missing.length ? `Još nema: ${said(missing)}.` : null].filter(Boolean).join(' ');
 }
 
-/** The sentence under "Alat i vozilo": what the two lists really do. */
-export function toolsAndVehiclesNote(informationOnly: boolean = TOOLS_AND_VEHICLES_ARE_INFORMATION_ONLY): string {
-  return informationOnly
-    ? 'Samo informacija: ne utiču na pretragu ni na obaveštenja.'
-    : 'Ako zadatak traži alat ili vozilo koje nemate na spisku, taj zadatak Vam se ne nudi i ne možete da se prijavite na njega.';
-}
 /** One row of "Na šta utiče" in the saved profile. `opens` names the screen a row leads to; no row is a dead control. */
 export type ProfileEffect = { key: 'notifications' | 'public' | 'forMe'; title: string; detail: string;
   art: 'bell' | 'eye' | 'tasks'; opens?: 'notifications' };
 /**
  * Only effects that exist today:
- * - the notifications about tasks that match the skills, the area and the time (new tasks are queued when they are
+ * - notifications about tasks relevant to confirmed services (new tasks are queued when they are
  *   published or changed; saving the profile queues the open ones again);
  * - the public profile, which shows the name, "O meni" and the city of the work profile to whoever opens it.
  * "Zadaci · Za mene" joins when the switch exists.
@@ -100,18 +82,12 @@ export function profileEffects(forMeSwitchExists: boolean = FOR_ME_SWITCH_EXISTS
   return rows;
 }
 
-/** The sentence about a team of more than one person, which is said in the offer and nowhere in the profile. */
-export const PEOPLE_COUNT_NOTE = 'Pri prijavi na zadatak navodite koliko ljudi obezbeđujete, uključujući sebe ako učestvujete.';
-
 /**
  * What stands behind the "ⓘ" in the bar of the work profile (owner's phone, 8 Oct 2026: too much explaining text on the screen; analysis rule J5).
  * "Na šta utiče" used to be a group of rows of its own; it is now these sentences, each of which stands on its own ("Obaveštenja: novi i već otvoreni
- * zadaci koji ti odgovaraju."). While the profile is changed by hand (`equipment`) the lists of tools and vehicles have no "Oprema ⓘ" beside them, so
- * what they do and the people count are said here too. Only what is true today: the effects are `profileEffects`, the note is `toolsAndVehiclesNote`.
+ * zadaci koji ti odgovaraju."). The effects describe the active product only.
  */
-export function workerProfileInfoLines(equipment: boolean = false, forMeSwitchExists: boolean = FOR_ME_SWITCH_EXISTS,
-  informationOnly: boolean = TOOLS_AND_VEHICLES_ARE_INFORMATION_ONLY): string[] {
+export function workerProfileInfoLines(forMeSwitchExists: boolean = FOR_ME_SWITCH_EXISTS): string[] {
   const lines = profileEffects(forMeSwitchExists).map(effect => `${effect.title}: ${effect.detail.charAt(0).toLocaleLowerCase('sr-Latn-RS')}${effect.detail.slice(1)}.`);
-  if (equipment) lines.push(toolsAndVehiclesNote(informationOnly), PEOPLE_COUNT_NOTE);
   return lines;
 }
