@@ -462,7 +462,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           const providerOutput = JSON.parse(raw);
           outputStage='INTENT';
           intentDecision=takeConversationIntent(providerOutput,input.text);
-          const guarded=guardInterviewIntentOutput(intentDecision.output,intentDecision,'WORKER',input.text);
+          const guarded=guardInterviewIntentOutput(intentDecision.output,intentDecision,'WORKER');
           const extracted = needsWorkerTree ? takeSinglePassTaxonomy(guarded) : {output:guarded,decisions:[]};
           taxonomyDecisions = extracted.decisions;
           const {availabilityChange: _retiredAvailabilityChange,serviceChanges,providerCapacityChangesJson:capacityRaw,...parsed} = extracted.output;
@@ -480,7 +480,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           }
           outputStage='OUTPUT';
           output=parseWorkerOutput(classified);
-          intentAllowsChanges=intentAllowsDomain(intentDecision,'WORKER',input.text) && ['ALLOW','CLARIFY'].includes(output.safety);
+          intentAllowsChanges=intentAllowsDomain(intentDecision,'WORKER') && ['ALLOW','CLARIFY'].includes(output.safety);
           finishRequested = intentAllowsChanges && (intentDecision.intent.kind === 'WORKER_FINISH'
             || (!semanticFinishSupported && finishOnly(input.text)));
           if (finishRequested) {

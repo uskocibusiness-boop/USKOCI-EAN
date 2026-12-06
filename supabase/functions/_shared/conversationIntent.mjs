@@ -98,7 +98,7 @@ export function intentAllowsDomain(decision, domain) {
 }
 
 /** Remove proposed writes before the ordinary strict field parsers/writers. */
-export function guardInterviewIntentOutput(value, decision, domain, currentText) {
+export function guardInterviewIntentOutput(value, decision, domain) {
   if (!record(value) || !['ALLOW', 'CLARIFY', 'REVIEW', 'BLOCK'].includes(value.safety)) return value;
   const safetyHold = ['REVIEW', 'BLOCK'].includes(value.safety);
   if (!safetyHold && intentAllowsDomain(decision, domain)) {
