@@ -44,3 +44,27 @@ test('F-265: a history card shows the word, an active card does not', async () =
   assert.match(await shown(group('COMPLETED', 'CANCELLED')), /"testID":"agreement-outcome"[^]*Završen · 1 otkazan/);
   assert.doesNotMatch(await shown(group('CONFIRMED', 'CANCELLED')), /agreement-outcome/);
 });
+
+// F-264 / F-266: the newest row of a task may be a cancelled Dogovor while the worker was chosen again (an allowed reselection).
+const reselected = () => {
+  const cancelled = { ...item('old', 'CANCELLED'), cena: { prikaz: '9.000 RSD' }, vremeTekst: 'Juče 10:00',
+    ucesnici: [party(true, 'uskocer', 'Ja'), party(false, 'narucilac', 'Stari')] };
+  const live = { ...item('new', 'CONFIRMED'), cena: { prikaz: '5.000 RSD' }, vremeTekst: 'Sutra 14:00',
+    ucesnici: [party(true, 'uskocer', 'Ja'), party(false, 'narucilac', 'Ana')] };
+  return { key: 'n1', items: [cancelled, live] };
+};
+
+test('F-266: the task owner a worker sees is bound to the live Dogovor, not the newest cancelled one', () => {
+  const { model } = load();
+  const summary = model.agreementTaskSummary(reselected());
+  assert.equal(summary.owner.agreementId ?? summary.owner.agreement.id, 'new');
+  assert.equal(summary.whenText, 'Sutra 14:00');
+});
+
+test('F-264: the drawn price is the price of the same live Dogovor the spoken line names', async () => {
+  const { Card } = load();
+  const r = await mount(Card, { group: reselected(), index: 0, animate: false, onOpen() {} });
+  const text = JSON.stringify(r.toJSON()); await unmount(r);
+  assert.match(text, /5\.000 RSD/);
+  assert.doesNotMatch(text, /9\.000 RSD/);
+});
