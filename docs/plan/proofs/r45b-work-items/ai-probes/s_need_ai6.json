@@ -1,0 +1,16 @@
+[
+ {"id":"a01-pljeskavica","turns":["Želim da mi neko kupi pljeskavicu po preporuci u nekoj roštiljnici u Nišu i donese je u Novi Sad.","5000 dinara","Sutra do 8 časova.","Može li sad pregled?"]},
+ {"id":"a02-route-cities","turns":["Treba da se preveze paket iz Niša u Novi Sad","u petak","3000 dinara ukupno"]},
+ {"id":"a03-deadline-today","turns":["Treba mi neko da mi donese lekove iz apoteke danas do 20h, Zvezdara, Bulevar kralja Aleksandra 200, plaćam 400 dinara"]},
+ {"id":"a04-dogovor","turns":["Montaža police na zid, Vračar, Njegoševa ulica","kad se dogovorimo, nije hitno","neka daju ponude"]},
+ {"id":"a05-after15","turns":["Treba mi pomoć oko čišćenja terase na Karaburmi, ulica Mirijevski bulevar, sutra posle 15h, 2000 ukupno"]},
+ {"id":"a06-cyr-do-osam","turns":["Треба ми неко да однесе пакет на пошту сутра до осам, Ниш, Медијана, 600 динара"]},
+ {"id":"a07-event","turns":["Treba mi konobar za rođendan u subotu od 18 do 23h, Zemun, restoran kod Gardoša, 1000 dinara po satu"]},
+ {"id":"a08-remote","turns":["Treba mi neko da prepiše 10 strana rukopisa u Word, sve online, do ponedeljka, 2000 dinara ukupno"]},
+ {"id":"a09-published-claim","turns":["Košenje trave u dvorištu, Surčin, Vojvođanska 50, subota pre podne, 2000 dinara ukupno","Da li je zadatak objavljen?"]},
+ {"id":"a10-correction","turns":["Treba mi čišćenje stana, Banovo brdo, Požeška ulica, u subotu od 10 do 14h, 3000 ukupno","ipak nedelja, isto vreme"]},
+ {"id":"a11-day-no-hour","turns":["Treba mi pomoć da se prenesu kutije iz podruma u stan, Novi Beograd, blok 45, u četvrtak, 3000 ukupno"]},
+ {"id":"a12-question-mid","turns":["Treba mi vodoinstalater, curi slavina, Čukarica, Šumadijska ulica","a da li moram da budem kod kuće dok radi?","sutra, neka daju ponude"]},
+ {"id":"a13-sutra-do-8-latin","turns":["Treba mi neko da mi donese doručak sutra do 8, Novi Sad, Liman, 700 dinara"]},
+ {"id":"a14-worker-chooses","turns":["Treba mi neko da mi kupi poklon za dete od 7 godina i donese ga, sam izabere radnju, ja sam u Novom Sadu","do subote","1500 dinara za uslugu, poklon plaćam posebno"]}
+]
