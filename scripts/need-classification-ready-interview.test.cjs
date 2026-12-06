@@ -131,7 +131,7 @@ test('DEV 9204e07e-: a ready interview with known service and no decision gives 
   assert.equal(result.writes.length, 1);
   const message = result.writes[0].args.p_assistant_message;
   assert.doesNotMatch(message, DEAD_END);
-  assert.equal(message, 'Povezivanje usluge zahteva dodatnu proveru. Ne morate ponavljati opis posla.');
+  assert.equal(message, 'Hvala. Vrstu posla još proveravamo; ne morate ništa da ponavljate.');
   assert.equal(result.provider.length, 1);
 });
 
@@ -179,7 +179,7 @@ test('ambiguous exact aliases never silently choose the first catalog leaf', asy
     const result = await needHarness(text, provider(text), { activeFacts: herbarium, catalog: entries }).run();
     assert.equal(result.writes.length, 1, JSON.stringify(result.logs));
     assert.equal(result.writes[0].name, 'rpc_ai_complete_need_turn_v2_service');
-    assert.equal(result.writes[0].args.p_assistant_message, 'Povezivanje usluge zahteva dodatnu proveru. Ne morate ponavljati opis posla.');
+    assert.equal(result.writes[0].args.p_assistant_message, 'Hvala. Vrstu posla još proveravamo; ne morate ništa da ponavljate.');
     assert.equal(result.provider.length, 1);
   }
 });
@@ -191,7 +191,7 @@ test('a rejected model decision for known work produces a technical notice, not 
   const result = await needHarness(text, output, { activeFacts: herbarium }).run();
   assert.equal(result.writes.length, 1, JSON.stringify(result.logs));
   assert.equal(result.writes[0].name, 'rpc_ai_complete_need_turn_v2_service');
-  assert.equal(result.writes[0].args.p_assistant_message, 'Povezivanje usluge zahteva dodatnu proveru. Ne morate ponavljati opis posla.');
+  assert.equal(result.writes[0].args.p_assistant_message, 'Hvala. Vrstu posla još proveravamo; ne morate ništa da ponavljate.');
   assert.equal(result.provider.length, 1);
 });
 

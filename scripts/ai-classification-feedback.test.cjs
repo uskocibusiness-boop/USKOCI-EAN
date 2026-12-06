@@ -51,6 +51,20 @@ test('unconfirmed taxonomy never announces review or a successful category write
     assert.equal(result.safety,'ALLOW');
     assert.equal(Object.hasOwn(result,'dialogue'),false);
   });
+  await t.test('an old unconfirmed service never takes over the model\'s own question about a new one (WI-30 probe 06.12)',()=>{
+    const patch={skills:['Električarski radovi','Prevođenje']};
+    const own='Prevođenje radite onlajn. Koje jezike prevodite?';
+    const built={unresolvedServices:['Električarski radovi'],unconfirmedModeServices:['Električarski radovi']};
+    const kept=guard({assistantMessage:own,safety:'ALLOW',patch},built,null);
+    assert.equal(kept.assistantMessage,own);
+    assert.equal(kept.patch,patch);
+    // Once the model has nothing to ask, the mode question comes, exactly once per turn.
+    const asked=guard({assistantMessage:'Zabeležio sam.',safety:'ALLOW',patch},built,null);
+    assert.equal(asked.assistantMessage,'Da li uslugu „Električarski radovi“ pružate na lokaciji, onlajn ili na oba načina?');
+    // A readiness claim with a question mark is still not the model's own real question.
+    const claim=guard({assistantMessage:'Sve je spremno za pregled. Želite li da objavite?',safety:'ALLOW',patch},built,null);
+    assert.match(claim.assistantMessage,/Električarski radovi/);
+  });
   await t.test('known modes with a technical failure never become a repeated modes question',()=>{
     const source={assistantMessage:'Sve je spremno.',safety:'ALLOW',patch:{}};
     for(const code of ['WORKER_MODE_REQUEST_INVALID','PROVIDER_INVALID_DECISION','WORKER_SERVICE_MODE_SET_INCOMPLETE']){

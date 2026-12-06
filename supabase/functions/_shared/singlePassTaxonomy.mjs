@@ -180,8 +180,13 @@ export function withUnresolvedSinglePassReply(turn, built, plan, serviceHint, te
   // technical ID); Worker passes nothing and keeps its own fallback.
   const knownService = humanServiceLabel(serviceHint);
   const serviceQuestion = typeof serviceHint === 'string' && !knownService ? serviceConfirmationQuestion(serviceHint) : null;
+  // WI-30 (DEV probe 06.12.2026): an unconfirmed mode of an EARLIER service must not take every turn. When the model already asks
+  // its own real question (about what the person just said), that question stays; the mode is asked once the model has nothing
+  // left to ask, so the person is never looped on one old service while talking about another.
+  const ownQuestion = turn.dialogue?.next !== 'REVIEW' && typeof turn.assistantMessage === 'string'
+    && turn.assistantMessage.includes('?') && !PREMATURE_READINESS_OR_SAVE_RE.test(turn.assistantMessage.trim());
   const question = built?.clarifications?.[0]?.ambiguityPrompt
-    || (unconfirmedService ? `Da li uslugu „${unconfirmedService}“ pružate na lokaciji, onlajn ili na oba načina?` : null);
+    || (unconfirmedService && !ownQuestion ? `Da li uslugu „${unconfirmedService}“ pružate na lokaciji, onlajn ili na oba načina?` : null);
   // An ordinary question can still collect a missing business fact. An internal
   // REVIEW invitation, however natural the prose, cannot certify an absent plan.
   // A validated work distinction takes precedence over a generic invitation.
@@ -205,7 +210,7 @@ export function withUnresolvedSinglePassReply(turn, built, plan, serviceHint, te
   // An absent or failed plan does not prove that a human fact is missing.
   // Preserve the known description and the signed review gate.
   const knownServiceFailure = knownService
-    ? 'Povezivanje usluge zahteva dodatnu proveru. Ne morate ponavljati opis posla.' : '';
+    ? 'Hvala. Vrstu posla još proveravamo; ne morate ništa da ponavljate.' : '';
   if (!question && !pendingSemanticOnly && (technicalMessage || knownServiceFailure)) {
     return { ...turn, assistantMessage: technicalMessage || knownServiceFailure,
       ...(turn.dialogue ? { dialogue: { ...turn.dialogue, next: 'ACK', questionKey: 'NONE' } } : {}) };

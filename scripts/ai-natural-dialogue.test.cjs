@@ -56,8 +56,11 @@ test('WI-30: a rejected place keeps Gemini’s safe question without claiming it
   assert.equal(clear.assistantMessage, 'Koju ulicu ili orijentir da potražimo?');
   assert.equal(clear.questionKey, 'need.task_geography');
   const unsafe = scope.reply({ assistantMessage: 'Mesto je potvrđeno, možete objaviti zadatak.', dialogue });
-  assert.match(unsafe.assistantMessage, /Lokaciju još nisam mogao/);
-  assert.equal(unsafe.next, 'ACK');
+  // The unsafe claim is dropped and the place is asked as one real question (WI-30 probe 06.12).
+  assert.equal(unsafe.assistantMessage, 'U kom gradu i delu grada je to? Na primer: „Vračar, Beograd“.');
+  assert.doesNotMatch(unsafe.assistantMessage, /potvrđen|sačuvan|objav/);
+  assert.equal(unsafe.next, 'ASK');
+  assert.equal(unsafe.questionKey, 'need.task_geography');
 });
 
 test('task intake prompt rewrites the whole task only for an explicit scope replacement', async () => {

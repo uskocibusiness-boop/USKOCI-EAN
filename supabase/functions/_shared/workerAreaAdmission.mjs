@@ -103,7 +103,9 @@ export function workerAreaFailureReply(message, code) {
     const question = clarificationQuestion(message);
     if (question && /\b(?:gde|grad\w*|mest\w*|područ\w*|okolin\w*|udaljen\w*|radijus|kilomet\w*|km)\b/iu.test(question))
       return question;
-    return 'Područje rada nije jednoznačno određeno. Navedite tačan grad u Srbiji ili „cela Srbija“. Prethodno područje i opis ostaju u nacrtu, uz ostale jasne izmene.';
+    // WI-30 (DEV probe 06.12.2026): "Vračar i Stari grad" or "Surčin i Zemun" got a technical paragraph. Work areas are kept
+    // per city today, so ask that, once, in plain words; nothing already in the draft is lost.
+    return 'Područje rada za sada beležimo po gradu. U kom gradu radite? Na primer: „Beograd“ ili „cela Srbija“.';
   }
   return 'Provera područja rada trenutno nije dostupna. Vaša poruka ostaje u razgovoru; prethodno područje i opis ostaju u nacrtu, uz ostale jasne izmene.';
 }
