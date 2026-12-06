@@ -41,7 +41,7 @@ const sandbox = {
   cleanGeography: v => v,
   exact: (v, keys) => !!v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === keys.length && keys.every(k => Object.hasOwn(v, k)),
 };
-vm.runInNewContext(js + '\nthis.run = guardConversationTurn; this.time = serverTimeContext; this.month = nextMonthDateEvidence; this.normalizeGeo = normalizeAiGeographyProposal; this.state = needProcessState; this.claimPlace = claimPlaceState; this.settle = settleSchedule; this.persist = needTurnPersistenceProposals;', sandbox);
+vm.runInNewContext(js + '\nthis.run = guardConversationTurn; this.time = serverTimeContext; this.month = nextMonthDateEvidence; this.normalizeGeo = normalizeAiGeographyProposal; this.state = needProcessState; this.claimPlace = claimPlaceState; this.settle = (turn, facts, now, ps, stated = turn.proposals) => settleSchedule(turn, stated, facts, now, ps); this.persist = needTurnPersistenceProposals;', sandbox);
 const time = sandbox.time(new Date('2026-11-09T11:00:00Z'));
 const fact = (key, value, evidence = '') => ({ key, value, evidence, confidence: 1, displayValue: String(value) });
 const active = entries => entries.map(([key, value]) => ({fact_key: key, fact_value: value, status: 'CONFIRMED'}));
@@ -972,6 +972,49 @@ test('AI-7: "sutra" keeps the meant day; a schedule changed to flexible or "po d
   assert.equal(movedToday.scheduleBoundsCleared, true, 'the old 8:00 start would otherwise stay');
 });
 
+test('AI-7 (owner review 208e478d): a withdrawn limit is cleared even when the kind stays FLEXIBLE; an omitted one is kept', () => {
+  const plain = v => JSON.parse(JSON.stringify(v));
+  const now = sandbox.time(new Date('2026-12-06T10:00:00Z'));
+  const ps = { confirmedSlots: [], reviewPrepared: false };
+  const keys = r => plain(sandbox.persist(r)).map(p => p.action ?? `${p.key}=${p.value}`);
+  const withLimits = (proposals, scheduleLimits) => ({ ...turn('U redu.', proposals), dialogue: { ...turn('').dialogue, scheduleLimits } });
+  const start = '2026-12-08T00:00:00+01:00', end = '2026-12-11T00:00:00+01:00';
+  const deadline = active([['need.schedule_kind', 'FLEXIBLE'], ['need.ends_at', end]]);
+  // "Rok mi više nije bitan, dogovoriću se sa izvršiocem": the kind stays FLEXIBLE, so the guards dropped the equal kind
+  // proposal; the model's own reading (REPLACE) restores it for the clear and removes the old deadline.
+  const said = [fact('need.schedule_kind', 'FLEXIBLE', 'dogovoriću se sa izvršiocem')];
+  const withdrawn = sandbox.settle(withLimits([], 'REPLACE'), deadline, now, ps, said);
+  assert.equal(withdrawn.scheduleBoundsCleared, true);
+  assert.deepEqual(keys(withdrawn), ['CLEAR_SCHEDULE_BOUNDS', 'need.schedule_kind=FLEXIBLE']);
+  // The same message read as KEEP, or a message about something else, never touches the deadline.
+  assert.equal(sandbox.settle(withLimits([], 'KEEP'), deadline, now, ps, said).scheduleBoundsCleared, undefined);
+  assert.deepEqual(keys(sandbox.settle(withLimits([fact('need.price_rsd', 3000, '3000')], 'KEEP'), deadline, now, ps)), ['need.price_rsd=3000']);
+  // An earlier prepared output without the field means KEEP.
+  assert.equal(sandbox.settle(turn('U redu.', []), deadline, now, ps, said).scheduleBoundsCleared, undefined);
+  // REPLACE without the kind stated by the model: nothing to clear with (the server requires the kind in the same turn).
+  assert.equal(sandbox.settle(withLimits([], 'REPLACE'), deadline, now, ps, []).scheduleBoundsCleared, undefined);
+  // Two bounds -> no bound ("ipak kad se dogovorimo").
+  const range = active([['need.schedule_kind', 'FLEXIBLE'], ['need.starts_at', start], ['need.ends_at', end]]);
+  assert.deepEqual(keys(sandbox.settle(withLimits([], 'REPLACE'), range, now, ps, said)), ['CLEAR_SCHEDULE_BOUNDS', 'need.schedule_kind=FLEXIBLE']);
+  // Two bounds -> only the start ("bitno je samo da ne počne pre utorka"): the model restates the start (dropped by the guards as
+  // equal); it is sent again so the clear removes only the deadline.
+  const onlyStart = sandbox.settle(withLimits([], 'REPLACE'), range, now, ps, [...said, fact('need.starts_at', start, 'ne pre utorka')]);
+  assert.deepEqual(keys(onlyStart), ['CLEAR_SCHEDULE_BOUNDS', 'need.schedule_kind=FLEXIBLE', `need.starts_at=${start}`]);
+  // Two bounds -> a new deadline only.
+  const newEnd = '2026-12-12T00:00:00+01:00';
+  assert.deepEqual(keys(sandbox.settle(withLimits([fact('need.ends_at', newEnd, 'do petka')], 'REPLACE'), range, now, ps,
+    [...said, fact('need.ends_at', newEnd, 'do petka')])), ['CLEAR_SCHEDULE_BOUNDS', `need.ends_at=${newEnd}`, 'need.schedule_kind=FLEXIBLE']);
+  // A new deadline read as KEEP (an ordinary update): the known start stays.
+  assert.equal(sandbox.settle(withLimits([fact('need.ends_at', newEnd, 'do petka')], 'KEEP'), range, now, ps).scheduleBoundsCleared, undefined);
+  // A kind change restating an unchanged bound keeps that bound (it was dropped by the guards as equal to the active fact).
+  const fixed = active([['need.schedule_kind', 'FIXED_WINDOW'], ['need.starts_at', start], ['need.ends_at', end]]);
+  const toDeadline = sandbox.settle(withLimits([fact('need.schedule_kind', 'FLEXIBLE', 'do roka')], 'KEEP'), fixed, now, ps,
+    [fact('need.schedule_kind', 'FLEXIBLE', 'do roka'), fact('need.ends_at', end, 'do četvrtka')]);
+  assert.deepEqual(keys(toDeadline), ['CLEAR_SCHEDULE_BOUNDS', 'need.schedule_kind=FLEXIBLE', `need.ends_at=${end}`]);
+  // Without the AI-7 server state nothing is cleared.
+  assert.equal(sandbox.settle(withLimits([], 'REPLACE'), deadline, now, null, said).scheduleBoundsCleared, undefined);
+});
+
 test('AI-7: the server state of the map and the review reaches the model and decides the next step', () => {
   const input = 'Treba mi pomoć da se prenesu kutije iz podruma u stan, Novi Beograd, blok 45, u četvrtak, 3000 ukupno';
   const geo = {mode:'STATIONARY',start:{city:'Beograd',area:'Blok 45',label:'Blok 45, Novi Beograd'}};
@@ -993,7 +1036,8 @@ test('AI-7: the server state of the map and the review reaches the model and dec
   // What the model is told, in words, without coordinates.
   assert.match(sandbox.state(known, time, {confirmedSlots: [], reviewPrepared: false}), /Na mapi još nije potvrđena nijedna tačka\. Pregled zadatka još nije pripremljen\./);
   assert.match(sandbox.state(known, time, {confirmedSlots: ['start'], reviewPrepared: true}), /Sve tačke na mapi korisnik je potvrdio\. Pregled zadatka je pripremljen u aplikaciji/);
-  assert.match(sandbox.state(known, time, {confirmedSlots: ['start'], reviewPrepared: false}), /Pregled zadatka aplikacija upravo priprema sama/);
+  assert.match(sandbox.state(known, time, {confirmedSlots: ['start'], reviewPrepared: false}), /Pregled zadatka još nije pripremljen; uslovi za njega su ispunjeni/);
+  assert.doesNotMatch(sandbox.state(known, time, {confirmedSlots: ['start'], reviewPrepared: false}), /aplikacija upravo priprema|Pregled zadatka je pripremljen/);
   const route = active([...proposals.filter(p => p.key !== 'need.task_geography').map(p => [p.key, p.value]),
     ['need.task_geography', {mode:'POINT_TO_POINT',start:{city:'Niš',area:'',label:'Niš'},end:{city:'Novi Sad',area:'',label:'Novi Sad'}}]]);
   assert.match(sandbox.state(route, time, {confirmedSlots: ['start'], reviewPrepared: false}), /Na mapi je potvrđeno: polazište; još nije: odredište\./);

@@ -8060,4 +8060,9 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
   - tsc i `deno check` PASS;
   - `ai7-turn-state` 5/5 (PGlite, byte-exact DEV tela).
 - **DEV preflight:** sva tri md5 se poklapaju. Migracija NIJE primenjena: prvo vlasnik ili Codex prenosi oba Edge-a, pa zatim SQL. Posle toga dolaze stvarne Gemini probe (O-32).
+- **Dopuna posle pregleda 208e478d:**
+  - povučen rok uz istu vrstu termina se briše po semantičkoj oceni modela (`dialogue.scheduleLimits` REPLACE/KEEP, bez regex-a);
+  - granica ponovljena sa istom vrednošću se ne briše;
+  - model ne tvrdi da se pregled „upravo priprema“.
+  - Pun `npm test` 2438/2438; SQL paket nepromenjen.
 

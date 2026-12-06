@@ -42,6 +42,21 @@ Odluke vlasnika 06.12.2026, tačke 1–6. Ovo je IZVOR i lokalni dokaz; DEV pren
   - ponovo pitati jednom, za sve usluge bez izjave, kada korisnik želi da završi, kada ništa drugo ne nedostaje ili kada nova usluga to traži, a od dodavanja još nije pitano.
 - Izjava ostaje obavezna pre čuvanja profila, a serverska provera je nepromenjena.
 
+## Dopuna posle pregleda vlasnika (commit 208e478d)
+- **Nalaz:** brisanje je zavisilo samo od promene vrste termina.
+  - „Rok mi više nije bitan, dogovoriću se sa izvršiocem“ (FLEXIBLE → FLEXIBLE) zadržavalo je stari rok.
+  - Pri promeni vrste, granica koju je model ponovio sa istom vrednošću bila je izbačena kao već poznata. `CLEAR_SCHEDULE_BOUNDS` bi je zato obrisao, iako i dalje važi.
+- **Popravka, bez regex-a i fiksnih pitanja:** model u istom pozivu daje `dialogue.scheduleLimits`.
+  - `REPLACE` znači da korisnik u ovoj poruci namerno povlači ili menja vremensko ograničenje. Model navodi vrstu i granice koje i dalje važe.
+  - `KEEP` važi za sve ostalo, uključujući poruku koja samo ne ponavlja poznatu granicu.
+  - Starija pripremljena izlazna poruka bez tog polja važi kao `KEEP`.
+  - Server briše granice pri promeni vrste ili pri `REPLACE`. Vrstu i granice koje je model ponovio sa istom vrednošću ponovo šalje, pa brisanje uklanja samo povučeno.
+- **Pregled:** kada su uslovi za pregled ispunjeni, a pregled nije pripremljen, model više ne dobija „aplikacija upravo priprema“. Dobija: „još nije pripremljen; uslovi su ispunjeni i sledeći korak je pregled u aplikaciji. Ne tvrdite da je spreman niti da se upravo priprema.“
+- **Regresioni testovi:**
+  - `ai-natural-dialogue` 79/79. Pokriveno: povučen rok uz istu vrstu; KEEP ne briše; stari izlaz bez polja; dve granice → nijedna, samo početak, samo novi rok; promena vrste sa ponovljenom granicom; bez AI-7 stanja nema brisanja.
+  - `ai7-turn-state` 5/5. Isti slučajevi rade i nad SQL piscem.
+- SQL paket se ne menja ovom dopunom (isti md5 posle primene: 6bea67df…).
+
 ## Testovi (lokalno)
 - `ai7-turn-state` 5/5: PGlite nad byte-exact DEV telima iz rollback fajla (md5 provera sva tri), paket, rollback.
 - `ai-natural-dialogue` 78/78.

@@ -165,6 +165,13 @@ test('a fixed term changed to flexible or "po dogovoru" keeps no stale bound; th
  await apply([{action:'CLEAR_SCHEDULE_BOUNDS'},p('need.schedule_kind','FLEXIBLE')]);
  now=await active();
  assert.equal(now['need.starts_at'],undefined); assert.equal(now['need.ends_at'],undefined); assert.equal(now['need.price_rsd'],3000);
+ // The kind stays FLEXIBLE and the deadline is withdrawn ("rok mi više nije bitan"); a restated start is kept.
+ await apply([{action:'CLEAR_SCHEDULE_BOUNDS'},p('need.schedule_kind','FLEXIBLE'),p('need.starts_at','2026-12-08T00:00:00+01:00'),p('need.ends_at','2026-12-11T00:00:00+01:00')]);
+ await apply([{action:'CLEAR_SCHEDULE_BOUNDS'},p('need.schedule_kind','FLEXIBLE'),p('need.starts_at','2026-12-08T00:00:00+01:00')]);
+ now=await active();
+ assert.equal(now['need.schedule_kind'],'FLEXIBLE'); assert.equal(now['need.starts_at'],'2026-12-08T00:00:00+01:00'); assert.equal(now['need.ends_at'],undefined);
+ await apply([{action:'CLEAR_SCHEDULE_BOUNDS'},p('need.schedule_kind','FLEXIBLE')]);
+ assert.equal((await active())['need.starts_at'],undefined);
  // Another conversation is never touched.
  const o=randomUUID(); await q(`insert into public.ai_structured_facts(account_id,conversation_id,fact_key,fact_value) values($1,$2,'need.starts_at','"x"')`,[A,o]);
  await apply([{action:'CLEAR_SCHEDULE_BOUNDS'},p('need.schedule_kind','TOMORROW_FLEXIBLE')]);

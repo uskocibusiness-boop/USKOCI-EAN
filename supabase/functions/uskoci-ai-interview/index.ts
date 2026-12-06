@@ -105,7 +105,7 @@ type ParsedTurn = {
   locationAction?: LocationAction;
   // A rejected provider topology is never a new fact or permission to bind the old mode.
   geographyRejected?: boolean;
-  dialogue?: { next: string; questionKey: string; taskRelation: string; priceUnit: string; schedulePattern: string };
+  dialogue?: { next: string; questionKey: string; taskRelation: string; priceUnit: string; schedulePattern: string; scheduleLimits?: string };
   // Validated current-turn provider proposal. Never part of a fact/SQL receipt.
   intentDecision?: ReturnType<typeof takeConversationIntent>;
   intentAllowsChanges?: boolean;
@@ -123,6 +123,9 @@ const DIALOGUE_VALUES = {
   priceUnit: ['WHOLE_JOB', 'PER_DAY', 'PER_HOUR', 'PER_TEAM_HOUR', 'UNSPECIFIED'],
   schedulePattern: ['SINGLE', 'FLEXIBLE_RANGE', 'REPEATED', 'UNSPECIFIED'],
 };
+// AI-7 (owner, 06.12.2026): the model's reading of whether THIS message intentionally withdraws known time limits. A separate
+// field (not in DIALOGUE_VALUES) so an output from an earlier prepared request without it stays valid and means KEEP.
+const SCHEDULE_LIMITS = ['KEEP', 'REPLACE'];
 
 type ServerTimeContext = {
   nowUtc: string;
@@ -490,8 +493,8 @@ function v2ProviderSchema(maxProposals = 12, mixedExecution = false) {
         // Gemini rejects an empty string enum member. Keep the internal no-question
         // marker at the decoder boundary; only the nonempty sentinel travels on wire.
         properties: Object.fromEntries(Object.entries(DIALOGUE_VALUES).map(([key, values]) =>
-          [key, { type: 'STRING', enum: values.map(value => value === '' ? 'NONE' : value) }])),
-        required: Object.keys(DIALOGUE_VALUES) },
+          [key, { type: 'STRING', enum: values.map(value => value === '' ? 'NONE' : value) }]).concat([['scheduleLimits', { type: 'STRING', enum: SCHEDULE_LIMITS }]])),
+        required: [...Object.keys(DIALOGUE_VALUES), 'scheduleLimits'] },
       facts: {
         type: 'ARRAY',
         maxItems: maxProposals,
@@ -623,7 +626,10 @@ function needStepState(place: { geography: any }, placeState: NeedPlaceState | n
       : `Na mapi je potvrđeno: ${done.map(slot => slotName(slot, place.geography)).join(', ')}; još nije: ${slots.filter(slot => !done.includes(slot)).map(slot => slotName(slot, place.geography)).join(', ')}.`;
   const review = placeState.reviewPrepared
     ? 'Pregled zadatka je pripremljen u aplikaciji za ove podatke; ako ova poruka nešto promeni, aplikacija ga priprema ponovo.'
-    : complete && (remote || done.length === slots.length) ? 'Pregled zadatka aplikacija upravo priprema sama.' : 'Pregled zadatka još nije pripremljen.';
+    // Conditions met is not a prepared review: the app prepares it on its own and that can still fail or wait (e.g. photos).
+    : complete && (remote || done.length === slots.length)
+      ? 'Pregled zadatka još nije pripremljen; uslovi za njega su ispunjeni i sledeći korak je pregled u aplikaciji. Ne tvrdite da je spreman niti da se upravo priprema.'
+      : 'Pregled zadatka još nije pripremljen.';
   return [map, review].filter(Boolean);
 }
 
@@ -673,6 +679,7 @@ function v2Instruction(activeFacts: any[], timeContext: ServerTimeContext, finis
     'Price: MY_PRICE needs a positive integer amount in need.price_rsd; OFFERS requests offers. If user specifies EUR/evri/€ (e.g. 50 evra or 50€), NEVER put its numeral in need.price_rsd: only whole RSD is supported. Do not convert it or claim EUR was saved. Ask for a user-confirmed amount in RSD while preserving independent scope/place/time/people details (you can politely mention the approximate RSD equivalent e.g. 50€ ≈ 6.000 RSD and ask for their confirmation in dinars or if they prefer offers). If user says dinari, RSD, or enters a bare positive integer without currency (e.g. 3000), default to RSD. need.price_basis (MY_PRICE): TOTAL=whole job, PER_PERSON=each person, HOURLY=each person/hour. Store the unit amount, not people×hours. Honor explicit units; clarify ambiguous multi-person/team-hour amounts, never divide them. Day rates unsupported. TOTAL partial-team price=round(total × offered people / requested people), explain only on request.',
     'dialogue.priceUnit reports stated unit: WHOLE_JOB / PER_HOUR / PER_TEAM_HOUR / PER_DAY, otherwise UNSPECIFIED; do not substitute a calculated total. An amount-only correction ("Promeni na 1.500", "Промени на 1.500") keeps the known currency, price basis, people and times. Propose only the new amount; if the current question makes its target unclear, ask one short clarification.',
     'need.schedule_kind: FIXED_WINDOW=known start date/time, ends_at only if stated and later; TODAY_FLEXIBLE/TOMORROW_FLEXIBLE=no fixed hour; WEEK_FLEXIBLE=this calendar week; REMOTE_ANYTIME=truly unrestricted remote time (samo kada korisnik izričito naglasi da nema nikakvog termina ili roka); FLEXIBLE=flexible choice with zero, one or two bounds, including timing to be agreed later. Korisnikovo vremensko određenje tumačite prirodno i semantički: kada navede krajnji rok uz želju da se počne odmah ili što pre, termin je FLEXIBLE sa početkom od danas (starts_at) do navedenog roka (ends_at), bez postavljanja suvišnih pitanja. REMOTE je isključivo način rada na daljinu u geografiji (need.task_geography mode=REMOTE), a termin za rad na daljinu se procenjuje nezavisno: online sastanak ili čas u zakazano vreme je FIXED_WINDOW, remote posao sa rokom je FLEXIBLE, a ne automatski bezvremenski. Store starts_at/ends_at; whole dates use first local midnight to exclusive midnight after last date, with each bound’s DST offset. Next week uses server nextCalendarWeek. Preserve explicitly open or unspecified bounds; ask for a missing boundary only when the person actually requires a bounded interval. Never invent a start from a deadline or an end from an earliest start. MEANING, not wording: a scheduled event or a required working interval ("čas sutra u 18h", "radite od 8 do 12h") is FIXED_WINDOW; a delivery or result time ("torta sutra u 18h") and a deadline alone ("sutra do 20h", "do petka") are FLEXIBLE with ends_at only, never asking when it starts; a choice within hours ("može između 8 i 12h") is FLEXIBLE with both bounds; an earliest start ("posle 15h") is FLEXIBLE with starts_at only; "kad se dogovorimo" is FLEXIBLE without bounds, a valid answer and not a missing fact; a day without an hour is that day, not a question about the hour; a duration ("dva sata") belongs in need.description, not in the bounds. Ask about an hour only when the context leaves it really open (e.g. "do 8" for something that could be morning or evening); 08:00, 20h or the nature of the task settle it.',
+    'dialogue.scheduleLimits: REPLACE samo kada korisnik u OVOJ poruci namerno menja vremensko ograničenje tako da neka već poznata granica više ne važi (rok mu više nije bitan, dogovoriće se sa izvršiocem, ostaje samo početak ili samo rok, drugi period). Tada u facts navedite need.schedule_kind i svaku granicu koja i dalje važi; poznata granica koju ne navedete se uklanja. KEEP u svim ostalim slučajevima, i kada poruka ne govori o vremenu ili samo ne ponavlja poznatu granicu: tada poznate granice ostaju.',
     'dialogue.schedulePattern: FLEXIBLE_RANGE=only a genuinely bounded choice, even while clarifying; SINGLE=one continuous time or today/tomorrow/this week; REPEATED=separate days/shifts; UNSPECIFIED=open-ended or entirely flexible timing, or no scheduling intent. Do not claim unsupported repeated schedules saved.',
     'need.task_geography: only mode/start/end/waypoints/serviceArea' + (mixedExecution ? '/acceptsRemote' : '') + '; points only label/city/area. Modes STATIONARY, POINT_TO_POINT, MULTI_STOP, AREA_BASED (needs start/serviceArea), REMOTE (no work points). Each physical point needs city + street/neighborhood/landmark, not a house number. A well-known neighborhood or municipality of one city carries that city even when the person names only the neighborhood ("Dorćol", "Banovo brdo" → city Beograd; "Liman" → Novi Sad); ask for the city only when the name is genuinely ambiguous. CRITICAL GEOCODING RULE: write city/area/label in NOMINATIVE Serbian, not conversational cases. "na Limanu kod pošte" → {"city":"Novi Sad","area":"Liman","label":"Pošta, Liman"}. LANDMARK & POI RETENTION: never drop a named facility, institution, landmark, POI or street; preserve it in label and propose need.exact_address with landmark/city for stationary lookup ("Glavna pošta, Takovska, Beograd"). City-only label is allowed only when no more specific place is given. TRANSPORT / MOVING / DRIVING with A->B: mode="POINT_TO_POINT"; capture BOTH start and end, each with correct city and area/label ("sa Dorćola na Zvezdaru" → both Beograd, distinct areas). Moving help only at one worksite is STATIONARY, not invented transport. need.task_country_code="RS" for Serbian tasks. Complete job/route/time/budget in one message → dialogue.next=REVIEW. CITYWIDE TASKS: city-only, whole-city or center means city name or "Centar"; do not repeat street questions.',
     ...(mixedExecution ? ['For explicitly interchangeable online or on-site execution of one task, use physical STATIONARY or AREA_BASED plus acceptsRemote=true. Keep that choice in unrelated location corrections; use explicit false when user removes remote. A job requiring a physical step is not a mixed alternative.'] : []),
@@ -938,12 +945,13 @@ function parseV2Output(parsed: any, maxProposals = 12, mixedExecution = false): 
       'factCount', Array.isArray(parsed.facts) ? parsed.facts.length : -1);
     throw new Error('AI_V2_OUTPUT_INVALID');
   }
-  if (!exact(parsed.dialogue, Object.keys(DIALOGUE_VALUES))) {
+  if (!exact(parsed.dialogue, Object.keys(DIALOGUE_VALUES)) && !exact(parsed.dialogue, [...Object.keys(DIALOGUE_VALUES), 'scheduleLimits'])) {
     console.info('NEED_AI_OUTPUT_GATE', 'DIALOGUE_SHAPE');
     throw new Error('AI_V2_OUTPUT_INVALID');
   }
   const dialogue = { ...parsed.dialogue, questionKey: parsed.dialogue.questionKey === 'NONE' ? '' : parsed.dialogue.questionKey };
-  if (Object.entries(DIALOGUE_VALUES).some(([key, values]) => !values.includes(dialogue[key]))) {
+  if (Object.entries(DIALOGUE_VALUES).some(([key, values]) => !values.includes(dialogue[key]))
+    || (Object.hasOwn(dialogue, 'scheduleLimits') && !SCHEDULE_LIMITS.includes(dialogue.scheduleLimits))) {
     console.info('NEED_AI_OUTPUT_GATE', 'DIALOGUE_ENUM');
     throw new Error('AI_V2_OUTPUT_INVALID');
   }
@@ -1097,7 +1105,7 @@ async function callGemini(
         dialogue: guarded.dialogue ? { ...guarded.dialogue, next: locationReply.next,
           questionKey: locationReply.questionKey } : undefined };
     }
-    guarded = settleSchedule(guarded, activeFacts, timeContext, placeState);
+    guarded = settleSchedule(guarded, parsedTurn.proposals, activeFacts, timeContext, placeState);
     guarded = scrubPublicTaskProposals(guarded).turn;
     // R45b: a corrected public place must not leave the private lookup text naming the rejected place.
     if (!guarded.geographyRejected && ['ALLOW','CLARIFY'].includes(guarded.safety) && guarded.proposals.length < maxProposals) {
@@ -1295,15 +1303,22 @@ const dayAfter = (localDate: string, days: number) => new Date(Date.parse(localD
 // Owner, 06.12.2026: "sutra" means the day the person meant, not the day after a later publish, and a schedule changed to flexible
 // or "po dogovoru" keeps no stale bound. Runs after every time guard has accepted the turn. A relative kind (today / tomorrow /
 // this week) is stored as FLEXIBLE with the actual calendar bounds of that day or week; a bound the model set inside that window is
-// kept. When the schedule kind changes, bounds this turn does not set again are cleared (server action, only with a new kind).
-// The clear needs the AI-7 writer, which comes with the AI-7 context: without placeState nothing is cleared (old behaviour).
-function settleSchedule(turn: ParsedTurn, activeFacts: any[], time: ServerTimeContext, placeState: NeedPlaceState | null): ParsedTurn {
+// kept. Known bounds this turn does not set again are cleared (server action) when the schedule kind changes, or when the model
+// reads the message as an intentional withdrawal of a time limit (dialogue.scheduleLimits REPLACE: "rok mi više nije bitan",
+// "dogovorićemo se") even if the kind stays FLEXIBLE. A message that merely does not repeat a known bound (KEEP) clears nothing.
+// `stated` is the model's own output before the guards dropped proposals equal to active facts: a bound restated with the same value
+// is sent again, so the clear never removes a bound the person kept. The clear needs the AI-7 writer, which comes with the AI-7
+// context: without placeState nothing is cleared (old behaviour).
+function settleSchedule(turn: ParsedTurn, stated: Array<Record<string, unknown>>, activeFacts: any[], time: ServerTimeContext, placeState: NeedPlaceState | null): ParsedTurn {
   if (!['ALLOW', 'CLARIFY'].includes(turn.safety)) return turn;
-  const kindAt = turn.proposals.findIndex(p => p.key === 'need.schedule_kind');
-  if (kindAt < 0) return turn;
   const active = (key: string) => activeFacts.find(f => f.fact_key === key && f.status !== 'UNKNOWN')?.fact_value;
-  const kind = String(turn.proposals[kindAt].value);
-  let proposals = turn.proposals;
+  const restated = (key: string) => stated.find(p => p.key === key && active(key) !== undefined && sameFactValue(p.value, active(key)));
+  const replace = turn.dialogue?.scheduleLimits === 'REPLACE';
+  const restatedKind = replace && !turn.proposals.some(p => p.key === 'need.schedule_kind') ? restated('need.schedule_kind') : undefined;
+  let proposals = restatedKind ? [...turn.proposals, restatedKind] : turn.proposals;
+  const kindAt = proposals.findIndex(p => p.key === 'need.schedule_kind');
+  if (kindAt < 0) return turn;
+  const kind = String(proposals[kindAt].value);
   let pinned = false;
   if (RELATIVE_KINDS.has(kind)) {
     const today = time.localDate;
@@ -1313,15 +1328,15 @@ function settleSchedule(turn: ParsedTurn, activeFacts: any[], time: ServerTimeCo
     if (window.end) {
       const lo = window.start ? Date.parse(window.start) : Date.parse(time.nowUtc) - 86400000, hi = Date.parse(window.end);
       const inside = (key: string) => {
-        const value = turn.proposals.find(p => p.key === key)?.value;
+        const value = proposals.find(p => p.key === key)?.value;
         const at = typeof value === 'string' ? Date.parse(value) : NaN;
         return Number.isFinite(at) && at >= lo && at <= hi ? value as string : null;
       };
       const start = inside('need.starts_at') ?? window.start, end = inside('need.ends_at') ?? window.end;
-      const evidence = String(turn.proposals[kindAt].evidence ?? '');
+      const evidence = String(proposals[kindAt].evidence ?? '');
       const bound = (key: string, value: string, display: string) => ({ key, value, displayValue: display, evidence, confidence: 0.9 });
       const localOf = (value: string) => serbiaTimeParts(new Date(value));
-      proposals = turn.proposals.filter(p => !['need.starts_at', 'need.ends_at'].includes(String(p.key)))
+      proposals = proposals.filter(p => !['need.starts_at', 'need.ends_at'].includes(String(p.key)))
         .map(p => p.key === 'need.schedule_kind' ? { ...p, value: 'FLEXIBLE', displayValue: window.label } : p);
       if (start) {
         const s = localOf(start);
@@ -1334,9 +1349,14 @@ function settleSchedule(turn: ParsedTurn, activeFacts: any[], time: ServerTimeCo
     }
   }
   const newKind = String(proposals.find(p => p.key === 'need.schedule_kind')?.value);
-  const staleBound = ['need.starts_at', 'need.ends_at'].some(key => active(key) !== undefined && !proposals.some(p => p.key === key));
-  const changed = pinned || active('need.schedule_kind') !== newKind;
-  return { ...turn, proposals, ...(placeState && changed && staleBound ? { scheduleBoundsCleared: true } : {}) };
+  const changed = pinned || replace || active('need.schedule_kind') !== newKind;
+  // A bound the model restated unchanged still applies: send it again so the clear keeps it.
+  const kept = ['need.starts_at', 'need.ends_at'].flatMap(key => proposals.some(p => p.key === key) ? [] : [restated(key)].filter(Boolean)) as Array<Record<string, unknown>>;
+  const withKept = [...proposals, ...kept];
+  const staleBound = ['need.starts_at', 'need.ends_at'].some(key => active(key) !== undefined && !withKept.some(p => p.key === key));
+  if (placeState && changed && staleBound) return { ...turn, proposals: withKept, scheduleBoundsCleared: true };
+  // Without a clear, a kind only restated for it is not sent again.
+  return restatedKind ? turn : { ...turn, proposals };
 }
 
 function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], activeFacts: any[], time: ServerTimeContext, contextualLocation?: LocationContext, pendingDeadlineQuestion = false, placeState: NeedPlaceState | null = null): ParsedTurn {
