@@ -366,28 +366,45 @@ const flexibleTurn = (proposals=[]) => {
   return value;
 };
 
-test('phone regression: a valid latest boundary survives while only the earliest date is requested',()=>{
+test('owner 06.12 (AI-7 DEV probe): a deadline alone under a range label is a complete flexible schedule, no start question',()=>{
+  // Earlier this phone regression asked "Od kog datuma…" for a deadline; the owner decided a deadline alone is FLEXIBLE "do roka".
   const input='Treba mi prevod teksta od 1000 reci sa srpskog na engleski, sve onlajn. Rok je do desetog sledeceg meseca. Nudim ukupno 3000 dinara za jednu osobu.';
   const end=fact('need.ends_at','2026-12-11T00:00:00+01:00','do desetog sledeceg meseca');
   const out=run(flexibleTurn([end,fact('need.schedule_kind','FLEXIBLE','do desetog sledeceg meseca'),
     fact('need.price_mode','MY_PRICE','Nudim ukupno 3000 dinara'),fact('need.price_rsd',3000,'3000 dinara'),
     fact('need.price_basis','TOTAL','ukupno'),fact('need.people_needed',1,'jednu osobu')]),input);
-  assert.equal(out.safety,'CLARIFY');
+  assert.equal(out.safety,'ALLOW');
   assert.equal(out.proposals.find(p=>p.key==='need.ends_at')?.value,end.value);
-  assert.equal(out.proposals.some(p=>['need.starts_at','need.schedule_kind'].includes(p.key)),false);
+  assert.equal(out.proposals.find(p=>p.key==='need.schedule_kind')?.value,'FLEXIBLE');
+  assert.equal(out.proposals.some(p=>p.key==='need.starts_at'),false,'no start is invented');
   assert.equal(out.proposals.find(p=>p.key==='need.price_rsd')?.value,3000);
-  assert.match(out.assistantMessage,/Od kog datuma/);
-  assert.doesNotMatch(out.assistantMessage,/do kog datuma|Od kog do kog|danas/i);
-  assert.equal(out.dialogue.next,'ASK'); assert.equal(out.dialogue.questionKey,'need.starts_at');
+  assert.doesNotMatch(out.assistantMessage,/Od kog datuma|Do kada Vam je ovo potrebno/);
+  // The same deadline without a kind in the reply ("do petka" in the probe) is recorded as FLEXIBLE "Do roka", not asked.
+  const bare=run(flexibleTurn([end]),'Do desetog sledeceg meseca.');
+  assert.equal(bare.safety,'ALLOW');
+  assert.equal(JSON.stringify(bare.proposals.map(p=>[p.key,p.value])),JSON.stringify([['need.ends_at',end.value],['need.schedule_kind','FLEXIBLE']]));
+  assert.equal(bare.proposals[1].displayValue,'Do roka');
 });
 
-test('an earliest boundary survives while only the missing latest date is requested',()=>{
+test('an earliest boundary alone is a complete flexible schedule (no end question)',()=>{
   const start=fact('need.starts_at','2026-12-01T00:00:00+01:00','od prvog decembra');
   const out=run(flexibleTurn([start,fact('need.schedule_kind','FLEXIBLE','od prvog decembra')]),'Može od prvog decembra.');
   assert.equal(out.proposals.find(p=>p.key==='need.starts_at')?.value,start.value);
-  assert.equal(out.proposals.some(p=>['need.ends_at','need.schedule_kind'].includes(p.key)),false);
-  assert.match(out.assistantMessage,/Do kog datuma/); assert.doesNotMatch(out.assistantMessage,/Od kog/i);
-  assert.equal(out.dialogue.questionKey,'need.ends_at');
+  assert.equal(out.proposals.find(p=>p.key==='need.schedule_kind')?.value,'FLEXIBLE');
+  assert.doesNotMatch(out.assistantMessage,/Do kog datuma|Od kog/i);
+});
+
+test('owner 06.12 (AI-7 DEV probe): a fixed window with a valid start and end is complete whatever the range label',()=>{
+  const out=run(flexibleTurn([fact('need.schedule_kind','FIXED_WINDOW','u subotu od 10 do 14h'),
+    fact('need.starts_at','2026-11-14T10:00:00+01:00','od 10'),fact('need.ends_at','2026-11-14T14:00:00+01:00','do 14h')]),'u subotu od 10 do 14h');
+  assert.equal(out.safety,'ALLOW');
+  assert.deepEqual(out.proposals.map(p=>p.key).sort(),['need.ends_at','need.schedule_kind','need.starts_at']);
+  assert.doesNotMatch(out.assistantMessage,/Do kada Vam je ovo potrebno/);
+  // Reversed bounds are still asked and never written.
+  const reversed=run(flexibleTurn([fact('need.schedule_kind','FLEXIBLE','period'),
+    fact('need.starts_at','2026-11-14T14:00:00+01:00','od 14'),fact('need.ends_at','2026-11-14T10:00:00+01:00','do 10')]),'od 14 do 10');
+  assert.equal(reversed.safety,'CLARIFY');
+  assert.equal(reversed.proposals.some(p=>['need.starts_at','need.ends_at'].includes(p.key)),false);
 });
 
 test('an explicitly open flexible schedule accepts only the bound the person stated, or neither',()=>{
@@ -435,9 +452,10 @@ test('a saved latest boundary is preserved and not requested again during anothe
   const out=run(flexibleTurn([fact('need.people_needed',2,'dve osobe')]),'Trebaju mi dve osobe.',facts);
   assert.equal(JSON.stringify(facts),before);
   assert.equal(out.proposals.find(p=>p.key==='need.people_needed')?.value,2);
-  assert.equal(out.proposals.some(p=>p.key==='need.ends_at'),false);
-  assert.equal(out.dialogue.questionKey,'need.starts_at');
-  assert.doesNotMatch(out.assistantMessage,/do kog datuma|Od kog do kog/i);
+  assert.equal(out.proposals.some(p=>['need.ends_at','need.schedule_kind'].includes(p.key)),false,'nothing is written from another answer');
+  // Owner 06.12: the saved deadline alone is a complete schedule, so no start is asked.
+  assert.notEqual(out.dialogue.questionKey,'need.starts_at');
+  assert.doesNotMatch(out.assistantMessage,/do kog datuma|Od kog do kog|Od kog datuma/i);
 });
 
 test('a new earliest boundary completes the range with the already saved latest boundary',()=>{
@@ -1047,4 +1065,25 @@ test('AI-7: the server state of the map and the review reaches the model and dec
   assert.deepEqual(JSON.parse(JSON.stringify(sandbox.claimPlace({confirmedSlots: ['start', 'waypoints/2'], reviewPrepared: false}))), {confirmedSlots: ['start', 'waypoints/2'], reviewPrepared: false});
   for (const bad of [null, {confirmedSlots: ['start']}, {confirmedSlots: 'start', reviewPrepared: true}, {confirmedSlots: ['lat'], reviewPrepared: true},
     {confirmedSlots: [], reviewPrepared: 'yes'}, {confirmedSlots: [], reviewPrepared: true, extra: 1}]) assert.equal(sandbox.claimPlace(bad), null, JSON.stringify(bad));
+});
+
+test('AI-7 DEV probe: "Može li sad pregled?" is answered honestly; a checked reply is not replaced by "still checking the work"', () => {
+  const input = 'Treba mi pomoć da se prenesu kutije iz podruma u stan, Novi Beograd, blok 45, u četvrtak, 3000 ukupno';
+  const geo = {mode:'STATIONARY',start:{city:'Beograd',area:'Blok 45',label:'Blok 45, Novi Beograd'}};
+  const known = active([['need.title','Prenos kutija'],['need.category','Nošenje'],['need.description','Prenos kutija iz podruma'],
+    ['need.people_needed',1],['need.price_mode','MY_PRICE'],['need.price_rsd',3000],['need.schedule_kind','FLEXIBLE'],
+    ['need.task_country_code','RS'],['need.task_geography',geo]]);
+  const ps = {confirmedSlots: [], reviewPrepared: false};
+  const asked = run(turn('Sve smo zabeležili, možete pogledati pregled zadatka.', [], '', 'REVIEW'), 'Može li sad pregled?', known, [], time, false, ps);
+  assert.match(asked.assistantMessage, /^Još ne: prvo označite i potvrdite mesto na mapi/);
+  assert.equal(asked.stepChecked, true);
+  // An answer to another question stays the model's.
+  const bulbs = 'Preporučljivo je da nabavite sijalice unapred. Možete nastaviti ka pregledu zadatka.';
+  assert.equal(run(turn(bulbs, [], '', 'ANSWER'), 'Da li treba da kupim sijalice?', known, [], time, false, ps).assistantMessage, bulbs);
+  // Without the server state, or with something still missing, nothing is marked as checked.
+  assert.equal(run(turn('U redu.', [], '', 'ACK'), 'Hvala', known).stepChecked, undefined);
+  assert.equal(run(turn('U redu.', [], '', 'ACK'), 'Hvala', known.filter(f => f.fact_key !== 'need.price_rsd'), [], time, false, ps).stepChecked, undefined);
+  // The call site keeps the checked reply when the work did not change (the earlier turn already classified it).
+  assert.ok(source.includes("const checkedUnchangedWork = unchangedClassificationInput && !pendingClarificationHint && !taxonomyPlan && !builtTaxonomy\n        && aiTurn.stepChecked === true;"));
+  assert.ok(source.includes('if (categoryPresent && !locationContext && !plainAcknowledgement && !checkedUnchangedWork)'));
 });

@@ -111,6 +111,9 @@ type ParsedTurn = {
   intentAllowsChanges?: boolean;
   // Set only by settleSchedule (server): this turn decides a new schedule, so bounds it does not set again are superseded.
   scheduleBoundsCleared?: boolean;
+  // Set only by guardConversationTurn: nothing required is missing and the server state of the map/review (AI-7) was known, so
+  // the reply's claims about the next step were already checked against it.
+  stepChecked?: boolean;
 };
 
 const DIALOGUE_VALUES = {
@@ -1710,8 +1713,24 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
     for (const proposal of turn.proposals) effective.set(proposal.key, proposal.value);
     const start = calendarInstant(effective.get('need.starts_at')), end = calendarInstant(effective.get('need.ends_at'));
     // "Od danas do nedelje" is this week (WEEK_FLEXIBLE): a bounded range just like FLEXIBLE.
-    if (!['FLEXIBLE', 'WEEK_FLEXIBLE', 'TODAY_FLEXIBLE', 'TOMORROW_FLEXIBLE'].includes(String(effective.get('need.schedule_kind')))
-      || start === null || end === null || end <= start) {
+    // Owner, 06.12.2026 (AI-7 DEV probe): a deadline alone ("do petka") or an earliest start alone is a complete flexible schedule,
+    // never a reason to ask for the other end; a fixed window with a valid start and end ("u subotu od 10 do 14h") is complete
+    // whatever the label. Asked only: reversed bounds, or a range label with no usable schedule at all.
+    const effectiveKind = String(effective.get('need.schedule_kind'));
+    const kindKnown = effective.has('need.schedule_kind');
+    const flexibleKind = ['FLEXIBLE', 'WEEK_FLEXIBLE', 'TODAY_FLEXIBLE', 'TOMORROW_FLEXIBLE'].includes(effectiveKind);
+    const singleBound = (start !== null) !== (end !== null);
+    const complete = start !== null && end !== null ? end > start && (flexibleKind || !kindKnown)
+      : (flexibleKind || !kindKnown) && singleBound;
+    const fixedComplete = effectiveKind === 'FIXED_WINDOW' && start !== null && (end === null || end > start);
+    const bound = turn.proposals.find(p => p.key === (end !== null ? 'need.ends_at' : 'need.starts_at'));
+    if ((complete || fixedComplete) && !kindKnown && bound) {
+      // Bounds said in THIS message without a kind: a deadline or a range of days is a flexible schedule (the same reading as above).
+      turn = { ...turn, proposals: [...turn.proposals, { key: 'need.schedule_kind', value: 'FLEXIBLE',
+        displayValue: singleBound ? (end !== null ? 'Do roka' : 'Od navedenog dana') : 'U navedenom periodu',
+        evidence: String(bound?.evidence ?? input).slice(0, 500), confidence: 0.9 }] };
+    }
+    if (!complete && !fixedComplete) {
       // Preserve a partial boundary only after every existing time guard has
       // accepted it. A deadline error may return before checking task bounds;
       // retain the clarification but withhold all unconfirmed schedule proposals.
@@ -1822,15 +1841,17 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
   } else if (dialogue?.next === 'REVIEW' && missing.length && !turn.assistantMessage.includes('?')) {
     // "Ready" while something required is missing is not said: the missing piece is asked.
     assistantMessage = stillNeeded();
-  } else if (!missing.length && mapPending === true && !personAsks
+  } else if (!missing.length && mapPending === true && (!personAsks || dialogue?.next === 'REVIEW')
     && /nacrt|pregled|нацрт|преглед/iu.test(turn.assistantMessage) && !/map|мап/iu.test(turn.assistantMessage)) {
     // AI-7: the server KNOWS a point of the current place still waits on the map, so "the draft is ready" is not said; the real
-    // next step is. Without that knowledge (no placeState) the model's reply stays.
-    assistantMessage = needNextStepMessage(place, true);
+    // next step is. Without that knowledge (no placeState) the model's reply stays. "Može li sad pregled?" answered with a review
+    // invitation gets the honest answer; an answer to another question stays the model's.
+    assistantMessage = personAsks ? 'Još ne: prvo označite i potvrdite mesto na mapi, a pregled zadatka se zatim pojavljuje sam.'
+      : needNextStepMessage(place, true);
   }
   // ACK is not permission to replace the answer with another robotic template.
   // The validated assistantMessage is already bounded and is not publication authority.
-  return { ...turn, proposals, assistantMessage, dialogue };
+  return { ...turn, proposals, assistantMessage, dialogue, ...(placeState && !missing.length ? { stepChecked: true } : {}) };
 }
 
 Deno.serve(async (req: Request) => {
@@ -2240,7 +2261,12 @@ Deno.serve(async (req: Request) => {
         && !taxonomyPlan && !builtTaxonomy
         && aiTurn.dialogue?.next === 'ACK'
         && !/\?|sprem|pregled|objav|sačuv|sacuv|upis|potvrd|kategor|poveza|vezan|aktiv/iu.test(aiTurn.assistantMessage);
-      if (categoryPresent && !locationContext && !plainAcknowledgement)
+      // AI-7 DEV probe 06.12: the work was already classified on an earlier turn (nothing about it changed now, no pending
+      // question) and this reply's next-step claims were checked against the server map/review state. A missing repeated decision
+      // is not "still checking the work": the model's checked reply stays.
+      const checkedUnchangedWork = unchangedClassificationInput && !pendingClarificationHint && !taxonomyPlan && !builtTaxonomy
+        && aiTurn.stepChecked === true;
+      if (categoryPresent && !locationContext && !plainAcknowledgement && !checkedUnchangedWork)
         aiTurn = withUnresolvedSinglePassReply(aiTurn, builtTaxonomy, taxonomyPlan, classificationService ?? '', classificationTechnicalMessage);
       if (builtTaxonomy?.proposals?.length && !taxonomyPlan) console.info('NEED_TAXONOMY_HINT_CAPTURE', 'PAYLOAD_UNAVAILABLE');
       // Paired SQL/Edge promotion is required. Never fall back to a split write

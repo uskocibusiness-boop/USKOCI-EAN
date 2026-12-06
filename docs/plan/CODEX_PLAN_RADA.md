@@ -8065,4 +8065,11 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
   - granica ponovljena sa istom vrednošću se ne briše;
   - model ne tvrdi da se pregled „upravo priprema“.
   - Pun `npm test` 2438/2438; SQL paket nepromenjen.
+- **DEV 06.12 (Edge v245/v188):**
+  - migracija `ai7_turn_state_20261206` primenjena posle ponovljenog preflight-a; readback md5/ACL OK, `anon`/`authenticated` bez EXECUTE;
+  - 70/70 kontekst sa nazivima tačaka, bez koordinata;
+  - 25 Gemini poruka, ≈0,26 USD (O-32 ukupno ≈1,68 USD).
+  - Rade: „sutra“ kao datum, REPLACE/KEEP, nastavak posle BLOCK-a (oba toka), sat se ne izmišlja.
+  - Popravljeno u izvoru: šablon „Vrstu posla još proveravamo“ posle već razrešenog posla, odgovor na „Može li sad pregled?“, oznaka opsega koja je poništavala rok ili tačan termin, ponavljanje pitanja o svojstvu.
+  - Čeka prenos oba Edge-a, pa ponovnu probu (c02, c04, c05, a01, d02). Detalji u dokazu AI-7.
 

@@ -305,5 +305,6 @@ test('AI-7 (owner, 06.12.2026): the declaration stays required, but it is not ap
   assert.ok(instruction.includes('do not append the same question again'));
   assert.ok(instruction.includes('when they want to finish or review, when nothing else is missing'));
   assert.ok(instruction.includes('It stays required before the profile can be saved.'));
+  assert.ok(instruction.includes('only confirm that change in this reply, without the question'));
   assert.ok(instruction.includes('ask one useful question instead of claiming readiness'));
 });

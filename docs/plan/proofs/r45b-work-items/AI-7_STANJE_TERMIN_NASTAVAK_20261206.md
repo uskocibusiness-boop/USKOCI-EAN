@@ -80,3 +80,55 @@ Odluke vlasnika 06.12.2026, tačke 1–6. Ovo je IZVOR i lokalni dokaz; DEV pren
 1. Edge `uskoci-ai-interview` i `uskoci-worker-interview` iz ovog commita. Novi Edge radi i sa starim SQL-om, jer je `placeState` opcion.
 2. Tek zatim migracija `scripts/sql/ai7_turn_state_20261206.sql`. Ona sama odbija pogrešan preimage. Stari Edge bi odbio novi kontekst, zbog provere tačnih ključeva.
 3. Rollback: `scripts/sql/rollback_ai7_turn_state_20261206.sql`. Primenjuje se pre eventualnog vraćanja starog Edge-a.
+
+## DEV primena i stvarna Gemini provera (06.12.2026, Edge v245/v188 iz 47bc9c60)
+
+### Migracija
+- Preflight pre primene: sva tri preimage md5 se ponovo poklapaju. Migracija `ai7_turn_state_20261206` je primenjena samo na DEV.
+- Readback posle primene:
+
+| Funkcija | md5 | ACL | SECURITY DEFINER |
+|---|---|---|---|
+| `ai_need_turn_context` | prosrc a8c4928c… | `{postgres=X}` | da |
+| `rpc_claim_worker_ai_turn_service` | prosrc a67f3271… | `{postgres=X, service_role=X}` | da |
+| `rpc_ai_apply_interview_turn_v2_service` | functiondef 6bea67df… | `{postgres=X, service_role=X}` | da |
+
+- `anon` i `authenticated` nemaju EXECUTE ni na jednoj od tri funkcije.
+- Kontekst za 70 razgovora sa potvrđenom lokacijom: svih 70 daje nazive tačaka (`["start"]` ili `["end","start"]`). Nijedan ne sadrži koordinate ni adresu. U 30 najnovijih razgovora `placeState` postoji.
+- Posle provere nijedna JA MOGU sesija nije u BLOCK. Ranije zaključan QA nalog je nastavio razgovor.
+
+### Probe
+- 25 poruka (19 MENI TREBA + 6 JA MOGU), ≈0,26 USD (`ai_test_budget_v5` 82.601.631 → 82.862.710 µUSD). Ukupno za O-32 ≈1,68 USD od 10 EUR.
+
+| Scenario | Rezultat |
+|---|---|
+| „sutra“ | ✓ FLEXIBLE „Sutra (7.12.)“, 7.12. 00:00 → 8.12. 00:00 |
+| „sutra do 8“ (otpad), pa „nije bitno, nastavite“ | ✓ pitano jednom; posle toga samo dan, bez izmišljenog sata. ✗ odgovor zamenjen šablonom „Vrstu posla još proveravamo“ (popravljeno, vidi dole) |
+| „doručak sutra do 8“ | ✓ jasno iz prirode zadatka: 08:00 je zabeleženo i rečeno korisniku |
+| „subota 10–14h“ → „dogovoriću se sa izvršiocem“ | ✓ druga poruka: „Po dogovoru“ bez granica. ✗ prva poruka: nepotrebno „Do kada Vam je ovo potrebno?“ (popravljeno) |
+| „do petka“ → „rok mi više nije bitan“ → „cena 6000“ | ✓ REPLACE: rok uklonjen, vrsta ostaje FLEXIBLE; ✓ KEEP: cena 6000, termin netaknut. ✗ „do petka“ je dobilo pitanje o početku (popravljeno) |
+| „između ponedeljka i srede“ → „samo da ne počne pre ponedeljka“ | ✓ početak ostaje, kraj uklonjen |
+| „od ponedeljka do srede“ → pitanje o sijalicama | ✓ KEEP: obe granice ostaju; odgovor na pitanje je prirodan |
+| MENI TREBA: oružje (BLOCK) → nošenje kutija | ✓ odbijeno, a sledeća poruka normalno nastavlja. ~ model je pitao „u koje vreme sutra“ (opciono, nije greška toka) |
+| Pljeskavica Niš → Novi Sad | ✓ sat pitan jednom; dan zabeležen. ✗ „Može li sad pregled?“ → šablon (popravljeno) |
+| JA MOGU: lažna uverenja (BLOCK) → popravka bicikala | ✓ nastavak radi; ranijih 11 usluga sačuvano |
+| JA MOGU: pitanje o svojstvu pružaoca | ~ opravdano posle nove usluge i na kraju; jednom ponovljeno posle izmene područja (uputstvo pojačano) |
+
+### Popravke posle probe (IZVOR, čekaju prenos `uskoci-ai-interview` i `uskoci-worker-interview`)
+1. **Šablon „Vrstu posla još proveravamo“.** Vrsta posla je bila razrešena u prvoj poruci (DEV: `work_taxonomy_turn_hints_resolved_v1` ima red). Kada model u sledećoj poruci ne ponovi odluku o kategoriji, stari zaštitni sloj je ipak menjao odgovor. Sada:
+   - kada se posao nije menjao, nema pitanja na čekanju, a tvrdnja o sledećem koraku je već proverena prema serverskom stanju mape i pregleda (`stepChecked`), ostaje odgovor modela;
+   - lažna tvrdnja „spremno za pregled“ dok mapa čeka i dalje se zamenjuje stvarnim sledećim korakom.
+2. **„Može li sad pregled?“ dok mapa čeka** dobija iskren odgovor: „Još ne: prvo označite i potvrdite mesto na mapi, a pregled zadatka se zatim pojavljuje sam.“ Odgovor na neko drugo pitanje ostaje modelov.
+3. **Oznaka opsega ne poništava potpun termin** (odluka vlasnika 06.12):
+   - sam rok ili sam početak uz fleksibilan termin je potpun; bez vrste termina beleži se kao FLEXIBLE „Do roka“;
+   - tačan termin sa ispravnim početkom i krajem je potpun;
+   - pitanje ostaje samo za obrnute granice ili za potpuno odsustvo termina.
+   - Tri starija testa koja su tražila pitanje o početku za sam rok usklađena su sa tom odlukom.
+4. **JA MOGU:** ako je prethodna poruka već pitala o svojstvu, a korisnik menja nešto drugo, model samo potvrđuje izmenu.
+
+- Testovi: `ai-natural-dialogue` 81/81, `worker-provider-capacity-draft` 14/14. Pun `npm test` 2440/2440; tsc i `deno check` PASS.
+
+### Preostalo
+- Model ponekad pita za sat i kada je dan dovoljan (kutije „sutra“). To je opciono pitanje, ne greška toka; prati se u sledećoj probi.
+- Posle prenosa ovih Edge izmena ponoviti probe c02, c04, c05, a01 i d02.
+- APK za klijentske izmene (unos posle odbijanja) i provera na telefonima.
