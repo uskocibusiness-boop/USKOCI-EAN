@@ -78,6 +78,16 @@ export const permissionAsk = {
   current(host: object): PermissionAskOpen | null {
     return hosts[0] === host ? queue[0]?.open ?? null : null;
   },
+  /**
+   * FA-101: the flow that asked is gone (the account changed, or the app went to the background), so every question still waiting is
+   * answered "later". It is never drawn afterwards over another screen or another account, and no system window follows from it; the
+   * feature stays calm and the person asks again from the feature when they want it.
+   */
+  retireAll() {
+    if (!queue.length) return;
+    releaseAll();
+    notify();
+  },
   /** A host is mounted for as long as the returned function has not been called. When the last one goes, open questions are "later". */
   mountHost(host: object): () => void {
     hosts.push(host);

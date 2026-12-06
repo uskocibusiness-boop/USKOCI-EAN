@@ -7942,3 +7942,6 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 
 ### 2026-12-06 — WI-52 FA-106: „viđeno“ samo za usklađenu ponudu (IZVOR)
 - Ponuda pročitana za drugu reviziju zadatka se ne otvara i ne označava viđenom; cilj iz obaveštenja čeka usklađen snimak. Test `fa106-viewed-coherent` 2/2 (pada na starom kodu); npm test 2369/2369; tsc PASS. DEV nije menjan. Android: NIJE provereno.
+
+### 2026-12-06 — WI-52 FA-101: pitanje o dozvoli se povlači sa promenom naloga i odlaskom u pozadinu (IZVOR)
+- Test `fa101-permission-ask-retire` 2/2 (pada na starom kodu); npm test 2371/2371; tsc PASS. Android: NIJE provereno.
