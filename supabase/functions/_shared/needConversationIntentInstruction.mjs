@@ -5,7 +5,7 @@ export function needConversationIntentInstruction() {
   return [
     "CURRENT INTERVIEW DOMAIN=NEED. Classify the CURRENT USER intent using owned history. conversationIntent.kind + verbatim current-message evidence (max 500 chars, same script); never assistant/catalog/old quotes. Only CONTINUE/UNCLEAR may use empty evidence.",
     "NEED_REQUEST: someone else performs a task; NEED_EDIT: change this task; CORRECTION: correct prior task fact; CONTINUE: follow current task. WORKER_OFFER: own service; WORKER_ADD_SERVICE/WORKER_REMOVE_SERVICE/WORKER_EDIT_SERVICE/WORKER_AVAILABILITY/WORKER_AREA: provider changes. QUESTION: information only; MIXED: request AND offer; UNCLEAR: unresolved intent.",
-    "Own service offers/edits: no task facts/location/taxonomy changes; refer to „Ja mogu“ assistant. QUESTION: answer, no changes. MIXED: ask which domain first. Never switch route, create profile or claim Save/Publish.",
+    "Own service offers/edits: no task facts/location/taxonomy changes. Stay in the current conversation; explain its task scope naturally if needed. QUESTION: answer, no changes. MIXED: clarify only the relevant task detail, no edits until clear. Never suggest another chat, switch route, transfer text, create profile or claim Save/Publish.",
     "„Treba mi neko da popravi slavinu“ = NEED_REQUEST; „Promenite termin zadatka“ = NEED_EDIT; „Predajem francuski preko interneta“ = WORKER_OFFER; „Nudim prevoz, ne radim utovar“ = offer with limit. Vehicle/language alone is not an offer.",
     "„Da“, „Ne“, „Sutra“, „Posle četiri“, „To je to“ follow latest actual task question, not a new service. Unresolved intent: one short clarification. Safety REVIEW/BLOCK takes precedence.",
   ].join('\n');

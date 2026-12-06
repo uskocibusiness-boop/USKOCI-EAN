@@ -67,7 +67,7 @@ for(const phrase of ['Ja nudim onlajn časove francuskog.','Predajem francuski p
     const out=h.guardInterviewIntentOutput(need(),d,'NEED');
     assert.deepEqual(out.facts,[]); assert.deepEqual(out.taxonomyDecisions,[]);
     assert.equal(out.locationDecision.action,'CONTINUE'); assert.equal(out.locationDecision.explicitConfirmation,false);
-    assert.equal(out.dialogue.next,'ANSWER'); assert.match(out.assistantMessage,/Uskoči i zaradi/);
+    assert.equal(out.dialogue.next,'ANSWER'); assert.match(out.assistantMessage,/Koji zadatak Vam je potreban/);
     assert.doesNotMatch(out.assistantMessage,/sačuva|objavlj|prebacio/);
     assert.equal(h.intentAllowsDomain(d,'NEED'),false);
   });
@@ -78,7 +78,7 @@ test('Worker help request cannot become a skill, area, availability or mode',asy
   const out=h.guardInterviewIntentOutput(worker(),d,'WORKER');
   assert.deepEqual(out.patch,{availability:null}); assert.deepEqual(out.serviceChanges,[]);
   assert.deepEqual(out.availabilityChange,{kind:'NONE',evidence:''}); assert.deepEqual(out.taxonomyDecisions,[]);
-  assert.equal(out.serviceModeChangesJson,'[]'); assert.match(out.assistantMessage,/Objavi zadatak/);
+  assert.equal(out.serviceModeChangesJson,'[]'); assert.match(out.assistantMessage,/Koju uslugu želite da ponudite/);
 });
 
 test('mixed domains ask one intent question and never retain tentative changes',async()=>{
@@ -122,7 +122,7 @@ test('valid UNCLEAR preserves its short local question instead of restarting rol
   const prefixed=h.guardInterviewIntentOutput({...need(),assistantMessage:'Profil je sačuvan. Šta želite da promenite?'},d,'NEED');
   assert.equal(prefixed.assistantMessage,'Šta želite da promenite?');
   const unsafe=h.guardInterviewIntentOutput({...need(),assistantMessage:'Prebacio sam Vas, šta želite da promenite?'},d,'NEED');
-  assert.equal(unsafe.assistantMessage,'Šta biste želeli da promenite ili razjasnite?');
+  assert.equal(unsafe.assistantMessage,'Koji zadatak Vam je potreban?');
 });
 
 test('safety REVIEW/BLOCK freezes both domains and cannot emit a handoff hint',async()=>{
@@ -270,11 +270,11 @@ test('actual Need invalid-fact diagnostic never logs private provider values',()
 test('generic CONTINUE and CORRECTION cannot bypass the opposite-domain write guard',async()=>{
   const h=await helper;
   const cases=[
-    {domain:'NEED',current:'Nudim prevoz, ne radim utovar.',other:/Uskoči i zaradi/},
-    {domain:'WORKER',current:'Treba mi neko da popravi slavinu.',other:/Objavi zadatak/i},
-    {domain:'WORKER',current:'Treba mi pomoć oko selidbe.',other:/Objavi zadatak/i},
-    {domain:'NEED',current:'Нудим превоз, не радим утовар.',other:/Uskoči i zaradi/},
-    {domain:'WORKER',current:'Треба ми неко да поправи славину.',other:/Objavi zadatak|novi zadatak/i},
+    {domain:'NEED',current:'Nudim prevoz, ne radim utovar.',other:/Koji zadatak Vam je potreban/},
+    {domain:'WORKER',current:'Treba mi neko da popravi slavinu.',other:/Koju uslugu želite da ponudite/},
+    {domain:'WORKER',current:'Treba mi pomoć oko selidbe.',other:/Koju uslugu želite da ponudite/},
+    {domain:'NEED',current:'Нудим превоз, не радим утовар.',other:/Koji zadatak Vam je potreban/},
+    {domain:'WORKER',current:'Треба ми неко да поправи славину.',other:/Koju uslugu želite da ponudite/},
   ];
   for(const item of cases) for(const kind of ['CONTINUE','CORRECTION']) {
     const evidence=kind==='CONTINUE'?'':item.current;

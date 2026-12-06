@@ -34,10 +34,10 @@ test('Need and Worker use separate role instructions, not a mixed shared busines
   assert.match(worker, /nijedan primer.*ne postaje usluga/u);
   assert.match(worker, /ne pravite zadatak za korisnika/iu);
   assert.match(needIntent, /CURRENT INTERVIEW DOMAIN=NEED/u);
-  assert.match(needIntent, /„Ja mogu“ assistant/u);
+  assert.match(needIntent, /Stay in the current conversation/u);
   assert.doesNotMatch(needIntent, /CURRENT INTERVIEW DOMAIN=WORKER/u);
   assert.match(workerIntent, /CURRENT INTERVIEW DOMAIN=WORKER/u);
-  assert.match(workerIntent, /„Meni treba“ assistant/u);
+  assert.match(workerIntent, /Stay in the current conversation/u);
   assert.match(workerIntent, /If the current message asks for help with a task rather than offering the user’s own service/u);
   assert.doesNotMatch(workerIntent, /CURRENT INTERVIEW DOMAIN=NEED/u);
   assert.match(serviceChanges, /idempotent REUSE/u);

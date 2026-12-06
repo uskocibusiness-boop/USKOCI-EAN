@@ -137,21 +137,12 @@ export function guardInterviewIntentOutput(value, decision, domain, currentText)
   let assistantMessage = value.assistantMessage;
   const crossRoleSignal = roleSignal === 'MIXED' || roleSignal && roleSignal !== domain;
   if (!safetyHold && kind !== 'QUESTION') {
-    assistantMessage = decision.valid && kind === 'MIXED'
-      ? clarificationQuestion(value.assistantMessage) || 'Da li sada želite da objavite zadatak ili da uredite ponudu svojih usluga?'
-      : roleSignal === 'MIXED'
-      ? 'Da li sada želite da objavite zadatak ili da uredite ponudu svojih usluga?'
-      : roleSignal === 'WORKER' && domain === 'NEED'
-        ? 'Za ponudu svojih usluga otvorite „Uskoči i zaradi“. Otvoriće se nov, prazan razgovor; ova poruka se neće preneti niti poslati.'
-        : roleSignal === 'NEED' && domain === 'WORKER'
-          ? 'Za objavu zadatka otvorite „Objavi zadatak“. Otvoriće se nov, prazan razgovor; ova poruka se neće preneti niti poslati.'
-          : kind.startsWith('WORKER_') && domain === 'NEED'
-            ? 'Razumem. Želite da ponudite svoje usluge. Otvorite „Uskoči i zaradi“; ova poruka se neće preneti u novi razgovor.'
-            : kind.startsWith('NEED_') && domain === 'WORKER'
-              ? 'Razumem. Želite da pronađete nekoga za zadatak. Otvorite „Objavi zadatak“; ova poruka se neće preneti u novi razgovor.'
-              : kind === 'UNCLEAR' && decision.valid
-                ? clarificationQuestion(value.assistantMessage) || 'Šta biste želeli da promenite ili razjasnite?'
-                : 'Želite li sada da objavite zadatak ili da uredite ponudu svojih usluga?';
+    // A role mismatch freezes edits; it never recommends another chat.
+    // Keep the user in the selected domain. The fallback asks only about that domain.
+    const localQuestion = domain === 'NEED' ? 'Koji zadatak Vam je potreban?' : 'Koju uslugu želite da ponudite?';
+    assistantMessage = (decision.valid && (kind === 'MIXED' || kind === 'UNCLEAR') && !crossRoleSignal)
+      ? clarificationQuestion(value.assistantMessage) || localQuestion
+      : localQuestion;
   }
   const safety = safetyHold ? value.safety : crossRoleSignal ? 'CLARIFY'
     : kind === 'QUESTION' || kind.startsWith('NEED_') || kind.startsWith('WORKER_') ? value.safety : 'CLARIFY';
