@@ -311,6 +311,9 @@ export default function Kandidati() {
   const openOffer = (k: KandidatProjekcija) => {
     if (!current() || session.navigated || session.reading || editor.busy || editor.loading || !data ||
         !shownRows.includes(k)) return;
+    // FA-106: an offer read against another revision of the task than the one on screen is not opened, and so not marked viewed:
+    // the screen shows the stale-review state for it, and the person never saw it.
+    if (!data.need || k.potrebaRevizija !== data.need.revizija) return;
     setOpened({ data, candidate: k });
     const previous = session.viewed.get(k.prijavaId);
     if (previous && previous.state !== 'UNCONFIRMED') return;
@@ -333,6 +336,8 @@ export default function Kandidati() {
   // it only after the normal owner-scoped candidate read and revision check.
   useEffect(() => {
     if (!focusId || session.targetHandled || !data || !current() || session.reading || editor.busy || editor.loading || session.pending) return;
+    // FA-106: wait for one coherent snapshot (every row read against the task's revision) before a notification's offer is opened.
+    if (!data.need || shownRows.some(row => row.potrebaRevizija !== data.need!.revizija)) return;
     const exact = shownRows.find(row => row.prijavaId.toLowerCase() === focusId);
     if (exact) {
       session.targetHandled = true;
