@@ -141,7 +141,6 @@ type Props = {
   reviewReady?: boolean;
   reviewDisabledReason?: string | null;
   correction?: AiConversationShellProps['correction'];
-  roleSwitchPrompt?: { onPress: () => void; disabled: boolean };
   /** Separate route authority from the temporary speech/semantic interaction lock. */
   locationDisabled?: boolean;
   locationDialogueEnabled?: boolean;
@@ -400,7 +399,7 @@ export function IntakePresentation(props: Props) {
   // R45b (WI-14/16): the map is offered as soon as the place is clear enough. It used to wait for description, schedule
   // and price as well, so a place said first came back only at the very end. The final card keeps its own readiness
   // (`canReview`); the map never gates or replaces it, and the composer stays usable while the map is open.
-  const askOpen = !props.roleSwitchPrompt && showPlace && (placeComplete ? editingSavedPlace : addressReady && !pointAskHidden);
+  const askOpen = showPlace && (placeComplete ? editingSavedPlace : addressReady && !pointAskHidden);
   if (askOpen && !askSeen) setAskSeen(true);
   const placeSeen = askSeen || askOpen;
   // Arrival animation keeps the route's stable key; retained history uses the durable ID after the first send.
@@ -548,12 +547,7 @@ export function IntakePresentation(props: Props) {
       onReview={outsidePlace(props.onReview)} note={note} reviewDisabledReason={props.reviewDisabledReason} reviewLabel={props.reviewLabel} editing={!!conversation.review.boundNeedId}
       hiddenMissing={hiddenMissing} reviewAtEnd={readyForReview} locationEditing={editingPlace} ended={ended}
       hasUnsentText={open && !!value.trim() && !busy && !pending} appear={landed} />}
-    actions={props.roleSwitchPrompt || (!attach && photoAssets.length) || (safetyCopy && (!showSummary || conversation.safety === 'BLOCK')) ? <>
-      {props.roleSwitchPrompt ? <>
-        <T variant="note" tone="muted">Prenosi se samo Vaš tekst kao nacrt, bez istorije razgovora i podataka profila. Ništa se ne šalje dok Vi ne pritisnete Pošalji.</T>
-        <V2Action label="Otvorite radni profil" kind="primary" style={brandAction}
-          disabled={props.roleSwitchPrompt.disabled || editingPlace} onPress={outsidePlace(props.roleSwitchPrompt.onPress)} />
-      </> : null}
+    actions={(!attach && photoAssets.length) || (safetyCopy && (!showSummary || conversation.safety === 'BLOCK')) ? <>
       {!attach && photoAssets.length ? <View testID="intake-photos" style={s.photos}>
         {props.onPhotos ? <Press accessibilityRole="button" accessibilityLabel="Pregledajte fotografije zadatka"
           disabled={props.photosDisabled || editingPlace} accessibilityState={{ disabled: !!props.photosDisabled || editingPlace }} onPress={outsidePlace(props.onPhotos)}

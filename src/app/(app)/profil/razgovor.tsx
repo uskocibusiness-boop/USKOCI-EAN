@@ -3,9 +3,7 @@ import { AppState } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { workerAiClientService as api, WORKER_AI_READ_TRANSPORT_UNAVAILABLE, type WorkerAiPatch, type WorkerAiSnapshot, type WorkerAiTurn, type WorkerAiTurnRecovery } from '../../../data/workerAiClientService';
 import { workerAiTurnIntentJournal as journal, type WorkerAiTurnIntent } from '../../../data/workerAiTurnIntentJournal';
-import { stageRoleHandoffText, takeRoleHandoffText } from '../../../data/aiRoleHandoff.mjs';
 import type { AiPreparedRecovery } from '../../../data/aiPreparedRecovery';
-import { oppositeInterviewDomain, type AiConversationIntent, type AiRoleSuggestion } from '../../../contracts/aiConversationIntent';
 import type { Ishod } from '../../../data/ports';
 import { uuid } from '../../../data/serverReceipt';
 import { rememberAiCorrection, takeAiCorrection, type AiCorrectionIntent } from '../../../data/aiCorrectionIntent';
@@ -38,11 +36,10 @@ type Attempt={id:string;text:string|null;submittedDraft:SubmittedDraft|null};
 function stopReply(abort:{current:AbortController|null}){const controller=abort.current;abort.current=null;controller?.abort();}
 const unavailable=():Ishod<never>=>({ok:false,kod:'WORKER_AI_UNAVAILABLE',poruka:'Ponovo učitajte svoj radni profil.'});
 export default function WorkerConversationRoute(){
-  const session=useSesija(),params=useLocalSearchParams<{conversationId?:string|string[];aiCorrection?:string|string[];entryKey?:string|string[];activationRequest?:string|string[];handoffToken?:string|string[]}>();
+  const session=useSesija(),params=useLocalSearchParams<{conversationId?:string|string[];aiCorrection?:string|string[];entryKey?:string|string[];activationRequest?:string|string[]}>();
   const cid=typeof params.conversationId==='string'?params.conversationId:undefined;
   const entryKey=typeof params.entryKey==='string'&&uuid(params.entryKey)?params.entryKey:undefined;
   const activationRequest=typeof params.activationRequest==='string'&&uuid(params.activationRequest)?params.activationRequest:undefined;
-  const handoffToken=typeof params.handoffToken==='string'?params.handoffToken:undefined;
   const owner=`${session.user?.id}:${session.accountRevision}`;
   // A topic-only navigation can replace search params on a retained route. Keep
   // its owned conversation, including an unsent draft; an explicit new ID or
@@ -58,12 +55,11 @@ export default function WorkerConversationRoute(){
   const invalid=(params.conversationId!==undefined&&cid===undefined)
     ||(params.entryKey!==undefined&&entryKey===undefined)
     ||(params.activationRequest!==undefined&&activationRequest===undefined)
-    ||(params.handoffToken!==undefined&&handoffToken===undefined)
     ||(conversationId!==undefined&&!uuid(conversationId));
-  return <OwnedWorkerConversation key={`${owner}:${retained.entryKey??''}:${conversationId??''}:${handoffToken??''}`}
-    initialId={conversationId} invalid={invalid} correctionToken={params.aiCorrection} activationRequest={activationRequest} handoffToken={handoffToken}/>;
+  return <OwnedWorkerConversation key={`${owner}:${retained.entryKey??''}:${conversationId??''}`}
+    initialId={conversationId} invalid={invalid} correctionToken={params.aiCorrection} activationRequest={activationRequest}/>;
 }
-function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRequest,handoffToken}:{initialId?:string;invalid:boolean;correctionToken?:unknown;activationRequest?:string;handoffToken?:string}){
+function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRequest}:{initialId?:string;invalid:boolean;correctionToken?:unknown;activationRequest?:string}){
   const {user,accountRevision}=useSesija(),accountId=user?.id;
   // ONE NAME (owner, 8 Oct 2026): the profile is saved under the name of the ACCOUNT, whatever the assistant proposed or the profile carried.
   const account=useAccountName(),accountName=account.state==='ready'?account.name:null;
@@ -81,7 +77,6 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
   const [replying,setReplying]=useState(false);
   const own=useCallback((controller:AbortController|null)=>{abort.current=controller;setReplying(controller!==null);},[]);
   const [panel,setPanel]=useState<Panel>('chat'),[input,setInput]=useState(''),[stream,setStream]=useState('');
-  const [roleSuggestion,setRoleSuggestion]=useState<AiRoleSuggestion|null>(null);
   const [reviewActivity,setReviewActivity]=useState<ReviewActivity>(null);
   const [correction,setCorrection]=useState<AiCorrectionIntent|null>(null);
   const [renderedPanel,setRenderedPanel]=useState<object>(()=>({}));
@@ -93,12 +88,6 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
   const [menu,setMenu]=useState(false),[adding,setAdding]=useState(false);
   const draftText=useRef(input);useSyncRef(draftText,input);
   const draftRevision=useRef(0);
-  useEffect(()=>{
-    if(!handoffToken||initialId)return;
-    const transferred=takeRoleHandoffText('WORKER',handoffToken);
-    if(transferred===null)return;
-    draftRevision.current+=1;draftText.current=transferred;setInput(transferred);
-  },[handoffToken,initialId]);
   const [recovery,setRecovery]=useState<WorkerAiTurnRecovery|null>(null),[corruptLocalIntent,setCorruptLocalIntent]=useState(false);
   const [preparedRecovery,setPreparedRecovery]=useState<AiPreparedRecovery|null>(null);
   // The attempt is a ref for the handlers; `pendingShown` is what the render may know of it (WI-40).
@@ -121,7 +110,7 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
   // delivers focus. Renew this guard first, in the same parameter transition.
   useFocusEffect(useCallback(()=>{const token={};focus.current=token;setRenderedFocus(token);setLeaving(false);return()=>{
     if(focus.current===token)focus.current=null;setRenderedFocus(shown=>shown===token?null:shown);
-    retireConfirmation();stopReply(abort);setReplying(false);setStream('');setRoleSuggestion(null);
+    retireConfirmation();stopReply(abort);setReplying(false);setStream('');
   };},[retireConfirmation,activationRequest]));
   useEffect(()=>{const subscription=AppState.addEventListener('change',state=>{
     // Duplicate native activity notifications are not a return from background.
@@ -129,7 +118,7 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
     if(active.current===(state==='active'))return;
     active.current=state==='active';foregroundGeneration.current=active.current?{}:null;
     setRenderedForeground(foregroundGeneration.current);setForeground(active.current);abort.current?.abort();setStream('');
-    if(!active.current){retireConfirmation();setRoleSuggestion(null);}
+    if(!active.current){retireConfirmation();}
     if(active.current){setResuming(true);void refreshRef.current().finally(()=>{if(active.current)setResuming(false);});}
   });return()=>{subscription.remove();active.current=false;abort.current?.abort();};},[retireConfirmation]);
   const owns=useCallback(()=>!!accountId&&sesijaSada().user?.id===accountId&&sesijaSada().accountRevision===accountRevision,
@@ -280,7 +269,7 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
   const rename=(snapshot:WorkerAiSnapshot):WorkerAiPatch|null=>accountName&&snapshot.candidate.displayName.trim()!==accountName?{displayName:accountName}:null;
   const send=async(body:string,submittedDraft:SubmittedDraft|null=null)=>{
     if(!canAct()||!writable||awaiting||!data||!body.trim()||(pending.current&&!recovery?.retryAllowed))return;
-    setRoleSuggestion(null);setTurnIssue(null);
+    setTurnIssue(null);
     await editor.save(async()=>{
       // Name alignment changes the signed candidate revision. Do it before a
       // new AI turn captures classification, never between that capture and review.
@@ -295,12 +284,10 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
       const command=pending.current??{id:noviUuidZahtevId(),text:body,submittedDraft};
       if(!command.text)return unavailable();setPending(command);setRecovery(null);
       const controller=new AbortController();own(controller);setStream('');
-      const semanticHint:{value:AiConversationIntent|null}={value:null};
       return settle(async()=>{
         await journal.save({accountId:accountId!,conversationId:data.conversationId,clientRequestId:command.id});
         if(!current()||controller.signal.aborted)return unavailable();
         const sent=await api.send(data.conversationId,command.text!,command.id,{signal:controller.signal,
-          onConversationIntent:intent=>{semanticHint.value=intent;},
           onText:delta=>{if(current()&&!controller.signal.aborted&&pending.current===command)setStream(value=>value+delta);}});
         if(!current())return unavailable();
         // A refused/lost turn drops its provisional preview at once; the typed
@@ -309,17 +296,6 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
         // Always read the canonical candidate. An exact success skips only
         // duplicate status recovery; lost responses never resend the model call.
         const result=await read(sent.ok?sent.podatak:undefined);
-        if(current()&&!controller.signal.aborted&&result.ok&&sent.ok&&sent.podatak.state==='SUCCEEDED'
-          &&semanticHint.value&&oppositeInterviewDomain(semanticHint.value,'WORKER')==='NEED'){
-          const canonical=result.podatak,last=canonical.messages.at(-1),userMessage=canonical.messages.at(-2);
-          if(canonical.conversationId===data.conversationId&&canonical.turn?.state==='SUCCEEDED'
-            &&canonical.turn.turnId===sent.podatak.turnId&&canonical.turn.clientRequestId===command.id
-            &&canonical.safety!=='BLOCK'&&canonical.safety!=='REVIEW'&&last?.role==='ASSISTANT'
-            &&userMessage?.role==='USER'&&userMessage.body.trim()===command.text!.trim()){
-            setRoleSuggestion({text:command.text!,conversationId:data.conversationId,clientRequestId:command.id,
-              turnId:sent.podatak.turnId,assistantMessageId:last.id});
-          }
-        }
         if(current())setStream('');
         if(!current())return unavailable();
         // Reading the conversation may succeed after the AI refused this turn
@@ -379,7 +355,7 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
     if(!canAct()||!writable||!data||!command||!preparedAvailable||voice.controller.getSnapshot().phase!=='IDLE'
       ||!renderedForeground||foregroundGeneration.current!==renderedForeground)return;
     await editor.save(async()=>{
-      setPreparedRecovery(null);setRoleSuggestion(null);setTurnIssue(null);setStream('');
+      setPreparedRecovery(null);setTurnIssue(null);setStream('');
       const controller=new AbortController();own(controller);
       const currentResume=()=>current()&&foregroundGeneration.current===renderedForeground&&!controller.signal.aborted;
       return settle(async()=>{
@@ -407,19 +383,6 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
     if(!current()||panelScope.current!==renderedPanel)return;
     if(panel==='review'){if(!editor.busy&&!panelWrite.current)showPanel('chat');return;}
     leave(()=>router.canGoBack()?router.back():router.replace('/profil/radnik'));
-  };
-  const currentRoleSuggestion=roleSuggestion&&data?.status==='OPEN'&&!data.saved&&data.safety!=='BLOCK'&&data.safety!=='REVIEW'
-    &&roleSuggestion.conversationId===data.conversationId&&data.messages.at(-1)?.id===roleSuggestion.assistantMessageId
-    ?roleSuggestion:null;
-  const openSuggestedNeed=()=>{
-    if(!canAct()||!enabled||!writable||!currentRoleSuggestion||!accountId||pending.current
-      ||!renderedForeground||foregroundGeneration.current!==renderedForeground
-      ||voice.controller.getSnapshot().phase!=='IDLE')return;
-    const lastUserText=[...(data?.messages??[])].reverse().find(message=>message.role==='USER')?.body??'';
-    const transferText=draftText.current.trim()?draftText.current:lastUserText;
-    const handoffToken=transferText.trim()?stageRoleHandoffText('NEED',transferText):null;
-    if(transferText.trim()&&!handoffToken)return;
-    leave(()=>router.push({pathname:'/nova',params:{entryKey:noviUuidZahtevId(),...(handoffToken?{handoffToken}:{})}}));
   };
   const refresh=()=>{if(current()&&!editor.busy&&!editor.loading&&!voiceBusy)void editor.refresh();};
   const recoverCorruptLocal=()=>{
@@ -625,7 +588,7 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
     // The final affordance appears only after current signed readiness, not merely
     // because some profile content exists. Preparation already ran after readback.
     card={()=>null}
-    footerAction={!currentRoleSuggestion&&readyToReview&&writable&&!data.saved?<V2Action label="Pregledajte radni profil"
+    footerAction={readyToReview&&writable&&!data.saved?<V2Action label="Pregledajte radni profil"
       kind="primary" style={brandAction} disabled={!enabled}
       reason={!enabled?unavailableNow:undefined}
       onPress={()=>{if(workerReviewReady(data))void review();}}/>:undefined}
@@ -658,11 +621,6 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
     // through `onTranscript` above.
     voice={writable?{controller:voice.controller,state:voice.state,disabled:!enabled||!!pendingShown,onKeepText:keepTranscript}:undefined}
     actions={<>
-      {currentRoleSuggestion?<>
-        <T variant="note" tone="muted">Prenosi se samo Vaš tekst kao nacrt, bez istorije razgovora i podataka profila. Ništa se ne šalje dok Vi ne pritisnete Pošalji.</T>
-        <V2Action label="Otvorite razgovor o zadatku" kind="primary" style={brandAction}
-          disabled={!enabled} onPress={openSuggestedNeed}/>
-      </>:null}
       {/* After a save the only next step is the saved profile; a second "check" button beside it read as unfinished. */}
       {(pendingShown||awaiting||editor.uncertain||conversationError||preparationProblem)&&!data.saved?<V2Action tone="neutral" label="Proverite razgovor" disabled={editor.busy||editor.loading||voiceBusy}
         onPress={()=>{

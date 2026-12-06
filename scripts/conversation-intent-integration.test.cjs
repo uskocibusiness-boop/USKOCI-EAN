@@ -788,120 +788,14 @@ test('Worker actual Edge: historical availability evidence cannot authorize a ne
   assert.equal(result.writes[0].args.p_output.safety, 'ALLOW');
 });
 
-// Execute only the real route-owned closure/commit block with explicit refs.
-// This checks authority races without claiming a renderer or native UI test.
-function routeFragment(relative, choose, scope, expression = true) {
-  const source = fs.readFileSync(path.join(ROOT, relative), 'utf8');
-  const ast = ts.createSourceFile(relative, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  const matches = [];
-  const visit = node => { const chosen = choose(node, ast); if (chosen) matches.push(chosen.getText(ast)); ts.forEachChild(node, visit); };
-  visit(ast); assert.equal(matches.length, 1, 'One real route fragment must match in ' + relative);
-  const raw = expression ? 'module.exports = (' + matches[0] + ');' : 'module.exports = () => {' + matches[0] + '};';
-  const output = ts.transpileModule(raw, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const module = { exports: {} };
-  new Function('scope', 'module', 'with (scope) { const pending = scope.pending; ' + output + '}')(scope, module);
-  return module.exports;
-}
-const routePath = domain => domain === 'NEED' ? 'src/app/(app)/nova.tsx' : 'src/app/(app)/profil/razgovor.tsx';
-
-for (const domain of ['NEED', 'WORKER']) {
-  test(`${domain} role suggestion opens a fresh conversation without transferring text`, () => {
-    const pushed = [], staged = [], foreground = {}, generation = { current: foreground };
-    let current = true;
-    const scope = {
-      canAct: () => current, enabled: true, writable: true,
-      currentRoleSuggestion: { text: 'Potpuna korisnička poruka.' },
-      accountId: ACCOUNT, request: { current: null }, pending: { current: null },
-      draftText: { current: '' },
-      stanje: { messages: [{ fromAi: false, body: 'Poslednja korisnička poruka.' }] },
-      data: { messages: [{ role: 'USER', body: 'Poslednja korisnička poruka.' }] },
-      stageRoleHandoffText: (role, text) => { staged.push({ role, text }); return 'handoff-token'; },
-      voice: { controller: { getSnapshot: () => ({ phase: 'IDLE' }) } },
-      noviUuidZahtevId: () => id(14), navigate: go => go(), leave: go => go(),
-      router: { push: value => pushed.push(value) },
-      restartOwner: generation, foregroundGeneration: generation, renderedForeground: foreground,
-    };
-    const name = domain === 'NEED' ? 'openSuggestedWorker' : 'openSuggestedNeed';
-    const action = routeFragment(routePath(domain),
-      node => ts.isVariableDeclaration(node) && node.name.getText() === name ? node.initializer : null, scope);
-    current = false; action(); assert.equal(pushed.length, 0, 'stale account/focus cannot navigate');
-    current = true; generation.current = null; action(); assert.equal(pushed.length, 0, 'background cannot navigate before rerender');
-    generation.current = {}; action(); assert.equal(pushed.length, 0, 'a replaced foreground cannot revive the old handler');
-    generation.current = foreground; scope.draftText.current = 'Nov neposlat nacrt'; action();
-    assert.equal(pushed.length, 1, 'an unsent user draft is transferred as a draft');
-    assert.deepEqual(staged, [{ role: domain === 'NEED' ? 'WORKER' : 'NEED', text: 'Nov neposlat nacrt' }]);
-    assert.equal(pushed[0].params.handoffToken, 'handoff-token');
-    pushed.length = 0; staged.length = 0; scope.draftText.current = '';
-    if (domain === 'NEED') {
-      scope.request.current = {}; action(); assert.equal(pushed.length, 0, 'an active NEED request blocks cross-role navigation');
-      scope.request.current = null;
-    } else {
-      scope.pending.current = {}; action(); assert.equal(pushed.length, 0, 'an active WORKER turn blocks cross-role navigation');
-      scope.pending.current = null;
-    }
-    action();
-    assert.equal(pushed.length, 1);
-    assert.deepEqual(pushed[0], domain === 'NEED'
-      ? { pathname: '/profil/razgovor', params: { entryKey: id(14), handoffToken: 'handoff-token' } }
-      : { pathname: '/nova', params: { entryKey: id(14), handoffToken: 'handoff-token' } });
-    assert.deepEqual(staged, [{ role: domain === 'NEED' ? 'WORKER' : 'NEED', text: 'Poslednja korisnička poruka.' }]);
-    assert.equal(JSON.stringify(pushed).includes('Potpuna korisnička poruka.'), false,
-      'the assistant suggestion is never transferred');
+// Cross-domain intent metadata remains advisory for wire compatibility.
+for (const [domain,relative] of [['NEED','src/app/(app)/nova.tsx'],['WORKER','src/app/(app)/profil/razgovor.tsx']]) {
+  test(`${domain} interview route never consumes intent metadata as navigation or draft transfer`,()=>{
+    const source=fs.readFileSync(path.join(ROOT,relative),'utf8');
+    assert.doesNotMatch(source,/onConversationIntent|oppositeInterviewDomain|stageRoleHandoffText|takeRoleHandoffText|handoffToken|roleSuggestion|RoleSuggestion|isExplicitWorkerOffer/);
+    assert.match(source,domain==='NEED'?/aiNeedV2Izvor\.sendMessage\(/:/api\.send\(/);
   });
-
-  test(`${domain} real route canonical gate refuses stale, blocked, image and unrelated receipt content`, () => {
-    const intentApi = sourceLoader({})('src/contracts/aiConversationIntent.ts');
-    const body = 'Cela izvorna poruka.', changes = [], foreground = {};
-    const canonical = domain === 'NEED' ? { conversationId: CONVERSATION, safety: 'ALLOW', messages: [
-      { id: id(6), body, fromAi: false }, { id: id(7), body: 'Predlog', fromAi: true }] }
-      : { conversationId: CONVERSATION, safety: 'ALLOW', turn: workerTurn(), messages: [
-        { id: id(6), body, role: 'USER' }, { id: id(7), body: 'Predlog', role: 'ASSISTANT' }] };
-    let current = true;
-    const scope = { isCurrent: () => current, current: () => current, presence: foreground, restartOwner: { current: foreground },
-      abort: { signal: { aborted: false } }, controller: { signal: { aborted: false } },
-      semanticHint: { value: hint(domain === 'NEED' ? 'WORKER_OFFER' : 'NEED_REQUEST', body) },
-      oppositeInterviewDomain: intentApi.oppositeInterviewDomain, command: { id: REQUEST, body, text: body },
-      id: CONVERSATION, data: { conversationId: CONVERSATION }, setRoleSuggestion: value => changes.push(value),
-      nextRead: { ok: true, podatak: { conversation: canonical } },
-      result: domain === 'NEED' ? { ok: true, podatak: needTurn() } : { ok: true, podatak: canonical },
-      sent: { ok: true, podatak: workerTurn() } };
-    const commit = routeFragment(routePath(domain), (node, ast) => ts.isIfStatement(node)
-      && node.expression.getText(ast).includes('semanticHint.value') && node.thenStatement.getText(ast).includes('setRoleSuggestion(') ? node : null, scope, false);
-    current = false; commit(); assert.equal(changes.length, 0); current = true;
-    canonical.safety = 'REVIEW'; commit(); assert.equal(changes.length, 0); canonical.safety = 'ALLOW';
-    canonical.messages[0].body = 'Druga poruka.'; commit(); assert.equal(changes.length, 0); canonical.messages[0].body = body;
-    if (domain === 'NEED') {
-      scope.command.image = { base64: 'fixture', mimeType: 'image/jpeg' }; commit(); assert.equal(changes.length, 0); delete scope.command.image;
-      scope.restartOwner.current = {}; commit(); assert.equal(changes.length, 0); scope.restartOwner.current = foreground;
-      canonical.messages[1].id = id(15); commit(); assert.equal(changes.length, 0); canonical.messages[1].id = id(7);
-    } else {
-      canonical.turn.clientRequestId = id(15); commit(); assert.equal(changes.length, 0); canonical.turn.clientRequestId = REQUEST;
-      canonical.turn.turnId = id(15); commit(); assert.equal(changes.length, 0); canonical.turn.turnId = TURN;
-      scope.controller.signal.aborted = true; commit(); assert.equal(changes.length, 0); scope.controller.signal.aborted = false;
-    }
-    commit(); assert.equal(changes.length, 1); assert.equal(changes[0].text, body);
-    assert.equal(changes[0].assistantMessageId, id(7));
-  });
-
-
 }
-
-test('Need explicit Worker-offer confirmation opens a clean Worker conversation and never stages text', () => {
-  const foreground = {}, pushed = [], staged = [];
-  const scope = { canAct: () => true, request: { current: null }, accountId: ACCOUNT,
-    renderedForeground: foreground, restartOwner: { current: null }, body: 'Nudim časove.',
-    voice: { controller: { getSnapshot: () => ({ phase: 'IDLE' }) } }, noviUuidZahtevId: () => id(19),
-    stageRoleHandoffText: (role, text) => { staged.push({ role, text }); return 'handoff-token'; },
-    navigate: go => go(), router: { push: value => pushed.push(value) } };
-  const confirm = routeFragment(routePath('NEED'), (node, ast) => ts.isPropertyAssignment(node)
-    && node.name.getText(ast) === 'onConfirm'
-    && node.initializer.getText(ast).includes("pathname: '/profil/razgovor'") ? node.initializer : null, scope);
-  confirm(); assert.equal(pushed.length, 0, 'a stale confirmation cannot navigate');
-  scope.restartOwner.current = {}; confirm(); assert.equal(pushed.length, 0, 'foreground replacement invalidates the old confirmation');
-  scope.restartOwner.current = foreground; confirm();
-  assert.deepEqual(staged, [{ role: 'WORKER', text: 'Nudim časove.' }]);
-  assert.deepEqual(pushed, [{ pathname: '/profil/razgovor', params: { entryKey: id(19), handoffToken: 'handoff-token' } }]);
-});
 
 test('production intake uses its own exact-project admission before one paid provider dispatch', async () => {
   const text = 'Koji podatak još nedostaje?';
