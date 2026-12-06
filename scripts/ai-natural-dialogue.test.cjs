@@ -63,6 +63,14 @@ test('WI-30: a rejected place keeps Gemini’s safe question without claiming it
   assert.equal(unsafe.questionKey, 'need.task_geography');
 });
 
+test('WI-30: an abbreviation inside the model question does not cut it in half (DEV probe 06.12)', async () => {
+  const { clarificationQuestion } = await import('../supabase/functions/_shared/conversationIntent.mjs');
+  assert.equal(clarificationQuestion('Zabeležio sam termin. Možete li potvrditi gde je gradilište u Ovči (npr. ulica ili bliža odrednica), i da li imate budžet?'),
+    'Možete li potvrditi gde je gradilište u Ovči (npr. ulica ili bliža odrednica), i da li imate budžet?');
+  assert.equal(clarificationQuestion('Lokacija je sačuvana. Koju ulicu, tj. orijentir, da potražimo?'), 'Koju ulicu, tj. orijentir, da potražimo?');
+  assert.equal(clarificationQuestion('Lokacija je sačuvana.'), null);
+});
+
 test('task intake prompt rewrites the whole task only for an explicit scope replacement', async () => {
   const node = parsed.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === 'v2Instruction');
   assert.ok(node, 'actual Need v2Instruction exists');

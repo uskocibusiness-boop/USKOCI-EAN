@@ -663,6 +663,17 @@ function geographyValid(value: unknown): boolean {
   return false;
 }
 
+/** Keys and enum values only (no text the person wrote), for the log of a refused place. */
+function geographyShape(raw: unknown): string {
+  const keys = (v: unknown) => v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v as object).sort().join('+')
+    : v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return 'top=' + keys(raw);
+  const r = raw as Record<string, unknown>;
+  const mode = typeof r.mode === 'string' && /^[A-Z_]{2,20}$/.test(r.mode) ? r.mode : typeof r.mode;
+  return ['top=' + keys(r), 'mode=' + mode, ...['start','end','serviceArea'].filter(k => k in r).map(k => k + '=' + keys(r[k])),
+    ...(Array.isArray(r.waypoints) ? ['waypoints=' + r.waypoints.length] : [])].join(' ');
+}
+
 function normalizeLocationPoint(p: unknown, fallbackCity = ''): { city: string; area: string; label: string } | null {
   if (!p) return null;
   let city = '';
@@ -829,12 +840,16 @@ function parseV2Output(parsed: any, maxProposals = 12, mixedExecution = false): 
         if (key === 'need.task_geography') geographyRejected = true;
         continue;
       }
+      const rawGeography = key === 'need.task_geography' ? value : undefined;
       if (key === 'need.task_geography') {
         value = normalizeAiGeographyProposal(value, mixedExecution);
       }
       if (!valueMatchesContract(key, value)) {
         if (key === 'need.task_geography') geographyRejected = true;
         console.warn('NEED_AI_OUTPUT_GATE_FACT_SKIPPED', key);
+        // WI-30 (DEV probe 06.12.2026: 13 rejected places in ~115 turns). The SHAPE only, never a place name: which keys and
+        // which mode the model sent, so the next probe shows why a plain "Novi Beograd" was refused.
+        if (key === 'need.task_geography') console.warn('NEED_AI_GEOGRAPHY_SHAPE', geographyShape(rawGeography));
         continue;
       }
       const displayValue = typeof fact?.displayValue === 'string' ? fact.displayValue.trim() : '';
