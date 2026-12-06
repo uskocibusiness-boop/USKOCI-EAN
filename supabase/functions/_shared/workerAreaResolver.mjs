@@ -7,6 +7,8 @@ const cyr='абвгдђежзијклмнопрстћуфхцчш',latin='abvgdd
 const cityKey=s=>String(s??'').normalize('NFKC').trim().toLocaleLowerCase('sr').replace(/љ/g,'lj').replace(/њ/g,'nj').replace(/џ/g,'dz')
  .replace(/[абвгдђежзијклмнопрстћуфхцчш]/g,ch=>latin[cyr.indexOf(ch)]).replace(/đ/g,'d').normalize('NFD').replace(/\p{M}/gu,'')
  .replace(/^grad\s+/u,'').replace(/^belgrade$/u,'beograd').replace(/\s+/gu,' ');
+// The admission and resolver must compare the same canonical locality identity.
+export { cityKey as workerAreaCityKey };
 export const SERBIAN_CITIES={
  'beograd':{city:'Beograd',osm_type:'relation',osm_id:'10002',lat:44.82,lon:20.46},
  'novi sad':{city:'Novi Sad',osm_type:'relation',osm_id:'9273976',lat:45.26,lon:19.85},

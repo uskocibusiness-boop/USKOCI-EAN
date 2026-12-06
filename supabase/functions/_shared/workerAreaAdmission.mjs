@@ -1,5 +1,6 @@
 import { WORKER_AREA_LIMIT } from './workerRegions.mjs';
 import { clarificationQuestion } from './conversationIntent.mjs';
+import { workerAreaCityKey } from './workerAreaResolver.mjs';
 /**
  * Post-provider admission for the current Worker area list. Gemini proposes
  * the list; the resolver and DB validate it. This guard checks bounds and
@@ -78,18 +79,6 @@ const onSiteClauses = text => clauses(text).map(withoutIdentityIntroduction)
     && !(remoteOnly.test(clause) && !onSiteWork.test(clause)));
 const onSiteText = text => onSiteClauses(text).join('. ');
 const remoteWithoutOnSiteArea = text => remoteOnly.test(text) && (remoteAreaOnly(text) || !onSiteText(text));
-const samePlace = (one, other) => {
-  const words = value => normalize(value).toLocaleLowerCase('sr').split(/\s+/u);
-  const a = words(one), b = words(other);
-  if (a.length !== b.length || !a[0] || !b[0]) return false;
-  return a.every((word, index) => {
-    const match = b[index];
-    if (word === match) return true;
-    let common = 0;
-    while (common < Math.min(word.length, match.length) && word[common] === match[common]) common++;
-    return common >= Math.max(3, Math.min(word.length, match.length) - 2);
-  });
-};
 const bioAreaClaim = text => broadScope.test(normalize(text)) || classifyWorkerAreaRequest(text) !== 'NONE';
 const scrubAreaBio = text => text.split(/(?<=[.!?])\s+|[,;]\s*/u).map(part => part.trim())
   .filter(part => part && !bioAreaClaim(part) && !country.test(part) && !namedRegion.test(part))
@@ -105,7 +94,7 @@ export function workerAreaFailureReply(message, code) {
       return question;
     // WI-30 (DEV probe 06.12.2026): "Vračar i Stari grad" or "Surčin i Zemun" got a technical paragraph. Work areas are kept
     // per city today, so ask that, once, in plain words; nothing already in the draft is lost.
-    return 'Područje rada za sada beležimo po gradu. U kom gradu radite? Na primer: „Beograd“ ili „cela Srbija“.';
+    return 'Koji grad ili područje rada želite da navedete? Na primer: „Beograd“, „cela Vojvodina“ ili „cela Srbija“.';
   }
   return 'Provera područja rada trenutno nije dostupna. Vaša poruka ostaje u razgovoru; prethodno područje i opis ostaju u nacrtu, uz ostale jasne izmene.';
 }
@@ -175,9 +164,18 @@ export function guardWorkerAreaOutput(output, userText, context) {
   // Provenance of a distance: the kilometres were said in this message or are already in the owned area.
   const owned = Array.isArray(context?.candidate?.workAreas) ? context.candidate.workAreas : [];
   const saidNumber = value => new RegExp(`(?:^|[^\\p{N}])${value}(?=$|[^\\p{N}])`, 'u').test(String(userText ?? ''));
+  // The old prefix comparison could reuse a radius belonging to a different
+  // locality (e.g. Bački Petrovac and Bački Petrovčić are not interchangeable).
+  // Use the same exact canonical identity as the resolver, never a guessed stem.
+  const ownedRadius = area => {
+    const key = workerAreaCityKey(area.query);
+    if (!key) return false;
+    const matches = owned.filter(own => own?.countryCode === area.countryCode
+      && workerAreaCityKey(own.city) === key);
+    return matches.length === 1 && matches[0].kind === 'RADIUS' && matches[0].radiusKm === area.radiusKm;
+  };
   const unsourcedRadius = requests?.some(area => area?.kind === 'RADIUS' && Number.isInteger(area.radiusKm)
-    && !saidNumber(area.radiusKm)
-    && !owned.some(own => own?.kind === 'RADIUS' && own.radiusKm === area.radiusKm && samePlace(own.city, area.query)));
+    && !saidNumber(area.radiusKm) && !ownedRadius(area));
   if (unsourcedRadius) {
     delete patch.areaRequests;
     // The entire proposed area list was withheld. A new biography based on it

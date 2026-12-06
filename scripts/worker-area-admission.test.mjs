@@ -13,7 +13,7 @@ describe('Worker area lookup keeps a useful Gemini clarification', () => {
       'Koji grad u Srbiji želite da dodate?');
   });
   it('does not reuse an unrelated question or a technical failure as a location answer', () => {
-    assert.match(workerAreaFailureReply('Zabeležio sam Novi Sad. Koju cenu nudite?', 'WORKER_AREA_UNRESOLVED'), /^Područje rada za sada beležimo po gradu\. U kom gradu radite\?/);
+    assert.match(workerAreaFailureReply('Zabeležio sam Novi Sad. Koju cenu nudite?', 'WORKER_AREA_UNRESOLVED'), /^Koji grad ili područje rada želite da navedete\?/);
     assert.match(workerAreaFailureReply('Koji grad u Srbiji želite da dodate?', 'WORKER_AREA_UNAVAILABLE'), /trenutno nije dostupna/);
   });
 });
@@ -108,5 +108,23 @@ describe('Live round 23.11.2026: words that are not places never become cities',
     assert.equal(Object.hasOwn(fromText.patch, 'areaRequests'), false);
     const listed = { safety: 'ALLOW', assistantMessage: 'Zabeležio sam Sombor i Apatin.', patch: { skills: ['Krečenje'], areaRequests: [area('Sombor'), area('Apatin')] } };
     assert.deepEqual(guardWorkerAreaOutput(listed, 'Sombor i Apatin', { candidate: { skills: ['Krečenje'], workAreas: [] } }), listed);
+  });
+});
+
+// AI-11.6b: do not transfer the radius of one locality to a similarly spelled locality.
+describe('Radius reuse uses exactly the resolver locality identity',()=>{
+  const radius=(city,km=30,countryCode='RS')=>({kind:'RADIUS',countryCode,query:city,radiusKm:km});
+  const old={kind:'RADIUS',countryCode:'RS',city:'Kamenica',radiusKm:30};
+  const run=(request,owned=[old],text='Dodajte ovo područje.')=>guardWorkerAreaOutput({safety:'ALLOW',assistantMessage:'U redu.',patch:{areaRequests:[request],displayName:'Ana'}},text,{candidate:{workAreas:owned}});
+  it('similar locality name, different country and duplicate owned identities do not authorize a radius',()=>{
+    for(const [request,owned] of [[radius('Kamenice'),[old]],[radius('Kamenica'),[{...old,countryCode:'BA'}]],[radius('Kamenica'),[old,{...old,radiusKm:10}]]]) {
+      const out=run(request,owned);assert.equal(out.safety,'CLARIFY');assert.deepEqual(out.patch,{displayName:'Ana'});
+    }
+  });
+  it('exact canonical spelling, including Cyrillic and case, preserves the signed owned radius',()=>{
+    for(const name of ['Kamenica','КАМЕНИЦА','kamenica']) {const out=run(radius(name));assert.equal(out.safety,'ALLOW');assert.equal(out.patch.areaRequests[0].radiusKm,30);}
+  });
+  it('a newly stated number is still eligible for resolver validation, never automatically geocoded by the guard',()=>{
+    const out=run(radius('Kamenice'),[old],'Kamenice i 30 km okolo.');assert.equal(out.safety,'ALLOW');assert.deepEqual(out.patch.areaRequests,[radius('Kamenice')]);
   });
 });
