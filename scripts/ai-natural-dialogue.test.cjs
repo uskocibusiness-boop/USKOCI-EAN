@@ -12,7 +12,7 @@ const source = fs.readFileSync(path.join(root, 'supabase/functions/uskoci-ai-int
 const parsed = ts.createSourceFile('index.ts', source, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
 const names = ['serbiaTimeParts', 'serbiaMidnight', 'serverTimeContext', 'validTimestamp', 'nextMonthDateEvidence', 'guardTimestampProposals', 'normalizeLocationPoint', 'unfoldPointAliases', 'normalizeAiGeographyProposal',
   'NEED_MISSING_WORDS', 'needMissingFacts', 'mapStepPending', 'needNextStepMessage', 'SLOT_NAME', 'slotName', 'needStepState', 'claimPlaceState', 'needProcessState', 'guardConversationTurn',
-  'RELATIVE_KINDS', 'shortDate', 'dayAfter', 'settleSchedule', 'settleAdmittedSchedule', 'effectiveNeedFacts', 'needTurnPersistenceProposals',
+  'RELATIVE_KINDS', 'shortDate', 'dayAfter', 'relativeScheduleWindow', 'relativeScheduleConflict', 'rejectRelativeSchedule', 'settleSchedule', 'settleAdmittedSchedule', 'effectiveNeedFacts', 'needTurnPersistenceProposals',
   'PRICE_MODES', 'PRICE_BASES', 'SCHEDULE_KINDS', 'interviewFactKeySet', 'DIALOGUE_VALUES', 'SCHEDULE_LIMITS',
   'parseSafety', 'rejectManualOnlyFacts', 'valueMatchesType', 'valueMatchesContract', 'parseV2Output'];
 const code = names.map(name => {
@@ -1229,4 +1229,62 @@ test('AI-8.2: effective facts mirror both supported writer actions without modif
   for (const key of ['need.starts_at','need.ends_at','need.price_mode','need.price_rsd','need.price_basis']) assert.equal(effective.has(key),false);
   assert.equal(effective.get('need.schedule_kind'),'FLEXIBLE');
   assert.equal(JSON.stringify(previous),before);
+});
+
+test('AI-8.3: contradictory relative windows never silently substitute midnight or clear the previous schedule', () => {
+  const now = sandbox.time(new Date('2026-12-06T10:00:00Z'));
+  const ps = { confirmedSlots: [], reviewPrepared: false };
+  const prior = active([['need.schedule_kind','FLEXIBLE'],['need.starts_at','2026-12-10T10:00:00+01:00'],['need.ends_at','2026-12-10T12:00:00+01:00']]);
+  const before=JSON.stringify(prior);
+  const k = v => fact('need.schedule_kind',v,'novi termin');
+  const start = v => fact('need.starts_at',v,'od navedenog vremena');
+  const end = v => fact('need.ends_at',v,'do navedenog vremena');
+  const independent = fact('need.people_needed',2,'dva čoveka');
+  const cases = [
+    [k('TOMORROW_FLEXIBLE'),end('2026-12-09T20:00:00+01:00')],
+    [k('TODAY_FLEXIBLE'),start('2026-12-05T12:00:00+01:00')],
+    [k('TOMORROW_FLEXIBLE'),start('2026-12-08T00:00:00+01:00')],
+    [k('TOMORROW_FLEXIBLE'),end('2026-12-07T00:00:00+01:00')],
+    [k('TOMORROW_FLEXIBLE'),start('2026-12-07T19:00:00+01:00'),end('2026-12-07T12:00:00+01:00')],
+  ];
+  for (const proposals of cases) {
+    const message=turn('Termin je sačuvan.',[...proposals,independent],'','ACK');
+    message.dialogue.scheduleLimits='REPLACE';
+    const result=run(message,'Ipak novi termin, dva čoveka.',prior,[],now,false,ps);
+    const settled=result.scheduleSettled ? result : sandbox.settle(result,prior,now,ps);
+    assert.equal(settled.safety,'CLARIFY');
+    assert.equal(settled.scheduleBoundsCleared,undefined);
+    assert.deepEqual(JSON.parse(JSON.stringify(sandbox.persist(settled))).map(p=>p.key),['need.people_needed']);
+    assert.equal(JSON.stringify(prior),before);
+  }
+});
+
+test('AI-8.3: relative dates preserve repeated bounds, evidence, civil week and real DST midnights', () => {
+  const now=sandbox.time(new Date('2026-12-06T10:00:00Z'));
+  const ps={confirmedSlots:[],reviewPrepared:false};
+  const k=v=>fact('need.schedule_kind',v,'novi termin');
+  const byKey=r=>Object.fromEntries(r.proposals.map(p=>[p.key,p]));
+  const start=fact('need.starts_at','2026-12-07T15:00:00+01:00','posle 15h');
+  const end=fact('need.ends_at','2026-12-07T20:00:00+01:00','do 20h');
+  const prior=active([['need.schedule_kind','FLEXIBLE'],[start.key,start.value],[end.key,end.value]]);
+  const proposed=turn('U redu.',[k('TOMORROW_FLEXIBLE'),start,end],'','ACK');
+  proposed.dialogue.scheduleLimits='REPLACE';
+  const result=byKey(sandbox.admit(proposed,prior,now,ps));
+  assert.equal(result[start.key].value,start.value);
+  assert.equal(result[end.key].value,end.value);
+  assert.equal(result[start.key].evidence,start.evidence);
+  assert.equal(result[end.key].evidence,end.evidence);
+  const weekStart=fact('need.starts_at','2026-11-30T00:00:00+01:00','od ponedeljka');
+  const week=byKey(sandbox.settle(turn('U redu.',[k('WEEK_FLEXIBLE'),weekStart]),[],now,ps));
+  assert.equal(week[weekStart.key].value,weekStart.value);
+  assert.equal(week['need.ends_at'].value,'2026-12-07T00:00:00+01:00');
+  for (const [utc,lo,hi] of [
+    ['2026-03-28T10:00:00Z','2026-03-29T00:00:00+01:00','2026-03-30T00:00:00+02:00'],
+    ['2026-10-24T10:00:00Z','2026-10-25T00:00:00+02:00','2026-10-26T00:00:00+01:00'],
+    ['2026-12-06T23:30:00Z','2026-12-08T00:00:00+01:00','2026-12-09T00:00:00+01:00'],
+  ]) {
+    const actual=byKey(sandbox.settle(turn('U redu.',[k('TOMORROW_FLEXIBLE')]),[],sandbox.time(new Date(utc)),ps));
+    assert.equal(actual['need.starts_at'].value,lo);
+    assert.equal(actual['need.ends_at'].value,hi);
+  }
 });
