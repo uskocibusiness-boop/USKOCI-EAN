@@ -10,7 +10,7 @@ const ts = require('typescript');
 const root = path.resolve(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'supabase/functions/uskoci-ai-interview/index.ts'), 'utf8');
 const parsed = ts.createSourceFile('index.ts', source, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
-const names = ['serbiaTimeParts', 'serbiaMidnight', 'serverTimeContext', 'validTimestamp', 'nextMonthDateEvidence', 'guardTimestampProposals', 'normalizeLocationPoint', 'normalizeAiGeographyProposal',
+const names = ['serbiaTimeParts', 'serbiaMidnight', 'serverTimeContext', 'validTimestamp', 'nextMonthDateEvidence', 'guardTimestampProposals', 'normalizeLocationPoint', 'unfoldPointAliases', 'normalizeAiGeographyProposal',
   'NEED_MISSING_WORDS', 'needMissingFacts', 'needNextStepMessage', 'needProcessState', 'guardConversationTurn'];
 const code = names.map(name => {
   const node = parsed.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === name
@@ -896,4 +896,32 @@ test('owner 06.12: the model is told where the task stands, in words, and the ne
   const yesterday = [...pljeskavica, { fact_key: 'need.schedule_kind', fact_value: 'TOMORROW_FLEXIBLE', status: 'CONFIRMED', created_at: '2026-11-08T20:00:00Z' }];
   assert.match(sandbox.state(yesterday, time), /Termin „sutra“ je rečen 08\.11\.2026, a danas je 09\.11\.2026/);
   assert.doesNotMatch(sandbox.state([...pljeskavica, { ...yesterday.at(-1), created_at: '2026-11-09T08:00:00Z' }], time), /je rečen/);
+});
+
+test('AI-6 (DEV probe 06.12): a place sent as point/points is the same place; an unclear list stays refused', () => {
+  const plain = v => JSON.parse(JSON.stringify(v));
+  const vracar = { city: 'Beograd', area: 'Vračar', label: 'Njegoševa, Vračar' };
+  assert.deepEqual(plain(sandbox.normalizeGeo({ mode: 'STATIONARY', point: vracar })), { mode: 'STATIONARY', start: vracar });
+  assert.deepEqual(plain(sandbox.normalizeGeo({ mode: 'STATIONARY', points: [{ city: 'Niš', area: 'Medijana' }] })),
+    { mode: 'STATIONARY', start: { city: 'Niš', area: 'Medijana', label: 'Medijana' } });
+  assert.deepEqual(plain(sandbox.normalizeGeo({ mode: 'POINT_TO_POINT', points: [{ city: 'Niš' }, { city: 'Novi Sad' }] })),
+    { mode: 'POINT_TO_POINT', start: { city: 'Niš', area: '', label: 'Niš' }, end: { city: 'Novi Sad', area: '', label: 'Novi Sad' } });
+  const stops = sandbox.normalizeGeo({ mode: 'MULTI_STOP', points: [{ city: 'Beograd', label: 'Zemun' }, { city: 'Beograd', label: 'Dorćol' }, { city: 'Beograd', label: 'Vračar' }] });
+  assert.deepEqual([stops.start.label, stops.waypoints.map(w => w.label), stops.end.label], ['Zemun', ['Dorćol'], 'Vračar']);
+  for (const raw of [
+    { mode: 'STATIONARY', points: [{ city: 'Beograd' }, { city: 'Niš' }] }, // which one is the place?
+    { mode: 'POINT_TO_POINT', points: [{ city: 'Niš' }] }, // a route needs both ends
+    { mode: 'STATIONARY', point: vracar, start: vracar }, // two answers for one point
+    { mode: 'STATIONARY', point: vracar, points: [vracar] },
+    { mode: 'STATIONARY', points: [] }, { mode: 'STATIONARY', point: [vracar] },
+  ]) assert.equal(sandbox.normalizeGeo(raw), null, JSON.stringify(raw));
+});
+
+test('AI-6 (DEV probe 06.12): the model is told not to call the draft ready, and not to repeat the hour question', () => {
+  // The Edge does not know which points the person confirmed (need.resolved_location never reaches it), so a reply is not replaced
+  // on that ground; the rule is the model's, worded so it is true before and after the map.
+  const state = sandbox.state(pljeskavica, time);
+  assert.match(state, /Ne recite da je nacrt ili pregled spreman ili pripremljen/);
+  assert.match(state, /sledeći korak mapa ako mesto na njoj još nije potvrđeno/);
+  assert.match(state, /ne ponavljajte pitanje: zabeležite značenje koje je po prirodi zadatka verovatnije/);
 });

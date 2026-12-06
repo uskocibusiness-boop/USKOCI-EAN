@@ -573,7 +573,8 @@ function needProcessState(activeFacts: any[], timeContext: ServerTimeContext): s
     placeStateForAi(place, restComplete),
     ...(saidOn && saidOn !== timeContext.localDate
       ? [`Termin „${relative.fact_value === 'TODAY_FLEXIBLE' ? 'danas' : relative.fact_value === 'TOMORROW_FLEXIBLE' ? 'sutra' : 'ove nedelje'}“ je rečen ${saidOn.split('-').reverse().join('.')}, a danas je ${timeContext.localDate.split('-').reverse().join('.')}: kratko proverite koji dan korisnik misli i zabeležite ga ponovo.`] : []),
-    'Dalje: kada su podaci poznati, aplikacija nudi mapu; korisnik na njoj označava i potvrđuje tačke (zadatak na daljinu nema mapu); pregled se zatim pojavljuje sam i ništa se ne objavljuje bez korisnikove potvrde. Da li je mapa otvorena, tačka potvrđena ili pregled pripremljen vidi samo aplikacija: nikada ne tvrdite da je nešto od toga urađeno; recite koji je sledeći korak.',
+    'Dalje: kada su podaci poznati, aplikacija nudi mapu; korisnik na njoj označava i potvrđuje tačke (zadatak na daljinu nema mapu); pregled se zatim pojavljuje sam i ništa se ne objavljuje bez korisnikove potvrde. Da li je mapa otvorena, tačka potvrđena ili pregled pripremljen vidi samo aplikacija: nikada ne tvrdite da je nešto od toga urađeno; recite koji je sledeći korak. Ne recite da je nacrt ili pregled spreman ili pripremljen: pregled se pojavljuje sam kada su tačke na mapi potvrđene, pa je za zadatak na fizičkom mestu sledeći korak mapa ako mesto na njoj još nije potvrđeno.',
+    'Ako ste već pitali da li je sat ujutru ili uveče, a korisnik ne odgovori na to ili traži da nastavi, ne ponavljajte pitanje: zabeležite značenje koje je po prirodi zadatka verovatnije i kažite ga u jednoj kratkoj rečenici da ga korisnik lako ispravi.',
   ].join(' ');
 }
 
@@ -789,9 +790,31 @@ function normalizeLocationPoint(p: unknown, fallbackCity = ''): { city: string; 
   return { city, area, label };
 }
 
+/**
+ * AI-6 (DEV probe 06.12.2026, Edge v244): for one place the model often sends `point` or a `points` list instead of `start`
+ * (NEED_AI_GEOGRAPHY_SHAPE top=mode+point / mode+points), and "Vračar, Njegoševa", "Niš, Medijana", "u Novom Sadu" were refused.
+ * The list is read only when its order says which point is which: one point is the start; for a route the first is the start,
+ * the last the end and (several stops only) the rest the stops. Anything else stays refused.
+ */
+function unfoldPointAliases(raw: Record<string, any>): Record<string, any> | null {
+  const hasPoint = Object.hasOwn(raw, 'point'), hasPoints = Object.hasOwn(raw, 'points');
+  if (!hasPoint && !hasPoints) return raw;
+  if (hasPoint && hasPoints || ['start','origin','from','pickup','end','destination','to','finish','dropoff','arrival','waypoints']
+    .some(key => Object.hasOwn(raw, key))) return null;
+  const { point, points, ...rest } = raw;
+  if (hasPoint) return point && typeof point === 'object' && !Array.isArray(point) || typeof point === 'string' ? { ...rest, start: point } : null;
+  if (!Array.isArray(points) || !points.length || points.length > 22) return null;
+  const mode = typeof rest.mode === 'string' ? rest.mode.toUpperCase() : '';
+  if (points.length === 1) return mode === 'POINT_TO_POINT' || mode === 'MULTI_STOP' ? null : { ...rest, start: points[0] };
+  if (mode === 'POINT_TO_POINT' && points.length === 2) return { ...rest, start: points[0], end: points[1] };
+  if (mode === 'MULTI_STOP') return { ...rest, start: points[0], waypoints: points.slice(1, -1), end: points[points.length - 1] };
+  return null;
+}
+
 function normalizeAiGeographyProposal(val: unknown, mixedExecution = false): unknown {
   if (!val || typeof val !== 'object' || Array.isArray(val)) return null;
-  const raw = val as Record<string, any>;
+  const raw = unfoldPointAliases(val as Record<string, any>);
+  if (!raw) return null;
   // Compatibility aliases may repair a wire shape, never discard an explicit
   // execution option or turn an incomplete transport into a stationary task.
   if (Object.keys(raw).some(key => !['mode','start','end','waypoints','serviceArea','origin','from','pickup',

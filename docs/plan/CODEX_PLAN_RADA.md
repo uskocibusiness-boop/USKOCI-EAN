@@ -8035,3 +8035,11 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 - **Prenos (vlasnik/Codex, samo DEV `leqcwgzvjsxugfgzdmth`):** Edge `uskoci-ai-interview` i `uskoci-worker-interview` (verify_jwt=false, kao do sada). Migracija nema. Aplikacija (mapa, mesto u razgovoru, MAP-1) traži novi APK.
 - **Posle DEV prenosa:** ≈40 plaćenih semantičkih proba (O-32, ukupno ≤10 EUR, sada ≈1,06 USD): pljeskavica (rok bez početka, grad pa mapa), ruta Niš → Novi Sad samo gradovi, „sutra do 8“, „kad se dogovorimo“, „posle 15h“, ćirilica, REMOTE, ispravka podatka, korisnikovo pitanje usred toka, JA MOGU (usluga, područje, tvrdnja o čuvanju). Ocena po značenju: nema izmišljene potvrde, jedno potrebno pitanje, nema traženja „Da“/„Gotovo“.
 - **Otvoreno:** (1) relativni datum u nacrtu koji se ne dira do sutradan i objavi se tada zadržava značenje od trenutka objave (`relative_schedule_end_v5`), a `expire_lifecycle` čita samo relativni kraj — predlog vlasniku: zamrznuti datum pri pripremi pregleda (Edge) ili SQL paket; (2) nema povlačenja termina (samo cene); (3) „radnik bira mesto“ — korisnik označava približnu tačku na mapi, bez novih struktura (odluka vlasnika); (4) nevidljiva poruka iz razgovora vlasnika nije reprodukovana — Android; (5) telefon: mapa sa gradom kao kamerom, dodir pomerenog pina (hit-test sa `icon-offset`), prelaz zuma 15, osvežavanje liste.
+
+### 2026-12-06 — AI-6: stvarna Gemini provera v244/v187 i popravke (DEV provera + IZVOR)
+- 35 poruka (14 + 4 scenarija), ≈0,36 USD (`ai_test_budget_v5` 82.241.107 → 82.601.631 µUSD). Izveštaj: `docs/plan/proofs/r45b-work-items/AI-6_GEMINI_PROVERA_20261206.md`.
+- **Potvrđeno na DEV-u:** server više ne pogađa sat; rok bez početka je `FLEXIBLE`; „kad se dogovorimo“, „posle 15h“, dan bez sata, događaj, ispravka dana i REMOTE su tačno zabeleženi; nijedna lažna tvrdnja o objavi ili čuvanju profila; ne traži se „Da“/„Gotovo“.
+- **Popravke u izvoru (čekaju prenos `uskoci-ai-interview`):**
+  - `point`/`points` se prihvataju kao isto mesto; to je uzrok odbijenih mesta Vračar, Medijana i Novi Sad, potvrđen logom oblika;
+  - uputstvo: ne govori se da je nacrt spreman i ne ponavlja se pitanje o satu.
+- **Otvoreno za vlasnika:** (1) SQL kontekst sa spiskom potvrđenih tačaka, bez koordinata; (2) trajno blokiran JA MOGU razgovor posle jednog odbijenog zahteva.
