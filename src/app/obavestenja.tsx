@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
+import { MUTUAL_CANCEL_NOTICE_TITLES } from '../data/mutualCancelClientService';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, Stack, useFocusEffect } from 'expo-router';
@@ -71,7 +72,9 @@ export default function Obavestenja() {
       : cancelledTask ? {pathname:'/moje-prijave' as const,params:{}} : {pathname:'/prilike/[id]' as const,params:{id}};
     // Inside a Dogovor the event says which part of it the person came for. Everything else keeps the
     // overview, which is where the next step is stated.
+    // O-35: a proposal to end the Dogovor by agreement (or its refusal) is answered where the Dogovor's changes are.
     const agreementTarget = (id: string) => item.eventType === 'AGREEMENT_CHANGE_PROPOSED'
+      || (item.eventType === 'EXECUTION_STATE_CHANGED' && MUTUAL_CANCEL_NOTICE_TITLES.has(item.title))
       ? {pathname:'/dogovor/[id]/izmene' as const,params:{id}}
       : {pathname:'/dogovor/[id]' as const,params:{id}};
     const go = () => { switch (target.kind) {

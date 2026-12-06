@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, BackHandler } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useFocusEffect } from 'expo-router';
@@ -11,6 +11,7 @@ import { DOGOVORENA_ZONA } from '../../lib/dogovorenoVreme';
 import { civilInstant, zonedParts } from '../calendar/calendarPresentation';
 import { AgreementActionsPresentation, type AgreementActionForm } from './AgreementActionsPresentation';
 import { AgreementActionsController, type AgreementActionsState } from './AgreementActionsController';
+import { MutualCancelSection } from './MutualCancelSection';
 import { journalFor, normalizeAgreementCommand, validProposal, type AgreementActionCommand } from './agreementActionsModel';
 import { clearAgreementUnsentDraft, readAgreementUnsentDraft, rememberAgreementUnsentDraft, agreementUnsentDraftScope } from './agreementUnsentDraft';
 import { useSyncRef } from '../../hooks/useSyncRef';
@@ -91,7 +92,8 @@ export function AgreementActionsScreen({ agreementId, start }: {
   useEffect(() => {
     if (arrived.current || state.phase !== 'READY' || !snapshot || form || review || !actionCurrent()) return;
     const cached = readAgreementUnsentDraft(draftScope);
-    const kind = start ?? cached?.form.kind;
+    // O-35: "Otkažite Dogovor" opens the hub, where ending by agreement and the one-sided cancellation stand together.
+    const kind = (start === 'CANCEL' ? undefined : start) ?? cached?.form.kind;
     if (!kind) return;
     arrived.current = true;
     openForm(kind);
@@ -212,7 +214,16 @@ export function AgreementActionsScreen({ agreementId, start }: {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => stepBack.current());
     return () => subscription.remove();
   }, []));
-  return <AgreementActionsPresentation phase={state.phase} snapshot={snapshot} accountId={accountId} error={error || state.error} message={state.message}
+  const account = useMemo(() => ({ accountId, accountRevision }), [accountId, accountRevision]);
+  const mutualCurrent = useCallback(() => sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision
+    && !['background','inactive'].includes(AppState.currentState), [accountId, accountRevision]);
+  const mutual = snapshot && state.phase === 'READY' && (snapshot.agreementStatus === 'CONFIRMED' || snapshot.agreementStatus === 'CANCELLED')
+    ? <MutualCancelSection key={`${agreementId}:${snapshot.agreementVersion}:${snapshot.agreementStatus}`} agreementId={agreementId} account={account}
+      termsVersion={snapshot.agreementStatus === 'CONFIRMED' ? snapshot.agreementVersion : null} counterpartName={snapshot.counterpartName ?? null}
+      current={mutualCurrent} disabled={busy || !!form || !!review} onEnded={() => run('refresh')}
+      onCancelAlone={snapshot.actions.canCancel ? () => openForm('CANCEL') : undefined} />
+    : undefined;
+  return <AgreementActionsPresentation phase={state.phase} mutual={mutual} snapshot={snapshot} accountId={accountId} error={error || state.error} message={state.message}
     canRetry={state.canRetry} needsReentry={state.needsReentry} journalKind={state.journal?.kind ?? null}
     form={form} review={review} proposed={proposed}
     onBack={back} onRefresh={() => run('refresh')} onOpenForm={openForm} onEdit={edit} onPrepareForm={prepareForm}
