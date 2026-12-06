@@ -655,7 +655,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           // Legacy clients get the verified text after output guards and the exact SQL
           // completion receipt. Opted-in clients replace their preview from the final readback.
           if(!wantsProvisional)send('text_delta',{text:output.assistantMessage});
-          const intentHint=conversationIntentHint(intentDecision,output.safety);
+          const intentHint=conversationIntentHint(intentDecision,output.safety,'WORKER');
           send('final',{turn,...(wantsIntent && intentHint ? {conversationIntent:intentHint} : {})});
         }
       } catch (error) { await fail(); if(!abort.signal.aborted) { try { send('safe_error',{code:

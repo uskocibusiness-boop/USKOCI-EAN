@@ -159,9 +159,16 @@ export function guardInterviewIntentOutput(value, decision, domain, currentText)
       explicitConfirmation: false, hasCorrection: false, hasUncertainty: false } } : {}) };
 }
 
-/** Attach only to an opted-in final event after the exact SQL receipt succeeds. */
-export function conversationIntentHint(decision, safety) {
-  return decision?.valid && ['ALLOW', 'CLARIFY'].includes(safety)
+/** Attach same-domain or neutral advisory metadata only after the exact SQL receipt succeeds.
+ * V1 clients used opposite-domain kinds as navigation suggestions; omit those
+ * optional hints rather than revive the retired cross-interview handoff.
+ */
+export function conversationIntentHint(decision, safety, domain) {
+  if (!decision?.valid || !['NEED', 'WORKER'].includes(domain)) return null;
+  const kind = decision.intent.kind;
+  if (domain === 'NEED' && kind.startsWith('WORKER_')
+    || domain === 'WORKER' && kind.startsWith('NEED_')) return null;
+  return ['ALLOW', 'CLARIFY'].includes(safety)
     ? { schemaVersion: INTERVIEW_INTENT_SCHEMA, ...decision.intent,
       // V1 APKs already understand CONTINUE. Finish is server-internal and
       // must not create a new client action or bypass signed review.

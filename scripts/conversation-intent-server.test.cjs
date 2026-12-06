@@ -44,7 +44,7 @@ test('stale, translated, invented, malformed and oversized evidence fails closed
     {kind:'WORKER_OFFER',evidence:'x'.repeat(501)}, {kind:'WORKER_OFFER',evidence:'Nudim\u0000prevoz'}]) {
     const out=h.takeConversationIntent({conversationIntent:intent},current);
     assert.equal(out.valid,false); assert.equal(h.intentAllowsDomain(out,'WORKER'),false);
-    assert.equal(h.conversationIntentHint(out,'ALLOW'),null);
+    assert.equal(h.conversationIntentHint(out,'ALLOW','WORKER'),null);
   }
 });
 
@@ -130,13 +130,13 @@ test('safety REVIEW/BLOCK freezes both domains and cannot emit a handoff hint',a
   for(const safety of ['REVIEW','BLOCK']) for(const domain of ['NEED','WORKER']) {
     const out=h.guardInterviewIntentOutput({... (domain==='NEED'?need():worker()),safety},d,domain);
     assert.equal(out.safety,safety); assert.equal(domain==='NEED'?out.facts.length:out.serviceChanges.length,0);
-    assert.equal(h.conversationIntentHint(d,safety),null);
+    assert.equal(h.conversationIntentHint(d,safety,domain),null);
   }
 });
 
 test('valid hint remains versioned advisory metadata, never an authority token',async()=>{
   const h=await helper,d=await decision('WORKER_OFFER','Nudim prevoz.');
-  assert.deepEqual(h.conversationIntentHint(d,'ALLOW'),{
+  assert.deepEqual(h.conversationIntentHint(d,'ALLOW','WORKER'),{
     schemaVersion:'AI_CONVERSATION_INTENT_V1',kind:'WORKER_OFFER',evidence:'Nudim prevoz.'});
   assert.equal(h.INTERVIEW_INTENT_HEADER,'x-uskoci-interview-intent');
 });
@@ -432,4 +432,21 @@ test('MIXED keeps a local natural clarification, freezes both write paths and do
     const prefixed=h.guardInterviewIntentOutput({...source,assistantMessage:'Profil je sačuvan. '+reply},d,domain,current);
     assert.equal(prefixed.assistantMessage,reply);
   }
+});
+
+// Owner 06.12.2026: old V1 clients may use the optional opposite-domain hint to offer navigation.
+test('final intent metadata never offers the opposite interview, even to V1 clients',async()=>{
+  const h=await helper,text='Potvrđena poruka.';
+  for(const domain of ['NEED','WORKER']) for(const safety of ['ALLOW','CLARIFY','REVIEW','BLOCK']) {
+    for(const kind of [...h.CONVERSATION_INTENT_KINDS,'WORKER_FINISH']) {
+      const d=await decision(kind,text);
+      const out=h.conversationIntentHint(d,safety,domain);
+      const opposite=kind.startsWith(domain==='NEED'?'WORKER_':'NEED_');
+      if(opposite || safety==='REVIEW' || safety==='BLOCK') assert.equal(out,null,domain+': '+kind+' '+safety);
+      else assert.deepEqual(out,{schemaVersion:'AI_CONVERSATION_INTENT_V1',kind:kind==='WORKER_FINISH'?'CONTINUE':kind,evidence:text});
+    }
+  }
+  const d=await decision('WORKER_OFFER',text);
+  assert.equal(h.conversationIntentHint(d,'ALLOW'),null);
+  assert.equal(h.conversationIntentHint(d,'ALLOW','UNKNOWN'),null);
 });

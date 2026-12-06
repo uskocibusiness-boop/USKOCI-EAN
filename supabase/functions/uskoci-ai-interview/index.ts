@@ -2019,7 +2019,7 @@ Deno.serve(async (req: Request) => {
   const availabilityDiagnostics = req.headers.get(AI_DIAGNOSTICS_HEADER) === AI_DIAGNOSTICS_VERSION;
   const wantsStream = req.headers.get('Accept')?.split(',').some(value => value.trim() === 'text/event-stream') === true;
   // ID-only recovery has no caller-owned text against which a client could
-  // validate a role handoff. The canonical conversation remains authoritative.
+  // validate advisory intent metadata. The canonical conversation remains authoritative.
   const wantsIntent = !recoveryMode && req.headers.get(INTERVIEW_INTENT_HEADER) === INTERVIEW_INTENT_CAPABILITY;
   // Versioned opt-in. Older clients keep the exact accepted→final event shape.
   const wantsProvisional = wantsStream && req.headers.get(AI_PROVISIONAL_STREAM_HEADER) === AI_PROVISIONAL_STREAM_VERSION;
@@ -2394,7 +2394,7 @@ Deno.serve(async (req: Request) => {
         return decodeCompletion(result.data);
       });
       const completed = locationContext ? completion.turn : completion;
-      if (completed.state === 'SUCCEEDED') completedIntentHint = conversationIntentHint(aiTurn.intentDecision, aiTurn.safety);
+      if (completed.state === 'SUCCEEDED') completedIntentHint = conversationIntentHint(aiTurn.intentDecision, aiTurn.safety, 'NEED');
       if (completed.state === 'SUCCEEDED' && aiTurn.intentAllowsChanges && pendingClarificationHint?.service) {
           // Consumption belongs to the confirmed turn, not the classifier's budget.
           const consumeSignal = new AbortController().signal;

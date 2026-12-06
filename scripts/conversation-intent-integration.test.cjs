@@ -424,7 +424,9 @@ for (const domain of ['NEED', 'WORKER']) {
       assert.equal(providerCalls(result,domain).length,1);
       assert.equal(result.calls.filter(call => /dispatch.*turn/.test(call.name)).length, 1);
       assert.equal(result.calls.some(call => /locationiq|geocod|resolve.*area|apply_legacy/.test(call.url)), false);
-      assert.deepEqual(result.events.at(-1).conversationIntent, hint(kind, text));
+      if (kind.startsWith(domain === 'NEED' ? 'WORKER_' : 'NEED_')) {
+        assert.equal(Object.hasOwn(result.events.at(-1), 'conversationIntent'), false, 'legacy client must not receive an opposite-role navigation hint');
+      } else assert.deepEqual(result.events.at(-1).conversationIntent, hint(kind, text));
     }
   });
 
