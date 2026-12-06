@@ -7993,3 +7993,6 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 ### 2026-12-06 — O-34: „ukupno · po osobi“ za prijavu na više mesta (IZVOR)
 - `udeoPoOsobi` u `src/lib/novac.ts` (samo prikaz, ništa se ne pretvara ni ne čuva; „oko“ kad se ne deli tačno). Prikazano: pregled nove prijave („Za sve ljude iz Vaše prijave · 2.000 RSD po osobi“), izmena prijave („4.000 RSD ukupno · 2.000 RSD po osobi“), izbor prijava kod naručioca („Ukupno za 2 osobe · 2.000 RSD po osobi“). Test `o34-per-person-share` 3/3, susedni testovi 131/131, tsc čist. Telefon nije proveren.
 
+### 2026-12-06 — O-33: ocene „O meni“ / „Koje sam dao/la“ sa ulogom (IZVOR)
+- Kartice ekrana Ocene nose reči vlasnika; svaka data ocena nosi ulogu iz Dogovora (`givenAs` iz učesnika `viSte`), istim rečima kao primljena („kad uskačete“ / „kad tražite pomoć“). Jedna reputacija po nalogu već važi. „Objavljena ocena se ne menja“: DEV `rpc_submit_agreement_review(_v2)` samo upisuje (bez UPDATE/upsert) — bez izmene. Test `o33-ratings-tabs` 3/3. Telefon nije proveren.
+
