@@ -75,7 +75,7 @@ test('semantic finish is Worker-only, requires actual user evidence and keeps th
     assert.equal(guarded.providerCapacityChangesJson,'[]');
     assert.equal(guarded.serviceModeChangesJson,'[{}]');
     assert.equal(guarded.assistantMessage,raw.assistantMessage);
-    assert.equal(conversationIntentHint(d,'ALLOW').kind,'CONTINUE');
+    assert.equal(conversationIntentHint(d,'ALLOW','WORKER').kind,'CONTINUE');
     assert.deepEqual(applyWorkerServiceChanges(d.output,raw.serviceChanges,{skills:[]},current,d).output.patch,{});
     assert.equal(takeConversationIntent({...raw,conversationIntent:{kind:'WORKER_FINISH',evidence:''}},current).valid,false);
     assert.equal(takeConversationIntent(raw,'Druga poruka.').valid,false);

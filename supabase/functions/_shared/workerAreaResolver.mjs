@@ -89,7 +89,7 @@ export function resolveWorkerAreaRows(request,raw){
   if(!['node','way','relation'].includes(row.osm_type)||!String(row.osm_id??'').match(/^[1-9][0-9]{0,19}$/))continue;
   const lat=Number(row.lat),lng=Number(row.lon);
   if(typeof row.lat!=='string'||typeof row.lon!=='string'||!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)continue;
-  // Equal names can describe different towns. Only an identical OSM identity or same city cluster collapses.
+  // Equal names can describe different towns. Proximity alone is not proof of identity.
   if(cityKey(city)!==cityKey(request.query))continue;
   const cleanCity=city.replace(/^Grad\s+/iu,'').trim();
   const finalCity=cleanCity.length>=2?cleanCity:city;
@@ -99,12 +99,12 @@ export function resolveWorkerAreaRows(request,raw){
    isPlace:row.class==='place',isRelation:row.osm_type==='relation'});
  }
  if(candidates.length===0)throw Error('WORKER_AREA_UNRESOLVED');
- if(candidates.length===1){const {isPlace,isRelation,...res}=candidates[0];return res;}
  const first=candidates[0];
- const areClose=candidates.every(c=>Math.abs(c.latitude-first.latitude)<0.6&&Math.abs(c.longitude-first.longitude)<0.8);
- if(!areClose)throw Error('WORKER_AREA_UNRESOLVED');
- const preferred=candidates.find(c=>c.isPlace)||candidates.find(c=>c.isRelation)||candidates[0];
- const {isPlace,isRelation,...res}=preferred;
+ // Multiple rows may represent the same provider object; never collapse
+ // different OSM identities using a broad coordinate rectangle.
+ if(candidates.some(c=>c.sourceRef!==first.sourceRef
+   ||c.latitude!==first.latitude||c.longitude!==first.longitude))throw Error('WORKER_AREA_UNRESOLVED');
+ const {isPlace,isRelation,...res}=first;
  return res;
 }
 // A free LocationIQ key allows two lookups/second. A single worker turn can

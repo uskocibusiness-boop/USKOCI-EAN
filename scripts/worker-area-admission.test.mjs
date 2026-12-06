@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { guardWorkerAreaOutput, workerAreaFailureReply } from '../supabase/functions/_shared/workerAreaAdmission.mjs';
 import { WORKER_AREA_LIMIT } from '../supabase/functions/_shared/workerRegions.mjs';
+import { resolveWorkerAreaRows } from '../supabase/functions/_shared/workerAreaResolver.mjs';
 
 const area = city => ({ kind: 'CITY', countryCode: 'RS', query: city, radiusKm: null });
 // Distinct capitalized place names, more than the area limit.
@@ -126,5 +127,24 @@ describe('Radius reuse uses exactly the resolver locality identity',()=>{
   });
   it('a newly stated number is still eligible for resolver validation, never automatically geocoded by the guard',()=>{
     const out=run(radius('Kamenice'),[old],'Kamenice i 30 km okolo.');assert.equal(out.safety,'ALLOW');assert.deepEqual(out.patch.areaRequests,[radius('Kamenice')]);
+  });
+});
+
+// AI-11.6c: no geographical identity inference from distance alone.
+describe('Worker geocoder keeps distinct same-name OSM objects unresolved',()=>{
+  const request={kind:'CITY',countryCode:'RS',query:'Kamenica',radiusKm:null};
+  const row=(id,lat='44.1',lon='20.1',type='node')=>({lat,lon,class:'place',type:'village',osm_type:type,osm_id:id,address:{village:'Kamenica',country_code:'rs'}});
+  it('several distinct same-name localities cannot collapse inside the old coordinate rectangle',()=>{
+    for(const rows of [[row('1'),row('2','44.4','20.4')],[row('1'),row('2')],[row('1'),row('1','44.1','20.1','way')]])assert.throws(()=>resolveWorkerAreaRows(request,rows),/WORKER_AREA_UNRESOLVED/);
+  });
+  it('duplicate consistent source rows may collapse, conflicting coordinates cannot',()=>{
+    assert.equal(resolveWorkerAreaRows(request,[row('1'),row('1')]).sourceRef,'osm:node:1');
+    assert.throws(()=>resolveWorkerAreaRows(request,[row('1'),row('1','44.4')]),/WORKER_AREA_UNRESOLVED/);
+  });
+  it('one valid row still resolves and incompatible countries are ignored',()=>{
+    const other={...row('2'),address:{village:'Kamenica',country_code:'ba'}};
+    const resolved=resolveWorkerAreaRows(request,[other,row('1')]);
+    assert.equal(resolved.sourceRef,'osm:node:1');assert.equal(resolved.city,'Kamenica');
+    assert.equal(resolved.latitude,44.1);assert.equal(resolved.longitude,20.1);
   });
 });
