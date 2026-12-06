@@ -7945,3 +7945,6 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 
 ### 2026-12-06 — WI-52 FA-101: pitanje o dozvoli se povlači sa promenom naloga i odlaskom u pozadinu (IZVOR)
 - Test `fa101-permission-ask-retire` 2/2 (pada na starom kodu); npm test 2371/2371; tsc PASS. Android: NIJE provereno.
+
+### 2026-12-06 — WI-52 presek: svih 18 F/FA obrađeno (IZVOR)
+- Ispravljeno: F-111, F-114, F-173 (DEV), F-264, F-265, F-266, FA-056, FA-071, FA-076, FA-077, FA-092, FA-096, FA-097, FA-101, FA-106; odlukom vlasnika: F-012 (bez izmene), FA-005; zaštita testom: F-180. Otvoreno: jedinstven vizuelni ugovor stanja (`OutcomeUncertain`/`OfflineLine` nekorišćeni) i Android provera. WI-52 ostaje DELIMIČNO.
