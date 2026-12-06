@@ -12,7 +12,7 @@ const source = fs.readFileSync(path.join(root, 'supabase/functions/uskoci-ai-int
 const parsed = ts.createSourceFile('index.ts', source, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
 const names = ['serbiaTimeParts', 'serbiaMidnight', 'serverTimeContext', 'validTimestamp', 'nextMonthDateEvidence', 'guardTimestampProposals', 'normalizeLocationPoint', 'unfoldPointAliases', 'normalizeAiGeographyProposal',
   'NEED_MISSING_WORDS', 'needMissingFacts', 'mapStepPending', 'needNextStepMessage', 'SLOT_NAME', 'slotName', 'needStepState', 'claimPlaceState', 'needProcessState', 'guardConversationTurn',
-  'RELATIVE_KINDS', 'shortDate', 'dayAfter', 'relativeScheduleWindow', 'relativeScheduleConflict', 'rejectRelativeSchedule', 'settleSchedule', 'settleAdmittedSchedule', 'effectiveNeedFacts', 'needTurnPersistenceProposals',
+  'RELATIVE_KINDS', 'shortDate', 'dayAfter', 'relativeScheduleWindow', 'relativeDateKindMatches', 'relativeScheduleConflict', 'rejectRelativeSchedule', 'settleSchedule', 'settleAdmittedSchedule', 'effectiveNeedFacts', 'needTurnPersistenceProposals',
   'PRICE_MODES', 'PRICE_BASES', 'SCHEDULE_KINDS', 'interviewFactKeySet', 'DIALOGUE_VALUES', 'SCHEDULE_LIMITS',
   'parseSafety', 'rejectManualOnlyFacts', 'valueMatchesType', 'valueMatchesContract', 'parseV2Output'];
 const code = names.map(name => {
@@ -1287,4 +1287,38 @@ test('AI-8.3: relative dates preserve repeated bounds, evidence, civil week and 
     assert.equal(actual['need.starts_at'].value,lo);
     assert.equal(actual['need.ends_at'].value,hi);
   }
+});
+
+test('AI-8.4: day-only relative correction can be FLEXIBLE without reserving the entire day', () => {
+  const now=sandbox.time(new Date('2026-12-06T10:00:00Z'));
+  const ps={confirmedSlots:[],reviewPrepared:false};
+  const previous=active([['need.schedule_kind','FLEXIBLE'],['need.starts_at','2026-12-07T00:00:00+01:00'],['need.ends_at','2026-12-08T00:00:00+01:00']]);
+  const kind=fact('need.schedule_kind','FLEXIBLE','prekosutra');
+  const start=fact('need.starts_at','2026-12-08T00:00:00+01:00','prekosutra');
+  const end=fact('need.ends_at','2026-12-09T00:00:00+01:00','prekosutra');
+  const runCase=(proposals,input='Ne sutra, ipak prekosutra.')=>{
+    const message=turn('U redu, prekosutra.',proposals,'','ACK');
+    message.dialogue.scheduleLimits='REPLACE';
+    return run(message,input,previous,[],now,false,ps);
+  };
+  const result=runCase([kind,start,end]);
+  assert.equal(result.safety,'ALLOW');
+  assert.equal(sandbox.effective(previous,result).get('need.schedule_kind'),'FLEXIBLE');
+  assert.equal(sandbox.effective(previous,result).get('need.starts_at'),start.value);
+  assert.equal(sandbox.effective(previous,result).get('need.ends_at'),end.value);
+  for (const proposals of [[kind],[kind,start,{...end,value:'2026-12-10T00:00:00+01:00'}],[kind,{...start,value:'2026-12-07T00:00:00+01:00'},end]]) {
+    const out=runCase(proposals);
+    assert.equal(out.safety,'CLARIFY');
+    assert.equal(out.proposals.some(p=>['need.schedule_kind','need.starts_at','need.ends_at'].includes(p.key)),false);
+    assert.equal(out.scheduleBoundsCleared,undefined);
+  }
+  // Keep the established behavior for a correction of a genuine appointment.
+  const fixed=runCase([{...kind,value:'FIXED_WINDOW'},{...start,value:'2026-12-08T09:00:00+01:00'}]);
+  assert.equal(fixed.safety,'ALLOW');
+  assert.equal(sandbox.effective(previous,fixed).get('need.schedule_kind'),'FIXED_WINDOW');
+});
+test('AI-8.4: Gemini instruction differentiates day choice, deadline and explicit all-day appointment', () => {
+  assert.ok(source.includes('a day without an hour is a flexible choice during that day'));
+  assert.ok(source.includes('"do petka" = FLEXIBLE with only the exclusive midnight after Friday'));
+  assert.ok(source.includes('Only an explicitly required all-day work interval or all-day event is FIXED_WINDOW'));
 });
