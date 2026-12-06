@@ -29,6 +29,8 @@ export const applicationSelectionErrors: Readonly<Record<string, string>> = {
   RESPONSE_ALREADY_SELECTED: 'Ova prijava je već izabrana. Otvorite svoje Dogovore.',
   // Owner decision 2026-11-20: a withdrawn application is final for that task.
   APPLICATION_WITHDRAWN_FINAL: 'Povukli ste prijavu za ovaj zadatak. Ponovna prijava nije moguća.',
+  // O-31 (owner, 06.12.2026): a cancelled Dogovor is final for that task too.
+  AGREEMENT_CANCELLED_FINAL: 'Saradnja na ovom zadatku je otkazana. Ponovna prijava nije moguća.',
   APPLICATION_NOTE_CONTACT: APPLICATION_NOTE_CONTACT_MESSAGE,
   RESPONSE_VERSION_NOT_FOUND: 'Ova verzija prijave više nije dostupna. Osvežite prijave i pokušajte ponovo.',
   RESPONSE_NEED_MISMATCH: 'Ova prijava ne pripada ovom zadatku. Osvežite prijave i pokušajte ponovo.',
@@ -121,6 +123,8 @@ const conclusiveSubmitSqlstate: Readonly<Record<string, string>> = {
   FIXED_WINDOW_START_PASSED: '22023',
   // marketplace_safety_20261121 candidate: refused before any write; an idempotent replay returns earlier.
   APPLICATION_WITHDRAWN_FINAL: 'P0001',
+  // r10_reseal_package_20261206 (O-31): refused before any write; an idempotent replay returns earlier.
+  AGREEMENT_CANCELLED_FINAL: 'P0001',
 };
 export type ApplicationSubmitRefusal = {
   ok: false; kod: string; poruka: string; applicationRefusal: true;
