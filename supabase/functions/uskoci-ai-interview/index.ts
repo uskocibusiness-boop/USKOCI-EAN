@@ -803,7 +803,7 @@ function geographyShape(raw: unknown): string {
     ...(Array.isArray(r.waypoints) ? ['waypoints=' + r.waypoints.length] : [])].join(' ');
 }
 
-function normalizeLocationPoint(p: unknown, fallbackCity = ''): { city: string; area: string; label: string } | null {
+function normalizeLocationPoint(p: unknown): { city: string; area: string; label: string } | null {
   if (!p) return null;
   let city = '';
   let area = '';
@@ -811,14 +811,8 @@ function normalizeLocationPoint(p: unknown, fallbackCity = ''): { city: string; 
   if (typeof p === 'string') {
     const trimmed = p.trim();
     if (!trimmed) return null;
-    if (trimmed.includes(',')) {
-      const parts = trimmed.split(',').map(s => s.trim()).filter(Boolean);
-      label = parts[0] || '';
-      city = parts[1] || '';
-      area = parts.length > 2 ? parts[2] : label;
-    } else {
-      label = trimmed;
-    }
+    // A legacy string is search text, not a structured city/area assertion.
+    label = trimmed;
   } else if (typeof p === 'object' && !Array.isArray(p)) {
     const rec = p as Record<string, unknown>;
     if (Object.keys(rec).some(key => !['city','area','label'].includes(key)
@@ -830,22 +824,8 @@ function normalizeLocationPoint(p: unknown, fallbackCity = ''): { city: string; 
     return null;
   }
 
-  // Detect city from well-known Serbian neighborhoods if city is not explicitly stated
-  const lowerArea = (area || label).toLowerCase();
-  if (!city) {
-    if (/(?:dorćol|dorcol|vracar|vračar|zvezdara|novi beograd|zemun|palilula|voždovac|vozdovac|čukarica|cukarica|rakovica|senjak|dedinje|karaburma|mirijevo|banovo brdo|vidikovac|borča|borca|bežanijska kosa|bezanijska kosa|konjarnik|dušanovac|dusanovac|autokomanda|slavija|zeleni venac|terazije|kumodraž|žarkovo|zarkovo|cerak)/iu.test(lowerArea)) {
-      city = 'Beograd';
-    } else if (/(?:liman|detelinara|grbavica|petrovaradin|novo naselje|telep|podbara|sremska kamenica|veternik|rotkvarija|salajka)/iu.test(lowerArea)) {
-      city = 'Novi Sad';
-    } else if (/(?:medijana|pantelej|crveni krst|durlan|trošarina|trosarina)/iu.test(lowerArea)) {
-      city = 'Niš';
-    } else if (/(?:aerodrom|pivara|bubanj|stanovovo|sušica|susica|bresnica|erdoglija)/iu.test(lowerArea)) {
-      city = 'Kragujevac';
-    } else if (fallbackCity) {
-      city = fallbackCity;
-    }
-  }
-
+  // Keep the model's structured locality only. The same label can exist in
+  // several cities; the geocoder and the person's map confirmation resolve it.
   if (!label && area) label = area;
   if (!label && city) label = city;
   if (!area && label && label.toLowerCase() !== city.toLowerCase()) area = label;
@@ -901,12 +881,10 @@ function normalizeAiGeographyProposal(val: unknown, mixedExecution = false): unk
     ? null : { mode: 'REMOTE', ...option };
 
   const start = normalizeLocationPoint(rawStartInput);
-  const end = normalizeLocationPoint(rawEndInput, start?.city);
+  const end = normalizeLocationPoint(rawEndInput);
   const serviceArea = normalizeLocationPoint(raw.serviceArea);
   if (rawStartInput != null && !start || rawEndInput != null && !end || raw.serviceArea != null && !serviceArea) return null;
-  if (start && !start.city && end?.city) start.city = end.city;
-  if (end && !end.city && start?.city) end.city = start.city;
-  const waypoints = rawWaypoints.map((w: unknown) => normalizeLocationPoint(w, start?.city));
+  const waypoints = rawWaypoints.map((w: unknown) => normalizeLocationPoint(w));
   if (waypoints.some(w => !w)) return null;
 
   switch (mode) {

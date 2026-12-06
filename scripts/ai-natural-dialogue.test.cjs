@@ -626,40 +626,35 @@ test('a complete remote task still stops optional description questions without 
   assert.equal(out.dialogue.next,'REVIEW'); assert.doesNotMatch(out.assistantMessage,/\?/u);
 });
 
-test('transport/moving geography normalizes alternative keys, routes and inherits city for both points',()=>{
-  // 1. Destination key fallback and city inheritance
-  const rawTransport = {
-    mode: 'POINT_TO_POINT',
-    start: { city: 'Beograd', area: 'Dorćol', label: 'Dorćol' },
-    destination: { area: 'Zvezdara', label: 'Zvezdara' }
-  };
-  const normalized = sandbox.normalizeGeo(rawTransport);
-  assert.equal(normalized.mode, 'POINT_TO_POINT');
-  assert.equal(normalized.start.city, 'Beograd');
-  assert.equal(normalized.end.city, 'Beograd');
-  assert.equal(normalized.end.area, 'Zvezdara');
-
-  // 2. Serbian neighborhood recognition without explicit city
-  const rawNeighborhoods = {
-    mode: 'PREVOZ',
-    start: 'Dorćol',
-    end: 'Zvezdara'
-  };
-  const norm2 = sandbox.normalizeGeo(rawNeighborhoods);
-  assert.equal(norm2.mode, 'POINT_TO_POINT');
-  assert.equal(norm2.start.city, 'Beograd');
-  assert.equal(norm2.end.city, 'Beograd');
-
-  // 3. Novi Sad neighborhoods
-  const rawNS = {
-    mode: 'TRANSPORT',
-    start: { area: 'Liman' },
-    to: { area: 'Grbavica' }
-  };
-  const norm3 = sandbox.normalizeGeo(rawNS);
-  assert.equal(norm3.mode, 'POINT_TO_POINT');
-  assert.equal(norm3.start.city, 'Novi Sad');
-  assert.equal(norm3.end.city, 'Novi Sad');
+test('transport geography preserves each independent place without inferring or copying a city',()=>{
+  const normalize = sandbox.normalizeGeo;
+  const route = normalize({ mode:'POINT_TO_POINT',
+    start:{ city:'Beograd', area:'Dorćol', label:'Dorćol' },
+    destination:{ area:'Zvezdara', label:'Zvezdara' } });
+  assert.equal(route.mode,'POINT_TO_POINT');
+  assert.equal(route.start.city,'Beograd');
+  assert.equal(route.end.city,'');
+  assert.equal(route.end.area,'Zvezdara');
+  for (const label of ['Palilula','Aerodrom','Dorćol','Liman','Grbavica','Аеродром','nepoznato naselje']) {
+    const geo = normalize({ mode:'STATIONARY', start:label });
+    assert.equal(geo.start.city,'',label);
+    assert.equal(geo.start.label,label);
+  }
+  const comma = normalize({ mode:'STATIONARY', point:'Palilula, Niš, Srbija' });
+  assert.equal(comma.start.city,'');
+  assert.equal(comma.start.label,'Palilula, Niš, Srbija');
+  const reverse = normalize({mode:'POINT_TO_POINT',start:'Palilula',end:{city:'Niš'}});
+  assert.equal(reverse.start.city,'');
+  assert.equal(reverse.end.city,'Niš');
+  const stops = normalize({mode:'MULTI_STOP',start:{city:'Novi Sad'},waypoints:[{area:'Aerodrom'}],end:{city:'Niš',area:'Palilula'}});
+  assert.equal(stops.start.city,'Novi Sad');
+  assert.equal(stops.waypoints[0].city,'');
+  assert.equal(stops.waypoints[0].label,'Aerodrom');
+  assert.equal(stops.end.city,'Niš');
+  const legacy = normalize({mode:'PREVOZ',start:'Dorćol',to:'Zvezdara'});
+  assert.equal(legacy.mode,'POINT_TO_POINT');
+  assert.equal(legacy.start.city,'');
+  assert.equal(legacy.end.city,'');
 });
 
 test('incomplete routes, invalid stops and unsupported modes are never silently narrowed',()=>{
