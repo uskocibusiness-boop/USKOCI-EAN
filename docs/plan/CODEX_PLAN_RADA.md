@@ -8043,3 +8043,21 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
   - `point`/`points` se prihvataju kao isto mesto; to je uzrok odbijenih mesta Vračar, Medijana i Novi Sad, potvrđen logom oblika;
   - uputstvo: ne govori se da je nacrt spreman i ne ponavlja se pitanje o satu.
 - **Otvoreno za vlasnika:** (1) SQL kontekst sa spiskom potvrđenih tačaka, bez koordinata; (2) trajno blokiran JA MOGU razgovor posle jednog odbijenog zahteva.
+
+### 2026-12-06 — AI-7: stanje mape/pregleda za AI, nastavak posle odbijanja, termin (IZVOR, DEV čeka redosled)
+- Odluke vlasnika 06.12 (1–6). Dokaz: `docs/plan/proofs/r45b-work-items/AI-7_STANJE_TERMIN_NASTAVAK_20261206.md`.
+- **SQL** `scripts/sql/ai7_turn_state_20261206.sql` (preimage-ograda, rollback u paru):
+  - `ai_need_turn_context` daje `placeState` (potvrđene tačke za TRENUTNO mesto, bez koordinata, i da li je pregled pripremljen);
+  - claim JA MOGU vraća BLOCK→CLARIFY;
+  - apply prihvata `CLEAR_SCHEDULE_BOUNDS`.
+- **Edge:**
+  - `uskoci-ai-interview`: stanje mape i pregleda u uputstvu; „sutra“ se pamti kao stvarni datum; stare granice se brišu pri promeni vrste termina; sat se ne izmišlja.
+  - `uskoci-worker-interview`: poruka posle odbijanja.
+  - `_shared/workerServiceModeContext.mjs`: pitanje o svojstvu se postavlja jednom, ostaje obavezno.
+- **Aplikacija** (`nova.tsx`, `profil/razgovor.tsx`, `aiNeedV2Ui.ts`): unos ostaje otvoren posle odbijenog zahteva, za šta treba novi APK.
+- **Testovi:**
+  - pun `npm test` 2437/2437;
+  - tsc i `deno check` PASS;
+  - `ai7-turn-state` 5/5 (PGlite, byte-exact DEV tela).
+- **DEV preflight:** sva tri md5 se poklapaju. Migracija NIJE primenjena: prvo vlasnik ili Codex prenosi oba Edge-a, pa zatim SQL. Posle toga dolaze stvarne Gemini probe (O-32).
+

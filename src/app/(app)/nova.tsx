@@ -351,7 +351,8 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
     navigating.current = true; setNavigatingShown(true); voice.controller.cancel('navigation'); action(); };
   const back = () => navigate(() => router.canGoBack() ? router.back() : router.replace('/potrebe'));
   const knownRetry = !!pending?.body && (!pending.locationContext || dialogueEnabled) && turn?.clientRequestId === pending.id && turn.retryAllowed;
-  const writable = stanje?.status === 'OPEN' && stanje.safety !== 'BLOCK' && !abandoningShown;
+  // Owner, 06.12.2026: one refused request does not lock the conversation; the next message is screened again by the server.
+  const writable = stanje?.status === 'OPEN' && !abandoningShown;
   const canSubmit = shownCurrent && writable && editor.loaded && !editor.loading && !radi && !editor.uncertain && (!pending || knownRetry);
   const prepared = editor.data?.preparedRecovery;
   const preparedAvailable = !!pending && pending.body === null && prepared?.canResume === true && prepared.state === 'PREPARED'
@@ -677,7 +678,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
     return confirmed;
   };
   const restart = () => {
-    if (restartBlocked() || stanje?.status !== 'OPEN' || stanje.safety === 'BLOCK' || stanje.review.boundNeedId) return;
+    if (restartBlocked() || stanje?.status !== 'OPEN' || stanje.review.boundNeedId) return;
     const owner = restartOwner.current;
     const ownsRestart = () => !!owner && restartOwner.current === owner && isCurrent();
     confirmation.ask({ title: 'Početi novi razgovor?',
@@ -816,7 +817,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken, handof
     abandonLabel={abandoningShown ? 'Pokušajte ponovo da napustite razgovor' : 'Napustite razgovor'}
     onNewTask={stanje.status === 'COMPLETED' || stanje.status === 'ABANDONED' ? noviZadatak : undefined}
     newTaskDisabled={!actable || !!pending}
-    onRestart={stanje.status === 'OPEN' && stanje.safety !== 'BLOCK' && !stanje.review.boundNeedId && (!!razgovorId || !!unos) ? restart : undefined}
+    onRestart={stanje.status === 'OPEN' && !stanje.review.boundNeedId && (!!razgovorId || !!unos) ? restart : undefined}
     restartDisabled={restartBlockedShown}
     onBack={back} onSend={posalji} onRefresh={osvezi} onAbandon={napusti}
     onChange={value => { if (canAct() && writable && !request.current) {

@@ -572,7 +572,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
         if (output.safety==='REVIEW' || output.safety==='BLOCK') {
           output={...output,patch:{},assistantMessage:output.safety==='REVIEW'
             ? 'Ovaj predlog je označen za dodatnu proveru i ne može da se sačuva. Nacrt nije promenjen.'
-            : 'Ovaj zahtev ne mogu da obradim. Nacrt nije promenjen.'};
+            : 'Ovaj zahtev ne mogu da prihvatim i nacrt nije promenjen. Ako nudite neku drugu uslugu, slobodno je opišite.'};
         }
         let builtTaxonomy: any = null;
         if (singlePassActive && intentAllowsChanges && serviceChangesValid && ['ALLOW','CLARIFY'].includes(output.safety)) {

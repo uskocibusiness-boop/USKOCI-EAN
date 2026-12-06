@@ -11,7 +11,8 @@ const root = path.resolve(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'supabase/functions/uskoci-ai-interview/index.ts'), 'utf8');
 const parsed = ts.createSourceFile('index.ts', source, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
 const names = ['serbiaTimeParts', 'serbiaMidnight', 'serverTimeContext', 'validTimestamp', 'nextMonthDateEvidence', 'guardTimestampProposals', 'normalizeLocationPoint', 'unfoldPointAliases', 'normalizeAiGeographyProposal',
-  'NEED_MISSING_WORDS', 'needMissingFacts', 'needNextStepMessage', 'needProcessState', 'guardConversationTurn'];
+  'NEED_MISSING_WORDS', 'needMissingFacts', 'mapStepPending', 'needNextStepMessage', 'SLOT_NAME', 'slotName', 'needStepState', 'claimPlaceState', 'needProcessState', 'guardConversationTurn',
+  'RELATIVE_KINDS', 'shortDate', 'dayAfter', 'settleSchedule', 'needTurnPersistenceProposals'];
 const code = names.map(name => {
   const node = parsed.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === name
     || ts.isVariableStatement(n) && n.declarationList.declarations.some(d => d.name.getText(parsed) === name));
@@ -35,8 +36,12 @@ const sandbox = {
   NEED_FACT_V2_DEFINITIONS: contract('src/contracts/needFactsV2.ts').NEED_FACT_V2_DEFINITIONS,
   mapCanOpen: contract('src/contracts/placeReadiness.ts').mapCanOpen,
   placeStateForAi: contract('src/contracts/placeReadiness.ts').placeStateForAi,
+  confirmedSlots: contract('src/contracts/placeReadiness.ts').confirmedSlots,
+  placeSlots: contract('src/contracts/placeReadiness.ts').placeSlots,
+  cleanGeography: v => v,
+  exact: (v, keys) => !!v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === keys.length && keys.every(k => Object.hasOwn(v, k)),
 };
-vm.runInNewContext(js + '\nthis.run = guardConversationTurn; this.time = serverTimeContext; this.month = nextMonthDateEvidence; this.normalizeGeo = normalizeAiGeographyProposal; this.state = needProcessState;', sandbox);
+vm.runInNewContext(js + '\nthis.run = guardConversationTurn; this.time = serverTimeContext; this.month = nextMonthDateEvidence; this.normalizeGeo = normalizeAiGeographyProposal; this.state = needProcessState; this.claimPlace = claimPlaceState; this.settle = settleSchedule; this.persist = needTurnPersistenceProposals;', sandbox);
 const time = sandbox.time(new Date('2026-11-09T11:00:00Z'));
 const fact = (key, value, evidence = '') => ({ key, value, evidence, confidence: 1, displayValue: String(value) });
 const active = entries => entries.map(([key, value]) => ({fact_key: key, fact_value: value, status: 'CONFIRMED'}));
@@ -44,8 +49,8 @@ const turn = (assistantMessage, proposals = [], questionKey = '', next = 'ASK') 
   safety: 'ALLOW', assistantMessage, proposals,
   dialogue: { next, questionKey, taskRelation: 'CONTINUE', priceUnit: 'UNSPECIFIED', schedulePattern: 'UNSPECIFIED' },
 });
-const run = (value, input, facts = [], history = [], currentTime = time, pendingDeadline = false) =>
-  sandbox.run(value, input, history, facts, currentTime, undefined, pendingDeadline);
+const run = (value, input, facts = [], history = [], currentTime = time, pendingDeadline = false, placeState = null) =>
+  sandbox.run(value, input, history, facts, currentTime, undefined, pendingDeadline, placeState);
 
 test('WI-30: a rejected place keeps Gemini’s safe question without claiming it was saved', async () => {
   const node = parsed.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === 'rejectedGeographyReply');
@@ -917,11 +922,85 @@ test('AI-6 (DEV probe 06.12): a place sent as point/points is the same place; an
   ]) assert.equal(sandbox.normalizeGeo(raw), null, JSON.stringify(raw));
 });
 
-test('AI-6 (DEV probe 06.12): the model is told not to call the draft ready, and not to repeat the hour question', () => {
+test('AI-6/AI-7: the model is told not to call the draft ready, and not to repeat nor invent an ambiguous hour', () => {
   // The Edge does not know which points the person confirmed (need.resolved_location never reaches it), so a reply is not replaced
   // on that ground; the rule is the model's, worded so it is true before and after the map.
   const state = sandbox.state(pljeskavica, time);
   assert.match(state, /Ne recite da je nacrt ili pregled spreman ili pripremljen/);
   assert.match(state, /sledeći korak mapa ako mesto na njoj još nije potvrđeno/);
-  assert.match(state, /ne ponavljajte pitanje: zabeležite značenje koje je po prirodi zadatka verovatnije/);
+  // Owner, 06.12.2026: a clear meaning is recorded and shown; a really open one is asked once and never invented.
+  assert.match(state, /ako ga priroda zadatka ili razgovor jasno određuje, zabeležite to značenje i navedite ga/);
+  assert.match(state, /ne ponavljajte pitanje i ne izmišljajte sat: zabeležite samo dan, bez sata/);
+  assert.doesNotMatch(state, /verovatnije/);
+});
+
+test('AI-7: "sutra" keeps the meant day; a schedule changed to flexible or "po dogovoru" keeps no stale bound', () => {
+  const plain = v => JSON.parse(JSON.stringify(v));
+  const now = sandbox.time(new Date('2026-12-06T10:00:00Z')); // Sunday 6.12.2026, 11:00 in Belgrade
+  const ps = { confirmedSlots: [], reviewPrepared: false };
+  const byKey = r => Object.fromEntries(r.proposals.map(p => [p.key, p]));
+  const tomorrow = byKey(sandbox.settle(turn('U redu.', [fact('need.schedule_kind', 'TOMORROW_FLEXIBLE', 'sutra')]), [], now, ps));
+  assert.equal(tomorrow['need.schedule_kind'].value, 'FLEXIBLE');
+  assert.equal(tomorrow['need.schedule_kind'].displayValue, 'Sutra (7.12.)');
+  assert.equal(tomorrow['need.starts_at'].value, '2026-12-07T00:00:00+01:00');
+  assert.equal(tomorrow['need.ends_at'].value, '2026-12-08T00:00:00+01:00');
+  assert.equal(tomorrow['need.ends_at'].displayValue, 'Do kraja 7.12.');
+  // A bound the person gave inside that day stays ("sutra posle 15h").
+  const after3 = byKey(sandbox.settle(turn('U redu.', [fact('need.schedule_kind', 'TOMORROW_FLEXIBLE', 'sutra posle 15h'),
+    fact('need.starts_at', '2026-12-07T15:00:00+01:00', 'posle 15h')]), [], now, ps));
+  assert.equal(after3['need.starts_at'].value, '2026-12-07T15:00:00+01:00');
+  assert.equal(after3['need.starts_at'].displayValue, 'Od 7.12. u 15:00');
+  const today = byKey(sandbox.settle(turn('U redu.', [fact('need.schedule_kind', 'TODAY_FLEXIBLE', 'danas')]), [], now, ps));
+  assert.equal(today['need.starts_at'], undefined, 'today has no start in the past');
+  assert.equal(today['need.ends_at'].value, '2026-12-07T00:00:00+01:00');
+  const week = byKey(sandbox.settle(turn('U redu.', [fact('need.schedule_kind', 'WEEK_FLEXIBLE', 'ove nedelje')]), [], now, ps));
+  assert.equal(week['need.ends_at'].value, now.nextCalendarWeek.startsAt);
+  // Changed to "po dogovoru": the old fixed bounds are cleared through the server action, together with the new kind.
+  const fixed = active([['need.schedule_kind', 'FIXED_WINDOW'], ['need.starts_at', '2026-12-07T08:00:00+01:00'], ['need.ends_at', '2026-12-07T12:00:00+01:00']]);
+  const agreed = sandbox.settle(turn('U redu, po dogovoru.', [fact('need.schedule_kind', 'FLEXIBLE', 'po dogovoru')]), fixed, now, ps);
+  assert.equal(agreed.scheduleBoundsCleared, true);
+  assert.deepEqual(plain(sandbox.persist(agreed)).map(p => p.action ?? p.key), ['CLEAR_SCHEDULE_BOUNDS', 'need.schedule_kind']);
+  // Same kind, a refused turn, or an Edge without the AI-7 server state: nothing is cleared.
+  assert.equal(sandbox.settle(turn('U redu.', [fact('need.schedule_kind', 'FIXED_WINDOW', 'u 9')]), fixed, now, ps).scheduleBoundsCleared, undefined);
+  assert.equal(sandbox.settle({ ...turn('Ne.', [fact('need.schedule_kind', 'FLEXIBLE', 'x')]), safety: 'REVIEW' }, fixed, now, ps).scheduleBoundsCleared, undefined);
+  assert.equal(sandbox.settle(turn('U redu.', [fact('need.schedule_kind', 'FLEXIBLE', 'po dogovoru')]), fixed, now, null).scheduleBoundsCleared, undefined);
+  assert.deepEqual(plain(sandbox.persist({ ...agreed, safety: 'REVIEW' })).map(p => p.action ?? p.key), ['need.schedule_kind']);
+  // "Sutra" after a fixed term: the new day replaces both bounds; nothing stale remains to clear.
+  const moved = sandbox.settle(turn('U redu.', [fact('need.schedule_kind', 'TOMORROW_FLEXIBLE', 'sutra')]), fixed, now, ps);
+  assert.equal(moved.scheduleBoundsCleared, undefined);
+  const movedToday = sandbox.settle(turn('U redu.', [fact('need.schedule_kind', 'TODAY_FLEXIBLE', 'danas')]), fixed, now, ps);
+  assert.equal(movedToday.scheduleBoundsCleared, true, 'the old 8:00 start would otherwise stay');
+});
+
+test('AI-7: the server state of the map and the review reaches the model and decides the next step', () => {
+  const input = 'Treba mi pomoć da se prenesu kutije iz podruma u stan, Novi Beograd, blok 45, u četvrtak, 3000 ukupno';
+  const geo = {mode:'STATIONARY',start:{city:'Beograd',area:'Blok 45',label:'Blok 45, Novi Beograd'}};
+  const proposals = [fact('need.title','Prenos kutija',input), fact('need.category','Nošenje',input), fact('need.description','Prenos kutija iz podruma',input),
+    fact('need.people_needed',1,input), fact('need.price_mode','MY_PRICE','3000'), fact('need.price_rsd',3000,'3000'),
+    fact('need.schedule_kind','FLEXIBLE','u četvrtak'), fact('need.task_country_code','RS',input), fact('need.task_geography',geo,'Novi Beograd, blok 45')];
+  const claim = 'Sve ključne detalje sam zabeležio. Možete pogledati pripremljeni nacrt zadatka.';
+  // The server knows the point still waits on the map: the claim is replaced by the true next step.
+  const pending = run(turn(claim, proposals, '', 'REVIEW'), input, [], [], time, false, {confirmedSlots: [], reviewPrepared: false});
+  assert.match(pending.assistantMessage, /mapi/); assert.doesNotMatch(pending.assistantMessage, /pripremljeni nacrt/);
+  // The point is already confirmed for this place (facts known before the message): the model's reply is true and stays.
+  const known = active(proposals.map(p => [p.key, p.value]));
+  assert.equal(run(turn(claim, [], '', 'REVIEW'), 'Hvala', known, [], time, false, {confirmedSlots: ['start'], reviewPrepared: true}).assistantMessage, claim);
+  // The same reply that MOVES the place makes the old confirmation stale: the map comes again.
+  const moved = proposals.map(p => p.key === 'need.task_geography' ? fact('need.task_geography', {mode:'STATIONARY',start:{city:'Beograd',area:'Zemun',label:'Zemun'}}, 'ipak Zemun') : p);
+  assert.match(run(turn(claim, moved, '', 'REVIEW'), 'ipak Zemun', known, [], time, false, {confirmedSlots: ['start'], reviewPrepared: true}).assistantMessage, /mapi/);
+  // No server knowledge (older SQL): nothing is replaced on a guess.
+  assert.equal(run(turn(claim, proposals, '', 'REVIEW'), input).assistantMessage, claim);
+  // What the model is told, in words, without coordinates.
+  assert.match(sandbox.state(known, time, {confirmedSlots: [], reviewPrepared: false}), /Na mapi još nije potvrđena nijedna tačka\. Pregled zadatka još nije pripremljen\./);
+  assert.match(sandbox.state(known, time, {confirmedSlots: ['start'], reviewPrepared: true}), /Sve tačke na mapi korisnik je potvrdio\. Pregled zadatka je pripremljen u aplikaciji/);
+  assert.match(sandbox.state(known, time, {confirmedSlots: ['start'], reviewPrepared: false}), /Pregled zadatka aplikacija upravo priprema sama/);
+  const route = active([...proposals.filter(p => p.key !== 'need.task_geography').map(p => [p.key, p.value]),
+    ['need.task_geography', {mode:'POINT_TO_POINT',start:{city:'Niš',area:'',label:'Niš'},end:{city:'Novi Sad',area:'',label:'Novi Sad'}}]]);
+  assert.match(sandbox.state(route, time, {confirmedSlots: ['start'], reviewPrepared: false}), /Na mapi je potvrđeno: polazište; još nije: odredište\./);
+  assert.doesNotMatch(sandbox.state(route, time, {confirmedSlots: ['start'], reviewPrepared: false}), /lat|lng|latitude/);
+  assert.doesNotMatch(sandbox.state(known, time), /Pregled zadatka je pripremljen|nijedna tačka/, 'without server state nothing is claimed');
+  // The claim context is checked strictly.
+  assert.deepEqual(JSON.parse(JSON.stringify(sandbox.claimPlace({confirmedSlots: ['start', 'waypoints/2'], reviewPrepared: false}))), {confirmedSlots: ['start', 'waypoints/2'], reviewPrepared: false});
+  for (const bad of [null, {confirmedSlots: ['start']}, {confirmedSlots: 'start', reviewPrepared: true}, {confirmedSlots: ['lat'], reviewPrepared: true},
+    {confirmedSlots: [], reviewPrepared: 'yes'}, {confirmedSlots: [], reviewPrepared: true, extra: 1}]) assert.equal(sandbox.claimPlace(bad), null, JSON.stringify(bad));
 });

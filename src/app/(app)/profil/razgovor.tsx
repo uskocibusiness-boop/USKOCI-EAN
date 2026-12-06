@@ -275,7 +275,8 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
     }),()=>{setReviewActivity(null);});
   };
   const turn=data?.turn,awaiting=turn?.state==='PROCESSING'||turn?.state==='UNKNOWN_OUTCOME';
-  const writable=data?.status==='OPEN'&&!data.stale&&data.safety!=='BLOCK'&&data.safety!=='REVIEW';
+  // Owner, 06.12.2026: one refused request does not lock JA MOGU; the server screens the next message again (REVIEW still waits).
+  const writable=data?.status==='OPEN'&&!data.stale&&data.safety!=='REVIEW';
   const rename=(snapshot:WorkerAiSnapshot):WorkerAiPatch|null=>accountName&&snapshot.candidate.displayName.trim()!==accountName?{displayName:accountName}:null;
   const send=async(body:string,submittedDraft:SubmittedDraft|null=null)=>{
     if(!canAct()||!writable||awaiting||!data||!body.trim()||(pending.current&&!recovery?.retryAllowed))return;
