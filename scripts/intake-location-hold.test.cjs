@@ -35,8 +35,8 @@ test('putting the map away ("Kasnije") brings the held question back', () => {
 
 test('a named place (a village that is also the town) opens the map instead of waiting for a street', () => {
   const src=require('node:fs').readFileSync(require('node:path').join(__dirname,'..','src/ui/v2/IntakePresentation.tsx'),'utf8');
-  assert.ok(src.includes("const addressReady = !!requestedPlace && (namedPlace || place?.geography?.mode === 'POINT_TO_POINT'"));
-  assert.ok(src.includes("const namedPlace = typeof place?.exactAddress === 'string' && !!place.exactAddress.trim();"));
+  // The rule itself is shared with the NEED Edge function and proven in place-readiness.test.cjs (a named village opens the map).
+  assert.ok(src.includes("const addressReady = !!requestedPlace && mapCanOpen(requestedPlace, completeDraftProposal(conversation.facts));"));
 });
 
 test('WI-40: ordering again with the same input changes nothing, so the compiled screen may keep its last order', () => {

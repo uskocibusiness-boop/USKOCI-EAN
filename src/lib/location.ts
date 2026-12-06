@@ -2,6 +2,7 @@ import type { NeedTaskGeography, NeedTaskGeographyPoint } from '../contracts/nee
 import type { CoarsePosition, ConfirmedLocationPoint, LocationPinOrigin, LocationSlot, NeedLocationInput, ResolvedLocationValue, WorkerLocationInput } from '../contracts/location';
 import { countryCode } from './market';
 import { isPublicGrid } from './publicGrid';
+import { placeSlots } from '../contracts/placeReadiness';
 
 function object(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -112,14 +113,9 @@ export function locationPayloadFits(value: unknown): boolean {
   } catch { return false; }
 }
 
+/** The points a geography asks for; the one definition is shared with the NEED Edge function. */
 export function locationSlots(geography: NeedTaskGeography): LocationSlot[] {
-  if (geography.mode === 'REMOTE') return [];
-  return [
-    ...(geography.start ? ['start' as const] : []),
-    ...(geography.waypoints ?? []).map((_, index) => `waypoints/${index}` as LocationSlot),
-    ...(geography.end ? ['end' as const] : []),
-    ...(geography.serviceArea ? ['serviceArea' as const] : []),
-  ];
+  return placeSlots(geography);
 }
 
 /** undefined is invalid; null is an honest unresolved or legacy value. */

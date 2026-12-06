@@ -10,9 +10,11 @@ const ts = require('typescript');
 const root = path.resolve(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'supabase/functions/uskoci-ai-interview/index.ts'), 'utf8');
 const parsed = ts.createSourceFile('index.ts', source, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
-const names = ['serbiaTimeParts', 'serbiaMidnight', 'serverTimeContext', 'validTimestamp', 'nextMonthDateEvidence', 'guardTimestampProposals', 'normalizeLocationPoint', 'normalizeAiGeographyProposal', 'guardConversationTurn'];
+const names = ['serbiaTimeParts', 'serbiaMidnight', 'serverTimeContext', 'validTimestamp', 'nextMonthDateEvidence', 'guardTimestampProposals', 'normalizeLocationPoint', 'normalizeAiGeographyProposal',
+  'NEED_MISSING_WORDS', 'needMissingFacts', 'needNextStepMessage', 'needProcessState', 'guardConversationTurn'];
 const code = names.map(name => {
-  const node = parsed.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === name);
+  const node = parsed.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === name
+    || ts.isVariableStatement(n) && n.declarationList.declarations.some(d => d.name.getText(parsed) === name));
   assert.ok(node, `Actual Edge guard ${name} exists`);
   return node.getText(parsed);
 }).join('\n');
@@ -31,8 +33,10 @@ const sandbox = {
   decodeTaskApplicationDeadlineFact: contract('src/contracts/taskApplicationDeadline.ts').decodeTaskApplicationDeadlineFact,
   calendarInstant: contract('src/lib/calendarTime.ts').calendarInstant,
   NEED_FACT_V2_DEFINITIONS: contract('src/contracts/needFactsV2.ts').NEED_FACT_V2_DEFINITIONS,
+  mapCanOpen: contract('src/contracts/placeReadiness.ts').mapCanOpen,
+  placeStateForAi: contract('src/contracts/placeReadiness.ts').placeStateForAi,
 };
-vm.runInNewContext(js + '\nthis.run = guardConversationTurn; this.time = serverTimeContext; this.month = nextMonthDateEvidence; this.normalizeGeo = normalizeAiGeographyProposal;', sandbox);
+vm.runInNewContext(js + '\nthis.run = guardConversationTurn; this.time = serverTimeContext; this.month = nextMonthDateEvidence; this.normalizeGeo = normalizeAiGeographyProposal; this.state = needProcessState;', sandbox);
 const time = sandbox.time(new Date('2026-11-09T11:00:00Z'));
 const fact = (key, value, evidence = '') => ({ key, value, evidence, confidence: 1, displayValue: String(value) });
 const active = entries => entries.map(([key, value]) => ({fact_key: key, fact_value: value, status: 'CONFIRMED'}));
@@ -111,7 +115,8 @@ test('B: facts from the current message prevent a repeated people question', () 
     fact('need.task_geography',{mode:'STATIONARY',start:{city:'Novi Sad'}},'u Novom Sadu')];
   const out = run(turn('Koliko ljudi Vam treba?',proposals,'need.people_needed'),input);
   assert.doesNotMatch(out.assistantMessage,/Koliko ljudi/);
-  assert.match(out.assistantMessage,/delu grada|ulic|orijentir/i);
+  // Owner, 06.12.2026: everything else is known, so the map opens on Novi Sad and the person marks the place there.
+  assert.match(out.assistantMessage,/mapi/i);
   assert.equal(out.proposals.find(p=>p.key==='need.people_needed').value,1);
   assert.notEqual(out.dialogue.questionKey,'need.people_needed');
 });
@@ -849,38 +854,46 @@ const pljeskavica = active([
   ['need.task_geography', { mode: 'POINT_TO_POINT', start: { city: 'Niš', label: 'Niš' }, end: { city: 'Novi Sad', label: 'Novi Sad' } }],
 ]);
 
-test('owner 06.12: "sutra do 8" is asked as morning or evening once, never guessed and never "kad počinje"', () => {
-  const guessed = run(turn('Zabeležio sam rok.', [fact('need.schedule_kind', 'FIXED_WINDOW', 'Sutra do 8 časova'),
-    fact('need.ends_at', '2026-11-10T08:00:00+01:00', 'Sutra do 8 časova')], '', 'ACK'), 'Sutra do 8 časova.', pljeskavica);
-  assert.equal(guessed.assistantMessage, 'Do 8 ujutru ili do 8 uveče?');
-  assert.equal(guessed.proposals.some(p => p.key.startsWith('need.schedule') || p.key.endsWith('_at')), false, 'the guessed hour is not saved');
-  // The answer names the part of the day: a deadline alone, never a question about the start.
+test('owner 06.12: the server no longer guesses about hours; a deadline alone is FLEXIBLE and never asks for a start', () => {
+  // An hour the model asks about stays its own question; one it settles stays settled. No regex reads the person's words.
+  const asked = run(turn('Mislite li do 8 ujutru ili do 8 uveče?', [], 'need.ends_at', 'ASK'), 'Сутра до 8', pljeskavica);
+  assert.equal(asked.assistantMessage, 'Mislite li do 8 ujutru ili do 8 uveče?');
+  const settled = run(turn('Važi, sutra do 08:00.', [fact('need.schedule_kind', 'FLEXIBLE', 'Sutra do 08:00'),
+    fact('need.ends_at', '2026-11-10T08:00:00+01:00', 'Sutra do 08:00')], '', 'ACK'), 'Sutra do 08:00.', pljeskavica);
+  assert.equal(settled.proposals.find(p => p.key === 'need.ends_at').value, '2026-11-10T08:00:00+01:00');
+  // A window decided in this message with only its end is the deadline it was said as; its quote stays the evidence.
   for (const kind of ['FIXED_WINDOW', 'FLEXIBLE']) {
     const answered = run(turn('Zabeležio sam rok sutra do 20 časova.', [fact('need.schedule_kind', kind, 'do 8 uveče'),
       fact('need.ends_at', '2026-11-10T20:00:00+01:00', 'do 8 uveče')], '', 'ACK'), 'Do 8 uveče mi treba.', pljeskavica);
     assert.doesNotMatch(answered.assistantMessage, /počinje|početk/u, kind);
-    assert.equal(answered.proposals.find(p => p.key === 'need.schedule_kind').value, 'FLEXIBLE', kind);
+    const schedule = answered.proposals.find(p => p.key === 'need.schedule_kind');
+    assert.equal(schedule.value, 'FLEXIBLE', kind);assert.equal(schedule.evidence, 'do 8 uveče');
     assert.equal(answered.proposals.some(p => p.key === 'need.starts_at'), false, 'no start is invented');
   }
-  // A 24-hour time and an explicit part of the day are not asked about.
-  const plain = run(turn('Važi.', [fact('need.schedule_kind', 'FLEXIBLE', 'sutra do 20h'), fact('need.ends_at', '2026-11-10T20:00:00+01:00', 'sutra do 20h')], '', 'ACK'),
-    'Sutra do 20h.', pljeskavica);
-  assert.doesNotMatch(plain.assistantMessage, /ujutru ili/u);
-  const morning = run(turn('Važi.', [fact('need.schedule_kind', 'FIXED_WINDOW', 'u 9 ujutru'), fact('need.starts_at', '2026-11-10T09:00:00+01:00', 'u 9 ujutru')], '', 'ACK'),
-    'Sutra u 9 ujutru.', pljeskavica);
-  assert.doesNotMatch(morning.assistantMessage, /ujutru ili/u);
+  // An older FIXED_WINDOW is not re-read when this message talks about something else (the price).
+  const older = [...pljeskavica.filter(f => f.fact_key !== 'need.price_rsd'), ...active([['need.schedule_kind', 'FIXED_WINDOW'], ['need.ends_at', '2026-11-10T20:00:00+01:00']])];
+  const price = run(turn('Koliko nudite?', [fact('need.price_rsd', 4000, '4.000')], 'need.starts_at', 'ASK'), 'Nudim 4.000.', older);
+  assert.equal(price.proposals.some(p => p.key === 'need.schedule_kind'), false);
 });
 
-test('owner 06.12: a route of two cities asks for one closer place instead of claiming the review and map are ready', () => {
+test('owner 06.12: the model is told where the task stands, in words, and the next step is true', () => {
   const facts = [...pljeskavica, ...active([['need.schedule_kind', 'FLEXIBLE'], ['need.ends_at', '2026-11-10T20:00:00+01:00']])];
-  for (const next of ['REVIEW', 'ACK']) {
-    const out = run(turn('Pregled zadatka je spreman na ekranu. Možete pregledati nacrt i potvrditi objavu.', [], '', next), 'Da.', facts);
-    assert.equal(out.assistantMessage, 'Koju ulicu, deo grada ili orijentir da koristimo za odredište (Novi Sad)?', next);
-    assert.equal(out.dialogue.next, 'ASK');
-    assert.doesNotMatch(out.assistantMessage, /spreman|objav/u);
-  }
-  // Once one point is closer than its city, the app opens the map: the conversation says so.
-  const closer = active([['need.task_geography', { mode: 'POINT_TO_POINT', start: { city: 'Niš', label: 'Niš' }, end: { city: 'Novi Sad', label: 'Liman 3', area: 'Liman' } }]]);
-  const ready = run(turn('', [], '', 'REVIEW'), 'Na Liman 3.', [...facts.filter(f => f.fact_key !== 'need.task_geography'), ...closer]);
-  assert.equal(ready.assistantMessage, 'Odlično 🙂 Još samo na mapi proverite polazište i odredište, pa ih potvrdite.');
+  const before = sandbox.state(pljeskavica, time);
+  assert.match(before, /Za nacrt još nedostaje: kada to treba da bude urađeno/);
+  assert.match(before, /polazište: Niš \(poznat samo grad\); odredište: Novi Sad \(poznat samo grad\)/);
+  assert.match(before, /nikada ne tvrdite da je nešto od toga urađeno/);
+  assert.doesNotMatch(before, /lat|lng|exact_address|[0-9a-f]{8}-[0-9a-f]{4}/);
+  const complete = sandbox.state(facts, time);
+  assert.match(complete, /Svi obavezni podaci za nacrt su poznati/);
+  assert.match(complete, /mapa se može ponuditi/, 'the rest is known: the map opens on the city, nothing waits for a street');
+  // The model's own reply is kept when it is true; no fixed route question is put in its place.
+  const reply = 'Odlično, imam sve. Sada na mapi označite mesto preuzimanja u Nišu i dostave u Novom Sadu.';
+  assert.equal(run(turn(reply, [], '', 'REVIEW'), 'Da.', facts).assistantMessage, reply);
+  // "Ready" while something required is missing is not said; the missing piece is asked.
+  const early = run(turn('Pregled zadatka je spreman.', [], '', 'REVIEW'), 'Da.', pljeskavica);
+  assert.match(early.assistantMessage, /kada to treba da bude urađeno/);
+  // A relative day said yesterday is checked with the person, not silently moved.
+  const yesterday = [...pljeskavica, { fact_key: 'need.schedule_kind', fact_value: 'TOMORROW_FLEXIBLE', status: 'CONFIRMED', created_at: '2026-11-08T20:00:00Z' }];
+  assert.match(sandbox.state(yesterday, time), /Termin „sutra“ je rečen 08\.11\.2026, a danas je 09\.11\.2026/);
+  assert.doesNotMatch(sandbox.state([...pljeskavica, { ...yesterday.at(-1), created_at: '2026-11-09T08:00:00Z' }], time), /je rečen/);
 });

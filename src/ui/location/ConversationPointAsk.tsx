@@ -411,7 +411,8 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
       countryCode={country} initialQuery={seed(activeSlot, review.value)} autoLocate={!inactive} resolver={resolver}
       initialQuestion={!points.some(point => point.slot === activeSlot) && slotNeedsCloserPlace(activeSlot, review.value)
         ? `${title(activeSlot, geography)} — koja ulica, objekat ili bliže mesto?` : undefined}
-      presentation="conversation" onCorrectInConversation={leave}
+      // A city alone is only where the map looks first; it is never proposed as the point (owner, 06.12.2026).
+      allowCityContextLookup presentation="conversation" onCorrectInConversation={leave}
       conversationSummary={slots.length > 1 ? { title: title(activeSlot, geography),
         description: points.find(point => point.slot === activeSlot)?.address || seed(activeSlot, review.value) } : undefined}
       onPromptReady={registerEditorPrompt}

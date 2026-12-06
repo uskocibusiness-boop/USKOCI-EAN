@@ -12,7 +12,11 @@ const source = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'functions
 const parsed = ts.createSourceFile('index.ts', source, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
 const ast = parsed.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'guardConversationTurn');
 assert.ok(ast, 'live Need price guard must remain present');
-const { outputText, diagnostics } = ts.transpileModule(ast.getText(parsed), {
+// The guard reads the required facts and the next step from the same file (owner, 06.12.2026).
+const helpers = parsed.statements.filter(node => ts.isFunctionDeclaration(node) && ['needMissingFacts', 'needNextStepMessage'].includes(node.name?.text)
+  || ts.isVariableStatement(node) && node.declarationList.declarations.some(d => d.name.getText(parsed) === 'NEED_MISSING_WORDS'));
+assert.equal(helpers.length, 3);
+const { outputText, diagnostics } = ts.transpileModule([...helpers, ast].map(node => node.getText(parsed)).join('\n'), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS }, reportDiagnostics: true,
 });
 assert.equal(diagnostics.length, 0);
@@ -24,6 +28,7 @@ const sandbox = {
   decodeServiceHandoff: () => null,
   clarificationQuestion: require('../supabase/functions/_shared/conversationIntent.mjs').clarificationQuestion,
   NEED_FACT_V2_DEFINITIONS: {},
+  mapCanOpen: () => false,
   Date,
 };
 vm.runInNewContext(outputText + '\nthis.extractedGuard = guardConversationTurn;', sandbox, { timeout: 1000 });

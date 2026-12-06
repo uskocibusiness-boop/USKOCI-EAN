@@ -29,7 +29,8 @@ import { taskInterviewOpening } from '../../features/ai/intake/aiInterviewWelcom
 import type { VoiceInput } from '../aiFirst/VoiceComposer';
 import type { LocationReplyPrompt } from '../location/ConversationPointAsk';
 import { ConfirmedPlaceLine } from '../location/ConfirmedPlaceLine';
-import { confirmedPlaceEntries, slotNeedsCloserPlace } from '../location/placeText';
+import { confirmedPlaceEntries } from '../location/placeText';
+import { mapCanOpen } from '../../contracts/placeReadiness';
 import type { ConfirmedLocationPoint, LocationSlot } from '../../contracts/location';
 import { completeDraftProposal, publicSummary, type Summary } from './draftSummary';
 import { intakeLocationMemory, orderIntakeLocation, type IntakeTurnRole } from './intakeLocationOrder';
@@ -393,10 +394,9 @@ export function IntakePresentation(props: Props) {
   // The point is still unverified until the owner confirms it manually.
   // Owner, 23.11.2026 ("selo Kalenić"): a village is often both the town and the place. Once the conversation has a
   // named place (need.exact_address), the map opens so the person marks the point; it never waits for a street.
-  const namedPlace = typeof place?.exactAddress === 'string' && !!place.exactAddress.trim();
-  const addressReady = !!requestedPlace && (namedPlace || place?.geography?.mode === 'POINT_TO_POINT'
-    ? !slotNeedsCloserPlace('start', requestedPlace) || !slotNeedsCloserPlace('end', requestedPlace)
-    : place?.geography?.mode !== 'STATIONARY' || !slotNeedsCloserPlace('start', requestedPlace));
+  // Owner, 06.12.2026: one rule with the NEED Edge function (`mapCanOpen`). Once everything else is known, a city alone opens the map,
+  // centred on that city, so a person who knows only the city is never left waiting in the conversation ("Niš → Novi Sad").
+  const addressReady = !!requestedPlace && mapCanOpen(requestedPlace, completeDraftProposal(conversation.facts));
   // R45b (WI-14/16): the map is offered as soon as the place is clear enough. It used to wait for description, schedule
   // and price as well, so a place said first came back only at the very end. The final card keeps its own readiness
   // (`canReview`); the map never gates or replaces it, and the composer stays usable while the map is open.
