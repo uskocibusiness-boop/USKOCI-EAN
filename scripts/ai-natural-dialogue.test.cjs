@@ -101,11 +101,11 @@ test('task intake prompt rewrites the whole task only for an explicit scope repl
   vm.runInNewContext(compiled + '\nthis.prompt = v2Instruction([], {}, false, false);', scope);
   assert.match(scope.prompt, /rewrite the complete title and description from the correction/);
   assert.match(scope.prompt, /A date, price or location correction alone does not replace the task/);
-  assert.match(scope.prompt, /Do not ask trade-specific size, material or tool questions for errands/);
+  assert.match(scope.prompt, /clarify only distinctions that affect the work/);
   assert.match(scope.prompt, /NO fixed order for scope, place, time, people or budget/);
   assert.match(scope.prompt, /situation behind the request/);
-  assert.match(scope.prompt, /spremanje stana za rođendan/);
-  assert.match(scope.prompt, /Korisnikovo vremensko određenje tumačite prirodno i semantički/);
+  assert.match(scope.prompt, /Leave optional unanswered details for agreement/);
+  assert.match(scope.prompt, /A scheduled event\/required working interval is fixed; a result\/delivery deadline is FLEXIBLE/);
   assert.match(scope.prompt, /REMOTE je isključivo način rada na daljinu u geografiji/);
   assert.match(scope.prompt, /samo kada korisnik izričito naglasi da nema nikakvog termina ili roka/);
   assert.match(scope.prompt, /online sastanak ili čas u zakazano vreme je FIXED_WINDOW/);
@@ -1318,7 +1318,7 @@ test('AI-8.4: day-only relative correction can be FLEXIBLE without reserving the
   assert.equal(sandbox.effective(previous,fixed).get('need.schedule_kind'),'FIXED_WINDOW');
 });
 test('AI-8.4: Gemini instruction differentiates day choice, deadline and explicit all-day appointment', () => {
-  assert.ok(source.includes('a day without an hour is a flexible choice during that day'));
+  assert.match(source, /a day without an hour is a flexible choice during that day/i);
   assert.ok(source.includes('"do petka" = FLEXIBLE with only the exclusive midnight after Friday'));
   assert.ok(source.includes('Only an explicitly required all-day work interval or all-day event is FIXED_WINDOW'));
 });
