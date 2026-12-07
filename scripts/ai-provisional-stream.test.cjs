@@ -630,6 +630,23 @@ test('mobile transport refuses already cancelled requests and releases bodies on
   assert.equal(cancelled, 1);
 });
 
+test('both mobile interviews require terminal receipt, not a successful HTTP stream EOF', async () => {
+  for (const endpoint of ['uskoci-ai-interview','uskoci-worker-interview']) {
+    for (const events of [[], [ev(1,'accepted')], [ev(1,'accepted'),ev(2,'text_delta',{text:'Dobro ',provisional:true})]]) {
+      let sent=0, cancelled=0;
+      const bytes = new TextEncoder().encode(events.map(e=>'data: '+JSON.stringify(e)+'\n\n').join(''));
+      const request=mobileStreamFixture(async()=>({
+        ok:true, redirected:false, status:200, headers:new Headers({'content-type':'text/event-stream'}),
+        body:{getReader:()=>({read:async()=>sent++===0?{done:false,value:bytes}:{done:true},cancel:async()=>{cancelled++;}})}
+      }));
+      const result=await request({endpoint});
+      assert.equal(result.data,undefined);
+      assert.equal(result.error.message,'AI_TURN_SEND_UNCONFIRMED');
+      assert.equal(cancelled,1);
+    }
+  }
+});
+
 test('Gemini SSE accounting uses STOP or subsequent usage, not earlier cumulative counts', async () => {
   const message = 'Kada Vam odgovara?';
   const raw = JSON.stringify({ assistantMessage: message, safety: 'ALLOW', facts: [] });
