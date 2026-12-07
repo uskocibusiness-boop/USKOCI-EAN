@@ -923,11 +923,29 @@
         "scripts/sql/ai15_worker_save_v2.candidate.sql"
       ],
       "note": "Additional guarded preimage captured after baseline snapshot."
+    },
+    {
+      "signature": "private.taxonomy_signed_binding_requeue_v1()",
+      "present": true,
+      "definition_md5": "ce3044e3291ae866b15a4d2dfa0396fc",
+      "body_md5": "f540b18ff827bd6c5e4d277ad873bcea",
+      "definition": "CREATE OR REPLACE FUNCTION private.taxonomy_signed_binding_requeue_v1()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog', 'private'\nAS $function$\nDECLARE v_valid boolean:=false;\nBEGIN\n  IF TG_OP<>'INSERT'\n    OR NEW.result->>'dispatchAuthority'<>'NONE'\n    OR NEW.result->>'notificationAuthority'<>'NONE' THEN\n    RETURN NEW;\n  END IF;\n  IF TG_TABLE_NAME='work_taxonomy_need_bindings_v1' THEN\n    IF NEW.result->>'status'<>'BOUND_NEED_REVISION' THEN RETURN NEW; END IF;\n    -- Recheck CURRENT requester revision and category. The binder holds the\n    -- same Need row lock and has just inserted the signed snapshot.\n    SELECT EXISTS(\n      SELECT 1 FROM public.needs n\n      JOIN private.work_taxonomy_need_snapshots snap\n        ON snap.need_id=n.id AND snap.need_revision=n.revision\n       AND snap.category_id=n.category_id\n      WHERE n.id=NEW.need_id AND n.requester_account_id=NEW.owner_account_id\n        AND n.revision=NEW.need_revision AND n.category_id=NEW.category_id\n        AND n.status IN ('PUBLISHED','SELECTION')\n        AND n.remaining_search_closed_at IS NULL\n        AND (n.response_deadline IS NULL OR n.response_deadline>statement_timestamp())\n        AND snap.reviewed_by_requester AND snap.classification_state='CONFIRMED'\n    ) INTO v_valid;\n    IF v_valid THEN\n      -- Requeue, not dispatch. The next scheduler tick still enforces every\n      -- signed service/scope, capacity, area, time, budget and duplicate gate.\n      PERFORM private.enqueue_dispatch(NEW.need_id,statement_timestamp());\n    END IF;\n  ELSIF TG_TABLE_NAME='work_taxonomy_worker_bindings_v1' THEN\n    IF NEW.result->>'status'<>'BOUND_WORKER_SERVICES' THEN RETURN NEW; END IF;\n    SELECT EXISTS(\n      SELECT 1 FROM public.app_profiles p\n      JOIN private.taxonomy_confirmed_worker_modes_v1 m\n        ON m.worker_account_id=p.account_id\n       AND m.source_review_id=NEW.source_review_id\n       AND m.source_request_key=NEW.request_key\n       AND m.active\n      WHERE p.id=NEW.profile_id AND p.account_id=NEW.owner_account_id\n        AND p.kind='WORKER' AND p.profile_status='ACTIVE'\n    ) INTO v_valid;\n    IF v_valid THEN\n      -- Existing bounded/idempotent world-scoped requeue (max 200 Need rows).\n      -- Nothing here grants an ability or emits a notification.\n      PERFORM private.requeue_open_needs_for_worker_v5(NEW.owner_account_id);\n    END IF;\n  END IF;\n  RETURN NEW;\nEXCEPTION WHEN OTHERS THEN\n  -- Queue failures must never undo a verified owner Save/UUID receipt.\n  -- Only a sanitized SQLSTATE; no account IDs, addresses, skills or task text.\n  RAISE LOG 'TAXONOMY_BOUND_REQUEUE_FAILED:%',SQLSTATE;\n  RETURN NEW;\nEND\n$function$\n",
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "config": [
+        "search_path=pg_catalog, private"
+      ],
+      "volatility": "v",
+      "security_definer": true,
+      "referencedBy": [
+        "scripts/sql/ai15_owned_bindings_v2.candidate.sql"
+      ],
+      "note": "Additional guarded preimage captured read-only after baseline snapshot."
     }
   ],
   "verification": {
-    "referenced": 53,
-    "present": 53,
+    "referenced": 54,
+    "present": 54,
     "absent": 0
   }
 }

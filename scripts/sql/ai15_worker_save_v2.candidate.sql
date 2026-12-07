@@ -670,7 +670,7 @@ begin
     raise exception 'PROFILE_ACTIVATION_RACE' using errcode = 'P0001';
   end if;
 
-  -- V2 Save requeues once, only after the full signed binding and declaration.
+  -- V2 binding's existing AFTER INSERT trigger owns the requeue.
   if not v_typed then perform private.requeue_open_needs_for_worker_v5(v_uid); end if;
 
   perform set_config(
@@ -848,7 +848,8 @@ begin
  ) THEN RAISE EXCEPTION 'WORKER_CAPACITY_BINDING_NOT_COMMITTED' USING ERRCODE='PT409'; END IF;
  -- An existing outbox item can only replay the exact committed binding.
  -- Match requeue occurs after the authoritative mode and capacity writes.
- IF receipt->>'profileStatus'='ACTIVE' THEN PERFORM private.requeue_open_needs_for_worker_v5(auth.uid()); END IF;
+ -- V2 requeue already happened through the signed binding trigger. Do not scan again.
+ IF NOT v_v2 AND receipt->>'profileStatus'='ACTIVE' THEN PERFORM private.requeue_open_needs_for_worker_v5(auth.uid()); END IF;
  UPDATE private.worker_ai_sessions SET base_hash=private.worker_ai_source_hash(auth.uid())
  WHERE conversation_id=s.conversation_id AND account_id=auth.uid();
  return receipt;

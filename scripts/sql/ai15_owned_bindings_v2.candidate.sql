@@ -4,6 +4,7 @@
 BEGIN;
 DO $ai15_owned_binding_source_only$ BEGIN RAISE EXCEPTION 'AI15_OWNED_BINDING_INTEGRAL_REVIEW_REQUIRED'; END $ai15_owned_binding_source_only$;
 DO $ai15_owned_binding_preimage$ BEGIN
+ IF md5(pg_get_functiondef('private.taxonomy_signed_binding_requeue_v1()'::regprocedure)) IS DISTINCT FROM 'ce3044e3291ae866b15a4d2dfa0396fc' THEN RAISE EXCEPTION 'AI15_OWNED_BINDING_PREIMAGE_MISMATCH: taxonomy_signed_binding_requeue_v1'; END IF;
  IF md5(pg_get_functiondef('private.sync_worker_skills_to_taxonomy_capabilities(uuid,text[])'::regprocedure)) IS DISTINCT FROM 'bbd0d3a199055f16243f979166dd6fca' THEN RAISE EXCEPTION 'AI15_OWNED_BINDING_PREIMAGE_MISMATCH: sync_worker_skills_to_taxonomy_capabilities'; END IF;
  IF md5(pg_get_functiondef('private.worker_provider_capacity_bind_review_v1()'::regprocedure)) IS DISTINCT FROM 'cb508756b0ba1906281e6bd3bc167723' THEN RAISE EXCEPTION 'AI15_OWNED_BINDING_PREIMAGE_MISMATCH: worker_provider_capacity_bind_review_v1'; END IF;
  IF md5(pg_get_functiondef('private.worker_bind_confirmed_review_v1(uuid,uuid,uuid,uuid)'::regprocedure)) IS DISTINCT FROM '0c5cf755ad921c9d2c972a2cb12b6909' THEN RAISE EXCEPTION 'AI15_OWNED_BINDING_PREIMAGE_MISMATCH: worker_bind_confirmed_review_v1'; END IF;
@@ -822,4 +823,77 @@ BEGIN
    'notificationAuthority','NONE'
  );
 END $function$;
+-- Existing AFTER INSERT binding trigger is the single V2 queue entry.
+CREATE OR REPLACE FUNCTION private.taxonomy_signed_binding_requeue_v1()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'private'
+AS $function$
+DECLARE v_valid boolean:=false;
+BEGIN
+  IF TG_OP<>'INSERT'
+    OR NEW.result->>'dispatchAuthority'<>'NONE'
+    OR NEW.result->>'notificationAuthority'<>'NONE' THEN
+    RETURN NEW;
+  END IF;
+  IF TG_TABLE_NAME='work_taxonomy_need_bindings_v1' THEN
+    IF NEW.result->>'status'<>'BOUND_NEED_REVISION' THEN RETURN NEW; END IF;
+    -- Recheck CURRENT requester revision and category. The binder holds the
+    -- same Need row lock and has just inserted the signed snapshot.
+    SELECT EXISTS(
+      SELECT 1 FROM public.needs n
+      JOIN private.work_taxonomy_need_snapshots snap
+        ON snap.need_id=n.id AND snap.need_revision=n.revision
+       AND snap.category_id=n.category_id
+      WHERE n.id=NEW.need_id AND n.requester_account_id=NEW.owner_account_id
+        AND n.revision=NEW.need_revision AND n.category_id=NEW.category_id
+        AND n.status IN ('PUBLISHED','SELECTION')
+        AND n.remaining_search_closed_at IS NULL
+        AND (n.response_deadline IS NULL OR n.response_deadline>statement_timestamp())
+        AND snap.reviewed_by_requester AND snap.classification_state='CONFIRMED'
+    ) INTO v_valid;
+    IF v_valid THEN
+      -- Requeue, not dispatch. The next scheduler tick still enforces every
+      -- signed service/scope, capacity, area, time, budget and duplicate gate.
+      PERFORM private.enqueue_dispatch(NEW.need_id,statement_timestamp());
+    END IF;
+  ELSIF TG_TABLE_NAME='work_taxonomy_worker_bindings_v1' THEN
+    IF coalesce(NEW.result->>'status','') NOT IN ('BOUND_WORKER_SERVICES','BOUND_WORKER_SERVICES_V2') THEN RETURN NEW; END IF;
+    IF NEW.result->>'status'='BOUND_WORKER_SERVICES_V2' AND NOT EXISTS(
+      SELECT 1 FROM private.worker_ai_saves s
+      JOIN private.work_taxonomy_review_batches_v1 b
+       ON b.owner_account_id=s.account_id AND b.request_key=s.client_request_id
+       AND b.source_review_id=s.review_id AND b.purpose='WORKER_CAPABILITY'
+      WHERE s.account_id=NEW.owner_account_id AND s.review_id=NEW.source_review_id
+       AND s.client_request_id=NEW.request_key AND s.receipt->>'profileId'=NEW.profile_id::text
+       AND s.receipt->>'profileStatus'='ACTIVE'
+       AND s.receipt->'authoritative'='true'::jsonb AND s.receipt->'saved'='true'::jsonb
+       AND b.catalog_version=NEW.catalog_version
+       AND b.result->>'schema'='CATALOG_REVIEW_BATCH_V2' AND b.result->>'status'='COMMITTED_V2'
+    ) THEN RETURN NEW; END IF;
+    SELECT EXISTS(
+      SELECT 1 FROM public.app_profiles p
+      JOIN private.taxonomy_confirmed_worker_modes_v1 m
+        ON m.worker_account_id=p.account_id
+       AND m.source_review_id=NEW.source_review_id
+       AND m.source_request_key=NEW.request_key
+       AND m.active
+      WHERE p.id=NEW.profile_id AND p.account_id=NEW.owner_account_id
+        AND p.kind='WORKER' AND p.profile_status='ACTIVE'
+    ) INTO v_valid;
+    IF v_valid THEN
+      -- Existing bounded/idempotent world-scoped requeue (max 200 Need rows).
+      -- Nothing here grants an ability or emits a notification.
+      PERFORM private.requeue_open_needs_for_worker_v5(NEW.owner_account_id);
+    END IF;
+  END IF;
+  RETURN NEW;
+EXCEPTION WHEN OTHERS THEN
+  -- Queue failures must never undo a verified owner Save/UUID receipt.
+  -- Only a sanitized SQLSTATE; no account IDs, addresses, skills or task text.
+  RAISE LOG 'TAXONOMY_BOUND_REQUEUE_FAILED:%',SQLSTATE;
+  RETURN NEW;
+END
+$function$;
 COMMIT;
