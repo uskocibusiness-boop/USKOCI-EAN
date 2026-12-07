@@ -469,6 +469,19 @@ test('AI-15.3 existing owned binding candidate is source-only and pairs V2 with 
   await db.query("insert into private.work_taxonomy_categories(id,parent_id,label,state,node_kind,canonical_key) values($1,null,'USKOČI','ESTABLISHED','ROOT','uskoči'),($2,$1,'Molerski radovi','ESTABLISHED','SERVICE','molerski radovi'),($3,$2,'Krečenje zidova','ESTABLISHED','SERVICE','krečenje zidova')",[root,broad,child]);
   await db.query("insert into private.work_taxonomy_category_modes values($1,'ON_SITE'),($1,'REMOTE'),($2,'ON_SITE')",[broad,child]);
   const cover=async(mode)=>(await db.query("select private.taxonomy_review_scope_witness_v2($1,$2) v",[broad,mode])).rows[0].v;
+  // Exercise the actual V2 Edge capture -> existing capacity review shape.
+  // The raw decision uses an empty ID; the canonical signed proposal omits it.
+  await db.exec("create function private.worker_ai_service_mode_context_v1(uuid,uuid) returns jsonb language sql as $$select '{}'::jsonb$$; create function private.worker_provider_capacity_context_v1(uuid,uuid,jsonb) returns jsonb language sql as $$select '{\"services\":[{\"service\":\"Gletovanje zidova\",\"categoryId\":null,\"capacity\":\"PRIVATE\",\"previousRevision\":0}]}'::jsonb$$; create function private.validate_worker_areas_v1(jsonb) returns jsonb language sql as 'select $1';");
+  const env=await boundSnapshot(db),{singlePassCapturePlanV2}=await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
+  const freshService='Gletovanje zidova',freshSlots=[{service:freshService,mode:'REMOTE'}];
+  const capture=singlePassCapturePlanV2({envelope:env,purpose:'WORKER_CAPABILITY',expectedItems:freshSlots,decisions:[{service:freshService,mode:'REMOTE',action:'CREATE_CHILD',categoryId:'',parentId:broad,path:[{kind:'SERVICE',label:freshService,modes:['REMOTE']}],ambiguityPrompt:''}]});
+  assert.ok(capture);assert.equal(Object.hasOwn(capture.proposals[0],'categoryId'),false);
+  const capacityDoc={classificationState:'READY',classificationCatalogSchema:'CATALOG_TREE_V2',classificationCandidates:capture.proposals,reviewedServiceModes:freshSlots,profile:{displayName:'Test korisnik',skills:[freshService]},missingRequired:[]};
+  const capacityReview=async doc=>(await db.query("select private.worker_provider_capacity_review_v1($1,$2,$3::jsonb) v",[worker,id(99),JSON.stringify(doc)])).rows[0].v;
+  const capacityResult=await capacityReview(capacityDoc);
+  assert.equal(capacityResult.canAccept,true);
+  assert.deepEqual(capacityResult.reviewedProviderCapacities,[{service:freshService,categoryId:null,capacity:'PRIVATE',previousRevision:0}]);
+  await assert.rejects(capacityReview({...capacityDoc,classificationCandidates:capture.proposals.map(p=>({...p,categoryId:''}))}),/CAPACITY_CANONICAL_SERVICE_MISMATCH/);
   const service='Molerski radovi',handoff={required:false};
   const modes=[{service,mode:'ON_SITE'},{service,mode:'REMOTE'}];
   const plans=modes.map(m=>({...m,action:'REUSE_EXISTING',categoryId:broad,...(m.mode==='REMOTE'?{handoff}:{})}));

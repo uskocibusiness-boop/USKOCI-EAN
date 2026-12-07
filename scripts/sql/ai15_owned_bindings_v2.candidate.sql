@@ -554,12 +554,12 @@ BEGIN
         WHEN task.execution_location_mode IN ('STATIONARY','POINT_TO_POINT','MULTI_STOP','AREA_BASED') THEN 'ON_SITE' END)
     AND NOT EXISTS(SELECT 1 FROM private.worker_ai_turns t WHERE t.conversation_id=c);
   END IF;
-  -- V2 wire uses an empty categoryId for a not-yet-created path.
-  -- Never cast the empty placeholder to UUID or declare a provisional ID.
+  -- Raw model wire uses an empty categoryId for a new path, but the
+  -- canonical V2 capture omits that key. Never declare a provisional ID.
   IF doc->>'classificationCatalogSchema'='CATALOG_TREE_V2' THEN
    IF existing_count=0 THEN
     IF EXISTS(SELECT 1 FROM jsonb_array_elements(doc->'classificationCandidates') x
-     WHERE x->>'service'=name AND (coalesce(x->>'action','') NOT IN ('CREATE_CHILD','CREATE_NEW_BRANCH') OR x->>'categoryId' IS DISTINCT FROM ''))
+     WHERE x->>'service'=name AND (coalesce(x->>'action','') NOT IN ('CREATE_CHILD','CREATE_NEW_BRANCH') OR x ? 'categoryId'))
     THEN RAISE EXCEPTION 'CAPACITY_CANONICAL_SERVICE_MISMATCH' USING ERRCODE='22023'; END IF;
     cat:=NULL;
    ELSIF cat IS NULL OR cat='' THEN
