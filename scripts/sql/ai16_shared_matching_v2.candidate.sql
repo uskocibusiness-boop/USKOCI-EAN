@@ -21,7 +21,7 @@ AS $function$
 declare
   n public.needs; p public.app_profiles; pref public.worker_match_preferences;
   hard text[]:='{}'; svc boolean := false; area boolean; dist numeric; radius numeric; tier integer;
-  effective_skills text[]; required_skill text;
+  effective_skills text[]; required_skill text; v_saved_areas jsonb;
   v_tax_tier text; v_v2 boolean; v_on_tier text; v_remote_tier text; v_scopes text[]:='{}'; v_match_scope text;
 begin
   select * into n from public.needs where id=nid;
@@ -57,16 +57,20 @@ begin
     dist:=null; area:=CASE WHEN v_v2 THEN v_remote_tier IN ('EXACT','INHERITED_STANDARD') ELSE private.taxonomy_handoff_fit_v1(n.id,p.account_id) END;
   elsif v_v2 AND v_on_tier NOT IN ('EXACT','INHERITED_STANDARD') then
     area:=false;dist:=null;radius:=null;
-  elsif jsonb_array_length(private.worker_saved_areas_v1(p.account_id))>0 then
-    radius:=null; dist:=null;
-    area:=private.worker_area_fit_v1(private.worker_saved_areas_v1(p.account_id),n.execution_location_mode,n.task_country_code,n.approximate_city,n.approximate_lat,n.approximate_lng);
   else
-    select * into pref from public.worker_match_preferences where worker_profile_id=pid;
-    dist:=private.haversine_km(n.approximate_lat,n.approximate_lng,pref.approximate_lat,pref.approximate_lng);
-    area:=coalesce(case when dist is not null then dist<=radius
-      else n.task_country_code is not null
-        and n.task_country_code=p.operating_country_code
-        and btrim(coalesce(n.approximate_city,''))<>'' and lower(coalesce(n.approximate_city,''))=lower(coalesce(p.city,'')) end,false);
+    -- One owned-area read, reused by the existing geographic predicate.
+    v_saved_areas:=private.worker_saved_areas_v1(p.account_id);
+    if jsonb_array_length(v_saved_areas)>0 then
+      radius:=null; dist:=null;
+      area:=private.worker_area_fit_v1(v_saved_areas,n.execution_location_mode,n.task_country_code,n.approximate_city,n.approximate_lat,n.approximate_lng);
+    else
+      select * into pref from public.worker_match_preferences where worker_profile_id=pid;
+      dist:=private.haversine_km(n.approximate_lat,n.approximate_lng,pref.approximate_lat,pref.approximate_lng);
+      area:=coalesce(case when dist is not null then dist<=radius
+        else n.task_country_code is not null
+          and n.task_country_code=p.operating_country_code
+          and btrim(coalesce(n.approximate_city,''))<>'' and lower(coalesce(n.approximate_city,''))=lower(coalesce(p.city,'')) end,false);
+    end if;
   end if;
   IF v_v2 THEN
     IF v_on_tier IN ('EXACT','INHERITED_STANDARD') AND area IS TRUE AND n.execution_location_mode<>'REMOTE' THEN v_scopes:=array_append(v_scopes,'ON_SITE'); END IF;
