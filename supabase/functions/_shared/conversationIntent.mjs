@@ -170,6 +170,16 @@ export function workerServiceChangesInstruction() {
     + 'Preserve unmentioned services. Description-only acceptance is WORKER_BIO; do not generate or rewrite patch.bio during service changes. No duplicate/conflicting targets, style renames, speculative additions or negative capabilities. An exclusion narrows only the relevant service; REPLACE the combined scope or clarify. Knowledge, equipment, examples, questions and another person’s skills are not offers. Suggestions require explicit current-user agreement. Area/mode contracts separate.';
 }
 
+// Use the same structural witness for display and later acceptance. A quoted
+// example, historical description or ordinary acknowledgement is not a proposal
+// merely because it contains the text. The semantic intent remains model-owned.
+function displayedBiographyProposal(message, bio) {
+  if (typeof message !== 'string' || !safeText(bio, 4000) || !bio.trim()) return false;
+  const quoted = '„' + bio + '“';
+  const index = message.indexOf(quoted);
+  return index >= 0 && !!clarificationQuestion(message.slice(index + quoted.length).trim());
+}
+
 /**
  * New Worker requests separate a displayed bio proposal from an admitted edit.
  * The intent is semantic; the text witness is exact and owned. It cannot add a
@@ -189,10 +199,7 @@ export function guardWorkerBiographyOutput(output, decision, currentText, messag
     // A provider may accidentally include its displayed proposal in the patch.
     // Never persist it before consent. A quoted sentence can end in a period;
     // the actual question starts AFTER the closing quotation mark.
-    const quoted = '„' + bio + '“';
-    const proposalIndex = safeText(bio, 4000) && bio.trim() ? output.assistantMessage.indexOf(quoted) : -1;
-    const quotedProposal = proposalIndex >= 0 && output.safety === 'CLARIFY'
-      && clarificationQuestion(output.assistantMessage.slice(proposalIndex + quoted.length).trim());
+    const quotedProposal = output.safety === 'CLARIFY' && displayedBiographyProposal(output.assistantMessage, bio);
     const followup = quotedProposal ? null : clarificationQuestion(output.assistantMessage)
       || (typeof existingBio === 'string' && existingBio.trim()
         ? 'Postojeći opis je zadržan. Želite li da ga promenite?'
@@ -204,7 +211,7 @@ export function guardWorkerBiographyOutput(output, decision, currentText, messag
   const previous = last?.role === 'USER' && last.body === currentText ? rows.at(-2) : last;
   const direct = typeof currentText === 'string' && typeof bio === 'string' && !!bio.trim() && currentText.includes(bio);
   const shown = typeof bio === 'string' && !!bio.trim() && previous?.role === 'ASSISTANT'
-    && typeof previous.body === 'string' && previous.body.includes('„' + bio + '“');
+    && displayedBiographyProposal(previous.body, bio);
   const explicitClear = bio === '';
   if (!safeText(bio, 4000) || Object.keys(patch).some(key => key !== 'bio') || otherChanges
       || !(direct || shown || explicitClear)) {

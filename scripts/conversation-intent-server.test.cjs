@@ -550,6 +550,9 @@ test('new Worker biography intent is exact, current, description-only and maps t
   assert.deepEqual(h.applyWorkerServiceChanges(admitted.output,[],{skills:['Lektura']},current,d).output.patch,{bio});
   for(const [candidate,rows,extra] of [
     [{...output,patch:{bio:'Diplomirao sam u Francuskoj.'}},history,false],
+    [output,[{role:'ASSISTANT',body:'Prethodni opis bio je „'+bio+'“.'},{role:'USER',body:current}],false],
+    [output,[{role:'ASSISTANT',body:'Na primer, „'+bio+'“.'},{role:'USER',body:current}],false],
+    [output,[{role:'ASSISTANT',body:'Predlog: „'+bio+'“'},{role:'USER',body:current}],false],
     [output,[{role:'ASSISTANT',body:reply},{role:'USER',body:'Ne.'},{role:'ASSISTANT',body:'Šta želite da promenite?'},{role:'USER',body:current}],false],
     [{...output,patch:{bio,areaRequests:[]}},history,false],
     [output,history,true],

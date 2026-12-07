@@ -1094,8 +1094,11 @@ test('Worker actual Edge: shown description stays in chat, explicit acceptance a
   assert.equal(proposal.writes[0].args.p_output.safety,'CLARIFY');
   assert.deepEqual(planBindings(proposal),[owned]);assertOnePaidAttempt(proposal);
   const accept='Odgovara mi.';
-  for(const [candidate,extra,expected] of [
+  for(const [candidate,extra,expected,priorReply=reply] of [
     [bio,{},true],
+    [bio,{},false,'Prethodni opis bio je „'+bio+'“.'],
+    [bio,{},false,'Na primer, „'+bio+'“.'],
+    [bio,{},false,'Predlog: „'+bio+'“'],
     ['Diplomirao sam u Francuskoj.',{},false],
     [bio,{serviceChanges:[{action:'ADD',service:'Prevoz',replacement:'',evidence:accept}]},false],
     [bio,{serviceModeChangesJson:JSON.stringify([{service,modes:['ON_SITE'],evidence:accept}])},false],
@@ -1103,7 +1106,7 @@ test('Worker actual Edge: shown description stays in chat, explicit acceptance a
   ]){
     const result=await handlerHarness('WORKER',accept,providerWorker('WORKER_BIO',accept,{
       assistantMessage:'U redu.',patch:{bio:candidate},serviceModeChangesJson:'[]',taxonomyDecisions:[],...extra
-    }),{...options,history:[{role:'USER',body:request},{role:'ASSISTANT',body:reply},{role:'USER',body:accept}]}).run();
+    }),{...options,history:[{role:'USER',body:request},{role:'ASSISTANT',body:priorReply},{role:'USER',body:accept}]}).run();
     assert.equal(result.events.at(-1)?.kind,'final',JSON.stringify({events:result.events,logs:result.logs}));
     assert.deepEqual(result.writes[0].args.p_output.patch,expected?{bio}:{});
     assert.equal(result.writes[0].args.p_output.safety,expected?'ALLOW':'CLARIFY');
