@@ -384,7 +384,8 @@ test('manual mixed application does not require a matching profile service or pr
    INSERT INTO private.work_taxonomy_category_modes VALUES ('${cat}','ON_SITE'),('${cat}','REMOTE');
    INSERT INTO private.work_taxonomy_need_snapshots(need_id,need_revision,category_id,reviewed_by_requester,classification_state,execution_scopes)
      VALUES ('${need}',1,'${cat}',true,'CONFIRMED',ARRAY['ON_SITE','REMOTE']);`);
-  const app=candidateSource('application'),start=app.indexOf('CREATE FUNCTION private.application_execution_scopes_v1('),end=app.indexOf('CREATE FUNCTION private.agreement_exact_location_allowed_v1(');
+  await db.exec("CREATE FUNCTION private.taxonomy_need_scope_admitted_v2(uuid,text) RETURNS boolean LANGUAGE sql STABLE AS $$SELECT private.need_signed_execution_scope_v1($1,$2)$$;");
+  const app=candidateSource('application'),start=app.indexOf('CREATE FUNCTION private.application_execution_scopes_v1('),end=app.indexOf('CREATE OR REPLACE FUNCTION private.agreement_exact_location_applicable_v1(');
   assert.ok(start>=0&&end>start);await db.exec(app.slice(start,end));
   const match={responseAllowed:true,dispatchEligible:false,matchingExecutionScopes:[]};
   const options=async(m=match)=>(await db.query('SELECT private.application_execution_scopes_v1($1,$2,$3::jsonb) scopes',[need,worker,JSON.stringify(m)])).rows[0].scopes;
@@ -397,7 +398,7 @@ test('manual mixed application does not require a matching profile service or pr
   assert.deepEqual(await options({...match,responseAllowed:false}),[]);
   await assert.rejects(apply('REMOTE',{...match,responseAllowed:false}),/APPLICATION_EXECUTION_SCOPE_REQUIRED/);
   await db.exec('CREATE OR REPLACE FUNCTION private.taxonomy_handoff_fit_v1(uuid,uuid) RETURNS boolean LANGUAGE sql STABLE AS $$SELECT false$$;');
-  assert.deepEqual(await options(),['ON_SITE']);await assert.rejects(apply('REMOTE'),/APPLICATION_EXECUTION_SCOPE_REQUIRED/);
+  assert.deepEqual(await options(),['ON_SITE','REMOTE'],'a proactive worker handoff/matching failure is not a manual application gate');
   await db.exec('UPDATE public.needs SET revision=2');
   assert.deepEqual(await options(),[]);await assert.rejects(apply('ON_SITE'),/APPLICATION_EXECUTION_SCOPE_REQUIRED/);
   await db.exec('UPDATE public.needs SET revision=1; DELETE FROM private.work_taxonomy_category_modes WHERE execution_scope=\'REMOTE\';');
@@ -421,9 +422,10 @@ test('scoped agreement location is fail-closed across accepted versions and exec
    INSERT INTO public.agreements VALUES ('${id(2)}','${id(1)}',2);
    INSERT INTO public.agreement_versions VALUES ('${id(2)}',1,'{"executionScope":"ON_SITE"}'),('${id(2)}',2,'{"executionScope":"ON_SITE"}');
    INSERT INTO public.agreement_execution VALUES ('${id(2)}',2,'PHYSICAL');`);
-  const app=candidateSource('application'),start=app.indexOf('CREATE FUNCTION private.agreement_exact_location_allowed_v1('),end=app.indexOf('DO $preimage$',start);
+  await db.exec("CREATE FUNCTION private.taxonomy_need_scope_admitted_v2(uuid,text) RETURNS boolean LANGUAGE sql STABLE AS $$SELECT private.need_signed_execution_scope_v1($1,$2)$$;");
+  const app=candidateSource('application'),start=app.indexOf('CREATE OR REPLACE FUNCTION private.agreement_exact_location_applicable_v1('),end=app.indexOf('DO $preimage$',start);
   assert.ok(start>=0&&end>start);await db.exec(app.slice(start,end));
-  const allowed=async()=> (await db.query('SELECT private.agreement_exact_location_allowed_v1($1) allowed',[id(2)])).rows[0].allowed;
+  const allowed=async()=> (await db.query('SELECT private.agreement_exact_location_applicable_v1($1) allowed',[id(2)])).rows[0].allowed;
   assert.equal(await allowed(),true);
   await db.exec("UPDATE public.agreement_execution SET mode='REMOTE'");assert.equal(await allowed(),false);
   await db.exec("UPDATE public.agreement_execution SET mode='PHYSICAL',agreement_version=1");assert.equal(await allowed(),false);
@@ -434,7 +436,7 @@ test('scoped agreement location is fail-closed across accepted versions and exec
   await db.exec("UPDATE public.needs SET accepts_remote=false; UPDATE public.agreement_versions SET terms='{}'");assert.equal(await allowed(),true,'legacy physical agreement remains readable');
   await db.exec("UPDATE public.agreement_execution SET mode='REMOTE'");assert.equal(await allowed(),false,'legacy remote execution cannot inherit a physical task grant');
   await db.exec("UPDATE public.agreement_execution SET mode='PHYSICAL'; UPDATE public.needs SET execution_location_mode='REMOTE'");assert.equal(await allowed(),false);
-  for(const role of ['anon','authenticated','service_role']) assert.equal((await db.query("SELECT has_function_privilege($1,'private.agreement_exact_location_allowed_v1(uuid)','EXECUTE') allowed",[role])).rows[0].allowed,false);
+  for(const role of ['anon','authenticated','service_role']) assert.equal((await db.query("SELECT has_function_privilege($1,'private.agreement_exact_location_applicable_v1(uuid)','EXECUTE') allowed",[role])).rows[0].allowed,false);
  } finally {await db.close();}
 });
 

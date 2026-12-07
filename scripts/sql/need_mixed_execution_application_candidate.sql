@@ -1,4 +1,5 @@
--- SOURCE ONLY: qualify with mixed foundation, review, binding, matching, reader and mobile.
+-- SOURCE ONLY: qualify after the canonical typed catalog, owned review/binding and shared matcher.
+-- Reuse the existing application scope candidate; do not install superseded mixed foundation columns.
 BEGIN;
 DO $source_only$ BEGIN RAISE EXCEPTION 'NEED_MIXED_EXECUTION_SOURCE_ONLY'; END $source_only$;
 SET LOCAL lock_timeout='5s';
@@ -8,16 +9,25 @@ ALTER TABLE private.response_application_snapshots ADD CONSTRAINT response_execu
  CHECK(execution_scope IS NULL OR execution_scope IN ('ON_SITE','REMOTE'));
 COMMENT ON COLUMN private.response_application_snapshots.execution_scope IS
  'Explicit reviewed execution alternative on this immutable response version. NULL preserves old single-mode receipts.';
+-- Reuse current WI-17 privacy authority. Preserve grant/revoke/reveal public functions.
+DO $privacy_preimage$ BEGIN
+ IF (SELECT md5(prosrc) FROM pg_proc WHERE oid='private.agreement_exact_location_applicable_v1(uuid)'::regprocedure) IS DISTINCT FROM 'a410292861ff465f65ee38ed48d1115c'
+ OR (SELECT proacl::text FROM pg_proc WHERE oid='private.agreement_exact_location_applicable_v1(uuid)'::regprocedure) IS DISTINCT FROM '{postgres=X/postgres}'
+ OR (SELECT md5(prosrc) FROM pg_proc WHERE oid='public.rpc_set_contact_grant(uuid,text,boolean)'::regprocedure) IS DISTINCT FROM '46e7ebefd667c6ed169e73a7a91e14cc'
+ OR (SELECT md5(prosrc) FROM pg_proc WHERE oid='public.rpc_reveal_contact(uuid,text)'::regprocedure) IS DISTINCT FROM 'c7748353bbe914d8e6b78cf4e233ba32'
+ THEN RAISE EXCEPTION 'MIXED_WI17_PRIVACY_PREIMAGE_DRIFT'; END IF;
+END $privacy_preimage$;
 -- Manual application uses the reviewed task alternatives, not proactive matching.
 -- Existing hard admission is supplied by the caller; no profile service/area is
--- added or inferred. Actual remote handoff compatibility is still required.
+-- added or inferred. REMOTE must have the task's current signed handoff; a
+-- manual applicant explicitly chooses that offered alternative without needing
+-- a saved profile service or its proactive matching witness.
 CREATE FUNCTION private.application_execution_scopes_v1(p_need_id uuid,p_worker_account_id uuid,p_match jsonb)
 RETURNS text[] LANGUAGE sql STABLE SET search_path='pg_catalog'
 AS $scope$
  SELECT CASE WHEN coalesce((p_match->>'responseAllowed')::boolean,false) THEN
    ARRAY(SELECT s.scope FROM unnest(ARRAY['ON_SITE','REMOTE']::text[]) WITH ORDINALITY s(scope,ord)
-     WHERE private.need_signed_execution_scope_v1(p_need_id,s.scope)
-       AND (s.scope='ON_SITE' OR private.taxonomy_handoff_fit_v1(p_need_id,p_worker_account_id))
+     WHERE private.taxonomy_need_scope_admitted_v2(p_need_id,s.scope)
      ORDER BY s.ord)
  ELSE ARRAY[]::text[] END;
 $scope$;
@@ -30,26 +40,29 @@ BEGIN
   IF p_scope IS NULL OR p_scope NOT IN ('ON_SITE','REMOTE')
    OR NOT coalesce(p_scope=ANY(private.application_execution_scopes_v1(p_need_id,p_worker_account_id,p_match)),false)
   THEN RAISE EXCEPTION 'APPLICATION_EXECUTION_SCOPE_REQUIRED' USING errcode='22023'; END IF;
- ELSIF p_scope IS NOT NULL AND NOT coalesce(p_scope=ANY(private.need_execution_scopes_v1(p_mode,false)),false) THEN
+ ELSIF p_scope IS NOT NULL AND p_scope IS DISTINCT FROM (CASE WHEN p_mode='REMOTE' THEN 'REMOTE'
+  WHEN p_mode IN ('STATIONARY','POINT_TO_POINT','MULTI_STOP','AREA_BASED') THEN 'ON_SITE' END) THEN
   RAISE EXCEPTION 'APPLICATION_EXECUTION_SCOPE_INVALID' USING errcode='22023';
  END IF;
 END $scope$;
 REVOKE ALL ON FUNCTION private.assert_application_execution_scope_v1(uuid,uuid,text,boolean,text,jsonb) FROM PUBLIC,anon,authenticated,service_role;
-CREATE FUNCTION private.agreement_exact_location_allowed_v1(p_agreement_id uuid)
-RETURNS boolean LANGUAGE sql STABLE SET search_path='pg_catalog'
+CREATE OR REPLACE FUNCTION private.agreement_exact_location_applicable_v1(p_agreement_id uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='pg_catalog'
 AS $location$
  SELECT EXISTS(SELECT 1 FROM public.agreements a JOIN public.needs n ON n.id=a.need_id
   LEFT JOIN public.agreement_versions first_version ON first_version.agreement_id=a.id AND first_version.version=1
   LEFT JOIN public.agreement_versions current_version ON current_version.agreement_id=a.id AND current_version.version=a.current_version
   WHERE a.id=p_agreement_id AND n.execution_location_mode IS DISTINCT FROM 'REMOTE'
+   AND coalesce((SELECT e.mode='PHYSICAL' FROM public.agreement_execution e WHERE e.agreement_id=a.id),
+       n.execution_location_mode IN ('STATIONARY','POINT_TO_POINT','MULTI_STOP','AREA_BASED'),false)
    AND NOT EXISTS(SELECT 1 FROM public.agreement_execution e WHERE e.agreement_id=a.id AND e.mode='REMOTE')
-   AND CASE WHEN n.accepts_remote OR first_version.terms ? 'executionScope' OR current_version.terms ? 'executionScope'
+   AND CASE WHEN (n.execution_location_mode IN ('STATIONARY','AREA_BASED') AND private.taxonomy_need_scope_admitted_v2(n.id,'REMOTE')) OR first_version.terms ? 'executionScope' OR current_version.terms ? 'executionScope'
       THEN first_version.terms->>'executionScope'='ON_SITE' AND current_version.terms->>'executionScope'='ON_SITE'
        AND EXISTS(SELECT 1 FROM public.agreement_execution e WHERE e.agreement_id=a.id AND e.agreement_version=a.current_version AND e.mode='PHYSICAL')
       ELSE true END);
 $location$;
-REVOKE ALL ON FUNCTION private.agreement_exact_location_allowed_v1(uuid) FROM PUBLIC,anon,authenticated,service_role;
-DO $preimage$ DECLARE target regprocedure:=to_regprocedure('public.rpc_submit_response_with_capacity_v1(uuid, integer, uuid, integer, integer, timestamp with time zone, timestamp with time zone, text, text, text, integer)'); BEGIN IF (SELECT md5(p.prosrc) FROM pg_proc p WHERE p.oid=target AND p.provolatile='v' AND p.prosecdef=true AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres,authenticated=X/postgres}' AND p.proconfig=ARRAY['search_path=pg_catalog']::text[]) IS DISTINCT FROM '9564402780cf309ade7020507bc64739' THEN RAISE EXCEPTION 'MIXED_SCOPE_RPC_PREIMAGE_DRIFT'; END IF; END $preimage$;
+REVOKE ALL ON FUNCTION private.agreement_exact_location_applicable_v1(uuid) FROM PUBLIC,anon,authenticated,service_role;
+DO $preimage$ DECLARE target regprocedure:=to_regprocedure('public.rpc_submit_response_with_capacity_v1(uuid, integer, uuid, integer, integer, timestamp with time zone, timestamp with time zone, text, text, text, integer)'); BEGIN IF (SELECT md5(p.prosrc) FROM pg_proc p WHERE p.oid=target AND p.provolatile='v' AND p.prosecdef=true AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres,authenticated=X/postgres}' AND p.proconfig=ARRAY['search_path=pg_catalog']::text[]) IS DISTINCT FROM 'f06fbea1b35c3c95485cb96f221c872f' THEN RAISE EXCEPTION 'MIXED_SCOPE_RPC_PREIMAGE_DRIFT'; END IF; END $preimage$;
 CREATE FUNCTION public.rpc_submit_response_with_scope_v2(p_need_id uuid, p_need_revision integer, p_worker_profile_id uuid, p_covered_slots integer, p_price_rsd integer, p_proposed_start_at timestamp with time zone, p_proposed_end_at timestamp with time zone, p_scope_note text, p_client_request_id text, p_provider_capacity text, p_expected_capacity_revision integer, p_execution_scope text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -158,6 +171,14 @@ begin
        order by r.created_at desc, r.id desc limit 1) = 'WITHDRAWN' then
     raise exception using errcode='P0001', message='APPLICATION_WITHDRAWN_FINAL',
       hint='Povukli ste prijavu za ovaj zadatak. Ponovna prijava nije moguća.';
+  end if;
+
+  -- O-31 (owner, 06.12.2026): a cancelled Dogovor is final for this worker on this task, as a withdrawal is (owner, 20.11.2026).
+  -- rpc_cancel_agreement returns the chosen application to NOT_SELECTED, so without this a new application could be sent and chosen.
+  if exists (select 1 from public.agreements a
+              where a.need_id = p_need_id and a.worker_account_id = u and a.status = 'CANCELLED') then
+    raise exception using errcode='P0001', message='AGREEMENT_CANCELLED_FINAL',
+      hint='Saradnja na ovom zadatku je otkazana. Ponovna prijava nije moguća.';
   end if;
 
   if n.response_deadline is not null
@@ -287,7 +308,7 @@ begin
       detail=coalesce((v_match->'hardBlockers')::text, '[]');
   end if;
 
-  PERFORM private.assert_application_execution_scope_v1(n.id,u,n.execution_location_mode,n.accepts_remote,p_execution_scope,v_match);
+  PERFORM private.assert_application_execution_scope_v1(n.id,u,n.execution_location_mode,(n.execution_location_mode IN ('STATIONARY','AREA_BASED') AND private.taxonomy_need_scope_admitted_v2(n.id,'REMOTE')),p_execution_scope,v_match);
   select * into v_resp
     from public.marketplace_responses r
    where r.need_id = p_need_id
@@ -471,7 +492,7 @@ GRANT EXECUTE ON FUNCTION public.rpc_read_response_submit_result_with_scope_v2(u
 DO $scope_patch$
 DECLARE target regprocedure:=to_regprocedure('public.rpc_submit_response_with_capacity_v1(uuid, integer, uuid, integer, integer, timestamp with time zone, timestamp with time zone, text, text, text, integer)'); original jsonb; d text;
 BEGIN
- IF (SELECT md5(p.prosrc) FROM pg_proc p WHERE p.oid=target AND p.provolatile='v' AND p.prosecdef=true AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres,authenticated=X/postgres}' AND p.proconfig=ARRAY['search_path=pg_catalog']::text[]) IS DISTINCT FROM '9564402780cf309ade7020507bc64739' THEN RAISE EXCEPTION 'MIXED_APPLICATION_PREIMAGE_DRIFT: rpc_submit_response_with_capacity_v1'; END IF;
+ IF (SELECT md5(p.prosrc) FROM pg_proc p WHERE p.oid=target AND p.provolatile='v' AND p.prosecdef=true AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres,authenticated=X/postgres}' AND p.proconfig=ARRAY['search_path=pg_catalog']::text[]) IS DISTINCT FROM 'f06fbea1b35c3c95485cb96f221c872f' THEN RAISE EXCEPTION 'MIXED_APPLICATION_PREIMAGE_DRIFT: rpc_submit_response_with_capacity_v1'; END IF;
  SELECT to_jsonb(p)-'prosrc' INTO original FROM pg_proc p WHERE p.oid=target;
  EXECUTE $definition$CREATE OR REPLACE FUNCTION public.rpc_submit_response_with_capacity_v1(p_need_id uuid, p_need_revision integer, p_worker_profile_id uuid, p_covered_slots integer, p_price_rsd integer, p_proposed_start_at timestamp with time zone, p_proposed_end_at timestamp with time zone, p_scope_note text, p_client_request_id text, p_provider_capacity text, p_expected_capacity_revision integer DEFAULT NULL::integer)
  RETURNS jsonb
@@ -743,7 +764,7 @@ begin
   THEN RAISE EXCEPTION 'APPLICATION_PROVIDER_CAPACITY_REVIEW_REQUIRED' USING ERRCODE='PT409'; END IF;
 
   v_execution_scope:=v_price_snapshot.execution_scope;
-  PERFORM private.assert_application_execution_scope_v1(v_need.id,v_resp.worker_account_id,v_need.execution_location_mode,v_need.accepts_remote,v_execution_scope,v_match);
+  PERFORM private.assert_application_execution_scope_v1(v_need.id,v_resp.worker_account_id,v_need.execution_location_mode,(v_need.execution_location_mode IN ('STATIONARY','AREA_BASED') AND private.taxonomy_need_scope_admitted_v2(v_need.id,'REMOTE')),v_execution_scope,v_match);
   select * into v_policy
     from private.connection_policy_versions
    where policy_key='REQUESTER_SELECTION_V1' and version=1;
@@ -814,7 +835,7 @@ begin
     'CONFIRMED'
   );
 
-  IF v_need.accepts_remote AND private.agreement_exact_location_allowed_v1(v_agreement_id) THEN
+  IF (v_need.execution_location_mode IN ('STATIONARY','AREA_BASED') AND private.taxonomy_need_scope_admitted_v2(v_need.id,'REMOTE')) AND private.agreement_exact_location_applicable_v1(v_agreement_id) THEN
     INSERT INTO public.access_grants(agreement_id,channel,granted_by_account_id,granted_to_account_id,status,granted_at,revoked_at,expires_at)
     SELECT v_agreement_id,'EXACT_LOCATION',v_need.requester_account_id,v_resp.worker_account_id,'GRANTED',statement_timestamp(),NULL,NULL
     FROM public.need_sensitive ns WHERE ns.need_id=v_need.id
@@ -905,7 +926,7 @@ begin
     from public.needs n
     join public.need_sensitive ns on ns.need_id = n.id
     where n.id = new.need_id
-      and not n.accepts_remote
+      and not (n.execution_location_mode IN ('STATIONARY','AREA_BASED') AND private.taxonomy_need_scope_admitted_v2(n.id,'REMOTE'))
       and n.execution_location_mode is distinct from 'REMOTE'
       and (ns.exact_address is not null or ns.resolved_location is not null or ns.exact_lat is not null)
     on conflict (agreement_id, channel, granted_by_account_id, granted_to_account_id)
@@ -918,225 +939,8 @@ $definition$;
  IF (SELECT to_jsonb(p)-'prosrc' FROM pg_proc p WHERE p.oid=target) IS DISTINCT FROM original THEN
   RAISE EXCEPTION 'MIXED_APPLICATION_METADATA_DRIFT: auto_grant_exact_location_on_agreement'; END IF;
 END $scope_patch$;
-DO $scope_patch$
-DECLARE target regprocedure:=to_regprocedure('public.rpc_set_contact_grant(uuid, text, boolean)'); original jsonb; d text;
-BEGIN
- IF (SELECT md5(p.prosrc) FROM pg_proc p WHERE p.oid=target AND p.provolatile='v' AND p.prosecdef=true AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}' AND p.proconfig=ARRAY['search_path=pg_catalog']::text[]) IS DISTINCT FROM '2ccbbc41665d98d14d2fb2de679d047b' THEN RAISE EXCEPTION 'MIXED_APPLICATION_PREIMAGE_DRIFT: rpc_set_contact_grant'; END IF;
- SELECT to_jsonb(p)-'prosrc' INTO original FROM pg_proc p WHERE p.oid=target;
- EXECUTE $definition$CREATE OR REPLACE FUNCTION public.rpc_set_contact_grant(p_agreement_id uuid, p_channel text, p_granted boolean)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'pg_catalog'
-AS $function$
-declare
-  v_uid uuid := auth.uid();
-  v_agreement public.agreements%rowtype;
-  v_to uuid;
-  v_grant_id uuid;
-  v_phone text;
-  v_address text;
-begin
-  if v_uid is null then
-    raise exception 'AUTH_REQUIRED' using errcode = '28000';
-  end if;
-  if p_channel not in ('PHONE', 'EXACT_LOCATION') then
-    raise exception 'UNSUPPORTED_CHANNEL' using errcode = '22023';
-  end if;
-  if p_granted is null then
-    raise exception 'GRANT_DECISION_REQUIRED' using errcode = '22004';
-  end if;
-  -- Phone numbers are never shared (messages stay in the app); revoking an older PHONE grant remains possible.
-  if p_channel = 'PHONE' and p_granted then
-    raise exception 'PHONE_SHARING_DISABLED' using errcode = '42501';
-  end if;
 
-  select *
-    into v_agreement
-    from public.agreements
-   where id = p_agreement_id
-   for update;
 
-  if not found then
-    raise exception 'AGREEMENT_NOT_FOUND' using errcode = 'P0002';
-  end if;
-  if v_uid not in (v_agreement.requester_account_id, v_agreement.worker_account_id) then
-    raise exception 'NOT_PARTY' using errcode = '42501';
-  end if;
-
-  v_to := case
-            when v_uid = v_agreement.requester_account_id then v_agreement.worker_account_id
-            else v_agreement.requester_account_id
-          end;
-
-  -- Revocation is deliberately allowed after cancellation/completion so a
-  -- user can always close their own grant. New grants require a live agreement.
-  if p_granted and v_agreement.status <> 'CONFIRMED' then
-    raise exception 'AGREEMENT_NOT_ACTIVE' using errcode = 'P0001', detail = v_agreement.status;
-  end if;
-
-  if p_channel = 'PHONE' and p_granted then
-    select nullif(btrim(a.phone), '')
-      into v_phone
-      from public.app_accounts a
-     where a.id = v_uid;
-    if v_phone is null then
-      raise exception 'PHONE_NOT_SET' using errcode = 'P0001';
-    end if;
-  end if;
-
-  -- Exact Need location belongs to the requester. A worker cannot grant a
-  -- requester's address back to them or to anyone else.
-  if p_channel = 'EXACT_LOCATION' then
-    if v_uid <> v_agreement.requester_account_id then
-      raise exception 'NOT_LOCATION_OWNER' using errcode = '42501';
-    end if;
-    if p_granted then
-      if not private.agreement_exact_location_allowed_v1(p_agreement_id) then raise exception 'AGREEMENT_LOCATION_NOT_APPLICABLE' using errcode='42501'; end if;
-      select nullif(btrim(s.exact_address), '')
-        into v_address
-        from public.need_sensitive s
-       where s.need_id = v_agreement.need_id;
-      if v_address is null and not exists (
-        select 1 from public.need_sensitive s join public.needs n on n.id=s.need_id join public.need_geography g on g.need_id=n.id
-        where s.need_id=v_agreement.need_id and s.resolved_location is not null
-          and private.resolved_location_record_valid(s.resolved_location,n.task_country_code,g.public_topology,s.exact_address,n.requester_account_id)
-      ) then
-        raise exception 'LOCATION_NOT_SET' using errcode = 'P0001';
-      end if;
-    end if;
-  end if;
-
-  if p_granted then
-    insert into public.access_grants (
-      agreement_id,
-      channel,
-      granted_by_account_id,
-      granted_to_account_id,
-      status,
-      granted_at,
-      revoked_at,
-      expires_at
-    ) values (
-      p_agreement_id,
-      p_channel,
-      v_uid,
-      v_to,
-      'GRANTED',
-      statement_timestamp(),
-      null,
-      null
-    )
-    on conflict (agreement_id, channel, granted_by_account_id, granted_to_account_id)
-    do update set
-      status = 'GRANTED',
-      granted_at = statement_timestamp(),
-      revoked_at = null,
-      expires_at = null
-    returning id into v_grant_id;
-  else
-    update public.access_grants
-       set status = 'REVOKED',
-           revoked_at = coalesce(revoked_at, statement_timestamp())
-     where agreement_id = p_agreement_id
-       and channel = p_channel
-       and granted_by_account_id = v_uid
-       and granted_to_account_id = v_to
-    returning id into v_grant_id;
-  end if;
-
-  return jsonb_build_object(
-    'agreementId', p_agreement_id,
-    'channel', p_channel,
-    'grantedByAccountId', v_uid,
-    'grantedToAccountId', v_to,
-    'granted', p_granted,
-    'grantId', v_grant_id,
-    'authoritative', true
-  );
-end;
-$function$
-$definition$;
- IF (SELECT to_jsonb(p)-'prosrc' FROM pg_proc p WHERE p.oid=target) IS DISTINCT FROM original THEN
-  RAISE EXCEPTION 'MIXED_APPLICATION_METADATA_DRIFT: rpc_set_contact_grant'; END IF;
-END $scope_patch$;
-DO $scope_patch$
-DECLARE target regprocedure:=to_regprocedure('public.rpc_reveal_contact(uuid, text)'); original jsonb; d text;
-BEGIN
- IF (SELECT md5(p.prosrc) FROM pg_proc p WHERE p.oid=target AND p.provolatile='s' AND p.prosecdef=true AND pg_get_userbyid(p.proowner)='postgres' AND p.proacl::text IS NOT DISTINCT FROM '{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}' AND p.proconfig=ARRAY['search_path=pg_catalog']::text[]) IS DISTINCT FROM '7432a455a1543ad41b92798e45454b96' THEN RAISE EXCEPTION 'MIXED_APPLICATION_PREIMAGE_DRIFT: rpc_reveal_contact'; END IF;
- SELECT to_jsonb(p)-'prosrc' INTO original FROM pg_proc p WHERE p.oid=target;
- EXECUTE $definition$CREATE OR REPLACE FUNCTION public.rpc_reveal_contact(p_agreement_id uuid, p_channel text)
- RETURNS jsonb
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'pg_catalog'
-AS $function$
-declare
-  u uuid := auth.uid(); a public.agreements; g public.access_grants;
-  v_owner uuid; v_phone text; s public.need_sensitive;
-begin
-  if u is null then raise exception using errcode='42501', message='AUTH_REQUIRED'; end if;
-  if p_channel is null or p_channel not in ('PHONE','EXACT_LOCATION') then
-    raise exception using errcode='22023', message='UNSUPPORTED_CHANNEL';
-  end if;
-  -- Phone numbers are never revealed, whatever an older grant says.
-  if p_channel = 'PHONE' then
-    raise exception using errcode='42501', message='PHONE_SHARING_DISABLED';
-  end if;
-
-  select * into a from public.agreements where id = p_agreement_id;
-  if not found then raise exception using errcode='P0002', message='AGREEMENT_NOT_FOUND'; end if;
-  if u not in (a.requester_account_id, a.worker_account_id) then
-    raise exception using errcode='42501', message='NOT_PARTY';
-  end if;
-  -- Dozvola zivi samo dok Dogovor zivi.
-  if a.status <> 'CONFIRMED' then
-    raise exception using errcode='42501', message='AGREEMENT_NOT_ACTIVE';
-  end if;
-
-  select * into g from public.access_grants
-   where agreement_id = p_agreement_id and channel = p_channel
-     and granted_to_account_id = u and status = 'GRANTED'
-     and (expires_at is null or expires_at > statement_timestamp())
-   limit 1;
-  if not found then raise exception using errcode='42501', message='NO_ACTIVE_GRANT'; end if;
-
-  if not private.safety_grant_valid(g.granted_by_account_id,g.granted_to_account_id,g.granted_at) then
-    raise exception 'NO_ACTIVE_GRANT' using errcode='42501';
-  end if;
-  if not private.grant_is_ownable(p_agreement_id, p_channel, g.granted_by_account_id) then
-    raise exception using errcode='42501', message='GRANT_NOT_FROM_DATA_OWNER';
-  end if;
-  if not private.grant_counterparty_ok(p_agreement_id, g.granted_by_account_id, u) then
-    raise exception using errcode='42501', message='GRANT_NOT_TO_COUNTERPARTY';
-  end if;
-
-  if p_channel = 'PHONE' then
-    v_owner := g.granted_by_account_id;
-    select nullif(btrim(acc.phone),'') into v_phone from public.app_accounts acc where acc.id = v_owner;
-    return jsonb_build_object('channel','PHONE','agreementId',a.id,'ownerAccountId',v_owner,
-      'phone',v_phone,'grantedAt',g.granted_at,'expiresAt',g.expires_at,'authoritative',true);
-  end if;
-
-  if not private.agreement_exact_location_allowed_v1(a.id) then raise exception 'AGREEMENT_LOCATION_NOT_APPLICABLE' using errcode='42501'; end if;
-  select * into s from public.need_sensitive where need_id = a.need_id;
-  if not found then raise exception using errcode='P0002', message='LOCATION_NOT_SET'; end if;
-  if s.resolved_location is not null and not exists (
-    select 1 from public.needs n join public.need_geography geo on geo.need_id=n.id where n.id=a.need_id
-      and private.resolved_location_record_valid(s.resolved_location,n.task_country_code,geo.public_topology,s.exact_address,n.requester_account_id)
-  ) then raise exception 'LOCATION_BINDING_CHANGED' using errcode='22023'; end if;
-  return jsonb_build_object('channel','EXACT_LOCATION','agreementId',a.id,
-    'needId',a.need_id,'needRevision',(select revision from public.needs where id=a.need_id),
-    'grantId',g.id,'ownerAccountId',g.granted_by_account_id,'resolvedLocation',s.resolved_location,
-    'exactAddress',s.exact_address,'accessNotes',s.access_notes,
-    'exactLat',s.exact_lat,'exactLng',s.exact_lng,
-    'grantedAt',g.granted_at,'expiresAt',g.expires_at,'authoritative',true);
-end;
-$function$
-$definition$;
- IF (SELECT to_jsonb(p)-'prosrc' FROM pg_proc p WHERE p.oid=target) IS DISTINCT FROM original THEN
-  RAISE EXCEPTION 'MIXED_APPLICATION_METADATA_DRIFT: rpc_reveal_contact'; END IF;
-END $scope_patch$;
 DO $scope_patch$
 DECLARE target regprocedure:=to_regprocedure('public.fn_safety_need_grant_valid(uuid)'); original jsonb; d text;
 BEGIN
@@ -1149,7 +953,7 @@ BEGIN
  SET search_path TO 'pg_catalog'
 AS $function$ select auth.uid() is not null and exists(select 1 from public.agreements a join public.access_grants g on g.agreement_id=a.id
  where a.need_id=p_need_id and a.status='CONFIRMED' and a.worker_account_id=auth.uid()
- and private.agreement_exact_location_allowed_v1(a.id)
+ and private.agreement_exact_location_applicable_v1(a.id)
  and g.channel='EXACT_LOCATION' and g.status='GRANTED' and g.granted_to_account_id=auth.uid() and g.granted_by_account_id=a.requester_account_id
  and (g.expires_at is null or g.expires_at>statement_timestamp()) and private.safety_grant_valid(g.granted_by_account_id,g.granted_to_account_id,g.granted_at)); $function$
 $definition$;
@@ -1381,7 +1185,7 @@ begin
     end if;
 
   PERFORM private.closure_assert_open(v_actor);
-  PERFORM private.assert_application_execution_scope_v1(v_need.id,v_actor,v_need.execution_location_mode,v_need.accepts_remote,p_execution_scope,v_match);
+  PERFORM private.assert_application_execution_scope_v1(v_need.id,v_actor,v_need.execution_location_mode,(v_need.execution_location_mode IN ('STATIONARY','AREA_BASED') AND private.taxonomy_need_scope_admitted_v2(v_need.id,'REMOTE')),p_execution_scope,v_match);
    PERFORM pg_advisory_xact_lock(hashtextextended('uskoci:provider-capacity:'||v_actor::text,0));
   v_capacity := private.stale_response_capacity_v1(v_actor,v_response.id,v_response.current_version,v_need.category_id);
   IF v_capacity IS NOT NULL THEN
@@ -1534,7 +1338,7 @@ BEGIN
  IF n.category_id IS NULL THEN RAISE EXCEPTION 'APPLICATION_CATEGORY_REQUIRED' USING ERRCODE='PT409'; END IF;
  cap:=private.provider_service_capacity_snapshot_v1(u,n.category_id);
  RETURN jsonb_build_object('accountId',u,'needId',n.id,'needRevision',n.revision,'profileId',p_worker_profile_id,
- 'categoryId',n.category_id,'capacity',coalesce(cap->>'capacity','UNKNOWN'),'revision',coalesce((cap->>'revision')::integer,0),'authoritative',true) || CASE WHEN n.accepts_remote THEN jsonb_build_object('matchingExecutionScopes',to_jsonb(private.application_execution_scopes_v1(n.id,u,private.match_detail_without_calendar(n.id,p_worker_profile_id)))) ELSE '{}'::jsonb END;
+ 'categoryId',n.category_id,'capacity',coalesce(cap->>'capacity','UNKNOWN'),'revision',coalesce((cap->>'revision')::integer,0),'authoritative',true) || CASE WHEN (n.execution_location_mode IN ('STATIONARY','AREA_BASED') AND private.taxonomy_need_scope_admitted_v2(n.id,'REMOTE')) THEN jsonb_build_object('matchingExecutionScopes',to_jsonb(private.application_execution_scopes_v1(n.id,u,private.match_detail_without_calendar(n.id,p_worker_profile_id)))) ELSE '{}'::jsonb END;
 END $function$
 $definition$;
  IF (SELECT to_jsonb(p)-'prosrc' FROM pg_proc p WHERE p.oid=target) IS DISTINCT FROM original THEN RAISE EXCEPTION 'MIXED_SCOPE_READ_METADATA_DRIFT'; END IF;
@@ -1564,7 +1368,7 @@ BEGIN
  RETURN jsonb_build_object('responseId',r.id,'responseVersion',r.current_version,'needRevision',n.revision,
    'categoryId',n.category_id,'capacity',coalesce(cap->>'capacity','UNKNOWN'),
    'revision',coalesce((cap->>'revision')::integer,0),'authoritative',true)
-   || CASE WHEN n.accepts_remote THEN jsonb_build_object('matchingExecutionScopes',to_jsonb(private.application_execution_scopes_v1(n.id,a,private.match_detail_without_calendar(n.id,r.worker_profile_id)))) ELSE '{}'::jsonb END;
+   || CASE WHEN (n.execution_location_mode IN ('STATIONARY','AREA_BASED') AND private.taxonomy_need_scope_admitted_v2(n.id,'REMOTE')) THEN jsonb_build_object('matchingExecutionScopes',to_jsonb(private.application_execution_scopes_v1(n.id,a,private.match_detail_without_calendar(n.id,r.worker_profile_id)))) ELSE '{}'::jsonb END;
 END $function$
 $definition$;
  IF (SELECT to_jsonb(p)-'prosrc' FROM pg_proc p WHERE p.oid=target) IS DISTINCT FROM original THEN RAISE EXCEPTION 'MIXED_STALE_SCOPE_READ_METADATA_DRIFT'; END IF;
@@ -1593,10 +1397,10 @@ BEGIN
   ARRAY[$old$states.candidate_state
     from candidate_rows c$old$,$new$states.candidate_state,
       CASE WHEN states.candidate_state<>'SELECTABLE' THEN false
-        WHEN v_need.accepts_remote THEN NOT coalesce(c.execution_scope=ANY(
+        WHEN (v_need.execution_location_mode IN ('STATIONARY','AREA_BASED') AND private.taxonomy_need_scope_admitted_v2(v_need.id,'REMOTE')) THEN NOT coalesce(c.execution_scope=ANY(
           private.application_execution_scopes_v1(v_need.id,c.worker_account_id,jsonb_build_object('responseAllowed',true))),false)
-        WHEN c.execution_scope IS NOT NULL THEN NOT coalesce(c.execution_scope=ANY(
-          private.need_execution_scopes_v1(v_need.execution_location_mode,false)),false)
+        WHEN c.execution_scope IS NOT NULL THEN c.execution_scope IS DISTINCT FROM (CASE WHEN v_need.execution_location_mode='REMOTE' THEN 'REMOTE'
+          WHEN v_need.execution_location_mode IN ('STATIONARY','POINT_TO_POINT','MULTI_STOP','AREA_BASED') THEN 'ON_SITE' END)
         ELSE false END AS execution_scope_review_required
     from candidate_rows c$new$],
   ARRAY[$old
@@ -1618,10 +1422,10 @@ canSelect', c.candidate_state = 'SELECTABLE' and not c.execution_scope_review_re
   ARRAY[$old$states.candidate_state
     from candidate_rows c$old$,$new$states.candidate_state,
       CASE WHEN states.candidate_state<>'SELECTABLE' THEN false
-        WHEN v_need.accepts_remote THEN NOT coalesce(c.execution_scope=ANY(
+        WHEN (v_need.execution_location_mode IN ('STATIONARY','AREA_BASED') AND private.taxonomy_need_scope_admitted_v2(v_need.id,'REMOTE')) THEN NOT coalesce(c.execution_scope=ANY(
           private.application_execution_scopes_v1(v_need.id,c.worker_account_id,jsonb_build_object('responseAllowed',true))),false)
-        WHEN c.execution_scope IS NOT NULL THEN NOT coalesce(c.execution_scope=ANY(
-          private.need_execution_scopes_v1(v_need.execution_location_mode,false)),false)
+        WHEN c.execution_scope IS NOT NULL THEN c.execution_scope IS DISTINCT FROM (CASE WHEN v_need.execution_location_mode='REMOTE' THEN 'REMOTE'
+          WHEN v_need.execution_location_mode IN ('STATIONARY','POINT_TO_POINT','MULTI_STOP','AREA_BASED') THEN 'ON_SITE' END)
         ELSE false END AS execution_scope_review_required
     from candidate_rows c$new$],
   ARRAY[$old

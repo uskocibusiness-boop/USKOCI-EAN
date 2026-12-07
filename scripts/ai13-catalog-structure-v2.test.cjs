@@ -446,8 +446,20 @@ test('AI-15.1 shared scope fit requires current signed task and active frozen wo
   assert.equal(await fit(mixed),'INHERITED_STANDARD');assert.equal(await fit(mixed,'REMOTE'),'INHERITED_STANDARD');
   const admitted=async(need,mode)=>(await db.query('select private.taxonomy_need_scope_admitted_v2($1,$2) v',[need,mode])).rows[0].v;
   assert.equal(await admitted(mixed,'REMOTE'),true);assert.equal(await admitted(mixed,'ON_SITE'),true);assert.equal(await admitted(narrow,'REMOTE'),false);
+  // The existing application candidate consumes the same actual V2 receipt,
+  // not the superseded public.needs.accepts_remote flag or a worker match.
+  const appSql=read('sql/need_mixed_execution_application_candidate.sql');
+  const appStart=appSql.indexOf('CREATE FUNCTION private.application_execution_scopes_v1(');
+  const appEnd=appSql.indexOf('CREATE OR REPLACE FUNCTION private.agreement_exact_location_applicable_v1(',appStart);
+  assert.ok(appStart>=0&&appEnd>appStart);
+  await db.exec(appSql.slice(appStart,appEnd));
+  const manualOptions=async()=>(await db.query("select private.application_execution_scopes_v1($1,$2,$3::jsonb) v",[mixed,id(99),JSON.stringify({responseAllowed:true,dispatchEligible:false,matchingExecutionScopes:[]})])).rows[0].v;
+  assert.deepEqual(await manualOptions(),['ON_SITE','REMOTE']);
+  assert.doesNotMatch(appSql,/\b(?:n|v_need)\.accepts_remote\b/);
+  assert.match(appSql,/AGREEMENT_CANCELLED_FINAL/);
+  assert.doesNotMatch(appSql,/CREATE OR REPLACE FUNCTION public\.rpc_(?:set_contact_grant|reveal_contact)\(/);
   await db.query("update private.work_taxonomy_need_bindings_v1 set result=jsonb_set(result,'{executionScopes}','[\"ON_SITE\"]') where need_id=$1",[mixed]);
-  assert.equal(await fit(mixed),'INHERITED_STANDARD');assert.equal(await fit(mixed,'REMOTE'),'NO_SAFE_MATCH');assert.equal(await admitted(mixed,'REMOTE'),false);
+  assert.equal(await fit(mixed),'INHERITED_STANDARD');assert.equal(await fit(mixed,'REMOTE'),'NO_SAFE_MATCH');assert.equal(await admitted(mixed,'REMOTE'),false);assert.deepEqual(await manualOptions(),['ON_SITE']);
   // Execute actual shared worker matcher and detail against existing signed
   // fixtures. Geography/calendar/reputation are narrow test seams; no claim
   // of full PostGIS or real delivery qualification.
