@@ -466,3 +466,40 @@ test('scoped command readback exposes only caller-owned current snapshot, includ
   for(const role of ['anon','service_role']) assert.equal((await db.query("SELECT has_function_privilege($1,'public.rpc_read_own_application_command_state_v1(uuid,uuid)','EXECUTE') allowed",[role])).rows[0].allowed,false);
  } finally {await db.close();}
 });
+
+
+test('mixed application projection patch matrices parse in PostgreSQL and match archived real preimages',async()=>{
+ const db=new PGlite();
+ try {
+  const source=candidateSource('application');
+  const snapshot=JSON.parse(readFileSync(join(__dirname,'sql','ai12_ai16_integral_dev_preimage_20261207.json'),'utf8'));
+  const crypto=require('node:crypto');
+  const counts={candidate_scope:4,agreement_scope_read:4,own_scope_read:2};
+  let pairs=0;
+  for(const [tag,count] of Object.entries(counts)){
+   const block=source.split('DO $'+tag+'$')[1];
+   assert.ok(block,'missing guarded patch block '+tag);
+   const matrix=block.match(/FROM \(VALUES[\s\S]*?\) v\(sig,[^)]+\) LOOP/);
+   assert.ok(matrix,'missing SQL VALUES matrix '+tag);
+   // Parse and evaluate the exact SQL literals, not a JS emulation of dollar quoting.
+   // Only the projection is isolated; never bypass the production preimage/ACL guards.
+   const result=await db.query('SELECT to_jsonb(v) AS patch '+matrix[0].slice(0,-5));
+   assert.equal(result.rows.length,count);
+   for(const {patch} of result.rows){
+    const previous=snapshot.signatures.find(s=>s.signature===patch.sig);
+    assert.ok(previous,'missing exact archived preimage '+patch.sig);
+    assert.equal(previous.body_md5,patch.hash);
+    assert.equal(crypto.createHash('md5').update(previous.definition).digest('hex'),previous.definition_md5);
+    if(patch.acl)assert.equal(previous.acl,patch.acl);
+    let definition=previous.definition;
+    for(const [before,after] of patch.replacements){
+     assert.ok(before&&after&&before!==after);
+     assert.equal(definition.split(before).length,2,'non-unique anchor '+patch.sig);
+     definition=definition.replace(before,after);
+     pairs++;
+    }
+   }
+  }
+  assert.equal(pairs,24);
+ } finally {await db.close();}
+});

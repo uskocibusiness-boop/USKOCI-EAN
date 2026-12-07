@@ -1403,14 +1403,10 @@ BEGIN
           WHEN v_need.execution_location_mode IN ('STATIONARY','POINT_TO_POINT','MULTI_STOP','AREA_BASED') THEN 'ON_SITE' END)
         ELSE false END AS execution_scope_review_required
     from candidate_rows c$new$],
-  ARRAY[$old
-providerCapacity', case when c.provider_capacity_category_id is not null and c.provider_capacity in ('PRIVATE','BUSINESS') then c.provider_capacity else 'UNKNOWN' end,$old$,$new
-providerCapacity', case when c.provider_capacity_category_id is not null and c.provider_capacity in ('PRIVATE','BUSINESS') then c.provider_capacity else 'UNKNOWN' end,
+  ARRAY[$old$'providerCapacity', case when c.provider_capacity_category_id is not null and c.provider_capacity in ('PRIVATE','BUSINESS') then c.provider_capacity else 'UNKNOWN' end,$old$,$new$'providerCapacity', case when c.provider_capacity_category_id is not null and c.provider_capacity in ('PRIVATE','BUSINESS') then c.provider_capacity else 'UNKNOWN' end,
         'executionScope', c.execution_scope,
         'executionScopeReviewRequired', c.execution_scope_review_required,$new$],
-  ARRAY[$old
-canSelect', c.candidate_state = 'SELECTABLE' and coalesce($old$,$new
-canSelect', c.candidate_state = 'SELECTABLE' and not c.execution_scope_review_required and coalesce($new$]
+  ARRAY[$old$'canSelect', c.candidate_state = 'SELECTABLE' and coalesce($old$,$new$'canSelect', c.candidate_state = 'SELECTABLE' and not c.execution_scope_review_required and coalesce($new$]
  ]),
  ('public.rpc_list_need_candidates(uuid)','b97b31c842cf31df120579a443679cc5','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}',ARRAY[
   ARRAY[$old$r.worker_profile_id,
@@ -1428,14 +1424,10 @@ canSelect', c.candidate_state = 'SELECTABLE' and not c.execution_scope_review_re
           WHEN v_need.execution_location_mode IN ('STATIONARY','POINT_TO_POINT','MULTI_STOP','AREA_BASED') THEN 'ON_SITE' END)
         ELSE false END AS execution_scope_review_required
     from candidate_rows c$new$],
-  ARRAY[$old
-providerCapacity', case when c.provider_capacity_category_id is not null and c.provider_capacity in ('PRIVATE','BUSINESS') then c.provider_capacity else 'UNKNOWN' end,$old$,$new
-providerCapacity', case when c.provider_capacity_category_id is not null and c.provider_capacity in ('PRIVATE','BUSINESS') then c.provider_capacity else 'UNKNOWN' end,
+  ARRAY[$old$'providerCapacity', case when c.provider_capacity_category_id is not null and c.provider_capacity in ('PRIVATE','BUSINESS') then c.provider_capacity else 'UNKNOWN' end,$old$,$new$'providerCapacity', case when c.provider_capacity_category_id is not null and c.provider_capacity in ('PRIVATE','BUSINESS') then c.provider_capacity else 'UNKNOWN' end,
         'executionScope', c.execution_scope,
         'executionScopeReviewRequired', c.execution_scope_review_required,$new$],
-  ARRAY[$old
-canSelect', c.candidate_state = 'SELECTABLE' and coalesce($old$,$new
-canSelect', c.candidate_state = 'SELECTABLE' and not c.execution_scope_review_required and coalesce($new$]
+  ARRAY[$old$'canSelect', c.candidate_state = 'SELECTABLE' and coalesce($old$,$new$'canSelect', c.candidate_state = 'SELECTABLE' and not c.execution_scope_review_required and coalesce($new$]
  ])
  ) v(sig,hash,acl,replacements) LOOP
   IF (SELECT md5(p.prosrc) FROM pg_proc p WHERE p.oid=target AND p.provolatile='s' AND p.prosecdef=true
@@ -1461,36 +1453,20 @@ DECLARE target regprocedure; expected text; expected_acl text; patches text[][];
 BEGIN
  FOR target,expected,expected_acl,patches IN SELECT v.sig::regprocedure,v.hash,v.acl,v.replacements FROM (VALUES
  ('public.rpc_get_agreement_workspace(uuid)','3884817e3fcc4717f9d3143d715305b5','{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}',ARRAY[
-  ARRAY[$old
-approximateArea', n.approximate_area,$old$,$new
-approximateArea', CASE WHEN ae.mode='REMOTE' OR av.terms->>'executionScope'='REMOTE' THEN NULL ELSE n.approximate_area END,$new$],
-  ARRAY[$old
-approximateCity', n.approximate_city,$old$,$new
-approximateCity', CASE WHEN ae.mode='REMOTE' OR av.terms->>'executionScope'='REMOTE' THEN NULL ELSE n.approximate_city END,$new$]
+  ARRAY[$old$'approximateArea', n.approximate_area,$old$,$new$'approximateArea', CASE WHEN ae.mode='REMOTE' OR av.terms->>'executionScope'='REMOTE' THEN NULL ELSE n.approximate_area END,$new$],
+  ARRAY[$old$'approximateCity', n.approximate_city,$old$,$new$'approximateCity', CASE WHEN ae.mode='REMOTE' OR av.terms->>'executionScope'='REMOTE' THEN NULL ELSE n.approximate_city END,$new$]
  ]),
  ('public.rpc_list_my_agreement_groups_page(jsonb,integer,jsonb)','fe2b116fe123050137830dcf0be25e8b','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}',ARRAY[
-  ARRAY[$old
-approximateArea',c.approximate_area,$old$,$new
-approximateArea', CASE WHEN c.mode='REMOTE' OR c.terms->>'executionScope'='REMOTE' THEN NULL ELSE c.approximate_area END,$new$],
-  ARRAY[$old
-approximateCity',c.approximate_city,$old$,$new
-approximateCity', CASE WHEN c.mode='REMOTE' OR c.terms->>'executionScope'='REMOTE' THEN NULL ELSE c.approximate_city END,$new$]
+  ARRAY[$old$'approximateArea',c.approximate_area,$old$,$new$'approximateArea', CASE WHEN c.mode='REMOTE' OR c.terms->>'executionScope'='REMOTE' THEN NULL ELSE c.approximate_area END,$new$],
+  ARRAY[$old$'approximateCity',c.approximate_city,$old$,$new$'approximateCity', CASE WHEN c.mode='REMOTE' OR c.terms->>'executionScope'='REMOTE' THEN NULL ELSE c.approximate_city END,$new$]
  ]),
  ('public.rpc_list_my_agreements_page(text,integer,timestamp with time zone,uuid)','68bc9f48e105852e24c24f36402c25b9','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}',ARRAY[
-  ARRAY[$old
-approximateArea', n.approximate_area,$old$,$new
-approximateArea', CASE WHEN ae.mode='REMOTE' OR av.terms->>'executionScope'='REMOTE' THEN NULL ELSE n.approximate_area END,$new$],
-  ARRAY[$old
-approximateCity', n.approximate_city,$old$,$new
-approximateCity', CASE WHEN ae.mode='REMOTE' OR av.terms->>'executionScope'='REMOTE' THEN NULL ELSE n.approximate_city END,$new$]
+  ARRAY[$old$'approximateArea', n.approximate_area,$old$,$new$'approximateArea', CASE WHEN ae.mode='REMOTE' OR av.terms->>'executionScope'='REMOTE' THEN NULL ELSE n.approximate_area END,$new$],
+  ARRAY[$old$'approximateCity', n.approximate_city,$old$,$new$'approximateCity', CASE WHEN ae.mode='REMOTE' OR av.terms->>'executionScope'='REMOTE' THEN NULL ELSE n.approximate_city END,$new$]
  ]),
  ('public.rpc_list_my_agreements()','06489ae3fe13b822cb3d026381ac3899','{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}',ARRAY[
-  ARRAY[$old
-approximateArea', n.approximate_area,$old$,$new
-approximateArea', CASE WHEN ae.mode='REMOTE' OR av.terms->>'executionScope'='REMOTE' THEN NULL ELSE n.approximate_area END,$new$],
-  ARRAY[$old
-approximateCity', n.approximate_city,$old$,$new
-approximateCity', CASE WHEN ae.mode='REMOTE' OR av.terms->>'executionScope'='REMOTE' THEN NULL ELSE n.approximate_city END,$new$]
+  ARRAY[$old$'approximateArea', n.approximate_area,$old$,$new$'approximateArea', CASE WHEN ae.mode='REMOTE' OR av.terms->>'executionScope'='REMOTE' THEN NULL ELSE n.approximate_area END,$new$],
+  ARRAY[$old$'approximateCity', n.approximate_city,$old$,$new$'approximateCity', CASE WHEN ae.mode='REMOTE' OR av.terms->>'executionScope'='REMOTE' THEN NULL ELSE n.approximate_city END,$new$]
  ])
  ) v(sig,hash,acl,replacements) LOOP
   IF (SELECT md5(p.prosrc) FROM pg_proc p WHERE p.oid=target AND p.provolatile='s' AND p.prosecdef=true
@@ -1537,18 +1513,14 @@ BEGIN
  ('public.rpc_list_my_applications()','c10facf02e711f85373458edc3cde10c',ARRAY[
   ARRAY[$old$snap.pricing_mode as application_price_mode,$old$,$new$snap.pricing_mode as application_price_mode,
       snap.execution_scope,$new$],
-  ARRAY[$old
-applicationPriceMode', m.application_price_mode,$old$,$new
-applicationPriceMode', m.application_price_mode,
+  ARRAY[$old$'applicationPriceMode', m.application_price_mode,$old$,$new$'applicationPriceMode', m.application_price_mode,
         'executionScope', m.execution_scope,$new$]
  ]),
  ('public.rpc_list_my_applications_page(text,integer,timestamp with time zone,uuid,integer)','28e460ff8b0f140bc9b41d50fc8a7640',ARRAY[
   ARRAY[$old$snap.pricing_mode as application_price_mode
     from private.own_application_rows$old$,$new$snap.pricing_mode as application_price_mode, snap.execution_scope
     from private.own_application_rows$new$],
-  ARRAY[$old
-applicationPriceMode', p.application_price_mode, 'currency', 'RSD',$old$,$new
-applicationPriceMode', p.application_price_mode, 'executionScope', p.execution_scope, 'currency', 'RSD',$new$]
+  ARRAY[$old$'applicationPriceMode', p.application_price_mode, 'currency', 'RSD',$old$,$new$'applicationPriceMode', p.application_price_mode, 'executionScope', p.execution_scope, 'currency', 'RSD',$new$]
  ])
  ) v(sig,hash,replacements) LOOP
   IF (SELECT md5(p.prosrc) FROM pg_proc p WHERE p.oid=target AND p.provolatile='s' AND p.prosecdef=true
