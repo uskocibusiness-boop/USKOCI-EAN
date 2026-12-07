@@ -235,3 +235,51 @@ test('R09 complete Agreement groups: scoped SQL, real client decoder, keysets an
   });
  }finally{await f.db.close();}
 });
+
+
+test('mixed Agreement group reader uses accepted REMOTE scope in both search and location projection',async()=>{
+ const f=await createReviewFixture();
+ try{
+  await f.db.exec(f.ratingCandidate);
+  await f.db.exec(candidate);
+  const source=fs.readFileSync(path.join(__dirname,'sql/need_mixed_execution_application_candidate.sql'),'utf8');
+  const snapshot=JSON.parse(fs.readFileSync(path.join(__dirname,'sql/ai12_ai16_integral_dev_preimage_20261207.json'),'utf8'));
+  const matrix=source.split('DO $agreement_scope_read$')[1].match(/FROM \(VALUES[\s\S]*?\) v\(sig,[^)]+\) LOOP/)[0];
+  const rows=await f.db.query('SELECT to_jsonb(v) AS patch '+matrix.slice(0,-5));
+  const signature='public.rpc_list_my_agreement_groups_page(jsonb,integer,jsonb)';
+  const patch=rows.rows.map(row=>row.patch).find(row=>row.sig===signature);
+  const original=snapshot.signatures.find(row=>row.signature===signature);
+  assert.equal(patch.hash,original.body_md5);
+  let definition=original.definition;
+  for(const [before,after] of patch.replacements){
+   assert.equal(definition.split(before).length,2);
+   definition=definition.replace(before,after);
+  }
+  // Real archived hosted definition plus exact guarded replacements, in isolation.
+  await f.db.exec(definition);
+  await f.actor(f.REQUESTER);
+  const a=await f.agreement();
+  await f.db.query("UPDATE public.needs SET title='Čas matematike',approximate_area='Liman',approximate_city='Novi Sad' WHERE id=$1",[a.need]);
+  await f.db.query("UPDATE public.agreement_versions SET terms=terms||'{\"executionScope\":\"REMOTE\"}'::jsonb WHERE agreement_id=$1",[a.id]);
+  const read=query=>f.value('SELECT public.rpc_list_my_agreement_groups_page($1,20,NULL) AS value',[{...base,query}]);
+  for(const actor of [f.REQUESTER,f.WORKER]){
+   await f.actor(actor);
+   for(const mode of ['PHYSICAL','REMOTE']){
+    // PHYSICAL + REMOTE terms is inconsistent; the raw server projection must
+    // still never disclose/index a location. The client separately rejects it.
+    await f.db.query('UPDATE public.agreement_execution SET mode=$2 WHERE agreement_id=$1',[a.id,mode]);
+    const remote=await read('na daljinu');
+    const item=remote.groups.flatMap(g=>g.items).find(x=>x.id===a.id);
+    assert.ok(item);
+    assert.equal(item.approximateArea,null);
+    assert.equal(item.approximateCity,null);
+    assert.equal((await read('liman')).groups.length,0);
+    assert.equal((await read('novi sad')).counts.matching,0);
+   }
+  }
+  await f.actor(f.REQUESTER);
+  await f.db.query("UPDATE public.agreement_versions SET terms=terms||'{\"executionScope\":\"ON_SITE\"}'::jsonb WHERE agreement_id=$1",[a.id]);
+  await f.db.query("UPDATE public.agreement_execution SET mode='PHYSICAL' WHERE agreement_id=$1",[a.id]);
+  assert.equal((await read('liman')).groups[0].items[0].approximateArea,'Liman');
+ }finally{await f.db.close();}
+});

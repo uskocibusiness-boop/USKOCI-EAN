@@ -131,6 +131,9 @@ export const applicationServiceClientService = {
   },
   async save(input: ApplicationServiceIntent, value: ApplicationServiceReview) {
     if (!valid(input) || !applicationServiceAccountCurrent(input)) return failure('AUTH_ACCOUNT_CHANGED', errors.AUTH_ACCOUNT_CHANGED);
+    // Read, prepare and Save share the same readiness boundary. A stale receipt
+    // must not reopen the retired direct offer while only the JA MOGU path is enabled.
+    if (!applicationServiceOfferV2Built()) return failure('APPLICATION_SERVICE_OFFER_UNAVAILABLE', 'Usluga nije dodata. Možete je dodati u JA MOGU.');
     if (value.state !== 'READY' || Date.parse(value.review.expiresAt) <= Date.now()
       || !value.review.classificationCandidates?.some(plan => 'reason' in plan && plan.reason ===
         `APPLICATION_SERVICE:${input.applicationId.toLowerCase()}:${input.applicationVersion}`)) {

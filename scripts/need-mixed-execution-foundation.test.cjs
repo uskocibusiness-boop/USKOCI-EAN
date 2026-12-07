@@ -500,6 +500,6 @@ test('mixed application projection patch matrices parse in PostgreSQL and match 
     }
    }
   }
-  assert.equal(pairs,24);
+  assert.equal(pairs,25);
  } finally {await db.close();}
 });

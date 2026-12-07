@@ -30,7 +30,7 @@ jobs:
         run: npx --no-install tsc --noEmit
       - name: Focused integral catalog, review, application and replay tests
         if: "!cancelled() && steps.install.outcome == 'success'"
-        run: node --test scripts/ai13-catalog-tree-v2.test.mjs scripts/ai13-catalog-structure-v2.test.cjs scripts/need-mixed-execution-foundation.test.cjs scripts/r06-first-plan-replay.test.cjs scripts/review-publication-client.test.cjs scripts/need-classification-ready-interview.test.cjs scripts/worker-provider-capacity-application-client.test.mjs scripts/wi23-application-service-phase-a.test.cjs scripts/ux-application-review-keyboard.test.cjs scripts/r07-application-recovery.test.cjs scripts/p6-discovery-pagination.test.cjs
+        run: node --test scripts/ai13-catalog-tree-v2.test.mjs scripts/ai13-catalog-structure-v2.test.cjs scripts/need-mixed-execution-foundation.test.cjs scripts/r06-first-plan-replay.test.cjs scripts/review-publication-client.test.cjs scripts/need-classification-ready-interview.test.cjs scripts/worker-provider-capacity-application-client.test.mjs scripts/wi23-application-service-phase-a.test.cjs scripts/ux-application-review-keyboard.test.cjs scripts/r07-application-recovery.test.cjs scripts/p6-discovery-pagination.test.cjs scripts/r09-agreement-groups-sql.test.cjs
       - uses: denoland/setup-deno@v2
         if: "!cancelled() && steps.install.outcome == 'success'"
         with:

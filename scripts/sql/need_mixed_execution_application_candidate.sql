@@ -1457,6 +1457,7 @@ BEGIN
   ARRAY[$old$'approximateCity', n.approximate_city,$old$,$new$'approximateCity', CASE WHEN ae.mode='REMOTE' OR av.terms->>'executionScope'='REMOTE' THEN NULL ELSE n.approximate_city END,$new$]
  ]),
  ('public.rpc_list_my_agreement_groups_page(jsonb,integer,jsonb)','fe2b116fe123050137830dcf0be25e8b','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}',ARRAY[
+  ARRAY[$old$CASE WHEN c.mode='REMOTE' THEN 'Na daljinu' ELSE concat_ws(', ',c.approximate_area,c.approximate_city) END$old$,$new$CASE WHEN c.mode='REMOTE' OR c.terms->>'executionScope'='REMOTE' THEN 'Na daljinu' ELSE concat_ws(', ',c.approximate_area,c.approximate_city) END$new$],
   ARRAY[$old$'approximateArea',c.approximate_area,$old$,$new$'approximateArea', CASE WHEN c.mode='REMOTE' OR c.terms->>'executionScope'='REMOTE' THEN NULL ELSE c.approximate_area END,$new$],
   ARRAY[$old$'approximateCity',c.approximate_city,$old$,$new$'approximateCity', CASE WHEN c.mode='REMOTE' OR c.terms->>'executionScope'='REMOTE' THEN NULL ELSE c.approximate_city END,$new$]
  ]),
