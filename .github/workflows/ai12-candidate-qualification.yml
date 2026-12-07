@@ -60,6 +60,24 @@ jobs:
       - name: Locked install
         id: install
         run: npm ci
+      - name: Archive exact tracked source for DNS-independent inspection
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          out="$RUNNER_TEMP/uskoci-source"
+          mkdir -p "$out"
+          git archive --format=tar HEAD | gzip -n > "$out/source.tar.gz"
+          git rev-parse HEAD > "$out/HEAD.txt"
+          git ls-tree -r HEAD > "$out/tree.txt"
+          (cd "$out" && sha256sum source.tar.gz HEAD.txt tree.txt > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: uskoci-source-${{ github.sha }}
+          path: ${{ runner.temp }}/uskoci-source/
+          retention-days: 3
+          if-no-files-found: error
+          compression-level: 0
       - name: Existing regression suite
         if: "!cancelled() && steps.install.outcome == 'success'"
         run: npm test
