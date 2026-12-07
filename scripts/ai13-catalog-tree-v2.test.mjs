@@ -81,3 +81,51 @@ test('AI-13.6 versioned bound proposal rejects V1, missing/stale fingerprint, wr
  assert.throws(()=>validateBoundCatalogProposalV2(tree,{...proposal,categoryId:id(2)}),/SERVICE_ID_REQUIRED/);
  assert.throws(()=>validateBoundCatalogProposalV2(tree,{...proposal,extra:true}),/PROPOSAL_INVALID/);
 });
+
+
+test('AI-13.8 shared typed provider schema and capture accept SERVICE with children, not GROUP or model fingerprint',async()=>{
+ const {withSinglePassTaxonomySchemaV2,singlePassTaxonomyInstructionV2,takeSinglePassTaxonomyV2,singlePassCapturePlanV2}=await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
+ const envelope={schema:'CATALOG_TREE_V2',snapshot:snapshot(),catalogFingerprint:'a'.repeat(64)};
+ const schema=withSinglePassTaxonomySchemaV2({type:'OBJECT',required:['answer'],properties:{answer:{type:'STRING'}}});
+ assert.deepEqual(schema.required,['answer','taxonomyDecisions']);
+ assert.equal(schema.properties.taxonomyDecisions.items.properties.path.items.properties.kind.enum[1],'SERVICE');
+ const prompt=singlePassTaxonomyInstructionV2(envelope,'NEED_SERVICE');
+ assert.ok(prompt.includes('only SERVICE is selectable'));assert.ok(!prompt.includes(' LEAF'));
+ const d={service:'Molerske usluge',mode:'ON_SITE',action:'REUSE_EXISTING',categoryId:id(3),parentId:'',path:[],ambiguityPrompt:''};
+ const args={envelope,purpose:'NEED_SERVICE',expectedItems:[{service:d.service,mode:d.mode}],decisions:[d]};
+ assert.deepEqual(takeSinglePassTaxonomyV2({answer:'Razumem.',taxonomyDecisions:[d]}).output,{answer:'Razumem.'});
+ const p=singlePassCapturePlanV2(args);
+ assert.equal(p.proposals[0].categoryId,id(3));assert.equal(p.catalogFingerprint,envelope.catalogFingerprint);
+ for(const decisions of [[{...d,categoryId:id(2)}],[{...d,service:'Druga usluga'}],[{...d,catalogFingerprint:'b'.repeat(64)}],[d,d],[]])
+  assert.equal(singlePassCapturePlanV2({...args,decisions}),null);
+ assert.equal(singlePassCapturePlanV2({...args,envelope:snapshot()}),null);
+ assert.deepEqual(takeSinglePassTaxonomyV2({answer:'Činjenice',taxonomyDecisions:[null]}),{output:{answer:'Činjenice'},decisions:[],valid:false});
+});
+test('AI-13.8 new branch and mixed mode capture require one typed path/identity',async()=>{
+ const {singlePassCapturePlanV2,takeSinglePassTaxonomyV2}=await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
+ const envelope={schema:'CATALOG_TREE_V2',snapshot:snapshot(),catalogFingerprint:'c'.repeat(64)};
+ const d={service:'Obrada dijamanata',mode:'ON_SITE',action:'CREATE_NEW_BRANCH',categoryId:'',parentId:id(1),path:[{kind:'GROUP',label:'Drago kamenje',modes:[]},{kind:'SERVICE',label:'Obrada dijamanata',modes:['ON_SITE','REMOTE']}],ambiguityPrompt:''};
+ const remote={...d,mode:'REMOTE',path:[d.path[0],{...d.path[1],modes:['REMOTE','ON_SITE']}]};
+ const expectedItems=[d,remote].map(({service,mode})=>({service,mode})),args={envelope,purpose:'NEED_SERVICE',expectedItems,decisions:[d,remote]};
+ assert.equal(singlePassCapturePlanV2(args).proposals.length,2);
+ assert.equal(singlePassCapturePlanV2({...args,decisions:[d,{...remote,parentId:id(2),action:'CREATE_CHILD'}]}),null);
+ assert.equal(singlePassCapturePlanV2({...args,decisions:[d,{...remote,path:[remote.path[0],{...remote.path[1],modes:['REMOTE']}]}]}),null);
+ assert.equal(singlePassCapturePlanV2({...args,expectedItems:[expectedItems[0],expectedItems[0]]}),null);
+ assert.equal(singlePassCapturePlanV2({...args,decisions:[d,{...remote,action:'AMBIGUOUS',parentId:'',path:[],ambiguityPrompt:'Koju obradu želite?'}]}),null);
+ assert.equal(takeSinglePassTaxonomyV2({taxonomyDecisions:[{...d,path:[{kind:'GROUP',label:'Drago kamenje',modes:['ON_SITE']}]}]}).valid,false);
+ const known={service:'Krečenje zidova',mode:'ON_SITE',action:'REUSE_EXISTING',categoryId:id(4),parentId:'',path:[],ambiguityPrompt:''};
+ const extend={...known,mode:'REMOTE',action:'EXTEND_MODE'};
+ const worker={...args,purpose:'WORKER_CAPABILITY',expectedItems:[known,extend].map(({service,mode})=>({service,mode}))};
+ assert.equal(singlePassCapturePlanV2({...worker,decisions:[known,extend]}).proposals.length,2);
+ assert.equal(singlePassCapturePlanV2({...worker,decisions:[known,{...extend,categoryId:id(3)}]}),null);
+});
+test('AI-13.8 complete real seed prompt contains all typed nodes without aliases',async()=>{
+ const {singlePassTaxonomyInstructionV2}=await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
+ const {readFileSync}=await import('node:fs');
+ const seed=JSON.parse(readFileSync(new URL('./catalog/uskoci_catalog_v2_seed.candidate.json',import.meta.url),'utf8'));
+ const prompt=singlePassTaxonomyInstructionV2({schema:'CATALOG_TREE_V2',snapshot:seed,catalogFingerprint:'e'.repeat(64)},'WORKER_CAPABILITY');
+ const rows=JSON.parse(prompt.slice(prompt.indexOf('\n')+1));
+ assert.equal(rows.length,342);assert.equal(rows.filter(r=>r[2]==='SERVICE').length,298);
+ assert.equal(rows.filter(r=>r[2]==='ROOT').length,1);assert.equal(rows.find(r=>r[3]==='Molerski radovi')[2],'SERVICE');
+ assert.ok(rows.every(r=>r.length===5));assert.ok(singlePassTaxonomyInstructionV2(null,'NEED_SERVICE').includes('taxonomyDecisions=[]'));
+});

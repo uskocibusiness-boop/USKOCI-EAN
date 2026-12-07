@@ -8200,3 +8200,7 @@ Potvrđen AI-13.2 baseline `ad1109c12e964a641a7fc1289bfb0a7b1bb5b0aa`, CI 477230
 
 ### 07.12.2026 — AI-13.7 identity transition preview (IZVOR)
 - DEV read-only: 16 FK columns checked for 7 exact collisions; 5 additional alias conflicts. Offline explicit mapping preview with graph validation and retained IDs, never a hosted conversion; three scope expansions require consent review. Two isolated test callbacks / 42 assertions PASS, full CI pending. See AI-13 proof. No reset, DEV/PROD writes or deployment.
+
+
+### 07.12.2026 — AI-13.8 shared typed classification wire (IZVOR)
+- Shared singlePassTaxonomy V2 schema, full typed prompt, strict extraction, guarded expected-slot capture, same identity for both modes. Server fingerprint retained. 3 isolated callbacks / 28 assertions PASS; full CI pending. Active V1 entrypoints unchanged until coordinated server migration. No DEV/PROD writes or paid calls. See AI-13 proof.
