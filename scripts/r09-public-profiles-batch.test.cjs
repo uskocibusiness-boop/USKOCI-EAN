@@ -225,3 +225,24 @@ test('optional injected batch loader rejects foreign map keys and preserves the 
   assert.equal(legacy.snapshot().profiles.size, 2);
   assert.ok(h.calls.every(call => call.name === 'rpc_get_public_profile')); legacy.retire();
 });
+
+test('individual profile read rejects foreign projections, stale account generations and aborted requests', async () => {
+  const h = clientHarness(mockRpc);
+  assert.equal((await h.client.javniProfil(id(1))).profilId, id(1));
+  h.state.override = () => ok(null);
+  assert.equal(await h.client.javniProfil(id(1)), null);
+  h.state.override = () => ok(projection(id(999)));
+  await assert.rejects(h.client.javniProfil(id(1)), /PUBLIC_PROFILE_READ_FAILED/);
+  const before = h.calls.length;
+  await assert.rejects(h.client.javniProfil('invalid'), /PUBLIC_PROFILE_READ_FAILED/);
+  const abort = new AbortController(); abort.abort();
+  await assert.rejects(h.client.javniProfil(id(1), abort.signal), /PUBLIC_PROFILE_READ_FAILED/);
+  assert.equal(h.calls.length, before);
+  const gate = deferred(), begun = deferred();
+  h.state.override = async call => { begun.resolve(); await gate.promise; return mockRpc(call); };
+  const pending = h.client.javniProfil(id(1));
+  await begun.promise;
+  h.session.accountRevision++;
+  gate.resolve();
+  await assert.rejects(pending, /AUTH_ACCOUNT_CHANGED/);
+});
