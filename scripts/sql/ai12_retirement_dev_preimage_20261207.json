@@ -1,0 +1,665 @@
+{
+  "project": "leqcwgzvjsxugfgzdmth",
+  "date": "2026-12-07",
+  "targets": [
+    {
+      "name": "expire_urgent",
+      "signature": "private.expire_urgent(timestamp with time zone)",
+      "def": "CREATE OR REPLACE FUNCTION private.expire_urgent(at_time timestamp with time zone DEFAULT statement_timestamp())\n RETURNS integer\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\ndeclare r record; expired_count integer := 0;\nbegin\n  for r in\n    select id, revision from public.needs\n     where urgent = true and urgent_expires_at is not null and urgent_expires_at <= at_time\n     for update skip locked\n  loop\n    update public.needs set urgent = false where id = r.id;\n    update public.dispatch_rounds set status='STOPPED', stop_reason='URGENT_EXPIRED'\n     where need_id = r.id and need_revision = r.revision\n       and urgency = 'URGENT' and status in ('PLANNED','SENT');\n    expired_count := expired_count + 1;\n  end loop;\n  return expired_count;\nend;\n$function$\n",
+      "md5": "9f720db8ba5ada342cdf657db28f64cf",
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres"
+    },
+    {
+      "name": "schedule_fit",
+      "signature": "private.schedule_fit(uuid,timestamp with time zone,timestamp with time zone,text)",
+      "def": "CREATE OR REPLACE FUNCTION private.schedule_fit(pid uuid, s timestamp with time zone, e timestamp with time zone, tz text)\n RETURNS boolean\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\n\nbegin\n  if s is null or e is null then return true; end if;\n  if not isfinite(s) or not isfinite(e) or s>=e or not private.availability_timezone_valid(tz) then return false; end if;\n  if private.worker_calendar_conflict(pid,s,e,null) or exists(\n    select 1 from public.profile_availability_windows w where w.profile_id=pid and w.availability_state='UNAVAILABLE'\n      and w.starts_at<e and w.ends_at>s) then return false; end if;  return private.worker_available_periods(pid,s,e,tz) @> tstzrange(s,e,'[)');\nend;\n$function$\n",
+      "md5": "d9b0aae8d18217052fba973b09b55402",
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres"
+    },
+    {
+      "name": "worker_available_periods",
+      "signature": "private.worker_available_periods(uuid,timestamp with time zone,timestamp with time zone,text)",
+      "def": "CREATE OR REPLACE FUNCTION private.worker_available_periods(pid uuid, s timestamp with time zone, e timestamp with time zone, tz text)\n RETURNS tstzmultirange\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\ndeclare result tstzmultirange; blocked tstzmultirange; first_day date; last_day date;\nbegin\n  if s is null or e is null or not isfinite(s) or not isfinite(e) or s>=e\n    or not private.availability_timezone_valid(tz) then return '{}'::tstzmultirange; end if;\n  first_day:=(s at time zone tz)::date; last_day:=(e at time zone tz)::date;\n  -- Bound work for malformed/exceptionally broad search inputs, never allocate\n  -- or deny an Agreement. Manual response/selection retains its own authority.\n  if last_day-first_day>366 then return '{}'::tstzmultirange; end if;\n  with days as (select first_day+i as d from generate_series(0,last_day-first_day) i),\n  periods as (\n    select w.starts_at as a,w.ends_at as b from public.profile_availability_windows w\n      where w.profile_id=pid and w.availability_state='AVAILABLE' and w.starts_at<e and w.ends_at>s\n    union all\n    select (d+r.start_time) at time zone tz,(d+r.end_time) at time zone tz\n      from days cross join public.profile_availability_rules r\n      where r.profile_id=pid and r.active and extract(dow from d)::integer=any(r.weekdays)\n        and r.starts_on<=d and (r.ends_on is null or r.ends_on>=d)\n  ) select coalesce(range_agg(tstzrange(greatest(a,s),least(b,e),'[)')),'{}'::tstzmultirange)\n      into result from periods where a<b and a<e and b>s;\n  select coalesce(range_agg(tstzrange(greatest(a,s),least(b,e),'[)')),'{}'::tstzmultirange)\n    into blocked from (\n      select w.starts_at as a,w.ends_at as b from public.profile_availability_windows w\n        where w.profile_id=pid and w.availability_state='UNAVAILABLE' and w.starts_at<e and w.ends_at>s\n      union all\n      select c.starts_at,c.ends_at from private.worker_calendar_events c\n        where c.worker_profile_id=pid and c.state='BLOCKING' and c.starts_at<e and c.ends_at>s\n    ) b;\n  return result-blocked;\nend;\n$function$\n",
+      "md5": "5d30dd29fb24788be980b7a54879334f",
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres"
+    }
+  ],
+  "protectedFns": [
+    {
+      "signature": "private.guard_availability_timezone()",
+      "md5": "bd4523ce478eb1c341ffc049ba822105"
+    },
+    {
+      "signature": "private.guard_persistent_availability()",
+      "md5": "d7f65761d65c0aa26272d8ca98a352eb"
+    },
+    {
+      "signature": "private.guard_urgent_need()",
+      "md5": "69157b151a4a104222faefd3c6dc6a33"
+    },
+    {
+      "signature": "private.worker_calendar_conflict(uuid,timestamp with time zone,timestamp with time zone,uuid)",
+      "md5": "38cee82310eab26151d2c782e57694ea"
+    },
+    {
+      "signature": "private.worker_dispatch_time_admitted(uuid,uuid)",
+      "md5": "6159b02ac0280b9a89c3433ad2c5596c"
+    },
+    {
+      "signature": "private.worker_need_time_tier_v1(uuid,uuid)",
+      "md5": "7100e0d2c47d1472331de7de4d9b6126"
+    }
+  ],
+  "inventory": [
+    {
+      "schema": "private",
+      "name": "closure_redaction_patch_v5",
+      "args": "r text, t jsonb, a uuid, g uuid",
+      "md5": "d87ff480ba63601dd5b1706e8416170d",
+      "acl": "{postgres=X/postgres}",
+      "groups": [
+        "availability",
+        "team",
+        "urgent",
+        "legacy_fact"
+      ]
+    },
+    {
+      "schema": "private",
+      "name": "closure_redaction_relations_v5",
+      "args": "",
+      "md5": "a9fbf7c80ea7578234452699608d7dc6",
+      "acl": "{postgres=X/postgres}",
+      "groups": [
+        "availability"
+      ]
+    },
+    {
+      "schema": "private",
+      "name": "closure_redaction_scope_v5",
+      "args": "r text",
+      "md5": "6f98acde97198b31f1286b3c2aef3710",
+      "acl": "{postgres=X/postgres}",
+      "groups": [
+        "availability"
+      ]
+    },
+    {
+      "schema": "private",
+      "name": "closure_taxonomy_inventory_v1",
+      "args": "",
+      "md5": "0c77ca6e8303f73ce87ad49e8010a6e2",
+      "acl": "{postgres=X/postgres}",
+      "groups": [
+        "availability",
+        "team",
+        "legacy_fact"
+      ]
+    },
+    {
+      "schema": "private",
+      "name": "closure_taxonomy_reset_sections_v1",
+      "args": "",
+      "md5": "2e73e1ed2516f9065ce8a59307520e6c",
+      "acl": "{postgres=X/postgres}",
+      "groups": [
+        "availability",
+        "team",
+        "legacy_fact"
+      ]
+    },
+    {
+      "schema": "private",
+      "name": "data_export_snapshot",
+      "args": "p_account_id uuid, p_receipt_id uuid, p_binding jsonb, p_cutoff timestamp with time zone",
+      "md5": "e8aef708fa19ccaac0047b4823014cd2",
+      "acl": "{postgres=X/postgres}",
+      "groups": [
+        "availability"
+      ]
+    },
+    {
+      "schema": "private",
+      "name": "data_export_task_facts_v5",
+      "args": "v jsonb",
+      "md5": "d6159abe7b83e3f635c65bf6744e429d",
+      "acl": "{postgres=X/postgres}",
+      "groups": [
+        "legacy_fact"
+      ]
+    },
+    {
+      "schema": "private",
+      "name": "data_export_worker_candidate_v5",
+      "args": "v jsonb",
+      "md5": "dab482e2cf98b49813d13e79e9898db2",
+      "acl": "{postgres=X/postgres}",
+      "groups": [
+        "team",
+        "legacy_fact"
+      ]
+    },
+    {
+      "schema": "private",
+      "name": "dispatch_cheap_candidate_admitted",
+      "args": "nid uuid, pid uuid",
+      "md5": "d641ca3c1ad2748c2377371f303e4aa6",
+      "acl": "{postgres=X/postgres}",
+      "groups": [
+        "legacy_fact"
+      ]
+    },
+    {
+      "schema": "private",
+      "name": "expire_urgent",
+      "args": "at_time timestamp with time zone",
+      "md5": "9f720db8ba5ada342cdf657db28f64cf",
+      "acl": "{postgres=X/postgres}",
+      "groups": [
+        "urgent"
+      ]
+    },
+    {
+      "schema": "private",
+      "name": "guard_need_write",
+      "args": "",
+      "md5": "e576f434b06bb672e4849b016c89cdac",
+      "acl": "{postgres=X/postgres}",
+      "groups": [
+        "urgent",
+        "legacy_fact"
+      ]
+    },
+    {
+      "schema": "private",
+      "name": "guard_persistent_availability",
+      "args": "",
+      "md5": "d7f65761d65c0aa26272d8ca98a352eb",
+      "acl": "{postgres=X/postgres}",
+      "groups": [
+        "availability"
+      ]
+    },
+    {
+      "schema": "private",
+      "name": "guard_profile_write",
+      "args": "",
+      "md5": "acd34f3abcf44d62a643f304ed97d7bb",
+      "acl": "{postgres=X/postgres}",
+      "groups": [
+        "legacy_fact"
+      ]
+    },
+    {
+      "schema": "private",
+      "name": "guard_urgent_need",
+      "args": "",
+      "md5": "69157b151a4a104222faefd3c6dc6a33",
+      "acl": "{postgres=X/postgres}",
+      "groups": [
+        "urgent"
+      ]
+    },
+    {
+      "schema": "private",
+      "name": "guard_worker_equipment_retired_v1",
+      "args": "",
+      "md5": "997da33b7cb10c24e275d2e18298536a",
+      "acl": "{postgres=X/postgres}",
+      "groups": [
+        "legacy_fact"
+      ]
+    },
+    {
+      "schema": "private",
+      "name": "guard_worker_fact_authority",
+      "args": "",
+      "md5": "7cdb6e7b18d4cf73827df1a5560f5f9b",
+      "acl": "{postgres=X/postgres}",
+      "groups": [
+        "availability",
+        "team"
+      ]
+    },
+    {
+      "schema": "private",
+      "name": "match_detail_without_calendar",
+      "args": "nid uuid, pid uuid",
+      "md5": "a25c754716f2b49a1947ef910158189c",
+      "acl": "{postgres=X/postgres}",
+      "groups": [
+        "legacy_fact"
+      ]
+    },
+    {
+      "schema": "private",
+      "name": "need_candidate_states_v5",
+      "args": "p_need_id uuid",
+      "md5": "8eebb86eb2e2c4323b71d9c07eb41ef2",
+      "acl": "{postgres=X/postgres}",
+      "groups": [
+        "team"
+      ]
+    },
+    {
+      "schema": "private",
+      "name": "need_candidate_states_v5",
+      "args": "p_need_id uuid, p_response_ids uuid[]",
+      "md5": "1271e8a97ba1fb7a7d2cd76a26decef5",
+      "acl": "{postgres=X/postgres}",
+      "groups": [
+        "team"
+      ]
+    },
+    {
+      "schema": "private",
+      "name": "need_material_snapshot",
+      "args": "p_need_id uuid",
+      "md5": "654374ee9b98a906af661c310f5cad2a",
+      "acl": "{postgres=X/postgres}",
+      "groups": [
+        "legacy_fact"
+      ]
+    },
+    {
+      "schema": "private",
+      "name": "need_publication_context",
+      "args": "p_need_id uuid, p_expected_revision integer, p_owner uuid",
+      "md5": "bbb4151d738111095c5f78bc9ffad56b",
+      "acl": "{postgres=X/postgres}",
+      "groups": [
+        "legacy_fact"
+      ]
+    },
+    {
+      "schema": "private",
+      "name": "need_publication_fingerprint_snapshot",
+      "args": "p_need_id uuid",
+      "md5": "f9c12b4a8b28b1dcb2cee03d44ac373b",
+      "acl": "{postgres=X/postgres}",
+      "groups": [
+        "legacy_fact"
+      ]
+    },
+    {
+      "schema": "private",
+      "name": "normalize_worker_ai_availability",
+      "args": "pid uuid, aid uuid, p_value jsonb",
+      "md5": "9b5065e302cf16fd4c53ee0a80d68a64",
+      "acl": "{postgres=X/postgres}",
+      "groups": [
+        "availability"
+      ]
+    },
+    {
+      "schema": "private",
+      "name": "notification_preferences_settings",
+      "args": "p notification_preferences",
+      "md5": "51c731afd61aed8763a63bc76e066ca4",
+      "acl": "{postgres=X/postgres}",
+      "groups": [
+        "urgent"
+      ]
+    },
+    {
+      "schema": "private",
+      "name": "qa_ai_source",
+      "args": "nid uuid, rev integer, qid uuid",
+      "md5": "78aac63c0fc8f43abcfac443c2779f1a",
+      "acl": "{postgres=X/postgres}",
+      "groups": [
+        "legacy_fact"
+      ]
+    },
+    {
+      "schema": "private",
+      "name": "schedule_fit",
+      "args": "pid uuid, s timestamp with time zone, e timestamp with time zone, tz text",
+      "md5": "d9b0aae8d18217052fba973b09b55402",
+      "acl": "{postgres=X/postgres}",
+      "groups": [
+        "availability"
+      ]
+    },
+    {
+      "schema": "private",
+      "name": "stage_task_replacement",
+      "args": "p_conversation_id uuid, p_requester_profile_id uuid, p_client_request_id text, p_replacement jsonb",
+      "md5": "a35a9221b8f11ff946e71f8daa69d982",
+      "acl": "{postgres=X/postgres}",
+      "groups": [
+        "legacy_fact"
+      ]
+    },
+    {
+      "schema": "private",
+      "name": "worker_ai_initial",
+      "args": "aid uuid",
+      "md5": "e74f666d636b83d53e5795450a774202",
+      "acl": "{postgres=X/postgres}",
+      "groups": [
+        "availability",
+        "team",
+        "legacy_fact"
+      ]
+    },
+    {
+      "schema": "private",
+      "name": "worker_ai_patch",
+      "args": "base jsonb, patch jsonb, pid uuid, aid uuid, manual boolean",
+      "md5": "be02113a7793650154d3879aabf05dc1",
+      "acl": "{postgres=X/postgres}",
+      "groups": [
+        "availability",
+        "team",
+        "legacy_fact"
+      ]
+    },
+    {
+      "schema": "private",
+      "name": "worker_ai_source",
+      "args": "aid uuid",
+      "md5": "80b68ae6f3ab164eee3d9f3faad11b0d",
+      "acl": "{postgres=X/postgres}",
+      "groups": [
+        "availability",
+        "team"
+      ]
+    },
+    {
+      "schema": "private",
+      "name": "worker_availability_document",
+      "args": "pid uuid",
+      "md5": "c9aa32104844874a5552a32661faf27c",
+      "acl": "{postgres=X/postgres}",
+      "groups": [
+        "availability"
+      ]
+    },
+    {
+      "schema": "private",
+      "name": "worker_available_periods",
+      "args": "pid uuid, s timestamp with time zone, e timestamp with time zone, tz text",
+      "md5": "5d30dd29fb24788be980b7a54879334f",
+      "acl": "{postgres=X/postgres}",
+      "groups": [
+        "availability"
+      ]
+    },
+    {
+      "schema": "private",
+      "name": "worker_capacity_document",
+      "args": "pid uuid",
+      "md5": "dbe15114be2e7992c0e5ad9041f3538c",
+      "acl": "{postgres=X/postgres}",
+      "groups": [
+        "team"
+      ]
+    },
+    {
+      "schema": "private",
+      "name": "worker_need_fit_v1",
+      "args": "nid uuid, pid uuid, p_first_refusal boolean",
+      "md5": "9b01bb96a56757df31cb1401c6112284",
+      "acl": "{postgres=X/postgres}",
+      "groups": [
+        "legacy_fact"
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "handle_uskoci_auth_user_created",
+      "args": "",
+      "md5": "615ed4cdd12d6c0576a39b1a886c69c6",
+      "acl": "{postgres=X/postgres,supabase_auth_admin=X/postgres,service_role=X/postgres}",
+      "groups": [
+        "availability"
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "my_cloud_profile_bundle",
+      "args": "",
+      "md5": "0e1bb77ee265933e2902cb515fb9ef2d",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "groups": [
+        "availability"
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "rpc_ai_open_need_edit_conversation_v2",
+      "args": "p_need_id uuid",
+      "md5": "5a1a4dcfcc0eaf583583727701c67c15",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "groups": [
+        "legacy_fact"
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "rpc_confirm_need_edit",
+      "args": "p_need_id uuid, p_expected_revision integer, p_client_request_id text, p_material jsonb",
+      "md5": "c6101267a5c77081f4fb24113031fae8",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "groups": [
+        "urgent",
+        "legacy_fact"
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "rpc_confirm_need_edit_from_review",
+      "args": "p_need_id uuid, p_expected_revision integer, p_conversation_id uuid, p_client_request_id text",
+      "md5": "9310ae35d7d206cdb8c6377c2e157a29",
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "groups": [
+        "urgent",
+        "legacy_fact"
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "rpc_discovery_v1",
+      "args": "p_request jsonb",
+      "md5": "a7327aec87009c3cca80efc6cf33edbc",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "groups": [
+        "legacy_fact"
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "rpc_get_notification_preferences",
+      "args": "p_expected_user_id uuid, p_role text",
+      "md5": "b570dbca6e672ee84d924d1758fd364a",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "groups": [
+        "urgent"
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "rpc_get_worker_availability",
+      "args": "",
+      "md5": "f81ec2c27fe5468885ad99ee7d01e313",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "groups": [
+        "availability"
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "rpc_get_worker_capacity",
+      "args": "",
+      "md5": "7e50633a6000143a68af8d792342a9ca",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "groups": [
+        "team"
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "rpc_get_worker_profile_for_edit",
+      "args": "",
+      "md5": "a27cfc32b0a44e2587092833b73012a2",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "groups": [
+        "team",
+        "legacy_fact"
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "rpc_list_need_candidates",
+      "args": "p_need_id uuid",
+      "md5": "a3fb7781c06ac76a159dcbf41c8ef79f",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "groups": [
+        "team",
+        "legacy_fact"
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "rpc_list_need_candidates_page",
+      "args": "p_need_id uuid, p_limit integer, p_after_at timestamp with time zone, p_after_id uuid",
+      "md5": "6f2697d55becacee7b9d537576c20d91",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "groups": [
+        "team",
+        "legacy_fact"
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "rpc_list_open_tasks_v3",
+      "args": "p_bbox jsonb, p_filters jsonb, p_limit integer, p_before_at timestamp with time zone, p_before_id uuid",
+      "md5": "dd81537c12e5942ee1ea0e53bfa06df7",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "groups": [
+        "legacy_fact"
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "rpc_prepare_worker_ai_review_taxonomy",
+      "args": "p_conversation_id uuid, p_expected_revision integer, p_activate boolean",
+      "md5": "a741f7fd9e69d0b896549d56c1600ddb",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "groups": [
+        "availability",
+        "legacy_fact"
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "rpc_prepare_worker_ai_review_taxonomy_confirmed",
+      "args": "p_conversation_id uuid, p_expected_revision integer, p_activate boolean, p_selected_modes jsonb",
+      "md5": "5f75564a521aa9ee0ed31d0215c4e0dd",
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "groups": [
+        "availability",
+        "legacy_fact"
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "rpc_read_task",
+      "args": "p_need_id uuid",
+      "md5": "de458c4f5e48dd30193484161fc9fa78",
+      "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+      "groups": [
+        "legacy_fact"
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "rpc_resolve_stale_response_after_need_edit",
+      "args": "p_response_id uuid, p_expected_response_version integer, p_expected_need_revision integer, p_client_request_id text, p_action text, p_covered_slots integer, p_price_rsd integer, p_proposed_start_at timestamp with time zone, p_proposed_end_at timestamp with time zone, p_scope_note text, p_provider_capacity text, p_expected_capacity_revision integer",
+      "md5": "2a59e4370b095cdfdcad764b7243bea4",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "groups": [
+        "team",
+        "legacy_fact"
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "rpc_save_need_draft_from_review",
+      "args": "p_conversation_id uuid, p_requester_profile_id uuid, p_client_request_id text",
+      "md5": "23996b70710f89626b1812193539acc4",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "groups": [
+        "legacy_fact"
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "rpc_save_worker_ai_review",
+      "args": "p_review_id uuid, p_displayed_digest text, p_client_request_id uuid",
+      "md5": "e7a7cbbdd2ecc3c0509d80300718d92b",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "groups": [
+        "availability",
+        "team",
+        "legacy_fact"
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "rpc_save_worker_availability",
+      "args": "p_expected_revision text, p_value jsonb",
+      "md5": "1e7f417bb69e334305366ded32cad4ad",
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "groups": [
+        "availability"
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "rpc_save_worker_capacity",
+      "args": "p_expected_revision text, p_team_capacity jsonb",
+      "md5": "890754e50d39dc80e1f147a6d4037423",
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "groups": [
+        "team"
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "rpc_set_notification_preferences",
+      "args": "p_expected_user_id uuid, p_role text, p_settings jsonb, p_expected_revision bigint",
+      "md5": "1041ac6af62d8ca57ccdc4f83fad7530",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "groups": [
+        "urgent"
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "rpc_submit_response_with_capacity_v1",
+      "args": "p_need_id uuid, p_need_revision integer, p_worker_profile_id uuid, p_covered_slots integer, p_price_rsd integer, p_proposed_start_at timestamp with time zone, p_proposed_end_at timestamp with time zone, p_scope_note text, p_client_request_id text, p_provider_capacity text, p_expected_capacity_revision integer",
+      "md5": "e1ac627583fc7492bb520b894f9291c7",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "groups": [
+        "team",
+        "legacy_fact"
+      ]
+    },
+    {
+      "schema": "public",
+      "name": "rpc_test_create_simulation_need",
+      "args": "p_need_id uuid, p_requester_account_id uuid, p_requester_profile_id uuid, p_title text, p_category text, p_city text, p_area text, p_price_rsd integer",
+      "md5": "a4b2a8473a5298cedb51392ff46fb9cb",
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "groups": [
+        "legacy_fact"
+      ]
+    }
+  ],
+  "limits": "Textual census is not a complete dynamic/external dependency graph. Candidate is source-only; do not run on DEV until full-schema and active package checks plus R10 review."
+}

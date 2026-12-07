@@ -128,3 +128,21 @@ test('AI-12 manual RPC source preserves pre/post hash and closes the parallel pr
    assert.equal((await apply(d,{bio:'Novi opis'})).bio,'Novi opis');
  }finally{await d.close()}
 });
+
+test('AI-12.12 three private retired routines: exact preimages, restrictive drops and rollback order',()=>{
+ const snapshot=JSON.parse(read('ai12_retirement_dev_preimage_20261207.json'));
+ const drop=read('ai12_dead_private_routines.candidate.sql'), undo=read('ai12_dead_private_routines.rollback.sql');
+ assert.deepEqual(snapshot.targets.map(x=>x.name),['expire_urgent','schedule_fit','worker_available_periods']);
+ for(const row of snapshot.targets){
+  assert.equal(crypto.createHash('md5').update(row.def).digest('hex'),row.md5);
+  assert.equal(row.acl,'{postgres=X/postgres}');
+  assert.ok(drop.includes('DROP FUNCTION '+row.signature+' RESTRICT;'));
+  assert.ok(drop.includes(row.md5));
+  assert.ok(undo.includes(row.def.trimEnd()+';'));
+  assert.ok(undo.includes('REVOKE ALL ON FUNCTION '+row.signature+' FROM PUBLIC, anon, authenticated, service_role;'));
+ }
+ assert.ok(drop.indexOf('DROP FUNCTION private.schedule_fit(')<drop.indexOf('DROP FUNCTION private.worker_available_periods('));
+ assert.ok(undo.indexOf('CREATE OR REPLACE FUNCTION private.worker_available_periods(')<undo.indexOf('CREATE OR REPLACE FUNCTION private.schedule_fit('));
+ for(const s of [drop,undo])assert.ok(s.indexOf('AI12_SOURCE_ONLY_R10_REVIEW_REQUIRED')<s.indexOf('COMMIT;'));
+ assert.doesNotMatch(drop,/DROP FUNCTION private\.(worker_need_time_tier_v1|worker_calendar_conflict|guard_urgent_need|guard_availability_timezone)/);
+});
