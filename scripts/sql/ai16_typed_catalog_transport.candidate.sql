@@ -1,13 +1,127 @@
--- Existing service-only catalog reader, coordinated V2 source candidate.
--- No deployment until Edge request freezing and completion/review are integrated.
+-- Consolidated existing full/conditional catalog reader. No new endpoint/cache.
 BEGIN;
 DO $typed_transport_guard$ BEGIN RAISE EXCEPTION 'TYPED_TRANSPORT_INTEGRAL_REVIEW_REQUIRED'; END $typed_transport_guard$;
 DO $typed_transport_preimage$ BEGIN
- IF md5(pg_get_functiondef('public.rpc_taxonomy_query_catalog_service(jsonb)'::regprocedure)) IS DISTINCT FROM 'b0de0dc1c8128bd8835ef7150745a7a0'
- OR has_function_privilege('anon','public.rpc_taxonomy_query_catalog_service(jsonb)','EXECUTE')
- OR has_function_privilege('authenticated','public.rpc_taxonomy_query_catalog_service(jsonb)','EXECUTE')
- THEN RAISE EXCEPTION 'TYPED_TRANSPORT_PREIMAGE_OR_ACL_DRIFT'; END IF;
+ IF md5(pg_get_functiondef('public.rpc_taxonomy_fetch_snapshot_if_changed_v1(text)'::regprocedure)) IS DISTINCT FROM 'd94d20f95eefb79a60316eab28a0bb0d' OR has_function_privilege('anon','public.rpc_taxonomy_fetch_snapshot_if_changed_v1(text)','EXECUTE') OR has_function_privilege('authenticated','public.rpc_taxonomy_fetch_snapshot_if_changed_v1(text)','EXECUTE') THEN RAISE EXCEPTION 'TYPED_TRANSPORT_PREIMAGE_OR_ACL_DRIFT: rpc_taxonomy_fetch_snapshot_if_changed_v1'; END IF;
+ IF md5(pg_get_functiondef('public.rpc_taxonomy_fetch_snapshot_v1(integer)'::regprocedure)) IS DISTINCT FROM '76a9eb7c34fab1c6623cac093bb4ff27' OR has_function_privilege('anon','public.rpc_taxonomy_fetch_snapshot_v1(integer)','EXECUTE') OR has_function_privilege('authenticated','public.rpc_taxonomy_fetch_snapshot_v1(integer)','EXECUTE') THEN RAISE EXCEPTION 'TYPED_TRANSPORT_PREIMAGE_OR_ACL_DRIFT: rpc_taxonomy_fetch_snapshot_v1'; END IF;
+ IF md5(pg_get_functiondef('public.rpc_taxonomy_query_catalog_service(jsonb)'::regprocedure)) IS DISTINCT FROM 'b0de0dc1c8128bd8835ef7150745a7a0' OR has_function_privilege('anon','public.rpc_taxonomy_query_catalog_service(jsonb)','EXECUTE') OR has_function_privilege('authenticated','public.rpc_taxonomy_query_catalog_service(jsonb)','EXECUTE') THEN RAISE EXCEPTION 'TYPED_TRANSPORT_PREIMAGE_OR_ACL_DRIFT: rpc_taxonomy_query_catalog_service'; END IF;
 END $typed_transport_preimage$;
+CREATE OR REPLACE FUNCTION public.rpc_taxonomy_fetch_snapshot_v1(p_generation integer DEFAULT 1)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'pg_catalog'
+ SET statement_timeout TO '5s'
+AS $function$
+DECLARE
+ v_version bigint; v_fingerprint text; v_items jsonb; v_result jsonb;
+BEGIN
+ IF coalesce(auth.jwt()->>'role','')<>'service_role' THEN
+  RAISE EXCEPTION 'TAXONOMY_SNAPSHOT_DENIED' USING errcode='42501'; END IF;
+ IF p_generation IS DISTINCT FROM 1 THEN
+  RAISE EXCEPTION 'TAXONOMY_SNAPSHOT_INVALID' USING errcode='22023'; END IF;
+ IF EXISTS(SELECT 1 FROM private.work_taxonomy_categories c WHERE c.state='ESTABLISHED' AND c.node_kind='ROOT') THEN
+  RETURN private.taxonomy_catalog_snapshot_v2();
+ END IF;
+ SELECT catalog_version INTO v_version FROM private.work_taxonomy_control WHERE singleton;
+ v_fingerprint:=private.taxonomy_admission_fingerprint_v1();
+ IF v_version IS NULL OR v_version<1 OR v_fingerprint IS NULL OR v_fingerprint!~'^[0-9a-f]{32}$' THEN
+  RAISE EXCEPTION 'TAXONOMY_SNAPSHOT_CATALOG_UNAVAILABLE' USING errcode='55000'; END IF;
+
+ -- Top-down walk from the roots over ESTABLISHED categories. Ancestry is organisation, not permission to perform a
+ -- leaf's mode (the same rule the paged catalogue query states): an item is listed when it has its OWN direct
+ -- ON_SITE/REMOTE mode row and an ESTABLISHED chain to a root; ancestors need no mode of their own.
+ WITH RECURSIVE modes AS (
+   SELECT m.category_id, array_agg(DISTINCT m.execution_scope::text ORDER BY m.execution_scope::text) AS scopes
+   FROM private.work_taxonomy_category_modes m
+   WHERE m.execution_scope IN('ON_SITE','REMOTE')
+   GROUP BY m.category_id
+ ), tree(id,label,canonical_key,parent_id,path_labels,path_ids) AS (
+   SELECT c.id,c.label,c.canonical_key,c.parent_id,ARRAY[c.label]::text[],ARRAY[c.id]::uuid[]
+   FROM private.work_taxonomy_categories c
+   WHERE c.state='ESTABLISHED' AND c.parent_id IS NULL
+  UNION ALL
+   SELECT c.id,c.label,c.canonical_key,c.parent_id,t.path_labels||c.label,t.path_ids||c.id
+   FROM tree t
+   JOIN private.work_taxonomy_categories c ON c.parent_id=t.id AND c.state='ESTABLISHED'
+   WHERE NOT c.id=ANY(t.path_ids)
+ )
+ SELECT coalesce(jsonb_agg(jsonb_build_object(
+   'categoryId',t.id,'label',t.label,'parentId',t.parent_id,
+   'aliases',coalesce((SELECT jsonb_agg(a.label ORDER BY a.label COLLATE "C")
+      FROM (SELECT DISTINCT al.label FROM private.work_taxonomy_aliases al WHERE al.category_id=t.id) a),'[]'::jsonb),
+   'modes',to_jsonb(mo.scopes),
+   'path',to_jsonb(t.path_labels),'pathIds',to_jsonb(t.path_ids),
+   'isLeaf',NOT EXISTS(SELECT 1 FROM tree ch JOIN modes cm ON cm.category_id=ch.id WHERE ch.parent_id=t.id)
+  ) ORDER BY t.canonical_key COLLATE "C",t.id),'[]'::jsonb)
+ INTO v_items FROM tree t JOIN modes mo ON mo.category_id=t.id;
+
+ v_result:=jsonb_build_object('schemaVersion','TAXONOMY_CATALOG_SNAPSHOT_V1','generation',1,
+  'catalogVersion',v_version,'catalogFingerprint',v_fingerprint,
+  'count',jsonb_array_length(v_items),'categories',v_items,
+  'classificationAuthority','NONE','capabilityAuthority','NONE','notificationAuthority','NONE');
+ IF octet_length(v_result::text)>4194304 THEN
+  RAISE EXCEPTION 'TAXONOMY_SNAPSHOT_TOO_LARGE' USING errcode='54000'; END IF;
+ RETURN v_result;
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.rpc_taxonomy_fetch_snapshot_if_changed_v1(p_known_content_stamp text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'pg_catalog'
+ SET statement_timeout TO '5s'
+AS $function$
+DECLARE
+  v_version bigint;
+  v_stamp text;
+  v_snapshot jsonb;
+BEGIN
+  IF coalesce(auth.jwt()->>'role','') <> 'service_role' THEN
+    RAISE EXCEPTION 'TAXONOMY_CONDITIONAL_SNAPSHOT_DENIED' USING errcode='42501';
+  END IF;
+  IF p_known_content_stamp IS NOT NULL AND p_known_content_stamp !~ '^[0-9a-f]{64}$' THEN
+    RAISE EXCEPTION 'TAXONOMY_CONDITIONAL_SNAPSHOT_INVALID' USING errcode='22023';
+  END IF;
+  SELECT catalog_version INTO v_version FROM private.work_taxonomy_control WHERE singleton;
+  IF v_version IS NULL OR v_version < 1 THEN
+    RAISE EXCEPTION 'TAXONOMY_CONDITIONAL_SNAPSHOT_UNAVAILABLE' USING errcode='55000';
+  END IF;
+  IF EXISTS(SELECT 1 FROM private.work_taxonomy_categories c WHERE c.state='ESTABLISHED' AND c.node_kind='ROOT') THEN
+    v_snapshot:=private.taxonomy_catalog_snapshot_v2();
+    v_stamp:=v_snapshot->>'catalogFingerprint';
+    RETURN jsonb_build_object('schemaVersion','TAXONOMY_CATALOG_CONDITIONAL_SNAPSHOT_V1',
+      'contentStamp',v_stamp,'notModified',coalesce(p_known_content_stamp=v_stamp,false),
+      'snapshot',CASE WHEN p_known_content_stamp=v_stamp THEN NULL ELSE v_snapshot END);
+  END IF;
+  -- Include every source attribute that influences the V1 snapshot and its
+  -- admission metadata; display labels/aliases are intentionally included.
+  -- Conservative extra invalidation (e.g. a retired category change) is safe.
+  SELECT encode(sha256(convert_to(jsonb_build_object(
+    'schema',1,
+    'version',v_version,
+    'categories',coalesce((SELECT jsonb_agg(jsonb_build_array(c.id,c.canonical_key,c.label,c.parent_id,c.state,c.catalog_version)
+       ORDER BY c.id) FROM private.work_taxonomy_categories c),'[]'::jsonb),
+    'modes',coalesce((SELECT jsonb_agg(jsonb_build_array(m.category_id,m.execution_scope)
+       ORDER BY m.category_id,m.execution_scope COLLATE "C") FROM private.work_taxonomy_category_modes m),'[]'::jsonb),
+    'aliases',coalesce((SELECT jsonb_agg(jsonb_build_array(a.category_id,a.locale,a.normalized_key,a.label)
+       ORDER BY a.category_id,a.locale COLLATE "C",a.normalized_key COLLATE "C",a.label COLLATE "C")
+       FROM private.work_taxonomy_aliases a),'[]'::jsonb)
+  )::text,'UTF8')),'hex') INTO v_stamp;
+
+  IF p_known_content_stamp = v_stamp THEN
+    RETURN jsonb_build_object('schemaVersion','TAXONOMY_CATALOG_CONDITIONAL_SNAPSHOT_V1',
+      'contentStamp',v_stamp,'notModified',true,'snapshot',NULL);
+  END IF;
+  v_snapshot := public.rpc_taxonomy_fetch_snapshot_v1(1);
+  IF v_snapshot IS NULL OR v_snapshot->>'catalogVersion' IS DISTINCT FROM v_version::text THEN
+    RAISE EXCEPTION 'TAXONOMY_CONDITIONAL_SNAPSHOT_INCONSISTENT' USING errcode='55000';
+  END IF;
+  RETURN jsonb_build_object('schemaVersion','TAXONOMY_CATALOG_CONDITIONAL_SNAPSHOT_V1',
+    'contentStamp',v_stamp,'notModified',false,'snapshot',v_snapshot);
+END;
+$function$;
+
 CREATE OR REPLACE FUNCTION public.rpc_taxonomy_query_catalog_service(p_query jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -20,7 +134,7 @@ DECLARE
  v_limit integer:=32;v_version bigint;v_fingerprint text;v_query_digest text;
  v_cursor jsonb;v_after_rank integer;v_after_key text;v_after_id uuid;
  v_count integer;v_complete integer;v_total bigint;v_more boolean;v_items jsonb;
- v_next_rank integer;v_next_key text;v_next_id uuid;v_next text;v_result jsonb;v_typed jsonb;
+ v_next_rank integer;v_next_key text;v_next_id uuid;v_next text;v_result jsonb;
 BEGIN
  IF coalesce(auth.jwt()->>'role','')<>'service_role' THEN
   RAISE EXCEPTION 'TAXONOMY_QUERY_DENIED' USING errcode='42501'; END IF;
@@ -28,26 +142,11 @@ BEGIN
  OR p_query-array['operation','scope','text','categoryId','categoryIds','limit','cursor','catalogVersion','catalogFingerprint']<>'{}'::jsonb
  OR jsonb_typeof(p_query->'operation') IS DISTINCT FROM 'string' THEN
   RAISE EXCEPTION 'TAXONOMY_QUERY_INVALID' USING errcode='22023'; END IF;
+ -- Typed cutover uses the existing full and conditional readers. Refuse a
+ -- legacy lexical/paged fallback against the new typed tree.
+ IF EXISTS(SELECT 1 FROM private.work_taxonomy_categories c WHERE c.state='ESTABLISHED' AND c.node_kind='ROOT') THEN
+  RAISE EXCEPTION 'TAXONOMY_LEGACY_QUERY_RETIRED' USING errcode='PT409'; END IF;
  v_operation:=p_query->>'operation';v_scope:=coalesce(p_query->>'scope','ALL');
- -- Same existing service-only read RPC, explicit protocol. V2 never falls
- -- back to a V1 tree or uses a version alone as a cache key.
- IF v_operation='TYPED_TREE_V2' THEN
-  IF p_query-ARRAY['operation','catalogVersion','catalogFingerprint']<>'{}'::jsonb
-   OR ((p_query?'catalogVersion') IS DISTINCT FROM (p_query?'catalogFingerprint'))
-   OR (p_query?'catalogVersion' AND (
-     jsonb_typeof(p_query->'catalogVersion') IS DISTINCT FROM 'number'
-     OR (p_query->>'catalogVersion')!~'^[1-9][0-9]{0,15}$'
-     OR jsonb_typeof(p_query->'catalogFingerprint') IS DISTINCT FROM 'string'
-     OR (p_query->>'catalogFingerprint')!~'^[0-9a-f]{64}$'))
-  THEN RAISE EXCEPTION 'TAXONOMY_QUERY_INVALID' USING errcode='22023'; END IF;
-  v_typed:=private.taxonomy_catalog_snapshot_v2();
-  IF p_query->'catalogVersion'=v_typed#>'{snapshot,version}'
-    AND p_query->>'catalogFingerprint'=v_typed->>'catalogFingerprint' THEN
-   RETURN jsonb_build_object('schema','CATALOG_TREE_V2_NOT_MODIFIED',
-    'catalogVersion',v_typed#>'{snapshot,version}','catalogFingerprint',v_typed->>'catalogFingerprint');
-  END IF;
-  RETURN v_typed;
- END IF;
  IF v_operation NOT IN('META','EXACT','SEARCH','ROOTS','CHILDREN','SIBLINGS','ANCESTORS','RESOLVE')
  OR v_scope NOT IN('ALL','REMOTE','ON_SITE')
  OR (p_query?'scope' AND jsonb_typeof(p_query->'scope') IS DISTINCT FROM 'string')
@@ -202,7 +301,5 @@ BEGIN
  IF octet_length(v_result::text)>1048576 THEN RAISE EXCEPTION 'TAXONOMY_QUERY_PAGE_TOO_LARGE' USING errcode='54000'; END IF;
  RETURN v_result;
 END $function$;
--- Existing RPC is SECURITY INVOKER. Grant only its already trusted service
--- role access to this read-only private helper, not to any V2 write function.
 GRANT EXECUTE ON FUNCTION private.taxonomy_catalog_snapshot_v2() TO service_role;
 COMMIT;

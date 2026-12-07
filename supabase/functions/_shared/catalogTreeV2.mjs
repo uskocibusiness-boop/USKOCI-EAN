@@ -119,25 +119,3 @@ export function validateBoundCatalogProposalV2(tree,proposal){
  const admitted=validateCatalogProposalV2(tree,structural);
  return {schema,version:tree.version,catalogFingerprint,...admitted};
 }
-
-/** Load a complete typed snapshot through the existing catalog RPC. A cache
- * is supplied by the caller and belongs to that backend, not a global tenant.
- * No stale fallback, second request, or implicit V1 conversion on error. */
-export async function loadBoundCatalogTreeV2(rpc,signal,previous=null){
- if(signal?.aborted)fail('CATALOG_V2_ABORTED');
- const cached=previous===null?null:validateBoundCatalogTreeV2(previous);
- const request={operation:'TYPED_TREE_V2',...(cached?{
-   catalogVersion:cached.version,catalogFingerprint:cached.catalogFingerprint
- }: {})};
- const result=await rpc('rpc_taxonomy_query_catalog_service',{p_query:request},signal,2500);
- if(signal?.aborted)fail('CATALOG_V2_ABORTED');
- if(!record(result)||result.ok!==true)fail('CATALOG_V2_UNAVAILABLE');
- const doc=result.data;
- if(record(doc)&&doc.schema==='CATALOG_TREE_V2_NOT_MODIFIED'){
-  if(!exact(doc,['schema','catalogVersion','catalogFingerprint'])||!cached||
-   doc.catalogVersion!==cached.version||doc.catalogFingerprint!==cached.catalogFingerprint)fail('CATALOG_V2_CACHE_BINDING_INVALID');
-  return previous;
- }
- validateBoundCatalogTreeV2(doc);
- return doc;
-}

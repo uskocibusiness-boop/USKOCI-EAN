@@ -47,7 +47,7 @@ import { scrubPublicTaskProposals } from '../_shared/publicTextPrivacy.mjs';
 import {
   buildFullTreeTaxonomyProposals,
   loadFullCatalogTree,
-  indexFullCatalog,
+  restorePreparedCatalog, preparedCatalogEnvelope,
   taskTaxonomyMode,
   taskTaxonomyScope,
   taskClassificationFingerprint,
@@ -1068,7 +1068,7 @@ async function callGemini(
     const intentDecision = takeConversationIntent(value, text);
     value = guardInterviewIntentOutput(intentDecision.output, intentDecision, 'NEED');
     if (singlePass) {
-      const extracted = takeSinglePassTaxonomy(value);
+      const extracted = takeSinglePassTaxonomy(value,singlePass.catalog);
       value = extracted.output;
       singlePass.onDecisions(extracted.decisions);
     }
@@ -1161,7 +1161,7 @@ async function callGemini(
   const factSchema = schemaVersion === NEED_FACT_SCHEMA_V2
     ? (locationContext ? locationProviderSchema(v2ProviderSchema(maxProposals,mixedExecution)) : v2ProviderSchema(maxProposals,mixedExecution))
     : legacyProviderSchema();
-  const responseSchema = singlePass ? withSinglePassTaxonomySchema(factSchema) : factSchema;
+  const responseSchema = singlePass ? withSinglePassTaxonomySchema(factSchema,singlePass.catalog) : factSchema;
   // Cache only role-wide instructions and the versioned catalog. User history,
   // facts, location and time remain request-local and are never stored in cache.
   // Keep disabled until the matching R06 cache-reference migration is applied.
@@ -2187,7 +2187,7 @@ Deno.serve(async (req: Request) => {
       // Keep the same DEV/account admission until a separately verified rollout.
       if (preparedRecovery) {
         const catalog = preparedRecovery.snapshot.input.catalog;
-        fullCatalog = catalog ? indexFullCatalog(catalog.catalogVersion,catalog.catalogFingerprint,catalog.categories,true) : null;
+        fullCatalog = restorePreparedCatalog(catalog);
       } else if (singlePassActive) {
         // These reads are independent: start both before awaiting either so
         // catalog latency does not serially delay the clarification hint (or vice versa).
@@ -2217,7 +2217,7 @@ Deno.serve(async (req: Request) => {
         if (!preparedRecovery) preparationStarted = true;
         const prepared = preparedRecovery ?? await prepareAiInput({...options,attemptId:attemptId!,input:{
           schemaVersion:'R06_TEXT_INPUT_V1',model:geminiModel,userText:effectiveUserMessage,providerRequest,
-          catalog:fullCatalog ? {catalogVersion:fullCatalog.catalogVersion,catalogFingerprint:fullCatalog.catalogFingerprint,categories:fullCatalog.categories} : null,
+          catalog:preparedCatalogEnvelope(fullCatalog),
           runtime:{schemaVersion:'R06_NEED_RUNTIME_V1',sourceContext:preparedSourceContext,timeContext,singlePassActive,
             pendingClarificationHint,needsTree,maxProposals},
         }});
@@ -2298,7 +2298,7 @@ Deno.serve(async (req: Request) => {
         // An exact label can resolve the first identity or an unchanged scope.
         // It is not a new semantic decision when existing work/mode/handoff changed.
         const exactReuseAllowed = !pendingClarificationHint && (priorFingerprint === null || unchangedClassificationInput);
-        if (effectiveDecisions.length === 0 && exactReuseAllowed && classificationService && effMode && fullCatalog?.verifiedComplete) {
+        if (!fullCatalog?.typedEnvelope && effectiveDecisions.length === 0 && exactReuseAllowed && classificationService && effMode && fullCatalog?.verifiedComplete) {
           const { leaf: matchingLeaf, ambiguous } = needCatalogIdentity(fullCatalog, classificationService);
           if (ambiguous)
             classificationTechnicalMessage = 'Hvala. Vrstu posla još proveravamo; ne morate ništa da ponavljate.';
@@ -2329,7 +2329,7 @@ Deno.serve(async (req: Request) => {
               // Completion persists one USER and one ASSISTANT message.
               draftRevision: taskDraftRevision + 2,
             })).catch(() => null);
-            if (effMode==='BOTH' && builtTaxonomy && !needMixedPlanIdentity(builtTaxonomy.proposals)) {
+            if (!fullCatalog?.typedEnvelope && effMode==='BOTH' && builtTaxonomy && !needMixedPlanIdentity(builtTaxonomy.proposals)) {
               builtTaxonomy = {...builtTaxonomy, proposals:[]};
               classificationTechnicalMessage = 'Povezivanje oba načina rada još nije potvrđeno. Ne morate ponavljati opis posla.';
             }

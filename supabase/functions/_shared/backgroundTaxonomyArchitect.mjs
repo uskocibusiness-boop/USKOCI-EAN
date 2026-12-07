@@ -6,6 +6,7 @@ import { normalizedClassificationIdentity } from './classificationEngine.mjs';
 export { normalizedClassificationIdentity };
 import { decodeServiceHandoff } from './serviceHandoff.mjs';
 import { inspectWorkerModeRequests } from './workerServiceModeContext.mjs';
+import { validateBoundCatalogTreeV2 } from './catalogTreeV2.mjs';
 
 // Bounded same-isolate hints/fences, never a substitute for the SQL lifecycle.
 // One map slot per conversation/revision, including pending/consumed markers.
@@ -401,6 +402,18 @@ export async function loadFullCatalogTree(rpc, signal, { conditionalSnapshot = f
 }
 
 function decodeFullCatalogSnapshot(snap) {
+  if (snap?.schema === 'CATALOG_TREE_V2') {
+    const tree = validateBoundCatalogTreeV2(snap);
+    const typedEnvelope = Object.freeze({ ...snap, snapshot: Object.freeze({ ...snap.snapshot,
+      nodes: Object.freeze([...tree.byId.values()]) }) });
+    // Same isolate cache and existing callers. No V1 alias or leaf identity is
+    // constructed for a typed catalog; categoryId is just the stored ID.
+    const categories = Object.freeze([...tree.byId.values()].map(n => Object.freeze({
+      categoryId:n.id, parentId:n.parentId, kind:n.kind, label:n.label, modes:n.modes,
+    })));
+    return Object.freeze({ catalogVersion:tree.version, catalogFingerprint:tree.catalogFingerprint,
+      categories, verifiedComplete:true, typedEnvelope, byNormalizedKey:new Map() });
+  }
   if (!snap || !Number.isSafeInteger(snap.catalogVersion) || snap.catalogVersion < 1
       || typeof snap.catalogFingerprint !== 'string' || !snap.catalogFingerprint
       || !Array.isArray(snap.categories) || !Number.isSafeInteger(snap.count)
@@ -413,6 +426,15 @@ function decodeFullCatalogSnapshot(snap) {
     ids.add(item.categoryId);
   }
   return verifiedCatalogFromNodes(snap.catalogVersion, snap.catalogFingerprint, snap.categories);
+}
+
+export function restorePreparedCatalog(catalog) {
+  if (!catalog) return null;
+  return catalog.schema==='CATALOG_TREE_V2' ? decodeFullCatalogSnapshot(catalog)
+    : indexFullCatalog(catalog.catalogVersion,catalog.catalogFingerprint,catalog.categories,true);
+}
+export function preparedCatalogEnvelope(catalog) {
+  return catalog ? catalog.typedEnvelope ?? {catalogVersion:catalog.catalogVersion,catalogFingerprint:catalog.catalogFingerprint,categories:catalog.categories} : null;
 }
 
 // With the paired server contract enabled, each new non-recovery turn checks
@@ -436,9 +458,12 @@ async function fetchConditionalCatalogTree(rpc, signal, previous) {
       return { catalog: previous.catalog, contentStamp: known };
     }
     if (value.contentStamp === known) throw new Error('FULL_CATALOG_CONDITIONAL_INVALID');
-    return { catalog: decodeFullCatalogSnapshot(value.snapshot), contentStamp: value.contentStamp };
+    const catalog=decodeFullCatalogSnapshot(value.snapshot);
+    if (catalog.typedEnvelope && catalog.catalogFingerprint!==value.contentStamp) throw new Error('FULL_CATALOG_CONDITIONAL_INVALID');
+    return { catalog, contentStamp: value.contentStamp };
   } catch {
     if (signal?.aborted) throw new Error('FULL_CATALOG_ABORTED');
+    if (previous?.catalog?.typedEnvelope) throw new Error('FULL_CATALOG_TYPED_UNAVAILABLE');
     // A mismatched deployment or transient failure may use a freshly verified
     // legacy snapshot. It may not reuse the previous, unverified cache.
     return { catalog: await fetchFullCatalogTreeFromDb(rpc, signal), contentStamp: null };
@@ -645,6 +670,27 @@ export async function buildFullTreeTaxonomyProposals({
 }) {
   if (!Array.isArray(items) || items.length === 0) return null;
   if (!catalog?.verifiedComplete || !Array.isArray(catalog.categories)) return null;
+  if (catalog.typedEnvelope) {
+    const proposals=[],clarifications=[],failures=[];
+    const expectedItems=items.map(({service,mode})=>({service,mode}));
+    const decisions=Array.isArray(suppliedDecisions)?suppliedDecisions:[];
+    for(const item of items){
+      const matches=decisions.filter(d=>d.service===item.service && d.mode===item.mode);
+      const d=matches.length===1?matches[0]:null;
+      const handoff=item.mode==='REMOTE'?decodeServiceHandoff(item.handoff):undefined;
+      if(d&&['NEEDS_CLARIFICATION','AMBIGUOUS'].includes(d.action)&&d.ambiguityPrompt){
+        clarifications.push({conversationId,draftRevision,service:item.service,mode:item.mode,action:'NEEDS_CLARIFICATION',
+          ambiguityPrompt:d.ambiguityPrompt,reason:d.ambiguityPrompt,createdAt:new Date().toISOString()});
+      } else if(d&&['REUSE_EXISTING','EXTEND_MODE','CREATE_CHILD','CREATE_NEW_BRANCH'].includes(d.action)
+        && (item.mode!=='REMOTE'||handoff)){
+        proposals.push({...d,...(handoff?{handoff}:{})});
+      } else if(decisions.length){
+        recordFailure({status:'RETRYABLE_PROVIDER',code:'PROVIDER_INVALID_DECISION',service:item.service,mode:item.mode},failures);
+      }
+    }
+    return {catalogVersion:catalog.catalogVersion,purpose:'NEED_SERVICE',expectedItems,proposals,clarifications,
+      clarificationHint:clarifications[0]??null,failures};
+  }
   const validNodeIds = new Set(catalog.categories.map((c) => c.categoryId));
 
   const proposals = [];
@@ -749,7 +795,9 @@ export async function buildWorkerFullTreeTaxonomyProposals({
   if (cleanSkills.length === 0) return null;
 
   if (!catalog?.verifiedComplete || !Array.isArray(catalog.categories)) return null;
+  const typed=Boolean(catalog.typedEnvelope);
   const validNodeIds = new Set(catalog.categories.map((c) => c.categoryId));
+  const expectedItems=[];
 
   // Current-source, server-resolved draft IDs can survive the next question.
   // They remain draft intent: only profile Save grants worker capabilities.
@@ -778,7 +826,7 @@ export async function buildWorkerFullTreeTaxonomyProposals({
   for (const service of cleanSkills) {
     const norm = normalizedClassificationIdentity(service);
     if (!norm || invalidChanges.has(norm) || requests.has(norm)) continue;
-    const matches = catalog.byNormalizedKey.get(norm) ?? [];
+    const matches = typed ? [] : catalog.byNormalizedKey.get(norm) ?? [];
     const saved = priorModes.filter(entry => normalizedClassificationIdentity(entry?.service) === norm);
     if (!savedEntriesValid(saved)) continue;
     const identities = catalog.categories.filter(node => node.categoryId === saved[0].categoryId);
@@ -787,7 +835,7 @@ export async function buildWorkerFullTreeTaxonomyProposals({
     // natural service name need not become a global alias just to retain it.
     // Still refuse a removed/non-leaf category, a removed mode, or a catalog
     // name now claiming a different identity. This never grants a new mode.
-    if (catalog.verifiedComplete && identity?.isLeaf === true
+    if (catalog.verifiedComplete && (typed ? identity?.kind==='SERVICE' : identity?.isLeaf === true)
         && Array.isArray(identity.modes) && saved.every(entry => identity.modes.includes(entry.mode))
         && matches.every(match => match.categoryId === identity.categoryId)) {
       preservedIdentities.set(norm, identity);
@@ -813,10 +861,10 @@ export async function buildWorkerFullTreeTaxonomyProposals({
 
     // Ignore unsolicited provider entries for work deliberately not requested.
     const matchingAi = preservedIdentities.has(norm) ? []
-      : aiItems.filter((item) => normalizedClassificationIdentity(item?.service) === norm);
+      : aiItems.filter((item) => typed ? item?.service===service : normalizedClassificationIdentity(item?.service) === norm);
     const matchingPrior = priorModes.filter((item) => normalizedClassificationIdentity(item?.service) === norm);
 
-    const inferredNewOnSite = !requests.has(norm) && !invalidChanges.has(norm)
+    const inferredNewOnSite = !typed && !requests.has(norm) && !invalidChanges.has(norm)
       && matchingPrior.length === 0 && !legacyUnresolved.has(norm)
       && matchingAi.length === 1 && matchingAi[0].mode === 'ON_SITE'
       && ['REUSE_EXISTING', 'EXTEND_MODE', 'CREATE_CHILD', 'CREATE_NEW_BRANCH'].includes(matchingAi[0].action)
@@ -848,7 +896,7 @@ export async function buildWorkerFullTreeTaxonomyProposals({
         draftRevision: draftRevision ?? null,
         service, mode, action: 'NEEDS_CLARIFICATION',
         ambiguityPrompt: boundedCodepoints(decision.ambiguityPrompt.trim(), 500),
-        reason: boundedCodepoints(decision.reason.trim(), 300), createdAt: new Date().toISOString(),
+        reason: boundedCodepoints((typed?decision.ambiguityPrompt:decision.reason).trim(), 300), createdAt: new Date().toISOString(),
       });
     };
     if (chosenEntries.length === 0) {
@@ -860,7 +908,7 @@ export async function buildWorkerFullTreeTaxonomyProposals({
       // technical validation failure must not be reframed as a missing answer.
       if (matchingPrior.length === 0) unconfirmedModeServices.push(service);
       // A valid actual question is distinct from unavailable/malformed output.
-      if (matchingAi.length === 1 && validClarification(matchingAi[0])
+      if (matchingAi.length === 1 && (typed ? ['NEEDS_CLARIFICATION','AMBIGUOUS'].includes(matchingAi[0].action)&&Boolean(matchingAi[0].ambiguityPrompt) : validClarification(matchingAi[0]))
           && ['UNKNOWN', 'ON_SITE', 'REMOTE'].includes(matchingAi[0].mode)) {
         addClarification(matchingAi[0], null);
       } else if (aiItems.length > 0) {
@@ -875,6 +923,27 @@ export async function buildWorkerFullTreeTaxonomyProposals({
       seenKeys.add(dedupeKey);
 
       const decisions = matchingAi.filter(entry => entry.mode === chosen.mode);
+      if (typed) {
+        // Reuse the SAME owned mode/evidence admission above. The typed
+        // branch only replaces lexical category selection, not consent.
+        let decision=decisions.length===1?decisions[0]:null;
+        const priorId=savedValid?matchingPrior[0].categoryId:null;
+        const node=priorId?catalog.categories.find(n=>n.categoryId===priorId&&n.kind==='SERVICE'):null;
+        if(decision&&['NEEDS_CLARIFICATION','AMBIGUOUS'].includes(decision.action)&&decision.ambiguityPrompt){
+          addClarification(decision,chosen.mode);continue;
+        }
+        if(!decision&&decisions.length===0&&node?.modes.includes(chosen.mode)){
+          decision={service,mode:chosen.mode,action:'REUSE_EXISTING',categoryId:node.categoryId,parentId:'',path:[],ambiguityPrompt:''};
+        }
+        if(!decision||!['REUSE_EXISTING','EXTEND_MODE','CREATE_CHILD','CREATE_NEW_BRANCH'].includes(decision.action)
+          || (priorId&&(!['REUSE_EXISTING','EXTEND_MODE'].includes(decision.action)||decision.categoryId!==priorId))){
+          unresolvedServices.push(service);
+          if(aiItems.length||requested)recordFailure({status:'RETRYABLE_PROVIDER',code:'PROVIDER_INVALID_DECISION',service,mode:chosen.mode},failures);
+          continue;
+        }
+        proposals.push({...decision,service,...(chosen.mode==='REMOTE'&&chosen.handoff?{handoff:chosen.handoff}:{})});
+        continue;
+      }
       const decision = decisions.length === 1 ? normalizeTaxonomyDecision(decisions[0], catalog) : null;
       if (validClarification(decision)) {
         addClarification(decision, chosen.mode);
@@ -972,7 +1041,7 @@ export async function buildWorkerFullTreeTaxonomyProposals({
     const identities = claimed.map(p => p.categoryId
       ? JSON.stringify(['EXISTING', p.categoryId])
       : JSON.stringify(['NEW', p.action, p.parentId,
-          ...p.proposedPath.map(normalizedClassificationIdentity)]));
+          ...(typed?[p.path]:p.proposedPath.map(normalizedClassificationIdentity))]));
     if (new Set(identities).size > 1) {
       for (let i = proposals.length - 1; i >= 0; i--) {
         if (normalizedClassificationIdentity(proposals[i].service) === norm) proposals.splice(i, 1);
@@ -990,10 +1059,13 @@ export async function buildWorkerFullTreeTaxonomyProposals({
       }
       unresolvedServices.push(service);
       recordFailure({ status: 'RETRYABLE_PROVIDER', code: 'WORKER_SERVICE_MODE_SET_INCOMPLETE', service }, failures);
+    } else if(typed&&claimed.length===chosenEntries.length){
+      expectedItems.push(...chosenEntries.map(entry=>({service,mode:entry.mode})));
     }
   }
 
   return {
+    ...(typed?{purpose:'WORKER_CAPABILITY',expectedItems}:{}),
     catalogVersion: catalog.catalogVersion,
     proposals,
     clarifications,

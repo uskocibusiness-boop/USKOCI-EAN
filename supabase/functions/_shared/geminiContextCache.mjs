@@ -80,7 +80,7 @@ export async function getOrCreateGeminiContextCache(options) {
   } = options ?? {};
   if (typeof geminiApiKey !== 'string' || !geminiApiKey.trim()
     || !Number.isSafeInteger(catalogVersion) || catalogVersion < 1
-    || typeof catalogFingerprint !== 'string' || !/^[0-9a-f]{32}$/.test(catalogFingerprint)
+    || typeof catalogFingerprint !== 'string' || !/^(?:[0-9a-f]{32}|[0-9a-f]{64})$/.test(catalogFingerprint)
     || !validPurpose(purpose) || !safeModel(model) || !validParts(systemInstructionParts)
     || typeof fetcher !== 'function') return null;
 

@@ -21,7 +21,7 @@ import { createResearchDeadline } from '../_shared/researchDeadline.ts';
 import { readWorkerServiceModeContext, workerServiceModeSchema, workerServiceModeInstruction, workerFinishModeChanges, workerProviderCapacitySchema, workerProviderCapacityInstruction, readWorkerProviderCapacityContext, workerProviderCapacityPromptContext, bindWorkerProviderCapacityProposals, workerProviderCapacityFailureMessage, workerModeRejectedReply } from '../_shared/workerServiceModeContext.mjs';
 import { guardWorkerAreaOutput, workerAreaFailureReply } from '../_shared/workerAreaAdmission.mjs';
 import { workerAreaRequestSchema, parseWorkerAreaRequests, resolveWorkerAreas } from '../_shared/workerAreaResolver.mjs';
-import { indexFullCatalog, loadFullCatalogTree, buildWorkerFullTreeTaxonomyProposals, runInBackground, fetchUnconsumedClarificationHint, persistClarificationHint, persistConsumeClarificationHint } from '../_shared/backgroundTaxonomyArchitect.mjs';
+import { restorePreparedCatalog, preparedCatalogEnvelope, loadFullCatalogTree, buildWorkerFullTreeTaxonomyProposals, runInBackground, fetchUnconsumedClarificationHint, persistClarificationHint, persistConsumeClarificationHint } from '../_shared/backgroundTaxonomyArchitect.mjs';
 import { INTERVIEW_INTENT_HEADER, INTERVIEW_INTENT_CAPABILITY, withConversationIntentSchema,
   takeConversationIntent, intentAllowsDomain, guardInterviewIntentOutput, conversationIntentHint,
   workerServiceChangesSchema, workerServiceChangesInstruction, applyWorkerServiceChanges, clarificationQuestion } from '../_shared/conversationIntent.mjs';
@@ -293,7 +293,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
     singlePassActive=runtime.singlePassActive;
     pendingWorkerClarificationHint=runtime.pendingWorkerClarificationHint;
     const catalog=prepared.snapshot.input.catalog;
-    try {fullCatalog=catalog ? indexFullCatalog(catalog.catalogVersion,catalog.catalogFingerprint,catalog.categories,true) : null;}
+    try {fullCatalog=restorePreparedCatalog(catalog);}
     catch {research.dispose();return json(409,{code:'WORKER_AI_NOT_CONFIRMED'});}
   } else if (singlePassActive) {
     fullCatalog = await measureAiPhase('WORKER_FULL_CATALOG', () => loadFullCatalogTree(
@@ -353,7 +353,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
     }] : []),
     ...history,
   ];
-  const interviewSchema=needsWorkerTree ? withSinglePassTaxonomySchema(workerProviderSchema()) : workerProviderSchema();
+  const interviewSchema=needsWorkerTree ? withSinglePassTaxonomySchema(workerProviderSchema(),fullCatalog) : workerProviderSchema();
   const modeSchema=serviceModeContext ? workerServiceModeSchema(interviewSchema) : interviewSchema;
   const responseSchema=providerCapacityActive?workerProviderCapacitySchema(modeSchema):modeSchema;
   if (singlePassActive && serviceModeContext)
@@ -393,7 +393,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
         preparationStarted=true;
         prepared=await prepareAiInput({...preparedOptions,signal:research.signal,attemptId:claim.turn.attemptId,input:{
           schemaVersion:'R06_TEXT_INPUT_V1',model,userText:input.text,providerRequest:JSON.parse(body),
-          catalog:fullCatalog ? {catalogVersion:fullCatalog.catalogVersion,catalogFingerprint:fullCatalog.catalogFingerprint,categories:fullCatalog.categories} : null,
+          catalog:preparedCatalogEnvelope(fullCatalog),
           runtime:{schemaVersion:'R06_WORKER_RUNTIME_V1',singlePassActive,pendingWorkerClarificationHint,sourceContext:context},
         }});
       }
@@ -462,7 +462,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           outputStage='INTENT';
           intentDecision=takeConversationIntent(providerOutput,input.text);
           const guarded=guardInterviewIntentOutput(intentDecision.output,intentDecision,'WORKER');
-          const extracted = needsWorkerTree ? takeSinglePassTaxonomy(guarded) : {output:guarded,decisions:[]};
+          const extracted = needsWorkerTree ? takeSinglePassTaxonomy(guarded,fullCatalog) : {output:guarded,decisions:[]};
           taxonomyDecisions = extracted.decisions;
           const {availabilityChange: _retiredAvailabilityChange,serviceChanges,providerCapacityChangesJson:capacityRaw,...parsed} = extracted.output;
           providerCapacityChangesJson=capacityRaw;

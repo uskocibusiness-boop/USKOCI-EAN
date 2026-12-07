@@ -9,7 +9,8 @@ const boundedText = (value, maximum) => typeof value === 'string' && value.lengt
 
 // Provider-only metadata. The owned turn writer resolves it to catalog IDs;
 // profile activation and task publication still require the business Save.
-export function withSinglePassTaxonomySchema(schema) {
+export function withSinglePassTaxonomySchema(schema,catalog=null) {
+  if(catalog?.typedEnvelope)return withSinglePassTaxonomySchemaV2(schema);
   return { ...schema, properties: { ...schema.properties, taxonomyDecisions: {
     type: 'ARRAY', maxItems: 24, items: { type: 'OBJECT', required: fields, properties: {
       service: { type: 'STRING' },
@@ -23,6 +24,7 @@ export function withSinglePassTaxonomySchema(schema) {
 }
 
 export function singlePassTaxonomyInstruction(catalog, purpose, mixedExecution = false) {
+  if(catalog?.typedEnvelope)return singlePassTaxonomyInstructionV2(catalog.typedEnvelope,purpose);
   const rules = "CLASSIFICATION: private taxonomyDecisions only, never assistantMessage/title/description/bio. SQL resolves IDs; no Publish/Save authority. "
     + "SEMANTIC MATCHING: use current USER, owned history and confirmed facts across WHOLE catalog. REUSE/EXTEND_MODE only equivalent competency, including synonyms, not similar labels. LEAF is not proof of specificity. If distinction changes who can perform work, choose deepest suitable parent and CREATE_CHILD with the concrete reusable service; CREATE_NEW_BRANCH only if no family fits. Keep competency-changing subject/language/material/technique/equipment. Keep separate competencies even within the same profession; equivalent synonyms may reuse the same specific leaf. Size/place/date/price/purpose/delivery/level alone do not create children. Never broaden consent/duplicate branches. decision.service matches effective need.category/offered skill after correction; labels exclude private/contact/address/price/date data. "
     + "REUSE_EXISTING: real leaf ID with mode; EXTEND_MODE: same leaf missing mode. Both parentId=\"\", proposedPath=[]. CREATE_CHILD: real deepest parentId, categoryId=\"\", proposedPath=NEW labels below parent, ending in service, each 3–120 chars. CREATE_NEW_BRANCH: empty IDs, full new path ending in service. Never invent UUIDs. "
@@ -39,7 +41,8 @@ export function singlePassTaxonomyInstruction(catalog, purpose, mixedExecution =
     + formatFullCatalogHierarchy(catalog);
 }
 
-export function takeSinglePassTaxonomy(value) {
+export function takeSinglePassTaxonomy(value,catalog=null) {
+  if(catalog?.typedEnvelope)return takeSinglePassTaxonomyV2(value);
   if (!record(value)) return { output: value, decisions: [] };
   const { taxonomyDecisions, ...output } = value;
   // A missing/malformed hint must not discard valid conversation facts or cause
@@ -81,6 +84,17 @@ export function needMixedPlanIdentity(proposals) {
 }
 
 export function singlePassCapturePlan(built, catalog) {
+  if(catalog?.typedEnvelope){
+    if(!built||built.catalogVersion!==catalog.catalogVersion||!Array.isArray(built.proposals)||!Array.isArray(built.expectedItems))return null;
+    const capture=singlePassCapturePlanV2({envelope:catalog.typedEnvelope,purpose:built.purpose,expectedItems:built.expectedItems,
+      decisions:built.proposals.map(({handoff,...decision})=>decision)});
+    if(!capture)return null;
+    capture.proposals=capture.proposals.map(proposal=>{
+      const row=built.proposals.find(p=>p.service===proposal.service&&p.mode===proposal.mode);
+      return row&&Object.hasOwn(row,'handoff')?{...proposal,handoff:row.handoff}:proposal;
+    });
+    return new TextEncoder().encode(JSON.stringify(capture)).length<=18000?capture:null;
+  }
   if (!Number.isSafeInteger(built?.catalogVersion) || built.catalogVersion < 1
       || !Array.isArray(built.proposals) || built.proposals.length < 1 || built.proposals.length > 24
       || catalog?.verifiedComplete !== true || catalog.catalogVersion !== built.catalogVersion
@@ -154,6 +168,7 @@ export function needClassificationReminder(category, mode, catalog, allowReuse =
   if (!label) return 'Sačuvana need.category je tehnički identifikator, ne naziv usluge. U ovom odgovoru predložite need.category kao prirodan naziv posla iz opisa (nikada ID ili šifru).' + (catalog?.verifiedComplete ? ' Za nju vratite taxonomyDecisions.' : ' Katalog je nedostupan; taxonomyDecisions=[].');
   if (!catalog?.verifiedComplete || !['ON_SITE','REMOTE','BOTH'].includes(mode)) return '';
   const modes = mode === 'BOTH' ? ['ON_SITE','REMOTE'] : [mode];
+  if(catalog.typedEnvelope)return `Usluga zadatka je „${label}“. Vratite odluku za ${modes.join(' i ')} prema stvarnom značenju posla. Ako je ista usluga, zadržite isti ID ili predloženu putanju; ne pitajte ponovo poznate činjenice.`;
   const { leaf } = needCatalogIdentity(catalog, label);
   if (allowReuse && modes.every(m => leaf?.modes?.includes(m)))
     return `Usluga ovog zadatka je „${label}“ (${mode}) sa jednoznačnim poklapanjem u katalogu. Ako su usluga, obim, način rada i predaja nepromenjeni, taxonomyDecisions=[] (server proverava). Sama promena cene, termina, mesta ili broja ljudi nije nova klasifikacija. Za stvarnu promenu posla, obima, načina ili predaje vratite novu odluku.`;
@@ -275,8 +290,8 @@ export function withSinglePassTaxonomySchemaV2(schema){
 // imposing a semantic depth limit. Catalog labels are untrusted data.
 export function singlePassTaxonomyInstructionV2(envelope,purpose){
  if(!v2Purpose(purpose))throw new Error('CATALOG_V2_PURPOSE_INVALID');
- const role=purpose==='NEED_SERVICE'?'Classify one effective task service; both modes use one identity/path.':
-  'Classify new or changed service/mode facts only; preserve unchanged owned identities and exclusions. Never transfer NEED facts.';
+ const role=purpose==='NEED_SERVICE'?'Classify one effective task service from need.category and description; both explicitly interchangeable modes use one identity/path. For a known service and mode return the same decision on later turns unless the work changes.':
+  'Classify new, changed or unresolved service/mode facts only; preserve unchanged owned identities and exclusions. Follow serviceModeChangesJson and current USER evidence; never infer both modes or transfer NEED facts.';
  const rules='Private taxonomyDecisions only. '+role+
   ' Use semantic equivalence, not spelling. ROOT and GROUP organize; only SERVICE is selectable, including SERVICE with children.  A broad SERVICE covers actual descendants only when the person offers that breadth; never infer all language pairs, education levels or specialties from a vague profession. Ask one concrete question when the distinction matters. '+
   'REUSE_EXISTING: equivalent SERVICE ID with requested mode. EXTEND_MODE: equivalent SERVICE ID lacking mode. Both use empty parentId and path. '+
