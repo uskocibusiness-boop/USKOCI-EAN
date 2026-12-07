@@ -55,6 +55,8 @@ begin
   radius:=private.effective_radius_km(p.radius_km);
   if n.execution_location_mode='REMOTE' then
     dist:=null; area:=CASE WHEN v_v2 THEN v_remote_tier IN ('EXACT','INHERITED_STANDARD') ELSE private.taxonomy_handoff_fit_v1(n.id,p.account_id) END;
+  elsif v_v2 AND v_on_tier NOT IN ('EXACT','INHERITED_STANDARD') then
+    area:=false;dist:=null;radius:=null;
   elsif jsonb_array_length(private.worker_saved_areas_v1(p.account_id))>0 then
     radius:=null; dist:=null;
     area:=private.worker_area_fit_v1(private.worker_saved_areas_v1(p.account_id),n.execution_location_mode,n.task_country_code,n.approximate_city,n.approximate_lat,n.approximate_lng);
@@ -136,7 +138,7 @@ begin
   return jsonb_build_object('matches',cardinality(hard)=0 and svc and area and tier is not null,
     'service',svc,'area',area,'timeTier',tier,'distanceKm',dist,'effectiveRadiusKm',radius,'hard',to_jsonb(hard),
     'taxonomyTier',v_tax_tier,
-    'matchedExecutionScopes',CASE WHEN v_v2 AND cardinality(hard)=0 AND svc AND area AND tier IS NOT NULL THEN to_jsonb(v_scopes) ELSE '[]'::jsonb END,
+    'matchingExecutionScopes',CASE WHEN v_v2 AND cardinality(hard)=0 AND svc AND area AND tier IS NOT NULL THEN to_jsonb(v_scopes) ELSE '[]'::jsonb END,
     'matchingScope',CASE WHEN v_v2 AND cardinality(hard)=0 AND svc AND area AND tier IS NOT NULL THEN v_match_scope ELSE NULL END);
 end;
 $function$;
@@ -219,14 +221,15 @@ begin
     'workerAccountId', p.account_id,
     'workerProfileId', p.id,
     'responseAllowed', cardinality(hard) = 0,
-    'dispatchEligible', cardinality(hard) = 0 and cardinality(disp) = 0,
+    'dispatchEligible', cardinality(hard) = 0 and cardinality(disp) = 0
+      and coalesce((fit->>'matches')::boolean,false),
     'hardBlockers', to_jsonb(hard),
     'dispatchBlockers', to_jsonb(disp),
     'reasonCodes', to_jsonb(reasons),
     'distanceToStartKm', dist,
     'effectiveRadiusKm', effective_radius,
     'taskLocationMode', n.execution_location_mode,
-    'matchedExecutionScopes',coalesce(fit->'matchedExecutionScopes','[]'::jsonb),
+    'matchingExecutionScopes',coalesce(fit->'matchingExecutionScopes','[]'::jsonb),
     'matchingScope',fit->>'matchingScope',
     'distanceSource', case when dist is null then null else 'GEODESIC' end,
     'routingProvider', null,
@@ -608,7 +611,7 @@ begin
           'distanceToStartKm', d->'distanceToStartKm',
           'effectiveRadiusKm', d->'effectiveRadiusKm',
           'distanceSource', d->'distanceSource',
-          'taskLocationMode', d->'taskLocationMode','matchedExecutionScopes',d->'matchedExecutionScopes'),
+          'taskLocationMode', d->'taskLocationMode','matchingExecutionScopes',d->'matchingExecutionScopes'),
         array(select jsonb_array_elements_text(d->'reasonCodes')), 'READY', valid_until)
       on conflict do nothing;
 
@@ -764,7 +767,7 @@ begin
           'distanceToStartKm', d->'distanceToStartKm',
           'effectiveRadiusKm', d->'effectiveRadiusKm',
           'distanceSource', d->'distanceSource',
-          'taskLocationMode', d->'taskLocationMode','matchedExecutionScopes',d->'matchedExecutionScopes'),
+          'taskLocationMode', d->'taskLocationMode','matchingExecutionScopes',d->'matchingExecutionScopes'),
         array(select jsonb_array_elements_text(d->'reasonCodes')), 'READY', valid_until)
       on conflict do nothing;
 

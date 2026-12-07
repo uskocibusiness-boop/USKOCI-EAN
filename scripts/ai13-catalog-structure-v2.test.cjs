@@ -345,15 +345,19 @@ test('AI-14.4 existing signed review and save receipt authorize V2 catalog commi
   const mreview='00000000-0000-4000-8000-000000000023',mrequest='00000000-0000-4000-8000-000000000034';
   const mslots=[...nslots,{service:d.service,mode:'REMOTE'}];
   const mc=singlePassCapturePlanV2({envelope:nenv,purpose:'NEED_SERVICE',expectedItems:mslots,decisions:[ndecision,{...d,action:'REUSE_EXISTING'}]});
-  const mdoc={...rdoc,reviewId:mreview,location:{geography:{mode:'STATIONARY'}},reviewedServiceModes:mslots,classificationCandidates:mc.proposals};
+  const mdoc={...rdoc,reviewId:mreview,location:{geography:{mode:'STATIONARY',acceptsRemote:true}},reviewedServiceModes:mslots,classificationCandidates:mc.proposals};
   const putMixed=async doc=>{await db.query("insert into private.ai_task_reviews(id,account_id,policy_binding,envelope,expires_at) values($1,$2,'{}',$3::jsonb,'2027-01-01') on conflict(id) do update set envelope=excluded.envelope",[mreview,owner,JSON.stringify(await signNeed(doc))]);};
   await putMixed({...mdoc,publicProjection:ndoc.publicProjection});
   await db.query("insert into private.ai_task_review_commands values($1,$2,$3,'ACCEPTED','2026-12-07')",[mreview,owner,mrequest]);
   await assert.rejects(commit(owner,mrequest,'NEED_SERVICE',mreview),/CATALOG_V2_REVIEW_FACTS_INVALID/);
-  await putMixed({...mdoc,location:{geography:{mode:'REMOTE'}}});
+  for(const geography of [{mode:'STATIONARY'},{mode:'STATIONARY',acceptsRemote:false},{mode:'STATIONARY',acceptsRemote:'true'}]){
+   await putMixed({...mdoc,location:{geography}});
+   await assert.rejects(commit(owner,mrequest,'NEED_SERVICE',mreview),/CATALOG_V2_REVIEW_FACTS_INVALID/);
+  }
+  await putMixed({...mdoc,location:{geography:{mode:'REMOTE',acceptsRemote:true}}});
   await assert.rejects(commit(owner,mrequest,'NEED_SERVICE',mreview),/CATALOG_V2_REVIEW_FACTS_INVALID/);
   for(const mode of ['POINT_TO_POINT','MULTI_STOP']){
-   await putMixed({...mdoc,location:{geography:{mode}}});
+   await putMixed({...mdoc,location:{geography:{mode,acceptsRemote:true}}});
    await assert.rejects(commit(owner,mrequest,'NEED_SERVICE',mreview),/CATALOG_V2_REVIEW_FACTS_INVALID/);
   }
   await putMixed({...mdoc,reviewedServiceModes:[mslots[0],mslots[0]]});
@@ -444,6 +448,38 @@ test('AI-15.1 shared scope fit requires current signed task and active frozen wo
   assert.equal(await admitted(mixed,'REMOTE'),true);assert.equal(await admitted(mixed,'ON_SITE'),true);assert.equal(await admitted(narrow,'REMOTE'),false);
   await db.query("update private.work_taxonomy_need_bindings_v1 set result=jsonb_set(result,'{executionScopes}','[\"ON_SITE\"]') where need_id=$1",[mixed]);
   assert.equal(await fit(mixed),'INHERITED_STANDARD');assert.equal(await fit(mixed,'REMOTE'),'NO_SAFE_MATCH');assert.equal(await admitted(mixed,'REMOTE'),false);
+  // Execute actual shared worker matcher and detail against existing signed
+  // fixtures. Geography/calendar/reputation are narrow test seams; no claim
+  // of full PostGIS or real delivery qualification.
+  await db.exec("alter table public.needs add column category text,add column required_skills text[] default '{}',add column verified_identity_required boolean default false,add column task_country_code text,add column approximate_city text,add column approximate_lat numeric,add column approximate_lng numeric,add column starts_at timestamptz; create table public.app_profiles(id uuid primary key,account_id uuid,kind text,profile_status text,radius_km integer,operating_country_code text,city text,skills text[],exclusions text[],rating_worker numeric); create table public.worker_match_preferences(worker_profile_id uuid primary key,approximate_lat numeric,approximate_lng numeric,timezone text,proactive_notifications boolean); create table public.opportunity_deliveries(worker_account_id uuid,created_at timestamptz); create function private.effective_radius_km(integer) returns numeric language sql immutable as 'select $1::numeric'; create function private.worker_saved_areas_v1(uuid) returns jsonb language sql stable as $$select '[{\"city\":\"Novi Sad\"}]'::jsonb$$; create function private.worker_area_fit_v1(jsonb,text,text,text,numeric,numeric) returns boolean language sql immutable as $$select exists(select 1 from jsonb_array_elements($1) a where a->>'city'=$4)$$; create function private.haversine_km(numeric,numeric,numeric,numeric) returns numeric language sql immutable as 'select abs($1-$3)*111'; create function private.accounts_same_world(uuid,uuid) returns boolean language sql stable as $$select current_setting('fixture.world',true) is distinct from 'denied'$$; create function private.identity_admitted(uuid) returns boolean language sql immutable as 'select false'; create function private.lower_arr(text[]) returns text[] language sql immutable as $$select coalesce(array_agg(lower(x)),array[]::text[]) from unnest($1) x$$; create function private.work_kinds_v5(text[]) returns text[] language sql immutable as 'select private.lower_arr($1)'; create function private.worker_need_time_tier_v1(uuid,uuid) returns integer language sql stable as $$select case when current_setting('fixture.calendar',true)='blocked' then null else 2 end$$; create function private.account_reputation(uuid) returns jsonb language sql immutable as $$select '{}'::jsonb$$;");
+  const actual=read('sql/ai16_shared_matching_v2.candidate.sql');
+  for(const name of ['worker_need_fit_v1','match_detail_without_calendar']){
+   const start=actual.indexOf('CREATE OR REPLACE FUNCTION private.'+name+'(');
+   assert.ok(start>=0);const end=actual.indexOf('$function$;',actual.indexOf('AS $function$',start));
+   await db.exec(actual.slice(start,end+'$function$;'.length));
+  }
+  await db.exec("create function private.worker_need_match_v1(nid uuid,pid uuid) returns boolean language sql stable security definer set search_path=pg_catalog as $$select coalesce((private.worker_need_fit_v1(nid,pid,true)->>'matches')::boolean,false)$$;");
+  await db.query("insert into public.app_profiles values($1,$2,'WORKER','ACTIVE',10,'RS','Novi Sad',ARRAY['Molerski radovi'],'{}',null)",[profile,worker]);
+  await db.query("update public.needs set category='Krečenje zidova',approximate_city='Novi Sad',task_country_code='RS' where id=$1",[mixed]);
+  await db.query("update private.work_taxonomy_need_bindings_v1 set result=jsonb_set(result,'{executionScopes}','[\"ON_SITE\",\"REMOTE\"]') where need_id=$1",[mixed]);
+  const full=async()=>(await db.query("select private.worker_need_fit_v1($1,$2,false) v",[mixed,profile])).rows[0].v;
+  const detail=async()=>(await db.query("select private.match_detail_without_calendar($1,$2) v",[mixed,profile])).rows[0].v;
+  const eligible=async()=>(await db.query("select private.worker_need_match_v1($1,$2) v",[mixed,profile])).rows[0].v;
+  assert.deepEqual((await full()).matchingExecutionScopes,['ON_SITE','REMOTE']);
+  assert.equal(await eligible(),true);assert.equal((await detail()).dispatchEligible,true);
+  await db.query("update public.needs set approximate_city='Niš' where id=$1",[mixed]);
+  assert.deepEqual((await full()).matchingExecutionScopes,['REMOTE']);
+  assert.equal((await detail()).dispatchEligible,true);assert.equal((await detail()).distanceToStartKm,null);
+  await db.exec("set fixture.world='denied'");
+  assert.equal(await eligible(),false);assert.equal((await detail()).dispatchEligible,false);
+  await db.exec("set fixture.world='allowed';set fixture.calendar='blocked'");
+  assert.equal(await eligible(),false);assert.equal((await detail()).dispatchEligible,false);
+  await db.exec("set fixture.calendar='open'");
+  await db.query("update private.taxonomy_confirmed_worker_modes_v1 set active=false where execution_scope='REMOTE'");
+  assert.equal(await eligible(),false);assert.equal((await detail()).dispatchEligible,false);
+  assert.equal((await detail()).responseAllowed,true,'manual application is not a matching grant');
+  await db.query("update private.taxonomy_confirmed_worker_modes_v1 set active=true where execution_scope='REMOTE'");
+  await db.query("update private.work_taxonomy_need_bindings_v1 set result=jsonb_set(result,'{executionScopes}','[\"ON_SITE\"]') where need_id=$1",[mixed]);
   // Matching must consume the same handoff that was signed, not merely a compatible mutable row.
   await db.query("update public.need_requirement_details set handoff='{\"required\":true}' where need_id=$1",[rem]);
   await db.exec("update private.taxonomy_confirmed_worker_modes_v1 set handoff='{\"required\":true}' where execution_scope='REMOTE'");
@@ -534,7 +570,7 @@ test('AI-15.3 existing owned binding candidate is source-only and pairs V2 with 
   assert.deepEqual(await bind(),receipt);
   assert.deepEqual((await db.query("select capacity,revision from private.provider_capacity_declarations_v1")).rows,[{capacity:'PRIVATE',revision:1}]);
   assert.deepEqual((await db.query("select handoff from private.taxonomy_confirmed_worker_modes_v1 where execution_scope='REMOTE'")).rows[0].handoff,handoff);
-  const ndoc={classificationState:'READY',classificationCatalogSchema:'CATALOG_TREE_V2',classificationCandidates:plans,reviewedServiceModes:modes,location:{geography:{mode:'STATIONARY'}},publicProjection:[{key:'need.category',status:'NEEDS_CONFIRMATION',value:service},{key:'need.handoff',status:'NEEDS_CONFIRMATION',value:handoff}]};
+  const ndoc={classificationState:'READY',classificationCatalogSchema:'CATALOG_TREE_V2',classificationCandidates:plans,reviewedServiceModes:modes,location:{geography:{mode:'STATIONARY',acceptsRemote:true}},publicProjection:[{key:'need.category',status:'NEEDS_CONFIRMATION',value:service},{key:'need.handoff',status:'NEEDS_CONFIRMATION',value:handoff}]};
   const nsigned=(await db.query("select $1::jsonb||jsonb_build_object('displayedContentDigest',encode(extensions.digest(jsonb_build_object('envelope',$1::jsonb,'policy','{}'::jsonb)::text,'sha256'),'hex')) v",[JSON.stringify(ndoc)])).rows[0].v;
   await db.query("insert into private.ai_task_reviews values($1,$2,$3::jsonb,'{}')",[nreview,owner,JSON.stringify(nsigned)]);
   await db.query("insert into private.ai_task_review_commands values($1,$2,$3,$4,1,'ACCEPTED')",[nreview,owner,nrequest,need]);

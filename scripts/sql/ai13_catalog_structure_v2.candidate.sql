@@ -493,6 +493,14 @@ BEGIN
  END LOOP;
  SELECT array_agg(m ORDER BY m) INTO v_modes FROM unnest(v_modes) m;
  v_anchor:=p_review#>>'{location,geography,mode}';
+ -- Reuse the already existing guarded geography option, not the model's
+ -- classification slots as independent consent. A mixed review must display
+ -- and sign acceptsRemote=true; absence/false means single physical scope.
+ IF (p_review#>'{location,geography}' ? 'acceptsRemote'
+     AND jsonb_typeof(p_review#>'{location,geography,acceptsRemote}') IS DISTINCT FROM 'boolean')
+  OR (('ON_SITE'=ANY(v_modes) AND 'REMOTE'=ANY(v_modes)) IS DISTINCT FROM
+       (p_review#>'{location,geography,acceptsRemote}' IS NOT DISTINCT FROM 'true'::jsonb))
+ THEN RAISE EXCEPTION 'CATALOG_V2_REVIEW_FACTS_INVALID' USING ERRCODE='42501'; END IF;
  IF (v_anchor='REMOTE' AND v_modes<>ARRAY['REMOTE']::text[])
   OR (v_anchor IN ('STATIONARY','POINT_TO_POINT','MULTI_STOP','AREA_BASED') AND NOT ('ON_SITE'=ANY(v_modes)))
   OR (v_anchor IN ('POINT_TO_POINT','MULTI_STOP') AND 'REMOTE'=ANY(v_modes))
