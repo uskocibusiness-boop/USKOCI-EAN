@@ -785,7 +785,8 @@ BEGIN
  JOIN private.taxonomy_confirmed_worker_modes_v1 m ON m.category_id=w.category_id
   AND m.worker_account_id=p_worker_account_id AND m.execution_scope=p_scope AND m.active
  JOIN private.work_taxonomy_worker_capabilities cap ON cap.worker_account_id=m.worker_account_id
-  AND cap.category_id=m.category_id AND NOT cap.excluded AND cap.confirmed_at IS NOT NULL
+  AND cap.category_id=m.category_id AND NOT cap.excluded AND cap.origin='WORKER_CONFIRMED'
+  AND cap.confirmed_at=m.confirmed_at AND cap.updated_at<=m.confirmed_at
  JOIN private.worker_ai_saves saved ON saved.account_id=m.worker_account_id
   AND saved.review_id=m.source_review_id AND saved.client_request_id=m.source_request_key
  JOIN private.work_taxonomy_review_batches_v1 batch ON batch.owner_account_id=m.worker_account_id
@@ -793,12 +794,16 @@ BEGIN
   AND batch.purpose='WORKER_CAPABILITY'
  JOIN private.work_taxonomy_worker_bindings_v1 b ON b.owner_account_id=m.worker_account_id
   AND b.request_key=m.source_request_key AND b.source_review_id=m.source_review_id
-  AND b.catalog_version=batch.catalog_version
+  AND b.catalog_version=batch.catalog_version AND b.bound_at=m.confirmed_at
+ JOIN public.app_profiles profile ON profile.id=b.profile_id AND profile.account_id=m.worker_account_id
+  AND profile.kind='WORKER' AND profile.profile_status='ACTIVE'
  JOIN private.worker_execution_mode_choices choice ON choice.worker_profile_id=b.profile_id
   AND choice.worker_account_id=m.worker_account_id
- WHERE w.mode_supported AND choice.confirmed_at IS NOT NULL AND p_scope=ANY(choice.modes)
+ WHERE w.mode_supported AND choice.consent_source='EXPLICIT_PROFILE_REVIEW'
+  AND choice.confirmed_at=m.confirmed_at AND p_scope=ANY(choice.modes)
   AND saved.receipt->'saved'='true'::jsonb AND saved.receipt->'authoritative'='true'::jsonb
-  AND saved.receipt->>'profileId'=b.profile_id::text
+  AND saved.receipt->>'profileStatus'='ACTIVE' AND saved.receipt->>'profileId'=b.profile_id::text
+  AND b.bound_at>=saved.created_at
   AND b.result->>'status'='BOUND_WORKER_SERVICES_V2'
   AND batch.result->>'schema'='CATALOG_REVIEW_BATCH_V2' AND batch.result->>'status'='COMMITTED_V2'
   AND NOT EXISTS(SELECT 1 FROM private.worker_ai_saves newer

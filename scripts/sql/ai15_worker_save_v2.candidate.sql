@@ -778,11 +778,11 @@ begin
   SELECT jsonb_build_object('schema','CATALOG_CAPTURE_V2','purpose','WORKER_CAPABILITY',
     'catalogVersion',r.envelope->'classificationCatalogVersion',
     'catalogFingerprint',r.envelope->'classificationCatalogFingerprint',
-    'proposals',coalesce(jsonb_agg(plan-'handoff' ORDER BY ord),'[]'::jsonb))
-  INTO v_capture FROM jsonb_array_elements(r.envelope->'classificationCandidates') WITH ORDINALITY p(plan,ord);
-  IF EXISTS(SELECT 1 FROM jsonb_array_elements(r.envelope->'classificationCandidates') p
-   WHERE p?'handoff' AND (p->>'mode' IS DISTINCT FROM 'REMOTE'
-    OR private.taxonomy_handoff_valid_v1(p->'handoff') IS DISTINCT FROM true))
+    'proposals',coalesce(jsonb_agg(capture_plan.plan-'handoff' ORDER BY capture_plan.ord),'[]'::jsonb))
+  INTO v_capture FROM jsonb_array_elements(r.envelope->'classificationCandidates') WITH ORDINALITY capture_plan(plan,ord);
+  IF EXISTS(SELECT 1 FROM jsonb_array_elements(r.envelope->'classificationCandidates') AS slot(plan)
+   WHERE slot.plan?'handoff' AND (slot.plan->>'mode' IS DISTINCT FROM 'REMOTE'
+    OR private.taxonomy_handoff_valid_v1(slot.plan->'handoff') IS DISTINCT FROM true))
   THEN RAISE EXCEPTION 'WORKER_CAPACITY_REVIEW_REQUIRED' USING ERRCODE='PT409'; END IF;
   PERFORM private.taxonomy_validate_capture_v2(v_capture,'WORKER_CAPABILITY',r.envelope->'reviewedServiceModes');
  END IF;

@@ -190,6 +190,10 @@ begin
 
   if p.profile_status <> 'ACTIVE' then hard := array_append(hard,'ACCOUNT_OR_PROFILE_RESTRICTED'); end if;
   if n.requester_account_id = p.account_id then hard := array_append(hard,'OWN_NEED'); end if;
+  -- The same world is a hard boundary for manual applications as well as
+  -- proactive matching, even if the legacy fit stopped before checking it.
+  if not private.accounts_same_world(n.requester_account_id,p.account_id)
+    then hard := array_append(hard,'OTHER_WORLD'); end if;
   if n.verified_identity_required and not private.identity_admitted(p.account_id)
     then hard := array_append(hard,'IDENTITY_VERIFICATION_NOT_ADMITTED'); end if;
   if coalesce(cardinality(p.exclusions),0) > 0 and (private.lower_arr(p.exclusions) && private.lower_arr(array_prepend(n.category, n.required_skills))
