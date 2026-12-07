@@ -88,3 +88,19 @@ test('a clean public value cannot authorize a private display value', async () =
   assert.equal(input.proposals[0],title);
   assert.equal(scrubPublicTaskProposals(turn).turn,turn);
 });
+
+test('the same public address rule protects Serbian Cyrillic text', async () => {
+  const { scrubPublicText } = await load();
+  for(const [input, expected] of [
+    ['Монтажа полице, улица Цара Душана 5а, Земун','Монтажа полице, улица Цара Душана, Земун'],
+    ['Булевар ослобођења бр. 46, стан 3','Булевар ослобођења, стан 3'],
+    ['Селидба Доситејева 12, Нови Сад','Селидба Доситејева, Нови Сад'],
+  ]) {
+    const out = scrubPublicText(input);
+    assert.equal(out.text,expected);
+    assert.deepEqual(out.removed,['EXACT_ADDRESS']);
+  }
+  for(const input of ['Превод 5 страна, 3.000 RSD','Кречење 45 m2','Укупно 12000 динара','Поправка Самсунг S23']) {
+    assert.deepEqual(scrubPublicText(input),{text:input,removed:[]});
+  }
+});
