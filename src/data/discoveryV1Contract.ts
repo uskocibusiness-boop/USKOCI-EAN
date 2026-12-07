@@ -32,7 +32,10 @@ export type DiscoveryV1Pin = { lat: number; lng: number; precision: 'COARSE_1KM'
 export type DiscoveryV1Item = {
   id: string; revision: number; sortAt: string; publishedAt: string; title: string; category: string;
   status: 'PUBLISHED' | 'SELECTION'; scheduleKind: string; startsAt: string | null; endsAt: string | null;
-  executionLocationMode: string | null; taskCountryCode: string | null; taskTimezone: string | null;
+  executionLocationMode: string | null;
+  /** Present only on the server contract that projects current signed alternatives. */
+  executionScopes?: readonly ('ON_SITE' | 'REMOTE')[];
+  taskCountryCode: string | null; taskTimezone: string | null;
   verifiedIdentityRequired: boolean; approximateCity: string | null; approximateArea: string | null; pin: DiscoveryV1Pin | null;
   requiredSlots: number; coveredSlots: number; requiredSkills: string[]; requiredTools: string[]; requiredVehicles: string[];
   requiredLicenses: string[]; minimumExperienceYears: number | null; priceMode: 'MY_PRICE' | 'OFFERS';
@@ -112,7 +115,8 @@ function decodeItem(value: unknown, asOf: string): DiscoveryV1Item {
     'priceMode','requesterPriceRsd','priceBasis','requesterProfileId','responseDeadline','acceptsApplications','publicTopology','criticalConditions'];
   // The retired DB projection omits urgency. An older server may still send the boolean: it is shape-checked
   // and dropped, so historical data never reaches the client.
-  exact(row, Object.hasOwn(row, 'urgent') ? [...fields, 'urgent'] : fields, 'DISCOVERY_V1_ITEM_SHAPE');
+  exact(row, [...fields, ...(Object.hasOwn(row,'urgent') ? ['urgent'] : []),
+    ...(Object.hasOwn(row,'executionScopes') ? ['executionScopes'] : [])], 'DISCOVERY_V1_ITEM_SHAPE');
   if (Object.hasOwn(row, 'urgent') && typeof row.urgent !== 'boolean') invalid('DISCOVERY_V1_ITEM_SHAPE');
 
   const id = uuid(row.id, 'DISCOVERY_V1_ITEM_ID');
@@ -131,6 +135,17 @@ function decodeItem(value: unknown, asOf: string): DiscoveryV1Item {
   if (startsAt && endsAt && Date.parse(startsAt) >= Date.parse(endsAt)) invalid('DISCOVERY_V1_ITEM_INTERVAL');
   const executionLocationMode = nullableText(row.executionLocationMode, 'DISCOVERY_V1_ITEM_LOCATION_MODE', 32);
   if (executionLocationMode !== null && !locationModes.has(executionLocationMode)) invalid('DISCOVERY_V1_ITEM_LOCATION_MODE');
+  let executionScopes: readonly ('ON_SITE'|'REMOTE')[] | undefined;
+  if (Object.hasOwn(row,'executionScopes')) {
+    const scopes: unknown[] = Array.isArray(row.executionScopes) ? row.executionScopes : invalid('DISCOVERY_V1_ITEM_SCOPE');
+    const valid = executionLocationMode === null ? scopes.length === 0
+      : executionLocationMode === 'REMOTE' ? scopes.length === 1 && scopes[0] === 'REMOTE'
+      : scopes[0] === 'ON_SITE' && (scopes.length === 1
+        || (scopes.length === 2 && scopes[1] === 'REMOTE'
+          && (executionLocationMode === 'STATIONARY' || executionLocationMode === 'AREA_BASED')));
+    if (!valid) invalid('DISCOVERY_V1_ITEM_SCOPE');
+    executionScopes = scopes as ('ON_SITE'|'REMOTE')[];
+  }
   const taskCountryCode = row.taskCountryCode === null ? null : countryCode(row.taskCountryCode);
   if (row.taskCountryCode !== null && taskCountryCode !== row.taskCountryCode) invalid('DISCOVERY_V1_ITEM_COUNTRY');
   const taskTimezone = row.taskTimezone === null ? null : timeZone(row.taskTimezone);
@@ -165,13 +180,17 @@ function decodeItem(value: unknown, asOf: string): DiscoveryV1Item {
     publicTopology = object(row.publicTopology);
     const normalized = normalizeTaskGeography(publicTopology);
     if (!normalized || normalized.mode !== executionLocationMode) invalid('DISCOVERY_V1_ITEM_TOPOLOGY');
+    // The signed revision's alternatives govern this public presentation.
+    // Never create missing geography or convert a physical pin into a remote pin.
+    if (executionScopes !== undefined && (executionLocationMode === 'STATIONARY' || executionLocationMode === 'AREA_BASED'))
+      publicTopology = { ...publicTopology, acceptsRemote: executionScopes.includes('REMOTE') };
   }
   const criticalConditions = nullableStrings(row.criticalConditions, 'DISCOVERY_V1_ITEM_CONDITIONS');
   return { id, revision, sortAt, publishedAt, title, category, status: row.status as 'PUBLISHED'|'SELECTION', scheduleKind,
     startsAt, endsAt, executionLocationMode, taskCountryCode, taskTimezone, verifiedIdentityRequired, approximateCity,
     approximateArea, pin, requiredSlots, coveredSlots, requiredSkills, requiredTools, requiredVehicles, requiredLicenses,
     minimumExperienceYears, priceMode, requesterPriceRsd, priceBasis, requesterProfileId, responseDeadline, acceptsApplications,
-    publicTopology, criticalConditions };
+    publicTopology, criticalConditions, ...(executionScopes === undefined ? {} : { executionScopes }) };
 }
 
 function decodeItems(value: unknown, asOf: string, limit: number): DiscoveryV1Item[] {

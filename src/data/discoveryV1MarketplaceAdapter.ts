@@ -82,7 +82,8 @@ export function discoveryV1Opportunity(item:DiscoveryV1Item):PrilikaProjekcija &
   return made;
 }
 function projectOpportunity(item:DiscoveryV1Item):PrilikaProjekcija & {revision:number}{
-  const raw=rawItem(item), {detail,schedule}=readPublicNeedDetail(raw as Record<string,any>);
+  const raw=rawItem(item), {detail:baseDetail,schedule}=readPublicNeedDetail(raw as Record<string,any>);
+  const detail=item.executionScopes===undefined ? baseDetail : {...baseDetail,executionScopes:item.executionScopes};
   const remote=detail.rezimLokacije==='REMOTE', covered=Math.min(item.requiredSlots,item.coveredSlots);
   return { id:item.id,revision:item.revision,naslov:item.title,opis:'',detalji:detail,statusTekst:'Traži ponude',
     primaNovePrijave:item.acceptsApplications,rokZaPrijaveIso:item.responseDeadline,

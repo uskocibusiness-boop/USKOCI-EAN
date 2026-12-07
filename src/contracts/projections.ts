@@ -61,6 +61,8 @@ export type NeedScheduleProjection = {
 /** Existing public Need columns/relations; private addresses and pins are absent. */
 export type NeedDetailProjection = {
   kategorija: string;
+  /** Current server-signed alternatives, if the public reader supplies them. */
+  executionScopes?: readonly ('ON_SITE'|'REMOTE')[];
   geografija: import('./needFactsV2').NeedTaskGeography | null;
   rezimLokacije: import('./needFactsV2').NeedTaskGeographyMode | null;
   zahtevi: { vestine: string[]; alati: string[]; vozila: string[]; dozvole: string[];

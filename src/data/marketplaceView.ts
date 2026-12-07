@@ -195,7 +195,9 @@ export function workMode(item: MarketplaceItem): 'onsite' | 'remote' | null {
  * remote alternative changes filter membership, not identity or coordinates. */
 export function acceptsRemoteAlternative(item: Pick<MarketplaceItem,'detalji'>): boolean {
   const mode = item.detalji?.rezimLokacije, geo = item.detalji?.geografija;
-  return (mode==='STATIONARY'||mode==='AREA_BASED') && geo?.mode===mode && geo.acceptsRemote===true;
+  if (mode!=='STATIONARY'&&mode!=='AREA_BASED') return false;
+  const scopes=item.detalji?.executionScopes;
+  return scopes!==undefined ? scopes.includes('ON_SITE') && scopes.includes('REMOTE') : geo?.mode===mode && geo.acceptsRemote===true;
 }
 export function matchesWorkMode(item: MarketplaceItem, where: WhereFilter): boolean {
   return where==='any' || workMode(item)===where || (where==='remote' && acceptsRemoteAlternative(item));

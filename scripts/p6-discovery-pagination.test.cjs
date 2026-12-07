@@ -3,7 +3,7 @@
 // responses. The separate native and hosted runners prove SQL and HTTP.
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
-const { clients, rpcFor, syntheticServer, filter, deferred, id } = require('./p6-discovery-integration-harness.cjs');
+const { clients, rpcFor, syntheticServer, filter, deferred, id, item } = require('./p6-discovery-integration-harness.cjs');
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
 for (const total of [100, 1000, 5000, 5001, 10000, 30000]) {
@@ -209,4 +209,34 @@ test('P6 actual route no longer reads a publication handoff; preview and product
   const eas = JSON.parse(fs.readFileSync(path.join(ROOT, 'eas.json'), 'utf8'));
   assert.equal(eas.build.preview.env.EXPO_PUBLIC_P6_DISCOVERY_READER, '1');
   assert.equal(eas.build.production.env.EXPO_PUBLIC_P6_DISCOVERY_READER, '0');
+});
+
+
+test('P6 signed execution alternatives survive exact and page projection without inventing geography',async()=>{
+  const base=item(1), both={...base,executionScopes:['ON_SITE','REMOTE'],publicTopology:{mode:'STATIONARY',start:{city:'Novi Sad'}}};
+  const server=syntheticServer(1),rpc=rpcFor(request=>{
+    const response=server.answer(request);
+    return request.mode==='PAGE'||request.mode==='EXACT_PUBLIC'?{...response,items:[both]}:response;
+  });
+  const h=clients(rpc.client),c=h.coordinator(),adapter=h.load('src/data/discoveryV1MarketplaceAdapter.ts'),view=h.load('src/data/marketplaceView.ts');
+  const exact=raw=>h.decodeDiscoveryV1Exact({version:'DISCOVERY_V1',mode:'EXACT_PUBLIC',asOf:'2026-11-08T12:01:01.123456Z',items:[raw],hasMore:false,nextCursor:null}).items[0];
+  const decoded=exact(both),p=adapter.discoveryV1Opportunity(decoded);
+  assert.deepEqual(decoded.executionScopes,['ON_SITE','REMOTE']);assert.equal(p.detalji.geografija.acceptsRemote,true);
+  assert.equal(view.acceptsRemoteAlternative(p),true);assert.deepEqual(p.priblizno,{lat:45.25,lng:19.84});
+  const noTopology=adapter.discoveryV1Opportunity(exact({...both,publicTopology:null}));
+  assert.equal(noTopology.detalji.geografija,null);assert.equal(view.acceptsRemoteAlternative(noTopology),true);
+  const retired=adapter.discoveryV1Opportunity(exact({...both,executionScopes:['ON_SITE'],publicTopology:{...both.publicTopology,acceptsRemote:true}}));
+  assert.equal(retired.detalji.geografija.acceptsRemote,false);assert.equal(view.acceptsRemoteAlternative(retired),false);
+  assert.equal(Object.hasOwn(exact(base),'executionScopes'),false);
+  const remote=adapter.discoveryV1Opportunity(exact({...base,executionLocationMode:'REMOTE',executionScopes:['REMOTE'],pin:null,publicTopology:{mode:'REMOTE'}}));
+  assert.equal(remote.priblizno,null);assert.equal(view.matchesWorkMode(remote,'remote'),true);
+  for(const scopes of [null,[],['REMOTE'],['ON_SITE','ON_SITE'],['REMOTE','ON_SITE'],['ON_SITE','REMOTE','X']])
+    assert.throws(()=>exact({...both,executionScopes:scopes}),/DISCOVERY_V1_ITEM_SCOPE/);
+  assert.throws(()=>exact({...both,executionLocationMode:'POINT_TO_POINT'}),/DISCOVERY_V1_ITEM_SCOPE/);
+  try {
+    const answer=await c.open(h.view({where:'remote'}));
+    assert.equal(answer.kind,'applied');assert.equal(c.snapshot().screen.items.length,1);
+    assert.equal(view.acceptsRemoteAlternative(c.snapshot().screen.items[0]),true);
+    assert.equal(rpc.calls.some(call=>call.request.mode==='MAP'),false);
+  }finally{c.retire()}
 });
