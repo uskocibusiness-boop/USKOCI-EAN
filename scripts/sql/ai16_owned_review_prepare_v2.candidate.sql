@@ -682,17 +682,8 @@ begin
  if exists(select 1 from unnest(array['tools','vehicles','licenses','teamCapacity','availability']) as retired(key)
    where s.candidate->retired.key is distinct from v_initial->retired.key)
  then raise exception 'WORKER_AI_STALE' using errcode='PT409'; end if;
- select * into r from private.worker_ai_reviews where conversation_id=p_conversation_id and revision=s.revision
-  and envelope->>'equipmentPolicy'='PRESERVE_LEGACY_NO_WRITE_V1'
-  and not (p_activate and char_length(btrim(coalesce(s.candidate#>>'{location,city}','')))<2)
-  and base_hash=s.base_hash and envelope->'activate'=to_jsonb(p_activate) and expires_at>clock_timestamp()
-  and s.revision>0 -- untouched sessions revalidate saved consent on every review
-  and envelope->>'classificationState'='READY'
-  and envelope->>'classificationCatalogFingerprint'=private.taxonomy_admission_fingerprint_v1()
-  order by created_at desc limit 1;
- -- Recompute capacity from current owned declarations, never reuse a legacy
- -- or stale capacity review solely by candidate revision.
- if found then null; end if;
+ -- Always construct a fresh owned review and recompute current declarations.
+ -- The previous-review SELECT had no consumer; do not evaluate a legacy fingerprint for a discarded row.
  r.id:=extensions.gen_random_uuid(); expires:=clock_timestamp()+interval '15 minutes';
  doc:=jsonb_build_object('schemaVersion','WORKER_PROFILE_V1','reviewId',r.id,'conversationId',p_conversation_id,'accountId',auth.uid(),
   'profileId',s.profile_id,'revision',s.revision,'profile',s.candidate,'activate',p_activate,'missingRequired',missing,
@@ -921,17 +912,8 @@ begin
  if exists(select 1 from unnest(array['tools','vehicles','licenses','teamCapacity','availability']) as retired(key)
    where s.candidate->retired.key is distinct from v_initial->retired.key)
  then raise exception 'WORKER_AI_STALE' using errcode='PT409'; end if;
- select * into r from private.worker_ai_reviews where conversation_id=p_conversation_id and revision=s.revision
-  and envelope->>'equipmentPolicy'='PRESERVE_LEGACY_NO_WRITE_V1'
-  and not (p_activate and char_length(btrim(coalesce(s.candidate#>>'{location,city}','')))<2)
-  and base_hash=s.base_hash and envelope->'activate'=to_jsonb(p_activate) and expires_at>clock_timestamp()
-  and envelope->>'classificationState'='READY'
-  and envelope->'reviewedServiceModes'=p_selected_modes
-  and envelope->>'classificationCatalogFingerprint'=private.taxonomy_admission_fingerprint_v1()
-  order by created_at desc limit 1;
- -- Recompute capacity from current owned declarations, never reuse a legacy
- -- or stale capacity review solely by candidate revision.
- if found then null; end if;
+ -- Always construct a fresh owned review and recompute current declarations.
+ -- The previous-review SELECT had no consumer; do not evaluate a legacy fingerprint for a discarded row.
  r.id:=extensions.gen_random_uuid(); expires:=clock_timestamp()+interval '15 minutes';
  doc:=jsonb_build_object('schemaVersion','WORKER_PROFILE_V1','reviewId',r.id,'conversationId',p_conversation_id,'accountId',auth.uid(),
   'profileId',s.profile_id,'revision',s.revision,'profile',s.candidate,'activate',p_activate,'missingRequired',missing,
