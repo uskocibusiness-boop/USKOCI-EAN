@@ -1,7 +1,11 @@
 -- AI-12.3 rollback — use only after successful candidate deployment and unchanged postimages.
 BEGIN;
+-- Source specimen; not an approved standalone rollback.
+DO $ai12_source_only$ BEGIN RAISE EXCEPTION 'AI12_SOURCE_ONLY_R10_REVIEW_REQUIRED'; END; $ai12_source_only$;
 DO $ai12_guard$
 BEGIN
+  IF md5(pg_get_functiondef('public.rpc_save_worker_capacity(text,jsonb)'::regprocedure)) IS DISTINCT FROM '6d9b532c25c672c715722844bf8fcbd5' THEN RAISE EXCEPTION 'AI12_POSTIMAGE_TEAM_WRITER'; END IF;
+  IF (SELECT proacl::text FROM pg_proc WHERE oid='public.rpc_save_worker_capacity(text,jsonb)'::regprocedure) IS DISTINCT FROM '{postgres=X/postgres,service_role=X/postgres}' THEN RAISE EXCEPTION 'AI12_TEAM_WRITER_ACL'; END IF;
   IF md5(pg_get_functiondef('private.worker_ai_patch(jsonb,jsonb,uuid,uuid,boolean)'::regprocedure)) IS DISTINCT FROM '8535434122e3f35070bdeb7b485c6f7d' THEN RAISE EXCEPTION 'AI12_POSTIMAGE_PATCH'; END IF;
   IF md5(pg_get_functiondef('public.rpc_patch_worker_ai(uuid,integer,jsonb)'::regprocedure)) IS DISTINCT FROM 'a06686ee34ffd31efdf2904f3559c8a8' THEN RAISE EXCEPTION 'AI12_POSTIMAGE_MANUAL_RPC'; END IF;
   IF (SELECT proacl::text FROM pg_proc WHERE oid='public.rpc_patch_worker_ai(uuid,integer,jsonb)'::regprocedure) IS DISTINCT FROM '{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}' THEN RAISE EXCEPTION 'AI12_POSTIMAGE_MANUAL_RPC_ACL'; END IF;
@@ -849,8 +853,48 @@ begin
 end;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.rpc_save_worker_capacity(p_expected_revision text, p_team_capacity jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+declare p public.app_profiles; before_doc jsonb; wanted integer; prior_token text;
+begin
+  if auth.uid() is null then raise exception 'AUTH_REQUIRED' using errcode='42501'; end if;
+  if p_expected_revision is null or p_expected_revision !~ '^[0-9a-f]{64}$'
+    or jsonb_typeof(p_team_capacity) is distinct from 'number' then
+    raise exception 'WORKER_CAPACITY_INPUT_INVALID' using errcode='22023';
+  end if;
+  if (p_team_capacity#>>'{}')::numeric <> trunc((p_team_capacity#>>'{}')::numeric)
+    or (p_team_capacity#>>'{}')::numeric not between 1 and 50 then
+    raise exception 'WORKER_CAPACITY_INPUT_INVALID' using errcode='22023';
+  end if;
+  wanted:=(p_team_capacity#>>'{}')::integer;
+  -- Existing submit/selection also lock this profile. No second allocation model.
+  select * into p from public.app_profiles where account_id=auth.uid() and kind='WORKER' for update;
+  if not found then raise exception 'WORKER_PROFILE_REQUIRED' using errcode='55000'; end if;
+  if p.profile_status not in ('DRAFT','ACTIVE') then raise exception 'WORKER_PROFILE_RESTRICTED' using errcode='42501'; end if;
+  before_doc:=private.worker_capacity_document(p.id);
+  if p.team_capacity=wanted then
+    return jsonb_build_object('saved',true,'idempotentReplay',true,'capacity',before_doc);
+  end if;
+  if before_doc->>'revision'<>p_expected_revision then
+    raise exception 'WORKER_CAPACITY_VERSION_CONFLICT' using errcode='PT409';
+  end if;
+  prior_token:=current_setting('uskoci.profile_mutation',true);
+  perform set_config('uskoci.profile_mutation','CAPACITY_REVIEW',true);
+  update public.app_profiles set team_capacity=wanted where id=p.id;
+  perform set_config('uskoci.profile_mutation',coalesce(prior_token,''),true);
+  perform private.requeue_open_needs_for_worker_v5(p.account_id);
+  return jsonb_build_object('saved',true,'idempotentReplay',false,'capacity',private.worker_capacity_document(p.id));
+end;
+$function$;
+
 DO $ai12_guard$
 BEGIN
+  IF md5(pg_get_functiondef('public.rpc_save_worker_capacity(text,jsonb)'::regprocedure)) IS DISTINCT FROM '890754e50d39dc80e1f147a6d4037423' THEN RAISE EXCEPTION 'AI12_PREIMAGE_TEAM_WRITER'; END IF;
+  IF (SELECT proacl::text FROM pg_proc WHERE oid='public.rpc_save_worker_capacity(text,jsonb)'::regprocedure) IS DISTINCT FROM '{postgres=X/postgres,service_role=X/postgres}' THEN RAISE EXCEPTION 'AI12_TEAM_WRITER_ACL'; END IF;
   IF md5(pg_get_functiondef('private.worker_ai_patch(jsonb,jsonb,uuid,uuid,boolean)'::regprocedure)) IS DISTINCT FROM 'be02113a7793650154d3879aabf05dc1' THEN RAISE EXCEPTION 'AI12_PREIMAGE_PATCH'; END IF;
   IF md5(pg_get_functiondef('public.rpc_patch_worker_ai(uuid,integer,jsonb)'::regprocedure)) IS DISTINCT FROM '5984312022e3362d53c07dcb67d06c3e' THEN RAISE EXCEPTION 'AI12_PREIMAGE_MANUAL_RPC'; END IF;
   IF (SELECT proacl::text FROM pg_proc WHERE oid='public.rpc_patch_worker_ai(uuid,integer,jsonb)'::regprocedure) IS DISTINCT FROM '{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}' THEN RAISE EXCEPTION 'AI12_PREIMAGE_MANUAL_RPC_ACL'; END IF;

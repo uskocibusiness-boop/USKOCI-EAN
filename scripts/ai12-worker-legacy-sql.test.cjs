@@ -146,3 +146,20 @@ test('AI-12.12 three private retired routines: exact preimages, restrictive drop
  for(const s of [drop,undo])assert.ok(s.indexOf('AI12_SOURCE_ONLY_R10_REVIEW_REQUIRED')<s.indexOf('COMMIT;'));
  assert.doesNotMatch(drop,/DROP FUNCTION private\.(worker_need_time_tier_v1|worker_calendar_conflict|guard_urgent_need|guard_availability_timezone)/);
 });
+
+test('AI-12.14 retired permanent team-capacity writer cannot mutate an owned profile; legal capacity remains separate',async()=>{
+ const old=definition(rollback,'public.rpc_save_worker_capacity'), closed=definition(candidate,'public.rpc_save_worker_capacity');
+ assert.equal(md5(old),'890754e50d39dc80e1f147a6d4037423');assert.equal(md5(closed),'6d9b532c25c672c715722844bf8fcbd5');
+ assert.ok(candidate.includes('{postgres=X/postgres,service_role=X/postgres}'));assert.ok(rollback.includes('{postgres=X/postgres,service_role=X/postgres}'));
+ const d=await database();
+ try{
+   await d.exec("create table public.app_profiles(id uuid,team_capacity integer); insert into public.app_profiles values ('00000000-0000-4000-8000-000000000001',3);");
+   await d.exec(closed);
+   for(const value of [null,1,2,50,{teamCapacity:4}])await assert.rejects(d.query('select public.rpc_save_worker_capacity($1,$2::jsonb)',['a'.repeat(64),JSON.stringify(value)]),{code:'55000',message:'WORKER_TEAM_CAPACITY_RETIRED'});
+   assert.deepEqual((await d.query('select team_capacity from public.app_profiles')).rows,[{team_capacity:3}]);
+   const guard=rollback.match(/DO \\$ai12_source_only\\$[\\s\\S]*?\\$ai12_source_only\\$;/)?.[0];
+   assert.ok(guard&&rollback.indexOf('BEGIN;')<rollback.indexOf(guard));
+   await d.exec('BEGIN;'); await assert.rejects(d.exec(guard),/AI12_SOURCE_ONLY_R10_REVIEW_REQUIRED/);
+   await d.exec('ROLLBACK;');
+ }finally{await d.close()}
+});

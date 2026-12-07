@@ -7,6 +7,8 @@ BEGIN;
 DO $ai12_source_only$ BEGIN RAISE EXCEPTION 'AI12_SOURCE_ONLY_R10_REVIEW_REQUIRED'; END; $ai12_source_only$;
 DO $ai12_guard$
 BEGIN
+  IF md5(pg_get_functiondef('public.rpc_save_worker_capacity(text,jsonb)'::regprocedure)) IS DISTINCT FROM '890754e50d39dc80e1f147a6d4037423' THEN RAISE EXCEPTION 'AI12_PREIMAGE_TEAM_WRITER'; END IF;
+  IF (SELECT proacl::text FROM pg_proc WHERE oid='public.rpc_save_worker_capacity(text,jsonb)'::regprocedure) IS DISTINCT FROM '{postgres=X/postgres,service_role=X/postgres}' THEN RAISE EXCEPTION 'AI12_TEAM_WRITER_ACL'; END IF;
   IF md5(pg_get_functiondef('private.worker_ai_patch(jsonb,jsonb,uuid,uuid,boolean)'::regprocedure)) IS DISTINCT FROM 'be02113a7793650154d3879aabf05dc1' THEN RAISE EXCEPTION 'AI12_PREIMAGE_PATCH'; END IF;
   IF md5(pg_get_functiondef('public.rpc_patch_worker_ai(uuid,integer,jsonb)'::regprocedure)) IS DISTINCT FROM '5984312022e3362d53c07dcb67d06c3e' THEN RAISE EXCEPTION 'AI12_PREIMAGE_MANUAL_RPC'; END IF;
   IF (SELECT proacl::text FROM pg_proc WHERE oid='public.rpc_patch_worker_ai(uuid,integer,jsonb)'::regprocedure) IS DISTINCT FROM '{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}' THEN RAISE EXCEPTION 'AI12_PREIMAGE_MANUAL_RPC_ACL'; END IF;
@@ -596,6 +598,17 @@ begin
 end;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.rpc_save_worker_capacity(p_expected_revision text, p_team_capacity jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+begin
+  raise exception 'WORKER_TEAM_CAPACITY_RETIRED' using errcode='55000';
+end;
+$function$;
+
 -- No remaining routine may invoke the old normalizer. RESTRICT protects catalog dependencies.
 DO $ai12_no_refs$
 BEGIN
@@ -609,6 +622,8 @@ $ai12_no_refs$;
 DROP FUNCTION private.normalize_worker_ai_availability(uuid,uuid,jsonb) RESTRICT;
 DO $ai12_guard$
 BEGIN
+  IF md5(pg_get_functiondef('public.rpc_save_worker_capacity(text,jsonb)'::regprocedure)) IS DISTINCT FROM '6d9b532c25c672c715722844bf8fcbd5' THEN RAISE EXCEPTION 'AI12_POSTIMAGE_TEAM_WRITER'; END IF;
+  IF (SELECT proacl::text FROM pg_proc WHERE oid='public.rpc_save_worker_capacity(text,jsonb)'::regprocedure) IS DISTINCT FROM '{postgres=X/postgres,service_role=X/postgres}' THEN RAISE EXCEPTION 'AI12_TEAM_WRITER_ACL'; END IF;
   IF md5(pg_get_functiondef('private.worker_ai_patch(jsonb,jsonb,uuid,uuid,boolean)'::regprocedure)) IS DISTINCT FROM '8535434122e3f35070bdeb7b485c6f7d' THEN RAISE EXCEPTION 'AI12_POSTIMAGE_PATCH'; END IF;
   IF md5(pg_get_functiondef('public.rpc_patch_worker_ai(uuid,integer,jsonb)'::regprocedure)) IS DISTINCT FROM 'a06686ee34ffd31efdf2904f3559c8a8' THEN RAISE EXCEPTION 'AI12_POSTIMAGE_MANUAL_RPC'; END IF;
   IF (SELECT proacl::text FROM pg_proc WHERE oid='public.rpc_patch_worker_ai(uuid,integer,jsonb)'::regprocedure) IS DISTINCT FROM '{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}' THEN RAISE EXCEPTION 'AI12_POSTIMAGE_MANUAL_RPC_ACL'; END IF;
@@ -640,6 +655,12 @@ BEGIN
    RAISE EXCEPTION 'AI12_RETIRED_WRITER_ACCEPTED';
  EXCEPTION WHEN object_not_in_prerequisite_state THEN
    IF SQLERRM<>'WORKER_AVAILABILITY_RETIRED' THEN RAISE; END IF;
+ END;
+ BEGIN
+   PERFORM public.rpc_save_worker_capacity(null,null);
+   RAISE EXCEPTION 'AI12_RETIRED_TEAM_WRITER_ACCEPTED';
+ EXCEPTION WHEN object_not_in_prerequisite_state THEN
+   IF SQLERRM<>'WORKER_TEAM_CAPACITY_RETIRED' THEN RAISE; END IF;
  END;
  IF to_regprocedure('private.normalize_worker_ai_availability(uuid,uuid,jsonb)') IS NOT NULL THEN
    RAISE EXCEPTION 'AI12_NORMALIZER_NOT_REMOVED';
