@@ -201,8 +201,14 @@ export function guardWorkerAreaOutput(output, userText, context) {
     // never grants area authority; rejected structured changes above and
     // downstream still withhold the coupled biography.
     const sentences = splitSentences(patch.bio);
-    if (sentences.some(sentence => !authoredSentences.has(sentence) && bioAreaClaim(sentence))) {
-      const safeBio = sentences.map(sentence => authoredSentences.has(sentence) ? sentence : scrubAreaBio(sentence)).filter(Boolean).join(' ');
+    let affected = false;
+    const admittedSentences = sentences.map(sentence => {
+      if (authoredSentences.has(sentence) || !bioAreaClaim(sentence)) return sentence;
+      affected = true;
+      return scrubAreaBio(sentence);
+    });
+    if (affected) {
+      const safeBio = admittedSentences.filter(Boolean).join(' ');
       if (safeBio) patch.bio = safeBio; else delete patch.bio;
     }
   }
