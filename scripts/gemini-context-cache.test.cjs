@@ -110,7 +110,8 @@ test('prepared-input validation accepts a cachedContent reference without accept
   }).outputText;
   const vm = require('node:vm');
   const exports = {};
-  vm.runInNewContext(js, { exports, require, crypto: webcrypto, TextEncoder });
+  const edgeRequire = require('node:module').createRequire(path.resolve(__dirname, '../supabase/functions/_shared/preparedAiInput.ts'));
+  vm.runInNewContext(js, { exports, require: edgeRequire, crypto: webcrypto, TextEncoder });
   const identity = {
     p_account_id: '11111111-1111-4111-8111-111111111111',
     p_conversation_id: '22222222-2222-4222-8222-222222222222',

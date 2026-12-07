@@ -259,3 +259,55 @@ test('R06 scheduling-only completion and first-plan replay execute against exact
   });
  } finally {await db.close();}
 });
+
+
+test('typed first plan uses existing completion receipt and never invokes the old catalog writer',async()=>{
+ const db=new PGlite();
+ try{
+  await db.exec(setup);
+  for(const fn of preimage.functions)await db.exec(fn.definition);
+  await db.exec(candidate);
+  // Use the actual catalog validation functions against the minimal schema,
+  // the existing completion core, and the fixture's owned hint persistence seam.
+  await db.exec("create table private.work_taxonomy_categories(id uuid primary key,parent_id uuid,label text,canonical_key text,state text,node_kind text); create table private.work_taxonomy_category_modes(category_id uuid,execution_scope text); create table private.work_taxonomy_aliases(normalized_key text); create function private.taxonomy_handoff_valid_v1(jsonb) returns boolean language sql as $$select $1='{\"required\":false}'::jsonb$$;");
+  const core=fs.readFileSync(path.join(__dirname,'sql/ai13_catalog_structure_v2.candidate.sql'),'utf8');
+  for(const name of ['taxonomy_catalog_snapshot_v2','taxonomy_lock_bound_catalog_v2','taxonomy_validate_capture_v2']){
+   const start=core.indexOf('CREATE FUNCTION private.'+name+'(');assert.ok(start>=0);
+   const end=core.indexOf('$function$;',core.indexOf('AS $function$',start));assert.ok(end>start);
+   await db.exec(core.slice(start,end+'$function$;'.length));
+  }
+  const src=fs.readFileSync(path.join(__dirname,'sql/ai16_typed_turn_completion.candidate.sql'),'utf8');
+  await assert.rejects(db.exec(src),/TYPED_COMPLETION_INTEGRAL_REVIEW_REQUIRED/);await db.exec('ROLLBACK');
+  // Actual receipt replacement; writer/legacy projection remain separately
+  // pinned in the candidate. Fixture capture seam writes no category rows.
+  const start=src.indexOf('CREATE OR REPLACE FUNCTION private.taxonomy_first_plan_complete_receipt_v1(');
+  const end=src.indexOf('$function$;',src.indexOf('AS $function$',start));
+  await db.exec(src.slice(start,end+'$function$;'.length));
+  const rootId='70000000-0000-4000-8000-000000000001',cat=PLAN.proposals[0].categoryId;
+  await db.query("insert into private.work_taxonomy_categories values($1,null,'USKOČI','uskoci','ESTABLISHED','ROOT'),($2,$1,$3,'selidba','ESTABLISHED','SERVICE')",[rootId,cat,SERVICE]);
+  await db.query("insert into private.work_taxonomy_category_modes values($1,'ON_SITE'),($1,'REMOTE')",[cat]);
+  const env=(await db.query('select private.taxonomy_catalog_snapshot_v2() v')).rows[0].v;
+  const proposal={schema:'CATALOG_PROPOSAL_V2',version:env.snapshot.version,catalogFingerprint:env.catalogFingerprint,action:'REUSE_EXISTING',service:SERVICE,mode:'ON_SITE',categoryId:cat};
+  const plan={schema:'CATALOG_CAPTURE_V2',purpose:'NEED_SERVICE',catalogVersion:env.snapshot.version,catalogFingerprint:env.catalogFingerprint,proposals:[proposal]};
+  await seed(db);
+  const first=await complete(db,{p_taxonomy_plan:plan});
+  assert.equal(first.completion.state,'SUCCEEDED');assert.equal(first.firstPlan.state,'RESOLVED');
+  assert.deepEqual(await state(db),{state:'SUCCEEDED',writes:1,captures:1,resolves:0,new_hints:1});
+  assert.deepEqual(await complete(db,{p_taxonomy_plan:plan}),first);
+  const resolution=(await db.query("select catalog_resolution from private.work_taxonomy_gemini_turn_hints_v1 where turn_id=$1",[T])).rows[0].catalog_resolution;
+  assert.equal(resolution.schema,'CATALOG_CAPTURE_V2');assert.equal(resolution.catalogFingerprint,env.catalogFingerprint);
+  assert.equal((await db.query('select count(*)::int n from private.work_taxonomy_categories')).rows[0].n,2);
+  await seed(db);
+  const mixed={...plan,proposals:[proposal,{...proposal,mode:'REMOTE',handoff:{required:false}}]};
+  await assert.rejects(complete(db,{p_taxonomy_plan:mixed}),/R06_FIRST_PLAN_NEED_TARGET_MISMATCH/);
+  assert.equal((await state(db)).writes,0);
+  await db.query("update public.ai_structured_facts set fact_value='{\"mode\":\"STATIONARY\",\"acceptsRemote\":true}' where fact_key='need.task_geography'");
+  await db.query("insert into public.ai_structured_facts(account_id,conversation_id,fact_key,fact_value) values($1,$2,'need.handoff','{\"required\":false}')",[A,C]);
+  assert.equal((await complete(db,{p_taxonomy_plan:mixed})).firstPlan.state,'RESOLVED');
+  assert.equal((await state(db)).resolves,0);
+  await seed(db);await db.exec('update private.work_taxonomy_control set catalog_version=catalog_version+1');
+  const stale=await complete(db,{p_taxonomy_plan:plan});
+  assert.equal(stale.completion.state,'SUCCEEDED');assert.equal(stale.firstPlan.state,'DEFERRED');assert.equal(stale.firstPlan.code,'CATALOG_CHANGED');
+  assert.equal((await state(db)).resolves,0);
+ }finally{await db.close()}
+});
