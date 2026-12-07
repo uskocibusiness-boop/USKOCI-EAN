@@ -136,3 +136,53 @@ test('AI-13.11 SQL snapshot rejects reserved catch-all in Serbian Cyrillic and b
   }
  }finally{await db.close()}
 });
+
+
+test('AI-14.1 SQL capture preflight accepts owned slots, typed parents and mixed modes without granting or writing',async()=>{
+ const db=await setup();
+ try{
+  // Minimal fixture for existing production uniqueness/normalization schema.
+  await db.exec("alter table private.work_taxonomy_categories add column canonical_key text; create table private.work_taxonomy_aliases(normalized_key text); create function private.taxonomy_normalize_v1(text) returns text language sql immutable as 'select lower(btrim($1))';");
+  await db.exec(candidate.replace(guard,''));
+  const root='00000000-0000-4000-8000-000000000001',group='00000000-0000-4000-8000-000000000002',service='00000000-0000-4000-8000-000000000003',child='00000000-0000-4000-8000-000000000004';
+  await db.query("insert into private.work_taxonomy_categories(id,parent_id,label,state,node_kind,canonical_key) values ($1,null,'USKOČI','ESTABLISHED','ROOT','uskoci'),($2,$1,'Grupa radova','ESTABLISHED','GROUP','grupa radova'),($3,$2,'Molerski radovi','ESTABLISHED','SERVICE','molerski radovi'),($4,$3,'Krečenje zidova','ESTABLISHED','SERVICE','krečenje zidova')",[root,group,service,child]);
+  await db.query("insert into private.work_taxonomy_category_modes values($1,'ON_SITE'),($2,'ON_SITE')",[service,child]);
+  const env=await boundSnapshot(db);
+  const {singlePassCapturePlanV2}=await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
+  const base={service:'Molerske usluge',mode:'ON_SITE',action:'REUSE_EXISTING',categoryId:service,parentId:'',path:[],ambiguityPrompt:''};
+  const remote={...base,mode:'REMOTE',action:'EXTEND_MODE'};
+  const slots=[base,remote].map(({service,mode})=>({service,mode}));
+  const capture=singlePassCapturePlanV2({envelope:env,purpose:'WORKER_CAPABILITY',expectedItems:slots,decisions:[base,remote]});
+  assert.ok(capture);
+  const check=async(c,p='WORKER_CAPABILITY',s=slots)=>(await db.query("select private.taxonomy_validate_capture_v2($1::jsonb,$2,$3::jsonb) as v",[JSON.stringify(c),p,JSON.stringify(s)])).rows[0].v;
+  assert.deepEqual(await check(capture),capture);
+  assert.deepEqual(await boundSnapshot(db),env);
+  const edit=(fn)=>{const c=structuredClone(capture);fn(c);return c};
+  for(const bad of [
+   edit(c=>c.proposals[0].categoryId=group),
+   edit(c=>c.proposals[1].action='REUSE_EXISTING'),
+   edit(c=>c.proposals[0].version=2),
+   edit(c=>c.proposals[0].catalogFingerprint='a'.repeat(64)),
+   edit(c=>c.proposals[0].categoryId=child),
+   edit(c=>c.proposals[1]=c.proposals[0]),
+   edit(c=>c.proposals[0].extra=true),
+   edit(c=>c.schema='CATALOG_CAPTURE_V1')
+  ])await assert.rejects(check(bad),/CATALOG_V2_/);
+  await assert.rejects(check(capture,'NEED_SERVICE'),/CATALOG_V2_CAPTURE_INVALID/);
+  await assert.rejects(check(capture,'WORKER_CAPABILITY',[slots[0],slots[0]]),/CATALOG_V2_SLOTS_INVALID/);
+  const novel={service:'Obrada dijamanata',mode:'ON_SITE',action:'CREATE_NEW_BRANCH',categoryId:'',parentId:root,path:[{kind:'GROUP',label:'Drago kamenje',modes:[]},{kind:'SERVICE',label:'Obrada dijamanata',modes:['ON_SITE']}],ambiguityPrompt:''};
+  const novelSlots=[{service:novel.service,mode:novel.mode}];
+  const novelCapture=singlePassCapturePlanV2({envelope:env,purpose:'NEED_SERVICE',expectedItems:novelSlots,decisions:[novel]});
+  assert.deepEqual(await check(novelCapture,'NEED_SERVICE',novelSlots),novelCapture);
+  const badPath=structuredClone(novelCapture);badPath.proposals[0].path[0].modes=['ON_SITE'];
+  await assert.rejects(check(badPath,'NEED_SERVICE',novelSlots),/CATALOG_V2_PATH_INVALID/);
+  const collision=structuredClone(novelCapture);collision.proposals[0].path[1].label='Molerski radovi';
+  await assert.rejects(check(collision,'NEED_SERVICE',novelSlots),/CATALOG_V2_IDENTITY_REVIEW_REQUIRED/);
+  await db.query("insert into private.work_taxonomy_aliases values('obrada dijamanata')");
+  await assert.rejects(check(novelCapture,'NEED_SERVICE',novelSlots),/CATALOG_V2_IDENTITY_REVIEW_REQUIRED/);
+  assert.deepEqual(await boundSnapshot(db),env);
+  await db.query("update private.work_taxonomy_categories set label='Drugi naziv' where id=$1",[child]);
+  await assert.rejects(check(capture),/CATALOG_V2_BINDING_STALE/);
+  for(const role of ['anon','authenticated','service_role'])assert.equal((await db.query("select has_function_privilege($1,'private.taxonomy_validate_capture_v2(jsonb,text,jsonb)','EXECUTE') as v",[role])).rows[0].v,false);
+ }finally{await db.close()}
+});
