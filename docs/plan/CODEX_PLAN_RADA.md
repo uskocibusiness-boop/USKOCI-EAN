@@ -8244,3 +8244,7 @@ Potvrđen AI-13.2 baseline `ad1109c12e964a641a7fc1289bfb0a7b1bb5b0aa`, CI 477230
 
 ### 07.12.2026 — AI-15.1 unified taxonomy scope fit candidate (IZVOR)
 - DEV exact-first conflict with legacy inheritance confirmed. Single V2 signed directional fit uses current revision + verified receipt + active saved scope + exclusion + remote handoff. Test fixture prepared, CI pending. Requires actual V2 binders/trigger/mixed-mode and worker_need_fit cutover; no DEV/PROD changes.
+
+
+### 07.12.2026 — AI-15.1a shared fixture and review chronology (IZVOR)
+- Existing receipt ROWTYPE fixture shared by all SQL tests; chronological lower bound enforced and tested; Gemini prompt aligned with new scope consent. Cumulative CI pending. No DEV/PROD changes. Original seven AI phases and full R45/R45b plan remain binding.

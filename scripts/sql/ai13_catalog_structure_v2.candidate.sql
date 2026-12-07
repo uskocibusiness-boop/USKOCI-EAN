@@ -470,7 +470,7 @@ CREATE FUNCTION private.taxonomy_commit_signed_capture_v2(
  SET search_path TO 'pg_catalog'
 AS $function$
 DECLARE
- v_review jsonb; v_review_digest text; v_computed text; v_expiry timestamptz;
+ v_review jsonb; v_review_digest text; v_computed text; v_expiry timestamptz; v_review_created timestamptz;
  v_saved_at timestamptz; v_save_receipt jsonb; v_plans jsonb; v_plan_digest text; v_expected jsonb;
  v_capture jsonb; v_old private.work_taxonomy_review_batches_v1%ROWTYPE;
  v_service text; v_mode text; v_applied jsonb; v_result jsonb;
@@ -487,10 +487,10 @@ BEGIN
   SELECT s.created_at,s.receipt INTO v_saved_at,v_save_receipt FROM private.worker_ai_saves s
    WHERE s.review_id=p_source_review_id AND s.account_id=p_owner_account_id
     AND s.client_request_id=p_request_key FOR UPDATE;
-  SELECT w.envelope,w.envelope->>'displayedContentDigest',w.expires_at,
+  SELECT w.envelope,w.envelope->>'displayedContentDigest',w.expires_at,w.created_at,
    encode(extensions.digest(((w.envelope-'displayedContentDigest')||
     jsonb_build_object('baseHash',w.base_hash))::text,'sha256'),'hex')
-   INTO v_review,v_review_digest,v_expiry,v_computed
+   INTO v_review,v_review_digest,v_expiry,v_review_created,v_computed
    FROM private.worker_ai_reviews w
    WHERE w.id=p_source_review_id AND w.account_id=p_owner_account_id FOR SHARE;
  ELSE
@@ -498,14 +498,15 @@ BEGIN
    WHERE c.review_id=p_source_review_id AND c.account_id=p_owner_account_id
     AND c.client_request_id=p_request_key
     AND c.state IN ('ACCEPTED','EVALUATING','EVALUATED','PUBLISHED') FOR UPDATE;
-  SELECT t.envelope,t.envelope->>'displayedContentDigest',t.expires_at,
+  SELECT t.envelope,t.envelope->>'displayedContentDigest',t.expires_at,t.created_at,
    encode(extensions.digest(jsonb_build_object('envelope',
     t.envelope-'displayedContentDigest','policy',t.policy_binding)::text,'sha256'),'hex')
-   INTO v_review,v_review_digest,v_expiry,v_computed
+   INTO v_review,v_review_digest,v_expiry,v_review_created,v_computed
    FROM private.ai_task_reviews t
    WHERE t.id=p_source_review_id AND t.account_id=p_owner_account_id FOR SHARE;
  END IF;
- IF v_saved_at IS NULL OR v_expiry IS NULL OR v_saved_at>v_expiry
+ IF v_saved_at IS NULL OR v_expiry IS NULL OR v_review_created IS NULL
+  OR v_saved_at<v_review_created OR v_saved_at>v_expiry
   OR v_review IS NULL OR v_review->'canAccept' IS DISTINCT FROM 'true'::jsonb
   OR v_review->>'reviewId' IS DISTINCT FROM p_source_review_id::text
   OR v_review->>'accountId' IS DISTINCT FROM p_owner_account_id::text
