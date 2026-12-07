@@ -1,11 +1,8 @@
-import { useState, type ComponentProps, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useState, type ComponentProps } from 'react';
+import { Platform, StyleSheet, TextInput, View } from 'react-native';
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { CivilTimeDialog } from './CivilTimeDialog';
 import { useReducedMotion } from '../system/motion';
-import { DetailTopBar } from '../system/DetailTopBar';
-import { QuietReadState } from '../v2/QuietReadState';
 import { brandAction, sys, card, cardCompact, field } from '../system/tokens';
 import { ProductSheet } from '../product/ProductSheet';
 import { V2Action } from '../v2/V2Action';
@@ -49,24 +46,6 @@ const T = CalendarText;
 export function CalendarAction({ kind = 'primary', full: _full, style, ...props }: ComponentProps<typeof V2Action> & { full?: boolean }) {
   return <V2Action {...props} kind={kind === 'primary' ? 'secondary' : kind}
     style={[kind === 'primary' && brandAction, style]} />;
-}
-
-/**
- * The frame of the availability screen: the top bar, the keyboard, and either the content or, on the first read with
- * nothing yet to show, a calm first-read state.
- */
-export function CalendarScreen({ title, back, children, loading = false, scroll = true, footer }: {
-  title: string; back: () => void; children: ReactNode; loading?: boolean; scroll?: boolean; footer?: ReactNode;
-}) {
-  const body = loading ? <QuietReadState art="calendar" title="Učitavamo sačuvanu dostupnost…"
-    body="Proveravamo dane i termine koje ste sačuvali." /> : children;
-  return <SafeAreaView edges={['top', 'bottom']} style={calendarStyles.screen}>
-    <DetailTopBar title={title} onBack={back} />
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      {scroll || loading ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={calendarStyles.content}>{body}</ScrollView> : <View style={{ flex: 1 }}>{body}</View>}
-      {!loading && footer ? <View style={calendarStyles.footer}>{footer}</View> : null}
-    </KeyboardAvoidingView>
-  </SafeAreaView>;
 }
 
 export function CalendarField({ label, value, onChange, disabled, placeholder, maxLength = 256 }: {

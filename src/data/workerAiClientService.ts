@@ -6,7 +6,7 @@ import { decodeReviewedProviderCapacities, WORKER_PROVIDER_CAPACITY_MISSING, WOR
 import type { AiConversationIntent } from '../contracts/aiConversationIntent';
 import { decodeTaxonomySemanticReviewCandidates, type TaxonomySemanticReviewCandidate } from '../contracts/taxonomySemanticReview';
 import type { WorkerLocation } from '../contracts/location';
-import type { WorkerAvailabilityInput, AvailabilityRule, AvailabilityWindow } from '../contracts/workerAvailability';
+import type { WorkerAvailabilityInput } from '../contracts/workerAvailability';
 import type { Ishod } from './ports';
 import { capabilityTerms } from '../lib/capabilityTerms';
 import { countryCode } from '../lib/market';
@@ -19,18 +19,14 @@ import { readPublicSupabaseConfig } from './publicSupabaseConfig';
 import { requestAiTurnStream, type AiTurnStreamOptions } from './aiNeedTurnStream';
 import { checkAiPreparedRecovery, resumeAiPreparedRecovery } from './aiPreparedRecovery';
 
+/** Historical V1 envelope, validated and preserved for signed review/recovery. Do not expose its retired fields as writable facts. */
 export type WorkerAiProfile = Readonly<{
   displayName: string; bio: string; skills: string[]; tools: string[]; vehicles: string[]; licenses: string[];
   teamCapacity: number; location: Omit<WorkerLocation,'profileId'|'accountId'|'revision'>; availability: WorkerAvailabilityInput;
   workAreas?:WorkerArea[];
 }>;
-export type WorkerAiPatch = Partial<Pick<WorkerAiProfile,'displayName'|'bio'|'skills'|'tools'|'vehicles'|'licenses'|'teamCapacity'>> & {
-  location?: Partial<WorkerAiProfile['location']>;
-  availability?: Partial<Pick<WorkerAvailabilityInput,'timezone'|'availableNow'>> & {
-    ruleChanges?: { ruleId: string | null; weekdays: number[]; value: Omit<AvailabilityRule,'id'|'weekdays'> | null }[];
-    windowsUpsert?: (Omit<AvailabilityWindow,'id'> & { id: string | null })[]; windowIdsRemove?: string[];
-  };
-};
+/** The only manual draft patch left is synchronization with the account name. */
+export type WorkerAiPatch = Readonly<{displayName:string}>;
 export type WorkerAiTurn = Readonly<{ turnId: string; conversationId: string; clientRequestId: string; attemptId: string;
   state: 'PROCESSING'|'SUCCEEDED'|'FAILED'|'UNKNOWN_OUTCOME'; retryAllowed: false; authoritative: true }>;
 export type WorkerAiTurnRecovery = Readonly<{ schemaVersion:'WORKER_PROFILE_V1'; accountId:string; conversationId:string; profileId:string;
@@ -339,8 +335,15 @@ export const workerAiClientService={
   read:(conversationId:string)=>!uuid(conversationId)?Promise.resolve(failure('WORKER_AI_ID_REQUIRED','Ponovo otvorite razgovor.')):
     call(signedWorkerReviewEnabled()?'rpc_read_worker_ai_taxonomy':'rpc_read_worker_ai',
       {p_conversation_id:conversationId},(v,a)=>decodeWorkerAiSnapshot(v,a,conversationId),false,WORKER_AI_READ_TRANSPORT_UNAVAILABLE),
-  patch:(conversationId:string,expectedRevision:number,patch:WorkerAiPatch)=>call('rpc_patch_worker_ai',
-    {p_conversation_id:conversationId,p_expected_revision:expectedRevision,p_patch:JSON.parse(JSON.stringify(patch))},(v,a)=>decodeWorkerAiSnapshot(v,a,conversationId),true),
+  patch:(conversationId:string,expectedRevision:number,patch:WorkerAiPatch)=>{
+    const value=record(patch);
+    if(!uuid(conversationId)||!revision(expectedRevision)||!value||!exact(value,['displayName'])
+      ||!text(value.displayName,160)||!value.displayName.trim()||/[\u0000-\u001f\u007f]/.test(value.displayName))
+      return Promise.resolve(failure('WORKER_AI_PATCH_INVALID',ERRORS.WORKER_AI_PATCH_INVALID));
+    return call('rpc_patch_worker_ai',
+      {p_conversation_id:conversationId,p_expected_revision:expectedRevision,p_patch:{displayName:value.displayName}},
+      (v,a)=>decodeWorkerAiSnapshot(v,a,conversationId),true);
+  },
   prepare:(conversationId:string,expectedRevision:number,activate:boolean)=>call(
     signedWorkerReviewEnabled()?'rpc_prepare_worker_ai_review_taxonomy':'rpc_prepare_worker_ai_review',
     {p_conversation_id:conversationId,p_expected_revision:expectedRevision,p_activate:activate},(v,a)=>decodeWorkerAiReview(v,a,conversationId),true),

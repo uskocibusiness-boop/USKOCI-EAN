@@ -34,10 +34,18 @@ test('negative control: the detector finds a call written the way the removed co
   assert.deepEqual(found, ['rpc_save_worker_location', 'rpc_save_worker_capacity']);
 });
 
-test('the reads stay: location, availability and execution modes are still read from the server', () => {
+test('active location/mode reads stay, standalone retired availability read is gone', () => {
   const all = files.map(f => f.text).join('\n');
-  for (const read of ['rpc_get_worker_location', 'rpc_get_worker_availability', 'rpc_get_worker_execution_modes'])
+  for (const read of ['rpc_get_worker_location', 'rpc_get_worker_execution_modes'])
     assert.match(all, new RegExp(`'${read}'`), read);
+  assert.doesNotMatch(all, /['"]rpc_get_worker_availability['"]|workerAvailabilityClientService/);
+  assert.equal(fs.existsSync(path.join(root,'src','data','workerAvailabilityClientService.ts')),false);
+  assert.equal(fs.existsSync(path.join(root,'src','ui','calendar','weekCopy.ts')),false);
+  const wire=fs.readFileSync(path.join(root,'src','data','workerAiClientService.ts'),'utf8');
+  assert.match(wire,/normalizeWorkerAvailability\(v\.availability\)/,'preserve V1 signed envelope validation');
+  const calendar=fs.readFileSync(path.join(root,'src','ui','calendar','CalendarControls.tsx'),'utf8');
+  assert.doesNotMatch(calendar,/Učitavamo sačuvanu dostupnost|function CalendarScreen\(/);
+  assert.match(calendar,/export function CivilField\(/,'preserve shared actual-agreement time/date picker');
 });
 
 test('the old profile writer refuses capacity and activation before any network call', () => {
@@ -109,4 +117,35 @@ test('actual name-only writer updates only owned existing profile and never crea
   const missing = loadNameWriter({profileExists:false});
   assert.equal((await missing.service.azurirajRadnikProfil({ime:'Novo ime',zavrsi:false})).kod,'PROFILE_NOT_FOUND');
   assert.equal(missing.calls.some(x=>x[0]==='update'),false);
+});
+
+test('actual manual AI draft patch sends only a verified name; no retired or independent profile facts', async () => {
+  const ts=require('typescript');
+  const wire=fs.readFileSync(path.join(root,'src','data','workerAiClientService.ts'),'utf8');
+  const parsed=ts.createSourceFile('workerAiClientService.ts',wire,ts.ScriptTarget.ES2022,true);
+  const service=parsed.statements.flatMap(s=>ts.isVariableStatement(s)?Array.from(s.declarationList.declarations):[])
+    .find(d=>d.name.getText(parsed)==='workerAiClientService');
+  assert.ok(service&&ts.isObjectLiteralExpression(service.initializer));
+  const patch=service.initializer.properties.find(p=>p.name?.getText(parsed)==='patch');
+  assert.ok(patch);
+  const js=ts.transpileModule('const service={'+patch.getText(parsed)+'};', {compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
+  const calls=[];
+  const fn=new Function('uuid','revision','record','exact','text','failure','ERRORS','call','decodeWorkerAiSnapshot',js+'\nreturn service.patch;')(
+    v=>v==='cid',v=>Number.isSafeInteger(v)&&v>=0,v=>v&&typeof v==='object'&&!Array.isArray(v)?v:null,
+    (v,keys)=>Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k)),
+    (v,max)=>typeof v==='string'&&v.length<=max,(kod,poruka)=>({ok:false,kod,poruka}),{WORKER_AI_PATCH_INVALID:'invalid'},
+    (...args)=>{calls.push(args);return Promise.resolve({ok:true});},()=>null);
+  for(const value of [null,[],{}, {displayName:''},{displayName:'   '},{displayName:'M\nN'},{displayName:'x'.repeat(161)},
+    {displayName:'M',availability:{}},{displayName:'M',location:{}},{bio:'opis'},{skills:['x']},
+    {tools:[]},{vehicles:[]},{licenses:[]},{teamCapacity:1},{workAreas:[]}]) {
+    assert.equal((await fn('cid',2,value)).kod,'WORKER_AI_PATCH_INVALID');
+  }
+  assert.equal((await fn('wrong',2,{displayName:'M'})).ok,false);
+  assert.equal((await fn('cid',-1,{displayName:'M'})).ok,false);
+  assert.deepEqual(calls,[]);
+  assert.equal((await fn('cid',2,{displayName:'M'})).ok,true);
+  assert.equal(calls.length,1);
+  assert.equal(calls[0][0],'rpc_patch_worker_ai');
+  assert.deepEqual(calls[0][1],{p_conversation_id:'cid',p_expected_revision:2,p_patch:{displayName:'M'}});
+  assert.equal(calls[0][3],true);
 });
