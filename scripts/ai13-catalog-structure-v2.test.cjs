@@ -558,3 +558,23 @@ test('AI-15.4 worker Save candidate refuses standalone execution and keeps exist
   assert.match(sql,/BOUND_NEED_REVISION_V2/);
  }finally{await db.close()}
 });
+
+test('integral owned NEED cutover is guarded and prevents legacy asynchronous re-admission',async()=>{
+ const db=await setup();
+ try{
+  const sql=read('sql/ai16_need_acceptance_v2.candidate.sql');
+  await assert.rejects(db.exec(sql),/AI16_INTEGRAL_REVIEW_REQUIRED/);
+  await db.exec('ROLLBACK');
+  const a=sql.slice(sql.indexOf('CREATE OR REPLACE FUNCTION public.rpc_accept_ai_task_review'),sql.indexOf('CREATE OR REPLACE FUNCTION public.rpc_publish_accepted_ai_task_review'));
+  let previous=-1;
+  for(const token of ['private.taxonomy_validate_capture_v2(v_capture','perform public.rpc_save_need_location_review','insert into private.ai_task_review_commands','v_batch:=private.taxonomy_commit_signed_capture_v2','v_binding:=public.rpc_taxonomy_bind_reviewed_need_service']){
+   const next=a.indexOf(token);assert.ok(next>previous,token);previous=next;
+  }
+  assert.match(a,/f\.fact_value=v_handoff/);
+  assert.match(a,/executionScopes/);
+  assert.match(sql,/NEW\.category_id:=NULL/);
+  assert.match(sql,/w\.envelope->>'classificationCatalogSchema' IS DISTINCT FROM 'CATALOG_TREE_V2'/);
+  assert.match(sql,/t\.envelope->>'classificationCatalogSchema' IS DISTINCT FROM 'CATALOG_TREE_V2'/);
+  assert.match(sql,/IF v_review->>'classificationCatalogSchema'='CATALOG_TREE_V2' THEN RETURN NEW/);
+ }finally{await db.close()}
+});

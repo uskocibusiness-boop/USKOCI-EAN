@@ -24,10 +24,13 @@ DECLARE
  v_plan jsonb;v_item jsonb;v_category uuid;v_scope text;v_service text;v_category_version bigint;
  v_expected_digest text;v_result jsonb;v_v2 boolean;v_handoff jsonb;
  v_facts jsonb;v_seen_modes text[]:=ARRAY[]::text[];v_item_mode text;
- v_current_category uuid;v_item_count integer;v_index integer;
+ v_current_category uuid;v_item_count integer;v_index integer;v_service_role boolean;
 BEGIN
  PERFORM private.closure_assert_open(p_owner_account_id);
- IF coalesce(auth.jwt()->>'role','')<>'service_role' THEN
+ v_service_role:=coalesce(auth.jwt()->>'role','')='service_role';
+ -- Existing public ACL stays service-only. An owned V2 Accept running as
+ -- SECURITY DEFINER may call internally; the same signed owner checks apply.
+ IF NOT v_service_role AND (auth.uid() IS NULL OR auth.uid() IS DISTINCT FROM p_owner_account_id) THEN
    RAISE EXCEPTION 'NEED_BINDER_SERVICE_ROLE_REQUIRED' USING errcode='42501';
  END IF;
  IF p_owner_account_id IS NULL OR p_request_key IS NULL OR p_source_review_id IS NULL
@@ -41,13 +44,17 @@ BEGIN
      OR v_existing.need_revision<>p_need_revision THEN
      RAISE EXCEPTION 'NEED_BINDER_REQUEST_KEY_REUSED' USING errcode='22023';
    END IF;
+   IF NOT v_service_role AND v_existing.result->>'status' IS DISTINCT FROM 'BOUND_NEED_REVISION_V2' THEN
+    RAISE EXCEPTION 'NEED_BINDER_SERVICE_ROLE_REQUIRED' USING errcode='42501'; END IF;
    RETURN v_existing.result;
  END IF;
  SELECT * INTO v_batch FROM private.work_taxonomy_review_batches_v1
   WHERE owner_account_id=p_owner_account_id AND request_key=p_request_key
     AND source_review_id=p_source_review_id AND purpose='NEED_SERVICE' FOR SHARE;
  v_v2:=v_batch.result->>'schema' IS NOT DISTINCT FROM 'CATALOG_REVIEW_BATCH_V2';
- IF NOT FOUND OR v_batch.result->>'status' IS DISTINCT FROM CASE WHEN v_v2 THEN 'COMMITTED_V2' ELSE 'COMMITTED' END
+ IF NOT v_service_role AND NOT v_v2 THEN
+  RAISE EXCEPTION 'NEED_BINDER_SERVICE_ROLE_REQUIRED' USING errcode='42501'; END IF;
+ IF NOT FOUND OR v_batch.result->>'status' IS DISTINCT FROM (CASE WHEN v_v2 THEN 'COMMITTED_V2' ELSE 'COMMITTED' END)
    OR v_batch.result->'requiresBinding' IS DISTINCT FROM 'true'::jsonb
    OR v_batch.result->'capabilityAuthority' IS DISTINCT FROM '"NONE"'::jsonb
    OR v_batch.result->'notificationAuthority' IS DISTINCT FROM '"NONE"'::jsonb
