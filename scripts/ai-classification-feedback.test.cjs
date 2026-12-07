@@ -37,6 +37,21 @@ test('unconfirmed taxonomy never announces review or a successful category write
     assert.equal(result.dialogue.questionKey,'NONE');
     assert.equal(result.proposals,facts);
   });
+  await t.test('a question mark or ANSWER cannot bypass the existing premature claim guard',()=>{
+    for(const message of ['Profil je sačuvan. Koji je sledeći korak?','Pregled je spreman. Kada Vam odgovara?',
+      'Профил је активиран. Желите ли још нешто?','Zadatak je objavljen.']) {
+      for(const next of ['ASK','ANSWER','ACK']) {
+        const source=need(next,message), result=guard(source,null,null);
+        assert.notEqual(result.assistantMessage,message);
+        assert.equal(result.dialogue.next,'ACK'); assert.equal(result.proposals,facts);
+      }
+      const worker={safety:'ALLOW',patch:{skills:['Lektura']},assistantMessage:message};
+      const result=guard(worker,null,null);
+      assert.notEqual(result.assistantMessage,message); assert.equal(result.patch,worker.patch);
+    }
+    const ordinary=need('ANSWER','Objava zahteva Vašu potvrdu. Da li želite dodatno objašnjenje?');
+    assert.equal(guard(ordinary,null,null),ordinary);
+  });
   await t.test('ordinary missing-business-fact question survives',()=>{
     const source=need('ASK','Kada Vam je potrebna pomoć?');
     assert.equal(guard(source,null,null),source);
