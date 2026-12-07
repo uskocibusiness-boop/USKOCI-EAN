@@ -124,6 +124,34 @@ test('AI-13.10 directional ancestry scenarios prevent sibling, upward and GROUP 
 });
 test('AI-13.10 expanded source seed covers actual work without catch-all, keeping reviewed IDs',()=>{
  for(const label of ["Pomoć pri sortiranju i pakovanju robe","Pomoć pri slaganju robe na police","Pomoć pri radu u plasteniku","Sortiranje i pakovanje poljoprivrednih proizvoda","Okopavanje i održavanje useva","Pomoć pri popunjavanju obrazaca","Pomoć pri zakazivanju termina","Časovi mađarskog jezika","Časovi slovačkog jezika","Časovi kineskog jezika","Časovi elektrotehnike","Časovi statistike","Časovi harmonike","Obuka za korišćenje AI alata","Izrada AI asistenata","Integracija AI funkcija u softver","Automatizacija poslovnih procesa uz AI","Deljenje promotivnog materijala","Prevođenje tekstova između srpskog i italijanskog","Prevođenje tekstova između srpskog i španskog","Prevođenje tekstova između srpskog i ruskog","Prevođenje tekstova između srpskog i mađarskog","Prevođenje tekstova između srpskog i slovačkog","Usmeno prevođenje između srpskog i engleskog","Usmeno prevođenje između srpskog i nemačkog","Usmeno prevođenje između srpskog i francuskog","Usmeno prevođenje između srpskog i mađarskog","Usmeno prevođenje između srpskog i ruskog","Servis mašina za sušenje veša","Popravka i krpljenje pneumatika","Oblikovanje obrva","Čuvanje kunića"])assert.equal(find(label).kind,'SERVICE');
- assert.equal(seed.nodes.length,374);
- assert.equal(seed.nodes.filter(n=>n.kind==='SERVICE').length,328);
+ assert.equal(seed.nodes.length,384);
+ assert.equal(seed.nodes.filter(n=>n.kind==='SERVICE').length,338);
+});
+
+test('curated digital service coverage preserves semantic boundaries, modes and existing identity',()=>{
+ for(const [label,parent,mode] of [
+  ['Retuširanje fotografija','Obrada fotografija','REMOTE'],
+  ['Digitalna restauracija fotografija','Obrada fotografija','REMOTE'],
+  ['Digitalizacija štampanih fotografija','Fotografija','ON_SITE'],
+  ['Dizajn i redizajn prezentacija','Izrada prezentacija','REMOTE'],
+  ['Formatiranje dokumenata','Administracija i poslovanje','REMOTE'],
+  ['Konverzija formata dokumenata','Administracija i poslovanje','REMOTE'],
+  ['Sređivanje tabela i formula','Administracija i poslovanje','REMOTE'],
+  ['Uređivanje i preoblikovanje tekstova','Tekst i prevodi','REMOTE'],
+  ['Izrada tehničkih crteža i CAD dokumentacije','Vizuelni dizajn','REMOTE'],
+  ['Podešavanje i održavanje veb-hostinga','Razvoj softvera','REMOTE']
+ ]){
+  const service=find(label),p=find(parent);
+  assert.equal(service.kind,'SERVICE');assert.equal(service.parentId,p.id);assert.deepEqual(service.modes,[mode]);
+  assert.equal(validateCatalogProposalV2(tree,{version:seed.version,action:'REUSE_EXISTING',categoryId:service.id,mode}).categoryId,service.id);
+  assert.deepEqual(catalogServiceAncestorsV2(tree,service.id,mode).map(x=>x.categoryId),p.kind==='SERVICE'?[service.id,p.id]:[service.id]);
+ }
+ for(const [worker,task,mode] of [
+  ['Retuširanje fotografija','Digitalna restauracija fotografija','REMOTE'],
+  ['Obrada fotografija','Digitalizacija štampanih fotografija','ON_SITE'],
+  ['Lektura tekstova','Uređivanje i preoblikovanje tekstova','REMOTE'],
+  ['Izrada tabela i obrazaca','Sređivanje tabela i formula','REMOTE'],
+  ['Grafički dizajn','Izrada tehničkih crteža i CAD dokumentacije','REMOTE'],
+  ['Izrada veb-sajtova','Podešavanje i održavanje veb-hostinga','REMOTE']
+ ])assert.ok(!catalogServiceAncestorsV2(tree,find(task).id,mode).some(x=>x.categoryId===find(worker).id));
 });
