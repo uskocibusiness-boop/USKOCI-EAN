@@ -636,7 +636,10 @@ begin
    'reviewedServiceModes',v_projection->'reviewedServiceModes');
  if v_typed then
    envelope:=envelope||jsonb_build_object('classificationCatalogSchema','CATALOG_TREE_V2');
-   if v_projection->>'status' is distinct from 'READY' then envelope:=envelope||jsonb_build_object('canAccept',false); end if;
+   if v_projection->>'status' is distinct from 'READY' then
+     envelope:=envelope||jsonb_build_object('canAccept',false,'classificationCandidates','[]'::jsonb,
+       'reviewedServiceModes','[]'::jsonb,'classificationCatalogVersion',null,'classificationCatalogFingerprint',null);
+   end if;
  end if;
  if replacement is not null then envelope:=envelope||jsonb_build_object('replacement',replacement);end if;
  envelope:=envelope||jsonb_build_object('displayedContentDigest',encode(extensions.digest(jsonb_build_object('envelope',envelope,'policy',policy)::text,'sha256'),'hex'));
@@ -871,7 +874,12 @@ begin
    WHERE plan->>'reason' LIKE 'APPLICATION_SERVICE:%') THEN
    RAISE EXCEPTION 'APPLICATION_SERVICE_RESERVED_PLAN' USING ERRCODE='42501'; END IF;
  doc:=private.worker_provider_capacity_review_v1(auth.uid(),p_conversation_id,doc);
- if v_typed and doc->>'classificationState' is distinct from 'READY' then doc:=doc||jsonb_build_object('canAccept',false);end if;
+ if v_typed and doc->>'classificationState' is distinct from 'READY' then
+   doc:=doc||jsonb_build_object('canAccept',false,'classificationCandidates','[]'::jsonb,'reviewedServiceModes','[]'::jsonb,
+     'classificationCatalogVersion',null,'classificationCatalogFingerprint',null,
+     'missingRequired',CASE WHEN doc->'missingRequired'?'Način rada' THEN doc->'missingRequired'
+       ELSE doc->'missingRequired'||'"Način rada"'::jsonb END);
+ end if;
  -- Sign BEFORE storing or returning the owner-visible review.
 
  doc:=doc||jsonb_build_object('equipmentPolicy','PRESERVE_LEGACY_NO_WRITE_V1');
@@ -1010,7 +1018,12 @@ begin
    WHERE plan->>'reason' LIKE 'APPLICATION_SERVICE:%') THEN
    RAISE EXCEPTION 'APPLICATION_SERVICE_RESERVED_PLAN' USING ERRCODE='42501'; END IF;
  doc:=private.worker_provider_capacity_review_v1(auth.uid(),p_conversation_id,doc);
- if v_typed and doc->>'classificationState' is distinct from 'READY' then doc:=doc||jsonb_build_object('canAccept',false);end if;
+ if v_typed and doc->>'classificationState' is distinct from 'READY' then
+   doc:=doc||jsonb_build_object('canAccept',false,'classificationCandidates','[]'::jsonb,'reviewedServiceModes','[]'::jsonb,
+     'classificationCatalogVersion',null,'classificationCatalogFingerprint',null,
+     'missingRequired',CASE WHEN doc->'missingRequired'?'Način rada' THEN doc->'missingRequired'
+       ELSE doc->'missingRequired'||'"Način rada"'::jsonb END);
+ end if;
  -- Sign BEFORE storing or returning the owner-visible review.
 
  doc:=doc||jsonb_build_object('equipmentPolicy','PRESERVE_LEGACY_NO_WRITE_V1');

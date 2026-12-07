@@ -4,7 +4,7 @@ import { decodeWorkerAreas, type WorkerArea } from '../contracts/workerAreas';
 import { decodeServiceHandoff } from '../contracts/serviceHandoff';
 import { decodeReviewedProviderCapacities, WORKER_PROVIDER_CAPACITY_MISSING, WORKER_PROVIDER_CAPACITY_POLICY, type WorkerReviewedProviderCapacity } from '../contracts/workerProviderCapacityReview';
 import type { AiConversationIntent } from '../contracts/aiConversationIntent';
-import { decodeTaxonomySemanticReviewCandidates, type TaxonomySemanticReviewCandidate } from '../contracts/taxonomySemanticReview';
+import { decodeTaxonomySemanticReviewCandidates, decodeTypedCatalogReviewCandidates, type TypedCatalogReviewCandidate, type TaxonomySemanticReviewCandidate } from '../contracts/taxonomySemanticReview';
 import type { WorkerLocation } from '../contracts/location';
 import type { WorkerAvailabilityInput } from '../contracts/workerAvailability';
 import type { Ishod } from './ports';
@@ -46,7 +46,7 @@ export function explicitWorkerModes(skills:readonly string[],choices:Readonly<Re
   }
   return result.length<=24?result:null;
 }
-export type WorkerAiClassificationCandidate = Readonly<{handoff?:import('../contracts/serviceHandoff').ServiceHandoff} & (
+export type WorkerAiClassificationCandidate = TypedCatalogReviewCandidate | Readonly<{handoff?:import('../contracts/serviceHandoff').ServiceHandoff} & (
   {action:'REUSE_EXISTING';service:string;mode:'ON_SITE'|'REMOTE';categoryId:string;categoryLabel?:string;categoryParentId?:string|null;catalogVersion:number;reason:string}|
   {action:'EXTEND_MODE';service:string;mode:'ON_SITE'|'REMOTE';categoryId:string;categoryLabel:string;categoryParentId:string|null;
     catalogVersion:number;reason:string}|
@@ -58,6 +58,7 @@ export type WorkerAiClassificationState = 'READY'|'PENDING_CLASSIFICATION'|'REVI
   'SERVICE_MODE_CONFIRMATION_REQUIRED'|'CATALOG_UNAVAILABLE'|'STALE_CATALOG';
 export type WorkerAiReviewClassification = Readonly<{
   classificationState:WorkerAiClassificationState;
+  classificationCatalogSchema?:'CATALOG_TREE_V2';
   classificationCandidates:WorkerAiClassificationCandidate[];
   reviewedServiceModes:WorkerAiReviewedMode[];
   classificationCatalogVersion:number|null;
@@ -140,10 +141,12 @@ function decodeClassification(v:Record<string,unknown>,profile:WorkerAiProfile):
   if(!knownStates.includes(v.classificationState as WorkerAiClassificationState)
     ||!Array.isArray(v.classificationCandidates)||v.classificationCandidates.length>24
     ||!Array.isArray(v.reviewedServiceModes)||v.reviewedServiceModes.length>24)return null;
+  const typed=Object.hasOwn(v,'classificationCatalogSchema');
+  if(typed&&(v.classificationCatalogSchema!=='CATALOG_TREE_V2'||Object.hasOwn(v,'semanticReviewCandidates')))return null;
   const state=v.classificationState as WorkerAiClassificationState;
   const result:WorkerAiReviewClassification={classificationState:state,
     classificationCandidates:[],reviewedServiceModes:[],
-    classificationCatalogVersion:null,classificationCatalogFingerprint:null};
+    classificationCatalogVersion:null,classificationCatalogFingerprint:null,...(typed?{classificationCatalogSchema:'CATALOG_TREE_V2' as const}:{})};
   if(state!=='READY'){
     if(Object.hasOwn(v,'semanticReviewCandidates')){
       if(state!=='REVIEW_REQUIRED'||v.classificationCandidates.length!==0||v.reviewedServiceModes.length!==0
@@ -162,7 +165,7 @@ function decodeClassification(v:Record<string,unknown>,profile:WorkerAiProfile):
   if(Object.hasOwn(v,'semanticReviewCandidates'))return null;
   const version=v.classificationCatalogVersion;
   if(!revision(version)||version<1||typeof v.classificationCatalogFingerprint!=='string'
-    ||!/^([a-f0-9]{32})$/.test(v.classificationCatalogFingerprint))return null;
+    ||!(typed?/^[a-f0-9]{64}$/:/^[a-f0-9]{32}$/).test(v.classificationCatalogFingerprint))return null;
   const seen=new Set<string>(),covered=new Set<string>(),canonicalSkills=new Set(profile.skills);
   for(const rawMode of v.reviewedServiceModes){
     const m=record(rawMode);
@@ -174,6 +177,10 @@ function decodeClassification(v:Record<string,unknown>,profile:WorkerAiProfile):
     result.reviewedServiceModes.push({service:m.service,mode:m.mode});
   }
   if(covered.size!==canonicalSkills.size||!seen.size||v.classificationCandidates.length!==seen.size)return null;
+  if(typed){
+    const candidates=decodeTypedCatalogReviewCandidates(v.classificationCandidates,result.reviewedServiceModes,version,v.classificationCatalogFingerprint,value=>!!decodeServiceHandoff(value));
+    return candidates?{...result,classificationCandidates:candidates,classificationCatalogVersion:version,classificationCatalogFingerprint:v.classificationCatalogFingerprint}:null;
+  }
   const plans=new Set<string>();
   for(const rawPlan of v.classificationCandidates){
     const c=record(rawPlan);
@@ -228,12 +235,13 @@ export function decodeWorkerAiReview(raw:unknown,account:string,cid:string):Work
   const v=record(raw),profile=decodeWorkerAiProfile(v?.profile);
   const legacy=['schemaVersion','reviewId','conversationId','accountId','profileId','revision','profile','activate','missingRequired','canAccept','expiresAt','displayedContentDigest'];
   const extra=!!v&&classKeys.some(key=>Object.hasOwn(v,key));
+  const typed=!!v&&Object.hasOwn(v,'classificationCatalogSchema');
   const equipment=!!v&&Object.hasOwn(v,'equipmentPolicy');
   const areas=!!v&&Object.hasOwn(v,'workAreaPolicy');
   const semantic=!!v&&Object.hasOwn(v,'semanticReviewCandidates');
   const capacity=!!v&&(Object.hasOwn(v,'providerCapacityPolicy')||Object.hasOwn(v,'reviewedProviderCapacities'));
-  const keys=[...(extra?[...legacy,...classKeys]:legacy),...(semantic?['semanticReviewCandidates']:[]),...(areas?['workAreaPolicy']:[]),...(capacity?['providerCapacityPolicy','reviewedProviderCapacities']:[])];
-  if(!v||(semantic&&!extra)||!exact(v,equipment?[...keys,'equipmentPolicy']:keys)
+  const keys=[...(extra?[...legacy,...classKeys]:legacy),...(typed?['classificationCatalogSchema']:[]),...(semantic?['semanticReviewCandidates']:[]),...(areas?['workAreaPolicy']:[]),...(capacity?['providerCapacityPolicy','reviewedProviderCapacities']:[])];
+  if(!v||((semantic||typed)&&!extra)||!exact(v,equipment?[...keys,'equipmentPolicy']:keys)
     ||(equipment&&v.equipmentPolicy!=='PRESERVE_LEGACY_NO_WRITE_V1')
     ||(areas&&v.workAreaPolicy!=='SIGNED_WORK_AREAS_V1')
     ||v.schemaVersion!=='WORKER_PROFILE_V1'||!uuid(v.reviewId)||!sameId(v.conversationId,cid)||!sameId(v.accountId,account)||!uuid(v.profileId)

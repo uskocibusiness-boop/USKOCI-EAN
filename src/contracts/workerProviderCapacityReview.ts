@@ -1,7 +1,7 @@
 // Server-digested review projection. Neither UI nor Gemini grants eligibility.
 export type WorkerProviderCapacity = 'PRIVATE'|'BUSINESS'|'UNKNOWN';
 export type WorkerReviewedProviderCapacity = Readonly<{service:string;categoryId:string|null;capacity:WorkerProviderCapacity;previousRevision:number}>;
-type WorkerCapacityPlan = Readonly<{service:string;action:string;categoryId?:string;parentId?:string|null;path?:readonly string[]}>;
+type WorkerCapacityPlan = Readonly<{service:string;action:string;categoryId?:string;parentId?:string|null;path?:readonly unknown[]}>;
 export const WORKER_PROVIDER_CAPACITY_POLICY='SIGNED_PROVIDER_CAPACITY_V1' as const;
 export const WORKER_PROVIDER_CAPACITY_MISSING='Svojstvo pružaoca usluge' as const;
 export function decodeReviewedProviderCapacities(raw:unknown,skills:readonly string[],plans:readonly WorkerCapacityPlan[]):WorkerReviewedProviderCapacity[]|null{

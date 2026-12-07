@@ -350,3 +350,19 @@ test('mixed task review preserves both options with one category, a physical map
   const { classificationState, classificationCandidates, classificationCatalogVersion, classificationCatalogFingerprint, reviewedServiceModes, ...legacy } = review;
   assert.equal(h.decode(legacy, ACCOUNT), null);
 });
+
+test('typed Need review preserves the actual signed proposal, explicit mode and public handoff',()=>{
+ const h=taskReviewHarness(async()=>{throw new Error('NO_RPC_EXPECTED')});
+ const service='Časovi engleskog',fp='d'.repeat(64),handoff={required:false};
+ const fact=(key,value)=>({id:id(80),key,value,displayValue:'Dogovoreno',privacyClass:'PUBLIC',source:'EXPLICIT_USER_ANSWER',status:'CONFIRMED'});
+ const proposal={schema:'CATALOG_PROPOSAL_V2',version:3,catalogFingerprint:fp,action:'REUSE_EXISTING',service,mode:'REMOTE',categoryId:id(81),handoff};
+ const review=taskReplacementReview({classificationCatalogSchema:'CATALOG_TREE_V2',classificationState:'READY',
+  classificationCatalogVersion:3,classificationCatalogFingerprint:fp,classificationCandidates:[proposal],
+  reviewedServiceModes:[{service,mode:'REMOTE'}],
+  publicProjection:[fact('need.category',service),{...fact('need.handoff',handoff),id:id(82)}]});
+ const decoded=h.decode(review,ACCOUNT);
+ assert.ok(decoded);assert.deepEqual(decoded.classificationCandidates,[proposal]);assert.deepEqual(decoded.reviewedServiceModes,review.reviewedServiceModes);
+ assert.deepEqual(h.decode(decoded,ACCOUNT),decoded,'the existing re-decode before confirmation retains the signed wire');
+ for(const patch of [{classificationCatalogFingerprint:'d'.repeat(32)},{reviewedServiceModes:[]},{classificationCandidates:[{...proposal,mode:'ON_SITE'}]},{classificationCandidates:[{...proposal,handoff:{required:true}}]}])assert.equal(h.decode({...review,...patch},ACCOUNT),null);
+ assert.equal(h.calls.length,0);
+});

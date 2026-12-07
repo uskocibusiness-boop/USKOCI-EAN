@@ -1,7 +1,7 @@
 import type { AiNeedSafety, AiNeedV2FactSource, AiNeedV2FactStatus } from '../contracts/aiNeedV2';
 import type { NeedLocationInput } from '../contracts/location';
 import { decodeServiceHandoff, type ServiceHandoff } from '../contracts/serviceHandoff';
-import { decodeTaxonomySemanticReviewCandidates, type TaxonomySemanticReviewCandidate } from '../contracts/taxonomySemanticReview';
+import { decodeTaxonomySemanticReviewCandidates, decodeTypedCatalogReviewCandidates, type TypedCatalogReviewCandidate, type TypedCatalogReviewSlot, type TaxonomySemanticReviewCandidate } from '../contracts/taxonomySemanticReview';
 import { isNeedFactV2Key, MAX_NEED_FACT_V2_PAYLOAD, NEED_FACT_V2_DEFINITIONS, type NeedFactV2Key } from '../contracts/needFactsV2';
 import type { PublicationEvaluation, PublishNeedReceipt } from '../contracts/publication';
 import { normalizeNeedLocation, normalizeTaskGeography, locationRevision, needExecutionScopes } from '../lib/location';
@@ -22,7 +22,7 @@ export type AiTaskReviewFact = Readonly<{
   id: string | null; key: NeedFactV2Key; value: unknown; displayValue: string;
   privacyClass: 'PUBLIC' | 'PRIVATE'; source: AiNeedV2FactSource; status: AiNeedV2FactStatus;
 }>;
-export type SignedNeedClassification = Readonly<{handoff?:ServiceHandoff} & (
+export type SignedNeedClassification = TypedCatalogReviewCandidate | Readonly<{handoff?:ServiceHandoff} & (
   {action:'REUSE_EXISTING';service:string;mode:'ON_SITE'|'REMOTE';categoryId:string;categoryLabel?:string;categoryParentId?:string|null;catalogVersion:number;reason:string}|
   {action:'EXTEND_MODE';service:string;mode:'ON_SITE'|'REMOTE';categoryId:string;categoryLabel:string;categoryParentId:string|null;
     catalogVersion:number;reason:string}|
@@ -43,10 +43,11 @@ export type AiTaskReviewEnvelope = Readonly<{
   location: NeedLocationInput | null; missingRequired: readonly NeedFactV2Key[]; canAccept: boolean; safety: AiNeedSafety;
   /** Optional during the staged rollout; all five classification fields arrive together. */
   classificationState?: string;
+  classificationCatalogSchema?: 'CATALOG_TREE_V2';
   classificationCandidates?: readonly SignedNeedClassification[];
   classificationCatalogVersion?: number | null;
   classificationCatalogFingerprint?: string | null;
-  reviewedServiceModes?: readonly [];
+  reviewedServiceModes?: readonly TypedCatalogReviewSlot[];
   /** Signed source-bound comparison; no category admission, alias or matching right. */
   semanticReviewCandidates?: readonly TaxonomySemanticReviewCandidate[];
   /** Server-owned ancestry included in the immutable displayed-content digest. */
@@ -138,11 +139,12 @@ export function decodeAiTaskReview(raw: unknown, accountId: string): AiTaskRevie
   const classificationKeys = ['classificationState','classificationCandidates','classificationCatalogVersion',
     'classificationCatalogFingerprint','reviewedServiceModes'];
   const hasClassification = !!r && Object.hasOwn(r,'classificationState');
+  const typed=!!r&&Object.hasOwn(r,'classificationCatalogSchema');
   const hasReplacement = !!r && Object.hasOwn(r, 'replacement');
   const hasSemantic = !!r && Object.hasOwn(r,'semanticReviewCandidates');
   const expectedKeys = [...baseKeys, ...(hasClassification ? classificationKeys : []),
-    ...(hasSemantic?['semanticReviewCandidates']:[]), ...(hasReplacement ? ['replacement'] : [])];
-  if (!r || (hasSemantic&&!hasClassification) || !only(r, expectedKeys)
+    ...(typed?['classificationCatalogSchema']:[]), ...(hasSemantic?['semanticReviewCandidates']:[]), ...(hasReplacement ? ['replacement'] : [])];
+  if (!r || ((hasSemantic||typed)&&!hasClassification) || (typed&&(r.classificationCatalogSchema!=='CATALOG_TREE_V2'||hasSemantic)) || !only(r, expectedKeys)
     || !uuid(r.reviewId) || !sameId(r.accountId, accountId) || !uuid(r.conversationId) || r.schemaVersion !== 'NEED_FACT_V2'
     || (r.draftId === null ? r.draftRevision !== 0 : !uuid(r.draftId) || !positiveInteger(r.draftRevision))
     || !hash(r.displayedContentDigest) || !hash(r.factsRevision) || !locationRevision(r.geographyRevision)
@@ -190,16 +192,28 @@ export function decodeAiTaskReview(raw: unknown, accountId: string): AiTaskRevie
   if (r.missingRequired.includes('need.handoff') && !modes.includes('REMOTE')) return null;
   if ((r.location !== null && !location) || (r.canAccept && (r.safety === 'BLOCK' || !location || r.missingRequired.length > 0))) return null;
   let signedClassification: Pick<AiTaskReviewEnvelope,'classificationState'|'classificationCandidates'|
-    'classificationCatalogVersion'|'classificationCatalogFingerprint'|'reviewedServiceModes'|'semanticReviewCandidates'> = {};
+    'classificationCatalogVersion'|'classificationCatalogFingerprint'|'classificationCatalogSchema'|'reviewedServiceModes'|'semanticReviewCandidates'> = {};
   let signedSemantic:TaxonomySemanticReviewCandidate[]|undefined;
   if (hasClassification) {
     if (typeof r.classificationState !== 'string' ||
         !['READY','PENDING_CLASSIFICATION','REVIEW_REQUIRED','SERVICE_MODE_CONFIRMATION_REQUIRED',
           'CATALOG_UNAVAILABLE','STALE_CATALOG'].includes(r.classificationState) ||
         !Array.isArray(r.classificationCandidates) || !Array.isArray(r.reviewedServiceModes) ||
-        r.reviewedServiceModes.length !== 0) return null;
+        (!typed && r.reviewedServiceModes.length !== 0)) return null;
     const items = r.classificationCandidates;
-    if (r.classificationState === 'READY') {
+    if (typed && r.classificationState==='READY') {
+      const category=publicProjection.find(f=>f?.key==='need.category'&&f.status!=='UNKNOWN')?.value;
+      if(typeof category!=='string'||!modes.length||r.reviewedServiceModes.length!==modes.length)return null;
+      const slots=modes.map(mode=>({service:category,mode}));
+      if(slots.some(slot=>r.reviewedServiceModes.filter(x=>{
+        const item=record(x);
+        return item&&only(item,['service','mode'])&&item.service===slot.service&&item.mode===slot.mode;
+      }).length!==1))return null;
+      const candidates=decodeTypedCatalogReviewCandidates(items,slots,r.classificationCatalogVersion,r.classificationCatalogFingerprint,value=>!!decodeServiceHandoff(value));
+      if(!candidates)return null;
+      const visible=decodeServiceHandoff(publicProjection.find(f=>f?.key==='need.handoff'&&f.status!=='UNKNOWN')?.value);
+      if(candidates.some(c=>c.mode==='REMOTE'&&(!visible||!c.handoff||JSON.stringify(decodeServiceHandoff(c.handoff))!==JSON.stringify(visible))))return null;
+    } else if (r.classificationState === 'READY') {
       if(hasSemantic)return null;
       if (!modes.length || items.length !== modes.length) return null;
       const category = publicProjection.find(f => f?.key === 'need.category');
@@ -259,14 +273,15 @@ export function decodeAiTaskReview(raw: unknown, accountId: string): AiTaskRevie
       signedSemantic=decodeTaxonomySemanticReviewCandidates(r.semanticReviewCandidates,
         r.classificationCatalogVersion,typeof category?.value==='string'?[category.value]:[],mode)??undefined;
       if(!signedSemantic)return null;
-    } else if (items.length !== 0 || r.classificationCatalogVersion !== null ||
+    } else if (items.length !== 0 || r.reviewedServiceModes.length!==0 || (typed&&r.canAccept) || r.classificationCatalogVersion !== null ||
       r.classificationCatalogFingerprint !== null) return null;
     signedClassification = {
       classificationState:r.classificationState,
       classificationCandidates:items as SignedNeedClassification[],
       classificationCatalogVersion:r.classificationCatalogVersion as number | null,
       classificationCatalogFingerprint:r.classificationCatalogFingerprint as string | null,
-      reviewedServiceModes:[],
+      reviewedServiceModes:typed?r.reviewedServiceModes as TypedCatalogReviewSlot[]:[],
+      ...(typed?{classificationCatalogSchema:'CATALOG_TREE_V2' as const}:{}),
       ...(signedSemantic?{semanticReviewCandidates:signedSemantic}:{}),
     };
   }
