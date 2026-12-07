@@ -9,7 +9,7 @@ import { podrucjeTekst } from '../lib/location';
 import { timeZone } from '../lib/market';
 import { needScheduleText } from './needDetailPresentation';
 import { decodeOwnApplicationsPage, isOwnApplicationsPageRequest } from './ownApplicationsPage';
-import { positiveInteger, readOwnedResult } from './serverReceipt';
+import { positiveInteger, readReceipt } from './serverReceipt';
 
 const supabase = new Proxy({} as ReturnType<typeof supabaseKlijent>, {
   get: (_target, prop) => (supabaseKlijent() as never)[prop],
@@ -124,10 +124,13 @@ function mapApplication(raw: any, options: { facts: 'optional' | 'required' } = 
 
 export const applicationClientService: ApplicationLifecycleService = {
   async mojePrijave() {
-    const { data, error } = await supabase.rpc('rpc_list_my_applications');
-    if (error) throw new Error('MY_APPLICATIONS_READ_FAILED');
-    if (!Array.isArray(data)) throw new Error('MY_APPLICATIONS_INVALID_PROJECTION');
-    return data.map(row => mapApplication(row));
+    const result = await readReceipt({ rpc: 'rpc_list_my_applications', args: {}, errors: {},
+      fallback: 'MY_APPLICATIONS_READ_FAILED', invalid: 'MY_APPLICATIONS_INVALID_PROJECTION',
+      decode: raw => Array.isArray(raw) ? raw : null });
+    if (!result.ok) throw new Error(result.kod);
+    const rows = result.podatak.map(row => mapApplication(row));
+    if (new Set(rows.map(row => row.prijavaId.toLowerCase())).size !== rows.length) throw new Error('MY_APPLICATIONS_INVALID_PROJECTION');
+    return rows;
   },
 
   /**
@@ -139,12 +142,7 @@ export const applicationClientService: ApplicationLifecycleService = {
     if (!isOwnApplicationsPageRequest(request)) throw new Error('OWN_APPLICATIONS_PAGE_INVALID');
     const args: Record<string, unknown> = { p_scope: request.scope, p_limit: request.limit };
     if (request.cursor) { args.p_before_at = request.cursor.at; args.p_before_id = request.cursor.id; args.p_before_rank = request.cursor.rank; }
-    const result = await readOwnedResult({
-      request: signal => {
-        const query = supabase.rpc('rpc_list_my_applications_page', args);
-        return typeof query.abortSignal === 'function' ? query.abortSignal(signal) : query;
-      },
-      signal: options?.signal,
+    const result = await readReceipt({ rpc: 'rpc_list_my_applications_page', args, signal: options?.signal,
       decode: raw => decodeOwnApplicationsPage(raw, request, document => mapApplication(document, { facts: 'required' })),
       errors: {}, fallback: 'OWN_APPLICATIONS_PAGE_UNAVAILABLE', invalid: 'OWN_APPLICATIONS_PAGE_INVALID',
     });
