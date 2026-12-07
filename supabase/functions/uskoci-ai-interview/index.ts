@@ -1841,6 +1841,19 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
   if (timeChecked !== turn) return timeChecked;
   turn = settleAdmittedSchedule(turn, activeFacts, time, placeState);
   const proposals = turn.proposals;
+  const facts = effectiveNeedFacts(activeFacts, turn);
+  // Owner, 06.12.2026: "sutra do 8 uveče" is a deadline, not a start. The review requires a start for FIXED_WINDOW, so a window
+  // without one would be asked "u koliko sati počinje", which the person never meant. Only a schedule decided in THIS message is
+  // read this way (an older fact is not re-interpreted), only when no start is known or proposed, and the deadline's own quote
+  // stays its evidence. A person who does need a fixed hour still says it, and the review shows "do" + the deadline to correct.
+  const deadlineNow = proposals.find(proposal => proposal.key === 'need.ends_at');
+  if (facts.get('need.schedule_kind') === 'FIXED_WINDOW' && !facts.has('need.starts_at') && calendarInstant(facts.get('need.ends_at')) !== null
+    && (deadlineNow || proposals.some(proposal => proposal.key === 'need.schedule_kind'))) {
+    facts.set('need.schedule_kind', 'FLEXIBLE');
+    const at = proposals.findIndex(proposal => proposal.key === 'need.schedule_kind');
+    if (at >= 0) proposals[at] = { ...proposals[at], value: 'FLEXIBLE', displayValue: 'Do roka' };
+    else proposals.push({ key: 'need.schedule_kind', value: 'FLEXIBLE', displayValue: 'Do roka', evidence: String(deadlineNow?.evidence ?? '') });
+  }
   // Contextual map questions remain about the visible place. All safety, task,
   // time, price and typed-fact guards above still run; generic ACK/review prose does not replace them.
   if (contextualLocation) {
@@ -1859,19 +1872,6 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
         ? 'Još treba da proverite predloženo mesto na mapi i potvrdite potrebne tačke.'
         : 'Za ovu tačku još nemamo jednoznačno mesto. U kom je gradu i koji naziv ili orijentir da potražimo?'
     } : {}) };
-  }
-  const facts = effectiveNeedFacts(activeFacts, turn);
-  // Owner, 06.12.2026: "sutra do 8 uveče" is a deadline, not a start. The review requires a start for FIXED_WINDOW, so a window
-  // without one would be asked "u koliko sati počinje", which the person never meant. Only a schedule decided in THIS message is
-  // read this way (an older fact is not re-interpreted), only when no start is known or proposed, and the deadline's own quote
-  // stays its evidence. A person who does need a fixed hour still says it, and the review shows "do" + the deadline to correct.
-  const deadlineNow = proposals.find(proposal => proposal.key === 'need.ends_at');
-  if (facts.get('need.schedule_kind') === 'FIXED_WINDOW' && !facts.has('need.starts_at') && calendarInstant(facts.get('need.ends_at')) !== null
-    && (deadlineNow || proposals.some(proposal => proposal.key === 'need.schedule_kind'))) {
-    facts.set('need.schedule_kind', 'FLEXIBLE');
-    const at = proposals.findIndex(proposal => proposal.key === 'need.schedule_kind');
-    if (at >= 0) proposals[at] = { ...proposals[at], value: 'FLEXIBLE', displayValue: 'Do roka' };
-    else proposals.push({ key: 'need.schedule_kind', value: 'FLEXIBLE', displayValue: 'Do roka', evidence: String(deadlineNow?.evidence ?? '') });
   }
   if (!facts.has('need.people_needed') && dialogue?.next === 'REVIEW') {
     facts.set('need.people_needed', 1);
