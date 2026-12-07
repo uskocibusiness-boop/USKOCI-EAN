@@ -29,14 +29,3 @@ export function decodeAiConversationIntent(raw: unknown, userText: string): AiCo
   if (quote && !userText.normalize('NFKC').replace(/\s+/gu, ' ').trim().includes(quote)) return null;
   return { schemaVersion: AI_CONVERSATION_INTENT_SCHEMA, kind: value.kind as AiConversationIntentKind, evidence: value.evidence };
 }
-
-/** Ambiguity, a question or a correction alone never chooses another interview. */
-export function oppositeInterviewDomain(intent: AiConversationIntent, current: AiInterviewDomain): AiInterviewDomain | null {
-  if (current === 'NEED' && intent.kind.startsWith('WORKER_')) return 'WORKER';
-  if (current === 'WORKER' && (intent.kind === 'NEED_REQUEST' || intent.kind === 'NEED_EDIT')) return 'NEED';
-  return null;
-}
-
-export type AiRoleSuggestion = Readonly<{
-  text: string; conversationId: string; clientRequestId: string; turnId: string; assistantMessageId: string;
-}>;

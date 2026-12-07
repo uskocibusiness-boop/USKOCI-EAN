@@ -156,16 +156,8 @@ export type RadnikProfilProjekcija = {
   grad: string;
   biografija: string;
   vestine: string[];
-  alati: string[];
-  vozila: string[];
-  /** Owned, self-declared values; required even when empty, never evidence of verification. */
-  licence: string[];
   stanje: StanjeProfila;
-  dostupanOdmah: boolean;
   radijusKm: number;
-  /** Present only after authoritative capacity readback; never inferred from a vehicle. */
-  kapacitetTima?: number;
-  capacityRevision?: string;
 };
 
 /**

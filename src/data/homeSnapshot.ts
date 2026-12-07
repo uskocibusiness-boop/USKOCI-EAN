@@ -33,7 +33,7 @@ export type HomeSection<T> = { kind: 'known'; value: T } | { kind: 'unavailable'
  * What Početna asks of the account's own work profile (R20, R06): `null` is "this account has none". A caller that does not read
  * it leaves `workerProfile` out of the reads, and the profile is then unknown: no row is drawn and nothing is said about it.
  */
-export type HomeWorkProfileRead = Pick<RadnikProfilProjekcija, 'stanje' | 'dostupanOdmah'>;
+export type HomeWorkProfileRead = Pick<RadnikProfilProjekcija, 'stanje'>;
 export type HomeReads = { needs: HomeSection<PotrebaProjekcija[] | HomeOwnedTasksSummary>;
   /** Production reads exact aggregate counts (and optional first-page items); full arrays remain the legacy proof/gallery adapter. */
   applications: HomeSection<MojaPrijavaProjekcija[] | ApplicationCounts | { counts: ApplicationCounts; items: MojaPrijavaProjekcija[] }>;
@@ -84,8 +84,8 @@ type Preview<Row> = { rows: Row[]; more: number };
  * done ("2 Dogovora bez tačnog termina · 1 Dogovor čeka završetak"). Absent otherwise.
  */
 export type HomeAgreements = Preview<HomeRow> & { quietLine?: string };
-/** The account's own work profile as Početna uses it: whether it still has to be set up, and whether the person says they can start now. */
-export type HomeWorkProfile = { state: 'NONE' | RadnikProfilProjekcija['stanje']; availableNow: boolean };
+/** Početna needs only the saved profile lifecycle, never permanent availability. */
+export type HomeWorkProfile = { state: 'NONE' | RadnikProfilProjekcija['stanje'] };
 export type HomeSnapshot = { attention: HomeAttention[]; attentionMore: number; agreements: HomeSection<HomeAgreements>;
   /**
    * Things that wait for me and that the phone knows from the reads it already makes, not from the server's attention list: a
@@ -326,8 +326,8 @@ export function composeHome(reads: HomeReads, serverAttention?: HomeSection<Home
   const profileRead = reads.workerProfile;
   const workerProfile: HomeSnapshot['workerProfile'] = profileRead === undefined ? undefined
     : profileRead.kind === 'unavailable' ? { kind: 'unavailable' }
-      : { kind: 'known', value: profileRead.value ? { state: profileRead.value.stanje, availableNow: profileRead.value.dostupanOdmah }
-        : { state: 'NONE', availableNow: false } };
+      : { kind: 'known', value: profileRead.value ? { state: profileRead.value.stanje }
+        : { state: 'NONE' } };
   const due = (agreements ?? []).filter(ratingDue);
   const serverRatings = summary?.ratings ?? (serverAttention?.kind === 'known' ? serverAttention.value.ratings : undefined);
   // The server's aggregate is the whole answer when it is there: a failed or slow Dogovori read then withholds the Dogovori, never the number of ratings.

@@ -126,11 +126,7 @@ const POCETNO: Stanje = {
     grad: 'Beograd',
     biografija: 'Ja sam majstor',
     vestine: [],
-    alati: [],
-    vozila: [],
-    licence: [],
     stanje: 'DRAFT',
-    dostupanOdmah: false,
     radijusKm: 10,
   },
 };
@@ -878,16 +874,12 @@ export const lazniIzvor: Izvor = {
 
   async azurirajRadnikProfil(k) {
     await kasnjenje();
-    if (k.ime !== undefined) stanje.profil.ime = k.ime;
-    if (k.grad !== undefined) stanje.profil.grad = k.grad;
-    if (k.biografija !== undefined) stanje.profil.biografija = k.biografija;
-    if (k.vestine !== undefined) stanje.profil.vestine = k.vestine;
-    if (k.alati !== undefined) stanje.profil.alati = k.alati;
-    if (k.vozila !== undefined) stanje.profil.vozila = k.vozila;
-    if (k.licence !== undefined) stanje.profil.licence = k.licence;
-    if (k.radijusKm !== undefined) stanje.profil.radijusKm = k.radijusKm;
-    if (k.dostupanOdmah !== undefined) stanje.profil.dostupanOdmah = k.dostupanOdmah;
-    if (k.zavrsi) stanje.profil.stanje = 'ACTIVE';
+    // Demo must respect the same name-only product boundary as production.
+    if (!k || Object.keys(k).some(key => key !== 'ime' && key !== 'zavrsi')
+      || (k.zavrsi !== undefined && k.zavrsi !== false) || typeof k.ime !== 'string' || !k.ime.trim()) {
+      return { ok: false, kod: 'PROFILE_FIELDS_REQUIRE_REVIEW', poruka: 'Radni profil menjajte kroz razgovor JA MOGU.' };
+    }
+    stanje.profil.ime = k.ime;
     return { ok: true, podatak: null };
   },
 };

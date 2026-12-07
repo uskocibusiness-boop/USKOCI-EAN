@@ -124,14 +124,14 @@ const corpus = [
 ];
 
 test('controlled Serbian intent corpus crosses actual SSE and both owned receipt adapters without automatic writes', async () => {
-  for (const [text, kind, domain, target] of corpus) {
+  for (const [text, kind, domain] of corpus) {
     const intent = hint(kind, text);
     const turn = domain === 'NEED' ? needTurn() : workerTurn();
     const h = clientHarness(() => responseEvents(finalEvents(turn, intent)));
     const result = await h.send(domain, text);
     assert.equal(result.result.ok, true, text);
     assert.deepEqual(result.received, [intent], text);
-    assert.equal(h.load('src/contracts/aiConversationIntent.ts').oppositeInterviewDomain(result.received[0], domain), target, text);
+    assert.equal(typeof h.load('src/contracts/aiConversationIntent.ts').oppositeInterviewDomain, 'undefined', 'wire metadata has no navigation mapper');
     assert.equal(h.requests.length, 1, 'no second model/transport request');
     assert.equal(h.requests[0].init.headers['x-uskoci-interview-intent'], 'v1');
     assert.deepEqual(JSON.parse(h.requests[0].init.body), { conversationId: CONVERSATION, clientRequestId: REQUEST, text });

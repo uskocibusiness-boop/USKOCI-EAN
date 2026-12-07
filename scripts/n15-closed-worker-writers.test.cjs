@@ -159,3 +159,29 @@ test('no direct legacy skill addition remains in client source; signed offer and
   const service=fs.readFileSync(path.join(root,'src/data/applicationServiceClientService.ts'),'utf8');
   assert.match(service,/workerAiClientService\.save\(value\.review, input\.applicationId\)/);
 });
+
+test('AI-12.15 saved owned profile admits only current facts; retired V1 columns never gate or leak into the screen',()=>{
+ const ts=require('typescript');
+ const src=fs.readFileSync(path.join(root,'src/data/ownedWorkerProfileProjection.ts'),'utf8');
+ const js=ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ const module={exports:{}};
+ const deps={'../contracts/workerAreas':{decodeWorkerAreas:v=>Array.isArray(v)?v:null},'./serverReceipt':{record:v=>v&&typeof v==='object'&&!Array.isArray(v)?v:null,sameId:(a,b)=>a===b,uuid:v=>typeof v==='string'&&v.length===36}};
+ new Function('require','module','exports',js)(id=>{assert.ok(Object.hasOwn(deps,id));return deps[id];},module,module.exports);
+ const decode=module.exports.decodeOwnedWorkerProfile,account='00000000-0000-4000-8000-000000000001',id='00000000-0000-4000-8000-000000000002';
+ const base={id,account_id:account,kind:'WORKER',profile_status:'ACTIVE',display_name:'Milan',city:'Novi Sad',bio:'Opis',skills:['Lektura'],radius_km:20};
+ const expected={profile:{id,ime:'Milan',grad:'Novi Sad',biografija:'Opis',vestine:['Lektura'],stanje:'ACTIVE',radijusKm:20}};
+ assert.deepEqual(decode(base,account),expected);
+ assert.deepEqual(decode({...base,tools:[],vehicles:[],licenses:[],team_capacity:3,capacity_revision:'old',available_now:true},account),expected);
+ assert.deepEqual(decode({...base,tools:7,team_capacity:null,capacity_revision:false,availability:{broken:true}},account),expected);
+ assert.deepEqual(decode({...base,work_areas:[]},account),{profile:{...expected.profile,workAreas:[]}});
+ assert.deepEqual(decode(null,account),{profile:null});
+ for(const patch of [{account_id:id},{kind:'REQUESTER'},{profile_status:'UNKNOWN'},{radius_km:0},{skills:[7]},{bio:7},{work_areas:{}}])assert.equal(decode({...base,...patch},account),null);
+ assert.equal(decode([],account),null);
+ const live=fs.readFileSync(path.join(root,'src/data/supabaseIzvor.ts'),'utf8');
+ assert.match(live,/decodeOwnedWorkerProfile\(raw, account\.accountId\)/);
+ const home=fs.readFileSync(path.join(root,'src/data/homeSnapshot.ts'),'utf8');
+ assert.doesNotMatch(home,/dostupanOdmah|availableNow/);
+ const types=fs.readFileSync(path.join(root,'src/contracts/projections.ts'),'utf8');
+ const active=types.slice(types.indexOf('export type RadnikProfilProjekcija'),types.indexOf('/**',types.indexOf('export type RadnikProfilProjekcija')));
+ assert.doesNotMatch(active,/alati|vozila|licence|dostupanOdmah|kapacitetTima|capacityRevision/);
+});

@@ -229,19 +229,10 @@ export interface ProfilCitanje {
   javniProfil(profileId: string): Promise<JavniProfilProjekcija | null>;
 }
 
+/** Compatibility command name: synchronizes the account's name only. */
 export type AzurirajProfilKomanda = {
-  ime?: string;
-  grad?: string;
-  biografija?: string;
-  vestine?: string[];
-  alati?: string[];
-  vozila?: string[];
-  licence?: string[]; // Self-declared resources, never verification authority.
-  dostupanOdmah?: boolean;
-  radijusKm?: number;
-  kapacitetTima?: number;
-  capacityRevision?: string; // Required together with an explicit team capacity edit.
-  zavrsi?: boolean; // Setuje DRAFT u ACTIVE
+  ime: string;
+  zavrsi?: false;
 };
 
 export interface ProfilKomande {
