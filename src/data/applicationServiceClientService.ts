@@ -84,7 +84,9 @@ export function decodeApplicationServiceResult(raw: unknown, input: ApplicationS
   const handoff = row.handoff === null ? null : decodeServiceHandoff(row.handoff);
   if (!review || !sameId(review.profileId, input.profileId) || review.activate || !review.canAccept
     || review.classificationState !== 'READY' || (row.handoff !== null && (!handoff || row.mode !== 'REMOTE'))) return null;
-  const plans = review.classificationCandidates?.filter(plan => plan.reason === `APPLICATION_SERVICE:${input.applicationId.toLowerCase()}:${input.applicationVersion}`);
+  // The separate application-offer protocol still uses its exact reserved V1
+  // source marker. An ordinary typed proposal must never be accepted here.
+  const plans = review.classificationCandidates?.filter(plan => 'reason' in plan && plan.reason === `APPLICATION_SERVICE:${input.applicationId.toLowerCase()}:${input.applicationVersion}`);
   const categoryId=row.categoryId;
   const modes=selectedModes??[row.mode];
   const target=plans?.find(plan=>plan.mode===row.mode);
@@ -92,7 +94,7 @@ export function decodeApplicationServiceResult(raw: unknown, input: ApplicationS
     ||plans.some(p=>p.action!=='REUSE_EXISTING'||!sameId(p.categoryId,categoryId)||p.service!==row.service||!modes.includes(p.mode))
     ||JSON.stringify(target.handoff??null)!==JSON.stringify(handoff)) return null;
   // New optional-card receipts must use the exact canonical tree label in every selected mode.
-  if(selectedModes&&plans.some(p=>p.action!=='REUSE_EXISTING'||p.categoryLabel!==row.service))return null;
+  if(selectedModes&&plans.some(p=>p.action!=='REUSE_EXISTING'||!('categoryLabel' in p)||p.categoryLabel!==row.service))return null;
   const capacity=review.reviewedProviderCapacities?.find(c=>c.service===row.service&&sameId(c.categoryId,categoryId));
   if(selectedModes&&(!capacity||!['PRIVATE','BUSINESS'].includes(capacity.capacity)||!Number.isInteger(capacity.previousRevision)||capacity.previousRevision<0))return null;
   const declaration=capacity&&(capacity.capacity==='PRIVATE'||capacity.capacity==='BUSINESS') ? {capacity:capacity.capacity,previousRevision:capacity.previousRevision} : undefined;
@@ -130,7 +132,7 @@ export const applicationServiceClientService = {
   async save(input: ApplicationServiceIntent, value: ApplicationServiceReview) {
     if (!valid(input) || !applicationServiceAccountCurrent(input)) return failure('AUTH_ACCOUNT_CHANGED', errors.AUTH_ACCOUNT_CHANGED);
     if (value.state !== 'READY' || Date.parse(value.review.expiresAt) <= Date.now()
-      || !value.review.classificationCandidates?.some(plan => plan.reason ===
+      || !value.review.classificationCandidates?.some(plan => 'reason' in plan && plan.reason ===
         `APPLICATION_SERVICE:${input.applicationId.toLowerCase()}:${input.applicationVersion}`)) {
       return failure('APPLICATION_SERVICE_EXPIRED', 'Usluga nije dodata. Pokušajte ponovo.');
     }

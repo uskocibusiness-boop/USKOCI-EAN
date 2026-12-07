@@ -184,3 +184,6 @@ Read-only actual DEV comparison found three real preimage drifts in earlier mixe
 
 ## Central plan reconciliation and CI latency
 Central CODEX_PLAN_RADA.md now records the actual candidate status, all remaining gates and original R45/R45b authority. Existing focused job runs the same TypeScript/Deno checks and existing affected test files (including replay, review and applications) while the unchanged npm test job executes in parallel. No duplicate CI job, no bypass. Prior new TypeScript failure is not considered solved without exact log. No hosted writes.
+
+## Application offer client compatibility
+Inspected current app receipt reader after introducing typed candidates. Existing reserved APPLICATION_SERVICE reason/categoryLabel is a separate old source-bound offer protocol; explicitly narrow to its own shape, never treat an ordinary typed proposal as that receipt. Existing feature gate remains off until its server contract is ready. This addresses concrete unsafe property access found in source; full TypeScript result pending (previous failing job log unavailable). No DEV writes.
