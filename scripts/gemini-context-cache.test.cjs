@@ -91,6 +91,27 @@ test('NEED and WORKER or changed catalog/prompt fingerprints never share the sam
   assert.equal(changedPrompt, 'cachedContents/cache-4');
 });
 
+test('credential rotation cannot reuse another provider project handle or cooldown', async () => {
+  const { getOrCreateGeminiContextCache, clearActiveGeminiCacheHandles } = await loadCache();
+  clearActiveGeminiCacheHandles();
+  const calls=[], displayNames=[];
+  const fetcher=async (_,init)=>{
+    const key=init.headers['x-goog-api-key']; calls.push([key,init.method]);
+    if(init.method==='GET') return key==='unavailable-fixture' ? response({},503) : response({cachedContents:[]});
+    displayNames.push(JSON.parse(init.body).displayName);
+    return response({name:'cachedContents/'+key,expireTime:new Date(Date.now()+3600000).toISOString()});
+  };
+  const get=geminiApiKey=>getOrCreateGeminiContextCache(options(fetcher,{geminiApiKey}));
+  assert.equal(await get('unavailable-fixture'),null);
+  assert.equal(await get('project-one'),'cachedContents/project-one');
+  assert.equal(await get('project-two'),'cachedContents/project-two');
+  assert.equal(await get('project-one'),'cachedContents/project-one');
+  assert.equal(await get('unavailable-fixture'),null);
+  assert.deepEqual(calls,[['unavailable-fixture','GET'],['project-one','GET'],['project-one','POST'],['project-two','GET'],['project-two','POST']]);
+  assert.equal(displayNames[0],displayNames[1]);
+  assert.doesNotMatch(displayNames[0],/project-one|project-two/);
+});
+
 test('provider cache failure safely falls back to the inline instruction path', async () => {
   const { getOrCreateGeminiContextCache, clearActiveGeminiCacheHandles } = await loadCache();
   clearActiveGeminiCacheHandles();
