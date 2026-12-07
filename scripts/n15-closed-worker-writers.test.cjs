@@ -53,3 +53,60 @@ test('Profil › Lokacija opens the JA MOGU conversation and has no direct write
   assert.match(screen, /<WorkerAiTopicEntry part="area" \/>/);
   assert.doesNotMatch(screen, /\.save\(|useOwnedEditor|locationClientService/);
 });
+
+test('retired general writer is limited to existing profile name synchronization', () => {
+  const writer = fs.readFileSync(path.join(root, 'src', 'data', 'workerProfileClientService.ts'), 'utf8');
+  const body = writer.slice(writer.indexOf('async azurirajRadnikProfil('));
+  assert.match(body, /\.update\(\{ display_name: name \}\)/);
+  assert.doesNotMatch(body, /\.insert\(|RESOURCE_FIELDS|TEXT_FIELDS/);
+  assert.match(body, /if \(!profileId\) return failure\('PROFILE_NOT_FOUND'/);
+  const sync = fs.readFileSync(path.join(root, 'src', 'ui', 'profile', 'writeWorkName.ts'), 'utf8');
+  assert.match(sync, /azurirajRadnikProfil\(\{ zavrsi: false, ime: wanted \}\)/);
+  assert.match(writer, /async addSkill\(/);
+});
+
+function loadNameWriter({profileExists = true} = {}) {
+  const ts = require('typescript');
+  const source = fs.readFileSync(path.join(root, 'src', 'data', 'workerProfileClientService.ts'), 'utf8');
+  const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const accountId = '00000000-0000-4000-8000-000000000001';
+  const profileId = '00000000-0000-4000-8000-000000000002';
+  const row = {id:profileId,account_id:accountId,kind:'WORKER'};
+  const calls = [];
+  const builder = {select:()=>builder,eq:(...args)=>{calls.push(['eq',...args]);return builder;},
+    maybeSingle:async()=>profileExists?row:null,single:async()=>row,
+    update:patch=>{calls.push(['update',patch]);return builder;},
+    insert:()=>{throw Error('unexpected create');}};
+  const deps = {
+    '../store/sesija':{sesijaSada:()=>({user:{id:accountId},accountRevision:1})},
+    '../lib/capabilityTerms':{capabilityTerms:()=>{throw Error('not a name operation');}},
+    './serverReceipt':{failure:(kod,poruka)=>({ok:false,kod,poruka}),record:v=>v&&typeof v==='object'?v:null,
+      sameId:(a,b)=>a===b,uuid:v=>typeof v==='string'&&v.length===36,
+      readOwnedResult:async({request,decode,invalid})=>{const value=decode(await request());return value===null?{ok:false,kod:invalid}:{ok:true,podatak:value};}},
+    './supabaseClient':{supabaseKlijent:()=>{calls.push(['network']);return {auth:{getUser:async()=>({user:{id:accountId}})},from:()=>builder};}}
+  };
+  const module = {exports:{}};
+  new Function('require','module','exports',js)(id=>{assert.ok(Object.hasOwn(deps,id),id);return deps[id];},module,module.exports);
+  return {service:module.exports.workerProfileClientService,calls,accountId,profileId};
+}
+
+test('legacy profile facts and mixed name/legacy requests fail before network', async () => {
+  const {service,calls} = loadNameWriter();
+  for (const patch of [{vestine:['krečenje']},{biografija:'opis'},{licence:['x']},{alati:['x']},{vozila:['x']},
+    {grad:'Novi Sad'},{radijusKm:20},{dostupanOdmah:false},{kapacitetTima:2},{capacityRevision:'x'},{zavrsi:true},{zavrsi:'false'},{}, {ime:' '}]) {
+    assert.equal((await service.azurirajRadnikProfil(patch)).ok,false);
+    if (!Object.hasOwn(patch,'ime') && Object.keys(patch).length) assert.equal((await service.azurirajRadnikProfil({...patch,ime:'Ime'})).ok,false);
+  }
+  assert.deepEqual(calls,[]);
+});
+
+test('actual name-only writer updates only owned existing profile and never creates a missing one', async () => {
+  const {service,calls,accountId,profileId} = loadNameWriter();
+  assert.deepEqual(await service.azurirajRadnikProfil({ime:'Novo ime',zavrsi:false}),{ok:true,podatak:null});
+  assert.deepEqual(calls.filter(x=>x[0]==='update'),[['update',{display_name:'Novo ime'}]]);
+  assert.ok(calls.some(x=>x[0]==='eq'&&x[1]==='id'&&x[2]===profileId));
+  assert.ok(calls.some(x=>x[0]==='eq'&&x[1]==='account_id'&&x[2]===accountId));
+  const missing = loadNameWriter({profileExists:false});
+  assert.equal((await missing.service.azurirajRadnikProfil({ime:'Novo ime',zavrsi:false})).kod,'PROFILE_NOT_FOUND');
+  assert.equal(missing.calls.some(x=>x[0]==='update'),false);
+});
