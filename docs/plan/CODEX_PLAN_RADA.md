@@ -8224,3 +8224,7 @@ Potvrđen AI-13.2 baseline `ad1109c12e964a641a7fc1289bfb0a7b1bb5b0aa`, CI 477230
 
 ### 07.12.2026 — AI-14.1 SQL capture preflight (IZVOR)
 - AI-13.9a 2506/2506 PASS. Existing signed digest/binder paths inventoried on DEV read-only. Private V2 batch structural validation against independently owned slots and locked snapshot added to guarded candidate; no catalog mutation or sign authority. SQL regression and rollback prepared, CI pending. No DEV/PROD writes. See AI-13 proof.
+
+
+### 07.12.2026 — AI-14.2 atomic catalog write primitive (IZVOR)
+- AI-13.11 2512/2512 PASS. Actual DEV schema/audit/constraints read-only inventoried. Private guarded V2 atomic mutation uses existing tables, one locked batch/version, safety gates, canonical IDs and postflight; regression and rollback prepared. No signed caller or replay receipt yet; CI pending. DEV/PROD unchanged. See AI-13 proof.

@@ -186,3 +186,48 @@ test('AI-14.1 SQL capture preflight accepts owned slots, typed parents and mixed
   for(const role of ['anon','authenticated','service_role'])assert.equal((await db.query("select has_function_privilege($1,'private.taxonomy_validate_capture_v2(jsonb,text,jsonb)','EXECUTE') as v",[role])).rows[0].v,false);
  }finally{await db.close()}
 });
+
+
+test('AI-14.2 internal atomic apply reuses canonical IDs, extends mode, creates one typed shared path and rolls back on failure',async()=>{
+ const db=await setup();
+ try{
+  // Model the relevant DEV schema including canonical uniqueness, audit and provenance.
+  await db.exec("alter table private.work_taxonomy_categories alter column id set default gen_random_uuid(); alter table private.work_taxonomy_categories add column canonical_key text unique, add column source text, add column catalog_version bigint; alter table private.work_taxonomy_category_modes add column source_ref text; alter table private.work_taxonomy_control add column updated_at timestamptz; create table private.work_taxonomy_aliases(category_id uuid, normalized_key text); create table private.work_taxonomy_audit(action text, category_id uuid references private.work_taxonomy_categories(id), normalized_key text, catalog_version bigint, source_ref text); create function private.taxonomy_normalize_v1(text) returns text language sql immutable as 'select lower(btrim($1))'; create function private.taxonomy_risk_triage_v1(text) returns text language sql immutable as $$select case when $1='Rizična usluga' then 'BLOCKED' else 'LOW_RISK_CANDIDATE' end$$;");
+  await db.exec(candidate.replace(guard,''));
+  const root='00000000-0000-4000-8000-000000000001',service='00000000-0000-4000-8000-000000000002',request='00000000-0000-4000-8000-000000000099';
+  await db.query("insert into private.work_taxonomy_categories(id,parent_id,label,state,node_kind,canonical_key) values ($1,null,'USKOČI','ESTABLISHED','ROOT','uskoči'),($2,$1,'Molerski radovi','ESTABLISHED','SERVICE','molerski radovi')",[root,service]);
+  await db.query("insert into private.work_taxonomy_category_modes(category_id,execution_scope) values($1,'ON_SITE')",[service]);
+  const {singlePassCapturePlanV2}=await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
+  const env=await boundSnapshot(db),base={service:'Molerski radovi',mode:'ON_SITE',action:'REUSE_EXISTING',categoryId:service,parentId:'',path:[],ambiguityPrompt:''};
+  const novel={service:'Obrada dijamanata',mode:'ON_SITE',action:'CREATE_NEW_BRANCH',categoryId:'',parentId:root,path:[{kind:'GROUP',label:'Drago kamenje',modes:[]},{kind:'SERVICE',label:'Obrada dijamanata',modes:['ON_SITE','REMOTE']}],ambiguityPrompt:''};
+  const decisions=[base,{...base,mode:'REMOTE',action:'EXTEND_MODE'},novel,{...novel,mode:'REMOTE'}];
+  const purpose='WORKER_CAPABILITY',slots=decisions.map(({service,mode})=>({service,mode}));
+  const capture=singlePassCapturePlanV2({envelope:env,purpose,expectedItems:slots,decisions});
+  assert.ok(capture);
+  const apply=async(c,s=slots)=>(await db.query("select private.taxonomy_apply_reviewed_capture_v2($1::jsonb,$2,$3::jsonb,$4) as v",[JSON.stringify(c),purpose,JSON.stringify(s),request])).rows[0].v;
+  const count=async()=>(await db.query("select count(*)::int n from private.work_taxonomy_audit")).rows[0].n;
+  const bad=structuredClone(capture);bad.proposals[2].path[1].label='Rizična usluga';bad.proposals[3].path[1].label='Rizična usluga';
+  bad.proposals[2].service=bad.proposals[3].service='Rizična usluga';
+  const badSlots=slots.map((s,i)=>i<2?s:{...s,service:'Rizična usluga'});
+  await assert.rejects(apply(bad,badSlots),/CATALOG_V2_SAFETY_REVIEW_REQUIRED/);
+  assert.deepEqual(await boundSnapshot(db),env);assert.equal(await count(),0);
+  // Simulate an unexpected database failure during actual writes, not just validation.
+  await db.exec("alter table private.work_taxonomy_audit add constraint fixture_abort check(action<>'AUTO_CREATED')");
+  await assert.rejects(apply(capture),/fixture_abort/);
+  assert.deepEqual(await boundSnapshot(db),env);assert.equal(await count(),0);
+  await db.exec("alter table private.work_taxonomy_audit drop constraint fixture_abort");
+  const result=await apply(capture);
+  assert.equal(result.createdCount,2);assert.equal(result.extendedCount,1);assert.equal(result.catalogVersion,2);
+  assert.equal(result.items[0].categoryId,service);assert.equal(result.items[1].categoryId,service);
+  assert.equal(result.items[2].categoryId,result.items[3].categoryId);
+  assert.equal(await count(),4);
+  const post=await boundSnapshot(db);assert.equal(post.catalogFingerprint,result.catalogFingerprint);
+  assert.equal(post.snapshot.nodes.length,4);
+  assert.deepEqual(post.snapshot.nodes.find(n=>n.label==='Drago kamenje').modes,[]);
+  assert.deepEqual(post.snapshot.nodes.find(n=>n.label==='Obrada dijamanata').modes,['ON_SITE','REMOTE']);
+  // Raw mutation is NOT replay authority; existing Save receipt must return before re-entry.
+  await assert.rejects(apply(capture),/CATALOG_V2_BINDING_STALE/);
+  assert.deepEqual(await boundSnapshot(db),post);assert.equal(await count(),4);
+  for(const role of ['anon','authenticated','service_role'])assert.equal((await db.query("select has_function_privilege($1,'private.taxonomy_apply_reviewed_capture_v2(jsonb,text,jsonb,uuid)','EXECUTE') as v",[role])).rows[0].v,false);
+ }finally{await db.close()}
+});
