@@ -645,6 +645,30 @@ test('AI-15.3 existing owned binding candidate is source-only and pairs V2 with 
   await db.query("update public.need_requirement_details set handoff=$2::jsonb where need_id=$1",[need,JSON.stringify(handoff)]);
   const nr=await needBind();assert.equal(nr.status,'BOUND_NEED_REVISION_V2');assert.equal(nr.categoryId,broad);assert.deepEqual(nr.executionScopes,['ON_SITE','REMOTE']);
   assert.deepEqual(await needBind(),nr);
+  // The exact typed application source is evaluated with the REAL admitted
+  // Need binding and the existing capacity reviewer, never the raw model.
+  await db.exec("alter table private.worker_ai_sessions add column open_request_id uuid; create table public.marketplace_responses(id uuid primary key,worker_account_id uuid,worker_profile_id uuid,need_id uuid,current_version integer,response_kind text,status text,withdrawn_at timestamptz,submitted_at timestamptz,submitted_against_need_revision integer); create table private.response_application_snapshots(response_id uuid,response_version integer,worker_profile_id uuid,provider_capacity_category_id uuid,execution_scope text,provider_capacity_revision integer,provider_capacity text)");
+  const appSourceId=id(201),appConv=id(202),appSourceRev=(await db.query("select coalesce(max(revision),0)::int n from private.provider_capacity_declarations_v1 where account_id=$1 and category_id=$2",[worker,broad])).rows[0].n;
+  await db.query("insert into private.worker_ai_sessions(account_id,conversation_id,profile_id,open_request_id) values($1,$2,$3,$4)",[worker,appConv,profile,appSourceId]);
+  await db.query("insert into public.marketplace_responses values($1,$2,$3,$4,1,'OFFER','SUBMITTED',null,statement_timestamp(),1)",[appSourceId,worker,profile,need]);
+  await db.query("insert into private.response_application_snapshots values($1,1,$2,$3,'REMOTE',$4,'PRIVATE')",[appSourceId,profile,broad,appSourceRev]);
+  const appEnv=await boundSnapshot(db),appCapture=singlePassCapturePlanV2({envelope:appEnv,purpose:'WORKER_CAPABILITY',expectedItems:modes,decisions:modes.map(m=>({...m,action:'REUSE_EXISTING',categoryId:broad,parentId:'',path:[],ambiguityPrompt:''}))});
+  assert.ok(appCapture);
+  const appSource={schema:'APPLICATION_SERVICE_SOURCE_V2',applicationId:appSourceId,applicationVersion:1,needId:need,needRevision:1,categoryId:broad,service,applicationScope:'REMOTE',selectedModes:['REMOTE'],capacity:'BUSINESS',previousRevision:appSourceRev};
+  const appDoc={classificationState:'READY',classificationCatalogSchema:'CATALOG_TREE_V2',classificationCandidates:appCapture.proposals,reviewedServiceModes:modes,profile:{displayName:'Test radnik',skills:[service],location:{city:'Novi Sad',operatingCountryCode:'RS'}},activate:false,missingRequired:[],applicationServiceSource:appSource};
+  const appReview=async(doc=appDoc)=>(await db.query("select private.worker_provider_capacity_review_v1($1,$2,$3::jsonb) v",[worker,appConv,JSON.stringify(doc)])).rows[0].v;
+  const appResult=await appReview();assert.equal(appResult.canAccept,true);
+  assert.deepEqual(appResult.reviewedProviderCapacities,[{service,categoryId:broad,capacity:'BUSINESS',previousRevision:appSourceRev}]);
+  for(const changed of [{applicationVersion:2},{needRevision:2},{applicationScope:'ON_SITE'},{previousRevision:appSourceRev+1}]){
+   const denied=await appReview({...appDoc,applicationServiceSource:{...appSource,...changed}});
+   assert.equal(denied.canAccept,false,JSON.stringify(changed));
+  }
+  await assert.rejects(appReview({...appDoc,applicationServiceSource:{...appSource,selectedModes:['REMOTE','REMOTE']}}),/APPLICATION_SERVICE_TASK_CHANGED/);
+  await db.query("update private.response_application_snapshots set execution_scope=null where response_id=$1",[appSourceId]);
+  assert.equal((await appReview()).canAccept,false,'mixed task without saved application scope must not guess');
+  await db.query("delete from private.response_application_snapshots where response_id=$1",[appSourceId]);
+  await db.query("delete from public.marketplace_responses where id=$1",[appSourceId]);
+  await db.query("delete from private.worker_ai_sessions where conversation_id=$1",[appConv]);
   // Integral fixture: execute the actual current candidate Accept with the
   // actual V2 catalog commit, owned binder and typed category trigger.
   // Legacy draft/location/policy writers below are deliberately narrow stubs,
@@ -799,7 +823,7 @@ test('AI-15.3 existing owned binding candidate is source-only and pairs V2 with 
   // catalog commit, binder, legal declaration and the existing queue trigger.
   // Session hash/location/queue transport are deliberately bounded fixtures;
   // the real transactional authority and catalog writes are NOT mocked.
-  await db.exec("alter table public.app_profiles alter column profile_status set default 'DRAFT'; alter table public.app_profiles alter column updated_at set default statement_timestamp(); alter table public.app_profiles add column display_name text default '', add column bio text default '', add column city text default '', add column tools text[] default '{}', add column vehicles text[] default '{}', add column licenses text[] default '{}', add column team_capacity integer default 1; alter table private.worker_ai_reviews add column conversation_id uuid, add column revision integer; alter table private.worker_ai_sessions add column open_request_id uuid; alter table private.worker_ai_turns add column state text; alter table private.worker_ai_saves alter column created_at set default statement_timestamp(); alter table public.ai_conversations add column purpose text, add column status text, add column completed_at timestamptz; alter table private.work_taxonomy_categories alter column id set default gen_random_uuid(); create table public.marketplace_responses(id uuid,worker_account_id uuid,worker_profile_id uuid,need_id uuid,current_version integer,submitted_against_need_revision integer); create table private.fixture_requeues(account_id uuid); create function private.requeue_open_needs_for_worker_v5(uuid) returns integer language plpgsql as $$begin insert into private.fixture_requeues values($1);return 1;end$$; create function private.worker_location_document(uuid) returns jsonb language sql as $$select '{\"city\":\"\",\"operatingCountryCode\":null,\"radiusKm\":15,\"approximatePosition\":null,\"revision\":\"fixture\"}'::jsonb$$; create function public.rpc_save_worker_location(text,jsonb,boolean) returns void language plpgsql as $$begin raise exception 'UNEXPECTED_LOCATION_WRITE';end$$; create or replace function private.worker_ai_initial(uuid) returns jsonb language sql as $$select '{\"availability\":{}}'::jsonb$$;");
+  await db.exec("alter table public.app_profiles alter column profile_status set default 'DRAFT'; alter table public.app_profiles alter column updated_at set default statement_timestamp(); alter table public.app_profiles add column display_name text default '', add column bio text default '', add column city text default '', add column tools text[] default '{}', add column vehicles text[] default '{}', add column licenses text[] default '{}', add column team_capacity integer default 1; alter table private.worker_ai_reviews add column conversation_id uuid, add column revision integer; alter table private.worker_ai_turns add column state text; alter table private.worker_ai_saves alter column created_at set default statement_timestamp(); alter table public.ai_conversations add column purpose text, add column status text, add column completed_at timestamptz; alter table private.work_taxonomy_categories alter column id set default gen_random_uuid(); create table public.marketplace_responses(id uuid,worker_account_id uuid,worker_profile_id uuid,need_id uuid,current_version integer,submitted_against_need_revision integer); create table private.fixture_requeues(account_id uuid); create function private.requeue_open_needs_for_worker_v5(uuid) returns integer language plpgsql as $$begin insert into private.fixture_requeues values($1);return 1;end$$; create function private.worker_location_document(uuid) returns jsonb language sql as $$select '{\"city\":\"\",\"operatingCountryCode\":null,\"radiusKm\":15,\"approximatePosition\":null,\"revision\":\"fixture\"}'::jsonb$$; create function public.rpc_save_worker_location(text,jsonb,boolean) returns void language plpgsql as $$begin raise exception 'UNEXPECTED_LOCATION_WRITE';end$$; create or replace function private.worker_ai_initial(uuid) returns jsonb language sql as $$select '{\"availability\":{}}'::jsonb$$;");
   // Existing V1 functions must resolve even in a nonselected SQL branch.
   // Use the actual DEV bodies rather than a permissive fake fingerprint or category reader.
   await db.exec("alter table private.work_taxonomy_aliases add column locale text default 'sr'; drop function private.provider_service_categories_v1(uuid);");
@@ -835,6 +859,13 @@ test('AI-15.3 existing owned binding candidate is source-only and pairs V2 with 
   assert.equal(await rowCount('public.app_profiles','id',profile2),0);
   assert.equal(await rowCount('private.worker_ai_saves','review_id',review2),0);
   assert.deepEqual(await boundSnapshot(db),snapshot2);
+  // A direct-origin receipt cannot use an ordinary profile request key, even
+  // if the stored digest is genuine. No additional session or writer is opened.
+  const badSource={...saveSigned,activate:false,applicationServiceSource:{schema:'APPLICATION_SERVICE_SOURCE_V2',applicationId:appSourceId}};
+  await db.query("update private.worker_ai_reviews set envelope=$2::jsonb where id=$1",[review2,JSON.stringify(badSource)]);
+  await assert.rejects(saveWorker(),/APPLICATION_SERVICE_TASK_CHANGED/);
+  assert.equal(await rowCount('public.app_profiles','id',profile2),0);
+  assert.equal(await rowCount('private.worker_ai_saves','review_id',review2),0);
   await db.query("update private.worker_ai_reviews set envelope=$2::jsonb where id=$1",[review2,JSON.stringify(saveSigned)]);
   await db.exec("alter table private.work_taxonomy_worker_bindings_v1 add constraint fixture_save_abort check(owner_account_id<>'"+owner2+"')");
   await assert.rejects(saveWorker(),/fixture_save_abort/);
