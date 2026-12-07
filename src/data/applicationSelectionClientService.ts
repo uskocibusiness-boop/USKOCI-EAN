@@ -2,7 +2,7 @@ import { APPLICATION_NOTE_CONTACT_MESSAGE, textHasContact } from '../contracts/c
 import type { Ishod, IzborKomanda, Izvor, PodnesiPrijavuKomanda } from './ports';
 import { calendarFailure } from './calendarErrors';
 import { calendarInstant } from '../lib/calendarTime';
-import { failure, positiveInteger, readOwnedResult, record, sameId, uuid, type ReceiptAccount } from './serverReceipt';
+import { failure, positiveInteger, readOwnedResult, readReceipt, record, sameId, uuid, type ReceiptAccount } from './serverReceipt';
 import { supabaseKlijent } from './supabaseClient';
 import { sesijaSada } from '../store/sesija';
 import { APPLICATION_SCOPE_V2_UNAVAILABLE, APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE, applicationScopeV2Built } from './applicationServiceOfferGate';
@@ -271,9 +271,9 @@ export function readApplicationSubmitResult(k: PodnesiPrijavuKomanda, account: R
   // WI-23 A: the scope_v2 readers are not on the server; never call them while the build flag is off.
   if (k.executionScope !== undefined && !applicationScopeV2Built())
     return Promise.resolve(failure(APPLICATION_SCOPE_V2_UNAVAILABLE, APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE));
-  return readOwnedResult({ account, errors: applicationSelectionErrors,
+  return readReceipt({ account, errors: applicationSelectionErrors,
     fallback: 'APPLICATION_SUBMIT_RESULT_UNAVAILABLE', invalid: 'APPLICATION_SUBMIT_RESULT_INVALID',
-    request: () => supabaseKlijent().rpc(k.executionScope !== undefined ? 'rpc_read_response_submit_result_with_scope_v2' : k.providerCapacity === undefined ? 'rpc_read_response_submit_result' : 'rpc_read_response_submit_result_with_capacity_v1', args),
+    rpc: k.executionScope !== undefined ? 'rpc_read_response_submit_result_with_scope_v2' : k.providerCapacity === undefined ? 'rpc_read_response_submit_result' : 'rpc_read_response_submit_result_with_capacity_v1', args,
     decode(raw): ApplicationSubmitReadback | null {
       const envelope = record(raw);
       if (!envelope || envelope.authoritative !== true || typeof envelope.found !== 'boolean') return null;
@@ -299,9 +299,9 @@ export function readSelectionResult(k: IzborKomanda, account: ReceiptAccount): P
   const args = selectionArguments(k);
   if (!args) return Promise.resolve(failure('SELECTION_COMMAND_INVALID', 'Ponovo otvorite konkretnu prijavu pre izbora.'));
   const exact = (row: Record<string, unknown>, keys: readonly string[]) => Object.keys(row).length === keys.length && keys.every(key => Object.hasOwn(row, key));
-  return readOwnedResult({ account, errors: applicationSelectionErrors,
+  return readReceipt({ account, errors: applicationSelectionErrors,
     fallback: 'SELECTION_RESULT_UNAVAILABLE', invalid: 'SELECTION_RESULT_INVALID',
-    request: () => supabaseKlijent().rpc('rpc_read_selection_result', { ...args, p_covered_slots: k.mesta }),
+    rpc: 'rpc_read_selection_result', args: { ...args, p_covered_slots: k.mesta },
     decode(raw): SelectionReadback | null {
       const envelope = record(raw);
       if (!envelope || !exact(envelope, ['schema', 'authoritative', 'found', 'result'])
@@ -412,10 +412,10 @@ export function readSelectedAgreement(potrebaId: string, prijavaId: string): Pro
   if (!owner.user?.id) return Promise.resolve(failure('AUTH_REQUIRED', 'Prijavite se da otvorite Dogovor.'));
   const account = { accountId: owner.user.id, accountRevision: owner.accountRevision };
   return readOwnedResult({ account, errors: {}, fallback: 'SELECTION_LINK_UNAVAILABLE', invalid: 'SELECTION_LINK_INVALID',
-    request: () => supabaseKlijent().from('need_selections')
+    request: signal => supabaseKlijent().from('need_selections')
       .select('need_id,response_id,status,agreements(id,need_id,selected_response_id)')
       .eq('need_id', potrebaId).eq('response_id', prijavaId).eq('status', 'SELECTED')
-      .eq('selected_by_account_id', account.accountId).maybeSingle(),
+      .eq('selected_by_account_id', account.accountId).abortSignal(signal).maybeSingle(),
     decode(raw) {
       if (raw === null) return { dogovorId: null };
       const selection = record(raw);
@@ -432,8 +432,8 @@ export function readSelectedAgreement(potrebaId: string, prijavaId: string): Pro
 
 export type ApplicationCapacityContext = Readonly<{ categoryId: string; capacity: 'PRIVATE' | 'BUSINESS' | 'UNKNOWN'; revision: number; executionScopes?: readonly ('ON_SITE' | 'REMOTE')[] }>;
 export function readApplicationCapacity(needId: string, needRevision: number, profileId: string, account: ReceiptAccount): Promise<Ishod<ApplicationCapacityContext>> {
-  return readOwnedResult({account, errors: applicationSelectionErrors, fallback:'APPLICATION_CAPACITY_READ_FAILED', invalid:'APPLICATION_CAPACITY_INVALID',
-    request:()=>supabaseKlijent().rpc('rpc_get_application_provider_capacity_v1',{p_need_id:needId,p_need_revision:needRevision,p_worker_profile_id:profileId}),
+  return readReceipt({account, errors: applicationSelectionErrors, fallback:'APPLICATION_CAPACITY_READ_FAILED', invalid:'APPLICATION_CAPACITY_INVALID',
+    rpc:'rpc_get_application_provider_capacity_v1',args:{p_need_id:needId,p_need_revision:needRevision,p_worker_profile_id:profileId},
     decode(raw) {
       const r=record(raw);
       if (!r || r.authoritative!==true || !sameId(r.accountId,account.accountId) || !sameId(r.needId,needId) || r.needRevision!==needRevision
