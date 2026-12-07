@@ -58,6 +58,7 @@ export function workerReviewPresentable(snapshot: WorkerAiSnapshot): boolean {
   if (!review || snapshot.status !== 'OPEN' || snapshot.stale || snapshot.safety !== 'ALLOW'
     || review.accountId !== snapshot.accountId || review.conversationId !== snapshot.conversationId
     || review.profileId !== snapshot.profileId || review.revision !== snapshot.revision
+    || JSON.stringify(ordered(review.profile)) !== JSON.stringify(ordered(snapshot.candidate))
     || !review.canAccept || review.missingRequired.length || review.classificationState !== 'READY'
     || review.providerCapacityPolicy!==WORKER_PROVIDER_CAPACITY_POLICY
     || !review.profile.skills.length || review.reviewedProviderCapacities?.length!==review.profile.skills.length

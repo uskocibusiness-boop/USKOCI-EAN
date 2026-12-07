@@ -201,6 +201,7 @@ function harness(kind = 'task', options = {}) {
   let component = Route;
   return {
     clock, app, calls, session, load,
+    get workerSnapshot() { return worker; },
     get tree() { return tree; },
     async mount(probe) { component = probe ?? Route; await act(async () => { tree = create(React.createElement(Focus.Provider, { value: focus }, React.createElement(component))); }); },
     async advance(ms, deliver = true) { await act(async () => clock.jump(ms, deliver)); },
@@ -281,6 +282,25 @@ test('task retained callbacks cannot dispatch for a background or replaced accou
   const publish = h.publish(); await h.state('background'); await h.press(publish); assert.equal(h.count('acceptAndPublish'), 0);
   await h.state('active'); h.session.user = { id: ID(99) }; await h.press(publish); assert.equal(h.count('acceptAndPublish'), 0);
 }));
+test('worker signed review must display the exact current candidate, ignoring object key order', () => {
+  const h = harness('worker');
+  const {workerReviewPresentable, workerReviewReady} = h.load('src/features/ai/intake/intakeReviewReadiness.ts');
+  const base = h.workerSnapshot;
+  assert.equal(workerReviewPresentable(base), true);
+  assert.equal(workerReviewReady(base, START), true);
+  for (const profile of [
+    {...base.candidate, bio: 'Stari opis.'},
+    {...base.candidate, skills: ['Prevoz']},
+    {...base.candidate, displayName: 'Drugo ime'},
+  ]) {
+    const changed = {...base, review: {...base.review, profile}};
+    assert.equal(workerReviewPresentable(changed), false);
+    assert.equal(workerReviewReady(changed, START), false);
+  }
+  const reordered = {...base, review: {...base.review, profile: Object.fromEntries(Object.entries(base.candidate).reverse())}};
+  assert.equal(workerReviewReady(reordered, START), true);
+  assert.equal(workerReviewReady({...base, safety: 'CLARIFY'}, START), false);
+});
 test('worker opened review remains visible at expiry with save disabled', () => scenario('worker', {}, async h => {
   await h.press(h.button('Pregledajte radni profil')); await h.advance(10_001);
   assert.equal(h.tree.root.findAllByType('WorkerAiReviewDetails').length, 1);
