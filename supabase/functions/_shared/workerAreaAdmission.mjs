@@ -186,7 +186,11 @@ export function guardWorkerAreaOutput(output, userText, context) {
   }
   // Areas live only in the area list. A bio sentence of Gemini's that claims an area is left out of the bio;
   // unchanged sentences the person already owns stay as they are.
-  if (typeof patch.bio === 'string') {
+  // A complete verbatim user-authored description is not Gemini inventing
+  // territory. Keep it as description only; the resolver/typed area list
+  // still exclusively owns work coverage. Rejected area lists above and in
+  // the resolver still withhold coupled bio edits.
+  if (typeof patch.bio === 'string' && patch.bio.trim() !== String(userText ?? '').trim()) {
     const ownedBio = typeof context?.candidate?.bio === 'string'
       ? new Set(context.candidate.bio.trim().split(/(?<=[.!?])\s+/u)) : new Set();
     const sentences = patch.bio.trim().split(/(?<=[.!?])\s+/u);
