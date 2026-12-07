@@ -199,20 +199,21 @@ export function withUnresolvedSinglePassReply(turn, built, plan, serviceHint, te
   // WI-30 (DEV probe 06.12.2026): an unconfirmed mode of an EARLIER service must not take every turn. When the model already asks
   // its own real question (about what the person just said), that question stays; the mode is asked once the model has nothing
   // left to ask, so the person is never looped on one old service while talking about another.
-  const ownQuestion = turn.dialogue?.next !== 'REVIEW' && typeof turn.assistantMessage === 'string'
-    && turn.assistantMessage.includes('?') && !PREMATURE_READINESS_OR_SAVE_RE.test(turn.assistantMessage.trim());
+  const cleanMessage = typeof turn.assistantMessage === 'string' ? turn.assistantMessage.trim() : '';
+  const prematureClaim = PREMATURE_READINESS_OR_SAVE_RE.test(cleanMessage);
+  const ownQuestion = turn.dialogue?.next !== 'REVIEW' && cleanMessage.includes('?') && !prematureClaim;
   const question = built?.clarifications?.[0]?.ambiguityPrompt
     || (unconfirmedService && !ownQuestion ? `Da li uslugu „${unconfirmedService}“ pružate na lokaciji, onlajn ili na oba načina?` : null);
   // NEED: unchanged input with no new classification outcome permits ordinary
   // conversation, not a readiness claim. Use the existing explicit-claim guard,
   // not a second list of generic words (price confirmation is not publication).
   if (!question && options.allowOrdinaryNeedAcknowledgement && knownService && !built && !plan
-      && turn.dialogue?.next === 'ACK' && !PREMATURE_READINESS_OR_SAVE_RE.test(turn.assistantMessage.trim())) return turn;
+      && turn.dialogue?.next === 'ACK' && !prematureClaim) return turn;
   // An ordinary question can still collect a missing business fact. An internal
   // REVIEW invitation, however natural the prose, cannot certify an absent plan.
   // A validated work distinction takes precedence over a generic invitation.
-  if (!question && turn.dialogue?.next === 'ANSWER') return turn;
-  if (!question && turn.dialogue?.next !== 'REVIEW' && turn.assistantMessage.includes('?')) return turn;
+  if (!question && turn.dialogue?.next === 'ANSWER' && !prematureClaim) return turn;
+  if (!question && ownQuestion) return turn;
   // A complete semantic proposal still awaits SQL's catalog decision. Neither
   // READY nor failure is known here. This reply is stored/delivered only after
   // the durable completion; acknowledge conversation data, never profile Save.
@@ -223,9 +224,8 @@ export function withUnresolvedSinglePassReply(turn, built, plan, serviceHint, te
     && Array.isArray(built?.unresolvedServices) && built.unresolvedServices.length > 0
     && built.unresolvedServices.every(service => plan.proposals.some(proposal => proposal.service === service
       && ['REUSE_EXISTING', 'EXTEND_MODE'].includes(proposal.action)));
-  const cleanMessage = typeof turn.assistantMessage === 'string' ? turn.assistantMessage.trim() : '';
   if (!question && pendingSemanticOnly && turn.dialogue?.next !== 'REVIEW'
-      && cleanMessage.length > 0 && !PREMATURE_READINESS_OR_SAVE_RE.test(cleanMessage)) {
+      && cleanMessage.length > 0 && !prematureClaim) {
     return turn.dialogue ? { ...turn, dialogue: { ...turn.dialogue, next: 'ACK', questionKey: 'NONE' } } : turn;
   }
   // An absent or failed plan does not prove that a human fact is missing.
