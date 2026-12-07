@@ -90,7 +90,7 @@ const scrubAreaBio = text => text.split(/(?<=[.!?])\s+|[,;]\s*/u).map(part => pa
 export function workerAreaFailureReply(message, code) {
   if (code === 'WORKER_AREA_INVALID' || code === 'WORKER_AREA_UNRESOLVED') {
     const question = clarificationQuestion(message);
-    if (question && /\b(?:gde|grad\w*|mest\w*|područ\w*|okolin\w*|udaljen\w*|radijus|kilomet\w*|km)\b/iu.test(question))
+    if (question && /(?:^|[^\p{L}])(?:gde|grad\p{L}*|mest\p{L}*|područ\p{L}*|okolin\p{L}*|udaljen\p{L}*|radijus|kilomet\p{L}*|km)(?=$|[^\p{L}])/iu.test(normalize(question)))
       return question;
     // WI-30 (DEV probe 06.12.2026): "Vračar i Stari grad" or "Surčin i Zemun" got a technical paragraph. Work areas are kept
     // per city today, so ask that, once, in plain words; nothing already in the draft is lost.
