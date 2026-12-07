@@ -155,7 +155,7 @@ describe('Worker geocoder keeps distinct same-name OSM objects unresolved',()=>{
   });
 });
 
-test('verbatim user biography keeps geographic experience without granting work coverage', () => {
+it('verbatim user biography keeps geographic experience without granting work coverage', () => {
   for(const bio of ['Završio sam fakultet u Srbiji.','Radno iskustvo sam stekao u Vojvodini.','Искуство сам стекао у Србији.']) {
     const output={safety:'ALLOW',assistantMessage:'U redu.',patch:{bio}};
     const context={candidate:{bio:'Prethodni opis',workAreas:[]}};
