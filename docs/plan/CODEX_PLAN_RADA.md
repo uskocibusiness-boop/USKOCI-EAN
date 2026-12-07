@@ -8196,3 +8196,7 @@ Potvrđen AI-13.2 baseline `ad1109c12e964a641a7fc1289bfb0a7b1bb5b0aa`, CI 477230
 
 ### 07.12.2026 — AI-13.6 typed snapshot binding (IZVOR)
 - AI-13.5 CI 47786487941 2498/2498 PASS, TS+Deno PASS. All relevant branches are ancestors. DEV read-only: 16 FKs to canonical categories; seven exact label/mode collisions identified; no automatic merge. Live leaf authority and V1 32-hex contracts inventoried. Guarded SQL snapshot now binds exact typed content with SHA-256, V2 bound proposal admission separate from V1 and seed. Local JS 9 cases / 45 assertions PASS; full CI pending. No DEV/PROD changes, paid calls, reset or merge. See AI-13 proof; transactional review/Save, catalog mapping and runtime migration remain open.
+
+
+### 07.12.2026 — AI-13.7 identity transition preview (IZVOR)
+- DEV read-only: 16 FK columns checked for 7 exact collisions; 5 additional alias conflicts. Offline explicit mapping preview with graph validation and retained IDs, never a hosted conversion; three scope expansions require consent review. Two isolated test callbacks / 42 assertions PASS, full CI pending. See AI-13 proof. No reset, DEV/PROD writes or deployment.

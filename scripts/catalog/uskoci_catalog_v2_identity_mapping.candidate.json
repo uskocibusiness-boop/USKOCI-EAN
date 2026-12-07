@@ -1,0 +1,192 @@
+{
+  "schema": "CATALOG_IDENTITY_MAPPING_CANDIDATE_V2",
+  "status": "SOURCE_ONLY_REVIEW_REQUIRED",
+  "observedDevCatalogVersion": 40,
+  "observedDate": "2026-12-07",
+  "foreignKeyConstraintsInspected": 16,
+  "entries": [
+    {
+      "candidateId": "a1300000-0000-4000-8000-000000000340",
+      "existingId": "00000000-0000-4000-8000-000000000105",
+      "label": "Bravarski radovi",
+      "modes": [
+        "ON_SITE"
+      ],
+      "oldState": "ESTABLISHED",
+      "oldParentId": "00000000-0000-4000-8000-000000000011",
+      "oldParentLabel": "Majstori i zanatski radovi",
+      "oldEstablishedChildren": 0,
+      "candidateParentId": "a1300000-0000-4000-8000-000000000339",
+      "candidateEstablishedChildren": 0,
+      "nonzeroForeignKeyReferences": {
+        "aliases": 3,
+        "category_modes": 1
+      },
+      "decision": "RETAIN_ID_CANDIDATE_REQUIRES_REVIEW"
+    },
+    {
+      "candidateId": "a1300000-0000-4000-8000-000000000013",
+      "existingId": "00000000-0000-4000-8000-000000000104",
+      "label": "Keramičarski radovi",
+      "modes": [
+        "ON_SITE"
+      ],
+      "oldState": "ESTABLISHED",
+      "oldParentId": "00000000-0000-4000-8000-000000000011",
+      "oldParentLabel": "Majstori i zanatski radovi",
+      "oldEstablishedChildren": 0,
+      "candidateParentId": "a1300000-0000-4000-8000-000000000003",
+      "candidateEstablishedChildren": 3,
+      "nonzeroForeignKeyReferences": {
+        "aliases": 3,
+        "category_modes": 1
+      },
+      "decision": "RETAIN_ID_CANDIDATE_REQUIRES_REVIEW"
+    },
+    {
+      "candidateId": "a1300000-0000-4000-8000-000000000028",
+      "existingId": "00000000-0000-4000-8000-000000000101",
+      "label": "Vodoinstalaterski radovi",
+      "modes": [
+        "ON_SITE"
+      ],
+      "oldState": "ESTABLISHED",
+      "oldParentId": "00000000-0000-4000-8000-000000000011",
+      "oldParentLabel": "Majstori i zanatski radovi",
+      "oldEstablishedChildren": 0,
+      "candidateParentId": "a1300000-0000-4000-8000-000000000027",
+      "candidateEstablishedChildren": 4,
+      "nonzeroForeignKeyReferences": {
+        "aliases": 5,
+        "categories.superseded_by": 1,
+        "category_modes": 1,
+        "need_snapshots": 1,
+        "public.needs": 2
+      },
+      "decision": "RETAIN_ID_CANDIDATE_REQUIRES_REVIEW"
+    },
+    {
+      "candidateId": "a1300000-0000-4000-8000-000000000069",
+      "existingId": "054d1aae-2d12-4697-9acf-06d800b0a090",
+      "label": "Montaža televizora na zid",
+      "modes": [
+        "ON_SITE"
+      ],
+      "oldState": "ESTABLISHED",
+      "oldParentId": "00000000-0000-4000-8000-000000000110",
+      "oldParentLabel": "Sitne kućne popravke (Hausmajstor)",
+      "oldEstablishedChildren": 0,
+      "candidateParentId": "a1300000-0000-4000-8000-000000000061",
+      "candidateEstablishedChildren": 0,
+      "nonzeroForeignKeyReferences": {
+        "audit": 1,
+        "category_modes": 1
+      },
+      "decision": "RETAIN_ID_CANDIDATE_REQUIRES_REVIEW"
+    },
+    {
+      "candidateId": "a1300000-0000-4000-8000-000000000093",
+      "existingId": "00000000-0000-4000-8000-000000000505",
+      "label": "Pranje i peglanje veša",
+      "modes": [
+        "ON_SITE"
+      ],
+      "oldState": "ESTABLISHED",
+      "oldParentId": "00000000-0000-4000-8000-000000000015",
+      "oldParentLabel": "Čišćenje i održavanje prostora",
+      "oldEstablishedChildren": 0,
+      "candidateParentId": "a1300000-0000-4000-8000-000000000080",
+      "candidateEstablishedChildren": 0,
+      "nonzeroForeignKeyReferences": {
+        "category_modes": 1
+      },
+      "decision": "RETAIN_ID_CANDIDATE_REQUIRES_REVIEW"
+    },
+    {
+      "candidateId": "a1300000-0000-4000-8000-000000000159",
+      "existingId": "2f593abd-fa08-4ad7-ba3f-54b3e96a014e",
+      "label": "Časovi engleskog jezika",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ],
+      "oldState": "ESTABLISHED",
+      "oldParentId": "00000000-0000-4000-8000-000000000802",
+      "oldParentLabel": "Časovi stranih jezika",
+      "oldEstablishedChildren": 0,
+      "candidateParentId": "a1300000-0000-4000-8000-000000000158",
+      "candidateEstablishedChildren": 2,
+      "nonzeroForeignKeyReferences": {
+        "audit": 2,
+        "category_modes": 2,
+        "need_snapshots": 5,
+        "worker_capabilities": 2,
+        "public.needs": 5
+      },
+      "decision": "RETAIN_ID_CANDIDATE_REQUIRES_REVIEW"
+    },
+    {
+      "candidateId": "a1300000-0000-4000-8000-000000000163",
+      "existingId": "06d73d2f-2768-49e1-b277-8708c6ddf948",
+      "label": "Časovi francuskog jezika",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ],
+      "oldState": "ESTABLISHED",
+      "oldParentId": "00000000-0000-4000-8000-000000000802",
+      "oldParentLabel": "Časovi stranih jezika",
+      "oldEstablishedChildren": 0,
+      "candidateParentId": "a1300000-0000-4000-8000-000000000158",
+      "candidateEstablishedChildren": 0,
+      "nonzeroForeignKeyReferences": {
+        "audit": 2,
+        "category_modes": 2,
+        "worker_capabilities": 2
+      },
+      "decision": "RETAIN_ID_CANDIDATE_REQUIRES_REVIEW"
+    }
+  ],
+  "aliasConflicts": [
+    {
+      "candidateId": "a1300000-0000-4000-8000-000000000080",
+      "label": "Čišćenje i održavanje",
+      "oldAlias": "Чишћење и одржавање",
+      "oldLabel": "Čišćenje i održavanje prostora",
+      "oldId": "00000000-0000-4000-8000-000000000015",
+      "decision": "NO_AUTOMATIC_REUSE"
+    },
+    {
+      "candidateId": "a1300000-0000-4000-8000-000000000128",
+      "label": "Košenje trave",
+      "oldAlias": "kosenje trave",
+      "oldLabel": "Košenje trave i održavanje travnjaka",
+      "oldId": "00000000-0000-4000-8000-000000000601",
+      "decision": "NO_AUTOMATIC_REUSE"
+    },
+    {
+      "candidateId": "a1300000-0000-4000-8000-000000000035",
+      "label": "Montaža rasvete",
+      "oldAlias": "montaza rasvete",
+      "oldLabel": "Električarski radovi",
+      "oldId": "00000000-0000-4000-8000-000000000102",
+      "decision": "NO_AUTOMATIC_REUSE"
+    },
+    {
+      "candidateId": "a1300000-0000-4000-8000-000000000112",
+      "label": "Prevoz nameštaja",
+      "oldAlias": "prevoz namestaja",
+      "oldLabel": "Kombi prevoz tereta i robe",
+      "oldId": "00000000-0000-4000-8000-000000000301",
+      "decision": "NO_AUTOMATIC_REUSE"
+    },
+    {
+      "candidateId": "a1300000-0000-4000-8000-000000000104",
+      "label": "Utovar i istovar",
+      "oldAlias": "utovar i istovar",
+      "oldLabel": "Utovar, istovar i pretovar materijala",
+      "oldId": "00000000-0000-4000-8000-000000000203",
+      "decision": "NO_AUTOMATIC_REUSE"
+    }
+  ]
+}
