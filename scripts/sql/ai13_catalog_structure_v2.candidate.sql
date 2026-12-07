@@ -103,7 +103,7 @@ AS $function$
 DECLARE v_version bigint; v_envelope jsonb;
 BEGIN
  IF p_version IS NULL OR p_version NOT BETWEEN 1 AND 9007199254740991
-   OR p_fingerprint IS NULL OR p_fingerprint !~ '^[0-9a-f]{64} THEN
+   OR p_fingerprint IS NULL OR p_fingerprint !~ '^[0-9a-f]{64}$' THEN
    RAISE EXCEPTION 'CATALOG_V2_BINDING_INVALID' USING ERRCODE='22023';
  END IF;
  SELECT catalog_version INTO STRICT v_version

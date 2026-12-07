@@ -8208,3 +8208,7 @@ Potvrđen AI-13.2 baseline `ad1109c12e964a641a7fc1289bfb0a7b1bb5b0aa`, CI 477230
 
 ### 07.12.2026 — AI-13.9 existing catalog writer fence (IZVOR)
 - DEV read-only identifies four catalog writer routines sharing singleton lock; source-only private lock/binding guard uses same row, validates fresh V2 snapshot after lock, fails stale version/content, no grants. Rollback and isolated SQL test prepared; CI pending, no multi-session or integrated Save proof. No DEV/PROD changes. See AI-13 proof.
+
+
+### 07.12.2026 — AI-13.9a CI correction
+- AI-13.6 2500/2500 PASS. AI-13.9 CI 47790347369: 2502/2506, all 4 SQL failures caused by malformed new guard regex literal. Corrected SQL source, not tests; TS+Deno and AI-13.7/.8 tests passed. Fresh CI pending; DEV/PROD untouched.
