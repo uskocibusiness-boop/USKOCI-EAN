@@ -1,0 +1,70 @@
+// AI-13.2 candidate. Pure structural contract for the replacement catalog.
+// Not wired into live intake, SQL or dispatch. The model supplies meaning;
+// this module never chooses a category from a user phrase or stores aliases.
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const KINDS=new Set(['ROOT','GROUP','SERVICE']);
+const MODES=new Set(['ON_SITE','REMOTE']);
+const fail=code=>{throw new Error(code)};
+const record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+const exact=(v,keys)=>record(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
+const key=label=>label.normalize('NFKC').trim().replace(/\s+/gu,' ').toLocaleLowerCase('sr-Latn');
+function labelOk(label){
+ return typeof label==='string'&&label===label.trim()&&label.length>=2&&label.length<=160&&!/[\u0000-\u001f\u007f]/u.test(label)&&key(label)!=='ostalo';
+}
+function validKindModes(kind,modes){
+ return KINDS.has(kind)&&Array.isArray(modes)&&new Set(modes).size===modes.length&&modes.every(m=>MODES.has(m))
+   &&(kind==='SERVICE'?modes.length>0:modes.length===0);
+}
+
+/** A full, current server snapshot. Group/Service is explicit and is NOT inferred from depth or number of children. */
+export function validateCatalogTreeV2(snapshot){
+ if(!exact(snapshot,['version','rootId','nodes'])||!Number.isSafeInteger(snapshot.version)||snapshot.version<1||
+   !UUID.test(snapshot.rootId)||!Array.isArray(snapshot.nodes)||snapshot.nodes.length===0||snapshot.nodes.length>100000)fail('CATALOG_INVALID');
+ const byId=new Map(),siblingKeys=new Set(),children=new Map();
+ for(const n of snapshot.nodes){
+  if(!exact(n,['id','parentId','kind','label','modes'])||!UUID.test(n.id)||byId.has(n.id)||
+    !(n.parentId===null||UUID.test(n.parentId))||!labelOk(n.label)||!validKindModes(n.kind,n.modes))fail('NODE_INVALID');
+  if((n.id===snapshot.rootId)!==(n.kind==='ROOT')||(n.kind==='ROOT')!==(n.parentId===null))fail('ROOT_INVALID');
+  const sibling=(n.parentId??'root')+'|'+key(n.label);
+  if(siblingKeys.has(sibling))fail('DUPLICATE_SIBLING_LABEL');
+  siblingKeys.add(sibling);byId.set(n.id,Object.freeze({...n,modes:Object.freeze([...n.modes])}));
+  const list=children.get(n.parentId)??[];list.push(n.id);children.set(n.parentId,list);
+ }
+ if(!byId.has(snapshot.rootId))fail('ROOT_INVALID');
+ for(const n of byId.values())if(n.parentId!==null&&!byId.has(n.parentId))fail('ORPHAN_NODE');
+ const seen=new Set(),stack=[snapshot.rootId];
+ while(stack.length){
+  const id=stack.pop();if(seen.has(id))fail('CATALOG_CYCLE');seen.add(id);
+  for(const child of children.get(id)??[])stack.push(child);
+ }
+ if(seen.size!==byId.size)fail('CATALOG_CYCLE_OR_DISCONNECTED');
+// No arbitrary maximum semantic depth. Operational input size limits remain.
+ return {version:snapshot.version,rootId:snapshot.rootId,byId};
+}
+
+/** Reuse, extend, or create is a MODEL decision. Admission validates its shape;
+ * there is no synonym dictionary, label-based category lookup, implicit grant,
+ * automatic reparenting, or new root. Database writes are separate and atomic.
+ */
+export function validateCatalogProposalV2(tree,proposal){
+ if(!record(proposal)||proposal.version!==tree.version||!MODES.has(proposal.mode))fail('STALE_OR_INVALID_PROPOSAL');
+ const {action,mode}=proposal;
+ if(action==='REUSE_EXISTING'||action==='EXTEND_MODE'){
+  if(!exact(proposal,['version','action','mode','categoryId'])||!UUID.test(proposal.categoryId))fail('PROPOSAL_INVALID');
+  const selected=tree.byId.get(proposal.categoryId);
+  if(selected?.kind!=='SERVICE')fail('SERVICE_ID_REQUIRED');
+  if((action==='REUSE_EXISTING')!==selected.modes.includes(mode))fail('MODE_ACTION_INVALID');
+  return {action,categoryId:selected.id,mode};
+ }
+ if(!['CREATE_CHILD','CREATE_NEW_BRANCH'].includes(action)||!exact(proposal,['version','action','mode','parentId','path'])||
+   !UUID.test(proposal.parentId)||!Array.isArray(proposal.path)||!proposal.path.length||proposal.path.length>32)fail('PATH_INVALID');
+ const parent=tree.byId.get(proposal.parentId);
+ if(!parent||(action==='CREATE_NEW_BRANCH')!==(parent.kind==='ROOT'))fail('PARENT_INVALID');
+ for(const [i,n] of proposal.path.entries()){
+  if(!exact(n,['kind','label','modes'])||!labelOk(n.label)||n.kind==='ROOT'||!validKindModes(n.kind,n.modes))fail('PATH_NODE_INVALID');
+  if(i===0&&[...tree.byId.values()].some(existing=>existing.parentId===parent.id&&key(existing.label)===key(n.label)))fail('EXISTING_CHILD_REQUIRES_ID');
+ }
+ const last=proposal.path.at(-1);
+ if(last.kind!=='SERVICE'||!last.modes.includes(mode))fail('FINAL_SERVICE_REQUIRED');
+ return {action,parentId:parent.id,mode,path:proposal.path.map(n=>({kind:n.kind,label:n.label,modes:[...n.modes]}))};
+}

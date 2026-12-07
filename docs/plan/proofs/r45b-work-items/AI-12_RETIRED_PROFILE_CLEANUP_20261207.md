@@ -83,3 +83,8 @@ Four new real PGlite tests appended to existing baseline suite, covering positiv
 ## AI-12.8 — remove unreachable manual profile editor
 
 CI run 47720461013 (commit 3fb28eea): 2465/2465 PASS, TypeScript and Deno PASS, 0 skipped. All 8 isolated SQL tests passed. Removed in-memory legacy form state, manual save/retry/readback command path, equipment/team/availability draft fields and unused focus/change props from saved worker-profile route. Owned read, focus/account/background guards, scroll restoration, area and mode readiness, existing AI conversation entry, suspended profile and support remain. Replaced old manual-command helper with a small read-only view. Regression test now asserts there is no hidden manual editing callback, no legacy view fields and no direct profile write; stale account/background guards retained. This is a source candidate, full CI required to verify all external references and compiler coverage. Older public client service and wire V1 decoder are left intact until callers/SQL retirement is qualified. No DEV/PROD changes or paid calls.
+
+
+## AI-13.2 — explicit catalog node contract and owner decisions
+
+See [AI-13.2 catalog direction](AI-13_2_CATALOG_TREE_V2_DIRECTION_20261207.md). New source-only structural module and six tests. Local isolated V8 checks 6/6 PASS, no live wiring. The AI-13.1 resolver currently uses depth/ancestor-mode assumptions and must be revised to explicit node kinds before final adoption. No alias/leaf removal from live code yet. Preserve the green 2465/2465 baseline; new CI queued behind prior runs. No DEV/PROD mutation.
