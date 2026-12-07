@@ -177,6 +177,23 @@ BEGIN
  RETURN jsonb_build_object('action','HINT_CAPTURED','authority','NONE');
 END $function$;
 
+-- Classification continuity is narrower than the signed full review source:
+-- price, dates, messages, and confirmed pin coordinates do not reclassify work.
+-- Reuse this exact projection at capture and Prepare; no new table or grant.
+CREATE FUNCTION private.taxonomy_need_classification_digest_v2(p_account_id uuid,p_conversation_id uuid)
+RETURNS text LANGUAGE sql STABLE SECURITY INVOKER SET search_path='pg_catalog'
+AS $classification$
+ SELECT encode(extensions.digest(coalesce(jsonb_agg(jsonb_build_array(f.fact_key,
+   CASE WHEN f.fact_key='need.task_geography' THEN jsonb_build_object(
+     'mode',f.fact_value->'mode','acceptsRemote',coalesce(f.fact_value->'acceptsRemote','false'::jsonb))
+   ELSE f.fact_value END) ORDER BY f.fact_key,f.fact_value::text),'[]'::jsonb)::text,'sha256'),'hex')
+ FROM public.ai_structured_facts f
+ WHERE f.account_id=p_account_id AND f.conversation_id=p_conversation_id
+   AND f.superseded_at IS NULL AND f.status<>'UNKNOWN'
+   AND f.fact_key IN ('need.category','need.description','need.task_geography','need.handoff');
+$classification$;
+REVOKE ALL ON FUNCTION private.taxonomy_need_classification_digest_v2(uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
+
 CREATE OR REPLACE FUNCTION private.taxonomy_first_plan_complete_receipt_v1(p_account_id uuid, p_conversation_id uuid, p_client_request_id uuid, p_attempt_id uuid, p_purpose text, p_safety text, p_turn jsonb, p_taxonomy_plan jsonb, p_completion_digest text, p_was_completed boolean)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -336,6 +353,10 @@ BEGIN
    PERFORM private.taxonomy_validate_capture_v2(v_capture,p_purpose,v_expected);
    resolved:=jsonb_build_object('schema','CATALOG_CAPTURE_V2','state','RESOLVED',
      'inputDigest',v_input_digest,'catalogFingerprint',p_taxonomy_plan->>'catalogFingerprint');
+   IF p_purpose='NEED_SERVICE' THEN
+    resolved:=resolved||jsonb_build_object('classificationInputDigest',
+      private.taxonomy_need_classification_digest_v2(p_account_id,p_conversation_id));
+   END IF;
   EXCEPTION WHEN serialization_failure THEN
    IF SQLERRM IS DISTINCT FROM 'CATALOG_V2_BINDING_STALE' THEN RAISE; END IF;
    resolved:=jsonb_build_object('schema','CATALOG_CAPTURE_V2','state','DEFERRED','code','CATALOG_CHANGED',

@@ -119,6 +119,19 @@ BEGIN
    SELECT * INTO v_hint FROM private.work_taxonomy_gemini_turn_hints_v1 h
     WHERE h.purpose=p_purpose AND h.account_id=p_owner_account_id AND h.conversation_id=p_conversation_id
      AND h.source_fingerprint=v_source ORDER BY h.created_at DESC,h.id DESC LIMIT 1;
+   IF NOT FOUND AND p_purpose='NEED_SERVICE' THEN
+     -- A new price/date/pin or ordinary acknowledgement changes the full
+     -- signed review source, not the actual service. Only the newest owned
+     -- completed typed witness may survive; never fall back past a stale
+     -- or different classification to an older matching label.
+     SELECT * INTO v_hint FROM private.work_taxonomy_gemini_turn_hints_v1 h
+      WHERE h.purpose=p_purpose AND h.account_id=p_owner_account_id
+       AND h.conversation_id=p_conversation_id
+      ORDER BY h.created_at DESC,h.id DESC LIMIT 1;
+     IF NOT FOUND OR v_hint.catalog_resolution->>'classificationInputDigest'
+       IS DISTINCT FROM private.taxonomy_need_classification_digest_v2(p_owner_account_id,p_conversation_id)
+     THEN RETURN v_pending; END IF;
+   END IF;
    IF FOUND AND (v_hint.catalog_version IS DISTINCT FROM v_version
      OR v_hint.catalog_resolution->>'schema' IS DISTINCT FROM 'CATALOG_CAPTURE_V2'
      OR v_hint.catalog_resolution->>'state' IS DISTINCT FROM 'RESOLVED'

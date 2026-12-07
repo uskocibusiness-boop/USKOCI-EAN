@@ -285,6 +285,10 @@ test('typed first plan uses existing completion receipt and never invokes the ol
   await assert.rejects(db.exec(src),/TYPED_COMPLETION_INTEGRAL_REVIEW_REQUIRED/);await db.exec('ROLLBACK');
   // Actual receipt replacement; writer/legacy projection remain separately
   // pinned in the candidate. Fixture capture seam writes no category rows.
+  const helperStart=src.indexOf('CREATE FUNCTION private.taxonomy_need_classification_digest_v2(');
+  const helperEnd=src.indexOf('$classification$;',src.indexOf('AS $classification$',helperStart));
+  assert.ok(helperStart>=0&&helperEnd>helperStart);
+  await db.exec(src.slice(helperStart,helperEnd+'$classification$;'.length));
   const start=src.indexOf('CREATE OR REPLACE FUNCTION private.taxonomy_first_plan_complete_receipt_v1(');
   const end=src.indexOf('$function$;',src.indexOf('AS $function$',start));
   await db.exec(src.slice(start,end+'$function$;'.length));
@@ -301,6 +305,24 @@ test('typed first plan uses existing completion receipt and never invokes the ol
   assert.deepEqual(await complete(db,{p_taxonomy_plan:plan}),first);
   const resolution=(await db.query("select catalog_resolution from private.work_taxonomy_gemini_turn_hints_v1 where turn_id=$1",[T])).rows[0].catalog_resolution;
   assert.equal(resolution.schema,'CATALOG_CAPTURE_V2');assert.equal(resolution.catalogFingerprint,env.catalogFingerprint);
+  assert.match(resolution.classificationInputDigest,/^[0-9a-f]{64}$/);
+  // Execute the actual typed Prepare projection with the same receipt,
+  // not an independently simulated matching rule.
+  await db.exec("create function auth.uid() returns uuid language sql stable as $$select '"+A+"'::uuid$$;");
+  const prepare=fs.readFileSync(path.join(__dirname,'sql/ai16_owned_review_prepare_v2.candidate.sql'),'utf8');
+  const projectionStart=prepare.indexOf('CREATE OR REPLACE FUNCTION private.taxonomy_review_candidate_projection_v2(');
+  const projectionEnd=prepare.indexOf('$function$;',prepare.indexOf('AS $function$',projectionStart));
+  assert.ok(projectionStart>=0&&projectionEnd>projectionStart);
+  await db.exec(prepare.slice(projectionStart,projectionEnd+'$function$;'.length));
+  const project=async()=>(await db.query("select private.taxonomy_review_candidate_projection_v2('NEED_SERVICE',$1::jsonb,$2::jsonb,$3,$4) v",[JSON.stringify([SERVICE]),JSON.stringify([{service:SERVICE,mode:'ON_SITE'}]),A,C])).rows[0].v;
+  assert.equal((await project()).status,'READY');
+  await db.query("insert into public.ai_structured_facts(account_id,conversation_id,fact_key,fact_value) values($1,$2,'need.price','5000')",[A,C]);
+  assert.deepEqual((await project()).classificationCandidates,[proposal]);
+  await db.query("update public.ai_structured_facts set fact_value=fact_value||'{\"city\":\"Novi Sad\"}'::jsonb where fact_key='need.task_geography'");
+  assert.deepEqual((await project()).classificationCandidates,[proposal]);
+  await db.query("insert into public.ai_structured_facts(account_id,conversation_id,fact_key,fact_value) values($1,$2,'need.description',$3::jsonb)",[A,C,JSON.stringify('Drugačiji opis posla')]);
+  assert.equal((await project()).status,'PENDING_CLASSIFICATION');
+
   assert.equal((await db.query('select count(*)::int n from private.work_taxonomy_categories')).rows[0].n,2);
   await seed(db);
   const mixed={...plan,proposals:[proposal,{...proposal,mode:'REMOTE',handoff:{required:false}}]};
