@@ -3344,6 +3344,96 @@
       "modes": [
         "ON_SITE"
       ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000377",
+      "parentId": "a1300000-0000-4000-8000-000000000233",
+      "kind": "SERVICE",
+      "label": "Retuširanje fotografija",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000378",
+      "parentId": "a1300000-0000-4000-8000-000000000233",
+      "kind": "SERVICE",
+      "label": "Digitalna restauracija fotografija",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000379",
+      "parentId": "a1300000-0000-4000-8000-000000000228",
+      "kind": "SERVICE",
+      "label": "Digitalizacija štampanih fotografija",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000380",
+      "parentId": "a1300000-0000-4000-8000-000000000262",
+      "kind": "SERVICE",
+      "label": "Dizajn i redizajn prezentacija",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000381",
+      "parentId": "a1300000-0000-4000-8000-000000000256",
+      "kind": "SERVICE",
+      "label": "Formatiranje dokumenata",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000382",
+      "parentId": "a1300000-0000-4000-8000-000000000256",
+      "kind": "SERVICE",
+      "label": "Konverzija formata dokumenata",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000383",
+      "parentId": "a1300000-0000-4000-8000-000000000256",
+      "kind": "SERVICE",
+      "label": "Sređivanje tabela i formula",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000384",
+      "parentId": "a1300000-0000-4000-8000-000000000242",
+      "kind": "SERVICE",
+      "label": "Uređivanje i preoblikovanje tekstova",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000385",
+      "parentId": "a1300000-0000-4000-8000-000000000216",
+      "kind": "SERVICE",
+      "label": "Izrada tehničkih crteža i CAD dokumentacije",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000386",
+      "parentId": "a1300000-0000-4000-8000-000000000199",
+      "kind": "SERVICE",
+      "label": "Podešavanje i održavanje veb-hostinga",
+      "modes": [
+        "REMOTE"
+      ]
     }
   ]
 }
