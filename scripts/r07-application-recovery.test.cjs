@@ -60,7 +60,7 @@ function harness(wireResult = found(), { scopeV2 = false } = {}) {
     };
   }, rpc(name, args) {
     const call={name,args}; calls.push(call);
-    assert.ok(['rpc_read_response_submit_result','rpc_read_response_submit_result_with_scope_v2','rpc_read_response_submit_result_with_capacity_v1','rpc_read_selection_result','rpc_get_application_provider_capacity_v1','rpc_list_need_candidates','rpc_list_need_candidates_page'].includes(name), 'recovery may never dispatch the submit writer');
+    assert.ok(['rpc_read_response_submit_result','rpc_read_response_submit_result_with_scope_v2','rpc_read_response_submit_result_with_capacity_v1','rpc_read_selection_result','rpc_get_application_provider_capacity_v1','rpc_list_need_candidates','rpc_list_need_candidates_page','rpc_list_my_applications','rpc_list_my_applications_page'].includes(name), 'recovery may never dispatch the submit writer');
     const promise=(async()=>{
       if (controls.rpcHook) await controls.rpcHook(name, args);
       if (controls.failRpc) throw new Error('network unavailable');
@@ -402,4 +402,27 @@ test('candidate list and page share owned cancellation, including pre-cancelled 
     await assert.rejects(pending,/CANDIDATE_PAGE_UNAVAILABLE/);
     assert.equal(page.calls[1].signal.aborted,true);
   }finally{gate.resolve();}
+});
+
+test('personal application readers share owned transport and refuse duplicate or stale cards',async()=>{
+ const h=harness([]),reader=h.load('src/data/applicationClientService.ts').applicationClientService;
+ assert.deepEqual(await reader.mojePrijave(),[]);
+ assert.equal(h.calls[0].name,'rpc_list_my_applications');
+ assert.ok(h.calls[0].signal instanceof AbortSignal);
+ const row={applicationId:responseId,needId,needRevision:3,submittedNeedRevision:3,version:1,coveredSlots:1,priceRsd:1200,state:'SUBMITTED'};
+ const duplicate=harness([row,{...row,applicationId:responseId.toUpperCase()}]);
+ await assert.rejects(duplicate.load('src/data/applicationClientService.ts').applicationClientService.mojePrijave(),/MY_APPLICATIONS_INVALID_PROJECTION/);
+ const gate=deferred(),started=deferred(),stale=harness([row]);
+ stale.controls.rpcHook=async()=>{started.resolve();await gate.promise;};
+ const pending=stale.load('src/data/applicationClientService.ts').applicationClientService.mojePrijave();
+ await started.promise;stale.session.accountRevision++;gate.resolve();
+ await assert.rejects(pending,/AUTH_ACCOUNT_CHANGED/);
+ const paged=harness({items:[],hasMore:false,counts:{total:0,attention:0,active:0,finished:0},asOf:'2026-12-07T12:00:00Z'});
+ const pageReader=paged.load('src/data/applicationClientService.ts').applicationClientService;
+ const controller=new AbortController(),params={scope:'ALL',limit:30,cursor:null};
+ assert.deepEqual((await pageReader.mojePrijaveStrana(params,{signal:controller.signal})).items,[]);
+ assert.ok(paged.calls[0].signal instanceof AbortSignal);
+ controller.abort();
+ await assert.rejects(pageReader.mojePrijaveStrana(params,{signal:controller.signal}),/OWN_APPLICATIONS_PAGE_UNAVAILABLE/);
+ assert.equal(paged.calls.length,1);
 });
