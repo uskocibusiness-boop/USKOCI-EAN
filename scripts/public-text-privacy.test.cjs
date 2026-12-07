@@ -71,3 +71,20 @@ test('turn guard scrubs only title/description and tells the user once', async (
   const clean = { assistantMessage: 'Važi.', proposals: [{ key: 'need.description', value: 'Prevod 5 strana' }] };
   assert.equal(scrubPublicTaskProposals(clean).turn, clean, 'nothing removed leaves the turn untouched');
 });
+
+test('a clean public value cannot authorize a private display value', async () => {
+  const { scrubPublicTaskProposals } = await load();
+  const title = { key: 'need.title', value: 'Selidba', displayValue: '0641234567' };
+  const description = { key: 'need.description', value: 'Prenos kutija', displayValue: 'Prenos kutija, ulica Cara Dušana 5a, Zemun' };
+  const privateLocation = { key: 'need.exact_address', value: 'Cara Dušana 5a', displayValue: 'Cara Dušana 5a' };
+  const input = { assistantMessage: 'Koji termin Vam odgovara?', proposals: [title,description,privateLocation] };
+  const { turn, removed } = scrubPublicTaskProposals(input);
+  assert.deepEqual(removed.sort(),['CONTACT','EXACT_ADDRESS']);
+  assert.deepEqual(turn.proposals[0], {...title,displayValue:title.value});
+  assert.equal(turn.proposals[1].value, description.value);
+  assert.equal(turn.proposals[1].displayValue,'Prenos kutija, ulica Cara Dušana, Zemun');
+  assert.equal(turn.proposals[2],privateLocation);
+  assert.ok(turn.assistantMessage.endsWith(input.assistantMessage));
+  assert.equal(input.proposals[0],title);
+  assert.equal(scrubPublicTaskProposals(turn).turn,turn);
+});
