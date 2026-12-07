@@ -1,7 +1,7 @@
 import { decodeServiceHandoff, type ServiceHandoff } from '../contracts/serviceHandoff';
 import { sesijaSada } from '../store/sesija';
 import { decodeWorkerAiReview, workerAiClientService, type WorkerAiReview } from './workerAiClientService';
-import { failure, readOwnedResult, record, sameId, uuid, type ReceiptAccount } from './serverReceipt';
+import { failure, readOwnedResult, record, sameId, timestamp, uuid, type ReceiptAccount } from './serverReceipt';
 import { supabaseKlijent } from './supabaseClient';
 import { applicationServiceOfferV2Built } from './applicationServiceOfferGate';
 
@@ -134,7 +134,9 @@ export const applicationServiceClientService = {
     // Read, prepare and Save share the same readiness boundary. A stale receipt
     // must not reopen the retired direct offer while only the JA MOGU path is enabled.
     if (!applicationServiceOfferV2Built()) return failure('APPLICATION_SERVICE_OFFER_UNAVAILABLE', 'Usluga nije dodata. Možete je dodati u JA MOGU.');
-    if (value.state !== 'READY' || Date.parse(value.review.expiresAt) <= Date.now()
+    if (value.state !== 'READY' || !sameId(value.review.accountId, input.accountId)
+      || !sameId(value.review.profileId, input.profileId) || !timestamp(value.review.expiresAt)
+      || Date.parse(value.review.expiresAt) <= Date.now()
       || !value.review.classificationCandidates?.some(plan => 'reason' in plan && plan.reason ===
         `APPLICATION_SERVICE:${input.applicationId.toLowerCase()}:${input.applicationVersion}`)) {
       return failure('APPLICATION_SERVICE_EXPIRED', 'Usluga nije dodata. Pokušajte ponovo.');
