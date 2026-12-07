@@ -1,9 +1,9 @@
 import { legacyRpcFailure } from './legacyRpcFailure';
 import type { DogovorProjekcija, DogovorRadnje, PredlogIzmeneSazetak, UcesnikProjekcija } from '../contracts/projections';
-import { completionErrors, completionFailure } from './agreementCompletion';
+import { completionErrors } from './agreementCompletion';
 import type { Ishod, IzmenaKomanda, Izvor, PotvrdaZavrsetka } from './ports';
 import { calendarFailure } from './calendarErrors';
-import { failure, positiveInteger, readOwnedResult, record, sameId, timestamp, uuid, type ReceiptAccount } from './serverReceipt';
+import { failure, positiveInteger, readOwnedResult, readReceipt, record, sameId, timestamp, uuid, type ReceiptAccount } from './serverReceipt';
 import { calendarInstant } from '../lib/calendarTime';
 import { tacanTermin } from '../lib/tacanTermin';
 import { needScheduleText } from './needDetailPresentation';
@@ -802,12 +802,11 @@ export const agreementClientService: AgreementService = {
 
   async oznaciZavrsetak(dogovorId, verzija) {
     if (!uuid(dogovorId) || !positiveInteger(verzija)) return failure('COMPLETION_COMMAND_INVALID', 'Dogovor nije dostupan. Ponovo ga otvorite.');
-    const { data, error } = await supabase.rpc('rpc_mark_work_done', {
-      p_agreement_id: dogovorId, p_expected_terms_version: verzija,
-    });
-    // PKG-007: the pending-change and completion guards are known denials with their own copy.
-    if (error || !data) return completionFailure(error) ?? fail(error, 'COMPLETION_FAILED', 'Završetak nije mogao da se označi.');
-    return { ok: true, podatak: { rokPotvrdeIso: data } };
+    // Both completion actions use the owned command receipt boundary. An ACK
+    // still requires canonical workspace readback before showing success.
+    return readReceipt({ write: true, errors: completionErrors, fallback: 'COMPLETION_UNCONFIRMED', invalid: 'COMPLETION_RECEIPT_INVALID',
+      rpc: 'rpc_mark_work_done', args: { p_agreement_id: dogovorId, p_expected_terms_version: verzija },
+      decode: raw => timestamp(raw) ? { rokPotvrdeIso: raw } : null });
   },
 
   /** PKG-007 / GAP-0033: sole production owner of the requester confirmation. The
@@ -815,8 +814,8 @@ export const agreementClientService: AgreementService = {
    * required; the screen still confirms only by reading COMPLETED back. */
   async potvrdiZavrsetak(dogovorId, verzija) {
     if (!uuid(dogovorId) || !positiveInteger(verzija)) return failure('COMPLETION_COMMAND_INVALID', 'Dogovor nije dostupan. Ponovo ga otvorite.');
-    return readOwnedResult({ write: true, errors: completionErrors, fallback: 'COMPLETION_UNCONFIRMED', invalid: 'COMPLETION_RECEIPT_INVALID',
-      request: () => supabase.rpc('rpc_confirm_completion', { p_agreement_id: dogovorId, p_expected_terms_version: verzija }),
+    return readReceipt({ write: true, errors: completionErrors, fallback: 'COMPLETION_UNCONFIRMED', invalid: 'COMPLETION_RECEIPT_INVALID',
+      rpc: 'rpc_confirm_completion', args: { p_agreement_id: dogovorId, p_expected_terms_version: verzija },
       decode: raw => decodeCompletionReceipt(raw, dogovorId) });
   },
 };
