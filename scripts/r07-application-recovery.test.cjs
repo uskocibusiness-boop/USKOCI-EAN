@@ -58,12 +58,15 @@ function harness(wireResult = found(), { scopeV2 = false } = {}) {
       abortSignal(signal) { query.signal = signal; return this; },
       async maybeSingle() { return { data: structuredClone(controls.tableResult), error: null }; },
     };
-  }, async rpc(name, args) {
-    calls.push({ name, args });
-    assert.ok(['rpc_read_response_submit_result','rpc_read_response_submit_result_with_scope_v2'].includes(name), 'recovery may never dispatch the submit writer');
-    if (controls.rpcHook) await controls.rpcHook(name, args);
-    if (controls.failRpc) throw new Error('network unavailable');
-    return { data: structuredClone(wireResult), error: null };
+  }, rpc(name, args) {
+    const call={name,args}; calls.push(call);
+    assert.ok(['rpc_read_response_submit_result','rpc_read_response_submit_result_with_scope_v2','rpc_read_response_submit_result_with_capacity_v1','rpc_read_selection_result','rpc_get_application_provider_capacity_v1'].includes(name), 'recovery may never dispatch the submit writer');
+    const promise=(async()=>{
+      if (controls.rpcHook) await controls.rpcHook(name, args);
+      if (controls.failRpc) throw new Error('network unavailable');
+      return {data:structuredClone(wireResult),error:null};
+    })();
+    return Object.assign(promise,{abortSignal(signal){call.signal=signal;return promise;}});
   } };
   const stubs = {
     'src/data/supabaseClient.ts': { supabaseKlijent: () => wire },
@@ -357,4 +360,19 @@ test('WI-23 A: with the scope_v2 flag off, a scoped journal is not sent to a mis
  assert.equal(result.ok,false);
  assert.equal(h.calls.filter(call=>/^rpc_/.test(call.name)).length,0);
  assert.equal((await h.applicationCommandJournal.load(accountId,needId)).state,'PRESENT');
+});
+
+test('all application and selection readback RPCs and the agreement link forward the owned transport signal',async()=>{
+  const h=harness(),reader=h.load('src/data/applicationSelectionClientService.ts'),k=record().command;
+  await reader.readApplicationSubmitResult(k,h.account);
+  await reader.readApplicationSubmitResult({...k,providerCapacity:'PRIVATE',providerCapacityRevision:1},h.account);
+  await reader.readSelectionResult({potrebaId:needId,prijavaId:responseId,potrebaRevizija:3,prijavaVerzija:1,mesta:1,prijavaHash:'a'.repeat(64),clientRequestId:'r07-selection-request'},h.account);
+  await reader.readApplicationCapacity(needId,3,profileId,h.account);
+  await reader.readSelectedAgreement(needId,responseId);
+  assert.deepEqual(h.calls.map(c=>c.name),['rpc_read_response_submit_result','rpc_read_response_submit_result_with_capacity_v1','rpc_read_selection_result','rpc_get_application_provider_capacity_v1','table-read']);
+  for(const c of h.calls)assert.ok((c.query?.signal??c.signal) instanceof AbortSignal,c.name);
+  const mixed=harness(found(),{scopeV2:true});
+  await mixed.load('src/data/applicationSelectionClientService.ts').readApplicationSubmitResult({...k,providerCapacity:'PRIVATE',providerCapacityRevision:1,executionScope:'REMOTE'},mixed.account);
+  assert.equal(mixed.calls[0].name,'rpc_read_response_submit_result_with_scope_v2');
+  assert.ok(mixed.calls[0].signal instanceof AbortSignal);
 });
