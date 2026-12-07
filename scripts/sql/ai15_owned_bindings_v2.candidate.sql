@@ -574,7 +574,7 @@ BEGIN
      OR doc->'activate' IS DISTINCT FROM 'false'::jsonb
      OR jsonb_typeof(v_application_source->'selectedModes') IS DISTINCT FROM 'array'
    THEN RAISE EXCEPTION 'APPLICATION_SERVICE_TASK_CHANGED' USING ERRCODE='PT409'; END IF;
-   IF NOT (source ?& array['schema','applicationId','applicationVersion','needId','needRevision','categoryId','service','applicationScope','selectedModes','capacity','previousRevision'])
+   IF NOT (v_application_source ?& array['schema','applicationId','applicationVersion','needId','needRevision','categoryId','service','applicationScope','selectedModes','capacity','previousRevision'])
      OR (SELECT count(*) FROM jsonb_object_keys(v_application_source))<>11
      OR coalesce(v_application_source->>'capacity','') NOT IN ('PRIVATE','BUSINESS')
      OR coalesce(v_application_source->>'applicationScope','') NOT IN ('ON_SITE','REMOTE')
