@@ -8212,3 +8212,7 @@ Potvrđen AI-13.2 baseline `ad1109c12e964a641a7fc1289bfb0a7b1bb5b0aa`, CI 477230
 
 ### 07.12.2026 — AI-13.9a CI correction
 - AI-13.6 2500/2500 PASS. AI-13.9 CI 47790347369: 2502/2506, all 4 SQL failures caused by malformed new guard regex literal. Corrected SQL source, not tests; TS+Deno and AI-13.7/.8 tests passed. Fresh CI pending; DEV/PROD untouched.
+
+
+### 07.12.2026 — AI-13.10 semantic editorial review (IZVOR)
+- 374 nodes, 328 services, 45 groups, 13 branches. Language-pair scope, specialized cleaning, daily/seasonal and digital coverage corrected; no new DEV normalized key/ID/alias collisions. 12 isolated seed callbacks/267 assertions PASS. Directional scenarios are structural oracle, not live matching. Full CI and signed consent/cutover pending. No DEV/PROD changes.

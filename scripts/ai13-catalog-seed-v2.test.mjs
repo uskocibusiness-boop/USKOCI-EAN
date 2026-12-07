@@ -81,3 +81,49 @@ test('AI-13.7 identity preview rejects changed label, mode, parent, duplicate ta
   m=>m.status='APPROVED',
  ])assert.throws(()=>previewCatalogIdentityMappingV2(seed,mutate(fn)),/CATALOG_IDENTITY_PREVIEW_INVALID/);
 });
+
+
+test('AI-13.10 real catalog separates language pairs, specialist cleaning and ordinary home help',()=>{
+ for(const label of ['Prevođenje tekstova','Usmeno prevođenje']){
+  const n=find(label);assert.equal(n.kind,'GROUP');assert.deepEqual(n.modes,[]);
+  assert.throws(()=>validateCatalogProposalV2(tree,{version:seed.version,action:'REUSE_EXISTING',mode:'REMOTE',categoryId:n.id}),/SERVICE_ID_REQUIRED/);
+ }
+ const en=find('Prevođenje tekstova između srpskog i engleskog'),fr=find('Prevođenje tekstova između srpskog i francuskog');
+ assert.deepEqual(catalogServiceAncestorsV2(tree,fr.id,'REMOTE').map(x=>x.categoryId),[fr.id]);
+ assert.ok(!catalogServiceAncestorsV2(tree,fr.id,'REMOTE').some(x=>x.categoryId===en.id));
+ assert.ok(!catalogServiceAncestorsV2(tree,find('Čišćenje nakon renoviranja').id,'ON_SITE').some(x=>x.categoryId===find('Čišćenje stambenog prostora').id));
+ assert.ok(catalogServiceAncestorsV2(tree,find('Redovno čišćenje stana').id,'ON_SITE').some(x=>x.categoryId===find('Čišćenje stambenog prostora').id));
+ assert.deepEqual(find('Pomoć pri korišćenju telefona').modes,['ON_SITE','REMOTE']);
+});
+test('AI-13.10 directional ancestry scenarios prevent sibling, upward and GROUP matches',()=>{
+ const scenarios=[
+ ['Molerski radovi','Krečenje zidova','ON_SITE',true],
+ ['Krečenje zidova','Gletovanje zidova','ON_SITE',false],
+ ['Krečenje zidova','Molerski radovi','ON_SITE',false],
+ ['Molerski radovi','Postavljanje zidnih pločica','ON_SITE',false],
+ ['Završni građevinski radovi','Krečenje zidova','ON_SITE',false],
+ ['Matematika za osnovnu školu','Matematika za fakultet','REMOTE',false],
+ ['Časovi matematike','Matematika za fakultet','REMOTE',true],
+ ['Časovi engleskog jezika','Konverzacijski engleski','REMOTE',true],
+ ['Časovi engleskog jezika','Časovi francuskog jezika','REMOTE',false],
+ ['Utovar i istovar','Pomoć pri istovaru građevinskog materijala','ON_SITE',true],
+ ['Fizička pomoć','Pomoć pri slaganju robe na police','ON_SITE',false],
+ ['Pomoć pri nošenju stvari','Pomoć pri slaganju robe na police','ON_SITE',false],
+ ['Automatizacija poslovnih procesa','Automatizacija poslovnih procesa uz AI','REMOTE',true],
+ ['Obuka za korišćenje AI alata','Izrada AI asistenata','REMOTE',false],
+ ['Fotografija','Fotografisanje proizvoda','ON_SITE',false],
+ ['Servis računara','Servis laptopova','ON_SITE',true],
+ ['Servis laptopova','Servis računara','ON_SITE',false],
+ ['Čuvanje pasa','Čuvanje kunića','ON_SITE',false]
+ ];
+ for(const [worker,task,mode,expected] of scenarios){
+  const result=catalogServiceAncestorsV2(tree,find(task).id,mode).some(x=>x.categoryId===find(worker).id&&x.modeSupported);
+  assert.equal(result,expected,worker+' -> '+task);
+ }
+ assert.throws(()=>catalogServiceAncestorsV2(tree,find('Popravka i krpljenje pneumatika').id,'REMOTE'),/SERVICE_SCOPE_INVALID/);
+});
+test('AI-13.10 expanded source seed covers actual work without catch-all, keeping reviewed IDs',()=>{
+ for(const label of ["Pomoć pri sortiranju i pakovanju robe","Pomoć pri slaganju robe na police","Pomoć pri radu u plasteniku","Sortiranje i pakovanje poljoprivrednih proizvoda","Okopavanje i održavanje useva","Pomoć pri popunjavanju obrazaca","Pomoć pri zakazivanju termina","Časovi mađarskog jezika","Časovi slovačkog jezika","Časovi kineskog jezika","Časovi elektrotehnike","Časovi statistike","Časovi harmonike","Obuka za korišćenje AI alata","Izrada AI asistenata","Integracija AI funkcija u softver","Automatizacija poslovnih procesa uz AI","Deljenje promotivnog materijala","Prevođenje tekstova između srpskog i italijanskog","Prevođenje tekstova između srpskog i španskog","Prevođenje tekstova između srpskog i ruskog","Prevođenje tekstova između srpskog i mađarskog","Prevođenje tekstova između srpskog i slovačkog","Usmeno prevođenje između srpskog i engleskog","Usmeno prevođenje između srpskog i nemačkog","Usmeno prevođenje između srpskog i francuskog","Usmeno prevođenje između srpskog i mađarskog","Usmeno prevođenje između srpskog i ruskog","Servis mašina za sušenje veša","Popravka i krpljenje pneumatika","Oblikovanje obrva","Čuvanje kunića"])assert.equal(find(label).kind,'SERVICE');
+ assert.equal(seed.nodes.length,374);
+ assert.equal(seed.nodes.filter(n=>n.kind==='SERVICE').length,328);
+});

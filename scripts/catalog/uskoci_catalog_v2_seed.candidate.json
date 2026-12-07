@@ -744,7 +744,7 @@
     },
     {
       "id": "a1300000-0000-4000-8000-000000000085",
-      "parentId": "a1300000-0000-4000-8000-000000000081",
+      "parentId": "a1300000-0000-4000-8000-000000000080",
       "kind": "SERVICE",
       "label": "Čišćenje nakon renoviranja",
       "modes": [
@@ -2222,17 +2222,15 @@
     {
       "id": "a1300000-0000-4000-8000-000000000249",
       "parentId": "a1300000-0000-4000-8000-000000000242",
-      "kind": "SERVICE",
+      "kind": "GROUP",
       "label": "Prevođenje tekstova",
-      "modes": [
-        "REMOTE"
-      ]
+      "modes": []
     },
     {
       "id": "a1300000-0000-4000-8000-000000000250",
       "parentId": "a1300000-0000-4000-8000-000000000249",
       "kind": "SERVICE",
-      "label": "Prevođenje sa engleskog i na engleski",
+      "label": "Prevođenje tekstova između srpskog i engleskog",
       "modes": [
         "REMOTE"
       ]
@@ -2241,7 +2239,7 @@
       "id": "a1300000-0000-4000-8000-000000000251",
       "parentId": "a1300000-0000-4000-8000-000000000249",
       "kind": "SERVICE",
-      "label": "Prevođenje sa nemačkog i na nemački",
+      "label": "Prevođenje tekstova između srpskog i nemačkog",
       "modes": [
         "REMOTE"
       ]
@@ -2250,7 +2248,7 @@
       "id": "a1300000-0000-4000-8000-000000000252",
       "parentId": "a1300000-0000-4000-8000-000000000249",
       "kind": "SERVICE",
-      "label": "Prevođenje sa francuskog i na francuski",
+      "label": "Prevođenje tekstova između srpskog i francuskog",
       "modes": [
         "REMOTE"
       ]
@@ -2267,12 +2265,9 @@
     {
       "id": "a1300000-0000-4000-8000-000000000254",
       "parentId": "a1300000-0000-4000-8000-000000000242",
-      "kind": "SERVICE",
+      "kind": "GROUP",
       "label": "Usmeno prevođenje",
-      "modes": [
-        "ON_SITE",
-        "REMOTE"
-      ]
+      "modes": []
     },
     {
       "id": "a1300000-0000-4000-8000-000000000255",
@@ -2688,7 +2683,8 @@
       "kind": "SERVICE",
       "label": "Pomoć pri korišćenju telefona",
       "modes": [
-        "ON_SITE"
+        "ON_SITE",
+        "REMOTE"
       ]
     },
     {
@@ -3043,6 +3039,308 @@
       "parentId": "a1300000-0000-4000-8000-000000000339",
       "kind": "SERVICE",
       "label": "Popravka nakita",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000345",
+      "parentId": "a1300000-0000-4000-8000-000000000102",
+      "kind": "SERVICE",
+      "label": "Pomoć pri sortiranju i pakovanju robe",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000346",
+      "parentId": "a1300000-0000-4000-8000-000000000102",
+      "kind": "SERVICE",
+      "label": "Pomoć pri slaganju robe na police",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000347",
+      "parentId": "a1300000-0000-4000-8000-000000000126",
+      "kind": "SERVICE",
+      "label": "Pomoć pri radu u plasteniku",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000348",
+      "parentId": "a1300000-0000-4000-8000-000000000126",
+      "kind": "SERVICE",
+      "label": "Sortiranje i pakovanje poljoprivrednih proizvoda",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000349",
+      "parentId": "a1300000-0000-4000-8000-000000000126",
+      "kind": "SERVICE",
+      "label": "Okopavanje i održavanje useva",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000350",
+      "parentId": "a1300000-0000-4000-8000-000000000256",
+      "kind": "SERVICE",
+      "label": "Pomoć pri popunjavanju obrazaca",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000351",
+      "parentId": "a1300000-0000-4000-8000-000000000298",
+      "kind": "SERVICE",
+      "label": "Pomoć pri zakazivanju termina",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000352",
+      "parentId": "a1300000-0000-4000-8000-000000000158",
+      "kind": "SERVICE",
+      "label": "Časovi mađarskog jezika",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000353",
+      "parentId": "a1300000-0000-4000-8000-000000000158",
+      "kind": "SERVICE",
+      "label": "Časovi slovačkog jezika",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000354",
+      "parentId": "a1300000-0000-4000-8000-000000000158",
+      "kind": "SERVICE",
+      "label": "Časovi kineskog jezika",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000355",
+      "parentId": "a1300000-0000-4000-8000-000000000146",
+      "kind": "SERVICE",
+      "label": "Časovi elektrotehnike",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000356",
+      "parentId": "a1300000-0000-4000-8000-000000000146",
+      "kind": "SERVICE",
+      "label": "Časovi statistike",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000357",
+      "parentId": "a1300000-0000-4000-8000-000000000173",
+      "kind": "SERVICE",
+      "label": "Časovi harmonike",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000358",
+      "parentId": "a1300000-0000-4000-8000-000000000168",
+      "kind": "SERVICE",
+      "label": "Obuka za korišćenje AI alata",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000359",
+      "parentId": "a1300000-0000-4000-8000-000000000199",
+      "kind": "SERVICE",
+      "label": "Izrada AI asistenata",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000360",
+      "parentId": "a1300000-0000-4000-8000-000000000199",
+      "kind": "SERVICE",
+      "label": "Integracija AI funkcija u softver",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000361",
+      "parentId": "a1300000-0000-4000-8000-000000000207",
+      "kind": "SERVICE",
+      "label": "Automatizacija poslovnih procesa uz AI",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000362",
+      "parentId": "a1300000-0000-4000-8000-000000000267",
+      "kind": "SERVICE",
+      "label": "Deljenje promotivnog materijala",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000363",
+      "parentId": "a1300000-0000-4000-8000-000000000249",
+      "kind": "SERVICE",
+      "label": "Prevođenje tekstova između srpskog i italijanskog",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000364",
+      "parentId": "a1300000-0000-4000-8000-000000000249",
+      "kind": "SERVICE",
+      "label": "Prevođenje tekstova između srpskog i španskog",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000365",
+      "parentId": "a1300000-0000-4000-8000-000000000249",
+      "kind": "SERVICE",
+      "label": "Prevođenje tekstova između srpskog i ruskog",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000366",
+      "parentId": "a1300000-0000-4000-8000-000000000249",
+      "kind": "SERVICE",
+      "label": "Prevođenje tekstova između srpskog i mađarskog",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000367",
+      "parentId": "a1300000-0000-4000-8000-000000000249",
+      "kind": "SERVICE",
+      "label": "Prevođenje tekstova između srpskog i slovačkog",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000368",
+      "parentId": "a1300000-0000-4000-8000-000000000254",
+      "kind": "SERVICE",
+      "label": "Usmeno prevođenje između srpskog i engleskog",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000369",
+      "parentId": "a1300000-0000-4000-8000-000000000254",
+      "kind": "SERVICE",
+      "label": "Usmeno prevođenje između srpskog i nemačkog",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000370",
+      "parentId": "a1300000-0000-4000-8000-000000000254",
+      "kind": "SERVICE",
+      "label": "Usmeno prevođenje između srpskog i francuskog",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000371",
+      "parentId": "a1300000-0000-4000-8000-000000000254",
+      "kind": "SERVICE",
+      "label": "Usmeno prevođenje između srpskog i mađarskog",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000372",
+      "parentId": "a1300000-0000-4000-8000-000000000254",
+      "kind": "SERVICE",
+      "label": "Usmeno prevođenje između srpskog i ruskog",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000373",
+      "parentId": "a1300000-0000-4000-8000-000000000315",
+      "kind": "SERVICE",
+      "label": "Servis mašina za sušenje veša",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000374",
+      "parentId": "a1300000-0000-4000-8000-000000000306",
+      "kind": "SERVICE",
+      "label": "Popravka i krpljenje pneumatika",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000375",
+      "parentId": "a1300000-0000-4000-8000-000000000322",
+      "kind": "SERVICE",
+      "label": "Oblikovanje obrva",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000376",
+      "parentId": "a1300000-0000-4000-8000-000000000289",
+      "kind": "SERVICE",
+      "label": "Čuvanje kunića",
       "modes": [
         "ON_SITE"
       ]

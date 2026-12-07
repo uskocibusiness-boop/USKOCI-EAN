@@ -119,13 +119,13 @@ test('AI-13.8 new branch and mixed mode capture require one typed path/identity'
  assert.equal(singlePassCapturePlanV2({...worker,decisions:[known,extend]}).proposals.length,2);
  assert.equal(singlePassCapturePlanV2({...worker,decisions:[known,{...extend,categoryId:id(3)}]}),null);
 });
-test('AI-13.8 complete real seed prompt contains all typed nodes without aliases',async()=>{
+test('AI-13.8 complete current seed prompt contains all typed nodes without aliases',async()=>{
  const {singlePassTaxonomyInstructionV2}=await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
  const {readFileSync}=await import('node:fs');
  const seed=JSON.parse(readFileSync(new URL('./catalog/uskoci_catalog_v2_seed.candidate.json',import.meta.url),'utf8'));
  const prompt=singlePassTaxonomyInstructionV2({schema:'CATALOG_TREE_V2',snapshot:seed,catalogFingerprint:'e'.repeat(64)},'WORKER_CAPABILITY');
  const rows=JSON.parse(prompt.slice(prompt.indexOf('\n')+1));
- assert.equal(rows.length,342);assert.equal(rows.filter(r=>r[2]==='SERVICE').length,298);
+ assert.equal(rows.length,seed.nodes.length);assert.equal(rows.filter(r=>r[2]==='SERVICE').length,seed.nodes.filter(n=>n.kind==='SERVICE').length);
  assert.equal(rows.filter(r=>r[2]==='ROOT').length,1);assert.equal(rows.find(r=>r[3]==='Molerski radovi')[2],'SERVICE');
  assert.ok(rows.every(r=>r.length===5));assert.ok(singlePassTaxonomyInstructionV2(null,'NEED_SERVICE').includes('taxonomyDecisions=[]'));
 });

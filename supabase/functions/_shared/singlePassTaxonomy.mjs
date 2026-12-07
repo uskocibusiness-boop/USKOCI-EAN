@@ -278,7 +278,7 @@ export function singlePassTaxonomyInstructionV2(envelope,purpose){
  const role=purpose==='NEED_SERVICE'?'Classify one effective task service; both modes use one identity/path.':
   'Classify new or changed service/mode facts only; preserve unchanged owned identities and exclusions. Never transfer NEED facts.';
  const rules='Private taxonomyDecisions only. '+role+
-  ' Use semantic equivalence, not spelling. ROOT and GROUP organize; only SERVICE is selectable, including SERVICE with children. '+
+  ' Use semantic equivalence, not spelling. ROOT and GROUP organize; only SERVICE is selectable, including SERVICE with children.  A broad SERVICE covers actual descendants only when the person offers that breadth; never infer all language pairs, education levels or specialties from a vague profession. Ask one concrete question when the distinction matters. '+
   'REUSE_EXISTING: equivalent SERVICE ID with requested mode. EXTEND_MODE: equivalent SERVICE ID lacking mode. Both use empty parentId and path. '+
   'CREATE_CHILD: existing non-root parentId and new typed path. CREATE_NEW_BRANCH: existing ROOT parentId and new typed path only when no branch fits. Both use empty categoryId. '+
   'Path ends in SERVICE supporting requested mode. GROUP has no modes. No new service for place, price, date, size or personal details. No Ostalo, invented IDs, aliases or automatic consent. '+
