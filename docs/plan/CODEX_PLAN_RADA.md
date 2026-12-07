@@ -8240,3 +8240,7 @@ Potvrđen AI-13.2 baseline `ad1109c12e964a641a7fc1289bfb0a7b1bb5b0aa`, CI 477230
 
 ### 07.12.2026 — AI-14.5 signed directional scope (IZVOR)
 - Tightened worker receipt verification; single ancestry walker with mode-specific path witness, stored in existing V2 worker receipt. New descendants/semantic path changes require reviewed scope; unrelated changes do not invalidate. Regression prepared, CI pending; R10 and actual matching integration required. No DEV/PROD writes.
+
+
+### 07.12.2026 — AI-15.1 unified taxonomy scope fit candidate (IZVOR)
+- DEV exact-first conflict with legacy inheritance confirmed. Single V2 signed directional fit uses current revision + verified receipt + active saved scope + exclusion + remote handoff. Test fixture prepared, CI pending. Requires actual V2 binders/trigger/mixed-mode and worker_need_fit cutover; no DEV/PROD changes.

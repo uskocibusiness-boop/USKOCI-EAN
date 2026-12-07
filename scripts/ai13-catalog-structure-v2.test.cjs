@@ -360,3 +360,67 @@ test('AI-14.5 scope witness freezes real directional service paths, not unrelate
   }
  }finally{await db.close()}
 });
+
+
+test('AI-15.1 shared scope fit requires current signed task and active frozen worker scope; no sibling, new child, excluded or wrong-mode offers',async()=>{
+ const db=await setup();
+ try{
+  // Representative rows/constraints of the real DEV surfaces; not live binders.
+  await db.exec("create table public.needs(id uuid primary key,category_id uuid,revision integer,requester_account_id uuid,execution_location_mode text); create table public.need_requirement_details(need_id uuid primary key,handoff jsonb); create table private.work_taxonomy_need_snapshots(need_id uuid,need_revision integer,category_id uuid,catalog_version bigint,reviewed_by_requester boolean,classification_state text); create table private.work_taxonomy_need_bindings_v1(owner_account_id uuid,request_key uuid,source_review_id uuid,need_id uuid,need_revision integer,category_id uuid,catalog_version bigint,result jsonb); create table private.work_taxonomy_worker_bindings_v1(owner_account_id uuid,request_key uuid,source_review_id uuid,profile_id uuid,catalog_version bigint,result jsonb); create table private.work_taxonomy_review_batches_v1(id uuid primary key default gen_random_uuid(),owner_account_id uuid,request_key uuid,source_review_id uuid,purpose text,review_digest text,plans_digest text,plans jsonb,catalog_version bigint,result jsonb); create table private.ai_task_review_commands(review_id uuid,account_id uuid,client_request_id uuid,need_id uuid,need_revision integer,state text); create table private.worker_ai_saves(review_id uuid,account_id uuid,client_request_id uuid,created_at timestamptz,receipt jsonb); create table private.taxonomy_confirmed_worker_modes_v1(worker_account_id uuid,category_id uuid,execution_scope text,source_review_id uuid,source_request_key uuid,active boolean,handoff jsonb); create table private.work_taxonomy_worker_capabilities(worker_account_id uuid,category_id uuid,confirmed_at timestamptz,excluded boolean); create table private.worker_execution_mode_choices(worker_profile_id uuid,worker_account_id uuid,modes text[],confirmed_at timestamptz); create function private.taxonomy_handoff_valid_v1(jsonb) returns boolean language sql immutable as 'select jsonb_typeof($1)=''object'''; create function private.taxonomy_handoff_compatible_v1(jsonb,jsonb) returns boolean language sql immutable as 'select $1=$2';");
+  await db.exec(candidate.replace(guard,''));
+  const id=i=>'00000000-0000-4000-8000-'+String(i).padStart(12,'0');
+  const [root,group,broad,child,sibling,grand,owner,worker,profile,review,request]=[1,2,3,4,5,6,11,12,13,14,15].map(id);
+  await db.query("insert into private.work_taxonomy_categories(id,parent_id,label,state,node_kind) values($1,null,'USKOČI','ESTABLISHED','ROOT'),($2,$1,'Dom i popravke','ESTABLISHED','GROUP'),($3,$2,'Molerski radovi','ESTABLISHED','SERVICE'),($4,$3,'Krečenje zidova','ESTABLISHED','SERVICE'),($5,$2,'Keramičarski radovi','ESTABLISHED','SERVICE'),($6,$4,'Dekorativno krečenje','ESTABLISHED','SERVICE')",[root,group,broad,child,sibling,grand]);
+  await db.query("insert into private.work_taxonomy_category_modes values($1,'ON_SITE'),($2,'ON_SITE'),($3,'ON_SITE'),($4,'ON_SITE'),($1,'REMOTE'),($2,'REMOTE')",[broad,child,sibling,grand]);
+  const cover=async(category,mode)=>(await db.query("select private.taxonomy_review_scope_witness_v2($1,$2) as v",[category,mode])).rows[0].v;
+  const on=await cover(broad,'ON_SITE'),remote=await cover(broad,'REMOTE');
+  const batch={schema:'CATALOG_REVIEW_BATCH_V2',status:'COMMITTED_V2',items:[{categoryId:broad,mode:'ON_SITE',scopeWitness:on},{categoryId:broad,mode:'REMOTE',scopeWitness:remote}]};
+  await db.query("insert into private.work_taxonomy_review_batches_v1(owner_account_id,request_key,source_review_id,purpose,catalog_version,result) values($1,$2,$3,'WORKER_CAPABILITY',1,$4::jsonb)",[worker,request,review,JSON.stringify(batch)]);
+  await db.query("insert into private.worker_ai_saves values($1,$2,$3,'2026-12-07',$4::jsonb)",[review,worker,request,JSON.stringify({saved:true,authoritative:true,profileId:profile})]);
+  await db.query("insert into private.work_taxonomy_worker_bindings_v1 values($1,$2,$3,$4,1,'{\"status\":\"BOUND_WORKER_SERVICES_V2\"}')",[worker,request,review,profile]);
+  await db.query("insert into private.worker_execution_mode_choices values($1,$2,array['ON_SITE','REMOTE'],now())",[profile,worker]);
+  await db.query("insert into private.work_taxonomy_worker_capabilities values($1,$2,now(),false)",[worker,broad]);
+  await db.query("insert into private.taxonomy_confirmed_worker_modes_v1 values($1,$2,'ON_SITE',$3,$4,true,null),($1,$2,'REMOTE',$3,$4,true,'{\"required\":false}')",[worker,broad,review,request]);
+  const bindNeed=async(number,category,scope,revision=1,handoff=null)=>{
+   const need=id(number),nr=id(number+100),rq=id(number+200);
+   await db.query("insert into public.needs values($1,$2,$3,$4,$5)",[need,category,revision,owner,scope==='REMOTE'?'REMOTE':'STATIONARY']);
+   if(handoff)await db.query("insert into public.need_requirement_details values($1,$2::jsonb)",[need,JSON.stringify(handoff)]);
+   await db.query("insert into private.work_taxonomy_need_snapshots values($1,$2,$3,1,true,'CONFIRMED')",[need,revision,category]);
+   await db.query("insert into private.work_taxonomy_need_bindings_v1 values($1,$2,$3,$4,$5,$6,1,'{\"status\":\"BOUND_NEED_REVISION_V2\"}')",[owner,rq,nr,need,revision,category]);
+   await db.query("insert into private.work_taxonomy_review_batches_v1(owner_account_id,request_key,source_review_id,purpose,catalog_version,result) values($1,$2,$3,'NEED_SERVICE',1,$4::jsonb)",[owner,rq,nr,JSON.stringify({schema:'CATALOG_REVIEW_BATCH_V2',status:'COMMITTED_V2',items:[{categoryId:category,mode:scope}]})]);
+   await db.query("insert into private.ai_task_review_commands values($1,$2,$3,$4,$5,'PUBLISHED')",[nr,owner,rq,need,revision]);
+   return need;
+  };
+  const exact=await bindNeed(21,broad,'ON_SITE'),narrow=await bindNeed(22,child,'ON_SITE'),other=await bindNeed(23,sibling,'ON_SITE'),deep=await bindNeed(24,grand,'ON_SITE'),rem=await bindNeed(25,child,'REMOTE',1,{required:false}),badHandoff=await bindNeed(26,child,'REMOTE',1,{required:true,shippingCountries:['RS']});
+  const fit=async(need,scope='ON_SITE')=>(await db.query("select private.taxonomy_scope_fit_v2($1,$2,$3) as v",[need,worker,scope])).rows[0].v;
+  assert.equal(await fit(exact),'EXACT');assert.equal(await fit(narrow),'INHERITED_STANDARD');
+  assert.equal(await fit(deep),'INHERITED_STANDARD');assert.equal(await fit(other),'NO_SAFE_MATCH');
+  assert.equal(await fit(narrow,'REMOTE'),'NO_SAFE_MATCH');assert.equal(await fit(rem,'REMOTE'),'INHERITED_STANDARD');
+  assert.equal(await fit(badHandoff,'REMOTE'),'NO_SAFE_MATCH');
+  // A path excluded by the worker prevents broad service fallback.
+  await db.query("insert into private.work_taxonomy_worker_capabilities values($1,$2,now(),true)",[worker,child]);
+  assert.equal(await fit(narrow),'NO_SAFE_MATCH');assert.equal(await fit(deep),'NO_SAFE_MATCH');assert.equal(await fit(exact),'EXACT');
+  await db.query("delete from private.work_taxonomy_worker_capabilities where category_id=$1",[child]);
+  // Add a real new child: old reviewed witness does not silently expand.
+  await db.query("insert into private.work_taxonomy_categories(id,parent_id,label,state,node_kind) values($1,$2,'Gletovanje zidova','ESTABLISHED','SERVICE')",[id(7),broad]);
+  await db.query("insert into private.work_taxonomy_category_modes values($1,'ON_SITE')",[id(7)]);
+  const newer=await bindNeed(27,id(7),'ON_SITE');assert.equal(await fit(newer),'NO_SAFE_MATCH');
+  await db.query("update private.work_taxonomy_categories set label='Druga keramika' where id=$1",[sibling]);
+  assert.equal(await fit(narrow),'INHERITED_STANDARD');
+  await db.query("update private.work_taxonomy_categories set label='Drugo krečenje' where id=$1",[child]);
+  assert.equal(await fit(narrow),'NO_SAFE_MATCH');
+  await db.query("update private.work_taxonomy_categories set label='Krečenje zidova' where id=$1",[child]);
+  await db.query("update private.taxonomy_confirmed_worker_modes_v1 set active=false where execution_scope='ON_SITE'");
+  assert.equal(await fit(exact),'NO_SAFE_MATCH');assert.equal(await fit(rem,'REMOTE'),'INHERITED_STANDARD');
+  await db.query("update private.taxonomy_confirmed_worker_modes_v1 set active=true where execution_scope='ON_SITE'");
+  await db.query("update private.worker_execution_mode_choices set modes=array['REMOTE']");
+  assert.equal(await fit(exact),'NO_SAFE_MATCH');
+  await db.query("update private.worker_execution_mode_choices set modes=array['ON_SITE','REMOTE']");
+  await db.query("update public.needs set revision=2 where id=$1",[narrow]);assert.equal(await fit(narrow),'NO_SAFE_MATCH');
+  await db.query("update private.work_taxonomy_need_bindings_v1 set result='{\"status\":\"BOUND_NEED_REVISION\"}' where need_id=$1",[exact]);
+  assert.equal(await fit(exact),'NO_SAFE_MATCH');
+  await db.query("insert into private.worker_ai_saves values($1,$2,$3,'2026-12-08',$4::jsonb)",[id(16),worker,id(17),JSON.stringify({saved:true,authoritative:true,profileId:profile})]);
+  assert.equal(await fit(rem,'REMOTE'),'NO_SAFE_MATCH');
+  for(const role of ['anon','authenticated','service_role'])assert.equal((await db.query("select has_function_privilege($1,'private.taxonomy_scope_fit_v2(uuid,uuid,text)','EXECUTE') as v",[role])).rows[0].v,false);
+ }finally{await db.close()}
+});

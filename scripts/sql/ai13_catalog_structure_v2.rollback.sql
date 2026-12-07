@@ -5,6 +5,7 @@ DO $rollback$ BEGIN
  IF EXISTS(SELECT 1 FROM private.work_taxonomy_categories WHERE node_kind IS NOT NULL) THEN
   RAISE EXCEPTION 'AI13_ROLLBACK_REQUIRES_DATA_RESTORE'; END IF;
 END $rollback$;
+DROP FUNCTION private.taxonomy_scope_fit_v2(uuid,uuid,text) RESTRICT;
 DROP FUNCTION private.taxonomy_commit_signed_capture_v2(uuid,uuid,text,uuid) RESTRICT;
 DROP FUNCTION private.taxonomy_apply_reviewed_capture_v2(jsonb,text,jsonb,uuid) RESTRICT;
 DROP FUNCTION private.taxonomy_validate_capture_v2(jsonb,text,jsonb) RESTRICT;
