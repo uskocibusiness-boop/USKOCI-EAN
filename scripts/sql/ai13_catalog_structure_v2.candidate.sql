@@ -63,19 +63,21 @@ $function$;
 
 -- IDs and direct modes only. No global aliases, no worker consent, no eligibility.
 -- Walk through GROUP nodes; stop only at root, not at an arbitrary depth.
-CREATE FUNCTION private.taxonomy_service_ancestors_v2(p_category_id uuid,p_scope text)
- RETURNS TABLE(category_id uuid,depth integer,mode_supported boolean)
+CREATE FUNCTION private.taxonomy_service_path_witness_v2(p_category_id uuid,p_scope text)
+ RETURNS TABLE(category_id uuid,depth integer,mode_supported boolean,path_fingerprint text)
  LANGUAGE sql STABLE SECURITY INVOKER
  SET search_path TO 'pg_catalog'
 AS $function$
- WITH RECURSIVE chain(id,parent_id,node_kind,d,visited) AS (
-   SELECT c.id,c.parent_id,c.node_kind,0,ARRAY[c.id]
+ WITH RECURSIVE chain(id,parent_id,node_kind,d,visited,path_doc) AS (
+   SELECT c.id,c.parent_id,c.node_kind,0,ARRAY[c.id],
+    jsonb_build_array(jsonb_build_object('id',c.id,'parentId',c.parent_id,'kind',c.node_kind,'label',c.label))
    FROM private.work_taxonomy_categories c
    WHERE c.id=p_category_id AND c.state='ESTABLISHED' AND c.node_kind='SERVICE'
     AND p_scope IN ('ON_SITE','REMOTE') AND EXISTS(
      SELECT 1 FROM private.work_taxonomy_category_modes m WHERE m.category_id=c.id AND m.execution_scope=p_scope)
    UNION ALL
-   SELECT p.id,p.parent_id,p.node_kind,c.d+1,c.visited||p.id
+   SELECT p.id,p.parent_id,p.node_kind,c.d+1,c.visited||p.id,
+    c.path_doc||jsonb_build_array(jsonb_build_object('id',p.id,'parentId',p.parent_id,'kind',p.node_kind,'label',p.label))
    FROM chain c JOIN private.work_taxonomy_categories p ON p.id=c.parent_id
     AND p.state='ESTABLISHED' AND p.node_kind IS NOT NULL
    WHERE NOT p.id=ANY(c.visited)
@@ -83,10 +85,49 @@ AS $function$
    SELECT 1 FROM chain WHERE node_kind='ROOT' AND parent_id IS NULL
  )
  SELECT c.id,c.d,EXISTS(SELECT 1 FROM private.work_taxonomy_category_modes m
-  WHERE m.category_id=c.id AND m.execution_scope=p_scope)
+  WHERE m.category_id=c.id AND m.execution_scope=p_scope),
+  encode(sha256(convert_to(jsonb_build_object('mode',p_scope,'path',c.path_doc)::text,'UTF8')),'hex')
  FROM chain c WHERE c.node_kind='SERVICE' AND EXISTS(SELECT 1 FROM valid)
  ORDER BY c.d
 $function$;
+
+-- Compatibility projection for existing structural consumers. The path
+-- walker above is the sole ancestry mechanism in the V2 candidate.
+CREATE FUNCTION private.taxonomy_service_ancestors_v2(p_category_id uuid,p_scope text)
+ RETURNS TABLE(category_id uuid,depth integer,mode_supported boolean)
+ LANGUAGE sql STABLE SECURITY INVOKER
+ SET search_path TO 'pg_catalog'
+AS $function$
+ SELECT w.category_id,w.depth,w.mode_supported
+ FROM private.taxonomy_service_path_witness_v2(p_category_id,p_scope) w
+ ORDER BY w.depth
+$function$;
+
+-- Snapshot the exact directional coverage of the explicitly reviewed
+-- service and mode. Unrelated catalog version changes do not invalidate it.
+-- A later new/reparented/renamed service has no matching witness until review.
+CREATE FUNCTION private.taxonomy_review_scope_witness_v2(p_source_id uuid,p_scope text)
+ RETURNS jsonb
+ LANGUAGE sql STABLE SECURITY INVOKER
+ SET search_path TO 'pg_catalog'
+AS $function$
+ WITH RECURSIVE descendants(id) AS (
+  SELECT c.id FROM private.work_taxonomy_categories c
+  WHERE c.id=p_source_id AND c.state='ESTABLISHED' AND c.node_kind='SERVICE'
+   AND EXISTS(SELECT 1 FROM private.work_taxonomy_category_modes m
+    WHERE m.category_id=c.id AND m.execution_scope=p_scope)
+  UNION
+  SELECT c.id FROM descendants d JOIN private.work_taxonomy_categories c
+   ON c.parent_id=d.id AND c.state='ESTABLISHED' AND c.node_kind IS NOT NULL
+ )
+ SELECT coalesce(jsonb_agg(jsonb_build_object('categoryId',d.id,'pathFingerprint',w.path_fingerprint)
+  ORDER BY d.id),'[]'::jsonb)
+ FROM descendants d CROSS JOIN LATERAL private.taxonomy_service_path_witness_v2(d.id,p_scope) w
+ WHERE w.category_id=p_source_id AND w.mode_supported
+$function$;
+
+REVOKE ALL ON FUNCTION private.taxonomy_service_path_witness_v2(uuid,text) FROM PUBLIC,anon,authenticated,service_role;
+REVOKE ALL ON FUNCTION private.taxonomy_review_scope_witness_v2(uuid,text) FROM PUBLIC,anon,authenticated,service_role;
 
 REVOKE ALL ON FUNCTION private.taxonomy_catalog_snapshot_v2() FROM PUBLIC,anon,authenticated,service_role;
 REVOKE ALL ON FUNCTION private.taxonomy_service_ancestors_v2(uuid,text) FROM PUBLIC,anon,authenticated,service_role;
@@ -430,10 +471,10 @@ CREATE FUNCTION private.taxonomy_commit_signed_capture_v2(
 AS $function$
 DECLARE
  v_review jsonb; v_review_digest text; v_computed text; v_expiry timestamptz;
- v_saved_at timestamptz; v_plans jsonb; v_plan_digest text; v_expected jsonb;
+ v_saved_at timestamptz; v_save_receipt jsonb; v_plans jsonb; v_plan_digest text; v_expected jsonb;
  v_capture jsonb; v_old private.work_taxonomy_review_batches_v1%ROWTYPE;
  v_service text; v_mode text; v_applied jsonb; v_result jsonb;
- v_skill jsonb; v_slot jsonb;
+ v_skill jsonb; v_slot jsonb; v_item jsonb; v_coverage jsonb; v_items jsonb:='[]';
 BEGIN
  IF p_owner_account_id IS NULL OR p_request_key IS NULL OR p_source_review_id IS NULL
   OR p_purpose IS NULL OR p_purpose NOT IN ('NEED_SERVICE','WORKER_CAPABILITY') THEN
@@ -443,7 +484,7 @@ BEGIN
  -- Serialize the SAME saved command; no new lock domain or request store.
  -- Existing caller must take its normal session/account locks first.
  IF p_purpose='WORKER_CAPABILITY' THEN
-  SELECT s.created_at INTO v_saved_at FROM private.worker_ai_saves s
+  SELECT s.created_at,s.receipt INTO v_saved_at,v_save_receipt FROM private.worker_ai_saves s
    WHERE s.review_id=p_source_review_id AND s.account_id=p_owner_account_id
     AND s.client_request_id=p_request_key FOR UPDATE;
   SELECT w.envelope,w.envelope->>'displayedContentDigest',w.expires_at,
@@ -476,6 +517,16 @@ BEGIN
   OR jsonb_typeof(v_review->'classificationCatalogVersion') IS DISTINCT FROM 'number'
   OR jsonb_typeof(v_review->'classificationCatalogFingerprint') IS DISTINCT FROM 'string'
   OR (v_review->>'classificationCatalogFingerprint')!~'^[0-9a-f]{64}$' THEN
+  RAISE EXCEPTION 'CATALOG_V2_REVIEW_NOT_BOUND' USING ERRCODE='42501';
+ END IF;
+ IF p_purpose='WORKER_CAPABILITY' AND (
+  v_save_receipt->'saved' IS DISTINCT FROM 'true'::jsonb
+  OR v_save_receipt->'authoritative' IS DISTINCT FROM 'true'::jsonb
+  OR v_save_receipt->>'accountId' IS DISTINCT FROM p_owner_account_id::text
+  OR v_save_receipt->>'reviewId' IS DISTINCT FROM p_source_review_id::text
+  OR v_review->>'profileId' IS NULL
+  OR v_save_receipt->>'profileId' IS DISTINCT FROM v_review->>'profileId'
+  OR coalesce(v_save_receipt->>'profileStatus','') NOT IN ('ACTIVE','DRAFT')) THEN
   RAISE EXCEPTION 'CATALOG_V2_REVIEW_NOT_BOUND' USING ERRCODE='42501';
  END IF;
  v_plans:=v_review->'classificationCandidates';
@@ -548,6 +599,19 @@ BEGIN
   'catalogVersion',v_review->'classificationCatalogVersion',
   'catalogFingerprint',v_review->'classificationCatalogFingerprint','proposals',v_plans);
  v_applied:=private.taxonomy_apply_reviewed_capture_v2(v_capture,p_purpose,v_expected,p_request_key);
+ IF p_purpose='WORKER_CAPABILITY' THEN
+  FOR v_item IN SELECT value FROM jsonb_array_elements(v_applied->'items') LOOP
+   v_coverage:=private.taxonomy_review_scope_witness_v2((v_item->>'categoryId')::uuid,v_item->>'mode');
+   IF NOT v_coverage @> jsonb_build_array(jsonb_build_object('categoryId',v_item->'categoryId')) THEN
+    RAISE EXCEPTION 'CATALOG_V2_SCOPE_WITNESS_INVALID' USING ERRCODE='55000';
+   END IF;
+   v_items:=v_items||jsonb_build_array(v_item||jsonb_build_object('scopeWitness',v_coverage));
+  END LOOP;
+  IF octet_length(v_items::text)>4194304 THEN
+   RAISE EXCEPTION 'CATALOG_V2_SCOPE_WITNESS_TOO_LARGE' USING ERRCODE='54000';
+  END IF;
+  v_applied:=jsonb_set(v_applied,'{items}',v_items);
+ END IF;
  -- Distinct result status intentionally prevents any legacy binder from
  -- interpreting the V2 receipt as an already compatible V1 receipt.
  v_result:=v_applied||jsonb_build_object('schema','CATALOG_REVIEW_BATCH_V2',

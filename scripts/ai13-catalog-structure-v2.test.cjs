@@ -259,7 +259,7 @@ test('AI-14.3 SQL independently rejects unreviewed new path modes and service an
 test('AI-14.4 existing signed review and save receipt authorize V2 catalog commit exactly once; replay after later catalog change',async()=>{
  const db=await setup();
  try{
-  await db.exec("create schema extensions; create function extensions.digest(text,text) returns bytea language sql immutable as 'select sha256(convert_to($1,''UTF8''))'; create function extensions.digest(bytea,text) returns bytea language sql immutable as 'select sha256($1)'; create function private.closure_assert_open(uuid) returns void language sql as 'select null::void'; create function private.taxonomy_handoff_valid_v1(jsonb) returns boolean language sql immutable as 'select jsonb_typeof($1)=''object'''; alter table private.work_taxonomy_categories alter column id set default gen_random_uuid(); alter table private.work_taxonomy_categories add column canonical_key text unique, add column source text, add column catalog_version bigint; alter table private.work_taxonomy_category_modes add column source_ref text; alter table private.work_taxonomy_control add column updated_at timestamptz; create table private.work_taxonomy_aliases(category_id uuid,normalized_key text); create table private.work_taxonomy_audit(action text,category_id uuid references private.work_taxonomy_categories(id),normalized_key text,catalog_version bigint,source_ref text); create function private.taxonomy_normalize_v1(text) returns text language sql immutable as 'select lower(btrim($1))'; create function private.taxonomy_risk_triage_v1(text) returns text language sql immutable as $$select 'LOW_RISK_CANDIDATE'::text$$; create table private.worker_ai_reviews(id uuid primary key,account_id uuid,base_hash text,envelope jsonb,expires_at timestamptz); create table private.worker_ai_saves(review_id uuid primary key,account_id uuid,client_request_id uuid,created_at timestamptz,unique(account_id,client_request_id)); create table private.ai_task_reviews(id uuid primary key,account_id uuid,policy_binding jsonb,envelope jsonb,expires_at timestamptz); create table private.ai_task_review_commands(review_id uuid primary key,account_id uuid,client_request_id uuid,state text,created_at timestamptz,unique(account_id,client_request_id)); create table private.work_taxonomy_review_batches_v1(id uuid primary key default gen_random_uuid(),owner_account_id uuid,request_key uuid,purpose text,source_review_id uuid,review_digest text,plans_digest text,plans jsonb check(jsonb_typeof(plans)='array'),catalog_version bigint,result jsonb,unique(owner_account_id,request_key));");
+  await db.exec("create schema extensions; create function extensions.digest(text,text) returns bytea language sql immutable as 'select sha256(convert_to($1,''UTF8''))'; create function extensions.digest(bytea,text) returns bytea language sql immutable as 'select sha256($1)'; create function private.closure_assert_open(uuid) returns void language sql as 'select null::void'; create function private.taxonomy_handoff_valid_v1(jsonb) returns boolean language sql immutable as 'select jsonb_typeof($1)=''object'''; alter table private.work_taxonomy_categories alter column id set default gen_random_uuid(); alter table private.work_taxonomy_categories add column canonical_key text unique, add column source text, add column catalog_version bigint; alter table private.work_taxonomy_category_modes add column source_ref text; alter table private.work_taxonomy_control add column updated_at timestamptz; create table private.work_taxonomy_aliases(category_id uuid,normalized_key text); create table private.work_taxonomy_audit(action text,category_id uuid references private.work_taxonomy_categories(id),normalized_key text,catalog_version bigint,source_ref text); create function private.taxonomy_normalize_v1(text) returns text language sql immutable as 'select lower(btrim($1))'; create function private.taxonomy_risk_triage_v1(text) returns text language sql immutable as $$select 'LOW_RISK_CANDIDATE'::text$$; create table private.worker_ai_reviews(id uuid primary key,account_id uuid,base_hash text,envelope jsonb,expires_at timestamptz); create table private.worker_ai_saves(review_id uuid primary key,account_id uuid,client_request_id uuid,created_at timestamptz,receipt jsonb,unique(account_id,client_request_id)); create table private.ai_task_reviews(id uuid primary key,account_id uuid,policy_binding jsonb,envelope jsonb,expires_at timestamptz); create table private.ai_task_review_commands(review_id uuid primary key,account_id uuid,client_request_id uuid,state text,created_at timestamptz,unique(account_id,client_request_id)); create table private.work_taxonomy_review_batches_v1(id uuid primary key default gen_random_uuid(),owner_account_id uuid,request_key uuid,purpose text,source_review_id uuid,review_digest text,plans_digest text,plans jsonb check(jsonb_typeof(plans)='array'),catalog_version bigint,result jsonb,unique(owner_account_id,request_key));");
   await db.exec(candidate.replace(guard,''));
   const root='00000000-0000-4000-8000-000000000001',service='00000000-0000-4000-8000-000000000002';
   const owner='00000000-0000-4000-8000-000000000010',other='00000000-0000-4000-8000-000000000011',review='00000000-0000-4000-8000-000000000020',request='00000000-0000-4000-8000-000000000030';
@@ -270,13 +270,14 @@ test('AI-14.4 existing signed review and save receipt authorize V2 catalog commi
   const d={service:'Molerski radovi',mode:'REMOTE',action:'EXTEND_MODE',categoryId:service,parentId:'',path:[],ambiguityPrompt:''};
   const slots=[{service:d.service,mode:d.mode}],purpose='WORKER_CAPABILITY';
   const capture=singlePassCapturePlanV2({envelope:env,purpose,expectedItems:slots,decisions:[d]});
-  const doc={reviewId:review,accountId:owner,canAccept:true,classificationState:'READY',classificationCatalogSchema:'CATALOG_TREE_V2',classificationCatalogVersion:env.snapshot.version,classificationCatalogFingerprint:env.catalogFingerprint,classificationCandidates:capture.proposals,profile:{skills:[d.service]},reviewedServiceModes:slots};
+  const profile='00000000-0000-4000-8000-000000000040';
+  const doc={reviewId:review,accountId:owner,profileId:profile,canAccept:true,classificationState:'READY',classificationCatalogSchema:'CATALOG_TREE_V2',classificationCatalogVersion:env.snapshot.version,classificationCatalogFingerprint:env.catalogFingerprint,classificationCandidates:capture.proposals,profile:{skills:[d.service]},reviewedServiceModes:slots};
   const sign=async(doc)=>(await db.query("select $1::jsonb||jsonb_build_object('displayedContentDigest',encode(extensions.digest(($1::jsonb||jsonb_build_object('baseHash','base'))::text,'sha256'),'hex')) as v",[JSON.stringify(doc)])).rows[0].v;
   const signed=await sign(doc);
   await db.query("insert into private.worker_ai_reviews values($1,$2,'base',$3::jsonb,'2027-01-01')",[review,owner,JSON.stringify(signed)]);
   const commit=async(who=owner,req=request,p=purpose,r=review)=>(await db.query("select private.taxonomy_commit_signed_capture_v2($1,$2,$3,$4) as v",[who,req,p,r])).rows[0].v;
   await assert.rejects(commit(),/CATALOG_V2_REVIEW_NOT_BOUND/);
-  await db.query("insert into private.worker_ai_saves values($1,$2,$3,'2026-12-07')",[review,owner,request]);
+  await db.query("insert into private.worker_ai_saves values($1,$2,$3,'2026-12-07',$4::jsonb)",[review,owner,request,JSON.stringify({saved:true,authoritative:true,reviewId:review,accountId:owner,profileId:profile,profileStatus:'ACTIVE'})]);
   await assert.rejects(commit(other),/CATALOG_V2_REVIEW_NOT_BOUND/);
   const tampered=structuredClone(signed);tampered.profile.skills=['Drugi posao'];
   await db.query("update private.worker_ai_reviews set envelope=$1::jsonb where id=$2",[JSON.stringify(tampered),review]);
@@ -295,6 +296,9 @@ test('AI-14.4 existing signed review and save receipt authorize V2 catalog commi
   assert.equal(receipt.status,'COMMITTED_V2');assert.equal(receipt.extendedCount,1);
   assert.equal(receipt.items[0].categoryId,service);assert.equal(receipt.requiresBinding,true);
   assert.equal(receipt.notificationAuthority,'NONE');
+  assert.equal(receipt.items[0].scopeWitness.length,1);
+  assert.equal(receipt.items[0].scopeWitness[0].categoryId,service);
+  assert.match(receipt.items[0].scopeWitness[0].pathFingerprint,/^[0-9a-f]{64}$/);
   await db.exec("update private.work_taxonomy_control set catalog_version=3");
   assert.deepEqual(await commit(),receipt);
   assert.equal((await db.query("select count(*)::int n from private.work_taxonomy_review_batches_v1")).rows[0].n,1);
@@ -317,5 +321,42 @@ test('AI-14.4 existing signed review and save receipt authorize V2 catalog commi
   await db.query("update private.ai_task_reviews set envelope=$1::jsonb where id=$2",[JSON.stringify(await signNeed(ndoc)),nreview]);
   const nr=await commit(owner,nrequest,'NEED_SERVICE',nreview);assert.equal(nr.items[0].categoryId,service);
   assert.equal(nr.catalogVersion,3);assert.equal(nr.createdCount,0);
+ }finally{await db.close()}
+});
+
+
+test('AI-14.5 scope witness freezes real directional service paths, not unrelated catalog versions or siblings',async()=>{
+ const db=await setup();
+ try{
+  await db.exec(candidate.replace(guard,''));
+  const id=i=>'00000000-0000-4000-8000-'+String(i).padStart(12,'0');
+  await db.query("insert into private.work_taxonomy_categories(id,parent_id,label,state,node_kind) values($1,null,'USKOČI','ESTABLISHED','ROOT'),($2,$1,'Dom i popravke','ESTABLISHED','GROUP'),($3,$2,'Molerski radovi','ESTABLISHED','SERVICE'),($4,$3,'Grupa dekoracija','ESTABLISHED','GROUP'),($5,$4,'Krečenje zidova','ESTABLISHED','SERVICE'),($6,$2,'Keramičarski radovi','ESTABLISHED','SERVICE'),($7,$3,'Savet o bojama','ESTABLISHED','SERVICE')",[1,2,3,4,5,6,7].map(id));
+  await db.query("insert into private.work_taxonomy_category_modes values($1,'ON_SITE'),($2,'ON_SITE'),($3,'ON_SITE'),($4,'REMOTE')",[3,5,6,7].map(id));
+  const cover=async(source,mode)=>(await db.query("select private.taxonomy_review_scope_witness_v2($1,$2) as v",[source,mode])).rows[0].v;
+  const witness=await cover(id(3),'ON_SITE');
+  assert.deepEqual(witness.map(x=>x.categoryId),[id(3),id(5)]);
+  assert.ok(witness.every(x=>/^[0-9a-f]{64}$/.test(x.pathFingerprint)));
+  assert.deepEqual(await cover(id(2),'ON_SITE'),[]);
+  assert.deepEqual(await cover(id(3),'REMOTE'),[]);
+  assert.deepEqual((await cover(id(5),'ON_SITE')).map(x=>x.categoryId),[id(5)]);
+  const path=async(target)=>(await db.query("select category_id::text id,depth,mode_supported,path_fingerprint from private.taxonomy_service_path_witness_v2($1,'ON_SITE')",[target])).rows;
+  const p=(await path(id(5))).find(x=>x.id===id(3));assert.equal(p.depth,2);
+  assert.equal(p.path_fingerprint,witness[1].pathFingerprint);
+  await db.query("update private.work_taxonomy_categories set label='Druga keramika' where id=$1",[id(6)]);
+  await db.exec("update private.work_taxonomy_control set catalog_version=2");
+  assert.deepEqual(await cover(id(3),'ON_SITE'),witness);
+  await db.query("insert into private.work_taxonomy_categories(id,parent_id,label,state,node_kind) values($1,$2,'Gletovanje zidova','ESTABLISHED','SERVICE')",[id(8),id(3)]);
+  await db.query("insert into private.work_taxonomy_category_modes values($1,'ON_SITE')",[id(8)]);
+  const expanded=await cover(id(3),'ON_SITE');
+  assert.deepEqual(expanded.slice(0,2),witness);assert.equal(expanded.length,3);
+  assert.ok(!witness.some(x=>x.categoryId===id(8)));
+  await db.query("update private.work_taxonomy_categories set label='Dekorativno krečenje' where id=$1",[id(5)]);
+  assert.notEqual((await cover(id(3),'ON_SITE'))[1].pathFingerprint,witness[1].pathFingerprint);
+  await db.query("update private.work_taxonomy_categories set parent_id=$2 where id=$1",[id(5),id(6)]);
+  assert.ok(!(await cover(id(3),'ON_SITE')).some(x=>x.categoryId===id(5)));
+  for(const role of ['anon','authenticated','service_role']){
+   assert.equal((await db.query("select has_function_privilege($1,'private.taxonomy_review_scope_witness_v2(uuid,text)','EXECUTE') as v",[role])).rows[0].v,false);
+   assert.equal((await db.query("select has_function_privilege($1,'private.taxonomy_service_path_witness_v2(uuid,text)','EXECUTE') as v",[role])).rows[0].v,false);
+  }
  }finally{await db.close()}
 });
