@@ -585,6 +585,10 @@ test('AI-15.3 existing owned binding candidate is source-only and pairs V2 with 
   };
   const bind=async()=>(await db.query("select private.worker_bind_confirmed_review_v1($1,$2,$3,$4) v",[worker,request,review,profile])).rows[0].v;
   await putReview('UNKNOWN');
+  await db.query("update private.work_taxonomy_review_batches_v1 set result=result-'schema'||jsonb_build_object('status','COMMITTED') where request_key=$1",[request]);
+  await assert.rejects(bind(),/WORKER_BINDER_ADMISSION_NOT_COMMITTED/);
+  assert.equal((await db.query("select count(*)::int n from private.taxonomy_confirmed_worker_modes_v1")).rows[0].n,0);
+  await db.query("update private.work_taxonomy_review_batches_v1 set result=$2::jsonb where request_key=$1",[request,JSON.stringify(batch)]);
   await assert.rejects(bind(),/CAPACITY_REVIEW_INVALID/);
   assert.equal((await db.query("select count(*)::int n from private.taxonomy_confirmed_worker_modes_v1")).rows[0].n,0);
   assert.equal((await db.query("select count(*)::int n from private.work_taxonomy_worker_bindings_v1")).rows[0].n,0);
@@ -633,6 +637,10 @@ test('AI-15.3 existing owned binding candidate is source-only and pairs V2 with 
   await db.query("insert into public.need_requirement_details values($1,'{\"required\":true}')",[need]);
   await db.query("insert into private.work_taxonomy_review_batches_v1(owner_account_id,request_key,source_review_id,purpose,catalog_version,result,review_digest,plans) values($1,$2,$3,'NEED_SERVICE',1,$4::jsonb,$5,$6::jsonb)",[owner,nrequest,nreview,JSON.stringify({...batch,items:[{service,mode:'ON_SITE',categoryId:broad},{service,mode:'REMOTE',categoryId:broad,handoff}]}),nsigned.displayedContentDigest,JSON.stringify(ndoc.classificationCandidates)]);
   const needBind=async()=>(await db.query("select public.rpc_taxonomy_bind_reviewed_need_service($1,$2,$3,$4,1) v",[owner,nrequest,nreview,need])).rows[0].v;
+  await db.query("update private.work_taxonomy_review_batches_v1 set result=result-'schema'||jsonb_build_object('status','COMMITTED') where request_key=$1",[nrequest]);
+  await assert.rejects(needBind(),/NEED_BINDER_ADMISSION_NOT_COMMITTED/);
+  assert.equal((await db.query("select count(*)::int n from private.work_taxonomy_need_bindings_v1 where request_key=$1",[nrequest])).rows[0].n,0);
+  await db.query("update private.work_taxonomy_review_batches_v1 set result=result||jsonb_build_object('schema','CATALOG_REVIEW_BATCH_V2','status','COMMITTED_V2') where request_key=$1",[nrequest]);
   await assert.rejects(needBind(),/NEED_BINDER_HANDOFF_STALE/);
   await db.query("update public.need_requirement_details set handoff=$2::jsonb where need_id=$1",[need,JSON.stringify(handoff)]);
   const nr=await needBind();assert.equal(nr.status,'BOUND_NEED_REVISION_V2');assert.equal(nr.categoryId,broad);assert.deepEqual(nr.executionScopes,['ON_SITE','REMOTE']);
@@ -646,6 +654,11 @@ test('AI-15.3 existing owned binding candidate is source-only and pairs V2 with 
   await db.exec("create or replace function auth.uid() returns uuid language sql as $$select '"+owner+"'::uuid$$; create or replace function auth.jwt() returns jsonb language sql as $$select '{\"role\":\"authenticated\"}'::jsonb$$; create function public.rpc_save_need_draft_from_review(uuid,uuid,text) returns jsonb language sql as $$insert into public.needs(id,requester_account_id,revision,status,category_id,category,execution_location_mode) values('"+newNeed+"',auth.uid(),1,'DRAFT','"+child+"','Molerski radovi','STATIONARY') returning jsonb_build_object('needId',id,'revision',revision)$$; create function public.rpc_publish_need_canonical(uuid,integer,bigint,timestamptz,text) returns jsonb language sql as $$update public.needs set status='PUBLISHED' where id=$1 and revision=$2 returning jsonb_build_object('needId',id)$$;");
   await db.exec("revoke execute on function public.rpc_taxonomy_bind_reviewed_need_service(uuid,uuid,uuid,uuid,integer) from public,anon,authenticated; grant execute on function public.rpc_taxonomy_bind_reviewed_need_service(uuid,uuid,uuid,uuid,integer) to service_role");
   const acceptSql=read('sql/ai16_need_acceptance_v2.candidate.sql');
+  const archive=JSON.parse(read('sql/ai12_ai16_integral_dev_preimage_20261207.json'));
+  const legacyWriter=archive.signatures.find(x=>x.signature==='public.rpc_taxonomy_commit_reviewed_batch_service(uuid,uuid,text,uuid,jsonb)');
+  assert.ok(legacyWriter);
+  await db.exec(legacyWriter.definition);
+  await db.exec("REVOKE ALL ON FUNCTION public.rpc_taxonomy_commit_reviewed_batch_service(uuid,uuid,text,uuid,jsonb) FROM PUBLIC,anon,authenticated,service_role; GRANT EXECUTE ON FUNCTION public.rpc_taxonomy_commit_reviewed_batch_service(uuid,uuid,text,uuid,jsonb) TO service_role;");
   await db.exec(acceptSql.replace(/DO \$ai16_source_only\$[\s\S]*?\$ai16_source_only\$;/,'').replace(/DO \$ai16_preimage\$[\s\S]*?\$ai16_preimage\$;/,''));
   await db.exec("create trigger fixture_typed_category before insert or update of category on public.needs for each row execute function private.needs_sync_taxonomy_category_trigger_fn(); create trigger fixture_saved_queue after insert on private.ai_task_review_commands for each row execute function private.taxonomy_queue_review_after_save_v1()");
   const current=await boundSnapshot(db);
@@ -657,6 +670,21 @@ test('AI-15.3 existing owned binding candidate is source-only and pairs V2 with 
   await db.query("insert into public.ai_structured_facts values($1,$2,$3,'need.handoff',$4::jsonb,'NEEDS_CONFIRMATION',null)",[id(36),conv,owner,JSON.stringify(handoff)]);
   await db.query("insert into private.ai_task_reviews(id,account_id,envelope,policy_binding,conversation_id,requester_profile_id,source_hash,created_at,expires_at) values($1,$2,$3::jsonb,'{}',$4,$5,encode(extensions.digest('{}'::jsonb::text,'sha256'),'hex'),statement_timestamp()-interval '1 hour',statement_timestamp()+interval '1 hour')",[newReview,owner,JSON.stringify(fullSigned),conv,requesterProfile]);
   const accept=async()=>(await db.query("select public.rpc_accept_ai_task_review($1,$2,$3) v",[newReview,fullSigned.displayedContentDigest,newReq])).rows[0].v;
+  // Actual archived legacy admission writer with a valid saved V1 review.
+  // A typed root forbids new category writes and the old enqueue trigger.
+  const oldPlans=[{service,mode:'ON_SITE',action:'REUSE_EXISTING',categoryId:broad,catalogVersion:1,reason:'fixture legacy review'}];
+  const oldDoc={...fullDoc,classificationCatalogFingerprint:'a'.repeat(32),classificationCandidates:oldPlans};
+  delete oldDoc.classificationCatalogSchema;
+  const oldSigned=(await db.query("select $1::jsonb||jsonb_build_object('displayedContentDigest',encode(extensions.digest(jsonb_build_object('envelope',$1::jsonb,'policy','{}'::jsonb)::text,'sha256'),'hex')) v",[JSON.stringify(oldDoc)])).rows[0].v;
+  await db.query("update private.ai_task_reviews set envelope=$2::jsonb where id=$1",[newReview,JSON.stringify(oldSigned)]);
+  await db.query("insert into private.ai_task_review_commands(review_id,account_id,client_request_id,need_id,need_revision,state) values($1,$2,$3,$4,1,'ACCEPTED')",[newReview,owner,newReq,newNeed]);
+  assert.equal((await db.query("select count(*)::int n from private.work_taxonomy_review_outbox_v1 where request_key=$1",[newReq])).rows[0].n,0);
+  await assert.rejects(db.query("select public.rpc_taxonomy_commit_reviewed_batch_service($1,$2,'NEED_SERVICE',$3,$4::jsonb)",[owner,newReq,newReview,JSON.stringify(oldPlans)]),/BATCH_LEGACY_CATALOG_RETIRED/);
+  assert.equal((await db.query("select count(*)::int n from private.work_taxonomy_review_batches_v1 where request_key=$1",[newReq])).rows[0].n,0);
+  assert.deepEqual(await boundSnapshot(db),current);
+  await db.query("delete from private.ai_task_review_commands where review_id=$1",[newReview]);
+  await db.query("update private.ai_task_reviews set envelope=$2::jsonb where id=$1",[newReview,JSON.stringify(fullSigned)]);
+
   // Same stored review and digest, but legacy catalog schema after typed cutover.
   // No Need, facts confirmation or command may be written.
   await db.query("update private.ai_task_reviews set envelope=envelope-'classificationCatalogSchema' where id=$1",[newReview]);
@@ -706,10 +734,15 @@ test('AI-15.3 existing owned binding candidate is source-only and pairs V2 with 
   assert.equal((await db.query("select has_function_privilege('authenticated','public.rpc_taxonomy_bind_reviewed_need_service(uuid,uuid,uuid,uuid,integer)','EXECUTE') v")).rows[0].v,false);
   await db.query("update private.ai_task_review_commands set state='EVALUATED',evaluation='{\"decision\":{\"outcome\":\"ALLOW\",\"decisionSequence\":1}}' where review_id=$1",[newReview]);
   const publish=async()=>(await db.query("select public.rpc_publish_accepted_ai_task_review($1,$2) v",[newReview,newReq])).rows[0].v;
+  await db.query("update private.ai_task_reviews set envelope=envelope-'classificationCatalogSchema' where id=$1",[newReview]);
+  await assert.rejects(publish(),/TASK_REVIEW_STALE/);
+  assert.equal((await db.query("select status from public.needs where id=$1",[newNeed])).rows[0].status,'DRAFT');
+  await db.query("update private.ai_task_reviews set envelope=$2::jsonb where id=$1",[newReview,JSON.stringify(fullSigned)]);
+
   await db.query("update private.work_taxonomy_need_bindings_v1 set result=jsonb_set(result,'{executionScopes}','[\"ON_SITE\"]') where request_key=$1",[newReq]);
   await assert.rejects(publish(),/TASK_REVIEW_BINDING_REQUIRED/);
   await db.query("update private.work_taxonomy_need_bindings_v1 set result=jsonb_set(result,'{executionScopes}','[\"ON_SITE\",\"REMOTE\"]') where request_key=$1",[newReq]);
-  assert.equal((await publish()).state,'PUBLISHED');
+  const published=await publish();assert.equal(published.state,'PUBLISHED');assert.deepEqual(await publish(),published);
   await db.query("update public.app_profiles set skills=array[]::text[] where id=$1",[profile]);
   const revoked=await sync([]);
   assert.equal(revoked.revokedCount,1);assert.equal(revoked.assignedCount,0);

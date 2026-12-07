@@ -56,6 +56,8 @@ BEGIN
   WHERE owner_account_id=p_owner_account_id AND request_key=p_request_key
     AND source_review_id=p_source_review_id AND purpose='NEED_SERVICE' FOR SHARE;
  v_v2:=v_batch.result->>'schema' IS NOT DISTINCT FROM 'CATALOG_REVIEW_BATCH_V2';
+ IF NOT v_v2 AND EXISTS(SELECT 1 FROM private.work_taxonomy_categories WHERE state='ESTABLISHED' AND node_kind='ROOT')
+ THEN RAISE EXCEPTION 'NEED_BINDER_ADMISSION_NOT_COMMITTED' USING errcode='42501'; END IF;
  IF NOT v_service_role AND NOT v_v2 THEN
   RAISE EXCEPTION 'NEED_BINDER_SERVICE_ROLE_REQUIRED' USING errcode='42501'; END IF;
  IF NOT FOUND OR v_batch.result->>'status' IS DISTINCT FROM (CASE WHEN v_v2 THEN 'COMMITTED_V2' ELSE 'COMMITTED' END)
@@ -209,6 +211,8 @@ BEGIN
    AND source_review_id=p_source_review_id AND purpose='WORKER_CAPABILITY'
   FOR SHARE;
  v_v2:=v_batch.result->>'schema' IS NOT DISTINCT FROM 'CATALOG_REVIEW_BATCH_V2';
+ IF NOT v_v2 AND EXISTS(SELECT 1 FROM private.work_taxonomy_categories WHERE state='ESTABLISHED' AND node_kind='ROOT')
+ THEN RAISE EXCEPTION 'WORKER_BINDER_ADMISSION_NOT_COMMITTED' USING errcode='42501'; END IF;
  IF NOT FOUND OR v_batch.result->>'status' IS DISTINCT FROM (CASE WHEN v_v2 THEN 'COMMITTED_V2' ELSE 'COMMITTED' END)
    OR v_batch.result->'requiresBinding' IS DISTINCT FROM 'true'::jsonb
    OR v_batch.result->'capabilityAuthority' IS DISTINCT FROM '"NONE"'::jsonb

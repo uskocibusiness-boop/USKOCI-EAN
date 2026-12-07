@@ -10,6 +10,25 @@ DO $ai16_preimage$ BEGIN
  IF md5(pg_get_functiondef('private.taxonomy_queue_review_after_save_v1()'::regprocedure)) IS DISTINCT FROM '38dff2c9f6f62d91d97a2db8a172d877' THEN RAISE EXCEPTION 'AI16_NEED_PREIMAGE_MISMATCH: taxonomy_queue_review_after_save_v1'; END IF;
  IF md5(pg_get_functiondef('public.rpc_taxonomy_reconcile_reviewed_outbox_service(integer)'::regprocedure)) IS DISTINCT FROM '882820a8f758f5b6877b123ffe07f27b' THEN RAISE EXCEPTION 'AI16_NEED_PREIMAGE_MISMATCH: rpc_taxonomy_reconcile_reviewed_outbox_service'; END IF;
 END $ai16_preimage$;
+
+-- Close the existing service-only V1 admission writer at the same catalog lock.
+DO $legacy_catalog_writer$
+DECLARE target regprocedure:='public.rpc_taxonomy_commit_reviewed_batch_service(uuid,uuid,text,uuid,jsonb)'::regprocedure; d text; original jsonb;
+BEGIN
+ IF (SELECT md5(pg_get_functiondef(p.oid)) FROM pg_proc p WHERE p.oid=target AND p.proacl::text='{postgres=X/postgres,service_role=X/postgres}' AND p.provolatile='v' AND p.prosecdef AND pg_get_userbyid(p.proowner)='postgres') IS DISTINCT FROM '618de78f92d502e5cb778264ade7355c'
+ THEN RAISE EXCEPTION 'AI16_LEGACY_CATALOG_WRITER_PREIMAGE_DRIFT'; END IF;
+ SELECT pg_get_functiondef(p.oid),to_jsonb(p)-'prosrc' INTO d,original FROM pg_proc p WHERE p.oid=target;
+ IF array_length(string_to_array(d,$old$ WHERE singleton FOR UPDATE;
+ IF v_version IS NULL THEN RAISE EXCEPTION 'BATCH_CATALOG_MISSING'; END IF;$old$),1) IS DISTINCT FROM 2 THEN RAISE EXCEPTION 'AI16_LEGACY_CATALOG_WRITER_ANCHOR_DRIFT'; END IF;
+ EXECUTE replace(d,$old$ WHERE singleton FOR UPDATE;
+ IF v_version IS NULL THEN RAISE EXCEPTION 'BATCH_CATALOG_MISSING'; END IF;$old$,$new$ WHERE singleton FOR UPDATE;
+ IF v_version IS NULL THEN RAISE EXCEPTION 'BATCH_CATALOG_MISSING'; END IF;
+ -- Once typed catalog is active, old asynchronous admission cannot mutate it.
+ -- Exact committed request replay returned above, before this write boundary.
+ IF EXISTS(SELECT 1 FROM private.work_taxonomy_categories WHERE state='ESTABLISHED' AND node_kind='ROOT')
+ THEN RAISE EXCEPTION 'BATCH_LEGACY_CATALOG_RETIRED' USING errcode='42501'; END IF;$new$);
+ IF (SELECT to_jsonb(p)-'prosrc' FROM pg_proc p WHERE p.oid=target) IS DISTINCT FROM original THEN RAISE EXCEPTION 'AI16_LEGACY_CATALOG_WRITER_METADATA_DRIFT'; END IF;
+END $legacy_catalog_writer$;
 CREATE OR REPLACE FUNCTION private.needs_sync_taxonomy_category_trigger_fn()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -94,6 +113,7 @@ BEGIN
  -- V2 Save and Accept commit synchronously. A second asynchronous catalog
  -- admission must never reinterpret a completed V2 confirmation.
  IF v_review->>'classificationCatalogSchema'='CATALOG_TREE_V2' THEN RETURN NEW; END IF;
+ IF EXISTS(SELECT 1 FROM private.work_taxonomy_categories WHERE state='ESTABLISHED' AND node_kind='ROOT') THEN RETURN NEW; END IF;
  IF v_review IS NULL OR v_review->'canAccept' IS DISTINCT FROM 'true'::jsonb
     OR jsonb_typeof(v_review->'classificationCandidates')<>'array'
     OR NOT (
@@ -168,6 +188,9 @@ BEGIN
   FROM selected s WHERE q.id=s.id RETURNING q.id
  )
  SELECT count(*)::integer INTO v_repaired FROM repaired;
+ -- Existing receipt repair remains readback recovery; do not recreate V1 work
+ -- after typed cutover. Uncommitted historic reviews require a fresh review.
+ IF EXISTS(SELECT 1 FROM private.work_taxonomy_categories WHERE state='ESTABLISHED' AND node_kind='ROOT') THEN RETURN v_repaired; END IF;
 
  -- Keep the existing missing-save recovery and share its original mutation
  -- budget; the Edge contract requires total reconciled <= requested limit.
@@ -367,7 +390,8 @@ begin
  -- task after the typed catalog becomes authoritative. Already PUBLISHED
  -- commands remain idempotent above; no historical data is removed.
  IF r.envelope->>'classificationCatalogSchema' IS DISTINCT FROM 'CATALOG_TREE_V2' THEN
-  PERFORM 1 FROM private.work_taxonomy_control WHERE singleton FOR SHARE;
+  -- The coordinated cutover pauses old writers; avoid taking catalog-before-Need
+  -- locks here (the canonical publisher owns its existing Need lock order).
   IF EXISTS(SELECT 1 FROM private.work_taxonomy_categories WHERE state='ESTABLISHED' AND node_kind='ROOT')
   THEN RAISE EXCEPTION 'TASK_REVIEW_STALE' USING ERRCODE='PT409'; END IF;
  END IF;
