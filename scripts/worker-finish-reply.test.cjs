@@ -33,8 +33,14 @@ test('a pure finish utterance keeps the Gemini acknowledgement instead of a gene
 
 test('a genuine follow-up question is kept while a false completed Save claim is blocked', async () => {
   const { finishReplyMessage } = await runtime();
-  assert.equal(finishReplyMessage('Još mi nedostaje područje rada. U kom gradu želite da radite?'),
+  const natural = 'Još mi nedostaje područje rada. U kom gradu želite da radite?';
+  assert.equal(finishReplyMessage(natural), natural);
+  assert.equal(finishReplyMessage('Vaš profil je sačuvan. U kom gradu želite da radite?'),
     'U kom gradu želite da radite?');
+  assert.equal(finishReplyMessage('Profil nije sačuvan. U kom gradu želite da radite?'),
+    'Profil nije sačuvan. U kom gradu želite da radite?');
+  const cyrillic = 'Хвала Вам. Да ли желите да проверите опис?';
+  assert.equal(finishReplyMessage(cyrillic), cyrillic);
   assert.equal(finishReplyMessage('Profil još nije sačuvan; prvo ga pregledajte.'),
     'Profil još nije sačuvan; prvo ga pregledajte.');
   assert.equal(finishReplyMessage('Vaš profil je sačuvan.'),
