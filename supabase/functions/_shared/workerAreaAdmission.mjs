@@ -191,11 +191,18 @@ export function guardWorkerAreaOutput(output, userText, context) {
   // still exclusively owns work coverage. Rejected area lists above and in
   // the resolver still withhold coupled bio edits.
   if (typeof patch.bio === 'string' && patch.bio.trim() !== String(userText ?? '').trim()) {
-    const ownedBio = typeof context?.candidate?.bio === 'string'
-      ? new Set(context.candidate.bio.trim().split(/(?<=[.!?])\s+/u)) : new Set();
-    const sentences = patch.bio.trim().split(/(?<=[.!?])\s+/u);
-    if (sentences.some(sentence => !ownedBio.has(sentence) && bioAreaClaim(sentence))) {
-      const safeBio = sentences.map(sentence => ownedBio.has(sentence) ? sentence : scrubAreaBio(sentence)).filter(Boolean).join(' ');
+    const splitSentences = value => String(value ?? '').trim().split(/(?<=[.!?])\s+/u);
+    const authoredSentences = new Set([
+      ...splitSentences(context?.candidate?.bio),
+      ...splitSentences(userText),
+    ]);
+    // A complete, verbatim user-authored sentence is descriptive evidence,
+    // even when the turn also requests an unrelated service edit. This
+    // never grants area authority; rejected structured changes above and
+    // downstream still withhold the coupled biography.
+    const sentences = splitSentences(patch.bio);
+    if (sentences.some(sentence => !authoredSentences.has(sentence) && bioAreaClaim(sentence))) {
+      const safeBio = sentences.map(sentence => authoredSentences.has(sentence) ? sentence : scrubAreaBio(sentence)).filter(Boolean).join(' ');
       if (safeBio) patch.bio = safeBio; else delete patch.bio;
     }
   }
