@@ -293,9 +293,11 @@ export const agreementProblemService = {
     }
     return readOwnedResult({ ...problemOptions, account, fallback: 'PROBLEM_REPORT_READ_FAILED',
       // Existing participant RLS owns access; no raw account or private unrelated fields.
-      request: () => supabase.from('agreement_execution')
-        .select('agreement_id,agreement_version,problem_opened_at,problem_opened_by,problem_narrative')
-        .eq('agreement_id', agreementId).maybeSingle(),
+      request: signal => {
+        const query = supabase.from('agreement_execution')
+          .select('agreement_id,agreement_version,problem_opened_at,problem_opened_by,problem_narrative').eq('agreement_id', agreementId);
+        return (typeof query.abortSignal === 'function' ? query.abortSignal(signal) : query).maybeSingle();
+      },
       decode: raw => {
         const row = record(raw);
         if (!row || !exactKeys(row, ['agreement_id', 'agreement_version', 'problem_opened_at', 'problem_opened_by', 'problem_narrative']) ||
@@ -513,9 +515,10 @@ export const agreementChangeService = {
       : !value.trim() || Array.from(value).length > 200))
       return Promise.resolve(failure('AGREEMENT_CHANGE_INVALID', 'Ne možemo da proverimo stanje. Osvežite Dogovor.'));
     return readOwnedResult({ ...changeOptions, account: owner, fallback: 'AGREEMENT_CHANGE_READ_FAILED',
-      request: () => {
+      request: signal => {
         const query = supabase.from('agreement_change_proposals').select('id,agreement_id,base_version,proposed_by_account_id,status').eq('agreement_id', agreementId);
-        return (byId ? query.eq('id', value) : query.eq('proposed_by_account_id', owner.accountId).eq('client_request_id', value)).maybeSingle();
+        const selected = byId ? query.eq('id', value) : query.eq('proposed_by_account_id', owner.accountId).eq('client_request_id', value);
+        return (typeof selected.abortSignal === 'function' ? selected.abortSignal(signal) : selected).maybeSingle();
       },
       decode: raw => {
         if (raw === null) return { found: false };
@@ -544,8 +547,9 @@ export const agreementChangeService = {
     const owner = changeAccount(account);
     if (!uuid(agreementId) || !owner) return failure('AGREEMENT_CHANGE_INVALID', 'Dogovor nije dostupan. Ponovo ga otvorite.');
     return readOwnedResult({ ...changeOptions, account: owner, fallback: 'AGREEMENT_CHANGE_READ_FAILED',
-      request: async () => {
-        const result = await supabase.rpc('rpc_get_agreement_workspace', { p_agreement_id: agreementId });
+      request: async signal => {
+        const request = supabase.rpc('rpc_get_agreement_workspace', { p_agreement_id: agreementId });
+        const result = await (typeof request.abortSignal === 'function' ? request.abortSignal(signal) : request);
         if (result.error === null && record(result.data) && !record(record(result.data)?.actionState)) {
           return { data: null, error: { message: 'AGREEMENT_CAPABILITIES_NOT_READY' } };
         }
@@ -736,13 +740,35 @@ export const agreementClientService: AgreementService = {
   },
 
   async dogovor(id) {
-    const uid = await userId();
-    const { data, error } = await supabase.rpc('rpc_get_agreement_workspace', {
-      p_agreement_id: id,
+    if (!uuid(id)) throw new Error('AGREEMENT_READ_INVALID');
+    const session = sesijaSada();
+    const owner = { accountId: session.user?.id ?? '', accountRevision: session.accountRevision };
+    if (!uuid(owner.accountId)) throw new Error('AUTH_REQUIRED');
+    // Bound the Auth check and workspace read to the original account generation.
+    // The transport may ignore cancellation; it must never deliver a stale document.
+    const result = await readOwnedResult({ account: owner, errors: { AUTH_REQUIRED: 'Prijavite se da nastavite.', AUTH_ACCOUNT_CHANGED: 'Nalog je promenjen.' },
+      fallback: 'AGREEMENT_READ_FAILED', invalid: 'AGREEMENT_READ_INVALID',
+      request: async signal => {
+        let uid: string;
+        try { uid = await userId(); } catch { return { data: null, error: { message: 'AUTH_REQUIRED' } }; }
+        if (uid !== owner.accountId || !ratingReadOwnerCurrent(owner))
+          return { data: null, error: { message: 'AUTH_ACCOUNT_CHANGED' } };
+        if (signal.aborted) return { data: null, error: { message: 'AGREEMENT_READ_FAILED' } };
+        const request = supabase.rpc('rpc_get_agreement_workspace', { p_agreement_id: id });
+        return typeof request.abortSignal === 'function' ? request.abortSignal(signal) : request;
+      },
+      decode(raw) {
+        if (raw === null) return { document: null };
+        const row = record(raw);
+        if (!row || !sameId(row.id, id) || !uuid(row.requesterAccountId) || !uuid(row.workerAccountId)
+          || sameId(row.requesterAccountId, row.workerAccountId)
+          || (!sameId(row.requesterAccountId, owner.accountId) && !sameId(row.workerAccountId, owner.accountId))) return null;
+        return { document: row };
+      },
     });
-    if (error) throw new Error('AGREEMENT_READ_FAILED');
-    if (!data) return null;
-    return mapAgreement(data, uid);
+    if (!result.ok) throw new Error(result.kod);
+    if (!ratingReadOwnerCurrent(owner)) throw new Error('AUTH_ACCOUNT_CHANGED');
+    return result.podatak.document === null ? null : mapAgreement(result.podatak.document, owner.accountId);
   },
 
   async posaljiPoruku(_dogovorId, telo) {
