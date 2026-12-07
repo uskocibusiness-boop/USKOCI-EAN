@@ -10,7 +10,8 @@ async function setup(){
  await db.exec("create schema private; create role anon; create role authenticated; create role service_role; create table private.work_taxonomy_control(singleton boolean primary key,catalog_version bigint); insert into private.work_taxonomy_control values(true,1); create table private.work_taxonomy_categories(id uuid primary key,parent_id uuid references private.work_taxonomy_categories(id),label text not null,state text not null); create table private.work_taxonomy_category_modes(category_id uuid references private.work_taxonomy_categories(id),execution_scope text check(execution_scope in ('ON_SITE','REMOTE')),primary key(category_id,execution_scope));");
  return db;
 }
-const snapshot=async db=>(await db.query('select private.taxonomy_catalog_snapshot_v2() as value')).rows[0].value;
+const boundSnapshot=async db=>(await db.query('select private.taxonomy_catalog_snapshot_v2() as value')).rows[0].value;
+const snapshot=async db=>(await boundSnapshot(db)).snapshot;
 const ancestry=async(db,id,mode)=>(await db.query('select category_id::text as "categoryId",depth,mode_supported as "modeSupported" from private.taxonomy_service_ancestors_v2($1,$2)',[id,mode])).rows;
 test('AI-13.5 source-only guard aborts before any DDL; rollback preserves typed data',async()=>{
  const db=await setup();
@@ -56,5 +57,38 @@ test('AI-13.5 SQL snapshot and ancestry agree with JS for the entire candidate s
   }
   await assert.rejects(db.exec(rollback.replace(guard,'')),/AI13_ROLLBACK_REQUIRES_DATA_RESTORE/);
   await db.exec('ROLLBACK');assert.equal((await snapshot(db)).nodes.length,seed.nodes.length);
+ }finally{await db.close()}
+});
+
+test('AI-13.6 SQL snapshot fingerprint changes with each semantic fact even without a version bump',async()=>{
+ const db=await setup();
+ try{
+  await db.exec(candidate.replace(guard,''));
+  const root='00000000-0000-4000-8000-000000000001',group='00000000-0000-4000-8000-000000000002',service='00000000-0000-4000-8000-000000000003';
+  await db.query("insert into private.work_taxonomy_categories(id,parent_id,label,state,node_kind) values ($1,null,'USKOČI','ESTABLISHED','ROOT'),($2,$1,'Grupa radova','ESTABLISHED','GROUP'),($3,$2,'Usluga test','ESTABLISHED','SERVICE')",[root,group,service]);
+  await db.query("insert into private.work_taxonomy_category_modes values($1,'ON_SITE')",[service]);
+  const {validateBoundCatalogTreeV2,validateBoundCatalogProposalV2}=await import('../supabase/functions/_shared/catalogTreeV2.mjs');
+  const initial=await boundSnapshot(db),tree=validateBoundCatalogTreeV2(initial);
+  assert.match(initial.catalogFingerprint,/^[0-9a-f]{64}$/);
+  assert.deepEqual(await boundSnapshot(db),initial);
+  const proposal={schema:'CATALOG_PROPOSAL_V2',version:tree.version,catalogFingerprint:tree.catalogFingerprint,action:'REUSE_EXISTING',mode:'ON_SITE',categoryId:service};
+  assert.equal(validateBoundCatalogProposalV2(tree,proposal).categoryId,service);
+  let previous=initial.catalogFingerprint;
+  for(const [statement,params] of [
+   ["update private.work_taxonomy_categories set label='Usluga promenjena' where id=$1",[service]],
+   ["update private.work_taxonomy_categories set parent_id=$2 where id=$1",[service,root]],
+   ["insert into private.work_taxonomy_category_modes values($1,'REMOTE')",[service]],
+   ["update private.work_taxonomy_categories set node_kind='SERVICE' where id=$1",[group]],
+  ]){
+   await db.query(statement,params);
+   if(params[0]===group)await db.query("insert into private.work_taxonomy_category_modes values($1,'ON_SITE')",[group]);
+   const next=await boundSnapshot(db);
+   assert.equal(next.snapshot.version,initial.snapshot.version);
+   assert.notEqual(next.catalogFingerprint,previous);
+   assert.throws(()=>validateBoundCatalogProposalV2(validateBoundCatalogTreeV2(next),proposal),/STALE_OR_INVALID_CATALOG_BINDING/);
+   previous=next.catalogFingerprint;
+  }
+  await db.query("update private.work_taxonomy_control set catalog_version=2");
+  assert.notEqual((await boundSnapshot(db)).catalogFingerprint,previous);
  }finally{await db.close()}
 });

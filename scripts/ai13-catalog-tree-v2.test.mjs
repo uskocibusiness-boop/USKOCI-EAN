@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {validateCatalogTreeV2,validateCatalogProposalV2,catalogServiceAncestorsV2} from '../supabase/functions/_shared/catalogTreeV2.mjs';
+import {validateCatalogTreeV2,validateCatalogProposalV2,catalogServiceAncestorsV2,validateBoundCatalogTreeV2,validateBoundCatalogProposalV2} from '../supabase/functions/_shared/catalogTreeV2.mjs';
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const n=(i,p,kind,label,modes=[])=>({id:id(i),parentId:p===null?null:id(p),kind,label,modes});
 const nodes=[n(1,null,'ROOT','USKOČI'),n(2,1,'GROUP','Majstorski radovi'),n(3,2,'SERVICE','Molerski radovi',['ON_SITE']),n(4,3,'SERVICE','Krečenje zidova',['ON_SITE']),n(5,3,'GROUP','Dekorativne tehnike'),n(6,5,'SERVICE','Venecijanski štuko',['ON_SITE']),n(7,2,'SERVICE','Vodoinstalaterski radovi',['ON_SITE'])];
@@ -62,4 +62,22 @@ test('AI-13.4 mode mismatch remains visible for explicit narrower/ancestor conse
  const rows=nodes.map(n=>n.id===id(3)?{...n,modes:['REMOTE']}:n);
  const tree=validateCatalogTreeV2(snapshot(rows));
  assert.deepEqual(catalogServiceAncestorsV2(tree,id(6),'ON_SITE'),[{categoryId:id(6),depth:0,modeSupported:true},{categoryId:id(3),depth:2,modeSupported:false}]);
+});
+
+test('AI-13.6 versioned bound proposal rejects V1, missing/stale fingerprint, wrong version and GROUP selections',()=>{
+ const fingerprint='a'.repeat(64);
+ const envelope={schema:'CATALOG_TREE_V2',snapshot:snapshot(),catalogFingerprint:fingerprint};
+ const tree=validateBoundCatalogTreeV2(envelope);
+ const proposal={schema:'CATALOG_PROPOSAL_V2',version:1,catalogFingerprint:fingerprint,action:'REUSE_EXISTING',mode:'ON_SITE',categoryId:id(3)};
+ assert.deepEqual(validateBoundCatalogProposalV2(tree,proposal),proposal);
+ assert.throws(()=>validateBoundCatalogTreeV2(snapshot()),/CATALOG_BINDING_INVALID/);
+ assert.throws(()=>validateBoundCatalogTreeV2({...envelope,catalogFingerprint:'a'.repeat(32)}),/CATALOG_BINDING_INVALID/);
+ assert.throws(()=>validateBoundCatalogTreeV2({...envelope,schema:'CATALOG_TREE_V1'}),/CATALOG_BINDING_INVALID/);
+ assert.throws(()=>validateBoundCatalogProposalV2(validateCatalogTreeV2(snapshot()),proposal),/CATALOG_BINDING/);
+ assert.throws(()=>validateBoundCatalogProposalV2(tree,{...proposal,catalogFingerprint:undefined}),/CATALOG_BINDING/);
+ assert.throws(()=>validateBoundCatalogProposalV2(tree,{...proposal,catalogFingerprint:'b'.repeat(64)}),/CATALOG_BINDING/);
+ assert.throws(()=>validateBoundCatalogProposalV2(tree,{...proposal,schema:'CATALOG_PROPOSAL_V1'}),/CATALOG_BINDING/);
+ assert.throws(()=>validateBoundCatalogProposalV2(tree,{...proposal,version:2}),/STALE/);
+ assert.throws(()=>validateBoundCatalogProposalV2(tree,{...proposal,categoryId:id(2)}),/SERVICE_ID_REQUIRED/);
+ assert.throws(()=>validateBoundCatalogProposalV2(tree,{...proposal,extra:true}),/PROPOSAL_INVALID/);
 });

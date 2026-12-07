@@ -95,3 +95,26 @@ export function catalogServiceAncestorsV2(tree,categoryId,mode){
  }
  fail('ROOT_INVALID');
 }
+
+
+// AI-13.6: hosted snapshot envelope is deliberately distinct from the seed
+// and from V1. Fingerprint is an opaque server-generated SHA-256 of the exact
+// canonical snapshot, not a digest computed from model-supplied data.
+// Only call with a trusted server readback. No signature or write authority.
+export function validateBoundCatalogTreeV2(envelope){
+ if(!exact(envelope,['schema','snapshot','catalogFingerprint'])||
+   envelope.schema!=='CATALOG_TREE_V2'||typeof envelope.catalogFingerprint!=='string'||
+   !/^[0-9a-f]{64}$/.test(envelope.catalogFingerprint))fail('CATALOG_BINDING_INVALID');
+ return Object.freeze({...validateCatalogTreeV2(envelope.snapshot),catalogFingerprint:envelope.catalogFingerprint});
+}
+
+// No V1 fallback and no version-only admission. Binding is preserved for the
+// later transactional recheck against the CURRENT authoritative snapshot.
+export function validateBoundCatalogProposalV2(tree,proposal){
+ if(!record(proposal)||proposal.schema!=='CATALOG_PROPOSAL_V2'||
+   typeof tree?.catalogFingerprint!=='string'||! /^[0-9a-f]{64}$/.test(tree.catalogFingerprint)||
+   proposal.catalogFingerprint!==tree.catalogFingerprint)fail('STALE_OR_INVALID_CATALOG_BINDING');
+ const {schema,catalogFingerprint,...structural}=proposal;
+ const admitted=validateCatalogProposalV2(tree,structural);
+ return {schema,version:tree.version,catalogFingerprint,...admitted};
+}

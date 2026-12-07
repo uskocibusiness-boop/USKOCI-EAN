@@ -19,7 +19,7 @@ CREATE FUNCTION private.taxonomy_catalog_snapshot_v2()
  LANGUAGE plpgsql STABLE SECURITY INVOKER
  SET search_path TO 'pg_catalog'
 AS $function$
-DECLARE v_version bigint; v_root uuid; v_count bigint; v_reached bigint; v_nodes jsonb;
+DECLARE v_version bigint; v_root uuid; v_count bigint; v_reached bigint; v_nodes jsonb; v_snapshot jsonb;
 BEGIN
  SELECT catalog_version INTO v_version FROM private.work_taxonomy_control WHERE singleton;
  IF v_version IS NULL OR v_version NOT BETWEEN 1 AND 9007199254740991 THEN
@@ -52,7 +52,12 @@ BEGIN
  FROM private.work_taxonomy_categories c WHERE c.state='ESTABLISHED';
  IF octet_length(v_nodes::text)>4194304 THEN
   RAISE EXCEPTION 'CATALOG_V2_TOO_LARGE' USING ERRCODE='54000'; END IF;
- RETURN jsonb_build_object('version',v_version,'rootId',v_root,'nodes',v_nodes);
+ v_snapshot:=jsonb_build_object('version',v_version,'rootId',v_root,'nodes',v_nodes);
+ -- One deterministic, server-owned binding over the complete typed snapshot.
+ -- Stable node/mode order above; the PostgreSQL JSONB representation is the
+ -- canonical byte sequence for this contract. Consumers treat it as opaque.
+ RETURN jsonb_build_object('schema','CATALOG_TREE_V2','snapshot',v_snapshot,
+  'catalogFingerprint',encode(sha256(convert_to(v_snapshot::text,'UTF8')),'hex'));
 END
 $function$;
 
