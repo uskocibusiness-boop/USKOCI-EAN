@@ -731,7 +731,7 @@ CREATE OR REPLACE FUNCTION public.rpc_save_worker_ai_review(p_review_id uuid, p_
  SET search_path TO 'pg_catalog'
 AS $function$
 declare s private.worker_ai_sessions; r private.worker_ai_reviews; cmd private.worker_ai_saves; p public.app_profiles; value jsonb; receipt jsonb; v_checked jsonb; v_batch jsonb; v_binding jsonb;
- v_application public.marketplace_responses; v_task public.needs; v_marker text; v_v2 boolean; v_capture jsonb;
+ v_application public.marketplace_responses; v_task public.needs; v_marker text; v_v2 boolean; v_capture jsonb; v_source jsonb;
 begin
  if auth.uid() is null then raise exception 'AUTH_REQUIRED' using errcode='42501'; end if;
  perform private.closure_assert_open(auth.uid());
@@ -740,6 +740,18 @@ begin
  select * into r from private.worker_ai_reviews where id=p_review_id and account_id=auth.uid();
  if not found or r.envelope->>'displayedContentDigest' is distinct from p_displayed_digest then raise exception 'WORKER_AI_DENIED' using errcode='42501'; end if;
  v_v2:=r.envelope->>'classificationCatalogSchema' IS NOT DISTINCT FROM 'CATALOG_TREE_V2';
+ v_source:=r.envelope->'applicationServiceSource';
+ IF r.envelope?'applicationServiceSource' THEN
+   IF NOT v_v2 OR jsonb_typeof(v_source) IS DISTINCT FROM 'object'
+     OR r.envelope->'activate' IS DISTINCT FROM 'false'::jsonb
+     OR v_source->>'schema' IS DISTINCT FROM 'APPLICATION_SERVICE_SOURCE_V2'
+     OR v_source->>'applicationId' IS DISTINCT FROM p_client_request_id::text
+   THEN RAISE EXCEPTION 'APPLICATION_SERVICE_TASK_CHANGED' USING ERRCODE='PT409'; END IF;
+   IF NOT (v_source ?& array['schema','applicationId','applicationVersion','needId','needRevision','categoryId','service','applicationScope','selectedModes','capacity','previousRevision'])
+     OR (SELECT count(*) FROM jsonb_object_keys(v_source))<>11
+     OR jsonb_typeof(v_source->'selectedModes') IS DISTINCT FROM 'array'
+   THEN RAISE EXCEPTION 'APPLICATION_SERVICE_TASK_CHANGED' USING ERRCODE='PT409'; END IF;
+ END IF;
  select * into s from private.worker_ai_sessions where conversation_id=r.conversation_id and account_id=auth.uid() for update;
  if not found then raise exception 'WORKER_AI_DENIED' using errcode='42501'; end if;
  select * into cmd from private.worker_ai_saves where account_id=auth.uid() and client_request_id=p_client_request_id;
@@ -754,7 +766,7 @@ begin
  perform 1 from public.ai_conversations where id=s.conversation_id and account_id=auth.uid() and purpose='PROFILE' and status='OPEN' for update;
  if not found then raise exception 'WORKER_AI_NOT_EDITABLE' using errcode='55000'; end if;
  -- Lock Need then Response before Profile for the exact receipt version.
- IF EXISTS(SELECT 1 FROM jsonb_array_elements(r.envelope->'classificationCandidates') plan
+ IF v_source IS NOT NULL OR EXISTS(SELECT 1 FROM jsonb_array_elements(r.envelope->'classificationCandidates') plan
    WHERE plan->>'reason' LIKE 'APPLICATION_SERVICE:%') THEN
    SELECT * INTO v_application FROM public.marketplace_responses
     WHERE id=s.open_request_id AND worker_account_id=auth.uid() AND worker_profile_id=s.profile_id;
@@ -765,7 +777,32 @@ begin
     WHERE id=s.open_request_id AND worker_account_id=auth.uid() AND worker_profile_id=s.profile_id FOR SHARE;
    IF NOT FOUND THEN RAISE EXCEPTION 'APPLICATION_SERVICE_TASK_CHANGED' USING ERRCODE='PT409'; END IF;
    v_marker:='APPLICATION_SERVICE:'||v_application.id::text||':'||v_application.current_version::text;
-   IF v_application.need_id IS DISTINCT FROM v_task.id
+   IF v_source IS NOT NULL THEN
+     -- Server-owned origin is checked against locked live facts, not geography
+     -- or a reason emitted by the model. No new authorization surface.
+     IF v_source->>'applicationId' IS DISTINCT FROM v_application.id::text
+       OR v_source->'applicationVersion' IS DISTINCT FROM to_jsonb(v_application.current_version)
+       OR v_source->>'needId' IS DISTINCT FROM v_task.id::text
+       OR v_source->'needRevision' IS DISTINCT FROM to_jsonb(v_task.revision)
+       OR v_source->>'categoryId' IS DISTINCT FROM v_task.category_id::text
+       OR v_application.need_id IS DISTINCT FROM v_task.id
+       OR v_application.submitted_against_need_revision IS DISTINCT FROM v_task.revision
+       OR v_application.response_kind IS DISTINCT FROM 'OFFER'
+       OR v_application.status NOT IN ('SUBMITTED','DELIVERED','VIEWED','SHORTLISTED','SELECTED')
+       OR v_application.withdrawn_at IS NOT NULL OR v_application.submitted_at IS NULL
+       OR private.accounts_same_world(v_task.requester_account_id,auth.uid()) IS NOT TRUE
+       OR NOT EXISTS(SELECT 1 FROM private.response_application_snapshots snap
+         WHERE snap.response_id=v_application.id AND snap.response_version=v_application.current_version
+           AND snap.worker_profile_id=s.profile_id AND snap.provider_capacity_category_id=v_task.category_id
+           AND (snap.execution_scope=v_source->>'applicationScope'
+             OR (snap.execution_scope IS NULL
+                 AND private.taxonomy_need_scope_admitted_v2(v_task.id,v_source->>'applicationScope') IS TRUE
+                 AND private.taxonomy_need_scope_admitted_v2(v_task.id,CASE v_source->>'applicationScope' WHEN 'ON_SITE' THEN 'REMOTE' ELSE 'ON_SITE' END) IS NOT TRUE)))
+       OR coalesce(v_source->>'applicationScope','') NOT IN ('ON_SITE','REMOTE')
+       OR private.taxonomy_need_scope_admitted_v2(v_task.id,v_source->>'applicationScope') IS NOT TRUE
+       OR EXISTS(SELECT 1 FROM private.worker_ai_turns t WHERE t.conversation_id=s.conversation_id)
+     THEN RAISE EXCEPTION 'APPLICATION_SERVICE_TASK_CHANGED' USING ERRCODE='PT409'; END IF;
+   ELSIF v_application.need_id IS DISTINCT FROM v_task.id
      OR v_application.submitted_against_need_revision IS DISTINCT FROM v_task.revision
      OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(r.envelope->'classificationCandidates') plan
        WHERE plan->>'reason'=v_marker)
