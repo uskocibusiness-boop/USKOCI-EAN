@@ -10,7 +10,7 @@ const ts = require('typescript');
 const root = path.resolve(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'supabase/functions/uskoci-ai-interview/index.ts'), 'utf8');
 const parsed = ts.createSourceFile('index.ts', source, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
-const names = ['serbiaTimeParts', 'serbiaMidnight', 'serverTimeContext', 'validTimestamp', 'nextMonthDateEvidence', 'guardTimestampProposals', 'normalizeLocationPoint', 'unfoldPointAliases', 'normalizeAiGeographyProposal',
+const names = ['serbiaTimeParts', 'serbiaMidnight', 'serverTimeContext', 'explicitPublicationOnly', 'validTimestamp', 'nextMonthDateEvidence', 'guardTimestampProposals', 'normalizeLocationPoint', 'unfoldPointAliases', 'normalizeAiGeographyProposal',
   'NEED_MISSING_WORDS', 'needMissingFacts', 'mapStepPending', 'needNextStepMessage', 'SLOT_NAME', 'slotName', 'needStepState', 'claimPlaceState', 'needProcessState', 'guardConversationTurn',
   'RELATIVE_KINDS', 'shortDate', 'dayAfter', 'relativeScheduleWindow', 'relativeDateKindMatches', 'relativeScheduleConflict', 'rejectRelativeSchedule', 'settleSchedule', 'settleAdmittedSchedule', 'effectiveNeedFacts', 'needTurnPersistenceProposals',
   'PRICE_MODES', 'PRICE_BASES', 'SCHEDULE_KINDS', 'interviewFactKeySet', 'DIALOGUE_VALUES', 'SCHEDULE_LIMITS',
