@@ -213,7 +213,12 @@ function typedApplicationReview(id){
 test('typed application origin remains outside raw proposals and binds direct receipt to exact signed review',()=>{
  const id='11111111-1111-4111-8111-111111111111',other='22222222-2222-4222-8222-222222222222';
  const intent={accountId:id,accountRevision:1,applicationId:id,applicationVersion:1,needId:id,profileId:id};
- const h=createHarness(),worker=h.load('src/data/workerAiClientService.ts'),direct=h.load('src/data/applicationServiceClientService.ts');
+ const h=createHarness({
+  'src/data/supabaseClient.ts':{supabaseKlijent:()=>{throw Error('NO_TRANSPORT_IN_DECODER_TEST');}},
+  'src/store/sesija.ts':{sesijaSada:()=>({user:{id},accountRevision:1})},
+  'src/data/aiNeedTurnStream.ts':{requestAiTurnStream:()=>{throw Error('NO_MODEL_IN_DECODER_TEST');}},
+  'src/data/aiPreparedRecovery.ts':{checkAiPreparedRecovery:()=>{},resumeAiPreparedRecovery:()=>{}},
+ }),worker=h.load('src/data/workerAiClientService.ts'),direct=h.load('src/data/applicationServiceClientService.ts');
  const review=typedApplicationReview(id),source=review.applicationServiceSource;
  const receipt={accountId:id,applicationId:id,applicationVersion:1,needId:id,profileId:id,state:'READY',service:'Krečenje',mode:'ON_SITE',categoryId:id,handoff:null,review,selectedModes:['ON_SITE']};
  assert.deepEqual(worker.decodeWorkerAiReview(review,id,id).applicationServiceSource,source);
