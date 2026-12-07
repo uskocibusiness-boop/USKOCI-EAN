@@ -16,7 +16,7 @@ import { V2Action } from '../v2/V2Action';
  * stays where it was, with its reason. Every rule is the server's; this section says the state and carries the person's choice.
  */
 export const MUTUAL_NOTE_LIMIT = 500;
-const UNKNOWN = 'Ne znamo da li je stiglo. Proverili smo trenutno stanje ispod.';
+const UNKNOWN = 'Ne znamo da li je radnja uspela. Proverite trenutno stanje pre novog pokušaja.';
 
 /** "petak 12. dec. u 14:30", in Serbian time, the zone both parties read a Dogovor in. */
 export function mutualDeadline(iso: string): string {
@@ -53,33 +53,41 @@ export function MutualCancelSection({ agreementId, account, termsVersion, counte
   const [error, setError] = useState<string | null>(null), [busy, setBusy] = useState(false);
   const [composing, setComposing] = useState(false), [note, setNote] = useState(''), [confirming, setConfirming] = useState(false);
   // One key per composed proposal: a retry after an unknown outcome is the same proposal, never a second one.
-  const key = useRef<string | null>(null);
+  const key = useRef<{requestId:string; agreementId:string; termsVersion:number; note:string; accountId:string; accountRevision:number} | null>(null);
+  const inFlight = useRef(false);
   const onStateRef = useRef(onState); useSyncRef(onStateRef, onState);
   const read = useCallback(async () => {
     const result = await mutualCancelService.read(agreementId, account);
     if (!current()) return;
     setLoaded(true);
-    if (!result.ok) { setError(result.poruka); return; }
+    if (!result.ok) { setState(null); onStateRef.current?.(null); setError(result.poruka); return; }
     setState(result.podatak); onStateRef.current?.(result.podatak);
   }, [agreementId, account, current]);
   useEffect(() => { void read(); }, [read]);
 
   const write = async (work: () => ReturnType<typeof mutualCancelService.respond>, after?: (p: MutualCancelProposal) => void) => {
-    if (busy || disabled || !current()) return;
-    setBusy(true); setError(null);
+    if (inFlight.current || busy || disabled || !current()) return;
+    inFlight.current = true; setBusy(true); setError(null);
     try {
       const result = await work();
       if (!current()) return;
       if (result.ok) { after?.(result.podatak); }
       else setError(MUTUAL_CANCEL_REFUSALS.has(result.kod) ? result.poruka : UNKNOWN);
       await read();
-    } finally { if (current()) setBusy(false); }
+    } finally { inFlight.current = false; if (current()) setBusy(false); }
   };
   const propose = () => {
-    if (termsVersion === null) return;
-    key.current ??= noviUuidZahtevId();
-    const clientRequestId = key.current;
-    void write(() => mutualCancelService.propose({ agreementId, termsVersion, note, clientRequestId }, account),
+    if (termsVersion === null || inFlight.current || busy || disabled || !current()) return;
+    const command = {agreementId, termsVersion, note:note.trim(), accountId:account.accountId, accountRevision:account.accountRevision};
+    const previous = key.current;
+    if (previous && (previous.agreementId !== command.agreementId || previous.termsVersion !== command.termsVersion
+      || previous.note !== command.note || previous.accountId !== command.accountId || previous.accountRevision !== command.accountRevision)) {
+      setError('Prethodni zahtev još nije razjašnjen. Proverite stanje; za izmenu odustanite od ovog predloga pa otvorite novi.');
+      void read(); return;
+    }
+    key.current ??= {...command, requestId:noviUuidZahtevId()};
+    const clientRequestId = key.current.requestId;
+    void write(() => mutualCancelService.propose({ agreementId, termsVersion, note:command.note, clientRequestId }, account),
       () => { key.current = null; setComposing(false); setNote(''); });
   };
   const answer = (p: MutualCancelProposal, accept: boolean) => void write(() => mutualCancelService.respond(p.proposalId, accept, account),
