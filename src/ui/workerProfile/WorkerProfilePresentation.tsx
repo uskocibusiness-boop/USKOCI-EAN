@@ -12,7 +12,7 @@ import { sys } from '../system/tokens';
 import { V2Action } from '../v2/V2Action';
 import { QuietReadState } from '../v2/QuietReadState';
 import { ROBOT_ASSETS } from '../v3/UskociVisuals';
-import type { WorkerDraft } from './workerProfileDraft';
+import type { WorkerProfileView } from './workerProfileDraft';
 import { WorkerProfileSaved } from './WorkerProfileSaved';
 import type { WorkerExecutionModeView } from '../../hooks/useWorkerExecutionModes';
 import { type WorkerAiPart } from './workerProfileFacts';
@@ -118,7 +118,7 @@ export function WorkerProfileFooter({ message, error, held = false, children }: 
 }
 
 /** Personal profile activation needs identity/capabilities and an area, never a permanent team. */
-export type WorkerActivationChecks = { basics: boolean; area: boolean; capacity?: boolean };
+export type WorkerActivationChecks = { basics: boolean; area: boolean };
 // The name is not typed here any more (owner, 8 Oct 2026: one name for everything, and "Lični podaci" is where it is changed), so the first check says
 // what is still done here: the skills (and the account's name, which the work profile takes when it is activated).
 const CHECKS: [keyof WorkerActivationChecks, string][] = [['basics', 'Veštine i ime naloga'], ['area', 'Područje rada']];
@@ -163,18 +163,14 @@ function ActivationStatus({ status, checks, readyToActivate, disabled, navigate 
   </View>;
 }
 
-export type WorkerProfileFocusRequest = { target: 'skill' | 'tool' | 'vehicle'; token: number };
-/** Saved profile or first AI entry. Legacy draft command recovery stays in the route.
- * Compatibility props do not re-enable the retired manual editor. */
+/** Read-only saved profile or first AI entry. All writes belong to the conversation. */
 export function WorkerProfileForm({ draft, disabled, status, navigate, openConversation, showConversationAction = true, profileExists = true, introOnly = false,
   accountName = null, onUseAccountName, nameWorking = false, face, rating, executionModes, refreshModes, confirmMap, checks, readyToActivate }: {
-  draft: WorkerDraft; change: (value: WorkerDraft) => void; disabled: boolean; status: StanjeProfila | null;
-  navigate: (path: WorkerNavigation) => void; focusRequest?: WorkerProfileFocusRequest | null;
+  draft: WorkerProfileView; disabled: boolean; status: StanjeProfila | null;
+  navigate: (path: WorkerNavigation) => void;
   checks?: WorkerActivationChecks; readyToActivate?: boolean; openConversation?: (part?: WorkerAiPart) => void; profileExists?: boolean;
   /** A saved draft uses its footer action; individual rows still open AI corrections. */ showConversationAction?: boolean;
-  /** Only a pristine first visit. Retained drafts and uncertain writes must keep their recovery actions. */ introOnly?: boolean;
-  reading?: boolean;
-  /** Compatibility flag; ordinary facts always use AI, even when omitted. */ aiOnly?: boolean;
+  /** A first visit shows the entry to the owned conversation. */ introOnly?: boolean;
   executionModes?: WorkerExecutionModeView; refreshModes?: () => void;
   confirmMap?: () => void;
   /** The face in the card of the read profile. */ face?: ReactNode;

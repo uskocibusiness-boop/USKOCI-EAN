@@ -243,7 +243,7 @@ async function workerActivationRoute(profilePatch={},modeView={kind:'confirmed',
 test('saved Worker with signed CITY area enters existing conversation without writing',async()=>{
  const x=await workerActivationRoute();
  assert.equal(x.form().props.checks.area,true);assert.equal(x.form().props.readyToActivate,false);
- assert.equal(x.form().props.aiOnly,true);
+ assert.equal(Object.hasOwn(x.form().props,'change'),false);
  await press(target(x.r,'Nastavite kroz razgovor'));
  assert.deepEqual(x.routes,[{pathname:'/profil/razgovor',params:{activationRequest:'00000000-0000-4000-8000-000000000123'}}]);
  assert.deepEqual(x.writes,[]);assert.equal(x.profile.stanje,'DRAFT');await x.stop();
@@ -285,12 +285,16 @@ test('legacy saved area never bypasses conversation; missing skill is not activa
  assert.ok(target(empty.r,'Nastavite kroz razgovor'));assert.equal(empty.form().props.readyToActivate,false);await empty.stop();
 });
 
-test('conversation entry retains suspended, dirty, account and background guards',async()=>{
+test('read-only Worker profile has no manual editor and retains suspension, account and background guards',async()=>{
  const suspended=await workerActivationRoute({stanje:'SUSPENDED'});assert.equal(suspended.form().props.status,'SUSPENDED');
  assert.equal(nodes(suspended.r,n=>n.props.label==='Nastavite kroz razgovor').length,0);await suspended.stop();
- const dirty=await workerActivationRoute();await RTR.act(async()=>dirty.form().props.change({...dirty.form().props.draft,biografija:'Izmenjen opis'}));
- assert.equal(dirty.form().props.aiOnly,true);assert.equal(nodes(dirty.r,n=>n.props.label==='Sačuvajte izmene').length,0);
- await press(target(dirty.r,'Nastavite kroz razgovor'));assert.deepEqual(dirty.routes,[]);assert.deepEqual(dirty.writes,[]);await dirty.stop();
+ const readonly=await workerActivationRoute();
+ assert.equal(Object.hasOwn(readonly.form().props,'change'),false);
+ assert.equal(Object.hasOwn(readonly.form().props,'focusRequest'),false);
+ assert.deepEqual(Object.keys(readonly.form().props.draft).sort(),['biografija','grad','ime','radius','vestine','workAreas']);
+ assert.equal(nodes(readonly.r,n=>n.props.label==='Sačuvajte izmene').length,0);
+ await press(target(readonly.r,'Nastavite kroz razgovor'));
+ assert.equal(readonly.routes[0].pathname,'/profil/razgovor');assert.deepEqual(readonly.writes,[]);await readonly.stop();
  for(const invalidate of [async x=>{x.session.accountRevision++;},x=>x.background()]){
   const x=await workerActivationRoute(),stale=target(x.r,'Nastavite kroz razgovor').props.onPress;await invalidate(x);
   await RTR.act(async()=>stale());assert.deepEqual(x.routes,[]);assert.deepEqual(x.writes,[]);await x.stop();
@@ -529,7 +533,7 @@ test('R11 the work profile keeps its setup introduction and shows no tip card',a
   ['src/ui/system/StateView.tsx','StateView'],['src/ui/v2/QuietReadState.tsx','QuietReadState'],['src/ui/workerProfile/WorkerProfileSaved.tsx','WorkerProfileSaved']])h.stubs[file]={[name]:h.host(name)};
  h.stubs['react-native-safe-area-context']={SafeAreaView:h.host('SafeAreaView')};
  const C=h.load('src/ui/workerProfile/WorkerProfilePresentation.tsx').WorkerProfileForm;
- const props={draft:{},change:()=>{},navigate:()=>{},disabled:false,status:null,profileExists:false};
+ const props={draft:{},navigate:()=>{},disabled:false,status:null,profileExists:false};
  const r=await mount(C,props);assert.equal(nodes(r,n=>n.type==='HowItWorks').length,0);assert.equal(nodes(r,n=>n.props.testID==='worker-profile-intro').length,1);
  await RTR.act(async()=>r.update(React.createElement(C,{...props,profileExists:true,status:'ACTIVE'})));
  assert.equal(nodes(r,n=>n.type==='HowItWorks').length,0);assert.equal(nodes(r,n=>n.type==='WorkerProfileSaved').length,1);

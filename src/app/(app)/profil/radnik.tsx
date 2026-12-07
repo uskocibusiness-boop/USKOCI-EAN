@@ -1,14 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSyncRef } from '../../../hooks/useSyncRef';
-import { attempt as attemptRun, settle as settleAfter } from '../../../lib/settle';
-import { AppState, BackHandler, ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { AppState, ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import type { RadnikProfilProjekcija } from '../../../contracts/projections';
 import { decodeWorkerAreas } from '../../../contracts/workerAreas';
-import type { AzurirajProfilKomanda, Ishod } from '../../../data/ports';
+import type { Ishod } from '../../../data/ports';
 import { useOwnedEditor } from '../../../hooks/useOwnedEditor';
 import { useWorkerExecutionModes } from '../../../hooks/useWorkerExecutionModes';
-import { useUnsavedProfileBack } from '../../../hooks/useUnsavedProfileBack';
 import { sesijaSada, useSesija } from '../../../store/sesija';
 import { useIzvor } from '../../../store/uloga';
 import { inicijali } from '../../../lib/inicijali';
@@ -20,20 +18,15 @@ import { HeaderInfo } from '../../../ui/settings/InfoTitle';
 import { Avatar } from '../../../ui/system/Avatar';
 import { brandAction } from '../../../ui/system/tokens';
 import { V2Action } from '../../../ui/v2/V2Action';
-import { WorkerProfileFooter, WorkerProfileForm, WorkerProfileFrame, WorkerProfileStatus, type WorkerNavigation, type WorkerProfileFocusRequest } from '../../../ui/workerProfile/WorkerProfilePresentation';
-import { workerCommand, workerDraft, workerReadbackMatches, type WorkerDraft } from '../../../ui/workerProfile/workerProfileDraft';
+import { WorkerProfileFooter, WorkerProfileForm, WorkerProfileFrame, WorkerProfileStatus, type WorkerNavigation } from '../../../ui/workerProfile/WorkerProfilePresentation';
+import { workerProfileView } from '../../../ui/workerProfile/workerProfileDraft';
 import { workerProfileInfoLines } from '../../../ui/workerProfile/workerProfileFacts';
 import { rememberAiCorrection } from '../../../data/aiCorrectionIntent';
 import type { WorkerAiPart } from '../../../ui/workerProfile/workerProfileFacts';
 
 type Snapshot = { profile: RadnikProfilProjekcija | null; read: number };
-type Draft = { value: WorkerDraft; initial: WorkerDraft; profileId: string | null };
-type Attempt = { command: AzurirajProfilKomanda; expected: AzurirajProfilKomanda; profileId: string | null; afterRead: number };
-/** The one write that changes only the name ("Koristi „<ime naloga>“"): nothing else is sent, so nothing else can be read back differently. */
-const isNameOnly = (command: AzurirajProfilKomanda) => command.zavrsi !== true && command.ime !== undefined
-  && Object.keys(command).every(key => key === 'zavrsi' || key === 'ime');
-const failed = (): Ishod<Snapshot> => ({ ok: false, kod: 'PROFILE_UNCONFIRMED',
-  poruka: 'Čuvanje nije potvrđeno. Pogledajte sačuvani profil pre nego što pokušate ponovo.' });
+const failed = (): Ishod<Snapshot> => ({ ok: false, kod: 'PROFILE_READ_FAILED',
+  poruka: 'Profil nije učitan. Proverite vezu pa pokušajte ponovo.' });
 async function bounded<T>(request: () => Promise<T>, milliseconds: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try { return await Promise.race([request(), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('PROFILE_TIMEOUT')), milliseconds); })]); }
@@ -84,67 +77,28 @@ function OwnedWorkerProfile({ accountId, accountRevision }: { accountId?: string
   useSyncRef(latestModes, executionModes.view);
   const latestStatus = useRef(editor.data?.profile?.stanje);
   useSyncRef(latestStatus, editor.data?.profile?.stanje);
-  const [draft, setDraft] = useState<Draft | null>(null), draftRef = useRef<Draft | null>(null), draftGeneration = useRef(0);
-  // The draft generation as drawn (WI-40): written together with the ref.
-  const [renderedDraft, setDraftRevision] = useState(0);
-  const nextDraftGeneration = () => { draftGeneration.current++; setDraftRevision(draftGeneration.current); };
-  const [pending, setPending] = useState<Attempt | null>(null), pendingRef = useRef<Attempt | null>(null);
-  const [transportBusy, setTransportBusy] = useState(false), transportRef = useRef(false);
-  const [message, setMessage] = useState<string | null>(null), [validation, setValidation] = useState<string | null>(null);
-  const [focusRequest, setFocusRequest] = useState<WorkerProfileFocusRequest | null>(null), focusRequestSequence = useRef(0);
-  // Legacy identity links continue the same AI conversation.
+  // This route only reads the authoritative profile. Every change is owned by
+  // the separate signed JA MOGU conversation, never by a hidden manual form.
   const params = useLocalSearchParams<{ uredi?: string; n?: string }>(), openedFor = useRef<string | null>(null);
-  const setLocal = (next: Draft) => { nextDraftGeneration(); draftRef.current = next; setDraft(next); };
   useEffect(() => {
-    if (!editor.data || transportBusy) return;
-    const { profile, read: sequence } = editor.data, attempt = pendingRef.current;
-    const confirmed = attempt && sequence > attempt.afterRead && workerReadbackMatches(profile, attempt.expected, attempt.profileId);
-    const pristine = draftRef.current && JSON.stringify(draftRef.current.value) === JSON.stringify(draftRef.current.initial);
-    if (!draftRef.current || confirmed || (!attempt && pristine)) {
-      const value = workerDraft(profile); setLocal({ value, initial: value, profileId: profile?.id ?? null });
-    }
-    if (confirmed) {
-      pendingRef.current = null; setPending(null); setValidation(null);
-      setMessage(attempt.command.zavrsi ? 'Profil je aktivan i sačuvan.'
-        : isNameOnly(attempt.command) ? 'Ime radnog profila je promenjeno.'
-          : attempt.profileId === null ? 'Profil je sačuvan. Nastavite sa podešavanjem.'
-            : 'Izmene profila su sačuvane.');
-    }
-  }, [editor.data, transportBusy]);
-  useEffect(() => {
-    if (!foreground || !resumeRequired || transportBusy || !lifecycle.current.focus) return;
+    if (!foreground || !resumeRequired || !lifecycle.current.focus) return;
     let current = true;
     const generation = lifecycle.current.generation;
     void editor.refresh().then(() => {
       if (current && owns() && lifecycle.current.active && generation === lifecycle.current.generation) setResumeRequired(false);
     });
     return () => { current = false; };
-  }, [foreground, resumeRequired, transportBusy, editor.refresh, focusEpoch, owns]);
+  }, [foreground, resumeRequired, editor.refresh, focusEpoch, owns]);
   const focus = life.focus, generation = life.generation;
   const current = () => owns() && !!focus && lifecycle.current.focus === focus && lifecycle.current.active && lifecycle.current.generation === generation;
-  const enabled = owns() && !!focus && life.active && !resumeRequired && !transportBusy && !editor.busy && !editor.loading && !editor.error && !editor.uncertain;
-  const goBack = () => {
-    if (!current() || transportRef.current || pendingRef.current) return;
+  const enabled = owns() && !!focus && life.active && !resumeRequired && !editor.loading && !editor.error;
+  const back = () => {
+    if (!current()) return;
     returningTo.current = null;
-    // Navigation may retain this route. An explicitly discarded draft must not
-    // return on the next visit, or stay reachable through a retained callback.
-    const local = draftRef.current;
-    if (local && JSON.stringify(local.value) !== JSON.stringify(local.initial)) {
-      setLocal({ ...local, value: local.initial });
-      setMessage(null); setValidation(null); setFocusRequest(null);
-    }
     if (router.canGoBack()) router.back(); else router.replace('/profil');
   };
-  const change = (value: WorkerDraft) => {
-    if (!enabled || latestStatus.current === 'SUSPENDED' || transportRef.current || pendingRef.current || renderedDraft !== draftGeneration.current || !draftRef.current || !current()) return;
-    setLocal({ ...draftRef.current, value }); setMessage(null); setValidation(null); setFocusRequest(null);
-  };
-  // The AI entry preserves ownership and any unresolved legacy save.
   const openConversation = (part?: WorkerAiPart, activation = false) => {
-    if (!enabled || !current() || transportRef.current || pendingRef.current || latestStatus.current === 'SUSPENDED') return;
-    if (draftRef.current && JSON.stringify(draftRef.current.value) !== JSON.stringify(draftRef.current.initial)) {
-      setValidation('Sačuvajte unos pre otvaranja razgovora.'); return;
-    }
+    if (!enabled || !current() || latestStatus.current === 'SUSPENDED') return;
     if(activation){
       router.navigate({pathname:'/profil/razgovor',params:{activationRequest:noviUuidZahtevId()}});
     }else if(part && accountId){
@@ -152,55 +106,12 @@ function OwnedWorkerProfile({ accountId, accountRevision }: { accountId?: string
       if(correction)router.navigate({pathname:'/profil/razgovor',params:{aiCorrection:correction.token}});
     }else router.navigate('/profil/razgovor');
   };
-  // One attempt at a time: a command is sent once, its whole pipeline stays owned until it settles, and the profile is read back before it is called saved.
-  const commit = async (attempt: Attempt) => {
-    await editor.save(async () => {
-      transportRef.current = true; setTransportBusy(true); pendingRef.current = attempt; setPending(attempt); setMessage(null); setValidation(null);
-      return settleAfter(async () => {
-        const outcome = await attemptRun(async () => {
-          // The existing writer bounds each of its four authenticated operations
-          // to 15s. Keep its whole pipeline owned until it settles; never replay it.
-          const result = await bounded(() => izvor.azurirajRadnikProfil(attempt.command), 65_000);
-          if (!current()) return failed();
-          if (!result.ok) return failed();
-          const refreshed = await read();
-          if (!current() || !refreshed.ok || !workerReadbackMatches(refreshed.podatak.profile, attempt.expected, attempt.profileId)) return failed();
-          return refreshed;
-        });
-        return outcome.threw ? failed() : outcome.value;
-      }, () => {
-        transportRef.current = false;
-        if (owns()) { setTransportBusy(false); if (!current()) setResumeRequired(true); }
-      });
-    });
-  };
-  const save = async (activate: boolean) => {
-    if (!enabled || !current() || latestStatus.current === 'SUSPENDED' || transportRef.current || !draftRef.current || renderedDraft !== draftGeneration.current) return;
-    const built = pendingRef.current ? { command: pendingRef.current.command, expected: pendingRef.current.expected } : workerCommand(draftRef.current.value, draftRef.current.initial, activate, accountName);
-    if (!built.command) {
-      setValidation(built.error ?? 'Proverite popunjena polja.');
-      const value = draftRef.current.value;
-      const target = value.newSkill.trim() ? 'skill' : value.newTool.trim() ? 'tool' : value.newVehicle.trim() ? 'vehicle' : null;
-      if (target) setFocusRequest({ target, token: ++focusRequestSequence.current });
-      return;
-    }
-    await commit(pendingRef.current ?? { command: built.command, expected: built.expected!, profileId: draftRef.current.profileId, afterRead: readSequence.current });
-  };
-  const refresh = () => { if (current() && !transportRef.current) { setMessage(null); void editor.refresh(); } };
-  const editAfterRead = () => {
-    if (!enabled || !current() || transportRef.current || !editor.data || !pendingRef.current || editor.data.read <= pendingRef.current.afterRead) return;
-    pendingRef.current = null; setPending(null); setMessage(null); setValidation(null); nextDraftGeneration();
-  };
+  const refresh = () => { if (current()) void editor.refresh(); };
   const navigate = (path: WorkerNavigation, pointOnly = false) => {
-    if (!enabled || !current() || transportRef.current || pendingRef.current) return;
+    if (!enabled || !current()) return;
     if (latestStatus.current === 'SUSPENDED' && path === '/profil/lokacija') return;
     if (pointOnly && (latestModes.current.kind !== 'confirmed'
       || !latestModes.current.modes.includes('ON_SITE') || !editor.data?.profile)) return;
-    if (draftRef.current && JSON.stringify(draftRef.current.value) !== JSON.stringify(draftRef.current.initial)
-      && !(path === '/podrska' && latestStatus.current === 'SUSPENDED')) {
-      // Support is not a setting, so it has its own sentence (review of step 9, 2026-09-24).
-      setValidation(path === '/podrska' ? 'Sačuvajte unos pre nego što pišete podršci.' : 'Sačuvajte unos pre otvaranja drugog podešavanja.'); return;
-    }
     // Capture before blur replaces the private form with a short status. Its
     // native scroll clamp must not overwrite where this owner was reading.
     returningTo.current = { y: readingOffset.current, fromFocus: focus };
@@ -208,7 +119,7 @@ function OwnedWorkerProfile({ accountId, accountRevision }: { accountId?: string
     if (path === '/profil/obavestenja') router.navigate({ pathname: path, params: { skup: 'WORKER' } });
     else router.navigate(path);
   };
-  const visible = foreground && !resumeRequired && !!editor.data && !!draft && !!focus;
+  const visible = foreground && !resumeRequired && !!editor.data && !!focus;
   const rememberReading = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     if (visible && current() && !returningTo.current) readingOffset.current = Math.max(0, event.nativeEvent.contentOffset.y);
   };
@@ -228,12 +139,7 @@ function OwnedWorkerProfile({ accountId, accountRevision }: { accountId?: string
   const profile = editor.data?.profile ?? null;
   const status = profile?.stanje ?? null;
   const firstSave = profile === null;
-  const localDirty = !!draft && JSON.stringify(draft.value) !== JSON.stringify(draft.initial);
-  // Read, not edited: a finished profile with nothing unsaved or in flight. Any edit in progress means the editor is already open. A write of ONLY the name
-  // ("Koristi „<ime naloga>“") leaves the profile read: its button spins in place, and the screen does not turn into the editor for the length of one write.
-  const nameOnly = !!pending && isNameOnly(pending.command);
-  const reading = profile !== null && (status === 'SUSPENDED' || (status === 'ACTIVE' || status === 'DRAFT') && !localDirty && (!pending || nameOnly) && (!transportBusy || nameOnly));
-  const introOnly = firstSave && !localDirty && !pending && !transportBusy && !editor.uncertain;
+  const introOnly = firstSave;
   // Legacy personal-data links open the biography topic once per tap.
   useEffect(() => {
     const token = params.uredi === 'o-meni' && params.n ? params.n : null;
@@ -241,25 +147,9 @@ function OwnedWorkerProfile({ accountId, accountRevision }: { accountId?: string
     openedFor.current = token;
     openConversation('identity');
   }, [params.uredi, params.n, profile, enabled]);
-  const leave = useUnsavedProfileBack({ dirty: localDirty, busy: transportBusy || editor.busy, uncertain: !!pending || editor.uncertain,
-    revision: renderedDraft, onBack: goBack });
-  const pendingBack = () => {
-    if (!transportRef.current && !pendingRef.current) return false;
-    setValidation('Prvo proverite ishod čuvanja. Vaš unos je zadržan.'); return true;
-  };
-  const back = () => { if (current() && !pendingBack()) leave.back(); };
-  // A local unconfirmed command must stay owned until readback. Hardware Back follows the same boundary.
-  useFocusEffect(useCallback(() => {
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (!transportRef.current && !pendingRef.current) return false;
-      setValidation('Prvo proverite ishod čuvanja. Vaš unos je zadržan.'); return true;
-    });
-    return () => subscription.remove();
-  }, []));
-  const showFooter = (status !== 'ACTIVE' && status !== 'SUSPENDED') || localDirty || !!pending || transportBusy
-    || editor.busy || editor.loading || editor.uncertain || !!editor.error || !!validation || !!message;
-  const value = draft?.value;
-  // The name this profile is activated under is the account's (`nameForSave`); its own only while the account's cannot be read.
+  const showFooter = (status !== 'ACTIVE' && status !== 'SUSPENDED') || editor.loading || !!editor.error;
+  const value = workerProfileView(profile);
+  // The account name is authoritative; the saved name is only a read fallback.
   const profileName = accountName?.trim() || value?.ime.trim() || '';
   const basicsReady = !!value && profileName.length >= 2 && value.vestine.length > 0;
   const legacyLocationReady = !!value && value.grad.trim().length >= 2 && /^\d{1,3}$/.test(value.radius)
@@ -268,41 +158,32 @@ function OwnedWorkerProfile({ accountId, accountRevision }: { accountId?: string
   const remoteOnly = executionModes.view.kind === 'confirmed' && executionModes.view.modes.length > 0
     && executionModes.view.modes.every(mode => mode === 'REMOTE');
   // Display and signed-review entry follow the saved territory/modes. They do not
-  // grant activation or relax the separate legacy writer's location requirements.
+  // grant activation or relax the signed review requirements.
   const locationReady = legacyLocationReady || savedAreasReady || remoteOnly;
   // Ordinary service facts can only be changed through the interview.
   // No entry of this screen activates the profile itself: activation is asked in the interview (WI-40 keeps this a plain value,
   // because the compiler cannot read a flag out of an object that also holds the handlers).
-  const primaryActivates = false as boolean;
+  const primaryActivates = false;
   const primary: { label: string; run: () => void } =
     status === 'SUSPENDED' ? { label: 'Proverite profil', run: refresh } :
     status === 'ACTIVE' ? { label: 'Uredite kroz razgovor', run: () => openConversation() } :
     { label: firstSave ? 'Započnite razgovor' : 'Nastavite kroz razgovor', run: () => openConversation(undefined, true) };
-  // The answer to a save stands in the footer, above the button that was pressed (it used to sit at the top of the scroll).
   // What the profile does with its data is behind the "ⓘ" in the bar, not a block of sentences on the screen (owner's phone, 8 Oct 2026).
-  const nameWorking = transportBusy && nameOnly;
   // The card "Kako te vide kad uskačeš": the face (the account's own photo, or its letters), and the rating when there is one.
   const accountProfileId = account.state === 'ready' ? account.profileId ?? null : null;
   const stand = <Avatar initials={inicijali(accountName ?? value?.ime ?? null)} size={56} />;
   const face = accountProfileId ? <ProfilePhoto profileId={accountProfileId} size={56} fallback={stand} own /> : stand;
   return <WorkerProfileFrame back={back} scrollRef={scroll} onScroll={rememberReading} onScrollBeginDrag={beginReading}
     right={visible ? <HeaderInfo title="Na šta utiče radni profil" testID="worker-profile-info" info={workerProfileInfoLines()} /> : undefined}
-    footer={visible && showFooter ? <WorkerProfileFooter message={message ?? (status === 'SUSPENDED' && localDirty ? 'Nesačuvani unos je zadržan. Izmene nisu dostupne dok traje suspenzija.' : null)} error={validation ?? editor.error}
-    held={!!pending && !transportBusy}>
-    {pending && (editor.uncertain || editor.error || status === 'SUSPENDED') ? <V2Action label="Pogledajte sačuvani profil" disabled={transportBusy} onPress={refresh} style={brandAction} />
-      : <V2Action label={transportBusy ? 'Čuvamo profil…' : pending ? 'Sačuvajte ponovo' : primary.label}
-        disabled={!enabled || (primaryActivates && !pending && account.state === 'loading')} loading={transportBusy} success={!!message}
-        onPress={() => { if (pending) void save(false); else primary.run(); }}
-        style={brandAction} />}
-    {pending && enabled ? <V2Action tone="neutral" label="Izmenite podatke" kind="quiet" onPress={editAfterRead} /> : null}
-  </WorkerProfileFooter> : undefined}>
-    {!visible ? <WorkerProfileStatus loading={!foreground || resumeRequired || editor.loading || transportBusy} error={editor.error} retry={refresh} />
-      : <View testID="worker-profile-reading" onLayout={resumeReading}><WorkerProfileForm draft={reading ? workerDraft(profile) : draft!.value} change={change} disabled={!enabled || !!pending} status={status} navigate={navigate} focusRequest={focusRequest}
-        checks={{ basics: basicsReady, area: locationReady }} readyToActivate={primaryActivates && !pending}
-        openConversation={openConversation} showConversationAction={!(reading && status === 'DRAFT')} profileExists={profile !== null} introOnly={introOnly}
-        reading={reading} aiOnly face={face} rating={accountId ? <RatingLine accountId={accountId} /> : undefined}
+    footer={visible && showFooter ? <WorkerProfileFooter error={editor.error}>
+      <V2Action label={primary.label} disabled={!enabled} onPress={primary.run} style={brandAction} />
+    </WorkerProfileFooter> : undefined}>
+    {!visible ? <WorkerProfileStatus loading={!foreground || resumeRequired || editor.loading} error={editor.error} retry={refresh} />
+      : <View testID="worker-profile-reading" onLayout={resumeReading}><WorkerProfileForm draft={value} disabled={!enabled} status={status} navigate={navigate}
+        checks={{ basics: basicsReady, area: locationReady }} readyToActivate={primaryActivates}
+        openConversation={openConversation} showConversationAction={status !== 'DRAFT'} profileExists={profile !== null} introOnly={introOnly}
+        face={face} rating={accountId ? <RatingLine accountId={accountId} /> : undefined}
         executionModes={executionModes.view} refreshModes={executionModes.refresh} confirmMap={() => openConversation('area')}
-        accountName={accountName} onUseAccountName={() => openConversation('identity')} nameWorking={nameWorking} /></View>}
-    {leave.sheet}
+        accountName={accountName} onUseAccountName={() => openConversation('identity')} /></View>}
   </WorkerProfileFrame>;
 }

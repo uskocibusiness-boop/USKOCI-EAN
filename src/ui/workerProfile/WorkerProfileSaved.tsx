@@ -12,7 +12,7 @@ import { profileLift, sys } from '../system/tokens';
 import { SettingsGroup, SettingsRow } from '../settings/SettingsPresentation';
 import { V2Action } from '../v2/V2Action';
 import { NameDifference, namesDiffer } from './NameDifference';
-import type { WorkerDraft } from './workerProfileDraft';
+import type { WorkerProfileView } from './workerProfileDraft';
 import type { WorkerExecutionModeView } from '../../hooks/useWorkerExecutionModes';
 import type { WorkerAiPart } from './workerProfileFacts';
 import { serviceHandoffText } from '../../contracts/serviceHandoff';
@@ -26,14 +26,13 @@ export type SavedProfilePath = '/profil/lokacija';
 export const SKILL_CHIPS_MAX = 8;
 
 /**
- * The saved card reads the MVP facts. Optional legacy equipment remains in data,
- * but does not add a separate section to the ordinary profile reading. Disclosures reveal long lists without
+ * The saved card reads the current profile facts. Disclosures reveal long lists without
  * entering an editor or sending a command. Editing is an explicit conversation action.
  * The route owns status, the AI entry and restrictions on a suspended profile.
  */
 export function WorkerProfileSaved({ draft, status, disabled, navigate, openConversation, accountName = null, onUseAccountName, nameWorking = false,
   face, rating, readOnly = false, executionModes, refreshModes, showConversationAction = true, confirmMap }: {
-  draft: WorkerDraft; status: ReactNode; disabled: boolean; navigate: (path: SavedProfilePath) => void;
+  draft: WorkerProfileView; status: ReactNode; disabled: boolean; navigate: (path: SavedProfilePath) => void;
   /** A part opens as local context in the same owned AI conversation. */ openConversation?: (part?: WorkerAiPart) => void;
   /** Hide the generic entry when the route already supplies its main conversation action. */ showConversationAction?: boolean;
   /** A suspended profile remains readable; its area cannot be edited. */ readOnly?: boolean;
