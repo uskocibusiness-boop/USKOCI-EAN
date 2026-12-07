@@ -1516,8 +1516,8 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
   // Never let a model's redundant full snapshot turn "1500" into a new unit,
   // headcount or schedule. Whole-message matching excludes negations, quotes,
   // additional commands, explicit unit changes and unsupported currencies.
-  const amountOnlyInput = input.normalize('NFKC').trim().match(/^(?:(?:(?:promeni(?:te)?|pove[ćc]aj(?:te)?|smanji(?:te)?|stavi(?:te)?|промени(?:те)?|повећај(?:те)?|смањи(?:те)?|стави(?:те)?)\s+(?:(?:cenu|iznos|bud[žz]et|satnicu|цену|износ|буџет|сатницу)\s+)?(?:na|на)\s+)|(?:(?:cena|iznos|bud[žz]et|satnica|цена|износ|буџет|сатница)\s+(?:(?:je|је)\s+)?))?([1-9]\d{0,2}(?:[.,\s]\d{3})+|[1-9]\d*)(?:\s*(?:RSD|рсд|din(?:ara)?|дин(?:ара)?))?[.!\s]*$/iu);
-  const amountOnlyValue = amountOnlyInput ? Number(amountOnlyInput[1].replace(/[.,\s]/gu, '')) : null;
+  const amountOnlyInput = input.normalize('NFKC').trim().match(/^(?:(?:(?:promeni(?:te)?|pove[ćc]aj(?:te)?|smanji(?:te)?|stavi(?:te)?|промени(?:те)?|повећај(?:те)?|смањи(?:те)?|стави(?:те)?)\s+(?:(?<commandPriceTarget>cenu|iznos|bud[žz]et|satnicu|цену|износ|буџет|сатницу)\s+)?(?:na|на)\s+)|(?:(?<statedPriceTarget>cena|iznos|bud[žz]et|satnica|цена|износ|буџет|сатница)\s+(?:(?:je|је)\s+)?))?(?<amount>[1-9]\d{0,2}(?:[.,\s]\d{3})+|[1-9]\d*)(?:\s*(?:RSD|рсд|din(?:ara)?|дин(?:ара)?))?[.!\s]*$/iu);
+  const amountOnlyValue = amountOnlyInput?.groups?.amount ? Number(amountOnlyInput.groups.amount.replace(/[.,\s]/gu, '')) : null;
   const knownPrice = (key: string) => activeFacts.find(fact => fact.fact_key === key && fact.status !== 'UNKNOWN')?.fact_value;
   const knownBasis = knownPrice('need.price_basis');
   const amountOnlyPriceContext = amountOnlyInput !== null && turn.dialogue?.taskRelation === 'CONTINUE' && !!priceProposal;
@@ -1569,8 +1569,11 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
   const historicalForeignAmount = !!priceProposal && !proposedRsdExplicit && !amountInPreviousQuestion
     && amountHasUnit(previousAmountClause, foreignUnit);
   // Provenance: the person said this amount now or a few turns ago, or confirms the amount our own question stated.
-  // A bare number below 100 without a currency is not a credible task price ("2 radnika"); that is a value check.
-  const amountSourced = amountStandsInInput && (proposedAmount >= 100 || proposedRsdExplicit) || proposedRsdExplicit || proposedForeignExplicit
+  // Keep the existing ambiguous-small-number guard, but an explicit price-only
+  // correction of an established RSD price is not ambiguous headcount evidence.
+  // Reuse the already matched price target; no second language classifier.
+  const explicitAmountCorrection = amountOnlyCorrection && !!(amountOnlyInput?.groups?.commandPriceTarget || amountOnlyInput?.groups?.statedPriceTarget);
+  const amountSourced = amountStandsInInput && (proposedAmount >= 100 || proposedRsdExplicit || explicitAmountCorrection) || proposedRsdExplicit || proposedForeignExplicit
     || amountInPreviousQuestion || amountInPreviousAnswer || proposedAmount === knownRsdAmount;
   const spuriousNumericPriceProposal = amountOnlyMismatch || !!priceProposal && !amountSourced;
   // A bad amount proposal must not erase a separate, explicit choice to
