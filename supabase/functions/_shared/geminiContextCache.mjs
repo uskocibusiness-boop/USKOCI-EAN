@@ -89,9 +89,13 @@ export async function getOrCreateGeminiContextCache(options) {
     purpose, model, catalogVersion, catalogFingerprint, systemInstructionParts,
     bootstrapInstruction: CACHE_BOOTSTRAP_INSTRUCTION, bootstrapContents: CACHE_BOOTSTRAP_CONTENTS,
   });
-  const fingerprint = await digest(stablePrefix);
+  // Provider cache handles belong to the credential's provider project. Keep
+  // the stable remote display name; scope only in-isolate handles/cooldown.
+  // Never place the credential itself in a map key, display name or log.
+  const [fingerprint, credentialScope] = await Promise.all([digest(stablePrefix), digest(geminiApiKey)]);
+  abortIfNeeded(signal);
   const displayName = 'uskoci-' + purpose.toLowerCase() + '-' + catalogVersion + '-' + fingerprint.slice(0, 32);
-  const key = [purpose, model, catalogVersion, fingerprint].join(':');
+  const key = [credentialScope, purpose, model, catalogVersion, fingerprint].join(':');
   const active = activeHandles.get(key);
   if (active && active.expiresAt > Date.now() + EXPIRY_SAFETY_MS) return active.name;
   if (active) activeHandles.delete(key);
