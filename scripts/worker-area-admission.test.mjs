@@ -13,6 +13,12 @@ describe('Worker area lookup keeps a useful Gemini clarification', () => {
     assert.equal(workerAreaFailureReply('Zabeležio sam Novi Sad. Koji grad u Srbiji želite da dodate?', 'WORKER_AREA_UNRESOLVED'),
       'Koji grad u Srbiji želite da dodate?');
   });
+  it('preserves the original Cyrillic wording of a genuine area clarification', () => {
+    for(const question of ['Који град у Србији желите да додате?', 'Које подручје рада Вам одговара?', 'До колико километара желите да путујете?']) {
+      assert.equal(workerAreaFailureReply('Забележио сам Нови Сад. '+question, 'WORKER_AREA_UNRESOLVED'), question);
+    }
+    assert.match(workerAreaFailureReply('Коју цену нудите?', 'WORKER_AREA_UNRESOLVED'), /^Koji grad ili područje rada/);
+  });
   it('does not reuse an unrelated question or a technical failure as a location answer', () => {
     assert.match(workerAreaFailureReply('Zabeležio sam Novi Sad. Koju cenu nudite?', 'WORKER_AREA_UNRESOLVED'), /^Koji grad ili područje rada želite da navedete\?/);
     assert.match(workerAreaFailureReply('Koji grad u Srbiji želite da dodate?', 'WORKER_AREA_UNAVAILABLE'), /trenutno nije dostupna/);
