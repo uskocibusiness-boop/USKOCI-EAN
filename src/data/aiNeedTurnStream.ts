@@ -153,9 +153,12 @@ export async function requestAiTurnStream(input: AiTurnStreamOptions & {
     if (!current()) throw new Error('AI_STREAM_STOPPED');
     if (!streaming) return { data: JSON.parse(buffer), error: null }; // Existing claim replay/terminal envelope.
     if (buffer.trim()) event(buffer);
-    return events.failed()
-      ? { data: undefined, error: { message: events.failureCode() ?? 'AI_SERVICE_UNAVAILABLE' } }
-      : { data: events.result(), error: null, conversationIntent: events.conversationIntent() };
+    if (events.failed()) return { data: undefined, error: { message: events.failureCode() ?? 'AI_SERVICE_UNAVAILABLE' } };
+    const receipt = events.result();
+    // EOF is transport completion, not command completion. A missing final
+    // event must take the same owned readback/recovery path as a lost stream.
+    if (receipt === undefined) throw new Error('AI_STREAM_INVALID');
+    return { data: receipt, error: null, conversationIntent: events.conversationIntent() };
   } catch {
     return { data: undefined, error: { message: 'AI_TURN_SEND_UNCONFIRMED' } };
   } finally {
