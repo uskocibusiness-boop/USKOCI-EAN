@@ -60,7 +60,7 @@ function harness(wireResult = found(), { scopeV2 = false } = {}) {
     };
   }, rpc(name, args) {
     const call={name,args}; calls.push(call);
-    assert.ok(['rpc_read_response_submit_result','rpc_read_response_submit_result_with_scope_v2','rpc_read_response_submit_result_with_capacity_v1','rpc_read_selection_result','rpc_get_application_provider_capacity_v1'].includes(name), 'recovery may never dispatch the submit writer');
+    assert.ok(['rpc_read_response_submit_result','rpc_read_response_submit_result_with_scope_v2','rpc_read_response_submit_result_with_capacity_v1','rpc_read_selection_result','rpc_get_application_provider_capacity_v1','rpc_list_need_candidates','rpc_list_need_candidates_page'].includes(name), 'recovery may never dispatch the submit writer');
     const promise=(async()=>{
       if (controls.rpcHook) await controls.rpcHook(name, args);
       if (controls.failRpc) throw new Error('network unavailable');
@@ -375,4 +375,31 @@ test('all application and selection readback RPCs and the agreement link forward
   await mixed.load('src/data/applicationSelectionClientService.ts').readApplicationSubmitResult({...k,providerCapacity:'PRIVATE',providerCapacityRevision:1,executionScope:'REMOTE'},mixed.account);
   assert.equal(mixed.calls[0].name,'rpc_read_response_submit_result_with_scope_v2');
   assert.ok(mixed.calls[0].signal instanceof AbortSignal);
+});
+
+test('candidate list and page share owned cancellation, including pre-cancelled navigation',async()=>{
+  const h=harness([]),service=h.load('src/data/candidateClientService.ts').candidateClientService;
+  assert.deepEqual(await service.prijaveZaPotrebu(needId),[]);
+  assert.equal(h.calls[0].name,'rpc_list_need_candidates');
+  assert.ok(h.calls[0].signal instanceof AbortSignal);
+  const page=harness({items:[],hasMore:false,counts:{total:0},asOf:'2026-12-07T12:00:00Z'});
+  const reader=page.load('src/data/candidateClientService.ts').candidateClientService;
+  const controller=new AbortController();
+  const params={limit:30,cursor:null};
+  assert.deepEqual((await reader.prijaveZaPotrebuStrana(needId,params,{signal:controller.signal})).items,[]);
+  assert.equal(page.calls[0].name,'rpc_list_need_candidates_page');
+  assert.ok(page.calls[0].signal instanceof AbortSignal);
+  assert.notEqual(page.calls[0].signal,controller.signal,'shared receipt owns transport deadline and navigation cancellation');
+  controller.abort();
+  await assert.rejects(reader.prijaveZaPotrebuStrana(needId,params,{signal:controller.signal}),/CANDIDATE_PAGE_UNAVAILABLE/);
+  assert.equal(page.calls.length,1,'pre-cancelled navigation dispatches nothing');
+  const stale=new AbortController(),gate=deferred(),started=deferred();
+  page.controls.rpcHook=async()=>{started.resolve();await gate.promise;};
+  const pending=reader.prijaveZaPotrebuStrana(needId,params,{signal:stale.signal});
+  await started.promise;
+  stale.abort();
+  try{
+    await assert.rejects(pending,/CANDIDATE_PAGE_UNAVAILABLE/);
+    assert.equal(page.calls[1].signal.aborted,true);
+  }finally{gate.resolve();}
 });
