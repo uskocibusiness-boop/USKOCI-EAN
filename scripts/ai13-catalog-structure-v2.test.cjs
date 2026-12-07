@@ -271,7 +271,7 @@ test('AI-14.4 existing signed review and save receipt authorize V2 catalog commi
   const slots=[{service:d.service,mode:d.mode}],purpose='WORKER_CAPABILITY';
   const capture=singlePassCapturePlanV2({envelope:env,purpose,expectedItems:slots,decisions:[d]});
   const profile='00000000-0000-4000-8000-000000000040';
-  const doc={reviewId:review,accountId:owner,profileId:profile,canAccept:true,classificationState:'READY',classificationCatalogSchema:'CATALOG_TREE_V2',classificationCatalogVersion:env.snapshot.version,classificationCatalogFingerprint:env.catalogFingerprint,classificationCandidates:capture.proposals,profile:{skills:[d.service]},reviewedServiceModes:slots};
+  const doc={reviewId:review,accountId:owner,profileId:profile,canAccept:true,classificationState:'READY',classificationCatalogSchema:'CATALOG_TREE_V2',classificationCatalogVersion:env.snapshot.version,classificationCatalogFingerprint:env.catalogFingerprint,classificationCandidates:capture.proposals.map(p=>({...p,handoff:{required:false}})),profile:{skills:[d.service]},reviewedServiceModes:slots};
   const sign=async(doc)=>(await db.query("select $1::jsonb||jsonb_build_object('displayedContentDigest',encode(extensions.digest(($1::jsonb||jsonb_build_object('baseHash','base'))::text,'sha256'),'hex')) as v",[JSON.stringify(doc)])).rows[0].v;
   const signed=await sign(doc);
   await db.query("insert into private.worker_ai_reviews(id,account_id,base_hash,envelope,expires_at) values($1,$2,'base',$3::jsonb,'2027-01-01')",[review,owner,JSON.stringify(signed)]);
@@ -288,6 +288,9 @@ test('AI-14.4 existing signed review and save receipt authorize V2 catalog commi
   const wrongFacts=await sign({...doc,profile:{skills:['Drugi posao']}});
   await db.query("update private.worker_ai_reviews set envelope=$1::jsonb where id=$2",[JSON.stringify(wrongFacts),review]);
   await assert.rejects(commit(),/CATALOG_V2_REVIEW_FACTS_INVALID/);
+  const badHandoff=await sign({...doc,classificationCandidates:doc.classificationCandidates.map(p=>({...p,handoff:'unconfirmed'}))});
+  await db.query("update private.worker_ai_reviews set envelope=$1::jsonb where id=$2",[JSON.stringify(badHandoff),review]);
+  await assert.rejects(commit(),/CATALOG_V2_REVIEW_HANDOFF_INVALID/);
   await db.query("update private.worker_ai_reviews set envelope=$1::jsonb where id=$2",[JSON.stringify(signed),review]);
   assert.deepEqual(await boundSnapshot(db),env);
   // Failure of existing receipt INSERT must roll back catalog mutation.
@@ -299,6 +302,7 @@ test('AI-14.4 existing signed review and save receipt authorize V2 catalog commi
   assert.equal(receipt.status,'COMMITTED_V2');assert.equal(receipt.extendedCount,1);
   assert.equal(receipt.items[0].categoryId,service);assert.equal(receipt.requiresBinding,true);
   assert.equal(receipt.notificationAuthority,'NONE');
+  assert.deepEqual(receipt.items[0].handoff,{required:false});
   assert.equal(receipt.items[0].scopeWitness.length,1);
   assert.equal(receipt.items[0].scopeWitness[0].categoryId,service);
   assert.match(receipt.items[0].scopeWitness[0].pathFingerprint,/^[0-9a-f]{64}$/);
@@ -324,6 +328,18 @@ test('AI-14.4 existing signed review and save receipt authorize V2 catalog commi
   await db.query("update private.ai_task_reviews set envelope=$1::jsonb where id=$2",[JSON.stringify(await signNeed(ndoc)),nreview]);
   const nr=await commit(owner,nrequest,'NEED_SERVICE',nreview);assert.equal(nr.items[0].categoryId,service);
   assert.equal(nr.catalogVersion,3);assert.equal(nr.createdCount,0);
+  assert.equal(Object.hasOwn(nr.items[0],'handoff'),false);
+  const rreview='00000000-0000-4000-8000-000000000022',rrequest='00000000-0000-4000-8000-000000000033';
+  const rc=singlePassCapturePlanV2({envelope:nenv,purpose:'NEED_SERVICE',expectedItems:[{service:d.service,mode:'REMOTE'}],decisions:[{...d,action:'REUSE_EXISTING'}]});
+  const rdoc={...ndoc,reviewId:rreview,location:{geography:{mode:'REMOTE'}},classificationCandidates:rc.proposals,publicProjection:[...ndoc.publicProjection,{key:'need.handoff',status:'NEEDS_CONFIRMATION',value:{required:false}}]};
+  const conflict=await signNeed({...rdoc,classificationCandidates:rc.proposals.map(p=>({...p,handoff:{required:true}}))});
+  await db.query("insert into private.ai_task_reviews(id,account_id,policy_binding,envelope,expires_at) values($1,$2,'{}',$3::jsonb,'2027-01-01')",[rreview,owner,JSON.stringify(conflict)]);
+  await db.query("insert into private.ai_task_review_commands values($1,$2,$3,'ACCEPTED','2026-12-07')",[rreview,owner,rrequest]);
+  await assert.rejects(commit(owner,rrequest,'NEED_SERVICE',rreview),/CATALOG_V2_REVIEW_HANDOFF_INVALID/);
+  await db.query("update private.ai_task_reviews set envelope=$1::jsonb where id=$2",[JSON.stringify(await signNeed(rdoc)),rreview]);
+  const rr=await commit(owner,rrequest,'NEED_SERVICE',rreview);
+  assert.deepEqual(rr.items[0].handoff,{required:false});
+  assert.deepEqual(await commit(owner,rrequest,'NEED_SERVICE',rreview),rr);
  }finally{await db.close()}
 });
 
@@ -377,7 +393,7 @@ test('AI-15.1 shared scope fit requires current signed task and active frozen wo
   await db.query("insert into private.work_taxonomy_category_modes values($1,'ON_SITE'),($2,'ON_SITE'),($3,'ON_SITE'),($4,'ON_SITE'),($1,'REMOTE'),($2,'REMOTE')",[broad,child,sibling,grand]);
   const cover=async(category,mode)=>(await db.query("select private.taxonomy_review_scope_witness_v2($1,$2) as v",[category,mode])).rows[0].v;
   const on=await cover(broad,'ON_SITE'),remote=await cover(broad,'REMOTE');
-  const batch={schema:'CATALOG_REVIEW_BATCH_V2',status:'COMMITTED_V2',items:[{categoryId:broad,mode:'ON_SITE',scopeWitness:on},{categoryId:broad,mode:'REMOTE',scopeWitness:remote}]};
+  const batch={schema:'CATALOG_REVIEW_BATCH_V2',status:'COMMITTED_V2',items:[{categoryId:broad,mode:'ON_SITE',scopeWitness:on},{categoryId:broad,mode:'REMOTE',scopeWitness:remote,handoff:{required:false}}]};
   await db.query("insert into private.work_taxonomy_review_batches_v1(owner_account_id,request_key,source_review_id,purpose,catalog_version,result) values($1,$2,$3,'WORKER_CAPABILITY',1,$4::jsonb)",[worker,request,review,JSON.stringify(batch)]);
   await db.query("insert into private.worker_ai_saves values($1,$2,$3,'2026-12-07',$4::jsonb)",[review,worker,request,JSON.stringify({saved:true,authoritative:true,profileId:profile})]);
   await db.query("insert into private.work_taxonomy_worker_bindings_v1 values($1,$2,$3,$4,1,'{\"status\":\"BOUND_WORKER_SERVICES_V2\"}')",[worker,request,review,profile]);
@@ -390,7 +406,7 @@ test('AI-15.1 shared scope fit requires current signed task and active frozen wo
    if(handoff)await db.query("insert into public.need_requirement_details values($1,$2::jsonb)",[need,JSON.stringify(handoff)]);
    await db.query("insert into private.work_taxonomy_need_snapshots values($1,$2,$3,1,true,'CONFIRMED')",[need,revision,category]);
    await db.query("insert into private.work_taxonomy_need_bindings_v1 values($1,$2,$3,$4,$5,$6,1,'{\"status\":\"BOUND_NEED_REVISION_V2\"}')",[owner,rq,nr,need,revision,category]);
-   await db.query("insert into private.work_taxonomy_review_batches_v1(owner_account_id,request_key,source_review_id,purpose,catalog_version,result) values($1,$2,$3,'NEED_SERVICE',1,$4::jsonb)",[owner,rq,nr,JSON.stringify({schema:'CATALOG_REVIEW_BATCH_V2',status:'COMMITTED_V2',items:[{categoryId:category,mode:scope}]})]);
+   await db.query("insert into private.work_taxonomy_review_batches_v1(owner_account_id,request_key,source_review_id,purpose,catalog_version,result) values($1,$2,$3,'NEED_SERVICE',1,$4::jsonb)",[owner,rq,nr,JSON.stringify({schema:'CATALOG_REVIEW_BATCH_V2',status:'COMMITTED_V2',items:[{categoryId:category,mode:scope,...(scope==='REMOTE'?{handoff}: {})}]})]);
    await db.query("insert into private.ai_task_review_commands values($1,$2,$3,$4,$5,'PUBLISHED')",[nr,owner,rq,need,revision]);
    return need;
   };
@@ -400,6 +416,14 @@ test('AI-15.1 shared scope fit requires current signed task and active frozen wo
   assert.equal(await fit(deep),'INHERITED_STANDARD');assert.equal(await fit(other),'NO_SAFE_MATCH');
   assert.equal(await fit(narrow,'REMOTE'),'NO_SAFE_MATCH');assert.equal(await fit(rem,'REMOTE'),'INHERITED_STANDARD');
   assert.equal(await fit(badHandoff,'REMOTE'),'NO_SAFE_MATCH');
+  // Matching must consume the same handoff that was signed, not merely a compatible mutable row.
+  await db.query("update public.need_requirement_details set handoff='{\"required\":true}' where need_id=$1",[rem]);
+  await db.exec("update private.taxonomy_confirmed_worker_modes_v1 set handoff='{\"required\":true}' where execution_scope='REMOTE'");
+  assert.equal(await fit(rem,'REMOTE'),'NO_SAFE_MATCH');
+  await db.query("update public.need_requirement_details set handoff='{\"required\":false}' where need_id=$1",[rem]);
+  assert.equal(await fit(rem,'REMOTE'),'NO_SAFE_MATCH');
+  await db.exec("update private.taxonomy_confirmed_worker_modes_v1 set handoff='{\"required\":false}' where execution_scope='REMOTE'");
+  assert.equal(await fit(rem,'REMOTE'),'INHERITED_STANDARD');
   // A path excluded by the worker prevents broad service fallback.
   await db.query("insert into private.work_taxonomy_worker_capabilities values($1,$2,now(),true)",[worker,child]);
   assert.equal(await fit(narrow),'NO_SAFE_MATCH');assert.equal(await fit(deep),'NO_SAFE_MATCH');assert.equal(await fit(exact),'EXACT');

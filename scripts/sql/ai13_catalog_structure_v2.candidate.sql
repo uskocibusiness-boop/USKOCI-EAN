@@ -475,6 +475,7 @@ DECLARE
  v_capture jsonb; v_old private.work_taxonomy_review_batches_v1%ROWTYPE;
  v_service text; v_mode text; v_applied jsonb; v_result jsonb;
  v_skill jsonb; v_slot jsonb; v_item jsonb; v_coverage jsonb; v_items jsonb:='[]';
+ v_plan jsonb; v_handoff jsonb; v_need_handoff jsonb; v_structural_plans jsonb;
 BEGIN
  IF p_owner_account_id IS NULL OR p_request_key IS NULL OR p_source_review_id IS NULL
   OR p_purpose IS NULL OR p_purpose NOT IN ('NEED_SERVICE','WORKER_CAPABILITY') THEN
@@ -595,24 +596,52 @@ BEGIN
    RAISE EXCEPTION 'CATALOG_V2_REVIEW_FACTS_INVALID' USING ERRCODE='42501';
   END IF;
   v_expected:=jsonb_build_array(jsonb_build_object('service',v_service,'mode',v_mode));
+  IF v_mode='REMOTE' THEN
+   SELECT f->'value' INTO v_need_handoff FROM jsonb_array_elements(v_review->'publicProjection') f
+    WHERE f->>'key'='need.handoff' AND f->>'status'<>'UNKNOWN'
+     AND private.taxonomy_handoff_valid_v1(f->'value') IS TRUE;
+  END IF;
  END IF;
+ -- Handoff belongs to the existing server-prepared signed review, not the
+ -- raw taxonomy model schema. Preserve it separately from structural admission.
+ FOR v_plan IN SELECT value FROM jsonb_array_elements(v_plans) LOOP
+  IF v_plan ? 'handoff' AND (v_plan->>'mode' IS DISTINCT FROM 'REMOTE'
+    OR private.taxonomy_handoff_valid_v1(v_plan->'handoff') IS DISTINCT FROM true
+    OR (p_purpose='NEED_SERVICE' AND v_plan->'handoff' IS DISTINCT FROM v_need_handoff)) THEN
+   RAISE EXCEPTION 'CATALOG_V2_REVIEW_HANDOFF_INVALID' USING ERRCODE='42501';
+  END IF;
+ END LOOP;
+ SELECT coalesce(jsonb_agg(value-'handoff' ORDER BY ord),'[]'::jsonb) INTO v_structural_plans
+ FROM jsonb_array_elements(v_plans) WITH ORDINALITY AS p(value,ord);
  v_capture:=jsonb_build_object('schema','CATALOG_CAPTURE_V2','purpose',p_purpose,
   'catalogVersion',v_review->'classificationCatalogVersion',
-  'catalogFingerprint',v_review->'classificationCatalogFingerprint','proposals',v_plans);
+  'catalogFingerprint',v_review->'classificationCatalogFingerprint','proposals',v_structural_plans);
  v_applied:=private.taxonomy_apply_reviewed_capture_v2(v_capture,p_purpose,v_expected,p_request_key);
- IF p_purpose='WORKER_CAPABILITY' THEN
-  FOR v_item IN SELECT value FROM jsonb_array_elements(v_applied->'items') LOOP
+ FOR v_item IN SELECT value FROM jsonb_array_elements(v_applied->'items') LOOP
+  IF v_item->>'mode'='REMOTE' THEN
+   IF p_purpose='NEED_SERVICE' THEN
+    v_handoff:=v_need_handoff;
+   ELSE
+    SELECT p->'handoff' INTO v_handoff FROM jsonb_array_elements(v_plans) p
+     WHERE p->>'service'=v_item->>'service' AND p->>'mode'=v_item->>'mode';
+   END IF;
+   IF v_handoff IS NOT NULL THEN
+    v_item:=v_item||jsonb_build_object('handoff',v_handoff);
+   END IF;
+  END IF;
+  IF p_purpose='WORKER_CAPABILITY' THEN
    v_coverage:=private.taxonomy_review_scope_witness_v2((v_item->>'categoryId')::uuid,v_item->>'mode');
    IF NOT v_coverage @> jsonb_build_array(jsonb_build_object('categoryId',v_item->'categoryId')) THEN
     RAISE EXCEPTION 'CATALOG_V2_SCOPE_WITNESS_INVALID' USING ERRCODE='55000';
    END IF;
-   v_items:=v_items||jsonb_build_array(v_item||jsonb_build_object('scopeWitness',v_coverage));
-  END LOOP;
-  IF octet_length(v_items::text)>4194304 THEN
-   RAISE EXCEPTION 'CATALOG_V2_SCOPE_WITNESS_TOO_LARGE' USING ERRCODE='54000';
+   v_item:=v_item||jsonb_build_object('scopeWitness',v_coverage);
   END IF;
-  v_applied:=jsonb_set(v_applied,'{items}',v_items);
+  v_items:=v_items||jsonb_build_array(v_item);
+ END LOOP;
+ IF octet_length(v_items::text)>4194304 THEN
+  RAISE EXCEPTION 'CATALOG_V2_SCOPE_WITNESS_TOO_LARGE' USING ERRCODE='54000';
  END IF;
+ v_applied:=jsonb_set(v_applied,'{items}',v_items);
  -- Distinct result status intentionally prevents any legacy binder from
  -- interpreting the V2 receipt as an already compatible V1 receipt.
  v_result:=v_applied||jsonb_build_object('schema','CATALOG_REVIEW_BATCH_V2',
@@ -672,7 +701,10 @@ BEGIN
    AND s.reviewed_by_requester AND s.classification_state='CONFIRMED'
    AND b.result->>'status'='BOUND_NEED_REVISION_V2'
    AND batch.result->>'schema'='CATALOG_REVIEW_BATCH_V2' AND batch.result->>'status'='COMMITTED_V2'
-   AND batch.result->'items' @> jsonb_build_array(jsonb_build_object('categoryId',v_category,'mode',p_scope))
+   AND EXISTS(SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(batch.result->'items')='array'
+    THEN batch.result->'items' ELSE '[]'::jsonb END) item
+    WHERE item->>'categoryId'=v_category::text AND item->>'mode'=p_scope
+     AND (p_scope='ON_SITE' OR item->'handoff' IS NOT DISTINCT FROM v_handoff))
    AND cmd.state IN ('ACCEPTED','EVALUATING','EVALUATED','PUBLISHED')
  ) THEN RETURN 'NO_SAFE_MATCH'; END IF;
  -- One directional path computation for this task. Match exact first,
@@ -708,6 +740,7 @@ BEGIN
   AND EXISTS(SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(batch.result->'items')='array'
     THEN batch.result->'items' ELSE '[]'::jsonb END) item
    WHERE item->>'categoryId'=w.category_id::text AND item->>'mode'=p_scope
+    AND (p_scope='ON_SITE' OR item->'handoff' IS NOT DISTINCT FROM m.handoff)
     AND item->'scopeWitness' @> jsonb_build_array(jsonb_build_object(
      'categoryId',v_category,'pathFingerprint',w.path_fingerprint)))
   AND NOT EXISTS(SELECT 1 FROM path blocked
