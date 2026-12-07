@@ -519,6 +519,7 @@ CREATE OR REPLACE FUNCTION private.worker_provider_capacity_review_v1(a uuid, c 
 AS $function$
 DECLARE ctx jsonb; name text; rows jsonb:='[]'; cap jsonb; cat text; rev integer;
  capacity text; missing jsonb:=coalesce(doc->'missingRequired','[]'::jsonb); n integer; existing_count integer; distinct_count integer; unresolved boolean:=false;
+ source jsonb:=doc->'applicationServiceSource';
 BEGIN
  -- A conversation draft is allowed; a profile Save never bypasses completeness.
  IF jsonb_typeof(doc#>'{profile,skills}') IS DISTINCT FROM 'array' THEN
@@ -563,6 +564,30 @@ BEGIN
       OR length(btrim(coalesce(doc#>>'{profile,location,operatingCountryCode}','')))<>2)
  AND jsonb_array_length(private.validate_worker_areas_v1(coalesce(doc#>'{profile,workAreas}','[]'::jsonb)))=0
  THEN missing:=missing||'"Područje rada"'::jsonb; END IF;
+ -- Explicit application provenance is a signed review fact, not a taxonomy
+ -- reason. Its selected slots must be existing category reuse, never admission
+ -- of a new service identity or a mode inferred from the task's geography.
+ IF doc?'applicationServiceSource' THEN
+   IF jsonb_typeof(source) IS DISTINCT FROM 'object'
+     OR doc->>'classificationCatalogSchema' IS DISTINCT FROM 'CATALOG_TREE_V2'
+     OR source->>'schema' IS DISTINCT FROM 'APPLICATION_SERVICE_SOURCE_V2'
+     OR doc->'activate' IS DISTINCT FROM 'false'::jsonb
+     OR jsonb_typeof(source->'selectedModes') IS DISTINCT FROM 'array'
+   THEN RAISE EXCEPTION 'APPLICATION_SERVICE_TASK_CHANGED' USING ERRCODE='PT409'; END IF;
+   IF NOT (source ?& array['schema','applicationId','applicationVersion','needId','needRevision','categoryId','service','applicationScope','selectedModes','capacity','previousRevision'])
+     OR (SELECT count(*) FROM jsonb_object_keys(source))<>11
+     OR coalesce(source->>'capacity','') NOT IN ('PRIVATE','BUSINESS')
+     OR coalesce(source->>'applicationScope','') NOT IN ('ON_SITE','REMOTE')
+     OR NOT coalesce((doc#>'{profile,skills}') ? (source->>'service'),false)
+     OR jsonb_array_length(source->'selectedModes') NOT BETWEEN 1 AND 2
+     OR (SELECT count(DISTINCT x) FROM jsonb_array_elements_text(source->'selectedModes') x)<>jsonb_array_length(source->'selectedModes')
+     OR EXISTS(SELECT 1 FROM jsonb_array_elements(doc->'classificationCandidates') p WHERE p->>'action' IS DISTINCT FROM 'REUSE_EXISTING')
+     OR EXISTS(SELECT 1 FROM jsonb_array_elements_text(source->'selectedModes') m
+       WHERE m NOT IN ('ON_SITE','REMOTE') OR NOT EXISTS(
+         SELECT 1 FROM jsonb_array_elements(doc->'classificationCandidates') p
+         WHERE p->>'service'=source->>'service' AND p->>'categoryId'=source->>'categoryId' AND p->>'mode'=m))
+   THEN RAISE EXCEPTION 'APPLICATION_SERVICE_TASK_CHANGED' USING ERRCODE='PT409'; END IF;
+ END IF;
  ctx:=private.worker_provider_capacity_context_v1(a,c,private.worker_ai_service_mode_context_v1(a,c));
  FOR name IN SELECT value FROM jsonb_array_elements_text(doc#>'{profile,skills}') LOOP
   SELECT count(*),count(*) FILTER (WHERE x->>'action' IN ('REUSE_EXISTING','EXTEND_MODE')),
@@ -573,7 +598,30 @@ BEGIN
   SELECT value INTO cap FROM jsonb_array_elements(ctx->'services') WHERE value->>'service'=name;
   -- Only the existing owner-confirmed application addition may reuse an
   -- application declaration. A normal Gemini review cannot manufacture one.
-  IF EXISTS(SELECT 1 FROM jsonb_array_elements(doc->'classificationCandidates') p
+  IF source IS NOT NULL AND source->>'service'=name THEN
+   -- The declaration is the explicit choice carried by the owned Prepare.
+   -- The existing latest-revision comparison below still decides freshness.
+   SELECT jsonb_build_object('service',name,'categoryId',category.id,'capacity',source->>'capacity','previousRevision',source->'previousRevision')
+     INTO cap
+   FROM private.worker_ai_sessions ses
+   JOIN public.marketplace_responses app ON app.id=ses.open_request_id
+     AND app.worker_account_id=a AND app.worker_profile_id=ses.profile_id
+   JOIN public.needs task ON task.id=app.need_id AND task.revision=app.submitted_against_need_revision
+   JOIN private.response_application_snapshots snap ON snap.response_id=app.id AND snap.response_version=app.current_version
+   JOIN private.work_taxonomy_categories category ON category.id=task.category_id AND category.label=name AND category.node_kind='SERVICE' AND category.state='ESTABLISHED'
+   WHERE ses.account_id=a AND ses.conversation_id=c AND category.id::text=cat
+    AND source->>'applicationId'=app.id::text AND source->'applicationVersion'=to_jsonb(app.current_version)
+    AND source->>'needId'=task.id::text AND source->'needRevision'=to_jsonb(task.revision)
+    AND source->>'categoryId'=category.id::text
+    AND snap.provider_capacity_category_id=category.id AND snap.worker_profile_id=ses.profile_id
+    AND (snap.execution_scope=source->>'applicationScope' OR (snap.execution_scope IS NULL
+      AND private.taxonomy_need_scope_admitted_v2(task.id,source->>'applicationScope') IS TRUE
+      AND private.taxonomy_need_scope_admitted_v2(task.id,CASE source->>'applicationScope' WHEN 'ON_SITE' THEN 'REMOTE' ELSE 'ON_SITE' END) IS NOT TRUE))
+    AND private.taxonomy_need_scope_admitted_v2(task.id,source->>'applicationScope') IS TRUE
+    AND app.response_kind='OFFER' AND app.status IN ('SUBMITTED','DELIVERED','VIEWED','SHORTLISTED','SELECTED')
+    AND app.withdrawn_at IS NULL AND app.submitted_at IS NOT NULL
+    AND NOT EXISTS(SELECT 1 FROM private.worker_ai_turns t WHERE t.conversation_id=c);
+  ELSIF EXISTS(SELECT 1 FROM jsonb_array_elements(doc->'classificationCandidates') p
      WHERE p->>'service'=name AND p->>'reason' LIKE 'APPLICATION_SERVICE:%') THEN
    SELECT jsonb_build_object('service',name,'categoryId',d.category_id,'capacity',d.capacity,'previousRevision',d.revision)
      INTO cap
