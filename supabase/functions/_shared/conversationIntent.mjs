@@ -71,7 +71,7 @@ export function clarificationQuestion(value) {
 export function withConversationIntentSchema(schema, workerFinish = false) {
   return { ...schema, properties: {
     conversationIntent: { type: 'OBJECT', additionalProperties: false,
-      properties: { kind: { type: 'STRING', enum: workerFinish ? [...CONVERSATION_INTENT_KINDS, 'WORKER_FINISH'] : CONVERSATION_INTENT_KINDS }, evidence: { type: 'STRING' } },
+      properties: { kind: { type: 'STRING', enum: workerFinish ? [...CONVERSATION_INTENT_KINDS, 'WORKER_FINISH', 'WORKER_BIO'] : CONVERSATION_INTENT_KINDS }, evidence: { type: 'STRING' } },
       required: ['kind', 'evidence'] },
     ...schema.properties,
   }, required: [...(schema.required ?? []), 'conversationIntent'] };
@@ -82,7 +82,7 @@ export function takeConversationIntent(value, currentText) {
   if (!record(value)) return { output: value, intent: { kind: 'UNCLEAR', evidence: '' }, valid: false };
   const { conversationIntent, ...output } = value;
   const valid = exact(conversationIntent, ['kind', 'evidence'])
-    && (CONVERSATION_INTENT_KINDS.includes(conversationIntent.kind) || conversationIntent.kind === 'WORKER_FINISH' || conversationIntent.kind === RETIRED_WORKER_INTENT)
+    && (CONVERSATION_INTENT_KINDS.includes(conversationIntent.kind) || ['WORKER_FINISH', 'WORKER_BIO'].includes(conversationIntent.kind) || conversationIntent.kind === RETIRED_WORKER_INTENT)
     && safeText(conversationIntent.evidence, 500)
     && (currentQuote(conversationIntent.evidence, currentText)
       || ['CONTINUE', 'UNCLEAR'].includes(conversationIntent.kind) && conversationIntent.evidence === '');
@@ -98,7 +98,7 @@ export function intentAllowsDomain(decision, domain) {
   return domain === 'NEED'
     ? ['NEED_REQUEST', 'NEED_EDIT'].includes(kind)
     : ['WORKER_OFFER', 'WORKER_ADD_SERVICE', 'WORKER_REMOVE_SERVICE', 'WORKER_EDIT_SERVICE',
-        'WORKER_AREA', 'WORKER_FINISH'].includes(kind);
+        'WORKER_AREA', 'WORKER_FINISH', 'WORKER_BIO'].includes(kind);
 }
 
 /** Remove proposed writes before the ordinary strict field parsers/writers. */
@@ -155,7 +155,7 @@ export function conversationIntentHint(decision, safety, domain) {
     ? { schemaVersion: INTERVIEW_INTENT_SCHEMA, ...decision.intent,
       // V1 APKs already understand CONTINUE. Finish is server-internal and
       // must not create a new client action or bypass signed review.
-      kind: decision.intent.kind === 'WORKER_FINISH' ? 'CONTINUE' : decision.intent.kind } : null;
+      kind: ['WORKER_FINISH', 'WORKER_BIO'].includes(decision.intent.kind) ? 'CONTINUE' : decision.intent.kind } : null;
 }
 
 export const workerServiceChangesSchema = { type: 'ARRAY', maxItems: 24, items: {
@@ -170,10 +170,63 @@ export function workerServiceChangesInstruction() {
     + 'Preserve unmentioned services and independent bio changes. No duplicate/conflicting targets, style renames, speculative additions or negative capabilities. An exclusion narrows only the relevant service; REPLACE the combined scope or clarify. Knowledge, equipment, examples, questions and another person’s skills are not offers. Suggestions require explicit current-user agreement. Area/mode contracts separate.';
 }
 
+/**
+ * New Worker requests separate a displayed bio proposal from an admitted edit.
+ * The intent is semantic; the text witness is exact and owned. It cannot add a
+ * service, mode, area or declaration. No lexical geography or equipment rule
+ * is needed for a user-authored or immediately accepted description.
+ * A frozen request with the old schema continues through its original guard.
+ */
+export function guardWorkerBiographyOutput(output, decision, currentText, messages, existingBio, otherChanges = false) {
+  const unchanged = { output, authorized: false, followup: null };
+  if (!intentAllowsDomain(decision, 'WORKER') || !['ALLOW', 'CLARIFY'].includes(output.safety)) return unchanged;
+  const patch = { ...output.patch };
+  const bio = patch.bio;
+  if (decision.intent.kind !== 'WORKER_BIO') {
+    if (!Object.hasOwn(patch, 'bio')) return unchanged;
+    delete patch.bio;
+    if (bio === existingBio) return { ...unchanged, output: { ...output, patch } };
+    // A provider may accidentally include its displayed proposal in the patch.
+    // Never persist it before consent. A quoted sentence can end in a period;
+    // the actual question starts AFTER the closing quotation mark.
+    const quoted = '„' + bio + '“';
+    const proposalIndex = safeText(bio, 4000) && bio.trim() ? output.assistantMessage.indexOf(quoted) : -1;
+    const quotedProposal = proposalIndex >= 0 && output.safety === 'CLARIFY'
+      && clarificationQuestion(output.assistantMessage.slice(proposalIndex + quoted.length).trim());
+    const followup = quotedProposal ? null : clarificationQuestion(output.assistantMessage)
+      || (typeof existingBio === 'string' && existingBio.trim()
+        ? 'Postojeći opis je zadržan. Želite li da ga promenite?'
+        : 'Želite li da sami napišete opis o sebi ili da Vam predložim opis na osnovu razgovora?');
+    return { output: { ...output, safety: 'CLARIFY', patch }, authorized: false, followup };
+  }
+  const rows = Array.isArray(messages) ? messages : [];
+  const last = rows.at(-1);
+  const previous = last?.role === 'USER' && last.body === currentText ? rows.at(-2) : last;
+  const direct = typeof currentText === 'string' && typeof bio === 'string' && !!bio.trim() && currentText.includes(bio);
+  const shown = typeof bio === 'string' && !!bio.trim() && previous?.role === 'ASSISTANT'
+    && typeof previous.body === 'string' && previous.body.includes('„' + bio + '“');
+  const explicitClear = bio === '';
+  if (!safeText(bio, 4000) || Object.keys(patch).some(key => key !== 'bio') || otherChanges
+      || !(direct || shown || explicitClear)) {
+    return { output: { ...output, safety: 'CLARIFY', patch: {},
+      assistantMessage: 'Opis nije promenjen. Napišite opis koji želite ili potvrdite poslednji predlog.' },
+      authorized: false, followup: null };
+  }
+  return { output: { ...output, patch: bio === existingBio ? {} : { bio } }, authorized: true, followup: null };
+}
+
 /** Translate a quoted mutation plan into the existing writer's complete list. */
 export function applyWorkerServiceChanges(output, changes, candidate, currentText, decision) {
   if (!intentAllowsDomain(decision, 'WORKER') || !['ALLOW', 'CLARIFY'].includes(output.safety)) return { output, valid: true };
   if (decision.intent.kind === 'WORKER_FINISH') return { output: { ...output, patch: {} }, valid: true };
+  if (decision.intent.kind === 'WORKER_BIO') {
+    // The dedicated biography guard owns exact text admission. Service
+    // mutations are never admitted by the descriptive intent.
+    if (!Array.isArray(changes) || changes.length || Object.keys(output.patch).some(key => key !== 'bio'))
+      return { valid: false, output: { ...output, safety: 'CLARIFY', patch: {},
+        assistantMessage: 'Opis nije promenjen. Usluge i opis menjamo odvojeno.' } };
+    return { output, valid: true };
+  }
   const base = candidate?.skills;
   const { skills: providerSkills, ...independent } = output.patch;
   const kind = decision.intent.kind;

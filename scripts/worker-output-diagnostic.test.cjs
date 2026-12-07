@@ -131,12 +131,12 @@ test('Worker provider request excludes the retired calendar from its schema and 
 
 test('Worker ignores obsolete calendar operations while preserving a legitimate independent bio edit', async () => {
   const oldWindow='00000000-0000-4000-8000-000000000012';
-  const text='Radim lekturu. Dostupan sam svakog dana od 8 do 22. Uklonite prethodno pogrešan termin samo za danas.';
+  const text='Opis: Radim lekturu. Dostupan sam svakog dana od 8 do 22. Uklonite prethodno pogrešan termin samo za danas.';
   for(const calendar of [
     {windowsUpsert:[],windowIdsRemove:[oldWindow]},
     {ruleChanges:[],windowsUpsert:[],windowIdsRemove:[oldWindow]},
   ]) {
-    const result=await handlerHarness('WORKER',text,providerWorker('CORRECTION',text,{
+    const result=await handlerHarness('WORKER',text,providerWorker('WORKER_BIO',text,{
       patch:{bio:'Radim lekturu.',availability:calendar},
       availabilityChange:{kind:'PATCH',scope:'MIXED',evidence:text},
       taxonomyDecisions:[],serviceModeChangesJson:'[]',
@@ -210,7 +210,7 @@ test('legacy profile keys are discarded at the real Worker boundary without rewr
   const reply='Opis možete da pregledate i dopunite.';
   // Compare otherwise identical turns. Independent readiness/mode validation
   // may legitimately ask a question; retired fields must not change that reply.
-  const fixture=legacy=>handlerHarness('WORKER',text,providerWorker('CORRECTION',text,{
+  const fixture=legacy=>handlerHarness('WORKER',text,providerWorker('WORKER_BIO',text,{
     assistantMessage:reply,patch:{...legacy,bio:text},taxonomyDecisions:[],serviceModeChangesJson:'[]'
   }),{singlePass:true,skills:['Lektura tekstova']}).run();
   const clean=await fixture({});
@@ -229,7 +229,7 @@ test('legacy profile keys are discarded at the real Worker boundary without rewr
 });
 
 test('new Worker response omits retired fields and still persists one independent edit',async()=>{
-  const output=providerWorker('CORRECTION', 'Radim lekturu.', {assistantMessage:'U redu.',patch:{bio:'Radim lekturu.'},taxonomyDecisions:[],serviceModeChangesJson:'[]'});
+  const output=providerWorker('WORKER_BIO', 'Radim lekturu.', {assistantMessage:'U redu.',patch:{bio:'Radim lekturu.'},taxonomyDecisions:[],serviceModeChangesJson:'[]'});
   delete output.availabilityChange;
   const result=await handlerHarness('WORKER','Radim lekturu.',output,{singlePass:true,skills:['Lektura tekstova']}).run();
   assert.equal(result.events.at(-1).kind,'final');

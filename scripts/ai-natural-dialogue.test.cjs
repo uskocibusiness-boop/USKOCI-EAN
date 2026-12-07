@@ -244,7 +244,7 @@ test('G: active Worker prompt requires ON_SITE/BOTH work coverage and keeps REMO
   assert.match(scope.prompt,/REMOTE-only digital work does not require a city or physical address/);
   assert.match(scope.prompt,/Keep known areas and ask only the missing extent/);
   assert.match(scope.prompt,/preserve unmentioned services and keep distinct services separate/);
-  assert.match(scope.prompt,/Explicit overall scope replacement\/narrowing: rewrite bio from still-confirmed facts and effective services, remove stale claims/);
+  assert.match(scope.prompt,/Existing description: never silently rewrite or delete it; if confirmed service scope changes and text becomes stale, offer a targeted revision for consent/);
   assert.match(scope.prompt,/edit services only through serviceChanges/);
   assert.match(scope.prompt,/NO fixed order for services, execution mode, territory or bio/);
   assert.match(scope.prompt,/Weekly working days\/hours and manual availability are retired; never ask, write or claim to have saved them/);

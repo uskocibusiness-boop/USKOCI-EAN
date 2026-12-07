@@ -242,7 +242,7 @@ function handlerHarness(domain, text, providerOutput, options = {}) {
     USKOCI_TAXONOMY_ROLLOUT_SCOPE: 'DEV', USKOCI_TAXONOMY_ALLOWED_PROJECT_REF: 'leqcwgzvjsxugfgzdmth', ...options.env };
   const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
   const processing = domain === 'NEED' ? needTurn({ state: 'PROCESSING', receipt: null }) : workerTurn({ state: 'PROCESSING' });
-  const candidate = { displayName: 'QA Fixture', bio: '', skills: options.skills ?? [],
+  const candidate = { displayName: 'QA Fixture', bio: options.bio ?? '', skills: options.skills ?? [],
     location: { operatingCountryCode: 'RS', city: '', radiusKm: 0 },
     availability: { timezone: 'Europe/Belgrade', availableNow: false, rules: [], windows: [] },
     tools: [], vehicles: [], licenses: [], teamCapacity: 1, workAreas: [] };
@@ -537,7 +537,7 @@ test('Worker actual Edge: adding explicit digital and physical work to a modeles
   assert.equal(result.events.at(-1)?.kind,'final',JSON.stringify({events:result.events,logs:result.logs}));
   const saved=result.writes[0].args.p_output;
   assert.deepEqual(saved.patch.skills,[...old,digital,physical]);
-  assert.match(saved.patch.bio,/Nemam kombi/);
+  assert.equal(Object.hasOwn(saved.patch,'bio'),false,'The user did not yet approve a public description.');
   assert.equal(Object.hasOwn(saved.patch,'vehicles'),false);
   assert.equal(saved.assistantMessage,'Da li uslugu „Kurirske dostave“ pružate na lokaciji, onlajn ili na oba načina?');
   const newBindings=[binding(digital,'REMOTE',id(24),{required:false}),binding(physical,'ON_SITE',id(20))];
@@ -1013,7 +1013,7 @@ test('Worker actual Edge: historical declaration of the same owned choices prese
   }),{singlePass:true,skills:[service],history:[{role:'USER',body:prior},{role:'USER',body:text}],
     serviceModeContext:modeContext([remote],[remote,onsite]),catalog:mutationCatalog}).run();
   assert.equal(result.events.at(-1)?.kind,'final',JSON.stringify({events:result.events,logs:result.logs}));
-  assert.deepEqual(result.writes[0].args.p_output.patch,{bio:'Imam deset godina iskustva.'});
+  assert.deepEqual(result.writes[0].args.p_output.patch,{},'A requested change must be shown for consent before the description is written.');
   assert.deepEqual(planBindings(result),[onsite,remote]);
   assert.doesNotMatch(result.writes[0].args.p_output.assistantMessage,/Pregled još nije spreman/);
   assertOnePaidAttempt(result);
@@ -1032,7 +1032,7 @@ test('Worker actual Edge: current explicit mode and handoff correction still rep
     catalog:mutationCatalog}).run();
   assert.equal(result.events.at(-1)?.kind,'final',JSON.stringify({events:result.events,logs:result.logs}));
   assert.deepEqual(planBindings(result),[binding(service,'REMOTE',id(21),handoff),binding(service,'ON_SITE',id(21))]);
-  assert.match(result.writes[0].args.p_output.patch.bio,/Beogradu/);
+  assert.equal(Object.hasOwn(result.writes[0].args.p_output.patch,'bio'),false,'Mode correction alone must not silently rewrite the public description.');
   assertOnePaidAttempt(result);
 });
 
@@ -1077,4 +1077,37 @@ test('Worker actual Edge: ignoring a historical change never preserves an archiv
   assert.deepEqual(planBindings(result),[independent]);
   assert.equal(result.writes[0].args.p_output.assistantMessage,'Hvala, sve sam zapisao 🙂 Pregled još nije spreman, ali ne morate ništa da ponavljate.');
   assertOnePaidAttempt(result);
+});
+
+test('Worker actual Edge: shown description stays in chat, explicit acceptance admits exact text without new work authority',async()=>{
+  const service='Lektura',owned=binding(service,'REMOTE',id(21),{required:false});
+  const bio='Diplomirao sam u Srbiji. Obrađujem tekstove i imam automobil.';
+  const reply='Predlažem: „'+bio+'“ Da li Vam odgovara?';
+  const request='Predložite mi opis.';
+  const options={singlePass:true,skills:[service],catalog:mutationCatalog,serviceModeContext:modeContext([owned]),bio:'Stari opis.'};
+  const proposal=await handlerHarness('WORKER',request,providerWorker('CONTINUE',request,{
+    safety:'CLARIFY',assistantMessage:reply,patch:{bio},serviceModeChangesJson:'[]',taxonomyDecisions:[]
+  }),options).run();
+  assert.equal(proposal.events.at(-1)?.kind,'final',JSON.stringify({events:proposal.events,logs:proposal.logs}));
+  assert.deepEqual(proposal.writes[0].args.p_output.patch,{});
+  assert.equal(proposal.writes[0].args.p_output.assistantMessage,reply);
+  assert.equal(proposal.writes[0].args.p_output.safety,'CLARIFY');
+  assert.deepEqual(planBindings(proposal),[owned]);assertOnePaidAttempt(proposal);
+  const accept='Odgovara mi.';
+  for(const [candidate,extra,expected] of [
+    [bio,{},true],
+    ['Diplomirao sam u Francuskoj.',{},false],
+    [bio,{serviceChanges:[{action:'ADD',service:'Prevoz',replacement:'',evidence:accept}]},false],
+    [bio,{serviceModeChangesJson:JSON.stringify([{service,modes:['ON_SITE'],evidence:accept}])},false],
+    [bio,{patch:{bio,areaRequests:[{kind:'COUNTRY',countryCode:'RS',query:'',radiusKm:null}]}},false],
+  ]){
+    const result=await handlerHarness('WORKER',accept,providerWorker('WORKER_BIO',accept,{
+      assistantMessage:'U redu.',patch:{bio:candidate},serviceModeChangesJson:'[]',taxonomyDecisions:[],...extra
+    }),{...options,history:[{role:'USER',body:request},{role:'ASSISTANT',body:reply},{role:'USER',body:accept}]}).run();
+    assert.equal(result.events.at(-1)?.kind,'final',JSON.stringify({events:result.events,logs:result.logs}));
+    assert.deepEqual(result.writes[0].args.p_output.patch,expected?{bio}:{});
+    assert.equal(result.writes[0].args.p_output.safety,expected?'ALLOW':'CLARIFY');
+    assert.deepEqual(planBindings(result),[owned]);assertOnePaidAttempt(result);
+    assert.equal(result.events.at(-1).conversationIntent.kind,'CONTINUE');
+  }
 });
