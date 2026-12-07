@@ -117,3 +117,40 @@ test('both completion actions discard an old account generation without replay',
   assert.equal(r.ok,false);assert.equal(r.kod,'AUTH_ACCOUNT_CHANGED');assert.equal(h.calls.length,1);
  }
 });
+
+test('decline uses one owned receipt and never accepts a foreign application or late prior-session response',async()=>{
+ const session={user:{id:REQ},accountRevision:1},calls=[];
+ let reply={data:{authoritative:true,status:'NOT_SELECTED',responseId:AGR},error:null};
+ const h=createHarness({'src/store/sesija.ts':{sesijaSada:()=>session},
+  'src/data/supabaseClient.ts':{supabaseKlijent:()=>({rpc:(name,args)=>{
+   const call={name,args};calls.push(call);const response=Promise.resolve(reply);
+   return Object.assign(response,{abortSignal(signal){call.signal=signal;return response;}});
+  }})}});
+ const {declineApplication}=h.load('src/data/applicationDeclineClientService.ts');
+ const command={prijavaId:AGR,potrebaRevizija:2,verzija:3,clientRequestId:'odbijanje-12345678'};
+ assert.equal((await declineApplication(command)).ok,true);
+ assert.ok(calls[0].signal instanceof AbortSignal);
+ reply={data:{authoritative:true,status:'NOT_SELECTED',responseId:REQ},error:null};
+ assert.equal((await declineApplication(command)).kod,'DECLINE_UNCONFIRMED');
+ let resolve;reply=new Promise(r=>{resolve=r});
+ const pending=declineApplication(command);session.accountRevision++;
+ resolve({data:{authoritative:true,status:'NOT_SELECTED',responseId:AGR},error:null});
+ assert.equal((await pending).kod,'AUTH_ACCOUNT_CHANGED');assert.equal(calls.length,3);
+ assert.equal((await declineApplication({...command,clientRequestId:null})).kod,'DECLINE_INVALID');
+ assert.equal(calls.length,3);
+});
+test('cancellation batches cannot cross an account generation even without explicit scope',async()=>{
+ const session={user:{id:REQ},accountRevision:1},calls=[];
+ let resolve;const reply=new Promise(r=>{resolve=r});
+ const h=createHarness({'src/store/sesija.ts':{sesijaSada:()=>session},
+ 'src/data/supabaseClient.ts':{supabaseKlijent:()=>({rpc:(name,args)=>{
+  calls.push({name,args});return reply;
+ }})}});
+ const service=h.load('src/data/agreementCancellationClientService.ts').agreementCancellationService;
+ const ids=Array.from({length:101},(_,i)=>ID(100+i));
+ const pending=service.read(ids);
+ assert.equal(calls.length,1);assert.equal(calls[0].args.p_agreement_ids.length,100);
+ session.accountRevision++;
+ resolve({data:{schema:'AGREEMENT_CANCELLATION_V1',items:[],asOf:'2026-12-07T12:00:00Z',authoritative:true},error:null});
+ assert.equal((await pending).kod,'AUTH_ACCOUNT_CHANGED');assert.equal(calls.length,1);
+});
