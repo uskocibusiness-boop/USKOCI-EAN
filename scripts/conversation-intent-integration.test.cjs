@@ -579,8 +579,8 @@ test('Worker actual Edge: empty mode metadata recovers quoted historical choices
   const result=await handlerHarness('WORKER',text,args=>{
     const sent=JSON.stringify(args);
     assert.ok(sent.includes(earlier),'The original owned USER answer reaches the one provider call');
-    assert.match(sent,/unresolvedServices means there is no current validated mode metadata, NOT that the person has not answered/);
-    assert.match(sent,/Changing an existing owned mode\/handoff requires CURRENT USER evidence/);
+    assert.match(sent,/Missing metadata \(unresolvedServices\) does not mean the user never answered/);
+    assert.match(sent,/Changes require CURRENT USER evidence/);
     return output;
   },{singlePass:true,skills:old,revision:3,catalog,
     serviceModeContext:{...modeContext([],[],old),revision:3},

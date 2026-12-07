@@ -208,14 +208,22 @@ test('Worker diagnostic: local JSON catch is closed even when diagnostics themse
 test('legacy profile keys are discarded at the real Worker boundary without rewriting the description or reply', async () => {
   const text='Imam sopstveni alat.';
   const reply='Opis možete da pregledate i dopunite.';
+  // Compare otherwise identical turns. Independent readiness/mode validation
+  // may legitimately ask a question; retired fields must not change that reply.
+  const fixture=legacy=>handlerHarness('WORKER',text,providerWorker('CORRECTION',text,{
+    assistantMessage:reply,patch:{...legacy,bio:text},taxonomyDecisions:[],serviceModeChangesJson:'[]'
+  }),{singlePass:true,skills:['Lektura tekstova']}).run();
+  const clean=await fixture({});
+  assert.equal(clean.events.at(-1).kind,'final');
+  assert.equal(clean.writes.length,1);
+  assert.deepEqual(clean.writes[0].args.p_output.patch,{bio:text});
   for (const legacy of [{tools:['alat']},{vehicles:['kombi']},{tools:[],vehicles:[]}]) {
-    const output=providerWorker('CORRECTION',text,{assistantMessage:reply,patch:{...legacy,bio:text},
-      taxonomyDecisions:[],serviceModeChangesJson:'[]'});
-    const result=await handlerHarness('WORKER',text,output,{singlePass:true,skills:['Lektura tekstova']}).run();
+    const result=await fixture(legacy);
     assert.equal(result.events.at(-1).kind,'final');
     assert.equal(result.writes.length,1);
     assert.deepEqual(result.writes[0].args.p_output.patch,{bio:text});
-    assert.equal(result.writes[0].args.p_output.assistantMessage,reply);
+    assert.equal(result.writes[0].args.p_output.assistantMessage,clean.writes[0].args.p_output.assistantMessage);
+    assert.doesNotMatch(result.writes[0].args.p_output.assistantMessage,/alat|vozilo|kombi/i);
     privateLogsAbsent(result);
   }
 });

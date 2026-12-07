@@ -547,13 +547,15 @@ test('E/F/I: explicit Worker ADD, REMOVE and limits preserve unrelated offered s
   assert.doesNotMatch(out.output.patch.skills.join(','),/Prevoz|kombi/);
 });
 
-test('O: opposite-domain handoff clears all proposed writes, with no automatic switch or publication',async()=>{
+test('O: opposite-domain proposal clears all writes and remains in the selected conversation',async()=>{
   const h=await import('../supabase/functions/_shared/conversationIntent.mjs');
   const input='Ne tražim majstora, ja nudim tu uslugu.';
   const decision=h.takeConversationIntent({conversationIntent:{kind:'WORKER_OFFER',evidence:input}},input);
   const out=h.guardInterviewIntentOutput({safety:'ALLOW',assistantMessage:'Objavljeno.',facts:[fact('need.category','Krečenje')],
     dialogue:turn('').dialogue},decision,'NEED');
-  assert.equal(out.facts.length,0); assert.match(out.assistantMessage,/Uskoči i zaradi/);
+  assert.equal(out.facts.length,0); assert.equal(out.assistantMessage,'Koji zadatak Vam je potreban?');
+  assert.equal(h.conversationIntentHint(decision,out.safety,'NEED'),null);
+  assert.doesNotMatch(out.assistantMessage,/Uskoči i zaradi|drugi razgovor/i);
   assert.doesNotMatch(out.assistantMessage,/objavljeno|prebačen|sačuvano/i);
 });
 

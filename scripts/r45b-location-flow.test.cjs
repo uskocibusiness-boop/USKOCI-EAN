@@ -81,7 +81,8 @@ test('a held pin reopens unconfirmed: it seeds the map, blocks the automatic sea
 test('the map is offered once the place is clear; description, schedule and price no longer hold it back',()=>{
  const src=read('src/ui/v2/IntakePresentation.tsx');
  assert.doesNotMatch(src,/coreFactsReady/);
- assert.match(src,/const askOpen = !props\.roleSwitchPrompt && showPlace && \(placeComplete \? editingSavedPlace : addressReady && !pointAskHidden\);/);
+ assert.match(src,/const askOpen = showPlace && \(placeComplete \? editingSavedPlace : addressReady && !pointAskHidden\);/
+);
  // The final card keeps its own readiness and is not opened by the map.
  assert.match(src,/const reviewContentReady = props\.canReview && !editingPlace;/);
  // A corrected place has a new identity, so a map put away for the old place comes back for the new one.

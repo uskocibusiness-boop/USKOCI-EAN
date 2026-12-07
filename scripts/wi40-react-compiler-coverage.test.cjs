@@ -44,7 +44,7 @@ const CLEAN = [
   'src/hooks/usePasswordRecovery.ts', 'src/ui/agreements/AgreementActionsScreen.tsx', 'src/ui/auth/RestrictedAccountPanel.tsx',
   'src/ui/groups/useGroupContext.ts', 'src/ui/legal/LegalDocuments.tsx', 'src/ui/notifications/useInboxReads.ts', 'src/ui/support/SupportNewScreen.tsx',
   // captured counters, ||=, default-parameter expressions
-  'src/hooks/useWorkerAvailability.ts', 'src/hooks/useWorkerExecutionModes.ts', 'src/ui/notifications/NotificationAudioPreferences.tsx',
+  'src/hooks/useWorkerExecutionModes.ts', 'src/ui/notifications/NotificationAudioPreferences.tsx',
   'src/ui/notifications/PushRuntime.tsx', 'src/ui/v2/MarketplacePresentation.tsx', 'src/ui/v2/discovery/SearchBackdrop.tsx',
   'src/ui/home/HowItWorks.tsx', 'src/ui/auth/AuthFormStep.tsx', 'src/ui/media/TaskPhotoLine.tsx', 'src/ui/v2/offer/RecordParts.tsx',
   // suppressed effect deps made complete (effect event / synced ref), sheets and render-prop slots

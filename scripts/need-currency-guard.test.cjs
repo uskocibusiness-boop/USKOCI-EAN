@@ -12,15 +12,26 @@ const source = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'functions
 const parsed = ts.createSourceFile('index.ts', source, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
 const ast = parsed.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'guardConversationTurn');
 assert.ok(ast, 'live Need price guard must remain present');
-// The guard reads the required facts and the next step from the same file (owner, 06.12.2026).
-const helpers = parsed.statements.filter(node => ts.isFunctionDeclaration(node) && ['needMissingFacts', 'needNextStepMessage', 'mapStepPending'].includes(node.name?.text)
-  || ts.isVariableStatement(node) && node.declarationList.declarations.some(d => d.name.getText(parsed) === 'NEED_MISSING_WORDS'));
-assert.equal(helpers.length, 4);
+// Exercise the actual schedule settlement and effective fact projection too;
+// the currency guard now calls them on the ordinary admitted path.
+const helperNames = ['needMissingFacts','needNextStepMessage','mapStepPending','NEED_MISSING_WORDS',
+  'settleAdmittedSchedule','settleSchedule','effectiveNeedFacts','RELATIVE_KINDS','shortDate','dayAfter',
+  'relativeScheduleWindow','relativeDateKindMatches','relativeScheduleConflict','rejectRelativeSchedule',
+  'serbiaTimeParts','serbiaMidnight','SLOT_NAME','slotName'];
+const helpers = helperNames.map(name => {
+  const node = parsed.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === name
+    || ts.isVariableStatement(n) && n.declarationList.declarations.some(d => d.name.getText(parsed) === name));
+  assert.ok(node, 'live Need helper '+name);
+  return node;
+});
 const { outputText, diagnostics } = ts.transpileModule([...helpers, ast].map(node => node.getText(parsed)).join('\n'), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS }, reportDiagnostics: true,
 });
 assert.equal(diagnostics.length, 0);
+const calendarCode=ts.transpileModule(fs.readFileSync(path.join(__dirname,'../src/lib/calendarTime.ts'),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
+const calendarExports={};new Function('exports',calendarCode)(calendarExports);
 const sandbox = {
+  Intl, calendarInstant: calendarExports.calendarInstant,
   guardTimestampProposals: turn => turn,
   taskFinishOnly: () => false,
   applicationDeadlineEnabled: () => false,
@@ -100,7 +111,7 @@ test('plain 2 workers do not silently become a price', () => {
 });
 test('prompt does not instruct Gemini to store EUR as a RSD fact', () => {
   assert.doesNotMatch(source, /store the exact stated amount \(50\)/);
-  assert.match(source, /NEVER put its numeral in need.price_rsd/);
+  assert.match(source, /never store the foreign numeral or an unconfirmed conversion/i);
 });
 
 const knownPrice = basis => [

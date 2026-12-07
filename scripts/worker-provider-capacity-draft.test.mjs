@@ -297,14 +297,14 @@ test('provider schema preserves existing fields', () => {
 
 test('instruction distinguishes declaration from activation and registration', () => {
   const instruction=workerProviderCapacityInstruction();
-  for(const word of ['PRIVATE','BUSINESS','UNKNOWN','verbatim quote from the CURRENT USER message','signed review','No automatic activation']) assert.ok(instruction.includes(word));
+  for(const word of ['PRIVATE','BUSINESS','UNKNOWN','verbatim CURRENT USER evidence','Signed review','no automatic activation']) assert.ok(instruction.includes(word));
 });
 
 test('AI-7 (owner, 06.12.2026): the declaration stays required, but it is not appended to every reply', () => {
   const instruction=workerProviderCapacityInstruction();
-  assert.ok(instruction.includes('do not append the same question again'));
-  assert.ok(instruction.includes('when they want to finish or review, when nothing else is missing'));
-  assert.ok(instruction.includes('It stays required before the profile can be saved.'));
-  assert.ok(instruction.includes('only confirm that change in this reply, without the question'));
-  assert.ok(instruction.includes('ask one useful question instead of claiming readiness'));
+  assert.ok(instruction.includes('address the new detail without repeating the question'));
+  assert.ok(instruction.includes('when they want review/finish, when nothing else is missing'));
+  assert.ok(instruction.includes('Required before Save'));
+  assert.ok(instruction.includes('Ask naturally only for missing/ambiguous declarations'));
+  assert.ok(instruction.includes('no readiness claim with missing declarations'));
 });
