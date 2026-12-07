@@ -4,7 +4,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import type { MojaPrijavaProjekcija } from '../../contracts/projections';
 import type { Ishod, Izvor, PovuciPrijavuKomanda } from '../../data/ports';
 import { applicationSelectionErrors, boundedApplicationSelectionRead } from '../../data/applicationSelectionClientService';
-import { applicationServiceOfferV2Built, APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE } from '../../data/applicationServiceOfferGate';
+import { applicationScopeV2Built, APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE } from '../../data/applicationServiceOfferGate';
 import { readApplicationCommandState, readExistingApplicationInterval, readStaleApplicationCapacity, type StaleApplicationCapacity, type ApplicationCommandState } from '../../data/myApplicationsClientService';
 import { applicationSection } from '../../data/myApplicationsView';
 import { ownApplicationsScope, type OwnApplicationsPageRequest } from '../../data/ownApplicationsPage';
@@ -306,7 +306,7 @@ export default function MojePrijave() {
     if (action!=='WITHDRAW' && (!capacity || capacity.facts.capacity==='UNKNOWN' && !capacity.chosen)) {
       session.message='Izaberite u kom svojstvu pružate ovu uslugu.';render(v=>v+1);return;
     }
-    if (action!=='WITHDRAW' && capacity?.facts.matchingExecutionScopes!==undefined && !applicationServiceOfferV2Built()) {
+    if (action!=='WITHDRAW' && capacity?.facts.matchingExecutionScopes!==undefined && !applicationScopeV2Built()) {
       session.message=APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE;render(v=>v+1);return;
     }
     if (action!=='WITHDRAW' && capacity?.facts.matchingExecutionScopes!==undefined && (!capacity.executionScope || !capacity.facts.matchingExecutionScopes.includes(capacity.executionScope))) {
@@ -398,7 +398,7 @@ export default function MojePrijave() {
     providerCapacity={session.capacityReview?.chosen}
     onProviderCapacity={value=>{if(current() && idle() && editedRow && session.capacityReview?.forRow===identity(editedRow) && session.capacityReview.facts.capacity==='UNKNOWN') {session.capacityReview={...session.capacityReview,chosen:value};session.message=null;render(v=>v+1);}}}
     executionScopes={editedRow && session.capacityReview?.forRow===identity(editedRow) && session.capacityReview.facts.matchingExecutionScopes!==undefined
-      ? (applicationServiceOfferV2Built()?session.capacityReview.facts.matchingExecutionScopes:[]) : undefined}
+      ? (applicationScopeV2Built()?session.capacityReview.facts.matchingExecutionScopes:[]) : undefined}
     executionScope={editedRow && session.capacityReview?.forRow===identity(editedRow)?session.capacityReview.executionScope:undefined}
     onExecutionScope={value=>{if(current() && idle() && editedRow && session.capacityReview?.forRow===identity(editedRow) && session.capacityReview.facts.matchingExecutionScopes?.includes(value)){session.capacityReview={...session.capacityReview,executionScope:value};session.message=null;render(v=>v+1);}}}
     onKeep={p => void makeIntent(p, 'KEEP')} onUpdate={p => void makeIntent(p, 'UPDATE')} onWithdraw={withdraw}

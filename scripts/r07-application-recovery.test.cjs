@@ -69,7 +69,7 @@ function harness(wireResult = found(), { scopeV2 = false } = {}) {
     'src/data/supabaseClient.ts': { supabaseKlijent: () => wire },
     'src/store/sesija.ts': { sesijaSada: () => session },
     // WI-23 A: a build flag; the scope_v2 server functions are not on DEV (SELECT 04.12.2026).
-    'src/data/applicationServiceOfferGate.ts': { applicationServiceOfferV2Built: () => scopeV2,
+    'src/data/applicationServiceOfferGate.ts': { applicationScopeV2Built: () => scopeV2,
       APPLICATION_SCOPE_V2_UNAVAILABLE: 'APPLICATION_EXECUTION_SCOPE_UNAVAILABLE', APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE: 'Izbor načina izvršenja još nije dostupan. Osvežite zadatak.' },
   };
   const cache = new Map();

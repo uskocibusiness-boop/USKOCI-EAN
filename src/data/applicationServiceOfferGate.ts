@@ -1,10 +1,13 @@
 /**
- * WI-23 phase A. The 10-argument `rpc_worker_service_from_application` and the three `*_with_scope_v2` application
- * functions exist only in source candidates: the DEV SELECT of 04.12.2026 shows the 5-argument service function and
- * none of the scope_v2 functions. Until a server migration is approved, applied and verified, a build keeps this flag
- * off (the default) and the client never calls those signatures; it says so before any network call.
+ * Independent release gates for two different server contracts.
+ * Both default OFF until their own DEV signatures and end-to-end behavior
+ * are qualified. Enabling mixed application scope must not also enable the
+ * older optional signed profile offer. The normal JA MOGU suggestion remains.
  */
 export function applicationServiceOfferV2Built(flag: unknown = process.env.EXPO_PUBLIC_APPLICATION_SERVICE_OFFER_V2): boolean {
+  return flag === '1';
+}
+export function applicationScopeV2Built(flag: unknown = process.env.EXPO_PUBLIC_APPLICATION_SCOPE_V2): boolean {
   return flag === '1';
 }
 export const APPLICATION_SCOPE_V2_UNAVAILABLE = 'APPLICATION_EXECUTION_SCOPE_UNAVAILABLE';

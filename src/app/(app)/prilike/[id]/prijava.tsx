@@ -14,7 +14,7 @@ import { sesijaSada, useSesija } from '../../../../store/sesija';
 import { useIzvor } from '../../../../store/uloga';
 import { ApplicationComposerPresentation, ComposerUnavailable, type ApplicationDraft } from '../../../../ui/v2/ApplicationComposerPresentation';
 import { ApplicationReceiptServiceOffer } from '../../../../ui/workerProfile/ApplicationServiceOffer';
-import { applicationServiceOfferV2Built, APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE } from '../../../../data/applicationServiceOfferGate';
+import { applicationScopeV2Built, APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE } from '../../../../data/applicationServiceOfferGate';
 import { rememberApplicationServiceSuggestion } from '../../../../data/aiCorrectionIntent';
 
 /** The phone could not keep the request: a fresh read of the task cannot fix that, so no refresh is offered beside it. */
@@ -190,7 +190,7 @@ export default function Prijava() {
       const scopes=data.capacity.executionScopes;
       // WI-23 A / O-15: no mixed ON_SITE/REMOTE application is sent until the server scope_v2 contract exists.
       const mixed=data.need.detalji?.geografija?.acceptsRemote===true || scopes!==undefined;
-      if(mixed&&!applicationServiceOfferV2Built()){setValidation(APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE);return;}
+      if(mixed&&!applicationScopeV2Built()){setValidation(APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE);return;}
       const executionScope=draft.executionNeedRevision===data.need.revizija?draft.executionScope:undefined;
       if(mixed&&(!executionScope||!scopes?.includes(executionScope))){setValidation('Proverite način izvršenja zadatka.');return;}
       const command: PodnesiPrijavuKomanda = Object.freeze({ clientRequestId: noviZahtevId('prijava'), potrebaId: data.need.id, potrebaRevizija: data.need.revizija,
@@ -295,7 +295,7 @@ export default function Prijava() {
   return <ApplicationComposerPresentation applicationPriceBasis={pending?.applicationPriceBasis} need={currentNeed} opportunity={currentOpp}
     askProviderCapacity={data.capacity?.capacity === 'UNKNOWN'}
     executionScopes={currentNeed.detalji?.geografija?.acceptsRemote===true || data.capacity?.executionScopes!==undefined
-      ? (applicationServiceOfferV2Built() ? data.capacity?.executionScopes ?? [] : [])
+      ? (applicationScopeV2Built() ? data.capacity?.executionScopes ?? [] : [])
       : undefined}
     draft={session.draft} change={draft => { if (current() && !editor.busy && !session.pending && !session.resetting && !session.journaling && !session.journalRecovery && !session.reading) {
       const previous = session.draft;

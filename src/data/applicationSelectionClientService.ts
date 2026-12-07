@@ -5,7 +5,7 @@ import { calendarInstant } from '../lib/calendarTime';
 import { failure, positiveInteger, readOwnedResult, record, sameId, uuid, type ReceiptAccount } from './serverReceipt';
 import { supabaseKlijent } from './supabaseClient';
 import { sesijaSada } from '../store/sesija';
-import { APPLICATION_SCOPE_V2_UNAVAILABLE, APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE, applicationServiceOfferV2Built } from './applicationServiceOfferGate';
+import { APPLICATION_SCOPE_V2_UNAVAILABLE, APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE, applicationScopeV2Built } from './applicationServiceOfferGate';
 
 export const applicationSelectionErrors: Readonly<Record<string, string>> = {
   APPLICATION_PROVIDER_DECLARATION_REQUIRED: 'Izjasnite se u kom svojstvu pružate uslugu.',
@@ -269,7 +269,7 @@ export function readApplicationSubmitResult(k: PodnesiPrijavuKomanda, account: R
   const args = submitArguments(k);
   if (!args) return Promise.resolve(invalid());
   // WI-23 A: the scope_v2 readers are not on the server; never call them while the build flag is off.
-  if (k.executionScope !== undefined && !applicationServiceOfferV2Built())
+  if (k.executionScope !== undefined && !applicationScopeV2Built())
     return Promise.resolve(failure(APPLICATION_SCOPE_V2_UNAVAILABLE, APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE));
   return readOwnedResult({ account, errors: applicationSelectionErrors,
     fallback: 'APPLICATION_SUBMIT_RESULT_UNAVAILABLE', invalid: 'APPLICATION_SUBMIT_RESULT_INVALID',
@@ -365,7 +365,7 @@ export const applicationSelectionClientService: Pick<Izvor, 'podnesiPrijavu' | '
     const args = submitArguments(k);
     if (!args) return invalid();
     // WI-23 A: nothing is sent to a submit signature the server does not have (an unknown outcome would follow).
-    if (k.executionScope !== undefined && !applicationServiceOfferV2Built())
+    if (k.executionScope !== undefined && !applicationScopeV2Built())
       return failure(APPLICATION_SCOPE_V2_UNAVAILABLE, APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE);
     type Envelope =
       | { kind: 'SUCCESS'; result: DecodedSubmitResult }

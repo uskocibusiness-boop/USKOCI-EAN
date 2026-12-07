@@ -2,7 +2,7 @@ import { legacyRpcFailure } from './legacyRpcFailure';
 import type { Ishod } from './ports';
 import { failure, positiveInteger, record, sameId } from './serverReceipt';
 import { supabaseKlijent } from './supabaseClient';
-import { APPLICATION_SCOPE_V2_UNAVAILABLE, APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE, applicationServiceOfferV2Built } from './applicationServiceOfferGate';
+import { APPLICATION_SCOPE_V2_UNAVAILABLE, APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE, applicationScopeV2Built } from './applicationServiceOfferGate';
 
 const supabase = new Proxy({} as ReturnType<typeof supabaseKlijent>, {
   get: (_target, prop) => (supabaseKlijent() as never)[prop],
@@ -118,7 +118,7 @@ export const ru4Production = {
 
   async resolveChangedApplication(input: Ru4RazresiPrijavuInput): Promise<Ishod<{ status: string; version: number; priceBasis?: 'TOTAL' | 'HOURLY'; executionScope?: 'ON_SITE' | 'REMOTE' }>> {
     if (input.executionScope!==undefined && (input.akcija==='WITHDRAW' || !input.capacityReview || (input.executionScope!=='ON_SITE' && input.executionScope!=='REMOTE'))) return failure('APPLICATION_EXECUTION_SCOPE_INVALID','Proverite način izvršenja.');
-    if (input.executionScope !== undefined && !applicationServiceOfferV2Built())
+    if (input.executionScope !== undefined && !applicationScopeV2Built())
       return failure(APPLICATION_SCOPE_V2_UNAVAILABLE, APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE);
     const { data, error } = await supabase.rpc(input.executionScope ? 'rpc_resolve_stale_response_with_scope_v2' : 'rpc_resolve_stale_response_after_need_edit', {
       p_response_id: input.prijavaId,

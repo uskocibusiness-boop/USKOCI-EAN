@@ -10,11 +10,11 @@ const {React,RTR,createHarness,mount,nodes,target,press,unmount,ROOT}=require('.
 const MODULE='src/ui/workerProfile/ApplicationServiceOffer.tsx';
 const input={accountId:'owner',accountRevision:1,applicationId:'application',applicationVersion:1,needId:'need',profileId:'profile'};
 
-function setup(built){
+function setup(built,scopeBuilt=false){
  const calls=[];
  const h=createHarness({
   'expo-router':{useFocusEffect:fn=>React.useEffect(()=>fn(),[fn])},
-  'src/data/applicationServiceOfferGate.ts':{applicationServiceOfferV2Built:()=>built},
+  'src/data/applicationServiceOfferGate.ts':{applicationServiceOfferV2Built:()=>built,applicationScopeV2Built:()=>scopeBuilt},
   'src/data/applicationServiceClientService.ts':{applicationServiceAccountCurrent:()=>true,applicationServiceClientService:{
    read:async(...a)=>{calls.push(['read',a[1]===true]);return {ok:true,podatak:{state:'NONE'}};},
    save:async()=>{calls.push(['save']);return {ok:true,podatak:null};}}},
@@ -51,10 +51,10 @@ test('negative control: with the flag on, the signed v2 offer reads the server (
  await unmount(r);
 });
 
-function loadData(rel,flag){
+function loadData(rel,flag,scopeBuilt=false){
  const rpcs=[];
  const h=createHarness({
-  'src/data/applicationServiceOfferGate.ts':{applicationServiceOfferV2Built:()=>flag,APPLICATION_SCOPE_V2_UNAVAILABLE:'APPLICATION_EXECUTION_SCOPE_UNAVAILABLE',
+  'src/data/applicationServiceOfferGate.ts':{applicationServiceOfferV2Built:()=>flag,applicationScopeV2Built:()=>scopeBuilt,APPLICATION_SCOPE_V2_UNAVAILABLE:'APPLICATION_EXECUTION_SCOPE_UNAVAILABLE',
    APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE:'Izbor načina izvršenja još nije dostupan. Osvežite zadatak.'},
   'src/data/supabaseClient.ts':{supabaseKlijent:()=>({rpc:name=>{rpcs.push(name);throw new Error('NETWORK_FORBIDDEN_IN_TEST');}})},
   'src/store/sesija.ts':{sesijaSada:()=>({user:{id:input.accountId},accountRevision:1})},
@@ -73,18 +73,18 @@ test('flag off: scope_v2 submit/readback/resolve are never called; the plain pat
  const sel=fs.readFileSync(path.join(ROOT,'src/data/applicationSelectionClientService.ts'),'utf8');
  const ru4=fs.readFileSync(path.join(ROOT,'src/data/ru4Production.ts'),'utf8');
  for(const [src,name] of [[sel,'rpc_read_response_submit_result_with_scope_v2'],[sel,'rpc_submit_response_with_scope_v2'],[ru4,'rpc_resolve_stale_response_with_scope_v2']]){
-  const call=src.indexOf(`'${name}'`),guard=src.lastIndexOf('applicationServiceOfferV2Built()',call);
+  const call=src.indexOf(`'${name}'`),guard=src.lastIndexOf('applicationScopeV2Built()',call);
   assert.ok(guard>0&&call-guard<700,name+' is behind the gate just before the call');
  }
  const route=fs.readFileSync(path.join(ROOT,'src/app/(app)/prilike/[id]/prijava.tsx'),'utf8');
  assert.match(route,/const mixed=data\.need\.detalji\?\.geografija\?\.acceptsRemote===true \|\| scopes!==undefined/);
- assert.match(route,/if\(mixed&&!applicationServiceOfferV2Built\(\)\)\{setValidation\(APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE\);return;\}/);
- assert.ok(route.indexOf('if(mixed&&!applicationServiceOfferV2Built()')<route.indexOf('const command: PodnesiPrijavuKomanda'));
- assert.match(route,/applicationServiceOfferV2Built\(\) \? data\.capacity\?\.executionScopes \?\? \[\] : \[\]/);
+ assert.match(route,/if\(mixed&&!applicationScopeV2Built\(\)\)\{setValidation\(APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE\);return;\}/);
+ assert.ok(route.indexOf('if(mixed&&!applicationScopeV2Built()')<route.indexOf('const command: PodnesiPrijavuKomanda'));
+ assert.match(route,/applicationScopeV2Built\(\) \? data\.capacity\?\.executionScopes \?\? \[\] : \[\]/);
  const stale=fs.readFileSync(path.join(ROOT,'src/app/(app)/moje-prijave.tsx'),'utf8');
- assert.match(stale,/if \(action!=='WITHDRAW' && capacity\?\.facts\.matchingExecutionScopes!==undefined && !applicationServiceOfferV2Built\(\)\)/);
- assert.ok(stale.indexOf("capacity?.facts.matchingExecutionScopes!==undefined && !applicationServiceOfferV2Built()")<stale.indexOf('const intent: Intent = stale'));
- assert.match(stale,/applicationServiceOfferV2Built\(\)\?session\.capacityReview\.facts\.matchingExecutionScopes:\[\]/);
+ assert.match(stale,/if \(action!=='WITHDRAW' && capacity\?\.facts\.matchingExecutionScopes!==undefined && !applicationScopeV2Built\(\)\)/);
+ assert.ok(stale.indexOf("capacity?.facts.matchingExecutionScopes!==undefined && !applicationScopeV2Built()")<stale.indexOf('const intent: Intent = stale'));
+ assert.match(stale,/applicationScopeV2Built\(\)\?session\.capacityReview\.facts\.matchingExecutionScopes:\[\]/);
  assert.match(route,/<ApplicationReceiptServiceOffer/);
 });
 test('gate defaults to off and only "1" turns it on',()=>{
@@ -92,4 +92,25 @@ test('gate defaults to off and only "1" turns it on',()=>{
  assert.equal(applicationServiceOfferV2Built(undefined),false);
  assert.equal(applicationServiceOfferV2Built('true'),false);
  assert.equal(applicationServiceOfferV2Built('1'),true);
+});
+
+
+test('scope release does not enable the older signed service offer or make a profile RPC',async()=>{
+ const {C,calls}=setup(false,true);const opened=[];
+ const r=await mount(C,{input,receiptOnly:true,openProfile:()=>{},service:'Krečenje',openConversation:s=>opened.push(s)});
+ try{
+  await press(target(r,'Dodajte ovu uslugu u JA MOGU'));
+  assert.deepEqual(opened,['Krečenje']);assert.deepEqual(calls,[]);
+ }finally{await unmount(r)}
+ const {mod,rpcs}=loadData('src/data/applicationServiceClientService.ts',false,true);
+ const id='11111111-1111-4111-8111-111111111111';
+ const result=await mod.applicationServiceClientService.read({accountId:id,accountRevision:1,applicationId:id,applicationVersion:1,needId:id,profileId:id});
+ assert.equal(result.ok,false);assert.deepEqual(rpcs,[]);
+});
+test('independent scope flag is fail-closed and does not read the older offer setting',()=>{
+ const {applicationScopeV2Built,applicationServiceOfferV2Built}=createHarness().load('src/data/applicationServiceOfferGate.ts');
+ assert.equal(applicationScopeV2Built(null),false);
+ assert.equal(applicationScopeV2Built('true'),false);
+ assert.equal(applicationScopeV2Built('1'),true);
+ assert.equal(applicationServiceOfferV2Built(null),false);
 });
