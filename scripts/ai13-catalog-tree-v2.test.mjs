@@ -171,3 +171,29 @@ test('AI-14.3 new path cannot silently admit an unreviewed mode or broader SERVI
  const broadRemote={...broad,path:[{...parent,modes:['ON_SITE','REMOTE']}]};
  assert.equal(run([broadRemote]),null);
 });
+
+
+test('typed Worker draft keeps a new path and existing mode extension on unrelated turns without invented IDs',async()=>{
+ const {singlePassCapturePlanV2,singlePassCapturePlan}=await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
+ const {restorePreparedCatalog,buildWorkerFullTreeTaxonomyProposals}=await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
+ const {readWorkerServiceModeContext}=await import('../supabase/functions/_shared/workerServiceModeContext.mjs');
+ const envelope={schema:'CATALOG_TREE_V2',snapshot:snapshot(),catalogFingerprint:'a'.repeat(64)};
+ const catalog=restorePreparedCatalog(envelope);
+ const fresh={service:'Obrada dijamanata',mode:'ON_SITE',action:'CREATE_NEW_BRANCH',categoryId:'',parentId:id(1),path:[{kind:'SERVICE',label:'Obrada dijamanata',modes:['ON_SITE']}],ambiguityPrompt:''};
+ const extend={service:'Krečenje zidova',mode:'REMOTE',action:'EXTEND_MODE',categoryId:id(4),parentId:'',path:[],ambiguityPrompt:''};
+ const decisions=[fresh,extend],skills=decisions.map(d=>d.service),expectedItems=decisions.map(({service,mode})=>({service,mode}));
+ const captured=singlePassCapturePlanV2({envelope,purpose:'WORKER_CAPABILITY',expectedItems,decisions});
+ assert.ok(captured);
+ const draftServices=captured.proposals.map(p=>({service:p.service,mode:p.mode,categoryId:p.categoryId??null,proposal:p}));
+ const modeContext={schemaVersion:'WORKER_SERVICE_MODE_CONTEXT_V1',revision:3,savedServices:[],draftServices,unresolvedServices:[]};
+ assert.deepEqual(readWorkerServiceModeContext({revision:3,candidate:{skills},serviceModeContext:modeContext}),modeContext);
+ assert.throws(()=>readWorkerServiceModeContext({revision:3,candidate:{skills},serviceModeContext:{...modeContext,savedServices:[draftServices[0]]}}),/WORKER_MODE_CONTEXT_INVALID/);
+ const args={skills,messages:[{role:'USER',body:'Promenite samo opis.'}],serviceModeContext:modeContext,serviceModeChangesJson:'[]',draftRevision:4,suppliedCatalog:catalog,suppliedDecisions:[]};
+ const result=await buildWorkerFullTreeTaxonomyProposals(args);
+ assert.deepEqual(singlePassCapturePlan(result,catalog),captured);
+ const removed=await buildWorkerFullTreeTaxonomyProposals({...args,skills:[fresh.service]});
+ assert.equal(singlePassCapturePlan(removed,catalog).proposals.length,1);
+ const stale=restorePreparedCatalog({...envelope,catalogFingerprint:'b'.repeat(64)});
+ const expired=await buildWorkerFullTreeTaxonomyProposals({...args,suppliedCatalog:stale});
+ assert.equal(singlePassCapturePlan(expired,stale),null);
+});

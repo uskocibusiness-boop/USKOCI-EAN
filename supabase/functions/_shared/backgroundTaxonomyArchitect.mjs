@@ -815,7 +815,9 @@ export async function buildWorkerFullTreeTaxonomyProposals({
     offeredSkills);
 
   const savedEntriesValid = entries => entries.length > 0
-    && new Set(entries.map(entry => entry.categoryId)).size === 1
+    && new Set(entries.map(entry => entry.categoryId ?? (typed && entry.proposal
+      ? JSON.stringify([entry.proposal.action,entry.proposal.parentId,entry.proposal.path]) : null))).size === 1
+    && entries.every(entry => entry.categoryId || (typed && entry.proposal))
     && entries.every(entry => executionMode(entry.mode)
       && (!Object.hasOwn(entry, 'handoff') || entry.mode === 'REMOTE' && decodeServiceHandoff(entry.handoff)));
   // Revalidate saved identity against this fresh complete catalog. Unchanged
@@ -828,7 +830,7 @@ export async function buildWorkerFullTreeTaxonomyProposals({
     if (!norm || invalidChanges.has(norm) || requests.has(norm)) continue;
     const matches = typed ? [] : catalog.byNormalizedKey.get(norm) ?? [];
     const saved = priorModes.filter(entry => normalizedClassificationIdentity(entry?.service) === norm);
-    if (!savedEntriesValid(saved)) continue;
+    if (!savedEntriesValid(saved) || (typed && saved.some(entry=>entry.proposal))) continue;
     const identities = catalog.categories.filter(node => node.categoryId === saved[0].categoryId);
     const identity = identities.length === 1 ? identities[0] : null;
     // The server-owned saved category ID carries the confirmed meaning. A
@@ -928,11 +930,22 @@ export async function buildWorkerFullTreeTaxonomyProposals({
         // branch only replaces lexical category selection, not consent.
         let decision=decisions.length===1?decisions[0]:null;
         const priorId=savedValid?matchingPrior[0].categoryId:null;
+        // Reuse the exact previously captured, unconfirmed proposal, not a fake
+        // canonical ID or a new classifier. A stale fingerprint requires a fresh
+        // model decision; it never silently changes the category or mode.
+        const previous=chosen.proposal;
+        if(!requested && decisions.length<=1 && previous
+          && previous.version===catalog.catalogVersion
+          && previous.catalogFingerprint===catalog.catalogFingerprint){
+          decision={service,mode:chosen.mode,action:previous.action,
+            categoryId:previous.categoryId??'',parentId:previous.parentId??'',
+            path:previous.path??[],ambiguityPrompt:''};
+        }
         const node=priorId?catalog.categories.find(n=>n.categoryId===priorId&&n.kind==='SERVICE'):null;
         if(decision&&['NEEDS_CLARIFICATION','AMBIGUOUS'].includes(decision.action)&&decision.ambiguityPrompt){
           addClarification(decision,chosen.mode);continue;
         }
-        if(!decision&&decisions.length===0&&node?.modes.includes(chosen.mode)){
+        if(!decision&&decisions.length===0&&!previous&&node?.modes.includes(chosen.mode)){
           decision={service,mode:chosen.mode,action:'REUSE_EXISTING',categoryId:node.categoryId,parentId:'',path:[],ambiguityPrompt:''};
         }
         if(!decision||!['REUSE_EXISTING','EXTEND_MODE','CREATE_CHILD','CREATE_NEW_BRANCH'].includes(decision.action)

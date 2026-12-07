@@ -22,9 +22,20 @@ export function readWorkerServiceModeContext(context) {
     for (const entry of entries) {
       const key = normalizedClassificationIdentity(entry?.service);
       const identity = key + '|' + entry?.mode;
-      if (!exact(entry, ['service', 'mode', 'categoryId', ...(Object.hasOwn(entry??{}, 'handoff') ? ['handoff'] : [])]) || !label(entry.service) || !mode(entry.mode)
+      const typedDraft = entries === data.draftServices && Object.hasOwn(entry??{}, 'proposal');
+      const p = typedDraft ? entry.proposal : null;
+      const existing = p && ['REUSE_EXISTING','EXTEND_MODE'].includes(p.action);
+      const novel = p && ['CREATE_CHILD','CREATE_NEW_BRANCH'].includes(p.action);
+      const typedValid = typedDraft && record(p) && p.schema==='CATALOG_PROPOSAL_V2'
+        && Number.isSafeInteger(p.version) && p.version>0 && typeof p.catalogFingerprint==='string'
+        && /^[a-f0-9]{64}$/.test(p.catalogFingerprint)
+        && p.service===entry.service && p.mode===entry.mode
+        && (existing ? uuid(p.categoryId) && p.categoryId===entry.categoryId
+          : novel && entry.categoryId===null && uuid(p.parentId) && Array.isArray(p.path) && p.path.length>0 && p.path.length<=32)
+        && exact(p,['schema','version','catalogFingerprint','service','mode','action',...(existing?['categoryId']:['parentId','path'])]);
+      if (!exact(entry, ['service', 'mode', 'categoryId', ...(typedDraft?['proposal']:[]), ...(Object.hasOwn(entry??{}, 'handoff') ? ['handoff'] : [])]) || !label(entry.service) || !mode(entry.mode)
           || (Object.hasOwn(entry, 'handoff') && (entry.mode !== 'REMOTE' || !decodeServiceHandoff(entry.handoff)))
-          || !uuid(entry.categoryId) || !offered.has(key) || seen.has(identity)) throw new Error('WORKER_MODE_CONTEXT_INVALID');
+          || (typedDraft ? !typedValid : !uuid(entry.categoryId)) || !offered.has(key) || seen.has(identity)) throw new Error('WORKER_MODE_CONTEXT_INVALID');
       seen.add(identity);
     }
   }

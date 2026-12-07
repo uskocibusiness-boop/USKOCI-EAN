@@ -1,8 +1,9 @@
 import type { ServiceHandoff } from './serviceHandoff.mjs';
 export type WorkerServiceMode = { service: string; mode: 'REMOTE' | 'ON_SITE'; categoryId: string; handoff?: ServiceHandoff };
+export type WorkerDraftServiceMode = WorkerServiceMode | { service: string; mode: 'REMOTE' | 'ON_SITE'; categoryId: string | null; handoff?: ServiceHandoff; proposal: Record<string, unknown> };
 export type WorkerServiceModeContext = {
   schemaVersion: 'WORKER_SERVICE_MODE_CONTEXT_V1'; revision: number;
-  savedServices: WorkerServiceMode[]; draftServices: WorkerServiceMode[]; unresolvedServices: string[];
+  savedServices: WorkerServiceMode[]; draftServices: WorkerDraftServiceMode[]; unresolvedServices: string[];
 };
 export function readWorkerServiceModeContext(context: Record<string, any>): WorkerServiceModeContext;
 export function workerServiceModeSchema(schema: Record<string, any>): Record<string, any>;

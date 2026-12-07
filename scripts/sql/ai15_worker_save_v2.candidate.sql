@@ -245,6 +245,29 @@ BEGIN
  -- and mode here are not saved consent and must never replace the baseline.
  v_source:=encode(extensions.digest(convert_to(
    v_session.candidate::text||'|'||v_session.revision::text||'|'||v_session.base_hash,'UTF8'),'sha256'),'hex');
+ IF EXISTS(SELECT 1 FROM private.work_taxonomy_categories WHERE state='ESTABLISHED' AND node_kind='ROOT') THEN
+   -- A typed receipt is still draft intent. Preserve the actual proposal (including
+   -- a new path without an ID), never route it through the retired leaf resolver.
+   -- The Edge revalidates against the current snapshot before carrying it forward.
+   SELECT coalesce(jsonb_agg(jsonb_build_object(
+      'service',p->>'service','mode',p->>'mode','categoryId',p->'categoryId','proposal',p-'handoff')
+      ||CASE WHEN p?'handoff' THEN jsonb_build_object('handoff',p->'handoff') ELSE '{}'::jsonb END),'[]'::jsonb)
+     INTO v_prior_draft
+   FROM private.work_taxonomy_gemini_turn_hints_v1 h
+   CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(h.proposals)='array' THEN h.proposals ELSE '[]'::jsonb END) p
+   WHERE h.id=(SELECT latest.id FROM private.work_taxonomy_gemini_turn_hints_v1 latest
+     WHERE latest.purpose='WORKER_CAPABILITY' AND latest.account_id=p_account_id
+       AND latest.conversation_id=p_conversation_id AND latest.source_fingerprint=v_source
+     ORDER BY latest.created_at DESC,latest.id DESC LIMIT 1)
+     AND h.catalog_resolution->>'schema'='CATALOG_CAPTURE_V2'
+     AND h.catalog_resolution->>'state'='RESOLVED'
+     AND p->>'schema'='CATALOG_PROPOSAL_V2'
+     AND p->>'catalogFingerprint'=h.catalog_resolution->>'catalogFingerprint'
+     AND p->'version'=to_jsonb(h.catalog_version)
+     AND p->>'mode' IN ('ON_SITE','REMOTE')
+     AND (v_session.candidate->'skills') ? (p->>'service');
+   IF jsonb_array_length(v_prior_draft)>0 THEN v_draft_services:=v_prior_draft; END IF;
+ ELSE
  SELECT h.proposals,coalesce(h.catalog_resolution->>'state'='RESOLVED',false) INTO v_hints,v_turn_resolved FROM private.work_taxonomy_turn_hints_resolved_v1 h
  WHERE h.purpose='WORKER_CAPABILITY' AND h.account_id=p_account_id
    AND h.conversation_id=p_conversation_id AND h.source_fingerprint=v_source
@@ -271,6 +294,7 @@ BEGIN
         ||case when v_item ? 'handoff' then jsonb_build_object('handoff',v_item->'handoff') else '{}'::jsonb end);
      END IF;
    END LOOP;
+ END IF;
  END IF;
  SELECT coalesce(jsonb_agg(value ORDER BY value->>'service',value->>'mode',value->>'categoryId'),'[]'::jsonb)
  INTO v_saved_services FROM (SELECT DISTINCT value FROM jsonb_array_elements(v_saved_services)) rows;
