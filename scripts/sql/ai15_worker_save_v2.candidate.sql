@@ -37,8 +37,8 @@ BEGIN
   IF array_length(string_to_array(d,anchor),1) IS DISTINCT FROM 2
   THEN RAISE EXCEPTION 'AI15_LEGACY_APPLICATION_PREPARE_ANCHOR_DRIFT: %',r.signature; END IF;
   replacement:=anchor||$guard$
-  IF p_prepare AND EXISTS(SELECT 1 FROM private.work_taxonomy_categories
-      WHERE state='ESTABLISHED' AND node_kind='ROOT') THEN
+  IF p_prepare AND EXISTS(SELECT 1 FROM private.work_taxonomy_categories AS root_category
+      WHERE root_category.state='ESTABLISHED' AND root_category.node_kind='ROOT') THEN
     RAISE EXCEPTION 'APPLICATION_SERVICE_PROFILE_REVIEW_REQUIRED' USING errcode='PT409';
   END IF;$guard$;
   EXECUTE replace(d,anchor,replacement);
