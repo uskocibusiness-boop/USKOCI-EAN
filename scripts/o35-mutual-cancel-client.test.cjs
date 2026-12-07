@@ -111,3 +111,13 @@ test('mutual cancellation keeps an unresolved proposal key attached to the origi
  assert.match(src,/inFlight\.current = true/);
  assert.match(src,/inFlight\.current = false/);
 });
+
+test('mutual cancellation parent refresh follows accepted state readback and stale reads retire',()=>{
+ const src=read('src/ui/agreements/MutualCancelSection.tsx');
+ assert.match(src,/generation !== readGeneration\.current/);
+ assert.match(src,/mounted\.current = false; readGeneration\.current\+\+/);
+ assert.match(src,/notifyEnd && termsVersion !== null && latest\?\.status === 'ACCEPTED'/);
+ assert.match(src,/await read\(true\)/);
+ assert.doesNotMatch(src,/result\.status === 'ACCEPTED'\) onEnded\(/);
+ assert.match(read('src/ui/agreements/AgreementActionsScreen.tsx'),/key=\{\x60\$\{accountId\}:\$\{accountRevision\}:\$\{agreementId\}/);
+});
