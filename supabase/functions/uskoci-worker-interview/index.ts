@@ -146,18 +146,20 @@ function finishOnly(input: string): boolean {
 }
 
 function finishReplyMessage(message: string): string {
-  const question = clarificationQuestion(message);
-  if (question) return question;
   // A finish utterance is not a Save command. Keep the model's own natural
   // acknowledgement unless it falsely reports a completed server action or
   // a mode/profile change that this finish-only turn cannot authorize.
-  if (/(?:sada|od sada|сада|од сада)\s+(?:radite|nudite|pružate|pruzate|радите|нудите|пружате)(?![\p{L}\p{N}])/iu.test(message))
-    return 'Pregledajte profil pre nego što potvrdite čuvanje ili aktivaciju.';
+  const modeClaim = /(?:sada|od sada|сада|од сада)\s+(?:radite|nudite|pružate|pruzate|радите|нудите|пружате)(?![\p{L}\p{N}])/iu;
   // A negative claim protects only its own verb (and an explicit "niti"
   // continuation), never another positive claim elsewhere in the same reply.
   const completed = /(?:sačuv(?:an|ao|ala|ali|ale)|sacuv(?:an|ao|ala|ali|ale)|aktivir(?:an|ao|ala|ali|ale)|objav(?:ljen|io|ila|ili|ile)|сачув(?:ан|ао|ала|али|але)|активир(?:ан|ао|ала|али|але)|објав(?:љен|ио|ила|или|иле))\p{L}*/iu.source;
   const negated = new RegExp(String.raw`(?<![\p{L}\p{N}])(?:nije|nisu|nisam|nismo|није|нису|нисам|нисмо)\s+(?:još\s+|још\s+)?${completed}(?:\s+(?:niti|нити)\s+${completed})*`, 'giu');
-  if (!new RegExp(completed, 'iu').test(message.replace(negated, ''))) return message;
+  const unsafe = (text: string) => modeClaim.test(text) || new RegExp(completed, 'iu').test(text.replace(negated, ''));
+  if (!unsafe(message)) return message;
+  // Only an actual unconfirmed claim justifies dropping the surrounding prose.
+  // A normal explanation followed by a genuine question stays untouched.
+  const question = clarificationQuestion(message);
+  if (question && !unsafe(question)) return question;
   return 'Pregledajte profil pre nego što potvrdite čuvanje ili aktivaciju.';
 }
 
