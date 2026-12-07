@@ -77,3 +77,92 @@ test('PREIMAGE reproduces exact-ID remote handoff filter even when a signed ance
    assert.equal(await fits(d),false);
  }finally{await d.close()}
 });
+
+const candidateSql=fs.readFileSync(path.join(__dirname,'sql/ai13_confirmed_scope_match.candidate.sql'),'utf8');
+function candidateDefinition(name){
+ const start=candidateSql.indexOf('CREATE OR REPLACE FUNCTION private.'+name+'(');
+ assert.ok(start>=0,name);
+ const end=candidateSql.indexOf('$function$;',start);
+ assert.ok(end>start,name);
+ return candidateSql.slice(start,end+'$function$;'.length);
+}
+async function installCandidate(d){
+ for(const name of ['taxonomy_confirmed_scope_match_v2','taxonomy_scope_eligible_v1','taxonomy_handoff_fit_v1'])
+  await d.exec(candidateDefinition(name));
+}
+const matched=async d=>(await d.query('select * from private.taxonomy_confirmed_scope_match_v2($1,$2)',[NEED,ACCOUNT])).rows;
+test('AI-13 canonical descendants inherit the confirmed parent even without duplicate coverage edges',async()=>{
+ const d=await fixture();
+ try{
+  await installCandidate(d);
+  await d.exec('delete from private.work_taxonomy_standard_coverage');
+  assert.equal(await scope(d),true);
+  assert.deepEqual(await matched(d),[{matched_category_id:PARENT,taxonomy_tier:'INHERITED_STANDARD',execution_scope:'ON_SITE',handoff_ok:true}]);
+  await addService(d,CHILD);
+  assert.equal((await matched(d))[0].matched_category_id,CHILD);
+  assert.equal((await matched(d))[0].taxonomy_tier,'EXACT');
+  await d.query("update private.taxonomy_confirmed_worker_modes_v1 set active=false where category_id=$1 and execution_scope='ON_SITE'",[CHILD]);
+  assert.equal(await scope(d),false,'do not override a narrower explicit declaration');
+ }finally{await d.close()}
+});
+test('AI-13 unrelated and upward matches are rejected; root and sector are not service offers',async()=>{
+ const d=await fixture();
+ try{
+  await installCandidate(d);
+  await d.query('update public.needs set category_id=$2 where id=$1',[NEED,OTHER]);
+  await d.query('update private.work_taxonomy_need_snapshots set category_id=$2 where need_id=$1',[NEED,OTHER]);
+  assert.equal(await scope(d),false);
+  await addService(d,SECTOR);
+  assert.equal(await scope(d),false);
+  await d.query('update public.needs set category_id=$2 where id=$1',[NEED,SECTOR]);
+  await d.query('update private.work_taxonomy_need_snapshots set category_id=$2 where need_id=$1',[NEED,SECTOR]);
+  assert.equal(await scope(d),false);
+  await d.query('delete from private.taxonomy_confirmed_worker_modes_v1 where category_id=$1',[PARENT]);
+  await d.query('delete from private.work_taxonomy_worker_capabilities where category_id=$1',[PARENT]);
+  await addService(d,CHILD);
+  await d.query('update public.needs set category_id=$2 where id=$1',[NEED,PARENT]);
+  await d.query('update private.work_taxonomy_need_snapshots set category_id=$2 where need_id=$1',[NEED,PARENT]);
+  assert.equal(await scope(d),false,'child service cannot cover its parent');
+ }finally{await d.close()}
+});
+test('AI-13 scope requires current signed task, global mode, saved review, established nodes and no exclusion',async()=>{
+ const d=await fixture();
+ try{
+  await installCandidate(d);
+  assert.equal(await scope(d),true);
+  await d.exec('update public.needs set revision=2');
+  assert.equal(await scope(d),false);
+  await d.exec('update public.needs set revision=1');
+  await d.exec("update private.worker_execution_mode_choices set modes=array['REMOTE']");
+  assert.equal(await scope(d),false);
+  await d.exec("update private.worker_execution_mode_choices set modes=array['ON_SITE','REMOTE']");
+  await d.query("delete from private.work_taxonomy_category_modes where category_id=$1 and execution_scope='ON_SITE'",[PARENT]);
+  assert.equal(await scope(d),false);
+  await d.query("insert into private.work_taxonomy_category_modes values($1,'ON_SITE')",[PARENT]);
+  await d.query("update private.work_taxonomy_categories set state='RETIRED' where id=$1",[PARENT]);
+  assert.equal(await scope(d),false);
+  await d.query("update private.work_taxonomy_categories set state='ESTABLISHED' where id=$1",[PARENT]);
+  await d.query('update private.work_taxonomy_worker_capabilities set excluded=true where category_id=$1',[PARENT]);
+  assert.equal(await scope(d),false);
+  await d.query('update private.work_taxonomy_worker_capabilities set excluded=false where category_id=$1',[PARENT]);
+  await d.exec('delete from private.worker_ai_saves');
+  assert.equal(await scope(d),false);
+ }finally{await d.close()}
+});
+test('AI-13 remote handoff uses the same matched signed service, not a separate category or mode',async()=>{
+ const d=await fixture();
+ try{
+  await installCandidate(d);
+  await d.exec("update public.needs set execution_location_mode='REMOTE'");
+  await d.query('insert into public.need_requirement_details values($1,$2::jsonb)',[NEED,JSON.stringify(handoff)]);
+  assert.equal(await scope(d),true);
+  assert.equal(await fits(d),true);
+  await addService(d,CHILD);
+  await d.query("update private.taxonomy_confirmed_worker_modes_v1 set handoff=$2::jsonb where category_id=$1 and execution_scope='REMOTE'",[CHILD,JSON.stringify({required:true,shippingCountries:['DE']})]);
+  assert.equal(await scope(d),true);
+  assert.equal(await fits(d),false,'do not take handoff from parent when exact child owns the match');
+  assert.equal((await matched(d))[0].matched_category_id,CHILD);
+  await d.query("update private.taxonomy_confirmed_worker_modes_v1 set handoff=$2::jsonb where category_id=$1 and execution_scope='REMOTE'",[CHILD,JSON.stringify(handoff)]);
+  assert.equal(await fits(d),true);
+ }finally{await d.close()}
+});
