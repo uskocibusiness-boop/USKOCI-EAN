@@ -1,0 +1,3069 @@
+{
+  "version": 1,
+  "rootId": "a1300000-0000-4000-8000-000000000001",
+  "nodes": [
+    {
+      "id": "a1300000-0000-4000-8000-000000000001",
+      "parentId": null,
+      "kind": "ROOT",
+      "label": "USKOČI",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000002",
+      "parentId": "a1300000-0000-4000-8000-000000000001",
+      "kind": "GROUP",
+      "label": "Dom, gradnja i popravke",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000003",
+      "parentId": "a1300000-0000-4000-8000-000000000002",
+      "kind": "GROUP",
+      "label": "Završni građevinski radovi",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000004",
+      "parentId": "a1300000-0000-4000-8000-000000000003",
+      "kind": "SERVICE",
+      "label": "Molerski radovi",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000005",
+      "parentId": "a1300000-0000-4000-8000-000000000004",
+      "kind": "SERVICE",
+      "label": "Krečenje zidova",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000006",
+      "parentId": "a1300000-0000-4000-8000-000000000004",
+      "kind": "SERVICE",
+      "label": "Gletovanje zidova",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000007",
+      "parentId": "a1300000-0000-4000-8000-000000000004",
+      "kind": "SERVICE",
+      "label": "Postavljanje tapeta",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000008",
+      "parentId": "a1300000-0000-4000-8000-000000000004",
+      "kind": "SERVICE",
+      "label": "Dekorativno krečenje",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000009",
+      "parentId": "a1300000-0000-4000-8000-000000000003",
+      "kind": "SERVICE",
+      "label": "Gipsarski radovi",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000010",
+      "parentId": "a1300000-0000-4000-8000-000000000009",
+      "kind": "SERVICE",
+      "label": "Montaža gipsanih ploča",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000011",
+      "parentId": "a1300000-0000-4000-8000-000000000009",
+      "kind": "SERVICE",
+      "label": "Izrada pregradnih zidova od gipsa",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000012",
+      "parentId": "a1300000-0000-4000-8000-000000000009",
+      "kind": "SERVICE",
+      "label": "Izrada spuštenih plafona od gipsa",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000013",
+      "parentId": "a1300000-0000-4000-8000-000000000003",
+      "kind": "SERVICE",
+      "label": "Keramičarski radovi",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000014",
+      "parentId": "a1300000-0000-4000-8000-000000000013",
+      "kind": "SERVICE",
+      "label": "Postavljanje zidnih pločica",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000015",
+      "parentId": "a1300000-0000-4000-8000-000000000013",
+      "kind": "SERVICE",
+      "label": "Postavljanje podnih pločica",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000016",
+      "parentId": "a1300000-0000-4000-8000-000000000013",
+      "kind": "SERVICE",
+      "label": "Fugovanje pločica",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000017",
+      "parentId": "a1300000-0000-4000-8000-000000000003",
+      "kind": "SERVICE",
+      "label": "Malterisanje",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000018",
+      "parentId": "a1300000-0000-4000-8000-000000000003",
+      "kind": "SERVICE",
+      "label": "Fasaderski radovi",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000019",
+      "parentId": "a1300000-0000-4000-8000-000000000003",
+      "kind": "SERVICE",
+      "label": "Hidroizolacija",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000020",
+      "parentId": "a1300000-0000-4000-8000-000000000003",
+      "kind": "SERVICE",
+      "label": "Termoizolacija",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000021",
+      "parentId": "a1300000-0000-4000-8000-000000000002",
+      "kind": "GROUP",
+      "label": "Zidanje i konstrukcije",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000022",
+      "parentId": "a1300000-0000-4000-8000-000000000021",
+      "kind": "SERVICE",
+      "label": "Zidarski radovi",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000023",
+      "parentId": "a1300000-0000-4000-8000-000000000021",
+      "kind": "SERVICE",
+      "label": "Betonski radovi",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000024",
+      "parentId": "a1300000-0000-4000-8000-000000000021",
+      "kind": "SERVICE",
+      "label": "Tesarski radovi",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000025",
+      "parentId": "a1300000-0000-4000-8000-000000000021",
+      "kind": "SERVICE",
+      "label": "Rušenje nenosećih pregrada",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000026",
+      "parentId": "a1300000-0000-4000-8000-000000000021",
+      "kind": "SERVICE",
+      "label": "Izrada i popravka ograda",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000027",
+      "parentId": "a1300000-0000-4000-8000-000000000002",
+      "kind": "GROUP",
+      "label": "Instalacije",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000028",
+      "parentId": "a1300000-0000-4000-8000-000000000027",
+      "kind": "SERVICE",
+      "label": "Vodoinstalaterski radovi",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000029",
+      "parentId": "a1300000-0000-4000-8000-000000000028",
+      "kind": "SERVICE",
+      "label": "Popravka slavina",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000030",
+      "parentId": "a1300000-0000-4000-8000-000000000028",
+      "kind": "SERVICE",
+      "label": "Montaža sanitarija",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000031",
+      "parentId": "a1300000-0000-4000-8000-000000000028",
+      "kind": "SERVICE",
+      "label": "Otpušavanje odvoda",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000032",
+      "parentId": "a1300000-0000-4000-8000-000000000028",
+      "kind": "SERVICE",
+      "label": "Popravka curenja vode",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000033",
+      "parentId": "a1300000-0000-4000-8000-000000000027",
+      "kind": "SERVICE",
+      "label": "Elektroinstalaterski radovi",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000034",
+      "parentId": "a1300000-0000-4000-8000-000000000033",
+      "kind": "SERVICE",
+      "label": "Zamena utičnica i prekidača",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000035",
+      "parentId": "a1300000-0000-4000-8000-000000000033",
+      "kind": "SERVICE",
+      "label": "Montaža rasvete",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000036",
+      "parentId": "a1300000-0000-4000-8000-000000000033",
+      "kind": "SERVICE",
+      "label": "Popravka električnih instalacija",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000037",
+      "parentId": "a1300000-0000-4000-8000-000000000027",
+      "kind": "SERVICE",
+      "label": "Radovi na grejanju",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000038",
+      "parentId": "a1300000-0000-4000-8000-000000000027",
+      "kind": "SERVICE",
+      "label": "Servis klima-uređaja",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000039",
+      "parentId": "a1300000-0000-4000-8000-000000000038",
+      "kind": "SERVICE",
+      "label": "Čišćenje klima-uređaja",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000040",
+      "parentId": "a1300000-0000-4000-8000-000000000038",
+      "kind": "SERVICE",
+      "label": "Montaža klima-uređaja",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000041",
+      "parentId": "a1300000-0000-4000-8000-000000000027",
+      "kind": "SERVICE",
+      "label": "Ventilacioni radovi",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000042",
+      "parentId": "a1300000-0000-4000-8000-000000000002",
+      "kind": "GROUP",
+      "label": "Podovi, vrata i prozori",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000043",
+      "parentId": "a1300000-0000-4000-8000-000000000042",
+      "kind": "SERVICE",
+      "label": "Parketarski radovi",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000044",
+      "parentId": "a1300000-0000-4000-8000-000000000043",
+      "kind": "SERVICE",
+      "label": "Postavljanje parketa",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000045",
+      "parentId": "a1300000-0000-4000-8000-000000000043",
+      "kind": "SERVICE",
+      "label": "Brušenje i lakiranje parketa",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000046",
+      "parentId": "a1300000-0000-4000-8000-000000000042",
+      "kind": "SERVICE",
+      "label": "Postavljanje laminata",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000047",
+      "parentId": "a1300000-0000-4000-8000-000000000042",
+      "kind": "SERVICE",
+      "label": "Postavljanje vinilnih podova",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000048",
+      "parentId": "a1300000-0000-4000-8000-000000000042",
+      "kind": "SERVICE",
+      "label": "Postavljanje tepiha",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000049",
+      "parentId": "a1300000-0000-4000-8000-000000000042",
+      "kind": "SERVICE",
+      "label": "Montaža unutrašnjih vrata",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000050",
+      "parentId": "a1300000-0000-4000-8000-000000000042",
+      "kind": "SERVICE",
+      "label": "Popravka vrata",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000051",
+      "parentId": "a1300000-0000-4000-8000-000000000042",
+      "kind": "SERVICE",
+      "label": "Montaža prozora",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000052",
+      "parentId": "a1300000-0000-4000-8000-000000000042",
+      "kind": "SERVICE",
+      "label": "Popravka prozora",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000053",
+      "parentId": "a1300000-0000-4000-8000-000000000042",
+      "kind": "SERVICE",
+      "label": "Servis roletni",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000054",
+      "parentId": "a1300000-0000-4000-8000-000000000042",
+      "kind": "SERVICE",
+      "label": "Montaža komarnika",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000055",
+      "parentId": "a1300000-0000-4000-8000-000000000002",
+      "kind": "GROUP",
+      "label": "Krov i spoljašnji radovi",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000056",
+      "parentId": "a1300000-0000-4000-8000-000000000055",
+      "kind": "SERVICE",
+      "label": "Krovopokrivački radovi",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000057",
+      "parentId": "a1300000-0000-4000-8000-000000000055",
+      "kind": "SERVICE",
+      "label": "Limarski radovi na krovu",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000058",
+      "parentId": "a1300000-0000-4000-8000-000000000055",
+      "kind": "SERVICE",
+      "label": "Popravka oluka",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000059",
+      "parentId": "a1300000-0000-4000-8000-000000000055",
+      "kind": "SERVICE",
+      "label": "Čišćenje oluka",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000060",
+      "parentId": "a1300000-0000-4000-8000-000000000055",
+      "kind": "SERVICE",
+      "label": "Popločavanje dvorišta",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000061",
+      "parentId": "a1300000-0000-4000-8000-000000000002",
+      "kind": "GROUP",
+      "label": "Nameštaj i montaža",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000062",
+      "parentId": "a1300000-0000-4000-8000-000000000061",
+      "kind": "SERVICE",
+      "label": "Sastavljanje nameštaja",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000063",
+      "parentId": "a1300000-0000-4000-8000-000000000062",
+      "kind": "SERVICE",
+      "label": "Sastavljanje ormara",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000064",
+      "parentId": "a1300000-0000-4000-8000-000000000062",
+      "kind": "SERVICE",
+      "label": "Sastavljanje kreveta",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000065",
+      "parentId": "a1300000-0000-4000-8000-000000000062",
+      "kind": "SERVICE",
+      "label": "Sastavljanje stolova",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000066",
+      "parentId": "a1300000-0000-4000-8000-000000000062",
+      "kind": "SERVICE",
+      "label": "Sastavljanje komoda",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000067",
+      "parentId": "a1300000-0000-4000-8000-000000000061",
+      "kind": "SERVICE",
+      "label": "Rastavljanje nameštaja",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000068",
+      "parentId": "a1300000-0000-4000-8000-000000000061",
+      "kind": "SERVICE",
+      "label": "Montaža polica",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000069",
+      "parentId": "a1300000-0000-4000-8000-000000000061",
+      "kind": "SERVICE",
+      "label": "Montaža televizora na zid",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000070",
+      "parentId": "a1300000-0000-4000-8000-000000000061",
+      "kind": "SERVICE",
+      "label": "Montaža garnišni",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000071",
+      "parentId": "a1300000-0000-4000-8000-000000000061",
+      "kind": "SERVICE",
+      "label": "Kačenje slika i ogledala",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000072",
+      "parentId": "a1300000-0000-4000-8000-000000000061",
+      "kind": "SERVICE",
+      "label": "Popravka nameštaja",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000073",
+      "parentId": "a1300000-0000-4000-8000-000000000061",
+      "kind": "SERVICE",
+      "label": "Stolarski radovi",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000074",
+      "parentId": "a1300000-0000-4000-8000-000000000061",
+      "kind": "SERVICE",
+      "label": "Tapaciranje nameštaja",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000075",
+      "parentId": "a1300000-0000-4000-8000-000000000002",
+      "kind": "GROUP",
+      "label": "Tehničko planiranje",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000076",
+      "parentId": "a1300000-0000-4000-8000-000000000075",
+      "kind": "SERVICE",
+      "label": "Arhitektonsko projektovanje",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000077",
+      "parentId": "a1300000-0000-4000-8000-000000000075",
+      "kind": "SERVICE",
+      "label": "Dizajn enterijera",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000078",
+      "parentId": "a1300000-0000-4000-8000-000000000075",
+      "kind": "SERVICE",
+      "label": "Tehničko crtanje",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000079",
+      "parentId": "a1300000-0000-4000-8000-000000000075",
+      "kind": "SERVICE",
+      "label": "Izrada predmera radova",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000080",
+      "parentId": "a1300000-0000-4000-8000-000000000001",
+      "kind": "GROUP",
+      "label": "Čišćenje i održavanje",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000081",
+      "parentId": "a1300000-0000-4000-8000-000000000080",
+      "kind": "SERVICE",
+      "label": "Čišćenje stambenog prostora",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000082",
+      "parentId": "a1300000-0000-4000-8000-000000000081",
+      "kind": "SERVICE",
+      "label": "Redovno čišćenje stana",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000083",
+      "parentId": "a1300000-0000-4000-8000-000000000081",
+      "kind": "SERVICE",
+      "label": "Generalno čišćenje stana",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000084",
+      "parentId": "a1300000-0000-4000-8000-000000000081",
+      "kind": "SERVICE",
+      "label": "Čišćenje nakon selidbe",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000085",
+      "parentId": "a1300000-0000-4000-8000-000000000081",
+      "kind": "SERVICE",
+      "label": "Čišćenje nakon renoviranja",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000086",
+      "parentId": "a1300000-0000-4000-8000-000000000080",
+      "kind": "SERVICE",
+      "label": "Čišćenje poslovnog prostora",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000087",
+      "parentId": "a1300000-0000-4000-8000-000000000080",
+      "kind": "SERVICE",
+      "label": "Čišćenje zajedničkih prostorija zgrade",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000088",
+      "parentId": "a1300000-0000-4000-8000-000000000080",
+      "kind": "SERVICE",
+      "label": "Pranje prozora",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000089",
+      "parentId": "a1300000-0000-4000-8000-000000000080",
+      "kind": "SERVICE",
+      "label": "Dubinsko čišćenje nameštaja",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000090",
+      "parentId": "a1300000-0000-4000-8000-000000000089",
+      "kind": "SERVICE",
+      "label": "Dubinsko čišćenje sofa",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000091",
+      "parentId": "a1300000-0000-4000-8000-000000000089",
+      "kind": "SERVICE",
+      "label": "Dubinsko čišćenje dušeka",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000092",
+      "parentId": "a1300000-0000-4000-8000-000000000080",
+      "kind": "SERVICE",
+      "label": "Pranje tepiha",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000093",
+      "parentId": "a1300000-0000-4000-8000-000000000080",
+      "kind": "SERVICE",
+      "label": "Pranje i peglanje veša",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000094",
+      "parentId": "a1300000-0000-4000-8000-000000000080",
+      "kind": "SERVICE",
+      "label": "Pranje pod pritiskom",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000095",
+      "parentId": "a1300000-0000-4000-8000-000000000080",
+      "kind": "SERVICE",
+      "label": "Organizovanje prostora",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000096",
+      "parentId": "a1300000-0000-4000-8000-000000000080",
+      "kind": "SERVICE",
+      "label": "Čišćenje podruma i tavana",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000097",
+      "parentId": "a1300000-0000-4000-8000-000000000080",
+      "kind": "SERVICE",
+      "label": "Čišćenje snega",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000098",
+      "parentId": "a1300000-0000-4000-8000-000000000080",
+      "kind": "SERVICE",
+      "label": "Održavanje bazena",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000099",
+      "parentId": "a1300000-0000-4000-8000-000000000080",
+      "kind": "SERVICE",
+      "label": "Dezinsekcija",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000100",
+      "parentId": "a1300000-0000-4000-8000-000000000080",
+      "kind": "SERVICE",
+      "label": "Deratizacija",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000101",
+      "parentId": "a1300000-0000-4000-8000-000000000001",
+      "kind": "GROUP",
+      "label": "Selidbe, prevoz i fizička pomoć",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000102",
+      "parentId": "a1300000-0000-4000-8000-000000000101",
+      "kind": "GROUP",
+      "label": "Fizička pomoć",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000103",
+      "parentId": "a1300000-0000-4000-8000-000000000102",
+      "kind": "SERVICE",
+      "label": "Pomoć pri nošenju stvari",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000104",
+      "parentId": "a1300000-0000-4000-8000-000000000102",
+      "kind": "SERVICE",
+      "label": "Utovar i istovar",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000105",
+      "parentId": "a1300000-0000-4000-8000-000000000102",
+      "kind": "SERVICE",
+      "label": "Pakovanje stvari za selidbu",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000106",
+      "parentId": "a1300000-0000-4000-8000-000000000102",
+      "kind": "SERVICE",
+      "label": "Raspakivanje stvari",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000107",
+      "parentId": "a1300000-0000-4000-8000-000000000102",
+      "kind": "SERVICE",
+      "label": "Pomoć pri premeštanju nameštaja",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000108",
+      "parentId": "a1300000-0000-4000-8000-000000000102",
+      "kind": "SERVICE",
+      "label": "Pomoć pri raščišćavanju prostora",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000109",
+      "parentId": "a1300000-0000-4000-8000-000000000102",
+      "kind": "SERVICE",
+      "label": "Pomoć pri istovaru građevinskog materijala",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000110",
+      "parentId": "a1300000-0000-4000-8000-000000000101",
+      "kind": "GROUP",
+      "label": "Prevoz i selidbe",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000111",
+      "parentId": "a1300000-0000-4000-8000-000000000110",
+      "kind": "SERVICE",
+      "label": "Organizovana selidba",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000112",
+      "parentId": "a1300000-0000-4000-8000-000000000110",
+      "kind": "SERVICE",
+      "label": "Prevoz nameštaja",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000113",
+      "parentId": "a1300000-0000-4000-8000-000000000110",
+      "kind": "SERVICE",
+      "label": "Prevoz kućnih aparata",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000114",
+      "parentId": "a1300000-0000-4000-8000-000000000110",
+      "kind": "SERVICE",
+      "label": "Prevoz robe",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000115",
+      "parentId": "a1300000-0000-4000-8000-000000000110",
+      "kind": "SERVICE",
+      "label": "Odvoz kabastih stvari",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000116",
+      "parentId": "a1300000-0000-4000-8000-000000000110",
+      "kind": "SERVICE",
+      "label": "Odvoz građevinskog otpada",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000117",
+      "parentId": "a1300000-0000-4000-8000-000000000101",
+      "kind": "GROUP",
+      "label": "Dostava i svakodnevne obaveze",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000118",
+      "parentId": "a1300000-0000-4000-8000-000000000117",
+      "kind": "SERVICE",
+      "label": "Dostava paketa",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000119",
+      "parentId": "a1300000-0000-4000-8000-000000000117",
+      "kind": "SERVICE",
+      "label": "Dostava dokumenata",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000120",
+      "parentId": "a1300000-0000-4000-8000-000000000117",
+      "kind": "SERVICE",
+      "label": "Dostava namirnica",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000121",
+      "parentId": "a1300000-0000-4000-8000-000000000117",
+      "kind": "SERVICE",
+      "label": "Dostava hrane",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000122",
+      "parentId": "a1300000-0000-4000-8000-000000000117",
+      "kind": "SERVICE",
+      "label": "Kupovina po spisku",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000123",
+      "parentId": "a1300000-0000-4000-8000-000000000117",
+      "kind": "SERVICE",
+      "label": "Preuzimanje i vraćanje stvari",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000124",
+      "parentId": "a1300000-0000-4000-8000-000000000117",
+      "kind": "SERVICE",
+      "label": "Čekanje u redu",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000125",
+      "parentId": "a1300000-0000-4000-8000-000000000117",
+      "kind": "SERVICE",
+      "label": "Pomoć pri odlasku u ustanovu",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000126",
+      "parentId": "a1300000-0000-4000-8000-000000000001",
+      "kind": "GROUP",
+      "label": "Dvorište, bašta i poljoprivreda",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000127",
+      "parentId": "a1300000-0000-4000-8000-000000000126",
+      "kind": "SERVICE",
+      "label": "Održavanje travnjaka",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000128",
+      "parentId": "a1300000-0000-4000-8000-000000000127",
+      "kind": "SERVICE",
+      "label": "Košenje trave",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000129",
+      "parentId": "a1300000-0000-4000-8000-000000000127",
+      "kind": "SERVICE",
+      "label": "Sejanje trave",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000130",
+      "parentId": "a1300000-0000-4000-8000-000000000127",
+      "kind": "SERVICE",
+      "label": "Obnova travnjaka",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000131",
+      "parentId": "a1300000-0000-4000-8000-000000000126",
+      "kind": "SERVICE",
+      "label": "Orezivanje žive ograde",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000132",
+      "parentId": "a1300000-0000-4000-8000-000000000126",
+      "kind": "SERVICE",
+      "label": "Orezivanje voćaka",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000133",
+      "parentId": "a1300000-0000-4000-8000-000000000126",
+      "kind": "SERVICE",
+      "label": "Sadnja biljaka",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000134",
+      "parentId": "a1300000-0000-4000-8000-000000000126",
+      "kind": "SERVICE",
+      "label": "Plevljenje i održavanje leja",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000135",
+      "parentId": "a1300000-0000-4000-8000-000000000126",
+      "kind": "SERVICE",
+      "label": "Zalivanje biljaka",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000136",
+      "parentId": "a1300000-0000-4000-8000-000000000126",
+      "kind": "SERVICE",
+      "label": "Sakupljanje lišća",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000137",
+      "parentId": "a1300000-0000-4000-8000-000000000126",
+      "kind": "SERVICE",
+      "label": "Uređenje dvorišta",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000138",
+      "parentId": "a1300000-0000-4000-8000-000000000126",
+      "kind": "SERVICE",
+      "label": "Montaža sistema za zalivanje",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000139",
+      "parentId": "a1300000-0000-4000-8000-000000000126",
+      "kind": "SERVICE",
+      "label": "Priprema zemljišta",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000140",
+      "parentId": "a1300000-0000-4000-8000-000000000126",
+      "kind": "SERVICE",
+      "label": "Berba voća",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000141",
+      "parentId": "a1300000-0000-4000-8000-000000000126",
+      "kind": "SERVICE",
+      "label": "Berba povrća",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000142",
+      "parentId": "a1300000-0000-4000-8000-000000000126",
+      "kind": "SERVICE",
+      "label": "Pomoć pri setvi",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000143",
+      "parentId": "a1300000-0000-4000-8000-000000000126",
+      "kind": "SERVICE",
+      "label": "Cepanje i slaganje drva",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000144",
+      "parentId": "a1300000-0000-4000-8000-000000000126",
+      "kind": "SERVICE",
+      "label": "Seča stabala",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000145",
+      "parentId": "a1300000-0000-4000-8000-000000000001",
+      "kind": "GROUP",
+      "label": "Podučavanje i razvoj veština",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000146",
+      "parentId": "a1300000-0000-4000-8000-000000000145",
+      "kind": "GROUP",
+      "label": "Školski predmeti",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000147",
+      "parentId": "a1300000-0000-4000-8000-000000000146",
+      "kind": "SERVICE",
+      "label": "Časovi matematike",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000148",
+      "parentId": "a1300000-0000-4000-8000-000000000147",
+      "kind": "SERVICE",
+      "label": "Matematika za osnovnu školu",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000149",
+      "parentId": "a1300000-0000-4000-8000-000000000147",
+      "kind": "SERVICE",
+      "label": "Matematika za srednju školu",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000150",
+      "parentId": "a1300000-0000-4000-8000-000000000147",
+      "kind": "SERVICE",
+      "label": "Matematika za fakultet",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000151",
+      "parentId": "a1300000-0000-4000-8000-000000000146",
+      "kind": "SERVICE",
+      "label": "Časovi fizike",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000152",
+      "parentId": "a1300000-0000-4000-8000-000000000146",
+      "kind": "SERVICE",
+      "label": "Časovi hemije",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000153",
+      "parentId": "a1300000-0000-4000-8000-000000000146",
+      "kind": "SERVICE",
+      "label": "Časovi biologije",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000154",
+      "parentId": "a1300000-0000-4000-8000-000000000146",
+      "kind": "SERVICE",
+      "label": "Časovi geografije",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000155",
+      "parentId": "a1300000-0000-4000-8000-000000000146",
+      "kind": "SERVICE",
+      "label": "Časovi istorije",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000156",
+      "parentId": "a1300000-0000-4000-8000-000000000146",
+      "kind": "SERVICE",
+      "label": "Časovi srpskog jezika i književnosti",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000157",
+      "parentId": "a1300000-0000-4000-8000-000000000146",
+      "kind": "SERVICE",
+      "label": "Časovi ekonomije",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000158",
+      "parentId": "a1300000-0000-4000-8000-000000000145",
+      "kind": "GROUP",
+      "label": "Strani jezici",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000159",
+      "parentId": "a1300000-0000-4000-8000-000000000158",
+      "kind": "SERVICE",
+      "label": "Časovi engleskog jezika",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000160",
+      "parentId": "a1300000-0000-4000-8000-000000000159",
+      "kind": "SERVICE",
+      "label": "Konverzacijski engleski",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000161",
+      "parentId": "a1300000-0000-4000-8000-000000000159",
+      "kind": "SERVICE",
+      "label": "Poslovni engleski",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000162",
+      "parentId": "a1300000-0000-4000-8000-000000000158",
+      "kind": "SERVICE",
+      "label": "Časovi nemačkog jezika",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000163",
+      "parentId": "a1300000-0000-4000-8000-000000000158",
+      "kind": "SERVICE",
+      "label": "Časovi francuskog jezika",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000164",
+      "parentId": "a1300000-0000-4000-8000-000000000158",
+      "kind": "SERVICE",
+      "label": "Časovi italijanskog jezika",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000165",
+      "parentId": "a1300000-0000-4000-8000-000000000158",
+      "kind": "SERVICE",
+      "label": "Časovi španskog jezika",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000166",
+      "parentId": "a1300000-0000-4000-8000-000000000158",
+      "kind": "SERVICE",
+      "label": "Časovi ruskog jezika",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000167",
+      "parentId": "a1300000-0000-4000-8000-000000000158",
+      "kind": "SERVICE",
+      "label": "Srpski jezik za strance",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000168",
+      "parentId": "a1300000-0000-4000-8000-000000000145",
+      "kind": "GROUP",
+      "label": "Digitalne veštine",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000169",
+      "parentId": "a1300000-0000-4000-8000-000000000168",
+      "kind": "SERVICE",
+      "label": "Časovi rada na računaru",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000170",
+      "parentId": "a1300000-0000-4000-8000-000000000168",
+      "kind": "SERVICE",
+      "label": "Časovi programiranja",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000171",
+      "parentId": "a1300000-0000-4000-8000-000000000168",
+      "kind": "SERVICE",
+      "label": "Časovi rada u Excelu",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000172",
+      "parentId": "a1300000-0000-4000-8000-000000000168",
+      "kind": "SERVICE",
+      "label": "Časovi grafičkog dizajna",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000173",
+      "parentId": "a1300000-0000-4000-8000-000000000145",
+      "kind": "GROUP",
+      "label": "Muzika i umetnost",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000174",
+      "parentId": "a1300000-0000-4000-8000-000000000173",
+      "kind": "SERVICE",
+      "label": "Časovi klavira",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000175",
+      "parentId": "a1300000-0000-4000-8000-000000000173",
+      "kind": "SERVICE",
+      "label": "Časovi gitare",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000176",
+      "parentId": "a1300000-0000-4000-8000-000000000173",
+      "kind": "SERVICE",
+      "label": "Časovi violine",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000177",
+      "parentId": "a1300000-0000-4000-8000-000000000173",
+      "kind": "SERVICE",
+      "label": "Časovi pevanja",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000178",
+      "parentId": "a1300000-0000-4000-8000-000000000173",
+      "kind": "SERVICE",
+      "label": "Časovi solfeđa",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000179",
+      "parentId": "a1300000-0000-4000-8000-000000000173",
+      "kind": "SERVICE",
+      "label": "Časovi crtanja",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000180",
+      "parentId": "a1300000-0000-4000-8000-000000000173",
+      "kind": "SERVICE",
+      "label": "Časovi slikanja",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000181",
+      "parentId": "a1300000-0000-4000-8000-000000000145",
+      "kind": "GROUP",
+      "label": "Praktične i sportske veštine",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000182",
+      "parentId": "a1300000-0000-4000-8000-000000000181",
+      "kind": "SERVICE",
+      "label": "Kulinarske radionice",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000183",
+      "parentId": "a1300000-0000-4000-8000-000000000181",
+      "kind": "SERVICE",
+      "label": "Individualni fitnes trening",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000184",
+      "parentId": "a1300000-0000-4000-8000-000000000181",
+      "kind": "SERVICE",
+      "label": "Časovi plivanja",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000185",
+      "parentId": "a1300000-0000-4000-8000-000000000181",
+      "kind": "SERVICE",
+      "label": "Časovi plesa",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000186",
+      "parentId": "a1300000-0000-4000-8000-000000000181",
+      "kind": "SERVICE",
+      "label": "Časovi šaha",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000187",
+      "parentId": "a1300000-0000-4000-8000-000000000001",
+      "kind": "GROUP",
+      "label": "Računari, tehnologija i digitalni proizvodi",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000188",
+      "parentId": "a1300000-0000-4000-8000-000000000187",
+      "kind": "GROUP",
+      "label": "Tehnička podrška",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000189",
+      "parentId": "a1300000-0000-4000-8000-000000000188",
+      "kind": "SERVICE",
+      "label": "Računarska tehnička podrška",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000190",
+      "parentId": "a1300000-0000-4000-8000-000000000189",
+      "kind": "SERVICE",
+      "label": "Instalacija softvera",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000191",
+      "parentId": "a1300000-0000-4000-8000-000000000189",
+      "kind": "SERVICE",
+      "label": "Podešavanje operativnog sistema",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000192",
+      "parentId": "a1300000-0000-4000-8000-000000000189",
+      "kind": "SERVICE",
+      "label": "Podešavanje korisničkih naloga",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000193",
+      "parentId": "a1300000-0000-4000-8000-000000000188",
+      "kind": "SERVICE",
+      "label": "Servis računara",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000194",
+      "parentId": "a1300000-0000-4000-8000-000000000188",
+      "kind": "SERVICE",
+      "label": "Servis laptopova",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000195",
+      "parentId": "a1300000-0000-4000-8000-000000000188",
+      "kind": "SERVICE",
+      "label": "Servis mobilnih telefona",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000196",
+      "parentId": "a1300000-0000-4000-8000-000000000188",
+      "kind": "SERVICE",
+      "label": "Servis štampača",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000197",
+      "parentId": "a1300000-0000-4000-8000-000000000188",
+      "kind": "SERVICE",
+      "label": "Podešavanje kućne mreže",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000198",
+      "parentId": "a1300000-0000-4000-8000-000000000188",
+      "kind": "SERVICE",
+      "label": "Migracija i rezervne kopije podataka",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000199",
+      "parentId": "a1300000-0000-4000-8000-000000000187",
+      "kind": "GROUP",
+      "label": "Razvoj softvera",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000200",
+      "parentId": "a1300000-0000-4000-8000-000000000199",
+      "kind": "SERVICE",
+      "label": "Izrada veb-sajtova",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000201",
+      "parentId": "a1300000-0000-4000-8000-000000000200",
+      "kind": "SERVICE",
+      "label": "Izrada prezentacionih sajtova",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000202",
+      "parentId": "a1300000-0000-4000-8000-000000000200",
+      "kind": "SERVICE",
+      "label": "Izrada internet prodavnica",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000203",
+      "parentId": "a1300000-0000-4000-8000-000000000199",
+      "kind": "SERVICE",
+      "label": "Razvoj mobilnih aplikacija",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000204",
+      "parentId": "a1300000-0000-4000-8000-000000000199",
+      "kind": "SERVICE",
+      "label": "Razvoj veb-aplikacija",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000205",
+      "parentId": "a1300000-0000-4000-8000-000000000199",
+      "kind": "SERVICE",
+      "label": "Programiranje serverskih sistema",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000206",
+      "parentId": "a1300000-0000-4000-8000-000000000199",
+      "kind": "SERVICE",
+      "label": "Integracija API-ja",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000207",
+      "parentId": "a1300000-0000-4000-8000-000000000199",
+      "kind": "SERVICE",
+      "label": "Automatizacija poslovnih procesa",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000208",
+      "parentId": "a1300000-0000-4000-8000-000000000199",
+      "kind": "SERVICE",
+      "label": "Testiranje softvera",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000209",
+      "parentId": "a1300000-0000-4000-8000-000000000199",
+      "kind": "SERVICE",
+      "label": "Održavanje veb-sajtova",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000210",
+      "parentId": "a1300000-0000-4000-8000-000000000199",
+      "kind": "SERVICE",
+      "label": "Razvoj baza podataka",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000211",
+      "parentId": "a1300000-0000-4000-8000-000000000199",
+      "kind": "SERVICE",
+      "label": "Analiza podataka",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000212",
+      "parentId": "a1300000-0000-4000-8000-000000000199",
+      "kind": "SERVICE",
+      "label": "Izrada izveštaja i kontrolnih tabli",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000213",
+      "parentId": "a1300000-0000-4000-8000-000000000199",
+      "kind": "SERVICE",
+      "label": "Priprema i čišćenje podataka",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000214",
+      "parentId": "a1300000-0000-4000-8000-000000000199",
+      "kind": "SERVICE",
+      "label": "Tehnička dokumentacija softvera",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000215",
+      "parentId": "a1300000-0000-4000-8000-000000000001",
+      "kind": "GROUP",
+      "label": "Dizajn, mediji i stvaralaštvo",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000216",
+      "parentId": "a1300000-0000-4000-8000-000000000215",
+      "kind": "GROUP",
+      "label": "Vizuelni dizajn",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000217",
+      "parentId": "a1300000-0000-4000-8000-000000000216",
+      "kind": "SERVICE",
+      "label": "Grafički dizajn",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000218",
+      "parentId": "a1300000-0000-4000-8000-000000000217",
+      "kind": "SERVICE",
+      "label": "Dizajn logotipa",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000219",
+      "parentId": "a1300000-0000-4000-8000-000000000217",
+      "kind": "SERVICE",
+      "label": "Dizajn vizitkarti",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000220",
+      "parentId": "a1300000-0000-4000-8000-000000000217",
+      "kind": "SERVICE",
+      "label": "Dizajn letaka i plakata",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000221",
+      "parentId": "a1300000-0000-4000-8000-000000000217",
+      "kind": "SERVICE",
+      "label": "Dizajn ambalaže",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000222",
+      "parentId": "a1300000-0000-4000-8000-000000000217",
+      "kind": "SERVICE",
+      "label": "Dizajn grafike za društvene mreže",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000223",
+      "parentId": "a1300000-0000-4000-8000-000000000216",
+      "kind": "SERVICE",
+      "label": "Dizajn korisničkog interfejsa",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000224",
+      "parentId": "a1300000-0000-4000-8000-000000000216",
+      "kind": "SERVICE",
+      "label": "Ilustracija",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000225",
+      "parentId": "a1300000-0000-4000-8000-000000000216",
+      "kind": "SERVICE",
+      "label": "3D modelovanje",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000226",
+      "parentId": "a1300000-0000-4000-8000-000000000216",
+      "kind": "SERVICE",
+      "label": "Animacija",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000227",
+      "parentId": "a1300000-0000-4000-8000-000000000216",
+      "kind": "SERVICE",
+      "label": "Priprema za štampu",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000228",
+      "parentId": "a1300000-0000-4000-8000-000000000215",
+      "kind": "GROUP",
+      "label": "Fotografija",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000229",
+      "parentId": "a1300000-0000-4000-8000-000000000228",
+      "kind": "SERVICE",
+      "label": "Portretna fotografija",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000230",
+      "parentId": "a1300000-0000-4000-8000-000000000228",
+      "kind": "SERVICE",
+      "label": "Fotografisanje proizvoda",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000231",
+      "parentId": "a1300000-0000-4000-8000-000000000228",
+      "kind": "SERVICE",
+      "label": "Fotografisanje nekretnina",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000232",
+      "parentId": "a1300000-0000-4000-8000-000000000228",
+      "kind": "SERVICE",
+      "label": "Fotografisanje događaja",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000233",
+      "parentId": "a1300000-0000-4000-8000-000000000228",
+      "kind": "SERVICE",
+      "label": "Obrada fotografija",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000234",
+      "parentId": "a1300000-0000-4000-8000-000000000215",
+      "kind": "GROUP",
+      "label": "Video i zvuk",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000235",
+      "parentId": "a1300000-0000-4000-8000-000000000234",
+      "kind": "SERVICE",
+      "label": "Snimanje video-materijala",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000236",
+      "parentId": "a1300000-0000-4000-8000-000000000234",
+      "kind": "SERVICE",
+      "label": "Video-montaža",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000237",
+      "parentId": "a1300000-0000-4000-8000-000000000234",
+      "kind": "SERVICE",
+      "label": "Izrada titlova",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000238",
+      "parentId": "a1300000-0000-4000-8000-000000000234",
+      "kind": "SERVICE",
+      "label": "Obrada zvuka",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000239",
+      "parentId": "a1300000-0000-4000-8000-000000000234",
+      "kind": "SERVICE",
+      "label": "Snimanje naracije",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000240",
+      "parentId": "a1300000-0000-4000-8000-000000000234",
+      "kind": "SERVICE",
+      "label": "Izrada originalne muzike",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000241",
+      "parentId": "a1300000-0000-4000-8000-000000000001",
+      "kind": "GROUP",
+      "label": "Pisanje, jezici i poslovna podrška",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000242",
+      "parentId": "a1300000-0000-4000-8000-000000000241",
+      "kind": "GROUP",
+      "label": "Tekst i prevodi",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000243",
+      "parentId": "a1300000-0000-4000-8000-000000000242",
+      "kind": "SERVICE",
+      "label": "Pisanje tekstova",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000244",
+      "parentId": "a1300000-0000-4000-8000-000000000243",
+      "kind": "SERVICE",
+      "label": "Pisanje tekstova za sajtove",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000245",
+      "parentId": "a1300000-0000-4000-8000-000000000243",
+      "kind": "SERVICE",
+      "label": "Pisanje marketinških tekstova",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000246",
+      "parentId": "a1300000-0000-4000-8000-000000000243",
+      "kind": "SERVICE",
+      "label": "Pisanje opisa proizvoda",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000247",
+      "parentId": "a1300000-0000-4000-8000-000000000242",
+      "kind": "SERVICE",
+      "label": "Lektura tekstova",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000248",
+      "parentId": "a1300000-0000-4000-8000-000000000242",
+      "kind": "SERVICE",
+      "label": "Korektura tekstova",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000249",
+      "parentId": "a1300000-0000-4000-8000-000000000242",
+      "kind": "SERVICE",
+      "label": "Prevođenje tekstova",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000250",
+      "parentId": "a1300000-0000-4000-8000-000000000249",
+      "kind": "SERVICE",
+      "label": "Prevođenje sa engleskog i na engleski",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000251",
+      "parentId": "a1300000-0000-4000-8000-000000000249",
+      "kind": "SERVICE",
+      "label": "Prevođenje sa nemačkog i na nemački",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000252",
+      "parentId": "a1300000-0000-4000-8000-000000000249",
+      "kind": "SERVICE",
+      "label": "Prevođenje sa francuskog i na francuski",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000253",
+      "parentId": "a1300000-0000-4000-8000-000000000242",
+      "kind": "SERVICE",
+      "label": "Transkripcija snimaka",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000254",
+      "parentId": "a1300000-0000-4000-8000-000000000242",
+      "kind": "SERVICE",
+      "label": "Usmeno prevođenje",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000255",
+      "parentId": "a1300000-0000-4000-8000-000000000242",
+      "kind": "SERVICE",
+      "label": "Izrada biografije za posao",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000256",
+      "parentId": "a1300000-0000-4000-8000-000000000241",
+      "kind": "GROUP",
+      "label": "Administracija i poslovanje",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000257",
+      "parentId": "a1300000-0000-4000-8000-000000000256",
+      "kind": "SERVICE",
+      "label": "Administrativna podrška",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000258",
+      "parentId": "a1300000-0000-4000-8000-000000000257",
+      "kind": "SERVICE",
+      "label": "Unos podataka",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000259",
+      "parentId": "a1300000-0000-4000-8000-000000000257",
+      "kind": "SERVICE",
+      "label": "Sređivanje evidencija",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000260",
+      "parentId": "a1300000-0000-4000-8000-000000000257",
+      "kind": "SERVICE",
+      "label": "Digitalizacija dokumenata",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000261",
+      "parentId": "a1300000-0000-4000-8000-000000000256",
+      "kind": "SERVICE",
+      "label": "Izrada tabela i obrazaca",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000262",
+      "parentId": "a1300000-0000-4000-8000-000000000256",
+      "kind": "SERVICE",
+      "label": "Izrada prezentacija",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000263",
+      "parentId": "a1300000-0000-4000-8000-000000000256",
+      "kind": "SERVICE",
+      "label": "Organizacija dokumentacije",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000264",
+      "parentId": "a1300000-0000-4000-8000-000000000256",
+      "kind": "SERVICE",
+      "label": "Istraživanje javno dostupnih podataka",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000265",
+      "parentId": "a1300000-0000-4000-8000-000000000256",
+      "kind": "SERVICE",
+      "label": "Knjigovodstvene usluge",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000266",
+      "parentId": "a1300000-0000-4000-8000-000000000256",
+      "kind": "SERVICE",
+      "label": "Poslovno savetovanje",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000267",
+      "parentId": "a1300000-0000-4000-8000-000000000241",
+      "kind": "GROUP",
+      "label": "Marketing",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000268",
+      "parentId": "a1300000-0000-4000-8000-000000000267",
+      "kind": "SERVICE",
+      "label": "Upravljanje sadržajem društvenih mreža",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000269",
+      "parentId": "a1300000-0000-4000-8000-000000000267",
+      "kind": "SERVICE",
+      "label": "Planiranje marketinških kampanja",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000270",
+      "parentId": "a1300000-0000-4000-8000-000000000267",
+      "kind": "SERVICE",
+      "label": "Optimizacija sajtova za pretraživače",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000271",
+      "parentId": "a1300000-0000-4000-8000-000000000267",
+      "kind": "SERVICE",
+      "label": "Upravljanje digitalnim oglasima",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000272",
+      "parentId": "a1300000-0000-4000-8000-000000000267",
+      "kind": "SERVICE",
+      "label": "Podešavanje biltena",
+      "modes": [
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000273",
+      "parentId": "a1300000-0000-4000-8000-000000000001",
+      "kind": "GROUP",
+      "label": "Događaji, ugostiteljstvo i hrana",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000274",
+      "parentId": "a1300000-0000-4000-8000-000000000273",
+      "kind": "GROUP",
+      "label": "Organizacija događaja",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000275",
+      "parentId": "a1300000-0000-4000-8000-000000000274",
+      "kind": "SERVICE",
+      "label": "Planiranje događaja",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000276",
+      "parentId": "a1300000-0000-4000-8000-000000000274",
+      "kind": "SERVICE",
+      "label": "Postavljanje opreme za događaje",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000277",
+      "parentId": "a1300000-0000-4000-8000-000000000274",
+      "kind": "SERVICE",
+      "label": "Dekoracija prostora za događaj",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000278",
+      "parentId": "a1300000-0000-4000-8000-000000000274",
+      "kind": "SERVICE",
+      "label": "Pomoć pri dočeku gostiju",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000279",
+      "parentId": "a1300000-0000-4000-8000-000000000274",
+      "kind": "SERVICE",
+      "label": "Rasklanjanje nakon događaja",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000280",
+      "parentId": "a1300000-0000-4000-8000-000000000274",
+      "kind": "SERVICE",
+      "label": "DJ nastup",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000281",
+      "parentId": "a1300000-0000-4000-8000-000000000274",
+      "kind": "SERVICE",
+      "label": "Muzički nastup",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000282",
+      "parentId": "a1300000-0000-4000-8000-000000000274",
+      "kind": "SERVICE",
+      "label": "Vođenje događaja",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000283",
+      "parentId": "a1300000-0000-4000-8000-000000000273",
+      "kind": "GROUP",
+      "label": "Priprema i posluživanje hrane",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000284",
+      "parentId": "a1300000-0000-4000-8000-000000000283",
+      "kind": "SERVICE",
+      "label": "Priprema obroka",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000285",
+      "parentId": "a1300000-0000-4000-8000-000000000283",
+      "kind": "SERVICE",
+      "label": "Priprema torti i kolača",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000286",
+      "parentId": "a1300000-0000-4000-8000-000000000283",
+      "kind": "SERVICE",
+      "label": "Priprema keteringa",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000287",
+      "parentId": "a1300000-0000-4000-8000-000000000283",
+      "kind": "SERVICE",
+      "label": "Posluživanje hrane i pića",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000288",
+      "parentId": "a1300000-0000-4000-8000-000000000283",
+      "kind": "SERVICE",
+      "label": "Pomoć u kuhinji",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000289",
+      "parentId": "a1300000-0000-4000-8000-000000000001",
+      "kind": "GROUP",
+      "label": "Kućni ljubimci",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000290",
+      "parentId": "a1300000-0000-4000-8000-000000000289",
+      "kind": "SERVICE",
+      "label": "Šetanje pasa",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000291",
+      "parentId": "a1300000-0000-4000-8000-000000000289",
+      "kind": "SERVICE",
+      "label": "Čuvanje pasa",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000292",
+      "parentId": "a1300000-0000-4000-8000-000000000289",
+      "kind": "SERVICE",
+      "label": "Čuvanje mačaka",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000293",
+      "parentId": "a1300000-0000-4000-8000-000000000289",
+      "kind": "SERVICE",
+      "label": "Hranjenje kućnih ljubimaca",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000294",
+      "parentId": "a1300000-0000-4000-8000-000000000289",
+      "kind": "SERVICE",
+      "label": "Prevoz kućnih ljubimaca",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000295",
+      "parentId": "a1300000-0000-4000-8000-000000000289",
+      "kind": "SERVICE",
+      "label": "Kupanje i nega pasa",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000296",
+      "parentId": "a1300000-0000-4000-8000-000000000289",
+      "kind": "SERVICE",
+      "label": "Obuka pasa",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000297",
+      "parentId": "a1300000-0000-4000-8000-000000000289",
+      "kind": "SERVICE",
+      "label": "Čišćenje prostora za ljubimce",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000298",
+      "parentId": "a1300000-0000-4000-8000-000000000001",
+      "kind": "GROUP",
+      "label": "Pomoć ljudima i domaćinstvu",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000299",
+      "parentId": "a1300000-0000-4000-8000-000000000298",
+      "kind": "SERVICE",
+      "label": "Pomoć u svakodnevnim kućnim obavezama",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000300",
+      "parentId": "a1300000-0000-4000-8000-000000000298",
+      "kind": "SERVICE",
+      "label": "Druženje i pratnja odraslih osoba",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000301",
+      "parentId": "a1300000-0000-4000-8000-000000000298",
+      "kind": "SERVICE",
+      "label": "Pomoć pri kupovini za starije",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000302",
+      "parentId": "a1300000-0000-4000-8000-000000000298",
+      "kind": "SERVICE",
+      "label": "Pomoć pri korišćenju telefona",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000303",
+      "parentId": "a1300000-0000-4000-8000-000000000298",
+      "kind": "SERVICE",
+      "label": "Čuvanje kuće",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000304",
+      "parentId": "a1300000-0000-4000-8000-000000000298",
+      "kind": "SERVICE",
+      "label": "Nemedicinska pomoć u domaćinstvu",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000305",
+      "parentId": "a1300000-0000-4000-8000-000000000001",
+      "kind": "GROUP",
+      "label": "Vozila i oprema",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000306",
+      "parentId": "a1300000-0000-4000-8000-000000000305",
+      "kind": "GROUP",
+      "label": "Održavanje vozila",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000307",
+      "parentId": "a1300000-0000-4000-8000-000000000306",
+      "kind": "SERVICE",
+      "label": "Pranje automobila",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000308",
+      "parentId": "a1300000-0000-4000-8000-000000000306",
+      "kind": "SERVICE",
+      "label": "Dubinsko čišćenje automobila",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000309",
+      "parentId": "a1300000-0000-4000-8000-000000000306",
+      "kind": "SERVICE",
+      "label": "Poliranje automobila",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000310",
+      "parentId": "a1300000-0000-4000-8000-000000000306",
+      "kind": "SERVICE",
+      "label": "Servis automobila",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000311",
+      "parentId": "a1300000-0000-4000-8000-000000000306",
+      "kind": "SERVICE",
+      "label": "Zamena pneumatika",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000312",
+      "parentId": "a1300000-0000-4000-8000-000000000306",
+      "kind": "SERVICE",
+      "label": "Servis motocikala",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000313",
+      "parentId": "a1300000-0000-4000-8000-000000000306",
+      "kind": "SERVICE",
+      "label": "Servis bicikala",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000314",
+      "parentId": "a1300000-0000-4000-8000-000000000306",
+      "kind": "SERVICE",
+      "label": "Servis električnih trotineta",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000315",
+      "parentId": "a1300000-0000-4000-8000-000000000305",
+      "kind": "GROUP",
+      "label": "Kućni uređaji",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000316",
+      "parentId": "a1300000-0000-4000-8000-000000000315",
+      "kind": "SERVICE",
+      "label": "Servis veš-mašina",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000317",
+      "parentId": "a1300000-0000-4000-8000-000000000315",
+      "kind": "SERVICE",
+      "label": "Servis mašina za sudove",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000318",
+      "parentId": "a1300000-0000-4000-8000-000000000315",
+      "kind": "SERVICE",
+      "label": "Servis frižidera",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000319",
+      "parentId": "a1300000-0000-4000-8000-000000000315",
+      "kind": "SERVICE",
+      "label": "Servis šporeta",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000320",
+      "parentId": "a1300000-0000-4000-8000-000000000315",
+      "kind": "SERVICE",
+      "label": "Servis malih kućnih aparata",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000321",
+      "parentId": "a1300000-0000-4000-8000-000000000001",
+      "kind": "GROUP",
+      "label": "Lične usluge i zanati",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000322",
+      "parentId": "a1300000-0000-4000-8000-000000000321",
+      "kind": "GROUP",
+      "label": "Nega i stil",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000323",
+      "parentId": "a1300000-0000-4000-8000-000000000322",
+      "kind": "SERVICE",
+      "label": "Frizerske usluge",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000324",
+      "parentId": "a1300000-0000-4000-8000-000000000322",
+      "kind": "SERVICE",
+      "label": "Šminkanje",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000325",
+      "parentId": "a1300000-0000-4000-8000-000000000322",
+      "kind": "SERVICE",
+      "label": "Manikir",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000326",
+      "parentId": "a1300000-0000-4000-8000-000000000322",
+      "kind": "SERVICE",
+      "label": "Pedikir",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000327",
+      "parentId": "a1300000-0000-4000-8000-000000000322",
+      "kind": "SERVICE",
+      "label": "Savetovanje o ličnom stilu",
+      "modes": [
+        "ON_SITE",
+        "REMOTE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000328",
+      "parentId": "a1300000-0000-4000-8000-000000000321",
+      "kind": "GROUP",
+      "label": "Tekstil, koža i predmeti",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000329",
+      "parentId": "a1300000-0000-4000-8000-000000000328",
+      "kind": "SERVICE",
+      "label": "Krojačke usluge",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000330",
+      "parentId": "a1300000-0000-4000-8000-000000000329",
+      "kind": "SERVICE",
+      "label": "Skraćivanje odeće",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000331",
+      "parentId": "a1300000-0000-4000-8000-000000000329",
+      "kind": "SERVICE",
+      "label": "Popravka odeće",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000332",
+      "parentId": "a1300000-0000-4000-8000-000000000328",
+      "kind": "SERVICE",
+      "label": "Izrada odeće po meri",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000333",
+      "parentId": "a1300000-0000-4000-8000-000000000328",
+      "kind": "SERVICE",
+      "label": "Obućarske popravke",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000334",
+      "parentId": "a1300000-0000-4000-8000-000000000328",
+      "kind": "SERVICE",
+      "label": "Popravka torbi",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000335",
+      "parentId": "a1300000-0000-4000-8000-000000000328",
+      "kind": "SERVICE",
+      "label": "Popravka satova",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000336",
+      "parentId": "a1300000-0000-4000-8000-000000000328",
+      "kind": "SERVICE",
+      "label": "Uramljivanje slika",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000337",
+      "parentId": "a1300000-0000-4000-8000-000000000328",
+      "kind": "SERVICE",
+      "label": "Graviranje predmeta",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000338",
+      "parentId": "a1300000-0000-4000-8000-000000000328",
+      "kind": "SERVICE",
+      "label": "Izrada predmeta 3D štampom",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000339",
+      "parentId": "a1300000-0000-4000-8000-000000000321",
+      "kind": "GROUP",
+      "label": "Metal i specijalizovani zanati",
+      "modes": []
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000340",
+      "parentId": "a1300000-0000-4000-8000-000000000339",
+      "kind": "SERVICE",
+      "label": "Bravarski radovi",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000341",
+      "parentId": "a1300000-0000-4000-8000-000000000339",
+      "kind": "SERVICE",
+      "label": "Zavarivanje",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000342",
+      "parentId": "a1300000-0000-4000-8000-000000000339",
+      "kind": "SERVICE",
+      "label": "Obrada metala",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000343",
+      "parentId": "a1300000-0000-4000-8000-000000000339",
+      "kind": "SERVICE",
+      "label": "Restauracija predmeta",
+      "modes": [
+        "ON_SITE"
+      ]
+    },
+    {
+      "id": "a1300000-0000-4000-8000-000000000344",
+      "parentId": "a1300000-0000-4000-8000-000000000339",
+      "kind": "SERVICE",
+      "label": "Popravka nakita",
+      "modes": [
+        "ON_SITE"
+      ]
+    }
+  ]
+}
