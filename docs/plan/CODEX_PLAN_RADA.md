@@ -8180,3 +8180,7 @@ Potvrđen AI-13.2 baseline `ad1109c12e964a641a7fc1289bfb0a7b1bb5b0aa`, CI 477230
 
 ### 07.12.2026 — AI-12.12–AI-12.14, retirement consolidation
 - AI-12.10/.11 CI 47727143409: 2481/2481 PASS, TS + Deno PASS. AI-12.12 exact dependency inventory and guarded restrictive drops prepared; fresh model intent cleanup AI-12.13 (1af97b6a); permanent team writer fail-closed AI-12.14 with exact rollback. Pending cumulative CI and coordinated DEV qualification, R10 gates remain closed. All changes isolated in work/ai12-retired-profile-cleanup-20261207. See proof AI-12_RETIRED_PROFILE_CLEANUP_20261207.md. Existing task seats, legal capacity, real Agreement calendar and V1 signed read compatibility remain preserved.
+
+
+### 07.12.2026 — AI-12.15 active profile and role separation
+- AI-12.12 CI 47727871359: 2482/2482 PASS, TS + Deno PASS. AI-12.15 (6edca592) removes obsolete client role-transfer implementation, separates the active saved-profile projection from historical signed V1, restricts home state and demo writer to live product rules, adds negative/positive regression coverage. Follow-up corrects a test harness regex for the AI-12.14 rollback guard (actual source readback). Cumulative CI pending; no DEV changes or production access. See AI-12 proof.

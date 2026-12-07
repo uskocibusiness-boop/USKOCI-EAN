@@ -157,7 +157,7 @@ test('AI-12.14 retired permanent team-capacity writer cannot mutate an owned pro
    await d.exec(closed);
    for(const value of [null,1,2,50,{teamCapacity:4}])await assert.rejects(d.query('select public.rpc_save_worker_capacity($1,$2::jsonb)',['a'.repeat(64),JSON.stringify(value)]),{code:'55000',message:'WORKER_TEAM_CAPACITY_RETIRED'});
    assert.deepEqual((await d.query('select team_capacity from public.app_profiles')).rows,[{team_capacity:3}]);
-   const guard=rollback.match(/DO \\$ai12_source_only\\$[\\s\\S]*?\\$ai12_source_only\\$;/)?.[0];
+   const guard=rollback.match(/DO \$ai12_source_only\$[\s\S]*?\$ai12_source_only\$;/)?.[0];
    assert.ok(guard&&rollback.indexOf('BEGIN;')<rollback.indexOf(guard));
    await d.exec('BEGIN;'); await assert.rejects(d.exec(guard),/AI12_SOURCE_ONLY_R10_REVIEW_REQUIRED/);
    await d.exec('ROLLBACK;');
