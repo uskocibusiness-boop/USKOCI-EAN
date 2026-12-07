@@ -7437,7 +7437,7 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 | 10 | WI-14 Ugovor tačke i javne aproksimacije | DELIMIČNO | FA-089 serverski anchor; mapa na vreme je IZVOR |
 | 11 | WI-17 Tačna lokacija i Dogovor | DEV | telefon |
 | 12 | WI-16 Pomeren pin i javno mesto | DELIMIČNO (Edge na DEV-u: `uskoci-ai-interview` v242) | serverska provera naselja čeka O-17 (katalog); telefon |
-| 13 | WI-20 JA MOGU kao jedini editor | DEV | telefon |
+| 13 | WI-20 JA MOGU kao jedini editor | Raniji DEV deo potvrđen; AI-12.8–12.11 dodatno čišćenje IZVOR, CI i SQL migracija otvoreni | V1 wire/SQL, lifecycle, signed review/Save, telefon |
 | 14 | WI-21 Namera komande Dogovora | DEV + IZVOR (4 komande sa verzijom uslova, ključ odbijanja po celoj komandi) | telefon; PROD zajedno sa APK-om |
 | 15 | WI-22 Osnova cene u otisku | DEV (otisak, `guard_need_write` kroz R10 paket, kontekst objave sa `priceBasis`, Edge `uskoci-publication-evaluate` v43) | AI provera objave na stvarnom potezu (plaćeno, uz odobrenje); telefon |
 | 16 | WI-23 Mixed-mode ponuda | DELIMIČNO (faza A IZVOR) | faza B |
@@ -7456,7 +7456,7 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 | 29 | WI-50 Bez vibracija | IZVOR + APK 481 (koraci 1–3; build bez expo-haptics) | telefon (S23/HONOR) |
 | 30–33 | WI-51, 52, 53, 55 | WI-51 DELIMIČNO (Početna očišćena; „Sve za mene“ otvara Zadatke sa uključenim „Za mene“; jedan naziv „Za mene“, u IZVORU); WI-52 DELIMIČNO (istinit tekst povlačenja; Vi/Vam/Vas u celom `src/`; avatar na karticama bez spinera; sopstvena fotografija ostaje u memoriji; Početna se prvi put crta odjednom, bez skakanja odeljaka); WI-53 IZVOR urađen (ikonica C, izbor samo bojom); WI-55 DELIMIČNO (javni profil po O-04 u klijentu; server još vraća grad) | WI-52 jedinstvena stanja i preostali nalazi; WI-55 server bez grada (DEV paket) i objedinjavanje v1/v2 ocena; telefon za sve |
 | 34 | WI-60 Mrtvi simboli | IZVOR | — |
-| 35–38 | WI-61, 62, 70, 71 | WI-61 ZAVRŠENO (IZVOR 06.12); ostali NIJE POČETO (WI-70: vlasnik 05.12 javlja pravno odobrenje dokumenata, hash-evi upisani) | sve; WI-70 objava i aktivacija dokumenata, rokova i mape obrađivača; WI-62 posle O-12 |
+| 35–38 | WI-61, 62, 70, 71 | WI-61 ZAVRŠENO (IZVOR 06.12); WI-62 U TOKU (AI-12 čišćenje klijenta/SQL kandidati; AI-13 taxonomy/matching kandidati); WI-70/71 otvoreno (WI-70: vlasnik 05.12 javlja pravno odobrenje dokumenata, hash-evi upisani) | Integralni SQL/Edge/R10, DEV kvalifikacija, telefon; WI-70 objava i aktivacija dokumenata, rokova i mape obrađivača; WI-71 release gate |
 
 **Gde smo stali / sledeće:** ostatak WI-11 → WI-12 → WI-13, zatim WI-16 server, WI-21 i dalje redom. Radna grana `claude/r45b-location-flow-20261204` (draft PR #69, bez merge-a). WI-21 urađen (DEV + IZVOR); WI-22 DEV; WI-23 faza A već urađena (IZVOR), faza B po O-18 posle telefona; sledeće WI-24. Odstupanje od reda do sada: WI-14/16/17 uzeti pre WI-12/13 po Codex nalogu; WI-20/50/60 rađeni ranije kao nezavisni.
 
@@ -8171,3 +8171,8 @@ Detaljna analiza svake stavke: [prilog r45b-work-items](proofs/r45b-work-items/R
 - DNS workaround: business GitHub konektor, immutable ref d493ade20e5ea30ecf5f954ccb3a1fd16d22ac50; učitano 5 stvarnih JS modula (conversationIntent, classificationEngine, serviceHandoff, workerServiceModeContext, backgroundTaxonomyArchitect) u dependency redosledu. V8 adapter samo za import/export, Node test/assert i nedostajući UTF-8 TextEncoder. Izvršeno 49 callback-ova / 774 asercije, uključujući oba ranije preskočena taxonomy testa (6 asercija). Bez mockovanja projektnih modula u ova dva testa.
 - Treći test, NEED invalid-fact diagnostic: izvor parseV2Output linije 925–1032 prenet iz konektora u lokalni container, 6568 znakova, FNV-1a nad UTF-16 jedinicama cae93564 potvrđen na obe strane. Koristeći već instalirani globalni TypeScript i Node v22.16.0, izvršen odgovarajući postojeći testni callback nad AST izdvojenom funkcijom, sa istim testnim stubovima; Node TAP 1/1 PASS, 5 asercija uključujući AST/transpile. Nema privatnih vrednosti u logovima fixture-a.
 - Zbir za ovaj test fajl: 50/50 izolovanih callback-ova, 779 asercija; različita izvršna okruženja, nije jedan integralni npm test run. Ovim zatvorena 3 prethodna preskakanja. Kompletni checkout, tsc typecheck, Deno i integralni suite još nisu potvrđeni. Nema source izmena u ovom commitu, DEV/PROD i budžet netaknuti.
+
+
+### 07.12.2026 — AI-12.9–12.11 nastavak (IZVOR, ne release)
+
+Potvrđen AI-13.2 baseline `ad1109c12e964a641a7fc1289bfb0a7b1bb5b0aa`, CI 47723023880 2475/2475, tsc/Deno PASS. Nove source izmene `9b9ccb7a`, `cabd8e12`, `9393ec21`: writer samo ime, uklonjen standalone availability read i nedeljni helper, ručni AI patch samo ime, uklonjen legacy direct skill CAS (signed post-application path i JA MOGU fallback ostaju), dopunjen source-only SQL kandidat/rollback i testovi. Novi CI još nije konačno kvalifikovan. V1 potpisana struktura očuvana; SQL preimage proveren na DEV, aktivni Edge NEED v246 i WORKER v189 nisu isti kao novi source. Nema DEV/PROD upisa, resetovanja, R10 reseal ili plaćenih poziva. Detaljni dokaz: [AI-12](proofs/r45b-work-items/AI-12_RETIRED_PROFILE_CLEANUP_20261207.md). Sledeće: CI, integralni SQL/wire/lifecycle preflight, zatim koordinisana taxonomy V2 arhitektura i resolver; ne preskakati fizičku proveru.
