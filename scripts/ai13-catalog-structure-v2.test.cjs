@@ -507,3 +507,19 @@ test('AI-15.3 existing owned binding candidate is source-only and pairs V2 with 
   assert.deepEqual(await needBind(),nr);
  }finally{await db.close()}
 });
+
+test('AI-15.4 worker Save candidate refuses standalone execution and keeps existing transaction ordering',async()=>{
+ const db=await setup();
+ try{
+  const sql=read('sql/ai15_worker_save_v2.candidate.sql');
+  await assert.rejects(db.exec(sql),/AI15_SAVE_INTEGRAL_REVIEW_REQUIRED/);
+  await db.exec('ROLLBACK');
+  const save=sql.slice(sql.indexOf('CREATE OR REPLACE FUNCTION public.rpc_save_worker_ai_review'),sql.indexOf('CREATE OR REPLACE FUNCTION public.rpc_taxonomy_bind_ready_reviews_service'));
+  const ordered=['private.taxonomy_validate_capture_v2(v_capture','v_checked:=private.worker_provider_capacity_review_v1','insert into public.app_profiles','insert into private.worker_ai_saves','v_batch:=private.taxonomy_commit_signed_capture_v2','v_binding:=private.worker_bind_confirmed_review_v1','WORKER_CAPACITY_BINDING_NOT_COMMITTED'];
+  let prior=-1;for(const token of ordered){const i=save.indexOf(token);assert.ok(i>prior,token);prior=i;}
+  assert.match(save,/BOUND_WORKER_SERVICES_V2/);
+  assert.match(sql,/AI15_SAVE_PREIMAGE_MISMATCH/);
+  assert.match(sql,/private\.validate_worker_areas_v1/);
+  assert.match(sql,/BOUND_NEED_REVISION_V2/);
+ }finally{await db.close()}
+});
