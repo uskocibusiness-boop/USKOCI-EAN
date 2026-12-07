@@ -1,3 +1,4 @@
+-- SUPERSEDED FOR FUTURE INTEGRAL CUTOVER: historical source-only proof retained for existing regression tests. Do not install alongside typed V2. See AI-13 proof consolidation entry.
 -- SOURCE-ONLY candidate. Do not promote independently: review/save, signed taxonomy,
 -- candidate retrieval, matching, dispatch and client readback must land together.
 -- The existing execution_location_mode keeps its physical topology; REMOTE retains

@@ -495,6 +495,7 @@ BEGIN
  v_anchor:=p_review#>>'{location,geography,mode}';
  IF (v_anchor='REMOTE' AND v_modes<>ARRAY['REMOTE']::text[])
   OR (v_anchor IN ('STATIONARY','POINT_TO_POINT','MULTI_STOP','AREA_BASED') AND NOT ('ON_SITE'=ANY(v_modes)))
+  OR (v_anchor IN ('POINT_TO_POINT','MULTI_STOP') AND 'REMOTE'=ANY(v_modes))
   OR coalesce(v_anchor,'') NOT IN ('REMOTE','STATIONARY','POINT_TO_POINT','MULTI_STOP','AREA_BASED')
  THEN RAISE EXCEPTION 'CATALOG_V2_REVIEW_FACTS_INVALID' USING ERRCODE='42501'; END IF;
  IF 'REMOTE'=ANY(v_modes) THEN
@@ -698,13 +699,13 @@ REVOKE ALL ON FUNCTION private.taxonomy_commit_signed_capture_v2(uuid,uuid,text,
 CREATE FUNCTION private.taxonomy_need_scope_admitted_v2(p_need_id uuid,p_scope text)
  RETURNS boolean LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path TO 'pg_catalog'
 AS $function$
-DECLARE v_category uuid;v_revision integer;v_owner uuid;v_scope text;v_handoff jsonb;
+DECLARE v_category uuid;v_revision integer;v_owner uuid;v_scope text;v_handoff jsonb;v_anchor text;
 BEGIN
  IF p_scope IS NULL OR p_scope NOT IN ('ON_SITE','REMOTE') THEN RETURN false; END IF;
  SELECT n.category_id,n.revision,n.requester_account_id,
  CASE n.execution_location_mode WHEN 'REMOTE' THEN 'REMOTE' WHEN 'STATIONARY' THEN 'ON_SITE'
  WHEN 'POINT_TO_POINT' THEN 'ON_SITE' WHEN 'MULTI_STOP' THEN 'ON_SITE' WHEN 'AREA_BASED' THEN 'ON_SITE' END,d.handoff
- INTO v_category,v_revision,v_owner,v_scope,v_handoff FROM public.needs n
+ ,n.execution_location_mode INTO v_category,v_revision,v_owner,v_scope,v_handoff,v_anchor FROM public.needs n
  LEFT JOIN public.need_requirement_details d ON d.need_id=n.id WHERE n.id=p_need_id;
  IF NOT FOUND OR v_category IS NULL OR v_revision IS NULL OR v_owner IS NULL OR v_scope IS NULL
  OR (p_scope='ON_SITE' AND v_scope<>'ON_SITE')
@@ -727,6 +728,7 @@ BEGIN
    AND b.result->'executionScopes' ? p_scope
    AND b.result->'executionScopes' ? v_scope
    AND (v_scope<>'REMOTE' OR b.result->'executionScopes'='["REMOTE"]'::jsonb)
+   AND (v_anchor NOT IN ('POINT_TO_POINT','MULTI_STOP') OR b.result->'executionScopes'='["ON_SITE"]'::jsonb)
    AND batch.result->>'schema'='CATALOG_REVIEW_BATCH_V2' AND batch.result->>'status'='COMMITTED_V2'
    AND EXISTS(SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(batch.result->'items')='array'
     THEN batch.result->'items' ELSE '[]'::jsonb END) item

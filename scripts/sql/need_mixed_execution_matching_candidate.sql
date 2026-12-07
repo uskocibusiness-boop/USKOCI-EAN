@@ -1,3 +1,4 @@
+-- SUPERSEDED FOR FUTURE INTEGRAL CUTOVER: historical source-only proof retained for existing regression tests. Do not install alongside typed V2. See AI-13 proof consolidation entry.
 -- SOURCE ONLY. Requires the mixed execution foundation candidate AND the signed
 -- review/publication, application, agreement, privacy and reader changes before
 -- promotion. Retains one canonical matcher and both existing candidate readers.

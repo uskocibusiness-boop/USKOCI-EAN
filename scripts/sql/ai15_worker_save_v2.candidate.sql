@@ -1,3 +1,4 @@
+-- Consolidation: run only after AI12 cleanup postimage; never restore retired availability writes.
 -- AI-15.4 existing Save and activation candidate. Not a migration.
 -- Requires AI-15.3 binders, V2 Prepare/reader/activation integration, NEED
 -- persistence, outbox commit and dispatch qualification. Do not deploy alone.
@@ -5,7 +6,7 @@ BEGIN;
 DO $ai15_save_source_only$ BEGIN RAISE EXCEPTION 'AI15_SAVE_INTEGRAL_REVIEW_REQUIRED'; END $ai15_save_source_only$;
 DO $ai15_save_preimage$ BEGIN
  IF md5(pg_get_functiondef('private.complete_worker_profile_v1(uuid,uuid,text)'::regprocedure)) IS DISTINCT FROM '4196f97074547f0a639efd794feb97b8' THEN RAISE EXCEPTION 'AI15_SAVE_PREIMAGE_MISMATCH: complete_worker_profile_v1'; END IF;
- IF md5(pg_get_functiondef('public.rpc_save_worker_ai_review(uuid,text,uuid)'::regprocedure)) IS DISTINCT FROM 'e7a7cbbdd2ecc3c0509d80300718d92b' THEN RAISE EXCEPTION 'AI15_SAVE_PREIMAGE_MISMATCH: rpc_save_worker_ai_review'; END IF;
+ IF md5(pg_get_functiondef('public.rpc_save_worker_ai_review(uuid,text,uuid)'::regprocedure)) IS DISTINCT FROM 'a22c89ea51142ec3c09ae0bc22ae3eda' THEN RAISE EXCEPTION 'AI15_SAVE_PREIMAGE_MISMATCH: rpc_save_worker_ai_review (AI12 cleanup must precede)'; END IF;
  IF md5(pg_get_functiondef('public.rpc_taxonomy_bind_ready_reviews_service(integer)'::regprocedure)) IS DISTINCT FROM '1afbb477451d1a7ce6c1367560a56f43' THEN RAISE EXCEPTION 'AI15_SAVE_PREIMAGE_MISMATCH: rpc_taxonomy_bind_ready_reviews_service'; END IF;
  IF md5(pg_get_functiondef('private.worker_ai_service_mode_context_v1(uuid,uuid)'::regprocedure)) IS DISTINCT FROM '0ad06a48c28404fb5171c1530de5285e' THEN RAISE EXCEPTION 'AI15_SAVE_PREIMAGE_MISMATCH: worker_ai_service_mode_context_v1'; END IF;
 END $ai15_save_preimage$;
@@ -546,6 +547,7 @@ begin
   or value->'vehicles' is distinct from coalesce(to_jsonb(p.vehicles),'[]'::jsonb)
   or value->'licenses' is distinct from coalesce(to_jsonb(p.licenses),'[]'::jsonb)
   or value->'teamCapacity' is distinct from to_jsonb(coalesce(p.team_capacity,1))
+  or value->'availability' is distinct from private.worker_ai_initial(auth.uid())->'availability'
  then raise exception 'WORKER_AI_STALE' using errcode='PT409'; end if;
  if p.id is null then
   insert into public.app_profiles(id,account_id,kind,display_name,bio,skills)
@@ -558,7 +560,6 @@ begin
  if value->'location'<>private.worker_location_document(p.id)-array['profileId','accountId','revision'] then
   perform public.rpc_save_worker_location(private.worker_location_document(p.id)->>'revision',value->'location',true);
  end if;
- perform public.rpc_save_worker_availability(private.worker_availability_document(p.id)->>'revision',value->'availability');
  -- WPP01: preserve existing deprecated capacity; new profiles use the stored default.
  if (r.envelope->>'activate')::boolean then perform private.complete_worker_profile_v1(p.id,r.id,p_displayed_digest); end if;
  update public.ai_conversations set status='COMPLETED',completed_at=clock_timestamp() where id=s.conversation_id;

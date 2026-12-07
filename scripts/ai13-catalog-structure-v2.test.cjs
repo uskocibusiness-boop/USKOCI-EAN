@@ -352,6 +352,10 @@ test('AI-14.4 existing signed review and save receipt authorize V2 catalog commi
   await assert.rejects(commit(owner,mrequest,'NEED_SERVICE',mreview),/CATALOG_V2_REVIEW_FACTS_INVALID/);
   await putMixed({...mdoc,location:{geography:{mode:'REMOTE'}}});
   await assert.rejects(commit(owner,mrequest,'NEED_SERVICE',mreview),/CATALOG_V2_REVIEW_FACTS_INVALID/);
+  for(const mode of ['POINT_TO_POINT','MULTI_STOP']){
+   await putMixed({...mdoc,location:{geography:{mode}}});
+   await assert.rejects(commit(owner,mrequest,'NEED_SERVICE',mreview),/CATALOG_V2_REVIEW_FACTS_INVALID/);
+  }
   await putMixed({...mdoc,reviewedServiceModes:[mslots[0],mslots[0]]});
   await assert.rejects(commit(owner,mrequest,'NEED_SERVICE',mreview),/CATALOG_V2_REVIEW_FACTS_INVALID/);
   await putMixed(mdoc);
@@ -599,6 +603,12 @@ test('AI-15.4 worker Save candidate refuses standalone execution and keeps exist
   const ordered=['private.taxonomy_validate_capture_v2(v_capture','v_checked:=private.worker_provider_capacity_review_v1','insert into public.app_profiles','insert into private.worker_ai_saves','v_batch:=private.taxonomy_commit_signed_capture_v2','v_binding:=private.worker_bind_confirmed_review_v1','WORKER_CAPACITY_BINDING_NOT_COMMITTED'];
   let prior=-1;for(const token of ordered){const i=save.indexOf(token);assert.ok(i>prior,token);prior=i;}
   assert.match(save,/BOUND_WORKER_SERVICES_V2/);
+  // A later catalog cutover must never undo an earlier retired-field cleanup.
+  const earlier=read('sql/ai12_retired_worker_profile_fields.candidate.sql');
+  const post=earlier.match(/rpc_save_worker_ai_review\(uuid,text,uuid\)'::regprocedure\)\) IS DISTINCT FROM '([0-9a-f]{32})' THEN RAISE EXCEPTION 'AI12_POSTIMAGE_SAVE'/);
+  assert.ok(post);assert.ok(sql.includes(post[1]));
+  assert.doesNotMatch(save,/rpc_save_worker_availability\s*\(/);
+  assert.match(save,/value->'availability' is distinct from private\.worker_ai_initial\(auth\.uid\(\)\)->'availability'/);
   assert.match(sql,/AI15_SAVE_PREIMAGE_MISMATCH/);
   assert.match(sql,/private\.validate_worker_areas_v1/);
   assert.match(sql,/BOUND_NEED_REVISION_V2/);
