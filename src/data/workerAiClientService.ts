@@ -13,7 +13,7 @@ import { countryCode } from '../lib/market';
 import { normalizeWorkerAvailability } from '../lib/workerAvailability';
 import { calendarInstant } from '../lib/calendarTime';
 import { sesijaSada } from '../store/sesija';
-import { failure, readOwnedResult, record, sameId, uuid, type ReceiptAccount } from './serverReceipt';
+import { failure, positiveInteger, readOwnedResult, record, sameId, uuid, type ReceiptAccount } from './serverReceipt';
 import { supabaseKlijent } from './supabaseClient';
 import { readPublicSupabaseConfig } from './publicSupabaseConfig';
 import { requestAiTurnStream, type AiTurnStreamOptions } from './aiNeedTurnStream';
@@ -66,10 +66,18 @@ export type WorkerAiReviewClassification = Readonly<{
   /** A signed but unapproved existing-ID meaning comparison, never READY. */
   semanticReviewCandidates?:TaxonomySemanticReviewCandidate[];
 }>;
+/** Server-digested origin of an explicit application offer. It is never a Gemini proposal field. */
+export type WorkerApplicationServiceSource = Readonly<{
+ schema:'APPLICATION_SERVICE_SOURCE_V2'; applicationId:string; applicationVersion:number;
+ needId:string; needRevision:number; categoryId:string; service:string;
+ applicationScope:'ON_SITE'|'REMOTE'; selectedModes:readonly ('ON_SITE'|'REMOTE')[];
+ capacity:'PRIVATE'|'BUSINESS'; previousRevision:number;
+}>;
 export type WorkerAiReview = Readonly<{ schemaVersion:'WORKER_PROFILE_V1'; reviewId:string; conversationId:string; accountId:string;
   profileId:string; revision:number; profile:WorkerAiProfile; activate:boolean; missingRequired:string[]; canAccept:boolean;
   expiresAt:string; displayedContentDigest:string; equipmentPolicy?:'PRESERVE_LEGACY_NO_WRITE_V1'; workAreaPolicy?:'SIGNED_WORK_AREAS_V1';
-  providerCapacityPolicy?:typeof WORKER_PROVIDER_CAPACITY_POLICY; reviewedProviderCapacities?:WorkerReviewedProviderCapacity[] }> & Partial<WorkerAiReviewClassification>;
+  providerCapacityPolicy?:typeof WORKER_PROVIDER_CAPACITY_POLICY; reviewedProviderCapacities?:WorkerReviewedProviderCapacity[];
+  applicationServiceSource?:WorkerApplicationServiceSource }> & Partial<WorkerAiReviewClassification>;
 export type WorkerAiSaved = Readonly<{ reviewId:string; conversationId:string; accountId:string; profileId:string;
   profileStatus:'DRAFT'|'ACTIVE'; saved:true; authoritative:true }>;
 export type WorkerAiSnapshot = Readonly<{ schemaVersion:'WORKER_PROFILE_V1'; conversationId:string; accountId:string; profileId:string;
@@ -231,6 +239,28 @@ function decodeClassification(v:Record<string,unknown>,profile:WorkerAiProfile):
   return {...result,classificationCatalogVersion:version,
     classificationCatalogFingerprint:v.classificationCatalogFingerprint};
 }
+/** This verifies the signed projection's shape and its exact relationship to
+ * the reviewed modes/capacity. The server still owns the source and digest. */
+function decodeApplicationServiceSource(raw:unknown,classification:WorkerAiReviewClassification|null,capacities:WorkerReviewedProviderCapacity[]|null):WorkerApplicationServiceSource|null{
+ const v=record(raw);
+ if(!v||!exact(v,['schema','applicationId','applicationVersion','needId','needRevision','categoryId','service','applicationScope','selectedModes','capacity','previousRevision'])
+   ||v.schema!=='APPLICATION_SERVICE_SOURCE_V2'||!uuid(v.applicationId)||!positiveInteger(v.applicationVersion)
+   ||!uuid(v.needId)||!positiveInteger(v.needRevision)||!uuid(v.categoryId)||!text(v.service,120)||v.service.trim().length<3
+   ||(v.applicationScope!=='ON_SITE'&&v.applicationScope!=='REMOTE')
+   ||!Array.isArray(v.selectedModes)||v.selectedModes.length<1||v.selectedModes.length>2
+   ||v.selectedModes.some(m=>m!=='ON_SITE'&&m!=='REMOTE')||new Set(v.selectedModes).size!==v.selectedModes.length
+   ||(v.capacity!=='PRIVATE'&&v.capacity!=='BUSINESS')||!revision(v.previousRevision)
+   ||classification?.classificationCatalogSchema!=='CATALOG_TREE_V2'||classification.classificationState!=='READY'||!capacities)return null;
+ const modes=v.selectedModes as ('ON_SITE'|'REMOTE')[];
+ const categoryId=v.categoryId, service=v.service;
+ if(modes.some(mode=>!classification.classificationCandidates.some(p=>p.action==='REUSE_EXISTING'
+   &&'schema' in p&&sameId(p.categoryId,categoryId)&&p.service===service&&p.mode===mode))
+   ||classification.classificationCandidates.some(p=>p.action!=='REUSE_EXISTING')
+   ||!capacities.some(c=>sameId(c.categoryId,categoryId)&&c.service===service&&c.capacity===v.capacity&&c.previousRevision===v.previousRevision))return null;
+ return {schema:'APPLICATION_SERVICE_SOURCE_V2',applicationId:v.applicationId,applicationVersion:v.applicationVersion,
+   needId:v.needId,needRevision:v.needRevision,categoryId,service,applicationScope:v.applicationScope,
+   selectedModes:[...modes],capacity:v.capacity,previousRevision:v.previousRevision};
+}
 export function decodeWorkerAiReview(raw:unknown,account:string,cid:string):WorkerAiReview|null {
   const v=record(raw),profile=decodeWorkerAiProfile(v?.profile);
   const legacy=['schemaVersion','reviewId','conversationId','accountId','profileId','revision','profile','activate','missingRequired','canAccept','expiresAt','displayedContentDigest'];
@@ -240,7 +270,8 @@ export function decodeWorkerAiReview(raw:unknown,account:string,cid:string):Work
   const areas=!!v&&Object.hasOwn(v,'workAreaPolicy');
   const semantic=!!v&&Object.hasOwn(v,'semanticReviewCandidates');
   const capacity=!!v&&(Object.hasOwn(v,'providerCapacityPolicy')||Object.hasOwn(v,'reviewedProviderCapacities'));
-  const keys=[...(extra?[...legacy,...classKeys]:legacy),...(typed?['classificationCatalogSchema']:[]),...(semantic?['semanticReviewCandidates']:[]),...(areas?['workAreaPolicy']:[]),...(capacity?['providerCapacityPolicy','reviewedProviderCapacities']:[])];
+  const applicationSource=!!v&&Object.hasOwn(v,'applicationServiceSource');
+  const keys=[...(applicationSource?['applicationServiceSource']:[]),...(extra?[...legacy,...classKeys]:legacy),...(typed?['classificationCatalogSchema']:[]),...(semantic?['semanticReviewCandidates']:[]),...(areas?['workAreaPolicy']:[]),...(capacity?['providerCapacityPolicy','reviewedProviderCapacities']:[])];
   if(!v||((semantic||typed)&&!extra)||!exact(v,equipment?[...keys,'equipmentPolicy']:keys)
     ||(equipment&&v.equipmentPolicy!=='PRESERVE_LEGACY_NO_WRITE_V1')
     ||(areas&&v.workAreaPolicy!=='SIGNED_WORK_AREAS_V1')
@@ -259,6 +290,8 @@ export function decodeWorkerAiReview(raw:unknown,account:string,cid:string):Work
   if(capacity&&(v.providerCapacityPolicy!==WORKER_PROVIDER_CAPACITY_POLICY||!classification
     ||(!incompleteCapacityReview&&(classification.classificationState!=='READY'||!capacities
       ||capacities.some(item=>item.capacity==='UNKNOWN')!==v.missingRequired.includes(WORKER_PROVIDER_CAPACITY_MISSING)))))return null;
+  const source=applicationSource?decodeApplicationServiceSource(v.applicationServiceSource,classification,capacities):null;
+  if(applicationSource&&(!source||v.activate||!v.canAccept||!capacity))return null;
   // This is an activation refusal in the signed cityless REMOTE review, not a
   // missing location or permission to activate a proposed category on the client.
   if(v.missingRequired.includes('Potvrda usluga za rad na daljinu')
@@ -266,7 +299,7 @@ export function decodeWorkerAiReview(raw:unknown,account:string,cid:string):Work
       ||!classification.reviewedServiceModes.length||classification.reviewedServiceModes.some(mode=>mode.mode!=='REMOTE')))return null;
   return {schemaVersion:'WORKER_PROFILE_V1',reviewId:v.reviewId,conversationId:v.conversationId,accountId:v.accountId,profileId:v.profileId,
     revision:v.revision,profile,activate:v.activate,missingRequired:[...v.missingRequired],canAccept:v.canAccept,expiresAt:v.expiresAt,displayedContentDigest:v.displayedContentDigest,
-    ...classification,...(capacity?{providerCapacityPolicy:WORKER_PROVIDER_CAPACITY_POLICY,reviewedProviderCapacities:capacities??[]}:{}),...(equipment?{equipmentPolicy:'PRESERVE_LEGACY_NO_WRITE_V1' as const}:{}),...(areas?{workAreaPolicy:'SIGNED_WORK_AREAS_V1' as const}:{})};
+    ...classification,...(source?{applicationServiceSource:source}:{}),...(capacity?{providerCapacityPolicy:WORKER_PROVIDER_CAPACITY_POLICY,reviewedProviderCapacities:capacities??[]}:{}),...(equipment?{equipmentPolicy:'PRESERVE_LEGACY_NO_WRITE_V1' as const}:{}),...(areas?{workAreaPolicy:'SIGNED_WORK_AREAS_V1' as const}:{})};
 }
 function decodeWorkerAiSaved(raw:unknown,review:WorkerAiReview):WorkerAiSaved|null {
   const v=record(raw);
@@ -370,6 +403,7 @@ export const workerAiClientService={
   save:(review:WorkerAiReview,clientRequestId:string)=>{
     const owner=scope(),frozen=owner?decodeWorkerAiReview(review,owner.accountId,review.conversationId):null;
     if(!frozen||!uuid(clientRequestId)||!frozen.canAccept||frozen.classificationState!=='READY'
+      ||(frozen.applicationServiceSource&&!sameId(clientRequestId,frozen.applicationServiceSource.applicationId))
       ||frozen.providerCapacityPolicy!==WORKER_PROVIDER_CAPACITY_POLICY||!frozen.profile.skills.length
       ||frozen.reviewedProviderCapacities?.length!==frozen.profile.skills.length
       ||frozen.reviewedProviderCapacities.some(item=>item.capacity!=='PRIVATE'&&item.capacity!=='BUSINESS'))return Promise.resolve(failure('WORKER_AI_REVIEW_REQUIRED','Otvorite potpun pregled profila.'));
