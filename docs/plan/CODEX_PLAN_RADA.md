@@ -8232,3 +8232,7 @@ Potvrđen AI-13.2 baseline `ad1109c12e964a641a7fc1289bfb0a7b1bb5b0aa`, CI 477230
 
 ### 07.12.2026 — AI-14.3 new scope consent (IZVOR)
 - AI-14.2 2514/2514 PASS. Explicit reviewed path endpoints required for every novel SERVICE/mode; no hidden broader scope. 1 isolated JS test/5 assertions PASS, SQL test prepared. No DEV/PROD writes. Original seven AI consolidation criteria and full R45 plan remain mandatory.
+
+
+### 07.12.2026 — AI-14.4 signed review receipt bridge (IZVOR)
+- Existing owned review/save and batch receipt tables reused. Distinct digest formulas, signed V2 schema, approval expiry, independently derived slots, replay-before-freshness, atomic receipt+catalog. COMMITTED_V2 intentionally not a legacy binding receipt. Tests prepared, CI pending. NEED single-mode authority confirmed; mixed mode and real binders/callers still required. DEV/PROD unchanged.

@@ -254,3 +254,68 @@ test('AI-14.3 SQL independently rejects unreviewed new path modes and service an
   assert.deepEqual(await boundSnapshot(db),env);
  }finally{await db.close()}
 });
+
+
+test('AI-14.4 existing signed review and save receipt authorize V2 catalog commit exactly once; replay after later catalog change',async()=>{
+ const db=await setup();
+ try{
+  await db.exec("create schema extensions; create function extensions.digest(text,text) returns bytea language sql immutable as 'select sha256(convert_to($1,''UTF8''))'; create function extensions.digest(bytea,text) returns bytea language sql immutable as 'select sha256($1)'; create function private.closure_assert_open(uuid) returns void language sql as 'select null::void'; create function private.taxonomy_handoff_valid_v1(jsonb) returns boolean language sql immutable as 'select jsonb_typeof($1)=''object'''; alter table private.work_taxonomy_categories alter column id set default gen_random_uuid(); alter table private.work_taxonomy_categories add column canonical_key text unique, add column source text, add column catalog_version bigint; alter table private.work_taxonomy_category_modes add column source_ref text; alter table private.work_taxonomy_control add column updated_at timestamptz; create table private.work_taxonomy_aliases(category_id uuid,normalized_key text); create table private.work_taxonomy_audit(action text,category_id uuid references private.work_taxonomy_categories(id),normalized_key text,catalog_version bigint,source_ref text); create function private.taxonomy_normalize_v1(text) returns text language sql immutable as 'select lower(btrim($1))'; create function private.taxonomy_risk_triage_v1(text) returns text language sql immutable as $$select 'LOW_RISK_CANDIDATE'::text$$; create table private.worker_ai_reviews(id uuid primary key,account_id uuid,base_hash text,envelope jsonb,expires_at timestamptz); create table private.worker_ai_saves(review_id uuid primary key,account_id uuid,client_request_id uuid,created_at timestamptz,unique(account_id,client_request_id)); create table private.ai_task_reviews(id uuid primary key,account_id uuid,policy_binding jsonb,envelope jsonb,expires_at timestamptz); create table private.ai_task_review_commands(review_id uuid primary key,account_id uuid,client_request_id uuid,state text,created_at timestamptz,unique(account_id,client_request_id)); create table private.work_taxonomy_review_batches_v1(id uuid primary key default gen_random_uuid(),owner_account_id uuid,request_key uuid,purpose text,source_review_id uuid,review_digest text,plans_digest text,plans jsonb check(jsonb_typeof(plans)='array'),catalog_version bigint,result jsonb,unique(owner_account_id,request_key));");
+  await db.exec(candidate.replace(guard,''));
+  const root='00000000-0000-4000-8000-000000000001',service='00000000-0000-4000-8000-000000000002';
+  const owner='00000000-0000-4000-8000-000000000010',other='00000000-0000-4000-8000-000000000011',review='00000000-0000-4000-8000-000000000020',request='00000000-0000-4000-8000-000000000030';
+  await db.query("insert into private.work_taxonomy_categories(id,parent_id,label,state,node_kind,canonical_key) values ($1,null,'USKOČI','ESTABLISHED','ROOT','uskoči'),($2,$1,'Molerski radovi','ESTABLISHED','SERVICE','molerski radovi')",[root,service]);
+  await db.query("insert into private.work_taxonomy_category_modes(category_id,execution_scope) values($1,'ON_SITE')",[service]);
+  const env=await boundSnapshot(db);
+  const {singlePassCapturePlanV2}=await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
+  const d={service:'Molerski radovi',mode:'REMOTE',action:'EXTEND_MODE',categoryId:service,parentId:'',path:[],ambiguityPrompt:''};
+  const slots=[{service:d.service,mode:d.mode}],purpose='WORKER_CAPABILITY';
+  const capture=singlePassCapturePlanV2({envelope:env,purpose,expectedItems:slots,decisions:[d]});
+  const doc={reviewId:review,accountId:owner,canAccept:true,classificationState:'READY',classificationCatalogSchema:'CATALOG_TREE_V2',classificationCatalogVersion:env.snapshot.version,classificationCatalogFingerprint:env.catalogFingerprint,classificationCandidates:capture.proposals,profile:{skills:[d.service]},reviewedServiceModes:slots};
+  const sign=async(doc)=>(await db.query("select $1::jsonb||jsonb_build_object('displayedContentDigest',encode(extensions.digest(($1::jsonb||jsonb_build_object('baseHash','base'))::text,'sha256'),'hex')) as v",[JSON.stringify(doc)])).rows[0].v;
+  const signed=await sign(doc);
+  await db.query("insert into private.worker_ai_reviews values($1,$2,'base',$3::jsonb,'2027-01-01')",[review,owner,JSON.stringify(signed)]);
+  const commit=async(who=owner,req=request,p=purpose,r=review)=>(await db.query("select private.taxonomy_commit_signed_capture_v2($1,$2,$3,$4) as v",[who,req,p,r])).rows[0].v;
+  await assert.rejects(commit(),/CATALOG_V2_REVIEW_NOT_BOUND/);
+  await db.query("insert into private.worker_ai_saves values($1,$2,$3,'2026-12-07')",[review,owner,request]);
+  await assert.rejects(commit(other),/CATALOG_V2_REVIEW_NOT_BOUND/);
+  const tampered=structuredClone(signed);tampered.profile.skills=['Drugi posao'];
+  await db.query("update private.worker_ai_reviews set envelope=$1::jsonb where id=$2",[JSON.stringify(tampered),review]);
+  await assert.rejects(commit(),/CATALOG_V2_REVIEW_NOT_BOUND/);
+  const wrongFacts=await sign({...doc,profile:{skills:['Drugi posao']}});
+  await db.query("update private.worker_ai_reviews set envelope=$1::jsonb where id=$2",[JSON.stringify(wrongFacts),review]);
+  await assert.rejects(commit(),/CATALOG_V2_REVIEW_FACTS_INVALID/);
+  await db.query("update private.worker_ai_reviews set envelope=$1::jsonb where id=$2",[JSON.stringify(signed),review]);
+  assert.deepEqual(await boundSnapshot(db),env);
+  // Failure of existing receipt INSERT must roll back catalog mutation.
+  await db.exec("alter table private.work_taxonomy_review_batches_v1 add constraint fixture_receipt_abort check(result->>'status'<>'COMMITTED_V2')");
+  await assert.rejects(commit(),/fixture_receipt_abort/);
+  assert.deepEqual(await boundSnapshot(db),env);
+  await db.exec("alter table private.work_taxonomy_review_batches_v1 drop constraint fixture_receipt_abort");
+  const receipt=await commit();
+  assert.equal(receipt.status,'COMMITTED_V2');assert.equal(receipt.extendedCount,1);
+  assert.equal(receipt.items[0].categoryId,service);assert.equal(receipt.requiresBinding,true);
+  assert.equal(receipt.notificationAuthority,'NONE');
+  await db.exec("update private.work_taxonomy_control set catalog_version=3");
+  assert.deepEqual(await commit(),receipt);
+  assert.equal((await db.query("select count(*)::int n from private.work_taxonomy_review_batches_v1")).rows[0].n,1);
+  assert.equal((await db.query("select count(*)::int n from private.work_taxonomy_audit")).rows[0].n,1);
+  // Review approved after expiry or an unrelated request cannot replay.
+  await assert.rejects(commit(owner,'00000000-0000-4000-8000-000000000031'),/CATALOG_V2_REVIEW_NOT_BOUND/);
+  for(const role of ['anon','authenticated','service_role'])assert.equal((await db.query("select has_function_privilege($1,'private.taxonomy_commit_signed_capture_v2(uuid,uuid,text,uuid)','EXECUTE') as v",[role])).rows[0].v,false);
+  // NEED uses its distinct historical digest formula and actual location/fact
+  // slots. A mismatched extra mode must never be accepted from the proposal.
+  const nreview='00000000-0000-4000-8000-000000000021',nrequest='00000000-0000-4000-8000-000000000032',nenv=await boundSnapshot(db);
+  const ndecision={...d,mode:'ON_SITE',action:'REUSE_EXISTING'};
+  const nslots=[{service:d.service,mode:'ON_SITE'}];
+  const nc=singlePassCapturePlanV2({envelope:nenv,purpose:'NEED_SERVICE',expectedItems:nslots,decisions:[ndecision]});
+  const ndoc={reviewId:nreview,accountId:owner,canAccept:true,classificationState:'READY',classificationCatalogSchema:'CATALOG_TREE_V2',classificationCatalogVersion:nenv.snapshot.version,classificationCatalogFingerprint:nenv.catalogFingerprint,classificationCandidates:nc.proposals,location:{geography:{mode:'STATIONARY'}},publicProjection:[{key:'need.category',status:'NEEDS_CONFIRMATION',value:d.service}]};
+  const signNeed=async(doc)=>(await db.query("select $1::jsonb||jsonb_build_object('displayedContentDigest',encode(extensions.digest(jsonb_build_object('envelope',$1::jsonb,'policy','{}'::jsonb)::text,'sha256'),'hex')) as v",[JSON.stringify(doc)])).rows[0].v;
+  const nbad=await signNeed({...ndoc,location:{geography:{mode:'REMOTE'}}});
+  await db.query("insert into private.ai_task_reviews values($1,$2,'{}',$3::jsonb,'2027-01-01')",[nreview,owner,JSON.stringify(nbad)]);
+  await db.query("insert into private.ai_task_review_commands values($1,$2,$3,'ACCEPTED','2026-12-07')",[nreview,owner,nrequest]);
+  await assert.rejects(commit(owner,nrequest,'NEED_SERVICE',nreview),/CATALOG_V2_REVIEW_FACTS_INVALID/);
+  await db.query("update private.ai_task_reviews set envelope=$1::jsonb where id=$2",[JSON.stringify(await signNeed(ndoc)),nreview]);
+  const nr=await commit(owner,nrequest,'NEED_SERVICE',nreview);assert.equal(nr.items[0].categoryId,service);
+  assert.equal(nr.catalogVersion,3);assert.equal(nr.createdCount,0);
+ }finally{await db.close()}
+});
