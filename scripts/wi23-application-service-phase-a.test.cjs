@@ -145,3 +145,54 @@ test('disabled direct service offer also fences Save of a previously prepared re
   }
  }
 });
+
+
+test('receipt-only offer keeps confirmed result visible after explicit Save and dismisses without another write',async()=>{
+ const calls=[],offer={state:'NONE',offer:{categoryId:'category',service:'Krečenje',modes:['ON_SITE'],providerCapacity:'PRIVATE',capacityRevision:2}};
+ const ready={state:'READY',categoryId:'category',service:'Krečenje',mode:'ON_SITE',selectedModes:['ON_SITE'],declaration:{capacity:'PRIVATE',previousRevision:2}};
+ const h=createHarness({
+  'expo-router':{useFocusEffect:fn=>React.useEffect(()=>fn(),[fn])},
+  'src/data/applicationServiceClientService.ts':{applicationServiceAccountCurrent:()=>true,applicationServiceClientService:{
+   read:async(...args)=>{calls.push(['read',args[1]===true]);return {ok:true,podatak:args[1]?ready:calls.some(x=>x[0]==='save')?{...ready,state:'CONFIRMED'}:offer};},
+   save:async()=>{calls.push(['save']);return {ok:true,podatak:null};}}},
+ });
+ const C=h.load(MODULE).ApplicationServiceOffer;
+ let dismissed=0;
+ const r=await mount(C,{input,receiptOnly:true,openProfile:()=>{},onDismiss:()=>dismissed++});
+ try{
+  assert.deepEqual(calls,[['read',false]]);
+  await press(target(r,'Dodajte uslugu u radni profil'));
+  assert.deepEqual(calls,[['read',false],['read',true],['save'],['read',false]]);
+  assert.match(text(r),/Dodato u radni profil/);
+  await press(target(r,'U redu'));
+  assert.equal(dismissed,1);
+  assert.equal(nodes(r,n=>n.props.testID==='application-service-offer').length,0);
+  assert.equal(calls.filter(x=>x[0]==='save').length,1);
+ }finally{await unmount(r)}
+});
+
+test('uncertain initial read and uncertain Save can only recover through a fresh passive read',async()=>{
+ const calls=[],offer={state:'NONE',offer:{categoryId:'category',service:'Krečenje',modes:['REMOTE'],providerCapacity:'PRIVATE',capacityRevision:1}};
+ const ready={state:'READY',categoryId:'category',service:'Krečenje',mode:'REMOTE',selectedModes:['REMOTE'],declaration:{capacity:'PRIVATE',previousRevision:1}};
+ let count=0;
+ const h=createHarness({
+  'expo-router':{useFocusEffect:fn=>React.useEffect(()=>fn(),[fn])},
+  'src/data/applicationServiceClientService.ts':{applicationServiceAccountCurrent:()=>true,applicationServiceClientService:{
+   read:async(...args)=>{calls.push(['read',args[1]===true]);if(args[1])return {ok:true,podatak:ready};
+    count++;return count===1?{ok:false,kod:'APPLICATION_SERVICE_UNCONFIRMED',poruka:'Veza je prekinuta.'}:{ok:true,podatak:count===3?{...ready,state:'CONFIRMED'}:offer};},
+   save:async()=>{calls.push(['save']);return {ok:false,kod:'APPLICATION_SERVICE_UNCONFIRMED',poruka:'Potvrda nije stigla.'};}}},
+ });
+ const C=h.load(MODULE).ApplicationServiceOffer;
+ const r=await mount(C,{input,receiptOnly:true,openProfile:()=>{}});
+ try{
+  assert.match(text(r),/Proverite stanje dodavanja usluge/);
+  await press(target(r,'Pokušajte ponovo'));
+  assert.deepEqual(calls,[['read',false],['read',false]]);
+  await press(target(r,'Dodajte uslugu u radni profil'));
+  assert.deepEqual(calls,[['read',false],['read',false],['read',true],['save']]);
+  assert.doesNotMatch(text(r),/Dodato u radni profil/);
+  await press(target(r,'Pokušajte ponovo'));
+  assert.deepEqual(calls,[['read',false],['read',false],['read',true],['save'],['read',false]]);
+  assert.match(text(r),/Dodato u radni profil/);
+ }finally{await unmount(r)}
+});
