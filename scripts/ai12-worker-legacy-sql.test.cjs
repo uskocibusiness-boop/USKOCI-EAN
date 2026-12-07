@@ -163,3 +163,37 @@ test('AI-12.14 retired permanent team-capacity writer cannot mutate an owned pro
    await d.exec('ROLLBACK;');
  }finally{await d.close()}
 });
+
+
+test('integral candidate postimages do not restore retired availability or urgency routines',()=>{
+ const snapshot=JSON.parse(read('ai12_ai16_integral_dev_preimage_20261207.json'));
+ const obsolete=/\b(?:normalize_worker_ai_availability|expire_urgent|schedule_fit|worker_available_periods)\s*\(/i;
+ let checked=0;
+ for(const file of snapshot.candidates){
+  const sql=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
+  // Scan concrete CREATE function bodies, not the preimage/drop/rollback guards.
+  // This is a supplemental dependency check; dynamic patches and full DB execution
+  // remain covered separately and are still required before deployment.
+  const definitions=[...sql.matchAll(/\bCREATE(?: OR REPLACE)? FUNCTION\s+([a-z_][a-z_0-9.]+)\s*\([\s\S]*?\bAS\s+(\$[a-z_0-9]*\$)([\s\S]*?)\2\s*;/gi)];
+  if(!file.endsWith('ai12_dead_private_routines.candidate.sql'))assert.ok(definitions.length,file);
+  for(const [,name,,body] of definitions){
+   assert.doesNotMatch(body,obsolete,file+' '+name);
+   checked++;
+  }
+ }
+ assert.ok(checked>=61,'must inspect the concrete candidate function bodies');
+});
+
+test('AI12 cleanup postimages are the exact guarded inputs of the three superseding V2 writers',()=>{
+ for(const [name,signature,next] of [
+  ['public.rpc_save_worker_ai_review','public.rpc_save_worker_ai_review(uuid,text,uuid)','ai15_worker_save_v2.candidate.sql'],
+  ['public.rpc_prepare_worker_ai_review_taxonomy','public.rpc_prepare_worker_ai_review_taxonomy(uuid,integer,boolean)','ai16_owned_review_prepare_v2.candidate.sql'],
+  ['public.rpc_prepare_worker_ai_review_taxonomy_confirmed','public.rpc_prepare_worker_ai_review_taxonomy_confirmed(uuid,integer,boolean,jsonb)','ai16_owned_review_prepare_v2.candidate.sql'],
+ ]){
+  const postimage=md5(definition(candidate,name));
+  const guard="md5(pg_get_functiondef('"+signature+"'::regprocedure)) IS DISTINCT FROM '"+postimage+"'";
+  assert.ok(candidate.includes(guard),signature+' AI12 exact postimage');
+  assert.ok(read(next).includes(guard),signature+' successor must require the exact cleaned postimage');
+  assert.doesNotMatch(definition(read(next),name),/\b(?:normalize_worker_ai_availability|expire_urgent|schedule_fit|worker_available_periods)\s*\(/i);
+ }
+});
