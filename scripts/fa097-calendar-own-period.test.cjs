@@ -37,3 +37,42 @@ test('FA-071: the route reads the marked times again on retry and tells the scre
   const screen = fs.readFileSync(path.join(__dirname, '..', 'src/ui/calendar/AgendaScreen.tsx'), 'utf8');
   assert.match(screen, /Vaša označena vremena trenutno nisu učitana\./);
 });
+
+test('personal period commands use the original account and exact server receipt', async () => {
+  const id = '11111111-1111-4111-8111-111111111111', other = '22222222-2222-4222-8222-222222222222';
+  const session = { user: { id }, accountRevision: 1 }, calls = [];
+  const start = new Date('2026-12-10T10:00:00Z'), end = new Date('2026-12-10T12:00:00Z');
+  const iso = date => date.toISOString();
+  const saved = { authoritative: true, agreementId: id, startsAt: iso(start), endsAt: iso(end), overlaps: [other] };
+  let reply = saved, wait = null;
+  const h = createHarness({
+    'src/store/sesija.ts': { sesijaSada: () => session },
+    'src/data/supabaseClient.ts': { supabaseKlijent: () => ({ rpc: (name, args) => {
+      calls.push([name,args]); return wait ?? Promise.resolve({ data: reply, error: null });
+    }}) },
+  });
+  const service = h.load('src/data/agreementPeriodClientService.ts');
+  const set = () => service.setMyAgreementPeriod(id,start,end);
+  assert.equal((await set()).ok,true);
+  for (const changed of [{agreementId:other},{endsAt:iso(start)},{startsAt:'2026-02-30T10:00:00Z'},
+    {overlaps:[other,other]},{overlaps:[id]},{overlaps:['not-an-id']},{authoritative:false}]) {
+    reply = {...saved,...changed}; assert.equal((await set()).ok,false,JSON.stringify(changed));
+  }
+  const before = calls.length;
+  assert.equal((await service.setMyAgreementPeriod(id,start,new Date('2027-01-01T00:00:00Z'))).ok,false);
+  assert.equal(calls.length,before);
+  reply = {authoritative:true,agreementId:other,cleared:true};
+  assert.equal((await service.clearMyAgreementPeriod(id)).ok,false);
+  reply = {...reply,agreementId:id};
+  assert.equal((await service.clearMyAgreementPeriod(id)).ok,true);
+  const range = {authoritative:true,from:iso(start),to:iso(end),periods:[{agreementId:id,startsAt:iso(start),endsAt:iso(end)}]};
+  const read = () => service.readMyAgreementPeriods(start,end);
+  reply=range;assert.equal((await read()).ok,true);
+  for (const changed of [{from:iso(end)},{periods:[range.periods[0],range.periods[0]]},
+    {periods:[{...range.periods[0],startsAt:iso(end)}]},{periods:[{...range.periods[0],endsAt:'2026-12-10T09:00:00Z'}]}]) {
+    reply={...range,...changed};assert.equal((await read()).ok,false,JSON.stringify(changed));
+  }
+  let release; wait = new Promise(resolve => { release = resolve; });
+  const pending=set(); session.accountRevision++; release({data:saved,error:null});
+  const stale=await pending;assert.equal(stale.ok,false);assert.equal(stale.kod,'AUTH_ACCOUNT_CHANGED');
+});
