@@ -242,3 +242,33 @@ test('explicit small amount correction preserves existing RSD basis without weak
     assert.equal(entries(out).some(p=>p.key==='need.price_rsd'),false,text);
   }
 });
+
+
+test('daily-rate clarification keeps the actual RSD question, not a false saved-price claim',()=>{
+  for(const [text,claim,question] of [
+    ['1000 dinara dnevno','Zabeležio sam dnevnicu od 1000 dinara.','Da li Vam odgovara ukupno 5000 RSD?'],
+    ['1000 динара дневно','Уписао сам дневницу од 1000 динара.','Да ли Вам одговара укупно 5000 динара?'],
+  ]){
+    const input=turn(claim+' '+question,[['need.price_rsd',1000],['need.description','Berba malina'],['need.people_needed',2]],'ASK');
+    input.dialogue.priceUnit='PER_DAY';
+    const out=run(input,text,[],[],time);
+    assert.equal(out.safety,'CLARIFY');
+    assert.equal(entries(out).some(p=>p.key==='need.price_rsd'),false);
+    assert.equal(entries(out).find(p=>p.key==='need.description')?.value,'Berba malina');
+    assert.equal(entries(out).find(p=>p.key==='need.people_needed')?.value,2);
+    assert.equal(out.assistantMessage,question);
+  }
+});
+test('natural daily-rate calculation survives, unrelated question following a false claim does not',()=>{
+  const genuine='To je 5 dana po 1000 dinara, ukupno 5000 dinara. Važi li tako?';
+  const date='Zabeležio sam dnevnicu od 1000 dinara. Da li je 10. decembar dobar termin?';
+  for(const [message,expected] of [[genuine,true],[date,false]]){
+    const input=turn(message,[['need.price_rsd',1000],['need.description','Berba malina']],'ASK');
+    input.dialogue.priceUnit='PER_DAY';
+    const out=run(input,'1000 dinara dnevno',[],[],time);
+    assert.equal(out.safety,'CLARIFY');assert.equal(entries(out).some(p=>p.key==='need.price_rsd'),false);
+    assert.equal(entries(out).find(p=>p.key==='need.description')?.value,'Berba malina');
+    if(expected)assert.equal(out.assistantMessage,genuine);
+    else {assert.match(out.assistantMessage,/Cenu po danu ne upisujemo posebno/);assert.doesNotMatch(out.assistantMessage,/Zabeležio sam/);}
+  }
+});

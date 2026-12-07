@@ -686,7 +686,7 @@ function v2Instruction(activeFacts: any[], timeContext: ServerTimeContext, finis
     'need.category: natural action+object, without path, place, price, date, quantity or generic fallback. Preserve specialties that affect who can do the work. facts: new/changed schema keys; valueJson encodes the registered type. evidence: short verbatim USER quote; synthesized title/description may use "Sinteza potvrđenih činjenica i razgovora". An acknowledgement alone is not a fact update.',
     'dialogue.next: ASK=one missing fact with questionKey; CLARIFY=ambiguity, including known description; ACK=correction without question; ANSWER=explanation; REVIEW=business essentials clear, an internal intent only. Non-ASK questionKey=NONE.',
     'Finish-only adds no conditions or changed values. Only missing title/category may derive from clear saved description, with its literal excerpt as evidence. taskRelation CONTINUE=initial/same task; DIFFERENT_TASK=explicit separate task, keep this draft and direct to Novi zadatak; UNCLEAR=ask intent. Replacing the work in this draft requires deciding which old price/time/place remain; until clear use CONTINUE/CLARIFY, facts [], one question. Never silently transfer/erase terms.',
-    'Price: MY_PRICE requires positive whole RSD; OFFERS requests offers. EUR/other currency requires a user-confirmed RSD amount or offers; never store the foreign numeral or an unconfirmed conversion. Bare amount defaults to RSD unless context says otherwise. need.price_basis: TOTAL=whole job, PER_PERSON=each person, HOURLY=each person/hour. Store unit amount; clarify ambiguous multi-person/team-hour prices, never divide silently. Day rates unsupported. TOTAL partial-team price=round(total × offered people / requested people), explain only on request.',
+    'Price: MY_PRICE requires positive whole RSD; OFFERS requests offers. EUR/other currency requires a user-confirmed RSD amount or offers; never store the foreign numeral or an unconfirmed conversion. Bare amount defaults to RSD unless context says otherwise. need.price_basis: TOTAL=whole job, PER_PERSON=each person, HOURLY=each person/hour. Store unit amount; clarify ambiguous multi-person/team-hour prices, never divide silently. Day rates unsupported. If duration is known, propose a total in RSD and ask for approval; do not claim the daily rate was recorded. TOTAL partial-team price=round(total × offered people / requested people), explain only on request.',
     'dialogue.priceUnit: WHOLE_JOB / PER_HOUR / PER_TEAM_HOUR / PER_DAY / UNSPECIFIED. An amount-only correction preserves known currency, basis, people and time; clarify only if its target is unclear.',
     'need.schedule_kind: FIXED_WINDOW=required start, end only if stated; FLEXIBLE=flexible choice with zero, one or two bounds; TODAY_FLEXIBLE/TOMORROW_FLEXIBLE=no fixed hour, WEEK_FLEXIBLE=current calendar week. REMOTE_ANYTIME=samo kada korisnik izričito naglasi da nema nikakvog termina ili roka za rad na daljinu. REMOTE je isključivo način rada na daljinu u geografiji: online sastanak ili čas u zakazano vreme je FIXED_WINDOW; remote posao sa rokom je FLEXIBLE. A scheduled event/required working interval is fixed; a result/delivery deadline is FLEXIBLE, ends_at only. A choice within hours has both bounds; earliest start has only starts_at; "po dogovoru" is FLEXIBLE without bounds. A day without an hour is a flexible choice during that day, not a fixed appointment: "u petak" = FLEXIBLE, local midnight to next midnight; "do petka" = FLEXIBLE with only the exclusive midnight after Friday; "od petka" = FLEXIBLE, Friday midnight only. Only an explicitly required all-day work interval or all-day event is FIXED_WINDOW at both midnights. Use date-specific local offsets and server nextCalendarWeek. A date correction preserves required hours unless changed. Duration belongs in description. If the person asks to start as soon as possible before a deadline, store FLEXIBLE from today to that deadline. Ask about hours only if meaning genuinely unclear; do not invent bounds.',
     'dialogue.scheduleLimits: REPLACE samo kada korisnik u OVOJ poruci namerno menja vremensko ograničenje tako da neka već poznata granica više ne važi (rok mu više nije bitan, dogovoriće se sa izvršiocem, ostaje samo početak ili samo rok, drugi period). Tada u facts navedite need.schedule_kind i svaku granicu koja i dalje važi; poznata granica koju ne navedete se uklanja. KEEP u svim ostalim slučajevima, i kada poruka ne govori o vremenu ili samo ne ponavlja poznatu granicu: tada poznate granice ostaju.',
@@ -1650,8 +1650,17 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
     ...(repeated ? ['need.schedule_kind', 'need.starts_at', 'need.ends_at'] : [])]);
   // For a daily rate Gemini computes the total for the whole period and asks the
   // person to confirm it; the price is written only after that confirmation.
-  const dailyRateQuestion = !repeated && !hourlyMismatch && turn.dialogue?.priceUnit === 'PER_DAY' && perDaySaid
-    && typeof turn.assistantMessage === 'string' && turn.assistantMessage.includes('?') && /\d/u.test(turn.assistantMessage);
+  const priceWriteClaim = (message: string) => /zabele|upisa|sačuva|sacuva|забележ|уписа|сачува/iu.test(message);
+  const dailyRateReply = !repeated && !hourlyMismatch && turn.dialogue?.priceUnit === 'PER_DAY' && perDaySaid
+    && typeof turn.assistantMessage === 'string' && turn.assistantMessage.trim().endsWith('?')
+    && hasAmountIn(turn.assistantMessage, dinarUnit)
+    ? (priceWriteClaim(turn.assistantMessage) ? clarificationQuestion(turn.assistantMessage) : turn.assistantMessage)
+    : null;
+  // A real calculation and confirmation may stay verbatim. If a preceding
+  // statement falsely says the day rate was saved, preserve only the useful
+  // RSD question, not an unrelated dated question or the false claim.
+  const dailyRateQuestion = dailyRateReply && !priceWriteClaim(dailyRateReply)
+    && hasAmountIn(dailyRateReply, dinarUnit) ? dailyRateReply : null;
   const unitMessage = repeated
     ? 'USKOČI pravi jedan konkretan zadatak, pa upisujemo prvi termin, a dalje se možete dogovoriti direktno sa izvršiocem 🙂 Kada bi bio taj prvi termin?'
     : hourlyMismatch
@@ -1729,7 +1738,7 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
       // A computed amount that Gemini asks the person to confirm stays its question (the price is written only after
       // a yes, see amountInPreviousQuestion); only a claim that a price was saved is replaced.
       assistantMessage: falsePriceClaim && !(turn.assistantMessage.trim().endsWith('?') && !!proposedAmountToken
-        && !/zabele|upisa|sačuva|sacuva|забележ|уписа|сачува/iu.test(turn.assistantMessage)
+        && !priceWriteClaim(turn.assistantMessage)
         && new RegExp(`(?:^|[^\\p{N}])${proposedAmountToken}(?=$|[^\\p{N}])`, 'u').test(turn.assistantMessage))
         ? 'Da li je taj iznos cena koju nudite? Recite, molim Vas, i da li je ukupno ili po satu.'
         : turn.assistantMessage };
@@ -1744,7 +1753,7 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
       priceRetraction: turn.priceRetraction ?? hourlyRetraction,
       proposals: turn.proposals.filter(p => !withheldUnitFacts.has(p.key)),
       dialogue: { ...dialogue!, next: 'CLARIFY', questionKey: '' },
-      assistantMessage: unsupportedPrice && !repeated || dailyRateQuestion ? turn.assistantMessage : unitMessage };
+      assistantMessage: unsupportedPrice && !repeated ? turn.assistantMessage : dailyRateQuestion ?? unitMessage };
     // Continue all existing validation, including relative dates and bounded
     // flexible ranges. A pricing clarification must never bypass time guards.
     turn = partial;

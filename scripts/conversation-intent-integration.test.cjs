@@ -1111,3 +1111,20 @@ test('Worker actual Edge: shown description stays in chat, explicit acceptance a
     assert.equal(result.events.at(-1).conversationIntent.kind,'CONTINUE');
   }
 });
+
+test('Worker actual Edge: biography consent has the same contract in compact and JSON-only transport',async()=>{
+  const service='Lektura',owned=binding(service,'REMOTE',id(21),{required:false});
+  const bio='Diplomirao sam u Srbiji. Imam automobil.';
+  const request='Predložite mi opis.',reply='Predlažem: „'+bio+'“ Da li Vam odgovara?',accept='Odgovara mi.';
+  for(const mode of ['compact-v1','json-only-v1']){
+    const result=await handlerHarness('WORKER',accept,providerWorker('WORKER_BIO',accept,{
+      assistantMessage:'U redu.',patch:{bio},serviceModeChangesJson:'[]',taxonomyDecisions:[]
+    }),{singlePass:true,skills:[service],catalog:mutationCatalog,serviceModeContext:modeContext([owned]),
+      bio:'Stari opis.',env:{USKOCI_GEMINI_SCHEMA_MODE:mode},
+      history:[{role:'USER',body:request},{role:'ASSISTANT',body:reply},{role:'USER',body:accept}]}).run();
+    assert.equal(result.events.at(-1)?.kind,'final',JSON.stringify({mode,events:result.events,logs:result.logs}));
+    assert.deepEqual(result.writes[0].args.p_output.patch,{bio});
+    assert.deepEqual(planBindings(result),[owned]);assertOnePaidAttempt(result);
+    assert.equal(result.events.at(-1).conversationIntent.kind,'CONTINUE');
+  }
+});
