@@ -76,6 +76,12 @@ export function MutualCancelSection({ agreementId, account, termsVersion, counte
       await read();
     } finally { inFlight.current = false; if (current()) setBusy(false); }
   };
+  const retryRead = async () => {
+    if (inFlight.current || busy || disabled || !current()) return;
+    inFlight.current = true; setBusy(true); setError(null);
+    try { await read(); }
+    finally { inFlight.current = false; if (current()) setBusy(false); }
+  };
   const propose = () => {
     if (termsVersion === null || inFlight.current || busy || disabled || !current()) return;
     const command = {agreementId, termsVersion, note:note.trim(), accountId:account.accountId, accountRevision:account.accountRevision};
@@ -101,7 +107,10 @@ export function MutualCancelSection({ agreementId, account, termsVersion, counte
   const who = counterpartName || 'Druga strana';
   return <View style={s.section} accessibilityLiveRegion="polite">
     <T variant="heading" accessibilityRole="header">Završetak saradnje</T>
-    {error ? <T variant="copy" tone="danger" accessibilityRole="alert">{error}</T> : null}
+    {error ? <>
+      <T variant="copy" tone="danger" accessibilityRole="alert">{error}</T>
+      <V2Action tone="neutral" kind="quiet" label="Osvežite stanje" disabled={busy || disabled} onPress={() => void retryRead()} />
+    </> : null}
     {open && !open.proposedByMe ? <View style={s.card}>
       <T variant="bodyStrong">{`${who} predlaže sporazumni prekid`}</T>
       {open.note ? <View style={s.quote}><T variant="meta" tone="muted">Napomena</T><T variant="copy">{open.note}</T></View> : null}
