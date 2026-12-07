@@ -319,7 +319,7 @@ export function singlePassCapturePlanV2({envelope,purpose,expectedItems,decision
  if(!parsed.valid||parsed.decisions.length!==expectedItems.length)return null;
  let tree;try{tree=validateBoundCatalogTreeV2(envelope)}catch{return null}
  const slot=(service,mode)=>JSON.stringify([service,mode]);
- const expected=new Set(),used=new Set(),byService=new Map(),proposals=[];
+ const expected=new Set(),used=new Set(),byService=new Map(),byIdentity=new Map(),proposals=[];
  for(const item of expectedItems){
   if(!v2Exact(item,['service','mode'])||!v2Label(item.service)||!v2Modes.includes(item.mode))return null;
   const k=slot(item.service,item.mode);if(expected.has(k))return null;
@@ -336,7 +336,11 @@ export function singlePassCapturePlanV2({envelope,purpose,expectedItems,decision
   let admitted;try{admitted=validateBoundCatalogProposalV2(tree,proposal)}catch{return null}
   const identity=existing?JSON.stringify(['ID',admitted.categoryId]):JSON.stringify(['PATH',admitted.action,admitted.parentId,admitted.path]);
   if(byService.has(d.service)&&byService.get(d.service)!==identity)return null;
-  byService.set(d.service,identity);proposals.push({service:d.service,...admitted});
+  // Distinct display labels may not become duplicate canonical competencies.
+  // Do not silently merge user facts or infer a new semantic identity.
+  if(byIdentity.has(identity)&&byIdentity.get(identity)!==d.service)return null;
+  byService.set(d.service,identity);byIdentity.set(identity,d.service);
+  proposals.push({service:d.service,...admitted});
  }
  const capture={schema:'CATALOG_CAPTURE_V2',purpose,catalogVersion:tree.version,catalogFingerprint:tree.catalogFingerprint,proposals};
  return v2Bytes(JSON.stringify(capture))<=18000?capture:null;

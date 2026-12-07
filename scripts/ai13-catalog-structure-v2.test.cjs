@@ -121,3 +121,18 @@ test('AI-13.9 shared catalog writer fence rejects stale typed content, stale ver
   assert.deepEqual(attrs,{provolatile:'v',prosecdef:false});
  }finally{await db.close()}
 });
+
+test('AI-13.11 SQL snapshot rejects reserved catch-all in Serbian Cyrillic and bad label lengths/whitespace',async()=>{
+ const db=await setup();
+ try{
+  await db.exec(candidate.replace(guard,''));
+  const root='00000000-0000-4000-8000-000000000001',service='00000000-0000-4000-8000-000000000002';
+  await db.query("insert into private.work_taxonomy_categories(id,parent_id,label,state,node_kind) values ($1,null,'USKOČI','ESTABLISHED','ROOT'),($2,$1,'Usluga test','ESTABLISHED','SERVICE')",[root,service]);
+  await db.query("insert into private.work_taxonomy_category_modes values($1,'ON_SITE')",[service]);
+  assert.equal((await snapshot(db)).nodes.length,2);
+  for(const label of ['AB','x'.repeat(121),'Ostalo','Остало',' Naziv','Naziv\t']){
+   await db.query("update private.work_taxonomy_categories set label=$1 where id=$2",[label,service]);
+   await assert.rejects(snapshot(db),/CATALOG_V2_NODE_INVALID/);
+  }
+ }finally{await db.close()}
+});

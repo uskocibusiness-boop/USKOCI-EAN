@@ -129,3 +129,28 @@ test('AI-13.8 complete current seed prompt contains all typed nodes without alia
  assert.equal(rows.filter(r=>r[2]==='ROOT').length,1);assert.equal(rows.find(r=>r[3]==='Molerski radovi')[2],'SERVICE');
  assert.ok(rows.every(r=>r.length===5));assert.ok(singlePassTaxonomyInstructionV2(null,'NEED_SERVICE').includes('taxonomyDecisions=[]'));
 });
+
+
+test('AI-13.11 exact typed UUID and database-sized labels; Serbian catch-all rejected in both scripts',()=>{
+ for(const bad of [
+  {...snapshot(),rootId:[id(1)]},
+  snapshot(nodes.map(x=>x.id===id(3)?{...x,id:[id(3)]}:x)),
+  snapshot(nodes.map(x=>x.id===id(4)?{...x,parentId:[id(3)]}:x)),
+  ...['AB','x'.repeat(121),'Остало','Ostalo','Naziv\u0085test',' Naziv'].map(label=>snapshot([...nodes,n(8,2,'SERVICE',label,['ON_SITE'])]))
+ ])assert.throws(()=>validateCatalogTreeV2(bad));
+ const tree=validateCatalogTreeV2(snapshot());
+ assert.throws(()=>validateCatalogProposalV2(tree,{version:1,action:'REUSE_EXISTING',mode:'ON_SITE',categoryId:[id(3)]}),/PROPOSAL_INVALID/);
+ assert.throws(()=>validateCatalogProposalV2(tree,{version:1,action:'CREATE_CHILD',mode:'ON_SITE',parentId:id(2),path:[{kind:'SERVICE',label:'Остало',modes:['ON_SITE']}]}),/PATH_NODE_INVALID/);
+});
+test('AI-13.11 two display names cannot silently create duplicate canonical worker service identities',async()=>{
+ const {singlePassCapturePlanV2}=await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
+ const envelope={schema:'CATALOG_TREE_V2',snapshot:snapshot(),catalogFingerprint:'d'.repeat(64)};
+ const d={service:'Krečenje zidova',mode:'ON_SITE',action:'REUSE_EXISTING',categoryId:id(4),parentId:'',path:[],ambiguityPrompt:''};
+ const e={...d,service:'Farbanje zidova'};
+ const args={envelope,purpose:'WORKER_CAPABILITY',expectedItems:[d,e].map(({service,mode})=>({service,mode}))};
+ assert.equal(singlePassCapturePlanV2({...args,decisions:[d,e]}),null);
+ const f={...e,mode:'REMOTE',action:'EXTEND_MODE'};
+ assert.equal(singlePassCapturePlanV2({...args,expectedItems:[d,f].map(({service,mode})=>({service,mode})),decisions:[d,f]}),null);
+ const distinct={...e,service:'Gletovanje zidova',categoryId:id(3)};
+ assert.equal(singlePassCapturePlanV2({...args,expectedItems:[d,distinct].map(({service,mode})=>({service,mode})),decisions:[d,distinct]}).proposals.length,2);
+});

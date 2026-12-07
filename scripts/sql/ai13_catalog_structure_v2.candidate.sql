@@ -28,7 +28,7 @@ BEGIN
  IF v_count NOT BETWEEN 1 AND 100000 OR EXISTS(
   SELECT 1 FROM private.work_taxonomy_categories c WHERE c.state='ESTABLISHED'
    AND (c.node_kind IS NULL OR c.label<>btrim(c.label) OR char_length(c.label) NOT BETWEEN 3 AND 120
-    OR c.label~'[[:cntrl:]]' OR lower(c.label)='ostalo'
+    OR c.label~'[[:cntrl:]]' OR c.label~'^[[:space:]]|[[:space:]]$' OR lower(c.label) IN ('ostalo','остало')
     OR (c.node_kind='SERVICE') IS DISTINCT FROM EXISTS(
      SELECT 1 FROM private.work_taxonomy_category_modes m WHERE m.category_id=c.id))) THEN
   RAISE EXCEPTION 'CATALOG_V2_NODE_INVALID' USING ERRCODE='55000'; END IF;

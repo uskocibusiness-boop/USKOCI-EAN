@@ -8216,3 +8216,7 @@ Potvrđen AI-13.2 baseline `ad1109c12e964a641a7fc1289bfb0a7b1bb5b0aa`, CI 477230
 
 ### 07.12.2026 — AI-13.10 semantic editorial review (IZVOR)
 - 374 nodes, 328 services, 45 groups, 13 branches. Language-pair scope, specialized cleaning, daily/seasonal and digital coverage corrected; no new DEV normalized key/ID/alias collisions. 12 isolated seed callbacks/267 assertions PASS. Directional scenarios are structural oracle, not live matching. Full CI and signed consent/cutover pending. No DEV/PROD changes.
+
+
+### 07.12.2026 — AI-13.11 structural parity and duplicate identity (IZVOR)
+- Strict UUID, DB-sized labels, Latin/Cyrillic reserved catch-all, SQL whitespace guard and duplicate canonical identity capture rejection. 2 isolated JS callbacks/14 assertions PASS. SQL regression prepared; CI pending. No DEV/PROD changes.

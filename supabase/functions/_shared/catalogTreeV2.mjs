@@ -2,6 +2,7 @@
 // Not wired into live intake, SQL or dispatch. The model supplies meaning;
 // this module never chooses a category from a user phrase or stores aliases.
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const isUUID=v=>typeof v==='string'&&UUID.test(v);
 const KINDS=new Set(['ROOT','GROUP','SERVICE']);
 const MODES=new Set(['ON_SITE','REMOTE']);
 const fail=code=>{throw new Error(code)};
@@ -9,7 +10,7 @@ const record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const exact=(v,keys)=>record(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
 const key=label=>label.normalize('NFKC').trim().replace(/\s+/gu,' ').toLocaleLowerCase('sr-Latn');
 function labelOk(label){
- return typeof label==='string'&&label===label.trim()&&label.length>=2&&label.length<=160&&!/[\u0000-\u001f\u007f]/u.test(label)&&key(label)!=='ostalo';
+ return typeof label==='string'&&label===label.trim()&&Array.from(label).length>=3&&Array.from(label).length<=120&&!/\p{Cc}/u.test(label)&&!['ostalo','остало'].includes(key(label));
 }
 function validKindModes(kind,modes){
  return KINDS.has(kind)&&Array.isArray(modes)&&new Set(modes).size===modes.length&&modes.every(m=>MODES.has(m))
@@ -19,11 +20,11 @@ function validKindModes(kind,modes){
 /** A full, current server snapshot. Group/Service is explicit and is NOT inferred from depth or number of children. */
 export function validateCatalogTreeV2(snapshot){
  if(!exact(snapshot,['version','rootId','nodes'])||!Number.isSafeInteger(snapshot.version)||snapshot.version<1||
-   !UUID.test(snapshot.rootId)||!Array.isArray(snapshot.nodes)||snapshot.nodes.length===0||snapshot.nodes.length>100000)fail('CATALOG_INVALID');
+   !isUUID(snapshot.rootId)||!Array.isArray(snapshot.nodes)||snapshot.nodes.length===0||snapshot.nodes.length>100000)fail('CATALOG_INVALID');
  const byId=new Map(),siblingKeys=new Set(),children=new Map();
  for(const n of snapshot.nodes){
-  if(!exact(n,['id','parentId','kind','label','modes'])||!UUID.test(n.id)||byId.has(n.id)||
-    !(n.parentId===null||UUID.test(n.parentId))||!labelOk(n.label)||!validKindModes(n.kind,n.modes))fail('NODE_INVALID');
+  if(!exact(n,['id','parentId','kind','label','modes'])||!isUUID(n.id)||byId.has(n.id)||
+    !(n.parentId===null||isUUID(n.parentId))||!labelOk(n.label)||!validKindModes(n.kind,n.modes))fail('NODE_INVALID');
   if((n.id===snapshot.rootId)!==(n.kind==='ROOT')||(n.kind==='ROOT')!==(n.parentId===null))fail('ROOT_INVALID');
   const sibling=(n.parentId??'root')+'|'+key(n.label);
   if(siblingKeys.has(sibling))fail('DUPLICATE_SIBLING_LABEL');
@@ -50,14 +51,14 @@ export function validateCatalogProposalV2(tree,proposal){
  if(!record(proposal)||proposal.version!==tree.version||!MODES.has(proposal.mode))fail('STALE_OR_INVALID_PROPOSAL');
  const {action,mode}=proposal;
  if(action==='REUSE_EXISTING'||action==='EXTEND_MODE'){
-  if(!exact(proposal,['version','action','mode','categoryId'])||!UUID.test(proposal.categoryId))fail('PROPOSAL_INVALID');
+  if(!exact(proposal,['version','action','mode','categoryId'])||!isUUID(proposal.categoryId))fail('PROPOSAL_INVALID');
   const selected=tree.byId.get(proposal.categoryId);
   if(selected?.kind!=='SERVICE')fail('SERVICE_ID_REQUIRED');
   if((action==='REUSE_EXISTING')!==selected.modes.includes(mode))fail('MODE_ACTION_INVALID');
   return {action,categoryId:selected.id,mode};
  }
  if(!['CREATE_CHILD','CREATE_NEW_BRANCH'].includes(action)||!exact(proposal,['version','action','mode','parentId','path'])||
-   !UUID.test(proposal.parentId)||!Array.isArray(proposal.path)||!proposal.path.length||proposal.path.length>32)fail('PATH_INVALID');
+   !isUUID(proposal.parentId)||!Array.isArray(proposal.path)||!proposal.path.length||proposal.path.length>32)fail('PATH_INVALID');
  const parent=tree.byId.get(proposal.parentId);
  if(!parent||(action==='CREATE_NEW_BRANCH')!==(parent.kind==='ROOT'))fail('PARENT_INVALID');
  for(const [i,n] of proposal.path.entries()){
@@ -77,7 +78,7 @@ export function validateCatalogProposalV2(tree,proposal){
  * time, handoff compatibility, or account/need eligibility.
  */
 export function catalogServiceAncestorsV2(tree,categoryId,mode){
- if(typeof categoryId!=='string'||!UUID.test(categoryId)||!MODES.has(mode))fail('SERVICE_SCOPE_INVALID');
+ if(typeof categoryId!=='string'||!isUUID(categoryId)||!MODES.has(mode))fail('SERVICE_SCOPE_INVALID');
  const task=tree.byId.get(categoryId);
  if(task?.kind!=='SERVICE'||!task.modes.includes(mode))fail('SERVICE_SCOPE_INVALID');
  const scopes=[],seen=new Set();
