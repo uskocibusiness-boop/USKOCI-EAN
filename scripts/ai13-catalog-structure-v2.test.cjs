@@ -589,7 +589,7 @@ test('AI-15.3 existing owned binding candidate is source-only and pairs V2 with 
   // readback only; it cannot activate a profile or grant matching.
   const contextSql=read('sql/ai15_worker_save_v2.candidate.sql');
   const contextStart=contextSql.indexOf('CREATE OR REPLACE FUNCTION private.worker_ai_service_mode_context_v1');
-  const contextEnd=contextSql.indexOf('CREATE OR REPLACE FUNCTION private.complete_worker_profile_v1');
+  const contextEnd=contextSql.indexOf('CREATE OR REPLACE FUNCTION private.worker_remote_only_activation_ready_v1');
   await db.exec(contextSql.slice(contextStart,contextEnd));
   const ctxId=id(81);
   const candidateProfile={skills:[service]};
@@ -677,6 +677,14 @@ test('AI-15.3 existing owned binding candidate is source-only and pairs V2 with 
   assert.equal(retained.revokedCount,0);
   assert.equal(await integralFit('ON_SITE'),'EXACT');assert.equal(await integralFit('REMOTE'),'EXACT');
   await assert.rejects(sync([]),/TAXONOMY_PROFILE_SKILLS_MISMATCH/);
+  const remoteStart=contextSql.indexOf('CREATE OR REPLACE FUNCTION private.worker_remote_only_activation_ready_v1');
+  const remoteEnd=contextSql.indexOf('CREATE OR REPLACE FUNCTION private.complete_worker_profile_v1');
+  await db.exec(contextSql.slice(remoteStart,remoteEnd));
+  const remoteReady=async()=>(await db.query("select private.worker_remote_only_activation_ready_v1($1,array[$2]) v",[worker,service])).rows[0].v;
+  assert.equal(await remoteReady(),false); // both modes
+  // Construct a distinct signed remote-only receipt using the same existing
+  // binder, then verify that the alias collision cannot block readiness.
+
 
   assert.equal((await db.query("select has_function_privilege('authenticated','public.rpc_taxonomy_bind_reviewed_need_service(uuid,uuid,uuid,uuid,integer)','EXECUTE') v")).rows[0].v,false);
   await db.query("update private.ai_task_review_commands set state='EVALUATED',evaluation='{\"decision\":{\"outcome\":\"ALLOW\",\"decisionSequence\":1}}' where review_id=$1",[newReview]);
@@ -689,6 +697,23 @@ test('AI-15.3 existing owned binding candidate is source-only and pairs V2 with 
   const revoked=await sync([]);
   assert.equal(revoked.revokedCount,1);assert.equal(revoked.assignedCount,0);
   assert.equal(await integralFit('ON_SITE'),'NO_SAFE_MATCH');assert.equal(await integralFit('REMOTE'),'NO_SAFE_MATCH');
+  assert.equal(await remoteReady(),false);
+  const remoteReview=id(83),remoteRequest=id(84);
+  const remoteSlots=[{service,mode:'REMOTE'}];
+  const remotePlans=[{service,mode:'REMOTE',action:'REUSE_EXISTING',categoryId:broad,handoff}];
+  const remoteDoc={classificationState:'READY',classificationCatalogSchema:'CATALOG_TREE_V2',providerCapacityPolicy:'SIGNED_PROVIDER_CAPACITY_V1',canAccept:true,profileId:profile,accountId:worker,reviewId:remoteReview,classificationCandidates:remotePlans,reviewedServiceModes:remoteSlots,profile:{skills:[service]},reviewedProviderCapacities:[{service,categoryId:broad,capacity:'PRIVATE',previousRevision:1}]};
+  const remoteSigned=(await db.query("select $1::jsonb||jsonb_build_object('displayedContentDigest',encode(extensions.digest(($1::jsonb||jsonb_build_object('baseHash','base'))::text,'sha256'),'hex')) v",[JSON.stringify(remoteDoc)])).rows[0].v;
+  await db.query("update public.app_profiles set skills=array[$2],updated_at='2026-12-07' where id=$1",[profile,service]);
+  await db.query("insert into private.worker_ai_reviews values($1,$2,'base',$3::jsonb,'2026-12-07','2026-12-09')",[remoteReview,worker,JSON.stringify(remoteSigned)]);
+  await db.query("insert into private.worker_ai_saves values($1,$2,$3,statement_timestamp(),$4::jsonb)",[remoteReview,worker,remoteRequest,JSON.stringify({...saved,reviewId:remoteReview})]);
+  await db.query("insert into private.work_taxonomy_review_batches_v1(owner_account_id,request_key,source_review_id,purpose,catalog_version,result,review_digest,plans) values($1,$2,$3,'WORKER_CAPABILITY',1,$4::jsonb,$5,$6::jsonb)",[worker,remoteRequest,remoteReview,JSON.stringify({...batch,items:[{service,mode:'REMOTE',categoryId:broad,handoff,scopeWitness:await cover('REMOTE')}]}),remoteSigned.displayedContentDigest,JSON.stringify(remotePlans)]);
+  // Owner is requester during Need publication; restore the Worker identity.
+  await db.exec("create or replace function auth.uid() returns uuid language sql as $$select '"+worker+"'::uuid$$;");
+  const newBound=(await db.query("select private.worker_bind_confirmed_review_v1($1,$2,$3,$4) v",[worker,remoteRequest,remoteReview,profile])).rows[0].v;
+  assert.equal(newBound.status,'BOUND_WORKER_SERVICES_V2');
+  assert.equal(await remoteReady(),true);
+  await db.query("update private.taxonomy_confirmed_worker_modes_v1 set active=false where worker_account_id=$1 and execution_scope='REMOTE'",[worker]);
+  assert.equal(await remoteReady(),false);
  }finally{await db.close()}
 });
 
