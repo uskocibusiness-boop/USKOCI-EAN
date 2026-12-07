@@ -1,0 +1,14 @@
+-- AI-13.5 SOURCE ONLY. Only reversible before ANY kind backfill or caller integration.
+BEGIN;
+DO $ai13_source_only$ BEGIN RAISE EXCEPTION 'AI13_SOURCE_ONLY_INTEGRAL_REVIEW_REQUIRED'; END; $ai13_source_only$;
+DO $rollback$ BEGIN
+ IF EXISTS(SELECT 1 FROM private.work_taxonomy_categories WHERE node_kind IS NOT NULL) THEN
+  RAISE EXCEPTION 'AI13_ROLLBACK_REQUIRES_DATA_RESTORE'; END IF;
+END $rollback$;
+DROP FUNCTION private.taxonomy_service_ancestors_v2(uuid,text) RESTRICT;
+DROP FUNCTION private.taxonomy_catalog_snapshot_v2() RESTRICT;
+DROP INDEX private.taxonomy_established_parent_v2_idx;
+DROP INDEX private.taxonomy_established_root_v2_idx;
+ALTER TABLE private.work_taxonomy_categories DROP CONSTRAINT taxonomy_node_kind_v2_check;
+ALTER TABLE private.work_taxonomy_categories DROP COLUMN node_kind RESTRICT;
+COMMIT;

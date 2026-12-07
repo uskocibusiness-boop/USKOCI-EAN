@@ -8188,3 +8188,7 @@ Potvrđen AI-13.2 baseline `ad1109c12e964a641a7fc1289bfb0a7b1bb5b0aa`, CI 477230
 
 ### 07.12.2026 — AI-12.16 / AI-13.3–AI-13.4
 - AI-12.16 CI 47773737792: 2486/2487 PASS, TS+Deno PASS; single remaining old component callback assertion corrected, pending cumulative CI. AI-13.3 (95a95a8d) curated source seed; AI-13.4 editorial correction and pure reference traversal: 298 services, 43 groups, one root, 13 main branches, 22 selectable broad services with descendants. Candidate is structurally validated, not hosted. Explicit modes and true service ancestors only; groups never grant work, siblings/upward fallback from child forbidden. Signed worker declaration precedence, SQL/Edge integration, cache/version/fingerprint, lifecycle and DEV reset remain unqualified. See AI-13 proof. No paid calls, DEV or PROD changes.
+
+
+### 07.12.2026 — AI-13.5 typed database structure
+- AI-13.4 CI 47782008546 2489/2489 PASS, TS+Deno PASS. Explicit npm test list omitted seed tests; now enrolled alongside isolated SQL tests. DEV read-only verifies existing catalog v40 and candidate 342 nodes against actual normalization (0 internal collisions, 7 live key collisions, no ID collisions). Source-only DDL on existing taxonomy table, private snapshot/ancestry, rollback guard; no deployment. See AI-13 proof. Separate ACL observation on TRUNCATE grants recorded; no destructive probe.
