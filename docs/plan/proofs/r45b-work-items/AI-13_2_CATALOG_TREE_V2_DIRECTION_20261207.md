@@ -133,3 +133,7 @@ Read actual DEV shared matcher/candidate/discovery/dispatch definitions and uniq
 
 ## Integral qualification defect correction (2026-12-07)
 Latest run 47810998874: 2522/2523 PASS, focused SQL 14/15 PASS, TypeScript and Edge check PASS. Actual NEED Accept integration fails before forced rollback test: SQL alias `f` shadowed existing PL/pgSQL record `f`. Renamed relation alias to `fact` and aligned source assertion. No weakened runtime test; full forced rollback/publish test remains. CI pending. No hosted mutation.
+
+
+## Existing Worker active readback integration (2026-12-07)
+Read exact DEV worker_ai_service_mode_context_v1 body, preimage MD5 0ad06a48c28404fb5171c1530de5285e. Previously its durable saved-service reader only admitted V1 COMMITTED/BOUND_WORKER_SERVICES and used legacy alias/leaf identity rules. Extended the existing candidate to pair V2 receipt protocol with the signed review, verify the same canonical service/mode/handoff and frozen exact path witness, retain V1 checks only for V1, and preserve existing owner, lifecycle, profile, timing and digest checks. Active savedServices readback only; draft reopening, current-turn capture, Prepare and actual Edge transport remain to integrate. Added static contract assertion, not executed DB proof. No hosted writes.

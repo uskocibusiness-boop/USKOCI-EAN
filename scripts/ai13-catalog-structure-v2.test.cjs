@@ -636,3 +636,15 @@ test('shared matcher cutover is source-only and keeps manual applications indepe
   assert.match(sql,/'executionScopes',CASE WHEN s\.execution_location_mode/);
  }finally{await db.close()}
 });
+
+test('worker V2 active readback is tied to the same signed saved identity and frozen exact path',()=>{
+ const sql=read('sql/ai15_worker_save_v2.candidate.sql');
+ const part=sql.slice(sql.indexOf('CREATE OR REPLACE FUNCTION private.worker_ai_service_mode_context_v1'),sql.indexOf('CREATE OR REPLACE FUNCTION private.complete_worker_profile_v1'));
+ assert.match(part,/THEN 'BOUND_WORKER_SERVICES_V2' ELSE 'BOUND_WORKER_SERVICES' END/);
+ assert.match(part,/THEN 'COMMITTED_V2' ELSE 'COMMITTED' END/);
+ assert.match(part,/item->'handoff' IS NOT DISTINCT FROM m.handoff/);
+ assert.match(part,/path\.depth=0 AND path\.category_id=c\.id AND path\.mode_supported/);
+ assert.match(part,/item->'scopeWitness' @>/);
+ assert.match(part,/IS DISTINCT FROM 'CATALOG_TREE_V2' AND \(/);
+ assert.match(part,/r\.created_at<=s\.created_at AND s\.created_at<=r\.expires_at/);
+});
