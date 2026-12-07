@@ -53,3 +53,23 @@ test('one step: nothing is sent while the form cannot be sent',async()=>{
   await RTR.act(async()=>send.props.onPress());assert.deepEqual(h.calls,[]);
  }finally{await h.stop()}
 });
+
+
+test('mixed scope absent or stale: existing composer cannot submit before a current available choice',async()=>{
+ const h=await composer();try{
+  const send=()=>nodes(h.r,n=>n.type==='V2Action'&&n.props.label==='Pošaljite prijavu')[0];
+  await h.redraw({executionScopes:[]});
+  assert.equal(send().props.disabled,true);
+  await RTR.act(async()=>send().props.onPress());
+  assert.deepEqual(h.calls,[]);
+  await h.redraw({executionScopes:['ON_SITE','REMOTE']});
+  assert.equal(send().props.disabled,true);
+  await h.redraw({draft:{...h.props.draft,executionScope:'ON_SITE',executionNeedRevision:1},executionScopes:['REMOTE']});
+  assert.equal(send().props.disabled,true);
+  await RTR.act(async()=>send().props.onPress());
+  assert.deepEqual(h.calls,[]);
+  await h.redraw({draft:{...h.props.draft,executionScope:'REMOTE',executionNeedRevision:1}});
+  await h.action('Pošaljite prijavu');
+  assert.deepEqual(h.calls,['submit']);
+ }finally{await h.stop()}
+});
