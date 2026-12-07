@@ -21,6 +21,7 @@ DECLARE
  v_item jsonb; v_projection jsonb; v_hints jsonb; v_source text; v_turn_resolved boolean:=false;
  v_saved_services jsonb:='[]';v_draft_services jsonb:='[]';v_unresolved jsonb:='[]';
  v_prior_review jsonb;v_prior_draft jsonb:='[]';v_prior_valid boolean:=false;
+ v_typed boolean;v_profile_status text;
 
 BEGIN
  SELECT * INTO v_session FROM private.worker_ai_sessions
@@ -29,20 +30,32 @@ BEGIN
     OR jsonb_typeof(v_session.candidate->'skills') IS DISTINCT FROM 'array'
  THEN RAISE EXCEPTION 'WORKER_AI_NOT_EDITABLE' USING errcode='55000'; END IF;
  v_profile_id:=v_session.profile_id;
- -- Read only durable, active bindings for independently surviving services.
+ v_typed:=EXISTS(SELECT 1 FROM private.work_taxonomy_categories WHERE state='ESTABLISHED' AND node_kind='ROOT');
+ SELECT p.profile_status INTO v_profile_status FROM public.app_profiles p
+ WHERE p.id=v_profile_id AND p.account_id=p_account_id AND p.kind='WORKER';
+ -- Read durable signed choices for independently surviving services. V2 DRAFT
+ -- Save has a real binding too: this is persisted intent, NOT ACTIVE status
+ -- or matching permission. The actual fit still requires an ACTIVE profile.
  -- A newer pending addition is not authority to erase an older bound service.
  -- Source hash above still ties this context to the current owned profile.
  WITH names AS (
   SELECT skill AS service,private.taxonomy_normalize_v1(skill) AS service_key
   FROM jsonb_array_elements_text(v_session.candidate->'skills') n(skill)
   WHERE EXISTS(SELECT 1 FROM public.app_profiles p WHERE p.id=v_profile_id
-    AND p.account_id=p_account_id AND p.kind='WORKER' AND p.profile_status='ACTIVE'
+    AND p.account_id=p_account_id AND p.kind='WORKER'
+    AND (p.profile_status='ACTIVE' OR (v_typed AND p.profile_status='DRAFT'))
     AND (SELECT count(*) FROM unnest(p.skills) saved_skill
       WHERE private.taxonomy_normalize_v1(saved_skill)=private.taxonomy_normalize_v1(skill))=1)
  ), saved AS (
   SELECT s.*,r.envelope FROM private.worker_ai_saves s
   JOIN private.worker_ai_reviews r ON r.id=s.review_id AND r.account_id=s.account_id
   WHERE s.account_id=p_account_id AND s.receipt->>'profileId'=v_profile_id::text
+   AND (v_profile_status='ACTIVE' OR (v_typed AND v_profile_status='DRAFT'
+     AND s.receipt->>'profileStatus'='DRAFT'
+     AND r.envelope->>'classificationCatalogSchema'='CATALOG_TREE_V2'
+     AND NOT EXISTS(SELECT 1 FROM private.worker_ai_saves newer
+       WHERE newer.account_id=p_account_id AND newer.receipt->>'profileId'=v_profile_id::text
+         AND newer.review_id<>s.review_id AND newer.created_at>=s.created_at)))
    AND (EXISTS(
     SELECT 1 FROM private.taxonomy_confirmed_worker_modes_v1 m WHERE m.worker_account_id=p_account_id
      AND m.active AND m.source_review_id=s.review_id AND m.source_request_key=s.client_request_id))
@@ -150,7 +163,7 @@ BEGIN
 
  -- Reopen only the latest unchanged owned DRAFT Save as proposals. These rows
  -- stay draftServices: they grant no active capability or notification consent.
- IF v_session.revision=0 AND v_session.candidate=private.worker_ai_initial(p_account_id)
+ IF NOT v_typed AND v_session.revision=0 AND v_session.candidate=private.worker_ai_initial(p_account_id)
    AND EXISTS(SELECT 1 FROM public.app_profiles p WHERE p.id=v_profile_id
      AND p.account_id=p_account_id AND p.kind='WORKER' AND p.profile_status='DRAFT')
    AND NOT EXISTS(SELECT 1 FROM private.worker_ai_turns t WHERE t.conversation_id=p_conversation_id)
@@ -245,7 +258,7 @@ BEGIN
  -- and mode here are not saved consent and must never replace the baseline.
  v_source:=encode(extensions.digest(convert_to(
    v_session.candidate::text||'|'||v_session.revision::text||'|'||v_session.base_hash,'UTF8'),'sha256'),'hex');
- IF EXISTS(SELECT 1 FROM private.work_taxonomy_categories WHERE state='ESTABLISHED' AND node_kind='ROOT') THEN
+ IF v_typed THEN
    -- A typed receipt is still draft intent. Preserve the actual proposal (including
    -- a new path without an ID), never route it through the retired leaf resolver.
    -- The Edge revalidates against the current snapshot before carrying it forward.
