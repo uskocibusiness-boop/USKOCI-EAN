@@ -124,3 +124,7 @@ CI 47727871359 job 146330514267: 2482/2482 PASS, TS+Deno PASS. Actual legacy pro
 ### AI-12.15 verification follow-up
 
 Exact readback found a doubled escape in the AI-12.14 rollback-guard test regex. Corrected the assertion and verified the new literal actually matches the real rollback specimen. This fixes the test harness, not the SQL definition. Full cumulative CI remains required; previous in-flight runs are not counted as passed.
+
+## AI-12.16 — CI repair and explicit application receipt entry
+
+CI 47729684288 job 146336586096: 2481/2486 PASS, 5 failures + TS missing import; Deno PASS. AI-12.14 SQL rollback test passed after escape fix. Actual application route retained the removed generic transfer store and the receiving route no longer consumed its token; replaced with the existing account-generation/one-use worker correction mechanism and a bounded service suggestion from a fresh application receipt, never from the other AI interview. Prefill only if no existing unsent input or pending command, no automatic dispatch or Save; signed V2 path unchanged. Corrected stale projection assertion to verify new actual decoder, and diagnostic fixtures now exercise malformed area under active WORKER_AREA and independent bio under CORRECTION rather than obsolete availability intent. Retired intent remains write-free; malformed active area remains a rejection. New ownership/one-use test. Pending cumulative CI; no hosted changes.

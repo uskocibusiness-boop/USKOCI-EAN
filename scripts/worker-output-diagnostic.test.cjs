@@ -69,12 +69,12 @@ test('Worker diagnostic: top-level output rejection logs only a closed stage and
 });
 
 test('Worker diagnostic: empty areaRequests remains invalid and is not normalized into a save', async () => {
-  const result = await run(weeklyOutput({ patch: { availability: AVAILABILITY, areaRequests: [] } }));
+  const result = await run(weeklyOutput({ conversationIntent:{kind:'WORKER_AREA',evidence:TEXT}, patch: { availability: AVAILABILITY, areaRequests: [] } }));
   rejectedAfterOneDispatch(result, ['WORKER_OUTPUT_GATE', 'OUTPUT', 'AREA_SHAPE']);
 });
 
 test('Worker diagnostic: malformed area with private content never reaches logs or geocoding', async () => {
-  const result = await run(weeklyOutput({ patch: { availability: AVAILABILITY,
+  const result = await run(weeklyOutput({ conversationIntent:{kind:'WORKER_AREA',evidence:TEXT}, patch: { availability: AVAILABILITY,
     areaRequests: [{ kind: 'CITY', countryCode: 'RS', query: PRIVATE, radiusKm: null, [PRIVATE_KEY]: PRIVATE }] } }));
   rejectedAfterOneDispatch(result, ['WORKER_OUTPUT_GATE', 'OUTPUT', 'AREA_SHAPE']);
   assert.equal(result.calls.some(call => /locationiq/i.test(call.url)), false);
@@ -129,14 +129,14 @@ test('Worker provider request excludes the retired calendar from its schema and 
   privateLogsAbsent(result);
 });
 
-test('Worker ignores obsolete calendar operations while preserving an independent bio edit', async () => {
+test('Worker ignores obsolete calendar operations while preserving a legitimate independent bio edit', async () => {
   const oldWindow='00000000-0000-4000-8000-000000000012';
-  const text='Dostupan sam svakog dana od 8 do 22. Uklonite prethodno pogrešan termin samo za danas.';
+  const text='Radim lekturu. Dostupan sam svakog dana od 8 do 22. Uklonite prethodno pogrešan termin samo za danas.';
   for(const calendar of [
     {windowsUpsert:[],windowIdsRemove:[oldWindow]},
     {ruleChanges:[],windowsUpsert:[],windowIdsRemove:[oldWindow]},
   ]) {
-    const result=await handlerHarness('WORKER',text,providerWorker('WORKER_AVAILABILITY',text,{
+    const result=await handlerHarness('WORKER',text,providerWorker('CORRECTION',text,{
       patch:{bio:'Radim lekturu.',availability:calendar},
       availabilityChange:{kind:'PATCH',scope:'MIXED',evidence:text},
       taxonomyDecisions:[],serviceModeChangesJson:'[]',

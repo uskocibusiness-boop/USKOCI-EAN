@@ -25,3 +25,19 @@ test('retired role-transfer store and lexical client classifier are physically a
  const walk=dir=>fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(dir,e.name)):/\.(?:[cm]?[jt]s|tsx|jsx)$/.test(e.name)?[path.join(dir,e.name)]:[]);
  assert.deepEqual(walk(root).filter(file=>/\b(?:aiRoleHandoff|stageRoleHandoffText|takeRoleHandoffText|isExplicitWorkerOffer|oppositeInterviewDomain|AiRoleSuggestion)\b/.test(fs.readFileSync(file,'utf8'))),[]);
 });
+
+test('fresh application receipt suggestion is account-owned, one-use, worker-only and never automatic',()=>{
+ const ts=require('typescript'), file='src/data/aiCorrectionIntent.ts', js=ts.transpileModule(source(file),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ const module={exports:{}},accountId='00000000-0000-4000-8000-000000000001',cid='00000000-0000-4000-8000-000000000002',owner={accountId,accountRevision:3};
+ let session={user:{id:accountId},accountRevision:3};
+ new Function('require','module','exports',js)(name=>{assert.equal(name,'../store/sesija');return {sesijaSada:()=>session};},module,module.exports);
+ const {rememberApplicationServiceSuggestion:remember,takeAiCorrection:take}=module.exports;
+ for(const value of ['', ' ', 'x'.repeat(161),'a\n b',null])assert.equal(remember(owner,value),null);
+ const hint=remember(owner,'Lektura');assert.equal(hint.target,'worker.skills');assert.equal(hint.suggestedInput,'Želim da dodam uslugu: Lektura.');
+ assert.equal(take(hint.token,owner,'task',cid),null);
+ session={user:{id:accountId},accountRevision:4};assert.equal(take(hint.token,{...owner,accountRevision:4},'worker',cid),null);
+ session={user:{id:accountId},accountRevision:3};assert.equal(take(hint.token,owner,'worker',cid),hint);assert.equal(take(hint.token,owner,'worker',cid),null);
+ const apply=source('src/app/(app)/prilike/[id]/prijava.tsx');assert.match(apply,/rememberApplicationServiceSuggestion\(\{accountId:user.id,accountRevision\},service\)/);
+ const route=source('src/app/(app)/profil/razgovor.tsx');assert.match(route,/next.suggestedInput && !draftText.current && !pending.current/);
+ const start=route.indexOf('const next=takeAiCorrection(correctionToken');const end=route.indexOf('const correctPart=',start);assert.doesNotMatch(route.slice(start,end),/api\.send\(|\bsubmit\(/);
+});

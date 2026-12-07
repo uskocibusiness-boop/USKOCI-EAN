@@ -18,7 +18,7 @@ const WORDS = {
   'worker.identity': ['O meni', 'Napišite kako želite da Vas predstavimo drugim ljudima.'],
 } as const;
 export type AiCorrectionTarget = keyof typeof WORDS;
-export type AiCorrectionIntent = Readonly<{ token: string; target: AiCorrectionTarget; title: string; hint: string }>;
+export type AiCorrectionIntent = Readonly<{ token: string; target: AiCorrectionTarget; title: string; hint: string; suggestedInput?: string }>;
 type Handoff = Readonly<ReceiptAccount & { conversationId?: string; intent: AiCorrectionIntent }>;
 const pending = new Map<string, Handoff>();
 let sequence = 0;
@@ -36,6 +36,20 @@ export function rememberAiCorrection(owner: ReceiptAccount, target: AiCorrection
   const intent = Object.freeze({ token: `ai-correction-${++sequence}`, target, title, hint });
   pending.set(intent.token, { ...owner, conversationId, intent });
   if (pending.size > 20) pending.delete(pending.keys().next().value!);
+  return intent;
+}
+
+/** An explicit fresh application receipt may offer a bounded service label to JA MOGU.
+ * It carries no other conversation, history, consent, or automatic submission. */
+export function rememberApplicationServiceSuggestion(owner: ReceiptAccount, service: string): AiCorrectionIntent | null {
+  if (!owns(owner) || typeof service !== 'string') return null;
+  const label = service.trim();
+  if (!label || label.length > 160 || /[\u0000-\u001f\u007f]/u.test(label)) return null;
+  const topic = rememberAiCorrection(owner, 'worker.skills');
+  if (!topic) return null;
+  const intent = Object.freeze({ ...topic, suggestedInput: `Želim da dodam uslugu: ${label}.`,
+    hint: `Ako nudite uslugu „${label}“, dopunite ili pošaljite predlog. Ništa nije dodato do potvrde.` });
+  pending.set(intent.token, { ...owner, intent });
   return intent;
 }
 

@@ -336,7 +336,14 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
     // or consuming its one-use topic while a previous turn is unresolved.
     if(!accountId||!shownConversationId||shownSaved||!writable||!foreground||!focus.current||!enabled)return;
     const next=takeAiCorrection(correctionToken,{accountId,accountRevision},'worker',shownConversationId);
-    if(next){setCorrection(next);showPanel('chat');}
+    if(next){
+      setCorrection(next);showPanel('chat');
+      // Explicit post-application suggestion, not a transfer from MENI TREBA.
+      // Never replace an existing unsent message or start an AI request here.
+      if(next.suggestedInput && !draftText.current && !pending.current){
+        draftRevision.current+=1;draftText.current=next.suggestedInput;setInput(next.suggestedInput);
+      }
+    }
   },[correctionToken,accountId,accountRevision,shownConversationId,shownSaved,writable,foreground,enabled,showPanel]));
   const correctPart=(next:WorkerAiPart|'details')=>{
     if(!canAct()||!enabled||!writable||!data||data.saved||!accountId)return;

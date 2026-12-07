@@ -15,7 +15,7 @@ import { useIzvor } from '../../../../store/uloga';
 import { ApplicationComposerPresentation, ComposerUnavailable, type ApplicationDraft } from '../../../../ui/v2/ApplicationComposerPresentation';
 import { ApplicationReceiptServiceOffer } from '../../../../ui/workerProfile/ApplicationServiceOffer';
 import { applicationServiceOfferV2Built } from '../../../../data/applicationServiceOfferGate';
-import { stageRoleHandoffText } from '../../../../data/aiRoleHandoff.mjs';
+import { rememberApplicationServiceSuggestion } from '../../../../data/aiCorrectionIntent';
 
 /** The phone could not keep the request: a fresh read of the task cannot fix that, so no refresh is offered beside it. */
 const NOT_SAVED_ON_DEVICE = 'Prijava nije sačuvana na telefonu. Oslobodite prostor na telefonu i pokušajte ponovo.';
@@ -329,8 +329,9 @@ export default function Prijava() {
       onDismiss={() => { if (current()) { session.offerReceiptId = null; render(v => v + 1); } }}
       openProfile={() => { if (current()) router.push('/profil/razgovor'); }}
       service={currentNeed.detalji?.kategorija?.trim() || currentNeed.naslov}
-      openConversation={suggestion => { if (!current()) return; const handoffToken = stageRoleHandoffText('WORKER', suggestion);
-        router.push(handoffToken ? { pathname: '/profil/razgovor', params: { handoffToken } } : '/profil/razgovor'); }} /> : undefined}
+      openConversation={service => { if (!current() || !user?.id) return;
+        const topic = rememberApplicationServiceSuggestion({accountId:user.id,accountRevision},service);
+        router.push(topic ? { pathname: '/profil/razgovor', params: { aiCorrection:topic.token } } : '/profil/razgovor'); }} /> : undefined}
     submit={submit} back={back} refresh={refresh} reset={reset} pendingHelp={pendingHelp}
     openApplications={() => { if (!current() || !data.receipt || session.navigated) return; session.navigated = true;
       router.replace({ pathname: '/moje-prijave', params: { prijavaId: data.receipt.prijavaId, nova: '1' } }); }} />;

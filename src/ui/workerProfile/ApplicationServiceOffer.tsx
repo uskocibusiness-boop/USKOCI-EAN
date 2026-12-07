@@ -168,7 +168,7 @@ const styles = StyleSheet.create({ body: { gap: 12 } });
  * the existing JA MOGU conversation with the service as an editable suggestion; nothing is sent until the person sends it.
  */
 export function ApplicationServiceSuggestion({ service, openConversation, onDismiss }: {
-  service: string; openConversation: (suggestion: string) => void; onDismiss?: () => void;
+  service: string; openConversation: (service: string) => void; onDismiss?: () => void;
 }) {
   const [dismissed, setDismissed] = useState(false);
   if (dismissed) return null;
@@ -178,7 +178,7 @@ export function ApplicationServiceSuggestion({ service, openConversation, onDism
       <T variant="bodyStrong" accessibilityLiveRegion="polite">Usluga nije dodata. Možete je dodati u JA MOGU.</T>
       {name ? <T variant="meta">{name}</T> : null}
       <V2Action compact label="Dodajte ovu uslugu u JA MOGU"
-        onPress={() => openConversation(name ? `Želim da dodam uslugu: ${name}.` : 'Želim da dodam uslugu iz prijave.')} />
+        onPress={() => openConversation(name)} />
       <V2Action compact kind="quiet" label="Ne sada" onPress={() => { setDismissed(true); onDismiss?.(); }} />
     </View>
   </Section>;
@@ -186,7 +186,7 @@ export function ApplicationServiceSuggestion({ service, openConversation, onDism
 
 /** The receipt entry: the signed v2 offer only in a build whose server contract is approved; otherwise the suggestion. */
 export function ApplicationReceiptServiceOffer({ service, openConversation, ...props }: Parameters<typeof ApplicationServiceOffer>[0] & {
-  service: string; openConversation: (suggestion: string) => void;
+  service: string; openConversation: (service: string) => void;
 }) {
   return applicationServiceOfferV2Built() ? <ApplicationServiceOffer {...props} />
     : <ApplicationServiceSuggestion service={service} openConversation={openConversation} onDismiss={props.onDismiss} />;

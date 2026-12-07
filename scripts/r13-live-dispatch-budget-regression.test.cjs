@@ -149,5 +149,7 @@ test('WI-61: the client has no urgency reader, badge, activation or field left',
 test('retired worker profile projection can omit available_now without breaking the profile reader',()=>{
  const source=fs.readFileSync(path.join(__dirname,'../src/data/supabaseIzvor.ts'),'utf8');
  assert.equal(source.includes("typeof data.available_now !== 'boolean'"),false);
- assert.match(source,/dostupanOdmah: false/);
+ assert.match(source,/decodeOwnedWorkerProfile\(raw, account\.accountId\)/);
+ const projection=fs.readFileSync(path.join(__dirname,'../src/data/ownedWorkerProfileProjection.ts'),'utf8');
+ assert.doesNotMatch(projection,/data\.available_now|dostupanOdmah:|data\.team_capacity|data\.capacity_revision/);
 });
