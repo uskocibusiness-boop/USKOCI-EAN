@@ -183,12 +183,12 @@ test('uncertain initial read and uncertain Save can only recover through a fresh
    save:async()=>{calls.push(['save']);return {ok:false,kod:'APPLICATION_SERVICE_UNCONFIRMED',poruka:'Potvrda nije stigla.'};}}},
  });
  const C=h.load(MODULE).ApplicationServiceOffer;
- const r=await mount(C,{input,receiptOnly:true,openProfile:()=>{}});
+ const r=await mount(C,{input,openProfile:()=>{}});
  try{
   assert.match(text(r),/Proverite stanje dodavanja usluge/);
   await press(target(r,'Pokušajte ponovo'));
   assert.deepEqual(calls,[['read',false],['read',false]]);
-  await press(target(r,'Dodajte uslugu u radni profil'));
+  await press(target(r,'Dodajte'));
   assert.deepEqual(calls,[['read',false],['read',false],['read',true],['save']]);
   assert.doesNotMatch(text(r),/Dodato u radni profil/);
   await press(target(r,'Pokušajte ponovo'));
