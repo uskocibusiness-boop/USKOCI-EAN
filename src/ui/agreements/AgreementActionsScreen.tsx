@@ -218,7 +218,7 @@ export function AgreementActionsScreen({ agreementId, start }: {
   const mutualCurrent = useCallback(() => sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision
     && !['background','inactive'].includes(AppState.currentState), [accountId, accountRevision]);
   const mutual = snapshot && state.phase === 'READY' && (snapshot.agreementStatus === 'CONFIRMED' || snapshot.agreementStatus === 'CANCELLED')
-    ? <MutualCancelSection key={`${agreementId}:${snapshot.agreementVersion}:${snapshot.agreementStatus}`} agreementId={agreementId} account={account}
+    ? <MutualCancelSection key={`${accountId}:${accountRevision}:${agreementId}:${snapshot.agreementVersion}:${snapshot.agreementStatus}`} agreementId={agreementId} account={account}
       termsVersion={snapshot.agreementStatus === 'CONFIRMED' ? snapshot.agreementVersion : null} counterpartName={snapshot.counterpartName ?? null}
       current={mutualCurrent} disabled={busy || !!form || !!review} onEnded={() => run('refresh')}
       onCancelAlone={snapshot.actions.canCancel ? () => openForm('CANCEL') : undefined} />
