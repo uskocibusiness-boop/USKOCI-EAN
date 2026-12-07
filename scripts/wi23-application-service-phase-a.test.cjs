@@ -119,7 +119,7 @@ test('independent scope flag is fail-closed and does not read the older offer se
 test('disabled direct service offer also fences Save of a previously prepared receipt',async()=>{
  const id='11111111-1111-4111-8111-111111111111';
  const intent={accountId:id,accountRevision:1,applicationId:id,applicationVersion:1,needId:id,profileId:id};
- const review={expiresAt:new Date(Date.now()+60000).toISOString(),classificationCandidates:[{reason:'APPLICATION_SERVICE:'+id+':1'}]};
+ const review={accountId:id,profileId:id,expiresAt:new Date(Date.now()+60000).toISOString(),classificationCandidates:[{reason:'APPLICATION_SERVICE:'+id+':1'}]};
  const value={state:'READY',review};
  for(const enabled of [false,true]){
   const saves=[];
