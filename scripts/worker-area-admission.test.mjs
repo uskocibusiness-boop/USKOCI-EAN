@@ -154,3 +154,17 @@ describe('Worker geocoder keeps distinct same-name OSM objects unresolved',()=>{
     assert.equal(resolved.latitude,44.1);assert.equal(resolved.longitude,20.1);
   });
 });
+
+test('verbatim user biography keeps geographic experience without granting work coverage', () => {
+  for(const bio of ['Završio sam fakultet u Srbiji.','Radno iskustvo sam stekao u Vojvodini.','Искуство сам стекао у Србији.']) {
+    const output={safety:'ALLOW',assistantMessage:'U redu.',patch:{bio}};
+    const context={candidate:{bio:'Prethodni opis',workAreas:[]}};
+    const result=guardWorkerAreaOutput(output,bio,context);
+    assert.equal(result.patch.bio,bio);
+    assert.equal(Object.hasOwn(result.patch,'areaRequests'),false);
+    assert.deepEqual(context.candidate.workAreas,[]);
+    const rejected=guardWorkerAreaOutput({...output,patch:{bio,areaRequests:[{kind:'RADIUS',countryCode:'RS',query:'Novi Sad',radiusKm:50}]}},bio,context);
+    assert.equal(rejected.safety,'CLARIFY');assert.equal(Object.hasOwn(rejected.patch,'bio'),false);
+    assert.equal(Object.hasOwn(rejected.patch,'areaRequests'),false);
+  }
+});
