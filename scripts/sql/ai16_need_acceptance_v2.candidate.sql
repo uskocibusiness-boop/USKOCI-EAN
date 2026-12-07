@@ -29,6 +29,35 @@ BEGIN
  THEN RAISE EXCEPTION 'BATCH_LEGACY_CATALOG_RETIRED' USING errcode='42501'; END IF;$new$);
  IF (SELECT to_jsonb(p)-'prosrc' FROM pg_proc p WHERE p.oid=target) IS DISTINCT FROM original THEN RAISE EXCEPTION 'AI16_LEGACY_CATALOG_WRITER_METADATA_DRIFT'; END IF;
 END $legacy_catalog_writer$;
+
+-- Remaining legacy catalog mutation boundaries. Preserve their existing
+-- lock order, ACL, exact committed replay and pre-cutover behavior. The
+-- resolver may still return a previously stored receipt, or defer unsafe
+-- input without changing the catalog; no new legacy catalog mutation.
+DO $remaining_legacy_catalog_writers$
+DECLARE r record; target regprocedure; d text; original jsonb; replacement text;
+BEGIN
+ FOR r IN SELECT * FROM (VALUES
+  ('private.taxonomy_register_low_risk_v1(text,text,boolean)','0d5cfd4bb317e095d3e83d68e6ddc20b','{postgres=X/postgres,service_role=X/postgres}',false,$anchor$ FROM private.work_taxonomy_control WHERE singleton FOR UPDATE;$anchor$,'TAXONOMY_LEGACY_REGISTRATION_RETIRED'),
+  ('private.taxonomy_resolve_turn_catalog_v1(uuid,text,jsonb,text)','8dd195ba4fae726a5c43abc76165041c','{postgres=X/postgres}',false,$anchor$   SELECT catalog_version INTO version FROM private.work_taxonomy_control WHERE singleton FOR UPDATE;$anchor$,'TURN_LEGACY_CATALOG_RETIRED'),
+  ('public.rpc_taxonomy_commit_admission_service(uuid)','e6386a77920c45eaf917d6fbf69afcec','{postgres=X/postgres,service_role=X/postgres}',true,$anchor$  FROM private.work_taxonomy_control WHERE singleton FOR UPDATE;$anchor$,'ADMISSION_LEGACY_CATALOG_RETIRED')
+ ) AS v(signature,definition_md5,expected_acl,expected_definer,anchor,error_code)
+ LOOP
+  target:=to_regprocedure(r.signature);
+  IF target IS NULL OR (SELECT md5(pg_get_functiondef(p.oid)) FROM pg_proc p
+   WHERE p.oid=target AND p.proacl::text=r.expected_acl AND p.provolatile='v'
+    AND p.prosecdef=r.expected_definer AND pg_get_userbyid(p.proowner)='postgres')
+    IS DISTINCT FROM r.definition_md5
+  THEN RAISE EXCEPTION 'AI16_LEGACY_CATALOG_WRITER_PREIMAGE_DRIFT: %',r.signature; END IF;
+  SELECT pg_get_functiondef(p.oid),to_jsonb(p)-'prosrc' INTO d,original FROM pg_proc p WHERE p.oid=target;
+  IF array_length(string_to_array(d,r.anchor),1) IS DISTINCT FROM 2
+  THEN RAISE EXCEPTION 'AI16_LEGACY_CATALOG_WRITER_ANCHOR_DRIFT: %',r.signature; END IF;
+  replacement:=r.anchor||E'\n IF EXISTS(SELECT 1 FROM private.work_taxonomy_categories WHERE state=''ESTABLISHED'' AND node_kind=''ROOT'')\n THEN RAISE EXCEPTION '||quote_literal(r.error_code)||E' USING errcode=''42501''; END IF;';
+  EXECUTE replace(d,r.anchor,replacement);
+  IF (SELECT to_jsonb(p)-'prosrc' FROM pg_proc p WHERE p.oid=target) IS DISTINCT FROM original
+  THEN RAISE EXCEPTION 'AI16_LEGACY_CATALOG_WRITER_METADATA_DRIFT: %',r.signature; END IF;
+ END LOOP;
+END $remaining_legacy_catalog_writers$;
 CREATE OR REPLACE FUNCTION private.needs_sync_taxonomy_category_trigger_fn()
  RETURNS trigger
  LANGUAGE plpgsql

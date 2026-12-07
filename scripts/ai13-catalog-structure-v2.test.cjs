@@ -659,7 +659,40 @@ test('AI-15.3 existing owned binding candidate is source-only and pairs V2 with 
   assert.ok(legacyWriter);
   await db.exec(legacyWriter.definition);
   await db.exec("REVOKE ALL ON FUNCTION public.rpc_taxonomy_commit_reviewed_batch_service(uuid,uuid,text,uuid,jsonb) FROM PUBLIC,anon,authenticated,service_role; GRANT EXECUTE ON FUNCTION public.rpc_taxonomy_commit_reviewed_batch_service(uuid,uuid,text,uuid,jsonb) TO service_role;");
+  // Real DEV definitions and exact ACLs for the other legacy catalog writers.
+  // The representative admission/hint rows and risk-policy fixture are not hosted E2E.
+  await db.exec("alter table private.work_taxonomy_control add column auto_registration_enabled boolean default true, add column max_auto_creates_per_hour integer default 10; create table private.work_taxonomy_admissions_v1(id uuid primary key,owner_account_id uuid,status text,plan jsonb,plan_digest text,approved_at timestamptz,expires_at timestamptz,catalog_version bigint,catalog_fingerprint text,result jsonb)");
+  for(const sig of ['private.taxonomy_register_low_risk_v1(text,text,boolean)','private.taxonomy_resolve_turn_catalog_v1(uuid,text,jsonb,text)','public.rpc_taxonomy_commit_admission_service(uuid)']){
+   const row=archive.signatures.find(x=>x.signature===sig);assert.ok(row,sig);
+   await db.exec(row.definition);
+   await db.exec("REVOKE ALL ON FUNCTION "+sig+" FROM PUBLIC,anon,authenticated,service_role");
+   if(sig!=='private.taxonomy_resolve_turn_catalog_v1(uuid,text,jsonb,text)')await db.exec("GRANT EXECUTE ON FUNCTION "+sig+" TO service_role");
+  }
   await db.exec(acceptSql.replace(/DO \$ai16_source_only\$[\s\S]*?\$ai16_source_only\$;/,'').replace(/DO \$ai16_preimage\$[\s\S]*?\$ai16_preimage\$;/,''));
+  // Active typed root blocks all three remaining catalog mutation boundaries.
+  const fencedSnapshot=await boundSnapshot(db);
+  await assert.rejects(db.query("select private.taxonomy_register_low_risk_v1('Test usluga','LOW_RISK_VERIFIED',true)"),/TAXONOMY_LEGACY_REGISTRATION_RETIRED/);
+  const oldHint=id(91),oldAdmission=id(92),oldDigest='b'.repeat(64);
+  await db.exec("create or replace function auth.jwt() returns jsonb language sql as $select '{\"role\":\"service_role\"}'::jsonb$");
+  await db.query("insert into private.work_taxonomy_gemini_turn_hints_v1(id,account_id,catalog_version,proposals) values($1,$2,1,'[]')",[oldHint,owner]);
+  const resolveOld=async()=>(await db.query("select private.taxonomy_resolve_turn_catalog_v1($1,$2,'[]','ALLOW') v",[oldHint,oldDigest])).rows[0].v;
+  await assert.rejects(resolveOld(),/TURN_LEGACY_CATALOG_RETIRED/);
+  assert.equal((await db.query("select catalog_resolution from private.work_taxonomy_gemini_turn_hints_v1 where id=$1",[oldHint])).rows[0].catalog_resolution,null);
+  const storedHint={state:'RESOLVED',inputDigest:oldDigest,items:[]};
+  await db.query("update private.work_taxonomy_gemini_turn_hints_v1 set catalog_resolution=$2::jsonb where id=$1",[oldHint,JSON.stringify(storedHint)]);
+  assert.deepEqual(await resolveOld(),storedHint);
+  await db.query("insert into private.work_taxonomy_admissions_v1(id,owner_account_id,status,plan,plan_digest,approved_at,expires_at,catalog_version) select $1,$2,'APPROVED',p,encode(extensions.digest(convert_to(p::text,'UTF8'),'sha256'),'hex'),statement_timestamp(),statement_timestamp()+interval '1 hour',1 from (select jsonb_build_object('action','CREATE_CHILD') p) x",[oldAdmission,owner]);
+  const commitOld=async()=>(await db.query("select public.rpc_taxonomy_commit_admission_service($1) v",[oldAdmission])).rows[0].v;
+  await assert.rejects(commitOld(),/ADMISSION_LEGACY_CATALOG_RETIRED/);
+  assert.equal((await db.query("select status from private.work_taxonomy_admissions_v1 where id=$1",[oldAdmission])).rows[0].status,'APPROVED');
+  const storedAdmission={admissionId:oldAdmission,categoryId:broad};
+  await db.query("update private.work_taxonomy_admissions_v1 set status='COMMITTED',result=$2::jsonb where id=$1",[oldAdmission,JSON.stringify(storedAdmission)]);
+  assert.deepEqual(await commitOld(),storedAdmission);
+  assert.deepEqual(await boundSnapshot(db),fencedSnapshot);
+  await db.query("delete from private.work_taxonomy_gemini_turn_hints_v1 where id=$1",[oldHint]);
+  await db.query("delete from private.work_taxonomy_admissions_v1 where id=$1",[oldAdmission]);
+  await db.exec("create or replace function auth.jwt() returns jsonb language sql as $select '{\"role\":\"authenticated\"}'::jsonb$");
+
   await db.exec("create trigger fixture_typed_category before insert or update of category on public.needs for each row execute function private.needs_sync_taxonomy_category_trigger_fn(); create trigger fixture_saved_queue after insert on private.ai_task_review_commands for each row execute function private.taxonomy_queue_review_after_save_v1()");
   const current=await boundSnapshot(db);
   const nc=singlePassCapturePlanV2({envelope:current,purpose:'NEED_SERVICE',expectedItems:modes,decisions:modes.map(m=>({...m,action:'REUSE_EXISTING',categoryId:broad,parentId:'',path:[],ambiguityPrompt:''}))});
