@@ -650,3 +650,37 @@ test('worker V2 active readback is tied to the same signed saved identity and fr
  assert.match(part,/IS DISTINCT FROM 'CATALOG_TREE_V2' AND \(/);
  assert.match(part,/r\.created_at<=s\.created_at AND s\.created_at<=r\.expires_at/);
 });
+
+test('existing service RPC and Edge typed loader agree on full and conditional snapshots; no write or stale fallback',async()=>{
+ const db=await setup();
+ try{
+  await db.exec(candidate.replace(guard,''));
+  const root='00000000-0000-4000-8000-000000000001',svc='00000000-0000-4000-8000-000000000002';
+  await db.query("insert into private.work_taxonomy_categories(id,parent_id,label,state,node_kind) values($1,null,'USKOČI','ESTABLISHED','ROOT'),($2,$1,'Molerski radovi','ESTABLISHED','SERVICE')",[root,svc]);
+  await db.query("insert into private.work_taxonomy_category_modes values($1,'ON_SITE')",[svc]);
+  await db.exec("create schema auth; create function auth.jwt() returns jsonb language sql as $$select jsonb_build_object('role',current_setting('fixture.jwt',true))$$;");
+  const src=read('sql/ai16_typed_catalog_transport.candidate.sql');
+  await assert.rejects(db.exec(src),/TYPED_TRANSPORT_INTEGRAL_REVIEW_REQUIRED/);
+  await db.exec('ROLLBACK');
+  await db.exec(src.replace(/DO \$typed_transport_guard\$[\s\S]*?\$typed_transport_guard\$;/,'').replace(/DO \$typed_transport_preimage\$[\s\S]*?\$typed_transport_preimage\$;/,''));
+  await db.exec("revoke execute on function public.rpc_taxonomy_query_catalog_service(jsonb) from public,anon,authenticated; grant execute on function public.rpc_taxonomy_query_catalog_service(jsonb) to service_role; grant usage on schema private,auth to service_role; grant select on private.work_taxonomy_control,private.work_taxonomy_categories,private.work_taxonomy_category_modes to service_role; set fixture.jwt='service_role'; set role service_role;");
+  const {loadBoundCatalogTreeV2}=await import('../supabase/functions/_shared/catalogTreeV2.mjs');
+  const calls=[];
+  const request=async(name,args)=>{assert.equal(name,'rpc_taxonomy_query_catalog_service');calls.push(args.p_query);return {ok:true,data:(await db.query('select public.rpc_taxonomy_query_catalog_service($1::jsonb) v',[JSON.stringify(args.p_query)])).rows[0].v};};
+  const first=await loadBoundCatalogTreeV2(request);assert.equal(first.snapshot.nodes.length,2);
+  assert.equal(await loadBoundCatalogTreeV2(request,undefined,first),first);
+  assert.deepEqual(calls[1],{operation:'TYPED_TREE_V2',catalogVersion:1,catalogFingerprint:first.catalogFingerprint});
+  await assert.rejects(request('rpc_taxonomy_query_catalog_service',{p_query:{operation:'TYPED_TREE_V2',catalogVersion:1}}),/TAXONOMY_QUERY_INVALID/);
+  await db.exec("reset role; update private.work_taxonomy_categories set label='Molerski i farbarski radovi' where id='"+svc+"'; set role service_role;");
+  const changed=await loadBoundCatalogTreeV2(request,undefined,first);
+  assert.equal(changed.snapshot.version,first.snapshot.version);
+  assert.notEqual(changed.catalogFingerprint,first.catalogFingerprint);
+  await assert.rejects(loadBoundCatalogTreeV2(async()=>({ok:false}),undefined,first),/CATALOG_V2_UNAVAILABLE/);
+  await assert.rejects(loadBoundCatalogTreeV2(async()=>({ok:true,data:{schema:'CATALOG_TREE_V2_NOT_MODIFIED',catalogVersion:1,catalogFingerprint:changed.catalogFingerprint}}),undefined,first),/CATALOG_V2_CACHE_BINDING_INVALID/);
+  const aborted=new AbortController();aborted.abort();
+  await assert.rejects(loadBoundCatalogTreeV2(request,aborted.signal,first),/CATALOG_V2_ABORTED/);
+  await db.exec("reset role; set fixture.jwt='authenticated';");
+  await assert.rejects(request('rpc_taxonomy_query_catalog_service',{p_query:{operation:'TYPED_TREE_V2'}}),/TAXONOMY_QUERY_DENIED/);
+  assert.equal((await db.query("select has_function_privilege('authenticated','private.taxonomy_catalog_snapshot_v2()','EXECUTE') v")).rows[0].v,false);
+ }finally{await db.close()}
+});
