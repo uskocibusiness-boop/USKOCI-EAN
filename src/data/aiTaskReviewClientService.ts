@@ -201,11 +201,12 @@ export function decodeAiTaskReview(raw: unknown, accountId: string): AiTaskRevie
         !Array.isArray(r.classificationCandidates) || !Array.isArray(r.reviewedServiceModes) ||
         (!typed && r.reviewedServiceModes.length !== 0)) return null;
     const items = r.classificationCandidates;
+    const reviewedServiceModes: unknown[] = r.reviewedServiceModes;
     if (typed && r.classificationState==='READY') {
       const category=publicProjection.find(f=>f?.key==='need.category'&&f.status!=='UNKNOWN')?.value;
-      if(typeof category!=='string'||!modes.length||r.reviewedServiceModes.length!==modes.length)return null;
+      if(typeof category!=='string'||!modes.length||reviewedServiceModes.length!==modes.length)return null;
       const slots=modes.map(mode=>({service:category,mode}));
-      if(slots.some(slot=>r.reviewedServiceModes.filter(x=>{
+      if(slots.some(slot=>reviewedServiceModes.filter(x=>{
         const item=record(x);
         return item&&only(item,['service','mode'])&&item.service===slot.service&&item.mode===slot.mode;
       }).length!==1))return null;
@@ -273,14 +274,14 @@ export function decodeAiTaskReview(raw: unknown, accountId: string): AiTaskRevie
       signedSemantic=decodeTaxonomySemanticReviewCandidates(r.semanticReviewCandidates,
         r.classificationCatalogVersion,typeof category?.value==='string'?[category.value]:[],mode)??undefined;
       if(!signedSemantic)return null;
-    } else if (items.length !== 0 || r.reviewedServiceModes.length!==0 || (typed&&r.canAccept) || r.classificationCatalogVersion !== null ||
+    } else if (items.length !== 0 || reviewedServiceModes.length!==0 || (typed&&r.canAccept) || r.classificationCatalogVersion !== null ||
       r.classificationCatalogFingerprint !== null) return null;
     signedClassification = {
       classificationState:r.classificationState,
       classificationCandidates:items as SignedNeedClassification[],
       classificationCatalogVersion:r.classificationCatalogVersion as number | null,
       classificationCatalogFingerprint:r.classificationCatalogFingerprint as string | null,
-      reviewedServiceModes:typed?r.reviewedServiceModes as TypedCatalogReviewSlot[]:[],
+      reviewedServiceModes:typed?reviewedServiceModes as TypedCatalogReviewSlot[]:[],
       ...(typed?{classificationCatalogSchema:'CATALOG_TREE_V2' as const}:{}),
       ...(signedSemantic?{semanticReviewCandidates:signedSemantic}:{}),
     };

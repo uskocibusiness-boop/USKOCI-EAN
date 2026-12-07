@@ -187,3 +187,7 @@ Central CODEX_PLAN_RADA.md now records the actual candidate status, all remainin
 
 ## Application offer client compatibility
 Inspected current app receipt reader after introducing typed candidates. Existing reserved APPLICATION_SERVICE reason/categoryLabel is a separate old source-bound offer protocol; explicitly narrow to its own shape, never treat an ordinary typed proposal as that receipt. Existing feature gate remains off until its server contract is ready. This addresses concrete unsafe property access found in source; full TypeScript result pending (previous failing job log unavailable). No DEV writes.
+
+
+## 07.12.2026 — CI checkpoint stabilization (source)
+Read the actual jobs from run 47827497463 on fc19f625: TS18046/TS7006 in decodeAiTaskReview and one full regression failure in mixed stale review (old v_need.accepts_remote literal). Preserve the Array.isArray admission and use a local unknown[] inside the callback; no any escape, no removed slot validation. Update existing stale review assertion to require the current signed V2 scope and the same geographic guard; retain all existing ownership/revision/receipt checks, add rejection of the obsolete column reference. The existing ai13 SQL fixture executes current signed manual scope options independently of proactive matching; it is not full application transaction qualification. No SQL behavior change, DEV/PROD write, or paid call. Fresh complete CI pending.

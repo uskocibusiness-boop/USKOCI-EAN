@@ -57,7 +57,10 @@ test('mixed stale review uses explicit scope across owned read, command and snap
  assert.ok(sql.includes('SOURCE_ONLY'));
  assert.ok(sql.includes('rpc_resolve_stale_response_with_scope_v2'));
  assert.ok(sql.includes('provider_capacity_category_id, execution_scope'));
- assert.ok(sql.includes('assert_application_execution_scope_v1(v_need.id,v_actor,v_need.execution_location_mode,v_need.accepts_remote,p_execution_scope,v_match)'));
+ // Reconfirmation uses current-revision signed task scope, not a second needs column.
+ assert.ok(sql.includes("assert_application_execution_scope_v1(v_need.id,v_actor,v_need.execution_location_mode,(v_need.execution_location_mode IN ('STATIONARY','AREA_BASED') AND private.taxonomy_need_scope_admitted_v2(v_need.id,'REMOTE')),p_execution_scope,v_match)"));
+ assert.ok(sql.includes('WHERE private.taxonomy_need_scope_admitted_v2(p_need_id,s.scope)'));
+ assert.ok(!sql.includes('v_need.accepts_remote'));
  assert.ok(client.includes('new Set(scopes).size!==scopes.length'));
  assert.ok(writer.includes('receipt.executionScope!==input.executionScope'));
  assert.ok(route.includes('matchingExecutionScopes?.includes(value)'));
