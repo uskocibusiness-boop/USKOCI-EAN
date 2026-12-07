@@ -84,8 +84,21 @@ export function decodeApplicationServiceResult(raw: unknown, input: ApplicationS
   const handoff = row.handoff === null ? null : decodeServiceHandoff(row.handoff);
   if (!review || !sameId(review.profileId, input.profileId) || review.activate || !review.canAccept
     || review.classificationState !== 'READY' || (row.handoff !== null && (!handoff || row.mode !== 'REMOTE'))) return null;
-  // The separate application-offer protocol still uses its exact reserved V1
-  // source marker. An ordinary typed proposal must never be accepted here.
+  // New direct offers carry their origin in the server-digested review,
+  // not in a classification reason. Historical V1 receipts remain readable.
+  if(review.classificationCatalogSchema==='CATALOG_TREE_V2'){
+    const source=review.applicationServiceSource;
+    if(!source||!sameId(source.applicationId,input.applicationId)||source.applicationVersion!==input.applicationVersion
+      ||!sameId(source.needId,input.needId)||!sameId(source.categoryId,row.categoryId)||source.service!==row.service
+      ||!selectedModes||JSON.stringify(applicationServiceModes(source.selectedModes))!==JSON.stringify(selectedModes)
+      ||!selectedModes.includes(row.mode))return null;
+    const target=review.classificationCandidates?.find(p=>p.action==='REUSE_EXISTING'&&'schema' in p
+      &&sameId(p.categoryId,source.categoryId)&&p.service===source.service&&p.mode===row.mode);
+    if(!target||JSON.stringify(target.handoff??null)!==JSON.stringify(handoff))return null;
+    return {state:row.state as ApplicationServiceReview['state'],service:row.service,mode:row.mode,categoryId:row.categoryId,handoff,review,selectedModes,
+      declaration:{capacity:source.capacity,previousRevision:source.previousRevision}};
+  }
+  // A legacy marker identifies only a historical V1 receipt.
   const plans = review.classificationCandidates?.filter(plan => 'reason' in plan && plan.reason === `APPLICATION_SERVICE:${input.applicationId.toLowerCase()}:${input.applicationVersion}`);
   const categoryId=row.categoryId;
   const modes=selectedModes??[row.mode];
@@ -124,7 +137,7 @@ export const applicationServiceClientService = {
         const result=decodeApplicationServiceResult(raw,input);
         if(!result)return null;
         if(result.state==='NONE')return !prepare&&result.offer?result:null;
-        if(!result.selectedModes||prepare&&(JSON.stringify(result.selectedModes)!==JSON.stringify(selected)||result.declaration?.capacity!==declaration?.capacity||result.declaration?.previousRevision!==declaration?.previousRevision||!identity||!sameApplicationServiceIdentity(identity,result)))return null;
+        if(!result.selectedModes||prepare&&(result.review.classificationCatalogSchema!=='CATALOG_TREE_V2'||JSON.stringify(result.selectedModes)!==JSON.stringify(selected)||result.declaration?.capacity!==declaration?.capacity||result.declaration?.previousRevision!==declaration?.previousRevision||!identity||!sameApplicationServiceIdentity(identity,result)))return null;
         return result;
       },
     });
@@ -137,8 +150,15 @@ export const applicationServiceClientService = {
     if (value.state !== 'READY' || !sameId(value.review.accountId, input.accountId)
       || !sameId(value.review.profileId, input.profileId) || !timestamp(value.review.expiresAt)
       || Date.parse(value.review.expiresAt) <= Date.now()
-      || !value.review.classificationCandidates?.some(plan => 'reason' in plan && plan.reason ===
-        `APPLICATION_SERVICE:${input.applicationId.toLowerCase()}:${input.applicationVersion}`)) {
+      || value.review.classificationCatalogSchema!=='CATALOG_TREE_V2') {
+      return failure('APPLICATION_SERVICE_EXPIRED', 'Usluga nije dodata. Pokušajte ponovo.');
+    }
+    const source=value.review.applicationServiceSource;
+    if(!source||!sameId(source.applicationId,input.applicationId)||source.applicationVersion!==input.applicationVersion
+      ||!sameId(source.needId,input.needId)||!sameId(source.categoryId,value.categoryId)||source.service!==value.service
+      ||!value.selectedModes||JSON.stringify(applicationServiceModes(source.selectedModes))!==JSON.stringify(applicationServiceModes(value.selectedModes))
+      ||!source.selectedModes.includes(value.mode)||source.capacity!==value.declaration?.capacity
+      ||source.previousRevision!==value.declaration?.previousRevision) {
       return failure('APPLICATION_SERVICE_EXPIRED', 'Usluga nije dodata. Pokušajte ponovo.');
     }
     // Existing signed Save/outbox/binder, with one stable key after an app restart.
