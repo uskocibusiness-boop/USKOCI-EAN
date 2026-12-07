@@ -762,7 +762,7 @@ export const agreementClientService: AgreementService = {
         const row = record(raw);
         if (!row || !sameId(row.id, id) || !uuid(row.requesterAccountId) || !uuid(row.workerAccountId)
           || sameId(row.requesterAccountId, row.workerAccountId)
-          || (!sameId(row.requesterAccountId, owner.accountId) && !sameId(row.workerAccountId, owner.accountId))) return null;
+          || (row.requesterAccountId !== owner.accountId && row.workerAccountId !== owner.accountId)) return null;
         return { document: row };
       },
     });
