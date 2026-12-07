@@ -16,13 +16,13 @@ function load(answer) {
   const session = { user: { id: REQ }, accountRevision: 1 };
   const transport = {
     auth: { getUser: async () => ({ data: { user: session.user }, error: null }) },
-    rpc: async (name, args) => { calls.push({ name, args }); return answer(name, args); },
+    rpc: (name, args) => { const call={name,args}; calls.push(call); const response=Promise.resolve(answer(name,args)); return Object.assign(response,{abortSignal(signal){call.signal=signal;return response;}}); },
   };
   const h = createHarness({
     'src/data/supabaseClient.ts': { supabaseKlijent: () => transport, supabase: transport },
     'src/store/sesija.ts': { sesijaSada: () => session, koristiSesiju: () => session },
   });
-  return { calls, account: { accountId: REQ, accountRevision: 1 }, svc: h.load('src/data/agreementClientService.ts'),
+  return { calls, session, account: { accountId: REQ, accountRevision: 1 }, svc: h.load('src/data/agreementClientService.ts'),
     completion: h.load('src/data/agreementCompletion.ts') };
 }
 const stale = () => ({ data: null, error: { message: 'STALE_REVIEW_REQUIRED', code: 'P0001', details: '3' } });
@@ -93,4 +93,27 @@ test('decline: the retry key belongs to the whole command, so a refreshed applic
   }).load('src/data/applicationDeclineClientService.ts');
   const r = await declineApplication({ prijavaId: AGR, potrebaRevizija: 2, verzija: 3, clientRequestId: 'odbijanje-12345678' });
   assert.equal(r.kod, 'IDEMPOTENCY_KEY_REUSED'); assert.match(r.poruka, /Osvežite prijave/);
+});
+
+test('worker completion accepts only a real server instant and never replays an unknown write',async()=>{
+ for(const value of [null,true,123,'','tomorrow','2026-02-29T10:00:00Z','2026-12-07T25:00:00Z']){
+  const h=load(()=>({data:value,error:null}));
+  const r=await h.svc.agreementClientService.oznaciZavrsetak(AGR,2);
+  assert.equal(r.ok,false);assert.equal(r.kod,'COMPLETION_RECEIPT_INVALID');assert.equal(h.calls.length,1);
+  assert.ok(h.calls[0].signal instanceof AbortSignal);
+ }
+ const h=load(()=>({data:'2026-12-08T10:00:00Z',error:null}));
+ assert.deepEqual(await h.svc.agreementClientService.oznaciZavrsetak(AGR,2),{ok:true,podatak:{rokPotvrdeIso:'2026-12-08T10:00:00Z'}});
+});
+test('both completion actions discard an old account generation without replay',async()=>{
+ for(const worker of [true,false]){
+  let resolve;const answer=new Promise(r=>{resolve=r});
+  const h=load(()=>answer);
+  const pending=worker?h.svc.agreementClientService.oznaciZavrsetak(AGR,2):h.svc.agreementClientService.potvrdiZavrsetak(AGR,2);
+  assert.equal(h.calls.length,1);assert.ok(h.calls[0].signal instanceof AbortSignal);
+  h.session.accountRevision++;
+  resolve({data:worker?'2026-12-08T10:00:00Z':{agreementId:AGR,state:'COMPLETED',completedAt:'2026-12-07T10:00:00Z',idempotentReplay:false,authoritative:true},error:null});
+  const r=await pending;
+  assert.equal(r.ok,false);assert.equal(r.kod,'AUTH_ACCOUNT_CHANGED');assert.equal(h.calls.length,1);
+ }
 });
