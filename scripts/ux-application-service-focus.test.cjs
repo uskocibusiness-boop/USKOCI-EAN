@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const {React,RTR,createHarness,deferred,mount,nodes,target,press,unmount}=require('./ux-component-harness.cjs');
 const MODULE='src/ui/workerProfile/ApplicationServiceOffer.tsx';
 const input={accountId:'owner',accountRevision:1,applicationId:'application',applicationVersion:1,needId:'need',profileId:'profile'};
-const result=state=>({ok:true,podatak:{state}});
+const result=state=>({ok:true,podatak:state==='NONE'?{state,offer:{service:'Krečenje',categoryId:'category',modes:['ON_SITE'],providerCapacity:'PRIVATE',capacityRevision:2}}:{state,service:'Krečenje',categoryId:'category',mode:'ON_SITE',selectedModes:['ON_SITE'],declaration:{capacity:'PRIVATE',previousRevision:2}}});
 const alreadyPresent={ok:false,kod:'APPLICATION_SERVICE_ALREADY_PRESENT',poruka:'Ova usluga i način rada već su u Vašem profilu.'};
 async function setup(reads=[result('SAVED')],props={}){
  const calls=[],timers=new Map(),focus={};let i=0,tid=0;const control={valid:true,read:()=>reads[Math.min(i++,reads.length-1)],save:()=>result('SAVED')};
