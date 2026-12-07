@@ -206,8 +206,18 @@ test('invalid service label is withheld before the strict writer rejects the who
 
 test('availability-only intent cannot smuggle a service mutation',async()=>{
   const current='Mogu odmah.';
-  const out=await mutation({kind:'WORKER_AVAILABILITY',current,changes:[change('ADD','Prevođenje',current)]});
-  assert.equal(out.valid,false); assert.equal(Object.hasOwn(out.output.patch,'skills'),false);
+  const h=await helper,d=await decision('WORKER_AVAILABILITY',current);
+  assert.equal(d.valid,true,'recognize old cached shape without allowing writes');
+  assert.equal(h.intentAllowsDomain(d,'WORKER'),false);
+  const guarded=h.guardInterviewIntentOutput({...worker(),providerCapacityChangesJson:'[{"service":"Prevođenje","capacity":"PRIVATE"}]'},d,'WORKER');
+  assert.deepEqual(guarded.patch,{availability:null});
+  assert.deepEqual(guarded.serviceChanges,[]);
+  assert.deepEqual(guarded.taxonomyDecisions,[]);
+  assert.equal(guarded.serviceModeChangesJson,'[]');
+  assert.equal(guarded.providerCapacityChangesJson,'[]');
+  assert.equal(h.conversationIntentHint(d,'ALLOW','WORKER'),null);
+  assert.equal(h.conversationIntentHint(d,'ALLOW','NEED'),null);
+  assert.match(guarded.assistantMessage,/Raspored rada se ne čuva u profilu/);
 });
 
 test('rejected mode metadata cannot reclassify an unmentioned preserved service',async()=>{
@@ -336,7 +346,6 @@ for(const [kind,current] of [
 
 test('empty service plan remains valid for non-service Worker changes',async()=>{
   for(const [kind,current] of [
-    ['WORKER_AVAILABILITY','Dostupan sam vikendom.'],
     ['WORKER_AREA','Radim u Novom Sadu.'],
     ['CONTINUE','Imam kombi, ali ne radim utovar.'],
   ]) {
@@ -503,4 +512,21 @@ test('service mutation quote cannot use label-style folding, but service label r
   }
   const out=await mutation({current,base:['Košenje trave'],changes:[change('ADD','KOSENJE TRAVE',current)]});
   assert.equal(out.valid,true);assert.deepEqual(out.output.patch.skills,['Košenje trave']);
+});
+
+test('AI-12.13 fresh model schemas omit retired availability intent in both domains; old output freezes all writes',async()=>{
+ const h=await helper;
+ for(const workerFinish of [false,true]){
+   const schema=h.withConversationIntentSchema({properties:{},required:[]},workerFinish);
+   assert.ok(!schema.properties.conversationIntent.properties.kind.enum.includes('WORKER_AVAILABILITY'));
+   assert.equal(schema.properties.conversationIntent.properties.kind.enum.includes('WORKER_FINISH'),workerFinish);
+ }
+ for(const current of ['Mogu odmah.','Доступан сам викендом.']) for(const domain of ['NEED','WORKER']){
+   const d=await decision('WORKER_AVAILABILITY',current);
+   assert.equal(h.intentAllowsDomain(d,domain),false);
+   const out=h.guardInterviewIntentOutput(domain==='NEED'?need():worker(),d,domain);
+   if(domain==='NEED'){assert.deepEqual(out.facts,[]);assert.equal(out.locationDecision.explicitConfirmation,false);}
+   else {assert.deepEqual(out.patch,{availability:null});assert.deepEqual(out.serviceChanges,[]);}
+   assert.deepEqual(out.taxonomyDecisions,[]);assert.equal(h.conversationIntentHint(d,'ALLOW',domain),null);
+ }
 });

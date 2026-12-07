@@ -5,9 +5,12 @@ export const INTERVIEW_INTENT_CAPABILITY = 'v1';
 export const INTERVIEW_INTENT_SCHEMA = 'AI_CONVERSATION_INTENT_V1';
 export const CONVERSATION_INTENT_KINDS = [
   'NEED_REQUEST', 'NEED_EDIT', 'WORKER_OFFER', 'WORKER_ADD_SERVICE',
-  'WORKER_REMOVE_SERVICE', 'WORKER_EDIT_SERVICE', 'WORKER_AVAILABILITY',
+  'WORKER_REMOVE_SERVICE', 'WORKER_EDIT_SERVICE',
   'WORKER_AREA', 'CORRECTION', 'CONTINUE', 'QUESTION', 'MIXED', 'UNCLEAR',
 ];
+// Compatibility only: an old cached model response may still use this kind.
+// It is never advertised to a new model or allowed to modify any facts.
+const RETIRED_WORKER_INTENT = 'WORKER_AVAILABILITY';
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const exact = (value, keys) => record(value) && Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
 const safeText = (value, max) => typeof value === 'string' && value.length <= max
@@ -79,7 +82,7 @@ export function takeConversationIntent(value, currentText) {
   if (!record(value)) return { output: value, intent: { kind: 'UNCLEAR', evidence: '' }, valid: false };
   const { conversationIntent, ...output } = value;
   const valid = exact(conversationIntent, ['kind', 'evidence'])
-    && (CONVERSATION_INTENT_KINDS.includes(conversationIntent.kind) || conversationIntent.kind === 'WORKER_FINISH')
+    && (CONVERSATION_INTENT_KINDS.includes(conversationIntent.kind) || conversationIntent.kind === 'WORKER_FINISH' || conversationIntent.kind === RETIRED_WORKER_INTENT)
     && safeText(conversationIntent.evidence, 500)
     && (currentQuote(conversationIntent.evidence, currentText)
       || ['CONTINUE', 'UNCLEAR'].includes(conversationIntent.kind) && conversationIntent.evidence === '');
@@ -95,7 +98,7 @@ export function intentAllowsDomain(decision, domain) {
   return domain === 'NEED'
     ? ['NEED_REQUEST', 'NEED_EDIT'].includes(kind)
     : ['WORKER_OFFER', 'WORKER_ADD_SERVICE', 'WORKER_REMOVE_SERVICE', 'WORKER_EDIT_SERVICE',
-        'WORKER_AVAILABILITY', 'WORKER_AREA', 'WORKER_FINISH'].includes(kind);
+        'WORKER_AREA', 'WORKER_FINISH'].includes(kind);
 }
 
 /** Remove proposed writes before the ordinary strict field parsers/writers. */
@@ -119,7 +122,8 @@ export function guardInterviewIntentOutput(value, decision, domain) {
   if (!safetyHold && kind !== 'QUESTION') {
     // A role mismatch freezes edits; it never recommends another chat.
     // Keep the user in the selected domain. The fallback asks only about that domain.
-    const localQuestion = domain === 'NEED' ? 'Koji zadatak Vam je potreban?' : 'Koju uslugu želite da ponudite?';
+    const localQuestion = domain === 'NEED' ? 'Koji zadatak Vam je potreban?' : kind === RETIRED_WORKER_INTENT
+      ? 'Raspored rada se ne čuva u profilu. Koju uslugu želite da ponudite?' : 'Koju uslugu želite da ponudite?';
     assistantMessage = (decision.valid && (kind === 'MIXED' || kind === 'UNCLEAR'))
       ? clarificationQuestion(value.assistantMessage) || localQuestion
       : localQuestion;
@@ -145,7 +149,7 @@ export function guardInterviewIntentOutput(value, decision, domain) {
 export function conversationIntentHint(decision, safety, domain) {
   if (!decision?.valid || !['NEED', 'WORKER'].includes(domain)) return null;
   const kind = decision.intent.kind;
-  if (domain === 'NEED' && kind.startsWith('WORKER_')
+  if (kind === RETIRED_WORKER_INTENT || domain === 'NEED' && kind.startsWith('WORKER_')
     || domain === 'WORKER' && kind.startsWith('NEED_')) return null;
   return ['ALLOW', 'CLARIFY'].includes(safety)
     ? { schemaVersion: INTERVIEW_INTENT_SCHEMA, ...decision.intent,
@@ -163,7 +167,7 @@ export const workerServiceChangesSchema = { type: 'ARRAY', maxItems: 24, items: 
 
 export function workerServiceChangesInstruction() {
   return 'serviceChanges is the ONLY service edit plan; NEVER output patch.skills. ADD new concrete work or EXACT existing label for an explicit re-offer (idempotent REUSE). Do NOT return [] for an explicit re-offer. REMOVE EXACT existing label; REPLACE EXACT old label with corrected work. {action,service,replacement,evidence}; replacement="" for ADD/REMOVE. Every operation needs verbatim CURRENT USER evidence (1–500 characters). '
-    + 'Preserve unmentioned services and independent bio changes. No duplicate/conflicting targets, style renames, speculative additions or negative capabilities. An exclusion narrows only the relevant service; REPLACE the combined scope or clarify. Knowledge, equipment, examples, questions and another person’s skills are not offers. Suggestions require explicit current-user agreement. Availability/area/mode contracts separate.';
+    + 'Preserve unmentioned services and independent bio changes. No duplicate/conflicting targets, style renames, speculative additions or negative capabilities. An exclusion narrows only the relevant service; REPLACE the combined scope or clarify. Knowledge, equipment, examples, questions and another person’s skills are not offers. Suggestions require explicit current-user agreement. Area/mode contracts separate.';
 }
 
 /** Translate a quoted mutation plan into the existing writer's complete list. */

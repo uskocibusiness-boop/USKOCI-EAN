@@ -749,7 +749,9 @@ test('Worker actual Edge: a recurring statement cannot become today-only availab
       const availability = { windowsUpsert: [{ id: null, startsAt: '2026-11-07T07:00:00Z',
         endsAt: '2026-11-07T21:00:00Z', state: 'AVAILABLE', label: 'Danas' }] };
       const result = await handlerHarness('WORKER', text, providerWorker('WORKER_AVAILABILITY', text, {
-        patch: { availability }, availabilityChange: { kind: 'PATCH', scope, evidence: text },
+        patch: { availability, bio:'Izmišljena promena opisa', displayName:'Izmišljeno ime' },
+        serviceChanges:[{action:'ADD',service:'Prevođenje',replacement:'',evidence:text}],
+        availabilityChange: { kind: 'PATCH', scope, evidence: text },
       }), { skills: ['Lektura tekstova'] }).run();
       assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify({ events: result.events, logs: result.logs }));
       assert.deepEqual(result.writes[0].args.p_output.patch, {}, 'No dated window may reach the canonical writer');
@@ -776,6 +778,8 @@ test('Worker actual Edge: paused now toggle is rejected without changing weekly 
   assert.equal(Object.hasOwn(schema.properties, 'availabilityChange'), false, 'fresh schema must not solicit retired availability');
   assert.equal(schema.required.includes('availabilityChange'), false);
   assert.equal(Object.hasOwn(schema.properties.patch.properties, 'availability'), false);
+  assert.ok(!schema.properties.conversationIntent.properties.kind.enum.includes('WORKER_AVAILABILITY'));
+  assert.equal(Object.hasOwn(result.events.at(-1), 'conversationIntent'), false);
 });
 
 test('Worker actual Edge: historical availability evidence cannot authorize a new calendar change', async () => {
