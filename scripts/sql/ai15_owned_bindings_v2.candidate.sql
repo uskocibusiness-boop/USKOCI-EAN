@@ -23,6 +23,8 @@ DECLARE
  v_need public.needs%ROWTYPE;
  v_plan jsonb;v_item jsonb;v_category uuid;v_scope text;v_service text;v_category_version bigint;
  v_expected_digest text;v_result jsonb;v_v2 boolean;v_handoff jsonb;
+ v_facts jsonb;v_seen_modes text[]:=ARRAY[]::text[];v_item_mode text;
+ v_current_category uuid;v_item_count integer;v_index integer;
 BEGIN
  PERFORM private.closure_assert_open(p_owner_account_id);
  IF coalesce(auth.jwt()->>'role','')<>'service_role' THEN
@@ -49,17 +51,21 @@ BEGIN
    OR v_batch.result->'requiresBinding' IS DISTINCT FROM 'true'::jsonb
    OR v_batch.result->'capabilityAuthority' IS DISTINCT FROM '"NONE"'::jsonb
    OR v_batch.result->'notificationAuthority' IS DISTINCT FROM '"NONE"'::jsonb
-   OR jsonb_typeof(v_batch.result->'items')<>'array'
-   OR jsonb_array_length(v_batch.result->'items')<>1 THEN
+   OR jsonb_typeof(v_batch.result->'items') IS DISTINCT FROM 'array'
+   OR jsonb_typeof(v_batch.plans) IS DISTINCT FROM 'array' THEN
    RAISE EXCEPTION 'NEED_BINDER_ADMISSION_NOT_COMMITTED' USING errcode='42501';
  END IF;
+ v_item_count:=jsonb_array_length(v_batch.result->'items');
+ IF (v_v2 AND v_item_count NOT BETWEEN 1 AND 2) OR (NOT v_v2 AND v_item_count<>1)
+   OR jsonb_array_length(v_batch.plans)<>v_item_count
+ THEN RAISE EXCEPTION 'NEED_BINDER_ADMISSION_NOT_COMMITTED' USING errcode='42501'; END IF;
  SELECT * INTO v_review FROM private.ai_task_reviews r
   WHERE r.id=p_source_review_id AND r.account_id=p_owner_account_id FOR SHARE;
  IF NOT FOUND OR (v_review.envelope->>'classificationCatalogSchema' IS NOT DISTINCT FROM 'CATALOG_TREE_V2') IS DISTINCT FROM v_v2
    OR v_review.envelope->>'classificationState'<>'READY'
    OR v_review.envelope->>'displayedContentDigest' IS DISTINCT FROM v_batch.review_digest
    OR v_review.envelope->'classificationCandidates' IS DISTINCT FROM v_batch.plans
-   OR jsonb_array_length(coalesce(v_review.envelope->'classificationCandidates','[]'::jsonb))<>1 THEN
+   OR jsonb_array_length(coalesce(v_review.envelope->'classificationCandidates','[]'::jsonb))<>v_item_count THEN
    RAISE EXCEPTION 'NEED_BINDER_REVIEW_NOT_BOUND' USING errcode='42501';
  END IF;
  v_expected_digest:=encode(extensions.digest(jsonb_build_object('envelope',
@@ -73,16 +79,35 @@ BEGIN
     AND c.need_revision=p_need_revision
     AND c.state IN ('ACCEPTED','EVALUATING','EVALUATED','PUBLISHED') FOR SHARE;
  IF NOT FOUND THEN RAISE EXCEPTION 'NEED_BINDER_SAVE_REQUIRED' USING errcode='42501'; END IF;
- v_plan:=v_batch.plans->0;
- v_item:=v_batch.result->'items'->0;
- IF v_plan->>'mode' IS DISTINCT FROM v_item->>'mode'
-   OR private.taxonomy_normalize_v1(v_plan->>'service')
-      IS DISTINCT FROM private.taxonomy_normalize_v1(v_item->>'service')
-   OR v_plan->>'action' NOT IN ('REUSE_EXISTING','EXTEND_MODE','CREATE_CHILD','CREATE_NEW_BRANCH')
- THEN RAISE EXCEPTION 'NEED_BINDER_CATEGORY_RECEIPT_INVALID' USING errcode='42501'; END IF;
- v_category:=(v_item->>'categoryId')::uuid;
- IF v_v2 AND (v_plan->>'action' IN ('REUSE_EXISTING','EXTEND_MODE') AND v_plan->>'categoryId' IS DISTINCT FROM v_category::text) THEN
-  RAISE EXCEPTION 'NEED_BINDER_CATEGORY_RECEIPT_INVALID' USING errcode='42501'; END IF;
+ IF v_v2 THEN
+  v_facts:=private.taxonomy_need_review_facts_v2(v_review.envelope);
+  IF jsonb_array_length(v_facts->'slots')<>v_item_count
+  THEN RAISE EXCEPTION 'NEED_BINDER_REVIEW_NOT_BOUND' USING errcode='42501'; END IF;
+  v_handoff:=NULLIF(v_facts->'handoff','null'::jsonb);
+ END IF;
+ FOR v_index IN 0..v_item_count-1 LOOP
+  v_plan:=v_batch.plans->v_index;
+  v_item:=v_batch.result->'items'->v_index;
+  v_item_mode:=v_item->>'mode';
+  IF v_plan->>'mode' IS DISTINCT FROM v_item_mode
+   OR coalesce(v_item_mode,'') NOT IN ('ON_SITE','REMOTE')
+   OR v_item_mode=ANY(v_seen_modes)
+   OR private.taxonomy_normalize_v1(v_plan->>'service') IS DISTINCT FROM private.taxonomy_normalize_v1(v_item->>'service')
+   OR coalesce(v_plan->>'action','') NOT IN ('REUSE_EXISTING','EXTEND_MODE','CREATE_CHILD','CREATE_NEW_BRANCH')
+   OR jsonb_typeof(v_item->'categoryId') IS DISTINCT FROM 'string'
+  THEN RAISE EXCEPTION 'NEED_BINDER_CATEGORY_RECEIPT_INVALID' USING errcode='42501'; END IF;
+  v_current_category:=(v_item->>'categoryId')::uuid;
+  IF v_index=0 THEN v_category:=v_current_category;v_service:=v_item->>'service'; END IF;
+  IF v_current_category IS DISTINCT FROM v_category OR v_item->>'service' IS DISTINCT FROM v_service
+  THEN RAISE EXCEPTION 'NEED_BINDER_CATEGORY_RECEIPT_INVALID' USING errcode='42501'; END IF;
+  IF v_v2 AND (
+   NOT (v_facts->'slots' @> jsonb_build_array(jsonb_build_object('service',v_item->'service','mode',v_item->'mode')))
+   OR (v_plan->>'action' IN ('REUSE_EXISTING','EXTEND_MODE') AND v_plan->>'categoryId' IS DISTINCT FROM v_category::text)
+   OR (v_item_mode='REMOTE' AND v_item->'handoff' IS DISTINCT FROM v_handoff)
+   OR (v_item_mode='ON_SITE' AND v_item?'handoff'))
+  THEN RAISE EXCEPTION 'NEED_BINDER_CATEGORY_RECEIPT_INVALID' USING errcode='42501'; END IF;
+  v_seen_modes:=array_append(v_seen_modes,v_item_mode);
+ END LOOP;
  v_category_version:=v_batch.catalog_version;
  SELECT * INTO v_need FROM public.needs n WHERE n.id=p_need_id FOR UPDATE;
  IF NOT FOUND OR v_need.requester_account_id<>p_owner_account_id OR
@@ -90,22 +115,24 @@ BEGIN
    RAISE EXCEPTION 'NEED_BINDER_CURRENT_REVISION_REQUIRED' USING errcode='PT409';
  END IF;
  v_scope:=private.taxonomy_execution_scope_v1(v_need.execution_location_mode);
- IF v_scope IS NULL OR v_scope<>v_item->>'mode'
-   OR private.taxonomy_normalize_v1(v_need.category)
-      <>private.taxonomy_normalize_v1(v_item->>'service')
+ IF v_scope IS NULL OR NOT (v_scope=ANY(v_seen_modes))
+   OR private.taxonomy_normalize_v1(v_need.category) IS DISTINCT FROM private.taxonomy_normalize_v1(v_service)
+   OR (v_v2 AND v_need.execution_location_mode IS DISTINCT FROM v_facts->>'geographyMode')
  THEN RAISE EXCEPTION 'NEED_BINDER_SERVICE_OR_MODE_STALE' USING errcode='PT409'; END IF;
- -- Both public projection and routing were saved from the same signed fact.
- v_handoff:=CASE WHEN v_v2 THEN v_item->'handoff' ELSE v_plan->'handoff' END;
- IF (v_scope='REMOTE' AND private.taxonomy_handoff_valid_v1(v_handoff) IS DISTINCT FROM true)
+ -- All selected modes belong to the same task revision. The physical anchor
+ -- is not a reason to drop the independently signed REMOTE alternative.
+ IF NOT v_v2 THEN v_handoff:=v_plan->'handoff'; END IF;
+ IF ('REMOTE'=ANY(v_seen_modes) AND private.taxonomy_handoff_valid_v1(v_handoff) IS DISTINCT FROM true)
     OR (SELECT d.handoff FROM public.need_requirement_details d WHERE d.need_id=p_need_id)
       IS DISTINCT FROM v_handoff THEN
    RAISE EXCEPTION 'NEED_BINDER_HANDOFF_STALE' USING errcode='PT409';
  END IF;
- PERFORM 1 FROM private.work_taxonomy_categories c
-  JOIN private.work_taxonomy_category_modes m ON m.category_id=c.id
-  WHERE c.id=v_category AND c.state='ESTABLISHED' AND m.execution_scope=v_scope
-   AND (NOT v_v2 OR c.node_kind='SERVICE');
- IF NOT FOUND THEN RAISE EXCEPTION 'NEED_BINDER_CATEGORY_RETIRED' USING errcode='42501'; END IF;
+ IF EXISTS(SELECT 1 FROM unnest(v_seen_modes) m(scope)
+  WHERE NOT EXISTS(SELECT 1 FROM private.work_taxonomy_categories c
+   JOIN private.work_taxonomy_category_modes cm ON cm.category_id=c.id
+   WHERE c.id=v_category AND c.state='ESTABLISHED' AND cm.execution_scope=m.scope
+    AND (NOT v_v2 OR c.node_kind='SERVICE')))
+ THEN RAISE EXCEPTION 'NEED_BINDER_CATEGORY_RETIRED' USING errcode='42501'; END IF;
  IF v_need.category_id IS NOT NULL AND v_need.category_id<>v_category THEN
    RAISE EXCEPTION 'NEED_BINDER_CONFLICTING_EXISTING_CATEGORY' USING errcode='PT409'; END IF;
  PERFORM 1 FROM private.work_taxonomy_need_snapshots s
@@ -124,6 +151,7 @@ BEGIN
    'needId',p_need_id,'needRevision',p_need_revision,'categoryId',v_category,
    'catalogVersion',v_category_version,
    'dispatchAuthority','NONE','notificationAuthority','NONE');
+ IF v_v2 THEN v_result:=v_result||jsonb_build_object('executionScopes',v_facts->'scopes'); END IF;
  INSERT INTO private.work_taxonomy_need_bindings_v1
   (owner_account_id,request_key,source_review_id,need_id,need_revision,
    category_id,catalog_version,result)

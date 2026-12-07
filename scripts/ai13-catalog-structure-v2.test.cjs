@@ -319,7 +319,7 @@ test('AI-14.4 existing signed review and save receipt authorize V2 catalog commi
   const ndecision={...d,mode:'ON_SITE',action:'REUSE_EXISTING'};
   const nslots=[{service:d.service,mode:'ON_SITE'}];
   const nc=singlePassCapturePlanV2({envelope:nenv,purpose:'NEED_SERVICE',expectedItems:nslots,decisions:[ndecision]});
-  const ndoc={reviewId:nreview,accountId:owner,canAccept:true,classificationState:'READY',classificationCatalogSchema:'CATALOG_TREE_V2',classificationCatalogVersion:nenv.snapshot.version,classificationCatalogFingerprint:nenv.catalogFingerprint,classificationCandidates:nc.proposals,location:{geography:{mode:'STATIONARY'}},publicProjection:[{key:'need.category',status:'NEEDS_CONFIRMATION',value:d.service}]};
+  const ndoc={reviewId:nreview,accountId:owner,canAccept:true,classificationState:'READY',classificationCatalogSchema:'CATALOG_TREE_V2',classificationCatalogVersion:nenv.snapshot.version,classificationCatalogFingerprint:nenv.catalogFingerprint,classificationCandidates:nc.proposals,reviewedServiceModes:nslots,location:{geography:{mode:'STATIONARY'}},publicProjection:[{key:'need.category',status:'NEEDS_CONFIRMATION',value:d.service}]};
   const signNeed=async(doc)=>(await db.query("select $1::jsonb||jsonb_build_object('displayedContentDigest',encode(extensions.digest(jsonb_build_object('envelope',$1::jsonb,'policy','{}'::jsonb)::text,'sha256'),'hex')) as v",[JSON.stringify(doc)])).rows[0].v;
   const nbad=await signNeed({...ndoc,location:{geography:{mode:'REMOTE'}}});
   await db.query("insert into private.ai_task_reviews(id,account_id,policy_binding,envelope,expires_at) values($1,$2,'{}',$3::jsonb,'2027-01-01')",[nreview,owner,JSON.stringify(nbad)]);
@@ -331,7 +331,7 @@ test('AI-14.4 existing signed review and save receipt authorize V2 catalog commi
   assert.equal(Object.hasOwn(nr.items[0],'handoff'),false);
   const rreview='00000000-0000-4000-8000-000000000022',rrequest='00000000-0000-4000-8000-000000000033';
   const rc=singlePassCapturePlanV2({envelope:nenv,purpose:'NEED_SERVICE',expectedItems:[{service:d.service,mode:'REMOTE'}],decisions:[{...d,action:'REUSE_EXISTING'}]});
-  const rdoc={...ndoc,reviewId:rreview,location:{geography:{mode:'REMOTE'}},classificationCandidates:rc.proposals,publicProjection:[...ndoc.publicProjection,{key:'need.handoff',status:'NEEDS_CONFIRMATION',value:{required:false}}]};
+  const rdoc={...ndoc,reviewId:rreview,location:{geography:{mode:'REMOTE'}},classificationCandidates:rc.proposals,reviewedServiceModes:[{service:d.service,mode:'REMOTE'}],publicProjection:[...ndoc.publicProjection,{key:'need.handoff',status:'NEEDS_CONFIRMATION',value:{required:false}}]};
   const conflict=await signNeed({...rdoc,classificationCandidates:rc.proposals.map(p=>({...p,handoff:{required:true}}))});
   await db.query("insert into private.ai_task_reviews(id,account_id,policy_binding,envelope,expires_at) values($1,$2,'{}',$3::jsonb,'2027-01-01')",[rreview,owner,JSON.stringify(conflict)]);
   await db.query("insert into private.ai_task_review_commands values($1,$2,$3,'ACCEPTED','2026-12-07')",[rreview,owner,rrequest]);
@@ -340,6 +340,24 @@ test('AI-14.4 existing signed review and save receipt authorize V2 catalog commi
   const rr=await commit(owner,rrequest,'NEED_SERVICE',rreview);
   assert.deepEqual(rr.items[0].handoff,{required:false});
   assert.deepEqual(await commit(owner,rrequest,'NEED_SERVICE',rreview),rr);
+  // Both execution modes must be explicitly signed for the SAME service and
+  // physical anchor; REMOTE handoff is required only on the REMOTE item.
+  const mreview='00000000-0000-4000-8000-000000000023',mrequest='00000000-0000-4000-8000-000000000034';
+  const mslots=[...nslots,{service:d.service,mode:'REMOTE'}];
+  const mc=singlePassCapturePlanV2({envelope:nenv,purpose:'NEED_SERVICE',expectedItems:mslots,decisions:[ndecision,{...d,action:'REUSE_EXISTING'}]});
+  const mdoc={...rdoc,reviewId:mreview,location:{geography:{mode:'STATIONARY'}},reviewedServiceModes:mslots,classificationCandidates:mc.proposals};
+  const putMixed=async doc=>{await db.query("insert into private.ai_task_reviews(id,account_id,policy_binding,envelope,expires_at) values($1,$2,'{}',$3::jsonb,'2027-01-01') on conflict(id) do update set envelope=excluded.envelope",[mreview,owner,JSON.stringify(await signNeed(doc))]);};
+  await putMixed({...mdoc,publicProjection:ndoc.publicProjection});
+  await db.query("insert into private.ai_task_review_commands values($1,$2,$3,'ACCEPTED','2026-12-07')",[mreview,owner,mrequest]);
+  await assert.rejects(commit(owner,mrequest,'NEED_SERVICE',mreview),/CATALOG_V2_REVIEW_FACTS_INVALID/);
+  await putMixed({...mdoc,location:{geography:{mode:'REMOTE'}}});
+  await assert.rejects(commit(owner,mrequest,'NEED_SERVICE',mreview),/CATALOG_V2_REVIEW_FACTS_INVALID/);
+  await putMixed({...mdoc,reviewedServiceModes:[mslots[0],mslots[0]]});
+  await assert.rejects(commit(owner,mrequest,'NEED_SERVICE',mreview),/CATALOG_V2_REVIEW_FACTS_INVALID/);
+  await putMixed(mdoc);
+  const mr=await commit(owner,mrequest,'NEED_SERVICE',mreview);
+  assert.deepEqual(mr.items,[{service:d.service,mode:'ON_SITE',categoryId:service},{service:d.service,mode:'REMOTE',categoryId:service,handoff:{required:false}}]);
+  assert.deepEqual(await commit(owner,mrequest,'NEED_SERVICE',mreview),mr);
  }finally{await db.close()}
 });
 
@@ -401,12 +419,12 @@ test('AI-15.1 shared scope fit requires current signed task and active frozen wo
   await db.query("insert into private.work_taxonomy_worker_capabilities values($1,$2,now(),false)",[worker,broad]);
   await db.query("insert into private.taxonomy_confirmed_worker_modes_v1 values($1,$2,'ON_SITE',$3,$4,true,null),($1,$2,'REMOTE',$3,$4,true,'{\"required\":false}')",[worker,broad,review,request]);
   const bindNeed=async(number,category,scope,revision=1,handoff=null)=>{
-   const need=id(number),nr=id(number+100),rq=id(number+200);
-   await db.query("insert into public.needs values($1,$2,$3,$4,$5)",[need,category,revision,owner,scope==='REMOTE'?'REMOTE':'STATIONARY']);
+   const need=id(number),nr=id(number+100),rq=id(number+200),scopes=Array.isArray(scope)?scope:[scope];
+   await db.query("insert into public.needs values($1,$2,$3,$4,$5)",[need,category,revision,owner,scopes.includes('ON_SITE')?'STATIONARY':'REMOTE']);
    if(handoff)await db.query("insert into public.need_requirement_details values($1,$2::jsonb)",[need,JSON.stringify(handoff)]);
    await db.query("insert into private.work_taxonomy_need_snapshots values($1,$2,$3,1,true,'CONFIRMED')",[need,revision,category]);
-   await db.query("insert into private.work_taxonomy_need_bindings_v1 values($1,$2,$3,$4,$5,$6,1,'{\"status\":\"BOUND_NEED_REVISION_V2\"}')",[owner,rq,nr,need,revision,category]);
-   await db.query("insert into private.work_taxonomy_review_batches_v1(owner_account_id,request_key,source_review_id,purpose,catalog_version,result) values($1,$2,$3,'NEED_SERVICE',1,$4::jsonb)",[owner,rq,nr,JSON.stringify({schema:'CATALOG_REVIEW_BATCH_V2',status:'COMMITTED_V2',items:[{categoryId:category,mode:scope,...(scope==='REMOTE'?{handoff}: {})}]})]);
+   await db.query("insert into private.work_taxonomy_need_bindings_v1 values($1,$2,$3,$4,$5,$6,1,$7::jsonb)",[owner,rq,nr,need,revision,category,JSON.stringify({status:'BOUND_NEED_REVISION_V2',executionScopes:scopes})]);
+   await db.query("insert into private.work_taxonomy_review_batches_v1(owner_account_id,request_key,source_review_id,purpose,catalog_version,result) values($1,$2,$3,'NEED_SERVICE',1,$4::jsonb)",[owner,rq,nr,JSON.stringify({schema:'CATALOG_REVIEW_BATCH_V2',status:'COMMITTED_V2',items:scopes.map(mode=>({categoryId:category,mode,...(mode==='REMOTE'?{handoff}: {})}))})]);
    await db.query("insert into private.ai_task_review_commands values($1,$2,$3,$4,$5,'PUBLISHED')",[nr,owner,rq,need,revision]);
    return need;
   };
@@ -416,6 +434,10 @@ test('AI-15.1 shared scope fit requires current signed task and active frozen wo
   assert.equal(await fit(deep),'INHERITED_STANDARD');assert.equal(await fit(other),'NO_SAFE_MATCH');
   assert.equal(await fit(narrow,'REMOTE'),'NO_SAFE_MATCH');assert.equal(await fit(rem,'REMOTE'),'INHERITED_STANDARD');
   assert.equal(await fit(badHandoff,'REMOTE'),'NO_SAFE_MATCH');
+  const mixed=await bindNeed(28,child,['ON_SITE','REMOTE'],1,{required:false});
+  assert.equal(await fit(mixed),'INHERITED_STANDARD');assert.equal(await fit(mixed,'REMOTE'),'INHERITED_STANDARD');
+  await db.query("update private.work_taxonomy_need_bindings_v1 set result=jsonb_set(result,'{executionScopes}','[\"ON_SITE\"]') where need_id=$1",[mixed]);
+  assert.equal(await fit(mixed),'INHERITED_STANDARD');assert.equal(await fit(mixed,'REMOTE'),'NO_SAFE_MATCH');
   // Matching must consume the same handoff that was signed, not merely a compatible mutable row.
   await db.query("update public.need_requirement_details set handoff='{\"required\":true}' where need_id=$1",[rem]);
   await db.exec("update private.taxonomy_confirmed_worker_modes_v1 set handoff='{\"required\":true}' where execution_scope='REMOTE'");
@@ -506,17 +528,17 @@ test('AI-15.3 existing owned binding candidate is source-only and pairs V2 with 
   assert.deepEqual(await bind(),receipt);
   assert.deepEqual((await db.query("select capacity,revision from private.provider_capacity_declarations_v1")).rows,[{capacity:'PRIVATE',revision:1}]);
   assert.deepEqual((await db.query("select handoff from private.taxonomy_confirmed_worker_modes_v1 where execution_scope='REMOTE'")).rows[0].handoff,handoff);
-  const ndoc={classificationState:'READY',classificationCatalogSchema:'CATALOG_TREE_V2',classificationCandidates:[{service,mode:'REMOTE',action:'REUSE_EXISTING',categoryId:broad}]};
+  const ndoc={classificationState:'READY',classificationCatalogSchema:'CATALOG_TREE_V2',classificationCandidates:plans,reviewedServiceModes:modes,location:{geography:{mode:'STATIONARY'}},publicProjection:[{key:'need.category',status:'NEEDS_CONFIRMATION',value:service},{key:'need.handoff',status:'NEEDS_CONFIRMATION',value:handoff}]};
   const nsigned=(await db.query("select $1::jsonb||jsonb_build_object('displayedContentDigest',encode(extensions.digest(jsonb_build_object('envelope',$1::jsonb,'policy','{}'::jsonb)::text,'sha256'),'hex')) v",[JSON.stringify(ndoc)])).rows[0].v;
   await db.query("insert into private.ai_task_reviews values($1,$2,$3::jsonb,'{}')",[nreview,owner,JSON.stringify(nsigned)]);
   await db.query("insert into private.ai_task_review_commands values($1,$2,$3,$4,1,'ACCEPTED')",[nreview,owner,nrequest,need]);
-  await db.query("insert into public.needs values($1,$2,1,'DRAFT',null,$3,'REMOTE')",[need,owner,service]);
+  await db.query("insert into public.needs values($1,$2,1,'DRAFT',null,$3,'STATIONARY')",[need,owner,service]);
   await db.query("insert into public.need_requirement_details values($1,'{\"required\":true}')",[need]);
-  await db.query("insert into private.work_taxonomy_review_batches_v1(owner_account_id,request_key,source_review_id,purpose,catalog_version,result,review_digest,plans) values($1,$2,$3,'NEED_SERVICE',1,$4::jsonb,$5,$6::jsonb)",[owner,nrequest,nreview,JSON.stringify({...batch,items:[{service,mode:'REMOTE',categoryId:broad,handoff}]}),nsigned.displayedContentDigest,JSON.stringify(ndoc.classificationCandidates)]);
+  await db.query("insert into private.work_taxonomy_review_batches_v1(owner_account_id,request_key,source_review_id,purpose,catalog_version,result,review_digest,plans) values($1,$2,$3,'NEED_SERVICE',1,$4::jsonb,$5,$6::jsonb)",[owner,nrequest,nreview,JSON.stringify({...batch,items:[{service,mode:'ON_SITE',categoryId:broad},{service,mode:'REMOTE',categoryId:broad,handoff}]}),nsigned.displayedContentDigest,JSON.stringify(ndoc.classificationCandidates)]);
   const needBind=async()=>(await db.query("select public.rpc_taxonomy_bind_reviewed_need_service($1,$2,$3,$4,1) v",[owner,nrequest,nreview,need])).rows[0].v;
   await assert.rejects(needBind(),/NEED_BINDER_HANDOFF_STALE/);
   await db.query("update public.need_requirement_details set handoff=$2::jsonb where need_id=$1",[need,JSON.stringify(handoff)]);
-  const nr=await needBind();assert.equal(nr.status,'BOUND_NEED_REVISION_V2');assert.equal(nr.categoryId,broad);
+  const nr=await needBind();assert.equal(nr.status,'BOUND_NEED_REVISION_V2');assert.equal(nr.categoryId,broad);assert.deepEqual(nr.executionScopes,['ON_SITE','REMOTE']);
   assert.deepEqual(await needBind(),nr);
  }finally{await db.close()}
 });

@@ -457,12 +457,66 @@ $function$;
 REVOKE ALL ON FUNCTION private.taxonomy_apply_reviewed_capture_v2(jsonb,text,jsonb,uuid) FROM PUBLIC,anon,authenticated,service_role;
 
 
+-- NEED mode consent is independent of geography. The physical anchor is
+-- retained when both modes are chosen. No new table or extra mode authority:
+-- the existing signed review slots and current-revision binding are enough.
+CREATE FUNCTION private.taxonomy_need_review_facts_v2(p_review jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql STABLE SECURITY INVOKER
+ SET search_path TO 'pg_catalog'
+AS $function$
+DECLARE v_service text; v_anchor text; v_slot jsonb; v_modes text[]:=ARRAY[]::text[];
+ v_handoff jsonb; v_slots jsonb;
+BEGIN
+ IF p_review->>'classificationCatalogSchema' IS DISTINCT FROM 'CATALOG_TREE_V2'
+  OR jsonb_typeof(p_review->'publicProjection') IS DISTINCT FROM 'array'
+  OR jsonb_typeof(p_review->'reviewedServiceModes') IS DISTINCT FROM 'array'
+ THEN RAISE EXCEPTION 'CATALOG_V2_REVIEW_FACTS_INVALID' USING ERRCODE='42501'; END IF;
+ IF (SELECT count(*) FROM jsonb_array_elements(p_review->'publicProjection') f
+    WHERE f->>'key'='need.category' AND f->>'status'<>'UNKNOWN')<>1
+  OR jsonb_array_length(p_review->'reviewedServiceModes') NOT BETWEEN 1 AND 2
+ THEN RAISE EXCEPTION 'CATALOG_V2_REVIEW_FACTS_INVALID' USING ERRCODE='42501'; END IF;
+ SELECT f->>'value' INTO v_service FROM jsonb_array_elements(p_review->'publicProjection') f
+  WHERE f->>'key'='need.category' AND f->>'status'<>'UNKNOWN' AND jsonb_typeof(f->'value')='string';
+ IF v_service IS NULL OR char_length(v_service) NOT BETWEEN 3 AND 120 OR v_service<>btrim(v_service)
+  OR v_service~'[[:cntrl:]]'
+ THEN RAISE EXCEPTION 'CATALOG_V2_REVIEW_FACTS_INVALID' USING ERRCODE='42501'; END IF;
+ v_slots:=p_review->'reviewedServiceModes';
+ FOR v_slot IN SELECT value FROM jsonb_array_elements(v_slots) LOOP
+  IF jsonb_typeof(v_slot) IS DISTINCT FROM 'object'
+   OR v_slot-ARRAY['service','mode']<>'{}'::jsonb
+   OR v_slot->'service' IS DISTINCT FROM to_jsonb(v_service)
+   OR coalesce(v_slot->>'mode','') NOT IN ('ON_SITE','REMOTE')
+   OR v_slot->>'mode'=ANY(v_modes)
+  THEN RAISE EXCEPTION 'CATALOG_V2_REVIEW_FACTS_INVALID' USING ERRCODE='42501'; END IF;
+  v_modes:=array_append(v_modes,v_slot->>'mode');
+ END LOOP;
+ SELECT array_agg(m ORDER BY m) INTO v_modes FROM unnest(v_modes) m;
+ v_anchor:=p_review#>>'{location,geography,mode}';
+ IF (v_anchor='REMOTE' AND v_modes<>ARRAY['REMOTE']::text[])
+  OR (v_anchor IN ('STATIONARY','POINT_TO_POINT','MULTI_STOP','AREA_BASED') AND NOT ('ON_SITE'=ANY(v_modes)))
+  OR coalesce(v_anchor,'') NOT IN ('REMOTE','STATIONARY','POINT_TO_POINT','MULTI_STOP','AREA_BASED')
+ THEN RAISE EXCEPTION 'CATALOG_V2_REVIEW_FACTS_INVALID' USING ERRCODE='42501'; END IF;
+ IF 'REMOTE'=ANY(v_modes) THEN
+  IF (SELECT count(*) FROM jsonb_array_elements(p_review->'publicProjection') f
+   WHERE f->>'key'='need.handoff' AND f->>'status'<>'UNKNOWN')<>1
+  THEN RAISE EXCEPTION 'CATALOG_V2_REVIEW_FACTS_INVALID' USING ERRCODE='42501'; END IF;
+  SELECT f->'value' INTO v_handoff FROM jsonb_array_elements(p_review->'publicProjection') f
+   WHERE f->>'key'='need.handoff' AND f->>'status'<>'UNKNOWN';
+  IF private.taxonomy_handoff_valid_v1(v_handoff) IS DISTINCT FROM true
+  THEN RAISE EXCEPTION 'CATALOG_V2_REVIEW_FACTS_INVALID' USING ERRCODE='42501'; END IF;
+ END IF;
+ RETURN jsonb_build_object('slots',v_slots,'scopes',to_jsonb(v_modes),'handoff',v_handoff,'geographyMode',v_anchor);
+END
+$function$;
+REVOKE ALL ON FUNCTION private.taxonomy_need_review_facts_v2(jsonb) FROM PUBLIC,anon,authenticated,service_role;
+
 -- AI-14.4: bridge to EXISTING owned review/save tables and batch receipt.
 -- No RPC, no new table, no client-supplied plans. The existing authorized
 -- Save/Accept must invoke this in the same transaction after checking
 -- revision, policy, eligibility, displayed digest and creating its command.
--- Mixed NEED and REMOTE handoff are not inferred; their business integration
--- must be completed before any runtime promotion.
+-- Explicit NEED scope and REMOTE handoff are read only from reviewed facts.
+-- The active Prepare/Accept and consumers still require coordinated cutover.
 CREATE FUNCTION private.taxonomy_commit_signed_capture_v2(
  p_owner_account_id uuid,p_request_key uuid,p_purpose text,p_source_review_id uuid)
  RETURNS jsonb
@@ -475,7 +529,7 @@ DECLARE
  v_capture jsonb; v_old private.work_taxonomy_review_batches_v1%ROWTYPE;
  v_service text; v_mode text; v_applied jsonb; v_result jsonb;
  v_skill jsonb; v_slot jsonb; v_item jsonb; v_coverage jsonb; v_items jsonb:='[]';
- v_plan jsonb; v_handoff jsonb; v_need_handoff jsonb; v_structural_plans jsonb;
+ v_plan jsonb; v_handoff jsonb; v_need_handoff jsonb; v_structural_plans jsonb; v_need_facts jsonb;
 BEGIN
  IF p_owner_account_id IS NULL OR p_request_key IS NULL OR p_source_review_id IS NULL
   OR p_purpose IS NULL OR p_purpose NOT IN ('NEED_SERVICE','WORKER_CAPABILITY') THEN
@@ -574,33 +628,9 @@ BEGIN
    v_expected:=v_expected||jsonb_build_array(jsonb_build_object('service',v_slot->'service','mode',v_slot->'mode'));
   END LOOP;
  ELSE
-  IF jsonb_typeof(v_review->'publicProjection') IS DISTINCT FROM 'array'
-   OR (SELECT count(*) FROM jsonb_array_elements(v_review->'publicProjection') f
-    WHERE f->>'key'='need.category' AND f->>'status'<>'UNKNOWN'
-     AND jsonb_typeof(f->'value')='string')<>1 THEN
-   RAISE EXCEPTION 'CATALOG_V2_REVIEW_FACTS_INVALID' USING ERRCODE='42501';
-  END IF;
-  SELECT f->>'value' INTO v_service FROM jsonb_array_elements(v_review->'publicProjection') f
-   WHERE f->>'key'='need.category' AND f->>'status'<>'UNKNOWN' AND jsonb_typeof(f->'value')='string';
-  v_mode:=CASE v_review#>>'{location,geography,mode}'
-   WHEN 'REMOTE' THEN 'REMOTE'
-   WHEN 'STATIONARY' THEN 'ON_SITE'
-   WHEN 'POINT_TO_POINT' THEN 'ON_SITE'
-   WHEN 'MULTI_STOP' THEN 'ON_SITE'
-   WHEN 'AREA_BASED' THEN 'ON_SITE'
-   ELSE NULL END;
-  IF v_mode IS NULL OR (v_mode='REMOTE' AND
-   (SELECT count(*) FROM jsonb_array_elements(v_review->'publicProjection') f
-    WHERE f->>'key'='need.handoff' AND f->>'status'<>'UNKNOWN'
-     AND private.taxonomy_handoff_valid_v1(f->'value'))<>1) THEN
-   RAISE EXCEPTION 'CATALOG_V2_REVIEW_FACTS_INVALID' USING ERRCODE='42501';
-  END IF;
-  v_expected:=jsonb_build_array(jsonb_build_object('service',v_service,'mode',v_mode));
-  IF v_mode='REMOTE' THEN
-   SELECT f->'value' INTO v_need_handoff FROM jsonb_array_elements(v_review->'publicProjection') f
-    WHERE f->>'key'='need.handoff' AND f->>'status'<>'UNKNOWN'
-     AND private.taxonomy_handoff_valid_v1(f->'value') IS TRUE;
-  END IF;
+  v_need_facts:=private.taxonomy_need_review_facts_v2(v_review);
+  v_expected:=v_need_facts->'slots';
+  v_need_handoff:=NULLIF(v_need_facts->'handoff','null'::jsonb);
  END IF;
  -- Handoff belongs to the existing server-prepared signed review, not the
  -- raw taxonomy model schema. Preserve it separately from structural admission.
@@ -662,8 +692,8 @@ REVOKE ALL ON FUNCTION private.taxonomy_commit_signed_capture_v2(uuid,uuid,text,
 -- replacement: account/profile eligibility, privacy, geography, time, seats,
 -- blocking, application state and dispatch policy stay in the existing caller.
 -- V2 binding statuses must be produced only by the eventual owned binders.
--- Current DEV has a single authoritative task geography mode. Mixed-mode
--- persistence must be integrated before using this function in production.
+-- Geography remains a single anchor; V2 explicit execution scopes are
+-- authoritative in the same current-revision binding receipt.
 CREATE FUNCTION private.taxonomy_scope_fit_v2(p_need_id uuid,p_worker_account_id uuid,p_scope text)
  RETURNS text
  LANGUAGE plpgsql STABLE SECURITY INVOKER
@@ -682,7 +712,8 @@ BEGIN
  INTO v_category,v_revision,v_owner,v_scope,v_handoff
  FROM public.needs n LEFT JOIN public.need_requirement_details d ON d.need_id=n.id WHERE n.id=p_need_id;
  IF NOT FOUND OR v_category IS NULL OR v_revision IS NULL OR v_owner IS NULL
-  OR v_owner=p_worker_account_id OR v_scope IS DISTINCT FROM p_scope THEN RETURN 'NO_SAFE_MATCH'; END IF;
+  OR v_owner=p_worker_account_id OR v_scope IS NULL
+  OR (p_scope='ON_SITE' AND v_scope<>'ON_SITE') THEN RETURN 'NO_SAFE_MATCH'; END IF;
  IF p_scope='REMOTE' AND private.taxonomy_handoff_valid_v1(v_handoff) IS DISTINCT FROM true THEN
   RETURN 'NO_SAFE_MATCH';
  END IF;
@@ -700,6 +731,10 @@ BEGIN
   WHERE s.need_id=p_need_id AND s.need_revision=v_revision AND s.category_id=v_category
    AND s.reviewed_by_requester AND s.classification_state='CONFIRMED'
    AND b.result->>'status'='BOUND_NEED_REVISION_V2'
+   AND b.result->'executionScopes' IN ('["ON_SITE"]'::jsonb,'["REMOTE"]'::jsonb,'["ON_SITE","REMOTE"]'::jsonb)
+   AND b.result->'executionScopes' ? p_scope
+   AND b.result->'executionScopes' ? v_scope
+   AND (v_scope<>'REMOTE' OR b.result->'executionScopes'='["REMOTE"]'::jsonb)
    AND batch.result->>'schema'='CATALOG_REVIEW_BATCH_V2' AND batch.result->>'status'='COMMITTED_V2'
    AND EXISTS(SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(batch.result->'items')='array'
     THEN batch.result->'items' ELSE '[]'::jsonb END) item
