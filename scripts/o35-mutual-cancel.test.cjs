@@ -167,3 +167,38 @@ test('package text and rollback: preflight pins, writer untouched, rollback rest
   assert.equal(await f.v("select count(*)::int as value from pg_proc where proname ~ 'mutual_cancel'"),0);
  }finally{await f.db.close();}
 });
+
+test('O35 exact replay candidate binds all command facts and reverses only the existing writer body',async()=>{
+ const f=await fixture();try{
+  const forward=load('o35_exact_proposal_replay.candidate.sql'),reverse=load('rollback_o35_exact_proposal_replay.candidate.sql');
+  const metadata=()=>f.q("select oid::regprocedure::text as signature, md5(prosrc) as hash, to_jsonb(pg_proc)-'prosrc' as attrs from pg_proc where proname ~ 'mutual_cancel' order by 1");
+  const before=await metadata();
+  await f.db.exec(forward);
+  const after=await metadata();
+  assert.deepEqual(after.map(x=>x.attrs),before.map(x=>x.attrs));
+  assert.deepEqual(after.filter((x,i)=>x.hash!==before[i].hash).map(x=>x.signature),['rpc_propose_mutual_cancel_v1(uuid,integer,text,uuid)']);
+  const a=await f.agreement(),b=await f.agreement(),key=randomUUID();
+  await f.actor(W);
+  const p=await f.propose(a,'  Dogovorena napomena.  ',key);
+  const state=()=>f.q("select (select count(*) from private.agreement_mutual_cancellations_v1)::int as proposals,(select count(*) from public.agreement_messages)::int as messages,(select count(*) from public.user_activity_events)::int as events,(select count(*) from public.notification_deliveries)::int as deliveries");
+  const stable=await state();
+  assert.equal((await f.propose(a,'Dogovorena napomena.',key)).proposalId,p.proposalId);
+  for(const [agreement,note,version] of [[a,'Druga napomena.',1],[a,null,1],[a,'Dogovorena napomena.',2],[b,'Dogovorena napomena.',1]])
+   await assert.rejects(f.propose(agreement,note,key,version),err('MUTUAL_CANCEL_KEY_REUSED','P0001'));
+  assert.deepEqual(await state(),stable);
+  await f.q('update public.agreements set current_version=2 where id=$1',[a]);
+  await f.q('update public.agreement_execution set agreement_version=2 where agreement_id=$1',[a]);
+  assert.equal((await f.propose(a,'Dogovorena napomena.',key,1)).status,'SUPERSEDED','exact historical replay is read-only, not a new proposal');
+  await f.q("update public.agreement_messages set body='Sadržaj uklonjen pri zatvaranju naloga.' where agreement_id=$1",[a]);
+  for(const note of [null,'Dogovorena napomena.'])await assert.rejects(f.propose(a,note,key,1),err('MUTUAL_CANCEL_KEY_REUSED','P0001'));
+  assert.equal((await f.read(a)).latest.note,null,'readback never reconstructs erased text');
+  assert.deepEqual(await state(),stable);
+  const emptyKey=randomUUID(),empty=await f.propose(b,null,emptyKey);
+  assert.equal((await f.propose(b,'  ',emptyKey)).proposalId,empty.proposalId);
+  await assert.rejects(f.propose(b,'Nova napomena.',emptyKey),err('MUTUAL_CANCEL_KEY_REUSED','P0001'));
+  await assert.rejects(f.db.exec(forward),err('O35_REPLAY_PREIMAGE_MISMATCH'));
+  await f.db.exec(reverse);
+  assert.deepEqual(await metadata(),before);
+  await assert.rejects(f.db.exec(reverse),err('O35_REPLAY_ROLLBACK_PREIMAGE_MISMATCH'));
+ }finally{await f.db.close();}
+});
