@@ -137,3 +137,7 @@ Latest run 47810998874: 2522/2523 PASS, focused SQL 14/15 PASS, TypeScript and E
 
 ## Existing Worker active readback integration (2026-12-07)
 Read exact DEV worker_ai_service_mode_context_v1 body, preimage MD5 0ad06a48c28404fb5171c1530de5285e. Previously its durable saved-service reader only admitted V1 COMMITTED/BOUND_WORKER_SERVICES and used legacy alias/leaf identity rules. Extended the existing candidate to pair V2 receipt protocol with the signed review, verify the same canonical service/mode/handoff and frozen exact path witness, retain V1 checks only for V1, and preserve existing owner, lifecycle, profile, timing and digest checks. Active savedServices readback only; draft reopening, current-turn capture, Prepare and actual Edge transport remain to integrate. Added static contract assertion, not executed DB proof. No hosted writes.
+
+
+## CI fixture dependency and focused qualification latency (2026-12-07)
+Run 47813894343, full 2522/2523, focused 14/15; TypeScript/Deno pass. The previous alias correction progressed through owned Accept, forced rollback and replay to the matching test. New failure is missing existing handoff compatibility helper in the isolated SQL fixture (42883). Fixture now installs actual existing DEV handoff validation and compatibility bodies before integral matching assertions, not a permissive stub. Split focused SQL suite into an independent CI job alongside unchanged full qualification so its completed logs can be read without waiting for npm test. No test removed, no deployment. Full qualification remains required.

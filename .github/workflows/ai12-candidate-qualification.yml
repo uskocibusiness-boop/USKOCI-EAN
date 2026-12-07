@@ -9,6 +9,23 @@ concurrency:
   group: ai12-candidate-qualification
   cancel-in-progress: false
 jobs:
+  focused-integral:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Locked install
+        run: npm ci
+      - name: Focused integral catalog and binding tests
+        run: node --test scripts/ai13-catalog-structure-v2.test.cjs
   qualification:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -28,9 +45,6 @@ jobs:
       - name: TypeScript
         if: "!cancelled() && steps.install.outcome == 'success'"
         run: npx --no-install tsc --noEmit
-      - name: Focused integral catalog and binding tests
-        if: "!cancelled() && steps.install.outcome == 'success'"
-        run: node --test scripts/ai13-catalog-structure-v2.test.cjs
       - name: Existing regression suite
         if: "!cancelled() && steps.install.outcome == 'success'"
         run: npm test
