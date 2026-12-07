@@ -87,3 +87,44 @@ test('AI-12 SQL specimen intentionally refuses direct execution inside the trans
    assert.equal((await d.query("select to_regclass('public.ai12_guard_probe') as v")).rows[0].v,null);
  }finally{await d.close()}
 });
+
+test('AI-12 manual RPC source preserves pre/post hash and closes the parallel profile-fact patch',async()=>{
+ const prior=definition(rollback,'public.rpc_patch_worker_ai');
+ const narrowed=definition(candidate,'public.rpc_patch_worker_ai');
+ assert.equal(md5(prior),'5984312022e3362d53c07dcb67d06c3e');
+ assert.equal(md5(narrowed),'a06686ee34ffd31efdf2904f3559c8a8');
+ const d=await database();
+ const account='00000000-0000-4000-8000-000000000001',conv='00000000-0000-4000-8000-000000000002',profile='00000000-0000-4000-8000-000000000003';
+ try{
+   await d.exec(`create schema auth;
+   create function auth.uid() returns uuid language sql as $$select nullif(current_setting('app.test_user',true),'')::uuid$$;
+   create function private.closure_assert_open(uuid) returns void language plpgsql as $$begin return; end$$;
+   create function private.worker_ai_source_hash(uuid) returns text language sql as $$select 'source'::text$$;
+   create table private.worker_ai_sessions(conversation_id uuid,account_id uuid,profile_id uuid,safety text,revision integer,base_hash text,candidate jsonb,provider_capacity_draft jsonb);
+   create table public.ai_conversations(id uuid,status text);
+   create table private.worker_ai_turns(conversation_id uuid,state text);
+   create function private.worker_provider_capacity_draft_next_v1(jsonb,jsonb,jsonb,jsonb,text) returns jsonb language sql as $$select $1$$;
+   create function private.worker_ai_document(uuid) returns jsonb language sql as $$select candidate from private.worker_ai_sessions where conversation_id=$1$$;`);
+   await d.query('insert into private.worker_ai_sessions values ($1,$2,$3,\'ALLOW\',1,\'source\',$4::jsonb,\'{}\')',[conv,account,profile,JSON.stringify(base)]);
+   await d.query("insert into public.ai_conversations values ($1,'OPEN')",[conv]);
+   await d.query("select set_config('app.test_user',$1,false)",[account]);
+   await d.exec(post);
+   await d.exec(narrowed);
+   const call=(patch,rev=1)=>d.query('select public.rpc_patch_worker_ai($1::uuid,$2,$3::jsonb) result',[conv,rev,JSON.stringify(patch)]);
+   for(const patch of [{},{bio:'new'},{skills:['x']},{location:{city:'Beograd'}},{workAreas:[]},{displayName:'M',bio:'new'},{displayName:' '},{displayName:7},[],null]){
+     await assert.rejects(call(patch),{code:'22023'});
+   }
+   assert.deepEqual((await d.query('select candidate,revision from private.worker_ai_sessions')).rows[0],{candidate:base,revision:1});
+   await assert.rejects(call({displayName:'Novo'},0),{code:'PT409'});
+   await d.query("insert into private.worker_ai_turns values ($1,'PROCESSING')",[conv]);
+   await assert.rejects(call({displayName:'Novo'}),{code:'55000'});
+   await d.exec('delete from private.worker_ai_turns');
+   await d.query("select set_config('app.test_user',$1,false)",[profile]);
+   await assert.rejects(call({displayName:'Novo'}),{code:'42501'});
+   await d.query("select set_config('app.test_user',$1,false)",[account]);
+   assert.deepEqual((await call({displayName:'Novo'})).rows[0].result,{...base,displayName:'Novo'});
+   assert.equal((await d.query('select revision from private.worker_ai_sessions')).rows[0].revision,2);
+   // Service-only underlying patch retains legitimate AI facts.
+   assert.equal((await apply(d,{bio:'Novi opis'})).bio,'Novi opis');
+ }finally{await d.close()}
+});

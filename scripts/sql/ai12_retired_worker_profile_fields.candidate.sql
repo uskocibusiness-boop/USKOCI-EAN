@@ -8,6 +8,8 @@ DO $ai12_source_only$ BEGIN RAISE EXCEPTION 'AI12_SOURCE_ONLY_R10_REVIEW_REQUIRE
 DO $ai12_guard$
 BEGIN
   IF md5(pg_get_functiondef('private.worker_ai_patch(jsonb,jsonb,uuid,uuid,boolean)'::regprocedure)) IS DISTINCT FROM 'be02113a7793650154d3879aabf05dc1' THEN RAISE EXCEPTION 'AI12_PREIMAGE_PATCH'; END IF;
+  IF md5(pg_get_functiondef('public.rpc_patch_worker_ai(uuid,integer,jsonb)'::regprocedure)) IS DISTINCT FROM '5984312022e3362d53c07dcb67d06c3e' THEN RAISE EXCEPTION 'AI12_PREIMAGE_MANUAL_RPC'; END IF;
+  IF (SELECT proacl::text FROM pg_proc WHERE oid='public.rpc_patch_worker_ai(uuid,integer,jsonb)'::regprocedure) IS DISTINCT FROM '{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}' THEN RAISE EXCEPTION 'AI12_PREIMAGE_MANUAL_RPC_ACL'; END IF;
   IF md5(pg_get_functiondef('public.rpc_prepare_worker_ai_review_taxonomy(uuid,integer,boolean)'::regprocedure)) IS DISTINCT FROM 'a741f7fd9e69d0b896549d56c1600ddb' THEN RAISE EXCEPTION 'AI12_PREIMAGE_REVIEW'; END IF;
   IF md5(pg_get_functiondef('public.rpc_prepare_worker_ai_review_taxonomy_confirmed(uuid,integer,boolean,jsonb)'::regprocedure)) IS DISTINCT FROM '5f75564a521aa9ee0ed31d0215c4e0dd' THEN RAISE EXCEPTION 'AI12_PREIMAGE_CONFIRMED'; END IF;
   IF md5(pg_get_functiondef('public.rpc_save_worker_ai_review(uuid,text,uuid)'::regprocedure)) IS DISTINCT FROM 'e7a7cbbdd2ecc3c0509d80300718d92b' THEN RAISE EXCEPTION 'AI12_PREIMAGE_SAVE'; END IF;
@@ -15,6 +17,31 @@ BEGIN
   IF md5(pg_get_functiondef('private.normalize_worker_ai_availability(uuid,uuid,jsonb)'::regprocedure)) IS DISTINCT FROM '9b5065e302cf16fd4c53ee0a80d68a64' THEN RAISE EXCEPTION 'AI12_PREIMAGE_NORMALIZER'; END IF;
 END;
 $ai12_guard$;
+
+CREATE OR REPLACE FUNCTION public.rpc_patch_worker_ai(p_conversation_id uuid, p_expected_revision integer, p_patch jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+declare s private.worker_ai_sessions; next_candidate jsonb;
+begin
+ if auth.uid() is null then raise exception 'AUTH_REQUIRED' using errcode='42501'; end if;
+ perform private.closure_assert_open(auth.uid());
+ select * into s from private.worker_ai_sessions where conversation_id=p_conversation_id and account_id=auth.uid() for update;
+ if not found then raise exception 'WORKER_AI_DENIED' using errcode='42501'; end if;
+ perform 1 from public.ai_conversations where id=p_conversation_id and status='OPEN' for update;
+ if not found or s.safety in ('BLOCK','REVIEW') then raise exception 'WORKER_AI_NOT_EDITABLE' using errcode='55000'; end if;
+ if s.revision is distinct from p_expected_revision or s.base_hash<>private.worker_ai_source_hash(auth.uid()) then raise exception 'WORKER_AI_STALE' using errcode='PT409'; end if;
+ if exists(select 1 from private.worker_ai_turns where conversation_id=p_conversation_id and state='PROCESSING') then raise exception 'WORKER_AI_TURN_PENDING' using errcode='55000'; end if;
+ -- Only the account-name synchronization remains a manual draft operation.
+ if jsonb_typeof(p_patch) is distinct from 'object' then raise exception 'WORKER_AI_PATCH_INVALID' using errcode='22023'; end if;
+ if p_patch-'displayName'<>'{}'::jsonb or jsonb_typeof(p_patch->'displayName') is distinct from 'string'
+    or length(btrim(p_patch->>'displayName'))<1 then raise exception 'WORKER_AI_PATCH_INVALID' using errcode='22023'; end if;
+ next_candidate:=private.worker_ai_patch(s.candidate,p_patch,s.profile_id,s.account_id,true);
+ if next_candidate<>s.candidate then update private.worker_ai_sessions set candidate=next_candidate,provider_capacity_draft=private.worker_provider_capacity_draft_next_v1(s.provider_capacity_draft,next_candidate->'skills','{"services":[]}'::jsonb,'[]'::jsonb,null),revision=revision+1 where conversation_id=p_conversation_id; end if;
+ return private.worker_ai_document(p_conversation_id);
+end $function$;
 
 CREATE OR REPLACE FUNCTION private.worker_ai_patch(base jsonb, patch jsonb, pid uuid, aid uuid, manual boolean DEFAULT false)
  RETURNS jsonb
@@ -583,6 +610,8 @@ DROP FUNCTION private.normalize_worker_ai_availability(uuid,uuid,jsonb) RESTRICT
 DO $ai12_guard$
 BEGIN
   IF md5(pg_get_functiondef('private.worker_ai_patch(jsonb,jsonb,uuid,uuid,boolean)'::regprocedure)) IS DISTINCT FROM '8535434122e3f35070bdeb7b485c6f7d' THEN RAISE EXCEPTION 'AI12_POSTIMAGE_PATCH'; END IF;
+  IF md5(pg_get_functiondef('public.rpc_patch_worker_ai(uuid,integer,jsonb)'::regprocedure)) IS DISTINCT FROM 'a06686ee34ffd31efdf2904f3559c8a8' THEN RAISE EXCEPTION 'AI12_POSTIMAGE_MANUAL_RPC'; END IF;
+  IF (SELECT proacl::text FROM pg_proc WHERE oid='public.rpc_patch_worker_ai(uuid,integer,jsonb)'::regprocedure) IS DISTINCT FROM '{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}' THEN RAISE EXCEPTION 'AI12_POSTIMAGE_MANUAL_RPC_ACL'; END IF;
   IF md5(pg_get_functiondef('public.rpc_prepare_worker_ai_review_taxonomy(uuid,integer,boolean)'::regprocedure)) IS DISTINCT FROM '679eb08e23bb7f5624f22011d7ea68e8' THEN RAISE EXCEPTION 'AI12_POSTIMAGE_REVIEW'; END IF;
   IF md5(pg_get_functiondef('public.rpc_prepare_worker_ai_review_taxonomy_confirmed(uuid,integer,boolean,jsonb)'::regprocedure)) IS DISTINCT FROM '2e26115165477919b681c1c7b911ed64' THEN RAISE EXCEPTION 'AI12_POSTIMAGE_CONFIRMED'; END IF;
   IF md5(pg_get_functiondef('public.rpc_save_worker_ai_review(uuid,text,uuid)'::regprocedure)) IS DISTINCT FROM 'a22c89ea51142ec3c09ae0bc22ae3eda' THEN RAISE EXCEPTION 'AI12_POSTIMAGE_SAVE'; END IF;

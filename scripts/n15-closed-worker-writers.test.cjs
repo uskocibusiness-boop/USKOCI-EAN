@@ -70,7 +70,7 @@ test('retired general writer is limited to existing profile name synchronization
   assert.match(body, /if \(!profileId\) return failure\('PROFILE_NOT_FOUND'/);
   const sync = fs.readFileSync(path.join(root, 'src', 'ui', 'profile', 'writeWorkName.ts'), 'utf8');
   assert.match(sync, /azurirajRadnikProfil\(\{ zavrsi: false, ime: wanted \}\)/);
-  assert.match(writer, /async addSkill\(/);
+  assert.doesNotMatch(writer, /async addSkill\(|\.update\(\{ skills:/);
 });
 
 function loadNameWriter({profileExists = true} = {}) {
@@ -148,4 +148,14 @@ test('actual manual AI draft patch sends only a verified name; no retired or ind
   assert.equal(calls[0][0],'rpc_patch_worker_ai');
   assert.deepEqual(calls[0][1],{p_conversation_id:'cid',p_expected_revision:2,p_patch:{displayName:'M'}});
   assert.equal(calls[0][3],true);
+});
+
+test('no direct legacy skill addition remains in client source; signed offer and JA MOGU fallback remain',()=>{
+  const hits=files.filter(f=>/\b(?:WorkerSkillAddition|addSkill)\b/.test(f.text)).map(f=>f.file);
+  assert.deepEqual(hits,[]);
+  const offer=fs.readFileSync(path.join(root,'src/ui/workerProfile/ApplicationServiceOffer.tsx'),'utf8');
+  assert.match(offer,/applicationServiceOfferV2Built\(\) \? <ApplicationServiceOffer/);
+  assert.match(offer,/<ApplicationServiceSuggestion/);
+  const service=fs.readFileSync(path.join(root,'src/data/applicationServiceClientService.ts'),'utf8');
+  assert.match(service,/workerAiClientService\.save\(value\.review, input\.applicationId\)/);
 });
