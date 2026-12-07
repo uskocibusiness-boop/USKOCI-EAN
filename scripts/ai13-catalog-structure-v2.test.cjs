@@ -92,3 +92,32 @@ test('AI-13.6 SQL snapshot fingerprint changes with each semantic fact even with
   assert.notEqual((await boundSnapshot(db)).catalogFingerprint,previous);
  }finally{await db.close()}
 });
+
+test('AI-13.9 shared catalog writer fence rejects stale typed content, stale version and V1 binding; no public grant',async()=>{
+ const db=await setup();
+ try{
+  await db.exec(candidate.replace(guard,''));
+  const root='00000000-0000-4000-8000-000000000001',service='00000000-0000-4000-8000-000000000002';
+  await db.query("insert into private.work_taxonomy_categories(id,parent_id,label,state,node_kind) values ($1,null,'USKOČI','ESTABLISHED','ROOT'),($2,$1,'Usluga test','ESTABLISHED','SERVICE')",[root,service]);
+  await db.query("insert into private.work_taxonomy_category_modes values($1,'ON_SITE')",[service]);
+  const current=await boundSnapshot(db);
+  const lock=async(version,fingerprint)=>(await db.query('select private.taxonomy_lock_bound_catalog_v2($1,$2) as value',[version,fingerprint])).rows[0].value;
+  assert.deepEqual(await lock(1,current.catalogFingerprint),current);
+  await assert.rejects(lock(null,current.catalogFingerprint),/CATALOG_V2_BINDING_INVALID/);
+  await assert.rejects(lock(1,null),/CATALOG_V2_BINDING_INVALID/);
+  await assert.rejects(lock(1,'a'.repeat(32)),/CATALOG_V2_BINDING_INVALID/);
+  await assert.rejects(lock(2,current.catalogFingerprint),/CATALOG_V2_BINDING_STALE/);
+  await db.query("insert into private.work_taxonomy_category_modes values($1,'REMOTE')",[service]);
+  await assert.rejects(lock(1,current.catalogFingerprint),/CATALOG_V2_BINDING_STALE/);
+  const after=await boundSnapshot(db);
+  assert.deepEqual(await lock(1,after.catalogFingerprint),after);
+  await db.query("update private.work_taxonomy_control set catalog_version=2 where singleton");
+  await assert.rejects(lock(1,after.catalogFingerprint),/CATALOG_V2_BINDING_STALE/);
+  assert.deepEqual(await lock(2,(await boundSnapshot(db)).catalogFingerprint),await boundSnapshot(db));
+  for(const role of ['anon','authenticated','service_role']){
+   assert.equal((await db.query("select has_function_privilege($1,'private.taxonomy_lock_bound_catalog_v2(bigint,text)','EXECUTE') as v",[role])).rows[0].v,false);
+  }
+  const attrs=(await db.query("select provolatile,prosecdef from pg_proc where oid='private.taxonomy_lock_bound_catalog_v2(bigint,text)'::regprocedure")).rows[0];
+  assert.deepEqual(attrs,{provolatile:'v',prosecdef:false});
+ }finally{await db.close()}
+});

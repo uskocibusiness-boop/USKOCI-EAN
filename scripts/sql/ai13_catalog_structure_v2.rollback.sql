@@ -6,6 +6,7 @@ DO $rollback$ BEGIN
   RAISE EXCEPTION 'AI13_ROLLBACK_REQUIRES_DATA_RESTORE'; END IF;
 END $rollback$;
 DROP FUNCTION private.taxonomy_service_ancestors_v2(uuid,text) RESTRICT;
+DROP FUNCTION private.taxonomy_lock_bound_catalog_v2(bigint,text) RESTRICT;
 DROP FUNCTION private.taxonomy_catalog_snapshot_v2() RESTRICT;
 DROP INDEX private.taxonomy_established_parent_v2_idx;
 DROP INDEX private.taxonomy_established_root_v2_idx;

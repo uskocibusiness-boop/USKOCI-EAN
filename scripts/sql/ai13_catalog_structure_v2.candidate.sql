@@ -90,4 +90,37 @@ $function$;
 
 REVOKE ALL ON FUNCTION private.taxonomy_catalog_snapshot_v2() FROM PUBLIC,anon,authenticated,service_role;
 REVOKE ALL ON FUNCTION private.taxonomy_service_ancestors_v2(uuid,text) FROM PUBLIC,anon,authenticated,service_role;
+
+-- AI-13.9: use the existing taxonomy control-row writer fence. This guard
+-- MUST be called inside the owned Save transaction after its ownership and
+-- idempotency checks and before catalog changes; all catalog writers must
+-- take the same control lock before mutation. No direct RPC or grant.
+CREATE FUNCTION private.taxonomy_lock_bound_catalog_v2(p_version bigint,p_fingerprint text)
+ RETURNS jsonb
+ LANGUAGE plpgsql VOLATILE SECURITY INVOKER
+ SET search_path TO 'pg_catalog'
+AS $function$
+DECLARE v_version bigint; v_envelope jsonb;
+BEGIN
+ IF p_version IS NULL OR p_version NOT BETWEEN 1 AND 9007199254740991
+   OR p_fingerprint IS NULL OR p_fingerprint !~ '^[0-9a-f]{64} THEN
+   RAISE EXCEPTION 'CATALOG_V2_BINDING_INVALID' USING ERRCODE='22023';
+ END IF;
+ SELECT catalog_version INTO STRICT v_version
+ FROM private.work_taxonomy_control WHERE singleton FOR UPDATE;
+ IF v_version IS DISTINCT FROM p_version THEN
+   RAISE EXCEPTION 'CATALOG_V2_BINDING_STALE' USING ERRCODE='40001';
+ END IF;
+ -- VOLATILE caller takes a fresh snapshot after obtaining the row lock.
+ -- This is not a signature or proof of consent; those gates stay separate.
+ v_envelope:=private.taxonomy_catalog_snapshot_v2();
+ IF (v_envelope->'snapshot'->>'version')::bigint IS DISTINCT FROM p_version
+   OR v_envelope->>'catalogFingerprint' IS DISTINCT FROM p_fingerprint THEN
+   RAISE EXCEPTION 'CATALOG_V2_BINDING_STALE' USING ERRCODE='40001';
+ END IF;
+ RETURN v_envelope;
+END
+$function$;
+REVOKE ALL ON FUNCTION private.taxonomy_lock_bound_catalog_v2(bigint,text) FROM PUBLIC,anon,authenticated,service_role;
+
 COMMIT;

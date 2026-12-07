@@ -8204,3 +8204,7 @@ Potvrđen AI-13.2 baseline `ad1109c12e964a641a7fc1289bfb0a7b1bb5b0aa`, CI 477230
 
 ### 07.12.2026 — AI-13.8 shared typed classification wire (IZVOR)
 - Shared singlePassTaxonomy V2 schema, full typed prompt, strict extraction, guarded expected-slot capture, same identity for both modes. Server fingerprint retained. 3 isolated callbacks / 28 assertions PASS; full CI pending. Active V1 entrypoints unchanged until coordinated server migration. No DEV/PROD writes or paid calls. See AI-13 proof.
+
+
+### 07.12.2026 — AI-13.9 existing catalog writer fence (IZVOR)
+- DEV read-only identifies four catalog writer routines sharing singleton lock; source-only private lock/binding guard uses same row, validates fresh V2 snapshot after lock, fails stale version/content, no grants. Rollback and isolated SQL test prepared; CI pending, no multi-session or integrated Save proof. No DEV/PROD changes. See AI-13 proof.
