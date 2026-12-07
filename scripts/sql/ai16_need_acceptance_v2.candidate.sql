@@ -300,8 +300,8 @@ begin
   perform public.rpc_ai_confirm_fact(f.id);
  end loop;
  IF v_v2 AND v_facts->'scopes' ? 'REMOTE' AND
-  (SELECT count(*) FROM public.ai_structured_facts f WHERE f.conversation_id=c.id AND f.account_id=u
-   AND f.superseded_at IS NULL AND f.fact_key='need.handoff' AND f.status='CONFIRMED' AND f.fact_value=v_handoff)<>1
+  (SELECT count(*) FROM public.ai_structured_facts fact WHERE fact.conversation_id=c.id AND fact.account_id=u
+   AND fact.superseded_at IS NULL AND fact.fact_key='need.handoff' AND fact.status='CONFIRMED' AND fact.fact_value=v_handoff)<>1
  THEN RAISE EXCEPTION 'TASK_REVIEW_HANDOFF_STALE' USING ERRCODE='PT409'; END IF;
  if r.envelope ? 'replacement' and (r.envelope#>>'{replacement,targetBaseRevision}')::integer=0 then
   saved:=private.stage_task_replacement(c.id,r.requester_profile_id,'v5-replacement:'||r.id::text,r.envelope->'replacement');

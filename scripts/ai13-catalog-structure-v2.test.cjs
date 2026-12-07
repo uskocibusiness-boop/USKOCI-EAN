@@ -614,7 +614,7 @@ test('integral owned NEED cutover is guarded and prevents legacy asynchronous re
   for(const token of ['private.taxonomy_validate_capture_v2(v_capture','perform public.rpc_save_need_location_review','insert into private.ai_task_review_commands','v_batch:=private.taxonomy_commit_signed_capture_v2','v_binding:=public.rpc_taxonomy_bind_reviewed_need_service']){
    const next=a.indexOf(token);assert.ok(next>previous,token);previous=next;
   }
-  assert.match(a,/f\.fact_value=v_handoff/);
+  assert.match(a,/fact\.fact_value=v_handoff/);
   assert.match(a,/executionScopes/);
   assert.match(sql,/NEW\.category_id:=NULL/);
   assert.match(sql,/w\.envelope->>'classificationCatalogSchema' IS DISTINCT FROM 'CATALOG_TREE_V2'/);
