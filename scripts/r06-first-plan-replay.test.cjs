@@ -265,7 +265,12 @@ test('typed first plan uses existing completion receipt and never invokes the ol
  const db=new PGlite();
  try{
   await db.exec(setup);
-  for(const fn of preimage.functions)await db.exec(fn.definition);
+  for(const fn of preimage.functions) {
+   await db.exec(fn.definition);
+   const signature=fn.schema_name+'.'+fn.proname+'('+fn.args.split(', ').map(arg=>arg.split(' ').at(-1)).join(',')+')';
+   await db.exec('revoke all on function '+signature+' from public,anon,authenticated,service_role;'+
+    (fn.schema_name==='public'?'grant execute on function '+signature+' to service_role;':''));
+  }
   await db.exec(candidate);
   // Use the actual catalog validation functions against the minimal schema,
   // the existing completion core, and the fixture's owned hint persistence seam.
@@ -291,7 +296,7 @@ test('typed first plan uses existing completion receipt and never invokes the ol
   const plan={schema:'CATALOG_CAPTURE_V2',purpose:'NEED_SERVICE',catalogVersion:env.snapshot.version,catalogFingerprint:env.catalogFingerprint,proposals:[proposal]};
   await seed(db);
   const first=await complete(db,{p_taxonomy_plan:plan});
-  assert.equal(first.completion.state,'SUCCEEDED');assert.equal(first.firstPlan.state,'RESOLVED');
+  assert.equal(first.completion.state,'SUCCEEDED');assert.equal(first.firstPlan.state,'RESOLVED');assert.equal(first.firstPlan.authority,'NONE');
   assert.deepEqual(await state(db),{state:'SUCCEEDED',writes:1,captures:1,resolves:0,new_hints:1});
   assert.deepEqual(await complete(db,{p_taxonomy_plan:plan}),first);
   const resolution=(await db.query("select catalog_resolution from private.work_taxonomy_gemini_turn_hints_v1 where turn_id=$1",[T])).rows[0].catalog_resolution;
