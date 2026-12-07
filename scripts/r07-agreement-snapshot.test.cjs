@@ -43,15 +43,18 @@ function workspace(terms = {}, options = {}) {
   };
 }
 
-function harness(raw, accountId = requester) {
+function harness(raw, accountId = requester, controls = {}) {
   const account = { accountId, accountRevision: 1 };
   const session = { user: { id: accountId }, accountRevision: 1 };
   const calls = [];
   const transport = {
-    auth: { getUser: async () => ({ data: { user: session.user }, error: null }) },
+    auth: { getUser: controls.auth ?? (async () => ({ data: { user: session.user }, error: null })) },
     rpc(name, args) {
       calls.push({ name, args });
-      if (name === 'rpc_get_agreement_workspace') return Promise.resolve({ data: clone(raw), error: null });
+      if (name === 'rpc_get_agreement_workspace') {
+        const call = calls.at(-1), response = controls.reply ? controls.reply() : Promise.resolve({ data: clone(raw), error: null });
+        return Object.assign(response, { abortSignal(signal) { call.signal = signal; return response; } });
+      }
       if (name === 'rpc_list_my_agreements_page') return Promise.resolve({ data: { items: [clone(raw)], hasMore: false }, error: null });
       if (name === 'rpc_respond_agreement_change') return Promise.resolve({ data: {
         proposalId, accepted: args.p_accept, agreementVersion: 3 + (args.p_accept ? 1 : 0), authoritative: true,
@@ -92,7 +95,7 @@ function harness(raw, accountId = requester) {
     new Function('require', 'module', 'exports', compiled.outputText)(localRequire, module, module.exports);
     return module.exports;
   }
-  return { ...load(SERVICE), account, calls };
+  return { ...load(SERVICE), account, calls, session };
 }
 
 test('accepted hourly amount, people and original task count survive a later parent edit', async () => {
@@ -277,4 +280,42 @@ test('unknown old price basis does not remove authorized cancellation or read-on
   const detail = await h.agreementClientService.dogovor(agreementId);
   assert.equal(detail.pokrivenost.popunjeno, 2);
   assert.equal(detail.prihvacenObim, 'Utovar i istovar nameštaja.');
+});
+
+test('workspace read is owned by the exact requested agreement and participant account',async()=>{
+ for(const raw of [
+  {...workspace(),id:ID(999)},
+  {...workspace(),requesterAccountId:ID(999)},
+  {...workspace(),workerAccountId:requester},
+  {...workspace(),workerAccountId:null},
+  false
+ ]){
+  const h=harness(raw);
+  await assert.rejects(h.agreementClientService.dogovor(agreementId),/AGREEMENT_READ_INVALID/);
+ }
+ const h=harness(workspace());
+ await assert.rejects(h.agreementClientService.dogovor('invalid'),/AGREEMENT_READ_INVALID/);
+ assert.equal(h.calls.length,0);
+ const row=await h.agreementClientService.dogovor(agreementId);
+ assert.equal(row.id,agreementId);assert.ok(h.calls[0].signal instanceof AbortSignal);
+ const absent=harness(null);
+ assert.equal(await absent.agreementClientService.dogovor(agreementId),null);
+});
+test('workspace read cannot dispatch after a changed account during Auth',async()=>{
+ let resolve;const auth=new Promise(r=>{resolve=r});
+ const h=harness(workspace(),requester,{auth:()=>auth});
+ const pending=h.agreementClientService.dogovor(agreementId);
+ h.session.accountRevision++;
+ resolve({data:{user:{id:requester}},error:null});
+ await assert.rejects(pending,/AUTH_ACCOUNT_CHANGED/);
+ assert.equal(h.calls.length,0);
+});
+test('workspace read discards late same-account response from a previous session generation',async()=>{
+ let resolve,started;const reply=new Promise(r=>{resolve=r}),dispatch=new Promise(r=>{started=r});
+ const h=harness(workspace(),requester,{reply:()=>{started();return reply;}});
+ const pending=h.agreementClientService.dogovor(agreementId);
+ await dispatch;h.session.accountRevision++;
+ resolve({data:workspace(),error:null});
+ await assert.rejects(pending,/AUTH_ACCOUNT_CHANGED/);
+ assert.equal(h.calls.length,1);
 });
