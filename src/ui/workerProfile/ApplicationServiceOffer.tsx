@@ -130,7 +130,7 @@ export function ApplicationServiceOffer({ input, openProfile, receiptOnly = fals
   const saved = prepared?.state === 'SAVED';
   const changed = !uncertain && prepared?.state === 'CHANGED';
   const profileHelp = needsProfile?.owner === owner || changed;
-  if (receiptOnly && (dismissed || (!owner.explicitAddition && (confirmed || (!error && !profileHelp && (uncertain || (value?.state !== 'NONE' && !(preparedModes && value?.state==='READY')))))))) return null;
+  if (receiptOnly && (dismissed || (!owner.explicitAddition && (confirmed || uncertain || (value?.state !== 'NONE' && !(preparedModes && value?.state==='READY')))))) return null;
   if (!uncertain && alreadyPresent && !owner.explicitAddition) return null;
   return <Section>
     <View style={styles.body} testID="application-service-offer">
