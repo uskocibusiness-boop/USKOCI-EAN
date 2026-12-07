@@ -32,7 +32,7 @@ test('decoders: exact shape, one open proposal, the Dogovor asked for',()=>{
 });
 
 test('service: one call each, the note is optional, answers from the wrong side are refused',async()=>{
- let next=()=>({data:proposal(),error:null});
+ let next=()=>({data:proposal({agreementVersion:3}),error:null});
  const {m,calls}=load(()=>next());
  const sent=await m.mutualCancelService.propose({agreementId:G,termsVersion:3,note:'  ',clientRequestId:K});
  assert.equal(sent.ok,true);
@@ -81,4 +81,33 @@ test('"Otkažite Dogovor" opens the hub with both ways; the hub draws no second 
  // The server's titles are the ones the client knows.
  const sql=read('scripts/sql/o35_mutual_cancel_20261206.sql');
  for(const t of ['Predlog za sporazumni prekid','Sporazumni prekid nije prihvaćen']) assert.ok(sql.includes(`'${t}'`),t);
+});
+
+test('mutual cancellation receipt binds the proposal version and note and refuses impossible chronology',async()=>{
+ const {m,calls}=load(()=>({data:proposal({agreementVersion:3,note:'Dogovorena napomena'}),error:null}));
+ const command={agreementId:G,termsVersion:3,note:'Dogovorena napomena',clientRequestId:K};
+ assert.equal((await m.mutualCancelService.propose(command)).ok,true);
+ for(const changed of [{termsVersion:4},{note:'Druga napomena'}]){
+  const r=await m.mutualCancelService.propose({...command,...changed});
+  assert.equal(r.ok,false);assert.equal(r.kod,'MUTUAL_CANCEL_INVALID');
+ }
+ for(const changed of [{agreementVersion:0},{agreementVersion:1.5},{expiresAt:'2026-12-08T12:00:01Z'},{status:'DECLINED',respondedAt:'2026-12-05T12:00:00Z'},{note:'🙂'.repeat(501)}])
+  assert.equal(m.decodeMutualCancelProposal(proposal(changed)),null);
+ assert.ok(m.decodeMutualCancelProposal(proposal({createdAt:'2026-12-06T12:00:00.123456Z',expiresAt:'2026-12-08T12:00:00.123456Z'})));
+ assert.equal((await m.mutualCancelService.respond(P,'true')).ok,false);
+ assert.equal(calls.length,3);
+ for(const own of [true,false]){
+  const h=load(()=>({data:proposal({proposedByMe:own}),error:null}));
+  const r=own?await h.m.mutualCancelService.withdraw(P):await h.m.mutualCancelService.respond(P,true);
+  assert.equal(r.ok,false,'PENDING is not an acknowledgement of an answer or withdrawal');
+ }
+});
+test('mutual cancellation keeps an unresolved proposal key attached to the original command',()=>{
+ const src=read('src/ui/agreements/MutualCancelSection.tsx');
+ assert.match(src,/previous\.termsVersion !== command\.termsVersion/);
+ assert.match(src,/previous\.note !== command\.note/);
+ assert.match(src,/previous\.accountRevision !== command\.accountRevision/);
+ assert.match(src,/void read\(\); return;/);
+ assert.match(src,/inFlight\.current = true/);
+ assert.match(src,/inFlight\.current = false/);
 });
