@@ -119,8 +119,8 @@ test('independent scope flag is fail-closed and does not read the older offer se
 test('disabled direct service offer also fences Save of a previously prepared receipt',async()=>{
  const id='11111111-1111-4111-8111-111111111111';
  const intent={accountId:id,accountRevision:1,applicationId:id,applicationVersion:1,needId:id,profileId:id};
- const review={accountId:id,profileId:id,expiresAt:new Date(Date.now()+60000).toISOString(),classificationCandidates:[{reason:'APPLICATION_SERVICE:'+id+':1'}]};
- const value={state:'READY',review};
+ const review=typedApplicationReview(id);
+ const value={state:'READY',review,categoryId:id,service:'Krečenje',mode:'ON_SITE',selectedModes:['ON_SITE'],declaration:{capacity:'PRIVATE',previousRevision:1}};
  for(const enabled of [false,true]){
   const saves=[];
   const h=createHarness({
@@ -136,7 +136,7 @@ test('disabled direct service offer also fences Save of a previously prepared re
   assert.deepEqual(saves,enabled?[[review,id]]:[]);
   if(enabled){
    const other='22222222-2222-4222-8222-222222222222';
-   for(const changed of [{accountId:other},{profileId:other},{expiresAt:'not-a-date'},{expiresAt:'2099-02-30T00:00:00Z'},{expiresAt:'2000-01-01T00:00:00Z'},{classificationCandidates:[{reason:'APPLICATION_SERVICE:'+id+':2'}]}]){
+   for(const changed of [{accountId:other},{profileId:other},{expiresAt:'not-a-date'},{expiresAt:'2099-02-30T00:00:00Z'},{expiresAt:'2000-01-01T00:00:00Z'},{applicationServiceSource:{...review.applicationServiceSource,applicationVersion:2}},{applicationServiceSource:{...review.applicationServiceSource,needId:other}},{applicationServiceSource:{...review.applicationServiceSource,categoryId:other}},{classificationCatalogSchema:undefined},{applicationServiceSource:undefined}]){
     const rejected=await h.load('src/data/applicationServiceClientService.ts').applicationServiceClientService.save(intent,{...value,review:{...review,...changed}});
     assert.equal(rejected.ok,false,JSON.stringify(changed));
     assert.equal(rejected.kod,'APPLICATION_SERVICE_EXPIRED');
@@ -195,4 +195,42 @@ test('uncertain initial read and uncertain Save can only recover through a fresh
   assert.deepEqual(calls,[['read',false],['read',false],['read',true],['save'],['read',false]]);
   assert.match(text(r),/Dodato u radni profil/);
  }finally{await unmount(r)}
+});
+
+function typedApplicationReview(id){
+ const service='Krečenje',fingerprint='a'.repeat(64),mode='ON_SITE',slots=[{service,mode}];
+ return {schemaVersion:'WORKER_PROFILE_V1',reviewId:id,conversationId:id,accountId:id,profileId:id,revision:1,
+  profile:{displayName:'Test',bio:'',skills:[service],tools:[],vehicles:[],licenses:[],teamCapacity:1,
+   location:{operatingCountryCode:'RS',city:'Novi Sad',radiusKm:15,approximatePosition:null},
+   availability:{timezone:'Europe/Belgrade',availableNow:false,rules:[],windows:[]}},
+  activate:false,missingRequired:[],canAccept:true,expiresAt:new Date(Date.now()+60000).toISOString(),displayedContentDigest:'b'.repeat(64),
+  classificationState:'READY',classificationCatalogSchema:'CATALOG_TREE_V2',classificationCatalogVersion:1,classificationCatalogFingerprint:fingerprint,
+  classificationCandidates:slots.map(slot=>({...slot,schema:'CATALOG_PROPOSAL_V2',version:1,catalogFingerprint:fingerprint,action:'REUSE_EXISTING',categoryId:id})),
+  reviewedServiceModes:slots,providerCapacityPolicy:'SIGNED_PROVIDER_CAPACITY_V1',reviewedProviderCapacities:[{service,categoryId:id,capacity:'PRIVATE',previousRevision:1}],
+  applicationServiceSource:{schema:'APPLICATION_SERVICE_SOURCE_V2',applicationId:id,applicationVersion:1,needId:id,needRevision:3,categoryId:id,service,
+   applicationScope:mode,selectedModes:[mode],capacity:'PRIVATE',previousRevision:1}};
+}
+test('typed application origin remains outside raw proposals and binds direct receipt to exact signed review',()=>{
+ const id='11111111-1111-4111-8111-111111111111',other='22222222-2222-4222-8222-222222222222';
+ const intent={accountId:id,accountRevision:1,applicationId:id,applicationVersion:1,needId:id,profileId:id};
+ const h=createHarness(),worker=h.load('src/data/workerAiClientService.ts'),direct=h.load('src/data/applicationServiceClientService.ts');
+ const review=typedApplicationReview(id),source=review.applicationServiceSource;
+ const receipt={accountId:id,applicationId:id,applicationVersion:1,needId:id,profileId:id,state:'READY',service:'Krečenje',mode:'ON_SITE',categoryId:id,handoff:null,review,selectedModes:['ON_SITE']};
+ assert.deepEqual(worker.decodeWorkerAiReview(review,id,id).applicationServiceSource,source);
+ assert.equal(direct.decodeApplicationServiceResult(receipt,intent).declaration.capacity,'PRIVATE');
+ for(const changed of [{applicationVersion:0},{needRevision:0},{categoryId:other},{capacity:'BUSINESS'},{previousRevision:2},{selectedModes:['REMOTE']},{selectedModes:['ON_SITE','ON_SITE']},{reason:'APPLICATION_SERVICE'}]){
+  const bad={...review,applicationServiceSource:{...source,...changed}};
+  assert.equal(worker.decodeWorkerAiReview(bad,id,id),null,JSON.stringify(changed));
+ }
+ for(const changed of [{applicationId:other},{applicationVersion:2},{needId:other}]){
+  const bad={...review,applicationServiceSource:{...source,...changed}};
+  assert.equal(direct.decodeApplicationServiceResult({...receipt,review:bad},intent),null);
+ }
+ const ordinary={...review};delete ordinary.applicationServiceSource;
+ assert.ok(worker.decodeWorkerAiReview(ordinary,id,id),'normal JA MOGU remains valid');
+ assert.equal(direct.decodeApplicationServiceResult({...receipt,review:ordinary},intent),null,'normal review cannot impersonate an application offer');
+ const smuggled={...review,classificationCandidates:review.classificationCandidates.map(p=>({...p,reason:'APPLICATION_SERVICE:'+id+':1'}))};
+ assert.equal(worker.decodeWorkerAiReview(smuggled,id,id),null,'raw typed proposal remains strict');
+ assert.equal(worker.decodeWorkerAiReview({...review,activate:true},id,id),null);
+ assert.equal(direct.decodeApplicationServiceResult({...receipt,selectedModes:['REMOTE']},intent),null);
 });
