@@ -114,17 +114,28 @@ export const publicProfileClientService: PublicProfileService = {
   async javniProfil(profileId, signal) {
     const id = profileId.trim();
     if (!id) return null;
-
-    let result;
-    try {
-      if (signal?.aborted) throw new Error('PUBLIC_PROFILE_READ_ABORTED');
-      const request = supabase.rpc('rpc_get_public_profile', { p_profile_id: id });
-      result = await (signal && typeof request.abortSignal === 'function' ? request.abortSignal(signal) : request);
-      if (signal?.aborted) throw new Error('PUBLIC_PROFILE_READ_ABORTED');
-    }
-    catch { throw new Error('PUBLIC_PROFILE_READ_FAILED'); }
-    const { data, error } = result;
-    if (error) throw new Error(error.message === 'AUTH_REQUIRED' ? 'AUTH_REQUIRED' : 'PUBLIC_PROFILE_READ_FAILED');
-    return data ? mapPublicProfile(data) : null;
+    if (!uuid(id)) throw new Error('PUBLIC_PROFILE_READ_FAILED');
+    const session = sesijaSada();
+    if (!session.user) throw new Error('AUTH_REQUIRED');
+    const account = { accountId: session.user.id, accountRevision: session.accountRevision };
+    // A genuine null projection is a successful visibility denial/absence;
+    // a foreign or malformed projection is not. Share the batch read fence.
+    const result = await readOwnedResult<{ profile: JavniProfilProjekcija | null }>({
+      account, signal,
+      errors: { AUTH_REQUIRED: 'Prijavite se da nastavite.', AUTH_CONTEXT_CHANGED: 'Nalog je promenjen. Ponovo otvorite prikaz.' },
+      fallback: 'PUBLIC_PROFILE_READ_FAILED', invalid: 'PUBLIC_PROFILE_READ_FAILED',
+      decode: raw => {
+        if (raw === null) return { profile: null };
+        const row = record(raw);
+        if (!row || !sameId(row.profileId, id)) return null;
+        return { profile: { ...mapPublicProfile(row), profilId: id } };
+      },
+      request: ownedSignal => {
+        const request = supabase.rpc('rpc_get_public_profile', { p_profile_id: id });
+        return typeof request.abortSignal === 'function' ? request.abortSignal(ownedSignal) : request;
+      },
+    });
+    if (!result.ok) throw new Error(result.kod);
+    return result.podatak.profile;
   },
 };
