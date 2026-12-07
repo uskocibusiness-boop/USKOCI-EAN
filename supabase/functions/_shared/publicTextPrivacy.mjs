@@ -69,12 +69,12 @@ export function scrubPublicTaskProposals(turn) {
   const proposals = turn.proposals.map(proposal => {
     if (!['need.title', 'need.description'].includes(proposal?.key) || typeof proposal.value !== 'string') return proposal;
     const scrubbed = scrubPublicText(proposal.value);
-    if (!scrubbed.removed.length) return proposal;
-    scrubbed.removed.forEach(kind => removed.add(kind));
-    const scrubbedDisplay = typeof proposal.displayValue === 'string' ? scrubPublicText(proposal.displayValue).text.trim() : '';
-    // The database rejects an empty display value; fall back to the scrubbed value.
-    const display = scrubbedDisplay || scrubbed.text;
-    return { ...proposal, value: scrubbed.text, displayValue: display };
+    const display = typeof proposal.displayValue === 'string' ? scrubPublicText(proposal.displayValue) : null;
+    if (!scrubbed.removed.length && !display?.removed.length) return proposal;
+    for (const kind of [...scrubbed.removed, ...(display?.removed ?? [])]) removed.add(kind);
+    // Either public representation can carry private data. An empty cleaned
+    // display falls back to the clean value, never to the original display.
+    return { ...proposal, value: scrubbed.text, displayValue: display?.text.trim() || scrubbed.text };
   }).filter(proposal => !(['need.title', 'need.description'].includes(proposal?.key) && typeof proposal.value === 'string' && !proposal.value.trim()));
   if (!removed.size) return { turn, removed: [] };
   const notice = publicTextPrivacyNotice([...removed]);
