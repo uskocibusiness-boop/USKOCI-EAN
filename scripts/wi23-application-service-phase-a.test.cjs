@@ -77,8 +77,14 @@ test('flag off: scope_v2 submit/readback/resolve are never called; the plain pat
   assert.ok(guard>0&&call-guard<700,name+' is behind the gate just before the call');
  }
  const route=fs.readFileSync(path.join(ROOT,'src/app/(app)/prilike/[id]/prijava.tsx'),'utf8');
- assert.match(route,/const mixed=applicationServiceOfferV2Built\(\) && /);
- assert.match(route,/executionScopes=\{!applicationServiceOfferV2Built\(\) \? undefined/);
+ assert.match(route,/const mixed=data\.need\.detalji\?\.geografija\?\.acceptsRemote===true \|\| scopes!==undefined/);
+ assert.match(route,/if\(mixed&&!applicationServiceOfferV2Built\(\)\)\{setValidation\(APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE\);return;\}/);
+ assert.ok(route.indexOf('if(mixed&&!applicationServiceOfferV2Built()')<route.indexOf('const command: PodnesiPrijavuKomanda'));
+ assert.match(route,/applicationServiceOfferV2Built\(\) \? data\.capacity\?\.executionScopes \?\? \[\] : \[\]/);
+ const stale=fs.readFileSync(path.join(ROOT,'src/app/(app)/moje-prijave.tsx'),'utf8');
+ assert.match(stale,/if \(action!=='WITHDRAW' && capacity\?\.facts\.matchingExecutionScopes!==undefined && !applicationServiceOfferV2Built\(\)\)/);
+ assert.ok(stale.indexOf("capacity?.facts.matchingExecutionScopes!==undefined && !applicationServiceOfferV2Built()")<stale.indexOf('const intent: Intent = stale'));
+ assert.match(stale,/applicationServiceOfferV2Built\(\)\?session\.capacityReview\.facts\.matchingExecutionScopes:\[\]/);
  assert.match(route,/<ApplicationReceiptServiceOffer/);
 });
 test('gate defaults to off and only "1" turns it on',()=>{
