@@ -120,7 +120,14 @@ test('disabled direct service offer also fences Save of a previously prepared re
  const id='11111111-1111-4111-8111-111111111111';
  const intent={accountId:id,accountRevision:1,applicationId:id,applicationVersion:1,needId:id,profileId:id};
  const review=typedApplicationReview(id);
- const value={state:'READY',review,categoryId:id,service:'Krečenje',mode:'ON_SITE',selectedModes:['ON_SITE'],declaration:{capacity:'PRIVATE',previousRevision:1}};
+ const value={state:'READY',review,categoryId:id,service:'Krečenje',mode:'ON_SITE',handoff:null,selectedModes:['ON_SITE'],declaration:{capacity:'PRIVATE',previousRevision:1}};
+ // Use the actual signed review decoder; mock only transport and shared Save.
+ const worker=createHarness({
+  'src/data/supabaseClient.ts':{supabaseKlijent:()=>{throw Error('NO_TRANSPORT_IN_DECODER_TEST');}},
+  'src/store/sesija.ts':{sesijaSada:()=>({user:{id},accountRevision:1})},
+  'src/data/aiNeedTurnStream.ts':{requestAiTurnStream:()=>{throw Error('NO_MODEL_IN_DECODER_TEST');}},
+  'src/data/aiPreparedRecovery.ts':{checkAiPreparedRecovery:()=>{},resumeAiPreparedRecovery:()=>{}},
+ }).load('src/data/workerAiClientService.ts');
  for(const enabled of [false,true]){
   const saves=[];
   const h=createHarness({
@@ -128,7 +135,7 @@ test('disabled direct service offer also fences Save of a previously prepared re
    'src/store/sesija.ts':{sesijaSada:()=>({user:{id},accountRevision:1})},
    'src/data/supabaseClient.ts':{supabaseKlijent:()=>{throw new Error('NO_DIRECT_RPC');}},
    'src/contracts/serviceHandoff.ts':{decodeServiceHandoff:()=>null},
-   'src/data/workerAiClientService.ts':{workerAiClientService:{save:async(...args)=>{saves.push(args);return {ok:true};}}},
+   'src/data/workerAiClientService.ts':{decodeWorkerAiReview:worker.decodeWorkerAiReview,workerAiClientService:{save:async(...args)=>{saves.push(args);return {ok:true};}}},
   });
   const result=await h.load('src/data/applicationServiceClientService.ts').applicationServiceClientService.save(intent,value);
   assert.equal(result.ok,enabled);
@@ -136,12 +143,19 @@ test('disabled direct service offer also fences Save of a previously prepared re
   assert.deepEqual(saves,enabled?[[review,id]]:[]);
   if(enabled){
    const other='22222222-2222-4222-8222-222222222222';
-   for(const changed of [{accountId:other},{profileId:other},{expiresAt:'not-a-date'},{expiresAt:'2099-02-30T00:00:00Z'},{expiresAt:'2000-01-01T00:00:00Z'},{applicationServiceSource:{...review.applicationServiceSource,applicationVersion:2}},{applicationServiceSource:{...review.applicationServiceSource,needId:other}},{applicationServiceSource:{...review.applicationServiceSource,categoryId:other}},{classificationCatalogSchema:undefined},{applicationServiceSource:undefined}]){
+   for(const changed of [{accountId:other},{profileId:other},{expiresAt:'not-a-date'},{expiresAt:'2099-02-30T00:00:00Z'},{expiresAt:'2000-01-01T00:00:00Z'},{applicationServiceSource:{...review.applicationServiceSource,applicationVersion:2}},{applicationServiceSource:{...review.applicationServiceSource,needId:other}},{applicationServiceSource:{...review.applicationServiceSource,categoryId:other}},{classificationCatalogSchema:undefined},{applicationServiceSource:undefined},{activate:true},{canAccept:false},{classificationCandidates:[]}]){
     const rejected=await h.load('src/data/applicationServiceClientService.ts').applicationServiceClientService.save(intent,{...value,review:{...review,...changed}});
     assert.equal(rejected.ok,false,JSON.stringify(changed));
     assert.equal(rejected.kod,'APPLICATION_SERVICE_EXPIRED');
    }
-   assert.deepEqual(saves,[[review,id]],'no shared Save for stale, malformed or foreign review');
+   for(const changed of [{handoff:{unexpected:true}},{mode:'REMOTE'},{selectedModes:['ON_SITE','ON_SITE']},
+     {selectedModes:['REMOTE']},{selectedModes:undefined},{service:'Druga usluga'},{categoryId:other},
+     {declaration:{capacity:'BUSINESS',previousRevision:1}},{declaration:{capacity:'PRIVATE',previousRevision:2}}]){
+    const rejected=await h.load('src/data/applicationServiceClientService.ts').applicationServiceClientService.save(intent,{...value,...changed});
+    assert.equal(rejected.ok,false,JSON.stringify(changed));
+    assert.equal(rejected.kod,'APPLICATION_SERVICE_EXPIRED');
+   }
+   assert.deepEqual(saves,[[review,id]],'no shared Save for stale, malformed, foreign or changed displayed review');
   }
  }
 });
