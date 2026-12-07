@@ -134,5 +134,14 @@ test('disabled direct service offer also fences Save of a previously prepared re
   assert.equal(result.ok,enabled);
   if(!enabled)assert.equal(result.kod,'APPLICATION_SERVICE_OFFER_UNAVAILABLE');
   assert.deepEqual(saves,enabled?[[review,id]]:[]);
+  if(enabled){
+   const other='22222222-2222-4222-8222-222222222222';
+   for(const changed of [{accountId:other},{profileId:other},{expiresAt:'not-a-date'},{expiresAt:'2099-02-30T00:00:00Z'},{expiresAt:'2000-01-01T00:00:00Z'},{classificationCandidates:[{reason:'APPLICATION_SERVICE:'+id+':2'}]}]){
+    const rejected=await h.load('src/data/applicationServiceClientService.ts').applicationServiceClientService.save(intent,{...value,review:{...review,...changed}});
+    assert.equal(rejected.ok,false,JSON.stringify(changed));
+    assert.equal(rejected.kod,'APPLICATION_SERVICE_EXPIRED');
+   }
+   assert.deepEqual(saves,[[review,id]],'no shared Save for stale, malformed or foreign review');
+  }
  }
 });
