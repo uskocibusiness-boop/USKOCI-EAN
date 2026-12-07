@@ -1,0 +1,89 @@
+'use strict';
+// AI-12 source-only SQL qualification. Real pre/post function definitions;
+// the surrounding geography dependencies are explicit stand-ins. No hosted DB.
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+const {PGlite}=require('@electric-sql/pglite');
+const read=name=>fs.readFileSync(path.join(__dirname,'sql',name),'utf8');
+const candidate=read('ai12_retired_worker_profile_fields.candidate.sql');
+const rollback=read('ai12_retired_worker_profile_fields.rollback.sql');
+function definition(file,name){
+  const start=file.indexOf('CREATE OR REPLACE FUNCTION '+name+'(');
+  assert.ok(start>=0,'actual routine '+name);
+  const end=file.indexOf('$function$;',start);
+  assert.ok(end>start);
+  return file.slice(start,end+'$function$;'.length);
+}
+const pre=definition(rollback,'private.worker_ai_patch'),post=definition(candidate,'private.worker_ai_patch');
+const writer=definition(candidate,'public.rpc_save_worker_availability');
+const md5=value=>crypto.createHash('md5').update(value.slice(0,-1)+'\n','utf8').digest('hex');
+const base={displayName:'Milan',bio:'Stari opis',skills:['Lektura'],location:{operatingCountryCode:'RS',city:'Novi Sad',radiusKm:20,approximatePosition:null},workAreas:[],tools:['istorijski podatak'],vehicles:[],licenses:[],teamCapacity:1,availability:{timezone:'Europe/Belgrade',availableNow:false,rules:[],windows:[]}};
+async function database(){
+ const d=new PGlite();
+ await d.exec("create schema private; create schema extensions; create function extensions.gen_random_uuid() returns uuid language sql as $$ select pg_catalog.gen_random_uuid() $$;"+
+ " create function private.validate_worker_areas_v1(v jsonb) returns jsonb language plpgsql as $$ begin if jsonb_typeof(v) is distinct from 'array' then raise exception 'AREA_FIXTURE_INVALID' using errcode='22023'; end if; return v; end $$;"+
+ " create function private.require_location_country(v jsonb) returns void language plpgsql as $$ begin if v is distinct from '\"RS\"'::jsonb then raise exception 'COUNTRY_FIXTURE_INVALID' using errcode='22023'; end if; end $$;"+
+ " create function private.normalize_worker_ai_availability(pid uuid,aid uuid,v jsonb) returns jsonb language sql as $$ select v $$;");
+ return d;
+}
+const apply=async(d,patch,manual=false)=>(await d.query('select private.worker_ai_patch($1::jsonb,$2::jsonb,null,null,$3) result',[JSON.stringify(base),JSON.stringify(patch),manual])).rows[0].result;
+test('AI-12 SQL exact draft pre/post definitions match recorded DEV and candidate hashes',()=>{
+ assert.equal(md5(pre),'be02113a7793650154d3879aabf05dc1');
+ assert.equal(md5(post),'8535434122e3f35070bdeb7b485c6f7d');
+ assert.equal(md5(writer),'e86abfee414e3ef314a5d68574b76067');
+});
+test('AI-12 SQL active facts retain byte-equivalent JSON semantics after retirement',async()=>{
+ const d=await database();
+ try{
+   const cases=[{}, {displayName:'  Novi naziv  ',bio:'  Radim lekturu.  '},{skills:['Lektura','Prevođenje']},{location:{city:'Beograd'}},{location:{radiusKm:30}},{workAreas:[{kind:'CITY',city:'Novi Sad'}]}];
+   await d.exec(pre);const old=[];
+   for(const patch of cases)old.push(await apply(d,patch));
+   await d.exec(post);
+   for(let i=0;i<cases.length;i++){
+     const value=await apply(d,cases[i]);assert.deepEqual(value,old[i]);
+     for(const key of ['tools','vehicles','licenses','teamCapacity','availability'])assert.deepEqual(value[key],base[key]);
+   }
+ }finally{await d.close()}
+});
+test('AI-12 SQL obsolete modifications fail closed; existing fields remain unchanged',async()=>{
+ const d=await database();
+ try{
+   await d.exec(pre);
+   assert.equal((await apply(d,{availability:{availableNow:true}})).availability.availableNow,true);
+   assert.equal((await apply(d,{teamCapacity:2})).teamCapacity,2);
+   assert.deepEqual((await apply(d,{licenses:['legacy']})).licenses,['legacy']);
+   await d.exec(post);
+   for(const patch of [{availability:{availableNow:true}},{teamCapacity:2},{licenses:['legacy']},{tools:[]},{vehicles:[]},{unknown:'x'}]){
+     await assert.rejects(apply(d,patch),{code:'22023'});
+     await assert.rejects(apply(d,patch,true),{code:'22023'});
+   }
+   assert.deepEqual(await apply(d,{}),base);
+   await d.exec(writer);
+   await assert.rejects(d.query('select public.rpc_save_worker_availability(null,null)'),{code:'55000',message:'WORKER_AVAILABILITY_RETIRED'});
+ }finally{await d.close()}
+});
+test('AI-12 SQL keeps input, location and manual-area safety boundaries',async()=>{
+ const d=await database();
+ try{
+   await d.exec(post);
+   for(const patch of [{bio:7},{displayName:'a\u0001b'},{skills:['']},{location:{radiusKm:0}},{location:{operatingCountryCode:'XX'}},{location:{approximatePosition:{latitude:45.25,longitude:19.84}}},{workAreas:{}}]){
+     await assert.rejects(apply(d,patch),{code:'22023'});
+   }
+   await assert.rejects(apply(d,{workAreas:[]},true),{code:'22023'});
+   const fixed=await apply(d,{location:{approximatePosition:{latitude:45.25,longitude:19.84}}},true);
+   assert.deepEqual(fixed.location.approximatePosition,{latitude:45.25,longitude:19.84});
+ }finally{await d.close()}
+});
+test('AI-12 SQL specimen intentionally refuses direct execution inside the transaction',async()=>{
+ const guard=candidate.match(/DO \$ai12_source_only\$[\s\S]*?\$ai12_source_only\$;/)?.[0];
+ assert.ok(guard&&candidate.indexOf('BEGIN;')<candidate.indexOf(guard));
+ const d=new PGlite();
+ try{
+   await d.exec('BEGIN;');
+   await assert.rejects(d.exec(guard),/AI12_SOURCE_ONLY_R10_REVIEW_REQUIRED/);
+   await assert.rejects(d.exec('CREATE TABLE public.ai12_guard_probe(id integer)'),{code:'25P02'});
+   await d.exec('ROLLBACK;');
+   assert.equal((await d.query("select to_regclass('public.ai12_guard_probe') as v")).rows[0].v,null);
+ }finally{await d.close()}
+});
