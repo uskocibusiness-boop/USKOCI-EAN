@@ -153,12 +153,16 @@ export const applicationServiceClientService = {
       || value.review.classificationCatalogSchema!=='CATALOG_TREE_V2') {
       return failure('APPLICATION_SERVICE_EXPIRED', 'Usluga nije dodata. Pokušajte ponovo.');
     }
-    const source=value.review.applicationServiceSource;
-    if(!source||!sameId(source.applicationId,input.applicationId)||source.applicationVersion!==input.applicationVersion
-      ||!sameId(source.needId,input.needId)||!sameId(source.categoryId,value.categoryId)||source.service!==value.service
-      ||!value.selectedModes||JSON.stringify(applicationServiceModes(source.selectedModes))!==JSON.stringify(applicationServiceModes(value.selectedModes))
-      ||!source.selectedModes.includes(value.mode)||source.capacity!==value.declaration?.capacity
-      ||source.previousRevision!==value.declaration?.previousRevision) {
+    // Reuse the same owned receipt validation as Prepare/readback. The
+    // displayed mode/handoff and signed projection must still agree at Save.
+    const checked=decodeApplicationServiceResult({
+      accountId:input.accountId,applicationId:input.applicationId,applicationVersion:input.applicationVersion,
+      needId:input.needId,profileId:input.profileId,state:value.state,service:value.service,
+      mode:value.mode,categoryId:value.categoryId,handoff:value.handoff,review:value.review,selectedModes:value.selectedModes,
+    },input);
+    if(!checked||checked.state!=='READY'||!checked.declaration
+      ||checked.declaration.capacity!==value.declaration?.capacity
+      ||checked.declaration.previousRevision!==value.declaration?.previousRevision) {
       return failure('APPLICATION_SERVICE_EXPIRED', 'Usluga nije dodata. Pokušajte ponovo.');
     }
     // Existing signed Save/outbox/binder, with one stable key after an app restart.
