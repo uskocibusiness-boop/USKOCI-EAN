@@ -266,6 +266,25 @@ BEGIN
   v_identities:=v_identities||jsonb_build_object(v_service,v_identity);
   v_reverse:=v_reverse||jsonb_build_object(v_identity::text,v_service);
  END LOOP;
+ -- A novel SERVICE node and every one of its modes must be covered by
+ -- an independently reviewed slot in this same batch. Intermediate GROUP
+ -- nodes need no separate capability. Do not silently admit broader
+ -- services or an unrequested mode just because the model listed a path.
+ FOR v_p IN SELECT value FROM jsonb_array_elements(p_capture->'proposals') LOOP
+  IF v_p->>'action' NOT IN ('CREATE_CHILD','CREATE_NEW_BRANCH') THEN CONTINUE; END IF;
+  v_prefix:='[]'::jsonb;
+  FOR v_part IN SELECT value FROM jsonb_array_elements(v_p->'path') LOOP
+   v_prefix:=v_prefix||jsonb_build_array(v_part);
+   IF v_part->>'kind'<>'SERVICE' THEN CONTINUE; END IF;
+   IF EXISTS(SELECT 1 FROM jsonb_array_elements_text(v_part->'modes') m
+     WHERE NOT EXISTS(SELECT 1 FROM jsonb_array_elements(p_capture->'proposals') proposed
+       WHERE proposed->>'action'=v_p->>'action'
+        AND proposed->'parentId'=v_p->'parentId'
+        AND proposed->'path'=v_prefix AND proposed->>'mode'=m)) THEN
+    RAISE EXCEPTION 'CATALOG_V2_NEW_SCOPE_NOT_REVIEWED' USING ERRCODE='42501';
+   END IF;
+  END LOOP;
+ END LOOP;
  -- Returning the original capture is not a grant or a new signed envelope.
  RETURN p_capture;
 END

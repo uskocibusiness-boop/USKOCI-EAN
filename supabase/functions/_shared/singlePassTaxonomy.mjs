@@ -342,6 +342,19 @@ export function singlePassCapturePlanV2({envelope,purpose,expectedItems,decision
   byService.set(d.service,identity);byIdentity.set(identity,d.service);
   proposals.push({service:d.service,...admitted});
  }
+ // A model must not introduce an unreviewed SERVICE ancestor or mode.
+ // Every novel SERVICE/mode in a path must be the explicit endpoint of
+ // a proposal in this independently guarded batch.
+ const reviewedPaths=new Set(proposals.filter(p=>Array.isArray(p.path))
+  .map(p=>JSON.stringify([p.action,p.parentId,p.path,p.mode])));
+ for(const p of proposals){
+  if(!Array.isArray(p.path))continue;
+  for(let i=0;i<p.path.length;i++){
+   const n=p.path[i];if(n.kind!=='SERVICE')continue;
+   for(const m of n.modes)
+    if(!reviewedPaths.has(JSON.stringify([p.action,p.parentId,p.path.slice(0,i+1),m])))return null;
+  }
+ }
  const capture={schema:'CATALOG_CAPTURE_V2',purpose,catalogVersion:tree.version,catalogFingerprint:tree.catalogFingerprint,proposals};
  return v2Bytes(JSON.stringify(capture))<=18000?capture:null;
 }

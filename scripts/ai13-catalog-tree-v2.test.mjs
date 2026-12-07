@@ -154,3 +154,20 @@ test('AI-13.11 two display names cannot silently create duplicate canonical work
  const distinct={...e,service:'Gletovanje zidova',categoryId:id(3)};
  assert.equal(singlePassCapturePlanV2({...args,expectedItems:[d,distinct].map(({service,mode})=>({service,mode})),decisions:[d,distinct]}).proposals.length,2);
 });
+
+
+test('AI-14.3 new path cannot silently admit an unreviewed mode or broader SERVICE ancestor',async()=>{
+ const {singlePassCapturePlanV2}=await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
+ const envelope={schema:'CATALOG_TREE_V2',snapshot:snapshot(),catalogFingerprint:'d'.repeat(64)};
+ const d={service:'Obrada dijamanata',mode:'ON_SITE',action:'CREATE_NEW_BRANCH',categoryId:'',parentId:id(1),path:[{kind:'GROUP',label:'Drago kamenje',modes:[]},{kind:'SERVICE',label:'Obrada dijamanata',modes:['ON_SITE','REMOTE']}],ambiguityPrompt:''};
+ const run=decisions=>singlePassCapturePlanV2({envelope,purpose:'WORKER_CAPABILITY',expectedItems:decisions.map(({service,mode})=>({service,mode})),decisions});
+ assert.equal(run([d]),null);
+ assert.equal(run([d,{...d,mode:'REMOTE'}]).proposals.length,2);
+ const parent={kind:'SERVICE',label:'Obrada dragog kamenja',modes:['ON_SITE']};
+ const narrow={...d,path:[parent,{...d.path[1],modes:['ON_SITE']}]};
+ assert.equal(run([narrow]),null);
+ const broad={...d,service:parent.label,path:[parent]};
+ assert.equal(run([broad,narrow]).proposals.length,2);
+ const broadRemote={...broad,path:[{...parent,modes:['ON_SITE','REMOTE']}]};
+ assert.equal(run([broadRemote]),null);
+});

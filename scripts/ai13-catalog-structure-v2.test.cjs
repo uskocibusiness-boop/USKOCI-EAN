@@ -231,3 +231,26 @@ test('AI-14.2 internal atomic apply reuses canonical IDs, extends mode, creates 
   for(const role of ['anon','authenticated','service_role'])assert.equal((await db.query("select has_function_privilege($1,'private.taxonomy_apply_reviewed_capture_v2(jsonb,text,jsonb,uuid)','EXECUTE') as v",[role])).rows[0].v,false);
  }finally{await db.close()}
 });
+
+
+test('AI-14.3 SQL independently rejects unreviewed new path modes and service ancestors even if capture is tampered',async()=>{
+ const db=await setup();
+ try{
+  await db.exec("alter table private.work_taxonomy_categories add column canonical_key text; create table private.work_taxonomy_aliases(normalized_key text); create function private.taxonomy_normalize_v1(text) returns text language sql immutable as 'select lower(btrim($1))';");
+  await db.exec(candidate.replace(guard,''));
+  const root='00000000-0000-4000-8000-000000000001';
+  await db.query("insert into private.work_taxonomy_categories(id,parent_id,label,state,node_kind,canonical_key) values($1,null,'USKOČI','ESTABLISHED','ROOT','uskoči')",[root]);
+  const env=await boundSnapshot(db);
+  const {singlePassCapturePlanV2}=await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
+  const d={service:'Obrada dijamanata',mode:'ON_SITE',action:'CREATE_NEW_BRANCH',categoryId:'',parentId:root,path:[{kind:'GROUP',label:'Drago kamenje',modes:[]},{kind:'SERVICE',label:'Obrada dijamanata',modes:['ON_SITE']}],ambiguityPrompt:''};
+  const purpose='WORKER_CAPABILITY',slots=[{service:d.service,mode:d.mode}];
+  const c=singlePassCapturePlanV2({envelope:env,purpose,expectedItems:slots,decisions:[d]});
+  const check=async capture=>(await db.query("select private.taxonomy_validate_capture_v2($1::jsonb,$2,$3::jsonb) as v",[JSON.stringify(capture),purpose,JSON.stringify(slots)])).rows[0].v;
+  assert.deepEqual(await check(c),c);
+  const mode=structuredClone(c);mode.proposals[0].path[1].modes.push('REMOTE');
+  await assert.rejects(check(mode),/CATALOG_V2_NEW_SCOPE_NOT_REVIEWED/);
+  const parent=structuredClone(c);parent.proposals[0].path[0]={kind:'SERVICE',label:'Obrada dragog kamenja',modes:['ON_SITE']};
+  await assert.rejects(check(parent),/CATALOG_V2_NEW_SCOPE_NOT_REVIEWED/);
+  assert.deepEqual(await boundSnapshot(db),env);
+ }finally{await db.close()}
+});

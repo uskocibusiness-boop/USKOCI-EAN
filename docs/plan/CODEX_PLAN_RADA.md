@@ -8228,3 +8228,7 @@ Potvrđen AI-13.2 baseline `ad1109c12e964a641a7fc1289bfb0a7b1bb5b0aa`, CI 477230
 
 ### 07.12.2026 — AI-14.2 atomic catalog write primitive (IZVOR)
 - AI-13.11 2512/2512 PASS. Actual DEV schema/audit/constraints read-only inventoried. Private guarded V2 atomic mutation uses existing tables, one locked batch/version, safety gates, canonical IDs and postflight; regression and rollback prepared. No signed caller or replay receipt yet; CI pending. DEV/PROD unchanged. See AI-13 proof.
+
+
+### 07.12.2026 — AI-14.3 new scope consent (IZVOR)
+- AI-14.2 2514/2514 PASS. Explicit reviewed path endpoints required for every novel SERVICE/mode; no hidden broader scope. 1 isolated JS test/5 assertions PASS, SQL test prepared. No DEV/PROD writes. Original seven AI consolidation criteria and full R45 plan remain mandatory.
