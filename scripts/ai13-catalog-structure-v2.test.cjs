@@ -657,6 +657,14 @@ test('AI-15.3 existing owned binding candidate is source-only and pairs V2 with 
   await db.query("insert into public.ai_structured_facts values($1,$2,$3,'need.handoff',$4::jsonb,'NEEDS_CONFIRMATION',null)",[id(36),conv,owner,JSON.stringify(handoff)]);
   await db.query("insert into private.ai_task_reviews(id,account_id,envelope,policy_binding,conversation_id,requester_profile_id,source_hash,created_at,expires_at) values($1,$2,$3::jsonb,'{}',$4,$5,encode(extensions.digest('{}'::jsonb::text,'sha256'),'hex'),statement_timestamp()-interval '1 hour',statement_timestamp()+interval '1 hour')",[newReview,owner,JSON.stringify(fullSigned),conv,requesterProfile]);
   const accept=async()=>(await db.query("select public.rpc_accept_ai_task_review($1,$2,$3) v",[newReview,fullSigned.displayedContentDigest,newReq])).rows[0].v;
+  // Same stored review and digest, but legacy catalog schema after typed cutover.
+  // No Need, facts confirmation or command may be written.
+  await db.query("update private.ai_task_reviews set envelope=envelope-'classificationCatalogSchema' where id=$1",[newReview]);
+  await assert.rejects(accept(),/TASK_REVIEW_STALE/);
+  assert.equal((await db.query("select count(*)::int n from public.needs where id=$1",[newNeed])).rows[0].n,0);
+  assert.equal((await db.query("select count(*)::int n from private.ai_task_review_commands where review_id=$1",[newReview])).rows[0].n,0);
+  assert.equal((await db.query("select status from public.ai_structured_facts where id=$1",[id(36)])).rows[0].status,'NEEDS_CONFIRMATION');
+  await db.query("update private.ai_task_reviews set envelope=$2::jsonb where id=$1",[newReview,JSON.stringify(fullSigned)]);
   await db.exec("alter table private.work_taxonomy_need_bindings_v1 add constraint fixture_accept_abort check (need_id<>'"+newNeed+"')");
   await assert.rejects(accept(),/fixture_accept_abort/);
   for(const [table,column,value] of [['public.needs','id',newNeed],['private.ai_task_review_commands','review_id',newReview],['private.work_taxonomy_review_batches_v1','request_key',newReq],['public.need_requirement_details','need_id',newNeed]]){
@@ -755,6 +763,13 @@ test('AI-15.3 existing owned binding candidate is source-only and pairs V2 with 
   await db.query("insert into private.worker_ai_reviews(id,account_id,base_hash,envelope,created_at,expires_at,conversation_id,revision) values($1,$2,'base',$3::jsonb,statement_timestamp()-interval '1 hour',statement_timestamp()+interval '1 hour',$4,1)",[review2,owner2,JSON.stringify(saveSigned),conversation2]);
   const saveWorker=async()=>(await db.query("select public.rpc_save_worker_ai_review($1,$2,$3) v",[review2,saveSigned.displayedContentDigest,request2])).rows[0].v;
   const rowCount=async(table,column,value)=>(await db.query("select count(*)::int n from "+table+" where "+column+"=$1",[value])).rows[0].n;
+  // Old direct-offer / pre-cutover review must not mutate the canonical profile.
+  await db.query("update private.worker_ai_reviews set envelope=envelope-'classificationCatalogSchema' where id=$1",[review2]);
+  await assert.rejects(saveWorker(),/WORKER_AI_STALE/);
+  assert.equal(await rowCount('public.app_profiles','id',profile2),0);
+  assert.equal(await rowCount('private.worker_ai_saves','review_id',review2),0);
+  assert.deepEqual(await boundSnapshot(db),snapshot2);
+  await db.query("update private.worker_ai_reviews set envelope=$2::jsonb where id=$1",[review2,JSON.stringify(saveSigned)]);
   await db.exec("alter table private.work_taxonomy_worker_bindings_v1 add constraint fixture_save_abort check(owner_account_id<>'"+owner2+"')");
   await assert.rejects(saveWorker(),/fixture_save_abort/);
   assert.equal(await rowCount('public.app_profiles','id',profile2),0);

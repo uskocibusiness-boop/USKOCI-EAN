@@ -126,6 +126,8 @@ test('disabled direct service offer also fences Save of a previously prepared re
   const h=createHarness({
    'src/data/applicationServiceOfferGate.ts':{applicationServiceOfferV2Built:()=>enabled,applicationScopeV2Built:()=>true},
    'src/store/sesija.ts':{sesijaSada:()=>({user:{id},accountRevision:1})},
+   'src/data/supabaseClient.ts':{supabaseKlijent:()=>{throw new Error('NO_DIRECT_RPC');}},
+   'src/contracts/serviceHandoff.ts':{decodeServiceHandoff:()=>null},
    'src/data/workerAiClientService.ts':{workerAiClientService:{save:async(...args)=>{saves.push(args);return {ok:true};}}},
   });
   const result=await h.load('src/data/applicationServiceClientService.ts').applicationServiceClientService.save(intent,value);

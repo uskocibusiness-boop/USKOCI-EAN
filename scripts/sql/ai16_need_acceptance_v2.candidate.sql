@@ -271,6 +271,14 @@ begin
   where identity_fact->>'key'='need.verified_identity_required' and identity_fact->'value'='true'::jsonb)
  then raise exception 'IDENTITY_VERIFICATION_UNAVAILABLE' using errcode='22023';end if;
  if r.envelope->'canAccept' is distinct from 'true'::jsonb then raise exception 'TASK_REVIEW_INCOMPLETE' using errcode='22023'; end if;
+ -- A previously displayed V1 review cannot create a new revision after typed
+ -- cutover. Existing ACCEPTED/PUBLISHED command replay stays above this gate.
+ -- Serialize with catalog writers at the same point as typed capture validation.
+ IF NOT v_v2 THEN
+  PERFORM 1 FROM private.work_taxonomy_control WHERE singleton FOR UPDATE;
+  IF EXISTS(SELECT 1 FROM private.work_taxonomy_categories WHERE state='ESTABLISHED' AND node_kind='ROOT')
+  THEN RAISE EXCEPTION 'TASK_REVIEW_STALE' USING ERRCODE='PT409'; END IF;
+ END IF;
  IF v_v2 THEN
   IF r.envelope->>'classificationState' IS DISTINCT FROM 'READY'
    OR r.envelope->>'accountId' IS DISTINCT FROM u::text
@@ -355,6 +363,14 @@ begin
  select * into c from private.ai_task_review_commands where review_id=r.id and account_id=u for update;
  if not found or c.client_request_id is distinct from p_client_request_id then raise exception 'TASK_REVIEW_COMMAND_MISMATCH' using errcode='42501'; end if;
  if c.state='PUBLISHED' then return private.ai_task_review_command_document(r.id); end if;
+ -- An old ACCEPTED command can be read/replayed, but cannot publish a new
+ -- task after the typed catalog becomes authoritative. Already PUBLISHED
+ -- commands remain idempotent above; no historical data is removed.
+ IF r.envelope->>'classificationCatalogSchema' IS DISTINCT FROM 'CATALOG_TREE_V2' THEN
+  PERFORM 1 FROM private.work_taxonomy_control WHERE singleton FOR SHARE;
+  IF EXISTS(SELECT 1 FROM private.work_taxonomy_categories WHERE state='ESTABLISHED' AND node_kind='ROOT')
+  THEN RAISE EXCEPTION 'TASK_REVIEW_STALE' USING ERRCODE='PT409'; END IF;
+ END IF;
  if c.state<>'EVALUATED' or c.evaluation#>>'{decision,outcome}' is distinct from 'ALLOW' then raise exception 'PUBLICATION_DECISION_NOT_ALLOW' using errcode='55000'; end if;
  if r.policy_binding is distinct from private.ai_task_review_policy(r.envelope#>>'{location,taskCountryCode}')
  then raise exception 'TASK_REVIEW_POLICY_STALE' using errcode='PT409'; end if;

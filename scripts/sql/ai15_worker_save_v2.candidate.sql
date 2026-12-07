@@ -747,6 +747,11 @@ begin
  -- and revalidate the signed owner/revision/catalog before any profile mutation.
  PERFORM pg_advisory_xact_lock(hashtextextended('uskoci:provider-capacity:'||auth.uid()::text,0));
  PERFORM 1 FROM private.work_taxonomy_control WHERE singleton FOR UPDATE;
+ -- The same typed-root cutover used by Prepare/matching is authoritative for
+ -- NEW Save writes as well, even for an old direct-offer receipt. Historical
+ -- committed Save replay has already returned above without mutation.
+ IF NOT v_v2 AND EXISTS(SELECT 1 FROM private.work_taxonomy_categories WHERE state='ESTABLISHED' AND node_kind='ROOT')
+ THEN RAISE EXCEPTION 'WORKER_AI_STALE' USING ERRCODE='PT409'; END IF;
  IF r.envelope->>'providerCapacityPolicy' IS DISTINCT FROM 'SIGNED_PROVIDER_CAPACITY_V1'
  OR r.envelope->>'classificationState' IS DISTINCT FROM 'READY'
  OR r.envelope->'canAccept' IS DISTINCT FROM 'true'::jsonb
