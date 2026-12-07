@@ -168,3 +168,26 @@ it('verbatim user biography keeps geographic experience without granting work co
     assert.equal(Object.hasOwn(rejected.patch,'areaRequests'),false);
   }
 });
+
+
+it('mixed turn preserves complete user-authored biography sentences without granting territory', () => {
+  for (const [sentence,service,edit] of [
+    ['Završio sam fakultet u Srbiji.', 'Bavim se grafičkim dizajnom.', 'Dodajte grafički dizajn.'],
+    ['Искуство сам стекао у Војводини.', 'Бавим се превођењем.', 'Додајте превођење.'],
+  ]) {
+    const bio=sentence+' '+service;
+    const context={candidate:{bio:'Prethodni opis.',workAreas:[]}};
+    const output={safety:'ALLOW',assistantMessage:'U redu.',patch:{bio}};
+    const result=guardWorkerAreaOutput(output,sentence+' '+edit,context);
+    assert.equal(result.patch.bio,bio);
+    assert.equal(Object.hasOwn(result.patch,'areaRequests'),false);
+    // An unsupported model-added territory is still scrubbed, without
+    // deleting the separately authored sentence.
+    const mixed=guardWorkerAreaOutput({...output,patch:{bio:bio+' Radim širom Srbije.'}},sentence+' '+edit,context);
+    assert.equal(mixed.patch.bio,bio);
+    const rejected=guardWorkerAreaOutput({...output,patch:{bio,areaRequests:[{kind:'RADIUS',countryCode:'RS',query:'Novi Sad',radiusKm:50}]}},sentence+' '+edit,context);
+    assert.equal(rejected.safety,'CLARIFY');
+    assert.equal(Object.hasOwn(rejected.patch,'bio'),false);
+    assert.equal(Object.hasOwn(rejected.patch,'areaRequests'),false);
+  }
+});
