@@ -673,7 +673,7 @@ test('AI-15.3 existing owned binding candidate is source-only and pairs V2 with 
   const fencedSnapshot=await boundSnapshot(db);
   await assert.rejects(db.query("select private.taxonomy_register_low_risk_v1('Test usluga','LOW_RISK_VERIFIED',true)"),/TAXONOMY_LEGACY_REGISTRATION_RETIRED/);
   const oldHint=id(91),oldAdmission=id(92),oldDigest='b'.repeat(64);
-  await db.exec("create or replace function auth.jwt() returns jsonb language sql as $select '{\"role\":\"service_role\"}'::jsonb$");
+  await db.exec("create or replace function auth.jwt() returns jsonb language sql as $$select '{\"role\":\"service_role\"}'::jsonb$$");
   await db.query("insert into private.work_taxonomy_gemini_turn_hints_v1(id,account_id,catalog_version,proposals) values($1,$2,1,'[]')",[oldHint,owner]);
   const resolveOld=async()=>(await db.query("select private.taxonomy_resolve_turn_catalog_v1($1,$2,'[]','ALLOW') v",[oldHint,oldDigest])).rows[0].v;
   await assert.rejects(resolveOld(),/TURN_LEGACY_CATALOG_RETIRED/);
@@ -691,7 +691,7 @@ test('AI-15.3 existing owned binding candidate is source-only and pairs V2 with 
   assert.deepEqual(await boundSnapshot(db),fencedSnapshot);
   await db.query("delete from private.work_taxonomy_gemini_turn_hints_v1 where id=$1",[oldHint]);
   await db.query("delete from private.work_taxonomy_admissions_v1 where id=$1",[oldAdmission]);
-  await db.exec("create or replace function auth.jwt() returns jsonb language sql as $select '{\"role\":\"authenticated\"}'::jsonb$");
+  await db.exec("create or replace function auth.jwt() returns jsonb language sql as $$select '{\"role\":\"authenticated\"}'::jsonb$$");
 
   await db.exec("create trigger fixture_typed_category before insert or update of category on public.needs for each row execute function private.needs_sync_taxonomy_category_trigger_fn(); create trigger fixture_saved_queue after insert on private.ai_task_review_commands for each row execute function private.taxonomy_queue_review_after_save_v1()");
   const current=await boundSnapshot(db);
@@ -880,6 +880,48 @@ test('AI-15.4 worker Save candidate refuses standalone execution and keeps exist
   assert.match(sql,/AI15_SAVE_PREIMAGE_MISMATCH/);
   assert.match(sql,/private\.validate_worker_areas_v1/);
   assert.match(sql,/BOUND_NEED_REVISION_V2/);
+ }finally{await db.close()}
+});
+
+
+test('legacy direct application prepare is fenced at the existing owned server entry after typed cutover',async()=>{
+ const db=await setup();
+ try{
+  const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
+  const [worker,owner,profile,need,app,foreignApp,root]=[101,102,103,104,105,106,107].map(id);
+  await db.exec("create schema auth; create function auth.uid() returns uuid language sql as $$select '"+worker+"'::uuid$$; create function private.closure_assert_open(uuid) returns void language sql as 'select null::void'; create function private.accounts_same_world(uuid,uuid) returns boolean language sql as 'select true'; create table public.marketplace_responses(id uuid primary key,worker_account_id uuid,worker_profile_id uuid,need_id uuid,current_version integer,response_kind text,status text,withdrawn_at timestamptz,submitted_at timestamptz,submitted_against_need_revision integer); create table public.needs(id uuid primary key,requester_account_id uuid,revision integer); create table public.app_profiles(id uuid primary key,account_id uuid,kind text,profile_status text); create table private.worker_ai_sessions(account_id uuid,open_request_id uuid,conversation_id uuid); create table private.worker_ai_reviews(id uuid); create table private.worker_ai_saves(review_id uuid)");
+  await db.exec(candidate.replace(guard,''));
+  const archive=JSON.parse(read('sql/ai12_ai16_integral_dev_preimage_20261207.json'));
+  const sig4='public.rpc_worker_service_from_application(uuid,uuid,uuid,boolean)',sig5='public.rpc_worker_service_from_application(uuid,uuid,uuid,integer,boolean)';
+  for(const sig of [sig4,sig5]){
+   const row=archive.signatures.find(x=>x.signature===sig);assert.ok(row);
+   await db.exec(row.definition);
+   await db.exec("REVOKE ALL ON FUNCTION "+sig+" FROM PUBLIC,anon,authenticated,service_role");
+   if(sig===sig5)await db.exec("GRANT EXECUTE ON FUNCTION "+sig+" TO authenticated");
+  }
+  const sql=read('sql/ai15_worker_save_v2.candidate.sql');
+  const patch=sql.match(/DO \$legacy_application_prepare\$[\s\S]*?\$legacy_application_prepare\$;/);
+  assert.ok(patch);await db.exec(patch[0]);
+  await db.query("insert into public.app_profiles values($1,$2,'WORKER','ACTIVE')",[profile,worker]);
+  await db.query("insert into public.needs values($1,$2,1)",[need,owner]);
+  await db.query("insert into public.marketplace_responses(id,worker_account_id,worker_profile_id,need_id,current_version,response_kind,status,submitted_against_need_revision) values($1,$2,$3,$4,1,'QUESTION','SUBMITTED',1),($5,$6,$3,$4,1,'QUESTION','SUBMITTED',1)",[app,worker,profile,need,foreignApp,owner]);
+  const four=async(prepare)=>(await db.query("select public.rpc_worker_service_from_application($1::uuid,$2::uuid,$3::uuid,$4::boolean) v",[worker,app,profile,prepare])).rows[0].v;
+  const five=async(prepare,version=1,application=app)=>(await db.query("select public.rpc_worker_service_from_application($1::uuid,$2::uuid,$3::uuid,$4::integer,$5::boolean) v",[worker,application,profile,version,prepare])).rows[0].v;
+  assert.equal((await four(false)).state,'NONE');
+  await assert.rejects(four(true),/APPLICATION_SERVICE_TASK_CHANGED/);
+  await assert.rejects(five(true),/APPLICATION_SERVICE_TASK_CHANGED/);
+  await db.query("insert into private.work_taxonomy_categories(id,parent_id,label,state,node_kind) values($1,null,'USKOČI','ESTABLISHED','ROOT')",[root]);
+  await assert.rejects(four(true),/APPLICATION_SERVICE_PROFILE_REVIEW_REQUIRED/);
+  await assert.rejects(five(true),/APPLICATION_SERVICE_PROFILE_REVIEW_REQUIRED/);
+  await assert.rejects(five(true,2),/APPLICATION_SERVICE_TASK_CHANGED/);
+  await assert.rejects(five(true,1,foreignApp),/APPLICATION_SERVICE_DENIED/);
+  assert.equal((await four(false)).state,'NONE');
+  await assert.rejects(five(false),/APPLICATION_SERVICE_TASK_CHANGED/);
+  for(const table of ['private.worker_ai_sessions','private.worker_ai_reviews','private.worker_ai_saves']){
+   assert.equal((await db.query("select count(*)::int n from "+table)).rows[0].n,0);
+  }
+  assert.equal((await db.query("select has_function_privilege('authenticated',$1,'EXECUTE') v",[sig4])).rows[0].v,false);
+  assert.equal((await db.query("select has_function_privilege('authenticated',$1,'EXECUTE') v",[sig5])).rows[0].v,true);
  }finally{await db.close()}
 });
 

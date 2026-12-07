@@ -11,6 +11,41 @@ DO $ai15_save_preimage$ BEGIN
  IF md5(pg_get_functiondef('public.rpc_taxonomy_bind_ready_reviews_service(integer)'::regprocedure)) IS DISTINCT FROM '1afbb477451d1a7ce6c1367560a56f43' THEN RAISE EXCEPTION 'AI15_SAVE_PREIMAGE_MISMATCH: rpc_taxonomy_bind_ready_reviews_service'; END IF;
  IF md5(pg_get_functiondef('private.worker_ai_service_mode_context_v1(uuid,uuid)'::regprocedure)) IS DISTINCT FROM '0ad06a48c28404fb5171c1530de5285e' THEN RAISE EXCEPTION 'AI15_SAVE_PREIMAGE_MISMATCH: worker_ai_service_mode_context_v1'; END IF;
 END $ai15_save_preimage$;
+
+-- Pending canonical V2 direct offer port: no new V1 Prepare or draft
+-- after typed cutover. Ownership/version checks and passive read stay intact.
+-- Coordinate writer pause at cutover; do not invert existing lock order.
+DO $legacy_application_prepare$
+DECLARE r record; target regprocedure; d text; original jsonb;
+ anchor text:=$old$  IF NOT FOUND OR profile.profile_status<>'ACTIVE' THEN
+    RAISE EXCEPTION 'WORKER_PROFILE_RESTRICTED' USING errcode='42501';
+  END IF;$old$;
+ replacement text;
+BEGIN
+ FOR r IN SELECT * FROM (VALUES
+  ('public.rpc_worker_service_from_application(uuid,uuid,uuid,boolean)','f34071223df9b206bf37417b292d6f9b','{postgres=X/postgres}'),
+  ('public.rpc_worker_service_from_application(uuid,uuid,uuid,integer,boolean)','2aa38f415ccb719bf3b4713a093b457c','{postgres=X/postgres,authenticated=X/postgres}')
+ ) AS v(signature,definition_md5,expected_acl)
+ LOOP
+  target:=to_regprocedure(r.signature);
+  IF target IS NULL OR (SELECT md5(pg_get_functiondef(p.oid)) FROM pg_proc p
+    WHERE p.oid=target AND p.proacl::text=r.expected_acl AND p.provolatile='v'
+      AND p.prosecdef AND pg_get_userbyid(p.proowner)='postgres')
+      IS DISTINCT FROM r.definition_md5
+  THEN RAISE EXCEPTION 'AI15_LEGACY_APPLICATION_PREPARE_PREIMAGE_DRIFT: %',r.signature; END IF;
+  SELECT pg_get_functiondef(p.oid),to_jsonb(p)-'prosrc' INTO d,original FROM pg_proc p WHERE p.oid=target;
+  IF array_length(string_to_array(d,anchor),1) IS DISTINCT FROM 2
+  THEN RAISE EXCEPTION 'AI15_LEGACY_APPLICATION_PREPARE_ANCHOR_DRIFT: %',r.signature; END IF;
+  replacement:=anchor||$guard$
+  IF p_prepare AND EXISTS(SELECT 1 FROM private.work_taxonomy_categories
+      WHERE state='ESTABLISHED' AND node_kind='ROOT') THEN
+    RAISE EXCEPTION 'APPLICATION_SERVICE_PROFILE_REVIEW_REQUIRED' USING errcode='PT409';
+  END IF;$guard$;
+  EXECUTE replace(d,anchor,replacement);
+  IF (SELECT to_jsonb(p)-'prosrc' FROM pg_proc p WHERE p.oid=target) IS DISTINCT FROM original
+  THEN RAISE EXCEPTION 'AI15_LEGACY_APPLICATION_PREPARE_METADATA_DRIFT: %',r.signature; END IF;
+ END LOOP;
+END $legacy_application_prepare$;
 CREATE OR REPLACE FUNCTION private.worker_ai_service_mode_context_v1(p_account_id uuid, p_conversation_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
