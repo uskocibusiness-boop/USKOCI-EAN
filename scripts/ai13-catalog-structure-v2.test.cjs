@@ -565,13 +565,13 @@ test('AI-15.3 existing owned binding candidate is source-only and pairs V2 with 
   const plans=modes.map(m=>({...m,action:'REUSE_EXISTING',categoryId:broad,...(m.mode==='REMOTE'?{handoff}:{})}));
   const items=await Promise.all(modes.map(async m=>({...m,categoryId:broad,scopeWitness:await cover(m.mode),...(m.mode==='REMOTE'?{handoff}:{})})));
   const batch={schema:'CATALOG_REVIEW_BATCH_V2',status:'COMMITTED_V2',requiresBinding:true,capabilityAuthority:'NONE',notificationAuthority:'NONE',items};
-  await db.query("insert into public.app_profiles values($1,$2,'WORKER','ACTIVE',array[$3],'2026-12-07')",[profile,worker,service]);
+  await db.query("insert into public.app_profiles values($1,$2,'WORKER','ACTIVE',array[$3],statement_timestamp()-interval '2 hours')",[profile,worker,service]);
   const saved={profileId:profile,accountId:worker,reviewId:review,saved:true,authoritative:true,profileStatus:'ACTIVE'};
-  await db.query("insert into private.worker_ai_saves values($1,$2,$3,'2026-12-07',$4::jsonb)",[review,worker,request,JSON.stringify(saved)]);
+  await db.query("insert into private.worker_ai_saves values($1,$2,$3,statement_timestamp()-interval '1 hour',$4::jsonb)",[review,worker,request,JSON.stringify(saved)]);
   const putReview=async capacity=>{
    const doc={classificationState:'READY',classificationCatalogSchema:'CATALOG_TREE_V2',providerCapacityPolicy:'SIGNED_PROVIDER_CAPACITY_V1',canAccept:true,profileId:profile,accountId:worker,reviewId:review,classificationCandidates:plans,reviewedServiceModes:modes,profile:{skills:[service]},reviewedProviderCapacities:[{service,categoryId:broad,capacity,previousRevision:0}]};
    const signed=(await db.query("select $1::jsonb||jsonb_build_object('displayedContentDigest',encode(extensions.digest(($1::jsonb||jsonb_build_object('baseHash','base'))::text,'sha256'),'hex')) v",[JSON.stringify(doc)])).rows[0].v;
-   await db.query("insert into private.worker_ai_reviews values($1,$2,'base',$3::jsonb,'2026-12-06','2026-12-08') on conflict(id) do update set envelope=excluded.envelope",[review,worker,JSON.stringify(signed)]);
+   await db.query("insert into private.worker_ai_reviews values($1,$2,'base',$3::jsonb,statement_timestamp()-interval '2 hours',statement_timestamp()+interval '1 hour') on conflict(id) do update set envelope=excluded.envelope",[review,worker,JSON.stringify(signed)]);
    await db.query("insert into private.work_taxonomy_review_batches_v1(owner_account_id,request_key,source_review_id,purpose,catalog_version,result,review_digest,plans) values($1,$2,$3,'WORKER_CAPABILITY',1,$4::jsonb,$5,$6::jsonb) on conflict(owner_account_id,request_key) do update set review_digest=excluded.review_digest",[worker,request,review,JSON.stringify(batch),signed.displayedContentDigest,JSON.stringify(plans)]);
   };
   const bind=async()=>(await db.query("select private.worker_bind_confirmed_review_v1($1,$2,$3,$4) v",[worker,request,review,profile])).rows[0].v;
@@ -703,8 +703,8 @@ test('AI-15.3 existing owned binding candidate is source-only and pairs V2 with 
   const remotePlans=[{service,mode:'REMOTE',action:'REUSE_EXISTING',categoryId:broad,handoff}];
   const remoteDoc={classificationState:'READY',classificationCatalogSchema:'CATALOG_TREE_V2',providerCapacityPolicy:'SIGNED_PROVIDER_CAPACITY_V1',canAccept:true,profileId:profile,accountId:worker,reviewId:remoteReview,classificationCandidates:remotePlans,reviewedServiceModes:remoteSlots,profile:{skills:[service]},reviewedProviderCapacities:[{service,categoryId:broad,capacity:'PRIVATE',previousRevision:1}]};
   const remoteSigned=(await db.query("select $1::jsonb||jsonb_build_object('displayedContentDigest',encode(extensions.digest(($1::jsonb||jsonb_build_object('baseHash','base'))::text,'sha256'),'hex')) v",[JSON.stringify(remoteDoc)])).rows[0].v;
-  await db.query("update public.app_profiles set skills=array[$2],updated_at='2026-12-07' where id=$1",[profile,service]);
-  await db.query("insert into private.worker_ai_reviews values($1,$2,'base',$3::jsonb,'2026-12-07','2026-12-09')",[remoteReview,worker,JSON.stringify(remoteSigned)]);
+  await db.query("update public.app_profiles set skills=array[$2],updated_at=statement_timestamp() where id=$1",[profile,service]);
+  await db.query("insert into private.worker_ai_reviews values($1,$2,'base',$3::jsonb,statement_timestamp()-interval '1 hour',statement_timestamp()+interval '1 hour')",[remoteReview,worker,JSON.stringify(remoteSigned)]);
   await db.query("insert into private.worker_ai_saves values($1,$2,$3,statement_timestamp(),$4::jsonb)",[remoteReview,worker,remoteRequest,JSON.stringify({...saved,reviewId:remoteReview})]);
   await db.query("insert into private.work_taxonomy_review_batches_v1(owner_account_id,request_key,source_review_id,purpose,catalog_version,result,review_digest,plans) values($1,$2,$3,'WORKER_CAPABILITY',1,$4::jsonb,$5,$6::jsonb)",[worker,remoteRequest,remoteReview,JSON.stringify({...batch,items:[{service,mode:'REMOTE',categoryId:broad,handoff,scopeWitness:await cover('REMOTE')}]}),remoteSigned.displayedContentDigest,JSON.stringify(remotePlans)]);
   // Owner is requester during Need publication; restore the Worker identity.

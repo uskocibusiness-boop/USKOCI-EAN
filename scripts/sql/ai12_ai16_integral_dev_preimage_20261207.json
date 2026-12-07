@@ -922,7 +922,14 @@
       "referencedBy": [
         "scripts/sql/ai15_worker_save_v2.candidate.sql"
       ],
-      "note": "Additional guarded preimage captured after baseline snapshot."
+      "note": "Additional guarded preimage captured after baseline snapshot.",
+      "body_md5": "e6b5ddedcf9ab407fdb4cc1290261cff",
+      "owner": "postgres",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "volatility": "s",
+      "security_definer": false
     },
     {
       "signature": "private.taxonomy_signed_binding_requeue_v1()",
