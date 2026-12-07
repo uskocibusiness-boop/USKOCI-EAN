@@ -1,17 +1,12 @@
 import type { DokazPrijave, KandidatProjekcija, StanjePrijave } from '../contracts/projections';
 import type { Izvor } from './ports';
-import { supabaseKlijent } from './supabaseClient';
-import { positiveInteger, readOwnedResult, uuid } from './serverReceipt';
+import { positiveInteger, readReceipt, uuid } from './serverReceipt';
 import { decodeCandidatesPage, isCandidatesPageRequest } from './candidatesPage';
 import { calendarInstant } from '../lib/calendarTime';
 import { novac } from '../lib/novac';
 import { dogovorenoVreme } from '../lib/dogovorenoVreme';
 import { inicijali } from '../lib/inicijali';
 import { plural } from '../ui/system/plural';
-
-const supabase = new Proxy({} as ReturnType<typeof supabaseKlijent>, {
-  get: (_target, prop) => (supabaseKlijent() as never)[prop],
-});
 
 type CandidateService = Pick<Izvor, 'prijaveZaPotrebu' | 'prijaveZaPotrebuStrana'>;
 
@@ -146,8 +141,8 @@ export const candidateClientService: CandidateService = {
     const id = potrebaId.trim();
     if (!id) return [];
 
-    const result = await readOwnedResult({
-      request: () => supabase.rpc('rpc_list_need_candidates', { p_need_id: id }),
+    const result = await readReceipt({
+      rpc: 'rpc_list_need_candidates', args: { p_need_id: id },
       errors: {}, fallback: 'CANDIDATE_READ_FAILED', invalid: 'CANDIDATE_LIST_INVALID_PROJECTION',
       decode(data) {
         if (!Array.isArray(data)) return null;
@@ -171,11 +166,8 @@ export const candidateClientService: CandidateService = {
     if (!isCandidatesPageRequest(request)) throw new Error('CANDIDATE_PAGE_INVALID');
     const args: Record<string, unknown> = { p_need_id: id, p_limit: request.limit };
     if (request.cursor) { args.p_after_at = request.cursor.at; args.p_after_id = request.cursor.id; }
-    const result = await readOwnedResult({
-      request: () => {
-        const rpc = supabase.rpc('rpc_list_need_candidates_page', args);
-        return options?.signal ? rpc.abortSignal(options.signal) : rpc;
-      },
+    const result = await readReceipt({
+      rpc: 'rpc_list_need_candidates_page', args, signal: options?.signal,
       decode: raw => decodeCandidatesPage(raw, request, mapCandidate),
       errors: {}, fallback: 'CANDIDATE_PAGE_UNAVAILABLE', invalid: 'CANDIDATE_PAGE_INVALID',
     });
