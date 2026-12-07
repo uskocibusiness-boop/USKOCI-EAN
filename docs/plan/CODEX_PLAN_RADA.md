@@ -8184,3 +8184,7 @@ Potvrđen AI-13.2 baseline `ad1109c12e964a641a7fc1289bfb0a7b1bb5b0aa`, CI 477230
 
 ### 07.12.2026 — AI-12.15 active profile and role separation
 - AI-12.12 CI 47727871359: 2482/2482 PASS, TS + Deno PASS. AI-12.15 (6edca592) removes obsolete client role-transfer implementation, separates the active saved-profile projection from historical signed V1, restricts home state and demo writer to live product rules, adds negative/positive regression coverage. Follow-up corrects a test harness regex for the AI-12.14 rollback guard (actual source readback). Cumulative CI pending; no DEV changes or production access. See AI-12 proof.
+
+
+### 07.12.2026 — AI-12.16 / AI-13.3–AI-13.4
+- AI-12.16 CI 47773737792: 2486/2487 PASS, TS+Deno PASS; single remaining old component callback assertion corrected, pending cumulative CI. AI-13.3 (95a95a8d) curated source seed; AI-13.4 editorial correction and pure reference traversal: 298 services, 43 groups, one root, 13 main branches, 22 selectable broad services with descendants. Candidate is structurally validated, not hosted. Explicit modes and true service ancestors only; groups never grant work, siblings/upward fallback from child forbidden. Signed worker declaration precedence, SQL/Edge integration, cache/version/fingerprint, lifecycle and DEV reset remain unqualified. See AI-13 proof. No paid calls, DEV or PROD changes.

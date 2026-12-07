@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {validateCatalogTreeV2,validateCatalogProposalV2} from '../supabase/functions/_shared/catalogTreeV2.mjs';
+import {validateCatalogTreeV2,validateCatalogProposalV2,catalogServiceAncestorsV2} from '../supabase/functions/_shared/catalogTreeV2.mjs';
 const seed=JSON.parse(readFileSync(new URL('./catalog/uskoci_catalog_v2_seed.candidate.json',import.meta.url),'utf8'));
 const tree=validateCatalogTreeV2(seed);
 const find=label=>{const hits=[...tree.byId.values()].filter(n=>n.label===label);assert.equal(hits.length,1,label);return hits[0]};
@@ -35,4 +35,18 @@ test('AI-13.3 new specialty is a proposal anchored at the same root and cannot m
 test('AI-13.3 no automatic mode or category admission by nearby label',()=>{
  assert.throws(()=>validateCatalogProposalV2(tree,{version:1,action:'REUSE_EXISTING',categoryId:find('Video-montaža').id,mode:'ON_SITE'}),/MODE_ACTION_INVALID/);
  assert.throws(()=>validateCatalogProposalV2(tree,{version:1,action:'REUSE_EXISTING',categoryId:find('Fotografija').id,mode:'REMOTE'}),/SERVICE_ID_REQUIRED/);
+});
+
+test('AI-13.4 editorial corrections keep true scope, no age-based duplicate, no redundant help label',()=>{
+ assert.equal(find('Montaža klima-uređaja').parentId,find('Radovi na klima-uređajima').id);
+ assert.equal(find('Dubinsko čišćenje dušeka').parentId,find('Dubinsko čišćenje nameštaja i dušeka').id);
+ assert.equal(find('Pomoć pri istovaru građevinskog materijala').parentId,find('Utovar i istovar').id);
+ assert.equal(find('Servis laptopova').parentId,find('Servis računara').id);
+ assert.ok(!seed.nodes.some(n=>['Nemedicinska pomoć u domaćinstvu','Pomoć pri kupovini za starije'].includes(n.label)));
+});
+test('AI-13.4 actual seed traversal identifies only exact service and true broader service, not siblings',()=>{
+ for(const [task,parent,mode] of [['Krečenje zidova','Molerski radovi','ON_SITE'],['Matematika za fakultet','Časovi matematike','REMOTE'],['Servis laptopova','Servis računara','ON_SITE']]){
+  assert.deepEqual(catalogServiceAncestorsV2(tree,find(task).id,mode),[{categoryId:find(task).id,depth:0,modeSupported:true},{categoryId:find(parent).id,depth:1,modeSupported:true}]);
+ }
+ assert.deepEqual(catalogServiceAncestorsV2(tree,find('Molerski radovi').id,'ON_SITE'),[{categoryId:find('Molerski radovi').id,depth:0,modeSupported:true}]);
 });

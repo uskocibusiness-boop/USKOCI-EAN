@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {validateCatalogTreeV2,validateCatalogProposalV2} from '../supabase/functions/_shared/catalogTreeV2.mjs';
+import {validateCatalogTreeV2,validateCatalogProposalV2,catalogServiceAncestorsV2} from '../supabase/functions/_shared/catalogTreeV2.mjs';
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const n=(i,p,kind,label,modes=[])=>({id:id(i),parentId:p===null?null:id(p),kind,label,modes});
 const nodes=[n(1,null,'ROOT','USKOČI'),n(2,1,'GROUP','Majstorski radovi'),n(3,2,'SERVICE','Molerski radovi',['ON_SITE']),n(4,3,'SERVICE','Krečenje zidova',['ON_SITE']),n(5,3,'GROUP','Dekorativne tehnike'),n(6,5,'SERVICE','Venecijanski štuko',['ON_SITE']),n(7,2,'SERVICE','Vodoinstalaterski radovi',['ON_SITE'])];
@@ -50,4 +50,16 @@ test('AI-13.2 adding a child does not invalidate the already selected parent',()
  const p={action:'REUSE_EXISTING',mode:'ON_SITE',categoryId:id(3)};
  const before=check(p),after=check(p,[...nodes,n(8,3,'SERVICE','Gletovanje zidova',['ON_SITE'])]);
  assert.deepEqual(before,after);
+});
+
+test('AI-13.4 structural traversal crosses group nodes without granting them service authority',()=>{
+ const tree=validateCatalogTreeV2(snapshot());
+ assert.deepEqual(catalogServiceAncestorsV2(tree,id(6),'ON_SITE'),[{categoryId:id(6),depth:0,modeSupported:true},{categoryId:id(3),depth:2,modeSupported:true}]);
+ for(const i of [1,2,5])assert.throws(()=>catalogServiceAncestorsV2(tree,id(i),'ON_SITE'),/SERVICE_SCOPE_INVALID/);
+ assert.throws(()=>catalogServiceAncestorsV2(tree,id(6),'REMOTE'),/SERVICE_SCOPE_INVALID/);
+});
+test('AI-13.4 mode mismatch remains visible for explicit narrower/ancestor consent policy, not silently removed',()=>{
+ const rows=nodes.map(n=>n.id===id(3)?{...n,modes:['REMOTE']}:n);
+ const tree=validateCatalogTreeV2(snapshot(rows));
+ assert.deepEqual(catalogServiceAncestorsV2(tree,id(6),'ON_SITE'),[{categoryId:id(6),depth:0,modeSupported:true},{categoryId:id(3),depth:2,modeSupported:false}]);
 });

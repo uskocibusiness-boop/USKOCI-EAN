@@ -68,3 +68,30 @@ export function validateCatalogProposalV2(tree,proposal){
  if(last.kind!=='SERVICE'||!last.modes.includes(mode))fail('FINAL_SERVICE_REQUIRED');
  return {action,parentId:parent.id,mode,path:proposal.path.map(n=>({kind:n.kind,label:n.label,modes:[...n.modes]}))};
 }
+
+
+/** Read-only reference traversal for SQL parity tests, never a matching grant.
+ * Only exact IDs and the actual parent chain are considered. Groups are
+ * traversed, not offered; each service's mode is checked independently.
+ * Returned IDs alone cannot establish worker consent, exclusion, location,
+ * time, handoff compatibility, or account/need eligibility.
+ */
+export function catalogServiceAncestorsV2(tree,categoryId,mode){
+ if(typeof categoryId!=='string'||!UUID.test(categoryId)||!MODES.has(mode))fail('SERVICE_SCOPE_INVALID');
+ const task=tree.byId.get(categoryId);
+ if(task?.kind!=='SERVICE'||!task.modes.includes(mode))fail('SERVICE_SCOPE_INVALID');
+ const scopes=[],seen=new Set();
+ let node=task,depth=0;
+ while(node){
+  if(seen.has(node.id))fail('CATALOG_CYCLE');
+  seen.add(node.id);
+  if(node.kind==='SERVICE')scopes.push(Object.freeze({categoryId:node.id,depth,modeSupported:node.modes.includes(mode)}));
+  if(node.parentId===null){
+   if(node.id!==tree.rootId||node.kind!=='ROOT')fail('ROOT_INVALID');
+   return Object.freeze(scopes);
+  }
+  node=tree.byId.get(node.parentId);depth++;
+  if(!node)fail('ORPHAN_NODE');
+ }
+ fail('ROOT_INVALID');
+}

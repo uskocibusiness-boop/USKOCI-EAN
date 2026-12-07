@@ -329,7 +329,7 @@
       "id": "a1300000-0000-4000-8000-000000000038",
       "parentId": "a1300000-0000-4000-8000-000000000027",
       "kind": "SERVICE",
-      "label": "Servis klima-uređaja",
+      "label": "Radovi na klima-uređajima",
       "modes": [
         "ON_SITE"
       ]
@@ -782,7 +782,7 @@
       "id": "a1300000-0000-4000-8000-000000000089",
       "parentId": "a1300000-0000-4000-8000-000000000080",
       "kind": "SERVICE",
-      "label": "Dubinsko čišćenje nameštaja",
+      "label": "Dubinsko čišćenje nameštaja i dušeka",
       "modes": [
         "ON_SITE"
       ]
@@ -956,7 +956,7 @@
     },
     {
       "id": "a1300000-0000-4000-8000-000000000109",
-      "parentId": "a1300000-0000-4000-8000-000000000102",
+      "parentId": "a1300000-0000-4000-8000-000000000104",
       "kind": "SERVICE",
       "label": "Pomoć pri istovaru građevinskog materijala",
       "modes": [
@@ -1738,7 +1738,7 @@
     },
     {
       "id": "a1300000-0000-4000-8000-000000000194",
-      "parentId": "a1300000-0000-4000-8000-000000000188",
+      "parentId": "a1300000-0000-4000-8000-000000000193",
       "kind": "SERVICE",
       "label": "Servis laptopova",
       "modes": [
@@ -2683,15 +2683,6 @@
       ]
     },
     {
-      "id": "a1300000-0000-4000-8000-000000000301",
-      "parentId": "a1300000-0000-4000-8000-000000000298",
-      "kind": "SERVICE",
-      "label": "Pomoć pri kupovini za starije",
-      "modes": [
-        "ON_SITE"
-      ]
-    },
-    {
       "id": "a1300000-0000-4000-8000-000000000302",
       "parentId": "a1300000-0000-4000-8000-000000000298",
       "kind": "SERVICE",
@@ -2705,15 +2696,6 @@
       "parentId": "a1300000-0000-4000-8000-000000000298",
       "kind": "SERVICE",
       "label": "Čuvanje kuće",
-      "modes": [
-        "ON_SITE"
-      ]
-    },
-    {
-      "id": "a1300000-0000-4000-8000-000000000304",
-      "parentId": "a1300000-0000-4000-8000-000000000298",
-      "kind": "SERVICE",
-      "label": "Nemedicinska pomoć u domaćinstvu",
       "modes": [
         "ON_SITE"
       ]
