@@ -28,6 +28,9 @@ jobs:
       - name: TypeScript
         if: "!cancelled() && steps.install.outcome == 'success'"
         run: npx --no-install tsc --noEmit
+      - name: Focused integral catalog and binding tests
+        if: "!cancelled() && steps.install.outcome == 'success'"
+        run: node --test scripts/ai13-catalog-structure-v2.test.cjs
       - name: Existing regression suite
         if: "!cancelled() && steps.install.outcome == 'success'"
         run: npm test

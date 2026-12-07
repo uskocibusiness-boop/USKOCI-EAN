@@ -8,6 +8,8 @@ DO $ai15_owned_binding_preimage$ BEGIN
  IF md5(pg_get_functiondef('private.worker_bind_confirmed_review_v1(uuid,uuid,uuid,uuid)'::regprocedure)) IS DISTINCT FROM '0c5cf755ad921c9d2c972a2cb12b6909' THEN RAISE EXCEPTION 'AI15_OWNED_BINDING_PREIMAGE_MISMATCH: worker_bind_confirmed_review_v1'; END IF;
  IF md5(pg_get_functiondef('private.worker_provider_capacity_review_v1(uuid,uuid,jsonb)'::regprocedure)) IS DISTINCT FROM '16824efb883e56289a9f083733b38945' THEN RAISE EXCEPTION 'AI15_OWNED_BINDING_PREIMAGE_MISMATCH: worker_provider_capacity_review_v1'; END IF;
  IF md5(pg_get_functiondef('public.rpc_taxonomy_bind_reviewed_need_service(uuid,uuid,uuid,uuid,integer)'::regprocedure)) IS DISTINCT FROM '14c0dc2908edc5c341359cbb14fadc13' THEN RAISE EXCEPTION 'AI15_OWNED_BINDING_PREIMAGE_MISMATCH: rpc_taxonomy_bind_reviewed_need_service'; END IF;
+ IF has_function_privilege('anon','public.rpc_taxonomy_bind_reviewed_need_service(uuid,uuid,uuid,uuid,integer)','EXECUTE')
+  OR has_function_privilege('authenticated','public.rpc_taxonomy_bind_reviewed_need_service(uuid,uuid,uuid,uuid,integer)','EXECUTE') THEN RAISE EXCEPTION 'AI15_NEED_BINDER_ACL_DRIFT'; END IF;
 END $ai15_owned_binding_preimage$;
 CREATE OR REPLACE FUNCTION public.rpc_taxonomy_bind_reviewed_need_service(p_owner_account_id uuid, p_request_key uuid, p_source_review_id uuid, p_need_id uuid, p_need_revision integer)
  RETURNS jsonb
@@ -205,7 +207,7 @@ BEGIN
    AND source_review_id=p_source_review_id AND purpose='WORKER_CAPABILITY'
   FOR SHARE;
  v_v2:=v_batch.result->>'schema' IS NOT DISTINCT FROM 'CATALOG_REVIEW_BATCH_V2';
- IF NOT FOUND OR v_batch.result->>'status' IS DISTINCT FROM CASE WHEN v_v2 THEN 'COMMITTED_V2' ELSE 'COMMITTED' END
+ IF NOT FOUND OR v_batch.result->>'status' IS DISTINCT FROM (CASE WHEN v_v2 THEN 'COMMITTED_V2' ELSE 'COMMITTED' END)
    OR v_batch.result->'requiresBinding' IS DISTINCT FROM 'true'::jsonb
    OR v_batch.result->'capabilityAuthority' IS DISTINCT FROM '"NONE"'::jsonb
    OR v_batch.result->'notificationAuthority' IS DISTINCT FROM '"NONE"'::jsonb
@@ -438,11 +440,11 @@ BEGIN
  AND request_key=NEW.request_key AND source_review_id=r.id AND purpose='WORKER_CAPABILITY';
  v_v2:=b.result->>'schema' IS NOT DISTINCT FROM 'CATALOG_REVIEW_BATCH_V2';
  IF NOT FOUND OR (r.envelope->>'classificationCatalogSchema' IS NOT DISTINCT FROM 'CATALOG_TREE_V2') IS DISTINCT FROM v_v2
- OR b.result->>'status' IS DISTINCT FROM CASE WHEN v_v2 THEN 'COMMITTED_V2' ELSE 'COMMITTED' END
+ OR b.result->>'status' IS DISTINCT FROM (CASE WHEN v_v2 THEN 'COMMITTED_V2' ELSE 'COMMITTED' END)
  OR b.review_digest IS DISTINCT FROM r.envelope->>'displayedContentDigest'
  OR b.plans IS DISTINCT FROM r.envelope->'classificationCandidates'
  OR b.catalog_version IS DISTINCT FROM NEW.catalog_version
- OR NEW.result->>'status' IS DISTINCT FROM CASE WHEN v_v2 THEN 'BOUND_WORKER_SERVICES_V2' ELSE 'BOUND_WORKER_SERVICES' END
+ OR NEW.result->>'status' IS DISTINCT FROM (CASE WHEN v_v2 THEN 'BOUND_WORKER_SERVICES_V2' ELSE 'BOUND_WORKER_SERVICES' END)
  OR NEW.result->>'workerProfileId' IS DISTINCT FROM NEW.profile_id::text
  OR jsonb_typeof(b.result->'items') IS DISTINCT FROM 'array'
  THEN RAISE EXCEPTION 'CAPACITY_CANONICAL_BINDING_REQUIRED' USING ERRCODE='42501'; END IF;
