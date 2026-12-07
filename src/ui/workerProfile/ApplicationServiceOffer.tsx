@@ -47,7 +47,7 @@ export function ApplicationServiceOffer({ input, openProfile, receiptOnly = fals
     if (owner.busy) { if (!add) owner.checkOnIdle = true; return; }
     // Presentation only: a later read-only check can still confirm this click.
     // It never grants permission to prepare or save again.
-    if (add && ((options && !selected) || (offer && !declaration))) return;
+    if (add && (!identity || !selected || !declaration)) return;
     if (add) owner.explicitAddition = true;
     owner.checkOnIdle = false;
     owner.busy = true; setBusy(true); setUncertain(true); setError(null);
@@ -59,7 +59,7 @@ export function ApplicationServiceOffer({ input, openProfile, receiptOnly = fals
       if (add && result.ok && result.podatak.state === 'READY') {
         const saved = await applicationServiceClientService.save(owner.input, result.podatak);
         if (!current(generation)) return;
-        if (!saved.ok) { setError(saved.poruka); return; }
+        if (!saved.ok) { setValue(null); setAlreadyPresent(false); setError(saved.poruka); return; }
         result = await applicationServiceClientService.read(owner.input);
       }
       // Observe the existing background binder briefly. These reads cannot save,
@@ -93,14 +93,14 @@ export function ApplicationServiceOffer({ input, openProfile, receiptOnly = fals
       else if (result.kod === 'APPLICATION_SERVICE_ALREADY_PRESENT') {
         setValue(null); setAlreadyPresent(true); setNeedsProfile(null); setUncertain(false);
       } else {
-        setError(result.poruka); setAlreadyPresent(false); setUncertain(true);
+        setValue(null); setError(result.poruka); setAlreadyPresent(false); setUncertain(true);
         setNeedsProfile(['APPLICATION_SERVICE_PROFILE_DRAFT_OPEN', 'APPLICATION_SERVICE_DRAFT_CHANGED',
           'APPLICATION_SERVICE_PROFILE_REVIEW_REQUIRED', 'APPLICATION_SERVICE_AREA_REQUIRED',
           'APPLICATION_SERVICE_LIMIT', 'APPLICATION_SERVICE_TASK_CHANGED', 'WORKER_PROFILE_RESTRICTED'].includes(result.kod)
           ? { owner, code: result.kod } : null);
       }
     } catch {
-      if (current(generation)) { setError('Trenutno ne možemo da potvrdimo dodavanje. Pokušajte ponovo.'); setUncertain(true); }
+      if (current(generation)) { setValue(null); setAlreadyPresent(false); setError('Trenutno ne možemo da potvrdimo dodavanje. Pokušajte ponovo.'); setUncertain(true); }
     } finally {
       owner.busy = false;
       if (current(owner.generation)) {
@@ -130,13 +130,13 @@ export function ApplicationServiceOffer({ input, openProfile, receiptOnly = fals
   const saved = prepared?.state === 'SAVED';
   const changed = !uncertain && prepared?.state === 'CHANGED';
   const profileHelp = needsProfile?.owner === owner || changed;
-  if (receiptOnly && (dismissed || confirmed || (!owner.explicitAddition && (uncertain || (value?.state !== 'NONE' && !(preparedModes && value?.state==='READY')))))) return null;
+  if (receiptOnly && (dismissed || (!owner.explicitAddition && (confirmed || (!error && !profileHelp && (uncertain || (value?.state !== 'NONE' && !(preparedModes && value?.state==='READY')))))))) return null;
   if (!uncertain && alreadyPresent && !owner.explicitAddition) return null;
   return <Section>
     <View style={styles.body} testID="application-service-offer">
       <T variant="bodyStrong" accessibilityLiveRegion="polite">{confirmed
         ? alreadyPresent ? 'Ova usluga je već u Vašem profilu.' : 'Dodato u radni profil.'
-        : saved && !uncertain ? 'Dodavanje je u toku.' : identity ? 'Želite li da dobijate obaveštenja za '+identity.service+'?' : 'Dodajte ovu vrstu zadatka u radni profil.'}</T>
+        : saved && !uncertain ? 'Dodavanje je u toku.' : uncertain ? 'Proverite stanje dodavanja usluge.' : identity ? 'Želite li da dobijate obaveštenja za '+identity.service+'?' : 'Dodajte ovu vrstu zadatka u radni profil.'}</T>
       {offer && !confirmed && !profileHelp ? <>
         <T variant="body">Kako pružate ovu uslugu?</T>
         {options?.length===1 ? <T variant="meta">{options[0]==='REMOTE'?'Na daljinu':'Na licu mesta'}</T>
@@ -150,13 +150,13 @@ export function ApplicationServiceOffer({ input, openProfile, receiptOnly = fals
         </>}
       </> : null}
       {preparedModes && !offer && !confirmed ? <T variant="meta">Način rada: {preparedModes.length===2?'Na oba načina':preparedModes[0]==='REMOTE'?'Na daljinu':'Na licu mesta'}</T> : null}
-      {!confirmed && !profileHelp ? <V2Action compact loading={busy} error={error} disabled={!uncertain&&((!!options&&!selected)||(!!offer&&!declaration))}
+      {!confirmed && !profileHelp ? <V2Action compact loading={busy} error={error} disabled={busy||(!uncertain&&!saved&&(!identity||!selected||!declaration))}
         label={error ? 'Pokušajte ponovo' : saved ? 'Osvežite' : receiptOnly ? 'Dodajte uslugu u radni profil' : 'Dodajte'}
         onPress={() => void act(!uncertain && !saved)} /> : null}
       {profileHelp ? <V2Action compact kind="quiet" label="Otvorite radni profil" error={error ?? 'Profil je u međuvremenu izmenjen.'} onPress={() => {
         if (current(owner.generation) && !owner.busy) openProfile();
       }} disabled={busy} /> : null}
-      {receiptOnly && !confirmed && !busy ? <V2Action compact kind="quiet" label="Ne sada" onPress={() => { if (current(owner.generation) && !owner.busy) { owner.dismissed = true; renderDismiss(v => v + 1); onDismiss?.(); } }} /> : null}
+      {receiptOnly && !busy ? <V2Action compact kind="quiet" label={confirmed?'U redu':'Ne sada'} onPress={() => { if (current(owner.generation) && !owner.busy) { owner.dismissed = true; renderDismiss(v => v + 1); onDismiss?.(); } }} /> : null}
     </View>
   </Section>;
 }
