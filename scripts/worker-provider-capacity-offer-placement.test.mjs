@@ -11,8 +11,11 @@ test('receipt is the only live entry and the optional offer disappears',()=>{
  const route=read('src/app/(app)/prilike/[id]/prijava.tsx'),offer=read('src/ui/workerProfile/ApplicationServiceOffer.tsx');
  assert.match(route,/afterConfirmation=\{data.receipt && pending\?\.result\?\.ok/);
  assert.match(route,/receiptOnly/);
- assert.match(offer,/receiptOnly && \(dismissed \|\| confirmed/);
- assert.match(offer,/label="Ne sada"/);
+ // Passive confirmed offers stay hidden; explicit success remains until dismissal.
+ // Actual lifecycle is covered by the registered UX and WI-23 React suites.
+ assert.match(offer,/receiptOnly && \(dismissed \|\| \(!owner\.explicitAddition && \(confirmed/);
+ assert.match(offer,/label=\{confirmed\?'U redu':'Ne sada'\}/);
+ assert.match(offer,/owner\.dismissed = true; renderDismiss\(v => v \+ 1\); onDismiss\?\.\(\)/);
  assert.match(offer,/Dodajte uslugu u radni profil/);
 });
 test('application addition is signed from owned exact current declaration, not a new classification',()=>{
