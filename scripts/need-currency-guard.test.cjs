@@ -225,3 +225,20 @@ test('historical foreign numeral alone is not RSD consent; explicit RSD question
     assert.equal(entries(out).some(p=>p.key==='need.price_rsd'),accepted);
   }
 });
+
+
+test('explicit small amount correction preserves existing RSD basis without weakening ambiguous numbers',()=>{
+  for(const text of ['Promeni cenu na 50.','Промени цену на 50.','Cena je 50']) {
+    const input=turn('Cena je 50 RSD ukupno.',[['need.price_rsd',50],['need.price_basis','TOTAL'],['need.people_needed',1]]);
+    input.dialogue.priceUnit='WHOLE_JOB';
+    const out=run(input,text,[],knownPrice('HOURLY'),time);
+    assert.equal(entries(out).find(p=>p.key==='need.price_rsd')?.value,50,text);
+    assert.equal(entries(out).some(p=>p.key!=='need.price_rsd'),false,text);
+    assert.match(out.assistantMessage,/RSD\/sat po osobi/);
+  }
+  for(const [text,amount,facts] of [['2',2,knownPrice('HOURLY')],['Trebaju mi 2 radnika',2,knownPrice('HOURLY')],
+    ['Promeni cenu na 50.',40,knownPrice('HOURLY')],['Promeni cenu na 50.',50,[]]]) {
+    const out=run(turn('U redu.',[['need.price_rsd',amount]]),text,[],facts,time);
+    assert.equal(entries(out).some(p=>p.key==='need.price_rsd'),false,text);
+  }
+});
