@@ -40,7 +40,7 @@ test('explicit deadline expiry matches admission for valid schedules without tou
    create table public.need_selections(need_id uuid,status text);
    create table public.marketplace_responses(id uuid primary key,need_id uuid,status text,selected_at timestamptz);
    create table public.user_activity_events(id uuid primary key,entity_type text,entity_id uuid);
-   create table public.notification_deliveries(event_id uuid,state text);
+   create table public.notification_deliveries(id uuid primary key,event_id uuid,state text);
    create table public.dispatch_rounds(need_id uuid,status text,deadline_at timestamptz,stop_reason text);
    create table public.opportunity_deliveries(need_id uuid,status text,expires_at timestamptz);
    create table private.dispatch_schedule(need_id uuid);`);
@@ -59,7 +59,7 @@ test('explicit deadline expiry matches admission for valid schedules without tou
    if(selected)await db.query("insert into public.need_selections values($1,'SELECTED')",[id]);
    await db.query("insert into public.marketplace_responses values($1,$2,'SUBMITTED',null)",[response,id]);
    await db.query("insert into public.user_activity_events values($1,'RESPONSE',$2)",[event,response]);
-   await db.query("insert into public.notification_deliveries values($1,'QUEUED')",[event]);
+   await db.query("insert into public.notification_deliveries(id,event_id,state) values($1,$2,'QUEUED')",[uid(300+i),event]);
    await db.query("insert into public.dispatch_rounds values($1,'SENT',$2,null)",[id,future]);
    await db.query("insert into public.opportunity_deliveries values($1,'READY',$2)",[id,future]);
    await db.query("insert into private.dispatch_schedule values($1)",[id]);
