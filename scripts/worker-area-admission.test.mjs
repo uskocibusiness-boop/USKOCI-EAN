@@ -191,3 +191,21 @@ it('mixed turn preserves complete user-authored biography sentences without gran
     assert.equal(Object.hasOwn(rejected.patch,'areaRequests'),false);
   }
 });
+
+
+it('area scrub does not rewrite unrelated generated biography sentences', () => {
+  for (const [unsupported,independent] of [
+    ['Radim širom Srbije.', 'Pažljivo obrađujem fotografije, video i zvuk.'],
+    ['Радим широм Србије.', 'Пажљиво обрађујем фотографије, видео и звук.'],
+  ]) {
+    const output={safety:'ALLOW',assistantMessage:'U redu.',patch:{bio:unsupported+' '+independent}};
+    const context={candidate:{bio:'Prethodni opis.',workAreas:[]}};
+    const out=guardWorkerAreaOutput(output,'Bavim se kreativnim poslovima.',context);
+    assert.equal(out.patch.bio,independent);
+    assert.equal(Object.hasOwn(out.patch,'areaRequests'),false);
+    assert.deepEqual(context.candidate.workAreas,[]);
+    const rejected=guardWorkerAreaOutput({...output,patch:{...output.patch,areaRequests:[{kind:'RADIUS',countryCode:'RS',query:'Novi Sad',radiusKm:50}]}},'Bavim se kreativnim poslovima.',context);
+    assert.equal(rejected.safety,'CLARIFY');
+    assert.equal(Object.hasOwn(rejected.patch,'bio'),false);
+  }
+});
