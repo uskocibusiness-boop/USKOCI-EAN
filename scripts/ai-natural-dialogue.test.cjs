@@ -1209,6 +1209,25 @@ test('AI-8.2: readiness sees a withdrawn start, converts a deadline-only replace
   assert.doesNotMatch(pending.assistantMessage,/Pregled je spreman/);
 });
 
+test('AI-8.2: contextual map turn uses the same deadline normalization and persistence delta', () => {
+  const now = sandbox.time(new Date('2026-12-06T10:00:00Z'));
+  const ps = { confirmedSlots: [], reviewPrepared: false };
+  const previous = [...pljeskavica, ...active([['need.schedule_kind','FIXED_WINDOW'],
+    ['need.starts_at','2026-12-10T10:00:00+01:00'],['need.ends_at','2026-12-10T12:00:00+01:00']])];
+  const deadline = fact('need.ends_at','2026-12-08T20:00:00+01:00','do utorka u 20h');
+  const response = turn('Važi, do utorka u 20h.',[fact('need.schedule_kind','FIXED_WINDOW','do utorka'),deadline],'','ACK');
+  response.dialogue.scheduleLimits='REPLACE';
+  const input='Ipak mi treba samo do utorka u 20h.';
+  const normal = run(response,input,previous,[],now,false,ps);
+  const contextual = sandbox.run(response,input,[],previous,now,{phase:'PROPOSAL'},false,ps);
+  const packed = r => JSON.parse(JSON.stringify(sandbox.persist(r)));
+  assert.deepEqual(packed(contextual),packed(normal));
+  assert.equal(sandbox.effective(previous,contextual).get('need.schedule_kind'),'FLEXIBLE');
+  assert.equal(sandbox.effective(previous,contextual).has('need.starts_at'),false);
+  assert.equal(sandbox.effective(previous,contextual).get('need.ends_at'),deadline.value);
+  assert.equal(contextual.assistantMessage,response.assistantMessage);
+});
+
 test('AI-8.2: effective facts mirror both supported writer actions without modifying the previous snapshot', () => {
   const now = sandbox.time(new Date('2026-12-06T10:00:00Z'));
   const ps = { confirmedSlots: [], reviewPrepared: false };
