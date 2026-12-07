@@ -436,8 +436,10 @@ test('AI-15.1 shared scope fit requires current signed task and active frozen wo
   assert.equal(await fit(badHandoff,'REMOTE'),'NO_SAFE_MATCH');
   const mixed=await bindNeed(28,child,['ON_SITE','REMOTE'],1,{required:false});
   assert.equal(await fit(mixed),'INHERITED_STANDARD');assert.equal(await fit(mixed,'REMOTE'),'INHERITED_STANDARD');
+  const admitted=async(need,mode)=>(await db.query('select private.taxonomy_need_scope_admitted_v2($1,$2) v',[need,mode])).rows[0].v;
+  assert.equal(await admitted(mixed,'REMOTE'),true);assert.equal(await admitted(mixed,'ON_SITE'),true);assert.equal(await admitted(narrow,'REMOTE'),false);
   await db.query("update private.work_taxonomy_need_bindings_v1 set result=jsonb_set(result,'{executionScopes}','[\"ON_SITE\"]') where need_id=$1",[mixed]);
-  assert.equal(await fit(mixed),'INHERITED_STANDARD');assert.equal(await fit(mixed,'REMOTE'),'NO_SAFE_MATCH');
+  assert.equal(await fit(mixed),'INHERITED_STANDARD');assert.equal(await fit(mixed,'REMOTE'),'NO_SAFE_MATCH');assert.equal(await admitted(mixed,'REMOTE'),false);
   // Matching must consume the same handoff that was signed, not merely a compatible mutable row.
   await db.query("update public.need_requirement_details set handoff='{\"required\":true}' where need_id=$1",[rem]);
   await db.exec("update private.taxonomy_confirmed_worker_modes_v1 set handoff='{\"required\":true}' where execution_scope='REMOTE'");
@@ -618,5 +620,19 @@ test('integral owned NEED cutover is guarded and prevents legacy asynchronous re
   assert.match(sql,/w\.envelope->>'classificationCatalogSchema' IS DISTINCT FROM 'CATALOG_TREE_V2'/);
   assert.match(sql,/t\.envelope->>'classificationCatalogSchema' IS DISTINCT FROM 'CATALOG_TREE_V2'/);
   assert.match(sql,/IF v_review->>'classificationCatalogSchema'='CATALOG_TREE_V2' THEN RETURN NEW/);
+ }finally{await db.close()}
+});
+
+test('shared matcher cutover is source-only and keeps manual applications independent of matching',async()=>{
+ const db=await setup();
+ try{
+  const sql=read('sql/ai16_shared_matching_v2.candidate.sql');
+  await assert.rejects(db.exec(sql),/AI16_MATCH_INTEGRAL_REVIEW_REQUIRED/);
+  await db.exec('ROLLBACK');
+  assert.match(sql,/v_on_tier:=private\.taxonomy_scope_fit_v2/);
+  assert.match(sql,/v_remote_tier:=private\.taxonomy_scope_fit_v2/);
+  assert.match(sql,/'responseAllowed', cardinality\(hard\) = 0/);
+  assert.match(sql,/'opp:'\|\|n\.id::text\|\|':'\|\|n\.revision::text\|\|':'\|\|c\.uid::text/);
+  assert.match(sql,/'executionScopes',CASE WHEN s\.execution_location_mode/);
  }finally{await db.close()}
 });
