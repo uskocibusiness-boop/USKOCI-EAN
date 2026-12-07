@@ -1,5 +1,6 @@
 import type { Ishod } from './ports';
-import { failure, readReceipt, record, sameId, timestamp, uuid, type ReceiptAccount } from './serverReceipt';
+import { failure, positiveInteger, readReceipt, record, sameId, timestamp, uuid, type ReceiptAccount } from './serverReceipt';
+import { calendarInstant } from '../lib/calendarTime';
 
 /**
  * O-35 (owner, 06.12.2026): a Dogovor can end BY AGREEMENT. One side proposes, the other accepts or declines within 48 hours;
@@ -45,9 +46,14 @@ export function decodeMutualCancelProposal(raw: unknown, agreementId?: string): 
   const row = record(raw);
   if (!row || !exactKeys(row, PROPOSAL_KEYS) || row.schema !== 'MUTUAL_CANCEL_V1' || !uuid(row.proposalId) || !uuid(row.agreementId)
     || (agreementId !== undefined && !sameId(row.agreementId, agreementId))
-    || !STATUSES.includes(row.status as MutualCancelStatus) || typeof row.proposedByMe !== 'boolean'
+    || !positiveInteger(row.agreementVersion) || !STATUSES.includes(row.status as MutualCancelStatus) || typeof row.proposedByMe !== 'boolean'
     || !timestamp(row.createdAt) || !timestamp(row.expiresAt) || (row.respondedAt !== null && !timestamp(row.respondedAt))
-    || (row.note !== null && (typeof row.note !== 'string' || !row.note.trim()))) return null;
+    || (row.note !== null && (typeof row.note !== 'string' || !row.note.trim() || Array.from(row.note).length > 500))) return null;
+  const created = calendarInstant(row.createdAt)!, expires = calendarInstant(row.expiresAt)!;
+  const responded = row.respondedAt === null ? null : calendarInstant(row.respondedAt)!;
+  // PostgreSQL stores exact instants, including microseconds. Lazy expiry and
+  // supersession may be observed without a persisted answer time.
+  if (expires - created !== 172800000000n || (responded !== null && responded < created)) return null;
   // An answered proposal has its answer's time; an open one has none.
   if ((row.status === 'PENDING') !== (row.respondedAt === null) && row.status !== 'EXPIRED' && row.status !== 'SUPERSEDED') return null;
   return { proposalId: row.proposalId, agreementId: row.agreementId, status: row.status as MutualCancelStatus, proposedByMe: row.proposedByMe,
@@ -80,24 +86,25 @@ export const mutualCancelService = {
     return result.ok ? { ok: true, podatak: result.podatak.state } : result;
   },
   propose(input: { agreementId: string; termsVersion: number; note: string; clientRequestId: string }, account?: ReceiptAccount): Promise<Ishod<MutualCancelProposal>> {
-    const note = input.note.trim();
-    if (!uuid(input.agreementId) || !uuid(input.clientRequestId) || !Number.isInteger(input.termsVersion) || input.termsVersion < 1)
+    if (typeof input.note !== 'string' || !uuid(input.agreementId) || !uuid(input.clientRequestId) || !positiveInteger(input.termsVersion))
       return Promise.resolve(failure('INVALID_MUTUAL_CANCEL', MUTUAL_CANCEL_ERRORS.INVALID_MUTUAL_CANCEL));
-    if (note.length > 500) return Promise.resolve(failure('NOTE_TOO_LONG', MUTUAL_CANCEL_ERRORS.NOTE_TOO_LONG));
+    const note = input.note.trim();
+    if (Array.from(note).length > 500) return Promise.resolve(failure('NOTE_TOO_LONG', MUTUAL_CANCEL_ERRORS.NOTE_TOO_LONG));
     return readReceipt({ ...common, account, write: true, rpc: 'rpc_propose_mutual_cancel_v1', fallback: 'MUTUAL_CANCEL_UNCONFIRMED',
       args: { p_agreement_id: input.agreementId, p_expected_terms_version: input.termsVersion, p_note: note || null, p_client_request_id: input.clientRequestId },
-      decode: raw => { const p = decodeMutualCancelProposal(raw, input.agreementId); return p && p.proposedByMe ? p : null; } });
+      decode: raw => { const row = record(raw), p = decodeMutualCancelProposal(raw, input.agreementId);
+        return p && p.proposedByMe && row?.agreementVersion === input.termsVersion && p.note === (note || null) ? p : null; } });
   },
   respond(proposalId: string, accept: boolean, account?: ReceiptAccount): Promise<Ishod<MutualCancelProposal>> {
-    if (!uuid(proposalId)) return Promise.resolve(failure('INVALID_MUTUAL_CANCEL', MUTUAL_CANCEL_ERRORS.INVALID_MUTUAL_CANCEL));
+    if (!uuid(proposalId) || typeof accept !== 'boolean') return Promise.resolve(failure('INVALID_MUTUAL_CANCEL', MUTUAL_CANCEL_ERRORS.INVALID_MUTUAL_CANCEL));
     return readReceipt({ ...common, account, write: true, rpc: 'rpc_respond_mutual_cancel_v1', fallback: 'MUTUAL_CANCEL_UNCONFIRMED',
       args: { p_proposal_id: proposalId, p_accept: accept },
-      decode: raw => { const p = decodeMutualCancelProposal(raw); return p && sameId(p.proposalId, proposalId) && !p.proposedByMe ? p : null; } });
+      decode: raw => { const p = decodeMutualCancelProposal(raw); return p && sameId(p.proposalId, proposalId) && !p.proposedByMe && p.status !== 'PENDING' ? p : null; } });
   },
   withdraw(proposalId: string, account?: ReceiptAccount): Promise<Ishod<MutualCancelProposal>> {
     if (!uuid(proposalId)) return Promise.resolve(failure('INVALID_MUTUAL_CANCEL', MUTUAL_CANCEL_ERRORS.INVALID_MUTUAL_CANCEL));
     return readReceipt({ ...common, account, write: true, rpc: 'rpc_withdraw_mutual_cancel_v1', fallback: 'MUTUAL_CANCEL_UNCONFIRMED',
       args: { p_proposal_id: proposalId },
-      decode: raw => { const p = decodeMutualCancelProposal(raw); return p && sameId(p.proposalId, proposalId) && p.proposedByMe ? p : null; } });
+      decode: raw => { const p = decodeMutualCancelProposal(raw); return p && sameId(p.proposalId, proposalId) && p.proposedByMe && p.status !== 'PENDING' ? p : null; } });
   },
 };
