@@ -2289,8 +2289,13 @@ Deno.serve(async (req: Request) => {
         const effectiveScope=taskTaxonomyScope({priorCategory,category:effCategory,priorDescription,proposedDescription});
         const effectiveFingerprint=taskClassificationFingerprint({service:effCategory,scopeSummary:effectiveScope,
           mode:taskTaxonomyMode(effGeo),handoff:effHandoff});
-        const classificationInputChanged=effectiveFingerprint!==null && effectiveFingerprint!==priorFingerprint;
-        unchangedClassificationInput = priorFingerprint !== null && effectiveFingerprint === priorFingerprint;
+        // V2 receipts preserve the exact signed service label and scope text.
+        // A changed label/description needs a fresh decision in the same turn;
+        // location pins, price and schedule do not invalidate classification.
+        const typedTextChanged=Boolean(fullCatalog?.typedEnvelope) &&
+          (priorCategory!==effCategory || (typeof priorDescription==='string'?priorDescription:'')!==effectiveScope);
+        const classificationInputChanged=effectiveFingerprint!==null && (effectiveFingerprint!==priorFingerprint || typedTextChanged);
+        unchangedClassificationInput = priorFingerprint !== null && effectiveFingerprint === priorFingerprint && !typedTextChanged;
 
         const effMode = taskTaxonomyMode(effGeo);
         const effModes = effMode==='BOTH' ? ['ON_SITE','REMOTE'] : effMode ? [effMode] : [];

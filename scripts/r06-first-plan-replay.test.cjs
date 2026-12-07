@@ -285,6 +285,7 @@ test('typed first plan uses existing completion receipt and never invokes the ol
   await assert.rejects(db.exec(src),/TYPED_COMPLETION_INTEGRAL_REVIEW_REQUIRED/);await db.exec('ROLLBACK');
   // Actual receipt replacement; writer/legacy projection remain separately
   // pinned in the candidate. Fixture capture seam writes no category rows.
+  await db.exec("create function private.taxonomy_execution_scope_v1(text) returns text language sql immutable as $$select case when $1='REMOTE' then 'REMOTE' when $1 in ('STATIONARY','POINT_TO_POINT','MULTI_STOP','AREA_BASED') then 'ON_SITE' end$$;");
   const helperStart=src.indexOf('CREATE FUNCTION private.taxonomy_need_classification_digest_v2(');
   const helperEnd=src.indexOf('$classification$;',src.indexOf('AS $classification$',helperStart));
   assert.ok(helperStart>=0&&helperEnd>helperStart);
@@ -320,6 +321,13 @@ test('typed first plan uses existing completion receipt and never invokes the ol
   assert.deepEqual((await project()).classificationCandidates,[proposal]);
   await db.query("update public.ai_structured_facts set fact_value=fact_value||'{\"city\":\"Novi Sad\"}'::jsonb where fact_key='need.task_geography'");
   assert.deepEqual((await project()).classificationCandidates,[proposal]);
+  await db.query("update public.ai_structured_facts set fact_value=jsonb_set(fact_value,'{mode}','\"AREA_BASED\"') where fact_key='need.task_geography'");
+  assert.deepEqual((await project()).classificationCandidates,[proposal]);
+  await db.query("insert into public.ai_structured_facts(account_id,conversation_id,fact_key,fact_value) values($1,$2,'need.handoff','{\"required\":false}')",[A,C]);
+  assert.deepEqual((await project()).classificationCandidates,[proposal]);
+  await db.query("update public.ai_structured_facts set fact_value=jsonb_set(fact_value,'{acceptsRemote}','true') where fact_key='need.task_geography'");
+  assert.equal((await project()).status,'PENDING_CLASSIFICATION');
+  await db.query("update public.ai_structured_facts set fact_value=fact_value-'acceptsRemote' where fact_key='need.task_geography'");
   await db.query("insert into public.ai_structured_facts(account_id,conversation_id,fact_key,fact_value) values($1,$2,'need.description',$3::jsonb)",[A,C,JSON.stringify('Drugačiji opis posla')]);
   assert.equal((await project()).status,'PENDING_CLASSIFICATION');
 

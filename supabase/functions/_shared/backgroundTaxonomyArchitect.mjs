@@ -933,7 +933,9 @@ export async function buildWorkerFullTreeTaxonomyProposals({
         // Reuse the exact previously captured, unconfirmed proposal, not a fake
         // canonical ID or a new classifier. A stale fingerprint requires a fresh
         // model decision; it never silently changes the category or mode.
-        const previous=chosen.proposal;
+        const previous=matchingPrior.find(entry=>entry.mode===chosen.mode)?.proposal;
+        const hasStaleDraft=matchingPrior.some(entry=>entry.proposal &&
+          (entry.proposal.version!==catalog.catalogVersion || entry.proposal.catalogFingerprint!==catalog.catalogFingerprint));
         if(!requested && decisions.length<=1 && previous
           && previous.version===catalog.catalogVersion
           && previous.catalogFingerprint===catalog.catalogFingerprint){
@@ -945,7 +947,7 @@ export async function buildWorkerFullTreeTaxonomyProposals({
         if(decision&&['NEEDS_CLARIFICATION','AMBIGUOUS'].includes(decision.action)&&decision.ambiguityPrompt){
           addClarification(decision,chosen.mode);continue;
         }
-        if(!decision&&decisions.length===0&&!previous&&node?.modes.includes(chosen.mode)){
+        if(!decision&&decisions.length===0&&!previous&&!hasStaleDraft&&node?.modes.includes(chosen.mode)){
           decision={service,mode:chosen.mode,action:'REUSE_EXISTING',categoryId:node.categoryId,parentId:'',path:[],ambiguityPrompt:''};
         }
         if(!decision||!['REUSE_EXISTING','EXTEND_MODE','CREATE_CHILD','CREATE_NEW_BRANCH'].includes(decision.action)

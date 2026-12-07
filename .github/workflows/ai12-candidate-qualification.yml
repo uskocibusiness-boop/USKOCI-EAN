@@ -30,7 +30,7 @@ jobs:
         run: npx --no-install tsc --noEmit
       - name: Focused integral catalog, review, application and replay tests
         if: "!cancelled() && steps.install.outcome == 'success'"
-        run: node --test scripts/ai13-catalog-structure-v2.test.cjs scripts/need-mixed-execution-foundation.test.cjs scripts/r06-first-plan-replay.test.cjs scripts/review-publication-client.test.cjs scripts/need-classification-ready-interview.test.cjs
+        run: node --test scripts/ai13-catalog-tree-v2.test.mjs scripts/ai13-catalog-structure-v2.test.cjs scripts/need-mixed-execution-foundation.test.cjs scripts/r06-first-plan-replay.test.cjs scripts/review-publication-client.test.cjs scripts/need-classification-ready-interview.test.cjs scripts/worker-provider-capacity-application-client.test.mjs
       - uses: denoland/setup-deno@v2
         if: "!cancelled() && steps.install.outcome == 'success'"
         with:
