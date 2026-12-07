@@ -1,5 +1,7 @@
 // Paired with the source-only R06 SQL contract. Enable only after its controlled
 // promotion. No missing RPC, refusal or uncertain dispatch falls back to legacy.
+import { validateBoundCatalogTreeV2 } from './catalogTreeV2.mjs';
+
 export const preparedAiInputEnabled = (env: (name: string) => string | undefined): boolean =>
   env('USKOCI_AI_PREPARED_INPUT_ENABLED') === 'true';
 
@@ -47,7 +49,13 @@ function validInput(input: any, options: PreparedReadOptions): boolean {
     || typeof config.temperature !== 'number' || config.temperature < 0 || config.temperature > 1
     || config.maxOutputTokens !== 2048 || config.responseMimeType !== 'application/json' || !object(config.responseSchema)
     || !exact(config.thinkingConfig,['thinkingBudget']) || config.thinkingConfig.thinkingBudget !== 0) return false;
-  if (input.catalog !== null && (!exact(input.catalog,['catalogVersion','catalogFingerprint','categories'])
+  const typedCatalog = input.catalog?.schema === 'CATALOG_TREE_V2';
+  const typedSchema = object(config.responseSchema?.properties?.taxonomyDecisions?.items?.properties?.path);
+  if (typedCatalog !== typedSchema) return false;
+  if (typedCatalog) {
+    try { validateBoundCatalogTreeV2(input.catalog); } catch { return false; }
+    if (input.runtime?.singlePassActive !== true) return false;
+  } else if (input.catalog !== null && (!exact(input.catalog,['catalogVersion','catalogFingerprint','categories'])
     || !Number.isSafeInteger(input.catalog.catalogVersion) || input.catalog.catalogVersion < 1
     || !/^[0-9a-f]{32}$/.test(input.catalog.catalogFingerprint) || !Array.isArray(input.catalog.categories))) return false;
   const runtime = input.runtime;

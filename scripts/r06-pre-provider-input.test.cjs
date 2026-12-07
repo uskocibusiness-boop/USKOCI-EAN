@@ -401,3 +401,41 @@ test('R06 source-only bounded input survives process loss without a second provi
 // existing R06 CI entry point; activation still requires controlled promotion.
 require('./r06-worker-prepared-handler.test.cjs');
 require('./r06-prepared-runtime.test.cjs');
+
+
+test('typed catalog preparation uses the existing immutable reservation and rejects stale or mismatched snapshots before budget',async()=>{
+ const f=await fixture();
+ try{
+  await f.db.exec(candidate);
+  const src=fs.readFileSync(path.join(__dirname,'sql/ai16_typed_prepared_input.candidate.sql'),'utf8');
+  await assert.rejects(f.db.exec(src),/TYPED_PREPARED_INTEGRAL_REVIEW_REQUIRED/);
+  await f.db.exec('ROLLBACK');
+  // Reuse the real canonical snapshot body; only the isolated taxonomy
+  // tables are reduced. The owned preparation/reservation/dispatch are real.
+  const catalogSql=fs.readFileSync(path.join(__dirname,'sql/ai13_catalog_structure_v2.candidate.sql'),'utf8');
+  const start=catalogSql.indexOf('CREATE FUNCTION private.taxonomy_catalog_snapshot_v2()');
+  const end=catalogSql.indexOf('-- IDs and direct modes only.',start);
+  assert.ok(start>=0&&end>start);
+  await f.db.exec("create table if not exists private.work_taxonomy_control(singleton boolean primary key,catalog_version bigint); create table if not exists private.work_taxonomy_categories(id uuid primary key,parent_id uuid,label text,state text,node_kind text); create table if not exists private.work_taxonomy_category_modes(category_id uuid,execution_scope text,primary key(category_id,execution_scope));");
+  await f.db.exec("insert into private.work_taxonomy_control(singleton,catalog_version) values(true,1) on conflict(singleton) do nothing; insert into private.work_taxonomy_categories(id,parent_id,label,state,node_kind) values('00000000-0000-4000-8000-000000000001',null,'USKOČI','ESTABLISHED','ROOT');");
+  await f.db.exec(catalogSql.slice(start,end));
+  await f.db.exec(src.replace(/DO \$typed_prepared_guard\$[\s\S]*?\$typed_prepared_guard\$;/,'').replace(/DO \$typed_prepared_preimage\$[\s\S]*?\$typed_prepared_preimage\$;/,''));
+  const {withSinglePassTaxonomySchemaV2}=await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
+  for(const purpose of ['NEED_SERVICE','WORKER_CAPABILITY']){
+   await f.seed(purpose);
+   const typed=input(purpose);typed.runtime.singlePassActive=true;
+   typed.catalog=await f.value('select private.taxonomy_catalog_snapshot_v2() as value');
+   typed.providerRequest.generationConfig.responseSchema=withSinglePassTaxonomySchemaV2(typed.providerRequest.generationConfig.responseSchema);
+   const stale=structuredClone(typed);stale.catalog.catalogFingerprint='0'.repeat(64);
+   await assert.rejects(f.prepare(purpose,stale),/R06_CATALOG_INPUT_STALE/);
+   const mismatch=structuredClone(typed);delete mismatch.providerRequest.generationConfig.responseSchema.properties.taxonomyDecisions;
+   await assert.rejects(f.prepare(purpose,mismatch),/R06_CATALOG_INPUT_PROTOCOL_MISMATCH/);
+   assert.equal(await f.value('select count(*)::int as value from private.ai_test_reservations_v5'),0);
+   const first=await f.prepare(purpose,typed);assert.equal(first.state,'PREPARED');assert.equal(first.replay,false);
+   await f.db.exec("update private.work_taxonomy_control set catalog_version=catalog_version+1 where singleton");
+   const second=await f.prepare(purpose,typed);assert.equal(second.replay,true);assert.equal(second.inputSha256,first.inputSha256);
+   assert.deepEqual((await f.read(purpose)).snapshot.input,typed);
+   assert.equal(await f.value('select count(*)::int as value from private.ai_test_reservations_v5'),1);
+  }
+ }finally{await f.db.close()}
+});
