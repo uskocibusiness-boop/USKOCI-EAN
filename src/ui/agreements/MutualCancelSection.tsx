@@ -56,31 +56,44 @@ export function MutualCancelSection({ agreementId, account, termsVersion, counte
   const key = useRef<{requestId:string; agreementId:string; termsVersion:number; note:string; accountId:string; accountRevision:number} | null>(null);
   const inFlight = useRef(false);
   const onStateRef = useRef(onState); useSyncRef(onStateRef, onState);
-  const read = useCallback(async () => {
+  const onEndedRef = useRef(onEnded); useSyncRef(onEndedRef, onEnded);
+  const readGeneration = useRef(0);
+  const mounted = useRef(false);
+  const acceptedNotified = useRef<string | null>(null);
+  const read = useCallback(async (notifyEnd = false) => {
+    const generation = ++readGeneration.current;
     const result = await mutualCancelService.read(agreementId, account);
-    if (!current()) return;
+    if (!mounted.current || generation !== readGeneration.current || !current()) return;
     setLoaded(true);
     if (!result.ok) { setState(null); onStateRef.current?.(null); setError(result.poruka); return; }
     setState(result.podatak); onStateRef.current?.(result.podatak);
-  }, [agreementId, account, current]);
-  useEffect(() => { void read(); }, [read]);
+    const latest = result.podatak?.latest;
+    if (notifyEnd && termsVersion !== null && latest?.status === 'ACCEPTED' && acceptedNotified.current !== latest.proposalId) {
+      acceptedNotified.current = latest.proposalId;
+      setError(null); onEndedRef.current();
+    }
+  }, [agreementId, account, current, termsVersion]);
+  useEffect(() => {
+    mounted.current = true; void read();
+    return () => { mounted.current = false; readGeneration.current++; };
+  }, [read]);
 
   const write = async (work: () => ReturnType<typeof mutualCancelService.respond>, after?: (p: MutualCancelProposal) => void) => {
-    if (inFlight.current || busy || disabled || !current()) return;
+    if (inFlight.current || busy || disabled || !mounted.current || !current()) return;
     inFlight.current = true; setBusy(true); setError(null);
     try {
       const result = await work();
-      if (!current()) return;
+      if (!mounted.current || !current()) return;
       if (result.ok) { after?.(result.podatak); }
       else setError(MUTUAL_CANCEL_REFUSALS.has(result.kod) ? result.poruka : UNKNOWN);
-      await read();
-    } finally { inFlight.current = false; if (current()) setBusy(false); }
+      await read(true);
+    } finally { inFlight.current = false; if (mounted.current && current()) setBusy(false); }
   };
   const retryRead = async () => {
-    if (inFlight.current || busy || disabled || !current()) return;
+    if (inFlight.current || busy || disabled || !mounted.current || !current()) return;
     inFlight.current = true; setBusy(true); setError(null);
-    try { await read(); }
-    finally { inFlight.current = false; if (current()) setBusy(false); }
+    try { await read(true); }
+    finally { inFlight.current = false; if (mounted.current && current()) setBusy(false); }
   };
   const propose = () => {
     if (termsVersion === null || inFlight.current || busy || disabled || !current()) return;
@@ -97,7 +110,7 @@ export function MutualCancelSection({ agreementId, account, termsVersion, counte
       () => { key.current = null; setComposing(false); setNote(''); });
   };
   const answer = (p: MutualCancelProposal, accept: boolean) => void write(() => mutualCancelService.respond(p.proposalId, accept, account),
-    result => { setConfirming(false); if (result.status === 'ACCEPTED') onEnded(); });
+    () => { setConfirming(false); });
   const withdraw = (p: MutualCancelProposal) => void write(() => mutualCancelService.withdraw(p.proposalId, account));
 
   if (!loaded) return <T variant="meta" tone="muted">Proveravamo da li postoji predlog za sporazumni prekid…</T>;
