@@ -123,7 +123,7 @@ function decodePage(raw: unknown, profileId: string, limit: number): { page: Rev
   const items: ReviewCommentItem[] = [];
   for (const entry of r.items) {
     const item = decodeItem(entry);
-    if (!item || items.some(seen => seen.reviewId === item.reviewId)) return null;
+    if (!item || items.some(seen => sameId(seen.reviewId, item.reviewId))) return null;
     items.push(item);
   }
   let nextAfter: ReviewCommentCursor | null = null;
@@ -159,7 +159,8 @@ export const reviewCommentsClientService = {
         return response;
       },
       decode: raw => decodeContextV2(raw, account.accountId, agreementId) }).then(result => {
-      if (missing) { capability = 'unsupported'; return reviewsClientService.context(agreementId, explicit); }
+      if (!result.ok && result.kod === 'AUTH_ACCOUNT_CHANGED') return result;
+      if (missing) { capability = 'unsupported'; return reviewsClientService.context(agreementId, account); }
       if (result.ok) capability = 'supported';
       return result;
     });
@@ -182,11 +183,11 @@ export const reviewCommentsClientService = {
     if (safeTags === null) return refuse('REVIEW_TAGS_INVALID', submitErrors());
     if (prepared.kind === 'invalid') return refuse(prepared.code);
     const text = prepared.kind === 'text' ? prepared.text : null;
-    const withoutComment = (): ReviewCommand => ({ agreementId: input.agreementId, targetAccountId: input.targetAccountId,
-      rating: input.rating, tags: safeTags, clientRequestId: input.clientRequestId });
-    if (capability === 'unsupported') return text === null ? reviewsClientService.submit(withoutComment(), explicit) : refuse('REVIEW_COMMENT_UNAVAILABLE');
-    const args = { p_agreement_id: input.agreementId, p_target_account_id: input.targetAccountId, p_rating: input.rating,
-      p_tags: safeTags, p_client_request_id: input.clientRequestId, ...(text !== null ? { p_comment: text } : null) };
+    const withoutComment: ReviewCommand = { agreementId: input.agreementId, targetAccountId: input.targetAccountId,
+      rating: input.rating, tags: safeTags, clientRequestId: input.clientRequestId };
+    if (capability === 'unsupported') return text === null ? reviewsClientService.submit(withoutComment, account) : refuse('REVIEW_COMMENT_UNAVAILABLE');
+    const args = { p_agreement_id: withoutComment.agreementId, p_target_account_id: withoutComment.targetAccountId, p_rating: withoutComment.rating,
+      p_tags: withoutComment.tags, p_client_request_id: withoutComment.clientRequestId, ...(text !== null ? { p_comment: text } : null) };
     let missing = false;
     return readOwnedResult({ account, errors: submitErrors(), write: true, fallback: 'REVIEW_OUTCOME_UNKNOWN', invalid: 'REVIEW_INVALID_RECEIPT',
       request: async () => {
@@ -199,9 +200,10 @@ export const reviewCommentsClientService = {
         return response;
       },
       decode: raw => decodeReceiptV2(raw, account.accountId, args) }).then(result => {
+      if (!result.ok && result.kod === 'AUTH_ACCOUNT_CHANGED') return result;
       if (missing) {
         capability = 'unsupported';
-        return text === null ? reviewsClientService.submit(withoutComment(), explicit) : refuse('REVIEW_COMMENT_UNAVAILABLE');
+        return text === null ? reviewsClientService.submit(withoutComment, account) : refuse('REVIEW_COMMENT_UNAVAILABLE');
       }
       if (!result.ok) return result;
       capability = 'supported';
@@ -219,7 +221,8 @@ export const reviewCommentsClientService = {
     if (capability === 'unsupported') return Promise.resolve({ ok: true, podatak: null });
     const account = reviewInternals.scope(explicit);
     if (!account) return refuse('AUTH_REQUIRED', LIST_ERRORS);
-    const after = page?.after ?? null;
+    const cursor = page?.after;
+    const after = cursor == null ? null : { createdAt: cursor.createdAt, reviewId: cursor.reviewId };
     if (!uuid(profileId) || (after !== null && (!timestamp(after.createdAt) || !uuid(after.reviewId)))) {
       return refuse('REVIEW_COMMENTS_UNAVAILABLE', LIST_ERRORS);
     }
@@ -234,6 +237,7 @@ export const reviewCommentsClientService = {
         return response;
       },
       decode: raw => raw === null ? { page: null } : decodePage(raw, profileId, limit) }).then((result): Ishod<ReviewCommentPage | null> => {
+      if (!result.ok && result.kod === 'AUTH_ACCOUNT_CHANGED') return result;
       if (missing) { capability = 'unsupported'; return { ok: true, podatak: null }; }
       if (!result.ok) return result;
       capability = 'supported';
