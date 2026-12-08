@@ -182,7 +182,7 @@ function workerHarness(outcome = 'FAILED') {
     } },
     'src/data/aiRoleOfferConfirmation.ts': { isExplicitWorkerOffer: () => false },
     'src/data/aiCorrectionIntent.ts': { takeAiCorrection: () => null },
-    'src/data/workerExecutionModeClientService.ts': { inferWorkerExecutionModes: () => [], workerExecutionModeClientService: {} },
+    'src/data/workerExecutionModeClientService.ts': { workerExecutionModeClientService: {} },
     'src/lib/idempotencija.ts': { noviUuidZahtevId: () => REQUEST },
     'src/features/voice/useHoldToTalk.ts': { useHoldToTalk: () => ({ state: { phase: 'IDLE' },
       controller: { getSnapshot: () => ({ phase: 'IDLE' }), cancel() {} } }) },

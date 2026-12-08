@@ -19,27 +19,31 @@ export function useWorkerExecutionModes(profileId: string | null, profileRead = 
   const refreshRef = useRef<() => void>(() => undefined);
   useFocusEffect(useCallback(() => {
     let alive = true, request = 0;
+    let pending: AbortController | null = null;
     const owned = () => alive && !!accountId && sesijaSada().user?.id === accountId
       && sesijaSada().accountRevision === accountRevision;
     const read = () => {
       request += 1; const turn = request;
+      pending?.abort(); pending = null;
       setState({ key, view: { kind: 'loading' } });
       if (!owned() || !profileId || AppState.currentState === 'background' || AppState.currentState === 'inactive') return;
-      void workerExecutionModeClientService.read(accountId!, accountRevision).then(receipt => {
+      const controller = new AbortController(); pending = controller;
+      void workerExecutionModeClientService.read(accountId!, accountRevision, profileId, controller.signal).then(receipt => {
         if (!owned() || turn !== request) return;
         const details = { ...(receipt.services ? { services: receipt.services } : {}), ...(receipt.providerCapacityIncluded?{providerCapacityIncluded:true}:{}) };
         setState({ key, view: receipt.workerProfileId !== profileId ? { kind: 'unavailable' }
           : receipt.confirmed ? { kind: 'confirmed', modes: receipt.modes, ...details } : { kind: 'unconfirmed', ...details } });
-      }).catch(() => { if (owned() && turn === request) setState({ key, view: { kind: 'unavailable' } }); });
+      }).catch(() => { if (owned() && turn === request) setState({ key, view: { kind: 'unavailable' } }); })
+        .finally(() => { if (pending === controller) pending = null; });
     };
     refreshRef.current = read;
     read();
     const subscription = AppState.addEventListener('change', next => {
       if (next === 'active') read();
-      else { request += 1; setState({ key, view: { kind: 'loading' } }); }
+      else { request += 1; pending?.abort(); pending = null; setState({ key, view: { kind: 'loading' } }); }
     });
     return () => {
-      alive = false; request += 1; refreshRef.current = () => undefined; subscription.remove();
+      alive = false; request += 1; pending?.abort(); pending = null; refreshRef.current = () => undefined; subscription.remove();
       setState({ key, view: { kind: 'loading' } });
     };
   }, [accountId, accountRevision, profileId, profileRead, key]));

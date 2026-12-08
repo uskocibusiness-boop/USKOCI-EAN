@@ -162,7 +162,7 @@ function routeHarness(domain, options = {}) {
     'src/data/aiCorrectionIntent.ts': { takeAiCorrection: () => null },
     'src/data/locationDialogueClientService.ts': { locationDialogueEnabled: () => false },
     'src/data/intakeReviewReturn.ts': { retireIntakeReviewReturn() {}, rememberIntakeReviewReturn: unexpected('reviewReturn') },
-    'src/data/workerExecutionModeClientService.ts': { inferWorkerExecutionModes: () => [], workerExecutionModeClientService: {} },
+    'src/data/workerExecutionModeClientService.ts': { workerExecutionModeClientService: {} },
     'src/data/reviewFactProblem.ts': { reviewFactProblem: () => null },
     'src/data/aiNeedV2Ui.ts': { safetyMessage: () => null },
     'src/lib/location.ts': { normalizeNeedLocation: () => null, pointsMissing: () => ({ total: 0, done: 0 }) },

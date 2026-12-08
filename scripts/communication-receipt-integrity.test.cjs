@@ -312,3 +312,22 @@ test('discovery search repeated load-more does not restart a pending request',as
  assert.equal((await search.nextPlaces()).kind,'noop');assert.equal(calls.length,count);assert.equal(call.signal.aborted,false);
  finish(pagingAnswer(call.request));assert.equal((await pending).kind,'applied');assert.equal(search.snapshot().places.length,2);search.retire();
 });
+
+
+test('worker saved modes read uses one owned RPC, exact V2 facts and the shared cancellation/account fence',async()=>{
+ const h=harness(),svc=h.load('src/data/workerExecutionModeClientService.ts').workerExecutionModeClientService;
+ const saved={workerProfileId:profileId,confirmed:true,modes:['ON_SITE'],confirmedAt:'2026-12-08T12:00:00.000001Z',
+  matchingAuthority:'NONE',notificationAuthority:'NONE',servicesVersion:'WORKER_SAVED_SERVICES_V2',services:[{
+   service:'Krečenje',status:'CONFIRMED',modes:[{mode:'ON_SITE',status:'CONFIRMED',handoff:null}],providerCapacity:{capacity:'PRIVATE',revision:1}}]};
+ const read=(signal)=>svc.read(accountId,1,profileId,signal);
+ h.set(response(saved));const receipt=await read();assert.equal(receipt.confirmedAt,saved.confirmedAt);assert.deepEqual(receipt.services,saved.services);
+ assert.deepEqual(h.calls,[{name:'rpc_get_worker_execution_modes',args:{p_worker_profile_id:profileId,p_include_provider_capacity:true}}]);
+ for(const bad of [{data:saved},{data:saved,error:false},response({...saved,workerProfileId:other}),response({...saved,confirmedAt:'2026-02-30T12:00:00Z'}),response({...saved,servicesVersion:'WORKER_SAVED_SERVICES_V1',services:[]})]){
+  h.set(bad);await assert.rejects(read());
+ }
+ const before=h.calls.length;const already=new AbortController();already.abort();await assert.rejects(read(already.signal));assert.equal(h.calls.length,before);
+ let finish;const controller=new AbortController();h.set(()=>new Promise(resolve=>{finish=resolve;}));
+ const pending=read(controller.signal);controller.abort();await assert.rejects(pending);finish(response(saved));
+ h.set(()=>{h.session.accountRevision++;return response(saved);});await assert.rejects(read(),/AUTH_ACCOUNT_CHANGED/);
+ const after=h.calls.length;await assert.rejects(read(),/AUTH_ACCOUNT_CHANGED/);assert.equal(h.calls.length,after);
+});
