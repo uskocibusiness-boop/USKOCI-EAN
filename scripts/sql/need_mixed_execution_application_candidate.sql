@@ -36,7 +36,7 @@ CREATE FUNCTION private.assert_application_execution_scope_v1(p_need_id uuid,p_w
 RETURNS void LANGUAGE plpgsql STABLE SET search_path='pg_catalog'
 AS $scope$
 BEGIN
- IF p_mixed IS TRUE THEN
+ IF p_mixed IS TRUE OR private.taxonomy_need_mixed_declared_v2(p_need_id) THEN
   IF p_scope IS NULL OR p_scope NOT IN ('ON_SITE','REMOTE')
    OR NOT coalesce(p_scope=ANY(private.application_execution_scopes_v1(p_need_id,p_worker_account_id,p_match)),false)
   THEN RAISE EXCEPTION 'APPLICATION_EXECUTION_SCOPE_REQUIRED' USING errcode='22023'; END IF;
@@ -311,7 +311,6 @@ begin
       detail=coalesce((v_match->'hardBlockers')::text, '[]');
   end if;
 
-  IF p_execution_scope IS NULL THEN RAISE EXCEPTION 'APPLICATION_EXECUTION_SCOPE_REQUIRED' USING errcode='22023'; END IF;
   PERFORM private.assert_application_execution_scope_v1(n.id,u,n.execution_location_mode,(n.execution_location_mode IN ('STATIONARY','AREA_BASED') AND private.taxonomy_need_scope_admitted_v2(n.id,'REMOTE')),p_execution_scope,v_match);
   select * into v_resp
     from public.marketplace_responses r
@@ -1189,7 +1188,6 @@ begin
     end if;
 
   PERFORM private.closure_assert_open(v_actor);
-  IF p_execution_scope IS NULL THEN RAISE EXCEPTION 'APPLICATION_EXECUTION_SCOPE_REQUIRED' USING errcode='22023'; END IF;
   PERFORM private.assert_application_execution_scope_v1(v_need.id,v_actor,v_need.execution_location_mode,(v_need.execution_location_mode IN ('STATIONARY','AREA_BASED') AND private.taxonomy_need_scope_admitted_v2(v_need.id,'REMOTE')),p_execution_scope,v_match);
    PERFORM pg_advisory_xact_lock(hashtextextended('uskoci:provider-capacity:'||v_actor::text,0));
   v_capacity := private.stale_response_capacity_v1(v_actor,v_response.id,v_response.current_version,v_need.category_id);
@@ -1343,7 +1341,7 @@ BEGIN
  IF n.category_id IS NULL THEN RAISE EXCEPTION 'APPLICATION_CATEGORY_REQUIRED' USING ERRCODE='PT409'; END IF;
  cap:=private.provider_service_capacity_snapshot_v1(u,n.category_id);
  RETURN jsonb_build_object('accountId',u,'needId',n.id,'needRevision',n.revision,'profileId',p_worker_profile_id,
- 'categoryId',n.category_id,'capacity',coalesce(cap->>'capacity','UNKNOWN'),'revision',coalesce((cap->>'revision')::integer,0),'authoritative',true) || CASE WHEN (n.execution_location_mode IN ('STATIONARY','AREA_BASED') AND private.taxonomy_need_scope_admitted_v2(n.id,'REMOTE')) THEN jsonb_build_object('matchingExecutionScopes',to_jsonb(private.application_execution_scopes_v1(n.id,u,private.match_detail_without_calendar(n.id,p_worker_profile_id)))) ELSE '{}'::jsonb END;
+ 'categoryId',n.category_id,'capacity',coalesce(cap->>'capacity','UNKNOWN'),'revision',coalesce((cap->>'revision')::integer,0),'authoritative',true) || CASE WHEN (private.taxonomy_need_mixed_declared_v2(n.id) OR (n.execution_location_mode IN ('STATIONARY','AREA_BASED') AND private.taxonomy_need_scope_admitted_v2(n.id,'REMOTE'))) THEN jsonb_build_object('matchingExecutionScopes',to_jsonb(private.application_execution_scopes_v1(n.id,u,private.match_detail_without_calendar(n.id,p_worker_profile_id)))) ELSE '{}'::jsonb END;
 END $function$
 $definition$;
  IF (SELECT to_jsonb(p)-'prosrc' FROM pg_proc p WHERE p.oid=target) IS DISTINCT FROM original THEN RAISE EXCEPTION 'MIXED_SCOPE_READ_METADATA_DRIFT'; END IF;
@@ -1373,7 +1371,7 @@ BEGIN
  RETURN jsonb_build_object('responseId',r.id,'responseVersion',r.current_version,'needRevision',n.revision,
    'categoryId',n.category_id,'capacity',coalesce(cap->>'capacity','UNKNOWN'),
    'revision',coalesce((cap->>'revision')::integer,0),'authoritative',true)
-   || CASE WHEN (n.execution_location_mode IN ('STATIONARY','AREA_BASED') AND private.taxonomy_need_scope_admitted_v2(n.id,'REMOTE')) THEN jsonb_build_object('matchingExecutionScopes',to_jsonb(private.application_execution_scopes_v1(n.id,a,private.match_detail_without_calendar(n.id,r.worker_profile_id)))) ELSE '{}'::jsonb END;
+   || CASE WHEN (private.taxonomy_need_mixed_declared_v2(n.id) OR (n.execution_location_mode IN ('STATIONARY','AREA_BASED') AND private.taxonomy_need_scope_admitted_v2(n.id,'REMOTE'))) THEN jsonb_build_object('matchingExecutionScopes',to_jsonb(private.application_execution_scopes_v1(n.id,a,private.match_detail_without_calendar(n.id,r.worker_profile_id)))) ELSE '{}'::jsonb END;
 END $function$
 $definition$;
  IF (SELECT to_jsonb(p)-'prosrc' FROM pg_proc p WHERE p.oid=target) IS DISTINCT FROM original THEN RAISE EXCEPTION 'MIXED_STALE_SCOPE_READ_METADATA_DRIFT'; END IF;
@@ -1402,7 +1400,7 @@ BEGIN
   ARRAY[$old$states.candidate_state
     from candidate_rows c$old$,$new$states.candidate_state,
       CASE WHEN states.candidate_state<>'SELECTABLE' THEN false
-        WHEN (v_need.execution_location_mode IN ('STATIONARY','AREA_BASED') AND private.taxonomy_need_scope_admitted_v2(v_need.id,'REMOTE')) THEN NOT coalesce(c.execution_scope=ANY(
+        WHEN (private.taxonomy_need_mixed_declared_v2(v_need.id) OR (v_need.execution_location_mode IN ('STATIONARY','AREA_BASED') AND private.taxonomy_need_scope_admitted_v2(v_need.id,'REMOTE'))) THEN NOT coalesce(c.execution_scope=ANY(
           private.application_execution_scopes_v1(v_need.id,c.worker_account_id,jsonb_build_object('responseAllowed',true))),false)
         WHEN c.execution_scope IS NOT NULL THEN c.execution_scope IS DISTINCT FROM (CASE WHEN v_need.execution_location_mode='REMOTE' THEN 'REMOTE'
           WHEN v_need.execution_location_mode IN ('STATIONARY','POINT_TO_POINT','MULTI_STOP','AREA_BASED') THEN 'ON_SITE' END)
@@ -1424,7 +1422,7 @@ BEGIN
   ARRAY[$old$states.candidate_state
     from candidate_rows c$old$,$new$states.candidate_state,
       CASE WHEN states.candidate_state<>'SELECTABLE' THEN false
-        WHEN (v_need.execution_location_mode IN ('STATIONARY','AREA_BASED') AND private.taxonomy_need_scope_admitted_v2(v_need.id,'REMOTE')) THEN NOT coalesce(c.execution_scope=ANY(
+        WHEN (private.taxonomy_need_mixed_declared_v2(v_need.id) OR (v_need.execution_location_mode IN ('STATIONARY','AREA_BASED') AND private.taxonomy_need_scope_admitted_v2(v_need.id,'REMOTE'))) THEN NOT coalesce(c.execution_scope=ANY(
           private.application_execution_scopes_v1(v_need.id,c.worker_account_id,jsonb_build_object('responseAllowed',true))),false)
         WHEN c.execution_scope IS NOT NULL THEN c.execution_scope IS DISTINCT FROM (CASE WHEN v_need.execution_location_mode='REMOTE' THEN 'REMOTE'
           WHEN v_need.execution_location_mode IN ('STATIONARY','POINT_TO_POINT','MULTI_STOP','AREA_BASED') THEN 'ON_SITE' END)

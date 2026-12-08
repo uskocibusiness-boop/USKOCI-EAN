@@ -385,6 +385,9 @@ test('manual mixed application does not require a matching profile service or pr
    INSERT INTO private.work_taxonomy_need_snapshots(need_id,need_revision,category_id,reviewed_by_requester,classification_state,execution_scopes)
      VALUES ('${need}',1,'${cat}',true,'CONFIRMED',ARRAY['ON_SITE','REMOTE']);`);
   await db.exec("CREATE FUNCTION private.taxonomy_need_scope_admitted_v2(uuid,text) RETURNS boolean LANGUAGE sql STABLE AS $$SELECT private.need_signed_execution_scope_v1($1,$2)$$;");
+  await db.exec('alter table public.needs add column requester_account_id uuid; create table private.work_taxonomy_need_bindings_v1(need_id uuid,need_revision integer,owner_account_id uuid,category_id uuid,result jsonb)');
+  const typed=readFileSync(join(__dirname,'sql','ai13_catalog_structure_v2.candidate.sql'),'utf8');
+  await db.exec(typed.slice(typed.indexOf('CREATE FUNCTION private.taxonomy_need_mixed_declared_v2('),typed.indexOf('CREATE FUNCTION private.taxonomy_need_scope_admitted_v2(')));
   const app=candidateSource('application'),start=app.indexOf('CREATE FUNCTION private.application_execution_scopes_v1('),end=app.indexOf('CREATE OR REPLACE FUNCTION private.agreement_exact_location_applicable_v1(');
   assert.ok(start>=0&&end>start);await db.exec(app.slice(start,end));
   const match={responseAllowed:true,dispatchEligible:false,matchingExecutionScopes:[]};

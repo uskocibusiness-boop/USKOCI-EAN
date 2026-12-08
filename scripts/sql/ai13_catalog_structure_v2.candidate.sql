@@ -704,6 +704,24 @@ REVOKE ALL ON FUNCTION private.taxonomy_commit_signed_capture_v2(uuid,uuid,text,
 -- Geography remains a single anchor; V2 explicit execution scopes are
 -- authoritative in the same current-revision binding receipt.
 -- One current revision receipt check for V2 matching and readback.
+-- Restrictive marker only: a signed mixed revision cannot silently become
+-- an unscoped single-mode application when one admitted alternative is lost.
+-- This is not authority to grant either scope; use scope_admitted for that.
+CREATE FUNCTION private.taxonomy_need_mixed_declared_v2(p_need_id uuid)
+ RETURNS boolean LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path TO 'pg_catalog'
+AS $function$
+BEGIN
+ RETURN EXISTS(SELECT 1 FROM public.needs n
+  JOIN private.work_taxonomy_need_bindings_v1 b ON b.need_id=n.id
+   AND b.need_revision=n.revision AND b.owner_account_id=n.requester_account_id
+   AND b.category_id=n.category_id
+  WHERE n.id=p_need_id AND n.execution_location_mode IN ('STATIONARY','AREA_BASED')
+   AND b.result->>'status'='BOUND_NEED_REVISION_V2'
+   AND b.result->'executionScopes'='["ON_SITE","REMOTE"]'::jsonb);
+END
+$function$;
+REVOKE ALL ON FUNCTION private.taxonomy_need_mixed_declared_v2(uuid) FROM PUBLIC,anon,authenticated,service_role;
+
 CREATE FUNCTION private.taxonomy_need_scope_admitted_v2(p_need_id uuid,p_scope text)
  RETURNS boolean LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path TO 'pg_catalog'
 AS $function$

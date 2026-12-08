@@ -7,6 +7,7 @@ DO $rollback$ BEGIN
 END $rollback$;
 DROP FUNCTION private.taxonomy_scope_fit_v2(uuid,uuid,text) RESTRICT;
 DROP FUNCTION private.taxonomy_need_scope_admitted_v2(uuid,text) RESTRICT;
+DROP FUNCTION private.taxonomy_need_mixed_declared_v2(uuid) RESTRICT;
 DROP FUNCTION private.taxonomy_commit_signed_capture_v2(uuid,uuid,text,uuid) RESTRICT;
 DROP FUNCTION private.taxonomy_need_review_facts_v2(jsonb) RESTRICT;
 DROP FUNCTION private.taxonomy_apply_reviewed_capture_v2(jsonb,text,jsonb,uuid) RESTRICT;

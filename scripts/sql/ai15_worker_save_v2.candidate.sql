@@ -797,6 +797,7 @@ begin
            AND snap.worker_profile_id=s.profile_id AND snap.provider_capacity_category_id=v_task.category_id
            AND (snap.execution_scope=v_source->>'applicationScope'
              OR (snap.execution_scope IS NULL
+                 AND NOT private.taxonomy_need_mixed_declared_v2(v_task.id)
                  AND private.taxonomy_need_scope_admitted_v2(v_task.id,v_source->>'applicationScope') IS TRUE
                  AND private.taxonomy_need_scope_admitted_v2(v_task.id,CASE v_source->>'applicationScope' WHEN 'ON_SITE' THEN 'REMOTE' ELSE 'ON_SITE' END) IS NOT TRUE)))
        OR coalesce(v_source->>'applicationScope','') NOT IN ('ON_SITE','REMOTE')
@@ -1233,7 +1234,7 @@ BEGIN
    AND s.provider_capacity_category_id=task.category_id;
  IF NOT FOUND THEN RAISE EXCEPTION 'APPLICATION_SERVICE_TASK_CHANGED' USING ERRCODE='PT409'; END IF;
  scope:=snapshot->>'execution_scope';
- IF scope IS NULL THEN
+ IF scope IS NULL AND NOT private.taxonomy_need_mixed_declared_v2(task.id) THEN
   SELECT CASE WHEN count(*)=1 THEN min(m) END INTO scope FROM unnest(ARRAY['ON_SITE','REMOTE']) m
    WHERE private.taxonomy_need_scope_admitted_v2(task.id,m) IS TRUE;
  END IF;

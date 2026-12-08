@@ -504,7 +504,8 @@ test('AI-15.1 shared scope fit requires current signed task and active frozen wo
   const rejectedPath=async()=>{
    // The former mixed flag becomes false when the REMOTE path is lost;
    // explicit ON_SITE/REMOTE receipts must not bypass the current binding.
-   await assert.rejects(assertScope(mixed,'STATIONARY',false,'ON_SITE'),/APPLICATION_EXECUTION_SCOPE_INVALID/);
+   await assert.rejects(assertScope(mixed,'STATIONARY',false,'ON_SITE'),/APPLICATION_EXECUTION_SCOPE_REQUIRED/);
+   await assert.rejects(assertScope(mixed,'STATIONARY',false,null),/APPLICATION_EXECUTION_SCOPE_REQUIRED/);
    await assert.rejects(assertScope(rem,'REMOTE',false,'REMOTE'),/APPLICATION_EXECUTION_SCOPE_INVALID/);
    for(const mode of ['ON_SITE','REMOTE']){
     assert.equal(await admitted(mixed,mode),false);
@@ -522,6 +523,20 @@ test('AI-15.1 shared scope fit requires current signed task and active frozen wo
   await db.query("update private.work_taxonomy_categories set node_kind='GROUP' where id=$1",[group]);
   assert.deepEqual(await manualOptions(),['ON_SITE','REMOTE']);
   assert.equal((await dispatch(mixed)).reason,'SLOTS_FILLED');
+  // Losing only REMOTE admission does not turn a signed BOTH receipt into an
+  // implicit ON_SITE application; the worker may explicitly choose ON_SITE.
+  await db.query("update public.need_requirement_details set handoff=null where need_id=$1",[mixed]);
+  assert.equal(await admitted(mixed,'ON_SITE'),true);assert.equal(await admitted(mixed,'REMOTE'),false);
+  assert.deepEqual(await manualOptions(),['ON_SITE']);
+  await assert.rejects(assertScope(mixed,'STATIONARY',false,null),/APPLICATION_EXECUTION_SCOPE_REQUIRED/);
+  await assertScope(mixed,'STATIONARY',false,'ON_SITE');
+  await assert.rejects(assertScope(mixed,'STATIONARY',false,'REMOTE'),/APPLICATION_EXECUTION_SCOPE_REQUIRED/);
+  await db.query("update public.need_requirement_details set handoff='{\"required\":false}' where need_id=$1",[mixed]);
+  assert.deepEqual(await manualOptions(),['ON_SITE','REMOTE']);
+  // Legacy entry points intentionally delegate null to the shared writers.
+  assert.match(appSql,/RETURN public\.rpc_submit_response_with_scope_v2\([^;]+NULL::text\);/);
+  assert.match(appSql,/RETURN public\.rpc_resolve_stale_response_with_scope_v2\([^;]+NULL::text\);/);
+  assert.doesNotMatch(appSql,/IF p_execution_scope IS NULL THEN RAISE EXCEPTION 'APPLICATION_EXECUTION_SCOPE_REQUIRED'/);
   assert.doesNotMatch(appSql,/\b(?:n|v_need)\.accepts_remote\b/);
   assert.match(appSql,/AGREEMENT_CANCELLED_FINAL/);
   assert.doesNotMatch(appSql,/CREATE OR REPLACE FUNCTION public\.rpc_(?:set_contact_grant|reveal_contact)\(/);
@@ -1288,6 +1303,9 @@ test('WI-23 actual typed Prepare and passive readback use one signed review and 
   await assert.rejects(call(true,['ON_SITE'],'BUSINESS',1,svc,'Druga usluga'),/APPLICATION_SERVICE_TASK_CHANGED/);
   await db.query("update private.response_application_snapshots set execution_scope=null");
   await assert.rejects(call(),/APPLICATION_SERVICE_MODE_REQUIRED/);
+  await db.query("update public.need_requirement_details set handoff=null where need_id=$1",[need]);
+  await assert.rejects(call(),/APPLICATION_SERVICE_MODE_REQUIRED/,'lost REMOTE admission must not reinterpret an unscoped mixed receipt');
+  await db.query("update public.need_requirement_details set handoff=$2::jsonb where need_id=$1",[need,JSON.stringify(remoteHandoff)]);
   await db.query("update private.response_application_snapshots set execution_scope='ON_SITE'");
   assert.equal(await count('private.worker_ai_sessions'),0,'all failed prepares rolled back');
   const ready=await call(true,['REMOTE','ON_SITE']);

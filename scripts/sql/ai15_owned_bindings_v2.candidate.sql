@@ -626,6 +626,7 @@ BEGIN
     AND v_application_source->>'categoryId'=category.id::text
     AND snap.provider_capacity_category_id=category.id AND snap.worker_profile_id=ses.profile_id
     AND (snap.execution_scope=v_application_source->>'applicationScope' OR (snap.execution_scope IS NULL
+      AND NOT private.taxonomy_need_mixed_declared_v2(task.id)
       AND private.taxonomy_need_scope_admitted_v2(task.id,v_application_source->>'applicationScope') IS TRUE
       AND private.taxonomy_need_scope_admitted_v2(task.id,CASE v_application_source->>'applicationScope' WHEN 'ON_SITE' THEN 'REMOTE' ELSE 'ON_SITE' END) IS NOT TRUE))
     AND private.taxonomy_need_scope_admitted_v2(task.id,v_application_source->>'applicationScope') IS TRUE
