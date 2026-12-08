@@ -654,7 +654,7 @@ test('AI-15.3 existing owned binding candidate is source-only and pairs V2 with 
   await db.query("insert into private.response_application_snapshots values($1,1,$2,$3,'REMOTE',$4,'PRIVATE')",[appSourceId,profile,broad,appSourceRev]);
   const appEnv=await boundSnapshot(db),appCapture=singlePassCapturePlanV2({envelope:appEnv,purpose:'WORKER_CAPABILITY',expectedItems:modes,decisions:modes.map(m=>({...m,action:'REUSE_EXISTING',categoryId:broad,parentId:'',path:[],ambiguityPrompt:''}))});
   assert.ok(appCapture);
-  const appSource={schema:'APPLICATION_SERVICE_SOURCE_V2',applicationId:appSourceId,applicationVersion:1,needId:need,needRevision:1,categoryId:broad,service,applicationScope:'REMOTE',selectedModes:['REMOTE'],capacity:'BUSINESS',previousRevision:appSourceRev};
+  const appSource={schema:'APPLICATION_SERVICE_SOURCE_V2',applicationId:appSourceId,applicationVersion:1,needId:need,needRevision:1,categoryId:broad,service,applicationScope:'REMOTE',selectedModes:['ON_SITE','REMOTE'],capacity:'BUSINESS',previousRevision:appSourceRev};
   const appDoc={classificationState:'READY',classificationCatalogSchema:'CATALOG_TREE_V2',classificationCandidates:appCapture.proposals,reviewedServiceModes:modes,profile:{displayName:'Test radnik',skills:[service],location:{city:'Novi Sad',operatingCountryCode:'RS'}},activate:false,missingRequired:[],applicationServiceSource:appSource};
   const appReview=async(doc=appDoc)=>(await db.query("select private.worker_provider_capacity_review_v1($1,$2,$3::jsonb) v",[worker,appConv,JSON.stringify(doc)])).rows[0].v;
   const appResult=await appReview();assert.equal(appResult.canAccept,true);
@@ -664,6 +664,9 @@ test('AI-15.3 existing owned binding candidate is source-only and pairs V2 with 
    assert.equal(denied.canAccept,false,JSON.stringify(changed));
   }
   await assert.rejects(appReview({...appDoc,applicationServiceSource:{...appSource,selectedModes:['REMOTE','REMOTE']}}),/APPLICATION_SERVICE_TASK_CHANGED/);
+  await assert.rejects(appReview({...appDoc,applicationServiceSource:{...appSource,selectedModes:['REMOTE']}}),/APPLICATION_SERVICE_TASK_CHANGED/,'unselected ON_SITE must not be admitted');
+  const remoteOnly={...appDoc,classificationCandidates:appDoc.classificationCandidates.filter(p=>p.mode==='REMOTE'),reviewedServiceModes:modes.filter(m=>m.mode==='REMOTE'),applicationServiceSource:{...appSource,selectedModes:['REMOTE']}};
+  assert.equal((await appReview(remoteOnly)).canAccept,true,'exact single-mode selection remains valid');
   await db.query("update private.response_application_snapshots set execution_scope=null where response_id=$1",[appSourceId]);
   assert.equal((await appReview()).canAccept,false,'mixed task without saved application scope must not guess');
   await db.query("delete from private.response_application_snapshots where response_id=$1",[appSourceId]);

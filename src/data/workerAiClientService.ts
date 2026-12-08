@@ -255,7 +255,9 @@ function decodeApplicationServiceSource(raw:unknown,classification:WorkerAiRevie
  const categoryId=v.categoryId, service=v.service;
  if(modes.some(mode=>!classification.classificationCandidates.some(p=>p.action==='REUSE_EXISTING'
    &&'schema' in p&&sameId(p.categoryId,categoryId)&&p.service===service&&p.mode===mode))
-   ||classification.classificationCandidates.some(p=>p.action!=='REUSE_EXISTING')
+   ||classification.classificationCandidates.some(p=>p.action!=='REUSE_EXISTING'
+     ||(('categoryId' in p&&sameId(p.categoryId,categoryId))||p.service===service)
+       &&(!('categoryId' in p)||!sameId(p.categoryId,categoryId)||p.service!==service||!modes.includes(p.mode)))
    ||!capacities.some(c=>sameId(c.categoryId,categoryId)&&c.service===service&&c.capacity===v.capacity&&c.previousRevision===v.previousRevision))return null;
  return {schema:'APPLICATION_SERVICE_SOURCE_V2',applicationId:v.applicationId,applicationVersion:v.applicationVersion,
    needId:v.needId,needRevision:v.needRevision,categoryId,service,applicationScope:v.applicationScope,

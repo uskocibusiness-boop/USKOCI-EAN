@@ -252,4 +252,12 @@ test('typed application origin remains outside raw proposals and binds direct re
  assert.equal(worker.decodeWorkerAiReview(smuggled,id,id),null,'raw typed proposal remains strict');
  assert.equal(worker.decodeWorkerAiReview({...review,activate:true},id,id),null);
  assert.equal(direct.decodeApplicationServiceResult({...receipt,selectedModes:['REMOTE']},intent),null);
+ const extraMode={service:source.service,mode:'REMOTE'};
+ const both={...review,classificationCandidates:[...review.classificationCandidates,{...review.classificationCandidates[0],...extraMode}],reviewedServiceModes:[...review.reviewedServiceModes,extraMode]};
+ assert.equal(worker.decodeWorkerAiReview(both,id,id),null,'unselected REMOTE cannot be added');
+ const bothChosen={...both,applicationServiceSource:{...source,selectedModes:['ON_SITE','REMOTE']}};
+ assert.ok(worker.decodeWorkerAiReview(bothChosen,id,id),'explicitly choosing both is valid');
+ const kept={service:'Časovi engleskog',mode:'REMOTE'};
+ const withExisting={...review,profile:{...review.profile,skills:[...review.profile.skills,kept.service]},classificationCandidates:[...review.classificationCandidates,{...review.classificationCandidates[0],...kept,categoryId:other}],reviewedServiceModes:[...review.reviewedServiceModes,kept],reviewedProviderCapacities:[...review.reviewedProviderCapacities,{service:kept.service,categoryId:other,capacity:'BUSINESS',previousRevision:1}]};
+ assert.ok(worker.decodeWorkerAiReview(withExisting,id,id),'unrelated confirmed service is not restricted by the new consent');
 });

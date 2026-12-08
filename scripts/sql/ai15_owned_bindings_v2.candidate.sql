@@ -586,6 +586,13 @@ BEGIN
        WHERE m NOT IN ('ON_SITE','REMOTE') OR NOT EXISTS(
          SELECT 1 FROM jsonb_array_elements(doc->'classificationCandidates') p
          WHERE p->>'service'=v_application_source->>'service' AND p->>'categoryId'=v_application_source->>'categoryId' AND p->>'mode'=m))
+     -- The newly added identity must have EXACTLY the explicitly selected modes.
+     -- Other previously confirmed services remain outside this restriction.
+     OR EXISTS(SELECT 1 FROM jsonb_array_elements(doc->'classificationCandidates') p
+       WHERE (p->>'service'=v_application_source->>'service' OR p->>'categoryId'=v_application_source->>'categoryId')
+         AND (p->>'service' IS DISTINCT FROM v_application_source->>'service'
+           OR p->>'categoryId' IS DISTINCT FROM v_application_source->>'categoryId'
+           OR NOT coalesce((v_application_source->'selectedModes') ? (p->>'mode'),false)))
    THEN RAISE EXCEPTION 'APPLICATION_SERVICE_TASK_CHANGED' USING ERRCODE='PT409'; END IF;
  END IF;
  ctx:=private.worker_provider_capacity_context_v1(a,c,private.worker_ai_service_mode_context_v1(a,c));
