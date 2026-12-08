@@ -1127,3 +1127,124 @@ test('WI-23 typed direct producer is in the source-fenced Save candidate and use
  assert.match(direct,/REVOKE ALL ON FUNCTION public\.rpc_worker_service_from_application[\s\S]*?FROM PUBLIC,anon,authenticated,service_role/);
  assert.match(direct,/GRANT EXECUTE ON FUNCTION public\.rpc_worker_service_from_application[\s\S]*?TO authenticated/);
 });
+
+
+test('WI-23 actual typed Prepare and passive readback use one signed review and preserve existing facts',async()=>{
+ const db=await setup();
+ try{
+  const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
+  const [worker,owner,profile,need,app,root,old,svc,needReview,needKey]=[301,302,303,304,305,306,307,308,309,310].map(id);
+  const initial={displayName:'Radnik',bio:'Opis koji se ne menja',skills:['Lektura'],workAreas:[],
+   location:{city:'Novi Sad',operatingCountryCode:'RS'},tools:[],vehicles:[],licenses:[],teamCapacity:1,
+   availability:{timezone:'Europe/Belgrade',availableNow:false,rules:[],windows:[]}};
+  const oldSlot={service:'Lektura',categoryId:old,mode:'REMOTE',handoff:{method:'ONLINE'}};
+  const oldCapacity={service:'Lektura',categoryId:old,capacity:'PRIVATE',previousRevision:1};
+  // Synthetic schema/owner/open/context rows; execute the actual producer,
+  // actual shared Need scope, catalog, capture validator and capacity reviewer.
+  await db.exec(`
+   create schema auth; create schema extensions;
+   create function auth.uid() returns uuid language sql as $$select '${worker}'::uuid$$;
+   create function extensions.digest(text,text) returns bytea language sql immutable as $$select sha256(convert_to($1,'UTF8'))$$;
+   create function extensions.gen_random_uuid() returns uuid language sql as $$select gen_random_uuid()$$;
+   create function private.closure_assert_open(uuid) returns void language sql as $$select null::void$$;
+   create function private.accounts_same_world(uuid,uuid) returns boolean language sql as $$select true$$;
+   create function private.taxonomy_handoff_valid_v1(jsonb) returns boolean language sql as $$select jsonb_typeof($1)='object'$$;
+   create function private.taxonomy_category_path_valid_v1(uuid) returns boolean language sql as $$select true$$;
+   create function private.taxonomy_normalize_v1(text) returns text language sql as $$select lower(btrim($1))$$;
+   create function private.validate_worker_areas_v1(jsonb) returns jsonb language sql as $$select $1$$;
+   create function private.worker_ai_initial(uuid) returns jsonb language sql as $$select current_setting('fixture.initial')::jsonb$$;
+   create function private.worker_ai_source_hash(uuid) returns text language sql as $$select 'base'::text$$;
+   create function private.worker_ai_service_mode_context_v1(uuid,uuid) returns jsonb language sql as $$select jsonb_build_object('savedServices',current_setting('fixture.slots')::jsonb)$$;
+   create function private.worker_provider_capacity_context_v1(uuid,uuid,jsonb) returns jsonb language sql as $$select jsonb_build_object('services',current_setting('fixture.capacities')::jsonb)$$;
+   create function private.provider_service_capacity_snapshot_v1(uuid,uuid) returns jsonb language sql as $$select jsonb_build_object('capacity','PRIVATE')$$;
+   create table public.app_profiles(id uuid primary key,account_id uuid,kind text,profile_status text,skills text[]);
+   create table public.needs(id uuid primary key,requester_account_id uuid,revision integer,category_id uuid,execution_location_mode text);
+   create table public.need_requirement_details(need_id uuid primary key,handoff jsonb);
+   create table public.marketplace_responses(id uuid primary key,worker_account_id uuid,worker_profile_id uuid,need_id uuid,current_version integer,response_kind text,status text,withdrawn_at timestamptz,submitted_at timestamptz,submitted_against_need_revision integer);
+   create table private.response_application_snapshots(response_id uuid,response_version integer,worker_profile_id uuid,provider_capacity_category_id uuid,provider_capacity_revision integer,provider_capacity text,execution_scope text);
+   create table public.ai_conversations(id uuid primary key default gen_random_uuid(),account_id uuid,purpose text,status text default 'OPEN');
+   create table private.worker_ai_sessions(conversation_id uuid primary key,account_id uuid,open_request_id uuid,profile_id uuid,revision integer default 0,candidate jsonb,base_hash text,safety text default 'ALLOW');
+   create table private.worker_ai_turns(conversation_id uuid);
+   create table private.worker_ai_reviews(id uuid primary key,account_id uuid,conversation_id uuid,revision integer,base_hash text,envelope jsonb,expires_at timestamptz,created_at timestamptz default clock_timestamp());
+   create table private.worker_ai_saves(review_id uuid primary key,account_id uuid,client_request_id uuid,created_at timestamptz,receipt jsonb);
+   create table private.work_taxonomy_need_snapshots(need_id uuid,need_revision integer,category_id uuid,catalog_version bigint,reviewed_by_requester boolean,classification_state text);
+   create table private.work_taxonomy_need_bindings_v1(owner_account_id uuid,request_key uuid,source_review_id uuid,need_id uuid,need_revision integer,category_id uuid,catalog_version bigint,result jsonb);
+   create table private.ai_task_review_commands(review_id uuid,account_id uuid,client_request_id uuid,need_id uuid,need_revision integer,state text);
+   create table private.work_taxonomy_worker_bindings_v1(owner_account_id uuid,request_key uuid,source_review_id uuid,profile_id uuid,catalog_version bigint,bound_at timestamptz,result jsonb);
+   create table private.work_taxonomy_worker_capabilities(worker_account_id uuid,category_id uuid,confirmed_at timestamptz,excluded boolean,origin text,updated_at timestamptz);
+   create table private.taxonomy_confirmed_worker_modes_v1(worker_account_id uuid,category_id uuid,execution_scope text,source_review_id uuid,source_request_key uuid,confirmed_at timestamptz,active boolean,handoff jsonb);
+   create table private.worker_execution_mode_choices(worker_profile_id uuid,worker_account_id uuid,modes text[],consent_source text,confirmed_at timestamptz);
+   create table private.provider_capacity_declarations_v1(account_id uuid,category_id uuid,capacity text,revision integer);
+   create function private.provider_service_categories_v1(uuid) returns table(category_id uuid) language sql as $$select cap.category_id from private.work_taxonomy_worker_capabilities cap where cap.worker_account_id=$1 and not cap.excluded$$;
+   create function public.rpc_open_worker_ai(p_client_request_id uuid) returns jsonb language plpgsql as $f$ declare cid uuid;
+    begin insert into public.ai_conversations(account_id,purpose) values(auth.uid(),'PROFILE') returning id into cid;
+    insert into private.worker_ai_sessions(conversation_id,account_id,open_request_id,profile_id,base_hash,candidate)
+     values(cid,auth.uid(),p_client_request_id,'${profile}','base',private.worker_ai_initial(auth.uid()));
+    return jsonb_build_object('conversationId',cid); end $f$;
+  `);
+  await db.exec(candidate.replace(guard,''));
+  const bindings=read('sql/ai15_owned_bindings_v2.candidate.sql'),i=bindings.indexOf('CREATE OR REPLACE FUNCTION private.worker_provider_capacity_review_v1(');
+  assert.ok(i>=0);await db.exec(bindings.slice(i,bindings.indexOf('END $function$;',i)+'END $function$;'.length));
+  const sql=read('sql/ai15_worker_save_v2.candidate.sql'),start=sql.indexOf('CREATE FUNCTION public.rpc_worker_service_from_application(p_expected_user_id');
+  assert.ok(start>=0);await db.exec(sql.slice(start,sql.lastIndexOf('COMMIT;')));
+  await db.query("select set_config('fixture.initial',$1,false),set_config('fixture.slots',$2,false),set_config('fixture.capacities',$3,false)",[JSON.stringify(initial),JSON.stringify([oldSlot]),JSON.stringify([oldCapacity])]);
+  await db.query("insert into private.work_taxonomy_categories(id,parent_id,label,state,node_kind) values($1,null,'USKOČI','ESTABLISHED','ROOT'),($2,$1,'Lektura','ESTABLISHED','SERVICE'),($3,$1,'Časovi engleskog','ESTABLISHED','SERVICE')",[root,old,svc]);
+  await db.query("insert into private.work_taxonomy_category_modes values($1,'REMOTE'),($2,'ON_SITE'),($2,'REMOTE')",[old,svc]);
+  await db.query("insert into public.app_profiles values($1,$2,'WORKER','ACTIVE',array['Lektura'])",[profile,worker]);
+  await db.query("insert into public.needs values($1,$2,1,$3,'STATIONARY')",[need,owner,svc]);
+  const remoteHandoff={method:'ONLINE'};
+  await db.query("insert into public.need_requirement_details values($1,$2::jsonb)",[need,JSON.stringify(remoteHandoff)]);
+  await db.query("insert into private.work_taxonomy_need_snapshots values($1,1,$2,1,true,'CONFIRMED')",[need,svc]);
+  await db.query("insert into private.work_taxonomy_need_bindings_v1 values($1,$2,$3,$4,1,$5,1,$6::jsonb)",[owner,needKey,needReview,need,svc,JSON.stringify({status:'BOUND_NEED_REVISION_V2',executionScopes:['ON_SITE','REMOTE']})]);
+  await db.query("insert into private.work_taxonomy_review_batches_v1(owner_account_id,request_key,purpose,source_review_id,plans,catalog_version,result) values($1,$2,'NEED_SERVICE',$3,'[]',1,$4::jsonb)",[owner,needKey,needReview,JSON.stringify({schema:'CATALOG_REVIEW_BATCH_V2',status:'COMMITTED_V2',items:[{categoryId:svc,mode:'ON_SITE'},{categoryId:svc,mode:'REMOTE',handoff:remoteHandoff}]})]);
+  await db.query("insert into private.ai_task_review_commands values($1,$2,$3,$4,1,'PUBLISHED')",[needReview,owner,needKey,need]);
+  await db.query("insert into public.marketplace_responses values($1,$2,$3,$4,1,'OFFER','SUBMITTED',null,now(),1)",[app,worker,profile,need]);
+  await db.query("insert into private.response_application_snapshots values($1,1,$2,$3,1,'BUSINESS','ON_SITE')",[app,profile,svc]);
+  await db.query("insert into private.provider_capacity_declarations_v1 values($1,$2,'PRIVATE',1),($1,$3,'BUSINESS',1)",[worker,old,svc]);
+  const call=async(prepare=false,modes=[],capacity=prepare?'BUSINESS':null,revision=prepare?1:null,category=prepare?svc:null,label=prepare?'Časovi engleskog':null,account=worker,appVersion=1)=>
+   (await db.query("select public.rpc_worker_service_from_application($1::uuid,$2::uuid,$3::uuid,$4::integer,$5::boolean,$6::text[],$7::text,$8::integer,$9::uuid,$10::text) v",
+    [account,app,profile,appVersion,prepare,modes,capacity,revision,category,label])).rows[0].v;
+  const count=async table=>(await db.query("select count(*)::int n from "+table)).rows[0].n;
+  assert.deepEqual((await call()).offer,{service:'Časovi engleskog',categoryId:svc,modes:['ON_SITE','REMOTE'],providerCapacity:'BUSINESS',capacityRevision:1});
+  assert.equal(await count('private.worker_ai_sessions'),0);assert.equal(await count('private.worker_ai_reviews'),0);
+  await assert.rejects(call(false,[],null,null,null,null,owner),/AUTH_ACCOUNT_CHANGED/);
+  await assert.rejects(call(false,[],null,null,null,null,worker,2),/APPLICATION_SERVICE_TASK_CHANGED/);
+  await assert.rejects(call(true,['ON_SITE','ON_SITE']),/APPLICATION_SERVICE_MODE_REQUIRED/);
+  await assert.rejects(call(true,['ON_SITE'],'PRIVATE'),/PROVIDER_CAPACITY_STALE/);
+  await assert.rejects(call(true,['ON_SITE'],'BUSINESS',0),/PROVIDER_CAPACITY_STALE/);
+  await assert.rejects(call(true,['ON_SITE'],'BUSINESS',1,svc,'Druga usluga'),/APPLICATION_SERVICE_TASK_CHANGED/);
+  await db.query("update private.response_application_snapshots set execution_scope=null");
+  await assert.rejects(call(),/APPLICATION_SERVICE_MODE_REQUIRED/);
+  await db.query("update private.response_application_snapshots set execution_scope='ON_SITE'");
+  assert.equal(await count('private.worker_ai_sessions'),0,'all failed prepares rolled back');
+  const ready=await call(true,['REMOTE','ON_SITE']);
+  assert.equal(ready.state,'READY');assert.deepEqual(ready.selectedModes,['ON_SITE','REMOTE']);
+  assert.deepEqual(ready.review.profile,{...initial,skills:[...initial.skills,'Časovi engleskog']});
+  assert.equal(ready.review.classificationCatalogSchema,'CATALOG_TREE_V2');
+  assert.deepEqual(ready.review.applicationServiceSource,{schema:'APPLICATION_SERVICE_SOURCE_V2',applicationId:app,applicationVersion:1,needId:need,needRevision:1,categoryId:svc,service:'Časovi engleskog',applicationScope:'ON_SITE',selectedModes:['ON_SITE','REMOTE'],capacity:'BUSINESS',previousRevision:1});
+  assert.deepEqual(ready.review.classificationCandidates.find(p=>p.categoryId===old).handoff,oldSlot.handoff);
+  assert.ok(ready.review.classificationCandidates.filter(p=>p.categoryId===svc).every(p=>!Object.hasOwn(p,'handoff')),'physical application does not invent remote handoff');
+  assert.ok(ready.review.reviewedProviderCapacities.some(c=>c.service===oldCapacity.service&&c.capacity===oldCapacity.capacity));
+  assert.equal(await count('private.worker_ai_sessions'),1);assert.equal(await count('private.worker_ai_reviews'),1);
+  assert.deepEqual(await call(),ready);
+  assert.deepEqual(await call(true,['ON_SITE','REMOTE']),ready);
+  await assert.rejects(call(true,['ON_SITE']),/APPLICATION_SERVICE_DRAFT_CHANGED/);
+  assert.equal(await count('private.worker_ai_reviews'),1);
+  assert.equal(await count('private.worker_ai_saves'),0);
+  assert.deepEqual((await db.query("select skills from public.app_profiles where id=$1",[profile])).rows[0].skills,['Lektura'],'Prepare never saves profile');
+  await db.query("update private.worker_ai_reviews set expires_at=clock_timestamp()-interval '1 second'");
+  assert.equal((await call()).state,'EXPIRED');
+  const fresh=await call(true,['ON_SITE','REMOTE']);assert.notEqual(fresh.review.reviewId,ready.review.reviewId);
+  assert.equal(await count('private.worker_ai_reviews'),2);assert.equal(await count('private.worker_ai_saves'),0);
+  // Synthetic historical Save result only: exercise readback without claiming
+  // the shared real Save/binder or hosted concurrency have been executed here.
+  const receipt={profileId:profile,accountId:worker,reviewId:fresh.review.reviewId,saved:true,authoritative:true,profileStatus:'ACTIVE'};
+  await db.query("insert into private.worker_ai_saves values($1,$2,$3,clock_timestamp(),$4::jsonb)",[fresh.review.reviewId,worker,app,JSON.stringify(receipt)]);
+  assert.equal((await call()).state,'SAVED','Save without binding is not confirmation');
+  await db.query("insert into private.worker_ai_saves values($1,$2,$3,clock_timestamp()+interval '1 second',$4::jsonb)",[id(311),worker,id(312),JSON.stringify({...receipt,reviewId:id(311)})]);
+  assert.equal((await call()).state,'CHANGED');
+  assert.equal(await count('private.worker_ai_reviews'),2);
+  assert.equal((await db.query("select has_function_privilege('anon','public.rpc_worker_service_from_application(uuid,uuid,uuid,integer,boolean,text[],text,integer,uuid,text)','EXECUTE') v")).rows[0].v,false);
+  assert.equal((await db.query("select has_function_privilege('authenticated','public.rpc_worker_service_from_application(uuid,uuid,uuid,integer,boolean,text[],text,integer,uuid,text)','EXECUTE') v")).rows[0].v,true);
+ }finally{await db.close()}
+});
