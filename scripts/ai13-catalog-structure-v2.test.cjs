@@ -495,7 +495,17 @@ test('AI-15.1 shared scope fit requires current signed task and active frozen wo
   assert.deepEqual(await manualOptions(),['ON_SITE','REMOTE']);
   // A signed receipt and an active leaf do not authorize an invalid ancestor
   // path. Admission, manual options and dispatch must all fail together.
+  const assertScope=async(need,mode,mixed,scope,match={responseAllowed:true})=>db.query('select private.assert_application_execution_scope_v1($1,$2,$3,$4,$5,$6::jsonb)',[need,id(99),mode,mixed,scope,JSON.stringify(match)]);
+  await assertScope(narrow,'STATIONARY',false,'ON_SITE');
+  await assertScope(rem,'REMOTE',false,'REMOTE');
+  await assertScope(narrow,'STATIONARY',false,null); // historical unscoped selection
+  await assert.rejects(assertScope(narrow,'STATIONARY',false,'REMOTE'),/APPLICATION_EXECUTION_SCOPE_INVALID/);
+  await assert.rejects(assertScope(narrow,'STATIONARY',false,'ON_SITE',{responseAllowed:false}),/APPLICATION_EXECUTION_SCOPE_INVALID/);
   const rejectedPath=async()=>{
+   // The former mixed flag becomes false when the REMOTE path is lost;
+   // explicit ON_SITE/REMOTE receipts must not bypass the current binding.
+   await assert.rejects(assertScope(mixed,'STATIONARY',false,'ON_SITE'),/APPLICATION_EXECUTION_SCOPE_INVALID/);
+   await assert.rejects(assertScope(rem,'REMOTE',false,'REMOTE'),/APPLICATION_EXECUTION_SCOPE_INVALID/);
    for(const mode of ['ON_SITE','REMOTE']){
     assert.equal(await admitted(mixed,mode),false);
     assert.equal(await fit(mixed,mode),'NO_SAFE_MATCH');
