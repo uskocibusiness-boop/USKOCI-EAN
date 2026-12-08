@@ -454,6 +454,36 @@ test('AI-15.1 shared scope fit requires current signed task and active frozen wo
   assert.equal(await fit(mixed),'INHERITED_STANDARD');assert.equal(await fit(mixed,'REMOTE'),'INHERITED_STANDARD');
   const admitted=async(need,mode)=>(await db.query('select private.taxonomy_need_scope_admitted_v2($1,$2) v',[need,mode])).rows[0].v;
   assert.equal(await admitted(mixed,'REMOTE'),true);assert.equal(await admitted(mixed,'ON_SITE'),true);assert.equal(await admitted(narrow,'REMOTE'),false);
+  // Execute the actual dispatch entry with its real typed scope admission.
+  // Fully covered fixture tasks stop at the next existing guard: no delivery,
+  // PostGIS or downstream dispatch dependencies are simulated as successes.
+  await db.exec(`alter table public.needs add column status text default 'PUBLISHED',add column remaining_search_closed_at timestamptz,add column required_slots integer default 1;
+   create table private.taxonomy_match_scope_control_v1(singleton boolean,enabled boolean);
+   insert into private.taxonomy_match_scope_control_v1 values(true,false);
+   create table public.need_selections(need_id uuid,status text,covered_slots integer);
+   create function private.need_search_time_admitted_v1(uuid,timestamptz) returns boolean language sql stable as $f$select true$f$;`);
+  const dispatchSql=read('sql/ai16_shared_matching_v2.candidate.sql');
+  const dispatchStart=dispatchSql.indexOf('CREATE OR REPLACE FUNCTION private.dispatch_next_wave(');
+  const dispatchEnd=dispatchSql.indexOf('CREATE OR REPLACE FUNCTION private.dispatch_remote_wave_v1b(',dispatchStart);
+  assert.ok(dispatchStart>=0&&dispatchEnd>dispatchStart);await db.exec(dispatchSql.slice(dispatchStart,dispatchEnd));
+  await db.query("insert into public.need_selections values($1,'SELECTED',1),($2,'SELECTED',1)",[mixed,rem]);
+  const dispatch=async(n)=>(await db.query('select private.dispatch_next_wave($1) v',[n])).rows[0].v;
+  assert.equal((await dispatch(mixed)).reason,'SLOTS_FILLED');assert.equal((await dispatch(rem)).reason,'SLOTS_FILLED');
+  await db.query("update private.work_taxonomy_need_bindings_v1 set result=jsonb_set(result,'{status}','\"BOUND_NEED_REVISION\"') where need_id=$1",[mixed]);
+  assert.deepEqual(await dispatch(mixed),{status:'STOPPED',reason:'TAXONOMY_PENDING',inserted:0});
+  await db.exec('update private.taxonomy_match_scope_control_v1 set enabled=true');
+  assert.equal((await dispatch(mixed)).reason,'TAXONOMY_PENDING','legacy switch cannot bypass the typed binding');
+  await db.query("update private.work_taxonomy_need_bindings_v1 set result=jsonb_set(result,'{status}','\"BOUND_NEED_REVISION_V2\"') where need_id=$1",[mixed]);
+  assert.equal((await dispatch(mixed)).reason,'SLOTS_FILLED');
+  // Before typed-root cutover the original snapshot gate stays in charge.
+  await db.query('update private.work_taxonomy_categories set node_kind=null where id=$1',[root]);
+  await db.query("update private.work_taxonomy_need_snapshots set classification_state='PENDING' where need_id=$1",[mixed]);
+  assert.equal((await dispatch(mixed)).reason,'TAXONOMY_PENDING');
+  await db.exec('update private.taxonomy_match_scope_control_v1 set enabled=false');
+  assert.equal((await dispatch(mixed)).reason,'SLOTS_FILLED');
+  await db.query("update private.work_taxonomy_categories set node_kind='ROOT' where id=$1",[root]);
+  await db.query("update private.work_taxonomy_need_snapshots set classification_state='CONFIRMED' where need_id=$1",[mixed]);
+  assert.equal((await dispatch(mixed)).reason,'SLOTS_FILLED');
   // The existing application candidate consumes the same actual V2 receipt,
   // not the superseded public.needs.accepts_remote flag or a worker match.
   const appSql=read('sql/need_mixed_execution_application_candidate.sql');

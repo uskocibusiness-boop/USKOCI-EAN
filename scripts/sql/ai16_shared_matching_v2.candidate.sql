@@ -440,9 +440,16 @@ begin
     return jsonb_build_object('status','STOPPED','reason','SEARCH_WINDOW_CLOSED','inserted',0);
   end if;
 
-  -- Do not consume a wave while the owner-confirmed service binding is pending.
-  -- The binding trigger requeues this exact revision under the same Need lock.
-  if exists(select 1 from private.taxonomy_match_scope_control_v1 ctl where ctl.singleton and ctl.enabled)
+  -- A snapshot alone is not a typed binding. Stop before candidate scans,
+  -- round creation and notification budget use until the exact current Need
+  -- has a canonical admitted scope. Retain the existing V1 gate before cutover.
+  if exists(select 1 from private.work_taxonomy_categories root_category
+       where root_category.state='ESTABLISHED' and root_category.node_kind='ROOT') then
+    if private.taxonomy_need_scope_admitted_v2(n.id,'ON_SITE') is not true
+       and private.taxonomy_need_scope_admitted_v2(n.id,'REMOTE') is not true then
+      return jsonb_build_object('status','STOPPED','reason','TAXONOMY_PENDING','inserted',0);
+    end if;
+  elsif exists(select 1 from private.taxonomy_match_scope_control_v1 ctl where ctl.singleton and ctl.enabled)
      and not exists(select 1 from private.work_taxonomy_need_snapshots snap
        where snap.need_id=n.id and snap.need_revision=n.revision and snap.category_id=n.category_id
          and snap.reviewed_by_requester and snap.classification_state='CONFIRMED') then
