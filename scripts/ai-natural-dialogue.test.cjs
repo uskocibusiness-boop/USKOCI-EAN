@@ -870,6 +870,24 @@ test('"Od danas do nedelje" as this week (WEEK_FLEXIBLE) is a bounded range, not
   assert.equal(out.proposals.find(p=>p.key==='need.schedule_kind')?.value,'FLEXIBLE'); // calendar-pinned before readiness
 });
 
+test('c02 (DEV v247): "sutra do 8" — the model\'s own hour question stays; a reply that asks nothing gets the schedule question',()=>{
+  const ask=turn('Mislite li sutra do 8 ujutru ili do 20h uveče?',[],'','CLARIFY');
+  ask.dialogue.schedulePattern='FLEXIBLE_RANGE';
+  const kept=run(ask,'Treba mi neko da odveze stari frižider na otpad, Zemun, ulica Cara Dušana, sutra do 8, 3000 ukupno');
+  assert.equal(kept.assistantMessage,'Mislite li sutra do 8 ujutru ili do 20h uveče?');
+  assert.equal(kept.proposals.some(p=>['need.schedule_kind','need.starts_at','need.ends_at'].includes(p.key)),false);
+  // No question and no bound: nothing may be claimed about the schedule, so the server asks.
+  const silent=turn('U redu, zabeležio sam termin.',[],'','ACK');
+  silent.dialogue.schedulePattern='FLEXIBLE_RANGE';
+  assert.match(run(silent,'sutra do 8').assistantMessage,/Do kada Vam je ovo potrebno/u);
+  // Reversed bounds are never left to a model question: both are withheld and the schedule is asked.
+  const reversed=flexibleTurn([fact('need.starts_at','2026-11-12T00:00:00+01:00','od četvrtka'),fact('need.ends_at','2026-11-10T00:00:00+01:00','do utorka')]);
+  reversed.assistantMessage='Da li Vam odgovara i vikend?';reversed.dialogue.next='ASK';
+  const out=run(reversed,'od četvrtka do utorka');
+  assert.equal(out.proposals.some(p=>['need.starts_at','need.ends_at'].includes(p.key)),false);
+  assert.doesNotMatch(out.assistantMessage,/vikend/u);
+});
+
 // Owner's conversation, 06.12.2026: pljeskavica iz Niša u Novi Sad, "sutra do 8", then "do 8 uveče".
 const pljeskavica = active([
   ['need.title', 'Kupovina i dostava pljeskavice iz Niša u Novi Sad'], ['need.description', 'Kupovina pljeskavice u Nišu i dostava u Novi Sad.'],
@@ -1078,12 +1096,18 @@ test('AI-7 DEV probe: "Može li sad pregled?" is answered honestly; a checked re
   const asked = run(turn('Sve smo zabeležili, možete pogledati pregled zadatka.', [], '', 'REVIEW'), 'Može li sad pregled?', known, [], time, false, ps);
   assert.match(asked.assistantMessage, /^Još ne: prvo označite i potvrdite mesto na mapi/);
   assert.equal(asked.stepChecked, true);
+  // The checked state carries the server's own next step for the unresolved-classification guard (a01, DEV v247).
+  assert.match(asked.nextStep, /Sledeći korak je mesto na mapi/);
+  const placed = run(turn('U redu.', [], '', 'ACK'), 'Hvala', known, [], time, false, {confirmedSlots: ['start'], reviewPrepared: false});
+  assert.equal(placed.stepChecked, true);
+  assert.equal(placed.nextStep, undefined, 'no pending map point: no state reply, the classification wording stays');
   // An answer to another question stays the model's.
   const bulbs = 'Preporučljivo je da nabavite sijalice unapred. Možete nastaviti ka pregledu zadatka.';
   assert.equal(run(turn(bulbs, [], '', 'ANSWER'), 'Da li treba da kupim sijalice?', known, [], time, false, ps).assistantMessage, bulbs);
   // Without the server state, or with something still missing, nothing is marked as checked.
   assert.equal(run(turn('U redu.', [], '', 'ACK'), 'Hvala', known).stepChecked, undefined);
   assert.equal(run(turn('U redu.', [], '', 'ACK'), 'Hvala', known.filter(f => f.fact_key !== 'need.price_rsd'), [], time, false, ps).stepChecked, undefined);
+  assert.equal(run(turn('U redu.', [], '', 'ACK'), 'Hvala', known.filter(f => f.fact_key !== 'need.price_rsd'), [], time, false, ps).nextStep, undefined);
   // Map guidance is not a REVIEW invitation or evidence of a classified service.
   assert.equal(asked.dialogue.next, 'ACK');
 });

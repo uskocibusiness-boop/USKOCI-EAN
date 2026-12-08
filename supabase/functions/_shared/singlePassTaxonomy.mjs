@@ -228,6 +228,12 @@ export function withUnresolvedSinglePassReply(turn, built, plan, serviceHint, te
       && cleanMessage.length > 0 && !prematureClaim) {
     return turn.dialogue ? { ...turn, dialogue: { ...turn.dialogue, next: 'ACK', questionKey: 'NONE' } } : turn;
   }
+  // A pending map point is the person's real next step whatever the
+  // classification state (which this Edge cannot know, AI-9.1): say that
+  // server-known step instead of a classification claim that may be stale.
+  if (!question && typeof options.stateReply === 'string' && options.stateReply.trim())
+    return { ...turn, assistantMessage: options.stateReply,
+      ...(turn.dialogue ? { dialogue: { ...turn.dialogue, next: 'ACK', questionKey: 'NONE' } } : {}) };
   // An absent or failed plan does not prove that a human fact is missing.
   // Preserve the known description and the signed review gate.
   const knownServiceFailure = knownService

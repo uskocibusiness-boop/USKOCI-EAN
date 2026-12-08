@@ -151,3 +151,30 @@ test('NEED: independent acknowledgement is not a claim of readiness',async()=>{
   const question={clarifications:[{ambiguityPrompt:'Da li je potreban i prevoz?'}]};
   assert.equal(guard(make('U redu.'),question,null,'Prenos kutija','',options).assistantMessage,'Da li je potreban i prevoz?');
 });
+
+test('NEED: unchanged work states the server next step, never an unchecked classification claim (a01, DEV v247)',async()=>{
+  const {withUnresolvedSinglePassReply:guard}=await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
+  const facts=[{key:'need.title',value:'Dostava pljeskavice'}];
+  const review={assistantMessage:'Zabeležio sam dostavu za sutra. Možete označiti tačne lokacije na mapi i pogledati pripremljeni pregled zadatka.',
+    safety:'ALLOW',proposals:facts,stepChecked:true,dialogue:{next:'REVIEW',questionKey:'NONE'}};
+  const nextStep='Hvala, to već imam 🙂 Sledeći korak je mesto na mapi: označite ga i potvrdite, a pregled zadatka se zatim pojavljuje sam.';
+  const unchanged={allowOrdinaryNeedAcknowledgement:true,stateReply:nextStep};
+  const said=guard(review,null,null,'Potrčko i brza međugradska dostava','',unchanged);
+  assert.equal(said.assistantMessage,nextStep);
+  assert.equal(said.dialogue.next,'ACK');
+  assert.equal(said.proposals,facts);
+  // Without a pending map step the Edge cannot know the classification state (AI-9.1); the existing wording stays
+  // (DEV 9204e07e: no decision in any turn, so "still checking" is true there).
+  for(const options of [{allowOrdinaryNeedAcknowledgement:true},{}]){
+    const plain=guard(review,null,null,'Potrčko i brza međugradska dostava','',options);
+    assert.match(plain.assistantMessage,/Vrstu posla još proveravamo/);assert.equal(plain.dialogue.next,'ACK');
+  }
+  // A real clarification question and a held safety turn still win over any state reply.
+  const question={clarifications:[{ambiguityPrompt:'Da li je potreban i prevoz?'}]};
+  assert.equal(guard(review,question,null,'Prenos kutija','',unchanged).assistantMessage,'Da li je potreban i prevoz?');
+  const held={...review,safety:'REVIEW'};
+  assert.equal(guard(held,null,null,'Prenos kutija','',unchanged),held);
+  // An ordinary ACK on unchanged work stays the model's own reply (AI-9.1).
+  const ack={...review,assistantMessage:'Važi, cena ostaje 5.000 dinara.',dialogue:{next:'ACK',questionKey:'NONE'}};
+  assert.equal(guard(ack,null,null,'Prenos kutija','',unchanged),ack);
+});

@@ -116,6 +116,9 @@ type ParsedTurn = {
   // Set only by guardConversationTurn: nothing required is missing and the server state of the map/review (AI-7) was known, so
   // the reply's claims about the next step were already checked against it.
   stepChecked?: boolean;
+  // Set with stepChecked only while a point of the current place still waits on the map: the person's real next step,
+  // true whatever the classification state. Never a classification or readiness claim.
+  nextStep?: string;
 };
 
 const DIALOGUE_VALUES = {
@@ -1104,7 +1107,7 @@ async function callGemini(
       const locationReply = rejectedGeographyReply(parsedTurn);
       guarded = { ...guarded, geographyRejected: true, safety: 'CLARIFY',
         proposals: guarded.proposals.filter(p => !coupled.includes(String(p.key))),
-        stepChecked: undefined,
+        stepChecked: undefined, nextStep: undefined,
         assistantMessage: locationReply.assistantMessage,
         dialogue: guarded.dialogue ? { ...guarded.dialogue, next: locationReply.next,
           questionKey: locationReply.questionKey } : undefined };
@@ -1112,11 +1115,11 @@ async function callGemini(
     // Normal turns already carry the exact settled schedule used for readiness. Early returns can only settle their surviving facts.
     if (!guarded.scheduleSettled) guarded = settleSchedule(guarded, guarded.proposals, activeFacts, timeContext, placeState);
     const scrubbed = scrubPublicTaskProposals(guarded);
-    guarded = scrubbed.removed.length ? { ...scrubbed.turn, stepChecked: undefined } : scrubbed.turn;
+    guarded = scrubbed.removed.length ? { ...scrubbed.turn, stepChecked: undefined, nextStep: undefined } : scrubbed.turn;
     // R45b: a corrected public place must not leave the private lookup text naming the rejected place.
     if (!guarded.geographyRejected && ['ALLOW','CLARIFY'].includes(guarded.safety) && guarded.proposals.length < maxProposals) {
       const realigned = staleExactAddressRealignment(guarded.proposals, activeFacts);
-      if (realigned) guarded = { ...guarded, proposals: [...guarded.proposals, realigned], stepChecked: undefined };
+      if (realigned) guarded = { ...guarded, proposals: [...guarded.proposals, realigned], stepChecked: undefined, nextStep: undefined };
     }
     return { ...guarded, intentDecision, intentAllowsChanges };
   };
@@ -1353,7 +1356,7 @@ function relativeScheduleConflict(proposals: Array<Record<string, unknown>>, tim
 function rejectRelativeSchedule(turn: ParsedTurn): ParsedTurn {
   return { ...turn, safety: turn.safety === 'REVIEW' ? 'REVIEW' : 'CLARIFY',
     proposals: turn.proposals.filter(p => !['need.schedule_kind','need.starts_at','need.ends_at','need.title','need.description'].includes(String(p.key))),
-    scheduleBoundsCleared: undefined, stepChecked: undefined,
+    scheduleBoundsCleared: undefined, stepChecked: undefined, nextStep: undefined,
     ...(turn.safety === 'REVIEW' ? {} : {
       dialogue: turn.dialogue ? { ...turn.dialogue, next: 'CLARIFY', questionKey: '', scheduleLimits: 'KEEP', schedulePattern: 'UNSPECIFIED' } : undefined,
       assistantMessage: 'Nisam siguran koji termin ste mislili. Možete li da navedete dan ili period koji Vam odgovara?'
@@ -1835,6 +1838,10 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
         !['need.schedule_kind', 'need.starts_at', 'need.ends_at'].includes(proposal.key)) };
       const missingBoundary = (start !== null) !== (end !== null)
         ? start !== null ? 'need.ends_at' : 'need.starts_at' : '';
+      // No usable bound at all: the model's own question stays (e.g. "ujutru ili uveče?" for "sutra do 8", which the
+      // instruction tells it to ask instead of recording a guessed hour). The generic question is only for a reply that asks nothing.
+      const ownQuestion = start === null && end === null && ['ASK', 'CLARIFY'].includes(String(dialogue?.next))
+        && /[?？]/u.test(turn.assistantMessage);
       return { ...turn, safety: 'CLARIFY',
         // Keep a validated partial boundary as a pending fact. Withhold the
         // schedule kind until the range is complete; never invent its other end.
@@ -1843,7 +1850,7 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
           && (!['need.starts_at', 'need.ends_at'].includes(proposal.key)
             || !projected.scheduleBoundsCleared && !!missingBoundary && proposal.key !== missingBoundary)),
         dialogue: { ...dialogue, next: missingBoundary ? 'ASK' : 'CLARIFY', questionKey: missingBoundary },
-        assistantMessage: missingBoundary === 'need.starts_at'
+        assistantMessage: ownQuestion ? turn.assistantMessage : missingBoundary === 'need.starts_at'
           ? 'Od kog datuma Vam odgovara da se zadatak uradi?'
           : missingBoundary === 'need.ends_at' ? 'Do kog datuma zadatak treba da bude završen?'
             : 'Do kada Vam je ovo potrebno? Možete reći jedan datum ili period, od kog do kog dana 🙂' };
@@ -1948,7 +1955,8 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
   }
   // ACK is not permission to replace the answer with another robotic template.
   // The validated assistantMessage is already bounded and is not publication authority.
-  return { ...turn, proposals, assistantMessage, dialogue, ...(placeState && !missing.length ? { stepChecked: true } : {}) };
+  return { ...turn, proposals, assistantMessage, dialogue,
+    ...(placeState && !missing.length ? { stepChecked: true, ...(mapPending === true ? { nextStep: needNextStepMessage(place, true) } : {}) } : {}) };
 }
 
 Deno.serve(async (req: Request) => {
@@ -2360,6 +2368,7 @@ Deno.serve(async (req: Request) => {
       if (categoryPresent && !locationContext)
         aiTurn = withUnresolvedSinglePassReply(aiTurn, builtTaxonomy, taxonomyPlan, classificationService ?? '', classificationTechnicalMessage, {
           allowOrdinaryNeedAcknowledgement: unchangedClassificationInput && !pendingClarificationHint && !taxonomyPlan && !builtTaxonomy,
+          stateReply: aiTurn.nextStep,
         });
       if (builtTaxonomy?.proposals?.length && !taxonomyPlan) console.info('NEED_TAXONOMY_HINT_CAPTURE', 'PAYLOAD_UNAVAILABLE');
       // Paired SQL/Edge promotion is required. Never fall back to a split write
