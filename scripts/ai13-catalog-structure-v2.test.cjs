@@ -1250,6 +1250,69 @@ test('WI-23 actual typed Prepare and passive readback use one signed review and 
   assert.equal((await call()).state,'EXPIRED');
   const fresh=await call(true,['ON_SITE','REMOTE']);assert.notEqual(fresh.review.reviewId,ready.review.reviewId);
   assert.equal(await count('private.worker_ai_reviews'),2);assert.equal(await count('private.worker_ai_saves'),0);
+  // Execute the actual public Save, binder and capacity trigger together on
+  // the producer's signed review. Roll back this isolated fixture transaction
+  // so the separate incomplete-receipt cases below remain independently valid.
+  await db.exec('BEGIN');
+  try {
+   await db.exec(`alter table public.app_profiles add column display_name text default 'Radnik',add column bio text default 'Opis koji se ne menja',add column tools text[] default '{}',add column vehicles text[] default '{}',add column licenses text[] default '{}',add column team_capacity integer default 1;
+    alter table private.worker_ai_turns add column state text;
+    alter table private.worker_ai_saves alter column created_at set default clock_timestamp();
+    alter table public.ai_conversations add column completed_at timestamptz;
+    alter table private.provider_capacity_declarations_v1 add column previous_revision integer,add column client_request_id uuid,add column declared_at timestamptz,add column declaration_scope text default 'PROFILE';
+    create function private.taxonomy_admission_fingerprint_v1() returns text language plpgsql as $f$begin raise exception 'UNEXPECTED_LEGACY_FINGERPRINT';end$f$;
+    create function private.complete_worker_profile_v1(uuid,uuid,text) returns void language plpgsql as $f$begin raise exception 'UNEXPECTED_ACTIVATION';end$f$;
+    create function private.worker_location_document(uuid) returns jsonb language sql as $f$select (current_setting('fixture.initial')::jsonb->'location')||jsonb_build_object('revision','fixture')$f$;
+    create function public.rpc_save_worker_location(text,jsonb,boolean) returns void language plpgsql as $f$begin raise exception 'UNEXPECTED_LOCATION_WRITE';end$f$;
+    create function private.taxonomy_handoff_compatible_v1(jsonb,jsonb) returns boolean language sql as $f$select $1=$2$f$;
+    create table private.fixture_requeues(account_id uuid);
+    create function private.requeue_open_needs_for_worker_v5(uuid) returns integer language plpgsql as $f$begin insert into private.fixture_requeues values($1);return 1;end$f$;`);
+   // Same real PROFILE snapshot/category definitions as the existing public Save fixture.
+   await db.exec('drop function private.provider_service_categories_v1(uuid)');
+   await db.exec(`CREATE FUNCTION private.provider_service_categories_v1(a uuid) RETURNS TABLE(category_id uuid,label text) LANGUAGE sql STABLE SET search_path TO 'pg_catalog' AS $f$
+    SELECT DISTINCT c.id,c.label FROM private.work_taxonomy_worker_capabilities cap
+    JOIN private.taxonomy_confirmed_worker_modes_v1 m ON m.worker_account_id=cap.worker_account_id AND m.category_id=cap.category_id AND m.active AND m.confirmed_at=cap.confirmed_at
+    JOIN private.work_taxonomy_categories c ON c.id=cap.category_id AND c.state='ESTABLISHED'
+    JOIN private.work_taxonomy_category_modes cm ON cm.category_id=c.id AND cm.execution_scope=m.execution_scope
+    WHERE cap.worker_account_id=a AND cap.origin='WORKER_CONFIRMED' AND NOT cap.excluded AND cap.updated_at<=m.confirmed_at
+    AND private.taxonomy_category_path_valid_v1(c.id) AND EXISTS(SELECT 1 FROM public.app_profiles p WHERE p.account_id=a AND p.kind='WORKER');$f$;`);
+   const migration=read('../supabase/migrations/20261130085924_worker_provider_capacity_release_20261130.sql');
+   const snapshotStart=migration.indexOf('CREATE OR REPLACE FUNCTION private.provider_service_capacity_snapshot_v1(');
+   const snapshotEnd=migration.indexOf('$function$;',snapshotStart);
+   assert.ok(snapshotStart>=0&&snapshotEnd>snapshotStart);
+   await db.exec(migration.slice(snapshotStart,snapshotEnd+'$function$;'.length));
+   await db.query("update private.provider_capacity_declarations_v1 set declaration_scope='APPLICATION' where category_id=$1",[svc]);
+   await db.query("insert into private.work_taxonomy_worker_capabilities(worker_account_id,category_id,confirmed_at,excluded,origin,updated_at,allow_related_offers) values($1,$2,statement_timestamp(),false,'WORKER_CONFIRMED',statement_timestamp(),false)",[worker,old]);
+   await db.query("insert into private.taxonomy_confirmed_worker_modes_v1 values($1,$2,'REMOTE',$3,$4,(select confirmed_at from private.work_taxonomy_worker_capabilities where worker_account_id=$1 and category_id=$2),true,$5::jsonb)",[worker,old,id(313),id(314),JSON.stringify(oldSlot.handoff)]);
+   const capacityStart=bindings.indexOf('CREATE OR REPLACE FUNCTION private.worker_provider_capacity_bind_review_v1()');
+   await db.exec(bindings.slice(capacityStart,bindings.indexOf('END $function$;',capacityStart)+'END $function$;'.length));
+   const requeueStart=bindings.indexOf('CREATE OR REPLACE FUNCTION private.taxonomy_signed_binding_requeue_v1()');
+   await db.exec(bindings.slice(requeueStart,bindings.lastIndexOf('COMMIT;')));
+   await db.exec('create trigger fixture_capacity before insert on private.work_taxonomy_worker_bindings_v1 for each row execute function private.worker_provider_capacity_bind_review_v1(); create trigger fixture_requeue after insert on private.work_taxonomy_worker_bindings_v1 for each row execute function private.taxonomy_signed_binding_requeue_v1();');
+   const saveStart=sql.indexOf('CREATE OR REPLACE FUNCTION public.rpc_save_worker_ai_review(');
+   const saveEnd=sql.indexOf('CREATE OR REPLACE FUNCTION public.rpc_taxonomy_bind_ready_reviews_service',saveStart);
+   await db.exec(sql.slice(saveStart,saveEnd));
+   const save=async(digest=fresh.review.displayedContentDigest)=>(await db.query('select public.rpc_save_worker_ai_review($1,$2,$3) v',[fresh.review.reviewId,digest,app])).rows[0].v;
+   const fit=async()=>(await db.query("select private.taxonomy_scope_fit_v2($1,$2,'ON_SITE') v",[need,worker])).rows[0].v;
+   assert.equal(await fit(),'NO_SAFE_MATCH');
+   await db.exec('SAVEPOINT invalid_digest');
+   await assert.rejects(save('invalid'),/WORKER_AI_DENIED/);
+   await db.exec('ROLLBACK TO SAVEPOINT invalid_digest');
+   await db.exec('SAVEPOINT stale_need');
+   await db.query('update public.needs set revision=2 where id=$1',[need]);
+   await assert.rejects(save(),/APPLICATION_SERVICE_TASK_CHANGED/);
+   await db.exec('ROLLBACK TO SAVEPOINT stale_need');
+   assert.equal(await count('private.worker_ai_saves'),0);
+   const saved=await save();assert.equal(saved.authoritative,true);assert.equal(saved.profileStatus,'ACTIVE');
+   assert.deepEqual(await save(),saved);
+   assert.equal((await call()).state,'CONFIRMED');
+   assert.equal(await fit(),'EXACT');
+   assert.deepEqual((await db.query('select display_name,bio,skills from public.app_profiles where id=$1',[profile])).rows[0],{display_name:initial.displayName,bio:initial.bio,skills:fresh.review.profile.skills});
+   assert.deepEqual((await db.query('select category_id::text as category,capacity,declaration_scope as scope,revision from private.provider_capacity_declarations_v1 order by category_id,revision')).rows,[{category:old,capacity:'PRIVATE',scope:'PROFILE',revision:1},{category:svc,capacity:'BUSINESS',scope:'APPLICATION',revision:1},{category:svc,capacity:'BUSINESS',scope:'PROFILE',revision:2}]);
+   assert.equal(await count('private.worker_ai_saves'),1);
+   assert.equal(await count('private.work_taxonomy_worker_bindings_v1'),1);
+   assert.equal(await count('private.fixture_requeues'),1);
+  }finally{await db.exec('ROLLBACK')}
   // Synthetic profile write and Save receipt at the shared Save boundary:
   // execute the real signed catalog commit and existing binder, not synthetic
   // matching rows. This does not execute the full public Save transaction.
