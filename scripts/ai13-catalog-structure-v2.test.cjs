@@ -1303,6 +1303,35 @@ test('WI-23 actual typed Prepare and passive readback use one signed review and 
    await assert.rejects(save(),/APPLICATION_SERVICE_TASK_CHANGED/);
    await db.exec('ROLLBACK TO SAVEPOINT stale_need');
    assert.equal(await count('private.worker_ai_saves'),0);
+   // Fault injection on this isolated fixture only. Roll back the failed
+   // statement separately from the injected precondition so the atomicity
+   // assertions observe the actual post-failure state, not an outer rollback.
+   const transactionState=async()=>({
+    profile:(await db.query('select to_jsonb(p) v from public.app_profiles p where id=$1',[profile])).rows[0].v,
+    conversation:(await db.query('select to_jsonb(c) v from public.ai_conversations c where id=$1',[fresh.review.conversationId])).rows[0].v,
+    session:(await db.query('select to_jsonb(s) v from private.worker_ai_sessions s where conversation_id=$1',[fresh.review.conversationId])).rows[0].v,
+    tables:Object.fromEntries(await Promise.all(['worker_ai_saves','work_taxonomy_review_batches_v1','work_taxonomy_worker_bindings_v1','work_taxonomy_worker_capabilities','taxonomy_confirmed_worker_modes_v1','worker_execution_mode_choices','provider_capacity_declarations_v1','fixture_requeues'].map(async table=>[table,(await db.query("select coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text),'[]'::jsonb) v from private."+table+" t")).rows[0].v])))
+   });
+   const rejectedSave=async(label,inject,error)=>{
+    await db.exec('SAVEPOINT injected_fault');
+    try{
+     await inject();
+     const before=await transactionState();
+     await db.exec('SAVEPOINT attempted_save');
+     await assert.rejects(save(),error,label);
+     await db.exec('ROLLBACK TO SAVEPOINT attempted_save');
+     assert.deepEqual(await transactionState(),before,label+' must leave no partial profile, receipt, binding, declaration or queue writes');
+     assert.equal(await fit(),'NO_SAFE_MATCH',label+' must not grant matching');
+    }finally{await db.exec('ROLLBACK TO SAVEPOINT injected_fault; RELEASE SAVEPOINT injected_fault')}
+   };
+   await rejectedSave('stale application version',()=>db.query('update public.marketplace_responses set current_version=2 where id=$1',[app]),/APPLICATION_SERVICE_TASK_CHANGED/);
+   await rejectedSave('withdrawn application',()=>db.query("update public.marketplace_responses set status='WITHDRAWN',withdrawn_at=clock_timestamp() where id=$1",[app]),/APPLICATION_SERVICE_TASK_CHANGED/);
+   await rejectedSave('expired review',()=>db.query("update private.worker_ai_reviews set expires_at=clock_timestamp()-interval '1 second' where id=$1",[fresh.review.reviewId]),/WORKER_AI_STALE/);
+   await rejectedSave('stale catalog',()=>db.exec('update private.work_taxonomy_control set catalog_version=2'),/WORKER_CAPACITY_REVIEW_REQUIRED/);
+   await rejectedSave('newer declaration',()=>db.query("insert into private.provider_capacity_declarations_v1(account_id,category_id,capacity,revision,declaration_scope) values($1,$2,'PRIVATE',2,'APPLICATION')",[worker,svc]),/WORKER_CAPACITY_REVIEW_REQUIRED/);
+   // Save must detect a missing required capacity binding even after its own
+   // profile, receipt, batch and mode writes, and roll them all back.
+   await rejectedSave('missing capacity trigger',()=>db.exec('alter table private.work_taxonomy_worker_bindings_v1 disable trigger fixture_capacity'),/WORKER_CAPACITY_BINDING_NOT_COMMITTED/);
    const saved=await save();assert.equal(saved.authoritative,true);assert.equal(saved.profileStatus,'ACTIVE');
    assert.deepEqual(await save(),saved);
    assert.equal((await call()).state,'CONFIRMED');
