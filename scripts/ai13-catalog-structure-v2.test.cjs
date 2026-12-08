@@ -601,6 +601,59 @@ test('AI-15.1 shared scope fit requires current signed task and active frozen wo
   assert.deepEqual((await full()).matchingExecutionScopes,['REMOTE']);
   assert.equal(await gate(),true);
   assert.equal((await detail()).dispatchEligible,true);assert.equal((await detail()).distanceToStartKm,null);
+  // Continue through the real remote rotation, wave writer and transaction
+  // budget. Only the event writer is a recording sink, geography and calendar
+  // remain the named synthetic seams; no hosted push or PostGIS claim.
+  await db.exec('BEGIN');
+  try {
+   await db.exec(`alter table public.needs add column approx_geog text,add column title text default 'Krečenje zidova',add column ends_at timestamptz,add column schedule_kind text default 'FLEXIBLE';
+    alter table public.marketplace_responses add column covered_slots integer default 1;
+    alter table public.opportunity_deliveries add column worker_profile_id uuid,add column dispatch_round_id uuid,add column match_score numeric,add column score_components jsonb,add column reason_codes text[],add column status text,add column expires_at timestamptz,add unique(worker_account_id,need_id,need_revision);
+    create table private.marketplace_config(key text primary key,value jsonb);
+    insert into private.marketplace_config values('dispatch_normal','{"waveSizes":[1],"targetResponses":1,"windowMinutes":5}'),('match_v1_dispatch','{"mode":"ALL","ceiling":10,"validMinutes":60,"remoteWaves":true,"remoteWaveSize":1,"remoteNextWaveSize":1,"remoteWaveMinutes":5,"remoteStopAfterResponses":2,"remoteCeiling":2,"workerDailyCap":1,"workerNotifyPerTransaction":50}');
+    create table public.dispatch_rounds(id uuid primary key,need_id uuid,need_revision integer,round_no integer,urgency text,batch_size integer,target_responses integer,candidate_limit_used integer,budget_source text,status text,deadline_at timestamptz,created_at timestamptz default statement_timestamp(),stop_reason text);
+    create table public.user_activity_events(recipient_user_id uuid,recipient_role text,event_type text,created_at timestamptz default statement_timestamp(),entity_id uuid,entity_version integer,dedupe_key text unique,payload jsonb,expires_at timestamptz);
+    create function private.worker_calendar_conflict(uuid,timestamptz,timestamptz,uuid) returns boolean language sql stable as $f$select false$f$;
+    create function private.emit_event(p_recipient uuid,p_role text,p_event_type text,p_entity_type text,p_entity_id uuid,p_entity_version integer,p_title text,p_body text,p_dedupe_key text,p_urgency text,p_payload jsonb,p_expires_at timestamptz) returns void language sql as $f$insert into public.user_activity_events(recipient_user_id,recipient_role,event_type,entity_id,entity_version,dedupe_key,payload,expires_at) values(p_recipient,p_role,p_event_type,p_entity_id,p_entity_version,p_dedupe_key,p_payload,p_expires_at)$f$;`);
+   const retained=JSON.parse(read('sql/r13_native_matcher_20261108.preimage.json')).functions;
+   for(const signature of ['private.dispatch_config_v1b(jsonb)','private.match_detail_for_calendar_interval(uuid,uuid,timestamp with time zone,timestamp with time zone)','private.match_detail(uuid,uuid)','private.remote_wave_candidates_v1b(uuid,integer,integer)']){
+    const fn=retained.find(f=>f.signature===signature);assert.ok(fn,signature);await db.exec(fn.definition);
+   }
+   const cap=retained.find(f=>f.signature==='private.worker_notify_room_v1b(uuid,integer)');assert.ok(cap);
+   const retire=read('sql/dispatch_retire_urgency_20261119.candidate.sql');
+   const capPatch=retire.slice(retire.indexOf('DO $retire_worker_notify_cap$'),retire.indexOf(']; BEGIN',retire.indexOf('DO $retire_worker_notify_cap$')));
+   let capDefinition=cap.definition;
+   const patches=[...capPatch.matchAll(/\$old\$([\s\S]*?)\$old\$,\$new\$([\s\S]*?)\$new\$/g)];assert.equal(patches.length,2);
+   for(const [,before,after] of patches){assert.equal(capDefinition.split(before).length,2);capDefinition=capDefinition.replace(before,()=>after);}
+   await db.exec(capDefinition);
+   assert.equal((await db.query("select md5(prosrc) v from pg_proc where oid='private.worker_notify_room_v1b(uuid,integer)'::regprocedure")).rows[0].v,'e3e40bcc507bb0a99817d8cdd555dbcc');
+   const remoteEnd=dispatchSql.indexOf('$function$;',dispatchSql.indexOf('AS $function$',dispatchEnd));assert.ok(remoteEnd>dispatchEnd);
+   await db.exec(dispatchSql.slice(dispatchEnd,remoteEnd+'$function$;'.length));
+   await db.query('delete from public.need_selections where need_id=$1',[mixed]);
+   const counts=async()=> (await db.query('select (select count(*)::int from public.dispatch_rounds) rounds,(select count(*)::int from public.opportunity_deliveries) deliveries,(select count(*)::int from public.user_activity_events) events')).rows[0];
+   const rotated=async()=> (await db.query('select pid::text as pid from private.remote_wave_candidates_v1b($1,1,1)',[mixed])).rows;
+   assert.deepEqual(await rotated(),[{pid:profile}]);
+   await db.query("insert into public.user_activity_events(recipient_user_id,recipient_role,event_type) values($1,'WORKER','OPPORTUNITY_AVAILABLE')",[worker]);
+   assert.deepEqual(await rotated(),[],'daily cap excludes push only');assert.equal(await eligible(),true);
+   await db.exec('delete from public.user_activity_events');
+   await db.exec("select set_config('v1b.notified','50',true)");
+   const deferred=await dispatch(mixed);assert.equal(deferred.deferred,'TRANSACTION_NOTIFY_BUDGET');assert.equal(deferred.inserted,0);
+   assert.deepEqual(await counts(),{rounds:0,deliveries:0,events:0});
+   await db.exec("select set_config('v1b.notified','0',true)");
+   const sent=await dispatch(mixed);assert.equal(sent.status,'SENT');assert.equal(sent.remote,true);assert.equal(sent.inserted,1);
+   assert.deepEqual(await counts(),{rounds:1,deliveries:1,events:1});
+   const delivery=(await db.query('select worker_account_id::text as account,need_revision as revision,score_components as score from public.opportunity_deliveries')).rows[0];
+   assert.equal(delivery.account,worker);assert.equal(delivery.revision,1);assert.deepEqual(delivery.score.matchingExecutionScopes,['REMOTE']);
+   const event=(await db.query('select dedupe_key,payload from public.user_activity_events')).rows[0];
+   assert.equal(event.dedupe_key,`opp:${mixed}:1:${worker}`);assert.equal(event.payload.needRevision,1);
+   assert.equal((await db.query("select current_setting('v1b.notified') v")).rows[0].v,'1');
+   assert.equal((await dispatch(mixed)).waiting,true);assert.deepEqual(await counts(),{rounds:1,deliveries:1,events:1});
+   await db.exec("update public.dispatch_rounds set created_at=statement_timestamp()-interval '6 minutes'; update public.user_activity_events set created_at=statement_timestamp()-interval '25 hours'");
+   assert.deepEqual(await rotated(),[],'delivery dedup survives daily cap expiry');
+   assert.equal((await dispatch(mixed)).reason,'NO_ELIGIBLE_CANDIDATES');assert.deepEqual(await counts(),{rounds:2,deliveries:1,events:1});
+   await db.exec("update private.marketplace_config set value=jsonb_set(value,'{remoteCeiling}','1') where key='match_v1_dispatch'");
+   assert.equal((await dispatch(mixed)).reason,'DELIVERY_CEILING_REACHED');assert.deepEqual(await counts(),{rounds:2,deliveries:1,events:1});
+  }finally{await db.exec('ROLLBACK')}
   await db.exec("set fixture.world='denied'");
   assert.equal(await eligible(),false);assert.equal(await gate(),false);assert.equal((await detail()).dispatchEligible,false);
   assert.equal((await detail()).responseAllowed,false);
@@ -1346,6 +1399,22 @@ test('WI-23 actual typed Prepare and passive readback use one signed review and 
   await db.query("update public.need_requirement_details set handoff=$2::jsonb where need_id=$1",[need,JSON.stringify(remoteHandoff)]);
   await db.query("update private.response_application_snapshots set execution_scope='ON_SITE'");
   assert.equal(await count('private.worker_ai_sessions'),0,'all failed prepares rolled back');
+  // REMOTE application receipt is independent of selected service modes.
+  // Exercise the existing producer, not a synthetic envelope, in isolation
+  // before the ON_SITE Prepare/Save case below.
+  await db.exec('BEGIN');
+  try {
+   await db.query("update private.response_application_snapshots set execution_scope='REMOTE'");
+   const remoteReady=await call(true,['REMOTE','ON_SITE']);
+   assert.equal(remoteReady.state,'READY');assert.equal(remoteReady.review.applicationServiceSource.applicationScope,'REMOTE');
+   assert.deepEqual(remoteReady.review.applicationServiceSource.selectedModes,['ON_SITE','REMOTE']);
+   const slots=remoteReady.review.classificationCandidates.filter(p=>p.categoryId===svc);
+   assert.deepEqual(slots.map(p=>p.mode),['ON_SITE','REMOTE']);
+   assert.equal(Object.hasOwn(slots[0],'handoff'),false);assert.deepEqual(slots[1].handoff,remoteHandoff);
+   assert.deepEqual(await call(),remoteReady);assert.deepEqual(await call(true,['ON_SITE','REMOTE']),remoteReady);
+   assert.equal(await count('private.worker_ai_sessions'),1);assert.equal(await count('private.worker_ai_reviews'),1);assert.equal(await count('private.worker_ai_saves'),0);
+   assert.deepEqual((await db.query('select skills from public.app_profiles where id=$1',[profile])).rows[0].skills,initial.skills);
+  }finally{await db.exec('ROLLBACK')}
   const ready=await call(true,['REMOTE','ON_SITE']);
   assert.equal(ready.state,'READY');assert.deepEqual(ready.selectedModes,['ON_SITE','REMOTE']);
   assert.deepEqual(ready.review.profile,{...initial,skills:[...initial.skills,'Časovi engleskog']});
