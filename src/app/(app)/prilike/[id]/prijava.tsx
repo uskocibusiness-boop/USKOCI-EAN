@@ -332,7 +332,9 @@ export default function Prijava() {
       onDismiss={() => { if (current()) { session.offerReceiptId = null; render(v => v + 1); } }}
       openProfile={() => { if (current()) router.push('/profil/razgovor'); }}
       service={currentNeed.detalji?.kategorija?.trim() || currentNeed.naslov}
-      openConversation={service => { if (!current() || !user?.id) return;
+      openConversation={service => { if (!current() || !user?.id || !data.receipt
+        || session.offerReceiptId !== data.receipt.prijavaId || session.offerReceiptVersion !== data.receipt.verzija) return;
+        session.offerReceiptId = null; render(v => v + 1);
         const topic = rememberApplicationServiceSuggestion({accountId:user.id,accountRevision},service);
         router.push(topic ? { pathname: '/profil/razgovor', params: { aiCorrection:topic.token } } : '/profil/razgovor'); }} /> : undefined}
     submit={submit} back={back} refresh={refresh} reset={reset} pendingHelp={pendingHelp}

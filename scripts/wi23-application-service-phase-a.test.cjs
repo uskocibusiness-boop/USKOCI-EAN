@@ -44,6 +44,23 @@ test('flag off: "Ne sada" hides the card without touching the application',async
  assert.equal(dismissed,1);assert.deepEqual(calls,[]);
  await unmount(r);
 });
+test('flag off: retired suggestion callbacks cannot navigate or dismiss a new receipt, and a fresh click is single-use',async()=>{
+ const {C,calls}=setup(false),opened=[];let dismissed=0;
+ const props={input,receiptOnly:true,openProfile:()=>{},service:'Krečenje',openConversation:s=>opened.push(s),onDismiss:()=>dismissed++};
+ const r=await mount(C,props);
+ try{
+  const add='Dodajte ovu uslugu u JA MOGU';
+  const oldAdd=target(r,add).props.onPress,oldDismiss=target(r,'Ne sada').props.onPress;
+  await RTR.act(async()=>r.update(React.createElement(C,{...props,input:{...input,applicationVersion:2},service:'Časovi engleskog'})));
+  await RTR.act(async()=>{oldAdd();oldDismiss();});
+  assert.deepEqual(opened,[]);assert.equal(dismissed,0);
+  const freshAdd=target(r,add).props.onPress,freshDismiss=target(r,'Ne sada').props.onPress;
+  await RTR.act(async()=>{freshAdd();freshAdd();freshDismiss();});
+  assert.deepEqual(opened,['Časovi engleskog']);assert.equal(dismissed,0);assert.deepEqual(calls,[]);
+  assert.equal(nodes(r,n=>n.props.testID==='application-service-suggestion').length,0);
+ }finally{await unmount(r)}
+});
+
 test('negative control: with the flag on, the signed v2 offer reads the server (so the 0 above is the gate)',async()=>{
  const {C,calls}=setup(true);
  const r=await mount(C,{input,openProfile:()=>{},service:'Krečenje',openConversation:()=>{}});

@@ -187,10 +187,20 @@ const styles = StyleSheet.create({ body: { gap: 12 } });
  * JA MOGU. While the server has no 10-argument contract (flag off), nothing is read or written here: the action opens
  * the existing JA MOGU conversation with the service as an editable suggestion; nothing is sent until the person sends it.
  */
-export function ApplicationServiceSuggestion({ service, openConversation, onDismiss }: {
-  service: string; openConversation: (service: string) => void; onDismiss?: () => void;
+export function ApplicationServiceSuggestion({ input, service, openConversation, onDismiss }: {
+  input: ApplicationServiceIntent; service: string; openConversation: (service: string) => void; onDismiss?: () => void;
 }) {
   const [dismissed, setDismissed] = useState(false);
+  const live = useRef(false), consumed = useRef(false);
+  useInsertionEffect(() => {
+    live.current = true;
+    return () => { live.current = false; };
+  }, []);
+  const take = () => {
+    if (!live.current || consumed.current || !applicationServiceAccountCurrent(input)) return false;
+    consumed.current = true; setDismissed(true);
+    return true;
+  };
   if (dismissed) return null;
   const name = service.trim();
   return <Section>
@@ -198,8 +208,8 @@ export function ApplicationServiceSuggestion({ service, openConversation, onDism
       <T variant="bodyStrong" accessibilityLiveRegion="polite">Usluga nije dodata. Možete je dodati u JA MOGU.</T>
       {name ? <T variant="meta">{name}</T> : null}
       <V2Action compact label="Dodajte ovu uslugu u JA MOGU"
-        onPress={() => openConversation(name)} />
-      <V2Action compact kind="quiet" label="Ne sada" onPress={() => { setDismissed(true); onDismiss?.(); }} />
+        onPress={() => { if (take()) openConversation(name); }} />
+      <V2Action compact kind="quiet" label="Ne sada" onPress={() => { if (take()) onDismiss?.(); }} />
     </View>
   </Section>;
 }
@@ -209,5 +219,7 @@ export function ApplicationReceiptServiceOffer({ service, openConversation, ...p
   service: string; openConversation: (service: string) => void;
 }) {
   return applicationServiceOfferV2Built() ? <ApplicationServiceOffer {...props} />
-    : <ApplicationServiceSuggestion service={service} openConversation={openConversation} onDismiss={props.onDismiss} />;
+    : <ApplicationServiceSuggestion key={JSON.stringify([props.input.accountId, props.input.accountRevision, props.input.applicationId,
+      props.input.applicationVersion, props.input.needId, props.input.profileId, service])}
+      input={props.input} service={service} openConversation={openConversation} onDismiss={props.onDismiss} />;
 }
