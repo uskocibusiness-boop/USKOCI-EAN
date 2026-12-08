@@ -506,3 +506,110 @@ test('mixed application projection patch matrices parse in PostgreSQL and match 
   assert.equal(pairs,25);
  } finally {await db.close();}
 });
+
+// Composition proof: execute the real public candidate writers against the
+// existing captured R07 marketplace schema and actual typed admission/path
+// functions. Auth, capacity lookup and unrelated calendar/dispatch boundaries
+// remain explicit fixture substitutes; no hosted RLS/PostGIS claim.
+test('WI-23 public scoped submit, receipt recovery and stale resolution preserve signed mode and immutable versions', async()=>{
+ const {createPriceFixture}=require('./r07-price-fixture.cjs');
+ const {randomUUID}=require('node:crypto');
+ const f=await createPriceFixture();
+ try {
+  const {db}=f;
+  await db.exec(f.candidate);
+  await db.exec(`ALTER TABLE private.response_application_snapshots ADD COLUMN provider_capacity text, ADD COLUMN provider_capacity_revision integer, ADD COLUMN provider_capacity_category_id uuid, ADD COLUMN execution_scope text CHECK(execution_scope IS NULL OR execution_scope IN ('ON_SITE','REMOTE'));
+   CREATE TABLE public.need_requirement_details(need_id uuid PRIMARY KEY,handoff jsonb);
+   CREATE TABLE private.work_taxonomy_categories(id uuid PRIMARY KEY,parent_id uuid,label text,state text,node_kind text);
+   CREATE TABLE private.work_taxonomy_category_modes(category_id uuid,execution_scope text,PRIMARY KEY(category_id,execution_scope));
+   CREATE TABLE private.work_taxonomy_need_snapshots(need_id uuid,need_revision integer,category_id uuid,catalog_version bigint,reviewed_by_requester boolean,classification_state text);
+   CREATE TABLE private.work_taxonomy_need_bindings_v1(owner_account_id uuid,request_key uuid,source_review_id uuid,need_id uuid,need_revision integer,category_id uuid,catalog_version bigint,result jsonb);
+   CREATE TABLE private.work_taxonomy_review_batches_v1(owner_account_id uuid,request_key uuid,source_review_id uuid,purpose text,catalog_version bigint,result jsonb);
+   CREATE TABLE private.ai_task_review_commands(review_id uuid,account_id uuid,client_request_id uuid,need_id uuid,need_revision integer,state text);
+   CREATE FUNCTION private.taxonomy_handoff_valid_v1(jsonb) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$SELECT jsonb_typeof($1)='object' AND $1->'required'='false'::jsonb$$;
+   CREATE FUNCTION private.text_has_contact_v1(text) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$SELECT false$$;
+   CREATE FUNCTION private.closure_assert_open(uuid) RETURNS void LANGUAGE sql AS $$SELECT null::void$$;
+   CREATE FUNCTION private.worker_saved_areas_v1(uuid) RETURNS jsonb LANGUAGE sql AS $$SELECT '[]'::jsonb$$;
+   CREATE FUNCTION private.validate_worker_areas_v1(jsonb) RETURNS jsonb LANGUAGE sql AS $$SELECT $1$$;
+   CREATE FUNCTION private.provider_service_capacity_snapshot_v1(uuid,uuid) RETURNS jsonb LANGUAGE sql STABLE AS $$SELECT jsonb_build_object('categoryId',$2,'capacity','PRIVATE','revision',1)$$;
+   CREATE FUNCTION private.stale_response_capacity_v1(uuid,uuid,integer,uuid) RETURNS jsonb LANGUAGE sql STABLE AS $$SELECT private.provider_service_capacity_snapshot_v1($1,$4)$$;
+   CREATE FUNCTION private.application_capacity_declare_v1(uuid,uuid,text) RETURNS jsonb LANGUAGE plpgsql AS $$BEGIN RAISE EXCEPTION 'UNEXPECTED_FIXTURE_CAPACITY_WRITE'; END$$;`);
+  const typed=readFileSync(join(__dirname,'sql','ai13_catalog_structure_v2.candidate.sql'),'utf8'), app=candidateSource('application');
+  const install=async(src,first,next)=>{const a=src.indexOf(first),b=src.indexOf(next,a+1);assert.ok(a>=0&&b>a);await db.exec(src.slice(a,b));};
+  await install(typed,'CREATE FUNCTION private.taxonomy_service_path_witness_v2(','-- Compatibility projection');
+  await install(typed,'CREATE FUNCTION private.taxonomy_need_mixed_declared_v2(','CREATE FUNCTION private.taxonomy_scope_fit_v2(');
+  await install(app,'CREATE FUNCTION private.application_execution_scopes_v1(','CREATE OR REPLACE FUNCTION private.agreement_exact_location_applicable_v1(');
+  await install(app,'CREATE FUNCTION public.rpc_submit_response_with_scope_v2(','DO $preimage$ DECLARE target regprocedure:=to_regprocedure(\'public.rpc_read_response_submit_result_with_capacity_v1');
+  await install(app,'CREATE FUNCTION public.rpc_read_response_submit_result_with_scope_v2(','DO $scope_patch$');
+  await install(app,'CREATE FUNCTION public.rpc_resolve_stale_response_with_scope_v2(','DO $scope_patch$');
+  const root=id(701),category=id(702),handoff={required:false};
+  await db.query("INSERT INTO private.work_taxonomy_categories VALUES($1,NULL,'USKOČI','ESTABLISHED','ROOT'),($2,$1,'Prevod','ESTABLISHED','SERVICE');",[root,category]);
+  await db.query("INSERT INTO private.work_taxonomy_category_modes VALUES($1,'ON_SITE'),($1,'REMOTE')",[category]);
+  const bind=async(need,rev,modes)=>{
+   const review=randomUUID(),request=randomUUID(),items=modes.map(mode=>({categoryId:category,mode,...(mode==='REMOTE'?{handoff}:{})}));
+   await db.query('UPDATE public.needs SET category_id=$2,revision=$3 WHERE id=$1',[need,category,rev]);
+   await db.query('INSERT INTO public.need_requirement_details VALUES($1,$2) ON CONFLICT(need_id) DO UPDATE SET handoff=excluded.handoff',[need,JSON.stringify(handoff)]);
+   await db.query("INSERT INTO private.work_taxonomy_need_snapshots VALUES($1,$2,$3,1,true,'CONFIRMED')",[need,rev,category]);
+   await db.query('INSERT INTO private.work_taxonomy_need_bindings_v1 VALUES($1,$2,$3,$4,$5,$6,1,$7)',[f.REQUESTER,request,review,need,rev,category,JSON.stringify({status:'BOUND_NEED_REVISION_V2',executionScopes:modes})]);
+   await db.query("INSERT INTO private.work_taxonomy_review_batches_v1 VALUES($1,$2,$3,'NEED_SERVICE',1,$4)",[f.REQUESTER,request,review,JSON.stringify({schema:'CATALOG_REVIEW_BATCH_V2',status:'COMMITTED_V2',items})]);
+   await db.query("INSERT INTO private.ai_task_review_commands VALUES($1,$2,$3,$4,$5,'PUBLISHED')",[review,f.REQUESTER,request,need,rev]);
+  };
+  const need=await f.need('HOURLY'),key=randomUUID();
+  await bind(need,1,['ON_SITE','REMOTE']);
+  await f.actor(f.WORKER);
+  const command=(scope,k=key,rev=1)=>[need,rev,f.PROFILE,2,1200,null,null,'',k,null,1,scope];
+  const rpc=(name,args)=>f.value(`SELECT public.${name}(${args.map((_,i)=>'$'+(i+1)).join(',')}) AS value`,args);
+  const submit=(scope,k=key,rev=1)=>rpc('rpc_submit_response_with_scope_v2',command(scope,k,rev));
+  const read=(scope,k=key,rev=1)=>rpc('rpc_read_response_submit_result_with_scope_v2',command(scope,k,rev));
+  const count=()=>f.value('SELECT count(*)::int AS value FROM public.marketplace_responses WHERE need_id=$1',[need]);
+  await f.fails(()=>submit(null),'APPLICATION_EXECUTION_SCOPE_REQUIRED');
+  assert.equal(await count(),0);
+  await db.exec('SET ROLE authenticated');
+  const first=await submit('REMOTE');
+  assert.equal(first.executionScope,'REMOTE');assert.equal(first.version,1);assert.equal(first.currency,'RSD');assert.equal(first.authoritative,true);
+  assert.deepEqual(await read('REMOTE'),{found:true,authoritative:true,result:{...first,idempotentReplay:true}});
+  await f.fails(()=>read('ON_SITE'),'IDEMPOTENCY_KEY_REUSED');
+  await f.actor(f.FOREIGN);assert.deepEqual(await read('REMOTE'),{found:false,authoritative:true,result:null});
+  await db.exec('RESET ROLE');await f.actor(f.WORKER);
+  assert.equal(await count(),1);
+  await bind(need,2,['ON_SITE','REMOTE']);
+  await db.query("UPDATE public.marketplace_responses SET status='STALE_REVIEW_REQUIRED' WHERE id=$1",[first.responseId]);
+  // Loss of the current REMOTE handoff must not turn the signed mixed task
+  // into an implicit legacy ON_SITE application. Historical ACK still replays.
+  await db.query('UPDATE public.need_requirement_details SET handoff=NULL WHERE need_id=$1',[need]);
+  assert.deepEqual(await submit('REMOTE'),{...first,idempotentReplay:true});
+  const resolveKey=randomUUID();
+  const resolve=(scope,action='KEEP',k=resolveKey)=>rpc('rpc_resolve_stale_response_with_scope_v2',[first.responseId,1,2,k,action,null,null,null,null,'',null,null,scope]);
+  await f.fails(()=>resolve(null),'APPLICATION_EXECUTION_SCOPE_REQUIRED');
+  await f.fails(()=>resolve('REMOTE'),'APPLICATION_EXECUTION_SCOPE_REQUIRED');
+  assert.equal(await f.value('SELECT count(*)::int AS value FROM public.marketplace_response_versions WHERE response_id=$1',[first.responseId]),1);
+  await db.exec('SET ROLE authenticated');
+  const second=await resolve('ON_SITE');
+  assert.equal(second.executionScope,'ON_SITE');assert.equal(second.version,2);assert.equal(second.needRevision,2);assert.equal(second.needId,need);
+  assert.deepEqual(await resolve('ON_SITE'),{...second,idempotentReplay:true});
+  await f.fails(()=>resolve('REMOTE'),'IDEMPOTENCY_KEY_REUSED');
+  await db.exec('RESET ROLE');
+  assert.deepEqual(await f.rows('SELECT response_version,execution_scope FROM private.response_application_snapshots WHERE response_id=$1 ORDER BY response_version',[first.responseId]),[{response_version:1,execution_scope:'REMOTE'},{response_version:2,execution_scope:'ON_SITE'}]);
+  assert.equal(await count(),1);
+  await bind(need,3,['ON_SITE','REMOTE']);
+  await db.query("UPDATE public.marketplace_responses SET status='STALE_REVIEW_REQUIRED' WHERE id=$1",[first.responseId]);
+  const withdrawKey=randomUUID(),withdraw=()=>rpc('rpc_resolve_stale_response_with_scope_v2',[first.responseId,2,3,withdrawKey,'WITHDRAW',null,null,null,null,'',null,null,null]);
+  await db.exec('SET ROLE authenticated');
+  const withdrawn=await withdraw();assert.equal(withdrawn.status,'WITHDRAWN');assert.equal(withdrawn.version,2);assert.equal(withdrawn.executionScope,undefined);
+  assert.deepEqual(await withdraw(),{...withdrawn,idempotentReplay:true});
+  await f.fails(()=>submit('ON_SITE',randomUUID(),3),'APPLICATION_WITHDRAWN_FINAL');
+  await db.exec('RESET ROLE');
+  const legacyNeed=await f.need('HOURLY');await bind(legacyNeed,1,['ON_SITE']);
+  const remoteNeed=await f.need('HOURLY');await bind(remoteNeed,1,['REMOTE']);
+  await db.query("UPDATE public.needs SET execution_location_mode='REMOTE' WHERE id=$1",[remoteNeed]);
+  const newCommand=(n,scope)=>[n,1,f.PROFILE,2,1200,null,null,'',randomUUID(),null,1,scope];
+  await db.exec('SET ROLE authenticated');
+  const legacyArgs=newCommand(legacyNeed,null),legacy=await rpc('rpc_submit_response_with_scope_v2',legacyArgs);
+  assert.equal(legacy.executionScope,undefined);
+  assert.deepEqual(await rpc('rpc_read_response_submit_result_with_scope_v2',legacyArgs),{found:true,authoritative:true,result:{...legacy,idempotentReplay:true}});
+  await f.fails(()=>rpc('rpc_submit_response_with_scope_v2',newCommand(remoteNeed,'ON_SITE')),'APPLICATION_EXECUTION_SCOPE_INVALID');
+  const remote=await rpc('rpc_submit_response_with_scope_v2',newCommand(remoteNeed,'REMOTE'));assert.equal(remote.executionScope,'REMOTE');
+  await db.exec('RESET ROLE');
+  assert.equal(await f.value('SELECT execution_scope AS value FROM private.response_application_snapshots WHERE response_id=$1',[legacy.responseId]),null);
+ }finally{await f.db.close();}
+});
