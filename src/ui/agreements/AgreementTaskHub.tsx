@@ -24,7 +24,7 @@ import { needScheduleText } from '../../data/needDetailPresentation';
 import { V2Action } from '../v2/V2Action';
 import { isNoTermText } from '../v2/AgreementPresentation';
 import type { DogovorProjekcija, JavniProfilProjekcija, KandidatProjekcija, PotrebaProjekcija } from '../../contracts/projections';
-import { ownAgreementView, type OwnAgreementGroup } from '../../data/ownAgreementGroupsPage';
+import { readOwnAgreementTask } from '../../data/ownAgreementGroupsPage';
 import { declineApplication } from '../../data/applicationDeclineClientService';
 import { publicProfileClientService } from '../../data/publicProfileClientService';
 import { noviZahtevId } from '../../lib/idempotencija';
@@ -46,19 +46,6 @@ type Apps = { items: KandidatProjekcija[] } | { error: true } | null;
 /** Applications the owner can still decide on; declined, withdrawn, closed and selected ones are not drawn. */
 const OPEN_APPLICATION = new Set(['SELECTABLE', 'STALE', 'OVERFILL']);
 const MIXED = 'Različite cene po osobi';
-
-/** All my Dogovori of one task, in both sections. The list searches by title; only this exact task and role is kept. */
-async function readTaskAgreements(source: ReturnType<typeof useIzvor>, needId: string, role: Role, title: string): Promise<DogovorProjekcija[] | null> {
-  const found: DogovorProjekcija[] = [];
-  for (const section of ['active', 'history'] as const) {
-    const view = ownAgreementView({ section, role, outcome: 'all', confirmationOnly: false, query: title });
-    const page = await source.mojiDogovoriStrana({ view, limit: 20, cursor: null });
-    for (const group of page.items as OwnAgreementGroup[]) {
-      if (group.needId === needId && group.role === role) for (const item of group.items) if (!found.some(x => x.id === item.id)) found.push(item);
-    }
-  }
-  return found;
-}
 
 function Face({ person, size }: { person: { profileId: string | null; initials: string }; size: AvatarSize }) {
   const letters = <Avatar initials={person.initials} size={size} edge />;
@@ -158,13 +145,17 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   const declineIds = useRef(new Map<string, string>());
   // Rendered mirror of `focused` for the private location (WI-40): the ref stays the async guard.
   const [shownFocused, setShownFocused] = useState(false);
+  const groupRead = useRef<AbortController | null>(null);
   const generation = useRef(0), focused = useRef(false), navigating = useRef(false), profileRequest = useRef(0);
   const owns = useCallback((run: number, account: string | undefined) => run === generation.current && sesijaSada().user?.id === account
     && sesijaSada().accountRevision === accountRevision && izvorSada() === source, [accountRevision, source]);
 
   const load = useCallback(async () => {
     const run = ++generation.current, account = user?.id;
-    const items = await readTaskAgreements(source, needId, role, title).catch(() => null);
+    groupRead.current?.abort();
+    const controller = new AbortController(); groupRead.current = controller;
+    const items = await readOwnAgreementTask(request => source.mojiDogovoriStrana(request), needId, role, title, controller.signal, !!fallbackAgreementId).catch(() => null);
+    if (groupRead.current === controller) groupRead.current = null;
     if (!owns(run, account)) return;
     setLoaded(items ? { items } : { error: true });
     const day = 86_400_000, at = Date.now();
@@ -181,10 +172,10 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
       source.prijaveZaPotrebu(needId).then(list => { if (owns(run, account)) setApps({ items: list.filter(c => OPEN_APPLICATION.has(c.stanje)) }); },
         () => { if (owns(run, account)) setApps({ error: true }); });
     }
-  }, [source, needId, role, title, user?.id, owner, owns]);
+  }, [source, needId, role, title, user?.id, owner, owns, fallbackAgreementId]);
   useFocusEffect(useCallback(() => {
     focused.current = true; setShownFocused(true); navigating.current = false; void load();
-    return () => { focused.current = false; setShownFocused(false); generation.current++; profileRequest.current++; };
+    return () => { focused.current = false; setShownFocused(false); generation.current++; profileRequest.current++; groupRead.current?.abort(); groupRead.current = null; };
   }, [load]));
   const go = (action: () => void) => {
     if (!focused.current || navigating.current || AppState.currentState !== 'active') return;

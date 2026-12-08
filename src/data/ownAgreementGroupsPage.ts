@@ -149,3 +149,33 @@ export function decodeOwnAgreementPage(raw: unknown, request: OwnAgreementPageRe
   }
   return { items, hasMore: data.hasMore, counts, cursor, asOf: data.asOf };
 }
+
+/** A task workspace needs one complete owned group, not the first search page.
+ * Active/history are mutually exclusive at the group level; each group already
+ * contains every sibling. A known Agreement link can have an obsolete title. */
+export async function readOwnAgreementTask(read: (request: OwnAgreementPageRequest) => Promise<OwnAgreementPage>,
+  needId: string, role: OwnAgreementGroup['role'], title: string, signal: AbortSignal, knownAgreement: boolean): Promise<DogovorProjekcija[]> {
+  const query = agreementSearchQuery(title);
+  const queries = query && knownAgreement ? [query, ''] : [query];
+  const check = () => { if (signal.aborted) throw new Error('AGREEMENT_LIST_ABORTED'); };
+  for (const search of queries) for (const section of ['active', 'history'] as const) {
+    const view = ownAgreementView({ section, role, outcome: 'all', confirmationOnly: false, query: search });
+    let cursor: OwnAgreementCursor | null = null;
+    const seen = new Set<string>();
+    for (let pageNo = 0; ; pageNo++) {
+      check();
+      if (pageNo >= 20) throw new Error('AGREEMENT_TASK_TOO_MANY_PAGES');
+      const page = await read({ view, limit: OWN_AGREEMENT_PAGE_LIMIT, cursor, signal });
+      check();
+      const group = page.items.find(g => g.needId.toLowerCase() === needId.toLowerCase() && g.role === role);
+      if (group) return group.items;
+      if (!page.hasMore) break;
+      if (!page.cursor) throw new Error('AGREEMENT_TASK_INVALID_CURSOR');
+      const key = JSON.stringify([page.cursor.rank, page.cursor.at, page.cursor.id, page.cursor.role]);
+      if (seen.has(key)) throw new Error('AGREEMENT_TASK_INVALID_CURSOR');
+      seen.add(key);
+      cursor = page.cursor;
+    }
+  }
+  return [];
+}

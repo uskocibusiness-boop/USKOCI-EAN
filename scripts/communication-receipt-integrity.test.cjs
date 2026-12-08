@@ -368,3 +368,30 @@ test('AI history metadata cursor is the dispatched snapshot; both owned readers 
   const active=new AbortController();h.set(()=>new Promise(resolve=>{finish=resolve;}));const flight=run(active.signal);active.abort();assert.equal((await flight).ok,false);finish(response(transcript));assert.equal(h.calls.length,count+1);
  }
 });
+
+test('task workspace walks owned groups, keeps every sibling and never reads another page after the match',async()=>{
+ const h=harness(),{readOwnAgreementTask}=h.load('src/data/ownAgreementGroupsPage.ts');
+ const wanted=id(60),role='narucilac',signal=new AbortController().signal,calls=[];
+ const sibling=[{id:id(61),stanje:'CONFIRMED'},{id:id(62),stanje:'CANCELLED'}];
+ const read=async req=>{calls.push(req);const cursor={rank:1,at:stamp,id:id(63),role,viewAt:stamp,view:req.view};
+  return req.cursor?{items:[{needId:wanted,role,items:sibling}],hasMore:true,cursor}:{items:[{needId:id(63),role,items:[]}],hasMore:true,cursor};};
+ assert.deepEqual(await readOwnAgreementTask(read,wanted,role,'Selidba',signal,true),sibling);
+ assert.equal(calls.length,2);assert.equal(calls[1].cursor.id,id(63));assert.ok(calls.every(c=>c.signal===signal&&c.view.section==='active'));
+});
+
+test('known task link survives a renamed title; new owner task avoids a needless unfiltered scan',async()=>{
+ const h=harness(),{readOwnAgreementTask}=h.load('src/data/ownAgreementGroupsPage.ts');
+ const wanted=id(64),role='uskocer',signal=new AbortController().signal,calls=[],items=[{id:id(65)}];
+ const read=async req=>{calls.push([req.view.section,req.view.query]);return {items:!req.view.query&&req.view.section==='history'?[{needId:wanted,role,items}]:[],hasMore:false,cursor:null};};
+ assert.deepEqual(await readOwnAgreementTask(read,wanted,role,'Stari naziv',signal,true),items);
+ assert.deepEqual(calls,[['active','stari naziv'],['history','stari naziv'],['active',''],['history','']]);
+ calls.length=0;assert.deepEqual(await readOwnAgreementTask(read,wanted,role,'Nov zadatak',signal,false),[]);assert.equal(calls.length,2);
+});
+
+test('task group traversal fails closed on nonprogress and cancellation, never returns false absence',async()=>{
+ const h=harness(),{readOwnAgreementTask}=h.load('src/data/ownAgreementGroupsPage.ts');
+ const wanted=id(66),role='narucilac',controller=new AbortController();let calls=0;
+ const cursor={rank:0,at:stamp,id:id(67),role,viewAt:stamp};
+ await assert.rejects(readOwnAgreementTask(async req=>{calls++;return {items:[],hasMore:true,cursor:{...cursor,view:req.view}};},wanted,role,'',controller.signal,false),/INVALID_CURSOR/);assert.equal(calls,2);
+ calls=0;await assert.rejects(readOwnAgreementTask(async req=>{calls++;controller.abort();return {items:[{needId:wanted,role,items:[{id:id(68)}]}],hasMore:false,cursor:null};},wanted,role,'',controller.signal,false),/ABORTED/);assert.equal(calls,1);
+});
