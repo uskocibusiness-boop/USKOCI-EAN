@@ -1091,7 +1091,7 @@ DECLARE
  snapshot jsonb; source jsonb; result jsonb; target jsonb; targets jsonb; initial jsonb;
  slots jsonb; item jsonb; plans jsonb:='[]'; modes jsonb:='[]'; doc jsonb;
  catalog jsonb; version bigint; fingerprint text; capacity text; capacity_revision integer;
- handoff jsonb; state text; typed boolean; marker text;
+ handoff jsonb; v_readback_state text; typed boolean; marker text;
 BEGIN
  IF aid IS NULL OR aid IS DISTINCT FROM p_expected_user_id THEN
   RAISE EXCEPTION 'AUTH_ACCOUNT_CHANGED' USING ERRCODE='42501'; END IF;
@@ -1180,9 +1180,9 @@ BEGIN
       OR source->>'categoryId' IS DISTINCT FROM p_expected_category_id::text OR source->>'service' IS DISTINCT FROM p_expected_service_label
       OR source->>'capacity' IS DISTINCT FROM p_provider_capacity OR source->'previousRevision' IS DISTINCT FROM to_jsonb(p_expected_capacity_revision))
     THEN RAISE EXCEPTION 'APPLICATION_SERVICE_DRAFT_CHANGED' USING ERRCODE='PT409'; END IF;
-    state:='SAVED';
+    v_readback_state:='SAVED';
     IF EXISTS(SELECT 1 FROM private.worker_ai_saves newer WHERE newer.account_id=aid AND newer.review_id<>rev.id
-       AND newer.receipt->>'profileId'=profile.id::text AND newer.created_at>=saved.created_at) THEN state:='CHANGED';
+       AND newer.receipt->>'profileId'=profile.id::text AND newer.created_at>=saved.created_at) THEN v_readback_state:='CHANGED';
     ELSIF saved.receipt->'saved'='true'::jsonb AND saved.receipt->'authoritative'='true'::jsonb
       AND saved.receipt->>'profileId'=profile.id::text AND saved.receipt->>'accountId'=aid::text
       AND saved.receipt->>'reviewId'=rev.id::text AND saved.client_request_id=app.id
@@ -1216,8 +1216,8 @@ BEGIN
           AND c.label=selected->>'categoryLabel' AND private.taxonomy_category_path_valid_v1(c.id)
           AND to_jsonb(c.parent_id) IS NOT DISTINCT FROM nullif(selected->'categoryParentId','null'::jsonb)
           AND NOT EXISTS(SELECT 1 FROM private.work_taxonomy_categories child WHERE child.parent_id=c.id AND child.state='ESTABLISHED'))
-      )) THEN state:='CONFIRMED'; END IF;
-    RETURN result||jsonb_build_object('state',state,'service',target->>'service','mode',target->>'mode','categoryId',target->>'categoryId',
+      )) THEN v_readback_state:='CONFIRMED'; END IF;
+    RETURN result||jsonb_build_object('state',v_readback_state,'service',target->>'service','mode',target->>'mode','categoryId',target->>'categoryId',
      'handoff',target->'handoff','review',rev.envelope,'selectedModes',to_jsonb(prior_modes));
    END IF;
    IF NOT coalesce(typed,false) THEN RAISE EXCEPTION 'APPLICATION_SERVICE_PROFILE_REVIEW_REQUIRED' USING ERRCODE='PT409'; END IF;
@@ -1255,7 +1255,7 @@ BEGIN
   PERFORM pg_advisory_xact_lock(hashtextextended('uskoci:provider-capacity:'||aid::text,0));
   PERFORM 1 FROM private.work_taxonomy_control WHERE singleton FOR UPDATE;
  END IF;
- SELECT * INTO cat FROM private.work_taxonomy_categories WHERE id=task.category_id AND state='ESTABLISHED' AND node_kind='SERVICE';
+ SELECT c.* INTO cat FROM private.work_taxonomy_categories c WHERE c.id=task.category_id AND c.state='ESTABLISHED' AND c.node_kind='SERVICE';
  IF NOT FOUND THEN RAISE EXCEPTION 'APPLICATION_SERVICE_TASK_CHANGED' USING ERRCODE='PT409'; END IF;
  allowed:=ARRAY(SELECT m.execution_scope FROM private.work_taxonomy_category_modes m WHERE m.category_id=cat.id
   AND m.execution_scope IN ('ON_SITE','REMOTE') ORDER BY m.execution_scope);
