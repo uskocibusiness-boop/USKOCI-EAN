@@ -718,8 +718,10 @@ BEGIN
  IF NOT FOUND OR v_category IS NULL OR v_revision IS NULL OR v_owner IS NULL OR v_scope IS NULL
  OR (p_scope='ON_SITE' AND v_scope<>'ON_SITE')
  OR (p_scope='REMOTE' AND private.taxonomy_handoff_valid_v1(v_handoff) IS DISTINCT FROM true) THEN RETURN false; END IF;
- IF NOT EXISTS(SELECT 1 FROM private.work_taxonomy_categories c JOIN private.work_taxonomy_category_modes m ON m.category_id=c.id
- WHERE c.id=v_category AND c.state='ESTABLISHED' AND c.node_kind='SERVICE' AND m.execution_scope=p_scope) THEN RETURN false; END IF;
+ -- A current receipt cannot admit a detached service or one below a retired
+ -- ancestor. Use the same rooted path authority as the worker scope matcher.
+ IF NOT EXISTS(SELECT 1 FROM private.taxonomy_service_path_witness_v2(v_category,p_scope) path
+ WHERE path.depth=0 AND path.mode_supported) THEN RETURN false; END IF;
  RETURN EXISTS(
   SELECT 1 FROM private.work_taxonomy_need_snapshots s
   JOIN private.work_taxonomy_need_bindings_v1 b ON b.need_id=s.need_id AND b.need_revision=s.need_revision

@@ -493,6 +493,25 @@ test('AI-15.1 shared scope fit requires current signed task and active frozen wo
   await db.exec(appSql.slice(appStart,appEnd));
   const manualOptions=async()=>(await db.query("select private.application_execution_scopes_v1($1,$2,$3::jsonb) v",[mixed,id(99),JSON.stringify({responseAllowed:true,dispatchEligible:false,matchingExecutionScopes:[]})])).rows[0].v;
   assert.deepEqual(await manualOptions(),['ON_SITE','REMOTE']);
+  // A signed receipt and an active leaf do not authorize an invalid ancestor
+  // path. Admission, manual options and dispatch must all fail together.
+  const rejectedPath=async()=>{
+   for(const mode of ['ON_SITE','REMOTE']){
+    assert.equal(await admitted(mixed,mode),false);
+    assert.equal(await fit(mixed,mode),'NO_SAFE_MATCH');
+   }
+   assert.deepEqual(await manualOptions(),[]);
+   assert.deepEqual(await dispatch(mixed),{status:'STOPPED',reason:'TAXONOMY_PENDING',inserted:0});
+  };
+  await db.query("update private.work_taxonomy_categories set state='RETIRED' where id=$1",[group]);
+  await rejectedPath();
+  await db.query("update private.work_taxonomy_categories set state='ESTABLISHED',parent_id=id where id=$1",[group]);
+  await rejectedPath();
+  await db.query("update private.work_taxonomy_categories set parent_id=$2,node_kind=null where id=$1",[group,root]);
+  await rejectedPath();
+  await db.query("update private.work_taxonomy_categories set node_kind='GROUP' where id=$1",[group]);
+  assert.deepEqual(await manualOptions(),['ON_SITE','REMOTE']);
+  assert.equal((await dispatch(mixed)).reason,'SLOTS_FILLED');
   assert.doesNotMatch(appSql,/\b(?:n|v_need)\.accepts_remote\b/);
   assert.match(appSql,/AGREEMENT_CANCELLED_FINAL/);
   assert.doesNotMatch(appSql,/CREATE OR REPLACE FUNCTION public\.rpc_(?:set_contact_grant|reveal_contact)\(/);
