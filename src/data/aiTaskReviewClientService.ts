@@ -116,9 +116,9 @@ function validValue(key: NeedFactV2Key, value: unknown): boolean {
   if (key === 'need.task_geography') return normalizeTaskGeography(value) !== null;
   if (key === 'need.handoff') return decodeServiceHandoff(value) !== null;
   if (key === 'need.resolved_location') { const v = record(value); return !!v && !!normalizeNeedLocation({ ...record(v.binding), accessNotes: null, resolvedLocation: value })?.resolvedLocation; }
-  if (key === 'need.price_mode') return ['FASTEST', 'MY_PRICE', 'OFFERS'].includes(String(value));
-  if (key === 'need.price_basis') return ['TOTAL', 'PER_PERSON', 'HOURLY'].includes(String(value));
-  if (key === 'need.schedule_kind') return ['FIXED_WINDOW', 'FLEXIBLE', 'REMOTE_ANYTIME', 'TODAY_FLEXIBLE', 'TOMORROW_FLEXIBLE', 'WEEK_FLEXIBLE'].includes(String(value));
+  if (key === 'need.price_mode') return typeof value === 'string' && ['FASTEST', 'MY_PRICE', 'OFFERS'].includes(value);
+  if (key === 'need.price_basis') return typeof value === 'string' && ['TOTAL', 'PER_PERSON', 'HOURLY'].includes(value);
+  if (key === 'need.schedule_kind') return typeof value === 'string' && ['FIXED_WINDOW', 'FLEXIBLE', 'REMOTE_ANYTIME', 'TODAY_FLEXIBLE', 'TOMORROW_FLEXIBLE', 'WEEK_FLEXIBLE'].includes(value);
   return text(value, key === 'need.title' ? 140 : key === 'need.category' ? 120 : key === 'need.exact_address' ? 1000 : key === 'need.access_notes' ? 2000 : 6000);
 }
 function fact(raw: unknown, privacy: 'PUBLIC' | 'PRIVATE'): AiTaskReviewFact | null {
@@ -126,8 +126,8 @@ function fact(raw: unknown, privacy: 'PUBLIC' | 'PRIVATE'): AiTaskReviewFact | n
   if (!f || !only(f, ['id', 'key', 'value', 'displayValue', 'privacyClass', 'source', 'status']) || (f.id !== null && !uuid(f.id))
     || typeof f.key !== 'string' || !isNeedFactV2Key(f.key) || f.privacyClass !== privacy || NEED_FACT_V2_DEFINITIONS[f.key].privacyClass !== privacy
     || !text(f.displayValue, 2000) || !validValue(f.key, f.value)
-    || !['EXPLICIT_USER_ANSWER', 'CONFIRMED_PROFILE', 'AI_INFERENCE', 'SYSTEM', 'SYSTEM_DERIVED'].includes(String(f.source))
-    || !['NEEDS_CONFIRMATION', 'INFERRED', 'CONFIRMED', 'UNKNOWN'].includes(String(f.status))) return null;
+    || (typeof f.source !== 'string' || !['EXPLICIT_USER_ANSWER', 'CONFIRMED_PROFILE', 'AI_INFERENCE', 'SYSTEM', 'SYSTEM_DERIVED'].includes(f.source))
+    || (typeof f.status !== 'string' || !['NEEDS_CONFIRMATION', 'INFERRED', 'CONFIRMED', 'UNKNOWN'].includes(f.status))) return null;
   return f as unknown as AiTaskReviewFact;
 }
 export function decodeAiTaskReview(raw: unknown, accountId: string): AiTaskReviewEnvelope | null {
@@ -150,7 +150,7 @@ export function decodeAiTaskReview(raw: unknown, accountId: string): AiTaskRevie
     || !hash(r.displayedContentDigest) || !hash(r.factsRevision) || !locationRevision(r.geographyRevision)
     || typeof r.sourceTurnRevision !== 'number' || !Number.isSafeInteger(r.sourceTurnRevision) || r.sourceTurnRevision < 0
     || !timestamp(r.expiresAt) || (r.responseDeadline !== null && !timestamp(r.responseDeadline))
-    || typeof r.canAccept !== 'boolean' || !['ALLOW', 'CLARIFY', 'REVIEW', 'BLOCK'].includes(String(r.safety))
+    || typeof r.canAccept !== 'boolean' || (typeof r.safety !== 'string' || !['ALLOW', 'CLARIFY', 'REVIEW', 'BLOCK'].includes(r.safety))
     || !Array.isArray(r.publicProjection) || !Array.isArray(r.ownerPrivateProjection) || r.publicProjection.length + r.ownerPrivateProjection.length > MAX_NEED_FACT_V2_PAYLOAD
     || !Array.isArray(r.missingRequired) || r.missingRequired.length > MAX_NEED_FACT_V2_PAYLOAD
     || !r.missingRequired.every(k => typeof k === 'string' && isNeedFactV2Key(k) && (
@@ -168,7 +168,7 @@ export function decodeAiTaskReview(raw: unknown, accountId: string): AiTaskRevie
       || (value.targetBaseRevision === 0
         ? !sameId(r.draftId, value.sourceNeedId) || r.draftRevision !== value.sourceRevision
         : !sameId(r.draftId, value.targetNeedId) || r.draftRevision !== value.targetBaseRevision)) return null;
-    replacement = value as AiTaskReplacement;
+    replacement = { ...value } as AiTaskReplacement;
   }
   const publicProjection = r.publicProjection.map(x => fact(x, 'PUBLIC')), ownerPrivateProjection = r.ownerPrivateProjection.map(x => fact(x, 'PRIVATE'));
   const all = [...publicProjection, ...ownerPrivateProjection];
@@ -177,7 +177,7 @@ export function decodeAiTaskReview(raw: unknown, accountId: string): AiTaskRevie
   if (deadlineFact) {
     const decision = decodeTaskApplicationDeadlineFact(deadlineFact.value);
     if (!decision || (applicationDeadlineIso(decision) === null ? r.responseDeadline !== null
-      : Date.parse(applicationDeadlineIso(decision)!) !== Date.parse(String(r.responseDeadline)))) return null;
+      : calendarInstant(applicationDeadlineIso(decision)) !== calendarInstant(r.responseDeadline))) return null;
   }
   if (r.missingRequired.includes('need.response_deadline') && (deadlineFact || r.responseDeadline !== null)) return null;
   const location = r.location === null ? null : normalizeNeedLocation(r.location);
@@ -298,9 +298,9 @@ function decodeAiTaskPublicationCommand(raw: unknown, reviewId?: string): AiTask
   const c = record(raw);
   if (!c || !only(c, ['reviewId', 'clientRequestId', 'needId', 'needRevision', 'state', 'evaluation', 'published', 'authoritative'])
     || !uuid(c.reviewId) || (reviewId && !sameId(c.reviewId, reviewId)) || !uuid(c.clientRequestId) || !uuid(c.needId) || !positiveInteger(c.needRevision)
-    || !['ACCEPTED', 'EVALUATING', 'UNKNOWN_OUTCOME', 'EVALUATED', 'PUBLISHED'].includes(String(c.state)) || c.authoritative !== true) return null;
+    || (typeof c.state !== 'string' || !['ACCEPTED', 'EVALUATING', 'UNKNOWN_OUTCOME', 'EVALUATED', 'PUBLISHED'].includes(c.state)) || c.authoritative !== true) return null;
   const evaluation = c.evaluation === null ? null : decodePublicationEvaluation(c.evaluation, { needId: c.needId, expectedRevision: c.needRevision });
-  if ((c.evaluation !== null && !evaluation) || (['EVALUATED', 'PUBLISHED'].includes(String(c.state)) !== (evaluation !== null))) return null;
+  if ((c.evaluation !== null && !evaluation) || (['EVALUATED', 'PUBLISHED'].includes(c.state) !== (evaluation !== null))) return null;
   const p = record(c.published);
   if (c.state === 'PUBLISHED') {
     if (!p || !only(p, ['needId', 'status', 'publishedAt', 'responseDeadline', 'idempotentReplay']) || !sameId(p.needId, c.needId)
@@ -329,10 +329,11 @@ function decodeCommandForReview(raw: unknown, review: AiTaskReviewEnvelope): AiT
 function decodePreEvaluation(raw: unknown): AiTaskPreEvaluation | null {
   const v = record(raw);
   return v && only(v, ['kind', 'state', 'authoritativeDecision']) && v.kind === 'PRE_EVALUATION' && v.authoritativeDecision === false
-    && ['READY', 'PENDING', 'ACCEPTED', 'SKIPPED'].includes(String(v.state)) ? { state: v.state as AiTaskPreEvaluation['state'] } : null;
+    && typeof v.state === 'string' && ['READY', 'PENDING', 'ACCEPTED', 'SKIPPED'].includes(v.state) ? { state: v.state as AiTaskPreEvaluation['state'] } : null;
 }
 function rpc<T>(s: ReceiptAccount, name: string, args: Record<string, unknown>, decode: (raw: unknown) => T | null, write = false): Promise<Ishod<T>> {
-  return readOwnedResult({ account: s, request: () => supabaseKlijent().rpc(name, args), decode, errors: COPY, write,
+  return readOwnedResult({ account: s, request: signal => { const request = supabaseKlijent().rpc(name, args);
+    return typeof request.abortSignal === 'function' ? request.abortSignal(signal) : request; }, decode, errors: COPY, write,
     fallback: write ? 'TASK_REVIEW_OUTCOME_UNCONFIRMED' : 'TASK_REVIEW_READ_FAILED', invalid: 'TASK_REVIEW_INVALID_RESPONSE' });
 }
 async function readFor(s: ReceiptAccount, reviewId: string): Promise<Ishod<AiTaskReviewRead>> {
@@ -406,12 +407,12 @@ async function resumeFor(s: ReceiptAccount, command: AiTaskPublicationCommand): 
   }, true);
 }
 async function acceptFor(s: ReceiptAccount, command: Readonly<{ review: AiTaskReviewEnvelope; clientRequestId: string }>): Promise<Ishod<AiTaskPublicationCommand>> {
-  if (!uuid(command?.clientRequestId) || !decodeAiTaskReview(command.review, s.accountId)) return invalid();
-  const frozenReview = { ...command.review };
+  const frozenReview = uuid(command?.clientRequestId) ? decodeAiTaskReview(command.review, s.accountId) : null;
+  if (!frozenReview) return invalid();
   // Acceptance is idempotent by review: an existing canonical command may have
   // an earlier request key. Only resume/publish are bound to that selected key.
-  return rpc(s, 'rpc_accept_ai_task_review', { p_review_id: command.review.reviewId,
-    p_displayed_content_digest: command.review.displayedContentDigest, p_client_request_id: command.clientRequestId },
+  return rpc(s, 'rpc_accept_ai_task_review', { p_review_id: frozenReview.reviewId,
+    p_displayed_content_digest: frozenReview.displayedContentDigest, p_client_request_id: command.clientRequestId },
     raw => decodeCommandForReview(raw, frozenReview), true);
 }
 // DEV-only opt-in to signed requester classification. Old APKs and builds
@@ -422,6 +423,7 @@ export const aiTaskReviewClientService = {
   prepare(request: AiTaskReviewPrepare): Promise<Ishod<AiTaskReviewEnvelope>> {
     const s = scope(); if (!s) return Promise.resolve(failure('AUTH_REQUIRED', COPY.AUTH_REQUIRED));
     if (!uuid(request?.conversationId) || (request.responseDeadline !== null && !timestamp(request.responseDeadline))) return invalid();
+    const conversationId = request.conversationId;
     const location = request.location ? normalizeNeedLocation(request.location.value) : null;
     if (request.location && (!location || !locationRevision(request.location.expectedRevision))) return invalid();
     const deadlineMode = deadlineFactEnabled();
@@ -430,10 +432,10 @@ export const aiTaskReviewClientService = {
       : signedNeedReviewEnabled() ? 'rpc_prepare_ai_task_review_taxonomy' : 'rpc_prepare_ai_task_review';
     // The candidate RPC derives the deadline from the locked conversation. The
     // old argument stays only on the old RPC for older deployed servers.
-    return rpc(s, prepareRpc, { p_conversation_id: request.conversationId,
+    return rpc(s, prepareRpc, { p_conversation_id: conversationId,
       ...(!deadlineMode ? { p_response_deadline: request.responseDeadline } : {}),
       p_location: request.location ? { expectedRevision: request.location.expectedRevision, value: location } : null }, raw => {
-      const review = decodeAiTaskReview(raw, s.accountId); return review && sameId(review.conversationId, request.conversationId) ? review : null;
+      const review = decodeAiTaskReview(raw, s.accountId); return review && sameId(review.conversationId, conversationId) ? review : null;
     }, true);
   },
   read(reviewId: string): Promise<Ishod<AiTaskReviewRead>> {

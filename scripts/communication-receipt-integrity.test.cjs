@@ -8,11 +8,13 @@ const stamp='2026-12-08T12:00:00Z';
 function harness(){
  const session={user:{id:accountId},accountRevision:1},calls=[],cache=new Map();let result;
  const transport=async(name,args)=>{calls.push({name,args});return typeof result==='function'?result(name,args):result;};
- const stubs={'src/store/sesija.ts':{sesijaSada:()=>session},'src/data/supabaseClient.ts':{supabaseKlijent:()=>({rpc:transport,functions:{invoke:transport}})}};
+ const stubs={'src/store/sesija.ts':{sesijaSada:()=>session},'src/data/supabaseClient.ts':{supabaseKlijent:()=>({rpc:transport,functions:{invoke:transport}})},
+  'src/data/aiNeedTurnStream.ts':{requestAiTurnStream:()=>{throw Error('NO_PROVIDER_CALL');}},
+  'src/data/aiPreparedRecovery.ts':{checkAiPreparedRecovery:()=>{throw Error('NO_PROVIDER_CALL');},resumeAiPreparedRecovery:()=>{throw Error('NO_PROVIDER_CALL');}}};
  function load(rel){
   if(stubs[rel])return stubs[rel];if(cache.has(rel))return cache.get(rel).exports;
   const file=path.join(ROOT,rel),m={exports:{}};cache.set(rel,m);
-  const out=ts.transpileModule(fs.readFileSync(file,'utf8'),{fileName:file,reportDiagnostics:true,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}});
+  const out=ts.transpileModule(fs.readFileSync(file,'utf8'),{fileName:file.endsWith('.mjs')?file+'.ts':file,reportDiagnostics:true,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}});
   assert.equal(out.diagnostics.filter(d=>d.category===1).length,0);
   new Function('require','module','exports',out.outputText)(spec=>{
    assert.ok(spec.startsWith('.'),spec);const base=path.resolve(path.dirname(file),spec);
@@ -195,4 +197,56 @@ test('notification preference receipt requires explicit success and a real times
  assert.equal((await make(async()=>response(row)).save(accountId,'WORKER',settings,1)).revision,2);
  for(const result of [{data:row},{data:row,error:undefined},{data:row,error:false},response({...row,updatedAt:'2026-02-30T12:00:00Z'})])
   await assert.rejects(make(async()=>result).save(accountId,'WORKER',settings,1));
+});
+
+const taskReview=(patch={})=>({reviewId:id(40),accountId,conversationId,draftId:id(41),draftRevision:5,schemaVersion:'NEED_FACT_V2',
+ displayedContentDigest:'a'.repeat(64),factsRevision:'b'.repeat(64),sourceTurnRevision:8,geographyRevision:'c'.repeat(64),expiresAt:'2026-12-08T12:30:00Z',
+ responseDeadline:null,publicProjection:[],ownerPrivateProjection:[],location:{taskCountryCode:'RS',geography:{mode:'REMOTE'},exactAddress:null,accessNotes:null,resolvedLocation:null},missingRequired:[],canAccept:true,safety:'ALLOW',...patch});
+const reviewFact=(key,value,patch={})=>({id:null,key,value,displayValue:'Potvrđeno',privacyClass:'PUBLIC',source:'EXPLICIT_USER_ANSWER',status:'CONFIRMED',...patch});
+test('task review exact deadline agrees with publication and rejects non-string structured enums',()=>{
+ const h=harness(),{decodeAiTaskReview:decode}=h.load('src/data/aiTaskReviewClientService.ts');
+ const fact=reviewFact('need.response_deadline',{kind:'AT',at:precise});
+ assert.ok(decode(taskReview({responseDeadline:precise,publicProjection:[fact]}),accountId));
+ assert.equal(decode(taskReview({responseDeadline:nextMicro,publicProjection:[fact]}),accountId),null);
+ for(const [key,value] of [['need.price_mode','MY_PRICE'],['need.price_basis','HOURLY'],['need.schedule_kind','FLEXIBLE']]){
+  const normal=reviewFact(key,value);assert.ok(decode(taskReview({publicProjection:[normal]}),accountId));
+  for(const patch of [{value:[value]},{source:['EXPLICIT_USER_ANSWER']},{status:['CONFIRMED']}])
+   assert.equal(decode(taskReview({publicProjection:[{...normal,...patch}]}),accountId),null);
+ }
+ assert.equal(decode(taskReview({safety:['ALLOW']}),accountId),null);
+});
+test('task prepare and replacement acceptance cannot be retargeted by changing reviewed metadata during the RPC',async()=>{
+ const h=harness(),svc=h.load('src/data/aiTaskReviewClientService.ts').aiTaskReviewClientService;let finish;
+ const review=taskReview(),req={conversationId,responseDeadline:null};h.set(()=>new Promise(resolve=>{finish=resolve;}));
+ const pending=svc.prepare(req);req.conversationId=other;finish(response(review));assert.equal((await pending).ok,true);
+ const replace=taskReview({replacement:{version:'TASK_REPLACEMENT_V1',sourceNeedId:review.draftId,sourceRevision:5,sourceFingerprint:'d'.repeat(64),targetNeedId:id(42),targetBaseRevision:0}});
+ const command={reviewId:replace.reviewId,clientRequestId:requestId,needId:id(42),needRevision:1,state:'ACCEPTED',evaluation:null,published:null,authoritative:true};
+ h.set(()=>new Promise(resolve=>{finish=resolve;}));const acceptance=svc.acceptAsDraft({review:replace,clientRequestId:requestId});replace.replacement.targetNeedId=other;
+ finish(response(command));assert.equal((await acceptance).podatak.needId,id(42));assert.equal(h.calls.length,2);
+ h.set(response({...command,state:['ACCEPTED']}));assert.equal((await svc.acceptAsDraft({review:taskReview({replacement:{...replace.replacement,targetNeedId:id(42)}}),clientRequestId:requestId})).ok,false);
+});
+const workerReview=(patch={})=>({schemaVersion:'WORKER_PROFILE_V1',reviewId:id(50),conversationId,accountId,profileId,revision:1,
+ profile:{displayName:'Test',bio:'',skills:['Krečenje'],tools:[],vehicles:[],licenses:[],teamCapacity:1,location:{operatingCountryCode:'RS',city:'Novi Sad',radiusKm:15,approximatePosition:null},availability:{timezone:'Europe/Belgrade',availableNow:false,rules:[],windows:[]}},
+ activate:false,missingRequired:[],canAccept:true,expiresAt:'2026-12-08T12:30:00Z',displayedContentDigest:'b'.repeat(64),...patch});
+test('worker prepare returns only the exact revision and activation intent',async()=>{
+ const h=harness(),svc=h.load('src/data/workerAiClientService.ts').workerAiClientService;
+ h.set(response(workerReview()));assert.equal((await svc.prepare(conversationId,1,false)).ok,true);
+ for(const patch of [{activate:true},{revision:2},{conversationId:other}]){
+  h.set(response(workerReview(patch)));assert.equal((await svc.prepare(conversationId,1,false)).ok,false);
+ }
+});
+test('explicit worker review preserves selected modes while allowing honest incomplete classification',async()=>{
+ const h=harness(),svc=h.load('src/data/workerAiClientService.ts').workerAiClientService;
+ const names=['EXPO_PUBLIC_USKOCI_WORKER_SIGNED_REVIEW','EXPO_PUBLIC_USKOCI_WORKER_CONFIRMED_MODES'];const old=names.map(n=>process.env[n]);
+ try{
+  for(const n of names)process.env[n]='true';
+  const slot={service:'Krečenje',mode:'ON_SITE'},fp='a'.repeat(64);
+  const review=workerReview({classificationState:'READY',classificationCatalogSchema:'CATALOG_TREE_V2',classificationCatalogVersion:1,classificationCatalogFingerprint:fp,
+   classificationCandidates:[{...slot,schema:'CATALOG_PROPOSAL_V2',version:1,catalogFingerprint:fp,action:'REUSE_EXISTING',categoryId:id(51)}],reviewedServiceModes:[slot]});
+  h.set(response(review));assert.equal((await svc.prepareConfirmed(conversationId,1,false,[slot])).ok,true);
+  assert.equal((await svc.prepareConfirmed(conversationId,1,false,[{...slot,mode:'REMOTE'}])).ok,false);
+  const before=h.calls.length;assert.equal((await svc.prepareConfirmed(conversationId,1,false,[slot,slot])).ok,false);assert.equal(h.calls.length,before);
+  h.set(response({...review,classificationState:'PENDING_CLASSIFICATION',classificationCatalogVersion:null,classificationCatalogFingerprint:null,classificationCandidates:[],reviewedServiceModes:[],canAccept:false,missingRequired:['Veštine']}));
+  assert.equal((await svc.prepareConfirmed(conversationId,1,false,[slot])).podatak.classificationState,'PENDING_CLASSIFICATION');
+ }finally{for(const [i,n] of names.entries())if(old[i]===undefined)delete process.env[n];else process.env[n]=old[i];}
 });

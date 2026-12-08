@@ -350,13 +350,15 @@ function call<T>(name:string,args:Record<string,unknown>,decode:(v:unknown,aid:s
   readTransportUnavailable?:string):Promise<Ishod<T>>{
   const account=scope(); if(!account)return Promise.resolve(failure('AUTH_REQUIRED',ERRORS.AUTH_REQUIRED));
   return readOwnedResult({account,errors:ERRORS,write,readTransportUnavailable,fallback:'WORKER_AI_UNCONFIRMED',invalid:'WORKER_AI_INVALID_RESPONSE',
-    request:()=>supabaseKlijent().rpc(name,args),decode:v=>decode(v,account.accountId)});
+    request:signal=>{const request=supabaseKlijent().rpc(name,args);
+      return typeof request.abortSignal==='function'?request.abortSignal(signal):request;},decode:v=>decode(v,account.accountId)});
 }
 function recoveryCall(name:'rpc_read_worker_ai_turn_recovery'|'rpc_cancel_worker_ai_turn',conversationId:string,clientRequestId:string){
   const owner=scope();
   if(!owner||!uuid(conversationId)||!uuid(clientRequestId))return Promise.resolve(failure('WORKER_AI_ID_REQUIRED','Ponovo otvorite razgovor.'));
   return readOwnedResult({account:owner,errors:ERRORS,write:name==='rpc_cancel_worker_ai_turn',fallback:'WORKER_AI_UNCONFIRMED',invalid:'WORKER_AI_INVALID_RESPONSE',
-    request:()=>supabaseKlijent().rpc(name,{p_expected_user_id:owner.accountId,p_conversation_id:conversationId,p_client_request_id:clientRequestId}),
+    request:signal=>{const request=supabaseKlijent().rpc(name,{p_expected_user_id:owner.accountId,p_conversation_id:conversationId,p_client_request_id:clientRequestId});
+      return typeof request.abortSignal==='function'?request.abortSignal(signal):request;},
     decode:v=>decodeWorkerAiTurnRecovery(v,owner.accountId,conversationId,clientRequestId)});
 }
 // Default OFF. Only an OTA/build explicitly targeting the versioned server
@@ -365,6 +367,17 @@ function recoveryCall(name:'rpc_read_worker_ai_turn_recovery'|'rpc_cancel_worker
 const signedWorkerReviewEnabled=()=>process.env.EXPO_PUBLIC_USKOCI_WORKER_SIGNED_REVIEW==='true';
 export const workerExplicitModeReviewEnabled=()=>signedWorkerReviewEnabled()
   &&process.env.EXPO_PUBLIC_USKOCI_WORKER_CONFIRMED_MODES==='true';
+/** An ordinary review must bind the exact dispatched revision and activation intent.
+ * Explicit mode consent may be incomplete, but a READY review must agree with it. */
+function decodePreparedWorkerReview(raw:unknown,accountId:string,conversationId:string,expectedRevision:number,activate:boolean,selected?:readonly WorkerAiReviewedMode[]):WorkerAiReview|null{
+  const review=decodeWorkerAiReview(raw,accountId,conversationId);
+  if(!review||review.revision!==expectedRevision||review.activate!==activate||review.applicationServiceSource)return null;
+  if(selected&&review.classificationState==='READY'){
+    const reviewed=review.reviewedServiceModes??[];
+    if(reviewed.length!==selected.length||selected.some(slot=>!reviewed.some(mode=>mode.service===slot.service&&mode.mode===slot.mode)))return null;
+  }
+  return review;
+}
 export const workerAiClientService={
   checkPrepared:(conversationId:string,clientRequestId:string)=>
     checkAiPreparedRecovery('uskoci-worker-interview',conversationId,clientRequestId),
@@ -389,7 +402,7 @@ export const workerAiClientService={
   },
   prepare:(conversationId:string,expectedRevision:number,activate:boolean)=>call(
     signedWorkerReviewEnabled()?'rpc_prepare_worker_ai_review_taxonomy':'rpc_prepare_worker_ai_review',
-    {p_conversation_id:conversationId,p_expected_revision:expectedRevision,p_activate:activate},(v,a)=>decodeWorkerAiReview(v,a,conversationId),true),
+    {p_conversation_id:conversationId,p_expected_revision:expectedRevision,p_activate:activate},(v,a)=>decodePreparedWorkerReview(v,a,conversationId,expectedRevision,activate),true),
   // A new, separately gated signed review uses ONLY modes explicitly selected
   // by this authenticated worker. It cannot modify existing signed or legacy reviews.
   prepareConfirmed:(conversationId:string,expectedRevision:number,activate:boolean,modes:WorkerAiReviewedMode[])=>{
@@ -397,10 +410,13 @@ export const workerAiClientService={
     if(!uuid(conversationId)||!revision(expectedRevision)||!Array.isArray(modes)||!modes.length||modes.length>24||
       modes.some(x=>!x||typeof x.service!=='string'||!x.service.trim()||!['ON_SITE','REMOTE'].includes(x.mode)))
       return Promise.resolve(failure('WORKER_MODE_CONFIRMATION_INVALID','Izaberite način rada za svaku uslugu.'));
+    const selected=modes.map(x=>({service:x.service,mode:x.mode}));
+    if(new Set(selected.map(x=>JSON.stringify([x.service,x.mode]))).size!==selected.length)
+      return Promise.resolve(failure('WORKER_MODE_CONFIRMATION_INVALID','Izaberite način rada za svaku uslugu.'));
     return call('rpc_prepare_worker_ai_review_taxonomy_confirmed',
       {p_conversation_id:conversationId,p_expected_revision:expectedRevision,p_activate:activate,
-        p_selected_modes:modes.map(x=>({service:x.service,mode:x.mode}))},
-      (v,a)=>decodeWorkerAiReview(v,a,conversationId),true);
+        p_selected_modes:selected},
+      (v,a)=>decodePreparedWorkerReview(v,a,conversationId,expectedRevision,activate,selected),true);
   },
   save:(review:WorkerAiReview,clientRequestId:string)=>{
     const owner=scope(),frozen=owner?decodeWorkerAiReview(review,owner.accountId,review.conversationId):null;
