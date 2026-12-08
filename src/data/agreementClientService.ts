@@ -44,8 +44,18 @@ function formatTime(iso: string | null | undefined) {
   return vreme(iso, { inace: 'Fleksibilno' });
 }
 
+/** All Agreement projections, including the retained list, must belong to the
+ * current participant. A server read is not permission to map another pair. */
+function ownedAgreementDocument(raw: unknown, uid: string): Record<string, unknown> | null {
+  const row = record(raw);
+  return row && uuid(row.id) && uuid(row.requesterAccountId) && uuid(row.workerAccountId)
+    && !sameId(row.requesterAccountId, row.workerAccountId)
+    && (sameId(row.requesterAccountId, uid) || sameId(row.workerAccountId, uid)) ? row : null;
+}
+
 function mapAgreement(raw: any, uid: string): DogovorProjekcija {
-  const requester = raw.requesterAccountId === uid;
+  if (!ownedAgreementDocument(raw, uid)) throw new Error('AGREEMENT_LIST_INVALID_PROJECTION');
+  const requester = sameId(raw.requesterAccountId, uid);
   const myId = requester ? raw.requesterAccountId : raw.workerAccountId;
   const otherId = requester ? raw.workerAccountId : raw.requesterAccountId;
   const myName = requester ? raw.requesterName : raw.workerName;
@@ -759,10 +769,8 @@ export const agreementClientService: AgreementService = {
       },
       decode(raw) {
         if (raw === null) return { document: null };
-        const row = record(raw);
-        if (!row || !sameId(row.id, id) || !uuid(row.requesterAccountId) || !uuid(row.workerAccountId)
-          || sameId(row.requesterAccountId, row.workerAccountId)
-          || (row.requesterAccountId !== owner.accountId && row.workerAccountId !== owner.accountId)) return null;
+        const row = ownedAgreementDocument(raw, owner.accountId);
+        if (!row || !sameId(row.id, id)) return null;
         return { document: row };
       },
     });

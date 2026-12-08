@@ -176,6 +176,9 @@ const conclusiveSelectionSqlstate: Readonly<Record<string, string>> = {
   AGREEMENT_CALENDAR_INTERVAL_INVALID: '22023', OVERFILL: 'P0001',
   APPLICATION_PROVIDER_CAPACITY_REVIEW_REQUIRED: 'PT409',
   APPLICATION_PRICE_BASIS_REVIEW_REQUIRED: 'PT409', APPLICATION_PRICE_BASIS_CHANGED: 'PT409',
+  // SOURCE V2 candidate: assert_application_execution_scope_v1 runs before any
+  // new selection/Agreement insert; committed exact-key replays return earlier.
+  APPLICATION_EXECUTION_SCOPE_REQUIRED: '22023', APPLICATION_EXECUTION_SCOPE_INVALID: '22023',
   CONNECTION_POLICY_NOT_READY: '55000',
   // Verified read-only on DEV 2026-11-21 in rpc_select_response, raised before any write.
   RESPONSE_VERSION_NOT_FOUND: 'P0002', RESPONSE_NEED_MISMATCH: 'P0001',

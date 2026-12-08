@@ -319,3 +319,35 @@ test('workspace read discards late same-account response from a previous session
  await assert.rejects(pending,/AUTH_ACCOUNT_CHANGED/);
  assert.equal(h.calls.length,1);
 });
+
+
+test('retained Agreement list refuses a foreign or self-paired document instead of showing it as my work', async () => {
+  for (const patch of [{requesterAccountId:ID(8),workerAccountId:ID(9)},
+    {workerAccountId:requester},{workerAccountId:null},{id:'not-an-agreement'}]) {
+    const h=harness({...workspace(),...patch});
+    await assert.rejects(h.agreementClientService.mojiDogovori({includeRatings:false}),/AGREEMENT_LIST_INVALID_PROJECTION/);
+    assert.equal(h.calls.length,1);
+    assert.equal(h.calls[0].name,'rpc_list_my_agreements_page');
+  }
+});
+test('accepted REMOTE and ON_SITE mode agree on both workspace and retained list; REMOTE never projects place', async () => {
+  for (const accountId of [requester,worker]) for (const executionScope of ['REMOTE','ON_SITE']) {
+    const remote=executionScope==='REMOTE';
+    const raw={...workspace({executionScope},{accountId}),executionMode:remote?'REMOTE':'PHYSICAL',
+      approximateArea:'Liman',approximateCity:'Novi Sad'};
+    const h=harness(raw,accountId);
+    const detail=await h.agreementClientService.dogovor(agreementId);
+    const [listed]=await h.agreementClientService.mojiDogovori({includeRatings:false});
+    for (const row of [detail,listed]) {
+      assert.equal(row.nacinIzvrsenja,executionScope);
+      assert.equal(row.rezim,remote?'DALJINSKI':'FIZICKI');
+      assert.equal(row.kontakt.lokacijaPostoji,!remote);
+      assert.equal(row.kontakt.tacnaLokacija,null);
+      assert.equal(row.putanjaTekst,remote?'':'Liman, Novi Sad');
+      assert.equal(row.ucesnici.find(p=>p.viSte).id,accountId);
+    }
+    const bad=harness({...raw,executionMode:remote?'PHYSICAL':'REMOTE'},accountId);
+    await assert.rejects(bad.agreementClientService.dogovor(agreementId),/AGREEMENT_EXECUTION_SCOPE_INVALID/);
+    await assert.rejects(bad.agreementClientService.mojiDogovori({includeRatings:false}),/AGREEMENT_EXECUTION_SCOPE_INVALID/);
+  }
+});

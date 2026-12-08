@@ -186,3 +186,20 @@ test('a confirmed recovered view stays visible while a later refresh is loading'
   assert.equal(retainsList(null,true),true,'unconfirmed offer still waits for coherent list read');
   assert.equal(retainsList(null,false),false);
 });
+
+
+test('V2 scope refusals settle the selection only for the actual pre-write SQLSTATE', async()=>{
+  for (const message of ['APPLICATION_EXECUTION_SCOPE_REQUIRED','APPLICATION_EXECUTION_SCOPE_INVALID']) {
+    const h=harness();h.control.selectError={message,code:'22023'};h.session.pending.reconciled=true;
+    const outcome=await h.choose();
+    assert.equal(h.service.conclusiveSelectionRefusal(outcome),true);
+    assert.equal(h.control.saveOptions.settledFailure(outcome),true);
+    assert.equal(outcome.kod,message);
+    for (const code of [undefined,'PT409','40001']) {
+      const unknown=harness();unknown.control.selectError={message,code};unknown.session.pending.reconciled=true;
+      const result=await unknown.choose();
+      assert.equal(unknown.service.conclusiveSelectionRefusal(result),false);
+      assert.equal(unknown.control.saveOptions.settledFailure(result),false);
+    }
+  }
+});
