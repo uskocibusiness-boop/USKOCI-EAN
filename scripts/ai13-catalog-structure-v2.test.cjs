@@ -1143,9 +1143,9 @@ test('WI-23 actual typed Prepare and passive readback use one signed review and 
   // actual shared Need scope, catalog, capture validator and capacity reviewer.
   await db.exec(`
    create schema auth; create schema extensions;
-   create function auth.jwt() returns jsonb language sql as $select '{"role":"authenticated"}'::jsonb$;
-   create function extensions.digest(bytea,text) returns bytea language sql immutable as $select sha256($1)$;
-   create function private.taxonomy_risk_triage_v1(text) returns text language sql as $select 'LOW_RISK_CANDIDATE'::text$;
+   create function auth.jwt() returns jsonb language sql as $fixture$select '{"role":"authenticated"}'::jsonb$fixture$;
+   create function extensions.digest(bytea,text) returns bytea language sql immutable as $fixture$select sha256($1)$fixture$;
+   create function private.taxonomy_risk_triage_v1(text) returns text language sql as $fixture$select 'LOW_RISK_CANDIDATE'::text$fixture$;
    alter table private.work_taxonomy_categories add column canonical_key text, add column source text, add column catalog_version bigint;
    alter table private.work_taxonomy_category_modes add column source_ref text;
    alter table private.work_taxonomy_control add column updated_at timestamptz;
