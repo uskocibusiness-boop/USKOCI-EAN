@@ -560,18 +560,56 @@ test('AI-15.1 shared scope fit requires current signed task and active frozen wo
   const eligible=async()=>(await db.query("select private.worker_need_match_v1($1,$2) v",[mixed,profile])).rows[0].v;
   assert.deepEqual((await full()).matchingExecutionScopes,['ON_SITE','REMOTE']);
   assert.equal(await eligible(),true);assert.equal((await detail()).dispatchEligible,true);
+  // Compose the V2 matcher with the actual R09 dispatch prefilter, not a
+  // recreated rule. A matching task remains discoverable even if a push
+  // would be redundant, paused or predates the worker activation clock.
+  await db.exec(`alter table public.needs add column published_at timestamptz default '2026-12-08T12:00:00Z';
+   alter table public.app_profiles add column worker_dispatch_eligible_since timestamptz;
+   alter table public.opportunity_deliveries add column need_id uuid,add column need_revision integer;
+   create table public.marketplace_responses(id uuid primary key,need_id uuid,worker_account_id uuid,submitted_against_need_revision integer,response_kind text,status text,created_at timestamptz);`);
+  const r09=read('../supabase/migrations/20261128183009_r09_withdrawn_final.sql');
+  const gateStart=r09.indexOf('CREATE OR REPLACE FUNCTION private.dispatch_cheap_candidate_admitted(');
+  const gateEnd=r09.indexOf('$function$;',r09.indexOf('AS $function$',gateStart));
+  assert.ok(gateStart>=0&&gateEnd>gateStart);await db.exec(r09.slice(gateStart,gateEnd+'$function$;'.length));
+  const gate=async()=>(await db.query("select private.dispatch_cheap_candidate_admitted($1,$2) v",[mixed,profile])).rows[0].v;
+  const discoveryOnly=async()=>{assert.equal(await eligible(),true);assert.equal(await gate(),false);};
+  await discoveryOnly(); // no activation clock
+  await db.query("update public.app_profiles set worker_dispatch_eligible_since='2026-12-08T12:00:00Z' where id=$1",[profile]);
+  await discoveryOnly(); // equal publication time is not a new opportunity
+  await db.query("update public.app_profiles set worker_dispatch_eligible_since='2026-12-08T11:59:59.999999Z' where id=$1",[profile]);
+  assert.equal(await gate(),true);
+  await db.query("insert into public.worker_match_preferences(worker_profile_id,timezone,proactive_notifications) values($1,'Europe/Belgrade',false)",[profile]);
+  await discoveryOnly();assert.equal((await detail()).dispatchEligible,false);
+  await db.query("update public.worker_match_preferences set proactive_notifications=true where worker_profile_id=$1",[profile]);
+  assert.equal(await gate(),true);
+  const offerId=id(990),oldOfferId=id(991);
+  await db.query("insert into public.marketplace_responses values($1,$2,$3,0,'OFFER','SUBMITTED',statement_timestamp())",[offerId,mixed,worker]);
+  assert.equal(await gate(),true,'a previous revision offer is not a current offer');
+  await db.query("update public.marketplace_responses set submitted_against_need_revision=1 where id=$1",[offerId]);
+  await discoveryOnly();
+  await db.query("update public.marketplace_responses set submitted_against_need_revision=0,status='WITHDRAWN' where id=$1",[offerId]);
+  await db.query("insert into public.marketplace_responses values($1,$2,$3,1,'OFFER','DRAFT',statement_timestamp()+interval '1 second')",[oldOfferId,mixed,worker]);
+  await discoveryOnly(); // withdrawal is final, even with a newer draft
+  await db.query("delete from public.marketplace_responses where need_id=$1",[mixed]);
+  await db.query("insert into public.opportunity_deliveries(worker_account_id,created_at,need_id,need_revision) values($1,statement_timestamp(),$2,0)",[worker,mixed]);
+  assert.equal(await gate(),true,'delivery deduplication is scoped to the revision');
+  await db.query("update public.opportunity_deliveries set need_revision=1 where need_id=$1",[mixed]);
+  await discoveryOnly();
+  await db.query("delete from public.opportunity_deliveries where need_id=$1",[mixed]);
+  assert.equal(await gate(),true);
   await db.query("update public.needs set approximate_city='Niš' where id=$1",[mixed]);
   assert.deepEqual((await full()).matchingExecutionScopes,['REMOTE']);
+  assert.equal(await gate(),true);
   assert.equal((await detail()).dispatchEligible,true);assert.equal((await detail()).distanceToStartKm,null);
   await db.exec("set fixture.world='denied'");
-  assert.equal(await eligible(),false);assert.equal((await detail()).dispatchEligible,false);
+  assert.equal(await eligible(),false);assert.equal(await gate(),false);assert.equal((await detail()).dispatchEligible,false);
   assert.equal((await detail()).responseAllowed,false);
   assert.ok((await detail()).hardBlockers.includes('OTHER_WORLD'));
   await db.exec("set fixture.world='allowed';set fixture.calendar='blocked'");
-  assert.equal(await eligible(),false);assert.equal((await detail()).dispatchEligible,false);
+  assert.equal(await eligible(),false);assert.equal(await gate(),false);assert.equal((await detail()).dispatchEligible,false);
   await db.exec("set fixture.calendar='open'");
   await db.query("update private.taxonomy_confirmed_worker_modes_v1 set active=false where execution_scope='REMOTE'");
-  assert.equal(await eligible(),false);assert.equal((await detail()).dispatchEligible,false);
+  assert.equal(await eligible(),false);assert.equal(await gate(),false);assert.equal((await detail()).dispatchEligible,false);
   assert.equal((await detail()).responseAllowed,true,'manual application is not a matching grant');
   await db.query("update private.taxonomy_confirmed_worker_modes_v1 set active=true where execution_scope='REMOTE'");
   await db.query("update private.work_taxonomy_need_bindings_v1 set result=jsonb_set(result,'{executionScopes}','[\"ON_SITE\"]') where need_id=$1",[mixed]);
