@@ -12,6 +12,7 @@ import { authCopy } from '../auth/authCopy';
 import { profileLift, sys } from '../system/tokens';
 
 import { BrandLockup } from './BrandAssets';
+import { useR46WelcomeLogo } from './R46StartupHost';
 import { settle } from '../../lib/settle';
 
 type Intent = 'REQUESTER' | 'WORKER';
@@ -52,16 +53,21 @@ export function EntryWelcome({ onRequester, onWorker, onSignIn, onSignUp, busy =
     if (loaded.current.size === 2) onSceneReady();
   }, [onSceneReady]);
 
-  const [enterAnim] = useState(() => new Animated.Value(reducedMotion ? 1 : 0));
+  // The single cold-start host owns the logo transition. Measure this actual
+  // static destination instead of launching a second entrance animation.
+  const publishWelcomeLogo = useR46WelcomeLogo();
+  const logo = useRef<View>(null);
+  const onLogoLayout = useCallback(() => {
+    const view = logo.current;
+    view?.measureInWindow((left, top, width) => {
+      if (logo.current === view && width > 0) publishWelcomeLogo({ left, top, width });
+    });
+  }, [publishWelcomeLogo]);
+  useEffect(() => () => publishWelcomeLogo(null), [publishWelcomeLogo]);
   const [pulseAnim] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
-    if (reducedMotion) return;
-    Animated.timing(enterAnim, {
-      toValue: 1,
-      duration: sys.motion.welcome.entrance,
-      useNativeDriver: true,
-    }).start();
+    if (reducedMotion) { pulseAnim.setValue(1); return; }
 
     const loop = Animated.loop(
       Animated.sequence([
@@ -78,7 +84,7 @@ export function EntryWelcome({ onRequester, onWorker, onSignIn, onSignUp, busy =
       ])
     );
     loop.start();
-    return () => loop.stop();
+    return () => { loop.stop(); pulseAnim.setValue(1); };
   }, [reducedMotion]);
 
   // A callback may finish after a different account, a background transition or
@@ -152,8 +158,8 @@ export function EntryWelcome({ onRequester, onWorker, onSignIn, onSignUp, busy =
       accessibilityElementsHidden={!!selected} importantForAccessibility={selected ? 'no-hide-descendants' : 'auto'}
       contentContainerStyle={[styles.content, { paddingHorizontal: gutter,
         paddingTop: Math.max(24, safeTop + (height < 700 ? 12 : 36)) - safeTop, paddingBottom: 24 }]}>
-      <Animated.View testID="entry-card" style={[styles.card, { paddingHorizontal: cardPadding, paddingVertical: 32, opacity: enterAnim, transform: [{ translateY: enterAnim.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }]}>
-        <View testID="entry-logo" style={{ alignSelf: 'center', alignItems: 'center', marginBottom: 8 }}>
+      <View testID="entry-card" style={[styles.card, { paddingHorizontal: cardPadding, paddingVertical: 32 }]}>
+        <View ref={logo} collapsable={false} onLayout={onLogoLayout} testID="entry-logo" style={{ alignSelf: 'center', alignItems: 'center', marginBottom: 8 }}>
           <BrandLockup width={Math.min(220, logoWidth)} />
         </View>
         <T testID="entry-title" style={[styles.title, fontsLoaded && { fontFamily: 'UskociRounded' }, width < 350 && styles.narrowTitle]}>Vaš partner za{`\n`}svaki zadatak</T>
@@ -179,8 +185,8 @@ export function EntryWelcome({ onRequester, onWorker, onSignIn, onSignUp, busy =
             <T style={styles.choiceLabel}>Uskoči i zaradi</T>
           </Press>
         </View>
-      </Animated.View>
-      <Animated.View testID="entry-auth-footer" style={[styles.authFooter, { opacity: enterAnim }]}>
+      </View>
+      <View testID="entry-auth-footer" style={styles.authFooter}>
         <Press accessibilityRole="button" accessibilityLabel={authCopy.signIn} disabled={!available}
           accessibilityState={{ disabled: !available }}
           scaleTo={sys.motion.scale.button} onPress={() => openAuth(onSignIn)} style={styles.signIn}>
@@ -193,7 +199,7 @@ export function EntryWelcome({ onRequester, onWorker, onSignIn, onSignUp, busy =
         </Press> : null}
         {(error || selectionError) ? <T accessibilityRole="alert" style={styles.error}>{error || selectionError}</T> : null}
         {/* Owner, 25.11.2026: no technical footnote ("Jedan nalog za obe uloge"); the two pictures already say both roles. */}
-      </Animated.View>
+      </View>
     </ScrollView>
     {selected ? <View testID="entry-preparing" style={styles.preparingCover}
       accessibilityViewIsModal importantForAccessibility="yes">

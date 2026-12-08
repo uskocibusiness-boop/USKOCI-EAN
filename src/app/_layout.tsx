@@ -15,6 +15,9 @@ import { PushRuntime } from '../ui/notifications/PushRuntime';
 import { DevAutoPushEnrollment } from '../ui/notifications/DevAutoPushEnrollment';
 import { PermissionAskHost } from '../ui/permissions/PermissionAskHost';
 import { BrandMark } from '../ui/entry/BrandAssets';
+import { R46StartupHost } from '../ui/entry/R46StartupHost';
+import { r46OrdinaryRoute } from '../ui/entry/r46StartupPolicy';
+import { passwordRecoveryIntent } from '../store/passwordRecoveryIntent';
 import { T } from '../ui/Text';
 import { useEntrySplashReady } from '../hooks/useEntrySplashReady';
 import { AccountClosingScreen, useAccountClosing } from '../ui/auth/AccountClosingState';
@@ -123,8 +126,9 @@ export default function RootLayout() {
     };
   }, [isLoaded, routeResolved, session, sessionEpoch, returnTargetRevision, naOporavku, router]);
 
-  if (!isLoaded) {
-    return (
+  const introSkip = reduced || !r46OrdinaryRoute(pathname, routeResolved) || naOporavku || closingShown
+    || !!passwordRecoveryIntent.snapshot() || !!signupConfirmationIntent.snapshot();
+  const content = !isLoaded ? (
       <View style={{ flex: 1, backgroundColor: sys.color.surface, justifyContent: 'center', alignItems: 'center' }}>
         {/* Same original mark and nominal size as the padded native splash. */}
         <BrandMark size={126} />
@@ -135,10 +139,7 @@ export default function RootLayout() {
           {slowStart ? <T variant="copy" tone="muted">Otvaramo aplikaciju…</T> : null}
         </View>
       </View>
-    );
-  }
-
-  return (
+    ) : (
     <SafeAreaProvider>
       <GestureHandlerRootView onLayout={onRouteLayout} style={{ flex: 1, backgroundColor: sys.color.surface }}>
         <StatusBar style="dark" />
@@ -180,4 +181,7 @@ export default function RootLayout() {
       </GestureHandlerRootView>
     </SafeAreaProvider>
   );
+  return <R46StartupHost skip={introSkip} loaded={isLoaded} account={`${session?.user.id ?? 'signed-out'}:${accountRevision}`}>
+    {content}
+  </R46StartupHost>;
 }

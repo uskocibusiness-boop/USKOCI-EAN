@@ -33,7 +33,7 @@ const CLEAN = [
   // shared motion and chrome
   'src/ui/system/Arrive.tsx', 'src/ui/system/Segmented.tsx', 'src/ui/system/Disclosure.tsx', 'src/ui/system/ScreenChrome.tsx',
   'src/ui/system/Pecat.tsx', 'src/ui/system/SuccessMark.tsx', 'src/ui/v2/V2Action.tsx', 'src/ui/reviews/RatingStar.tsx',
-  'src/ui/agreements/AgreementSteps.tsx', 'src/ui/InboxBell.tsx', 'src/ui/entry/EntryWelcome.tsx',
+  'src/ui/agreements/AgreementSteps.tsx', 'src/ui/InboxBell.tsx', 'src/ui/entry/EntryWelcome.tsx', 'src/ui/entry/R46StartupHost.tsx',
   // owned editor (18 screens) and discovery helpers
   'src/hooks/useOwnedEditor.ts', 'src/hooks/useSyncRef.ts', 'src/ui/v2/discovery/mapControls.ts',
   'src/ui/v2/DiscoveryPresentation.tsx', 'src/ui/AgreementChat.tsx', 'src/ui/system/Appear.tsx', 'src/ui/system/PeekSheet.tsx', 'src/ui/groups/GroupConversationPresentation.tsx',
