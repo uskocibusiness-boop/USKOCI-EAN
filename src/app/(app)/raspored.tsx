@@ -33,11 +33,11 @@ export default function Raspored() {
   if (monthDistance(month, middle) > MONTHS_AROUND) setMiddle(month);
   const read = useMemo(() => plannerWindow(`${middle}-01`, MONTHS_AROUND), [middle]);
   const { from, to } = read;
-  const calendar = useFocusedResource(useCallback(() => workerCalendarClientService.readRange(from, to), [from, to]));
-  const agreements = useFocusedResource(useCallback(() => agreementClientService.mojiDogovori({ includeRatings: false }), []));
+  const calendar = useFocusedResource(useCallback((signal: AbortSignal) => workerCalendarClientService.readRange(from, to, signal), [from, to]));
+  const agreements = useFocusedResource(useCallback((signal: AbortSignal) => agreementClientService.mojiDogovori({ includeRatings: false, signal }), []));
   // My own marked time per Dogovor (owner, 25.11.2026) fills the schedule: it stands in for the Dogovor's own term, and a Dogovor
   // where I am the task owner appears through it too. A failed read leaves the schedule as the server's terms alone.
-  const periods = useFocusedResource(useCallback(() => readMyAgreementPeriods(new Date(from), new Date(to)), [from, to]));
+  const periods = useFocusedResource(useCallback((signal: AbortSignal) => readMyAgreementPeriods(new Date(from), new Date(to), signal), [from, to]));
   const mine = periods.data?.ok ? periods.data.podatak : [];
   const withPeriods = (events: readonly WorkerCalendarEvent[]): WorkerCalendarEvent[] => {
     const marked = new Map(mine.map(period => [period.agreementId.toLowerCase(), period]));
@@ -61,7 +61,7 @@ export default function Raspored() {
   const retry = () => { void calendar.refresh(); void agreements.refresh('keep'); void periods.refresh('keep'); };
   const retryRest = () => { if (agreements.error) void agreements.refresh('keep'); if (periodsFailed) void periods.refresh('keep'); };
   return <AgendaScreen selected={selected} today={serbianToday()} schedule={schedule} list={list}
-    readWindow={read} refreshing={[calendar, agreements].some(resource => !!resource.refreshing)} retrying={calendar.loading} periodsFailed={periodsFailed}
+    readWindow={read} refreshing={everything.some(resource => !!resource.refreshing)} retrying={calendar.loading} periodsFailed={periodsFailed}
     onSelect={setSelected} onRefresh={refresh} onRetry={retry} onRetryList={retryRest}
     onBack={() => router.canGoBack() ? router.back() : router.replace('/dogovori')}
     onOpen={id => router.navigate({ pathname: '/dogovor/[id]', params: { id } })}

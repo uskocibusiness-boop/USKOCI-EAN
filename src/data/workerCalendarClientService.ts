@@ -52,12 +52,12 @@ async function calendarReceipt(options: Parameters<typeof readReceipt<WorkerCale
 }
 
 export const workerCalendarClientService = {
-  readRange(from: string, to: string): Promise<Ishod<WorkerCalendarRange>> {
+  readRange(from: string, to: string, signal?: AbortSignal): Promise<Ishod<WorkerCalendarRange>> {
     if (!validRange(from, to)) {
       return Promise.resolve(failure('CALENDAR_RANGE_INVALID', CALENDAR_COPY.CALENDAR_RANGE_INVALID));
     }
     return calendarReceipt({
-      rpc: 'rpc_get_worker_calendar',
+      signal, rpc: 'rpc_get_worker_calendar',
       args: { p_from: from, p_to: to },
       errors: CALENDAR_COPY,
       fallback: 'WORKER_CALENDAR_READ_FAILED',

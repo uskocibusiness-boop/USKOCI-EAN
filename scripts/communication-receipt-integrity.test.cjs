@@ -395,3 +395,21 @@ test('task group traversal fails closed on nonprogress and cancellation, never r
  await assert.rejects(readOwnAgreementTask(async req=>{calls++;return {items:[],hasMore:true,cursor:{...cursor,view:req.view}};},wanted,role,'',controller.signal,false),/INVALID_CURSOR/);assert.equal(calls,2);
  calls=0;await assert.rejects(readOwnAgreementTask(async req=>{calls++;controller.abort();return {items:[{needId:wanted,role,items:[{id:id(68)}]}],hasMore:false,cursor:null};},wanted,role,'',controller.signal,false),/ABORTED/);assert.equal(calls,1);
 });
+
+test('calendar and private period reads are cancellable, and private writes reject a retired account before dispatch',async()=>{
+ const h=harness(),p=h.load('src/data/agreementPeriodClientService.ts'),c=h.load('src/data/workerCalendarClientService.ts').workerCalendarClientService;
+ const start='2026-12-10T10:00:00Z',end='2026-12-10T12:00:00Z',a=new Date(start),b=new Date(end);
+ const owned={authoritative:true,from:start,to:end,periods:[{agreementId,startsAt:start,endsAt:end}]};
+ h.set(response(owned));assert.equal((await p.readMyAgreementPeriods(a,b,undefined,h.scope)).ok,true);
+ h.set(response({authoritative:true,from:start,to:end,events:[]}));assert.equal((await c.readRange(start,end)).ok,true);
+ for(const run of [(s)=>p.readMyAgreementPeriods(a,b,s,h.scope),(s)=>c.readRange(start,end,s)]){
+  let finish;const already=new AbortController();already.abort();const count=h.calls.length;
+  assert.equal((await run(already.signal)).ok,false);assert.equal(h.calls.length,count);
+  const active=new AbortController();h.set(()=>new Promise(resolve=>{finish=resolve;}));const pending=run(active.signal);active.abort();
+  assert.equal((await pending).ok,false);finish(response(owned));assert.equal(h.calls.length,count+1);
+ }
+ h.session.accountRevision++;const count=h.calls.length;
+ assert.equal((await p.setMyAgreementPeriod(agreementId,a,b,h.scope)).kod,'AUTH_ACCOUNT_CHANGED');
+ assert.equal((await p.clearMyAgreementPeriod(agreementId,h.scope)).kod,'AUTH_ACCOUNT_CHANGED');
+ assert.equal((await p.readMyAgreementPeriods(a,b,undefined,h.scope)).kod,'AUTH_ACCOUNT_CHANGED');assert.equal(h.calls.length,count);
+});

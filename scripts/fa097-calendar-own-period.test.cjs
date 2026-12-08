@@ -76,3 +76,28 @@ test('personal period commands use the original account and exact server receipt
   const pending=set(); session.accountRevision++; release({data:saved,error:null});
   const stale=await pending;assert.equal(stale.ok,false);assert.equal(stale.kod,'AUTH_ACCOUNT_CHANGED');
 });
+
+test('personal period sheet sends one command, retains the owner and ignores a retired result',async()=>{
+ const {React,RTR,createHarness,deferred,mount,nodes,target,unmount}=require('./ux-component-harness.cjs');
+ const agreementId='11111111-1111-4111-8111-111111111111',account={accountId:agreementId,accountRevision:1};
+ const saved={agreementId,startsAt:'2026-12-10T07:00:00Z',endsAt:'2026-12-10T15:00:00Z',overlaps:[]};
+ const calls=[],shown=[];let closed=0,current=true,answer=deferred();
+ const h=createHarness({'src/ui/product/ProductSheet.tsx':{ProductSheet:p=>React.createElement('ProductSheet',p,p.children(()=>{closed++;}),p.footer(()=>{closed++;}))},
+  'src/data/agreementPeriodClientService.ts':{setMyAgreementPeriod:(...args)=>{calls.push(['set',...args]);return answer.promise;},clearMyAgreementPeriod:(...args)=>{calls.push(['clear',...args]);return answer.promise;}}});
+ h.native.AppState={currentState:'active'};h.stubs['src/ui/calendar/CalendarControls.tsx']={CivilField:h.host('CivilField')};
+ const C=h.load('src/ui/agreements/MyPeriodSheet.tsx').MyPeriodSheet,props={agreementId,account,current:saved,isCurrent:()=>current,onClose:()=>{closed++;},onSaved:p=>shown.push(p)};
+ const r=await mount(C,props);
+ try{
+  const save=target(r,'Sačuvajte').props.onPress,clear=target(r,'Uklonite iz rasporeda').props.onPress;
+  await RTR.act(async()=>{save();save();clear();});assert.equal(calls.length,1);assert.deepEqual(calls[0][4],account);
+  assert.equal(nodes(r,n=>n.type==='ProductSheet')[0].props.dismissible,false);
+  current=false;await RTR.act(async()=>answer.resolve({ok:true,podatak:saved}));assert.equal(shown.length,0);assert.equal(closed,0);
+ }finally{await unmount(r);}
+ current=true;answer=deferred();const r2=await mount(C,props);
+ try{
+  const save=target(r2,'Sačuvajte').props.onPress;await RTR.act(async()=>save());
+  await RTR.act(async()=>answer.resolve({ok:true,podatak:{...saved,overlaps:[agreementId]}}));
+  assert.equal(shown.length,1);assert.equal(closed,0);assert.ok(target(r2,'U redu'));
+  await RTR.act(async()=>save());assert.equal(calls.length,2);
+ }finally{await unmount(r2);}
+});

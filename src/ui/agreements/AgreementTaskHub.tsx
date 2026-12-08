@@ -53,9 +53,9 @@ function Face({ person, size }: { person: { profileId: string | null; initials: 
 }
 
 /** An agreed person (🤝): avatar on the left with the name under it; rating, price, place and date; remove and a private message. */
-function PersonCard({ person, owner, remote, place, now, rating, onProfile, onOpen, onMessage, onMore, onComplete, onRate, onChanges, onProposeTerm, facts = true, period, onPeriod }: {
+function PersonCard({ person, owner, remote, place, now, rating, onProfile, onOpen, onMessage, onMore, onComplete, onRate, onChanges, onProposeTerm, facts = true, period, onPeriod, periodError }: {
   person: AgreementTaskPerson; owner: boolean; remote: boolean; place: string; now: Date; rating: string | null;
-  /** My own marked time for this Dogovor (owner, 25.11.2026): private, it fills my schedule. */ period?: AgreementPeriod | null; onPeriod?: () => void;
+  /** My own marked time for this Dogovor (owner, 25.11.2026): private, it fills my schedule. */ period?: AgreementPeriod | null; onPeriod?: () => void; periodError?: boolean;
   /** The price, place and term; a worker's Pregled already says them above the task owner's row. */ facts?: boolean;
   onProfile: () => void; onOpen: () => void; onMessage: () => void; onMore?: () => void; onComplete: () => void; onRate: () => void;
   onChanges: () => void; onProposeTerm: () => void;
@@ -68,6 +68,8 @@ function PersonCard({ person, owner, remote, place, now, rating, onProfile, onOp
   const autoConfirm = canConfirm && item.rokPotvrdeIso
     ? needScheduleText({ kind: 'FIXED_WINDOW', startsAt: null, endsAt: item.rokPotvrdeIso }, 'Europe/Belgrade') : null;
   const amount = item.cena.prikaz;
+  const canMarkPeriod = item.stanje === 'CONFIRMED' && (!!period || isNoTermText(item.vremeTekst) || !item.prihvacenPocetak);
+  const periodText = period && canMarkPeriod ? periodLine(period) : item.vremeTekst || 'Termin po dogovoru';
   // Every step of this Dogovor is on its card (owner's concept, 21.11.2026): answering a change, proposing a missing term,
   // completion and the rating; one action at a time, and the words of a step that has its own button are not said twice.
   const answersChange = attention?.kind === 'change';
@@ -101,7 +103,11 @@ function PersonCard({ person, owner, remote, place, now, rating, onProfile, onOp
         <T variant="bodyStrong" style={s.money}>{amount || 'Cena po dogovoru'}</T>
         {amount ? <T variant="note" tone="muted">{applicationPriceBasisText(item.osnovaCene)}</T> : null}</View>
       <View style={s.inline}><FactArt kind={remote ? 'remote' : 'pin'} size={26} /><T variant="copy" numberOfLines={2} style={s.flex}>{place}</T></View>
-      <View style={s.inline}><FactArt kind="calendar" size={26} /><T variant="copy" numberOfLines={2} style={s.flex}>{item.vremeTekst || 'Termin po dogovoru'}</T></View>
+      {canMarkPeriod && onPeriod ? <Press style={s.inline} accessibilityRole="button" onPress={onPeriod}
+        accessibilityLabel={periodError ? 'Ponovo učitajte Vaše vreme' : period ? `U Vašem rasporedu: ${periodText}` : 'Dodajte u raspored'}>
+        <FactArt kind="calendar" size={26} /><View style={s.flex}><T variant="copy">{periodText}</T>
+          <T variant="note" style={s.periodAdd}>{periodError ? 'Vaše vreme nije učitano · pokušajte ponovo' : period ? 'U Vašem rasporedu · promenite' : 'Dodajte u raspored'}</T></View>
+      </Press> : <View style={s.inline}><FactArt kind="calendar" size={26} /><T variant="copy" numberOfLines={2} style={s.flex}>{periodText}</T></View>}
     </View> : null}
     {sayAttention ? <View style={s.inline}><View style={s.dot} /><T variant="note" style={s.warn} numberOfLines={2}>{attention!.title}</T></View> : null}
     {waitsOnOther ? <T variant="note" tone="muted">Čeka se odgovor na Vaš predlog izmene.</T> : null}
@@ -133,8 +139,10 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   const [loaded, setLoaded] = useState<Loaded>(null);
   const [pane, setPane] = useState<Pane>(initialPane && initialPane !== 'overview' ? initialPane : role === 'narucilac' ? 'agreed' : 'overview');
   const [menuFor, setMenuFor] = useState<AgreementTaskPerson | null>(null);
-  const [periods, setPeriods] = useState<ReadonlyMap<string, AgreementPeriod>>(new Map());
-  const [periodFor, setPeriodFor] = useState<string | null>(null);
+  const [periodSnapshot, setPeriodSnapshot] = useState<{ run: number; items: ReadonlyMap<string, AgreementPeriod> } | null>(null);
+  const [periodError, setPeriodError] = useState(false);
+  const [periodFor, setPeriodFor] = useState<{ id: string; run: number } | null>(null);
+  const periods = periodSnapshot?.items;
   const [apps, setApps] = useState<Apps>(null);
   const [need, setNeed] = useState<PotrebaProjekcija | null>(null);
   // The task's own description, for a worker (owner, 26.11.2026): the Dogovor's accepted scope was the worker's application note.
@@ -145,23 +153,29 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   const declineIds = useRef(new Map<string, string>());
   // Rendered mirror of `focused` for the private location (WI-40): the ref stays the async guard.
   const [shownFocused, setShownFocused] = useState(false);
-  const groupRead = useRef<AbortController | null>(null);
+  const groupRead = useRef<AbortController | null>(null), periodRead = useRef<AbortController | null>(null);
   const generation = useRef(0), focused = useRef(false), navigating = useRef(false), profileRequest = useRef(0);
   const owns = useCallback((run: number, account: string | undefined) => run === generation.current && sesijaSada().user?.id === account
     && sesijaSada().accountRevision === accountRevision && izvorSada() === source, [accountRevision, source]);
 
   const load = useCallback(async () => {
     const run = ++generation.current, account = user?.id;
-    groupRead.current?.abort();
+    groupRead.current?.abort(); periodRead.current?.abort(); periodRead.current = null;
+    setPeriodSnapshot(null); setPeriodError(false); setPeriodFor(null);
     const controller = new AbortController(); groupRead.current = controller;
     const items = await readOwnAgreementTask(request => source.mojiDogovoriStrana(request), needId, role, title, controller.signal, !!fallbackAgreementId).catch(() => null);
     if (groupRead.current === controller) groupRead.current = null;
     if (!owns(run, account)) return;
     setLoaded(items ? { items } : { error: true });
-    const day = 86_400_000, at = Date.now();
-    readMyAgreementPeriods(new Date(at - 60 * day), new Date(at + 400 * day)).then(result => {
-      if (owns(run, account) && result.ok) setPeriods(new Map(result.podatak.map(period => [period.agreementId, period])));
-    }, () => {});
+    if (items?.length && account) {
+      const day = 86_400_000, at = Date.now(), read = new AbortController(); periodRead.current = read;
+      void readMyAgreementPeriods(new Date(at - 60 * day), new Date(at + 400 * day), read.signal, { accountId: account, accountRevision }).then(result => {
+        if (!owns(run, account) || read.signal.aborted) return;
+        if (result.ok) setPeriodSnapshot({ run, items: new Map(result.podatak.map(period => [period.agreementId.toLowerCase(), period])) });
+        else setPeriodError(true);
+      }, () => { if (owns(run, account) && !read.signal.aborted) setPeriodError(true); })
+        .finally(() => { if (periodRead.current === read) periodRead.current = null; });
+    }
     const ids = [...new Set((items ?? []).flatMap(item => item.ucesnici.filter(p => !p.viSte && p.profilId).map(p => p.profilId!)))];
     if (ids.length) publicProfileClientService.javniProfili(ids).then(list => {
       if (owns(run, account)) setProfiles(new Map((Array.isArray(list) ? list : []).map(p => [p.profilId, p])));
@@ -172,16 +186,21 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
       source.prijaveZaPotrebu(needId).then(list => { if (owns(run, account)) setApps({ items: list.filter(c => OPEN_APPLICATION.has(c.stanje)) }); },
         () => { if (owns(run, account)) setApps({ error: true }); });
     }
-  }, [source, needId, role, title, user?.id, owner, owns, fallbackAgreementId]);
+  }, [source, needId, role, title, user?.id, owner, owns, fallbackAgreementId, accountRevision]);
   useFocusEffect(useCallback(() => {
     focused.current = true; setShownFocused(true); navigating.current = false; void load();
-    return () => { focused.current = false; setShownFocused(false); generation.current++; profileRequest.current++; groupRead.current?.abort(); groupRead.current = null; };
+    return () => { focused.current = false; setShownFocused(false); generation.current++; profileRequest.current++; groupRead.current?.abort(); groupRead.current = null; periodRead.current?.abort(); periodRead.current = null; };
   }, [load]));
   const go = (action: () => void) => {
     if (!focused.current || navigating.current || AppState.currentState !== 'active') return;
     navigating.current = true; action();
   };
   const items = loaded && 'items' in loaded ? loaded.items : null;
+  const openPeriod = (id: string) => {
+    if (!focused.current || AppState.currentState !== 'active' || !owns(generation.current, user?.id)) return;
+    if (periodError && !groupRead.current && !periodRead.current) { void load(); return; }
+    if (periodSnapshot && owns(periodSnapshot.run, user?.id)) setPeriodFor({ id, run: periodSnapshot.run });
+  };
   const summary = useMemo(() => items?.length ? agreementTaskSummary({ key: needId, items }) : null, [items, needId]);
   const now = new Date();
   const anchor = items?.find(isOpenAgreement) ?? items?.find(isLiveAgreement) ?? items?.[0] ?? null;
@@ -274,8 +293,8 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
       onChanges={() => go(() => router.navigate({ pathname: '/dogovor/[id]/izmene', params: { id: person.agreementId } }))}
       onProposeTerm={() => go(() => router.navigate({ pathname: '/dogovor/[id]/izmene', params: { id: person.agreementId, start: 'propose' } }))}
       onMessage={() => openAgreement(person.agreementId, 'poruke')}
-      period={periods.get(person.agreementId) ?? null}
-      onPeriod={person.agreement.stanje === 'CONFIRMED' ? () => setPeriodFor(person.agreementId) : undefined}
+      period={periods?.get(person.agreementId.toLowerCase()) ?? null} periodError={periodError}
+      onPeriod={person.agreement.stanje === 'CONFIRMED' && (periodSnapshot || periodError) ? () => openPeriod(person.agreementId) : undefined}
       onMore={removable && isLiveAgreement(person.agreement) ? () => setMenuFor(person) : undefined} />;
     body = <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
       {heading}
@@ -290,13 +309,13 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
         <FactRow art={summary.remote ? 'remote' : 'pin'} value={summary.placeText} size="detail" />
         {/* Owner, 26.11.2026: a task with its own day is in the schedule by itself; only a flexible one asks which day, here. */}
         {(() => {
-          const mine = anchor ? periods.get(anchor.id) ?? null : null;
+          const mine = anchor?.stanje === 'CONFIRMED' ? periods?.get(anchor.id.toLowerCase()) ?? null : null;
           const flexible = !!anchor && isLiveAgreement(anchor) && anchor.stanje === 'CONFIRMED' && (isNoTermText(anchor.vremeTekst) || !anchor.prihvacenPocetak);
           const text = mine ? periodLine(mine) : summary.whenText;
-          return flexible || mine ? <Press accessibilityRole="button" accessibilityLabel={mine ? `U Vašem rasporedu: ${text}` : `${text}. Dodajte u raspored`}
-            onPress={() => setPeriodFor(anchor!.id)} style={s.calendarRow}>
+          return (flexible || mine) && (periodSnapshot || periodError) ? <Press accessibilityRole="button" accessibilityLabel={periodError ? 'Ponovo učitajte Vaše vreme' : mine ? `U Vašem rasporedu: ${text}` : `${text}. Dodajte u raspored`}
+            onPress={() => openPeriod(anchor!.id)} style={s.calendarRow}>
             <FactRow art="calendar" value={text} size="detail" />
-            <T variant="note" style={s.periodAdd}>{mine ? 'U Vašem rasporedu · promenite' : 'Dodajte u raspored'}</T>
+            <T variant="note" style={s.periodAdd}>{periodError ? 'Vaše vreme nije učitano · pokušajte ponovo' : mine ? 'U Vašem rasporedu · promenite' : 'Dodajte u raspored'}</T>
           </Press> : <FactRow art="calendar" value={text} size="detail" />;
         })()}
         {(owner ? need?.opis?.trim() : taskText) ? <View style={s.block}><T variant="label" tone="muted">Opis</T><T variant="copy">{owner ? need!.opis!.trim() : taskText}</T></View> : null}
@@ -361,9 +380,19 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   return <SafeAreaView edges={['top']} style={s.screen}>
     {bar}
     {body}
-    {periodFor ? <MyPeriodSheet agreementId={periodFor} current={periods.get(periodFor) ?? null} onClose={() => setPeriodFor(null)}
-      day={items?.find(item => item.id === periodFor)?.prihvacenPocetak ?? null}
-      onSaved={period => setPeriods(current => { const next = new Map(current); if (period) next.set(periodFor, period); else next.delete(periodFor); return next; })} /> : null}
+    {periodFor && user && shownFocused ? <MyPeriodSheet key={`${periodFor.id}:${periodFor.run}`} agreementId={periodFor.id}
+      account={{ accountId: user.id, accountRevision }} isCurrent={() => focused.current && owns(periodFor.run, user.id)}
+      current={periods?.get(periodFor.id.toLowerCase()) ?? null} onClose={() => setPeriodFor(null)}
+      day={items?.find(item => item.id === periodFor.id)?.prihvacenPocetak ?? null}
+      onSaved={period => {
+        if (!owns(periodFor.run, user.id)) return;
+        setPeriodSnapshot(current => {
+          if (!current || current.run !== periodFor.run) return current;
+          const next = new Map(current.items), key = periodFor.id.toLowerCase();
+          if (period) next.set(key, period); else next.delete(key);
+          return { run: current.run, items: next };
+        });
+      }} /> : null}
     {menuFor ? <ActionSheet label={`Radnje: ${menuFor.name}`} onClose={() => setMenuFor(null)} actions={personActions(menuFor)} /> : null}
     <PublicProfileSheet state={profile} onClose={() => { profileRequest.current++; setProfile(null); }}
       onRetry={() => { const id = profile?.data?.profilId; if (id) openProfile(id); }}

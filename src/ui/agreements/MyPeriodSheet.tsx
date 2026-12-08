@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AppState, StyleSheet, View } from 'react-native';
 import { Press } from '../Press';
 import { T } from '../Text';
 import { ProductSheet } from '../product/ProductSheet';
@@ -8,6 +8,7 @@ import { civilClock, civilInstant, zonedParts } from '../calendar/calendarPresen
 import { serbianToday } from '../calendar/serbianDays';
 import { CHIP_CHOSEN_INSET, chipChosen, sys } from '../system/tokens';
 import { V2Action } from '../v2/V2Action';
+import type { ReceiptAccount } from '../../data/serverReceipt';
 import { needScheduleText } from '../../data/needDetailPresentation';
 import { clearMyAgreementPeriod, setMyAgreementPeriod, type AgreementPeriod } from '../../data/agreementPeriodClientService';
 
@@ -29,7 +30,8 @@ export function periodLine(period: Pick<AgreementPeriod, 'startsAt' | 'endsAt'>)
  * "Vaše vreme za ovaj posao" (owner, 25.11.2026): each side marks its own day and time for one Dogovor. Only the author sees
  * it; it fills their schedule, and another Dogovor at the same time is said, never refused. The exact hour is arranged in Poruke.
  */
-export function MyPeriodSheet({ agreementId, current, day, onClose, onSaved }: {
+export function MyPeriodSheet({ agreementId, current, day, account, isCurrent, onClose, onSaved }: {
+  account: ReceiptAccount; isCurrent: () => boolean;
   agreementId: string; current: AgreementPeriod | null; onClose: () => void; onSaved: (period: AgreementPeriod | null) => void;
   /** The Dogovor's own day, when it has one: the sheet opens on it instead of today. */ day?: string | null;
 }) {
@@ -43,28 +45,35 @@ export function MyPeriodSheet({ agreementId, current, day, onClose, onSaved }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [overlap, setOverlap] = useState(false);
+  const mounted = useRef(false), sending = useRef(false);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const active = () => mounted.current && isCurrent();
 
   const save = async (dismiss: () => void) => {
+    if (!active() || AppState.currentState !== 'active' || sending.current) return;
     const chosen = PARTS.find(p => p.key === part)!;
     const a = civilInstant(date, chosen.from ?? from, ZONE), b = civilInstant(date, chosen.to ?? to, ZONE);
     if (!a.value || !b.value) { setError(a.error ?? b.error); return; }
     if (Date.parse(b.value) <= Date.parse(a.value)) { setError('Kraj mora biti posle početka.'); return; }
-    setBusy(true); setError(null);
-    const result = await setMyAgreementPeriod(agreementId, new Date(a.value), new Date(b.value));
+    sending.current = true; setBusy(true); setError(null);
+    const result = await setMyAgreementPeriod(agreementId, new Date(a.value), new Date(b.value), account);
+    if (!active()) return;
     setBusy(false);
-    if (!result.ok) { setError(result.poruka); return; }
+    if (!result.ok) { sending.current = false; setError(result.poruka); return; }
     onSaved({ agreementId, startsAt: result.podatak.startsAt, endsAt: result.podatak.endsAt });
     if (result.podatak.overlaps.length) setOverlap(true); else dismiss();
   };
   const clear = async (dismiss: () => void) => {
-    setBusy(true); setError(null);
-    const result = await clearMyAgreementPeriod(agreementId);
+    if (!active() || AppState.currentState !== 'active' || sending.current) return;
+    sending.current = true; setBusy(true); setError(null);
+    const result = await clearMyAgreementPeriod(agreementId, account);
+    if (!active()) return;
     setBusy(false);
-    if (!result.ok) { setError(result.poruka); return; }
+    if (!result.ok) { sending.current = false; setError(result.poruka); return; }
     onSaved(null); dismiss();
   };
 
-  return <ProductSheet title="Kada radite?" onClose={onClose}
+  return <ProductSheet title="Kada radite?" onClose={onClose} dismissible={!busy}
     footer={dismiss => overlap
       ? <V2Action tone="brand" label="U redu" onPress={dismiss} />
       : <View style={s.foot}>

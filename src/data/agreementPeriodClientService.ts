@@ -1,5 +1,5 @@
 import type { Ishod } from './ports';
-import { failure, readReceipt, record, sameId, timestamp, uuid } from './serverReceipt';
+import { failure, readReceipt, record, sameId, timestamp, uuid, type ReceiptAccount } from './serverReceipt';
 import { calendarInstant } from '../lib/calendarTime';
 
 /**
@@ -31,11 +31,11 @@ function distinctIds(value: unknown): value is string[] {
     && new Set(value.map(id => id.toLowerCase())).size === value.length;
 }
 
-export async function setMyAgreementPeriod(agreementId: string, startsAt: Date, endsAt: Date): Promise<Ishod<AgreementPeriodSaved>> {
+export async function setMyAgreementPeriod(agreementId: string, startsAt: Date, endsAt: Date, account?: ReceiptAccount): Promise<Ishod<AgreementPeriodSaved>> {
   if (!uuid(agreementId) || !validRange(startsAt, endsAt, 14)) return failure('PERIOD_INVALID', MESSAGES.PERIOD_INVALID);
   const start = startsAt.toISOString(), end = endsAt.toISOString();
   return readReceipt<AgreementPeriodSaved>({
-    rpc: 'rpc_set_my_agreement_period', args: { p_agreement_id: agreementId, p_starts_at: start, p_ends_at: end },
+    account, rpc: 'rpc_set_my_agreement_period', args: { p_agreement_id: agreementId, p_starts_at: start, p_ends_at: end },
     write: true, errors: MESSAGES, fallback: 'PERIOD_UNCONFIRMED', invalid: 'PERIOD_UNCONFIRMED',
     decode: raw => {
       const r = record(raw);
@@ -43,15 +43,15 @@ export async function setMyAgreementPeriod(agreementId: string, startsAt: Date, 
         || !timestamp(r.startsAt) || !timestamp(r.endsAt)
         || !exactInstant(r.startsAt, start) || !exactInstant(r.endsAt, end)
         || !distinctIds(r.overlaps) || r.overlaps.some(id => sameId(id, agreementId))) return null;
-      return { agreementId, startsAt: r.startsAt, endsAt: r.endsAt, overlaps: r.overlaps };
+      return { agreementId, startsAt: r.startsAt, endsAt: r.endsAt, overlaps: [...r.overlaps] };
     },
   });
 }
 
-export async function clearMyAgreementPeriod(agreementId: string): Promise<Ishod<true>> {
+export async function clearMyAgreementPeriod(agreementId: string, account?: ReceiptAccount): Promise<Ishod<true>> {
   if (!uuid(agreementId)) return failure('PERIOD_INVALID', MESSAGES.PERIOD_INVALID);
   return readReceipt<true>({
-    rpc: 'rpc_clear_my_agreement_period', args: { p_agreement_id: agreementId },
+    account, rpc: 'rpc_clear_my_agreement_period', args: { p_agreement_id: agreementId },
     write: true, errors: MESSAGES, fallback: 'PERIOD_UNCONFIRMED', invalid: 'PERIOD_UNCONFIRMED',
     decode: raw => {
       const r = record(raw);
@@ -60,12 +60,12 @@ export async function clearMyAgreementPeriod(agreementId: string): Promise<Ishod
   });
 }
 
-export async function readMyAgreementPeriods(from: Date, to: Date): Promise<Ishod<AgreementPeriod[]>> {
+export async function readMyAgreementPeriods(from: Date, to: Date, signal?: AbortSignal, account?: ReceiptAccount): Promise<Ishod<AgreementPeriod[]>> {
   if (!validRange(from, to, 800)) return failure('PERIODS_UNAVAILABLE', 'Vaša vremena trenutno nisu učitana.');
   const start = from.toISOString(), end = to.toISOString();
   const rangeStart = calendarInstant(start)!, rangeEnd = calendarInstant(end)!;
   return readReceipt<AgreementPeriod[]>({
-    rpc: 'rpc_get_my_agreement_periods', args: { p_from: start, p_to: end },
+    account, signal, rpc: 'rpc_get_my_agreement_periods', args: { p_from: start, p_to: end },
     errors: MESSAGES, fallback: 'PERIODS_UNAVAILABLE', invalid: 'PERIODS_UNAVAILABLE',
     decode: raw => {
       const r = record(raw);
