@@ -1,6 +1,7 @@
 import type { DogovorProjekcija } from '../../contracts/projections';
 import type { Ishod } from '../../data/ports';
 import type { ReviewContext } from '../../data/reviewsClientService';
+import { calendarInstant } from '../../lib/calendarTime';
 
 /**
  * The ratings a person GAVE, built only from what the app can already read (T4a, 2026-10-07): the person's Dogovori that are
@@ -49,8 +50,10 @@ export function givenRating(agreement: DogovorProjekcija, context: ReviewContext
 
 /** Newest rating first; the same instant keeps the order the Dogovori came in. */
 export const newestFirst = (rows: readonly GivenRating[]): GivenRating[] =>
-  rows.map((row, index) => ({ row, index })).sort((left, right) => Date.parse(right.row.createdAt) - Date.parse(left.row.createdAt) || left.index - right.index)
-    .map(entry => entry.row);
+  rows.map((row, index) => ({ row, index, at: calendarInstant(row.createdAt) })).sort((left, right) => {
+    if (left.at !== null && right.at !== null && left.at !== right.at) return left.at > right.at ? -1 : 1;
+    return left.index - right.index;
+  }).map(entry => entry.row);
 
 export type GivenStep = { rows: GivenRating[]; failed: string[] };
 
@@ -61,11 +64,11 @@ export type GivenStep = { rows: GivenRating[]; failed: string[] };
  */
 export async function readGivenStep(agreements: readonly DogovorProjekcija[], readContext: (agreementId: string) => Promise<Ishod<ReviewContext>>,
   isCurrent: () => boolean, concurrency = GIVEN_CONCURRENCY): Promise<GivenStep | null> {
-  const rows: GivenRating[] = [], failed: string[] = [];
+  const rows: (GivenRating | null | 'failed')[] = new Array(agreements.length);
   let next = 0;
   async function worker() {
     while (next < agreements.length && isCurrent()) {
-      const agreement = agreements[next++];
+      const index = next++, agreement = agreements[index];
       // Anything that goes wrong with one Dogovor (the read, or a receipt that is not what it should be) is that Dogovor
       // not being read, never a rating that is not there and never a step that stops.
       let outcome: GivenRating | null | 'failed';
@@ -74,12 +77,12 @@ export async function readGivenStep(agreements: readonly DogovorProjekcija[], re
         outcome = answer.ok ? givenRating(agreement, answer.podatak) : 'failed';
       } catch { outcome = 'failed'; }
       if (!isCurrent()) return;
-      if (outcome === 'failed') failed.push(agreement.id);
-      else if (outcome) rows.push(outcome);
+      rows[index] = outcome;
     }
   }
   await Promise.all(Array.from({ length: Math.min(concurrency, agreements.length) }, worker));
-  return isCurrent() ? { rows: newestFirst(rows), failed } : null;
+  return isCurrent() ? { rows: newestFirst(rows.filter((row): row is GivenRating => row != null && row !== 'failed')),
+    failed: agreements.filter((_agreement, index) => rows[index] === 'failed').map(agreement => agreement.id) } : null;
 }
 
 /** What the screen holds: the finished Dogovori, how many of them were asked about, and what came of it. */
@@ -103,4 +106,6 @@ export const afterNextGiven = (state: GivenState, step: GivenStep, asked: number
   ({ finished: state.finished, asked: state.asked + asked, rows: merged(state, step), failed: [...state.failed, ...step.failed.filter(id => !state.failed.includes(id))] });
 /** The state after the failed ones were read again: those that answered now are in, those that still did not stay failed. */
 export const afterRetryGiven = (state: GivenState, step: GivenStep, reread: readonly string[]): GivenState =>
-  ({ finished: state.finished, asked: state.asked, rows: merged(state, step), failed: [...state.failed.filter(id => !reread.includes(id)), ...step.failed] });
+  ({ finished: state.finished, asked: state.asked,
+    rows: newestFirst([...state.rows.filter(row => !reread.includes(row.agreementId) || step.failed.includes(row.agreementId)), ...step.rows]),
+    failed: [...state.failed.filter(id => !reread.includes(id)), ...step.failed] });

@@ -39,7 +39,7 @@ export type GivenRow = GivenRating & { onOpen: () => void };
 export type GivenView =
   | { kind: 'loading' } | { kind: 'error'; onRetry: () => void }
   | { kind: 'ready'; rows: readonly GivenRow[]; failed: number; onRetryFailed: () => void; older: boolean; onMore: () => void;
-      working: 'more' | 'retry' | null };
+      working: 'more' | 'retry' | 'refresh' | null };
 
 export function RatingsScreen({ tab, onTab, onBack, received, given, givenOpened }: {
   tab: RatingsTab; onTab: (tab: RatingsTab) => void; onBack: () => void;

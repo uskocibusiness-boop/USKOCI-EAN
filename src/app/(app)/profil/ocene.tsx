@@ -59,12 +59,12 @@ function OwnedRatings({ accountId }: { accountId: string | null }) {
     onBack={() => go(() => router.canGoBack() ? router.back() : router.replace('/profil'))}
     received={<ReceivedRatings view={receivedView(reputation, () => { void reputation.refresh(); })}
       comments={commentsBuilt ? <ReceivedReviewsSection photo={commentPhoto} refreshRevision={reviewRevision} /> : null} />}
-    given={<GivenTab refreshRevision={reviewRevision} open={agreementId => go(() => router.navigate({ pathname: '/dogovor/[id]', params: { id: agreementId } }))} />} />;
+    given={<GivenTab open={agreementId => go(() => router.navigate({ pathname: '/dogovor/[id]', params: { id: agreementId } }))} />} />;
 }
 
 /** The body of "Date". It is mounted only after the tab was opened, because mounting it is what reads the Dogovori. */
-function GivenTab({ open, refreshRevision }: { open: (agreementId: string) => void; refreshRevision: number }) {
-  const given = useGivenRatings(undefined, undefined, refreshRevision);
+function GivenTab({ open }: { open: (agreementId: string) => void }) {
+  const given = useGivenRatings();
   const view: GivenView = given.phase === 'loading' ? { kind: 'loading' } : given.phase === 'error' ? { kind: 'error', onRetry: given.refresh }
     : { kind: 'ready', rows: given.rows.map(row => ({ ...row, onOpen: () => open(row.agreementId) })), failed: given.failedCount,
       onRetryFailed: given.retryFailed, older: given.older, onMore: given.more, working: given.working };

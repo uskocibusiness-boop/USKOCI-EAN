@@ -27,3 +27,32 @@ test('received and given rows say the role in the same words',()=>{
  assert.match(read('src/ui/reviews/RatingsPresentation.tsx'),/row\.givenAs === 'WORKER' \? 'kad uskačete' : row\.givenAs === 'REQUESTER' \? 'kad tražite pomoć' : null/);
  assert.match(read('src/ui/reviews/ReceivedReviewsList.tsx'),/item\.receivedAs === 'WORKER' \? 'kad uskačete' : 'kad tražite pomoć'/);
 });
+
+// Actual mounted hook; pending reads must not unlock their replacement.
+test('given ratings retire an old page on blur and preserve the replacement read lock and owner',async()=>{
+ const {React,RTR,deferred,mount,unmount}=require('./ux-component-harness.cjs');
+ const agreements=Array.from({length:16},(_,i)=>({...agreement('uskocer'),id:`agreement-${i}`}));
+ let focused=true,session={user:{id:A},accountRevision:1},view,phase='initial';
+ const old=deferred(),fresh=deferred(),calls=[];
+ const empty={ok:true,podatak:{targetAccountId:B,review:null}};
+ const readContext=(id,owner)=>{calls.push({id,owner,phase});return phase==='old'?old.promise:phase==='refresh'?fresh.promise:Promise.resolve(empty);};
+ const readAgreements=async()=>agreements;
+ const h=createHarness({'expo-router':{useIsFocused:()=>focused},'src/store/sesija.ts':{useSesija:()=>session,sesijaSada:()=>session},
+  'src/data/agreementClientService.ts':{agreementClientService:{}},'src/data/reviewCommentsClientService.ts':{reviewCommentsClientService:{}},
+  'src/hooks/useFocusedResource.ts':{useFocusedResource:()=>({data:agreements,loading:false,error:false,refresh:async()=>{}})}});
+ const {useGivenRatings}=h.load('src/ui/reviews/useGivenRatings.ts');
+ function Probe(){view=useGivenRatings(readAgreements,readContext);return null;}
+ const r=await mount(Probe,{});
+ try{
+  assert.equal(view.older,true);assert.equal(calls.length,15);assert.equal(view.working,null);
+  phase='old';await RTR.act(async()=>view.more());assert.equal(calls.length,16);
+  focused=false;await RTR.act(async()=>r.update(React.createElement(Probe)));
+  focused=true;phase='refresh';await RTR.act(async()=>r.update(React.createElement(Probe)));
+  assert.equal(view.working,'refresh');assert.equal(calls.length,20);
+  await RTR.act(async()=>old.resolve(empty));
+  await RTR.act(async()=>{view.more();view.retryFailed();});assert.equal(calls.length,20);
+  await RTR.act(async()=>fresh.resolve(empty));assert.equal(calls.length,31);assert.equal(view.working,null);
+  phase='next';await RTR.act(async()=>view.more());assert.equal(calls.length,32);assert.equal(view.older,false);
+  assert.ok(calls.every(call=>call.owner.accountId===A&&call.owner.accountRevision===1));
+ }finally{await unmount(r);}
+});

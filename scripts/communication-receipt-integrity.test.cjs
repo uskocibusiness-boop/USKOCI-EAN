@@ -466,3 +466,23 @@ test('D12 public comment pagination snapshots the cursor and rejects duplicate l
  finish(page([item]));assert.equal((await pending).ok,true);assert.deepEqual(h.calls[0].args.p_after,{createdAt:stamp,reviewId:id(75)});
  h.set(page([item,{...item,reviewId:item.reviewId.toUpperCase()}]));assert.equal((await svc.list(profileId)).ok,false);
 });
+
+test('given ratings replace a successful retry, remove authoritative absence and retain only failed old rows',()=>{
+ const {afterRetryGiven}=harness().load('src/ui/reviews/givenRatings.ts');
+ const old=[1,2,3,4].map(n=>({agreementId:id(80+n),rating:5,createdAt:stamp,title:'Staro',comment:'Staro',person:null,givenAs:'WORKER'}));
+ const state={finished:[],asked:4,rows:old,failed:old.slice(0,3).map(row=>row.agreementId)};
+ const fresh={...old[0],comment:'Novo'};
+ const result=afterRetryGiven(state,{rows:[fresh],failed:[old[2].agreementId]},state.failed);
+ assert.deepEqual(result.rows.map(row=>[row.agreementId,row.comment]),[[old[2].agreementId,'Staro'],[old[3].agreementId,'Staro'],[old[0].agreementId,'Novo']]);
+ assert.deepEqual(result.failed,[old[2].agreementId]);assert.equal(result.asked,4);
+});
+test('given ratings preserve exact timestamp order and original Agreement order for equal instants',async()=>{
+ const {readGivenStep}=harness().load('src/ui/reviews/givenRatings.ts');
+ const agreements=[1,2,3].map(n=>({id:id(90+n),naslov:`Dogovor ${n}`,stanje:'COMPLETED',ucesnici:[]}));
+ const resolvers=new Map();const pending=readGivenStep(agreements,agreementId=>new Promise(resolve=>resolvers.set(agreementId,resolve)),()=>true);
+ const answer=(createdAt)=>({ok:true,podatak:{review:{rating:5,createdAt,comment:null},targetAccountId:other}});
+ resolvers.get(agreements[2].id)(answer('2026-12-08T12:00:00.000002Z'));
+ resolvers.get(agreements[1].id)(answer('2026-12-08T12:00:00.000001Z'));
+ resolvers.get(agreements[0].id)(answer('2026-12-08T13:00:00.000001+01:00'));
+ const result=await pending;assert.deepEqual(result.rows.map(row=>row.agreementId),[agreements[2].id,agreements[0].id,agreements[1].id]);
+});
