@@ -53,7 +53,7 @@ export function decodeCandidatesPage(raw: unknown, request: CandidatesPageReques
   let counts: CandidatesCounts | null = null;
   if (request.cursor === null) {
     const c = record(data.counts);
-    if (!c || !Number.isSafeInteger(c.total) || (c.total as number) < data.items.length || (!data.hasMore && c.total !== data.items.length)) return null;
+    if (!c || !Number.isSafeInteger(c.total) || (data.hasMore ? (c.total as number) <= data.items.length : c.total !== data.items.length)) return null;
     counts = { total: c.total as number };
   } else if (data.counts !== null && data.counts !== undefined) return null;
   let previous: Position | null = null;

@@ -137,3 +137,14 @@ test('missing server basis cannot settle a pending TOTAL command',()=>{
   assert.equal(observed(pendingReview('TOTAL'),observedRow),false);
   assert.equal(observed(pendingReview('TOTAL'),{...observedRow,priceBasis:'TOTAL'}),true);
 });
+
+
+test('candidate cannot be selected with an unreviewed price, stale submitted revision or insufficient remaining slots',()=>{
+ const valid={...wire,applicationPriceBasis:'HOURLY',responseNeedRevision:3,priceReviewRequired:false};
+ assert.equal(mapCandidate(valid).mozeIzabrati,true);
+ for(const patch of [{priceReviewRequired:true},{responseNeedRevision:2},{remainingSlots:1}]){
+  const row=mapCandidate({...valid,...patch});assert.equal(row.mozeIzabrati,false);assert.equal(row.cena.iznos,1200);
+ }
+ assert.throws(()=>mapCandidate({...valid,responseNeedRevision:4}),/RESPONSE_REVISION/);
+ assert.throws(()=>mapCandidate({...valid,priceReviewRequired:'false'}),/PRICE_REVIEW/);
+});

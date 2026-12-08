@@ -118,6 +118,10 @@ export function decodeApplicationServiceResult(raw: unknown, input: ApplicationS
 export const applicationServiceClientService = {
   /** prepare=false is strictly read-only, including after an uncertain Save. */
   async read(input: ApplicationServiceIntent, prepare = false, modes?:readonly ApplicationServiceMode[], declaration?:ApplicationServiceDeclaration, identity?:ApplicationServiceIdentity) {
+    // Keep the dispatched offer identity and declaration stable until readback.
+    input = { ...input };
+    declaration = declaration ? { ...declaration } : undefined;
+    identity = identity ? { ...identity } : undefined;
     if (!valid(input)) return failure('APPLICATION_SERVICE_INPUT_INVALID', errors.APPLICATION_SERVICE_INPUT_INVALID);
     // WI-23 A: the server has only the 5-argument signature; no read or prepare is sent while the flag is off.
     if (!applicationServiceOfferV2Built()) return failure('APPLICATION_SERVICE_OFFER_UNAVAILABLE', 'Usluga nije dodata. Možete je dodati u JA MOGU.');

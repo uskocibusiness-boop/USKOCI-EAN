@@ -28,7 +28,7 @@ function deferred() {
   let resolve; const promise = new Promise(done => { resolve = done; });
   return { promise, resolve };
 }
-function harness(wireResult = found(), { scopeV2 = false } = {}) {
+function harness(wireResult = found(), { scopeV2 = false, offerV2 = false } = {}) {
   const account = { accountId, accountRevision: 1 };
   const session = { user: { id: accountId }, accountRevision: 1 };
   const lifecycle = { focused: true };
@@ -60,7 +60,7 @@ function harness(wireResult = found(), { scopeV2 = false } = {}) {
     };
   }, rpc(name, args) {
     const call={name,args}; calls.push(call);
-    assert.ok(['rpc_read_response_submit_result','rpc_read_response_submit_result_with_scope_v2','rpc_read_response_submit_result_with_capacity_v1','rpc_read_selection_result','rpc_get_application_provider_capacity_v1','rpc_list_need_candidates','rpc_list_need_candidates_page','rpc_list_my_applications','rpc_list_my_applications_page'].includes(name), 'recovery may never dispatch the submit writer');
+    assert.ok(['rpc_read_response_submit_result','rpc_read_response_submit_result_with_scope_v2','rpc_read_response_submit_result_with_capacity_v1','rpc_read_selection_result','rpc_get_application_provider_capacity_v1','rpc_list_need_candidates','rpc_list_need_candidates_page','rpc_list_my_applications','rpc_list_my_applications_page',...(offerV2?['rpc_worker_service_from_application']:[])].includes(name), 'recovery may never dispatch the submit writer');
     const promise=(async()=>{
       if (controls.rpcHook) await controls.rpcHook(name, args);
       if (controls.failRpc) throw new Error('network unavailable');
@@ -72,9 +72,15 @@ function harness(wireResult = found(), { scopeV2 = false } = {}) {
     'src/data/supabaseClient.ts': { supabaseKlijent: () => wire },
     'src/store/sesija.ts': { sesijaSada: () => session },
     // WI-23 A: a build flag; the scope_v2 server functions are not on DEV (SELECT 04.12.2026).
-    'src/data/applicationServiceOfferGate.ts': { applicationScopeV2Built: () => scopeV2,
+    'src/data/applicationServiceOfferGate.ts': { applicationScopeV2Built: () => scopeV2, applicationServiceOfferV2Built: () => offerV2,
       APPLICATION_SCOPE_V2_UNAVAILABLE: 'APPLICATION_EXECUTION_SCOPE_UNAVAILABLE', APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE: 'Izbor načina izvršenja još nije dostupan. Osvežite zadatak.' },
   };
+  // Direct-offer transport regression isolates the nested worker review decoder;
+  // its signed schema is separately exercised by the worker review suite.
+  if(offerV2){
+    stubs['src/data/workerAiClientService.ts']={decodeWorkerAiReview:r=>r,workerAiClientService:{save:()=>{throw Error('NO_SAVE');}}};
+    stubs['src/contracts/serviceHandoff.ts']={decodeServiceHandoff:()=>null};
+  }
   const cache = new Map();
   function load(relative) {
     if (stubs[relative]) return stubs[relative];
@@ -425,4 +431,40 @@ test('personal application readers share owned transport and refuse duplicate or
  controller.abort();
  await assert.rejects(pageReader.mojePrijaveStrana(params,{signal:controller.signal}),/OWN_APPLICATIONS_PAGE_UNAVAILABLE/);
  assert.equal(paged.calls.length,1);
+});
+
+
+test('candidate page uses the dispatched limit and cursor, rejects contradictory first-page counts',async()=>{
+  const item={responseId,workerProfileId:profileId,needRevision:3,responseNeedRevision:3,version:1,contentHash:'a'.repeat(64),
+    proposedStartAt:null,proposedEndAt:null,state:'SELECTABLE',canSelect:true,priceRsd:1200,coveredSlots:2,remainingSlots:5,
+    applicationPriceBasis:'HOURLY',currency:'RSD',applicationEvidence:{schema:'LEGACY_UNPROVEN'},sortAt:'2026-12-07T12:00:00Z'};
+  const envelope={items:[item],hasMore:true,counts:{total:2},asOf:'2026-12-07T12:00:00Z'};
+  const h=harness(envelope),svc=h.load('src/data/candidateClientService.ts').candidateClientService;
+  const req={limit:1,cursor:null},gate=deferred(),started=deferred();
+  h.controls.rpcHook=async()=>{started.resolve();await gate.promise;};
+  const pending=svc.prijaveZaPotrebuStrana(needId,req);await started.promise;req.limit=10;req.cursor={at:item.sortAt,id:responseId};gate.resolve();
+  assert.equal((await pending).items.length,1);assert.equal(h.calls[0].args.p_limit,1);
+  const bad=harness({...envelope,counts:{total:1}});
+  await assert.rejects(bad.load('src/data/candidateClientService.ts').candidateClientService.prijaveZaPotrebuStrana(needId,{limit:1,cursor:null}),/CANDIDATE_PAGE_INVALID/);
+});
+
+
+test('direct offer read and prepare bind the original application, category, modes and declaration through readback',async()=>{
+  const intent={accountId,accountRevision:1,applicationId:responseId,applicationVersion:1,needId,profileId};
+  const categoryId=profileId, service='Krečenje', offer={service,categoryId,modes:['ON_SITE'],providerCapacity:'PRIVATE',capacityRevision:1};
+  const common={accountId,applicationId:responseId,applicationVersion:1,needId,profileId};
+  for(const prepare of [false,true]){
+    const review={conversationId:needId,profileId,activate:false,canAccept:true,classificationState:'READY',classificationCatalogSchema:'CATALOG_TREE_V2',
+      applicationServiceSource:{applicationId:responseId,applicationVersion:1,needId,categoryId,service,selectedModes:['ON_SITE'],capacity:'PRIVATE',previousRevision:1},
+      classificationCandidates:[{schema:'CATALOG_TREE_V2',action:'REUSE_EXISTING',categoryId,service,mode:'ON_SITE',handoff:null}]};
+    const data=prepare?{...common,state:'READY',service,mode:'ON_SITE',categoryId,handoff:null,review,selectedModes:['ON_SITE']}:{...common,state:'NONE',offer};
+    const h=harness(data,{offerV2:true}),svc=h.load('src/data/applicationServiceClientService.ts').applicationServiceClientService;
+    const gate=deferred(),started=deferred();h.controls.rpcHook=async()=>{started.resolve();await gate.promise;};
+    const input={...intent},declaration={capacity:'PRIVATE',previousRevision:1},identity={categoryId,service},modes=['ON_SITE'];
+    const pending=svc.read(input,prepare,modes,declaration,identity);await started.promise;
+    input.applicationVersion=2;input.needId=responseId;declaration.capacity='BUSINESS';identity.service='Druga usluga';modes[0]='REMOTE';gate.resolve();
+    const result=await pending;assert.equal(result.ok,true,JSON.stringify(result));assert.equal(h.calls.length,1);
+    assert.equal(h.calls[0].args.p_expected_application_version,1);
+    if(prepare){assert.equal(h.calls[0].args.p_provider_capacity,'PRIVATE');assert.equal(h.calls[0].args.p_expected_service_label,service);assert.deepEqual(h.calls[0].args.p_execution_modes,['ON_SITE']);}
+  }
 });

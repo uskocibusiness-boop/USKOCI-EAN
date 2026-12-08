@@ -67,6 +67,8 @@ function mapCandidate(raw: any): KandidatProjekcija {
   if (!uuid(raw.responseId)) throw new Error('CANDIDATE_RESPONSE_ID_MISSING');
   if (!uuid(raw.workerProfileId)) throw new Error('CANDIDATE_PROFILE_ID_MISSING');
   if (!positiveInteger(raw.needRevision)) throw new Error('CANDIDATE_NEED_REVISION_INVALID');
+  if (raw.responseNeedRevision !== undefined && (!positiveInteger(raw.responseNeedRevision) || raw.responseNeedRevision > raw.needRevision)) throw new Error('CANDIDATE_RESPONSE_REVISION_INVALID');
+  if (raw.priceReviewRequired !== undefined && typeof raw.priceReviewRequired !== 'boolean') throw new Error('CANDIDATE_PRICE_REVIEW_INVALID');
   if (!Number.isInteger(raw.version) || raw.version < 1) throw new Error('CANDIDATE_VERSION_INVALID');
   if (typeof raw.contentHash !== 'string' || !/^[a-f0-9]{64}$/.test(raw.contentHash)) throw new Error('CANDIDATE_HASH_INVALID');
   const from = calendarInstant(raw.proposedStartAt), to = calendarInstant(raw.proposedEndAt);
@@ -124,6 +126,8 @@ function mapCandidate(raw: any): KandidatProjekcija {
     napomena: typeof raw.scopeNote === 'string' ? raw.scopeNote : '',
     stanje: raw.state,
     mozeIzabrati: raw.canSelect === true && raw.state === 'SELECTABLE' && raw.calendarConflict !== true && raw.executionScopeReviewRequired !== true
+      && raw.priceReviewRequired !== true && raw.coveredSlots <= raw.remainingSlots
+      && (raw.responseNeedRevision === undefined || raw.responseNeedRevision === raw.needRevision)
       && (raw.applicationPriceBasis === 'TOTAL' || raw.applicationPriceBasis === 'HOURLY'),
     ...(raw.calendarConflict !== undefined ? { terminZauzet: raw.calendarConflict } : {}),
     dokazPrijave: evidence,
@@ -164,6 +168,7 @@ export const candidateClientService: CandidateService = {
     const id = potrebaId.trim();
     if (!id) throw new Error('CANDIDATE_PAGE_NEED_REQUIRED');
     if (!isCandidatesPageRequest(request)) throw new Error('CANDIDATE_PAGE_INVALID');
+    request = { limit: request.limit, cursor: request.cursor ? { ...request.cursor } : null };
     const args: Record<string, unknown> = { p_need_id: id, p_limit: request.limit };
     if (request.cursor) { args.p_after_at = request.cursor.at; args.p_after_id = request.cursor.id; }
     const result = await readReceipt({
