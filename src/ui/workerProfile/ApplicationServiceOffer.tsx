@@ -10,9 +10,19 @@ import { applicationServiceOfferV2Built } from '../../data/applicationServiceOff
 
 /** One opt-in for the service of the submitted application. Preparing the signed
  * document is internal; reopening/checking never restores consent or retries Save. */
-export function ApplicationServiceOffer({ input, openProfile, receiptOnly = false, onDismiss }: {
+type ApplicationServiceOfferProps = {
   input: ApplicationServiceIntent; openProfile: () => void; receiptOnly?: boolean; onDismiss?: () => void;
-}) {
+};
+
+export function ApplicationServiceOffer(props: ApplicationServiceOfferProps) {
+  const { accountId, accountRevision, applicationId, applicationVersion, needId, profileId } = props.input;
+  // The mounted view, not just asynchronous callbacks, belongs to this exact
+  // application/account incarnation. A pending new read must never display
+  // the previous owner's service, consent, error or confirmation.
+  return <OwnedApplicationServiceOffer key={JSON.stringify([accountId, accountRevision, applicationId, applicationVersion, needId, profileId])} {...props} />;
+}
+
+function OwnedApplicationServiceOffer({ input, openProfile, receiptOnly = false, onDismiss }: ApplicationServiceOfferProps) {
   const owner = useMemo(() => ({ input: { ...input }, focused: false, generation: 0, busy: false, explicitAddition: false,
     checkOnIdle: false, dismissed: false, offerKey: null as string|null, selection: null as readonly ApplicationServiceMode[]|null, capacitySelection: null as ApplicationServiceCapacity|null, capacityRevision: null as number|null, cancelWait: null as (() => void) | null }),
     [input.accountId, input.accountRevision, input.applicationId, input.applicationVersion, input.needId, input.profileId]);

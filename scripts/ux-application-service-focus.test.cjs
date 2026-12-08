@@ -185,3 +185,21 @@ test('UX01 changed canonical offer resets previously selected modes and capacity
  assert.equal(target(h.r,add).props.disabled,true);
  assert.equal(count(h,'save'),0);assert.ok(h.calls.every(x=>x.kind!=='read'||!x.prepare));await h.stop();
 });
+
+ test('UX01 pending new owner read never renders the old service or consent',async()=>{
+ const pending=deferred();
+ const offer={state:'NONE',offer:{service:'Časovi francuskog',categoryId:'old-category',modes:['ON_SITE','REMOTE'],providerCapacity:null,capacityRevision:0}};
+ const h=await setup([{ok:true,podatak:offer},pending.promise]);
+ await press(target(h.r,'Na oba načina'));await press(target(h.r,'Kao privatno lice'));
+ assert.equal(target(h.r,'Dodajte').props.disabled,false);
+ const priorClick=target(h.r,'Dodajte').props.onPress;
+ await RTR.act(async()=>h.r.update(React.createElement(h.C,{input:{...input,accountId:'new-owner',accountRevision:2},openProfile:()=>{}})));
+ assert.equal(nodes(h.r,n=>n.type==='T'&&JSON.stringify(n.props.children).includes('Časovi francuskog')).length,0);
+ assert.equal(nodes(h.r,n=>n.type==='V2Action'&&n.props.label==='Na oba načina').length,0);
+ await RTR.act(async()=>priorClick());
+ assert.equal(count(h,'save'),0);assert.ok(h.calls.every(c=>c.kind!=='read'||!c.prepare));
+ await RTR.act(async()=>pending.resolve({ok:true,podatak:{...offer,offer:{...offer.offer,service:'Časovi engleskog',categoryId:'new-category'}}}));
+ assert.equal(target(h.r,'Dodajte').props.disabled,true);
+ assert.equal(nodes(h.r,n=>n.type==='T'&&JSON.stringify(n.props.children).includes('Časovi engleskog')).length,1);
+ await h.stop();
+ });
