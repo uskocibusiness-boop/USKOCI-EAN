@@ -1,3 +1,4 @@
+import { calendarInstant } from '../lib/calendarTime';
 import type { Ishod } from './ports';
 import { readReceipt, record, timestamp } from './serverReceipt';
 export type PushReadinessState = 'OPERATIONAL' | 'DEGRADED' | 'NOT_READY' | 'UNKNOWN';
@@ -14,9 +15,9 @@ function decode(raw: unknown): PushReadiness | null {
     typeof r.fresh !== 'boolean' || typeof r.expiredLease !== 'boolean' || typeof r.overdueBacklog !== 'boolean' ||
     r.authoritative !== true || r.evidenceScope !== 'TRANSPORT_ONLY' ||
     (r.observedAt === null ? r.senderVersion !== null || r.lastSuccessAt !== null : r.senderVersion !== 'PRE_V3_PUSH_READINESS_V1') ||
-    (r.lastSuccessAt !== null && (r.observedAt === null || Date.parse(r.lastSuccessAt) > Date.parse(r.observedAt)))) return null;
-  const age = r.observedAt === null ? null : Date.parse(r.checkedAt) - Date.parse(r.observedAt);
-  const fresh = age !== null && age >= 0 && age < 300_000;
+    (r.lastSuccessAt !== null && (r.observedAt === null || calendarInstant(r.lastSuccessAt)! > calendarInstant(r.observedAt)!))) return null;
+  const age = r.observedAt === null ? null : calendarInstant(r.checkedAt)! - calendarInstant(r.observedAt)!;
+  const fresh = age !== null && age >= 0n && age < 300_000_000n;
   if (r.fresh !== fresh || r.senderDeployment !== (fresh ? 'RUNTIME_OBSERVED' : 'UNKNOWN')) return null;
   if (!fresh) {
     if (r.state !== 'UNKNOWN' || r.senderConfiguration !== 'UNKNOWN' ||
@@ -27,7 +28,7 @@ function decode(raw: unknown): PushReadiness | null {
   else if (r.expiredLease || r.overdueBacklog) {
     if (r.state !== 'DEGRADED' || r.reason !== (r.expiredLease ? 'EXPIRED_LEASE' : 'OVERDUE_BACKLOG')) return null;
   } else if (r.state === 'OPERATIONAL') {
-    if (r.reason !== 'HEALTHY_TRANSPORT_TICK' || r.lastSuccessAt !== r.observedAt) return null;
+    if (r.reason !== 'HEALTHY_TRANSPORT_TICK' || calendarInstant(r.lastSuccessAt) !== calendarInstant(r.observedAt)) return null;
   } else if (r.state === 'DEGRADED') {
     if (r.reason !== 'LAST_TICK_UNHEALTHY') return null;
   } else if (r.state !== 'UNKNOWN' || r.reason !== 'SUCCESSFUL_TICK_NOT_OBSERVED') return null;

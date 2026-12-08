@@ -250,3 +250,65 @@ test('explicit worker review preserves selected modes while allowing honest inco
   assert.equal((await svc.prepareConfirmed(conversationId,1,false,[slot])).podatak.classificationState,'PENDING_CLASSIFICATION');
  }finally{for(const [i,n] of names.entries())if(old[i]===undefined)delete process.env[n];else process.env[n]=old[i];}
 });
+
+test('push readiness preserves exact five-minute freshness and rejects a future tick',async()=>{
+ const h=harness(),svc=h.load('src/data/pushReadinessClientService.ts').pushReadinessClientService;
+ const observedAt='2026-12-08T12:00:00.123456Z';
+ const row={state:'OPERATIONAL',reason:'HEALTHY_TRANSPORT_TICK',checkedAt:'2026-12-08T12:05:00.123455Z',observedAt,lastSuccessAt:observedAt,
+ freshnessSeconds:300,overdueWindowSeconds:900,fresh:true,senderVersion:'PRE_V3_PUSH_READINESS_V1',senderDeployment:'RUNTIME_OBSERVED',senderConfiguration:'ENABLED',expiredLease:false,overdueBacklog:false,evidenceScope:'TRANSPORT_ONLY',authoritative:true};
+ h.set(response(row));assert.equal((await svc.read()).podatak.state,'OPERATIONAL');
+ h.set(response({...row,checkedAt:'2026-12-08T13:05:00.123455+01:00',lastSuccessAt:'2026-12-08T13:00:00.123456+01:00'}));assert.equal((await svc.read()).ok,true);
+ for(const patch of [{checkedAt:'2026-12-08T12:05:00.123456Z'},{checkedAt:'2026-12-08T12:00:00.123455Z'},{lastSuccessAt:'2026-12-08T12:00:00.123457Z'}]){
+  h.set(response({...row,...patch}));assert.equal((await svc.read()).ok,false);
+ }
+ const stale={...row,checkedAt:'2026-12-08T12:05:00.123456Z',fresh:false,senderDeployment:'UNKNOWN',senderConfiguration:'UNKNOWN',state:'UNKNOWN',reason:'STALE_RUNTIME_OBSERVATION'};
+ h.set(response(stale));assert.equal((await svc.read()).podatak.state,'UNKNOWN');
+});
+test('push registration and rotation preserve original identity and reject non-string platform and same logical device',async()=>{
+ const h=harness(),svc=h.load('src/data/pushDeviceClientService.ts').pushDeviceClientService;
+ const previous={kind:'DEVICE',id:assetId,revision:2,token:'ExpoPushToken[old]',platform:'ANDROID'};
+ const row={id:other,revision:1,active:true,platform:'ANDROID',lastSeenAt:stamp,sessionBound:true};
+ h.set(response({...row,exists:true,platform:['ANDROID']}));assert.equal((await svc.read(h.scope,'ExpoPushToken[new]')).ok,false);
+ h.set(response({kind:'DEVICE',id:assetId,revision:2,expoPushToken:previous.token,platform:['ANDROID']}));assert.equal((await svc.sessionDevice(h.scope)).ok,false);
+ h.set(response({...row,id:assetId.toUpperCase(),previousDeviceId:assetId,previousRevision:3}));assert.equal((await svc.rotate(h.scope,previous,'ExpoPushToken[new]','ANDROID')).ok,false);
+ let finish;h.set(()=>new Promise(resolve=>{finish=resolve;}));const pending=svc.rotate(h.scope,previous,'ExpoPushToken[new]','ANDROID');previous.id=other;previous.revision=5;
+ finish(response({...row,previousDeviceId:assetId,previousRevision:3}));assert.equal((await pending).podatak.id,other);
+});
+test('logout push revocation accepts only explicit transport success and the original account',async()=>{
+ const h=harness(),{revokePushBeforeLogout:revoke}=h.load('src/data/pushDeviceClientService.ts');
+ h.set({data:{userId:accountId,revoked:true}});assert.equal(await revoke(h.scope),false);
+ let finish;const scope={...h.scope};h.set(()=>new Promise(resolve=>{finish=resolve;}));const pending=revoke(scope);scope.accountId=other;scope.accountRevision=2;
+ finish(response({userId:accountId,revoked:true}));assert.equal(await pending,true);
+ h.set(()=>{h.session.accountRevision++;return response({userId:accountId,revoked:true});});assert.equal(await revoke(h.scope),false);
+});
+
+const pagingFilter={text:'',price:'all',where:'onsite',places:1,when:'any',dates:null,place:null};
+function pagingAnswer(request){
+ const continuation=!!request.after,common={version:'DISCOVERY_V1',asOf:precise,filterKey:key,anchor};
+ if(request.mode==='PLACES'){
+  const row={key:continuation?'novi sad':'beograd',text:continuation?'Novi Sad':'Beograd',count:1};
+  return {...common,mode:'PLACES',items:[row],hasMore:!continuation,nextCursor:continuation?null:row,counts:{kind:'exact_live',observedAt:precise,everywhere:2,inArea:null}};
+ }
+ const row=discoveryItem({id:id(continuation?60:61)});
+ return pageResult([row],{hasMore:!continuation,nextCursor:continuation?null:{scopeKey:key,section:0,sortAt:precise,id:row.id},counts:{kind:'exact_live',observedAt:precise,mapped:2,listed:2,inArea:2,withoutPoint:0,undated:2}});
+}
+for(const domain of ['PAGE','MEMBERS','PLACES'])test(`discovery ${domain} continuation cannot cancel pending first read`,async()=>{
+ const h=harness(),make=h.load('src/data/discoveryV1Owner.ts').createDiscoveryV1Owner,calls=[];let pause=false,finish;
+ const owner=make((request,signal)=>{calls.push({request,signal});return pause?new Promise(resolve=>{finish=resolve;}):Promise.resolve(pagingAnswer(request));});
+ owner.begin(pagingFilter,{kind:'ALL'},1);await owner.firstPage();
+ const first=domain==='PAGE'?()=>owner.firstPage():domain==='MEMBERS'?()=>owner.firstMembers({lat:45.25,lng:19.84},1):()=>owner.firstPlaces('Novi',null,1);
+ const next=domain==='PAGE'?()=>owner.nextPage():domain==='MEMBERS'?()=>owner.nextMembers():()=>owner.nextPlaces();
+ if(domain!=='PAGE')await first();
+ pause=true;const refreshing=first(),call=calls.at(-1),count=calls.length;
+ assert.deepEqual(await next(),{kind:'noop',reason:'FIRST_PAGE_PENDING'});assert.equal(calls.length,count);assert.equal(call.signal.aborted,false);
+ pause=false;finish(pagingAnswer(call.request));assert.equal((await refreshing).kind,'applied');
+ assert.equal((await next()).kind,'applied');assert.equal(calls.length,count+1);owner.retire();
+});
+test('discovery search repeated load-more does not restart a pending request',async()=>{
+ const h=harness(),make=h.load('src/data/discoveryV1SearchOwner.ts').createDiscoveryV1SearchOwner,calls=[];let finish;
+ const search=make((request,signal)=>{calls.push({request,signal});return request.after?new Promise(resolve=>{finish=resolve;}):Promise.resolve(pagingAnswer(request));});
+ const view=h.load('src/data/marketplaceView.ts').initialMarketplaceView();await search.preview({...view,where:'onsite'},null,1);
+ const pending=search.nextPlaces(),call=calls.at(-1),count=calls.length;
+ assert.equal((await search.nextPlaces()).kind,'noop');assert.equal(calls.length,count);assert.equal(call.signal.aborted,false);
+ finish(pagingAnswer(call.request));assert.equal((await pending).kind,'applied');assert.equal(search.snapshot().places.length,2);search.retire();
+});

@@ -145,7 +145,7 @@ export function createDiscoveryV1SearchOwner(transport:DiscoveryV1OwnerTransport
 
   async function nextPlaces(){
     const g=generation,key=state.key,base=placesBase,cursor=placesCursor,anchor=placesAnchor;
-    if(!active||state.status!=='ready'||!key||!base||!state.placeHasMore||!cursor||!anchor)
+    if(!active||state.status!=='ready'||state.placePaging||!key||!base||!state.placeHasMore||!cursor||!anchor)
       return {kind:'noop' as const,snapshot:snapshot()};
     placesController?.abort();const own=new AbortController();placesController=own;
     state={...state,placePaging:true};

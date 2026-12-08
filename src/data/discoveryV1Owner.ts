@@ -41,7 +41,7 @@ export type DiscoveryV1OwnerSnapshot = {
 export type DiscoveryV1OwnerResult<T> =
   | { kind: 'applied'; value: T }
   | { kind: 'stale' }
-  | { kind: 'noop'; reason: 'NO_INTENT' | 'NO_PAGE_ANCHOR' | 'NO_MORE' | 'NO_PLACES_CHAIN' };
+  | { kind: 'noop'; reason: 'NO_INTENT' | 'NO_PAGE_ANCHOR' | 'NO_MORE' | 'NO_PLACES_CHAIN' | 'FIRST_PAGE_PENDING' };
 
 type Intent = { filter: DiscoveryV1Filter; scope: DiscoveryV1Scope; pageLimit: number };
 type Token = { epoch: number; sequence: number };
@@ -49,7 +49,7 @@ type PlacesBase = { prefix: string; facetArea: DiscoveryV1Bounds | null; limit: 
 type MembersBase = { point: DiscoveryV1Point; limit: number };
 
 const stale = <T>(): DiscoveryV1OwnerResult<T> => ({ kind: 'stale' });
-const noop = <T>(reason: 'NO_INTENT' | 'NO_PAGE_ANCHOR' | 'NO_MORE' | 'NO_PLACES_CHAIN'): DiscoveryV1OwnerResult<T> => ({ kind: 'noop', reason });
+const noop = <T>(reason: 'NO_INTENT' | 'NO_PAGE_ANCHOR' | 'NO_MORE' | 'NO_PLACES_CHAIN' | 'FIRST_PAGE_PENDING'): DiscoveryV1OwnerResult<T> => ({ kind: 'noop', reason });
 const applied = <T>(value: T): DiscoveryV1OwnerResult<T> => ({ kind: 'applied', value });
 
 const validLimit = (value: number, max: number, code: string) => {
@@ -163,6 +163,8 @@ export function createDiscoveryV1Owner(transport: DiscoveryV1OwnerTransport, isC
     if (!previous || !previous.hasMore || !previousCursor || !pageAnchor) return Promise.resolve(noop('NO_MORE'));
     const flightKey = [epoch, pageSequence, cursorIdentity(previousCursor)].join(':');
     if (nextPageFlight?.key === flightKey) return nextPageFlight.promise;
+    // A continuation cannot cancel a first read for a newer intent.
+    if (pageAbort) return Promise.resolve(noop('FIRST_PAGE_PENDING'));
     const sequence = ++pageSequence, token = { epoch, sequence };
     abort(pageAbort);
     const controller = new AbortController(); pageAbort = controller;
@@ -253,6 +255,8 @@ export function createDiscoveryV1Owner(transport: DiscoveryV1OwnerTransport, isC
     if (!current.hasMore || !previousCursor) return Promise.resolve(noop('NO_MORE'));
     const flightKey = [epoch, placesSequence, placeCursorIdentity(previousCursor)].join(':');
     if (nextPlacesFlight?.key === flightKey) return nextPlacesFlight.promise;
+    // A continuation cannot cancel a first read for a newer intent.
+    if (placesAbort) return Promise.resolve(noop('FIRST_PAGE_PENDING'));
     const sequence = ++placesSequence, token = { epoch, sequence };
     abort(placesAbort);
     const controller = new AbortController(); placesAbort = controller;
@@ -317,6 +321,8 @@ export function createDiscoveryV1Owner(transport: DiscoveryV1OwnerTransport, isC
     if (!current.hasMore || !previousCursor || !pageAnchor) return Promise.resolve(noop('NO_MORE'));
     const flightKey = [epoch, membersSequence, cursorIdentity(previousCursor)].join(':');
     if (nextMembersFlight?.key === flightKey) return nextMembersFlight.promise;
+    // A continuation cannot cancel a first read for a newer intent.
+    if (membersAbort) return Promise.resolve(noop('FIRST_PAGE_PENDING'));
     const sequence = ++membersSequence, token = { epoch, sequence };
     abort(membersAbort);
     const controller = new AbortController(); membersAbort = controller;
