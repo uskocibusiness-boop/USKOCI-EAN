@@ -811,6 +811,8 @@ begin
  select * into p from public.app_profiles where account_id=auth.uid() and kind='WORKER' for update;
  if r.revision<>s.revision or r.base_hash<>private.worker_ai_source_hash(auth.uid()) or r.expires_at<clock_timestamp()
   or r.envelope->'profile'<>s.candidate or r.envelope->'canAccept'<>'true'::jsonb or s.safety in ('BLOCK','REVIEW')
+ -- New V2 writes require the same ALLOW state as the visible review. Historical committed replay returned above.
+ or (v_v2 and s.safety is distinct from 'ALLOW')
   or exists(select 1 from private.worker_ai_turns where conversation_id=s.conversation_id and state='PROCESSING')
  then raise exception 'WORKER_AI_STALE' using errcode='PT409'; end if;
  if p.id is not null and (p.id<>s.profile_id or p.profile_status not in ('DRAFT','ACTIVE')) then raise exception 'WORKER_PROFILE_RESTRICTED' using errcode='42501'; end if;

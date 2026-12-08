@@ -853,6 +853,18 @@ test('AI-15.3 existing owned binding candidate is source-only and pairs V2 with 
   await db.query("insert into private.worker_ai_reviews(id,account_id,base_hash,envelope,created_at,expires_at,conversation_id,revision) values($1,$2,'base',$3::jsonb,statement_timestamp()-interval '1 hour',statement_timestamp()+interval '1 hour',$4,1)",[review2,owner2,JSON.stringify(saveSigned),conversation2]);
   const saveWorker=async()=>(await db.query("select public.rpc_save_worker_ai_review($1,$2,$3) v",[review2,saveSigned.displayedContentDigest,request2])).rows[0].v;
   const rowCount=async(table,column,value)=>(await db.query("select count(*)::int n from "+table+" where "+column+"=$1",[value])).rows[0].n;
+  // A signed READY review is not permission to write while its session still needs clarification.
+  for (const safety of ['CLARIFY','REVIEW','BLOCK']) {
+    await db.query("update private.worker_ai_sessions set safety=$2 where conversation_id=$1",[conversation2,safety]);
+    await assert.rejects(saveWorker(),/WORKER_AI_STALE/);
+    assert.equal(await rowCount('public.app_profiles','id',profile2),0);
+    assert.equal(await rowCount('private.worker_ai_saves','review_id',review2),0);
+    assert.equal(await rowCount('private.work_taxonomy_review_batches_v1','request_key',request2),0);
+    assert.equal(await rowCount('private.provider_capacity_declarations_v1','account_id',owner2),0);
+    assert.equal(await rowCount('private.fixture_requeues','account_id',owner2),0);
+    assert.deepEqual(await boundSnapshot(db),snapshot2);
+  }
+  await db.query("update private.worker_ai_sessions set safety='ALLOW' where conversation_id=$1",[conversation2]);
   // Old direct-offer / pre-cutover review must not mutate the canonical profile.
   await db.query("update private.worker_ai_reviews set envelope=envelope-'classificationCatalogSchema' where id=$1",[review2]);
   await assert.rejects(saveWorker(),/WORKER_AI_STALE/);
@@ -879,6 +891,10 @@ test('AI-15.3 existing owned binding candidate is source-only and pairs V2 with 
   await db.exec("alter table private.work_taxonomy_worker_bindings_v1 drop constraint fixture_save_abort");
   const saved2=await saveWorker();assert.equal(saved2.profileStatus,'ACTIVE');assert.equal(saved2.authoritative,true);
   assert.deepEqual(await saveWorker(),saved2);
+  // A completed receipt is read-only replay, not another admission or mutation.
+  await db.query("update private.worker_ai_sessions set safety='CLARIFY' where conversation_id=$1",[conversation2]);
+  assert.deepEqual(await saveWorker(),saved2);
+  await db.query("update private.worker_ai_sessions set safety='ALLOW' where conversation_id=$1",[conversation2]);
   assert.equal(await rowCount('private.fixture_requeues','account_id',owner2),1);
   assert.equal(await rowCount('private.worker_ai_saves','review_id',review2),1);
   assert.equal(await rowCount('private.work_taxonomy_worker_bindings_v1','owner_account_id',owner2),1);
@@ -1035,3 +1051,16 @@ test('existing full/conditional snapshot RPC and actual shared Edge loader agree
   assert.equal((await db.query("select has_function_privilege('authenticated','private.taxonomy_catalog_snapshot_v2()','EXECUTE') v")).rows[0].v,false);
  }finally{invalidateCatalogCache();await db.close()}
 });
+
+ test('both existing V2 Worker Prepare paths require ALLOW before signed review construction',()=>{
+ const sql=read('sql/ai16_owned_review_prepare_v2.candidate.sql');
+ for(const name of ['rpc_prepare_worker_ai_review_taxonomy','rpc_prepare_worker_ai_review_taxonomy_confirmed']){
+  const start=sql.indexOf('CREATE OR REPLACE FUNCTION public.'+name+'(');
+  assert.ok(start>=0,name);
+  const body=sql.slice(start,sql.indexOf('end $function$;',start));
+  const cutover=body.indexOf('v_typed:=EXISTS(');
+  const guard=body.indexOf("if v_typed and s.safety is distinct from 'ALLOW'");
+  const signed=body.indexOf('doc:=jsonb_build_object(');
+  assert.ok(cutover>=0&&guard>cutover&&signed>guard,name);
+ }
+ });

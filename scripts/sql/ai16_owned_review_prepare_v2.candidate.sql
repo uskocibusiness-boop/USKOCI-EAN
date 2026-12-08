@@ -687,6 +687,9 @@ begin
   if jsonb_array_length(s.candidate->'skills')<1 then missing:=missing||'"Veštine"'::jsonb; end if;
  end if;
  v_typed:=EXISTS(SELECT 1 FROM private.work_taxonomy_categories WHERE state='ESTABLISHED' AND node_kind='ROOT');
+ -- V2 review admission agrees with the client: unresolved CLARIFY is not consent to Save.
+ -- V1 compatibility stays unchanged until the typed cutover.
+ if v_typed and s.safety is distinct from 'ALLOW' then raise exception 'WORKER_AI_NOT_EDITABLE' using errcode='55000'; end if;
  v_initial:=private.worker_ai_initial(auth.uid());
  if (s.candidate->'location')<> (v_initial->'location')
   and (s.candidate#>'{location,operatingCountryCode}'='null'::jsonb or length(s.candidate#>>'{location,city}')<1)
@@ -917,6 +920,9 @@ begin
   if jsonb_array_length(s.candidate->'skills')<1 then missing:=missing||'"Veštine"'::jsonb; end if;
  end if;
  v_typed:=EXISTS(SELECT 1 FROM private.work_taxonomy_categories WHERE state='ESTABLISHED' AND node_kind='ROOT');
+ -- V2 review admission agrees with the client: unresolved CLARIFY is not consent to Save.
+ -- V1 compatibility stays unchanged until the typed cutover.
+ if v_typed and s.safety is distinct from 'ALLOW' then raise exception 'WORKER_AI_NOT_EDITABLE' using errcode='55000'; end if;
  v_initial:=private.worker_ai_initial(auth.uid());
  if (s.candidate->'location')<> (v_initial->'location')
   and (s.candidate#>'{location,operatingCountryCode}'='null'::jsonb or length(s.candidate#>>'{location,city}')<1)
