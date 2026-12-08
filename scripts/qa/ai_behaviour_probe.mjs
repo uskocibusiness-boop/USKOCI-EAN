@@ -47,18 +47,18 @@ async function main(){
   for(const [i,text] of sc.turns.entries()){
    // The server allows 6 turns a minute per account; keep under it instead of being refused.
    const gap=11000-(performance.now()-lastStart);if(gap>0)await new Promise(r=>setTimeout(r,gap));lastStart=performance.now();
-   const clientRequestId=randomUUID(),t0=performance.now();let preview='';
+   const clientRequestId=randomUUID(),t0=performance.now();let preview='',ttftMs=null;
    const res=await transport({endpoint:isNeed?'uskoci-ai-interview':'uskoci-worker-interview',url:DEV,anonKey:key,accessToken:token,
-    conversationId,clientRequestId,text,deadline:Date.now()+55000,current:()=>true,onText:d=>{preview+=d;},onConversationIntent:()=>{}});
+    conversationId,clientRequestId,text,deadline:Date.now()+55000,current:()=>true,onText:d=>{if(ttftMs===null&&d)ttftMs=Math.round(performance.now()-t0);preview+=d;},onConversationIntent:()=>{}});
    const ms=Math.round(performance.now()-t0);
    let snap=null,err=res.error?.message??null;
    try{snap=await rpc(client,isNeed?'rpc_ai_need_review_v2':'rpc_read_worker_ai',{p_conversation_id:conversationId});}catch(e){err=(err?err+' | ':'')+e.message;}
    let assistant=null;
    try{const {data}=await client.from('ai_messages').select('body,role,sequence_no').eq('conversation_id',conversationId).order('sequence_no',{ascending:false}).limit(1);
     assistant=data?.[0]?.role!=='user'?data?.[0]?.body??null:null;}catch{}
-   const row={scenario:sc.id,purpose,turn:i+1,user:text,assistant,ms,error:err,turnState:res.data?.state??null,preview,turnData:res.data,snapshot:snap};
+   const row={scenario:sc.id,purpose,turn:i+1,user:text,assistant,ms,ttftMs,error:err,turnState:res.data?.state??null,preview,turnData:res.data,snapshot:snap};
    appendFileSync(out,JSON.stringify(row)+'\n');
-   console.log(sc.id,i+1,ms+'ms',err??'',res.data?.state??'');
+   console.log(sc.id,i+1,'ttft='+ttftMs+'ms','total='+ms+'ms',err??'',res.data?.state??'');
    if(err||res.data?.state!=='SUCCEEDED')break;
   }
  }
