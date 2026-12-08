@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useInsertionEffect, useMemo, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { applicationServiceAccountCurrent, applicationServiceClientService,
@@ -32,13 +32,23 @@ function OwnedApplicationServiceOffer({ input, openProfile, receiptOnly = false,
   const [error, setError] = useState<string | null>(null);
   const [alreadyPresent, setAlreadyPresent] = useState(false);
   const [needsProfile, setNeedsProfile] = useState<{ owner: typeof owner; code: string } | null>(null);
-  const [, renderDismiss] = useState(0);
+  const [presentationRevision, renderDismiss] = useState(0);
   const dismissed = owner.dismissed;
   const mounted = useRef(false);
   const activeOwner = useRef(owner);
   activeOwner.current = owner;
   const current = (generation: number) => activeOwner.current === owner && mounted.current && owner.focused && owner.generation === generation
     && applicationServiceAccountCurrent(owner.input);
+  // Native press callbacks can outlive a refetch of the same application. A
+  // new offer or focus must not accept a click tied to the previous rendering.
+  const generationAtRender = owner.generation;
+  const presentation = useMemo(() => ({}), [owner, generationAtRender, value, busy, uncertain, error, alreadyPresent, needsProfile, presentationRevision]);
+  const committedPresentation = useRef<object | null>(null);
+  useInsertionEffect(() => {
+    committedPresentation.current = presentation;
+    return () => { if (committedPresentation.current === presentation) committedPresentation.current = null; };
+  }, [presentation]);
+  const fromPresentation = () => committedPresentation.current === presentation && current(generationAtRender) && !owner.busy;
 
   const offer = value?.state==='NONE' ? value.offer : undefined;
   const preparedModes = value && value.state!=='NONE' ? value.selectedModes : undefined;
@@ -152,21 +162,21 @@ function OwnedApplicationServiceOffer({ input, openProfile, receiptOnly = false,
         {options?.length===1 ? <T variant="meta">{options[0]==='REMOTE'?'Na daljinu':'Na licu mesta'}</T>
           : <View style={styles.body}>{([['Na licu mesta',['ON_SITE']],['Na daljinu',['REMOTE']],['Na oba načina',['ON_SITE','REMOTE']]] as const).map(([label,modes])=><V2Action
             key={label} compact kind={JSON.stringify(selected)===JSON.stringify(modes)?'primary':'quiet'} label={label} disabled={busy||uncertain}
-            onPress={()=>{if(current(owner.generation)&&!owner.busy){owner.selection=modes;renderDismiss(v=>v+1);}}}/>)}</View>}
+            onPress={()=>{if(fromPresentation()&&!uncertain){owner.selection=modes;renderDismiss(v=>v+1);}}}/>)}</View>}
         {offer.providerCapacity ? <T variant="meta">Svojstvo pružaoca: {offer.providerCapacity==='PRIVATE'?'Privatno lice':'Trgovac'}</T> : <>
           <T variant="body">U kom svojstvu pružate ovu uslugu?</T>
           {([['Kao privatno lice','PRIVATE'],['Kao trgovac','BUSINESS']] as const).map(([label,choice])=><V2Action key={choice} compact kind={capacity===choice?'primary':'quiet'} label={label} disabled={busy||uncertain}
-            onPress={()=>{if(current(owner.generation)&&!owner.busy){owner.capacitySelection=choice;owner.capacityRevision=offer.capacityRevision;renderDismiss(v=>v+1);}}}/>)}
+            onPress={()=>{if(fromPresentation()&&!uncertain){owner.capacitySelection=choice;owner.capacityRevision=offer.capacityRevision;renderDismiss(v=>v+1);}}}/>)}
         </>}
       </> : null}
       {preparedModes && !offer && !confirmed ? <T variant="meta">Način rada: {preparedModes.length===2?'Na oba načina':preparedModes[0]==='REMOTE'?'Na daljinu':'Na licu mesta'}</T> : null}
       {!confirmed && !profileHelp ? <V2Action compact loading={busy} error={error} disabled={busy||(!uncertain&&!saved&&(!identity||!selected||!declaration))}
         label={error ? 'Pokušajte ponovo' : saved ? 'Osvežite' : receiptOnly ? 'Dodajte uslugu u radni profil' : 'Dodajte'}
-        onPress={() => void act(!uncertain && !saved)} /> : null}
+        onPress={() => { if (fromPresentation()) void act(!uncertain && !saved); }} /> : null}
       {profileHelp ? <V2Action compact kind="quiet" label="Otvorite radni profil" error={error ?? 'Profil je u međuvremenu izmenjen.'} onPress={() => {
-        if (current(owner.generation) && !owner.busy) openProfile();
+        if (fromPresentation()) openProfile();
       }} disabled={busy} /> : null}
-      {receiptOnly && !busy ? <V2Action compact kind="quiet" label={confirmed?'U redu':'Ne sada'} onPress={() => { if (current(owner.generation) && !owner.busy) { owner.dismissed = true; renderDismiss(v => v + 1); onDismiss?.(); } }} /> : null}
+      {receiptOnly && !busy ? <V2Action compact kind="quiet" label={confirmed?'U redu':'Ne sada'} onPress={() => { if (fromPresentation()) { owner.dismissed = true; renderDismiss(v => v + 1); onDismiss?.(); } }} /> : null}
     </View>
   </Section>;
 }

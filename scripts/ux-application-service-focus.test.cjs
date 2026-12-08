@@ -1,205 +1,275 @@
 'use strict';
+// WI-23 phase A (O-01, O-11): after a manual application the worker is offered to add the service to JA MOGU, but the
+// client never calls a signature the server does not have (DEV SELECT 04.12.2026: only the 5-arg
+// rpc_worker_service_from_application; no *_with_scope_v2 function).
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {React,RTR,createHarness,deferred,mount,nodes,target,press,unmount}=require('./ux-component-harness.cjs');
+const fs=require('node:fs');
+const path=require('node:path');
+const {React,RTR,createHarness,mount,nodes,target,press,unmount,ROOT}=require('./ux-component-harness.cjs');
 const MODULE='src/ui/workerProfile/ApplicationServiceOffer.tsx';
 const input={accountId:'owner',accountRevision:1,applicationId:'application',applicationVersion:1,needId:'need',profileId:'profile'};
-const result=state=>({ok:true,podatak:state==='NONE'?{state,offer:{service:'Krečenje',categoryId:'category',modes:['ON_SITE'],providerCapacity:'PRIVATE',capacityRevision:2}}:{state,service:'Krečenje',categoryId:'category',mode:'ON_SITE',selectedModes:['ON_SITE'],declaration:{capacity:'PRIVATE',previousRevision:2}}});
-const alreadyPresent={ok:false,kod:'APPLICATION_SERVICE_ALREADY_PRESENT',poruka:'Ova usluga i način rada već su u Vašem profilu.'};
-async function setup(reads=[result('SAVED')],props={}){
- const calls=[],timers=new Map(),focus={};let i=0,tid=0;const control={valid:true,read:()=>reads[Math.min(i++,reads.length-1)],save:()=>result('SAVED')};
+
+function setup(built,scopeBuilt=false){
+ const calls=[];
  const h=createHarness({
-  'expo-router':{useFocusEffect:fn=>React.useEffect(()=>{focus.callback=fn;focus.cleanup=fn();return()=>{focus.cleanup?.();focus.cleanup=null;};},[fn])},
-  'src/data/applicationServiceClientService.ts':{applicationServiceAccountCurrent:()=>control.valid,applicationServiceClientService:{
-   read:async (value,prepare=false,modes,declaration,identity)=>{calls.push({kind:'read',prepare,input:{...value},...(modes?{modes:[...modes]}:{}),...(declaration?{declaration}:{}),...(identity?{identity}:{})});return await control.read(value,prepare,modes,declaration,identity);},
-   save:async (value,review)=>{calls.push({kind:'save',input:{...value}});return await control.save(value,review);},
-  }},
- },{[MODULE]:{setTimeout:fn=>{timers.set(++tid,fn);return tid;},clearTimeout:id=>timers.delete(id)}});
- const C=h.load(MODULE).ApplicationServiceOffer;const r=await mount(C,{input,openProfile:()=>calls.push({kind:'profile'}),...props});
- return {r,C,calls,timers,control,focus,
-  blur:()=>{focus.cleanup?.();focus.cleanup=null;},refocus:()=>{focus.cleanup=focus.callback();},
-  tick:async()=>{const next=timers.entries().next().value;assert.ok(next,'Queued timer');timers.delete(next[0]);await RTR.act(async()=>{next[1]();});},
-  stop:()=>unmount(r),
- };
+  'expo-router':{useFocusEffect:fn=>React.useEffect(()=>fn(),[fn])},
+  'src/data/applicationServiceOfferGate.ts':{applicationServiceOfferV2Built:()=>built,applicationScopeV2Built:()=>scopeBuilt},
+  'src/data/applicationServiceClientService.ts':{applicationServiceAccountCurrent:()=>true,applicationServiceClientService:{
+   read:async(...a)=>{calls.push(['read',a[1]===true]);return {ok:true,podatak:{state:'NONE'}};},
+   save:async()=>{calls.push(['save']);return {ok:true,podatak:null};}}},
+ });
+ return {h,calls,C:h.load(MODULE).ApplicationReceiptServiceOffer};
 }
-const count=(h,kind)=>h.calls.filter(x=>x.kind===kind).length;
-const button=h=>nodes(h.r,n=>n.type==='V2Action')[0];
-const alreadyNotice=h=>nodes(h.r,n=>n.type==='T'&&JSON.stringify(n.props.children).includes('Ova usluga je već u Vašem profilu.'));
+const text=r=>nodes(r,n=>n.type==='T').map(n=>JSON.stringify(n.props.children)).join(' ');
 
-test('UX01 passive already-present service has no redundant offer or write',async()=>{
- const h=await setup([alreadyPresent]);
- assert.equal(nodes(h.r,n=>n.props.testID==='application-service-offer').length,0);
- assert.deepEqual(h.calls.map(x=>[x.kind,x.prepare]),[['read',false]]);await h.stop();
+test('flag off: the card stays after the application, is truthful, and makes 0 server calls',async()=>{
+ const {C,calls}=setup(false);const opened=[];
+ const r=await mount(C,{input,receiptOnly:true,openProfile:()=>{},service:'Krečenje',openConversation:s=>opened.push(s)});
+ assert.equal(nodes(r,n=>n.props.testID==='application-service-suggestion').length,1);
+ assert.match(text(r),/Usluga nije dodata\. Možete je dodati u JA MOGU\./);
+ assert.doesNotMatch(text(r),/Dodato/);
+ await press(target(r,'Dodajte ovu uslugu u JA MOGU'));
+ assert.deepEqual(opened,['Krečenje'],'component sends only the service label; the owned entry creates the editable suggestion');
+ assert.deepEqual(calls,[],'no read, prepare or save');
+ const route=fs.readFileSync(path.join(ROOT,'src/app/(app)/prilike/[id]/prijava.tsx'),'utf8');
+ assert.match(route,/rememberApplicationServiceSuggestion\(\{accountId:user.id,accountRevision\},service\)/);
+ await unmount(r);
 });
-test('UX01 explicit add keeps already-present confirmation without a duplicate Save',async()=>{
- const h=await setup([result('NONE'),alreadyPresent]);await press(target(h.r,'Dodajte'));
- assert.equal(alreadyNotice(h).length,1);assert.equal(count(h,'save'),0);
- assert.deepEqual(h.calls.filter(x=>x.kind==='read').map(x=>x.prepare),[false,true]);
- await RTR.act(async()=>{h.blur();h.refocus();});assert.equal(alreadyNotice(h).length,1);
- assert.equal(h.calls.at(-1).prepare,false);assert.equal(count(h,'save'),0);await h.stop();
+test('flag off: "Ne sada" hides the card without touching the application',async()=>{
+ const {C,calls}=setup(false);let dismissed=0;
+ const r=await mount(C,{input,receiptOnly:true,openProfile:()=>{},service:'Krečenje',openConversation:()=>{},onDismiss:()=>dismissed++});
+ await press(target(r,'Ne sada'));
+ assert.equal(nodes(r,n=>n.props.testID==='application-service-suggestion').length,0);
+ assert.equal(dismissed,1);assert.deepEqual(calls,[]);
+ await unmount(r);
 });
-test('UX01 uncertain explicit add can confirm already-present through a read-only retry',async()=>{
- const h=await setup([result('NONE'),{ok:false,kod:'APPLICATION_SERVICE_UNCONFIRMED',poruka:'Nepoznat ishod.'},alreadyPresent]);
- await press(target(h.r,'Dodajte'));assert.equal(button(h).props.error,'Nepoznat ishod.');
- await press(target(h.r,'Pokušajte ponovo'));assert.equal(alreadyNotice(h).length,1);
- assert.deepEqual(h.calls.filter(x=>x.kind==='read').map(x=>x.prepare),[false,true,false]);assert.equal(count(h,'save'),0);await h.stop();
-});
-test('UX01 hidden passive service does not hide a later check failure',async()=>{
- const h=await setup([alreadyPresent,{ok:false,kod:'APPLICATION_SERVICE_UNCONFIRMED',poruka:'Nepoznat ishod.'}]);
- await RTR.act(async()=>{h.blur();h.refocus();});
- assert.equal(button(h).props.error,'Nepoznat ishod.');assert.equal(button(h).props.label,'Pokušajte ponovo');
- assert.equal(alreadyNotice(h).length,0);assert.equal(count(h,'save'),0);await h.stop();
-});
-test('UX01 explicit confirmation does not carry over to a new account owner',async()=>{
- const h=await setup([result('NONE'),alreadyPresent]);await press(target(h.r,'Dodajte'));
- assert.equal(alreadyNotice(h).length,1);
- await RTR.act(async()=>h.r.update(React.createElement(h.C,{input:{...input,accountId:'new-owner',accountRevision:2},openProfile:()=>{}})));
- assert.equal(nodes(h.r,n=>n.props.testID==='application-service-offer').length,0);
- assert.equal(h.calls.at(-1).input.accountId,'new-owner');assert.equal(h.calls.at(-1).prepare,false);
- assert.equal(count(h,'save'),0);await h.stop();
+test('negative control: with the flag on, the signed v2 offer reads the server (so the 0 above is the gate)',async()=>{
+ const {C,calls}=setup(true);
+ const r=await mount(C,{input,openProfile:()=>{},service:'Krečenje',openConversation:()=>{}});
+ assert.deepEqual(calls,[['read',false]]);
+ await unmount(r);
 });
 
-test('UX01 blur while polling settles local wait; return reads once without Save',async()=>{
- const h=await setup([result('SAVED'),result('CONFIRMED')]);assert.equal(h.timers.size,1);
- await RTR.act(async()=>h.blur());assert.equal(h.timers.size,0);assert.equal(count(h,'read'),1);
- await RTR.act(async()=>h.refocus());assert.equal(count(h,'read'),2);assert.equal(count(h,'save'),0);
- assert.ok(nodes(h.r,n=>n.type==='T'&&JSON.stringify(n.props.children).includes('Dodato u radni profil.')).length);await h.stop();
+function loadData(rel,flag,scopeBuilt=false){
+ const rpcs=[];
+ const h=createHarness({
+  'src/data/applicationServiceOfferGate.ts':{applicationServiceOfferV2Built:()=>flag,applicationScopeV2Built:()=>scopeBuilt,APPLICATION_SCOPE_V2_UNAVAILABLE:'APPLICATION_EXECUTION_SCOPE_UNAVAILABLE',
+   APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE:'Izbor načina izvršenja još nije dostupan. Osvežite zadatak.'},
+  'src/data/supabaseClient.ts':{supabaseKlijent:()=>({rpc:name=>{rpcs.push(name);throw new Error('NETWORK_FORBIDDEN_IN_TEST');}})},
+  'src/store/sesija.ts':{sesijaSada:()=>({user:{id:input.accountId},accountRevision:1})},
+  'src/data/workerAiClientService.ts':{decodeWorkerAiReview:()=>null,workerAiClientService:{save:async()=>{throw new Error('NO_SAVE');}}},
+  'src/contracts/serviceHandoff.ts':{decodeServiceHandoff:()=>null},
+ });
+ return {mod:h.load(rel),rpcs};
+}
+test('flag off: the service client refuses before any rpc (no 10-arg call, not even a passive read)',async()=>{
+ const {mod,rpcs}=loadData('src/data/applicationServiceClientService.ts',false);
+ const id='11111111-1111-4111-8111-111111111111';
+ const r=await mod.applicationServiceClientService.read({accountId:id,accountRevision:1,applicationId:id,applicationVersion:1,needId:id,profileId:id});
+ assert.equal(r.ok,false);assert.equal(r.kod,'APPLICATION_SERVICE_OFFER_UNAVAILABLE');assert.deepEqual(rpcs,[]);
 });
-test('UX01 same-tick blur/refocus queues one fresh read after old finally',async()=>{
- const h=await setup([result('SAVED'),result('NONE')]);
- await RTR.act(async()=>{h.blur();h.refocus();});assert.equal(count(h,'read'),2);assert.equal(button(h).props.loading,false);
- assert.ok(h.calls.every(x=>x.kind!=='read'||x.prepare===false));await h.stop();
+test('flag off: scope_v2 submit/readback/resolve are never called; the plain paths stay',()=>{
+ const sel=fs.readFileSync(path.join(ROOT,'src/data/applicationSelectionClientService.ts'),'utf8');
+ const ru4=fs.readFileSync(path.join(ROOT,'src/data/ru4Production.ts'),'utf8');
+ for(const [src,name] of [[sel,'rpc_read_response_submit_result_with_scope_v2'],[sel,'rpc_submit_response_with_scope_v2'],[ru4,'rpc_resolve_stale_response_with_scope_v2']]){
+  const call=src.indexOf(`'${name}'`),guard=src.lastIndexOf('applicationScopeV2Built()',call);
+  assert.ok(guard>0&&call-guard<700,name+' is behind the gate just before the call');
+ }
+ const route=fs.readFileSync(path.join(ROOT,'src/app/(app)/prilike/[id]/prijava.tsx'),'utf8');
+ assert.match(route,/const mixed=data\.need\.detalji\?\.geografija\?\.acceptsRemote===true \|\| scopes!==undefined/);
+ assert.match(route,/if\(mixed&&!applicationScopeV2Built\(\)\)\{setValidation\(APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE\);return;\}/);
+ assert.ok(route.indexOf('if(mixed&&!applicationScopeV2Built()')<route.indexOf('const command: PodnesiPrijavuKomanda'));
+ assert.match(route,/applicationScopeV2Built\(\) \? data\.capacity\?\.executionScopes \?\? \[\] : \[\]/);
+ const stale=fs.readFileSync(path.join(ROOT,'src/app/(app)/moje-prijave.tsx'),'utf8');
+ assert.match(stale,/if \(action!=='WITHDRAW' && capacity\?\.facts\.matchingExecutionScopes!==undefined && !applicationScopeV2Built\(\)\)/);
+ assert.ok(stale.indexOf("capacity?.facts.matchingExecutionScopes!==undefined && !applicationScopeV2Built()")<stale.indexOf('const intent: Intent = stale'));
+ assert.match(stale,/applicationScopeV2Built\(\)\?session\.capacityReview\.facts\.matchingExecutionScopes:\[\]/);
+ assert.match(route,/<ApplicationReceiptServiceOffer/);
 });
-test('UX01 pending read serializes fast refocus and ignores obsolete result',async()=>{
- const old=deferred();const h=await setup([old.promise,result('NONE')]);
- await RTR.act(async()=>{h.blur();h.refocus();h.blur();h.refocus();});assert.equal(count(h,'read'),1);
- await RTR.act(async()=>old.resolve(result('CONFIRMED')));assert.equal(count(h,'read'),2);assert.equal(button(h).props.loading,false);
- assert.equal(count(h,'save'),0);await h.stop();
-});
-test('UX01 unmount cancels local wait without further network reads',async()=>{
- const h=await setup();await h.stop();assert.equal(h.timers.size,0);assert.equal(count(h,'read'),1);assert.equal(count(h,'save'),0);
-});
-test('UX01 normal explicit addition saves once and observes confirmation',async()=>{
- const h=await setup([result('NONE'),result('READY'),result('CONFIRMED')]);
- await press(target(h.r,'Dodajte'));assert.equal(count(h,'save'),1);assert.deepEqual(h.calls.filter(x=>x.kind==='read').map(x=>x.prepare),[false,true,false]);await h.stop();
-});
-test('UX01 leaving before preparation resolves cannot turn stale consent into Save',async()=>{
- const h=await setup([result('NONE')]);const pending=deferred();h.control.read=()=>pending.promise;
- await press(target(h.r,'Dodajte'));await RTR.act(async()=>{h.blur();h.refocus();});
- h.control.read=()=>result('NONE');await RTR.act(async()=>pending.resolve(result('READY')));
- assert.equal(count(h,'save'),0);assert.equal(count(h,'read'),3);assert.equal(h.calls.at(-1).prepare,false);await h.stop();
-});
-test('UX01 pending Save is not duplicated or unlocked by blur/refocus',async()=>{
- const h=await setup([result('NONE'),result('READY'),result('CONFIRMED')]);const pending=deferred();h.control.save=()=>pending.promise;
- await press(target(h.r,'Dodajte'));assert.equal(count(h,'save'),1);
- await RTR.act(async()=>{h.blur();h.refocus();button(h).props.onPress();});assert.equal(count(h,'save'),1);assert.equal(count(h,'read'),2);
- await RTR.act(async()=>pending.resolve(result('SAVED')));assert.equal(count(h,'read'),3);assert.equal(count(h,'save'),1);assert.equal(h.calls.at(-1).prepare,false);await h.stop();
-});
-test('UX01 changed account cannot accept late result or start a recovery read',async()=>{
- const old=deferred();const h=await setup([old.promise]);h.control.valid=false;
- await RTR.act(async()=>{h.blur();h.refocus();});await RTR.act(async()=>old.resolve(result('CONFIRMED')));
- assert.equal(count(h,'read'),1);assert.equal(count(h,'save'),0);
- assert.equal(nodes(h.r,n=>n.type==='T'&&JSON.stringify(n.props.children).includes('Dodato u radni profil.')).length,0);await h.stop();
-});
-test('UX01 changed owner does not let prior result replace new profile state',async()=>{
- const old=deferred();const h=await setup([old.promise,result('NONE')]);
- await RTR.act(async()=>h.r.update(React.createElement(h.C,{input:{...input,accountId:'new-owner',accountRevision:2},openProfile:()=>{}})));
- await RTR.act(async()=>old.resolve(result('CONFIRMED')));assert.equal(count(h,'read'),2);assert.equal(button(h).props.loading,false);
- assert.equal(nodes(h.r,n=>n.type==='T'&&JSON.stringify(n.props.children).includes('Dodato u radni profil.')).length,0);await h.stop();
-});
-test('UX01 uncertain retry remains read-only',async()=>{
- const h=await setup([{ok:false,kod:'APPLICATION_SERVICE_UNCONFIRMED',poruka:'Nepoznat ishod.'},result('NONE')]);
- await press(target(h.r,'Pokušajte ponovo'));assert.deepEqual(h.calls.map(x=>[x.kind,x.prepare]),[['read',false],['read',false]]);await h.stop();
-});
-test('UX01 observation stays bounded to four polling waits',async()=>{
- const h=await setup();for(let i=0;i<4;i++)await h.tick();assert.equal(h.timers.size,0);assert.equal(count(h,'read'),5);assert.equal(button(h).props.label,'Osvežite');assert.equal(button(h).props.loading,false);await h.stop();
+test('gate defaults to off and only "1" turns it on',()=>{
+ const {applicationServiceOfferV2Built}=createHarness().load('src/data/applicationServiceOfferGate.ts');
+ assert.equal(applicationServiceOfferV2Built(undefined),false);
+ assert.equal(applicationServiceOfferV2Built('true'),false);
+ assert.equal(applicationServiceOfferV2Built('1'),true);
 });
 
-test('UX01 changed application version cannot carry an earlier click into Save',async()=>{
- const old=deferred();const h=await setup([result('NONE')]);h.control.read=(value)=>value.applicationVersion===1?old.promise:result('NONE');
- await press(target(h.r,'Dodajte'));
- await RTR.act(async()=>h.r.update(React.createElement(h.C,{input:{...input,applicationVersion:2},openProfile:()=>{}})));
- await RTR.act(async()=>old.resolve(result('READY')));
- assert.equal(count(h,'save'),0);assert.equal(h.calls.at(-1).input.applicationVersion,2);assert.equal(h.calls.at(-1).prepare,false);await h.stop();
+
+test('scope release does not enable the older signed service offer or make a profile RPC',async()=>{
+ const {C,calls}=setup(false,true);const opened=[];
+ const r=await mount(C,{input,receiptOnly:true,openProfile:()=>{},service:'Krečenje',openConversation:s=>opened.push(s)});
+ try{
+  await press(target(r,'Dodajte ovu uslugu u JA MOGU'));
+  assert.deepEqual(opened,['Krečenje']);assert.deepEqual(calls,[]);
+ }finally{await unmount(r)}
+ const {mod,rpcs}=loadData('src/data/applicationServiceClientService.ts',false,true);
+ const id='11111111-1111-4111-8111-111111111111';
+ const result=await mod.applicationServiceClientService.read({accountId:id,accountRevision:1,applicationId:id,applicationVersion:1,needId:id,profileId:id});
+ assert.equal(result.ok,false);assert.deepEqual(rpcs,[]);
+});
+test('independent scope flag is fail-closed and does not read the older offer setting',()=>{
+ const {applicationScopeV2Built,applicationServiceOfferV2Built}=createHarness().load('src/data/applicationServiceOfferGate.ts');
+ assert.equal(applicationScopeV2Built(null),false);
+ assert.equal(applicationScopeV2Built('true'),false);
+ assert.equal(applicationScopeV2Built('1'),true);
+ assert.equal(applicationServiceOfferV2Built(null),false);
 });
 
-test('UX01 optional service choice is explicit and distinct from the application mode',async()=>{
- const offer={state:'NONE',offer:{service:'Časovi francuskog',categoryId:'category',modes:['ON_SITE','REMOTE'],providerCapacity:'PRIVATE',capacityRevision:7}};
- const h=await setup([{ok:true,podatak:offer},result('READY'),result('CONFIRMED')]);
- assert.equal(target(h.r,'Dodajte').props.disabled,true);
- await press(target(h.r,'Na oba načina'));
- assert.equal(target(h.r,'Dodajte').props.disabled,false);
- await press(target(h.r,'Dodajte'));
- assert.deepEqual(h.calls.find(c=>c.kind==='read'&&c.prepare).modes,['ON_SITE','REMOTE']);
- assert.equal(h.calls.find(c=>c.kind==='read'&&c.prepare).identity.categoryId,'category');
- assert.equal(h.calls.find(c=>c.kind==='read'&&c.prepare).identity.service,'Časovi francuskog');
- assert.equal(count(h,'save'),1);
- await h.stop();
-});
 
-test('UX01 missing service declaration is selected on existing card before one Save',async()=>{
- const offer={state:'NONE',offer:{service:'Časovi francuskog',categoryId:'category',modes:['ON_SITE','REMOTE'],providerCapacity:null,capacityRevision:0}};
- const h=await setup([{ok:true,podatak:offer},result('READY'),result('CONFIRMED')],{receiptOnly:true});
- const add='Dodajte uslugu u radni profil';
- assert.equal(target(h.r,add).props.disabled,true);
- await press(target(h.r,'Na oba načina'));
- assert.equal(target(h.r,add).props.disabled,true);
- await press(target(h.r,'Kao privatno lice'));
- assert.equal(target(h.r,add).props.disabled,false);
- await press(target(h.r,add));
- assert.deepEqual(h.calls.find(c=>c.kind==='read'&&c.prepare).declaration,{capacity:'PRIVATE',previousRevision:0});
- assert.equal(count(h,'save'),1);assert.equal(count(h,'profile'),0);await h.stop();
-});
-test('UX01 declining an unknown service offer performs no write',async()=>{
- const offer={state:'NONE',offer:{service:'Časovi francuskog',categoryId:'category',modes:['REMOTE'],providerCapacity:null,capacityRevision:0}};
- const h=await setup([{ok:true,podatak:offer}],{receiptOnly:true});
- await press(target(h.r,'Ne sada'));assert.equal(nodes(h.r,n=>n.props.testID==='application-service-offer').length,0);
- assert.deepEqual(h.calls.map(x=>[x.kind,x.prepare]),[['read',false]]);await h.stop();
-});
-test('UX01 passive optional service still hides transport failure and already-present service',async()=>{
- for(const response of [alreadyPresent,{ok:false,kod:'APPLICATION_SERVICE_UNCONFIRMED',poruka:'Veza nije dostupna.'}]){
-  const h=await setup([response],{receiptOnly:true});
-  assert.equal(nodes(h.r,n=>n.props.testID==='application-service-offer').length,0);
-  assert.deepEqual(h.calls.map(x=>[x.kind,x.prepare]),[['read',false]]);
-  await h.stop();
+test('disabled direct service offer also fences Save of a previously prepared receipt',async()=>{
+ const id='11111111-1111-4111-8111-111111111111';
+ const intent={accountId:id,accountRevision:1,applicationId:id,applicationVersion:1,needId:id,profileId:id};
+ const review=typedApplicationReview(id);
+ const value={state:'READY',review,categoryId:id,service:'Krečenje',mode:'ON_SITE',handoff:null,selectedModes:['ON_SITE'],declaration:{capacity:'PRIVATE',previousRevision:1}};
+ // Use the actual signed review decoder; mock only transport and shared Save.
+ const worker=createHarness({
+  'src/data/supabaseClient.ts':{supabaseKlijent:()=>{throw Error('NO_TRANSPORT_IN_DECODER_TEST');}},
+  'src/store/sesija.ts':{sesijaSada:()=>({user:{id},accountRevision:1})},
+  'src/data/aiNeedTurnStream.ts':{requestAiTurnStream:()=>{throw Error('NO_MODEL_IN_DECODER_TEST');}},
+  'src/data/aiPreparedRecovery.ts':{checkAiPreparedRecovery:()=>{},resumeAiPreparedRecovery:()=>{}},
+ }).load('src/data/workerAiClientService.ts');
+ for(const enabled of [false,true]){
+  const saves=[];
+  const h=createHarness({
+   'src/data/applicationServiceOfferGate.ts':{applicationServiceOfferV2Built:()=>enabled,applicationScopeV2Built:()=>true},
+   'src/store/sesija.ts':{sesijaSada:()=>({user:{id},accountRevision:1})},
+   'src/data/supabaseClient.ts':{supabaseKlijent:()=>{throw new Error('NO_DIRECT_RPC');}},
+   'src/contracts/serviceHandoff.ts':{decodeServiceHandoff:()=>null},
+   'src/data/workerAiClientService.ts':{decodeWorkerAiReview:worker.decodeWorkerAiReview,workerAiClientService:{save:async(...args)=>{saves.push(args);return {ok:true};}}},
+  });
+  const result=await h.load('src/data/applicationServiceClientService.ts').applicationServiceClientService.save(intent,value);
+  assert.equal(result.ok,enabled);
+  if(!enabled)assert.equal(result.kod,'APPLICATION_SERVICE_OFFER_UNAVAILABLE');
+  assert.deepEqual(saves,enabled?[[review,id]]:[]);
+  if(enabled){
+   const other='22222222-2222-4222-8222-222222222222';
+   for(const changed of [{accountId:other},{profileId:other},{expiresAt:'not-a-date'},{expiresAt:'2099-02-30T00:00:00Z'},{expiresAt:'2000-01-01T00:00:00Z'},{applicationServiceSource:{...review.applicationServiceSource,applicationVersion:2}},{applicationServiceSource:{...review.applicationServiceSource,needId:other}},{applicationServiceSource:{...review.applicationServiceSource,categoryId:other}},{classificationCatalogSchema:undefined},{applicationServiceSource:undefined},{activate:true},{canAccept:false},{classificationCandidates:[]}]){
+    const rejected=await h.load('src/data/applicationServiceClientService.ts').applicationServiceClientService.save(intent,{...value,review:{...review,...changed}});
+    assert.equal(rejected.ok,false,JSON.stringify(changed));
+    assert.equal(rejected.kod,'APPLICATION_SERVICE_EXPIRED');
+   }
+   for(const changed of [{handoff:{unexpected:true}},{mode:'REMOTE'},{selectedModes:['ON_SITE','ON_SITE']},
+     {selectedModes:['REMOTE']},{selectedModes:undefined},{service:'Druga usluga'},{categoryId:other},
+     {declaration:{capacity:'BUSINESS',previousRevision:1}},{declaration:{capacity:'PRIVATE',previousRevision:2}}]){
+    const rejected=await h.load('src/data/applicationServiceClientService.ts').applicationServiceClientService.save(intent,{...value,...changed});
+    assert.equal(rejected.ok,false,JSON.stringify(changed));
+    assert.equal(rejected.kod,'APPLICATION_SERVICE_EXPIRED');
+   }
+   assert.deepEqual(saves,[[review,id]],'no shared Save for stale, malformed, foreign or changed displayed review');
+  }
  }
 });
-test('UX01 optional profile-review fallback does not carry to another account',async()=>{
- const offer={state:'NONE',offer:{service:'Časovi francuskog',categoryId:'category',modes:['REMOTE'],providerCapacity:null,capacityRevision:0}};
- const h=await setup([{ok:true,podatak:offer},alreadyPresent],{receiptOnly:true});
- assert.equal(nodes(h.r,n=>n.props.testID==='application-service-offer').length,1);
- await RTR.act(async()=>h.r.update(React.createElement(h.C,{input:{...input,accountId:'new-owner',accountRevision:2},receiptOnly:true,openProfile:()=>{}})));
- assert.equal(nodes(h.r,n=>n.props.testID==='application-service-offer').length,0);
- assert.equal(count(h,'save'),0);await h.stop();
-});
 
 
-test('UX01 changed canonical offer resets previously selected modes and capacity',async()=>{
- const offer={state:'NONE',offer:{service:'Časovi francuskog',categoryId:'category',modes:['ON_SITE','REMOTE'],providerCapacity:null,capacityRevision:0}};
- const changed={...offer,offer:{...offer.offer,service:'Časovi engleskog',categoryId:'other'}};
- const h=await setup([{ok:true,podatak:offer},{ok:true,podatak:changed}],{receiptOnly:true});
- const add='Dodajte uslugu u radni profil';
- await press(target(h.r,'Na oba načina'));await press(target(h.r,'Kao privatno lice'));
- assert.equal(target(h.r,add).props.disabled,false);
- await RTR.act(async()=>{h.blur();h.refocus();});
- assert.equal(target(h.r,add).props.disabled,true);
- assert.equal(count(h,'save'),0);assert.ok(h.calls.every(x=>x.kind!=='read'||!x.prepare));await h.stop();
-});
-
- test('UX01 pending new owner read never renders the old service or consent',async()=>{
- const pending=deferred();
- const offer={state:'NONE',offer:{service:'Časovi francuskog',categoryId:'old-category',modes:['ON_SITE','REMOTE'],providerCapacity:null,capacityRevision:0}};
- const h=await setup([{ok:true,podatak:offer},pending.promise]);
- await press(target(h.r,'Na oba načina'));await press(target(h.r,'Kao privatno lice'));
- assert.equal(target(h.r,'Dodajte').props.disabled,false);
- const priorClick=target(h.r,'Dodajte').props.onPress;
- await RTR.act(async()=>h.r.update(React.createElement(h.C,{input:{...input,accountId:'new-owner',accountRevision:2},openProfile:()=>{}})));
- assert.equal(nodes(h.r,n=>n.type==='T'&&JSON.stringify(n.props.children).includes('Časovi francuskog')).length,0);
- assert.equal(nodes(h.r,n=>n.type==='V2Action'&&n.props.label==='Na oba načina').length,0);
- await RTR.act(async()=>priorClick());
- assert.equal(count(h,'save'),0);assert.ok(h.calls.every(c=>c.kind!=='read'||!c.prepare));
- await RTR.act(async()=>pending.resolve({ok:true,podatak:{...offer,offer:{...offer.offer,service:'Časovi engleskog',categoryId:'new-category'}}}));
- assert.equal(target(h.r,'Dodajte').props.disabled,true);
- assert.equal(nodes(h.r,n=>n.type==='T'&&JSON.stringify(n.props.children).includes('Časovi engleskog')).length,1);
- await h.stop();
+test('receipt-only offer keeps confirmed result visible after explicit Save and dismisses without another write',async()=>{
+ const calls=[],offer={state:'NONE',offer:{categoryId:'category',service:'Krečenje',modes:['ON_SITE'],providerCapacity:'PRIVATE',capacityRevision:2}};
+ const ready={state:'READY',categoryId:'category',service:'Krečenje',mode:'ON_SITE',selectedModes:['ON_SITE'],declaration:{capacity:'PRIVATE',previousRevision:2}};
+ const h=createHarness({
+  'expo-router':{useFocusEffect:fn=>React.useEffect(()=>fn(),[fn])},
+  'src/data/applicationServiceClientService.ts':{applicationServiceAccountCurrent:()=>true,applicationServiceClientService:{
+   read:async(...args)=>{calls.push(['read',args[1]===true]);return {ok:true,podatak:args[1]?ready:calls.some(x=>x[0]==='save')?{...ready,state:'CONFIRMED'}:offer};},
+   save:async()=>{calls.push(['save']);return {ok:true,podatak:null};}}},
  });
+ const C=h.load(MODULE).ApplicationServiceOffer;
+ let dismissed=0;
+ const r=await mount(C,{input,receiptOnly:true,openProfile:()=>{},onDismiss:()=>dismissed++});
+ try{
+  assert.deepEqual(calls,[['read',false]]);
+  await press(target(r,'Dodajte uslugu u radni profil'));
+  assert.deepEqual(calls,[['read',false],['read',true],['save'],['read',false]]);
+  assert.match(text(r),/Dodato u radni profil/);
+  await press(target(r,'U redu'));
+  assert.equal(dismissed,1);
+  assert.equal(nodes(r,n=>n.props.testID==='application-service-offer').length,0);
+  assert.equal(calls.filter(x=>x[0]==='save').length,1);
+ }finally{await unmount(r)}
+});
+
+test('uncertain initial read and uncertain Save can only recover through a fresh passive read',async()=>{
+ const calls=[],offer={state:'NONE',offer:{categoryId:'category',service:'Krečenje',modes:['REMOTE'],providerCapacity:'PRIVATE',capacityRevision:1}};
+ const ready={state:'READY',categoryId:'category',service:'Krečenje',mode:'REMOTE',selectedModes:['REMOTE'],declaration:{capacity:'PRIVATE',previousRevision:1}};
+ let count=0;
+ const h=createHarness({
+  'expo-router':{useFocusEffect:fn=>React.useEffect(()=>fn(),[fn])},
+  'src/data/applicationServiceClientService.ts':{applicationServiceAccountCurrent:()=>true,applicationServiceClientService:{
+   read:async(...args)=>{calls.push(['read',args[1]===true]);if(args[1])return {ok:true,podatak:ready};
+    count++;return count===1?{ok:false,kod:'APPLICATION_SERVICE_UNCONFIRMED',poruka:'Veza je prekinuta.'}:{ok:true,podatak:count===3?{...ready,state:'CONFIRMED'}:offer};},
+   save:async()=>{calls.push(['save']);return {ok:false,kod:'APPLICATION_SERVICE_UNCONFIRMED',poruka:'Potvrda nije stigla.'};}}},
+ });
+ const C=h.load(MODULE).ApplicationServiceOffer;
+ const r=await mount(C,{input,openProfile:()=>{}});
+ try{
+  assert.match(text(r),/Proverite stanje dodavanja usluge/);
+  await press(target(r,'Pokušajte ponovo'));
+  assert.deepEqual(calls,[['read',false],['read',false]]);
+  await press(target(r,'Dodajte'));
+  assert.deepEqual(calls,[['read',false],['read',false],['read',true],['save']]);
+  assert.doesNotMatch(text(r),/Dodato u radni profil/);
+  await press(target(r,'Pokušajte ponovo'));
+  assert.deepEqual(calls,[['read',false],['read',false],['read',true],['save'],['read',false]]);
+  assert.match(text(r),/Dodato u radni profil/);
+ }finally{await unmount(r)}
+});
+
+function typedApplicationReview(id){
+ const service='Krečenje',fingerprint='a'.repeat(64),mode='ON_SITE',slots=[{service,mode}];
+ return {schemaVersion:'WORKER_PROFILE_V1',reviewId:id,conversationId:id,accountId:id,profileId:id,revision:1,
+  profile:{displayName:'Test',bio:'',skills:[service],tools:[],vehicles:[],licenses:[],teamCapacity:1,
+   location:{operatingCountryCode:'RS',city:'Novi Sad',radiusKm:15,approximatePosition:null},
+   availability:{timezone:'Europe/Belgrade',availableNow:false,rules:[],windows:[]}},
+  activate:false,missingRequired:[],canAccept:true,expiresAt:new Date(Date.now()+60000).toISOString(),displayedContentDigest:'b'.repeat(64),
+  classificationState:'READY',classificationCatalogSchema:'CATALOG_TREE_V2',classificationCatalogVersion:1,classificationCatalogFingerprint:fingerprint,
+  classificationCandidates:slots.map(slot=>({...slot,schema:'CATALOG_PROPOSAL_V2',version:1,catalogFingerprint:fingerprint,action:'REUSE_EXISTING',categoryId:id})),
+  reviewedServiceModes:slots,providerCapacityPolicy:'SIGNED_PROVIDER_CAPACITY_V1',reviewedProviderCapacities:[{service,categoryId:id,capacity:'PRIVATE',previousRevision:1}],
+  applicationServiceSource:{schema:'APPLICATION_SERVICE_SOURCE_V2',applicationId:id,applicationVersion:1,needId:id,needRevision:3,categoryId:id,service,
+   applicationScope:mode,selectedModes:[mode],capacity:'PRIVATE',previousRevision:1}};
+}
+test('typed application origin remains outside raw proposals and binds direct receipt to exact signed review',()=>{
+ const id='11111111-1111-4111-8111-111111111111',other='22222222-2222-4222-8222-222222222222';
+ const intent={accountId:id,accountRevision:1,applicationId:id,applicationVersion:1,needId:id,profileId:id};
+ const h=createHarness({
+  'src/data/supabaseClient.ts':{supabaseKlijent:()=>{throw Error('NO_TRANSPORT_IN_DECODER_TEST');}},
+  'src/store/sesija.ts':{sesijaSada:()=>({user:{id},accountRevision:1})},
+  'src/data/aiNeedTurnStream.ts':{requestAiTurnStream:()=>{throw Error('NO_MODEL_IN_DECODER_TEST');}},
+  'src/data/aiPreparedRecovery.ts':{checkAiPreparedRecovery:()=>{},resumeAiPreparedRecovery:()=>{}},
+ }),worker=h.load('src/data/workerAiClientService.ts'),direct=h.load('src/data/applicationServiceClientService.ts');
+ const review=typedApplicationReview(id),source=review.applicationServiceSource;
+ const receipt={accountId:id,applicationId:id,applicationVersion:1,needId:id,profileId:id,state:'READY',service:'Krečenje',mode:'ON_SITE',categoryId:id,handoff:null,review,selectedModes:['ON_SITE']};
+ assert.deepEqual(worker.decodeWorkerAiReview(review,id,id).applicationServiceSource,source);
+ assert.equal(direct.decodeApplicationServiceResult(receipt,intent).declaration.capacity,'PRIVATE');
+ for(const changed of [{applicationVersion:0},{needRevision:0},{categoryId:other},{capacity:'BUSINESS'},{previousRevision:2},{selectedModes:['REMOTE']},{selectedModes:['ON_SITE','ON_SITE']},{reason:'APPLICATION_SERVICE'}]){
+  const bad={...review,applicationServiceSource:{...source,...changed}};
+  assert.equal(worker.decodeWorkerAiReview(bad,id,id),null,JSON.stringify(changed));
+ }
+ for(const changed of [{applicationId:other},{applicationVersion:2},{needId:other}]){
+  const bad={...review,applicationServiceSource:{...source,...changed}};
+  assert.equal(direct.decodeApplicationServiceResult({...receipt,review:bad},intent),null);
+ }
+ const ordinary={...review};delete ordinary.applicationServiceSource;
+ assert.ok(worker.decodeWorkerAiReview(ordinary,id,id),'normal JA MOGU remains valid');
+ assert.equal(direct.decodeApplicationServiceResult({...receipt,review:ordinary},intent),null,'normal review cannot impersonate an application offer');
+ const smuggled={...review,classificationCandidates:review.classificationCandidates.map(p=>({...p,reason:'APPLICATION_SERVICE:'+id+':1'}))};
+ assert.equal(worker.decodeWorkerAiReview(smuggled,id,id),null,'raw typed proposal remains strict');
+ assert.equal(worker.decodeWorkerAiReview({...review,activate:true},id,id),null);
+ assert.equal(direct.decodeApplicationServiceResult({...receipt,selectedModes:['REMOTE']},intent),null);
+});
+
+
+test('UX01 callbacks from an earlier same-application offer cannot replay selection or consent after refetch',async()=>{
+ const offer={state:'NONE',offer:{service:'Časovi francuskog',categoryId:'category',modes:['ON_SITE','REMOTE'],providerCapacity:null,capacityRevision:0}};
+ const changed={...offer,offer:{...offer.offer,service:'Časovi engleskog',categoryId:'other',capacityRevision:1}};
+ const h=await setup([{ok:true,podatak:offer},{ok:true,podatak:changed}],{receiptOnly:true});
+ try {
+  const add='Dodajte uslugu u radni profil';
+  await press(target(h.r,'Na oba načina'));await press(target(h.r,'Kao privatno lice'));
+  const oldAdd=target(h.r,add).props.onPress,oldMode=target(h.r,'Na oba načina').props.onPress;
+  const oldCapacity=target(h.r,'Kao privatno lice').props.onPress;
+  await RTR.act(async()=>{h.blur();h.refocus();});
+  assert.equal(target(h.r,add).props.disabled,true);
+  await RTR.act(async()=>{oldMode();oldCapacity();oldAdd();});
+  assert.equal(target(h.r,add).props.disabled,true);
+  assert.deepEqual(h.calls.map(c=>[c.kind,c.prepare]),[['read',false],['read',false]]);
+  await press(target(h.r,'Na oba načina'));await press(target(h.r,'Kao privatno lice'));
+  assert.equal(target(h.r,add).props.disabled,false,'fresh explicit choices remain available');
+ } finally { await h.stop(); }
+});
