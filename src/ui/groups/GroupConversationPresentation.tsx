@@ -30,7 +30,7 @@ type Member = Group['members'][number];
 /** The one sentence a finished group conversation says where the pill would be (the same as a closed Dogovor's, in the group's word). */
 export const GROUP_CLOSED_SENTENCE = 'Razgovor je završen. Poruke možete samo da čitate.';
 // The management block is the requester's alone, so a finish that waits on the requester waits on the person reading it.
-const status = (value: string) => ({ CONFIRMED: 'Važeći Dogovor', AWAITING_REQUESTER: 'Čeka Vašu potvrdu završetka', COMPLETED: 'Završen', CANCELLED: 'Otkazan' }[value] ?? 'Dogovor');
+const status = (value: string) => ({ CONFIRMED: 'Važeći Dogovor', SUPERSEDED: 'Dogovor više nije aktuelan', AWAITING_REQUESTER: 'Čeka Vašu potvrdu završetka', COMPLETED: 'Završen', CANCELLED: 'Otkazan' }[value] ?? 'Dogovor');
 /** The counter appears only near the limit, as in Poruke. */
 const LIMIT = 2000, NEAR = 1800;
 
