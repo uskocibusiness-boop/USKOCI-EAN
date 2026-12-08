@@ -33,6 +33,11 @@ function harness(result, options = {}) {
   const stubs = {
     'src/data/supabaseClient.ts': { supabaseKlijent: () => wire },
     'src/store/sesija.ts': { sesijaSada: () => session },
+    ...(options.scopeBuilt === undefined ? {} : {'src/data/applicationServiceOfferGate.ts': {
+      applicationScopeV2Built: () => options.scopeBuilt,
+      APPLICATION_SCOPE_V2_UNAVAILABLE: 'APPLICATION_EXECUTION_SCOPE_UNAVAILABLE',
+      APPLICATION_SCOPE_V2_UNAVAILABLE_MESSAGE: 'Izbor načina izvršenja još nije dostupan.',
+    }}),
   };
   const cache = new Map();
   function load(relative) {
@@ -56,7 +61,7 @@ function harness(result, options = {}) {
     new Function('require', 'module', 'exports', compiled.outputText)(localRequire, module, module.exports);
     return module.exports;
   }
-  return { ...load('src/data/applicationSelectionClientService.ts'), account, session, calls };
+  return { ...load('src/data/applicationSelectionClientService.ts'), ru4: () => load('src/data/ru4Production.ts').ru4Production, account, session, calls };
 }
 
 test('fresh hourly receipt confirms exactly 1200 RSD for the reviewed two-person offer', async () => {
@@ -203,4 +208,99 @@ test('different key or payload is not replaced by the adapter during recovery', 
   assert.equal(h.calls[0].args.p_client_request_id, 'different-request-key');
   assert.equal(h.calls[0].args.p_price_rsd, 1300);
   assert.equal(h.calls.some(call => call.name === 'rpc_submit_response'), false);
+});
+
+// RU4 uses the same real receipt and session fence as initial submission.
+// SQL result shape comes from the existing 12/13-argument stale writers.
+const staleCommand = (patch = {}) => ({prijavaId: responseId, potrebaId: needId,
+  ocekivanaVerzija: 1, ocekivanaPotrebaRevizija: 3, akcija: 'KEEP',
+  clientRequestId: 'r07-stale-review-1', ...patch});
+const staleReceipt = (patch = {}) => ({responseId, needId, needRevision: 3, version: 2,
+  action: 'KEEP', status: 'SUBMITTED', authoritative: true, idempotentReplay: false,
+  applicationPriceBasis: 'TOTAL', currency: 'RSD', priceRsd: 1200, coveredSlots: 2, ...patch});
+
+test('stale KEEP accepts the exact legacy single-mode receipt and immutable replay', async () => {
+  for (const replay of [false,true]) {
+    const h = harness(staleReceipt({idempotentReplay:replay}));
+    assert.deepEqual(await h.ru4().resolveChangedApplication(staleCommand()),
+      {ok:true,podatak:{status:'SUBMITTED',version:2,priceBasis:'TOTAL'}});
+    assert.equal(h.calls.length,1);
+    assert.equal(h.calls[0].name,'rpc_resolve_stale_response_after_need_edit');
+    assert.equal(h.calls[0].args.p_client_request_id,'r07-stale-review-1');
+    assert.equal(Object.hasOwn(h.calls[0].args,'p_execution_scope'),false);
+  }
+});
+
+test('stale command refuses a foreign, incomplete, or inconsistent ACK instead of marking it confirmed', async () => {
+  for (const patch of [{responseId:ID(9)},{needId:ID(9)},{needRevision:4},{version:1},{version:3},
+    {action:'UPDATE'},{authoritative:false},{idempotentReplay:undefined},{currency:'EUR'},
+    {applicationPriceBasis:undefined},{executionScope:'ON_SITE'},{status:'WITHDRAWN'}]) {
+    const h = harness(staleReceipt(patch));
+    const result=await h.ru4().resolveChangedApplication(staleCommand());
+    assert.equal(result.kod,'STALE_RESPONSE_RESOLUTION_UNCONFIRMED',JSON.stringify(patch));
+    assert.equal(h.calls.length,1);
+  }
+});
+
+test('scoped UPDATE checks the exact mode, price, slots and capacity; gate off dispatches nothing', async () => {
+  const input=staleCommand({akcija:'UPDATE',cenaRsd:1500,pokrivenaMesta:2,executionScope:'REMOTE',
+    capacityReview:{categoryId:ID(7),revision:4}});
+  const value=staleReceipt({action:'UPDATE',priceRsd:1500,executionScope:'REMOTE',
+    providerCapacity:{categoryId:ID(7),revision:4,capacity:'PRIVATE'}});
+  const disabled=harness(value,{scopeBuilt:false});
+  assert.equal((await disabled.ru4().resolveChangedApplication(input)).kod,'APPLICATION_EXECUTION_SCOPE_UNAVAILABLE');
+  assert.equal(disabled.calls.length,0);
+  const enabled=harness(value,{scopeBuilt:true});
+  assert.equal((await enabled.ru4().resolveChangedApplication(input)).podatak.executionScope,'REMOTE');
+  assert.equal(enabled.calls[0].name,'rpc_resolve_stale_response_with_scope_v2');
+  assert.equal(enabled.calls[0].args.p_execution_scope,'REMOTE');
+  for (const patch of [{executionScope:'ON_SITE'},{priceRsd:1499},{coveredSlots:1},
+    {providerCapacity:{...value.providerCapacity,revision:5}}]) {
+    const h=harness({...value,...patch},{scopeBuilt:true});
+    assert.equal((await h.ru4().resolveChangedApplication(input)).kod,'STALE_RESPONSE_RESOLUTION_UNCONFIRMED');
+  }
+});
+
+test('WITHDRAW preserves version, needs no scope or capacity, and never repeats a command on lost ACK', async () => {
+  const input=staleCommand({akcija:'WITHDRAW'});
+  const value={responseId,needId,needRevision:3,version:1,action:'WITHDRAW',status:'WITHDRAWN',authoritative:true,idempotentReplay:false};
+  const h=harness(value);
+  assert.deepEqual(await h.ru4().resolveChangedApplication(input),{ok:true,podatak:{status:'WITHDRAWN',version:1}});
+  const lost=harness(()=>{throw Error('network lost after dispatch');});
+  assert.equal((await lost.ru4().resolveChangedApplication(input)).kod,'STALE_RESPONSE_RESOLUTION_FAILED');
+  assert.equal(lost.calls.length,1);
+  const changed=harness(value,{afterDispatch:session=>{session.accountRevision++;}});
+  assert.equal((await changed.ru4().resolveChangedApplication(input)).kod,'AUTH_ACCOUNT_CHANGED');
+  const signedOut=harness(value);signedOut.session.user=null;
+  assert.equal((await signedOut.ru4().resolveChangedApplication(input)).kod,'AUTH_REQUIRED');
+  assert.equal(signedOut.calls.length,0);
+});
+
+test('stale rejection retains canonical scope and capacity reasons, not backend prose', async () => {
+  for (const code of ['APPLICATION_EXECUTION_SCOPE_REQUIRED','PROVIDER_CAPACITY_STALE','RESPONSE_NOT_OWNED']) {
+    const h=harness(()=>({data:null,error:{message:code}}));
+    assert.equal((await h.ru4().resolveChangedApplication(staleCommand())).kod,code);
+  }
+  const h=harness(()=>({data:null,error:{message:'secret backend detail'}}));
+  const result=await h.ru4().resolveChangedApplication(staleCommand());
+  assert.equal(result.kod,'STALE_RESPONSE_RESOLUTION_FAILED');
+  assert.doesNotMatch(result.poruka,/secret/);
+});
+
+const closeReceipt = (patch={}) => ({needId,revision:3,requiredSlots:4,closedRemainingSlots:2,
+  remainingSearchClosed:true,closedAt:'2026-12-08T12:00:00.123456Z',idempotentReplay:false,authoritative:true,...patch});
+test('remaining search close uses one owned RPC and verifies capacity, exact task and actual timestamp', async () => {
+  const h=harness(closeReceipt());
+  assert.equal((await h.ru4().closeRemainingSearch(needId,3,'close-key-1')).podatak.closedRemainingSlots,2);
+  assert.equal(h.calls.length,1);
+  assert.equal(h.calls[0].name,'rpc_close_remaining_search');
+  for (const patch of [{needId:ID(9)},{revision:4},{closedRemainingSlots:5},{closedRemainingSlots:0},
+    {closedAt:'2026-02-30T12:00:00Z'},{authoritative:false},{closedRemainingSlots:undefined}]) {
+    const bad=harness(closeReceipt(patch));
+    assert.equal((await bad.ru4().closeRemainingSearch(needId,3,'close-key-1')).kod,'REMAINING_SEARCH_CLOSE_INVALID_RESPONSE');
+  }
+  const replay=harness(closeReceipt({closedRemainingSlots:undefined,idempotentReplay:true}));
+  assert.equal((await replay.ru4().closeRemainingSearch(needId,3,'close-key-1')).podatak.closedRemainingSlots,null);
+  const changed=harness(closeReceipt(),{afterDispatch:session=>{session.accountRevision++;}});
+  assert.equal((await changed.ru4().closeRemainingSearch(needId,3,'close-key-1')).kod,'AUTH_ACCOUNT_CHANGED');
 });

@@ -312,7 +312,7 @@ export default function MojePrijave() {
     if (action!=='WITHDRAW' && capacity?.facts.matchingExecutionScopes!==undefined && (!capacity.executionScope || !capacity.facts.matchingExecutionScopes.includes(capacity.executionScope))) {
       session.message=capacity.facts.matchingExecutionScopes.length?'Izaberite način izvršenja zadatka.':'Trenutno nema dostupnog načina izvršenja za ovu prijavu.';render(v=>v+1);return;
     }
-    const intent: Intent = stale ? { kind: 'resolve', command: Object.freeze({ prijavaId: p.prijavaId,
+    const intent: Intent = stale ? { kind: 'resolve', command: Object.freeze({ prijavaId: p.prijavaId, potrebaId: p.potrebaId,
       ocekivanaVerzija: p.prijavaVerzija, ocekivanaPotrebaRevizija: p.potrebaRevizija, akcija: action,
       clientRequestId: noviZahtevId(`prijava-${action.toLowerCase()}`),
       ...(action!=='WITHDRAW' && capacity ? {capacityReview:{categoryId:capacity.facts.categoryId,revision:capacity.facts.revision},...(capacity.chosen?{providerCapacity:capacity.chosen}:{}),...(capacity.executionScope?{executionScope:capacity.executionScope}:{})} : {}),
