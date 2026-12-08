@@ -486,3 +486,26 @@ test('given ratings preserve exact timestamp order and original Agreement order 
  resolvers.get(agreements[0].id)(answer('2026-12-08T13:00:00.000001+01:00'));
  const result=await pending;assert.deepEqual(result.rows.map(row=>row.agreementId),[agreements[2].id,agreements[0].id,agreements[1].id]);
 });
+
+const receivedRow=(n,createdAt=stamp)=>({reviewId:id(n),rating:5,tags:[],createdAt,agreementId:id(n+100),taskTitle:'Pomoć',receivedAs:'WORKER',reviewer:{profileId:null,role:'REQUESTER',displayName:null,avatarPath:null,masked:true},comment:'Hvala'});
+const receivedCursor=(row)=>`${row.createdAt.replace(/Z$/,'.000000Z')}|${row.reviewId.toLowerCase()}`;
+const receivedPage=(items,patch={})=>response({schema:'RECEIVED_REVIEWS_V1',mode:'COMMENTED_ONLY',items,hasMore:false,nextAfter:null,limit:2,totalCount:4,notListedCount:1,asOf:stamp,authoritative:true,...patch});
+test('received reviews enforce exact descending keyset and the cursor of the last row',async()=>{
+ const h=harness(),svc=h.load('src/data/workTrustClientService.ts').workTrustClientService;
+ const newer=receivedRow(123),older=receivedRow(122),last=receivedRow(121,'2026-12-07T12:00:00Z');
+ const after=receivedCursor(older);
+ h.set(receivedPage([newer,older],{hasMore:true,nextAfter:after}));assert.equal((await svc.receivedReviews({limit:2},h.scope)).ok,true);
+ h.set(receivedPage([last]));assert.equal((await svc.receivedReviews({limit:2,after},h.scope)).ok,true);
+ for(const bad of [receivedPage([older,newer]),receivedPage([newer,{...newer,reviewId:newer.reviewId.toUpperCase()}]),receivedPage([newer,older],{hasMore:true,nextAfter:receivedCursor(newer)}),receivedPage([newer],{hasMore:true,nextAfter:receivedCursor(newer)}),receivedPage([older])]){
+  h.set(bad);assert.equal((await svc.receivedReviews({limit:2,after:bad.data.items[0]===older&&bad.data.items.length===1?after:null},h.scope)).ok,false);
+ }
+ const count=h.calls.length;assert.equal((await svc.receivedReviews({limit:2,after:`2026-02-30T12:00:00.000000Z|${older.reviewId}`},h.scope)).ok,false);assert.equal(h.calls.length,count);
+});
+test('received reviews compare microseconds, preserve equivalent offsets and accept the server visibility mode',async()=>{
+ const h=harness(),svc=h.load('src/data/workTrustClientService.ts').workTrustClientService;
+ const newer=receivedRow(121,'2026-12-08T13:00:00.000002+01:00'),older=receivedRow(122,'2026-12-08T12:00:00.000001Z');
+ h.set(receivedPage([newer,older],{hasMore:true,nextAfter:`2026-12-08T12:00:00.000001Z|${older.reviewId}`}));assert.equal((await svc.receivedReviews({limit:2},h.scope)).ok,true);
+ h.set(receivedPage([older,newer]));assert.equal((await svc.receivedReviews({limit:2},h.scope)).ok,false);
+ h.set(receivedPage([{...newer,comment:null}]));assert.equal((await svc.receivedReviews({limit:2},h.scope)).ok,false);
+ h.set(receivedPage([{...newer,comment:null}],{mode:'ALL',notListedCount:0}));assert.equal((await svc.receivedReviews({limit:2},h.scope)).ok,true);
+});
