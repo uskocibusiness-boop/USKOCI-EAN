@@ -223,3 +223,24 @@ test('UX01 callbacks from an earlier same-application offer cannot replay select
   assert.equal(target(h.r,add).props.disabled,false,'fresh explicit choices remain available');
  } finally { await h.stop(); }
 });
+
+
+test('UX01 recovered signed review overrides an earlier unsigned mode and displays its declaration before explicit Save',async()=>{
+ const offer={state:'NONE',offer:{service:'Krečenje',categoryId:'category',modes:['ON_SITE','REMOTE'],providerCapacity:null,capacityRevision:2}};
+ const signed={...result('READY').podatak,selectedModes:['ON_SITE','REMOTE'],declaration:{capacity:'BUSINESS',previousRevision:2}};
+ const h=await setup([{ok:true,podatak:offer},{ok:true,podatak:signed},{ok:true,podatak:signed},result('CONFIRMED')],{receiptOnly:true});
+ try {
+  const add='Dodajte uslugu u radni profil';
+  await press(target(h.r,'Na licu mesta'));await press(target(h.r,'Kao privatno lice'));
+  assert.equal(target(h.r,add).props.disabled,false);
+  await RTR.act(async()=>{h.blur();h.refocus();});
+  assert.equal(count(h,'save'),0,'passive recovery never restores consent');
+  assert.ok(nodes(h.r,n=>n.type==='T'&&JSON.stringify(n.props.children).includes('Na oba načina')).length);
+  assert.ok(nodes(h.r,n=>n.type==='T'&&JSON.stringify(n.props.children).includes('Trgovac')).length);
+  await press(target(h.r,add));
+  const prepare=h.calls.find(c=>c.kind==='read'&&c.prepare);
+  assert.deepEqual(prepare.modes,['ON_SITE','REMOTE']);
+  assert.deepEqual(prepare.declaration,{capacity:'BUSINESS',previousRevision:2});
+  assert.equal(count(h,'save'),1);
+ } finally { await h.stop(); }
+});

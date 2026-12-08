@@ -54,8 +54,10 @@ function OwnedApplicationServiceOffer({ input, openProfile, receiptOnly = false,
   const preparedModes = value && value.state!=='NONE' ? value.selectedModes : undefined;
   const identity = offer ?? (value && value.state!=='NONE' ? value : undefined);
   const options = offer?.modes ?? preparedModes;
-  const selected = owner.selection && options && owner.selection.every(mode=>options.includes(mode)) ? owner.selection
-    : options?.length===1 ? options : preparedModes ?? null;
+  // A recovered signed review is the displayed choice. A local selection from
+  // an earlier unsigned offer must never override its modes on the next click.
+  const selected = preparedModes ?? (owner.selection && options && owner.selection.every(mode=>options.includes(mode)) ? owner.selection
+    : options?.length===1 ? options : null);
   const capacity = offer ? offer.providerCapacity ?? (owner.capacityRevision===offer.capacityRevision ? owner.capacitySelection : null) : value && value.state!=='NONE' ? value.declaration?.capacity : null;
   const capacityRevision = offer?.capacityRevision ?? (value && value.state!=='NONE' ? value.declaration?.previousRevision : undefined);
   const declaration = capacity && capacityRevision!==undefined ? {capacity,previousRevision:capacityRevision} : undefined;
@@ -170,6 +172,7 @@ function OwnedApplicationServiceOffer({ input, openProfile, receiptOnly = false,
         </>}
       </> : null}
       {preparedModes && !offer && !confirmed ? <T variant="meta">Način rada: {preparedModes.length===2?'Na oba načina':preparedModes[0]==='REMOTE'?'Na daljinu':'Na licu mesta'}</T> : null}
+      {preparedModes && !offer && !confirmed && capacity ? <T variant="meta">Svojstvo pružaoca: {capacity==='PRIVATE'?'Privatno lice':'Trgovac'}</T> : null}
       {!confirmed && !profileHelp ? <V2Action compact loading={busy} error={error} disabled={busy||(!uncertain&&!saved&&(!identity||!selected||!declaration))}
         label={error ? 'Pokušajte ponovo' : saved ? 'Osvežite' : receiptOnly ? 'Dodajte uslugu u radni profil' : 'Dodajte'}
         onPress={() => { if (fromPresentation()) void act(!uncertain && !saved); }} /> : null}
