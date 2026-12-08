@@ -1297,7 +1297,8 @@ test('WI-23 typed direct producer is in the source-fenced Save candidate and use
 });
 
 
-test('WI-23 actual typed Prepare and passive readback use one signed review and preserve existing facts',async()=>{
+// Run the same actual writer/readback fixture for each immutable application scope.
+for(const applicationScope of ['ON_SITE','REMOTE']) test('WI-23 actual typed Prepare, Save and passive readback preserve signed facts: '+applicationScope,async()=>{
  const db=await setup();
  try{
   const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
@@ -1378,7 +1379,7 @@ test('WI-23 actual typed Prepare and passive readback use one signed review and 
   await db.query("insert into private.work_taxonomy_review_batches_v1(owner_account_id,request_key,purpose,source_review_id,plans,catalog_version,result) values($1,$2,'NEED_SERVICE',$3,'[]',1,$4::jsonb)",[owner,needKey,needReview,JSON.stringify({schema:'CATALOG_REVIEW_BATCH_V2',status:'COMMITTED_V2',items:[{categoryId:svc,mode:'ON_SITE'},{categoryId:svc,mode:'REMOTE',handoff:remoteHandoff}]})]);
   await db.query("insert into private.ai_task_review_commands values($1,$2,$3,$4,1,'PUBLISHED')",[needReview,owner,needKey,need]);
   await db.query("insert into public.marketplace_responses values($1,$2,$3,$4,1,'OFFER','SUBMITTED',null,now(),1)",[app,worker,profile,need]);
-  await db.query("insert into private.response_application_snapshots values($1,1,$2,$3,1,'BUSINESS','ON_SITE')",[app,profile,svc]);
+  await db.query("insert into private.response_application_snapshots values($1,1,$2,$3,1,'BUSINESS',$4)",[app,profile,svc,applicationScope]);
   await db.query("insert into private.provider_capacity_declarations_v1 values($1,$2,'PRIVATE',1),($1,$3,'BUSINESS',1)",[worker,old,svc]);
   const call=async(prepare=false,modes=[],capacity=prepare?'BUSINESS':null,revision=prepare?1:null,category=prepare?svc:null,label=prepare?'Časovi engleskog':null,account=worker,appVersion=1)=>
    (await db.query("select public.rpc_worker_service_from_application($1::uuid,$2::uuid,$3::uuid,$4::integer,$5::boolean,$6::text[],$7::text,$8::integer,$9::uuid,$10::text) v",
@@ -1397,31 +1398,19 @@ test('WI-23 actual typed Prepare and passive readback use one signed review and 
   await db.query("update public.need_requirement_details set handoff=null where need_id=$1",[need]);
   await assert.rejects(call(),/APPLICATION_SERVICE_MODE_REQUIRED/,'lost REMOTE admission must not reinterpret an unscoped mixed receipt');
   await db.query("update public.need_requirement_details set handoff=$2::jsonb where need_id=$1",[need,JSON.stringify(remoteHandoff)]);
-  await db.query("update private.response_application_snapshots set execution_scope='ON_SITE'");
+  await db.query('update private.response_application_snapshots set execution_scope=$1',[applicationScope]);
   assert.equal(await count('private.worker_ai_sessions'),0,'all failed prepares rolled back');
-  // REMOTE application receipt is independent of selected service modes.
-  // Exercise the existing producer, not a synthetic envelope, in isolation
-  // before the ON_SITE Prepare/Save case below.
-  await db.exec('BEGIN');
-  try {
-   await db.query("update private.response_application_snapshots set execution_scope='REMOTE'");
-   const remoteReady=await call(true,['REMOTE','ON_SITE']);
-   assert.equal(remoteReady.state,'READY');assert.equal(remoteReady.review.applicationServiceSource.applicationScope,'REMOTE');
-   assert.deepEqual(remoteReady.review.applicationServiceSource.selectedModes,['ON_SITE','REMOTE']);
-   const slots=remoteReady.review.classificationCandidates.filter(p=>p.categoryId===svc);
-   assert.deepEqual(slots.map(p=>p.mode),['ON_SITE','REMOTE']);
-   assert.equal(Object.hasOwn(slots[0],'handoff'),false);assert.deepEqual(slots[1].handoff,remoteHandoff);
-   assert.deepEqual(await call(),remoteReady);assert.deepEqual(await call(true,['ON_SITE','REMOTE']),remoteReady);
-   assert.equal(await count('private.worker_ai_sessions'),1);assert.equal(await count('private.worker_ai_reviews'),1);assert.equal(await count('private.worker_ai_saves'),0);
-   assert.deepEqual((await db.query('select skills from public.app_profiles where id=$1',[profile])).rows[0].skills,initial.skills);
-  }finally{await db.exec('ROLLBACK')}
   const ready=await call(true,['REMOTE','ON_SITE']);
   assert.equal(ready.state,'READY');assert.deepEqual(ready.selectedModes,['ON_SITE','REMOTE']);
   assert.deepEqual(ready.review.profile,{...initial,skills:[...initial.skills,'Časovi engleskog']});
   assert.equal(ready.review.classificationCatalogSchema,'CATALOG_TREE_V2');
-  assert.deepEqual(ready.review.applicationServiceSource,{schema:'APPLICATION_SERVICE_SOURCE_V2',applicationId:app,applicationVersion:1,needId:need,needRevision:1,categoryId:svc,service:'Časovi engleskog',applicationScope:'ON_SITE',selectedModes:['ON_SITE','REMOTE'],capacity:'BUSINESS',previousRevision:1});
+  assert.deepEqual(ready.review.applicationServiceSource,{schema:'APPLICATION_SERVICE_SOURCE_V2',applicationId:app,applicationVersion:1,needId:need,needRevision:1,categoryId:svc,service:'Časovi engleskog',applicationScope,selectedModes:['ON_SITE','REMOTE'],capacity:'BUSINESS',previousRevision:1});
   assert.deepEqual(ready.review.classificationCandidates.find(p=>p.categoryId===old).handoff,oldSlot.handoff);
-  assert.ok(ready.review.classificationCandidates.filter(p=>p.categoryId===svc).every(p=>!Object.hasOwn(p,'handoff')),'physical application does not invent remote handoff');
+  const selectedSlots=ready.review.classificationCandidates.filter(p=>p.categoryId===svc);
+  assert.deepEqual(selectedSlots.map(p=>p.mode),['ON_SITE','REMOTE']);
+  assert.equal(Object.hasOwn(selectedSlots[0],'handoff'),false);
+  if(applicationScope==='REMOTE')assert.deepEqual(selectedSlots[1].handoff,remoteHandoff);
+  else assert.equal(Object.hasOwn(selectedSlots[1],'handoff'),false,'physical application does not invent remote handoff');
   assert.ok(ready.review.reviewedProviderCapacities.some(c=>c.service===oldCapacity.service&&c.capacity===oldCapacity.capacity));
   assert.equal(await count('private.worker_ai_sessions'),1);assert.equal(await count('private.worker_ai_reviews'),1);
   assert.deepEqual(await call(),ready);
@@ -1477,8 +1466,8 @@ test('WI-23 actual typed Prepare and passive readback use one signed review and 
    const saveEnd=sql.indexOf('CREATE OR REPLACE FUNCTION public.rpc_taxonomy_bind_ready_reviews_service',saveStart);
    await db.exec(sql.slice(saveStart,saveEnd));
    const save=async(digest=fresh.review.displayedContentDigest)=>(await db.query('select public.rpc_save_worker_ai_review($1,$2,$3) v',[fresh.review.reviewId,digest,app])).rows[0].v;
-   const fit=async()=>(await db.query("select private.taxonomy_scope_fit_v2($1,$2,'ON_SITE') v",[need,worker])).rows[0].v;
-   assert.equal(await fit(),'NO_SAFE_MATCH');
+   const fit=async(scope=applicationScope)=>(await db.query('select private.taxonomy_scope_fit_v2($1,$2,$3) v',[need,worker,scope])).rows[0].v;
+   assert.equal(await fit('ON_SITE'),'NO_SAFE_MATCH');assert.equal(await fit('REMOTE'),'NO_SAFE_MATCH');
    await db.exec('SAVEPOINT invalid_digest');
    await assert.rejects(save('invalid'),/WORKER_AI_DENIED/);
    await db.exec('ROLLBACK TO SAVEPOINT invalid_digest');
@@ -1510,6 +1499,7 @@ test('WI-23 actual typed Prepare and passive readback use one signed review and 
    };
    await rejectedSave('stale application version',()=>db.query('update public.marketplace_responses set current_version=2 where id=$1',[app]),/APPLICATION_SERVICE_TASK_CHANGED/);
    await rejectedSave('withdrawn application',()=>db.query("update public.marketplace_responses set status='WITHDRAWN',withdrawn_at=clock_timestamp() where id=$1",[app]),/APPLICATION_SERVICE_TASK_CHANGED/);
+   if(applicationScope==='REMOTE')await rejectedSave('lost REMOTE admission',()=>db.query('update public.need_requirement_details set handoff=null where need_id=$1',[need]),/APPLICATION_SERVICE_TASK_CHANGED/);
    await rejectedSave('expired review',()=>db.query("update private.worker_ai_reviews set expires_at=clock_timestamp()-interval '1 second' where id=$1",[fresh.review.reviewId]),/WORKER_AI_STALE/);
    await rejectedSave('stale catalog',()=>db.exec('update private.work_taxonomy_control set catalog_version=2'),/WORKER_CAPACITY_REVIEW_REQUIRED/);
    await rejectedSave('newer declaration',()=>db.query("insert into private.provider_capacity_declarations_v1(account_id,category_id,capacity,revision,declaration_scope) values($1,$2,'PRIVATE',2,'APPLICATION')",[worker,svc]),/WORKER_CAPACITY_REVIEW_REQUIRED/);
@@ -1519,12 +1509,23 @@ test('WI-23 actual typed Prepare and passive readback use one signed review and 
    const saved=await save();assert.equal(saved.authoritative,true);assert.equal(saved.profileStatus,'ACTIVE');
    assert.deepEqual(await save(),saved);
    assert.equal((await call()).state,'CONFIRMED');
-   assert.equal(await fit(),'EXACT');
+   assert.equal(await fit('ON_SITE'),'EXACT');
+   assert.equal(await fit('REMOTE'),applicationScope==='REMOTE'?'EXACT':'NO_SAFE_MATCH');
    assert.deepEqual((await db.query('select display_name,bio,skills from public.app_profiles where id=$1',[profile])).rows[0],{display_name:initial.displayName,bio:initial.bio,skills:fresh.review.profile.skills});
    assert.deepEqual((await db.query('select category_id::text as category,capacity,declaration_scope as scope,revision from private.provider_capacity_declarations_v1 order by category_id,revision')).rows,[{category:old,capacity:'PRIVATE',scope:'PROFILE',revision:1},{category:svc,capacity:'BUSINESS',scope:'APPLICATION',revision:1},{category:svc,capacity:'BUSINESS',scope:'PROFILE',revision:2}]);
    assert.equal(await count('private.worker_ai_saves'),1);
    assert.equal(await count('private.work_taxonomy_worker_bindings_v1'),1);
    assert.equal(await count('private.fixture_requeues'),1);
+   // A lost Save acknowledgement is historical evidence, not permission to
+   // write again. Even a subsequent task revision/withdrawal cannot undo it.
+   await db.exec('SAVEPOINT historical_replay');
+   await db.query('update public.needs set revision=2 where id=$1',[need]);
+   await db.query("update public.marketplace_responses set status='WITHDRAWN',withdrawn_at=clock_timestamp() where id=$1",[app]);
+   await db.query("update private.worker_ai_reviews set expires_at=clock_timestamp()-interval '1 second' where id=$1",[fresh.review.reviewId]);
+   const beforeReplay=await transactionState();
+   assert.deepEqual(await save(),saved);assert.deepEqual(await transactionState(),beforeReplay);
+   assert.equal(await fit('ON_SITE'),'NO_SAFE_MATCH');assert.equal(await fit('REMOTE'),'NO_SAFE_MATCH');
+   await db.exec('ROLLBACK TO SAVEPOINT historical_replay; RELEASE SAVEPOINT historical_replay');
   }finally{await db.exec('ROLLBACK')}
   // Synthetic profile write and Save receipt at the shared Save boundary:
   // execute the real signed catalog commit and existing binder, not synthetic
@@ -1541,7 +1542,7 @@ test('WI-23 actual typed Prepare and passive readback use one signed review and 
   const bound=await bind();assert.equal(bound.status,'BOUND_WORKER_SERVICES_V2');assert.deepEqual(await bind(),bound);
   assert.equal((await call()).state,'CONFIRMED');
   const confirmed=(await db.query("select category_id::text as category,execution_scope as mode,handoff from private.taxonomy_confirmed_worker_modes_v1 where active order by category_id,execution_scope")).rows;
-  assert.deepEqual(confirmed,[{category:old,mode:'REMOTE',handoff:oldSlot.handoff},{category:svc,mode:'ON_SITE',handoff:null},{category:svc,mode:'REMOTE',handoff:null}]);
+  assert.deepEqual(confirmed,[{category:old,mode:'REMOTE',handoff:oldSlot.handoff},{category:svc,mode:'ON_SITE',handoff:null},{category:svc,mode:'REMOTE',handoff:applicationScope==='REMOTE'?remoteHandoff:null}]);
   await db.query("update private.taxonomy_confirmed_worker_modes_v1 set active=false where category_id=$1 and execution_scope='REMOTE'",[svc]);
   assert.equal((await call()).state,'SAVED','missing selected mode must not claim confirmation');
   await db.query("insert into private.worker_ai_saves values($1,$2,$3,clock_timestamp()+interval '1 second',$4::jsonb)",[id(311),worker,id(312),JSON.stringify({...receipt,reviewId:id(311)})]);
