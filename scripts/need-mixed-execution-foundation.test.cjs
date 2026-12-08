@@ -520,6 +520,9 @@ test('WI-23 public scoped submit, receipt recovery and stale resolution preserve
   await db.exec(f.candidate);
   await db.exec(`ALTER TABLE private.response_application_snapshots ADD COLUMN provider_capacity text, ADD COLUMN provider_capacity_revision integer, ADD COLUMN provider_capacity_category_id uuid, ADD COLUMN execution_scope text CHECK(execution_scope IS NULL OR execution_scope IN ('ON_SITE','REMOTE'));
    CREATE TABLE public.need_requirement_details(need_id uuid PRIMARY KEY,handoff jsonb);
+   CREATE TABLE public.access_grants(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),agreement_id uuid,channel text,
+     granted_by_account_id uuid,granted_to_account_id uuid,status text,granted_at timestamptz,revoked_at timestamptz,
+     expires_at timestamptz,UNIQUE(agreement_id,channel,granted_by_account_id,granted_to_account_id));
    CREATE TABLE private.work_taxonomy_categories(id uuid PRIMARY KEY,parent_id uuid,label text,state text,node_kind text);
    CREATE TABLE private.work_taxonomy_category_modes(category_id uuid,execution_scope text,PRIMARY KEY(category_id,execution_scope));
    CREATE TABLE private.work_taxonomy_need_snapshots(need_id uuid,need_revision integer,category_id uuid,catalog_version bigint,reviewed_by_requester boolean,classification_state text);
@@ -539,6 +542,10 @@ test('WI-23 public scoped submit, receipt recovery and stale resolution preserve
   await install(typed,'CREATE FUNCTION private.taxonomy_service_path_witness_v2(','-- Compatibility projection');
   await install(typed,'CREATE FUNCTION private.taxonomy_need_mixed_declared_v2(','CREATE FUNCTION private.taxonomy_scope_fit_v2(');
   await install(app,'CREATE FUNCTION private.application_execution_scopes_v1(','CREATE OR REPLACE FUNCTION private.agreement_exact_location_applicable_v1(');
+  await install(app,'CREATE OR REPLACE FUNCTION private.agreement_exact_location_applicable_v1(','DO $preimage$');
+  await install(app,'CREATE OR REPLACE FUNCTION public.rpc_select_response(','$definition$;');
+  await install(app,'CREATE OR REPLACE FUNCTION private.auto_grant_exact_location_on_agreement()','$definition$;');
+  await db.exec('CREATE TRIGGER trg_auto_grant_exact_location_on_agreement AFTER INSERT ON public.agreements FOR EACH ROW EXECUTE FUNCTION private.auto_grant_exact_location_on_agreement()');
   await install(app,'CREATE FUNCTION public.rpc_submit_response_with_scope_v2(','DO $preimage$ DECLARE target regprocedure:=to_regprocedure(\'public.rpc_read_response_submit_result_with_capacity_v1');
   await install(app,'CREATE FUNCTION public.rpc_read_response_submit_result_with_scope_v2(','DO $scope_patch$');
   await install(app,'CREATE FUNCTION public.rpc_resolve_stale_response_with_scope_v2(','DO $scope_patch$');
@@ -611,5 +618,49 @@ test('WI-23 public scoped submit, receipt recovery and stale resolution preserve
   const remote=await rpc('rpc_submit_response_with_scope_v2',newCommand(remoteNeed,'REMOTE'));assert.equal(remote.executionScope,'REMOTE');
   await db.exec('RESET ROLE');
   assert.equal(await f.value('SELECT execution_scope AS value FROM private.response_application_snapshots WHERE response_id=$1',[legacy.responseId]),null);
+
+  // Actual selection writer, accepted immutable terms, execution mode and
+  // real location grant trigger/helper, not a simulated Agreement projection.
+  const mixedRemote=await f.need('HOURLY'),mixedSite=await f.need('HOURLY');
+  for(const n of [mixedRemote,mixedSite])await bind(n,1,['ON_SITE','REMOTE']);
+  for(const n of [legacyNeed,remoteNeed,mixedRemote,mixedSite])
+   await db.query('INSERT INTO public.need_sensitive(need_id,exact_address) VALUES($1,$2)',[n,'Synthetic fixture address']);
+  await f.actor(f.WORKER);await db.exec('SET ROLE authenticated');
+  const mixedR=await rpc('rpc_submit_response_with_scope_v2',newCommand(mixedRemote,'REMOTE'));
+  const mixedS=await rpc('rpc_submit_response_with_scope_v2',newCommand(mixedSite,'ON_SITE'));
+  await db.exec('RESET ROLE');
+  const selectionCount=()=>f.value('SELECT count(*)::int AS value FROM public.need_selections');
+  const agreementCount=()=>f.value('SELECT count(*)::int AS value FROM public.agreements');
+  const remoteKey=randomUUID();
+  await db.query('UPDATE public.need_requirement_details SET handoff=NULL WHERE need_id=$1',[mixedRemote]);
+  await f.actor(f.REQUESTER);await db.exec('SET ROLE authenticated');
+  await f.fails(()=>f.select(mixedRemote,mixedR,remoteKey),'APPLICATION_EXECUTION_SCOPE_REQUIRED');
+  await db.exec('RESET ROLE');
+  assert.equal(await selectionCount(),0);assert.equal(await agreementCount(),0);
+  assert.equal(await f.value('SELECT count(*)::int AS value FROM private.connection_activations'),0);
+  assert.equal(await f.value('SELECT count(*)::int AS value FROM public.access_grants'),0);
+  await db.query('UPDATE public.need_requirement_details SET handoff=$2 WHERE need_id=$1',[mixedRemote,JSON.stringify(handoff)]);
+  for(const [n,response,mode,granted,key] of [[mixedRemote,mixedR,'REMOTE',false,remoteKey],
+    [mixedSite,mixedS,'PHYSICAL',true,randomUUID()],[legacyNeed,legacy,'PHYSICAL',true,randomUUID()],
+    [remoteNeed,remote,'REMOTE',false,randomUUID()]]) {
+   await f.actor(f.FOREIGN);await db.exec('SET ROLE authenticated');
+   await f.fails(()=>f.select(n,response,key),'NOT_REQUESTER');
+   await f.actor(f.REQUESTER);
+   const agreement=await f.select(n,response,key);
+   assert.equal(await f.select(n,response,key),agreement);
+   await db.exec('RESET ROLE');
+   const terms=await f.value('SELECT terms AS value FROM public.agreement_versions WHERE agreement_id=$1 AND version=1',[agreement]);
+   assert.equal(terms.executionScope,response.executionScope);assert.equal(terms.response_version,response.version);
+   assert.equal(terms.need_revision,response.needRevision);assert.equal(terms.covered_slots,2);
+   assert.equal(terms.required_slots,4);assert.equal(terms.priceBasis,'HOURLY');assert.equal(terms.price_rsd,1200);
+   assert.equal(terms.providerCapacity.capacity,'PRIVATE');assert.equal(terms.providerCapacity.categoryId,category);
+   assert.equal(await f.value('SELECT mode AS value FROM public.agreement_execution WHERE agreement_id=$1',[agreement]),mode);
+   assert.equal(await f.value('SELECT private.agreement_exact_location_applicable_v1($1) AS value',[agreement]),granted);
+   const grants=await f.rows('SELECT channel,granted_by_account_id,granted_to_account_id,status FROM public.access_grants WHERE agreement_id=$1',[agreement]);
+   assert.deepEqual(grants,granted?[{channel:'EXACT_LOCATION',granted_by_account_id:f.REQUESTER,granted_to_account_id:f.WORKER,status:'GRANTED'}]:[]);
+   assert.equal(await f.value('SELECT count(*)::int AS value FROM private.selection_commands WHERE agreement_id=$1',[agreement]),1);
+   assert.equal(await f.value('SELECT count(*)::int AS value FROM private.connection_activations WHERE agreement_id=$1',[agreement]),1);
+  }
+  assert.equal(await selectionCount(),4);assert.equal(await agreementCount(),4);
  }finally{await f.db.close();}
 });
