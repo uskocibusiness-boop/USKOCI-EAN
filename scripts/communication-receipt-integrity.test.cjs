@@ -91,3 +91,56 @@ test('private send requires an explicit successful transport envelope for text, 
   }
  }
 });
+
+const digest='a'.repeat(64),conversationId=id(20),profileId=id(21);
+const readyPath=(asset=assetId)=>`${accountId}/v5/${asset}/${digest}.jpg`;
+const taskAsset=(patch={})=>({assetId,accountId,scope:'TASK',conversationId,profileId:null,clientRequestId:requestId,
+ state:'PROCESSING',selected:true,ref:null,sha256:null,width:null,height:null,byteSize:null,contentType:'image/jpeg',authoritative:true,...patch});
+const readyAsset=(patch={})=>taskAsset({state:'READY',ref:readyPath(),sha256:digest,width:100,height:100,byteSize:32,...patch});
+const taskPhotos=(photos,ready=false)=>({accountId,conversationId,photos,ready,authoritative:true});
+test('task media preserves authoritative READY reuse but refuses foreign unfinished uploads and duplicate identities',async()=>{
+ const h=harness(),{mediaClientService:svc,decodeMediaAsset}=h.load('src/data/mediaClientService.ts');
+ assert.equal(decodeMediaAsset(taskAsset({state:['PROCESSING']}),accountId),null);
+ for(const photos of [[taskAsset({conversationId:other})],[taskAsset({state:'FAILED'})],
+  [taskAsset(),taskAsset({assetId:assetId.toUpperCase(),clientRequestId:id(8)})],
+  [taskAsset(),taskAsset({assetId:id(8),clientRequestId:requestId.toUpperCase()})]]){
+  h.set(response(taskPhotos(photos)));assert.equal((await svc.readTaskPhotos(conversationId)).ok,false);
+ }
+ h.set(response(taskPhotos([taskAsset()])));assert.equal((await svc.readTaskPhotos(conversationId)).ok,true);
+ h.set(response(taskPhotos([readyAsset({conversationId:other})],true)));assert.equal((await svc.readTaskPhotos(conversationId)).ok,true);
+});
+test('task remove and avatar clear require the actual removed state, not a superficially successful ACK',async()=>{
+ const h=harness(),svc=h.load('src/data/mediaClientService.ts').mediaClientService;
+ h.set(response(taskPhotos([readyAsset()],true)));assert.equal((await svc.removeTaskPhoto({conversationId,assetId})).ok,false);
+ h.set(response(taskPhotos([],true)));assert.equal((await svc.removeTaskPhoto({conversationId,assetId})).ok,true);
+ const clear={profileId,expectedAvatarPath:readyPath()};
+ h.set(response({profileId,accountId,avatarPath:readyPath(),authoritative:true}));assert.equal((await svc.clearAvatar(clear)).ok,false);
+ h.set(response({profileId,accountId,avatarPath:null,authoritative:true}));assert.equal((await svc.clearAvatar(clear)).ok,true);
+});
+test('avatar apply validates the complete stored asset path and captures the original reviewed profile',async()=>{
+ const h=harness(),svc=h.load('src/data/mediaClientService.ts').mediaClientService;
+ const input={assetId,profileId,expectedAvatarPath:null};const ack={profileId,accountId,assetId,avatarPath:readyPath(),saved:true,authoritative:true};
+ for(const avatarPath of [`${accountId}/v5/${assetId}/wrong.jpg`,`${accountId}/v5/${assetId}/../${digest}.jpg`,readyPath(other)]){
+  h.set(response({...ack,avatarPath}));assert.equal((await svc.applyAvatar(input)).ok,false);
+ }
+ let finish;h.set(()=>new Promise(resolve=>{finish=resolve;}));const pending=svc.applyAvatar(input);input.profileId=other;input.assetId=other;
+ finish(response(ack));assert.equal((await pending).podatak.avatarPath,readyPath());
+});
+test('task/avatar upload and task cancel retain immutable command identity through uncertain transport',async()=>{
+ const h=harness(),svc=h.load('src/data/mediaClientService.ts').mediaClientService;
+ let finish;h.set(()=>new Promise(resolve=>{finish=resolve;}));
+ const cmd={conversationId,clientRequestId:requestId,bytes:new ArrayBuffer(32),contentType:'image/jpeg'};
+ const sending=svc.uploadTaskPhoto(cmd);cmd.clientRequestId=other;cmd.conversationId=other;finish(response(taskAsset()));
+ assert.equal((await sending).podatak.clientRequestId,requestId);
+ const cancel={conversationId,clientRequestId:requestId};const ack={accountId,conversationId,clientRequestId:requestId,previousState:null,assetId:null,selected:false,cancelled:true,authoritative:true};
+ h.set(response({...ack,previousState:['READY'],assetId}));assert.equal((await svc.cancelUploadCommand(cancel)).ok,false);
+ h.set(()=>new Promise(resolve=>{finish=resolve;}));const cancelling=svc.cancelUploadCommand(cancel);cancel.clientRequestId=other;cancel.conversationId=other;
+ finish(response(ack));assert.equal((await cancelling).podatak.clientRequestId,requestId);assert.equal(h.calls.length,3);
+});
+test('public task gallery rejects duplicate logical asset IDs and forwards the existing bounded signal',async()=>{
+ const h=harness(),svc=h.load('src/data/mediaClientService.ts').mediaClientService,needId=id(22);
+ const photo={assetId,width:100,height:100,contentType:'image/jpeg'};
+ h.set(response({needId,photos:[photo,{...photo,assetId:assetId.toUpperCase()}],authoritative:true}));assert.equal((await svc.readNeedPhotos(needId)).ok,false);
+ assert.ok(h.calls[0].args.signal instanceof AbortSignal);
+ h.set(response({needId,photos:[photo],authoritative:true}));assert.equal((await svc.readNeedPhotos(needId)).podatak.photos.length,1);
+});
