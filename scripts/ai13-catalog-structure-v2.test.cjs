@@ -1067,3 +1067,40 @@ test('existing full/conditional snapshot RPC and actual shared Edge loader agree
   assert.ok(cutover>=0&&guard>cutover&&signed>guard,name);
  }
  });
+
+
+test('AI-15.4 direct addition preserves locked profile and every confirmed unrelated slot',async()=>{
+ const db=await setup();
+ try{
+  // Execute the exact production Save guard in a narrow fixture, not a JS reimplementation.
+  const sql=read('sql/ai15_worker_save_v2.candidate.sql');
+  const start=sql.indexOf(' -- Direct application consent adds exactly one missing service.');
+  const end=sql.indexOf(' -- WPP01: legacy keys stay on the wire',start);
+  assert.ok(start>=0&&end>start);
+  const guard=sql.slice(start,end);
+  await db.exec(`create schema auth; create function auth.uid() returns uuid language sql as $$select '00000000-0000-4000-8000-000000000001'::uuid$$;
+   create table private.fixture_profile(id uuid,profile_status text); create table private.fixture_session(conversation_id uuid); create table private.fixture_review(envelope jsonb);
+   create function private.worker_ai_initial(uuid) returns jsonb language sql as $$select current_setting('fixture.initial')::jsonb$$;
+   create function private.worker_ai_service_mode_context_v1(uuid,uuid) returns jsonb language sql as $$select jsonb_build_object('savedServices',current_setting('fixture.slots')::jsonb)$$;
+   create function private.provider_service_capacity_snapshot_v1(uuid,uuid) returns jsonb language sql as $$select '{"capacity":"PRIVATE"}'::jsonb$$;
+   create function private.fixture_check(value jsonb,doc jsonb,status text) returns boolean language plpgsql as $fn$
+   declare p private.fixture_profile; s private.fixture_session; r private.fixture_review; v_source jsonb:=doc->'applicationServiceSource'; v_initial_profile jsonb; v_existing_slots jsonb;
+   begin p.id:=auth.uid(); p.profile_status:=status; s.conversation_id:=auth.uid(); r.envelope:=doc;
+   ${guard}
+   return true; end $fn$;`);
+  const old={service:'Lektura',categoryId:'00000000-0000-4000-8000-000000000002',mode:'REMOTE',handoff:{method:'ONLINE'}};
+  const added={service:'Krečenje',categoryId:'00000000-0000-4000-8000-000000000003',mode:'ON_SITE'};
+  const initial={displayName:'Radnik',bio:'Opis',skills:[old.service],location:{city:'Novi Sad'},workAreas:[]};
+  const value={...initial,skills:[old.service,added.service]};
+  const capacities=[{service:old.service,categoryId:old.categoryId,capacity:'PRIVATE'},{service:added.service,categoryId:added.categoryId,capacity:'BUSINESS'}];
+  const doc={applicationServiceSource:{service:added.service,categoryId:added.categoryId},classificationCandidates:[old,added],reviewedProviderCapacities:capacities};
+  await db.query("select set_config('fixture.initial',$1,false),set_config('fixture.slots',$2,false)",[JSON.stringify(initial),JSON.stringify([old])]);
+  const check=async(v=value,d=doc,status='ACTIVE')=>(await db.query('select private.fixture_check($1::jsonb,$2::jsonb,$3) v',[JSON.stringify(v),JSON.stringify(d),status])).rows[0].v;
+  assert.equal(await check(),true);
+  for(const v of [{...value,bio:'Drugi opis'},{...value,location:{city:'Beograd'}},{...value,skills:[added.service]},{...value,skills:[...value.skills,'Treća usluga']}]) await assert.rejects(check(v),/APPLICATION_SERVICE_PROFILE_REVIEW_REQUIRED/);
+  for(const plans of [[added],[{...old,mode:'ON_SITE'},added],[{...old,handoff:{method:'OTHER'}},added],[old,{...old,mode:'ON_SITE'},added]]) await assert.rejects(check(value,{...doc,classificationCandidates:plans}),/APPLICATION_SERVICE_PROFILE_REVIEW_REQUIRED/);
+  await assert.rejects(check(value,{...doc,reviewedProviderCapacities:[{...capacities[0],capacity:'BUSINESS'},capacities[1]]}),/APPLICATION_SERVICE_PROFILE_REVIEW_REQUIRED/);
+  await assert.rejects(check(value,doc,'DRAFT'),/APPLICATION_SERVICE_PROFILE_REVIEW_REQUIRED/);
+  assert.equal(await check(value,{...doc,applicationServiceSource:undefined}),true,'ordinary Worker review is outside the direct guard');
+ }finally{await db.close()}
+});

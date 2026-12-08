@@ -732,6 +732,7 @@ CREATE OR REPLACE FUNCTION public.rpc_save_worker_ai_review(p_review_id uuid, p_
 AS $function$
 declare s private.worker_ai_sessions; r private.worker_ai_reviews; cmd private.worker_ai_saves; p public.app_profiles; value jsonb; receipt jsonb; v_checked jsonb; v_batch jsonb; v_binding jsonb;
  v_application public.marketplace_responses; v_task public.needs; v_marker text; v_v2 boolean; v_capture jsonb; v_source jsonb;
+ v_initial_profile jsonb; v_existing_slots jsonb;
 begin
  if auth.uid() is null then raise exception 'AUTH_REQUIRED' using errcode='42501'; end if;
  perform private.closure_assert_open(auth.uid());
@@ -869,6 +870,37 @@ begin
  IF v_checked->'canAccept' IS DISTINCT FROM 'true'::jsonb
  OR v_checked->'reviewedProviderCapacities' IS DISTINCT FROM r.envelope->'reviewedProviderCapacities'
  THEN RAISE EXCEPTION 'WORKER_CAPACITY_REVIEW_REQUIRED' USING ERRCODE='PT409'; END IF;
+ -- Direct application consent adds exactly one missing service. It is not a
+ -- general profile edit. Recheck the locked current profile and durable slots
+ -- rather than trusting the producer to preserve unrelated facts.
+ IF v_source IS NOT NULL THEN
+  v_initial_profile:=private.worker_ai_initial(auth.uid());
+  IF p.id IS NULL OR p.profile_status IS DISTINCT FROM 'ACTIVE'
+   OR jsonb_typeof(v_initial_profile->'skills') IS DISTINCT FROM 'array'
+   OR coalesce((v_initial_profile->'skills') ? (v_source->>'service'),false)
+   OR value IS DISTINCT FROM jsonb_set(v_initial_profile,'{skills}',
+      (v_initial_profile->'skills')||jsonb_build_array(v_source->>'service'))
+  THEN RAISE EXCEPTION 'APPLICATION_SERVICE_PROFILE_REVIEW_REQUIRED' USING ERRCODE='PT409'; END IF;
+  v_existing_slots:=private.worker_ai_service_mode_context_v1(auth.uid(),s.conversation_id)->'savedServices';
+  IF jsonb_typeof(v_existing_slots) IS DISTINCT FROM 'array'
+   OR EXISTS(SELECT 1 FROM jsonb_array_elements(v_existing_slots) old_slot
+      WHERE old_slot->>'categoryId'=v_source->>'categoryId')
+   OR EXISTS(SELECT 1 FROM jsonb_array_elements_text(v_initial_profile->'skills') old_skill
+      WHERE NOT EXISTS(SELECT 1 FROM jsonb_array_elements(v_existing_slots) old_slot WHERE old_slot->>'service'=old_skill))
+   OR EXISTS(SELECT 1 FROM jsonb_array_elements(v_existing_slots) old_slot WHERE NOT EXISTS(
+      SELECT 1 FROM jsonb_array_elements(r.envelope->'classificationCandidates') new_slot
+      WHERE new_slot->>'service'=old_slot->>'service' AND new_slot->>'categoryId'=old_slot->>'categoryId'
+       AND new_slot->>'mode'=old_slot->>'mode' AND new_slot->'handoff' IS NOT DISTINCT FROM old_slot->'handoff'))
+   OR EXISTS(SELECT 1 FROM jsonb_array_elements(r.envelope->'classificationCandidates') new_slot
+      WHERE new_slot->>'service' IS DISTINCT FROM v_source->>'service' AND NOT EXISTS(
+       SELECT 1 FROM jsonb_array_elements(v_existing_slots) old_slot
+       WHERE new_slot->>'service'=old_slot->>'service' AND new_slot->>'categoryId'=old_slot->>'categoryId'
+        AND new_slot->>'mode'=old_slot->>'mode' AND new_slot->'handoff' IS NOT DISTINCT FROM old_slot->'handoff'))
+   OR EXISTS(SELECT 1 FROM jsonb_array_elements(r.envelope->'reviewedProviderCapacities') d
+      WHERE d->>'service' IS DISTINCT FROM v_source->>'service'
+       AND d->>'capacity' IS DISTINCT FROM private.provider_service_capacity_snapshot_v1(auth.uid(),(d->>'categoryId')::uuid)->>'capacity')
+  THEN RAISE EXCEPTION 'APPLICATION_SERVICE_PROFILE_REVIEW_REQUIRED' USING ERRCODE='PT409'; END IF;
+ END IF;
  -- WPP01: legacy keys stay on the wire, but may not request a retired-field change.
  -- Compare the reviewed values exactly with the locked current profile (or bootstrap
  -- defaults). Never silently discard a change the owner just reviewed.
