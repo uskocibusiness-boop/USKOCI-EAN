@@ -1143,6 +1143,14 @@ test('WI-23 actual typed Prepare and passive readback use one signed review and 
   // actual shared Need scope, catalog, capture validator and capacity reviewer.
   await db.exec(`
    create schema auth; create schema extensions;
+   create function auth.jwt() returns jsonb language sql as $select '{"role":"authenticated"}'::jsonb$;
+   create function extensions.digest(bytea,text) returns bytea language sql immutable as $select sha256($1)$;
+   create function private.taxonomy_risk_triage_v1(text) returns text language sql as $select 'LOW_RISK_CANDIDATE'::text$;
+   alter table private.work_taxonomy_categories add column canonical_key text, add column source text, add column catalog_version bigint;
+   alter table private.work_taxonomy_category_modes add column source_ref text;
+   alter table private.work_taxonomy_control add column updated_at timestamptz;
+   create table private.work_taxonomy_aliases(category_id uuid,normalized_key text);
+   create table private.work_taxonomy_audit(action text,category_id uuid,normalized_key text,catalog_version bigint,source_ref text);
    create function auth.uid() returns uuid language sql as $$select '${worker}'::uuid$$;
    create function extensions.digest(text,text) returns bytea language sql immutable as $$select sha256(convert_to($1,'UTF8'))$$;
    create function extensions.gen_random_uuid() returns uuid language sql as $$select gen_random_uuid()$$;
@@ -1157,7 +1165,7 @@ test('WI-23 actual typed Prepare and passive readback use one signed review and 
    create function private.worker_ai_service_mode_context_v1(uuid,uuid) returns jsonb language sql as $$select jsonb_build_object('savedServices',current_setting('fixture.slots')::jsonb)$$;
    create function private.worker_provider_capacity_context_v1(uuid,uuid,jsonb) returns jsonb language sql as $$select jsonb_build_object('services',current_setting('fixture.capacities')::jsonb)$$;
    create function private.provider_service_capacity_snapshot_v1(uuid,uuid) returns jsonb language sql as $$select jsonb_build_object('capacity','PRIVATE')$$;
-   create table public.app_profiles(id uuid primary key,account_id uuid,kind text,profile_status text,skills text[]);
+   create table public.app_profiles(id uuid primary key,account_id uuid,kind text,profile_status text,skills text[],updated_at timestamptz default statement_timestamp());
    create table public.needs(id uuid primary key,requester_account_id uuid,revision integer,category_id uuid,execution_location_mode text);
    create table public.need_requirement_details(need_id uuid primary key,handoff jsonb);
    create table public.marketplace_responses(id uuid primary key,worker_account_id uuid,worker_profile_id uuid,need_id uuid,current_version integer,response_kind text,status text,withdrawn_at timestamptz,submitted_at timestamptz,submitted_against_need_revision integer);
@@ -1170,10 +1178,10 @@ test('WI-23 actual typed Prepare and passive readback use one signed review and 
    create table private.work_taxonomy_need_snapshots(need_id uuid,need_revision integer,category_id uuid,catalog_version bigint,reviewed_by_requester boolean,classification_state text);
    create table private.work_taxonomy_need_bindings_v1(owner_account_id uuid,request_key uuid,source_review_id uuid,need_id uuid,need_revision integer,category_id uuid,catalog_version bigint,result jsonb);
    create table private.ai_task_review_commands(review_id uuid,account_id uuid,client_request_id uuid,need_id uuid,need_revision integer,state text);
-   create table private.work_taxonomy_worker_bindings_v1(owner_account_id uuid,request_key uuid,source_review_id uuid,profile_id uuid,catalog_version bigint,bound_at timestamptz,result jsonb);
-   create table private.work_taxonomy_worker_capabilities(worker_account_id uuid,category_id uuid,confirmed_at timestamptz,excluded boolean,origin text,updated_at timestamptz);
-   create table private.taxonomy_confirmed_worker_modes_v1(worker_account_id uuid,category_id uuid,execution_scope text,source_review_id uuid,source_request_key uuid,confirmed_at timestamptz,active boolean,handoff jsonb);
-   create table private.worker_execution_mode_choices(worker_profile_id uuid,worker_account_id uuid,modes text[],consent_source text,confirmed_at timestamptz);
+   create table private.work_taxonomy_worker_bindings_v1(owner_account_id uuid,request_key uuid,source_review_id uuid,profile_id uuid,catalog_version bigint,bound_at timestamptz default statement_timestamp(),result jsonb,primary key(owner_account_id,request_key));
+   create table private.work_taxonomy_worker_capabilities(worker_account_id uuid,category_id uuid,confirmed_at timestamptz,excluded boolean,origin text,updated_at timestamptz default statement_timestamp(),allow_related_offers boolean,primary key(worker_account_id,category_id));
+   create table private.taxonomy_confirmed_worker_modes_v1(worker_account_id uuid,category_id uuid,execution_scope text,source_review_id uuid,source_request_key uuid,confirmed_at timestamptz,active boolean,handoff jsonb,primary key(worker_account_id,category_id,execution_scope));
+   create table private.worker_execution_mode_choices(worker_profile_id uuid primary key,worker_account_id uuid,modes text[],consent_source text,confirmed_at timestamptz,updated_at timestamptz);
    create table private.provider_capacity_declarations_v1(account_id uuid,category_id uuid,capacity text,revision integer);
    create function private.provider_service_categories_v1(uuid) returns table(category_id uuid) language sql as $$select cap.category_id from private.work_taxonomy_worker_capabilities cap where cap.worker_account_id=$1 and not cap.excluded$$;
    create function public.rpc_open_worker_ai(p_client_request_id uuid) returns jsonb language plpgsql as $f$ declare cid uuid;
@@ -1185,12 +1193,15 @@ test('WI-23 actual typed Prepare and passive readback use one signed review and 
   await db.exec(candidate.replace(guard,''));
   const bindings=read('sql/ai15_owned_bindings_v2.candidate.sql'),i=bindings.indexOf('CREATE OR REPLACE FUNCTION private.worker_provider_capacity_review_v1(');
   assert.ok(i>=0);await db.exec(bindings.slice(i,bindings.indexOf('END $function$;',i)+'END $function$;'.length));
+  const binderStart=bindings.indexOf('CREATE OR REPLACE FUNCTION private.worker_bind_confirmed_review_v1(');
+  assert.ok(binderStart>=0);await db.exec(bindings.slice(binderStart,bindings.indexOf('END $function$;',binderStart)+'END $function$;'.length));
   const sql=read('sql/ai15_worker_save_v2.candidate.sql'),start=sql.indexOf('CREATE FUNCTION public.rpc_worker_service_from_application(p_expected_user_id');
   assert.ok(start>=0);await db.exec(sql.slice(start,sql.lastIndexOf('COMMIT;')));
   await db.query("select set_config('fixture.initial',$1,false),set_config('fixture.slots',$2,false),set_config('fixture.capacities',$3,false)",[JSON.stringify(initial),JSON.stringify([oldSlot]),JSON.stringify([oldCapacity])]);
   await db.query("insert into private.work_taxonomy_categories(id,parent_id,label,state,node_kind) values($1,null,'USKOČI','ESTABLISHED','ROOT'),($2,$1,'Lektura','ESTABLISHED','SERVICE'),($3,$1,'Časovi engleskog','ESTABLISHED','SERVICE')",[root,old,svc]);
-  await db.query("insert into private.work_taxonomy_category_modes values($1,'REMOTE'),($2,'ON_SITE'),($2,'REMOTE')",[old,svc]);
-  await db.query("insert into public.app_profiles values($1,$2,'WORKER','ACTIVE',array['Lektura'])",[profile,worker]);
+  await db.query("update private.work_taxonomy_categories set canonical_key=lower(label)");
+  await db.query("insert into private.work_taxonomy_category_modes(category_id,execution_scope) values($1,'REMOTE'),($2,'ON_SITE'),($2,'REMOTE')",[old,svc]);
+  await db.query("insert into public.app_profiles(id,account_id,kind,profile_status,skills) values($1,$2,'WORKER','ACTIVE',array['Lektura'])",[profile,worker]);
   await db.query("insert into public.needs values($1,$2,1,$3,'STATIONARY')",[need,owner,svc]);
   const remoteHandoff={method:'ONLINE'};
   await db.query("insert into public.need_requirement_details values($1,$2::jsonb)",[need,JSON.stringify(remoteHandoff)]);
@@ -1236,11 +1247,24 @@ test('WI-23 actual typed Prepare and passive readback use one signed review and 
   assert.equal((await call()).state,'EXPIRED');
   const fresh=await call(true,['ON_SITE','REMOTE']);assert.notEqual(fresh.review.reviewId,ready.review.reviewId);
   assert.equal(await count('private.worker_ai_reviews'),2);assert.equal(await count('private.worker_ai_saves'),0);
-  // Synthetic historical Save result only: exercise readback without claiming
-  // the shared real Save/binder or hosted concurrency have been executed here.
+  // Synthetic profile write and Save receipt at the shared Save boundary:
+  // execute the real signed catalog commit and existing binder, not synthetic
+  // matching rows. This does not execute the full public Save transaction.
+  await db.query("update public.app_profiles set skills=$2::text[],updated_at=statement_timestamp() where id=$1",[profile,fresh.review.profile.skills]);
   const receipt={profileId:profile,accountId:worker,reviewId:fresh.review.reviewId,saved:true,authoritative:true,profileStatus:'ACTIVE'};
   await db.query("insert into private.worker_ai_saves values($1,$2,$3,clock_timestamp(),$4::jsonb)",[fresh.review.reviewId,worker,app,JSON.stringify(receipt)]);
   assert.equal((await call()).state,'SAVED','Save without binding is not confirmation');
+  const commit=async()=>(await db.query("select private.taxonomy_commit_signed_capture_v2($1,$2,'WORKER_CAPABILITY',$3) v",[worker,app,fresh.review.reviewId])).rows[0].v;
+  const committed=await commit();assert.equal(committed.status,'COMMITTED_V2');
+  assert.equal(committed.items.length,3);assert.deepEqual(await commit(),committed);
+  assert.equal((await call()).state,'SAVED','catalog commit alone is not worker confirmation');
+  const bind=async()=>(await db.query("select private.worker_bind_confirmed_review_v1($1,$2,$3,$4) v",[worker,app,fresh.review.reviewId,profile])).rows[0].v;
+  const bound=await bind();assert.equal(bound.status,'BOUND_WORKER_SERVICES_V2');assert.deepEqual(await bind(),bound);
+  assert.equal((await call()).state,'CONFIRMED');
+  const confirmed=(await db.query("select category_id::text as category,execution_scope as mode,handoff from private.taxonomy_confirmed_worker_modes_v1 where active order by category_id,execution_scope")).rows;
+  assert.deepEqual(confirmed,[{category:old,mode:'REMOTE',handoff:oldSlot.handoff},{category:svc,mode:'ON_SITE',handoff:null},{category:svc,mode:'REMOTE',handoff:null}]);
+  await db.query("update private.taxonomy_confirmed_worker_modes_v1 set active=false where category_id=$1 and execution_scope='REMOTE'",[svc]);
+  assert.equal((await call()).state,'SAVED','missing selected mode must not claim confirmation');
   await db.query("insert into private.worker_ai_saves values($1,$2,$3,clock_timestamp()+interval '1 second',$4::jsonb)",[id(311),worker,id(312),JSON.stringify({...receipt,reviewId:id(311)})]);
   assert.equal((await call()).state,'CHANGED');
   assert.equal(await count('private.worker_ai_reviews'),2);
