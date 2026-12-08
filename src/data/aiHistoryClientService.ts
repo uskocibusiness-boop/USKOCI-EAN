@@ -89,20 +89,21 @@ export function decodeAiHistoryPage(raw: unknown, accountId: string, purpose: Ai
 
 /** Metadata list; closed rows can advertise the H2 text view after server capability readback. */
 export function listAiHistory(purpose: AiHistoryPurpose, before: AiHistoryCursor | null = null,
-  limit = AI_HISTORY_PAGE_SIZE): Promise<Ishod<AiHistoryPage>> {
+  limit = AI_HISTORY_PAGE_SIZE, signal?: AbortSignal): Promise<Ishod<AiHistoryPage>> {
   const session = sesijaSada(), accountId = session.user?.id;
   if (!uuid(accountId) || !Number.isSafeInteger(session.accountRevision) || session.accountRevision < 0)
     return Promise.resolve(failure('AUTH_REQUIRED', 'Prijavite se da vidite razgovore.'));
   if (purpose !== 'NEED_INTAKE' && purpose !== 'PROFILE')
     return Promise.resolve(failure('AI_HISTORY_PURPOSE_INVALID', 'Ponovo otvorite istoriju razgovora.'));
-  if (!Number.isInteger(limit) || limit < 1 || limit > AI_HISTORY_PAGE_SIZE || (before !== null && !decodeAiHistoryCursor(before)))
+  const cursor = before === null ? null : decodeAiHistoryCursor(before);
+  if (!Number.isInteger(limit) || limit < 1 || limit > AI_HISTORY_PAGE_SIZE || (before !== null && !cursor))
     return Promise.resolve(failure('AI_HISTORY_PAGE_INVALID', 'Ponovo otvorite istoriju razgovora.'));
   const account = { accountId, accountRevision: session.accountRevision };
-  return readReceipt({ account, rpc: 'rpc_list_owned_ai_history_v1',
-    args: { p_purpose: purpose, p_before_created_at: before?.createdAt ?? null,
-      p_before_id: before?.conversationId ?? null, p_limit: limit },
+  return readReceipt({ account, signal, rpc: 'rpc_list_owned_ai_history_v1',
+    args: { p_purpose: purpose, p_before_created_at: cursor?.createdAt ?? null,
+      p_before_id: cursor?.conversationId ?? null, p_limit: limit },
     errors: { ACCOUNT_CLOSING: 'Nalog se zatvara. Istorija trenutno nije dostupna.' },
     fallback: 'AI_HISTORY_UNAVAILABLE', invalid: 'AI_HISTORY_INVALID_RESPONSE',
     readTransportUnavailable: 'AI_HISTORY_OFFLINE',
-    decode: raw => decodeAiHistoryPage(raw, accountId, purpose, limit, before) });
+    decode: raw => decodeAiHistoryPage(raw, accountId, purpose, limit, cursor) });
 }

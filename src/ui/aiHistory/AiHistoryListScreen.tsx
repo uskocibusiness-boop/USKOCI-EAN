@@ -2,7 +2,7 @@ import { useSyncRef } from '../../hooks/useSyncRef';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import type { ListRenderItemInfo } from 'react-native';
-import { listAiHistory, type AiHistoryCursor, type AiHistoryPurpose, type AiHistoryRow } from '../../data/aiHistoryClientService';
+import { AI_HISTORY_PAGE_SIZE, listAiHistory, type AiHistoryCursor, type AiHistoryPurpose, type AiHistoryRow } from '../../data/aiHistoryClientService';
 import { sesijaSada } from '../../store/sesija';
 import { Press } from '../Press';
 import { T } from '../Text';
@@ -56,18 +56,21 @@ function HistoryPane({ purpose, accountId, accountRevision, active, onOpen }: {
 }) {
   const [page, setPage] = useState<PageState>(initial);
   const pageRef = useRef(page), request = useRef(0), activeRef = useRef(active);
+  const pending = useRef<AbortController | null>(null);
   useSyncRef(activeRef, active);
   const commit = useCallback((next: PageState) => { pageRef.current = next; setPage(next); }, []);
   const owns = useCallback(() => !!accountId && sesijaSada().user?.id === accountId
     && sesijaSada().accountRevision === accountRevision, [accountId, accountRevision]);
   const load = useCallback(async (mode: 'initial' | 'refresh' | 'more') => {
-    if (!activeRef.current || !owns()) return;
+    if (!activeRef.current || !owns() || pending.current) return;
     const previous = pageRef.current;
     if (mode === 'more' && !previous.nextCursor) return;
     const before = mode === 'more' ? previous.nextCursor : null;
     const flight = ++request.current;
+    const controller = new AbortController(); pending.current = controller;
     commit({ ...previous, phase: mode === 'more' ? 'loadingMore' : previous.loaded ? 'refreshing' : 'loading', moreFailed: false });
-    const result = await listAiHistory(purpose, before);
+    const result = await listAiHistory(purpose, before, AI_HISTORY_PAGE_SIZE, controller.signal);
+    if (pending.current === controller) pending.current = null;
     if (request.current !== flight || !activeRef.current || !owns()) return;
     if (!result.ok) {
       commit({ ...pageRef.current, phase: result.kod === 'AI_HISTORY_OFFLINE' ? 'offline' : 'error',
@@ -91,13 +94,17 @@ function HistoryPane({ purpose, accountId, accountRevision, active, onOpen }: {
     }
     return () => {
       request.current++;
+      pending.current?.abort(); pending.current = null;
       const current = pageRef.current;
       if (current.phase === 'loading' || current.phase === 'loadingMore' || current.phase === 'refreshing')
         pageRef.current = { ...current, phase: current.loaded ? 'ready' : 'idle' };
     };
   }, [active, commit, load, owns]);
 
-  const open = useCallback((row: AiHistoryRow) => onOpen(purpose, row), [onOpen, purpose]);
+  const open = useCallback((row: AiHistoryRow) => {
+    if (!activeRef.current || !owns() || !pageRef.current.rows.includes(row)) return;
+    onOpen(purpose, row);
+  }, [onOpen, owns, purpose]);
   const renderItem = useCallback(({ item }: ListRenderItemInfo<AiHistoryRow>) =>
     <HistoryRow purpose={purpose} row={item} onOpen={open} />, [open, purpose]);
   const hasRows = page.rows.length > 0;

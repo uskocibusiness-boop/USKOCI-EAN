@@ -66,7 +66,7 @@ export function decodeAiHistoryMessagesPage(raw: unknown, accountId: string,
 /** Deployed DEV H2 read: closed text transcript only, opened from the owner-admitted history route. */
 export function listAiHistoryMessages(purpose: AiHistoryPurpose, conversationId: string,
   before: AiHistoryMessageCursor | null = null,
-  limit = AI_HISTORY_MESSAGES_PAGE_SIZE): Promise<Ishod<AiHistoryMessagesPage>> {
+  limit = AI_HISTORY_MESSAGES_PAGE_SIZE, signal?: AbortSignal): Promise<Ishod<AiHistoryMessagesPage>> {
   const session = sesijaSada(), accountId = session.user?.id;
   if (!uuid(accountId) || !Number.isSafeInteger(session.accountRevision) || session.accountRevision < 0)
     return Promise.resolve(failure('AUTH_REQUIRED', 'Prijavite se da vidite razgovor.'));
@@ -76,7 +76,7 @@ export function listAiHistoryMessages(purpose: AiHistoryPurpose, conversationId:
     || (before !== null && !aiHistoryMessageCursor(before)))
     return Promise.resolve(failure('AI_HISTORY_MESSAGES_PAGE_INVALID', 'Ponovo otvorite razgovor.'));
   const account = { accountId, accountRevision: session.accountRevision };
-  return readReceipt({ account, rpc: 'rpc_list_owned_ai_history_messages_v1',
+  return readReceipt({ account, signal, rpc: 'rpc_list_owned_ai_history_messages_v1',
     args: { p_purpose: purpose, p_conversation_id: conversationId,
       p_before_message_id: before, p_limit: limit },
     errors: {

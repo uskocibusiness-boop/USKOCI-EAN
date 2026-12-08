@@ -651,3 +651,49 @@ test('worker profile exposes only active AI correction topics',()=>{
  assert.doesNotMatch(presentation,/SavedProfilePart|onEditPart|openSection|\/profil\/dostupnost/);
  assert.doesNotMatch(facts,/toolsAndVehiclesNote|TOOLS_AND_VEHICLES_ARE_INFORMATION_ONLY|Kada imate vremena|Alat i vozilo/);
 });
+
+// Native list rendering is inert here; use the real owned screen callbacks and state.
+function historyListHarness(extra){
+ const h=createHarness(extra);
+ h.native.FlatList=p=>React.createElement('FlatList',p,p.ListHeaderComponent,p.ListFooterComponent,...(p.data??[]).map(item=>React.createElement(React.Fragment,{key:p.keyExtractor(item)},p.renderItem({item}))));
+ return h;
+}
+test('AI history list rejects overlapping pages and retired row presses, aborts only the departing pane',async()=>{
+ const session={user:{id:'owner'},accountRevision:1},calls=[],opened=[];
+ const row=(id)=>({conversationId:id,createdAt:'2026-12-08T12:00:00Z',closedAt:null,status:'OPEN',title:'Razgovor '+id,titleSource:'GENERIC',hasSavedProfile:false,visibility:'VISIBLE',canContinue:true,canRead:false});
+ const first=row('first'),fresh=row('fresh');const refresh=deferred(),older=deferred();let next;
+ const envelope=(rows,nextCursor=null)=>({ok:true,podatak:{rows,nextCursor}});
+ next=()=>envelope([first],{conversationId:first.conversationId,createdAt:first.createdAt});
+ const h=historyListHarness({'src/store/sesija.ts':{sesijaSada:()=>session},'src/data/aiHistoryClientService.ts':{AI_HISTORY_PAGE_SIZE:20,listAiHistory:async(purpose,before,limit,signal)=>{calls.push({purpose,before,limit,signal});return purpose==='PROFILE'?envelope([]):next();}}});
+ const C=h.load('src/ui/aiHistory/AiHistoryListScreen.tsx').AiHistoryListScreen;
+ const r=await mount(C,{accountId:'owner',accountRevision:1,focused:true,onBack:()=>{},onOpen:(...args)=>opened.push(args)});
+ try{
+  const oldMore=target(r,'Prikažite još').props.onPress,oldOpen=nodes(r,n=>n.type==='Press'&&n.props.accessibilityLabel?.startsWith('Razgovor first,'))[0].props.onPress;
+  const list=nodes(r,n=>n.type==='FlatList'&&n.props.data.includes(first))[0];
+  next=()=>refresh.promise;await RTR.act(async()=>{list.props.refreshControl.props.onRefresh();oldMore();oldMore();});assert.equal(calls.length,2);
+  await RTR.act(async()=>refresh.resolve(envelope([fresh],{conversationId:fresh.conversationId,createdAt:fresh.createdAt})));
+  await RTR.act(async()=>oldOpen());assert.equal(opened.length,0);
+  next=()=>older.promise;const more=target(r,'Prikažite još').props.onPress;
+  await RTR.act(async()=>{more();more();});assert.equal(calls.length,3);assert.equal(calls[2].before.conversationId,'fresh');
+  await press(target(r,'Razgovori o radnom profilu'));assert.equal(calls[2].signal.aborted,true);assert.equal(calls[3].purpose,'PROFILE');
+  await RTR.act(async()=>older.resolve(envelope([row('late')])));
+  await press(target(r,'Razgovori o zadacima'));assert.equal(nodes(r,n=>n.type==='FlatList'&&n.props.data.some(x=>x.conversationId==='late')).length,0);
+  assert.ok(target(r,'Prikažite još'));
+ }finally{await unmount(r);}
+});
+test('AI closed transcript duplicate older taps are single-flight and blur discards the pending page',async()=>{
+ const session={user:{id:'owner'},accountRevision:1},calls=[],older=deferred();
+ const first={id:'first',role:'ASSISTANT',body:'Prvi odgovor.',createdAt:'2026-12-08T12:00:00Z'};
+ const page=(rows,nextBeforeMessageId)=>({ok:true,podatak:{rows,nextBeforeMessageId,status:'COMPLETED'}});
+ const h=historyListHarness({'src/store/sesija.ts':{sesijaSada:()=>session},'src/data/aiHistoryMessagesClientService.ts':{AI_HISTORY_MESSAGES_PAGE_SIZE:50,listAiHistoryMessages:async(purpose,cid,before,limit,signal)=>{calls.push({purpose,cid,before,limit,signal});return before?older.promise:page([first],'first');}}});
+ const C=h.load('src/ui/aiHistory/AiHistoryTranscriptScreen.tsx').AiHistoryTranscriptScreen;
+ const props={purpose:'PROFILE',row:{conversationId:'conversation',title:'Razgovor',status:'COMPLETED',hasSavedProfile:true,canRead:true,createdAt:first.createdAt},accountId:'owner',accountRevision:1,focused:true,onBack:()=>{}};
+ const r=await mount(C,props);
+ try{
+  const more=target(r,'Učitajte starije poruke').props.onPress;await RTR.act(async()=>{more();more();});assert.equal(calls.length,2);
+  await RTR.act(async()=>r.update(React.createElement(C,{...props,focused:false})));assert.equal(calls[1].signal.aborted,true);
+  await RTR.act(async()=>older.resolve(page([{...first,id:'late'}],null)));
+  await RTR.act(async()=>r.update(React.createElement(C,props)));
+  assert.deepEqual(nodes(r,n=>n.type==='FlatList')[0].props.data,[first]);assert.ok(target(r,'Učitajte starije poruke'));
+ }finally{await unmount(r);}
+});

@@ -32,7 +32,7 @@ export default function AiHistoryTranscriptRoute() {
       <V2Action label="Nazad na istoriju" onPress={back} />
     </View>
   </Screen>;
-  return <AiHistoryTranscriptScreen purpose={purpose} row={row} accountId={session.user.id}
+  return <AiHistoryTranscriptScreen key={`${session.user.id}:${session.accountRevision}:${purpose}:${row.conversationId}`} purpose={purpose} row={row} accountId={session.user.id}
     accountRevision={session.accountRevision} focused={focused} onBack={back} />;
 }
 

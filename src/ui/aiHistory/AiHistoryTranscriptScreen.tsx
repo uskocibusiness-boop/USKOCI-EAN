@@ -2,7 +2,7 @@ import { useSyncRef } from '../../hooks/useSyncRef';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 import type { ListRenderItemInfo } from 'react-native';
-import { listAiHistoryMessages, type AiHistoryMessage, type AiHistoryMessageCursor } from '../../data/aiHistoryMessagesClientService';
+import { AI_HISTORY_MESSAGES_PAGE_SIZE, listAiHistoryMessages, type AiHistoryMessage, type AiHistoryMessageCursor } from '../../data/aiHistoryMessagesClientService';
 import type { AiHistoryPurpose, AiHistoryRow } from '../../data/aiHistoryClientService';
 import { sesijaSada } from '../../store/sesija';
 import { T } from '../Text';
@@ -24,19 +24,22 @@ export function AiHistoryTranscriptScreen({ purpose, row, accountId, accountRevi
 }) {
   const [state, setState] = useState<TranscriptState>(initial);
   const stateRef = useRef(state), request = useRef(0), focusedRef = useRef(focused);
+  const pending = useRef<AbortController | null>(null);
   const list = useRef<FlatList<AiHistoryMessage>>(null), scrollToLatest = useRef(false);
   useSyncRef(focusedRef, focused);
   const commit = useCallback((next: TranscriptState) => { stateRef.current = next; setState(next); }, []);
   const owns = useCallback(() => sesijaSada().user?.id === accountId
     && sesijaSada().accountRevision === accountRevision, [accountId, accountRevision]);
   const load = useCallback(async (older: boolean) => {
-    if (!focusedRef.current || !owns() || row.status === 'OPEN' || !row.canRead) return;
+    if (!focusedRef.current || !owns() || pending.current || row.status === 'OPEN' || !row.canRead) return;
     const previous = stateRef.current;
     if (older && !previous.cursor) return;
     const before = older ? previous.cursor : null;
     const flight = ++request.current;
+    const controller = new AbortController(); pending.current = controller;
     commit({ ...previous, phase: older ? 'loadingMore' : 'loading', moreFailed: false });
-    const result = await listAiHistoryMessages(purpose, row.conversationId, before);
+    const result = await listAiHistoryMessages(purpose, row.conversationId, before, AI_HISTORY_MESSAGES_PAGE_SIZE, controller.signal);
+    if (pending.current === controller) pending.current = null;
     if (request.current !== flight || !focusedRef.current || !owns()) return;
     if (!result.ok) {
       commit({ ...stateRef.current, phase: result.kod === 'AI_HISTORY_MESSAGES_OFFLINE' ? 'offline' : 'error',
@@ -66,6 +69,7 @@ export function AiHistoryTranscriptScreen({ purpose, row, accountId, accountRevi
     }
     return () => {
       request.current++;
+      pending.current?.abort(); pending.current = null;
       const current = stateRef.current;
       if (current.phase === 'loading' || current.phase === 'loadingMore')
         stateRef.current = { ...current, phase: current.loaded ? 'ready' : 'loading' };

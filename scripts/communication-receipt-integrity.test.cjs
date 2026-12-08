@@ -352,3 +352,19 @@ test('mutual cancellation binds each terminal receipt to the dispatched proposal
  h.set(()=>new Promise(resolve=>{finish=resolve;}));const pending=svc.propose(input,h.scope);input.agreementId=other;input.termsVersion=4;
  finish(response({...receipt,proposedByMe:true,status:'PENDING',respondedAt:null}));assert.equal((await pending).ok,true);
 });
+
+test('AI history metadata cursor is the dispatched snapshot; both owned readers forward cancellation',async()=>{
+ const h=harness(),history=h.load('src/data/aiHistoryClientService.ts'),messages=h.load('src/data/aiHistoryMessagesClientService.ts');
+ const before={conversationId:id(31),createdAt:'2026-12-08T11:59:59.000002Z'};
+ const row={conversationId:id(32),createdAt:'2026-12-08T11:59:59.000001Z',closedAt:stamp,status:'COMPLETED',title:'Razgovor o radnom profilu',titleSource:'GENERIC',hasSavedProfile:true,visibility:'VISIBLE',canContinue:false,canRead:true};
+ const page={schemaVersion:'AI_HISTORY_V1',accountId,purpose:'PROFILE',observedAt:stamp,rows:[row],nextCursor:null,authoritative:true};
+ let finish;h.set(()=>new Promise(resolve=>{finish=resolve;}));const pending=history.listAiHistory('PROFILE',before);
+ before.createdAt=row.createdAt;before.conversationId=row.conversationId;finish(response(page));assert.equal((await pending).ok,true);
+ assert.deepEqual(h.calls[0],{name:'rpc_list_owned_ai_history_v1',args:{p_purpose:'PROFILE',p_before_created_at:'2026-12-08T11:59:59.000002Z',p_before_id:id(31),p_limit:20}});
+ const transcript={schemaVersion:'AI_HISTORY_MESSAGES_V1',accountId,purpose:'PROFILE',conversationId:row.conversationId,status:'COMPLETED',observedAt:stamp,rows:[{id:id(33),role:'USER',body:'Moj opis.',createdAt:stamp}],hasMore:false,nextBeforeMessageId:null,authoritative:true};
+ h.set(response(transcript));assert.equal((await messages.listAiHistoryMessages('PROFILE',row.conversationId)).ok,true);
+ for(const run of [(s)=>history.listAiHistory('PROFILE',null,20,s),(s)=>messages.listAiHistoryMessages('PROFILE',row.conversationId,null,50,s)]){
+  const already=new AbortController();already.abort();const count=h.calls.length;assert.equal((await run(already.signal)).ok,false);assert.equal(h.calls.length,count);
+  const active=new AbortController();h.set(()=>new Promise(resolve=>{finish=resolve;}));const flight=run(active.signal);active.abort();assert.equal((await flight).ok,false);finish(response(transcript));assert.equal(h.calls.length,count+1);
+ }
+});
