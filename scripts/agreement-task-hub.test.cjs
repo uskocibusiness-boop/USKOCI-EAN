@@ -75,7 +75,7 @@ test('Prijave: swipe right opens the existing selection review, swipe left decli
   has(hub,"declineIds.current.get(command) ?? noviZahtevId('odbijanje')",'a retry of the same whole command (WI-21) reuses the same request id');
   const svc=read('src/data/applicationDeclineClientService.ts');
   has(svc,"rpc: 'rpc_decline_response'"); has(svc,"receipt.status === 'NOT_SELECTED'");
-  has(svc,"receipt?.authoritative === true"); has(svc,"sameId(receipt.responseId, k.prijavaId)");
+  has(svc,"receipt?.authoritative === true"); has(svc,"sameId(receipt.responseId, prijavaId)");
   const sql=read('supabase/migrations/20261122162908_decline_response_for_task_owner.sql');
   has(sql,"if n.requester_account_id <> u then raise exception using errcode='42501', message='NOT_REQUESTER'");
   has(sql,"'RESPONSE_NOT_SELECTED'");

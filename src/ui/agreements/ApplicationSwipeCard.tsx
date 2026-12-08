@@ -48,7 +48,7 @@ export function ApplicationSwipeCard({ candidate, busy, error, onAccept, onDecli
       <View accessible accessibilityLabel={`Prijava: ${candidate.ime}, ${price}, ${people}`}
         accessibilityHint="Prevucite udesno da prihvatite ili ulevo da odbijete prijavu."
         accessibilityActions={[{ name: 'accept', label: 'Prihvatite prijavu' }, { name: 'decline', label: 'Odbijte prijavu' }]}
-        onAccessibilityAction={event => { if (event.nativeEvent.actionName === 'accept') onAccept(); else setConfirming(true); }}
+        onAccessibilityAction={event => { if (busy) return; if (event.nativeEvent.actionName === 'accept') onAccept(); else if (event.nativeEvent.actionName === 'decline') setConfirming(true); }}
         style={s.row}>
         <Press accessibilityRole="button" accessibilityLabel={`Profil: ${candidate.ime}`} accessibilityHint="Otvara profil, ocene i recenzije."
           onPress={onAvatar} disabled={!onAvatar}>

@@ -413,3 +413,15 @@ test('calendar and private period reads are cancellable, and private writes reje
  assert.equal((await p.clearMyAgreementPeriod(agreementId,h.scope)).kod,'AUTH_ACCOUNT_CHANGED');
  assert.equal((await p.readMyAgreementPeriods(a,b,undefined,h.scope)).kod,'AUTH_ACCOUNT_CHANGED');assert.equal(h.calls.length,count);
 });
+
+
+test('application decline receipt and RPC are bound to the dispatched immutable command and explicit account',async()=>{
+ const h=harness(),{declineApplication}=h.load('src/data/applicationDeclineClientService.ts');
+ const command={prijavaId:id(71),potrebaRevizija:2,verzija:3,clientRequestId:'decline-12345678'},original={...command};
+ let finish;h.set(()=>new Promise(resolve=>{finish=resolve;}));const pending=declineApplication(command,h.scope);
+ command.prijavaId=other;command.potrebaRevizija=9;command.verzija=10;command.clientRequestId='changed-12345678';
+ finish(response({authoritative:true,status:'NOT_SELECTED',responseId:original.prijavaId}));assert.equal((await pending).ok,true);
+ assert.deepEqual(h.calls[0],{name:'rpc_decline_response',args:{p_response_id:original.prijavaId,p_need_revision:2,p_response_version:3,p_client_request_id:original.clientRequestId}});
+ h.set(response({authoritative:true,status:'NOT_SELECTED',responseId:other}));assert.equal((await declineApplication(original,h.scope)).ok,false);
+ h.session.accountRevision++;const count=h.calls.length;assert.equal((await declineApplication(original,h.scope)).kod,'AUTH_ACCOUNT_CHANGED');assert.equal(h.calls.length,count);
+});

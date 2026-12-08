@@ -2,6 +2,7 @@ import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
+import { useSyncRef } from '../../hooks/useSyncRef';
 import { T } from '../Text';
 import { Press } from '../Press';
 import { FactArt } from '../system/FactArt';
@@ -42,7 +43,7 @@ import { agreementTaskSummary, isLiveAgreement, isOpenAgreement, type AgreementT
 type Role = 'narucilac' | 'uskocer';
 type Pane = 'overview' | 'agreed' | 'applications' | 'messages' | 'group' | 'edit';
 type Loaded = { items: DogovorProjekcija[] } | { error: true } | null;
-type Apps = { items: KandidatProjekcija[] } | { error: true } | null;
+type Apps = { run: number; items: KandidatProjekcija[] } | { error: true } | null;
 /** Applications the owner can still decide on; declined, withdrawn, closed and selected ones are not drawn. */
 const OPEN_APPLICATION = new Set(['SELECTABLE', 'STALE', 'OVERFILL']);
 const MIXED = 'Različite cene po osobi';
@@ -144,6 +145,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   const [periodFor, setPeriodFor] = useState<{ id: string; run: number } | null>(null);
   const periods = periodSnapshot?.items;
   const [apps, setApps] = useState<Apps>(null);
+  const appsRef = useRef(apps); useSyncRef(appsRef, apps);
   const [need, setNeed] = useState<PotrebaProjekcija | null>(null);
   // The task's own description, for a worker (owner, 26.11.2026): the Dogovor's accepted scope was the worker's application note.
   const [taskText, setTaskText] = useState<string | null>(null);
@@ -151,6 +153,8 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   const [profile, setProfile] = useState<PublicProfileState>(null);
   const [deciding, setDeciding] = useState<{ id: string; error: string | null } | null>(null);
   const declineIds = useRef(new Map<string, string>());
+  const declineFlight = useRef(false);
+  const retiredCandidates = useRef(new WeakSet<KandidatProjekcija>());
   // Rendered mirror of `focused` for the private location (WI-40): the ref stays the async guard.
   const [shownFocused, setShownFocused] = useState(false);
   const groupRead = useRef<AbortController | null>(null), periodRead = useRef<AbortController | null>(null);
@@ -162,6 +166,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
     const run = ++generation.current, account = user?.id;
     groupRead.current?.abort(); periodRead.current?.abort(); periodRead.current = null;
     setPeriodSnapshot(null); setPeriodError(false); setPeriodFor(null);
+    if (owner) { setApps(null); if (!declineFlight.current) setDeciding(null); }
     const controller = new AbortController(); groupRead.current = controller;
     const items = await readOwnAgreementTask(request => source.mojiDogovoriStrana(request), needId, role, title, controller.signal, !!fallbackAgreementId).catch(() => null);
     if (groupRead.current === controller) groupRead.current = null;
@@ -183,7 +188,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
     if (!owner) source.prilika(needId).then(value => { if (owns(run, account)) setTaskText(value?.opis?.trim() || null); }, () => {});
     if (owner) {
       source.potreba(needId).then(value => { if (owns(run, account)) setNeed(value); }, () => {});
-      source.prijaveZaPotrebu(needId).then(list => { if (owns(run, account)) setApps({ items: list.filter(c => OPEN_APPLICATION.has(c.stanje)) }); },
+      source.prijaveZaPotrebu(needId).then(list => { if (owns(run, account)) setApps({ run, items: list.filter(c => OPEN_APPLICATION.has(c.stanje)) }); },
         () => { if (owns(run, account)) setApps({ error: true }); });
     }
   }, [source, needId, role, title, user?.id, owner, owns, fallbackAgreementId, accountRevision]);
@@ -220,21 +225,35 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
     publicProfileClientService.javniProfil(profileId).then(value => { if (request === profileRequest.current) setProfile({ loading: false, data: value ?? null }); },
       () => { if (request === profileRequest.current) setProfile({ loading: false, data: null }); });
   };
-  const accept = (c: KandidatProjekcija) => go(() => router.navigate({ pathname: '/potrebe/[id]/kandidati', params: { id: needId, prijavaId: c.prijavaId } }));
+  const candidateRun = (c: KandidatProjekcija) => {
+    const snapshot = appsRef.current;
+    return owner && user?.id && focused.current && AppState.currentState === 'active' && !navigating.current
+      && snapshot && 'items' in snapshot && owns(snapshot.run, user.id) && snapshot.items.includes(c)
+      && !retiredCandidates.current.has(c) ? snapshot.run : null;
+  };
+  const accept = (c: KandidatProjekcija) => {
+    if (declineFlight.current || candidateRun(c) === null) return;
+    go(() => router.navigate({ pathname: '/potrebe/[id]/kandidati', params: { id: needId, prijavaId: c.prijavaId } }));
+  };
   const decline = async (c: KandidatProjekcija) => {
-    if (deciding?.id === c.prijavaId && !deciding.error) return;
+    const run = candidateRun(c), account = user?.id;
+    if (run === null || !account || declineFlight.current) return;
     if (!c.potrebaRevizija) { setDeciding({ id: c.prijavaId, error: 'Osvežite prijave pa pokušajte ponovo.' }); return; }
     // WI-21: one key per whole command (application, task revision, application version). A retry of the same command
     // replays on the server; after a refresh the changed command gets a new key instead of IDEMPOTENCY_KEY_REUSED.
     const command = `${c.prijavaId}:${c.potrebaRevizija}:${c.verzija}`;
     const requestId = declineIds.current.get(command) ?? noviZahtevId('odbijanje');
     declineIds.current.set(command, requestId);
-    setDeciding({ id: c.prijavaId, error: null });
-    const result = await declineApplication({ prijavaId: c.prijavaId, potrebaRevizija: c.potrebaRevizija, verzija: c.verzija, clientRequestId: requestId });
-    if (!focused.current) return;
+    declineFlight.current = true; setDeciding({ id: c.prijavaId, error: null });
+    const result = await declineApplication({ prijavaId: c.prijavaId, potrebaRevizija: c.potrebaRevizija, verzija: c.verzija, clientRequestId: requestId }, { accountId: account, accountRevision });
+    if (result.ok) retiredCandidates.current.add(c);
+    declineFlight.current = false;
+    if (!focused.current || !owns(generation.current, account)) return;
+    if (!owns(run, account)) { setDeciding(null); void load(); return; }
     if (result.ok) {
       declineIds.current.delete(command); setDeciding(null);
-      setApps(current => current && 'items' in current ? { items: current.items.filter(x => x.prijavaId !== c.prijavaId) } : current);
+      setApps(current => current && 'items' in current && current.run === run
+        ? { ...current, items: current.items.filter(x => x !== c) } : current);
     } else setDeciding({ id: c.prijavaId, error: result.poruka });
   };
   const appCount = apps && 'items' in apps ? apps.items.length : 0;
@@ -351,8 +370,8 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
             : !apps.items.length ? <StateView compact art="applications" title="Nema novih prijava" body="Kada se neko prijavi, videćete ga ovde." />
               : <>
                 <T variant="note" tone="muted">Prevucite udesno da prihvatite, ulevo da odbijete.</T>
-                {apps.items.map(c => <ApplicationSwipeCard key={c.prijavaId} candidate={c} onAvatar={() => openProfile(c.radnikProfilId)}
-                  busy={deciding?.id === c.prijavaId && !deciding.error} error={deciding?.id === c.prijavaId ? deciding.error : null}
+                {apps.items.map(c => <ApplicationSwipeCard key={`${c.prijavaId}:${c.potrebaRevizija}:${c.verzija}`} candidate={c} onAvatar={() => openProfile(c.radnikProfilId)}
+                  busy={deciding !== null && deciding.error === null} error={deciding?.id === c.prijavaId ? deciding.error : null}
                   onAccept={() => accept(c)} onDecline={() => { void decline(c); }} />)}
               </>}
       </View> : null}

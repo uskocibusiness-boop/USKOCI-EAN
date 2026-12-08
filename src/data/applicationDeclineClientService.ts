@@ -1,5 +1,5 @@
 import type { Ishod } from './ports';
-import { failure, positiveInteger, readReceipt, record, sameId, uuid } from './serverReceipt';
+import { failure, positiveInteger, readReceipt, record, sameId, uuid, type ReceiptAccount } from './serverReceipt';
 
 /** The task owner declines one application (swipe left on the task's Dogovor screen, owner 22.11.2026).
  * Server: rpc_decline_response (DEV migration 20261122162908). A repeated request with the same id replays. */
@@ -18,15 +18,16 @@ const MESSAGES: Readonly<Record<string, string>> = {
   IDEMPOTENCY_KEY_REUSED: 'Zadatak ili prijava su se promenili. Osvežite prijave pa pokušajte ponovo.',
 };
 
-export async function declineApplication(k: DeclineCommand): Promise<Ishod<{ status: 'NOT_SELECTED' }>> {
-  if (!uuid(k.prijavaId) || !positiveInteger(k.potrebaRevizija) || !positiveInteger(k.verzija)
-    || typeof k.clientRequestId !== 'string' || k.clientRequestId.trim().length < 8 || k.clientRequestId.length > 200) return failure('DECLINE_INVALID', 'Osvežite prijave pa pokušajte ponovo.');
-  return readReceipt({ write: true, errors: MESSAGES, fallback: 'DECLINE_UNCONFIRMED', invalid: 'DECLINE_UNCONFIRMED',
+export async function declineApplication(k: DeclineCommand, account?: ReceiptAccount): Promise<Ishod<{ status: 'NOT_SELECTED' }>> {
+  const { prijavaId, potrebaRevizija, verzija, clientRequestId } = k;
+  if (!uuid(prijavaId) || !positiveInteger(potrebaRevizija) || !positiveInteger(verzija)
+    || typeof clientRequestId !== 'string' || clientRequestId.trim().length < 8 || clientRequestId.length > 200) return failure('DECLINE_INVALID', 'Osvežite prijave pa pokušajte ponovo.');
+  return readReceipt({ account, write: true, errors: MESSAGES, fallback: 'DECLINE_UNCONFIRMED', invalid: 'DECLINE_UNCONFIRMED',
     rpc: 'rpc_decline_response',
-    args: { p_response_id: k.prijavaId, p_need_revision: k.potrebaRevizija, p_response_version: k.verzija, p_client_request_id: k.clientRequestId },
+    args: { p_response_id: prijavaId, p_need_revision: potrebaRevizija, p_response_version: verzija, p_client_request_id: clientRequestId },
     decode: raw => {
       const receipt = record(raw);
-      return receipt?.authoritative === true && receipt.status === 'NOT_SELECTED' && sameId(receipt.responseId, k.prijavaId)
+      return receipt?.authoritative === true && receipt.status === 'NOT_SELECTED' && sameId(receipt.responseId, prijavaId)
         ? { status: 'NOT_SELECTED' as const } : null;
     },
   });
