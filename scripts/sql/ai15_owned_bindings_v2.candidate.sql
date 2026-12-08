@@ -188,7 +188,7 @@ DECLARE
  v_digest text;v_item jsonb;v_plan jsonb;v_category uuid;
  v_key text;v_mode text;v_seen text[]:=ARRAY[]::text[];
  v_modes text[]:=ARRAY[]::text[];v_onsite boolean:=false;v_remote boolean:=false;
- v_result jsonb;v_count integer:=0;v_skills jsonb;v_v2 boolean;v_handoff jsonb;
+ v_result jsonb;v_count integer:=0;v_skills jsonb;v_v2 boolean;v_handoff jsonb;v_bound_at timestamptz;
 BEGIN
  PERFORM private.closure_assert_open(p_owner_account_id);
  IF coalesce(auth.jwt()->>'role','')<>'service_role' AND auth.uid() IS DISTINCT FROM p_owner_account_id THEN
@@ -347,15 +347,19 @@ BEGIN
  IF EXISTS(SELECT 1 FROM private.worker_execution_mode_choices choice
    WHERE choice.worker_profile_id=p_profile_id AND choice.updated_at>v_save.created_at)
  THEN RAISE EXCEPTION 'WORKER_BINDER_NEWER_GLOBAL_MODE' USING errcode='PT409'; END IF;
+ -- Use one actual binding instant after the Save receipt for all derived rows.
+ v_bound_at:=clock_timestamp();
+ IF v_bound_at<v_save.created_at THEN
+  RAISE EXCEPTION 'WORKER_BINDER_TIME_ORDER_INVALID' USING errcode='PT409'; END IF;
  IF v_onsite THEN v_modes:=array_append(v_modes,'ON_SITE'); END IF;
  IF v_remote THEN v_modes:=array_append(v_modes,'REMOTE'); END IF;
  INSERT INTO private.worker_execution_mode_choices(
    worker_profile_id,worker_account_id,modes,consent_source,confirmed_at,updated_at)
  VALUES(p_profile_id,p_owner_account_id,v_modes,'EXPLICIT_PROFILE_REVIEW',
-   statement_timestamp(),statement_timestamp())
+   v_bound_at,v_bound_at)
  ON CONFLICT(worker_profile_id) DO UPDATE
    SET modes=excluded.modes,consent_source='EXPLICIT_PROFILE_REVIEW',
-       confirmed_at=statement_timestamp(),updated_at=statement_timestamp();
+       confirmed_at=v_bound_at,updated_at=v_bound_at;
  -- Catalog identities and per-service scope are granted only AFTER the
  -- signed review, saved receipt and current profile all passed.
  FOR v_count IN 0..jsonb_array_length(v_batch.plans)-1 LOOP
@@ -363,20 +367,20 @@ BEGIN
    v_category:=(v_item->>'categoryId')::uuid;v_mode:=v_item->>'mode';
    v_handoff:=CASE WHEN v_v2 THEN v_item->'handoff' ELSE v_batch.plans->v_count->'handoff' END;
    INSERT INTO private.work_taxonomy_worker_capabilities(
-      worker_account_id,category_id,confirmed_at,allow_related_offers,excluded,origin)
-   VALUES(p_owner_account_id,v_category,statement_timestamp(),false,false,'WORKER_CONFIRMED')
+      worker_account_id,category_id,confirmed_at,updated_at,allow_related_offers,excluded,origin)
+   VALUES(p_owner_account_id,v_category,v_bound_at,v_bound_at,false,false,'WORKER_CONFIRMED')
    ON CONFLICT(worker_account_id,category_id) DO UPDATE
-     SET confirmed_at=statement_timestamp(),updated_at=statement_timestamp(),
+     SET confirmed_at=v_bound_at,updated_at=v_bound_at,
          excluded=false,allow_related_offers=false,origin='WORKER_CONFIRMED';
    INSERT INTO private.taxonomy_confirmed_worker_modes_v1(
      worker_account_id,category_id,execution_scope,source_review_id,source_request_key,
      confirmed_at,active,handoff)
    VALUES(p_owner_account_id,v_category,v_mode,p_source_review_id,p_request_key,
-     statement_timestamp(),true,v_handoff)
+     v_bound_at,true,v_handoff)
    ON CONFLICT(worker_account_id,category_id,execution_scope) DO UPDATE
     SET source_review_id=excluded.source_review_id,
         source_request_key=excluded.source_request_key,
-        confirmed_at=statement_timestamp(),active=true,handoff=excluded.handoff;
+        confirmed_at=v_bound_at,active=true,handoff=excluded.handoff;
  END LOOP;
  -- The CURRENT complete review replaces old per-service permission. Retain
  -- history, but deactivate obsolete modes; never manufacture a related opt-in.
@@ -392,9 +396,9 @@ BEGIN
    'catalogVersion',v_batch.catalog_version,'dispatchAuthority','NONE',
    'notificationAuthority','NONE','relatedOfferAuthority','NONE');
  INSERT INTO private.work_taxonomy_worker_bindings_v1(
-   owner_account_id,request_key,source_review_id,profile_id,catalog_version,result)
+   owner_account_id,request_key,source_review_id,profile_id,catalog_version,bound_at,result)
  VALUES(p_owner_account_id,p_request_key,p_source_review_id,p_profile_id,
-   v_batch.catalog_version,v_result);
+   v_batch.catalog_version,v_bound_at,v_result);
  RETURN v_result;
 END $function$;
 
