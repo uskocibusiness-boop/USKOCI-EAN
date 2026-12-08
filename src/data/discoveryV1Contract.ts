@@ -1,3 +1,4 @@
+import { calendarInstant } from '../lib/calendarTime';
 import { normalizeTaskGeography } from '../lib/location';
 import { isPublicGrid } from '../lib/publicGrid';
 import { countryCode, timeZone } from '../lib/market';
@@ -61,7 +62,6 @@ export type DiscoveryV1ExactResponse = {
 
 const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const md5Re = /^[0-9a-f]{32}$/;
-const instantRe = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/;
 const scheduleKinds = new Set(['FIXED_WINDOW','FLEXIBLE','REMOTE_ANYTIME','TODAY_FLEXIBLE','TOMORROW_FLEXIBLE','WEEK_FLEXIBLE']);
 const locationModes = new Set(['STATIONARY','POINT_TO_POINT','MULTI_STOP','AREA_BASED','REMOTE']);
 const priceModes = new Set(['MY_PRICE','OFFERS']);
@@ -82,7 +82,7 @@ const integer = (value: unknown, code: string, min = 0) =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= min ? value : invalid(code);
 const instant = (value: unknown, code: string) => {
   const result = text(value, code, 64);
-  return instantRe.test(result) && Number.isFinite(Date.parse(result)) ? result : invalid(code);
+  return calendarInstant(result) !== null ? result : invalid(code);
 };
 const nullableInstant = (value: unknown, code: string) => value === null ? null : instant(value, code);
 const uuid = (value: unknown, code: string) => {
@@ -123,7 +123,7 @@ function decodeItem(value: unknown, asOf: string): DiscoveryV1Item {
   const revision = integer(row.revision, 'DISCOVERY_V1_ITEM_REVISION');
   const sortAt = instant(row.sortAt, 'DISCOVERY_V1_ITEM_SORT');
   const publishedAt = instant(row.publishedAt, 'DISCOVERY_V1_ITEM_PUBLISHED');
-  if (Date.parse(sortAt) !== Date.parse(publishedAt)) invalid('DISCOVERY_V1_ITEM_SORT_MISMATCH');
+  if (calendarInstant(sortAt) !== calendarInstant(publishedAt)) invalid('DISCOVERY_V1_ITEM_SORT_MISMATCH');
   const title = text(row.title, 'DISCOVERY_V1_ITEM_TITLE', 500);
   const category = text(row.category, 'DISCOVERY_V1_ITEM_CATEGORY', 120);
   if (!title.trim() || !category.trim()) invalid('DISCOVERY_V1_ITEM_TEXT_EMPTY');
@@ -132,7 +132,7 @@ function decodeItem(value: unknown, asOf: string): DiscoveryV1Item {
   if (!scheduleKinds.has(scheduleKind)) invalid('DISCOVERY_V1_ITEM_SCHEDULE');
   const startsAt = nullableInstant(row.startsAt, 'DISCOVERY_V1_ITEM_START');
   const endsAt = nullableInstant(row.endsAt, 'DISCOVERY_V1_ITEM_END');
-  if (startsAt && endsAt && Date.parse(startsAt) >= Date.parse(endsAt)) invalid('DISCOVERY_V1_ITEM_INTERVAL');
+  if (startsAt && endsAt && calendarInstant(startsAt)! >= calendarInstant(endsAt)!) invalid('DISCOVERY_V1_ITEM_INTERVAL');
   const executionLocationMode = nullableText(row.executionLocationMode, 'DISCOVERY_V1_ITEM_LOCATION_MODE', 32);
   if (executionLocationMode !== null && !locationModes.has(executionLocationMode)) invalid('DISCOVERY_V1_ITEM_LOCATION_MODE');
   let executionScopes: readonly ('ON_SITE'|'REMOTE')[] | undefined;
@@ -144,7 +144,7 @@ function decodeItem(value: unknown, asOf: string): DiscoveryV1Item {
         || (scopes.length === 2 && scopes[1] === 'REMOTE'
           && (executionLocationMode === 'STATIONARY' || executionLocationMode === 'AREA_BASED')));
     if (!valid) invalid('DISCOVERY_V1_ITEM_SCOPE');
-    executionScopes = scopes as ('ON_SITE'|'REMOTE')[];
+    executionScopes = [...scopes] as ('ON_SITE'|'REMOTE')[];
   }
   const taskCountryCode = row.taskCountryCode === null ? null : countryCode(row.taskCountryCode);
   if (row.taskCountryCode !== null && taskCountryCode !== row.taskCountryCode) invalid('DISCOVERY_V1_ITEM_COUNTRY');
@@ -173,7 +173,7 @@ function decodeItem(value: unknown, asOf: string): DiscoveryV1Item {
   const requesterProfileId = uuid(row.requesterProfileId, 'DISCOVERY_V1_ITEM_PROFILE');
   const responseDeadline = nullableInstant(row.responseDeadline, 'DISCOVERY_V1_ITEM_DEADLINE');
   const acceptsApplications = bool(row.acceptsApplications, 'DISCOVERY_V1_ITEM_ACCEPTS');
-  const expectedAccepts = coveredSlots < requiredSlots && (responseDeadline === null || Date.parse(responseDeadline) > Date.parse(asOf));
+  const expectedAccepts = coveredSlots < requiredSlots && (responseDeadline === null || calendarInstant(responseDeadline)! > calendarInstant(asOf)!);
   if (acceptsApplications !== expectedAccepts) invalid('DISCOVERY_V1_ITEM_ACCEPTS_MISMATCH');
   let publicTopology: Record<string, unknown> | null = null;
   if (row.publicTopology !== null) {
@@ -217,7 +217,7 @@ function decodeAnchor(value: unknown, filterKey: string): DiscoveryV1Anchor {
   const timeAt = instant(row.timeAt, 'DISCOVERY_V1_ANCHOR_TIME');
   const publishedThrough = instant(row.publishedThrough, 'DISCOVERY_V1_ANCHOR_THROUGH');
   const expiresAt = instant(row.expiresAt, 'DISCOVERY_V1_ANCHOR_EXPIRY');
-  if (Date.parse(timeAt) !== Date.parse(publishedThrough) || Date.parse(expiresAt) - Date.parse(timeAt) !== 30 * 60_000)
+  if (calendarInstant(timeAt) !== calendarInstant(publishedThrough) || calendarInstant(expiresAt)! - calendarInstant(timeAt)! !== 1_800_000_000n)
     invalid('DISCOVERY_V1_ANCHOR_WINDOW');
   return { version: DISCOVERY_V1, filterKey, timeAt, publishedThrough, expiresAt };
 }

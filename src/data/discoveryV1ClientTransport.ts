@@ -48,8 +48,10 @@ export function createDiscoveryV1SupabaseTransport(client: RpcClient = supabaseK
     // Only three server refusals are named: the session (AUTH_REQUIRED), an anchor that lived out its 30 minutes (P6_ANCHOR_EXPIRED), which the route renews with one fresh open,
     // and "Za mene" asked of a person with no active work profile (P6_FOR_ME_PROFILE_REQUIRED), which the screen answers by turning the switch off and saying why.
     // Everything else, an invalid anchor included, stays the generic failure; no provider text is passed on.
-    if (response.error) {
-      const message = response.error.message;
+    if (!response || typeof response !== 'object' || !Object.hasOwn(response, 'error'))
+      throw new Error('DISCOVERY_V1_READ_FAILED');
+    if (response.error !== null) {
+      const message = response.error?.message;
       throw new Error(message === 'AUTH_REQUIRED' ? 'AUTH_REQUIRED' : message === 'P6_ANCHOR_EXPIRED' ? 'DISCOVERY_V1_ANCHOR_EXPIRED'
         : message === 'P6_FOR_ME_PROFILE_REQUIRED' ? DISCOVERY_V1_FOR_ME_REFUSED : 'DISCOVERY_V1_READ_FAILED');
     }

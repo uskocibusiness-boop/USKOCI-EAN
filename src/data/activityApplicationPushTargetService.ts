@@ -26,31 +26,21 @@ export function createActivityApplicationPushTargetService(rpc: Rpc) {
   return {
     async resolve(eventId: string, eventType: ApplicationPushEventType, options: { signal?: AbortSignal } = {}, scope?: ReceiptAccount): Promise<Ishod<ActivityApplicationPushTarget>> {
       const session = sesijaSada();
-      const account = scope ?? (session.user ? { accountId: session.user.id, accountRevision: session.accountRevision } : null);
+      const account = scope ? { ...scope } : (session.user ? { accountId: session.user.id, accountRevision: session.accountRevision } : null);
       if (!account || !uuid(account.accountId)) return failure('AUTH_REQUIRED', 'Prijavite se da nastavite.');
       if (session.user?.id !== account.accountId || session.accountRevision !== account.accountRevision)
         return failure('AUTH_ACCOUNT_CHANGED', 'Nalog je promenjen. Ponovo otvorite zadatak.');
       if (!uuid(eventId) || (eventType !== 'RESPONSE_RECEIVED' && eventType !== 'RESPONSE_UPDATED'))
         return failure('ACTIVITY_APPLICATION_INPUT_INVALID', 'Obaveštenje nije dostupno.');
-      if (options.signal?.aborted) return failure('ACTIVITY_APPLICATION_CANCELLED', 'Čitanje je prekinuto.');
-      const controller = new AbortController();
-      let removeAbort = () => {};
-      try {
-        const result = await readOwnedResult({ account, errors: {}, fallback: 'ACTIVITY_APPLICATION_UNCONFIRMED', invalid: 'ACTIVITY_APPLICATION_INVALID_RESPONSE',
-          decode: raw => decodeActivityApplicationPushTarget(raw, account.accountId, eventId, eventType),
-          request: () => new Promise<unknown>((resolve, reject) => {
-            const abort = () => { controller.abort(); reject(new Error('ACTIVITY_APPLICATION_CANCELLED')); };
-            options.signal?.addEventListener('abort', abort, { once: true });
-            removeAbort = () => options.signal?.removeEventListener('abort', abort);
-            if (options.signal?.aborted) { abort(); return; }
-            try {
-              Promise.resolve(rpc('rpc_resolve_activity_application_v1',
-                { p_expected_user_id: account.accountId, p_event_id: eventId.toLowerCase() }, controller.signal)).then(resolve, reject);
-            } catch { reject(new Error('ACTIVITY_APPLICATION_UNCONFIRMED')); }
-          }),
-        });
-        return options.signal?.aborted ? failure('ACTIVITY_APPLICATION_CANCELLED', 'Čitanje je prekinuto.') : result;
-      } finally { removeAbort(); controller.abort(); }
+      const signal = options.signal;
+      const cancelled = () => failure('ACTIVITY_APPLICATION_CANCELLED', 'Čitanje je prekinuto.');
+      if (signal?.aborted) return cancelled();
+      const result = await readOwnedResult({ account, signal, errors: {}, fallback: 'ACTIVITY_APPLICATION_UNCONFIRMED', invalid: 'ACTIVITY_APPLICATION_INVALID_RESPONSE',
+        decode: raw => decodeActivityApplicationPushTarget(raw, account.accountId, eventId, eventType),
+        request: requestSignal => rpc('rpc_resolve_activity_application_v1',
+          { p_expected_user_id: account.accountId, p_event_id: eventId.toLowerCase() }, requestSignal),
+      });
+      return signal?.aborted ? cancelled() : result;
     },
   };
 }

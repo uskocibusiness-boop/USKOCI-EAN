@@ -2,6 +2,7 @@ import {
   NotificationPreferenceError, type NotificationPreferenceErrorCode, type NotificationPreferences,
   type NotificationPreferencesPort, type NotificationRole, type NotificationSettings,
 } from '../contracts/notificationPreferences';
+import { calendarInstant } from '../lib/calendarTime';
 import { supabaseKlijent } from './supabaseClient';
 
 type Rpc = (name: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>;
@@ -44,7 +45,7 @@ function settings(value: unknown, error: NotificationPreferenceErrorCode): Notif
 function projection(raw: unknown, accountId: string, role: NotificationRole): NotificationPreferences {
   if (!object(raw) || raw.userId !== accountId || raw.roleContext !== role
     || typeof raw.exists !== 'boolean' || !Number.isSafeInteger(raw.revision) || Number(raw.revision) < 0
-    || (raw.exists ? typeof raw.updatedAt !== 'string' || !Number.isFinite(Date.parse(raw.updatedAt))
+    || (raw.exists ? calendarInstant(raw.updatedAt) === null
       : raw.revision !== 0 || raw.updatedAt !== null)) return fail('INVALID_RESPONSE');
   return { userId: accountId, roleContext: role, exists: raw.exists, revision: Number(raw.revision),
     updatedAt: raw.updatedAt as string | null, settings: settings(raw.settings, 'INVALID_RESPONSE') };
@@ -54,8 +55,8 @@ export function createNotificationPreferencesService(rpc: Rpc): NotificationPref
   async function call(name: string, args: Record<string, unknown>): Promise<unknown> {
     let result;
     try { result = await rpc(name, args); } catch { return fail('UNAVAILABLE'); }
-    if (!object(result)) return fail('INVALID_RESPONSE');
-    if (result.error) {
+    if (!object(result) || !Object.hasOwn(result, 'error')) return fail('INVALID_RESPONSE');
+    if (result.error !== null) {
       const code = object(result.error) ? result.error.code : null;
       // B24: PT409 is the deliberate conflict since the server stopped raising 40001 (PostgREST 14 retries it without end); the old code stays accepted.
       if (code === '40001' || code === 'PT409') return fail('CONFLICT');
