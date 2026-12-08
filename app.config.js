@@ -1,6 +1,6 @@
 'use strict';
 const { buildIdentity } = require('./scripts/build-identity.cjs');
-const { assertProductionTarget } = require('./scripts/build-contract.cjs');
+const { assertProductionTarget, assertCandidateContractsDisabled } = require('./scripts/build-contract.cjs');
 const { SOUND_ASSETS } = require('./scripts/notification-audio-assets.cjs');
 
 // Expo supplies normalized app.json, including each disposable workflow's
@@ -16,6 +16,7 @@ const NEARBY_PERMISSION = 'USKOČI koristi jednu lokaciju kada izaberete „U bl
 
 module.exports = ({ config }) => {
   assertProductionTarget(process.env);
+  assertCandidateContractsDisabled(process.env);
   const profile = process.env.EAS_BUILD_PROFILE;
   const otaTarget = process.env.USKOCI_OTA_TARGET;
   if (profile && otaTarget && ((profile === 'production') !== (otaTarget === 'production'))) {

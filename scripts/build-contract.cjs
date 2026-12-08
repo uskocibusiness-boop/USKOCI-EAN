@@ -23,8 +23,18 @@ function assertProductionTarget(environment) {
   }
 }
 
+// These independent application contracts are SOURCE candidates until their own
+// hosted signature/readback and end-to-end qualification. A remote EAS env or
+// OTA override cannot stand in for that evidence.
+function assertCandidateContractsDisabled(environment) {
+  for (const key of ['EXPO_PUBLIC_APPLICATION_SERVICE_OFFER_V2', 'EXPO_PUBLIC_APPLICATION_SCOPE_V2']) {
+    if (environment[key] === '1') throw new Error(`USKOCI_APPLICATION_CONTRACT_NOT_QUALIFIED:${key}`);
+  }
+}
+
 function assertDevBuildContract(environment) {
   assertProductionTarget(environment);
+  assertCandidateContractsDisabled(environment);
   if (environment.EXPO_PUBLIC_SUPABASE_URL !== DEV_URL) {
     throw new Error('EXPO_PUBLIC_SUPABASE_URL must identify the confirmed canonical DEV project.');
   }
@@ -33,7 +43,7 @@ function assertDevBuildContract(environment) {
   }
 }
 
-module.exports = { DEV_URL, SIGNED_REVIEW_ENV, PAGED_READ_ENV, REQUIRED_BUILD_ENV, assertProductionTarget, assertDevBuildContract };
+module.exports = { DEV_URL, SIGNED_REVIEW_ENV, PAGED_READ_ENV, REQUIRED_BUILD_ENV, assertProductionTarget, assertCandidateContractsDisabled, assertDevBuildContract };
 if (require.main === module) {
   try {
     assertDevBuildContract(process.env);

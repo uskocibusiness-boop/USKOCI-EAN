@@ -5,7 +5,7 @@ const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const eas = require('../eas.json');
-const { assertProductionTarget, assertDevBuildContract } = require('./build-contract.cjs');
+const { assertProductionTarget, assertCandidateContractsDisabled, assertDevBuildContract } = require('./build-contract.cjs');
 const { validatePreview } = require('./check-eas-preview.cjs');
 const { inspectAndroidRelease, readSourceReport } = require('./check-android-release-readiness.cjs');
 const { selectTestCandidate, DEBUG_CERTIFICATE_SHA256 } = require('./android-test-candidate.cjs');
@@ -74,6 +74,7 @@ test('release source inspection preserves blockers and separates unverified remo
   assert.equal(report.target.artifact, 'aab');
   assert.equal(statuses['store-profile'], 'PASS');
   assert.equal(statuses['production-flags'], 'PASS');
+  assert.equal(statuses['candidate-contracts'], 'PASS');
   assert.equal(statuses['production-admission'], 'BLOCKED');
   assert.equal(statuses['production-backend'], 'UNVERIFIED');
   assert.equal(statuses['production-firebase'], 'UNVERIFIED');
@@ -110,7 +111,7 @@ test('future admitted production selects its Firebase file without preview enrol
   const sandbox = { module: { exports: {} }, __dirname: root,
     process: { env: { EAS_BUILD_PROFILE: 'production', USKOCI_OTA_TARGET: 'production' } },
     require(id) {
-      if (id === './scripts/build-contract.cjs') return { assertProductionTarget() { admissions++; } };
+      if (id === './scripts/build-contract.cjs') return { assertProductionTarget() { admissions++; }, assertCandidateContractsDisabled };
       return configRequire(id);
     } };
   vm.runInNewContext(fs.readFileSync(path.join(root, 'app.config.js'), 'utf8'), sandbox);
@@ -233,4 +234,28 @@ test('phone preview cannot disable OTA for an unrelated package, backend or ordi
     assert.equal(resolved.updates.checkAutomatically,'ON_LOAD');
   `);
   assert.equal(ordinary.status, 0, ordinary.stderr);
+});
+
+
+test('official preview and Expo/OTA config refuse each independent unqualified V2 gate', () => {
+  for (const key of ['EXPO_PUBLIC_APPLICATION_SERVICE_OFFER_V2', 'EXPO_PUBLIC_APPLICATION_SCOPE_V2']) {
+    const env = { ...preview, [key]: '1' };
+    const code = `USKOCI_APPLICATION_CONTRACT_NOT_QUALIFIED:${key}`;
+    assert.throws(() => assertDevBuildContract(env), { message: code });
+    const result = resolveConfig(env, 'rs.uskoci.preview', '');
+    assert.notEqual(result.status, 0);
+    assert.ok(result.stderr.includes(code));
+    const preinstall = spawnSync(process.execPath, ['scripts/check-eas-preview.cjs'], { cwd: root,
+      env: { ...process.env, ...env }, encoding: 'utf8' });
+    assert.equal(preinstall.status, 1);
+    assert.ok(preinstall.stderr.includes(code));
+    assert.doesNotMatch(preinstall.stderr, /could not read/);
+    for (const target of ['preview', 'production']) {
+      const candidate = structuredClone(eas);
+      candidate.build[target].env[key] = '1';
+      const report = inspectAndroidRelease({ app: require('../app.json'), eas: candidate, firebase: null });
+      assert.equal(report.checks.find(c => c.id === 'candidate-contracts').status, 'BLOCKED');
+    }
+    for (const off of [undefined, '0', 'true']) assert.doesNotThrow(() => assertCandidateContractsDisabled({ [key]: off }));
+  }
 });

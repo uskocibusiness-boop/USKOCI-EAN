@@ -4,7 +4,7 @@
 // No network, credential reads, environment writes, or key values in output.
 const fs = require('node:fs');
 const path = require('node:path');
-const { assertProductionTarget, assertDevBuildContract } = require('./build-contract.cjs');
+const { assertProductionTarget, assertCandidateContractsDisabled, assertDevBuildContract } = require('./build-contract.cjs');
 
 const PROJECT_ID = '1e6cc490-9851-4741-9226-128612122db6';
 const SUPABASE_REF = 'leqcwgzvjsxugfgzdmth';
@@ -100,6 +100,7 @@ function main() {
   // deliberate production rejection is disguised as a missing source file.
   try {
     assertProductionTarget(process.env);
+    assertCandidateContractsDisabled(process.env);
   } catch (error) {
     console.error(`EAS preview preflight FAIL: ${error.message}`);
     return 1;

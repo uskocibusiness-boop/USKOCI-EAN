@@ -8520,3 +8520,9 @@ Potvrđen AI-13.2 baseline `ad1109c12e964a641a7fc1289bfb0a7b1bb5b0aa`, CI 477230
 
 ### 08.12.2026 — WI-23 CI fixture transport correction (SOURCE)
 - Run 48037043282 (a484811a) both jobs SUCCESS; run 48037898846 (a53e76fc) both jobs FAIL on the new executable fixture, PostgreSQL 42601 at the first function definition (single dollar delimiters introduced by JavaScript replacement-string interpolation). Restored three named SQL dollar delimiters with literal replacement callback. No assertion changed, no runtime SQL changed. New run required; successful previous source-only tests do not qualify producer execution.
+
+
+### 08.12.2026 — R01/R10 Android bundle and unqualified application-contract preflight (SOURCE)
+- Existing offline Android readiness CLI returned BLOCKED; store AAB/profile rs.uskoci and review flags PASS, production admission BLOCKED, separate backend/client pair, Firebase remote delivery, upload signing, Play artifact/console and device proof UNVERIFIED. No EAS credential or PROD access performed.
+- The two independent V2 application flags default off in JS, but build-time EAS/OTA env could explicitly enable either before hosted qualification. Central build contract now rejects exactly the enabled value '1' at actual Expo config, EAS preinstall and DEV build contract. Offline source readiness checks both tracked profiles. Production admission unchanged, no override, no build/deploy. Future qualified promotion must explicitly reconcile this build guard with per-contract evidence, not override env alone.
+- Local Node targeted production-build-guard 7/7 PASS (including real Expo config and preinstall child processes for each flag, and unchanged production guard). Remote source blobs verified against local test preimages/postimages before fast-forward. CI and R46 native source transfer/device qualification remain open.

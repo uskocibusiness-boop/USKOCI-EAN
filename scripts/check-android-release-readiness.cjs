@@ -5,7 +5,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
-const { assertProductionTarget, DEV_URL, REQUIRED_BUILD_ENV } = require('./build-contract.cjs');
+const { assertProductionTarget, assertCandidateContractsDisabled, DEV_URL, REQUIRED_BUILD_ENV } = require('./build-contract.cjs');
 const { buildIdentity } = require('./build-identity.cjs');
 const { androidReleaseIdentity } = require('../app.config.js');
 
@@ -31,6 +31,12 @@ function inspectAndroidRelease({ app, eas, firebase, identity = androidReleaseId
   add('production-flags', flagsValid ? 'PASS' : 'BLOCKED', flagsValid
     ? 'Signed review and bounded readers are enabled; DEV auto-enrollment and fake data are disabled.'
     : 'Required production review/reader flags are missing or DEV/test behavior is enabled.');
+  try {
+    for (const candidate of [env, eas?.build?.preview?.env ?? {}]) assertCandidateContractsDisabled(candidate);
+    add('candidate-contracts', 'PASS', 'Tracked preview/store profiles do not enable the unqualified V2 application contracts.');
+  } catch {
+    add('candidate-contracts', 'BLOCKED', 'A tracked profile enables an unqualified application contract; the two independent V2 gates must stay off.');
+  }
   try {
     assertProductionTarget({ ...env, EAS_BUILD_PROFILE: 'production' });
     add('production-admission', 'UNVERIFIED', 'Source guard admits production; an authorized release contract still needs independent verification.');
