@@ -331,3 +331,24 @@ test('worker saved modes read uses one owned RPC, exact V2 facts and the shared 
  h.set(()=>{h.session.accountRevision++;return response(saved);});await assert.rejects(read(),/AUTH_ACCOUNT_CHANGED/);
  const after=h.calls.length;await assert.rejects(read(),/AUTH_ACCOUNT_CHANGED/);assert.equal(h.calls.length,after);
 });
+
+test('mutual cancellation binds each terminal receipt to the dispatched proposal, agreement and original terms',async()=>{
+ const h=harness(),svc=h.load('src/data/mutualCancelClientService.ts').mutualCancelService;
+ const identity={proposalId:requestId,agreementId,agreementVersion:3};
+ const receipt={schema:'MUTUAL_CANCEL_V1',...identity,status:'DECLINED',proposedByMe:false,createdAt:stamp,expiresAt:'2026-12-10T12:00:00Z',respondedAt:stamp,note:null};
+ for(const withdraw of [false,true]){
+  const command={...identity}, run=()=>withdraw?svc.withdraw(command,h.scope):svc.respond(command,true,h.scope);
+  const base={...receipt,proposedByMe:withdraw};
+  // A settled proposal is the server's historical answer even when the user's attempted action differs.
+  h.set(response(base));assert.equal((await run()).podatak.status,'DECLINED');
+  assert.deepEqual(h.calls.at(-1),{name:withdraw?'rpc_withdraw_mutual_cancel_v1':'rpc_respond_mutual_cancel_v1',args:{p_proposal_id:requestId,...(withdraw?{}:{p_accept:true})}});
+  for(const patch of [{agreementId:other},{agreementVersion:4},{proposalId:other},{proposedByMe:!withdraw},{status:'PENDING',respondedAt:null}]){
+   h.set(response({...base,...patch}));assert.equal((await run()).ok,false);
+  }
+  let finish;h.set(()=>new Promise(resolve=>{finish=resolve;}));const pending=run();command.agreementId=other;command.agreementVersion=9;command.proposalId=other;
+  finish(response(base));assert.equal((await pending).podatak.agreementVersion,3);
+ }
+ const input={agreementId,termsVersion:3,note:'',clientRequestId:requestId};let finish;
+ h.set(()=>new Promise(resolve=>{finish=resolve;}));const pending=svc.propose(input,h.scope);input.agreementId=other;input.termsVersion=4;
+ finish(response({...receipt,proposedByMe:true,status:'PENDING',respondedAt:null}));assert.equal((await pending).ok,true);
+});

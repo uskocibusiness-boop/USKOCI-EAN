@@ -38,10 +38,10 @@ test('service: one call each, the note is optional, answers from the wrong side 
  assert.equal(sent.ok,true);
  assert.deepEqual(calls[0],{name:'rpc_propose_mutual_cancel_v1',args:{p_agreement_id:G,p_expected_terms_version:3,p_note:null,p_client_request_id:K}});
  next=()=>({data:proposal(),error:null});
- const answer=await m.mutualCancelService.respond(P,true);
+ const answer=await m.mutualCancelService.respond(proposal(),true);
  assert.equal(answer.ok,false,'the responder never receives their own proposal');
  next=()=>({data:proposal({proposedByMe:false,status:'ACCEPTED',respondedAt:T48}),error:null});
- assert.equal((await m.mutualCancelService.respond(P,true)).podatak.status,'ACCEPTED');
+ assert.equal((await m.mutualCancelService.respond(proposal(),true)).podatak.status,'ACCEPTED');
  next=()=>({data:null,error:null});
  const none=await m.mutualCancelService.read(G);assert.equal(none.ok,true);assert.equal(none.podatak,null,'not the caller\'s Dogovor');
  next=()=>({data:null,error:{message:'MUTUAL_CANCEL_PENDING'}});
@@ -94,11 +94,11 @@ test('mutual cancellation receipt binds the proposal version and note and refuse
  for(const changed of [{agreementVersion:0},{agreementVersion:1.5},{expiresAt:'2026-12-08T12:00:01Z'},{status:'DECLINED',respondedAt:'2026-12-05T12:00:00Z'},{note:'🙂'.repeat(501)}])
   assert.equal(m.decodeMutualCancelProposal(proposal(changed)),null);
  assert.ok(m.decodeMutualCancelProposal(proposal({createdAt:'2026-12-06T12:00:00.123456Z',expiresAt:'2026-12-08T12:00:00.123456Z'})));
- assert.equal((await m.mutualCancelService.respond(P,'true')).ok,false);
+ assert.equal((await m.mutualCancelService.respond(proposal(),'true')).ok,false);
  assert.equal(calls.length,3);
  for(const own of [true,false]){
   const h=load(()=>({data:proposal({proposedByMe:own}),error:null}));
-  const r=own?await h.m.mutualCancelService.withdraw(P):await h.m.mutualCancelService.respond(P,true);
+  const r=own?await h.m.mutualCancelService.withdraw(proposal()):await h.m.mutualCancelService.respond(proposal(),true);
   assert.equal(r.ok,false,'PENDING is not an acknowledgement of an answer or withdrawal');
  }
 });
@@ -120,4 +120,25 @@ test('mutual cancellation parent refresh follows accepted state readback and sta
  assert.match(src,/await read\(true\)/);
  assert.doesNotMatch(src,/result\.status === 'ACCEPTED'\) onEnded\(/);
  assert.match(read('src/ui/agreements/AgreementActionsScreen.tsx'),/key=\{\x60\$\{accountId\}:\$\{accountRevision\}:\$\{agreementId\}/);
+});
+
+test('confirmation is never transferred to a refreshed proposal and accepted initial read refreshes the parent',async()=>{
+ const {React,RTR,mount,nodes,target,press,unmount}=require('./ux-component-harness.cjs');
+ let next=proposal({proposedByMe:false}),ended=0;const calls=[];
+ const h=createHarness({'src/data/supabaseClient.ts':{supabaseKlijent:()=>({rpc:async(name,args)=>{
+  calls.push({name,args});return {data:state({latest:next,canPropose:false}),error:null};
+ }})},'src/store/sesija.ts':{sesijaSada:()=>({user:{id:A},accountRevision:1})}});
+ const C=h.load('src/ui/agreements/MutualCancelSection.tsx').MutualCancelSection;
+ const props={agreementId:G,account:{accountId:A,accountRevision:1},termsVersion:1,counterpartName:'Ana',current:()=>true,onEnded:()=>{ended++;}};
+ const r=await mount(C,props);
+ try{
+  await press(target(r,'Prihvatite prekid'));assert.ok(target(r,'Da, prekinite Dogovor'));
+  next=proposal({proposalId:K,proposedByMe:false});
+  await RTR.act(async()=>r.update(React.createElement(C,{...props,current:()=>true})));
+  assert.equal(nodes(r,n=>n.props.label==='Da, prekinite Dogovor').length,0);assert.ok(target(r,'Prihvatite prekid'));
+  next=proposal({proposalId:K,proposedByMe:false,status:'ACCEPTED',respondedAt:T48});
+  await RTR.act(async()=>r.update(React.createElement(C,{...props,current:()=>true})));
+  assert.equal(ended,1);assert.ok(calls.every(c=>c.name==='rpc_agreement_mutual_cancel_v1'));
+ }finally{await unmount(r);}
+ const r2=await mount(C,props);try{assert.equal(ended,2);}finally{await unmount(r2);}
 });

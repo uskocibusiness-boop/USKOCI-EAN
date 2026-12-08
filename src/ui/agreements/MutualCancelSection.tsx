@@ -51,7 +51,7 @@ type Props = {
 export function MutualCancelSection({ agreementId, account, termsVersion, counterpartName, onEnded, onState, current, disabled = false, onCancelAlone }: Props) {
   const [state, setState] = useState<MutualCancelState | null>(null), [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null), [busy, setBusy] = useState(false);
-  const [composing, setComposing] = useState(false), [note, setNote] = useState(''), [confirming, setConfirming] = useState(false);
+  const [composing, setComposing] = useState(false), [note, setNote] = useState(''), [confirming, setConfirming] = useState<string | null>(null);
   // One key per composed proposal: a retry after an unknown outcome is the same proposal, never a second one.
   const key = useRef<{requestId:string; agreementId:string; termsVersion:number; note:string; accountId:string; accountRevision:number} | null>(null);
   const inFlight = useRef(false);
@@ -62,6 +62,8 @@ export function MutualCancelSection({ agreementId, account, termsVersion, counte
   const acceptedNotified = useRef<string | null>(null);
   const read = useCallback(async (notifyEnd = false) => {
     const generation = ++readGeneration.current;
+    // A new read invalidates the prior confirmation, even if the next proposal is similar.
+    setConfirming(null);
     const result = await mutualCancelService.read(agreementId, account);
     if (!mounted.current || generation !== readGeneration.current || !current()) return;
     setLoaded(true);
@@ -74,7 +76,7 @@ export function MutualCancelSection({ agreementId, account, termsVersion, counte
     }
   }, [agreementId, account, current, termsVersion]);
   useEffect(() => {
-    mounted.current = true; void read();
+    mounted.current = true; void read(true);
     return () => { mounted.current = false; readGeneration.current++; };
   }, [read]);
 
@@ -109,9 +111,9 @@ export function MutualCancelSection({ agreementId, account, termsVersion, counte
     void write(() => mutualCancelService.propose({ agreementId, termsVersion, note:command.note, clientRequestId }, account),
       () => { key.current = null; setComposing(false); setNote(''); });
   };
-  const answer = (p: MutualCancelProposal, accept: boolean) => void write(() => mutualCancelService.respond(p.proposalId, accept, account),
-    () => { setConfirming(false); });
-  const withdraw = (p: MutualCancelProposal) => void write(() => mutualCancelService.withdraw(p.proposalId, account));
+  const answer = (p: MutualCancelProposal, accept: boolean) => void write(() => mutualCancelService.respond(p, accept, account),
+    () => { setConfirming(null); });
+  const withdraw = (p: MutualCancelProposal) => void write(() => mutualCancelService.withdraw(p, account));
 
   if (!loaded) return <T variant="meta" tone="muted">Proveravamo da li postoji predlog za sporazumni prekid…</T>;
   // Not the reader's Dogovor any more, or nothing the server could say: only the one-sided way stays.
@@ -128,15 +130,15 @@ export function MutualCancelSection({ agreementId, account, termsVersion, counte
       <T variant="bodyStrong">{`${who} predlaže sporazumni prekid`}</T>
       {open.note ? <View style={s.quote}><T variant="meta" tone="muted">Napomena</T><T variant="copy">{open.note}</T></View> : null}
       <T variant="copy" tone="muted">{`Ako prihvatite, Dogovor se prekida i to ne utiče na pouzdanost. ${mutualStatusLine(open, counterpartName)}`}</T>
-      {confirming
+      {confirming === open.proposalId
         ? <>
           <T variant="copy">Dogovor će biti prekinut i ne može se vratiti.</T>
           <V2Action tone="neutral" kind="destructive" label="Da, prekinite Dogovor" style={s.danger} loading={busy} disabled={disabled}
             onPress={() => answer(open, true)} />
-          <V2Action tone="neutral" kind="quiet" label="Nazad" disabled={busy} onPress={() => setConfirming(false)} />
+          <V2Action tone="neutral" kind="quiet" label="Nazad" disabled={busy} onPress={() => setConfirming(null)} />
         </>
         : <>
-          <V2Action tone="neutral" label="Prihvatite prekid" style={brandAction} disabled={busy || disabled} onPress={() => setConfirming(true)} />
+          <V2Action tone="neutral" label="Prihvatite prekid" style={brandAction} disabled={busy || disabled} onPress={() => setConfirming(open.proposalId)} />
           <V2Action tone="neutral" kind="quiet" label="Odbijte" loading={busy} disabled={busy || disabled} onPress={() => answer(open, false)} />
         </>}
     </View> : null}

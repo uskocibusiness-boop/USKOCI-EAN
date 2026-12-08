@@ -9,8 +9,9 @@ import { calendarInstant } from '../lib/calendarTime';
  * answers and refuses one it cannot read.
  */
 export type MutualCancelStatus = 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'WITHDRAWN' | 'EXPIRED' | 'SUPERSEDED';
-export type MutualCancelProposal = { proposalId: string; agreementId: string; status: MutualCancelStatus; proposedByMe: boolean;
+export type MutualCancelProposal = { proposalId: string; agreementId: string; agreementVersion: number; status: MutualCancelStatus; proposedByMe: boolean;
   createdAt: string; expiresAt: string; respondedAt: string | null; note: string | null };
+type ProposalIdentity = Readonly<Pick<MutualCancelProposal, 'proposalId' | 'agreementId' | 'agreementVersion'>>;
 export type MutualCancelState = { agreementId: string; latest: MutualCancelProposal | null; canPropose: boolean };
 
 /** The two notices the server sends about a proposal (as EXECUTION_STATE_CHANGED): they open the place where it is answered. */
@@ -56,7 +57,7 @@ export function decodeMutualCancelProposal(raw: unknown, agreementId?: string): 
   if (expires - created !== 172800000000n || (responded !== null && responded < created)) return null;
   // An answered proposal has its answer's time; an open one has none.
   if ((row.status === 'PENDING') !== (row.respondedAt === null) && row.status !== 'EXPIRED' && row.status !== 'SUPERSEDED') return null;
-  return { proposalId: row.proposalId, agreementId: row.agreementId, status: row.status as MutualCancelStatus, proposedByMe: row.proposedByMe,
+  return { proposalId: row.proposalId, agreementId: row.agreementId, agreementVersion: row.agreementVersion, status: row.status as MutualCancelStatus, proposedByMe: row.proposedByMe,
     createdAt: row.createdAt, expiresAt: row.expiresAt, respondedAt: row.respondedAt as string | null, note: (row.note as string | null)?.trim() ?? null };
 }
 
@@ -86,25 +87,28 @@ export const mutualCancelService = {
     return result.ok ? { ok: true, podatak: result.podatak.state } : result;
   },
   propose(input: { agreementId: string; termsVersion: number; note: string; clientRequestId: string }, account?: ReceiptAccount): Promise<Ishod<MutualCancelProposal>> {
-    if (typeof input.note !== 'string' || !uuid(input.agreementId) || !uuid(input.clientRequestId) || !positiveInteger(input.termsVersion))
+    const { agreementId, termsVersion, clientRequestId, note: rawNote } = input;
+    if (typeof rawNote !== 'string' || !uuid(agreementId) || !uuid(clientRequestId) || !positiveInteger(termsVersion))
       return Promise.resolve(failure('INVALID_MUTUAL_CANCEL', MUTUAL_CANCEL_ERRORS.INVALID_MUTUAL_CANCEL));
-    const note = input.note.trim();
+    const note = rawNote.trim();
     if (Array.from(note).length > 500) return Promise.resolve(failure('NOTE_TOO_LONG', MUTUAL_CANCEL_ERRORS.NOTE_TOO_LONG));
     return readReceipt({ ...common, account, write: true, rpc: 'rpc_propose_mutual_cancel_v1', fallback: 'MUTUAL_CANCEL_UNCONFIRMED',
-      args: { p_agreement_id: input.agreementId, p_expected_terms_version: input.termsVersion, p_note: note || null, p_client_request_id: input.clientRequestId },
-      decode: raw => { const row = record(raw), p = decodeMutualCancelProposal(raw, input.agreementId);
-        return p && p.proposedByMe && row?.agreementVersion === input.termsVersion && p.note === (note || null) ? p : null; } });
+      args: { p_agreement_id: agreementId, p_expected_terms_version: termsVersion, p_note: note || null, p_client_request_id: clientRequestId },
+      decode: raw => { const row = record(raw), p = decodeMutualCancelProposal(raw, agreementId);
+        return p && p.proposedByMe && row?.agreementVersion === termsVersion && p.note === (note || null) ? p : null; } });
   },
-  respond(proposalId: string, accept: boolean, account?: ReceiptAccount): Promise<Ishod<MutualCancelProposal>> {
-    if (!uuid(proposalId) || typeof accept !== 'boolean') return Promise.resolve(failure('INVALID_MUTUAL_CANCEL', MUTUAL_CANCEL_ERRORS.INVALID_MUTUAL_CANCEL));
+  respond(identity: ProposalIdentity, accept: boolean, account?: ReceiptAccount): Promise<Ishod<MutualCancelProposal>> {
+    const { proposalId, agreementId, agreementVersion } = identity;
+    if (!uuid(proposalId) || !uuid(agreementId) || !positiveInteger(agreementVersion) || typeof accept !== 'boolean') return Promise.resolve(failure('INVALID_MUTUAL_CANCEL', MUTUAL_CANCEL_ERRORS.INVALID_MUTUAL_CANCEL));
     return readReceipt({ ...common, account, write: true, rpc: 'rpc_respond_mutual_cancel_v1', fallback: 'MUTUAL_CANCEL_UNCONFIRMED',
       args: { p_proposal_id: proposalId, p_accept: accept },
-      decode: raw => { const p = decodeMutualCancelProposal(raw); return p && sameId(p.proposalId, proposalId) && !p.proposedByMe && p.status !== 'PENDING' ? p : null; } });
+      decode: raw => { const p = decodeMutualCancelProposal(raw, agreementId); return p && sameId(p.proposalId, proposalId) && p.agreementVersion === agreementVersion && !p.proposedByMe && p.status !== 'PENDING' ? p : null; } });
   },
-  withdraw(proposalId: string, account?: ReceiptAccount): Promise<Ishod<MutualCancelProposal>> {
-    if (!uuid(proposalId)) return Promise.resolve(failure('INVALID_MUTUAL_CANCEL', MUTUAL_CANCEL_ERRORS.INVALID_MUTUAL_CANCEL));
+  withdraw(identity: ProposalIdentity, account?: ReceiptAccount): Promise<Ishod<MutualCancelProposal>> {
+    const { proposalId, agreementId, agreementVersion } = identity;
+    if (!uuid(proposalId) || !uuid(agreementId) || !positiveInteger(agreementVersion)) return Promise.resolve(failure('INVALID_MUTUAL_CANCEL', MUTUAL_CANCEL_ERRORS.INVALID_MUTUAL_CANCEL));
     return readReceipt({ ...common, account, write: true, rpc: 'rpc_withdraw_mutual_cancel_v1', fallback: 'MUTUAL_CANCEL_UNCONFIRMED',
       args: { p_proposal_id: proposalId },
-      decode: raw => { const p = decodeMutualCancelProposal(raw); return p && sameId(p.proposalId, proposalId) && p.proposedByMe && p.status !== 'PENDING' ? p : null; } });
+      decode: raw => { const p = decodeMutualCancelProposal(raw, agreementId); return p && sameId(p.proposalId, proposalId) && p.agreementVersion === agreementVersion && p.proposedByMe && p.status !== 'PENDING' ? p : null; } });
   },
 };
