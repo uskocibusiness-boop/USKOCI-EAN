@@ -278,3 +278,43 @@ test('typed application origin remains outside raw proposals and binds direct re
  const withExisting={...review,profile:{...review.profile,skills:[...review.profile.skills,kept.service]},classificationCandidates:[...review.classificationCandidates,{...review.classificationCandidates[0],...kept,categoryId:other}],reviewedServiceModes:[...review.reviewedServiceModes,kept],reviewedProviderCapacities:[...review.reviewedProviderCapacities,{service:kept.service,categoryId:other,capacity:'BUSINESS',previousRevision:1}]};
  assert.ok(worker.decodeWorkerAiReview(withExisting,id,id),'unrelated confirmed service is not restricted by the new consent');
 });
+
+
+// Exercise the real transport boundary and decoder; do not mock the receipt policy.
+test('direct readback preserves historical outcomes but refuses unfinished V1 offers and invalid new labels',async()=>{
+ const id='11111111-1111-4111-8111-111111111111';
+ const intent={accountId:id,accountRevision:1,applicationId:id,applicationVersion:1,needId:id,profileId:id};
+ const typed=typedApplicationReview(id),legacy={...typed};
+ delete legacy.classificationCatalogSchema;delete legacy.applicationServiceSource;
+ legacy.classificationCatalogFingerprint='a'.repeat(32);
+ legacy.classificationCandidates=[{action:'REUSE_EXISTING',service:'Krečenje',mode:'ON_SITE',categoryId:id,
+  categoryLabel:'Krečenje',categoryParentId:null,catalogVersion:1,reason:'APPLICATION_SERVICE:'+id+':1'}];
+ let payload={accountId:id,applicationId:id,applicationVersion:1,needId:id,profileId:id,state:'READY',service:'Krečenje',mode:'ON_SITE',categoryId:id,handoff:null,review:legacy,selectedModes:['ON_SITE']};
+ const calls=[];
+ const h=createHarness({
+  'src/data/applicationServiceOfferGate.ts':{applicationServiceOfferV2Built:()=>true},
+  'src/store/sesija.ts':{sesijaSada:()=>({user:{id},accountRevision:1})},
+  'src/data/supabaseClient.ts':{supabaseKlijent:()=>({rpc:(name,args)=>{calls.push({name,args});return {abortSignal:async()=>({data:payload,error:null})};}})},
+  'src/data/aiNeedTurnStream.ts':{requestAiTurnStream:()=>{throw Error('NO_MODEL_IN_DECODER_TEST');}},
+  'src/data/aiPreparedRecovery.ts':{checkAiPreparedRecovery:()=>{},resumeAiPreparedRecovery:()=>{}},
+ });
+ const direct=h.load('src/data/applicationServiceClientService.ts'),service=direct.applicationServiceClientService;
+ assert.ok(direct.decodeApplicationServiceResult(payload,intent),'historical decoder remains compatible');
+ for(const state of ['READY','EXPIRED','SAVED','CONFIRMED','CHANGED']){
+  payload={...payload,state};const result=await service.read(intent);
+  if(state==='READY'||state==='EXPIRED')assert.equal(result.kod,'APPLICATION_SERVICE_PROFILE_REVIEW_REQUIRED');
+  else {assert.equal(result.ok,true);assert.equal(result.podatak.state,state);}
+ }
+ assert.equal(calls.length,5);
+ assert.ok(calls.every(c=>c.name==='rpc_worker_service_from_application'&&c.args.p_prepare===false&&c.args.p_execution_modes.length===0&&c.args.p_expected_service_label===null));
+ payload={...payload,state:'READY',review:typed};
+ assert.equal((await service.read(intent)).podatak.state,'READY');
+ const declaration={capacity:'PRIVATE',previousRevision:1};
+ for(const label of ['x'.repeat(121),'Krečenje\n','Krečenje\u007f',' ']){
+  const result=await service.read(intent,true,['ON_SITE'],declaration,{categoryId:id,service:label});
+  assert.equal(result.kod,'APPLICATION_SERVICE_TASK_CHANGED');
+ }
+ assert.equal(calls.length,6,'invalid labels do not dispatch Prepare');
+ assert.equal((await service.read(intent,true,['ON_SITE'],declaration,{categoryId:id,service:'Krečenje'})).ok,true);
+ assert.equal(calls.length,7);assert.equal(calls[6].args.p_prepare,true);
+});

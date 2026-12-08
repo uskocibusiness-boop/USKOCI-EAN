@@ -124,8 +124,9 @@ export const applicationServiceClientService = {
     const selected=prepare?applicationServiceModes(modes):[];
     if(!selected)return failure('APPLICATION_SERVICE_MODE_REQUIRED',errors.APPLICATION_SERVICE_MODE_REQUIRED);
     if(prepare&&(!declaration||!['PRIVATE','BUSINESS'].includes(declaration.capacity)||!Number.isInteger(declaration.previousRevision)||declaration.previousRevision<0||declaration.previousRevision>2147483647))return failure('APPLICATION_SERVICE_CAPACITY_REQUIRED','Izaberite u kom svojstvu pružate ovu uslugu.');
-    if(prepare&&(!identity||!uuid(identity.categoryId)||typeof identity.service!=='string'||!identity.service.trim()))return failure('APPLICATION_SERVICE_TASK_CHANGED',errors.APPLICATION_SERVICE_TASK_CHANGED);
-    return readOwnedResult<ApplicationServiceResult>({ account: input, errors, write: prepare,
+    if(prepare&&(!identity||!uuid(identity.categoryId)||typeof identity.service!=='string'||!identity.service.trim()
+      ||identity.service.length>120||/[\u0000-\u001f\u007f]/.test(identity.service)))return failure('APPLICATION_SERVICE_TASK_CHANGED',errors.APPLICATION_SERVICE_TASK_CHANGED);
+    const result = await readOwnedResult<ApplicationServiceResult>({ account: input, errors, write: prepare,
       fallback: 'APPLICATION_SERVICE_UNCONFIRMED', invalid: 'APPLICATION_SERVICE_INVALID_RECEIPT',
       request: signal => supabaseKlijent().rpc('rpc_worker_service_from_application', {
         p_expected_user_id: input.accountId, p_application_id: input.applicationId,
@@ -141,6 +142,14 @@ export const applicationServiceClientService = {
         return result;
       },
     });
+    // Historical receipts are still readable, but an unfinished legacy review
+    // must not become a new writable offer after the V2 cutover. Send the user
+    // to the existing profile path instead of repeatedly preparing V1.
+    if(result.ok&&result.podatak.state!=='NONE'
+      &&result.podatak.review.classificationCatalogSchema!=='CATALOG_TREE_V2'
+      &&(result.podatak.state==='READY'||result.podatak.state==='EXPIRED'))
+      return failure('APPLICATION_SERVICE_PROFILE_REVIEW_REQUIRED',errors.APPLICATION_SERVICE_PROFILE_REVIEW_REQUIRED);
+    return result;
   },
   async save(input: ApplicationServiceIntent, value: ApplicationServiceReview) {
     if (!valid(input) || !applicationServiceAccountCurrent(input)) return failure('AUTH_ACCOUNT_CHANGED', errors.AUTH_ACCOUNT_CHANGED);
