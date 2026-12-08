@@ -1104,3 +1104,26 @@ test('AI-15.4 direct addition preserves locked profile and every confirmed unrel
   assert.equal(await check(value,{...doc,applicationServiceSource:undefined}),true,'ordinary Worker review is outside the direct guard');
  }finally{await db.close()}
 });
+
+
+test('WI-23 typed direct producer is in the source-fenced Save candidate and uses the existing authorities',()=>{
+ const sql=read('sql/ai15_worker_save_v2.candidate.sql');
+ const start=sql.indexOf('CREATE FUNCTION public.rpc_worker_service_from_application(p_expected_user_id');
+ assert.ok(start>sql.indexOf("RAISE EXCEPTION 'AI15_SAVE_INTEGRAL_REVIEW_REQUIRED'"));
+ const direct=sql.slice(start);
+ assert.match(direct,/APPLICATION_SERVICE_SOURCE_V2/);
+ assert.match(direct,/CATALOG_PROPOSAL_V2/);
+ assert.match(direct,/taxonomy_need_scope_admitted_v2/);
+ assert.match(direct,/taxonomy_catalog_snapshot_v2/);
+ assert.match(direct,/taxonomy_validate_capture_v2/);
+ assert.match(direct,/worker_provider_capacity_review_v1/);
+ assert.match(direct,/BOUND_WORKER_SERVICES_V2/);
+ assert.match(direct,/taxonomy_service_path_witness_v2/);
+ assert.match(direct,/COMMITTED_V2/);
+ assert.match(direct,/savedServices/);
+ assert.match(direct,/IF NOT p_prepare THEN[\s\S]*?RETURN result\|\|jsonb_build_object\('state','NONE'[\s\S]*?UPDATE private\.worker_ai_sessions/);
+ assert.doesNotMatch(direct,/INSERT INTO (public\.app_profiles|private\.worker_ai_saves|private\.work_taxonomy_worker_capabilities)/i);
+ assert.doesNotMatch(direct,/taxonomy_admission_fingerprint_v1|PRESERVE_CONFIRMED_SERVICE/);
+ assert.match(direct,/REVOKE ALL ON FUNCTION public\.rpc_worker_service_from_application[\s\S]*?FROM PUBLIC,anon,authenticated,service_role/);
+ assert.match(direct,/GRANT EXECUTE ON FUNCTION public\.rpc_worker_service_from_application[\s\S]*?TO authenticated/);
+});
