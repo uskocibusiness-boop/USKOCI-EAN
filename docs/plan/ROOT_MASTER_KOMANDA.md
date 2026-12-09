@@ -3335,3 +3335,323 @@ Održavaj centralnu evidenciju svih otvorenih obaveza. Ovu dopunu sačuvaj u ROO
 PROD ne menjati. Poštuj odobreni AI budžet.
 
 Nastavi stvarnu realizaciju.
+
+## Dopuna 7 — WI-62 odobrenje, životni ciklus zadataka, kvalifikacija sistema — 2026-12-09 18:02 UTC
+
+USKOČI — DOPUNA 7 ROOT MASTER KOMANDE
+
+Integralni nastavak razvoja, vlasničko odobrenje za WI-62, završetak životnog ciklusa zadataka i kvalifikacija kompletnog sistema
+
+Nastavi stvarnu realizaciju kompletnog postojećeg plana od poslednjeg potvrđenog checkpointa na radnoj grani i PR #70.
+
+Ova dopuna ne zamenjuje ROOT_MASTER_KOMANDA.md, prethodne dopune, CODEX_PLAN_RADA.md, CLAUDE.md, WI planove niti prethodno potvrđene vlasničke odluke. Sve navedeno nastavlja da važi, osim odluka koje ovom dopunom izričito preciziram ili menjam.
+
+Ovu dopunu sačuvaj u ROOT_MASTER_KOMANDA.md i usaglasi sa centralnom evidencijom rada.
+
+1. Izričito vlasničko odobrenje za WI-62 i integralno čišćenje
+
+Kao vlasnik aplikacije dajem ti posebno i izričito odobrenje za realizaciju WI-62 i uklanjanje svih dokazano zastarelih, neaktivnih, nepotrebnih, dupliranih i prevaziđenih tehničkih mehanizama.
+
+Odobrenje obuhvata:
+
+- Stare SQL funkcije i RPC interfejse.
+- Zastarele V1 tabele, kolone i strukture.
+- Nepotrebne trigere, Cron poslove i Edge funkcije.
+- Zastarele validatore, omotače, adaptere i kompatibilne putanje.
+- Nepotrebne istorijske dokaze i mehanizme koji više nemaju funkcionalnu svrhu.
+- Duplirane načine čitanja, upisivanja i računanja istih podataka.
+- Stari izvorni kod aplikacije i servera.
+- Nepotrebne konfiguracije, pomoćne sisteme i zaostale testne mehanizme.
+
+Pre uklanjanja utvrdi stvarne zavisnosti i smisao svakog mehanizma kroz aplikaciju, Edge, SQL, RLS, Auth, matching, korisničke podatke, brisanje naloga, izvoz podataka i ostale povezane tokove.
+
+Ako je nešto i dalje potrebno samo zbog zastarelog mehanizma koji takođe treba ukloniti, sagledaj i racionalizuj celu povezanu celinu, umesto da beskonačno zadržavaš stare sisteme zbog njihovih međusobnih zavisnosti.
+
+Ne održavaj paralelne sisteme samo zbog istorijskih verzija koje više nisu predviđene za korišćenje. Proveri stvarne zahteve kompatibilnosti i uskladi ih sa postojećim planom prelaska na finalnu verziju aplikacije.
+
+Ne uklanjaj aktivnu poslovnu funkcionalnost, neophodnu bezbednost, integritet podataka, autorizaciju, privatnost, korisničke potvrde niti legitimne istorijske podatke.
+
+Odobrenje važi za radni kod, razvojno okruženje i DEV bazu, uz proverene migracije, zavisnosti i mogućnost oporavka. Ne predstavlja odobrenje za proizvoljno brisanje korisničkih podataka ili izmene PROD okruženja.
+
+Za pojedinačne dokazano bezbedne zahvate unutar ovog odobrenja nije potrebno ponovo tražiti moju saglasnost.
+
+2. Konačno usaglašavanje termina realizacije i roka za prijave
+
+Pregledaj kompletan postojeći sistem rokova, uključujući:
+
+- MENI TREBA instrukcije i AI kontekst.
+- Strukturisane činjenice zadatka.
+- Završni pregled i objavljivanje.
+- SQL polja i funkcije.
+- Rok za prijave.
+- Termin realizacije.
+- Relativne i fleksibilne termine.
+- Discovery, mapu, listu, matching i push.
+- Prijave, izbor kandidata i Dogovore.
+- Automatski istek i istoriju zadataka.
+
+Poslovna odluka je da korisnik ne treba posebno da određuje rok za prijave.
+
+Gemini prirodnim razgovorom utvrđuje kada korisniku treba realizacija zadatka, odnosno da li je termin fleksibilan ili po dogovoru.
+
+Zaseban rok za prijave ne treba da predstavlja dodatnu korisničku obavezu, nezavisno pitanje niti paralelni poslovni mehanizam koji može biti u sukobu sa terminom realizacije.
+
+Sagledaj da li postojeće polje roka za prijave treba potpuno ukloniti iz aktivnog sistema ili privremeno zadržati kao izvedenu tehničku vrednost zbog stvarnih zavisnosti. Krajnji cilj je jedan smislen vremenski sistem, bez dupliranih izvora istine.
+
+Nemoj samo povećavati rokove ili skrivati postojeće polje na ekranu, a ostavljati staru konfliktnu logiku u bazi.
+
+3. Zadatak sa konkretnim terminom koji je istekao
+
+Ako je korisniku zadatak potreban određenog dana ili unutar određenog vremenskog perioda, po isteku relevantnog termina prestaje aktivna potraga za izvršiocima.
+
+Primer: korisniku je zadatak potreban 15. januara. Kada taj relevantni termin prođe, zadatak više ne treba da bude ponuđen novim izvršiocima.
+
+Tada:
+
+- Zadatak se povlači sa javne mape i liste dostupnih zadataka.
+- Prestaje matching i slanje novih obaveštenja izvršiocima.
+- Ne mogu se podnositi nove prijave.
+- Ne mogu se birati novi izvršioci iz prethodno podnetih prijava.
+- Prijave koje nisu rezultirale Dogovorom prelaze u odgovarajuće završno stanje.
+- Vlasnik zadržava pristup istoriji zadatka, prijavama, izabranim izvršiocima i prethodno nastalim Dogovorima.
+- Vlasnik dobija smisleno obaveštenje o isteku i zatvaranju potrage.
+
+Isticanje ne znači automatsko fizičko brisanje zadatka.
+
+Uskladi postojeće statuse i politiku čuvanja podataka, bez nepotrebnog uvođenja novih statusa ako postojeći mogu pravilno izraziti stanje.
+
+4. Fleksibilni zadaci i zadaci sa terminom po dogovoru
+
+Zadatak koji nema konkretan krajnji termin ne sme automatski isteći samo zato što je prošao proizvoljno generisan datum ili stari rok za prijave.
+
+Takav zadatak ostaje dostupan dok:
+
+- Postoji stvarna potreba vlasnika.
+- Ima slobodnih mesta.
+- Vlasnik nije zatvorio potragu.
+- Zadatak nije otkazan ili završen.
+
+Ako postoji potreba za dugoročnim uklanjanjem neaktivnih fleksibilnih objava, sagledaj jednostavno pravilo povremene potvrde aktivnosti ili arhiviranja.
+
+Nemoj samostalno uvoditi proizvoljan rok od 30 dana, godinu ili dve godine bez obrazloženja i vlasničke odluke.
+
+5. Zadatak i pojedinačni Dogovori su nezavisne, povezane poslovne celine
+
+Ovo pravilo mora biti dosledno sprovedeno kroz ceo sistem.
+
+Primer:
+
+Vlasnik objavi zadatak za pet ljudi i izabere dvojicu.
+
+Tada:
+
+- Originalni zadatak i dalje postoji u Mojim zadacima.
+- Popunjenost iznosi 2/5.
+- Tri mesta ostaju dostupna dok je potraga otvorena.
+- Dva postojeća Dogovora imaju nezavisan životni ciklus.
+- Vlasnik ima pristup prijavama, izboru, Dogovorima i odgovarajućim razgovorima.
+
+Nastanak prvog Dogovora ne sme ukloniti originalni zadatak iz Mojih zadataka.
+
+Završetak jednog Dogovora ne znači završetak celog zadatka.
+
+Otkazivanje jednog Dogovora ne sme uticati na ostale Dogovore, osim pravilnog preračunavanja popunjenosti.
+
+Ako jedan izvršilac otkaže, mesto se može ponovo otvoriti samo dok je potraga za tim zadatkom još dozvoljena.
+
+Ako je termin istekao ili je vlasnik zatvorio potragu, otkazivanje ne sme automatski ponovo izbaciti zastareli zadatak na mapu.
+
+Proveri sve kombinacije delimične i potpune popunjenosti, aktivnih, završenih i otkazanih Dogovora.
+
+6. Istek zadatka ne menja postojeće Dogovore
+
+Ako zadatak ima pet mesta, dva Dogovora i tri slobodna mesta, istek termina za aktivnu potragu zatvara samo preostalu potragu.
+
+Postojeći Dogovori ostaju nepromenjeni.
+
+Ne smeju se automatski menjati:
+
+- Dogovoreni termini.
+- Cene.
+- Lokacije.
+- Učesnici.
+- Opisi dogovorenog posla.
+- Prava i obaveze učesnika.
+
+Izmena postojećeg Dogovora sprovodi se isključivo kroz postojeći mehanizam predloga izmene i potvrde druge strane.
+
+7. Ne oživljavati istekli zadatak promenom roka
+
+Nakon isteka zadatka ne želim komplikovan paralelni sistem produžavanja rokova, oživljavanja starih prijava i ponovnog otvaranja zadatka koji već ima istoriju Dogovora.
+
+Ako vlasnik ponovo ima istu ili sličnu potrebu, može objaviti novi zadatak kroz postojeći MENI TREBA razgovor.
+
+Novi zadatak ima svoje:
+
+- Uslove.
+- Termin.
+- Broj potrebnih ljudi.
+- Prijave.
+- Matching.
+- Izbor izvršilaca.
+- Dogovore.
+
+Prethodni zadatak i njegova istorija ostaju nepromenjeni.
+
+Nemoj automatski kopirati ili oživljavati prethodne prijave i Dogovore.
+
+Ne uvodi novu funkciju kopiranja ili ponovne objave ako za njom ne postoji stvarna potreba. Jednostavno objavljivanje novog zadatka je dovoljno.
+
+Pregledaj i uskladi postojeći "rpc_reopen_remaining_search" i sve njegove pozivaoce sa ovom odlukom. Razlikuj istekli zadatak od još važećeg zadatka kod kojeg je vlasnik samo ručno zatvorio preostalu potragu. Ne ukidaj korisnu funkcionalnost drugog slučaja bez analize postojeće vlasničke odluke.
+
+8. Prikaz razloga otkazivanja i popunjenosti
+
+NOVO-01 i NOVO-02 nemoj smatrati završenim samo zato što SQL sadrži odgovarajuće podatke.
+
+Razlog otkazivanja treba da bude jasno dostupan ovlašćenim učesnicima na odgovarajućem prikazu otkazanog Dogovora, a ne da korisnik mora da ga traži među starim porukama.
+
+Iskoristi postojeći sačuvani razlog i kanonske podatke. Ne uvodi nepotrebnu novu tabelu ili paralelni sistem.
+
+Poštuj postojeća pravila privatnosti i rokove čuvanja podataka.
+
+Popunjenost mora imati jedno poslovno značenje i pouzdan izvor podataka kroz sve relevantne ekrane.
+
+Proveri Početnu, Moje zadatke, detalj zadatka, Dogovore, prijave, mapu i istoriju. Uskladi tekst sa potvrđenim vlasničkim terminima i stvarnim značenjem statusa.
+
+9. Nastavak kompletnih poslovnih tokova
+
+Po završetku prethodnih povezanih celina odmah nastavi dalje prema ROOT MASTER komandi i postojećem planu.
+
+Obuhvati:
+
+- Prijave i povlačenje prijava.
+- Ručnu prijavu bez prethodno definisane usluge.
+- Izbor i zamenu izvršilaca.
+- Više izvršilaca i popunjenost mesta.
+- ON_SITE, REMOTE i kombinovane zadatke.
+- Izmene i završetak Dogovora.
+- Jednostrano i sporazumno otkazivanje.
+- Pojedinačne i grupne razgovore.
+- Slanje, prijem i reprodukciju glasovnih poruka.
+- Slanje i prikaz fotografija.
+- Push i interna obaveštenja.
+- Ocene i zajedničku reputaciju.
+- Blokiranje korisnika i privatnost.
+- Pristup tačnoj lokaciji i njegovo opozivanje.
+- Istoriju, izvoz i brisanje naloga.
+
+Posebno proveri ponašanje kod prekida interneta, ponovljenih zahteva, istovremenih radnji dva korisnika, ponovnog ulaska u aplikaciju i zastarelih lokalnih podataka.
+
+Nemoj za svaki pojedinačni slučaj praviti poseban sistem. Pronađi zajedničku poslovnu logiku i koristi postojeće kanonske mehanizme.
+
+10. Docker i izolovano laboratorijsko okruženje
+
+Koristi raspoloživo Docker/PostgreSQL/Supabase laboratorijsko okruženje, ako ga izvršno okruženje podržava.
+
+Ako ne postoji, utvrdi možeš li ga uspostaviti. Ne predstavljaj PGlite ili simulirani mrežni sloj kao potpunu Supabase infrastrukturu.
+
+Cilj je da se što vernije reprodukuje stvarna DEV struktura:
+
+- Verzija PostgreSQL-a.
+- Tabele, indeksi i ograničenja.
+- SQL funkcije, RPC i triggeri.
+- RLS i dozvole.
+- Auth i korisničke uloge.
+- Cron i relevantni radnici.
+- Edge interfejsi i poslovni tokovi.
+
+Koristi sintetičke podatke i testne identitete, bez kopiranja stvarnih privatnih korisničkih podataka.
+
+Odobravam kreiranje namenskih sintetičkih QA korisnika i testnih poslovnih podataka u izolovanom laboratorijskom okruženju, a na DEV-u samo kroz postojeće odobrene testne mehanizme i bez uticaja na druge korisnike.
+
+Nemoj dozvoliti da nedostatak fizičkog telefona zaustavi sve SQL i poslovne kvalifikacije koje se mogu izvršiti u laboratoriji.
+
+11. Kvalifikacija skalabilnosti i opterećenja
+
+Po stabilizaciji funkcionalnih tokova sprovedi ozbiljno, postepeno testiranje opterećenja u izolovanom okruženju.
+
+Pripremi scenarije sa približno:
+
+- 1.000 registrovanih korisnika.
+- 5.000 registrovanih korisnika.
+- 10.000 registrovanih korisnika.
+- 20.000 registrovanih korisnika.
+- 30.000 registrovanih korisnika.
+- 50.000 registrovanih korisnika.
+
+Broj registrovanih korisnika nije isto što i broj istovremeno aktivnih korisnika.
+
+Za svaki relevantan obim pripremi realistične kombinacije aktivnih profila, usluga, zadataka, prijava, Dogovora, poruka i obaveštenja, a zatim postepeno povećavaj broj konkurentnih zahteva do granice raspoloživih resursa.
+
+Posebno testiraj:
+
+- Matching i širenje stabla sposobnosti.
+- Pretragu mape i liste zadataka.
+- Veći broj usluga po profilu.
+- Istovremenu klasifikaciju i upis novih čvorova.
+- Paralelno objavljivanje zadataka.
+- Konkurentni izbor kandidata za poslednje slobodno mesto.
+- Masovno slanje obaveštenja.
+- Istovremene razgovore.
+- Cron obradu i rast redova čekanja.
+- Rast istorijskih podataka.
+- Izvoz i brisanje naloga.
+
+Meri p50, p95 i p99 vremena odziva, propusnost, greške, zaključavanja, deadlock, potrošnju CPU-a i memorije, opterećenje baze, indekse, planove izvršavanja i ponašanje redova čekanja.
+
+Optimizuj stvarno dokazana uska grla.
+
+Nemoj unapred uvoditi dodatne zaštitne slojeve, nove servise, komplikovane arhitekture ili ograničenja bez stvarnog razloga.
+
+Ne šalji desetine hiljada stvarnih plaćenih Gemini, LocationIQ ili push zahteva. Spoljne servise simuliraj za masovno opterećenje, a njihovo stvarno ponašanje proveravaj odvojenim kontrolisanim testovima.
+
+Rezultate lokalnog opterećenja ne predstavljaj kao dokaz kapaciteta budućeg PROD hostinga.
+
+12. Završetak racionalizacije AI sistema
+
+Nastavi prethodno otvorene obaveze za oba AI razgovora.
+
+Sagledaj kompletan aktivni kontekst, prethodne potvrđene činjenice i klasifikacione odluke, katalog, nepotrebna ponavljanja, keširanje, dodatna SQL čitanja i završnu obradu.
+
+Ne skraćuj katalog po svaku cenu, ako bi time Gemini izgubio razumevanje stabla ili počeo nepotrebno stvarati nove čvorove.
+
+Međutim, činjenica da ranije skraćivanje kataloga nije dokazano ubrzalo Gemini nije razlog da se preskoči racionalizacija ostatka konteksta, broja poziva, keširanja i nepotrebne obrade.
+
+Gemini treba da vodi prirodan razgovor, a server da sprovodi stvarne tehničke, poslovne i bezbednosne provere.
+
+Ne smatraj ranije otvorene nedostatke potpuno rešenim samo zato što se retko pojavljuju.
+
+Poštuj odobreni AI budžet.
+
+13. Način rada i završna kvalifikacija
+
+Radi kontinuirano, kroz velike, dubinske i međusobno povezane razvojne celine.
+
+Ne završavaj rad dobrovoljno nakon jedne ispravke, jednog commita ili jednog uspešnog testa ako možeš nastaviti sa sledećom postojećom obavezom.
+
+Razlikuj:
+
+- Pregledano u izvornom kodu.
+- Implementirano.
+- Lokalno testirano.
+- CI potvrđeno.
+- Primenjeno na DEV.
+- DEV readback potvrđen.
+- Stvarno izvršen poslovni tok.
+- Test opterećenja.
+- Test sa pravim Geminijem.
+- Provereno na fizičkom uređaju.
+
+Uspešni automatizovani testovi ne znače automatski da je kompletan poslovni tok kvalifikovan.
+
+Uskladi zastarele statuse u WI dokumentima sa centralnom evidencijom, bez stvaranja novih paralelnih planova.
+
+Osiguraj da svi izvršeni zahvati budu ponovljivi pri budućem prelasku na PROD, kroz kanonski migracioni i deployment proces.
+
+Nemoj samo evidentirati otvorene stavke ako postoje uslovi da ih stvarno rešiš.
+
+Krajnji cilj ostaje kompletno sređena, očišćena, optimizovana, funkcionalno usaglašena i kvalifikovana aplikacija USKOČI, spremna za izgradnju finalnog APK/AAB paketa i naknadnu iOS kvalifikaciju.
+
+PROD ne menjati.
+
+Nastavi stvarnu realizaciju kompletnog plana.
