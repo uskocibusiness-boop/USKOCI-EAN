@@ -1419,6 +1419,11 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   // Tasks under these conditions exist elsewhere when the legacy read holds them, or when P6's whole-filter count says so.
   const elsewhere = p6 ? (p6.counts?.mapped ?? 0) > 0 : mapped.length > 0;
   const conditionsOn = !!view.query.trim() || (p6 ? conditionCount > 0 : discoveryFiltered(view)) || !!view.place;
+  // P6 opens on "Na lokaciji" (remote work has no map point), and "Poništite filtere" returns to exactly that. When it is the only
+  // condition, that reset changed nothing and a remote-only worker stayed on "0 zadataka" with a button that did nothing: the way on
+  // is to show the remote tasks as well.
+  const onlyOnsite = !!p6 && view.where === 'onsite' && conditionCount === 1;
+  const showBothModes = () => toggle({ where: 'any' });
   // "Za mene" on, and nothing else narrowing the list: what the person asked for is what leaves nothing, and the way on is every task again.
   const emptyKey = JSON.stringify([props.scopeKey, query, price, when, where, freePlaces, chosenPlace, dates, forMeOn, offMap]);
   type EmptyDescriptor = { kind: 'place'; point: boolean } | { kind: 'forMe' | 'filtered' | 'none' };
@@ -1431,14 +1436,15 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
       // Only the map's area or its one point leaves nothing: the tasks are elsewhere on the map, one move or one tap away.
       : (pinPlace || area) && elsewhere && !offMap ? { kind: 'place', point: !!pinPlace, onShowAll: showAll }
         : forMeOn && !conditionsOn ? { kind: 'forMe', onShowAll: () => chooseScope('all'), onWorkProfile: props.onWorkProfile }
-          : conditionsOn ? { kind: 'filtered', remote: where === 'remote', onClear: reset }
-            : { kind: 'none', onRefresh: refreshList, onNew: props.onNew };
+          : onlyOnsite ? { kind: 'filtered', onsite: true, onClear: showBothModes }
+            : conditionsOn ? { kind: 'filtered', remote: where === 'remote', onClear: reset }
+              : { kind: 'none', onRefresh: refreshList, onNew: props.onNew };
   // Keep the last confirmed empty picture during a map pan, just as the coordinator retains its rows.
   // Store facts only: callbacks always belong to this render and account; a first read still shows loading.
   const listState: DiscoveryListStateKind = !heldEmpty ? computedState
     : heldEmpty.kind === 'place' ? { ...heldEmpty, onShowAll: showAll }
       : heldEmpty.kind === 'forMe' ? { kind: 'forMe', onShowAll: () => chooseScope('all'), onWorkProfile: props.onWorkProfile }
-        : heldEmpty.kind === 'filtered' ? { kind: 'filtered', remote: where === 'remote', onClear: reset }
+        : heldEmpty.kind === 'filtered' ? onlyOnsite ? { kind: 'filtered', onsite: true, onClear: showBothModes } : { kind: 'filtered', remote: where === 'remote', onClear: reset }
           : { kind: 'none', onRefresh: refreshList, onNew: props.onNew };
   useLayoutEffect(() => {
     if (loading || refreshing || props.collectionStatus || offMapMore || p6?.loadingMore) return;

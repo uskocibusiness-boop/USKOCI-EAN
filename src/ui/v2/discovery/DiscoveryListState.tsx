@@ -22,7 +22,7 @@ export type DiscoveryListStateKind =
   | { kind: 'loading' }
   | { kind: 'error'; onRetry: () => void; errorReason?: ReadFailureReason }
   | { kind: 'place'; point: boolean; onShowAll: () => void }
-  | { kind: 'filtered'; remote?: boolean; onClear: () => void }
+  | { kind: 'filtered'; remote?: boolean; onsite?: boolean; onClear: () => void }
   | { kind: 'forMe'; onShowAll: () => void; onWorkProfile?: () => void }
   | { kind: 'none'; onRefresh: () => void; onNew?: () => void };
 
@@ -36,6 +36,7 @@ export const LIST_STATE_WORDS = {
   areaTitle: 'Nema zadataka u ovoj oblasti', areaBody: 'Umanjite mapu ili je pomerite da vidite zadatke u okolini.',
   filteredTitle: 'Nema zadataka u ovom prikazu', filteredBody: 'Nijedan zadatak ne odgovara ovim uslovima.',
   remoteTitle: 'Nema zadataka na daljinu', remoteBody: 'Nijedan zadatak na daljinu ne odgovara ovim uslovima.',
+  onsiteTitle: 'Nema zadataka na lokaciji', onsiteBody: 'Zadaci na daljinu nisu na mapi. Prikažite ih zajedno sa ostalima.', showBoth: 'Prikažite i zadatke na daljinu',
   forMeTitle: 'Za sada nema zadataka za Vas', forMeBody: 'Gledamo potvrđene usluge koje nudite, područje i dostupnost. Ako ste upravo podesili profil, proverite da li su Vaše usluge sačuvane i potvrđene.',
   forMeEdit: 'Otvorite radni profil',
   noneTitle: 'Još niko nije tražio pomoć', noneBody: 'Čim neko objavi zadatak, pojaviće se ovde i na mapi.',
@@ -68,9 +69,11 @@ export function DiscoveryListState({ state, clearAllLabel, compact = false }: {
       primary={{ label: w.retry, onPress: state.onRetry }} />;
     case 'place': return <StateView compact={compact} art="map" title={state.point ? w.pointTitle : w.areaTitle} body={state.point ? w.pointBody : w.areaBody}
       primary={{ label: w.showAll, onPress: state.onShowAll }} />;
-    case 'filtered': return <StateView compact={compact} art={state.remote ? 'remote' : 'map'}
-      title={state.remote ? w.remoteTitle : w.filteredTitle} body={state.remote ? w.remoteBody : w.filteredBody}
-      primary={{ label: clearAllLabel, onPress: state.onClear }} />;
+    case 'filtered': return state.onsite
+      ? <StateView compact={compact} art="map" title={w.onsiteTitle} body={w.onsiteBody} primary={{ label: w.showBoth, onPress: state.onClear }} />
+      : <StateView compact={compact} art={state.remote ? 'remote' : 'map'}
+        title={state.remote ? w.remoteTitle : w.filteredTitle} body={state.remote ? w.remoteBody : w.filteredBody}
+        primary={{ label: clearAllLabel, onPress: state.onClear }} />;
     case 'forMe': return <StateView compact={compact} art="tasks" title={w.forMeTitle} body={w.forMeBody}
       primary={{ label: w.showAll, onPress: state.onShowAll }}
       quiet={state.onWorkProfile ? { label: w.forMeEdit, onPress: state.onWorkProfile } : undefined} />;
