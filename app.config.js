@@ -9,7 +9,7 @@ const { SOUND_ASSETS } = require('./scripts/notification-audio-assets.cjs');
 // takes it; the preview APK and every CI build keep the package they are given. A package is permanent in Play Console.
 const STORE_PACKAGE = 'rs.uskoci';
 const STORE_FIREBASE_FILE = './config/firebase/google-services.production.json';
-const PREVIEW_RUNTIME = 'uskoci-v1-preview-r2';
+const PREVIEW_RUNTIME = 'uskoci-v2-preview-r1';
 const PRODUCTION_RUNTIME = 'uskoci-v1-production-r1';
 const UPDATE_URL = 'https://u.expo.dev/1e6cc490-9851-4741-9226-128612122db6';
 const NEARBY_PERMISSION = 'USKOČI koristi jednu lokaciju kada izaberete „U blizini”, kako bi prikazao mapu zadataka u Vašoj okolini.';

@@ -28,7 +28,7 @@ BASE_PATH = ROOT / "docs/plan/proofs/qa58-artifact-verifier.py"
 SPEC = importlib.util.spec_from_file_location("uskoci_qa58_preserved", BASE_PATH)
 BASE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(BASE)
-RUNTIME = "uskoci-v1-preview-r2"
+RUNTIME = "uskoci-v2-preview-r1"
 AUDIO = ("uskoci_message_v1.wav", "uskoci_opportunity_v1.wav", "uskoci_confirm_v1.wav")
 ACTIVATION = "NOT_ACTIVE_SERVER_DEFAULT_CHANNEL_RETAINED"
 CORE_CHECKS = {"tests.tap", "typescript.txt", "migration-integrity.txt"}

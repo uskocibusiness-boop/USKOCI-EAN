@@ -256,7 +256,7 @@ test('preview config embeds original resources only under r2 while existing defa
   const assert = require('node:assert/strict');
   const config = require('./app.json').expo;
   const resolved = require('./app.config.js')({config});
-  assert.equal(resolved.runtimeVersion, 'uskoci-v1-preview-r2');
+  assert.equal(resolved.runtimeVersion, 'uskoci-v2-preview-r1');
   assert.equal(require('./app.config.js').otaConfig.PRODUCTION_RUNTIME, 'uskoci-v1-production-r1');
   const plugin = resolved.plugins.find(p => Array.isArray(p) && p[0] === 'expo-notifications');
   assert.deepEqual(plugin[1].sounds, require('./scripts/notification-audio-assets.cjs').SOUND_ASSETS);

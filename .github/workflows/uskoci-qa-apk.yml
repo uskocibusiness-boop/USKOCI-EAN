@@ -161,7 +161,7 @@ jobs:
             previewEnvironment: require('./eas.json').build.preview.env });
           Object.assign(process.env, candidate.environment);
           const expo=require('./app.config.js')({config: require('./app.json').expo});
-          if(expo.android.package!==candidate.package||expo.extra?.uskociBuild?.backendTarget!=='canonical'||expo.runtimeVersion!=='uskoci-v1-preview-r2') throw Error('QA_BUILD_IDENTITY_INVALID');
+          if(expo.android.package!==candidate.package||expo.extra?.uskociBuild?.backendTarget!=='canonical'||expo.runtimeVersion!=='uskoci-v2-preview-r1') throw Error('QA_BUILD_IDENTITY_INVALID');
           if (candidate.firebaseConfigured) {
             require('./scripts/check-eas-preview.cjs').validateFirebase(require('./config/firebase/google-services.json'));
             if (expo.android.googleServicesFile !== './config/firebase/google-services.json') throw Error('PHONE_PREVIEW_FIREBASE_REQUIRED');
@@ -328,7 +328,7 @@ jobs:
           const native=JSON.parse(fs.readFileSync(dir + '/native-receipt.json','utf8'));
           const candidate=require('./scripts/android-test-candidate.cjs').selectTestCandidate({target:process.env.USKOCI_ANDROID_TEST_TARGET,eventName:process.env.GITHUB_EVENT_NAME,gitRef:process.env.GITHUB_REF,previewEnvironment:{}});
           const phone=candidate.target==='phone-preview';
-          const meta={status:'BUILD_OUTPUT_NOT_NATIVE_E2E',sourceCommit:process.env.GITHUB_SHA,filename:files[0],bytes:data.length,sha256:crypto.createHash('sha256').update(data).digest('hex'),package:candidate.package,signing:'EXPO_TEMPLATE_ANDROID_DEBUG_KEY',backend:'DEV',runtimeVersion:'uskoci-v1-preview-r2',...native,configOverrides:{name:candidate.name,androidPackage:candidate.package},push:'NOT_PROVEN',deviceInstall:'NOT_PERFORMED',replacesExistingPreview:phone,candidateTarget:candidate.target,installationBoundary:phone?'Only update an existing preview whose certificate matches certificateSha256. Never uninstall or clear app data.':'Side-by-side QA package; does not replace preview.'};
+          const meta={status:'BUILD_OUTPUT_NOT_NATIVE_E2E',sourceCommit:process.env.GITHUB_SHA,filename:files[0],bytes:data.length,sha256:crypto.createHash('sha256').update(data).digest('hex'),package:candidate.package,signing:'EXPO_TEMPLATE_ANDROID_DEBUG_KEY',backend:'DEV',runtimeVersion:'uskoci-v2-preview-r1',...native,configOverrides:{name:candidate.name,androidPackage:candidate.package},push:'NOT_PROVEN',deviceInstall:'NOT_PERFORMED',replacesExistingPreview:phone,candidateTarget:candidate.target,installationBoundary:phone?'Only update an existing preview whose certificate matches certificateSha256. Never uninstall or clear app data.':'Side-by-side QA package; does not replace preview.'};
           fs.writeFileSync(dir + '/build-receipt.json',JSON.stringify(meta,null,2)+'\n');
           fs.writeFileSync(dir+'/README.txt',phone
             ? `DEV phone preview test APK (${native.abis.join(', ')}). Template debug certificate, DEV, embedded source only, OTA disabled, Firebase configured. Install -r only after matching the installed preview certificate. NOT EAS signing or Play; NO device/FCM acceptance is claimed.\n`
