@@ -811,6 +811,7 @@ function normalizeLocationPoint(p: unknown): { city: string; area: string; label
   let city = '';
   let area = '';
   let label = '';
+  let fromDetails = false;
   if (typeof p === 'string') {
     const trimmed = p.trim();
     if (!trimmed) return null;
@@ -818,11 +819,22 @@ function normalizeLocationPoint(p: unknown): { city: string; area: string; label
     label = trimmed;
   } else if (typeof p === 'object' && !Array.isArray(p)) {
     const rec = p as Record<string, unknown>;
-    if (Object.keys(rec).some(key => !['city','area','label'].includes(key)
-      || rec[key] != null && typeof rec[key] !== 'string')) return null;
-    city = typeof rec.city === 'string' ? rec.city.trim() : '';
-    area = typeof rec.area === 'string' ? rec.area.trim() : '';
-    label = typeof rec.label === 'string' ? rec.label.trim() : '';
+    // 09.12.2026 (41ae1cb6): the model describes a place in its own words (street, number, building, landmark,
+    // institution, shop, park...). Those parts are search text for the geocoder and the map confirmation, not a
+    // closed schema: a whole place was refused for a `street` key. Only non-text values are refused.
+    // Coordinates are never the model's to assert (the geocoder and the person's pin own them), and the
+    // structured city/area/label stay text; other detail parts may be text or a house number.
+    if (Object.keys(rec).some(key => /^(lat|lng|lon|latitude|longitude|coordinates?|geo|position)$/i.test(key))
+      || ['city','area','label'].some(key => rec[key] != null && typeof rec[key] !== 'string')
+      || Object.values(rec).some(value => value != null && typeof value !== 'string' && typeof value !== 'number')) return null;
+    const text = (value: unknown) => typeof value === 'number' ? String(value) : typeof value === 'string' ? value.trim() : '';
+    city = text(rec.city);
+    area = text(rec.area);
+    const details = Object.entries(rec).filter(([key]) => !['city','area','label','country','countryCode'].includes(key))
+      .map(([, value]) => text(value)).filter(Boolean);
+    label = text(rec.label) || details.join(' ');
+    fromDetails = !text(rec.label) && details.length > 0;
+    if (fromDetails && city) label = `${label}, ${city}`;
   } else {
     return null;
   }
@@ -831,7 +843,8 @@ function normalizeLocationPoint(p: unknown): { city: string; area: string; label
   // several cities; the geocoder and the person's map confirmation resolve it.
   if (!label && area) label = area;
   if (!label && city) label = city;
-  if (!area && label && label.toLowerCase() !== city.toLowerCase()) area = label;
+  // A street, number or building composed from details is search text only; it never becomes the public area.
+  if (!area && label && !fromDetails && label.toLowerCase() !== city.toLowerCase()) area = label;
 
   if (!city && !area && !label) return null;
   if ([city,area,label].some(text => /[\u0000-\u001f\u007f]/u.test(text))
@@ -845,7 +858,10 @@ function normalizeLocationPoint(p: unknown): { city: string; area: string; label
  * The list is read only when its order says which point is which: one point is the start; for a route the first is the start,
  * the last the end and (several stops only) the rest the stops. Anything else stays refused.
  */
-function unfoldPointAliases(raw: Record<string, any>): Record<string, any> | null {
+function unfoldPointAliases(input: Record<string, any>): Record<string, any> | null {
+  // `workPoints` (09.12.2026, 41ae1cb6) is the same ordered list of places as `points`.
+  const { workPoints, ...others } = input;
+  const raw = workPoints !== undefined && !Object.hasOwn(input, 'points') ? { ...others, points: workPoints } : input;
   const hasPoint = Object.hasOwn(raw, 'point'), hasPoints = Object.hasOwn(raw, 'points');
   if (!hasPoint && !hasPoints) return raw;
   if (hasPoint && hasPoints || ['start','origin','from','pickup','end','destination','to','finish','dropoff','arrival','waypoints']
@@ -1041,7 +1057,8 @@ function rejectedGeographyReply(turn: ParsedTurn): { assistantMessage: string; n
     ? clarificationQuestion(turn.assistantMessage) : null;
   // WI-30 (DEV probe 06.12.2026): a place that could not be matched is asked again as ONE real question, never left as a
   // statement the person cannot answer ("Banovo brdo" alone came back as "nisam mogao pouzdano da povežem").
-  return { assistantMessage: question ?? 'U kom gradu i delu grada je to? Na primer: „Vračar, Beograd“.',
+  // No fixed question that ignores what the person already said: the place could not be read, so say so and offer the map.
+  return { assistantMessage: question ?? 'Nisam uspeo da zabeležim to mesto. Možete ga označiti na mapi ili ga opisati malo drugačije.',
     next: 'ASK', questionKey: 'need.task_geography' };
 }
 

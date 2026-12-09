@@ -70,7 +70,7 @@ test('WI-30: a rejected place keeps Gemini’s safe question without claiming it
   assert.equal(clear.questionKey, 'need.task_geography');
   const unsafe = scope.reply({ assistantMessage: 'Mesto je potvrđeno, možete objaviti zadatak.', dialogue });
   // The unsafe claim is dropped and the place is asked as one real question (WI-30 probe 06.12).
-  assert.equal(unsafe.assistantMessage, 'U kom gradu i delu grada je to? Na primer: „Vračar, Beograd“.');
+  assert.equal(unsafe.assistantMessage, 'Nisam uspeo da zabeležim to mesto. Možete ga označiti na mapi ili ga opisati malo drugačije.');
   assert.doesNotMatch(unsafe.assistantMessage, /potvrđen|sačuvan|objav/);
   assert.equal(unsafe.next, 'ASK');
   assert.equal(unsafe.questionKey, 'need.task_geography');
@@ -1360,4 +1360,20 @@ test('AI-8.4: Gemini instruction differentiates day choice, deadline and explici
   assert.match(source, /a day without an hour is a flexible choice during that day/i);
   assert.ok(source.includes('"do petka" = FLEXIBLE with only the exclusive midnight after Friday'));
   assert.ok(source.includes('Only an explicitly required all-day work interval or all-day event is FIXED_WINDOW'));
+});
+
+test('41ae1cb6: a place with street and number, or as workPoints, reaches the geocoder; the street never becomes the public area', () => {
+  const geo = sandbox.normalizeGeo;
+  const street = geo({ mode: 'STATIONARY', start: { city: 'Novi Sad', street: 'Lenke Dunđerski', number: 11 } });
+  assert.equal(street.mode, 'STATIONARY');
+  assert.equal(street.start.city, 'Novi Sad');
+  assert.equal(street.start.label, 'Lenke Dunđerski 11, Novi Sad');
+  assert.equal(street.start.area, '', 'street/number is search text only, not the public area');
+  const points = geo({ mode: 'STATIONARY', workPoints: [{ city: 'Novi Sad', street: 'Lenke Dunđerski 11' }] });
+  assert.equal(points.start.label, 'Lenke Dunđerski 11, Novi Sad');
+  const landmark = geo({ mode: 'STATIONARY', start: { city: 'Beograd', landmark: 'Ušće šoping centar' } });
+  assert.equal(landmark.start.label, 'Ušće šoping centar, Beograd');
+  // Kept: an area the model gives is still the area; non-text values are refused.
+  assert.equal(geo({ mode: 'STATIONARY', start: { city: 'Beograd', area: 'Vračar' } }).start.area, 'Vračar');
+  assert.equal(geo({ mode: 'STATIONARY', start: { city: 'Beograd', street: { name: 'x' } } }), null);
 });
