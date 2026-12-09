@@ -3655,3 +3655,156 @@ Krajnji cilj ostaje kompletno sređena, očišćena, optimizovana, funkcionalno 
 PROD ne menjati.
 
 Nastavi stvarnu realizaciju kompletnog plana.
+
+## Dopuna 8 — kontinuirani integralni nastavak od checkpointa 531c19d6 — 2026-12-09 19:48 UTC
+
+USKOČI — DOPUNA 8 ROOT MASTER KOMANDE
+
+Kontinuirani integralni nastavak od checkpointa 531c19d6
+
+Nastavi stvarnu realizaciju kompletne ROOT MASTER komande, svih prethodnih dopuna, centralnog CODEX plana, WI dokumenata i potvrđenih vlasničkih odluka.
+
+Ovu dopunu trajno sačuvaj u ROOT_MASTER_KOMANDA.md. Ona ne zamenjuje niti poništava prethodne obaveze.
+
+1. Izvrši već odobreno dubinsko čišćenje WI-62
+
+Posebno vlasničko odobrenje već je dato u tački 1 Dopune 7.
+
+Nema potrebe za ponovnim traženjem pojedinačne saglasnosti za dokazano bezbedno uklanjanje zastarelih mehanizama u odobrenom obimu.
+
+Sada stvarno realizuj čišćenje kroz kompletan izvorni kod, Edge, SQL, RPC, tabele, kolone, trigere, Cron, konfiguracije, zastarele zastavice, V1 putanje, istorijske tehničke zavisnosti i duplirane mehanizme.
+
+Posebno ukloni ostatke roka za prijave iz aktivnog sistema, uključujući:
+
+- "response_deadline";
+- zastarele SQL provere i parametre;
+- AI činjenice i instrukcije;
+- klijentske prikaze „Prijave do“;
+- nepotrebne konfiguracione zastavice;
+- povezane zastarele testove i izvršne putanje.
+
+Legitimnu istoriju poslovnih podataka očuvaj prema postojećim pravilima čuvanja.
+
+Nemoj samo skrivati ili deaktivirati stare mehanizme ako je njihovo potpuno uklanjanje bezbedno i opravdano.
+
+Sagledaj međusobno povezane zastarele sisteme kao jednu celinu, a ne kao izolovane funkcije.
+
+2. Integralno kvalifikuj novi vremenski sistem
+
+Ne smatraj tačke 2–7 Dopune 7 potpuno zatvorenim dok ne proveriš sve povezane poslovne tokove i prikaze.
+
+Posebno proveri konkretne datume, danas, sutra, vremenske intervale, početak bez obaveznog kraja, fleksibilne termine, vremenske zone i prelazak datuma.
+
+Potvrdi da nakon isteka:
+
+- zadatak nestaje sa javne mape, liste i preporuka;
+- prestaju matching i slanje novih obaveštenja izvršiocima;
+- nema novih prijava niti izbora starih kandidata;
+- istorija prijava, izbora i Dogovora ostaje dostupna vlasniku;
+- postojeći Dogovori nastavljaju nezavisno;
+- otkazivanje pojedinačnog Dogovora ne oživljava istekli zadatak;
+- vlasnik dobija odgovarajuće obaveštenje bez dupliranja.
+
+Proveri da delimično popunjen zadatak ostaje pravilno prikazan u Mojim zadacima, nezavisno od njegovih pojedinačnih Dogovora.
+
+Ne uvodi novi sistem ponovnog objavljivanja, produžavanja isteka ili kopiranja starih prijava.
+
+3. Završi poslovne tokove kroz sve slojeve
+
+Nastavi integralno usaglašavanje zadataka, prijava, izbora i zamene kandidata, broja potrebnih ljudi, popunjenosti, Dogovora, predloga izmena, prihvatanja, odbijanja, povlačenja, jednostranog i sporazumnog otkazivanja, završavanja i istorije.
+
+Proveri svaki legitimni tok od korisničke radnje preko aplikacije, RPC-a i SQL-a do stvarnog rezultata kod svih relevantnih učesnika.
+
+NOVO-01 realizuj tako da razlog otkazivanja bude vidljiv na odgovarajućem prikazu otkazanog Dogovora, a ne samo među porukama.
+
+NOVO-02 kvalifikuj kroz sve povezane prikaze, koristeći jedno poslovno značenje popunjenosti.
+
+Nastavi individualne i grupne razgovore, fotografije, glasovne poruke, push i interna obaveštenja, ocenjivanje, reputaciju, blokiranje, privatnost, izvoz i brisanje naloga.
+
+Ne ponavljaj implementacije koje već funkcionišu. Pronađi stvarne nedostatke, ukloni njihove uzroke i usaglasi sve zavisne delove.
+
+4. Završi oba AI razgovora i lokacioni sistem
+
+Nastavi sve otvorene obaveze iz prethodnih dopuna.
+
+Gemini treba da dobija kompletno relevantno trenutno stanje razgovora, potvrđene činjenice, prethodne klasifikacione odluke i rezultate tehničkih operacija.
+
+U MENI TREBA razgovoru završi preostalu logiku prirodnog razjašnjavanja nakon neuspešne tehničke provere, bez nepotrebnih fiksnih serverskih pitanja.
+
+Kvalifikuj razumevanje prirodnih opisa lokacije, uključujući ulice, kućne brojeve, naselja, poznate objekte, prodavnice, orijentire i prostorne odnose, na primer „kod Mekdonaldsa na Jugovićevu“.
+
+Proveri postojeću LocationIQ integraciju, odabir i pomeranje pinova, povratno geokodiranje, potvrdu lokacije, pregled, objavljivanje, kartice, matching i prikaz u Dogovoru.
+
+Posebno proveri A–B, više stanica, područje realizacije, udaljene i kombinovane zadatke.
+
+Pri pomeranju pina ne sme ostati neusaglašena stara adresa, naselje, opis ili javna kartica.
+
+Nastavi racionalizaciju klasifikacije, stabla sposobnosti, dinamičkog nasleđivanja, direktnog dodavanja usluga, radnog profila i matching-a.
+
+5. Iskoristi postojeću Docker/PostgreSQL laboratoriju
+
+Postojeća laboratorija iz prethodne integralne V2 kvalifikacije već je evidentirana u centralnom planu i repozitorijumu "scripts/lab/".
+
+Nemoj ponovo graditi paralelno okruženje ako postojeće može biti obnovljeno i usklađeno sa najnovijom DEV šemom.
+
+Koristi sintetičke QA korisnike i podatke za izvršavanje stvarnih poslovnih scenarija.
+
+Nedostatak fizičkog telefona ili postojećih QA naloga ne predstavlja razlog za zaustavljanje svih kvalifikacija koje su moguće u izolovanoj laboratoriji.
+
+Očuvaj razliku između stvarnog PostgreSQL/Supabase testa, simulacije spoljnih servisa i fizičke provere aplikacije.
+
+6. Kvalifikuj skalabilnost i veliko opterećenje
+
+Izvrši tačke 10 i 11 Dopune 7.
+
+Postepeno kvalifikuj sistem sa 1.000, 5.000, 10.000, 20.000, 30.000 i 50.000 sintetičkih korisnika, uz realistične količine profila, sposobnosti, zadataka, prijava, Dogovora, poruka i obaveštenja.
+
+Povećavaj konkurentne zahteve prema raspoloživim resursima.
+
+Posebno sagledaj matching, pretragu, mape, indekse, SQL planove izvršavanja, paralelne upise, zaključavanja, Cron, redove čekanja, masovno slanje obaveštenja i rast istorijskih podataka.
+
+Meri stvarna uska grla i otklanjaj njihove uzroke.
+
+Nemoj koristiti masovne stvarne plaćene Gemini, LocationIQ ili push pozive za simulaciju opterećenja.
+
+7. Optimizuj kompletan sistem
+
+Nastavi optimizaciju oba AI razgovora, vremena do prvog teksta, konačnog odgovora, konteksta, keširanja, RPC poziva i završne SQL obrade.
+
+Ne skraćuj kvalitetne AI instrukcije i katalog bez opravdanja, ali ukloni ponavljanja, kontradikcije, nepotrebna čitanja i dokazano suvišnu obradu.
+
+Sagledaj i kompletnu brzinu aplikacije: pokretanje, navigaciju, učitavanje ekrana, kartice, fotografije, mape, poruke, osvežavanje podataka i ponašanje pri slaboj mreži.
+
+8. Integralno završavanje UI i UX
+
+Pregledaj sve ekrane aplikacije i njihova međusobna ponašanja.
+
+Obuhvati Početnu, Zadatke, mapu, Dogovore, Poruke, javni i radni profil, AI razgovore, završne preglede, prijave, izbor kandidata, izmene, otkazivanja, istoriju, obaveštenja i podešavanja.
+
+Usaglasi kartice, dugmad, statuse, nazive, boje, ikonice, tipografiju, prazna stanja, greške, animacije, učitavanje, povratak i osvežavanje nakon korisničke radnje.
+
+Ne menjaj potvrđeni identitet proizvoda, strukturu navigacije i vlasničke odluke bez opravdanja.
+
+Ne ograničavaj se na funkcionalnost servera. Cilj je kompletan profesionalan i upotrebljiv proizvod.
+
+9. Način izvršavanja
+
+Nastavi rad u velikim, dubinskim, povezanim razvojnim celinama.
+
+Nemoj dobrovoljno završavati nakon jedne ispravke, jednog commita ili jedne uspešne regresije ako postoje uslovi za nastavak drugih obaveza.
+
+Ažuriraj postojeću centralnu evidenciju i usaglasi zastarele statuse WI dokumenata. Ne stvaraj nove paralelne planove.
+
+Razlikuj implementirano, lokalno testirano, CI potvrđeno, primenjeno na DEV, stvarno izvršen poslovni tok, opterećenje, stvarni AI i fizičku proveru uređaja.
+
+Sve izmene pripremi tako da budu ponovljive kroz budući kanonski migracioni i deployment proces.
+
+Nastavi na postojećoj radnoj grani i PR #70. Nemoj još spajati grane.
+
+Poštuj postojeći AI budžet.
+
+PROD ne menjati.
+
+Krajnji cilj je potpuno završena, očišćena, racionalizovana, optimizovana, vizuelno usaglašena i kvalifikovana aplikacija USKOČI, spremna za finalni APK/AAB i naknadnu iOS kvalifikaciju.
+
+Odmah nastavi stvarnu realizaciju kompletnog postojećeg naloga.
