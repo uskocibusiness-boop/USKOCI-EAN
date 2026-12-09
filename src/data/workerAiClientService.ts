@@ -361,12 +361,8 @@ function recoveryCall(name:'rpc_read_worker_ai_turn_recovery'|'rpc_cancel_worker
       return typeof request.abortSignal==='function'?request.abortSignal(signal):request;},
     decode:v=>decodeWorkerAiTurnRecovery(v,owner.accountId,conversationId,clientRequestId)});
 }
-// Default OFF. Only an OTA/build explicitly targeting the versioned server
-// contract may opt into signed worker classification. Existing APKs keep the
-// original exact V1 RPC, read shape and Save behavior unchanged.
-const signedWorkerReviewEnabled=()=>process.env.EXPO_PUBLIC_USKOCI_WORKER_SIGNED_REVIEW==='true';
-export const workerExplicitModeReviewEnabled=()=>signedWorkerReviewEnabled()
-  &&process.env.EXPO_PUBLIC_USKOCI_WORKER_CONFIRMED_MODES==='true';
+// V2 (owner, 08.12.2026): the signed typed review is the only worker review path; the V1 reader and
+// prepare are not used by this app, and the explicit-modes prepare was retired on the server (30.11).
 /** An ordinary review must bind the exact dispatched revision and activation intent.
  * Explicit mode consent may be incomplete, but a READY review must agree with it. */
 function decodePreparedWorkerReview(raw:unknown,accountId:string,conversationId:string,expectedRevision:number,activate:boolean,selected?:readonly WorkerAiReviewedMode[]):WorkerAiReview|null{
@@ -389,7 +385,7 @@ export const workerAiClientService={
   open:(clientRequestId:string)=>!uuid(clientRequestId)?Promise.resolve(failure('WORKER_AI_ID_REQUIRED','Ponovo otvorite radni profil.')):
     call('rpc_open_worker_ai',{p_client_request_id:clientRequestId},decodeWorkerAiSnapshot,true),
   read:(conversationId:string)=>!uuid(conversationId)?Promise.resolve(failure('WORKER_AI_ID_REQUIRED','Ponovo otvorite razgovor.')):
-    call(signedWorkerReviewEnabled()?'rpc_read_worker_ai_taxonomy':'rpc_read_worker_ai',
+    call('rpc_read_worker_ai_taxonomy',
       {p_conversation_id:conversationId},(v,a)=>decodeWorkerAiSnapshot(v,a,conversationId),false,WORKER_AI_READ_TRANSPORT_UNAVAILABLE),
   patch:(conversationId:string,expectedRevision:number,patch:WorkerAiPatch)=>{
     const value=record(patch);
@@ -401,23 +397,8 @@ export const workerAiClientService={
       (v,a)=>decodeWorkerAiSnapshot(v,a,conversationId),true);
   },
   prepare:(conversationId:string,expectedRevision:number,activate:boolean)=>call(
-    signedWorkerReviewEnabled()?'rpc_prepare_worker_ai_review_taxonomy':'rpc_prepare_worker_ai_review',
+    'rpc_prepare_worker_ai_review_taxonomy',
     {p_conversation_id:conversationId,p_expected_revision:expectedRevision,p_activate:activate},(v,a)=>decodePreparedWorkerReview(v,a,conversationId,expectedRevision,activate),true),
-  // A new, separately gated signed review uses ONLY modes explicitly selected
-  // by this authenticated worker. It cannot modify existing signed or legacy reviews.
-  prepareConfirmed:(conversationId:string,expectedRevision:number,activate:boolean,modes:WorkerAiReviewedMode[])=>{
-    if(!workerExplicitModeReviewEnabled())return Promise.resolve(failure('WORKER_MODE_CONFIRMATION_OFF','Potvrda načina rada nije dostupna u ovoj verziji.'));
-    if(!uuid(conversationId)||!revision(expectedRevision)||!Array.isArray(modes)||!modes.length||modes.length>24||
-      modes.some(x=>!x||typeof x.service!=='string'||!x.service.trim()||!['ON_SITE','REMOTE'].includes(x.mode)))
-      return Promise.resolve(failure('WORKER_MODE_CONFIRMATION_INVALID','Izaberite način rada za svaku uslugu.'));
-    const selected=modes.map(x=>({service:x.service,mode:x.mode}));
-    if(new Set(selected.map(x=>JSON.stringify([x.service,x.mode]))).size!==selected.length)
-      return Promise.resolve(failure('WORKER_MODE_CONFIRMATION_INVALID','Izaberite način rada za svaku uslugu.'));
-    return call('rpc_prepare_worker_ai_review_taxonomy_confirmed',
-      {p_conversation_id:conversationId,p_expected_revision:expectedRevision,p_activate:activate,
-        p_selected_modes:selected},
-      (v,a)=>decodePreparedWorkerReview(v,a,conversationId,expectedRevision,activate,selected),true);
-  },
   save:(review:WorkerAiReview,clientRequestId:string)=>{
     const owner=scope(),frozen=owner?decodeWorkerAiReview(review,owner.accountId,review.conversationId):null;
     if(!frozen||!uuid(clientRequestId)||!frozen.canAccept||frozen.classificationState!=='READY'

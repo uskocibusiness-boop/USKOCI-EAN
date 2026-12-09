@@ -52,7 +52,7 @@ async function main(){
     conversationId,clientRequestId,text,deadline:Date.now()+55000,current:()=>true,onText:d=>{if(ttftMs===null&&d)ttftMs=Math.round(performance.now()-t0);preview+=d;},onConversationIntent:()=>{}});
    const ms=Math.round(performance.now()-t0);
    let snap=null,err=res.error?.message??null;
-   try{snap=await rpc(client,isNeed?'rpc_ai_need_review_v2':'rpc_read_worker_ai',{p_conversation_id:conversationId});}catch(e){err=(err?err+' | ':'')+e.message;}
+   try{snap=await rpc(client,isNeed?'rpc_ai_need_review_v2':'rpc_read_worker_ai_taxonomy',{p_conversation_id:conversationId});}catch(e){err=(err?err+' | ':'')+e.message;}
    let assistant=null;
    try{const {data}=await client.from('ai_messages').select('body,role,sequence_no').eq('conversation_id',conversationId).order('sequence_no',{ascending:false}).limit(1);
     assistant=data?.[0]?.role!=='user'?data?.[0]?.body??null:null;}catch{}

@@ -2,18 +2,13 @@
 
 // Public build requirements only. This does not attest a live backend release.
 const DEV_URL = 'https://leqcwgzvjsxugfgzdmth.supabase.co';
-const SIGNED_REVIEW_ENV = Object.freeze({
-  EXPO_PUBLIC_USKOCI_NEED_SIGNED_REVIEW: 'true',
-  EXPO_PUBLIC_USKOCI_WORKER_SIGNED_REVIEW: 'true',
-  EXPO_PUBLIC_USKOCI_WORKER_CONFIRMED_MODES: 'true',
-});
 // EAS, CI and OTA must select the same bounded own-task/application/candidate readers.
 const PAGED_READ_ENV = Object.freeze({
   EXPO_PUBLIC_EX04_OWN_TASKS_PAGED: '1',
   EXPO_PUBLIC_EX04_OWN_APPLICATIONS_PAGED: '1',
   EXPO_PUBLIC_EX04_CANDIDATES_PAGED: '1',
 });
-const REQUIRED_BUILD_ENV = Object.freeze({ ...SIGNED_REVIEW_ENV, ...PAGED_READ_ENV });
+const REQUIRED_BUILD_ENV = Object.freeze({ ...PAGED_READ_ENV });
 
 function assertProductionTarget(environment) {
   if (environment.EAS_BUILD_PROFILE === 'production' || environment.USKOCI_OTA_TARGET === 'production') {
@@ -43,7 +38,7 @@ function assertDevBuildContract(environment) {
   }
 }
 
-module.exports = { DEV_URL, SIGNED_REVIEW_ENV, PAGED_READ_ENV, REQUIRED_BUILD_ENV, assertProductionTarget, assertCandidateContractsDisabled, assertDevBuildContract };
+module.exports = { DEV_URL, PAGED_READ_ENV, REQUIRED_BUILD_ENV, assertProductionTarget, assertCandidateContractsDisabled, assertDevBuildContract };
 if (require.main === module) {
   try {
     assertDevBuildContract(process.env);

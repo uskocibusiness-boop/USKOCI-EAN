@@ -26,7 +26,7 @@ const step = (name, result) => { steps.push({ name, status: result.status, ms: r
   console.log(name, result.status, result.ms + 'ms', typeof result.data === 'object' ? JSON.stringify(result.data).slice(0, 260) : String(result.data).slice(0, 260)); return result; };
 
 if (purpose === 'WORKER') {
-  const read = step('rpc_read_worker_ai', await rpc('rpc_read_worker_ai', { p_conversation_id: conversationId }));
+  const read = step('rpc_read_worker_ai_taxonomy', await rpc('rpc_read_worker_ai_taxonomy', { p_conversation_id: conversationId }));
   const revision = read.data?.revision;
   const prepared = step('rpc_prepare_worker_ai_review_taxonomy', await rpc('rpc_prepare_worker_ai_review_taxonomy',
     { p_conversation_id: conversationId, p_expected_revision: revision, p_activate: true }));

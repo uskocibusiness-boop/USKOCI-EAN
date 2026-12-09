@@ -415,9 +415,6 @@ async function acceptFor(s: ReceiptAccount, command: Readonly<{ review: AiTaskRe
     p_displayed_content_digest: frozenReview.displayedContentDigest, p_client_request_id: command.clientRequestId },
     raw => decodeCommandForReview(raw, frozenReview), true);
 }
-// DEV-only opt-in to signed requester classification. Old APKs and builds
-// remain on the unmodified V2 review RPC unless explicitly configured.
-const signedNeedReviewEnabled=()=>process.env.EXPO_PUBLIC_USKOCI_NEED_SIGNED_REVIEW==='true';
 const deadlineFactEnabled=()=>process.env.EXPO_PUBLIC_USKOCI_TASK_AI_APPLICATION_DEADLINE_V1==='true';
 export const aiTaskReviewClientService = {
   prepare(request: AiTaskReviewPrepare): Promise<Ishod<AiTaskReviewEnvelope>> {
@@ -428,8 +425,7 @@ export const aiTaskReviewClientService = {
     if (request.location && (!location || !locationRevision(request.location.expectedRevision))) return invalid();
     const deadlineMode = deadlineFactEnabled();
     const prepareRpc = deadlineMode
-      ? signedNeedReviewEnabled() ? 'rpc_prepare_ai_task_review_deadline_taxonomy' : 'rpc_prepare_ai_task_review_deadline'
-      : signedNeedReviewEnabled() ? 'rpc_prepare_ai_task_review_taxonomy' : 'rpc_prepare_ai_task_review';
+      ? 'rpc_prepare_ai_task_review_deadline_taxonomy' : 'rpc_prepare_ai_task_review_taxonomy';
     // The candidate RPC derives the deadline from the locked conversation. The
     // old argument stays only on the old RPC for older deployed servers.
     return rpc(s, prepareRpc, { p_conversation_id: conversationId,

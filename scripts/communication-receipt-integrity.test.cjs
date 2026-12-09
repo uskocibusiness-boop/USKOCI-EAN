@@ -235,20 +235,16 @@ test('worker prepare returns only the exact revision and activation intent',asyn
   h.set(response(workerReview(patch)));assert.equal((await svc.prepare(conversationId,1,false)).ok,false);
  }
 });
-test('explicit worker review preserves selected modes while allowing honest incomplete classification',async()=>{
+test('V2 worker review decodes a typed classification and keeps an honest incomplete one (only signed path)',async()=>{
  const h=harness(),svc=h.load('src/data/workerAiClientService.ts').workerAiClientService;
- const names=['EXPO_PUBLIC_USKOCI_WORKER_SIGNED_REVIEW','EXPO_PUBLIC_USKOCI_WORKER_CONFIRMED_MODES'];const old=names.map(n=>process.env[n]);
- try{
-  for(const n of names)process.env[n]='true';
-  const slot={service:'Krečenje',mode:'ON_SITE'},fp='a'.repeat(64);
-  const review=workerReview({classificationState:'READY',classificationCatalogSchema:'CATALOG_TREE_V2',classificationCatalogVersion:1,classificationCatalogFingerprint:fp,
-   classificationCandidates:[{...slot,schema:'CATALOG_PROPOSAL_V2',version:1,catalogFingerprint:fp,action:'REUSE_EXISTING',categoryId:id(51)}],reviewedServiceModes:[slot]});
-  h.set(response(review));assert.equal((await svc.prepareConfirmed(conversationId,1,false,[slot])).ok,true);
-  assert.equal((await svc.prepareConfirmed(conversationId,1,false,[{...slot,mode:'REMOTE'}])).ok,false);
-  const before=h.calls.length;assert.equal((await svc.prepareConfirmed(conversationId,1,false,[slot,slot])).ok,false);assert.equal(h.calls.length,before);
-  h.set(response({...review,classificationState:'PENDING_CLASSIFICATION',classificationCatalogVersion:null,classificationCatalogFingerprint:null,classificationCandidates:[],reviewedServiceModes:[],canAccept:false,missingRequired:['Veštine']}));
-  assert.equal((await svc.prepareConfirmed(conversationId,1,false,[slot])).podatak.classificationState,'PENDING_CLASSIFICATION');
- }finally{for(const [i,n] of names.entries())if(old[i]===undefined)delete process.env[n];else process.env[n]=old[i];}
+ const slot={service:'Krečenje',mode:'ON_SITE'},fp='a'.repeat(64);
+ const review=workerReview({classificationState:'READY',classificationCatalogSchema:'CATALOG_TREE_V2',classificationCatalogVersion:1,classificationCatalogFingerprint:fp,
+  classificationCandidates:[{...slot,schema:'CATALOG_PROPOSAL_V2',version:1,catalogFingerprint:fp,action:'REUSE_EXISTING',categoryId:id(51)}],reviewedServiceModes:[slot]});
+ h.set(response(review));const ready=await svc.prepare(conversationId,1,false);assert.equal(ready.ok,true);assert.equal(ready.podatak.classificationState,'READY');
+ assert.equal(h.calls.at(-1).name,'rpc_prepare_worker_ai_review_taxonomy');
+ assert.equal(Object.hasOwn(svc,'prepareConfirmed'),false,'the retired explicit-modes prepare is gone');
+ h.set(response({...review,classificationState:'PENDING_CLASSIFICATION',classificationCatalogVersion:null,classificationCatalogFingerprint:null,classificationCandidates:[],reviewedServiceModes:[],canAccept:false,missingRequired:['Veštine']}));
+ assert.equal((await svc.prepare(conversationId,1,false)).podatak.classificationState,'PENDING_CLASSIFICATION');
 });
 
 test('push readiness preserves exact five-minute freshness and rejects a future tick',async()=>{

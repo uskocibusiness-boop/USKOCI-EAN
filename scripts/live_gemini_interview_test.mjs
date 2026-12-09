@@ -167,7 +167,7 @@ async function runDomain(domain,owner,key,preview,report){
    recovery=await rpc(owner.client,need?'rpc_ai_recover_need_turn_v2':'rpc_read_worker_ai_turn_recovery',
     need?args:{...args,p_expected_user_id:owner.accountId});
    snapshot=await rpc(owner.client,need?'rpc_ai_need_review_v2':
-    preview.EXPO_PUBLIC_USKOCI_WORKER_SIGNED_REVIEW==='true'?'rpc_read_worker_ai_taxonomy':'rpc_read_worker_ai',{p_conversation_id:conversationId});
+    'rpc_read_worker_ai_taxonomy',{p_conversation_id:conversationId});
   }catch{/* Uncertain outcome stops below; no automatic resend. */}
   const recovered=recovery?.authoritative===true&&same(recovery.accountId,owner.accountId)&&same(recovery.conversationId,conversationId)
    &&same(recovery.clientRequestId,clientRequestId)&&recovery.turn?.state==='SUCCEEDED'&&same(recovery.turn.turnId,result.turn?.turnId);
