@@ -12,9 +12,6 @@ import { conversationInboxBuilt } from '../../data/conversationInboxGate';
 import { ZadaciBarContext, zadaciBarStyle } from '../../ui/v2/discovery/zadaciBar';
 import { ZadaciNavigationBar } from '../../ui/v2/discovery/ZadaciNavigationBar';
 
-/** Početna is the tab under every deep link into the tabs (Expo Router 58 replaced `initialRouteName` with the layout anchor). */
-export const unstable_settings = { anchor: 'index' };
-
 /**
  * One shell for one account: Početna | Zadaci | Dogovori | Poruke (inbox paired with its DEV reader).
  * The original owner decision 1, 2026-09-19,
