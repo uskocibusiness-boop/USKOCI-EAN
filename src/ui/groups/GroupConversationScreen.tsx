@@ -6,7 +6,7 @@ import { router,useFocusEffect } from 'expo-router';
 import { useSesija,sesijaSada } from '../../store/sesija';
 import { subscribeAgreementInvalidations } from '../../data/agreementInvalidationService';
 
-import { groupBody,normalizeGroupBody,type GroupMessage } from '../../data/groupConversationService';
+import { groupBody,normalizeGroupBody } from '../../data/groupConversationService';
 import { createGroupConversationDraft } from '../../data/groupConversationDraft';
 import { GroupConversationController,initialGroupState } from './GroupConversationController';
 import { GroupConversationPresentation } from './GroupConversationPresentation';

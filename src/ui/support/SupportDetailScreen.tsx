@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { sesijaSada } from '../../store/sesija';
-import { RefreshControl, StyleSheet, View, type ScrollView, type ScrollViewInstance } from 'react-native';
+import { RefreshControl, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { router } from 'expo-router';
 import type { SupportAction, SupportAppeal, SupportDecision, SupportDetail, SupportSnapshot } from '../../data/supportCaseTypes';
 import { ProductSheet } from '../product/ProductSheet';

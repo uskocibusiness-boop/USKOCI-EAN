@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useInsertionEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { BackHandler, KeyboardAvoidingView, Linking, Platform, StyleSheet, View, type ScrollView, type TextInput, type ScrollViewInstance, type TextInputInstance } from 'react-native';
+import { BackHandler, KeyboardAvoidingView, Linking, Platform, StyleSheet, View, type ScrollViewInstance, type TextInputInstance } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 
 import { T } from '../ui/Text';

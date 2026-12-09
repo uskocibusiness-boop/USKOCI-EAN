@@ -92,7 +92,6 @@ export function ClosureDialog({ onClose, closeRequestRef }: { onClose: () => voi
       i = pending; refusal = false; finishing = false;
     }
   }
-  const finishIntent = (i: ClosureIntent, token: object) => followIntent(i, token, false, true);
   const readIntent = (i: ClosureIntent, token: object, knownRefusal = false) => followIntent(i, token, knownRefusal, false);
   async function restore(token: object) {
     if (!live(token)) return;

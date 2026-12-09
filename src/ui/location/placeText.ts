@@ -1,5 +1,5 @@
 import type { ConfirmedLocationPoint, LocationSlot } from '../../contracts/location';
-import type { NeedTaskGeography, NeedTaskGeographyPoint } from '../../contracts/needFactsV2';
+import type { NeedTaskGeography } from '../../contracts/needFactsV2';
 import { locationSlots } from '../../lib/location';
 import { normalizedPlaceText, slotPlace, slotSeed, type PlaceValue } from '../../contracts/placeReadiness';
 // One definition of how far a place is known, shared with the NEED Edge function (owner, 06.12.2026).

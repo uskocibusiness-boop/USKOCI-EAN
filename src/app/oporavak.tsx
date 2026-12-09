@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { BackHandler, KeyboardAvoidingView, Platform, StyleSheet, View, type ScrollView, type ScrollViewInstance } from 'react-native';
+import { BackHandler, KeyboardAvoidingView, Platform, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

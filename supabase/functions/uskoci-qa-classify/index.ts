@@ -1,4 +1,4 @@
-import { decodeQaSubmissionStatus, type QaSubmissionStatus } from '../../../src/contracts/qaSubmission.ts';
+import { decodeQaSubmissionStatus } from '../../../src/contracts/qaSubmission.ts';
 import { qaTextHash } from '../../../src/lib/qaTextHash.ts';
 import { AI_TEST_LIMITS, reserveAiTestBudget } from '../_shared/aiTestBudget.ts';
 import { geminiUsage } from '../_shared/geminiTaskStream.ts';
