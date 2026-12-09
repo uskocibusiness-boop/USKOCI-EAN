@@ -150,14 +150,6 @@ export function taskStatus(item: MarketplaceItem, relation?: TaskCardRelation, s
 }
 
 /**
- * What my own task asks of me next, from the server's count of applications I can choose among. Unknown (null) draws
- * nothing, never zero; a draft continues its editing; a closed or full task asks nothing. Whether applications wait is
- * the list's own rule (`hasNeedAttention`), the one the "Aktivni" badge and "Treba moja radnja" count by, so the card's
- * foot and that count can never disagree (card review r3 item 7).
- */
-export type OwnerNext = { kind: 'waiting'; count: number; text: string } | { kind: 'none' } | { kind: 'draft' } | null;
-
-/**
  * Everything the card shows, as one sentence after its command name, in this order: status, the value, where,
  * when, the requirement, the places, the person and what comes next. It is the order the card is drawn in. Empty parts are left out.
  */

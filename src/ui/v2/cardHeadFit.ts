@@ -8,19 +8,6 @@ export const INTER_BOLD_ADVANCE: Readonly<Record<string, number>> = {
   ' ': 237, '.': 334, ',': 334, '-': 468, '–': 500, '/': 388, '(': 377, ')': 377, ':': 334, ';': 343, '!': 338, '?': 560, "'": 339,
   '"': 552, '+': 679, '&': 672, '%': 1016, '²': 460, '³': 472, '·': 334, '→': 954,
 };
-/** The widest glyph of the table (W): what a character that is not in it is taken to be. */
-const WIDEST = Math.max(...Object.values(INTER_BOLD_ADVANCE));
-/** The widest digit (4): every digit of a price, which is set in tabular figures. */
-const WIDEST_DIGIT = Math.max(...'0123456789'.split('').map(digit => INTER_BOLD_ADVANCE[digit]));
 
 /** Shared title size; current cards and calendar steps retain the bundled-font measurement below. */
 export const TITLE_SIZE = 20;
-
-/** The width of `text` in dp at `size` dp (already multiplied by the text scale). */
-export function textWidth(text: string, size: number, tabular = false): number {
-  let units = 0;
-  for (const character of text) {
-    units += tabular && character >= '0' && character <= '9' ? WIDEST_DIGIT : INTER_BOLD_ADVANCE[character] ?? WIDEST;
-  }
-  return (units / 1000) * size;
-}

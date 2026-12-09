@@ -67,18 +67,6 @@ export function cannotLoad(what: string): OutcomeWords {
 }
 
 /**
- * The strip under the bar when a read failed but the screen still has what it loaded before (R31, composition spec T7). It is a line,
- * not a screen: the last thing the person saw stays.
- */
-export const OFFLINE_LINE = {
-  /** There is something to show: say that it is the last thing that was loaded. */
-  withLast: 'Nema veze. Prikazano je poslednje učitano.',
-  /** There is nothing to show yet. */
-  bare: 'Nema veze.',
-  action: OUTCOME_ACTION.refresh,
-} as const;
-
-/**
  * What a person did when the app does not know whether it worked: the subject of an `uncertain` state, each with its own title (the
  * verb has to agree with the noun, so the table spells them out) and the picture that stands for it. `generic` for one nobody listed.
  * The sentence and the button are the same for all of them: `OUTCOME.uncertain.copy` and `OUTCOME_ACTION.check`.

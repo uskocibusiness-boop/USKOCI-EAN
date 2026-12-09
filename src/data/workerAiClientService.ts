@@ -34,7 +34,6 @@ export type WorkerAiTurnRecovery = Readonly<{ schemaVersion:'WORKER_PROFILE_V1';
   conversationStatus:'OPEN'|'COMPLETED'|'ABANDONED'; clientRequestId:string; turn:WorkerAiTurn|null;
   providerDispatched:boolean; cancelled:boolean; canCancel:boolean; retryAllowed:boolean; authoritative:true }>;
 export type WorkerAiReviewedMode = Readonly<{service:string;mode:'ON_SITE'|'REMOTE'}>;
-export type WorkerAiModeChoice = 'ON_SITE'|'REMOTE'|'BOTH';
 export type WorkerAiClassificationCandidate = TypedCatalogReviewCandidate | Readonly<{handoff?:import('../contracts/serviceHandoff').ServiceHandoff} & (
   {action:'REUSE_EXISTING';service:string;mode:'ON_SITE'|'REMOTE';categoryId:string;categoryLabel?:string;categoryParentId?:string|null;catalogVersion:number;reason:string}|
   {action:'EXTEND_MODE';service:string;mode:'ON_SITE'|'REMOTE';categoryId:string;categoryLabel:string;categoryParentId:string|null;

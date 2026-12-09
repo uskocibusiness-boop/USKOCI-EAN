@@ -460,19 +460,6 @@ export type KljucCinjenice =
   | 'vozilo'
   | 'uslovi';
 
-export type Cinjenica = {
-  id: string;
-  kljuc: KljucCinjenice;
-  /** Već formatirano za prikaz — kartica ne formatira sama. */
-  prikaz: string;
-  status: StatusCinjenice;
-  izvor: IzvorCinjenice;
-  /** Citat iz razgovora na osnovu kog je zaključeno. Bez njega nema provere. */
-  citat: string | null;
-};
-
-export type OdlukaBezbednosti = 'ALLOW' | 'CLARIFY' | 'REVIEW' | 'BLOCK';
-
 export type PorukaProjekcija = {
   id: string;
   /** Authorized immutable metadata, independently bound to this canonical row. */

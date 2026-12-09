@@ -168,10 +168,3 @@ export function readMark(message: Pick<ThreadMessage, 'moja' | 'procitano'>): 's
 export function entryMark(entry: Pick<OutboxEntry, 'state'>): MarkKind {
   return entry.state === 'confirmed' ? 'sent' : entry.state === 'sending' ? 'pending' : entry.state === 'unknown' ? 'unconfirmed' : 'failed';
 }
-export const autoResendKey = (entry: Pick<OutboxEntry, 'command'>): string =>
-  `${entry.command.accountId}:${entry.command.agreementId}:${entry.command.clientMessageId}`;
-
-/** Unknown outcome, from the network (or interrupted before an answer), kept on disk. A refusal, a storage fault or a confirmed message never. */
-export function qualifiesForAutoResend(entry: Pick<OutboxEntry, 'state' | 'error' | 'persisted'>): boolean {
-  return entry.state === 'unknown' && entry.persisted && (entry.error === undefined || entry.error === 'UNAVAILABLE');
-}

@@ -1,4 +1,4 @@
-import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated as NativeAnimated, AppState, Easing, Keyboard, KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, View, useWindowDimensions, type LayoutChangeEvent, type TextStyle, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance, type TextInputInstance, type ViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { Easing as ReanimatedEasing, FadeIn, FadeInDown } from 'react-native-reanimated';
@@ -27,12 +27,6 @@ export type ConversationMessage = { id: string; fromAi: boolean; body: string };
 /** A line of the conversation's own history that is not a message (a confirmed place), drawn after the message it followed. */
 export type ConversationNote = { key: string; afterMessageId: string | null; node: ReactNode };
 const DraftDisclosure = createContext<{ expanded: boolean; toggle: () => void } | null>(null);
-/** Disclosure is presentation state, never the command that prepares the full review. */
-export function useAiDraftDisclosure() {
-  const shared = useContext(DraftDisclosure);
-  const [expanded, setExpanded] = useState(false);
-  return shared ?? { expanded, toggle: () => setExpanded(value => !value) };
-}
 export type AiConversationShellProps = {
   /** Separates arrival/announcement ownership when a different conversation replaces this view. */ conversationKey?: string;
   /** The chrome's title; the chrome draws no line under it (no copy that explains where you are). */ title: string;

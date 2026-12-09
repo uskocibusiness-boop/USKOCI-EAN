@@ -84,4 +84,3 @@ export const motionTokens = {
 } as const;
 
 export type MotionCategory = keyof typeof categories;
-export type MotionVariant<Category extends MotionCategory> = keyof typeof categories[Category];

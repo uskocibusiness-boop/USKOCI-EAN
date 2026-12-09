@@ -25,13 +25,6 @@ export function rememberPublication(input: {
   return latest;
 }
 
-/** Identity revision rejects A→B→A, while an ordinary token refresh keeps the same account context. */
-export function publicationIsCurrent(handoff: PublicationHandoff): boolean {
-  const session = sesijaSada();
-  return latest === handoff && session.user?.id === handoff.accountId
-    && session.accountRevision === handoff.accountRevision;
-}
-
 /**
  * Where a confirmed publication lands: the task's OWN overview (owner, 2026-10-07: the whole life of a task "vidno i lako
  * razumljivo"), not the Zadaci map. The pin was a stranger's view of the task and the map a place to look for work; the overview

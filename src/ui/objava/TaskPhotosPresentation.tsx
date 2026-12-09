@@ -40,11 +40,6 @@ export function PhotoGrid({ children }: { children: (tile: number) => ReactNode 
   return <View style={s.grid} onLayout={event => setWidth(event.nativeEvent.layout.width)}>{tile ? children(tile) : null}</View>;
 }
 
-export type PhotoTileState =
-  | { kind: 'READY'; assetId: string }
-  | { kind: 'PROCESSING' | 'FAILED'; assetId: string }
-  | { kind: 'SENDING' | 'UNCONFIRMED' | 'QUEUED' };
-
 /** While the first read runs: two quiet squares where the photos will stand, and one sentence. */
 export function PhotosLoading() {
   return <View style={s.loading} accessibilityLiveRegion="polite">

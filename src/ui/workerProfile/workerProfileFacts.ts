@@ -17,9 +17,6 @@
  */
 export const FOR_ME_SWITCH_EXISTS = true;
 
-/** How many kinds of work the card others see names before it says how many more. */
-export const SKILLS_IN_CARD = 3;
-
 /** The parts of the profile a person can correct in one step. */
 export type WorkerAiPart = 'identity' | 'skills' | 'area';
 
@@ -27,9 +24,6 @@ export type WorkerAiPart = 'identity' | 'skills' | 'area';
 export const WORKER_PART_TITLE: Readonly<Record<WorkerAiPart, string>> = {
   identity: 'O meni', skills: 'Usluge koje nudite', area: 'Područje',
 };
-
-/** What the conversation has captured so far, from the draft itself (never from how many questions were asked). */
-export type CapturedPart = { key: 'skills' | 'area'; label: string; done: boolean };
 
 /** One row of "Na šta utiče" in the saved profile. `opens` names the screen a row leads to; no row is a dead control. */
 export type ProfileEffect = { key: 'notifications' | 'public' | 'forMe'; title: string; detail: string;

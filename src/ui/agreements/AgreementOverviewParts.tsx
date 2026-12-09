@@ -30,29 +30,6 @@ import { V2Action } from '../v2/V2Action';
  */
 export const overviewContent = { paddingHorizontal: layout.gutter, paddingTop: sys.space.sm, paddingBottom: layout.section, gap: layout.section } as const;
 
-/** What one row of the links is: its press, and whether the screen is working (then it is grey and cannot be pressed). */
-type LinkRow = { onPress: () => void; disabled?: boolean };
-
-/**
- * The two actions that end something or report someone: red words, a quiet picture, and a part of the page of their own (the screen's
- * 24 between it and the calm actions above). Each opens its own flow with its own confirmation - the reason and the review of a
- * cancellation, the safety screen - so each keeps its arrow.
- */
-export function AgreementDangerActions({ cancel, safety }: {
-  /** "Otkažite Dogovor": opens the cancelling with its reason. */
-  cancel?: LinkRow;
-  /** "Prijavite ili blokirajte osobu": blocking and the private report to support. */
-  safety?: LinkRow;
-}) {
-  if (!cancel && !safety) return null;
-  return <View testID="agreement-danger-actions">
-    {cancel ? <ListRow leading={<Glyph name="cancel" size={24} tone="danger" />} tone="danger" arrow title="Otkažite Dogovor" last={!safety} accessibilityLabel="Otkažite Dogovor"
-      accessibilityHint="Otkazivanje uz razlog. Pre slanja vidite pregled." disabled={cancel.disabled} onPress={cancel.onPress} /> : null}
-    {safety ? <ListRow leading={<FactArt kind="shield" size={32} muted />} tone="danger" arrow title="Prijavite ili blokirajte osobu" last
-      accessibilityLabel="Prijavite ili blokirajte osobu" accessibilityHint="Blokiranje i poverljiva prijava podršci." disabled={safety.disabled} onPress={safety.onPress} /> : null}
-  </View>;
-}
-
 /**
  * A problem that was reported, as the one tinted note it is (a problem is what waits for both): who reported it and when, the words that
  * were written, and one sentence - both sides read them, and a problem alone decides nobody's guilt or debt. What it changes in a Dogovor that
