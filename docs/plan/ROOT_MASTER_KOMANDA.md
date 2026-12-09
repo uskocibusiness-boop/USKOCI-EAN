@@ -3309,3 +3309,29 @@ Sve otvorene LIVE i DEVICE provere zadrži u evidenciji do stvarne kvalifikacije
 Ovu dopunu sačuvaj u ROOT_MASTER_KOMANDA.md i nastavi kompletnu prethodnu komandu, bez preskakanja bilo koje otvorene obaveze.
 
 PROD ne menjati. Nastavi stvarni razvoj.
+
+## Dopuna 6 — integralno završavanje poslovnih tokova, od checkpointa 1ff23a0f — 2026-12-09 16:57 UTC
+
+Nastavi kompletnu ROOT MASTER komandu i sve njene dopune od checkpointa 1ff23a0f.
+
+Sada pređi na velike povezane razvojne celine integralnog završavanja poslovnih tokova, uz nastavak racionalizacije i čišćenja svih povezanih slojeva.
+
+Sagledaj kompletan radni i javni profil, zadatke, prijave, prihvatanje i odbijanje kandidata, izbor i zamenu ljudi, popunjenost mesta, formiranje Dogovora, izmene Dogovora, jednostrano i sporazumno otkazivanje, individualne i grupne razgovore, fotografije, glasovne poruke, push obaveštenja i ocenjivanje.
+
+Pregledaj stvarnu logiku ponašanja svih povezanih ekrana, Edge funkcija, RPC operacija, SQL funkcija i podataka.
+
+Uklanjaj nepotrebne mehanizme, zastarele putanje, dupliranja i neopravdane prepreke. Ne uvodi paralelne sisteme ako postojeći mogu biti racionalizovani.
+
+Ne zaboravi preostalu optimizaciju AI konteksta, instrukcija i performansi, racionalizaciju stabla sposobnosti, matching-a, V1 zavisnosti i sve otvorene tačke kompletne ROOT MASTER komande.
+
+Kvalifikuj i paralelno izvršavanje izmenjenih kataloških operacija, kao i povezane mehanizme zatvaranja i brisanja naloga.
+
+Prioritet je stvarno kodiranje, povezivanje, čišćenje i završavanje proizvoda kroz velike smislene razvojne celine, uz ciljane provere stvarnih funkcija.
+
+Ne zaustavljaj se nakon pojedinačne ispravke. Kada završiš jednu celinu, nastavi sledeću prema kompletnom planu.
+
+Održavaj centralnu evidenciju svih otvorenih obaveza. Ovu dopunu sačuvaj u ROOT_MASTER_KOMANDA.md.
+
+PROD ne menjati. Poštuj odobreni AI budžet.
+
+Nastavi stvarnu realizaciju.
