@@ -22,7 +22,7 @@ PREPARE = 'Prepare pinned Gradle distribution with bounded retry'
 BUILD = 'Build standalone installable release JS bundle and APK'
 UPLOAD = 'Upload installable APK and bounded receipt'
 ATTEST = 'Attest isolated APK and source identity'
-SHA256 = 'b266d5ff6b90eada6dc3b20cb090e3731302e553a27c5d3e4df1f0d76beaff06'
+SHA256 = '2ab2958f2a1e51120c326cad6f385153bb11ee93b3c216c5fccebfdfbb7ec6cb'
 
 
 def step_span(text: str, name: str) -> tuple[int, int]:
@@ -95,13 +95,13 @@ class DistributionPreparation(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 actual = properties(self.props.read_text())
                 expected = properties(original)
-                expected['distributionUrl'] = r'https\://downloads.gradle.org/distributions/gradle-9.3.1-bin.zip'
+                expected['distributionUrl'] = r'https\://downloads.gradle.org/distributions/gradle-9.4.1-bin.zip'
                 expected['distributionSha256Sum'] = SHA256
                 self.assertEqual(actual, expected)
                 self.assertEqual(self.props.read_text().count('distributionSha256Sum='), 1)
 
     def test_wrong_distribution_is_refused_before_mutation(self):
-        self.props.write_text(self.props.read_text().replace('gradle-9.3.1-bin.zip', 'gradle-9.3.2-bin.zip'))
+        self.props.write_text(self.props.read_text().replace('gradle-9.4.1-bin.zip', 'gradle-9.4.2-bin.zip'))
         self.refused_without_mutation('UNEXPECTED_GRADLE_DISTRIBUTION')
 
     def test_wrong_existing_checksum_is_refused_before_mutation(self):
@@ -183,7 +183,7 @@ class BoundedBootstrap(unittest.TestCase):
             with self.subTest(status=status):
                 result, calls, timeouts, sleeps = bootstrap([
                     {'exit': 1, 'message': f'Server returned HTTP response code: {status} for URL: synthetic'},
-                    {'exit': 0, 'message': 'Gradle 9.3.1'},
+                    {'exit': 0, 'message': 'Gradle 9.4.1'},
                 ])
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.check_invocations(calls, timeouts, 2)
@@ -214,15 +214,15 @@ class BoundedBootstrap(unittest.TestCase):
 
 NODE_GUARD = r'''
 const fs = require('node:fs'), path = require('node:path'), Module = require('node:module');
-const filename = path.resolve('scripts/verify-native-patches.cjs');
+const filename = path.resolve('scripts/verify-qa-apk-workflow.cjs');
 const loaded = new Module(filename, module);
 loaded.filename = filename;
 loaded.paths = Module._nodeModulePaths(path.dirname(filename));
 // Test-only export from the actual source; no verifier implementation is copied.
-loaded._compile(fs.readFileSync(filename, 'utf8') + '\nmodule.exports.testQaWorkflow = checkQaApkWorkflow;', filename);
+loaded._compile(fs.readFileSync(filename, 'utf8'), filename);
 const input = JSON.parse(fs.readFileSync(0, 'utf8'));
 const problems = [];
-loaded.exports.testQaWorkflow(loaded.exports.workflowCode(input), (code, message) => problems.push({code, message}));
+loaded.exports.checkQaApkWorkflow(loaded.exports.workflowCode(input), (code, message) => problems.push({code, message}));
 process.stdout.write(JSON.stringify(problems));
 '''
 
@@ -246,11 +246,11 @@ class ActualWorkflowGuard(unittest.TestCase):
         self.assertEqual(guard(WORKFLOW), [])
 
     def test_conditional_application_build_is_not_hidden_by_bootstrap(self):
-        self.assertIn('WORKFLOW_PATCH_STEP_CONDITIONAL', guard(conditional(WORKFLOW, BUILD)))
+        self.assertIn('WORKFLOW_STEP_CONDITIONAL', guard(conditional(WORKFLOW, BUILD)))
 
     def test_missing_application_build_is_not_replaced_by_bootstrap(self):
         start, end = step_span(WORKFLOW, BUILD)
-        self.assertIn('WORKFLOW_APK_VERIFY_STEP', guard(WORKFLOW[:start] + WORKFLOW[end:]))
+        self.assertIn('WORKFLOW_APK_BUILD_ORDER', guard(WORKFLOW[:start] + WORKFLOW[end:]))
 
     def test_apk_upload_before_attestation_is_refused(self):
         start, end = step_span(WORKFLOW, UPLOAD)
@@ -261,7 +261,7 @@ class ActualWorkflowGuard(unittest.TestCase):
         self.assertIn('WORKFLOW_APK_ATTESTATION_ORDER', guard(changed))
 
     def test_conditional_apk_upload_is_not_hidden_by_source_uploads(self):
-        self.assertIn('WORKFLOW_PATCH_STEP_CONDITIONAL', guard(conditional(WORKFLOW, UPLOAD)))
+        self.assertIn('WORKFLOW_STEP_CONDITIONAL', guard(conditional(WORKFLOW, UPLOAD)))
 
 
 if __name__ == '__main__':

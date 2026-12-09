@@ -22,7 +22,7 @@ export function useSupportController(target: SupportTarget) {
     const target = latestTarget.current;
     const token = { id: ++generation.current, accountId, accountRevision, identity }; owner.current = token; setShownOwner(token); leaving.current = false; setState(initialSupportState);
     const current = () => owner.current === token && !leaving.current && !!accountId
-      && !['background', 'inactive'].includes(AppState.currentState)
+      && !['background', 'inactive'].includes(AppState.currentState ?? '')
       && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision;
     const controller = new SupportController({ target, scope: { accountId, accountRevision, isCurrent: current } });
     engine.current = controller; setShownEngine(controller);
@@ -30,7 +30,7 @@ export function useSupportController(target: SupportTarget) {
     if (current()) void controller.load();
     // Native lifecycle events can repeat (including active on first focus).
     // Only a real foreground transition recreates a disposed controller.
-    let foreground = !['background', 'inactive'].includes(AppState.currentState);
+    let foreground = !['background', 'inactive'].includes(AppState.currentState ?? '');
     const listener = AppState.addEventListener('change', next => {
       if (engine.current !== controller) return;
       const active = next === 'active';
@@ -57,7 +57,7 @@ export function useSupportController(target: SupportTarget) {
   const controller = shownEngine;
   const current = () => renderedOwner !== null && renderedOwner === owner.current && engine.current === controller
     && !!accountId && !leaving.current && controller?.snapshot() === state
-    && !['background', 'inactive'].includes(AppState.currentState)
+    && !['background', 'inactive'].includes(AppState.currentState ?? '')
     && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision;
   const navigate = (action: () => void) => {
     if (!current()) return;

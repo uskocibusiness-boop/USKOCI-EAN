@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useInsertionEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { BackHandler, KeyboardAvoidingView, Linking, Platform, StyleSheet, View, type ScrollView, type TextInput } from 'react-native';
+import { BackHandler, KeyboardAvoidingView, Linking, Platform, StyleSheet, View, type ScrollView, type TextInput, type ScrollViewInstance, type TextInputInstance } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 
 import { T } from '../ui/Text';
@@ -108,9 +108,9 @@ export default function AuthScreen() {
   // Owner decision 2026-10-07: a restricted account is its own screen, not a line of red text under the form. Nobody is signed
   // in then, so there is no private support to open; "Obrati se podršci" is drawn only when the owner has given a public address.
   const supportUrl = publicSupportMailto();
-  const imeInput = useRef<TextInput>(null), prezimeInput = useRef<TextInput>(null);
-  const emailInput = useRef<TextInput>(null), lozinkaInput = useRef<TextInput>(null);
-  const inputRefs: Record<AuthFieldName, RefObject<TextInput | null>> = { ime: imeInput, prezime: prezimeInput, email: emailInput, lozinka: lozinkaInput };
+  const imeInput = useRef<TextInputInstance>(null), prezimeInput = useRef<TextInputInstance>(null);
+  const emailInput = useRef<TextInputInstance>(null), lozinkaInput = useRef<TextInputInstance>(null);
+  const inputRefs: Record<AuthFieldName, RefObject<TextInputInstance | null>> = { ime: imeInput, prezime: prezimeInput, email: emailInput, lozinka: lozinkaInput };
 
   // Every callback is an event, including a second link to the same form. It never starts an Auth command.
   const applyReturnedSignup = useEffectEvent(() => {
@@ -348,7 +348,7 @@ export default function AuthScreen() {
 
   // Each way in starts at its own top: the switch scrolls the form back up, so the fields of the longer one are never hidden
   // above where the shorter one had been scrolled to (the form is one surface, so it is the same ScrollView that rewinds).
-  const scroller = useRef<ScrollView>(null);
+  const scroller = useRef<ScrollViewInstance>(null);
   const switchWay = (next: Rezim) => commands.changeForm(() => {
     setRezim(next); clearFeedback(); setSignupReturn(null);
     scroller.current?.scrollTo?.({ y: 0, animated: false });

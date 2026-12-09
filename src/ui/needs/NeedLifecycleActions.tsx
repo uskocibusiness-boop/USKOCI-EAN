@@ -85,7 +85,7 @@ export function NeedLifecycleActions(p: { need: PotrebaProjekcija | null; needId
   const reasonChosen = useRef('');
   // The confirmation of the "···" way in. The screen retires it wherever it retires the review itself.
   const confirmation = useConfirmSheet(), closeConfirmation = confirmation.close;
-  const foreground = () => !['background', 'inactive'].includes(AppState.currentState);
+  const foreground = () => !['background', 'inactive'].includes(AppState.currentState ?? '');
   // Whose Task this is was settled before this mounted: the Need comes from the owner-only read, a
   // restored command is stored under this account, and the server checks ownership on every
   // command. The mode the app is in was a fourth condition here and answered a different question

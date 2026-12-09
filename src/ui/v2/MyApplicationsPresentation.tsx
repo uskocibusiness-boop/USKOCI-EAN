@@ -266,7 +266,7 @@ export function MyApplicationsPresentation(props: Props) {
             <V2Action label="Pokušajte ponovo" kind="quiet" onPress={paging.onLoadMore} />
           </> : paging.loadingMore ? <T variant="note" tone="muted">Učitavamo još prijava…</T>
             : <V2Action label="Prikažite još" kind="quiet" onPress={paging.onLoadMore} />}
-        </View> : null}
+        </View> : undefined}
         ListHeaderComponent={showsFeedback || showsCount || props.refreshing ? <View style={s.head}>
           {props.refreshing ? <T accessibilityLiveRegion="polite" variant="note" tone="muted">Osvežavamo Vaše prijave… Sačekajte proveru pre izmene ili povlačenja.</T> : null}
           {showsFeedback ? <View style={s.feedback}>
@@ -289,7 +289,7 @@ export function MyApplicationsPresentation(props: Props) {
           </View> : null}
           {/* How many applications the set shows: the list's first line, which scrolls away with it. */}
           {showsCount ? <T testID="applications-count" variant="note" tone="muted">{prijava(shown)}</T> : null}
-        </View> : null}
+        </View> : undefined}
         renderItem={renderItem} />
     </KeyboardAvoidingView>
   </SafeAreaView>;

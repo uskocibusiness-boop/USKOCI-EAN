@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent, type ScrollViewInstance } from 'react-native';
 import type { WorkerCalendarEvent } from '../../contracts/workerCalendar';
 import { DOGOVORENA_ZONA } from '../../lib/dogovorenoVreme';
 import { zonaTelefona } from '../../lib/vreme';
@@ -141,7 +141,7 @@ export function AgendaScreen({ selected, today, schedule, list, readWindow, refr
   const step = (direction: -1 | 1) => onSelect(stepDay(view, selected, direction));
 
   // The page: one scroll under the controls. A view begins at its top, except the day, which begins at the hour that matters.
-  const scroller = useRef<ScrollView>(null);
+  const scroller = useRef<ScrollViewInstance>(null);
   // Where each part of the view begins within the page, as the system laid it out: read when it is needed (a press, the hour the day begins at),
   // never drawn, so they are held and not state.
   const bodyTop = useRef(0), weekTop = useRef(0);

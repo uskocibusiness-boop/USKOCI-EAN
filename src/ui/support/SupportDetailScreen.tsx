@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { sesijaSada } from '../../store/sesija';
-import { RefreshControl, StyleSheet, View, type ScrollView } from 'react-native';
+import { RefreshControl, StyleSheet, View, type ScrollView, type ScrollViewInstance } from 'react-native';
 import { router } from 'expo-router';
 import type { SupportAction, SupportAppeal, SupportDecision, SupportDetail, SupportSnapshot } from '../../data/supportCaseTypes';
 import { ProductSheet } from '../product/ProductSheet';
@@ -102,7 +102,7 @@ export function SupportDetailView({ model, caseId }: { model: Model; caseId: str
   // A question about this case belongs to the revision it was asked on: a new revision (or a dropped case) retires it.
   const closeQuestion = confirm.close;
   useEffect(() => { closeQuestion(); }, [key, closeQuestion]);
-  const scroll = useRef<ScrollView>(null), scrolledTo = useRef<string | null>(null);
+  const scroll = useRef<ScrollViewInstance>(null), scrolledTo = useRef<string | null>(null);
   const page = (cursor: string, back = false) => {
     if (!current() || busy) return;
     setCursors(previous => back ? previous.slice(0, -1) : [...previous, cursor]);

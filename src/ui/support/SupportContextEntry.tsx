@@ -51,12 +51,12 @@ export function SupportContextEntry({ reference, label = 'Otvorite podršku', di
     && selectionShown?.accountId === accountId && selectionShown?.accountRevision === accountRevision;
   const previewValid = previewText === undefined || typeof previewText === 'string' && previewText.trim().length > 0 && Array.from(previewText).length <= 6000;
   const canSelect = () => renderedFocus !== null && focus.current === renderedFocus && latestView.current === view && !disabled && previewValid
-    && !['background', 'inactive'].includes(AppState.currentState) && canAct()
+    && !['background', 'inactive'].includes(AppState.currentState ?? '') && canAct()
     && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision;
   const open = async () => {
     const token = renderedFocus;
     const ownLease = () => token !== null && focus.current === token && latestView.current === view
-      && !['background', 'inactive'].includes(AppState.currentState)
+      && !['background', 'inactive'].includes(AppState.currentState ?? '')
       && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision;
     const current = () => ownLease() && !disabled && canAct();
     if (!accountId || !current() || lock.current || !previewValid || previewText !== undefined && (!selectedForView || !selectedRef.current)) return;

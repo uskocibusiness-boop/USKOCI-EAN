@@ -1,5 +1,5 @@
 import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Animated as NativeAnimated, AppState, Easing, Keyboard, KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, View, useWindowDimensions, type LayoutChangeEvent, type TextStyle, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { Animated as NativeAnimated, AppState, Easing, Keyboard, KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, View, useWindowDimensions, type LayoutChangeEvent, type TextStyle, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance, type TextInputInstance, type ViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { Easing as ReanimatedEasing, FadeIn, FadeInDown } from 'react-native-reanimated';
 import { T } from '../Text';
@@ -150,7 +150,7 @@ export function AiConversationShell(p: AiConversationShellProps) {
   useEffect(() => { if (p.pending || p.closed) setTranscriptReview(null); }, [p.pending, p.closed]);
   const assistantWelcome = useRef<AssistantWelcomeMemory>({ key: p.conversationKey, consumed: false });
   const expanded = disclosure.key === p.conversationKey && disclosure.expanded;
-  const input = useRef<TextInput>(null);
+  const input = useRef<TextInputInstance>(null);
   const inputFocusFrame = useRef<number | null>(null);
   useEffect(() => () => {
     if (inputFocusFrame.current !== null) cancelAnimationFrame(inputFocusFrame.current);
@@ -162,7 +162,7 @@ export function AiConversationShell(p: AiConversationShellProps) {
     focusedCorrection.current = p.correction.token;
     input.current?.focus();
   }, [p.correction?.token, p.canEdit, p.closed, voiceMode, p.voice?.state.phase]);
-  const thread = useRef<ScrollView>(null);
+  const thread = useRef<ScrollViewInstance>(null);
   // Only a deliberate reading gesture changes intent. Keyboard and content geometry must never impersonate one.
   const followLatest = useRef(true);
   const userScrolling = useRef(false);
@@ -176,9 +176,9 @@ export function AiConversationShell(p: AiConversationShellProps) {
   const contextOwner = useRef<{ key: string; conversation: string | undefined; pending: boolean; measuring: boolean;
     /** The height last brought into view: a card that grows afterwards (its map arriving) is followed once more. */ shown?: number } | null>(null);
   // RN exposes innerViewRef for measurement relative to the actual scroll content, not its viewport.
-  const threadContent = useRef<View>(null!);
-  const interactiveContext = useRef<View>(null);
-  const latestReply = useRef<View>(null);
+  const threadContent = useRef<ViewInstance>(null!);
+  const interactiveContext = useRef<ViewInstance>(null);
+  const latestReply = useRef<ViewInstance>(null);
   const lastMessage = p.messages.at(-1);
   const replyKey = (p.cardPlacement === 'end' || p.cardPlacement === 'beforeLatestReply') && lastMessage?.fromAi && !p.sentMessage && !p.streamingText && !p.pending && !p.closed
     ? lastMessage.id : null;

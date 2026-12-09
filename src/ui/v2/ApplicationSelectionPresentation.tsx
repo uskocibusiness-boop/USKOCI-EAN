@@ -370,7 +370,7 @@ export function CandidateListPresentation({ need, candidates, open, back, refres
               <V2Action label="Pokušajte ponovo" kind="quiet" onPress={paging.onLoadMore} />
             </> : paging.loadingMore ? <T variant="note" tone="muted">Učitavamo još prijava…</T>
               : <V2Action label="Prikažite još" kind="quiet" onPress={paging.onLoadMore} />}</View> : null}
-        </View> : null} />
+        </View> : undefined} />
     </View>
     {sorting && candidates.length > 1 && known ? <ProductSheet title="Redosled prijava" closeLabel="Zatvorite izbor redosleda" onClose={() => setSorting(false)}>
       {dismiss => <View accessibilityRole="radiogroup" style={s.sortOptions}>

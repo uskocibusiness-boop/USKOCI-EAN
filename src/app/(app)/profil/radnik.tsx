@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSyncRef } from '../../../hooks/useSyncRef';
-import { AppState, ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { AppState, ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import type { RadnikProfilProjekcija } from '../../../contracts/projections';
 import { decodeWorkerAreas } from '../../../contracts/workerAreas';
@@ -51,7 +51,7 @@ function OwnedWorkerProfile({ accountId, accountRevision }: { accountId?: string
   const [life, setLife] = useState(initialLife);
   const [foreground, setForeground] = useState(initialLife.active), [resumeRequired, setResumeRequired] = useState(false);
   const [focusEpoch, setFocusEpoch] = useState(0);
-  const scroll = useRef<ScrollView>(null), readingOffset = useRef(0);
+  const scroll = useRef<ScrollViewInstance>(null), readingOffset = useRef(0);
   const returningTo = useRef<{ y: number; fromFocus: object | null } | null>(null);
   useFocusEffect(useCallback(() => {
     const token = {}; lifecycle.current.focus = token; setLife({ ...lifecycle.current }); setFocusEpoch(value => value + 1);

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View, type TextInputInstance, type ViewInstance } from 'react-native';
 import { Press } from '../Press';
 import { T } from '../Text';
 import { Glyph } from '../system/Glyph';
@@ -34,7 +34,7 @@ type AuthFieldProps = {
   error?: string | null;
   /** A quiet line under the field while nothing is wrong with it. */
   hint?: string;
-  inputRef?: Ref<TextInput>;
+  inputRef?: Ref<TextInputInstance>;
   /** The key at the bottom right of the keyboard: `next` goes to the next field and keeps the keyboard, `go` sends the form. */
   returnKeyType?: 'next' | 'go' | 'done';
   onSubmitEditing?: () => void;
@@ -53,8 +53,8 @@ export function AuthField({
 }: AuthFieldProps) {
   const [shown, setShown] = useState(false);
   const [focused, setFocused] = useState(false);
-  const box = useRef<View>(null);
-  const control = useRef<View>(null);
+  const box = useRef<ViewInstance>(null);
+  const control = useRef<ViewInstance>(null);
   const reveal = useFocusRevealContext();
   const complete = autoComplete ?? (keyboardType === 'email-address' ? 'email' : secure ? (newPassword ? 'new-password' : 'current-password') : 'off');
   return <View ref={box} testID={`auth-field:${label}`} collapsable={false} style={s.field}>
@@ -117,7 +117,7 @@ export function LinkAction({ title, onPress, disabled, align = 'start', testID }
  * is revealed again. Outside a sheet that keeps things in view it is only a view.
  */
 export function RevealWhenShown({ children, testID }: { children: ReactNode; testID?: string }) {
-  const box = useRef<View>(null);
+  const box = useRef<ViewInstance>(null);
   const reveal = useFocusRevealContext();
   useEffect(() => { reveal.focus(box); return () => reveal.blur(box); }, [reveal]);
   return <View ref={box} testID={testID} collapsable={false}>{children}</View>;

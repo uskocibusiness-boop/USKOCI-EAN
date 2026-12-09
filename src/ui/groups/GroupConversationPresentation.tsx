@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, StyleSheet, View, type ViewToken } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Platform, StyleSheet, View, type ListViewToken } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Users } from 'phosphor-react-native';
 import type { GroupMessage } from '../../data/groupConversationService';
@@ -40,7 +40,7 @@ export type GroupConversationPresentationProps = {
   draftLength: number; draftSendable: boolean;
   draftError?: string | null; draftSaving?: boolean; draftEditable?: boolean; retryBody?: string; newerDraft?: boolean;
   viewability: { viewAreaCoveragePercentThreshold: number; minimumViewTime: number };
-  onVisible: (info: { viewableItems: ViewToken<GroupMessage>[] }) => void;
+  onVisible: (info: { viewableItems: ListViewToken[] }) => void;
   onBack: () => void; onTogglePeople: () => void; onRefresh: () => void; onOlder: () => void; onManagementNext: () => void;
   backLabel?: string;
   /** Drawn inside the task's Dogovor screen, under its own icon bar: no second top bar. */

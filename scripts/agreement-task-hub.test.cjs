@@ -67,7 +67,7 @@ test('the Dogovori list opens the task screen for a task with a known source', (
 
 test('Prijave: swipe right opens the existing selection review, swipe left declines after a confirmation', () => {
   const card=read('src/ui/agreements/ApplicationSwipeCard.tsx'), hub=read('src/ui/agreements/AgreementTaskHub.tsx');
-  has(card,"if (direction === 'left') onAccept(); else setConfirming(true);");
+  has(card,"if (direction === SwipeDirection.RIGHT) onAccept(); else setConfirming(true);");
   has(card,'Odbijte prijavu osobe'); has(card,"accessibilityActions={[{ name: 'accept'",'swiping is never the only way');
   has(hub,"pathname: '/potrebe/[id]/kandidati', params: { id: needId, prijavaId: c.prijavaId }");
   has(card,'onPress={onAvatar}','the applicant avatar opens the profile');

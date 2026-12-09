@@ -1,5 +1,5 @@
 import { createContext, isValidElement, useContext, useEffect, useState, type ReactNode, type RefObject } from 'react';
-import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, type ScrollViewProps } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, type ScrollViewProps, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import type { StanjeProfila } from '../../contracts/projections';
@@ -35,7 +35,7 @@ import { type WorkerAiPart } from './workerProfileFacts';
  */
 export function WorkerProfileFrame({ back, children, footer, title = 'Radni profil', backLabel = 'Nazad', scrollRef, onScroll, onScrollBeginDrag, right, tone }: {
   back: () => void; children: ReactNode; footer?: ReactNode; title?: string; backLabel?: string;
-  scrollRef?: RefObject<ScrollView | null>; onScroll?: ScrollViewProps['onScroll']; onScrollBeginDrag?: ScrollViewProps['onScrollBeginDrag'];
+  scrollRef?: RefObject<ScrollViewInstance | null>; onScroll?: ScrollViewProps['onScroll']; onScrollBeginDrag?: ScrollViewProps['onScrollBeginDrag'];
   /** At most one control in the bar's right place: the "ⓘ" with what the profile does with its data (`HeaderInfo`). */ right?: ReactNode;
   /** Match the live AI conversation while its owned read is in progress. */ tone?: 'conversation';
 }) {

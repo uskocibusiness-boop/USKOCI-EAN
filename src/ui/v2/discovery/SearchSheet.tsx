@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type Context, type ReactNode, type RefObject } from 'react';
-import { Keyboard, KeyboardAvoidingView, Modal, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Modal, Platform, StyleSheet, View, useWindowDimensions, type ViewInstance } from 'react-native';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import * as SafeArea from 'react-native-safe-area-context';
@@ -21,7 +21,7 @@ const easeOut = Easing.bezier(...sys.motion.easeOut);
  */
 export function SearchSheet({ reduced, backdrop, blurTarget, closing, title, closeLabel, closeHint, footer, ratio = SHEET_RATIO, screen = false, header,
   onCloseButton, onRequestClose, onClosed, onShown, children }: {
-  reduced: boolean; backdrop: BackdropKind; blurTarget?: RefObject<View | null>; closing: boolean;
+  reduced: boolean; backdrop: BackdropKind; blurTarget?: RefObject<ViewInstance | null>; closing: boolean;
   title: string; closeLabel: string; closeHint: string; footer: ReactNode; ratio?: number; screen?: boolean; header?: ReactNode;
   onCloseButton: () => void; onRequestClose: () => void; onClosed: () => void; onShown?: () => void; children: ReactNode;
 }) {

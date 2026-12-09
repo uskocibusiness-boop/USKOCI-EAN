@@ -72,10 +72,8 @@ jobs:
           java-version: '17'
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
-      - name: Install exact dependencies and enforce the native patch
-        run: |
-          npm ci
-          node scripts/verify-native-patches.cjs
+      - name: Install exact dependencies
+        run: npm ci
       - name: Archive bounded test runtime for reproducible offline checks
         shell: bash
         run: |
@@ -97,7 +95,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/uskoci-checks"
-          node scripts/verify-native-patches.cjs --repo
+          node scripts/verify-qa-apk-workflow.cjs
           python scripts/qa-gradle-bootstrap.test.py
           python scripts/test_apk_audio_resources.py
           python scripts/test_verify_qa_apk_r2.py
@@ -203,10 +201,10 @@ jobs:
           wrapper = Path('android/gradle/wrapper')
           properties = wrapper / 'gradle-wrapper.properties'
           text = properties.read_text()
-          original = r'https\://services.gradle.org/distributions/gradle-9.3.1-bin.zip'
-          direct = r'https\://downloads.gradle.org/distributions/gradle-9.3.1-bin.zip'
+          original = r'https\://services.gradle.org/distributions/gradle-9.4.1-bin.zip'
+          direct = r'https\://downloads.gradle.org/distributions/gradle-9.4.1-bin.zip'
           # Gradle's official release-checksums reference; keep the same version.
-          expected = 'b266d5ff6b90eada6dc3b20cb090e3731302e553a27c5d3e4df1f0d76beaff06'
+          expected = '2ab2958f2a1e51120c326cad6f385153bb11ee93b3c216c5fccebfdfbb7ec6cb'
           assert re.findall(r'^distributionUrl=(.*)$', text, re.M) == [original], 'UNEXPECTED_GRADLE_DISTRIBUTION'
           assert re.findall(r'^validateDistributionUrl=(.*)$', text, re.M) == ['true'], 'GRADLE_URL_VALIDATION_REQUIRED'
           assert re.findall(r'^distributionSha256Sum=(.*)$', text, re.M) in ([], [expected]), 'UNEXPECTED_GRADLE_CHECKSUM'
@@ -215,12 +213,12 @@ jobs:
           if not re.search(r'^distributionSha256Sum=', text, re.M):
               text = text.rstrip('\n') + '\ndistributionSha256Sum=' + expected + '\n'
           properties.write_text(text)
-          print('Same Gradle 9.3.1 distribution, official SHA-256 and wrapper identity pinned')
+          print('Same Gradle 9.4.1 distribution, official SHA-256 and wrapper identity pinned')
           PY
           cd android
           chmod +x gradlew
           # Retry only distribution bootstrap, never a failed application build.
-          # Wrapper 9.3.1 predates native retry properties introduced in 9.5.
+          # Wrapper 9.4.1 predates native retry properties introduced in 9.5.
           gradle_bootstrap_ok=0
           for gradle_attempt in 1 2 3; do
             gradle_bootstrap_log="$RUNNER_TEMP/uskoci-gradle-bootstrap-${gradle_attempt}.log"
@@ -298,7 +296,7 @@ jobs:
                 assert native_path in names and apk.getinfo(native_path).file_size > 0, f'APK_REQUIRED_NATIVE_LIBRARY_MISSING:{native_path}'
             assert 'assets/index.android.bundle' in names and apk.getinfo('assets/index.android.bundle').file_size > 0, 'APK_EMBEDDED_BUNDLE_MISSING'
             dex = [name for name in names if re.fullmatch(r'classes\d*\.dex', name)]
-            assert dex and any(b'USKOCI_RNR01' in apk.read(name) for name in dex), 'APK_NATIVE_PATCH_MISSING'
+            assert dex, 'APK_DEX_MISSING'
           sources = {p.name: p.read_bytes() for p in Path('assets/audio').glob('uskoci_*_v1.wav')}
           assert set(sources) == {'uskoci_message_v1.wav', 'uskoci_opportunity_v1.wav', 'uskoci_confirm_v1.wav'}, 'APK_NATIVE_AUDIO_COUNT_MISMATCH'
           # AGP8.12 shortens resource ZIP paths even without minify/shrink.
@@ -312,8 +310,8 @@ jobs:
           else:
             assert not google_app_ids, 'QA_APK_MUST_HAVE_NO_FIREBASE_CLIENT'
           audio = verify_apk_audio(apk_path, Path(os.environ['USKOCI_QA_AAPT2']), package, sources)
-          (directory / 'native-receipt.json').write_text(json.dumps({'abis': abis, 'embeddedBundle': True, 'otaEnabled': False, 'firebaseConfigured': phone, 'certificateSha256': certificates[0], 'nativePatchMarker': 'USKOCI_RNR01', 'dexFiles': len(dex), 'bundledAudioSha256': {name: value['sha256'] for name, value in audio['resources'].items()}, 'bundledAudioResources': audio['resources'], 'audioResourceTableVerification': {'aapt2': audio['aapt2'], 'resourceDump': audio['resourceDump']}, 'customSoundActivation': 'NOT_ACTIVE_SERVER_DEFAULT_CHANNEL_RETAINED'}, indent=2) + '\n')
-          print('Final APK: ' + ', '.join(abis) + ', React Native/Hermes, embedded bundle, OTA disabled and native patch marker PASS')
+          (directory / 'native-receipt.json').write_text(json.dumps({'abis': abis, 'embeddedBundle': True, 'otaEnabled': False, 'firebaseConfigured': phone, 'certificateSha256': certificates[0], 'dexFiles': len(dex), 'bundledAudioSha256': {name: value['sha256'] for name, value in audio['resources'].items()}, 'bundledAudioResources': audio['resources'], 'audioResourceTableVerification': {'aapt2': audio['aapt2'], 'resourceDump': audio['resourceDump']}, 'customSoundActivation': 'NOT_ACTIVE_SERVER_DEFAULT_CHANNEL_RETAINED'}, indent=2) + '\n')
+          print('Final APK: ' + ', '.join(abis) + ', React Native/Hermes, embedded bundle, OTA disabled PASS')
           PY
           filename_prefix=USKOCI-QA
           if [ "$USKOCI_ANDROID_TEST_TARGET" = phone-preview ]; then filename_prefix=USKOCI-PHONE-PREVIEW; fi

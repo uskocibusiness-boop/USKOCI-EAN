@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View, type TextInputInstance } from 'react-native';
 import { Press } from '../Press';
 import { T } from '../Text';
 import { plural } from '../system/plural';
@@ -49,7 +49,7 @@ export type ReviewCommentFieldView = {
  * not a second action: the screen's one green save stays the only command. The field never writes below 12 px.
  */
 export function ReviewCommentField({ field: view }: { field: ReviewCommentFieldView }) {
-  const input = useRef<TextInput>(null);
+  const input = useRef<TextInputInstance>(null);
   const wasOpen = useRef(view.open);
   const [focused, setFocused] = useState(false);
   // The keyboard rises when the person opens the field, not when the screen comes back with text already in it.

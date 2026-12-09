@@ -1,5 +1,5 @@
-import { StyleSheet, View, type ImageSourcePropType } from 'react-native';
-import { Image } from 'expo-image';
+import { StyleSheet, View } from 'react-native';
+import { Image, type ImageProps } from 'expo-image';
 import { T } from '../Text';
 import { V2Action } from '../v2/V2Action';
 import { Arrive } from './Arrive';
@@ -44,7 +44,7 @@ export type StateViewProps = {
   kind?: StateKind;
   /** The picture; defaults to the kind's own. Null omits decoration when the surrounding view already provides it. */ art?: FactArtKind | null;
   /** Optional custom 3D illustration from V3 visual pack, taking precedence over glyph art. */
-  illustration?: ImageSourcePropType | null;
+  illustration?: ImageProps['source'];
   /** One line. While loading it is the quiet sentence under the placeholders. */ title: string;
   /** One sentence under the title. */ body?: string;
   /** The one way forward, drawn as the screen's green action. */ primary?: StateAction;

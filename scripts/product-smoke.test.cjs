@@ -22,9 +22,8 @@
             const dir=path.join(root,'supabase/migrations');
             assert.equal(fs.readdirSync(dir).filter(x=>x.endsWith('.sql')).length>100,true);
           });
-          test('native patch and app entry generation inputs are kept',()=>{
-            for(const p of ['patches/react-native-reanimated+4.5.1.patch',
-              'scripts/verify-native-patches.cjs','scripts/sync-entry-reference-assets.cjs',
+          test('app entry generation inputs and the QA APK workflow guard are kept',()=>{
+            for(const p of ['scripts/verify-qa-apk-workflow.cjs','scripts/sync-entry-reference-assets.cjs',
               'assets/brand/reference-entry/provenance.json','vendor/decode-uri-component-compat/package.json'])
               assert.ok(exists(p),p);
           });

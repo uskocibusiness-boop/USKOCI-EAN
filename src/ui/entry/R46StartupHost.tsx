@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AppState, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Platform, Pressable, StyleSheet, Text, View, type ViewInstance } from 'react-native';
 import * as Linking from 'expo-linking';
 import * as Notifications from 'expo-notifications';
 import { Asset } from 'expo-asset';
@@ -35,7 +35,7 @@ export function R46StartupHost({ children, skip, account, loaded }: Props) {
   const [welcome, setWelcome] = useState<R46Rect | null>(null);
   // The clock lives on the UI thread; React renders the intro once and never per frame.
   const time = useSharedValue(0);
-  const root = useRef<View>(null);
+  const root = useRef<ViewInstance>(null);
   const retired = useRef(stage === 'done');
   const firstAccount = useRef<{ value: string | null } | null>(null);
   const finish = useCallback(() => { retired.current = true; consumed = true; setStage('done'); }, []);

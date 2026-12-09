@@ -12,6 +12,9 @@ import { conversationInboxBuilt } from '../../data/conversationInboxGate';
 import { ZadaciBarContext, zadaciBarStyle } from '../../ui/v2/discovery/zadaciBar';
 import { ZadaciNavigationBar } from '../../ui/v2/discovery/ZadaciNavigationBar';
 
+/** Početna is the tab under every deep link into the tabs (Expo Router 58 replaced `initialRouteName` with the layout anchor). */
+export const unstable_settings = { anchor: 'index' };
+
 /**
  * One shell for one account: Početna | Zadaci | Dogovori | Poruke (inbox paired with its DEV reader).
  * The original owner decision 1, 2026-09-19,
@@ -184,7 +187,7 @@ export default function TabLayout() {
   // Where the bar's top edge is, measured from the window's bottom: the one "Poruka" (the short outcome bar) floats above it
   // on every screen of this navigator, so it never covers the bar and, where the bar is hidden, clears a flow's own footer.
   const barClearance = tabBarHeight(labelHeight, TAB_BAR_PADDING) + Math.max(12, insets.bottom);
-  return <><ZadaciBarContext.Provider value={zadaciBar}><Tabs initialRouteName="index" backBehavior="history" safeAreaInsets={{ bottom: 0 }}
+  return <><ZadaciBarContext.Provider value={zadaciBar}><Tabs backBehavior="history" safeAreaInsets={{ bottom: 0 }}
     tabBar={props => <ZadaciNavigationBar {...props} bar={zadaciBar} visible={zadaciVisible} />}
     UNSTABLE_router={original => ({
       // Every replace is taken as a jump that leaves the screen it replaces (see `replacedAsJump`), and a retired entry

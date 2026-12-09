@@ -143,7 +143,7 @@ const nativeDependencies: Dependencies = {
     return { accountId: session.session?.user.id ?? null,
       accountRevision: session.accountRevision, sessionEpoch: session.sessionEpoch };
   },
-  activity: () => AppState.currentState,
+  activity: () => AppState.currentState ?? null,
   onActivity: callback => AppState.addEventListener('change', callback),
   open: topic => {
     const client = supabaseKlijent(), channel = client.channel(topic);

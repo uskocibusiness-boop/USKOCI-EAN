@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useInsertionEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { ActivityIndicator, Platform, RefreshControl, ScrollView, StyleSheet, TextInput, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { ActivityIndicator, Platform, RefreshControl, ScrollView, StyleSheet, TextInput, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
 import { Image } from 'expo-image';
 import type { PorukaProjekcija } from '../contracts/projections';
 import { observeOutbox, type ObservedOutbox } from './agreementObservedOutbox';
@@ -197,7 +197,7 @@ function AgreementChatContent({ messages, loading, error, writable, terminal, re
   const [gallery, setGallery] = useState<MessageGallery | null>(null);
   const covered = useRef(false);
   const [focused, setFocused] = useState(false);
-  const list = useRef<ScrollView>(null);
+  const list = useRef<ScrollViewInstance>(null);
   // Native layout/keyboard scroll events describe geometry, not a decision to stop following.
   // Read once, when the chat mounts (lazy state, WI-40); the refs below then follow the person's scrolling.
   const [initiallyFollowing] = useState(() => readingPosition?.current.following ?? true);

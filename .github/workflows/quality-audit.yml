@@ -70,7 +70,7 @@ jobs:
         run: |
           set -euo pipefail
           tools_dir="$RUNNER_TEMP/uskoci-eslint"
-          npm install --prefix "$tools_dir" --no-save --package-lock=false --no-audit --no-fund eslint@9.39.4 eslint-config-expo@57.0.2
+          npm install --prefix "$tools_dir" --no-save --package-lock=false --no-audit --no-fund eslint@9.39.4 eslint-config-expo@58.0.4
           NODE_PATH="$tools_dir/node_modules" node "$tools_dir/node_modules/eslint/bin/eslint.js" src
       - name: Knip unused-code audit (diagnostic only)
         id: knip

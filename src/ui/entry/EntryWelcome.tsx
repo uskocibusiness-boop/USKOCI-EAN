@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, AppState, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Animated, AppState, ScrollView, StyleSheet, useWindowDimensions, View, type ViewInstance } from 'react-native';
 import { Image } from 'expo-image';
 import { useFonts } from 'expo-font';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -56,7 +56,7 @@ export function EntryWelcome({ onRequester, onWorker, onSignIn, onSignUp, busy =
   // The single cold-start host owns the logo transition. Measure this actual
   // static destination instead of launching a second entrance animation.
   const publishWelcomeLogo = useR46WelcomeLogo();
-  const logo = useRef<View>(null);
+  const logo = useRef<ViewInstance>(null);
   const onLogoLayout = useCallback(() => {
     const view = logo.current;
     view?.measureInWindow((left, top, width) => {

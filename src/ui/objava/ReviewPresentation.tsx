@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
 import type { PrilikaProjekcija } from '../../contracts/projections';
 import { T } from '../Text';
 import { Press } from '../Press';
@@ -38,7 +38,7 @@ import { EditPencil, type PartPencil } from './EditPencil';
  * is the one place to change).
  */
 export function ReviewFrame({ header, footer, scrollRef, contentRef, children }: { header: ReactNode; footer?: ReactNode;
-  scrollRef?: Ref<ScrollView>; contentRef?: Ref<View>; children: ReactNode }) {
+  scrollRef?: Ref<ScrollViewInstance>; contentRef?: Ref<ViewInstance>; children: ReactNode }) {
   return <Screen kind="flow" scroll={false} contentStyle={frame.reset} header={header} footer={footer}>
     <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" style={frame.fill} contentContainerStyle={frame.content}>
       <View ref={contentRef} style={frame.stack}>{children}</View>
@@ -127,7 +127,7 @@ export function ReviewWaysOut({ onDelete, onEdit, disabled }: { onDelete?: () =>
  * An open correction: what is corrected, then its editor and its commands (`children`), and nothing else of the part. A line made of several facts
  * (the price, the time) names what is corrected by its tabs, so it has no name of its own (`name` left out).
  */
-export function ReviewEditing({ name, rowRef, children }: { name?: string; rowRef?: (node: View | null) => void; children: ReactNode }) {
+export function ReviewEditing({ name, rowRef, children }: { name?: string; rowRef?: (node: ViewInstance | null) => void; children: ReactNode }) {
   return <View ref={rowRef} collapsable={false} style={s.editing}>
     {name ? <T variant="meta" tone="muted">{name}</T> : null}
     {children}
@@ -142,7 +142,7 @@ export function ReviewEditing({ name, rowRef, children }: { name?: string; rowRe
 export function ReviewFactRow({ label, value, system, edit, actionLabel, children, rowRef, last = false }: {
   label: string; value: string; system: boolean; edit?: () => void; actionLabel?: string;
   /** An open correction: replaces the value with its editor. */ children?: ReactNode;
-  rowRef?: (node: View | null) => void; /** The last row of its group: no divider under it. */ last?: boolean;
+  rowRef?: (node: ViewInstance | null) => void; /** The last row of its group: no divider under it. */ last?: boolean;
 }) {
   if (children) return <ReviewEditing name={label} rowRef={rowRef}>{children}</ReviewEditing>;
   // A value the system chose says so under it, in the same quiet words, so it is not read as the owner's own.

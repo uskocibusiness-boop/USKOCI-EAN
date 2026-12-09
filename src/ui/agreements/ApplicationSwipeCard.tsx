@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Swipeable from 'react-native-gesture-handler/Swipeable';
+import { ReduceMotion } from 'react-native-reanimated';
+import Swipeable, { SwipeDirection, type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { T } from '../Text';
 import { Press } from '../Press';
 import { V2Action } from '../v2/V2Action';
@@ -14,9 +15,11 @@ import { ProfilePhoto } from '../media/ContextPhotos';
 import { cenaSaOsnovom } from '../../lib/novac';
 import type { KandidatProjekcija } from '../../contracts/projections';
 
-const SETTLE = { ...sys.motion.sheetSpring, bounciness: undefined };
-const INSTANT = { ...SETTLE, stiffness: sys.motion.sheetSpring.stiffness * 40, damping: sys.motion.sheetSpring.damping * 7 };
-const SCROLL_FIRST: [number, number] = [-16, 16];
+/** The row settles on the one critically damped sheet spring (UI thread); with reduce motion it lands at once. */
+const SETTLE = sys.motion.sheetSpring;
+const INSTANT = { ...SETTLE, reduceMotion: ReduceMotion.Always };
+/** A horizontal pull must travel this far before the row takes it from the vertical list. */
+const SCROLL_FIRST = 16;
 
 /**
  * One application on the task's Dogovor screen (owner, 22.11.2026): swipe right accepts (the existing selection review opens,
@@ -27,18 +30,19 @@ export function ApplicationSwipeCard({ candidate, busy, error, onAccept, onDecli
   candidate: KandidatProjekcija; busy: boolean; error: string | null;
   onAccept: () => void; onDecline: () => void; onAvatar?: () => void;
 }) {
-  const swipeable = useRef<Swipeable>(null);
+  const swipeable = useRef<SwipeableMethods>(null);
   const reduced = useReducedMotion();
   const [confirming, setConfirming] = useState(false);
-  const opened = useCallback((direction: 'left' | 'right') => {
+  // The row moved right (accept panel on the left is open) or left (decline panel on the right is open).
+  const opened = useCallback((direction: SwipeDirection) => {
     swipeable.current?.close();
     if (busy) return;
-    if (direction === 'left') onAccept(); else setConfirming(true);
+    if (direction === SwipeDirection.RIGHT) onAccept(); else setConfirming(true);
   }, [busy, onAccept]);
   const price = candidate.cena.prikaz ? cenaSaOsnovom(candidate.cena.prikaz, candidate.osnovaCene) : 'Cena nije navedena';
   const letters = <Avatar initials={candidate.inicijali} size={48} edge />;
   const people = candidate.pokrivaMesta > 1 ? `${candidate.pokrivaMesta} osobe` : '1 osoba';
-  return <Swipeable ref={swipeable} failOffsetY={SCROLL_FIRST} overshootLeft={false} overshootRight={false}
+  return <Swipeable ref={swipeable} dragOffsetFromLeft={SCROLL_FIRST} dragOffsetFromRight={-SCROLL_FIRST} overshootLeft={false} overshootRight={false}
     childrenContainerStyle={s.surface} animationOptions={reduced ? INSTANT : SETTLE} onSwipeableOpen={opened}
     renderLeftActions={() => <View style={[s.panel, s.accept]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Glyph name="check" size={24} tone="onGreen" /><T variant="action" style={s.onDark}>Prihvatite</T></View>}

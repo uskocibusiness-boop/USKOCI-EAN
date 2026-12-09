@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type RefObject } from 'react';
 import { attempt as attemptRun, settle as settleAfter } from '../../lib/settle';
-import { AppState, BackHandler, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { AppState, BackHandler, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SupportContextEntry } from '../../ui/support/SupportContextEntry';
@@ -545,7 +545,7 @@ function ReviewedTask({ conversationId, intakeReturn }: { conversationId: string
   const caption = expired && !editor.busy && !editor.uncertain ? expiredCopy : todos.length || unavailableIdentityFact ? 'Prvo uradite ono što piše pod „Još treba“.' :
     classificationPending ? classificationReason : null;
   const reduced = useReducedMotion();
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
   // The place is its own step: the arrow and Android Back both return to the review, and nothing is saved by leaving.
   // Leaving saves nothing, so only a write in flight holds it: after an unconfirmed outcome the way out stays open.
   const closePlace = () => { if (editor.busy) return; resolver.cancel(); setLocationEditor(null); };

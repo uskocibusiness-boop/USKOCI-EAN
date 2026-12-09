@@ -96,7 +96,7 @@ export function ArchiveScreen({ agreements, needs, applications, refreshing, onB
         ? <GroupHeader title={item.group.heading} count={item.group.count} first={index === 0} />
         : <ArchiveRow entry={item.entry} scale={scale} onOpen={onOpen} />}
       ListHeaderComponent={header} ListEmptyComponent={<View style={s.empty}>{empty}</View>}
-      ListFooterComponent={everythingFailed || (loading && !items.length) ? null : <T variant="note" tone="muted" style={s.foot}>{DRAFTS_NOT_KEPT}</T>}
+      ListFooterComponent={everythingFailed || (loading && !items.length) ? undefined : <T variant="note" tone="muted" style={s.foot}>{DRAFTS_NOT_KEPT}</T>}
       refreshing={pull.refreshing} onRefresh={pull.onRefresh} contentContainerStyle={s.content} ItemSeparatorComponent={Gap} />
   </SafeAreaView>;
 }

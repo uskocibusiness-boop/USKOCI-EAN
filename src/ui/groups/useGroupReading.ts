@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AppState, type FlatList, type NativeScrollEvent, type NativeSyntheticEvent, type ViewToken } from 'react-native';
+import { AppState, type FlatList, type NativeScrollEvent, type NativeSyntheticEvent, type ListViewToken } from 'react-native';
 import type { GroupMessage } from '../../data/groupConversationService';
 import { useSyncRef } from '../../hooks/useSyncRef';
 
 type Input = {
   initialTargetId?: string; messages: GroupMessage[]; ready: boolean; covered: boolean; minimumViewTime?: number;
-  onVisible: (info: { viewableItems: ViewToken<GroupMessage>[] }) => void;
+  onVisible: (info: { viewableItems: ListViewToken[] }) => void;
 };
 const atBottom = (event: NativeScrollEvent) => event.contentOffset.y + event.layoutMeasurement.height >= event.contentSize.height - 80;
 export const GROUP_READING_POSITION = { minIndexForVisible: 0 };
@@ -16,14 +16,14 @@ export function useGroupReading(input: Input) {
   const frame = useRef<number | null>(null), serial = useRef(0), visibilityEpoch = useRef(0);
   const geometry = useRef({ height: 0, content: 0, offset: 0, revision: 0 });
   const ackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const observed = useRef<{ info: { viewableItems: ViewToken<GroupMessage>[] }; page: GroupMessage[]; geometry: number } | null>(null);
+  const observed = useRef<{ info: { viewableItems: ListViewToken[] }; page: GroupMessage[]; geometry: number } | null>(null);
   const anchor = useRef<string | null>(null), previous = useRef<GroupMessage[]>([]);
   const targetPositioned=useRef(false),headerHeight=useRef<number|null>(null);
   const [showLatest, setShowLatest] = useState(!!input.initialTargetId), [readingLost, setReadingLost] = useState(false);
   const [epoch, setEpoch] = useState(0);
   const now = useRef(input); useSyncRef(now, input);
   const blocked = useRef(input.covered);
-  const foreground = () => !['background', 'inactive'].includes(AppState.currentState);
+  const foreground = () => !['background', 'inactive'].includes(AppState.currentState ?? '');
   const cancelAck = () => { if (ackTimer.current !== null) clearTimeout(ackTimer.current); ackTimer.current = null; };
   const dwell = () => {
     cancelAck();
@@ -101,7 +101,7 @@ export function useGroupReading(input: Input) {
   // closing a cover starts a full new dwell, never sends a cached read receipt immediately.
   const onVisible = useMemo(() => {
     const page = input.messages, ticket = epoch;
-    return (info: { viewableItems: ViewToken<GroupMessage>[] }) => {
+    return (info: { viewableItems: ListViewToken[] }) => {
       if (!alive.current || !foreground() || visibilityEpoch.current !== ticket || now.current.messages !== page) return;
       const visible = info.viewableItems.filter(item => item.isViewable);
       observed.current = { info: { viewableItems: visible }, page, geometry: geometry.current.revision };

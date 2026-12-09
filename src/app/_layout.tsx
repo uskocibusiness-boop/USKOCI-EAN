@@ -149,7 +149,6 @@ export default function RootLayout() {
           accessibilityElementsHidden={closingShown}>
           <Stack
             key={`${session?.user.id ?? 'signed-out'}:${accountRevision}`}
-            initialRouteName={session ? '(app)' : 'auth'}
             screenOptions={{
               headerShown: false,
               contentStyle: { backgroundColor: sys.color.surface },

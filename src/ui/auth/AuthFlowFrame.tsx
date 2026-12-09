@@ -1,5 +1,5 @@
 import type { ReactNode, RefObject } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FlowFooter } from '../system/FlowFooter';
 import { layout } from '../system/layout';
@@ -28,7 +28,7 @@ export function AuthFlowFrame({ onBack, backDisabled = false, title, scrollRef, 
   onBack: () => void; backDisabled?: boolean;
   title?: string;
   /** The caller may wind the scroll back to its top when it changes what the step shows. */
-  scrollRef: RefObject<ScrollView | null>;
+  scrollRef: RefObject<ScrollViewInstance | null>;
   /** A step that changes it gets a fresh scroll position. */
   scrollKey: string;
   /** The step's one green command (and what stands with it); no foot when there is nothing to do. */

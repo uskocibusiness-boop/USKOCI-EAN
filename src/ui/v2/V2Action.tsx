@@ -103,7 +103,7 @@ function splitPlacement(flat: ViewStyle): [ViewStyle, ViewStyle] {
     delete (inner as Record<string, unknown>)[key];
   }
   // A button that sized itself to its label keeps that size inside the column.
-  if (flat.alignSelf !== undefined) inner.alignSelf = flat.alignSelf;
+  if (flat.alignSelf !== undefined) (inner as Record<string, unknown>).alignSelf = flat.alignSelf;
   return [outer, inner];
 }
 

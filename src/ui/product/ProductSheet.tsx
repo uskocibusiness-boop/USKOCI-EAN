@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type Context, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import * as SafeArea from 'react-native-safe-area-context';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -63,7 +63,7 @@ export function ProductSheet({ title, label, closeLabel = 'Zatvorite', backdropH
   const insets = useContext(InsetsContext ?? fallbackInsets) ?? { top: 0, bottom: 0, left: 0, right: 0 };
   const closing = useRef(false);
   const [asking, setAsking] = useState(false);
-  const contentScroll = useRef<ScrollView>(null);
+  const contentScroll = useRef<ScrollViewInstance>(null);
   const state = useRef({ dirty, dismissible, asking, onClose });
   useSyncRef(state, { dirty, dismissible, asking, onClose });
   const scale = useSharedValue(reduced ? 1 : sys.motion.dialog.from);

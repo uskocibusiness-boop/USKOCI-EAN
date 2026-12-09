@@ -154,7 +154,7 @@ export function ConversationInboxPresentation({ items, loading, refreshing, erro
   return <View style={s.screen}>
     {header}
     <FlatList data={shown} keyExtractor={rowKey} renderItem={renderItem}
-      ListHeaderComponent={listHeader} ListEmptyComponent={empty} ListFooterComponent={footer}
+      ListHeaderComponent={listHeader ?? undefined} ListEmptyComponent={empty ?? undefined} ListFooterComponent={footer ?? undefined}
       contentContainerStyle={[s.content, { paddingBottom: Math.max(0, bottomInset) + layout.zone }]}
       refreshing={items !== null && pull.refreshing} onRefresh={pull.onRefresh}
       keyboardShouldPersistTaps="handled" initialNumToRender={12} />

@@ -87,7 +87,7 @@ export const subscribeInboxSignal = createInboxSignalService({
     const session = sesijaSada();
     return { accountId: session.session?.user.id ?? null, accountRevision: session.accountRevision, sessionEpoch: session.sessionEpoch };
   },
-  activity: () => AppState.currentState,
+  activity: () => AppState.currentState ?? null,
   open: topic => {
     const client = supabaseKlijent(), channel = client.channel(topic, { config: { private: true } });
     return {

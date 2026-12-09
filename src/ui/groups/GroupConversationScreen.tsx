@@ -1,6 +1,6 @@
 import { useSyncRef } from '../../hooks/useSyncRef';
 import { useCallback,useEffect,useMemo,useRef,useState,useSyncExternalStore } from 'react';
-import { AppState,type ViewToken } from 'react-native';
+import { AppState, type ListViewToken } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router,useFocusEffect } from 'expo-router';
 import { useSesija,sesijaSada } from '../../store/sesija';
@@ -28,11 +28,11 @@ export function GroupConversationScreen({agreementId,fromInbox=false,initialTarg
  useEffect(()=>{draftModel.activate();return()=>draftModel.dispose();},[draftModel]);
  const draftState=useSyncExternalStore(draftModel.subscribe,draftModel.getSnapshot,draftModel.getSnapshot);
  const draft=state.context?.accountId===accountId&&state.context?.group?.groupId===draftState.groupId
-  &&state.phase!=='ERROR'&&!['background','inactive'].includes(AppState.currentState)?draftState.text:'';
+  &&state.phase!=='ERROR'&&!['background','inactive'].includes(AppState.currentState ?? '')?draftState.text:'';
  useFocusEffect(useCallback(()=>{
   const initialTarget=latestTarget.current;
   const scope={};owner.current=scope;setShownOwner(scope);setGeneration(x=>x+1);setState(initialGroupState);setShowPeople(false);
-  const current=()=>owner.current===scope&&!['background','inactive'].includes(AppState.currentState)&&sesijaSada().user?.id===accountId
+  const current=()=>owner.current===scope&&!['background','inactive'].includes(AppState.currentState ?? '')&&sesijaSada().user?.id===accountId
    &&sesijaSada().accountRevision===accountRevision;
   const controller=new GroupConversationController({agreementId,initialTarget,account:{accountId,accountRevision},current,storage:AsyncStorage,draft:draftModel});engine.current=controller;setShownEngine(controller);
   controller.subscribe(()=>{if(current())setState(controller.snapshot());});void controller.load();
@@ -56,7 +56,7 @@ export function GroupConversationScreen({agreementId,fromInbox=false,initialTarg
  },[agreementId,accountId,accountRevision,sessionEpoch,draftModel,epoch,initialTarget?.groupId,initialTarget?.messageId,initialTarget?.sequence]));
  const renderedOwner=shownOwner,controller=shownEngine;
  const current=()=>renderedOwner!==null&&owner.current===renderedOwner&&engine.current===controller&&controller?.snapshot()===state
-  &&!['background','inactive'].includes(AppState.currentState)&&sesijaSada().user?.id===accountId&&sesijaSada().accountRevision===accountRevision;
+  &&!['background','inactive'].includes(AppState.currentState ?? '')&&sesijaSada().user?.id===accountId&&sesijaSada().accountRevision===accountRevision;
  const invoke=(method:'refresh'|'older'|'acknowledge'|'managementNext')=>{if(current())void controller?.[method]();};
  const captured=!!state.journal&&draftState.capture?.clientRequestId===state.journal.clientRequestId
   &&draftState.capture?.bodySha256===state.journal.bodySha256;
@@ -66,7 +66,7 @@ export function GroupConversationScreen({agreementId,fromInbox=false,initialTarg
   &&(['READY','UNKNOWN','CONFIRMED'].includes(state.phase)||(state.phase==='SENDING'&&captured));
  const change=(value:string)=>{if(current()&&draftEditable)draftModel.change(value);};
  const retry=state.phase==='UNKNOWN'&&state.canRetry;
- const onVisible=useMemo(()=>({viewableItems}:{viewableItems:ViewToken<GroupMessage>[]})=>{
+ const onVisible=useMemo(()=>({viewableItems}:{viewableItems:ListViewToken[]})=>{
   // The current controller owns the list; blur/background disposal suppresses
   // late callbacks. Only actually viewable message IDs enter the bounded RPC.
   if(renderedOwner!==null&&owner.current===renderedOwner&&engine.current===controller)void controller?.markVisible(viewableItems.filter(x=>x.isViewable).map(x=>x.item.messageId));

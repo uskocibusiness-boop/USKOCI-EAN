@@ -37,7 +37,7 @@ export function AgreementActionsScreen({ agreementId, start }: {
   useFocusEffect(useCallback(() => {
     const scope = {}; owner.current = scope; leaving.current = false; submitting.current = false; arrived.current = false; reviewDraft.current = null;
     setState(initial); setForm(null); setReview(null); setError(null);
-    const current = () => owner.current === scope && !['background','inactive'].includes(AppState.currentState)
+    const current = () => owner.current === scope && !['background','inactive'].includes(AppState.currentState ?? '')
       && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision;
     const controller = new AgreementActionsController({ agreementId, account: { accountId, accountRevision }, current, storage: AsyncStorage });
     engine.current = controller;
@@ -51,7 +51,7 @@ export function AgreementActionsScreen({ agreementId, start }: {
   }, [agreementId, accountId, accountRevision, epoch]));
   const renderedOwner = owner.current, controller = engine.current;
   const current = () => renderedOwner !== null && owner.current === renderedOwner && engine.current === controller
-    && !['background','inactive'].includes(AppState.currentState) && sesijaSada().user?.id === accountId
+    && !['background','inactive'].includes(AppState.currentState ?? '') && sesijaSada().user?.id === accountId
     && sesijaSada().accountRevision === accountRevision;
   const busy = state.phase === 'LOADING' || state.phase === 'SENDING', snapshot = state.snapshot;
   const actionCurrent = () => current() && controller?.snapshot() === state;
@@ -216,7 +216,7 @@ export function AgreementActionsScreen({ agreementId, start }: {
   }, []));
   const account = useMemo(() => ({ accountId, accountRevision }), [accountId, accountRevision]);
   const mutualCurrent = useCallback(() => sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision
-    && !['background','inactive'].includes(AppState.currentState), [accountId, accountRevision]);
+    && !['background','inactive'].includes(AppState.currentState ?? ''), [accountId, accountRevision]);
   const mutual = snapshot && state.phase === 'READY' && (snapshot.agreementStatus === 'CONFIRMED' || snapshot.agreementStatus === 'CANCELLED')
     ? <MutualCancelSection key={`${accountId}:${accountRevision}:${agreementId}:${snapshot.agreementVersion}:${snapshot.agreementStatus}`} agreementId={agreementId} account={account}
       termsVersion={snapshot.agreementStatus === 'CONFIRMED' ? snapshot.agreementVersion : null} counterpartName={snapshot.counterpartName ?? null}

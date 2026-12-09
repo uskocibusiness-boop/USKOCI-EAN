@@ -5,7 +5,7 @@ import type { ConfirmedMapPlace } from '../../../data/confirmedDiscoveryMapPlace
 import { createProductionLocationResolver } from '../../../data/productionLocationResolver';
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { discoveryV1Opportunity } from '../../../data/discoveryV1MarketplaceAdapter';
-import { Keyboard, Linking, Platform, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { Keyboard, Linking, Platform, ScrollView, StyleSheet, TextInput, View, useWindowDimensions, type TextInputInstance, type ViewInstance } from 'react-native';
 import { atLeast, dateRange, discoveryItems, placeKey, placeSuggestions, remoteDiscoveryScope, saysWorkMode, serbianToday, undatedCount, workMode,
   type DateRange, type MarketplaceItem, type MarketplaceView, type PublicBounds, type WhenFilter, type WhereFilter } from '../../../data/marketplaceView';
 import { DISCOVERY_V1_PLACES_BY_CITY, discoveryV1SearchPreviewKey, type DiscoveryV1SearchSnapshot, type SearchPreviewView } from '../../../data/discoveryV1SearchOwner';
@@ -87,7 +87,7 @@ export function DiscoverySearchPanel({ items, view, mine, now, mapArea, blurTarg
   /** The map's visible area when the camera has settled somewhere, for the counts of the search; null when unknown. */
   mapArea: PublicBounds | null;
   /** The underlying Discovery scene, never the search cards themselves. Android needs the explicit native target. */
-  blurTarget?: RefObject<View | null>;
+  blurTarget?: RefObject<ViewInstance | null>;
   mode: PanelMode;
   reduced: boolean;
   /** Whether the list it counts is known; see `SearchReadiness`. */
@@ -172,7 +172,7 @@ export function DiscoverySearchPanel({ items, view, mine, now, mapArea, blurTarg
   const leaving = useRef(false);
   const chosenTask = useRef<{ item: MarketplaceItem; key: string } | null>(null);
   const alive = useRef(true);
-  const searchInput = useRef<TextInput | null>(null), shownOnce = useRef(false);
+  const searchInput = useRef<TextInputInstance | null>(null), shownOnce = useRef(false);
   const focusFrame = useRef<number | null>(null);
   const focusGeneration = useRef(0);
   const cancelSearchFocus = () => {

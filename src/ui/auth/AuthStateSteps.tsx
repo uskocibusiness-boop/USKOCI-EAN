@@ -1,5 +1,5 @@
 import type { RefObject } from 'react';
-import { StyleSheet, View, type TextInput } from 'react-native';
+import { StyleSheet, View, type TextInputInstance } from 'react-native';
 import { T } from '../Text';
 import { sys } from '../system/tokens';
 import { AuthField, AuthNote, LinkAction } from './AuthControls';
@@ -15,7 +15,7 @@ import { authCopy } from './authCopy';
  */
 
 /** What every step with a field takes besides its value: what a keystroke does, whether it may be typed in, what is wrong, and the input itself. */
-type FieldProps = { onChange: (value: string) => void; editable: boolean; error?: string | null; inputRef?: RefObject<TextInput | null> };
+type FieldProps = { onChange: (value: string) => void; editable: boolean; error?: string | null; inputRef?: RefObject<TextInputInstance | null> };
 
 /** Recovering the password: the email, and what will happen. When this build cannot do it, one sentence says so. */
 export function RecoveryStep({ available, email, failure, onSubmit, ...field }: FieldProps & {

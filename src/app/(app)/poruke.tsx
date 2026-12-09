@@ -37,7 +37,7 @@ function ConversationInbox() {
     return () => { if (visit.current === token) visit.current = null; };
   }, [model]));
   const active = () => visit.current !== null && !navigating.current && !!accountId
-    && !['background', 'inactive'].includes(AppState.currentState)
+    && !['background', 'inactive'].includes(AppState.currentState ?? '')
     && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision;
   const navigate = (action: () => void) => { if (active()) { navigating.current = true; action(); } };
   const open = (row: ConversationInboxItem) => {

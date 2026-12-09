@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, View, ScrollView, Platform, KeyboardAvoidingView, Keyboard, BackHandler, AppState, StyleSheet } from 'react-native';
+import { ActivityIndicator, View, ScrollView, Platform, KeyboardAvoidingView, Keyboard, BackHandler, AppState, StyleSheet, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import type { DogovorProjekcija } from '../../contracts/projections';
@@ -154,7 +154,7 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
   // The "···" menu of the conversation (the overview has none: its actions are rows of the page, J15), and where the page's own sections
   // stand so a menu entry can take the person to them.
   const [menuOpen, setMenuOpen] = useState(false);
-  const scroller = useRef<ScrollView>(null);
+  const scroller = useRef<ScrollViewInstance>(null);
   const anchors = useRef<{ problem: number | null; place: number | null }>({ problem: null, place: null });
   // A menu entry chosen in the conversation names a section of the overview: it waits here until the overview has been laid out.
   const waitingAnchor = useRef<'problem' | 'place' | null>(null);

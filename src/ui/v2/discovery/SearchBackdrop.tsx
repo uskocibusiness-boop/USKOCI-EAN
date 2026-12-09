@@ -1,5 +1,5 @@
 import { useEffect, useState, type RefObject } from 'react';
-import { AccessibilityInfo, AppState, PixelRatio, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, AppState, PixelRatio, Platform, Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { BlurView } from 'expo-blur';
 import { sys } from '../../system/tokens';
@@ -69,7 +69,7 @@ export function useReducedTransparency(): boolean {
  * opacity), and the layer asks for off-screen compositing so that the blur fades with it instead of arriving at full strength.
  */
 export function SearchBackdrop({ kind, blurTarget, fade, onPress }: {
-  kind: BackdropKind; blurTarget?: RefObject<View | null>; fade: SharedValue<number>; onPress: () => void;
+  kind: BackdropKind; blurTarget?: RefObject<ViewInstance | null>; fade: SharedValue<number>; onPress: () => void;
 }) {
   const motion = useAnimatedStyle(() => ({ opacity: fade.value }));
   return <>

@@ -1,8 +1,8 @@
 import type { WorkAreaCamera } from '../../data/discoveryWorkArea';
 import type { ReadFailureReason } from '../../data/readFailure';
 import { createContext, memo, useCallback, useContext, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, type Context, type ReactNode } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Animated as NativeAnimated, BackHandler, Easing, Keyboard, Platform, StyleSheet, View, useWindowDimensions, type ListRenderItemInfo,
-  type CellRendererProps, type NativeScrollEvent, type ViewToken } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Animated as NativeAnimated, BackHandler, Easing, Keyboard, Platform, StyleSheet, View, useWindowDimensions, type ListRenderItemInfo, type NativeScrollEvent, type ViewInstance, type ListViewToken } from 'react-native';
+import type { CellRendererProps } from '@react-native/virtualized-lists';
 import * as SafeArea from 'react-native-safe-area-context';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useIsFocused } from 'expo-router';
@@ -435,7 +435,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   // when the scope's server count is usable or the complete result has been read.
   const [offMap, setOffMap] = useState(false);
   useEffect(() => { setOffMap(false); }, [props.scopeKey]);
-  const searchBlurTarget = useRef<View | null>(null);
+  const searchBlurTarget = useRef<ViewInstance | null>(null);
   // The list is read from what filters it and nothing else: moving the map or choosing a pin changes the view, and must
   // not hand the map a new list (the native source would be set again on every pan). The map's own set leaves the area
   // out, so a move of the map never takes a pin away; only the list follows the area. "Now" is read again with every new
@@ -1377,7 +1377,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   // One function for the life of the list: React Native refuses a FlatList whose `onViewableItemsChanged` changes on the fly ("Changing
   // onViewableItemsChanged on the fly is not supported", in development builds and on the web), so the current guard is read through a ref.
   const currentListRef = useRef(currentList); useSyncRef(currentListRef, currentList);
-  const onVisibleRows = useCallback(({ viewableItems }: { viewableItems: ViewToken<MarketplaceItem>[] }) => {
+  const onVisibleRows = useCallback(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
     if (!currentListRef.current()) return;
     const shown = viewableItems.filter(token => token.isViewable);
     const next = new Set(shown.slice(0, 6).map(token => token.item.id));
@@ -1639,7 +1639,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
           // Six cards are more than one phone screen of this card; the window stays modest so a fast
           // scroll fills in quickly without holding the whole list mounted.
           initialNumToRender={6} maxToRenderPerBatch={6} windowSize={7} removeClippedSubviews={CLIP_OFFSCREEN}
-          ItemSeparatorComponent={Separator} ListEmptyComponent={empty} ListFooterComponent={footer} />
+          ItemSeparatorComponent={Separator} ListEmptyComponent={empty ?? undefined} ListFooterComponent={footer ?? undefined} />
         </CellLayoutContext.Provider>
         </DiscoveryScrollReadiness>
       </DiscoveryListSheet>

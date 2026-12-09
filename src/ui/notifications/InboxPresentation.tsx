@@ -305,7 +305,7 @@ export function InboxList({ state, role, onRole, onOpen, onMarkRead, onReadAll, 
   return <FlatList data={rows} keyExtractor={rowKey}
     contentContainerStyle={s.content} showsVerticalScrollIndicator={false}
     refreshing={pull.refreshing && !!page} onRefresh={pull.onRefresh}
-    ListHeaderComponent={header} ListEmptyComponent={empty} ListFooterComponent={footer}
+    ListHeaderComponent={header ?? undefined} ListEmptyComponent={empty ?? undefined} ListFooterComponent={footer ?? undefined}
     renderItem={renderItem} />;
 }
 const rowKey = (row: InboxRowModel) => row.id;

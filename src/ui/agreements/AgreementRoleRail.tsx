@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { Press } from '../Press';
 import { T } from '../Text';
 import { Glyph } from '../system/Glyph';
@@ -22,7 +22,7 @@ export function AgreementRoleRail(props: Props) {
 }
 
 function MeasuredRail({ value, onChange, width }: Props & { width: number }) {
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
   const bounds = useRef(new Map<AgreementRoleFilter, Bounds>());
   const offset = useRef(0);
   const contentWidth = useRef(0);

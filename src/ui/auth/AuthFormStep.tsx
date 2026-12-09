@@ -1,5 +1,5 @@
 import { useState, type RefObject } from 'react';
-import { StyleSheet, View, type TextInput } from 'react-native';
+import { StyleSheet, View, type TextInputInstance } from 'react-native';
 import { Press } from '../Press';
 import { T } from '../Text';
 import { FactArt } from '../system/FactArt';
@@ -51,7 +51,7 @@ export type AuthFormStepProps = {
   onPhone: () => void;
   /** The keyboard's "go" on the last field sends the form. */
   onSubmit: () => void;
-  inputRefs?: Partial<Record<AuthFieldName, RefObject<TextInput | null>>>;
+  inputRefs?: Partial<Record<AuthFieldName, RefObject<TextInputInstance | null>>>;
 };
 
 /**

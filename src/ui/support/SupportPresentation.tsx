@@ -1,6 +1,6 @@
 import type { ReactElement, ReactNode, Ref } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View, type RefreshControlProps,
-  type ScrollView as ScrollViewType } from 'react-native';
+  type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { SupportChannel, SupportStatus } from '../../data/supportCaseTypes';
 import { vreme } from '../../lib/vreme';
@@ -58,7 +58,7 @@ export function SupportFrame({ title, onBack, children, footer, footerReason, re
  */
 export function SupportThreadFrame({ title, subtitle, onBack, strip, refresh, scrollRef, onContentSizeChange, composer, children }: {
   title: string; subtitle?: string; onBack: () => void; strip?: ReactNode;
-  refresh?: ReactElement<RefreshControlProps>; scrollRef?: Ref<ScrollViewType>;
+  refresh?: ReactElement<RefreshControlProps>; scrollRef?: Ref<ScrollViewInstance>;
   onContentSizeChange?: (width: number, height: number) => void; composer?: ReactNode; children: ReactNode;
 }) {
   // The conversation moves under the bar and its strip: once it has, they stand on their line (the same one every settings screen draws).

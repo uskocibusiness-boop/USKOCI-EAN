@@ -50,7 +50,6 @@ export function AgreementVoiceMic({ voice }: { voice: AgreementVoiceController }
   const label = voice.screenReader
     ? capturing ? 'Zaustavite snimanje i pregledajte glasovnu poruku' : 'Snimite glasovnu poruku'
     : 'Držite za glasovnu poruku';
-  const MicTarget = voice.screenReader ? Press : Animated.View;
   useEffect(() => {
     if (!capturing && held.current) {
       held.current = false;
@@ -59,28 +58,31 @@ export function AgreementVoiceMic({ voice }: { voice: AgreementVoiceController }
   }, [capturing, lift]);
   // Called off by dragging away or by the system taking the touch: the recording is dropped, and that is felt as a refusal.
   const cancel = () => { if (held.current) { held.current = false; lift.settle(); void voice.cancel(); } };
-  return <MicTarget accessible accessibilityRole="button" accessibilityLabel={label}
-    accessibilityHint={voice.review ? `Snimak prvo preslušajte, pa izaberite „Pošaljite snimak“.${voice.screenReader ? '' : ' Povucite nagore da odustanete.'}` : 'Držite dok govorite. Puštanje dugmeta šalje snimak. Povucite nagore da otkažete.'}
-    accessibilityState={{ disabled, busy: state.phase === 'requesting' }} disabled={disabled}
+  const shared = {
+    accessible: true, accessibilityRole: 'button' as const, accessibilityLabel: label, disabled,
+    accessibilityHint: voice.review ? `Snimak prvo preslušajte, pa izaberite „Pošaljite snimak“.${voice.screenReader ? '' : ' Povucite nagore da odustanete.'}` : 'Držite dok govorite. Puštanje dugmeta šalje snimak. Povucite nagore da otkažete.',
+    accessibilityState: { disabled, busy: state.phase === 'requesting' },
+  };
+  const look = [s.mic, capturing && s.primary, disabled && s.disabled];
+  const glyph = <Glyph name="mic" size={24} tone={capturing ? 'onGreen' : 'ink'} />;
+  // A screen reader taps once to start and once to stop; a finger holds to record.
+  if (voice.screenReader) return <Press {...shared} style={look} onPress={() => { void (capturing ? voice.release() : voice.begin()); }}>{glyph}</Press>;
+  return <Animated.View {...shared} style={[...look, lift.style]}
     // Press-out is not finger-up: leaving its rectangle used to stop a still-held recording.
-    onStartShouldSetResponder={voice.screenReader ? undefined : () => !disabled}
-    onResponderGrant={voice.screenReader ? undefined : event => {
+    onStartShouldSetResponder={() => !disabled}
+    onResponderGrant={event => {
       if (disabled || held.current) return;
       held.current = true; startX.current = event.nativeEvent.pageX ?? 0; startY.current = event.nativeEvent.pageY; lift.give(); void voice.begin();
     }}
-    onResponderRelease={voice.screenReader ? undefined : () => {
+    onResponderRelease={() => {
       if (!held.current) return;
       held.current = false; lift.settle(); void voice.release();
     }}
-    onResponderTerminate={voice.screenReader ? undefined : cancel}
-    onResponderTerminationRequest={voice.screenReader ? undefined : () => true}
-    onResponderMove={voice.screenReader ? undefined : event => {
+    onResponderTerminate={cancel}
+    onResponderTerminationRequest={() => true}
+    onResponderMove={event => {
       if (held.current && (startY.current - event.nativeEvent.pageY > 70 || Math.abs(startX.current - (event.nativeEvent.pageX ?? startX.current)) > 70)) cancel();
-    }}
-    onPress={voice.screenReader ? () => { void (capturing ? voice.release() : voice.begin()); } : undefined}
-    style={[s.mic, capturing && s.primary, disabled && s.disabled, !voice.screenReader && lift.style]}>
-    <Glyph name="mic" size={24} tone={capturing ? 'onGreen' : 'ink'} />
-  </MicTarget>;
+    }}>{glyph}</Animated.View>;
 }
 
 /** The same opt-in review mode stays explicit beside the microphone, including its off state. */

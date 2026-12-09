@@ -315,7 +315,7 @@ export function AgreementCollectionPresentation(props: Props) {
           onPress={() => { props.onSection('history'); props.onConfirmationOnly(false); }} style={s.historyLink}>
           <T variant="body" style={s.attentionText}>Prethodne saradnje</T><Glyph name="caret-right" size={20} />
         </Press> : null}
-      </View> : null}
+      </View> : undefined}
       // Six of these cards are more than one phone screen; a modest window fills a fast scroll quickly.
       initialNumToRender={6} maxToRenderPerBatch={6} windowSize={7} removeClippedSubviews={CLIP_OFFSCREEN}
       ItemSeparatorComponent={Separator} renderItem={renderItem} />

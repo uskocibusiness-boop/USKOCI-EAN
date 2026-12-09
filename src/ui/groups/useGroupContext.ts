@@ -19,7 +19,7 @@ export function useGroupContext(agreementId: string, enabled = true) {
     setContext(null); latest.current = null; setError(false); paging.current = null; setLoadingMore(false);
     if (!enabled) { owner.current = null; setRenderedOwner(null); return; }
     const scope = {}; owner.current = scope; setRenderedOwner(scope);
-    const current = () => owner.current === scope && !['inactive', 'background'].includes(AppState.currentState)
+    const current = () => owner.current === scope && !['inactive', 'background'].includes(AppState.currentState ?? '')
       && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === revision;
     void groupConversationService.context(agreementId, { accountId, accountRevision: revision }).then(result => {
       if (!current()) return;
@@ -33,7 +33,7 @@ export function useGroupContext(agreementId: string, enabled = true) {
     return () => { listener.remove(); if (owner.current === scope) owner.current = null; };
   }, [agreementId, accountId, revision, epoch, enabled]));
   const current = () => enabled && renderedOwner !== null && owner.current === renderedOwner && latest.current === context
-    && !['inactive', 'background'].includes(AppState.currentState) && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === revision;
+    && !['inactive', 'background'].includes(AppState.currentState ?? '') && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === revision;
   const more = async () => {
     const group = context?.group;
     if (!current() || paging.current || group?.role !== 'REQUESTER' || !group.managementNextId) return;
@@ -55,7 +55,7 @@ export function useGroupContext(agreementId: string, enabled = true) {
     }, () => { if (paging.current === request) { paging.current = null; setLoadingMore(false); } });
   };
   // What render may show: the same answer as `current()` from what this render holds. Handlers still ask `current()`.
-  const shown = enabled && renderedOwner !== null && !['inactive', 'background'].includes(AppState.currentState)
+  const shown = enabled && renderedOwner !== null && !['inactive', 'background'].includes(AppState.currentState ?? '')
     && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === revision;
   return { context: shown ? context : null, error: shown && error, current, more, loadingMore,
     refresh: () => { if (current()) setEpoch(value => value + 1); } };
