@@ -12,7 +12,9 @@ import { V2Action as Button } from '../v2/V2Action';
 import { LocationPointEditor, type PointPrompt } from './LocationPointEditor';
 import type { LocationDialogueRequest, LocationDialogueResult } from '../../contracts/locationDialogue';
 import { useConfirmSheet } from '../system/ConfirmSheet';
-import { heldDeclinedPoint, holdDeclinedPoint, movedPointNeedsPlaceCheck, releaseDeclinedPoints } from './publicPlaceCheck';
+import { geographyWithPinPlace, heldDeclinedPoint, holdDeclinedPoint, movedPointNeedsPlaceCheck, releaseDeclinedPoints } from './publicPlaceCheck';
+import type { NeedTaskGeography } from '../../contracts/needFactsV2';
+import type { LocationReversePlace } from '../../data/configuredLocationResolver';
 import { sys } from '../system/tokens';
 import { ConfirmedPlaceLine } from './ConfirmedPlaceLine';
 import { confirmedPlaceEntries, slotNeedsCloserPlace, slotSeed as seed, slotTitle as title } from './placeText';
@@ -170,7 +172,7 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
   useEffect(() => { reportEditing(editingDecision); }, [editingDecision, reportEditing]);
   useEffect(() => () => { reportedEditing.current = false; editingChanged.current?.(false); }, []);
 
-  const commit = useCallback(async (all: readonly ConfirmedLocationPoint[], current: NeedLocationReview) => {
+  const commit = useCallback(async (all: readonly ConfirmedLocationPoint[], current: NeedLocationReview, pinGeography?: NeedTaskGeography) => {
     if (!ownsAccount() || !focus.current || saving.current || disabled.current || !current.editable
       || current.accountId !== props.accountId || current.conversationId !== props.conversationId) return false;
     const taskCountryCode = current.value.taskCountryCode || 'RS';
@@ -178,6 +180,8 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
       setState({ kind: 'FAILED', message: 'Zadatku još fali država ili mesto. Dopunite ih u razgovoru pa se vratite.' });
       return false;
     }
+    // WI-16/FA-072: the public place follows a moved pin in the same confirmed save; the conversation reads it next turn.
+    const geographyToSave = pinGeography ?? current.value.geography;
     saving.current = true;
     const visit = focusEpoch.current;
     // A stationary task has one private address. Keep it aligned with the exact
@@ -186,18 +190,18 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
     const start = all.find(point => point.slot === 'start');
     const savedStart = baseline.current.find(point => point.slot === 'start');
     const changedStart = start && (!savedStart || pointKey(start) !== pointKey(savedStart));
-    const exactAddress = current.value.geography.mode === 'STATIONARY' && changedStart
+    const exactAddress = geographyToSave.mode === 'STATIONARY' && changedStart
       ? start.address?.trim() || null : current.value.exactAddress;
     setState({ kind: 'SAVING', review: current });
     const result = await needLocationClientService.save({
       conversationId: props.conversationId, expectedRevision: current.revision, confirmed: true,
       value: {
         taskCountryCode,
-        geography: current.value.geography,
+        geography: geographyToSave,
         exactAddress,
         accessNotes: current.value.accessNotes,
         resolvedLocation: { version: 1, points: all,
-          binding: { taskCountryCode, geography: current.value.geography,
+          binding: { taskCountryCode, geography: geographyToSave,
             exactAddress } },
       },
     }).catch(() => ({ ok: false as const, kod: 'NEED_LOCATION_SAVE_UNCONFIRMED',
@@ -224,18 +228,21 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
 
   // Each point is confirmed by hand and persisted immediately. A route may remain incomplete,
   // but a confirmed START must survive leaving the screen while END is collected later.
-  const confirm = (point: ConfirmedLocationPoint) => {
+  const confirm = (point: ConfirmedLocationPoint, pinPlace?: LocationReversePlace) => {
     if (!canAct() || !editing || state.kind !== 'READY' || !review?.editable || point.slot !== activeSlot || !slots.includes(point.slot)) return;
-    const save = () => {
+    const save = (pinGeography?: NeedTaskGeography) => {
       view.current = null;
       const all = [...points.filter(existing => existing.slot !== point.slot), point];
       const complete = slots.every(slot => all.some(existing => existing.slot === slot));
       setPoints(all); setPendingSlot(null); setSelected(complete ? point.slot : null);
-      committedPoint.current = commit(all, review);
+      committedPoint.current = commit(all, review, pinGeography);
     };
-    // WI-16: the first pin or a moved pin may contradict the public place. Never infer a new public place from an address.
+    // WI-16/FA-072: the first pin or a moved pin may contradict the public place.
     const place = movedPointNeedsPlaceCheck(geography, baseline.current, point);
     if (!place) { save(); return; }
+    // A reliable provider locality of this exact pin replaces the public place of its slot (or confirms it unchanged).
+    // Never derived from the address text; without it the person is asked, as before.
+    if (pinPlace && geography) { save(geographyWithPinPlace(geography, point.slot, pinPlace) ?? undefined); return; }
     confirmation.ask({ title: 'Da li je mesto isto?', message: `Zadatak javno prikazuje „${place}“. Da li je označena tačka u tom mestu? Ako nije, napišite u razgovoru tačno naselje. Označena tačka ostaje da je potvrdite posle ispravke.`,
       confirmLabel: 'Da, mesto je isto', cancelLabel: 'Ne, ispravite mesto', onConfirm: () => { if (canAct()) save(); },
       // The pin is kept unconfirmed in memory; it is never saved here and never changes the public place by itself.

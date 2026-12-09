@@ -1,7 +1,7 @@
 import { useDrawFence } from '../../hooks/useDrawFence';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import type { NeedTaskGeographyPoint } from '../../contracts/needFactsV2';
+import type { NeedTaskGeography, NeedTaskGeographyPoint } from '../../contracts/needFactsV2';
 import type { ConfirmedLocationPoint, LocationSlot, NeedLocationInput, NeedLocationReview } from '../../contracts/location';
 import { locationSlots, normalizeNeedLocation } from '../../lib/location';
 import { V2Action as Button } from '../v2/V2Action';
@@ -13,7 +13,7 @@ import { LocationChoice, LocationDetails } from './LocationControls';
 import { countryName, selectableCountry, useCountryOptions, type CountryOptions } from './CountryField';
 import { LocationPointEditor } from './LocationPointEditor';
 import { normalizedPlaceText } from './placeText';
-import { movedPointNeedsPlaceCheck } from './publicPlaceCheck';
+import { geographyWithPinPlace, movedPointNeedsPlaceCheck } from './publicPlaceCheck';
 import { useConfirmSheet } from '../system/ConfirmSheet';
 import type { createConfiguredLocationResolver } from '../../data/configuredLocationResolver';
 import { useSyncRef } from '../../hooks/useSyncRef';
@@ -71,7 +71,9 @@ function PointConfirmation({ review, busy, uncertain, onSave, resolver, onEditIn
   const base = normalizeNeedLocation({ ...review.value, resolvedLocation: null });
   const restored = normalizeNeedLocation(review.value)?.resolvedLocation;
   const [state, setState] = useState(() => ({ points: restored?.points ?? [] as readonly ConfirmedLocationPoint[],
-    activeSlot: null as LocationSlot | null, pendingPoint: false, pinEpoch: 0 }));
+    activeSlot: null as LocationSlot | null, pendingPoint: false, pinEpoch: 0,
+    // WI-16/FA-072: the public place after a moved pin with a reliable provider locality; saved with the points.
+    geography: null as NeedTaskGeography | null }));
   const confirmation = useConfirmSheet();
   const live = useRef(state); useSyncRef(live, state);
   const alive = useRef(true);
@@ -88,22 +90,25 @@ function PointConfirmation({ review, busy, uncertain, onSave, resolver, onEditIn
     retireDrawn(); live.current = next; setState(next);
   };
   const remote = review.value.geography?.mode === 'REMOTE';
+  const geography = state.geography ?? base?.geography;
   const slots = base && !remote ? locationSlots(base.geography) : [];
   const selected = state.activeSlot && slots.includes(state.activeSlot) ? state.activeSlot : slots[0];
   // The confirmation dialog re-renders this form. Its callback must use the current render's ownership fence.
-  const acceptLatest = (point: ConfirmedLocationPoint) => {
+  const acceptLatest = (point: ConfirmedLocationPoint, pinGeography?: NeedTaskGeography) => {
     if (!owns() || !base || point.slot !== selected) return;
-    const next = normalizeNeedLocation({ ...base, resolvedLocation: { version: 1,
-      binding: { taskCountryCode: base.taskCountryCode, geography: base.geography, exactAddress: base.exactAddress },
+    const nextGeography = pinGeography ?? live.current.geography ?? base.geography;
+    const next = normalizeNeedLocation({ ...base, geography: nextGeography, resolvedLocation: { version: 1,
+      binding: { taskCountryCode: base.taskCountryCode, geography: nextGeography, exactAddress: base.exactAddress },
       points: [...live.current.points.filter(item => item.slot !== point.slot), point] } });
-    if (next?.resolvedLocation) change({ ...live.current, points: next.resolvedLocation.points, pendingPoint: false });
+    if (next?.resolvedLocation) change({ ...live.current, points: next.resolvedLocation.points, pendingPoint: false,
+      geography: pinGeography ?? live.current.geography });
   };
   const acceptPoint = useRef(acceptLatest); useSyncRef(acceptPoint, acceptLatest);
   const titleFor = (slot: LocationSlot) => slot === 'start' ? (base?.geography.mode === 'STATIONARY' ? 'Mesto rada' : 'Polazište')
     : slot === 'end' ? 'Odredište' : slot === 'serviceArea' ? 'Područje rada' : `Stanica ${Number(slot.split('/')[1]) + 1}`;
-  const descriptionFor = (slot: LocationSlot): NeedTaskGeographyPoint | undefined => slot === 'start' ? base?.geography.start
-    : slot === 'end' ? base?.geography.end : slot === 'serviceArea' ? base?.geography.serviceArea
-      : base?.geography.waypoints?.[Number(slot.split('/')[1])];
+  const descriptionFor = (slot: LocationSlot): NeedTaskGeographyPoint | undefined => slot === 'start' ? geography?.start
+    : slot === 'end' ? geography?.end : slot === 'serviceArea' ? geography?.serviceArea
+      : geography?.waypoints?.[Number(slot.split('/')[1])];
   const placeText = (point: NeedTaskGeographyPoint | undefined) => [point?.label, point?.area, point?.city].filter(Boolean).join(', ');
   const confirmed = state.points.filter(point => !state.pendingPoint || point.slot !== selected);
   const complete = slots.length > 0 && slots.every(slot => confirmed.some(point => point.slot === slot));
@@ -115,11 +120,12 @@ function PointConfirmation({ review, busy, uncertain, onSave, resolver, onEditIn
   const submit = () => {
     if (!owns() || !available.current || !base || remote || live.current.pendingPoint || !slots.length
       || slots.some(slot => !live.current.points.some(point => point.slot === slot))) return;
-    const checked = normalizeNeedLocation({ ...review.value, resolvedLocation: { version: 1,
-      binding: { taskCountryCode: country, geography: review.value.geography, exactAddress: review.value.exactAddress }, points: live.current.points } });
+    // Confirmed points change, and with a moved pin's reliable locality its public place (one value with the binding).
+    const savedGeography = live.current.geography ?? review.value.geography!;
+    const checked = normalizeNeedLocation({ ...review.value, geography: savedGeography, resolvedLocation: { version: 1,
+      binding: { taskCountryCode: country, geography: savedGeography, exactAddress: review.value.exactAddress }, points: live.current.points } });
     if (!checked?.resolvedLocation) return;
-    // Only confirmed points change. Semantic facts and their binding remain exactly the reviewed values.
-    onSave({ ...review.value, taskCountryCode: base.taskCountryCode, geography: review.value.geography!, resolvedLocation: checked.resolvedLocation });
+    onSave({ ...review.value, taskCountryCode: base.taskCountryCode, geography: savedGeography, resolvedLocation: checked.resolvedLocation });
   };
   const selectedPlace = selected ? descriptionFor(selected) : undefined;
   const seed = searchSeed([base?.geography.mode === 'STATIONARY' ? base.exactAddress : null,
@@ -156,10 +162,12 @@ function PointConfirmation({ review, busy, uncertain, onSave, resolver, onEditIn
         point={state.points.find(point => point.slot === selected)} disabled={disabled}
         scopeKey={`${review.accountId}:${review.conversationId}:${review.revision}:${state.pinEpoch}:${selected}`}
         onInvalidate={() => change({ ...live.current, pendingPoint: true })}
-        onConfirm={point => {
-          if (!owns() || point.slot !== selected) return;
-          const place = movedPointNeedsPlaceCheck(base.geography, restored?.points ?? [], point);
+        onConfirm={(point, pinPlace) => {
+          if (!owns() || point.slot !== selected || !geography) return;
+          const place = movedPointNeedsPlaceCheck(geography, restored?.points ?? [], point);
           if (!place) { acceptPoint.current(point); return; }
+          // A reliable provider locality of this exact pin replaces the slot's public place; never from the address text.
+          if (pinPlace) { acceptPoint.current(point, geographyWithPinPlace(geography, point.slot, pinPlace) ?? undefined); return; }
           confirmation.ask({ title: 'Da li je mesto isto?',
             message: `Zadatak javno prikazuje „${place}“. Da li je označena tačka u tom mestu? Ako nije, vratite se u razgovor da ispravite javno mesto.`,
             confirmLabel: 'Da, mesto je isto', cancelLabel: 'Ne, ispravite mesto',

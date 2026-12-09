@@ -1,4 +1,4 @@
-import type { ConfirmedLocationPoint, LocationSlot, NeedTaskGeography } from '../../contracts/needFactsV2';
+import type { ConfirmedLocationPoint, LocationSlot, NeedTaskGeography, NeedTaskGeographyPoint } from '../../contracts/needFactsV2';
 
 /**
  * WI-16 (FA-072). The public place of a task is text (naselje/mesto) without coordinates, so the app cannot prove that
@@ -14,6 +14,29 @@ export function publicPlaceText(geography: NeedTaskGeography | null | undefined,
   const parts = [place.area, place.city].map(value => value?.trim()).filter((value): value is string => !!value);
   const text = parts.length ? [...new Set(parts)].join(', ') : place.label?.trim() || null;
   return text || null;
+}
+
+const fold = (value: string | undefined) => (value ?? '').trim().toLocaleLowerCase('sr-Latn-RS');
+
+/**
+ * WI-16/FA-072 (owner, 09.12.2026): a moved pin with a reliable provider locality (structured city/neighbourhood, never
+ * parsed from the address) replaces the public place of THAT slot only; other slots of a route stay. Without a reliable
+ * neighbourhood the old one is dropped, never kept beside a pin that is elsewhere. Returns null when nothing changes.
+ */
+export function geographyWithPinPlace(geography: NeedTaskGeography, slot: LocationSlot,
+  place: Readonly<{ city: string; area?: string }>): NeedTaskGeography | null {
+  if (geography.mode === 'REMOTE') return null;
+  const next: NeedTaskGeographyPoint = place.area ? { city: place.city, area: place.area } : { city: place.city };
+  const waypoint = slot.startsWith('waypoints/') ? Number(slot.slice('waypoints/'.length)) : null;
+  const current = waypoint !== null ? geography.waypoints?.[waypoint] : geography[slot as 'start' | 'end' | 'serviceArea'];
+  if (!current) return null;
+  if (fold(current.city) === fold(next.city) && fold(current.area) === fold(next.area)) return null;
+  if (waypoint !== null) {
+    const waypoints = [...(geography.waypoints ?? [])];
+    waypoints[waypoint] = next;
+    return { ...geography, waypoints };
+  }
+  return { ...geography, [slot]: next };
 }
 
 const sameSpot = (a: ConfirmedLocationPoint, b: ConfirmedLocationPoint) => a.latitudeE6 === b.latitudeE6 && a.longitudeE6 === b.longitudeE6;

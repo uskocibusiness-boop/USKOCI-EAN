@@ -5,7 +5,7 @@ import { useFocusEffect } from 'expo-router';
 import { Linking, Modal, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { ConfirmedLocationPoint, LocationPinOrigin, LocationSlot } from '../../contracts/location';
-import { createConfiguredLocationResolver, type ConfiguredLocationResolution, type LocationResolverCandidate } from '../../data/configuredLocationResolver';
+import { createConfiguredLocationResolver, type ConfiguredLocationResolution, type LocationResolverCandidate, type LocationReversePlace } from '../../data/configuredLocationResolver';
 import { locationPrivateText } from '../../lib/location';
 import { captureCurrentLocation } from '../../data/nativeCurrentLocation';
 import { askForLocation } from '../permissions/locationPermission';
@@ -199,7 +199,9 @@ type Props = {
   /** Confirming the point is the primary action where nothing else saves (the conversation's point sheet); in the long
    *  form the footer's save is, so there the confirmation is white. */
   confirmAsPrimary?: boolean;
-  onInvalidate: () => void; onConfirm: (point: ConfirmedLocationPoint) => void;
+  onInvalidate: () => void;
+  /** `place` (WI-16/FA-072): the provider's structured city/neighbourhood for exactly this confirmed pin, if known. */
+  onConfirm: (point: ConfirmedLocationPoint, place?: LocationReversePlace) => void;
 };
 /** One visible point proposal. Only the explicit confirmation emits a saved value. */
 export function LocationPointEditor(props: Props) {
@@ -216,6 +218,8 @@ function ScopedPointEditor({ slot, title, point, heldPoint, scopeKey, countryCod
     ? { latitude: seed.latitudeE6 / 1e6, longitude: seed.longitudeE6 / 1e6 } : null);
   const [origin, setOrigin] = useState<LocationPinOrigin>(seed?.origin ?? { kind: 'MANUAL_PIN' });
   const [address, setAddress] = useState(seed?.address ?? '');
+  // The structured place belongs to one exact pin; any later move or lookup makes it unknown again.
+  const [reversed, setReversed] = useState<{ latitude: number; longitude: number; place: LocationReversePlace } | null>(null);
   const [notes, setNotes] = useState(seed?.accessNotes ?? '');
   // A held pin is not confirmed: it waits for the person's confirmation against the corrected public place.
   const [pending, setPending] = useState(!point && !!seed);
@@ -329,6 +333,10 @@ function ScopedPointEditor({ slot, title, point, heldPoint, scopeKey, countryCod
           const shown = toSerbianLatin(result.candidates[0].label);
           setAddress(shown); setSelectedLabel(shown);
         }
+        // The locality is known for this exact pin whether or not the private address text is adopted.
+        const place = result.status === 'PROPOSALS' && result.candidates.length === 1 ? result.candidates[0].place : undefined;
+        setReversed(place ? { latitude: next.latitude, longitude: next.longitude, place: { city: toSerbianLatin(place.city),
+          ...(place.area ? { area: toSerbianLatin(place.area) } : {}) } } : null);
     });
     if (run.threw) {
       if (ownsRequest()) setLookup({ status: 'UNAVAILABLE' });
@@ -336,7 +344,7 @@ function ScopedPointEditor({ slot, title, point, heldPoint, scopeKey, countryCod
   };
   const choose = (next: ResolvedPinPosition) => {
     if (!owns()) return;
-    retireSearch(); setCorrectionOpen(false);
+    retireSearch(); setCorrectionOpen(false); setReversed(null);
     setPosition(next); setOrigin({ kind: 'MANUAL_PIN' }); invalidate();
     if (conversation) {
       // Conversation: a completed drag/map tap updates the draft address too.
@@ -483,8 +491,9 @@ function ScopedPointEditor({ slot, title, point, heldPoint, scopeKey, countryCod
     if (!Number.isSafeInteger(latitudeE6) || !Number.isSafeInteger(longitudeE6)
       || Math.abs(latitudeE6) > 90e6 || Math.abs(longitudeE6) > 180e6) { setError(true); return false; }
     retireSearch();
+    const place = reversed && reversed.latitude === position.latitude && reversed.longitude === position.longitude ? reversed.place : undefined;
     onConfirm({ slot, latitudeE6, longitudeE6, origin,
-      ...(privateAddress !== null ? { address: privateAddress } : {}), ...(accessNotes !== null ? { accessNotes } : {}) });
+      ...(privateAddress !== null ? { address: privateAddress } : {}), ...(accessNotes !== null ? { accessNotes } : {}) }, place);
     setPending(false); setError(false); return true;
   };
   const correct = () => {

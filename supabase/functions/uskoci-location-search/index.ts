@@ -30,7 +30,20 @@ type RecordValue = Record<string, unknown>;
 type Candidate = {
   label: string; countryCode: string; position: { latitude: number; longitude: number };
   providerHint: string; candidateId: string;
+  /** Reverse only (WI-16/FA-072): the provider's structured locality of the pin, never parsed from the label. */
+  place?: { city: string; area?: string };
 };
+// Structured OSM address parts. A municipality district (city_district) is administrative, not a neighbourhood.
+function reversePlace(address: RecordValue): { city: string; area?: string } | undefined {
+  const pick = (keys: readonly string[]) => {
+    for (const key of keys) { const value = locationText(address[key], 120); if (value) return value; }
+    return null;
+  };
+  const city = pick(['city', 'town', 'village']);
+  if (!city) return undefined;
+  const area = pick(['suburb', 'neighbourhood', 'quarter']);
+  return area && area !== city ? { city, area } : { city };
+}
 class Rejected extends Error {
   constructor(readonly status: number, readonly code: string) { super(code); }
 }
@@ -192,7 +205,7 @@ function candidateId(raw: unknown): string | null {
   return typeof raw === 'string' && /^[1-9]\d{0,159}$/.test(raw) ? raw : null;
 }
 function normalizeCandidates(raw: unknown, country: string, hint: string,
-  rejected: (reason: NormalizationReason, coordinateReason?: CoordinateReason) => void): Candidate[] | null {
+  rejected: (reason: NormalizationReason, coordinateReason?: CoordinateReason) => void, withPlace = false): Candidate[] | null {
   const invalid = (reason: NormalizationReason, coordinateReason?: CoordinateReason): null => { rejected(reason, coordinateReason); return null; };
   if (!Array.isArray(raw)) return invalid('ARRAY_SHAPE');
   if (raw.length > 10) return invalid('ROW_LIMIT');
@@ -211,7 +224,8 @@ function normalizeCandidates(raw: unknown, country: string, hint: string,
     ids.add(id);
     // Provider extras (including bounding boxes, licence URLs and names) never
     // become arbitrary wire fields. A malformed row rejects the entire response.
-    result.push({ label, countryCode: country, position: { latitude, longitude }, providerHint: hint, candidateId: id });
+    const place = withPlace ? reversePlace(address) : undefined;
+    result.push({ label, countryCode: country, position: { latitude, longitude }, providerHint: hint, candidateId: id, ...(place ? { place } : {}) });
   }
   return result;
 }
@@ -318,7 +332,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       failureStage = 'PROVIDER_NORMALIZE'; failureReason = 'NORMALIZED_ROWS_INVALID';
       const candidates = normalizeCandidates(reverse ? [raw] : raw, country, providerHint, (reason, coordinate) => {
         normalizationReason = reason; coordinateReason = coordinate ?? null;
-      });
+      }, reverse);
       if (candidates === null) throw new Rejected(502, 'UNAVAILABLE');
       return response(200, { candidates });
     };
