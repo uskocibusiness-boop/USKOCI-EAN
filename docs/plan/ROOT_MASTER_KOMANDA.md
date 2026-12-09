@@ -3233,3 +3233,49 @@ Kontinuirano upoređuj stvarno stanje izvornog koda, GitHub commitova, DEV baze,
 Pre konačne kvalifikacije i pripreme finalnog APK i AAB izdanja izvrši završnu reviziju svih tačaka i podtačaka ROOT MASTER komande, svih dopuna, WI stavki i vlasničkih odluka.
 
 Cilj nije završetak pojedinačnog razvojnog kruga, već potpuno završavanje celokupnog USKOČI proizvoda, bez zaboravljenih, privremeno odloženih ili nedovršenih funkcionalnosti.
+
+## Dopuna 4 — nastavak kompletne ROOT MASTER komande — 2026-12-09 12:50 UTC
+
+(Poruka je sadržala i pristupni token za Supabase; on namerno nije upisan ovde.)
+
+USKOČI — NASTAVAK KOMPLETNE ROOT MASTER KOMANDE
+
+Repozitorijum: uskocibusiness-boop/USKOCI-EAN
+
+Radna grana: work/ai12-retired-profile-cleanup-20261207
+
+Poslednji potvrđeni checkpoint: b218600bd5cef546ee5408d023f9dbc5455a2409
+
+Pre početka rada učitaj i pročitaj U CELOSTI:
+
+- docs/plan/ROOT_MASTER_KOMANDA.md
+- docs/plan/CODEX_PLAN_RADA.md
+- AGENTS.md
+- CLAUDE.md
+- Sve relevantne WI dokumente, vlasničke odluke i dokaze dosadašnje realizacije.
+
+Kompletna ROOT MASTER komanda, uključujući sve njene dopune, predstavlja moj neposredni izvršni nalog za nastavak stvarnog razvoja aplikacije.
+
+Utvrdi najnovije stvarno stanje izvornog koda, GitHuba, DEV baze i Edge funkcija. Sagledaj šta je završeno, šta je delimično realizovano i šta još preostaje od kompletnog naloga.
+
+Nemoj ponavljati već završene analize i implementacije bez opravdanog razloga.
+
+Nastavi neposredno od mesta na kojem je prethodna sesija završila, prema pripremljenom tehničkom projektu i evidentiranom redosledu rada.
+
+Prioritet je stvarno kodiranje, dubinsko razumevanje sistema, uklanjanje nepotrebnih mehanizama, racionalizacija, povezivanje, optimizacija i završavanje kompletnih poslovnih tokova.
+
+Radi velike, međusobno povezane, profesionalne razvojne celine. Koristi postojeće testove i ciljane provere stvarnih funkcija, bez nepotrebnog administrativnog opterećenja ili stvaranja paralelnih testnih sistema.
+
+Kada završiš jednu celinu, odmah nastavi sledeću. Nemoj dobrovoljno završavati razvojni krug nakon pojedinačne ispravke, commita ili uspešnog testa.
+
+Odobravam nastavak implementacije na navedenoj radnoj grani, GitHub commit/push i kontrolisanu primenu kvalifikovanih izmena na DEV projektu leqcwgzvjsxugfgzdmth, u skladu sa kompletnom ROOT MASTER komandom.
+
+Poštuj postojeći odobreni AI budžet. PROD ne menjati.
+
+Kontinuirano održavaj stanje realizacije svih ROOT MASTER tačaka i dopuna u postojećem centralnom CODEX planu, kako nijedna obaveza ne bi bila zaboravljena.
+
+Sve buduće vlasničke dopune trajno evidentiraj na kraju ROOT_MASTER_KOMANDA.md, bez menjanja prethodnog teksta.
+
+Krajnji cilj je potpuno završen, očišćen, racionalizovan, optimizovan, funkcionalno usaglašen i kvalifikovan USKOČI proizvod.
+
+Ovo nije zahtev za novi plan ili izveštaj. Odmah nastavi stvarnu realizaciju kompletnog postojećeg naloga.
