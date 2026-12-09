@@ -152,6 +152,14 @@ for t in schema['tables']:
         err = run(g)
         if err:
             log.append(('grant', t['name'], err))
+    # Column privileges (R01: authenticated reads only named columns of needs and others). Without them every
+    # SECURITY INVOKER reader fails in the lab with "permission denied" although DEV answers.
+    for c in t['columns']:
+        for g in grants(c.get('acl'), full):
+            verb, rest = g.split(' ON ', 1)
+            err = run(f"{verb} ({q(c['name'])}) ON {rest}")
+            if err:
+                log.append(('colgrant', t['name'] + '.' + c['name'], err))
 for s in schema['sequences']:
     full = f"SEQUENCE {q(s['schema'])}.{q(s['name'])}"
     run(f"REVOKE ALL ON {full} FROM {ROLES}")
