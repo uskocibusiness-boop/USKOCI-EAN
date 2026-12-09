@@ -8,6 +8,10 @@ import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 const require=createRequire(import.meta.url);
+// Optional: run the Edge functions in a chosen Supabase region (e.g. eu-central-1, next to the DEV database and to users in
+// Serbia) instead of the one nearest to this machine. Only the probe's own fetch is wrapped; the app transport is unchanged.
+if(process.env.QA_EDGE_REGION){const base=globalThis.fetch;globalThis.fetch=(url,init={})=>String(url).includes('/functions/v1/')
+ ?base(url,{...init,headers:{...(init.headers??{}),'x-region':process.env.QA_EDGE_REGION}}):base(url,init);}
 const ROOT=fileURLToPath(new URL('../../',import.meta.url));
 const DEV='https://leqcwgzvjsxugfgzdmth.supabase.co';
 const need=(n,m)=>{const v=process.env[n];if(!v)throw Error('MISSING_ENV:'+n);return v;};
