@@ -14,11 +14,11 @@ export function TaskCapacity({ capacity, note }: {
   const known = Number.isSafeInteger(popunjeno) && Number.isSafeInteger(ukupno)
     && ukupno > 0 && popunjeno >= 0 && popunjeno <= ukupno;
   return <View accessible accessibilityRole="text" style={s.row}
-    accessibilityLabel={known ? `Izabrani izvršioci: ${popunjeno} od ${ukupno}${note ? `. ${note}` : ''}` : 'Popunjenost nije dostupna'}>
+    accessibilityLabel={known ? `Popunjeno ${popunjeno} od ${ukupno} mesta${note ? `. ${note}` : ''}` : 'Popunjenost nije dostupna'}>
     {/* The same 3D people as every other fact of the task (owner, 25.11.2026), not a flat green line. */}
     <FactArt kind="users" size={FACT_ROW_ART} />
     <View style={s.copy}>
-      <T variant="bodyStrong" style={s.value}>{known ? `${popunjeno}/${ukupno} izabrano` : 'Popunjenost nije dostupna'}</T>
+      <T variant="bodyStrong" style={s.value}>{known ? `${popunjeno}/${ukupno} popunjeno` : 'Popunjenost nije dostupna'}</T>
       {known && note ? <T variant="note" tone="muted">{note}</T> : null}
     </View>
   </View>;

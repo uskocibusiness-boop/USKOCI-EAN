@@ -1,5 +1,5 @@
 'use strict';
-// WI-52 / FA-005 (owner, 05.12.2026: „da“): on my own published task with nobody chosen, "0/6 izabrano" stays beside the sentence;
+// WI-52 / FA-005 (owner, 05.12.2026: „da“): on my own published task with nobody chosen, "0/6 popunjeno" (Dopuna 6: one occupancy word) stays beside the sentence;
 // only a single place ("0/1") is left out, as decided on 26.11.2026.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -29,6 +29,6 @@ const shown = async (C, places) => { const r = await mount(C, { item: need(place
 
 test('FA-005: 0/6 stays beside "Još nema prijava"; 0/1 is still left out', async () => {
   const C = card('Još nema prijava');
-  assert.match(await shown(C, 6), /0\/6 izabrano/);
-  assert.doesNotMatch(await shown(C, 1), /0\/1 izabrano/);
+  assert.match(await shown(C, 6), /0\/6 popunjeno/);
+  assert.doesNotMatch(await shown(C, 1), /0\/1 popunjeno/);
 });

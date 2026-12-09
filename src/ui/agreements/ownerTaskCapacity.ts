@@ -38,5 +38,5 @@ export function ownerTaskCapacity(group: AgreementTaskGroup, state?: NeedSearchS
       : current.nextAction === 'REVIEW_TASK_TIME' ? 'Vreme za potragu je prošlo. Proverite zadatak.'
         : current.nextAction === 'OPEN_AGREEMENTS' ? 'Proverite saradnje koje čekaju Vašu radnju.'
           : current.missingSlots > 0 ? 'Proverite sledeći korak na zadatku.' : null;
-  return { taskId, count: `Potvrđeno ${current.coveredSlots}/${current.requiredSlots}`, next };
+  return { taskId, count: `Popunjeno ${current.coveredSlots}/${current.requiredSlots}`, next };
 }
