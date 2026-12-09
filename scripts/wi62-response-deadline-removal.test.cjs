@@ -27,7 +27,7 @@ test('forward package: one transaction, pinned preimages and postimages, columns
 });
 
 test('no function body of the package reads or writes the deadline; installed builds get only a constant null', () => {
-  const bodies = forward.split(/CREATE OR REPLACE FUNCTION /).slice(1).map(b => b.slice(0, b.indexOf('$function$;')));
+  const bodies = forward.split(/CREATE OR REPLACE FUNCTION /).slice(1).map(b => b.slice(0, b.search(/\$function\$\s*;/)));
   assert.ok(bodies.length >= 24);
   for (const body of bodies) {
     const name = body.slice(0, body.indexOf('('));
