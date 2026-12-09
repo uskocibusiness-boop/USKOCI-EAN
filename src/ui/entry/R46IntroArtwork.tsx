@@ -1,7 +1,12 @@
-import Svg, { ClipPath, Defs, G, Image, Path, Rect } from 'react-native-svg';
+import { Image, StyleSheet, View } from 'react-native';
+import Animated, { useAnimatedProps, useAnimatedStyle, useDerivedValue, type SharedValue } from 'react-native-reanimated';
+import Svg, { Defs, Image as SvgImage, Mask, Path } from 'react-native-svg';
 import { useId } from 'react';
-import { R46_ATLAS, r46Frame, type R46Rect } from './r46IntroTimeline';
-const art = {
+import {
+  R46_ATLAS, R46_JOINED_ARC, R46_JOINED_LENGTH, R46_JOINED_PATHS, R46_ORDER, R46_PIVOT,
+  r46Frame, r46JoinedDash, r46MarkScale, type R46FrameModel, type R46Name, type R46Rect,
+} from './r46IntroTimeline';
+const art: Record<R46Name, number> = {
   joined: require('../../../assets/brand/r46/intro/joined.webp'),
   o: require('../../../assets/brand/r46/intro/o.webp'), ci: require('../../../assets/brand/r46/intro/ci.webp'),
   k: require('../../../assets/brand/r46/intro/k.webp'), s: require('../../../assets/brand/r46/intro/s.webp'),
@@ -10,26 +15,79 @@ const art = {
   smile: require('../../../assets/brand/r46/intro/smile.webp'), full: require('../../../assets/brand/r46/intro/full.webp'),
 };
 export const R46_INTRO_ASSETS: number[] = Object.values(art);
-/** Drawing only. Caller owns optional playback, skip, reduced motion, and navigation. */
-export function R46IntroArtwork({time,width,height,end}:{time:number;width:number;height:number;end:R46Rect}) {
-  const id=useId().replace(/[^a-zA-Z0-9-]/g,'');
-  if(width<=0||height<=0||end.width<=0)return null;
-  const f=r46Frame(time,width,height,end);
-  const joinedId=`r46-${id}-joined`,smileId=`r46-${id}-smile`;
-  const circles=f.circles.map(({x,y,r})=>`M${x-r} ${y}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r} 0Z`).join('');
-  const [smileX,smileY,smileW,smileH]=R46_ATLAS.smile;
-  return <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} accessible={false}>
-    <Rect width={width} height={height} fill="#fff" />
-    <Defs>
-      {circles ? <ClipPath id={joinedId}><Path d={circles} fillRule="nonzero" /></ClipPath> : null}
-      {f.smile>0&&f.smile<1 ? <ClipPath id={smileId}><Rect x={smileX+smileW*(1-f.smile)/2} y={smileY-1} width={smileW*f.smile} height={smileH+2} /></ClipPath> : null}
-    </Defs>
-    <G transform={`translate(${f.x} ${f.y}) scale(${f.scale})`}>
-      {f.layers.map(layer=>{const [x,y,w,h]=R46_ATLAS[layer.name];const clip=layer.name==='joined'&&circles?joinedId:layer.name==='smile'&&f.smile<1?smileId:null;
-        return <G key={layer.name} opacity={layer.opacity} transform={`translate(${layer.tx+layer.cx} ${layer.ty+layer.cy}) scale(${layer.sx} ${layer.sy}) translate(${-layer.cx} ${-layer.cy})`} clipPath={clip?`url(#${clip})`:undefined}>
-          <Image href={art[layer.name]} x={x} y={y} width={w} height={h} preserveAspectRatio="none" />
-        </G>;
-      })}
-    </G>
-  </Svg>;
+const AnimatedPath = Animated.createAnimatedComponent(Path);
+type Frame = SharedValue<R46FrameModel>;
+
+/**
+ * Drawing only; the caller owns the clock, skip, interruptions and navigation.
+ * The layer tree is rendered once. Each frame is evaluated on the UI thread and applied as
+ * transform/opacity (plus one small stroke mask while `joined` is revealed), so JS work and
+ * React rendering never sit on the frame path.
+ */
+export function R46IntroArtwork({ time, width, height, end }: { time: SharedValue<number>; width: number; height: number; end: R46Rect }) {
+  const frame = useDerivedValue(() => r46Frame(time.get(), width, height, end));
+  const base = r46MarkScale(width);
+  const group = useAnimatedStyle(() => {
+    const f = frame.get();
+    return { transform: [{ translateX: f.x }, { translateY: f.y }, { scale: f.scale / base }] };
+  });
+  if (width <= 0 || height <= 0 || end.width <= 0) return null;
+  return <Animated.View pointerEvents="none" style={[styles.group, { width: 2322 * base, height: 724 * base }, group]}>
+    {R46_ORDER.map(name => <Layer key={name} name={name} frame={frame} base={base} />)}
+  </Animated.View>;
 }
+
+function Layer({ name, frame, base }: { name: R46Name; frame: Frame; base: number }) {
+  const [x, y, w, h] = R46_ATLAS[name];
+  const [cx, cy] = R46_PIVOT[name] ?? [x, y];
+  const style = useAnimatedStyle(() => {
+    const l = frame.get().layers[name];
+    return { opacity: l.opacity, transform: [{ translateX: l.tx * base }, { translateY: l.ty * base }, { scaleX: l.sx }, { scaleY: l.sy }] };
+  });
+  const box = { left: x * base, top: y * base, width: w * base, height: h * base, transformOrigin: [(cx - x) * base, (cy - y) * base, 0] };
+  const image = <Image source={art[name]} fadeDuration={0} style={styles.fill} resizeMode="stretch" />;
+  return <Animated.View style={[styles.layer, box, style]}>
+    {name === 'joined' ? <JoinedReveal frame={frame} width={w * base} height={h * base}>{image}</JoinedReveal>
+      : name === 'smile' ? <SmileReveal frame={frame} width={w * base}>{image}</SmileReveal> : image}
+  </Animated.View>;
+}
+
+/** Original center-out rectangle reveal of the smile. */
+function SmileReveal({ frame, width, children }: { frame: Frame; width: number; children: React.ReactNode }) {
+  const clip = useAnimatedStyle(() => { const p = frame.get().smile; return { left: width * (1 - p) / 2, width: width * p }; });
+  const inner = useAnimatedStyle(() => ({ left: -width * (1 - frame.get().smile) / 2 }));
+  return <Animated.View style={[styles.clip, clip]}><Animated.View style={[styles.layer, { top: 0, bottom: 0, width }, inner]}>{children}</Animated.View></Animated.View>;
+}
+
+/** Stroke-mask reveal of the joined body while it grows; the plain image once complete. */
+function JoinedReveal({ frame, width, height, children }: { frame: Frame; width: number; height: number; children: React.ReactNode }) {
+  const id = `r46-joined-${useId().replace(/[^a-zA-Z0-9-]/g, '')}`;
+  const [x, y, w, h] = R46_ATLAS.joined;
+  const masked = useAnimatedStyle(() => { const p = frame.get().joined; return { opacity: p > 0 && p < 1 ? 1 : 0 }; });
+  const plain = useAnimatedStyle(() => ({ opacity: frame.get().joined >= 1 ? 1 : 0 }));
+  const stroke = useAnimatedProps(() => {
+    const p = frame.get().joined;
+    return { strokeDashoffset: R46_JOINED_LENGTH - r46JoinedDash(p, R46_JOINED_ARC), strokeWidth: 232 * Math.min(1, p * 12) };
+  });
+  return <View style={styles.fill}>
+    <Animated.View style={[styles.fill, plain]}>{children}</Animated.View>
+    <Animated.View style={[StyleSheet.absoluteFill, masked]}>
+      <Svg width={width} height={height} viewBox={`${x} ${y} ${w} ${h}`}>
+        <Defs>
+          <Mask id={id} maskUnits="userSpaceOnUse" x={x} y={y} width={w} height={h}>
+            {R46_JOINED_PATHS.map(d => <AnimatedPath key={d} d={d} stroke="#fff" fill="none" strokeLinecap="round"
+              strokeDasharray={[R46_JOINED_LENGTH, R46_JOINED_LENGTH]} animatedProps={stroke} />)}
+          </Mask>
+        </Defs>
+        <SvgImage href={art.joined} x={x} y={y} width={w} height={h} preserveAspectRatio="none" mask={`url(#${id})`} />
+      </Svg>
+    </Animated.View>
+  </View>;
+}
+
+const styles = StyleSheet.create({
+  group: { position: 'absolute', left: 0, top: 0, transformOrigin: [0, 0, 0] },
+  layer: { position: 'absolute' },
+  clip: { position: 'absolute', top: 0, bottom: 0, overflow: 'hidden' },
+  fill: { width: '100%', height: '100%' },
+});

@@ -1,6 +1,6 @@
 'use strict';
 // R46: the one cold-start intro host, mounted as the app mounts it (React Compiler 1.0, target 19, real React renderer).
-// Native boundaries (AppState, Linking, Notifications, Asset, native splash, frame clock) are replaced at the module edge
+// Native boundaries (AppState, Linking, Notifications, Asset, native splash, UI-thread clock) are replaced at the module edge
 // only; the host's own lifecycle, policy and timing run unchanged. Proves: one playback per JS cold start, children always
 // mounted and untouchable only while covered, bounded probe, link/notification/background/account interrupt, skip, and
 // listener/timer cleanup. It does not prove native splash pixels, a phone, or the visual frame (see r46-intro-timeline).
@@ -40,7 +40,7 @@ const policy = pure('src/ui/entry/r46StartupPolicy.ts');
 // Each world is a fresh JS runtime: module state (one intro per cold start) starts unconsumed.
 function world({ initialUrl = null, response = null, appState = 'active', os = 'android', hangLaunchRead = false, child } = {}) {
   const log = [], listeners = { app: new Set(), url: new Set(), notification: new Set() };
-  let frames = [], timers = [], clock = 0, nextTimer = 1;
+  let frames = [], timers = [], clock = 0, nextTimer = 1, animation = null;
   const on = (set, name) => fn => { set.add(fn); log.push(`+${name}`); return { remove() { set.delete(fn); log.push(`-${name}`); } }; };
   const native = {
     'react-native': {
@@ -59,6 +59,17 @@ function world({ initialUrl = null, response = null, appState = 'active', os = '
       getLastNotificationResponseAsync: () => Promise.resolve(response),
       addNotificationResponseReceivedListener: fn => on(listeners.notification, 'notification')(fn),
     },
+    // UI-thread clock: a timing started on the shared value is recorded; the test completes or cancels it.
+    'react-native-reanimated': { __esModule: true,
+      default: { View: props => React.createElement('View', props) },
+      Easing: { linear: x => x },
+      useSharedValue: initial => React.useState(() => { let value = initial;
+        return { get: () => value, set: next => { if (next && next.timing) animation = next; else value = next; } }; })[0],
+      withTiming: (to, config, callback) => ({ timing: true, to, config, callback }),
+      cancelAnimation: () => { if (animation) { const cancelled = animation; animation = null; cancelled.callback(false); } },
+      useAnimatedStyle: worklet => worklet(),
+    },
+    'react-native-worklets': { scheduleOnRN: (fn, ...args) => fn(...args) },
     'expo-asset': { Asset: { loadAsync: async assets => { log.push(`assets:${assets.length}`); } } },
     '../../bootstrap/entrySplashBootstrap': { releaseEntrySplash: async () => { log.push('splash'); } },
     './R46IntroArtwork': { R46_INTRO_ASSETS: [1, 2, 3], R46IntroArtwork: props => React.createElement('Artwork', props) },
@@ -96,10 +107,11 @@ function world({ initialUrl = null, response = null, appState = 'active', os = '
     }
     clock = target;
   };
+  const complete = async () => { const done = animation; animation = null; await act(async () => { done.callback(true); }); };
   const frame = async stamp => { const run = frames; frames = []; await act(async () => { run.forEach(fn => fn(stamp)); }); };
   const cover = () => tree.root.findAll(n => n.type === 'View' && n.props.testID === 'r46-startup-intro');
   const content = () => tree.root.findAll(n => n.type === 'View' && n.props.pointerEvents !== undefined)[0];
-  return { log, listeners, mount, layout, advance, frame, cover, content, useR46WelcomeLogo,
+  return { log, listeners, mount, layout, advance, frame, complete, clock: () => animation, cover, content, useR46WelcomeLogo,
     update: async props => { await act(async () => { tree.update(element(props)); }); },
     unmount: async () => { await act(async () => { tree.unmount(); }); },
     fire: async (kind, value) => { await act(async () => { [...listeners[kind]].forEach(fn => fn(value)); }); },
@@ -122,11 +134,15 @@ test('R46 host: ordinary cold start plays once over mounted, untouchable app con
   assert.equal(w.content().props.importantForAccessibility, 'no-hide-descendants');
   await w.layout();
   assert.deepEqual(w.log.filter(x => x === 'splash' || x.startsWith('assets')), ['assets:3', 'splash'], 'local assets load before the native splash is released');
+  assert.equal(w.cover()[0].findAll(n => n.type === 'Artwork').length, 1, 'art is mounted (transparent at t=0) before the clock, so it is decoded');
+  assert.equal(w.clock(), null, 'the clock waits for two frames after the native splash release');
   await w.frame(0); await w.frame(1000);
-  assert.equal(w.cover()[0].findAll(n => n.type === 'Artwork').length, 1);
-  await w.frame(1000 + timeline.R46_DURATION - 1);
-  assert.equal(w.cover().length, 1, 'the original sequence is not shortened');
-  await w.frame(1000 + timeline.R46_DURATION);
+  const timing = w.clock();
+  assert.equal(timing.to, timeline.R46_DURATION);
+  assert.equal(timing.config.duration, timeline.R46_DURATION, 'the original sequence is not shortened');
+  assert.equal(timing.config.easing(0.5), 0.5, 'linear clock; easing belongs to the original timeline');
+  assert.equal(w.cover().length, 1);
+  await w.complete();
   assert.equal(w.cover().length, 0);
   assert.equal(w.content().props.pointerEvents, 'auto');
   assert.equal(w.pending(), 0, 'probe and playback timers are cancelled');
@@ -176,6 +192,7 @@ test('R46 host: a late link, notification tap, background or account change inte
     await interrupt(w);
     assert.equal(w.cover().length, 0);
     assert.equal(w.pending(), 0);
+    assert.equal(w.clock(), null, 'the UI-thread clock is cancelled with the cover');
   }
   // Restoring Auth for the first time is not an interruption.
   const w = world();
@@ -215,7 +232,7 @@ test('R46 host: the end rect follows the measured welcome logo while covered, th
   assert.deepEqual(end(), policy.r46Destination(390, 844, { x: 0, y: 0 }, null), 'finite fallback before the welcome is measured');
   await act(async () => { publish({ left: 85, top: 140, width: 220 }); });
   assert.deepEqual(end(), { left: 85, top: 140, width: 220 });
-  await w.frame(1000 + timeline.R46_DURATION);
+  await w.complete();
   assert.equal(w.cover().length, 0);
   await act(async () => { publish({ left: 1, top: 1, width: 10 }); }); // after retirement: no state write, no cover
   assert.equal(w.cover().length, 0);

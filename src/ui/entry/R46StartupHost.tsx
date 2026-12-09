@@ -3,6 +3,8 @@ import { AppState, Platform, Pressable, StyleSheet, Text, View } from 'react-nat
 import * as Linking from 'expo-linking';
 import * as Notifications from 'expo-notifications';
 import { Asset } from 'expo-asset';
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { releaseEntrySplash } from '../../bootstrap/entrySplashBootstrap';
 import { R46IntroArtwork, R46_INTRO_ASSETS } from './R46IntroArtwork';
 import { R46_DURATION, type R46Rect } from './r46IntroTimeline';
@@ -31,7 +33,8 @@ export function R46StartupHost({ children, skip, account, loaded }: Props) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [origin, setOrigin] = useState({ x: 0, y: 0 });
   const [welcome, setWelcome] = useState<R46Rect | null>(null);
-  const [time, setTime] = useState(0);
+  // The clock lives on the UI thread; React renders the intro once and never per frame.
+  const time = useSharedValue(0);
   const root = useRef<View>(null);
   const retired = useRef(stage === 'done');
   const firstAccount = useRef<{ value: string | null } | null>(null);
@@ -74,20 +77,19 @@ export function R46StartupHost({ children, skip, account, loaded }: Props) {
   }, [stage, skip, hasLayout, finish]);
   useEffect(() => {
     if (stage !== 'play' || skip || retired.current) return;
-    let active = true, frame = 0, start: number | undefined;
+    let active = true, frame = 0;
     const timeout = setTimeout(finish, PLAYBACK_LIMIT);
-    const tick = (stamp: number) => {
+    const start = () => {
       if (!active || retired.current) return;
-      if (start === undefined) start = stamp;
-      const elapsed = Math.max(0, stamp - start);
-      if (elapsed >= R46_DURATION) { finish(); return; }
-      setTime(elapsed);
-      frame = requestAnimationFrame(tick);
+      time.set(withTiming(R46_DURATION, { duration: R46_DURATION, easing: Easing.linear }, completed => {
+        if (completed) scheduleOnRN(finish);
+      }));
     };
     // Give native splash removal two frame opportunities before the clock begins.
-    frame = requestAnimationFrame(() => { if (active && !retired.current) frame = requestAnimationFrame(tick); });
-    return () => { active = false; cancelAnimationFrame(frame); clearTimeout(timeout); };
-  }, [stage, skip, finish]);
+    frame = requestAnimationFrame(() => { if (active && !retired.current) frame = requestAnimationFrame(start); });
+    return () => { active = false; cancelAnimationFrame(frame); clearTimeout(timeout); cancelAnimation(time); };
+  }, [stage, skip, finish, time]);
+  const fade = useAnimatedStyle(() => { const t = time.get(); return { opacity: t > 3900 ? Math.max(0, (R46_DURATION - t) / 130) : 1 }; });
   const covered = stage !== 'done' && !skip;
   const end = r46Destination(size.width, size.height, origin, welcome);
   return <WelcomeLogoContext.Provider value={publishLogo}>
@@ -101,12 +103,13 @@ export function R46StartupHost({ children, skip, account, loaded }: Props) {
     }}>
       <View style={styles.content} pointerEvents={covered ? 'none' : 'auto'}
         accessibilityElementsHidden={covered} importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}>{children}</View>
-      {covered ? <View testID="r46-startup-intro" accessibilityViewIsModal style={[styles.cover, { opacity: time > 3900 ? Math.max(0, (R46_DURATION - time) / 130) : 1 }]}>
-        {stage === 'play' && hasLayout ? <R46IntroArtwork time={time} width={size.width} height={size.height} end={end} /> : null}
+      {covered ? <Animated.View testID="r46-startup-intro" accessibilityViewIsModal style={[styles.cover, fade]}>
+        {/* Mounted while probing (every layer is transparent at t=0) so the local art is decoded before the clock starts. */}
+        {hasLayout ? <R46IntroArtwork time={time} width={size.width} height={size.height} end={end} /> : null}
         <Pressable accessibilityRole="button" accessibilityLabel="Preskočite uvod" onPress={finish} style={styles.skip}>
           <Text style={styles.skipText}>Preskočite</Text>
         </Pressable>
-      </View> : null}
+      </Animated.View> : null}
     </View>
   </WelcomeLogoContext.Provider>;
 }
