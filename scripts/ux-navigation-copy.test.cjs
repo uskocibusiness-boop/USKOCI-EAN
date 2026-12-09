@@ -510,7 +510,7 @@ test('R11 the real manual route fences stale and repeated Back and retains its S
 });
 
 test('R11 manual help is a hidden detail destination and cannot become a fifth tab',()=>{
- assert.match(read('src/app/(app)/_layout.tsx'),/<Tabs\.Screen name="profil\/kako-radi" options=\{\{ href: null, \.\.\.FULL \}\} \/>/);
+ assert.match(read('src/app/(app)/_layout.tsx'),/<Tabs\.Screen name="profil\/kako-radi" options=\{\{ \.\.\.OFF_BAR, \.\.\.FULL \}\} \/>/);
 });
 
 // Owner, 25.11.2026: no tip cards on screens ("Ukloni savete"); „Kako radi“ stays in Profil.
@@ -696,4 +696,13 @@ test('AI closed transcript duplicate older taps are single-flight and blur disca
   await RTR.act(async()=>r.update(React.createElement(C,props)));
   assert.deepEqual(nodes(r,n=>n.type==='FlatList')[0].props.data,[first]);assert.ok(target(r,'Učitajte starije poruke'));
  }finally{await unmount(r);}
+});
+
+test('SDK 58: screens reached by navigation are never hidden tabs (a focused hidden tab redirects to Početna)', () => {
+  const layout = read('src/app/(app)/_layout.tsx');
+  assert.doesNotMatch(layout.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, ''), /href:\s*null/);
+  assert.match(layout, /const OFF_BAR = \{ tabBarItemStyle: \{ display: 'none' as const \} \};/);
+  const screens = [...layout.matchAll(/<Tabs\.Screen name="([^"]+)" options=\{\{ ([^}]*)/g)];
+  assert.ok(screens.length > 40);
+  for (const [, name, options] of screens) if (!['index', 'zadaci', 'dogovori', 'poruke'].includes(name)) assert.match(options, /\.\.\.OFF_BAR/, name);
 });

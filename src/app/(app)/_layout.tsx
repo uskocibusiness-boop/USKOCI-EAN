@@ -24,7 +24,7 @@ import { ZadaciNavigationBar } from '../../ui/v2/discovery/ZadaciNavigationBar';
  * from Početna. `/mapa` and `/prilike` stay registered as redirects to Zadaci for old links.
  */
 /**
- * Around thirty screens live in this navigator with `href: null` — the whole profile family, the
+ * Around thirty screens live in this navigator without a tab item (`OFF_BAR`) — the whole profile family, the
  * review, the location and photo steps, support. They are pushed, not switched to, and with the
  * navigator's `animation: 'none'` not one of them moved: the screen was simply replaced, which is
  * why walking through the app felt like redrawing rather than going somewhere. Switching between
@@ -169,6 +169,10 @@ export default function TabLayout() {
   const PUSHED = reducedMotion ? { animation: 'none' as const } : PUSH_TRANSITION;
   const FULL = { ...PUSHED, tabBarStyle: { display: 'none' as const } };
   const REDIRECT = { ...FULL, animation: 'none' as const };
+  // Expo Router 58 turns `href: null` into a hidden tab and redirects a focused hidden tab to the first tab, so every screen
+  // below would bounce back to Početna the moment it opened. These screens are reached by navigation, never by a tab item:
+  // they stay ordinary routes and only their item leaves the bar.
+  const OFF_BAR = { tabBarItemStyle: { display: 'none' as const } };
   // Discovery keeps the bar above ordinary map/list browsing, including FULL lists, and clears it for a selected pin
   // so the preview can sit by the safe bottom edge. Its measured height keeps ordinary cards and list ends unobscured.
   // The same motion host handles hiding and restoring the bar without changing the selected map/list state.
@@ -198,7 +202,7 @@ export default function TabLayout() {
     // the last exception until its composer had a keyboard-aware inset of its own; the AI conversation shell gives it one
     // now (round 4 review ra), so it hides the bar like every other conversation. (`prilike`, the root-like copy of Mapa
     // that was the other exception, is a redirect to Zadaci now.)
-    // Around thirty screens are registered here with `href: null` — the whole profile family, the
+    // Around thirty screens are registered here without a tab item (`OFF_BAR`) — the whole profile family, the
     // review, the location and photo steps, support. With `animation: 'none'` not one of them had a
     // push transition: they replaced each other instantly, which is why moving through the app felt
     // like redrawing rather than going somewhere. Switching between the four tabs stays instant,
@@ -233,55 +237,55 @@ export default function TabLayout() {
       tabBarStyle: route.name === 'zadaci' ? zadaciStyle : barBase }; }}>
     <Tabs.Screen name="index" options={{ title: PRIMARY_LABEL.index, tabBarAccessibilityLabel: PRIMARY_LABEL.index }} />
     <Tabs.Screen name="zadaci" options={{ title: PRIMARY_LABEL.zadaci, tabBarAccessibilityLabel: PRIMARY_LABEL.zadaci }} />
-    <Tabs.Screen name="potrebe" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="nova" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="moje-prijave" options={{ href: null, ...FULL }} />
+    <Tabs.Screen name="potrebe" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="nova" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="moje-prijave" options={{ ...OFF_BAR, ...FULL }} />
     {/* Retired (2026-09-23) and a redirect to Početna since 2026-09-24, registered like the two below. */}
-    <Tabs.Screen name="moje-aktivnosti" options={{ href: null, ...REDIRECT }} />
+    <Tabs.Screen name="moje-aktivnosti" options={{ ...OFF_BAR, ...REDIRECT }} />
     {/* Redirects to Zadaci: they never move and never show the bar for the frame before they hand over. */}
-    <Tabs.Screen name="prilike" options={{ href: null, ...REDIRECT }} />
-    <Tabs.Screen name="mapa" options={{ href: null, ...REDIRECT }} />
+    <Tabs.Screen name="prilike" options={{ ...OFF_BAR, ...REDIRECT }} />
+    <Tabs.Screen name="mapa" options={{ ...OFF_BAR, ...REDIRECT }} />
     <Tabs.Screen name="dogovori" options={{ title: PRIMARY_LABEL.dogovori, tabBarAccessibilityLabel: PRIMARY_LABEL.dogovori }} />
-    <Tabs.Screen name="poruke" options={{ title: PRIMARY_LABEL.poruke, tabBarAccessibilityLabel: PRIMARY_LABEL.poruke, ...(conversationInboxBuilt() ? {} : { href: null, ...FULL }) }} />
-    <Tabs.Screen name="profil" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="profil/podesavanja" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="ai-istorija/index" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="ai-istorija/[conversationId]" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="profil/radnik" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="profil/razgovor" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="profil/usluga-iz-prijave" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="profil/podaci" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="profil/fotografija" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="profil/blokirani" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="profil/pravna" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="profil/svojstvo" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="profil/o-aplikaciji" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="profil/kako-radi" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="profil/lozinka" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="profil/prijava-greske" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="bezbednost" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="podrska/index" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="podrska/novi" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="podrska/[id]" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="podrska/operator" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="profil/lokacija" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="profil/dostupnost" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="profil/izvoz" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="profil/privatnost" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="profil/obavestenja" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="profil/ocene" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="raspored" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="arhiva" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="mesto-zadatka" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="pregled-nacrta" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="pregled-zadatka" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="fotografije-zadatka" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="pitanja-zadatka" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="oceni-dogovor" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="potrebe/[id]/kandidati" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="potrebe/[id]/pregled" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="prilike/[id]" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="prilike/[id]/prijava" options={{ href: null, ...FULL }} />
+    <Tabs.Screen name="poruke" options={{ title: PRIMARY_LABEL.poruke, tabBarAccessibilityLabel: PRIMARY_LABEL.poruke, ...(conversationInboxBuilt() ? {} : { ...OFF_BAR, ...FULL }) }} />
+    <Tabs.Screen name="profil" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="profil/podesavanja" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="ai-istorija/index" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="ai-istorija/[conversationId]" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="profil/radnik" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="profil/razgovor" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="profil/usluga-iz-prijave" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="profil/podaci" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="profil/fotografija" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="profil/blokirani" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="profil/pravna" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="profil/svojstvo" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="profil/o-aplikaciji" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="profil/kako-radi" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="profil/lozinka" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="profil/prijava-greske" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="bezbednost" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="podrska/index" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="podrska/novi" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="podrska/[id]" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="podrska/operator" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="profil/lokacija" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="profil/dostupnost" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="profil/izvoz" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="profil/privatnost" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="profil/obavestenja" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="profil/ocene" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="raspored" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="arhiva" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="mesto-zadatka" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="pregled-nacrta" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="pregled-zadatka" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="fotografije-zadatka" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="pitanja-zadatka" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="oceni-dogovor" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="potrebe/[id]/kandidati" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="potrebe/[id]/pregled" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="prilike/[id]" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="prilike/[id]/prijava" options={{ ...OFF_BAR, ...FULL }} />
   </Tabs></ZadaciBarContext.Provider>
   {/* The host of the outcome bar for every screen of this navigator: screens call `poruka.show(...)` and render nothing, and it
       idles as nothing. The root stack's own screens (`dogovor/[id]`, `obavestenja`, `prijave`) lie ABOVE this navigator and
