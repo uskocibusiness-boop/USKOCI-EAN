@@ -18,4 +18,9 @@ export const WORKER_REGIONS = Object.freeze({
 /** Practical "no limit" for a worker's areas; protects geocoding and matching. */
 export const WORKER_AREA_LIMIT = 200;
 /** Services on one profile: the same bound as signed review, Save, capacity and application service in SQL. */
-export const WORKER_SERVICE_LIMIT = 12;
+// ROOT MASTER 09.12.2026 (Dopune 1–3): no arbitrary business limit on worker services. These are technical
+// bounds of one profile document (Gemini context, review screen, JSONB rows), shared by Edge, SQL and the app:
+// services per profile, service×mode slots (2 per service) and the byte size of one typed capture/plan list.
+export const WORKER_SERVICE_LIMIT = 100;
+export const WORKER_SERVICE_MODE_LIMIT = 2 * WORKER_SERVICE_LIMIT;
+export const WORKER_CAPTURE_BYTES = 262144;

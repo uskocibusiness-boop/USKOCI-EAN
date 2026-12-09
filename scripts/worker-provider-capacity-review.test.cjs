@@ -2,7 +2,9 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
 const file=path.join(__dirname,'../src/contracts/workerProviderCapacityReview.ts');
 const compiled=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-const mod={exports:{}};new Function('module','exports',compiled)(mod,mod.exports);
+const loadTs=rel=>{const m={exports:{}};new Function('require','module','exports',ts.transpileModule(fs.readFileSync(path.join(__dirname,rel),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(()=>{throw Error('unexpected import')},m,m.exports);return m.exports;};
+const workerRegions=loadTs('../src/contracts/workerRegions.ts');
+const mod={exports:{}};new Function('require','module','exports',compiled)(name=>{if(name==='./workerRegions')return workerRegions;throw Error(name)},mod,mod.exports);
 const {decodeReviewedProviderCapacities,workerProviderCapacityLabel}=mod.exports;
 const cases=[
   [

@@ -2,7 +2,9 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
 const file=path.join(__dirname,'../src/contracts/workerSavedServices.ts');
 const compiled=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-const mod={exports:{}};new Function('require','module','exports',compiled)(name=>{if(name==='./serviceHandoff')return {decodeServiceHandoff:()=>null};throw Error(name)},mod,mod.exports);
+const loadTs=rel=>{const m={exports:{}};new Function('require','module','exports',ts.transpileModule(fs.readFileSync(path.join(__dirname,rel),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(()=>{throw Error('unexpected import')},m,m.exports);return m.exports;};
+const workerRegions=loadTs('../src/contracts/workerRegions.ts');
+const mod={exports:{}};new Function('require','module','exports',compiled)(name=>{if(name==='./serviceHandoff')return {decodeServiceHandoff:()=>null};if(name==='./workerRegions')return workerRegions;throw Error(name)},mod,mod.exports);
 const {decodeWorkerSavedServices:decode}=mod.exports;
 const V2='WORKER_SAVED_SERVICES_V2';
 const base={service:'Krečenje',status:'CONFIRMED',modes:[{mode:'ON_SITE',status:'CONFIRMED',handoff:null}]};

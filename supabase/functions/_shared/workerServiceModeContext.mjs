@@ -1,7 +1,9 @@
 import { normalizedClassificationIdentity, reviewClassificationProposal } from './classificationEngine.mjs';
 import { decodeServiceHandoff } from './serviceHandoff.mjs';
 import { clarificationQuestion } from './conversationIntent.mjs';
-import { WORKER_SERVICE_LIMIT } from './workerRegions.mjs';
+import { WORKER_SERVICE_LIMIT, WORKER_SERVICE_MODE_LIMIT } from './workerRegions.mjs';
+// About 1 KB per declared service×mode change, the ratio of the former 12-change/12 KB bound.
+const MODE_CHANGES_BYTES = 1024 * WORKER_SERVICE_MODE_LIMIT;
 
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const uuid = value => typeof value === 'string' && /^[a-f\d]{8}(-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(value);
@@ -18,7 +20,7 @@ export function readWorkerServiceModeContext(context) {
       || !Array.isArray(context.candidate?.skills)) throw new Error('WORKER_MODE_CONTEXT_INVALID');
   const offered = new Set(context.candidate.skills.map(normalizedClassificationIdentity));
   for (const entries of [data.savedServices, data.draftServices]) {
-    if (!Array.isArray(entries) || entries.length > 24) throw new Error('WORKER_MODE_CONTEXT_INVALID');
+    if (!Array.isArray(entries) || entries.length > WORKER_SERVICE_MODE_LIMIT) throw new Error('WORKER_MODE_CONTEXT_INVALID');
     const seen = new Set();
     for (const entry of entries) {
       const key = normalizedClassificationIdentity(entry?.service);
@@ -40,7 +42,7 @@ export function readWorkerServiceModeContext(context) {
       seen.add(identity);
     }
   }
-  if (!Array.isArray(data.unresolvedServices) || data.unresolvedServices.length > 50
+  if (!Array.isArray(data.unresolvedServices) || data.unresolvedServices.length > 2 * WORKER_SERVICE_LIMIT
       || data.unresolvedServices.some(service => !label(service) || !offered.has(normalizedClassificationIdentity(service))))
     throw new Error('WORKER_MODE_CONTEXT_INVALID');
   return data;
@@ -160,11 +162,11 @@ export function inspectWorkerModeRequests(serviceModeChangesJson, context, offer
   // Parse once for both accepted requests and rejected declarations. An invalid
   // declaration must not disappear and look like an unrelated profile edit.
   if (typeof serviceModeChangesJson === 'string' && serviceModeChangesJson.trim() !== '') {
-    if (new TextEncoder().encode(serviceModeChangesJson).byteLength > 12288)
+    if (new TextEncoder().encode(serviceModeChangesJson).byteLength > MODE_CHANGES_BYTES)
       return { requests: new Map(), invalidServices: new Set(offered.keys()), discardedHistoricalServices: new Set() };
     try {
       const value = JSON.parse(serviceModeChangesJson);
-      if (!Array.isArray(value) || value.length > 12)
+      if (!Array.isArray(value) || value.length > WORKER_SERVICE_MODE_LIMIT)
         return { requests: new Map(), invalidServices: new Set(offered.keys()), discardedHistoricalServices: new Set() };
       changes = value;
     } catch {
@@ -214,10 +216,10 @@ export function workerFinishModeChanges(serviceModeChangesJson, context, current
   const current = messages.at(-1);
   if (current?.role !== 'USER' || current.body !== currentText
       || typeof serviceModeChangesJson !== 'string'
-      || new TextEncoder().encode(serviceModeChangesJson).byteLength > 12288) return '[]';
+      || new TextEncoder().encode(serviceModeChangesJson).byteLength > MODE_CHANGES_BYTES) return '[]';
   let changes;
   try { changes = JSON.parse(serviceModeChangesJson); } catch { return '[]'; }
-  if (!Array.isArray(changes) || changes.length > 12) return '[]';
+  if (!Array.isArray(changes) || changes.length > WORKER_SERVICE_MODE_LIMIT) return '[]';
   const priorTexts = messages.slice(0, -1).filter(row => row?.role === 'USER' && typeof row.body === 'string').map(row => row.body);
   const blocked = new Set();
   for (const change of changes) {
@@ -249,7 +251,7 @@ export function recoverWorkerExistingIdentity({ raw, inspection, context, modeCo
   } catch {
     return unchanged;
   }
-  if (!Array.isArray(proposals) || proposals.length > 24) return unchanged;
+  if (!Array.isArray(proposals) || proposals.length > WORKER_SERVICE_MODE_LIMIT) return unchanged;
   const skills = Array.isArray(raw.patch?.skills) ? raw.patch.skills : context.candidate.skills;
   const offered = new Map(skills.filter(label).map(service => [normalizedClassificationIdentity(service), service]));
   const requests = workerModeRequests(raw.serviceModeChangesJson, context, offered);
@@ -402,15 +404,15 @@ export function inspectWorkerProviderCapacityChanges(raw, context, effectiveSkil
   // Structural/provenance admission only, not a second semantic classifier.
   // Canonical category binding and stale revision checks belong to SQL.
   if(!Array.isArray(effectiveSkills)||!effectiveSkills.every(s=>typeof s==='string'&&s.trim()&&s.length<=120)
-     ||new Set(effectiveSkills).size!==effectiveSkills.length||effectiveSkills.length>12
+     ||new Set(effectiveSkills).size!==effectiveSkills.length||effectiveSkills.length>WORKER_SERVICE_LIMIT
      ||!Array.isArray(context?.messages)||!Array.isArray(owned))
     return {changes:[],invalidServices:[],valid:false};
   const offered=new Set(effectiveSkills);
   const invalidAll=()=>({changes:[],invalidServices:[...offered],valid:false});
-  if(typeof raw!=='string'||raw.length>24000) return invalidAll();
+  if(typeof raw!=='string'||raw.length>2000*WORKER_SERVICE_LIMIT) return invalidAll();
   let rows;
   try { rows=JSON.parse(raw); } catch { return invalidAll(); }
-  if(!Array.isArray(rows)||rows.length>12) return invalidAll();
+  if(!Array.isArray(rows)||rows.length>WORKER_SERVICE_LIMIT) return invalidAll();
   const current=context.messages.at(-1);
   if(current?.role!=='USER'||typeof current.body!=='string'||!current.body.trim())return invalidAll();
   const changes=new Map(), seen=new Set(), invalid=new Set();

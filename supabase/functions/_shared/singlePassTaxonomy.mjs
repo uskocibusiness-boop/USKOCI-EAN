@@ -1,4 +1,5 @@
 import { validateBoundCatalogTreeV2, validateBoundCatalogProposalV2 } from './catalogTreeV2.mjs';
+import { WORKER_SERVICE_MODE_LIMIT as SLOT_LIMIT, WORKER_CAPTURE_BYTES as CAPTURE_BYTES } from './workerRegions.mjs';
 import { formatFullCatalogHierarchy, normalizedClassificationIdentity } from './backgroundTaxonomyArchitect.mjs';
 
 const actions = ['REUSE_EXISTING', 'EXTEND_MODE', 'CREATE_CHILD', 'CREATE_NEW_BRANCH', 'NEEDS_CLARIFICATION', 'AMBIGUOUS'];
@@ -12,7 +13,7 @@ const boundedText = (value, maximum) => typeof value === 'string' && value.lengt
 export function withSinglePassTaxonomySchema(schema,catalog=null) {
   if(catalog?.typedEnvelope)return withSinglePassTaxonomySchemaV2(schema);
   return { ...schema, properties: { ...schema.properties, taxonomyDecisions: {
-    type: 'ARRAY', maxItems: 24, items: { type: 'OBJECT', required: fields, properties: {
+    type: 'ARRAY', maxItems: SLOT_LIMIT, items: { type: 'OBJECT', required: fields, properties: {
       service: { type: 'STRING' },
       mode: { type: 'STRING', enum: ['ON_SITE', 'REMOTE', 'UNKNOWN'] },
       action: { type: 'STRING', enum: actions },
@@ -47,7 +48,7 @@ export function takeSinglePassTaxonomy(value,catalog=null) {
   const { taxonomyDecisions, ...output } = value;
   // A missing/malformed hint must not discard valid conversation facts or cause
   // another paid inference. Missing evidence remains unresolved for review.
-  if (!Array.isArray(taxonomyDecisions) || taxonomyDecisions.length > 24
+  if (!Array.isArray(taxonomyDecisions) || taxonomyDecisions.length > SLOT_LIMIT
       || new TextEncoder().encode(JSON.stringify(taxonomyDecisions)).length > 49152)
     return { output, decisions: [] };
   const decisions = taxonomyDecisions.filter(item => record(item)
@@ -93,10 +94,10 @@ export function singlePassCapturePlan(built, catalog) {
       const row=built.proposals.find(p=>p.service===proposal.service&&p.mode===proposal.mode);
       return row&&Object.hasOwn(row,'handoff')?{...proposal,handoff:row.handoff}:proposal;
     });
-    return new TextEncoder().encode(JSON.stringify(capture)).length<=18000?capture:null;
+    return new TextEncoder().encode(JSON.stringify(capture)).length<=CAPTURE_BYTES?capture:null;
   }
   if (!Number.isSafeInteger(built?.catalogVersion) || built.catalogVersion < 1
-      || !Array.isArray(built.proposals) || built.proposals.length < 1 || built.proposals.length > 24
+      || !Array.isArray(built.proposals) || built.proposals.length < 1 || built.proposals.length > SLOT_LIMIT
       || catalog?.verifiedComplete !== true || catalog.catalogVersion !== built.catalogVersion
       || !Array.isArray(catalog.categories)) return null;
   // Anchors come from the server snapshot, never model-supplied labels. They
@@ -304,7 +305,7 @@ const v2Bytes=v=>new TextEncoder().encode(v).length;
 export function withSinglePassTaxonomySchemaV2(schema){
  const string={type:'STRING'},mode={type:'STRING',enum:v2Modes};
  return {...schema,properties:{...schema.properties,taxonomyDecisions:{
-  type:'ARRAY',maxItems:24,items:{type:'OBJECT',required:v2Fields,properties:{
+  type:'ARRAY',maxItems:SLOT_LIMIT,items:{type:'OBJECT',required:v2Fields,properties:{
    service:string,mode,action:{type:'STRING',enum:v2Actions},categoryId:string,parentId:string,
    path:{type:'ARRAY',maxItems:32,items:{type:'OBJECT',required:['kind','label','modes'],properties:{
     kind:{type:'STRING',enum:['GROUP','SERVICE']},label:string,modes:{type:'ARRAY',maxItems:2,items:mode}
@@ -339,8 +340,8 @@ export function singlePassTaxonomyInstructionV2(envelope,purpose){
 export function takeSinglePassTaxonomyV2(value){
  if(!record(value))return {output:value,decisions:[],valid:false};
  const {taxonomyDecisions,...output}=value;
- if(!Array.isArray(taxonomyDecisions)||taxonomyDecisions.length>24||
-  v2Bytes(JSON.stringify(taxonomyDecisions))>49152)return {output,decisions:[],valid:false};
+ if(!Array.isArray(taxonomyDecisions)||taxonomyDecisions.length>SLOT_LIMIT||
+  v2Bytes(JSON.stringify(taxonomyDecisions))>2*CAPTURE_BYTES)return {output,decisions:[],valid:false};
  const valid=taxonomyDecisions.every(d=>v2Exact(d,v2Fields)&&v2Label(d.service)&&v2Modes.includes(d.mode)&&
   v2Actions.includes(d.action)&&[d.categoryId,d.parentId].every(x=>x===''||v2Uuid(x))&&
   Array.isArray(d.path)&&d.path.length<=32&&d.path.every(p=>v2Exact(p,['kind','label','modes'])&&
@@ -357,7 +358,7 @@ export function takeSinglePassTaxonomyV2(value){
 // Expected slots MUST originate in separately guarded owned business facts,
 // not in taxonomyDecisions. Fail closed on a partial or conflicting batch.
 export function singlePassCapturePlanV2({envelope,purpose,expectedItems,decisions}){
- if(!v2Purpose(purpose)||!Array.isArray(expectedItems)||!expectedItems.length||expectedItems.length>24)return null;
+ if(!v2Purpose(purpose)||!Array.isArray(expectedItems)||!expectedItems.length||expectedItems.length>SLOT_LIMIT)return null;
  const parsed=takeSinglePassTaxonomyV2({taxonomyDecisions:decisions});
  if(!parsed.valid||parsed.decisions.length!==expectedItems.length)return null;
  let tree;try{tree=validateBoundCatalogTreeV2(envelope)}catch{return null}
@@ -389,5 +390,5 @@ export function singlePassCapturePlanV2({envelope,purpose,expectedItems,decision
  // catalog capability, not the person's request: only the slot's own mode is
  // requested. The endpoint must support that mode (validateBoundCatalogProposalV2).
  const capture={schema:'CATALOG_CAPTURE_V2',purpose,catalogVersion:tree.version,catalogFingerprint:tree.catalogFingerprint,proposals};
- return v2Bytes(JSON.stringify(capture))<=18000?capture:null;
+ return v2Bytes(JSON.stringify(capture))<=CAPTURE_BYTES?capture:null;
 }

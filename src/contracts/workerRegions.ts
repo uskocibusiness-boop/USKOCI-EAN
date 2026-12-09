@@ -14,3 +14,6 @@ export const WORKER_REGIONS: Readonly<Record<string, string>> = Object.freeze({
   'RS-22': 'Pirotski okrug', 'RS-23': 'Jablanički okrug', 'RS-24': 'Pčinjski okrug',
 });
 export const WORKER_AREA_LIMIT = 200;
+// Technical bounds of one worker profile (services, service×mode slots); equal to the Edge and SQL bounds.
+export const WORKER_SERVICE_LIMIT = 100;
+export const WORKER_SERVICE_MODE_LIMIT = 2 * WORKER_SERVICE_LIMIT;

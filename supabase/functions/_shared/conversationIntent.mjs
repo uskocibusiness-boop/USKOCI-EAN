@@ -1,4 +1,4 @@
-import { WORKER_SERVICE_LIMIT } from './workerRegions.mjs';
+import { WORKER_SERVICE_LIMIT, WORKER_SERVICE_MODE_LIMIT } from './workerRegions.mjs';
 // One structured decision from the existing interview call. It is a proposal
 // for the current turn, never navigation, publication, profile Save or consent.
 export const INTERVIEW_INTENT_HEADER = 'x-uskoci-interview-intent';
@@ -159,7 +159,7 @@ export function conversationIntentHint(decision, safety, domain) {
       kind: ['WORKER_FINISH', 'WORKER_BIO'].includes(decision.intent.kind) ? 'CONTINUE' : decision.intent.kind } : null;
 }
 
-export const workerServiceChangesSchema = { type: 'ARRAY', maxItems: 24, items: {
+export const workerServiceChangesSchema = { type: 'ARRAY', maxItems: WORKER_SERVICE_MODE_LIMIT, items: {
   type: 'OBJECT', additionalProperties: false, required: ['action', 'service', 'replacement', 'evidence'], properties: {
     action: { type: 'STRING', enum: ['ADD', 'REMOVE', 'REPLACE'] }, service: { type: 'STRING' },
     replacement: { type: 'STRING' }, evidence: { type: 'STRING' },
@@ -248,8 +248,8 @@ export function applyWorkerServiceChanges(output, changes, candidate, currentTex
       : 'Koju uslugu želite da promenite ili uklonite?';
     return { valid: false, output: { ...output, safety: 'CLARIFY', patch, assistantMessage } };
   };
-  if (!Array.isArray(base) || base.length > 50 || base.some(service => typeof service !== 'string')
-      || !Array.isArray(changes) || changes.length > 24) return rejected();
+  if (!Array.isArray(base) || base.length > 2 * WORKER_SERVICE_LIMIT || base.some(service => typeof service !== 'string')
+      || !Array.isArray(changes) || changes.length > WORKER_SERVICE_MODE_LIMIT) return rejected();
   // Old or malformed provider output must not bypass the explicit change plan.
   if (providerSkills !== undefined) return rejected();
   if (!changes.length) {
@@ -303,7 +303,7 @@ export function applyWorkerServiceChanges(output, changes, candidate, currentTex
       }
     }
   }
-  if (next.length > 50 || new Set(next).size !== next.length) return rejected();
+  if (next.length > 2 * WORKER_SERVICE_LIMIT || new Set(next).size !== next.length) return rejected();
   // The profile holds at most WORKER_SERVICE_LIMIT services (review/Save bound). Growth beyond it is not written:
   // say so and let the person choose; a reduction is always admitted, also from an older over-limit draft.
   if (next.length > WORKER_SERVICE_LIMIT && next.length > base.length) {

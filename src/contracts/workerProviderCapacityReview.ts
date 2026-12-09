@@ -1,11 +1,12 @@
 // Server-digested review projection. Neither UI nor Gemini grants eligibility.
+import { WORKER_SERVICE_LIMIT } from './workerRegions';
 export type WorkerProviderCapacity = 'PRIVATE'|'BUSINESS'|'UNKNOWN';
 export type WorkerReviewedProviderCapacity = Readonly<{service:string;categoryId:string|null;capacity:WorkerProviderCapacity;previousRevision:number}>;
 type WorkerCapacityPlan = Readonly<{service:string;action:string;categoryId?:string;parentId?:string|null;path?:readonly unknown[]}>;
 export const WORKER_PROVIDER_CAPACITY_POLICY='SIGNED_PROVIDER_CAPACITY_V1' as const;
 export const WORKER_PROVIDER_CAPACITY_MISSING='Svojstvo pružaoca usluge' as const;
 export function decodeReviewedProviderCapacities(raw:unknown,skills:readonly string[],plans:readonly WorkerCapacityPlan[]):WorkerReviewedProviderCapacity[]|null{
-  if(!Array.isArray(raw)||!Array.isArray(skills)||!Array.isArray(plans)||raw.length!==skills.length||raw.length>12||!raw.length||new Set(skills).size!==skills.length)return null;
+  if(!Array.isArray(raw)||!Array.isArray(skills)||!Array.isArray(plans)||raw.length!==skills.length||raw.length>WORKER_SERVICE_LIMIT||!raw.length||new Set(skills).size!==skills.length)return null;
   const seen=new Set(), ids=new Set(), result:WorkerReviewedProviderCapacity[]=[];
   for(const item of raw){
     if(!item||typeof item!=='object'||Array.isArray(item)||Object.keys(item).length!==4||

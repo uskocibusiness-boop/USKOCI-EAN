@@ -1,6 +1,7 @@
 import { isPublicGrid } from '../lib/publicGrid';
 import { AI_CREDITS_UNAVAILABLE, AI_CREDITS_UNAVAILABLE_COPY } from '../contracts/aiAvailability';
 import { decodeWorkerAreas, type WorkerArea } from '../contracts/workerAreas';
+import { WORKER_SERVICE_LIMIT, WORKER_SERVICE_MODE_LIMIT } from '../contracts/workerRegions';
 import { decodeServiceHandoff } from '../contracts/serviceHandoff';
 import { decodeReviewedProviderCapacities, WORKER_PROVIDER_CAPACITY_MISSING, WORKER_PROVIDER_CAPACITY_POLICY, type WorkerReviewedProviderCapacity } from '../contracts/workerProviderCapacityReview';
 import type { AiConversationIntent } from '../contracts/aiConversationIntent';
@@ -36,7 +37,7 @@ export type WorkerAiReviewedMode = Readonly<{service:string;mode:'ON_SITE'|'REMO
 export type WorkerAiModeChoice = 'ON_SITE'|'REMOTE'|'BOTH';
 // Client never assumes a scope from the skill label, city or AI text.
 export function explicitWorkerModes(skills:readonly string[],choices:Readonly<Record<string,WorkerAiModeChoice|undefined>>):WorkerAiReviewedMode[]|null {
-  if(!skills.length||skills.length>12||new Set(skills).size!==skills.length)return null;
+  if(!skills.length||skills.length>WORKER_SERVICE_LIMIT||new Set(skills).size!==skills.length)return null;
   const result:WorkerAiReviewedMode[]=[];
   for(const service of skills){
     const value=choices[service];
@@ -147,8 +148,8 @@ const knownStates:readonly WorkerAiClassificationState[]=['READY','PENDING_CLASS
   'SERVICE_MODE_CONFIRMATION_REQUIRED','CATALOG_UNAVAILABLE','STALE_CATALOG'];
 function decodeClassification(v:Record<string,unknown>,profile:WorkerAiProfile):WorkerAiReviewClassification|null {
   if(!knownStates.includes(v.classificationState as WorkerAiClassificationState)
-    ||!Array.isArray(v.classificationCandidates)||v.classificationCandidates.length>24
-    ||!Array.isArray(v.reviewedServiceModes)||v.reviewedServiceModes.length>24)return null;
+    ||!Array.isArray(v.classificationCandidates)||v.classificationCandidates.length>WORKER_SERVICE_MODE_LIMIT
+    ||!Array.isArray(v.reviewedServiceModes)||v.reviewedServiceModes.length>WORKER_SERVICE_MODE_LIMIT)return null;
   const typed=Object.hasOwn(v,'classificationCatalogSchema');
   if(typed&&(v.classificationCatalogSchema!=='CATALOG_TREE_V2'||Object.hasOwn(v,'semanticReviewCandidates')))return null;
   const state=v.classificationState as WorkerAiClassificationState;

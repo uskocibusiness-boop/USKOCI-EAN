@@ -1,5 +1,6 @@
 import { decodeServiceHandoff, type ServiceHandoff } from './serviceHandoff';
 import type { WorkerProviderCapacity } from './workerProviderCapacityReview';
+import { WORKER_SERVICE_LIMIT } from './workerRegions';
 
 /** Owned saved display facts only. They do not grant matching/activation rights. */
 export type WorkerSavedServiceStatus = 'CONFIRMED' | 'PENDING' | 'UNCONFIRMED';
@@ -16,7 +17,7 @@ const status = (value: unknown): value is WorkerSavedServiceStatus => ['CONFIRME
 /** No string/global-mode inference. An absent old-server extension is handled by
  * the receipt decoder; a present malformed extension must never become consent. */
 export function decodeWorkerSavedServices(value: unknown, version:'WORKER_SAVED_SERVICES_V1'|'WORKER_SAVED_SERVICES_V2'='WORKER_SAVED_SERVICES_V1'): WorkerSavedService[] | null {
-  if (!Array.isArray(value) || value.length > 50) return null;
+  if (!Array.isArray(value) || value.length > WORKER_SERVICE_LIMIT) return null;
   const services: WorkerSavedService[] = [], seen = new Set<string>();
   for (const row of value) {
     if (!record(row) || Object.keys(row).some(key => !['service', 'status', 'modes', ...(version==='WORKER_SAVED_SERVICES_V2'?['providerCapacity']:[])].includes(key))

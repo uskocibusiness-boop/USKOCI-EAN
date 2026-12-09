@@ -4,6 +4,7 @@
  * The server must bind it to current source/revision and sign the enclosing
  * review digest. This pure decoder never makes the comparison READY.
  */
+import { WORKER_SERVICE_LIMIT, WORKER_SERVICE_MODE_LIMIT } from './workerRegions';
 export type TaxonomySemanticReviewCandidate = Readonly<{
   service:string;
   mode:'ON_SITE'|'REMOTE';
@@ -27,8 +28,8 @@ export function decodeTaxonomySemanticReviewCandidates(
   expectedMode?:'ON_SITE'|'REMOTE'|null,
 ):TaxonomySemanticReviewCandidate[]|null{
   if(!Number.isSafeInteger(version)||!(Number(version)>0)
-    ||!Array.isArray(raw)||raw.length<1||raw.length>24
-    ||!Array.isArray(services)||services.length<1||services.length>24
+    ||!Array.isArray(raw)||raw.length<1||raw.length>WORKER_SERVICE_MODE_LIMIT
+    ||!Array.isArray(services)||services.length<1||services.length>WORKER_SERVICE_LIMIT
     ||services.some(s=>!text(s,3,120)))return null;
   const allowed=new Set(services),seen=new Set<string>(),sameId=new Map<string,string>();
   const result:TaxonomySemanticReviewCandidate[]=[];
@@ -67,7 +68,7 @@ export function decodeTypedCatalogReviewCandidates(
  validHandoff:(value:unknown)=>boolean,
 ):TypedCatalogReviewCandidate[]|null{
  if(!Number.isSafeInteger(version)||Number(version)<1||typeof fingerprint!=='string'||!/^[a-f0-9]{64}$/.test(fingerprint)
-   ||!Array.isArray(raw)||!slots.length||raw.length!==slots.length||raw.length>24)return null;
+   ||!Array.isArray(raw)||!slots.length||raw.length!==slots.length||raw.length>WORKER_SERVICE_MODE_LIMIT)return null;
  const keys=(x:Record<string,unknown>,fields:string[])=>Object.keys(x).length===fields.length&&fields.every(k=>Object.hasOwn(x,k));
  const id=(x:unknown):x is string=>typeof x==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(x);
  const allowed=new Set(slots.map(s=>JSON.stringify([s.service,s.mode]))),seen=new Set<string>(),identities=new Map<string,string>(),reverse=new Map<string,string>();
