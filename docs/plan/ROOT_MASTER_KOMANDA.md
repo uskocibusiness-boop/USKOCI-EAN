@@ -3279,3 +3279,33 @@ Sve buduće vlasničke dopune trajno evidentiraj na kraju ROOT_MASTER_KOMANDA.md
 Krajnji cilj je potpuno završen, očišćen, racionalizovan, optimizovan, funkcionalno usaglašen i kvalifikovan USKOČI proizvod.
 
 Ovo nije zahtev za novi plan ili izveštaj. Odmah nastavi stvarnu realizaciju kompletnog postojećeg naloga.
+
+## Dopuna 5 — nastavak od checkpointa 9cf818bb — 2026-12-09 15:58 UTC
+
+Nastavi integralnu realizaciju kompletne ROOT MASTER komande i svih dopuna od checkpointa 9cf818bb.
+
+Ponovo sagledaj kompletan nalog i centralnu evidenciju, bez ponavljanja već završenog rada.
+
+Nastavi dubinsko čišćenje, racionalizaciju, optimizaciju i stvarno kodiranje kroz velike povezane razvojne celine.
+
+Posebno obrati pažnju na sledeće:
+
+1. Gemini treba da dobije relevantne rezultate tehničkih operacija pre konačnog prirodnog razjašnjenja korisniku, a ne tek u narednoj korisničkoj poruci.
+
+2. Pre uvođenja nove vrste poruke u bazu sagledaj postojeću arhitekturu i utvrdi da li je takva promena zaista neophodna. Ne uvodi nepotrebne nove mehanizme.
+
+3. WI-16 mora funkcionisati i kada korisnik pomeri pin u završnom pregledu i odmah objavi zadatak, bez dodatne poruke Geminiju. Opis, javno mesto, kartica, adresa i potvrđeni pin moraju biti međusobno usaglašeni.
+
+4. Nastavi racionalizaciju matching-a, istorijskih zavisnosti, preostalih V1 mehanizama i smislenog stabla sposobnosti.
+
+5. Optimizuj kompletan AI kontekst, instrukcije, keširanje, pozive, ponovljenu obradu i ograničenje izlaza od 2048 tokena. Najpre utvrdi stvarnu potrebu i posledice po kvalitet, brzinu i budžet.
+
+6. Nastavi integralno završavanje radnog profila, javnog profila, prijava, izbora i zamene kandidata, Dogovora, izmena, jednostranog i sporazumnog otkazivanja, poruka i svih ostalih poslovnih tokova.
+
+Koristi postojeće testove i ciljane provere stvarnih funkcija. Prioritet je konkretna realizacija, a ne dodatno administriranje ili stvaranje nepotrebnih testnih mehanizama.
+
+Sve otvorene LIVE i DEVICE provere zadrži u evidenciji do stvarne kvalifikacije.
+
+Ovu dopunu sačuvaj u ROOT_MASTER_KOMANDA.md i nastavi kompletnu prethodnu komandu, bez preskakanja bilo koje otvorene obaveze.
+
+PROD ne menjati. Nastavi stvarni razvoj.
