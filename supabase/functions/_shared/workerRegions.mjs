@@ -17,3 +17,5 @@ export const WORKER_REGIONS = Object.freeze({
 });
 /** Practical "no limit" for a worker's areas; protects geocoding and matching. */
 export const WORKER_AREA_LIMIT = 200;
+/** Services on one profile: the same bound as signed review, Save, capacity and application service in SQL. */
+export const WORKER_SERVICE_LIMIT = 12;

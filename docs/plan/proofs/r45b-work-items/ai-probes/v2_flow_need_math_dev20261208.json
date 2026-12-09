@@ -1,0 +1,17 @@
+{
+ "purpose": "NEED",
+ "conversationId": "2aa63740-514c-432a-90ce-74ed10567eb9",
+ "steps": [
+  {
+   "name": "rpc_prepare_ai_task_review_taxonomy",
+   "status": 500,
+   "ms": 910,
+   "data": {
+    "code": "55000",
+    "details": null,
+    "hint": null,
+    "message": "TASK_REVIEW_NOT_EDITABLE"
+   }
+  }
+ ]
+}

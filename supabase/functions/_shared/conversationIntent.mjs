@@ -1,3 +1,4 @@
+import { WORKER_SERVICE_LIMIT } from './workerRegions.mjs';
 // One structured decision from the existing interview call. It is a proposal
 // for the current turn, never navigation, publication, profile Save or consent.
 export const INTERVIEW_INTENT_HEADER = 'x-uskoci-interview-intent';
@@ -303,5 +304,12 @@ export function applyWorkerServiceChanges(output, changes, candidate, currentTex
     }
   }
   if (next.length > 50 || new Set(next).size !== next.length) return rejected();
+  // The profile holds at most WORKER_SERVICE_LIMIT services (review/Save bound). Growth beyond it is not written:
+  // say so and let the person choose; a reduction is always admitted, also from an older over-limit draft.
+  if (next.length > WORKER_SERVICE_LIMIT && next.length > base.length) {
+    const { bio: _unconfirmedBio, ...patch } = independent;
+    return { valid: false, output: { ...output, safety: 'CLARIFY', patch,
+      assistantMessage: `U profilu može biti najviše ${WORKER_SERVICE_LIMIT} usluga, a sada ih ima ${base.length}. Koju postojeću uslugu želite da uklonite ili zamenite novom?` } };
+  }
   return { valid: true, output: { ...output, patch: { ...independent, skills: next } } };
 }

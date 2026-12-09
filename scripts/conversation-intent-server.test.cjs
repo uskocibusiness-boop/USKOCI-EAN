@@ -587,3 +587,34 @@ test('a new model biography proposal is displayed but not written before approva
   assert.equal(result.output.safety,'CLARIFY');
   assert.match(result.followup,/Postojeći opis je zadržan/);
 });
+
+test('Worker services stay within the review/Save bound: growth past 12 is not written, a reduction always is (DEV v190 V2 probe)',async()=>{
+  const twelve=Array.from({length:12},(_,i)=>`Usluga broj ${i+1}`);
+  const add=await mutation({current:'Dodajte i časove matematike preko interneta',base:twelve,patch:{bio:'Nova tvrdnja',displayName:'Ana'},
+    changes:[change('ADD','Časovi matematike','Dodajte i časove matematike preko interneta')]});
+  assert.equal(add.valid,false);assert.equal(add.output.safety,'CLARIFY');
+  assert.equal(Object.hasOwn(add.output.patch,'skills'),false,'the over-limit list is never written');
+  assert.equal(Object.hasOwn(add.output.patch,'bio'),false);assert.equal(add.output.patch.displayName,'Ana');
+  assert.match(add.output.assistantMessage,/najviše 12 usluga/);
+  // Exactly twelve after an addition is still admitted.
+  const eleven=twelve.slice(0,11);
+  const fill=await mutation({current:'Dodajte i časove matematike',base:eleven,changes:[change('ADD','Časovi matematike','Dodajte i časove matematike')]});
+  assert.equal(fill.valid,true);assert.equal(fill.output.patch.skills.length,12);
+  // A replacement at the limit keeps the count and is admitted.
+  const swap=await mutation({kind:'WORKER_EDIT_SERVICE',current:'Umesto usluge broj 1 nudim časove matematike',base:twelve,
+    changes:[change('REPLACE','Usluga broj 1','Umesto usluge broj 1 nudim časove matematike','Časovi matematike')]});
+  assert.equal(swap.valid,true);assert.equal(swap.output.patch.skills[0],'Časovi matematike');
+  // An older over-limit draft can always shrink, even while still above the limit.
+  const fourteen=[...twelve,'Krečenje zidova','Gletovanje zidova'];
+  const shrink=await mutation({kind:'WORKER_REMOVE_SERVICE',current:'Uklonite gletovanje zidova',base:fourteen,
+    changes:[change('REMOVE','Gletovanje zidova','Uklonite gletovanje zidova')]});
+  assert.equal(shrink.valid,true);assert.equal(shrink.output.patch.skills.length,13);
+});
+
+test('provider capacity context follows the same 12-service bound as SQL review',async()=>{
+  const {readWorkerProviderCapacityContext}=await import('../supabase/functions/_shared/workerServiceModeContext.mjs');
+  const ctx=n=>{const skills=Array.from({length:n},(_,i)=>`Usluga broj ${i+1}`);return {revision:3,candidate:{skills},providerCapacityContext:{
+    schemaVersion:'WORKER_PROVIDER_CAPACITY_CONTEXT_V1',revision:3,services:skills.map(service=>({service,capacity:'UNKNOWN',categoryId:null,previousRevision:0}))}};};
+  assert.ok(readWorkerProviderCapacityContext(ctx(12)));
+  assert.equal(readWorkerProviderCapacityContext(ctx(13)),null);
+});

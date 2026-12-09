@@ -1,6 +1,7 @@
 import { normalizedClassificationIdentity, reviewClassificationProposal } from './classificationEngine.mjs';
 import { decodeServiceHandoff } from './serviceHandoff.mjs';
 import { clarificationQuestion } from './conversationIntent.mjs';
+import { WORKER_SERVICE_LIMIT } from './workerRegions.mjs';
 
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const uuid = value => typeof value === 'string' && /^[a-f\d]{8}(-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(value);
@@ -440,7 +441,7 @@ export function inspectWorkerProviderCapacityChanges(raw, context, effectiveSkil
 export function readWorkerProviderCapacityContext(context) {
   const raw=context?.providerCapacityContext;
   if(!raw||raw.schemaVersion!=='WORKER_PROVIDER_CAPACITY_CONTEXT_V1'||raw.revision!==context.revision||
-     !Array.isArray(raw.services)||raw.services.length>12||!Array.isArray(context.candidate?.skills)||
+     !Array.isArray(raw.services)||raw.services.length>WORKER_SERVICE_LIMIT||!Array.isArray(context.candidate?.skills)||
      raw.services.length!==context.candidate.skills.length)return null;
   const seen=new Set();
   for(const row of raw.services){
