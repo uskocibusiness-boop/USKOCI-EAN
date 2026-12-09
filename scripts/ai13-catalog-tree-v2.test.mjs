@@ -156,22 +156,21 @@ test('AI-13.11 two display names cannot silently create duplicate canonical work
 });
 
 
-test('AI-14.3 new path cannot silently admit an unreviewed mode or broader SERVICE ancestor',async()=>{
+test('Owner 09.12.2026: catalog modes and a broader SERVICE ancestor of a new path are catalog structure, not a request',async()=>{
  const {singlePassCapturePlanV2}=await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
  const envelope={schema:'CATALOG_TREE_V2',snapshot:snapshot(),catalogFingerprint:'d'.repeat(64)};
  const d={service:'Obrada dijamanata',mode:'ON_SITE',action:'CREATE_NEW_BRANCH',categoryId:'',parentId:id(1),path:[{kind:'GROUP',label:'Drago kamenje',modes:[]},{kind:'SERVICE',label:'Obrada dijamanata',modes:['ON_SITE','REMOTE']}],ambiguityPrompt:''};
  const run=decisions=>singlePassCapturePlanV2({envelope,purpose:'WORKER_CAPABILITY',expectedItems:decisions.map(({service,mode})=>({service,mode})),decisions});
- assert.equal(run([d]),null);
+ // A new SERVICE may list ON_SITE and REMOTE while this person offers only ON_SITE.
+ assert.equal(run([d]).proposals.length,1);
  assert.equal(run([d,{...d,mode:'REMOTE'}]).proposals.length,2);
  const parent={kind:'SERVICE',label:'Obrada dragog kamenja',modes:['ON_SITE']};
  const narrow={...d,path:[parent,{...d.path[1],modes:['ON_SITE']}]};
- assert.equal(run([narrow]),null);
- const broad={...d,service:parent.label,path:[parent]};
- assert.equal(run([broad,narrow]).proposals.length,2);
- const broadRemote={...broad,path:[{...parent,modes:['ON_SITE','REMOTE']}]};
- assert.equal(run([broadRemote]),null);
+ assert.equal(run([narrow]).proposals.length,1,'a broader SERVICE ancestor is created as structure, not offered');
+ // Kept: the endpoint must support the decision mode, and the slot must be the person's own.
+ assert.equal(run([{...d,mode:'REMOTE',path:[d.path[0],{...d.path[1],modes:['ON_SITE']}]}]),null);
+ assert.equal(singlePassCapturePlanV2({envelope,purpose:'WORKER_CAPABILITY',expectedItems:[{service:'Nešto drugo',mode:'ON_SITE'}],decisions:[d]}),null);
 });
-
 
 test('typed Worker draft keeps a new path and existing mode extension on unrelated turns without invented IDs',async()=>{
  const {singlePassCapturePlanV2,singlePassCapturePlan}=await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
@@ -196,4 +195,30 @@ test('typed Worker draft keeps a new path and existing mode extension on unrelat
  const stale=restorePreparedCatalog({...envelope,catalogFingerprint:'b'.repeat(64)});
  const expired=await buildWorkerFullTreeTaxonomyProposals({...args,suppliedCatalog:stale});
  assert.equal(singlePassCapturePlan(expired,stale),null);
+});
+
+test('MENI TREBA f266be19: Gemini may name the competence differently from the task; the decision reaches Capture',async()=>{
+ const {singlePassCapturePlan}=await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
+ const {restorePreparedCatalog,buildFullTreeTaxonomyProposals}=await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
+ const envelope={schema:'CATALOG_TREE_V2',snapshot:snapshot(),catalogFingerprint:'e'.repeat(64)};
+ const catalog=restorePreparedCatalog(envelope);
+ const task='Ukrašavanje prozora za Novu godinu';
+ const build=decisions=>buildFullTreeTaxonomyProposals({suppliedCatalog:catalog,suppliedDecisions:decisions,
+  items:[{service:task,mode:'ON_SITE'}],conversationId:id(900),draftRevision:3});
+ // A reusable new competence with both catalog modes, for a task that needs ON_SITE.
+ const create={service:'Praznično ukrašavanje',mode:'ON_SITE',action:'CREATE_CHILD',categoryId:'',parentId:id(2),
+  path:[{kind:'SERVICE',label:'Praznično ukrašavanje',modes:['ON_SITE','REMOTE']}],ambiguityPrompt:''};
+ const built=await build([create]);
+ assert.equal(built.failures.length,0);
+ assert.equal(built.proposals[0].service,task,'the slot stays the task, server-side');
+ const plan=singlePassCapturePlan(built,catalog);
+ assert.ok(plan,'capture plan exists');
+ assert.equal(plan.proposals[0].service,task);
+ assert.deepEqual(plan.proposals[0].path[0].modes,['ON_SITE','REMOTE']);
+ // REUSE of an existing ID with a different wording.
+ const reuse=await build([{service:'Molerski radovi',mode:'ON_SITE',action:'REUSE_EXISTING',categoryId:id(3),parentId:'',path:[],ambiguityPrompt:''}]);
+ assert.equal(reuse.failures.length,0); assert.ok(singlePassCapturePlan(reuse,catalog));
+ // Kept: a decision for another mode is not the task's decision.
+ const other=await build([{...create,mode:'REMOTE'}]);
+ assert.equal(other.proposals.length,0); assert.equal(other.failures[0].code,'PROVIDER_INVALID_DECISION');
 });

@@ -675,7 +675,11 @@ export async function buildFullTreeTaxonomyProposals({
     const expectedItems=items.map(({service,mode})=>({service,mode}));
     const decisions=Array.isArray(suppliedDecisions)?suppliedDecisions:[];
     for(const item of items){
-      const matches=decisions.filter(d=>d.service===item.service && d.mode===item.mode);
+      // MENI TREBA classifies ONE effective service: the decision is paired with the
+      // task's own slot by execution mode. The canonical service name chosen by Gemini
+      // need not repeat the task's wording (09.12.2026: an exact-name match rejected
+      // valid decisions as PROVIDER_INVALID_DECISION).
+      const matches=decisions.filter(d=>d.mode===item.mode);
       const d=matches.length===1?matches[0]:null;
       const handoff=item.mode==='REMOTE'?decodeServiceHandoff(item.handoff):undefined;
       if(d&&['NEEDS_CLARIFICATION','AMBIGUOUS'].includes(d.action)&&d.ambiguityPrompt){
@@ -683,7 +687,7 @@ export async function buildFullTreeTaxonomyProposals({
           ambiguityPrompt:d.ambiguityPrompt,reason:d.ambiguityPrompt,createdAt:new Date().toISOString()});
       } else if(d&&['REUSE_EXISTING','EXTEND_MODE','CREATE_CHILD','CREATE_NEW_BRANCH'].includes(d.action)
         && (item.mode!=='REMOTE'||handoff)){
-        proposals.push({...d,...(handoff?{handoff}:{})});
+        proposals.push({...d,service:item.service,...(handoff?{handoff}:{})});
       } else if(decisions.length){
         recordFailure({status:'RETRYABLE_PROVIDER',code:'PROVIDER_INVALID_DECISION',service:item.service,mode:item.mode},failures);
       }
