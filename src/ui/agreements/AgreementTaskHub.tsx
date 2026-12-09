@@ -31,7 +31,8 @@ import { publicProfileClientService } from '../../data/publicProfileClientServic
 import { noviZahtevId } from '../../lib/idempotencija';
 import { sesijaSada, useSesija } from '../../store/sesija';
 import { izvorSada, useIzvor } from '../../store/uloga';
-import { agreementAttention, agreementChip, awaitsMyConfirmation, awaitsMyRating } from './agreementListModel';
+import { agreementAttention, agreementChip, awaitsMyConfirmation, awaitsMyRating, cancellationDetailsOf, cancellationLine } from './agreementListModel';
+import { agreementCancellationService, cancellationOf, type AgreementCancellations } from '../../data/agreementCancellationClientService';
 import { AgreementStatusChip } from './AgreementStatusChip';
 import { ApplicationSwipeCard } from './ApplicationSwipeCard';
 import { TaskTopBar, type TaskTab } from './TaskTabs';
@@ -54,8 +55,10 @@ function Face({ person, size }: { person: { profileId: string | null; initials: 
 }
 
 /** An agreed person (🤝): avatar on the left with the name under it; rating, price, place and date; remove and a private message. */
-function PersonCard({ person, owner, remote, place, now, rating, onProfile, onOpen, onMessage, onMore, onComplete, onRate, onChanges, onProposeTerm, facts = true, period, onPeriod, periodError }: {
+function PersonCard({ person, owner, remote, place, now, rating, onProfile, onOpen, onMessage, onMore, onComplete, onRate, onChanges, onProposeTerm, facts = true, period, onPeriod, periodError, cancelled }: {
   person: AgreementTaskPerson; owner: boolean; remote: boolean; place: string; now: Date; rating: string | null;
+  /** NOVO-01: "Otkazano {datum} · {ko} · {razlog}" from the server's cancellation read; null while it is not known (the chip still says "Otkazan"). */
+  cancelled?: string | null;
   /** My own marked time for this Dogovor (owner, 25.11.2026): private, it fills my schedule. */ period?: AgreementPeriod | null; onPeriod?: () => void; periodError?: boolean;
   /** The price, place and term; a worker's Pregled already says them above the task owner's row. */ facts?: boolean;
   onProfile: () => void; onOpen: () => void; onMessage: () => void; onMore?: () => void; onComplete: () => void; onRate: () => void;
@@ -113,6 +116,7 @@ function PersonCard({ person, owner, remote, place, now, rating, onProfile, onOp
     {sayAttention ? <View style={s.inline}><View style={s.dot} /><T variant="note" style={s.warn} numberOfLines={2}>{attention!.title}</T></View> : null}
     {waitsOnOther ? <T variant="note" tone="muted">Čeka se odgovor na Vaš predlog izmene.</T> : null}
     {item.problemOtvoren ? <T variant="note" tone="danger">Prijavljen je problem</T> : null}
+    {item.stanje === 'CANCELLED' && cancelled ? <T testID="task-person-cancellation" variant="note" tone="muted">{cancelled}</T> : null}
     {autoConfirm ? <T variant="note" tone="muted">Ako ne odgovorite, završetak se sam potvrđuje: {autoConfirm}.</T> : null}
     <View style={s.personFoot}>
       {step}
@@ -143,6 +147,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   const [periodSnapshot, setPeriodSnapshot] = useState<{ run: number; items: ReadonlyMap<string, AgreementPeriod> } | null>(null);
   const [periodError, setPeriodError] = useState(false);
   const [periodFor, setPeriodFor] = useState<{ id: string; run: number } | null>(null);
+  const [cancellations, setCancellations] = useState<{ run: number; value: AgreementCancellations } | null>(null);
   const periods = periodSnapshot?.items;
   const [apps, setApps] = useState<Apps>(null);
   const appsRef = useRef(apps); useSyncRef(appsRef, apps);
@@ -165,7 +170,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   const load = useCallback(async () => {
     const run = ++generation.current, account = user?.id;
     groupRead.current?.abort(); periodRead.current?.abort(); periodRead.current = null;
-    setPeriodSnapshot(null); setPeriodError(false); setPeriodFor(null);
+    setPeriodSnapshot(null); setPeriodError(false); setPeriodFor(null); setCancellations(null);
     if (owner) { setApps(null); if (!declineFlight.current) setDeciding(null); }
     const controller = new AbortController(); groupRead.current = controller;
     const items = await readOwnAgreementTask(request => source.mojiDogovoriStrana(request), needId, role, title, controller.signal, !!fallbackAgreementId).catch(() => null);
@@ -181,6 +186,10 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
       }, () => { if (owns(run, account) && !read.signal.aborted) setPeriodError(true); })
         .finally(() => { if (periodRead.current === read) periodRead.current = null; });
     }
+    // NOVO-01: when, by whom and why each cancelled Dogovor of the task ended; a failed read leaves the chip alone ("Otkazan").
+    const cancelledIds = (items ?? []).filter(item => item.stanje === 'CANCELLED').map(item => item.id);
+    if (cancelledIds.length && account) void agreementCancellationService.read(cancelledIds, { accountId: account, accountRevision })
+      .then(result => { if (owns(run, account) && result.ok) setCancellations({ run, value: result.podatak }); }, () => {});
     const ids = [...new Set((items ?? []).flatMap(item => item.ucesnici.filter(p => !p.viSte && p.profilId).map(p => p.profilId!)))];
     if (ids.length) publicProfileClientService.javniProfili(ids).then(list => {
       if (owns(run, account)) setProfiles(new Map((Array.isArray(list) ? list : []).map(p => [p.profilId, p])));
@@ -314,7 +323,10 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
       onMessage={() => openAgreement(person.agreementId, 'poruke')}
       period={periods?.get(person.agreementId.toLowerCase()) ?? null} periodError={periodError}
       onPeriod={person.agreement.stanje === 'CONFIRMED' && (periodSnapshot || periodError) ? () => openPeriod(person.agreementId) : undefined}
-      onMore={removable && isLiveAgreement(person.agreement) ? () => setMenuFor(person) : undefined} />;
+      onMore={removable && isLiveAgreement(person.agreement) ? () => setMenuFor(person) : undefined}
+      cancelled={person.agreement.stanje === 'CANCELLED' && cancellations
+        ? (() => { const details = cancellationDetailsOf(cancellationOf(cancellations.value, person.agreementId), person.name); return details ? cancellationLine(details, now) : null; })()
+        : null} />;
     body = <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
       {heading}
       {pane === 'overview' && summary ? <View style={s.overview}>

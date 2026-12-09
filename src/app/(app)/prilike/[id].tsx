@@ -61,20 +61,6 @@ export default function PrilikaDetaljiEkran() {
   const readKey = useMemo(() => ({}), [load]);
   const [cache, setCache] = useState<{ readKey: object; data: PrilikaProjekcija | null }>(() => ({ readKey, data: null }));
   const fresh = resource.data?.prilika?.id === id ? resource.data.prilika : null;
-  const deadlineAt = fresh?.rokZaPrijaveIso === null ? null
-    : typeof fresh?.rokZaPrijaveIso === 'string' ? Date.parse(fresh.rokZaPrijaveIso) : undefined;
-  const [deadlineTick, setDeadlineTick] = useState(0);
-  const deadlineOpen = () => deadlineAt === null || (typeof deadlineAt === 'number' && deadlineAt > Date.now());
-  // Only a real, passed server deadline is named as the reason; an unknown or unreadable one is not a deadline.
-  const deadlinePassed = typeof deadlineAt === 'number' && Number.isFinite(deadlineAt) && deadlineAt <= Date.now();
-  useFocusEffect(useCallback(() => {
-    if (typeof deadlineAt !== 'number' || !Number.isFinite(deadlineAt)) return;
-    const remaining = deadlineAt - Date.now();
-    if (remaining <= 0) return;
-    // Long deadlines are rechecked before scheduling another bounded timer.
-    const timer = setTimeout(() => setDeadlineTick(tick => tick + 1), Math.min(remaining, 2_147_483_647));
-    return () => clearTimeout(timer);
-  }, [deadlineAt, deadlineTick, setDeadlineTick]));
   if (!resource.loading && !resource.error && (cache.readKey !== readKey || cache.data !== fresh)) setCache({ readKey, data: fresh });
   const prilika = fresh ?? ((resource.loading || resource.error) && cache.readKey === readKey ? cache.data : null);
   const relation: TaskRelation = fresh && resource.data ? resource.data.relation : { kind: 'UNKNOWN' };
@@ -126,7 +112,7 @@ export default function PrilikaDetaljiEkran() {
   function compose() {
     // A saved press from before refresh/blur/id/account change cannot navigate.
     if (!fresh || resource.loading || resource.error || resource.data?.request !== readRequest.current
-      || fresh.primaNovePrijave !== true || !deadlineOpen() || relation.kind !== 'NONE') return;
+      || fresh.primaNovePrijave !== true || relation.kind !== 'NONE') return;
     navigate(() => router.navigate({ pathname: '/prilike/[id]/prijava', params: { id: fresh.id } }));
   }
 
@@ -184,8 +170,7 @@ export default function PrilikaDetaljiEkran() {
       : undefined}
     need={prilika} fit={fit} reliabilityPercent={reliabilityPercent} loading={!!id && resource.loading} error={!!resource.error} missing={!fresh}
     stale={!!prilika && (resource.loading || !!resource.error)} busy={busy} canRetry={!!id}
-    canApply={!!fresh && fresh.primaNovePrijave === true && deadlineOpen() && relation.kind === 'NONE'}
-    deadlinePassed={deadlinePassed}
+    canApply={!!fresh && fresh.primaNovePrijave === true && relation.kind === 'NONE'}
     // When applying is not possible the screen says why and leads back to the other tasks, never to a dead end.
     onOtherTasks={() => navigate(() => router.navigate('/zadaci'))}
     relation={fresh ? relation : { kind: 'UNKNOWN' }}

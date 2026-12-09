@@ -33,7 +33,6 @@ const sandbox = {
   sameFactValue: (a, b) => JSON.stringify(a) === JSON.stringify(b),
   decodeServiceHandoff: require('../supabase/functions/_shared/serviceHandoff.mjs').decodeServiceHandoff,
   clarificationQuestion: require('../supabase/functions/_shared/conversationIntent.mjs').clarificationQuestion,
-  decodeTaskApplicationDeadlineFact: contract('src/contracts/taskApplicationDeadline.ts').decodeTaskApplicationDeadlineFact,
   calendarInstant: contract('src/lib/calendarTime.ts').calendarInstant,
   NEED_FACT_V2_DEFINITIONS: contract('src/contracts/needFactsV2.ts').NEED_FACT_V2_DEFINITIONS,
   INTERVIEW_NEED_FACT_V2_KEYS: contract('src/contracts/needFactsV2.ts').AI_PROPOSABLE_NEED_FACT_V2_KEYS,
@@ -1263,8 +1262,9 @@ test('41ae1cb6: a place with street and number, or as workPoints, reaches the ge
   assert.equal(geo({ mode: 'STATIONARY', start: { city: 'Beograd', street: { name: 'x' } } }), null);
 });
 
-test('Dopuna 7: no separate application deadline — never proposed, never asked, no switch', () => {
+test('Dopuna 7/8: no application deadline — not in the registry, never proposed, never asked, no switch', () => {
   assert.doesNotMatch(source, /USKOCI_TASK_AI_APPLICATION_DEADLINE_V1|applicationDeadlineEnabled|Samo da proverim rok za prijave|ROK ZA PRIJAVE/);
-  assert.match(source, /\.filter\(key => key !== 'need\.response_deadline'\);/);
-  assert.doesNotMatch(source, /questionKey: \[[^\]]*'need\.response_deadline'/);
+  // WI-62 (Dopuna 8): the fact is gone from the registry itself, so the Edge needs no filter and never names it.
+  assert.doesNotMatch(source, /need\.response_deadline|Rok za prijave/);
+  assert.equal(Object.hasOwn(contract('src/contracts/needFactsV2.ts').NEED_FACT_V2_DEFINITIONS, 'need.response_deadline'), false);
 });

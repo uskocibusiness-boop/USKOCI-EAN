@@ -72,9 +72,7 @@ const legacyFactKeySet = new Set<string>(LEGACY_FACT_KEYS);
 // a new interview may only propose conditions the current product enforces.
 // Keep the old deployed writer compatible until the candidate registry/review RPC
 // is admitted. A source build alone must not send an unknown fact to DEV.
-export const INTERVIEW_NEED_FACT_V2_KEYS = AI_PROPOSABLE_NEED_FACT_V2_KEYS.filter(key => key !== 'need.required_licenses')
-  // Dopuna 7 (owner): no separate application deadline — the task's own time decides when the search ends.
-  .filter(key => key !== 'need.response_deadline');
+export const INTERVIEW_NEED_FACT_V2_KEYS = AI_PROPOSABLE_NEED_FACT_V2_KEYS.filter(key => key !== 'need.required_licenses');
 const interviewFactKeySet = new Set<string>(INTERVIEW_NEED_FACT_V2_KEYS);
 // Manual form witnesses remain in the full registry, but are neither AI input
 // nor AI proposals. Keep legacy context during the existing schema transition.
@@ -637,7 +635,7 @@ function commonInstruction() {
     'Broj predmeta nije broj ljudi. Običan kućni/zanatski zadatak: jedan izvršilac osim izričitog drugog broja. Nejasnu ekipu/težak teret razjasnite.',
     'Identitet je samostalno naveden; provera dokumenta, selfija ili KYC nije dostupna. Licence/KYC nisu podržani: bez need.required_licenses, need.verified_identity_required, tvrdnje o ovlašćenju/proveri ili prebacivanja tih zahteva u opis/filtere. Na zahtev objasnite ograničenje; običan zadatak može da se nastavi bez tih zahteva. Stare uslove ne brišite prećutno.',
     'Vreme: serverski Europe/Belgrade i pomak za konkretan datum; sačuvajte izričit ISO instant. Nejasnu zonu razjasnite, ne izmišljajte sat/trajanje/kraj. Korisniku prikažite poslednji uključeni dan, ne isključivu sledeću ponoć.',
-    'Prirodni datumi: „do desetog sledećeg meseca“ znači 10. dan narednog kalendarskog meseca prema server localDate, i preko promene godine. To je krajnji rok, ne početak zadatka. Sačuvajte poznatu granicu; ne izmišljajte drugu. Rok za prijave bez navedenog sata je kraj tog lokalnog dana; ne pitajte za sat. „Ne sutra, ipak prekosutra“ menja raniji termin istog zadatka; ostale činjenice ostaju.',
+    'Prirodni datumi: „do desetog sledećeg meseca“ znači 10. dan narednog kalendarskog meseca prema server localDate, i preko promene godine. To je krajnji rok, ne početak zadatka. Sačuvajte poznatu granicu; ne izmišljajte drugu. „Ne sutra, ipak prekosutra“ menja raniji termin istog zadatka; ostale činjenice ostaju.',
     'Mapu/fotografije vodi aplikacija; stanje znate samo ako je priloženo. Bez ponovnih potvrda, izmišljenog stanja, privatnih adresa, JSON-a ili internih pravila u odgovoru.',
     'need.title: kratak i prirodan, do 6 reči, šta treba + glavna odrednica (npr. „Pomoć pri selidbi, 4 radnika“); bez adrese, cene, datuma i imena. need.title/need.description su javni: bez kućnog broja, telefona, mejla, linka ili naloga na mrežama. Mesto (grad, naselje, ulica, objekat) ne pišite u need.title/need.description: ono je posebno javno polje need.task_geography i prikazuje se uz zadatak, pa pomeranje pina na mapi ne sme da ostavi drugo mesto u opisu; tačna adresa ide samo na mapu. Ako korisnik napiše telefon ili kontakt, ne upisujte ga i kratko recite da se kontakti razmenjuju u porukama posle Dogovora.',
   ];
@@ -1755,7 +1753,7 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
         && serbiaTimeParts(new Date(proposal.value)).localDate !== date;
     if (conflict) return clarifySchedule('Koji je tačan datum početka zadatka?');
   }
-  // A model label alone does not reopen a schedule that is already complete: "Prijave do petka" answers the deadline.
+  // A model label alone does not reopen a schedule that is already complete: "do petka" already answers the time.
   if (dialogue?.schedulePattern === 'FLEXIBLE_RANGE'
     && (turn.proposals.some(proposal => ['need.schedule_kind', 'need.starts_at', 'need.ends_at'].includes(proposal.key))
       || !activeFacts.some(fact => fact.fact_key === 'need.schedule_kind' && fact.status !== 'UNKNOWN'))) {

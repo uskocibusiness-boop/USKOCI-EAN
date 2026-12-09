@@ -152,13 +152,16 @@ const precise='2026-12-08T12:00:00.123456Z', nextMicro='2026-12-08T12:00:00.1234
 const key='a'.repeat(32), anchor={version:'DISCOVERY_V1',filterKey:key,timeAt:precise,publishedThrough:precise,expiresAt:'2026-12-08T12:30:00.123456Z'};
 const discoveryItem=(patch={})=>({id:id(30),revision:1,sortAt:precise,publishedAt:precise,title:'Zadatak',category:'Prevod',status:'PUBLISHED',scheduleKind:'FLEXIBLE',startsAt:null,endsAt:null,
  executionLocationMode:'STATIONARY',executionScopes:['ON_SITE','REMOTE'],taskCountryCode:'RS',taskTimezone:'Europe/Belgrade',verifiedIdentityRequired:false,approximateCity:'Novi Sad',approximateArea:'Liman',pin:{lat:45.25,lng:19.84,precision:'COARSE_1KM'},requiredSlots:2,coveredSlots:0,
- requiredSkills:[],requiredTools:[],requiredVehicles:[],requiredLicenses:[],minimumExperienceYears:null,priceMode:'MY_PRICE',requesterPriceRsd:1200,priceBasis:'HOURLY',requesterProfileId:id(31),responseDeadline:nextMicro,acceptsApplications:true,publicTopology:null,criticalConditions:[],...patch});
+ requiredSkills:[],requiredTools:[],requiredVehicles:[],requiredLicenses:[],minimumExperienceYears:null,priceMode:'MY_PRICE',requesterPriceRsd:1200,priceBasis:'HOURLY',requesterProfileId:id(31),responseDeadline:null,acceptsApplications:true,publicTopology:null,criticalConditions:[],...patch});
 const pageResult=(items,patch={})=>({version:'DISCOVERY_V1',mode:'PAGE',asOf:precise,filterKey:key,anchor,items,hasMore:false,nextCursor:null,counts:{kind:'exact_live',observedAt:precise,mapped:1,listed:1,inArea:1,withoutPoint:0,undated:1},availability:{hasKnownWorkMode:true,hasKnownSchedule:false,priceModes:['MY_PRICE']},...patch});
-test('task discovery compares actual PostgreSQL microseconds for deadline, interval, sort and anchor',()=>{
+test('task discovery compares actual PostgreSQL microseconds for interval, sort and anchor; the retired deadline key is only a transition null',()=>{
  const h=harness(),{decodeDiscoveryV1Page:decode}=h.load('src/data/discoveryV1Contract.ts');
  assert.equal(decode(pageResult([discoveryItem()])).items[0].acceptsApplications,true);
  assert.equal(decode(pageResult([discoveryItem({startsAt:precise,endsAt:nextMicro})])).items.length,1);
- for(const [patch,code] of [[{publishedAt:nextMicro},'SORT_MISMATCH'],[{responseDeadline:precise},'ACCEPTS_MISMATCH'],[{startsAt:nextMicro,endsAt:precise},'INTERVAL'],[{responseDeadline:'2026-02-30T12:00:00Z'},'DEADLINE']])
+ const {responseDeadline:_retired,...withoutDeadline}=discoveryItem();
+ assert.equal(decode(pageResult([withoutDeadline])).items.length,1);
+ assert.equal(Object.hasOwn(decode(pageResult([discoveryItem()])).items[0],'responseDeadline'),false);
+ for(const [patch,code] of [[{publishedAt:nextMicro},'SORT_MISMATCH'],[{acceptsApplications:false},'ACCEPTS_MISMATCH'],[{coveredSlots:2},'ACCEPTS_MISMATCH'],[{startsAt:nextMicro,endsAt:precise},'INTERVAL'],[{responseDeadline:precise},'DEADLINE']])
   assert.throws(()=>decode(pageResult([discoveryItem(patch)])),new RegExp(code));
  assert.throws(()=>decode(pageResult([discoveryItem()],{anchor:{...anchor,publishedThrough:nextMicro}})),/ANCHOR_WINDOW/);
  const original=discoveryItem(), decoded=decode(pageResult([original]));original.executionScopes.pop();assert.deepEqual(decoded.items[0].executionScopes,['ON_SITE','REMOTE']);
@@ -203,11 +206,14 @@ const taskReview=(patch={})=>({reviewId:id(40),accountId,conversationId,draftId:
  displayedContentDigest:'a'.repeat(64),factsRevision:'b'.repeat(64),sourceTurnRevision:8,geographyRevision:'c'.repeat(64),expiresAt:'2026-12-08T12:30:00Z',
  responseDeadline:null,publicProjection:[],ownerPrivateProjection:[],location:{taskCountryCode:'RS',geography:{mode:'REMOTE'},exactAddress:null,accessNotes:null,resolvedLocation:null},missingRequired:[],canAccept:true,safety:'ALLOW',...patch});
 const reviewFact=(key,value,patch={})=>({id:null,key,value,displayValue:'Potvrđeno',privacyClass:'PUBLIC',source:'EXPLICIT_USER_ANSWER',status:'CONFIRMED',...patch});
-test('task review exact deadline agrees with publication and rejects non-string structured enums',()=>{
+test('task review carries no application deadline and rejects non-string structured enums',()=>{
  const h=harness(),{decodeAiTaskReview:decode}=h.load('src/data/aiTaskReviewClientService.ts');
- const fact=reviewFact('need.response_deadline',{kind:'AT',at:precise});
- assert.ok(decode(taskReview({responseDeadline:precise,publicProjection:[fact]}),accountId));
- assert.equal(decode(taskReview({responseDeadline:nextMicro,publicProjection:[fact]}),accountId),null);
+ // WI-62: the retired key is read for shape only (null now, an instant in stored history) and never carried.
+ const {responseDeadline:_retired,...withoutDeadline}=taskReview();
+ assert.ok(decode(withoutDeadline,accountId));
+ assert.equal(Object.hasOwn(decode(taskReview({responseDeadline:precise}),accountId),'responseDeadline'),false);
+ assert.equal(decode(taskReview({responseDeadline:'2026-02-30T12:00:00Z'}),accountId),null);
+ assert.equal(decode(taskReview({publicProjection:[reviewFact('need.response_deadline',{kind:'AT',at:precise})]}),accountId),null);
  for(const [key,value] of [['need.price_mode','MY_PRICE'],['need.price_basis','HOURLY'],['need.schedule_kind','FLEXIBLE']]){
   const normal=reviewFact(key,value);assert.ok(decode(taskReview({publicProjection:[normal]}),accountId));
   for(const patch of [{value:[value]},{source:['EXPLICIT_USER_ANSWER']},{status:['CONFIRMED']}])
@@ -217,7 +223,7 @@ test('task review exact deadline agrees with publication and rejects non-string 
 });
 test('task prepare and replacement acceptance cannot be retargeted by changing reviewed metadata during the RPC',async()=>{
  const h=harness(),svc=h.load('src/data/aiTaskReviewClientService.ts').aiTaskReviewClientService;let finish;
- const review=taskReview(),req={conversationId,responseDeadline:null};h.set(()=>new Promise(resolve=>{finish=resolve;}));
+ const review=taskReview(),req={conversationId};h.set(()=>new Promise(resolve=>{finish=resolve;}));
  const pending=svc.prepare(req);req.conversationId=other;finish(response(review));assert.equal((await pending).ok,true);
  const replace=taskReview({replacement:{version:'TASK_REPLACEMENT_V1',sourceNeedId:review.draftId,sourceRevision:5,sourceFingerprint:'d'.repeat(64),targetNeedId:id(42),targetBaseRevision:0}});
  const command={reviewId:replace.reviewId,clientRequestId:requestId,needId:id(42),needRevision:1,state:'ACCEPTED',evaluation:null,published:null,authoritative:true};

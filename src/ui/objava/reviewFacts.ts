@@ -230,16 +230,6 @@ export function blankList(fact: Readonly<{ key: NeedFactV2Key; value: unknown }>
 }
 
 /**
- * The words of the application deadline, as the people who apply read them ("Prijave do 12. okt · 12:15", in Serbian time, named so on a
- * phone in another zone). No deadline is "Bez posebnog roka" and no more: the part is named "Prijave", and what it means that there is none (the
- * search goes on until the task is filled or its owner stops it) is a sentence the screen does not need (rule J5, one sentence of explanation).
- */
-export function deadlineWords(responseDeadline: string | null, decision?: 'UNSPECIFIED' | 'NONE' | 'AT'): string {
-  return decision === 'UNSPECIFIED' ? 'Rok za prijave još nije određen'
-    : responseDeadline ? `Prijave do ${dogovorenoVreme(responseDeadline)}` : 'Bez posebnog roka';
-}
-
-/**
  * What the owner reads in the frame of the exact address (his and nobody else's, until a Dogovor): the confirmed places in their short
  * words, the address as it was stored when it says more than those lines, what he wrote about getting in, and how many of the points
  * are still to be confirmed. The words of the places are the confirmed points' own (`ownerPlaceLines`), so a pin moved after the

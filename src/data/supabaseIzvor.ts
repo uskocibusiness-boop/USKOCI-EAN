@@ -73,7 +73,7 @@ function openTaskRow(item: Record<string, any>) {
     minimum_experience_years: item.minimumExperienceYears, verified_identity_required: item.verifiedIdentityRequired,
     task_country_code: item.taskCountryCode, task_timezone: item.taskTimezone,
     mode: item.priceMode, requester_price_rsd: item.requesterPriceRsd, price_basis: item.priceBasis,
-    requester_profile_id: item.requesterProfileId, response_deadline: item.responseDeadline,
+    requester_profile_id: item.requesterProfileId,
     remaining_search_closed_at: null,
     // The list RPC does not authorize a description. Keep the safe fallback for
     // downstream readers, but never promote an unexpected server field to public UI.
@@ -419,8 +419,6 @@ export const supabaseIzvor: SupabaseIzvor = {
       || !Number.isSafeInteger(data.covered_slots) || data.covered_slots < 0) {
       throw new Error('TASK_CAPACITY_INVALID');
     }
-    const rok = data.response_deadline;
-    if (rok !== null && !validPublicInstant(rok)) throw new Error('TASK_DEADLINE_INVALID');
     const remainingClosedAt = data.remaining_search_closed_at;
     if (remainingClosedAt !== null && !validPublicInstant(remainingClosedAt)) throw new Error('TASK_REMAINING_SEARCH_STATE_INVALID');
     const remainingClosed = remainingClosedAt !== null;
@@ -434,8 +432,7 @@ export const supabaseIzvor: SupabaseIzvor = {
       naslov: data.title,
       statusTekst: !remainingClosed && ['PUBLISHED', 'SELECTION'].includes(data.status) ? 'Traži ponude' : 'Prijave zatvorene',
       primaNovePrijave: !remainingClosed && ['PUBLISHED', 'SELECTION'].includes(data.status)
-        && data.required_slots > data.covered_slots && (rok === null || Date.parse(rok) > Date.now()),
-      rokZaPrijaveIso: rok,
+        && data.required_slots > data.covered_slots,
       ...publicTaskContext(data),
       pokrivenost: pokrivenost(data.required_slots, data.covered_slots),
       uslovi: [...(data.required_skills || []), ...(data.required_tools || []), ...(data.required_vehicles || [])],

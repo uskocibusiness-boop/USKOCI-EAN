@@ -119,8 +119,6 @@ export type PrilikaProjekcija = {
   statusTekst: string;
   /** Task-level read gate only; recheck its server deadline before navigation. Not worker eligibility. */
   primaNovePrijave?: boolean;
-  /** Public server-owned deadline. Null means no cutoff; undefined means unknown. */
-  rokZaPrijaveIso?: string | null;
   podrucjeTekst: string;
   taskCountryCode?: string;
   taskTimezone?: string;

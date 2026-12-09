@@ -18,7 +18,9 @@ test('owner card: one price format, place, term and "2 od 3 osobe" with the chos
   const s=model.agreementTaskSummary({key:'k',items:[row('a'),row('b'),row('c',{stanje:'CANCELLED'})]});
   assert.equal(s.myRole,'narucilac'); assert.equal(s.priceText,'1.200 RSD/sat po osobi');
   assert.equal(s.placeText,'Liman · Novi Sad'); assert.equal(s.whenText,'28. novembar u 10:00');
-  assert.equal(model.fillText(s),'2 od 3 osobe'); assert.deepEqual(s.people.map(p=>p.name),['Radnik a','Radnik b']);
+  assert.equal(model.fillText(s),'2 od 3 osobe');
+  // Dopuna 7 t.5: the live people lead and the cancelled one stays after them (the hub says "Ranije"), never dropped.
+  assert.deepEqual(s.people.map(p=>[p.name,p.agreement.stanje]),[['Radnik a','CONFIRMED'],['Radnik b','CONFIRMED'],['Radnik c','CANCELLED']]);
   assert.equal(s.description,'Nošenje nameštaja.');
 });
 
@@ -93,4 +95,14 @@ test('completion per person: the card offers the next step and opens the existin
   const step="if (!pageDrawn || !completionAsked.current || !canComplete || !formCurrent()) return;";
   has(page,step,'the review opens only when this screen would allow it, and only from a commit that draws the page');
   assert.ok(page.indexOf(step) > 0 && page.indexOf(step) < page.indexOf("if (!foreground || (resumeRequired && !keepsContent)) return"),'the hook stays before the early returns');
+});
+
+test('NOVO-01: a cancelled Dogovor on the task screen says when, who and why, from the server read, never guessed', () => {
+  const hub=read('src/ui/agreements/AgreementTaskHub.tsx');
+  has(hub,"const cancelledIds = (items ?? []).filter(item => item.stanje === 'CANCELLED').map(item => item.id);",'only the cancelled Dogovori of this task are asked');
+  has(hub,"agreementCancellationService.read(cancelledIds, { accountId: account, accountRevision })",'the one existing reader (rpc_agreement_cancellation_v1), bound to this account');
+  has(hub,"{item.stanje === 'CANCELLED' && cancelled ? <T testID=\"task-person-cancellation\"",'the line stands on the person\'s own card');
+  has(hub,"setCancellations(null);",'a new read forgets the old answer');
+  const list=read('src/ui/agreements/agreementListModel.ts');
+  has(list,"return ['Otkazano' + (when ? ` ${when}` : ''), by, reason].filter(part => part.length > 0).join(' · ');",'the same words as the Dogovori list');
 });

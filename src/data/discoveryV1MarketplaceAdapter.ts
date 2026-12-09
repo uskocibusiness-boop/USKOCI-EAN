@@ -63,7 +63,7 @@ function rawItem(item:DiscoveryV1Item):Record<string,unknown>{
     required_licenses:item.requiredLicenses,minimum_experience_years:item.minimumExperienceYears,
     verified_identity_required:item.verifiedIdentityRequired,task_country_code:item.taskCountryCode,task_timezone:item.taskTimezone,
     mode:item.priceMode,requester_price_rsd:item.requesterPriceRsd,price_basis:item.priceBasis,requester_profile_id:item.requesterProfileId,
-    response_deadline:item.responseDeadline,remaining_search_closed_at:null,description:'',
+    remaining_search_closed_at:null,description:'',
     need_geography:item.publicTopology===null?null:{public_topology:item.publicTopology},
     need_requirement_details:item.criticalConditions===null?null:{critical_conditions:item.criticalConditions} };
 }
@@ -86,7 +86,7 @@ function projectOpportunity(item:DiscoveryV1Item):PrilikaProjekcija & {revision:
   const detail=item.executionScopes===undefined ? baseDetail : {...baseDetail,executionScopes:item.executionScopes};
   const remote=detail.rezimLokacije==='REMOTE', covered=Math.min(item.requiredSlots,item.coveredSlots);
   return { id:item.id,revision:item.revision,naslov:item.title,opis:'',detalji:detail,statusTekst:'Traži ponude',
-    primaNovePrijave:item.acceptsApplications,rokZaPrijaveIso:item.responseDeadline,
+    primaNovePrijave:item.acceptsApplications,
     podrucjeTekst:remote?'Na daljinu':podrucjeTekst(item.approximateArea,item.approximateCity),
     taskCountryCode:item.taskCountryCode ?? undefined,taskTimezone:item.taskTimezone ?? undefined,schedule,
     vremeTekst:needScheduleText(schedule,item.taskTimezone ?? undefined),

@@ -20,7 +20,6 @@ export const applicationSelectionErrors: Readonly<Record<string, string>> = {
   NEED_NOT_FOUND: 'Zadatak više nije dostupan.',
   NEED_NOT_OPEN: 'Zadatak više ne prima prijave.',
   NEED_REMAINING_SEARCH_CLOSED: 'Zadatak više ne prima nove prijave. Osvežite zadatak.',
-  RESPONSE_WINDOW_EXPIRED: 'Rok za prijave je istekao.',
   NEED_EXECUTION_WINDOW_EXPIRED: 'Vreme za ovaj zadatak je prošlo. Nove prijave i izbor više nisu dostupni.',
   STALE_REVIEW_REQUIRED: 'Zadatak ili prijava su promenjeni. Pregledajte trenutne podatke pre novog izbora.',
   NEED_REVISION_MISMATCH: 'Zadatak je promenjen. Pregledajte trenutne uslove pre nove prijave.',
@@ -101,7 +100,6 @@ const conclusiveSubmitSqlstate: Readonly<Record<string, string>> = {
   NEED_NOT_FOUND: 'P0002',
   NEED_NOT_OPEN: '22023',
   OWN_NEED: '42501',
-  RESPONSE_WINDOW_EXPIRED: '22023',
   NEED_EXECUTION_WINDOW_EXPIRED: 'PT409',
   STALE_REVIEW_REQUIRED: 'P0001',
   PROFILE_NOT_OWNED_BY_ACCOUNT: '42501',
@@ -168,7 +166,7 @@ export function conclusiveApplicationRefusal(result: Ishod<unknown>): result is 
  * collision or concurrency error remains an unknown outcome. */
 const conclusiveSelectionSqlstate: Readonly<Record<string, string>> = {
   NEED_NOT_FOUND: 'P0002', NOT_REQUESTER: '42501', NEED_NOT_OPEN: 'P0001',
-  RESPONSE_WINDOW_EXPIRED: 'P0001', NEED_EXECUTION_WINDOW_EXPIRED: 'PT409',
+  NEED_EXECUTION_WINDOW_EXPIRED: 'PT409',
   STALE_REVIEW_REQUIRED: 'P0001', RESPONSE_NOT_FOUND: 'P0002', RESPONSE_NOT_SELECTABLE: 'P0001',
   WORKER_PROFILE_NOT_READY: 'P0001', WORKER_NO_LONGER_ELIGIBLE: 'P0001',
   WORKER_CALENDAR_CONFLICT: 'P0001', NEED_FIXED_INTERVAL_INVALID: '22023',

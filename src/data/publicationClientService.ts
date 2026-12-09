@@ -1,9 +1,8 @@
-import type { PublicationDecision, PublicationEvaluation, PublicationNotReadyCode, PublicationRequest, PublishNeedCommand, PublishNeedReceipt } from '../contracts/publication';
+import type { PublicationDecision, PublicationEvaluation, PublicationNotReadyCode, PublicationRequest } from '../contracts/publication';
 import type { LocationSlot } from '../contracts/location';
-import { calendarInstant } from '../lib/calendarTime';
 import { sesijaSada } from '../store/sesija';
 import type { Ishod } from './ports';
-import { failure, positiveInteger, readOwnedResult, readReceipt, record, sameId, timestamp, uuid } from './serverReceipt';
+import { failure, positiveInteger, readOwnedResult, record, sameId, timestamp, uuid } from './serverReceipt';
 import { supabaseKlijent } from './supabaseClient';
 
 const COPY: Readonly<Record<string, string>> = {
@@ -22,7 +21,6 @@ const COPY: Readonly<Record<string, string>> = {
   POLICY_BUNDLE_NOT_READY: 'Provera pravila trenutno nije dostupna. Nacrt je sačuvan.',
   POLICY_CONTENT_NOT_READY: 'Provera pravila trenutno nije dostupna. Nacrt je sačuvan.',
   PUBLICATION_LOCATION_INCOMPLETE: 'Potvrdite sve potrebne tačke lokacije pre objave.',
-  RESPONSE_DEADLINE_INVALID: 'Rok za prijave mora biti u budućnosti.',
   FIXED_WINDOW_START_PASSED: 'Početak termina je već prošao. Izmenite termin, pa objavi zadatak.',
   IDEMPOTENCY_KEY_REUSED: 'Zadatak se promenio od prethodnog pokušaja.',
 };
@@ -94,29 +92,6 @@ export const publicationClientService = {
           }
           return result;
         } finally { clearTimeout(timer); }
-      },
-    });
-  },
-  publish(command: PublishNeedCommand): Promise<Ishod<PublishNeedReceipt>> {
-    if (!validRequest(command) || !sequence(command?.decisionSequence) || command.confirmed !== true
-      || typeof command.clientRequestId !== 'string' || command.clientRequestId.trim() !== command.clientRequestId
-      || command.clientRequestId.length < 8 || command.clientRequestId.length > 200
-      || (command.responseDeadline !== null && calendarInstant(command.responseDeadline) === null)) return invalid();
-    command = { ...command };
-    // An elapsed deadline may recover an already committed receipt. Only B07 can
-    // distinguish recovery from a new publication; do not reject it on the client.
-    return readReceipt({ rpc: 'rpc_publish_need_canonical', args: { p_need_id: command.needId,
-      p_expected_revision: command.expectedRevision, p_decision_sequence: command.decisionSequence,
-      p_response_deadline: command.responseDeadline, p_client_request_id: command.clientRequestId },
-      errors: COPY, write: true, fallback: 'NEED_PUBLISH_UNCONFIRMED', invalid: 'PUBLICATION_INVALID_RESPONSE',
-      decode(raw): PublishNeedReceipt | null {
-        const value = record(raw);
-        if (!value || !only(value, ['needId', 'status', 'publishedAt', 'responseDeadline', 'idempotentReplay'])
-          || !sameId(value.needId, command.needId) || value.status !== 'PUBLISHED' || !timestamp(value.publishedAt)
-          || typeof value.idempotentReplay !== 'boolean'
-          || (command.responseDeadline === null ? value.responseDeadline !== null
-            : calendarInstant(value.responseDeadline) === null || calendarInstant(value.responseDeadline) !== calendarInstant(command.responseDeadline))) return null;
-        return value as unknown as PublishNeedReceipt;
       },
     });
   },

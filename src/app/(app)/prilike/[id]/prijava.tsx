@@ -181,8 +181,6 @@ export default function Prijava() {
       if (!Number.isSafeInteger(price) || price < 1 || price > 2_147_483_647 || !Number.isSafeInteger(people) ||
           people < 1 || people > data.need.pokrivenost.preostalo) { setValidation('Unesite cenu u dinarima i broj ljudi koji staje u preostala mesta.'); return; }
       if (data.profile.stanje !== 'ACTIVE' || data.opportunity.primaNovePrijave !== true) { setValidation('Proverite trenutni zadatak i aktivan radni profil.'); return; }
-      const deadline = data.opportunity.rokZaPrijaveIso;
-      if (typeof deadline === 'string' && Date.parse(deadline) <= Date.now()) { setValidation('Rok za prijave je istekao. Osvežite zadatak.'); return; }
       // Contacts are exchanged after the Agreement; the note stays here to be edited.
       if (textHasContact(draft.note)) { setValidation(APPLICATION_NOTE_CONTACT_MESSAGE); return; }
       const providerCapacity = data.capacity?.capacity === 'UNKNOWN' ? (draft.capacityDeclarationRevision === 0 && draft.capacityCategoryId === data.capacity.categoryId && draft.capacityNeedRevision === data.need.revizija ? draft.providerCapacity : undefined) : data.capacity?.capacity;

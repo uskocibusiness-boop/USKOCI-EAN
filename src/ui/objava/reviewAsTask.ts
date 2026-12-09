@@ -25,9 +25,9 @@ import { publicAnchorPoint } from './reviewFacts';
  * - the person is the owner as the public profile read says it, and nobody when it could not be read (no name, no rating).
  */
 
-/** The part of a review this needs: the public facts, the deadline and the place (for the approximate point only). */
+/** The part of a review this needs: the public facts and the place (for the approximate point only). */
 export type ReviewSource = Readonly<{
-  reviewId: string; draftId: string | null; responseDeadline: string | null; location: NeedLocationInput | null;
+  reviewId: string; draftId: string | null; location: NeedLocationInput | null;
   publicProjection: readonly Readonly<{ key: NeedFactV2Key; value: unknown; privacyClass: 'PUBLIC' | 'PRIVATE'; status: string }>[];
 }>;
 
@@ -79,8 +79,6 @@ export function reviewAsTask(review: ReviewSource, person: PreviewPerson | null 
     naslov: text('need.title') ?? '',
     ...(description ? { opis: description } : {}),
     statusTekst: 'Traži ponude',
-    // `null` is "no cutoff"; the review's own deadline is exactly what the published task will carry.
-    rokZaPrijaveIso: review.responseDeadline,
     detalji: {
       kategorija: text('need.category') ?? '', geografija: geography, rezimLokacije: geography?.mode ?? null,
       zahtevi: { vestine: skills, alati: tools, vozila: vehicles, dozvole: terms('need.required_licenses'),

@@ -5,7 +5,6 @@ import { decodeTaxonomySemanticReviewCandidates, decodeTypedCatalogReviewCandida
 import { isNeedFactV2Key, MAX_NEED_FACT_V2_PAYLOAD, NEED_FACT_V2_DEFINITIONS, type NeedFactV2Key } from '../contracts/needFactsV2';
 import type { PublicationEvaluation, PublishNeedReceipt } from '../contracts/publication';
 import { normalizeNeedLocation, normalizeTaskGeography, locationRevision, needExecutionScopes } from '../lib/location';
-import { calendarInstant } from '../lib/calendarTime';
 import { countryCode } from '../lib/market';
 import { sesijaSada } from '../store/sesija';
 import type { Ishod } from './ports';
@@ -15,7 +14,6 @@ import { REVIEW_FACT_COPY, reviewStartPassed } from './reviewFactProblem';
 export { reviewFactProblem } from './reviewFactProblem';
 import type { LocationSlot } from '../contracts/needFactsV2';
 import { failure, positiveInteger, readOwnedResult, record, sameId, timestamp, uuid, type ReceiptAccount } from './serverReceipt';
-import { applicationDeadlineIso, decodeTaskApplicationDeadlineFact } from '../contracts/taskApplicationDeadline';
 import { supabaseKlijent } from './supabaseClient';
 
 export type AiTaskReviewFact = Readonly<{
@@ -38,7 +36,7 @@ export type AiTaskReplacement = Readonly<{
 export type AiTaskReviewEnvelope = Readonly<{
   reviewId: string; accountId: string; conversationId: string; schemaVersion: 'NEED_FACT_V2'; draftId: string | null; draftRevision: number;
   displayedContentDigest: string; factsRevision: string; sourceTurnRevision: number; geographyRevision: string;
-  expiresAt: string; responseDeadline: string | null;
+  expiresAt: string;
   publicProjection: readonly AiTaskReviewFact[]; ownerPrivateProjection: readonly AiTaskReviewFact[];
   location: NeedLocationInput | null; missingRequired: readonly NeedFactV2Key[]; canAccept: boolean; safety: AiNeedSafety;
   /** Optional during the staged rollout; all five classification fields arrive together. */
@@ -62,7 +60,7 @@ export type AiTaskReviewRead = Readonly<{ review: AiTaskReviewEnvelope; command:
 /** Background moderation state of a shown review. Never a decision and never a reason to publish. */
 export type AiTaskPreEvaluation = Readonly<{ state: 'READY' | 'PENDING' | 'ACCEPTED' | 'SKIPPED' }>;
 export type AiTaskReviewPrepare = Readonly<{
-  conversationId: string; responseDeadline: string | null;
+  conversationId: string;
   location?: Readonly<{ expectedRevision: string; value: NeedLocationInput }>;
 }>;
 
@@ -87,7 +85,6 @@ const COPY: Readonly<Record<string, string>> = {
   LOCATION_BINDING_CHANGED: 'Mesto je promenjeno. Ponovo označite potrebne tačke.',
   ACCOUNT_CLOSING: 'Nalog se zatvara i ne može da objavi novi zadatak.',
   REQUESTER_PROFILE_NOT_READY: 'Dopunite svoj profil pre objave.',
-  RESPONSE_DEADLINE_INVALID: 'Rok za prijave mora biti u budućnosti.',
   ...REVIEW_FACT_COPY,
   // Refusals a person causes on the accept path (deep read 7.21); unmapped they read "Ishod radnje nije potvrđen".
   NO_MATERIAL_CHANGE: 'Nijedan podatak nije promenjen. Izmenite nešto ili se vratite na zadatak.',
@@ -106,7 +103,6 @@ const scope = (): ReceiptAccount | null => { const s = sesijaSada(); return s.us
 const current = (s: ReceiptAccount) => { const now = sesijaSada(); return now.user?.id === s.accountId && now.accountRevision === s.accountRevision; };
 const invalid = <T>(): Promise<Ishod<T>> => Promise.resolve(failure('TASK_REVIEW_INPUT_INVALID', COPY.TASK_REVIEW_INPUT_INVALID));
 function validValue(key: NeedFactV2Key, value: unknown): boolean {
-  if (key === 'need.response_deadline') return decodeTaskApplicationDeadlineFact(value) !== null;
   const type = NEED_FACT_V2_DEFINITIONS[key].valueType;
   if (type === 'TEXT_ARRAY') return Array.isArray(value) && value.length <= 100 && value.every(x => text(x, 1000));
   if (type === 'BOOLEAN') return typeof value === 'boolean';
@@ -134,22 +130,25 @@ export function decodeAiTaskReview(raw: unknown, accountId: string): AiTaskRevie
   const r = record(raw);
   const baseKeys = ['reviewId', 'accountId', 'conversationId', 'schemaVersion', 'draftId', 'draftRevision',
     'displayedContentDigest', 'factsRevision', 'sourceTurnRevision', 'geographyRevision', 'expiresAt',
-    'responseDeadline', 'publicProjection', 'ownerPrivateProjection', 'location', 'missingRequired',
+    'publicProjection', 'ownerPrivateProjection', 'location', 'missingRequired',
     'canAccept', 'safety'];
   const classificationKeys = ['classificationState','classificationCandidates','classificationCatalogVersion',
     'classificationCatalogFingerprint','reviewedServiceModes'];
   const hasClassification = !!r && Object.hasOwn(r,'classificationState');
   const typed=!!r&&Object.hasOwn(r,'classificationCatalogSchema');
   const hasReplacement = !!r && Object.hasOwn(r, 'replacement');
+  // WI-62: the application deadline is retired. Servers of the transition still send the key (null; stored
+  // historical reviews may hold an instant); it is read for shape only and never carried.
+  const hasRetiredDeadline = !!r && Object.hasOwn(r, 'responseDeadline');
   const hasSemantic = !!r && Object.hasOwn(r,'semanticReviewCandidates');
-  const expectedKeys = [...baseKeys, ...(hasClassification ? classificationKeys : []),
+  const expectedKeys = [...baseKeys, ...(hasRetiredDeadline ? ['responseDeadline'] : []), ...(hasClassification ? classificationKeys : []),
     ...(typed?['classificationCatalogSchema']:[]), ...(hasSemantic?['semanticReviewCandidates']:[]), ...(hasReplacement ? ['replacement'] : [])];
   if (!r || ((hasSemantic||typed)&&!hasClassification) || (typed&&(r.classificationCatalogSchema!=='CATALOG_TREE_V2'||hasSemantic)) || !only(r, expectedKeys)
     || !uuid(r.reviewId) || !sameId(r.accountId, accountId) || !uuid(r.conversationId) || r.schemaVersion !== 'NEED_FACT_V2'
     || (r.draftId === null ? r.draftRevision !== 0 : !uuid(r.draftId) || !positiveInteger(r.draftRevision))
     || !hash(r.displayedContentDigest) || !hash(r.factsRevision) || !locationRevision(r.geographyRevision)
     || typeof r.sourceTurnRevision !== 'number' || !Number.isSafeInteger(r.sourceTurnRevision) || r.sourceTurnRevision < 0
-    || !timestamp(r.expiresAt) || (r.responseDeadline !== null && !timestamp(r.responseDeadline))
+    || !timestamp(r.expiresAt) || (hasRetiredDeadline && r.responseDeadline !== null && !timestamp(r.responseDeadline))
     || typeof r.canAccept !== 'boolean' || (typeof r.safety !== 'string' || !['ALLOW', 'CLARIFY', 'REVIEW', 'BLOCK'].includes(r.safety))
     || !Array.isArray(r.publicProjection) || !Array.isArray(r.ownerPrivateProjection) || r.publicProjection.length + r.ownerPrivateProjection.length > MAX_NEED_FACT_V2_PAYLOAD
     || !Array.isArray(r.missingRequired) || r.missingRequired.length > MAX_NEED_FACT_V2_PAYLOAD
@@ -157,7 +156,7 @@ export function decodeAiTaskReview(raw: unknown, accountId: string): AiTaskRevie
       NEED_FACT_V2_DEFINITIONS[k].requiredForDraft
       // The server also reports conditional price/time requirements; an end remains optional unless invalid when supplied.
       || k === 'need.price_rsd' || k === 'need.starts_at' || k === 'need.ends_at'
-      || k === 'need.handoff' || k === 'need.response_deadline'))) return null;
+      || k === 'need.handoff'))) return null;
   let replacement: AiTaskReplacement | undefined;
   if (hasReplacement) {
     const value = record(r.replacement);
@@ -173,13 +172,6 @@ export function decodeAiTaskReview(raw: unknown, accountId: string): AiTaskRevie
   const publicProjection = r.publicProjection.map(x => fact(x, 'PUBLIC')), ownerPrivateProjection = r.ownerPrivateProjection.map(x => fact(x, 'PRIVATE'));
   const all = [...publicProjection, ...ownerPrivateProjection];
   if (all.some(x => !x) || new Set(all.map(x => x?.key)).size !== all.length || new Set(r.missingRequired).size !== r.missingRequired.length) return null;
-  const deadlineFact = publicProjection.find(x => x?.key === 'need.response_deadline' && x.status !== 'UNKNOWN');
-  if (deadlineFact) {
-    const decision = decodeTaskApplicationDeadlineFact(deadlineFact.value);
-    if (!decision || (applicationDeadlineIso(decision) === null ? r.responseDeadline !== null
-      : calendarInstant(applicationDeadlineIso(decision)) !== calendarInstant(r.responseDeadline))) return null;
-  }
-  if (r.missingRequired.includes('need.response_deadline') && (deadlineFact || r.responseDeadline !== null)) return null;
   const location = r.location === null ? null : normalizeNeedLocation(r.location);
   const modes = needExecutionScopes(location?.geography);
   const mixed = modes.length === 2;
@@ -289,7 +281,7 @@ export function decodeAiTaskReview(raw: unknown, accountId: string): AiTaskRevie
   return { reviewId: r.reviewId, accountId: r.accountId, conversationId: r.conversationId, schemaVersion: 'NEED_FACT_V2',
     draftId: r.draftId as string | null, draftRevision: r.draftRevision as number,
     displayedContentDigest: r.displayedContentDigest, factsRevision: r.factsRevision, sourceTurnRevision: r.sourceTurnRevision,
-    geographyRevision: r.geographyRevision, expiresAt: r.expiresAt, responseDeadline: r.responseDeadline as string | null,
+    geographyRevision: r.geographyRevision, expiresAt: r.expiresAt,
     publicProjection: publicProjection as AiTaskReviewFact[], ownerPrivateProjection: ownerPrivateProjection as AiTaskReviewFact[],
     location, missingRequired: r.missingRequired as NeedFactV2Key[], canAccept: r.canAccept, safety: r.safety as AiNeedSafety,
     ...signedClassification, ...(replacement ? { replacement } : {}) };
@@ -303,11 +295,13 @@ function decodeAiTaskPublicationCommand(raw: unknown, reviewId?: string): AiTask
   if ((c.evaluation !== null && !evaluation) || (['EVALUATED', 'PUBLISHED'].includes(c.state) !== (evaluation !== null))) return null;
   const p = record(c.published);
   if (c.state === 'PUBLISHED') {
-    if (!p || !only(p, ['needId', 'status', 'publishedAt', 'responseDeadline', 'idempotentReplay']) || !sameId(p.needId, c.needId)
-      || p.status !== 'PUBLISHED' || !timestamp(p.publishedAt) || (p.responseDeadline !== null && !timestamp(p.responseDeadline))
+    const retired = !!p && Object.hasOwn(p, 'responseDeadline');
+    if (!p || !only(p, ['needId', 'status', 'publishedAt', 'idempotentReplay', ...(retired ? ['responseDeadline'] : [])]) || !sameId(p.needId, c.needId)
+      || p.status !== 'PUBLISHED' || !timestamp(p.publishedAt) || (retired && p.responseDeadline !== null && !timestamp(p.responseDeadline))
       || typeof p.idempotentReplay !== 'boolean' || evaluation?.kind !== 'DECISION' || evaluation.decision.outcome !== 'ALLOW') return null;
   } else if (c.published !== null) return null;
-  return { ...c, evaluation, published: p } as AiTaskPublicationCommand;
+  const published = p ? { needId: p.needId, status: p.status, publishedAt: p.publishedAt, idempotentReplay: p.idempotentReplay } : null;
+  return { ...c, evaluation, published } as AiTaskPublicationCommand;
 }
 function decodeRead(raw: unknown, accountId: string, reviewId?: string): AiTaskReviewRead | null {
   const v = record(raw); if (!v || !only(v, ['review', 'command'])) return null;
@@ -322,8 +316,6 @@ function decodeCommandForReview(raw: unknown, review: AiTaskReviewEnvelope): AiT
     if (!sameId(command.needId, review.replacement.targetNeedId)
       || command.needRevision !== review.replacement.targetBaseRevision + 1) return null;
   } else if (command.needRevision !== review.draftRevision + 1 || (review.draftId && !sameId(command.needId, review.draftId))) return null;
-  if (command.published && (review.responseDeadline === null ? command.published.responseDeadline !== null
-    : calendarInstant(command.published.responseDeadline) !== calendarInstant(review.responseDeadline))) return null;
   return command;
 }
 function decodePreEvaluation(raw: unknown): AiTaskPreEvaluation | null {
@@ -415,21 +407,14 @@ async function acceptFor(s: ReceiptAccount, command: Readonly<{ review: AiTaskRe
     p_displayed_content_digest: frozenReview.displayedContentDigest, p_client_request_id: command.clientRequestId },
     raw => decodeCommandForReview(raw, frozenReview), true);
 }
-const deadlineFactEnabled=()=>process.env.EXPO_PUBLIC_USKOCI_TASK_AI_APPLICATION_DEADLINE_V1==='true';
 export const aiTaskReviewClientService = {
   prepare(request: AiTaskReviewPrepare): Promise<Ishod<AiTaskReviewEnvelope>> {
     const s = scope(); if (!s) return Promise.resolve(failure('AUTH_REQUIRED', COPY.AUTH_REQUIRED));
-    if (!uuid(request?.conversationId) || (request.responseDeadline !== null && !timestamp(request.responseDeadline))) return invalid();
+    if (!uuid(request?.conversationId)) return invalid();
     const conversationId = request.conversationId;
     const location = request.location ? normalizeNeedLocation(request.location.value) : null;
     if (request.location && (!location || !locationRevision(request.location.expectedRevision))) return invalid();
-    const deadlineMode = deadlineFactEnabled();
-    const prepareRpc = deadlineMode
-      ? 'rpc_prepare_ai_task_review_deadline_taxonomy' : 'rpc_prepare_ai_task_review_taxonomy';
-    // The candidate RPC derives the deadline from the locked conversation. The
-    // old argument stays only on the old RPC for older deployed servers.
-    return rpc(s, prepareRpc, { p_conversation_id: conversationId,
-      ...(!deadlineMode ? { p_response_deadline: request.responseDeadline } : {}),
+    return rpc(s, 'rpc_prepare_ai_task_review_taxonomy', { p_conversation_id: conversationId,
       p_location: request.location ? { expectedRevision: request.location.expectedRevision, value: location } : null }, raw => {
       const review = decodeAiTaskReview(raw, s.accountId); return review && sameId(review.conversationId, conversationId) ? review : null;
     }, true);

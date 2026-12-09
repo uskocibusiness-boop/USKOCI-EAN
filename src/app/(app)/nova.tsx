@@ -258,8 +258,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
               preparedReview.current = { key, review: latest.podatak.review };
               return { stale: false, ready: latest.podatak.review, problem: null, publication: false };
             }
-            const prepared = await aiTaskReviewClientService.prepare({ conversationId: id,
-              responseDeadline: latest.podatak?.review.responseDeadline ?? null });
+            const prepared = await aiTaskReviewClientService.prepare({ conversationId: id });
             if (!current()) return { stale: true };
             if (prepared.ok && prepared.podatak.accountId === accountId && taskReviewReady(prepared.podatak, next)) {
               preparedReview.current = { key, review: prepared.podatak };

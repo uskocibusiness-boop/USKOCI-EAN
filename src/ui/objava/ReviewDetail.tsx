@@ -22,7 +22,7 @@ import { sys } from '../system/tokens';
 import { publisherRatingLine, publisherTrust, TaskDecisionTitle, TaskDecisionValue } from '../v2/detail/TaskDecision';
 import { placesText, taskPlace } from '../v2/TaskFace';
 import { PencilOverPhoto, type PartPencil } from './EditPencil';
-import { deadlineWords, type AddressFrame } from './reviewFacts';
+import { type AddressFrame } from './reviewFacts';
 
 /**
  * The owner's review of the exact task projection: photos, title, description, price, people, time, place,
@@ -50,7 +50,6 @@ export type ReviewDetailParts = Readonly<{
   title: PreviewPart; value: PreviewPart; place: PreviewPart; time: PreviewPart; people: PreviewPart; description: PreviewPart;
   /** The approximate place, as a section of its own. */
   map: PreviewPart;
-  deadline: PreviewPart;
   /** The requirement lines by the name the detail gives them ("Alat", "Najmanje iskustva"). */
   requirements: Readonly<Record<string, PreviewPart>>;
 }>;
@@ -68,7 +67,7 @@ export function requirementValues(value: string): string {
 
 const noop = () => undefined;
 
-export function ReviewDetail({ need, parts, photos, map, address, more, person, knownPeopleCount, deadlineDecision }: {
+export function ReviewDetail({ need, parts, photos, map, address, more, person, knownPeopleCount }: {
   need: PrilikaProjekcija; parts: ReviewDetailParts;
   /** The photos, which lead the page of others: the gallery of the draft's photos, or the owner's way to add them. */
   photos?: ReactNode;
@@ -81,7 +80,6 @@ export function ReviewDetail({ need, parts, photos, map, address, more, person, 
   person?: DetailPerson | null;
   /** An actual owner fact, including one person. Never infer this from the public fallback. */
   knownPeopleCount?: number;
-  deadlineDecision?: 'UNSPECIFIED' | 'NONE' | 'AT';
 }) {
   const place = taskPlace(need);
   const time = need.schedule ? needScheduleText(need.schedule, need.taskTimezone) : need.vremeTekst;
@@ -103,10 +101,7 @@ export function ReviewDetail({ need, parts, photos, map, address, more, person, 
       {showPeople ? <PartRow part={parts.people}><FactRow size="detail" art="users" value={people.text} /></PartRow> : null}
       <PartRow part={parts.time}><FactRow size="detail" art="calendar" value={time} /></PartRow>
     </View>
-    {/* Owner, 26.11.2026: no deadline says nothing ("Bez posebnog roka"), and a place already on the map is not a row of its own;
-        either still shows when it carries a note or its editor. */}
-    {need.rokZaPrijaveIso || deadlineDecision === 'UNSPECIFIED' || parts.deadline.note || parts.deadline.editor
-      ? <PartSection title="Prijave" part={parts.deadline}><T variant="body">{deadlineWords(need.rokZaPrijaveIso ?? null, deadlineDecision)}</T></PartSection> : null}
+    {/* A place already on the map is not a row of its own; it still shows when it carries a note or its editor. */}
     {remote || !(map || stops.length) || parts.place.note || parts.place.editor
       ? <PartRow part={parts.place}><FactRow size="detail" art={place.remote ? 'remote' : 'pin'} value={place.text} /></PartRow> : null}
     {!remote && (map || stops.length) ? <PartSection title="Približno mesto" part={parts.map}>

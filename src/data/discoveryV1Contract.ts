@@ -41,7 +41,7 @@ export type DiscoveryV1Item = {
   requiredSlots: number; coveredSlots: number; requiredSkills: string[]; requiredTools: string[]; requiredVehicles: string[];
   requiredLicenses: string[]; minimumExperienceYears: number | null; priceMode: 'MY_PRICE' | 'OFFERS';
   requesterPriceRsd: number | null; priceBasis: 'TOTAL' | 'PER_PERSON' | 'HOURLY' | null; requesterProfileId: string;
-  responseDeadline: string | null; acceptsApplications: boolean; publicTopology: Record<string, unknown> | null;
+  acceptsApplications: boolean; publicTopology: Record<string, unknown> | null;
   criticalConditions: string[] | null;
 };
 export type DiscoveryV1Counts = {
@@ -112,10 +112,11 @@ function decodeItem(value: unknown, asOf: string): DiscoveryV1Item {
   const fields = ['id','revision','sortAt','publishedAt','title','category','status','scheduleKind','startsAt','endsAt',
     'executionLocationMode','taskCountryCode','taskTimezone','verifiedIdentityRequired','approximateCity','approximateArea','pin',
     'requiredSlots','coveredSlots','requiredSkills','requiredTools','requiredVehicles','requiredLicenses','minimumExperienceYears',
-    'priceMode','requesterPriceRsd','priceBasis','requesterProfileId','responseDeadline','acceptsApplications','publicTopology','criticalConditions'];
+    'priceMode','requesterPriceRsd','priceBasis','requesterProfileId','acceptsApplications','publicTopology','criticalConditions'];
+  // WI-62: the application deadline is retired; servers of the transition still send a null key, read for shape and dropped.
   // The retired DB projection omits urgency. An older server may still send the boolean: it is shape-checked
   // and dropped, so historical data never reaches the client.
-  exact(row, [...fields, ...(Object.hasOwn(row,'urgent') ? ['urgent'] : []),
+  exact(row, [...fields, ...(Object.hasOwn(row,'urgent') ? ['urgent'] : []), ...(Object.hasOwn(row,'responseDeadline') ? ['responseDeadline'] : []),
     ...(Object.hasOwn(row,'executionScopes') ? ['executionScopes'] : [])], 'DISCOVERY_V1_ITEM_SHAPE');
   if (Object.hasOwn(row, 'urgent') && typeof row.urgent !== 'boolean') invalid('DISCOVERY_V1_ITEM_SHAPE');
 
@@ -171,10 +172,9 @@ function decodeItem(value: unknown, asOf: string): DiscoveryV1Item {
   if (row.priceBasis !== null && row.priceBasis !== 'TOTAL' && row.priceBasis !== 'PER_PERSON' && row.priceBasis !== 'HOURLY') invalid('DISCOVERY_V1_ITEM_PRICE_BASIS');
   const priceBasis = row.priceBasis as 'TOTAL' | 'PER_PERSON' | 'HOURLY' | null;
   const requesterProfileId = uuid(row.requesterProfileId, 'DISCOVERY_V1_ITEM_PROFILE');
-  const responseDeadline = nullableInstant(row.responseDeadline, 'DISCOVERY_V1_ITEM_DEADLINE');
+  if (Object.hasOwn(row,'responseDeadline') && row.responseDeadline !== null) invalid('DISCOVERY_V1_ITEM_DEADLINE');
   const acceptsApplications = bool(row.acceptsApplications, 'DISCOVERY_V1_ITEM_ACCEPTS');
-  const expectedAccepts = coveredSlots < requiredSlots && (responseDeadline === null || calendarInstant(responseDeadline)! > calendarInstant(asOf)!);
-  if (acceptsApplications !== expectedAccepts) invalid('DISCOVERY_V1_ITEM_ACCEPTS_MISMATCH');
+  if (acceptsApplications !== coveredSlots < requiredSlots) invalid('DISCOVERY_V1_ITEM_ACCEPTS_MISMATCH');
   let publicTopology: Record<string, unknown> | null = null;
   if (row.publicTopology !== null) {
     publicTopology = object(row.publicTopology);
@@ -189,7 +189,7 @@ function decodeItem(value: unknown, asOf: string): DiscoveryV1Item {
   return { id, revision, sortAt, publishedAt, title, category, status: row.status as 'PUBLISHED'|'SELECTION', scheduleKind,
     startsAt, endsAt, executionLocationMode, taskCountryCode, taskTimezone, verifiedIdentityRequired, approximateCity,
     approximateArea, pin, requiredSlots, coveredSlots, requiredSkills, requiredTools, requiredVehicles, requiredLicenses,
-    minimumExperienceYears, priceMode, requesterPriceRsd, priceBasis, requesterProfileId, responseDeadline, acceptsApplications,
+    minimumExperienceYears, priceMode, requesterPriceRsd, priceBasis, requesterProfileId, acceptsApplications,
     publicTopology, criticalConditions, ...(executionScopes === undefined ? {} : { executionScopes }) };
 }
 

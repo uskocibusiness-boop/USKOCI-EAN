@@ -4,7 +4,6 @@ import { StyleSheet, View } from 'react-native';
 import type { PrilikaProjekcija } from '../../contracts/projections';
 import { needGeographyRows, needRequirementRows, readableTitle } from '../../data/needDetailPresentation';
 import { inicijali } from '../../lib/inicijali';
-import { vreme } from '../../lib/vreme';
 import { DetailDescription, DetailRoute, routeAddsToArea, ProductFooterAction, ProductHeader,
   productPriceParts, useDetailMenu, useDetailScrollTitle } from '../product/ProductDetails';
 import type { SheetAction } from '../system/ActionSheet';
@@ -27,14 +26,11 @@ import { TaskDetailSummary } from './detail/TaskDetailSummary';
 
 /**
  * Why a person cannot apply to a task they could otherwise apply to, in one short line, from the facts the screen
- * already has (owner step 5b, 2026-09-24). It used to be one sentence for every case, which said nothing about whether
- * waiting would help. Full places first (nothing will open them), then a deadline that has passed, then the task's own
- * gate, which may open again. Never a guess: a deadline is named only when the route says it has passed.
+ * already has (owner step 5b, 2026-09-24). Full places first (nothing will open them), then the task's own gate
+ * (its time has passed or its owner closed the search).
  */
-export function applyClosedReason(need: Pick<PrilikaProjekcija, 'pokrivenost' | 'rokZaPrijaveIso'>, deadlinePassed: boolean): string {
+export function applyClosedReason(need: Pick<PrilikaProjekcija, 'pokrivenost'>): string {
   if (need.pokrivenost.preostalo <= 0) return 'Sva mesta su popunjena';
-  const day = deadlinePassed ? vreme(need.rokZaPrijaveIso).split(' · ')[0] : '';
-  if (day) return `Rok za prijave je prošao ${day}`;
   return 'Nove prijave trenutno nisu dostupne';
 }
 
@@ -55,7 +51,7 @@ export type { TaskFitContext };
  * the presentation never sends an application or grants access. The route owns reads and guards.
  */
 export function PublicNeedPresentation({ need, loading, error, missing, stale, busy, canApply, canRetry, relation, back, retry, apply, onOwnTask, onOwnApplication, photos, qa, map,
-  onRequesterProfile, requesterProfile = null, onCloseRequesterProfile, publicPhoto, safety, deadlinePassed = false, onOtherTasks, onShare, fit, reliabilityPercent }: {
+  onRequesterProfile, requesterProfile = null, onCloseRequesterProfile, publicPhoto, safety, onOtherTasks, onShare, fit, reliabilityPercent }: {
   need: PrilikaProjekcija | null; loading: boolean; error: boolean; missing: boolean; stale: boolean; busy: boolean;
   canApply: boolean; canRetry: boolean; back: () => void; retry: () => void; apply: () => void;
   /** What this account is to this task, from its own tasks and applications. Never from an app mode. */
@@ -69,8 +65,6 @@ export function PublicNeedPresentation({ need, loading, error, missing, stale, b
   publicPhoto?: (profileId: string, size?: number) => ReactNode;
   /** PKG-047 (F05): report or block the person who posted this task, from their profile and from the bar's "···". */
   safety?: SafetyEntry;
-  /** The route's own clock says the server deadline for applications has passed. */
-  deadlinePassed?: boolean;
   /** The way on when applying is not possible here: back to the other tasks. */
   onOtherTasks?: () => void;
   /** Hands the task (its title and its public area, never an address) to the system's share sheet; the route owns the call (UX plan R35). */
@@ -89,8 +83,6 @@ export function PublicNeedPresentation({ need, loading, error, missing, stale, b
   const route = need && moves && routeAddsToArea(needGeographyRows(need), need.podrucjeTekst) ? needGeographyRows(need) : [];
   // Whether the task names a sum decides the word of the one action ("Pošaljite prijavu" or "Pošaljite ponudu"); the sum itself is drawn by `TaskDecisionValue`.
   const price = need ? productPriceParts(need, '') : null;
-  // The server's own deadline, said only when there is one and a person can still apply before it.
-  const deadline = canApply && typeof need?.rokZaPrijaveIso === 'string' ? vreme(need.rokZaPrijaveIso) : null;
   const scrollTitle = useDetailScrollTitle();
   // Sharing and reporting/blocking sit cleanly in the header "···" menu (as well as inside the publisher's profile sheet).
   const reportable = ready && !!safety && relation.kind !== 'OWNER';
@@ -123,10 +115,10 @@ export function PublicNeedPresentation({ need, loading, error, missing, stale, b
         ? <FlowFooter reason="Ne možemo da proverimo da li je ovo Vaš zadatak ili je prijava već poslata.">
           <V2Action label="Proverite ponovo" onPress={retry} disabled={busy || !canRetry} /></FlowFooter>
         : canApply
-          ? <FlowFooter reason={deadline ? `Prijave do ${deadline}` : undefined}>
+          ? <FlowFooter>
             <ProductFooterAction label={applyActionLabel(!!price?.isAmount)} onPress={apply} disabled={busy} /></FlowFooter>
           // Not the brand action: nothing here can be done about it, so the foot is one grey sentence of state (never an empty bar) and the way on.
-          : <FlowFooter reason={applyClosedReason(need!, deadlinePassed)}>
+          : <FlowFooter reason={applyClosedReason(need!)}>
             {onOtherTasks ? <V2Action label="Drugi zadaci" kind="quiet" disabled={busy} onPress={onOtherTasks} /> : null}
           </FlowFooter>;
   return <>

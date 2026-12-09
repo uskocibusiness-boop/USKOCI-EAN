@@ -6,7 +6,6 @@ const WORDS = {
   'task.title': ['Naslov zadatka', 'Napišite kakav naslov želite.'],
   'task.price': ['Cena i ponude', 'Napišite novi budžet ili da želite ponude. Navedite na šta se iznos odnosi.'],
   'task.time': ['Termin zadatka', 'Napišite novi termin ili da je vreme fleksibilno.'],
-  'task.deadline': ['Rok za prijave', 'Napišite do kog datuma i sata se ljudi mogu prijaviti, ili izričito recite da nema posebnog roka. Termin rada ostaje odvojen.'],
   'task.people': ['Broj ljudi', 'Napišite koliko osoba Vam je potrebno.'],
   'task.description': ['Opis zadatka', 'Napišite šta u opisu dodajete, menjate ili uklanjate.'],
   'task.location': ['Mesto i način rada', 'Napišite koje mesto, tačku rute ili način rada želite da promenite. Ostale podatke zadržavamo u istom razgovoru.'],
@@ -66,7 +65,6 @@ export function takeAiCorrection(token: unknown, owner: ReceiptAccount, kind: 't
 
 export function taskCorrectionTarget(key: string): AiCorrectionTarget {
   if (key === 'need.handoff') return 'task.handoff';
-  if (key === 'need.response_deadline') return 'task.deadline';
   if (key === 'need.title') return 'task.title';
   if (key === 'need.description') return 'task.description';
   if (key === 'need.people_needed') return 'task.people';

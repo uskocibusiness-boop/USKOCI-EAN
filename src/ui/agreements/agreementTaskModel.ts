@@ -34,7 +34,10 @@ export function agreementTaskSummary(group: AgreementTaskGroup): AgreementTaskSu
   const myRole = me?.uloga === 'narucilac' ? 'narucilac' : 'uskocer';
   const live = items.filter(isLiveAgreement);
   const shown = live.length ? live : items;
-  const people = shown.flatMap(item => item.ucesnici.filter(party => !party.viSte).map(party => person(item, party)));
+  // Dopuna 7 t.5: the task keeps every Dogovor in view. The live ones lead; a cancelled one stays after them (the screen says "Ranije"),
+  // so a task with two live places and one cancelled still shows who cancelled and why.
+  const ordered = live.length ? [...live, ...items.filter(item => !isLiveAgreement(item))] : items;
+  const people = ordered.flatMap(item => item.ucesnici.filter(party => !party.viSte).map(party => person(item, party)));
   // F-266: the task owner a worker sees is bound to the worker's live collaboration (a reselection after a cancellation), not to the
   // newest row of the task, which may be the cancelled one.
   const anchor = shown[0];

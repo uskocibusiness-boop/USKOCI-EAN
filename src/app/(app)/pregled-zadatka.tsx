@@ -201,7 +201,6 @@ function ReviewedTask({ conversationId, intakeReturn }: { conversationId: string
       }
     }
     const prepared = await aiTaskReviewClientService.prepare({ conversationId,
-      responseDeadline: latest.podatak?.review.responseDeadline ?? null,
       ...(location ? { location } : {}) });
     if (!current()) return changed();
     if (!prepared.ok) return prepared;
@@ -696,7 +695,6 @@ function ReviewedTask({ conversationId, intakeReturn }: { conversationId: string
     title: single('need.title'), value: grouped('value'), place: {}, time: grouped('time'),
     people: single('need.people_needed'), description: single('need.description'),
     map: {},
-    deadline: {},
     requirements: need ? Object.fromEntries(needRequirementRows(need).flatMap(row => REQUIREMENT_FACT[row.label]
       ? [[row.label, single(REQUIREMENT_FACT[row.label])] as const] : [])) : {},
   };
@@ -735,10 +733,6 @@ function ReviewedTask({ conversationId, intakeReturn }: { conversationId: string
               : () => { if (canAct() && !locationEditor) refresh(); }} /> : null}
           {/* The task detail as it is published: Airbnb-style clean preview with zero redundant intermediate cards. */}
           <ReviewDetail need={need} parts={parts} person={reviewer} knownPeopleCount={knownPeopleCount}
-            deadlineDecision={process.env.EXPO_PUBLIC_USKOCI_TASK_AI_APPLICATION_DEADLINE_V1 === 'true'
-              ? (review.publicProjection.find(item => item.key === 'need.response_deadline' && item.status !== 'UNKNOWN')?.value as { kind?: string } | undefined)?.kind === 'AT' ? 'AT'
-                : (review.publicProjection.find(item => item.key === 'need.response_deadline' && item.status !== 'UNKNOWN')?.value as { kind?: string } | undefined)?.kind === 'NONE' ? 'NONE' : 'UNSPECIFIED'
-              : undefined}
             photos={photoAssets.length ? <ReviewGallery key={photoAssets.join(':')} assetIds={photoAssets} pencil={photosAt} />
               : <AddPhotos title={hasPhotos ? 'Fotografije' : undefined} pencil={photosAt} />}
             map={need.priblizno ? <LocationMapPreview points={[{ id: 'public-area', label: 'Približno mesto', latitude: need.priblizno.lat, longitude: need.priblizno.lng }]}
