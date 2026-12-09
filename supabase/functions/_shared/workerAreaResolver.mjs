@@ -182,7 +182,13 @@ export async function resolveWorkerAreas(raw,{token,requestJson,signal,deadlineM
     console.warn('WORKER_AREA_LOOKUP','TRANSPORT');
     throw Error('WORKER_AREA_UNAVAILABLE');
    }
-   if(response?.ok){areas.push(resolveWorkerAreaRows(a,response.data));break;}
+   if(response?.ok){
+    // The unresolved place travels with the error: the reply names it and it stays in the conversation history,
+    // so the next turn's context tells Gemini exactly which place was not found (no text guessing afterwards).
+    try{areas.push(resolveWorkerAreaRows(a,response.data));}
+    catch(error){if(error instanceof Error&&error.message==='WORKER_AREA_UNRESOLVED')error.place=a.query;throw error;}
+    break;
+   }
    if(response?.status===429&&!rateRetryUsed){
     rateRetryUsed=true;
     console.warn('WORKER_AREA_LOOKUP','RATE_LIMIT_RETRY');

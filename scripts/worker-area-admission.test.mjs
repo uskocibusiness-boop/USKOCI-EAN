@@ -8,20 +8,32 @@ const area = city => ({ kind: 'CITY', countryCode: 'RS', query: city, radiusKm: 
 // Distinct capitalized place names, more than the area limit.
 const many = Array.from({ length: WORKER_AREA_LIMIT + 1 }, (_, i) => `Mesto${String.fromCharCode(65 + (i % 26))}${String.fromCharCode(97 + Math.floor(i / 26))}`);
 
-describe('Worker area lookup keeps a useful Gemini clarification', () => {
-  it('keeps only the location question when an unverified save claim precedes it', () => {
-    assert.equal(workerAreaFailureReply('Zabeležio sam Novi Sad. Koji grad u Srbiji želite da dodate?', 'WORKER_AREA_UNRESOLVED'),
-      'Koji grad u Srbiji želite da dodate?');
+describe('A failed area check is stated from its structured result (ROOT MASTER 09.12.2026)', () => {
+  it('names the place that was not found, whatever Gemini wrote; the text stays in history for the next turn', () => {
+    const reply = workerAreaFailureReply('WORKER_AREA_UNRESOLVED', 'Petrovac na Mlavi');
+    assert.match(reply, /^Mesto „Petrovac na Mlavi“ nije pronađeno u Srbiji, pa područje rada nije promenjeno\./);
+    assert.doesNotMatch(reply, /Zabeležio/);
   });
-  it('preserves the original Cyrillic wording of a genuine area clarification', () => {
-    for(const question of ['Који град у Србији желите да додате?', 'Које подручје рада Вам одговара?', 'До колико километара желите да путујете?']) {
-      assert.equal(workerAreaFailureReply('Забележио сам Нови Сад. '+question, 'WORKER_AREA_UNRESOLVED'), question);
-    }
-    assert.match(workerAreaFailureReply('Коју цену нудите?', 'WORKER_AREA_UNRESOLVED'), /^Koji grad ili područje rada/);
+  it('an invalid list or an unknown place asks for a city, region or distance; an outage stays a technical status', () => {
+    for (const [code, place] of [['WORKER_AREA_INVALID', undefined], ['WORKER_AREA_UNRESOLVED', undefined], ['WORKER_AREA_UNRESOLVED', ' ']])
+      assert.match(workerAreaFailureReply(code, place), /^Područje rada nije promenjeno\. Navedite grad, regiju ili udaljenost do 200 km/);
+    assert.match(workerAreaFailureReply('WORKER_AREA_UNAVAILABLE', 'Beograd'), /trenutno nije dostupna/);
   });
-  it('does not reuse an unrelated question or a technical failure as a location answer', () => {
-    assert.match(workerAreaFailureReply('Zabeležio sam Novi Sad. Koju cenu nudite?', 'WORKER_AREA_UNRESOLVED'), /^Koji grad ili područje rada želite da navedete\?/);
-    assert.match(workerAreaFailureReply('Koji grad u Srbiji želite da dodate?', 'WORKER_AREA_UNAVAILABLE'), /trenutno nije dostupna/);
+  it('the resolver reports which requested place was not found', async () => {
+    const { resolveWorkerAreas } = await import('../supabase/functions/_shared/workerAreaResolver.mjs');
+    const requestJson = async () => ({ ok: true, status: 200, data: [] });
+    await assert.rejects(resolveWorkerAreas([{ kind: 'CITY', countryCode: 'RS', query: 'Nepostojeće Mesto', radiusKm: null }],
+      { token: 'x', requestJson, signal: new AbortController().signal }),
+      error => error.message === 'WORKER_AREA_UNRESOLVED' && error.place === 'Nepostojeće Mesto');
+  });
+  it('a Gemini-composed bio keeps territory out by the structured area names, with Serbian case endings', () => {
+    const context = { candidate: { bio: '', workAreas: [{ kind: 'CITY', countryCode: 'RS', city: 'Novi Sad', label: 'Novi Sad' }] } };
+    const bio = text => guardWorkerAreaOutput({ safety: 'ALLOW', assistantMessage: 'U redu.', patch: { bio: text } }, 'Dodajte krečenje.', context).patch.bio;
+    assert.equal(bio('Krečim stanove. Radim u Novom Sadu i okolini.'), 'Krečim stanove.');
+    assert.equal(bio('Novinar sam, sadim cveće.'), 'Novinar sam, sadim cveće.');
+    const region = guardWorkerAreaOutput({ safety: 'ALLOW', assistantMessage: 'U redu.', patch: { bio: 'Pokrivam celu Vojvodinu, krečim stanove.',
+      areaRequests: [{ kind: 'REGION', countryCode: 'RS', query: 'RS-VO', radiusKm: null }] } }, 'Radim po celoj Vojvodini.', context);
+    assert.equal(region.patch.bio, 'Krečim stanove.');
   });
 });
 

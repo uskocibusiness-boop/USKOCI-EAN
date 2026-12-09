@@ -573,7 +573,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
               // can be saved coherently; independent services/calendar survive.
               const {bio:_unresolvedAreaBio,...areaIndependent}=independent;
               output={...output,safety:'CLARIFY',patch:areaIndependent,
-                assistantMessage:workerAreaFailureReply(output.assistantMessage,error instanceof Error?error.message:'WORKER_AREA_UNAVAILABLE')};
+                assistantMessage:workerAreaFailureReply(error instanceof Error?error.message:'WORKER_AREA_UNAVAILABLE',(error as {place?:unknown})?.place as string|undefined)};
             }
           }
         }
