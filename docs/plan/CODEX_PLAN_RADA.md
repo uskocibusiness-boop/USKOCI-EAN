@@ -8862,3 +8862,21 @@ Potvrđen AI-13.2 baseline `ad1109c12e964a641a7fc1289bfb0a7b1bb5b0aa`, CI 477230
 - **Testovi:** `wi16-moved-pin-public-place` 13/13 (Grbavica→Novo naselje, isto mesto bez izmene, bez naselja, A→B/stanice/područje/REMOTE, isti save za javno+binding, mesto vezano za tačan pin, Edge strukturisano mesto, resolver dozvoljava `place` samo za reverse); npm test **2748/2748**, `tsc`, `deno check`.
 - **DEV:** `uskoci-location-search` **v41** (verify_jwt ostaje true; readback 2/2 bajt-identično), `uskoci-ai-interview` **v252** (32/32). Rollback: Edge iz `4f0b34dc`.
 - **Nije izvedeno:** živa provera povratnog geokodiranja i ceo tok mapa→pregled→objava→javna kartica→Dogovor na uređaju (nema QA naloga ni uređaja u ovoj sesiji); usklađivanje opisa zavisi od sledećeg poteza razgovora.
+
+### 09.12.2026 — Stanje ROOT MASTER tačaka posle Dopune 4 (pregled; zamenjuje pregled iz „Izvršna dopuna (kontinuitet…)”)
+| Tačka / dopuna | Stanje | Dokaz / šta preostaje |
+|---|---|---|
+| Klasifikacioni ugovor V2, REUSE/CREATE | DEV + LIVE_GEMINI (potez) | commit u katalog dokazan u labu; LIVE kroz Save čeka QA nalog |
+| Stabilna klasifikacija (Dopuna 3 t. 4–5) | DEV_APPLIED+READBACK | Edge v250→v252, SQL `classification_continuity`; LIVE „pčele/šivenje” čeka QA nalog |
+| Limit 12 (Dopune 1–3) | DEV_APPLIED+READBACK | 100/200/256 KB u Edge+app+SQL; LIVE >12 usluga i APK čekaju; `llmMaxOutputTokens=2048` — odluka vlasnika (budžet) |
+| Dinamičko nasleđivanje | DEV | `scope_fit_v2` živa putanja; scopeWitness racionalizovan (jedan otisak) |
+| V1 post-save worker / Cron (t. 30) | POVUČENO na DEV-u | Cron, Edge, izvor uklonjeni; SQL outbox/batch ostaje do provere closure/erasure digesta |
+| Nasleđena jezička pravila (t. 31) | DEV_APPLIED+READBACK | risk pravila ostaju, lista „nejasnih” naziva uklonjena |
+| JA MOGU područje (Dopuna 3 t. 10, deo) | DEV_APPLIED+READBACK | regex klasifikator uklonjen; ishod provere u istoriji |
+| Lokacije MENI TREBA (41ae1cb6) | DEV + LIVE (potez) | mapa/pin na uređaju čeka |
+| WI-16/FA-072 (Dopuna 3 t. 9) | SOURCE (app) + DEV (Edge) | APK/DEVICE i ceo tok mapa→objava→kartica→Dogovor čekaju |
+| Gemini dobija rezultate obrade (t. 10, ostatak) | DELIMIČNO | sistemska obaveštenja nemaju svoju ulogu (`ai_messages.role` = USER/ASSISTANT); serverska pitanja još postoje: radijus („Do koliko kilometara…”), termin/rok prijava (NEED), odbijene izmene usluga/opisa. Sledeća celina: uloga sistemskog obaveštenja (šema+prikaz+kontekst) pa uklanjanje fiksnih pitanja |
+| Optimizacija AI konteksta (t. 11) | NIJE ZAPOČETO u ovoj dopuni | izmereno: ~39,5k keširanih tokena, prvi token 2–15 s kod providera, `NEED_COMPLETE` 1,4 s |
+| DEV probni stubovi | ZAVRŠENO | 4 funkcije obrisane |
+| Integralni poslovni tokovi (t. 12: prijave, izbor, popunjenost, Dogovori, otkazivanja, poruke, glas, foto, push, ocene, privatnost, navigacija) | NIJE ZAPOČETO u ovoj dopuni | prethodni WI nalazi u ovom planu važe |
+| R46, Expo SDK 58, APK | CI_PASS (ranije) | APK `a3203da5` BUILD_OUTPUT; nova app izmena (WI-16, limit) traži novi APK |
