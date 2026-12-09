@@ -68,3 +68,34 @@ export function heldDeclinedPoint(scope: string, slot: LocationSlot): ConfirmedL
 export function releaseDeclinedPoints(scope: string): void {
   for (const key of [...heldPoints.keys()]) if (key.startsWith(`${scope}\u0000`)) heldPoints.delete(key);
 }
+
+type LocationShape = Readonly<{ taskCountryCode: string | null; geography: NeedTaskGeography; exactAddress: string | null;
+  accessNotes: string | null; resolvedLocation?: Readonly<{ points: readonly ConfirmedLocationPoint[] }> | null }>;
+const slotPlace = (geography: NeedTaskGeography, slot: LocationSlot) => slot.startsWith('waypoints/')
+  ? geography.waypoints?.[Number(slot.slice('waypoints/'.length))] : geography[slot as 'start' | 'end' | 'serviceArea'];
+/**
+ * WI-16/FA-072 at the final review: the map may change only what a moved pin changes — the public place of a slot whose
+ * point moved (to the provider's {city, area}) and, for one worksite, its private address. Mode, route shape, country and
+ * access notes stay the conversation's. Anything else is not a pin change and is refused.
+ */
+export function pinOnlyLocationChange(base: LocationShape, next: LocationShape): boolean {
+  const a = base.geography, b = next.geography;
+  if (base.taskCountryCode !== next.taskCountryCode || base.accessNotes !== next.accessNotes || a.mode !== b.mode
+    || a.mode === 'REMOTE' || a.acceptsRemote !== b.acceptsRemote || !!a.start !== !!b.start || !!a.end !== !!b.end
+    || !!a.serviceArea !== !!b.serviceArea || (a.waypoints?.length ?? 0) !== (b.waypoints?.length ?? 0)) return false;
+  const moved = (slot: LocationSlot) => {
+    const before = base.resolvedLocation?.points.find(point => point.slot === slot);
+    const after = next.resolvedLocation?.points.find(point => point.slot === slot);
+    return !!after && (!before || !sameSpot(before, after));
+  };
+  const slots: LocationSlot[] = [...(a.start ? ['start' as const] : []), ...(a.end ? ['end' as const] : []),
+    ...(a.serviceArea ? ['serviceArea' as const] : []), ...(a.waypoints ?? []).map((_, i) => `waypoints/${i}` as LocationSlot)];
+  for (const slot of slots) {
+    const before = slotPlace(a, slot), after = slotPlace(b, slot);
+    if (JSON.stringify(before) === JSON.stringify(after)) continue;
+    if (!moved(slot) || !after || typeof after.city !== 'string' || !after.city.trim() || after.label !== undefined
+      || Object.keys(after).some(key => key !== 'city' && key !== 'area')) return false;
+  }
+  if (base.exactAddress !== next.exactAddress && !(a.mode === 'STATIONARY' && moved('start'))) return false;
+  return true;
+}

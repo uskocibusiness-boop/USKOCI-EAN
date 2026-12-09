@@ -122,10 +122,15 @@ function PointConfirmation({ review, busy, uncertain, onSave, resolver, onEditIn
       || slots.some(slot => !live.current.points.some(point => point.slot === slot))) return;
     // Confirmed points change, and with a moved pin's reliable locality its public place (one value with the binding).
     const savedGeography = live.current.geography ?? review.value.geography!;
-    const checked = normalizeNeedLocation({ ...review.value, geography: savedGeography, resolvedLocation: { version: 1,
-      binding: { taskCountryCode: country, geography: savedGeography, exactAddress: review.value.exactAddress }, points: live.current.points } });
+    // One worksite has one private address: a moved start pin carries its own (as in the conversation's point sheet).
+    const start = live.current.points.find(point => point.slot === 'start');
+    const savedStart = restored?.points.find(point => point.slot === 'start');
+    const startMoved = !!start && (!savedStart || savedStart.latitudeE6 !== start.latitudeE6 || savedStart.longitudeE6 !== start.longitudeE6);
+    const exactAddress = savedGeography.mode === 'STATIONARY' && startMoved ? start.address?.trim() || null : review.value.exactAddress;
+    const checked = normalizeNeedLocation({ ...review.value, geography: savedGeography, exactAddress, resolvedLocation: { version: 1,
+      binding: { taskCountryCode: country, geography: savedGeography, exactAddress }, points: live.current.points } });
     if (!checked?.resolvedLocation) return;
-    onSave({ ...review.value, taskCountryCode: base.taskCountryCode, geography: savedGeography, resolvedLocation: checked.resolvedLocation });
+    onSave({ ...review.value, taskCountryCode: base.taskCountryCode, geography: savedGeography, exactAddress, resolvedLocation: checked.resolvedLocation });
   };
   const selectedPlace = selected ? descriptionFor(selected) : undefined;
   const seed = searchSeed([base?.geography.mode === 'STATIONARY' ? base.exactAddress : null,

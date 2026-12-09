@@ -50,6 +50,7 @@ import { REQUIREMENT_FACT, SUPPORT_HAS_DUTY_OPERATOR, blankList, manualCheckCopy
   ownerAddressFrame, partFact, privateReviewMap, reviewLocationReadiness, reviewRowValue, reviewTodos, todoActionLabel, type GroupedPart } from '../../ui/objava/reviewFacts';
 import { PublishedMoment } from '../../ui/objava/PublishedMoment';
 import { LocationMapPreview } from '../../ui/location/LocationMapPreview';
+import { pinOnlyLocationChange } from '../../ui/location/publicPlaceCheck';
 import { PublishButton, ReviewFactRow, ReviewFrame, ReviewMoreFacts, ReviewStatus,
   ReviewTodoList, ReviewWaysOut, reviewStyles as s, type TodoRow } from '../../ui/objava/ReviewPresentation';
 import { AddPhotos, OwnerAddress, ReviewDetail, ReviewGallery, type PreviewPart, type ReviewDetailParts } from '../../ui/objava/ReviewDetail';
@@ -363,9 +364,9 @@ function ReviewedTask({ conversationId, intakeReturn }: { conversationId: string
     const completeness = next ? pointsMissing(next.geography, next.resolvedLocation) : null;
     // This control confirms coordinates, never overrides what the conversation understood.
     // Keep a callback or a future UI regression from reintroducing a second semantic editor.
+    // WI-16/FA-072: only what a moved pin changes (its slot's public place and a worksite's private address) passes.
     if (!base || !next || next.geography.mode === 'REMOTE' || !completeness?.total || completeness.done !== completeness.total
-      || base.taskCountryCode !== next.taskCountryCode || base.exactAddress !== next.exactAddress
-      || base.accessNotes !== next.accessNotes || JSON.stringify(base.geography) !== JSON.stringify(next.geography)) return;
+      || !pinOnlyLocationChange(base, next)) return;
     locationProposal.current = { expectedRevision: locationEditor.revision, value };
     await editor.save(async () => {
       const result = await read();

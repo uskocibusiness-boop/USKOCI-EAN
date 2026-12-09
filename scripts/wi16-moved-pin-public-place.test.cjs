@@ -54,7 +54,7 @@ test('the final review map asks about the same public place before accepting its
  assert.doesNotMatch(body,/point\.address|point\.origin/,'the public-place question never uses a private address or unverified geocoder label');
  assert.match(body,/if \(pinPlace\) \{ acceptPoint\.current\(point, geographyWithPinPlace\(geography, point\.slot, pinPlace\) \?\? undefined\); return; \}/);
  const form=src.slice(src.indexOf('const submit = () =>'));
- assert.match(form,/geography: savedGeography, resolvedLocation: \{ version: 1,\n\s+binding: \{ taskCountryCode: country, geography: savedGeography,/);
+ assert.match(form,/geography: savedGeography, exactAddress, resolvedLocation: \{ version: 1,\n\s+binding: \{ taskCountryCode: country, geography: savedGeography, exactAddress \}/);
 });
 
 // WI-16/FA-072 (owner, 09.12.2026, Dopuna 3 tačka 9): the provider's structured locality of a moved pin replaces the
@@ -115,4 +115,38 @@ test('the app resolver admits a bounded place only on reverse and rejects a malf
  const search=await resolver({candidates:[row({place:{city:'Novi Sad'}})]}).search({text:'Bulevar 7',countryCode:'RS',scopeKey:'k'});
  assert.equal(search.status,'UNAVAILABLE','a forward search never carries a place');
  assert.equal((await reverse(resolver({candidates:[row()]}))).candidates[0].place,undefined);
+});
+
+// Dopuna 5, tačka 3: the final review map + immediate publish, without another message to Gemini.
+const {pinOnlyLocationChange}=createHarness().load('src/ui/location/publicPlaceCheck.ts');
+const loc=(geography,points,exactAddress='Bulevar 1')=>({taskCountryCode:'RS',geography,exactAddress,accessNotes:null,resolvedLocation:points?{points}:null});
+test('final review accepts exactly what a moved pin changes',()=>{
+ const before=loc({mode:'STATIONARY',start:{city:'Novi Sad',area:'Grbavica'}},[P('start',1,1)]);
+ const after=loc({mode:'STATIONARY',start:{city:'Novi Sad',area:'Novo naselje'}},[P('start',2,2,'Kisačka 3')],'Kisačka 3');
+ assert.equal(pinOnlyLocationChange(before,after),true);
+ assert.equal(pinOnlyLocationChange(before,{...after,resolvedLocation:{points:[P('start',1,1)]}}),false,'no moved pin: no place change');
+ assert.equal(pinOnlyLocationChange(before,loc({mode:'STATIONARY',start:{city:'Novi Sad',area:'Liman',label:'kod Štranda'}},[P('start',2,2)])),false,'a free-text label is not a provider place');
+ assert.equal(pinOnlyLocationChange(before,loc({mode:'AREA_BASED',serviceArea:{city:'Novi Sad'}},[P('serviceArea',2,2)])),false,'mode stays the conversation\'s');
+ assert.equal(pinOnlyLocationChange(before,{...before,accessNotes:'Interfon 4'}),false);
+ assert.equal(pinOnlyLocationChange(before,before),true,'unchanged location still confirms points');
+});
+test('A->B: one moved end changes only its place; the private address of a route is not replaced',()=>{
+ const route={mode:'POINT_TO_POINT',start:{city:'Novi Sad',area:'Liman'},end:{city:'Beograd',area:'Zemun'}};
+ const before=loc(route,[P('start',1,1),P('end',2,2)],null);
+ assert.equal(pinOnlyLocationChange(before,loc({...route,end:{city:'Beograd',area:'Vračar'}},[P('start',1,1),P('end',3,3)],null)),true);
+ assert.equal(pinOnlyLocationChange(before,loc({...route,start:{city:'Novi Sad',area:'Detelinara'}},[P('start',1,1),P('end',3,3)],null)),false,'the unmoved start keeps its place');
+ assert.equal(pinOnlyLocationChange(before,loc({...route,end:{city:'Beograd',area:'Vračar'}},[P('start',1,1),P('end',3,3)],'X 1')),false);
+});
+test('the review screen uses the pin rule and the review form saves the moved worksite address with the binding',()=>{
+ const screen=fs.readFileSync(path.join(ROOT,'src/app/(app)/pregled-zadatka.tsx'),'utf8');
+ assert.match(screen,/\|\| !pinOnlyLocationChange\(base, next\)\) return;/);
+ assert.doesNotMatch(screen,/JSON\.stringify\(base\.geography\) !== JSON\.stringify\(next\.geography\)/);
+ const form=fs.readFileSync(path.join(ROOT,'src/ui/location/NeedLocationForm.tsx'),'utf8');
+ assert.match(form,/const exactAddress = savedGeography\.mode === 'STATIONARY' && startMoved \? start\.address\?\.trim\(\) \|\| null : review\.value\.exactAddress;/);
+ assert.match(form,/binding: \{ taskCountryCode: country, geography: savedGeography, exactAddress \}/);
+});
+test('Gemini keeps the place out of the public title and description (one source: the public place)',()=>{
+ const src=fs.readFileSync(path.join(ROOT,'supabase/functions/uskoci-ai-interview/index.ts'),'utf8');
+ assert.match(src,/Mesto \(grad, naselje, ulica, objekat\) ne pišite u need\.title\/need\.description/);
+ assert.doesNotMatch(src,/Ulicu bez broja i grad smete navesti/);
 });
