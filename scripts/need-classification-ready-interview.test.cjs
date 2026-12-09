@@ -75,7 +75,8 @@ function needHarness(text, providerOutput, options = {}) {
     }
     if (name === 'rpc_ai_claim_need_turn_v2_service') return json({ turn: needTurn({ state: 'PROCESSING', receipt: null }),
       claim: { attemptId: ATTEMPT, leaseExpiresAt: new Date(Date.now() + 60_000).toISOString(),
-        context: { schemaVersion: 'NEED_FACT_V2', history: options.history ?? [], activeFacts: options.activeFacts ?? [] } } });
+        context: { schemaVersion: 'NEED_FACT_V2', history: options.history ?? [], activeFacts: options.activeFacts ?? [],
+          ...(options.classification !== undefined ? { placeState: { confirmedSlots: [], reviewPrepared: false }, classification: options.classification } : {}) } } });
     if (name === 'rpc_ai_test_budget_reserve_service') return json({ admitted: true, replay: false, reservationId: id(10), code: 'AI_TEST_RESERVED' });
     if (name === 'rpc_ai_dispatch_need_turn_v2_service') return json(true);
     if (name === 'rpc_taxonomy_fetch_snapshot_v1') {
@@ -100,7 +101,8 @@ function needHarness(text, providerOutput, options = {}) {
         'x-uskoci-interview-intent': 'v1' },
       body: JSON.stringify({ conversationId: CONVERSATION, clientRequestId: REQUEST, text }) }));
     const raw = await response.text();
-    const events = raw.split('\n\n').filter(Boolean).map(part => JSON.parse(part.slice(6)));
+    const events = (response.headers.get('content-type') ?? '').includes('event-stream')
+      ? raw.split('\n\n').filter(Boolean).map(part => JSON.parse(part.slice(6))) : [];
     const writes = calls.filter(call => /rpc_ai_complete_need_/.test(call.name));
     const provider = calls.filter(call => call.url.includes('generativelanguage'));
     return { status: response.status, events, calls, writes, provider, logs };
@@ -255,11 +257,17 @@ test('a unique known catalog leaf can skip repeated provider decision but still 
   }
 });
 
-test('changed confirmed scope or execution mode cannot silently reuse an omitted taxonomy decision', async () => {
+test('a changed execution mode cannot silently reuse an omitted taxonomy decision; a reworded description keeps it', async () => {
   const catalog = [{ categoryId: id(30), label: 'Herbarijumi', parentId: null, isLeaf: true,
     aliases: ['Izrada herbarijuma'], modes: ['REMOTE','ON_SITE'] }];
+  // ROOT MASTER 09.12.2026: rewording the description is not a new classification (SQL digest and Edge fingerprint
+  // both exclude it). A real change of the work is Gemini's call: a new decision or a new need.category.
+  const reworded = 'Ipak opišite to kao kompletnu izradu herbarijuma sa sušenjem biljaka.';
+  const kept = await needHarness(reworded, provider(reworded, { facts: [fact('need.description', 'Kompletna izrada herbarijuma sa sušenjem biljaka.', 'Opis', 'sa sušenjem biljaka')] }),
+    { activeFacts: herbarium, catalog }).run();
+  assert.equal(kept.writes[0].name, 'rpc_ai_complete_need_turn_with_first_plan_service', JSON.stringify(kept.logs));
+  assert.equal(kept.writes[0].args.p_taxonomy_plan.proposals[0].categoryId, id(30));
   for (const [text, change] of [
-    ['Ipak mi treba samo savet o izradi herbarijuma.', fact('need.description', 'Potrebno je samo savetovanje o izradi herbarijuma.', 'Savetovanje', 'samo savet')],
     ['Ipak se radi uživo u Novom Sadu.', fact('need.task_geography', { mode: 'STATIONARY', start: { city: 'Novi Sad' } }, 'Novi Sad', 'uživo u Novom Sadu')],
   ]) {
     const result = await needHarness(text, provider(text, { facts: [change] }), { activeFacts: herbarium, catalog }).run();
@@ -417,4 +425,26 @@ test('a neutral budget confirmation with unchanged work is not replaced by class
   assert.equal(result.writes.length, 1, JSON.stringify(result.logs));
   assert.equal(result.writes[0].args.p_assistant_message, reply);
   assert.equal(result.provider.length, 1);
+});
+
+test('the last accepted decision reaches the model; a malformed one is refused as invalid context', async () => {
+  const { needClassificationReminder, priorClassificationText } = await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
+  const typed = { verifiedComplete: true, typedEnvelope: {} };
+  const prior = { current: true, decisions: [{ mode: 'ON_SITE', action: 'CREATE_CHILD', parentId: id(40), parentLabel: 'Dvorište, bašta i poljoprivreda',
+    path: [{ kind: 'SERVICE', label: 'Pčelarske usluge', modes: ['ON_SITE'] }] }] };
+  const text = needClassificationReminder('Pregled košnica', 'ON_SITE', typed, true, prior);
+  assert.match(text, /Prethodna prihvaćena odluka u ovom razgovoru: ON_SITE: CREATE_CHILD parentId=00000000-0000-4000-8000-000000000040 „Dvorište, bašta i poljoprivreda“, path SERVICE „Pčelarske usluge“ \[ON_SITE\]\./);
+  assert.match(text, /doslovno istu odluku/);
+  assert.doesNotMatch(needClassificationReminder('Pregled košnica', 'ON_SITE', typed), /Prethodna/);
+  assert.match(priorClassificationText({ current: false, decisions: [{ mode: 'REMOTE', action: 'REUSE_EXISTING', categoryId: id(41), categoryLabel: 'Kaligrafija' }] }),
+    /REMOTE: REUSE_EXISTING categoryId=00000000-0000-4000-8000-000000000041 „Kaligrafija“\. Od tada su promenjeni/);
+  const ok = await needHarness('Pa najbolje ponude.', provider('Pa najbolje ponude.'), { activeFacts: herbarium,
+    classification: { current: true, decisions: [{ mode: 'REMOTE', action: 'REUSE_EXISTING', categoryId: id(30), categoryLabel: 'Herbarijumi' }] } }).run();
+  assert.equal(ok.provider.length, 1);
+  const none = await needHarness('Pa najbolje ponude.', provider('Pa najbolje ponude.'), { activeFacts: herbarium, classification: null }).run();
+  assert.equal(none.provider.length, 1);
+  const bad = await needHarness('Pa najbolje ponude.', provider('Pa najbolje ponude.'), { activeFacts: herbarium,
+    classification: { current: true, decisions: [{ mode: 'BOTH', action: 'REUSE_EXISTING' }] } }).run();
+  assert.equal(bad.status, 502);
+  assert.equal(bad.provider.length, 0, 'invalid context never reaches the provider');
 });

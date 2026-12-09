@@ -162,13 +162,33 @@ export function needCatalogIdentity(catalog, service) {
 // Per-turn runtime reminder (request-local, never cached). The server can bind
 // an unchanged, unambiguous existing identity without redundant provider output.
 // A changed scope or an unresolved semantic choice still requires a decision.
-export function needClassificationReminder(category, mode, catalog, allowReuse = true) {
+// The last accepted decision of this conversation (SQL context `classification`), written out literally so
+// Gemini keeps the same identity instead of renaming the service turn after turn (ROOT MASTER 09.12.2026).
+export function priorClassificationText(prior) {
+  if (!prior || !Array.isArray(prior.decisions) || !prior.decisions.length) return '';
+  const quote = value => `„${String(value).replace(/[„“"]/gu, '')}“`;
+  const parts = prior.decisions.map(d => {
+    if (d.action === 'REUSE_EXISTING' || d.action === 'EXTEND_MODE')
+      return `${d.mode}: ${d.action} categoryId=${d.categoryId}${d.categoryLabel ? ' ' + quote(d.categoryLabel) : ''}`;
+    const path = Array.isArray(d.path) ? d.path.map(step => `${step.kind ?? ''} ${quote(step.label)}${Array.isArray(step.modes) ? ' [' + step.modes.join(',') + ']' : ''}`.trim()).join(' > ') : '';
+    return `${d.mode}: ${d.action} parentId=${d.parentId}${d.parentLabel ? ' ' + quote(d.parentLabel) : ''}, path ${path}`;
+  });
+  return `Prethodna prihvaćena odluka u ovom razgovoru: ${parts.join('; ')}.`
+    + (prior.current ? '' : ' Od tada su promenjeni naziv usluge, način rada ili predaja; proverite da li i dalje važi.');
+}
+
+export function needClassificationReminder(category, mode, catalog, allowReuse = true, prior = null) {
   if (typeof category !== 'string' || category.trim().length < 3) return '';
   const label = humanServiceLabel(category);
   if (!label) return 'Sačuvana need.category je tehnički identifikator, ne naziv usluge. U ovom odgovoru predložite need.category kao prirodan naziv posla iz opisa (nikada ID ili šifru).' + (catalog?.verifiedComplete ? ' Za nju vratite taxonomyDecisions.' : ' Katalog je nedostupan; taxonomyDecisions=[].');
   if (!catalog?.verifiedComplete || !['ON_SITE','REMOTE','BOTH'].includes(mode)) return '';
   const modes = mode === 'BOTH' ? ['ON_SITE','REMOTE'] : [mode];
-  if(catalog.typedEnvelope)return `Usluga zadatka je „${label}“. Vratite odluku za ${modes.join(' i ')} prema stvarnom značenju posla. Ako je ista usluga, zadržite isti ID ili predloženu putanju; ne pitajte ponovo poznate činjenice.`;
+  if(catalog.typedEnvelope){
+    const known = priorClassificationText(prior);
+    return known
+      ? `Usluga zadatka je „${label}“. ${known} Ako se vrsta i obim posla nisu promenili, vratite za ${modes.join(' i ')} doslovno istu odluku (isti categoryId, ili isti parentId i iste nazive putanje); ne menjajte naziv ni putanju zbog drugačije formulacije, cene, termina, mesta ili broja ljudi. Novu odluku vratite samo ako se posao stvarno promenio. Ne pitajte ponovo poznate činjenice.`
+      : `Usluga zadatka je „${label}“. Vratite odluku za ${modes.join(' i ')} prema stvarnom značenju posla. Ne pitajte ponovo poznate činjenice.`;
+  }
   const { leaf } = needCatalogIdentity(catalog, label);
   if (allowReuse && modes.every(m => leaf?.modes?.includes(m)))
     return `Usluga ovog zadatka je „${label}“ (${mode}) sa jednoznačnim poklapanjem u katalogu. Ako su usluga, obim, način rada i predaja nepromenjeni, taxonomyDecisions=[] (server proverava). Sama promena cene, termina, mesta ili broja ljudi nije nova klasifikacija. Za stvarnu promenu posla, obima, načina ili predaje vratite novu odluku.`;

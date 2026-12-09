@@ -182,15 +182,6 @@ export function taskTaxonomyMode(geography) {
   return null;
 }
 
-export function taskTaxonomyScope({ priorCategory, category, priorDescription, proposedDescription }) {
-  if (typeof proposedDescription === 'string') return proposedDescription;
-  // A new service must not be classified using the old task's scope. A scope
-  // already gathered before the first category is still useful.
-  if (typeof priorCategory === 'string' && typeof category === 'string' &&
-      normalizedClassificationIdentity(priorCategory) !== normalizedClassificationIdentity(category)) return '';
-  return typeof priorDescription === 'string' ? priorDescription : '';
-}
-
 function stableTaxonomyValue(value) {
   if (Array.isArray(value)) return value.map(stableTaxonomyValue);
   if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort()
@@ -198,13 +189,13 @@ function stableTaxonomyValue(value) {
   return value;
 }
 
-export function taskClassificationFingerprint({ service, scopeSummary, mode, handoff }) {
+// Classification input = service, execution mode and handoff (same as SQL taxonomy_need_classification_digest_v2).
+// The task description is not part of it: rewording it is not a new classification (ROOT MASTER 09.12.2026).
+export function taskClassificationFingerprint({ service, mode, handoff }) {
   const normalizedService = normalizedClassificationIdentity(service);
   if (!normalizedService || !['ON_SITE','REMOTE','BOTH'].includes(mode)) return null;
-  const normalizedScope = typeof scopeSummary === 'string'
-    ? scopeSummary.normalize('NFKC').trim().replace(/\s+/gu,' ').toLocaleLowerCase('sr') : '';
   const normalizedHandoff = mode === 'REMOTE' || mode === 'BOTH' ? (decodeServiceHandoff(handoff) ?? null) : null;
-  return JSON.stringify(stableTaxonomyValue({ service: normalizedService, scope: normalizedScope, mode, handoff: normalizedHandoff }));
+  return JSON.stringify(stableTaxonomyValue({ service: normalizedService, mode, handoff: normalizedHandoff }));
 }
 
 export function workerSkillsFingerprint(skills) {

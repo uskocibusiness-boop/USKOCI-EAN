@@ -49,7 +49,6 @@ import {
   loadFullCatalogTree,
   restorePreparedCatalog, preparedCatalogEnvelope,
   taskTaxonomyMode,
-  taskTaxonomyScope,
   taskClassificationFingerprint,
   runInBackground,
   persistClarificationHint,
@@ -425,9 +424,26 @@ function claimPlaceState(value: unknown): NeedPlaceState | null {
   return { confirmedSlots: [...value.confirmedSlots], reviewPrepared: value.reviewPrepared };
 }
 
+/** ROOT MASTER 09.12.2026: the last accepted classification of this conversation (SQL hint table), so Gemini keeps one identity. */
+type NeedPriorClassification = { current: boolean; decisions: Array<Record<string, unknown>> };
+function claimPriorClassification(value: unknown): NeedPriorClassification | null {
+  if (!exact(value, ['current', 'decisions']) || typeof value.current !== 'boolean' || !Array.isArray(value.decisions)
+    || value.decisions.length < 1 || value.decisions.length > 2) return null;
+  const text = (v: unknown) => typeof v === 'string' && v.length >= 1 && v.length <= 160;
+  const ok = value.decisions.every((d: any) => d && typeof d === 'object' && !Array.isArray(d)
+    && Object.keys(d).every(k => ['mode','action','categoryId','categoryLabel','parentId','parentLabel','path'].includes(k))
+    && ['ON_SITE','REMOTE'].includes(d.mode) && ['REUSE_EXISTING','EXTEND_MODE','CREATE_CHILD','CREATE_NEW_BRANCH'].includes(d.action)
+    && ['categoryId','categoryLabel','parentId','parentLabel'].every(k => d[k] === undefined || text(d[k]))
+    && (d.path === undefined || Array.isArray(d.path) && d.path.length <= 32 && d.path.every((step: any) => step && text(step.label))));
+  return ok ? { current: value.current, decisions: value.decisions } : null;
+}
+
 function validClaimContext(context: unknown) {
-  // `placeState` (AI-7, ai7_turn_state_20261206.sql) is optional so this Edge works before and after that SQL package.
-  const withPlace = exact(context, ['schemaVersion', 'history', 'activeFacts', 'placeState']);
+  // `placeState` (AI-7, ai7_turn_state_20261206.sql) and `classification` (classification_continuity_20261209.sql)
+  // are optional so this Edge works before and after those SQL packages.
+  const withClassification = exact(context, ['schemaVersion', 'history', 'activeFacts', 'placeState', 'classification']);
+  if (withClassification && context.classification !== null && !claimPriorClassification(context.classification)) return false;
+  const withPlace = withClassification || exact(context, ['schemaVersion', 'history', 'activeFacts', 'placeState']);
   if (withPlace && !claimPlaceState(context.placeState)) return false;
   if (!withPlace && !exact(context, ['schemaVersion', 'history', 'activeFacts']) || context.schemaVersion !== NEED_FACT_SCHEMA_V2 ||
     !Array.isArray(context.history) || context.history.length > 40 || !Array.isArray(context.activeFacts) || context.activeFacts.length > 64) return false;
@@ -1083,6 +1099,7 @@ async function callGemini(
   mixedExecution = false,
   onTextComplete?: () => void,
   placeState: NeedPlaceState | null = null,
+  priorClassification: NeedPriorClassification | null = null,
 ) {
   const parseOutput = async (value: any) => {
     const intentDecision = takeConversationIntent(value, text);
@@ -1170,7 +1187,7 @@ async function callGemini(
     ...(singlePass && schemaVersion === NEED_FACT_SCHEMA_V2 ? [{ text: needClassificationReminder(
       activeFacts.find((f: any) => f.fact_key === 'need.category' && f.status !== 'UNKNOWN')?.fact_value,
       taskTaxonomyMode(activeFacts.find((f: any) => f.fact_key === 'need.task_geography' && f.status !== 'UNKNOWN')?.fact_value),
-      singlePass.catalog, !clarificationHint?.ambiguityPrompt) }]
+      singlePass.catalog, !clarificationHint?.ambiguityPrompt, priorClassification) }]
       .filter(part => part.text) : []),
   ];
   // Stable system instruction is 100% invariant across turns to maximize Google TPU prefix caching.
@@ -2089,7 +2106,7 @@ Deno.serve(async (req: Request) => {
     }
     serviceRoleKey = readSupabaseServiceKey(name => Deno.env.get(name)) ?? '';
     if (!serviceRoleKey) return response(500, { code: 'SERVER_CONFIG_ERROR', message: 'Serverska konfiguracija nije dostupna.' });
-    let history: any[], activeFacts: any[], placeState: NeedPlaceState | null = null;
+    let history: any[], activeFacts: any[], placeState: NeedPlaceState | null = null, priorClassification: NeedPriorClassification | null = null;
     if (recoveryMode) {
       const runtimeReady = preparedPath && schemaVersion === NEED_FACT_SCHEMA_V2
         && Deno.env.get('AI_PROVIDER') === 'gemini' && Deno.env.get('GEMINI_MODEL') === 'gemini-3.8-flash'
@@ -2110,6 +2127,7 @@ Deno.serve(async (req: Request) => {
       preparedSourceContext = preparedRecovery.snapshot.sourceContext;
       if (!validClaimContext(preparedSourceContext)) throw new Error('AI_CONTEXT_INVALID');
       history = preparedSourceContext.history; activeFacts = preparedSourceContext.activeFacts;
+      priorClassification = claimPriorClassification(preparedSourceContext.classification);
     } else if (schemaVersion === NEED_FACT_SCHEMA_V2) {
       const result = await rpc(locationMode ? 'rpc_ai_claim_need_location_turn_v1_service' : 'rpc_ai_claim_need_turn_v2_service',
         { ...identityArgs(), p_user_message: effectiveUserMessage, ...(locationContext ? { p_location_context: locationContext } : {}) }, req.signal);
@@ -2146,6 +2164,7 @@ Deno.serve(async (req: Request) => {
       if (!validClaimContext(claim.context)) throw new Error('AI_CONTEXT_INVALID');
       preparedSourceContext = claim.context;
       history = claim.context.history; activeFacts = claim.context.activeFacts; placeState = claimPlaceState(claim.context.placeState);
+      priorClassification = claimPriorClassification(claim.context.classification);
     } else {
       const headers = { apikey: anonKey, Authorization: authorization };
       const [messages, facts] = await Promise.all([
@@ -2270,7 +2289,7 @@ Deno.serve(async (req: Request) => {
         (usage) => { reportedUsage = usage; }, locationContext, imageBase64, imageMime, pendingClarificationHint,
         maxProposals,
         needsTree ? {catalog:fullCatalog,onDecisions:(decisions) => { taxonomyDecisions=decisions; }} : undefined,
-        preparedPath ? {current:preparedRecovery,admit:admitPrepared} : undefined,mixedExecution,onTextComplete,placeState);
+        preparedPath ? {current:preparedRecovery,admit:admitPrepared} : undefined,mixedExecution,onTextComplete,placeState,priorClassification);
       if (locationContext) {
         // A validated answer to the shown question (e.g. 'to je to') stays a map
         // confirmation. Explicit task publication can never take that route.
@@ -2317,20 +2336,15 @@ Deno.serve(async (req: Request) => {
         if (classificationService && !fullCatalog?.verifiedComplete)
           classificationTechnicalMessage = 'Provera usluge trenutno nije dostupna. Ne morate ponavljati opis posla.';
         const priorCategory = fact('need.category');
-        const priorDescription = fact('need.description');
-        const proposedDescription = turnProposals.find((p: any) => p.key === 'need.description')?.value;
         const effGeo = effectiveFact('need.task_geography') as any;
         const effHandoff = effectiveFact('need.handoff');
-        const priorFingerprint=taskClassificationFingerprint({service:priorCategory,scopeSummary:priorDescription,
+        const priorFingerprint=taskClassificationFingerprint({service:priorCategory,
           mode:taskTaxonomyMode(fact('need.task_geography')),handoff:fact('need.handoff')});
-        const effectiveScope=taskTaxonomyScope({priorCategory,category:effCategory,priorDescription,proposedDescription});
-        const effectiveFingerprint=taskClassificationFingerprint({service:effCategory,scopeSummary:effectiveScope,
+        const effectiveFingerprint=taskClassificationFingerprint({service:effCategory,
           mode:taskTaxonomyMode(effGeo),handoff:effHandoff});
-        // V2 receipts preserve the exact signed service label and scope text.
-        // A changed label/description needs a fresh decision in the same turn;
-        // location pins, price and schedule do not invalidate classification.
-        const typedTextChanged=Boolean(fullCatalog?.typedEnvelope) &&
-          (priorCategory!==effCategory || (typeof priorDescription==='string'?priorDescription:'')!==effectiveScope);
+        // ROOT MASTER 09.12.2026: a reworded description is not a new classification (the SQL digest no longer
+        // holds it either). A real change of work is Gemini's call: a new decision or a new need.category.
+        const typedTextChanged=Boolean(fullCatalog?.typedEnvelope) && priorCategory!==effCategory;
         const classificationInputChanged=effectiveFingerprint!==null && (effectiveFingerprint!==priorFingerprint || typedTextChanged);
         unchangedClassificationInput = priorFingerprint !== null && effectiveFingerprint === priorFingerprint && !typedTextChanged;
 
