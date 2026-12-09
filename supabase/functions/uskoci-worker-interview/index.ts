@@ -20,6 +20,7 @@ import { serviceExecutionInstruction } from '../_shared/serviceExecutionInstruct
 import { createResearchDeadline } from '../_shared/researchDeadline.ts';
 import { readWorkerServiceModeContext, workerServiceModeSchema, workerServiceModeInstruction, workerFinishModeChanges, workerProviderCapacitySchema, workerProviderCapacityInstruction, readWorkerProviderCapacityContext, workerProviderCapacityPromptContext, bindWorkerProviderCapacityProposals, workerProviderCapacityFailureMessage, workerModeRejectedReply } from '../_shared/workerServiceModeContext.mjs';
 import { guardWorkerAreaOutput, workerAreaFailureReply } from '../_shared/workerAreaAdmission.mjs';
+import { technicalResultReply } from '../_shared/technicalResultReply.ts';
 import { workerAreaRequestSchema, parseWorkerAreaRequests, resolveWorkerAreas } from '../_shared/workerAreaResolver.mjs';
 import { restorePreparedCatalog, preparedCatalogEnvelope, loadFullCatalogTree, buildWorkerFullTreeTaxonomyProposals, runInBackground, fetchUnconsumedClarificationHint, persistClarificationHint, persistConsumeClarificationHint } from '../_shared/backgroundTaxonomyArchitect.mjs';
 import { INTERVIEW_INTENT_HEADER, INTERVIEW_INTENT_CAPABILITY, withConversationIntentSchema,
@@ -572,8 +573,18 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
               // the previous bio together with the previous areas until both
               // can be saved coherently; independent services/calendar survive.
               const {bio:_unresolvedAreaBio,...areaIndependent}=independent;
-              output={...output,safety:'CLARIFY',patch:areaIndependent,
-                assistantMessage:workerAreaFailureReply(error instanceof Error?error.message:'WORKER_AREA_UNAVAILABLE',(error as {place?:unknown})?.place as string|undefined)};
+              const code=error instanceof Error?error.message:'WORKER_AREA_UNAVAILABLE';
+              const place=(error as {place?:unknown})?.place as string|undefined;
+              // Gemini gets the structured result before the person sees the reply (only on this failure, reply text only).
+              // An outage stays a technical status; any failure of this call keeps the structured server reply.
+              const informed=code==='WORKER_AREA_UNRESOLVED'||code==='WORKER_AREA_INVALID'
+                ? await measureAiPhase('WORKER_AREA_REPLY',()=>technicalResultReply({apiKey:key,model,supabaseUrl:url,serviceRoleKey:service,
+                  accountId:account,clientRequestId:input.clientRequestId,history:context.messages,userText:input.text,
+                  result:{operation:'WORKER_AREA',code,place},signal:completionSignal,
+                  recordUsage:(operationId,u)=>{void runInBackground(rpc('rpc_ai_test_record_usage_service',{p_operation_id:operationId,p_model:model,
+                    p_prompt_tokens:u.promptTokens,p_output_tokens:u.outputTokens,p_total_tokens:u.totalTokens},new AbortController().signal,3000).catch(()=>{}));}}))
+                : null;
+              output={...output,safety:'CLARIFY',patch:areaIndependent,assistantMessage:informed??workerAreaFailureReply(code,place)};
             }
           }
         }
