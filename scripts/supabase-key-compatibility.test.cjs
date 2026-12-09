@@ -139,10 +139,10 @@ test('service header construction removes hidden Authorization without dropping 
   assert.throws(() => keys.supabaseServiceHeaders(PUBLIC), /SUPABASE_SERVICE_KEY_UNAVAILABLE/);
 });
 
-test('four actual cron handlers require configured-key possession and reject compatibility-header spoofing', async () => {
-  const workers = ['uskoci-push-transport', 'uskoci-taxonomy-postsave-worker', 'uskoci-data-export-worker', 'uskoci-account-closure-worker'];
+test('the actual cron handlers require configured-key possession and reject compatibility-header spoofing', async () => {
+  const workers = ['uskoci-push-transport', 'uskoci-data-export-worker', 'uskoci-account-closure-worker'];
   for (const worker of workers) {
-    const disabled = { ...transitionEnv, USKOCI_TAXONOMY_POSTSAVE_WORKER_ENABLED: 'false', USKOCI_TAXONOMY_CATALOG_ONLY_ACK: 'false' };
+    const disabled = { ...transitionEnv };
     for (const [headers, config, admitted] of [
       [{ apikey: SECRET }, { ...disabled, SUPABASE_SERVICE_ROLE_KEY: undefined, SUPABASE_ANON_KEY: undefined }, true],
       [{ apikey: SECRET }, disabled, true],
@@ -167,11 +167,10 @@ test('four actual cron handlers require configured-key possession and reject com
   }
 });
 
-for (const worker of ['uskoci-push-transport', 'uskoci-taxonomy-postsave-worker', 'uskoci-data-export-worker', 'uskoci-account-closure-worker']) {
+for (const worker of ['uskoci-push-transport', 'uskoci-data-export-worker', 'uskoci-account-closure-worker']) {
   test(`${worker}: modern-only admission rejects historical bearer even beside a valid publishable key`, async () => {
     for (const switchValue of ['false', 'TRUE']) {
-      const env = { ...transitionEnv, USKOCI_LEGACY_SUPABASE_KEYS_ENABLED: switchValue,
-        USKOCI_TAXONOMY_POSTSAVE_WORKER_ENABLED: 'false', USKOCI_TAXONOMY_CATALOG_ONLY_ACK: 'false' };
+      const env = { ...transitionEnv, USKOCI_LEGACY_SUPABASE_KEYS_ENABLED: switchValue };
       for (const [headers, config, admitted] of [
         [{ apikey: SECRET }, env, true],
         [{ apikey: PUBLIC, Authorization: 'Bearer ' + LEGACY }, env, false],
@@ -217,8 +216,8 @@ test('actual push probe uses modern service apikey only and retains its readines
 });
 
 test('actual cron handlers retain the explicit legacy path while modern maps are absent', async () => {
-  for (const worker of ['uskoci-push-transport', 'uskoci-taxonomy-postsave-worker', 'uskoci-data-export-worker', 'uskoci-account-closure-worker']) {
-    const h = edge(worker, { ...legacyEnv, USKOCI_TAXONOMY_POSTSAVE_WORKER_ENABLED: 'false', USKOCI_TAXONOMY_CATALOG_ONLY_ACK: 'false' }, call => {
+  for (const worker of ['uskoci-push-transport', 'uskoci-data-export-worker', 'uskoci-account-closure-worker']) {
+    const h = edge(worker, { ...legacyEnv }, call => {
       serviceHeaders(call.headers, false);
       assert.ok(['/rest/v1/rpc/rpc_claim_data_export', '/rest/v1/rpc/rpc_claim_data_export_cleanup'].includes(call.path));
       return json({ kind: 'NONE' });
@@ -228,49 +227,12 @@ test('actual cron handlers retain the explicit legacy path while modern maps are
   }
 });
 
-test('actual taxonomy tick and closure maintenance use modern service keys with existing authority gates', async () => {
-  const taxonomy = edge('uskoci-taxonomy-postsave-worker', { ...modernEnv,
-    SUPABASE_URL: 'https://leqcwgzvjsxugfgzdmth.supabase.co',
-    USKOCI_TAXONOMY_POSTSAVE_WORKER_ENABLED: 'true', USKOCI_TAXONOMY_CATALOG_ONLY_ACK: 'true', USKOCI_TAXONOMY_BINDING_ENABLED: 'false' }, call => {
-    serviceHeaders(call.headers);
-    if (call.path.endsWith('/rpc_taxonomy_reconcile_reviewed_outbox_service')) return json(0);
-    if (call.path.endsWith('/rpc_taxonomy_claim_reviewed_batches_service')) return json([]);
-    assert.fail('No jobs authorize a commit or binding');
-  });
-  const t = await taxonomy.handler(request({}, { apikey: SECRET }));
-  assert.equal(t.status, 200); assert.equal((await t.json()).capabilityAuthority, 'NONE'); assert.equal(taxonomy.calls.length, 2);
+test('closure maintenance uses modern service keys with existing authority gates', async () => {
   const closure = edge('uskoci-account-closure-worker', { ...modernEnv, USKOCI_ACCOUNT_CLOSURE_WORKER_ENABLED: 'true' }, call => {
     serviceHeaders(call.headers); assert.ok(call.path.endsWith('/rpc_list_account_closure_work_service')); return json([]);
   });
   const c = await closure.handler(request({ action: 'maintenance', maxSteps: 1 }, { apikey: SECRET }));
   assert.equal(c.status, 200); assert.equal((await c.json()).checked, 0); assert.equal(closure.calls.length, 1);
-});
-
-test('taxonomy post-save requires exact production project and explicit gates', async () => {
-  const prodRef = 'fvyqqudqvizjrxaflhex';
-  const prod = { ...modernEnv, SUPABASE_URL: `https://${prodRef}.supabase.co`,
-    USKOCI_TAXONOMY_ROLLOUT_SCOPE: 'PROD', USKOCI_TAXONOMY_ALLOWED_PROJECT_REF: prodRef,
-    USKOCI_TAXONOMY_POSTSAVE_WORKER_ENABLED: 'true', USKOCI_TAXONOMY_CATALOG_ONLY_ACK: 'true',
-    USKOCI_TAXONOMY_BINDING_ENABLED: 'false' };
-  for (const [overrides, admitted] of [
-    [{}, true],
-    [{ USKOCI_TAXONOMY_POSTSAVE_WORKER_ENABLED: 'false' }, false],
-    [{ USKOCI_TAXONOMY_CATALOG_ONLY_ACK: undefined }, false],
-    [{ USKOCI_TAXONOMY_ROLLOUT_SCOPE: 'DEV' }, false],
-    [{ USKOCI_TAXONOMY_ALLOWED_PROJECT_REF: 'leqcwgzvjsxugfgzdmth' }, false],
-    [{ SUPABASE_URL: 'https://unrelated-project.supabase.co' }, false],
-  ]) {
-    const h = edge('uskoci-taxonomy-postsave-worker', { ...prod, ...overrides }, call => {
-      serviceHeaders(call.headers);
-      if (call.path.endsWith('/rpc_taxonomy_reconcile_reviewed_outbox_service')) return json(0);
-      if (call.path.endsWith('/rpc_taxonomy_claim_reviewed_batches_service')) return json([]);
-      assert.fail('No review job authorizes commit or binding');
-    });
-    const response = await h.handler(request({}, { apikey: SECRET }));
-    assert.equal(response.status, 200);
-    assert.equal((await response.json()).kind === 'DISABLED', !admitted);
-    assert.equal(h.calls.length, admitted ? 2 : 0);
-  }
 });
 
 test('real export Transport retains user JWT and strips stale Headers Authorization on modern Storage requests', async () => {
