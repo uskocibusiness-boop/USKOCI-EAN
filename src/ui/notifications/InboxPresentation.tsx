@@ -97,7 +97,7 @@ export function inboxEventArt(eventType: string, family: string): FactArtKind {
     case 'MESSAGE_RECEIVED': case 'CLARIFICATION_CREATED': case 'CLARIFICATION_ANSWERED': return 'chat';
     case 'REVIEW_RECEIVED': return 'star';
     case 'PRIVATE_ACCESS_GRANTED': return 'lock';
-    case 'OPPORTUNITY_AVAILABLE': case 'NEED_REVISED': case 'NEED_CANCELLED': return 'tasks';
+    case 'OPPORTUNITY_AVAILABLE': case 'NEED_REVISED': case 'NEED_CANCELLED': case 'NEED_SEARCH_ENDED': return 'tasks';
     case 'COMPLETION_REQUIRED': return 'check';
   }
   return family === 'responses' ? 'applications' : family === 'dogovor' ? 'agreements' : family === 'execution' ? 'check'

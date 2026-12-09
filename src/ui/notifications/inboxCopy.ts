@@ -32,6 +32,8 @@ export function inboxDestination(item: Pick<InboxItem, 'eventType' | 'role'> & {
     case 'NEED_REVISED': return item.role === 'REQUESTER' ? 'Otvara Vaš zadatak' : 'Otvara Vašu prijavu';
     // A cancelled task is not a place to stand: the person who applied lands on their own applications.
     case 'NEED_CANCELLED': return item.role === 'REQUESTER' ? 'Otvara Vaš zadatak' : 'Otvara Vaše prijave';
+    // Dopuna 7: only the owner receives it; the task with its history stays open to them.
+    case 'NEED_SEARCH_ENDED': return 'Otvara Vaš zadatak';
     case 'CLARIFICATION_CREATED': case 'CLARIFICATION_ANSWERED': return 'Otvara pitanja o zadatku';
     default: return null;
   }

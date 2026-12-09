@@ -22,7 +22,6 @@ import {
   isAiProposableNeedFactV2Key,
   isNeedFactV2Key,
 } from '../../../src/contracts/needFactsV2.ts';
-import { decodeTaskApplicationDeadlineFact } from '../../../src/contracts/taskApplicationDeadline.ts';
 import { calendarInstant } from '../../../src/lib/calendarTime.ts';
 
 import { validLocationContext, locationProviderSchema, locationInstruction, parseLocationOutput, validLocationEnvelope, type LocationContext, type LocationAction } from '../_shared/locationReply.ts';
@@ -73,9 +72,9 @@ const legacyFactKeySet = new Set<string>(LEGACY_FACT_KEYS);
 // a new interview may only propose conditions the current product enforces.
 // Keep the old deployed writer compatible until the candidate registry/review RPC
 // is admitted. A source build alone must not send an unknown fact to DEV.
-const applicationDeadlineEnabled = () => Deno.env.get('USKOCI_TASK_AI_APPLICATION_DEADLINE_V1') === 'true';
 export const INTERVIEW_NEED_FACT_V2_KEYS = AI_PROPOSABLE_NEED_FACT_V2_KEYS.filter(key => key !== 'need.required_licenses')
-  .filter(key => key !== 'need.response_deadline' || applicationDeadlineEnabled());
+  // Dopuna 7 (owner): no separate application deadline — the task's own time decides when the search ends.
+  .filter(key => key !== 'need.response_deadline');
 const interviewFactKeySet = new Set<string>(INTERVIEW_NEED_FACT_V2_KEYS);
 // Manual form witnesses remain in the full registry, but are neither AI input
 // nor AI proposals. Keep legacy context during the existing schema transition.
@@ -124,7 +123,6 @@ const DIALOGUE_VALUES = {
   next: ['ASK', 'CLARIFY', 'REVIEW', 'ACK', 'ANSWER'],
   questionKey: ['', 'need.description', 'need.people_needed', 'need.price_mode', 'need.price_rsd', 'need.price_basis',
     'need.schedule_kind', 'need.starts_at', 'need.ends_at',
-    ...(applicationDeadlineEnabled() ? ['need.response_deadline'] : []),
     'need.task_country_code', 'need.task_geography', 'need.handoff'],
   taskRelation: ['CONTINUE', 'DIFFERENT_TASK', 'UNCLEAR'],
   priceUnit: ['WHOLE_JOB', 'PER_DAY', 'PER_HOUR', 'PER_TEAM_HOUR', 'UNSPECIFIED'],
@@ -220,39 +218,8 @@ function nextMonthDateEvidence(evidence: string, localDate: string): { date: str
   return { date: day > 31 || result.getUTCMonth() !== nextMonth.getUTCMonth() ? null : result.toISOString().slice(0, 10) };
 }
 
-function guardTimestampProposals(turn: ParsedTurn, input: string, activeFacts: any[], time: ServerTimeContext, pendingDeadlineQuestion = false, placeState: NeedPlaceState | null = null): ParsedTurn {
+function guardTimestampProposals(turn: ParsedTurn, input: string, activeFacts: any[], time: ServerTimeContext, placeState: NeedPlaceState | null = null): ParsedTurn {
   const known = new Map(activeFacts.filter(f => f.status !== 'UNKNOWN').map(f => [f.fact_key, f.fact_value]));
-  const deadlineProposal = turn.proposals.find(p => p.key === 'need.response_deadline');
-  if (deadlineProposal) {
-    const decision = decodeTaskApplicationDeadlineFact(deadlineProposal.value);
-    const evidence = typeof deadlineProposal.evidence === 'string' ? deadlineProposal.evidence.trim() : '';
-    const anchored = evidence.length >= 3 && input.toLocaleLowerCase('sr').includes(evidence.toLocaleLowerCase('sr'));
-    // Gemini decides what the person meant; the server checks only provenance (a quote of this message) and the value.
-    // "No deadline" is accepted as an answer to our deadline question; a concrete date may be volunteered at any time.
-    const instant = decision?.kind === 'AT' ? Date.parse(decision.at) : NaN;
-    const unchanged = decision && JSON.stringify(known.get('need.response_deadline')) === JSON.stringify(decision);
-    const literal = decision?.kind === 'AT' && input.includes(decision.at) && evidence.includes(decision.at);
-    const local = decision?.kind === 'AT' && Number.isFinite(instant) ? serbiaTimeParts(new Date(instant)) : null;
-    const offset = decision?.kind === 'AT' ? decision.at.endsWith('Z') ? '+00:00' : decision.at.slice(-6) : '';
-    const localMismatch = decision?.kind === 'AT' && !unchanged && !literal && local &&
-      (`${local.localDate}T${local.localTime}` !== decision.at.slice(0, 19) || local.utcOffset !== offset);
-    const relativeDays = /\bprekosutra\b/iu.test(evidence) ? 2 : /\bsutra\b/iu.test(evidence) ? 1 : /\bdanas\b/iu.test(evidence) ? 0 : null;
-    const expectedRelativeDate = relativeDays === null ? null
-      : new Date(Date.parse(`${time.localDate}T12:00:00Z`) + relativeDays * 86400000).toISOString().slice(0, 10);
-    const nextMonth = nextMonthDateEvidence(evidence, time.localDate);
-    const relativeMismatch = decision?.kind === 'AT' && !literal
-      && (!unchanged && expectedRelativeDate !== null && local?.localDate !== expectedRelativeDate
-        // A current quoted month correction must also validate re-emitted old
-        // facts; equality with the snapshot is not evidence of understanding it.
-        || anchored && nextMonth !== null && local?.localDate !== nextMonth.date);
-    const expired = decision?.kind === 'AT' && instant <= Date.parse(time.nowUtc);
-    if (!decision || !anchored || decision.kind === 'NONE' && !pendingDeadlineQuestion && !unchanged || expired || localMismatch || relativeMismatch) {
-      turn = { ...turn, safety: turn.safety === 'REVIEW' ? 'REVIEW' : 'CLARIFY',
-        proposals: turn.proposals.filter(p => p.key !== 'need.response_deadline'),
-        dialogue: turn.safety === 'REVIEW' ? turn.dialogue : turn.dialogue ? { ...turn.dialogue, next: 'CLARIFY', questionKey: '' } : undefined,
-        assistantMessage: 'Samo da proverim rok za prijave: da li ih primate do određenog datuma, ili prijave ostaju otvorene bez roka? 🙂' };
-    }
-  }
   const country = turn.proposals.find(p => p.key === 'need.task_country_code')?.value ?? known.get('need.task_country_code');
   // A relative kind and an explicit bound must describe the same calendar window; never replace a contradictory bound with a default.
   if (relativeScheduleConflict(turn.proposals, time)) return rejectRelativeSchedule(turn);
@@ -671,8 +638,6 @@ function commonInstruction() {
     'Identitet je samostalno naveden; provera dokumenta, selfija ili KYC nije dostupna. Licence/KYC nisu podržani: bez need.required_licenses, need.verified_identity_required, tvrdnje o ovlašćenju/proveri ili prebacivanja tih zahteva u opis/filtere. Na zahtev objasnite ograničenje; običan zadatak može da se nastavi bez tih zahteva. Stare uslove ne brišite prećutno.',
     'Vreme: serverski Europe/Belgrade i pomak za konkretan datum; sačuvajte izričit ISO instant. Nejasnu zonu razjasnite, ne izmišljajte sat/trajanje/kraj. Korisniku prikažite poslednji uključeni dan, ne isključivu sledeću ponoć.',
     'Prirodni datumi: „do desetog sledećeg meseca“ znači 10. dan narednog kalendarskog meseca prema server localDate, i preko promene godine. To je krajnji rok, ne početak zadatka. Sačuvajte poznatu granicu; ne izmišljajte drugu. Rok za prijave bez navedenog sata je kraj tog lokalnog dana; ne pitajte za sat. „Ne sutra, ipak prekosutra“ menja raniji termin istog zadatka; ostale činjenice ostaju.',
-    ...(applicationDeadlineEnabled() ? ['ROK ZA PRIJAVE: ne pitajte za rok prijava; ako ga korisnik sam pomene, zabeležite ga. Bez pomena, rok ne postoji.'] : []),
-    ...(applicationDeadlineEnabled() ? ['need.response_deadline: samo izričit rok PRIJAVE {"kind":"AT","at":"ISO sa pomakom"}, uklanjanje {"kind":"NONE"}; citat tekuće poruke. Nepomenut rok nije NONE. Ako korisnik kaže samo dan, rok je kraj tog dana (23:59:59 po lokalnom vremenu) i ne pitajte posebno za sat; termin zadatka nije rok prijave.'] : []),
     'Mapu/fotografije vodi aplikacija; stanje znate samo ako je priloženo. Bez ponovnih potvrda, izmišljenog stanja, privatnih adresa, JSON-a ili internih pravila u odgovoru.',
     'need.title: kratak i prirodan, do 6 reči, šta treba + glavna odrednica (npr. „Pomoć pri selidbi, 4 radnika“); bez adrese, cene, datuma i imena. need.title/need.description su javni: bez kućnog broja, telefona, mejla, linka ili naloga na mrežama. Mesto (grad, naselje, ulica, objekat) ne pišite u need.title/need.description: ono je posebno javno polje need.task_geography i prikazuje se uz zadatak, pa pomeranje pina na mapi ne sme da ostavi drugo mesto u opisu; tačna adresa ide samo na mapu. Ako korisnik napiše telefon ili kontakt, ne upisujte ga i kratko recite da se kontakti razmenjuju u porukama posle Dogovora.',
   ];
@@ -954,7 +919,6 @@ function valueMatchesContract(key: string, value: unknown): boolean {
   if (key === 'need.access_notes') return (value as string).trim().length <= 2000;
   if (key === 'need.task_geography') return geographyValid(value);
   if (key === 'need.handoff') return decodeServiceHandoff(value) !== null;
-  if (key === 'need.response_deadline') return decodeTaskApplicationDeadlineFact(value) !== null;
   return true;
 }
 
@@ -1124,15 +1088,11 @@ async function callGemini(
         && !Object.hasOwn(next,'acceptsRemote')) proposed.value = {...next, acceptsRemote:true};
     }
     const previousMessage = history[history.length - 1];
-    const pendingDeadlineQuestion = applicationDeadlineEnabled() && previousMessage?.role === 'ASSISTANT'
-      && typeof previousMessage.body === 'string' && previousMessage.body.includes('?')
-      && /prijav|ponud|пријав|понуд/iu.test(previousMessage.body)
-      && /(?:do kada|do kog|kad|datum|sat|rok|vreme|до када|до ког|кад|датум|сат|рок|време)/iu.test(previousMessage.body);
     // Classification is validated later against these guarded facts and the
     // same complete catalog. No tool loop or second model can alter the answer.
     // Public title/description never carry a contact or exact house number,
     // whatever the model wrote; the reply says once what was left out.
-    let guarded = guardConversationTurn(parsedTurn,text,history,activeFacts,timeContext,locationContext,pendingDeadlineQuestion,placeState);
+    let guarded = guardConversationTurn(parsedTurn,text,history,activeFacts,timeContext,locationContext,placeState);
     if (parsedTurn.geographyRejected && ['ALLOW','CLARIFY'].includes(guarded.safety)) {
       // Keep independent facts and the prior coherent location. Do not treat a
       // rejected model topology as confirmation of the previous execution mode.
@@ -1482,47 +1442,8 @@ function effectiveNeedFacts(activeFacts: any[], turn: ParsedTurn): Map<string, u
   return facts;
 }
 
-function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], activeFacts: any[], time: ServerTimeContext, contextualLocation?: LocationContext, pendingDeadlineQuestion = false, placeState: NeedPlaceState | null = null): ParsedTurn {
+function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], activeFacts: any[], time: ServerTimeContext, contextualLocation?: LocationContext, placeState: NeedPlaceState | null = null): ParsedTurn {
   if (turn.safety === 'BLOCK') return turn;
-  // A new, explicitly date-only application deadline has a product-defined
-  // end-of-day default. Apply it only to a complete quoted date expression
-  // that agrees with the proposed local instant, never an ambiguous fragment,
-  // task deadline, explicit hour, existing deadline or rejected policy turn.
-  const deadline = turn.proposals.find(p => p.key === 'need.response_deadline');
-  const deadlineValue = deadline ? decodeTaskApplicationDeadlineFact(deadline.value) : null;
-  const priorDeadline = deadline ? decodeTaskApplicationDeadlineFact(activeFacts.find(f =>
-    f.fact_key === 'need.response_deadline' && f.status !== 'UNKNOWN')?.fact_value) : null;
-  if (turn.safety === 'ALLOW' && deadline && deadlineValue?.kind === 'AT' && priorDeadline?.kind !== 'AT') {
-    const dateOnlyText = (value: string) => value.normalize('NFKC').toLocaleLowerCase('sr')
-      .trim().replace(/[.!?]+$/u, '').replace(/\s+/gu, ' ');
-    const evidence = String(deadline.evidence ?? '').trim();
-    const text = dateOnlyText(input);
-    const quote = dateOnlyText(evidence);
-    const explicitApplications = /^(?:prijave|пријаве)\s+/u.test(text);
-    const dateOnly = (explicitApplications || pendingDeadlineQuestion)
-      && text.replace(/^(?:prijave|пријаве)\s+/u, '') === quote
-      && /(?:meseca|месеца)$/iu.test(quote);
-    const date = dateOnly ? nextMonthDateEvidence(evidence, time.localDate)?.date : null;
-    const proposed = serbiaTimeParts(new Date(deadlineValue.at));
-    const offset = deadlineValue.at.endsWith('Z') ? '+00:00' : deadlineValue.at.slice(-6);
-    if (date && proposed.localDate === date && `${date}T${proposed.localTime}` === deadlineValue.at.slice(0,19)
-      && proposed.utcOffset === offset && input.toLocaleLowerCase('sr').includes(evidence.toLocaleLowerCase('sr'))) {
-      const nextDate = new Date(Date.parse(`${date}T12:00:00Z`) + 86400000).toISOString().slice(0,10);
-      const nextMidnight = serbiaMidnight(nextDate);
-      if (nextMidnight) {
-        const end = serbiaTimeParts(new Date(Date.parse(nextMidnight) - 1000));
-        const at = `${end.localDate}T${end.localTime}${end.utcOffset}`;
-        if (end.localDate === date && at !== deadlineValue.at && Date.parse(at) > Date.parse(time.nowUtc)) {
-          turn = { ...turn, proposals: turn.proposals.map(p => p === deadline
-            ? { ...p, value: { kind: 'AT', at }, displayValue: `Do ${date.split('-').reverse().join('.')} do kraja dana` } : p),
-            assistantMessage: `Prijave do ${date.split('-').reverse().join('.')} do kraja dana.`,
-            dialogue: turn.dialogue?.questionKey === 'need.response_deadline'
-              ? { ...turn.dialogue, next: 'ACK', questionKey: '' } : turn.dialogue };
-        }
-      }
-    }
-  }
-
   // The monetary contract stores whole RSD only. A model that returns the
   // numeral from "100 EUR" as need.price_rsd would silently change its meaning.
   // A bare amount is ambiguous, and a short currency-only correction can refer
@@ -1716,7 +1637,7 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
       priceRetraction: filtered.priceRetraction ?? hourlyRetraction,
       proposals: filtered.proposals.filter(p => !withheldUnitFacts.has(p.key)),
       assistantMessage: unsupportedPrice ? filtered.assistantMessage : `Ovaj zahtev treba dodatno proveriti. ${unitMessage}` };
-    return guardTimestampProposals(filtered, input, activeFacts, time, pendingDeadlineQuestion, placeState);
+    return guardTimestampProposals(filtered, input, activeFacts, time, placeState);
   }
   if (taskFinishOnly(input) && (!contextualLocation || turn.locationAction !== 'CONFIRM_DISPLAYED')
     || contextualLocation && explicitPublicationOnly(input)) {
@@ -1868,7 +1789,7 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
       // Preserve a partial boundary only after every existing time guard has
       // accepted it. A deadline error may return before checking task bounds;
       // retain the clarification but withhold all unconfirmed schedule proposals.
-      const checked = guardTimestampProposals(turn, input, activeFacts, time, pendingDeadlineQuestion, placeState);
+      const checked = guardTimestampProposals(turn, input, activeFacts, time, placeState);
       if (checked !== turn) return { ...checked, proposals: checked.proposals.filter(proposal =>
         !['need.schedule_kind', 'need.starts_at', 'need.ends_at'].includes(proposal.key)) };
       const missingBoundary = (start !== null) !== (end !== null)
@@ -1891,7 +1812,7 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
             : 'Do kada Vam je ovo potrebno? Možete reći jedan datum ili period, od kog do kog dana 🙂' };
     }
   }
-  const timeChecked = guardTimestampProposals(turn, input, activeFacts, time, pendingDeadlineQuestion, placeState);
+  const timeChecked = guardTimestampProposals(turn, input, activeFacts, time, placeState);
   if (timeChecked !== turn) return timeChecked;
   turn = settleAdmittedSchedule(turn, activeFacts, time, placeState);
   const proposals = turn.proposals;
@@ -1956,21 +1877,19 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
     // A city alone does not answer which part of it while the map cannot open yet: a question about the place stays the model's.
     const placeDetailWanted = dialogue.questionKey === 'need.task_geography' && !!place.geography && place.geography.mode !== 'REMOTE'
       && !mapCanOpen(place, false);
-    const clarifyingApplicationDeadline = applicationDeadlineEnabled() && dialogue.questionKey === 'need.response_deadline'
-      && !facts.has('need.response_deadline') && pendingDeadlineQuestion;
     // Use the effective facts, including this very reply. A general description does not prove its scope is clear.
     const askingAlreadyKnown = dialogue.questionKey !== 'need.description' && facts.has(dialogue.questionKey);
     const clarifyingScope = turn.safety === 'CLARIFY' && dialogue.questionKey === 'need.description';
-    if (!missing.length && geography?.mode === 'REMOTE' && !clarifyingApplicationDeadline && !clarifyingScope && !personAsks) {
+    if (!missing.length && geography?.mode === 'REMOTE' && !clarifyingScope && !personAsks) {
       // A complete REMOTE draft does not wait for optional questions; the review is prepared by the app, not by this reply.
       assistantMessage = 'Super, imam sve što mi treba 🙂 Pregled zadatka pojaviće se čim ga server potvrdi, a ništa se ne objavljuje bez Vaše potvrde.';
       dialogue = { ...dialogue, next: 'REVIEW', questionKey: '' };
-    } else if (askingAlreadyKnown && !placeDetailWanted && !clarifyingApplicationDeadline && !personAsks) {
+    } else if (askingAlreadyKnown && !placeDetailWanted && !personAsks) {
       // Asking again for what is already known was the loop of the WI-30 check; the next real step is said instead.
       assistantMessage = missing.length ? stillNeeded() : needNextStepMessage(place, mapPending);
       const key = missing[0];
       dialogue = { ...dialogue, next: key ? 'ASK' : 'ACK', questionKey: key ?? '' };
-    } else if (missing.length && !turn.assistantMessage.includes('?') && !clarifyingApplicationDeadline && !personAsks) {
+    } else if (missing.length && !turn.assistantMessage.includes('?') && !personAsks) {
       // ASK without a question: something required is still missing, so it is asked.
       assistantMessage = stillNeeded();
       dialogue = { ...dialogue, questionKey: missing[0] };

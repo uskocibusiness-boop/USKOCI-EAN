@@ -17,6 +17,7 @@ const publicInboxCopies = Object.freeze([
  ['Prijava je istekla', 'Ova prijava više nije aktivna.'],
  ['Zadatak je izmenjen', 'Promenjeni su podaci zadatka koji pratiš.'],
  ['Zadatak je otkazan', 'Zadatak više nije aktivan.'],
+ ['Potraga je završena', 'Termin Vašeg zadatka je prošao. Otvorite zadatak za pregled.'],
  ['Dogovor je ažuriran', 'Promenjeni su uslovi Dogovora.'],
  ['Predložena je izmena Dogovora', 'Proverite predložene uslove.'],
  ['Izmena nije prihvaćena', 'Predlog izmene Dogovora nije prihvaćen.'],

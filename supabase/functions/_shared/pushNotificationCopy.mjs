@@ -15,6 +15,8 @@ const COPY = Object.freeze({
   RESPONSE_EXPIRED: ['Prijava je istekla', 'Ova prijava više nije aktivna.'],
   NEED_REVISED: ['Zadatak je izmenjen', 'Promenjeni su podaci zadatka koji pratite.'],
   NEED_CANCELLED: ['Zadatak je otkazan', 'Zadatak više nije aktivan.'],
+  // Dopuna 7: the task's own time passed; the search ended (Dogovori unchanged).
+  NEED_SEARCH_ENDED: ['Potraga je završena', 'Termin Vašeg zadatka je prošao. Otvorite zadatak za pregled.'],
   AGREEMENT_VERSION_CHANGED: ['Dogovor je ažuriran', 'Promenjeni su uslovi Dogovora.'],
   AGREEMENT_CHANGE_PROPOSED: ['Predložena je izmena Dogovora', 'Proverite predložene uslove.'],
   AGREEMENT_CHANGE_REJECTED: ['Izmena nije prihvaćena', 'Predlog izmene Dogovora nije prihvaćen.'],

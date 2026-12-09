@@ -28,7 +28,7 @@ function contract(relative) {
   const exports={}; new Function('exports',compiled)(exports); return exports;
 }
 const sandbox = {
-  Date, Intl, taskFinishOnly: () => false, applicationDeadlineEnabled: () => true,
+  Date, Intl, taskFinishOnly: () => false,
   GEOGRAPHY_MODES: new Set(['STATIONARY', 'POINT_TO_POINT', 'MULTI_STOP', 'AREA_BASED', 'REMOTE']),
   sameFactValue: (a, b) => JSON.stringify(a) === JSON.stringify(b),
   decodeServiceHandoff: require('../supabase/functions/_shared/serviceHandoff.mjs').decodeServiceHandoff,
@@ -53,8 +53,9 @@ const turn = (assistantMessage, proposals = [], questionKey = '', next = 'ASK') 
   safety: 'ALLOW', assistantMessage, proposals,
   dialogue: { next, questionKey, taskRelation: 'CONTINUE', priceUnit: 'UNSPECIFIED', schedulePattern: 'UNSPECIFIED' },
 });
-const run = (value, input, facts = [], history = [], currentTime = time, pendingDeadline = false, placeState = null) =>
-  sandbox.run(value, input, history, facts, currentTime, undefined, pendingDeadline, placeState);
+// Dopuna 7: the application-deadline parameter is gone from the guard; the old slot stays here so callers keep their shape.
+const run = (value, input, facts = [], history = [], currentTime = time, _retiredDeadlineSlot = false, placeState = null) =>
+  sandbox.run(value, input, history, facts, currentTime, undefined, placeState);
 
 test('WI-30: a rejected place keeps Gemini’s safe question without claiming it was saved', async () => {
   const node = parsed.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === 'rejectedGeographyReply');
@@ -146,16 +147,6 @@ test('H/Q: an explicit spoken correction cannot retain the rejected relative day
   assert.equal(JSON.stringify(facts),before);
 });
 
-test('relative month deadline: wrong month is rejected without losing other facts', () => {
-  const input = 'Prijave do desetog sledeceg meseca u 17 sati. Trebaju mi dva čoveka.';
-  const out = run(turn('Rok je 10. novembra.',[
-    fact('need.response_deadline',{kind:'AT',at:'2026-11-10T17:00:00+01:00'},'do desetog sledeceg meseca'),
-    fact('need.people_needed',2,'dva čoveka')],'','ACK'),input);
-  assert.equal(out.safety,'CLARIFY');
-  assert.equal(out.proposals.some(p=>p.key==='need.response_deadline'),false);
-  assert.equal(out.proposals.find(p=>p.key==='need.people_needed').value,2);
-});
-
 test('Worker-specific guidance lives in the Worker prompt, not shared voice', async () => {
   const { interviewVoiceInstruction } = await import('../supabase/functions/_shared/interviewVoiceInstruction.mjs');
   const { workerConversationInstruction } = await import('../supabase/functions/_shared/workerConversationInstruction.mjs');
@@ -176,21 +167,6 @@ for (const [label,input,at,date] of [
   const evidence=input.replace(/^(?:Prijave|Пријаве) /u,'').replace(/\.$/u,'');
   const out=run(turn('U redu.',[fact('need.response_deadline',{kind:'AT',at},evidence)],'','ACK'),input,[],[],sandbox.time(new Date(date)));
   assert.equal(out.safety,'ALLOW'); assert.equal(out.proposals[0].value.at,at);
-});
-
-test('full date/hour quote still rejects a model that uses the current month',()=>{
-  const evidence='do desetog sledećeg meseca u 17h';
-  const out=run(turn('U redu.',[fact('need.response_deadline',{kind:'AT',at:'2026-11-10T17:00:00+01:00'},evidence)],'','ACK'),'Prijave '+evidence+'.');
-  assert.equal(out.safety,'CLARIFY'); assert.equal(out.proposals.length,0);
-});
-
-test('an explicit next-month application correction rejects a stale unchanged snapshot',()=>{
-  const evidence='do desetog sledećeg meseca';
-  const old={kind:'AT',at:'2026-11-10T17:00:00+01:00'};
-  const out=run(turn('Rok je ažuriran.',[fact('need.response_deadline',old,evidence)],'','ACK'),
-    'Prijave '+evidence+' u 17 sati.',active([['need.response_deadline',old]]));
-  assert.equal(out.safety,'CLARIFY'); assert.equal(out.proposals.length,0);
-  assert.doesNotMatch(out.assistantMessage,/ažuriran/);
 });
 
 test('an explicit next-month task correction rejects the old end but preserves it on unrelated input',()=>{
@@ -304,33 +280,6 @@ test('worker area resolver rejects a list over the limit before geocoding or sav
   assert.equal(lookups,0);
 });
 
-test('new explicit date-only application deadline defaults to the end of that day without a question',()=>{
-  const input='Prijave do desetog sledeceg meseca.';
-  for(const hour of ['17:00:00','23:59:59']) {
-    const out=run(turn('U redu.',[fact('need.response_deadline',{kind:'AT',at:`2026-12-10T${hour}+01:00`},'do desetog sledeceg meseca')],'','ACK'),input);
-    assert.equal(out.safety,'ALLOW');
-    assert.equal(out.proposals[0].value.at,'2026-12-10T23:59:59+01:00');
-    assert.doesNotMatch(out.assistantMessage,/\?/);
-  }
-});
-
-test('date-only application deadline defaults in the offset at the end of the stated civil day',()=>{
-  const evidence='do dvadeset devetog sledećeg meseca';
-  const out=run(turn('U redu.',[fact('need.response_deadline',{kind:'AT',at:'2026-03-29T01:00:00+01:00'},evidence)],'','ACK'),
-    'Prijave '+evidence+'.',[],[],sandbox.time(new Date('2026-02-01T11:00:00Z')));
-  assert.equal(out.safety,'ALLOW');
-  assert.equal(out.proposals[0].value.at,'2026-03-29T23:59:59+02:00');
-});
-
-for (const [phrase,hour] of [['u pet popodne','17:00'],['u podne','12:00']]) {
-  test(`natural-language hour ${phrase} is not mistaken for a missing hour`,()=>{
-    const evidence='do desetog sledećeg meseca';
-    const at=`2026-12-10T${hour}:00+01:00`;
-    const out=run(turn('U redu.',[fact('need.response_deadline',{kind:'AT',at},evidence)],'','ACK'),`Prijave ${evidence} ${phrase}.`);
-    assert.equal(out.safety,'ALLOW'); assert.equal(out.proposals[0].value.at,at);
-  });
-}
-
 test('a date correction can retain the authoritative previously agreed hour',()=>{
   const evidence='do desetog sledećeg meseca';
   const facts=active([['need.response_deadline',{kind:'AT',at:'2026-11-20T17:00:00+01:00'}]]);
@@ -338,18 +287,6 @@ test('a date correction can retain the authoritative previously agreed hour',()=
   const out=run(turn('Sat ostaje isti.',[fact('need.response_deadline',{kind:'AT',at},evidence)],'','ACK'),
     `Pomerite rok za prijave ${evidence}, sat ostaje isti.`,facts);
   assert.equal(out.safety,'ALLOW'); assert.equal(out.proposals[0].value.at,at);
-});
-
-test('exact date-only correction does not ask again for a known hour, but NONE is not a known hour',()=>{
-  const evidence='do desetog sledećeg meseca';
-  const at='2026-12-10T17:00:00+01:00';
-  for(const prior of [{kind:'AT',at:'2026-11-20T17:00:00+01:00'},{kind:'NONE'}]) {
-    const out=run(turn('U redu.',[fact('need.response_deadline',{kind:'AT',at},evidence)],'','ACK'),
-      'Prijave '+evidence+'.',active([['need.response_deadline',prior]]));
-    assert.equal(out.safety,'ALLOW');
-    assert.equal(out.proposals.length,1);
-    assert.equal(out.proposals[0].value.at,prior.kind==='AT'?at:'2026-12-10T23:59:59+01:00');
-  }
 });
 
 test('task latest date is not silently turned into an invented start',()=>{
@@ -442,12 +379,11 @@ test('two exact bounds within one millisecond are ordered at database precision'
   assert.equal(out.proposals.find(p=>p.key==='need.ends_at')?.value,end);
 });
 
-test('a rejected application deadline does not allow a contradictory task interval to pass',()=>{
-  const out=run(turn('U redu.',[fact('need.response_deadline',{kind:'AT',at:'2026-11-10T17:00:00+01:00'},'do desetog sledeceg meseca'),
-    fact('need.ends_at','2026-12-11T00:00:00+01:00','do desetog decembra'),fact('need.people_needed',2,'dve osobe')],'','ACK'),
-    'Prijave do desetog sledeceg meseca. Zadatak do desetog decembra, dve osobe.',active([['need.starts_at','2026-12-12T00:00:00+01:00']]));
+test('a contradictory task interval does not pass and independent facts survive (application deadline retired, Dopuna 7)',()=>{
+  const out=run(turn('U redu.',[fact('need.ends_at','2026-12-11T00:00:00+01:00','do desetog decembra'),fact('need.people_needed',2,'dve osobe')],'','ACK'),
+    'Zadatak do desetog decembra, dve osobe.',active([['need.starts_at','2026-12-12T00:00:00+01:00']]));
   assert.equal(out.safety,'CLARIFY');
-  assert.equal(out.proposals.some(p=>['need.response_deadline','need.ends_at'].includes(p.key)),false);
+  assert.equal(out.proposals.some(p=>p.key==='need.ends_at'),false);
   assert.equal(out.proposals.find(p=>p.key==='need.people_needed')?.value,2);
 });
 
@@ -478,14 +414,13 @@ test('partial-range preservation cannot bypass the quoted next-month date guard'
   assert.equal(out.proposals.find(p=>p.key==='need.people_needed')?.value,2);
 });
 
-test('an invalid application deadline cannot expose an unchecked boundary or incomplete schedule kind',()=>{
+test('a wrong-month task boundary cannot expose an unchecked boundary or incomplete schedule kind',()=>{
   const out=run(flexibleTurn([
-    fact('need.response_deadline',{kind:'AT',at:'2026-11-10T17:00:00+01:00'},'do desetog sledeceg meseca u 17 sati'),
     fact('need.ends_at','2026-11-11T00:00:00+01:00','do desetog sledeceg meseca'),
     fact('need.schedule_kind','FLEXIBLE','do desetog sledeceg meseca'),fact('need.people_needed',2,'dve osobe')]),
-    'Prijave do desetog sledeceg meseca u 17 sati. Zadatak treba završiti do desetog sledeceg meseca. Trebaju mi dve osobe.');
+    'Zadatak treba završiti do desetog sledeceg meseca. Trebaju mi dve osobe.');
   assert.equal(out.safety,'CLARIFY');
-  assert.equal(out.proposals.some(p=>['need.starts_at','need.ends_at','need.schedule_kind','need.response_deadline'].includes(p.key)),false);
+  assert.equal(out.proposals.some(p=>['need.starts_at','need.ends_at','need.schedule_kind'].includes(p.key)),false);
   assert.equal(out.proposals.find(p=>p.key==='need.people_needed')?.value,2);
 });
 
@@ -507,12 +442,6 @@ test('several date corrections do not let a bounded recognizer choose an earlier
   const input='Ne sutra, ipak prekosutra. Zapravo, ipak u petak.';
   const out=run(turn('Termin je petak.',[fact('need.starts_at','2026-11-13T09:00:00+01:00','ipak u petak')],'','ACK'),input);
   assert.equal(out.safety,'ALLOW'); assert.equal(out.proposals[0].value,'2026-11-13T09:00:00+01:00');
-});
-
-test('invalid next-month day cannot overflow February into March',()=>{
-  const input='Prijave do 31. sledeceg meseca u 17 sati.';
-  const out=run(turn('U redu.',[fact('need.response_deadline',{kind:'AT',at:'2027-03-03T17:00:00+01:00'},'do 31. sledeceg meseca')],'','ACK'),input,[],[],sandbox.time(new Date('2027-01-09T11:00:00Z')));
-  assert.equal(out.safety,'CLARIFY'); assert.equal(out.proposals.length,0);
 });
 
 test('H/R: correct new date survives while older unrelated authoritative facts stay untouched',()=>{
@@ -770,22 +699,6 @@ test('a refused daily rate keeps the clean job description',()=>{
   assert.equal(out.proposals.some(p=>p.key==='need.price_rsd'),false);
 });
 
-test('natural "no deadline" answers are accepted as an open application window',()=>{
-  const asked=[{role:'ASSISTANT',body:'Do kada želite da primate prijave zainteresovanih ekipa (datum i vreme ili bez strogog roka)?'}];
-  for (const answer of ['Ovaj, ma nema strogog rok. Mogu da primam prijave sve vreme.','Nemam rok za prijavu.','Primam prijave sve vreme','Bez ikakvog roka','Нема рока']) {
-    const evidence=answer.replace(/[.]$/u,'');
-    const out=run(turn('U redu, prijave ostaju otvorene.',[fact('need.response_deadline',{kind:'NONE'},evidence)],'','ACK'),answer,[],asked,time,true);
-    assert.equal(out.proposals.find(p=>p.key==='need.response_deadline')?.value?.kind,'NONE',answer);
-    assert.doesNotMatch(out.assistantMessage,/Samo da proverim rok/u,answer);
-  }
-  const understood=run(turn('U redu.',[fact('need.response_deadline',{kind:'NONE'},'ne treba mi to')],'','ACK'),'ne treba mi to',[],asked,time,true);
-  assert.equal(understood.proposals.find(p=>p.key==='need.response_deadline')?.value?.kind,'NONE','Gemini understands the answer; no word list');
-  const unasked=run(turn('U redu.',[fact('need.response_deadline',{kind:'NONE'},'Popravka slavine')],'','ACK'),'Popravka slavine u kupatilu');
-  assert.equal(unasked.proposals.some(p=>p.key==='need.response_deadline'),false,'never cleared when nobody asked about it');
-  const unquoted=run(turn('U redu.',[fact('need.response_deadline',{kind:'NONE'},'nema roka')],'','ACK'),'Subota u 10h',[],asked,time,true);
-  assert.equal(unquoted.proposals.some(p=>p.key==='need.response_deadline'),false,'the quote must come from this message');
-});
-
 test('a daily rate becomes a confirmed total for the whole period; an amount from nowhere is never written',()=>{
   const ask=turn('To je 5 dana po 1.000 dinara, ukupno 5.000 dinara. Važi li tako?',[fact('need.price_rsd',1000,'1000 dinara dnevno')],'','ASK');
   ask.dialogue.priceUnit='PER_DAY';
@@ -831,34 +744,6 @@ test('several days in a row with a daily rate are one task, not a repeating one;
   const lesson=turn('Zabeležio sam prvi čas u utorak u 18h. Imate li okvirni budžet?',[],'','ASK'); lesson.dialogue.priceUnit='PER_HOUR';
   const plain=run(lesson,'Utorkom i četvrtkom, prvi čas ovaj utorak');
   assert.doesNotMatch(plain.assistantMessage,/po osobi po satu|Koliko plaćate po satu/u);
-});
-
-test('a deadline answer to our "ponude" question is accepted; an amount said a turn earlier can be confirmed; a false "saved" claim is not kept',()=>{
-  const asked=[{role:'ASSISTANT',body:'Do kada najkasnije želite da primate ponude majstora?'}];
-  const at='2026-11-26T20:00:00+01:00';
-  const source=fs.readFileSync(path.join(__dirname,'..','supabase/functions/uskoci-ai-interview/index.ts'),'utf8');
-  assert.ok(source.includes("&& /prijav|ponud|пријав|понуд/iu.test(previousMessage.body)"),'our question about offers is a deadline question too');
-  const dl=run(turn('U redu, do četvrtka u 20h.',[fact('need.response_deadline',{kind:'AT',at},'Do četvrtka u 20h')],'','ACK'),'Do četvrtka u 20h',[],asked,time,true);
-  assert.equal(dl.proposals.find(p=>p.key==='need.response_deadline')?.value?.at,at);
-  assert.doesNotMatch(dl.assistantMessage,/Samo da proverim rok/u);
-  const earlier=[{role:'USER',body:'Samo sam čin, sat vremena. 10000'},{role:'ASSISTANT',body:'Na šta se odnosi taj broj?'}];
-  const priced=()=>turn('Zabeležen je budžet od 10.000 dinara. Do kada primate prijave?',[fact('need.price_mode','MY_PRICE','cena'),fact('need.price_rsd',10000,'cena'),fact('need.price_basis','TOTAL','cena')],'','ASK');
-  assert.equal(run(priced(),'To je cena za fotografa',[],earlier).proposals.find(p=>p.key==='need.price_rsd')?.value,10000);
-  const nowhere=run(priced(),'To je cena za fotografa',[],[{role:'ASSISTANT',body:'Kada je krštenje?'}]);
-  assert.equal(nowhere.proposals.some(p=>p.key==='need.price_rsd'),false);
-  assert.doesNotMatch(nowhere.assistantMessage,/Zabeležen je budžet/u,'a claim that a dropped price was saved is replaced');
-});
-
-test('round 5: "Prijave do petka" keeps a complete schedule; a price said two turns ago can be confirmed; "u koje vreme" is our deadline question',()=>{
-  const week=active([['need.schedule_kind','WEEK_FLEXIBLE'],['need.starts_at','2026-11-09T00:00:00+01:00'],['need.ends_at','2026-11-16T00:00:00+01:00']]);
-  const label=turn('U redu, prijave do petka.',[fact('need.response_deadline',{kind:'AT',at:'2026-11-13T23:59:59+01:00'},'Prijave do petka')],'','ACK');
-  label.dialogue.schedulePattern='FLEXIBLE_RANGE';
-  const kept=run(label,'Prijave do petka',week,[{role:'ASSISTANT',body:'Do kada primate prijave?'}],time,true);
-  assert.doesNotMatch(kept.assistantMessage,/Do kada Vam je ovo potrebno/u);
-  const said=[{role:'USER',body:'Samo sam čin, sat vremena. 10000'},{role:'ASSISTANT',body:'Kada je krštenje?'},{role:'USER',body:'To je cena za fotografa'},{role:'ASSISTANT',body:'Do kada primate prijave?'}];
-  const again=run(turn('U redu.',[fact('need.price_mode','MY_PRICE','cena'),fact('need.price_rsd',10000,'cena'),fact('need.price_basis','TOTAL','cena')],'','ACK'),'Do 1. decembra',[],said);
-  assert.doesNotMatch(again.assistantMessage,/Da li je taj iznos/u);
-  assert.ok(source.includes('|vreme|до када|до ког|кад|датум|сат|рок|време)/iu.test(previousMessage.body)'));
 });
 
 test('"Od danas do nedelje" as this week (WEEK_FLEXIBLE) is a bounded range, not a canned date question',()=>{
@@ -1243,7 +1128,7 @@ test('AI-8.2: contextual map turn uses the same deadline normalization and persi
   response.dialogue.scheduleLimits='REPLACE';
   const input='Ipak mi treba samo do utorka u 20h.';
   const normal = run(response,input,previous,[],now,false,ps);
-  const contextual = sandbox.run(response,input,[],previous,now,{phase:'PROPOSAL'},false,ps);
+  const contextual = sandbox.run(response,input,[],previous,now,{phase:'PROPOSAL'},ps);
   const packed = r => JSON.parse(JSON.stringify(sandbox.persist(r)));
   assert.deepEqual(packed(contextual),packed(normal));
   assert.equal(sandbox.effective(previous,contextual).get('need.schedule_kind'),'FLEXIBLE');
@@ -1376,4 +1261,10 @@ test('41ae1cb6: a place with street and number, or as workPoints, reaches the ge
   // Kept: an area the model gives is still the area; non-text values are refused.
   assert.equal(geo({ mode: 'STATIONARY', start: { city: 'Beograd', area: 'Vračar' } }).start.area, 'Vračar');
   assert.equal(geo({ mode: 'STATIONARY', start: { city: 'Beograd', street: { name: 'x' } } }), null);
+});
+
+test('Dopuna 7: no separate application deadline — never proposed, never asked, no switch', () => {
+  assert.doesNotMatch(source, /USKOCI_TASK_AI_APPLICATION_DEADLINE_V1|applicationDeadlineEnabled|Samo da proverim rok za prijave|ROK ZA PRIJAVE/);
+  assert.match(source, /\.filter\(key => key !== 'need\.response_deadline'\);/);
+  assert.doesNotMatch(source, /questionKey: \[[^\]]*'need\.response_deadline'/);
 });
