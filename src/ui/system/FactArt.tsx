@@ -29,7 +29,6 @@ export type FactDrawnCut = Exclude<FactCut, 'auto'>;
 
 /** The sizes a picture is meant to be drawn at. `size` stays any number so existing call sites keep compiling. */
 export const FACT_SIZES = [16, 20, 24, 32, 48, 64] as const;
-export type FactSize = (typeof FACT_SIZES)[number];
 /** The largest size the flat `mark` cut serves. A size between the two cuts (26, a Profil row) keeps the sticker. */
 export const MARK_MAX_SIZE = 24;
 /** The thinnest line the `mark` cut may draw, in canvas units (half a dp per unit at 16 dp). */
@@ -49,7 +48,6 @@ const MARK_FACE: Record<FactTone, string> = {
   quiet: sys.color.art.quiet.front,
   danger: sys.color.art.danger.front,
 };
-export const factMarkFace = (tone: FactTone): string => MARK_FACE[tone];
 
 /** A kind that is orange without being asked: the bell and the rating star mean attention or a score everywhere. */
 const DEFAULT_TONE: Partial<Record<FactArtKind, FactTone>> = { bell: 'accent', star: 'accent', alert: 'accent' };
@@ -61,44 +59,6 @@ const ART_ROLE: Partial<Record<FactArtKind, FactArtRole>> = {
   calendar: 'time', clock: 'time', users: 'people', person: 'people',
   chat: 'people', support: 'people', tool: 'skills', vehicle: 'skills', tasks: 'location',
   applications: 'application',
-};
-
-/**
- * What each picture MEANS, one phrase per kind (audit ICO-04). The test keeps the table honest: no two kinds may share a
- * phrase, so a new picture has to say what it is that no other one already says. Words only; nothing reads this at run time.
- */
-export const FACT_MEANING: Record<FactArtKind, string> = {
-  home: 'the home screen',
-  pin: 'a place on the map',
-  calendar: 'a date or a term in the calendar',
-  clock: 'a time of day or a duration',
-  users: 'several people, the helpers a task needs',
-  person: 'one person, a profile',
-  money: 'cash, an amount that is paid',
-  remote: 'work done from a distance',
-  map: 'the map of tasks around you',
-  tasks: 'your own list of tasks',
-  agreements: 'an agreement (Dogovor) that two people made',
-  offers: 'a price tag: what a task is priced at or offered for',
-  chat: 'a conversation or a message',
-  bell: 'a notification',
-  phone: 'a phone number or a call',
-  star: 'a rating',
-  check: 'something confirmed or done',
-  info: 'a note or an explanation',
-  shield: 'protection, a verified or safe state',
-  lock: 'something private or locked',
-  eye: 'who can see it',
-  document: 'a document or a written text',
-  download: 'a file to save',
-  photo: 'a photo or the camera',
-  support: 'help from support',
-  vehicle: 'a van or a vehicle a task needs',
-  tool: 'a tool or equipment a task needs',
-  alert: 'a warning: something needs you or went wrong',
-  publish: 'publishing a new task',
-  send: 'sending a message or request',
-  applications: 'an application to help with a task',
 };
 
 /** The only kinds that may draw a tick: they say "confirmed". The test finds a tick by its shape, so this list cannot drift. */

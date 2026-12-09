@@ -1,11 +1,4 @@
-/**
- * Address copy for a Dogovor. Communication itself stays in Poruke.
- * The address. The requester owns it and shares it when ready; the worker cannot ask for it anywhere but in the conversation, so
- * the section offers "Zatražite adresu", which takes them to Poruke with the question already written (never sent for them).
- */
 
-/** The question "Zatražite adresu" writes into the conversation's draft; the person reads it and sends it. */
-export const ADDRESS_REQUEST_TEXT = 'Možete li da podelite tačnu adresu?';
 
 /**
  * How the address is said to each side while the Dogovor is agreed, from what the grant says. The requester owns the address:

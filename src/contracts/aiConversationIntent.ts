@@ -8,7 +8,6 @@ export const AI_CONVERSATION_INTENT_KINDS = [
   'CORRECTION', 'CONTINUE', 'QUESTION', 'MIXED', 'UNCLEAR',
 ] as const;
 export type AiConversationIntentKind = typeof AI_CONVERSATION_INTENT_KINDS[number];
-export type AiInterviewDomain = 'NEED' | 'WORKER';
 export type AiConversationIntent = Readonly<{
   schemaVersion: typeof AI_CONVERSATION_INTENT_SCHEMA;
   kind: AiConversationIntentKind;

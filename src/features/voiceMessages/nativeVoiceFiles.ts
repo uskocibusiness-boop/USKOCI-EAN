@@ -166,8 +166,3 @@ export const nativeVoiceFiles: VoiceFilePort = {
     await prepareVoiceFileErasure().confirm();
   },
 };
-
-/** Logout and account change: every voice file this app ever wrote is removed. Never throws into the caller's flow. */
-export async function purgeVoiceFiles(): Promise<void> {
-  try { await nativeVoiceFiles.purgeAll(); } catch { /* the operating system evicts the cache */ }
-}

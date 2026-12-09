@@ -5,7 +5,7 @@ import type { PublicWorkTrust } from '../../data/workTrustClientService';
 import { reviewCommentBuilt } from '../../data/reviewCommentGate';
 import { inicijali } from '../../lib/inicijali';
 import { FigureCell, FigureRow, NEW_RATING, ratingFigure, type Figure } from '../profile/ProfileFigures';
-import { memberSincePhrase, publicTrustFacts } from '../profile/workTrustModel';
+import { publicTrustFacts } from '../profile/workTrustModel';
 import { ProductSheet } from '../product/ProductSheet';
 import { T } from '../Text';
 import { QuietReadState } from '../v2/QuietReadState';
@@ -49,8 +49,6 @@ export function publicRatingFigure(trust: JavniProfilPoverenje): Figure | null {
   }
   return null;
 }
-/** "Na USKOČI-ju od oktobra 2026", from an ISO date; anything that is not a date says nothing. */
-export const memberSinceFact = memberSincePhrase;
 
 /**
  * A person's public profile as a sheet over the screen it was opened from (owner decision 3, 2026-09-16; moved onto the

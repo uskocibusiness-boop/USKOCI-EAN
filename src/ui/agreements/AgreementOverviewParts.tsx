@@ -1,7 +1,6 @@
-import { useState, type ReactNode } from 'react';
+
 import { StyleSheet, TextInput, View } from 'react-native';
 import { vreme } from '../../lib/vreme';
-import { Press } from '../Press';
 import { T } from '../Text';
 import { FactArt } from '../system/FactArt';
 import { Glyph } from '../system/Glyph';
@@ -31,83 +30,8 @@ import { V2Action } from '../v2/V2Action';
  */
 export const overviewContent = { paddingHorizontal: layout.gutter, paddingTop: sys.space.sm, paddingBottom: layout.section, gap: layout.section } as const;
 
-/**
- * A Dogovor with no term yet (idea R02): the one thing the two of them still have to do, said where the person reads what comes next.
- * One tinted note, never a card of its own: what is missing, and "Predložite termin" under it in the system's green words - the way to the
- * existing change of the terms, opened on the term. No sentence between the two (phone, 2026-10-08: the title and the button say it).
- * It stands until a proposal for the term is accepted.
- */
-export function AgreementTermNote({ onPropose, disabled = false }: { onPropose: () => void; disabled?: boolean }) {
-  return <Surface kind="note" tone="warn" testID="agreement-term-note" style={s.termNote}>
-    <T accessibilityRole="header" variant="bodyStrong" style={s.title}>Termin još nije dogovoren</T>
-    <Press accessibilityRole="button" accessibilityLabel="Predložite termin" accessibilityState={{ disabled }} disabled={disabled}
-      onPress={onPropose} style={s.termAction}>
-      <T variant="copy" tone="green" style={s.actionWord}>Predložite termin</T>
-    </Press>
-  </Surface>;
-}
-
 /** What one row of the links is: its press, and whether the screen is working (then it is grey and cannot be pressed). */
 type LinkRow = { onPress: () => void; disabled?: boolean };
-
-/**
- * The few things that lead elsewhere from a Dogovor, as ONE group of the one row: the source task, my application (the worker's) and the
- * Dogovor's history. A row that leads somewhere has the arrow, and a row says what it is and nothing else (J3, J4). Each row's spoken label
- * is the one it always had.
- */
-export function AgreementLinks({ task, application, history }: {
-  /** "Otvorite zadatak": only when the source task is known and the person may open it. The row says the title of the work and its coarse area (never the private address) to a screen reader only: the page already shows both. */
-  task?: LinkRow & { title: string; place: string };
-  /** "Tvoja prijava": the worker's own application. */
-  application?: LinkRow;
-  /** "Tok Dogovora": the saved events. */
-  history?: readonly { vremeTekst: string; tekst: string }[];
-}) {
-  const events = history?.length ? history : null;
-  const rows: ((last: boolean) => ReactNode)[] = [];
-  if (task) rows.push(last => <ListRow key="task" leading={<FactArt kind="tasks" size={32} />} title="Otvorite zadatak" last={last}
-    accessibilityLabel={`Otvorite zadatak: ${task.title}. ${task.place}`} accessibilityHint="Otvara detalje zadatka iz kog je nastao ovaj Dogovor."
-    disabled={task.disabled} onPress={task.onPress} />);
-  if (application) rows.push(last => <ListRow key="application" leading={<FactArt kind="applications" size={32} />} title="Vaša prijava" last={last}
-    accessibilityLabel="Vaša prijava" disabled={application.disabled} onPress={application.onPress} />);
-  if (events) rows.push(() => <AgreementHistory key="history" events={events} />);
-  if (!rows.length) return null;
-  return <View>{rows.map((row, index) => row(index === rows.length - 1))}</View>;
-}
-
-/** "Tok Dogovora": a row of the one list that opens its events under itself, in the words and the order they were saved in. */
-function AgreementHistory({ events }: { events: readonly { vremeTekst: string; tekst: string }[] }) {
-  const [open, setOpen] = useState(false);
-  return <View>
-    <ListRow leading={<FactArt kind="clock" size={32} />} title="Tok Dogovora" accessibilityLabel="Tok Dogovora" last={!open}
-      expanded={open} onPress={() => setOpen(current => !current)} />
-    {open ? <View style={s.events}>
-      {events.map((event, index) => <View key={index} style={s.event}>
-        <View style={s.eventLine} /><View style={s.eventCopy}><T variant="body">{event.tekst}</T><T variant="meta" tone="muted">{event.vremeTekst}</T></View>
-      </View>)}
-    </View> : null}
-  </View>;
-}
-
-/**
- * What can be DONE in a Dogovor, as rows of the page (J15, owner, 2026-10-08, "jedva se nađu"): "Izmenite uslove" and "Prijavite problem", each
- * with its picture, in ONE place and not again in a menu. A row is drawn only for a command the route gave, and every press is that command,
- * behind its own guards and confirmations. The ones that end something or report someone are `AgreementDangerActions`, apart and in red.
- */
-export function AgreementActions({ change, problem }: {
-  /** "Izmenite uslove": a proposal of a new price, scope or term. The other side has to accept it. */
-  change?: LinkRow;
-  /** "Prijavite problem": opens the form for it on the page. */
-  problem?: LinkRow;
-}) {
-  if (!change && !problem) return null;
-  return <View testID="agreement-actions">
-    {change ? <ListRow leading={<Glyph name="edit" size={24} />} title="Izmenite uslove" last={!problem} accessibilityLabel="Izmenite uslove"
-      accessibilityHint="Predlažete novu cenu, posao ili termin. Druga strana treba da prihvati." disabled={change.disabled} onPress={change.onPress} /> : null}
-    {problem ? <ListRow leading={<FactArt kind="alert" size={32} />} title="Prijavite problem" last accessibilityLabel="Prijavite problem"
-      accessibilityHint="Zaustavlja automatski završetak, a druga strana vidi prijavu." disabled={problem.disabled} onPress={problem.onPress} /> : null}
-  </View>;
-}
 
 /**
  * The two actions that end something or report someone: red words, a quiet picture, and a part of the page of their own (the screen's

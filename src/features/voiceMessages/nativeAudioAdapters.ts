@@ -42,11 +42,6 @@ async function waitForLoaded(player: AudioPlayer, current: () => boolean, requir
   throw new Error('VOICE_AUDIO_RETIRED');
 }
 const recordings = new Set<() => Promise<void>>();
-/** Logout integration can await every native recording, including an unresolved prepare/stop. */
-export async function cancelAllNativeVoiceRecordings(): Promise<void> {
-  const results = await Promise.allSettled([...recordings].map(cancel => cancel()));
-  if (results.some(result => result.status === 'rejected')) throw new Error('VOICE_RECORDING_RELEASE_FAILED');
-}
 
 /** Caller holds the shared audio-arbiter claim. This adapter never asks permission as a side effect of start(). */
 export function createNativeVoiceRecorder(): VoiceRecorderPort {

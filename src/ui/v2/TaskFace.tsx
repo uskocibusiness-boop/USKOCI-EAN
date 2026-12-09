@@ -1,7 +1,7 @@
 import { StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
-import type { NeedScheduleProjection, Pokrivenost, PotrebaProjekcija, StanjePotrebe } from '../../contracts/projections';
+import type { Pokrivenost, StanjePotrebe } from '../../contracts/projections';
 import type { NeedTaskGeographyPoint } from '../../contracts/needFactsV2';
-import { acceptsRemoteAlternative, hasNeedAttention, type MarketplaceItem } from '../../data/marketplaceView';
+import { acceptsRemoteAlternative, type MarketplaceItem } from '../../data/marketplaceView';
 import type { FactArtKind } from '../system/FactArt';
 import { osobuAkuz, plural } from '../system/plural';
 import { sys } from '../system/tokens';
@@ -156,24 +156,6 @@ export function taskStatus(item: MarketplaceItem, relation?: TaskCardRelation, s
  * foot and that count can never disagree (card review r3 item 7).
  */
 export type OwnerNext = { kind: 'waiting'; count: number; text: string } | { kind: 'none' } | { kind: 'draft' } | null;
-export function ownerNext(item: PotrebaProjekcija): OwnerNext {
-  if (item.stanje === 'NACRT') return { kind: 'draft' };
-  if (item.stanje === 'ZATVORENA' || item.pokrivenost.preostalo <= 0) return null;
-  const count = item.brojPrijavaZaIzbor;
-  if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) return null;
-  if (!hasNeedAttention(item)) return count === 0 ? { kind: 'none' } : null;
-  return { kind: 'waiting', count, text: plural(count, 'prijava čeka izbor', 'prijave čekaju izbor', 'prijava čeka izbor') };
-}
-
-/**
- * Whether a task's term is a confirmed instant: a fixed window that names a start or an end. A flexible range (today,
- * tomorrow, this week, any time on a remote task) and a term the read did not carry are not, and the calendar mark beside
- * them is drawn quiet: green means a fact that IS confirmed, grey a term that is not set (the colour-meaning table in
- * `tokens.ts`, wave-1 review).
- */
-export function scheduleConfirmed(schedule: NeedScheduleProjection | undefined): boolean {
-  return schedule?.kind === 'FIXED_WINDOW' && (schedule.startsAt != null || schedule.endsAt != null);
-}
 
 /**
  * Everything the card shows, as one sentence after its command name, in this order: status, the value, where,

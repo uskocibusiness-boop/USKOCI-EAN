@@ -54,8 +54,6 @@ export const STATUS_CHIPS: Readonly<Record<StatusKey, StatusSpec>> = {
   'application.withdrawn': { word: 'Povučena', shape: 'dash', tone: 'grey' },
 };
 
-export const STATUS_KEYS = Object.keys(STATUS_CHIPS) as StatusKey[];
-
 /** What each tone is drawn in: the chip's ground, its mark and its word. Tokens only; the contrast of each pair is measured by the test. */
 export const STATUS_TONES: Readonly<Record<StatusTone, { ground: string; mark: string; word: string }>> = {
   // The app's own palette (owner-approved look, 25.11.2026): one brand green, one orange, quiet greys.

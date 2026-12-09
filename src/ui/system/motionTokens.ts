@@ -85,10 +85,3 @@ export const motionTokens = {
 
 export type MotionCategory = keyof typeof categories;
 export type MotionVariant<Category extends MotionCategory> = keyof typeof categories[Category];
-
-/** Typed lookup; preference/lifecycle handling remains with the active consumer. */
-export function getMotionPreset<Category extends MotionCategory, Variant extends MotionVariant<Category>>(
-  category: Category, variant: Variant,
-): typeof categories[Category][Variant] {
-  return categories[category][variant];
-}

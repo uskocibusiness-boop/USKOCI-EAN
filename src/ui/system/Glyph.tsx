@@ -16,9 +16,6 @@ export const GLYPH_NAMES = ['back', 'close', 'caret-right', 'caret-left', 'caret
   'eye-off', 'external', 'expand', 'info', 'map', 'tasks', 'profile', 'calendar', 'home', 'agreements', 'messages', 'notifications', 'edit', 'settings', 'cancel', 'keyboard',
   'location', 'remote', 'people', 'tool', 'vehicle', 'shield', 'logout'] as const;
 export type GlyphName = (typeof GLYPH_NAMES)[number];
-
-/** In-text, row or beside a word, chrome. */
-export const GLYPH_SIZES = Object.values(sys.icon.size);
 export type GlyphSize = number;
 
 export const GLYPH_TONES = ['ink', 'green', 'muted', 'onGreen', 'danger', 'orange', 'onOrange', 'success', 'info', 'warn', 'violet'] as const;

@@ -179,9 +179,6 @@ export function groupActiveAgreements(items: readonly DogovorProjekcija[], now: 
 
 /** Istorija: "Sve", "Završeni" or "Otkazani". The server's newest-first order is kept. */
 export type HistoryFilter = 'all' | 'completed' | 'cancelled';
-export const HISTORY_FILTERS: readonly { key: HistoryFilter; label: string }[] = [
-  { key: 'all', label: 'Sve' }, { key: 'completed', label: 'Završeni' }, { key: 'cancelled', label: 'Otkazani' },
-];
 export const filterHistory = (items: readonly DogovorProjekcija[], filter: HistoryFilter): DogovorProjekcija[] =>
   filter === 'all' ? [...items] : items.filter(item => item.stanje === (filter === 'completed' ? 'COMPLETED' : 'CANCELLED'));
 

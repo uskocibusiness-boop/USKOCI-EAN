@@ -1,4 +1,4 @@
-import { tidyPlaceLabel } from '../location/placeText';
+
 
 /**
  * What is wrong with the sign-in and sign-up fields BEFORE anything is sent: said under the field it is about, one sentence
@@ -46,11 +46,3 @@ export function validateAuthForm(way: 'LOGIN' | 'SIGNUP', values: AuthFormValues
 export function firstInvalidField(errors: AuthFieldErrors): AuthFieldName | null {
   return AUTH_FIELD_ORDER.find(name => errors[name] !== undefined) ?? null;
 }
-
-/**
- * Legacy city formatter, retained for older direct callers; signup no longer asks for a city.
- * The city as it is KEPT: trimmed, and with a careless case put right ("NovI SAD", "NOVI SAD" and "novi sad" all become "Novi
- * Sad"; the owner's own profile had read "NovI SAD"). A city that is already well formed is returned as it is. The same helper
- * that tidies a place everywhere else in the app, so the sign-up never invents a second rule.
- */
-export const tidyCity = (value: string): string => tidyPlaceLabel(value.trim());

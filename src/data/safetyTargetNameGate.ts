@@ -1,7 +1,5 @@
 /** The only build-flag value that compiles the displayed name of a safety target (EX-07 S06) into a build. */
 export const SAFETY_TARGET_NAME_BUILT = '1';
-/** The name of the build variable; the one place the client spells it out (a test pins that, and that no release profile carries it). */
-export const SAFETY_TARGET_NAME_FLAG = 'EXPO_PUBLIC_EX07_SAFETY_TARGET_NAME';
 
 /**
  * The safety screen shows the name of the person it is about only against a backend that carries the EX-07 S06 candidate (`rpc_read_safety_target` returns the

@@ -120,16 +120,10 @@ export type ResolvedLocationValue = Readonly<{
   points: readonly ConfirmedLocationPoint[];
 }>;
 
-export type NeedFactV2Value = string | number | boolean | string[] | NeedTaskGeography | ResolvedLocationValue | import('./serviceHandoff.ts').ServiceHandoff;
-
 export function isNeedFactV2Key(value: string): value is NeedFactV2Key {
   return Object.prototype.hasOwnProperty.call(NEED_FACT_V2_DEFINITIONS, value);
 }
 
 export function factDisplayLabel(key: NeedFactV2Key): string {
   return NEED_FACT_V2_DEFINITIONS[key].label;
-}
-
-export function isPrivateNeedFact(key: NeedFactV2Key): boolean {
-  return NEED_FACT_V2_DEFINITIONS[key].privacyClass === 'PRIVATE';
 }

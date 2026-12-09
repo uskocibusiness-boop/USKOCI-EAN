@@ -136,7 +136,6 @@ export function PublicLegalModal({ kind, onClose }: { kind: LegalDocumentKind | 
     {() => <PublicLegalContents />}
   </ProductSheet> : null;
 }
-export const PublicLegalSheet = PublicLegalModal;
 
 function PublicLegalContents() {
   const [bundle, setBundle] = useState<LegalBundleStatus | null>(null), [loading, setLoading] = useState(true);

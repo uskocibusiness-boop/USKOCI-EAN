@@ -60,11 +60,6 @@ const COPY: Readonly<Record<string, string>> = Object.freeze({
   FACT_SUPERSEDED: 'Podatak je izmenjen. Učitajte pregled ponovo.',
 });
 
-/** A refusal the server answered for a known reason: its sentence is the outcome, not an unknown one. */
-export function knownLegacyRefusal(kod: string): boolean {
-  return Object.prototype.hasOwnProperty.call(COPY, kod);
-}
-
 export function legacyRpcFailure<T>(error: unknown, fallbackCode: string, fallbackMessage: string): Ishod<T> {
   let name: unknown;
   try { name = error && typeof error === 'object' ? (error as { message?: unknown }).message : undefined; }

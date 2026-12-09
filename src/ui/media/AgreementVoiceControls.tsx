@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
-import type { PorukaProjekcija } from '../../contracts/projections';
 import type { AgreementVoiceController } from '../../hooks/useAgreementVoice';
 import { voiceClock } from '../../features/voiceMessages/voiceCopy';
 import { Press } from '../Press';
@@ -20,25 +19,6 @@ function Action({ label, onPress, disabled = false, primary = false }: {
     accessibilityState={{ disabled }} style={[s.action, primary && s.primary, disabled && s.disabled]}>
     <T variant="action" style={{ color: primary ? sys.color.surface : sys.color.ink }}>{label}</T>
   </Press>;
-}
-
-/** A separate accessible playback button, never hidden inside the bubble's spoken summary. */
-export function AgreementVoiceMessage({ voice, message }: { voice: AgreementVoiceController; message: PorukaProjekcija }) {
-  if (!message.glas) return null;
-  const active = voice.playback.assetId === message.glas.assetId;
-  const status = active ? voice.playback.status : 'idle';
-  const playing = status === 'playing', loading = status === 'loading';
-  const label = playing ? 'Pauzirajte glasovnu poruku' : status === 'error' ? 'Ponovo učitajte glasovnu poruku' : 'Preslušajte glasovnu poruku';
-  return <View style={s.message}>
-    <Press accessibilityRole="button" accessibilityLabel={`${label}, ${voiceTime(message.glas.trajanjeMs)}`}
-      accessibilityState={{ busy: loading, disabled: loading }} disabled={loading}
-      onPress={() => { void voice.toggle(message); }} style={s.play}>
-      {loading ? <ActivityIndicator color={sys.color.ink} /> : <Glyph name="wave" size={24} />}
-      <View style={s.flex}><T variant="bodyStrong">{playing ? 'Pauza' : loading ? 'Učitavamo…' : 'Preslušaj'}</T>
-        <T variant="note" tone="muted">{active && status !== 'error' ? `${voiceTime(voice.playback.positionMs)} / ` : ''}{voiceTime(message.glas.trajanjeMs)}</T></View>
-    </Press>
-    {active && voice.playback.error ? <T variant="note" tone="muted" accessibilityLiveRegion="polite">{voice.playback.error.message}</T> : null}
-  </View>;
 }
 
 export function AgreementVoiceMic({ voice }: { voice: AgreementVoiceController }) {
@@ -83,21 +63,6 @@ export function AgreementVoiceMic({ voice }: { voice: AgreementVoiceController }
     onResponderMove={event => {
       if (held.current && (startY.current - event.nativeEvent.pageY > 70 || Math.abs(startX.current - (event.nativeEvent.pageX ?? startX.current)) > 70)) cancel();
     }}>{glyph}</Animated.View>;
-}
-
-/** The same opt-in review mode stays explicit beside the microphone, including its off state. */
-export function AgreementVoicePreference({ voice, writable, compact = false }: { voice: AgreementVoiceController; writable: boolean; compact?: boolean }) {
-  if (voice.recording.phase !== 'idle' || !writable || voice.screenReader) return null;
-  return <Press accessibilityRole="checkbox" accessibilityLabel="Pregledajte snimak pre slanja"
-    accessibilityState={{ checked: voice.reviewFirst }}
-    onPress={() => voice.setReviewFirst(!voice.reviewFirst)} style={[s.preference, compact && s.preferenceCompact]}>
-    <View accessible={false} style={[s.preferenceMark, voice.reviewFirst && s.preferenceMarkChecked]}>
-      {voice.reviewFirst ? <Glyph name="check" size={16} tone="ink" /> : null}
-    </View>
-    <T variant="meta" tone="muted" style={[s.preferenceText, compact && s.preferenceTextCompact]}>
-      {compact ? 'Pregled' : `Pregled: ${voice.reviewFirst ? 'uključen' : 'isključen'}`}
-    </T>
-  </Press>;
 }
 
 /** The recording is voice-only. It never consumes or silently replaces a text/photo draft. */

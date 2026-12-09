@@ -35,9 +35,3 @@ export type WorkerLocation = Omit<WorkerLocationInput, 'operatingCountryCode'> &
   operatingCountryCode: CountryCode | null;
   accountId: string; profileId: string; revision: string;
 }>;
-export type WorkerLocationSave = Readonly<{
-  expectedRevision: string; confirmed: true; value: WorkerLocationInput;
-}>;
-export type WorkerLocationReceipt = Readonly<{
-  saved: true; idempotentReplay: boolean; location: WorkerLocation;
-}>;

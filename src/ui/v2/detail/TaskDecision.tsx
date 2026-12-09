@@ -66,19 +66,6 @@ export const OFFERS_INFO = {
   worker: ['Zadatak nema unapred određen iznos.', 'U prijavi predlažete ukupan iznos.'],
 } as const;
 
-/**
- * Public maps remain approximate. The disclosure describes explicit sharing inside an agreement;
- * forming an agreement alone does not grant access to an address or private notes.
- */
-export function TaskPlacePrivacy() {
-  return <View style={s.withInfo}>
-    <View style={s.grow}><FactRow art="lock" value="Tačnu adresu domaćin deli u Dogovoru" /></View>
-    <View style={s.infoSlot}>
-      <InfoButton title="Ko vidi adresu" lines={['Na mapi se vidi približno područje, ne tačna adresa.', 'U Dogovoru domaćin bira kome deli tačnu adresu i privatne napomene. Izbor prijave sam po sebi ne otkriva adresu.']} />
-    </View>
-  </View>;
-}
-
 const REQUIREMENT_ART: Record<string, FactArtKind> = {
   'Veštine': 'tool', 'Alat': 'tool', 'Vozilo': 'vehicle', 'Dozvole': 'document', 'Bitni uslovi': 'info',
   'Najmanje iskustva': 'star', 'Identitet': 'shield', 'Uslovi': 'document',

@@ -31,9 +31,3 @@ export function overviewDisplayPoints(points: readonly LocationOverviewPoint[], 
       longitude: coarse ? toPublicGrid(point.longitude) : point.longitude }];
   });
 }
-
-export const LOCATION_MAP_CREDITS = [
-  { text: '© OpenStreetMap', url: 'https://www.openstreetmap.org/copyright' },
-  { text: '© OpenMapTiles', url: 'https://www.openmaptiles.org/' },
-  { text: 'OpenFreeMap', url: 'https://openfreemap.org/' },
-] as const;

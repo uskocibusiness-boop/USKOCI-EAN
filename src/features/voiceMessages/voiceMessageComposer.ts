@@ -495,4 +495,3 @@ export function createVoiceMessageComposer(options: VoiceComposerOptions) {
     start, stop, discard, togglePreview, send, retry, restore, sendRecovered, discardRecovered, cancelUnresolved, dispose,
   };
 }
-export type VoiceMessageComposer = ReturnType<typeof createVoiceMessageComposer>;

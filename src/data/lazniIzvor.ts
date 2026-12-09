@@ -152,40 +152,10 @@ function struktuiraj(s: Stanje): Stanje {
   };
 }
 
-/** Samo za testove — vraća izvor na poznato stanje. */
-export function resetujLazniIzvor() {
-  stanje = struktuiraj(POCETNO);
-}
-
 const PROZOR_MS = 48 * 3600 * 1000;
 
 function zavrsetakZa(id: string): Zavrsetak {
   return stanje.zavrsetak[id] ?? { stanje: 'CONFIRMED', rokPotvrdeMs: null, problemOtvoren: false };
-}
-
-/**
- * Serverski tick. Zatvara Dogovore kojima je prozor istekao I nisu blokirani
- * problemom. Ovo radi server, ne ekran — zato je ovde, a ne u komponenti.
- */
-function serverskiTick() {
-  for (const [id, z] of Object.entries(stanje.zavrsetak)) {
-    if (z.stanje !== 'AWAITING_REQUESTER') continue;
-    if (z.problemOtvoren) continue;
-    if (z.rokPotvrdeMs !== null && stanje.sadaMs >= z.rokPotvrdeMs) {
-      stanje.zavrsetak[id] = { ...z, stanje: 'COMPLETED', rokPotvrdeMs: null };
-    }
-  }
-}
-
-/** Samo za testove — pomera serverski sat i pušta tick. */
-export function pomeriServerskiSat(sati: number) {
-  stanje.sadaMs += sati * 3600 * 1000;
-  serverskiTick();
-}
-
-/** Samo za testove — simulira da je Naručilac materijalno izmenio Potrebu. */
-export function izmeniPotrebuMaterijalno() {
-  stanje.potrebaRevizija += 1;
 }
 
 function popunjeno() {
@@ -883,9 +853,3 @@ export const lazniIzvor: Izvor = {
     return { ok: true, podatak: null };
   },
 };
-
-/** Samo za testove — simulira da je DRUGA strana podelila svoj broj. */
-export function drugaStranaPodeliTelefon(dogovorId: string) {
-  const d = stanje.deljenje[dogovorId] ?? { jaPodelio: false, oniPodelili: false, lokacijaOtkrivena: false };
-  stanje.deljenje[dogovorId] = { ...d, oniPodelili: true };
-}

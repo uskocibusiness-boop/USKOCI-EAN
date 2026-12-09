@@ -128,5 +128,3 @@ export const elevation = {
     elevation: 6,
   },
 } as const;
-
-export type Palette = typeof palette;

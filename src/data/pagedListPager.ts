@@ -233,4 +233,3 @@ export function createPagedListPager<Item, Scope extends string, Cursor, Counts>
     ensureComplete(on: boolean, stop?: (items: readonly Item[]) => boolean) { complete = on; until = on ? stop : undefined; pump(); },
   };
 }
-export type PagedListPager<Item, Scope extends string, Cursor, Counts> = ReturnType<typeof createPagedListPager<Item, Scope, Cursor, Counts>>;

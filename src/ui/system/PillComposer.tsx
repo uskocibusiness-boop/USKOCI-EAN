@@ -62,8 +62,6 @@ export function PillNote({ children, tone = 'muted', alert = false }: { children
   return <T variant="meta" tone={tone} accessibilityRole={alert ? 'alert' : undefined} accessibilityLiveRegion="polite" style={s.note}>{children}</T>;
 }
 
-export const pillCommand = COMMAND;
-
 const s = StyleSheet.create({
   // The pill floats: no rule above it, only air around one soft capsule.
   area: { paddingHorizontal: sys.space.md, paddingTop: sys.space.xs, paddingBottom: sys.space.sm, gap: sys.space.sm,

@@ -179,9 +179,6 @@ export const locationRevision = (value: unknown): value is string => typeof valu
 export function sameNeedLocation(left: NeedLocationInput, right: unknown): boolean {
   return JSON.stringify(left) === JSON.stringify(normalizeNeedLocation(right));
 }
-export function sameWorkerLocation(left: WorkerLocationInput, right: unknown): boolean {
-  return JSON.stringify(left) === JSON.stringify(normalizeWorkerLocation(right));
-}
 
 /**
  * How many of a topology's required points are already confirmed.

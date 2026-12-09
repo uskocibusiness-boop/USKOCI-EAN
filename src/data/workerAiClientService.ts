@@ -1,7 +1,7 @@
 import { isPublicGrid } from '../lib/publicGrid';
 import { AI_CREDITS_UNAVAILABLE, AI_CREDITS_UNAVAILABLE_COPY } from '../contracts/aiAvailability';
 import { decodeWorkerAreas, type WorkerArea } from '../contracts/workerAreas';
-import { WORKER_SERVICE_LIMIT, WORKER_SERVICE_MODE_LIMIT } from '../contracts/workerRegions';
+import { WORKER_SERVICE_MODE_LIMIT } from '../contracts/workerRegions';
 import { decodeServiceHandoff } from '../contracts/serviceHandoff';
 import { decodeReviewedProviderCapacities, WORKER_PROVIDER_CAPACITY_MISSING, WORKER_PROVIDER_CAPACITY_POLICY, type WorkerReviewedProviderCapacity } from '../contracts/workerProviderCapacityReview';
 import type { AiConversationIntent } from '../contracts/aiConversationIntent';
@@ -35,18 +35,6 @@ export type WorkerAiTurnRecovery = Readonly<{ schemaVersion:'WORKER_PROFILE_V1';
   providerDispatched:boolean; cancelled:boolean; canCancel:boolean; retryAllowed:boolean; authoritative:true }>;
 export type WorkerAiReviewedMode = Readonly<{service:string;mode:'ON_SITE'|'REMOTE'}>;
 export type WorkerAiModeChoice = 'ON_SITE'|'REMOTE'|'BOTH';
-// Client never assumes a scope from the skill label, city or AI text.
-export function explicitWorkerModes(skills:readonly string[],choices:Readonly<Record<string,WorkerAiModeChoice|undefined>>):WorkerAiReviewedMode[]|null {
-  if(!skills.length||skills.length>WORKER_SERVICE_LIMIT||new Set(skills).size!==skills.length)return null;
-  const result:WorkerAiReviewedMode[]=[];
-  for(const service of skills){
-    const value=choices[service];
-    if(!['ON_SITE','REMOTE','BOTH'].includes(value??''))return null;
-    if(value==='ON_SITE'||value==='BOTH')result.push({service,mode:'ON_SITE'});
-    if(value==='REMOTE'||value==='BOTH')result.push({service,mode:'REMOTE'});
-  }
-  return result.length<=24?result:null;
-}
 export type WorkerAiClassificationCandidate = TypedCatalogReviewCandidate | Readonly<{handoff?:import('../contracts/serviceHandoff').ServiceHandoff} & (
   {action:'REUSE_EXISTING';service:string;mode:'ON_SITE'|'REMOTE';categoryId:string;categoryLabel?:string;categoryParentId?:string|null;catalogVersion:number;reason:string}|
   {action:'EXTEND_MODE';service:string;mode:'ON_SITE'|'REMOTE';categoryId:string;categoryLabel:string;categoryParentId:string|null;

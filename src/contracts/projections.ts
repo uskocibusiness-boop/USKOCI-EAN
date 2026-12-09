@@ -473,34 +473,6 @@ export type Cinjenica = {
 
 export type OdlukaBezbednosti = 'ALLOW' | 'CLARIFY' | 'REVIEW' | 'BLOCK';
 
-/**
- * JEDNO autoritativno stanje nacrta.
- *
- * Chat i live kartica su DVE PROJEKCIJE ovoga — ne dva stanja.
- * Ako korisnik kaže „ipak u 18h", stara činjenica se potiskuje, a obe
- * projekcije odmah vide isto. Paralelno stanje za karticu je zabranjeno.
- */
-export type NacrtPotrebeProjekcija = {
-  razgovorId: string;
-  /** Samo aktuelne — potisnute se ne projektuju. */
-  cinjenice: Cinjenica[];
-  /** Šta AI još ne zna, pa mora ciljano da pita. */
-  nedostaje: KljucCinjenice[];
-  /** Server je autoritet; UI prikazuje ishod bez internog obrazloženja. */
-  bezbednost: OdlukaBezbednosti;
-  bezbednostPoruka: string | null;
-  /** Objava je moguća tek kad je sve što je obavezno potvrđeno. */
-  spremnoZaObjavu: boolean;
-};
-
-export type PorukaRazgovora = {
-  id: string;
-  odAI: boolean;
-  telo: string;
-  /** Činjenice koje je ova poruka predložila — veza chata i kartice. */
-  predlozene: string[];
-};
-
 export type PorukaProjekcija = {
   id: string;
   /** Authorized immutable metadata, independently bound to this canonical row. */

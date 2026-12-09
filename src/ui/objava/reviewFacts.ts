@@ -180,12 +180,6 @@ const PART_GROUPS = {
 } as const satisfies Record<string, readonly NeedFactV2Key[]>;
 export type GroupedPart = keyof typeof PART_GROUPS;
 
-/** What each fact of a grouped line is called when a person chooses between them. */
-export const GROUPED_FACT_LABEL: Readonly<Partial<Record<NeedFactV2Key, string>>> = {
-  'need.price_rsd': 'Iznos', 'need.price_mode': 'Način cene', 'need.price_basis': 'Osnova cene',
-  'need.schedule_kind': 'Vrsta termina', 'need.starts_at': 'Početak', 'need.ends_at': 'Kraj',
-};
-
 /** The facts of a grouped line that can be corrected here (they have an id), in the group's own order. */
 export function groupedFacts<T extends PartFactLike>(part: GroupedPart, facts: readonly T[]): T[] {
   return PART_GROUPS[part].flatMap(key => facts.filter(fact => fact.key === key && !!fact.id));
@@ -208,11 +202,6 @@ export function partFact<T extends PartFactLike>(part: GroupedPart, facts: reado
     if (found) return found;
   }
   return undefined;
-}
-
-/** The grouped line a fact belongs to, or null when it stands alone. */
-export function groupOf(key: NeedFactV2Key): GroupedPart | null {
-  return (Object.keys(PART_GROUPS) as GroupedPart[]).find(part => (PART_GROUPS[part] as readonly NeedFactV2Key[]).includes(key)) ?? null;
 }
 
 /**

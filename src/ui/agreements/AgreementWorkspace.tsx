@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Platform, ScrollView, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, ScrollView, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 import type { DogovorProjekcija } from '../../contracts/projections';
 import { FlowFooter } from '../system/FlowFooter';
 import { Surface } from '../system/Surface';
-import { STATUS_CHIPS, STATUS_MARK, StatusMark, type StatusKey } from '../system/StatusChip';
+import { type StatusKey } from '../system/StatusChip';
 import { brandAction, sys } from '../system/tokens';
 import { useTextScale } from '../system/textScale';
 import { T } from '../Text';
@@ -19,7 +19,6 @@ import { V2Action } from '../v2/V2Action';
  */
 
 export type WorkspaceTone = 'green' | 'warn' | 'muted' | 'danger';
-const toneColor: Record<WorkspaceTone, string> = { green: sys.color.green, warn: sys.color.warn, muted: sys.color.muted, danger: sys.color.danger };
 
 export const stateTone = (state: DogovorProjekcija['stanje']): WorkspaceTone =>
   state === 'CANCELLED' || state === 'COMPLETED' ? 'muted' : state === 'AWAITING_REQUESTER' ? 'warn' : 'green';
@@ -97,36 +96,6 @@ export function agreementStepsInfo({ worker }: { worker: boolean }): AgreementIn
     worker ? 'Ako nema odgovora u roku, Dogovor se zatvara sam.' : 'Ako ne odgovorite u roku, Dogovor se zatvara sam.',
     'Kad je završetak potvrđen, možete da ocenite saradnju.',
   ] };
-}
-
-/**
- * Where the Dogovor stands and what comes next, said once: a dot in the state's colour, the state, and the next step under it.
- * The eyebrow "Sledeći korak" is gone (owner, 2026-09-23: no copy explaining where you are). When the step waits for someone, the
- * whole of it is one tinted `note` (the sentence that has to stand out, never a card), with what the step is about (a proposal's
- * lines) inside it; otherwise it is plain words on the white. `aside` is what stands at the end of the state's line: the "ⓘ" that opens how
- * a Dogovor goes.
- */
-export function NextStepCard({ title, body, tone = 'green', status, aside, children }: { title: string; body?: string | null; tone?: WorkspaceTone; status?: EndStatus; aside?: ReactNode; children?: ReactNode }) {
-  const previousTitle = useRef(title);
-  useEffect(() => {
-    if (title === previousTitle.current) return;
-    previousTitle.current = title;
-    // Android reads the persistent live text below. VoiceOver needs the changed step explicitly, never its initial title.
-    if (title && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(title);
-  }, [title]);
-  const waits = tone === 'warn' || tone === 'danger';
-  const words = <>
-    <View style={s.nextHead}>{status ? <StatusMark shape={STATUS_CHIPS[status].shape} tone={STATUS_CHIPS[status].tone} />
-      : <View style={[s.dot, { backgroundColor: toneColor[tone] }]} />}
-      <T variant={waits ? 'heading' : 'bodyStrong'} accessibilityRole="header" accessibilityLiveRegion="polite" style={s.nextTitle}>{title}</T>
-      {aside}</View>
-    {body ? <T variant={waits ? 'copy' : 'note'} tone="muted" style={[s.nextBody, status && { paddingLeft: STATUS_MARK + sys.space.sm }]}>{body}</T> : null}
-    {children}
-  </>;
-  return <View accessibilityRole="summary">
-    {waits ? <Surface kind="note" tone={tone === 'danger' ? 'danger' : 'warn'} style={s.nextWaiting}>{words}</Surface>
-      : <View style={s.next}>{words}</View>}
-  </View>;
 }
 
 /** Native ScrollView has no useful intrinsic height here. Measure only the message; both commands stay outside it. */

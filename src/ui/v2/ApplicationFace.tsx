@@ -7,7 +7,6 @@ import { readableTitle } from '../../data/needDetailPresentation';
 import { applicationPriceBasisText } from '../../lib/novac';
 import { layout } from '../system/layout';
 import { osoba } from '../system/plural';
-import { STATUS_CHIPS, type StatusKey } from '../system/StatusChip';
 import { Surface } from '../system/Surface';
 import { useLayoutClass } from '../system/textScale';
 import { sys } from '../system/tokens';
@@ -51,8 +50,6 @@ const STATUS: Record<StanjeMojePrijave, PrijavaStatus> = {
   WITHDRAWN: 'application.withdrawn',
   CLOSED: 'application.closed',
 };
-/** The state of an application as the chip says it: its key and its word. */
-export const applicationStatus = (state: StanjeMojePrijave): { key: StatusKey; text: string } => ({ key: STATUS[state], text: STATUS_CHIPS[STATUS[state]].word });
 const REASON: Partial<Record<StanjeMojePrijave, NonNullable<PrijavaModel['reason']>>> = {
   STALE_REVIEW_REQUIRED: { text: 'Zadatak je izmenjen.', tone: 'warn' },
   CLOSED: { text: 'Prijava više nije u izboru.', tone: 'muted' },
@@ -104,8 +101,6 @@ const FOOT: Record<ApplicationFootAction, { label: string; spoken: string; tone:
   // The spoken name starts with the visible words, so voice control and a screen reader name it the same (WCAG 2.5.3).
   review: { label: 'Pregledajte uslove prijave', spoken: 'Pregledajte uslove prijave', tone: 'waiting', caret: 'down', hint: 'Otvara trenutne uslove ispod kartice.' },
 };
-/** What the foot says, and what a screen reader hears ("Povucite prijavu: <naslov>"), per action. */
-export const applicationFootWords = (action: ApplicationFootAction) => FOOT[action];
 
 /** Everything the body shows, as one sentence after its command name, in the order it is drawn. Empty parts are left out. */
 export function applicationSpoken(row: MojaPrijavaProjekcija, fresh = false): string {

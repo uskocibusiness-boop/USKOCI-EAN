@@ -5,8 +5,6 @@ import { FactArt } from '../system/FactArt';
 import { Surface } from '../system/Surface';
 import { sys } from '../system/tokens';
 import { useLayoutClass } from '../system/textScale';
-import { PhotoAttachTile, type AttachTile, type AttachTileState } from '../media/PhotoAttachTiles';
-import type { PhotoReadContext } from '../media/PhotoViewer';
 import { TASK_PHOTO_NOTICE } from '../media/photoWords';
 
 /**
@@ -46,23 +44,6 @@ export type PhotoTileState =
   | { kind: 'READY'; assetId: string }
   | { kind: 'PROCESSING' | 'FAILED'; assetId: string }
   | { kind: 'SENDING' | 'UNCONFIRMED' | 'QUEUED' };
-
-/**
- * One tile of the grid: the shared photo tile at the grid's size. A photo in the draft carries its own small remove control
- * in the corner, never a full-width button under it; a greyed control stays readable, never faded. A photo being sent or
- * not yet confirmed is drawn with a dashed edge.
- */
-export function PhotoTile({ state, index, size, removeDisabled, onRemove, onOpen, onRetry, preview, picture, context }: {
-  state: PhotoTileState; index: number; size: number; removeDisabled: boolean; onRemove?: () => void;
-  /** A saved photo opens the shared full-screen viewer. */ onOpen?: () => void;
-  /** A photo that can be sent again from its bytes. */ onRetry?: () => void;
-  /** The prepared bytes of a photo picked in this visit. */ preview?: ArrayBuffer;
-  /** The design gallery's stand-in for the photo, so it reads nothing. */ picture?: ReactNode;
-  context?: PhotoReadContext }) {
-  const shared: AttachTileState = state.kind === 'READY' ? { kind: 'READY', assetId: state.assetId } : { kind: state.kind };
-  const tile: AttachTile = { key: String(index), state: shared, preview, onRemove, removeDisabled, onRetry, retryDisabled: removeDisabled };
-  return <PhotoAttachTile tile={tile} index={index} size={size} context={context} onOpen={onOpen} picture={picture} />;
-}
 
 /** While the first read runs: two quiet squares where the photos will stand, and one sentence. */
 export function PhotosLoading() {

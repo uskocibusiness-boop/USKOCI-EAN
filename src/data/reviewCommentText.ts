@@ -103,4 +103,3 @@ export const REVIEW_COMMENT_MESSAGES = {
   REVIEW_NOT_ALLOWED: 'Možete oceniti samo drugu stranu svog Dogovora. Vratite se na Dogovor.',
   AUTH_REQUIRED: 'Prijavite se da nastavite.',
 } as const;
-export type ReviewCommentMessageCode = keyof typeof REVIEW_COMMENT_MESSAGES;

@@ -17,13 +17,6 @@ export function factLabel(key: NeedFactV2Key): string {
   return NEED_FACT_V2_DEFINITIONS[key].label;
 }
 
-export function sortFacts(facts: AiNeedV2Fact[]): AiNeedV2Fact[] {
-  const order = new Map(
-    Object.keys(NEED_FACT_V2_DEFINITIONS).map((key, index) => [key, index]),
-  );
-  return [...facts].sort((a, b) => (order.get(a.key) ?? 999) - (order.get(b.key) ?? 999));
-}
-
 const PRICE_LABELS: Record<string, string> = { MY_PRICE: 'Moja cena', OFFERS: 'Ponude', FASTEST: 'Najbrže (raniji način)' };
 const PRICE_BASIS_LABELS: Record<string, string> = { TOTAL: 'Ukupno za ceo zadatak', PER_PERSON: 'Po osobi', HOURLY: 'Po osobi po satu' };
 const SCHEDULE_LABELS: Record<string, string> = { FIXED_WINDOW: 'Tačan termin', FLEXIBLE: 'Fleksibilno', REMOTE_ANYTIME: 'Daljinski bilo kada',

@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, StyleSheet, View, type TextProps, type ViewStyle } from 'react-native';
-import { Press } from '../Press';
 import { T } from '../Text';
 import { Glyph, type GlyphName } from './Glyph';
 import { useReducedMotion } from './motion';
-import { useTextScale } from './textScale';
 import { sys } from './tokens';
 
 /**
@@ -88,31 +86,6 @@ export function TabGlyph({ kind, selected }: { kind: TabKind; selected: boolean 
 export function TabLabel({ children, selected, onTextLayout }: { children: ReactNode; selected: boolean; onTextLayout?: TextProps['onTextLayout'] }) {
   return <T variant="navLabel" onTextLayout={onTextLayout}
     style={[s.label, { color: selected ? sys.navigation.foreground : sys.navigation.muted }]}>{children}</T>;
-}
-
-const PREVIEW: readonly { kind: TabKind; title: string }[] = [
-  { kind: 'home', title: 'Početna' }, { kind: 'map', title: 'Zadaci' }, { kind: 'agreements', title: 'Dogovori' },
-  { kind: 'chat', title: 'Poruke' },
-];
-
-/**
- * The bar drawn by hand from the same parts, for the design board on the phone (`uskociapp://dizajn-tabla`, internal build): four
- * tabs that can be tapped, so the owner can feel the capsule and the colour change and compare them with the
- * build already on his phone. It holds no navigation and no data. The real bar's layout is the navigator's; this one mirrors it
- * (the control glyphs, tab padding and corner), and the height is the same `tabBarHeight`.
- */
-export function TabBarPreview() {
-  const [chosen, setChosen] = useState(0);
-  const labelHeight = sys.type.navLabel.lineHeight * useTextScale();
-  return <View style={[tabBarSurface, s.preview, { height: tabBarHeight(labelHeight, TAB_BAR_PADDING) }]}>
-    {PREVIEW.map((tab, index) => <Press key={tab.kind} accessibilityRole="tab" accessibilityLabel={tab.title}
-      accessibilityState={{ selected: chosen === index }} onPress={() => setChosen(index)} scaleTo={1}
-      hitSlop={0} style={s.previewTab}>
-      <TabCapsule selected={chosen === index} radius={TAB_CAPSULE} />
-      <View style={s.previewIcon}><TabGlyph kind={tab.kind} selected={chosen === index} /></View>
-      <TabLabel selected={chosen === index}>{tab.title}</TabLabel>
-    </Press>)}
-  </View>;
 }
 
 const s = StyleSheet.create({

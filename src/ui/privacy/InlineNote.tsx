@@ -3,7 +3,6 @@ import { StyleSheet, View } from 'react-native';
 import { SettingsText as T } from '../settings/SettingsPresentation';
 import { FactArt, type FactArtKind } from '../system/FactArt';
 import { ListRow } from '../system/ListRow';
-import { Section, type SectionAction } from '../system/Section';
 import { Surface } from '../system/Surface';
 import { sys } from '../system/tokens';
 
@@ -38,14 +37,6 @@ export function InlineNote({ tone = 'neutral', art = 'info', artMuted, alert, ch
       </View>
     </View>
   </Surface>;
-}
-
-/**
- * The header of a settings group whose content is not a list (a loading placeholder, a note): the system's `Section`, so
- * "Rokovi čuvanja" reads the same loading, unpublished or published. It used to be a copy of the group's header.
- */
-export function PlainSection({ title, action, children }: { title: string; action?: SectionAction; children: ReactNode }) {
-  return <Section title={title} action={action}>{children}</Section>;
 }
 
 /** One line of a list that opens nothing: a `ListRow` that only tells (no arrow, no press). */

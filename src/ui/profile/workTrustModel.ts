@@ -27,8 +27,6 @@ export const RELIABILITY_LABEL = 'Dolazi kako je dogovoreno';
 
 /** What the percentage is made of, said once under the figures of the person's own statistics. */
 export const RELIABILITY_MEANING = 'Računa se iz završenih Dogovora i onih koje otkažete Vi. Otkazivanje druge strane se ne računa.';
-/** What a visitor reads when the server has no percentage yet: a sentence about the person, not about the reader. */
-export const RELIABILITY_FEW = 'Još nema dovoljno Dogovora za procenat';
 
 /* ---------------------------------------------------------------------------------------------------- a public profile */
 

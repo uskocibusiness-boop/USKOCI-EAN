@@ -161,9 +161,6 @@ export function ownerPlace(slot: LocationSlot, input: OwnerPlaceInput): OwnerPla
   return { slot, source: 'GEOGRAPHY', main: text, locality: null, text, spoken: text };
 }
 
-/** The same line as plain text, or null when the slot has neither a confirmed point nor a place of its own. */
-export const ownerPlaceLine = (slot: LocationSlot, input: OwnerPlaceInput): string | null => ownerPlace(slot, input)?.text ?? null;
-
 /** One place per slot of the geography, in route order (start, the stops, the end, a service area). */
 export function ownerPlaces(input: OwnerPlaceInput): OwnerPlace[] {
   return input.geography ? locationSlots(input.geography).flatMap(slot => ownerPlace(slot, input) ?? []) : [];

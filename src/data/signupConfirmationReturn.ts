@@ -31,10 +31,6 @@ export function parseSignupReturn(link: string, redirect: string): SignupReturn 
   } catch { return invalid(); }
 }
 
-export function signupReturnKind(link: string, redirect: string): SignupReturnKind {
-  return parseSignupReturn(link, redirect).kind;
-}
-
 /** Plain login links stay ordinary navigation. Credential-bearing auth links are always scrubbed. */
 export function hasSignupReturnData(url: URL): boolean {
   return !!url.hash || ['access_token', 'refresh_token', 'code', 'token_hash', 'error', 'error_code', 'type']

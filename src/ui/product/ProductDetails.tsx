@@ -96,27 +96,6 @@ export function ProductFacts({ children }: { children: ReactNode }) {
   return <View style={s.facts}>{children}</View>;
 }
 
-/*
- * The task detail, recomposed from zero (owner, 2026-09-23: the HTML prototypes are documentation of
- * what a task says, not of how the screen is laid out). A task is read in one pass, top to bottom:
- * its name, then its facts as one list — where, when, how many people, how much, and who posts it —
- * then the words, what it needs, photos, the place on a small map and the questions. Sections are
- * separated by a hairline and air, never by boxes; the one action stays at the foot of the screen,
- * and what is done rarely waits behind the "···" of the bar.
- */
-
-/**
- * A part of a detail screen: a hairline and air above it, and a heading when the part needs one. (`DetailFact`, `DetailFacts`
- * and `DetailLink`, the fact and the row that led somewhere, had no user and are gone with the UI/UX pass of 2026-10-08: a fact
- * is a `FactRow` now, and a row that leads somewhere is a `ListRow`.)
- */
-export function DetailSection({ title, children }: { title?: string; children: ReactNode }) {
-  return <View style={s.section}>
-    {title ? <T accessibilityRole="header" variant="heading" style={s.sectionTitle}>{title}</T> : null}
-    {children}
-  </View>;
-}
-
 /**
  * The public stops of a task that moves, as one line: "Kalenić → Užice" under what kind of trip it is.
  * The label of each stop is heard, not shown; a stop that names the same place twice is said once.

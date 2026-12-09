@@ -63,9 +63,6 @@ export const looseBarLabel = (count: number): string => `${dogovora(count)} bez 
 export type RoleKind = 'worker' | 'requester' | 'unknown';
 export const roleKind = (entry: Pick<PlannerEntry, 'role'>): RoleKind =>
   entry.role === ROLE_WORKER ? 'worker' : entry.role === ROLE_REQUESTER ? 'requester' : 'unknown';
-
-/** A day shows at most this many dots; the rest are counted ("+1"). */
-export const MAX_DOTS = 2;
 export type DayDots = Readonly<{ roles: readonly RoleKind[]; more: number }>;
 
 /**
@@ -118,9 +115,6 @@ export function minutesOn(day: string, instant: string): number {
   const clock = serbianClock(instant);
   return Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5));
 }
-
-/** A minute of the clock as the app writes it: 540 is "09:00", and the end of the day is "24:00". */
-export const minutesClock = (minutes: number): string => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 
 /** Where the "sada" line stands on `day`, in minutes of its clock; null when `now` is not on that day. */
 export function nowMinute(now: Date, day: string): number | null {

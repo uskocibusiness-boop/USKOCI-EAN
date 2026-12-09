@@ -42,11 +42,6 @@ export function CalendarText({ variant = 'body', tone = 'ink', style, ...props }
   return <BaseText {...props} style={[typography, { color }, style]} />;
 }
 const T = CalendarText;
-/** `primary` is the one brand action (green surface, white label); the rest map onto V2Action kinds. */
-export function CalendarAction({ kind = 'primary', full: _full, style, ...props }: ComponentProps<typeof V2Action> & { full?: boolean }) {
-  return <V2Action {...props} kind={kind === 'primary' ? 'secondary' : kind}
-    style={[kind === 'primary' && brandAction, style]} />;
-}
 
 export function CalendarField({ label, value, onChange, disabled, placeholder, maxLength = 256 }: {
   label: string; value: string; onChange: (value: string) => void; disabled?: boolean; placeholder?: string; maxLength?: number;

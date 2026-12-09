@@ -26,7 +26,3 @@ export function voiceClock(milliseconds: number): string {
   const total = Number.isFinite(milliseconds) && milliseconds > 0 ? Math.floor(milliseconds / 1000) : 0;
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
-/** How a person hears a voice message row: who, what and how long. */
-export function voiceSpoken(durationMs: number): string { return `Glasovna poruka, ${voiceClock(durationMs)}`; }
-/** Shown to an older build, to a support reader and wherever the audio itself cannot be. */
-export const VOICE_OLD_BUILD_NOTICE = 'Glasovna poruka. Ažurirajte aplikaciju da je poslušate.';

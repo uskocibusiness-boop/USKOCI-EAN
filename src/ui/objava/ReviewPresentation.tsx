@@ -81,11 +81,6 @@ export function ReviewCard({ need, onOpen, pencil, portrait }: { need: PrilikaPr
   </View>;
 }
 
-/** The caption of the second half: the page the card opens. */
-export function ReviewCaption({ children }: { children: ReactNode }) {
-  return <T variant="note" tone="muted" style={s.pageCaption}>{children}</T>;
-}
-
 /** `actionLabel` is the word of the way out ("Izmenite termin"), drawn under the sentence so the row reads as the button it is. */
 export type TodoRow = { key: string; text: string; onPress?: () => void; actionLabel?: string };
 

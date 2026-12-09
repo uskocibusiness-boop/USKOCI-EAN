@@ -6,7 +6,7 @@ import { cenaSaOsnovom } from '../../lib/novac';
 import { inicijali } from '../../lib/inicijali';
 import { raspon, vreme } from '../../lib/vreme';
 import { overlapsInterval } from './calendarPresentation';
-import { serbianClock, serbianDayOf, serbianDayRange } from './serbianDays';
+import { serbianClock, serbianDayOf } from './serbianDays';
 
 /**
  * The Dogovori of the planner ("Raspored"), built from two reads (round-1 critique A15): the worker schedule, which is the
@@ -168,12 +168,6 @@ export function agreementsWithoutExactTerm(agreements: readonly AgendaAgreement[
 /** How many there are: the number behind Početna's "bez tačnog termina" and behind the planner's own section. */
 export function withoutExactTerm(agreements: readonly AgendaAgreement[], events: readonly WorkerCalendarEvent[]): number {
   return agreementsWithoutExactTerm(agreements, events).length;
-}
-
-/** The items of one day of Serbian time (23, 24 or 25 hours long, as the calendar says); the phone's own zone has no say. */
-export function itemsOnDay(items: readonly AgendaItem[], day: string): AgendaItem[] {
-  const range = serbianDayRange(day);
-  return items.filter(item => overlapsInterval(item.startsAt, item.endsAt, range.from, range.to));
 }
 
 /** A clock of an agreed term, in Serbian time (owner rule 8.27): "09:15". */

@@ -20,10 +20,6 @@ export const PRICE: readonly (readonly [MarketplaceView['price'], string])[] = [
 export const CLEAR_ALL = 'Poništite filtere';
 /** The quiet action at the foot of the search and of the filters: each takes away only its own half and leaves the other as it was. */
 export const CLEAR = 'Obrišite';
-/** What the pill says while nothing is searched: the two things a search is, the one thing it opens (the owner-approved plan, U1). */
-export const SEARCH_PLACEHOLDER = 'Grad ili zadatak';
-/** What the pill does, for a screen reader: it opens the search (a word and a place) and nothing of the filters (they have their own button beside it). */
-export const SEARCH_HINT = 'Otvara pretragu po reči i mestu.';
 /** The filters button says its name always, and how many are on when any is: "Filteri", "Filteri, 2 aktivna". */
 export const filtersSpoken = (count: number) => count > 0 ? `Filteri, ${plural(count, 'aktivan', 'aktivna', 'aktivnih')}` : 'Filteri';
 /** The only primary map control names the actual groups in its dialog for a screen reader. */
@@ -40,7 +36,6 @@ export const SEARCH_WORDS = { what: 'Grad ili zadatak', whatPlaceholder: 'Grad i
   searchTitle: 'Pretraga', filtersTitle: 'Filteri', all: 'Svi zadaci', remote: 'Na daljinu',
   /** City search locates the work itself; the separate handoff can still name a city. */
   remoteNote: 'Bez dolaska kod domaćina: onlajn ili rad kod pomagača. Uslove slanja ili preuzimanja pogledajte u zadatku.' } as const;
-export const FILTER_GROUP = { when: 'Kada', where: 'Gde', amount: 'Iznos' } as const;
 /** Where the list is narrowed to one public point (a place's "Prikažite sve u listi"). */
 export const PIN_PLACE = 'Na ovom mestu';
 

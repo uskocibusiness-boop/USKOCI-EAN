@@ -30,8 +30,6 @@ type Capability = 'unknown' | 'supported' | 'unsupported';
 let capability: Capability = 'unknown';
 /** What this session knows about the backend: `unknown` until the first v2 answer, then `supported` or `unsupported` for good. */
 export const reviewCommentCapability = (): Capability => capability;
-/** For tests: forget the verdict. */
-export function resetReviewCommentCapability(): void { capability = 'unknown'; }
 
 /** Where the page sizes are written down is `reviewCommentText` (the screens read them from there, without loading this service). */
 export { REVIEW_COMMENT_PAGE_MAX, REVIEW_COMMENT_PAGE_SIZE };

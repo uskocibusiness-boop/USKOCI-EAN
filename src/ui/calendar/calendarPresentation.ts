@@ -81,11 +81,6 @@ export function overlapsInterval(start: string, end: string, from: string, to: s
   const starts = calendarInstant(start), ends = calendarInstant(end), rangeStart = calendarInstant(from), rangeEnd = calendarInstant(to);
   return starts !== null && ends !== null && rangeStart !== null && rangeEnd !== null && starts < rangeEnd && ends > rangeStart;
 }
-/** The clock of an instant on this phone, to the minute (one time format: seconds never). */
-export function displayTime(instant: string): string {
-  const date = new Date(instant);
-  return Number.isNaN(date.getTime()) ? '' : deviceTime(date);
-}
 /**
  * A stored civil clock as a person reads it: "16:00", never "16:00:00" or "09:00:00.123456" (Dostupnost on the
  * phone, 2026-09-23). Only the display is shortened; the stored value keeps its precision. Anything that is not a

@@ -10,7 +10,6 @@ import { Disclosure } from '../system/Disclosure';
 import { FactArt, type FactArtKind } from '../system/FactArt';
 import { FactRow } from '../system/FactRow';
 import { Glyph } from '../system/Glyph';
-import { ListRow } from '../system/ListRow';
 import { MoneyArt } from '../system/MoneyArt';
 import { MoneySummary } from '../system/MoneySummary';
 import { Section } from '../system/Section';
@@ -26,11 +25,6 @@ export function AgreementTabs({ tab, onChange }: { tab: AgreementTab; onChange: 
   return <Segmented options={[{ key: 'pregled', label: 'Pregled' }, { key: 'poruke', label: 'Poruke' }]}
     value={tab} onChange={onChange} />;
 }
-
-const states: Record<DogovorProjekcija['stanje'], string> = {
-  CONFIRMED: 'Dogovoreno', AWAITING_REQUESTER: 'Čeka se potvrda završetka', COMPLETED: 'Završeno', CANCELLED: 'Otkazano',
-};
-export const agreementStateText = (state: DogovorProjekcija['stanje']) => states[state];
 
 /**
  * What the OTHER person is to me, in the third person, from the Dogovor's own participants (owner, 2026-09-19): their
@@ -69,13 +63,6 @@ export function agreementTerm({ vremeTekst, stanje }: Pick<DogovorProjekcija, 'v
   if (!zone) return { line: text, zone: null };
   return { line: `${text.slice(0, zone.index)}${text.slice(zone.index + zone[0].length)}`.trim(), zone: 'Po vremenu u Srbiji' };
 }
-
-/**
- * A Dogovor on a task for more than one person. Only there does the list of both sides say something the bar does not;
- * on a 1:1 Dogovor the bar already names the one other person (round-1 critique A13).
- */
-export const isGroupAgreement = (agreement: Pick<DogovorProjekcija, 'pokrivenost' | 'ucesnici'>) =>
-  agreement.pokrivenost.ukupno > 1 || agreement.pokrivenost.popunjeno > 1 || agreement.ucesnici.length > 2;
 
 /** How many people this Dogovor covers, said only when it is not the one person the bar already shows (A13). */
 export const agreementPeople = (agreement: Pick<DogovorProjekcija, 'pokrivenost'>): string | null =>
@@ -211,32 +198,6 @@ export function AgreementTerms({ agreement: a, compact = false, onProposeTerm }:
 /** Combined context for compact chat and historical previews; the live overview draws its own sections. */
 export function AgreementHero(props: Parameters<typeof AgreementTaskLink>[0]) {
   return <View style={s.context}><AgreementTaskLink {...props} /><AgreementTerms agreement={props.agreement} compact /></View>;
-}
-
-/**
- * Both sides of a group Dogovor, each with role and seats; you are marked in words. Rows of the one list (a face is the slot of
- * every row of it), no card and no line but the rows' own. A 1:1 Dogovor does not draw it: the bar names the one other person
- * (round-1 critique A13).
- */
-export function AgreementPeople({ agreement }: { agreement: DogovorProjekcija }) {
-  return <Section title="Ko je u Dogovoru">
-    <View>
-      {/* pkg024a: the read names each side's public profile, so the person you agreed to work with
-          has a face here. Without that id there is nothing to read a photograph by, and the initials
-          stay — an account id must never be handed to the media service in its place. */}
-      {agreement.ucesnici.map((person, index) => <ListRow key={person.id} faceSlot last={index === agreement.ucesnici.length - 1}
-        leading={person.profilId
-          ? <ProfilePhoto profileId={person.profilId} size={56} fallback={<Avatar initials={person.inicijali} size={56} />} />
-          : <Avatar initials={person.inicijali} size={56} />}
-        title={person.ime}
-        subtitle={`${person.uloga === 'narucilac' ? (person.viSte ? 'Vi · tražite pomoć' : 'Traži pomoć') : person.viSte ? 'Vi · uskačete' : 'Uskače'}${person.mesta !== null ? ` · ${osoba(person.mesta)}` : ''}`} />)}
-    </View>
-  </Section>;
-}
-
-/** A row that opens in place: the one `Disclosure`, closed until pressed; `expanded` is spoken. */
-export function AgreementSection({ label, summary, art, children }: { label: string; summary?: string; art?: FactArtKind; children: ReactNode }) {
-  return <Disclosure label={label} hint={summary} art={art}>{children}</Disclosure>;
 }
 
 const s = StyleSheet.create({

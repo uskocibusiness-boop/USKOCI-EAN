@@ -20,7 +20,6 @@ export function sheetCloseConfig(reduced: boolean) {
 }
 export const SHEET_BACKDROP_HINT = 'Zatvara pregled bez primene izbora.';
 export const SHEET_BACKDROP_DIRTY_HINT = 'Pita pre nego što odbaci izmene.';
-export const FOOTER_ESTIMATE = (brandAction.minHeight as number) + sys.space.xs + SHEET_TOUCH + 2 * sys.space.md;
 
 const InsetsContext = (SafeArea as { SafeAreaInsetsContext?: Context<{ top: number; bottom: number; left: number; right: number } | null> }).SafeAreaInsetsContext;
 const fallbackInsets = createContext<{ top: number; bottom: number; left: number; right: number } | null>(null);

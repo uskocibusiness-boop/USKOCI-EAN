@@ -6,9 +6,6 @@
 export async function settle<T>(work: () => Promise<T>, after: () => void): Promise<T> {
   try { return await work(); } finally { after(); }
 }
-export function settleSync<T>(work: () => T, after: () => void): T {
-  try { return work(); } finally { after(); }
-}
 /** `try … catch` as a value, for the same reason: the handler then branches on the outcome outside any `try`. */
 export type Attempt<T> = { threw: false; value: T } | { threw: true; error: unknown };
 export async function attempt<T>(work: () => Promise<T>): Promise<Attempt<T>> {

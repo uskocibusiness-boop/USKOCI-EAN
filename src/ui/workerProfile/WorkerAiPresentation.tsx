@@ -3,16 +3,13 @@ import { workerAreasLabel } from '../../contracts/workerAreas';
 import { serviceHandoffText } from '../../contracts/serviceHandoff';
 import { workerProviderCapacityLabel } from '../../contracts/workerProviderCapacityReview';
 import { StyleSheet, View } from 'react-native';
-import type { WorkerAiProfile, WorkerAiReview } from '../../data/workerAiClientService';
+import type { WorkerAiReview } from '../../data/workerAiClientService';
 import { T } from '../Text';
 import { Press } from '../Press';
 import { FactArt, type FactArtKind, type FactArtRole } from '../system/FactArt';
 import { ClockArt } from '../system/ClockArt';
-import { Glyph } from '../system/Glyph';
 import { layout } from '../system/layout';
-import { Surface } from '../system/Surface';
 import { sys } from '../system/tokens';
-import { useAiDraftDisclosure } from '../aiFirst/AiConversationShell';
 import { classificationPreparationMessage } from '../../features/ai/intake/intakeReviewReadiness';
 import { V2Action } from '../v2/V2Action';
 import { FactChoiceEditor } from '../v2/FactChoiceEditor';
@@ -26,79 +23,6 @@ const EMPTY='Nije navedeno';
 const artRole=(kind:FactArtKind):FactArtRole => kind==='pin'||kind==='map'||kind==='remote'?'location'
   :kind==='clock'||kind==='calendar'?'time':kind==='tool'||kind==='vehicle'||kind==='tasks'?'skills'
     :kind==='person'||kind==='users'?'people':'ai';
-/** Live card of the worker profile proposal beside the conversation. */
-export function WorkerAiCard({profile,compact,review,disabled,reviewInFooter=false,showReview=true,reviewReason,resumed=false,
-  verifiedReview=null,pending=false}:{
-  profile:WorkerAiProfile;compact:boolean;review:()=>void;disabled:boolean;reviewInFooter?:boolean;
-  showReview?:boolean;reviewReason?:string;resumed?:boolean;
-  /** The route passes only an owned, current, unexpired review. Candidate prose is never scope evidence. */
-  verifiedReview?:WorkerAiReview|null;pending?:boolean;
-}){
-  const { expanded, toggle } = useAiDraftDisclosure();
-  const skills = profile.skills.length ? profile.skills.join(' · ') : 'Koje zadatke možete da preuzmete?';
-  const place = profile.location.city.trim()
-    ?`${cityLabel(profile.location.city)}${profile.location.operatingCountryCode ? ` · ${profile.location.operatingCountryCode}` : ''}`:null;
-  const modes=verifiedReview?.classificationState==='READY'?verifiedReview.reviewedServiceModes??[]:[];
-  const shownSkills=expanded?profile.skills:profile.skills.slice(0,2);
-  const onSite=modes.some(item=>item.mode==='ON_SITE');
-  return <Surface kind="panel" testID="worker-draft-summary"
-    style={[s.card,compact&&s.cardCompact]}>
-    <Press testID="worker-draft-disclosure" accessibilityRole="button"
-      accessibilityLabel={expanded ? 'Sakrijte detalje nacrta radnog profila' : 'Prikažite detalje nacrta radnog profila'}
-      accessibilityValue={{text:skills}} accessibilityState={{expanded}}
-      accessibilityHint="Prikazuje sažetak unetih podataka u razgovoru."
-      onPress={toggle} style={s.previewHead}>
-      <FactArt kind="tasks" size={32} cut="art" />
-      <View style={[s.grow,s.previewSummary]}>
-        <T variant="bodyStrong">Razumeo sam</T>
-        <T variant="note" tone="muted">Nacrt · nije sačuvan · {expanded?'Sakrijte detalje':'Detalji'}</T>
-      </View>
-      <Glyph name={expanded?'caret-up':'caret-down'} tone="muted"/>
-    </Press>
-    <View testID="worker-understood-services" style={s.previewFacts}>
-      {shownSkills.map(service=>{
-        const scopes=modes.filter(item=>item.service===service).map(item=>item.mode==='ON_SITE'?'Kod domaćina':'Bez dolaska kod domaćina');
-        const capacity=workerProviderCapacityLabel(verifiedReview?.reviewedProviderCapacities?.find(item=>item.service===service)?.capacity);
-        const handoff=scopes.length&&verifiedReview?.classificationState==='READY'
-          ?serviceHandoffText(verifiedReview.classificationCandidates?.find(item=>item.service===service&&item.mode==='REMOTE')?.handoff):null;
-        return <View key={service} style={s.service}>
-          <T variant="bodyStrong">{service}</T>
-          {scopes.length||capacity?<T testID="worker-understood-mode" variant="note" tone="muted">{[...scopes,...(capacity?[capacity]:[])].join(' · ')}</T>:null}
-          {handoff?<T testID="worker-understood-handoff" variant="note" tone="muted">{handoff}</T>:null}
-        </View>;
-      })}
-      {!profile.skills.length?<T variant="note" tone="muted">Usluge još razjašnjavamo.</T>:null}
-      {!expanded&&profile.skills.length>shownSkills.length?<T variant="note" tone="muted">{`Još ${profile.skills.length-shownSkills.length} u detaljima`}</T>:null}
-      {onSite&&profile.workAreas?.length?<PreviewFact art="pin">{workerAreasLabel(profile.workAreas)}</PreviewFact>
-        :place?<PreviewFact art="pin">{onSite
-        ?`${place} · do ${profile.location.radiusKm} km${displayedPinPosition(profile.location.approximatePosition,true)?'':' (za okolna mesta potvrdite centar)'}`
-        :`Grad profila: ${place}`}</PreviewFact>:null}
-      {!modes.length&&profile.skills.length?<T testID="worker-understood-pending" variant="note" tone="muted">Način rada i predaju proveravamo u pregledu.</T>:null}
-    </View>
-    {pending||resumed?<T testID="worker-draft-review-note" variant="note" tone="muted">{pending
-      ?'Prethodno zabeleženo. Čekamo odgovor na poslednju poruku.'
-      :'Nastavljen nacrt. Sačuvani profil ostaje isti do pregleda i čuvanja.'}</T>:null}
-    {showReview&&!reviewInFooter?<View style={s.reviewAction}>
-      <Press testID="worker-draft-review" accessibilityRole="button" accessibilityLabel="Pregledajte profil"
-        accessibilityHint={disabled&&reviewReason?reviewReason:'Otvara sve podatke pre završnog čuvanja.'}
-        accessibilityState={{disabled}} disabled={disabled}
-        onPress={() => { if (!disabled) review(); }}
-        style={[s.reviewButton, disabled && s.reviewButtonDisabled]}>
-        <T variant="note" style={[s.reviewButtonText, disabled && s.muted]}>Pregledajte profil</T>
-        <ReviewCue disabled={disabled}/>
-      </Press>
-      {disabled&&reviewReason?<T accessibilityLiveRegion="polite" variant="note" tone="muted">{reviewReason}</T>:null}
-    </View>:null}
-  </Surface>;
-}
-function ReviewCue({disabled}:{disabled:boolean}){
-  return <View style={[s.reviewCue,disabled&&s.reviewCueDisabled]}>
-    <Glyph name="caret-right" size={16} tone={disabled?'muted':'onGreen'}/>
-  </View>;
-}
-function PreviewFact({art,children}:{art:FactArtKind;children:string}){
-  return <View style={s.previewFact}>{art === 'clock' ? <ClockArt size={24} /> : <FactArt kind={art} size={24} cut="art" role={artRole(art)}/>}<T variant="note" style={[s.grow,s.ink]}>{children}</T></View>;
-}
 /** A fact of the review beside its picture, at reading size. */
 function Fact({art,children,quiet=false}:{art:FactArtKind;children:string;quiet?:boolean}){
   return <View style={s.fact}>{art==='clock'?<ClockArt size={24}/>:<FactArt kind={art} size={24} cut="art" role={artRole(art)}/>}
