@@ -407,7 +407,7 @@ test('AI-14.5 scope witness freezes real directional service paths, not unrelate
 });
 
 
-test('AI-15.1 shared scope fit requires current signed task and active frozen worker scope; no sibling, new child, excluded or wrong-mode offers',async()=>{
+test('AI-15.1 shared scope fit requires current signed task and active worker scope; future descendants of a broad service match; no sibling, excluded or wrong-mode offers',async()=>{
  const db=await setup();
  try{
   // Representative rows/constraints of the real DEV surfaces; not live binders.
@@ -450,6 +450,21 @@ test('AI-15.1 shared scope fit requires current signed task and active frozen wo
   assert.equal(await fit(deep),'INHERITED_STANDARD');assert.equal(await fit(other),'NO_SAFE_MATCH');
   assert.equal(await fit(narrow,'REMOTE'),'NO_SAFE_MATCH');assert.equal(await fit(rem,'REMOTE'),'INHERITED_STANDARD');
   assert.equal(await fit(badHandoff,'REMOTE'),'NO_SAFE_MATCH');
+  // Owner 09.12.2026: the live forward package (scope_dynamic_inheritance_20261209.sql) replaces the frozen
+  // descendant list with the live path. A SERVICE added under the confirmed broad SERVICE after Save matches;
+  // sibling, wrong mode and exclusions stay refused.
+  const dyn=read('sql/scope_dynamic_inheritance_20261209.sql');
+  await db.exec(dyn.slice(dyn.indexOf('CREATE OR REPLACE FUNCTION private.taxonomy_scope_fit_v2'),dyn.lastIndexOf('COMMIT;')));
+  const future=id(9);
+  await db.query("insert into private.work_taxonomy_categories(id,parent_id,label,state,node_kind) values($1,$2,'Gletovanje zidova','ESTABLISHED','SERVICE')",[future,broad]);
+  await db.query("insert into private.work_taxonomy_category_modes values($1,'ON_SITE')",[future]);
+  const later=await bindNeed(29,future,'ON_SITE');
+  assert.equal(await fit(later),'INHERITED_STANDARD','a future descendant of the confirmed broad service matches');
+  assert.equal(await fit(exact),'EXACT');assert.equal(await fit(narrow),'INHERITED_STANDARD');
+  assert.equal(await fit(other),'NO_SAFE_MATCH');assert.equal(await fit(narrow,'REMOTE'),'NO_SAFE_MATCH');
+  await db.query("insert into private.work_taxonomy_worker_capabilities select $1,$2,bound_at,true,'WORKER_CONFIRMED',bound_at from private.work_taxonomy_worker_bindings_v1",[worker,future]);
+  assert.equal(await fit(later),'NO_SAFE_MATCH','an explicit exclusion on the path still wins');
+  await db.query("delete from private.work_taxonomy_worker_capabilities where category_id=$1",[future]);
   const mixed=await bindNeed(28,child,['ON_SITE','REMOTE'],1,{required:false});
   assert.equal(await fit(mixed),'INHERITED_STANDARD');assert.equal(await fit(mixed,'REMOTE'),'INHERITED_STANDARD');
   const admitted=async(need,mode)=>(await db.query('select private.taxonomy_need_scope_admitted_v2($1,$2) v',[need,mode])).rows[0].v;
@@ -678,14 +693,15 @@ test('AI-15.1 shared scope fit requires current signed task and active frozen wo
   await db.query("insert into private.work_taxonomy_worker_capabilities values($1,$2,now(),true,'WORKER_CONFIRMED',now())",[worker,child]);
   assert.equal(await fit(narrow),'NO_SAFE_MATCH');assert.equal(await fit(deep),'NO_SAFE_MATCH');assert.equal(await fit(exact),'EXACT');
   await db.query("delete from private.work_taxonomy_worker_capabilities where category_id=$1",[child]);
-  // Add a real new child: old reviewed witness does not silently expand.
+  // Owner 09.12.2026: a real new child of the confirmed broad service is covered (live path, no frozen list).
   await db.query("insert into private.work_taxonomy_categories(id,parent_id,label,state,node_kind) values($1,$2,'Gletovanje zidova','ESTABLISHED','SERVICE')",[id(7),broad]);
   await db.query("insert into private.work_taxonomy_category_modes values($1,'ON_SITE')",[id(7)]);
-  const newer=await bindNeed(27,id(7),'ON_SITE');assert.equal(await fit(newer),'NO_SAFE_MATCH');
+  const newer=await bindNeed(27,id(7),'ON_SITE');assert.equal(await fit(newer),'INHERITED_STANDARD');
   await db.query("update private.work_taxonomy_categories set label='Druga keramika' where id=$1",[sibling]);
   assert.equal(await fit(narrow),'INHERITED_STANDARD');
   await db.query("update private.work_taxonomy_categories set label='Drugo krečenje' where id=$1",[child]);
-  assert.equal(await fit(narrow),'NO_SAFE_MATCH');
+  // Renaming a descendant does not change the worker's confirmed broad competence.
+  assert.equal(await fit(narrow),'INHERITED_STANDARD');
   await db.query("update private.work_taxonomy_categories set label='Krečenje zidova' where id=$1",[child]);
   await db.query("update private.taxonomy_confirmed_worker_modes_v1 set active=false where execution_scope='ON_SITE'");
   assert.equal(await fit(exact),'NO_SAFE_MATCH');assert.equal(await fit(rem,'REMOTE'),'INHERITED_STANDARD');
