@@ -3,6 +3,7 @@
 ## Claude Code dodatak
 
 - Jedini tehnički plan i evidencija: `docs/plan/CODEX_PLAN_RADA.md`. Ne pravi paralelne planove.
+- Trajni izvršni nalog vlasnika: `docs/plan/ROOT_MASTER_KOMANDA.md` (doslovan tekst ROOT MASTER komande i svih dopuna). Pročitaj ga na početku svake sesije; stanje svake tačke vodi se samo u `CODEX_PLAN_RADA.md`.
 - Projektni skilovi u `.claude/skills/`: `uskoci-dizajn` (UI, tekst, Vi/Vam/Vas), `uskoci-baza` (Supabase DEV, RLS, SQL kandidati), `uskoci-ai` (NEED/WORKER intervju, Gemini), `uskoci-provera` (testovi, CI, APK).
 - Bez izričite reči vlasnika: nema push-a na GitHub, nema promene DEV baze ili Edge funkcija, nikad PROD (`fvyqqudqvizjrxaflhex`).
 - DEV projekat: `leqcwgzvjsxugfgzdmth` — čitanje samo SELECT upitima dok vlasnik ne odobri paket.
