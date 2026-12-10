@@ -55,6 +55,7 @@ type Journal = Readonly<{
 }>;
 type Uploads = Readonly<{
   upload(ref: AgreementUploadRef, bytes: ArrayBuffer, scope?: ReceiptAccount, signal?: AbortSignal): Promise<Ishod<AgreementVoiceUpload>>;
+  list(agreementId: string, scope?: ReceiptAccount, signal?: AbortSignal): Promise<Ishod<readonly AgreementVoiceUpload[]>>;
   read(ref: AgreementUploadRef, scope?: ReceiptAccount, signal?: AbortSignal): Promise<Ishod<AgreementVoiceUpload>>;
   cancel(ref: AgreementUploadRef, scope?: ReceiptAccount, signal?: AbortSignal): Promise<Ishod<AgreementVoiceUpload>>;
 }>;
@@ -383,6 +384,12 @@ export function createVoiceMessageComposer(options: VoiceComposerOptions) {
       try { refs = await options.journal.load(options.accountId, options.agreementId); }
       catch { if (alive(g)) fail(error('OUTCOME_UNKNOWN')); return; }
       if (!alive(g)) return;
+      let inventory: Ishod<readonly AgreementVoiceUpload[]> | null = null;
+      if (refs.length > 0) {
+        try { inventory = await options.uploads.list(options.agreementId, scope, requestAbort.signal); }
+        catch { /* Exact reads below still reconcile every journal key. */ }
+        if (!alive(g)) return;
+      }
       const reserved = new Set<string>();
       try { for (const entry of options.outbox.getSnapshot().entries) if (entry.command.voice) reserved.add(entry.command.voice.assetId); }
       catch {
@@ -399,7 +406,10 @@ export function createVoiceMessageComposer(options: VoiceComposerOptions) {
       for (const ref of refs) {
         if (pending && pending.ref.clientRequestId === ref.clientRequestId) continue;
         let read: Awaited<ReturnType<Uploads['read']>> | null = null;
-        try { read = await options.uploads.read(ref, scope, requestAbort.signal); } catch { /* retain the identity */ }
+        const listed = inventory?.ok ? inventory.podatak.find(upload => upload.clientRequestId.toLowerCase() === ref.clientRequestId.toLowerCase()
+          && upload.agreementVersion === ref.agreementVersion) : undefined;
+        if (listed) read = { ok: true, podatak: listed };
+        else try { read = await options.uploads.read(ref, scope, requestAbort.signal); } catch { /* retain the identity */ }
         if (!alive(g)) return;
         if (!read?.ok) { waiting.push({ ref, state: 'UNKNOWN' }); continue; }
         const up = read.podatak;

@@ -14,20 +14,32 @@ new Function('module','exports','require',js)(mod,mod.exports,id=>{
 const uuid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const accountId=uuid(1), agreementId=uuid(2), assetId=uuid(3);
 const ref={agreementId,agreementVersion:1,clientRequestId:uuid(4)};
-function fixture(){
-  let entries=[], sends=0,cancels=0,reads=0;
+function fixture({listed=true}={}){
+  let entries=[], sends=0,cancels=0,reads=0,lists=0;
+  const ready={...ref,accountId,authoritative:true,state:'READY',assetId,voice:{durationMs:1500},attachedMessageId:null};
   const composer=mod.exports.createVoiceMessageComposer({
     accountId,accountRevision:1,agreementId,isCurrent:()=>true,
     agreement:()=>({version:1,writable:true}),
     recorder:{cancel:async()=>{}}, player:{stop:async()=>{},release:async()=>{}}, files:{remove:async()=>{}},
     arbiter:{}, journal:{load:async()=>[ref],clear:async()=>{}},
-    uploads:{read:async()=>{reads++;return {ok:true,podatak:{state:'READY',assetId,voice:{durationMs:1500},attachedMessageId:null}}},
+    uploads:{list:async()=>{lists++;return{ok:true,podatak:listed?[ready]:[]};},
+      read:async()=>{reads++;return {ok:true,podatak:ready}},
       cancel:async()=>{cancels++;return {ok:true,podatak:{state:'CANCELLED',assetId,voice:null,attachedMessageId:null}}}},
     outbox:{getSnapshot:()=>({capturing:false,entries}),sendVoice:async()=>{sends++;entries=[...entries,{command:{voice:{assetId}}}];}},
     newRequestId:()=>uuid(5),timers:{setInterval:()=>1,clearInterval:()=>{}}
   });
-  return {composer,markCaptured(){entries=[{command:{voice:{assetId}}}]},stats:()=>({sends,cancels,reads})};
+  return {composer,markCaptured(){entries=[{command:{voice:{assetId}}}]},stats:()=>({sends,cancels,reads,lists})};
 }
+test('voice recovery uses one inventory read and exact readback for an omitted key',async()=>{
+  const listed=fixture(), omitted=fixture({listed:false});
+  try{
+    await listed.composer.restore();
+    assert.deepEqual(listed.stats(),{sends:0,cancels:0,reads:0,lists:1});
+    await omitted.composer.restore();
+    assert.deepEqual(omitted.stats(),{sends:0,cancels:0,reads:1,lists:1});
+    assert.equal(omitted.composer.getSnapshot().recovered.length,1);
+  }finally{await listed.composer.dispose();await omitted.composer.dispose();}
+});
 test('recovered voice cannot be sent again after the outbox captures the asset',async()=>{
   const f=fixture();
   try {

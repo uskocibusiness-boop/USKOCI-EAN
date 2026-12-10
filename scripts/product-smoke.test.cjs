@@ -100,7 +100,8 @@ test('voice retry requires a retained send intent',async()=>{
       player:{stop:async()=>{},release:async()=>{}},
       files:{remove:async()=>{},read:async()=>new ArrayBuffer(64)},
       arbiter:{claim:async()=>lease},
-      uploads:{upload:async()=>{throw Error('UNEXPECTED_UPLOAD');},read:async()=>{throw Error('UNEXPECTED_READ');},cancel:async()=>{throw Error('UNEXPECTED_CANCEL');}},
+      uploads:{upload:async()=>{throw Error('UNEXPECTED_UPLOAD');},list:async()=>{throw Error('UNEXPECTED_LIST');},
+        read:async()=>{throw Error('UNEXPECTED_READ');},cancel:async()=>{throw Error('UNEXPECTED_CANCEL');}},
       journal:{load:async()=>[],save,clear:async()=>{}},
       outbox:{getSnapshot:()=>({capturing:false,entries:[]}),sendVoice:async()=>{}},
       newRequestId,timers:{setInterval:()=>1,clearInterval:()=>{}}

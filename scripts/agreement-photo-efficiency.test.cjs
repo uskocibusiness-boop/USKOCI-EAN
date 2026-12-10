@@ -25,7 +25,8 @@ function hookFixture() {
       return r;
     },
     read: async ref => { calls.read.push(ref); return readResult ?? ok(server.get(ref.clientRequestId) ?? receipt(ref, 'ABSENT')); },
-    list: async () => { calls.list++; return ok([]); },
+    list: async () => { calls.list++; return ok([...server.values()].filter(upload =>
+      !upload.attachedMessageId && !['FAILED', 'CANCELLED', 'ABSENT'].includes(upload.state))); },
     cancel: async ref => { const r = receipt(ref, 'CANCELLED'); server.set(ref.clientRequestId, r); return ok(r); },
   };
   const h = createHarness({
@@ -50,6 +51,7 @@ function hookFixture() {
   function Host() { current = useAgreementPhotos(accountId, agreementId, 1, true, outbox, outboxState); return null; }
   return { Host, session, refs, calls, get current() { return current; },
     setUpload: r => { uploadResult = r; }, setRead: r => { readResult = r; },
+    setStored: (ref, value) => { server.set(ref.clientRequestId, value); },
     deferUpload: () => { pending = deferred(); return pending; } };
 }
 test('six successful photographs use six uploads, with no repeated status/inventory reads', async () => {
@@ -66,8 +68,19 @@ test('six successful photographs use six uploads, with no repeated status/invent
     await RTR.act(async () => { await f.current.pick('LIBRARY'); });
     assert.equal(f.calls.upload.length, 6, 'six-photo limit is unchanged');
     await RTR.act(async () => { await f.current.refresh(); });
-    assert.equal(f.calls.read.length, 6, 'explicit refresh still reconciles every selected asset');
+    assert.equal(f.calls.read.length, 0, 'inventory reconciles all six active assets without individual reads');
     assert.equal(f.calls.list, 2);
+  } finally { await unmount(r); }
+});
+test('an upload omitted from inventory still gets an exact terminal readback', async () => {
+  const f = hookFixture(), r = await mount(f.Host, {});
+  try {
+    await RTR.act(async () => { await f.current.pick('LIBRARY'); });
+    const ref = [...f.refs.values()][0];
+    f.setStored(ref, receipt(ref, 'FAILED'));
+    await RTR.act(async () => { await f.current.refresh(); });
+    assert.deepEqual(f.calls.read, [ref]);
+    assert.equal(f.refs.size, 0, 'a terminal receipt retires the journal identity');
   } finally { await unmount(r); }
 });
 test('uncertain upload keeps its identity and performs readback without another upload', async () => {

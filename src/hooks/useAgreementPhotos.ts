@@ -48,9 +48,15 @@ export function useAgreementPhotos(accountId: string, agreementId: string, agree
     if (!current()) return;
     const refs = await agreementPhotoJournal.load(accountId, agreementId);
     if (!current()) return;
+    const inventory = await agreementPhotoClientService.list(agreementId, identity);
+    if (!current()) return;
     const items: Item[] = []; let unknown = false;
     for (const ref of refs) {
-      const receipt = await agreementPhotoClientService.read(ref, identity);
+      // The inventory already carries authoritative active receipts. Only an
+      // omitted journal key needs an exact read to settle attachment or failure.
+      const listed = inventory.ok ? inventory.podatak.find(upload => upload.clientRequestId.toLowerCase() === ref.clientRequestId.toLowerCase()
+        && upload.agreementVersion === ref.agreementVersion) : undefined;
+      const receipt = listed ? { ok: true as const, podatak: listed } : await agreementPhotoClientService.read(ref, identity);
       if (!current()) return;
       if (receipt.ok && (receipt.podatak.state === 'CANCELLED' || receipt.podatak.state === 'FAILED' || receipt.podatak.attachedMessageId)) {
         await agreementPhotoJournal.clear(accountId, ref, current); prepared.current.delete(ref.clientRequestId);
@@ -60,10 +66,8 @@ export function useAgreementPhotos(accountId: string, agreementId: string, agree
         if (!receipt.ok) unknown = true;
       }
     }
-    const inventory = await agreementPhotoClientService.list(agreementId, identity);
-    if (!current()) return;
     if (!inventory.ok) { apply({ loaded: false, items, saved: [], message: inventory.poruka }); return; }
-    apply({ loaded: true, items, saved: inventory.podatak.filter(upload => !items.some(item => item.ref.clientRequestId === upload.clientRequestId)),
+    apply({ loaded: true, items, saved: inventory.podatak.filter(upload => !items.some(item => item.ref.clientRequestId.toLowerCase() === upload.clientRequestId.toLowerCase())),
       ...(unknown ? { message: 'Ne znamo da li je fotografija poslata. Osvežite fotografije pre novog izbora.' } : {}) });
   }
   // The focus callback uses the committed `owns` and `read` (WI-40: render functions; `identity` stays the only trigger).

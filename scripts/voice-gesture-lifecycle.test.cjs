@@ -25,6 +25,7 @@ async function fixture({permission='granted',startError=false,screenReader=false
   'src/hooks/useAgreementOutbox.ts':{useAgreementVoiceOutbox:()=>({model:outbox,state:outboxState})},
   'src/data/agreementVoiceClientService.ts':{agreementVoiceClientService:{
    upload:async(ref,bytes,scope,signal)=>{calls.upload.push({ref,bytes,scope,signal});calls.onUpload?.();calls.lastAsset=id(++sequence);return{ok:true,podatak:{state:'READY',assetId:calls.lastAsset,voice:{durationMs:4200},attachedMessageId:null}};},
+   list:async()=>({ok:true,podatak:[]}),
    read:async()=>{calls.read++;return{ok:false,kod:'UNEXPECTED_READ',poruka:'Unexpected read'};},cancel:async()=>({ok:true,podatak:{state:'CANCELLED'}}),
    playback:async()=>({ok:true,podatak:{bytes:new ArrayBuffer(64)}})}},
   'src/data/agreementPhotoJournal.ts':{agreementVoiceJournal:{load:async()=>[],save:async()=>{},clear:async()=>{}}},
