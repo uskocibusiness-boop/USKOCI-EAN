@@ -176,7 +176,7 @@ async function main() {
   r = await request('needs-anon', null, '/rest/v1/needs?select=id&limit=1'); check('needs-anon-denied', r, denied);
   r = await rpc('legal-public-readiness', null, 'rpc_get_legal_bundle');
   check('legal-unpublished-guard-retained', r, x => x.status === 200 && x.data.ready === false && x.data.reason === 'LEGAL_DOCUMENTS_NOT_PUBLISHED');
-  r = await rpc('anon-private-delete-negative', null, 'rpc_delete_abandoned_intake_conversation', { p_conversation_id: a.conversationId });
+  r = await rpc('anon-private-delete-negative', null, 'rpc_ai_abandon_need_conversation_v2', { p_conversation_id: a.conversationId });
   check('anon-conversation-delete-denied', r, denied);
   r = await request('owner-read-after-anon-refusal', a, `/rest/v1/ai_conversations?select=id&id=eq.${a.conversationId}`);
   check('denied-command-preserves-owned-conversation', r, x => x.status === 200 && x.data.length === 1);
