@@ -318,7 +318,17 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
   }, [coordinator, execute]);
   const onShowAll = useCallback(() => { void execute(() => coordinator.showAll(), false, true); }, [coordinator, execute]);
   const onNextPage = useCallback(() => { void execute(() => coordinator.nextPage(), false, true); }, [coordinator, execute]);
-  const onClearPeek = useCallback(() => { if (!live()) return; coordinator.clearPeek(); commit(); }, [coordinator, commit, live]);
+  const onClearPeek = useCallback(() => {
+    if (!live()) return;
+    // Dismissal supersedes the in-flight exact read and its optimistic halo.
+    // The coordinator invalidates the read; the screen must retire its own
+    // temporary selection in the same turn, even if the network never replies.
+    touches.current++;
+    tap.current = null;
+    setPendingKey(null);
+    coordinator.clearPeek();
+    commit();
+  }, [coordinator, commit, live]);
 
   const onSearchDraft = useCallback((draft: SearchDraft, mapArea: PublicBounds | null) => {
     if (!live()) return;

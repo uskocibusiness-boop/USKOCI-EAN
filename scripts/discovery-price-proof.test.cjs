@@ -14,7 +14,10 @@ function server(state) {
     state.calls[request.mode] = (state.calls[request.mode] ?? 0) + 1;
     const key = require('node:crypto').createHash('md5').update(JSON.stringify(request.filter)).digest('hex');
     const rows = [item(1, state.patch), item(2, { pin: { lat: 45.26, lng: 19.85, precision: 'COARSE_1KM' } })];
-    if (request.mode === 'EXACT_PUBLIC') return { version: 'DISCOVERY_V1', mode: 'EXACT_PUBLIC', asOf, items: rows.filter(r => r.id === request.needId), hasMore: false, nextCursor: null };
+    if (request.mode === 'EXACT_PUBLIC') {
+      const answer = { version: 'DISCOVERY_V1', mode: 'EXACT_PUBLIC', asOf, items: rows.filter(r => r.id === request.needId), hasMore: false, nextCursor: null };
+      return state.waitExact ? state.waitExact.then(() => answer) : answer;
+    }
     if (request.mode === 'MAP') return { version: 'DISCOVERY_V1', mode: 'MAP', asOf, filterKey: key, anchor: request.anchor ?? { ...anchor, filterKey: key },
       coverageBounds: request.bounds, effectiveGrid: 8, wholeBounds: [19.83, 45.24, 19.86, 45.27],
       buckets: [{ kind: 'TASK', key: 'task:' + id(1), point: { lat: 45.25, lng: 19.84 }, taskId: id(1) },
@@ -75,6 +78,24 @@ test('closing the card lets the price proof go with it', async () => {
   const s = session.snapshot();
   assert.equal(s.peek, null);
   assert.equal(s.exactTaskId, null);
+});
+
+test('closing while the exact read is in flight ignores its late answer', async () => {
+  let releaseExact;
+  const state = { calls: {}, patch: {}, waitExact: new Promise(resolve => { releaseExact = resolve; }) };
+  const { client } = server(state), c = clients(client);
+  const session = c.load('src/data/discoveryV1ScreenSession.ts').createDiscoveryV1ScreenSession(c.transport);
+  await session.open(c.view({ area: [19.8, 45.2, 19.9, 45.3] }));
+  const marker = session.snapshot().mapMarkers.find(m => m.kind === 'TASK' && m.taskId === id(1));
+  assert.ok(marker);
+  const reading = session.selectMarker(marker);
+  assert.equal(session.chosenKey(), marker.key);
+  session.clearPeek();
+  releaseExact();
+  assert.equal((await reading).kind, 'stale');
+  assert.equal(session.chosenKey(), null);
+  assert.equal(session.snapshot().peek, null);
+  assert.equal(session.snapshot().exactTaskId, null);
 });
 
 test('choosing a pin leaves bulk pin geometry and symbol filters stable', () => {
