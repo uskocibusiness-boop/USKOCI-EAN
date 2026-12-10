@@ -31,6 +31,15 @@ export const pendingRoute = {
     pending = { path, at: Date.now(), serial: ++serial };
     return pending.serial;
   },
+  /** A protected screen still has its old pathname for one render after logout.
+   * Pending destinations from any former account must leave on an account switch too. */
+  rememberAuthBounce(path: string | null, accountChanged: boolean) {
+    if (accountChanged) {
+      this.clear();
+      return null;
+    }
+    return path ? this.remember(path) : null;
+  },
   /** The exact cold push is already owned by its visible Inbox. A one-consumer
    * tombstone also blocks an older Auth fallback if its consumer starts later. */
   delivered(expected: number | null, owner: DeliveryOwner) {

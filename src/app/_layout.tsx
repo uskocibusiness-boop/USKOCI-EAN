@@ -2,7 +2,7 @@ import { Stack, usePathname, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { useReducedMotion as useLaunchReducedMotion } from 'react-native-reanimated';
 import { sys } from '../ui/system/tokens';
@@ -61,6 +61,7 @@ export default function RootLayout() {
   // marketplace shell. Auth is one screen in the same app, not a second app.
   // Two and a half seconds of nothing is where a person decides the app is frozen.
   const [slowStart, setSlowStart] = useState(false);
+  const previousRouteAccount = useRef<string | null>(null);
   // WI-15: every launch removes exact addresses an older build stored on the phone (also after a downgrade).
   useEffect(() => { void purgeLegacyAgreementLocationCache(AsyncStorage); }, []);
   useEffect(() => {
@@ -76,10 +77,12 @@ export default function RootLayout() {
     if (!isLoaded || !routeResolved) return;
     if (sesijaSada().sessionEpoch !== sessionEpoch ||
       sesijaSada().user?.id !== session?.user.id) return;
+    const accountChanged = previousRouteAccount.current !== null && previousRouteAccount.current !== (session?.user.id ?? null);
+    previousRouteAccount.current = session?.user.id ?? null;
+    pendingRoute.rememberAuthBounce(!session && !naAuth && !naOporavku ? pathname : null, accountChanged);
     if (!session && !naAuth && !naOporavku) {
       // The path was used to choose the form and then thrown away, so a tapped Dogovor became the
       // tab home after signing in. Remember it; the consumer below hands it back exactly once.
-      pendingRoute.remember(pathname);
       router.replace(pathname === '/' ? '/auth' : { pathname: '/auth', params: { form: 'login' } });
       return;
     }
