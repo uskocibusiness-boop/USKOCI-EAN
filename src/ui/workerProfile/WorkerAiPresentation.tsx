@@ -40,7 +40,7 @@ function ReviewGroup({part,children}:{part:WorkerAiPart;children:ReactNode}){
 }
 
 /** Owner 2026-10-07: the interview ends by saying what the profile is for — ink with the bell, not grey small print. */
-// "novim i već otvorenim": publishing queues new tasks, and saving the profile re-queues the open ones (requeue_open_needs_for_worker_v5).
+// Notifications are about NEW tasks only (Dopuna 10 t.10); open tasks published earlier are in "Zadaci · Za mene".
 export const WORKER_PROFILE_NOTIFICATIONS_NOTE='Zadatke povezujemo sa potvrđenim uslugama, načinom rada i područjem. Termin dogovarate za konkretan zadatak. Obaveštenja birate Vi.';
 export const WORKER_PROFILE_PENDING_NOTIFICATIONS_NOTE='Automatska obaveštenja za ove usluge još nisu spremna. Čuvanje profila samo po sebi ne potvrđuje povezivanje sa zadacima.';
 export function WorkerAiNotificationsNote({matchingReady=false}:{matchingReady?:boolean}={}){

@@ -30,14 +30,14 @@ export type ProfileEffect = { key: 'notifications' | 'public' | 'forMe'; title: 
   art: 'bell' | 'eye' | 'tasks'; opens?: 'notifications' };
 /**
  * Only effects that exist today:
- * - notifications about tasks relevant to confirmed services (new tasks are queued when they are
- *   published or changed; saving the profile queues the open ones again);
+ * - notifications about NEW tasks relevant to confirmed services (owner, Dopuna 10 t.10: a profile change never sends
+ *   notifications about tasks published before it; those are in "Zadaci · Za mene");
  * - the public profile, which shows the name, "O meni" and the city of the work profile to whoever opens it.
  * "Zadaci · Za mene" joins when the switch exists.
  */
 export function profileEffects(forMeSwitchExists: boolean = FOR_ME_SWITCH_EXISTS): ProfileEffect[] {
   const rows: ProfileEffect[] = [
-    { key: 'notifications', title: 'Obaveštenja', detail: 'Novi i već otvoreni zadaci koji Vam odgovaraju', art: 'bell', opens: 'notifications' },
+    { key: 'notifications', title: 'Obaveštenja', detail: 'Novi zadaci koji Vam odgovaraju', art: 'bell', opens: 'notifications' },
     { key: 'public', title: 'Javni profil', detail: 'Ime, „O meni“ i grad vide osobe koje otvore Vaš profil', art: 'eye' },
   ];
   if (forMeSwitchExists) rows.push({ key: 'forMe', title: 'Zadaci · Za mene', detail: 'Lista prema Vašim uslugama i području rada', art: 'tasks' });
@@ -46,8 +46,8 @@ export function profileEffects(forMeSwitchExists: boolean = FOR_ME_SWITCH_EXISTS
 
 /**
  * What stands behind the "ⓘ" in the bar of the work profile (owner's phone, 8 Oct 2026: too much explaining text on the screen; analysis rule J5).
- * "Na šta utiče" used to be a group of rows of its own; it is now these sentences, each of which stands on its own ("Obaveštenja: novi i već otvoreni
- * zadaci koji ti odgovaraju."). The effects describe the active product only.
+ * "Na šta utiče" used to be a group of rows of its own; it is now these sentences, each of which stands on its own ("Obaveštenja: novi zadaci
+ * koji Vam odgovaraju."). The effects describe the active product only.
  */
 export function workerProfileInfoLines(forMeSwitchExists: boolean = FOR_ME_SWITCH_EXISTS): string[] {
   const lines = profileEffects(forMeSwitchExists).map(effect => `${effect.title}: ${effect.detail.charAt(0).toLocaleLowerCase('sr-Latn-RS')}${effect.detail.slice(1)}.`);

@@ -1,5 +1,6 @@
 'use strict';
-// Dopuna 9 t.9 and t.18: remote waves use the shared service-path pre-filter; blocking is a hard refusal of the shared matcher.
+// Dopuna 9 t.9 and t.18: remote waves used the shared service-path pre-filter (package kept as history; the waves were retired by
+// Dopuna 10, dispatch_all_relevant_20261210.sql); blocking is a hard refusal of the shared matcher.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -22,11 +23,4 @@ test('blocking: one hard reason in the shared matcher, checked in both direction
   const scenario = read('lab/scenarios/block_matching.sql');
   assert.match(scenario, /the owner blocks the worker/);
   assert.match(scenario, /no match after unblock/);
-});
-
-test('the remote equivalence scenario never leaves the package or the cleared points behind', () => {
-  const s = read('lab/scenarios/remote_wave_equivalence.sql');
-  assert.doesNotMatch(s, /^begin;\s*\nset local session_replication_role = replica;\s*\ncreate temp table rt/m);
-  assert.match(s, /\\i scripts\/sql\/remote_wave_prefilter_20261210\.rollback\.sql\s*$/);
-  assert.match(s, /update public\.needs n set approximate_lat=rt\.lat, approximate_lng=rt\.lng from rt where n\.id=rt\.id;/);
 });

@@ -10,12 +10,12 @@ create temp table pair as
 do $s$ declare r record; f text[] := '{}'; before_c int; after_c int; begin
  select * into r from pair;
  if r.need is null then raise exception 'LAB_BLOCK_NO_MATCHING_PAIR'; end if;
- select count(*) into before_c from private.candidate_profile_ids_v1b(r.need, 100000, null) c where c.worker_profile_id=r.pid;
+ select count(*) into before_c from private.dispatch_candidates_v2(r.need, 100000) c where c.pid=r.pid;
  -- the worker blocks the owner (the other direction is checked below)
  insert into private.account_blocks(blocker_account_id, blocked_account_id, active, revision, last_blocked_at) values (r.uid, r.owner, true, 1, now());
  if private.worker_need_match_v1(r.need, r.pid) then f := f||'match while worker blocks owner'::text; end if;
  if (private.worker_need_fit_v1(r.need, r.pid, true)->'hard') ? 'ACCOUNT_BLOCKED' is not true then f := f||'no ACCOUNT_BLOCKED reason'::text; end if;
- select count(*) into after_c from private.candidate_profile_ids_v1b(r.need, 100000, null) c where c.worker_profile_id=r.pid;
+ select count(*) into after_c from private.dispatch_candidates_v2(r.need, 100000) c where c.pid=r.pid;
  if before_c <> 1 or after_c <> 0 then f := f||format('candidate %s->%s', before_c, after_c); end if;
  update private.account_blocks set active=false where blocker_account_id=r.uid and blocked_account_id=r.owner;
  if not private.worker_need_match_v1(r.need, r.pid) then f := f||'no match after unblock'::text; end if;
