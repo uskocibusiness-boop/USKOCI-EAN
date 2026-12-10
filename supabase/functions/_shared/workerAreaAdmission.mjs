@@ -3,6 +3,9 @@ import { WORKER_AREA_LIMIT } from './workerRegions.mjs';
 /** A failed area check is stated from its structured result. The message stays in the
  * conversation history, so the next turn's context carries it to Gemini. */
 export function workerAreaFailureReply(code, place) {
+  if (code === 'WORKER_AREA_AMBIGUOUS') return typeof place === 'string' && place.trim()
+    ? `Postoji više mesta sa nazivom „${place.trim()}“. Područje rada nije promenjeno. Koju opštinu ili obližnji grad mislite?`
+    : 'Postoji više mesta sa istim nazivom. Područje rada nije promenjeno. Navedite opštinu ili obližnji grad.';
   if (code === 'WORKER_AREA_UNRESOLVED' && typeof place === 'string' && place.trim())
     return `Mesto „${place.trim()}“ nije pronađeno u Srbiji, pa područje rada nije promenjeno. Napišite tačan naziv mesta ili navedite regiju, na primer „cela Vojvodina“.`;
   if (code === 'WORKER_AREA_INVALID' || code === 'WORKER_AREA_UNRESOLVED')

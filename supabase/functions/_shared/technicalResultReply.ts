@@ -44,6 +44,9 @@ export function technicalResultText(result: TechnicalResult): string {
     return `Provera načina rada: predložena izmena${service} NIJE prihvaćena. Prethodni podaci o načinu rada i opis ostaju nepromenjeni; ostali nezavisni podaci mogu ostati u nacrtu. Pitajte korisnika kako ovu uslugu pruža, bez tvrdnje da je promena sačuvana.`;
   }
   const place = typeof result.place === 'string' && result.place.trim() ? result.place.trim().slice(0, 120) : null;
+  if (result.code === 'WORKER_AREA_AMBIGUOUS') return place
+    ? `Provera područja rada: postoji više različitih mesta sa nazivom „${place}“. Područje rada NIJE promenjeno; ostale jasne izmene profila jesu. Pitajte koju opštinu ili obližnji grad korisnik misli.`
+    : 'Provera područja rada: više različitih mesta ima isto ime. Područje rada NIJE promenjeno; pitajte za opštinu ili obližnji grad.';
   if (result.code === 'WORKER_AREA_UNRESOLVED') return place
     ? `Provera područja rada: mesto „${place}“ nije pronađeno u Srbiji. Područje rada NIJE promenjeno; ostale jasne izmene profila jesu.`
     : 'Provera područja rada: navedeno mesto nije pronađeno u Srbiji. Područje rada NIJE promenjeno.';

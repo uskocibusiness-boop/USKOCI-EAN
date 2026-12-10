@@ -69,7 +69,7 @@ function needHarness(text, providerOutput, options = {}) {
     if (parsed.hostname === 'generativelanguage.googleapis.com' && parsed.pathname.endsWith(':generateContent')) {
       // Dopuna 8 t.4: at most one reply-only call, and only after the one conversation call of this message.
       assert.equal(calls.filter(call => call.url.startsWith(parsed.origin)).length, 2, 'one reply-only call after the conversation call');
-      return json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ assistantMessage: 'Mesto nisam promenio. Gde se prevoz završava?' }) }] } }],
+      return json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ assistantMessage: 'Mesto nisam promenio. Gde se prevoz završava?', claimsSuccessfulSave: false }) }] } }],
         usageMetadata: { promptTokenCount: 50, candidatesTokenCount: 12, totalTokenCount: 62 } });
     }
     if (parsed.hostname === 'generativelanguage.googleapis.com') {

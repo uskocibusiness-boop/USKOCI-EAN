@@ -237,10 +237,9 @@ test('known two-city work coverage is preserved without another lookup or home a
   assert.deepEqual(result,ownedAreas); assert.equal(JSON.stringify(ownedAreas),before);
 });
 
-test('Serbian local city registry resolves major cities instantly without network or external tokens',async()=>{
-  const {resolveWorkerAreas,SERBIAN_CITIES}=await import('../supabase/functions/_shared/workerAreaResolver.mjs');
+test('new work cities use provider identities; owned cities above need no new lookup',async()=>{
+  const {resolveWorkerAreas}=await import('../supabase/functions/_shared/workerAreaResolver.mjs');
   const {decodeWorkerAreas}=await import('../src/contracts/workerAreas.ts');
-  assert.ok(Object.keys(SERBIAN_CITIES).length>=50);
   const input=[
     {kind:'CITY',countryCode:'RS',query:'Beograd',radiusKm:null},
     {kind:'RADIUS',countryCode:'RS',query:'Novi Sad',radiusKm:25},
@@ -248,14 +247,23 @@ test('Serbian local city registry resolves major cities instantly without networ
     {kind:'CITY',countryCode:'RS',query:'kragujevac',radiusKm:null},
     {kind:'CITY',countryCode:'RS',query:'Subotica',radiusKm:null},
   ];
+  const providerPlaces={Beograd:['Beograd','501'], 'Novi Sad':['Novi Sad','502'], 'Ниш':['Niš','503'], kragujevac:['Kragujevac','504'], Subotica:['Subotica','505']};
+  const requested=[];
   const resolved=await resolveWorkerAreas(input,{
-    token:null,
-    requestJson:()=>{throw Error('Must not call external geocoding for known registry cities');},
+    token:'local-test-token',
+    requestJson:url=>{
+      const query=new URL(url).searchParams.get('q'); requested.push(query);
+      const [city,osmId]=providerPlaces[query]??[];
+      assert.ok(city,`unexpected lookup ${query}`);
+      return {ok:true,status:200,data:[{class:'place',type:'city',osm_type:'relation',osm_id:osmId,
+        lat:'45.1',lon:'20.1',address:{city,country_code:'rs'}}]};
+    },
     signal:new AbortController().signal,
   });
   assert.equal(resolved.length,5);
+  assert.deepEqual(requested,input.map(area=>area.query));
   assert.equal(resolved[0].city,'Beograd');
-  assert.equal(resolved[0].sourceRef,'osm:relation:10002');
+  assert.equal(resolved[0].sourceRef,'osm:relation:501');
   assert.equal(resolved[1].city,'Novi Sad');
   assert.equal(resolved[1].radiusKm,25);
   assert.equal(resolved[1].label,'Novi Sad · do 25 km');

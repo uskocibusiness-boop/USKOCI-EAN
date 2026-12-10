@@ -19,6 +19,12 @@ describe('A failed area check is stated from its structured result (ROOT MASTER 
       assert.match(workerAreaFailureReply(code, place), /^Područje rada nije promenjeno\. Navedite grad, regiju ili udaljenost do 200 km/);
     assert.match(workerAreaFailureReply('WORKER_AREA_UNAVAILABLE', 'Beograd'), /trenutno nije dostupna/);
   });
+  it('a real ambiguous place asks which municipality, rather than claiming it does not exist', () => {
+    const reply = workerAreaFailureReply('WORKER_AREA_AMBIGUOUS', 'Kamenica');
+    assert.match(reply, /više mesta sa nazivom „Kamenica“/);
+    assert.match(reply, /opštinu ili obližnji grad/);
+    assert.doesNotMatch(reply, /nije pronađeno/);
+  });
   it('the resolver reports which requested place was not found', async () => {
     const { resolveWorkerAreas } = await import('../supabase/functions/_shared/workerAreaResolver.mjs');
     const requestJson = async () => ({ ok: true, status: 200, data: [] });
@@ -136,17 +142,27 @@ describe('Worker geocoder keeps distinct same-name OSM objects unresolved',()=>{
   const request={kind:'CITY',countryCode:'RS',query:'Kamenica',radiusKm:null};
   const row=(id,lat='44.1',lon='20.1',type='node')=>({lat,lon,class:'place',type:'village',osm_type:type,osm_id:id,address:{village:'Kamenica',country_code:'rs'}});
   it('several distinct same-name localities cannot collapse inside the old coordinate rectangle',()=>{
-    for(const rows of [[row('1'),row('2','44.4','20.4')],[row('1'),row('2')],[row('1'),row('1','44.1','20.1','way')]])assert.throws(()=>resolveWorkerAreaRows(request,rows),/WORKER_AREA_UNRESOLVED/);
+    for(const rows of [[row('1'),row('2','44.4','20.4')],[row('1'),row('2')],[row('1'),row('1','44.1','20.1','way')]])assert.throws(()=>resolveWorkerAreaRows(request,rows),/WORKER_AREA_AMBIGUOUS/);
   });
   it('duplicate consistent source rows may collapse, conflicting coordinates cannot',()=>{
     assert.equal(resolveWorkerAreaRows(request,[row('1'),row('1')]).sourceRef,'osm:node:1');
-    assert.throws(()=>resolveWorkerAreaRows(request,[row('1'),row('1','44.4')]),/WORKER_AREA_UNRESOLVED/);
+    assert.throws(()=>resolveWorkerAreaRows(request,[row('1'),row('1','44.4')]),/WORKER_AREA_UNAVAILABLE/);
   });
   it('one valid row still resolves and incompatible countries are ignored',()=>{
     const other={...row('2'),address:{village:'Kamenica',country_code:'ba'}};
     const resolved=resolveWorkerAreaRows(request,[other,row('1')]);
     assert.equal(resolved.sourceRef,'osm:node:1');assert.equal(resolved.city,'Kamenica');
     assert.equal(resolved.latitude,44.1);assert.equal(resolved.longitude,20.1);
+  });
+  it('a later municipality clarification selects only the provider-backed matching place',()=>{
+    const valjevo={...row('1'),address:{village:'Kamenica',city:'Valjevo',municipality:'Valjevo',country_code:'rs'}};
+    const kraljevo={...row('2','43.9','20.7'),address:{village:'Kamenica',city:'Kraljevo',municipality:'Kraljevo',country_code:'rs'}};
+    const clarified={...request,query:'Kamenica, Valjevo'};
+    const resolved=resolveWorkerAreaRows(clarified,[kraljevo,valjevo]);
+    assert.equal(resolved.sourceRef,'osm:node:1');
+    assert.equal(resolved.city,'Kamenica');
+    assert.throws(()=>resolveWorkerAreaRows({...request,query:'Kamenica, nepoznata opština'},[kraljevo,valjevo]),/WORKER_AREA_AMBIGUOUS/);
+    assert.throws(()=>resolveWorkerAreaRows({...request,query:'Kamenica, Valjevo, drugo'},[valjevo]),/WORKER_AREA_INVALID/);
   });
 });
 

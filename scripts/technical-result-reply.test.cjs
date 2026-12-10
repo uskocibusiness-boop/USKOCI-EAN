@@ -59,8 +59,17 @@ test('a reply that claims saving, a budget refusal, a replay or a provider error
 });
 test('the worker asks Gemini only for unresolved/invalid areas, never for an outage, and falls back to the structured reply', () => {
   const src = fs.readFileSync(path.join(ROOT, 'supabase/functions/uskoci-worker-interview/index.ts'), 'utf8');
-  assert.match(src, /const informed=code==='WORKER_AREA_UNRESOLVED'\|\|code==='WORKER_AREA_INVALID'/);
+  assert.match(src, /\['WORKER_AREA_UNRESOLVED','WORKER_AREA_AMBIGUOUS','WORKER_AREA_INVALID'\]\.includes\(code\)/);
   assert.match(src, /assistantMessage:informed\?\?workerAreaFailureReply\(code,place\)/);
+});
+
+test('an ambiguous real place reaches Gemini as ambiguity, never as a nonexistent place', async () => {
+  const h = setup({ reply: 'Postoji više mesta Kamenica. Koju opštinu mislite?',
+    result: { operation: 'WORKER_AREA', code: 'WORKER_AREA_AMBIGUOUS', place: 'Kamenica' } });
+  assert.match(await h.run(), /Koju opštinu/);
+  const instruction = h.provider[0].body.systemInstruction.parts[0].text;
+  assert.match(instruction, /više različitih mesta sa nazivom „Kamenica“/);
+  assert.doesNotMatch(instruction, /nije pronađeno/);
 });
 
 test('MENI TREBA (Dopuna 8 t.4): a refused time, amount, task or place reaches Gemini as a result, never as a saved fact', async () => {
