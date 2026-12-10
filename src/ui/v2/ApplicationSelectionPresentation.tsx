@@ -382,16 +382,24 @@ export function CandidateListPresentation({ need, candidates, open, back, refres
 function SelectedAgreementAction({ load, open }: { load: () => Promise<Ishod<{ dogovorId: string | null }>>; open: (id: string) => void }) {
   const [state, setState] = useState<{ loading: boolean; id: string | null }>({ loading: true, id: null });
   const request = useRef(0);
-  const read = async () => {
-    const generation = ++request.current;
-    setState({ loading: true, id: null });
+  const read = useCallback(async (generation: number) => {
     const result = await attempt(load);
     if (request.current === generation) setState({ loading: false, id: !result.threw && result.value.ok ? result.value.podatak.dogovorId : null });
+  }, [load]);
+  useEffect(() => {
+    const generation = ++request.current;
+    void read(generation);
+    const cancel = () => { if (request.current === generation) request.current++; };
+    return cancel;
+  }, [read]);
+  const retry = () => {
+    const generation = ++request.current;
+    setState({ loading: true, id: null });
+    void read(generation);
   };
-  useEffect(() => { void read(); return () => { request.current++; }; }, [load]);
   if (state.id) return <BrandAction label="Otvorite Dogovor" onPress={() => { if (state.id) open(state.id); }} />;
   return <><T variant="meta" tone="muted" style={s.center}>{state.loading ? 'Proveravamo Dogovor uz ovu prijavu…' : 'Veza sa Dogovorom trenutno nije dostupna.'}</T>
-    <V2Action label="Proverite Dogovor" onPress={() => { if (!state.loading) void read(); }} loading={state.loading} /></>;
+    <V2Action label="Proverite Dogovor" onPress={() => { if (!state.loading) retry(); }} loading={state.loading} /></>;
 }
 
 /** The words that stand before the one choice that forms the Dogovor, while it is retried; the question itself is `CHOICE_QUESTION`. */
@@ -494,7 +502,7 @@ export function CandidateSelectionPresentation({ need, candidate, back, chooseNe
   // An offer that cannot be chosen has no green action; the note says so and carries the one thing to do about it.
   const blocked = !candidate.mozeIzabrati && !pending && !confirmed && !selected;
   const primary = confirmed ? <BrandAction label="Otvorite Dogovor" onPress={openAgreement} />
-    : selected ? <SelectedAgreementAction load={readAgreement} open={openLinkedAgreement} />
+    : selected ? <SelectedAgreementAction key={offerKey} load={readAgreement} open={openLinkedAgreement} />
     : busy ? <BrandAction label="Povezivanje…" onPress={() => { void choose(); }} disabled loading />
     : uncertain ? <BrandAction label="Proverite da li je izabrano" onPress={refresh} disabled={busy} />
     : reset ? <BrandAction label="Pregledajte prijave" onPress={reset} />
