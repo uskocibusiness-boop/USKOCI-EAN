@@ -748,16 +748,6 @@ export const lazniIzvor: Izvor = {
     return { ok: true, podatak: null };
   },
 
-  async posaljiPoruku(dogovorId, telo) {
-    await kasnjenje();
-    const lista = stanje.poruke[dogovorId] ?? [];
-    const id = `m-${dogovorId}-${lista.length + 1}`;
-    stanje.poruke[dogovorId] = [
-      ...lista,
-      { id, posiljalacIme: 'Ti', moja: true, telo, vremeTekst: 'sada', procitano: false },
-    ];
-    return { ok: true, podatak: { porukaId: id } };
-  },
 
   async oznaciZavrsetak(dogovorId) {
     await kasnjenje();

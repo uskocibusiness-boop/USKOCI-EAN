@@ -181,9 +181,6 @@ export interface Komande {
   /** rpc_respond_agreement_change */
   odgovoriNaIzmenu(predlogId: string, prihvatam: boolean): Promise<Ishod<null>>;
 
-  /** @deprecated Non-writing compatibility stub; use agreementMessageClientService + a stable clientMessageId. */
-  posaljiPoruku(dogovorId: string, telo: string): Promise<Ishod<{ porukaId: string }>>;
-
   /**
    * M07 — Uskočer označava završetak; otvara serverski prozor od 48h.
    * Nema obaveznih koraka „Krenuo sam" i „Stigao sam" pre ovoga.

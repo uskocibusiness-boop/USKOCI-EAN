@@ -170,7 +170,6 @@ type SupabaseIzvor = Omit<
   | 'dogovor'
   | 'predloziIzmenu'
   | 'odgovoriNaIzmenu'
-  | 'posaljiPoruku'
   | 'mojePotrebe'
   | 'mojePotrebeStrana'
   | 'mojePotrebeZaPocetnu'

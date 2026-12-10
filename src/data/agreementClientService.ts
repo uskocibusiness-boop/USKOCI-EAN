@@ -22,7 +22,7 @@ const supabase = new Proxy({} as ReturnType<typeof supabaseKlijent>, {
 
 type AgreementService = Pick<
   Izvor,
-  'mojiDogovori' | 'mojiDogovoriStrana' | 'dogovor' | 'posaljiPoruku' | 'predloziIzmenu' | 'odgovoriNaIzmenu' | 'prijaviProblem' | 'oznaciZavrsetak' | 'potvrdiZavrsetak'
+  'mojiDogovori' | 'mojiDogovoriStrana' | 'dogovor' | 'predloziIzmenu' | 'odgovoriNaIzmenu' | 'prijaviProblem' | 'oznaciZavrsetak' | 'potvrdiZavrsetak'
 >;
 
 function fail<T>(error: unknown, code: string, message: string): Ishod<T> {
@@ -777,12 +777,6 @@ export const agreementClientService: AgreementService = {
     if (!result.ok) throw new Error(result.kod);
     if (!ratingReadOwnerCurrent(owner)) throw new Error('AUTH_ACCOUNT_CHANGED');
     return result.podatak.document === null ? null : mapAgreement(result.podatak.document, owner.accountId);
-  },
-
-  async posaljiPoruku(_dogovorId, telo) {
-    if (!telo.trim()) return { ok: false, kod: 'MESSAGE_REQUIRED', poruka: 'Unesite poruku.' };
-    return { ok: false, kod: 'MESSAGE_RETRY_KEY_REQUIRED',
-      poruka: 'Otvorite Poruke u Dogovoru i pošaljite poruku odatle.' };
   },
 
   async predloziIzmenu(k: IzmenaKomanda) {

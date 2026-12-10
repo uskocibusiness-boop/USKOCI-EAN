@@ -6,7 +6,7 @@ import { discoveryV1ErrorCode, traceDiscoveryV1 } from '../../../data/discoveryV
 import { createDiscoveryV1ExistingOverlayLoaders, discoveryV1OverlayRelation } from '../../../data/discoveryV1OverlayOwner';
 import { createDiscoveryV1RouteCoordinator, type DiscoveryV1RouteSnapshot } from '../../../data/discoveryV1RouteCoordinator';
 import type { DiscoveryV1MapMarker } from '../../../data/discoveryV1MarketplaceAdapter';
-import type { MarketplaceItem, MarketplaceView, PublicBounds } from '../../../data/marketplaceView';
+import { pointKey, type MarketplaceItem, type MarketplaceView, type PublicBounds } from '../../../data/marketplaceView';
 import type { WorkAreaCamera } from '../../../data/discoveryWorkArea';
 import type { TaskRelation } from '../../../data/taskRelation';
 import { discoveryWorkMode } from '../../../data/discoveryWorkMode';
@@ -175,7 +175,8 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
   const askedView = useRef<MarketplaceView | null>(null);
   // The asked view as render sees it, written with the ref.
   const [askedShown, setAskedShown] = useState<MarketplaceView | null>(null);
-  const [pendingKey, setPendingKey] = useState<string | null>(null);
+  // Keep the touched marker's identity with its halo, so an older card cannot be shown under a newer pin.
+  const [pendingMarker, setPendingMarker] = useState<DiscoveryV1MapMarker | null>(null);
   const touches = useRef(0);
   const tap = useRef<{ key: string; at: number; feedback: number | null; touch: number; cardAt: number | null } | null>(null);
   useEffect(() => {
@@ -227,7 +228,7 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
       mounted.current = false;
       if (searchTimer.current) clearTimeout(searchTimer.current);
       searchGeneration.current++; touches.current++; tap.current = null; askedView.current = null; setAskedShown(null);
-      if (activityRef.current === null) setPendingKey(null);
+      if (activityRef.current === null) setPendingMarker(null);
       // The route may keep the coordinator for the next screen (a screen that leaves in its error state is not worth keeping).
       if (parkable && props.warmReturn && !errorRef.current) {
         props.warmReturn.park(props.scopeKey, props.source, coordinator);
@@ -279,14 +280,14 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
   // newest touch keeps it when an older read finishes late. The DEV package traces the milliseconds to the halo and to the card data (P6-10).
   useEffect(() => {
     const touch = tap.current;
-    if (pendingKey !== null && touch && touch.key === pendingKey && touch.feedback === null) touch.feedback = Date.now() - touch.at;
-  }, [pendingKey]);
+    if (pendingMarker && touch && touch.key === pendingMarker.key && touch.feedback === null) touch.feedback = Date.now() - touch.at;
+  }, [pendingMarker]);
   const selectMarker = useCallback((marker: DiscoveryV1MapMarker) => {
     if (!live()) return;
     const touch = ++touches.current;
     const record = { key: marker.key, at: Date.now(), feedback: null as number | null, touch, cardAt: null as number | null };
     tap.current = record;
-    if (marker.kind !== 'CLUSTER') setPendingKey(marker.key);
+    setPendingMarker(marker);
     let applied = false;
     // EX-03: a task or place the list already holds sets its card in this very call (before the read's first await), so the card is handed over in the touch's own turn instead
     // of when the read lands; the read goes on and only confirms or refreshes it. A new card object is the sign that one was set (the cheap look: no snapshot of the list and
@@ -308,7 +309,7 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
         const content = Math.min((latest.cardAt ?? Date.now()) - latest.at, 9999);
         traceDiscoveryV1('pin', `${Math.min(latest.feedback ?? content, 9999)}/${content}`);
       }
-      if (live() && touches.current === touch) setPendingKey(null);
+      if (live() && touches.current === touch) setPendingMarker(null);
     });
   }, [coordinator, execute, live, commit]);
   // The list reads what the person can see; the map reads its whole frame.
@@ -332,7 +333,7 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
     // temporary selection in the same turn, even if the network never replies.
     touches.current++;
     tap.current = null;
-    setPendingKey(null);
+    setPendingMarker(null);
     coordinator.clearPeek();
     commit();
   }, [coordinator, commit, live]);
@@ -367,10 +368,15 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
     </View></SafeAreaView>;
   }
 
-  return <DiscoveryV1PresentationBridge snapshot={pendingKey && pendingKey !== state.selectedMarkerKey
-      ? { ...state.screen, view: askedShown ?? state.screen.view, exactTaskId: null, verifiedPlaceKey: null }
+  const pendingKey = pendingMarker?.kind === 'CLUSTER' ? null : pendingMarker?.key ?? null;
+  const pendingPeek = state.screen.peek;
+  const pendingPeekMatches = pendingMarker?.kind === 'TASK' ? pendingPeek?.kind === 'TASK' && pendingPeek.item.id === pendingMarker.taskId
+    : pendingMarker?.kind === 'PLACE' ? pendingPeek?.kind === 'PLACE' && pointKey(pendingPeek.point) === pointKey(pendingMarker.point) : false;
+  const waitingForSelection = pendingMarker?.kind === 'CLUSTER' || (!!pendingKey && pendingKey !== state.selectedMarkerKey);
+  return <DiscoveryV1PresentationBridge snapshot={waitingForSelection
+      ? { ...state.screen, view: askedShown ?? state.screen.view, peek: pendingPeekMatches ? pendingPeek : null, exactTaskId: null, verifiedPlaceKey: null }
       : askedShown ? { ...state.screen, view: askedShown } : state.screen} overlay={state.overlay} search={state.search}
-    selectedMarkerKey={pendingKey ?? state.selectedMarkerKey} loadingMore={state.loadingMore}
+    selectedMarkerKey={pendingMarker?.kind === 'CLUSTER' ? null : pendingKey ?? state.selectedMarkerKey} loadingMore={state.loadingMore}
     actions={{ onSelectMarker: selectMarker, onViewportSettled, onRetryMap, onArea, onClearPeek, onShowPlace, onShowAll, onNextPage, onSearchDraft, onNextSearchPlaces, onVisibleRange }}
     canRetainMap={props.canRetainMap}
     loading={loading} refreshing={state.replacing} error={error} scopeKey={props.scopeKey}
