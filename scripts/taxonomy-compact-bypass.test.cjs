@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-test('compact tree hierarchy formatting and smart bypass synthesis', async () => {
+test('compact tree hierarchy and model supplied identity remain bound to the catalog', async () => {
   const {
     formatFullCatalogHierarchy,
     indexFullCatalog,
@@ -9,7 +9,7 @@ test('compact tree hierarchy formatting and smart bypass synthesis', async () =>
     buildWorkerFullTreeTaxonomyProposals,
     taskTaxonomyMode,
   } = await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
-  const { singlePassTaxonomyInstruction, singlePassCapturePlan, needCatalogIdentity } = await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
+  const { singlePassTaxonomyInstruction, singlePassCapturePlan } = await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
 
   const sampleNodes = [
     { categoryId: 'root-craft', parentId: null, label: 'Zanatske usluge', isLeaf: false, modes: ['ON_SITE'], aliases: [] },
@@ -33,20 +33,14 @@ test('compact tree hierarchy formatting and smart bypass synthesis', async () =>
   const instruction = singlePassTaxonomyInstruction(catalog, 'NEED_SERVICE');
   assert.ok(instruction.includes('[cat-lawn LEAF ON_SITE] Košenje trave'));
 
-  // 3. Verify synthesis of effectiveDecisions when tree is bypassed on follow-up turn
+  // 3. A model decision may reuse an alias, but the server does not infer the
+  // identity from the alias when the model omitted taxonomyDecisions.
   const effCategory = 'kosenje dvorista';
   const effGeo = { mode: 'STATIONARY' };
   const effMode = taskTaxonomyMode(effGeo);
   assert.equal(effMode, 'ON_SITE');
 
-  const { leaf: matchingLeaf, ambiguous } = needCatalogIdentity(catalog, effCategory);
-  assert.equal(ambiguous, false);
-  assert.equal(needCatalogIdentity(catalog, 'kosenje trave').leaf, null, 'unregistered lossy spelling is not an exact alias');
-  const collision = indexFullCatalog(42, 'sha-test-catalog', [...sampleNodes,
-    { categoryId: 'cat-other', parentId: null, label: 'Druga usluga', isLeaf: true, modes: ['REMOTE'], aliases: [effCategory] }], true);
-  assert.deepEqual(needCatalogIdentity(collision, effCategory), { leaf: null, ambiguous: true });
-
-  assert.ok(matchingLeaf, 'Matching leaf must be found');
+  const matchingLeaf = sampleNodes[1];
   assert.equal(matchingLeaf.categoryId, 'cat-lawn');
 
   const effectiveDecisions = [{
@@ -352,20 +346,21 @@ test('conditional SQL candidate detects content changes without modifying the ad
   } finally { await db.close(); }
 });
 
-test('NEED exact identity reuse distinguishes ordinary facts from actual scope changes', async () => {
+test('NEED reminder reuses an accepted identity only while its owned scope is current', async () => {
   const { needClassificationReminder } = await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
   const { indexFullCatalog } = await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
   const node = { categoryId:'00000000-0000-4000-8000-000000000001', label:'Krečenje', parentId:null,
     isLeaf:true, aliases:[], modes:['ON_SITE','REMOTE'] };
   const catalog = indexFullCatalog(1,'a'.repeat(32),[node],true);
+  const prior={current:true,decisions:[{mode:'ON_SITE'},{mode:'REMOTE'}]};
   for (const mode of ['ON_SITE','REMOTE','BOTH']) {
-    const prompt = needClassificationReminder('Krečenje',mode,catalog);
+    const prompt = needClassificationReminder('Krečenje',mode,catalog,true,prior);
     assert.match(prompt,/taxonomyDecisions=\[\]/);
     assert.match(prompt,/Sama promena cene, termina, mesta ili broja ljudi nije nova klasifikacija/);
     assert.match(prompt,/stvarnu promenu posla, obima, načina ili predaje/);
-    assert.doesNotMatch(needClassificationReminder('Krečenje',mode,catalog,false),/taxonomyDecisions=\[\]/);
+    assert.doesNotMatch(needClassificationReminder('Krečenje',mode,catalog,false,prior),/taxonomyDecisions=\[\]/);
+    assert.doesNotMatch(needClassificationReminder('Krečenje',mode,catalog),/taxonomyDecisions=\[\]/);
   }
   assert.equal(needClassificationReminder('Krečenje','UNKNOWN',catalog),'');
-  const ambiguous = indexFullCatalog(1,'a'.repeat(32),[node,{...node,categoryId:'00000000-0000-4000-8000-000000000002'}],true);
-  assert.doesNotMatch(needClassificationReminder('Krečenje','ON_SITE',ambiguous),/taxonomyDecisions=\[\]/);
+  assert.doesNotMatch(needClassificationReminder('Krečenje','ON_SITE',catalog,true,{...prior,current:false}),/taxonomyDecisions=\[\]/);
 });

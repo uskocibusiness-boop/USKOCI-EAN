@@ -545,42 +545,6 @@
       ]
     },
     {
-      "id": "a1300000-0000-4000-8000-000000000063",
-      "parentId": "a1300000-0000-4000-8000-000000000062",
-      "kind": "SERVICE",
-      "label": "Sastavljanje ormara",
-      "modes": [
-        "ON_SITE"
-      ]
-    },
-    {
-      "id": "a1300000-0000-4000-8000-000000000064",
-      "parentId": "a1300000-0000-4000-8000-000000000062",
-      "kind": "SERVICE",
-      "label": "Sastavljanje kreveta",
-      "modes": [
-        "ON_SITE"
-      ]
-    },
-    {
-      "id": "a1300000-0000-4000-8000-000000000065",
-      "parentId": "a1300000-0000-4000-8000-000000000062",
-      "kind": "SERVICE",
-      "label": "Sastavljanje stolova",
-      "modes": [
-        "ON_SITE"
-      ]
-    },
-    {
-      "id": "a1300000-0000-4000-8000-000000000066",
-      "parentId": "a1300000-0000-4000-8000-000000000062",
-      "kind": "SERVICE",
-      "label": "Sastavljanje komoda",
-      "modes": [
-        "ON_SITE"
-      ]
-    },
-    {
       "id": "a1300000-0000-4000-8000-000000000067",
       "parentId": "a1300000-0000-4000-8000-000000000061",
       "kind": "SERVICE",
@@ -783,24 +747,6 @@
       "parentId": "a1300000-0000-4000-8000-000000000080",
       "kind": "SERVICE",
       "label": "Dubinsko čišćenje nameštaja i dušeka",
-      "modes": [
-        "ON_SITE"
-      ]
-    },
-    {
-      "id": "a1300000-0000-4000-8000-000000000090",
-      "parentId": "a1300000-0000-4000-8000-000000000089",
-      "kind": "SERVICE",
-      "label": "Dubinsko čišćenje sofa",
-      "modes": [
-        "ON_SITE"
-      ]
-    },
-    {
-      "id": "a1300000-0000-4000-8000-000000000091",
-      "parentId": "a1300000-0000-4000-8000-000000000089",
-      "kind": "SERVICE",
-      "label": "Dubinsko čišćenje dušeka",
       "modes": [
         "ON_SITE"
       ]

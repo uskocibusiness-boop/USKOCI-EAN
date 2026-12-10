@@ -148,6 +148,21 @@ test('a model-owned Need finish reaches the real completion writer without a tem
   assert.equal(result.provider.length, 1);
 });
 
+test('an unchanged classified task keeps ordinary Gemini dialogue without another catalog plan', async () => {
+  const text = 'Hvala, to mi odgovara.';
+  const reply = 'U redu, ostali podaci ostaju kako smo ih dogovorili.';
+  const result = await needHarness(text, provider(text, { assistantMessage: reply, dialogue: dialogue('ACK') }), {
+    activeFacts: herbarium,
+    classification: { current: true, decisions: [{ mode: 'REMOTE', action: 'REUSE_EXISTING', categoryId: id(30), categoryLabel: 'Herbarijumi' }] },
+  }).run();
+  assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify(result.logs));
+  assert.equal(result.writes.length, 1);
+  assert.equal(result.writes[0].name, 'rpc_ai_complete_need_turn_v2_service');
+  assert.equal(result.writes[0].args.p_assistant_message, reply);
+  assert.deepEqual(result.writes[0].args.p_proposals, []);
+  assert.equal(result.provider.length, 1);
+});
+
 test('DEV 9204e07e-: a ready interview with known service and no decision gives a status without a repeated question', async () => {
   const text = 'Pa najbolje ponude.';
   const result = await needHarness(text, provider(text), { activeFacts: herbarium }).run();
@@ -225,14 +240,14 @@ test('a rejected model decision for known work produces a technical notice, not 
   assert.equal(result.provider.length, 1);
 });
 
-test('one verified exact alias, including Cyrillic, reuses the existing leaf without another model call', async () => {
+test('an exact catalog alias alone cannot invent a Gemini classification decision', async () => {
   const text = 'Pa najbolje ponude.';
   const result = await needHarness(text, provider(text), { activeFacts: herbarium, catalog: [
     { categoryId: id(30), label: 'Herbarijumi', parentId: null, isLeaf: true, aliases: ['Израда хербаријума'], modes: ['REMOTE'] },
   ] }).run();
   assert.equal(result.writes.length, 1, JSON.stringify(result.logs));
-  assert.equal(result.writes[0].name, 'rpc_ai_complete_need_turn_with_first_plan_service');
-  assert.equal(result.writes[0].args.p_taxonomy_plan.proposals[0].categoryId, id(30));
+  assert.equal(result.writes[0].name, 'rpc_ai_complete_need_turn_v2_service');
+  assert.equal(result.writes[0].args.p_taxonomy_plan, undefined);
   assert.equal(result.provider.length, 1);
 });
 
@@ -269,19 +284,18 @@ test('a changed service without a decision cannot use the ordinary-ACK exception
   assert.equal(result.writes[0].args.p_proposals.find(item => item.key === 'need.category')?.value, 'Izrada maketa');
 });
 
-test('a unique known catalog leaf can skip repeated provider decision but still binds the current turn', async () => {
+test('a unique known catalog leaf still needs the model decision until classification is accepted', async () => {
   const text = 'Pa najbolje ponude.';
   const catalog = [{ categoryId: id(30), label: 'Herbarijumi', parentId: null, isLeaf: true,
     aliases: ['Израда хербаријума'], modes: ['REMOTE'] }];
   const result = await needHarness(text, provider(text), { activeFacts: herbarium, catalog }).run();
   assert.equal(result.provider.length, 1);
-  assert.match(runtimeText(result.provider[0].args), /Ako su usluga, obim, način rada i predaja nepromenjeni, taxonomyDecisions=\[\]/);
-  assert.match(runtimeText(result.provider[0].args), /Za stvarnu promenu posla, obima, načina ili predaje vratite novu odluku/);
-  assert.equal(result.writes[0].name, 'rpc_ai_complete_need_turn_with_first_plan_service');
-  assert.equal(result.writes[0].args.p_taxonomy_plan.proposals[0].categoryId, id(30));
+  assert.match(runtimeText(result.provider[0].args), /taxonomyDecisions u ovom odgovoru mora/);
+  assert.equal(result.writes[0].name, 'rpc_ai_complete_need_turn_v2_service');
+  assert.equal(result.writes[0].args.p_taxonomy_plan, undefined);
   for (const entries of [[{ ...catalog[0], modes: ['ON_SITE'] }], [...catalog, { ...catalog[0], categoryId: id(31) }]]) {
     const other = await needHarness(text, provider(text), { activeFacts: herbarium, catalog: entries }).run();
-    assert.doesNotMatch(runtimeText(other.provider[0].args), /Ako su usluga, obim, način rada i predaja nepromenjeni, taxonomyDecisions=\[\]/);
+    assert.match(runtimeText(other.provider[0].args), /taxonomyDecisions u ovom odgovoru mora/);
   }
 });
 
@@ -293,8 +307,8 @@ test('a changed execution mode cannot silently reuse an omitted taxonomy decisio
   const reworded = 'Ipak opišite to kao kompletnu izradu herbarijuma sa sušenjem biljaka.';
   const kept = await needHarness(reworded, provider(reworded, { facts: [fact('need.description', 'Kompletna izrada herbarijuma sa sušenjem biljaka.', 'Opis', 'sa sušenjem biljaka')] }),
     { activeFacts: herbarium, catalog }).run();
-  assert.equal(kept.writes[0].name, 'rpc_ai_complete_need_turn_with_first_plan_service', JSON.stringify(kept.logs));
-  assert.equal(kept.writes[0].args.p_taxonomy_plan.proposals[0].categoryId, id(30));
+  assert.equal(kept.writes[0].name, 'rpc_ai_complete_need_turn_v2_service', JSON.stringify(kept.logs));
+  assert.equal(kept.writes[0].args.p_taxonomy_plan, undefined);
   for (const [text, change] of [
     ['Ipak se radi uživo u Novom Sadu.', fact('need.task_geography', { mode: 'STATIONARY', start: { city: 'Novi Sad' } }, 'Novi Sad', 'uživo u Novom Sadu')],
   ]) {
@@ -346,8 +360,8 @@ test('DEV 5097976c-: a catalog UUID is never accepted as need.category; the huma
   const category = result.writes[0].args.p_proposals.find(item => item.key === 'need.category');
   assert.equal(category.value, 'Krečenje i moleraj');
   assert.ok(!JSON.stringify(result.writes[0].args.p_proposals).includes(uuid));
-  // Classification binds the human label (catalog match), not the UUID.
-  assert.equal(result.writes[0].args.p_taxonomy_plan?.proposals?.[0]?.service, 'Krečenje i moleraj');
+  // The catalog label remains human-readable, but it does not create a classification plan.
+  assert.equal(result.writes[0].args.p_taxonomy_plan, undefined);
 });
 
 test('a technical need.category without a human label is dropped; a stored UUID asks for the work in plain words', async () => {
@@ -431,7 +445,8 @@ test('one mixed task preserves both allowed scopes and sends one complete canoni
   const geo={mode:'STATIONARY',start:{city:'Novi Sad',area:'Liman',label:'Liman'},acceptsRemote:true};
   const proposed=[fact('need.task_geography',geo,'Liman ili onlajn',text),fact('need.handoff',{required:false},'Onlajn',text)];
   const catalog=[{categoryId,label:service,parentId:null,isLeaf:true,aliases:[],modes:['ON_SITE','REMOTE']}];
-  const result=await needHarness(text,provider(text,{facts:proposed}),{activeFacts:existing,catalog,mixedExecution:true}).run();
+  const decisions=['ON_SITE','REMOTE'].map(mode=>({service,mode,action:'REUSE_EXISTING',categoryId,parentId:'',proposedPath:[],ambiguityPrompt:'',reason:'Postojeća usluga.'}));
+  const result=await needHarness(text,provider(text,{facts:proposed,taxonomyDecisions:decisions}),{activeFacts:existing,catalog,mixedExecution:true}).run();
   assert.equal(result.provider.length,1);
   assert.equal(result.writes.length,1,JSON.stringify(result.logs));
   const write=result.writes[0];

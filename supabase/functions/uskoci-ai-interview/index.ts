@@ -31,7 +31,7 @@ import { staleExactAddressRealignment } from '../_shared/placeCorrection.mjs';
 import { needConversationInstruction } from '../_shared/needConversationInstruction.mjs';
 import { AI_TEST_LIMITS, reserveAiTestBudget } from '../_shared/aiTestBudget.ts';
 import { GeminiCreditsUnavailableError, GeminiSafetyBlockedError, experimentalGeminiResponseSchema, geminiProviderWireBody, geminiRequestBody, decodeGeminiUsage, streamGeminiTask, type GeminiUsage } from '../_shared/geminiTaskStream.ts';
-import { singlePassTaxonomyInstruction, withSinglePassTaxonomySchema, takeSinglePassTaxonomy, singlePassCapturePlan, singlePassCompletion, withUnresolvedSinglePassReply, humanServiceLabel, needClassificationReminder, needCatalogIdentity, needMixedPlanIdentity } from '../_shared/singlePassTaxonomy.mjs';
+import { singlePassTaxonomyInstruction, withSinglePassTaxonomySchema, takeSinglePassTaxonomy, singlePassCapturePlan, singlePassCompletion, withUnresolvedSinglePassReply, humanServiceLabel, needClassificationReminder, needMixedPlanIdentity } from '../_shared/singlePassTaxonomy.mjs';
 import { completeFirstPlan } from '../_shared/completeFirstPlan.ts';
 import { preparedAiInputEnabled, readPreparedInput, readPreparedInputByIdentity, preparedRecoveryStatus, prepareAiInput, dispatchPreparedInput, type PreparedInput } from '../_shared/preparedAiInput.ts';
 import { serviceExecutionInstruction } from '../_shared/serviceExecutionInstruction.mjs';
@@ -2245,7 +2245,7 @@ Deno.serve(async (req: Request) => {
       let classificationService: string | null = null;
       let categoryPresent = false;
       let unchangedClassificationInput = false;
-      let finishUsesCurrentClassification = false;
+      let reuseCurrentClassification = false;
       let classificationTechnicalMessage = '';
       if (singlePassActive && aiTurn.intentAllowsChanges && !aiTurn.geographyRejected && ['ALLOW','CLARIFY'].includes(aiTurn.safety)) {
         const turnProposals = aiTurn.proposals ?? [];
@@ -2270,36 +2270,17 @@ Deno.serve(async (req: Request) => {
         const typedTextChanged=Boolean(fullCatalog?.typedEnvelope) && priorCategory!==effCategory;
         const classificationInputChanged=effectiveFingerprint!==null && (effectiveFingerprint!==priorFingerprint || typedTextChanged);
         unchangedClassificationInput = priorFingerprint !== null && effectiveFingerprint === priorFingerprint && !typedTextChanged;
-        // Finishing with no new facts keeps the already accepted catalog identity.
-        // Rebuilding a first plan here can replace the model's honest reply with
-        // a false "still checking" status and repeat work that SQL already owns.
-        finishUsesCurrentClassification = aiTurn.intentDecision?.intent.kind === 'NEED_FINISH'
-          && priorClassification?.current === true && unchangedClassificationInput && !pendingClarificationHint;
+        // The SQL claim already attests the accepted catalog identity for the
+        // unchanged task. Ordinary dialogue needs no new classification plan;
+        // a real new model decision still goes through the catalog writer.
+        // A finish intent is read-only even if the model repeats that decision.
+        reuseCurrentClassification = priorClassification?.current === true
+          && unchangedClassificationInput && !pendingClarificationHint
+          && (aiTurn.intentDecision?.intent.kind === 'NEED_FINISH' || taxonomyDecisions.length === 0);
 
         const effMode = taskTaxonomyMode(effGeo);
         const effModes = effMode==='BOTH' ? ['ON_SITE','REMOTE'] : effMode ? [effMode] : [];
-        let effectiveDecisions = finishUsesCurrentClassification ? [] : taxonomyDecisions;
-        // An exact label can resolve the first identity or an unchanged scope.
-        // It is not a new semantic decision when existing work/mode/handoff changed.
-        const exactReuseAllowed = !pendingClarificationHint && !finishUsesCurrentClassification
-          && (priorFingerprint === null || unchangedClassificationInput);
-        if (!fullCatalog?.typedEnvelope && effectiveDecisions.length === 0 && exactReuseAllowed && classificationService && effMode && fullCatalog?.verifiedComplete) {
-          const { leaf: matchingLeaf, ambiguous } = needCatalogIdentity(fullCatalog, classificationService);
-          if (ambiguous)
-            classificationTechnicalMessage = 'Hvala. Vrstu posla još proveravamo; ne morate ništa da ponavljate.';
-          if (matchingLeaf) {
-            effectiveDecisions = effModes.map(mode => ({
-              service: classificationService,
-              mode,
-              action: matchingLeaf.modes?.includes(mode) ? 'REUSE_EXISTING' : 'EXTEND_MODE',
-              categoryId: matchingLeaf.categoryId,
-              parentId: '',
-              proposedPath: [],
-              ambiguityPrompt: '',
-              reason: `Jednoznačno poklapanje naziva usluge „${classificationService}“ u katalogu.`,
-            }));
-          }
-        }
+        const effectiveDecisions = reuseCurrentClassification ? [] : taxonomyDecisions;
 
         if (classificationInputChanged || Boolean(pendingClarificationHint) || effectiveDecisions.length > 0) {
           // A missing geography is not evidence of on-site execution. The
@@ -2325,7 +2306,7 @@ Deno.serve(async (req: Request) => {
       // An unchanged fingerprint is not proof that an earlier classification succeeded.
       // Only an independent acknowledgement may pass without a plan. REVIEW still
       // requires the existing catalog/review authority; no readiness shortcut.
-      if (categoryPresent && !locationContext && !finishUsesCurrentClassification)
+      if (categoryPresent && !locationContext && !reuseCurrentClassification)
         aiTurn = withUnresolvedSinglePassReply(aiTurn, builtTaxonomy, taxonomyPlan, classificationService ?? '', classificationTechnicalMessage, {
           allowOrdinaryNeedAcknowledgement: unchangedClassificationInput && !pendingClarificationHint && !taxonomyPlan && !builtTaxonomy,
           stateReply: aiTurn.nextStep,

@@ -1,6 +1,6 @@
 import { validateBoundCatalogTreeV2, validateBoundCatalogProposalV2 } from './catalogTreeV2.mjs';
 import { WORKER_SERVICE_MODE_LIMIT as SLOT_LIMIT, WORKER_CAPTURE_BYTES as CAPTURE_BYTES } from './workerRegions.mjs';
-import { formatFullCatalogHierarchy, normalizedClassificationIdentity } from './backgroundTaxonomyArchitect.mjs';
+import { formatFullCatalogHierarchy } from './backgroundTaxonomyArchitect.mjs';
 
 const actions = ['REUSE_EXISTING', 'EXTEND_MODE', 'CREATE_CHILD', 'CREATE_NEW_BRANCH', 'NEEDS_CLARIFICATION', 'AMBIGUOUS'];
 const fields = ['service', 'mode', 'action', 'categoryId', 'parentId', 'proposedPath', 'ambiguityPrompt', 'reason'];
@@ -151,18 +151,9 @@ export function serviceConfirmationQuestion(service) {
     : 'Kako biste jednom rečenicom opisali posao koji Vam treba?';
 }
 
-// Shared by the request-local reminder and the post-provider fallback. Exact
-// means the same normalized label or registered alias, never array order or a
-// lossy spelling heuristic. The returned identity is still a proposal to SQL.
-export function needCatalogIdentity(catalog, service) {
-  const key = normalizedClassificationIdentity(service);
-  const matches = catalog?.verifiedComplete && key ? catalog.byNormalizedKey?.get(key) ?? [] : [];
-  return { leaf: matches.length === 1 && matches[0].isLeaf === true ? matches[0] : null, ambiguous: matches.length > 1 };
-}
-
-// Per-turn runtime reminder (request-local, never cached). The server can bind
-// an unchanged, unambiguous existing identity without redundant provider output.
-// A changed scope or an unresolved semantic choice still requires a decision.
+// Per-turn runtime reminder (request-local, never cached). Only the owned
+// conversation's already accepted identity can be reused without a new model
+// decision. A matching catalog label is not semantic evidence or owner consent.
 // The last accepted decision of this conversation (SQL context `classification`), written out literally so
 // Gemini keeps the same identity instead of renaming the service turn after turn (ROOT MASTER 09.12.2026).
 export function priorClassificationText(prior) {
@@ -190,9 +181,8 @@ export function needClassificationReminder(category, mode, catalog, allowReuse =
       ? `Usluga zadatka je „${label}“. ${known} Ako se vrsta i obim posla nisu promenili, vratite za ${modes.join(' i ')} doslovno istu odluku (isti categoryId, ili isti parentId i iste nazive putanje); ne menjajte naziv ni putanju zbog drugačije formulacije, cene, termina, mesta ili broja ljudi. Novu odluku vratite samo ako se posao stvarno promenio. Ne pitajte ponovo poznate činjenice.`
       : `Usluga zadatka je „${label}“. Vratite odluku za ${modes.join(' i ')} prema stvarnom značenju posla. Ne pitajte ponovo poznate činjenice.`;
   }
-  const { leaf } = needCatalogIdentity(catalog, label);
-  if (allowReuse && modes.every(m => leaf?.modes?.includes(m)))
-    return `Usluga ovog zadatka je „${label}“ (${mode}) sa jednoznačnim poklapanjem u katalogu. Ako su usluga, obim, način rada i predaja nepromenjeni, taxonomyDecisions=[] (server proverava). Sama promena cene, termina, mesta ili broja ljudi nije nova klasifikacija. Za stvarnu promenu posla, obima, načina ili predaje vratite novu odluku.`;
+  if (allowReuse && prior?.current && modes.every(m => prior.decisions?.some(d => d.mode === m)))
+    return `Usluga ovog zadatka je „${label}“ (${mode}) i prethodna odluka je prihvaćena za isti posao i način rada. Ako su usluga, obim, način rada i predaja nepromenjeni, taxonomyDecisions=[] (server proverava prethodnu odluku). Sama promena cene, termina, mesta ili broja ljudi nije nova klasifikacija. Za stvarnu promenu posla, obima, načina ili predaje vratite novu odluku.`;
   return mode === 'BOTH' ? `Usluga ovog zadatka je „${label}“. Vratite dve odluke, ON_SITE i REMOTE, za isti ID ili putanju. Ako se ništa nije promenilo, ponovite istu odluku za oba načina.`
     : `Usluga ovog zadatka je „${label}“ (${mode}). taxonomyDecisions u ovom odgovoru mora da sadrži tačno jednu odluku za nju; ako se ništa nije promenilo, ponovite istu odluku.`;
 }
