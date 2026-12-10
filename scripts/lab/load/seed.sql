@@ -35,6 +35,7 @@ delete from private.dispatch_schedule where need_id in (select id from public.ne
 delete from private.work_taxonomy_need_skills where need_id in (select id from public.needs where requester_account_id in (select id from old_ids));
 delete from private.work_taxonomy_need_snapshots where need_id in (select id from public.needs where requester_account_id in (select id from old_ids));
 delete from public.need_geography where need_id in (select id from public.needs where requester_account_id in (select id from old_ids));
+delete from public.need_sensitive where need_id in (select id from public.needs where requester_account_id in (select id from old_ids));
 delete from public.needs where requester_account_id in (select id from old_ids);
 delete from private.worker_execution_mode_choices where worker_account_id in (select id from old_ids);
 delete from private.work_taxonomy_worker_bindings_v1 where owner_account_id in (select id from old_ids);
@@ -117,8 +118,19 @@ insert into public.needs(id, requester_account_id, requester_profile_id, status,
    case when open then now() - ((n % 72) * interval '1 hour') else now() - ((n % 150) + 10) * interval '1 day' end,
    now() - ((n % 150) + 11) * interval '1 day', 'STATIONARY', 'RS', 'Europe/Belgrade'
  from t;
+-- The real public shape (normalize_task_geography): one approximate start point named by its city.
 insert into public.need_geography(need_id, public_topology)
- select id, jsonb_build_object('mode','STATIONARY','acceptsRemote',false,'points',jsonb_build_array(jsonb_build_object('lat',round(lat::numeric,2),'lng',round(lng::numeric,2)))) from t;
+ select id, jsonb_build_object('mode','STATIONARY','start',jsonb_build_object('city',city),'acceptsRemote',false) from t;
+-- The private exact place the owner confirmed on the pin, in the canonical record (normalize_resolved_location), so that a
+-- physical Dogovor opens the exact address through the normal trigger (need_publication_location_readiness is complete).
+insert into public.need_sensitive(need_id, exact_address, exact_lat, exact_lng, resolved_location)
+ select t.id, 'Laboratorijska '||t.n, round(t.lat::numeric,6), round(t.lng::numeric,6),
+   jsonb_build_object('confirmedByAccountId',t.owner::text,'confirmedAt',to_jsonb(now() - interval '6 days'),
+     'value',private.normalize_resolved_location(jsonb_build_object('version',1,
+       'binding',jsonb_build_object('taskCountryCode','RS','geography',g.geo,'exactAddress','Laboratorijska '||t.n),
+       'points',jsonb_build_array(jsonb_build_object('slot','start','latitudeE6',round(t.lat*1000000)::int,'longitudeE6',round(t.lng*1000000)::int,
+         'origin',jsonb_build_object('kind','MANUAL_PIN'),'address','Laboratorijska '||t.n))),'RS',g.geo,'Laboratorijska '||t.n))
+ from t cross join lateral (select private.normalize_task_geography(jsonb_build_object('mode','STATIONARY','start',jsonb_build_object('city',t.city),'acceptsRemote',false)) geo) g;
 insert into private.work_taxonomy_need_snapshots(need_id, need_revision, category_id, catalog_version, reviewed_by_requester, source, classification_state)
  select id, 1, category_id, (select coalesce(max(catalog_version),1) from private.work_taxonomy_categories), true, 'AI_PROPOSED', 'CONFIRMED' from t;
 insert into private.work_taxonomy_need_skills(need_id, need_revision, category_id) select id, 1, category_id from t;
