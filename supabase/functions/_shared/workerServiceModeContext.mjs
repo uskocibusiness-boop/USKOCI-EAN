@@ -1,4 +1,4 @@
-import { normalizedClassificationIdentity, reviewClassificationProposal } from './classificationEngine.mjs';
+import { normalizedClassificationIdentity } from './classificationEngine.mjs';
 import { decodeServiceHandoff } from './serviceHandoff.mjs';
 import { WORKER_SERVICE_LIMIT, WORKER_SERVICE_MODE_LIMIT } from './workerRegions.mjs';
 // About 1 KB per declared service×mode change, the ratio of the former 12-change/12 KB bound.
@@ -147,11 +147,6 @@ export function inspectWorkerModeRequests(serviceModeChangesJson, context, offer
     discardedHistoricalServices };
 }
 
-// Retain the existing Map API for supported preservation/recovery callers.
-export function workerModeRequests(serviceModeChangesJson, context, offered) {
-  return inspectWorkerModeRequests(serviceModeChangesJson, context, offered).requests;
-}
-
 /** Finishing adds no execution choice. Keep owned modes; only an unresolved
  * service may recover a quote from earlier USER history, with normal admission
  * still applied by the builder. The current finish phrase is never evidence.
@@ -176,90 +171,6 @@ export function workerFinishModeChanges(serviceModeChangesJson, context, current
         || currentText.includes(change.evidence) || !priorTexts.some(body => body.includes(change.evidence))) blocked.add(key);
   }
   return JSON.stringify(changes.filter(change => !blocked.has(normalizedClassificationIdentity(change?.service))));
-}
-
-export function preserveWorkerServiceModes({ raw, hints, context, modeContext, catalog }) {
-  const { serviceModeChangesJson, ...output } = raw;
-  if (!['ALLOW', 'CLARIFY'].includes(output.safety)) return { output, hints: [], preserved: false, preservedServices: [], unresolvedChanges: [] };
-  const skills = Array.isArray(output.patch?.skills) ? output.patch.skills : context.candidate.skills;
-  const offered = new Map(skills.filter(label).map(service => [normalizedClassificationIdentity(service), service]));
-  const requests = workerModeRequests(serviceModeChangesJson, context, offered);
-  const knownService = (service, entry) => reviewClassificationProposal({ purpose: 'WORKER_CAPABILITY', service, mode: entry.mode }, catalog,
-    { action: 'REUSE_EXISTING', categoryId: entry.categoryId, parentId: null, proposedPath: [],
-      reason: 'Preserve the same server-registered service identity.', catalogVersion: catalog.catalogVersion }).accepted;
-  const baseline = new Map();
-  // Unconfirmed draft hints may include the very drift being corrected. They
-  // inform the conversation but must never become preservation authority.
-  for (const entries of [modeContext.savedServices]) {
-    for (const [key, service] of offered) {
-      if (baseline.has(key)) continue;
-      // A model replacing an offered label with a registered alias must not
-      // turn the same canonical service into an unbounded new capability.
-      const prior = entries.filter(entry => normalizedClassificationIdentity(entry.service) === key || knownService(service, entry));
-      const unique = [...new Map(prior.map(entry => [entry.categoryId + '|' + entry.mode, entry])).values()];
-      if (unique.length) baseline.set(key, unique);
-    }
-  }
-  let preserved = false;
-  const result = [], preservedServices = [], unresolvedChanges = [];
-  // A quoted change to modes alone must not silently widen a saved physical
-  // handoff. The explicit handoff update is separately bound to the same hint.
-  const applyRequest = (proposed, request, previous = []) => {
-    if (!request || !request.modes.every(value => proposed.some(hint => hint.mode === value))) return null;
-    if (Object.hasOwn(request, 'handoff') && !proposed.some(hint => hint.mode === 'REMOTE'
-        && JSON.stringify(decodeServiceHandoff(hint.handoff)) === JSON.stringify(decodeServiceHandoff(request.handoff)))) return null;
-    return proposed.filter(hint => request.modes.includes(hint.mode)).map(hint => {
-      if (hint.mode !== 'REMOTE' || Object.hasOwn(request, 'handoff')) return hint;
-      const saved = previous.find(entry => entry.mode === 'REMOTE');
-      if (!saved) return hint;
-      const { handoff: _proposal, ...rest } = hint;
-      return { ...rest, ...(Object.hasOwn(saved, 'handoff') ? { handoff: decodeServiceHandoff(saved.handoff) } : {}) };
-    });
-  };
-  for (const [key] of offered) {
-    if (baseline.has(key)) continue;
-    const proposed = hints.filter(hint => normalizedClassificationIdentity(hint.service) === key);
-    const requested = requests.get(key);
-    if (!requested) result.push(...proposed);
-    else { const changed = applyRequest(proposed, requested); if (changed) result.push(...changed);
-      else unresolvedChanges.push(offered.get(key)); }
-  }
-  for (const [key, previous] of baseline) {
-    // Saved modes for one concrete service must share one canonical leaf.
-    // Neither a model hint nor per-mode catalog validation may choose which
-    // divergent saved ID to keep. Leave the saved context untouched and make
-    // this service unresolved while preserving unrelated services below.
-    if (new Set(previous.map(entry => entry.categoryId.toLowerCase())).size !== 1) {
-      unresolvedChanges.push(offered.get(key));
-      preserved = true;
-      continue;
-    }
-    const proposed = hints.filter(hint => normalizedClassificationIdentity(hint.service) === key);
-    const requested = requests.get(key);
-    const changed = applyRequest(proposed, requested, previous);
-    if (changed) {
-      result.push(...changed);
-      continue;
-    }
-    if (requested) unresolvedChanges.push(offered.get(key));
-    const service = offered.get(key);
-    const retained = previous.map(entry => ({ service, mode: entry.mode, action: 'REUSE_EXISTING', categoryId: entry.categoryId,
-      parentId: '', proposedPath: [], reason: 'Preserve the existing service-specific delivery choice during an unrelated profile edit.', catalogVersion: catalog.catalogVersion,
-      ...(Object.hasOwn(entry,'handoff') ? {handoff:decodeServiceHandoff(entry.handoff)} : {}) }));
-    // Revalidate retained identities against this catalog too. A withdrawn category must not be revived by continuity.
-    const valid = retained.every(entry => reviewClassificationProposal({ purpose: 'WORKER_CAPABILITY', service, mode: entry.mode }, catalog,
-      { action: entry.action, categoryId: entry.categoryId, parentId: null, proposedPath: [], reason: entry.reason, catalogVersion: entry.catalogVersion }).accepted);
-    if (valid) {
-      result.push(...retained);
-      // Feedback may dismiss an obsolete provider issue only with this actual
-      // saved-context provenance, after fresh identity/mode validation. An
-      // unsatisfied explicit mode-change request must remain unresolved.
-      if (!requested) preservedServices.push(service);
-    }
-    preserved ||= !valid || proposed.length !== retained.length || proposed.some(hint => !retained.some(entry => entry.mode === hint.mode && entry.categoryId === hint.categoryId
-      && JSON.stringify(decodeServiceHandoff(entry.handoff)) === JSON.stringify(decodeServiceHandoff(hint.handoff))));
-  }
-  return { output, hints: result, preserved, preservedServices, unresolvedChanges };
 }
 
 // STAGED: per-service declaration contract for the existing worker interview.

@@ -9,14 +9,9 @@ export function readWorkerServiceModeContext(context: Record<string, any>): Work
 export function workerServiceModeSchema(schema: Record<string, any>): Record<string, any>;
 export function workerServiceModeInstruction(context: WorkerServiceModeContext, includeContext?: boolean, includeClassification?: boolean): string;
 export type WorkerModeRequest = {service: string; modes: Array<'REMOTE' | 'ON_SITE'>; evidence: string; handoff?: ServiceHandoff};
-export function workerModeRequests(serviceModeChangesJson: unknown, context: {messages: Array<{role: string; body?: unknown}>},
-  offered: ReadonlyMap<string, unknown>): Map<string, WorkerModeRequest>;
+export function inspectWorkerModeRequests(serviceModeChangesJson: unknown, context: {messages: Array<{role: string; body?: unknown}>},
+  offered: ReadonlyMap<string, unknown>): {requests: Map<string, WorkerModeRequest>; invalidServices: Set<string>; discardedHistoricalServices: Set<string>};
 export function workerFinishModeChanges(serviceModeChangesJson: unknown, context: Record<string, any>, currentText: string): string;
-export function preserveWorkerServiceModes(input: {
-  raw: Record<string, any>; hints: Record<string, any>[]; context: Record<string, any>;
-  modeContext: WorkerServiceModeContext; catalog: any;
-}): { output: Record<string, any>; hints: Record<string, any>[]; preserved: boolean; preservedServices: string[]; unresolvedChanges: string[] };
-
 // The runtime module validates every row against the server-owned revision.
 export type WorkerProviderCapacity = 'PRIVATE' | 'BUSINESS' | 'UNKNOWN';
 export type WorkerProviderCapacityContextRow = {
