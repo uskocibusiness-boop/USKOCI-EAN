@@ -40,10 +40,12 @@ test('Početna asks and navigates; Zadaci takes it on focus and turns the switch
   assert.match(enter, /setView\(current => \(\{ \.\.\.current, forMe: true \}\)\); setForMeRequest\(asked\);/);
   assert.doesNotMatch(route, /useLocalSearchParams|useGlobalSearchParams/, 'never a route parameter');
   const screen = read('src/ui/v2/discovery/DiscoveryV1Screen.tsx');
-  const effect = screen.slice(screen.indexOf('const forMeRequest = props.forMeAvailable'), screen.indexOf('}, [forMeRequest, shownView'));
+  const effect = screen.slice(screen.indexOf('const forMeRequest = props.forMeAvailable'), screen.indexOf('}, [forMeRequest, shownView, coordinator, execute, live, visit]'));
   assert.match(effect, /if \(!forMeRequest \|\| !shownView \|\| !live\(\)\) return;/);
-  assert.match(effect, /if \(!shownView\.forMe\) handleView\(\{ \.\.\.shownView, forMe: true \}\);/);
+  assert.match(effect, /if \(shownView\.forMe\) \{ forMeHandledRef\.current\?\.\(forMeRequest\); return; \}/);
+  assert.match(effect, /void execute\(\(\) => coordinator\.updateView\(\{ \.\.\.shownView, forMe: true \}\)\)\.then\(\(\) => \{/);
   assert.match(effect, /forMeHandledRef\.current\?\.\(forMeRequest\)/);
+  assert.match(screen, /const requestedView = forMeRequest && !shownView\?\.forMe\s+\? \{ \.\.\.\(askedShown \?\? state\.screen\.view\), forMe: true \} : askedShown;/);
 });
 
 test('O-05: the capsule and the help text say "Za mene", the same as Početna', () => {

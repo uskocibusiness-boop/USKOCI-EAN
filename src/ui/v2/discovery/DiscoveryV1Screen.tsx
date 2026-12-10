@@ -28,7 +28,6 @@ export type DiscoveryV1ScreenProps = {
   /** Optional route visit lease. null suspends a retained surface; undefined preserves standalone behavior. */
   activity?: object | null;
   canRetainMap?: () => boolean;
-  onRetentionFailed?: () => void;
   source: Pick<Izvor, 'odnosiPremaZadacima'>;
   scopeKey: string;
   initialView: MarketplaceView;
@@ -55,9 +54,14 @@ export type DiscoveryV1ScreenProps = {
   forMeRequest?: string | null;
   onForMeRequestHandled?: (token: string) => void;
   trace?: DiscoveryTrace;
-  /** What the route keeps of a screen that left (EX-03 warm return). Without it the screen retires its coordinator on the way out, as before. */
-  warmReturn?: DiscoveryV1WarmReturn<Coordinator>;
-};
+} & ({
+  /** What the route keeps of a screen that left (EX-03 warm return). The route must replace the surface if that coordinator retires before attachment. */
+  warmReturn: DiscoveryV1WarmReturn<Coordinator>;
+  onRetentionFailed: () => void;
+} | {
+  warmReturn?: undefined;
+  onRetentionFailed?: () => void;
+});
 
 const SEARCH_SETTLE_MS = 250;
 /** The next frame (or the next turn where there is no frame clock, as in a test): what must not share a commit with the work that came first. */
@@ -79,21 +83,20 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
   const persistRef = useRef(props.onPersistView); useSyncRef(persistRef, props.onPersistView);
   // EX-03 (owner approval 2026-09-30): the coordinator the route kept from the last visit, if it is still warm for this account and this view, is shown again without a read. It is picked
   // once, in the first render (a pure read); the effect below takes it over. A kept coordinator that was retired in the meantime is
-  // never used again: the screen is then `replaced` and builds its own.
+  // never used again: the route remounts a fresh surface.
   const [kept] = useState<{ coordinator: Coordinator; ageMs: number; source: DiscoveryV1ScreenProps['source'] } | null>(() => {
     const offered = props.warmReturn?.candidate(props.scopeKey, props.source, props.initialView) ?? null;
     return offered && { ...offered, source: props.source };
   });
-  const [replaced, setReplaced] = useState(false);
   // `commit` and `refuseForMe` are declared below; the coordinator and `execute` reach the latest committed ones through these.
   const [optionalCommit] = useState(lateHandler), [refusal] = useState(lateHandler);
-  const coordinator = useMemo<Coordinator>(() => (!replaced && kept && kept.source === props.source ? kept.coordinator : null) ?? createDiscoveryV1RouteCoordinator(
+  const coordinator = useMemo<Coordinator>(() => (kept && kept.source === props.source ? kept.coordinator : null) ?? createDiscoveryV1RouteCoordinator(
     createDiscoveryV1SupabaseTransport(),
     createDiscoveryV1ExistingOverlayLoaders(props.source),
     () => currentNow()(),
     optionalCommit.call,
-  ), [props.source, replaced, kept, currentNow, optionalCommit]);
-  const warmStart = !replaced && !!kept && coordinator === kept.coordinator;
+  ), [props.source, kept, currentNow, optionalCommit]);
+  const warmStart = !!kept && coordinator === kept.coordinator;
   const [state, setState] = useState<DiscoveryV1RouteSnapshot | null>(() => warmStart ? coordinator.snapshot() : null);
   const [loading, setLoading] = useState(!warmStart), [error, setError] = useState(false);
   // "Za mene" was refused (no active work profile): the switch is back off and the screen says why, once, until the person closes it.
@@ -199,10 +202,11 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
         const read = coordinator.snapshot().screen, rows = Math.min(read.items.length, 9999);
         traceDiscoveryV1('restored', `${rows}/${Math.min(read.mapMarkers.length, 9999)}`);
         traceDiscoveryV1('warm', `${Math.min(Math.round((kept?.ageMs ?? 0) / 1000), 9999)}/${rows}`);
-        commit();
       } else {
-        // Retired in the meantime: a fresh coordinator of our own reads this visit like a first one.
-        parkable = false; setState(null); setReplaced(true);
+        // The route owns surface replacement. A retired candidate cannot be attached; remounting
+        // selects a fresh coordinator because the retired one is no longer a warm candidate.
+        parkable = false;
+        props.onRetentionFailed?.();
       }
     } else {
       props.warmReturn?.discard(coordinator);
@@ -265,11 +269,22 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
   const shownView = state?.view ?? null;
   const forMeRequest = props.forMeAvailable ? props.forMeRequest ?? null : null;
   const forMeHandledRef = useRef(props.onForMeRequestHandled); useSyncRef(forMeHandledRef, props.onForMeRequestHandled);
+  const forMeInFlight = useRef<{ token: string; visit: object } | null>(null);
   useEffect(() => {
     if (!forMeRequest || !shownView || !live()) return;
-    if (!shownView.forMe) handleView({ ...shownView, forMe: true });
-    forMeHandledRef.current?.(forMeRequest);
-  }, [forMeRequest, shownView, handleView, live]);
+    if (shownView.forMe) { forMeHandledRef.current?.(forMeRequest); return; }
+    if (forMeInFlight.current?.token === forMeRequest && forMeInFlight.current.visit === visit) return;
+    const request = { token: forMeRequest, visit };
+    forMeInFlight.current = request;
+    void execute(() => coordinator.updateView({ ...shownView, forMe: true })).then(() => {
+      if (forMeInFlight.current !== request) return;
+      forMeInFlight.current = null;
+      if (live()) {
+        if (coordinator.snapshot().view?.forMe) setForMeRefused(false);
+        forMeHandledRef.current?.(forMeRequest);
+      }
+    });
+  }, [forMeRequest, shownView, coordinator, execute, live, visit]);
   const handleRefresh = useCallback(() => {
     const view = coordinator.snapshot().view;
     if (view) void execute(() => coordinator.open(view), true, true);
@@ -373,9 +388,11 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
   const pendingPeekMatches = pendingMarker?.kind === 'TASK' ? pendingPeek?.kind === 'TASK' && pendingPeek.item.id === pendingMarker.taskId
     : pendingMarker?.kind === 'PLACE' ? pendingPeek?.kind === 'PLACE' && pointKey(pendingPeek.point) === pointKey(pendingMarker.point) : false;
   const waitingForSelection = pendingMarker?.kind === 'CLUSTER' || (!!pendingKey && pendingKey !== state.selectedMarkerKey);
+  const requestedView = forMeRequest && !shownView?.forMe
+    ? { ...(askedShown ?? state.screen.view), forMe: true } : askedShown;
   return <DiscoveryV1PresentationBridge snapshot={waitingForSelection
-      ? { ...state.screen, view: askedShown ?? state.screen.view, peek: pendingPeekMatches ? pendingPeek : null, exactTaskId: null, verifiedPlaceKey: null }
-      : askedShown ? { ...state.screen, view: askedShown } : state.screen} overlay={state.overlay} search={state.search}
+      ? { ...state.screen, view: requestedView ?? state.screen.view, peek: pendingPeekMatches ? pendingPeek : null, exactTaskId: null, verifiedPlaceKey: null }
+      : requestedView ? { ...state.screen, view: requestedView } : state.screen} overlay={state.overlay} search={state.search}
     selectedMarkerKey={pendingMarker?.kind === 'CLUSTER' ? null : pendingKey ?? state.selectedMarkerKey} loadingMore={state.loadingMore}
     actions={{ onSelectMarker: selectMarker, onViewportSettled, onRetryMap, onArea, onClearPeek, onShowPlace, onShowAll, onNextPage, onSearchDraft, onNextSearchPlaces, onVisibleRange }}
     canRetainMap={props.canRetainMap}
@@ -384,5 +401,5 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
     trace={props.trace} onView={handleView} onRefresh={handleRefresh}
     onOpen={item => { if (live()) props.onOpen(item, discoveryV1OverlayRelation(state.overlay, item.id)); }}
     onBack={props.onBack} onProfile={props.onProfile} onNew={props.onNew} onNotifications={props.onNotifications}
-    arriveAfterLoading={!warmStart} forMeAvailable={props.forMeAvailable} forMeRefused={forMeRefused} onWorkProfile={props.onWorkProfile} onDismissForMeRefused={() => setForMeRefused(false)} />;
+    arriveAfterLoading={!warmStart} forMeAvailable={props.forMeAvailable} forMeRefused={forMeRefused && !forMeRequest} onWorkProfile={props.onWorkProfile} onDismissForMeRefused={() => setForMeRefused(false)} />;
 }
