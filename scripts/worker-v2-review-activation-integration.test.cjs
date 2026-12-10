@@ -1,0 +1,152 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { PGlite } = require('@electric-sql/pglite');
+
+const root = path.join(__dirname, '..');
+const sqlDir = path.join(__dirname, 'sql');
+const stages = [
+  ['projection', 'private.taxonomy_review_candidate_projection_v2__bb83432f7d52dae0.sql', 'taxonomy_v2_projection_legacy_retirement_20261210.candidate.sql'],
+  ['ordinary', 'public.rpc_prepare_worker_ai_review_taxonomy__dd9797ee820e200c.sql', 'worker_v2_ordinary_review_legacy_retirement_20261211.candidate.sql'],
+  ['confirmed', 'public.rpc_prepare_worker_ai_review_taxonomy_confirmed__82fdb3d56680ef9b.sql', 'worker_v2_confirmed_review_legacy_retirement_20261211.candidate.sql'],
+  ['activation', 'private.complete_worker_profile_v1__8a0e79778ffb80b8.sql', 'worker_v2_activation_legacy_retirement_20261210.candidate.sql'],
+];
+const account = '00000000-0000-4000-8000-000000000001';
+const profile = '00000000-0000-4000-8000-000000000002';
+const conversation = '00000000-0000-4000-8000-000000000003';
+const rootId = '00000000-0000-4000-8000-000000000004';
+const category = '00000000-0000-4000-8000-000000000005';
+const service = 'Popravka bicikla';
+const fingerprint = 'f'.repeat(64);
+
+function stageSql() {
+  return stages.map(([name, snapshot, candidate]) => {
+    const original = fs.readFileSync(path.join(root, 'supabase/schema/current', snapshot), 'utf8');
+    const sourceOnly = fs.readFileSync(path.join(sqlDir, candidate), 'utf8');
+    const integrated = sourceOnly.replace(/DO \$source_only\$ BEGIN[\s\S]*?END \$source_only\$;/, '');
+    assert.notEqual(integrated, sourceOnly, `${name} has an execution fence`);
+    assert.match(integrated, /PREIMAGE_MISMATCH/, `${name} retains its exact preimage guard`);
+    return { name, original, sourceOnly, integrated };
+  });
+}
+
+async function fixture() {
+  const db = new PGlite();
+  await db.exec(`
+    CREATE SCHEMA private; CREATE SCHEMA auth; CREATE SCHEMA extensions;
+    CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$SELECT '${account}'::uuid$$;
+    CREATE FUNCTION private.closure_assert_open(uuid) RETURNS void LANGUAGE sql AS $$SELECT$$;
+    CREATE FUNCTION private.worker_ai_source_hash(uuid) RETURNS text LANGUAGE sql STABLE AS $$SELECT 'base'$$;
+    CREATE FUNCTION private.worker_ai_initial(uuid) RETURNS jsonb LANGUAGE sql STABLE AS $$
+      SELECT '{"displayName":"Test radnik","skills":["${service}"],"location":{"city":""},"workAreas":[]}'::jsonb$$;
+    CREATE FUNCTION extensions.gen_random_uuid() RETURNS uuid LANGUAGE sql VOLATILE AS $$SELECT pg_catalog.gen_random_uuid()$$;
+    CREATE FUNCTION extensions.digest(text,text) RETURNS bytea LANGUAGE sql IMMUTABLE AS $$SELECT decode(repeat('ab',32),'hex')$$;
+    CREATE FUNCTION extensions.digest(bytea,text) RETURNS bytea LANGUAGE sql IMMUTABLE AS $$SELECT decode(repeat('ab',32),'hex')$$;
+    CREATE FUNCTION private.taxonomy_normalize_v1(text) RETURNS text LANGUAGE sql IMMUTABLE AS $$SELECT lower(btrim($1))$$;
+    CREATE FUNCTION private.taxonomy_catalog_snapshot_v2() RETURNS jsonb LANGUAGE sql STABLE AS $$
+      SELECT jsonb_build_object('snapshot',jsonb_build_object('version',1),'catalogFingerprint','${fingerprint}')$$;
+    CREATE FUNCTION private.taxonomy_handoff_valid_v1(jsonb) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$SELECT true$$;
+    CREATE FUNCTION private.taxonomy_need_classification_digest_v2(uuid,uuid) RETURNS text LANGUAGE sql STABLE AS $$SELECT 'unused'$$;
+    CREATE FUNCTION private.worker_ai_service_mode_context_v1(uuid,uuid) RETURNS jsonb LANGUAGE sql STABLE AS $$
+      SELECT '{"savedServices":[],"draftServices":[]}'::jsonb$$;
+    CREATE FUNCTION private.validate_worker_areas_v1(jsonb) RETURNS jsonb LANGUAGE sql IMMUTABLE AS $$SELECT '[]'::jsonb$$;
+    CREATE FUNCTION private.worker_provider_capacity_review_v1(uuid,uuid,jsonb) RETURNS jsonb LANGUAGE sql STABLE AS $$SELECT $3$$;
+    CREATE FUNCTION private.taxonomy_validate_capture_v2(jsonb,text,jsonb) RETURNS jsonb LANGUAGE plpgsql AS $$
+      BEGIN IF $1->>'schema' IS DISTINCT FROM 'CATALOG_CAPTURE_V2'
+        OR $2 IS DISTINCT FROM 'WORKER_CAPABILITY'
+        OR jsonb_array_length($1->'proposals')<>jsonb_array_length($3)
+        OR $1#>>'{proposals,0,categoryId}' IS DISTINCT FROM '${category}'
+        OR $3#>>'{0,mode}' IS DISTINCT FROM 'REMOTE' THEN
+        RAISE EXCEPTION 'BAD_TYPED_CAPTURE'; END IF; RETURN $1; END$$;
+    CREATE FUNCTION private.taxonomy_preserve_review_handoff_v1(jsonb,uuid,uuid) RETURNS jsonb LANGUAGE plpgsql AS $$BEGIN RAISE EXCEPTION 'LEGACY_HANDOFF_CALLED'; END$$;
+    CREATE FUNCTION private.worker_remote_review_ready_v1(jsonb) RETURNS boolean LANGUAGE plpgsql AS $$BEGIN RAISE EXCEPTION 'LEGACY_REMOTE_REVIEW_CALLED'; END$$;
+    CREATE FUNCTION private.worker_remote_only_activation_ready_v1(uuid,text[]) RETURNS boolean LANGUAGE plpgsql AS $$BEGIN RAISE EXCEPTION 'LEGACY_REMOTE_ACTIVATION_CALLED'; END$$;
+    CREATE FUNCTION private.taxonomy_admission_fingerprint_v1() RETURNS text LANGUAGE plpgsql AS $$BEGIN RAISE EXCEPTION 'LEGACY_FINGERPRINT_CALLED'; END$$;
+    CREATE FUNCTION private.taxonomy_risk_triage_v1(text) RETURNS text LANGUAGE plpgsql AS $$BEGIN RAISE EXCEPTION 'LEGACY_TRIAGE_CALLED'; END$$;
+    CREATE FUNCTION private.taxonomy_review_exact_projection_v1(text,jsonb,jsonb) RETURNS jsonb LANGUAGE plpgsql AS $$BEGIN RAISE EXCEPTION 'LEGACY_EXACT_CALLED'; END$$;
+    CREATE TABLE private.worker_ai_sessions(conversation_id uuid,account_id uuid,profile_id uuid,
+      revision integer,base_hash text,candidate jsonb,safety text);
+    CREATE TABLE private.worker_ai_reviews(id uuid PRIMARY KEY,account_id uuid,conversation_id uuid,
+      revision integer,base_hash text,envelope jsonb,expires_at timestamptz);
+    CREATE TABLE private.worker_ai_turns(conversation_id uuid,state text);
+    CREATE TABLE private.work_taxonomy_categories(id uuid,state text,node_kind text,canonical_key text);
+    CREATE TABLE private.work_taxonomy_category_modes(category_id uuid,execution_scope text);
+    CREATE TABLE private.work_taxonomy_control(singleton boolean,catalog_version bigint);
+    CREATE TABLE private.work_taxonomy_gemini_turn_hints_v1(id uuid,purpose text,account_id uuid,
+      conversation_id uuid,source_fingerprint text,catalog_version bigint,catalog_resolution jsonb,
+      proposals jsonb,created_at timestamptz);
+    CREATE TABLE private.work_taxonomy_worker_bindings_v1(owner_account_id uuid,profile_id uuid);
+    CREATE TABLE private.worker_execution_mode_choices(worker_profile_id uuid);
+    CREATE TABLE private.taxonomy_confirmed_worker_modes_v1(worker_account_id uuid);
+    CREATE TABLE private.work_taxonomy_worker_capabilities(worker_account_id uuid);
+    CREATE TABLE public.ai_conversations(id uuid,status text,account_id uuid,purpose text);
+    CREATE TABLE public.app_profiles(id uuid,account_id uuid,kind text,profile_status text,
+      display_name text,city text,skills text[]);
+  `);
+  const worker = { displayName: 'Test radnik', skills: [service], location: { city: '' }, workAreas: [] };
+  await db.query('INSERT INTO private.worker_ai_sessions VALUES($1,$2,$3,1,$4,$5::jsonb,$6)',
+    [conversation, account, profile, 'base', JSON.stringify(worker), 'ALLOW']);
+  await db.query("INSERT INTO public.ai_conversations VALUES($1,'OPEN',$2,'PROFILE')", [conversation, account]);
+  await db.query("INSERT INTO public.app_profiles VALUES($1,$2,'WORKER','DRAFT','Test radnik','',$3::text[])",
+    [profile, account, [service]]);
+  await db.query("INSERT INTO private.work_taxonomy_categories VALUES($1,'ESTABLISHED','ROOT','root'),($2,'ESTABLISHED','SERVICE','popravka bicikla')",
+    [rootId, category]);
+  await db.query("INSERT INTO private.work_taxonomy_category_modes VALUES($1,'REMOTE')", [category]);
+  await db.exec('INSERT INTO private.work_taxonomy_control VALUES(true,1)');
+  return db;
+}
+
+test('staged typed projection, ordinary review, confirmed review and activation replay together', async () => {
+  const db = await fixture();
+  try {
+    const sql = stageSql();
+    for (const stage of sql) await db.exec(stage.original);
+    for (const stage of sql) await db.exec(stage.integrated);
+
+    const pending = (await db.query('SELECT public.rpc_prepare_worker_ai_review_taxonomy($1,1,true) AS doc',
+      [conversation])).rows[0].doc;
+    assert.equal(pending.classificationState, 'PENDING_CLASSIFICATION');
+    assert.equal(pending.canAccept, false);
+
+    const proposal = { schema: 'CATALOG_PROPOSAL_V2', version: 1, catalogFingerprint: fingerprint,
+      action: 'REUSE_EXISTING', service, mode: 'REMOTE', categoryId: category };
+    await db.query(`INSERT INTO private.work_taxonomy_gemini_turn_hints_v1
+      (id,purpose,account_id,conversation_id,source_fingerprint,catalog_version,catalog_resolution,proposals)
+      VALUES(pg_catalog.gen_random_uuid(),'WORKER_CAPABILITY',$1,$2,$3,1,$4::jsonb,$5::jsonb)`,
+    [account, conversation, 'ab'.repeat(32),
+      JSON.stringify({ schema: 'CATALOG_CAPTURE_V2', state: 'RESOLVED', catalogFingerprint: fingerprint }),
+      JSON.stringify([proposal])]);
+
+    const ordinary = (await db.query('SELECT public.rpc_prepare_worker_ai_review_taxonomy($1,1,true) AS doc',
+      [conversation])).rows[0].doc;
+    assert.equal(ordinary.classificationState, 'READY');
+    assert.equal(ordinary.canAccept, true);
+    assert.deepEqual(ordinary.reviewedServiceModes, [{ service, mode: 'REMOTE' }]);
+    // The confirmed RPC calls the ordinary RPC on a pending projection. That
+    // continuity review must not authorize a different explicit mode.
+    const changedMode = (await db.query('SELECT public.rpc_prepare_worker_ai_review_taxonomy_confirmed($1,1,true,$2::jsonb) AS doc',
+      [conversation, JSON.stringify([{ service, mode: 'ON_SITE' }])])).rows[0].doc;
+    assert.equal(changedMode.classificationState, 'PENDING_CLASSIFICATION');
+    assert.equal(changedMode.canAccept, false);
+    await assert.rejects(db.query('SELECT private.complete_worker_profile_v1($1,$2,$3)',
+      [profile, changedMode.reviewId, changedMode.displayedContentDigest]), /WORKER_AI_STALE/);
+    assert.equal((await db.query('SELECT profile_status FROM public.app_profiles WHERE id=$1',
+      [profile])).rows[0].profile_status, 'DRAFT');
+    const confirmed = (await db.query('SELECT public.rpc_prepare_worker_ai_review_taxonomy_confirmed($1,1,true,$2::jsonb) AS doc',
+      [conversation, JSON.stringify([{ service, mode: 'REMOTE' }])])).rows[0].doc;
+    assert.equal(confirmed.classificationState, 'READY');
+    assert.equal(confirmed.canAccept, true);
+    assert.deepEqual(confirmed.classificationCandidates, ordinary.classificationCandidates);
+    assert.notEqual(confirmed.reviewId, ordinary.reviewId);
+    assert.match(confirmed.displayedContentDigest, /^[a-f0-9]{64}$/);
+
+    await db.query('SELECT private.complete_worker_profile_v1($1,$2,$3)',
+      [profile, confirmed.reviewId, confirmed.displayedContentDigest]);
+    const status = (await db.query('SELECT profile_status FROM public.app_profiles WHERE id=$1', [profile])).rows[0];
+    assert.equal(status.profile_status, 'ACTIVE');
+    assert.equal((await db.query('SELECT count(*)::int AS n FROM private.worker_ai_reviews')).rows[0].n, 5);
+  } finally { await db.close(); }
+});
