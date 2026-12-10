@@ -36,26 +36,8 @@ export const workerProfileClientService: WorkerProfileClientService = {
     const lock = `${account.accountId}:${account.accountRevision}`;
     if (inFlight.has(lock)) return failure('PROFILE_BUSY', 'Prethodno čuvanje profila se još obrađuje.');
     const input = record(k);
-    if (!input || Object.keys(input).some(key => !['ime','grad','biografija','vestine','alati','vozila','licence','dostupanOdmah','radijusKm','kapacitetTima','capacityRevision','zavrsi'].includes(key))) {
+    if (!input || Object.keys(input).some(key => key !== 'ime' && key !== 'zavrsi')) {
       return failure('PROFILE_INPUT_INVALID', 'Podaci profila nisu ispravni.');
-    }
-    if (input.alati !== undefined || input.vozila !== undefined || input.licence !== undefined) {
-      return failure('WORKER_EQUIPMENT_RETIRED', 'Ovi podaci se više ne uređuju kao posebne stavke radnog profila.');
-    }
-    if (input.grad !== undefined || input.radijusKm !== undefined) {
-      return failure('PROFILE_LOCATION_REQUIRES_REVIEW', 'Područje rada menjajte kroz razgovor JA MOGU.');
-    }
-    if (input.dostupanOdmah !== undefined) {
-      return failure('PROFILE_AVAILABILITY_REQUIRES_REVIEW', 'Stalna dostupnost više nije deo radnog profila.');
-    }
-    if (input.kapacitetTima !== undefined || input.capacityRevision !== undefined) {
-      return failure('PROFILE_CAPACITY_REQUIRES_REVIEW', 'Stalni kapacitet tima više nije deo radnog profila.');
-    }
-    if (input.zavrsi === true) {
-      return failure('PROFILE_ACTIVATION_REQUIRES_REVIEW', 'Profil se aktivira potvrdom u razgovoru JA MOGU.');
-    }
-    if (input.biografija !== undefined || input.vestine !== undefined) {
-      return failure('PROFILE_FIELDS_REQUIRE_REVIEW', 'Opis i usluge menjajte kroz razgovor JA MOGU.');
     }
     if (input.zavrsi !== undefined && input.zavrsi !== false) {
       return failure('PROFILE_INPUT_INVALID', 'Radnja profila nije ispravna.');

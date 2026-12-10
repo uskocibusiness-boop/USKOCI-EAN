@@ -48,12 +48,13 @@ test('active location/mode reads stay, standalone retired availability read is g
   assert.match(calendar,/export function CivilField\(/,'preserve shared actual-agreement time/date picker');
 });
 
-test('the old profile writer refuses capacity and activation before any network call', () => {
+test('the name writer admits only name synchronization before any network call', () => {
   const writer = fs.readFileSync(path.join(root, 'src', 'data', 'workerProfileClientService.ts'), 'utf8');
   const body = writer.slice(writer.indexOf('async azurirajRadnikProfil('));
-  const refuseCapacity = body.indexOf("'PROFILE_CAPACITY_REQUIRES_REVIEW'"), refuseActivation = body.indexOf("'PROFILE_ACTIVATION_REQUIRES_REVIEW'");
+  const gate = body.indexOf("key !== 'ime' && key !== 'zavrsi'");
   const firstNetwork = body.indexOf('supabaseKlijent()');
-  assert.ok(refuseCapacity > 0 && refuseActivation > 0 && firstNetwork > refuseCapacity && firstNetwork > refuseActivation);
+  assert.ok(gate > 0 && firstNetwork > gate);
+  assert.doesNotMatch(body, /input\.(?:alati|vozila|dostupanOdmah|kapacitetTima|capacityRevision)/);
 });
 
 test('Profil › Lokacija opens the JA MOGU conversation and has no direct writer', () => {
