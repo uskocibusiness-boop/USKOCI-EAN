@@ -44,6 +44,14 @@ test('R09 reproduces the retained legacy all-history path and its 2000-row refus
  await assert.rejects(h.client.mojiDogovori({signal:new AbortController().signal}),/AGREEMENT_LIST_TOO_MANY_PAGES/);
  assert.equal(h.calls.length,20);assert.equal(offset,2000);
 });
+test('R09 existing agreement reader forwards focused ACTIVE and HISTORY scopes',async()=>{
+ const h=serviceHarness({reply:async()=>({data:{items:[],hasMore:false},error:null})});
+ const signal=new AbortController().signal;
+ await h.client.mojiDogovori({includeRatings:false,scope:'ACTIVE',signal});
+ await h.client.mojiDogovori({includeRatings:false,scope:'HISTORY',signal});
+ assert.deepEqual(h.calls.map(call=>[call.name,call.args.p_scope]),[
+  ['rpc_list_my_agreements_page','ACTIVE'],['rpc_list_my_agreements_page','HISTORY']]);
+});
 for(const [name,mutate] of [
  ['foreign account',d=>{d.groups[0].items[0].requesterAccountId=ID(999);} ],
  ['foreign group',d=>{d.groups[0].items[0].needId=ID(999);} ],

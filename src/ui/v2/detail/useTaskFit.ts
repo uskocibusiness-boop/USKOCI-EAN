@@ -28,7 +28,7 @@ export function useTaskFit({ prilika, relation, izvor, accountId, accountRevisio
     let alive = true;
     const same = () => alive && live.current.key === key && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision;
     const agreements = async (): Promise<readonly DogovorProjekcija[] | null> => {
-      const read = await attempt(async () => typeof live.current.izvor.mojiDogovori === 'function' ? await live.current.izvor.mojiDogovori({ includeRatings: false }) : null);
+      const read = await attempt(async () => typeof live.current.izvor.mojiDogovori === 'function' ? await live.current.izvor.mojiDogovori({ includeRatings: false, scope: 'ACTIVE' }) : null);
       return read.threw ? null : read.value;
     };
     void agreements().then(held => {

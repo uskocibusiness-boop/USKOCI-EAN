@@ -18,7 +18,7 @@ export const isClosedAgreement = (stanje: StanjeDogovora): boolean => stanje ===
  */
 export function useClosedAgreements(): ReadonlySet<string> | null {
   const source = useIzvor();
-  const load = useCallback(async () => new Set((await source.mojiDogovori({ includeRatings: false }))
+  const load = useCallback(async () => new Set((await source.mojiDogovori({ includeRatings: false, scope: 'HISTORY' }))
     .filter(row => isClosedAgreement(row.stanje)).map(row => row.id)), [source]);
   return useFocusedResource(load).data ?? null;
 }

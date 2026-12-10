@@ -96,8 +96,8 @@ export interface DogovoriCitanje {
   podsetniciDogovoraZaPocetnu(request: HomeAgreementPromptPageRequest): Promise<HomeAgreementPromptPage>;
   /** Complete task groups in the visible view. The next page is explicitly requested by the list. */
   mojiDogovoriStrana(request: OwnAgreementPageRequest): Promise<OwnAgreementPage>;
-  /** Defaults to reading my rating state. Non-rating surfaces may skip enrichment; all rows still load. */
-  mojiDogovori(options?: { includeRatings?: boolean; signal?: AbortSignal }): Promise<DogovorProjekcija[]>;
+  /** Defaults to all rows and my rating state. Consumers that only need active or historical rows can narrow the existing server read. */
+  mojiDogovori(options?: { includeRatings?: boolean; signal?: AbortSignal; scope?: 'ALL' | 'ACTIVE' | 'HISTORY' }): Promise<DogovorProjekcija[]>;
   dogovor(id: string): Promise<DogovorProjekcija | null>;
   poruke(dogovorId: string, expectedAccountId?: string): Promise<PorukaProjekcija[]>;
 }

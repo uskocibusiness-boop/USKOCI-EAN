@@ -541,9 +541,12 @@ export const lazniIzvor: Izvor = {
   // projections keep gallery behavior; production never falls back to them.
   async dogovoriZaPocetnu() { return lazniIzvor.mojiDogovori(); },
   async podsetniciDogovoraZaPocetnu() { throw new Error('HOME_PROMPTS_NOT_USED_BY_FAKE_SOURCE'); },
-  async mojiDogovori() {
+  async mojiDogovori(options) {
     await kasnjenje();
-    return stanje.alokacije.map(dogovorIz);
+    const all = stanje.alokacije.map(dogovorIz);
+    if (options?.scope === 'ACTIVE') return all.filter(item => item.stanje === 'CONFIRMED' || item.stanje === 'AWAITING_REQUESTER');
+    if (options?.scope === 'HISTORY') return all.filter(item => item.stanje !== 'CONFIRMED' && item.stanje !== 'AWAITING_REQUESTER');
+    return all;
   },
 
   async mojiDogovoriStrana(request) {

@@ -721,7 +721,7 @@ export const agreementClientService: AgreementService = {
       checkAbort();
       if (page >= 20) throw new Error('AGREEMENT_LIST_TOO_MANY_PAGES');
       const request = supabase.rpc('rpc_list_my_agreements_page', {
-        p_scope: 'ALL', p_limit: 100, p_before_at: cursor?.at ?? null, p_before_id: cursor?.id ?? null,
+        p_scope: options?.scope ?? 'ALL', p_limit: 100, p_before_at: cursor?.at ?? null, p_before_id: cursor?.id ?? null,
       });
       const { data, error } = await (signal ? request.abortSignal(signal) : request);
       checkAbort();

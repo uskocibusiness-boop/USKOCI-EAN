@@ -21,7 +21,7 @@ async function within<T>(request: Promise<T>): Promise<T> {
 }
 
 /** The two reads, as module constants: a hook whose defaults were new functions on every render would restart its walk on every render. */
-const readAllAgreements = (signal: AbortSignal) => agreementClientService.mojiDogovori({ includeRatings: false, signal });
+const readAllAgreements = (signal: AbortSignal) => agreementClientService.mojiDogovori({ includeRatings: false, scope: 'HISTORY', signal });
 const readReceipt = (agreementId: string, owner: ReceiptAccount) => reviewCommentsClientService.context(agreementId, owner);
 
 export type GivenRatingsView = {
