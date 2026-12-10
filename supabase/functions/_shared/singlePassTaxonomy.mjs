@@ -177,6 +177,8 @@ export function needClassificationReminder(category, mode, catalog, allowReuse =
   const modes = mode === 'BOTH' ? ['ON_SITE','REMOTE'] : [mode];
   if(catalog.typedEnvelope){
     const known = priorClassificationText(prior);
+    if (allowReuse && prior?.current && modes.every(m => prior.decisions?.some(d => d.mode === m)))
+      return `Usluga zadatka je „${label}“. ${known} Ako se vrsta i obim posla nisu promenili, taxonomyDecisions=[]; server proverava i zadržava prethodno prihvaćen identitet. Sama promena cene, termina, mesta ili broja ljudi nije nova klasifikacija. Novu odluku vratite samo ako se posao, način rada ili predaja stvarno promene. Ne pitajte ponovo poznate činjenice.`;
     return known
       ? `Usluga zadatka je „${label}“. ${known} Ako se vrsta i obim posla nisu promenili, vratite za ${modes.join(' i ')} doslovno istu odluku (isti categoryId, ili isti parentId i iste nazive putanje); ne menjajte naziv ni putanju zbog drugačije formulacije, cene, termina, mesta ili broja ljudi. Novu odluku vratite samo ako se posao stvarno promenio. Ne pitajte ponovo poznate činjenice.`
       : `Usluga zadatka je „${label}“. Vratite odluku za ${modes.join(' i ')} prema stvarnom značenju posla. Ne pitajte ponovo poznate činjenice.`;

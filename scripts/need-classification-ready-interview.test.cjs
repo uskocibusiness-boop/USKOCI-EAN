@@ -477,7 +477,9 @@ test('the last accepted decision reaches the model; a malformed one is refused a
     path: [{ kind: 'SERVICE', label: 'Pčelarske usluge', modes: ['ON_SITE'] }] }] };
   const text = needClassificationReminder('Pregled košnica', 'ON_SITE', typed, true, prior);
   assert.match(text, /Prethodna prihvaćena odluka u ovom razgovoru: ON_SITE: CREATE_CHILD parentId=00000000-0000-4000-8000-000000000040 „Dvorište, bašta i poljoprivreda“, path SERVICE „Pčelarske usluge“ \[ON_SITE\]\./);
-  assert.match(text, /doslovno istu odluku/);
+  assert.match(text, /taxonomyDecisions=\[\]; server proverava i zadržava prethodno prihvaćen identitet/);
+  assert.doesNotMatch(text, /doslovno istu odluku/);
+  assert.match(needClassificationReminder('Pregled košnica', 'ON_SITE', typed, false, prior), /doslovno istu odluku/);
   assert.doesNotMatch(needClassificationReminder('Pregled košnica', 'ON_SITE', typed), /Prethodna/);
   assert.match(priorClassificationText({ current: false, decisions: [{ mode: 'REMOTE', action: 'REUSE_EXISTING', categoryId: id(41), categoryLabel: 'Kaligrafija' }] }),
     /REMOTE: REUSE_EXISTING categoryId=00000000-0000-4000-8000-000000000041 „Kaligrafija“\. Od tada su promenjeni/);
