@@ -4,7 +4,7 @@ Operativna pravila za postojeći proizvod `uskocibusiness-boop/USKOCI-EAN`. Ovo 
 
 ## 1. Svrha i autoritet
 
-Dovršavaj postojeći USKOČI kroz male, povezane i proverljive izmene. Čuvaj korisnikov rad i već potvrđene funkcije.
+Dovršavaj postojeći USKOČI kroz velike povezane izvršne celine, sa stvarnim integralnim kodiranjem, čišćenjem i kvalifikacijom. Čuvaj korisnikov rad, podatke i važeće poslovne funkcije, ne nepotrebne stare implementacije. Jedini važeći vlasnički nalog je operativni deo `docs/plan/ROOT_MASTER_KOMANDA.md` od 10.12.2026; istorijski dodatak služi sledljivosti. Najnovija odluka vlasnika ima prednost.
 
 - Poslednja izričita odluka vlasnika određuje šta proizvod treba da radi i kako treba da izgleda.
 - GitHub, lokalne izmene i aktivni DEV opisuju različita stanja. Nijedno nije automatski ispravnije: utvrdi poreklo i efekat razlike. Testovi i ugovori dokazuju samo svoj obim; postojeći kvar nije proizvodno pravilo.
@@ -40,7 +40,7 @@ Produkcija, objavljivanje u prodavnicama, plaćeni pozivi, promene budžeta, taj
 
 ## 5. Način implementacije
 
-Uzmi najvažniji otvoreni posao iz aktuelnog plana. Utvrdi uzrok, uradi najmanju povezanu ispravku i proveri ceo promenjeni deo toka. Ako je jedna oblast blokirana pristupom ili infrastrukturom, nastavi nezavisan odobren posao.
+Uzmi povezanu funkcionalnu celinu iz aktuelnog plana. Prati ceo izvršni tok, otkloni stvarne uzroke, trajno povuci neopravdane stare mehanizme i sve njihove pozivaoce, usaglasi sve slojeve, pa kvalifikuj objedinjeni rezultat. Ne pravi nove preventivne poslovne ili semantičke kontrole bez dokazane potrebe i izričitog vlasničkog odobrenja. Ne zadržavaj stari i novi izvršni put bez konkretne legitimne potrebe za prelaznom kompatibilnošću. Ako je jedna oblast blokirana pristupom ili infrastrukturom, nastavi nezavisan odobren posao.
 
 - Koristi postojeće komponente, tokene, servise i ugovore. Refaktoriši kada postoji konkretan kvar, dupliranje ili izmereno usko grlo; veličina fajla sama nije razlog.
 - AI treba da koristi poznate činjenice, prihvati korisnikovu ispravku i postavi jedno stvarno potrebno pitanje kada podatak nedostaje. Nerazumljiv unos treba razjasniti. Korisnik ne administrira stablo usluga niti bira tehničke identifikatore.
@@ -52,9 +52,9 @@ Uzmi najvažniji otvoreni posao iz aktuelnog plana. Utvrdi uzrok, uradi najmanju
 
 ## 6. Provera i prenos
 
-Za malu izmenu pokreni direktan regresioni test i relevantnu susednu proveru. Za zaokruženu celinu proveri promenjeni tok i odgovarajuće tipove, SQL ili bezbednosne ugovore. Puni propisani CI pokreći na milestone-u i pre odgovarajuće promocije; ne posle svake male izmene.
+Tokom povezanog kodiranja izvrši kratku ciljanu proveru kada zaista pomaže ispravnosti ili nastavku rada, ne rutinski posle svake sitne izmene. Za zaokruženu celinu proveri kompletne promenjene tokove i odgovarajuće tipove, SQL, poslovne i bezbednosne ugovore. Puni propisani CI pokreći na milestone-u i pre odgovarajuće promocije; ne posle svake male izmene.
 
-Koristi stvarne komande iz aktuelnog `package.json`, workflow-a i operativnog paketa. Ne prilagođavaj test da prihvati kvar, ne briši negativne zaštite i ne označavaj nepokrenut test kao uspešan.
+Koristi stvarne komande iz aktuelnog `package.json`, workflow-a i operativnog paketa. Ne prilagođavaj test da prihvati kvar i ne uklanjaj neophodne negativne provere integriteta i bezbednosti. Test koji zahteva izričito povučenu ili nepotrebnu logiku ukloni ili usaglasi sa poslednjim vlasničkim ugovorom. Ne označavaj nepokrenut test kao uspešan.
 
 DEV prenosi samo kroz odgovarajući provereni paket sa preflight-om, kompatibilnošću, rollback-om i postflight-om, u okviru odobrenog obima. Sirov kandidat nije deploy paket. Razliku source/DEV označi kao P0 samo kada ugrožava bezbednost, podatke ili ispravnost poslovnog toka; obično još nepreneto odobreno source unapređenje nije samo po sebi kritičan kvar. Ne slabi R01/R10 proveru da bi rezultat bio zelen; razlikuj relevantnu blokadu promocije od nezavisnog source rada.
 
