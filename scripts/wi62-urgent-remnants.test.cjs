@@ -9,7 +9,7 @@ test('only the retired stubs, the uncalled decision and its policy row go; no ap
   for (const f of ['public.rpc_urgent_activation_preview(uuid)', 'public.rpc_activate_urgent(uuid,integer)', 'private.urgent_activation_decision(uuid,uuid,timestamp with time zone)']) {
     assert.ok(s.includes(`drop function ${f};`), f);
   }
-  assert.doesNotMatch(s, /guard_urgent_need/i.source ? /drop[^\n]*guard_urgent_need/ : /x/);
+  assert.doesNotMatch(s, /drop[^\n]*guard_urgent_need/);
   const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? (e.name === 'node_modules' ? [] : walk(path.join(d, e.name)))
     : /\.(ts|tsx)$/.test(e.name) && /rpc_activate_urgent|rpc_urgent_activation_preview/.test(fs.readFileSync(path.join(d, e.name), 'utf8')) ? [e.name] : []);
   assert.deepEqual([...walk(path.join(__dirname, '../src')), ...walk(path.join(__dirname, '../supabase/functions'))], []);
