@@ -20,14 +20,14 @@ function loader(globals) {
 const RESERVATION = '11111111-2222-4333-8444-555555555555';
 const receipt = body => ({ ok: true, body: { getReader: () => { let done = false; return {
   read: async () => done ? { done: true } : (done = true, { done: false, value: new TextEncoder().encode(JSON.stringify(body)) }), cancel() {} }; } } });
-function setup({ budget = { admitted: true, reservationId: RESERVATION, replay: false, code: 'AI_TEST_RESERVED' }, reply, status = 200,
+function setup({ budget = { admitted: true, reservationId: RESERVATION, replay: false, code: 'AI_TEST_RESERVED' }, reply, claimsSuccessfulSave = false, status = 200,
   result = { operation: 'WORKER_AREA', code: 'WORKER_AREA_UNRESOLVED', place: 'Petrovac na Mlavi' } } = {}) {
   const reservations = [], provider = [], usage = [];
   const load = loader({ fetch: async (url, init) => { reservations.push(JSON.parse(init.body)); return receipt(budget); } });
   const { technicalResultReply, technicalReplyOperationId } = load('supabase/functions/_shared/technicalResultReply.ts');
   const fetcher = async (url, init) => { provider.push({ url, body: JSON.parse(init.body) });
     return { ok: status === 200, json: async () => ({ usageMetadata: { promptTokenCount: 900, candidatesTokenCount: 40, totalTokenCount: 940 },
-      candidates: [{ content: { parts: [{ text: JSON.stringify({ assistantMessage: reply }) }] } }] }) }; };
+      candidates: [{ content: { parts: [{ text: JSON.stringify({ assistantMessage: reply, claimsSuccessfulSave }) }] } }] }) }; };
   const run = () => technicalResultReply({ apiKey: 'k', model: 'gemini-3.8-flash', supabaseUrl: 'https://x.invalid', serviceRoleKey: 'sb_secret_fixture',
     accountId: 'a', clientRequestId: 'c1', history: [{ role: 'ASSISTANT', body: 'Gde radite?' }, { role: 'USER', body: 'Radim u Petrovcu na Mlavi' }],
     userText: 'Radim u Petrovcu na Mlavi', result,
@@ -44,10 +44,13 @@ test('Gemini writes the final reply from the structured result; usage is recorde
   assert.match(system, /mesto „Petrovac na Mlavi“ nije pronađeno u Srbiji\. Područje rada NIJE promenjeno/);
   assert.equal(h.provider[0].body.contents.filter(c => c.role === 'user').length, 1, 'the current message is not repeated');
   assert.equal(h.provider[0].body.generationConfig.maxOutputTokens, 256);
+  assert.deepEqual(h.provider[0].body.generationConfig.responseSchema.required, ['assistantMessage', 'claimsSuccessfulSave']);
   assert.deepEqual(h.usage, [[op, { promptTokens: 900, outputTokens: 40, totalTokens: 940 }]]);
 });
 test('a reply that claims saving, a budget refusal, a replay or a provider error keeps the server reply', async () => {
-  assert.equal(await setup({ reply: 'Zabeležio sam Petrovac na Mlavi.' }).run(), null);
+  assert.equal(await setup({ reply: 'Zabeležio sam Petrovac na Mlavi.', claimsSuccessfulSave: true }).run(), null);
+  assert.equal(await setup({ reply: 'Nisam sačuvao Petrovac na Mlavi. Koje mesto ste mislili?' }).run(),
+    'Nisam sačuvao Petrovac na Mlavi. Koje mesto ste mislili?');
   const refused = setup({ budget: { admitted: false, reservationId: null, replay: false, code: 'AI_TEST_BUDGET_EXHAUSTED' }, reply: 'x y' });
   assert.equal(await refused.run(), null); assert.equal(refused.provider.length, 0, 'no provider call without a reservation');
   const replay = setup({ budget: { admitted: false, reservationId: RESERVATION, replay: true, code: 'AI_TEST_OPERATION_REPLAY' }, reply: 'x y' });
@@ -69,7 +72,8 @@ test('MENI TREBA (Dopuna 8 t.4): a refused time, amount, task or place reaches G
   assert.match(system, /Cena NIJE upisana; ostali jasni podaci jesu/);
   assert.doesNotMatch(system, /radni profil/);
   assert.notEqual(await h.technicalReplyOperationId('c1', 'NEED_TURN'), await h.technicalReplyOperationId('c1', 'WORKER_AREA'));
-  assert.equal(await setup({ reply: 'Sačuvao sam cenu.', result: { operation: 'NEED_TURN', code: 'PRICE_NOT_STATED' } }).run(), null);
+  assert.equal(await setup({ reply: 'Sačuvao sam cenu.', claimsSuccessfulSave: true,
+    result: { operation: 'NEED_TURN', code: 'PRICE_NOT_STATED' } }).run(), null);
 });
 test('MENI TREBA: every server check that replaces the reply names its result; the reply is replaced only while unchanged', () => {
   const src = fs.readFileSync(path.join(ROOT, 'supabase/functions/uskoci-ai-interview/index.ts'), 'utf8');
@@ -91,7 +95,8 @@ test('JA MOGU: rejected mode is explained by Gemini from the structured result, 
   assert.equal(h.reservations[0].p_operation_id, op);
   assert.match(h.provider[0].body.systemInstruction.parts[0].text, /predložena izmena za uslugu „Časovi francuskog jezika“ NIJE prihvaćena/);
   assert.doesNotMatch(h.provider[0].body.systemInstruction.parts[0].text, /vodi do ispravnog mesta/);
-  const rejected = setup({ reply: 'Sačuvao sam način rada.', result: { operation: 'WORKER_MODE' } });
+  const rejected = setup({ reply: 'Sačuvao sam način rada.', claimsSuccessfulSave: true,
+    result: { operation: 'WORKER_MODE' } });
   assert.equal(await rejected.run(), null);
   const edge = fs.readFileSync(path.join(ROOT, 'supabase/functions/uskoci-worker-interview/index.ts'), 'utf8');
   assert.match(edge, /result:\{operation:'WORKER_MODE',service:invalidModeFailure\.service\}/);
