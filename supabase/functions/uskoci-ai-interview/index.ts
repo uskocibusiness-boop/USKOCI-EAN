@@ -42,6 +42,7 @@ import { INTERVIEW_INTENT_HEADER, INTERVIEW_INTENT_CAPABILITY, withConversationI
   takeConversationIntent, intentAllowsDomain, guardInterviewIntentOutput, conversationIntentHint, clarificationQuestion } from '../_shared/conversationIntent.mjs';
 import { needConversationIntentInstruction } from '../_shared/needConversationIntentInstruction.mjs';
 import { scrubPublicTaskProposals } from '../_shared/publicTextPrivacy.mjs';
+import { technicalResultReply, type NeedCheckCode } from '../_shared/technicalResultReply.ts';
 
 import {
   buildFullTreeTaxonomyProposals,
@@ -115,6 +116,8 @@ type ParsedTurn = {
   // Set with stepChecked only while a point of the current place still waits on the map: the person's real next step,
   // true whatever the classification state. Never a classification or readiness claim.
   nextStep?: string;
+  // Set only by a server check that replaced part of the reply (Dopuna 8 t.4): Gemini then writes the final reply from it.
+  technicalResult?: Readonly<{ code: NeedCheckCode; detail?: string | null }>;
 };
 
 const DIALOGUE_VALUES = {
@@ -1098,7 +1101,7 @@ async function callGemini(
       const coupled = ['need.exact_address','need.access_notes','need.handoff',
         ...(priorGeography ? ['need.task_country_code','need.title','need.description','need.category'] : [])];
       const locationReply = rejectedGeographyReply(parsedTurn);
-      guarded = { ...guarded, geographyRejected: true, safety: 'CLARIFY',
+      guarded = { ...guarded, geographyRejected: true, safety: 'CLARIFY', technicalResult: { code: 'PLACE_NOT_ACCEPTED', detail: null },
         proposals: guarded.proposals.filter(p => !coupled.includes(String(p.key))),
         stepChecked: undefined, nextStep: undefined,
         assistantMessage: locationReply.assistantMessage,
@@ -1655,19 +1658,19 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
     turn = { ...turn, proposals, dialogue: turn.dialogue ? { ...turn.dialogue, next: 'REVIEW', questionKey: '' } : undefined,
       assistantMessage: 'Hvala, skoro smo gotovi. Pregled zadatka pojaviće se čim sve proverim.' };
   }
-  const clarification = (assistantMessage: string): ParsedTurn => ({ safety: 'CLARIFY', proposals: [], assistantMessage });
+  const clarification = (assistantMessage: string, code: NeedCheckCode): ParsedTurn => ({ safety: 'CLARIFY', proposals: [], assistantMessage, technicalResult: { code } });
   // A contradictory date does not erase independent budget/people/place answers.
   // Synthesized title/description may repeat that invalid date, so withhold them too.
-  const clarifySchedule = (assistantMessage: string): ParsedTurn => ({
-    ...turn, safety: 'CLARIFY',
+  const clarifySchedule = (assistantMessage: string, detail: string | null = null): ParsedTurn => ({
+    ...turn, safety: 'CLARIFY', technicalResult: { code: 'SCHEDULE_CONFLICT', detail },
     proposals: turn.proposals.filter(p => !['need.schedule_kind', 'need.starts_at', 'need.ends_at',
       'need.title', 'need.description'].includes(p.key)),
     dialogue: turn.dialogue ? { ...turn.dialogue, next: 'CLARIFY', questionKey: '' } : undefined,
     assistantMessage,
   });
   let dialogue = turn.dialogue;
-  if (dialogue?.taskRelation === 'DIFFERENT_TASK') return clarification('Za drugi zadatak izaberite „Novi zadatak“ u opcijama razgovora. Ovaj razgovor čuva prethodni zadatak.');
-  if (dialogue?.taskRelation === 'UNCLEAR') return clarification('Da li menjate ovaj zadatak ili želite da napravite novi?');
+  if (dialogue?.taskRelation === 'DIFFERENT_TASK') return clarification('Za drugi zadatak izaberite „Novi zadatak“ u opcijama razgovora. Ovaj razgovor čuva prethodni zadatak.', 'TASK_RELATION_DIFFERENT');
+  if (dialogue?.taskRelation === 'UNCLEAR') return clarification('Da li menjate ovaj zadatak ili želite da napravite novi?', 'TASK_RELATION_UNCLEAR');
   if (unsupportedPrice) {
     // Keep independently understood job/people/place/time; do not persist a
     // public copy that carries the unsupported amount. A genuinely chosen
@@ -1682,6 +1685,7 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
       ? { ...turn, proposals: withoutUnsupportedPrice(turn.proposals),
           assistantMessage: offerMessage }
       : { ...turn, safety: 'CLARIFY', priceRetraction, proposals: withoutUnsupportedPrice(turn.proposals),
+          technicalResult: { code: 'PRICE_CURRENCY_UNSUPPORTED', detail: null },
           dialogue: dialogue ? { ...dialogue, next: 'CLARIFY', questionKey: '' } : undefined,
           assistantMessage: priceQuestion ?? priceMessage };
     dialogue = turn.dialogue;
@@ -1692,6 +1696,7 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
       || /cen(?:a|u|e)\s+(?:je\s+)?\d|цен[ауе]\s+(?:је\s+)?\d/iu.test(turn.assistantMessage);
     turn = { ...turn, safety: 'CLARIFY',
       proposals: withoutUnsupportedPrice(turn.proposals),
+      technicalResult: { code: 'PRICE_NOT_STATED', detail: null },
       // A computed amount that Gemini asks the person to confirm stays its question (the price is written only after
       // a yes, see amountInPreviousQuestion); only a claim that a price was saved is replaced.
       assistantMessage: falsePriceClaim && !(turn.assistantMessage.trim().endsWith('?') && !!proposedAmountToken
@@ -1732,7 +1737,7 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
     const wrongStart = typeof start === 'string' && Number.isFinite(Date.parse(start))
       && serbiaTimeParts(new Date(start)).localDate !== expectedDate;
     if (wrongKind || wrongStart) return clarifySchedule(
-      `Da razjasnimo termin: mislite li na ${expectedDate.split('-').reverse().join('.')}?`);
+      `Da razjasnimo termin: mislite li na ${expectedDate.split('-').reverse().join('.')}?`, `korisnik je naveo datum ${expectedDate.split('-').reverse().join('.')}`);
   }
   // Validate an explicit source/value contradiction even inside a full sentence.
   // This is evidence consistency, not interpretation of negation or alternatives:
@@ -1751,7 +1756,7 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
       ? !relativeDateKindMatches(proposal.value, kind, date, turn.proposals)
       : typeof proposal.value === 'string' && Number.isFinite(Date.parse(proposal.value))
         && serbiaTimeParts(new Date(proposal.value)).localDate !== date;
-    if (conflict) return clarifySchedule('Koji je tačan datum početka zadatka?');
+    if (conflict) return clarifySchedule('Koji je tačan datum početka zadatka?', 'predloženi datum početka se ne slaže sa porukom');
   }
   // A model label alone does not reopen a schedule that is already complete: "do petka" already answers the time.
   if (dialogue?.schedulePattern === 'FLEXIBLE_RANGE'
@@ -2115,6 +2120,7 @@ Deno.serve(async (req: Request) => {
     };
     const signal = providerAbort.signal;
     let aiTurn: ParsedTurn;
+    let guardReply: string | null = null;
     // One paid response; usage is accounted even if its semantic output is refused.
     let reportedUsage: GeminiUsage | null = null;
     let research: ReturnType<typeof createResearchDeadline> | null = null;
@@ -2208,6 +2214,8 @@ Deno.serve(async (req: Request) => {
         maxProposals,
         needsTree ? {catalog:fullCatalog,onDecisions:(decisions) => { taxonomyDecisions=decisions; }} : undefined,
         preparedPath ? {current:preparedRecovery,admit:admitPrepared} : undefined,mixedExecution,onTextComplete,placeState,priorClassification);
+      // The reply a server check wrote in place of Gemini's (Dopuna 8 t.4); replaced again below only while still unchanged.
+      guardReply = aiTurn.technicalResult ? aiTurn.assistantMessage : null;
       if (locationContext) {
         // A validated answer to the shown question (e.g. 'to je to') stays a map
         // confirmation. Explicit task publication can never take that route.
@@ -2322,6 +2330,20 @@ Deno.serve(async (req: Request) => {
       if (builtTaxonomy?.proposals?.length && !taxonomyPlan) console.info('NEED_TAXONOMY_HINT_CAPTURE', 'PAYLOAD_UNAVAILABLE');
       // Paired SQL/Edge promotion is required. Never fall back to a split write
       // or run Gemini again when the atomic RPC is absent or its ACK is lost.
+      // Dopuna 8 t.4: a server check refused part of this answered turn. Gemini receives the structured result and writes the
+      // final reply before the person sees it — only on such a refusal, reply text only, its own idempotent budget operation;
+      // any failure keeps the server's reply built from the same result.
+      if (aiTurn.technicalResult && guardReply !== null && aiTurn.assistantMessage === guardReply && aiTurn.safety === 'CLARIFY') {
+        const result = aiTurn.technicalResult;
+        const informed = await measureAiPhase('NEED_CHECK_REPLY', () => technicalResultReply({ apiKey: geminiKey, model: geminiModel,
+          supabaseUrl, serviceRoleKey, accountId, clientRequestId: requestId,
+          history: history.map((m: any) => ({ role: String(m?.role ?? '').toUpperCase(), body: String(m?.body ?? m?.content ?? '') })),
+          userText: effectiveUserMessage, result: { operation: 'NEED_TURN', code: result.code, detail: result.detail ?? null },
+          signal: new AbortController().signal,
+          recordUsage: (operationId, u) => { void runInBackground(rpc('rpc_ai_test_record_usage_service', { p_operation_id: operationId, p_model: geminiModel,
+            p_prompt_tokens: u.promptTokens, p_output_tokens: u.outputTokens, p_total_tokens: u.totalTokens }, new AbortController().signal, 3000).catch(() => {})); } }));
+        if (informed) aiTurn = { ...aiTurn, assistantMessage: informed };
+      }
       const completionRpc = taxonomyPlan
         ? (locationContext ? 'rpc_ai_complete_need_location_turn_with_first_plan_service' : 'rpc_ai_complete_need_turn_with_first_plan_service')
         : (locationContext ? 'rpc_ai_complete_need_location_turn_v1_service' : 'rpc_ai_complete_need_turn_v2_service');

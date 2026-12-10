@@ -20,7 +20,8 @@ function loader(globals) {
 const RESERVATION = '11111111-2222-4333-8444-555555555555';
 const receipt = body => ({ ok: true, body: { getReader: () => { let done = false; return {
   read: async () => done ? { done: true } : (done = true, { done: false, value: new TextEncoder().encode(JSON.stringify(body)) }), cancel() {} }; } } });
-function setup({ budget = { admitted: true, reservationId: RESERVATION, replay: false, code: 'AI_TEST_RESERVED' }, reply, status = 200 } = {}) {
+function setup({ budget = { admitted: true, reservationId: RESERVATION, replay: false, code: 'AI_TEST_RESERVED' }, reply, status = 200,
+  result = { operation: 'WORKER_AREA', code: 'WORKER_AREA_UNRESOLVED', place: 'Petrovac na Mlavi' } } = {}) {
   const reservations = [], provider = [], usage = [];
   const load = loader({ fetch: async (url, init) => { reservations.push(JSON.parse(init.body)); return receipt(budget); } });
   const { technicalResultReply, technicalReplyOperationId } = load('supabase/functions/_shared/technicalResultReply.ts');
@@ -29,7 +30,7 @@ function setup({ budget = { admitted: true, reservationId: RESERVATION, replay: 
       candidates: [{ content: { parts: [{ text: JSON.stringify({ assistantMessage: reply }) }] } }] }) }; };
   const run = () => technicalResultReply({ apiKey: 'k', model: 'gemini-3.8-flash', supabaseUrl: 'https://x.invalid', serviceRoleKey: 'sb_secret_fixture',
     accountId: 'a', clientRequestId: 'c1', history: [{ role: 'ASSISTANT', body: 'Gde radite?' }, { role: 'USER', body: 'Radim u Petrovcu na Mlavi' }],
-    userText: 'Radim u Petrovcu na Mlavi', result: { operation: 'WORKER_AREA', code: 'WORKER_AREA_UNRESOLVED', place: 'Petrovac na Mlavi' },
+    userText: 'Radim u Petrovcu na Mlavi', result,
     fetcher, recordUsage: (op, u) => usage.push([op, u]) });
   return { run, reservations, provider, usage, technicalReplyOperationId };
 }
@@ -57,4 +58,28 @@ test('the worker asks Gemini only for unresolved/invalid areas, never for an out
   const src = fs.readFileSync(path.join(ROOT, 'supabase/functions/uskoci-worker-interview/index.ts'), 'utf8');
   assert.match(src, /const informed=code==='WORKER_AREA_UNRESOLVED'\|\|code==='WORKER_AREA_INVALID'/);
   assert.match(src, /assistantMessage:informed\?\?workerAreaFailureReply\(code,place\)/);
+});
+
+test('MENI TREBA (Dopuna 8 t.4): a refused time, amount, task or place reaches Gemini as a result, never as a saved fact', async () => {
+  const h = setup({ reply: 'Cenu u evrima ne mogu da upišem. Koliko je to u dinarima, ili da tražimo ponude?',
+    result: { operation: 'NEED_TURN', code: 'PRICE_CURRENCY_UNSUPPORTED', detail: null } });
+  assert.match(await h.run(), /u dinarima/);
+  const system = h.provider[0].body.systemInstruction.parts[0].text;
+  assert.match(system, /objavu zadatka \(MENI TREBA\)/);
+  assert.match(system, /Cena NIJE upisana; ostali jasni podaci jesu/);
+  assert.doesNotMatch(system, /radni profil/);
+  assert.notEqual(await h.technicalReplyOperationId('c1', 'NEED_TURN'), await h.technicalReplyOperationId('c1', 'WORKER_AREA'));
+  assert.equal(await setup({ reply: 'Sačuvao sam cenu.', result: { operation: 'NEED_TURN', code: 'PRICE_NOT_STATED' } }).run(), null);
+});
+test('MENI TREBA: every server check that replaces the reply names its result; the reply is replaced only while unchanged', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'supabase/functions/uskoci-ai-interview/index.ts'), 'utf8');
+  for (const code of ['TASK_RELATION_DIFFERENT', 'TASK_RELATION_UNCLEAR', 'PRICE_CURRENCY_UNSUPPORTED', 'PRICE_NOT_STATED', 'PLACE_NOT_ACCEPTED'])
+    assert.match(src, new RegExp(`'${code}'`), code);
+  assert.match(src, /technicalResult: \{ code: 'SCHEDULE_CONFLICT', detail \}/);
+  assert.match(src, /guardReply = aiTurn\.technicalResult \? aiTurn\.assistantMessage : null;/);
+  assert.match(src, /if \(aiTurn\.technicalResult && guardReply !== null && aiTurn\.assistantMessage === guardReply && aiTurn\.safety === 'CLARIFY'\)/);
+  assert.match(src, /if \(informed\) aiTurn = \{ \.\.\.aiTurn, assistantMessage: informed \};/);
+  // Only the reply text changes: proposals, safety and dialogue stay what the server check decided.
+  const block = src.slice(src.indexOf("measureAiPhase('NEED_CHECK_REPLY'"), src.indexOf('const completionRpc = taxonomyPlan'));
+  assert.doesNotMatch(block, /proposals:|safety:/);
 });
