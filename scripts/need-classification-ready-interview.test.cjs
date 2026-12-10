@@ -321,7 +321,7 @@ test('a changed execution mode cannot silently reuse an omitted taxonomy decisio
   }
 });
 
-test('every turn with a known service and mode asks the model for its decision (request-local runtime reminder)', async () => {
+test('unclassified service keeps a request-local Gemini decision reminder', async () => {
   const text = 'Pa najbolje ponude.';
   const result = await needHarness(text, provider(text), { activeFacts: herbarium }).run();
   const request = result.provider[0].args;
