@@ -1866,45 +1866,45 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
   let assistantMessage = turn.assistantMessage;
   const placeChanged = proposals.some(p => ['need.task_geography', 'need.task_country_code', 'need.exact_address'].includes(p.key));
   const mapPending = mapStepPending(place, placeState, placeChanged);
+  // Preserve an answer to a direct user question when a structural state
+  // correction changes dialogue metadata; punctuation never grants REVIEW.
   const personAsks = /[?？]\s*$/u.test(input.trim());
-  // The one fallback of the ordinary conversation: used only when the model's own reply does not ask for what is still required.
   const stillNeeded = () => {
     const key = missing.find(key => NEED_MISSING_WORDS[key]);
     return key ? `Hvala! Još mi treba ${NEED_MISSING_WORDS[key]}.` : turn.assistantMessage;
   };
   if (dialogue?.next === 'ASK') {
-    // A city alone does not answer which part of it while the map cannot open yet: a question about the place stays the model's.
+    // The structured question key may contradict facts saved before or in this
+    // turn. Keep the user's own question and a genuine scope clarification.
     const placeDetailWanted = dialogue.questionKey === 'need.task_geography' && !!place.geography && place.geography.mode !== 'REMOTE'
       && !mapCanOpen(place, false);
-    // Use the effective facts, including this very reply. A general description does not prove its scope is clear.
     const askingAlreadyKnown = dialogue.questionKey !== 'need.description' && facts.has(dialogue.questionKey);
     const clarifyingScope = turn.safety === 'CLARIFY' && dialogue.questionKey === 'need.description';
-    if (!missing.length && geography?.mode === 'REMOTE' && !clarifyingScope && !personAsks) {
-      // A complete REMOTE draft does not wait for optional questions; the review is prepared by the app, not by this reply.
-      assistantMessage = 'Super, imam sve što mi treba 🙂 Pregled zadatka pojaviće se čim ga server potvrdi, a ništa se ne objavljuje bez Vaše potvrde.';
+    if (!missing.length && geography?.mode === 'REMOTE' && !clarifyingScope) {
+      // Completeness controls the review card, not Gemini's ordinary prose.
+      // Only a structurally redundant or inapplicable question is corrected.
+      if (!personAsks && (askingAlreadyKnown || dialogue.questionKey === 'need.exact_address'))
+        assistantMessage = needNextStepMessage(place, false);
       dialogue = { ...dialogue, next: 'REVIEW', questionKey: '' };
-    } else if (askingAlreadyKnown && !placeDetailWanted && !personAsks) {
-      // Asking again for what is already known was the loop of the WI-30 check; the next real step is said instead.
-      assistantMessage = missing.length ? stillNeeded() : needNextStepMessage(place, mapPending);
+    } else if (askingAlreadyKnown && !placeDetailWanted) {
+      if (!personAsks) assistantMessage = missing.length ? stillNeeded() : needNextStepMessage(place, mapPending);
       const key = missing[0];
       dialogue = { ...dialogue, next: key ? 'ASK' : 'ACK', questionKey: key ?? '' };
-    } else if (missing.length && !turn.assistantMessage.includes('?') && !personAsks) {
-      // ASK without a question: something required is still missing, so it is asked.
-      assistantMessage = stillNeeded();
-      dialogue = { ...dialogue, questionKey: missing[0] };
     }
-  } else if (dialogue?.next === 'REVIEW' && missing.length && !turn.assistantMessage.includes('?')) {
-    // "Ready" while something required is missing is not said: the missing piece is asked.
-    assistantMessage = stillNeeded();
-  } else if (!missing.length && mapPending === true && (!personAsks || dialogue?.next === 'REVIEW')
-    && /nacrt|pregled|нацрт|преглед/iu.test(turn.assistantMessage) && !/map|мап/iu.test(turn.assistantMessage)) {
-    // AI-7: the server KNOWS a point of the current place still waits on the map, so "the draft is ready" is not said; the real
-    // next step is. Without that knowledge (no placeState) the model's reply stays. "Može li sad pregled?" answered with a review
-    // invitation gets the honest answer; an answer to another question stays the model's.
-    assistantMessage = personAsks ? 'Još ne: prvo označite i potvrdite mesto na mapi, a pregled zadatka se zatim pojavljuje sam.'
+  } else if (dialogue?.next === 'REVIEW' && missing.length) {
+    // REVIEW is a structured readiness claim. A missing required fact cannot
+    // be papered over by a question mark elsewhere in the model's prose.
+    const key = missing.find(candidate => candidate !== 'need.title' && candidate !== 'need.category' && NEED_MISSING_WORDS[candidate]);
+    assistantMessage = key ? `Hvala! Još mi treba ${NEED_MISSING_WORDS[key]}.`
+      : 'Nisam mogao da pripremim pregled zadatka. Pokušajte ponovo.';
+    dialogue = { ...dialogue, next: key ? 'ASK' : 'ACK', questionKey: key ?? '' };
+  } else if (dialogue?.next === 'REVIEW' && mapPending === true) {
+    // Map confirmation is authoritative. Ordinary ACK/ANSWER prose remains
+    // Gemini's, even when it mentions a review or a map.
+    assistantMessage = personAsks
+      ? 'Još ne: prvo označite i potvrdite mesto na mapi, a pregled zadatka se zatim pojavljuje sam.'
       : needNextStepMessage(place, true);
-    // This is guidance to the map, not a REVIEW invitation or a classification result.
-    if (dialogue?.next === 'REVIEW') dialogue = { ...dialogue, next: 'ACK', questionKey: '' };
+    dialogue = { ...dialogue, next: 'ACK', questionKey: '' };
   }
   // ACK is not permission to replace the answer with another robotic template.
   // The validated assistantMessage is already bounded and is not publication authority.

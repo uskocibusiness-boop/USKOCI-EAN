@@ -494,7 +494,7 @@ test('H/R: correct new date survives while older unrelated authoritative facts s
 test('nonsense clarification retains no model-invented business facts or taxonomy IDs',async()=>{
   const {takeConversationIntent,guardInterviewIntentOutput}=await import('../supabase/functions/_shared/conversationIntent.mjs');
   const input='asdjkl žnj';
-  const decision=takeConversationIntent({conversationIntent:{kind:'UNCLEAR',evidence:input}},input);
+  const decision=takeConversationIntent({conversationIntent:{kind:'UNCLEAR',evidence:input},claimsUnperformedAction:false},input);
   const out=guardInterviewIntentOutput({safety:'ALLOW',assistantMessage:'Šta biste želeli da uradite?',facts:[fact('need.category','Krečenje')],
     taxonomyDecisions:[{categoryId:'internal-id'}],dialogue:turn('').dialogue},decision,'NEED');
   assert.equal(out.facts.length,0); assert.equal(out.taxonomyDecisions.length,0); assert.equal(out.safety,'CLARIFY');
@@ -545,13 +545,21 @@ test('N: per-person hourly amount remains a unit amount for two people',()=>{
   assert.equal(out.proposals.find(p=>p.key==='need.price_basis').value,'HOURLY');
 });
 
-test('C/S: complete remote draft stops optional questions and retains cityless geography',()=>{
+test('C/S: a complete REMOTE draft never asks for an inapplicable private address',()=>{
   const facts=active([['need.title','Prevod teksta'],['need.category','Prevođenje'],['need.description','Prevod teksta na engleski'],['need.people_needed',1],['need.price_mode','OFFERS'],
     ['need.schedule_kind','REMOTE_ANYTIME'],['need.task_country_code','RS'],['need.task_geography',{mode:'REMOTE'}],
     ['need.handoff',{required:false}],['need.response_deadline',{kind:'NONE'}]]);
   const out=run(turn('Koja je Vaša kućna adresa?',[],'need.exact_address'),'Sve je onlajn.',facts);
   assert.equal(out.dialogue.next,'REVIEW'); assert.doesNotMatch(out.assistantMessage,/adresa|grad|\?/i);
   assert.equal(out.proposals.length,0);
+});
+
+test('a user question preserves Gemini’s answer while complete REMOTE readiness stays authoritative',()=>{
+  const answer='Ne, zadatak objavljujete Vi tek posle pregleda.';
+  const out=run(turn(answer,[],'need.people_needed','ASK'),'Da li se zadatak odmah objavljuje?',remotePhotoFacts());
+  assert.equal(out.assistantMessage,answer);
+  assert.equal(out.dialogue.next,'REVIEW');
+  assert.equal(out.dialogue.questionKey,'');
 });
 
 const remotePhotoFacts = () => active([
@@ -589,9 +597,12 @@ test('known REMOTE count and address questions still stop even when marked CLARI
   }
 });
 
-test('a complete remote task still stops optional description questions without an ambiguity decision',()=>{
-  const out=run(turn('Želite li da dodate još detalja?',[],'need.description'),'Ostalo zadržite.',remotePhotoFacts());
-  assert.equal(out.dialogue.next,'REVIEW'); assert.doesNotMatch(out.assistantMessage,/\?/u);
+test('a complete REMOTE draft keeps Gemini’s safe wording while the review card becomes ready',()=>{
+  const reply='Zabeležio sam opis. Ako želite, možete dodati još detalja.';
+  const out=run(turn(reply,[],'need.description'),'Ostalo zadržite.',remotePhotoFacts());
+  assert.equal(out.dialogue.next,'REVIEW');
+  assert.equal(out.assistantMessage,reply);
+  assert.equal(out.dialogue.questionKey,'');
 });
 
 test('transport geography preserves each independent place without inferring or copying a city',()=>{
@@ -683,7 +694,7 @@ test('draft ready for REVIEW defaults need.task_country_code to RS and preserves
   assert.equal(out.assistantMessage, naturalReply);
 });
 
-test('city-wide task with user indicating anywhere in city does not loop asking for street',()=>{
+test('a REVIEW hint cannot claim readiness or ask the user to name Gemini-generated fields',()=>{
   const cityOnlyFacts = active([
     ['need.description', 'Čišćenje stana u Novom Sadu'],
     ['need.people_needed', 1],
@@ -692,7 +703,22 @@ test('city-wide task with user indicating anywhere in city does not loop asking 
     ['need.task_geography', { mode: 'STATIONARY', start: { city: 'Novi Sad', area: 'Centar', label: 'Centar' } }],
   ]);
   const out = run(turn('Zabeležio sam, pregledajte detalje.', [], '', 'REVIEW'), 'U celom gradu, gde god odgovara.', cityOnlyFacts);
-  assert.equal(out.dialogue.next, 'REVIEW');
+  assert.equal(out.dialogue.next, 'ACK');
+  assert.equal(out.dialogue.questionKey, '');
+  assert.doesNotMatch(out.assistantMessage, /pregledajte detalje/);
+  assert.match(out.assistantMessage, /Nisam mogao da pripremim pregled zadatka/);
+  assert.equal(out.proposals.some(p=>['need.title','need.category'].includes(p.key)),false);
+});
+
+test('ordinary Gemini answers and questions remain intact without lexical review or question-mark repairs',()=>{
+  const ready=remotePhotoFacts();
+  const answer='Mesto je već potvrđeno; pregled ćete moći da otvorite kada nastavite.';
+  const keptAnswer=run(turn(answer,[], '', 'ANSWER'),'Kako ide dalje?',ready);
+  assert.equal(keptAnswer.assistantMessage,answer);
+  const question='Navedite još jednu važnu pojedinost o poslu.';
+  const keptQuestion=run({...turn(question,[], 'need.description', 'ASK'),safety:'CLARIFY'},'Potrebna mi je pomoć.',ready);
+  assert.equal(keptQuestion.assistantMessage,question);
+  assert.equal(keptQuestion.dialogue.next,'ASK');
 });
 
 // Owner, 26.11.2026: the application deadline is never asked; a complete draft goes to review, and a stated deadline is still taken.
@@ -984,6 +1010,10 @@ test('AI-7: the server state of the map and the review reaches the model and dec
   // The server knows the point still waits on the map: the claim is replaced by the true next step.
   const pending = run(turn(claim, proposals, '', 'REVIEW'), input, [], [], time, false, {confirmedSlots: [], reviewPrepared: false});
   assert.match(pending.assistantMessage, /mapi/); assert.doesNotMatch(pending.assistantMessage, /pripremljeni nacrt/);
+  const safeAck = 'Za pregled ćete još potvrditi mesto.';
+  const acknowledged = run(turn(safeAck, proposals, '', 'ACK'), input, [], [], time, false, {confirmedSlots: [], reviewPrepared: false});
+  assert.equal(acknowledged.assistantMessage, safeAck, 'a safe ACK keeps Gemini wording even while the map remains pending');
+  assert.match(acknowledged.nextStep, /mapi/);
   // The point is already confirmed for this place (facts known before the message): the model's reply is true and stays.
   const known = active(proposals.map(p => [p.key, p.value]));
   assert.equal(run(turn(claim, [], '', 'REVIEW'), 'Hvala', known, [], time, false, {confirmedSlots: ['start'], reviewPrepared: true}).assistantMessage, claim);
