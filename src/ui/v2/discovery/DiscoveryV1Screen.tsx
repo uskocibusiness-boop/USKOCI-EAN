@@ -146,22 +146,29 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
   // MAP has its own status. Only anchor recovery that actually accepted a new PAGE can clear a list failure.
   const executeMap = useCallback(async (action: () => Promise<unknown>) => {
     if (!live()) return;
+    const priorMapRead = coordinator.snapshot().screen.mapRead;
+    let changed = false;
     await settleAfter(async () => {
       const outcome = await attemptRun(async () => {
-        const pending = action(); commit();
+        const pending = action();
+        // A repeated settle over the MAP already in flight is a no-op. Publishing it would
+        // re-render the map and persist the same view twice despite no new read or state.
+        if (coordinator.snapshot().screen.mapRead !== priorMapRead) { changed = true; commit(); }
         return await pending as { kind?: string; pageApplied?: boolean };
       });
       if (!outcome.threw) {
+        if (outcome.value.kind !== 'noop' && outcome.value.kind !== 'stale') changed = true;
         if (live() && outcome.value.kind === 'applied' && outcome.value.pageApplied) setError(false);
         return;
       }
+      changed = true;
       // Ordinary MAP failures are contained by the session; rejection here is a failed traversal renewal.
       const failure = outcome.error;
       if (live()) {
         if (failure instanceof Error && failure.message === DISCOVERY_V1_FOR_ME_REFUSED) { refusal.call(); return; }
         traceDiscoveryV1('read-failed', discoveryV1ErrorCode(failure)); setError(true);
       }
-    }, () => { commit(); });
+    }, () => { if (changed) commit(); });
   }, [commit, live, refusal]);
 
   // Declared before the visit's effect, whose cleanup resets them (see `handleView` and `selectMarker` below).

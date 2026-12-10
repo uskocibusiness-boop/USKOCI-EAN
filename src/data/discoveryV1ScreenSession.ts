@@ -235,7 +235,13 @@ export function createDiscoveryV1ScreenSession(transport: DiscoveryV1OwnerTransp
     if(!view) return {kind:'noop' as const,snapshot:snapshot()};
     const wire=wireBounds(bounds(nextBounds));
     const covered=owner.snapshot().map?.coverageBounds;
-    if(!mapRead.error&&!mapRead.loading&&covered&&nearBounds(covered,wire)) return {kind:'noop' as const,snapshot:snapshot()};
+    // A quiet camera settle may be reported again while its MAP is in flight. The owner aborts
+    // the previous MAP whenever a new one starts, so repeating the same viewport here can keep
+    // the map in a loading/abort cycle. The original caller publishes its eventual answer.
+    if(mapRead.loading&&mapRetry&&!mapRetry.seed&&nearBounds(mapRetry.bounds,wire))
+      return {kind:'noop' as const,snapshot:snapshot()};
+    if(!mapRead.error&&!mapRead.loading&&covered&&nearBounds(covered,wire))
+      return {kind:'noop' as const,snapshot:snapshot()};
     const result=await readMap(wire);
     return {kind:result.kind,snapshot:snapshot()};
   }

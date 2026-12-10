@@ -117,6 +117,23 @@ test('screen-reader recording keeps the explicit review and send step',async()=>
   await press(target(h.r,'Snimite glasovnu poruku'));assert.equal(h.recorder().state.started,2);
  }finally{await h.stop();}
 });
+test('finished preview releases audio ownership and a second listen starts from the recording',async()=>{
+ const h=await fixture({screenReader:true});try{
+  await press(target(h.r,'Snimite glasovnu poruku'));
+  await press(target(h.r,'Zaustavite snimanje i pregledajte glasovnu poruku'));
+  await press(target(h.r,'Preslušajte snimak'));
+  const player=h.players.find(p=>p.state.loaded);
+  assert.ok(player);assert.equal(h.arbiter.current(),'preview');
+  await RTR.act(async()=>{player.finish();await tick();});
+  assert.equal(h.voice().recording.preview,'idle');
+  assert.equal(player.listenerCount(),0);
+  assert.equal(player.state.loaded,null);
+  assert.equal(h.arbiter.current(),null);
+  await press(target(h.r,'Preslušajte snimak'));
+  assert.equal(player.state.calls.filter(call=>call.startsWith('load:')).length,2);
+  assert.equal(h.voice().recording.preview,'playing');
+ }finally{await h.stop();}
+});
 test('late permission from a retired visit cannot clear or send the new visit hold',async()=>{
  const h=await fixture(),permission=deferred();try{
   const old=h.recorder();old.port.requestPermission=()=>permission.promise;await h.grant();await h.background('background');await h.background('active');await h.grant();
@@ -150,4 +167,3 @@ test('FA-107: write admission lost after READY ends in a visible failure; retry 
   assert.equal(h.voice().recording.phase,'idle');
  }finally{await h.stop();}
 });
-

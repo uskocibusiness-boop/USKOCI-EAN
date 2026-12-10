@@ -273,8 +273,14 @@ export function createVoiceMessageComposer(options: VoiceComposerOptions) {
         previewLoaded = true;
         unsubscribePlayer = options.player.onStatus(status => {
           if (!previewLoaded || !valid() || !lease.isCurrent()) return;
-          if (status.ended) { preview = 'idle'; previewMs = 0; void options.player.stop().catch(() => undefined); }
-          else { preview = status.playing ? 'playing' : 'paused'; previewMs = Math.max(0, Math.round(status.positionMs)); }
+          if (status.ended) {
+            // Completion owns the same terminal cleanup as an explicit stop. Keeping the
+            // player loaded here retains the shared audio lease and can replay from EOF.
+            void stopPreview().catch(() => { if (alive(g)) { fail(error('PLAYBACK_FAILED')); publish(); } });
+            publish();
+            return;
+          }
+          preview = status.playing ? 'playing' : 'paused'; previewMs = Math.max(0, Math.round(status.positionMs));
           publish();
         });
       }

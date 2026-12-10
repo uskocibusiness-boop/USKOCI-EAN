@@ -18,11 +18,14 @@ function server(state) {
       const answer = { version: 'DISCOVERY_V1', mode: 'EXACT_PUBLIC', asOf, items: rows.filter(r => r.id === request.needId), hasMore: false, nextCursor: null };
       return state.waitExact ? state.waitExact.then(() => answer) : answer;
     }
-    if (request.mode === 'MAP') return { version: 'DISCOVERY_V1', mode: 'MAP', asOf, filterKey: key, anchor: request.anchor ?? { ...anchor, filterKey: key },
+    if (request.mode === 'MAP') {
+      const answer = { version: 'DISCOVERY_V1', mode: 'MAP', asOf, filterKey: key, anchor: request.anchor ?? { ...anchor, filterKey: key },
       coverageBounds: request.bounds, effectiveGrid: 8, wholeBounds: [19.83, 45.24, 19.86, 45.27],
       buckets: [{ kind: 'TASK', key: 'task:' + id(1), point: { lat: 45.25, lng: 19.84 }, taskId: id(1) },
         { kind: 'TASK', key: 'task:' + id(2), point: { lat: 45.26, lng: 19.85 }, taskId: id(2) }],
       counts: { kind: 'exact_live', observedAt: asOf, mapped: 2, withoutPoint: 0 } };
+      return state.mapReply ? state.mapReply(request, answer) : answer;
+    }
     return { version: 'DISCOVERY_V1', mode: 'PAGE', asOf, filterKey: key, anchor: request.anchor ?? { ...anchor, filterKey: key },
       items: rows, hasMore: false, nextCursor: null,
       counts: { kind: 'exact_live', observedAt: asOf, mapped: 2, listed: 2, inArea: 2, withoutPoint: 0, undated: 2 },
@@ -69,6 +72,26 @@ test('a newer revision in the list refreshes the card from that row and keeps th
   await session.refreshMap([19.7, 45.1, 19.95, 45.35]);
   assert.equal(session.snapshot().peek, card);
   assert.equal(session.snapshot().exactTaskId, id(1));
+});
+
+test('repeated quiet settles share the pending MAP; a changed viewport supersedes it', async () => {
+  const state = { calls: {}, patch: {} };
+  const session = await chosen(state);
+  let releaseFirst;
+  const first = new Promise(resolve => { releaseFirst = resolve; });
+  state.mapReply = (request, answer) => request.bounds[0] < 19.7 ? first.then(() => answer) : answer;
+  const firstBounds = [19.6, 45.1, 19.9, 45.4];
+  const secondBounds = [19.72, 45.12, 19.98, 45.42];
+  const reading = session.refreshMap(firstBounds);
+  assert.equal(session.snapshot().mapRead.loading, true);
+  assert.equal((await session.refreshMap(firstBounds)).kind, 'noop');
+  assert.equal(state.calls.MAP, 2, 'one initial MAP and one pending MAP');
+  assert.equal((await session.refreshMap(secondBounds)).kind, 'applied');
+  releaseFirst();
+  assert.equal((await reading).kind, 'stale');
+  assert.deepEqual(session.snapshot().mapMarkers.map(marker => marker.key), [`task:${id(1)}`, `task:${id(2)}`]);
+  assert.equal(session.snapshot().mapRead.loading, false);
+  assert.equal(state.calls.MAP, 3, 'the genuinely new viewport is still read');
 });
 
 test('closing the card lets the price proof go with it', async () => {
