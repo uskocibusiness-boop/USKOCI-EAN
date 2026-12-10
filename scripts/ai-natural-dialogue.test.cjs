@@ -79,6 +79,11 @@ test('Need finish follows the model intent, not a literal phrase, and keeps Gemi
   assert.equal(asksPrice.dialogue.next,'ASK');
   assert.equal(asksPrice.dialogue.questionKey,'need.price_mode');
   assert.equal(asksPrice.assistantMessage,'Da li želite da navedete cenu ili da tražite ponude?');
+  const unclear=turn('Da li je ovo jedna usluga ili dve?',[],'need.description','CLARIFY');
+  unclear.safety='CLARIFY';
+  const clarification=run(unclear,phrase,facts,[],time,false,null,true);
+  assert.equal(clarification.dialogue.next,'CLARIFY');
+  assert.equal(clarification.assistantMessage,unclear.assistantMessage);
 });
 
 test('WI-30: a rejected place keeps Gemini’s safe question without claiming it was saved', async () => {

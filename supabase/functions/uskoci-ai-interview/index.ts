@@ -1647,10 +1647,12 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
     const remaining = needMissingFacts(effectiveNeedFacts(activeFacts, { ...turn, proposals }));
     const askedRequired = turn.dialogue?.next === 'ASK' && remaining.includes(turn.dialogue.questionKey)
       && !['need.people_needed', 'need.task_country_code'].includes(turn.dialogue.questionKey);
+    const clarifying = turn.safety === 'CLARIFY' || turn.dialogue?.next === 'CLARIFY';
     // The model's question about a genuinely missing fact stays natural; a
-    // finish request never turns an incomplete draft into a ready review.
+    // finish request never turns an unclear or incomplete draft into a ready review.
     turn = { ...turn, proposals, dialogue: turn.dialogue ? { ...turn.dialogue,
-      next: askedRequired ? 'ASK' : 'REVIEW', questionKey: askedRequired ? turn.dialogue.questionKey : '' } : undefined };
+      next: clarifying ? 'CLARIFY' : askedRequired ? 'ASK' : 'REVIEW',
+      questionKey: clarifying || askedRequired ? turn.dialogue.questionKey : '' } : undefined };
   }
   const clarification = (assistantMessage: string, code: NeedCheckCode): ParsedTurn => ({ safety: 'CLARIFY', proposals: [], assistantMessage, technicalResult: { code } });
   // A contradictory date does not erase independent budget/people/place answers.
