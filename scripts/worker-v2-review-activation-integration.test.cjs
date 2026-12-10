@@ -12,6 +12,7 @@ const snapshotDir = path.join(root, 'supabase/schema/current');
 const packageSql = fs.readFileSync(path.join(sqlDir, 'worker_v2_review_activation_integrated_20261211.candidate.sql'), 'utf8');
 const integrated = packageSql.replace(/DO \$source_only\$ BEGIN[\s\S]*?END \$source_only\$;/, '');
 const stages = [
+  ['context', 'private.worker_ai_service_mode_context_v1__6a538c502ed8e737.sql'],
   ['projection', 'private.taxonomy_review_candidate_projection_v2__bb83432f7d52dae0.sql'],
   ['ordinary', 'public.rpc_prepare_worker_ai_review_taxonomy__dd9797ee820e200c.sql'],
   ['confirmed', 'public.rpc_prepare_worker_ai_review_taxonomy_confirmed__82fdb3d56680ef9b.sql'],
@@ -52,8 +53,9 @@ async function fixture() {
       SELECT jsonb_build_object('snapshot',jsonb_build_object('version',1),'catalogFingerprint','${fingerprint}')$$;
     CREATE FUNCTION private.taxonomy_handoff_valid_v1(jsonb) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$SELECT true$$;
     CREATE FUNCTION private.taxonomy_need_classification_digest_v2(uuid,uuid) RETURNS text LANGUAGE sql STABLE AS $$SELECT 'unused'$$;
-    CREATE FUNCTION private.worker_ai_service_mode_context_v1(uuid,uuid) RETURNS jsonb LANGUAGE sql STABLE AS $$
-      SELECT '{"savedServices":[],"draftServices":[]}'::jsonb$$;
+    CREATE FUNCTION private.taxonomy_service_path_witness_v2(uuid,text) RETURNS TABLE
+      (depth integer,category_id uuid,mode_supported boolean,path_fingerprint text)
+      LANGUAGE sql STABLE AS $$SELECT 0,$1,true,'path'::text$$;
     CREATE FUNCTION private.validate_worker_areas_v1(jsonb) RETURNS jsonb LANGUAGE sql IMMUTABLE AS $$SELECT '[]'::jsonb$$;
     CREATE FUNCTION private.worker_provider_capacity_review_v1(uuid,uuid,jsonb) RETURNS jsonb LANGUAGE sql STABLE AS $$SELECT $3$$;
     CREATE FUNCTION private.taxonomy_validate_capture_v2(jsonb,text,jsonb) RETURNS jsonb LANGUAGE plpgsql AS $$
@@ -71,18 +73,28 @@ async function fixture() {
     CREATE TABLE private.worker_ai_sessions(conversation_id uuid,account_id uuid,profile_id uuid,
       revision integer,base_hash text,candidate jsonb,safety text);
     CREATE TABLE private.worker_ai_reviews(id uuid PRIMARY KEY,account_id uuid,conversation_id uuid,
-      revision integer,base_hash text,envelope jsonb,expires_at timestamptz);
+      revision integer,base_hash text,envelope jsonb,expires_at timestamptz,created_at timestamptz);
+    CREATE TABLE private.worker_ai_saves(account_id uuid,review_id uuid,client_request_id uuid,
+      receipt jsonb,created_at timestamptz);
     CREATE TABLE private.worker_ai_turns(conversation_id uuid,state text);
-    CREATE TABLE private.work_taxonomy_categories(id uuid,state text,node_kind text,canonical_key text);
+    CREATE TABLE private.work_taxonomy_categories(id uuid,state text,node_kind text,canonical_key text,
+      label text,parent_id uuid);
     CREATE TABLE private.work_taxonomy_category_modes(category_id uuid,execution_scope text);
     CREATE TABLE private.work_taxonomy_control(singleton boolean,catalog_version bigint);
     CREATE TABLE private.work_taxonomy_gemini_turn_hints_v1(id uuid,purpose text,account_id uuid,
       conversation_id uuid,source_fingerprint text,catalog_version bigint,catalog_resolution jsonb,
       proposals jsonb,created_at timestamptz);
-    CREATE TABLE private.work_taxonomy_worker_bindings_v1(owner_account_id uuid,profile_id uuid);
-    CREATE TABLE private.worker_execution_mode_choices(worker_profile_id uuid);
-    CREATE TABLE private.taxonomy_confirmed_worker_modes_v1(worker_account_id uuid);
-    CREATE TABLE private.work_taxonomy_worker_capabilities(worker_account_id uuid);
+    CREATE TABLE private.work_taxonomy_worker_bindings_v1(owner_account_id uuid,profile_id uuid,
+      source_review_id uuid,request_key uuid,bound_at timestamptz,result jsonb,catalog_version bigint);
+    CREATE TABLE private.work_taxonomy_review_batches_v1(owner_account_id uuid,source_review_id uuid,
+      request_key uuid,purpose text,result jsonb,catalog_version bigint,plans jsonb,review_digest text);
+    CREATE TABLE private.worker_execution_mode_choices(worker_profile_id uuid,worker_account_id uuid,
+      consent_source text,confirmed_at timestamptz,modes text[]);
+    CREATE TABLE private.taxonomy_confirmed_worker_modes_v1(worker_account_id uuid,active boolean,
+      source_review_id uuid,source_request_key uuid,category_id uuid,execution_scope text,
+      confirmed_at timestamptz,handoff jsonb);
+    CREATE TABLE private.work_taxonomy_worker_capabilities(category_id uuid,worker_account_id uuid,
+      excluded boolean,origin text,confirmed_at timestamptz,updated_at timestamptz);
     CREATE TABLE public.ai_conversations(id uuid,status text,account_id uuid,purpose text);
     CREATE TABLE public.app_profiles(id uuid,account_id uuid,kind text,profile_status text,
       display_name text,city text,skills text[]);
@@ -112,6 +124,7 @@ test('staged typed projection, ordinary review, confirmed review and activation 
   try {
     assert.notEqual(packageSql, integrated, 'package has an execution fence');
     assert.match(packageSql, /WORKER_V2_INTEGRATED_SOURCE_ONLY_R10_REQUIRED/);
+    assert.match(packageSql, /WORKER_V2_INTEGRATED_PREIMAGE_MISMATCH: private\.worker_ai_service_mode_context_v1/);
     const helperReferences = fs.readdirSync(snapshotDir).filter((file) => file.endsWith('.sql') &&
       fs.readFileSync(path.join(snapshotDir, file), 'utf8').includes('worker_remote_review_ready_v1(')).sort();
     assert.deepEqual(helperReferences, [
@@ -184,5 +197,21 @@ test('unexpected helper caller aborts the integrated transaction before retireme
     assert.equal((await db.query(`SELECT md5(pg_get_functiondef(
       'public.rpc_prepare_worker_ai_review_taxonomy(uuid,integer,boolean)'::regprocedure)) AS digest`)).rows[0].digest,
     '849ab0e7a7234886df50419867e7db93');
+  } finally { await db.close(); }
+});
+
+test('context preimage drift aborts the package before any V2 replacement', async () => {
+  const db = await fixture();
+  try {
+    await installSnapshot(db);
+    await db.exec('ALTER FUNCTION private.worker_ai_service_mode_context_v1(uuid,uuid) SET search_path TO pg_catalog, private');
+    await assert.rejects(db.exec(integrated),
+      /WORKER_V2_INTEGRATED_PREIMAGE_MISMATCH: private.worker_ai_service_mode_context_v1/);
+    await db.exec('ROLLBACK');
+    assert.equal((await db.query(`SELECT md5(pg_get_functiondef(
+      'public.rpc_prepare_worker_ai_review_taxonomy(uuid,integer,boolean)'::regprocedure)) AS digest`)).rows[0].digest,
+    '849ab0e7a7234886df50419867e7db93');
+    assert.notEqual((await db.query("SELECT to_regprocedure('private.worker_remote_review_ready_v1(jsonb)') AS oid")).rows[0].oid,
+      null);
   } finally { await db.close(); }
 });

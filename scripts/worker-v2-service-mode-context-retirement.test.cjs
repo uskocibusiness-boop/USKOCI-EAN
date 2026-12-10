@@ -11,8 +11,9 @@ const root = path.join(__dirname, '..');
 const source = fs.readFileSync(path.join(root,
   'supabase/schema/current/private.worker_ai_service_mode_context_v1__6a538c502ed8e737.sql'), 'utf8');
 const candidate = fs.readFileSync(path.join(__dirname,
-  'sql/worker_v2_service_mode_context_legacy_retirement_20261211.candidate.sql'), 'utf8');
-const integrated = candidate.replace(/DO \$source_only\$ BEGIN[\s\S]*?END \$source_only\$;/, '');
+  'sql/worker_v2_review_activation_integrated_20261211.candidate.sql'), 'utf8');
+const contextDefinition = candidate.match(/CREATE OR REPLACE FUNCTION private\.worker_ai_service_mode_context_v1\([\s\S]*?END \$function\$;/)?.[0];
+assert.ok(contextDefinition, 'integrated package contains the complete Worker context definition');
 const owner = '00000000-0000-4000-8000-000000000001';
 const profile = '00000000-0000-4000-8000-000000000002';
 const conversation = '00000000-0000-4000-8000-000000000003';
@@ -107,14 +108,14 @@ async function signedSave(db) {
     [profile, owner]);
 }
 
-test('fenced full definition keeps typed drafts and rejects stale owner/root context', async () => {
-  assert.match(candidate, /WORKER_V2_CONTEXT_SOURCE_ONLY_R10_REQUIRED/);
+test('integrated full definition keeps typed drafts and rejects stale owner/root context', async () => {
+  assert.match(candidate, /WORKER_V2_INTEGRATED_SOURCE_ONLY_R10_REQUIRED/);
   assert.ok(candidate.includes(crypto.createHash('md5').update(source).digest('hex')));
-  assert.doesNotMatch(candidate, /taxonomy_review_exact_projection_v1|taxonomy_risk_triage_v1|work_taxonomy_turn_hints_resolved_v1/);
+  assert.doesNotMatch(contextDefinition, /taxonomy_review_exact_projection_v1|taxonomy_risk_triage_v1|work_taxonomy_turn_hints_resolved_v1/);
   const db = await fixture();
   try {
-    await assert.rejects(db.exec(candidate), /WORKER_V2_CONTEXT_SOURCE_ONLY_R10_REQUIRED/);
-    await db.exec(integrated);
+    await assert.rejects(db.exec(candidate), /WORKER_V2_INTEGRATED_SOURCE_ONLY_R10_REQUIRED/);
+    await db.exec(contextDefinition);
     assert.deepEqual((await context(db)).unresolvedServices, [service]);
     const proposal = { schema: 'CATALOG_PROPOSAL_V2', version: 1,
       catalogFingerprint: 'f'.repeat(64), action: 'CREATE_CHILD', service,
@@ -139,7 +140,7 @@ test('signed V2 batch and binding survive, while stale digest cannot create save
   const db = await fixture();
   try {
     await signedSave(db);
-    await db.exec(integrated);
+    await db.exec(contextDefinition);
     const saved = await context(db);
     assert.deepEqual(saved.savedServices, [{ service, mode: 'REMOTE', categoryId: category }]);
     assert.deepEqual(saved.unresolvedServices, []);
