@@ -680,33 +680,6 @@
       ]
     },
     {
-      "id": "a1300000-0000-4000-8000-000000000082",
-      "parentId": "a1300000-0000-4000-8000-000000000081",
-      "kind": "SERVICE",
-      "label": "Redovno čišćenje stana",
-      "modes": [
-        "ON_SITE"
-      ]
-    },
-    {
-      "id": "a1300000-0000-4000-8000-000000000083",
-      "parentId": "a1300000-0000-4000-8000-000000000081",
-      "kind": "SERVICE",
-      "label": "Generalno čišćenje stana",
-      "modes": [
-        "ON_SITE"
-      ]
-    },
-    {
-      "id": "a1300000-0000-4000-8000-000000000084",
-      "parentId": "a1300000-0000-4000-8000-000000000081",
-      "kind": "SERVICE",
-      "label": "Čišćenje nakon selidbe",
-      "modes": [
-        "ON_SITE"
-      ]
-    },
-    {
       "id": "a1300000-0000-4000-8000-000000000085",
       "parentId": "a1300000-0000-4000-8000-000000000080",
       "kind": "SERVICE",
@@ -878,15 +851,6 @@
       "parentId": "a1300000-0000-4000-8000-000000000102",
       "kind": "SERVICE",
       "label": "Raspakivanje stvari",
-      "modes": [
-        "ON_SITE"
-      ]
-    },
-    {
-      "id": "a1300000-0000-4000-8000-000000000107",
-      "parentId": "a1300000-0000-4000-8000-000000000102",
-      "kind": "SERVICE",
-      "label": "Pomoć pri premeštanju nameštaja",
       "modes": [
         "ON_SITE"
       ]
@@ -2991,7 +2955,7 @@
     },
     {
       "id": "a1300000-0000-4000-8000-000000000350",
-      "parentId": "a1300000-0000-4000-8000-000000000256",
+      "parentId": "a1300000-0000-4000-8000-000000000257",
       "kind": "SERVICE",
       "label": "Pomoć pri popunjavanju obrazaca",
       "modes": [

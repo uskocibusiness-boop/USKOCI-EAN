@@ -70,7 +70,7 @@ test('AI-13.10 real catalog separates language pairs, specialist cleaning and or
  assert.deepEqual(catalogServiceAncestorsV2(tree,fr.id,'REMOTE').map(x=>x.categoryId),[fr.id]);
  assert.ok(!catalogServiceAncestorsV2(tree,fr.id,'REMOTE').some(x=>x.categoryId===en.id));
  assert.ok(!catalogServiceAncestorsV2(tree,find('Čišćenje nakon renoviranja').id,'ON_SITE').some(x=>x.categoryId===find('Čišćenje stambenog prostora').id));
- assert.ok(catalogServiceAncestorsV2(tree,find('Redovno čišćenje stana').id,'ON_SITE').some(x=>x.categoryId===find('Čišćenje stambenog prostora').id));
+ assert.deepEqual(catalogServiceAncestorsV2(tree,find('Čišćenje stambenog prostora').id,'ON_SITE').map(x=>x.categoryId),[find('Čišćenje stambenog prostora').id]);
  assert.deepEqual(find('Pomoć pri korišćenju telefona').modes,['ON_SITE','REMOTE']);
 });
 test('AI-13.10 directional ancestry scenarios prevent sibling, upward and GROUP matches',()=>{
@@ -132,6 +132,31 @@ test('V2 object-only leaves resolve to the retained capability while narrower sk
   assert.equal(validateCatalogProposalV2(tree,{version:seed.version,action:'REUSE_EXISTING',categoryId:parent.id,mode:'ON_SITE'}).categoryId,parent.id);
  assert.deepEqual(catalogServiceAncestorsV2(tree,find('Rastavljanje nameštaja').id,'ON_SITE').map(x=>x.categoryId),[find('Rastavljanje nameštaja').id]);
  assert.deepEqual(catalogServiceAncestorsV2(tree,find('Pranje tepiha').id,'ON_SITE').map(x=>x.categoryId),[find('Pranje tepiha').id]);
+});
+
+test('residential cleaning scope and furniture objects reuse capabilities without widening separate trades',()=>{
+ const cleaning=find('Čišćenje stambenog prostora');
+ const carrying=find('Pomoć pri nošenju stvari');
+ for(const label of ['Redovno čišćenje stana','Generalno čišćenje stana','Čišćenje nakon selidbe','Pomoć pri premeštanju nameštaja'])
+  assert.ok(!seed.nodes.some(n=>n.label===label),label);
+ for(const node of [cleaning,carrying]){
+  assert.deepEqual(node.modes,['ON_SITE']);
+  assert.equal(validateCatalogProposalV2(tree,{version:seed.version,action:'REUSE_EXISTING',categoryId:node.id,mode:'ON_SITE'}).categoryId,node.id);
+ }
+ assert.equal(find('Čišćenje nakon renoviranja').parentId,find('Čišćenje i održavanje').id);
+ assert.equal(find('Dubinsko čišćenje nameštaja i dušeka').parentId,find('Čišćenje i održavanje').id);
+ assert.equal(find('Utovar i istovar').parentId,find('Fizička pomoć').id);
+ assert.deepEqual(catalogServiceAncestorsV2(tree,find('Čišćenje nakon renoviranja').id,'ON_SITE').map(x=>x.categoryId),[find('Čišćenje nakon renoviranja').id]);
+ assert.deepEqual(catalogServiceAncestorsV2(tree,find('Utovar i istovar').id,'ON_SITE').map(x=>x.categoryId),[find('Utovar i istovar').id]);
+});
+
+test('form filling belongs to administrative support, retaining its existing identity and both modes',()=>{
+ const support=find('Administrativna podrška');
+ const forms=find('Pomoć pri popunjavanju obrazaca');
+ assert.equal(forms.parentId,support.id);
+ assert.deepEqual(forms.modes,['ON_SITE','REMOTE']);
+ for(const mode of forms.modes)assert.deepEqual(catalogServiceAncestorsV2(tree,forms.id,mode).map(x=>x.categoryId),[forms.id,support.id]);
+ assert.equal(find('Pomoć pri zakazivanju termina').parentId,find('Pomoć ljudima i domaćinstvu').id);
 });
 
 test('curated digital service coverage preserves semantic boundaries, modes and existing identity',()=>{
