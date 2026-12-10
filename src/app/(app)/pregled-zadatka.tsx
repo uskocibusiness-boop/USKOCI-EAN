@@ -50,7 +50,7 @@ import { REQUIREMENT_FACT, SUPPORT_HAS_DUTY_OPERATOR, blankList, manualCheckCopy
   ownerAddressFrame, partFact, privateReviewMap, reviewLocationReadiness, reviewRowValue, reviewTodos, todoActionLabel, type GroupedPart } from '../../ui/objava/reviewFacts';
 import { PublishedMoment } from '../../ui/objava/PublishedMoment';
 import { LocationMapPreview } from '../../ui/location/LocationMapPreview';
-import { pinOnlyLocationChange } from '../../ui/location/publicPlaceCheck';
+import { pinOnlyLocationChange, stalePlaceMention } from '../../ui/location/publicPlaceCheck';
 import { PublishButton, ReviewFactRow, ReviewFrame, ReviewMoreFacts, ReviewStatus,
   ReviewTodoList, ReviewWaysOut, reviewStyles as s, type TodoRow } from '../../ui/objava/ReviewPresentation';
 import { AddPhotos, OwnerAddress, ReviewDetail, ReviewGallery, type PreviewPart, type ReviewDetailParts } from '../../ui/objava/ReviewDetail';
@@ -101,6 +101,8 @@ function ReviewedTask({ conversationId, intakeReturn }: { conversationId: string
   const [showMore, setShowMore] = useState(false);
   // Only publication spins its button; draft save and place confirmation share the busy guard.
   const [publishing, setPublishing] = useState(false);
+  /** WI-16: the public geography before and after the last pin move saved on this screen (see `stalePlaceMention`). */
+  const [placeMove, setPlaceMove] = useState<{ before: NeedLocationInput['geography']; after: NeedLocationInput['geography'] } | null>(null);
   // The background publication check of the shown review (see `preEligible`), and whether a tap is waiting for it.
   const preCheck = useRef<{ key: string; done: Promise<void>; running: boolean } | null>(null);
   const [checkingBeforePublish, setCheckingBeforePublish] = useState(false);
@@ -369,7 +371,7 @@ function ReviewedTask({ conversationId, intakeReturn }: { conversationId: string
     locationProposal.current = { expectedRevision: locationEditor.revision, value };
     await editor.save(async () => {
       const result = await read();
-      if (current() && result.ok) setLocationEditor(null);
+      if (current() && result.ok) { setLocationEditor(null); setPlaceMove({ before: base.geography, after: next.geography }); }
       return result;
     });
   };
@@ -630,6 +632,10 @@ function ReviewedTask({ conversationId, intakeReturn }: { conversationId: string
   // The place's pencil is not drawn while anything else is in flight; while the place itself is being read it says so ("Otvaramo…"), because
   // pressing it is what started that.
   const placeBusy = editor.busy || editor.loading || editor.uncertain || lifecycleActive;
+  // WI-16 (Dopuna 10 t.29): the text the conversation wrote still names the place the pin left. Read live from the shown review,
+  // so it disappears as soon as the title and description no longer name it.
+  const reviewText = [factOf('need.title')?.value, factOf('need.description')?.value].filter((value): value is string => typeof value === 'string').join('\n');
+  const stale = placeMove ? stalePlaceMention(placeMove.before, placeMove.after, reviewText) : null;
 
   // Ordinary facts have one conversation entry below the preview. Map and photos retain
   // their dedicated confirmation controls; stored commands and uncertain outcomes stay locked.
@@ -752,6 +758,10 @@ function ReviewedTask({ conversationId, intakeReturn }: { conversationId: string
                   last={index === moreFacts.length - 1} />;
               })}
             </ReviewMoreFacts> : undefined} />
+          {stale && !command ? <Surface kind="note" tone="neutral"><View style={s.identity}>
+            <T variant="body">{`Naslov ili opis još pominje „${stale.old}“, a pin je sada u mestu „${stale.now}“.`}</T>
+            <V2Action label="Uskladite opis u razgovoru" kind="quiet" disabled={!canEdit} onPress={() => editInConversation('task.details')} />
+          </View></Surface> : null}
           {hasPhysicalMap && review.location && !command && !todos.some(todo => todo.target === 'location') ? <V2Action label={opening ? 'Otvaramo mapu…'
             : mapNeedsConfirmation ? 'Potvrdite tačke na mapi' : 'Proverite tačke na mapi'}
             kind="secondary" disabled={placeBusy || opening} onPress={() => { void openLocation(); }} /> : null}

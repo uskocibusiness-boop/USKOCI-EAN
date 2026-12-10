@@ -99,3 +99,38 @@ export function pinOnlyLocationChange(base: LocationShape, next: LocationShape):
   if (base.exactAddress !== next.exactAddress && !(a.mode === 'STATIONARY' && moved('start'))) return false;
   return true;
 }
+
+/**
+ * WI-16 (Dopuna 10 t.29): a moved pin that changed a slot's public place leaves the earlier name in the title or description the
+ * conversation wrote. The review says so before publishing, so the person can align the text in the same conversation; nothing is
+ * rewritten here and no text is classified: only the exact replaced names (neighbourhood, or city when the city changed) are looked
+ * for, as whole words. Returns the replaced name and the new place of the first slot whose old name is still in the text.
+ */
+export function stalePlaceMention(before: NeedTaskGeography | null | undefined, after: NeedTaskGeography | null | undefined,
+  text: string): { old: string; now: string } | null {
+  if (!before || !after || before.mode === 'REMOTE' || after.mode === 'REMOTE' || !text.trim()) return null;
+  const slots: LocationSlot[] = ['start', 'end', 'serviceArea',
+    ...((before.waypoints ?? []).map((_, index) => `waypoints/${index}` as LocationSlot))];
+  const point = (geography: NeedTaskGeography, slot: LocationSlot) => slot.startsWith('waypoints/')
+    ? geography.waypoints?.[Number(slot.slice('waypoints/'.length))] : geography[slot as 'start' | 'end' | 'serviceArea'];
+  const lower = text.toLocaleLowerCase('sr-Latn-RS');
+  const mentions = (name: string) => {
+    const needle = name.trim().toLocaleLowerCase('sr-Latn-RS');
+    if (needle.length < 3) return false;
+    let at = lower.indexOf(needle);
+    while (at >= 0) {
+      const left = at === 0 ? '' : lower[at - 1], right = lower[at + needle.length] ?? '';
+      if (!/[\p{L}\p{N}]/u.test(left) && !/[\p{L}\p{N}]/u.test(right)) return true;
+      at = lower.indexOf(needle, at + 1);
+    }
+    return false;
+  };
+  for (const slot of slots) {
+    const was = point(before, slot), is = point(after, slot);
+    if (!was || !is) continue;
+    const now = publicPlaceText(after, slot) ?? '';
+    const candidates = [fold(was.area) !== fold(is.area) ? was.area : undefined, fold(was.city) !== fold(is.city) ? was.city : undefined];
+    for (const name of candidates) if (name && mentions(name) && !mentions(now.split(',')[0] ?? '')) return { old: name.trim(), now };
+  }
+  return null;
+}
