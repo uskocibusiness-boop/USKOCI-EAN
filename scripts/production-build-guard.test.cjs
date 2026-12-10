@@ -237,8 +237,8 @@ test('phone preview cannot disable OTA for an unrelated package, backend or ordi
 });
 
 
-test('official preview and Expo/OTA config refuse each independent unqualified V2 gate', () => {
-  for (const key of ['EXPO_PUBLIC_APPLICATION_SERVICE_OFFER_V2', 'EXPO_PUBLIC_APPLICATION_SCOPE_V2']) {
+test('official preview and Expo/OTA config refuse the unqualified V2 service-offer gate', () => {
+  for (const key of ['EXPO_PUBLIC_APPLICATION_SERVICE_OFFER_V2']) {
     const env = { ...preview, [key]: '1' };
     const code = `USKOCI_APPLICATION_CONTRACT_NOT_QUALIFIED:${key}`;
     assert.throws(() => assertDevBuildContract(env), { message: code });
@@ -258,4 +258,12 @@ test('official preview and Expo/OTA config refuse each independent unqualified V
     }
     for (const off of [undefined, '0', 'true']) assert.doesNotThrow(() => assertCandidateContractsDisabled({ [key]: off }));
   }
+});
+
+test('Dopuna 10 t.28: a DEV build carries the qualified mixed-application contract; the store profile follows PROD', () => {
+  assert.equal(eas.build.preview.env.EXPO_PUBLIC_APPLICATION_SCOPE_V2, '1');
+  assert.equal(eas.build.production.env.EXPO_PUBLIC_APPLICATION_SCOPE_V2, undefined);
+  const without = { ...preview }; delete without.EXPO_PUBLIC_APPLICATION_SCOPE_V2;
+  assert.throws(() => assertDevBuildContract(without), { message: 'USKOCI_BUILD_CONTRACT_MISMATCH:EXPO_PUBLIC_APPLICATION_SCOPE_V2' });
+  assert.doesNotThrow(() => assertDevBuildContract({ ...preview, EXPO_PUBLIC_APPLICATION_SCOPE_V2: '1' }));
 });
