@@ -4616,3 +4616,1590 @@ Krajnji cilj nije povećavanje broja testova, commitova ili dokumenata.
 Krajnji cilj je potpuno smislen, funkcionalan, prirodan, brz, racionalizovan, stabilan, bezbedan, vizuelno usaglašen i profesionalno završen USKOČI proizvod, spreman za stvarne korisnike.
 
 Odmah nastavi izvršavanje kompletne ROOT MASTER komande sa svih devet dopuna.
+
+## Dopuna 10 — konačne vlasničke odluke, nalazi nezavisne kontrole, od checkpointa 14fd7116 — 2026-12-10
+
+> Upisano doslovno. Odluke iz ove dopune zamenjuju ranije protivrečne instrukcije o talasima distribucije, broju primalaca, prioritetima i retroaktivnoj distribuciji (vidi t. 7–12).
+
+USKOČI — ROOT MASTER DOPUNA 10
+
+KONAČNE VLASNIČKE ODLUKE, NALAZI NEZAVISNE INTEGRALNE TEHNIČKE KONTROLE I NEPOSREDNI NALOG ZA KONTINUIRANO ZAVRŠAVANJE, ČIŠĆENJE, RACIONALIZACIJU, OPTIMIZACIJU I KVALIFIKACIJU KOMPLETNOG PROIZVODA
+
+1. Neposredni izvršni nalog vlasnika
+
+Ovo je moj neposredni izvršni nalog za nastavak stvarnog razvoja postojeće aplikacije USKOČI.
+
+Nastavi izvršavanje kompletne ROOT MASTER komande, svih devet prethodnih izvršnih dopuna, centralnog CODEX_PLAN_RADA, kompletne evidencije dosadašnje realizacije, svih prethodno donetih vlasničkih odluka i svih preostalih WI obaveza.
+
+Ova Dopuna 10 ne predstavlja novi razvojni plan, novu arhitekturu, novi backlog, novu evidenciju niti zamenu kompletnog prethodnog izvršnog naloga.
+
+Ona predstavlja:
+
+- konačno razrešenje otvorenih vlasničkih pitanja;
+- preciziranje poslovnog ponašanja aplikacije;
+- objedinjavanje nalaza nezavisne tehničke revizije;
+- racionalizaciju nepotrebno komplikovanih mehanizama;
+- neposredni nalog za nastavak kompletnog postojećeg plana;
+- usmeravanje razvoja prema konačnom, profesionalnom i kvalifikovanom proizvodu.
+
+U slučaju nesaglasnosti između ranijih predloga i najnovijih izričitih vlasničkih odluka iz ove dopune, primeni najnovije vlasničke odluke.
+
+Nemoj ovu dopunu tretirati kao ograničenje rada samo na ovde navedene funkcionalnosti. Sve prethodne obaveze koje nisu izričito promenjene ostaju na snazi.
+
+2. Polazno stanje i kontinuitet razvoja
+
+Poslednji prijavljeni i nezavisno pregledani GitHub checkpoint:
+
+"14fd71166499ad7f71fd322b85ac977694257afc"
+
+Radna grana:
+
+"work/ai12-retired-profile-cleanup-20261207"
+
+Pull Request:
+
+"#70"
+
+Prema poslednjem dostavljenom izveštaju:
+
+- Lokalna kvalifikacija: 2.787/2.787 PASS.
+- GitHub CI: uspešan.
+- PR #70: otvoren, nije spojen.
+- ROOT MASTER dokument: približno 4.618 linija sa devet prethodnih dopuna.
+- Centralni CODEX_PLAN_RADA i evidencija: približno 8.981 linija.
+
+Nezavisna kontrola pregledala je navedeni checkpoint, relevantne izvorne fajlove, ROOT dokument, centralnu evidenciju, laboratorijske rezultate i povezane izvršne putanje.
+
+Pre početka rada proveri stvarno najnovije stanje radne grane, sve eventualne naknadne commitove, trenutno stanje DEV sistema, postojeće migracije, deployovane Edge funkcije i najnoviju evidenciju.
+
+Navedeni checkpoint predstavlja poslednje prijavljeno stanje, a ne nalog za vraćanje eventualno novijih ispravnih promena.
+
+Nemoj ponavljati već završene i dokazano realizovane zahvate.
+
+Razumi kompletan dosadašnji razvoj, razlog uvođenja pojedinih mehanizama, prethodne probleme, njihove uzroke, izvršene popravke i preostale međusobne zavisnosti.
+
+3. Osnovna vlasnička filozofija proizvoda
+
+USKOČI treba da predstavlja jednu smislenu, živu, funkcionalnu i povezanu mrežu ljudi za svakodnevne životne potrebe.
+
+Njegova osnovna vrednost jeste jednostavno povezivanje korisnika kojima je nešto potrebno sa korisnicima koji to mogu da urade.
+
+Ne želim nepotrebno komplikovanje poslovnog modela, proizvoljno ograničavanje korisnika, stvaranje paralelnih sistema, nepotrebne validatore, globalne blokade, rangiranja, veštačke prioritete i zaštitne mehanizme za hipotetičke probleme koji nisu stvarno utvrđeni.
+
+Ne želim da aplikacija donosi nepotrebne odluke umesto korisnika.
+
+Aplikacija treba da razume potrebu, utvrdi relevantnost, omogući pronalaženje, poveže odgovarajuće ljude i obezbedi jednostavno, pouzdano i konzistentno izvršavanje dogovorenih poslovnih tokova.
+
+Korisnici sami odlučuju da li im odgovaraju cena, termin, uslovi, konkretan zadatak ili konkretan izvršilac.
+
+Tehničke mehanizme uvodi i zadržavaj prema stvarnim potrebama sistema, a ne radi nepotrebne arhitektonske složenosti.
+
+Istovremeno, očuvaj stvarno potrebne mehanizme privatnosti, autorizacije, integriteta podataka, konkurentnog izvršavanja, finansijske i budžetske kontrole i sprečavanja stvarnih zloupotreba.
+
+---
+
+I. KONAČNE VLASNIČKE ODLUKE O MATCHINGU I DISTRIBUCIJI
+
+4. Jedinstvena relevantnost zadataka i izvršilaca
+
+Relevantnost se određuje prema postojećem jedinstvenom klasifikacionom stablu, potvrđenim sposobnostima korisnika, načinu rada, području rada i stvarnim uslovima konkretnog zadatka.
+
+Koristi postojeću jedinstvenu arhitekturu matchinga.
+
+Nemoj stvarati različite i međusobno neusaglašene definicije relevantnosti za:
+
+- MENI TREBA;
+- JA MOGU;
+- pregled ZA MENE;
+- automatske predloge;
+- matching;
+- distribuciju obaveštenja;
+- prikaz zadataka;
+- druge povezane funkcionalnosti.
+
+Razlike između ovih funkcionalnosti treba da proizlaze iz njihove stvarne namene, prava pristupa, životnog ciklusa i poslovnih uslova, a ne iz paralelnih klasifikacionih i matching sistema.
+
+Očuvaj nezavisnost ručne pretrage i ručnog prijavljivanja od automatskog matchinga.
+
+Korisnik može ručno pronaći zadatak i prijaviti se i kada nema upravo tu sposobnost u radnom profilu, uz poštovanje ostalih prethodno utvrđenih uslova prijavljivanja.
+
+5. Područje rada nije fizička lokacija izvršioca
+
+Ne želim rangiranje niti prioritet izvršilaca prema pretpostavljenoj fizičkoj udaljenosti od mesta izvršenja zadatka.
+
+Mi ne znamo gde se izvršilac trenutno fizički nalazi.
+
+Korisnik može navesti da radi na području Novog Sada, Beograda, Inđije, Rume ili više drugih gradova i područja.
+
+Iz tih podataka ne može se zaključiti iz kog grada konkretno dolazi, gde trenutno boravi niti koliko brzo može stići na mesto izvršenja zadatka.
+
+Područje rada predstavlja područje na kojem korisnik prihvata izvršavanje odgovarajućih zadataka.
+
+To nije dokaz trenutne lokacije korisnika.
+
+Svi izvršioci koji odgovaraju sposobnosti, načinu rada i području izvršenja treba da imaju ravnopravan poslovni status.
+
+Ne uvodi praćenje trenutne fizičke lokacije izvršilaca.
+
+Ne uvodi novo obavezno polje grada stanovanja.
+
+Eventualno buduće uvođenje grada stanovanja kao posebnog profilnog podatka nije predmet ove dopune i nije kriterijum za trenutni matching.
+
+Očuvaj postojeću logiku smislenog prostornog podudaranja između područja rada i geografije konkretnog zadatka, ali bez neopravdanog rangiranja izvršilaca prema udaljenosti.
+
+6. ON_SITE, REMOTE i kombinovani zadaci
+
+ON_SITE
+
+Relevantni su svi korisnici koji:
+
+- imaju odgovarajuću potvrđenu sposobnost;
+- prihvataju izvršavanje na licu mesta;
+- imaju odgovarajuće područje rada;
+- ispunjavaju ostale stvarno opravdane poslovne uslove.
+
+REMOTE
+
+Relevantni su svi korisnici koji:
+
+- imaju odgovarajuću potvrđenu sposobnost;
+- prihvataju izvršavanje na daljinu;
+- ispunjavaju ostale stvarno opravdane poslovne uslove.
+
+Ne primenjuj neopravdano geografsko ograničavanje REMOTE zadataka.
+
+Kombinovani zadaci
+
+Relevantni su svi korisnici koji mogu ponuditi makar jedan od dozvoljenih načina izvršenja.
+
+ON_SITE i REMOTE kandidati imaju ravnopravan poslovni status.
+
+Ne uvodi prioritet jedne grupe nad drugom.
+
+Ne čekaj rezultat distribucije jednoj grupi da bi započeo distribuciju drugoj.
+
+Korisnik koji odgovara prema oba načina izvršenja dobija samo jedno obaveštenje za isti događaj objavljivanja zadatka.
+
+Isto važi kada korisnik odgovara prema više međusobno povezanih sposobnosti.
+
+Kombinovani zadatak ostaje jedan zadatak sa odgovarajućim alternativnim načinima izvršenja.
+
+Ne stvaraj dva zadatka, dva nezavisna matching sistema, dve paralelne distribucije ili dva klasifikaciona čvora za istu sposobnost samo zbog različitog načina izvršenja.
+
+7. Konačna vlasnička odluka — svi relevantni korisnici odmah
+
+Definišem najjednostavniji mogući poslovni model automatske distribucije obaveštenja o novim zadacima:
+
+SVI STVARNO RELEVANTNI KORISNICI ODMAH SE OBUHVATAJU DISTRIBUCIJOM OBAVEŠTENJA O NOVOM ZADATKU.
+
+Ovo jednako važi za ON_SITE, REMOTE i kombinovane zadatke.
+
+Ako zadatku odgovara 10 korisnika, distribucija se odmah pokreće prema svih 10.
+
+Ako odgovara 100 korisnika, prema svih 100.
+
+Ako odgovara 1.000, 5.000 ili više korisnika, svi treba da budu obuhvaćeni distribucijom.
+
+Ne želim:
+
+- proizvoljne poslovne talase;
+- prvi talas od 300 izvršilaca;
+- naredne talase od 1.000 izvršilaca;
+- namerno čekanje od 30 minuta ili bilo kojeg drugog proizvoljnog vremenskog razmaka između grupa;
+- proizvoljni plafon od 10.000 primalaca po zadatku ili reviziji;
+- pauziranje distribucije zbog 500 pristiglih prijava ili nekog drugog proizvoljnog broja prijava;
+- ograničavanje broja primalaca prema broju potrebnih izvršilaca;
+- rangiranje izvršilaca radi distribucije;
+- rotiranje izvršilaca radi rešavanja veštački stvorenog prioriteta;
+- prioritet prema pretpostavljenoj udaljenosti;
+- prioritet ON_SITE nad REMOTE korisnicima;
+- nepotrebno odlaganje pojedinih grupa relevantnih korisnika.
+
+Broj potrebnih izvršilaca ne predstavlja ograničenje broja obaveštenih korisnika.
+
+Ako je za zadatak potreban jedan čovek, a postoji 500 relevantnih izvršilaca, svi odgovarajući izvršioci treba da budu obuhvaćeni distribucijom.
+
+Neće se svi koji dobiju obaveštenje prijaviti na zadatak.
+
+Nekome neće odgovarati cena, nekome termin, nekome konkretni uslovi, a neko neće biti zainteresovan.
+
+Vlasnik zadatka treba da ima mogućnost izbora između stvarno zainteresovanih izvršilaca.
+
+Ne želim da aplikacija unapred ograničava tu mogućnost.
+
+8. Ravnopravnost korisnika tokom tehničke obrade
+
+Posebno ne želim da tehnički redosled izvršavanja dovede do situacije da stalno ista prva grupa korisnika dobija obaveštenja, dok ostali relevantni korisnici ostaju uskraćeni.
+
+Na primer, ako zadatku odgovara 5.000 korisnika, ne želim sistem u kojem prvih 3.000 redovno dobije priliku, a preostalih 2.000 ne bude obavešteno samo zbog tehničkog redosleda obrade i naknadne popunjenosti zadatka.
+
+Razdvoji događaj nove objave i obuhvat relevantnih primalaca od naknadnog životnog ciklusa zadatka.
+
+Sama popunjenost tokom tehničke distribucije ne treba da postane mehanizam kojim se prva grupa primalaca poslovno privileguje.
+
+Pri otvaranju obaveštenja korisniku uvek prikaži stvarno aktuelno stanje zadatka.
+
+Ako je potraga u međuvremenu završena, korisnik ne može da se prijavi na zatvorenu potragu.
+
+Ne šalji obaveštenja koja krše prava pristupa, blokiranje korisnika, privatnost, korisnička podešavanja ili druga stvarno neophodna pravila.
+
+Pravilno obradi stvarno povlačenje zadatka, istek, gubitak relevantnosti i ostale opravdane razloge zbog kojih obaveštenje više ne sme biti isporučeno.
+
+Ne stvaraj novi komplikovani sistem rangiranja, rotacije ili upravljanja pravičnošću samo da bi rešavao posledice nepotrebnih poslovnih talasa.
+
+Osnovno rešenje jeste da svi relevantni primaoci odmah budu obuhvaćeni distribucijom.
+
+9. Tehničko paketno izvršavanje nije poslovni talas
+
+Razumem da infrastruktura ne može garantovati istovremenu fizičku isporuku svih push obaveštenja u istoj milisekundi.
+
+To nije zahtev.
+
+Zahtev jeste da se distribucija prema svim relevantnim primaocima pokrene bez namernog poslovnog odlaganja.
+
+Tehnički paketi, kratke transakcije, postojeći redovi čekanja, konkurentno izvršavanje i transportni paketi mogu postojati tamo gde imaju stvarno tehničko opravdanje.
+
+Njihov broj, veličina i konkurentnost treba da budu određeni stvarnim kapacitetom infrastrukture.
+
+Ne pretvaraj tehnički paket od 1.000 obaveštenja u poslovni talas od 1.000 korisnika.
+
+Ne povećavaj naslepo veličinu transakcija.
+
+Ne uvodi nove složene infrastrukturne sisteme radi rešavanja hipotetičkih budućih problema.
+
+Ako kasnije, sa stvarnim rastom broja korisnika i zadataka, merenja pokažu konkretne probleme, tada ćemo razmatrati dodatnu optimizaciju na osnovu stvarnih podataka.
+
+Sada želim najjednostavniji, stabilan, efikasan i racionalan sistem koji ispravno radi za stvarne potrebe aplikacije.
+
+10. ZA MENE i automatska obaveštenja — dva različita poslovna ponašanja
+
+Pregled ZA MENE i automatska obaveštenja ne predstavljaju istu stvar.
+
+ZA MENE
+
+Pregled ZA MENE treba da prikazuje sve trenutno otvorene i relevantne zadatke prema aktuelnom radnom profilu korisnika.
+
+Nije bitno da li su ti zadaci objavljeni pre ili nakon aktiviranja radnog profila ili određene sposobnosti.
+
+Ako je zadatak i dalje otvoren i korisnik mu trenutno odgovara, treba da bude vidljiv u pregledu ZA MENE.
+
+Automatska obaveštenja
+
+Automatska push obaveštenja o prilikama korisnik dobija za nove relevantne zadatke.
+
+Ne dobija retroaktivna obaveštenja o ranije objavljenim zadacima samo zato što je prvi put aktivirao radni profil ili naknadno izmenio svoje sposobnosti, način rada ili područje rada.
+
+Primer:
+
+Juče je objavljen zadatak za krečenje.
+
+Danas korisnik dodaje moleraj u svoj radni profil.
+
+Ako je jučerašnji zadatak i dalje otvoren i relevantan, pojavljuje se u njegovom pregledu ZA MENE.
+
+Međutim, sama današnja aktivacija sposobnosti ne izaziva retroaktivno push obaveštenje o jučerašnjem zadatku.
+
+Ako se sutra objavi novi odgovarajući zadatak, korisnik normalno ulazi u distribuciju obaveštenja.
+
+Ovo pravilo važi i za prvu aktivaciju profila i za sve njegove naknadne izmene.
+
+Prilikom distribucije nove objave pravilno odredi relevantne primaoce u odnosu na događaj objavljivanja, a pre stvarne isporuke proveri da li i dalje postoje potrebna prava i relevantnost.
+
+Nemoj zbog tehničkog kašnjenja distribucije uključivati korisnike kojima je stari događaj tek naknadno postao relevantan.
+
+Razlikuj retroaktivno obaveštavanje od legitimnog nastavka već započete distribucije i ponovnog pokušaja neuspele isporuke.
+
+Ne dupliraj obaveštenje samo zbog izmene revizije zadatka ili radnog profila.
+
+Ova odluka ne ukida postojeća opravdana obaveštenja o porukama, prijavama, Dogovorima, promenama uslova, otkazivanjima i drugim stvarnim poslovnim događajima.
+
+11. Racionalizacija ponovne obrade nakon izmene radnog profila
+
+Nezavisna kontrola identifikovala je ozbiljan potencijalni problem masovnog vraćanja prethodno obrađenih zadataka u red nakon izmene velikog broja radnih profila.
+
+U posebnom laboratorijskom scenariju sa masovnom izmenom 30.000 radnih profila broj zadataka dospelih za obradu je rastao.
+
+U skladu sa najnovijim vlasničkim odlukama, sama promena radnog profila više ne predstavlja razlog za ponovnu automatsku distribuciju svih prethodno objavljenih zadataka.
+
+Dubinski sagledaj kompletne postojeće requeue mehanizme, trigere, SQL funkcije, Cron poslove, redove čekanja, matching, ZA MENE, postojeće predloge i sve međusobne zavisnosti.
+
+Utvrdi koje ponovne obrade imaju stvarno opravdanje, a koje predstavljaju posledicu ranijeg poslovnog modela.
+
+Izmena radnog profila treba da utiče na:
+
+- aktuelnu relevantnost korisnika;
+- njegov pregled ZA MENE;
+- relevantnost budućih zadataka;
+- postojeće opravdane poslovne i tehničke tokove.
+
+Ne treba bez opravdanja ponovo obrađivati hiljade ranijih zadataka i sve njihove potencijalne izvršioce.
+
+Gde god je moguće, koristi aktuelne podatke iz postojeće arhitekture i racionalno osvežavanje relevantnih rezultata.
+
+Ne uvodi nove paralelne evidencije, redove ili matching sisteme da bi održavao ponašanje koje više nije potrebno.
+
+Kvalifikuj masovne aktivacije profila, izmene sposobnosti, područja rada, načina rada, deaktiviranje sposobnosti i kontinuirani priliv novih zadataka.
+
+---
+
+II. PROPUSNOST, REDOVI ČEKANJA I INFRASTRUKTURA
+
+12. Ukupna propusnost distribucije
+
+Nisam definisao poslovni globalni plafon od 1.000 obaveštenja u minuti za celu aplikaciju.
+
+Ukupna propusnost treba da bude određena stvarnim održivim kapacitetom infrastrukture, stvarnim ograničenjima transportnog provajdera i normalnim funkcionisanjem aplikacije.
+
+Nezavisna kontrola utvrdila je da je "workerNotifyPerTransaction = 1000" istorijski uveden zbog konkretnog problema sa zaključavanjima PostgreSQL baze.
+
+Ograničenje pojedinačne transakcije imalo je tehničko opravdanje, ali se u kombinaciji sa učestalošću Cron obrade praktično pretvorilo u ograničenje ukupne propusnosti.
+
+To su dve različite stvari.
+
+Integralno sagledaj:
+
+- workerNotifyPerTransaction;
+- workerDailyCap;
+- remoteWaveSize;
+- remoteNextWaveSize;
+- sve vremenske razmake i uslove postojećih talasa;
+- postojeće plafone distribucije;
+- tickBudgetSeconds;
+- Cron učestalost i izvršne putanje;
+- zaključavanja;
+- prostor za zajedničke brave;
+- trajanje transakcija;
+- broj i opravdanost pojedinačnih transakcija;
+- paralelno izvršavanje;
+- kontinuitet pražnjenja redova;
+- push transport;
+- ponašanje nakon greške;
+- ponovne pokušaje;
+- sprečavanje duplikata;
+- uticaj distribucije na ostale poslovne operacije.
+
+Ukloni proizvoljna poslovna ograničenja koja više nisu u skladu sa ovom dopunom.
+
+Zadrži potrebne tehničke granice tamo gde imaju konkretno dokazano opravdanje.
+
+Racionalizuj postojeći sistem tako da se obrada nastavlja dok postoji posao i infrastruktura ima raspoloživ kapacitet.
+
+Ne želim nepotrebno čekanje sledećeg minuta između tehničkih paketa ako prethodni paket može biti završen i obrada bezbedno nastavljena.
+
+Istovremeno, ne dozvoli da distribucija preoptereti bazu ili ozbiljno uspori normalno korišćenje aplikacije.
+
+Nemoj proizvoljno propisivati broj paralelnih transakcija. Utvrdi ga merenjima.
+
+13. Integralna laboratorijska kvalifikacija distribucije
+
+Prema nezavisnoj kontroli, prethodno laboratorijsko okruženje obuhvatilo je:
+
+- 50.000 sintetičkih korisnika;
+- 30.000 radnih profila;
+- 5.000 otvorenih zadataka;
+- 117.118 generisanih obaveštenja;
+- 120 uzastopnih ciklusa;
+- prosečno trajanje ciklusa smanjeno sa približno 26 na 8,9 sekundi;
+- nula evidentiranih duplikata i grešaka u navedenom testu.
+
+Međutim, prethodna raspodela ishoda pokazala je:
+
+- 1.401 zadatak za koji su generisana obaveštenja;
+- 921 zadatak bez podobnog izvršioca;
+- 2.000 još neobrađenih zadataka;
+- 678 nedovoljno razjašnjenih preostalih ishoda.
+
+Razjasni i dokaži kompletnu raspodelu ishoda, bez neobjašnjenih ostataka.
+
+Ponovi odgovarajuću kvalifikaciju nakon usaglašavanja sistema sa najnovijim vlasničkim odlukama.
+
+Kvalifikuj stvarno pražnjenje reda, kontinuirani priliv novih zadataka, istovremene objave, masovne izmene profila, velike REMOTE skupove, kombinovane zadatke, oporavak posle greške i normalno korišćenje aplikacije tokom opterećenja.
+
+Posebno izmeri koliko vremena prolazi od objavljivanja zadatka do obuhvata svih relevantnih primalaca i do predaje obaveštenja transportnom sistemu.
+
+Razlikuj:
+
+- pronalaženje relevantnog korisnika;
+- generisanje prilike;
+- evidentiranje in-app obaveštenja;
+- predaju push transportu;
+- prihvatanje od strane transportnog provajdera;
+- potvrđene i neuspešne transportne ishode;
+- stvarni prijem na fizičkom telefonu.
+
+Ne predstavljaj 117.118 generisanih obaveštenja kao dokaz da je 117.118 push obaveštenja stvarno isporučeno na fizičke telefone.
+
+Ne predstavljaj laboratorijski kapacitet kao potvrđeni produkcioni kapacitet.
+
+Ne optimizuj sistem samo radi boljeg sintetičkog rezultata ako time narušavaš stvarno poslovno ponašanje.
+
+---
+
+III. JEDINSTVENA KLASIFIKACIJA I AI RAZGOVORI
+
+14. Završavanje jedinstvenog V2 klasifikacionog stabla
+
+Nastavi završavanje i racionalizaciju postojeće jedinstvene V2 klasifikacione arhitekture.
+
+Klasifikaciono stablo treba da bude smisleno, dovoljno precizno, prirodno proširivo i međusobno usaglašeno kroz sve delove aplikacije.
+
+Ne želim da se za svaki pojedinačni zadatak, svaku jezičku formulaciju ili svaki drugačiji naziv automatski pravi novi čvor.
+
+Gemini treba da razume stvarno značenje i obim sposobnosti.
+
+Ako postoji odgovarajući čvor, treba koristiti njegov postojeći identitet.
+
+Ako postoji odgovarajući širi ili uži čvor, treba razumeti stvarni odnos i izabrati odgovarajuću klasifikaciju.
+
+Ako ne postoji odgovarajući čvor, Gemini može predložiti novu smislenu granu postojećeg stabla.
+
+Novi čvor mora predstavljati stvarno opravdano proširenje, a ne jezički duplikat postojećeg čvora.
+
+Gemini treba da vidi relevantne aktuelne čvorove pre donošenja konačne odluke.
+
+Ne želim vraćanje:
+
+- regex klasifikatora;
+- hardkodovanih sinonimskih lista;
+- leksičkih zabrana;
+- hardkodovanih lista nejasnih naziva;
+- paralelnih klasifikacionih sistema;
+- nepotrebnih globalnih zaključavanja;
+- zastarelih post-save klasifikacionih mehanizama;
+- drugih prethodno uklonjenih sistema koji nepotrebno poništavaju ispravno razumevanje korisnika.
+
+Server treba da obezbedi integritet upisa, postojeće identitete, autorizaciju, konzistentnost i konkurentno izvršavanje.
+
+Ne treba da predstavlja dodatni proizvoljni jezički klasifikator koji odbija ispravne semantičke odluke Geminija.
+
+15. Semantički duplikati, roditeljski čvorovi i potomci
+
+Posebno sagledaj evidentirane slučajeve potencijalno preklapajućih sposobnosti, kao što su krojačke usluge i popravka odeće.
+
+Nemoj automatski zaključiti da su dve jezički slične sposobnosti identične.
+
+Utvrdi da li predstavljaju:
+
+- istu sposobnost;
+- širu i užu sposobnost;
+- različite, ali povezane sposobnosti;
+- stvarno nezavisne sposobnosti.
+
+Očuvaj dinamičko nasleđivanje odgovarajućih potomaka za korisnike koji su zaista potvrdili širu sposobnost.
+
+Ako se postojeće stablo kasnije smisleno proširi, korisnik koji je potvrdio odgovarajuću širu sposobnost ne treba bez potrebe ponovo da pravi radni profil.
+
+Istovremeno, ne pripisuj korisniku sposobnosti koje nikada nije potvrdio samo zato što pripadaju nekoj širokoj administrativnoj kategoriji.
+
+Posebno kvalifikuj situaciju kada dva nezavisna AI razgovora istovremeno predlože praktično istu novu sposobnost pod različitim nazivima.
+
+Sagledaj stvarni trenutak REUSE/CREATE odluke, relevantne aktuelne čvorove, postojeće revizije, konkurentni Save i Publish, zaključavanja i konačni upis.
+
+Reši stvarni problem bez nepotrebnog globalnog zaključavanja kompletnog kataloga i bez stvaranja nove paralelne semantičke arhitekture.
+
+16. Kontinuitet klasifikacije kroz kompletne razgovore
+
+Završi LIVE kvalifikaciju kontinuiteta klasifikacije kroz više poteza razgovora MENI TREBA i JA MOGU.
+
+Potrebno je dokazati kompletan tok:
+
+- razumevanje korisnika;
+- izbor postojeće sposobnosti;
+- predlaganje nove sposobnosti kada je opravdano;
+- nastavak razgovora;
+- dopunjavanje;
+- pojedinačna izmena prethodno utvrđenih podataka;
+- korisničko potvrđivanje;
+- Save;
+- Publish;
+- konačni upis;
+- radni profil;
+- matching;
+- pregled ZA MENE;
+- pretraga;
+- distribucija novih relevantnih zadataka.
+
+Očuvaj prethodno utvrđene podatke dok korisnik stvarno ne zatraži njihovu izmenu.
+
+Ne poništavaj kompletnu klasifikaciju zbog nevezane promene lokacije, cene, termina, opisa, načina rada ili drugog podatka.
+
+Koristi smislene delta izmene.
+
+Ne prenosi automatski nacrte između razgovora MENI TREBA i JA MOGU.
+
+Ne uvodi automatsko prebacivanje razgovora.
+
+Očuvaj prethodno utvrđenu razliku između AI predloga i stvarnog korisničkog potvrđivanja.
+
+17. Prirodnost Gemini razgovora
+
+Želim da Gemini bude prijatan, prirodan, inteligentan i kontekstualno dosledan sagovornik.
+
+Ne želim da razgovor liči na popunjavanje hladnog tehničkog formulara, niz unapred napisanih pitanja ili komunikaciju u kojoj korisnik mora da razume tehničku strukturu aplikacije.
+
+Gemini treba prirodno da vodi razgovor, razume šta korisnik želi, pamti već utvrđene podatke i postavlja samo stvarno potrebna pitanja.
+
+Ne treba da ponavlja pitanja na koja je korisnik već odgovorio.
+
+Ne treba da pita stvari koje može pouzdano razumeti iz prethodno rečenog.
+
+Ne treba da izmišlja podatke, uslove ili sposobnosti.
+
+Ako korisnik u jednoj poruci navede više podataka ili sposobnosti, Gemini treba da ih smisleno obradi zajedno.
+
+Ako korisnik navede da nešto radi, a postoji korisna potreba za dodatnim razjašnjenjem obima sposobnosti, Gemini može prirodno postaviti odgovarajuće pitanje.
+
+Ne treba nepotrebno ispitivati korisnika o opremi, iskustvu, vozilima, alatima, stalnoj dostupnosti ili drugim prethodno povučenim strukturama.
+
+Očuvaj prirodan srpski jezik i postojeće poslovno oslovljavanje korisnika sa Vi, Vam i Vas.
+
+Poruke treba da budu kratke, razgovorne i razumljive, bez izlaganja internih tehničkih termina i struktura.
+
+Kvalifikacija prirodnosti razgovora ne može se zasnivati samo na činjenici da Gemini proizvodi ispravan JSON.
+
+Potrebno je proveriti stvarno korisničko iskustvo kroz realne višepotezne razgovore.
+
+18. Gemini odgovor nakon stvarne serverske operacije
+
+Prema dosadašnjoj evidenciji, implementiran je mehanizam u kojem Gemini može dobiti strukturisan rezultat neuspešne serverske operacije i na osnovu njega formulisati smislen konačni odgovor.
+
+Zadrži i racionalizuj taj princip.
+
+Ne želim situaciju u kojoj Gemini korisniku kaže da je nešto uspešno izvršeno, server zatim odbije operaciju, a aplikacija korisniku prikaže hladnu tehničku poruku koja nema smislen odnos sa prethodnim razgovorom.
+
+Konačni korisnički odgovor mora odgovarati stvarnom ishodu operacije.
+
+Dodatni Gemini poziv koristi kada je stvarno potreban za smisleno završavanje razgovora ili obradu stvarnog tehničkog rezultata.
+
+Nemoj uvoditi dodatni Gemini poziv pri svakom potezu ako za njim nema potrebe.
+
+Nemoj uvoditi nove kompleksne sisteme automatskog prepisivanja i ispravljanja AI odgovora.
+
+19. Vlasnička odluka — Gemini izlazni tokeni
+
+Odobravam povećanje postojećeg maksimalnog izlaznog limita sa 2.048 na 4.096 tokena.
+
+Ovo predstavlja maksimalno dozvoljeni prostor za kompletan odgovor, a ne ciljanu dužinu korisnički vidljive poruke.
+
+Ne želim da se kompleksan ispravan odgovor nepotrebno prekine zbog preniskog tehničkog limita.
+
+Posebno je važno omogućiti obradu situacija u kojima korisnik navodi veliki broj sposobnosti, više načina rada, više područja rada ili kompleksan zadatak.
+
+Pre i nakon promene proveri:
+
+- kompatibilnost stvarno korišćenog Gemini modela;
+- odgovarajuća podešavanja modela;
+- stvarne izlazne limite;
+- JSON strukturu;
+- parsiranje;
+- završetak odgovora;
+- ponašanje pri dostizanju limita;
+- povezanost sa postojećim kešom;
+- Save i Publish operacije;
+- uticaj na brzinu i stvarne troškove.
+
+Ako odgovor dostigne tehnički limit, ne dozvoli upis nekompletnog ili neispravnog strukturisanog rezultata.
+
+Gemini i dalje treba da daje kratke i prirodne korisničke odgovore.
+
+Odobrenje povećanja izlaznog limita ne predstavlja odobrenje povećanja ukupnog AI budžeta.
+
+Očuvaj postojeće stvarne budžetske kontrole.
+
+20. Optimizacija AI konteksta i performansi
+
+Prema nezavisnoj kontroli prethodna merenja pokazala su:
+
+- vreme do prvog tokena približno 2,3–15,7 sekundi;
+- prosečan ulaz približno 12.400 tokena;
+- maksimalni evidentirani ulaz približno 41.700 tokena;
+- 826 analiziranih poziva;
+- 95% izlaza kraćih od približno 872 tokena;
+- najveći evidentirani izlaz približno 1.810 tokena;
+- preostali testni budžet približno 14 USD prema tadašnjoj evidenciji.
+
+Proveri aktuelno stanje i nemoj stare podatke predstavljati kao trenutne bez odgovarajućeg readbacka.
+
+Dubinski sagledaj količinu ulaznog konteksta, sistemske instrukcije, istoriju razgovora, postojeće keširanje, relevantne čvorove klasifikacije, ponovljene operacije i nepotrebna čitanja.
+
+Racionalizuj ono što je stvarno nepotrebno.
+
+Nemoj slepo smanjivati kontekst tako da Gemini izgubi sposobnost razumevanja korisnika, kontinuiteta razgovora ili tačne klasifikacije.
+
+Razlikuj vreme pripreme zahteva, vreme čekanja provajdera, vreme generisanja, serversku obradu i vreme do stvarnog korisnički vidljivog odgovora.
+
+Ne pripisuj kompletnu latenciju aplikaciji ako je njen stvarni uzrok kod provajdera.
+
+Ne pripisuj kompletnu latenciju provajderu ako u našoj aplikaciji postoje nepotrebni pozivi, veliki kontekst, zastarele operacije ili druga stvarna uska grla.
+
+Završi racionalizaciju postojeće AI arhitekture bez nepotrebnog uvođenja novih mehanizama.
+
+---
+
+IV. MAPA, PRETRAGA, PINOVI, KARTICE I CENE
+
+21. Dubinska popravka mape
+
+Na fizičkom telefonu primećeno je:
+
+- seckanje mape;
+- treperenje pinova;
+- nepotrebno ponovno učitavanje;
+- nestabilno ponašanje pri pomeranju i zumiranju;
+- zaglavljivanje nakon izbora pina i zatvaranja kartice;
+- nepravilno vraćanje prethodnog prikaza.
+
+Nezavisna tehnička kontrola identifikovala je konkretan problem u sledećim fajlovima i povezanim izvršnim tokovima:
+
+- discoveryV1ScreenSession.ts;
+- DiscoveryV1PresentationBridge.tsx;
+- DiscoveryV1ServerMarkerLayer.tsx;
+- DiscoveryPeek.tsx;
+- discoveryV1Contract.ts.
+
+Posebno je identifikovan "freshPublicRead()" mehanizam koji pri prihvatanju novog PAGE ili MAP rezultata može nepotrebno poništiti prethodno potvrđenu cenu izabranog zadatka, čak i kada njegov identitet i relevantna revizija nisu promenjeni.
+
+Gubitak potvrde cene zatim utiče na stanje kartice, selektovanog pina i formiranje GeoJSON izvora.
+
+Nakon toga mogu nastati dodatna čitanja istog zadatka i novo formiranje prikaza.
+
+Sagledaj kompletan uzročni lanac.
+
+Ne popravljaj samo jedan vidljivi simptom.
+
+Posebno utvrdi stvarni razlog potpunog zaglavljivanja mape nakon zatvaranja kartice.
+
+Ne proglašavaj ga otklonjenim samo zato što je pronađen problem povezan sa cenom i ponovnim formiranjem pinova.
+
+22. Ispravno upravljanje stanjem mape
+
+Zadrži postojeću MapLibre/PostGIS arhitekturu ako stvarna merenja ne pokažu potrebu za njenom promenom.
+
+Postojeća arhitektura već omogućava prostorne upite, serverske klastere, relevantne prostorne markere i odvojena čitanja mape i liste.
+
+Ne treba učitavati kompletnu Srbiju i sve njene zadatke na svaki pojedinačni telefon.
+
+Potrebno je racionalizovati upravljanje postojećim podacima, stanje kamere i relevantno područje prikaza.
+
+Očuvaj poslednje validne i dozvoljene podatke tokom običnog osvežavanja.
+
+Ne briši kompletan prikaz zato što je započeto novo čitanje.
+
+Identične rezultate ne pretvaraj nepotrebno u potpuno novi GeoJSON izvor.
+
+Promena jednog izabranog pina, kartice ili njegove cene ne treba da izaziva ponovno formiranje kompletnog sloja svih drugih pinova.
+
+Potvrđenu cenu i relevantno stanje zadatka veži za njegov stvarni identitet, reviziju i druge zaista relevantne podatke, a ne za proizvoljnu generaciju čitanja mape.
+
+Ako nova autoritativna revizija nije poznata, izvrši potrebno osvežavanje bez nepotrebnog uništavanja prethodno validnog prikaza.
+
+Stvarna izmena, povlačenje, istek, blokiranje ili gubitak prava pristupa moraju imati prednost nad zastarelim prikazom.
+
+Ne pravi novi paralelni sistem za potvrđivanje cene.
+
+Ne pravi paralelnu arhitekturu mape ili prostorne pretrage.
+
+23. Kamera, klasteri i fizička kvalifikacija
+
+Posebno kvalifikuj:
+
+- otvaranje mape;
+- brzo i sporo pomeranje kamere;
+- zumiranje;
+- ponašanje klastera;
+- preklapanje pinova;
+- više zadataka na bliskim lokacijama;
+- uzastopno biranje različitih pinova;
+- otvaranje i zatvaranje kartice;
+- ponovno pomeranje kamere nakon zatvaranja kartice;
+- promenu filtera;
+- prelazak između mape i liste;
+- pristizanje rezultata van redosleda;
+- slabiju mrežu;
+- gubitak mreže;
+- ponovno uspostavljanje veze;
+- navigaciju na drugi ekran i povratak;
+- stvarne izmene zadataka dok je mapa otvorena.
+
+Zatvaranje kartice mora pouzdano osloboditi kameru i kontrole mape.
+
+Korisnik treba da ima stabilan, fluidan i profesionalan osećaj korišćenja mape.
+
+Ne želim da vidljivi pinovi nestaju i ponovo se pojavljuju bez opravdanog razloga.
+
+Izmeri broj upita, broj nepotrebnih renderovanja, formiranje GeoJSON izvora, stabilnost kamere i ponašanje na stvarnim Android uređajima.
+
+24. Cena i osnovica cene kroz sve tokove
+
+Dovrši WI-22 i sve povezane tokove cena.
+
+Očuvaj prethodno utvrđene modele HOURLY, TOTAL, PER_PERSON i OFFERS.
+
+Usaglasi stvarnu cenu, režim cene i osnovicu kroz:
+
+- AI razgovor;
+- završni pregled;
+- objavljivanje;
+- listu zadataka;
+- mapu;
+- pin;
+- karticu;
+- detalje zadatka;
+- prijavu;
+- izbor izvršioca;
+- Dogovor;
+- izmene Dogovora.
+
+Ne dozvoli da osvežavanje nezavisnog podatka neopravdano poništi potvrđenu cenu.
+
+Ne dozvoli da različiti delovi aplikacije za isti identitet i reviziju zadatka prikazuju međusobno protivrečne cene.
+
+---
+
+V. RADNI PROFILI, PRIJAVE I IZBOR IZVRŠILACA
+
+25. Radni profil
+
+Zadrži princip da aktivni radni profil namenjen automatskom povezivanju treba da ima najmanje jednu stvarno potvrđenu sposobnost.
+
+Potpuno prazan profil nema stvarnu osnovu za automatski matching.
+
+Istovremeno, nemoj ovo pravilo neopravdano pretvarati u dodatno ograničavanje ručnih prijava.
+
+Kvalifikuj radne profile sa većim brojem sposobnosti.
+
+Prethodno ograničenje od 12 sposobnosti je povučeno.
+
+Prema poslednjoj evidenciji postoji tehnička granica od 100 sposobnosti i 200 kombinacija sposobnosti i načina rada.
+
+Nemoj vraćati staro proizvoljno ograničenje od 12.
+
+Proveri realno ponašanje većih profila kroz AI razgovor, pregled, potvrđivanje, Save, čitanje, izmene, matching i prikaz na telefonu.
+
+Ako postoje druge tehničke granice koje nepotrebno sprečavaju stvarno korišćenje, utvrdi njihov konkretan razlog i racionalizuj ih bez nasumičnog uklanjanja potrebnih ograničenja.
+
+Očuvaj:
+
+- potvrđivanje sposobnosti;
+- smisleno nasleđivanje potomaka;
+- način rada po sposobnosti;
+- područje rada;
+- pravno svojstvo PRIVATE/BUSINESS/UNKNOWN po usluzi;
+- biografiju;
+- prethodno utvrđene postupke aktivacije i izmene.
+
+UNKNOWN ne treba da aktivira sposobnost koja zahteva potvrđeno pravno svojstvo.
+
+Ne vraćaj uklonjenu stalnu dostupnost, HITNO/NEHITNO, Mogu odmah, inventare opreme, vozila, timova i druge prethodno povučene strukture.
+
+26. Biografija i razgovor JA MOGU
+
+Završi postojeći model u kojem Gemini prirodno upoznaje stvarne sposobnosti korisnika i na kraju razgovora može predložiti smislen opis njegovog radnog profila.
+
+Korisnik treba da može potvrditi predloženu biografiju, zatražiti njenu izmenu ili dostaviti sopstveni tekst kroz postojeći razgovor.
+
+Ne vraćaj stari paralelni editor profila niti prethodno uklonjene mehanizme automatskog serverskog dopisivanja biografije.
+
+Biografija ne treba da sadrži izmišljene sposobnosti, iskustva ili podatke koje korisnik nije pružio.
+
+Sačuvaj smislen kontinuitet biografije i radnog profila nakon pojedinačnih izmena sposobnosti.
+
+27. Ručna prijava i direktno dodavanje sposobnosti
+
+Očuvaj nezavisnost ručne prijave od automatskog matchinga.
+
+Korisnik može pronaći zadatak i ručno se prijaviti iako nema upravo tu uslugu u radnom profilu, uz prethodno utvrđena pravila prijavljivanja.
+
+Samostalna prijava ne treba automatski da izmeni radni profil.
+
+Završi postojeći tok „Dodaj u profil“ nakon prijave kroz jedinstvenu V2 arhitekturu.
+
+Ne prenosi nacrte automatski između MENI TREBA i JA MOGU.
+
+Ne pokreći automatski Gemini razgovor bez stvarne potrebe i korisničke radnje.
+
+Proveri da direktno dodavanje sposobnosti koristi isti katalog, isti identitet sposobnosti, odgovarajući način rada i postojeće poslovne uslove kao ostali tokovi.
+
+Ukloni stvarno nepotrebne preostale V1 rezervne putanje nakon dokazane V2 kvalifikacije.
+
+28. APPLICATION_SCOPE_V2 i kombinovane prijave
+
+Prema nezavisnoj kontroli, "APPLICATION_SCOPE_V2" je još isključen u postojećim izgradnjama aplikacije.
+
+Serverska podrška postoji, ali potpuni mobilni tok još nije kvalifikovan.
+
+To predstavlja otvorenu funkcionalnu celinu proizvoda.
+
+Završi i kvalifikuj sve tri varijante zadataka:
+
+- ON_SITE;
+- REMOTE;
+- kombinovane.
+
+Sagledaj kompletne tokove:
+
+- klasifikacija;
+- objavljivanje;
+- matching;
+- distribucija;
+- ZA MENE;
+- pretraga;
+- prikaz;
+- prijava;
+- izbor ponuđenog načina izvršenja;
+- verzija prijave;
+- izbor kandidata;
+- broj mesta;
+- popunjenost;
+- zamena izvršioca;
+- formiranje Dogovora;
+- pristup lokaciji;
+- izmena uslova;
+- otkazivanje;
+- završavanje;
+- ocenjivanje.
+
+Izabrani način izvršenja mora biti konzistentan kroz prijavu, izbor kandidata i konkretan Dogovor.
+
+Ne uklanjaj build zaštitu pre potrebne kvalifikacije, ali nemoj ni ostaviti funkcionalnost trajno isključenu.
+
+Završi je i omogući na odgovarajućem DEV buildu.
+
+---
+
+VI. LOKACIJE, ADRESE I ŽIVOTNI CIKLUS ZADATAKA
+
+29. WI-16 — pomeranje pina i neposredno objavljivanje
+
+Nezavisna kontrola identifikovala je otvoreni scenario u kojem korisnik promeni pin u završnom pregledu i odmah objavi zadatak bez dodatne poruke Geminiju.
+
+Postojeći nacrt može u naslovu ili opisu sadržati prethodno mesto, dok potvrđeni pin pokazuje novo mesto izvršenja.
+
+Posebno kvalifikuj ovaj scenario.
+
+Naslov, opis, javno mesto, javna geografija, privatna adresa i potvrđeni pin ne smeju biti međusobno protivrečni.
+
+Proveri tok:
+
+- prethodno formiran nacrt;
+- otvaranje završnog pregleda;
+- pomeranje pina;
+- određivanje odgovarajućeg grada i naselja;
+- potvrđivanje lokacije;
+- neposredno objavljivanje bez dodatnog AI poteza;
+- konačni upis;
+- javni prikaz;
+- matching;
+- distribucija;
+- pristup privatnoj adresi kroz odgovarajući Dogovor.
+
+Ne uvodi novi univerzalni tekstualni klasifikator za automatsko menjanje svih opisa.
+
+Reši stvarni problem kroz postojeće tokove, postojeću strukturu podataka i smisleno usaglašavanje pregleda i objavljivanja.
+
+Očuvaj prirodan opis zadatka i ne uklanjaj informacije o mestima kada su zaista sastavni deo opisa samog posla.
+
+30. Geografski modeli i privatnost
+
+Očuvaj postojeće modele:
+
+- STATIONARY;
+- AREA_BASED;
+- POINT_TO_POINT;
+- MULTI_STOP;
+- REMOTE;
+- odgovarajuće kombinovane varijante tamo gde su poslovno dozvoljene.
+
+Kvalifikuj nezavisnu promenu pojedinačnih tačaka A–B i MULTI_STOP zadataka.
+
+Ne dozvoli da promena jedne tačke neopravdano poništi ili izmeni ostale tačke.
+
+Kod fizičkih zadataka javno se prikazuje odgovarajuća približna lokacija prema prethodno utvrđenim pravilima.
+
+Tačna privatna lokacija dostupna je samo ovlašćenim učesnicima odgovarajućeg potvrđenog ON_SITE Dogovora.
+
+REMOTE Dogovor ne treba da zahteva fizičku adresu niti da otkriva privatne podatke o lokaciji koji nisu relevantni za takav način izvršenja.
+
+Kvalifikuj privatnost kroz mapu, listu, detalje zadatka, API, prijave, izbor kandidata, Dogovor, izmene Dogovora i sva relevantna izvršna prava.
+
+Nemoj rešavati privatnost samo vizuelnim sakrivanjem podatka na klijentu ako je podatak neovlašćeno dostupan drugim izvršnim putem.
+
+31. Termini, istek i uklanjanje posebnog roka za prijave
+
+Očuvaj vlasničku odluku o uklanjanju posebnog zastarelog roka za prijave.
+
+Vremensko ponašanje zadatka treba da proizlazi iz njegovog stvarnog termina, roka izvršenja, fleksibilnosti, stanja potrage i postojećih Dogovora.
+
+Ne vraćaj dodatni nezavisni vremenski sistem koji se sukobljava sa stvarnim terminom izvršenja.
+
+Očuvaj prethodno utvrđene fleksibilne termine, konkretne termine, rokove izvršenja i odgovarajuće vremenske intervale.
+
+Ne izmišljaj završetak zadatka kada korisnik nije definisao završetak i kada nije obavezan.
+
+Proveri kompletnu konzistentnost između AI razgovora, servera, baze, mape, pretrage, matchinga, prijava, popunjenosti, Dogovora i prikaza na telefonu.
+
+Posebno kvalifikuj:
+
+- zadatak bez izabranih izvršilaca;
+- delimično popunjen zadatak;
+- potpuno popunjen zadatak;
+- istek pre izbora izvršioca;
+- istek nakon delimičnog izbora;
+- postojeće potvrđene Dogovore;
+- otkazivanje;
+- ponovno otvaranje potrage kada je poslovno dozvoljeno;
+- zamenu izvršioca;
+- izmene termina;
+- završavanje.
+
+Zatvaranje preostale potrage ne sme neopravdano poništavati prethodno potvrđene Dogovore.
+
+---
+
+VII. DOGOVORI, KOMUNIKACIJA I REPUTACIJA
+
+32. Dogovori, konkurentnost i verzije uslova
+
+Nastavi završavanje postojeće arhitekture Dogovora.
+
+Prema nezavisnoj kontroli, ostvareni su značajni laboratorijski rezultati u proveri vremenskog pravila, konkurentnog izbora poslednjeg mesta, otkazivanja, blokiranja, završavanja i ocenjivanja.
+
+Posebno je utvrđeno da su stare verzije četiri RPC komande omogućavale otkazivanje ili završavanje Dogovora bez odgovarajuće provere verzije uslova.
+
+U "terms_version_only_20261210.sql" evidentirano je oduzimanje direktnih klijentskih prava izvršavanja starim komandama.
+
+Očuvaj i kvalifikuj ovu zaštitu.
+
+Korisnik ne treba da može izvršiti relevantnu poslovnu radnju nad uslovima koje nije video ili koji više nisu aktuelni.
+
+Završi:
+
+- konkurentni izbor poslednjeg raspoloživog mesta;
+- sprečavanje prekomerne popunjenosti;
+- izbor kandidata;
+- zamenu izvršioca;
+- promene broja ljudi;
+- odgovarajuće izmene Dogovora;
+- prihvatanje važećih uslova;
+- sporazumno otkazivanje;
+- jednostrano otkazivanje;
+- razloge otkazivanja;
+- završavanje;
+- posledice po stanje zadatka i ostale Dogovore.
+
+Proveri ponašanje kod zadataka sa više izvršilaca.
+
+Jedan Dogovor ne sme neopravdano menjati ili poništavati ostale Dogovore.
+
+Očuvaj prethodno utvrđene poslovne odluke o rokovima, izmenama i saglasnosti.
+
+Kvalifikuj ove tokove sa stvarnim mobilnim klijentom, svim relevantnim server mehanizmima i uključenim stvarnim okidačima.
+
+33. Glasovne poruke — stvarni funkcionalni problem
+
+Prema poslednjoj nezavisnoj kontroli evidentirano je ukupno sedam neuspelih i jedan otkazan pokušaj slanja glasa.
+
+Dva pokušaja nisu uspela ni nakon prethodne popravke M4A parsera.
+
+Implementirana je trajna evidencija razloga odbijanja kroz "voice_failure_reason_20261210.sql".
+
+To je dijagnostičko unapređenje, a ne dokaz da glasovne poruke sada funkcionišu.
+
+Utvrdi stvarni razlog preostalih neuspeha.
+
+Sagledaj kompletan tok od snimanja na telefonu, kreiranja audio fajla, formata i metapodataka, otpremanja, validacije, skladištenja, upisa poruke, prijema, preuzimanja i reprodukcije.
+
+Posebno kvalifikuj stvarne snimke sa Samsung i HONOR uređaja.
+
+Proveri:
+
+- dozvolu mikrofona;
+- početak snimanja;
+- završetak snimanja;
+- otkazivanje;
+- slanje;
+- prijem;
+- reprodukciju;
+- ponovljeni pokušaj;
+- slabiju mrežu;
+- prekid mreže;
+- napuštanje ekrana;
+- povratak na ekran;
+- pravilno uklanjanje privremenih fajlova;
+- prava pristupa audio mediju.
+
+Otkloni stvarni uzrok, a ne samo njegovu posledicu.
+
+Ne pravi novi sistem glasovnih poruka ako se postojeći može racionalno završiti.
+
+34. Privatni i grupni razgovori, fotografije i mediji
+
+Završi kompletnu integralnu kvalifikaciju WI-35–39 i svih povezanih obaveza.
+
+Posebno sagledaj:
+
+- privatne razgovore;
+- grupne razgovore;
+- članstvo učesnika;
+- tekstualne poruke;
+- glasovne poruke;
+- fotografije;
+- slanje i prijem;
+- prikaz medija;
+- prava pristupa;
+- brisanje medija;
+- privremene fajlove;
+- ponovno slanje;
+- obaveštenja o porukama;
+- nepročitane poruke;
+- blokiranje korisnika;
+- osvežavanje razgovora;
+- ponašanje nakon otkazivanja Dogovora;
+- ponašanje nakon završavanja Dogovora;
+- ponašanje pri slabijoj mreži;
+- komunikaciju više učesnika pod opterećenjem.
+
+Proveri stvarnu konzistentnost između baze, Storage sistema, Realtime mehanizama, Edge funkcija, push obaveštenja i mobilnog klijenta.
+
+Ne želim dupliranje poruka, nepotrebna ponovna čitanja, nestanak već potvrđenih poruka, pogrešan broj nepročitanih poruka ili nepotrebno ponovno učitavanje kompletnog razgovora.
+
+Ne uvodi paralelni komunikacioni sistem.
+
+Završi postojeći.
+
+35. Reputacija, javni profil i slepe ocene
+
+Dovrši prethodno definisani sistem zajedničke reputacije.
+
+Javni profil treba da sadrži prethodno utvrđene podatke, uključujući opis korisnika, ocenu, broj ocena, komentare i broj realizovanih zadataka.
+
+Ne uvodi javno izlaganje kompletne istorije pojedinačnih zadataka suprotno prethodnoj odluci vlasnika.
+
+Završi kvalifikaciju slepih ocena i njihovog automatskog objavljivanja prema prethodno definisanom roku od najviše 336 sati, u skladu sa postojećim poslovnim pravilima.
+
+Proveri da li se stvarno objavljivanje ocena izvršava nakon isteka roka, čak i kada korisnici ne otvore aplikaciju.
+
+Proveri da li se reputacija pravilno ažurira i da li različiti delovi aplikacije prikazuju konzistentne podatke.
+
+Ne dozvoli dupliranje ocena ili neopravdano povećavanje broja realizovanih zadataka.
+
+---
+
+VIII. ČIŠĆENJE, RACIONALIZACIJA I OPTIMIZACIJA
+
+36. Vlasničko odobrenje za uklanjanje osam DEV tajni
+
+Odobravam uslovno uklanjanje sledećih osam prethodno evidentiranih nepotrebnih DEV tajni i konfiguracija:
+
+- AI_TEST_BUDGET_REQUIRED
+- OPENAI_API_KEY
+- OPENAI_MODEL
+- USKOCI_TASK_AI_APPLICATION_DEADLINE_V1
+- USKOCI_TAXONOMY_DIRECT_REPLY
+- USKOCI_TAXONOMY_POSTSAVE_WORKER_ENABLED
+- USKOCI_TAXONOMY_SHADOW_CAPTURE
+- USKOCI_TAXONOMY_UNIFIED_SHADOW
+
+Pre uklanjanja izvrši poslednju neposrednu proveru stvarnih potrošača u svim relevantnim deployovanim DEV Edge paketima, konfiguracijama, stvarnim izvršnim putanjama, CI i testnim mehanizmima.
+
+Nemoj se oslanjati samo na pretragu naziva u jednom lokalnom direktorijumu.
+
+Posebno proveri da uklanjanje AI_TEST_BUDGET_REQUIRED ne narušava postojeće funkcionalne budžetske kontrole.
+
+Ako neka od navedenih konfiguracija ima stvarnog aktivnog potrošača, nemoj je naslepo ukloniti.
+
+Utvrdi stvarni razlog i evidentiraj odgovarajuće stanje.
+
+Odobrenje se odnosi isključivo na navedene DEV konfiguracije nakon dokazanog odsustva potrebnih potrošača.
+
+Ne menjaj aktivne Gemini kredencijale.
+
+Ne menjaj Supabase pristupni token koji prema prethodnoj Dopuni 9 ostaje nepromenjen.
+
+Ne menjaj druge aktivne tajne i ne diraj PROD.
+
+Ne izlaži stvarne vrednosti tajni u GitHub evidenciji, logovima ili korisničkim izveštajima.
+
+37. WI-60, WI-61 i WI-62 — dubinsko povlačenje nepotrebnog sistema
+
+Nastavi prethodno odobrene zahvate čišćenja i racionalizacije.
+
+Prema poslednjoj evidenciji, već je ostvaren značajan napredak koji obuhvata uklanjanje približno 158 nekorišćenih izvoza koda, oko 1.400 linija kroz određene krugove čišćenja, osam starih DEV tabela sa snimcima i četiri zastarele probne Edge funkcije.
+
+Povučeni su i brojni zastareli klasifikacioni mehanizmi, nepotrebni Cron poslovi, stari rokovi za prijave i deo neaktivnog SQL koda.
+
+Nastavi dubinsko sagledavanje stvarno aktivnog sistema.
+
+Proveri međusobne zavisnosti:
+
+- mobilnog klijenta;
+- TypeScript i React koda;
+- zajedničkih modula;
+- hookova;
+- servisnih slojeva;
+- SQL funkcija;
+- triggera;
+- tabela;
+- pogleda;
+- indeksa;
+- prava izvršavanja;
+- izloženih API šema;
+- Edge funkcija;
+- Cron poslova;
+- konfiguracija;
+- funkcionalnih zastavica;
+- rezervnih izvršnih putanja;
+- istorijskih migracija;
+- testnih i dijagnostičkih mehanizama.
+
+Uklanjaj dokazano mrtve, nepotrebne i međusobno sukobljene mehanizme.
+
+Ne zadržavaj stari sistem samo zato što istorijski postoji.
+
+Ne traži ponovo pojedinačno vlasničko odobrenje za svaki dokazano nepotreban modul, funkciju ili mehanizam unutar već odobrenog obima WI-60/61/62.
+
+Istovremeno, ne uklanjaj istorijske strukture koje imaju stvarnu svrhu za reproduktivnost migracija, istorijske dokaze, izvoz podataka, brisanje naloga, integritet ili prethodno izvršene poslovne radnje.
+
+Nemoj brisanje potrebne evidencije predstavljati kao optimizaciju izvršnog sistema.
+
+Posebno proveri veliki obim brisanja u PR #70 i utvrdi da li je uklonjen stvarno nepotreban sadržaj ili postoje potrebni delovi koje treba očuvati.
+
+38. Racionalizacija zaštitnih mehanizama
+
+Sagledaj sve postojeće validatore, guard mehanizme, rezervne putanje, blokade, ograničenja i dodatne provere.
+
+Posebno utvrdi da li pojedini mehanizmi:
+
+- rešavaju stvarno postojeći problem;
+- dupliraju već postojeću proveru;
+- nepotrebno usporavaju sistem;
+- poništavaju ispravne podatke;
+- sukobljavaju se sa novijom arhitekturom;
+- održavaju zastarelo poslovno ponašanje;
+- potiču iz prethodno povučenih funkcionalnosti.
+
+Ne želim unapred dodavanje velikog broja zaštitnih mehanizama za hipotetičke situacije koje nisu stvarno utvrđene.
+
+Racionalizuj nepotrebne zaštite i koristi što jednostavnija smislena rešenja.
+
+Istovremeno zadrži stvarno neophodne mehanizme autorizacije, privatnosti, integriteta, atomskog upisa, kontrole verzija, konkurentnosti, budžeta i zaštite od stvarnih zloupotreba.
+
+Ne uklanjaj potrebnu poslovnu ili bezbednosnu kontrolu samo da bi sistem imao manje linija koda.
+
+39. React, UI i osvežavanje podataka
+
+Nastavi dubinsku optimizaciju postojećeg mobilnog klijenta.
+
+Sagledaj kompletne ekrane, navigaciju, hookove, zajednička stanja, servisne slojeve, Realtime pretplate, osvežavanja, keš, invalidaciju podataka i stvarne zavisnosti.
+
+Posebno otklanjaj:
+
+- dvostruka učitavanja;
+- nepotrebne ponovljene upite;
+- nepotrebna renderovanja;
+- višestruke pretplate na isti događaj;
+- lančana osvežavanja nepovezanih podataka;
+- zastarele rezultate;
+- pristizanje rezultata van redosleda;
+- nepotrebno poništavanje stabilnih podataka;
+- neispravno ponašanje pri navigaciji;
+- zadržavanje neaktivnih resursa;
+- nepotrebno opterećivanje telefona.
+
+Nemoj jednu funkcionalnost optimizovati na način koji izaziva problem u drugoj.
+
+Usaglasi tokove kroz kompletnu aplikaciju.
+
+---
+
+IX. OSTALE WI OBAVEZE, BEZBEDNOST I KORISNIČKO ISKUSTVO
+
+40. Sesije, autorizacija, blokiranje i Data API
+
+Završi preostale WI-11 i WI-13 obaveze.
+
+Kvalifikuj:
+
+- registraciju;
+- prijavljivanje;
+- odjavljivanje;
+- obnovu sesije;
+- email verifikaciju;
+- resetovanje lozinke;
+- postojeću Google prijavu;
+- promenu relevantnih podataka naloga;
+- blokiranje i odblokiranje;
+- prava pristupa;
+- izložene šeme;
+- Data API;
+- RPC izvršna prava;
+- RLS;
+- pristup privatnim podacima i medijima.
+
+Proveri da promene klasifikacije, prijava, Dogovora, distribucije i čišćenja nisu narušile prethodno ispravne mehanizme.
+
+Ne oslanjaj se samo na vizuelno sakrivanje komandi.
+
+Stvarna prava izvršavanja i pristupa moraju biti odgovarajuća.
+
+41. Izvoz podataka i brisanje naloga
+
+Završi WI-12.
+
+Brojne promene SQL objekata, uklanjanje zastarelih tabela, V2 klasifikacija, novi i promenjeni poslovni tokovi, mediji i druge strukture mogu uticati na raniji inventar izvoza i brisanja naloga.
+
+Ponovo integralno proveri stvarne zavisnosti.
+
+Izvoz podataka treba da odgovara stvarnim podacima i postojećim pravima korisnika.
+
+Brisanje naloga treba da pravilno obuhvati relevantne podatke, medije, privatne strukture i povezane izvršne tokove, uz očuvanje podataka za koje postoji opravdana i dokumentovana potreba ili obaveza zadržavanja.
+
+Proveri ponašanje kod aktivnih i završenih zadataka, prijava, Dogovora, poruka, fotografija, glasa, ocena, obaveštenja i drugih stvarnih zavisnosti.
+
+Ne uklanjaj potrebnu istorijsku strukturu samo zato što pripada starijem sistemu ako još učestvuje u legitimnom izvozu ili brisanju naloga.
+
+42. Početna, UI/UX i vizuelni identitet
+
+Završi postojeće WI-50, WI-51, WI-52, WI-53 i sve povezane vizuelne i korisničke obaveze.
+
+Očuvaj prethodno utvrđenu navigaciju i funkcionalne celine aplikacije:
+
+- Početna;
+- Zadaci;
+- Dogovori;
+- Poruke;
+- postojeći pristup profilu i podešavanjima.
+
+Proveri kompletno ponašanje svih ekrana, kartica, dugmadi, korisničkih komandi, dijaloga, indikatora učitavanja, praznih stanja, obaveštenja o stvarnim greškama i navigacije.
+
+Očuvaj postojeće vlasničke odluke o vibracijama.
+
+Proveri primenu najnovijeg odobrenog vizuelnog identiteta, ikonice aplikacije, logotipa, uvodne animacije i povezanih resursa.
+
+Ne uvodi novi dizajn koji menja prethodno odobreni identitet.
+
+Cilj je profesionalan, prirodan, stabilan, fluidan i međusobno usaglašen korisnički doživljaj.
+
+43. Kompletna WI evidencija
+
+Integralno sagledaj sve postojeće WI obaveze, uključujući:
+
+WI-11, WI-12, WI-13, WI-16, WI-17, WI-20, WI-21, WI-22, WI-23 i njegove postojeće podstavke, WI-24, WI-30–40, WI-50–53, WI-55, WI-60–62, WI-70/71 i sve druge obaveze koje se nalaze u kompletnom postojećem ROOT MASTER dokumentu, njegovim dopunama i centralnom CODEX_PLAN_RADA.
+
+Nemoj pretpostaviti da ova lista predstavlja kompletan inventar svih podstavki.
+
+Pročitaj stvarne postojeće dokumente.
+
+Utvrdi šta je:
+
+- potpuno implementirano;
+- delimično implementirano;
+- primenjeno na DEV;
+- laboratorijski kvalifikovano;
+- kvalifikovano stvarnim LIVE poslovnim tokom;
+- kvalifikovano na uređaju;
+- otvoreno;
+- blokirano stvarnom spoljnom zavisnošću;
+- prethodno pogrešno označeno završenim.
+
+Ne stvaraj novi paralelni WI plan.
+
+Ažuriraj postojeću centralnu evidenciju.
+
+---
+
+X. DEV, PRODUKCIJA I PRIPREMA KONAČNOG IZDANJA
+
+44. Usaglašavanje stvarnog DEV sistema
+
+Ne dozvoli da se stanje GitHub izvornog koda, lokalne kvalifikacije i stvarno stanje DEV sistema međusobno neopravdano razlikuju.
+
+Proveri:
+
+- SQL migracije;
+- stvarno primenjene DEV funkcije;
+- trigere;
+- tabele;
+- indekse;
+- izložene šeme;
+- prava izvršavanja;
+- RLS;
+- Cron poslove;
+- Edge funkcije;
+- stvarno deployovane verzije;
+- konfiguracije;
+- postojeće tajne;
+- funkcionalne zastavice;
+- Storage;
+- Realtime;
+- povezanost mobilnog klijenta sa stvarnim DEV stanjem.
+
+Ne predstavljaj postojanje SQL fajla u repozitorijumu kao dokaz da je promena stvarno primenjena na DEV.
+
+Ne predstavljaj lokalni test kao DEV readback.
+
+Ne predstavljaj deploy Edge funkcije kao dokaz da kompletan poslovni tok zaista funkcioniše.
+
+Primenjuj DEV zahvate u okviru prethodno odobrenih ovlašćenja i izvrši odgovarajuću kvalifikaciju.
+
+45. Preview i production konfiguracije
+
+Prema nezavisnoj kontroli, u "eas.json" postoji razlika između preview i production konfiguracija.
+
+Preview koristi:
+
+"EXPO_PUBLIC_P6_DISCOVERY_READER = 1"
+
+Production koristi:
+
+"EXPO_PUBLIC_P6_DISCOVERY_READER = 0"
+
+Takođe postoje otvorena pitanja vezana za "APPLICATION_SCOPE_V2" i druge funkcionalne zastavice.
+
+Sagledaj kompletnu razliku između testne i buduće produkcione izgradnje.
+
+Ne želim da nakon završavanja i kvalifikacije DEV aplikacije napravimo produkcioni AAB koji koristi staru ili drugačiju funkcionalnu arhitekturu.
+
+Pripremi reproduktivan, dokumentovan i kvalifikovan postupak budućeg usaglašavanja produkcionih konfiguracija.
+
+Ne aktiviraj produkcione zastavice niti menjaj stvarni PROD pre odgovarajućeg odobrenja i kvalifikacije.
+
+46. Priprema budućeg PROD usaglašavanja
+
+PROD za sada ne menjaj.
+
+Ne prenositi sintetičke korisnike, laboratorijske zadatke, testne Dogovore, testne poruke i ostale razvojne poslovne podatke u buduću produkciju.
+
+Pripremi potpuno reproduktivnu osnovu za buduće kontrolisano usaglašavanje:
+
+- strukture baze;
+- migracija;
+- potrebnih kanonskih podataka;
+- klasifikacionog kataloga;
+- Edge funkcija;
+- Cron poslova;
+- Storage konfiguracije;
+- Realtime konfiguracije;
+- prava pristupa;
+- tajni;
+- funkcionalnih zastavica;
+- produkcione izgradnje.
+
+Kvalifikuj reproduktivnost odgovarajućih migracija u kontrolisanom okruženju.
+
+Ne rešavaj reproduktivnost slepim kopiranjem kompletne DEV baze.
+
+Ne spajaj PR #70 bez posebnog odgovarajućeg odobrenja.
+
+Ne izvršavaj produkciono objavljivanje.
+
+47. Finalni DEV APK i fizička kvalifikacija
+
+Krajnji trenutni cilj jeste potpuno funkcionalan, stabilan, očišćen, optimizovan i kvalifikovan DEV proizvod, sa odgovarajućim APK-om za fizičko testiranje.
+
+Kada bude pripremljen odgovarajući APK, obezbedi tačnu identifikaciju:
+
+- izvornog GitHub checkpointa;
+- radne grane;
+- build konfiguracije;
+- funkcionalnih zastavica;
+- DEV baze;
+- primenjenih migracija;
+- deployovanih Edge verzija;
+- datuma i identiteta izgradnje.
+
+Ne koristi stariji instalirani APK kao dokaz ponašanja najnovijeg izvornog koda.
+
+Kada je potrebno moje fizičko testiranje, pripremi objedinjene, konkretne i precizne scenarije koje treba da izvršim na Samsung i HONOR uređajima.
+
+Gde je moguće, koristi dva korisnička naloga i odgovarajuće uređaje za kvalifikaciju komunikacije, obaveštenja, prijava, izbora izvršilaca, Dogovora i drugih međusobno povezanih funkcionalnosti.
+
+Ne traži od mene da pojedinačno testiram svaku sitnu tehničku izmenu ako se povezani scenariji mogu objediniti u smislenu kvalifikacionu celinu.
+
+Ne zaustavljaj sve ostale razvojne zahvate dok pojedina funkcionalnost čeka fizičko testiranje.
+
+Nastavi ostale nezavisne i prethodno odobrene obaveze.
+
+Nakon konačne DEV kvalifikacije i posebnog vlasničkog odobrenja, sledi kontrolisano PROD usaglašavanje, priprema potpisanog Android AAB-a, zatvoreno Google Play testiranje i konačna odluka o javnom izdanju.
+
+Prvo izdanje aplikacije ostaje besplatno, bez uvođenja naplate i monetizacije suprotno prethodnim vlasničkim odlukama.
+
+---
+
+XI. NAČIN IZVRŠAVANJA I KONAČNI DOKAZI
+
+48. Kontinuirani integralni režim rada
+
+Ovo nije zahtev da ponovo izradiš analizu bez implementacije.
+
+Nije zahtev za novi plan razvoja.
+
+Nije zahtev za pojedinačne male popravke.
+
+Nije zahtev za izveštaj o tome šta bi moglo da se uradi.
+
+Ovo je neposredni izvršni nalog za nastavak stvarne realizacije kompletnog postojećeg plana.
+
+Radi što veće, dubinske, precizne, profesionalne i međusobno povezane razvojne celine u okviru raspoloživog izvršnog kapaciteta.
+
+Pre implementacije razumi stvarni poslovni i tehnički tok, razlog nastanka problema i njegove međusobne zavisnosti.
+
+Nemoj popravljati posledicu ako postoji mogućnost racionalnog otklanjanja uzroka.
+
+Kada otkloniš problem, proveri sve povezane slojeve i funkcionalnosti.
+
+Ukloni dokazano nepotrebne prethodne putanje.
+
+Kvalifikuj stvarno ponašanje.
+
+Ažuriraj centralnu evidenciju.
+
+Nastavi sledeću relevantnu funkcionalnu celinu.
+
+Nemoj se dobrovoljno zaustavljati nakon:
+
+- jedne analize;
+- jednog pronađenog problema;
+- jedne pojedinačne popravke;
+- jednog commita;
+- jednog uspešnog testa;
+- jednog prolaza GitHub CI;
+- jedne završene WI podstavke;
+- jednog deploya;
+- jednog readbacka.
+
+Ako jedna funkcionalna celina ima stvarni blocker, nastavi sve druge nezavisne i prethodno odobrene celine.
+
+Ne traži ponovo odluke koje sam već doneo.
+
+Traži novu vlasničku odluku samo kada postoji stvarno otvoreno poslovno pitanje, promena odobrenog pravca, značajna spoljašnja posledica ili zahvat izvan postojećeg odobrenja.
+
+Ako postoje nezavisni subagenti i odgovarajući izvršni kapacitet, koristi ih za dubinsku reviziju, sagledavanje zavisnosti, implementaciju i kvalifikaciju.
+
+Njihov rad mora biti međusobno koordinisan.
+
+Ne dozvoli da nezavisni zahvati istovremeno uvedu različite arhitekture, sukobljene promene ili paralelne sisteme.
+
+Ako subagenti nisu dostupni, izvrši sistematsku višeslojnu reviziju i razvoj sopstvenim raspoloživim kapacitetom, bez lažnog predstavljanja da je rad izvršio tim.
+
+49. Jedinstvena evidencija
+
+Vodi kompletnu, preciznu, hronološku i kontinuiranu evidenciju u postojećem CODEX_PLAN_RADA.
+
+Upiši najnovije vlasničke odluke iz ove dopune u postojeću ROOT MASTER strukturu i usaglasi ih sa prethodnim odlukama.
+
+Nemoj ostaviti istovremeno aktivne međusobno protivrečne poslovne instrukcije o talasima, broju primalaca, prioritetima, retroaktivnoj distribuciji ili drugim promenjenim pravilima.
+
+Istorijske odluke mogu ostati kao istorijska evidencija, ali mora biti jasno koje odluke su povučene ili zamenjene.
+
+Za svaki značajan zahvat evidentiraj:
+
+- stvarni prethodni problem;
+- njegov konkretan uzrok;
+- relevantne izvršne putanje;
+- izvršenu promenu;
+- povezane slojeve;
+- uklonjene zastarele mehanizme;
+- commit;
+- rezultate kvalifikacije;
+- stvarno stanje DEV-a;
+- preostala otvorena pitanja;
+- potrebne uređajske dokaze.
+
+Ne stvaraj novi paralelni plan ili novu glavnu evidenciju.
+
+50. Jasno razlikovanje dokaza
+
+Obavezno razlikuj sledeće nivoe:
+
+SOURCE — promena postoji u izvornom kodu.
+
+CI_PASS — odgovarajuća GitHub CI kvalifikacija je uspešna.
+
+LAB_PASS — odgovarajući laboratorijski scenario je uspešno izvršen.
+
+DEV_APPLIED — promena je stvarno primenjena na DEV.
+
+DEV_READBACK — stvarno DEV stanje neposredno je provereno.
+
+LIVE_BUSINESS_FLOW_PASS — stvarni poslovni tok je uspešno kvalifikovan.
+
+DEVICE_PASS — odgovarajući scenario uspešno je izvršen na fizičkom uređaju.
+
+Ne mešaj ove nivoe.
+
+Ne predstavljaj dijagnostiku kao funkcionalnu popravku.
+
+Ne predstavljaj laboratorijsko merenje kao potvrđeni produkcioni kapacitet.
+
+Ne predstavljaj generisanje obaveštenja kao stvarni prijem na telefonu.
+
+Ne predstavljaj postojanje commita kao dokaz potpunog završavanja funkcionalnosti.
+
+Ne predstavljaj postojeći APK kao dokaz najnovijeg koda.
+
+Ne predstavljaj uspešan CI kao konačni dokaz kompletnog korisničkog iskustva.
+
+Ne označavaj funkcionalnost potpuno zatvorenom ako još postoje poznati stvarni problemi, nepotpuni tokovi ili nedostajući relevantni dokazi.
+
+51. Redosled stvarnog završavanja
+
+U okviru kompletnog postojećeg ROOT plana, posebno visoki trenutni prioritet imaju:
+
+1. Usaglašavanje distribucije sa konačnom vlasničkom odlukom da svi relevantni korisnici odmah budu obuhvaćeni obaveštavanjem.
+2. Povlačenje nepotrebnih poslovnih talasa, prioriteta, plafona i neopravdanih ponovnih obrada nakon izmene profila.
+3. Optimizacija stvarne propusnosti postojećeg sistema distribucije.
+4. Stabilizacija mape, pinova, kamere, kartica i cena.
+5. Završavanje ON_SITE, REMOTE i kombinovanih prijava kroz APPLICATION_SCOPE_V2.
+6. Završavanje jedinstvene V2 klasifikacije i prirodnosti oba Gemini razgovora.
+7. Otklanjanje stvarnog problema glasovnih poruka.
+8. Integralno završavanje Dogovora, komunikacije, reputacije, lokacija i povezanih tokova.
+9. Dubinsko čišćenje preostalih zastarelih i međusobno sukobljenih mehanizama.
+10. Zatvaranje svih ostalih ROOT i WI obaveza.
+11. Završna integralna DEV kvalifikacija i odgovarajući finalni APK.
+
+Ovaj redosled predstavlja usmerenje trenutnih prioriteta, a ne nalog za strogo sekvencijalno izvršavanje.
+
+Ako se više povezanih celina može racionalno završavati zajedno ili nezavisno paralelno, radi tako.
+
+Nemoj odlagati druge opravdane i odobrene zahvate samo zato što nisu pojedinačno navedeni među najvišim prioritetima.
+
+52. Krajnji cilj
+
+Krajnji cilj nije još složeniji sistem.
+
+Nije veći broj zaštitnih mehanizama.
+
+Nije novi plan.
+
+Nije nova arhitektura.
+
+Nije veći broj commitova.
+
+Nije samo veći broj uspešnih automatizovanih testova.
+
+Krajnji cilj je postojeći USKOČI proizvod koji je:
+
+- potpuno funkcionalan;
+- smisleno međusobno povezan;
+- poslovno konzistentan;
+- tehnički racionalan;
+- očišćen od zastarelih sistema;
+- stabilan;
+- brz;
+- efikasan;
+- prirodan za korišćenje;
+- vizuelno profesionalan;
+- bez nepotrebnih prepreka za korisnike;
+- kvalifikovan kroz stvarne poslovne tokove;
+- kvalifikovan na fizičkim uređajima;
+- reproduktivan;
+- spreman za buduće produkciono usaglašavanje i javno izdanje.
+
+Razumi kompletnu suštinu aplikacije, sve prethodne vlasničke odluke, stvarne potrebe korisnika i međusobne zavisnosti celog sistema.
+
+Ne razvijaj USKOČI kao skup nepovezanih tehničkih funkcija.
+
+Završi ga kao jednu jedinstvenu, profesionalnu i smislenu funkcionalnu celinu.
+
+Nastavi neposredno sa stvarnom, dubinskom, kontinuiranom i integralnom realizacijom kompletnog postojećeg ROOT MASTER plana, svih njegovih dopuna i svih preostalih obaveza, u skladu sa najnovijim vlasničkim odlukama iz ove Dopune 10.
