@@ -287,7 +287,9 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
   }, [forMeRequest, shownView, coordinator, execute, live, visit]);
   const handleRefresh = useCallback(() => {
     const view = coordinator.snapshot().view;
-    if (view) void execute(() => coordinator.open(view), true, true);
+    // The coordinator retains the complete previous picture while opening the
+    // replacement. Keep the native map mounted and show its refresh state.
+    if (view) void execute(() => coordinator.open(view), false, true);
   }, [coordinator, execute]);
   // A cluster is navigation only: the map's camera goes into it and the settled region reads the list and the map (`onArea`).
   // A touch on a task or a place answers at once: the bucket's halo shows while the exact read is on its way and the card follows when that lands. The halo
