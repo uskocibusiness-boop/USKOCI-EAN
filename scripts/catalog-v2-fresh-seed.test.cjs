@@ -1,0 +1,24 @@
+'use strict';
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const read = relative => fs.readFileSync(path.join(__dirname, relative), 'utf8');
+const id = n => `a1300000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+test('fresh V2 cutover has exactly the curated seed identities', () => {
+  const historical = read('sql/ai13_catalog_v2_seed_cutover.sql');
+  const fresh = read('sql/catalog_v2_fresh_cutover_20261210.candidate.sql');
+  const seed = JSON.parse(read('catalog/uskoci_catalog_v2_seed.candidate.json'));
+  const ids = source => {
+    const block = source.split('INSERT INTO catalog_v2_seed VALUES\n')[1]?.split(';')[0];
+    assert.ok(block, 'complete cutover node block');
+    return new Set([...block.matchAll(/\('([^']+)'::uuid/g)].map(match => match[1]));
+  };
+  const before = ids(historical), after = ids(fresh);
+  assert.deepEqual([...after].sort(), seed.nodes.map(node => node.id).sort());
+  assert.deepEqual([...before].filter(value => !after.has(value)).sort(),
+    [63, 64, 65, 66, 90, 91, 109, 220, 222].map(id).sort());
+});

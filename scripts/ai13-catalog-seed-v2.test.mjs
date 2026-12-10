@@ -55,38 +55,6 @@ test('AI-13.4 actual seed traversal identifies only exact service and true broad
  assert.deepEqual(catalogServiceAncestorsV2(tree,find('Molerski radovi').id,'ON_SITE'),[{categoryId:find('Molerski radovi').id,depth:0,modeSupported:true}]);
 });
 
-test('AI-13.7 offline explicit identity preview preserves seven old IDs and rewires child pointers without changing source seed',async()=>{
- const {previewCatalogIdentityMappingV2}=await import('./catalog/previewCatalogIdentityMappingV2.mjs');
- const manifest=JSON.parse(readFileSync(new URL('./catalog/uskoci_catalog_v2_identity_mapping.candidate.json',import.meta.url),'utf8'));
- const before=JSON.stringify(seed),result=previewCatalogIdentityMappingV2(seed,manifest),mapped=validateCatalogTreeV2(result.snapshot);
- assert.equal(result.status,'NOT_APPROVED_FOR_DEPLOYMENT');
- assert.equal(result.retainedCandidateIds,7);assert.equal(result.unresolvedAliasConflicts,5);
- assert.equal(mapped.byId.size,tree.byId.size);assert.equal(JSON.stringify(seed),before);
- assert.equal(result.warnings.length,3);
- for(const entry of manifest.entries){
-  assert.equal(mapped.byId.has(entry.candidateId),false);
-  assert.equal(mapped.byId.get(entry.existingId).label,entry.label);
-  for(const child of seed.nodes.filter(n=>n.parentId===entry.candidateId))assert.equal(mapped.byId.get(child.id).parentId,entry.existingId);
- }
- for(const conflict of manifest.aliasConflicts)assert.equal(mapped.byId.get(conflict.candidateId).label,conflict.label);
-});
-test('AI-13.7 identity preview rejects changed label, mode, parent, duplicate target, stale child count and unreviewed alias decisions',async()=>{
- const {previewCatalogIdentityMappingV2}=await import('./catalog/previewCatalogIdentityMappingV2.mjs');
- const manifest=JSON.parse(readFileSync(new URL('./catalog/uskoci_catalog_v2_identity_mapping.candidate.json',import.meta.url),'utf8'));
- const mutate=fn=>{const copy=JSON.parse(JSON.stringify(manifest));fn(copy);return copy};
- for(const fn of [
-  m=>m.entries[0].label='Druga usluga',
-  m=>m.entries[0].modes=['REMOTE'],
-  m=>m.entries[0].candidateParentId=seed.rootId,
-  m=>m.entries[0].existingId=m.entries[1].existingId,
-  m=>m.entries[0].candidateEstablishedChildren=99,
-  m=>m.entries[0].existingId=seed.rootId,
-  m=>m.aliasConflicts[0].decision='REUSE_EXISTING',
-  m=>m.status='APPROVED',
- ])assert.throws(()=>previewCatalogIdentityMappingV2(seed,mutate(fn)),/CATALOG_IDENTITY_PREVIEW_INVALID/);
-});
-
-
 test('AI-13.10 real catalog separates language pairs, specialist cleaning and ordinary home help',()=>{
  for(const label of ['Prevođenje tekstova','Usmeno prevođenje']){
   const n=find(label);assert.equal(n.kind,'GROUP');assert.deepEqual(n.modes,[]);
