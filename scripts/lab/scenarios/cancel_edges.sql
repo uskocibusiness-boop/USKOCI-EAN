@@ -54,14 +54,15 @@ DO $s$ DECLARE a1 uuid; a2 uuid; a3 uuid; BEGIN
  PERFORM pg_temp.snap('0 before');
  PERFORM set_config('request.jwt.claims', json_build_object('sub',pg_temp.i('req'),'role','authenticated')::text, true);
  SET LOCAL ROLE authenticated;
- PERFORM public.rpc_cancel_agreement(a1, 'Lab: otkazivanje posle isteka termina');
- PERFORM public.rpc_cancel_agreement(a2, 'Lab: poslednji Dogovor uz zatvorenu potragu');
- PERFORM public.rpc_cancel_agreement(a3, 'Lab: kontrolno otkazivanje');
+ PERFORM public.rpc_cancel_agreement(a1,'Lab: otkazivanje posle isteka termina',(select current_version from public.agreements where id=a1));
+ PERFORM public.rpc_cancel_agreement(a2,'Lab: poslednji Dogovor uz zatvorenu potragu',(select current_version from public.agreements where id=a2));
+ PERFORM public.rpc_cancel_agreement(a3,'Lab: kontrolno otkazivanje',(select current_version from public.agreements where id=a3));
  RESET ROLE;
  PERFORM pg_temp.snap('1 after cancel');
  PERFORM private.expire_lifecycle();
  PERFORM pg_temp.snap('2 after expiry tick');
- UPDATE private.dispatch_schedule SET next_run_at = now() - interval '1 second', locked_until = NULL WHERE need_id IN (SELECT v FROM ids);
+ -- First in the queue, ahead of any other due task (a full queue must not hide the scenario's own tasks from this tick).
+ UPDATE private.dispatch_schedule SET next_run_at = now() - interval '100 years', locked_until = NULL WHERE need_id IN (SELECT v FROM ids);
  PERFORM private.dispatch_tick(25, now());
  PERFORM pg_temp.snap('3 after dispatch tick');
 END $s$;

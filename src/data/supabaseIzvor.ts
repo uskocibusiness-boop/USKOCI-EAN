@@ -1,9 +1,7 @@
 import { toPublicGrid } from '../lib/publicGrid';
 import { decodeOwnedWorkerProfile } from './ownedWorkerProfileProjection';
 import { noTaskRelations, taskRelationIndex } from './taskRelation';
-import { legacyRpcFailure } from './legacyRpcFailure';
-import { Izvor, Ishod } from './ports';
-import { calendarFailure } from './calendarErrors';
+import { Izvor } from './ports';
 import { positiveInteger, readOwnedResult, record, sameId, uuid } from './serverReceipt';
 import { sesijaSada } from '../store/sesija';
 import { publicProfileClientService } from './publicProfileClientService';
@@ -26,12 +24,6 @@ import { calendarInstant } from '../lib/calendarTime';
 const supabase = new Proxy({} as ReturnType<typeof supabaseKlijent>, {
   get: (_t, prop) => (supabaseKlijent() as never)[prop],
 });
-
-function handleRpcError<T>(error: unknown, defaultCode: string, defaultMessage: string): Ishod<T> {
-  const calendar = calendarFailure(error);
-  if (calendar) return calendar;
-  return legacyRpcFailure(error, defaultCode, defaultMessage);
-}
 
 const rsd = (iznos: number): Novac => ({
   iznos,
@@ -495,12 +487,6 @@ export const supabaseIzvor: SupabaseIzvor = {
     const { data, error } = await supabase.rpc('rpc_mark_agreement_messages_read', { p_agreement_id: dogovorId });
     if (error || !Number.isSafeInteger(data) || Number(data) < 0) throw new Error('MESSAGES_READ_UNCONFIRMED');
     return Number(data);
-  },
-
-  async otkaziDogovor(dogovorId: string, razlog: string) {
-    const { error } = await supabase.rpc('rpc_cancel_agreement', { p_agreement_id: dogovorId, p_reason: razlog });
-    if (error) return handleRpcError(error, 'RPC_ERROR', 'Greška.');
-    return { ok: true, podatak: null };
   },
 
   async mojRadnikProfil() {

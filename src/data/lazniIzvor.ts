@@ -756,17 +756,6 @@ export const lazniIzvor: Izvor = {
     return { ok: true, podatak: { porukaId: id } };
   },
 
-  async otkaziDogovor(dogovorId) {
-    await kasnjenje();
-    const pre = stanje.alokacije.length;
-    // M06: oslobađa se SAMO ta alokacija, ne cela Potreba.
-    stanje.alokacije = stanje.alokacije.filter((a) => a.dogovorId !== dogovorId);
-    if (stanje.alokacije.length === pre) {
-      return { ok: false, kod: 'NOT_FOUND', poruka: 'Dogovor ne postoji.' };
-    }
-    return { ok: true, podatak: null };
-  },
-
   async oznaciZavrsetak(dogovorId) {
     await kasnjenje();
     if (!stanje.alokacije.some((a) => a.dogovorId === dogovorId)) {

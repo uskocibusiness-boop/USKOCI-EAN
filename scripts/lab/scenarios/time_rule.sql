@@ -82,7 +82,7 @@ BEGIN
  PERFORM set_config('request.jwt.claims', jsonb_build_object('sub',pg_temp.i('req'),'role','authenticated')::text, true);
  PERFORM set_config('role','authenticated',true);
  BEGIN
-  PERFORM public.rpc_cancel_agreement(a_partial,'Lab: plan promenjen');
+  PERFORM public.rpc_cancel_agreement(a_partial,'Lab: plan promenjen',(select current_version from public.agreements where id=a_partial));
  EXCEPTION WHEN others THEN err:=SQLERRM; END;
  PERFORM set_config('role','supabase_admin',true);
  IF err IS NOT NULL THEN f:=f||('cancel failed: '||err); END IF;
@@ -93,7 +93,7 @@ BEGIN
  err:=NULL;
  PERFORM set_config('role','authenticated',true);
  BEGIN
-  PERFORM public.rpc_cancel_agreement(a_flex,'Lab: plan promenjen');
+  PERFORM public.rpc_cancel_agreement(a_flex,'Lab: plan promenjen',(select current_version from public.agreements where id=a_flex));
  EXCEPTION WHEN others THEN err:=SQLERRM; END;
  PERFORM set_config('role','supabase_admin',true);
  IF err IS NOT NULL THEN f:=f||('flex cancel failed: '||err); END IF;

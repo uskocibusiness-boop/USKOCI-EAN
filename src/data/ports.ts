@@ -184,9 +184,6 @@ export interface Komande {
   /** @deprecated Non-writing compatibility stub; use agreementMessageClientService + a stable clientMessageId. */
   posaljiPoruku(dogovorId: string, telo: string): Promise<Ishod<{ porukaId: string }>>;
 
-  /** M06 — jednostrano otkazivanje. Oslobađa samo tu alokaciju. */
-  otkaziDogovor(dogovorId: string, razlog: string): Promise<Ishod<null>>;
-
   /**
    * M07 — Uskočer označava završetak; otvara serverski prozor od 48h.
    * Nema obaveznih koraka „Krenuo sam" i „Stigao sam" pre ovoga.
