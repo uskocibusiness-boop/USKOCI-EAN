@@ -69,7 +69,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "lint": "expo lint",
+    "lint": "node ./scripts/lint-ci.cjs",
     "lint:ci": "node ./scripts/lint-ci.cjs",
     "test": "node --test --test-concurrency=4 scripts/*.test.cjs scripts/*.test.mjs"
   },
