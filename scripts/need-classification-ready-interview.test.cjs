@@ -66,6 +66,12 @@ function needHarness(text, providerOutput, options = {}) {
     calls.push({ url: parsed.origin + parsed.pathname, name, args });
     if (parsed.pathname === '/auth/v1/user') return json({ id: ACCOUNT });
     if (parsed.pathname === '/rest/v1/ai_conversations') return json([{ id: CONVERSATION, account_id: ACCOUNT, fact_schema_version: 'NEED_FACT_V2', status: 'OPEN' }]);
+    if (parsed.hostname === 'generativelanguage.googleapis.com' && parsed.pathname.endsWith(':generateContent')) {
+      // Dopuna 8 t.4: at most one reply-only call, and only after the one conversation call of this message.
+      assert.equal(calls.filter(call => call.url.startsWith(parsed.origin)).length, 2, 'one reply-only call after the conversation call');
+      return json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ assistantMessage: 'Mesto nisam promenio. Gde se prevoz završava?' }) }] } }],
+        usageMetadata: { promptTokenCount: 50, candidatesTokenCount: 12, totalTokenCount: 62 } });
+    }
     if (parsed.hostname === 'generativelanguage.googleapis.com') {
       assert.equal(calls.filter(call => call.url.startsWith(parsed.origin)).length, 1, 'one Gemini call per message');
       const output = typeof providerOutput === 'function' ? providerOutput(args) : providerOutput;
@@ -156,7 +162,13 @@ test('an incomplete transport proposal does not rewrite known geography or class
     assert.equal(write.args.p_safety,'CLARIFY');
     assert.deepEqual(write.args.p_proposals.map(p=>p.key),['need.people_needed']);
     assert.doesNotMatch(write.args.p_assistant_message,/sve potrebne|pregled je spreman/u);
-    assert.equal(result.provider.length,1);
+    assert.equal(write.args.p_assistant_message,'Mesto nisam promenio. Gde se prevoz završava?');
+    // Dopuna 8 t.4: the refused place reaches Gemini once more, as a structured result, for the reply text only.
+    assert.equal(result.provider.length,2);
+    assert.match(result.provider[1].url,/:generateContent$/);
+    const check=result.provider[1].args;
+    assert.match(check.systemInstruction.parts[0].text,/MENI TREBA[\s\S]*Mesto NIJE promenjeno/u);
+    assert.equal(check.generationConfig.maxOutputTokens,256);
   }
 });
 
