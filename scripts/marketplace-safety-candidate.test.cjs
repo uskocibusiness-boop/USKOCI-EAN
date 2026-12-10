@@ -351,7 +351,8 @@ function loadClient(rpcError) {
   const session = { user: { id: ID(1) }, accountRevision: 1 };
   const calls = [];
   const wire = { rpc: async (name, args) => { calls.push(name); return name.startsWith('rpc_read_') ? { data: null, error: { message: 'offline' } } : { data: null, error: rpcError }; } };
-  const stubs = { 'src/data/supabaseClient.ts': { supabaseKlijent: () => wire }, 'src/store/sesija.ts': { sesijaSada: () => session } };
+  const stubs = { 'src/data/supabaseClient.ts': { supabaseKlijent: () => wire }, 'src/store/sesija.ts': { sesijaSada: () => session },
+    'src/data/applicationServiceOfferGate.ts': { applicationScopeV2Built: () => true } };
   const cache = new Map();
   function load(relative) {
     if (stubs[relative]) return stubs[relative];
@@ -395,6 +396,26 @@ test('client settles the withdrawn and the DEV-verified price/window codes as co
   const wrong = loadClient({ message: 'APPLICATION_WITHDRAWN_FINAL', code: '22023' });
   const unknown = await wrong.service.applicationSelectionClientService.podnesiPrijavu(submitCommand);
   assert.equal(wrong.service.conclusiveApplicationRefusal(unknown), false);
+});
+
+test('V2 submit recognizes current hard blockers without reviving retired profile-capacity rules', async () => {
+  const command = { ...submitCommand, providerCapacity: 'PRIVATE', providerCapacityRevision: 1, executionScope: 'ON_SITE' };
+  const differentWorld = loadClient({ message: 'WORKER_NOT_ELIGIBLE', code: 'P0001', details: '["OTHER_WORLD"]' });
+  const refusal = await differentWorld.service.applicationSelectionClientService.podnesiPrijavu(command);
+  assert.equal(differentWorld.service.conclusiveApplicationRefusal(refusal), true, JSON.stringify(refusal));
+  assert.deepEqual(differentWorld.service.applicationRefusalGuidance(refusal), {
+    messages: ['Ovaj zadatak nije dostupan za Vaš nalog.'], profile: false, calendar: false,
+  });
+  assert.deepEqual(differentWorld.calls, ['rpc_submit_response_with_scope_v2']);
+
+  for (const retired of ['TEAM_CAPACITY_EXCEEDED', 'MISSING_REQUIRED_TOOL']) {
+    const response = retired === 'TEAM_CAPACITY_EXCEEDED'
+      ? { message: retired, code: '22023' }
+      : { message: 'WORKER_NOT_ELIGIBLE', code: 'P0001', details: JSON.stringify([retired]) };
+    const client = loadClient(response);
+    const result = await client.service.applicationSelectionClientService.podnesiPrijavu(command);
+    assert.equal(client.service.conclusiveApplicationRefusal(result), false, retired);
+  }
 });
 
 test('client settles RESPONSE_VERSION_NOT_FOUND and RESPONSE_NEED_MISMATCH as conclusive selection refusals', async () => {

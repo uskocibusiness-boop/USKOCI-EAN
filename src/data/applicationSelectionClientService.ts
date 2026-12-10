@@ -51,9 +51,8 @@ export const applicationSelectionErrors: Readonly<Record<string, string>> = {
   NEED_FIXED_INTERVAL_INVALID: 'Termin zadatka nije potpun. Ponovo otvorite zadatak.',
   LOCATION_INCOMPLETE: 'Pre izbora dopunite i potvrdite tačnu lokaciju zadatka. Druga strana je vidi tek nakon potvrđenog Dogovora.',
   WORKER_PROFILE_NOT_READY: 'Radni profil još ne ispunjava uslove za ovu prijavu.',
-  WORKER_NOT_ELIGIBLE: 'Radni profil ili dostupnost ne ispunjavaju uslove zadatka.',
-  WORKER_NO_LONGER_ELIGIBLE: 'Radni profil ili dostupnost su promenjeni. Pregledajte prijave ponovo.',
-  TEAM_CAPACITY_EXCEEDED: 'Broj ljudi u prijavi premašuje kapacitet radnog profila.',
+  WORKER_NOT_ELIGIBLE: 'Prijava trenutno nije moguća. Proverite objašnjenje ispod.',
+  WORKER_NO_LONGER_ELIGIBLE: 'Uslovi za izbor su se promenili. Pregledajte prijave ponovo.',
   OVERFILL: 'Prijava pokriva više ljudi nego što je još potrebno.',
   CONNECTION_POLICY_NOT_READY: 'Povezivanje trenutno nije dostupno. Pokušajte kasnije.',
   IDEMPOTENCY_KEY_REUSED: 'Ova prijava je već poslata sa drugom ponudom. Osvežite Moje prijave.',
@@ -65,28 +64,20 @@ export const applicationSelectionErrors: Readonly<Record<string, string>> = {
 };
 export const APPLICATION_ELIGIBILITY_BLOCKERS = [
   'ACCOUNT_OR_PROFILE_RESTRICTED', 'OWN_NEED', 'IDENTITY_VERIFICATION_NOT_ADMITTED',
-  'MISSING_REQUIRED_TOOL', 'MISSING_REQUIRED_LICENSE', 'MISSING_REQUIRED_VEHICLE',
-  'INSUFFICIENT_EXPERIENCE', 'PROFILE_EXCLUSION', 'CALENDAR_CONFLICT',
-  'NEED_NOT_FOUND', 'WORKER_PROFILE_NOT_FOUND', 'PROVIDER_CAPACITY_REQUIRED',
+  'OTHER_WORLD', 'CALENDAR_CONFLICT', 'NEED_NOT_FOUND', 'WORKER_PROFILE_NOT_FOUND',
 ] as const;
 export type ApplicationEligibilityBlocker = typeof APPLICATION_ELIGIBILITY_BLOCKERS[number];
 const blockerCopy: Readonly<Record<ApplicationEligibilityBlocker, string>> = {
   ACCOUNT_OR_PROFILE_RESTRICTED: 'Radni profil trenutno nije aktivan za prijave.',
   OWN_NEED: 'Ne možete da se prijavite na sopstveni zadatak.',
   IDENTITY_VERIFICATION_NOT_ADMITTED: 'Ovaj zadatak traži potvrdu identiteta koja trenutno nije dostupna za ovu prijavu.',
-  MISSING_REQUIRED_TOOL: 'Radnom profilu nedostaje alat koji ovaj zadatak zahteva.',
-  MISSING_REQUIRED_LICENSE: 'Radnom profilu nedostaje licenca koju ovaj zadatak zahteva.',
-  MISSING_REQUIRED_VEHICLE: 'Radnom profilu nedostaje vozilo koje ovaj zadatak zahteva.',
-  INSUFFICIENT_EXPERIENCE: 'Navedeno iskustvo ne ispunjava minimum ovog zadatka.',
-  PROFILE_EXCLUSION: 'Ovaj zadatak je među isključenim vrstama zadataka u radnom profilu.',
+  OTHER_WORLD: 'Ovaj zadatak nije dostupan za Vaš nalog.',
   CALENDAR_CONFLICT: 'Termin se preklapa sa već potvrđenim Dogovorom.',
   NEED_NOT_FOUND: 'Zadatak više nije dostupan.',
   WORKER_PROFILE_NOT_FOUND: 'Radni profil više nije dostupan.',
-  PROVIDER_CAPACITY_REQUIRED: 'Dopunite svojstvo pružaoca za ovu uslugu kroz razgovor JA MOGU.',
 };
 const profileBlockers = new Set<ApplicationEligibilityBlocker>([
-  'ACCOUNT_OR_PROFILE_RESTRICTED', 'MISSING_REQUIRED_TOOL', 'MISSING_REQUIRED_LICENSE',
-  'MISSING_REQUIRED_VEHICLE', 'INSUFFICIENT_EXPERIENCE', 'PROFILE_EXCLUSION', 'WORKER_PROFILE_NOT_FOUND', 'PROVIDER_CAPACITY_REQUIRED',
+  'ACCOUNT_OR_PROFILE_RESTRICTED', 'WORKER_PROFILE_NOT_FOUND',
 ]);
 /** Exact no-write refusals observed in the deployed rpc_submit_response body.
  * Message text alone is not evidence; ID reuse and concurrency/transport errors are deliberately absent. */
@@ -106,7 +97,6 @@ const conclusiveSubmitSqlstate: Readonly<Record<string, string>> = {
   WORKER_PROFILE_NOT_READY: 'P0001',
   NEED_FULL: 'P0001',
   INVALID_COVERED_SLOTS: '22023',
-  TEAM_CAPACITY_EXCEEDED: '22023',
   NEED_REMAINING_CAPACITY_EXCEEDED: '22023',
   INVALID_PROPOSED_INTERVAL: '22023',
   RESPONSE_ALREADY_SELECTED: 'P0001',
@@ -197,7 +187,7 @@ export function applicationRefusalGuidance(result: Ishod<unknown>): {
   if (!conclusiveApplicationRefusal(result)) return null;
   const messages = result.hardBlockers.map(code => blockerCopy[code]);
   const profile = result.hardBlockers.some(code => profileBlockers.has(code))
-    || ['WORKER_PROFILE_NOT_READY', 'PROFILE_NOT_OWNED_BY_ACCOUNT', 'TEAM_CAPACITY_EXCEEDED'].includes(result.kod);
+    || ['WORKER_PROFILE_NOT_READY', 'PROFILE_NOT_OWNED_BY_ACCOUNT'].includes(result.kod);
   const calendar = result.hardBlockers.includes('CALENDAR_CONFLICT');
   if (!messages.length && !profile && !calendar) return null;
   return { messages: messages.length ? messages : [result.poruka], profile, calendar };
