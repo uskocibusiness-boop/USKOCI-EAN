@@ -20,9 +20,10 @@ import { clearBandBounds } from './discovery/mapClearBand';
 import { MapCredits, MapSources } from './discovery/MapCredits';
 import { traceDiscoveryV1 } from '../../data/discoveryV1Trace';
 import { useSyncRef } from '../../hooks/useSyncRef';
+import { useCommittedGetter } from '../../hooks/useCommittedGetter';
 import { attempt, attemptSync } from '../../lib/settle';
 
-type Owner = { key: string; active: boolean; epoch: number };
+type Owner = { key: string; active: boolean; epoch: number; surfaceId: number; ready: boolean; retained: boolean };
 type LoadTraceEvent = 'map-mounted' | 'deadline' | 'native-error' | 'map-loaded' | 'frame-fully' | 'retired';
 /** Rich labels are bounded; every other unclustered public point still has a native USKOČI logo marker. */
 export const PILL_LIMIT = 40;
@@ -121,6 +122,23 @@ export function PillAnnotation({ id, point, label, content, selected, relation, 
   </ViewAnnotation>;
 }
 
+function LegacyPills({ pills, chosenKey, byId, contentOf, relationFor, nativeReady, owns, onPress }: {
+  pills: readonly PinPlace[]; chosenKey: string | null; byId: ReadonlyMap<string, DiscoveryMapProps['items'][number]>;
+  contentOf: (place: PinPlace) => PillContent; relationFor: (id: string) => PinRelation | undefined;
+  nativeReady: boolean; owns: () => boolean; onPress: (place: PinPlace) => void;
+}) {
+  return <>{pills.filter(place => place.key !== chosenKey).map(place => {
+    const content = contentOf(place);
+    const relation = place.ids.length === 1 ? relationFor(place.ids[0]) : undefined;
+    // The native side keys its annotations by `id`: a content change keeps insert-before-remove from leaving a dead pill behind.
+    const identity = `${place.key}-${content.text}${relation ? `-${relation}` : ''}`;
+    return <PillAnnotation key={`pill:${identity}`} id={`pill-${identity}`} point={place.point}
+      content={content} relation={relation} nativeReady={nativeReady} owns={owns}
+      label={place.ids.length > 1 ? placeWords(place) : `${readableTitle(byId.get(place.ids[0])?.naslov)}, ${content.spoken}`}
+      onPress={() => onPress(place)} />;
+  })}</>;
+}
+
 /** The native SDK otherwise clips an over-padded fit to about one pixel. Keep a useful window at large text. */
 function boundedFitPadding(frame: { width: number; height: number }, toolsBottom: number, fitBottom: number) {
   // What is fitted keeps clear of the tools over the top of the map (the pill and its capsules) by the half of a pin; the map's sources and
@@ -148,10 +166,11 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
   const [listDetent, setListDetent] = useState<number | undefined>(undefined);
   const failure = useRef<'deadline' | 'native-error' | null>(null);
   const workAreaMayApply = useRef(!props.viewport);
-  const traceStart = useRef(Date.now()), traced = useRef(new Set<LoadTraceEvent>());
+  const traceStart = useRef<number | null>(null), traced = useRef(new Set<LoadTraceEvent>());
   const traceLoad = useCallback((event: LoadTraceEvent) => {
     // Next DEV checkpoint only: six fixed events at most, elapsed time and no map/user/request data.
     if (Constants.expoConfig?.android?.package !== 'rs.uskoci.dev' || traced.current.has(event)) return;
+    if (traceStart.current === null) traceStart.current = Date.now();
     traced.current.add(event);
     console.info(`[USKOCI_MAP_LOAD] ${JSON.stringify([event, Math.max(0, Math.round(Date.now() - traceStart.current))])}`);
   }, []);
@@ -390,6 +409,13 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
   const chosenKey = selectedPlace?.key ?? (point ? pointKey(point) : null);
   const contentOf = (place: PinPlace): PillContent => place.ids.length > 1
     ? { text: zadataka(place.ids.length), tone: 'count', spoken: placeWords(place) } : pinLabel(byId.get(place.ids[0])!);
+  const pressLegacyPill = (place: PinPlace) => {
+    if (!owns() || load.current !== 'ready') return;
+    pillTap.current = Date.now();
+    const callbacks = latest.current.props;
+    if (place.ids.length > 1 && callbacks.onSelectPlace) callbacks.onSelectPlace(place.key);
+    else callbacks.onSelect(place.ids[0]);
+  };
   // There are no zoom buttons: the map is zoomed with two fingers (or a double tap), as the map apps people know are (the owner, 8 Oct 2026).
   /**
    * A P6 cluster opens the way a native one does: the camera goes into it, and the list and the map follow where it lands, because
@@ -616,20 +642,8 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
           if (marker.kind === 'CLUSTER') openServerCluster(marker.memberBounds);
           latest.current.props.p6Server?.onSelect(marker);
         }} /> : null}
-      {!serverMap ? pills.filter(place => place.key !== chosenKey).map(place => {
-        const content = contentOf(place);
-        const relation = place.ids.length === 1 ? relationFor(place.ids[0]) : undefined;
-        // The native side keys its annotations by `id`: an id that changes with the content, as the React key does, keeps
-        // an insert-before-remove in one commit from leaving a dead pill behind (review r3 item 8).
-        const identity = `${place.key}-${content.text}${relation ? `-${relation}` : ''}`;
-        return <PillAnnotation key={`pill:${identity}`} id={`pill-${identity}`} point={place.point}
-          content={content} relation={relation} nativeReady={status === 'ready' && nativeFrameReady} owns={owns}
-          label={place.ids.length > 1 ? placeWords(place) : `${readableTitle(byId.get(place.ids[0])?.naslov)}, ${content.spoken}`}
-          onPress={() => { if (!owns() || load.current !== 'ready') return;
-            pillTap.current = Date.now();
-            if (place.ids.length > 1 && latest.current.props.onSelectPlace) latest.current.props.onSelectPlace(place.key);
-            else latest.current.props.onSelect(place.ids[0]); }} />;
-      }) : null}
+      {!serverMap ? <LegacyPills pills={pills} chosenKey={chosenKey} byId={byId} contentOf={contentOf} relationFor={relationFor}
+        nativeReady={status === 'ready' && nativeFrameReady} owns={owns} onPress={pressLegacyPill} /> : null}
       {!serverMap && selectedPlace ? <PillAnnotation key={`selected-place:${selectedPlace.key}`} id="selected-place" point={selectedPlace.point}
         label={`${placeWords(selectedPlace)}, izabrano`} content={contentOf(selectedPlace)} selected nativeReady={status === 'ready' && nativeFrameReady} owns={owns} />
         : point && selected ? <PillAnnotation key={`selected-need:${selected.id}`} id="selected-need" point={point}
@@ -651,38 +665,45 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
 }
 export function DiscoveryMap(props: DiscoveryMapProps) {
   // WI-40: this wrapper stays outside the compiler on purpose. Leaving the screen must not re-render it: the native
-  // map stays under a pushed screen until a later render decides from the blur-time retention refs. Moving those refs
-  // into state would re-render on blur and show the placeholder during the push animation. It only chooses the
-  // compiled MapSession's key, so there is nothing to memoize here.
+  // map stays under a pushed screen until a later render decides from the blur-time owner lease. Mutating the lease
+  // on blur does not trigger a render that would show the placeholder during the push animation. It chooses the
+  // compiled MapSession's key and surface identity.
   const [owner, setOwner] = useState<Owner | null>(null), [attempt, setAttempt] = useState(0);
-  const current = useRef<Owner | null>(null), epoch = useRef(0), latestKey = useRef(props.scopeKey); latestKey.current = props.scopeKey;
-  const surface = useRef(0), retained = useRef(false), ready = useRef(false);
+  const current = useRef<Owner | null>(null), epoch = useRef(0), latestKey = useRef(props.scopeKey); useSyncRef(latestKey, props.scopeKey);
+  const surface = useRef(0);
   const latestRetention = useRef(props.canRetainMap); useSyncRef(latestRetention, props.canRetainMap);
+  const getOwner = useCommittedGetter(owner);
   // Place names in Serbian Latin: the map mounts once its style is known (read once for the whole app).
   const mapStyle = useMapStyle();
   useFocusEffect(useCallback(() => {
-    const reuse = retained.current && ready.current && latestKey.current === props.scopeKey;
-    retained.current = false;
-    if (!reuse) { surface.current++; ready.current = false; }
-    const scope = { active: true, key: props.scopeKey, epoch: ++epoch.current }; current.current = scope; setOwner(scope);
+    const prior = getOwner();
+    const reuse = !!prior?.retained && prior.ready && latestKey.current === props.scopeKey;
+    if (!reuse) surface.current++;
+    const scope: Owner = { active: true, key: props.scopeKey, epoch: ++epoch.current,
+      surfaceId: surface.current, ready: reuse, retained: false };
+    current.current = scope; setOwner(scope);
     return () => {
       // This scope stays dead forever. A new focus gets fresh callback closures even when the native view survives.
       scope.active = false;
       if (current.current === scope) {
         current.current = null;
-        retained.current = ready.current && latestKey.current === scope.key && latestRetention.current?.() === true;
+        scope.retained = scope.ready && latestKey.current === scope.key && latestRetention.current?.() === true;
       }
     };
-  }, [props.scopeKey]));
-  const active = !!owner?.active && owner.key === props.scopeKey && current.current === owner;
-  if (!owner || owner.key !== props.scopeKey || (!active && !retained.current))
+  }, [props.scopeKey, getOwner]));
+  const active = !!owner?.active && owner.key === props.scopeKey;
+  if (!owner || owner.key !== props.scopeKey || (!active && !owner.retained))
     return <View style={s.feedback}><T>Mapa je dostupna dok je ovaj pregled otvoren.</T></View>;
   if (!mapStyle) return <View style={[s.feedback, { paddingTop: (props.toolsBottom ?? 0) + 24 }]}><ActivityIndicator color={sys.color.green} /></View>;
   const owns = () => current.current === owner && owner.active && latestKey.current === owner.key;
-  const surfaceId = surface.current;
+  const surfaceId = owner.surfaceId;
   return <MapSession key={`${surfaceId}:${attempt}`} {...props} mapStyle={mapStyle} owns={owns}
-    onLoadStatus={status => { if (surface.current === surfaceId && latestKey.current === owner.key) ready.current = status === 'ready'; }}
-    onRetry={() => { if (owns()) { ready.current = false; setAttempt(value => value + 1); } }} />;
+    onLoadStatus={status => {
+      const scope = current.current;
+      if (scope && surface.current === surfaceId && scope.surfaceId === surfaceId && latestKey.current === scope.key)
+        scope.ready = status === 'ready';
+    }}
+    onRetry={() => { if (owns()) { const scope = current.current; if (scope) scope.ready = false; setAttempt(value => value + 1); } }} />;
 }
 const s = StyleSheet.create({ container: { flex: 1, minHeight: 180, backgroundColor: sys.color.greenSoft }, mapBox: { flex: 1 }, map: { flex: 1 },
   feedback: { ...StyleSheet.absoluteFill, padding: 24, gap: 16, justifyContent: 'center', backgroundColor: sys.color.surface },
