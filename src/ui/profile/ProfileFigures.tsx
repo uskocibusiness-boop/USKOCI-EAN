@@ -9,13 +9,13 @@ import { sys } from '../system/tokens';
 
 /**
  * The three figures of a profile (owner's pick of 8 Oct 2026, "Lice i tri broja"): rating, finished and how reliably the person comes
- * as agreed, in ONE row under the face, with no line and no box (the only "table" a profile has). They are the same on the person's own
- * profile and on the public one.
+ * as agreed, in ONE row under the face, with no line and no box (the only "table" a profile has). The public sheet uses only
+ * the shared rating and the authorized aggregate of completed agreements; attendance reliability stays on the person's own profile.
  *
  * Every figure is the server's or it is not drawn: a figure the server did not return (a reliability the viewer may not read, a rating
  * that is not available) leaves its place to the other two, and a rating that does not exist YET says so in words ("Još nema ocena") instead of
  * a zero nobody counted. The person's own profile does not draw a reliability that does not exist yet either (owner's phone, 8 Oct 2026: what is
- * not there is not drawn); `reliabilityFigure(null)` is only what a visitor's sheet still says for a person with too few Dogovori. Nothing here
+ * not there is not drawn); `reliabilityFigure(null)` represents too few Dogovori only for a view that actually includes reliability. Nothing here
  * computes a figure; it only writes down what came back.
  */
 export type Figure = {
