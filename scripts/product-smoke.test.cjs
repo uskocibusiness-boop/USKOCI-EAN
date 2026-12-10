@@ -216,7 +216,7 @@ test('Worker Gemini text reaches legacy clients only after completion; opted-in 
   assert.equal(workerProviderCallBindsRelay(edge.replace('onTextComplete:relay.onTextComplete,','')),false,'negative control: a missing completion callback fails');
   const provider=edge.indexOf("const raw=await measureAiPhase('PROVIDER'");
   const completion=edge.indexOf("const completionRpc=",provider);
-  const confirmedText=edge.indexOf("if(!wantsProvisional)send('text_delta',{text:output.assistantMessage})",completion);
+  const confirmedText=edge.indexOf("if(!wantsProvisional)send('text_delta',{text:completionOutput.assistantMessage})",completion);
   assert.ok(provider>=0 && completion>provider && confirmedText>completion,
     'the complete assistant message is emitted only after the authoritative completion path');
   const final=edge.indexOf("send('final',{turn,",completion);

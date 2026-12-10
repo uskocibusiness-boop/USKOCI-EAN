@@ -330,7 +330,7 @@ test('provider preview text is opt-in, gated, never persisted and replaced by th
   assert.equal(workerProviderCallBindsRelay(workerEdge.replace('onTextComplete:relay.onTextComplete,','')),false,'negative control: a missing completion callback fails');
   assert.ok(workerEdge.includes("send('text_delta',{text,provisional:true})"));
   const completed = workerEdge.indexOf("const turn=await measureAiPhase('WORKER_COMPLETE'");
-  const verifiedText = workerEdge.indexOf("if(!wantsProvisional)send('text_delta',{text:output.assistantMessage})");
+  const verifiedText = workerEdge.indexOf("if(!wantsProvisional)send('text_delta',{text:completionOutput.assistantMessage})");
   assert.ok(completed >= 0 && verifiedText > completed, 'legacy Worker text must follow the successful completion receipt');
   assert.doesNotMatch(clientStream, /x-uskoci-worker-preview-stream/);
   assert.ok(clientStream.includes('[AI_PROVISIONAL_STREAM_HEADER]: AI_PROVISIONAL_STREAM_VERSION'));
