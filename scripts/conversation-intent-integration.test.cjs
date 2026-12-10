@@ -252,8 +252,13 @@ function handlerHarness(domain, text, providerOutput, options = {}) {
     if (parsed.pathname === '/auth/v1/user') return options.authDenied ? json({}, 401) : json({ id: ACCOUNT });
     if (parsed.pathname === '/rest/v1/ai_conversations') return json([{ id: CONVERSATION, account_id: ACCOUNT, fact_schema_version: 'NEED_FACT_V2', status: 'OPEN' }]);
     if (parsed.hostname === 'generativelanguage.googleapis.com') {
-      assert.equal(calls.filter(call => call.url.startsWith(parsed.origin)).length, 1, 'A single request cannot invoke a second model');
-      const output = typeof providerOutput === 'function' ? providerOutput(args) : providerOutput;
+      const correction = parsed.pathname.endsWith(':generateContent');
+      assert.equal(calls.filter(call => call.url.startsWith(parsed.origin)).length, correction ? 2 : 1,
+        'only the bounded read-only correction may invoke a second model');
+      assert.ok(!correction || typeof options.correctionReply === 'string', 'a correction needs an explicit fixture');
+      const output = correction
+        ? { assistantMessage: options.correctionReply, claimsSuccessfulSave: options.correctionClaimsSuccessfulSave ?? false }
+        : typeof providerOutput === 'function' ? providerOutput(args) : providerOutput;
       const value = { candidates: [{ content: { parts: [{ text: JSON.stringify(output) }] }, finishReason: 'STOP' }],
         usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 30, totalTokenCount: 130 } };
       return parsed.pathname.endsWith(':streamGenerateContent')
@@ -445,6 +450,38 @@ for (const domain of ['NEED', 'WORKER']) {
       assert.doesNotMatch(persisted, /objavljen|sačuvan|aktiviran/);
       assert.deepEqual(domain === 'NEED' ? args.p_proposals : args.p_output.patch, domain === 'NEED' ? [] : {});
       assert.equal(providerCalls(result, domain).length, 1);
+    }
+  });
+
+  test(`${domain} actual Edge: a claimed action receives one bounded natural correction without writes`, async () => {
+    const kind = domain === 'NEED' ? 'WORKER_OFFER' : 'NEED_REQUEST';
+    const text = domain === 'NEED' ? 'Nudim časove francuskog.' : 'Treba mi pomoć oko slavine.';
+    const falseClaim = domain === 'NEED' ? 'Zadatak je objavljen.' : 'Profil je sačuvan i aktiviran.';
+    const corrected = domain === 'NEED'
+      ? 'Razumem da nudite časove. Šta Vam je potrebno da druga osoba uradi u ovom zadatku?'
+      : 'Razumem da tražite pomoć. Koju uslugu Vi želite da ponudite u radnom profilu?';
+    const output = domain === 'NEED'
+      ? providerNeed(kind, text, { assistantMessage: falseClaim, claimsUnperformedAction: true,
+          facts: [{ key: 'need.price_rsd', valueJson: '1200', displayValue: '1200 RSD', evidence: text, confidence: 1 }] })
+      : providerWorker(kind, text, { assistantMessage: falseClaim, claimsUnperformedAction: true,
+          patch: { bio: 'Neodobren opis' } });
+    for (const correctionClaimsSuccessfulSave of [false, true]) {
+      const result = await handlerHarness(domain, text, output,
+        { correctionReply: corrected, correctionClaimsSuccessfulSave }).run();
+      assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify({ events: result.events, logs: result.logs }));
+      assert.equal(result.writes.length, 1);
+      const args = result.writes[0].args;
+      const persisted = domain === 'NEED' ? args.p_assistant_message : args.p_output.assistantMessage;
+      assert.equal(persisted, correctionClaimsSuccessfulSave
+        ? domain === 'NEED' ? 'Koji zadatak Vam je potreban?' : 'Koju uslugu želite da ponudite?'
+        : corrected);
+      assert.deepEqual(domain === 'NEED' ? args.p_proposals : args.p_output.patch, domain === 'NEED' ? [] : {});
+      assert.equal(result.calls.filter(call => call.url.includes('generativelanguage.googleapis.com')).length, 2);
+      assert.equal(result.calls.filter(call => call.name === 'rpc_ai_test_budget_reserve_service').length, 2);
+      assert.equal(result.calls.some(call => /save_worker|publish_need|activate_worker/.test(call.name)), false);
+      const correctionRequest = result.calls.find(call => call.name.endsWith(':generateContent')).args;
+      assert.match(JSON.stringify(correctionRequest.systemInstruction), /nije (?:izmenila|objavila|sačuvala|aktivirala)|nije ga sačuvala/);
+      assert.deepEqual(correctionRequest.generationConfig.responseSchema.required, ['assistantMessage', 'claimsSuccessfulSave']);
     }
   });
 

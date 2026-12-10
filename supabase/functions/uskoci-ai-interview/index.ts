@@ -2327,6 +2327,18 @@ Deno.serve(async (req: Request) => {
           recordUsage: (operationId, u) => { void runInBackground(rpc('rpc_ai_test_record_usage_service', { p_operation_id: operationId, p_model: geminiModel,
             p_prompt_tokens: u.promptTokens, p_output_tokens: u.outputTokens, p_total_tokens: u.totalTokens }, new AbortController().signal, 3000).catch(() => {})); } }));
         if (informed) aiTurn = { ...aiTurn, assistantMessage: informed };
+      } else if (aiTurn.intentDecision?.replyClaimed && !aiTurn.intentAllowsChanges
+        && ['ALLOW', 'CLARIFY'].includes(aiTurn.safety)) {
+        // The intent guard already froze every proposed write. Give Gemini the
+        // actual read-only result; correction may replace prose, never facts.
+        const informed = await measureAiPhase('NEED_INTENT_REPLY', () => technicalResultReply({ apiKey: geminiKey, model: geminiModel,
+          supabaseUrl, serviceRoleKey, accountId, clientRequestId: requestId,
+          history: history.map((m: any) => ({ role: String(m?.role ?? '').toUpperCase(), body: String(m?.body ?? m?.content ?? '') })),
+          userText: effectiveUserMessage, result: { operation: 'INTERVIEW_INTENT', domain: 'NEED' },
+          signal: new AbortController().signal,
+          recordUsage: (operationId, u) => { void runInBackground(rpc('rpc_ai_test_record_usage_service', { p_operation_id: operationId, p_model: geminiModel,
+            p_prompt_tokens: u.promptTokens, p_output_tokens: u.outputTokens, p_total_tokens: u.totalTokens }, new AbortController().signal, 3000).catch(() => {})); } }));
+        if (informed) aiTurn = { ...aiTurn, assistantMessage: informed };
       }
       const completionRpc = taxonomyPlan
         ? (locationContext ? 'rpc_ai_complete_need_location_turn_with_first_plan_service' : 'rpc_ai_complete_need_turn_with_first_plan_service')
