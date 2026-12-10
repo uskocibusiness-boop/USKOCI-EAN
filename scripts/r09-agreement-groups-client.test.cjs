@@ -175,8 +175,9 @@ test('WI-39 search pager retains only the eight most recent query scopes',async(
  await tick();pager.stop();
 });
 
-async function routeHarness(){
+async function routeHarness(initialParams={}){
  const session={user:{id:account},accountRevision:1},calls=[],states=new Set(),back=new Set(),navigations=[];
+ let params=initialParams;
  const model=pure.load('src/data/ownAgreementGroupsPage.ts');
  const item={id:ID(10),izvor:{zadatakId:ID(110),prijavaId:ID(210)},naslov:'Selidba',stanje:'CONFIRMED',ocenaMoguca:false,stanjeProvereOcene:'NOT_DUE',
   ucesnici:[{id:account,viSte:true,uloga:'narucilac'},{id:other,viSte:false,uloga:'uskocer'}],rezim:'FIZICKI',putanjaTekst:'Liman',izmenaCeka:null};
@@ -190,7 +191,7 @@ async function routeHarness(){
   'src/store/sesija.ts':{useSesija:()=>session,sesijaSada:()=>session},
   'src/store/uloga.ts':{useIzvor:()=>source,izvorSada:()=>source},
   'src/data/supabaseClient.ts':{supabaseKlijent:()=>{throw new Error('Unexpected transport');}},
-  'expo-router':{router:{navigate:x=>navigations.push(x),setParams:()=>{}},useLocalSearchParams:()=>({}),useFocusEffect:fn=>React.useEffect(fn,[fn])},
+  'expo-router':{router:{navigate:x=>navigations.push(x),setParams:next=>{params={...params,...next};}},useLocalSearchParams:()=>params,useFocusEffect:fn=>React.useEffect(fn,[fn])},
   'src/data/agreementCancellationClientService.ts':{agreementCancellationService:{read:async()=>({ok:false})}},
   'src/data/needSearchRecoveryClientService.ts':{needSearchRecoveryClientService:{read:async()=>({ok:false})}},
  });
@@ -201,12 +202,45 @@ async function routeHarness(){
  h.stubs['src/ui/v2/AgreementCollectionPresentation.tsx']={AgreementCollectionPresentation:h.host('AgreementCollectionPresentation')};
  const C=h.load('src/app/(app)/dogovori.tsx').default,r=await mount(C,{});
  const props=()=>nodes(r,x=>x.type==='AgreementCollectionPresentation')[0]?.props;
- return{r,calls,props,session,states,h,stop:()=>unmount(r)};
+ const route=async next=>{params={...params,...next};await RTR.act(async()=>r.update(React.createElement(C,{})));};
+ return{r,calls,props,session,states,back,h,route,routeParam:()=>params.odeljak,stop:()=>unmount(r)};
 }
 test('R09 mounted root fetches one active page; history opens only on explicit navigation',async()=>{
  const h=await routeHarness();assert.equal(h.calls.length,1);assert.equal(h.calls[0].view.section,'active');assert.equal(h.props().items.length,1);
  await RTR.act(async()=>h.props().pagination.onMore());assert.equal(h.calls.length,2);assert.equal(h.props().items.length,2);
  await RTR.act(async()=>h.props().onSection('history'));assert.equal(h.calls.length,3);assert.equal(h.calls[2].view.section,'history');assert.deepEqual(h.props().items,[]);await h.stop();
+});
+test('R09 a cold profile history entry reads history first and consumes its route parameter',async()=>{
+ const h=await routeHarness({odeljak:'istorija'});
+ assert.equal(h.calls[0].view.section,'history');assert.equal(h.props().section,'history');
+ assert.equal(h.routeParam(),undefined);
+ await h.route({});
+ await RTR.act(async()=>h.props().onRoleFilter('narucilac'));
+ await h.route({});
+ assert.equal(h.props().roleFilter,'narucilac','a detail return with no new route entry keeps the filter');
+ await h.stop();
+});
+test('R09 a fresh profile history entry resets its choices and Android Back closes search before leaving history',async()=>{
+ const h=await routeHarness();
+ await RTR.act(async()=>h.props().onSection('history'));
+ await RTR.act(async()=>h.props().onRoleFilter('uskocer'));
+ await RTR.act(async()=>h.props().onHistoryFilter('cancelled'));
+ await RTR.act(async()=>h.props().search.onToggle());
+ assert.equal(h.props().search.open,true);
+ await h.route({odeljak:'istorija'});
+ assert.equal(h.props().section,'history');assert.equal(h.props().roleFilter,'all');
+ assert.equal(h.props().historyFilter,'all');assert.equal(h.props().search.open,false);
+ assert.equal(h.props().search.query,'');
+ assert.equal(h.routeParam(),undefined);
+ await h.route({}); // Flush the consumed route parameter as Expo Router does.
+ await RTR.act(async()=>h.props().search.onToggle());
+ await RTR.act(async()=>{assert.equal([...h.back][0](),true);});
+ assert.equal(h.props().search.open,false);assert.equal(h.props().section,'history');
+ await RTR.act(async()=>{assert.equal([...h.back][0](),true);});
+ assert.equal(h.props().section,'active');
+ await h.route({odeljak:'istorija'});
+ assert.equal(h.props().section,'history');assert.equal(h.props().roleFilter,'all');
+ await h.stop();
 });
 test('R09 mounted search debounces only the final view and never completes all pages',async()=>{
  const h=await routeHarness();await RTR.act(async()=>{h.props().search.onChange('Мар');});

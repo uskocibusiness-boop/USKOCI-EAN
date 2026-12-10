@@ -23,37 +23,58 @@ export default function Dogovori() {
   const { user, accountRevision } = useSesija();
   return <AgreementListSession key={`${user?.id ?? ''}:${accountRevision}`} />;
 }
+type SearchChoice = { query: string; open: boolean };
+type AgreementChoices = {
+  routeSection: string | undefined;
+  section: AgreementCollectionSection;
+  confirmationOnly: boolean;
+  historyFilter: HistoryFilter;
+  roleFilter: AgreementRoleFilter;
+  searches: { active: SearchChoice; history: SearchChoice };
+};
+const emptySearch = (): SearchChoice => ({ query: '', open: false });
+const initialChoices = (routeSection: string | undefined): AgreementChoices => ({
+  routeSection, section: routeSection === 'istorija' ? 'history' : 'active',
+  confirmationOnly: false, historyFilter: 'all', roleFilter: 'all',
+  searches: { active: emptySearch(), history: emptySearch() },
+});
 function AgreementListSession() {
   // Display choices contain no private rows. Keep them through the foreground
   // privacy gate, but retire them with the account incarnation above.
   // The profile's "završeni Dogovori" lands on the section that holds the finished ones (`odeljak=istorija`), also when the tab is
   // already mounted; without the param nothing changes.
   const { odeljak } = useLocalSearchParams<{ odeljak?: string }>();
-  const [section, setSection] = useState<AgreementCollectionSection>(odeljak === 'istorija' ? 'history' : 'active');
-  const [confirmationOnly, setConfirmationOnly] = useState(false);
-  const [historyFilter, setHistoryFilter] = useState<HistoryFilter>('all');
-  const [roleFilter, setRoleFilter] = useState<AgreementRoleFilter>('all');
-  const [searches, setSearches] = useState({ active: { query: '', open: false }, history: { query: '', open: false } });
+  const [choices, setChoices] = useState(() => initialChoices(odeljak));
+  // A new route entry resets the list before its children render. Clearing the
+  // parameter below makes the next profile/planner entry observable as a new one.
+  if (choices.routeSection !== odeljak) {
+    setChoices(current => odeljak === 'istorija'
+      ? { ...initialChoices(odeljak), searches: { ...current.searches, history: emptySearch() } }
+      : { ...current, routeSection: odeljak });
+  }
+  const { section, confirmationOnly, historyFilter, roleFilter, searches } = choices;
   const search = searches[section];
-  const changeSearch = (value: { query: string; open: boolean }) => setSearches(current => ({ ...current, [section]: value }));
+  const setSection = (value: AgreementCollectionSection) => setChoices(current => ({ ...current, section: value }));
+  const setConfirmationOnly = (value: boolean) => setChoices(current => ({ ...current, confirmationOnly: value }));
+  const setHistoryFilter = (value: HistoryFilter) => setChoices(current => ({ ...current, historyFilter: value }));
+  const setRoleFilter = (value: AgreementRoleFilter) => setChoices(current => ({ ...current, roleFilter: value, confirmationOnly: false }));
+  const changeSearch = (value: SearchChoice) => setChoices(current => ({ ...current,
+    searches: { ...current.searches, [current.section]: value } }));
   const [expandedTaskKey, setExpandedTaskKey] = useState<string | null>(null);
   // Previous collaborations are a child view, not a second root tab. Android
   // Back returns to the same list and filters before leaving Dogovori.
   useFocusEffect(useCallback(() => {
     if (section !== 'history' && !search.open) return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (search.open) { Keyboard.dismiss(); setSearches(current => ({ ...current, [section]: { query: '', open: false } })); }
+      if (search.open) { Keyboard.dismiss(); changeSearch(emptySearch()); }
       else setSection('active');
       return true;
     });
     return () => subscription.remove();
   }, [section, search.open]));
-  // The profile's total means every role. Consume this explicit entry once so
-  // back from a detail preserves filters and a later profile entry resets again.
+  // Consume the entry once. Back from a detail then preserves the chosen view.
   useEffect(() => {
     if (odeljak !== 'istorija') return;
-    setSearches(current => ({ ...current, history: { query: '', open: false } }));
-    setSection('history'); setConfirmationOnly(false); setHistoryFilter('all'); setRoleFilter('all');
     router.setParams({ odeljak: undefined });
   }, [odeljak]);
   // The live visit answers retained callbacks; the drawn copy (WI-40) is written with it, so a batched
@@ -218,7 +239,7 @@ function OwnedAgreements({ foregroundRef, foregroundGeneration, section, confirm
     onSection={value => { if (current()) onSection(value); }}
     onConfirmationOnly={value => { if (current()) onConfirmationOnly(value); }}
     onHistoryFilter={value => { if (current()) onHistoryFilter(value); }}
-    onRoleFilter={value => { if (current()) { onRoleFilter(value); onConfirmationOnly(false); } }}
+    onRoleFilter={value => { if (current()) onRoleFilter(value); }}
     onRefresh={() => { if (current()) void resource.refresh(); }} onOpen={open} onOpenTask={openTask} onRate={rate} onOpenOwnerTask={openOwnerTask}
     onCalendar={() => navigate(() => router.navigate('/raspored'))}
     onProfile={onProfile}
