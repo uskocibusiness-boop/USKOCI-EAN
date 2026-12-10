@@ -21,10 +21,11 @@ const mutation=async({kind='WORKER_ADD_SERVICE',current,base=['Prevoz','Utovar i
     changes,{skills:base},current,await decision(kind,current));
 };
 
-test('provider schema adds only the structured intent and requires it',async()=>{
+test('provider schema requires structured intent and its own reply claim',async()=>{
   const h=await helper, old={type:'OBJECT',properties:{facts:{type:'ARRAY'}},required:['facts']};
   const next=h.withConversationIntentSchema(old);
-  assert.deepEqual(next.required,['facts','conversationIntent']);
+  assert.deepEqual(next.required,['facts','conversationIntent','claimsUnperformedAction']);
+  assert.equal(next.properties.claimsUnperformedAction.type,'BOOLEAN');
   assert.deepEqual(next.properties.conversationIntent.required,['kind','evidence']);
   assert.equal(next.properties.conversationIntent.additionalProperties,false);
   assert.deepEqual(old.required,['facts']);
@@ -114,15 +115,17 @@ test('unknown metadata asks intent without breaking the strict old parser shape'
   assert.equal(Object.hasOwn(out,'locationDecision'),false);
 });
 
-test('valid UNCLEAR preserves its short local question instead of restarting role selection',async()=>{
-  const h=await helper,d=await decision('UNCLEAR','Promenio sam mišljenje.');
+test('validated UNCLEAR preserves the model-owned reply instead of restarting role selection',async()=>{
+  const h=await helper,current='Promenio sam mišljenje.';
+  const d=h.takeConversationIntent({conversationIntent:{kind:'UNCLEAR',evidence:current},claimsUnperformedAction:false},current);
   for(const question of ['Šta želite da promenite?','Koju postojeću uslugu želite da uklonite?','Који термин Вам сада одговара?']) {
     const out=h.guardInterviewIntentOutput({...need(),assistantMessage:question},d,'NEED');
     assert.equal(out.assistantMessage,question); assert.deepEqual(out.facts,[]);
   }
-  const prefixed=h.guardInterviewIntentOutput({...need(),assistantMessage:'Profil je sačuvan. Šta želite da promenite?'},d,'NEED');
-  assert.equal(prefixed.assistantMessage,'Šta želite da promenite?');
-  const unsafe=h.guardInterviewIntentOutput({...need(),assistantMessage:'Prebacio sam Vas, šta želite da promenite?'},d,'NEED');
+  const unsafeDecision=h.takeConversationIntent({conversationIntent:{kind:'UNCLEAR',evidence:current},claimsUnperformedAction:true},current);
+  const prefixed=h.guardInterviewIntentOutput({...need(),assistantMessage:'Profil je sačuvan. Šta želite da promenite?'},unsafeDecision,'NEED');
+  assert.equal(prefixed.assistantMessage,'Koji zadatak Vam je potreban?');
+  const unsafe=h.guardInterviewIntentOutput({...need(),assistantMessage:'Prebacio sam Vas, šta želite da promenite?'},unsafeDecision,'NEED');
   assert.equal(unsafe.assistantMessage,'Koji zadatak Vam je potreban?');
 });
 
@@ -429,9 +432,15 @@ test('read-only QUESTION preserves the model reply even when incidental words re
     if(domain==='NEED'){assert.deepEqual(out.facts,[]);assert.equal(out.locationDecision.explicitConfirmation,false);}
     else {assert.deepEqual(out.serviceChanges,[]);assert.equal(out.serviceModeChangesJson,'[]');assert.equal(out.providerCapacityChangesJson,'[]');assert.deepEqual(out.patch,{});}
   }
+  const current='Da li je zadatak objavljen?';
+  const claimed=h.takeConversationIntent({conversationIntent:{kind:'QUESTION',evidence:current},claimsUnperformedAction:true},current);
+  const unsafe=h.guardInterviewIntentOutput({...need(),assistantMessage:'Da, zadatak je objavljen.'},claimed,'NEED');
+  assert.equal(unsafe.assistantMessage,'Koji zadatak Vam je potreban?');
 });
 test('MIXED keeps a local natural clarification, freezes both write paths and does not claim Save',async()=>{
-  const h=await helper,current='Nudim prevoz, ali treba mi neko da utovari nameštaj.',d=await decision('MIXED',current);
+  const h=await helper,current='Nudim prevoz, ali treba mi neko da utovari nameštaj.';
+  const d=h.takeConversationIntent({conversationIntent:{kind:'MIXED',evidence:current},claimsUnperformedAction:false},current);
+  const unsafeDecision=h.takeConversationIntent({conversationIntent:{kind:'MIXED',evidence:current},claimsUnperformedAction:true},current);
   for(const domain of ['NEED','WORKER']){
     const source=domain==='NEED'?need():{...worker(),providerCapacityChangesJson:'[{"service":"Prevoz"}]'};
     const reply='Šta Vam je sada važnije: pomoć pri utovaru ili ponuda prevoza?';
@@ -440,8 +449,8 @@ test('MIXED keeps a local natural clarification, freezes both write paths and do
     assert.equal(h.intentAllowsDomain(d,domain,current),false);assert.deepEqual(out.taxonomyDecisions,[]);
     if(domain==='NEED')assert.deepEqual(out.facts,[]);
     else {assert.deepEqual(out.serviceChanges,[]);assert.equal(out.providerCapacityChangesJson,'[]');}
-    const prefixed=h.guardInterviewIntentOutput({...source,assistantMessage:'Profil je sačuvan. '+reply},d,domain,current);
-    assert.equal(prefixed.assistantMessage,reply);
+    const prefixed=h.guardInterviewIntentOutput({...source,assistantMessage:'Profil je sačuvan. '+reply},unsafeDecision,domain,current);
+    assert.equal(prefixed.assistantMessage,domain==='NEED'?'Koji zadatak Vam je potreban?':'Koju uslugu želite da ponudite?');
   }
 });
 

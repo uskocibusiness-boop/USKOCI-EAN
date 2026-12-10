@@ -403,6 +403,51 @@ for(const text of [
 });
 
 for (const domain of ['NEED', 'WORKER']) {
+  test(`${domain} actual Edge: model-owned safe clarification survives intent write freeze`, async () => {
+    const opposite = domain === 'NEED' ? 'WORKER_OFFER' : 'NEED_REQUEST';
+    const cases = [
+      [opposite, domain === 'NEED' ? 'Nudim časove francuskog.' : 'Treba mi pomoć oko slavine.',
+        domain === 'NEED'
+          ? 'Razumem da nudite časove. Ovde opisujemo zadatak koji Vam je potreban; šta biste želeli da neko uradi?'
+          : 'Razumem da Vam treba pomoć oko slavine. Ovde opisujemo posao koji Vi nudite; šta želite da radite?'],
+      ['UNCLEAR', 'Promenio sam mišljenje.', domain === 'NEED'
+        ? 'Razumem. Da li želite da promenite termin ovog zadatka?'
+        : 'Razumem. Da li želite da promenite opis svog radnog profila?'],
+    ];
+    for (const [kind, text, reply] of cases) {
+      const output = domain === 'NEED'
+        ? providerNeed(kind, text, { assistantMessage: reply, claimsUnperformedAction: false,
+          facts: [{ key: 'need.price_rsd', valueJson: '1200', displayValue: '1200 RSD', evidence: text, confidence: 1 }] })
+        : providerWorker(kind, text, { assistantMessage: reply, claimsUnperformedAction: false,
+          patch: { bio: 'Neodobrena izmena' }, serviceChanges: [{ action: 'ADD', service: 'Popravka slavina', replacement: '', evidence: text }] });
+      const result = await handlerHarness(domain, text, output).run();
+      assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify({ events: result.events, logs: result.logs }));
+      assert.equal(result.writes.length, 1);
+      const args = result.writes[0].args;
+      assert.equal(domain === 'NEED' ? args.p_assistant_message : args.p_output.assistantMessage, reply);
+      assert.deepEqual(domain === 'NEED' ? args.p_proposals : args.p_output.patch, domain === 'NEED' ? [] : {});
+      assert.equal(providerCalls(result, domain).length, 1, 'safe prose needs no correction call');
+      assert.equal(result.calls.some(call => /save_worker|publish_need|activate_worker/.test(call.name)), false);
+    }
+  });
+
+  test(`${domain} actual Edge: claimed unperformed action and old schema keep the safe local reply`, async () => {
+    const kind = domain === 'NEED' ? 'WORKER_OFFER' : 'NEED_REQUEST';
+    const text = domain === 'NEED' ? 'Nudim časove francuskog.' : 'Treba mi pomoć oko slavine.';
+    const falseClaim = domain === 'NEED' ? 'Zadatak je objavljen.' : 'Profil je sačuvan i aktiviran.';
+    for (const claim of [true, undefined]) {
+      const patch = { assistantMessage: falseClaim, ...(claim === undefined ? {} : { claimsUnperformedAction: claim }) };
+      const output = domain === 'NEED' ? providerNeed(kind, text, patch) : providerWorker(kind, text, patch);
+      const result = await handlerHarness(domain, text, output).run();
+      assert.equal(result.events.at(-1)?.kind, 'final');
+      const args = result.writes[0].args;
+      const persisted = domain === 'NEED' ? args.p_assistant_message : args.p_output.assistantMessage;
+      assert.doesNotMatch(persisted, /objavljen|sačuvan|aktiviran/);
+      assert.deepEqual(domain === 'NEED' ? args.p_proposals : args.p_output.patch, domain === 'NEED' ? [] : {});
+      assert.equal(providerCalls(result, domain).length, 1);
+    }
+  });
+
   test(`${domain} actual Edge: opposite, mixed, pure questions and unclear intent freeze malicious provider writes before SQL`, async () => {
     const cases = domain === 'NEED'
       ? [['WORKER_OFFER', 'Predajem francuski preko interneta.'], ['WORKER_ADD_SERVICE', 'Додај и кошење траве.'],

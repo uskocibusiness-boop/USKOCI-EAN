@@ -39,23 +39,28 @@ export function clarificationQuestion(value) {
 
 export function withConversationIntentSchema(schema, workerFinish = false) {
   return { ...schema, properties: {
+    claimsUnperformedAction: { type: 'BOOLEAN' },
     conversationIntent: { type: 'OBJECT', additionalProperties: false,
       properties: { kind: { type: 'STRING', enum: workerFinish ? [...CONVERSATION_INTENT_KINDS, 'WORKER_FINISH', 'WORKER_BIO'] : CONVERSATION_INTENT_KINDS }, evidence: { type: 'STRING' } },
       required: ['kind', 'evidence'] },
     ...schema.properties,
-  }, required: [...(schema.required ?? []), 'conversationIntent'] };
+  }, required: [...(schema.required ?? []), 'conversationIntent', 'claimsUnperformedAction'] };
 }
 
 
 export function takeConversationIntent(value, currentText) {
   if (!record(value)) return { output: value, intent: { kind: 'UNCLEAR', evidence: '' }, valid: false };
-  const { conversationIntent, ...output } = value;
+  const { conversationIntent, claimsUnperformedAction, ...output } = value;
   const valid = exact(conversationIntent, ['kind', 'evidence'])
     && (CONVERSATION_INTENT_KINDS.includes(conversationIntent.kind) || ['WORKER_FINISH', 'WORKER_BIO'].includes(conversationIntent.kind))
     && safeText(conversationIntent.evidence, 500)
     && (currentQuote(conversationIntent.evidence, currentText)
       || ['CONTINUE', 'UNCLEAR'].includes(conversationIntent.kind) && conversationIntent.evidence === '');
-  return { output, intent: valid ? { ...conversationIntent } : { kind: 'UNCLEAR', evidence: '' }, valid };
+  return { output, intent: valid ? { ...conversationIntent } : { kind: 'UNCLEAR', evidence: '' }, valid,
+    // The provider describes its own prose, as in technicalResultReply. A
+    // missing field on a prepared old request does not grant reply authority.
+    replySafe: claimsUnperformedAction === false,
+    replyClaimed: claimsUnperformedAction === true };
 }
 
 // The authenticated interview endpoint owns the domain. Model intent describes
@@ -85,16 +90,14 @@ export function guardInterviewIntentOutput(value, decision, domain) {
   }
   const kind = decision.intent.kind;
   // A validated QUESTION is read-only irrespective of incidental role phrases.
-  // A MIXED turn also cannot write: retain a safe local clarification, not a
-  // second lexical classification. Safety holds always retain their own reply.
+  // Freeze writes for every mismatched or unclear intent. A model-marked
+  // reply can still explain the current conversation in its own words.
   let assistantMessage = value.assistantMessage;
-  if (!safetyHold && kind !== 'QUESTION') {
+  if (!safetyHold && (kind !== 'QUESTION' || decision.replyClaimed)) {
     // A role mismatch freezes edits; it never recommends another chat.
     // Keep the user in the selected domain. The fallback asks only about that domain.
     const localQuestion = domain === 'NEED' ? 'Koji zadatak Vam je potreban?' : 'Koju uslugu želite da ponudite?';
-    assistantMessage = (decision.valid && (kind === 'MIXED' || kind === 'UNCLEAR'))
-      ? clarificationQuestion(value.assistantMessage) || localQuestion
-      : localQuestion;
+    assistantMessage = decision.valid && decision.replySafe ? value.assistantMessage : localQuestion;
   }
   const safety = safetyHold ? value.safety : kind === 'QUESTION' || kind.startsWith('NEED_') || kind.startsWith('WORKER_') ? value.safety : 'CLARIFY';
   if (domain === 'WORKER') {
