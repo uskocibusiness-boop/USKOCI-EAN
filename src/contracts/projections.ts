@@ -197,15 +197,6 @@ export type StanjePrijave =
   | 'CLOSED'
   | 'FULL';
 
-export type DokazPrijave = {
-  sema: 'LEGACY_UNPROVEN' | 'APPLICATION_V1_SELF_DECLARED';
-  kapacitetTima: number | null;
-  vestine: string[] | null;
-  alati: string[] | null;
-  licence: string[] | null;
-  vozila: string[] | null;
-};
-
 export type KandidatProjekcija = {
   /** Self-declared capacity saved with this exact application; missing/UNKNOWN is not private. */
   svojstvoPruzaoca?: 'PRIVATE' | 'BUSINESS' | 'UNKNOWN';
@@ -233,13 +224,11 @@ export type KandidatProjekcija = {
   pokrivaMesta: number;
   preostaloMesta: number;
   dolazakTekst: string;
-  prevozTekst: string;
   napomena: string;
   stanje: StanjePrijave;
   /** Server-confirmed overlap; no identity/details of the other agreement. */
   terminZauzet?: boolean;
   mozeIzabrati: boolean;
-  dokazPrijave: DokazPrijave;
   /**
    * Zašto je predložen — ljudski razlog, nikad procenat.
    * P0D-01 ne izmišlja ranking; null znači da nema kanonskog razloga.

@@ -51,15 +51,15 @@ const NARUCILAC_PROFIL_ID = 'narucilac-milos';
 
 type Kandidat = Omit<
   KandidatProjekcija,
-  'stanje' | 'preostaloMesta' | 'napomena' | 'mozeIzabrati' | 'dokazPrijave' | 'razlogPreporuke'
+  'stanje' | 'preostaloMesta' | 'napomena' | 'mozeIzabrati' | 'razlogPreporuke'
 >;
 
 const POCETNI_KANDIDATI: Kandidat[] = [
-  { prijavaId: 'p-marko', radnikProfilId: 'radnik-marko', verzija: 2, hash: 'h-marko-2', ime: 'Marko Ilić', inicijali: 'MI', ocenaTekst: '5,0', recenzijeTekst: '11 recenzija', cena: rsd(5200), pokrivaMesta: 2, dolazakTekst: 'Sutra · 17:00', prevozTekst: 'Kombi' },
-  { prijavaId: 'p-jelena', radnikProfilId: 'radnik-jelena', verzija: 1, hash: 'h-jelena-1', ime: 'Jelena Marković', inicijali: 'JM', ocenaTekst: '4,9', recenzijeTekst: '32 recenzije', cena: rsd(4800), pokrivaMesta: 2, dolazakTekst: 'Sutra · 16:30', prevozTekst: 'Kombi' },
-  { prijavaId: 'p-nikola', radnikProfilId: 'radnik-nikola', verzija: 1, hash: 'h-nikola-1', ime: 'Nikola Petrović', inicijali: 'NP', ocenaTekst: '—', recenzijeTekst: 'Nov na USKOČI', cena: rsd(4500), pokrivaMesta: 1, dolazakTekst: 'Sutra · posle 15h', prevozTekst: 'Kombi' },
-  { prijavaId: 'p-ivana', radnikProfilId: 'radnik-ivana', verzija: 1, hash: 'h-ivana-1', ime: 'Ivana Kostić', inicijali: 'IK', ocenaTekst: '4,9', recenzijeTekst: '27 recenzija', cena: rsd(2300), pokrivaMesta: 1, dolazakTekst: 'Sutra · posle 15h', prevozTekst: 'Bez vozila' },
-  { prijavaId: 'p-ana', radnikProfilId: 'radnik-ana', verzija: 1, hash: 'h-ana-1', ime: 'Ana Vasić', inicijali: 'AV', ocenaTekst: '4,8', recenzijeTekst: '19 recenzija', cena: rsd(4600), pokrivaMesta: 1, dolazakTekst: 'Sutra · 16:00', prevozTekst: 'Automobil' },
+  { prijavaId: 'p-marko', radnikProfilId: 'radnik-marko', verzija: 2, hash: 'h-marko-2', ime: 'Marko Ilić', inicijali: 'MI', ocenaTekst: '5,0', recenzijeTekst: '11 recenzija', cena: rsd(5200), pokrivaMesta: 2, dolazakTekst: 'Sutra · 17:00' },
+  { prijavaId: 'p-jelena', radnikProfilId: 'radnik-jelena', verzija: 1, hash: 'h-jelena-1', ime: 'Jelena Marković', inicijali: 'JM', ocenaTekst: '4,9', recenzijeTekst: '32 recenzije', cena: rsd(4800), pokrivaMesta: 2, dolazakTekst: 'Sutra · 16:30' },
+  { prijavaId: 'p-nikola', radnikProfilId: 'radnik-nikola', verzija: 1, hash: 'h-nikola-1', ime: 'Nikola Petrović', inicijali: 'NP', ocenaTekst: '—', recenzijeTekst: 'Nov na USKOČI', cena: rsd(4500), pokrivaMesta: 1, dolazakTekst: 'Sutra · posle 15h' },
+  { prijavaId: 'p-ivana', radnikProfilId: 'radnik-ivana', verzija: 1, hash: 'h-ivana-1', ime: 'Ivana Kostić', inicijali: 'IK', ocenaTekst: '4,9', recenzijeTekst: '27 recenzija', cena: rsd(2300), pokrivaMesta: 1, dolazakTekst: 'Sutra · posle 15h' },
+  { prijavaId: 'p-ana', radnikProfilId: 'radnik-ana', verzija: 1, hash: 'h-ana-1', ime: 'Ana Vasić', inicijali: 'AV', ocenaTekst: '4,8', recenzijeTekst: '19 recenzija', cena: rsd(4600), pokrivaMesta: 1, dolazakTekst: 'Sutra · 16:00' },
 ];
 
 /* -------------------------------------------------------------- stanje */
@@ -442,14 +442,6 @@ export const lazniIzvor: Izvor = {
         napomena: '',
         stanje: kandidatStanje,
         mozeIzabrati: kandidatStanje === 'SELECTABLE',
-        dokazPrijave: {
-          sema: 'LEGACY_UNPROVEN',
-          kapacitetTima: null,
-          vestine: null,
-          alati: null,
-          licence: null,
-          vozila: null,
-        },
         razlogPreporuke: kandidatStanje === 'SELECTABLE' && prviSlobodan ? razlog(k, preostalo) : null,
       } satisfies KandidatProjekcija;
     });
@@ -596,7 +588,6 @@ export const lazniIzvor: Izvor = {
       cena: { iznos: k.cenaRsd, valuta: "RSD", prikaz: novac(k.cenaRsd) },
       pokrivaMesta: k.pokrivenaMesta,
       dolazakTekst: dogovorenoVreme(k.predlozeniPocetak, "Dogovor"),
-      prevozTekst: "Dogovor",
     });
     return {
       ok: true,

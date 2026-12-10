@@ -92,7 +92,7 @@ test('partial list and nonselectable candidates cannot claim cheapest', () => {
   assert.equal(selection.candidateMeasures(rows, false).size, 0);
   assert.equal(selection.candidateMeasures([{...rows[0],mozeIzabrati:false}, rows[1]], true).size, 0);
 });
-const { mapCandidate } = extract('src/data/candidateClientService.ts', ['mapCandidate', 'dokaz', 'rsd', 'STATES'], {
+const { mapCandidate } = extract('src/data/candidateClientService.ts', ['mapCandidate', 'rsd', 'STATES'], {
   ...money, uuid: value => typeof value === 'string' && /^[0-9a-f-]{36}$/.test(value),
   positiveInteger: value => Number.isSafeInteger(value) && value > 0,
   calendarInstant: value => value === null ? null : Date.parse(value),
@@ -106,6 +106,15 @@ test('candidate decoder preserves explicit hourly price and people', () => {
   const row=mapCandidate({...wire,applicationPriceBasis:'HOURLY'});
   assert.equal(row.cena.iznos,1200); assert.equal(row.cena.valuta,'RSD');
   assert.equal(row.osnovaCene,'HOURLY'); assert.equal(row.pokrivaMesta,2); assert.equal(row.mozeIzabrati,true);
+});
+test('candidate projection excludes retired permanent inventory evidence', () => {
+  const row=mapCandidate({...wire,applicationPriceBasis:'TOTAL',applicationEvidence:{
+    schema:'APPLICATION_V1_SELF_DECLARED',teamCapacity:12,tools:['Kombi alat'],vehicles:['Kombi'],skills:[],licenses:[],
+  }});
+  assert.equal(Object.hasOwn(row,'dokazPrijave'),false);
+  assert.equal(Object.hasOwn(row,'prevozTekst'),false);
+  assert.equal(row.pokrivaMesta,2);
+  assert.equal(row.cena.iznos,1200);
 });
 test('candidate decoder never grants selection without an authoritative unit', () => {
   assert.equal(mapCandidate(wire).mozeIzabrati,false);

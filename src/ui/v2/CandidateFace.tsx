@@ -59,18 +59,6 @@ export function splitAmount(amount: string): [string, string] {
 }
 
 /**
- * What the person says they have: the vehicle and the tools they declared, and nothing else (owner, 2026-10-07: the person with the
- * task sees the vehicles and the tools; the skills stay hidden until the owner confirms them). A task never REQUIRES them, so this is
- * information beside the offer, never a condition. Null when the read carried none (a legacy application declares nothing).
- */
-export function candidateHas(k: Pick<KandidatProjekcija, 'dokazPrijave'>): { art: 'vehicle' | 'tool'; text: string } | null {
-  const clean = (values: readonly string[] | null | undefined) => (values ?? []).map(value => value.trim()).filter(Boolean);
-  const vehicles = clean(k.dokazPrijave?.vozila), tools = clean(k.dokazPrijave?.alati);
-  const all = [...vehicles, ...tools];
-  return all.length ? { art: vehicles.length ? 'vehicle' : 'tool', text: `Ima: ${all.join(' · ')}` } : null;
-}
-
-/**
  * The exact interval the person proposed, in the task's zone (Serbian time when the task has none: an agreed term reads
  * the same on both phones). The zone is named only on a phone that stands in another one. Null when nothing was proposed.
  */
@@ -139,7 +127,7 @@ export function messagePreview(message: string): { text: string; cut: boolean } 
 
 /**
  * Everything the card shows, as one sentence a screen reader hears after its name: the state, the rating, the term, the price, the
- * people, what the person has, a bounded preview of the message and, for an application that cannot be chosen, why. `measure` is the
+ * people, a bounded preview of the message and, for an application that cannot be chosen, why. `measure` is the
  * list's one comparative mark ("Najniža cena"), said last, as the card draws it.
  */
 export function candidateCapacityLabel(k: Pick<KandidatProjekcija,'svojstvoPruzaoca'>): string | null {
@@ -151,13 +139,13 @@ export function candidateExecutionLabel(k: Pick<KandidatProjekcija,'nacinIzvrsen
 }
 
 export function candidateSpoken(k: KandidatProjekcija, taskTerm: string, timezone?: string | null, viewed = false, measure?: string | null): string {
-  const trust = candidateTrust(k), reason = candidateStatus(k), has = candidateHas(k);
+  const trust = candidateTrust(k), reason = candidateStatus(k);
   const message = k.napomena?.trim() ?? '';
   const preview = messagePreview(message);
   const price = candidateValue(k), proposed = candidateTime(k, timezone);
   return [prijavaStatusWord(candidateChip(k, viewed)), `${trust.spoken.charAt(0).toLocaleUpperCase('sr-Latn-RS')}${trust.spoken.slice(1)}`,
     proposed ? `Može: ${proposed}` : `Termin: ${taskTerm}`, price.kind === 'amount' ? `Ponuda: ${price.amount} ${price.basis}` : UNPRICED, osoba(k.pokrivaMesta),
-    candidateCapacityLabel(k), candidateExecutionLabel(k), has?.text ?? null,
+    candidateCapacityLabel(k), candidateExecutionLabel(k),
     message ? `Poruka: „${preview.text}${preview.cut ? '…' : ''}“. Otvorite prijavu za celu poruku` : null, reason?.text.replace(/\.$/, '') ?? measure ?? null]
     .filter((part): part is string => typeof part === 'string' && part.trim().length > 0).join('. ').concat('.');
 }
@@ -221,7 +209,7 @@ export const CandidateCard = memo(function CandidateCard({ candidate: k, timezon
   /** "Najniža cena" or "Najviša ocena": what the whole list says about this application, or nothing. */ measure?: string | null;
 }) {
   const lift = usePressLift();
-  const chip = candidateChip(k, viewed), reason = candidateStatus(k), has = candidateHas(k), value = candidateValue(k);
+  const chip = candidateChip(k, viewed), reason = candidateStatus(k), value = candidateValue(k);
   const message = k.napomena?.trim() ?? '';
   const stacked = large || narrow;
   const mark: { text: string; tone: CandidateMarkTone } | null = reason ? { text: reason.text, tone: reason.tone }
@@ -248,7 +236,6 @@ export const CandidateCard = memo(function CandidateCard({ candidate: k, timezon
           <FactRow art="calendar" value={candidateTerm(k, timezone, fallbackTime)} />
           <FactRow art="users" value={osoba(k.pokrivaMesta)} />
           {candidateExecutionLabel(k) ? <T variant="note">Način rada: {candidateExecutionLabel(k)}</T> : null}
-          {has ? <FactRow art={has.art} value={has.text} /> : null}
         </View>
         {mark || message ? <View style={s.words}>
           {mark ? <CandidateMark text={mark.text} tone={mark.tone} /> : null}
@@ -276,7 +263,7 @@ const TRUST_LINE = sys.type.note.lineHeight!, COMPARE_IDENTITY_GAP = sys.space.s
 
 /**
  * An application as a comparison column: the person on top, then the state (the same chip as the card), then the same cells in
- * every column and in the card's order — the term, the offer, the people, what the person has — followed by the complete message. A
+ * every column and in the card's order — the term, the offer, the people — followed by the complete message. A
  * cell is a small grey label over its value, and the cells are told apart by the space between them, not by lines. `aligned` holds
  * the head to one height when two columns stand side by side.
  */
@@ -284,7 +271,7 @@ export const CandidateCompareCard = memo(function CandidateCompareCard({ candida
   disabled?: boolean;
   candidate: KandidatProjekcija; timezone?: string | null; fallbackTime: string; viewed?: boolean; onOpen: () => void; photo?: ReactNode; aligned: boolean;
 }) {
-  const reason = candidateStatus(k), value = candidateValue(k), message = k.napomena?.trim() ?? '', has = candidateHas(k);
+  const reason = candidateStatus(k), value = candidateValue(k), message = k.napomena?.trim() ?? '';
   const scale = useTextScale();
   const lift = usePressLift();
   return <Animated.View style={[s.column, lift.style]}>
@@ -307,7 +294,6 @@ export const CandidateCompareCard = memo(function CandidateCompareCard({ candida
         <View style={s.cell}><T variant="label" tone="muted">Ponuda</T><PrijavaPriceText price={value} large={false} /></View>
         <View style={s.cell}><T variant="label" tone="muted">Ljudi</T><T variant="bodyStrong">{osoba(k.pokrivaMesta)}</T></View>
         {candidateExecutionLabel(k) || k.nacinIzvrsenjaZahtevaPotvrdu ? <View style={s.cell}><T variant="label" tone="muted">Način rada</T><T variant="note">{candidateExecutionLabel(k) ?? 'Nije potvrđen'}</T></View> : null}
-        {has ? <View style={s.cell}><T variant="label" tone="muted">Ima</T><T variant="note">{has.text.replace(/^Ima: /, '')}</T></View> : null}
         {message ? <View style={s.cell}><T variant="label" tone="muted">Poruka</T><T variant="note" tone="muted">{message}</T></View> : null}
       </Press>
     </Surface>

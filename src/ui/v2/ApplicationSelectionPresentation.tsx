@@ -29,7 +29,7 @@ import { LARGE_TEXT_SCALE, useLayoutClass, useWindowRoom } from '../system/textS
 import { brandAction, sys } from '../system/tokens';
 import { usePullRefresh } from '../system/usePullRefresh';
 import { T } from '../Text';
-import { CandidateCard, CandidateCompareCard, CandidatePerson, UNPRICED, candidateCapacityLabel, candidateExecutionLabel, candidateChip, candidateHas, candidateStatus, candidateTime, candidateValue } from './CandidateFace';
+import { CandidateCard, CandidateCompareCard, CandidatePerson, UNPRICED, candidateCapacityLabel, candidateExecutionLabel, candidateChip, candidateStatus, candidateTime, candidateValue } from './CandidateFace';
 import { candidateRatingValue } from '../../data/candidateRating';
 import { DogovorenoMoment } from './DogovorenoMoment';
 import { ChoiceRow } from './offer/ChoiceRow';
@@ -480,7 +480,7 @@ export function CandidateSelectionPresentation({ need, candidate, back, chooseNe
   // A question asked about one exact offer is not an answer about a changed one.
   const offerKey = [need.id, need.revizija, candidate.prijavaId, candidate.verzija, candidate.hash, candidate.stanje, candidate.mozeIzabrati, candidate.nacinIzvrsenja, candidate.nacinIzvrsenjaZahtevaPotvrdu].join(':');
   useEffect(() => { retireConfirmation(); }, [offerKey, retireConfirmation]);
-  const value = candidateValue(candidate), time = candidateTime(candidate, need.taskTimezone), reason = candidateStatus(candidate), has = candidateHas(candidate);
+  const value = candidateValue(candidate), time = candidateTime(candidate, need.taskTimezone), reason = candidateStatus(candidate);
   // The term that applies if this application is chosen: the person's own proposal, or else the task's.
   const term = time ?? need.vremeTekst;
   const askToChoose = () => {
@@ -578,12 +578,8 @@ export function CandidateSelectionPresentation({ need, candidate, back, chooseNe
         <FactRow art="users" size="detail" label={candidate.nacinIzvrsenja==='REMOTE'?'Broj osoba':'Dolazi'} value={osoba(candidate.pokrivaMesta)} />
         <FactRow art="calendar" size="detail" label={time ? 'Predloženi termin' : 'Termin zadatka'} value={term} />
         {candidateExecutionLabel(candidate) ? <View style={s.notes}><T variant="note" tone="muted">Način rada</T><T variant="bodyStrong">{candidateExecutionLabel(candidate)}</T></View> : null}
-        {has ? <FactRow art={has.art} size="detail" label="Ima" value={has.text.replace(/^Ima: /, '')} /> : null}
       </Surface>
       {message ? <Section title="Poruka"><T selectable variant="body">{candidate.napomena}</T></Section> : null}
-      {/* No "Sposobnosti" here (owner decision 2026-09-24): the applicant's self-declared skills are not shown to the task
-          owner as labels; the vehicle and the tools they have are (owner, 2026-10-07), and what the applicant wants to say is in the
-          message above. */}
       {pending && !confirmed ? <Surface kind="note" tone="warn"><T accessibilityRole="alert" variant="heading">{CHOICE_TITLE}</T>
         <T variant="body">{choiceTerms(candidate, term)}</T><T variant="meta" tone="muted">{CHOICE_NOTE}</T></Surface> : null}
       <ErrorMessage error={error} />

@@ -1,4 +1,4 @@
-import type { DokazPrijave, KandidatProjekcija, StanjePrijave } from '../contracts/projections';
+import type { KandidatProjekcija, StanjePrijave } from '../contracts/projections';
 import type { Izvor } from './ports';
 import { positiveInteger, readReceipt, uuid } from './serverReceipt';
 import { decodeCandidatesPage, isCandidatesPageRequest } from './candidatesPage';
@@ -28,39 +28,6 @@ function rsd(iznos: number) {
   };
 }
 
-
-function dokaz(raw: any): DokazPrijave {
-  const schema = raw?.schema;
-  if (schema === 'LEGACY_UNPROVEN') {
-    return {
-      sema: 'LEGACY_UNPROVEN',
-      kapacitetTima: null,
-      vestine: null,
-      alati: null,
-      licence: null,
-      vozila: null,
-    };
-  }
-  if (schema !== 'APPLICATION_V1_SELF_DECLARED') {
-    throw new Error('CANDIDATE_EVIDENCE_SCHEMA_UNSUPPORTED');
-  }
-  const teamCapacity = Number(raw.teamCapacity);
-  if (!Number.isInteger(teamCapacity) || teamCapacity < 1) {
-    throw new Error('CANDIDATE_EVIDENCE_TEAM_CAPACITY_INVALID');
-  }
-  const arr = (value: unknown, code: string) => {
-    if (!Array.isArray(value) || value.some((x) => typeof x !== 'string')) throw new Error(code);
-    return value as string[];
-  };
-  return {
-    sema: 'APPLICATION_V1_SELF_DECLARED',
-    kapacitetTima: teamCapacity,
-    vestine: arr(raw.skills, 'CANDIDATE_EVIDENCE_SKILLS_INVALID'),
-    alati: arr(raw.tools, 'CANDIDATE_EVIDENCE_TOOLS_INVALID'),
-    licence: arr(raw.licenses, 'CANDIDATE_EVIDENCE_LICENSES_INVALID'),
-    vozila: arr(raw.vehicles, 'CANDIDATE_EVIDENCE_VEHICLES_INVALID'),
-  };
-}
 
 function mapCandidate(raw: any): KandidatProjekcija {
   if (!raw || typeof raw !== 'object') throw new Error('CANDIDATE_INVALID_PROJECTION');
@@ -96,8 +63,6 @@ function mapCandidate(raw: any): KandidatProjekcija {
   if (raw.providerCapacity !== undefined && !['PRIVATE','BUSINESS','UNKNOWN'].includes(raw.providerCapacity)) throw new Error('CANDIDATE_PROVIDER_CAPACITY_INVALID');
   if (raw.executionScope != null && raw.executionScope !== 'ON_SITE' && raw.executionScope !== 'REMOTE') throw new Error('CANDIDATE_EXECUTION_SCOPE_INVALID');
   if (raw.executionScopeReviewRequired !== undefined && typeof raw.executionScopeReviewRequired !== 'boolean') throw new Error('CANDIDATE_EXECUTION_SCOPE_REVIEW_INVALID');
-  const evidence = dokaz(raw.applicationEvidence);
-  const vozila = evidence.vozila;
 
   return {
     prijavaId: raw.responseId,
@@ -122,7 +87,6 @@ function mapCandidate(raw: any): KandidatProjekcija {
     pokrivaMesta: raw.coveredSlots,
     preostaloMesta: raw.remainingSlots,
     dolazakTekst: dogovorenoVreme(raw.proposedStartAt),
-    prevozTekst: vozila === null ? 'Nije dokazano' : vozila.length ? vozila.join(', ') : 'Bez navedenog vozila',
     napomena: typeof raw.scopeNote === 'string' ? raw.scopeNote : '',
     stanje: raw.state,
     mozeIzabrati: raw.canSelect === true && raw.state === 'SELECTABLE' && raw.calendarConflict !== true && raw.executionScopeReviewRequired !== true
@@ -130,7 +94,6 @@ function mapCandidate(raw: any): KandidatProjekcija {
       && (raw.responseNeedRevision === undefined || raw.responseNeedRevision === raw.needRevision)
       && (raw.applicationPriceBasis === 'TOTAL' || raw.applicationPriceBasis === 'HOURLY'),
     ...(raw.calendarConflict !== undefined ? { terminZauzet: raw.calendarConflict } : {}),
-    dokazPrijave: evidence,
     razlogPreporuke: null,
   };
 }
