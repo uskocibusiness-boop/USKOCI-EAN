@@ -2,6 +2,8 @@
 
 ## AKTUELNI IZVRŠNI PRESEK — 10.12.2026. — novi lokalni integralni prolaz
 
+**Objedinjena lokalna regresija ovog kruga:** na čistom kodnom checkpointu `60ed4483b` `npm test` je završio **2810/2810 PASS, exit 0** (428 s), posle izmena WI-16 pina, detalja zadatka, opsega Dogovora i prekida timeout čitanja. `npx tsc --noEmit` je završio PASS posle poslednje kodne izmene; ciljani lint odgovarajućih fajlova nema grešaka, sa evidentiranim ranijim upozorenjima. To nije završna integralna kvalifikacija svih 38 WI, niti CI/DEV/LIVE/DEVICE dokaz; novi kod ostaje samo lokalno. Naredna povezana AI oblast: ukloniti doslovni `taskFinishOnly`/`explicitPublicationOnly` iz Need razgovora kroz već postojeći strukturisani Gemini intent i potvrdu mape, bez lažne USER poruke i bez gubitka uslova zadatka. Ne svoditi zahvat na brisanje jednog regexa.
+
 **Sanduče, stvarni timeout (lokalno, WI-38/39):** `inboxClientService` je nakon 15 s prijavljivao nepoznat ishod, ali je Supabase RPC mogao ostati u letu. Postojeći deadline sada abortira isti transport; poslovni read/mark/readAll/resolve ugovor i nepoznat ishod ostaju isti. Dva nova stvarna client testa plus F-180: 4/4 PASS; TypeScript i ciljani lint PASS. Ovo ne dokazuje latenciju niti push prijem na uređaju.
 
 **Date ocene, timeout čitanja (lokalno, WI-39/55):** ekran je posle 15 s prekidao samo čekanje rezultata, dok je stari `mojiDogovori` zahtev mogao nastaviti da lista istoriju u pozadini. Postojeći timeout sada otkazuje isti mrežni signal koji koristi čitač, a povlačenje ekrana takođe otkazuje taj signal. `o33-ratings-tabs` 5/5 PASS, uključujući reprodukciju pozadinskog čitanja na timeout-u; TypeScript PASS, ciljani lint 0 grešaka/1 postojeće upozorenje. Nije mrežno merenje na telefonu.
