@@ -179,7 +179,9 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
   // A pin preview can keep the native map alive under task details. Its camera is temporary even if the
   // server clears the selected key while the route is away; restore the person's saved area on return.
   const previewCameraActive = useRef(false);
-  const [viewport, setViewport] = useState(props.viewport);
+  // The settled native camera is only read when the sheet changes detent. Keep it out of
+  // React state so repeated native settle events do not redraw the map and its pin layers.
+  const viewport = useRef(props.viewport);
   // Discovery V47: there is no "Pretražite ovu oblast" any more. A move of the person's own settles, the map waits
   // `AREA_SETTLE_MS`, and the list follows the bounds; a new move of theirs before that starts the wait again.
   const areaTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -455,7 +457,7 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
     if (!previewCameraActive.current || serverMap?.selectedKey || props.selectedId || props.selectedPlace
       || !props.viewport || status !== 'ready' || props.cameraLayoutReady === false || !frame || !owns() || !camera.current) return;
     previewCameraActive.current = false;
-    setViewport(props.viewport);
+    viewport.current = props.viewport;
     settledZoom.current = props.viewport.zoom;
     cancelArea(); intent.current = 0; openedCluster.current = null;
     camera.current.fitBounds(props.viewport.bounds, { padding: { top: 0, right: 0, bottom: 0, left: 0 }, duration: reduced ? 0 : sys.motion.camera });
@@ -466,12 +468,13 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
     const previous = sheetCamera.current, detent = listDetent;
     if (previous.detent === detent) return;
     sheetCamera.current = { ...previous, detent };
-    if (detent === undefined || previous.detent === undefined || status !== 'ready' || !owns() || !viewport || !frame
+    const settledViewport = viewport.current;
+    if (detent === undefined || previous.detent === undefined || status !== 'ready' || !owns() || !settledViewport || !frame
       || props.cameraLayoutReady === false || initialFitPending.current || serverMap?.selectedKey || props.selectedId || props.selectedPlace
       || props.fitTo || props.centerNearby || areaTimer.current !== null || (openedCluster.current && Date.now() - openedCluster.current.at <= CLUSTER_OPEN_MS)
       || pendingServerFocus.current || pendingFocus.current) { resetSheetCamera(); return; }
-    const baseZoom = previous.baseZoom ?? Math.min(18, (settledZoom.current ?? viewport.zoom) + sheetZoomOffset(previous.detent));
-    const center = previous.center ?? viewport.center;
+    const baseZoom = previous.baseZoom ?? Math.min(18, (settledZoom.current ?? settledViewport.zoom) + sheetZoomOffset(previous.detent));
+    const center = previous.center ?? settledViewport.center;
     sheetCamera.current = { detent, baseZoom, center };
     cancelArea(); intent.current = 0; openedCluster.current = null;
     moveCamera({ center, zoom: Math.max(0, baseZoom - sheetZoomOffset(detent)), padding: { top: 0, right: 0, bottom: 0, left: 0 } }, sys.motion.camera);
@@ -574,7 +577,7 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
       // ready, so this guard used to throw it away — and nothing else produces a viewport. The viewport
       // is known as soon as the map says where it is; persisting that position upward still waits for ready,
       // so a neutral world overview never becomes the remembered viewport, nor the list's area.
-      onRegionDidChange={event => { if (!owns()) return; const value = publicViewport(event.nativeEvent); setViewport(value);
+      onRegionDidChange={event => { if (!owns()) return; const value = publicViewport(event.nativeEvent); viewport.current = value;
         if (value) settledZoom.current = value.zoom;
         if (event.nativeEvent?.userInteraction === true) { initialFitPending.current = false; previewCameraActive.current = false; manualMapIntent(); }
         if (value && load.current === 'ready' && !initialFitPending.current) {
