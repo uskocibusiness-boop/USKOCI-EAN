@@ -132,6 +132,22 @@ const herbarium = facts([['need.title', 'Kompletna izrada herbarijuma sa dostavo
   ['need.ends_at', '2026-12-01T00:00:00+01:00'], ['need.task_country_code', 'RS'], ['need.task_geography', { mode: 'REMOTE' }],
   ['need.handoff', { required: true, shippingCountries: ['RS'] }]]);
 
+test('a model-owned Need finish reaches the real completion writer without a template reply or new terms', async () => {
+  const text = 'Za mene je opis potpun, možemo na pregled.';
+  const reply = 'U redu, pregledajte pripremljeni zadatak i potvrdite ga ako Vam odgovara.';
+  const output = provider(text, { assistantMessage: reply, conversationIntent: { kind: 'NEED_FINISH', evidence: text },
+    taxonomyDecisions: [{ service: 'Izrada herbarijuma', mode: 'REMOTE', action: 'REUSE_EXISTING',
+      categoryId: id(30), parentId: '', proposedPath: [], ambiguityPrompt: '', reason: 'Isti potvrđeni posao, bez nove korisničke činjenice.' }] });
+  const result = await needHarness(text, output, { activeFacts: herbarium,
+    classification: { current: true, decisions: [{ mode: 'REMOTE', action: 'REUSE_EXISTING', categoryId: id(30), categoryLabel: 'Herbarijumi' }] } }).run();
+  assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify(result.logs));
+  assert.equal(result.writes.length, 1);
+  assert.equal(result.writes[0].name, 'rpc_ai_complete_need_turn_v2_service');
+  assert.equal(result.writes[0].args.p_assistant_message, reply);
+  assert.deepEqual(result.writes[0].args.p_proposals, []);
+  assert.equal(result.provider.length, 1);
+});
+
 test('DEV 9204e07e-: a ready interview with known service and no decision gives a status without a repeated question', async () => {
   const text = 'Pa najbolje ponude.';
   const result = await needHarness(text, provider(text), { activeFacts: herbarium }).run();
