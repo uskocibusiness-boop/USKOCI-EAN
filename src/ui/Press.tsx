@@ -1,22 +1,17 @@
-import { useRef } from 'react';
-import { Pressable, type GestureResponderEvent, type PressableProps, type ViewStyle, type StyleProp } from 'react-native';
+import { useState } from 'react';
+import { Pressable, type PressableProps, type ViewStyle, type StyleProp } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { tick as playTick } from './system/haptics';
 import { sys } from './system/tokens';
 import { usePressLift } from './system/usePressLift';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
-
-export type HapticKind = 'none' | 'select' | 'light' | 'medium' | 'success' | 'error';
-/** When the haptic fires: `release` (the default) when a tap completes, `in` the instant the finger lands. */
-export type HapticMoment = 'in' | 'release';
 
 /**
  * How long a finger must stay down before a ROW or a CARD begins to give, in milliseconds. A card in a list is touched by
  * fingers that mean to scroll as often as by fingers that mean to tap; a scroll takes the gesture within a few tens of
  * milliseconds, and until then nothing has shrunk. A tap that is lifted sooner still shows the give (Pressability delivers
  * the press-in and press-out together on release), and `minPressDuration` keeps it visible. Not applied to a button or a
- * sheet command (see `pressDelayFor`), nor where the tick is the change (`hapticOn="in"`): they answer at once. Kept at 60
+ * sheet command (see `pressDelayFor`): it answers at once. Kept at 60
  * or less so a quick tap never looks dead. (Still an open item of the wave-1 closure: it belongs in `sys.motion`, and lives
  * here only because it was added with the press rework.)
  */
@@ -35,15 +30,6 @@ export function pressDelayFor(scaleTo: number | undefined): number {
   return scaleTo !== undefined && scaleTo >= ROW_FROM ? PRESS_DELAY : 0;
 }
 
-/**
- * The kinds of tick a Press asks for are five of the wrapper's: `select`, `light`, `medium`, `success` and `error` keep their
- * names. What each one feels like on each platform, how close two ticks may be, and that a refusal is silence and never a
- * crash or a rejected promise, is `system/haptics`; this file only says when (rule R5).
- */
-function fire(kind: HapticKind) {
-  if (kind !== 'none') playTick(kind);
-}
-
 type Props = Omit<PressableProps, 'style'> & {
   style?: StyleProp<ViewStyle>;
   /**
@@ -52,35 +38,21 @@ type Props = Omit<PressableProps, 'style'> & {
    * card that lifts as one object (`usePressLift`). Decided when the Press mounts and never changed after.
    */
   scaleTo?: number;
-  /** The tick: an outcome, not a touch. By default it fires when the tap completes (see `hapticOn`). */
-  haptic?: HapticKind;
-  /**
-   * `release` (default): the tick fires inside `onPress`, so a finger that lands on a card and turns into a scroll ticks
-   * nothing, and a surface with no `onPress` ticks nothing. `in`: on touch-down, only for a toggle where the tick IS the
-   * change (a segment, a chip, a switch). A long press, which cancels `onPress`, ticks when it happens.
-   */
-  hapticOn?: HapticMoment;
   children?: React.ReactNode;
 };
 
 /**
- * What both kinds of Press share: where the tick goes, the delay (`pressDelayFor`), and the props handed on to the
- * Pressable. The caller's own `onPressIn` and `onPressOut` are returned apart, because each kind wraps them its own way.
+ * What both kinds of Press share: the delay (`pressDelayFor`) and the props handed on to the Pressable. The caller's own
+ * `onPressIn` and `onPressOut` are returned apart, because each kind wraps them its own way. The app makes no vibration
+ * (WI-50, owner decision O-06), so a press carries no tick.
  */
-function split({ style, scaleTo, haptic = 'none', hapticOn = 'release', onPressIn, onPressOut, onPress, onLongPress,
-  unstable_pressDelay, hitSlop, children, ...rest }: Props) {
-  const tick = haptic !== 'none' && hapticOn === 'in' ? haptic : null;
-  const outcome = haptic !== 'none' && hapticOn === 'release';
+function split({ style, scaleTo, onPressIn, onPressOut, unstable_pressDelay, hitSlop, children, ...rest }: Props) {
   return {
-    style, scaleTo, children, tick, onPressIn, onPressOut,
+    style, scaleTo, children, onPressIn, onPressOut,
     pressable: {
       ...rest,
       hitSlop: hitSlop ?? sys.touch.gap,
-      // The tick belongs to a command that runs: a tap on a surface that has no `onPress` does nothing, so it says nothing.
-      onPress: outcome && onPress ? (event: GestureResponderEvent) => { fire(haptic); onPress(event); } : onPress,
-      // A long press cancels the tap, so it is the completed gesture and carries the tick instead.
-      onLongPress: outcome && onLongPress ? (event: GestureResponderEvent) => { fire(haptic); onLongPress(event); } : onLongPress,
-      unstable_pressDelay: unstable_pressDelay ?? (tick ? undefined : pressDelayFor(scaleTo)),
+      unstable_pressDelay: unstable_pressDelay ?? pressDelayFor(scaleTo),
     },
   };
 }
@@ -88,34 +60,33 @@ function split({ style, scaleTo, haptic = 'none', hapticOn = 'release', onPressI
 /**
  * The basic touch surface.
  *
- * Feedback is feedback, never decoration (rules R5 and R8 of `sys.motion`): the haptic is an outcome and fires when a tap
- * completes, not when a finger lands, so a list that is scrolled starting from a card does not tick and does not flinch;
- * a row or a card begins to give only after `PRESS_DELAY` (a button gives at once), and springs back when the finger leaves,
- * or when the scroll takes the gesture. A toggle whose tick is the change asks for `hapticOn="in"` and answers on touch-down.
+ * Feedback is feedback, never decoration (rule R8 of `sys.motion`): a list that is scrolled starting from a card does not
+ * flinch; a row or a card begins to give only after `PRESS_DELAY` (a button gives at once), and springs back when the finger
+ * leaves, or when the scroll takes the gesture.
  *
  * A surface that gives (`scaleTo` below 1) carries the text and the icon with it, which reads as physical. It runs on
  * the UI thread, so a touch stays smooth while JS is busy; it holds one shared value and one animated style. A surface that
  * does not (`scaleTo={1}`) is a plain Pressable and holds none, so a card in a list that lifts as one object does not
  * also carry a Reanimated view per target (B22).
  *
- * With "reduce motion" on in the system the surface does not scale at all: the haptic and the change of state stay,
+ * With "reduce motion" on in the system the surface does not scale at all: the change of state stays,
  * the movement goes. The setting is read from one source (ui/system/motion), so it holds even if it changes while the
  * app is open.
  */
 export function Press(props: Props) {
   // Chosen once: a surface never swaps its element type, which would remount everything inside it.
-  const still = useRef(props.scaleTo === 1).current;
+  const [still] = useState(props.scaleTo === 1);
   return still ? <StaticPress {...props} /> : <GivingPress {...props} />;
 }
 
 /** `scaleTo={1}`: a plain Pressable. No shared value, no animated style, no timing; the caller's handlers still arrive. */
 function StaticPress(props: Props) {
-  const { style, children, tick, onPressIn, onPressOut, pressable } = split(props);
+  const { style, children, onPressIn, onPressOut, pressable } = split(props);
   return (
     <Pressable
       {...pressable}
       style={style}
-      onPressIn={tick ? (event) => { fire(tick); onPressIn?.(event); } : onPressIn}
+      onPressIn={onPressIn}
       onPressOut={onPressOut}
     >
       {children}
@@ -125,7 +96,7 @@ function StaticPress(props: Props) {
 
 /** A surface that gives: one shared value and one animated style (`usePressLift`), on the UI thread. */
 function GivingPress(props: Props) {
-  const { style, children, tick, onPressIn, onPressOut, pressable, scaleTo = sys.motion.scale.button } = split(props);
+  const { style, children, onPressIn, onPressOut, pressable, scaleTo = sys.motion.scale.button } = split(props);
   const lift = usePressLift(scaleTo);
   return (
     <AnimatedPressable
@@ -133,7 +104,6 @@ function GivingPress(props: Props) {
       style={[style, lift.style]}
       onPressIn={(event) => {
         lift.give();
-        if (tick) fire(tick);
         onPressIn?.(event);
       }}
       onPressOut={(event) => {

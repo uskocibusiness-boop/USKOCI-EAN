@@ -1,6 +1,7 @@
 import type { DogovorProjekcija } from '../../contracts/projections';
 import type { Ishod } from '../../data/ports';
 import type { ReviewContext } from '../../data/reviewsClientService';
+import { calendarInstant } from '../../lib/calendarTime';
 
 /**
  * The ratings a person GAVE, built only from what the app can already read (T4a, 2026-10-07): the person's Dogovori that are
@@ -14,7 +15,7 @@ import type { ReviewContext } from '../../data/reviewsClientService';
  * its own, `rpc_list_received_reviews_v1`, keyset-paged like the comments reader, that answers only the caller's own account.
  */
 
-/** How many finished Dogovori are asked about in one step; the rest wait for "Prikaži starije". */
+/** How many finished Dogovori are asked about in one step; the rest wait for "Prikažite starije". */
 export const GIVEN_STEP = 15;
 /** How many receipts are read at once. */
 export const GIVEN_CONCURRENCY = 4;
@@ -25,6 +26,8 @@ export type GivenRating = {
   /** The Dogovor's own title, as the list read it. */ title: string;
   /** The written comment (D12), only where the build and the backend carry comments. */ comment: string | null;
   /** The other side of the Dogovor, as the Dogovor named them; absent when it did not. */ person: GivenPerson | null;
+  /** O-33: the role the person had in that Dogovor (the same words as on a received review); null when the Dogovor did not say. */
+  givenAs: 'REQUESTER' | 'WORKER' | null;
 };
 
 /** The finished Dogovori of a list, in the order it came (newest first). Only a finished Dogovor can have been rated. */
@@ -36,17 +39,21 @@ export function givenRating(agreement: DogovorProjekcija, context: ReviewContext
   const review = context.review;
   if (!review) return null;
   const other = agreement.ucesnici.find(participant => participant.id === context.targetAccountId);
+  const own = agreement.ucesnici.find(participant => participant.viSte);
   const comment = typeof review.comment === 'string' && review.comment.trim() ? review.comment : null;
   return {
     agreementId: agreement.id, rating: review.rating, createdAt: review.createdAt, title: agreement.naslov, comment,
     person: other ? { name: other.ime?.trim() || null, initials: other.inicijali?.trim() || null, profileId: other.profilId } : null,
+    givenAs: own?.uloga === 'uskocer' ? 'WORKER' : own?.uloga === 'narucilac' ? 'REQUESTER' : null,
   };
 }
 
 /** Newest rating first; the same instant keeps the order the Dogovori came in. */
 export const newestFirst = (rows: readonly GivenRating[]): GivenRating[] =>
-  rows.map((row, index) => ({ row, index })).sort((left, right) => Date.parse(right.row.createdAt) - Date.parse(left.row.createdAt) || left.index - right.index)
-    .map(entry => entry.row);
+  rows.map((row, index) => ({ row, index, at: calendarInstant(row.createdAt) })).sort((left, right) => {
+    if (left.at !== null && right.at !== null && left.at !== right.at) return left.at > right.at ? -1 : 1;
+    return left.index - right.index;
+  }).map(entry => entry.row);
 
 export type GivenStep = { rows: GivenRating[]; failed: string[] };
 
@@ -57,11 +64,11 @@ export type GivenStep = { rows: GivenRating[]; failed: string[] };
  */
 export async function readGivenStep(agreements: readonly DogovorProjekcija[], readContext: (agreementId: string) => Promise<Ishod<ReviewContext>>,
   isCurrent: () => boolean, concurrency = GIVEN_CONCURRENCY): Promise<GivenStep | null> {
-  const rows: GivenRating[] = [], failed: string[] = [];
+  const rows: (GivenRating | null | 'failed')[] = new Array(agreements.length);
   let next = 0;
   async function worker() {
     while (next < agreements.length && isCurrent()) {
-      const agreement = agreements[next++];
+      const index = next++, agreement = agreements[index];
       // Anything that goes wrong with one Dogovor (the read, or a receipt that is not what it should be) is that Dogovor
       // not being read, never a rating that is not there and never a step that stops.
       let outcome: GivenRating | null | 'failed';
@@ -70,12 +77,12 @@ export async function readGivenStep(agreements: readonly DogovorProjekcija[], re
         outcome = answer.ok ? givenRating(agreement, answer.podatak) : 'failed';
       } catch { outcome = 'failed'; }
       if (!isCurrent()) return;
-      if (outcome === 'failed') failed.push(agreement.id);
-      else if (outcome) rows.push(outcome);
+      rows[index] = outcome;
     }
   }
   await Promise.all(Array.from({ length: Math.min(concurrency, agreements.length) }, worker));
-  return isCurrent() ? { rows: newestFirst(rows), failed } : null;
+  return isCurrent() ? { rows: newestFirst(rows.filter((row): row is GivenRating => row != null && row !== 'failed')),
+    failed: agreements.filter((_agreement, index) => rows[index] === 'failed').map(agreement => agreement.id) } : null;
 }
 
 /** What the screen holds: the finished Dogovori, how many of them were asked about, and what came of it. */
@@ -99,4 +106,6 @@ export const afterNextGiven = (state: GivenState, step: GivenStep, asked: number
   ({ finished: state.finished, asked: state.asked + asked, rows: merged(state, step), failed: [...state.failed, ...step.failed.filter(id => !state.failed.includes(id))] });
 /** The state after the failed ones were read again: those that answered now are in, those that still did not stay failed. */
 export const afterRetryGiven = (state: GivenState, step: GivenStep, reread: readonly string[]): GivenState =>
-  ({ finished: state.finished, asked: state.asked, rows: merged(state, step), failed: [...state.failed.filter(id => !reread.includes(id)), ...step.failed] });
+  ({ finished: state.finished, asked: state.asked,
+    rows: newestFirst([...state.rows.filter(row => !reread.includes(row.agreementId) || step.failed.includes(row.agreementId)), ...step.rows]),
+    failed: [...state.failed.filter(id => !reread.includes(id)), ...step.failed] });

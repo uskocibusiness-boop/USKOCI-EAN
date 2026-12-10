@@ -8,6 +8,10 @@ const supabase = new Proxy({} as ReturnType<typeof supabaseKlijent>, {
   get: (_target, prop) => (supabaseKlijent() as never)[prop],
 });
 
+/** Only the account-fenced RPC response can retire a superseded reviewed intent.
+ * Local coordinate validation deliberately retains the same public error code. */
+export type LegalAcceptanceResult = Ishod<LegalAcceptanceReceipt> & { authoritativeReviewChanged?: true };
+
 function fail(kod: string, poruka: string): Ishod<never> {
   return { ok: false, kod, poruka };
 }
@@ -16,10 +20,10 @@ function fail(kod: string, poruka: string): Ishod<never> {
 const LEGAL_COPY: Record<string, string> = {
   LEGAL_DOCUMENTS_NOT_PUBLISHED: 'Uslovi korišćenja i Politika privatnosti još nisu objavljeni.',
   LEGAL_ACCEPTANCE_REQUEST_REUSED_FOR_DIFFERENT_BUNDLE:
-    'Uslovi su u međuvremenu ažurirani. Pročitaj ih ponovo pre prihvatanja.',
-  INVALID_CLIENT_REQUEST_ID: 'Prihvatanje trenutno nije moglo da se zabeleži. Pokušaj ponovo.',
-  AUTH_REQUIRED: 'Prijavi se da prihvatiš uslove.',
-  LEGAL_REVIEW_CHANGED: 'Dokumenti su ažurirani. Pročitaj aktuelnu verziju pre prihvatanja.',
+    'Uslovi su u međuvremenu ažurirani. Pročitajte ih ponovo pre prihvatanja.',
+  INVALID_CLIENT_REQUEST_ID: 'Prihvatanje trenutno nije moglo da se zabeleži. Pokušajte ponovo.',
+  AUTH_REQUIRED: 'Prijavite se da prihvatite uslove.',
+  LEGAL_REVIEW_CHANGED: 'Dokumenti su ažurirani. Pročitajte aktuelnu verziju pre prihvatanja.',
 };
 
 function acceptance(raw: unknown): LegalAcceptanceReceipt | null {
@@ -34,7 +38,7 @@ function acceptance(raw: unknown): LegalAcceptanceReceipt | null {
 
 function legalFailure(error: any, fallback: string): Ishod<never> {
   const name = typeof error?.message === 'string' ? error.message : '';
-  return fail(name || error?.code || fallback, LEGAL_COPY[name] ?? 'Radnja trenutno nije mogla da se završi. Pokušaj ponovo.');
+  return fail(name || error?.code || fallback, LEGAL_COPY[name] ?? 'Radnja trenutno nije mogla da se završi. Pokušajte ponovo.');
 }
 
 function mapDocument(raw: any): LegalDocument | null {
@@ -60,7 +64,7 @@ function mapDocument(raw: any): LegalDocument | null {
  * a retry replays the original receipt instead of recording twice.
  */
 export const legalClientService = {
-  acceptReviewedBundle(clientRequestId: string, termsSha256: string, privacySha256: string): Promise<Ishod<LegalAcceptanceReceipt>> {
+  acceptReviewedBundle(clientRequestId: string, termsSha256: string, privacySha256: string): Promise<LegalAcceptanceResult> {
     const owner = sesijaSada(), accountId = owner.user?.id;
     if (!accountId) return Promise.resolve(fail('AUTH_REQUIRED', LEGAL_COPY.AUTH_REQUIRED));
     if (!uuid(clientRequestId) || !/^[0-9a-f]{64}$/.test(termsSha256) || !/^[0-9a-f]{64}$/.test(privacySha256))
@@ -71,7 +75,8 @@ export const legalClientService = {
         const r = record(raw), receipt = acceptance(raw);
         return r && sameId(r.accountId, accountId) && sameId(r.clientRequestId, clientRequestId) && r.authoritative === true &&
           receipt?.termsSha256 === termsSha256 && receipt.privacySha256 === privacySha256 ? receipt : null;
-      } });
+      } }).then(result => !result.ok && result.kod === 'LEGAL_REVIEW_CHANGED'
+        ? { ...result, authoritativeReviewChanged: true as const } : result);
   },
   readAcceptance(clientRequestId: string): Promise<Ishod<{ found: boolean; receipt: LegalAcceptanceReceipt | null }>> {
     const owner = sesijaSada(), accountId = owner.user?.id;

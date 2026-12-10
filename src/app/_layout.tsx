@@ -12,14 +12,20 @@ import { povratniCilj } from '../store/povratniCilj';
 import { pendingRoute } from '../store/pendingRoute';
 import { signupConfirmationIntent } from '../store/signupConfirmationIntent';
 import { PushRuntime } from '../ui/notifications/PushRuntime';
+import { DevAutoPushEnrollment } from '../ui/notifications/DevAutoPushEnrollment';
 import { PermissionAskHost } from '../ui/permissions/PermissionAskHost';
 import { BrandMark } from '../ui/entry/BrandAssets';
+import { R46StartupHost } from '../ui/entry/R46StartupHost';
+import { r46OrdinaryRoute } from '../ui/entry/r46StartupPolicy';
+import { passwordRecoveryIntent } from '../store/passwordRecoveryIntent';
 import { T } from '../ui/Text';
 import { useEntrySplashReady } from '../hooks/useEntrySplashReady';
 import { AccountClosingScreen, useAccountClosing } from '../ui/auth/AccountClosingState';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { purgeLegacyAgreementLocationCache } from '../data/agreementLocationLegacy';
 
 // A screen that throws while rendering shows a way out instead of a white page (release, 2026-09-23). The
-// screen-level boundary catches it at the screen, so "Pokušaj ponovo" redraws that screen and the back stack stays;
+// screen-level boundary catches it at the screen, so "Pokušajte ponovo" redraws that screen and the back stack stays;
 // the root export is the last resort for an error in the layout itself.
 import { AppErrorBoundary } from '../ui/system/AppErrorBoundary';
 export { AppErrorBoundary as ErrorBoundary };
@@ -55,6 +61,8 @@ export default function RootLayout() {
   // marketplace shell. Auth is one screen in the same app, not a second app.
   // Two and a half seconds of nothing is where a person decides the app is frozen.
   const [slowStart, setSlowStart] = useState(false);
+  // WI-15: every launch removes exact addresses an older build stored on the phone (also after a downgrade).
+  useEffect(() => { void purgeLegacyAgreementLocationCache(AsyncStorage); }, []);
   useEffect(() => {
     if (!isLoaded || !session) return;
     const returned = signupConfirmationIntent.snapshot();
@@ -118,8 +126,9 @@ export default function RootLayout() {
     };
   }, [isLoaded, routeResolved, session, sessionEpoch, returnTargetRevision, naOporavku, router]);
 
-  if (!isLoaded) {
-    return (
+  const introSkip = reduced || !r46OrdinaryRoute(pathname, routeResolved) || naOporavku || closingShown
+    || !!passwordRecoveryIntent.snapshot() || !!signupConfirmationIntent.snapshot();
+  const content = !isLoaded ? (
       <View style={{ flex: 1, backgroundColor: sys.color.surface, justifyContent: 'center', alignItems: 'center' }}>
         {/* Same original mark and nominal size as the padded native splash. */}
         <BrandMark size={126} />
@@ -130,10 +139,7 @@ export default function RootLayout() {
           {slowStart ? <T variant="copy" tone="muted">Otvaramo aplikaciju…</T> : null}
         </View>
       </View>
-    );
-  }
-
-  return (
+    ) : (
     <SafeAreaProvider>
       <GestureHandlerRootView onLayout={onRouteLayout} style={{ flex: 1, backgroundColor: sys.color.surface }}>
         <StatusBar style="dark" />
@@ -143,7 +149,6 @@ export default function RootLayout() {
           accessibilityElementsHidden={closingShown}>
           <Stack
             key={`${session?.user.id ?? 'signed-out'}:${accountRevision}`}
-            initialRouteName={session ? '(app)' : 'auth'}
             screenOptions={{
               headerShown: false,
               contentStyle: { backgroundColor: sys.color.surface },
@@ -168,10 +173,14 @@ export default function RootLayout() {
           onCheck={closing.check} onSignOut={closing.signOut} onSupport={() => router.push('/podrska')} /> : null}
         {/* A closing account is refused every push registration read, so the runtime waits until the account is open. */}
         <PushRuntime ready={routeResolved && !naAuth && !naOporavku && !closing.closing} />
+        <DevAutoPushEnrollment ready={routeResolved && !naAuth && !naOporavku && !closing.closing} />
         {/* The one question before the system's window for the microphone, photos and location (design proposal N, T4b2): it only shows
             when a feature asks for a permission it has not been given yet, and it idles as nothing. */}
         <PermissionAskHost />
       </GestureHandlerRootView>
     </SafeAreaProvider>
   );
+  return <R46StartupHost skip={introSkip} loaded={isLoaded} account={`${session?.user.id ?? 'signed-out'}:${accountRevision}`}>
+    {content}
+  </R46StartupHost>;
 }

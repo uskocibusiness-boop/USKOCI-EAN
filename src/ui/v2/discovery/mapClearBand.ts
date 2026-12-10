@@ -12,12 +12,6 @@ const latitude = (y: number) => (2 * Math.atan(Math.exp(y)) - Math.PI / 2) / RAD
 const SIX = 1_000_000;
 const six = (value: number) => Math.round(value * SIX) / SIX + 0;
 
-/** The row, in pixels from the top of a view `height` pixels tall that shows `bounds`, at which `lat` is drawn. */
-export function rowOfLatitude(bounds: PublicBounds, height: number, lat: number): number {
-  const north = mercator(bounds[3]), south = mercator(bounds[1]);
-  return north === south ? height / 2 : (north - mercator(lat)) / (north - south) * height;
-}
-
 /** The latitude drawn at `row` pixels from the top of a view `height` pixels tall that shows `bounds`. */
 export function latitudeAtRow(bounds: PublicBounds, height: number, row: number): number {
   const north = mercator(bounds[3]), south = mercator(bounds[1]);

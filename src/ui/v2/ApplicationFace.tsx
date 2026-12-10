@@ -1,11 +1,12 @@
+import { useSyncRef } from '../../hooks/useSyncRef';
 import { memo, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 import Animated from 'react-native-reanimated';
 import type { MojaPrijavaProjekcija, StanjeMojePrijave } from '../../contracts/projections';
 import { readableTitle } from '../../data/needDetailPresentation';
+import { applicationPriceBasisText } from '../../lib/novac';
 import { layout } from '../system/layout';
 import { osoba } from '../system/plural';
-import { STATUS_CHIPS, type StatusKey } from '../system/StatusChip';
 import { Surface } from '../system/Surface';
 import { useLayoutClass } from '../system/textScale';
 import { sys } from '../system/tokens';
@@ -23,17 +24,17 @@ import { PrijavaCard, prijavaSpoken, type PrijavaModel, type PrijavaPrice, type 
  *   - what each state of the read is called (the owner's five words: Poslata, Viđena, Izabrana, Nije izabrana, Povučena);
  *   - the interactive shell: the body opens the task, a long note has a separate read-only control to open its complete text,
  *     and the foot holds at most ONE action, the one this state allows, as a quiet row link under a line (never a button inside the card,
- *     and never green for a withdrawal): Izabrana → "Otvori Dogovor", an open one the server lets me withdraw → "Povuci prijavu" (a
- *     quiet ink link; the danger colour is kept for the question it opens), a changed task → "Pregledaj izmene zadatka" (the one
+ *     and never green for a withdrawal): Izabrana → "Otvorite Dogovor", an open one the server lets me withdraw → "Povucite prijavu" (a
+ *     quiet ink link; the danger colour is kept for the question it opens), a changed task → "Pregledajte izmene zadatka" (the one
  *     orange dot of the card); nothing for a state that is over.
  *
  * The body opens the task the application belongs to, as it always did. The foot is its own press, a sibling of the body. The frame
  * gives under the finger as ONE object (`usePressLift`, the row rung), and nothing moves under reduced motion.
  *
  * Two of the read's states say more than the five words do, and the card says it in a line beside the chip rather than in a sixth word:
- * STALE_REVIEW_REQUIRED is still the application that was SENT, but the task changed under it ("Zadatak je izmenjen"); CLOSED merges an
- * application that was not chosen, one that expired and one whose task closed (private.my_application_state), so it is "Nije izabrana"
- * and the line says what is true of all three, "Zadatak više ne prima prijave", never a reason the read does not know.
+ * STALE_REVIEW_REQUIRED is still the application that was SENT, but the task changed under it ("Zadatak je izmenjen").
+ * CLOSED also includes a previously selected, now cancelled Agreement. It says "Zatvorena" without claiming
+ * the person was never chosen or that the task stopped looking for a replacement.
  */
 
 /* ------------------------------------------------------------------------------------------------ what it says */
@@ -47,27 +48,24 @@ const STATUS: Record<StanjeMojePrijave, PrijavaStatus> = {
   STALE_REVIEW_REQUIRED: 'application.sent',
   SELECTED: 'application.selected',
   WITHDRAWN: 'application.withdrawn',
-  CLOSED: 'application.notSelected',
+  CLOSED: 'application.closed',
 };
-/** The state of an application as the chip says it: its key and its word. */
-export const applicationStatus = (state: StanjeMojePrijave): { key: StatusKey; text: string } => ({ key: STATUS[state], text: STATUS_CHIPS[STATUS[state]].word });
 const REASON: Partial<Record<StanjeMojePrijave, NonNullable<PrijavaModel['reason']>>> = {
   STALE_REVIEW_REQUIRED: { text: 'Zadatak je izmenjen.', tone: 'warn' },
-  CLOSED: { text: 'Zadatak više ne prima prijave.', tone: 'muted' },
+  CLOSED: { text: 'Prijava više nije u izboru.', tone: 'muted' },
 };
 
 /**
- * My offer. The stored price of an application is its own total: a task priced per person is multiplied by the places
- * this application covers when it is sent (pkg025b), and the edit form asks for "Cena prijave ukupno". So the card says
- * "ukupno"; "po osobi" is drawn only for a value that is one, and the read hands none over today. An amount that is not a
+ * My offer keeps the unit saved on its own version. TOTAL covers the people in
+ * this application; HOURLY is per person per hour. A legacy missing unit is unknown. An amount that is not a
  * positive number with its written form is not an amount, and the card says so in words ("Cena nije navedena").
  */
 export type ApplicationValue = PrijavaPrice;
-export function applicationValue(row: Pick<MojaPrijavaProjekcija, 'cena'>): ApplicationValue {
+export function applicationValue(row: Pick<MojaPrijavaProjekcija, 'cena' | 'osnovaCene'>): ApplicationValue {
   const amount = row.cena?.prikaz?.trim();
   const number = row.cena?.iznos;
   if (!amount || typeof number !== 'number' || !Number.isFinite(number) || number <= 0) return { kind: 'unpriced' };
-  return { kind: 'amount', amount, basis: 'ukupno' };
+  return { kind: 'amount', amount, basis: applicationPriceBasisText(row.osnovaCene) };
 }
 
 /**
@@ -76,8 +74,12 @@ export function applicationValue(row: Pick<MojaPrijavaProjekcija, 'cena'>): Appl
  */
 export function workerPrijava(row: MojaPrijavaProjekcija, fresh = false): PrijavaModel {
   const note = row.napomena?.trim();
-  return { status: STATUS[row.stanje], reason: REASON[row.stanje] ?? null, who: { kind: 'task', title: readableTitle(row.naslov) },
-    term: row.vremeTekst, price: applicationValue(row), people: osoba(row.pokrivaMesta), message: note ? `„${note}“` : null,
+  const calendarReason: PrijavaModel['reason'] = row.terminZauzet && ['SUBMITTED', 'VIEWED', 'SHORTLISTED'].includes(row.stanje)
+    ? { text: 'Termin zauzet · imate drugi Dogovor u ovo vreme. Prijava ostaje sačuvana.', tone: 'warn' } : null;
+  const priceReason: PrijavaModel['reason'] = row.osnovicaZaProveru
+    ? { text: 'Proverite cenu i način obračuna prijave.', tone: 'warn' } : null;
+  return { status: STATUS[row.stanje], reason: calendarReason ?? priceReason ?? REASON[row.stanje] ?? null, who: { kind: 'task', title: readableTitle(row.naslov) },
+    term: row.vremeTekst, ...(row.nacinIzvrsenja ? {executionLabel:row.nacinIzvrsenja==='REMOTE'?'Na daljinu':'Na lokaciji'} : {}), price: applicationValue(row), people: osoba(row.pokrivaMesta), message: note || null,
     quiet: row.stanje === 'WITHDRAWN' || row.stanje === 'CLOSED', ...(fresh ? { detail: 'upravo' } : {}) };
 }
 
@@ -92,20 +94,18 @@ export function applicationFoot(row: Pick<MojaPrijavaProjekcija, 'stanje' | 'dog
   return row.mozePovuci ? 'withdraw' : null;
 }
 const FOOT: Record<ApplicationFootAction, { label: string; spoken: string; tone: RecordFootTone; caret: 'right' | 'down' | 'none'; hint?: string }> = {
-  agreement: { label: 'Otvori Dogovor', spoken: 'Otvori Dogovor', tone: 'green', caret: 'right' },
+  agreement: { label: 'Otvorite Dogovor', spoken: 'Otvorite Dogovor', tone: 'green', caret: 'right' },
   // Withdrawing is rare ("retko"): a quiet ink link on every open card, and the danger colour only in the question it
   // opens (review r4 item 7).
-  withdraw: { label: 'Povuci prijavu', spoken: 'Povuci prijavu', tone: 'ink', caret: 'none', hint: 'Pre povlačenja te pitamo da potvrdiš.' },
+  withdraw: { label: 'Povucite prijavu', spoken: 'Povucite prijavu', tone: 'ink', caret: 'none', hint: 'Pre povlačenja tražimo da potvrdite.' },
   // The spoken name starts with the visible words, so voice control and a screen reader name it the same (WCAG 2.5.3).
-  review: { label: 'Pregledaj izmene zadatka', spoken: 'Pregledaj izmene zadatka', tone: 'waiting', caret: 'down', hint: 'Otvara trenutne uslove ispod kartice.' },
+  review: { label: 'Pregledajte uslove prijave', spoken: 'Pregledajte uslove prijave', tone: 'waiting', caret: 'down', hint: 'Otvara trenutne uslove ispod kartice.' },
 };
-/** What the foot says, and what a screen reader hears ("Povuci prijavu: <naslov>"), per action. */
-export const applicationFootWords = (action: ApplicationFootAction) => FOOT[action];
 
 /** Everything the body shows, as one sentence after its command name, in the order it is drawn. Empty parts are left out. */
 export function applicationSpoken(row: MojaPrijavaProjekcija, fresh = false): string {
   // The message is my own words, said as such and without the quotation marks the card draws around them.
-  return prijavaSpoken(workerPrijava(row, fresh), { message: row.napomena?.trim(), messageLabel: 'tvoja poruka' });
+  return prijavaSpoken(workerPrijava(row, fresh), { message: row.napomena?.trim(), messageLabel: 'Vaša poruka' });
 }
 
 /* ------------------------------------------------------------------------------------------------ the parts */
@@ -140,41 +140,46 @@ function ApplicationCardBase({ row, onTask, onAgreement, onWithdraw, onReview, e
   const large = forced ?? stacked;
   const title = readableTitle(row.naslov);
   const action = applicationFoot(row, expanded);
-  const foot = action ? FOOT[action] : null;
-  const onFoot = action === 'agreement' ? onAgreement : action === 'withdraw' ? onWithdraw : onReview;
+  // Owner, 26.11.2026: a chosen application is its Dogovor - the whole card opens it, with no separate foot and its empty space.
+  const opensAgreement = action === 'agreement';
+  const foot = action && !opensAgreement ? FOOT[action] : null;
+  const onFoot = action === 'withdraw' ? onWithdraw : onReview;
 
   const note = row.napomena?.trim() ?? '';
   // A conservative text rule, not measured line count: short notes are never clipped. Every clipped note has a control.
   const longNote = note.length > 80 || /[\r\n]/.test(note);
   const noteIdentity = [row.prijavaId, row.potrebaId, row.potrebaRevizija, row.prijavaRevizija, row.prijavaVerzija, row.stanje].join(':');
-  const noteScope = useRef({ identity: noteIdentity, note, disabled });
-  if (noteScope.current.identity !== noteIdentity || noteScope.current.note !== note) {
-    noteScope.current = { identity: noteIdentity, note, disabled };
+  // A fresh owner object for every note identity, held as state adjusted during render (WI-40); the callbacks read the
+  // committed owner and `disabled` through a synced ref, as they read the mutated field before.
+  const [noteScope, setNoteScope] = useState(() => ({ identity: noteIdentity, note }));
+  let noteOwner = noteScope;
+  if (noteScope.identity !== noteIdentity || noteScope.note !== note) {
+    noteOwner = { identity: noteIdentity, note };
+    setNoteScope(noteOwner);
   }
-  const noteOwner = noteScope.current;
-  noteOwner.disabled = disabled;
+  const noteLatest = useRef({ owner: noteOwner, disabled }); useSyncRef(noteLatest, { owner: noteOwner, disabled });
   const [openNote, setOpenNote] = useState<typeof noteOwner | null>(null);
   const noteExpanded = openNote === noteOwner;
   const toggleNote = () => {
     // Retired callbacks cannot reopen a replacement row, including identity A -> B -> A.
-    if (noteScope.current !== noteOwner || noteOwner.disabled) return;
+    if (noteLatest.current.owner !== noteOwner || noteLatest.current.disabled) return;
     setOpenNote(current => current === noteOwner ? null : noteOwner);
   };
-  const noteLabel = noteExpanded ? 'Prikaži manje' : 'Prikaži celu poruku';
+  const noteLabel = noteExpanded ? 'Prikažite manje' : 'Prikažite celu poruku';
 
   const lift = usePressLift();
 
   return <Animated.View style={lift.style}>
     <Surface kind="record" style={recordFlush}>
-      <Press accessibilityRole="button" accessibilityLabel={`Otvori zadatak: ${title}`} accessibilityValue={{ text: applicationSpoken(row, fresh) }}
-        accessibilityState={{ disabled }} disabled={disabled} onPress={onTask} onPressIn={lift.give} onPressOut={lift.settle} haptic="select" scaleTo={1}
+      <Press accessibilityRole="button" accessibilityLabel={`${opensAgreement ? 'Otvorite Dogovor' : 'Otvorite zadatak'}: ${title}`} accessibilityValue={{ text: applicationSpoken(row, fresh) }}
+        accessibilityState={{ disabled }} disabled={disabled} onPress={opensAgreement ? onAgreement : onTask} onPressIn={lift.give} onPressOut={lift.settle} scaleTo={1}
         style={recordBody}>
         <ApplicationSummary row={row} large={large} disabled={disabled} noteCollapsed={longNote && !noteExpanded} fresh={fresh} />
       </Press>
       {/* A read-only sibling, never a nested press inside the task destination or the application command. */}
       {longNote ? <Press accessibilityRole="button" accessibilityLabel={noteLabel}
         accessibilityHint={`Poruka uz prijavu: ${title}`} accessibilityState={{ expanded: noteExpanded, disabled }}
-        disabled={disabled} onPress={toggleNote} haptic="select" scaleTo={1} hitSlop={0} style={s.noteToggle}>
+        disabled={disabled} onPress={toggleNote} scaleTo={1} hitSlop={0} style={s.noteToggle}>
         <T variant="note" tone={disabled ? 'muted' : 'ink'}>{noteLabel}</T>
       </Press> : null}
       {/* No hit slop: the line is the border between reading controls and the application command. */}

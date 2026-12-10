@@ -23,13 +23,13 @@ export function PeriodHeader({ view, title, zoneNote, below, onPrevious, onNext,
   return <View testID="period-header" style={s.header}>
     <View style={s.row}>
       <View style={s.copy}>
-        <T variant="heading" accessibilityRole="header" accessibilityLiveRegion="polite" accessibilityActions={[{ name: 'refresh', label: 'Osveži raspored' }]}
+        <T variant="heading" accessibilityRole="header" accessibilityLiveRegion="polite" accessibilityActions={[{ name: 'refresh', label: 'Osvežite raspored' }]}
           onAccessibilityAction={event => { if (event.nativeEvent.actionName === 'refresh') onRefresh(); }}>{title}</T>
-        {zoneNote ? <T variant="note" tone="muted">Po vremenu u Srbiji</T> : null}
+        {/* Owner, 26.11.2026: Serbian time is never spelled out. */}
       </View>
       <View style={s.arrows}>
-        <ChromeIconButton quiet label={labels.previous} glyph="caret-left" haptic="select" onPress={onPrevious} />
-        <ChromeIconButton quiet label={labels.next} glyph="caret-right" haptic="select" onPress={onNext} />
+        <ChromeIconButton quiet label={labels.previous} glyph="caret-left" onPress={onPrevious} />
+        <ChromeIconButton quiet label={labels.next} glyph="caret-right" onPress={onNext} />
       </View>
     </View>
     {below}
@@ -42,22 +42,22 @@ export function PeriodHeader({ view, title, zoneNote, below, onPrevious, onNext,
  */
 export function TodayButton({ here, onPress }: { here: boolean; onPress: () => void }) {
   return <Press accessibilityRole="button" accessibilityLabel="Danas" accessibilityHint="Prelazi na današnji dan" accessibilityState={{ disabled: here }}
-    disabled={here} haptic="select" scaleTo={sys.motion.scale.button} hitSlop={0} onPress={onPress} style={s.todayTouch}>
+    disabled={here} scaleTo={sys.motion.scale.button} hitSlop={0} onPress={onPress} style={s.todayTouch}>
     <View style={s.todayPill}>
       <T variant="tab" style={{ color: here ? sys.color.muted : sys.color.ink }}>Danas</T>
     </View>
   </Press>;
 }
 
-/** What the dots and the colours mean, one short line each (the screen itself carries no explanation). The line about the shade is only said when the shade is drawn. */
-export function legendLines(shading: boolean): string[] {
-  return ['Zelena tačka: Dogovor u kome uskačeš.', 'Koralna tačka: Dogovor za tvoj zadatak.',
-    ...(shading ? ['Osenčen dan: dan iz tvoje dostupnosti za rad.'] : []), 'Crvena linija u prikazu dana: trenutno vreme.',
-    'Narandžasta tačka u prikazu dana: nešto čeka tebe.'];
+/** What the dots and the colours mean, one short line each (the screen itself carries no explanation). */
+export function legendLines(): string[] {
+  return ['Zelena tačka: Dogovor u kome uskačete.', 'Koralna tačka: Dogovor za Vaš zadatak.',
+    'Crvena linija u prikazu dana: trenutno vreme.',
+    'Narandžasta tačka u prikazu dana: nešto čeka na Vas.'];
 }
-export function LegendButton({ shading }: { shading: boolean }) {
+export function LegendButton() {
   // The mark is 20 dp and its touch reaches to 48 round it: the box keeps that touch from lying over "Danas" beside it.
-  return <View style={s.legend}><InfoButton title="Šta znače boje" lines={legendLines(shading)} testID="calendar-legend" /></View>;
+  return <View style={s.legend}><InfoButton title="Šta znače boje" lines={legendLines()} testID="calendar-legend" /></View>;
 }
 
 const s = StyleSheet.create({

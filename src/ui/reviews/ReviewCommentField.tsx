@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View, type TextInputInstance } from 'react-native';
 import { Press } from '../Press';
 import { T } from '../Text';
 import { plural } from '../system/plural';
@@ -15,14 +15,14 @@ export const REVIEW_COMMENT_COUNTER_FROM = 400;
  * with what, and that it is final. Plain product wording, not legal copy. The comment is shown with the reviewer's rating, name
  * and photo: the star-only reviews of other people are not part of this sentence and no sentence about them is promised anywhere.
  */
-export const REVIEW_COMMENT_NOTICE = 'Komentar vide svi na profilu osobe koju ocenjuješ, uz tvoju ocenu, ime i fotografiju. Posle slanja se ne menja.';
+export const REVIEW_COMMENT_NOTICE = 'Komentar vide svi na profilu osobe koju ocenjujete, uz Vašu ocenu, ime i fotografiju. Posle slanja se ne menja.';
 /** The native field takes twice the limit in UTF-16 units (every code point is at most two), so a paste is never cut silently: the counter says how much to shorten. */
 const NATIVE_LIMIT_FACTOR = 2;
 
 /** The room left, or how much to shorten, once the text is near the limit; `null` while it is not worth saying. */
 export function commentCounter(count: number, max: number): string | null {
   if (count < REVIEW_COMMENT_COUNTER_FROM) return null;
-  return count <= max ? `Još ${plural(max - count, 'znak', 'znaka', 'znakova')}` : `Skrati za ${plural(count - max, 'znak', 'znaka', 'znakova')}`;
+  return count <= max ? `Još ${plural(max - count, 'znak', 'znaka', 'znakova')}` : `Skratite za ${plural(count - max, 'znak', 'znaka', 'znakova')}`;
 }
 
 /** What the rating screen holds for the comment; the screen owns every value and every guard, this component only draws them. */
@@ -49,7 +49,7 @@ export type ReviewCommentFieldView = {
  * not a second action: the screen's one green save stays the only command. The field never writes below 12 px.
  */
 export function ReviewCommentField({ field: view }: { field: ReviewCommentFieldView }) {
-  const input = useRef<TextInput>(null);
+  const input = useRef<TextInputInstance>(null);
   const wasOpen = useRef(view.open);
   const [focused, setFocused] = useState(false);
   // The keyboard rises when the person opens the field, not when the screen comes back with text already in it.
@@ -60,10 +60,10 @@ export function ReviewCommentField({ field: view }: { field: ReviewCommentFieldV
   const counter = commentCounter(view.count, view.maxLength);
   if (!view.open) {
     return <View style={s.section}>
-      <Press accessibilityRole="button" accessibilityLabel="Dodaj komentar" accessibilityHint="Nije obavezno. Otvara polje za komentar."
-        accessibilityState={{ disabled: !view.editable }} disabled={!view.editable} haptic="select" scaleTo={sys.motion.scale.row} hitSlop={0}
+      <Press accessibilityRole="button" accessibilityLabel="Dodajte komentar" accessibilityHint="Nije obavezno. Otvara polje za komentar."
+        accessibilityState={{ disabled: !view.editable }} disabled={!view.editable} scaleTo={sys.motion.scale.row} hitSlop={0}
         onPress={view.onOpen} style={s.row}>
-        <T variant="bodyStrong" style={s.add}>Dodaj komentar</T>
+        <T variant="bodyStrong" style={s.add}>Dodajte komentar</T>
         <T variant="note" tone="muted">Nije obavezno</T>
       </Press>
     </View>;

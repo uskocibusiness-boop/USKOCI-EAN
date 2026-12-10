@@ -1,0 +1,260 @@
+{
+  "observedAt": "2026-11-10T18:14:28.567921+00:00",
+  "sourceBase": "e1034ff3c4d1d621e7e00ae6d9e9a6bdb066969c",
+  "status": [
+    "REŠENO U KODU",
+    "PROŠLO TESTOVE"
+  ],
+  "issue": "Historical Worker mode/handoff quotes could overwrite newer owned saved/draft choices during an unrelated edit; the rejected choice could also survive in biography or an assistant question prefix.",
+  "fix": [
+    "An older quote may recover missing metadata or preserve identical owned choices. A conflicting older quote is discarded; a current quoted change remains eligible for normal admission.",
+    "The effective draft mode set replaces the whole saved set. Its owned category, modes and handoff are revalidated against the current full catalog and carried into the next completed revision.",
+    "An obsolete historical declaration is distinct from a malformed or duplicate current declaration, which remains unresolved.",
+    "Untrusted full biography and assistant acknowledgement are withheld when a mode declaration is rejected/discarded; independently admitted name, service and calendar fields remain.",
+    "Explicit profile Save remains required. No additional provider call or automatic retry is introduced."
+  ],
+  "files": {
+    "supabase/functions/_shared/workerServiceModeContext.mjs": {
+      "sha256": "ade38cc2f0030c6f1f277be36021eea38d17f3eb2642aa302c53580a61353dd8",
+      "preimageSha256": "78552bf6e33f173f596cbfd8df7c6eef0508f51d226b05c275a61ec007af48f3"
+    },
+    "supabase/functions/_shared/backgroundTaxonomyArchitect.mjs": {
+      "sha256": "4560fe4686f24afb16f5b9cc898dd58a686005644f39ef12780ad5c560bf73d8",
+      "preimageSha256": "97df6ed6d5e1c4289a9ce4ee677599538cf29fa670da8ad30cc561300a8735ee"
+    },
+    "supabase/functions/uskoci-worker-interview/index.ts": {
+      "sha256": "5bce7a84bae884b2df969d487eb18523d74e2444a9fe72b97043e88330b42998",
+      "preimageSha256": "fd42830e971cdba3120e613b247a9a80af6248b2633205bcac9349524ca22355"
+    },
+    "scripts/conversation-intent-integration.test.cjs": {
+      "sha256": "631229f4b218e27c80c6d2f19e975a9c8f4b51ed6a8f692cf2686f0bb306ce87",
+      "preimageSha256": "9d09ba35ed3fcb2a98a1e9e5bc1261871cb4554cc7f32ac7b815b4c58bb4058d"
+    }
+  },
+  "tests": {
+    "targeted": {
+      "total": 194,
+      "pass": 194,
+      "fail": 0,
+      "skipped": 0,
+      "cancelled": 0,
+      "todo": 0,
+      "command": "node --test scripts/conversation-intent-integration.test.cjs scripts/conversation-intent-server.test.cjs scripts/ai-natural-dialogue.test.cjs scripts/worker-availability-intent.test.cjs scripts/worker-output-diagnostic.test.cjs scripts/ai-classification-feedback.test.cjs"
+    },
+    "added": 8,
+    "negativeControl": {
+      "source": "e1034ff3c4d1d621e7e00ae6d9e9a6bdb066969c",
+      "productionFiles": "unchanged baseline in isolated worktree",
+      "total": 8,
+      "pass": 3,
+      "fail": 5,
+      "expectedFailures": [
+        "saved REMOTE overwritten by stale BOTH",
+        "draft REMOTE overwritten by stale BOTH",
+        "newer handoff area overwritten by stale area",
+        "stale mode retained in biography/question prefix",
+        "malformed/duplicate declaration retained in biography"
+      ]
+    },
+    "twoTurnCoverage": "Both saved and draft regressions call the actual Worker handler twice; the second call uses the first completed taxonomy plan as revision-2 draft bindings alongside unchanged saved bindings. REMOTE remains REMOTE after a later name-only edit.",
+    "positiveBoundaries": [
+      "Current explicit mode and handoff correction remains allowed",
+      "Historical quote for the same owned choices keeps current biography",
+      "Missing mode metadata can still recover from owned history",
+      "Malformed/duplicate current declarations remain unresolved",
+      "Archived category ID is never preserved"
+    ],
+    "logs": {
+      "ai-stale-mode-targeted.tap": {
+        "sha256": "311726d8ec0a137abdf0a34b3451b40a8ad956112ad864569f408f5824953284",
+        "totals": [
+          "ℹ tests 194",
+          "ℹ pass 194",
+          "ℹ fail 0",
+          "ℹ cancelled 0",
+          "ℹ skipped 0",
+          "ℹ todo 0"
+        ]
+      },
+      "ai-stale-mode-negative-final.tap": {
+        "sha256": "175c5d624402a1732e940d4f0bf580f4c1d9cdc2f88591df44a9103f0b881c3a",
+        "totals": [
+          "ℹ tests 8",
+          "ℹ pass 3",
+          "ℹ fail 5",
+          "ℹ cancelled 0",
+          "ℹ skipped 0",
+          "ℹ todo 0"
+        ]
+      }
+    }
+  },
+  "review": {
+    "status": "PASS_NO_BLOCKERS",
+    "reviewer": "/root/android_recovery",
+    "correctionFromEarlierReview": "/root/r06_database found that simply rejecting the historical declaration omitted the draft hint and could revive saved BOTH on the next turn. The final candidate instead preserves revalidated current bindings and adds two-turn regression coverage.",
+    "completedAt": "2026-11-10T18:15:41.646265+00:00",
+    "reportedTests": {
+      "targeted": {
+        "total": 230,
+        "pass": 230,
+        "fail": 0
+      },
+      "additionalScratchCatalogCases": {
+        "total": 5,
+        "pass": 5,
+        "fail": 0
+      },
+      "note": "Independent reviewer reran an overlapping wider handler suite; counts are not additive to the author's 194 tests."
+    },
+    "confirmed": [
+      "Saved/draft two-turn tests carry actual p_taxonomy_plan bindings into the new revision",
+      "Current/duplicate malformed declarations remain unresolved",
+      "Non-leaf identity, withdrawn REMOTE mode, duplicate catalog ID, conflicting exact alias and malformed modes never produce a plan",
+      "No production/test files changed by reviewer"
+    ],
+    "continuityRetest": {
+      "reviewer": "/root/r06_database",
+      "status": "PASS",
+      "scope": "Original two-turn reproduction independently repeated against the corrected candidate; current REMOTE/handoff remains in subsequent revision."
+    }
+  },
+  "deploymentScope": {
+    "required": "uskoci-worker-interview only; deploy with its three modified source files",
+    "needDeploymentRequired": false,
+    "reason": "backgroundTaxonomyArchitect changes are confined to buildWorkerFullTreeTaxonomyProposals, called only by Worker. Need imports unchanged buildFullTreeTaxonomyProposals/helpers; geminiContextCache and singlePassTaxonomy import the unchanged formatter.",
+    "performedByThisAgent": false
+  },
+  "limitations": [
+    "Actual Edge handler code runs with mocked provider, Auth and SQL HTTP boundaries; no live SQL completion is claimed by these tests.",
+    "Zero real Gemini/provider requests; exactly one mocked provider attempt per tested turn. No real latency, tokens or cost measurement and no speed claim.",
+    "No DEV or PROD deployment, Android test, GitHub CI or artifact verification was performed by this agent.",
+    "The guard validates provenance and current owned continuity, not arbitrary natural-language semantics. Explicit signed review/Save remains authoritative."
+  ],
+  "deterministicPayloadComparison": {
+    "observedAt": "2026-11-10T18:50:20.181Z",
+    "status": "PASS_DETERMINISTIC_PAYLOAD_COMPARISON",
+    "sourceBase": "e1034ff3c4d1d621e7e00ae6d9e9a6bdb066969c",
+    "worker156Source": "b6ef9fb27b2f41cf765c51f21261a513fb82f940",
+    "currentClientSource": "bb3cc00e7778d52862220c14f7dbbf46a2fba2cf",
+    "identity": {
+      "all24BaselineFilesMatchGit": true,
+      "all24CandidateFilesIdenticalBetweenB6efAndBb3cc": true
+    },
+    "method": {
+      "actualHandler": true,
+      "sameHarness": true,
+      "harnessSourceSha256": "631229f4b218e27c80c6d2f19e975a9c8f4b51ed6a8f692cf2686f0bb306ce87",
+      "harnessInstrumentation": "Only suppress test registration and capture the exact string body at the existing mock fetch boundary",
+      "fixedSyntheticClock": "2026-11-10T18:45:00.000Z",
+      "fixtureSha256": "90d97fee4f0ebf19af5aab66a825cc6099c2328b674370cf1c769319fdbb499d",
+      "runtime": "Controlled single-pass full-tree Worker fixture; prepared-input runtime disabled in the fixture; no cachedContent; all Auth/SQL/provider HTTP substituted",
+      "realNetworkOrProviderCalls": 0,
+      "fixture": "Existing latest-draft regression: Lektura saved BOTH, effective owned draft REMOTE with handoff.required=false, independent Košenje trave ON_SITE; the same three-message USER history ends in an unrelated biography edit; identical mocked stale BOTH proposal and four-category catalog on both versions.",
+      "reservationMeaning": "The reported microusd value is the unchanged synthetic reservation cap supplied to the mock budget RPC, not provider spend or a live budget measurement."
+    },
+    "measurements": [
+      {
+        "label": "Worker155/e103",
+        "sourceCommit": "e1034ff3c4d1d621e7e00ae6d9e9a6bdb066969c",
+        "model": "gemini-3.8-flash",
+        "serializedRequestBytes": 29031,
+        "serializedRequestSha256": "6dc63e81f9a2f8fe80314f765260fdfd7a4586fe5c597fb90f0c4c2c23012207",
+        "systemInstructionSerializedBytes": 22004,
+        "contentsSerializedBytes": 1482,
+        "responseSchemaSerializedBytes": 5355,
+        "responseSchemaSha256": "9120b794debb3740189e6e4750f3ae0e034c7d18e4e8b2bce2d99aecaad41ddd",
+        "generationConfigSha256": "acf83cfe2fdb281a7627037bc67d2f86d846cf927a43c353581ac110dfac3113",
+        "contentEntries": 5,
+        "syntheticHistoryEntries": 3,
+        "syntheticCatalogEntries": 4,
+        "cachedContentUsed": false,
+        "mockProviderCalls": 1,
+        "mockDispatchCalls": 1,
+        "mockReservationCalls": 1,
+        "mockUsageReceiptCalls": 1,
+        "mockCompletionCalls": 1,
+        "budgets": {
+          "requestBytesLimit": 10485760,
+          "maxOutputTokens": 2048,
+          "thinkingConfig": {
+            "thinkingBudget": 0
+          },
+          "perCallReservationCapMicrousd": 250000
+        },
+        "completionModesForAffectedService": [
+          "REMOTE",
+          "ON_SITE"
+        ],
+        "status": 200,
+        "finalEvent": "final",
+        "mockUnusedReservationReleaseCalls": 0
+      },
+      {
+        "label": "Worker156/b6ef (identical AI sources at bb3cc)",
+        "sourceCommit": "b6ef9fb27b2f41cf765c51f21261a513fb82f940",
+        "model": "gemini-3.8-flash",
+        "serializedRequestBytes": 29203,
+        "serializedRequestSha256": "64796b42bbc25c8b5077aa335700c4b0e64c5d24ff573920beb650ccd3c48b41",
+        "systemInstructionSerializedBytes": 22176,
+        "contentsSerializedBytes": 1482,
+        "responseSchemaSerializedBytes": 5355,
+        "responseSchemaSha256": "9120b794debb3740189e6e4750f3ae0e034c7d18e4e8b2bce2d99aecaad41ddd",
+        "generationConfigSha256": "acf83cfe2fdb281a7627037bc67d2f86d846cf927a43c353581ac110dfac3113",
+        "contentEntries": 5,
+        "syntheticHistoryEntries": 3,
+        "syntheticCatalogEntries": 4,
+        "cachedContentUsed": false,
+        "mockProviderCalls": 1,
+        "mockDispatchCalls": 1,
+        "mockReservationCalls": 1,
+        "mockUsageReceiptCalls": 1,
+        "mockCompletionCalls": 1,
+        "budgets": {
+          "requestBytesLimit": 10485760,
+          "maxOutputTokens": 2048,
+          "thinkingConfig": {
+            "thinkingBudget": 0
+          },
+          "perCallReservationCapMicrousd": 250000
+        },
+        "completionModesForAffectedService": [
+          "REMOTE"
+        ],
+        "status": 200,
+        "finalEvent": "final",
+        "mockUnusedReservationReleaseCalls": 0
+      }
+    ],
+    "comparison": {
+      "requestBytesDelta": 172,
+      "requestBytesDeltaPercent": 0.59247,
+      "onlyPayloadChange": "One 172-byte English continuity instruction in systemInstruction; removing that exact clause makes the entire parsed payload identical",
+      "systemInstructionDeltaBytes": 172,
+      "contentsUnchanged": true,
+      "responseSchemaUnchanged": true,
+      "generationConfigUnchanged": true,
+      "budgetsUnchanged": true,
+      "mockProviderCallsDelta": 0,
+      "mockDispatchCallsDelta": 0,
+      "additionalModelOrRetryIntroduced": false
+    },
+    "limitations": [
+      "UTF-8 serialized request-body bytes only, excluding headers and network framing; not Gemini token counts, charge, provider latency, time to useful information or phone performance.",
+      "Mock usageMetadata constants in the existing harness are excluded from measurements; no real provider usage or pricing inference.",
+      "One deterministic synthetic context; no claim about every conversation, cache/prepared-input runtime or live DEV request size.",
+      "No source changes, paid calls, budget changes, deploy or Android execution were performed. No acceleration claim: the measured payload is slightly larger."
+    ]
+  },
+  "coordinatorDevRollout": {
+    "status": "POTVRĐENO NA DEV-U",
+    "sourceCommit": "b6ef9fb27b2f41cf765c51f21261a513fb82f940",
+    "clientFollowupSource": "bb3cc00e7778d52862220c14f7dbbf46a2fba2cf",
+    "all24AiFilesIdenticalBetweenSourceCommits": true,
+    "version": 156,
+    "all24LiveFilesVerifiedByTwoReviewers": true,
+    "proof": "continuation-dev-rollout-qa130-20261110.json",
+    "actualProviderCalls": 0,
+    "runtimeConversation": "NOT_EXERCISED"
+  }
+}

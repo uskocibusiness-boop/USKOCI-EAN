@@ -1,8 +1,7 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Animated, Easing, Modal, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { FACE_EDGE, FaceEdge } from '../system/Avatar';
 import { FactRow } from '../system/FactRow';
-import { tick } from '../system/haptics';
 import { layout } from '../system/layout';
 import { useReducedMotion } from '../system/motion';
 import { Screen } from '../system/Screen';
@@ -22,7 +21,7 @@ import { T } from '../Text';
  * the profile's safety screen) it is the last frame at once and nothing ticks; reduced motion shows the last frame at once as well, and
  * keeps the tick, because a tick is an outcome and not movement (R5, R7).
  *
- * Presentation only. The one green action is the sheet's own `Otvori Dogovor` with every guard it had (the route's `openAgreement`); this
+ * Presentation only. The one green action is the sheet's own `Otvorite Dogovor` with every guard it had (the route's `openAgreement`); this
  * file only places it. It is a native Modal, as the offer sheet is, so the list under it stays exactly where the person left it, and Android
  * Back is the screen's Back (`onBack`).
  */
@@ -47,7 +46,7 @@ const ACTION_AT = ROWS_AT + 3 * sys.motion.stagger + sys.motion.enter / 2;
  * app that are built the same way (the sent application), so there is one way to run a part.
  */
 export function useMomentPart(still: boolean, delay: number, length: number = sys.motion.enter): Animated.Value {
-  const value = useRef(new Animated.Value(still ? 1 : 0)).current;
+  const [value] = useState(() => new Animated.Value(still ? 1 : 0));
   useEffect(() => {
     if (still) { value.setValue(1); return; }
     value.setValue(0);
@@ -79,7 +78,7 @@ function Meeting({ still, label, you, them }: { still: boolean; label: string; y
   </View>;
 }
 
-export function DogovorenoMoment({ youFace, themFace, people, taskTitle, term, amount, action, fresh, onBack }: {
+export function DogovorenoMoment({ youFace, themFace, people, taskTitle, term, amount, action, secondaryAction, fresh, onBack }: {
   /** Your face and the chosen person's, 72 each: a photo, or the Avatar with their letters (a drawn person when there is neither). */
   youFace: ReactNode; themFace: ReactNode;
   /** "Ti i Milan Petrović": the first row, and what a screen reader calls the pair. */
@@ -88,20 +87,17 @@ export function DogovorenoMoment({ youFace, themFace, people, taskTitle, term, a
   taskTitle: string;
   /** The term and the amount the Dogovor stands on, written the one way the app writes them ("Cena nije navedena" when there was no amount). */
   term: string; amount: string;
-  /** The one green way on: the sheet's `Otvori Dogovor`, with its guards. */
+  /** The one green way on: the sheet's `Otvorite Dogovor`, with its guards. */
   action: ReactNode;
-  /** The Dogovor was made while this screen was open: the faces meet and the tick plays. Otherwise the last frame, still. */
+  /** Secondary action for multi-worker tasks to select remaining helpers. */
+  secondaryAction?: ReactNode;
+  /** The Dogovor was made while this screen was open: the faces meet. Otherwise the last frame, still. */
   fresh: boolean;
   /** Android Back. */
   onBack: () => void;
 }) {
   const reduced = useReducedMotion();
   const still = !fresh || reduced;
-  useEffect(() => {
-    if (!fresh) return;
-    const timer = setTimeout(() => tick('success'), reduced ? 0 : MEET);
-    return () => clearTimeout(timer);
-  }, [fresh, reduced]);
   return <Modal visible animationType="none" statusBarTranslucent onRequestClose={onBack}>
     <Screen kind="detail" testID="agreement-moment" contentStyle={s.stage}>
       <Meeting still={still} label={people} you={youFace} them={themFace} />
@@ -110,12 +106,15 @@ export function DogovorenoMoment({ youFace, themFace, people, taskTitle, term, a
         <T accessibilityRole={fresh ? 'alert' : 'header'} accessibilityLiveRegion="polite" variant="display" style={s.centred}>Dogovoreno!</T>
       </MomentRise>
       <View style={s.rows}>
-        {([['users', people], ['calendar', term], ['offers', amount]] as const).map(([art, value], index) =>
+        {([['users', people], ['calendar', term], ['money', amount]] as const).map(([art, value], index) =>
           <MomentRise key={art} still={still} delay={ROWS_AT + index * sys.motion.stagger}>
             <FactRow art={art} value={value} size="detail" />
           </MomentRise>)}
       </View>
-      <MomentRise still={still} delay={ACTION_AT} style={s.action}>{action}</MomentRise>
+      <MomentRise still={still} delay={ACTION_AT} style={s.action}>
+        {action}
+        {secondaryAction ? <View style={s.secondaryAction}>{secondaryAction}</View> : null}
+      </MomentRise>
     </Screen>
   </Modal>;
 }
@@ -130,4 +129,5 @@ const s = StyleSheet.create({
   centred: { textAlign: 'center' },
   rows: { alignSelf: 'stretch', gap: sys.space.md, maxWidth: 320, width: '100%' },
   action: { alignSelf: 'center', maxWidth: 320, width: '100%' },
+  secondaryAction: { marginTop: sys.space.sm, width: '100%' },
 });

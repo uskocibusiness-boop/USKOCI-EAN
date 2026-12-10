@@ -42,7 +42,7 @@ export function CountryField({ label, value, disabled, onChange, options }: {
     {/* A failed read is a failure, not a green notice. */}
     {options.error || (!options.loading && !options.countries.length) ? <View style={[s.notice, { backgroundColor: sys.color.dangerSoft }]}>
       <T accessibilityRole="alert" tone="danger">{options.error ?? 'Izbor država trenutno nije dostupan.'}</T>
-      <Button kind="secondary" label="Ponovo učitaj države" onPress={() => { void options.refresh(); }} />
+      <Button kind="secondary" label="Ponovo učitajte države" onPress={() => { void options.refresh(); }} />
     </View> : null}
   </View>;
 }

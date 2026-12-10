@@ -14,12 +14,12 @@ export function calendarFailure(error: unknown): Ishod<never> | null {
     } catch { /* Malformed details cannot manufacture a calendar diagnosis. */ }
   }
   if (calendarConflict) return { ok: false, kod: 'WORKER_CALENDAR_CONFLICT',
-    poruka: 'Termin se preklapa sa drugim Dogovorom. Proveri Raspored i izaberi drugi termin.' };
+    poruka: 'Termin se preklapa sa drugim Dogovorom. Proverite Raspored i izaberite drugi termin.' };
   if (value.message === 'AGREEMENT_CALENDAR_INTERVAL_INVALID' || value.message === 'NEED_FIXED_INTERVAL_INVALID') {
     return { ok: false, kod: 'AGREEMENT_CALENDAR_INTERVAL_INVALID',
-      poruka: 'Proveri uneti početak i kraj. Ako tačan termin još nije dogovoren, ostavi ga fleksibilnim.' };
+      poruka: 'Proverite uneti početak i kraj. Ako tačan termin još nije dogovoren, ostavi ga fleksibilnim.' };
   }
   if (value.code === '40001' || value.code === '40P01') return { ok: false, kod: 'CALENDAR_RECHECK_REQUIRED',
-    poruka: 'Raspored se upravo promenio. Osveži podatke pre ponovnog pokušaja.' };
+    poruka: 'Raspored se upravo promenio. Osvežite podatke pre ponovnog pokušaja.' };
   return null;
 }

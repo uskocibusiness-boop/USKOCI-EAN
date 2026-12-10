@@ -54,30 +54,42 @@ export function needScheduleText(schedule: NeedScheduleProjection, timezone?: st
       const second = basis >= 0n ? basis / 1_000_000n : (basis - 999_999n) / 1_000_000n;
       const offsetMinutes = Number((wall - second * 1_000_000n) / 60_000_000n);
       const offset = `UTC${offsetMinutes < 0 ? '−' : '+'}${String(Math.floor(Math.abs(offsetMinutes) / 60)).padStart(2, '0')}:${String(Math.abs(offsetMinutes) % 60).padStart(2, '0')}`;
-      return { text: dayOnly ? dateText : `${dateText} · ${time}`, dateText, dayOnly, endOfDay, offset, date: parts.date, time };
+      return { text: dayOnly ? dateText : `${dateText} · ${time}`, dateText, dayOnly, endOfDay, offset, date: parts.date, time, midnight: whole && parts.time === '00:00:00' };
     } catch { return null; }
   };
   const start = instant(schedule.startsAt, 'start'), end = instant(schedule.endsAt, 'end');
-  // Repeated civil times across a DST change need both offsets to remain exact.
+  // Only an overlapping clock on the day of a DST rollback needs both offsets.
+  // A flexible date range spanning months can cross DST without making its dates ambiguous.
   const shifted = start && end && start.offset !== end.offset;
   // A window that begins and ends on one day names that day once: "20. sep · 06:38–09:38".
   const sameDay = !!start && !!end && start.date === end.date;
+  const ambiguousClock = !!shifted && sameDay && !start!.dayOnly && !end!.dayOnly && start!.time >= end!.time;
   // A whole day is one date; a day that ends at its end says so in words, not in seconds.
   const wholeDay = sameDay && start!.dayOnly && end!.endOfDay;
   // Two times of one day are joined tightly ("12:00–19:00"); anything with a date or a word keeps spaces.
-  const tight = sameDay && !start!.dayOnly && !end!.endOfDay && !shifted;
+  const tight = sameDay && !start!.dayOnly && !end!.endOfDay && !ambiguousClock;
   const endText = end?.endOfDay ? (sameDay ? 'kraj dana' : end.text) : sameDay ? end!.time : end?.text;
+  // An end without a start is a completion deadline, not evidence that the
+  // requester explicitly chose an unbounded flexible appointment.
+  const deadlineOnly = flexible && !start && !!end;
   // Two ends inside one minute are one time: "10:00–10:00" reads as a mistake, not as a window.
-  const range = wholeDay ? start!.dateText
+  // Owner, 26.11.2026: a person who named only a day (stored as midnight to the next midnight) reads only that day ("28. nov"),
+  // never "00:00 – 00:00" and never an invented "ceo dan"; the hour is arranged later in Poruke.
+  // Compare consecutive civil dates, not elapsed hours: a Serbian DST day can last 23 or 25 hours.
+  const fullDay = !flexible && !!start && !!end && start.midnight && end.midnight
+    && Date.parse(`${end.date}T00:00:00Z`) - Date.parse(`${start.date}T00:00:00Z`) === 86_400_000;
+  const range = fullDay ? start!.dateText : wholeDay ? start!.dateText
     : tight ? (start!.time === end!.time ? start!.text : `${start!.text}–${endText}`)
-    : start && end ? `${start.text}${shifted ? ` ${start.offset}` : ''} – ${endText}${shifted ? ` ${end.offset}` : ''}`
-    : start ? `Od ${start.text}` : end ? `Do ${end.text}` : null;
-  const preference = schedule.kind === 'FIXED_WINDOW' ? '' : schedule.kind === 'REMOTE_ANYTIME' ? 'Na daljinu, fleksibilno · ' : 'Fleksibilno · ';
+    : start && end ? `${start.text}${ambiguousClock ? ` ${start.offset}` : ''} – ${endText}${ambiguousClock ? ` ${end.offset}` : ''}`
+    : start ? `${schedule.kind === 'FIXED_WINDOW' ? 'Početak' : 'Od'} ${start.text}` : end ? `${deadlineOnly ? 'Rok do' : 'Do'} ${end.text}` : null;
+  const preference = deadlineOnly ? (schedule.kind === 'REMOTE_ANYTIME' ? 'Na daljinu · ' : '')
+    : schedule.kind === 'FIXED_WINDOW' ? '' : schedule.kind === 'REMOTE_ANYTIME' ? 'Na daljinu, fleksibilno · ' : 'Fleksibilno · ';
   // A zone the reader is already standing in does not need to be named; a different one does.
   // Naming it was not the problem — printing an instant in UTC and apologising for it was.
   // Serbian time is named the way the owner's rule says it (2026-09-21, deep read 8.27).
-  const named = timezone && timezone !== deviceZone()
-    ? ` (${timezone === 'Europe/Belgrade' ? 'po vremenu u Srbiji' : timezone})` : timezone ? '' : ' (UTC · zona nije navedena)';
+  // Owner, 26.11.2026: Serbian time is the app's time and is never spelled out ("po vremenu u Srbiji" made every date two lines).
+  const named = timezone && timezone !== deviceZone() && timezone !== 'Europe/Belgrade'
+    ? ` (${timezone})` : timezone ? '' : ' (UTC · zona nije navedena)';
   return range ? `${preference}${range}${named}`
     : schedule.kind === 'FIXED_WINDOW' ? 'Tačan termin nije potpun' : SCHEDULE[schedule.kind];
 }
@@ -101,7 +113,7 @@ export function readableTitle(value: string | null | undefined): string {
   return text;
 }
 
-export type PriceBasis = "TOTAL" | "PER_PERSON" | null | undefined;
+export type PriceBasis = "TOTAL" | "PER_PERSON" | "HOURLY" | null | undefined;
 
 /**
  * What a task's price says, in words, once a task can say what its price is FOR (pkg025a-c).
@@ -110,6 +122,7 @@ export type PriceBasis = "TOTAL" | "PER_PERSON" | null | undefined;
  * it reads exactly as it always has, because nothing about it has changed. PER_PERSON names the
  * unit, and on a screen with room it also names what the whole task would cost, which is the number
  * the owner said a person actually wants: "3.000 RSD po osobi - 6 osoba - ukupno 18.000 RSD".
+ * HOURLY names a rate per person per hour; no duration means no final total.
  */
 export function needPriceText(input: {
   rezimCene?: string; ponudjenaCena?: { iznos: number; prikaz: string }; osnovaCene?: PriceBasis;
@@ -118,6 +131,7 @@ export function needPriceText(input: {
   if (input.rezimCene === 'OFFERS') return 'Tražim ponude';
   if (!input.ponudjenaCena) return 'Cena nije navedena';
   const amount = input.ponudjenaCena.prikaz;
+  if (input.osnovaCene === 'HOURLY') return `${amount}/sat po osobi`;
   if (input.osnovaCene === 'PER_PERSON') {
     const people = input.pokrivenost?.ukupno ?? 0;
     if (!options?.withTotal || people < 2 || !Number.isFinite(input.ponudjenaCena.iznos)) return `${amount} po osobi`;
@@ -129,19 +143,11 @@ export function needPriceText(input: {
 
 /**
  * The qualifier that belongs under a price, when the number by itself would mislead.
- *
- * Some surfaces — the draft card in the interview above all — are built around one big number, and
- * `needPriceText`'s combined string does not fit that shape: "5.000 RSD po osobi · ukupno 15.000 RSD"
- * in that size is no longer a signature, it is a sentence. But dropping the qualifier is what the
- * owner refused on the first device run: the card read 5.000 for a three-person task that actually
- * costs 15.000, and the number a person pays is the one they must see before publishing.
- *
- * So the number stays big and this goes quietly underneath it. It lives beside needPriceText so the
- * two cannot drift into saying different things about the same price.
  */
 export function needPriceBasisNote(input: {
   osnovaCene?: PriceBasis; ponudjenaCena?: { iznos: number }; pokrivenost?: { ukupno: number };
 }): string | null {
+  if (input.osnovaCene === 'HOURLY') return '/sat po osobi';
   if (input.osnovaCene === 'TOTAL') return 'ukupno za ceo zadatak';
   if (input.osnovaCene !== 'PER_PERSON') return null;
   const people = input.pokrivenost?.ukupno ?? 0;
@@ -150,13 +156,18 @@ export function needPriceBasisNote(input: {
   return `po osobi · ukupno ${novac(amount * people)}`;
 }
 
-/** The stored task price is a budget; a new application carries only its own headcount's amount. */
+/** TOTAL/PER_PERSON applications carry a total; HOURLY carries the unchanged per-person hourly rate. */
 export function fixedApplicationPrice(input: {
   rezimCene?: string; ponudjenaCena?: { iznos: number }; osnovaCene?: PriceBasis; pokrivenost?: { ukupno: number };
 }, people: number): number | null {
   if (input.rezimCene !== 'MY_PRICE') return null;
   const amount = input.ponudjenaCena?.iznos;
   if (typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount < 1) return null;
+  if (input.osnovaCene === 'HOURLY') {
+    const required = input.pokrivenost?.ukupno;
+    return Number.isSafeInteger(people) && people >= 1 && people <= 50
+      && (required === undefined || Number.isSafeInteger(required) && people <= required) ? amount : null;
+  }
   if (input.osnovaCene !== 'PER_PERSON' && input.osnovaCene !== 'TOTAL') return amount;
   if (!Number.isSafeInteger(people) || people < 1) return null;
   const required = input.pokrivenost?.ukupno;
@@ -170,7 +181,7 @@ export function needGeographyRows(need: Pick<PotrebaProjekcija, 'detalji' | 'pod
   const geo = need.detalji?.geografija;
   if (!geo) return [{ label: 'Približno područje', value: need.podrucjeTekst }];
   if (geo.mode === 'REMOTE') return [{ label: 'Način izvršenja', value: 'Na daljinu' }];
-  return [{ label: 'Način izvršenja', value: GEOGRAPHY[geo.mode] }, ...locationSlots(geo).map(slot => {
+  return [{ label: 'Način izvršenja', value: geo.acceptsRemote === true ? 'Na lokaciji ili na daljinu' : GEOGRAPHY[geo.mode] }, ...locationSlots(geo).map(slot => {
     const point = slot === 'start' ? geo.start : slot === 'end' ? geo.end : slot === 'serviceArea' ? geo.serviceArea : geo.waypoints?.[Number(slot.split('/')[1])];
     return { label: slot === 'start' ? geo.mode === 'STATIONARY' ? 'Mesto' : 'Polazište' : slot === 'end' ? 'Odredište'
       : slot === 'serviceArea' ? 'Područje' : `Stanica ${Number(slot.split('/')[1]) + 1}`,

@@ -33,8 +33,24 @@ let trenutna: SesijaStanje = {
 
 const pretplatnici = new Set<() => void>();
 
+const accountListeners = new Set<() => void>();
+let announcedAccount = { userId: undefined as string | undefined, revision: 0 };
+
 function obavesti() {
+  // WI-10: one account epoch for every reader. A user or accountRevision change is announced synchronously, before React
+  // subscribers, so an in-flight read stops in the same tick instead of polling every 100 ms.
+  const now = { userId: trenutna.user?.id, revision: trenutna.accountRevision };
+  if (now.userId !== announcedAccount.userId || now.revision !== announcedAccount.revision) {
+    announcedAccount = now;
+    [...accountListeners].forEach((f) => { try { f(); } catch { /* a reader's stop never blocks the session */ } });
+  }
   pretplatnici.forEach((f) => f());
+}
+
+/** Runs `listener` whenever the signed-in account or its revision changes (A→B, sign-out, A→B→A). Returns unsubscribe. */
+export function onAccountChange(listener: () => void): () => void {
+  accountListeners.add(listener);
+  return () => { accountListeners.delete(listener); };
 }
 
 let initialized = false;
@@ -54,8 +70,12 @@ export function inicijalizujSesiju() {
     if (event === 'SIGNED_OUT') explainSignOut(supabase.auth);
   });
 
+  let restoreTimedOut = false;
   const finishRestore = (session: Session | null) => {
     if (trenutna.sessionEpoch === restoreEpoch) acceptSession(session);
+    // WI-10 / F-314: the 8s bound only lets the person leave the splash; it is not a sign-out. A stored session that
+    // answers late is still accepted, as long as nothing else (an Auth event) has decided the session since.
+    else if (restoreTimedOut && session?.user && !trenutna.user && trenutna.sessionEpoch === restoreEpoch + 1) acceptSession(session);
   };
   // Nothing bounded this read, and the native splash gives up after four seconds, so a stalled
   // restore handed the person a white field with a spinner and no words, no retry and no way out,
@@ -63,7 +83,7 @@ export function inicijalizujSesiju() {
   // 15s for recovery, 5s for the intent write. A restore that does not answer means "signed out",
   // which lands on the entry rather than on nothing; a late real session still arrives through
   // onAuthStateChange, which is registered above and takes precedence.
-  const bound = setTimeout(() => finishRestore(null), 8000);
+  const bound = setTimeout(() => { finishRestore(null); restoreTimedOut = true; }, 8000);
   const settle = (session: Session | null) => { clearTimeout(bound); finishRestore(session); };
   try {
     void supabase.auth.getSession().then(

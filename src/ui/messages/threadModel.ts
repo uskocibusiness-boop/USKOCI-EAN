@@ -141,7 +141,7 @@ export function buildThread(messages: readonly ThreadMessage[], now: Date = new 
  */
 export function messageSpoken(message: Pick<PorukaProjekcija, 'moja' | 'posiljalacIme' | 'telo' | 'fotografije' | 'glas'>,
   moment: { day: string | null; clock: string }, state?: string): string {
-  const who = message.moja ? 'Ti' : message.posiljalacIme;
+  const who = message.moja ? 'Vi' : message.posiljalacIme;
   const photoCount = message.fotografije?.length ?? 0;
   const what = [message.telo, message.glas ? `glasovna poruka ${voiceClock(message.glas.trajanjeMs)}` : '', photoCount ? plural(photoCount, 'fotografija', 'fotografije', 'fotografija') : '']
     .filter(Boolean).join(', ') || 'poruka bez teksta';
@@ -168,37 +168,3 @@ export function readMark(message: Pick<ThreadMessage, 'moja' | 'procitano'>): 's
 export function entryMark(entry: Pick<OutboxEntry, 'state'>): MarkKind {
   return entry.state === 'confirmed' ? 'sent' : entry.state === 'sending' ? 'pending' : entry.state === 'unknown' ? 'unconfirmed' : 'failed';
 }
-
-/**
- * AUTO-RESEND. A send whose outcome is unknown because of the network is tried once more by itself, and only once per
- * message, when the person comes back to the conversation, the app returns to the foreground or a read works again. It goes only
- * through the outbox's own `retry(clientMessageId)`: the same retained command with the same client message id, which the
- * server stores once per (sender, client message id) and answers with the first message's id on every replay
- * (`rpc_send_agreement_message_v2` and the voice sender: a unique index plus an advisory lock). A new id is never made here.
- */
-const AUTO_RESEND_MEMORY = 200;
-const tried = new Set<string>();
-export const autoResendKey = (entry: Pick<OutboxEntry, 'command'>): string =>
-  `${entry.command.accountId}:${entry.command.agreementId}:${entry.command.clientMessageId}`;
-
-/** Unknown outcome, from the network (or interrupted before an answer), kept on disk. A refusal, a storage fault or a confirmed message never. */
-export function qualifiesForAutoResend(entry: Pick<OutboxEntry, 'state' | 'error' | 'persisted'>): boolean {
-  return entry.state === 'unknown' && entry.persisted && (entry.error === undefined || entry.error === 'UNAVAILABLE');
-}
-
-/** The entries that may be tried now. Each is remembered BEFORE it is returned, so no second event can ever take it again. */
-export function takeAutoResend(entries: readonly OutboxEntry[]): OutboxEntry[] {
-  const taken: OutboxEntry[] = [];
-  for (const entry of entries) {
-    if (!qualifiesForAutoResend(entry)) continue;
-    const key = autoResendKey(entry);
-    if (tried.has(key)) continue;
-    tried.add(key);
-    taken.push(entry);
-  }
-  while (tried.size > AUTO_RESEND_MEMORY) tried.delete(tried.values().next().value as string);
-  return taken;
-}
-
-/** Test seam only: the memory lives for the app session. */
-export function forgetAutoResendForTests(): void { tried.clear(); }

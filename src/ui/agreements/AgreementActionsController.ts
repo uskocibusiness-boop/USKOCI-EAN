@@ -5,7 +5,7 @@ import { journalFor, normalizeAgreementCommand, parseJournal, permits, type Agre
 export type AgreementActionsState = { phase: 'LOADING' | 'READY' | 'SENDING' | 'UNKNOWN' | 'CONFIRMED' | 'REJECTED' | 'ERROR';
   snapshot: AgreementChangeSnapshot | null; journal: AgreementActionJournal | null; error: string | null;
   message: string | null; canRetry: boolean; needsReentry: boolean };
-const unknown = 'Ne znamo da li je radnja uspela. Osveži Dogovor pre nego što pokušaš ponovo.';
+const unknown = 'Ne znamo da li je radnja uspela. Osvežite Dogovor pre nego što pokušate ponovo.';
 export class AgreementActionsController {
   private state: AgreementActionsState = { phase: 'LOADING', snapshot: null, journal: null, error: null, message: null, canRetry: false, needsReentry: false };
   private listeners = new Set<() => void>(); private disposed = false; private busy = false;
@@ -56,7 +56,7 @@ export class AgreementActionsController {
         const receipt = found.podatak;
         if (receipt.baseVersion !== journal.agreementVersion || receipt.agreementId !== journal.agreementId
           || (journal.kind === 'PROPOSE' && receipt.proposedBy !== this.deps.account.accountId)) {
-          this.update({ phase: 'UNKNOWN', error: 'Potvrda ne odgovara prvobitnoj radnji.' }); return;
+          this.update({ phase: 'UNKNOWN', error: 'Sačuvano stanje se razlikuje od Vaše radnje. Pogledajte trenutni Dogovor.' }); return;
         }
         if (journal.kind === 'PROPOSE') resolved = 'CONFIRMED';
         else if (receipt.status === (journal.kind === 'WITHDRAW' ? 'WITHDRAWN' : journal.accept ? 'ACCEPTED' : 'REJECTED')) resolved = 'CONFIRMED';
@@ -72,7 +72,7 @@ export class AgreementActionsController {
       }
     }
     if (resolved) this.update({ phase: resolved, error: null, canRetry: false, needsReentry: false,
-      message: resolved === 'REJECTED' ? 'Dogovor ili predlog je u međuvremenu drugačije završen. Pregledaj sačuvano stanje.'
+      message: resolved === 'REJECTED' ? 'Dogovor ili predlog je u međuvremenu drugačije završen. Pogledajte sačuvano stanje.'
         : journal.kind === 'CANCEL' ? 'Dogovor je otkazan.' : journal.kind === 'PROPOSE' ? 'Predlog izmene je sačuvan.'
           : journal.kind === 'WITHDRAW' ? 'Predlog izmene je povučen.' : journal.accept ? 'Izmena je prihvaćena. Prikazani su važeći uslovi.' : 'Predlog izmene je odbijen.' });
     else this.update({ phase: 'UNKNOWN', error: unknown, canRetry: true, needsReentry: this.command === null });
@@ -86,7 +86,7 @@ export class AgreementActionsController {
     if (previous) {
       if (this.state.phase !== 'UNKNOWN' || !this.state.canRetry) return;
       if (JSON.stringify(previous) !== JSON.stringify(journal)) {
-        this.update({ error: 'Ovo se razlikuje od onoga što je ranije poslato. Unesi iste uslove i isti razlog.' }); return;
+        this.update({ error: 'Ranije ste poslali drugačije podatke. Proverite da li je to stiglo pre novog slanja.' }); return;
       }
     } else if (this.state.phase !== 'READY' || !permits(this.state.snapshot, command, this.deps.account.accountId)) return;
     this.command = command;
@@ -96,7 +96,7 @@ export class AgreementActionsController {
     const result = command.kind === 'PROPOSE' ? await this.service.propose(command.value, this.deps.account)
       : command.kind === 'RESPOND' ? await this.service.respond(command.proposal, command.accept, this.deps.account)
         : command.kind === 'WITHDRAW' ? await this.service.withdraw(command.proposal.proposalId, this.deps.account)
-          : await this.service.cancel(command.agreementId, command.reason, this.deps.account);
+          : await this.service.cancel(command.agreementId, command.reason, command.version, this.deps.account);
     if (!this.current()) return;
     if (!result.ok && knownAgreementChangeRefusal(result.kod)) { this.update({ phase: 'REJECTED', error: result.poruka, canRetry: false }); return; }
     await this.readOutcome();

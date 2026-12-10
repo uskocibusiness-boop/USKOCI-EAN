@@ -13,13 +13,14 @@ import { ActualUserAvatar } from '../../ui/system/ActualUserAvatar';
 import { DetailTopBar } from '../../ui/system/DetailTopBar';
 import { StateView } from '../../ui/system/StateView';
 import { sys } from '../../ui/system/tokens';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 export default function Poruke() {
   // An unpaired build never probes for a missing reader or calls notifications a conversation list.
   if (!conversationInboxBuilt()) return <SafeAreaView style={{ flex: 1, backgroundColor: sys.color.surface }}>
     <DetailTopBar title="Poruke" onBack={() => router.canGoBack() ? router.back() : router.replace('/dogovori')} />
-    <StateView kind="empty" title="Razgovori su u Dogovorima" body="Otvori Dogovor da nastaviš dopisivanje."
-      primary={{ label: 'Otvori Dogovore', onPress: () => router.replace('/dogovori') }} />
+    <StateView kind="empty" title="Razgovori su u Dogovorima" body="Otvorite Dogovor da nastavite dopisivanje."
+      primary={{ label: 'Otvorite Dogovore', onPress: () => router.replace('/dogovori') }} />
   </SafeAreaView>;
   return <ConversationInbox />;
 }
@@ -36,7 +37,7 @@ function ConversationInbox() {
     return () => { if (visit.current === token) visit.current = null; };
   }, [model]));
   const active = () => visit.current !== null && !navigating.current && !!accountId
-    && !['background', 'inactive'].includes(AppState.currentState)
+    && !['background', 'inactive'].includes(AppState.currentState ?? '')
     && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision;
   const navigate = (action: () => void) => { if (active()) { navigating.current = true; action(); } };
   const open = (row: ConversationInboxItem) => {
@@ -46,7 +47,7 @@ function ConversationInbox() {
       ? router.push({ pathname: '/dogovor/[id]/grupa', params: { id: row.routeAgreementId, from: 'poruke' } })
       : router.push({ pathname: '/dogovor/[id]', params: { id: row.routeAgreementId, tab: 'poruke', from: 'poruke' } }));
   };
-  const latestOpen = useRef(open); latestOpen.current = open;
+  const latestOpen = useRef(open); useSyncRef(latestOpen, open);
   const onOpen = useCallback((row: ConversationInboxItem) => latestOpen.current(row), []);
   const onProfile = () => navigate(() => router.push('/profil'));
   return <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: sys.color.surface }}>
@@ -55,8 +56,7 @@ function ConversationInbox() {
       hasMore={!!state.page?.nextCursor} openingDisabled={state.stale} onOpen={onOpen} closedAgreements={closedAgreements}
       onRefresh={() => { if (active()) void model.refresh(); }} onLoadMore={() => { if (active()) void model.more(); }}
       onAgreements={() => navigate(() => router.push('/dogovori'))}
-      // The root bar like Početna's and Dogovori's: the mark, the bell and the face. The tab bar says where you are, so no name is drawn
-      // (a screen reader still hears "USKOČI, Poruke"); the list begins under it.
-      titleInHeader header={<ScreenHeader title="Poruke" onProfile={onProfile} profileEntry={<ActualUserAvatar onPress={onProfile} />} />} />
+      // The visible section title is owned by this fixed header, not repeated in the scrolling list.
+      titleInHeader header={<ScreenHeader title="Poruke" showTitle onProfile={onProfile} profileEntry={<ActualUserAvatar onPress={onProfile} />} />} />
   </SafeAreaView>;
 }

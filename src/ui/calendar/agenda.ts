@@ -2,10 +2,11 @@ import type { DogovorProjekcija } from '../../contracts/projections';
 import type { WorkerCalendarEvent } from '../../contracts/workerCalendar';
 import { calendarInstant } from '../../lib/calendarTime';
 import { DOGOVORENA_ZONA } from '../../lib/dogovorenoVreme';
+import { cenaSaOsnovom } from '../../lib/novac';
 import { inicijali } from '../../lib/inicijali';
 import { raspon, vreme } from '../../lib/vreme';
 import { overlapsInterval } from './calendarPresentation';
-import { serbianClock, serbianDayOf, serbianDayRange } from './serbianDays';
+import { serbianClock, serbianDayOf } from './serbianDays';
 
 /**
  * The Dogovori of the planner ("Raspored"), built from two reads (round-1 critique A15): the worker schedule, which is the
@@ -24,8 +25,15 @@ import { serbianClock, serbianDayOf, serbianDayRange } from './serbianDays';
 export type AgendaAgreement = DogovorProjekcija;
 export type AgendaState = 'CONFIRMED' | 'AWAITING_REQUESTER' | 'COMPLETED';
 
-export const ROLE_WORKER = 'Uskačeš';
-export const ROLE_REQUESTER = 'Tvoj zadatak';
+export const ROLE_WORKER = 'Uskačete';
+export const ROLE_REQUESTER = 'Vaš zadatak';
+/**
+ * The event id prefix of my own marked time for a Dogovor (owner, 25.11.2026), which the route adds to the schedule's events. Unlike a
+ * schedule event (always my confirmed work), such a time may belong to a Dogovor where I am the task owner, or to one that has since
+ * closed (FA-097): its side and state come from the Dogovor itself.
+ */
+export const OWN_PERIOD_EVENT = 'period:';
+
 /** A schedule row whose Dogovor the list did not confirm at the same version is still a confirmed term, never a guess. */
 export const SCHEDULE_FALLBACK_TITLE = 'Potvrđen Dogovor';
 export const LIST_FALLBACK_TITLE = 'Dogovor';
@@ -76,7 +84,7 @@ export function agendaFacts(agreement: AgendaAgreement) {
   const title = typeof agreement.naslov === 'string' ? agreement.naslov.trim().replace(/\s+/g, ' ') : '';
   const place = agreement.rezim === 'DALJINSKI' ? 'Na daljinu' : agreement.putanjaTekst ?? '';
   const person = other?.ime?.trim() || null;
-  return { title: title || null, amount: agreement.cena?.prikaz ?? '', person, place,
+  return { title: title || null, amount: agreement.cena?.prikaz ? cenaSaOsnovom(agreement.cena.prikaz, agreement.osnovaCene) : '', person, place,
     // The face is the other person's, read by their PUBLIC profile id (never the account id); the letters are the read's own, or the name's.
     personProfileId: other?.profilId ?? null, personInitials: other?.inicijali?.trim() || inicijali(person) };
 }
@@ -101,16 +109,22 @@ function candidate(agreement: AgendaAgreement, schedule: ReadonlySet<string>): b
 export function agendaItems({ events, agreements, from, to }: {
   events: readonly WorkerCalendarEvent[]; agreements: readonly AgendaAgreement[] | null; from: string; to: string;
 }): AgendaItem[] {
-  const items: AgendaItem[] = events.map(event => {
+  const items: AgendaItem[] = events.flatMap(event => {
+    const own = event.eventId.startsWith(OWN_PERIOD_EVENT);
+    // FA-097: my own marked time of a Dogovor the list knows to be closed is not drawn as a confirmed term.
+    if (own && agreements?.some(item => same(item.id, event.agreementId) && !(ACTIVE as readonly string[]).includes(item.stanje))) return [];
     const match = agreements?.find(item => same(item.id, event.agreementId) && item.verzija === event.agreementVersion
       && (ACTIVE as readonly string[]).includes(item.stanje));
     const known = match ? agendaFacts(match) : null;
-    return { key: `event:${event.eventId}`, agreementId: event.agreementId, startsAt: event.startsAt, endsAt: event.endsAt,
-      state: match ? match.stanje as AgendaState : 'CONFIRMED', role: ROLE_WORKER, title: known?.title ?? null,
-      // A waiting row without a title is not called confirmed (round-5c): only a confirmed term takes that name.
-      fallbackTitle: match && match.stanje !== 'CONFIRMED' ? LIST_FALLBACK_TITLE : SCHEDULE_FALLBACK_TITLE, amount: known ? known.amount : null, person: known?.person ?? null,
+    // A schedule event is my work; my own marked time says the side its Dogovor says, and none while the Dogovor is not known.
+    const role = !own ? ROLE_WORKER : match ? agendaRole(match) : null;
+    return [{ key: `event:${event.eventId}`, agreementId: event.agreementId, startsAt: event.startsAt, endsAt: event.endsAt,
+      state: match ? match.stanje as AgendaState : 'CONFIRMED', role, title: known?.title ?? null,
+      // A waiting row without a title is not called confirmed (round-5c): only a confirmed term takes that name; nor is my own marked
+      // time of a Dogovor not known here.
+      fallbackTitle: match && match.stanje !== 'CONFIRMED' || own && !match ? LIST_FALLBACK_TITLE : SCHEDULE_FALLBACK_TITLE, amount: known ? known.amount : null, person: known?.person ?? null,
       personProfileId: known?.personProfileId ?? null, personInitials: known?.personInitials ?? null, place: known?.place ?? '',
-      ratingDue: false, problem: match?.problemOtvoren === true };
+      ratingDue: false, problem: match?.problemOtvoren === true }];
   });
   if (agreements) {
     const schedule = new Set(events.map(event => event.agreementId.toLowerCase()));
@@ -154,12 +168,6 @@ export function agreementsWithoutExactTerm(agreements: readonly AgendaAgreement[
 /** How many there are: the number behind Početna's "bez tačnog termina" and behind the planner's own section. */
 export function withoutExactTerm(agreements: readonly AgendaAgreement[], events: readonly WorkerCalendarEvent[]): number {
   return agreementsWithoutExactTerm(agreements, events).length;
-}
-
-/** The items of one day of Serbian time (23, 24 or 25 hours long, as the calendar says); the phone's own zone has no say. */
-export function itemsOnDay(items: readonly AgendaItem[], day: string): AgendaItem[] {
-  const range = serbianDayRange(day);
-  return items.filter(item => overlapsInterval(item.startsAt, item.endsAt, range.from, range.to));
 }
 
 /** A clock of an agreed term, in Serbian time (owner rule 8.27): "09:15". */

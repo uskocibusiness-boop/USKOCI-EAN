@@ -29,7 +29,7 @@ export function ChoiceRow({ kind, label, hint, checked, onPress, testID, childre
 }) {
   const radio = kind === 'radio';
   return <Press testID={testID} accessibilityRole={radio ? 'radio' : 'checkbox'} accessibilityLabel={label} accessibilityHint={hint}
-    accessibilityState={{ checked }} aria-checked={checked} haptic="select" onPress={onPress} style={[s.row, checked && s.rowChosen]}>
+    accessibilityState={{ checked }} aria-checked={checked} onPress={onPress} style={[s.row, checked && s.rowChosen]}>
     <View style={[radio ? s.radio : s.check, checked && (radio ? s.radioChecked : s.checked)]}>
       {checked ? radio ? <View style={s.radioDot} /> : <Glyph name="check" size={16} tone="onGreen" /> : null}
     </View>

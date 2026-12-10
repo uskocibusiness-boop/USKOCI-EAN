@@ -106,9 +106,9 @@ export const RECEIVED_REVIEWS_PAGE_SIZE = 20;
 export const RECEIVED_REVIEWS_PAGE_MAX = 50;
 
 const errors: Readonly<Record<string, string>> = {
-  AUTH_REQUIRED: 'Prijavi se da nastaviš.',
-  ACCOUNT_CLOSING: 'Ovo ne možeš da vidiš dok se tvoj nalog zatvara.',
-  INVALID_PAGE: 'Ocene se nisu učitale kako treba. Pokušaj ponovo.',
+  AUTH_REQUIRED: 'Prijavite se da nastavite.',
+  ACCOUNT_CLOSING: 'Ovo ne možete da vidite dok se Vaš nalog zatvara.',
+  INVALID_PAGE: 'Ocene se nisu učitale kako treba. Pokušajte ponovo.',
   PROFILE_ID_REQUIRED: 'Profil nije dostupan.',
 };
 
@@ -191,6 +191,14 @@ const REVIEWER_KEYS = ['profileId', 'role', 'displayName', 'avatarPath', 'masked
 /** The opaque cursor the function itself accepts: an instant with six decimals, a bar and the review id. Handed back as it came. */
 const CURSOR = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[.]\d{6}Z[|][0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
+type ReviewKey = { at: bigint; id: string };
+const reviewKey = (at: string, id: string): ReviewKey | null => {
+  const value = calendarInstant(at);
+  return value === null ? null : { at: value, id: id.toLowerCase() };
+};
+const cursorKey = (value: string): ReviewKey | null => CURSOR.test(value) ? reviewKey(value.slice(0, 27), value.slice(28)) : null;
+const compareKey = (a: ReviewKey, b: ReviewKey): number => a.at === b.at ? (a.id === b.id ? 0 : a.id < b.id ? -1 : 1) : a.at < b.at ? -1 : 1;
+
 function decodeReviewer(value: unknown): ReceivedReviewer | null {
   const row = record(value);
   if (!row || !exactKeys(row, REVIEWER_KEYS) || (row.role !== 'REQUESTER' && row.role !== 'WORKER') || typeof row.masked !== 'boolean') return null;
@@ -221,20 +229,28 @@ function decodeReceivedReview(value: unknown): ReceivedReview | null {
  * is not the function's own, a page that says it has more without a cursor (or a cursor without more), or counts that do not add up
  * (the listed ones are never more than the total, the not-listed ones are the rest) is a malformed answer.
  */
-export function decodeReceivedReviews(raw: unknown, asked: number): ReceivedReviewsPage | null {
+export function decodeReceivedReviews(raw: unknown, asked: number, after: string | null = null): ReceivedReviewsPage | null {
   const row = record(raw);
   if (!row || !exactKeys(row, PAGE_KEYS) || row.schema !== 'RECEIVED_REVIEWS_V1' || row.authoritative !== true || !instant(row.asOf)
     || (row.mode !== 'COMMENTED_ONLY' && row.mode !== 'ALL') || !Array.isArray(row.items) || typeof row.hasMore !== 'boolean'
     || !count(row.limit) || row.limit !== asked || row.items.length > row.limit || !count(row.totalCount) || !count(row.notListedCount)
     || row.notListedCount > row.totalCount || row.items.length > row.totalCount - row.notListedCount) return null;
   const items: ReceivedReview[] = [], seen = new Set<string>();
+  let previous = after === null ? null : cursorKey(after);
+  if (after !== null && previous === null) return null;
   for (const value of row.items) {
     const item = decodeReceivedReview(value);
-    if (!item || seen.has(item.reviewId)) return null;
-    seen.add(item.reviewId);
+    if (!item || seen.has(item.reviewId.toLowerCase()) || (row.mode === 'COMMENTED_ONLY' && item.comment === null)) return null;
+    const key = reviewKey(item.createdAt, item.reviewId);
+    if (!key || (previous !== null && compareKey(key, previous) >= 0)) return null;
+    previous = key;
+    seen.add(key.id);
     items.push(item);
   }
-  if (row.hasMore ? typeof row.nextAfter !== 'string' || !CURSOR.test(row.nextAfter) || items.length === 0 : row.nextAfter !== null) return null;
+  if (row.hasMore) {
+    const next = typeof row.nextAfter === 'string' ? cursorKey(row.nextAfter) : null;
+    if (!next || !previous || items.length !== asked || compareKey(next, previous) !== 0) return null;
+  } else if (row.nextAfter !== null) return null;
   // ALL lists every review: nothing is then left out.
   if (row.mode === 'ALL' && row.notListedCount !== 0) return null;
   return { mode: row.mode, items, hasMore: row.hasMore, nextAfter: row.nextAfter as string | null, limit: row.limit, totalCount: row.totalCount,
@@ -259,8 +275,8 @@ export const workTrustClientService = {
   /** One page of the caller's received reviews. `after` is the `nextAfter` of the page before, as it came. */
   receivedReviews(options: { limit?: number; after?: string | null } = {}, account?: ReceiptAccount): Promise<Ishod<ReceivedReviewsPage>> {
     const limit = pageSize(options.limit), after = options.after ?? null;
-    if (after !== null && (typeof after !== 'string' || !CURSOR.test(after))) return Promise.resolve(failure('INVALID_PAGE', errors.INVALID_PAGE));
+    if (after !== null && (typeof after !== 'string' || !cursorKey(after))) return Promise.resolve(failure('INVALID_PAGE', errors.INVALID_PAGE));
     return readReceipt({ account, rpc: 'rpc_list_received_reviews_v1', args: { p_limit: limit, p_after: after }, errors,
-      fallback: 'RECEIVED_REVIEWS_READ_FAILED', invalid: 'RECEIVED_REVIEWS_READ_INVALID', decode: raw => decodeReceivedReviews(raw, limit) });
+      fallback: 'RECEIVED_REVIEWS_READ_FAILED', invalid: 'RECEIVED_REVIEWS_READ_INVALID', decode: raw => decodeReceivedReviews(raw, limit, after) });
   },
 };

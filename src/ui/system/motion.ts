@@ -2,9 +2,8 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { AccessibilityInfo, AppState } from 'react-native';
 
 /**
- * The one "reduce motion" source (2026-09-24). Until today the app asked three ways — this file per component,
- * `useSystemReducedMotion` per component, and Reanimated's launch-time value that never changes — so a screen could
- * keep moving after the person turned motion off. Now there is one small store:
+ * The shared live reduced-motion preference. A launch-only answer can miss a
+ * setting changed while the app is open, so this store follows the platform:
  *
  * - the root layout seeds it with the value the platform reported at launch (`useReducedMotionRoot`), so the first
  *   frame of the first screen already respects it;
@@ -13,16 +12,18 @@ import { AccessibilityInfo, AppState } from 'react-native';
  * - every screen and component reads it with `useReducedMotion`, through `useSyncExternalStore`, so one change reaches
  *   all of them in the same render.
  *
- * No Reanimated import here: route suites mock `react-native`, and this file must load wherever a screen does. A
+ * This preference store is independent of the animation engine chosen by a component. A
  * reader without a mounted root never touches a native API; it reads "not reduced" until a root follows the platform,
  * except a reader that outlives a root, which keeps the last answer that root knew (see `forgetWhenUnused`).
- * The motion values themselves are `sys.motion`, with its rule: nothing that states a fact animates.
+ * Shared motion defaults live in `motionTokens.ts`, exposed through `sys.motion`.
+ * Its press/feedback/content/navigation/sheet/assistant categories offer purposeful
+ * variants, not one duration for all transitions. Selecting a preset does not
+ * subscribe to focus/AppState or start anything: the consumer keeps its lifecycle
+ * cancellation, native execution and current reading/draft/refresh state.
  *
- * Rule R7 (the eight rules are written on `sys.motion`, in `tokens.ts`): this is the ONE reduced-motion source, and
- * "reduced" means the same thing everywhere. Movement is off and a state change is instant: a press does not scale, a row
+ * "Reduced" means the same thing everywhere. Movement is off and a state change is instant: a press does not scale, a row
  * does not arrive, a sheet settles with `{ duration: 0 }`, a loop (skeleton breath, typing dots, glow) does not start,
- * Lottie shows its first frame, and a screen change uses the navigation animation 'none'. A haptic is not movement: it
- * stays, because a tick is an outcome (rule R5), and a person who asked for less motion has not asked for less feedback.
+ * Lottie shows its first frame, and a screen change uses the navigation animation 'none'. The app makes no vibration (WI-50).
  * A component that moves on its own reads `useReducedMotion` from here, never Reanimated's launch-time value and never
  * `AccessibilityInfo` itself.
  */

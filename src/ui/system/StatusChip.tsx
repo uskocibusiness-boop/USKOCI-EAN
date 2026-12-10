@@ -1,7 +1,6 @@
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { T } from '../Text';
-import { sys } from './tokens';
 
 /**
  * ONE chip for where a thing STANDS (plan 2.2, "jedan sistem stanja"). Today the same state has several names and several
@@ -29,7 +28,7 @@ export type StatusTone = 'neutral' | 'green' | 'attention' | 'grey';
 /** Every state the chip can say. A dotted name, so a task's "cancelled" and a Dogovor's are never the same key. */
 export type StatusKey =
   | 'task.draft' | 'task.published' | 'task.choosing' | 'task.agreed' | 'task.now' | 'task.completed' | 'task.cancelled' | 'task.expired'
-  | 'application.sent' | 'application.seen' | 'application.selected' | 'application.notSelected' | 'application.withdrawn';
+  | 'application.sent' | 'application.seen' | 'application.selected' | 'application.notSelected' | 'application.withdrawn' | 'application.closed';
 
 export type StatusSpec = { word: string; shape: StatusShape; tone: StatusTone };
 
@@ -51,19 +50,17 @@ export const STATUS_CHIPS: Readonly<Record<StatusKey, StatusSpec>> = {
   'application.seen': { word: 'Viđena', shape: 'dot', tone: 'neutral' },
   'application.selected': { word: 'Izabrana', shape: 'check', tone: 'green' },
   'application.notSelected': { word: 'Nije izabrana', shape: 'dash', tone: 'grey' },
+  'application.closed': { word: 'Zatvorena', shape: 'dash', tone: 'grey' },
   'application.withdrawn': { word: 'Povučena', shape: 'dash', tone: 'grey' },
 };
 
-export const STATUS_KEYS = Object.keys(STATUS_CHIPS) as StatusKey[];
-
 /** What each tone is drawn in: the chip's ground, its mark and its word. Tokens only; the contrast of each pair is measured by the test. */
 export const STATUS_TONES: Readonly<Record<StatusTone, { ground: string; mark: string; word: string }>> = {
-  neutral: { ground: sys.color.wash, mark: sys.color.muted, word: sys.color.ink },
-  green: { ground: sys.color.greenSoft, mark: sys.color.green, word: sys.color.ink },
-  // The orange of the action fails as a word and as a thin mark on its own soft ground, so the chip uses the two inks that
-  // were made for it: `orangeInk` for the mark, `waitingInk` for the words on `orangeSoft`.
-  attention: { ground: sys.color.orangeSoft, mark: sys.color.orangeInk, word: sys.color.waitingInk },
-  grey: { ground: sys.color.wash, mark: sys.color.muted, word: sys.color.muted },
+  // The app's own palette (owner-approved look, 25.11.2026): one brand green, one orange, quiet greys.
+  neutral: { ground: '#F2F4F2', mark: '#52605A', word: '#17221D' },
+  green: { ground: '#E8F4ED', mark: '#006B4F', word: '#006B4F' },
+  attention: { ground: '#FFF5E9', mark: '#FF7A1A', word: '#A8430A' },
+  grey: { ground: '#F2F4F2', mark: '#849087', word: '#52605A' },
 };
 
 /** The side of the square the mark is drawn in, in dp. */
@@ -98,9 +95,16 @@ export function StatusChip({ status, detail, style, testID = 'status-chip' }: {
 }
 
 const s = StyleSheet.create({
-  // Wide enough to be a chip, no taller than its 16 px line plus a hair: it sits in a row of facts and never a tap target.
-  chip: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: sys.space.xs, paddingVertical: sys.space.xs,
-    paddingLeft: sys.space.sm, paddingRight: sys.space.md, borderRadius: sys.radius.pill },
+  // Modern subtle chip with hairline border and soft background
+  chip: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 3,
+    paddingHorizontal: 8,
+    borderRadius: 6,
+  },
   // `label` tracks wide for capitals; these words are not capitals, so the chip takes the tracking back to none.
-  word: { letterSpacing: 0 },
+  word: { letterSpacing: 0, fontSize: 12, fontWeight: '600' },
 });

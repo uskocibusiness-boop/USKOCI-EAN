@@ -12,6 +12,8 @@ import { sharedAudioArbiter } from '../features/voiceMessages/audioArbiter';
 import { noviUuidZahtevId } from '../lib/idempotencija';
 import { sesijaSada } from '../store/sesija';
 import { useAgreementVoiceOutbox } from './useAgreementOutbox';
+import { useSyncRef } from './useSyncRef';
+import { attempt } from '../lib/settle';
 
 export type AgreementVoiceScope = Readonly<{
   accountId: string; accountRevision: number; agreementId: string; version: number;
@@ -23,7 +25,7 @@ type Options = AgreementVoiceScope & {
 };
 const EMPTY_RECORDING: VoiceComposerSnapshot = Object.freeze({ phase: 'idle', elapsedMs: 0, durationMs: null,
   preview: 'idle', previewMs: 0, level: null, error: null, canRecord: false, canSend: false,
-  canDiscard: false, canRetry: false, recovered: [] });
+  canDiscard: false, canRetry: false, recovered: [], unresolved: [], recoveryBusy: false });
 const EMPTY_PLAYBACK: VoicePlaybackSnapshot = Object.freeze({ assetId: null, status: 'idle', positionMs: 0, durationMs: 0, error: null });
 const noSubscribe = () => () => {};
 type Runtime = { composer: ReturnType<typeof createVoiceMessageComposer>; playback: ReturnType<typeof createVoiceMessagePlayback>; retire(): void; current(): boolean };
@@ -31,7 +33,7 @@ type Hold = { runtime: Runtime; cancelled: boolean; completed: boolean; review: 
 
 /** Mounted only in an admitted Android voice-enabled thread. Leaving Poruke unmounts it, even though the route remains. */
 export function useAgreementVoice(options: Options) {
-  const latest = useRef(options); latest.current = options;
+  const latest = useRef(options); useSyncRef(latest, options);
   const owns = () => sesijaSada().user?.id === latest.current.accountId
     && sesijaSada().accountRevision === latest.current.accountRevision && latest.current.isCurrent()
     && AppState.currentState === 'active';
@@ -42,11 +44,21 @@ export function useAgreementVoice(options: Options) {
   const hold = useRef<Hold | null>(null);
   const admissionChanged = useRef<() => void>(() => {});
   const cancelHold = () => { if (hold.current) hold.current.cancelled = true; hold.current = null; };
+  // The microphone view releases its responder when capture stops by itself
+  // (permission denial, a native failure, interruption or the duration limit).
+  // Retire the matching send intent too, or the next begin sees a permanent hold.
+  // An explicit finger release owns its awaited stop/send until its finally runs.
+  const retireStoppedHold = () => {
+    const gesture = hold.current;
+    if (!gesture || gesture.completed) return;
+    const phase = gesture.runtime.composer.getSnapshot().phase;
+    if (phase !== 'requesting' && phase !== 'recording') cancelHold();
+  };
   // Until accessibility resolves, use explicit review rather than assuming release should send.
   const [screenReader, setScreenReader] = useState(true);
   const [reviewFirst, setReviewFirst] = useState(false);
   const review = screenReader || reviewFirst;
-  const reviewRef = useRef(review); reviewRef.current = review;
+  const reviewRef = useRef(review); useSyncRef(reviewRef, review);
   useEffect(() => {
     let mounted = true;
     void AccessibilityInfo.isScreenReaderEnabled().then(value => { if (mounted) setScreenReader(value); }).catch(() => {});
@@ -105,6 +117,9 @@ export function useAgreementVoice(options: Options) {
   const playback = useSyncExternalStore(runtime?.playback.subscribe ?? noSubscribe,
     runtime?.playback.getSnapshot ?? (() => EMPTY_PLAYBACK), () => EMPTY_PLAYBACK);
   useEffect(() => {
+    if (hold.current?.runtime === runtime) retireStoppedHold();
+  }, [runtime, recording.phase]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
     if (runtime?.current() && outboxState.phase === 'ready') void runtime.composer.restore().catch(() => {});
   }, [runtime, outboxState.phase]);
   useEffect(() => {
@@ -126,10 +141,15 @@ export function useAgreementVoice(options: Options) {
   async function begin() {
     const owner = active.current;
     if (!owner?.current() || !owner.composer.getSnapshot().canRecord || hold.current) return;
-    hold.current = { runtime: owner, cancelled: false, completed: false, review: reviewRef.current, stopping: null, explicitStop: false };
+    const gesture: Hold = { runtime: owner, cancelled: false, completed: false, review: reviewRef.current, stopping: null, explicitStop: false };
+    hold.current = gesture;
     setInteractionError(null);
-    try { await owner.composer.start(); }
-    catch { if (owner.current()) setInteractionError('Mikrofon nije spreman. Pokušaj ponovo.'); }
+    // `attempt` never throws, so the retirement below runs however the start ends (WI-40: no `finally` in a hook).
+    const started = await attempt(() => owner.composer.start());
+    if (started.threw && owner.current()) setInteractionError('Mikrofon nije spreman. Pokušajte ponovo.');
+    // A quick denied/later answer can batch requesting→idle into one React
+    // render, so the phase effect alone cannot observe every failed start.
+    if (hold.current === gesture) retireStoppedHold();
   }
   function finishHold(gesture: Hold): Promise<void> {
     if (gesture.stopping) return gesture.stopping;
@@ -144,19 +164,17 @@ export function useAgreementVoice(options: Options) {
   async function endHold() {
     const gesture = hold.current;
     if (!gesture) return;
-    try { await finishHold(gesture); }
-    catch { gesture.cancelled = true; if (gesture.runtime.current()) setInteractionError('Snimanje nije zaustavljeno. Izaberi Odustani.'); }
-    finally {
-      // Responder termination may emit press-out without touch-cancel. A later tap must never inherit its send authority.
-      if (!gesture.completed && hold.current === gesture) { gesture.cancelled = true; hold.current = null; }
-    }
+    const stopped = await attempt(() => finishHold(gesture));
+    if (stopped.threw) { gesture.cancelled = true; if (gesture.runtime.current()) setInteractionError('Snimanje nije zaustavljeno. Izaberite Odustani.'); }
+    // Responder termination may emit press-out without touch-cancel. A later tap must never inherit its send authority.
+    if (!gesture.completed && hold.current === gesture) { gesture.cancelled = true; hold.current = null; }
   }
   async function release() {
     const gesture = hold.current;
     if (!gesture || gesture.completed) return;
     gesture.completed = true;
     const owner = gesture.runtime;
-    try {
+    const sent = await attempt(async () => {
       await finishHold(gesture);
       const result = owner.composer.getSnapshot();
       if (!gesture.cancelled && gesture.explicitStop && !gesture.review && !reviewRef.current && owner.current()
@@ -164,15 +182,15 @@ export function useAgreementVoice(options: Options) {
         await owner.composer.send();
         if (owner.current()) await latest.current.refresh();
       }
-    } catch { if (owner.current()) setInteractionError('Snimak nije poslat. Proveri stanje snimanja.'); }
-    finally { if (hold.current === gesture) hold.current = null; }
+    });
+    if (sent.threw && owner.current()) setInteractionError('Snimak nije poslat. Proverite stanje snimanja.');
+    if (hold.current === gesture) hold.current = null;
   }
   const run = async (work: (owner: Runtime) => Promise<void>) => {
     const owner = active.current;
     if (!owner?.current()) return;
     setInteractionError(null);
-    try { await work(owner); }
-    catch { if (owner.current()) setInteractionError('Promena snimka nije potvrđena. Pokušaj ponovo.'); }
+    if ((await attempt(() => work(owner))).threw && owner.current()) setInteractionError('Promena snimka nije potvrđena. Pokušajte ponovo.');
   };
   const settle = async (work: (owner: Runtime) => Promise<void>) => run(async owner => {
     await work(owner); if (owner.current()) await latest.current.refresh();
@@ -185,6 +203,7 @@ export function useAgreementVoice(options: Options) {
     refreshRecovery: () => run(owner => owner.composer.restore()),
     sendRecovered: (ref: Parameters<Runtime['composer']['sendRecovered']>[0]) => settle(owner => owner.composer.sendRecovered(ref)),
     discardRecovered: (ref: Parameters<Runtime['composer']['discardRecovered']>[0]) => run(owner => owner.composer.discardRecovered(ref)),
+    cancelUnresolved: (ref: Parameters<Runtime['composer']['cancelUnresolved']>[0]) => run(owner => owner.composer.cancelUnresolved(ref)),
     toggle: (message: PorukaProjekcija) => run(owner => message.glas ? owner.playback.toggle({
       agreementId: options.agreementId, assetId: message.glas.assetId, messageId: message.id, durationMs: message.glas.trajanjeMs }) : Promise.resolve()),
   };

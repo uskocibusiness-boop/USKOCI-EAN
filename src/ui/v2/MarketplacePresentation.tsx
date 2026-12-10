@@ -1,9 +1,9 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { FlatList, Keyboard, Platform, StyleSheet, TextInput, View, type ListRenderItemInfo } from 'react-native';
+import { FlatList, Keyboard, StyleSheet, TextInput, View, type ListRenderItemInfo } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { PotrebaProjekcija } from '../../contracts/projections';
 import type { MarketplaceItem, MarketplaceView, OwnedTaskCounts } from '../../data/marketplaceView';
-import { initialMarketplaceView, isOwnedNeed, marketplaceItems, ownedTaskCounts } from '../../data/marketplaceView';
+import { isOwnedNeed, marketplaceItems, ownedTaskCounts, ownTasksScope } from '../../data/marketplaceView';
 import { Press } from '../Press';
 import { Appear, useAppear } from '../system/Appear';
 import { FactArt } from '../system/FactArt';
@@ -17,14 +17,18 @@ import { plural, zadataka } from '../system/plural';
 import { Section } from '../system/Section';
 import { HeaderIconButton, ScreenHeader } from '../system/ScreenHeader';
 import { StateView } from '../system/StateView';
+import { Surface } from '../system/Surface';
 import { brandAction, fieldBox, sys } from '../system/tokens';
 import { usePullRefresh } from '../system/usePullRefresh';
 import { T } from '../Text';
 import { withInter } from '../interFont';
+import { ROBOT_ASSETS } from '../v3/UskociVisuals';
 import { ChoiceRow } from './offer/ChoiceRow';
 import { OwnTaskCard } from './OwnTaskCard';
 import { ownTaskPhases } from './ownTaskPhases';
+import { QuietReadState } from './QuietReadState';
 import { V2Action } from './V2Action';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 /**
  * EX-04 S1: what a paged read of my own tasks says besides the tasks. Absent, the list is the whole list and counts itself; present, the tasks are the
@@ -39,7 +43,7 @@ export type MarketplacePresentationProps = { items: readonly MarketplaceItem[]; 
   paging?: MarketplacePaging;
   view: MarketplaceView; onView: (value: MarketplaceView) => void; onRefresh: () => void;
   onOpen: (item: MarketplaceItem) => void; onProfile: () => void; onNew?: () => void;
-  /** The first encounter's quiet way: "Pogledaj zadatke" opens other people's tasks (Zadaci). Without it that way is not drawn. */
+  /** The first encounter's quiet way: "Pogledajte zadatke" opens other people's tasks (Zadaci). Without it that way is not drawn. */
   onExplore?: () => void;
   /** The card's foot opens the applications that wait for my choice. */
   onApplications?: (item: MarketplaceItem) => void;
@@ -48,8 +52,8 @@ export type MarketplacePresentationProps = { items: readonly MarketplaceItem[]; 
 
 const PRICES = [['all', 'Svi načini'], ['MY_PRICE', 'Navedena cena'], ['OFFERS', 'Tražim ponude']] as const;
 const keyOf = (item: MarketplaceItem) => item.id;
-/** Cells scrolled out of view are detached on Android; iOS gains nothing from it. Rows here hold no text input that could lose focus. */
-const CLIP_OFFSCREEN = Platform.OS === 'android';
+/** Keep offscreen views rendered to avoid blank flash during fast scroll on Android. */
+const CLIP_OFFSCREEN = false;
 
 /**
  * One row of the list. Memoised on primitives and the row's own object, so a keystroke in the
@@ -78,7 +82,7 @@ type Row =
  * Moji zadaci, "Papir na stolu" (the owner's pick of 2026-10-08): the person's own ACTIVE tasks in groups by what each one is doing now
  * ("Čeka tvoj izbor · 2", "Objavljeno · 2", "Dogovoreno · 1"; `ownTaskPhases`), the cards under each group's name, and under the groups two
  * quiet rows, "Nacrti" and "Istorija", each with how many it holds. There are no tabs: either groups or tabs, never both. A group says the
- * state, so the card does not wear the state chip a second time (`sectionSays`); HITNO keeps its badge. A row that is touched opens that set
+ * state, so the card does not wear the state chip a second time (`sectionSays`). A row that is touched opens that set
  * in this screen (`view.section` is `drafts` or `history`): the bar then says its name and its arrow comes back to the groups. In the list
  * of drafts the card says nothing about its state either (the list is that state); in the history it keeps its chip, because Istorija holds
  * three different endings (Završen, Otkazan, Istekao).
@@ -110,10 +114,10 @@ export function MarketplacePresentation(props: MarketplacePresentationProps) {
   const pull = usePullRefresh(props.onRefresh, props.refreshing ?? loading);
   // The route hands down a fresh `onOpen` closure on every render (its guards read the latest
   // read). The rows get one function that never changes and calls whatever is current at press time.
-  const openRef = useRef(onOpen); openRef.current = onOpen;
+  const openRef = useRef(onOpen); useSyncRef(openRef, onOpen);
   const openItem = useCallback((item: MarketplaceItem) => openRef.current(item), []);
   // The same for the card's foot, which opens the applications that wait for my choice.
-  const applicationsRef = useRef(props.onApplications); applicationsRef.current = props.onApplications;
+  const applicationsRef = useRef(props.onApplications); useSyncRef(applicationsRef, props.onApplications);
   const hasApplications = !!props.onApplications;
   const openApplications = useCallback((item: MarketplaceItem) => applicationsRef.current?.(item), []);
   const [filterOpen, setFilterOpen] = useState(false), [priceDraft, setPriceDraft] = useState(view.price);
@@ -137,8 +141,17 @@ export function MarketplacePresentation(props: MarketplacePresentationProps) {
   const counts = useMemo<OwnedTaskCounts | null>(() => paging ? paging.counts : loading || error ? null : ownedTaskCounts(items),
     [items, paging, loading, error]);
   const grouped = view.section === 'active';
-  // Every number in a group's name is exact: a whole list counts itself, a paged read only once it has read to its end (a refined set is read to its end by the route).
-  const exact = !paging || (!paging.hasMore && !paging.loadingMore && !paging.moreError);
+  // The final keyset cursor cannot certify a complete owned-task set on its own.
+  // First-page counts belong to the selected server scope, not the local search/price
+  // refinement; compare them against ALL received rows before making any claim
+  // about group totals, empty filters or the number promised by the filter sheet.
+  const scope = ownTasksScope(view);
+  const expectedSetCount = !paging?.counts || !scope ? null : scope === 'ALL' ? paging.counts.total
+    : scope === 'ACTIVE' ? paging.counts.active : scope === 'WAITING' ? paging.counts.waiting
+      : scope === 'DRAFTS' ? paging.counts.drafts : paging.counts.history;
+  const terminal = !!paging && !loading && !error && !props.refreshing && !paging.hasMore && !paging.loadingMore && !paging.moreError;
+  const incompleteFinal = terminal && (expectedSetCount === null || expectedSetCount !== items.length);
+  const exact = !paging || (terminal && !incompleteFinal);
   const hasOthers = !!counts && (counts.drafts > 0 || counts.history > 0);
   // What the person chose to narrow the list with. A set is not a refinement: an empty Nacrti or Istorija says what that set is, and has
   // nothing to "clear" (plan 2.2). Search is one of the filters now, so it counts as one.
@@ -154,7 +167,7 @@ export function MarketplacePresentation(props: MarketplacePresentationProps) {
   appear.settle(visible.map(keyOf), criteria);
   // `useAppear` returns a new object each render over the same two refs; read it through a ref so
   // `renderItem` keeps its identity and the list does not re-render every cell on every render.
-  const appearRef = useRef(appear); appearRef.current = appear;
+  const appearRef = useRef(appear); useSyncRef(appearRef, appear);
 
   const rows = useMemo<Row[]>(() => {
     if (reading || error || (paging?.moreError && visible.length === 0)) return [];
@@ -166,7 +179,9 @@ export function MarketplacePresentation(props: MarketplacePresentationProps) {
         const count = group.items.length;
         out.push({ id: `head:${group.key}`, kind: 'head', first: out.length === 0,
           title: exact ? `${group.title} · ${count}` : group.title, spoken: exact ? `${group.title}, ${zadataka(count)}` : group.title });
-        group.items.forEach((item, at) => out.push({ id: `card:${item.id}`, kind: 'card', item, index: n++, first: at === 0, sectionSays: true }));
+        const start = n;
+        group.items.forEach((item, at) => out.push({ id: `card:${item.id}`, kind: 'card', item, index: start + at, first: at === 0, sectionSays: true }));
+        n += count;
       }
       // Nothing is active, but there are drafts or finished tasks: say so once, and the two rows are right under it.
       if (!out.length && hasOthers && !filterActive) out.push({ id: 'none', kind: 'none' });
@@ -188,7 +203,7 @@ export function MarketplacePresentation(props: MarketplacePresentationProps) {
   // What the rows call is the route's latest, read at press time, so `renderItem` never changes and the cards under it stay as they are.
   const show = (section: MarketplaceView['section']) => change({ section, selectedId: null });
   const latest = useRef({ onNew: props.onNew, onLoadMore: paging?.onLoadMore, show });
-  latest.current = { onNew: props.onNew, onLoadMore: paging?.onLoadMore, show };
+  useSyncRef(latest, { onNew: props.onNew, onLoadMore: paging?.onLoadMore, show });
   const renderItem = useCallback(({ item: row }: ListRenderItemInfo<Row>) => {
     switch (row.kind) {
       case 'head': return <T variant="heading" accessibilityRole="header" accessibilityLabel={row.spoken} style={row.first ? s.head : s.headAfter}>{row.title}</T>;
@@ -197,13 +212,13 @@ export function MarketplacePresentation(props: MarketplacePresentationProps) {
           onApplications={hasApplications ? openApplications : undefined} />
       </View>;
       case 'none': return <StateView compact art="tasks" title="Nema aktivnih zadataka" body="Nacrti i završeni zadaci su ispod."
-        primary={latest.current.onNew ? { label: 'Objavi novi zadatak', onPress: latest.current.onNew } : undefined} />;
+        primary={latest.current.onNew ? { label: 'Objavi zadatak', onPress: latest.current.onNew } : undefined} />;
       case 'foot': return <View style={s.foot}>
         {row.state === 'error' ? <>
           <T variant="note" tone="muted">Ne možemo da učitamo ostale zadatke.</T>
-          <V2Action label="Pokušaj ponovo" kind="quiet" onPress={() => latest.current.onLoadMore?.()} />
+          <V2Action label="Pokušajte ponovo" kind="quiet" onPress={() => latest.current.onLoadMore?.()} />
         </> : row.state === 'loading' ? <T variant="note" tone="muted">Učitavamo još zadataka…</T>
-          : <V2Action label="Prikaži još" kind="quiet" onPress={() => latest.current.onLoadMore?.()} />}
+          : <V2Action label="Prikažite još" kind="quiet" onPress={() => latest.current.onLoadMore?.()} />}
       </View>;
       case 'sets': {
         const drafts = plural(row.drafts, 'nacrt', 'nacrta', 'nacrta'), history = zadataka(row.history);
@@ -219,23 +234,26 @@ export function MarketplacePresentation(props: MarketplacePresentationProps) {
     }
   }, [openItem, hasApplications, openApplications]);
 
-  // The one state view (2026-09-24): reading, not read, nothing in this view, nothing yet — each in the same look.
+  // Reading, a failed read, an empty filtered view and a first empty list remain distinct.
   const empty = <View style={s.empty}>
-    {reading ? <StateView kind="loading" title="Učitavamo zadatke…" skeleton={{ variant: 'plain' }} />
-      : error ? <StateView kind="error" art="tasks" title="Ne možemo da učitamo zadatke" body="Proveri internet vezu i pokušaj ponovo."
-        primary={{ label: 'Pokušaj ponovo', onPress: props.onRefresh }} />
+    {reading ? <QuietReadState art="tasks" title="Učitavamo zadatke…" body="Proveravamo Vaše objave, nacrte i istoriju." />
+      : error ? <StateView kind="error" art="tasks" title="Ne možemo da učitamo zadatke" body="Učitavanje nije uspelo. Pokušajte ponovo."
+        primary={{ label: 'Pokušajte ponovo', onPress: props.onRefresh }} />
+        : incompleteFinal ? <StateView kind="error" art="tasks" title="Spisak zadataka nije potpun"
+          body="Broj učitanih zadataka ne odgovara serverskom stanju. Proverite spisak ponovo."
+          primary={{ label: 'Proverite spisak zadataka', onPress: props.onRefresh }} />
         : paging?.moreError ? <StateView kind="error" art="tasks" title="Nismo učitali sve rezultate" body="Preostali zadaci trenutno nisu dostupni."
-          primary={{ label: 'Pokušaj ponovo', onPress: paging.onLoadMore }} />
-        : filterActive ? <StateView art="map" title="Nema zadataka u ovom prikazu" body="Promeni pretragu ili filtere."
-          primary={{ label: 'Poništi filtere', onPress: () => change({ query: '', price: 'all', attention: false, selectedId: null }) }} />
-          : view.section === 'drafts' ? <StateView art="tasks" title="Nemaš nacrt" body="Nacrt pregledaš pre objave." />
+          primary={{ label: 'Pokušajte ponovo', onPress: paging.onLoadMore }} />
+        : filterActive ? <StateView art="map" illustration={ROBOT_ASSETS.needNoResults} title="Nema zadataka u ovom prikazu" body="Promenite pretragu ili filtere."
+          primary={{ label: 'Poništite filtere', onPress: () => change({ query: '', price: 'all', attention: false, selectedId: null }) }} />
+          : view.section === 'drafts' ? <StateView art="tasks" illustration={ROBOT_ASSETS.needWriting} title="Nemate nacrt" body="Nacrt pregledate pre objave." />
           : view.section === 'history' ? <StateView art="tasks" title="Istorija je prazna" body="Ovde su završeni, otkazani i istekli zadaci." />
           : items.length ? <StateView art="tasks" title="Nema aktivnih zadataka"
-            primary={props.onNew ? { label: 'Objavi novi zadatak', onPress: props.onNew } : undefined} />
+            primary={props.onNew ? { label: 'Objavi zadatak', onPress: props.onNew } : undefined} />
             // The first encounter: the paper with the pin and the pencil, the object of the door that fulfils it.
-            : <StateView hero art="publish" title="Još nemaš zadatak" body="Reci šta ti treba. Nacrt pregledaš pre objave."
+            : <StateView hero art="publish" illustration={ROBOT_ASSETS.needWelcome} title="Još nemate zadatak" body="Navedite šta Vam treba. Nacrt pregledate pre objave."
               primary={props.onNew ? { label: 'Objavi zadatak', onPress: props.onNew } : undefined}
-              quiet={props.onExplore ? { label: 'Pogledaj zadatke', onPress: props.onExplore } : undefined} />}
+              quiet={props.onExplore ? { label: 'Pogledajte zadatke', onPress: props.onExplore } : undefined} />}
   </View>;
 
   // The one control of the bar. A control nobody can guess from a drawing says its word beside it (the sliders icon alone says nothing).
@@ -260,24 +278,28 @@ export function MarketplacePresentation(props: MarketplacePresentationProps) {
         // Six cards are more than one phone screen of this card; the window stays modest so a fast
         // scroll fills in quickly without holding the whole list mounted.
         initialNumToRender={6} maxToRenderPerBatch={6} windowSize={7} removeClippedSubviews={CLIP_OFFSCREEN}
+        ListHeaderComponent={incompleteFinal && rows.length > 0 ? <Surface kind="note" tone="warn">
+          <T accessibilityRole="alert" variant="body">Spisak zadataka nije potpun. Broj učitanih zadataka ne odgovara serverskom stanju.</T>
+          <V2Action label="Proverite spisak zadataka" kind="quiet" onPress={props.onRefresh} />
+        </Surface> : undefined}
         ListEmptyComponent={empty} renderItem={renderItem}
         onEndReached={paging && paging.hasMore && !paging.loadingMore && !paging.moreError ? paging.onLoadMore : undefined} onEndReachedThreshold={0.6} />
       {/* No floating "+" over my own tasks (owner's information architecture, 2026-09-23): it sat on the cards and
           covered a price, and creating a task lives on Početna's "Objavi zadatak". An empty list still offers it inline. */}
     </View>
-    {filterOpen ? <ProductSheet title="Filteri" closeLabel="Zatvori filtere" reduced={reduced} onClose={() => setFilterOpen(false)}
+    {filterOpen ? <ProductSheet title="Filteri" closeLabel="Zatvorite filtere" reduced={reduced} onClose={() => setFilterOpen(false)}
       footer={dismiss => <>
-        <V2Action label={draftCount === null || paging?.hasMore ? 'Prikaži zadatke' : `Prikaži ${zadataka(draftCount)}`} disabled={draftCount === null}
+        <V2Action label={draftCount === null || !exact ? 'Prikažite zadatke' : `Prikažite ${zadataka(draftCount)}`} disabled={draftCount === null}
           onPress={() => { change({ query: queryDraft, price: priceDraft, attention: attentionDraft, selectedId: null }); dismiss(); }} style={brandAction} />
-        <V2Action label="Poništi izbor" kind="quiet" onPress={() => { setQueryDraft(''); setPriceDraft('all'); setAttentionDraft(false); }} />
+        <V2Action label="Poništite izbor" kind="quiet" onPress={() => { setQueryDraft(''); setPriceDraft('all'); setAttentionDraft(false); }} />
       </>}>{() => <View style={s.sheetBody}>
         <Section title="Pretraga">
           <View style={s.search}>
             <Glyph name="search" size={20} tone="green" />
-            <TextInput accessibilityLabel="Pretraži zadatke" placeholder="Pretraži zadatke" placeholderTextColor={sys.color.muted}
+            <TextInput accessibilityLabel="Pretražite zadatke" placeholder="Pretražite zadatke" placeholderTextColor={sys.color.muted}
               value={queryDraft} onChangeText={query => setQueryDraft(query.slice(0, 1000))} maxLength={1000} style={s.input}
               returnKeyType="search" onSubmitEditing={() => Keyboard.dismiss()} />
-            {queryDraft ? <Press accessibilityRole="button" accessibilityLabel="Obriši pretragu" onPress={() => setQueryDraft('')} haptic="select" style={s.clear}>
+            {queryDraft ? <Press accessibilityRole="button" accessibilityLabel="Obrišite pretragu" onPress={() => setQueryDraft('')} style={s.clear}>
               <Glyph name="close" size={20} /></Press> : null}
           </View>
         </Section>
@@ -286,7 +308,7 @@ export function MarketplacePresentation(props: MarketplacePresentationProps) {
             {PRICES.map(([value, label]) => <ChoiceRow key={value} kind="radio" label={label} checked={priceDraft === value} onPress={() => setPriceDraft(value)} />)}
           </View>
         </Section>
-        <ChoiceRow kind="checkbox" label="Čeka tvoj izbor" hint="Zadaci sa prijavama koje možeš da izabereš." checked={attentionDraft}
+        <ChoiceRow kind="checkbox" label="Čeka Vaš izbor" hint="Zadaci sa prijavama koje možete da izaberete." checked={attentionDraft}
           onPress={() => setAttentionDraft(value => !value)} />
       </View>}</ProductSheet> : null}
   </SafeAreaView>;

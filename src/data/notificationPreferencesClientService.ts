@@ -2,6 +2,7 @@ import {
   NotificationPreferenceError, type NotificationPreferenceErrorCode, type NotificationPreferences,
   type NotificationPreferencesPort, type NotificationRole, type NotificationSettings,
 } from '../contracts/notificationPreferences';
+import { calendarInstant } from '../lib/calendarTime';
 import { supabaseKlijent } from './supabaseClient';
 
 type Rpc = (name: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>;
@@ -44,7 +45,7 @@ function settings(value: unknown, error: NotificationPreferenceErrorCode): Notif
 function projection(raw: unknown, accountId: string, role: NotificationRole): NotificationPreferences {
   if (!object(raw) || raw.userId !== accountId || raw.roleContext !== role
     || typeof raw.exists !== 'boolean' || !Number.isSafeInteger(raw.revision) || Number(raw.revision) < 0
-    || (raw.exists ? typeof raw.updatedAt !== 'string' || !Number.isFinite(Date.parse(raw.updatedAt))
+    || (raw.exists ? calendarInstant(raw.updatedAt) === null
       : raw.revision !== 0 || raw.updatedAt !== null)) return fail('INVALID_RESPONSE');
   return { userId: accountId, roleContext: role, exists: raw.exists, revision: Number(raw.revision),
     updatedAt: raw.updatedAt as string | null, settings: settings(raw.settings, 'INVALID_RESPONSE') };
@@ -54,8 +55,8 @@ export function createNotificationPreferencesService(rpc: Rpc): NotificationPref
   async function call(name: string, args: Record<string, unknown>): Promise<unknown> {
     let result;
     try { result = await rpc(name, args); } catch { return fail('UNAVAILABLE'); }
-    if (!object(result)) return fail('INVALID_RESPONSE');
-    if (result.error) {
+    if (!object(result) || !Object.hasOwn(result, 'error')) return fail('INVALID_RESPONSE');
+    if (result.error !== null) {
       const code = object(result.error) ? result.error.code : null;
       // B24: PT409 is the deliberate conflict since the server stopped raising 40001 (PostgREST 14 retries it without end); the old code stays accepted.
       if (code === '40001' || code === 'PT409') return fail('CONFLICT');
@@ -85,6 +86,36 @@ export function createNotificationPreferencesService(rpc: Rpc): NotificationPref
         return fail('INVALID_RESPONSE');
       }
       return result;
+    },
+    async saveBoth(accountId, writes) {
+      const roles = (['REQUESTER', 'WORKER'] as const).filter(role => writes[role]);
+      if (!roles.length) return fail('INVALID_SETTINGS');
+      const wanted: Partial<Record<NotificationRole, { settings: NotificationSettings; expectedRevision: number }>> = {};
+      for (const role of roles) {
+        scope(accountId, role);
+        const { settings: input, expectedRevision } = writes[role]!;
+        if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0
+          || expectedRevision >= Number.MAX_SAFE_INTEGER) return fail('INVALID_SETTINGS');
+        wanted[role] = { settings: settings(input, 'INVALID_SETTINGS'), expectedRevision };
+      }
+      const raw = await call('rpc_set_notification_preferences_pair_v1', {
+        p_expected_user_id: accountId,
+        p_requester_settings: wanted.REQUESTER?.settings ?? null, p_requester_revision: wanted.REQUESTER?.expectedRevision ?? null,
+        p_worker_settings: wanted.WORKER?.settings ?? null, p_worker_revision: wanted.WORKER?.expectedRevision ?? null,
+      });
+      if (!object(raw)) return fail('INVALID_RESPONSE');
+      const out: Partial<Record<NotificationRole, NotificationPreferences>> = {};
+      for (const role of ['REQUESTER', 'WORKER'] as const) {
+        const asked = wanted[role];
+        if (!asked) { if (raw[role] !== null) return fail('INVALID_RESPONSE'); continue; }
+        const result = projection(raw[role], accountId, role);
+        if (!result.exists || result.revision !== asked.expectedRevision + 1
+          || keys.some(key => result.settings[key as keyof NotificationSettings] !== asked.settings[key as keyof NotificationSettings])) {
+          return fail('INVALID_RESPONSE');
+        }
+        out[role] = result;
+      }
+      return out;
     },
   };
 }

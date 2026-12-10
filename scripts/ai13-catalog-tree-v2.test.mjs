@@ -1,0 +1,224 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {validateCatalogTreeV2,validateCatalogProposalV2,catalogServiceAncestorsV2,validateBoundCatalogTreeV2,validateBoundCatalogProposalV2} from '../supabase/functions/_shared/catalogTreeV2.mjs';
+const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
+const n=(i,p,kind,label,modes=[])=>({id:id(i),parentId:p===null?null:id(p),kind,label,modes});
+const nodes=[n(1,null,'ROOT','USKOČI'),n(2,1,'GROUP','Majstorski radovi'),n(3,2,'SERVICE','Molerski radovi',['ON_SITE']),n(4,3,'SERVICE','Krečenje zidova',['ON_SITE']),n(5,3,'GROUP','Dekorativne tehnike'),n(6,5,'SERVICE','Venecijanski štuko',['ON_SITE']),n(7,2,'SERVICE','Vodoinstalaterski radovi',['ON_SITE'])];
+const snapshot=(rows=nodes)=>({version:1,rootId:id(1),nodes:rows});
+const check=(p,rows=nodes)=>validateCatalogProposalV2(validateCatalogTreeV2(snapshot(rows)),{version:1,...p});
+test('AI-13.2 broad service and child can both be selected independent of leaf status',()=>{
+ for(const i of [3,4,6,7])assert.equal(check({action:'REUSE_EXISTING',mode:'ON_SITE',categoryId:id(i)}).categoryId,id(i));
+ for(const i of [1,2,5])assert.throws(()=>check({action:'REUSE_EXISTING',mode:'ON_SITE',categoryId:id(i)}),/SERVICE_ID_REQUIRED/);
+});
+test('AI-13.2 catalog mode extension stays on the same explicit service ID',()=>{
+ assert.equal(check({action:'EXTEND_MODE',mode:'REMOTE',categoryId:id(3)}).categoryId,id(3));
+ assert.throws(()=>check({action:'EXTEND_MODE',mode:'ON_SITE',categoryId:id(3)}),/MODE_ACTION_INVALID/);
+ assert.throws(()=>check({action:'REUSE_EXISTING',mode:'REMOTE',categoryId:id(3)}),/MODE_ACTION_INVALID/);
+});
+test('AI-13.2 entirely new branch may have meaningful intermediate levels under the single root',()=>{
+ const path=[{kind:'GROUP',label:'Obrada plemenitih materijala',modes:[]},{kind:'GROUP',label:'Obrada dragog kamenja',modes:[]},{kind:'SERVICE',label:'Brušenje dijamanata',modes:['ON_SITE']}];
+ const p={action:'CREATE_NEW_BRANCH',mode:'ON_SITE',parentId:id(1),path};
+ assert.deepEqual(check(p).path,path);
+ assert.throws(()=>check({...p,parentId:id(2)}),/PARENT_INVALID/);
+ assert.throws(()=>check({...p,path:path.slice(0,2)}),/FINAL_SERVICE_REQUIRED/);
+ assert.throws(()=>check({...p,path:[{kind:'ROOT',label:'Drugi koren',modes:[]}]}),/PATH_NODE_INVALID/);
+});
+test('AI-13.2 new child remains a structural proposal; no forced synonym lookup or automatic mutation',()=>{
+ const tree=validateCatalogTreeV2(snapshot());
+ const path=[{kind:'SERVICE',label:'Dekorativno krečenje',modes:['ON_SITE']}];
+ const proposal={version:1,action:'CREATE_CHILD',mode:'ON_SITE',parentId:id(3),path};
+ const admitted=validateCatalogProposalV2(tree,proposal);
+ assert.equal(admitted.parentId,id(3));assert.equal(tree.byId.size,nodes.length);
+ assert.throws(()=>validateCatalogProposalV2(tree,{...proposal,version:2}),/STALE/);
+ assert.throws(()=>check({...proposal,path:[{...path[0],label:'KREČENJE ZIDOVA'}]}),/EXISTING_CHILD_REQUIRES_ID/);
+ assert.throws(()=>check({...proposal,path:[{...path[0],aliases:['sinonim']}]}),/PATH_NODE_INVALID/);
+});
+test('AI-13.2 no catch-all, duplicate sibling, orphan, second root, disconnected cycle or mode on grouping node',()=>{
+ const bad=[
+  [...nodes,n(8,1,'GROUP','Ostalo')],
+  [...nodes,n(8,3,'SERVICE','KREČENJE ZIDOVA',['ON_SITE'])],
+  [...nodes,n(8,99,'SERVICE','Nova usluga',['ON_SITE'])],
+  [...nodes,n(8,null,'ROOT','Drugi koren')],
+  [...nodes,n(8,9,'GROUP','Ciklus A'),n(9,8,'GROUP','Ciklus B')],
+  [...nodes,n(8,1,'GROUP','Nevažeća grupa',['ON_SITE'])],
+  [...nodes,n(8,2,'SERVICE','Bez načina rada')],
+  [...nodes,{...n(8,2,'SERVICE','Sa sinonimima',['ON_SITE']),aliases:['drugo ime']}],
+ ];
+ for(const rows of bad)assert.throws(()=>validateCatalogTreeV2(snapshot(rows)));
+});
+test('AI-13.2 adding a child does not invalidate the already selected parent',()=>{
+ const p={action:'REUSE_EXISTING',mode:'ON_SITE',categoryId:id(3)};
+ const before=check(p),after=check(p,[...nodes,n(8,3,'SERVICE','Gletovanje zidova',['ON_SITE'])]);
+ assert.deepEqual(before,after);
+});
+
+test('AI-13.4 structural traversal crosses group nodes without granting them service authority',()=>{
+ const tree=validateCatalogTreeV2(snapshot());
+ assert.deepEqual(catalogServiceAncestorsV2(tree,id(6),'ON_SITE'),[{categoryId:id(6),depth:0,modeSupported:true},{categoryId:id(3),depth:2,modeSupported:true}]);
+ for(const i of [1,2,5])assert.throws(()=>catalogServiceAncestorsV2(tree,id(i),'ON_SITE'),/SERVICE_SCOPE_INVALID/);
+ assert.throws(()=>catalogServiceAncestorsV2(tree,id(6),'REMOTE'),/SERVICE_SCOPE_INVALID/);
+});
+test('AI-13.4 mode mismatch remains visible for explicit narrower/ancestor consent policy, not silently removed',()=>{
+ const rows=nodes.map(n=>n.id===id(3)?{...n,modes:['REMOTE']}:n);
+ const tree=validateCatalogTreeV2(snapshot(rows));
+ assert.deepEqual(catalogServiceAncestorsV2(tree,id(6),'ON_SITE'),[{categoryId:id(6),depth:0,modeSupported:true},{categoryId:id(3),depth:2,modeSupported:false}]);
+});
+
+test('AI-13.6 versioned bound proposal rejects V1, missing/stale fingerprint, wrong version and GROUP selections',()=>{
+ const fingerprint='a'.repeat(64);
+ const envelope={schema:'CATALOG_TREE_V2',snapshot:snapshot(),catalogFingerprint:fingerprint};
+ const tree=validateBoundCatalogTreeV2(envelope);
+ const proposal={schema:'CATALOG_PROPOSAL_V2',version:1,catalogFingerprint:fingerprint,action:'REUSE_EXISTING',mode:'ON_SITE',categoryId:id(3)};
+ assert.deepEqual(validateBoundCatalogProposalV2(tree,proposal),proposal);
+ assert.throws(()=>validateBoundCatalogTreeV2(snapshot()),/CATALOG_BINDING_INVALID/);
+ assert.throws(()=>validateBoundCatalogTreeV2({...envelope,catalogFingerprint:'a'.repeat(32)}),/CATALOG_BINDING_INVALID/);
+ assert.throws(()=>validateBoundCatalogTreeV2({...envelope,schema:'CATALOG_TREE_V1'}),/CATALOG_BINDING_INVALID/);
+ assert.throws(()=>validateBoundCatalogProposalV2(validateCatalogTreeV2(snapshot()),proposal),/CATALOG_BINDING/);
+ assert.throws(()=>validateBoundCatalogProposalV2(tree,{...proposal,catalogFingerprint:undefined}),/CATALOG_BINDING/);
+ assert.throws(()=>validateBoundCatalogProposalV2(tree,{...proposal,catalogFingerprint:'b'.repeat(64)}),/CATALOG_BINDING/);
+ assert.throws(()=>validateBoundCatalogProposalV2(tree,{...proposal,schema:'CATALOG_PROPOSAL_V1'}),/CATALOG_BINDING/);
+ assert.throws(()=>validateBoundCatalogProposalV2(tree,{...proposal,version:2}),/STALE/);
+ assert.throws(()=>validateBoundCatalogProposalV2(tree,{...proposal,categoryId:id(2)}),/SERVICE_ID_REQUIRED/);
+ assert.throws(()=>validateBoundCatalogProposalV2(tree,{...proposal,extra:true}),/PROPOSAL_INVALID/);
+});
+
+
+test('AI-13.8 shared typed provider schema and capture accept SERVICE with children, not GROUP or model fingerprint',async()=>{
+ const {withSinglePassTaxonomySchemaV2,singlePassTaxonomyInstructionV2,takeSinglePassTaxonomyV2,singlePassCapturePlanV2}=await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
+ const envelope={schema:'CATALOG_TREE_V2',snapshot:snapshot(),catalogFingerprint:'a'.repeat(64)};
+ const schema=withSinglePassTaxonomySchemaV2({type:'OBJECT',required:['answer'],properties:{answer:{type:'STRING'}}});
+ assert.deepEqual(schema.required,['answer','taxonomyDecisions']);
+ assert.equal(schema.properties.taxonomyDecisions.items.properties.path.items.properties.kind.enum[1],'SERVICE');
+ const prompt=singlePassTaxonomyInstructionV2(envelope,'NEED_SERVICE');
+ assert.ok(prompt.includes('only SERVICE is selectable'));assert.ok(!prompt.includes(' LEAF'));
+ const d={service:'Molerske usluge',mode:'ON_SITE',action:'REUSE_EXISTING',categoryId:id(3),parentId:'',path:[],ambiguityPrompt:''};
+ const args={envelope,purpose:'NEED_SERVICE',expectedItems:[{service:d.service,mode:d.mode}],decisions:[d]};
+ assert.deepEqual(takeSinglePassTaxonomyV2({answer:'Razumem.',taxonomyDecisions:[d]}).output,{answer:'Razumem.'});
+ const p=singlePassCapturePlanV2(args);
+ assert.equal(p.proposals[0].categoryId,id(3));assert.equal(p.catalogFingerprint,envelope.catalogFingerprint);
+ for(const decisions of [[{...d,categoryId:id(2)}],[{...d,service:'Druga usluga'}],[{...d,catalogFingerprint:'b'.repeat(64)}],[d,d],[]])
+  assert.equal(singlePassCapturePlanV2({...args,decisions}),null);
+ assert.equal(singlePassCapturePlanV2({...args,envelope:snapshot()}),null);
+ assert.deepEqual(takeSinglePassTaxonomyV2({answer:'Činjenice',taxonomyDecisions:[null]}),{output:{answer:'Činjenice'},decisions:[],valid:false});
+});
+test('AI-13.8 new branch and mixed mode capture require one typed path/identity',async()=>{
+ const {singlePassCapturePlanV2,takeSinglePassTaxonomyV2}=await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
+ const envelope={schema:'CATALOG_TREE_V2',snapshot:snapshot(),catalogFingerprint:'c'.repeat(64)};
+ const d={service:'Obrada dijamanata',mode:'ON_SITE',action:'CREATE_NEW_BRANCH',categoryId:'',parentId:id(1),path:[{kind:'GROUP',label:'Drago kamenje',modes:[]},{kind:'SERVICE',label:'Obrada dijamanata',modes:['ON_SITE','REMOTE']}],ambiguityPrompt:''};
+ const remote={...d,mode:'REMOTE',path:[d.path[0],{...d.path[1],modes:['REMOTE','ON_SITE']}]};
+ const expectedItems=[d,remote].map(({service,mode})=>({service,mode})),args={envelope,purpose:'NEED_SERVICE',expectedItems,decisions:[d,remote]};
+ assert.equal(singlePassCapturePlanV2(args).proposals.length,2);
+ assert.equal(singlePassCapturePlanV2({...args,decisions:[d,{...remote,parentId:id(2),action:'CREATE_CHILD'}]}),null);
+ assert.equal(singlePassCapturePlanV2({...args,decisions:[d,{...remote,path:[remote.path[0],{...remote.path[1],modes:['REMOTE']}]}]}),null);
+ assert.equal(singlePassCapturePlanV2({...args,expectedItems:[expectedItems[0],expectedItems[0]]}),null);
+ assert.equal(singlePassCapturePlanV2({...args,decisions:[d,{...remote,action:'AMBIGUOUS',parentId:'',path:[],ambiguityPrompt:'Koju obradu želite?'}]}),null);
+ assert.equal(takeSinglePassTaxonomyV2({taxonomyDecisions:[{...d,path:[{kind:'GROUP',label:'Drago kamenje',modes:['ON_SITE']}]}]}).valid,false);
+ const known={service:'Krečenje zidova',mode:'ON_SITE',action:'REUSE_EXISTING',categoryId:id(4),parentId:'',path:[],ambiguityPrompt:''};
+ const extend={...known,mode:'REMOTE',action:'EXTEND_MODE'};
+ const worker={...args,purpose:'WORKER_CAPABILITY',expectedItems:[known,extend].map(({service,mode})=>({service,mode}))};
+ assert.equal(singlePassCapturePlanV2({...worker,decisions:[known,extend]}).proposals.length,2);
+ assert.equal(singlePassCapturePlanV2({...worker,decisions:[known,{...extend,categoryId:id(3)}]}),null);
+});
+test('AI-13.8 complete current seed prompt contains all typed nodes without aliases',async()=>{
+ const {singlePassTaxonomyInstructionV2}=await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
+ const {readFileSync}=await import('node:fs');
+ const seed=JSON.parse(readFileSync(new URL('./catalog/uskoci_catalog_v2_seed.candidate.json',import.meta.url),'utf8'));
+ const prompt=singlePassTaxonomyInstructionV2({schema:'CATALOG_TREE_V2',snapshot:seed,catalogFingerprint:'e'.repeat(64)},'WORKER_CAPABILITY');
+ const rows=JSON.parse(prompt.slice(prompt.indexOf('\n')+1));
+ assert.equal(rows.length,seed.nodes.length);assert.equal(rows.filter(r=>r[2]==='SERVICE').length,seed.nodes.filter(n=>n.kind==='SERVICE').length);
+ assert.equal(rows.filter(r=>r[2]==='ROOT').length,1);assert.equal(rows.find(r=>r[3]==='Molerski radovi')[2],'SERVICE');
+ assert.ok(rows.every(r=>r.length===5));assert.ok(singlePassTaxonomyInstructionV2(null,'NEED_SERVICE').includes('taxonomyDecisions=[]'));
+});
+
+
+test('AI-13.11 exact typed UUID and database-sized labels; Serbian catch-all rejected in both scripts',()=>{
+ for(const bad of [
+  {...snapshot(),rootId:[id(1)]},
+  snapshot(nodes.map(x=>x.id===id(3)?{...x,id:[id(3)]}:x)),
+  snapshot(nodes.map(x=>x.id===id(4)?{...x,parentId:[id(3)]}:x)),
+  ...['AB','x'.repeat(121),'Остало','Ostalo','Naziv\u0085test',' Naziv'].map(label=>snapshot([...nodes,n(8,2,'SERVICE',label,['ON_SITE'])]))
+ ])assert.throws(()=>validateCatalogTreeV2(bad));
+ const tree=validateCatalogTreeV2(snapshot());
+ assert.throws(()=>validateCatalogProposalV2(tree,{version:1,action:'REUSE_EXISTING',mode:'ON_SITE',categoryId:[id(3)]}),/PROPOSAL_INVALID/);
+ assert.throws(()=>validateCatalogProposalV2(tree,{version:1,action:'CREATE_CHILD',mode:'ON_SITE',parentId:id(2),path:[{kind:'SERVICE',label:'Остало',modes:['ON_SITE']}]}),/PATH_NODE_INVALID/);
+});
+test('AI-13.11 two display names cannot silently create duplicate canonical worker service identities',async()=>{
+ const {singlePassCapturePlanV2}=await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
+ const envelope={schema:'CATALOG_TREE_V2',snapshot:snapshot(),catalogFingerprint:'d'.repeat(64)};
+ const d={service:'Krečenje zidova',mode:'ON_SITE',action:'REUSE_EXISTING',categoryId:id(4),parentId:'',path:[],ambiguityPrompt:''};
+ const e={...d,service:'Farbanje zidova'};
+ const args={envelope,purpose:'WORKER_CAPABILITY',expectedItems:[d,e].map(({service,mode})=>({service,mode}))};
+ assert.equal(singlePassCapturePlanV2({...args,decisions:[d,e]}),null);
+ const f={...e,mode:'REMOTE',action:'EXTEND_MODE'};
+ assert.equal(singlePassCapturePlanV2({...args,expectedItems:[d,f].map(({service,mode})=>({service,mode})),decisions:[d,f]}),null);
+ const distinct={...e,service:'Gletovanje zidova',categoryId:id(3)};
+ assert.equal(singlePassCapturePlanV2({...args,expectedItems:[d,distinct].map(({service,mode})=>({service,mode})),decisions:[d,distinct]}).proposals.length,2);
+});
+
+
+test('Owner 09.12.2026: catalog modes and a broader SERVICE ancestor of a new path are catalog structure, not a request',async()=>{
+ const {singlePassCapturePlanV2}=await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
+ const envelope={schema:'CATALOG_TREE_V2',snapshot:snapshot(),catalogFingerprint:'d'.repeat(64)};
+ const d={service:'Obrada dijamanata',mode:'ON_SITE',action:'CREATE_NEW_BRANCH',categoryId:'',parentId:id(1),path:[{kind:'GROUP',label:'Drago kamenje',modes:[]},{kind:'SERVICE',label:'Obrada dijamanata',modes:['ON_SITE','REMOTE']}],ambiguityPrompt:''};
+ const run=decisions=>singlePassCapturePlanV2({envelope,purpose:'WORKER_CAPABILITY',expectedItems:decisions.map(({service,mode})=>({service,mode})),decisions});
+ // A new SERVICE may list ON_SITE and REMOTE while this person offers only ON_SITE.
+ assert.equal(run([d]).proposals.length,1);
+ assert.equal(run([d,{...d,mode:'REMOTE'}]).proposals.length,2);
+ const parent={kind:'SERVICE',label:'Obrada dragog kamenja',modes:['ON_SITE']};
+ const narrow={...d,path:[parent,{...d.path[1],modes:['ON_SITE']}]};
+ assert.equal(run([narrow]).proposals.length,1,'a broader SERVICE ancestor is created as structure, not offered');
+ // Kept: the endpoint must support the decision mode, and the slot must be the person's own.
+ assert.equal(run([{...d,mode:'REMOTE',path:[d.path[0],{...d.path[1],modes:['ON_SITE']}]}]),null);
+ assert.equal(singlePassCapturePlanV2({envelope,purpose:'WORKER_CAPABILITY',expectedItems:[{service:'Nešto drugo',mode:'ON_SITE'}],decisions:[d]}),null);
+});
+
+test('typed Worker draft keeps a new path and existing mode extension on unrelated turns without invented IDs',async()=>{
+ const {singlePassCapturePlanV2,singlePassCapturePlan}=await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
+ const {restorePreparedCatalog,buildWorkerFullTreeTaxonomyProposals}=await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
+ const {readWorkerServiceModeContext}=await import('../supabase/functions/_shared/workerServiceModeContext.mjs');
+ const envelope={schema:'CATALOG_TREE_V2',snapshot:snapshot(),catalogFingerprint:'a'.repeat(64)};
+ const catalog=restorePreparedCatalog(envelope);
+ const fresh={service:'Obrada dijamanata',mode:'ON_SITE',action:'CREATE_NEW_BRANCH',categoryId:'',parentId:id(1),path:[{kind:'SERVICE',label:'Obrada dijamanata',modes:['ON_SITE']}],ambiguityPrompt:''};
+ const extend={service:'Krečenje zidova',mode:'REMOTE',action:'EXTEND_MODE',categoryId:id(4),parentId:'',path:[],ambiguityPrompt:''};
+ const decisions=[fresh,extend],skills=decisions.map(d=>d.service),expectedItems=decisions.map(({service,mode})=>({service,mode}));
+ const captured=singlePassCapturePlanV2({envelope,purpose:'WORKER_CAPABILITY',expectedItems,decisions});
+ assert.ok(captured);
+ const draftServices=captured.proposals.map(p=>({service:p.service,mode:p.mode,categoryId:p.categoryId??null,proposal:p}));
+ const modeContext={schemaVersion:'WORKER_SERVICE_MODE_CONTEXT_V1',revision:3,savedServices:[],draftServices,unresolvedServices:[]};
+ assert.deepEqual(readWorkerServiceModeContext({revision:3,candidate:{skills},serviceModeContext:modeContext}),modeContext);
+ assert.throws(()=>readWorkerServiceModeContext({revision:3,candidate:{skills},serviceModeContext:{...modeContext,savedServices:[draftServices[0]]}}),/WORKER_MODE_CONTEXT_INVALID/);
+ const args={skills,messages:[{role:'USER',body:'Promenite samo opis.'}],serviceModeContext:modeContext,serviceModeChangesJson:'[]',draftRevision:4,suppliedCatalog:catalog,suppliedDecisions:[]};
+ const result=await buildWorkerFullTreeTaxonomyProposals(args);
+ assert.deepEqual(singlePassCapturePlan(result,catalog),captured);
+ const removed=await buildWorkerFullTreeTaxonomyProposals({...args,skills:[fresh.service]});
+ assert.equal(singlePassCapturePlan(removed,catalog).proposals.length,1);
+ const stale=restorePreparedCatalog({...envelope,catalogFingerprint:'b'.repeat(64)});
+ const expired=await buildWorkerFullTreeTaxonomyProposals({...args,suppliedCatalog:stale});
+ assert.equal(singlePassCapturePlan(expired,stale),null);
+});
+
+test('MENI TREBA f266be19: Gemini may name the competence differently from the task; the decision reaches Capture',async()=>{
+ const {singlePassCapturePlan}=await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
+ const {restorePreparedCatalog,buildFullTreeTaxonomyProposals}=await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
+ const envelope={schema:'CATALOG_TREE_V2',snapshot:snapshot(),catalogFingerprint:'e'.repeat(64)};
+ const catalog=restorePreparedCatalog(envelope);
+ const task='Ukrašavanje prozora za Novu godinu';
+ const build=decisions=>buildFullTreeTaxonomyProposals({suppliedCatalog:catalog,suppliedDecisions:decisions,
+  items:[{service:task,mode:'ON_SITE'}],conversationId:id(900),draftRevision:3});
+ // A reusable new competence with both catalog modes, for a task that needs ON_SITE.
+ const create={service:'Praznično ukrašavanje',mode:'ON_SITE',action:'CREATE_CHILD',categoryId:'',parentId:id(2),
+  path:[{kind:'SERVICE',label:'Praznično ukrašavanje',modes:['ON_SITE','REMOTE']}],ambiguityPrompt:''};
+ const built=await build([create]);
+ assert.equal(built.failures.length,0);
+ assert.equal(built.proposals[0].service,task,'the slot stays the task, server-side');
+ const plan=singlePassCapturePlan(built,catalog);
+ assert.ok(plan,'capture plan exists');
+ assert.equal(plan.proposals[0].service,task);
+ assert.deepEqual(plan.proposals[0].path[0].modes,['ON_SITE','REMOTE']);
+ // REUSE of an existing ID with a different wording.
+ const reuse=await build([{service:'Molerski radovi',mode:'ON_SITE',action:'REUSE_EXISTING',categoryId:id(3),parentId:'',path:[],ambiguityPrompt:''}]);
+ assert.equal(reuse.failures.length,0); assert.ok(singlePassCapturePlan(reuse,catalog));
+ // Kept: a decision for another mode is not the task's decision.
+ const other=await build([{...create,mode:'REMOTE'}]);
+ assert.equal(other.proposals.length,0); assert.equal(other.failures[0].code,'PROVIDER_INVALID_DECISION');
+});

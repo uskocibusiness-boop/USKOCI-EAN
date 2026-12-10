@@ -1,5 +1,6 @@
 import type { NeedLocationInput } from '../../contracts/location';
 import type { NeedFactV2Key } from '../../contracts/needFactsV2';
+import { serviceHandoffText } from '../../contracts/serviceHandoff';
 import type { JavniProfilProjekcija, NeedScheduleProjection, PrilikaProjekcija } from '../../contracts/projections';
 import { needScheduleText } from '../../data/needDetailPresentation';
 import { calendarInstant } from '../../lib/calendarTime';
@@ -24,9 +25,9 @@ import { publicAnchorPoint } from './reviewFacts';
  * - the person is the owner as the public profile read says it, and nobody when it could not be read (no name, no rating).
  */
 
-/** The part of a review this needs: the public facts, the deadline and the place (for the approximate point only). */
+/** The part of a review this needs: the public facts and the place (for the approximate point only). */
 export type ReviewSource = Readonly<{
-  reviewId: string; draftId: string | null; responseDeadline: string | null; location: NeedLocationInput | null;
+  reviewId: string; draftId: string | null; location: NeedLocationInput | null;
   publicProjection: readonly Readonly<{ key: NeedFactV2Key; value: unknown; privacyClass: 'PUBLIC' | 'PRIVATE'; status: string }>[];
 }>;
 
@@ -70,21 +71,21 @@ export function reviewAsTask(review: ReviewSource, person: PreviewPerson | null 
 
   const skills = terms('need.required_skills'), tools = terms('need.required_tools'), vehicles = terms('need.required_vehicles');
   const description = text('need.description');
+  const handoff = serviceHandoffText(fact('need.handoff'));
+  const conditions = [...terms('need.critical_conditions'), ...(handoff ? [`Predaja: ${handoff}`] : [])];
 
   return {
     id: review.draftId ?? review.reviewId,
     naslov: text('need.title') ?? '',
     ...(description ? { opis: description } : {}),
     statusTekst: 'Traži ponude',
-    // `null` is "no cutoff"; the review's own deadline is exactly what the published task will carry.
-    rokZaPrijaveIso: review.responseDeadline,
     detalji: {
       kategorija: text('need.category') ?? '', geografija: geography, rezimLokacije: geography?.mode ?? null,
       zahtevi: { vestine: skills, alati: tools, vozila: vehicles, dozvole: terms('need.required_licenses'),
-        bitniUslovi: has('need.critical_conditions') ? terms('need.critical_conditions') : null,
+        bitniUslovi: conditions.length || has('need.critical_conditions') ? [...new Set(conditions)] : null,
         iskustvoGodina: wholeNumber(fact('need.minimum_experience_years'), 0), potvrdjenIdentitet: fact('need.verified_identity_required') === true },
     },
-    podrucjeTekst: remote ? 'Na daljinu' : podrucjeTekst(area, city),
+    podrucjeTekst: remote ? 'Na daljinu' : podrucjeTekst(area, city) + (geography?.acceptsRemote === true ? ' · ili na daljinu' : ''),
     ...(text('need.task_country_code') ? { taskCountryCode: text('need.task_country_code')! } : {}),
     // Every moment of the review is stated in Serbian time; the published card reads the same zone.
     taskTimezone: DOGOVORENA_ZONA,
@@ -99,7 +100,7 @@ export function reviewAsTask(review: ReviewSource, person: PreviewPerson | null 
     ...(person?.avatarId ? { narucilacAvatarId: person.avatarId } : {}),
     priblizno: anchor ? { lat: anchor.latitude, lng: anchor.longitude } : null,
     ...(priceMode ? { rezimCene: priceMode } : {}),
-    osnovaCene: basis === 'TOTAL' || basis === 'PER_PERSON' ? basis : null,
+    osnovaCene: basis === 'TOTAL' || basis === 'PER_PERSON' || basis === 'HOURLY' ? basis : null,
     // An amount left from before is not the price of a task that asks for offers: it is no price at all.
     ...(priceMode === 'MY_PRICE' && amount ? { ponudjenaCena: { iznos: amount, valuta: 'RSD', prikaz: novac(amount) } } : {}),
   };

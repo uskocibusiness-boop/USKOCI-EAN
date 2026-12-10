@@ -3,12 +3,12 @@ import type { SheetAction } from '../system/ActionSheet';
 /**
  * The "···" menu of the CONVERSATION of a Dogovor (plan 2.6; T3c): while Poruke is shown, what can be done is one tap from its bar. In this order:
  *
- *   Izmeni uslove · Podeli svoj broj (only an account that has a number) / Opozovi deljenje broja · Podeli lokaciju (only the requester) · Prijavi problem
+ *   Izmenite uslove · Podeli lokaciju (only the requester) · Prijavite problem
  *   ----
- *   Otkaži Dogovor · Prijavi ili blokiraj osobu            (both in the danger colour)
+ *   Otkažite Dogovor · Prijavite ili blokirajte osobu            (both in the danger colour)
  *
- * The overview has NO such menu (owner, 8 Oct 2026, J15: "jedva se nađu"): its actions are rows of the page, "Izmeni uslove", "Prijavi problem",
- * "Otkaži Dogovor" and "Prijavi ili blokiraj osobu", each in one place. This menu is the second way to the same commands for the person who is in
+ * The overview has NO such menu (owner, 8 Oct 2026, J15: "jedva se nađu"): its actions are rows of the page, "Izmenite uslove", "Prijavite problem",
+ * "Otkažite Dogovor" and "Prijavite ili blokirajte osobu", each in one place. This menu is the second way to the same commands for the person who is in
  * the conversation, so each entry is offered under the same condition as its row, and an action the page cannot take right now is shown grey
  * with its reason, never hidden and never faded.
  * Pure: it builds the entries, the route gives them their commands. `ActionSheet` puts the destructive ones last and draws the rule.
@@ -23,9 +23,6 @@ export type AgreementMenuInput = {
   requester: boolean;
   /** The page offers "Izmene i otkazivanje" (not to the requester once the work is reported done, not on a finished Dogovor). */
   canChange: boolean;
-  phoneShared: boolean;
-  /** The signed-in account has a phone number to share (R01a). Without one "Podeli svoj broj" cannot succeed, so it is not offered; withdrawing a number already shared is. */
-  accountHasNumber: boolean;
   /** A physical Dogovor with an exact location behind the grant. */
   hasLocation: boolean;
   /** No problem is open yet: an open one is shown on the page instead. */
@@ -35,29 +32,36 @@ export type AgreementMenuInput = {
 };
 
 export type AgreementMenuCommands = {
-  onChange: () => void; onCancel: () => void; onPhone: () => void; onLocation: () => void; onProblem: () => void; onSafety: () => void;
+  onOpenTask?: () => void;
+  onChange: () => void; onCancel: () => void; onLocation: () => void; onProblem: () => void; onSafety: () => void;
 };
 
 /** Why a row is grey: the page is reading or saving something. */
-export const MENU_WAIT_REASON = 'Sačekaj da se Dogovor osveži.';
+export const MENU_WAIT_REASON = 'Sačekajte da se Dogovor osveži.';
 
 export function agreementMenuActions(input: AgreementMenuInput, commands: AgreementMenuCommands): SheetAction[] {
   if (!input.party) return [];
   const off = !input.enabled;
   const live = { disabled: off, reason: off ? MENU_WAIT_REASON : undefined };
   const rows: SheetAction[] = [];
-  if (input.active && input.canChange) rows.push({ key: 'change', label: 'Izmeni uslove', icon: 'document', onPress: commands.onChange, ...live });
-  if (input.active && (input.phoneShared || input.accountHasNumber)) {
-    rows.push({ key: 'phone', label: input.phoneShared ? 'Opozovi deljenje broja' : 'Podeli svoj broj', icon: 'phone', onPress: commands.onPhone, ...live });
+  if (commands.onOpenTask) {
+    rows.push({ key: 'task', label: 'Otvorite izvorni zadatak', icon: 'tasks', onPress: commands.onOpenTask, ...live });
   }
+  // Owner, 25.11.2026: once agreed, the term and the price are not changed through the app; the time is arranged in Poruke.
   if (input.active && input.requester && input.hasLocation) {
-    // The share state is read inside the section it opens, so the entry takes the person there instead of guessing.
-    rows.push({ key: 'location', label: 'Podeli lokaciju', icon: 'pin', onPress: commands.onLocation, hint: 'Otvara odeljak Kontakt i mesto.', ...live });
+    rows.push({ key: 'location', label: 'Tačna adresa i lokacija', icon: 'pin', onPress: commands.onLocation, hint: 'Otvara odeljak Tačna adresa i lokacija.', ...live });
   }
-  if (input.active && input.problemFree) rows.push({ key: 'problem', label: 'Prijavi problem', icon: 'alert', onPress: commands.onProblem, ...live });
+  if (input.active && input.problemFree) rows.push({ key: 'problem', label: 'Prijavite problem u Dogovoru', icon: 'alert', onPress: commands.onProblem, ...live });
   if (input.active && input.canChange) {
-    rows.push({ key: 'cancel', label: 'Otkaži Dogovor', icon: 'tasks', destructive: true, onPress: commands.onCancel, ...live });
+    rows.push({ key: 'cancel', label: 'Otkažite Dogovor', icon: 'tasks', destructive: true, onPress: commands.onCancel, ...live });
   }
-  if (input.hasOther) rows.push({ key: 'safety', label: 'Prijavi ili blokiraj osobu', icon: 'shield', destructive: true, onPress: commands.onSafety, ...live });
+  if (input.hasOther) rows.push({ key: 'safety', label: 'Prijavite ili blokirajte osobu', icon: 'shield', destructive: true, onPress: commands.onSafety, ...live });
   return rows;
+}
+
+const NO_COMMAND = () => {};
+/** Whether the menu has any row for this input (the "···" is offered only then), without the route's commands. */
+export function agreementMenuHasActions(input: AgreementMenuInput, hasTask: boolean): boolean {
+  return agreementMenuActions(input, { onOpenTask: hasTask ? NO_COMMAND : undefined, onChange: NO_COMMAND, onCancel: NO_COMMAND,
+    onLocation: NO_COMMAND, onProblem: NO_COMMAND, onSafety: NO_COMMAND }).length > 0;
 }

@@ -12,6 +12,13 @@ import { sys } from './tokens';
 
 export const ROOT_AVATAR_SIZE = 48;
 const TARGET = 56;
+let lastIdentity: { scope: string; identity: unknown } | null = null;
+/** Records a face read for `scope` (when there is one) and answers the face kept for it. Module state, not render state. */
+function rememberIdentity(scope: string, read: unknown): unknown {
+  if (read) lastIdentity = { scope, identity: read };
+  return lastIdentity?.scope === scope ? lastIdentity.identity : null;
+}
+function forgetIdentity() { lastIdentity = null; }
 
 /** Own, current-account identity only. Reads never block the header or change its navigation authority. */
 export function ActualUserAvatar({ onPress }: { onPress: () => void }) {
@@ -28,23 +35,45 @@ export function ActualUserAvatar({ onPress }: { onPress: () => void }) {
   // stays in memory; a header that is only drawn again for the same account forgets nothing.
   useEffect(() => () => {
     const now = sesijaSada();
-    if (now.user?.id !== accountId || now.accountRevision !== accountRevision) ownPhotoCache.forget();
+    if (now.user?.id !== accountId || now.accountRevision !== accountRevision) { ownPhotoCache.forget(); forgetIdentity(); }
   }, [accountId, accountRevision]);
-  const identity = !resource.loading && !resource.error && resource.data?.accountId === accountId ? resource.data : null;
+  // A re-read on every return keeps the face already drawn for this account; only a failed read or another account clears it
+  // (owner, 26.11.2026: the photo turned into the letters and back at each tab).
+  const known = resource.data?.accountId === accountId ? resource.data : null;
+  // Every tab draws its own header: the last face read is kept for the whole app, for this account and revision only.
+  const scope = `${accountId ?? ''}:${accountRevision}`;
+  const remembered = rememberIdentity(scope, known && !resource.loading && !resource.error ? known : null) as typeof known;
+  const identity = resource.error ? null : (!resource.loading ? known : null) ?? remembered;
   const fallback = <Avatar initials={inicijali(identity?.ime)} size={ROOT_AVATAR_SIZE} />;
   return <Press accessibilityRole="button" accessibilityLabel="Moj profil"
-    accessibilityValue={identity?.ime ? { text: identity.ime } : undefined} onPress={onPress}
-    haptic="select" hitSlop={0} style={s.target}>
-    <View accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={s.portrait}>
-      {/* The person's own photograph: remembered in memory while the app stays in front (ownPhotoCache), so coming back to a tab
-          draws it at once instead of the letter that stands in for it while it is read. */}
-      {identity?.profileId ? <ProfilePhoto key={`${accountId}:${accountRevision}:${identity.profileId}`}
-        profileId={identity.profileId} size={ROOT_AVATAR_SIZE} fallback={fallback} own /> : fallback}
+    accessibilityValue={identity?.ime ? { text: identity.ime } : undefined} onPress={onPress} hitSlop={0} style={s.target}>
+    <View accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={s.portraitWrapper}>
+      <View style={s.portrait}>
+        {/* The person's own photograph: remembered in memory while the app stays in front (ownPhotoCache), so coming back to a tab
+            draws it at once instead of the letter that stands in for it while it is read. */}
+        {identity?.profileId ? <ProfilePhoto key={`${accountId}:${accountRevision}:${identity.profileId}`}
+          profileId={identity.profileId} size={ROOT_AVATAR_SIZE} fallback={fallback} own /> : fallback}
+      </View>
     </View>
   </Press>;
 }
 
 const s = StyleSheet.create({
   target: { width: TARGET, height: TARGET, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
+  portraitWrapper: {
+    width: ROOT_AVATAR_SIZE + 4,
+    height: ROOT_AVATAR_SIZE + 4,
+    borderRadius: sys.radius.pill,
+    borderWidth: 2,
+    borderColor: '#006B4F',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#006B4F',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 6,
+    elevation: 3,
+  },
   portrait: { width: ROOT_AVATAR_SIZE, height: ROOT_AVATAR_SIZE, borderRadius: sys.radius.pill, overflow: 'hidden' },
 });

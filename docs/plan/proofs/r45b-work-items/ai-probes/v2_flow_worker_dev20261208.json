@@ -1,0 +1,270 @@
+{
+ "purpose": "WORKER",
+ "conversationId": "cf2db69f-4f1f-4fe7-b46c-a2788eb35f0c",
+ "steps": [
+  {
+   "name": "rpc_read_worker_ai",
+   "status": 200,
+   "ms": 556,
+   "data": {
+    "turn": {
+     "state": "SUCCEEDED",
+     "turnId": "7a0ef503-c73b-496c-a2c5-0eb25400585b",
+     "attemptId": "6f202382-2e49-4004-8f1d-094318c3a517",
+     "retryAllowed": false,
+     "authoritative": true,
+     "conversationId": "cf2db69f-4f1f-4fe7-b46c-a2788eb35f0c",
+     "clientRequestId": "e09bcd46-b493-403c-ad04-d521cb60e011"
+    },
+    "saved": null,
+    "stale": false,
+    "review": null,
+    "safety": "ALLOW",
+    "status": "OPEN",
+    "messages": [
+     {
+      "id": "5cb3c5cc-8979-438d-b004-a6d40d298312",
+      "body": "Krečim stanove i radim gletovanje zidova u Beogradu",
+      "role": "USER",
+      "sequence": 3967
+     },
+     {
+      "id": "f068308d-4e87-4f7e-9d9c-7d83c23d8e3c",
+      "body": "Zabeležio sam krečenje i gletovanje na teritoriji Beograda. Nudite li ove usluge kao fizičko lice ili u okviru registrovane firme / preduzetničke delatnosti?",
+      "role": "ASSISTANT",
+      "sequence": 3968
+     },
+     {
+      "id": "30b8c058-d497-49c0-b096-cd3a8efb35b1",
+      "body": "Dodajte i časove matematike preko interneta",
+      "role": "USER",
+      "sequence": 3969
+     },
+     {
+      "id": "61dc2826-b07a-47d2-8711-c35bd477b389",
+      "body": "Dodao sam časove matematike onlajn. Nudite li časove i molerske radove kao fizičko lice ili u okviru registrovane delatnosti?",
+      "role": "ASSISTANT",
+      "sequence": 3970
+     },
+     {
+      "id": "e265d541-ebb7-4606-aa4e-e1552fa604f8",
+      "body": "Sve radim kao fizičko lice",
+      "role": "USER",
+      "sequence": 3971
+     },
+     {
+      "id": "b354c99e-00ca-4621-bbcb-73b852337fbf",
+      "body": "Zabeležio sam da sve usluge nudite kao fizičko lice. Da li želite da sami napišete kratak opis o sebi za profil ili da Vam ja predložim predlog opisa?",
+      "role": "ASSISTANT",
+      "sequence": 3972
+     },
+     {
+      "id": "0a5de6c5-ca5b-4280-ba97-dc6e591e327d",
+      "body": "To je sve, može pregled?",
+      "role": "USER",
+      "sequence": 3973
+     },
+     {
+      "id": "dd433810-441c-400e-a427-972a60841354",
+      "body": "Pre nego što otvorimo pregled, recite mi samo da li želite da profil bude bez opisa, da sami napišete par rečenica ili da Vam ja sastavim predlog?",
+      "role": "ASSISTANT",
+      "sequence": 3974
+     },
+     {
+      "id": "af385e1c-a96d-4110-882c-26fb6ac55f08",
+      "body": "Ne treba mi opis, može pregled",
+      "role": "USER",
+      "sequence": 3981
+     },
+     {
+      "id": "edde8126-1161-4f42-9edf-297bb0784ba8",
+      "body": "Sve je spremno. Možete pregledati nacrt profila i potvrditi ga kako bi postao aktivan.",
+      "role": "ASSISTANT",
+      "sequence": 3984
+     }
+    ],
+    "revision": 5,
+    "accountId": "1456225d-5811-4856-bd91-b3be60a03c2e",
+    "candidate": {
+     "bio": "",
+     "tools": [],
+     "skills": [
+      "Krečenje zidova",
+      "Gletovanje zidova",
+      "Časovi matematike"
+     ],
+     "licenses": [],
+     "location": {
+      "city": "",
+      "radiusKm": 15,
+      "approximatePosition": null,
+      "operatingCountryCode": null
+     },
+     "vehicles": [],
+     "workAreas": [
+      {
+       "city": null,
+       "kind": "REGION",
+       "label": "Ceo Beograd",
+       "latitude": null,
+       "radiusKm": null,
+       "longitude": null,
+       "sourceRef": "region:RS-BG",
+       "countryCode": "RS"
+      }
+     ],
+     "displayName": "USKOČI korisnik",
+     "availability": {
+      "rules": [],
+      "windows": [],
+      "timezone": "Europe/Belgrade",
+      "availableNow": false
+     },
+     "teamCapacity": 1
+    },
+    "profileId": "8b5ed189-49d3-45d6-aea9-23f5d5a274c3",
+    "profileStatus": "DRAFT",
+    "schemaVersion": "WORKER_PROFILE_V1",
+    "conversationId": "cf2db69f-4f1f-4fe7-b46c-a2788eb35f0c"
+   }
+  },
+  {
+   "name": "rpc_prepare_worker_ai_review_taxonomy",
+   "status": 200,
+   "ms": 1365,
+   "data": {
+    "profile": {
+     "bio": "",
+     "tools": [],
+     "skills": [
+      "Krečenje zidova",
+      "Gletovanje zidova",
+      "Časovi matematike"
+     ],
+     "licenses": [],
+     "location": {
+      "city": "",
+      "radiusKm": 15,
+      "approximatePosition": null,
+      "operatingCountryCode": null
+     },
+     "vehicles": [],
+     "workAreas": [
+      {
+       "city": null,
+       "kind": "REGION",
+       "label": "Ceo Beograd",
+       "latitude": null,
+       "radiusKm": null,
+       "longitude": null,
+       "sourceRef": "region:RS-BG",
+       "countryCode": "RS"
+      }
+     ],
+     "displayName": "USKOČI korisnik",
+     "availability": {
+      "rules": [],
+      "windows": [],
+      "timezone": "Europe/Belgrade",
+      "availableNow": false
+     },
+     "teamCapacity": 1
+    },
+    "activate": true,
+    "reviewId": "52178c5b-412e-413f-8b8c-8ce74fafbacb",
+    "revision": 5,
+    "accountId": "1456225d-5811-4856-bd91-b3be60a03c2e",
+    "canAccept": true,
+    "expiresAt": "2026-12-08T23:05:58.832364+00:00",
+    "profileId": "8b5ed189-49d3-45d6-aea9-23f5d5a274c3",
+    "schemaVersion": "WORKER_PROFILE_V1",
+    "conversationId": "cf2db69f-4f1f-4fe7-b46c-a2788eb35f0c",
+    "equipmentPolicy": "PRESERVE_LEGACY_NO_WRITE_V1",
+    "missingRequired": [],
+    "classificationState": "READY",
+    "reviewedServiceModes": [
+     {
+      "mode": "ON_SITE",
+      "service": "Krečenje zidova"
+     },
+     {
+      "mode": "ON_SITE",
+      "service": "Gletovanje zidova"
+     },
+     {
+      "mode": "REMOTE",
+      "service": "Časovi matematike"
+     }
+    ],
+    "displayedContentDigest": "a2a74d1135d70338664d170e683329a69a9de9d7c94718fef003787008a38244",
+    "providerCapacityPolicy": "SIGNED_PROVIDER_CAPACITY_V1",
+    "classificationCandidates": [
+     {
+      "mode": "ON_SITE",
+      "action": "REUSE_EXISTING",
+      "schema": "CATALOG_PROPOSAL_V2",
+      "service": "Krečenje zidova",
+      "version": 42,
+      "categoryId": "a1300000-0000-4000-8000-000000000005",
+      "catalogFingerprint": "e90cde56d6c4b9df1c0f914ff1241a91ca0dc72bebc88d3c3a5f309dfe443916"
+     },
+     {
+      "mode": "ON_SITE",
+      "action": "REUSE_EXISTING",
+      "schema": "CATALOG_PROPOSAL_V2",
+      "service": "Gletovanje zidova",
+      "version": 42,
+      "categoryId": "a1300000-0000-4000-8000-000000000006",
+      "catalogFingerprint": "e90cde56d6c4b9df1c0f914ff1241a91ca0dc72bebc88d3c3a5f309dfe443916"
+     },
+     {
+      "mode": "REMOTE",
+      "action": "REUSE_EXISTING",
+      "schema": "CATALOG_PROPOSAL_V2",
+      "service": "Časovi matematike",
+      "version": 42,
+      "categoryId": "a1300000-0000-4000-8000-000000000147",
+      "catalogFingerprint": "e90cde56d6c4b9df1c0f914ff1241a91ca0dc72bebc88d3c3a5f309dfe443916"
+     }
+    ],
+    "reviewedProviderCapacities": [
+     {
+      "service": "Krečenje zidova",
+      "capacity": "PRIVATE",
+      "categoryId": "a1300000-0000-4000-8000-000000000005",
+      "previousRevision": 0
+     },
+     {
+      "service": "Gletovanje zidova",
+      "capacity": "PRIVATE",
+      "categoryId": "a1300000-0000-4000-8000-000000000006",
+      "previousRevision": 0
+     },
+     {
+      "service": "Časovi matematike",
+      "capacity": "PRIVATE",
+      "categoryId": "a1300000-0000-4000-8000-000000000147",
+      "previousRevision": 0
+     }
+    ],
+    "classificationCatalogSchema": "CATALOG_TREE_V2",
+    "classificationCatalogVersion": 42,
+    "classificationCatalogFingerprint": "e90cde56d6c4b9df1c0f914ff1241a91ca0dc72bebc88d3c3a5f309dfe443916"
+   }
+  },
+  {
+   "name": "rpc_save_worker_ai_review",
+   "status": 200,
+   "ms": 4410,
+   "data": {
+    "saved": true,
+    "reviewId": "52178c5b-412e-413f-8b8c-8ce74fafbacb",
+    "accountId": "1456225d-5811-4856-bd91-b3be60a03c2e",
+    "profileId": "8b5ed189-49d3-45d6-aea9-23f5d5a274c3",
+    "authoritative": true,
+    "profileStatus": "ACTIVE",
+    "conversationId": "cf2db69f-4f1f-4fe7-b46c-a2788eb35f0c"
+   }
+  }
+ ]
+}

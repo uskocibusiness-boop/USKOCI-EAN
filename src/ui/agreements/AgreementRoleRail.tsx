@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { Press } from '../Press';
 import { T } from '../Text';
 import { Glyph } from '../system/Glyph';
@@ -7,6 +7,7 @@ import { layout } from '../system/layout';
 import { useTextScale } from '../system/textScale';
 import { sys } from '../system/tokens';
 import { AGREEMENT_ROLE_FILTERS, type AgreementRoleFilter } from './agreementListModel';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 type Props = { value: AgreementRoleFilter; onChange: (value: AgreementRoleFilter) => void };
 type Bounds = { x: number; width: number };
@@ -21,11 +22,11 @@ export function AgreementRoleRail(props: Props) {
 }
 
 function MeasuredRail({ value, onChange, width }: Props & { width: number }) {
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
   const bounds = useRef(new Map<AgreementRoleFilter, Bounds>());
   const offset = useRef(0);
   const contentWidth = useRef(0);
-  const selected = useRef(value); selected.current = value;
+  const selected = useRef(value); useSyncRef(selected, value);
   const reveal = () => {
     if (width <= 0 || contentWidth.current <= 0 || bounds.current.size !== AGREEMENT_ROLE_FILTERS.length) return;
     const item = bounds.current.get(selected.current);
@@ -43,11 +44,11 @@ function MeasuredRail({ value, onChange, width }: Props & { width: number }) {
     contentContainerStyle={s.items} keyboardShouldPersistTaps="handled" scrollEventThrottle={16}
     onContentSizeChange={measured => { contentWidth.current = measured; reveal(); }}
     onScroll={event => { offset.current = event.nativeEvent.contentOffset.x; }}
-    accessibilityRole="radiogroup" accessibilityLabel="Tvoja uloga u Dogovorima">
+    accessibilityRole="radiogroup" accessibilityLabel="Vaša uloga u Dogovorima">
     {AGREEMENT_ROLE_FILTERS.map(option => {
       const on = value === option.key;
       return <Press key={option.key} accessibilityRole="radio" accessibilityLabel={option.spoken}
-        accessibilityState={{ checked: on }} onPress={() => onChange(option.key)} haptic="select"
+        accessibilityState={{ checked: on }} onPress={() => onChange(option.key)}
         onLayout={event => {
           const { x, width: measured } = event.nativeEvent.layout;
           const previous = bounds.current.get(option.key);

@@ -1,29 +1,17 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Animated, Easing, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { BrandLockup } from '../entry/BrandAssets';
-import { Press, type HapticKind } from '../Press';
+import { Press } from '../Press';
 import { T } from '../Text';
 import { GLYPH_COLOUR, Glyph, type GlyphIcon, type GlyphName } from './Glyph';
 import { layout } from './layout';
 import { useReducedMotion } from './motion';
 import { materialControl, sys } from './tokens';
 
-/**
- * The one screen chrome (master design plan, 2026-09-24): every screen's top bar is one of three kinds, and all three
- * share one height, one control size, one icon size, one side padding and one title style, so moving from screen to
- * screen never shifts the arrow, the title or the first line of content.
- *
- * - `root`   — the root headers: the USKOČI mark on the left, existing controls and inbox, then the profile at far right.
- *              The tab bar already says which part of the app this is, so no section title is drawn; the section's
- *              name reaches a screen reader as the mark's label ("USKOČI, Dogovori").
- * - `detail` — a screen opened from somewhere: the arrow back, the content's name when the content does not already
- *              carry it large, and at most one control on the right (the "···" of rare actions).
- * - `flow`   — one job with one way out: the close X, the flow's name and where you are in it ("Korak 2 od 4").
- *
- * No eyebrow and no sentence that explains where you are (owner, 2026-09-23): a person who opened a task knows they
- * opened a task. `ScreenHeader`, `DetailTopBar` and `ProductHeader` are thin wrappers over this, so every screen that
- * uses them follows without being edited.
- */
+/** Shared navigation chrome for root, detail and flow screens. Wrappers preserve
+ * destination, back/close semantics, readable titles and injected identity.
+ * Composition, supporting copy, materials and optical dimensions may evolve
+ * by role; interaction targets and large-text behavior remain protected. */
 export const chrome = {
   /** 48 px controls (an important command is never under 48) with 8 px above and below. */
   minHeight: 64,
@@ -32,13 +20,13 @@ export const chrome = {
   paddingVertical: sys.space.sm,
   gap: sys.space.md,
   /** The touch area of every chrome control. */
-  control: 48,
+  control: sys.touch.min,
   /** The circle drawn inside that area. */
   circle: 44,
   /** The glyph in a bare circle: the chrome size of the Glyph registry. */
-  icon: 24,
+  icon: sys.icon.size.chrome,
   /** The glyph beside a word, in a captioned pill: the row size of the Glyph registry. */
-  captionIcon: 20,
+  captionIcon: sys.icon.size.row,
 } as const;
 
 /**
@@ -48,12 +36,11 @@ export const chrome = {
 type ChromeArt = { icon: GlyphIcon; glyph?: never } | { glyph: GlyphName; icon?: never };
 
 /**
- * Leaving a screen is not a result (rule R5: a tick is an outcome, not a touch), so the arrow back and the close X make no sound unless
+ * Leaving a screen is not a result, so the arrow back and the close X make no sound unless
  * a caller asks for one. The rule is read from the NAME in the Glyph registry, so a screen that draws `glyph="back"` itself is silent
  * without knowing it. A Phosphor component handed in as `icon` is a component, not a name: nothing is guessed from which one it is
  * (a week arrow is an ArrowLeft too, and it is a change of state), so it keeps the tick it had.
  */
-const SILENT_GLYPHS: ReadonlySet<GlyphName> = new Set<GlyphName>(['back', 'close']);
 
 type ChromeIconButtonProps = ChromeArt & {
   label: string; hint?: string;
@@ -61,7 +48,7 @@ type ChromeIconButtonProps = ChromeArt & {
   disabled?: boolean; onPress: () => void;
   /** A deliberate raised command, such as editing the profile; ordinary navigation remains quiet. */
   raised?: boolean;
-  /** Ink for navigation; green is available for a meaningful selected/action state. */ tone?: 'ink' | 'green';
+  /** Ink for navigation, green for a meaningful state, danger for an explicit destructive entry. */ tone?: 'ink' | 'green' | 'danger';
   /** No circle: the glyph alone in the same 48 px touch area. */ quiet?: boolean;
   /**
    * A word beside the glyph, for a command nobody can guess from a drawing (Filteri, Raspored). It is the NAME OF THE CONTROL, never a line
@@ -71,11 +58,6 @@ type ChromeIconButtonProps = ChromeArt & {
    * in name: "Filteri zadataka" for the caption "Filteri").
    */
   caption?: string;
-  /**
-   * The tick. `select` by default; the glyph names `back` and `close` are silent by default (`none`, see `SILENT_GLYPHS`). A caller can
-   * ask for either. A disabled control ticks nothing whatever this says.
-   */
-  haptic?: HapticKind;
   /** A moving style for the glyph alone (the bell's swing). */ glyphStyle?: Animated.WithAnimatedValue<StyleProp<ViewStyle>>;
   /** Drawn over the circle, as the bell's count. */ children?: ReactNode;
 };
@@ -95,8 +77,7 @@ type ChromeIconButtonProps = ChromeArt & {
  */
 export function ChromeIconButton(props: ChromeIconButtonProps) {
   const { label, hint, active, disabled = false, onPress, tone = 'ink', quiet = false, caption, glyphStyle, children } = props;
-  const haptic = props.haptic ?? (props.glyph !== undefined && SILENT_GLYPHS.has(props.glyph) ? 'none' : 'select');
-  const glyphTone = disabled ? 'muted' : active || tone === 'green' ? 'green' : 'ink';
+  const glyphTone = disabled ? 'muted' : active ? 'green' : tone;
   const size = caption ? chrome.captionIcon : chrome.icon;
   const drawing = props.glyph !== undefined
     ? <Glyph name={props.glyph} size={size} tone={glyphTone} on={active} />
@@ -105,7 +86,7 @@ export function ChromeIconButton(props: ChromeIconButtonProps) {
   return <Press accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint}
     // A toggle speaks whether it is on; a plain control speaks only whether it can be pressed.
     accessibilityState={active === undefined ? { disabled } : disabled ? { selected: active, disabled } : { selected: active }} disabled={disabled}
-    onPress={onPress} haptic={disabled ? 'none' : haptic} hitSlop={0} style={caption ? s.controlWide : s.control}>
+    onPress={onPress} hitSlop={0} style={caption ? s.controlWide : s.control}>
     <View testID="chrome-circle" style={[caption ? s.pill : s.circle, props.raised && !quiet && materialControl.raised, quiet && s.quiet, active && s.active]}>
       <Animated.View style={glyphStyle}>{drawing}</Animated.View>
       {caption ? <T variant="meta" tone={glyphTone} numberOfLines={1} maxFontSizeMultiplier={SCROLL_TITLE_MAX_SCALE}>{caption}</T> : null}
@@ -155,7 +136,9 @@ export function ScreenChrome(props: ScreenChromeProps) {
   if (props.variant === 'root') return <View style={[s.bar, s.rootBar]}>
     {/* In flow: a wider existing caption can wrap the actions below instead of covering the original mark. */}
     <View pointerEvents="none" style={s.brand}>
-      <View accessible accessibilityRole="header" accessibilityLabel={`USKOČI, ${props.title}`}><BrandLockup width={112} /></View>
+      <View accessible accessibilityRole="header" accessibilityLabel={`USKOČI, ${props.title}`}>
+        <BrandLockup width={112} />
+      </View>
     </View>
     <View style={s.side}>
       {props.right}
@@ -165,7 +148,7 @@ export function ScreenChrome(props: ScreenChromeProps) {
   </View>;
 
   if (props.variant === 'flow') return <View style={s.bar}>
-    <ChromeIconButton label={props.closeLabel ?? 'Zatvori'} glyph="close" disabled={props.disabled} onPress={props.onClose} />
+    <ChromeIconButton label={props.closeLabel ?? 'Zatvorite'} glyph="close" disabled={props.disabled} onPress={props.onClose} />
     <View style={s.copy}>
       {props.title ? <T accessibilityRole="header" variant="title" numberOfLines={2} style={s.title}>{props.title}</T> : null}
     </View>
@@ -175,12 +158,13 @@ export function ScreenChrome(props: ScreenChromeProps) {
 
   const { title, subtitle, titleVisible } = props;
   const scrolled = titleVisible !== undefined;
-  return <View style={[s.bar, props.tone === 'conversation' && {backgroundColor:sys.conversation.ground}]}>
-    <ChromeIconButton label={props.backLabel ?? 'Nazad'} glyph="back" disabled={props.disabled} onPress={props.onBack} />
+  const isConversation = props.tone === 'conversation';
+  return <View style={[s.bar, isConversation && s.conversationBar]}>
+    <ChromeIconButton label={props.backLabel ?? 'Nazad'} glyph="back" quiet={isConversation} disabled={props.disabled} onPress={props.onBack} />
     {props.lead}
     <View style={[s.copy, scrolled && s.scrolledCopy]}>
-      {title && !scrolled ? <ChromeTitle title={title} subtitle={subtitle} />
-        : title ? <FadingTitle visible={titleVisible!}><ChromeTitle title={title} subtitle={subtitle} scrolled /></FadingTitle>
+      {title && !scrolled ? <ChromeTitle title={title} subtitle={subtitle} conversation={isConversation} />
+        : title ? <FadingTitle visible={titleVisible!}><ChromeTitle title={title} subtitle={subtitle} scrolled conversation={isConversation} /></FadingTitle>
           : subtitle ? <T variant="meta" tone="muted" numberOfLines={1}>{subtitle}</T> : null}
     </View>
     {props.right}
@@ -197,10 +181,10 @@ export const SCROLL_TITLE_MAX_SCALE = 1.3;
  * A title that is always there may take two lines. The scrolled-in one is a reminder of a name the screen already showed
  * large, so it is one line with an ellipsis and follows the text scale only up to `SCROLL_TITLE_MAX_SCALE`.
  */
-function ChromeTitle({ title, subtitle, scrolled = false }: { title: string; subtitle?: string; scrolled?: boolean }) {
+function ChromeTitle({ title, subtitle, scrolled = false, conversation = false }: { title: string; subtitle?: string; scrolled?: boolean; conversation?: boolean }) {
   const cap = scrolled ? SCROLL_TITLE_MAX_SCALE : undefined;
   return <>
-    <T accessibilityRole="header" variant="title" numberOfLines={scrolled ? 1 : 2} maxFontSizeMultiplier={cap} style={s.title}>{title}</T>
+    <T accessibilityRole="header" variant={conversation ? 'heading' : 'title'} numberOfLines={scrolled || conversation ? 1 : 2} maxFontSizeMultiplier={cap} style={[s.title, conversation && s.conversationTitle]}>{title}</T>
     {subtitle ? <T variant="meta" tone="muted" numberOfLines={1} maxFontSizeMultiplier={cap}>{subtitle}</T> : null}
   </>;
 }
@@ -214,7 +198,7 @@ function ChromeTitle({ title, subtitle, scrolled = false }: { title: string; sub
  */
 function FadingTitle({ visible, children }: { visible: boolean; children: ReactNode }) {
   const reduced = useReducedMotion();
-  const shown = useRef(new Animated.Value(visible ? 1 : 0)).current;
+  const [shown] = useState(() => new Animated.Value(visible ? 1 : 0));
   useEffect(() => {
     if (reduced) { shown.setValue(visible ? 1 : 0); return; }
     const run = Animated.timing(shown, { toValue: visible ? 1 : 0, duration: sys.motion.toggle,
@@ -243,6 +227,8 @@ export function useChromeTitleOnScroll(threshold = 72): { titleVisible: boolean;
 const s = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: chrome.gap, minHeight: chrome.minHeight,
     paddingHorizontal: chrome.paddingHorizontal, paddingVertical: chrome.paddingVertical },
+  conversationBar: { minHeight: 52, paddingVertical: sys.space.xs, paddingHorizontal: layout.gutter, backgroundColor: sys.conversation.ground, borderBottomWidth: 0 },
+  conversationTitle: { ...sys.type.bodyStrong, fontSize: 17, fontWeight: '600', color: sys.color.ink },
   copy: { flex: 1, minWidth: 0 },
   // The scrolled-in title's area spans the bar's content height (its 48 px controls), and the title lies over it.
   scrolledCopy: { alignSelf: 'stretch' },

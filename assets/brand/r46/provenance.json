@@ -1,0 +1,26 @@
+{
+  "source": "USKOCI_BREND_I_UVODNA_ANIMACIJA_R46.zip",
+  "sourceZipSHA256": "38026962007ebd5d9d245fec6c5fbcdca01858bad75b279897938a8f5340b2de",
+  "assets": {
+    "assets/brand/r46/icon.png": "d81eed33b37f9b55ddf03e50311135d9554f7863f515061da2a44a8074964db3",
+    "assets/brand/r46/ios-icon.png": "d81eed33b37f9b55ddf03e50311135d9554f7863f515061da2a44a8074964db3",
+    "assets/brand/r46/adaptive-foreground.png": "ac7a8e2bef34244631b59c2ccfac13f09554230b56bceb4e019503982e3fb73a",
+    "assets/brand/r46/adaptive-background.png": "d9bd147ced77bca4a875af12714949cd17ddd3c11cc47218b4de30185bc0b4e9",
+    "assets/brand/r46/store-icon-512.png": "853ee0cb70ef2df88e2151d07bc2b04bfc346c1fb3ad7e0ce324f244e752af4d",
+    "assets/brand/r46/splash.png": "17d130ec10ef20e793238ab360505bc0109f2c04996eb0efccd0992e481b5131",
+    "assets/brand/r46/logo.png": "2e028fca025e38f7ec472f8b23af83eee3a42230913f6e0745cd439526f580c0",
+    "assets/brand/r46/symbol.png": "c249e5412b2729a8bdb37e29b7a3ccfee637be92fa7e4d95ba8fe290698fa013",
+    "assets/brand/r46/favicon.png": "2ae76c90c8f37939ef8f3eed0644e64f980ddb1654c73db5dcc3781f2faa6cb8",
+    "assets/brand/r46/intro/joined.webp": "b3e42ddd3a3c81387aba4ff65c5596d415f651752e783e97cec6ab67df87e4a2",
+    "assets/brand/r46/intro/o.webp": "54eb583967dee8f41e6d188ab2cf4b93ca6029d7a55abecabbe2f426bd5d9770",
+    "assets/brand/r46/intro/ci.webp": "d1d2b33f43c9a4b6ab63317a2eada8098e79d9abed6563db27609af7e3205ed1",
+    "assets/brand/r46/intro/k.webp": "f7a0ee4c31acf5bc25e14913debcf94f08021cd84aed3d1d3096fc23009e7ae1",
+    "assets/brand/r46/intro/s.webp": "1387edd8f208ce23fcf5280da1655bc587d139011d2160e7cb8b82d7e43deae2",
+    "assets/brand/r46/intro/i.webp": "0fbee42d12e7cb8b37255a8607e3352b4d477b6b616f81f9d474ff473b0cb9c3",
+    "assets/brand/r46/intro/green-head.webp": "65e299d46923900b59b2ae048c7880ebb40283694183ae705ba36e50306e84ec",
+    "assets/brand/r46/intro/orange-head.webp": "e83f06e0539392442ad10c787bd5a0805faa1467324a8ef229a7fc2780b0fb6e",
+    "assets/brand/r46/intro/pin.webp": "7a7a9d2ab31754c400c33a1fa922e43c414892f490111405ad3aaea3ed44b49a",
+    "assets/brand/r46/intro/smile.webp": "323f6cb68d6f02d260e8ce4c82565d90e0af0214d062d48309a97ab243bdcace",
+    "assets/brand/r46/intro/full.webp": "768d5f7321c898657b87f2fdf77630e5a1abc499003387afab4517684b82c6b5"
+  }
+}

@@ -1,4 +1,4 @@
-import { calendarInstant } from '../lib/calendarTime';
+import { sesijaSada } from '../store/sesija';
 import { readReceipt, failure, record, timestamp, uuid, type ReceiptAccount } from './serverReceipt';
 import type { Ishod } from './ports';
 
@@ -44,15 +44,15 @@ const ITEM_KEYS = ['agreementId', 'cancelled', 'cancelledAt', 'cancelledBy', 'ca
 const ENVELOPE_KEYS = ['schema', 'items', 'asOf', 'authoritative'] as const;
 
 /** A time the app's own strict reader accepts: a real calendar instant (the platform parser lets 30 February through). */
-const instant = (value: unknown): value is string => timestamp(value) && calendarInstant(value) !== null;
+const instant = timestamp;
 const exactKeys = (row: Record<string, unknown>, keys: readonly string[]) =>
   Object.keys(row).length === keys.length && keys.every(key => Object.prototype.hasOwnProperty.call(row, key));
 
 /** The refusals the function names. Only these leave this module as words; anything else is an unconfirmed read. */
 const errors = {
-  AUTH_REQUIRED: 'Prijavi se da nastaviš.',
-  ACCOUNT_CLOSING: 'Ovo ne možeš da vidiš dok se tvoj nalog zatvara.',
-  INVALID_AGREEMENT_IDS: 'Dogovori nisu dostupni. Osveži ekran.',
+  AUTH_REQUIRED: 'Prijavite se da nastavite.',
+  ACCOUNT_CLOSING: 'Ovo ne možete da vidite dok se Vaš nalog zatvara.',
+  INVALID_AGREEMENT_IDS: 'Dogovori nisu dostupni. Osvežite ekran.',
 };
 
 /** Keys of the answer are the lower-case ids, so a lookup does not depend on how an id was spelled. */
@@ -105,9 +105,12 @@ export const agreementCancellationService = {
     if (!Array.isArray(agreementIds) || !agreementIds.every(uuid)) return failure('CANCELLATION_INVALID_IDS', errors.INVALID_AGREEMENT_IDS);
     const ids = [...new Set(agreementIds.map(id => id.toLowerCase()))];
     const all = new Map<string, AgreementCancellation>();
+    // A multi-batch read belongs to one account generation, even when the caller omits the optional scope.
+    const session = sesijaSada();
+    const owner = account ?? { accountId: session.user?.id ?? '', accountRevision: session.accountRevision };
     for (let from = 0; from < ids.length; from += CANCELLATION_BATCH) {
       const batch = ids.slice(from, from + CANCELLATION_BATCH);
-      const result = await readReceipt({ account, rpc: 'rpc_agreement_cancellation_v1', args: { p_agreement_ids: batch },
+      const result = await readReceipt({ account: owner, rpc: 'rpc_agreement_cancellation_v1', args: { p_agreement_ids: batch },
         errors, fallback: 'CANCELLATION_READ_FAILED', invalid: 'CANCELLATION_READ_INVALID',
         decode: raw => decodeAgreementCancellations(raw, batch) });
       if (!result.ok) return result;

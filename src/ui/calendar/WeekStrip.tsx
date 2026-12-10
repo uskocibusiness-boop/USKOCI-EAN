@@ -22,8 +22,7 @@ export function WeekStrip({ days, selected, today, onSelect }: {
   const scale = useTextScale();
   return <View style={s.strip}>{days.map(({ day, dots, spoken }) => {
     const weekday = weekdayOf(day), chosen = day === selected;
-    return <Press key={day} accessibilityRole="button" accessibilityLabel={spoken} accessibilityState={{ selected: chosen }}
-      haptic="select" scaleTo={1} hitSlop={0} onPress={() => onSelect(day)} style={s.cell}>
+    return <Press key={day} accessibilityRole="button" accessibilityLabel={spoken} accessibilityState={{ selected: chosen }} scaleTo={1} hitSlop={0} onPress={() => onSelect(day)} style={s.cell}>
       <T variant="meta" tone="muted" numberOfLines={1}>{scale >= 1.5 ? weekday.short.charAt(0) : weekday.short}</T>
       <DayNumber day={day} selected={chosen} today={day === today} />
       <RoleDots dots={dots} />

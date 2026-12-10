@@ -24,7 +24,10 @@ import type { TaskRelationIndex } from './taskRelation';
 import type { HomeAttentionPreview } from './homeSnapshot';
 import type { CandidatesPage, CandidatesPageRequest } from './candidatesPage';
 import type { OwnApplicationsPage, OwnApplicationsPageRequest } from './ownApplicationsPage';
+import type { OwnAgreementPage, OwnAgreementPageRequest } from './ownAgreementGroupsPage';
 import type { OwnTasksPage, OwnTasksPageRequest } from './ownTasksPage';
+import type { HomeAgreementsSummary, HomeAgreementPromptPage, HomeAgreementPromptPageRequest } from './homeAgreementsContract';
+import type { HomeOwnedTasksSummary } from './homeOwnedTasksContract';
 
 /** Svaka komanda vraća ovo. Nikad goli rezultat. */
 export type Ishod<T> =
@@ -50,15 +53,19 @@ export type ExactPublicOpportunityRead = {
 
 export interface PotrebeCitanje {
   /** Account-owned server attention; failure is unavailable, never an empty list. */
-  paznjaZaPocetnu(): Promise<HomeAttentionPreview>;
-  /** R03 — moje Potrebe. Defaults to urgency enrichment; count-only surfaces may leave it unobserved. */
-  mojePotrebe(options?: { includeUrgency?: boolean }): Promise<PotrebaProjekcija[]>;
+  paznjaZaPocetnu(options?: { signal?: AbortSignal }): Promise<HomeAttentionPreview>;
+  /** R03 — moje Potrebe. */
+  mojePotrebe(options?: { signal?: AbortSignal }): Promise<PotrebaProjekcija[]>;
+  /** Home-only bounded summary; enabled only after its exact DEV RPC is installed. */
+  mojePotrebeZaPocetnu(options?: { signal?: AbortSignal }): Promise<HomeOwnedTasksSummary>;
   /** EX-04 S1 (A09) — one keyset page of my own tasks in one of the server's sets. Needs the ex04a server contract: a build flag keeps the screen on `mojePotrebe` until DEV has it. */
-  mojePotrebeStrana(request: OwnTasksPageRequest, options?: { includeUrgency?: boolean }): Promise<OwnTasksPage>;
+  mojePotrebeStrana(request: OwnTasksPageRequest, options?: { signal?: AbortSignal }): Promise<OwnTasksPage>;
   /** R04 — radni prostor jedne Potrebe. */
   potreba(id: string): Promise<PotrebaProjekcija | null>;
   /** W03 — javno bezbedan skup za Lista | Mapa | Kombinovano. */
   otvorenePrilike(options?: { signal?: AbortSignal }): Promise<PrilikaProjekcija[]>;
+  /** At most three public, other-owner tasks accepting applications; not a personal match or a total. */
+  prilikeZaPocetnu(options?: { signal?: AbortSignal }): Promise<PrilikaProjekcija[]>;
   /** Exact public landing; requires the separately approved P0 server contract. Errors never become an empty read. */
   otvorenaPrilika(id: string, options?: { signal?: AbortSignal }): Promise<ExactPublicOpportunityRead>;
   /** W04 — dosije jedne Prilike. */
@@ -75,16 +82,22 @@ export interface PrijaveCitanje {
   /** R05 — vlasnik kompletne liste prijava i kandidata. */
   prijaveZaPotrebu(potrebaId: string): Promise<KandidatProjekcija[]>;
   /** EX-04 S4 (A11) — one keyset page of the applications to one of my tasks, in the whole-list order. Needs the ex04d server contract: a build flag keeps the screen on `prijaveZaPotrebu` until DEV has it. */
-  prijaveZaPotrebuStrana(potrebaId: string, request: CandidatesPageRequest): Promise<CandidatesPage>;
+  prijaveZaPotrebuStrana(potrebaId: string, request: CandidatesPageRequest, options?: { signal?: AbortSignal }): Promise<CandidatesPage>;
   /** W06 / P0C-03 — kanonska projekcija sopstvenih Prijava. */
   mojePrijave(): Promise<MojaPrijavaProjekcija[]>;
   /** EX-04 S2 (B10) — one keyset page of my own applications in one of the screen's sets, in the whole-list order. Needs the ex04b server contract: a build flag keeps the screen on `mojePrijave` until DEV has it. */
-  mojePrijaveStrana(request: OwnApplicationsPageRequest): Promise<OwnApplicationsPage>;
+  mojePrijaveStrana(request: OwnApplicationsPageRequest, options?: { signal?: AbortSignal }): Promise<OwnApplicationsPage>;
 }
 
 export interface DogovoriCitanje {
+  /** One bounded, exact Home aggregate. Full projections belong only to the explicit fake-source adapter. */
+  dogovoriZaPocetnu(options?: { signal?: AbortSignal }): Promise<HomeAgreementsSummary | DogovorProjekcija[]>;
+  /** On-demand Home prompts, one account-bound keyset page. Never walks the history automatically. */
+  podsetniciDogovoraZaPocetnu(request: HomeAgreementPromptPageRequest): Promise<HomeAgreementPromptPage>;
+  /** Complete task groups in the visible view. The next page is explicitly requested by the list. */
+  mojiDogovoriStrana(request: OwnAgreementPageRequest): Promise<OwnAgreementPage>;
   /** Defaults to reading my rating state. Non-rating surfaces may skip enrichment; all rows still load. */
-  mojiDogovori(options?: { includeRatings?: boolean }): Promise<DogovorProjekcija[]>;
+  mojiDogovori(options?: { includeRatings?: boolean; signal?: AbortSignal }): Promise<DogovorProjekcija[]>;
   dogovor(id: string): Promise<DogovorProjekcija | null>;
   poruke(dogovorId: string, expectedAccountId?: string): Promise<PorukaProjekcija[]>;
 }
@@ -100,6 +113,10 @@ export type PodnesiPrijavuKomanda = Idempotentno & {
   predlozeniPocetak: string | null;
   predlozeniKraj: string | null;
   napomena: string | null;
+  /** Explicit or previously confirmed legal fact for this exact application. Absent only on old durable commands. */
+  providerCapacity?: 'PRIVATE' | 'BUSINESS';
+  providerCapacityRevision?: number; // zero: explicit application declaration; positive: exact profile revision
+  executionScope?: 'ON_SITE' | 'REMOTE'; // exact reviewed alternative; absent on legacy single-mode commands
 };
 
 /**
@@ -143,7 +160,7 @@ export type IzmenaKomanda = Idempotentno & {
 
 export interface Komande {
   /** rpc_submit_response */
-  podnesiPrijavu(k: PodnesiPrijavuKomanda): Promise<Ishod<{ prijavaId: string; verzija: number; hash: string }>>;
+  podnesiPrijavu(k: PodnesiPrijavuKomanda): Promise<Ishod<{ prijavaId: string; verzija: number; hash: string; osnovaCene?: 'TOTAL' | 'HOURLY' }>>;
 
   /** P0C-03 — rpc_withdraw_response; stale-revision odluke ostaju RU-4 authority. */
   povuciPrijavu(k: PovuciPrijavuKomanda): Promise<Ishod<{ stanje: 'WITHDRAWN'; verzija: number }>>;
@@ -167,14 +184,12 @@ export interface Komande {
   /** @deprecated Non-writing compatibility stub; use agreementMessageClientService + a stable clientMessageId. */
   posaljiPoruku(dogovorId: string, telo: string): Promise<Ishod<{ porukaId: string }>>;
 
-  /** M06 — jednostrano otkazivanje. Oslobađa samo tu alokaciju. */
-  otkaziDogovor(dogovorId: string, razlog: string): Promise<Ishod<null>>;
-
   /**
    * M07 — Uskočer označava završetak; otvara serverski prozor od 48h.
    * Nema obaveznih koraka „Krenuo sam" i „Stigao sam" pre ovoga.
    */
-  oznaciZavrsetak(dogovorId: string): Promise<Ishod<{ rokPotvrdeIso: string }>>;
+  /** WI-21: `verzija` = the terms version the person was shown; a newer server version refuses (STALE_REVIEW_REQUIRED). */
+  oznaciZavrsetak(dogovorId: string, verzija: number): Promise<Ishod<{ rokPotvrdeIso: string }>>;
 
   /**
    * M07 — Naručilac potvrđuje. Može i NEZAVISNO, pre nego što Uskočer
@@ -182,10 +197,10 @@ export interface Komande {
    * PKG-007: server vraća terminalnu potvrdu (i za ponovljeni poziv);
    * prazan ACK nije završetak. Ekran završetak potvrđuje tek čitanjem COMPLETED.
    */
-  potvrdiZavrsetak(dogovorId: string): Promise<Ishod<PotvrdaZavrsetka>>;
+  potvrdiZavrsetak(dogovorId: string, verzija: number): Promise<Ishod<PotvrdaZavrsetka>>;
 
   /** M07 — prijavljen problem blokira automatsko zatvaranje po isteku prozora. */
-  prijaviProblem(dogovorId: string, opis: string): Promise<Ishod<null>>;
+  prijaviProblem(dogovorId: string, opis: string, verzija: number): Promise<Ishod<null>>;
 
   /**
    * M04 — deljenje telefona je usmereno i opozivo.
@@ -203,45 +218,6 @@ export interface Komande {
   otkrijTacnuLokaciju(dogovorId: string): Promise<Ishod<ExactLocationReveal>>;
 }
 
-/* ----------------------------------------------------- R02 — AI intake */
-
-/**
- * Istorijski V1 lanac. Produkcijski V2 lanac je aiNeedV2Izvor:
- *   rpc_ai_open_need_conversation_owned_v2 → uskoci-ai-interview → rpc_ai_need_review_v2
- *   → rpc_save_need_draft_from_review → rpc_publish_need_canonical (fail-closed do D-0140)
- */
-export interface AiIntake {
-  /** @deprecated Non-writing compatibility stub; use aiNeedV2Izvor.openConversation with a stable request ID. */
-  otvoriRazgovor(): Promise<Ishod<{ razgovorId: string }>>;
-
-  /** Poruke i nacrt su dve projekcije istog stanja — čitaju se zajedno. */
-  razgovor(razgovorId: string): Promise<{
-    poruke: import('../contracts/projections').PorukaRazgovora[];
-    nacrt: import('../contracts/projections').NacrtPotrebeProjekcija;
-  } | null>;
-
-  /**
-   * Korisnik kaže nešto. Server (Edge `uskoci-ai-interview`) izvlači činjenice
-   * i predlaže ih — nikad ih ne čuva kao potvrđene.
-   */
-  posaljiKorisnikovuPoruku(
-    razgovorId: string,
-    telo: string,
-  ): Promise<Ishod<{ predlozeno: number }> >;
-
-  /** rpc_ai_confirm_fact — HUMAN_CONFIRMED korak. Bez njega nema objave. */
-  potvrdiCinjenicu(cinjenicaId: string): Promise<Ishod<null>>;
-
-  /** Korisnik ispravlja: stara činjenica se POTISKUJE, ne prepisuje. */
-  ispraviCinjenicu(
-    cinjenicaId: string,
-    novaVrednost: string,
-  ): Promise<Ishod<{ novaCinjenicaId: string }>>;
-
-  /** CANONICAL_SAVED — koristi isti nacrt, ne rekonstruiše iz istorije chata. */
-  objaviPotrebu(razgovorId: string): Promise<Ishod<{ potrebaId: string }>>;
-}
-
 /* ----------------------------------------------------- Profil */
 
 export interface ProfilCitanje {
@@ -250,19 +226,10 @@ export interface ProfilCitanje {
   javniProfil(profileId: string): Promise<JavniProfilProjekcija | null>;
 }
 
+/** Compatibility command name: synchronizes the account's name only. */
 export type AzurirajProfilKomanda = {
-  ime?: string;
-  grad?: string;
-  biografija?: string;
-  vestine?: string[];
-  alati?: string[];
-  vozila?: string[];
-  licence?: string[]; // Self-declared resources, never verification authority.
-  dostupanOdmah?: boolean;
-  radijusKm?: number;
-  kapacitetTima?: number;
-  capacityRevision?: string; // Required together with an explicit team capacity edit.
-  zavrsi?: boolean; // Setuje DRAFT u ACTIVE
+  ime: string;
+  zavrsi?: false;
 };
 
 export interface ProfilKomande {
@@ -270,7 +237,7 @@ export interface ProfilKomande {
 }
 
 /** Sve na jednom mestu — jedan objekat koji ekrani dobijaju. */
-export interface Izvor extends PotrebeCitanje, PrijaveCitanje, DogovoriCitanje, Komande, AiIntake, ProfilCitanje, ProfilKomande {
+export interface Izvor extends PotrebeCitanje, PrijaveCitanje, DogovoriCitanje, Komande, ProfilCitanje, ProfilKomande {
   /** 'lazni' dok ne odobrimo Supabase; kasnije 'supabase'. */
   readonly poreklo: 'lazni' | 'supabase';
 }

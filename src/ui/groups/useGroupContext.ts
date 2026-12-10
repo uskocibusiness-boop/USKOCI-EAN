@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { groupConversationService, type GroupContext } from '../../data/groupConversationService';
 import { sesijaSada, useSesija } from '../../store/sesija';
+import { attempt, settle } from '../../lib/settle';
 
 /** One authorized roster read for the overview and its private chat; no peer-to-peer messaging authority. */
 export function useGroupContext(agreementId: string, enabled = true) {
@@ -10,12 +11,15 @@ export function useGroupContext(agreementId: string, enabled = true) {
   const [context, setContext] = useState<GroupContext | null>(null), [error, setError] = useState(false), [epoch, setEpoch] = useState(0);
   const owner = useRef<object | null>(null), latest = useRef<GroupContext | null>(null);
   const paging = useRef<object | null>(null);
+  // The owner token as render reads it: written with the ref where a render follows anyway (focus, background). The blur
+  // cleanup only clears the ref, as before: a hidden screen is not re-rendered to hide what it shows (WI-40).
+  const [renderedOwner, setRenderedOwner] = useState<object | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   useFocusEffect(useCallback(() => {
     setContext(null); latest.current = null; setError(false); paging.current = null; setLoadingMore(false);
-    if (!enabled) { owner.current = null; return; }
-    const scope = {}; owner.current = scope;
-    const current = () => owner.current === scope && !['inactive', 'background'].includes(AppState.currentState)
+    if (!enabled) { owner.current = null; setRenderedOwner(null); return; }
+    const scope = {}; owner.current = scope; setRenderedOwner(scope);
+    const current = () => owner.current === scope && !['inactive', 'background'].includes(AppState.currentState ?? '')
       && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === revision;
     void groupConversationService.context(agreementId, { accountId, accountRevision: revision }).then(result => {
       if (!current()) return;
@@ -23,19 +27,19 @@ export function useGroupContext(agreementId: string, enabled = true) {
       else setError(true);
     }).catch(() => { if (current()) setError(true); });
     const listener = AppState.addEventListener('change', next => {
-      if (next !== 'active') { owner.current = null; latest.current = null; setContext(null); }
+      if (next !== 'active') { owner.current = null; setRenderedOwner(null); latest.current = null; setContext(null); }
       else setEpoch(value => value + 1);
     });
     return () => { listener.remove(); if (owner.current === scope) owner.current = null; };
   }, [agreementId, accountId, revision, epoch, enabled]));
-  const renderedOwner = owner.current;
   const current = () => enabled && renderedOwner !== null && owner.current === renderedOwner && latest.current === context
-    && !['inactive', 'background'].includes(AppState.currentState) && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === revision;
+    && !['inactive', 'background'].includes(AppState.currentState ?? '') && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === revision;
   const more = async () => {
     const group = context?.group;
     if (!current() || paging.current || group?.role !== 'REQUESTER' || !group.managementNextId) return;
     const request = {}; paging.current = request; setLoadingMore(true); setError(false);
-    try {
+    await settle(async () => {
+      const run = await attempt(async () => {
       const result = await groupConversationService.context(agreementId, { accountId, accountRevision: revision }, group.managementNextId);
       if (!current() || paging.current !== request) return;
       if (!result.ok) { setError(true); return; }
@@ -46,10 +50,14 @@ export function useGroupContext(agreementId: string, enabled = true) {
       const management = [...new Map([...(group.management ?? []), ...(next.management ?? [])].map(item => [item.agreementId, item])).values()];
       const merged = { ...result.podatak, group: { ...next, management } };
       latest.current = merged; setContext(merged);
-    } catch { if (current()) setError(true); }
-    finally { if (paging.current === request) { paging.current = null; setLoadingMore(false); } }
+      });
+      if (run.threw && current()) setError(true);
+    }, () => { if (paging.current === request) { paging.current = null; setLoadingMore(false); } });
   };
-  return { context: current() ? context : null, error: current() && error, current, more, loadingMore,
+  // What render may show: the same answer as `current()` from what this render holds. Handlers still ask `current()`.
+  const shown = enabled && renderedOwner !== null && !['inactive', 'background'].includes(AppState.currentState ?? '')
+    && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === revision;
+  return { context: shown ? context : null, error: shown && error, current, more, loadingMore,
     refresh: () => { if (current()) setEpoch(value => value + 1); } };
 }
 export type GroupContextModel = ReturnType<typeof useGroupContext>;

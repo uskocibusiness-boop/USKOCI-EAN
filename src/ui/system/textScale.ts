@@ -49,9 +49,6 @@ export function layoutClassFor(width: number, textScale: number): LayoutClassRes
   return Number.isFinite(width) && width < NARROW_WIDTH ? NARROW : COMPACT;
 }
 
-/** The answer a screen gets at text scale 1.3 and more: stack. The one the galleries hand to `LayoutClassOverride`. */
-export const LARGE_LAYOUT: LayoutClassResult = LARGE;
-
 /**
  * For the internal galleries only (`dizajn-*`, UI/UX pass 2026-10-08): a screen drawn inside this provider gets THIS class from
  * `useLayoutClass`, whatever the window says. A gallery cannot change the system's font, and the design lab (Expo web) has no text

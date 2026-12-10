@@ -92,15 +92,14 @@ export function prepareReviewComment(value: unknown): PreparedReviewComment {
  * shown publicly (never which rule caught the text).
  */
 export const REVIEW_COMMENT_MESSAGES = {
-  REVIEW_COMMENT_INVALID: 'Komentar sadrži znak koji ne može da se sačuva. Ukloni neobične znakove ili upiši komentar ponovo.',
-  REVIEW_COMMENT_TOO_LONG: `Komentar može imati najviše ${REVIEW_COMMENT_MAX_CODE_POINTS} znakova. Skrati ga pa pošalji ponovo.`,
-  REVIEW_COMMENT_CONTACT_NOT_PUBLIC: 'Kontakt podaci se ne prikazuju javno. Ukloni ih iz komentara pa pošalji ponovo.',
-  REVIEW_COMMENT_MISMATCH: 'Komentar nije sačuvan onako kako je napisan. Proveri sačuvanu ocenu.',
-  REVIEW_COMMENT_UNAVAILABLE: 'Komentari još nisu dostupni. Pošalji ocenu bez komentara.',
-  REQUEST_ID_REUSED: 'Ovaj zahtev je već iskorišćen za drugu ocenu ili komentar. Proveri sačuvanu ocenu.',
-  REVIEW_ALREADY_SUBMITTED: 'Ovaj Dogovor je već ocenjen, a ocena se ne menja. Proveri sačuvanu ocenu.',
-  REVIEW_NOT_COMPLETED: 'Ocena je dostupna tek kad se Dogovor završi. Vrati se kasnije.',
-  REVIEW_NOT_ALLOWED: 'Možeš oceniti samo drugu stranu svog Dogovora. Vrati se na Dogovor.',
-  AUTH_REQUIRED: 'Prijavi se da nastaviš.',
+  REVIEW_COMMENT_INVALID: 'Komentar sadrži znak koji ne može da se sačuva. Uklonite neobične znakove ili upišite komentar ponovo.',
+  REVIEW_COMMENT_TOO_LONG: `Komentar može imati najviše ${REVIEW_COMMENT_MAX_CODE_POINTS} znakova. Skratite ga pa pošaljite ponovo.`,
+  REVIEW_COMMENT_CONTACT_NOT_PUBLIC: 'Kontakt podaci se ne prikazuju javno. Uklonite ih iz komentara pa pošaljite ponovo.',
+  REVIEW_COMMENT_MISMATCH: 'Komentar nije sačuvan onako kako je napisan. Proverite sačuvanu ocenu.',
+  REVIEW_COMMENT_UNAVAILABLE: 'Komentari još nisu dostupni. Pošaljite ocenu bez komentara.',
+  REQUEST_ID_REUSED: 'Ovaj zahtev je već iskorišćen za drugu ocenu ili komentar. Proverite sačuvanu ocenu.',
+  REVIEW_ALREADY_SUBMITTED: 'Ovaj Dogovor je već ocenjen, a ocena se ne menja. Proverite sačuvanu ocenu.',
+  REVIEW_NOT_COMPLETED: 'Ocena je dostupna tek kad se Dogovor završi. Vratite se kasnije.',
+  REVIEW_NOT_ALLOWED: 'Možete oceniti samo drugu stranu svog Dogovora. Vratite se na Dogovor.',
+  AUTH_REQUIRED: 'Prijavite se da nastavite.',
 } as const;
-export type ReviewCommentMessageCode = keyof typeof REVIEW_COMMENT_MESSAGES;

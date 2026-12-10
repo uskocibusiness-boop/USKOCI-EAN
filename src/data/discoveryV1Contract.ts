@@ -1,4 +1,6 @@
+import { calendarInstant } from '../lib/calendarTime';
 import { normalizeTaskGeography } from '../lib/location';
+import { isPublicGrid } from '../lib/publicGrid';
 import { countryCode, timeZone } from '../lib/market';
 
 export const DISCOVERY_V1 = 'DISCOVERY_V1' as const;
@@ -8,12 +10,21 @@ export type DiscoveryV1When = 'any' | 'today' | 'tomorrow' | 'week' | 'weekend' 
 export type DiscoveryV1Filter = {
   text: string; price: DiscoveryV1Price; where: DiscoveryV1Where; places: number; when: DiscoveryV1When;
   dates: null | { from: string; to: string }; place: string | null;
+  /** Minimal stated fixed price in RSD. With all, OFFERS remain eligible; OFFERS-only rejects it. No basis conversion. */
+  minBudgetRsd?: number;
   /**
-   * "Za mene": the one OPTIONAL key (DISCOVERY-ZAMENE, applied to DEV 2026-10-07). It is present only when true: left out, the request, its `filterKey`, its
+   * "Za mene": an OPTIONAL key (DISCOVERY-ZAMENE, applied to DEV 2026-10-07). It is present only when true: left out, the request, its `filterKey`, its
    * anchors and its cursors are exactly those of the reader without it. A change of it is a new traversal (a new anchor, never an old one reused).
    */
   forMe?: true;
 };
+/** Same bound as needs.requester_price_rsd (PostgreSQL integer). Empty UI state omits the wire key. */
+export function discoveryV1MinBudgetRsd(value: unknown): number | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 2_147_483_647)
+    throw new Error('DISCOVERY_V1_MIN_BUDGET_INVALID');
+  return value;
+}
 export type DiscoveryV1Anchor = {
   version: typeof DISCOVERY_V1; filterKey: string; timeAt: string; publishedThrough: string; expiresAt: string;
 };
@@ -21,13 +32,16 @@ export type DiscoveryV1Cursor = { scopeKey: string; section: 0 | 1; sortAt: stri
 export type DiscoveryV1Pin = { lat: number; lng: number; precision: 'COARSE_1KM' };
 export type DiscoveryV1Item = {
   id: string; revision: number; sortAt: string; publishedAt: string; title: string; category: string;
-  status: 'PUBLISHED' | 'SELECTION'; urgent: boolean; scheduleKind: string; startsAt: string | null; endsAt: string | null;
-  executionLocationMode: string | null; taskCountryCode: string | null; taskTimezone: string | null;
+  status: 'PUBLISHED' | 'SELECTION'; scheduleKind: string; startsAt: string | null; endsAt: string | null;
+  executionLocationMode: string | null;
+  /** Present only on the server contract that projects current signed alternatives. */
+  executionScopes?: readonly ('ON_SITE' | 'REMOTE')[];
+  taskCountryCode: string | null; taskTimezone: string | null;
   verifiedIdentityRequired: boolean; approximateCity: string | null; approximateArea: string | null; pin: DiscoveryV1Pin | null;
   requiredSlots: number; coveredSlots: number; requiredSkills: string[]; requiredTools: string[]; requiredVehicles: string[];
   requiredLicenses: string[]; minimumExperienceYears: number | null; priceMode: 'MY_PRICE' | 'OFFERS';
-  requesterPriceRsd: number | null; priceBasis: 'TOTAL' | 'PER_PERSON' | null; requesterProfileId: string;
-  responseDeadline: string | null; acceptsApplications: boolean; publicTopology: Record<string, unknown> | null;
+  requesterPriceRsd: number | null; priceBasis: 'TOTAL' | 'PER_PERSON' | 'HOURLY' | null; requesterProfileId: string;
+  acceptsApplications: boolean; publicTopology: Record<string, unknown> | null;
   criticalConditions: string[] | null;
 };
 export type DiscoveryV1Counts = {
@@ -48,7 +62,6 @@ export type DiscoveryV1ExactResponse = {
 
 const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const md5Re = /^[0-9a-f]{32}$/;
-const instantRe = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/;
 const scheduleKinds = new Set(['FIXED_WINDOW','FLEXIBLE','REMOTE_ANYTIME','TODAY_FLEXIBLE','TOMORROW_FLEXIBLE','WEEK_FLEXIBLE']);
 const locationModes = new Set(['STATIONARY','POINT_TO_POINT','MULTI_STOP','AREA_BASED','REMOTE']);
 const priceModes = new Set(['MY_PRICE','OFFERS']);
@@ -69,7 +82,7 @@ const integer = (value: unknown, code: string, min = 0) =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= min ? value : invalid(code);
 const instant = (value: unknown, code: string) => {
   const result = text(value, code, 64);
-  return instantRe.test(result) && Number.isFinite(Date.parse(result)) ? result : invalid(code);
+  return calendarInstant(result) !== null ? result : invalid(code);
 };
 const nullableInstant = (value: unknown, code: string) => value === null ? null : instant(value, code);
 const uuid = (value: unknown, code: string) => {
@@ -82,7 +95,7 @@ const strings = (value: unknown, code: string): string[] => {
   return array.map((item: unknown) => typeof item === 'string' && item.length > 0 && item.length <= 160 ? item : invalid(code));
 };
 const nullableStrings = (value: unknown, code: string) => value === null ? null : strings(value, code);
-const coarse = (value: number) => Math.round(value * 100) / 100 === value;
+const coarse = isPublicGrid;
 
 function decodePin(value: unknown): DiscoveryV1Pin | null {
   if (value === null) return null;
@@ -96,29 +109,44 @@ function decodePin(value: unknown): DiscoveryV1Pin | null {
 
 function decodeItem(value: unknown, asOf: string): DiscoveryV1Item {
   const row = object(value);
-  exact(row, ['id','revision','sortAt','publishedAt','title','category','status','urgent','scheduleKind','startsAt','endsAt',
+  const fields = ['id','revision','sortAt','publishedAt','title','category','status','scheduleKind','startsAt','endsAt',
     'executionLocationMode','taskCountryCode','taskTimezone','verifiedIdentityRequired','approximateCity','approximateArea','pin',
     'requiredSlots','coveredSlots','requiredSkills','requiredTools','requiredVehicles','requiredLicenses','minimumExperienceYears',
-    'priceMode','requesterPriceRsd','priceBasis','requesterProfileId','responseDeadline','acceptsApplications','publicTopology','criticalConditions'],
-    'DISCOVERY_V1_ITEM_SHAPE');
+    'priceMode','requesterPriceRsd','priceBasis','requesterProfileId','acceptsApplications','publicTopology','criticalConditions'];
+  // WI-62: the application deadline is retired; servers of the transition still send a null key, read for shape and dropped.
+  // The retired DB projection omits urgency. An older server may still send the boolean: it is shape-checked
+  // and dropped, so historical data never reaches the client.
+  exact(row, [...fields, ...(Object.hasOwn(row,'urgent') ? ['urgent'] : []), ...(Object.hasOwn(row,'responseDeadline') ? ['responseDeadline'] : []),
+    ...(Object.hasOwn(row,'executionScopes') ? ['executionScopes'] : [])], 'DISCOVERY_V1_ITEM_SHAPE');
+  if (Object.hasOwn(row, 'urgent') && typeof row.urgent !== 'boolean') invalid('DISCOVERY_V1_ITEM_SHAPE');
 
   const id = uuid(row.id, 'DISCOVERY_V1_ITEM_ID');
   const revision = integer(row.revision, 'DISCOVERY_V1_ITEM_REVISION');
   const sortAt = instant(row.sortAt, 'DISCOVERY_V1_ITEM_SORT');
   const publishedAt = instant(row.publishedAt, 'DISCOVERY_V1_ITEM_PUBLISHED');
-  if (Date.parse(sortAt) !== Date.parse(publishedAt)) invalid('DISCOVERY_V1_ITEM_SORT_MISMATCH');
+  if (calendarInstant(sortAt) !== calendarInstant(publishedAt)) invalid('DISCOVERY_V1_ITEM_SORT_MISMATCH');
   const title = text(row.title, 'DISCOVERY_V1_ITEM_TITLE', 500);
   const category = text(row.category, 'DISCOVERY_V1_ITEM_CATEGORY', 120);
   if (!title.trim() || !category.trim()) invalid('DISCOVERY_V1_ITEM_TEXT_EMPTY');
   if (row.status !== 'PUBLISHED' && row.status !== 'SELECTION') invalid('DISCOVERY_V1_ITEM_STATUS');
-  const urgent = bool(row.urgent, 'DISCOVERY_V1_ITEM_URGENT');
   const scheduleKind = text(row.scheduleKind, 'DISCOVERY_V1_ITEM_SCHEDULE', 32);
   if (!scheduleKinds.has(scheduleKind)) invalid('DISCOVERY_V1_ITEM_SCHEDULE');
   const startsAt = nullableInstant(row.startsAt, 'DISCOVERY_V1_ITEM_START');
   const endsAt = nullableInstant(row.endsAt, 'DISCOVERY_V1_ITEM_END');
-  if (startsAt && endsAt && Date.parse(startsAt) >= Date.parse(endsAt)) invalid('DISCOVERY_V1_ITEM_INTERVAL');
+  if (startsAt && endsAt && calendarInstant(startsAt)! >= calendarInstant(endsAt)!) invalid('DISCOVERY_V1_ITEM_INTERVAL');
   const executionLocationMode = nullableText(row.executionLocationMode, 'DISCOVERY_V1_ITEM_LOCATION_MODE', 32);
   if (executionLocationMode !== null && !locationModes.has(executionLocationMode)) invalid('DISCOVERY_V1_ITEM_LOCATION_MODE');
+  let executionScopes: readonly ('ON_SITE'|'REMOTE')[] | undefined;
+  if (Object.hasOwn(row,'executionScopes')) {
+    const scopes: unknown[] = Array.isArray(row.executionScopes) ? row.executionScopes : invalid('DISCOVERY_V1_ITEM_SCOPE');
+    const valid = executionLocationMode === null ? scopes.length === 0
+      : executionLocationMode === 'REMOTE' ? scopes.length === 1 && scopes[0] === 'REMOTE'
+      : scopes[0] === 'ON_SITE' && (scopes.length === 1
+        || (scopes.length === 2 && scopes[1] === 'REMOTE'
+          && (executionLocationMode === 'STATIONARY' || executionLocationMode === 'AREA_BASED')));
+    if (!valid) invalid('DISCOVERY_V1_ITEM_SCOPE');
+    executionScopes = [...scopes] as ('ON_SITE'|'REMOTE')[];
+  }
   const taskCountryCode = row.taskCountryCode === null ? null : countryCode(row.taskCountryCode);
   if (row.taskCountryCode !== null && taskCountryCode !== row.taskCountryCode) invalid('DISCOVERY_V1_ITEM_COUNTRY');
   const taskTimezone = row.taskTimezone === null ? null : timeZone(row.taskTimezone);
@@ -141,25 +169,28 @@ function decodeItem(value: unknown, asOf: string): DiscoveryV1Item {
   const priceMode = row.priceMode as 'MY_PRICE' | 'OFFERS';
   const requesterPriceRsd = row.requesterPriceRsd === null ? null : integer(row.requesterPriceRsd, 'DISCOVERY_V1_ITEM_PRICE');
   if ((priceMode === 'MY_PRICE') !== (requesterPriceRsd !== null)) invalid('DISCOVERY_V1_ITEM_PRICE_CONTRACT');
-  if (row.priceBasis !== null && row.priceBasis !== 'TOTAL' && row.priceBasis !== 'PER_PERSON') invalid('DISCOVERY_V1_ITEM_PRICE_BASIS');
-  const priceBasis = row.priceBasis as 'TOTAL' | 'PER_PERSON' | null;
+  if (row.priceBasis !== null && row.priceBasis !== 'TOTAL' && row.priceBasis !== 'PER_PERSON' && row.priceBasis !== 'HOURLY') invalid('DISCOVERY_V1_ITEM_PRICE_BASIS');
+  const priceBasis = row.priceBasis as 'TOTAL' | 'PER_PERSON' | 'HOURLY' | null;
   const requesterProfileId = uuid(row.requesterProfileId, 'DISCOVERY_V1_ITEM_PROFILE');
-  const responseDeadline = nullableInstant(row.responseDeadline, 'DISCOVERY_V1_ITEM_DEADLINE');
+  if (Object.hasOwn(row,'responseDeadline') && row.responseDeadline !== null) invalid('DISCOVERY_V1_ITEM_DEADLINE');
   const acceptsApplications = bool(row.acceptsApplications, 'DISCOVERY_V1_ITEM_ACCEPTS');
-  const expectedAccepts = coveredSlots < requiredSlots && (responseDeadline === null || Date.parse(responseDeadline) > Date.parse(asOf));
-  if (acceptsApplications !== expectedAccepts) invalid('DISCOVERY_V1_ITEM_ACCEPTS_MISMATCH');
+  if (acceptsApplications !== coveredSlots < requiredSlots) invalid('DISCOVERY_V1_ITEM_ACCEPTS_MISMATCH');
   let publicTopology: Record<string, unknown> | null = null;
   if (row.publicTopology !== null) {
     publicTopology = object(row.publicTopology);
     const normalized = normalizeTaskGeography(publicTopology);
     if (!normalized || normalized.mode !== executionLocationMode) invalid('DISCOVERY_V1_ITEM_TOPOLOGY');
+    // The signed revision's alternatives govern this public presentation.
+    // Never create missing geography or convert a physical pin into a remote pin.
+    if (executionScopes !== undefined && (executionLocationMode === 'STATIONARY' || executionLocationMode === 'AREA_BASED'))
+      publicTopology = { ...publicTopology, acceptsRemote: executionScopes.includes('REMOTE') };
   }
   const criticalConditions = nullableStrings(row.criticalConditions, 'DISCOVERY_V1_ITEM_CONDITIONS');
-  return { id, revision, sortAt, publishedAt, title, category, status: row.status as 'PUBLISHED'|'SELECTION', urgent, scheduleKind,
+  return { id, revision, sortAt, publishedAt, title, category, status: row.status as 'PUBLISHED'|'SELECTION', scheduleKind,
     startsAt, endsAt, executionLocationMode, taskCountryCode, taskTimezone, verifiedIdentityRequired, approximateCity,
     approximateArea, pin, requiredSlots, coveredSlots, requiredSkills, requiredTools, requiredVehicles, requiredLicenses,
-    minimumExperienceYears, priceMode, requesterPriceRsd, priceBasis, requesterProfileId, responseDeadline, acceptsApplications,
-    publicTopology, criticalConditions };
+    minimumExperienceYears, priceMode, requesterPriceRsd, priceBasis, requesterProfileId, acceptsApplications,
+    publicTopology, criticalConditions, ...(executionScopes === undefined ? {} : { executionScopes }) };
 }
 
 function decodeItems(value: unknown, asOf: string, limit: number): DiscoveryV1Item[] {
@@ -186,7 +217,7 @@ function decodeAnchor(value: unknown, filterKey: string): DiscoveryV1Anchor {
   const timeAt = instant(row.timeAt, 'DISCOVERY_V1_ANCHOR_TIME');
   const publishedThrough = instant(row.publishedThrough, 'DISCOVERY_V1_ANCHOR_THROUGH');
   const expiresAt = instant(row.expiresAt, 'DISCOVERY_V1_ANCHOR_EXPIRY');
-  if (Date.parse(timeAt) !== Date.parse(publishedThrough) || Date.parse(expiresAt) - Date.parse(timeAt) !== 30 * 60_000)
+  if (calendarInstant(timeAt) !== calendarInstant(publishedThrough) || calendarInstant(expiresAt)! - calendarInstant(timeAt)! !== 1_800_000_000n)
     invalid('DISCOVERY_V1_ANCHOR_WINDOW');
   return { version: DISCOVERY_V1, filterKey, timeAt, publishedThrough, expiresAt };
 }

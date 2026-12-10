@@ -23,13 +23,16 @@ import type {
 } from '../contracts/projections';
 import { noTaskRelations, taskRelationIndex } from './taskRelation';
 import type { Ishod, IzborKomanda, IzmenaKomanda, PodnesiPrijavuKomanda, PovuciPrijavuKomanda, Izvor } from './ports';
-import { lazniAi, resetujAi } from './lazniAi';
 import { osoba } from '../ui/system/plural';
 import { novac } from '../lib/novac';
 import { composeHome } from './homeSnapshot';
+import type { HomeOwnedTasksSummary } from './homeOwnedTasksContract';
 import { hasNeedAttention, initialMarketplaceView, isOwnedNeed, marketplaceItems, ownedTaskCounts } from './marketplaceView';
 import { applicationCounts } from './myApplicationsView';
 import { applicationRank, ownApplicationsScopeRank } from './ownApplicationsPage';
+import { ownAgreementScope, type OwnAgreementGroup } from './ownAgreementGroupsPage';
+import { agreementAttention, awaitsMyConfirmation, groupAgreementTasks, groupActiveAgreementTasks, isActiveAgreementTask } from '../ui/agreements/agreementListModel';
+import { visibleAgreementTaskGroups } from '../ui/agreements/optionalReadScope';
 import { dogovorenoVreme } from '../lib/dogovorenoVreme';
 import { sesijaSada } from '../store/sesija';
 
@@ -52,7 +55,7 @@ type Kandidat = Omit<
   'stanje' | 'preostaloMesta' | 'napomena' | 'mozeIzabrati' | 'dokazPrijave' | 'razlogPreporuke'
 >;
 
-const KANDIDATI: Kandidat[] = [
+const POCETNI_KANDIDATI: Kandidat[] = [
   { prijavaId: 'p-marko', radnikProfilId: 'radnik-marko', verzija: 2, hash: 'h-marko-2', ime: 'Marko Ilić', inicijali: 'MI', ocenaTekst: '5,0', recenzijeTekst: '11 recenzija', cena: rsd(5200), pokrivaMesta: 2, dolazakTekst: 'Sutra · 17:00', prevozTekst: 'Kombi' },
   { prijavaId: 'p-jelena', radnikProfilId: 'radnik-jelena', verzija: 1, hash: 'h-jelena-1', ime: 'Jelena Marković', inicijali: 'JM', ocenaTekst: '4,9', recenzijeTekst: '32 recenzije', cena: rsd(4800), pokrivaMesta: 2, dolazakTekst: 'Sutra · 16:30', prevozTekst: 'Kombi' },
   { prijavaId: 'p-nikola', radnikProfilId: 'radnik-nikola', verzija: 1, hash: 'h-nikola-1', ime: 'Nikola Petrović', inicijali: 'NP', ocenaTekst: '—', recenzijeTekst: 'Nov na USKOČI', cena: rsd(4500), pokrivaMesta: 1, dolazakTekst: 'Sutra · posle 15h', prevozTekst: 'Kombi' },
@@ -87,6 +90,7 @@ type Zavrsetak = {
 
 type Stanje = {
   potrebaRevizija: number;
+  kandidati: Kandidat[];
   deljenje: Record<string, Deljenje>;
   zavrsetak: Record<string, Zavrsetak>;
   /** Serverski sat. Testovi ga pomeraju; klijent ga nikad ne dira. */
@@ -104,6 +108,7 @@ type Stanje = {
 
 const POCETNO: Stanje = {
   potrebaRevizija: 3,
+  kandidati: POCETNI_KANDIDATI,
   deljenje: {},
   zavrsetak: {},
   sadaMs: Date.UTC(2026, 7, 29, 12, 0, 0),
@@ -121,11 +126,7 @@ const POCETNO: Stanje = {
     grad: 'Beograd',
     biografija: 'Ja sam majstor',
     vestine: [],
-    alati: [],
-    vozila: [],
-    licence: [],
     stanje: 'DRAFT',
-    dostupanOdmah: false,
     radijusKm: 10,
   },
 };
@@ -135,6 +136,7 @@ let stanje: Stanje = struktuiraj(POCETNO);
 function struktuiraj(s: Stanje): Stanje {
   return {
     potrebaRevizija: s.potrebaRevizija,
+    kandidati: s.kandidati.map(k => ({ ...k, cena: { ...k.cena } })),
     deljenje: JSON.parse(JSON.stringify(s.deljenje)),
     zavrsetak: JSON.parse(JSON.stringify(s.zavrsetak)),
     sadaMs: s.sadaMs,
@@ -150,41 +152,10 @@ function struktuiraj(s: Stanje): Stanje {
   };
 }
 
-/** Samo za testove — vraća izvor na poznato stanje. */
-export function resetujLazniIzvor() {
-  stanje = struktuiraj(POCETNO);
-  resetujAi();
-}
-
 const PROZOR_MS = 48 * 3600 * 1000;
 
 function zavrsetakZa(id: string): Zavrsetak {
   return stanje.zavrsetak[id] ?? { stanje: 'CONFIRMED', rokPotvrdeMs: null, problemOtvoren: false };
-}
-
-/**
- * Serverski tick. Zatvara Dogovore kojima je prozor istekao I nisu blokirani
- * problemom. Ovo radi server, ne ekran — zato je ovde, a ne u komponenti.
- */
-function serverskiTick() {
-  for (const [id, z] of Object.entries(stanje.zavrsetak)) {
-    if (z.stanje !== 'AWAITING_REQUESTER') continue;
-    if (z.problemOtvoren) continue;
-    if (z.rokPotvrdeMs !== null && stanje.sadaMs >= z.rokPotvrdeMs) {
-      stanje.zavrsetak[id] = { ...z, stanje: 'COMPLETED', rokPotvrdeMs: null };
-    }
-  }
-}
-
-/** Samo za testove — pomera serverski sat i pušta tick. */
-export function pomeriServerskiSat(sati: number) {
-  stanje.sadaMs += sati * 3600 * 1000;
-  serverskiTick();
-}
-
-/** Samo za testove — simulira da je Naručilac materijalno izmenio Potrebu. */
-export function izmeniPotrebuMaterijalno() {
-  stanje.potrebaRevizija += 1;
 }
 
 function popunjeno() {
@@ -226,7 +197,7 @@ function kontaktZa(dogovorId: string): KontaktProjekcija {
 }
 
 function dogovorIz(a: Alokacija): DogovorProjekcija {
-  const k = KANDIDATI.find((c) => c.prijavaId === a.prijavaId)!;
+  const k = stanje.kandidati.find((c) => c.prijavaId === a.prijavaId)!;
   const z = zavrsetakZa(a.dogovorId);
   // Every Dogovor in this test double comes from the double's own user choosing a candidate for the
   // double's own task, so that user is its requester. It used to follow the app's global mode.
@@ -311,7 +282,7 @@ async function potrebaProjekcija(): Promise<PotrebaProjekcija> {
     vremeTekst: 'Sutra · posle 15h',
     podrucjeTekst: 'Liman → Detelinara',
     uslovi: ['Kombi', '4. sprat', 'Nema lifta'],
-    brojPrijava: KANDIDATI.length,
+    brojPrijava: stanje.kandidati.length,
   };
 }
 
@@ -337,7 +308,7 @@ function fakePublicProfile(profileId: string): JavniProfilProjekcija | null {
     };
   }
 
-  const kandidat = KANDIDATI.find((k) => k.radnikProfilId === profileId);
+  const kandidat = stanje.kandidati.find((k) => k.radnikProfilId === profileId);
   if (!kandidat && profileId !== stanje.profil.id) return null;
   const ime = kandidat?.ime ?? stanje.profil.ime;
   return {
@@ -373,23 +344,29 @@ export const lazniIzvor: Izvor = {
   },
   poreklo: 'lazni',
 
-  // R02 — AI intake. Isti port, pa zamena Supabaseom ne dira ekran.
-  otvoriRazgovor: lazniAi.otvoriRazgovor,
-  razgovor: lazniAi.razgovor,
-  posaljiKorisnikovuPoruku: lazniAi.posaljiKorisnikovuPoruku,
-  potvrdiCinjenicu: lazniAi.potvrdiCinjenicu,
-  ispraviCinjenicu: lazniAi.ispraviCinjenicu,
-  objaviPotrebu: lazniAi.objaviPotrebu,
-
   async mojePotrebe() {
     await kasnjenje();
     return [await potrebaProjekcija()];
   },
 
+  async mojePotrebeZaPocetnu(): Promise<HomeOwnedTasksSummary> {
+    await kasnjenje();
+    const accountId = sesijaSada().user?.id;
+    if (!accountId) throw new Error('AUTH_REQUIRED');
+    const all = await lazniIzvor.mojePotrebe();
+    const asOf = new Date().toISOString();
+    const home = composeHome({ needs: { kind: 'known', value: all }, applications: { kind: 'known', value: [] },
+      agreements: { kind: 'known', value: [] } }, undefined, Date.parse(asOf));
+    const draftTarget = home.prompts?.find(row => row.target.kind === 'NEED')?.target;
+    const freshDraft = draftTarget?.kind === 'NEED' ? all.find(row => row.id === draftTarget.needId) ?? null : null;
+    const counts = home.mine.tasks.kind === 'known' ? home.mine.tasks.value : ownedTaskCounts(all);
+    return { schemaVersion: 1, accountId, asOf, counts, items: home.ownTaskItems ?? [], freshDraft };
+  },
+
   // EX-04 S1: the same sets, counted and paged by the client's own rules over the local list (the cursor is a position here, never a timestamp).
   async mojePotrebeStrana(request) {
     await kasnjenje();
-    const all = await lazniIzvor.mojePotrebe({ includeUrgency: false });
+    const all = await lazniIzvor.mojePotrebe();
     const section = { ALL: 'all', ACTIVE: 'active', DRAFTS: 'drafts', HISTORY: 'history' } as const;
     const inScope = request.scope === 'WAITING' ? all.filter(hasNeedAttention)
       : marketplaceItems(all, { ...initialMarketplaceView(), section: section[request.scope] }, true).filter(isOwnedNeed);
@@ -422,6 +399,15 @@ export const lazniIzvor: Izvor = {
         priblizno: { lat: 45.2396, lng: 19.8227 },
       } satisfies PrilikaProjekcija,
     ];
+  },
+
+  async prilikeZaPocetnu(options) {
+    if (options?.signal?.aborted) throw new Error('HOME_OPPORTUNITIES_READ_ABORTED');
+    // The only current fake fixture belongs to this requester; it is not an opportunity for them.
+    const [rows, own] = await Promise.all([this.otvorenePrilike(options), this.mojePotrebe()]);
+    if (options?.signal?.aborted) throw new Error('HOME_OPPORTUNITIES_READ_ABORTED');
+    const ownIds = new Set(own.map(row => row.id));
+    return rows.filter(row => !ownIds.has(row.id) && row.primaNovePrijave !== false).slice(0, 3);
   },
 
   async otvorenaPrilika(id, options) {
@@ -459,9 +445,9 @@ export const lazniIzvor: Izvor = {
     await kasnjenje();
     const preostalo = Math.max(0, UKUPNO_MESTA - popunjeno());
     const izabraniIds = stanje.alokacije.map((a) => a.prijavaId);
-    const slobodni = KANDIDATI.filter((k) => !izabraniIds.includes(k.prijavaId));
+    const slobodni = stanje.kandidati.filter((k) => !izabraniIds.includes(k.prijavaId));
 
-    return KANDIDATI.map((k) => {
+    return stanje.kandidati.map((k) => {
       const izabran = izabraniIds.includes(k.prijavaId);
       const prviSlobodan = slobodni[0]?.prijavaId === k.prijavaId;
       const kandidatStanje = izabran
@@ -508,7 +494,7 @@ export const lazniIzvor: Izvor = {
 
   async mojePrijave(): Promise<MojaPrijavaProjekcija[]> {
     await kasnjenje();
-    return KANDIDATI
+    return stanje.kandidati
       .filter((k) => k.radnikProfilId === stanje.profil.id)
       .map((k) => {
         const allocation = stanje.alokacije.find((a) => a.prijavaId === k.prijavaId);
@@ -551,9 +537,39 @@ export const lazniIzvor: Izvor = {
       cursor: last ? { at: String(end), id: last.prijavaId, rank: applicationRank(last) } : null, asOf: new Date().toISOString() };
   },
 
+  // The explicit demo source has no hosted summary contract. Its local complete
+  // projections keep gallery behavior; production never falls back to them.
+  async dogovoriZaPocetnu() { return lazniIzvor.mojiDogovori(); },
+  async podsetniciDogovoraZaPocetnu() { throw new Error('HOME_PROMPTS_NOT_USED_BY_FAKE_SOURCE'); },
   async mojiDogovori() {
     await kasnjenje();
     return stanje.alokacije.map(dogovorIz);
+  },
+
+  async mojiDogovoriStrana(request) {
+    const all = await lazniIzvor.mojiDogovori(), now = new Date();
+    const groups = groupAgreementTasks(all), view = request.view;
+    const visible = visibleAgreementTaskGroups(all, { section: view.section, roleFilter: view.role,
+      historyFilter: view.outcome, confirmationOnly: view.confirmationOnly, searchQuery: view.query });
+    const ordered = view.section === 'active' ? groupActiveAgreementTasks(visible, now).flatMap(group => group.items) : visible;
+    // Demo cursors remain local positions, as in the existing demo tasks/applications readers.
+    const from = request.cursor ? Number(request.cursor.at) : 0;
+    const items: OwnAgreementGroup[] = ordered.slice(from, from + request.limit).map(group => ({ ...group, items: [...group.items],
+      needId: group.items[0].izvor?.zadatakId ?? group.items[0].id,
+      role: group.items[0].ucesnici.find(person => person.viSte)?.uloga === 'uskocer' ? 'uskocer' : 'narucilac',
+      rank: 0, sortAt: now.toISOString() }));
+    const inRole = groups.filter(group => view.role === 'all' || group.items[0].ucesnici.some(person => person.viSte && person.uloga === view.role));
+    const active = inRole.filter(isActiveAgreementTask), history = inRole.filter(group => !isActiveAgreementTask(group));
+    const last = items[items.length - 1];
+    return { items, hasMore: from + items.length < ordered.length, asOf: now.toISOString(),
+      cursor: last ? { rank: 0, at: String(from + items.length), id: last.needId, role: last.role, viewAt: now.toISOString(), view } : null,
+      counts: request.cursor ? null : { matching: ordered.length, active: active.length, history: history.length,
+        attention: visible.filter(group => isActiveAgreementTask(group) && group.items.some(item => agreementAttention(item))).length,
+        confirmation: visible.filter(group => group.items.some(awaitsMyConfirmation)).length,
+        activeAttention: active.filter(group => group.items.some(item => agreementAttention(item))).length,
+        hasAny: groups.length > 0, hasBothRoles: new Set(all.map(item => item.ucesnici.find(person => person.viSte)?.uloga)).size > 1,
+        historyInActive: active.some(group => group.items.some(item => item.stanje === 'COMPLETED' || item.stanje === 'CANCELLED')),
+        viewKey: ownAgreementScope(view) } };
   },
 
   async dogovor(id) {
@@ -576,7 +592,7 @@ export const lazniIzvor: Izvor = {
         ok: false,
         kod: "STALE_REVIEW_REQUIRED",
         naslov: "Potreba je izmenjena",
-        poruka: "Potreba je promenjena. Osveži pregled prilike.",
+        poruka: "Potreba je promenjena. Osvežite pregled prilike.",
       };
     }
     if (k.cenaRsd <= 0) {
@@ -591,7 +607,7 @@ export const lazniIzvor: Izvor = {
     stanje.brojac += 1;
     const hash = `hash_${prijavaId}_v1`;
     stanje.prijavaRevizije[prijavaId] = k.potrebaRevizija;
-    KANDIDATI.push({
+    stanje.kandidati.push({
       prijavaId,
       radnikProfilId: stanje.profil.id,
       verzija: 1,
@@ -622,13 +638,13 @@ export const lazniIzvor: Izvor = {
     if (previous && previous !== signature) {
       return { ok: false, kod: 'IDEMPOTENCY_KEY_REUSED', poruka: 'Isti zahtev ne može da se koristi za drugačije povlačenje.' };
     }
-    const kandidat = KANDIDATI.find((x) => x.prijavaId === k.prijavaId && x.radnikProfilId === stanje.profil.id);
+    const kandidat = stanje.kandidati.find((x) => x.prijavaId === k.prijavaId && x.radnikProfilId === stanje.profil.id);
     if (!kandidat) return { ok: false, kod: 'RESPONSE_NOT_FOUND', poruka: 'Prijava ne postoji.' };
     if (stanje.alokacije.some((a) => a.prijavaId === k.prijavaId)) {
       return { ok: false, kod: 'RESPONSE_ALREADY_SELECTED', poruka: 'Izabrana Prijava se više ne može povući.' };
     }
     if ((stanje.prijavaRevizije[k.prijavaId] ?? stanje.potrebaRevizija) !== k.potrebaRevizija || kandidat.verzija !== k.prijavaVerzija) {
-      return { ok: false, kod: 'STALE_REVIEW_REQUIRED', poruka: 'Prijava ili Potreba su promenjene. Osveži pregled.' };
+      return { ok: false, kod: 'STALE_REVIEW_REQUIRED', poruka: 'Prijava ili Potreba su promenjene. Osvežite pregled.' };
     }
     stanje.povlacenja.set(k.clientRequestId, signature);
     stanje.povucenePrijave.add(k.prijavaId);
@@ -648,11 +664,11 @@ export const lazniIzvor: Izvor = {
         ok: false,
         kod: 'STALE_REVIEW_REQUIRED',
         naslov: 'Potreba je izmenjena',
-        poruka: 'Prijave su ponovo na proveri jer je Potreba promenjena. Pogledaj ih ponovo pre izbora.',
+        poruka: 'Prijave su ponovo na proveri jer je Potreba promenjena. Pogledajte ih ponovo pre izbora.',
       };
     }
 
-    const kandidat = KANDIDATI.find((c) => c.prijavaId === k.prijavaId);
+    const kandidat = stanje.kandidati.find((c) => c.prijavaId === k.prijavaId);
     if (!kandidat) return { ok: false, kod: 'NOT_FOUND', poruka: 'Prijava više ne postoji.' };
 
     // Tačna verzija i hash prijave.
@@ -661,7 +677,7 @@ export const lazniIzvor: Izvor = {
         ok: false,
         kod: 'STALE_REVIEW_REQUIRED',
         naslov: 'Prijava je izmenjena',
-        poruka: 'Prijava je izmenjena posle tvog pregleda. Proveri je ponovo.',
+        poruka: 'Prijava je izmenjena posle Vašeg pregleda. Proverite je ponovo.',
       };
     }
 
@@ -711,7 +727,7 @@ export const lazniIzvor: Izvor = {
         ok: false,
         kod: 'VERSION_CONFLICT',
         naslov: 'Dogovor je u međuvremenu promenjen',
-        poruka: 'Osveži Dogovor pa pokušaj ponovo.',
+        poruka: 'Osvežite Dogovor pa pokušajte ponovo.',
       };
     }
     return { ok: true, podatak: { predlogId: `pred-${k.dogovorId}-${trenutna}` } };
@@ -738,17 +754,6 @@ export const lazniIzvor: Izvor = {
       { id, posiljalacIme: 'Ti', moja: true, telo, vremeTekst: 'sada', procitano: false },
     ];
     return { ok: true, podatak: { porukaId: id } };
-  },
-
-  async otkaziDogovor(dogovorId) {
-    await kasnjenje();
-    const pre = stanje.alokacije.length;
-    // M06: oslobađa se SAMO ta alokacija, ne cela Potreba.
-    stanje.alokacije = stanje.alokacije.filter((a) => a.dogovorId !== dogovorId);
-    if (stanje.alokacije.length === pre) {
-      return { ok: false, kod: 'NOT_FOUND', poruka: 'Dogovor ne postoji.' };
-    }
-    return { ok: true, podatak: null };
   },
 
   async oznaciZavrsetak(dogovorId) {
@@ -781,7 +786,7 @@ export const lazniIzvor: Izvor = {
   async prijaviProblem(dogovorId, opis) {
     await kasnjenje();
     if (!opis.trim()) {
-      return { ok: false, kod: 'EMPTY', naslov: 'Opiši problem', poruka: 'Bez opisa ne možemo da pomognemo.' };
+      return { ok: false, kod: 'EMPTY', naslov: 'Opišite problem', poruka: 'Bez opisa ne možemo da pomognemo.' };
     }
     const z = zavrsetakZa(dogovorId);
     if (z.stanje === 'COMPLETED') {
@@ -828,22 +833,12 @@ export const lazniIzvor: Izvor = {
 
   async azurirajRadnikProfil(k) {
     await kasnjenje();
-    if (k.ime !== undefined) stanje.profil.ime = k.ime;
-    if (k.grad !== undefined) stanje.profil.grad = k.grad;
-    if (k.biografija !== undefined) stanje.profil.biografija = k.biografija;
-    if (k.vestine !== undefined) stanje.profil.vestine = k.vestine;
-    if (k.alati !== undefined) stanje.profil.alati = k.alati;
-    if (k.vozila !== undefined) stanje.profil.vozila = k.vozila;
-    if (k.licence !== undefined) stanje.profil.licence = k.licence;
-    if (k.radijusKm !== undefined) stanje.profil.radijusKm = k.radijusKm;
-    if (k.dostupanOdmah !== undefined) stanje.profil.dostupanOdmah = k.dostupanOdmah;
-    if (k.zavrsi) stanje.profil.stanje = 'ACTIVE';
+    // Demo must respect the same name-only product boundary as production.
+    if (!k || Object.keys(k).some(key => key !== 'ime' && key !== 'zavrsi')
+      || (k.zavrsi !== undefined && k.zavrsi !== false) || typeof k.ime !== 'string' || !k.ime.trim()) {
+      return { ok: false, kod: 'PROFILE_FIELDS_REQUIRE_REVIEW', poruka: 'Radni profil menjajte kroz razgovor JA MOGU.' };
+    }
+    stanje.profil.ime = k.ime;
     return { ok: true, podatak: null };
   },
 };
-
-/** Samo za testove — simulira da je DRUGA strana podelila svoj broj. */
-export function drugaStranaPodeliTelefon(dogovorId: string) {
-  const d = stanje.deljenje[dogovorId] ?? { jaPodelio: false, oniPodelili: false, lokacijaOtkrivena: false };
-  stanje.deljenje[dogovorId] = { ...d, oniPodelili: true };
-}

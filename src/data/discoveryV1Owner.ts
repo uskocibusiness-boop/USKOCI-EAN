@@ -1,3 +1,4 @@
+import { isPublicGrid } from '../lib/publicGrid';
 import { decodeDiscoveryV1Exact, decodeDiscoveryV1Page, type DiscoveryV1Anchor, type DiscoveryV1Cursor,
   type DiscoveryV1ExactResponse, type DiscoveryV1Filter, type DiscoveryV1PageResponse } from './discoveryV1Contract';
 import { decodeDiscoveryV1Map, decodeDiscoveryV1Places, type DiscoveryV1MapResponse,
@@ -40,7 +41,7 @@ export type DiscoveryV1OwnerSnapshot = {
 export type DiscoveryV1OwnerResult<T> =
   | { kind: 'applied'; value: T }
   | { kind: 'stale' }
-  | { kind: 'noop'; reason: 'NO_INTENT' | 'NO_PAGE_ANCHOR' | 'NO_MORE' | 'NO_PLACES_CHAIN' };
+  | { kind: 'noop'; reason: 'NO_INTENT' | 'NO_PAGE_ANCHOR' | 'NO_MORE' | 'NO_PLACES_CHAIN' | 'FIRST_PAGE_PENDING' };
 
 type Intent = { filter: DiscoveryV1Filter; scope: DiscoveryV1Scope; pageLimit: number };
 type Token = { epoch: number; sequence: number };
@@ -48,7 +49,7 @@ type PlacesBase = { prefix: string; facetArea: DiscoveryV1Bounds | null; limit: 
 type MembersBase = { point: DiscoveryV1Point; limit: number };
 
 const stale = <T>(): DiscoveryV1OwnerResult<T> => ({ kind: 'stale' });
-const noop = <T>(reason: 'NO_INTENT' | 'NO_PAGE_ANCHOR' | 'NO_MORE' | 'NO_PLACES_CHAIN'): DiscoveryV1OwnerResult<T> => ({ kind: 'noop', reason });
+const noop = <T>(reason: 'NO_INTENT' | 'NO_PAGE_ANCHOR' | 'NO_MORE' | 'NO_PLACES_CHAIN' | 'FIRST_PAGE_PENDING'): DiscoveryV1OwnerResult<T> => ({ kind: 'noop', reason });
 const applied = <T>(value: T): DiscoveryV1OwnerResult<T> => ({ kind: 'applied', value });
 
 const validLimit = (value: number, max: number, code: string) => {
@@ -72,7 +73,7 @@ const cloneScope = (scope: DiscoveryV1Scope): DiscoveryV1Scope => scope.kind ===
   : { kind: scope.kind, point: { ...scope.point } };
 const validPoint = (point: DiscoveryV1Point): DiscoveryV1Point => {
   if (!Number.isFinite(point.lat) || !Number.isFinite(point.lng) || Math.abs(point.lat) > 90 || Math.abs(point.lng) > 180
-    || Math.round(point.lat * 100) / 100 !== point.lat || Math.round(point.lng * 100) / 100 !== point.lng)
+    || !isPublicGrid(point.lat) || !isPublicGrid(point.lng))
     throw new Error('DISCOVERY_V1_OWNER_POINT');
   return { ...point };
 };
@@ -162,6 +163,8 @@ export function createDiscoveryV1Owner(transport: DiscoveryV1OwnerTransport, isC
     if (!previous || !previous.hasMore || !previousCursor || !pageAnchor) return Promise.resolve(noop('NO_MORE'));
     const flightKey = [epoch, pageSequence, cursorIdentity(previousCursor)].join(':');
     if (nextPageFlight?.key === flightKey) return nextPageFlight.promise;
+    // A continuation cannot cancel a first read for a newer intent.
+    if (pageAbort) return Promise.resolve(noop('FIRST_PAGE_PENDING'));
     const sequence = ++pageSequence, token = { epoch, sequence };
     abort(pageAbort);
     const controller = new AbortController(); pageAbort = controller;
@@ -177,6 +180,8 @@ export function createDiscoveryV1Owner(transport: DiscoveryV1OwnerTransport, isC
         if (!sameAnchor(pageAnchor, decoded.anchor)) throw new Error('DISCOVERY_V1_OWNER_PAGE_ANCHOR_DRIFT');
         if (decoded.nextCursor && decoded.nextCursor.scopeKey !== previousCursor.scopeKey)
           throw new Error('DISCOVERY_V1_OWNER_PAGE_SCOPE_DRIFT');
+        if (decoded.nextCursor && cursorIdentity(decoded.nextCursor) === cursorIdentity(previousCursor))
+          throw new Error('DISCOVERY_V1_OWNER_PAGE_CURSOR_STALLED');
         const seen = new Set(previous.items.map(item => item.id)), items = [...previous.items];
         for (const item of decoded.items) if (!seen.has(item.id)) { seen.add(item.id); items.push(item); }
         page = { ...decoded, items };
@@ -250,6 +255,8 @@ export function createDiscoveryV1Owner(transport: DiscoveryV1OwnerTransport, isC
     if (!current.hasMore || !previousCursor) return Promise.resolve(noop('NO_MORE'));
     const flightKey = [epoch, placesSequence, placeCursorIdentity(previousCursor)].join(':');
     if (nextPlacesFlight?.key === flightKey) return nextPlacesFlight.promise;
+    // A continuation cannot cancel a first read for a newer intent.
+    if (placesAbort) return Promise.resolve(noop('FIRST_PAGE_PENDING'));
     const sequence = ++placesSequence, token = { epoch, sequence };
     abort(placesAbort);
     const controller = new AbortController(); placesAbort = controller;
@@ -263,6 +270,8 @@ export function createDiscoveryV1Owner(transport: DiscoveryV1OwnerTransport, isC
         if (!tokenCurrent(token, placesSequence)) return stale();
         const decoded = decodeDiscoveryV1Places(raw, base.limit);
         if (!sameAnchor(current.anchor, decoded.anchor)) throw new Error('DISCOVERY_V1_OWNER_PLACES_ANCHOR_DRIFT');
+        if (decoded.nextCursor && placeCursorIdentity(decoded.nextCursor) === placeCursorIdentity(previousCursor))
+          throw new Error('DISCOVERY_V1_OWNER_PLACES_CURSOR_STALLED');
         const seen = new Set(current.items.map(item => item.key)), items = [...current.items];
         for (const item of decoded.items) if (!seen.has(item.key)) { seen.add(item.key); items.push(item); }
         places = { ...decoded, items };
@@ -312,6 +321,8 @@ export function createDiscoveryV1Owner(transport: DiscoveryV1OwnerTransport, isC
     if (!current.hasMore || !previousCursor || !pageAnchor) return Promise.resolve(noop('NO_MORE'));
     const flightKey = [epoch, membersSequence, cursorIdentity(previousCursor)].join(':');
     if (nextMembersFlight?.key === flightKey) return nextMembersFlight.promise;
+    // A continuation cannot cancel a first read for a newer intent.
+    if (membersAbort) return Promise.resolve(noop('FIRST_PAGE_PENDING'));
     const sequence = ++membersSequence, token = { epoch, sequence };
     abort(membersAbort);
     const controller = new AbortController(); membersAbort = controller;
@@ -327,6 +338,8 @@ export function createDiscoveryV1Owner(transport: DiscoveryV1OwnerTransport, isC
         if (!sameAnchor(pageAnchor, decoded.anchor)) throw new Error('DISCOVERY_V1_OWNER_MEMBERS_ANCHOR_DRIFT');
         if (decoded.nextCursor && decoded.nextCursor.scopeKey !== previousCursor.scopeKey)
           throw new Error('DISCOVERY_V1_OWNER_MEMBERS_SCOPE_DRIFT');
+        if (decoded.nextCursor && cursorIdentity(decoded.nextCursor) === cursorIdentity(previousCursor))
+          throw new Error('DISCOVERY_V1_OWNER_MEMBERS_CURSOR_STALLED');
         const seen = new Set(current.items.map(item => item.id)), items = [...current.items];
         for (const item of decoded.items) if (!seen.has(item.id)) { seen.add(item.id); items.push(item); }
         members = { ...decoded, items };

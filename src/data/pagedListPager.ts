@@ -2,7 +2,7 @@
  * EX-04 (S1 A09 Moji zadaci, S2 B10 Moje prijave): the ONE owner of a personal list that is read a keyset page at a time. React-free and clock-injected, so every
  * rule below is a plain test. The list-specific parts (the scopes, the cursor, the counts, the key of an item) are type parameters; the rules are the same for both lists.
  *
- * - One set per scope (the tabs of the screen), kept while the screen lives: coming back to a tab shows what it had and re-reads quietly, exactly as
+ * - Up to eight recent sets per screen (tabs or search scopes): coming back to a retained tab shows what it had and re-reads quietly, exactly as
  *   `createFocusedResource` does for a whole list. The app leaving the foreground forgets everything (the recents photograph).
  * - A read belongs to one epoch (focus), one set and one version of it. A page that started before the first page replaced the set, before a blur, a
  *   background or a change of account is discarded: an old cursor never meets a new set ("Insert/update tokom listanja ne prihvata stari cursor").
@@ -28,15 +28,21 @@ export type PagedListState<Item, Scope, Counts> = {
   loading: boolean;
   /** The first page is being read again while the set stays on screen. */
   refreshing: boolean;
+  /** A failed first-page refresh keeps owned rows, explicitly marked stale. */
+  refreshError: boolean;
   /** The first page failed and nothing is on screen. */
   error: boolean;
   hasMore: boolean; loadingMore: boolean; moreError: boolean;
+  /** Automatic completion stopped at maxPages; manual Load more can continue. */
+  pageBoundReached: boolean;
 };
 export type PagedListOptions<Item, Scope, Cursor, Counts> = {
-  readPage: (request: PagedListRequest<Scope, Cursor>) => Promise<PagedListPage<Item, Cursor, Counts>>;
+  readPage: (request: PagedListRequest<Scope, Cursor>, signal?: AbortSignal) => Promise<PagedListPage<Item, Cursor, Counts>>;
   isCurrent: () => boolean;
   keyOf: (item: Item) => string;
   limit: number;
+  /** A server-filtered view may return counts for that view, rather than global tab totals. */
+  countsByScope?: boolean;
   now?: () => number; maxPages?: number; reloadPages?: number;
 };
 /** How the first page of a set is read: `load` shows nothing until it answers, `keep` is a pull-to-refresh, `silent` is a return to the screen, `auto` picks between `silent` and `load`. */
@@ -44,17 +50,20 @@ export type PagedListReload = 'auto' | 'keep' | 'silent';
 
 /** Coming back to a tab after this long loads it as if for the first time (the same bound as every focused list). */
 export const PAGED_LIST_STALE_MS = 5 * 60_000;
+const MAX_CACHED_SCOPES = 8;
 
 type SetState<Item, Cursor> = {
   items: Item[]; ids: Set<string>; cursor: Cursor | null; hasMore: boolean; pages: number;
   loaded: boolean; loadedAt: number; version: number;
   firstToken: number; firstFlight: boolean; firstError: boolean;
   moreToken: number; moreFlight: boolean; moreError: boolean;
+  firstAbort: AbortController | null; moreAbort: AbortController | null;
 };
 
 export function createPagedListPager<Item, Scope extends string, Cursor, Counts>(options: PagedListOptions<Item, Scope, Cursor, Counts>) {
   const { readPage, isCurrent, keyOf, limit, now = Date.now, maxPages = 50, reloadPages = 5 } = options;
   const sets = new Map<Scope, SetState<Item, Cursor>>();
+  const scopedCounts = new Map<Scope, Counts>();
   const listeners = new Set<() => void>();
   const EMPTY: readonly Item[] = Object.freeze([]);
   let scope: Scope | null = null, counts: Counts | null = null, complete = false, until: ((items: readonly Item[]) => boolean) | undefined, active = false, epoch = 0;
@@ -63,15 +72,28 @@ export function createPagedListPager<Item, Scope extends string, Cursor, Counts>
   function ensure(key: Scope): SetState<Item, Cursor> {
     let set = sets.get(key);
     if (!set) { set = { items: [], ids: new Set(), cursor: null, hasMore: false, pages: 0, loaded: false, loadedAt: 0, version: 0,
-      firstToken: 0, firstFlight: false, firstError: false, moreToken: 0, moreFlight: false, moreError: false }; sets.set(key, set); }
+      firstToken: 0, firstFlight: false, firstError: false, moreToken: 0, moreFlight: false, moreError: false,
+      firstAbort: null, moreAbort: null }; }
+    // Map order is least-recently-used. Search text creates new scopes; old
+    // result sets cannot grow for the whole time this screen remains mounted.
+    sets.delete(key); sets.set(key, set);
+    if (sets.size > MAX_CACHED_SCOPES) {
+      const oldest = sets.keys().next().value;
+      if (oldest !== undefined) {
+        const retired = sets.get(oldest); retired?.firstAbort?.abort(); retired?.moreAbort?.abort();
+        sets.delete(oldest); scopedCounts.delete(oldest);
+      }
+    }
     return set;
   }
   function build(): PagedListState<Item, Scope, Counts> {
     const set = scope ? sets.get(scope) : undefined;
-    if (!scope) return { scope, items: EMPTY, counts, loading: false, refreshing: false, error: false, hasMore: false, loadingMore: false, moreError: false };
-    if (!set) return { scope, items: EMPTY, counts, loading: true, refreshing: false, error: false, hasMore: false, loadingMore: false, moreError: false };
-    return { scope, items: set.items, counts, loading: !set.loaded && !set.firstError, refreshing: set.loaded && set.firstFlight,
-      error: !set.loaded && set.firstError, hasMore: set.loaded && set.hasMore, loadingMore: set.moreFlight, moreError: set.moreError };
+    const shownCounts = options.countsByScope ? scope ? scopedCounts.get(scope) ?? null : null : counts;
+    if (!scope) return { scope, items: EMPTY, counts: shownCounts, loading: false, refreshing: false, refreshError: false, error: false, hasMore: false, loadingMore: false, moreError: false, pageBoundReached: false };
+    if (!set) return { scope, items: EMPTY, counts: shownCounts, loading: true, refreshing: false, refreshError: false, error: false, hasMore: false, loadingMore: false, moreError: false, pageBoundReached: false };
+    return { scope, items: set.items, counts: shownCounts, loading: !set.loaded && !set.firstError, refreshing: set.loaded && set.firstFlight,
+      error: !set.loaded && set.firstError, refreshError: set.loaded && set.firstError, hasMore: set.loaded && set.hasMore, loadingMore: set.moreFlight, moreError: set.moreError,
+      pageBoundReached: set.loaded && set.hasMore && set.pages >= maxPages };
   }
   function show() { state = build(); listeners.forEach(listener => listener()); }
   function merge(set: SetState<Item, Cursor>, incoming: readonly Item[]) {
@@ -81,6 +103,7 @@ export function createPagedListPager<Item, Scope extends string, Cursor, Counts>
     set.items = [...set.items, ...fresh];
   }
   const howFor = (set: SetState<Item, Cursor> | undefined): 'load' | 'silent' => set && set.loaded && now() - set.loadedAt < PAGED_LIST_STALE_MS ? 'silent' : 'load';
+  const abortSet = (set: SetState<Item, Cursor>) => { set.firstAbort?.abort(); set.moreAbort?.abort(); set.firstAbort = null; set.moreAbort = null; };
 
   /**
    * The first page of a set. Resolves true when the page (or, for `silent`, as many pages as were loaded) was read and put on screen, false when it failed or was
@@ -89,32 +112,35 @@ export function createPagedListPager<Item, Scope extends string, Cursor, Counts>
   async function readFirst(key: Scope, how: 'load' | 'keep' | 'silent'): Promise<boolean> {
     if (!active || !isCurrent()) return false;
     const set = ensure(key), token = ++set.firstToken, captured = epoch;
+    abortSet(set); set.moreToken += 1; set.moreFlight = false;
+    const request = new AbortController(); set.firstAbort = request;
     if (how === 'load' && set.loaded) { set.items = []; set.ids = new Set(); set.cursor = null; set.hasMore = false; set.pages = 0; set.loaded = false; }
     const depth = how === 'silent' ? Math.min(Math.max(set.pages, 1), reloadPages) : 1;
-    const current = () => active && epoch === captured && set.firstToken === token && isCurrent();
+    const current = () => active && epoch === captured && scope === key && sets.get(key) === set && set.firstToken === token && isCurrent();
     set.firstFlight = true; set.firstError = false; show();
     try {
-      let page = await readPage({ scope: key, limit, cursor: null });
+      let page = await readPage({ scope: key, limit, cursor: null }, request.signal);
       if (!current()) return false;
       const firstCounts = page.counts, collected: Item[] = [...page.items];
       let cursor = page.cursor, hasMore = page.hasMore, pages = 1;
       while (pages < depth && hasMore && cursor) {
-        page = await readPage({ scope: key, limit, cursor });
+        page = await readPage({ scope: key, limit, cursor }, request.signal);
         if (!current()) return false;
         collected.push(...page.items); cursor = page.cursor ?? cursor; hasMore = page.hasMore; pages += 1;
       }
       const ids = new Set<string>(), items = collected.filter(item => !ids.has(keyOf(item)) && !!ids.add(keyOf(item)));
       Object.assign(set, { items, ids, cursor, hasMore, pages, loaded: true, loadedAt: now(), moreError: false, moreFlight: false });
       set.version += 1; set.moreToken += 1;
-      if (firstCounts) counts = firstCounts;
+      if (firstCounts) { counts = firstCounts; if (options.countsByScope) scopedCounts.set(key, firstCounts); }
       return true;
     } catch {
       if (!current()) return false;
       // What is on screen is the last thing the server said; only an empty screen turns into an error.
-      if (!set.loaded) set.firstError = true;
+      set.firstError = true;
       return false;
     } finally {
-      if (set.firstToken === token && captured === epoch) { set.firstFlight = false; show(); pump(); }
+      request.abort(); if (set.firstAbort === request) set.firstAbort = null;
+      if (set.firstToken === token && captured === epoch && sets.get(key) === set) { set.firstFlight = false; show(); pump(); }
     }
   }
 
@@ -123,17 +149,19 @@ export function createPagedListPager<Item, Scope extends string, Cursor, Counts>
     const set = sets.get(key);
     if (!active || !isCurrent() || !set || !set.loaded || !set.hasMore || set.moreFlight || set.firstFlight || !set.cursor) return;
     const token = ++set.moreToken, version = set.version, captured = epoch;
-    const live = () => active && epoch === captured && set.moreToken === token && set.version === version && isCurrent();
+    set.moreAbort?.abort(); const request = new AbortController(); set.moreAbort = request;
+    const live = () => active && epoch === captured && scope === key && sets.get(key) === set && set.moreToken === token && set.version === version && isCurrent();
     set.moreFlight = true; set.moreError = false; show();
     try {
-      const page = await readPage({ scope: key, limit, cursor: set.cursor });
+      const page = await readPage({ scope: key, limit, cursor: set.cursor }, request.signal);
       if (!live()) return;
       merge(set, page.items);
       set.cursor = page.cursor ?? set.cursor; set.hasMore = page.hasMore; set.pages += 1;
     } catch {
       if (live()) set.moreError = true;
     } finally {
-      if (set.moreToken === token && captured === epoch && set.version === version) { set.moreFlight = false; show(); pump(); }
+      request.abort(); if (set.moreAbort === request) set.moreAbort = null;
+      if (set.moreToken === token && captured === epoch && sets.get(key) === set && set.version === version) { set.moreFlight = false; show(); pump(); }
     }
   }
   /** While a refinement is on, the rest of the shown set is read, one page at a time, until it is complete or the bound is reached. */
@@ -149,29 +177,33 @@ export function createPagedListPager<Item, Scope extends string, Cursor, Counts>
     /** Focus: what the sets already hold is shown at once and read again quietly; a set older than the bound loads as if new. */
     start() {
       active = true;
-      if (!isCurrent()) { epoch += 1; sets.clear(); counts = null; show(); return; }
+      if (!isCurrent()) { epoch += 1; for (const set of sets.values()) abortSet(set);
+        sets.clear(); scopedCounts.clear(); counts = null; show(); return; }
       if (scope) void readFirst(scope, howFor(sets.get(scope)));
       else show();
     },
     /** Focus of a screen that owns its own read: the pager is live (it fences, it keeps what it holds) but reads nothing until `reload` or a scope change asks. */
     activate() {
       active = true;
-      if (!isCurrent()) { epoch += 1; sets.clear(); counts = null; }
+      if (!isCurrent()) { epoch += 1; for (const set of sets.values()) abortSet(set);
+        sets.clear(); scopedCounts.clear(); counts = null; }
       show();
     },
     /** Blur: reads in flight are retired; what the sets hold stays. */
     stop() {
       active = false; epoch += 1;
-      for (const set of sets.values()) { set.firstFlight = false; set.moreFlight = false; }
+      for (const set of sets.values()) { abortSet(set); set.firstFlight = false; set.moreFlight = false; }
       show();
     },
     /** The app leaves the foreground: the recents photograph must not hold somebody's data. */
     forget() {
-      active = false; epoch += 1; sets.clear(); counts = null; show();
+      active = false; epoch += 1; for (const set of sets.values()) abortSet(set);
+      sets.clear(); scopedCounts.clear(); counts = null; show();
     },
     /** The set the person is looking at (null: nothing to read). A set already held is shown at once and read again quietly. */
     setScope(next: Scope | null) {
       if (next === scope) return;
+      if (scope) { const previous = sets.get(scope); if (previous) { abortSet(previous); previous.firstFlight = false; previous.moreFlight = false; } }
       scope = next;
       if (next && active) { const set = sets.get(next); void readFirst(next, set && set.loaded ? 'silent' : 'load'); }
       show();
@@ -185,7 +217,10 @@ export function createPagedListPager<Item, Scope extends string, Cursor, Counts>
     refresh(): Promise<boolean> { return scope ? readFirst(scope, 'keep') : Promise.resolve(false); },
     /** After a command that moved an item between sections: the sets that are not shown are dropped, so each is read again as new when it is asked for. */
     forgetOtherSets() {
-      for (const key of [...sets.keys()]) if (key !== scope) sets.delete(key);
+      for (const key of [...sets.keys()]) if (key !== scope) {
+        const retired = sets.get(key); if (retired) abortSet(retired);
+        sets.delete(key); scopedCounts.delete(key);
+      }
       show();
     },
     /** The next page; after a failed one, the same call is the retry. */
@@ -198,4 +233,3 @@ export function createPagedListPager<Item, Scope extends string, Cursor, Counts>
     ensureComplete(on: boolean, stop?: (items: readonly Item[]) => boolean) { complete = on; until = on ? stop : undefined; pump(); },
   };
 }
-export type PagedListPager<Item, Scope extends string, Cursor, Counts> = ReturnType<typeof createPagedListPager<Item, Scope, Cursor, Counts>>;

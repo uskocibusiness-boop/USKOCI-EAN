@@ -35,7 +35,7 @@ export function zonedParts(value: Date, timezone: string) {
 export function civilInstant(date: string, time: string, timezone: string): { value: string | null; error: string | null } {
   const fullTime = /^\d{2}:\d{2}$/.test(time) ? `${time}:00` : time;
   const target = calendarInstant(`${date}T${fullTime}Z`);
-  if (target === null) return { value: null, error: 'Izaberi ispravan datum i vreme.' };
+  if (target === null) return { value: null, error: 'Izaberite ispravan datum i vreme.' };
   const milliseconds = Number(target / 1000n);
   try {
     // Sample both sides of every possible nearby transition, then round-trip candidates.
@@ -51,10 +51,10 @@ export function civilInstant(date: string, time: string, timezone: string): { va
         return wall.date === date && wall.time === fullTime;
       });
     if (candidates.length !== 1) return { value: null, error: candidates.length === 0
-      ? 'Ovo vreme ne postoji zbog pomeranja sata. Izaberi drugo vreme.'
-      : 'Ovo vreme se ponavlja zbog pomeranja sata. Izaberi nedvosmisleno vreme.' };
+      ? 'Ovo vreme ne postoji zbog pomeranja sata. Izaberite drugo vreme.'
+      : 'Ovo vreme se ponavlja zbog pomeranja sata. Izaberite nedvosmisleno vreme.' };
     return { value: candidates[0].toISOString(), error: null };
-  } catch { return { value: null, error: 'Proveri vremensku zonu.' }; }
+  } catch { return { value: null, error: 'Proverite vremensku zonu.' }; }
 }
 export function weekDates(selected: string): string[] {
   const day = new Date(`${selected}T12:00:00Z`).getUTCDay();
@@ -80,11 +80,6 @@ export function displayDate(day: string): string {
 export function overlapsInterval(start: string, end: string, from: string, to: string): boolean {
   const starts = calendarInstant(start), ends = calendarInstant(end), rangeStart = calendarInstant(from), rangeEnd = calendarInstant(to);
   return starts !== null && ends !== null && rangeStart !== null && rangeEnd !== null && starts < rangeEnd && ends > rangeStart;
-}
-/** The clock of an instant on this phone, to the minute (one time format: seconds never). */
-export function displayTime(instant: string): string {
-  const date = new Date(instant);
-  return Number.isNaN(date.getTime()) ? '' : deviceTime(date);
 }
 /**
  * A stored civil clock as a person reads it: "16:00", never "16:00:00" or "09:00:00.123456" (Dostupnost on the

@@ -1,4 +1,5 @@
 import type { InboxItem, InboxPage, InboxRole } from '../../contracts/inbox';
+import { MUTUAL_CANCEL_NOTICE_TITLES } from '../../data/mutualCancelClientService';
 
 /**
  * Words and small pure rules of the inbox that belong to no screen (T4a, 2026-10-07).
@@ -8,7 +9,9 @@ import type { InboxItem, InboxPage, InboxRole } from '../../contracts/inbox';
  * will land, in the words the owner uses ("zadatak", "Moje prijave", "Dogovor"). It follows what the resolver and the
  * route do today, event by event, and an event this table does not know says nothing: a destination is never invented.
  */
-export function inboxDestination(item: Pick<InboxItem, 'eventType' | 'role'>): string | null {
+export function inboxDestination(item: Pick<InboxItem, 'eventType' | 'role'> & { title?: string }): string | null {
+  // O-35: the notices about ending a Dogovor by agreement open its changes, where the proposal is answered.
+  if (item.eventType === 'EXECUTION_STATE_CHANGED' && item.title !== undefined && MUTUAL_CANCEL_NOTICE_TITLES.has(item.title)) return 'Otvara predlog za sporazumni prekid';
   switch (item.eventType) {
     // The conversation itself, on the message that arrived.
     case 'MESSAGE_RECEIVED': return 'Otvara poruku u Dogovoru';
@@ -21,17 +24,40 @@ export function inboxDestination(item: Pick<InboxItem, 'eventType' | 'role'>): s
       return 'Otvara Dogovor';
     case 'OPPORTUNITY_AVAILABLE': return 'Otvara zadatak';
     // A requester's own task: the applications to choose from.
-    case 'RESPONSE_RECEIVED': case 'RESPONSE_UPDATED': case 'RESPONSE_WITHDRAWN': return 'Otvara prijave za tvoj zadatak';
+    case 'RESPONSE_RECEIVED': case 'RESPONSE_UPDATED': case 'RESPONSE_WITHDRAWN': return 'Otvara prijave za Vaš zadatak';
     // A worker's own application.
     case 'RESPONSE_VIEWED': case 'RESPONSE_SHORTLISTED': case 'RESPONSE_NOT_SELECTED': case 'RESPONSE_STALE': case 'RESPONSE_EXPIRED':
-      return 'Otvara tvoju prijavu';
+      return 'Otvara Vašu prijavu';
     // The same event is the owner's task for a requester and the offer for a worker.
-    case 'NEED_REVISED': return item.role === 'REQUESTER' ? 'Otvara tvoj zadatak' : 'Otvara tvoju prijavu';
+    case 'NEED_REVISED': return item.role === 'REQUESTER' ? 'Otvara Vaš zadatak' : 'Otvara Vašu prijavu';
     // A cancelled task is not a place to stand: the person who applied lands on their own applications.
-    case 'NEED_CANCELLED': return item.role === 'REQUESTER' ? 'Otvara tvoj zadatak' : 'Otvara tvoje prijave';
+    case 'NEED_CANCELLED': return item.role === 'REQUESTER' ? 'Otvara Vaš zadatak' : 'Otvara Vaše prijave';
+    // Dopuna 7: only the owner receives it; the task with its history stays open to them.
+    case 'NEED_SEARCH_ENDED': return 'Otvara Vaš zadatak';
     case 'CLARIFICATION_CREATED': case 'CLARIFICATION_ANSWERED': return 'Otvara pitanja o zadatku';
     default: return null;
   }
+}
+
+/** Visible cue for the same known destination, never a second routing authority. */
+export function inboxActionLabel(item: Pick<InboxItem, 'eventType' | 'role'> & { title?: string }): string | null {
+  const destination = inboxDestination(item);
+  return destination ? ({
+    'Otvara poruku u Dogovoru': 'Otvorite poruku',
+    'Otvara predlog izmene Dogovora': 'Pregledajte izmenu',
+    'Otvara predlog za sporazumni prekid': 'Pogledajte predlog',
+    'Otvara Dogovor': 'Otvorite Dogovor',
+    'Otvara zadatak': 'Pogledajte zadatak',
+    'Otvara prijave za Vaš zadatak': 'Pregledajte prijave',
+    'Otvara prijave za tvoj zadatak': 'Pregledajte prijave',
+    'Otvara Vašu prijavu': 'Pogledajte prijavu',
+    'Otvara tvoju prijavu': 'Pogledajte prijavu',
+    'Otvara Vaš zadatak': 'Pogledajte svoj zadatak',
+    'Otvara tvoj zadatak': 'Pogledajte svoj zadatak',
+    'Otvara Vaše prijave': 'Pogledajte svoje prijave',
+    'Otvara tvoje prijave': 'Pogledajte svoje prijave',
+    'Otvara pitanja o zadatku': 'Pogledajte pitanja',
+  } as Record<string, string>)[destination] ?? null : null;
 }
 
 /** Events the person marked read one at a time (a swipe), each with the moment the server gave back. */

@@ -12,22 +12,18 @@ export const WHEN: readonly (readonly [WhenFilter, string])[] = [['any', 'Bilo k
   ['week', 'Ove nedelje'], ['weekend', 'Ovaj vikend'], ['next7', 'Narednih 7 dana']];
 /** The time choices a capsule over the map toggles; "Sutra" is the filters' (and, once chosen there, a capsule of its own that takes itself away). */
 export const QUICK_WHEN: readonly WhenFilter[] = ['today', 'weekend'];
-/** The days the filters offer: three choices, and "Izaberi datume" for the rest (a range of days). */
+/** The days the filters offer: three choices, and "Izaberite datume" for the rest (a range of days). */
 export const FILTER_WHEN: readonly (readonly [WhenFilter, string])[] = [['today', 'Danas'], ['tomorrow', 'Sutra'], ['weekend', 'Ovaj vikend']];
 export const WHERE: readonly (readonly [WhereFilter, string])[] = [['any', 'Svejedno'], ['onsite', 'Na licu mesta'], ['remote', 'Na daljinu']];
 export const PRICE: readonly (readonly [MarketplaceView['price'], string])[] = [['all', 'Svejedno'], ['MY_PRICE', 'Sa iznosom'], ['OFFERS', 'Tražim ponude']];
 /** The one reset of the list when it is empty under its conditions: it takes the search and the filters away (the sheets' own is `CLEAR`). */
-export const CLEAR_ALL = 'Poništi filtere';
+export const CLEAR_ALL = 'Poništite filtere';
 /** The quiet action at the foot of the search and of the filters: each takes away only its own half and leaves the other as it was. */
-export const CLEAR = 'Očisti';
-/** What the pill says while nothing is searched: the two things a search is, the one thing it opens (the owner-approved plan, U1). */
-export const SEARCH_PLACEHOLDER = 'Grad ili zadatak';
-/** What the pill does, for a screen reader: it opens the search (a word and a place) and nothing of the filters (they have their own button beside it). */
-export const SEARCH_HINT = 'Otvara pretragu po reči i mestu.';
+export const CLEAR = 'Obrišite';
 /** The filters button says its name always, and how many are on when any is: "Filteri", "Filteri, 2 aktivna". */
 export const filtersSpoken = (count: number) => count > 0 ? `Filteri, ${plural(count, 'aktivan', 'aktivna', 'aktivnih')}` : 'Filteri';
-/** What the filters button does, for a screen reader: it opens the filters and nothing of the search (the search is the pill beside it). */
-export const FILTERS_HINT = 'Otvara filtere: kada, gde i iznos.';
+/** The only primary map control names the actual groups in its dialog for a screen reader. */
+export const FILTERS_HINT = 'Otvara filtere za mesto, način rada, cenu i termin.';
 /** The tasks that are not on the map (work done remotely, or a task placed nowhere): the capsule that is on, and its ✕ is the way back. */
 export const OFF_MAP_CHIP = 'Nisu na mapi';
 /** How many are not on the map, as the row under the list's count says it: "1 nije na mapi", "3 nisu na mapi". Never a count that was not read. */
@@ -38,10 +34,9 @@ export const offMapWords = (count: number) => plural(count, 'nije na mapi', 'nis
  */
 export const SEARCH_WORDS = { what: 'Grad ili zadatak', whatPlaceholder: 'Grad ili naziv zadatka', where: 'Gde', recent: 'Skorašnje pretrage',
   searchTitle: 'Pretraga', filtersTitle: 'Filteri', all: 'Svi zadaci', remote: 'Na daljinu',
-  /** While the work done remotely is chosen there are no places to choose: it has none, and the way to a city is "Svi zadaci". */
-  remoteNote: 'Zadaci na daljinu nemaju mesto. Izaberi „Svi zadaci“ da biraš grad.' } as const;
-export const FILTER_GROUP = { when: 'Kada', where: 'Gde', amount: 'Iznos' } as const;
-/** Where the list is narrowed to one public point (a place's "Prikaži sve u listi"). */
+  /** City search locates the work itself; the separate handoff can still name a city. */
+  remoteNote: 'Bez dolaska kod domaćina: onlajn ili rad kod pomagača. Uslove slanja ili preuzimanja pogledajte u zadatku.' } as const;
+/** Where the list is narrowed to one public point (a place's "Prikažite sve u listi"). */
 export const PIN_PLACE = 'Na ovom mestu';
 
 /** The words of one choice of a set, or '' for a value the set does not have. */
@@ -60,7 +55,7 @@ export const NEWEST_FIRST = 'Najnovije prvo';
  * screen says why in this one sentence, with the one way out, the same entry to the work profile that an application and the availability offer.
  */
 export const FOR_ME_REFUSED = 'Za mene radi kad je radni profil aktivan.';
-export const WORK_PROFILE_ENTRY = 'Dopuni radni profil';
+export const WORK_PROFILE_ENTRY = 'Otvorite radni profil';
 
 /** A count with the thousands set apart by a dot, as the app writes money and as the person reads it: 1.248. */
 export const groupDigits = (count: number) => String(Math.trunc(count)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');

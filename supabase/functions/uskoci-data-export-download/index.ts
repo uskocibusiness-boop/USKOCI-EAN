@@ -29,6 +29,10 @@ Deno.serve(async req => {
       const current = row(await transport.rpc('rpc_resolve_data_export_download', args, true));
       if (!current || Object.keys(target).some(key => current[key] !== target[key]) || Object.keys(current).length !== Object.keys(target).length
         || !liveInstant(target.expiresAt) || signal.aborted) throw new Rejected(409, 'EXPORT_NOT_AVAILABLE');
+      // WI-12 / F-332: the service readback above is grant-bound only. Confirm with the caller's own token, through the
+      // live-session API guard, that the same grant still belongs to this signed-in session before any byte leaves.
+      const live = await transport.rpc('rpc_confirm_data_export_download', { p_receipt_id: input.receiptId, p_download_grant_id: grant.downloadGrantId });
+      if (live !== true || signal.aborted) throw new Rejected(409, 'EXPORT_NOT_AVAILABLE');
       const released = bytes; bytes = undefined;
       return new Response(released, { headers: { ...cors, 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': String(released.length),
         'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',

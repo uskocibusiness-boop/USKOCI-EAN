@@ -5,6 +5,8 @@ import { T } from '../Text';
 import { ProductSheet, SHEET_TOUCH } from '../product/ProductSheet';
 import { useReducedMotion } from './motion';
 import { brandAction, sheetLift, sys } from './tokens';
+import { useSyncRef } from '../../hooks/useSyncRef';
+import { attemptNow } from '../../lib/settle';
 
 /**
  * How long a confirmed command holds the sheet before Back and a tap outside work again. A command and its re-read can
@@ -14,12 +16,11 @@ import { brandAction, sheetLift, sys } from './tokens';
 export const SLOW_COMMAND_MS = 2500;
 
 /**
- * What draws a question (plan 2.20, owner 2026-10-07: "short confirmations are a centred dialog; bottom sheets only for
- * menus and pickers/forms"):
+ * Both forms are centred (owner 2026-10-20). The wire names remain compatible with existing callers:
  * - `dialog`: a white card in the middle of the screen over a dimmed screen. A short question: a title that names what
  *   happens, one sentence, one confirm and a quiet way out. Every question asked so far is one of these.
- * - `sheet`: the bottom sheet (`ProductSheet`). For a question that needs room: a list of reasons, chips or a field
- *   (`extra`), which want the height and the keyboard.
+ * - `sheet`: the scrollable content dialog (`ProductSheet`), for reasons, chips or fields (`extra`).
+ *   Map panels have their separate gesture engine.
  */
 export type ConfirmForm = 'dialog' | 'sheet';
 
@@ -28,25 +29,25 @@ export type ConfirmRequest = {
   /** One sentence: what will happen, in the words the person reads. */
   message: string;
   confirmLabel: string;
-  /** The quiet way out; "Odustani" when left out. `null` for a notice that only informs and has nothing to cancel. */
+  /** The quiet way out; "Odustanite" when left out. `null` for a notice that only informs and has nothing to cancel. */
   cancelLabel?: string | null;
   /** `danger` when confirming ends, withdraws or throws something away: the confirm is drawn in the danger colour. */
   tone?: 'default' | 'danger';
   /** Runs at most once. A returned promise keeps the confirm busy and the sheet open until it settles. The sheet never
    *  reports success or failure itself: the screen that owns the command shows its outcome. */
   onConfirm?: () => void | Promise<unknown>;
-  /** Every ending that is not the confirm: the cancel button, Back, a tap outside, a drag down, or the sheet being
+  /** Every ending that is not the confirm: the cancel button, Back, a tap outside, or the dialog being
    *  retired by its screen. Runs at most once, and never after the confirm. */
   onCancel?: () => void;
   /**
-   * Content under the sentence that needs room: a list of reasons, chips, a field. A question that has it is a bottom
-   * sheet, whatever `form` says (see `confirmFormOf`): the content needs the height, and a field needs the keyboard. It
+   * Content under the sentence that needs room: a list of reasons, chips, a field. It uses the scrollable centred
+   * dialog, whatever `form` says (see `confirmFormOf`): content needs room and a field needs keyboard avoidance. It
    * keeps its own state and reports through the caller's callbacks; this component only draws it.
    */
   extra?: ReactNode;
   /**
    * What draws the question. Left out, it follows from the request: a bottom sheet when there is `extra` content, a dialog
-   * otherwise. Say `'sheet'` to keep the bottom sheet for a question that has no extra content. `'dialog'` together with
+   * otherwise. Say `'sheet'` to use the scrollable dialog for a question that has no extra content. `'dialog'` together with
    * `extra` is not honoured: the content has nowhere to stand in a dialog, so the sheet is drawn.
    */
   form?: ConfirmForm;
@@ -66,7 +67,7 @@ export function confirmFormOf(request: Pick<ConfirmRequest, 'form' | 'extra'>): 
 /**
  * What every form of the question shares: the one decision it takes, said once. The confirm runs the caller's command at
  * most once; a promise it returns keeps the confirm busy until it settles; every other ending (the cancel, Back, a tap
- * outside, a drag down, the screen taking the question away) is a cancel, and a cancel never follows a confirm. `ended`
+ * outside, the screen taking the question away) is a cancel, and a cancel never follows a confirm. `ended`
  * reports that the question is over, once; `dismiss`, which each form brings, is how that form leaves.
  */
 function useConfirmFlow({ onConfirm, onCancel, onClosed }: Pick<ConfirmRequest, 'onConfirm' | 'onCancel'> & { onClosed: () => void }) {
@@ -74,7 +75,7 @@ function useConfirmFlow({ onConfirm, onCancel, onClosed }: Pick<ConfirmRequest, 
   // A command that has run for SLOW_COMMAND_MS no longer holds the person in the question.
   const [slow, setSlow] = useState(false);
   const decided = useRef(false), closed = useRef(false), alive = useRef(true);
-  const latest = useRef({ onCancel, onClosed }); latest.current = { onCancel, onClosed };
+  const latest = useRef({ onCancel, onClosed }); useSyncRef(latest, { onCancel, onClosed });
   const decline = useCallback(() => { if (decided.current) return; decided.current = true; latest.current.onCancel?.(); }, []);
   const ended = useCallback(() => { decline(); if (closed.current) return; closed.current = true; latest.current.onClosed(); }, [decline]);
   // Taken away by its screen (retired, or the branch that drew it is gone): that is not a confirm.
@@ -87,8 +88,9 @@ function useConfirmFlow({ onConfirm, onCancel, onClosed }: Pick<ConfirmRequest, 
   const confirm = (dismiss: () => void) => {
     if (decided.current) return;
     decided.current = true;
-    let result: unknown;
-    try { result = onConfirm?.(); } catch (error) { dismiss(); throw error; }
+    const run = attemptNow((): unknown => onConfirm?.());
+    if (run.threw) { dismiss(); throw run.error; }
+    const result = run.value;
     if (result && typeof (result as PromiseLike<unknown>).then === 'function') {
       setBusy(true);
       // Busy until the question is gone: the button does not flash back to pressable while it leaves.
@@ -110,16 +112,16 @@ const outsideHint = (busy: boolean, cancelLabel: string | null) =>
  * A question asked inside the app instead of a system alert: a title, one sentence, a quiet cancel and ONE confirm.
  * Mounted means open. `onClosed` runs once the question is over (or was taken away by its parent), whatever ended it.
  *
- * Drawn in the form `confirmFormOf(request)` names: a centred dialog for a short question, the bottom sheet for one that
+ * Drawn in the form `confirmFormOf(request)` names: a compact centred dialog for a short question, a scrollable dialog for one that
  * carries `extra` content (or whose caller asks for `form: 'sheet'`). Both forms have the same contract, tested by the same
  * cases: one confirm that runs once, a busy state while its command runs, every other ending routed to the cancel path.
  */
 export function ConfirmSheet(props: ConfirmRequest & { onClosed: () => void; reduced?: boolean }) {
-  return confirmFormOf(props) === 'sheet' ? <ConfirmSheetBottom {...props} /> : <ConfirmDialog {...props} />;
+  return confirmFormOf(props) === 'sheet' ? <ConfirmContentDialog {...props} /> : <ConfirmDialog {...props} />;
 }
 
-/** The question as a bottom sheet: the one sheet engine, a pinned confirm and a quiet cancel, under the sentence and any extra content. */
-function ConfirmSheetBottom({ title, message, confirmLabel, cancelLabel = 'Odustani', tone = 'default', extra, onConfirm, onCancel,
+/** The question with extra content: central surface, independently scrolling content and pinned actions. */
+function ConfirmContentDialog({ title, message, confirmLabel, cancelLabel = 'Odustanite', tone = 'default', extra, onConfirm, onCancel,
   onClosed, reduced }: ConfirmRequest & { onClosed: () => void; reduced?: boolean }) {
   const { busy, dismissible, ended, confirm, cancel } = useConfirmFlow({ onConfirm, onCancel, onClosed });
   const danger = tone === 'danger';
@@ -131,13 +133,13 @@ function ConfirmSheetBottom({ title, message, confirmLabel, cancelLabel = 'Odust
     backdropHint={outsideHint(busy, cancelLabel)}
     footer={dismiss => <View style={s.actions}>
       <Press testID="confirm-sheet-confirm" accessibilityRole="button" accessibilityLabel={confirmLabel}
-        accessibilityState={{ disabled: busy, busy }} disabled={busy} haptic={busy ? 'none' : danger ? 'medium' : 'light'}
+        accessibilityState={{ disabled: busy, busy }} disabled={busy}
         onPress={() => confirm(dismiss)} style={[s.confirm, danger && s.danger]}>
         {busy ? <ActivityIndicator accessibilityElementsHidden importantForAccessibility="no-hide-descendants" color={sys.color.onGreen} /> : null}
         <T variant="action" style={s.onFilled}>{confirmLabel}</T>
       </Press>
       {cancelLabel === null ? null : <Press testID="confirm-sheet-cancel" accessibilityRole="button" accessibilityLabel={cancelLabel}
-        accessibilityState={{ disabled: busy }} disabled={busy} haptic="select" onPress={() => cancel(dismiss)} style={s.cancel}>
+        accessibilityState={{ disabled: busy }} disabled={busy} onPress={() => cancel(dismiss)} style={s.cancel}>
         {/* While the command runs the quiet way out is grey, as a button that cannot be used is: never a faded ghost. */}
         <T variant="action" style={busy ? s.quietOff : s.quiet}>{cancelLabel}</T>
       </Press>}
@@ -155,22 +157,12 @@ function ConfirmSheetBottom({ title, message, confirmLabel, cancelLabel = 'Odust
 export const DIALOG_MAX_WIDTH = 340;
 const EASE_OUT = Easing.bezier(...sys.motion.easeOut);
 
-/**
- * The question as a dialog: a native transparent Modal (it owns focus and Android Back, and covers the status bar) over a
- * dimmed screen, and in it a white card with corner 24 and a soft shadow, at most 340 wide and 24 from every edge. The title
- * names what happens, one sentence says what follows (it scrolls when the person's text size makes it long, with the title and
- * the two commands staying put), then ONE confirm in green (danger red for something that ends) and a quiet way out.
- *
- * MOTION. It opens on a scale from 0.96 to 1 over 200 ms on the decelerating curve (native `Animated`, native driver; rule R4:
- * no Reanimated `exiting`, B22), inside the Modal's own fade (`animationType="fade"`: the window fades in over the system's
- * short animation time, the dim with it). It LEAVES on that same native window fade: the screen is told the question is over
- * the moment it is answered, and the platform lets the dialog's window fade out after React has dropped it. A leaving driven
- * from JS (the plan's 140 ms fade and shrink) would have to keep the card in the tree after its screen believes it is gone;
- * about thirty screen suites assert that it is gone at once, and a card that lingers shows up in their text. Under reduced
- * motion `animationType` is `none` and the card does not scale: it is there, and then it is gone. The window's own fade is the
- * system's, so it also follows the person's "remove animations" setting.
- */
-function ConfirmDialog({ title, message, confirmLabel, cancelLabel = 'Odustani', tone = 'default', onConfirm, onCancel, onClosed,
+/** Native modal owns focus and Android Back. Content scrolls when text is large
+ * while the title and commands stay available. Material, width and motion use
+ * shared defaults. Dismissal settles the request once and returns focus promptly;
+ * reduced motion disables transition movement. Other animation techniques remain
+ * possible when they preserve those behaviors and native lifecycle safety. */
+function ConfirmDialog({ title, message, confirmLabel, cancelLabel = 'Odustanite', tone = 'default', onConfirm, onCancel, onClosed,
   reduced: callerReduced }: ConfirmRequest & { onClosed: () => void; reduced?: boolean }) {
   const systemReduced = useReducedMotion();
   const reduced = callerReduced ?? systemReduced;
@@ -191,7 +183,7 @@ function ConfirmDialog({ title, message, confirmLabel, cancelLabel = 'Odustani',
     <View testID="confirm-dialog" style={s.layer}>
       {/* The dim is the tap-outside area: a tap is a "no", does nothing while the command it started runs, and then it is not visited at all. */}
       <Pressable testID="confirm-sheet-scrim" style={[StyleSheet.absoluteFill, s.dim]} onPress={requestClose} accessible={dismissible}
-        accessibilityRole="button" accessibilityLabel="Zatvori" accessibilityHint={dismissible ? outsideHint(busy, cancelLabel) : 'Zatvori'} />
+        accessibilityRole="button" accessibilityLabel="Zatvorite" accessibilityHint={dismissible ? outsideHint(busy, cancelLabel) : 'Zatvorite'} />
       <Animated.View accessibilityViewIsModal
         style={[s.card, { maxHeight: height - 2 * sys.space.xl }, reduced ? null : { transform: [{ scale }] }]}>
         <T accessibilityRole="header" variant="heading" style={s.title}>{title}</T>
@@ -201,13 +193,13 @@ function ConfirmDialog({ title, message, confirmLabel, cancelLabel = 'Odustani',
         </ScrollView>
         <View style={s.actions}>
           <Press testID="confirm-sheet-confirm" accessibilityRole="button" accessibilityLabel={confirmLabel}
-            accessibilityState={{ disabled: busy, busy }} disabled={busy} haptic={busy ? 'none' : danger ? 'medium' : 'light'}
+            accessibilityState={{ disabled: busy, busy }} disabled={busy}
             onPress={() => confirm(ended)} style={[s.confirm, danger && s.danger]}>
             {busy ? <ActivityIndicator accessibilityElementsHidden importantForAccessibility="no-hide-descendants" color={sys.color.onGreen} /> : null}
             <T variant="action" style={s.onFilled}>{confirmLabel}</T>
           </Press>
           {cancelLabel === null ? null : <Press testID="confirm-sheet-cancel" accessibilityRole="button" accessibilityLabel={cancelLabel}
-            accessibilityState={{ disabled: busy }} disabled={busy} haptic="select" onPress={() => cancel(ended)} style={s.cancel}>
+            accessibilityState={{ disabled: busy }} disabled={busy} onPress={() => cancel(ended)} style={s.cancel}>
             {/* While the command runs the quiet way out is grey, as a button that cannot be used is: never a faded ghost. */}
             <T variant="action" style={busy ? s.quietOff : s.quiet}>{cancelLabel}</T>
           </Press>}

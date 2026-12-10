@@ -1,8 +1,25 @@
 import { AI_CREDITS_UNAVAILABLE } from '../../../src/contracts/aiAvailability.ts';
+import { createAssistantMessageExtractor } from './assistantMessageStream.ts';
+import { createAiProviderStreamRecorder } from './aiPhaseTiming.mjs';
 
 /** Constructed only from the actual provider HTTP status, never provider text. */
 export class GeminiCreditsUnavailableError extends Error {
   constructor() { super(AI_CREDITS_UNAVAILABLE); this.name = 'GeminiCreditsUnavailableError'; }
+}
+
+/** Provider-controlled block details must never become an error message or operator log. */
+const SAFE_GEMINI_BLOCK_REASONS = new Set([
+  'SAFETY', 'BLOCKLIST', 'PROHIBITED_CONTENT', 'SPII', 'OTHER', 'BLOCK_REASON_UNSPECIFIED',
+]);
+
+export class GeminiSafetyBlockedError extends Error {
+  readonly blockReason: string;
+  constructor(rawBlockReason: unknown) {
+    super('GEMINI_SAFETY_BLOCKED');
+    this.name = 'GeminiSafetyBlockedError';
+    this.blockReason = typeof rawBlockReason === 'string' && SAFE_GEMINI_BLOCK_REASONS.has(rawBlockReason)
+      ? rawBlockReason : 'UNKNOWN';
+  }
 }
 
 /** Bounded provider stream. Only the top-level assistantMessage becomes UI text. */
@@ -58,22 +75,65 @@ export function assistantPrefix(input: string): string {
 // The callers already declare the provider's own schema subset, with its UPPERCASE type
 // names, so the adapter forwards types unchanged instead of rewriting them.
 
-/** `responseSchema` takes the provider's own schema subset, which has no
- * `additionalProperties`. Sending it makes the request fail as a whole, and dropping it
- * loosens nothing: each caller's decoder still refuses any key it did not ask for. Every
- * other declared constraint, including enum, nullable, maxItems, minimum and maximum, is
- * part of that subset and is forwarded unchanged. */
-const wireUnsupportedKeywords = new Set(['additionalProperties']);
+/** The live provider wire omits object-key and array-length bounds. The caller's
+ * strict local decoder remains authoritative for unknown keys and item limits;
+ * enum, nullable and numeric bounds are forwarded unchanged. */
+const wireUnsupportedKeywords = new Set(['additionalProperties', 'maxItems', 'minItems']);
 
-function providerSchema(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(providerSchema);
+function providerSchema(value: unknown, isRoot = true): unknown {
+  if (Array.isArray(value)) return value.map(item => providerSchema(item, false));
   if (!value || typeof value !== 'object') return value;
   const result: Record<string, unknown> = {};
   for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
     if (wireUnsupportedKeywords.has(key)) continue;
-    result[key] = providerSchema(item);
+    result[key] = providerSchema(item, false);
+  }
+  if (isRoot && result.type === 'OBJECT' && result.properties && typeof result.properties === 'object' && !Array.isArray(result.properties)) {
+    const propKeys = Object.keys(result.properties as Record<string, unknown>);
+    if (propKeys.includes('assistantMessage') && !Array.isArray(result.propertyOrdering)) {
+      const priority = ['assistantMessage', 'safety', 'dialogue', 'availabilityChange', 'patch', 'facts', 'locationDecision', 'serviceModeChangesJson', 'taxonomyDecisions'];
+      const ordered = [
+        ...priority.filter(k => propKeys.includes(k)),
+        ...propKeys.filter(k => !priority.includes(k)),
+      ];
+      result.propertyOrdering = ordered;
+    }
   }
   return result;
+}
+
+// DEV-only comparison. Keep the frozen request, required fields, type shape and
+// business decoders intact. Move non-critical enum constraints into field
+// descriptions, so Google need not compile all of those constrained choices.
+// No retry, second inference, or change to an already prepared request.
+const JSON_ONLY_MARKER = 'USKOCI_JSON_ONLY_V1:';
+const isDevGeminiProject = (url?: string) => url?.replace(/\/$/, '') === 'https://leqcwgzvjsxugfgzdmth.supabase.co';
+
+export function experimentalGeminiResponseSchema<T>(schema: T, readEnv: (key: string) => string | undefined): T {
+  if (!isDevGeminiProject(readEnv('SUPABASE_URL'))) return schema;
+  const mode = readEnv('USKOCI_GEMINI_SCHEMA_MODE');
+  if (mode === 'json-only-v1') {
+    const root = schema as Record<string, unknown>;
+    return { ...root, description: [JSON_ONLY_MARKER, typeof root.description === 'string' ? root.description : ''].filter(Boolean).join(' ') } as T;
+  }
+  if (mode !== 'compact-v1') return schema;
+  const retained = new Set(['properties.safety', 'properties.conversationIntent.properties.kind', 'properties.locationDecision.properties.action']);
+  function compact(value: unknown, path: string): unknown {
+    if (Array.isArray(value)) return value.map((item, index) => compact(item, path + '.' + index));
+    if (!value || typeof value !== 'object') return value;
+    const node = value as Record<string, unknown>;
+    const result: Record<string, unknown> = Object.fromEntries(Object.entries(node).map(([key, item]) =>
+      [key, compact(item, path ? path + '.' + key : key)]));
+    if (!retained.has(path) && Array.isArray(node.enum) && node.enum.every(item => typeof item === 'string')) {
+      delete result.enum;
+      result.description = [typeof node.description === 'string' ? node.description : '', 'Allowed values: ' + JSON.stringify(node.enum) + '.'].filter(Boolean).join(' ');
+    }
+    return result;
+  }
+  const result = compact(schema, '') as Record<string, unknown>;
+  result.description = [typeof result.description === 'string' ? result.description : '',
+    'USKOCI_COMPACT_V1: Return the same exact required JSON fields; follow all field instructions. assistantMessage first.'].filter(Boolean).join(' ');
+  return result as T;
 }
 
 export function geminiRequestBody(raw: string): string {
@@ -83,13 +143,23 @@ export function geminiRequestBody(raw: string): string {
   if (!generation || typeof generation !== 'object' || Array.isArray(generation)) throw new Error('AI_STREAM_INVALID');
   const mime = generation.responseMimeType;
   const schema = generation.responseSchema;
+  const specifiedTemperature = typeof generation.temperature === 'number' ? generation.temperature : undefined;
   delete generation.temperature;
   delete generation.topP;
   delete generation.topK;
   delete generation.responseMimeType;
   delete generation.responseSchema;
   delete generation.responseFormat;
-  generation.thinkingConfig = { thinkingLevel: 'low' };
+  const incomingThinking = generation.thinkingConfig;
+  delete generation.thinkingConfig;
+  if (incomingThinking && typeof incomingThinking === 'object' && !Array.isArray(incomingThinking)) {
+    generation.thinkingConfig = incomingThinking;
+  } else {
+    generation.thinkingConfig = { thinkingBudget: 0 };
+  }
+  if (specifiedTemperature !== undefined) {
+    generation.temperature = specifiedTemperature;
+  }
   if (mime !== undefined || schema !== undefined) {
     if (mime !== 'application/json' || !schema || typeof schema !== 'object' || Array.isArray(schema)) throw new Error('AI_STREAM_INVALID');
     // Structured output travels in the provider's documented generateContent fields. The
@@ -100,6 +170,38 @@ export function geminiRequestBody(raw: string): string {
     generation.responseSchema = providerSchema(schema);
   }
   return JSON.stringify(payload);
+}
+
+// R06 stores the exact server-owned schema and context as an immutable request
+// recipe. The version marker freezes the transport projection as well: no
+// environment-mode re-read, retry, or changed business decoder on recovery.
+// JSON-only is a DEV experiment, not a relaxation of persisted schema checks.
+export function geminiProviderWireBody(raw: string, projectUrl?: string): { body: string; mode: 'FULL' | 'COMPACT_V1' | 'JSON_ONLY_V1' } {
+  const normalized = geminiRequestBody(raw);
+  const payload = JSON.parse(normalized);
+  const schema = payload.generationConfig?.responseSchema;
+  const description = typeof schema?.description === 'string' ? schema.description : '';
+  if (!description.startsWith(JSON_ONLY_MARKER)) {
+    return { body: normalized, mode: description.includes('USKOCI_COMPACT_V1:') ? 'COMPACT_V1' : 'FULL' };
+  }
+  if (!isDevGeminiProject(projectUrl) || !Array.isArray(payload.contents) || !payload.contents.length)
+    throw new Error('AI_JSON_ONLY_NOT_ADMITTED');
+  // Instructions are server-owned; user messages and private cached context
+  // remain unchanged. The exact same schema is now a textual output guide,
+  // not a provider-enforced grammar. The application still validates the result.
+  const guide = { ...schema };
+  const remainingDescription = description.slice(JSON_ONLY_MARKER.length).trim();
+  if (remainingDescription) guide.description = remainingDescription; else delete guide.description;
+  const contract = 'USKOCI server output contract: Return exactly one JSON object, no markdown. Emit assistantMessage first, then the remaining required fields. Follow the original conversation instructions and this exact field/type/enum contract. Use empty arrays/values only as permitted; never invent facts or citations. JSON encoded strings remain strings. Contract: ' + JSON.stringify(guide);
+  payload.contents = [
+    { role: 'user', parts: [{ text: contract }] },
+    { role: 'model', parts: [{ text: 'Razumeo sam format odgovora; nastavljam postojeći razgovor.' }] },
+    ...payload.contents,
+  ];
+  delete payload.generationConfig.responseSchema;
+  const body = JSON.stringify(payload);
+  if (new TextEncoder().encode(body).byteLength > 10485760) throw new Error('AI_CONTEXT_TOO_LARGE');
+  return { body, mode: 'JSON_ONLY_V1' };
 }
 
 // Closed diagnostic vocabulary. Never emit raw provider messages, metadata, keys or task text.
@@ -174,28 +276,69 @@ async function reportGeminiHttpFailure(response: Response, signal: AbortSignal):
   console.error('GEMINI_STREAM_HTTP_FAILED', response.status, d.status, d.reason, d.field);
 }
 
-/** Provider-reported token usage. Counts only, never content. The provider sends this
- * on the final events; taking the last complete block avoids double counting a
- * cumulative field. A malformed block is ignored rather than allowed to fail a turn
- * that otherwise succeeded: usage is accounting, and accounting must never decide
- * whether a user's answer is delivered. */
+/** Accounted input/output totals, never content. Output includes thinking. Cached
+ * tokens are already part of input: this contract neither adds them nor discounts
+ * them. A cache price adjustment requires its own verified pricing contract. */
 export type GeminiUsage = { promptTokens: number; outputTokens: number; totalTokens: number };
+export type GeminiUsageDetails = {
+  usage: GeminiUsage | null;
+  /** Raw provider prompt count, including its cached subset. */
+  promptTokens: number | null;
+  candidateTokens: number | null; thoughtTokens: number | null;
+  toolUsePromptTokens: number | null; cachedPromptTokens: number | null;
+  totalTokens: number | null;
+};
 
 const wholeCount = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= 10_000_000;
 
+/** One decoder for generateContent and SSE, including failed provider attempts.
+ * https://ai.google.dev/api/generate-content#UsageMetadata
+ * total = prompt + tool-use prompt + candidates + thoughts. Missing optional
+ * output/input counts are only zero when the reported total proves zero residual;
+ * an unexplained residual is never guessed to be thinking. Invalid accounting
+ * stays unknown and must not prevent delivery of an otherwise valid answer. */
+export function decodeGeminiUsage(raw: unknown): GeminiUsageDetails {
+  const metadata = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
+  const count = (value: unknown): number | null => wholeCount(value) ? value : null;
+  const promptTokens = count(metadata.promptTokenCount), candidateTokens = count(metadata.candidatesTokenCount);
+  const totalTokens = count(metadata.totalTokenCount);
+  let thoughtTokens = count(metadata.thoughtsTokenCount), toolUsePromptTokens = count(metadata.toolUsePromptTokenCount);
+  const rawCached = count(metadata.cachedContentTokenCount);
+  const cachedPromptTokens = rawCached !== null && promptTokens !== null && rawCached <= promptTokens ? rawCached : null;
+  if (promptTokens !== null && candidateTokens !== null && totalTokens !== null) {
+    // Only absence permits a proven zero. Explicit null/negative/string values are malformed.
+    if (metadata.thoughtsTokenCount === undefined && (toolUsePromptTokens !== null || metadata.toolUsePromptTokenCount === undefined)
+      && totalTokens === promptTokens + candidateTokens + (toolUsePromptTokens ?? 0)) thoughtTokens = 0;
+    if (metadata.toolUsePromptTokenCount === undefined && (thoughtTokens !== null || metadata.thoughtsTokenCount === undefined)
+      && totalTokens === promptTokens + candidateTokens + (thoughtTokens ?? 0)) toolUsePromptTokens = 0;
+  }
+  let usage: GeminiUsage | null = null;
+  if (promptTokens !== null && candidateTokens !== null && totalTokens !== null
+    && thoughtTokens !== null && toolUsePromptTokens !== null
+    && totalTokens === promptTokens + toolUsePromptTokens + candidateTokens + thoughtTokens) {
+    usage = { promptTokens: promptTokens + toolUsePromptTokens, outputTokens: candidateTokens + thoughtTokens, totalTokens };
+  }
+  return {
+    usage,
+    promptTokens, candidateTokens, thoughtTokens, toolUsePromptTokens, cachedPromptTokens, totalTokens,
+  };
+}
+
 export function geminiUsage(raw: unknown): GeminiUsage | null {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const usage = raw as Record<string, unknown>;
-  const promptTokens = usage.promptTokenCount, outputTokens = usage.candidatesTokenCount, totalTokens = usage.totalTokenCount;
-  if (!wholeCount(promptTokens) || !wholeCount(outputTokens) || !wholeCount(totalTokens)) return null;
-  return { promptTokens, outputTokens, totalTokens };
+  return decodeGeminiUsage(raw).usage;
 }
 
 export async function streamGeminiTask(input: {
   url: string; key: string; body: string; signal?: AbortSignal; onText: (delta: string) => void;
+  /** Closing quote of the extracted message, not provider completion or SQL confirmation. */
+  onTextComplete?: () => void;
   onUsage?: (usage: GeminiUsage) => void;
+  /** Count-only diagnostics, including unknown fields; never interpreted as a measured zero. */
+  onUsageDetails?: (details: GeminiUsageDetails) => void;
   timeoutMs?: 30000;
+  purpose?: 'NEED' | 'WORKER';
+  projectUrl?: string;
 }): Promise<string> {
   const controller = new AbortController();
   let rejectStopped: (error: Error) => void = () => {};
@@ -207,10 +350,25 @@ export async function streamGeminiTask(input: {
   input.signal?.addEventListener('abort', stop, { once: true });
   if (input.signal?.aborted) stop();
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  let lastUsage = decodeGeminiUsage(undefined), receivedCompleteBody = false;
   try {
     if (controller.signal.aborted) throw new Error('AI_STREAM_STOPPED');
-    const response = await Promise.race([fetch(input.url, { method: 'POST', redirect: 'error', signal: controller.signal,
-      headers: { 'x-goog-api-key': input.key, 'Content-Type': 'application/json', Accept: 'text/event-stream' }, body: geminiRequestBody(input.body) }), stoppedIO]);
+    const { body: requestBody, mode } = geminiProviderWireBody(input.body, input.projectUrl);
+    if (input.purpose) console.info('AI_WIRE_SCHEMA_MODE', input.purpose, mode);
+    const timing = input.purpose ? createAiProviderStreamRecorder(input.purpose, Date.now()) : null;
+    const pendingResponse = fetch(input.url, { method: 'POST', redirect: 'error', signal: controller.signal,
+      headers: { 'x-goog-api-key': input.key, 'Content-Type': 'application/json', Accept: 'text/event-stream' }, body: requestBody })
+      .then(response => {
+        // A transport may deliver headers after cancellation already won the race.
+        // No reader owns that response, so release its body here without waiting.
+        if (controller.signal.aborted) {
+          void response.body?.cancel().catch(() => undefined);
+          throw new Error('AI_STREAM_STOPPED');
+        }
+        return response;
+      });
+    const response = await Promise.race([pendingResponse, stoppedIO]);
+    timing?.headers();
     if (!response.ok) {
       await reportGeminiHttpFailure(response, controller.signal);
       if (response.status === 402) throw new GeminiCreditsUnavailableError();
@@ -222,31 +380,60 @@ export async function streamGeminiTask(input: {
     reader = response.body.getReader();
     const decoder = new TextDecoder('utf-8', { fatal: true });
     let buffer = '', raw = '', emitted = '', total = 0, stopped = false;
-    let lastUsage: GeminiUsage | null = null;
+    const assistantMessage = createAssistantMessageExtractor();
+    let messageCompleted = false;
     const event = (value: string) => {
       const lines = value.split('\n').filter(line => line.startsWith('data:')).map(line => line.slice(5).trim());
       if (!lines.length) return;
       const data = JSON.parse(lines.join('\n'));
-      if (data.error || data.promptFeedback?.blockReason) throw new Error('AI_STREAM_REJECTED');
-      // Counts only, and the last complete block wins because the field is cumulative.
-      const usage = geminiUsage(data.usageMetadata);
-      if (usage) lastUsage = usage;
+      if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('AI_STREAM_INVALID');
+      if (data.promptFeedback?.blockReason) throw new GeminiSafetyBlockedError(data.promptFeedback.blockReason);
+      if (data.error) throw new Error('AI_STREAM_REJECTED');
+      const hasUsage = Object.hasOwn(data, 'usageMetadata');
+      // A metadata-only trailer can follow STOP. It cannot supply text or
+      // replace STOP itself, and an explicit invalid trailer clears old counts.
+      if (stopped && !Object.hasOwn(data, 'candidates') && hasUsage) {
+        lastUsage = decodeGeminiUsage(data.usageMetadata);
+        return;
+      }
       if (!Array.isArray(data.candidates) || data.candidates.length > 1) throw new Error('AI_STREAM_INVALID');
+      if (!data.candidates.length) {
+        if (stopped && hasUsage) lastUsage = decodeGeminiUsage(data.usageMetadata);
+        return;
+      }
       const candidate = data.candidates[0];
-      if (!candidate) return;
+      if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) throw new Error('AI_STREAM_INVALID');
+      if (candidate.finishReason && ['SAFETY', 'BLOCKLIST', 'PROHIBITED_CONTENT', 'SPII', 'RECITATION'].includes(candidate.finishReason)) {
+        throw new GeminiSafetyBlockedError(candidate.finishReason);
+      }
+      if (Array.isArray(candidate.safetyRatings) && candidate.safetyRatings.some((rating: any) => rating?.blocked === true))
+        throw new GeminiSafetyBlockedError('SAFETY');
       if (candidate.finishReason && candidate.finishReason !== 'STOP') throw new Error('AI_STREAM_INCOMPLETE');
-      if (candidate.finishReason === 'STOP') stopped = true;
+      if (stopped) throw new Error('AI_STREAM_INVALID');
+      if (candidate.finishReason === 'STOP') {
+        stopped = true;
+        // Cumulative counts before STOP are not proof of final usage. Leave
+        // absent/invalid final counts unknown for existing reconciliation.
+        lastUsage = decodeGeminiUsage(hasUsage ? data.usageMetadata : undefined);
+      }
       for (const part of candidate.content?.parts ?? []) {
         if (part.thought === true) continue;
         if (typeof part.text !== 'string') throw new Error('AI_STREAM_INVALID');
         raw += part.text;
         if (raw.length > 131072) throw new Error('AI_STREAM_TOO_LARGE');
-        const safe = assistantPrefix(raw);
-        if (!safe.startsWith(emitted)) throw new Error('AI_STREAM_INVALID');
-        if (safe.length > emitted.length) {
-          const delta = safe.slice(emitted.length); emitted = safe;
+        // Incremental: each provider byte is scanned once; deltas never split a
+        // surrogate pair and stop at the closing quote of assistantMessage.
+        const delta = assistantMessage.push(part.text);
+        if (delta) {
+          emitted += delta;
           if (controller.signal.aborted) throw new Error('AI_STREAM_STOPPED');
+          timing?.firstText(delta);
           input.onText(delta);
+        }
+        if (!messageCompleted && assistantMessage.complete()) {
+          messageCompleted = true;
+          if (controller.signal.aborted) throw new Error('AI_STREAM_STOPPED');
+          input.onTextComplete?.();
         }
       }
     };
@@ -263,11 +450,18 @@ export async function streamGeminiTask(input: {
     }
     buffer += decoder.decode();
     if (buffer.trim()) event(buffer);
-    if (!stopped || typeof JSON.parse(raw).assistantMessage !== 'string' || JSON.parse(raw).assistantMessage !== emitted) throw new Error('AI_STREAM_INCOMPLETE');
-    // Reported only for a turn that actually completed, and never allowed to fail it.
-    if (lastUsage && input.onUsage) { try { input.onUsage(lastUsage); } catch { /* accounting never breaks delivery */ } }
+    receivedCompleteBody = true;
+    if (!stopped) throw new Error('AI_STREAM_INCOMPLETE');
+    const message = JSON.parse(raw).assistantMessage;
+    if (typeof message !== 'string' || message !== emitted) throw new Error('AI_STREAM_INCOMPLETE');
     return raw;
   } finally {
+    // A fully received provider response can have invalid application JSON but still
+    // consume known tokens. An interrupted body must not settle an intermediate total.
+    if (receivedCompleteBody) {
+      if (input.onUsageDetails) { try { input.onUsageDetails(lastUsage); } catch { /* accounting never breaks delivery */ } }
+      if (lastUsage.usage && input.onUsage) { try { input.onUsage(lastUsage.usage); } catch { /* accounting never breaks delivery */ } }
+    }
     clearTimeout(timeout); input.signal?.removeEventListener('abort', stop); controller.abort();
     void reader?.cancel().catch(() => undefined);
   }

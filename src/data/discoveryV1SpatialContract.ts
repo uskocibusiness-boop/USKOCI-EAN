@@ -1,4 +1,6 @@
+import { calendarInstant } from '../lib/calendarTime';
 import { placeKey, publicBounds, type PublicBounds } from './marketplaceView';
+import { isPublicGrid } from '../lib/publicGrid';
 import { DISCOVERY_V1, type DiscoveryV1Anchor } from './discoveryV1Contract';
 
 export type DiscoveryV1MapPoint = { lat: number; lng: number };
@@ -25,7 +27,6 @@ export type DiscoveryV1PlacesResponse = {
 type Obj = Record<string, unknown>;
 const md5Re = /^[0-9a-f]{32}$/;
 const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const instantRe = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/;
 const invalid = (code: string): never => { throw new Error(code); };
 const object = (value: unknown): Obj => value !== null && typeof value === 'object' && !Array.isArray(value)
   ? value as Obj : invalid('DISCOVERY_V1_SPATIAL_OBJECT');
@@ -40,7 +41,7 @@ const integer = (value: unknown, code: string, min=0) =>
 const number = (value: unknown, code: string) =>
   typeof value === 'number' && Number.isFinite(value) ? value : invalid(code);
 const instant = (value: unknown, code: string) => {
-  const v=text(value,code,64); return instantRe.test(v) && Number.isFinite(Date.parse(v)) ? v : invalid(code);
+  const v=text(value,code,64); return calendarInstant(v) !== null ? v : invalid(code);
 };
 const uuid = (value: unknown, code: string) => {
   const v=text(value,code,36).toLowerCase(); return uuidRe.test(v) ? v : invalid(code);
@@ -48,7 +49,7 @@ const uuid = (value: unknown, code: string) => {
 const filterKey = (value: unknown) => {
   const v=text(value,'DISCOVERY_V1_SPATIAL_FILTER',32); return md5Re.test(v) ? v : invalid('DISCOVERY_V1_SPATIAL_FILTER');
 };
-const coarse = (value:number) => Math.round(value*100)/100===value;
+const coarse = isPublicGrid;
 function point(value: unknown): DiscoveryV1MapPoint {
   const row=object(value); exact(row,['lat','lng'],'DISCOVERY_V1_MAP_POINT_SHAPE');
   const lat=number(row.lat,'DISCOVERY_V1_MAP_POINT'), lng=number(row.lng,'DISCOVERY_V1_MAP_POINT');
@@ -69,7 +70,7 @@ function anchor(value: unknown, key:string):DiscoveryV1Anchor{
   const timeAt=instant(row.timeAt,'DISCOVERY_V1_SPATIAL_ANCHOR_TIME');
   const publishedThrough=instant(row.publishedThrough,'DISCOVERY_V1_SPATIAL_ANCHOR_THROUGH');
   const expiresAt=instant(row.expiresAt,'DISCOVERY_V1_SPATIAL_ANCHOR_EXPIRES');
-  if(Date.parse(timeAt)!==Date.parse(publishedThrough) || Date.parse(expiresAt)-Date.parse(timeAt)!==30*60_000)
+  if(calendarInstant(timeAt)!==calendarInstant(publishedThrough) || calendarInstant(expiresAt)! - calendarInstant(timeAt)! !== 1_800_000_000n)
     invalid('DISCOVERY_V1_SPATIAL_ANCHOR_WINDOW');
   return {version:DISCOVERY_V1,filterKey:key,timeAt,publishedThrough,expiresAt};
 }

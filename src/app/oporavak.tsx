@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { BackHandler, KeyboardAvoidingView, Platform, StyleSheet, View, type ScrollView } from 'react-native';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { BackHandler, KeyboardAvoidingView, Platform, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -41,11 +41,13 @@ export default function PasswordRecoveryScreen() {
   const [validation, setValidation] = useState<RecoveryLinkValidation>(null);
   const recovery = usePasswordRecovery(link, intent?.id ?? null);
   const busy = recovery.state.status === 'saving';
-  const scroller = useRef<ScrollView>(null);
-  const back = () => {
-    if (intent) passwordRecoveryIntent.clear(intent.id);
-    router.replace(user ? '/' : { pathname: '/auth', params: { form: 'login' } });
-  };
+  const scroller = useRef<ScrollViewInstance>(null);
+  // Back clears exactly the link that is open (also after a second link arrived); it depends on nothing else.
+  const intentId = intent ? intent.id : null, userId = user?.id;
+  const back = useCallback(() => {
+    if (intentId !== null) passwordRecoveryIntent.clear(intentId);
+    router.replace(userId !== undefined ? '/' : { pathname: '/auth', params: { form: 'login' } });
+  }, [intentId, router, userId]);
   const newLink = () => router.replace({ pathname: '/auth', params: { form: 'recovery' } });
 
   useEffect(() => {
@@ -58,9 +60,7 @@ export default function PasswordRecoveryScreen() {
       return true;
     });
     return () => subscription.remove();
-    // `back` closes over exactly the values listed (the link that is open included: Back clears THAT one, also after a second link arrived).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [busy, router, user?.id, intent?.id]);
+  }, [busy, back]);
 
   useEffect(() => {
     if (recovery.state.status === 'success' || recovery.state.status === 'error') {

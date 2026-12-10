@@ -20,10 +20,7 @@ export type PublicationDecision = Readonly<{
   publishable: boolean; authoritative: true;
 }>;
 export type PublicationEvaluation = PublicationNotReady | Readonly<{ kind: 'DECISION'; decision: PublicationDecision }>;
-export type PublishNeedCommand = PublicationRequest & Readonly<{
-  decisionSequence: number; responseDeadline: string | null; clientRequestId: string; confirmed: true;
-}>;
 /** Existing B07 receipt; revision and decision are bound by the submitted command. */
 export type PublishNeedReceipt = Readonly<{
-  needId: string; status: 'PUBLISHED'; publishedAt: string; responseDeadline: string | null; idempotentReplay: boolean;
+  needId: string; status: 'PUBLISHED'; publishedAt: string; idempotentReplay: boolean;
 }>;

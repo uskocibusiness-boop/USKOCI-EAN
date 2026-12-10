@@ -153,9 +153,3 @@ export function useMapStyle(): MapStyle | null {
   }, []);
   return style;
 }
-
-/** Tests only: forget what was read. */
-export function forgetMapStyle(): void {
-  retireRead?.();
-  ready = null; pending = null; failedAt = null;
-}

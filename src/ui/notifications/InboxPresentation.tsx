@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 import type { InboxItem, InboxRole } from '../../contracts/inbox';
 import type { InboxState } from '../../data/inboxModel';
@@ -6,8 +6,9 @@ import { trenutak, type Trenutak } from '../../lib/trenutak';
 import { Press } from '../Press';
 import { T } from '../Text';
 import { V2Action } from '../v2/V2Action';
-import { Appear, useAppear } from '../system/Appear';
+import { Appear, useAppear, type AppearList } from '../system/Appear';
 import { FactArt, type FactArtKind } from '../system/FactArt';
+import { Glyph } from '../system/Glyph';
 import { ConversationArt } from '../system/ConversationArt';
 import { layout } from '../system/layout';
 import { neprocitanih } from '../system/plural';
@@ -16,8 +17,9 @@ import { StateView } from '../system/StateView';
 import { Surface } from '../system/Surface';
 import { sys } from '../system/tokens';
 import { usePullRefresh } from '../system/usePullRefresh';
+import { ILLUSTRATION_ASSETS } from '../v3/UskociVisuals';
 import { INBOX_SET_LABEL, canMarkRead, inboxDestination, inboxTaskTitle, readableServerCopy } from './inboxCopy';
-import { ListSkeleton } from './ListSkeleton';
+import { NotificationLoading } from './NotificationLoading';
 import { SwipeToRead, type SwipeableRowHandle } from './SwipeToRead';
 import { TimedRow } from './TimedRow';
 
@@ -25,9 +27,9 @@ import { TimedRow } from './TimedRow';
  * Chronological events, grouped by the server moment, on the one rhythm of the app (UI/UX pass, 2026-10-08, composition spec 4.13):
  * the edge is 20, a day is a group heading (16/24, grey) with 24 above it and 12 under it, and "Označi sve" is the action at the end of
  * the first day's heading, not a row of its own. An event is a `TimedRow`: the picture (32, in a 40 slot) with the unread dot on it, the
- * event in 16/24 with its clock at the end of the same line, and the words under it (two lines at most). Where a tap goes ("Otvara Dogovor")
- * is said to a screen reader and to nobody else: a row that explains what it does is a row that is not clear (the owner's phone, 8 Oct 2026).
- * Rows of a day are parted by the inset line, days by space; no card, no band, no box.
+ * event and clock, task context below, then a quiet cue for a known destination. The whole row remains one target.
+ * Each event now sits on its own white card, matching the reviewed notification composition while the existing read and target
+ * behavior stays on the row's single press.
  *
  * The route/model still own read acknowledgment, target resolution and exact navigation. An event has no actor/avatar contract: none is
  * invented here. An unread row is the one with the dot (and its picture in colour); a pull to the left shows "Pročitano", which settles
@@ -44,18 +46,18 @@ export const INBOX_FILTERS: { label: string; role: InboxRole | null }[] = [
 export const MARK_READ_LABEL = 'Pročitano';
 const MARK_READ_HINT = 'Označava obaveštenje kao pročitano.';
 /** "Označi sve", the word at the end of the first day's heading; the screen reader says the whole of it, and how many that is. */
-const READ_ALL_LABEL = 'Označi sve';
-const readAllSpoken = (unread: number) => `Označi sve kao pročitano, ${neprocitanih(unread)}`;
+const READ_ALL_LABEL = 'Označite sve';
+const readAllSpoken = (unread: number) => `Označite sve kao pročitano, ${neprocitanih(unread)}`;
 /** The same command, in the actions menu of a screen reader (a swipe is never the only way). */
 const MARK_READ_ACTION = 'markRead';
-const MARK_READ_ACTIONS = [{ name: MARK_READ_ACTION, label: 'Označi kao pročitano' }];
+const MARK_READ_ACTIONS = [{ name: MARK_READ_ACTION, label: 'Označite kao pročitano' }];
 
 const EMPTY_TITLE: Record<'ALL' | InboxRole, string> = {
   ALL: 'Još nema obaveštenja',
-  REQUESTER: 'Još nema obaveštenja o tvojim zadacima',
-  WORKER: 'Još nema obaveštenja o tvojim prijavama',
+  REQUESTER: 'Još nema obaveštenja o Vašim zadacima',
+  WORKER: 'Još nema obaveštenja o Vašim prijavama',
 };
-const AGAIN = 'Proveri vezu i pokušaj ponovo. Do tada vidiš poslednja učitana obaveštenja.';
+const AGAIN = 'Proverite vezu i pokušajte ponovo. Do tada vidite poslednja učitana obaveštenja.';
 
 type DayRow = { kind: 'day'; id: string; label: string; first: boolean };
 type EventRow = { kind: 'event'; id: string; item: InboxItem; moment: Trenutak | null; last: boolean };
@@ -95,10 +97,10 @@ export function inboxEventArt(eventType: string, family: string): FactArtKind {
     case 'MESSAGE_RECEIVED': case 'CLARIFICATION_CREATED': case 'CLARIFICATION_ANSWERED': return 'chat';
     case 'REVIEW_RECEIVED': return 'star';
     case 'PRIVATE_ACCESS_GRANTED': return 'lock';
-    case 'OPPORTUNITY_AVAILABLE': case 'NEED_REVISED': case 'NEED_CANCELLED': return 'tasks';
+    case 'OPPORTUNITY_AVAILABLE': case 'NEED_REVISED': case 'NEED_CANCELLED': case 'NEED_SEARCH_ENDED': return 'tasks';
     case 'COMPLETION_REQUIRED': return 'check';
   }
-  return family === 'responses' ? 'offers' : family === 'dogovor' ? 'agreements' : family === 'execution' ? 'check'
+  return family === 'responses' ? 'applications' : family === 'dogovor' ? 'agreements' : family === 'execution' ? 'check'
     : family === 'recovery' ? 'shield' : family === 'opportunities' ? 'tasks' : 'bell';
 }
 
@@ -125,7 +127,6 @@ function InboxRowBase({ item, moment, last, acting, busy, onOpen, onMarkRead, on
   const art = inboxEventArt(item.eventType, item.family);
   const { primary, secondary } = rowCopy(item);
   const when = moment ? `. ${moment.dan}, ${moment.sat}` : '';
-  // Where a tap goes is for a screen reader only; the eye gets the event, the words and the clock.
   const where = inboxDestination(item);
   const markable = canMarkRead(item, !!onMarkRead);
   // One picture, 32: the event's own, a spinner while this row is being opened, and the unread dot on its corner (the dot shares the
@@ -144,6 +145,7 @@ function InboxRowBase({ item, moment, last, acting, busy, onOpen, onMarkRead, on
     accessibilityLabel={`${unread ? 'Nepročitano' : 'Pročitano'}. ${readableServerCopy(item.title)}. ${readableServerCopy(item.body)}${when}`}
     accessibilityHint={where ? `${where}.` : undefined}>
     {secondary ? <T variant="note" tone="muted" numberOfLines={2}>{secondary}</T> : null}
+    {/* Owner, 26.11.2026: the whole row opens its place; a green "Otvorite … →" under it said it twice. The hint stays spoken. */}
   </TimedRow>;
   // Decided when the row mounts and never switched (a stable handler is handed down): a row that is read keeps its element type
   // and slides back, instead of being rebuilt under the finger.
@@ -158,7 +160,7 @@ function DayHeader({ label, first, readAll }: { label: string; first: boolean;
   return <View style={[s.day, first ? s.dayFirst : s.dayLater]}>
     <T variant="bodyStrong" tone="muted" accessibilityRole="header" style={s.dayLabel}>{label}</T>
     {readAll ? <Press accessibilityRole="button" accessibilityLabel={readAllSpoken(readAll.unread)} accessibilityState={{ disabled: readAll.disabled, busy: readAll.busy }}
-      disabled={readAll.disabled} haptic="select" scaleTo={sys.motion.scale.button} onPress={readAll.onPress} style={s.readAll}>
+      disabled={readAll.disabled} scaleTo={sys.motion.scale.button} onPress={readAll.onPress} style={s.readAll}>
       {readAll.busy ? <ActivityIndicator size="small" color={sys.color.green} /> : null}
       <T variant="copy" tone="green" style={s.readAllText}>{READ_ALL_LABEL}</T>
     </Press> : null}
@@ -169,11 +171,11 @@ function DayHeader({ label, first, readAll }: { label: string; first: boolean;
  * One quiet notice at the top of the list: a flat tint, never an orange fill. Only an error offers a way forward, and its button says
  * what it does: after an unconfirmed action it reads the list again, it does not repeat the action.
  */
-function Banner({ title, sentence, retry, retryLabel = 'Pokušaj ponovo', disabled }: {
+function Banner({ title, sentence, retry, retryLabel = 'Pokušajte ponovo', disabled }: {
   title: string; sentence: string; retry?: () => void; retryLabel?: string; disabled: boolean;
 }) {
   return <Surface kind="note" style={s.banner}>
-    <FactArt kind="info" size={24} muted />
+    <Glyph name="info" size={20} tone="muted" />
     <View style={s.bannerCopy}>
       <T variant="bodyStrong" accessibilityRole="alert">{title}</T>
       <T variant="note" tone="muted">{sentence}</T>
@@ -187,7 +189,7 @@ const occurredMs = (item: InboxItem): number | null => { const ms = Date.parse(i
 
 /**
  * Which events are arrivals. `useAppear` settles the first list it is given and animates every id it has not seen; an
- * older page ("Učitaj starija obaveštenja") is also made of ids it has not seen, and those did not arrive, they were
+ * older page ("Učitajte starija obaveštenja") is also made of ids it has not seen, and those did not arrive, they were
  * fetched. So an unseen event is an arrival only when it is newer than the newest one already on screen; every other
  * unseen event is marked seen here, before the rows ask, and stays still. Called once per render, before the rows.
  *
@@ -198,17 +200,25 @@ const occurredMs = (item: InboxItem): number | null => { const ms = Date.parse(i
  */
 function useArrivals(items: readonly InboxItem[], list: string) {
   const appear = useAppear();
-  const newest = useRef<number | null>(null);
-  const shown = useRef(list);
-  if (shown.current !== list) { shown.current = list; newest.current = null; }
-  appear.settle(items.map(item => item.id));
-  const before = newest.current;
-  for (const item of items) {
-    const ms = occurredMs(item);
-    if (ms === null || before === null || ms <= before) appear.isNew(item.id);
-    if (ms !== null && (newest.current === null || ms > newest.current)) newest.current = ms;
-  }
+  // The newest moment on screen and the list it belongs to live in one closure made once (WI-40: no ref in render).
+  const [arrivals] = useState(() => arrivalsOf(appear, list));
+  arrivals.mark(items, list);
   return appear;
+}
+function arrivalsOf(appear: AppearList, initial: string) {
+  let newest: number | null = null, shown = initial;
+  return {
+    mark(items: readonly InboxItem[], list: string) {
+      if (shown !== list) { shown = list; newest = null; }
+      appear.settle(items.map(item => item.id));
+      const before = newest;
+      for (const item of items) {
+        const ms = occurredMs(item);
+        if (ms === null || before === null || ms <= before) appear.isNew(item.id);
+        if (ms !== null && (newest === null || ms > newest)) newest = ms;
+      }
+    },
+  };
 }
 
 export function InboxList({ state, role, onRole, onOpen, onMarkRead, onReadAll, onRefresh, onMore, onSettings, zona, sada }: {
@@ -238,44 +248,49 @@ export function InboxList({ state, role, onRole, onOpen, onMarkRead, onReadAll, 
   // The pull spinner is for a pull only (a tab switched or a read of the screen's own used to raise it: the white dot of 8 Oct 2026).
   const pull = usePullRefresh(onRefresh, loading);
 
-  const banner = unavailable ? <Banner title="Sadržaj više nije dostupan." sentence="Možda je uklonjen ili mu više nemaš pristup." disabled={busy} />
-    : error === 'action' ? <Banner title="Ne znamo da li je radnja uspela." sentence={AGAIN} retry={onRefresh} retryLabel="Osveži obaveštenja" disabled={busy} />
+  const banner = unavailable ? <Banner title="Sadržaj više nije dostupan." sentence="Možda je uklonjen ili mu više nemate pristup." disabled={busy} />
+    : error === 'action' ? <Banner title="Ne znamo da li je radnja uspela." sentence={AGAIN} retry={onRefresh} retryLabel="Osvežite obaveštenja" disabled={busy} />
       : error === 'load' && page ? <Banner title="Obaveštenja nisu osvežena." sentence={AGAIN} retry={onRefresh} disabled={busy} /> : null;
 
   // "Označi sve" stands at the end of the heading of the first day. A list whose first row is not a day (an event that has no readable
   // moment) has no heading to carry it, and then it stands alone above the rows, so it is never missing while something is unread.
   const hasUnread = !!page && page.unreadCount > 0;
-  const readAll = hasUnread ? { unread: page.unreadCount, busy: acting === 'all', disabled: busy, onPress: onReadAll } : undefined;
+  // One object while nothing it carries changes, so the row renderer below keeps its identity across unrelated renders.
+  const readAll = useMemo(() => hasUnread && unreadCount !== undefined
+    ? { unread: unreadCount, busy: acting === 'all', disabled: busy, onPress: onReadAll } : undefined, [hasUnread, unreadCount, acting, busy, onReadAll]);
   const firstIsDay = rows[0]?.kind === 'day';
 
   const header = <View style={s.header}>
     <Segmented appearance="underline" value={role ?? 'ALL'} onChange={key => onRole(key === 'ALL' ? null : key as InboxRole)}
       options={INBOX_FILTERS.map(filter => ({ key: filter.role ?? 'ALL', label: filter.label }))} />
+    {loading && page ? <View accessibilityLiveRegion="polite" style={s.refreshing}>
+      <ActivityIndicator size="small" color={sys.color.green} />
+      <T variant="note" tone="muted">Proveravamo nova obaveštenja…</T>
+    </View> : null}
     {banner}
     {readAll && !firstIsDay && rows.length > 0 ? <DayHeader label="Obaveštenja" first readAll={readAll} /> : null}
   </View>;
 
-  const empty = loading || (!page && !error)
-    ? <View accessibilityLiveRegion="polite" style={s.loading}>
-        <ListSkeleton rows={5} heading />
-        <T variant="meta" tone="muted" style={s.loadingText}>Učitavamo obaveštenja…</T>
-      </View>
-    : !page ? <StateView kind="error" title="Obaveštenja nisu učitana" body="Proveri vezu i pokušaj ponovo da učitaš obaveštenja."
-        primary={{ label: 'Pokušaj ponovo', onPress: onRefresh, disabled: busy }} />
-      // The last loaded list always stays: an error with an empty page is the banner above, never "nothing here".
-      : error ? null
-        // Nothing has come yet (no role chosen): the bell at the size of a door, with the one way to say what should come. A chosen role
-        // that has none yet is a view, and keeps the quiet 96 and no action.
-        : <StateView kind="empty" hero={!role} art="bell" title={EMPTY_TITLE[role ?? 'ALL']}
+  const empty = !page && (loading || !error)
+    ? <NotificationLoading label="Učitavamo obaveštenja…" />
+    : !page ? <StateView kind="error" title="Obaveštenja nisu učitana" body="Proverite vezu i pokušajte ponovo da učitate obaveštenja."
+        primary={{ label: 'Pokušajte ponovo', onPress: onRefresh, disabled: busy }} />
+      // A failed refresh has no current empty result to claim. Keep the last confirmed empty page and date its meaning.
+      : error ? <StateView kind="empty" art="bell" title="U poslednjem pregledu nije bilo obaveštenja"
+          body={error === 'load' ? 'Nismo uspeli da proverimo ima li novih. Osvežite obaveštenja kada budete mogli.'
+            : error === 'page' ? 'Starija obaveštenja nisu učitana.' : 'Ishod radnje još nije potvrđen.'} />
+        // A filtered empty is only this view, not proof that the whole inbox is empty. During a refresh it remains the last confirmed result.
+        : <StateView kind="empty" hero={!role} art="bell" illustration={!role ? ILLUSTRATION_ASSETS.waitingReply : undefined} title={EMPTY_TITLE[role ?? 'ALL']}
             body={!role ? 'Nove prijave, poruke i važne promene stižu ovde.' : undefined}
-            primary={!role ? { label: 'Podesi obaveštenja', onPress: onSettings } : undefined} />;
+            primary={!role ? { label: 'Podesite obaveštenja', onPress: onSettings }
+              : { label: 'Prikažite sva obaveštenja', onPress: () => onRole(null), disabled: busy }} />;
 
   const footer = error === 'page' || page?.hasMore ? <View style={s.footer}>
     {error === 'page' ? <>
       <T variant="note" tone="danger" accessibilityRole="alert">Starija obaveštenja nisu učitana.</T>
       <T variant="note" tone="muted">{AGAIN}</T>
     </> : null}
-    {page?.hasMore ? <V2Action kind="secondary" label="Učitaj starija obaveštenja" loading={paging} disabled={busy && !paging} onPress={onMore} /> : null}
+    {page?.hasMore ? <V2Action kind="secondary" label="Učitajte starija obaveštenja" loading={paging} disabled={busy && !paging} onPress={onMore} /> : null}
   </View> : null;
 
   // One stable row renderer while nothing a row draws has changed, so a switch of the filter or a refresh does not
@@ -285,12 +300,12 @@ export function InboxList({ state, role, onRole, onOpen, onMarkRead, onReadAll, 
     : <Appear animate={appear.isNew(row.item.id)}>
       <InboxRow item={row.item} moment={row.moment} last={row.last} acting={acting === row.item.id} busy={busy}
         onOpen={onOpen} onMarkRead={onMarkRead} onSwipeOpen={onSwipeOpen} />
-    </Appear>, [appear, acting, busy, unreadCount, onOpen, onMarkRead, onSwipeOpen, onReadAll]); // eslint-disable-line react-hooks/exhaustive-deps
+    </Appear>, [appear, acting, busy, readAll, onOpen, onMarkRead, onSwipeOpen]);
 
   return <FlatList data={rows} keyExtractor={rowKey}
     contentContainerStyle={s.content} showsVerticalScrollIndicator={false}
     refreshing={pull.refreshing && !!page} onRefresh={pull.onRefresh}
-    ListHeaderComponent={header} ListEmptyComponent={empty} ListFooterComponent={footer}
+    ListHeaderComponent={header ?? undefined} ListEmptyComponent={empty ?? undefined} ListFooterComponent={footer ?? undefined}
     renderItem={renderItem} />;
 }
 const rowKey = (row: InboxRowModel) => row.id;
@@ -311,6 +326,9 @@ const s = StyleSheet.create({
   // The note of a failed read, on its quiet tint; its picture, words and one action 12 apart.
   banner: { flexDirection: 'row', gap: sys.space.md },
   bannerCopy: { flex: 1, minWidth: 0, gap: sys.space.xs },
+  refreshing: { flexDirection: 'row', alignItems: 'center', gap: sys.space.sm },
+  destination: { flexDirection: 'row', alignItems: 'center', gap: sys.space.xs, paddingTop: sys.space.sm },
+  destinationLabel: { flexShrink: 1 },
   inlineAction: { paddingHorizontal: 0, alignSelf: 'flex-start' },
   // A day: 24 above, and 12 under it before the first row's own 12; the first one stands 12 under the sets and is as high as its action.
   day: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: sys.space.md },
@@ -325,7 +343,4 @@ const s = StyleSheet.create({
   dot: { position: 'absolute', top: 0, right: 0, width: sys.space.sm, height: sys.space.sm, borderRadius: sys.radius.pill, backgroundColor: sys.color.green,
     borderWidth: 1, borderColor: sys.color.surface },
   footer: { paddingTop: sys.space.base, gap: sys.space.sm },
-  // The first read: the rows that are coming, breathing, and the one sentence a screen reader hears.
-  loading: { gap: sys.space.base },
-  loadingText: { textAlign: 'center' },
 });

@@ -1,4 +1,5 @@
-import { useMemo, useRef } from 'react';
+import { useMemo } from 'react';
+import { useCommittedGetter } from '../../hooks/useCommittedGetter';
 import { PanResponder } from 'react-native';
 
 /**
@@ -30,15 +31,14 @@ export const startsSwipe = (dx: number, dy: number): boolean => Math.abs(dx) > S
 
 /** The responder handlers to spread on the view a swipe happens over (the name is the week's, from before the month and the day had one). */
 export function useWeekSwipe(onStep: (step: -1 | 1) => void) {
-  const latest = useRef(onStep);
-  latest.current = onStep;
+  const latest = useCommittedGetter(onStep);
   return useMemo(() => PanResponder.create({
     onMoveShouldSetPanResponder: (_event, gesture) => startsSwipe(gesture.dx, gesture.dy),
     // Once it has the touch the day list's scroll must not take it back mid-swipe.
     onPanResponderTerminationRequest: () => false,
     onPanResponderRelease: (_event, gesture) => {
       const step = swipeStep(gesture.dx, gesture.dy, gesture.vx);
-      if (step) latest.current(step);
+      if (step) latest()(step);
     },
-  }).panHandlers, []);
+  }).panHandlers, [latest]);
 }

@@ -1,22 +1,23 @@
-import type { NeedLocationReceipt, NeedLocationReview, NeedLocationSave, WorkerLocation, WorkerLocationReceipt, WorkerLocationSave } from '../contracts/location';
-import { coarsePosition, locationText, locationPrivateText, normalizeResolvedLocation, normalizeTaskGeography, locationRevision, normalizeNeedLocation, normalizeWorkerLocation, sameNeedLocation, sameWorkerLocation } from '../lib/location';
+import type { NeedLocationReceipt, NeedLocationReview, NeedLocationSave, WorkerLocation } from '../contracts/location';
+import { coarsePosition, locationText, locationPrivateText, normalizeResolvedLocation, normalizeTaskGeography, locationRevision, normalizeNeedLocation, normalizeWorkerLocation, sameNeedLocation } from '../lib/location';
 import { countryCode } from '../lib/market';
 import { sesijaSada } from '../store/sesija';
 import type { Ishod } from './ports';
 import { failure, readReceipt, record, sameId, uuid } from './serverReceipt';
 
 const COPY: Readonly<Record<string, string>> = {
-  AUTH_REQUIRED: 'Prijavi se da urediš lokaciju.',
+  AUTH_REQUIRED: 'Prijavite se da uredite lokaciju.',
   LOCATION_COUNTRY_UNAVAILABLE: 'U ovoj državi priprema lokacije trenutno nije dostupna.',
-  LOCATION_COUNTRY_REQUIRED: 'Izaberi državu lokacije pre čuvanja.',
-  LOCATION_INPUT_INVALID: 'Proveri javno mesto, privatnu adresu i način rada.',
-  LOCATION_CONFIRMATION_REQUIRED: 'Potvrdi lokaciju pre čuvanja.',
+  LOCATION_COUNTRY_REQUIRED: 'Izaberite državu lokacije pre čuvanja.',
+  LOCATION_INPUT_INVALID: 'Proverite javno mesto, privatnu adresu i način rada.',
+  LOCATION_CONFIRMATION_REQUIRED: 'Potvrdite lokaciju pre čuvanja.',
   LOCATION_REVIEW_NOT_FOUND: 'Priprema zadatka nije pronađena.',
   LOCATION_REVIEW_NOT_EDITABLE: 'Ova priprema zadatka više ne može da se menja.',
-  LOCATION_VERSION_CONFLICT: 'Lokacija je u međuvremenu promenjena. Učitaj novo stanje pre čuvanja.',
-  LOCATION_BINDING_CHANGED: 'Mesto je promenjeno. Ponovo označi i potvrdi tačke na mapi.',
-  WORKER_PROFILE_REQUIRED: 'Najpre sačuvaj svoj radni profil.',
+  LOCATION_VERSION_CONFLICT: 'Lokacija je u međuvremenu promenjena. Učitajte novo stanje pre čuvanja.',
+  LOCATION_BINDING_CHANGED: 'Mesto je promenjeno. Ponovo označite i potvrdite tačke na mapi.',
+  WORKER_PROFILE_REQUIRED: 'Najpre sačuvajte svoj radni profil.',
   WORKER_PROFILE_RESTRICTED: 'Lokacija ovog profila trenutno ne može da se menja.',
+  WORKER_AREA_REQUIRES_CONVERSATION: 'Područje rada sada menjate u razgovoru za radni profil.',
 };
 const INVALID = 'LOCATION_INVALID_RESPONSE';
 function review(raw: unknown, accountId: string | undefined, conversationId: string): NeedLocationReview | null {
@@ -54,7 +55,7 @@ function worker(raw: unknown, accountId: string | undefined): WorkerLocation | n
 }
 async function receipt<T>(options: Parameters<typeof readReceipt<T>>[0]): Promise<Ishod<T>> {
   const result = await readReceipt(options);
-  if (!result.ok && result.kod === 'AUTH_ACCOUNT_CHANGED') return failure(result.kod, 'Nalog je promenjen. Ponovo otvori lokaciju.');
+  if (!result.ok && result.kod === 'AUTH_ACCOUNT_CHANGED') return failure(result.kod, 'Nalog je promenjen. Ponovo otvorite lokaciju.');
   if (!result.ok && result.kod === 'AUTH_REQUIRED') return failure(result.kod, COPY.AUTH_REQUIRED);
   return result;
 }
@@ -90,18 +91,5 @@ export const workerLocationClientService = {
     const account = sesijaSada().user?.id;
     return receipt({ rpc: 'rpc_get_worker_location', args: {}, errors: COPY,
       fallback: 'WORKER_LOCATION_READ_FAILED', invalid: INVALID, decode: raw => worker(raw, account) });
-  },
-  save(command: WorkerLocationSave): Promise<Ishod<WorkerLocationReceipt>> {
-    const value = normalizeWorkerLocation(command?.value);
-    if (!value || !locationRevision(command?.expectedRevision)) return invalidInput();
-    if (command.confirmed !== true) return Promise.resolve(failure('LOCATION_CONFIRMATION_REQUIRED', COPY.LOCATION_CONFIRMATION_REQUIRED));
-    const account = sesijaSada().user?.id;
-    return receipt({ rpc: 'rpc_save_worker_location', args: { p_expected_revision: command.expectedRevision, p_confirmed: true, p_value: value },
-      errors: COPY, fallback: 'WORKER_LOCATION_SAVE_UNCONFIRMED', invalid: INVALID, write: true,
-      decode(raw): WorkerLocationReceipt | null {
-        const input = record(raw), location = worker(input?.location, account);
-        if (!input || input.saved !== true || typeof input.idempotentReplay !== 'boolean' || !location || !sameWorkerLocation(value, { operatingCountryCode: location.operatingCountryCode, city: location.city, radiusKm: location.radiusKm, approximatePosition: location.approximatePosition })) return null;
-        return { saved: true, idempotentReplay: input.idempotentReplay, location };
-      } });
   },
 };

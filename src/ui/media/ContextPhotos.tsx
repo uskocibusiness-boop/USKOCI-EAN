@@ -13,16 +13,18 @@ import { T } from '../Text';
 import { FactArt } from '../system/FactArt';
 import { inicijali } from '../../lib/inicijali';
 import { PhotoPages, PhotoViewer } from './PhotoViewer';
+import { V2Action } from '../v2/V2Action';
 
 /** The viewer is shared (both chats' photo tiles open it); it lives in its own file and is re-exported here. */
 export { PhotoViewer, type PhotoReadContext } from './PhotoViewer';
 
 /**
- * Only actual photos lead the detail, and only photos that can be seen (the owner's phone, 8 Oct 2026: a big grey plate with a dot and "1 / 1" stood
- * where a photo that would not load should have been). While a photo is read its page holds a picture of a photo; one that cannot be read is left
- * out, and a task whose photos can none of them be read draws no gallery at all. An authoritative empty list stays absent for either side; a failed
- * read of the LIST draws nothing either (the screen is read again on every visit), so no sentence says something is missing. `owned` is retained
- * for caller compatibility.
+ * A confirmed empty list draws no gallery. Until that answer arrives, a compact
+ * status distinguishes pending/failed reads from an actual task without photos.
+ * Failed pages are still left out (owner's 8 Oct request: no large grey plate or
+ * meaningless "1 / 1"); when none can be read, a compact explicit retry remains.
+ * No image bytes, access decision or persistent cache are owned here. `owned`
+ * is retained for caller compatibility.
  */
 export function NeedPhotos({ needId }: { needId: string; owned?: boolean }) {
   const { user, accountRevision } = useSesija();
@@ -33,7 +35,19 @@ export function NeedPhotos({ needId }: { needId: string; owned?: boolean }) {
   useFocusEffect(useCallback(() => { setLost(previous => previous.size ? new Set() : previous); }, []));
   const lose = useCallback((assetId: string) => setLost(previous => previous.has(assetId) ? previous : new Set(previous).add(assetId)), []);
   const all = editor.data?.photos ?? [], photos = all.filter(photo => !lost.has(photo.assetId));
-  if (!photos.length) return null;
+  if (!photos.length) {
+    const failed = !!editor.error || all.length > 0;
+    if (!editor.loading && !failed) return null;
+    return <View style={galleryStyles.status} testID="task-photo-status">
+      <T variant="note" tone="muted" accessibilityLiveRegion="polite" accessibilityState={{ busy: editor.loading }}>
+        {editor.loading ? 'Učitavanje fotografija…' : 'Fotografije trenutno nisu dostupne.'}
+      </T>
+      {!editor.loading && failed ? <V2Action compact kind="quiet" label="Pokušajte ponovo" onPress={() => {
+        if (editor.error) void editor.refresh();
+        else setLost(new Set());
+      }} /> : null}
+    </View>;
+  }
   // The key is what the task has, not what could be read: a page that is left out does not make the others read their photos again.
   return <NeedPhotoGallery key={`${user?.id}:${accountRevision}:${needId}:${all.map(photo => photo.assetId).join(':')}`}
     needId={needId} photos={photos} onLost={lose} />;
@@ -68,6 +82,7 @@ function NeedPhotoGallery({ needId, photos, onLost }: { needId: string; photos: 
 }
 
 const galleryStyles = StyleSheet.create({
+  status: { gap: 8, paddingVertical: 8 },
   inline: { borderRadius: sys.radius.cardCompact, overflow: 'hidden' },
   overlay: { position: 'absolute', bottom: 12, right: 12 },
   counter: { minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 6,
@@ -99,16 +114,50 @@ async function readOwnProfilePhoto(scope: OwnPhotoScope, profileId: string): Pro
  * every visit read it again and drew the letter meanwhile). Such a face is remembered in memory (`ownPhotoCache`): the description is not asked for again while
  * it is recent, and what is remembered is drawn at once, so there is no stand-in in between. Anyone else's face is read every time, as before.
  */
+// Someone else's photo description (which picture belongs to the profile) is asked once and shared for a few minutes:
+// a list that shows the same person five times sent five equal requests and drew initials, then the photo, on every
+// visit (owner, 23.11.2026). Kept only in memory, per account revision; the image bytes stay in AuthorizedPhoto.
+const OTHER_PHOTO_TTL_MS = 5 * 60_000;
+const otherPhotoKnown = new Map<string, { at: number; read: ProfilePhotoRead }>();
+const otherPhotoInFlight = new Map<string, Promise<Ishod<ProfilePhotoRead>>>();
+function otherPhotoKey(accountId: string | undefined, accountRevision: number, profileId: string) {
+  return `${accountId ?? ''}:${accountRevision}:${profileId}`;
+}
+function knownOtherPhoto(key: string): ProfilePhotoRead | undefined {
+  const known = otherPhotoKnown.get(key);
+  if (!known) return undefined;
+  if (Date.now() - known.at > OTHER_PHOTO_TTL_MS) { otherPhotoKnown.delete(key); return undefined; }
+  return known.read;
+}
+function readOtherPhoto(key: string, profileId: string): Promise<Ishod<ProfilePhotoRead>> {
+  const known = knownOtherPhoto(key);
+  if (known) return Promise.resolve({ ok: true, podatak: known });
+  const pending = otherPhotoInFlight.get(key);
+  if (pending) return pending;
+  const request = mediaClientService.readProfilePhoto(profileId).then(result => {
+    if (result.ok) {
+      otherPhotoKnown.set(key, { at: Date.now(), read: result.podatak });
+      if (otherPhotoKnown.size > 300) otherPhotoKnown.delete(otherPhotoKnown.keys().next().value!);
+    }
+    return result;
+  }).finally(() => { otherPhotoInFlight.delete(key); });
+  otherPhotoInFlight.set(key, request);
+  return request;
+}
+
 export function ProfilePhoto({ profileId, fallback, size, initial, own = false }: { profileId: string; fallback?: ReactNode; size?: number; initial?: string | null;
   own?: boolean }) {
   const { user, accountRevision } = useSesija();
-  const scope = useMemo(() => own && user?.id ? { accountId: user.id, accountRevision } : null, [own, user?.id, accountRevision]);
-  const read = useCallback(() => scope ? readOwnProfilePhoto(scope, profileId) : mediaClientService.readProfilePhoto(profileId), [scope, profileId]);
+  const userId = user?.id;
+  const scope = useMemo(() => own && userId ? { accountId: userId, accountRevision } : null, [own, userId, accountRevision]);
+  const sharedKey = otherPhotoKey(user?.id, accountRevision, profileId);
+  const read = useCallback(() => scope ? readOwnProfilePhoto(scope, profileId) : readOtherPhoto(sharedKey, profileId), [scope, profileId, sharedKey]);
   const editor = useOwnedEditor(read);
+  const shared = scope ? undefined : knownOtherPhoto(sharedKey);
   // The remembered description is the one thing a screen may keep drawing while the profile is asked again. What an earlier read left in the editor is not
   // that: it may have been forgotten since (the photograph was changed or removed), so it counts only once the read that is under way has finished.
   const remembered = scope ? ownPhotoCache.description(scope, profileId) : undefined;
-  const photo = scope ? remembered?.photo ?? (editor.loading ? null : editor.data?.photo ?? null) : editor.data?.photo;
+  const photo = scope ? remembered?.photo ?? (editor.loading ? null : editor.data?.photo ?? null) : editor.data?.photo ?? shared?.photo;
   const box = size ? { width: size, height: size, borderRadius: size / 2, aspectRatio: 1 }
     : { width: 112, height: 132, borderRadius: sys.radius.card, aspectRatio: 112 / 132 };
   // The one way to take letters from a name (lib/inicijali, critique A4): no name, no letters, and the person is drawn.
@@ -121,7 +170,7 @@ export function ProfilePhoto({ profileId, fallback, size, initial, own = false }
   </View>;
   if (photo) return <AuthorizedPhoto assetId={photo.assetId} profileId={profileId} label="Profilna fotografija" own={own}
     contentFit={size ? 'cover' : 'contain'} style={box} pending={standIn} unavailable={size ? standIn : undefined} />;
-  if (editor.loading) return <View accessible accessibilityLabel="Učitavanje fotografije" accessibilityState={{ busy: true }}
+  if (editor.loading && !shared) return <View accessible accessibilityLabel="Učitavanje fotografije" accessibilityState={{ busy: true }}
     style={[box, { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }]}>
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{standIn}</View>
   </View>;

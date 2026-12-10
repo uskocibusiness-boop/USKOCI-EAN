@@ -8,15 +8,15 @@ import { Avatar } from '../system/Avatar';
 import { ScreenChrome } from '../system/ScreenChrome';
 import { Disclosure } from '../system/Disclosure';
 import { FactArt, type FactArtKind } from '../system/FactArt';
+import { FactRow } from '../system/FactRow';
 import { Glyph } from '../system/Glyph';
-import { KeyValueRow } from '../system/KeyValueRow';
-import { ListRow } from '../system/ListRow';
 import { MoneyArt } from '../system/MoneyArt';
+import { MoneySummary } from '../system/MoneySummary';
 import { Section } from '../system/Section';
 import { Segmented } from '../system/Segmented';
 import { sys } from '../system/tokens';
 import { osoba } from '../system/plural';
-import { BEZ_IZNOSA } from '../../lib/novac';
+import { applicationPriceBasisText, BEZ_IZNOSA } from '../../lib/novac';
 import { T } from '../Text';
 
 export type AgreementTab = 'pregled' | 'poruke';
@@ -26,18 +26,13 @@ export function AgreementTabs({ tab, onChange }: { tab: AgreementTab; onChange: 
     value={tab} onChange={onChange} />;
 }
 
-const states: Record<DogovorProjekcija['stanje'], string> = {
-  CONFIRMED: 'Dogovoreno', AWAITING_REQUESTER: 'Čeka se potvrda završetka', COMPLETED: 'Završeno', CANCELLED: 'Otkazano',
-};
-export const agreementStateText = (state: DogovorProjekcija['stanje']) => states[state];
-
 /**
  * What the OTHER person is to me, in the third person, from the Dogovor's own participants (owner, 2026-09-19): their
  * name stands first, so a sentence about me beside it ("Uskočio si") read as if it were about them. The card, the
  * Dogovor's bar and its people rows say it with these words. Empty when the Dogovor does not say.
  */
 export function agreementRole(person: Pick<UcesnikProjekcija, 'uloga'> | null | undefined): string {
-  return person?.uloga === 'narucilac' ? 'Traži pomoć' : person?.uloga === 'uskocer' ? 'Uskače na tvoj zadatak' : '';
+  return person?.uloga === 'narucilac' ? 'Traži pomoć' : person?.uloga === 'uskocer' ? 'Uskače na Vaš zadatak' : '';
 }
 
 /**
@@ -69,13 +64,6 @@ export function agreementTerm({ vremeTekst, stanje }: Pick<DogovorProjekcija, 'v
   return { line: `${text.slice(0, zone.index)}${text.slice(zone.index + zone[0].length)}`.trim(), zone: 'Po vremenu u Srbiji' };
 }
 
-/**
- * A Dogovor on a task for more than one person. Only there does the list of both sides say something the bar does not;
- * on a 1:1 Dogovor the bar already names the one other person (round-1 critique A13).
- */
-export const isGroupAgreement = (agreement: Pick<DogovorProjekcija, 'pokrivenost' | 'ucesnici'>) =>
-  agreement.pokrivenost.ukupno > 1 || agreement.ucesnici.length > 2;
-
 /** How many people this Dogovor covers, said only when it is not the one person the bar already shows (A13). */
 export const agreementPeople = (agreement: Pick<DogovorProjekcija, 'pokrivenost'>): string | null =>
   agreement.pokrivenost.popunjeno === 1 ? null : osoba(agreement.pokrivenost.popunjeno);
@@ -102,8 +90,8 @@ export function AgreementPersonBar({ person, back, right }: { person: UcesnikPro
 export function AgreementFact({ art, label, value, note, basis, money = false }: {
   art: FactArtKind; label: string; value: string; note?: string | null; basis?: string | null; money?: boolean;
 }) {
-  return <View accessible accessibilityLabel={`${label}: ${value}${note ? `, ${note}` : ''}`} style={s.fact}>
-    <View style={s.factArt}>{art === 'money' && money ? <MoneyArt size={24} /> : <FactArt kind={art} size={24} cut="art" tone={art === 'calendar' || art === 'users' ? 'quiet' : 'brand'} />}</View>
+  return <View accessible accessibilityLabel={`${label}: ${value}${money && basis ? ` ${basis}` : ''}${note ? `, ${note}` : ''}`} style={s.fact}>
+    <View style={s.factArt}>{art === 'money' && money ? <MoneyArt size={24} /> : <FactArt kind={art} size={24} cut="art" />}</View>
     <View style={s.factCopy}>
       <T variant="note" style={money ? s.factMoney : s.factValue}>{value}{money && basis ? <T variant="note" tone="muted">{` ${basis}`}</T> : null}</T>
       {note ? <T variant="meta" tone="muted">{note}</T> : null}
@@ -117,7 +105,7 @@ export const agreementTaskPlace = (a: Pick<DogovorProjekcija, 'rezim' | 'putanja
 
 /**
  * The source task of a Dogovor as the chat's compact context draws it: its title, and one explicit way back to it when the
- * authoritative source task id is available. The overview names the same task as the Dogovor's own title and as the row "Otvori zadatak".
+ * authoritative source task id is available. The overview names the same task as the Dogovor's own title and as the row "Otvorite zadatak".
  */
 export function AgreementTaskLink({ agreement: a, onOpenTask, disabled = false }: {
   agreement: DogovorProjekcija;
@@ -125,18 +113,17 @@ export function AgreementTaskLink({ agreement: a, onOpenTask, disabled = false }
   onOpenTask?: () => void; disabled?: boolean;
 }) {
   const title = readableTitle(a.naslov);
-  const taskPlace = agreementTaskPlace(a);
   const content = <View style={s.titleRow}>
     <FactArt kind="document" size={24} cut="art" />
     <View style={s.taskCopy}>
       <T accessibilityRole="header" variant="bodyStrong" style={s.ink}>{title}</T>
-      <T variant="note" tone={onOpenTask ? 'ink' : 'muted'}>{onOpenTask ? 'Otvori zadatak' : 'Zadatak'}</T>
+      <T variant="note" tone={onOpenTask ? 'ink' : 'muted'}>{onOpenTask ? 'Otvorite zadatak' : 'Zadatak'}</T>
     </View>
     {onOpenTask ? <Glyph name="caret-right" size={20} tone="muted" /> : null}
   </View>;
-  return onOpenTask ? <Press accessibilityRole="button" accessibilityLabel={`Otvori zadatak: ${title}`}
+  return onOpenTask ? <Press accessibilityRole="button" accessibilityLabel={`Otvorite zadatak: ${title}`}
     accessibilityHint="Otvara detalje zadatka iz kog je nastao ovaj Dogovor."
-    accessibilityState={{ disabled }} disabled={disabled} haptic="select" onPress={onOpenTask} style={s.hero}>{content}</Press>
+    accessibilityState={{ disabled }} disabled={disabled} onPress={onOpenTask} style={s.hero}>{content}</Press>
     : <View style={s.hero}>{content}</View>;
 }
 
@@ -147,18 +134,25 @@ export function termValue(a: Pick<DogovorProjekcija, 'vremeTekst' | 'stanje'>): 
   const term = agreementTerm(a);
   // The row's label is the word "Termin"; its value does not say it again ("Termin: Termin nije dogovoren").
   if (term.line === NO_TERM) return 'Nije dogovoren';
-  return term.zone ? `${term.line} (po vremenu u Srbiji)` : term.line;
+  return term.line;
 }
 
 /**
- * The accepted terms. In the overview (composition spec 4.9): the section "Uslovi", one row for each of Mesto (the coarse area or "Na daljinu", never the private address), Termin, Dogovoreno ukupno
- * (the one amount, large), Ljudi and Obim, parted by their inset lines and by nothing else. Changing them is the action "Izmeni uslove" of
- * the page's actions, in one place (J1, J15; the title used to carry a second "Izmeni"). A Dogovor without a saved amount says so in words
- * and a Dogovor without an exact term says that, in the words of the term and never as a value. In the chat's compact context (`compact`)
- * the same facts stand as the four small facts of the conversation's header, with no line between them.
+ * Accepted terms of this individual collaboration: the agreed amount, followed by
+ * labeled logistics and scope. Only the public coarse area belongs here. The
+ * separately authorized contact section owns any private address. Missing money
+ * remains a sentence; it must never look like a zero price or payment receipt.
+ * Compact chat keeps its smaller context without another amount panel.
  */
-export function AgreementTerms({ agreement: a, compact = false }: { agreement: DogovorProjekcija; compact?: boolean }) {
+export function AgreementTerms({ agreement: a, compact = false, onProposeTerm }: { agreement: DogovorProjekcija; compact?: boolean; onProposeTerm?: () => void }) {
   const people = osoba(a.pokrivenost.popunjeno);
+  const ownRole = a.ucesnici.find(person => person.viSte)?.uloga;
+  const hourly = a.osnovaCene === 'HOURLY';
+  const priceLabel = ownRole === 'uskocer'
+    ? (hourly ? 'Vaša dogovorena satnica' : a.osnovaCene === 'TOTAL' ? 'Vaša dogovorena zarada' : 'Dogovorena cena')
+    : (hourly ? 'Dogovorena satnica' : a.osnovaCene === 'TOTAL' ? 'Dogovoreni iznos ove saradnje' : 'Dogovorena cena');
+  const sectionTitle = ownRole === 'uskocer' ? 'Vaši dogovoreni uslovi' : 'Dogovoreni uslovi';
+  const priceUnit = applicationPriceBasisText(a.osnovaCene);
   const scope = a.prihvacenObim;
   const term = agreementTerm(a), remote = a.rezim === 'DALJINSKI', amount = a.cena.prikaz;
   if (compact) {
@@ -167,7 +161,7 @@ export function AgreementTerms({ agreement: a, compact = false }: { agreement: D
     return <View style={s.facts}>
       <AgreementFact art={remote ? 'remote' : 'pin'} label="Mesto" value={remote ? 'Na daljinu' : a.putanjaTekst || 'Mesto nije navedeno'} />
       <AgreementFact art="calendar" label="Termin" value={term.line} note={term.zone} />
-      <AgreementFact art="money" label={amount ? 'Dogovoreno ukupno' : 'Cena'} value={amount || BEZ_IZNOSA} basis={amount ? 'ukupno' : null} money={/\d/.test(amount)} />
+      <AgreementFact art="money" label={amount ? priceLabel : 'Cena'} value={amount || BEZ_IZNOSA} basis={amount ? priceUnit : null} money={/\d/.test(amount)} />
       {compactPeople ? <AgreementFact art="users" label="Ljudi" value={compactPeople} /> : null}
       {scope ? longScope(scope)
         ? <Disclosure label="Obim zadatka" hint="Prihvaćeni opis zadatka" art="document">
@@ -180,14 +174,15 @@ export function AgreementTerms({ agreement: a, compact = false }: { agreement: D
     </View>;
   }
   const price = /\d/.test(amount);
-  return <Section title="Uslovi">
+  const termActionLabel = isNoTermText(a.vremeTekst) ? 'Postavite termin' : 'Promenite termin';
+  return <Section title={sectionTitle} action={onProposeTerm ? { label: termActionLabel, onPress: onProposeTerm } : undefined}>
     {a.verzija > 1 ? <T variant="meta" tone="muted" style={s.changedNote}>Uslovi su izmenjeni.</T> : null}
-    <View>
-      <KeyValueRow label="Mesto" value={agreementTaskPlace(a)} />
-      <KeyValueRow label="Termin" value={termValue(a)} />
-      {/* A Dogovor without a saved amount says so in words, in ink, and without "ukupno" beside it. */}
-      <KeyValueRow label={amount ? 'Dogovoreno ukupno' : 'Cena'} value={amount || BEZ_IZNOSA} emphasis={price ? 'price' : undefined} />
-      <KeyValueRow label="Ljudi" value={people} last={!scope} />
+    <View style={s.acceptedFacts}>
+      {price ? <MoneySummary label={priceLabel} amount={amount} basis={priceUnit} />
+        : <FactRow art="money" label="Cena" value={amount || BEZ_IZNOSA} size="detail" />}
+      <FactRow art={remote ? 'remote' : 'pin'} label="Mesto" value={agreementTaskPlace(a)} size="detail" />
+      <FactRow art="calendar" label="Termin" value={termValue(a)} size="detail" />
+      <FactRow art="users" label="Ljudi" value={people} size="detail" />
       {scope ? longScope(scope)
         ? <Disclosure label="Obim zadatka" hint="Prihvaćeni opis zadatka">
           <T selectable>{scope}</T>
@@ -205,32 +200,6 @@ export function AgreementHero(props: Parameters<typeof AgreementTaskLink>[0]) {
   return <View style={s.context}><AgreementTaskLink {...props} /><AgreementTerms agreement={props.agreement} compact /></View>;
 }
 
-/**
- * Both sides of a group Dogovor, each with role and seats; you are marked in words. Rows of the one list (a face is the slot of
- * every row of it), no card and no line but the rows' own. A 1:1 Dogovor does not draw it: the bar names the one other person
- * (round-1 critique A13).
- */
-export function AgreementPeople({ agreement }: { agreement: DogovorProjekcija }) {
-  return <Section title="Ko je u Dogovoru">
-    <View>
-      {/* pkg024a: the read names each side's public profile, so the person you agreed to work with
-          has a face here. Without that id there is nothing to read a photograph by, and the initials
-          stay — an account id must never be handed to the media service in its place. */}
-      {agreement.ucesnici.map((person, index) => <ListRow key={person.id} faceSlot last={index === agreement.ucesnici.length - 1}
-        leading={person.profilId
-          ? <ProfilePhoto profileId={person.profilId} size={56} fallback={<Avatar initials={person.inicijali} size={56} />} />
-          : <Avatar initials={person.inicijali} size={56} />}
-        title={person.ime}
-        subtitle={`${person.uloga === 'narucilac' ? (person.viSte ? 'Ti · tražiš pomoć' : 'Traži pomoć') : person.viSte ? 'Ti · uskačeš' : 'Uskače'}${person.mesta !== null ? ` · ${osoba(person.mesta)}` : ''}`} />)}
-    </View>
-  </Section>;
-}
-
-/** A row that opens in place: the one `Disclosure`, closed until pressed; `expanded` is spoken. */
-export function AgreementSection({ label, summary, art, children }: { label: string; summary?: string; art?: FactArtKind; children: ReactNode }) {
-  return <Disclosure label={label} hint={summary} art={art}>{children}</Disclosure>;
-}
-
 const s = StyleSheet.create({
   ink: { color: sys.color.ink },
   hero: { minHeight: 48, justifyContent: 'center' },
@@ -238,6 +207,7 @@ const s = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: sys.space.sm },
   taskCopy: { flex: 1, minWidth: 0, gap: sys.space.xs },
   facts: { gap: sys.space.xs },
+  acceptedFacts: { gap: sys.space.base },
   changedNote: { marginBottom: sys.space.xs },
   scope: { gap: sys.space.xs, paddingVertical: sys.space.md },
   acceptedScope: { gap: sys.space.xs, paddingTop: sys.space.sm },

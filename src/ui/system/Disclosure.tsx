@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Animated, Easing, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { CaretDown } from 'phosphor-react-native';
 import { Press } from '../Press';
@@ -32,8 +32,7 @@ export function Disclosure({ label, hint, art, expanded, defaultExpanded = false
   const toggle = () => { if (expanded === undefined) setOwn(!open); onToggle?.(!open); };
   return <View style={[divider && s.divider, style]}>
     {/* The hint is a fact about what the row holds ("Tvoj broj je podeljen"), so a screen reader hears it too. */}
-    <Press accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{ expanded: open }} onPress={toggle}
-      haptic="select" scaleTo={0.99} style={[s.row, inset && s.inset]}>
+    <Press accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{ expanded: open }} onPress={toggle} scaleTo={0.99} style={[s.row, inset && s.inset]}>
       {art ? <View style={s.art}><FactArt kind={art} size={26} /></View> : null}
       <View style={s.copy}>
         <T variant="bodyStrong" style={s.label}>{label}</T>
@@ -51,7 +50,7 @@ export function Disclosure({ label, hint, art, expanded, defaultExpanded = false
  */
 export function TurningCaret({ open }: { open: boolean }) {
   const reduced = useReducedMotion();
-  const turn = useRef(new Animated.Value(open ? 1 : 0)).current;
+  const [turn] = useState(() => new Animated.Value(open ? 1 : 0));
   useEffect(() => {
     if (reduced) { turn.setValue(open ? 1 : 0); return; }
     const run = Animated.timing(turn, { toValue: open ? 1 : 0, duration: sys.motion.toggle,

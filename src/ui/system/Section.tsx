@@ -6,7 +6,7 @@ import { layout } from './layout';
 import { useLayoutClass } from './textScale';
 import { sys } from './tokens';
 
-/** The one command a section's title carries: a word at the end of its line ("Ceo raspored", "Uredi mesto"). */
+/** The one command a section's title carries: a word at the end of its line ("Ceo raspored", "Uredite mesto"). */
 export type SectionAction = { label: string; onPress: () => void; accessibilityLabel?: string; testID?: string };
 
 export type SectionProps = {
@@ -38,7 +38,7 @@ export function Section({ title, action, children, testID }: SectionProps) {
   const head = title || touch ? <View style={[s.head, stacked && s.headStacked, touch ? s.headTouch : s.headPlain, !title && s.headBare]}>
     {title ? <T variant="heading" accessibilityRole="header" style={s.title}>{title}</T> : null}
     {action ? <Press testID={action.testID} accessibilityRole="button" accessibilityLabel={action.accessibilityLabel ?? action.label}
-      onPress={action.onPress} haptic="select" scaleTo={sys.motion.scale.button} style={[s.action, stacked && s.actionStacked]}>
+      onPress={action.onPress} scaleTo={sys.motion.scale.button} style={[s.action, stacked && s.actionStacked]}>
       <T variant="copy" tone="green" style={s.actionText}>{action.label}</T>
     </Press> : null}
   </View> : null;

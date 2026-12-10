@@ -1,0 +1,39 @@
+# USKOČI — interna pravna i tehnička priprema
+
+> **Istorijski presek 29.11.2026.** Opisi globalnog svojstva, posebnog editora i ponavljanja izjave zamenjeni su odlukom po usluzi i prijavi u `release-legal-activation-20261130.md`. Brojke i statusi iz ovog fajla nisu aktuelni readback. Ne koristiti za aktivaciju.
+Status: radni paket 29.11.2026, nije pravno odobrenje niti dozvola za objavu. Ne servirati javno. Držati van web publish root-a.
+## Odobrene produktne odluke
+- Operater fizičko lice, Miloš Šljivić, Novi Sad, Srbija; javno ime odobreno. Kontakt podrska@uskoci.rs. Adresa i registracioni status: proveriti obavezu, ne objavljivati kućnu adresu bez osnova.
+- Srbija, 18+, jedan nalog, jedna reputacija. Objavljuju se potrebe; radni profil nije katalog ponuda. Privatni i poslovni korisnici, uključujući ovlašćene predstavnike. Trenutno besplatno; buduće pretplate samo za one koji prihvataju zadatke, bez automatskog duga.
+- Jedna izjava o svojstvu, bez ponavljanja modalnog pitanja za svaki zadatak. Sačuvani status vidljiv i promenljiv pre obavezujuće radnje; nema automatskog izbora PRIVATE. Bez novog taba. Ne mešati status pružaoca sa statusom operatera.
+## P0 — pravne tačke pre javnog rada
+Potvrditi primenljivost elektronske trgovine, člana 28 ZZP (35/2026), registracije operatera, posredovanja pri zapošljavanju, obaveznih identifikacionih podataka, regulisanih kategorija. Raniji upiti institucijama ne znače odobrenje. Ne lažirati counsel_reference. Ako potrebno, advokat u Srbiji potvrđuje. Zakonska odgovornost operatera ostaje.
+## Tehnički ugovor
+1. Pronaći stvarni worker profile model i postojeće komande za objavu/prijavu/izbor; ne uvoditi paralelne ugovorne tokove. Dodati server-autorizovanu, verzionisanu izjavu PRIVATE/BUSINESS, uz UNKNOWN za stare profile, bez podrazumevanog lažnog statusa. Za BUSINESS prikupljati samo propisane podatke (identitet, ovlašćenje, poslovna adresa, kontakt, registracioni i stručni podaci kada su primenljivi); privatna adresa van javnog prikaza. Izjava nije APR verifikacija.
+2. Pri aktiviranju radnog profila prikazati izbor; kasnija promena u podešavanjima. Kod prijave i izbora prikazati važeće svojstvo i link za izmenu, bez ponovljenog pitanja. Pre prve obavezujuće radnje obezbediti sve relevantne informacije i upis verzije izjave uz ponudu/odgovarajući Dogovor. Promena ne menja stare zapise. Proveriti trenutak ugovaranja iz postojećeg server koda: ako je prijava obavezujuća, ne čekati nastanak Dogovora. Kod BUSINESS obezbediti informacije o potrošačkim pravima, predugovorna obaveštenja, trajni nosač podataka, obrazac odustanka i odvojeni izričiti zahtev za raniji početak kada treba. Nema unapred čekiranih potvrda. Potrošački režim zavisi i od svrhe naručioca; ne uskraćivati prava pogrešnom oznakom.
+3. Glavni parametri rangiranja i njihova relativna važnost: izvesti iz stvarnog query/sort koda, dokumentovati uz prikaz rezultata. Ne vraćati HITNO, available_now ni zastarelu dostupnost radi pravnog teksta.
+4. Pravni acceptance: postojeća public.account_legal_acceptance_events i private.legal_document_versions. Prikazati važeće, dostupne dokumente pre prihvatanja. Evidencija verzije, SHA256, vreme, korisnik i vrsta radnje. Uslovi prihvaćeni, politika pročitana; zaseban opoziv pristanak kada potreban. Pre AI prenosa ličnih podataka prikazati svrhu i primaoca, pribaviti izričitu dozvolu za Apple, ne mešati OS dozvolu sa pravnim osnovom. Aktivacija tek nakon provere realnih URL-ova i pravnog teksta. Nacrt se ne prihvata.
+5. Brisanje: postojeća account_closure infrastruktura; zahtev se prima i sa otvorenim Dogovorom. Kontrolisati opoziv sesija i zabranu daljeg pristupa, javnu vidljivost, kompletan katalog, Storage, Auth, obrađivače, rezervne kopije, očuvanje samo nužnih dokaza i preostale rokove. Ne prijavljivati uspeh pre izvršenja. Javna stranica mora omogućiti zahtev bez aplikacije. Email prijem, verifikacija podnosioca, evidencija, rezultat i zakonski rok. Test ponovljenih zahteva, prekida i retry.
+6. Izvoz: postojeći data_export_requests i private.data_export_artifacts, proveriti katalog i polja, tuđe podatke, pristup, privremeni privatni artifact i vremenski ograničen link. Pravo na kopiju nije identično prenosivosti. Omogućiti i ručni zakonski kanal. Izveštaj bez tajni, tuđih preciznih adresa i internog bezbednosnog materijala.
+7. Retention: vidi poseban interni dokument. Prvo inventar i dry-run, zatim test u lokalnoj kopiji/DEV na namenskim test podacima; tek posle odobrenja aktivirati. Ne prepisivati kontrolne hash-eve naslepo. Proveriti RLS, privatne RPC, redaction, hold, izuzetak i restore. Nema destruktivnih SQL izmena u ovoj reviziji.
+8. Moderacija: report sadržaja i osobe, block, pregled odluke, kontakt, zaštita maloletnih, nedozvoljene kategorije, operator audit; test sa dva naloga. Ne obećavati 24/7. Potrošačke reklamacije i prijave privatnosti razdvojiti po rokovima.
+## Evidencija obrade / radna procena rizika (nije zaključena DPIA)
+| Svrha | Podaci | Predloženi osnov | Rizik i zaštita |
+|---|---|---|---|
+| Nalog i Dogovor | identitet, email, profil, status, zadatak, cena, termin | ugovor/predugovorne radnje | neovlašćen pristup: RLS, validacija servera, opoziv |
+| Matching i lokacija | sposobnosti, geografija, termin | ugovor; opcione dozvole zasebno | proganjanje: približna pre Dogovora, tačna samo ovlašćenim, bez pozadinskog praćenja |
+| AI tekst/glas | neophodan kontekst, audio po izboru | proveriti ugovornu nužnost ili pristanak | neočekivano otkrivanje: minimizacija, redakcija, obaveštenje/dozvola, bez automatskog ugovaranja |
+| Moderacija i bezbednost | prijave, logovi, dokazi | legitiman interes/propis, proveriti LIA | pogrešna sankcija, predugo čuvanje: ljudski pregled, prigovor, rokovi |
+| Zakonska prava | zahtevi, potvrde, neophodni dokazi | zakonska obaveza/pravni zahtev | krađa identiteta: srazmerna provera, ograničen pristup |
+Radni inventar (potvrditi stvarne entitete, DPA, regione, podobrađivače, transfer, rokove i naloge):
+- Supabase — Auth, DB, Storage, Edge
+- Gemini — AI (tekst i primenljivi speech tok; posebno utvrditi model, billing i zadržavanje)
+- LocationIQ — geokodiranje i mapa; proveriti tile izvore
+- Expo / FCM / APNs prema stvarnim buildovima — push
+- AWS SES — email; ImprovMX i Gmail — prijem podrške
+- OpenAI nije potvrđen kao aktivni obrađivač; proveriti izvršni tok, ne tvrditi da je aktivan bez dokaza.
+Dovršiti evidenciju iz čl.47 ZZPL prema stvarnom stanju, DPIA po čl.54 i LIA, procenu DPO obaveze, ugovore/transfer, plan incidenta (Poverenik po čl.52 u primenljivom roku; obavestiti pogođene po čl.53 kad je potrebno). Bez marketinških obrada u V1. Dokumentovati rokove backupa, povrat podataka i obradu izvan Srbije. Google Data Safety i Apple privacy labels popuniti prema proveri stvarnih SDK-ova i tokova, ne nacrtu.
+## Read-only stanje 29.11.2026.
+DEV: 0 aktivnih legal verzija, 0 aktivnih retention setova, 0 retention pravila, 15 obaveznih klasa, 0 aktivnih processor map setova; retention_ai_source_ready=false, closure_erasure_binding_v5=null, data_export_policy_binding=null. Nema aktivacije iz ovog PR.
+## Kriterijum završetka
+Testovi pristupa, registracije, obe uloge, privatnog i poslovnog Dogovora (i promena statusa), obaveštenja, legal prihvatanja, odbijanja AI dozvole, exporta, potpunog brisanja test naloga, hold, retry, backup restore, pregled stvarnih javnih URL, Google Data Safety. Dokazi i potvrda operatera, bez fiktivnog pravnog odobrenja. Izvor: ZZPL https://www.paragraf.rs/propisi/zakon_o_zastiti_podataka_o_licnosti.html ; ZZP https://www.paragraf.rs/propisi/zakon-o-zastiti-potrosaca-2026.html ; ZET https://www.paragraf.rs/propisi/zakon_o_elektronskoj_trgovini.html ; Google https://support.google.com/googleplay/android-developer/answer/13327111 ; Apple https://developer.apple.com/app-store/review/guidelines/

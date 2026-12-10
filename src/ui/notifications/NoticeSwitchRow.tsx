@@ -10,7 +10,7 @@ export const MIXED_WORDS = 'Delimično uključeno. Pojedinosti su u Naprednom.';
 /**
  * One switch of the notification settings: the same row as `SettingsSwitchRow` (the whole row is the switch, one focus stop, a green track
  * and a white thumb, the hairline under it), with the one thing that row cannot do: speak a name other than the one it draws. The settings
- * hold the same words twice, "Prijave i poruke" under "Kad objavljuješ" and under "Kad uskačeš" (one screen for both sets, the approved
+ * hold the same words twice, "Prijave i poruke" under "Kad objavljujete" and under "Kad uskačete" (one screen for both sets, the approved
  * blueprint of 8 Oct 2026, P4), and a screen reader that hears "Prijave i poruke" twice cannot tell which is which.
  *
  * It goes away when `SettingsSwitchRow` takes a spoken name of its own (the proposal is in the round's report: `src/ui/settings` is not
@@ -20,12 +20,12 @@ export function NoticeSwitchRow({ label, spoken, value, mixed = false, disabled 
   label: string; spoken?: string; value: boolean; mixed?: boolean; disabled?: boolean; onChange: (value: boolean) => void; last?: boolean;
 }) {
   return <Press accessibilityRole="switch" accessibilityLabel={spoken ?? label} accessibilityHint={mixed ? MIXED_WORDS : undefined}
-    accessibilityState={{ checked: value, disabled }} disabled={disabled} haptic={disabled ? 'none' : 'select'} scaleTo={sys.motion.scale.none}
+    accessibilityState={{ checked: value, disabled }} disabled={disabled} scaleTo={sys.motion.scale.none}
     onPress={() => onChange(!value)} style={s.row}>
     <View style={s.heading}>
       <T variant="bodyStrong" tone={disabled ? 'muted' : 'ink'} style={s.label}>{label}</T>
-      <View style={s.control} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-        <Switch value={value} disabled={disabled} onValueChange={onChange}
+      <View style={s.control} pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+        <Switch value={value} disabled={disabled}
           trackColor={{ false: sys.color.lineStrong, true: sys.color.green }} thumbColor={sys.color.surface}
           ios_backgroundColor={sys.color.lineStrong} />
       </View>

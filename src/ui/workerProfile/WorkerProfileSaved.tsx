@@ -1,137 +1,144 @@
 import { useState, type ReactNode } from 'react';
-import { StyleSheet, Switch, View } from 'react-native';
+import { workerAreasLabel } from '../../contracts/workerAreas';
+import { StyleSheet, View } from 'react-native';
 import { T } from '../Text';
 import { Press } from '../Press';
 import { cityLabel } from '../profile/cityLabel';
 import { FactArt } from '../system/FactArt';
-import { ClockArt } from '../system/ClockArt';
+import { Glyph } from '../system/Glyph';
 import { layout, ruleWidth } from '../system/layout';
 import { ListRow } from '../system/ListRow';
-import { Surface } from '../system/Surface';
-import { sys } from '../system/tokens';
-import { InfoTitle } from '../settings/InfoTitle';
+import { profileLift, sys } from '../system/tokens';
 import { SettingsGroup, SettingsRow } from '../settings/SettingsPresentation';
 import { V2Action } from '../v2/V2Action';
 import { NameDifference, namesDiffer } from './NameDifference';
-import type { WorkerDraft } from './workerProfileDraft';
-import { skillsLine, toolsAndVehiclesNote } from './workerProfileFacts';
+import type { WorkerProfileView } from './workerProfileDraft';
+import type { WorkerExecutionModeView } from '../../hooks/useWorkerExecutionModes';
+import type { WorkerAiPart } from './workerProfileFacts';
+import { serviceHandoffText } from '../../contracts/serviceHandoff';
+import { workerProviderCapacityLabel } from '../../contracts/workerProviderCapacityReview';
+import { savedServiceScope, savedServiceScopeText, type WorkerSavedService } from '../../contracts/workerSavedServices';
 
-/** The places the saved profile opens: the area and the week of a worker. */
-export type SavedProfilePath = '/profil/lokacija' | '/profil/dostupnost';
-/** The parts of the profile a row opens the editor of. */
-export type SavedProfilePart = 'skills' | 'tools' | 'vehicles';
+/** The existing area entry is the only profile-specific navigation fallback. */
+export type SavedProfilePath = '/profil/lokacija';
 
-/** Short equipment lists fit in their row; longer lists have a disclosure. */
-export const KIT_INLINE_MAX = 3;
-/** Number of skill chips shown before the disclosure. */
+/** Number of services shown before the disclosure. */
 export const SKILL_CHIPS_MAX = 8;
 
-/** The switch "Mogu odmah": its state, what it does when it is touched, and whether it is saving or the last save failed. The route owns the save. */
-export type AvailableNowControl = { value: boolean; onChange: (value: boolean) => void; busy?: boolean; failed?: boolean };
-
 /**
- * The saved card reads all canonical facts. Disclosures reveal long lists without
+ * The saved card reads the current profile facts. Disclosures reveal long lists without
  * entering an editor or sending a command. Editing is an explicit conversation action.
- * The route owns status, available-now writes and restrictions on a suspended profile.
+ * The route owns status, the AI entry and restrictions on a suspended profile.
  */
 export function WorkerProfileSaved({ draft, status, disabled, navigate, openConversation, accountName = null, onUseAccountName, nameWorking = false,
-  face, rating, availableNow, readOnly = false }: {
-  draft: WorkerDraft; status: ReactNode; disabled: boolean; navigate: (path: SavedProfilePath) => void;
-  /** The assistant fills the profile in with the person: the white button at the end. Without it the button is not drawn. */ openConversation?: () => void;
-  /** A suspended profile remains readable; its area and week cannot be edited. */ readOnly?: boolean;
+  face, rating, readOnly = false, executionModes, refreshModes, showConversationAction = true, confirmMap }: {
+  draft: WorkerProfileView; status: ReactNode; disabled: boolean; navigate: (path: SavedProfilePath) => void;
+  /** A part opens as local context in the same owned AI conversation. */ openConversation?: (part?: WorkerAiPart) => void;
+  /** Hide the generic entry when the route already supplies its main conversation action. */ showConversationAction?: boolean;
+  /** A suspended profile remains readable; its area cannot be edited. */ readOnly?: boolean;
   /** The name of the account, when it could be read. */ accountName?: string | null;
   /** Writes the account's name into the work profile; without it the difference is only said. */ onUseAccountName?: () => void;
   /** That write is in flight. */ nameWorking?: boolean;
   /** The face in the card: the photo, or what stands in for it. */ face?: ReactNode;
   /** The rating in the card (a line, or nothing). */ rating?: ReactNode;
-  /** The switch "Mogu odmah"; without it the row says its state and cannot be touched. */ availableNow?: AvailableNowControl;
+  executionModes?: WorkerExecutionModeView; refreshModes?: () => void;
+  /** A separate, explicit confirmation of the saved area's approximate point. */ confirmMap?: () => void;
 }) {
   const grad = draft.grad.trim() ? cityLabel(draft.grad) : '';
-  const area = grad ? (draft.radius ? `${grad} · ${draft.radius} km` : grad) : '';
+  const area = draft.workAreas?.length ? workerAreasLabel(draft.workAreas) : grad ? (draft.radius ? `${grad} · do ${draft.radius} km` : grad) : '';
   const name = accountName?.trim() || draft.ime.trim();
-  const kinds = skillsLine(draft.vestine);
+  const confirmed = executionModes?.kind === 'confirmed' ? executionModes.modes : [];
+  const onSite = confirmed.includes('ON_SITE'), remote = confirmed.includes('REMOTE');
+  const services = executionModes?.kind === 'confirmed' || executionModes?.kind === 'unconfirmed' ? executionModes.services : undefined;
+  const modeLabel = onSite && remote ? 'Na lokaciji i na daljinu' : onSite ? 'Na lokaciji' : remote ? 'Na daljinu'
+    : executionModes?.kind === 'loading' ? 'Učitavamo način rada…'
+      : executionModes?.kind === 'unconfirmed' ? 'Još nije potvrđen' : 'Trenutno nije dostupan';
   return <View testID="worker-profile-saved" style={s.saved}>
-    {name || kinds || draft.biografija.trim() ? <Surface kind="panel" testID="worker-profile-card" style={s.card}>
-      <T variant="meta" tone="muted">Tvoj radni profil</T>
-      <View style={s.cardRow}>
-        <View style={s.face}>{face}</View>
-        <View style={s.cardCopy}>
-          {name ? <T variant="bodyStrong" accessibilityRole="header" style={s.ink}>{name}</T> : null}
-          {kinds ? <T variant="note" tone="muted">{kinds}</T> : null}
-          {rating}
+    <View style={s.identity}>
+      {name || draft.biografija.trim() ? <View testID="worker-profile-card" style={s.card}>
+        <View style={s.cardRow}>
+          <View style={s.face}>{face}</View>
+          <View style={s.cardCopy}>
+            {name ? <T variant="title" accessibilityRole="header" style={s.ink}>{name}</T> : null}
+            {status}
+          </View>
+          {/* Owner, 26.11.2026: editing is the pencil of the card, not a green button in the middle of the page. */}
+          {openConversation && showConversationAction && !readOnly ? <Press accessibilityRole="button" accessibilityLabel="Uredite radni profil"
+            accessibilityHint="Otvara razgovor za izmenu profila." disabled={disabled} onPress={() => { if (!disabled) openConversation(); }} style={s.edit}><Glyph name="edit" size={22} tone="ink" /></Press> : null}
         </View>
-      </View>
-      {draft.biografija.trim() ? <Biography text={draft.biografija} /> : null}
-    </Surface> : null}
-    {openConversation && !readOnly ? <V2Action label="Uredi kroz razgovor" tone="neutral" disabled={disabled} onPress={openConversation} /> : null}
-    {status}
+        {draft.biografija.trim() ? <Biography text={draft.biografija} /> : null}
+        {rating ? <View style={s.rating}><View pointerEvents="none" style={s.identityRule} />{rating}</View> : null}
+      </View> : null}
+      {name || draft.biografija.trim() ? null : status}
+    </View>
     {onUseAccountName && namesDiffer(draft.ime, accountName)
       ? <NameDifference workName={draft.ime} accountName={accountName!} disabled={disabled || nameWorking || readOnly} working={nameWorking} onUse={onUseAccountName} /> : null}
     {/* What the worker does and where: two rows of ONE group, every picture in the same slot, every title at the same edge. */}
-    <SettingsGroup>
-      <SkillsRow skills={draft.vestine} />
-      {readOnly ? <ListRow title="Gde" value={area || 'Nije navedeno'} leading={<FactArt kind="pin" size={32} />} />
-        : <SettingsRow label="Gde" value={area || undefined} detail={area ? undefined : 'Izaberi gde želiš da radiš'} icon={<FactArt kind="pin" size={32} />}
-          disabled={disabled} onPress={() => navigate('/profil/lokacija')} last />}
-    </SettingsGroup>
-    <SettingsGroup title="Kada">
-      {availableNow && !readOnly
-        ? <ListRow leading={<ClockArt size={32} quiet={disabled} />} title="Mogu odmah"
-          subtitle={availableNow.failed ? 'Nije sačuvano. Pokušaj ponovo.' : availableNow.busy ? 'Čuvamo…' : undefined}
-          trailing={<Switch testID="worker-available-now" value={availableNow.value} disabled={disabled || !!availableNow.busy} onValueChange={availableNow.onChange}
-            accessibilityLabel="Mogu odmah" trackColor={{ true: sys.color.green, false: sys.color.control }} thumbColor={sys.color.surface} />} />
-        : <ListRow leading={<ClockArt size={32} quiet />} title="Mogu odmah" value={draft.dostupanOdmah ? 'Uključeno' : 'Isključeno'} />}
-      {!readOnly ? <SettingsRow label="Nedeljni raspored" icon={<FactArt kind="calendar" size={32} />} disabled={disabled} onPress={() => navigate('/profil/dostupnost')} last /> : null}
-    </SettingsGroup>
-    {/* The tools and the vehicles are information only; that is the sentence behind the "ⓘ" at the title, not a chip or a line on the screen. */}
-    <View testID="worker-profile-kit" style={s.group}>
-      <InfoTitle title="Oprema" testID="worker-kit-info" info={[toolsAndVehiclesNote()]} />
+    <View testID="worker-profile-work-card" style={s.sectionCard}>
+      <T variant="heading" accessibilityRole="header">Šta i gde radite</T>
       <SettingsGroup>
-        <KitRow label="Alat" art="tool" items={draft.alati} />
-        <KitRow label="Vozila" art="vehicle" items={draft.vozila} last />
+        <SkillsRow skills={draft.vestine} services={services} loading={executionModes?.kind === 'loading'} />
+        <ListRow title="Način rada" subtitle={modeLabel} leading={<FactArt kind={remote && !onSite ? 'remote' : 'tasks'} size={32} />}
+          last={!onSite && !grad} />
+        {executionModes?.kind === 'unavailable' && refreshModes ? <V2Action label="Proverite način rada" tone="neutral" kind="quiet" compact onPress={refreshModes} /> : null}
+        {/* An old saved area does not turn a confirmed REMOTE-only service into a visit. */}
+        {onSite ? readOnly ? <ListRow title="Područje dolaska" value={area || 'Nije navedeno'} leading={<FactArt kind="pin" size={32} />} />
+          : <SettingsRow label="Područje dolaska" value={area || undefined} detail={area ? undefined : 'Recite gde dolazite na zadatak'} icon={<FactArt kind="pin" size={32} />}
+            disabled={disabled} onPress={() => openConversation ? openConversation('area') : navigate('/profil/lokacija')} last />
+          : grad ? <ListRow title="Grad profila" value={grad} leading={<FactArt kind="pin" size={32} />} last /> : null}
       </SettingsGroup>
     </View>
+    {/* Signed work areas already own their territory and center; this separate editor only changes the legacy city point. */}
+    {onSite && !draft.workAreas?.length && !readOnly && confirmMap ? <V2Action label="Potvrdite tačku na mapi" tone="neutral" kind="quiet" compact disabled={disabled}
+      onPress={() => { if (!disabled) confirmMap(); }} /> : null}
   </View>;
 }
 
-/** All skills are readable; the disclosure changes only presentation. */
-function SkillsRow({ skills }: { skills: readonly string[] }) {
+function SkillsRow({ skills, services, loading }: { skills: readonly string[]; services?: readonly WorkerSavedService[]; loading?: boolean }) {
   const [expanded, setExpanded] = useState(false);
-  const shown = expanded ? skills : skills.slice(0, SKILL_CHIPS_MAX);
+  // The owned reader replaces the names as well as the details. A stale local
+  // conversation/draft must not add services to a newer authoritative read.
+  const names = services ? services.map(service => service.service) : skills;
+  const shown = expanded ? names : names.slice(0, SKILL_CHIPS_MAX);
   return <View testID="worker-skills-row" style={s.skillsRow}>
     <View style={s.slot}><FactArt kind="tasks" size={32} /></View>
     <View style={s.skillsCopy}>
-      <T variant="bodyStrong">Šta radiš</T>
-      {skills.length
-        ? <View testID="worker-profile-skills" style={s.chips}>
-          {shown.map((skill, index) => <View key={`${index}:${skill}`} style={s.chip}><T selectable variant="note" style={s.chipText}>{skill}</T></View>)}
+      <T variant="bodyStrong">Usluge</T>
+      {names.length
+        ? <View testID="worker-profile-skills" style={s.pills}>
+          {/* Owner, 26.11.2026: each service one compact pill; a remote service carries the globe; only what still waits says so. */}
+          {shown.map((skill, index) => {
+            const detail = services?.find(service => service.service === skill);
+            const modes = detail?.modes ?? [];
+            // WI-20: ON_SITE, REMOTE and BOTH read differently, from confirmed modes only.
+            const scope = savedServiceScope(detail);
+            const remoteOnly = scope === 'REMOTE';
+            const capacity=workerProviderCapacityLabel(detail?.providerCapacity?.capacity);
+            const waiting = detail && (!modes.length || modes.some(mode => mode.status !== 'CONFIRMED') || detail.providerCapacity?.capacity==='UNKNOWN');
+            return <View key={`${index}:${skill}`} style={[s.pill, waiting && s.pillWaiting]}
+              accessible accessibilityLabel={`${skill}${scope ? `, ${savedServiceScopeText[scope]}` : ''}${capacity ? `, ${capacity}` : ''}${waiting ? `, ${detail?.status === 'PENDING' ? 'čeka potvrdu' : 'nije potvrđeno'}` : ''}`}>
+              {remoteOnly || scope === 'BOTH' ? <FactArt kind="remote" size={18} /> : null}
+              <T variant="note" style={s.pillText}>{skill}</T>
+              {scope === 'BOTH' ? <T testID="worker-saved-service-scope" variant="meta" tone="muted">i na lokaciji</T> : null}
+              {capacity?<T testID="worker-saved-service-capacity" variant="meta" tone="muted">{capacity}</T>:null}
+              {waiting && (!modes.length||modes.some(mode=>mode.status!=='CONFIRMED')) ? <T testID="worker-saved-service-status" variant="meta" tone="muted">{detail?.status === 'PENDING' ? 'čeka potvrdu' : 'nije potvrđeno'}</T> : null}
+              {modes.find(mode => mode.handoff) ? <T testID="worker-saved-service-handoff" variant="meta" tone="muted">
+                {serviceHandoffText(modes.find(mode => mode.handoff)!.handoff!)}</T> : null}
+            </View>;
+          })}
         </View>
         : <T variant="note" tone="muted">Nema sačuvanih veština.</T>}
-      {skills.length > SKILL_CHIPS_MAX ? <Disclosure label="Veštine" expanded={expanded} onPress={() => setExpanded(value => !value)} /> : null}
+      {names.length > 0 && !services ? <T variant="note" tone="muted">{loading ? 'Učitavamo detalje usluga…' : 'Detalji po uslugama trenutno nisu dostupni.'}</T> : null}
+      {names.length > SKILL_CHIPS_MAX ? <Disclosure label="Veštine" expanded={expanded} onPress={() => setExpanded(value => !value)} /> : null}
     </View>
     <View pointerEvents="none" style={s.rule} />
   </View>;
 }
 
-/** A long equipment list opens in place without entering an editor. */
-function KitRow({ label, art, items, last = false }: { label: string; art: 'tool' | 'vehicle'; items: readonly string[]; last?: boolean }) {
-  const [expanded, setExpanded] = useState(false);
-  const inline = items.length > 0 && items.length <= KIT_INLINE_MAX;
-  return <View>
-    <ListRow title={label} leading={<FactArt kind={art} size={32} />} last={last || items.length > KIT_INLINE_MAX}
-      subtitle={inline ? items.join(', ') : items.length === 0 ? 'Nije navedeno' : undefined}
-      value={items.length > KIT_INLINE_MAX ? String(items.length) : undefined} />
-    {items.length > KIT_INLINE_MAX ? <View style={s.details}>
-      {expanded ? items.map((item, index) => <T key={`${index}:${item}`} selectable variant="note">{item}</T>) : null}
-      <Disclosure label={label} expanded={expanded} onPress={() => setExpanded(value => !value)} />
-    </View> : null}
-  </View>;
-}
-
 function Disclosure({ label, expanded, onPress }: { label: string; expanded: boolean; onPress: () => void }) {
-  return <Press accessibilityRole="button" accessibilityLabel={`${expanded ? 'Prikaži manje' : 'Prikaži sve'}: ${label}`}
-    accessibilityState={{ expanded }} onPress={onPress} haptic="select" style={s.disclosure}>
-    <T variant="note" style={s.ink}>{expanded ? 'Prikaži manje' : 'Prikaži sve'}</T>
+  return <Press accessibilityRole="button" accessibilityLabel={`${expanded ? 'Prikažite manje' : 'Prikažite sve'}: ${label}`}
+    accessibilityState={{ expanded }} onPress={onPress} style={s.disclosure}>
+    <T variant="note" style={s.ink}>{expanded ? 'Prikažite manje' : 'Prikažite sve'}</T>
   </Press>;
 }
 
@@ -139,29 +146,34 @@ function Biography({ text }: { text: string }) {
   const [expanded, setExpanded] = useState(false);
   const long = Array.from(text).length > 240;
   return <View style={s.group}>
-    <T variant="bodyStrong">O meni</T>
-    <T selectable variant="note" numberOfLines={long && !expanded ? 4 : undefined}>{text}</T>
+    <T selectable variant="body" numberOfLines={long && !expanded ? 4 : undefined}>{text}</T>
     {long ? <Disclosure label="O meni" expanded={expanded} onPress={() => setExpanded(value => !value)} /> : null}
   </View>;
 }
 
 const s = StyleSheet.create({
   ink: { color: sys.color.ink },
-  saved: { gap: sys.space.xl },
-  card: { gap: sys.space.md, padding: sys.space.base },
+  saved: { gap: layout.gutter },
+  identity: { gap: sys.space.base },
+  card: { ...profileLift, backgroundColor: sys.color.surface, borderRadius: 24, padding: layout.gutter, gap: sys.space.base },
   cardRow: { flexDirection: 'row', alignItems: 'center', gap: sys.space.md },
   face: { alignItems: 'center', justifyContent: 'center' },
   cardCopy: { flex: 1, minWidth: 0, gap: sys.space.xs },
+  rating: { gap: sys.space.md },
+  identityRule: { height: ruleWidth, backgroundColor: sys.color.line },
+  sectionCard: { ...profileLift, backgroundColor: sys.color.surface, borderRadius: 24, padding: layout.gutter, gap: sys.space.md },
   slot: { width: layout.slot, alignItems: 'center', justifyContent: 'center' },
-  skillsRow: { flexDirection: 'row', alignItems: 'center', gap: sys.space.md, paddingVertical: sys.space.md, minHeight: layout.rowMin },
+  skillsRow: { flexDirection: 'row', alignItems: 'flex-start', gap: sys.space.md, paddingVertical: sys.space.md, minHeight: layout.rowMin },
   skillsCopy: { flex: 1, minWidth: 0, gap: sys.space.sm },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: sys.space.sm },
-  chip: { minHeight: 32, maxWidth: '100%', justifyContent: 'center', paddingHorizontal: sys.space.md, paddingVertical: sys.space.xs,
-    borderRadius: sys.radius.pill, backgroundColor: sys.color.wash },
-  chipText: { color: sys.color.ink, flexShrink: 1 },
-  // The title of the equipment and its rows stand 12 apart, as every `Section` does.
+  services: { gap: sys.space.sm },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: sys.space.sm },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: sys.radius.pill,
+    backgroundColor: sys.color.wash, maxWidth: '100%', flexShrink: 1 },
+  pillWaiting: { borderWidth: 1, borderColor: sys.color.lineStrong, backgroundColor: sys.color.surface },
+  pillText: { color: sys.color.ink, fontWeight: '600', flexShrink: 1 },
+  edit: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start' },
+  serviceDetail: { gap: sys.space.xs },
   group: { gap: layout.group },
-  details: { marginLeft: layout.slot + sys.space.md, gap: sys.space.sm },
   disclosure: { minHeight: layout.touch, justifyContent: 'center', alignSelf: 'flex-start' },
   // The divider is not a border: it begins where the words begin, like the one of a `ListRow`.
   rule: { position: 'absolute', left: layout.slot + sys.space.md, right: 0, bottom: 0, height: ruleWidth, backgroundColor: sys.color.line },

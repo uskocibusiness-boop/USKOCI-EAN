@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useEffectEvent, useInsertionEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { BackHandler, KeyboardAvoidingView, Linking, Platform, StyleSheet, View, type ScrollView, type TextInput } from 'react-native';
+import { BackHandler, KeyboardAvoidingView, Linking, Platform, StyleSheet, View, type ScrollViewInstance, type TextInputInstance } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 
 import { T } from '../ui/Text';
@@ -14,7 +14,7 @@ import { RestrictedAccountScreen } from '../ui/auth/RestrictedAccountPanel';
 import { authCopy } from '../ui/auth/authCopy';
 import { defaultAuthMethods } from '../ui/auth/authMethods';
 import {
-  authFieldMessages, firstInvalidField, isEmailAddress, tidyCity, validateAuthForm, type AuthFieldErrors, type AuthFieldName,
+  authFieldMessages, firstInvalidField, isEmailAddress, validateAuthForm, type AuthFieldErrors, type AuthFieldName,
 } from '../ui/auth/authValidation';
 import { publicSupportMailto } from '../ui/auth/supportContact';
 
@@ -28,6 +28,7 @@ import { entryIntentClientService } from '../data/entryIntentClientService';
 import { potvrdiRazlogOdjave, sesijaSada, useSesija } from '../store/sesija';
 import { useEntrySplashReady } from '../hooks/useEntrySplashReady';
 import { signupConfirmationIntent } from '../store/signupConfirmationIntent';
+import { completeSignupConfirmation } from '../data/signupConfirmationClientService';
 import type { SignupReturnKind } from '../data/signupConfirmationReturn';
 
 type Rezim = 'LOGIN' | 'SIGNUP';
@@ -40,16 +41,18 @@ type FailureNext = 'HAVE_ACCOUNT' | 'RESEND' | null;
 export default function AuthScreen() {
   const params = useLocalSearchParams<{ form?: string }>();
   const [entryFocusRevision, refreshEntryFocus] = useState(0);
-  const entryScope = useRef({ focused: true, revision: 0, form: params.form });
-  if (entryScope.current.form !== params.form) {
-    entryScope.current.form = params.form;
-    entryScope.current.revision++;
-  }
-  const entryRevision = entryScope.current.revision;
+  // One entry incarnation per route form and per focus (WI-40: a token held as state, not a counter bumped during render).
+  // A callback of an older incarnation compares its token with the committed one and does nothing.
+  const [entryToken, setEntryToken] = useState(() => ({ form: params.form }));
+  let entryRevision = entryToken;
+  if (entryToken.form !== params.form) { entryRevision = { form: params.form }; setEntryToken(entryRevision); }
+  const entryScope = useRef({ focused: true, revision: entryRevision as object });
+  useInsertionEffect(() => { entryScope.current.revision = entryRevision; });
   useFocusEffect(useCallback(() => {
     entryScope.current.focused = true;
     refreshEntryFocus(value => value + 1);
-    return () => { entryScope.current.focused = false; entryScope.current.revision++; };
+    // Leaving retires every callback of this incarnation at once; the next render publishes a fresh one.
+    return () => { entryScope.current.focused = false; entryScope.current.revision = {}; setEntryToken(token => ({ form: token.form })); };
   }, []));
   const [otvoren, setOtvoren] = useState(params.form === 'login' || params.form === 'recovery');
   const [entrySeen, setEntrySeen] = useState(!otvoren);
@@ -64,7 +67,6 @@ export default function AuthScreen() {
 
   const [ime, setIme] = useState('');
   const [prezime, setPrezime] = useState('');
-  const [grad, setGrad] = useState('');
   const [email, setEmail] = useState('');
   // Signing up asks for the password once (design proposal N2): the eye on the field shows it, so a typo can be seen and
   // fixed there, and a second field that had to match the first is gone.
@@ -74,7 +76,9 @@ export default function AuthScreen() {
   const [confirmationRequired, setConfirmationRequired] = useState(true);
 
   const commands = useAuthFormCommand();
-  const radi = commands.busy;
+  const [confirmingSignup, setConfirmingSignup] = useState(false);
+  const confirmingId = useRef<number | null>(null);
+  const radi = commands.busy || confirmingSignup;
   // Gated on `otvoren` alone, this 10-second read only started once the sheet had finished opening,
   // after the 760ms doorway and after up to 5s of writing the chosen intent — so the worst case
   // between the tap and a field you could type in was about sixteen seconds of spinner. It now
@@ -85,10 +89,11 @@ export default function AuthScreen() {
   // closed sign-up). A read that is slow or fails leaves the form fully usable and says so quietly, under the form, with a way to
   // try again (owner, on the phone and on the emulator, 2026-10-07: "Ne možemo da proverimo dostupne načine prijave" locked it).
   // While the read is made again (the app came back to the front) the last answer stands, so nothing flickers.
-  const lastRead = useRef<AuthAvailability | null>(null);
-  if (availability.status === 'ready') lastRead.current = availability.data;
-  const methods: AuthAvailability = availability.status === 'ready' ? availability.data : lastRead.current ?? defaultAuthMethods();
-  const check: AuthCheck = availability.status === 'error' ? 'failed' : availability.status === 'ready' || lastRead.current ? 'done' : 'loading';
+  const [lastRead, setLastRead] = useState<AuthAvailability | null>(null);
+  if (availability.status === 'ready' && lastRead !== availability.data) setLastRead(availability.data);
+  const known = availability.status === 'ready' ? availability.data : lastRead;
+  const methods: AuthAvailability = known ?? defaultAuthMethods();
+  const check: AuthCheck = availability.status === 'error' ? 'failed' : known ? 'done' : 'loading';
   /** What the commands may rely on: a fresh answer if there is one, otherwise what the form offers by default. */
   const offered = () => availability.current() ?? defaultAuthMethods();
 
@@ -97,20 +102,19 @@ export default function AuthScreen() {
   const [fieldErrors, setFieldErrors] = useState<AuthFieldErrors>({});
   const [failureNext, setFailureNext] = useState<FailureNext>(null);
   const returnedSignup = useSyncExternalStore(signupConfirmationIntent.subscribe, signupConfirmationIntent.snapshot, signupConfirmationIntent.serverSnapshot);
-  const [signupReturn, setSignupReturn] = useState<{ kind: SignupReturnKind; accountRevision: number } | null>(null);
+  const [signupReturn, setSignupReturn] = useState<{ kind: SignupReturnKind | 'AUTO_LOGIN_FAILED'; accountRevision: number } | null>(null);
   const clearFeedback = () => { setGreska(null); setPoruka(null); setFieldErrors({}); setFailureNext(null); };
-  const signOutReason = useSesija().signOutReason;
+  const { signOutReason, isLoaded: authLoaded } = useSesija();
   // Owner decision 2026-10-07: a restricted account is its own screen, not a line of red text under the form. Nobody is signed
   // in then, so there is no private support to open; "Obrati se podršci" is drawn only when the owner has given a public address.
   const supportUrl = publicSupportMailto();
-  const inputRefs: Record<AuthFieldName, RefObject<TextInput | null>> = {
-    ime: useRef<TextInput>(null), prezime: useRef<TextInput>(null), grad: useRef<TextInput>(null),
-    email: useRef<TextInput>(null), lozinka: useRef<TextInput>(null),
-  };
+  const imeInput = useRef<TextInputInstance>(null), prezimeInput = useRef<TextInputInstance>(null);
+  const emailInput = useRef<TextInputInstance>(null), lozinkaInput = useRef<TextInputInstance>(null);
+  const inputRefs: Record<AuthFieldName, RefObject<TextInputInstance | null>> = { ime: imeInput, prezime: prezimeInput, email: emailInput, lozinka: lozinkaInput };
 
   // Every callback is an event, including a second link to the same form. It never starts an Auth command.
-  useEffect(() => {
-    if (!returnedSignup) return;
+  const applyReturnedSignup = useEffectEvent(() => {
+    if (!returnedSignup || !authLoaded) return;
     const owner = sesijaSada();
     // Native intent publishes before Router brings a covered Auth screen back into focus.
     if (!owner.user && !entryScope.current.focused) return;
@@ -121,16 +125,35 @@ export default function AuthScreen() {
         setSignupReturn({ kind: returnedSignup.kind, accountRevision: owner.accountRevision });
         scroller.current?.scrollTo?.({ y: 0, animated: false });
       });
-      // An existing sign-in/signup/resend owns its result. Do not queue a later form reset over it.
-      if (!applied) setSignupReturn(null);
+      if (!applied) return; // An in-flight Auth command retains ownership; retry after it settles.
+      if (returnedSignup.kind === 'RETURNED') {
+        const tokens = signupConfirmationIntent.takeTokens(returnedSignup.id);
+        if (tokens) {
+          const id = returnedSignup.id;
+          const focusRevision = entryScope.current.revision;
+          confirmingId.current = id;
+          setConfirmingSignup(true);
+          const current = () => confirmingId.current === id && entryScope.current.focused &&
+            entryScope.current.revision === focusRevision;
+          void completeSignupConfirmation(tokens, current).catch(() => {
+            if (current() && !sesijaSada().user) setSignupReturn({ kind: 'AUTO_LOGIN_FAILED', accountRevision: owner.accountRevision });
+          }).finally(() => {
+            if (confirmingId.current === id) {
+              confirmingId.current = null;
+              setConfirmingSignup(false);
+            }
+          });
+        } else setSignupReturn({ kind: 'INVALID_LINK', accountRevision: owner.accountRevision });
+      }
     }
     signupConfirmationIntent.clear(returnedSignup.id);
     // Focus may arrive after the callback. Keystrokes and command completion must not replay it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [returnedSignup?.id, entryFocusRevision]);
+  });
+  // The same triggers as before; the body reads the values of the render that runs it (WI-40).
+  useEffect(() => { applyReturnedSignup(); }, [returnedSignup?.id, entryFocusRevision, authLoaded, commands.busy]);
 
   // A session the provider ended because the account is restricted shows that screen, once.
-  useEffect(() => {
+  const showRestricted = useEffectEvent(() => {
     if (signOutReason?.kind !== 'RESTRICTED_ACCOUNT') return;
     const shown = commands.changeForm(() => {
       setPreparedIntent(null); setRezim('LOGIN'); setFaza('RESTRICTED');
@@ -139,11 +162,12 @@ export default function AuthScreen() {
     });
     // While an Auth command runs the form cannot change; `radi` re-runs this once it has settled.
     if (shown) potvrdiRazlogOdjave(signOutReason.revision);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signOutReason?.kind, signOutReason?.revision, commands.changeForm, radi]);
+  });
+  // The same triggers as before; the body reads the values of the render that runs it (WI-40).
+  useEffect(() => { showRestricted(); }, [signOutReason?.kind, signOutReason?.revision, commands.changeForm, radi]);
 
   const handledRouteForm = useRef(params.form);
-  useEffect(() => {
+  const consumeRouteForm = useEffectEvent(() => {
     if (handledRouteForm.current === params.form) return;
     handledRouteForm.current = params.form;
     if (params.form !== 'login' && params.form !== 'recovery') return;
@@ -157,8 +181,9 @@ export default function AuthScreen() {
       setLozinka(''); clearFeedback();
       setOtvoren(true);
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params.form, commands.changeForm]);
+  });
+  // The same triggers as before; the body reads the values of the render that runs it (WI-40).
+  useEffect(() => { consumeRouteForm(); }, [params.form, commands.changeForm]);
 
   // One step back, for the arrow and for the phone's Back: any step after the form returns to the sign-in form, and the form
   // itself, in either mode (they are two sides of one screen), closes the sheet and shows the entry again.
@@ -168,15 +193,15 @@ export default function AuthScreen() {
     else setOtvoren(false);
     clearFeedback();
   });
+  const retreatOnBack = useEffectEvent(() => { retreat(); });
   useEffect(() => {
     if (!otvoren) return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      retreat();
+      if (!confirmingId.current) retreatOnBack();
       return true;
     });
     return () => subscription.remove();
-    // `retreat` closes over exactly the values listed; the subscription is renewed whenever one of them changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // The subscription is still renewed whenever one of these changes (the same order of Back listeners as before).
   }, [commands.changeForm, otvoren, faza]);
 
   function otvori(mode: Rezim = 'LOGIN') {
@@ -216,7 +241,7 @@ export default function AuthScreen() {
   /**
    * The entry's two halves choose what the person has come to do. A person who has chosen is a person who has no account yet
    * more often than not, so the form opens on creating one (design proposal N2) with the choice kept as one sentence; the
-   * switch on the form is one touch away from signing in. `changing` is that sentence's own "Promeni": the same write of the
+   * switch on the form is one touch away from signing in. `changing` is that sentence's own "Promenite": the same write of the
    * same choice, but it must not move the form, clear what was typed or close anything.
    */
   async function izaberiNameru(intent: 'REQUESTER' | 'WORKER', selection?: EntryIntentSelection, changing = false) {
@@ -228,14 +253,15 @@ export default function AuthScreen() {
       setPreparedIntent({ intent, accountRevision: sesijaSada().accountRevision });
       if (changing) return;
       setRezim('SIGNUP'); setFaza('EMAIL'); clearFeedback(); setOtvoren(true);
-    }, () => { if (current()) setGreska('Izbor nije sačuvan. Pokušaj ponovo.'); });
+    }, () => { if (current()) setGreska('Izbor nije sačuvan. Pokušajte ponovo.'); });
   }
 
   async function emailAkcija() {
+    if (confirmingId.current) return;
     const ready = offered();
     if (!(rezim === 'SIGNUP' ? ready.emailSignup : ready.emailPassword)) return;
     // What is missing or wrong is said under the field it is about, before anything is sent; the first such field takes the focus.
-    const problems = validateAuthForm(rezim, { ime, prezime, grad, email, lozinka });
+    const problems = validateAuthForm(rezim, { ime, prezime, email, lozinka });
     const first = firstInvalidField(problems);
     if (first) {
       clearFeedback();
@@ -255,7 +281,7 @@ export default function AuthScreen() {
       }
       const result = await authClientService.signUp({
         email: email.trim(), password: lozinka,
-        firstName: ime.trim(), lastName: prezime.trim(), city: tidyCity(grad),
+        firstName: ime.trim(), lastName: prezime.trim(),
       });
       return result.hasSession;
     }, hasSession => {
@@ -279,7 +305,7 @@ export default function AuthScreen() {
       await authClientService.resendSignupConfirmation(email.trim());
     }, () => {
       setSignupReturn(null);
-      setPoruka('Ako email čeka potvrdu, stići će nova poruka. Proveri i neželjenu poštu.');
+      setPoruka('Ako email čeka potvrdu, stići će nova poruka. Proverite i neželjenu poštu.');
     }, error => prijaviGresku(error));
   }
 
@@ -290,7 +316,7 @@ export default function AuthScreen() {
       await authClientService.sendPhoneOtp({ phone: telefon.trim() });
     }, () => {
       setFaza('OTP');
-      setPoruka('Poslali smo ti kod.');
+      setPoruka('Poslali smo Vam kod.');
     }, error => prijaviGresku(error));
   }
 
@@ -322,25 +348,26 @@ export default function AuthScreen() {
 
   // Each way in starts at its own top: the switch scrolls the form back up, so the fields of the longer one are never hidden
   // above where the shorter one had been scrolled to (the form is one surface, so it is the same ScrollView that rewinds).
-  const scroller = useRef<ScrollView>(null);
+  const scroller = useRef<ScrollViewInstance>(null);
   const switchWay = (next: Rezim) => commands.changeForm(() => {
     setRezim(next); clearFeedback(); setSignupReturn(null);
     scroller.current?.scrollTo?.({ y: 0, animated: false });
   });
   const onValue = (name: AuthFieldName, value: string) => commands.changeForm(() => {
-    ({ ime: setIme, prezime: setPrezime, grad: setGrad, email: setEmail, lozinka: setLozinka })[name](value);
+    ({ ime: setIme, prezime: setPrezime, email: setEmail, lozinka: setLozinka })[name](value);
     // What was said about a field is not true any more once it is edited; neither is the answer to the last command.
     setFieldErrors(current => {
       if (current[name] === undefined) return current;
-      const { [name]: _gone, ...rest } = current;
+      const rest = { ...current }; delete rest[name];
       return rest;
     });
     if (name === 'email' || name === 'lozinka') { setGreska(null); setFailureNext(null); }
   });
 
-  const failureAction = failureNext === 'HAVE_ACCOUNT' ? { note: 'Možda već imaš nalog.', label: authCopy.signIn, onPress: () => { switchWay('LOGIN'); } }
-    : failureNext === 'RESEND' ? { label: 'Pošalji ponovo potvrdu', onPress: () => { void ponoviPotvrduEmaila(); } } : null;
+  const failureAction = failureNext === 'HAVE_ACCOUNT' ? { note: 'Možda već imate nalog.', label: authCopy.signIn, onPress: () => { switchWay('LOGIN'); } }
+    : failureNext === 'RESEND' ? { label: 'Pošaljite ponovo potvrdu', onPress: () => { void ponoviPotvrduEmaila(); } } : null;
   const signupClosed = rezim === 'SIGNUP' && !methods.emailSignup;
+  const emailAvailable = rezim === 'SIGNUP' ? methods.emailSignup : methods.emailPassword;
   const toSignIn = <PrimaryButton title={authCopy.backToSignIn} onPress={nazadNaEmail} busy={radi} />;
 
   // What the step shows and the one green command that stands in the foot of the sheet. Every step has exactly one.
@@ -355,10 +382,9 @@ export default function AuthScreen() {
       </>;
       footer = toSignIn;
     } else {
-      content = <AuthFormStep way={rezim} onWay={switchWay} emailOpen={methods.emailPassword} signUpOpen={methods.emailSignup}
+      content = <AuthFormStep way={rezim} onWay={switchWay} emailOpen={emailAvailable} signUpOpen={methods.emailSignup}
         phoneOpen={methods.phoneOtp} intent={selectedIntent} onIntentChange={next => { void izaberiNameru(next, undefined, true); }}
-        values={{ ime, prezime, grad, email, lozinka }} onValue={onValue}
-        onCityBlur={() => { const tidy = tidyCity(grad); if (tidy !== grad) commands.changeForm(() => setGrad(tidy)); }}
+        values={{ ime, prezime, email, lozinka }} onValue={onValue}
         errors={fieldErrors} failure={greska} failureAction={failureAction} notice={poruka} confirmEmail={methods.emailConfirmationRequired}
         signupReturn={signupReturn?.accountRevision === session.accountRevision && rezim === 'LOGIN' ? signupReturn.kind : null}
         onResendConfirmation={() => void ponoviPotvrduEmaila()}
@@ -366,10 +392,11 @@ export default function AuthScreen() {
         onForgot={() => commands.changeForm(() => { setSignupReturn(null); setFaza('RECOVERY'); setLozinka(''); clearFeedback(); })}
         onPhone={() => commands.changeForm(() => { setSignupReturn(null); setFaza('PHONE'); clearFeedback(); })}
         onSubmit={() => void emailAkcija()} inputRefs={inputRefs} />;
-      // The server has email sign-in switched off: the green command is there, grey, and the line above it says why (the system foot's reason).
-      footer = methods.emailPassword ? <AuthFormFooter way={rezim} busy={radi} onSubmit={() => void emailAkcija()} />
+      // Each mode follows its own availability flag: sign-up stays usable even if password sign-in is closed.
+      // An unavailable sign-in command remains visible with a reason above it.
+      footer = emailAvailable ? <AuthFormFooter way={rezim} busy={radi} onSubmit={() => void emailAkcija()} onSwitchWay={switchWay} signUpOpen={methods.emailSignup} />
         : <PrimaryButton title={authCopy.signIn} onPress={() => undefined} disabled />;
-      footerReason = methods.emailPassword ? undefined : EMAIL_OFF;
+      footerReason = emailAvailable ? undefined : EMAIL_OFF;
     }
   } else if (faza === 'PHONE' || faza === 'OTP') {
     if (!methods.phoneOtp) {
@@ -378,17 +405,17 @@ export default function AuthScreen() {
     } else if (faza === 'PHONE') {
       content = <PhoneStep signUp={rezim === 'SIGNUP'} phone={telefon} onChange={value => commands.changeForm(() => setTelefon(value))}
         editable={!radi} error={null} failure={greska} onSubmit={() => void posaljiTelefon()} />;
-      footer = <PrimaryButton title="Pošalji kod" onPress={() => void posaljiTelefon()} busy={radi} />;
+      footer = <PrimaryButton title="Pošaljite kod" onPress={() => void posaljiTelefon()} busy={radi} />;
     } else {
       content = <OtpStep code={otp} onChange={value => commands.changeForm(() => setOtp(value))} editable={!radi} error={null}
         notice={poruka} failure={greska} busy={radi} onSubmit={() => void potvrdiOtp()} onResend={() => void posaljiTelefon()}
         onChangePhone={() => commands.changeForm(() => setFaza('PHONE'))} />;
-      footer = <PrimaryButton title="Potvrdi kod" onPress={() => void potvrdiOtp()} busy={radi} />;
+      footer = <PrimaryButton title="Potvrdite kod" onPress={() => void potvrdiOtp()} busy={radi} />;
     }
   } else if (faza === 'RECOVERY') {
     content = <RecoveryStep available={methods.passwordRecovery} email={email} onChange={value => onValue('email', value)} editable={!radi}
-      error={fieldErrors.email ?? null} inputRef={inputRefs.email} failure={greska} onSubmit={() => void zatraziOporavak()} />;
-    footer = methods.passwordRecovery ? <PrimaryButton title="Pošalji link" busy={radi} onPress={() => void zatraziOporavak()} /> : toSignIn;
+      error={fieldErrors.email ?? null} inputRef={emailInput} failure={greska} onSubmit={() => void zatraziOporavak()} />;
+    footer = methods.passwordRecovery ? <PrimaryButton title="Pošaljite link" busy={radi} onPress={() => void zatraziOporavak()} /> : toSignIn;
   } else if (faza === 'RECOVERY_SENT') {
     content = <RecoverySentStep email={email} onChangeEmail={() => commands.changeForm(() => { setFaza('RECOVERY'); clearFeedback(); })} />;
     footer = <PrimaryButton title={authCopy.backToSignIn} onPress={nazadNaEmail} />;
@@ -404,7 +431,7 @@ export default function AuthScreen() {
     <View style={styles.fill} importantForAccessibility={faza === 'RESTRICTED' ? 'no-hide-descendants' : 'auto'}
       accessibilityElementsHidden={faza === 'RESTRICTED'}>
     {/* The sheet keeps one height while both ways are (or are about to be) offered, so switching between them never moves its edge. */}
-    <AuthSheet visible={otvoren} expanded={faza === 'EMAIL' || rezim === 'SIGNUP'}
+    <AuthSheet visible={otvoren} expanded={faza === 'EMAIL' && !signupClosed}
       backdrop={entrySeen ? <EntryWelcome
       onRequester={selection => izaberiNameru('REQUESTER', selection)} onWorker={selection => izaberiNameru('WORKER', selection)}
       onSignIn={() => otvori('LOGIN')} onSignUp={() => otvori('SIGNUP')} busy={radi || otvoren} error={otvoren ? null : greska} /> : null}>

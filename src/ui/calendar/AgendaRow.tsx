@@ -74,8 +74,7 @@ export function AgendaRow({ entry, day, onOpen, overlap = null, zoneNote = false
     <Surface kind="record" style={s.card}>
       {/* The edge of the card is a bar in the colour of my side of it, inside the card's own padding. */}
       <View testID="role-edge" pointerEvents="none" style={[s.edge, { backgroundColor: tone.front }]} />
-      <Press testID="agenda-card" accessibilityRole="button" accessibilityLabel={entryOpens(entry)} accessibilityValue={{ text: entrySpoken(entry, { day, zoneNote, overlap }) }}
-        haptic="select" scaleTo={1} onPressIn={give} onPressOut={settle} onPress={() => onOpen(entry)} style={s.body}>
+      <Press testID="agenda-card" accessibilityRole="button" accessibilityLabel={entryOpens(entry)} accessibilityValue={{ text: entrySpoken(entry, { day, zoneNote, overlap }) }} scaleTo={1} onPressIn={give} onPressOut={settle} onPress={() => onOpen(entry)} style={s.body}>
         <View style={s.head}>
           {time ? <T variant="note" style={[s.time, { color: done ? sys.color.muted : sys.color.ink }]}>{time}</T> : null}
           <RoleLabel entry={entry} muted={done} />

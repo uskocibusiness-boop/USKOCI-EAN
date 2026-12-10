@@ -7,7 +7,6 @@ const exactKeys = (value: Record<string, unknown>, keys: readonly string[]) =>
   Object.keys(value).length === keys.length && keys.every(key => Object.prototype.hasOwnProperty.call(value, key));
 const id = (raw: unknown): raw is string => typeof raw === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(raw);
 const label = (raw: unknown): raw is string => typeof raw === 'string' && Array.from(raw).length <= 256;
-export const availabilityRevision = (raw: unknown): raw is string => typeof raw === 'string' && /^[0-9a-f]{64}$/.test(raw);
 export function availabilityTimezone(raw: unknown): raw is string {
   if (typeof raw !== 'string' || raw.length > 100 || (raw !== 'UTC' && !raw.includes('/')) || /^(posix|right)\//.test(raw)) return false;
   try { new Intl.DateTimeFormat('en', { timeZone: raw }).format(0); return true; } catch { return false; }
@@ -47,7 +46,7 @@ function windowValue(raw: unknown): AvailabilityWindow | null {
   if (start === null || end === null || start >= end) return null;
   return { id: value.id.toLowerCase(), startsAt: value.startsAt, endsAt: value.endsAt, state: value.state, label: value.label };
 }
-/** Validate/copy before async work. Unknown fields and duplicate IDs never become writes. */
+/** Validate/copy the legacy V1 envelope; no availability writes are supported here. */
 export function normalizeWorkerAvailability(raw: unknown): WorkerAvailabilityInput | null {
   const value = object(raw);
   if (!value || !exactKeys(value, ['timezone', 'availableNow', 'rules', 'windows']) || !availabilityTimezone(value.timezone) ||
@@ -68,13 +67,4 @@ export function normalizeWorkerAvailability(raw: unknown): WorkerAvailabilityInp
   rules.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   windows.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   return { timezone: value.timezone, availableNow: value.availableNow, rules, windows };
-}
-/** PostgreSQL canonical UTC formatting may differ without changing the interval. */
-export function sameWorkerAvailability(a: WorkerAvailabilityInput, b: WorkerAvailabilityInput): boolean {
-  if (a.timezone !== b.timezone || a.availableNow !== b.availableNow || JSON.stringify(a.rules) !== JSON.stringify(b.rules) || a.windows.length !== b.windows.length) return false;
-  return a.windows.every((item, index) => {
-    const other = b.windows[index];
-    return item.id === other.id && item.state === other.state && item.label === other.label &&
-      calendarInstant(item.startsAt) === calendarInstant(other.startsAt) && calendarInstant(item.endsAt) === calendarInstant(other.endsAt);
-  });
 }

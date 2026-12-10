@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, useWindowDimensions } from 'react-native';
 import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,7 +24,7 @@ import { ZadaciNavigationBar } from '../../ui/v2/discovery/ZadaciNavigationBar';
  * from Početna. `/mapa` and `/prilike` stay registered as redirects to Zadaci for old links.
  */
 /**
- * Around thirty screens live in this navigator with `href: null` — the whole profile family, the
+ * Around thirty screens live in this navigator without a tab item (`OFF_BAR`) — the whole profile family, the
  * review, the location and photo steps, support. They are pushed, not switched to, and with the
  * navigator's `animation: 'none'` not one of them moved: the screen was simply replaced, which is
  * why walking through the app felt like redrawing rather than going somewhere. Switching between
@@ -38,13 +38,13 @@ const PUSH_TRANSITION = { animation: 'shift' as const,
   transitionSpec: { animation: 'timing' as const,
     config: { duration: sys.motion.push, easing: Easing.bezier(...sys.motion.easeOut) } } };
 
-// The bar's own parts (the always-mounted selection marker, consistent mark icons that cross-fade
-// and respond once, the `tab` label, the height that follows them) live in `ui/system/TabBarItem`, and the motion
-// is React Native Animated on the native driver, never Reanimated (UI/UX pass, wave 2, item 2.1). The scene change between the
-// root tabs is still the navigator's `animation: 'none'` below.
+// The bar's selection well, familiar control symbols, scalable labels and measured height live in
+// `ui/system/TabBarItem`. Selection uses native-driver opacity/scale with Reduce Motion and cleanup.
+// Root destinations switch immediately; navigation technology is not a visual restriction.
 //
 // Početna has its own house so the clipboard no longer sat next to a tab called Zadaci; Zadaci keeps the map it had.
 const PRIMARY = { index: 'home', zadaci: 'map', dogovori: 'agreements', poruke: 'chat' } as const;
+const PRIMARY_LABEL = { index: 'Početna', zadaci: 'Zadaci', dogovori: 'Dogovori', poruke: 'Poruke' } as const;
 // At enlarged text, longer Serbian names earn more width instead of breaking in the middle of a word.
 const LABEL_SPACE = { index: 7.5, zadaci: 6.25, dogovori: 8.5, poruke: 6.5 } as const;
 type Primary = keyof typeof PRIMARY;
@@ -99,7 +99,7 @@ function replacedAsJump(action: { type: string }): boolean {
 }
 /**
  * A flow's last step takes the flow with it. The review before publishing (`pregled-zadatka`) is pushed over the AI
- * conversation (`nova`), and it leaves by a replace: onto the task it just published ("Otvori zadatak"), onto Moji
+ * conversation (`nova`), and it leaves by a replace: onto the task it just published ("Otvorite zadatak"), onto Moji
  * zadaci after a saved draft, or back into the conversation to change something. In the first two the new task is done,
  * so the conversation leaves the history with the review, and Back from the task (or from Moji zadaci) returns to where
  * the person started the task (Početna, Zadaci, Moji zadaci), never into a finished conversation or its review. A replace
@@ -136,7 +136,7 @@ function publicationLanding<State>(state: State, left: { name: string; key?: str
  * it was not even honest about where you were: the screens are pushed, so no tab was current.
  */
 // A screen that carries its own bottom action does not also carry the navigator's bar. On a phone
-// the public Task stacked the two: an orange "Otvori svoj zadatak" and then Početna│Mapa│Dogovori
+// the public Task stacked the two: an orange "Otvorite svoj zadatak" and then Početna│Mapa│Dogovori
 // underneath it, together eating about 180dp, and the description was cut mid-sentence between
 // them. The owner's 2026-09-18 decision named four screens for this — the ones where a tap along
 // the bottom edge abandoned an unfinished Zadatak. The four spine details added on 2026-09-20 are
@@ -148,7 +148,12 @@ export default function TabLayout() {
   const { width } = useWindowDimensions();
   const roomyLabels = fontScale >= 1.3 || width < 340;
   const measureKey = `${width}:${fontScale}`;
-  const currentMeasureKey = useRef(measureKey); currentMeasureKey.current = measureKey;
+  // Native layout callbacks belong to the committed geometry, not a speculative render.
+  const currentMeasureKey = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    currentMeasureKey.current = measureKey;
+    return () => { if (currentMeasureKey.current === measureKey) currentMeasureKey.current = null; };
+  }, [measureKey]);
   const [labelMetrics, setLabelMetrics] = useState<{ key: string; heights: Partial<Record<Primary, number>> }>({ key: '', heights: {} });
   const labelHeight = Math.max(sys.type.navLabel.lineHeight * fontScale,
     ...(labelMetrics.key === measureKey ? Object.values(labelMetrics.heights) : []));
@@ -164,20 +169,26 @@ export default function TabLayout() {
   const PUSHED = reducedMotion ? { animation: 'none' as const } : PUSH_TRANSITION;
   const FULL = { ...PUSHED, tabBarStyle: { display: 'none' as const } };
   const REDIRECT = { ...FULL, animation: 'none' as const };
-  // The bar as every tab draws it, and what Zadaci does to it (the owner's phone of 8 Oct 2026): on that one tab it lies over the bottom of the
-  // screen and slides away while the list rests at its top line or a pin's card stands at the bottom (`ui/v2/discovery/zadaciBar`). The value that
-  // moves it, and the bar's whole height, go to that screen through the context; nothing else of the navigator is changed.
-  const barBase = useMemo(() => ({ ...tabBarSurface, height: tabBarHeight(labelHeight, TAB_BAR_PADDING), marginHorizontal: 0, marginTop: 0,
+  // Expo Router 58 turns `href: null` into a hidden tab and redirects a focused hidden tab to the first tab, so every screen
+  // below would bounce back to Početna the moment it opened. These screens are reached by navigation, never by a tab item:
+  // they stay ordinary routes and only their item leaves the bar.
+  const OFF_BAR = { tabBarItemStyle: { display: 'none' as const } };
+  // Discovery keeps the bar above ordinary map/list browsing, including FULL lists, and clears it for a selected pin
+  // so the preview can sit by the safe bottom edge. Its measured height keeps ordinary cards and list ends unobscured.
+  // The same motion host handles hiding and restoring the bar without changing the selected map/list state.
+  const barBase = useMemo(() => ({ ...tabBarSurface, height: tabBarHeight(labelHeight, TAB_BAR_PADDING), marginHorizontal: 12, marginTop: 0,
     marginBottom: Math.max(12, insets.bottom) }), [labelHeight, insets.bottom]);
-  const awayValue = useRef(new Animated.Value(0)).current;
+  // Keep the single navigator-owned animation object across renders without allocating a discarded value.
+  const [awayValue] = useState(() => new Animated.Value(0));
   const [zadaciVisible, setZadaciVisible] = useState(false);
   const zadaciBar = useMemo(() => ({ hidden: awayValue, height: barBase.height + barBase.marginBottom, setVisible: setZadaciVisible }), [awayValue, barBase.height, barBase.marginBottom]);
   // Static inner geometry; a separate, stable host owns Discovery's translation and settled native visibility.
-  const zadaciStyle = useMemo(() => zadaciBarStyle(barBase, zadaciBar), [barBase, zadaciBar]);
+  const zadaciStyle = useMemo(() => ({ ...zadaciBarStyle(barBase, zadaciBar), height: barBase.height,
+    bottom: barBase.marginBottom, paddingBottom: TAB_BAR_PADDING }), [barBase, zadaciBar]);
   // Where the bar's top edge is, measured from the window's bottom: the one "Poruka" (the short outcome bar) floats above it
   // on every screen of this navigator, so it never covers the bar and, where the bar is hidden, clears a flow's own footer.
   const barClearance = tabBarHeight(labelHeight, TAB_BAR_PADDING) + Math.max(12, insets.bottom);
-  return <><ZadaciBarContext.Provider value={zadaciBar}><Tabs initialRouteName="index" backBehavior="history" safeAreaInsets={{ bottom: 0 }}
+  return <><ZadaciBarContext.Provider value={zadaciBar}><Tabs backBehavior="history" safeAreaInsets={{ bottom: 0 }}
     tabBar={props => <ZadaciNavigationBar {...props} bar={zadaciBar} visible={zadaciVisible} />}
     UNSTABLE_router={original => ({
       // Every replace is taken as a jump that leaves the screen it replaces (see `replacedAsJump`), and a retired entry
@@ -186,86 +197,95 @@ export default function TabLayout() {
         ? publicationLanding(withoutLeft(original.getStateForAction(state, { ...action, type: 'JUMP_TO' }, options), state.routes[state.index]), state.routes[state.index])
         : original.getStateForAction(state, action, options)),
       getStateForRouteFocus: (state, key) => withoutRetired(original.getStateForRouteFocus(state, key)) })}
-    // The bottom bar is for the three ROOT screens only (owner's master directive, 2026-09-23): a detail, a flow, a
+    // The bottom bar is for the four ROOT screens only (owner's master directive, 2026-09-23): a detail, a flow, a
     // conversation and a setting are "in this job", not in the main menu, so they hide it (FULL). `profil/razgovor` was
     // the last exception until its composer had a keyboard-aware inset of its own; the AI conversation shell gives it one
     // now (round 4 review ra), so it hides the bar like every other conversation. (`prilike`, the root-like copy of Mapa
     // that was the other exception, is a redirect to Zadaci now.)
-    // Around thirty screens are registered here with `href: null` — the whole profile family, the
+    // Around thirty screens are registered here without a tab item (`OFF_BAR`) — the whole profile family, the
     // review, the location and photo steps, support. With `animation: 'none'` not one of them had a
     // push transition: they replaced each other instantly, which is why moving through the app felt
-    // like redrawing rather than going somewhere. Switching between the three tabs stays instant,
+    // like redrawing rather than going somewhere. Switching between the four tabs stays instant,
     // which is what a tab bar is for; only pushes move.
     screenOptions={({ route, navigation }) => {
       const selected = sectionOf(navigation.getState()) === route.name;
-      return { headerShown: false, animation: 'none', sceneStyle: { backgroundColor: sys.color.ground },
-      tabBarActiveTintColor: sys.color.green, tabBarInactiveTintColor: sys.color.muted, tabBarAllowFontScaling: true,
-      tabBarLabelPosition: 'below-icon',
-      tabBarLabel: ({ children }) => <TabLabel key={measureKey} selected={selected}
+      const renderLabel = ({ children }: { children: ReactNode }) => <TabLabel key={measureKey} selected={selected}
         onTextLayout={({ nativeEvent }) => rememberLabelHeight(route.name,
-          Math.max(0, ...nativeEvent.lines.map(line => line.y + line.height)))}>{children}</TabLabel>,
-      // The navigator draws this icon twice, one over the other, and fades between the two by FOCUS; the chosen tab here is the
-      // SECTION (a screen opened from Zadaci keeps Zadaci chosen), so both copies say the same and both keep their own animation state.
-      tabBarIcon: () => isPrimary(route.name) ? <TabGlyph kind={PRIMARY[route.name]} selected={selected} /> : null,
+          Math.max(0, ...nativeEvent.lines.map(line => line.y + line.height)))}>{children}</TabLabel>;
+      // Owner, 26.11.2026: the four tabs cross-fade briefly instead of snapping (none under reduced motion).
+      return { headerShown: false, animation: reducedMotion ? 'none' : 'fade', sceneStyle: { backgroundColor: sys.color.ground },
+      tabBarActiveTintColor: sys.navigation.foreground, tabBarInactiveTintColor: sys.navigation.muted, tabBarAllowFontScaling: true,
+      tabBarLabelPosition: 'below-icon',
+      tabBarLabel: renderLabel,
+      // The button draws one control symbol and measured label. Skip the navigator's two focus-icon layers;
+      // selection follows the originating SECTION even when a hidden detail has focus.
+      tabBarIcon: () => null,
       // The capsule is the button's own, always-mounted child. Navigation stays silent (owner U10), including cancelled
       // touches and taps on the current tab. The button does not scale: a plain Pressable saves one Reanimated view per tab (B22).
       tabBarButton: ({ children, style, onPress, onLongPress, testID, 'aria-label': label }) =>
-        <Press accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected }}
-          onPress={onPress} onLongPress={onLongPress} testID={testID} haptic="none" scaleTo={1} hitSlop={0}
+        <Press accessibilityRole="tab" accessibilityLabel={label ?? (isPrimary(route.name) ? PRIMARY_LABEL[route.name] : undefined)} accessibilityState={{ selected }}
+          onPress={onPress} onLongPress={onLongPress} testID={testID} scaleTo={1} hitSlop={0}
           style={[style, { paddingHorizontal: roomyLabels ? 0 : TAB_ITEM_PADDING, paddingTop: TAB_ITEM_TOP, paddingBottom: TAB_ITEM_BOTTOM,
-            borderRadius: TAB_CAPSULE }]}>
+            borderRadius: TAB_CAPSULE, flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }]}>
           <TabCapsule selected={selected} radius={TAB_CAPSULE} />
-          {children}
+          {isPrimary(route.name) && <TabGlyph kind={PRIMARY[route.name]} selected={selected} />}
+          {isPrimary(route.name) ? renderLabel({ children: PRIMARY_LABEL[route.name] }) : children}
         </Press>,
       tabBarItemStyle: { borderRadius: TAB_CAPSULE, overflow: 'hidden',
         flex: roomyLabels && isPrimary(route.name) ? LABEL_SPACE[route.name] : 1 },
       // The height follows the icon and the actual label height (`tabBarHeight`); no font shrinking or truncation.
       tabBarStyle: route.name === 'zadaci' ? zadaciStyle : barBase }; }}>
-    <Tabs.Screen name="index" options={{ title: 'Početna', tabBarAccessibilityLabel: 'Početna' }} />
-    <Tabs.Screen name="zadaci" options={{ title: 'Zadaci', tabBarAccessibilityLabel: 'Zadaci' }} />
-    <Tabs.Screen name="potrebe" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="nova" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="moje-prijave" options={{ href: null, ...FULL }} />
+    <Tabs.Screen name="index" options={{ title: PRIMARY_LABEL.index, tabBarAccessibilityLabel: PRIMARY_LABEL.index }} />
+    <Tabs.Screen name="zadaci" options={{ title: PRIMARY_LABEL.zadaci, tabBarAccessibilityLabel: PRIMARY_LABEL.zadaci }} />
+    <Tabs.Screen name="potrebe" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="nova" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="moje-prijave" options={{ ...OFF_BAR, ...FULL }} />
     {/* Retired (2026-09-23) and a redirect to Početna since 2026-09-24, registered like the two below. */}
-    <Tabs.Screen name="moje-aktivnosti" options={{ href: null, ...REDIRECT }} />
+    <Tabs.Screen name="moje-aktivnosti" options={{ ...OFF_BAR, ...REDIRECT }} />
     {/* Redirects to Zadaci: they never move and never show the bar for the frame before they hand over. */}
-    <Tabs.Screen name="prilike" options={{ href: null, ...REDIRECT }} />
-    <Tabs.Screen name="mapa" options={{ href: null, ...REDIRECT }} />
-    <Tabs.Screen name="dogovori" options={{ title: 'Dogovori', tabBarAccessibilityLabel: 'Dogovori' }} />
-    <Tabs.Screen name="poruke" options={{ title: 'Poruke', tabBarAccessibilityLabel: 'Poruke', ...(conversationInboxBuilt() ? {} : { href: null, ...FULL }) }} />
-    <Tabs.Screen name="profil" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="profil/radnik" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="profil/razgovor" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="profil/podaci" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="profil/fotografija" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="profil/blokirani" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="profil/pravna" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="profil/o-aplikaciji" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="profil/lozinka" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="profil/prijava-greske" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="bezbednost" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="podrska/index" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="podrska/novi" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="podrska/[id]" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="podrska/operator" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="profil/lokacija" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="profil/dostupnost" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="profil/izvoz" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="profil/privatnost" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="profil/obavestenja" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="profil/ocene" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="raspored" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="arhiva" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="mesto-zadatka" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="pregled-nacrta" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="pregled-zadatka" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="fotografije-zadatka" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="pitanja-zadatka" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="oceni-dogovor" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="potrebe/[id]/kandidati" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="potrebe/[id]/pregled" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="prilike/[id]" options={{ href: null, ...FULL }} />
-    <Tabs.Screen name="prilike/[id]/prijava" options={{ href: null, ...FULL }} />
+    <Tabs.Screen name="prilike" options={{ ...OFF_BAR, ...REDIRECT }} />
+    <Tabs.Screen name="mapa" options={{ ...OFF_BAR, ...REDIRECT }} />
+    <Tabs.Screen name="dogovori" options={{ title: PRIMARY_LABEL.dogovori, tabBarAccessibilityLabel: PRIMARY_LABEL.dogovori }} />
+    <Tabs.Screen name="poruke" options={{ title: PRIMARY_LABEL.poruke, tabBarAccessibilityLabel: PRIMARY_LABEL.poruke, ...(conversationInboxBuilt() ? {} : { ...OFF_BAR, ...FULL }) }} />
+    <Tabs.Screen name="profil" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="profil/podesavanja" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="ai-istorija/index" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="ai-istorija/[conversationId]" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="profil/radnik" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="profil/razgovor" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="profil/usluga-iz-prijave" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="profil/podaci" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="profil/fotografija" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="profil/blokirani" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="profil/pravna" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="profil/svojstvo" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="profil/o-aplikaciji" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="profil/kako-radi" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="profil/lozinka" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="profil/prijava-greske" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="bezbednost" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="podrska/index" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="podrska/novi" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="podrska/[id]" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="podrska/operator" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="profil/lokacija" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="profil/dostupnost" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="profil/izvoz" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="profil/privatnost" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="profil/obavestenja" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="profil/ocene" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="raspored" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="arhiva" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="mesto-zadatka" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="pregled-nacrta" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="pregled-zadatka" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="fotografije-zadatka" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="pitanja-zadatka" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="oceni-dogovor" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="potrebe/[id]/kandidati" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="potrebe/[id]/pregled" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="prilike/[id]" options={{ ...OFF_BAR, ...FULL }} />
+    <Tabs.Screen name="prilike/[id]/prijava" options={{ ...OFF_BAR, ...FULL }} />
   </Tabs></ZadaciBarContext.Provider>
   {/* The host of the outcome bar for every screen of this navigator: screens call `poruka.show(...)` and render nothing, and it
       idles as nothing. The root stack's own screens (`dogovor/[id]`, `obavestenja`, `prijave`) lie ABOVE this navigator and

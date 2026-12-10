@@ -26,8 +26,31 @@ export function iznos(value: number): string {
  */
 export function novac(value: number, valuta = 'RSD'): string {
   const grouped = iznos(value);
-  return grouped ? `${grouped} ${valuta}` : '';
+  if (!grouped) return '';
+  if (valuta === 'EUR' || valuta === '€') return `${grouped} €`;
+  return `${grouped} ${valuta}`;
+}
+
+/** O-34 (owner, 06.12.2026): a total for several places also says what one place gets ("2.000 RSD po osobi"); nothing is converted
+ * or stored, and a share that does not divide evenly is said as "oko". Null for one person or an amount that is not a whole positive. */
+export function udeoPoOsobi(total: number | null | undefined, people: number | null | undefined, valuta = 'RSD'): string | null {
+  if (!Number.isSafeInteger(total) || (total as number) <= 0 || !Number.isSafeInteger(people) || (people as number) < 2) return null;
+  const each = (total as number) / (people as number);
+  return `${Number.isInteger(each) ? '' : 'oko '}${novac(Math.round(each), valuta)} po osobi`;
 }
 
 /** An agreed amount that was never saved, said in words wherever an amount would stand; never "0 RSD". */
 export const BEZ_IZNOSA = 'Iznos nije sačuvan';
+
+/** An application or accepted agreement keeps its own unit. Missing legacy
+ * metadata cannot be reconstructed from today's task or silently mean TOTAL. */
+export function applicationPriceBasisText(basis: 'TOTAL' | 'HOURLY' | null | undefined): string {
+  return basis === 'HOURLY' ? '/sat po osobi'
+    : basis === 'TOTAL' ? 'ukupno' : 'način obračuna nije potvrđen';
+}
+
+/** One price format everywhere (owner 22.11.2026): "1.200 RSD/sat po osobi", "5.000 RSD ukupno". */
+export function cenaSaOsnovom(prikaz: string, basis: 'TOTAL' | 'HOURLY' | null | undefined): string {
+  const text = applicationPriceBasisText(basis);
+  return text.startsWith('/') ? `${prikaz}${text}` : basis === 'TOTAL' ? `${prikaz} ${text}` : `${prikaz} · ${text}`;
+}

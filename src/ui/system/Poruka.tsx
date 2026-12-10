@@ -2,7 +2,6 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-native';
 import { Press } from '../Press';
 import { T } from '../Text';
-import { tick as playTick } from './haptics';
 import { useReducedMotion } from './motion';
 import { sheetLift, sys } from './tokens';
 
@@ -10,27 +9,26 @@ import { sheetLift, sys } from './tokens';
  * "Poruka": the one short bar that says what just happened (plan 2.4). It replaces the ten scattered success lines and
  * announcements ("Dostupnost je sačuvana.", "Podešavanja su sačuvana.", …) with ONE place, one look and one behaviour:
  *
- * - a white capsule on `sheetLift`, black 15 px words, at most one green text button ("Vrati" to undo, "Otvori" to go to
- *   it), 16 dp in from both edges and above the bottom bar;
+ * - a readable message above the bottom controls, with an optional named action; material and optical spacing are shared defaults;
  * - enters 8 dp low and transparent over `sys.motion.enter`, leaves over `sys.motion.exit`; under reduced motion it only
  *   appears and disappears;
  * - read out to a screen reader when it appears (`announceForAccessibility`);
  * - only ONE at a time: a new message replaces the one on show;
  * - gone after 4 s, or 6 s when it carries an action (the person needs the time to read it and reach for it);
- * - a success tick only when the caller says the outcome is CONFIRMED BY THE SERVER (rule R5: a haptic is an outcome, never a press).
+ * - a success tick only when the caller says the outcome is CONFIRMED BY THE SERVER.
  *
  * It is a tiny module-level store plus a host: a screen calls `poruka.show(...)` and never renders anything. The `(app)` layout
  * mounts the host for every screen of its navigator. A screen drawn ABOVE that navigator (the root stack's `dogovor/[id]`,
  * `obavestenja` and `prijave` cover it) mounts its own `<PorukaHost clearance={...} />`: more than one host is safe, because
  * the message, its time, its reading aloud and its tick belong to the store, and the host under a covered screen is not seen.
- * Native `Animated` on the native driver, never Reanimated (rule R4, B22).
+ * The current renderer uses native-driven Animated. Another engine must preserve cleanup, reduced motion and replacement semantics.
  */
 
 /** How long a message stays: the words alone, and with an action. */
 export const PORUKA_MS = { plain: 4000, action: 6000 } as const;
 
 export type PorukaAction = {
-  /** One word or two, as a command: "Vrati", "Otvori". */
+  /** One word or two, as a command: "Vratite", "Otvorite". */
   label: string;
   onPress: () => void;
 };
@@ -91,14 +89,6 @@ const RISE = sys.space.sm;
 export const PORUKA_MAX_WIDTH = 560;
 
 /**
- * The tick of a confirmed outcome. How it is made (the system's own `Confirm` on Android, the Taptic success on iOS, silence
- * when there is no engine and never a crash) is `system/haptics`; this file only says when.
- */
-function tick() {
-  playTick('success');
-}
-
-/**
  * Draws the message on show. `clearance` is how far from the window's bottom edge the bar must stay clear (the tab bar and
  * the system's gesture area): the bar floats `sys.space.base` above it. Mount it as the last child beside a navigator, so it
  * lies over every screen of that navigator; on a screen with no bar `clearance` is the system inset, or the height of the
@@ -118,13 +108,12 @@ export function PorukaHost({ clearance }: { clearance: number }) {
   const leaving = shown?.leaving === true;
   const present = shown !== null;
 
-  // A message that has just appeared: said aloud once and ticked once, when the server confirmed it. Said once even when two
+  // A message that has just appeared: said aloud once. Said once even when two
   // hosts draw it (a screen above the navigator may mount its own host; only the one on top is seen).
   useEffect(() => {
     if (!live || delivered === live.id) return;
     delivered = live.id;
     AccessibilityInfo.announceForAccessibility(live.text);
-    if (live.confirmed) tick();
   }, [live]);
 
   useEffect(() => {
@@ -152,7 +141,7 @@ export function PorukaHost({ clearance }: { clearance: number }) {
     <Animated.View testID="poruka" pointerEvents={leaving ? 'none' : 'auto'}
       style={[s.bar, !action && s.barPlain, reduced ? null : { opacity, transform: [{ translateY: rise }] }]}>
       <T variant="copy" style={s.text} numberOfLines={3}>{text}</T>
-      {action ? <Press testID="poruka-action" accessibilityRole="button" accessibilityLabel={action.label} haptic="select"
+      {action ? <Press testID="poruka-action" accessibilityRole="button" accessibilityLabel={action.label}
         disabled={leaving} onPress={() => { poruka.hide(id); action.onPress(); }} style={s.action}>
         <T variant="action" style={s.actionText}>{action.label}</T>
       </Press> : null}

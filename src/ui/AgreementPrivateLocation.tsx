@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from 'expo-router';
 import { AppState, StyleSheet, View } from 'react-native';
 import type { DogovorProjekcija } from '../contracts/projections';
@@ -16,14 +17,25 @@ import { V2Action } from './v2/V2Action';
 import { T } from './Text';
 import { LocationMapPreview } from './location/LocationMapPreview';
 import { locationSlots } from '../lib/location';
+import { legacyAgreementLocationKey } from '../data/agreementLocationLegacy';
+import { useSyncRef } from '../hooks/useSyncRef';
 
 type Props = { agreement: DogovorProjekcija; enabled: boolean;
-  /** "Zatraži adresu" for the side that does not own it: the route writes the question into the conversation and takes the person there. */
+  /** "Zatražite adresu" for the side that does not own it: the route writes the question into the conversation and takes the person there. */
   onRequestAddress?: () => void };
 type Snapshot = { state: LocationGrantState; revealed: ExactLocationReveal | null };
 const activeGrant = (grant: LocationGrant | undefined) => !!grant && grant.status === 'GRANTED'
   && (grant.expiresAt === null || Date.parse(grant.expiresAt) > Date.now());
-const invalid = (): Ishod<never> => ({ ok: false, kod: 'LOCATION_SCOPE_CHANGED', poruka: 'Dozvola za lokaciju je promenjena. Osveži prikaz.' });
+const invalid = (): Ishod<never> => ({ ok: false, kod: 'LOCATION_SCOPE_CHANGED', poruka: 'Dozvola za lokaciju je promenjena. Osvežite prikaz.' });
+// WI-15: no persistent copy of the exact address. The only storage use left is deleting keys an older build wrote.
+export async function clearCachedAgreementLocation(accountId: string | undefined, agreementId: string): Promise<void> {
+  if (!accountId) return;
+  try {
+    await AsyncStorage.removeItem(legacyAgreementLocationKey(accountId, agreementId));
+  } catch {
+    // Ignore storage removal errors; the launch purge retries.
+  }
+}
 
 /** Unmount the private session on background, account, revision, participant or terminal state changes. */
 export function AgreementPrivateLocation({ agreement, enabled, onRequestAddress }: Props) {
@@ -40,17 +52,23 @@ export function AgreementPrivateLocation({ agreement, enabled, onRequestAddress 
   const me = agreement.ucesnici.find(party => party.viSte && party.id === session.user?.id);
   const requester = agreement.ucesnici.find(party => party.uloga === 'narucilac');
   const worker = agreement.ucesnici.find(party => party.uloga === 'uskocer');
-  const visible = enabled && foreground && me && requester && worker && requester.id !== worker.id
+  const activeState = agreement.stanje === 'CONFIRMED' || agreement.stanje === 'AWAITING_REQUESTER';
+  useEffect(() => {
+    if (!activeState && session.user?.id) {
+      void clearCachedAgreementLocation(session.user.id, agreement.id);
+    }
+  }, [activeState, session.user?.id, agreement.id]);
+  const visible = foreground && me && requester && worker && requester.id !== worker.id
     && agreement.rezim !== 'DALJINSKI' && agreement.kontakt.lokacijaPostoji
-    && (agreement.stanje === 'CONFIRMED' || agreement.stanje === 'AWAITING_REQUESTER');
+    && activeState;
   if (!visible) return null;
   return <LocationSession key={`${session.user!.id}:${session.accountRevision}:${agreement.id}:${agreement.verzija}:${agreement.stanje}:${requester.id}:${worker.id}`}
     agreementId={agreement.id} accountId={session.user!.id} accountRevision={session.accountRevision}
-    requesterId={requester.id} workerId={worker.id} appActive={appActive} onRequestAddress={onRequestAddress} />;
+    requesterId={requester.id} workerId={worker.id} enabled={enabled} appActive={appActive} onRequestAddress={onRequestAddress} />;
 }
 
-function LocationSession({ agreementId, accountId, accountRevision, requesterId, workerId, appActive, onRequestAddress }: {
-  agreementId: string; accountId: string; accountRevision: number; requesterId: string; workerId: string; appActive: () => boolean;
+function LocationSession({ agreementId, accountId, accountRevision, requesterId, workerId, enabled, appActive, onRequestAddress }: {
+  agreementId: string; accountId: string; accountRevision: number; requesterId: string; workerId: string; enabled: boolean; appActive: () => boolean;
   onRequestAddress?: () => void;
 }) {
   const source = useIzvor();
@@ -65,18 +83,33 @@ function LocationSession({ agreementId, accountId, accountRevision, requesterId,
     // Retire map actions as soon as a refresh/readback starts, before its loading render.
     intent.current = {};
     if (!appActive()) return invalid();
+    // A cached EXACT address is never authority. Read the CURRENT signed grant
+    // first; failed/denied reads cannot be converted to success by local storage.
     const result = await source.lokacijskaDozvola(agreementId);
-    if (!result.ok) return result;
+    if (!result.ok) {
+      await clearCachedAgreementLocation(accountId, agreementId);
+      return result;
+    }
     const state = result.podatak;
     if (!appActive() || state.agreementId !== agreementId || state.accountId !== accountId || state.grants.length > 1
-      || state.grants.some(grant => grant.ownerAccountId !== requesterId || grant.recipientAccountId !== workerId)) return invalid();
+      || state.grants.some(grant => grant.ownerAccountId !== requesterId || grant.recipientAccountId !== workerId)) {
+      await clearCachedAgreementLocation(accountId, agreementId);
+      return invalid();
+    }
+    const latestGrant = state.grants[0];
+    if (!activeGrant(latestGrant)) {
+      await clearCachedAgreementLocation(accountId, agreementId);
+      return { ok: true, podatak: { state, revealed: null } };
+    }
+    // WI-15: a grant row is not a display authority. The exact address is shown only from a fresh
+    // rpc_reveal_contact answer (agreement, participant, safety and expiry checked by the server) and kept in memory.
     return { ok: true, podatak: { state, revealed: null } };
   }, [source, agreementId, accountId, requesterId, workerId, appActive]);
   const editor = useOwnedEditor(read);
   const grant = editor.data?.state.grants[0];
   const granted = activeGrant(grant);
   const privateData = !editor.loading && !editor.busy && !editor.uncertain && !editor.error && granted ? editor.data?.revealed : null;
-  const latestPrivate = useRef({ grant, privateData }); latestPrivate.current = { grant, privateData };
+  const latestPrivate = useRef({ grant, privateData }); useSyncRef(latestPrivate, { grant, privateData });
   const renderedFocus = focus.current, renderedIntent = intent.current;
   // Timers remove the visible data, but a queued tap must check the lease clock itself.
   // The exact reveal and read intent also prevent an old callback reviving after regrant.
@@ -98,6 +131,7 @@ function LocationSession({ agreementId, accountId, accountRevision, requesterId,
   const setGrant = (allow: boolean) => editor.save(async () => {
     intent.current = {};
     if (!appActive()) return invalid();
+    if (!allow) await clearCachedAgreementLocation(accountId, agreementId);
     const result = await (allow ? source.podeliTacnuLokaciju(agreementId) : source.opoziviTacnuLokaciju(agreementId));
     if (!result.ok) return result;
     if (!mounted.current || !appActive()) return invalid();
@@ -118,34 +152,45 @@ function LocationSession({ agreementId, accountId, accountRevision, requesterId,
       || value.grantId !== latest.id || Date.parse(value.grantedAt) !== Date.parse(latest.grantedAt)
       || (value.expiresAt === null ? latest.expiresAt !== null
         : latest.expiresAt === null || Date.parse(value.expiresAt) !== Date.parse(latest.expiresAt))) return invalid();
+    // Memory only (WI-15): never written to AsyncStorage or any other persistent store.
     return { ok: true, podatak: { ...current.podatak, revealed: value } };
   });
-  const locked = editor.loading || editor.busy || editor.uncertain || !editor.data;
+  // Every fresh read (open, refresh, return to foreground) asks the server once more; one attempt per read.
+  const autoShownFor = useRef<object | null>(null);
+  useEffect(() => {
+    if (!enabled || editor.loading || editor.busy || editor.uncertain || editor.error) return;
+    if (accountId === workerId && granted && grant && !privateData) {
+      if (editor.data && autoShownFor.current !== editor.data) {
+        autoShownFor.current = editor.data;
+        void show();
+      }
+    }
+    // WI-17 / O-15: opening this screen never grants access. The server grants it when an ON_SITE Dogovor is
+    // confirmed; the requester's own Podelite/Sakrijte action stays available for an older Dogovor without a grant.
+  });
+  const locked = !enabled || editor.loading || editor.busy || editor.uncertain || !editor.data;
   // How long the access lasts, when the read says so: a grant with an end names it; one without lasts until it is
   // revoked or the Dogovor ends (this section closes then).
   const requester = accountId === requesterId;
   const lasts = !granted ? null : grant?.expiresAt ? `Važi do ${vreme(grant.expiresAt)}.`
     // Only the requester can revoke, so each side is told who can end it.
-    : requester ? 'Važi dok je ne opozoveš ili dok se Dogovor ne završi.' : 'Važi dok je druga strana ne opozove ili dok se Dogovor ne završi.';
-  // The section above carries the title ("Kontakt i mesto"); this part starts with the state of the access, in the words of the one list
-  // (idea R03): the side that owns the address is told to share it when they are ready, the side that does not is told it is not shared
-  // and given the one way to ask for it. The grant, its lease and its readback below are exactly what they were.
+    : requester ? 'Adresa je podeljena sa izvršiocem jer je Dogovor potvrđen. Važi dok traje Dogovor.' : 'Tačna lokacija za ovaj Dogovor.';
+  // The section above carries the title ("Mesto i tačna adresa"); this part shows the live address & map immediately when granted.
   const words = addressWords({ requester, granted });
-  const accessWords = !requester && granted ? 'Prikaz lokacije je dozvoljen u ovom Dogovoru.' : words.title;
+  const accessWords = !requester && granted ? 'Tačna lokacija rada' : words.title;
   return <View style={s.stack}>
-    <View>
-      <ListRow leading={<FactArt kind={granted ? 'eye' : 'lock'} size={32} muted={!granted} />} title={accessWords} subtitle={lasts ?? undefined} last />
-    </View>
-    {editor.loading ? <T variant="meta" tone="muted">Proveravamo dozvolu…</T> : null}
-    {editor.error ? <T variant="meta" tone="danger" accessibilityRole="alert">{editor.error}</T> : null}
-    {requester ? <V2Action label={granted ? 'Opozovi deljenje lokacije' : 'Podeli lokaciju'}
-      kind={granted ? 'destructive' : 'secondary'} disabled={locked} loading={editor.busy} onPress={() => { void setGrant(!granted); }} />
-      : granted && !privateData ? <V2Action label="Prikaži privatnu lokaciju" kind="secondary" disabled={locked} loading={editor.busy} onPress={() => { void show(); }} />
-        : !granted && words.ask && onRequestAddress ? <V2Action label="Zatraži adresu" kind="secondary" disabled={locked} onPress={onRequestAddress} /> : null}
     {privateData ? <PrivatePoints key={`${privateData.grantId}:${privateData.grantedAt}:${privateData.needRevision}`} value={privateData}
-      scope={`${accountId}:${agreementId}:${privateData.grantId}:${privateData.grantedAt}:${privateData.needRevision}`} canUse={canUsePrivateMap} /> : null}
-    {/* The permission is read when the section opens and when this is pressed: the button says it, so no sentence does (J3). */}
-    <V2Action label="Osveži dozvolu za lokaciju" kind="quiet" disabled={editor.busy} style={quietStart} onPress={() => { void editor.refresh(); }} />
+      scope={`${accountId}:${agreementId}:${privateData.grantId}:${privateData.grantedAt}:${privateData.needRevision}`} canUse={canUsePrivateMap} />
+      : <View>
+        <ListRow leading={<FactArt kind={granted ? 'pin' : 'lock'} size={32} muted={!granted} />} title={accessWords} subtitle={lasts ?? undefined} last />
+      </View>}
+    {editor.loading ? <T variant="meta" tone="muted">Učitavamo tačnu lokaciju…</T> : null}
+    {editor.error ? <T variant="meta" tone="danger" accessibilityRole="alert">{editor.error}</T> : null}
+    {requester ? <V2Action label={granted ? 'Sakrijte tačnu lokaciju' : 'Podelite tačnu lokaciju'}
+      kind={granted ? 'quiet' : 'secondary'} compact={granted} disabled={locked} loading={editor.busy} onPress={() => { void setGrant(!granted); }} />
+      : granted && !privateData && !editor.loading && !editor.busy ? <V2Action label="Prikažite tačnu lokaciju" kind="secondary" disabled={locked} loading={editor.busy} onPress={() => { void show(); }} />
+        : !granted && words.ask && onRequestAddress ? <V2Action label="Zatražite adresu" kind="secondary" disabled={locked} onPress={onRequestAddress} /> : null}
+    {editor.error ? <V2Action label="Osvežite lokaciju" kind="quiet" disabled={editor.busy} style={quietStart} onPress={() => { void editor.refresh(); }} /> : null}
   </View>;
 }
 

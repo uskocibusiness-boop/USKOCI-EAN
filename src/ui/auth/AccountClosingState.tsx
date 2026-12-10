@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Press } from '../Press';
@@ -11,6 +11,7 @@ import type { AccountClosingStanding } from '../../data/accountClosingStanding';
 import type { Ishod } from '../../data/ports';
 import { vreme } from '../../lib/vreme';
 import { PrimaryButton } from './AuthControls';
+import { voiceMessagesBuilt } from '../../data/voiceMessagesGate';
 
 /** The signed-in account the check belongs to; null while signed out or on the public recovery link. */
 export type AccountClosingScope = { accountId: string; accountRevision: number } | null;
@@ -24,14 +25,84 @@ export const accountClosingCopy = {
   steps: (done: number, total: number) => `Provereni koraci: ${done} od ${total}.`,
   closedAt: (at: string) => `Završeno: ${vreme(at)}`,
   unavailable: 'Zadaci, prijave i Dogovori nisu dostupni dok traje zatvaranje.',
-  check: 'Proveri stanje',
-  support: 'Otvori privatnu podršku',
-  signOut: 'Odjavi se sa ovog uređaja',
-  checkFailed: 'Ne možemo da proverimo stanje. Pokušaj ponovo.',
-  signOutFailed: 'Odjava trenutno nije uspela. Pokušaj ponovo.',
+  check: 'Proverite stanje',
+  support: 'Otvorite privatnu podršku',
+  signOut: 'Odjavite se sa ovog uređaja',
+  checkFailed: 'Ne možemo da proverimo stanje. Pokušajte ponovo.',
+  signOutFailed: 'Odjava trenutno nije uspela. Pokušajte ponovo.',
 } as const;
 
 type Found = { key: string; execution: ClosureExecutionState | null };
+
+
+type ClosingVisit = { current: { scope: NonNullable<AccountClosingScope>; key: string } | null };
+/**
+ * The closing read and the sign-out, outside the hook so React Compiler can compile the hook (WI-40): their
+ * try/catch/finally and `throw` stay plain JavaScript. Moved verbatim; the hook passes its ref and setters.
+ */
+async function readClosingStanding(manual: boolean, visit: ClosingVisit, setFound: (value: Found | null) => void,
+  setWorking: (value: 'check' | 'signOut' | null) => void, setMessage: (value: string | null) => void) {
+    const owner = visit.current;
+    if (!owner) return;
+    if (manual) { setWorking('check'); setMessage(null); }
+    let result: Ishod<AccountClosingStanding> | null = null;
+    try {
+      const { readAccountClosingStanding } = require('../../data/accountClosingStanding') as typeof import('../../data/accountClosingStanding');
+      const { closureIntentJournal } = require('../closure/closureIntent') as typeof import('../closure/closureIntent');
+      result = await readAccountClosingStanding(owner.scope, async () => {
+        const saved = await closureIntentJournal.load(owner.scope.accountId);
+        return saved?.kind === 'START' ? saved.clientRequestId : null;
+      });
+    } catch { result = null; }
+    if (visit.current !== owner) return;
+    if (manual) setWorking(null);
+    if (result?.ok) {
+      setFound(result.podatak.closing ? { key: owner.key, execution: result.podatak.execution } : null);
+      if (result.podatak.closing && result.podatak.execution?.state === 'CLOSED'
+        && result.podatak.execution.authoritative && result.podatak.execution.accountId === owner.scope.accountId) {
+        // The navigator remains mounted under this overlay. The purge retires
+        // all old draft writers before waiting for disk, including on CLOSED.
+        try {
+          const { sesijaSada } = require('../../store/sesija') as typeof import('../../store/sesija');
+          if (sesijaSada().user?.id !== owner.scope.accountId || sesijaSada().accountRevision !== owner.scope.accountRevision) return;
+          const { forgetGroupConversationDrafts } = require('../../data/groupConversationDraft') as typeof import('../../data/groupConversationDraft');
+          const { forgetAgreementOutboxes } = require('../../data/agreementOutbox') as typeof import('../../data/agreementOutbox');
+          const storage = require('@react-native-async-storage/async-storage').default;
+          // Capture every boundary before disk or native teardown can yield to
+          // a new account. Failure in one namespace must not skip the others.
+          const erasures: Promise<unknown>[] = [
+            forgetGroupConversationDrafts(owner.scope.accountId, storage),
+            forgetAgreementOutboxes(owner.scope.accountId, storage),
+          ];
+          if (voiceMessagesBuilt()) {
+            try {
+              const { prepareVoiceFileErasure } = require('../../features/voiceMessages/nativeVoiceFiles') as typeof import('../../features/voiceMessages/nativeVoiceFiles');
+              erasures.push(prepareVoiceFileErasure().confirm());
+            } catch (error) { erasures.push(Promise.reject(error)); }
+          }
+          const erased = await Promise.allSettled(erasures);
+          if (erased.some(result => result.status === 'rejected')) throw new Error('LOCAL_DRAFT_ERASURE_FAILED');
+        } catch {
+          if (visit.current === owner) setMessage('Lokalni nacrti nisu potpuno uklonjeni. Odjavite se da uređaj ponovo pokuša da ih ukloni.');
+        }
+      }
+    }
+    else if (manual) setMessage(accountClosingCopy.checkFailed);
+}
+async function signOutClosing(visit: ClosingVisit, working: 'check' | 'signOut' | null,
+  setWorking: (value: 'check' | 'signOut' | null) => void, setMessage: (value: string | null) => void) {
+    const owner = visit.current;
+    if (!owner || working) return;
+    setWorking('signOut'); setMessage(null);
+    try {
+      const { authClientService } = require('../../data/authClientService') as typeof import('../../data/authClientService');
+      await authClientService.signOutLocal(owner.scope);
+    } catch {
+      if (visit.current === owner) setMessage(accountClosingCopy.signOutFailed);
+    } finally {
+      if (visit.current === owner) setWorking(null);
+    }
+}
 
 /**
  * After sign-in, and after every restore, the root asks once whether this account is closing (data/accountClosingStanding).
@@ -49,51 +120,24 @@ export function useAccountClosing(scope: AccountClosingScope) {
   // One object per account incarnation: a read or a sign-out that outlives it changes nothing.
   const visit = useRef<{ scope: NonNullable<AccountClosingScope>; key: string } | null>(null);
 
-  const read = useCallback(async (manual: boolean) => {
-    const owner = visit.current;
-    if (!owner) return;
-    if (manual) { setWorking('check'); setMessage(null); }
-    let result: Ishod<AccountClosingStanding> | null = null;
-    try {
-      const { readAccountClosingStanding } = require('../../data/accountClosingStanding') as typeof import('../../data/accountClosingStanding');
-      const { closureIntentJournal } = require('../closure/closureIntent') as typeof import('../closure/closureIntent');
-      result = await readAccountClosingStanding(owner.scope, async () => {
-        const saved = await closureIntentJournal.load(owner.scope.accountId);
-        return saved?.kind === 'START' ? saved.clientRequestId : null;
-      });
-    } catch { result = null; }
-    if (visit.current !== owner) return;
-    if (manual) setWorking(null);
-    if (result?.ok) setFound(result.podatak.closing ? { key: owner.key, execution: result.podatak.execution } : null);
-    else if (manual) setMessage(accountClosingCopy.checkFailed);
-  }, []);
+  const read = useCallback((manual: boolean) => readClosingStanding(manual, visit, setFound, setWorking, setMessage), []);
 
+  // The scope is sampled when the account incarnation (`key`) changes, never on its own: a token refresh is not a new
+  // account and asks nothing again. Read through an effect event so the effect's dependencies are complete (WI-40).
+  const sampledScope = useEffectEvent(() => scope);
   useEffect(() => {
+    const scope = sampledScope();
     setFound(null); setWorking(null); setMessage(null);
     if (!scope || !key) { visit.current = null; return; }
     const owner = { scope: { accountId: scope.accountId, accountRevision: scope.accountRevision }, key };
     visit.current = owner;
     void read(false);
     return () => { if (visit.current === owner) visit.current = null; };
-    // The account incarnation is the scope: a token refresh is not a new account and asks nothing again.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, read]);
 
   const check = useCallback(() => { if (!working) void read(true); }, [read, working]);
 
-  const signOut = useCallback(async () => {
-    const owner = visit.current;
-    if (!owner || working) return;
-    setWorking('signOut'); setMessage(null);
-    try {
-      const { authClientService } = require('../../data/authClientService') as typeof import('../../data/authClientService');
-      await authClientService.signOutLocal(owner.scope);
-    } catch {
-      if (visit.current === owner) setMessage(accountClosingCopy.signOutFailed);
-    } finally {
-      if (visit.current === owner) setWorking(null);
-    }
-  }, [working]);
+  const signOut = useCallback(() => signOutClosing(visit, working, setWorking, setMessage), [working]);
 
   const state = found && found.key === key ? found : null;
   return { closing: !!state, execution: state?.execution ?? null, working, message, check, signOut: () => { void signOut(); } };

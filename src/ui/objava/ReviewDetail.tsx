@@ -1,12 +1,16 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { Image } from 'expo-image';
 import { useFocusEffect } from 'expo-router';
 import type { JavniProfilProjekcija, PrilikaProjekcija } from '../../contracts/projections';
 import { needGeographyRows, needRequirementRows, needScheduleText, readableTitle } from '../../data/needDetailPresentation';
 import { inicijali } from '../../lib/inicijali';
 import { T } from '../Text';
+import { Press } from '../Press';
+import { Glyph } from '../system/Glyph';
 import { DetailDescription, DetailRoute, routeAddsToArea } from '../product/ProductDetails';
 import { PhotoPages, PhotoViewer } from '../media/PhotoViewer';
+import { Avatar } from '../system/Avatar';
 import { FactArt, type FactArtKind } from '../system/FactArt';
 import { FactRow } from '../system/FactRow';
 import { layout } from '../system/layout';
@@ -15,23 +19,16 @@ import { PublicProfileSheet } from '../system/PublicProfileSheet';
 import { Section } from '../system/Section';
 import { Surface } from '../system/Surface';
 import { sys } from '../system/tokens';
-import { TaskDecisionPublisher, TaskDecisionTitle, TaskDecisionValue } from '../v2/detail/TaskDecision';
+import { publisherRatingLine, publisherTrust, TaskDecisionTitle, TaskDecisionValue } from '../v2/detail/TaskDecision';
 import { placesText, taskPlace } from '../v2/TaskFace';
-import { EditPencil, PencilOverPhoto, type PartPencil } from './EditPencil';
-import { deadlineWords, type AddressFrame } from './reviewFacts';
+import { PencilOverPhoto, type PartPencil } from './EditPencil';
+import { type AddressFrame } from './reviewFacts';
 
 /**
- * The task as the people who open it will read it, with the owner's pencils on it (owner, 8 Oct 2026: "pregled zadatka pre objave treba da
- * bude kao detaljan pregled zadatka, a ne da bude taksativno"). It is the page of a task somebody else posted (`PublicNeedPresentation`) in
- * the same order and in the same words, made from the same parts (`TaskDecision*`, `DetailDescription`, the approximate map), over the
- * projection the review is made into (`reviewAsTask`): the photos, the name, what it pays, where, when and how many people, who asks,
- * what the work is, what it asks, where it is, until when people may apply. `review-detail-parity.test` holds the two pages to the
- * same words, so a change of the published page cannot leave this one behind.
- *
- * What is the owner's alone is added to it and nothing else: a pencil at the end of each part (the correction of exactly that fact, in
- * place, or the step that holds it), the frame of the exact address with its lock (the page of others says only where it is roughly),
- * and the way to add what the task does not say yet. The apply button, the questions and the report of a person are left out: this is not a
- * task one applies to, and the person who asks is the owner. Presentation only; the route owns every read, guard and command.
+ * The owner's review of the exact task projection: photos, title, description, price, people, time, place,
+ * requirements and requester (Product S16.4). Shared fact renderers keep the values consistent with the
+ * public task, without claiming that this preview has already been published. Exact addresses remain last and owner-only.
+ * Contextual corrections remain route-owned; private address content and the frozen map never become editable by presentation alone.
  */
 
 /**
@@ -53,7 +50,6 @@ export type ReviewDetailParts = Readonly<{
   title: PreviewPart; value: PreviewPart; place: PreviewPart; time: PreviewPart; people: PreviewPart; description: PreviewPart;
   /** The approximate place, as a section of its own. */
   map: PreviewPart;
-  deadline: PreviewPart;
   /** The requirement lines by the name the detail gives them ("Alat", "Najmanje iskustva"). */
   requirements: Readonly<Record<string, PreviewPart>>;
 }>;
@@ -96,26 +92,29 @@ export function ReviewDetail({ need, parts, photos, map, address, more, person, 
   const requirements = needRequirementRows(need);
   return <View testID="review-detail" style={s.detail}>
     {photos}
-    <View>
+    <View style={s.summary}>
       <PartRow part={parts.title}><TaskDecisionTitle onLayout={noop}>{readableTitle(need.naslov)}</TaskDecisionTitle></PartRow>
-      <PartRow part={parts.value}><TaskDecisionValue need={need} /></PartRow>
-      <PartRow part={parts.place}><FactRow size="detail" art={place.remote ? 'remote' : 'pin'} value={place.text} /></PartRow>
-      <PartRow part={parts.time}><FactRow size="detail" art="calendar" value={time} /></PartRow>
-      {showPeople ? <PartRow part={parts.people}><FactRow size="detail" art="users" value={people.text} /></PartRow> : null}
     </View>
-    {person ? <Publisher person={person} /> : null}
     {need.opis ? <PartSection title="O zadatku" part={parts.description}><DetailDescription text={need.opis} /></PartSection> : null}
+    <View style={s.facts}>
+      <PartRow part={parts.value}><TaskDecisionValue need={need} /></PartRow>
+      {showPeople ? <PartRow part={parts.people}><FactRow size="detail" art="users" value={people.text} /></PartRow> : null}
+      <PartRow part={parts.time}><FactRow size="detail" art="calendar" value={time} /></PartRow>
+    </View>
+    {/* A place already on the map is not a row of its own; it still shows when it carries a note or its editor. */}
+    {remote || !(map || stops.length) || parts.place.note || parts.place.editor
+      ? <PartRow part={parts.place}><FactRow size="detail" art={place.remote ? 'remote' : 'pin'} value={place.text} /></PartRow> : null}
+    {!remote && (map || stops.length) ? <PartSection title="Približno mesto" part={parts.map}>
+      <View style={s.stack}>{map}{stops.length ? <DetailRoute rows={stops} /> : null}</View>
+    </PartSection> : null}
     {requirements.length ? <Section title="Važno za ovaj zadatak">
       <View>{requirements.map((row, index) => <PartRow key={`${row.label}:${index}`} part={parts.requirements[row.label] ?? NO_PART}>
         <FactRow size="detail" art={REQUIREMENT_ART[row.label] ?? 'document'} value={requirementValues(row.value)} note={row.label} />
       </PartRow>)}</View>
     </Section> : null}
     {more}
-    {!remote && (map || stops.length) ? <PartSection title="Približno mesto" part={parts.map}>
-      <View style={s.stack}>{map}{stops.length ? <DetailRoute rows={stops} /> : null}</View>
-    </PartSection> : null}
+    {person ? <Publisher person={person} /> : null}
     {address}
-    <PartSection title="Prijave" part={parts.deadline}><T variant="body">{deadlineWords(need.rokZaPrijaveIso ?? null)}</T></PartSection>
   </View>;
 }
 
@@ -127,20 +126,18 @@ function PartRow({ part, children }: { part: PreviewPart; children: ReactNode })
       {children}
       {part.note ? <T variant="meta" tone="muted">{part.note}</T> : null}
     </View>
-    {part.pencil ? <EditPencil pencil={part.pencil} /> : null}
   </View>;
 }
 
 /**
- * A section of the page with its name and, at the end of that line, its pencil. The line is a touch of 48 dp when there is a pencil, and
- * it pulls up 12 dp into the gap above it so the name stays where it would be without one (as `Section` does with its own command).
+ * A section of the page with its name. Usklađeno sa Premium White kanonom:
+ * nema pojedinačnih olovaka uz svaku činjenicu; izmena se radi kroz centralnu
+ * akciju „Izmeni kroz razgovor“.
  */
 function PartSection({ title, part, children }: { title: string; part: PreviewPart; children: ReactNode }) {
-  const pencil = !part.editor && part.pencil ? part.pencil : null;
-  return <View style={pencil ? s.pulled : undefined}>
-    <View style={[s.heading, pencil ? s.headingTouch : s.headingPlain]}>
+  return <View>
+    <View style={[s.heading, s.headingPlain]}>
       <T variant="heading" accessibilityRole="header" style={s.headingText}>{title}</T>
-      {pencil ? <EditPencil pencil={pencil} /> : null}
     </View>
     {part.editor ?? children}
     {!part.editor && part.note ? <T variant="meta" tone="muted">{part.note}</T> : null}
@@ -148,8 +145,8 @@ function PartSection({ title, part, children }: { title: string; part: PreviewPa
 }
 
 /**
- * "Objavio": the owner as the others read him, in the same record as on the page of others. It opens his public profile, the sheet
- * that shows him as everyone sees him, when that read was made; without it the record is only read (and draws no arrow).
+ * The requester, before or after publication. A compact row opens the already-read public profile;
+ * a missing public read leaves the identity as a fact, without a dead arrow or a fabricated rating.
  */
 function Publisher({ person }: { person: DetailPerson }) {
   const [open, setOpen] = useState(false);
@@ -157,9 +154,15 @@ function Publisher({ person }: { person: DetailPerson }) {
   useFocusEffect(useCallback(() => () => setOpen(false), []));
   const name = person.name.trim();
   if (!name) return null;
+  const trust = publisherTrust(person.rating, person.reviewCount);
   return <>
-    <TaskDecisionPublisher name={name} rating={person.rating} count={person.reviewCount} initials={inicijali(name)}
-      photo={person.photo?.(person.profileId, 56)} onPress={person.profile ? () => setOpen(true) : undefined} />
+    <Section title="Domaćin">
+      <ListRow title={name} subtitle={trust.text} last
+        leading={person.photo?.(person.profileId, 40) ?? <Avatar initials={inicijali(name)} size={40} />}
+        accessibilityLabel={[name, publisherRatingLine(person.rating, person.reviewCount)].join(', ')}
+        accessibilityHint={person.profile ? 'Otvara javni profil' : undefined}
+        onPress={person.profile ? () => setOpen(true) : undefined} />
+    </Section>
     {person.profile ? <PublicProfileSheet state={open ? { loading: false, data: person.profile } : null} onClose={() => setOpen(false)}
       onRetry={() => setOpen(false)} photo={person.photo} /> : null}
   </>;
@@ -172,15 +175,13 @@ function Publisher({ person }: { person: DetailPerson }) {
  */
 export function OwnerAddress({ frame, map, part }: { frame: AddressFrame; map?: ReactNode; part: PreviewPart }) {
   const named = frame.places.length > 1;
-  const pencil = part.pencil ?? null;
   return <Surface kind="panel">
     <View style={s.frame}>
       <View style={s.frameHead}>
         <View style={s.frameTitle}>
-          <FactArt kind="lock" size={24} />
+          <FactArt kind="pin" size={24} />
           <T variant="bodyStrong" accessibilityRole="header" style={s.headingText}>Tačna adresa</T>
         </View>
-        {pencil ? <EditPencil pencil={pencil} /> : null}
       </View>
       {frame.places.map(place => <View key={place.slot} accessible accessibilityLabel={named ? `${place.title}: ${place.text}` : place.text} style={s.place}>
         {named ? <T variant="meta" tone="muted">{place.title}</T> : null}
@@ -190,7 +191,10 @@ export function OwnerAddress({ frame, map, part }: { frame: AddressFrame; map?: 
       {frame.notes.map((note, index) => <T key={index} variant="note" tone="muted">{note.title ? `${note.title} · Pristup: ${note.text}` : `Pristup: ${note.text}`}</T>)}
       {frame.unconfirmed ? <T variant="note" tone="muted">{`Potvrđeno tačaka: ${frame.unconfirmed.done} od ${frame.unconfirmed.total}`}</T> : null}
       {map}
-      <T variant="note" tone="muted">Vidiš samo ti. Osoba sa kojom se dogovoriš vidi je u Dogovoru.</T>
+      <View style={s.privacyNotice}>
+        <FactArt kind="info" size={14} />
+        <T variant="meta" tone="muted">Vidite samo Vi. Tačna lokacija se deli tek uz Vašu dozvolu u Dogovoru.</T>
+      </View>
     </View>
   </Surface>;
 }
@@ -209,7 +213,7 @@ export function ReviewGallery({ assetIds, pencil, picture }: { assetIds: readonl
   const photos = assetIds.map(assetId => ({ assetId }));
   const context = {};
   return <>
-    <PencilOverPhoto pencil={pencil}>
+    <PencilOverPhoto pencil={open ? undefined : pencil}>
       <View style={s.gallery} accessibilityElementsHidden={open} importantForAccessibility={open ? 'no-hide-descendants' : 'auto'}>
         {picture ? <View style={s.standIn}>{picture(index)}</View>
           : <PhotoPages context={context} photos={photos} index={index} onIndex={setIndex} onOpen={page => { setIndex(page); setOpen(true); }}
@@ -226,13 +230,31 @@ export function ReviewGallery({ assetIds, pencil, picture }: { assetIds: readonl
 }
 
 /** A draft with no photos: the page of others draws none, so the owner is offered the way to add them, as a row of his own. */
-export function AddPhotos({ pencil, title = 'Dodaj fotografije' }: { pencil?: PartPencil; title?: string }) {
+/** The app's own 3D camera (from the photo-tips illustration), not a drawn icon. */
+const CAMERA = require('../../../assets/illustrations/natural-v1/camera.webp');
+
+export function AddPhotos({ pencil, title = 'Dodajte fotografije' }: { pencil?: PartPencil; title?: string }) {
   if (!pencil) return null;
-  return <ListRow leading={<FactArt kind="photo" size={32} />} title={title} accessibilityLabel={pencil.label} last onPress={pencil.onPress} />;
+  // Owner, 26.11.2026: a small modern 3D camera with a plus, at the top right, instead of a green row across the page.
+  return <Press accessibilityRole="button" accessibilityLabel={pencil.label} onPress={pencil.onPress} style={s.addPhotos}>
+    <View>
+      <Image source={CAMERA} style={s.addCamera} contentFit="contain" accessible={false} />
+      <View style={s.addPlus}><Glyph name="plus" size={12} tone="onGreen" /></View>
+    </View>
+    <T variant="note" style={s.addLabel}>{title === 'Dodajte fotografije' ? 'Fotografije' : title}</T>
+  </Press>;
 }
 
 const s = StyleSheet.create({
   detail: { gap: layout.section },
+  addPhotos: { alignSelf: 'flex-end', flexDirection: 'row', alignItems: 'center', gap: sys.space.sm, minHeight: layout.touch,
+    paddingLeft: sys.space.sm, paddingRight: sys.space.md, paddingVertical: 4, borderRadius: sys.radius.pill, backgroundColor: sys.color.wash },
+  addPlus: { position: 'absolute', right: -4, bottom: -2, width: 18, height: 18, borderRadius: 9, backgroundColor: sys.color.ink,
+    alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: sys.color.surface },
+  addCamera: { width: 44, height: 44 },
+  addLabel: { color: sys.color.ink, fontWeight: '600' },
+  summary: { gap: sys.space.lg },
+  facts: { gap: sys.space.xs },
   // The first line of a part stands on its pencil: 8 above a 28 picture or a 33 line, in a 48 touch.
   part: { flexDirection: 'row', alignItems: 'flex-start', gap: sys.space.sm },
   partBody: { flex: 1, minWidth: 0, minHeight: layout.touch, paddingTop: sys.space.sm },
@@ -251,4 +273,5 @@ const s = StyleSheet.create({
   overlay: { position: 'absolute', bottom: sys.space.md, right: sys.space.md },
   counter: { minHeight: 32, justifyContent: 'center', paddingHorizontal: sys.space.md, paddingVertical: sys.space.xs, borderRadius: sys.radius.pill,
     backgroundColor: sys.color.surface },
+  privacyNotice: { flexDirection: 'row', alignItems: 'center', gap: sys.space.xs, paddingTop: sys.space.xs },
 });

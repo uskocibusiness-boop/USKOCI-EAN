@@ -129,4 +129,3 @@ export function createVoiceMessagePlayback(options: VoicePlaybackOptions) {
     async dispose() { listeners.clear(); await stop(); },
   };
 }
-export type VoiceMessagePlayback = ReturnType<typeof createVoiceMessagePlayback>;

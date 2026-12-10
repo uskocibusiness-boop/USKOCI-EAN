@@ -27,7 +27,7 @@ export function PillComposer({ value, onChange, label, placeholder, sendLabel, c
   onSend, lead, above, maxLength }: {
   value: string; onChange: (text: string) => void;
   /** The field's spoken name. */ label: string; placeholder: string;
-  /** The send's spoken name ("Pošalji pitanje"). */ sendLabel: string;
+  /** The send's spoken name ("Pošaljite pitanje"). */ sendLabel: string;
   canSend: boolean;
   /** The screen's command is in flight: the send spins and cannot be pressed twice. */ busy?: boolean;
   editable?: boolean;
@@ -47,7 +47,7 @@ export function PillComposer({ value, onChange, label, placeholder, sendLabel, c
         style={[s.input, !lead && s.inputAlone]} />
       <Press accessibilityRole="button" accessibilityLabel={sendLabel} accessibilityHint={!ready && !busy ? reason ?? undefined : undefined}
         accessibilityState={busy ? { disabled: true, busy: true } : { disabled: !ready }} disabled={!ready}
-        onPress={onSend} haptic={ready ? 'light' : 'none'} style={s.sendArea}>
+        onPress={onSend} style={s.sendArea}>
         <View style={[s.send, ready && s.sendReady]}>
           {busy ? <ActivityIndicator color={sys.color.muted} />
             : <PaperPlaneTilt size={20} color={ready ? sys.color.onGreen : sys.color.muted} weight="fill" />}
@@ -61,8 +61,6 @@ export function PillComposer({ value, onChange, label, placeholder, sendLabel, c
 export function PillNote({ children, tone = 'muted', alert = false }: { children: ReactNode; tone?: 'muted' | 'danger'; alert?: boolean }) {
   return <T variant="meta" tone={tone} accessibilityRole={alert ? 'alert' : undefined} accessibilityLiveRegion="polite" style={s.note}>{children}</T>;
 }
-
-export const pillCommand = COMMAND;
 
 const s = StyleSheet.create({
   // The pill floats: no rule above it, only air around one soft capsule.

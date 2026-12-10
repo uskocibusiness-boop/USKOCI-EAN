@@ -16,6 +16,7 @@ import { plural } from '../system/plural';
 import { brandAction, sys } from '../system/tokens';
 import { T } from '../Text';
 import { V2Action } from '../v2/V2Action';
+import { QuietReadState } from '../v2/QuietReadState';
 import { RatingStar, STARS_WIDTH, STAR_SLOT, StarGlow } from './RatingStar';
 import { ReviewCommentField, type ReviewCommentFieldView } from './ReviewCommentField';
 import { ReviewCommentText } from './ReviewCommentText';
@@ -33,13 +34,13 @@ export const tagLabels: Record<ReviewTag, string> = {
   AS_AGREED: 'Po dogovoru', CAREFUL: 'Pažljivo', CLEAR_COMMUNICATION: 'Jasna komunikacija',
   ON_TIME: 'Na vreme', RELIABLE: 'Pouzdano', RESPECTFUL: 'Uz poštovanje',
 };
-const ratingLabels = ['Izaberi ocenu', 'Loše', 'Ispod očekivanja', 'Dobro', 'Vrlo dobro', 'Odlično'];
+const ratingLabels = ['Izaberite ocenu', 'Loše', 'Ispod očekivanja', 'Dobro', 'Vrlo dobro', 'Odlično'];
 const STARS = [1, 2, 3, 4, 5] as const;
 /** The face of the person the rating is about: 72, centred, the sticker edge round it. */
 const FACE = 72;
 const reviewedTags = (tags: readonly ReviewTag[]) => tags.map(tag => tagLabels[tag]).join(' · ');
 /** What the saved screen says once, under the rating: why it matters to others and that it cannot be changed. */
-export const SACUVANO_NOTE = 'Ocena pomaže drugima da biraju i ne može da se menja.';
+export const SACUVANO_NOTE = 'Ocena se ne može menjati. Objavljuje se kada obe strane ocene saradnju ili kada isteknu 14 dana od njenog završetka.';
 /** Whom the rating is about, as the screen draws them: never invented, absent when the Dogovor did not say. */
 export type ReviewPerson = { name: string; initials: string; profileId: string | null; role: string; task: string };
 /** What the rating screen shows; each state carries only what it draws. */
@@ -89,7 +90,7 @@ export function AgreementReviewPresentation({ backLabel, onBack, view, retry, no
       <V2Action label={retry.label} disabled={retry.disabled} onPress={retry.onPress} style={brandAction} />
     </FlowFooter>
     : view.kind === 'saved' ? <FlowFooter><V2Action label={backLabel} onPress={onBack} style={brandAction} /></FlowFooter>
-    // Before "Sačuvaj" a person is told once what saving means (idea R29); while the button is grey, the line above it says why instead.
+    // Before "Sačuvajte" a person is told once what saving means (idea R29); while the button is grey, the line above it says why instead.
     : view.kind === 'eligible' ? <FlowFooter reason={view.save.disabled && view.save.reason ? view.save.reason : undefined}>
       {!(view.save.disabled && view.save.reason) ? <T variant="note" tone="muted" testID="review-save-warning">{SAVE_WARNING}</T> : null}
       <V2Action label={view.save.label} loading={view.save.loading} disabled={view.save.disabled} onPress={view.save.onPress} style={brandAction} />
@@ -97,7 +98,7 @@ export function AgreementReviewPresentation({ backLabel, onBack, view, retry, no
     : null;
   const [errorTitle, errorBody] = view.kind === 'error' ? firstSentence(view.message) : ['', null];
   return <Screen kind="flow" keyboardAvoiding={keyboardAware} header={<DetailTopBar title="Ocena saradnje" backLabel={backLabel} onBack={onBack} />} footer={footer}>
-      {loading ? <StateView kind="loading" title="Učitavamo ocenu…" skeleton={{ count: 1, variant: 'person' }} />
+      {loading ? <QuietReadState art="star" title="Učitavamo ocenu…" body="Proveravamo Dogovor i mogućnost ocenjivanja." />
         : view.kind === 'error' ? <StateView kind="error" title={errorTitle} body={errorBody ?? undefined}
           primary={{ label: retry.label, onPress: retry.onPress, disabled: retry.disabled }} />
         : view.kind === 'saved' ? <SavedRating view={view} person={person} face={face} />
@@ -114,12 +115,12 @@ export function AgreementReviewPresentation({ backLabel, onBack, view, retry, no
               {/* A star takes its colour on the press, with no scale or bounce: the rating is a fact. */}
               {STARS.map(value => <Press key={value} accessibilityRole="radio" accessibilityLabel={`Ocena ${value} od 5`}
                 accessibilityHint={ratingLabels[value]}
-                accessibilityState={{ checked: view.rating === value, disabled: !view.editable }} disabled={!view.editable} haptic="select" scaleTo={1} hitSlop={0}
+                accessibilityState={{ checked: view.rating === value, disabled: !view.editable }} disabled={!view.editable} scaleTo={1} hitSlop={0}
                 onPress={() => view.onRate(value)} style={s.star}>
                 <RatingStar full={value <= view.rating} />
               </Press>)}
             </View>
-            {/* The word for the chosen stars. Before any is chosen the foot says "Izaberi ocenu" once, so the line holds its place and stays quiet. */}
+            {/* The word for the chosen stars. Before any is chosen the foot says "Izaberite ocenu" once, so the line holds its place and stays quiet. */}
             <T accessibilityLiveRegion="polite" variant="bodyStrong" style={[s.ink, s.center]}>{view.rating ? ratingLabels[view.rating] : ' '}</T>
           </View>
           <Section title="Šta je obeležilo saradnju?">
@@ -129,7 +130,7 @@ export function AgreementReviewPresentation({ backLabel, onBack, view, retry, no
                 const selected = view.tags.includes(tag), capped = !selected && tagsFull, disabled = !view.editable || capped;
                 return <Press key={tag} accessibilityRole="checkbox" accessibilityLabel={tagLabels[tag]}
                   accessibilityHint={capped ? fullHint(view.catalog.maxTags) : undefined}
-                  accessibilityState={{ checked: selected, disabled }} disabled={disabled} haptic="select" hitSlop={0}
+                  accessibilityState={{ checked: selected, disabled }} disabled={disabled} hitSlop={0}
                   onPress={() => { if (!disabled) view.onToggleTag(tag); }} style={[s.tag, selected && s.tagSelected]}>
                   {selected ? <Glyph name="check" size={16} tone="green" /> : null}
                   <T variant="note" style={selected ? s.tagTextSelected : capped ? s.tagTextCapped : s.ink}>{tagLabels[tag]}</T>
@@ -139,8 +140,8 @@ export function AgreementReviewPresentation({ backLabel, onBack, view, retry, no
             {tagsFull && view.editable ? <T variant="note" tone="muted" accessibilityLiveRegion="polite">{fullHint(view.catalog.maxTags)}</T> : null}
           </Section>
           {view.comment ? <ReviewCommentField field={view.comment} /> : null}
-          {view.attempt ? <T variant="meta" tone="muted">Čuvamo tvoju ocenu dok proveravaš da li je poslata.</T> : null}
-        </> : view.kind === 'unavailable' ? <StateView kind="empty" art="star" title="Ocena još nije dostupna" body="Oceni saradnju kad Dogovor bude završen."
+          {view.attempt ? <T variant="meta" tone="muted">Čuvamo Vašu ocenu dok proveravate da li je poslata.</T> : null}
+        </> : view.kind === 'unavailable' ? <StateView kind="empty" art="star" title="Ocena nije dostupna" body="Ocenu možete poslati nakon završetka Dogovora, u roku od 14 dana."
           primary={{ label: backLabel, onPress: onBack }} /> : null}
   </Screen>;
 }
@@ -166,12 +167,12 @@ function SavedRating({ view, person, face }: { view: Extract<ReviewView, { kind:
             {STARS.map(value => <View key={value} style={s.star}><RatingStar full={value <= view.rating} /></View>)}
           </View>
         </StarGlow>
-        <Pecat label="Ocenjeno" tone="green" shape="check" tickKind="success" play={view.fresh} style={s.pecat} />
+        <Pecat label="Ocenjeno" tone="green" shape="check" play={view.fresh} style={s.pecat} />
       </View>
-      <T variant="body" style={[s.ink, s.center]}>{`Tvoja ocena: ${view.rating} od 5`}</T>
+      <T variant="body" style={[s.ink, s.center]}>{`Vaša ocena: ${view.rating} od 5`}</T>
       {view.tags.length ? <T variant="note" tone="muted" style={s.center}>{reviewedTags(view.tags)}</T> : null}
       {view.comment ? <View style={s.savedComment}>
-        <T variant="meta" tone="muted">Tvoj komentar</T>
+        <T variant="meta" tone="muted">Vaš komentar</T>
         <ReviewCommentText text={view.comment} />
       </View> : null}
       <T variant="note" tone="muted" style={[s.center, s.note]}>{SACUVANO_NOTE}</T>
@@ -179,12 +180,12 @@ function SavedRating({ view, person, face }: { view: Extract<ReviewView, { kind:
   </>;
 }
 
-/** Said once, above "Sačuvaj": a saved rating cannot be changed (idea R29). */
-export const SAVE_WARNING = 'Ocenu posle čuvanja ne možeš da menjaš.';
+/** Said once, above "Sačuvajte": a saved rating cannot be changed (idea R29). */
+export const SAVE_WARNING = 'Ocenu posle čuvanja ne možete menjati. Objavljuje se kada obe strane ocene ili isteknu 14 dana od završetka.';
 
 /** Why the other tags stopped taking a press once the most are chosen. */
 function fullHint(max: number): string {
-  return `Najviše ${plural(max, 'oznaka', 'oznake', 'oznaka')}. Skini jednu da izabereš drugu.`;
+  return `Najviše ${plural(max, 'oznaka', 'oznake', 'oznaka')}. Uklonite jednu da izaberete drugu.`;
 }
 /** "Ocenu trenutno nije moguće učitati. Proveri vezu." → the first sentence and the rest. */
 function firstSentence(message: string): [string, string | null] {

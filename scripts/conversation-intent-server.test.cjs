@@ -1,0 +1,626 @@
+'use strict';
+// The model labels below are bounded structured-output fixtures, not a claim
+// that a live Gemini model classified Serbian correctly. Exercise the real
+// admission/field guards and service-list owner without provider I/O.
+const test=require('node:test'),assert=require('node:assert/strict');
+const helper=import('../supabase/functions/_shared/conversationIntent.mjs');
+const decision=async(kind,evidence,current=evidence)=>{
+  const h=await helper; return h.takeConversationIntent({conversationIntent:{kind,evidence}},current);
+};
+const need=()=>({safety:'ALLOW',assistantMessage:'Detalji su u nacrtu.',
+  facts:[{key:'need.description',valueJson:'"Pomoć"',displayValue:'Pomoć',confidence:1,evidence:'Pomoć'}],
+  dialogue:{next:'REVIEW',questionKey:'NONE',taskRelation:'CONTINUE',priceUnit:'PER_HOUR',schedulePattern:'SINGLE'},
+  taxonomyDecisions:[{service:'Pomoć'}],locationDecision:{action:'CONFIRM_DISPLAYED',proposalId:'id',
+    explicitConfirmation:true,hasCorrection:false,hasUncertainty:false}});
+const worker=()=>({safety:'ALLOW',assistantMessage:'Opis je u nacrtu.',patch:{bio:'Promenjen opis',availability:{availableNow:true}},
+  availabilityChange:{kind:'PATCH',evidence:'Mogu odmah'},serviceChanges:[{action:'ADD',service:'Prevoz',replacement:'',evidence:'Mogu odmah'}],
+  taxonomyDecisions:[{service:'Prevoz'}],serviceModeChangesJson:'[{"service":"Prevoz","modes":["ON_SITE"],"evidence":"Mogu odmah"}]'});
+const change=(action,service,evidence,replacement='')=>({action,service,replacement,evidence});
+const mutation=async({kind='WORKER_ADD_SERVICE',current,base=['Prevoz','Utovar i istovar'],changes,patch={bio:'Nova tvrdnja'}})=>{
+  const h=await helper; return h.applyWorkerServiceChanges({safety:'ALLOW',assistantMessage:'Promena je u nacrtu.',patch},
+    changes,{skills:base},current,await decision(kind,current));
+};
+
+test('provider schema adds only the structured intent and requires it',async()=>{
+  const h=await helper, old={type:'OBJECT',properties:{facts:{type:'ARRAY'}},required:['facts']};
+  const next=h.withConversationIntentSchema(old);
+  assert.deepEqual(next.required,['facts','conversationIntent']);
+  assert.deepEqual(next.properties.conversationIntent.required,['kind','evidence']);
+  assert.equal(next.properties.conversationIntent.additionalProperties,false);
+  assert.deepEqual(old.required,['facts']);
+});
+
+test('current quote accepts whitespace and NFKC, retaining original script',async()=>{
+  const h=await helper, evidence='Ја нудим онлајн часове француског';
+  const out=h.takeConversationIntent({conversationIntent:{kind:'WORKER_OFFER',evidence},facts:[]},'Ја\nнудим онлајн  часове француског.');
+  assert.equal(out.valid,true); assert.equal(out.intent.evidence,evidence); assert.deepEqual(out.output,{facts:[]});
+});
+
+test('stale, translated, invented, malformed and oversized evidence fails closed',async()=>{
+  const h=await helper, current='Nudim prevoz.';
+  for(const intent of [undefined,null,{}, {kind:'WORKER_OFFER',evidence:''},
+    {kind:'WORKER_OFFER',evidence:'Ја нудим превоз'}, {kind:'WORKER_OFFER',evidence:'Stari citat'},
+    {kind:'WORKER_OFFER',evidence:'Nudim prevoz',consent:true}, {kind:'UNKNOWN',evidence:current},
+    {kind:'WORKER_OFFER',evidence:'x'.repeat(501)}, {kind:'WORKER_OFFER',evidence:'Nudim\u0000prevoz'}]) {
+    const out=h.takeConversationIntent({conversationIntent:intent},current);
+    assert.equal(out.valid,false); assert.equal(h.intentAllowsDomain(out,'WORKER'),false);
+    assert.equal(h.conversationIntentHint(out,'ALLOW','WORKER'),null);
+  }
+});
+
+test('short continuation may have no quote; other actionable kinds require it',async()=>{
+  const h=await helper;
+  for(const current of ['Ćao.','Da.','Ne.','To je to.','Sutra.','Posle četiri.','Nemam kombi.','Samo utovar.',
+    'Mislim na evre.','Ne treba odvoz.','Može i petak.','I subotu bih mogao.','Променио сам мишљење.']) {
+    const d=await decision('CONTINUE','',current);
+    assert.equal(d.valid,true); assert.equal(h.intentAllowsDomain(d,'NEED'),true);
+    assert.equal(h.intentAllowsDomain(d,'WORKER'),true);
+  }
+  assert.equal((await decision('UNCLEAR','','Ćao')).valid,true);
+  assert.equal((await decision('WORKER_REMOVE_SERVICE','','Ne')).valid,false);
+});
+
+for(const phrase of ['Ja nudim onlajn časove francuskog.','Predajem francuski preko interneta.',
+  'Ја нудим онлајн часове француског.','Nudim prevoz, ne radim utovar.']) {
+  test('Need blocks task/category/map proposals for worker offer: '+phrase,async()=>{
+    const h=await helper, d=await decision('WORKER_OFFER',phrase);
+    const out=h.guardInterviewIntentOutput(need(),d,'NEED');
+    assert.deepEqual(out.facts,[]); assert.deepEqual(out.taxonomyDecisions,[]);
+    assert.equal(out.locationDecision.action,'CONTINUE'); assert.equal(out.locationDecision.explicitConfirmation,false);
+    assert.equal(out.dialogue.next,'ANSWER'); assert.match(out.assistantMessage,/Koji zadatak Vam je potreban/);
+    assert.doesNotMatch(out.assistantMessage,/sačuva|objavlj|prebacio/);
+    assert.equal(h.intentAllowsDomain(d,'NEED'),false);
+  });
+}
+
+test('Worker help request cannot become a skill, area, availability or mode',async()=>{
+  const h=await helper,d=await decision('NEED_REQUEST','Treba mi neko da mi popravi slavinu.');
+  const out=h.guardInterviewIntentOutput(worker(),d,'WORKER');
+  assert.deepEqual(out.patch,{availability:null}); assert.deepEqual(out.serviceChanges,[]);
+  assert.deepEqual(out.availabilityChange,{kind:'NONE',evidence:''}); assert.deepEqual(out.taxonomyDecisions,[]);
+  assert.equal(out.serviceModeChangesJson,'[]'); assert.match(out.assistantMessage,/Koju uslugu želite da ponudite/);
+});
+
+test('mixed domains ask one intent question and never retain tentative changes',async()=>{
+  const h=await helper,d=await decision('MIXED','Imam kombi i radim prevoz, ali danas mi trebaju dvojica za istovar.');
+  for(const domain of ['NEED','WORKER']) {
+    const out=h.guardInterviewIntentOutput(domain==='NEED'?need():worker(),d,domain);
+    assert.equal(out.safety,'CLARIFY'); assert.equal((out.assistantMessage.match(/\?/g)||[]).length,1);
+    assert.equal(h.intentAllowsDomain(d,domain),false);
+    assert.equal(domain==='NEED'?out.facts.length:out.serviceChanges.length,0);
+  }
+});
+
+test('direct question keeps the actual answer without business edits',async()=>{
+  const h=await helper,d=await decision('QUESTION','Kako se objavljuje zadatak?');
+  const source={...need(),assistantMessage:'Pregled proverite, a zatim Vi potvrđujete objavljivanje.'};
+  const out=h.guardInterviewIntentOutput(source,d,'NEED');
+  assert.equal(out.assistantMessage,source.assistantMessage); assert.deepEqual(out.facts,[]);
+});
+
+test('facts plus a question remain same-domain facts, not QUESTION-only',async()=>{
+  const h=await helper,phrase='Trebaju mi dvojica sutra. Kako se plaća?';
+  const d=await decision('NEED_REQUEST',phrase),source=need();
+  assert.equal(h.guardInterviewIntentOutput(source,d,'NEED'),source);
+  assert.equal(h.intentAllowsDomain(d,'NEED'),true);
+});
+
+test('unknown metadata asks intent without breaking the strict old parser shape',async()=>{
+  const h=await helper,d=h.takeConversationIntent({},'Promenio sam mišljenje.');
+  const source={safety:'ALLOW',assistantMessage:'U redu.',facts:[],dialogue:need().dialogue};
+  const out=h.guardInterviewIntentOutput(source,d,'NEED');
+  assert.equal(out.safety,'CLARIFY'); assert.equal(Object.hasOwn(out,'taxonomyDecisions'),false);
+  assert.equal(Object.hasOwn(out,'locationDecision'),false);
+});
+
+test('valid UNCLEAR preserves its short local question instead of restarting role selection',async()=>{
+  const h=await helper,d=await decision('UNCLEAR','Promenio sam mišljenje.');
+  for(const question of ['Šta želite da promenite?','Koju postojeću uslugu želite da uklonite?','Који термин Вам сада одговара?']) {
+    const out=h.guardInterviewIntentOutput({...need(),assistantMessage:question},d,'NEED');
+    assert.equal(out.assistantMessage,question); assert.deepEqual(out.facts,[]);
+  }
+  const prefixed=h.guardInterviewIntentOutput({...need(),assistantMessage:'Profil je sačuvan. Šta želite da promenite?'},d,'NEED');
+  assert.equal(prefixed.assistantMessage,'Šta želite da promenite?');
+  const unsafe=h.guardInterviewIntentOutput({...need(),assistantMessage:'Prebacio sam Vas, šta želite da promenite?'},d,'NEED');
+  assert.equal(unsafe.assistantMessage,'Koji zadatak Vam je potreban?');
+});
+
+test('safety REVIEW/BLOCK freezes both domains and cannot emit a handoff hint',async()=>{
+  const h=await helper,d=await decision('WORKER_OFFER','Nudim prevoz.');
+  for(const safety of ['REVIEW','BLOCK']) for(const domain of ['NEED','WORKER']) {
+    const out=h.guardInterviewIntentOutput({... (domain==='NEED'?need():worker()),safety},d,domain);
+    assert.equal(out.safety,safety); assert.equal(domain==='NEED'?out.facts.length:out.serviceChanges.length,0);
+    assert.equal(h.conversationIntentHint(d,safety,domain),null);
+  }
+});
+
+test('valid hint remains versioned advisory metadata, never an authority token',async()=>{
+  const h=await helper,d=await decision('WORKER_OFFER','Nudim prevoz.');
+  assert.deepEqual(h.conversationIntentHint(d,'ALLOW','WORKER'),{
+    schemaVersion:'AI_CONVERSATION_INTENT_V1',kind:'WORKER_OFFER',evidence:'Nudim prevoz.'});
+  assert.equal(h.INTERVIEW_INTENT_HEADER,'x-uskoci-interview-intent');
+});
+
+for(const [current,service] of [['Takođe popravljam slavine.','Popravka slavina'],
+  ['Sada radim i prevode.','Prevođenje'],['Додај и кошење траве.','Кошење траве']]) {
+  test('quoted ADD preserves all existing services: '+current,async()=>{
+    const out=await mutation({current,changes:[change('ADD',service,current)]});
+    assert.equal(out.valid,true); assert.deepEqual(out.output.patch.skills,['Prevoz','Utovar i istovar',service]);
+  });
+}
+
+test('REMOVE exact physical service keeps transport and every unrelated service',async()=>{
+  const current='Prevoz radim, ali utovar više ne.';
+  const out=await mutation({kind:'WORKER_REMOVE_SERVICE',current,changes:[change('REMOVE','Utovar i istovar',current)]});
+  assert.equal(out.valid,true); assert.deepEqual(out.output.patch.skills,['Prevoz']);
+});
+
+test('partial combined-service correction replaces only that one service',async()=>{
+  const current='Radim selidbe, ali samo kao ispomoć. Nemam kombi.';
+  const out=await mutation({kind:'WORKER_EDIT_SERVICE',current,base:['Selidbe sa prevozom','Krečenje'],
+    changes:[change('REPLACE','Selidbe sa prevozom',current,'Fizička pomoć pri selidbi')]});
+  assert.equal(out.valid,true); assert.deepEqual(out.output.patch.skills,['Fizička pomoć pri selidbi','Krečenje']);
+});
+
+test('explicit withdrawal can remove the final service without inventing a replacement',async()=>{
+  const current='Više ne radim selidbe.';
+  const out=await mutation({kind:'WORKER_REMOVE_SERVICE',current,base:['Selidbe'],changes:[change('REMOVE','Selidbe',current)]});
+  assert.equal(out.valid,true); assert.deepEqual(out.output.patch.skills,[]);
+});
+
+test('vehicle absence or ownership with no service plan adds nothing',async()=>{
+  for(const current of ['Nemam kombi.','Imam kombi, ali ne radim utovar.']) {
+    const out=await mutation({kind:'CONTINUE',current,changes:[],patch:{bio:current}});
+    assert.equal(out.valid,true); assert.equal(Object.hasOwn(out.output.patch,'skills'),false);
+  }
+});
+
+test('stale/ambiguous/duplicate/mismatched operations cannot mutate services or their biography',async()=>{
+  const current='Više ne radim selidbe.';
+  const cases=[undefined,[change('REMOVE','Selidbe',current)], // no exact owned target
+    [change('REMOVE','Prevoz','Stari citat')], [change('ADD','Popravka slavina',current)],
+    [change('REMOVE','Prevoz',current),change('REMOVE','Prevoz',current)],
+    [change('REMOVE','Prevoz',current,'Nova usluga')],
+    [{...change('REMOVE','Prevoz',current),categoryId:'untrusted'}]];
+  for(const changes of cases) {
+    const out=await mutation({kind:'WORKER_REMOVE_SERVICE',current,changes,patch:{bio:'Prevoz je uklonjen.',displayName:'Ime'}});
+    assert.equal(out.valid,false); assert.equal(out.output.safety,'CLARIFY');
+    assert.deepEqual(out.output.patch,{displayName:'Ime'});
+    assert.match(out.output.assistantMessage,/Koju uslugu/);
+  }
+});
+
+test('legacy provider complete-list patch cannot erase services beside a valid new plan',async()=>{
+  const current='Dodaj košenje trave.';
+  const out=await mutation({current,changes:[change('ADD','Košenje trave',current)],patch:{skills:['Košenje trave'],bio:'Samo košenje'}});
+  assert.equal(out.valid,false); assert.deepEqual(out.output.patch,{});
+});
+
+test('invalid service label is withheld before the strict writer rejects the whole turn',async()=>{
+  const current='Dodaj košenje trave.';
+  for(const service of ['Košenje\ntrave','<Košenje trave>','Ko','x'.repeat(121)]) {
+    const out=await mutation({current,changes:[change('ADD',service,current)]});
+    assert.equal(out.valid,false); assert.equal(Object.hasOwn(out.output.patch,'skills'),false);
+  }
+});
+
+test('availability-only intent cannot smuggle a service mutation',async()=>{
+  const current='Mogu odmah.';
+  const h=await helper,d=await decision('WORKER_AVAILABILITY',current);
+  assert.equal(d.valid,true,'recognize old cached shape without allowing writes');
+  assert.equal(h.intentAllowsDomain(d,'WORKER'),false);
+  const guarded=h.guardInterviewIntentOutput({...worker(),providerCapacityChangesJson:'[{"service":"Prevođenje","capacity":"PRIVATE"}]'},d,'WORKER');
+  assert.deepEqual(guarded.patch,{availability:null});
+  assert.deepEqual(guarded.serviceChanges,[]);
+  assert.deepEqual(guarded.taxonomyDecisions,[]);
+  assert.equal(guarded.serviceModeChangesJson,'[]');
+  assert.equal(guarded.providerCapacityChangesJson,'[]');
+  assert.equal(h.conversationIntentHint(d,'ALLOW','WORKER'),null);
+  assert.equal(h.conversationIntentHint(d,'ALLOW','NEED'),null);
+  assert.match(guarded.assistantMessage,/Raspored rada se ne čuva u profilu/);
+});
+
+test('rejected mode metadata cannot reclassify an unmentioned preserved service',async()=>{
+  const {indexFullCatalog,buildWorkerFullTreeTaxonomyProposals}=await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
+  const current='Prevoz radim, ali utovar više ne.';
+  const changed=await mutation({kind:'WORKER_REMOVE_SERVICE',current,changes:[change('REMOVE','Utovar i istovar',current)]});
+  const catalog=indexFullCatalog(8,'test-fingerprint',[
+    {categoryId:'10000000-0000-0000-0000-000000000001',parentId:null,label:'Prevoz',isLeaf:true,modes:['ON_SITE'],aliases:[]},
+    {categoryId:'10000000-0000-0000-0000-000000000002',parentId:null,label:'Utovar i istovar',isLeaf:true,modes:['ON_SITE'],aliases:[]},
+  ],true);
+  const built=await buildWorkerFullTreeTaxonomyProposals({skills:changed.output.patch.skills,
+    messages:[{role:'USER',body:current}],serviceModeChangesJson:'[]',draftRevision:3,
+    serviceModeContext:{savedServices:[{service:'Prevoz',mode:'ON_SITE',categoryId:'10000000-0000-0000-0000-000000000001'},
+      {service:'Utovar i istovar',mode:'ON_SITE',categoryId:'10000000-0000-0000-0000-000000000002'}],draftServices:[],unresolvedServices:[]},
+    suppliedCatalog:catalog,suppliedDecisions:[{service:'Prevoz',mode:'ON_SITE',action:'REUSE_EXISTING',
+      categoryId:'10000000-0000-0000-0000-000000000002',reason:'Unsolicited wrong category.'}]});
+  assert.equal(built.proposals.length,1); assert.equal(built.proposals[0].service,'Prevoz');
+  assert.equal(built.proposals[0].categoryId,'10000000-0000-0000-0000-000000000001');
+});
+
+test('Worker conflicting prior identities are not mislabeled as an unanswered execution mode',async()=>{
+  const {indexFullCatalog,buildWorkerFullTreeTaxonomyProposals}=await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
+  const first='10000000-0000-0000-0000-000000000001',second='10000000-0000-0000-0000-000000000002';
+  const catalog=indexFullCatalog(8,'test-fingerprint',[
+    {categoryId:first,parentId:null,label:'Lektura uživo',isLeaf:true,modes:['ON_SITE'],aliases:[]},
+    {categoryId:second,parentId:null,label:'Lektura onlajn',isLeaf:true,modes:['REMOTE'],aliases:[]},
+  ],true);
+  const built=await buildWorkerFullTreeTaxonomyProposals({skills:['Lektura'],messages:[],serviceModeChangesJson:'[]',draftRevision:3,
+    serviceModeContext:{savedServices:[{service:'Lektura',mode:'ON_SITE',categoryId:first},
+      {service:'Lektura',mode:'REMOTE',categoryId:second}],draftServices:[],unresolvedServices:[]},
+    suppliedCatalog:catalog,suppliedDecisions:[]});
+  assert.deepEqual(built.proposals,[]);
+  assert.deepEqual(built.unresolvedServices,['Lektura']);
+  assert.deepEqual(built.unconfirmedModeServices,[],'Both modes were already supplied; the identity conflict is technical');
+});
+
+test('actual Need invalid-fact diagnostic never logs private provider values',()=>{
+  const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),ts=require('typescript');
+  const source=fs.readFileSync(path.join(__dirname,'../supabase/functions/uskoci-ai-interview/index.ts'),'utf8');
+  const ast=ts.createSourceFile('index.ts',source,ts.ScriptTarget.ES2022,true,ts.ScriptKind.TS);
+  const fn=ast.statements.find(node=>ts.isFunctionDeclaration(node)&&node.name?.text==='parseV2Output');
+  assert.ok(fn,'exercise the actual current Edge parser');
+  const {outputText,diagnostics}=ts.transpileModule(fn.getText(ast),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS},reportDiagnostics:true});
+  assert.equal(diagnostics.length,0);
+  const logged=[],dialogue={next:'ACK',questionKey:'NONE',taskRelation:'CONTINUE',priceUnit:'UNSPECIFIED',schedulePattern:'UNSPECIFIED'};
+  const sandbox={rejectManualOnlyFacts:()=>{},exact:(v,keys)=>v&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k)),
+    DIALOGUE_VALUES:Object.fromEntries(Object.entries(dialogue).map(([k,v])=>[k,[k==='questionKey'?'':v]])),
+    parseSafety:value=>value,interviewFactKeySet:new Set(['need.exact_address']),valueMatchesContract:()=>false,
+    console:{info:(...args)=>logged.push(args),warn:(...args)=>logged.push(args)}};
+  vm.runInNewContext(outputText+'\nthis.run = parseV2Output;',sandbox,{timeout:1000});
+  const secret='Privatna adresa korisnika koja ne sme u log';
+  const out=sandbox.run({safety:'ALLOW',assistantMessage:'Koje je mesto zadatka?',dialogue,facts:[{
+    key:'need.exact_address',valueJson:JSON.stringify({privateAddress:secret}),displayValue:secret,evidence:secret,confidence:1}]});
+  assert.equal(out.proposals.length,0);
+  assert.deepEqual(logged,[['NEED_AI_OUTPUT_GATE_FACT_SKIPPED','need.exact_address']]);
+  assert.equal(JSON.stringify(logged).includes(secret),false);
+});
+
+
+test('selected domain is fixed; incidental role words never veto a validated local continuation',async()=>{
+  const h=await helper;
+  for(const [domain,current] of [
+    ['NEED','Radim kao nastavnik, treba mi pomoć oko računara.'],
+    ['NEED','Nudim prevoz do mesta zadatka, a tražim pomoć sa utovarom.'],
+    ['WORKER','Treba mi neko da objasni kako da ponudim časove.'],
+    ['WORKER','Треба ми помоћ око описа услуге.'],
+    ['NEED','Нудим 2000 динара за помоћ.'],
+  ]) for(const kind of ['CONTINUE','CORRECTION']) {
+    const d=await decision(kind,kind==='CONTINUE'?'':current,current);
+    const source=domain==='NEED'?need():worker();
+    assert.equal(d.valid,true);
+    assert.equal(h.intentAllowsDomain(d,domain,current),true);
+    assert.equal(h.guardInterviewIntentOutput(source,d,domain,current),source);
+    assert.equal(h.intentAllowsDomain(d,'INVALID',current),false);
+  }
+});
+
+test('structured opposite, mixed, question and unclear decisions still freeze every write path',async()=>{
+  const h=await helper,current='Potvrđena poruka.';
+  for(const domain of ['NEED','WORKER']) for(const kind of [
+    ...(domain==='NEED'?['WORKER_OFFER','WORKER_ADD_SERVICE','WORKER_FINISH']:['NEED_REQUEST','NEED_EDIT']),
+    'MIXED','QUESTION','UNCLEAR'
+  ]) for(const safety of ['ALLOW','CLARIFY','REVIEW','BLOCK']) {
+    const d=await decision(kind,current),source={...(domain==='NEED'?need():worker()),safety};
+    const out=h.guardInterviewIntentOutput(source,d,domain,current);
+    assert.equal(h.intentAllowsDomain(d,domain,current),false);
+    assert.deepEqual(out.taxonomyDecisions,[]);
+    if(domain==='NEED') {assert.deepEqual(out.facts,[]);assert.equal(out.locationDecision.explicitConfirmation,false);}
+    else {assert.deepEqual(out.patch,{availability:null});assert.deepEqual(out.serviceChanges,[]);assert.equal(out.serviceModeChangesJson,'[]');}
+    if(safety==='REVIEW'||safety==='BLOCK') {assert.equal(out.safety,safety);assert.equal(out.assistantMessage,source.assistantMessage);}
+  }
+});
+
+test('ordinary continuation, same-domain correction, negation, questions and quoted third-party offers stay precise',async()=>{
+  const h=await helper;
+  for(const [domain,current] of [
+    ['NEED','Sutra.'],
+    ['NEED','Termin pomerite na petak.'],
+    ['WORKER','Bez vozila.'],
+    ['WORKER','Ne nudim prevoz, samo imam kombi.'],
+    ['NEED','Ne treba mi odvoz, samo utovar.'],
+    ['WORKER','Da li mogu da nudim prevoz?'],
+    ['NEED','Komšija kaže „nudim prevoz“, a meni treba majstor za slavinu.'],
+    ['NEED','Treba mi neko da prenese ormar, nudim 2.000 dinara.'],
+    ['WORKER','Treba mi pomoć.'],
+    ['WORKER','Imam kombi, ali ne radim utovar.'],
+  ]) {
+    const d=await decision('CONTINUE','',current);
+    assert.equal(d.valid,true);
+    assert.equal(h.intentAllowsDomain(d,domain,current),true,domain+': '+current);
+  }
+});
+
+for(const [kind,current] of [
+  ['WORKER_ADD_SERVICE','Dodaj i košenje trave.'],
+  ['WORKER_REMOVE_SERVICE','Više ne radim selidbe.'],
+  ['WORKER_EDIT_SERVICE','Zameni selidbe fizičkom pomoći.'],
+  ['WORKER_OFFER','Nudim prevoz.'],
+]) test('explicit '+kind+' with an empty service plan cannot pass a new bio claim',async()=>{
+  const out=await mutation({kind,current,changes:[],patch:{bio:'Nudim prevoz i selidbe.',displayName:'Ana'}});
+  assert.equal(out.valid,false);
+  assert.equal(out.output.safety,'CLARIFY');
+  assert.deepEqual(out.output.patch,{displayName:'Ana'});
+  assert.match(out.output.assistantMessage,/Koju uslugu/);
+});
+
+test('empty service plan remains valid for non-service Worker changes',async()=>{
+  for(const [kind,current] of [
+    ['WORKER_AREA','Radim u Novom Sadu.'],
+    ['CONTINUE','Imam kombi, ali ne radim utovar.'],
+  ]) {
+    const out=await mutation({kind,current,changes:[],patch:{displayName:'Ana'}});
+    assert.equal(out.valid,true,kind);
+    assert.deepEqual(out.output.patch,{displayName:'Ana'});
+  }
+});
+
+
+
+test('generic intent cannot smuggle service claims into bio without a service plan',async()=>{
+  const cases=[
+    {kind:'CONTINUE',current:'Nudim košenje trave.'},
+    {kind:'CONTINUE',current:'Dodaj i košenje trave.'},
+    {kind:'CORRECTION',current:'Više ne radim selidbe.'},
+    {kind:'CORRECTION',current:'Ukloni uslugu selidbe.'},
+  ];
+  for(const item of cases) {
+    const out=await mutation({...item,changes:[],patch:{bio:'Nudim košenje trave.',displayName:'Ana'}});
+    assert.equal(out.valid,false,item.current);
+    assert.equal(out.output.safety,'CLARIFY',item.current);
+    assert.deepEqual(out.output.patch,{displayName:'Ana'},item.current);
+    assert.match(out.output.assistantMessage,/Koju uslugu/);
+  }
+});
+
+test('an idempotent ADD reuses an already-owned service while preserving independent bio details',async()=>{
+  const current='Nudim prevoz, imam kombi.';
+  const out=await mutation({kind:'WORKER_OFFER',current,base:['Prevoz'],
+    changes:[change('ADD','Prevoz',current)],
+    patch:{bio:'Nudim prevoz i posedujem kombi.'}});
+  assert.equal(out.valid,true);
+  assert.deepEqual(out.output.patch.skills,['Prevoz']);
+  assert.equal(out.output.patch.bio,'Nudim prevoz i posedujem kombi.');
+});
+
+test('generic bio edits retain ordinary vehicle facts without classifying them as service edits',async()=>{
+  for(const current of ['Imam kombi.','Imam kombi, ali ne radim utovar.','Posedujem alat za montažu.']) {
+    const out=await mutation({kind:'CONTINUE',current,changes:[],patch:{bio:'Imam kombi i sopstveni alat.',displayName:'Ana'}});
+    assert.equal(out.valid,true,current);
+    assert.deepEqual(out.output.patch,{bio:'Imam kombi i sopstveni alat.',displayName:'Ana'});
+  }
+});
+
+test('generic CONTINUE and CORRECTION cannot authorize worker service ADD/REMOVE/REPLACE',async()=>{
+  const cases=[
+    {action:'ADD',service:'Košenje trave',current:'Dodaj košenje trave.',base:['Prevoz']},
+    {action:'REMOVE',service:'Selidbe',current:'Više ne radim selidbe.',base:['Prevoz','Selidbe']},
+    {action:'REPLACE',service:'Selidbe sa prevozom',replacement:'Fizička pomoć pri selidbi',
+      current:'Selidbe sada radim samo kao fizičku pomoć.',base:['Selidbe sa prevozom','Prevoz']},
+  ];
+  for(const kind of ['CONTINUE','CORRECTION']) for(const item of cases) {
+    const out=await mutation({kind,current:item.current,base:item.base,
+      changes:[change(item.action,item.service,item.current,item.replacement??'')]});
+    assert.equal(out.valid,false,kind+' cannot authorize '+item.action);
+    assert.equal(out.output.safety,'CLARIFY');
+    assert.equal(Object.hasOwn(out.output.patch,'skills'),false);
+    assert.equal(Object.hasOwn(out.output.patch,'bio'),false);
+  }
+});
+
+test('read-only QUESTION preserves the model reply even when incidental words resemble the opposite role',async()=>{
+  const h=await helper;
+  for(const [domain,current,reply] of [
+    ['NEED','Nudim prevoz kao primer za opis usluge. Zanima me način obračuna.','Cena može biti ukupna, po osobi ili po satu.'],
+    ['WORKER','Treba mi neko kao primer za objašnjenje. Zanima me rad aplikacije.','Ponudu usluge uređujete u svom profilu.'],
+    ['NEED','Нудим превоз као пример.','Цена се договара за конкретан задатак.'],
+  ]) {
+    const d=await decision('QUESTION',current),source={...(domain==='NEED'?need():worker()),assistantMessage:reply,
+      ...(domain==='WORKER'?{providerCapacityChangesJson:'[{"service":"Prevoz","capacity":"BUSINESS"}]'}:{})};
+    const out=h.guardInterviewIntentOutput(source,d,domain,current);
+    assert.equal(out.assistantMessage,reply);
+    assert.equal(h.intentAllowsDomain(d,domain,current),false);
+    assert.deepEqual(out.taxonomyDecisions,[]);
+    if(domain==='NEED'){assert.deepEqual(out.facts,[]);assert.equal(out.locationDecision.explicitConfirmation,false);}
+    else {assert.deepEqual(out.serviceChanges,[]);assert.equal(out.serviceModeChangesJson,'[]');assert.equal(out.providerCapacityChangesJson,'[]');assert.deepEqual(out.patch,{availability:null});}
+  }
+});
+test('MIXED keeps a local natural clarification, freezes both write paths and does not claim Save',async()=>{
+  const h=await helper,current='Nudim prevoz, ali treba mi neko da utovari nameštaj.',d=await decision('MIXED',current);
+  for(const domain of ['NEED','WORKER']){
+    const source=domain==='NEED'?need():{...worker(),providerCapacityChangesJson:'[{"service":"Prevoz"}]'};
+    const reply='Šta Vam je sada važnije: pomoć pri utovaru ili ponuda prevoza?';
+    const out=h.guardInterviewIntentOutput({...source,assistantMessage:reply},d,domain,current);
+    assert.equal(out.assistantMessage,reply);assert.equal(out.safety,'CLARIFY');
+    assert.equal(h.intentAllowsDomain(d,domain,current),false);assert.deepEqual(out.taxonomyDecisions,[]);
+    if(domain==='NEED')assert.deepEqual(out.facts,[]);
+    else {assert.deepEqual(out.serviceChanges,[]);assert.equal(out.providerCapacityChangesJson,'[]');}
+    const prefixed=h.guardInterviewIntentOutput({...source,assistantMessage:'Profil je sačuvan. '+reply},d,domain,current);
+    assert.equal(prefixed.assistantMessage,reply);
+  }
+});
+
+// Owner 06.12.2026: old V1 clients may use the optional opposite-domain hint to offer navigation.
+test('final intent metadata never offers the opposite interview, even to V1 clients',async()=>{
+  const h=await helper,text='Potvrđena poruka.';
+  for(const domain of ['NEED','WORKER']) for(const safety of ['ALLOW','CLARIFY','REVIEW','BLOCK']) {
+    for(const kind of [...h.CONVERSATION_INTENT_KINDS,'WORKER_FINISH']) {
+      const d=await decision(kind,text);
+      const out=h.conversationIntentHint(d,safety,domain);
+      const opposite=kind.startsWith(domain==='NEED'?'WORKER_':'NEED_');
+      if(opposite || safety==='REVIEW' || safety==='BLOCK') assert.equal(out,null,domain+': '+kind+' '+safety);
+      else assert.deepEqual(out,{schemaVersion:'AI_CONVERSATION_INTENT_V1',kind:kind==='WORKER_FINISH'?'CONTINUE':kind,evidence:text});
+    }
+  }
+  const d=await decision('WORKER_OFFER',text);
+  assert.equal(h.conversationIntentHint(d,'ALLOW'),null);
+  assert.equal(h.conversationIntentHint(d,'ALLOW','UNKNOWN'),null);
+});
+
+// AI-11.7a: mutations target one identity, not a spelling variant.
+test('normalized duplicate and conflicting operations are atomic, not silently combined',async()=>{
+  const current='Promeni usluge.';
+  for(const changes of [
+    [change('ADD','Košenje trave',current),change('ADD','KOSENJE TRAVE',current)],
+    [change('ADD','PREVOZ',current),change('REMOVE','Prevoz',current)],
+    [change('REMOVE','Prevoz',current),change('ADD','prevoz',current)],
+    [change('REPLACE','Prevoz',current,'Košenje trave'),change('ADD','kosenje trave',current)],
+    [change('REMOVE','Prevoz',current),change('REPLACE','Utovar i istovar',current,'PREVOZ')],
+  ]) {
+    const out=await mutation({kind:'WORKER_EDIT_SERVICE',current,changes,patch:{bio:'Novo.',displayName:'Ana'}});
+    assert.equal(out.valid,false);assert.deepEqual(out.output.patch,{displayName:'Ana'});assert.equal(out.output.safety,'CLARIFY');
+  }
+});
+test('non-exact ambiguous owned aliases never choose a service arbitrarily',async()=>{
+  const current='Ukloni uslugu.';
+  const base=['Šivenje','Sivenje','Prevoz'];
+  for(const action of ['ADD','REMOVE','REPLACE']) {
+    const out=await mutation({kind:'WORKER_EDIT_SERVICE',current,base,changes:[change(action,'SIVENJE',current,action==='REPLACE'?'Krojenje':'')]});
+    assert.equal(out.valid,false);assert.equal(Object.hasOwn(out.output.patch,'skills'),false);
+  }
+  const exact=await mutation({kind:'WORKER_REMOVE_SERVICE',current,base,changes:[change('REMOVE','Šivenje',current)]});
+  assert.equal(exact.valid,true);assert.deepEqual(exact.output.patch.skills,['Sivenje','Prevoz']);
+  const independent=await mutation({current,base,changes:[change('ADD','Lektura',current)]});
+  assert.equal(independent.valid,true);assert.deepEqual(independent.output.patch.skills,[...base,'Lektura']);
+});
+test('unique spelling reuse is idempotent and unrelated edits remain independent',async()=>{
+  const current='Nudim prevoz i lekturu.';
+  const out=await mutation({current,changes:[change('ADD','PREVOZ',current),change('ADD','Lektura',current)]});
+  assert.equal(out.valid,true);assert.deepEqual(out.output.patch.skills,['Prevoz','Utovar i istovar','Lektura']);
+});
+
+// AI-11.7b: do not confuse fuzzy service identity with current-message provenance.
+test('server and V1 client share the verbatim intent evidence contract',async()=>{
+  const h=await helper;
+  for(const [current,evidence,valid] of [
+    ['Nudim\n  časove francuskog.','Nudim časove',true],
+    ['Нудим\n часове француског.','Нудим часове',true],
+    ['Nudim časove francuskog.','nudim časove',false],
+    ['Nudim časove francuskog.','Nudim casove',false],
+    ['Нудим часове француског.','Nudim časove',false],
+    ['Ne, radim utovar.','Ne radim utovar',false],
+    ['Radim prevoz.','radim prevoz',false],
+    ['Radim prevoz.','Prevoz',false],
+    ['Radim prevoz.','prevoz',true],
+  ]) assert.equal((await decision('WORKER_OFFER',evidence,current)).valid,valid,current+' / '+evidence);
+});
+test('service mutation quote cannot use label-style folding, but service label reuse can',async()=>{
+  const current='Nudim košenje trave.';
+  for(const evidence of ['nudim kosenje trave','Nudim kosenje trave.','Nudim košenje trave!']) {
+    const out=await mutation({current,changes:[change('ADD','Košenje trave',evidence)]});
+    assert.equal(out.valid,false);assert.equal(Object.hasOwn(out.output.patch,'skills'),false);
+  }
+  const out=await mutation({current,base:['Košenje trave'],changes:[change('ADD','KOSENJE TRAVE',current)]});
+  assert.equal(out.valid,true);assert.deepEqual(out.output.patch.skills,['Košenje trave']);
+});
+
+test('AI-12.13 fresh model schemas omit retired availability intent in both domains; old output freezes all writes',async()=>{
+ const h=await helper;
+ for(const workerFinish of [false,true]){
+   const schema=h.withConversationIntentSchema({properties:{},required:[]},workerFinish);
+   assert.ok(!schema.properties.conversationIntent.properties.kind.enum.includes('WORKER_AVAILABILITY'));
+   assert.equal(schema.properties.conversationIntent.properties.kind.enum.includes('WORKER_FINISH'),workerFinish);
+ }
+ for(const current of ['Mogu odmah.','Доступан сам викендом.']) for(const domain of ['NEED','WORKER']){
+   const d=await decision('WORKER_AVAILABILITY',current);
+   assert.equal(h.intentAllowsDomain(d,domain),false);
+   const out=h.guardInterviewIntentOutput(domain==='NEED'?need():worker(),d,domain);
+   if(domain==='NEED'){assert.deepEqual(out.facts,[]);assert.equal(out.locationDecision.explicitConfirmation,false);}
+   else {assert.deepEqual(out.patch,{availability:null});assert.deepEqual(out.serviceChanges,[]);}
+   assert.deepEqual(out.taxonomyDecisions,[]);assert.equal(h.conversationIntentHint(d,'ALLOW',domain),null);
+ }
+});
+
+test('new Worker biography intent is exact, current, description-only and maps to the existing wire hint',async()=>{
+  const h=await helper;
+  const schema=h.withConversationIntentSchema({properties:{}},true);
+  assert.ok(schema.properties.conversationIntent.properties.kind.enum.includes('WORKER_BIO'));
+  assert.ok(!h.withConversationIntentSchema({properties:{}}).properties.conversationIntent.properties.kind.enum.includes('WORKER_BIO'));
+  const bio='Diplomirao sam u Srbiji. Imam automobil.';
+  const reply='Predlažem: „'+bio+'“ Da li Vam odgovara?';
+  const current='Odgovara mi.';
+  const d=await decision('WORKER_BIO',current);
+  assert.equal(h.intentAllowsDomain(d,'NEED'),false);
+  assert.equal(h.conversationIntentHint(d,'ALLOW','WORKER').kind,'CONTINUE');
+  const output={safety:'ALLOW',assistantMessage:'Odlično.',patch:{bio}};
+  const history=[{role:'ASSISTANT',body:reply},{role:'USER',body:current}];
+  const admitted=h.guardWorkerBiographyOutput(output,d,current,history,'Stari opis.');
+  assert.equal(admitted.authorized,true);
+  assert.deepEqual(admitted.output.patch,{bio});
+  assert.deepEqual(h.applyWorkerServiceChanges(admitted.output,[],{skills:['Lektura']},current,d).output.patch,{bio});
+  for(const [candidate,rows,extra] of [
+    [{...output,patch:{bio:'Diplomirao sam u Francuskoj.'}},history,false],
+    [output,[{role:'ASSISTANT',body:'Prethodni opis bio je „'+bio+'“.'},{role:'USER',body:current}],false],
+    [output,[{role:'ASSISTANT',body:'Na primer, „'+bio+'“.'},{role:'USER',body:current}],false],
+    [output,[{role:'ASSISTANT',body:'Predlog: „'+bio+'“'},{role:'USER',body:current}],false],
+    [output,[{role:'ASSISTANT',body:reply},{role:'USER',body:'Ne.'},{role:'ASSISTANT',body:'Šta želite da promenite?'},{role:'USER',body:current}],false],
+    [{...output,patch:{bio,areaRequests:[]}},history,false],
+    [output,history,true],
+  ]){
+    const rejected=h.guardWorkerBiographyOutput(candidate,d,current,rows,'Stari opis.',extra);
+    assert.equal(rejected.authorized,false);assert.equal(rejected.output.safety,'CLARIFY');assert.deepEqual(rejected.output.patch,{});
+  }
+  const own='Opis: '+bio;
+  const direct=h.guardWorkerBiographyOutput(output,await decision('WORKER_BIO',own),own,[],'');
+  assert.equal(direct.authorized,true);
+  assert.deepEqual(direct.output.patch,{bio});
+  const clear='Uklonite moj opis.';
+  assert.deepEqual(h.guardWorkerBiographyOutput({...output,patch:{bio:''}},await decision('WORKER_BIO',clear),clear,[],bio).output.patch,{bio:''});
+  const hold=h.guardWorkerBiographyOutput({...output,safety:'BLOCK'},d,current,history,'Stari opis.');
+  assert.equal(hold.authorized,false);assert.equal(hold.output.safety,'BLOCK');
+});
+
+test('a new model biography proposal is displayed but not written before approval',async()=>{
+  const h=await helper;
+  const text='Predložite opis.';
+  const d=await decision('CONTINUE',text);
+  const bio='Obrađujem fotografije, video i zvuk.';
+  const message='Predlažem: „'+bio+'“ Da li Vam odgovara?';
+  const proposal=h.guardWorkerBiographyOutput({safety:'CLARIFY',assistantMessage:message,patch:{bio}},d,text,[],'Stari opis.');
+  assert.deepEqual(proposal.output.patch,{});
+  assert.equal(proposal.output.assistantMessage,message);
+  assert.equal(proposal.output.safety,'CLARIFY');
+  assert.equal(proposal.followup,null);
+  const unrelated='Promenite ime u Ana.';
+  const result=h.guardWorkerBiographyOutput({safety:'ALLOW',assistantMessage:'U redu.',patch:{bio,displayName:'Ana'}},await decision('CORRECTION',unrelated),unrelated,[],'Stari opis.');
+  assert.deepEqual(result.output.patch,{displayName:'Ana'});
+  assert.equal(result.output.safety,'CLARIFY');
+  assert.match(result.followup,/Postojeći opis je zadržan/);
+});
+
+test('ROOT MASTER 09.12.2026: no 12-service limit; the one technical profile bound (100) holds and a reduction is always written',async()=>{
+  const {WORKER_SERVICE_LIMIT:LIMIT}=await import('../supabase/functions/_shared/workerRegions.mjs');
+  assert.equal(LIMIT,100);
+  const list=n=>Array.from({length:n},(_,i)=>`Usluga broj ${i+1}`);
+  // The case that used to get stuck: a draft of 13 grows to 14.
+  const thirteen=list(13);
+  const grow=await mutation({current:'Dodajte i časove matematike preko interneta',base:thirteen,
+    changes:[change('ADD','Časovi matematike','Dodajte i časove matematike preko interneta')]});
+  assert.equal(grow.valid,true);assert.equal(grow.output.patch.skills.length,14);
+  const full=list(LIMIT);
+  const add=await mutation({current:'Dodajte i časove matematike preko interneta',base:full,patch:{bio:'Nova tvrdnja',displayName:'Ana'},
+    changes:[change('ADD','Časovi matematike','Dodajte i časove matematike preko interneta')]});
+  assert.equal(add.valid,false);assert.equal(add.output.safety,'CLARIFY');
+  assert.equal(Object.hasOwn(add.output.patch,'skills'),false,'the over-bound list is never written');
+  assert.equal(Object.hasOwn(add.output.patch,'bio'),false);assert.equal(add.output.patch.displayName,'Ana');
+  assert.match(add.output.assistantMessage,new RegExp(`najviše ${LIMIT} usluga`));
+  const fill=await mutation({current:'Dodajte i časove matematike',base:full.slice(0,LIMIT-1),changes:[change('ADD','Časovi matematike','Dodajte i časove matematike')]});
+  assert.equal(fill.valid,true);assert.equal(fill.output.patch.skills.length,LIMIT);
+  const swap=await mutation({kind:'WORKER_EDIT_SERVICE',current:'Umesto usluge broj 1 nudim časove matematike',base:full,
+    changes:[change('REPLACE','Usluga broj 1','Umesto usluge broj 1 nudim časove matematike','Časovi matematike')]});
+  assert.equal(swap.valid,true);assert.equal(swap.output.patch.skills[0],'Časovi matematike');
+  const over=[...full,'Krečenje zidova','Gletovanje zidova'];
+  const shrink=await mutation({kind:'WORKER_REMOVE_SERVICE',current:'Uklonite gletovanje zidova',base:over,
+    changes:[change('REMOVE','Gletovanje zidova','Uklonite gletovanje zidova')]});
+  assert.equal(shrink.valid,true);assert.equal(shrink.output.patch.skills.length,LIMIT+1);
+});
+
+test('provider capacity context follows the same profile bound as SQL review',async()=>{
+  const {readWorkerProviderCapacityContext}=await import('../supabase/functions/_shared/workerServiceModeContext.mjs');
+  const {WORKER_SERVICE_LIMIT:LIMIT}=await import('../supabase/functions/_shared/workerRegions.mjs');
+  const ctx=n=>{const skills=Array.from({length:n},(_,i)=>`Usluga broj ${i+1}`);return {revision:3,candidate:{skills},providerCapacityContext:{
+    schemaVersion:'WORKER_PROVIDER_CAPACITY_CONTEXT_V1',revision:3,services:skills.map(service=>({service,capacity:'UNKNOWN',categoryId:null,previousRevision:0}))}};};
+  assert.ok(readWorkerProviderCapacityContext(ctx(14)));
+  assert.ok(readWorkerProviderCapacityContext(ctx(LIMIT)));
+  assert.equal(readWorkerProviderCapacityContext(ctx(LIMIT+1)),null);
+});

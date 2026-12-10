@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
 import type { PrilikaProjekcija } from '../../contracts/projections';
 import { T } from '../Text';
 import { Press } from '../Press';
@@ -38,7 +38,7 @@ import { EditPencil, type PartPencil } from './EditPencil';
  * is the one place to change).
  */
 export function ReviewFrame({ header, footer, scrollRef, contentRef, children }: { header: ReactNode; footer?: ReactNode;
-  scrollRef?: Ref<ScrollView>; contentRef?: Ref<View>; children: ReactNode }) {
+  scrollRef?: Ref<ScrollViewInstance>; contentRef?: Ref<ViewInstance>; children: ReactNode }) {
   return <Screen kind="flow" scroll={false} contentStyle={frame.reset} header={header} footer={footer}>
     <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" style={frame.fill} contentContainerStyle={frame.content}>
       <View ref={contentRef} style={frame.stack}>{children}</View>
@@ -48,7 +48,7 @@ export function ReviewFrame({ header, footer, scrollRef, contentRef, children }:
 
 /**
  * What the stored command ended in, said once at the top, in a note. Only a publication confirmed here and now springs. `action` is the one
- * way to check what the note says is not known ("Proveri", the one word of the app's vocabulary of trouble), drawn inside the note it belongs to.
+ * way to check what the note says is not known ("Proverite", the one word of the app's vocabulary of trouble), drawn inside the note it belongs to.
  */
 export function ReviewStatus({ published, fresh, text, action }: { published: boolean; fresh: boolean; text: string; action?: ReactNode }) {
   return <Surface kind="note">
@@ -81,12 +81,7 @@ export function ReviewCard({ need, onOpen, pencil, portrait }: { need: PrilikaPr
   </View>;
 }
 
-/** The caption of the second half: the page the card opens. */
-export function ReviewCaption({ children }: { children: ReactNode }) {
-  return <T variant="note" tone="muted" style={s.pageCaption}>{children}</T>;
-}
-
-/** `actionLabel` is the word of the way out ("Izmeni termin"), drawn under the sentence so the row reads as the button it is. */
+/** `actionLabel` is the word of the way out ("Izmenite termin"), drawn under the sentence so the row reads as the button it is. */
 export type TodoRow = { key: string; text: string; onPress?: () => void; actionLabel?: string };
 
 /**
@@ -108,16 +103,18 @@ export function ReviewTodoList({ items, disabled, children }: { items: readonly 
 
 /**
  * The way out at the end of a review that is not published yet, after everything there is to change (owner, 2026-10-07: "when the user arrives
- * at this review there is no easy way to delete it"): "Obriši nacrt", in the danger colour, which asks first. It is a row of the page and not
- * another button in the foot, where the green "Objavi zadatak" and "Sačuvaj nacrt" are the whole of what can be decided. Going back to the
+ * at this review there is no easy way to delete it"): "Obrišite nacrt", in the danger colour, which asks first. It is a row of the page and not
+ * another button in the foot, where the green "Objavi zadatak" and "Sačuvajte nacrt" are the whole of what can be decided. Going back to the
  * conversation to change the task is the arrow of the bar and the pencil of the card, not a row of its own. `onDelete` is left out where there is
  * no draft to delete (the changes of a task that exists): then there is no way out here at all and nothing is drawn.
  */
-export function ReviewWaysOut({ onDelete, disabled }: { onDelete?: () => void; disabled: boolean }) {
-  if (!onDelete) return null;
+export function ReviewWaysOut({ onDelete, onEdit, disabled }: { onDelete?: () => void; onEdit?: () => void; disabled: boolean }) {
+  if (!onDelete && !onEdit) return null;
   return <Section>
-    <ListRow leading={<Glyph name="trash" size={24} tone="danger" />} title="Obriši nacrt" accessibilityLabel="Obriši nacrt" tone="danger" disabled={disabled} last
-      onPress={onDelete} />
+    {onEdit ? <ListRow leading={<Glyph name="edit" size={24} />} title="Izmenite kroz razgovor" accessibilityLabel="Izmenite zadatak" disabled={disabled} last={!onDelete}
+      onPress={() => onEdit()} /> : null}
+    {onDelete ? <ListRow leading={<Glyph name="trash" size={24} tone="danger" />} title="Obrišite nacrt" accessibilityLabel="Obrišite nacrt" tone="danger" disabled={disabled} last
+      onPress={onDelete} /> : null}
   </Section>;
 }
 
@@ -125,7 +122,7 @@ export function ReviewWaysOut({ onDelete, disabled }: { onDelete?: () => void; d
  * An open correction: what is corrected, then its editor and its commands (`children`), and nothing else of the part. A line made of several facts
  * (the price, the time) names what is corrected by its tabs, so it has no name of its own (`name` left out).
  */
-export function ReviewEditing({ name, rowRef, children }: { name?: string; rowRef?: (node: View | null) => void; children: ReactNode }) {
+export function ReviewEditing({ name, rowRef, children }: { name?: string; rowRef?: (node: ViewInstance | null) => void; children: ReactNode }) {
   return <View ref={rowRef} collapsable={false} style={s.editing}>
     {name ? <T variant="meta" tone="muted">{name}</T> : null}
     {children}
@@ -133,33 +130,33 @@ export function ReviewEditing({ name, rowRef, children }: { name?: string; rowRe
 }
 
 /**
- * One fact's row, for what is not a line of the page of others (the facts under "Dodaj još podataka"): its label and its value, and a word
- * "Izmeni" at the end of the row (`KeyValueRow`: beside the label when the value is short and the text ordinary, under it when it is long or the
+ * One fact's row, for what is not a line of the page of others (the facts under "Dodajte još podataka"): its label and its value, and a word
+ * "Izmenite" at the end of the row (`KeyValueRow`: beside the label when the value is short and the text ordinary, under it when it is long or the
  * text is large). While an edit is open the row is its editor (`children`).
  */
-export function ReviewFactRow({ label, value, system, edit, children, rowRef, last = false }: {
-  label: string; value: string; system: boolean; edit?: () => void;
+export function ReviewFactRow({ label, value, system, edit, actionLabel, children, rowRef, last = false }: {
+  label: string; value: string; system: boolean; edit?: () => void; actionLabel?: string;
   /** An open correction: replaces the value with its editor. */ children?: ReactNode;
-  rowRef?: (node: View | null) => void; /** The last row of its group: no divider under it. */ last?: boolean;
+  rowRef?: (node: ViewInstance | null) => void; /** The last row of its group: no divider under it. */ last?: boolean;
 }) {
   if (children) return <ReviewEditing name={label} rowRef={rowRef}>{children}</ReviewEditing>;
   // A value the system chose says so under it, in the same quiet words, so it is not read as the owner's own.
   const shown = system ? <View><T variant="body">{value}</T><T variant="meta" tone="muted">Podrazumevana vrednost</T></View> : value;
   return <View ref={rowRef} collapsable={false}>
-    <KeyValueRow label={label} value={shown} action={edit ? { label: 'Izmeni', onPress: edit } : undefined} last={last} />
+    <KeyValueRow label={label} value={shown} action={edit ? { label: actionLabel ?? 'Izmenite', onPress: edit } : undefined} last={last} />
   </View>;
 }
 
 /**
  * What the task does not say yet, and can: the facts the page of others draws no line for (the lists with nothing in them, how many people
- * when it is one) named in ONE row, which opens them in place as rows with their pencil ("Dodaj još podataka · Alat · Vozila"). Nothing
+ * when it is one) named in ONE row, which opens them in place as rows with their pencil ("Dodajte još podataka · Alat · Vozila"). Nothing
  * is hidden from what is being accepted, and nothing is a wall of "Nema navedenih stavki".
  */
 export function ReviewMoreFacts({ labels, open, disabled = false, onToggle, children }: { labels: readonly string[]; open: boolean;
   /** Not now: a correction is open elsewhere, so the row neither opens nor closes what is under it. */ disabled?: boolean; onToggle: () => void; children?: ReactNode }) {
   return <View>
-    <ListRow leading={<FactArt kind="document" size={32} />} tone="quiet" title="Dodaj još podataka" subtitle={labels.join(' · ')}
-      accessibilityLabel={`Dodaj još podataka: ${labels.join(', ')}`} expanded={open} disabled={disabled} last onPress={onToggle} />
+    <ListRow leading={<FactArt kind="document" size={32} />} tone="quiet" title="Dodajte još podataka" subtitle={labels.join(' · ')}
+      accessibilityLabel={`Dodajte još podataka: ${labels.join(', ')}`} expanded={open} disabled={disabled} last onPress={onToggle} />
     {open ? children : null}
   </View>;
 }
@@ -209,7 +206,7 @@ const s = StyleSheet.create({
   pageCaption: { marginTop: sys.space.sm, marginBottom: layout.group },
   editing: { paddingVertical: sys.space.md, gap: sys.space.sm },
   publish: { ...brandAction, flexDirection: 'row', gap: sys.space.sm, alignItems: 'center', justifyContent: 'center', padding: sys.space.md },
-  // Shrinks and wraps beside the spinner rather than running out of the button ("Potvrdi izmene" at 320 dp
+  // Shrinks and wraps beside the spinner rather than running out of the button ("Potvrdite izmene" at 320 dp
   // with large text).
   publishLabel: { ...sys.type.body, fontWeight: '700', color: sys.color.onGreen, flexShrink: 1, textAlign: 'center' },
   publishResting: { backgroundColor: sys.color.wash, borderWidth: 1, borderColor: sys.color.line },

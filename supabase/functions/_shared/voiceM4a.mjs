@@ -3,6 +3,8 @@ const MIN_DURATION_MS = 300;
 const MAX_DURATION_MS = 300_000;
 const MAX_SAMPLES = Math.ceil(MAX_DURATION_MS * 48_000 / 1000 / 1024);
 const BRAND = new Set(['M4A ', 'isom', 'iso2', 'mp41', 'mp42']);
+const MAX_PRIMING = 4096; // Encoder delay in samples (ffmpeg 1024, Apple 2112); larger edits are not a priming offset.
+const MAX_UDTA_BYTES = 4096;
 const SAMPLE_RATES = [96_000, 88_200, 64_000, 48_000, 44_100, 32_000, 24_000, 22_050, 16_000, 12_000, 11_025, 8_000];
 
 export class VoiceM4aError extends Error {
@@ -114,7 +116,11 @@ function aacConfig(bytes, esds) {
   const configs = descriptors(bytes, decoder.data + 13, decoder.end);
   if (configs.length !== 1 || configs[0].tag !== 5) invalid();
   const config = configs[0];
-  if (length(config) !== 2) unsupported(); // No SBR/PS, explicit rate or trailing extensions.
+  // Plain 2-byte AudioSpecificConfig, or the 5-byte form whose only extension is the
+  // backward-compatible sync extension 0x2b7 declaring SBR (object type 5) NOT present
+  // (FFmpeg/Android writers). Any SBR/PS presence, explicit rate or other trailer stays out.
+  if (length(config) !== 2 && !(length(config) === 5 && bytes[config.data + 2] === 0x56
+    && bytes[config.data + 3] === 0xe5 && bytes[config.data + 4] === 0)) unsupported();
   const bits = u16(bytes, config.data), rate = SAMPLE_RATES[(bits >>> 7) & 15];
   if ((bits >>> 11) !== 2 || ((bits >>> 3) & 15) !== 1 || (bits & 7)
     || !rate || rate > 48_000) unsupported(); // AAC-LC, mono, 1024-sample frames only.
@@ -144,6 +150,44 @@ function table(bytes, box, stride) {
   if (!count || count > MAX_SAMPLES || length(box) !== 8 + count * stride) invalid();
   return count;
 }
+// One edit that only trims encoder priming at normal rate; returns the skipped media samples.
+function editList(bytes, edts, movie, budget) {
+  const elst = group(boxes(bytes, edts.data, edts.end, budget), ['elst']).elst;
+  if (length(elst) < 4) invalid();
+  const version = bytes[elst.data];
+  if (version > 1 || !zero(bytes, elst.data + 1, elst.data + 4)) unsupported();
+  requireLength(elst, version ? 28 : 20);
+  if (u32(bytes, elst.data + 4) !== 1) unsupported();
+  const at = elst.data + 8, segment = version ? u64(bytes, at) : u32(bytes, at);
+  const hi = version ? u32(bytes, at + 8) : 0, mediaTime = version ? u32(bytes, at + 12) : u32(bytes, at + 4);
+  if (hi || mediaTime > MAX_PRIMING || u32(bytes, at + (version ? 16 : 8)) !== 65536) unsupported(); // No empty/dwell/rate edits.
+  if (segment !== movie.duration) invalid();
+  return mediaTime;
+}
+// AAC roll-recovery sample grouping only (FFmpeg writes roll distance -1 for every sample).
+function sampleGroups(bytes, tables, count) {
+  if (!tables.sgpd !== !tables.sbgp) invalid();
+  if (!tables.sgpd) return;
+  const { sgpd, sbgp } = tables;
+  if (length(sgpd) < 16 || u32(bytes, sgpd.data) !== 0x01000000 || text4(bytes, sgpd.data + 4) !== 'roll'
+    || u32(bytes, sgpd.data + 8) !== 2) unsupported();
+  const groups = u32(bytes, sgpd.data + 12);
+  if (!groups || groups > 8 || length(sgpd) !== 16 + groups * 2) invalid();
+  for (let i = 0; i < groups; i++) {
+    const roll = u16(bytes, sgpd.data + 16 + i * 2);
+    if (roll === 0 || roll < 0xff00) unsupported(); // Pre-roll of 1..256 samples back only.
+  }
+  if (length(sbgp) < 12 || u32(bytes, sbgp.data) !== 0 || text4(bytes, sbgp.data + 4) !== 'roll') unsupported();
+  const runs = u32(bytes, sbgp.data + 8);
+  if (!runs || runs > MAX_SAMPLES || length(sbgp) !== 12 + runs * 8) invalid();
+  let covered = 0;
+  for (let i = 0; i < runs; i++) {
+    const at = sbgp.data + 12 + i * 8, samples = u32(bytes, at), index = u32(bytes, at + 4);
+    if (!samples || index > groups) invalid();
+    covered += samples;
+    if (covered > count) invalid();
+  }
+}
 function sampleTables(bytes, tables, media, mdat) {
   const stsz = tables.stsz; full(bytes, stsz);
   if (length(stsz) < 12) invalid();
@@ -163,6 +207,7 @@ function sampleTables(bytes, tables, media, mdat) {
     timed += samples; duration += samples * delta;
   }
   if (timed !== count || duration !== media.duration) fail('VOICE_DURATION_INVALID');
+  sampleGroups(bytes, tables, count);
   if (!!tables.stco === !!tables.co64) invalid();
   const offsets = tables.stco ?? tables.co64, stride = tables.stco ? 4 : 8;
   const chunks = table(bytes, offsets, stride), runs = table(bytes, tables.stsc, 12);
@@ -189,8 +234,9 @@ function sampleTables(bytes, tables, media, mdat) {
 
 /**
  * Source-only admission for one self-contained, non-fragmented mono AAC-LC track.
- * Unknown layouts (including edits, metadata tracks and encrypted/fragmented media)
- * are rejected. Sample bytes are opaque: this is NOT decoding, playability proof,
+ * Accepted extras (WI-35, FFmpeg/Android writers): opaque moov/udta up to 4 KiB, one
+ * priming-only edit list and AAC 'roll' sample groups. Other edits, metadata tracks
+ * and encrypted/fragmented media are rejected. Sample bytes are opaque: this is NOT decoding, playability proof,
  * sanitization or a claim that Android/iOS recorder output has been accepted.
  */
 export function inspectVoiceM4a(input) {
@@ -201,9 +247,10 @@ export function inspectVoiceM4a(input) {
   const brands = [text4(input, top.ftyp.data)];
   for (let at = top.ftyp.data + 8; at < top.ftyp.end; at += 4) brands.push(text4(input, at));
   if (!brands.some(brand => BRAND.has(brand))) unsupported();
-  const moov = group(boxes(input, top.moov.data, top.moov.end, budget), ['mvhd', 'trak']);
+  const moov = group(boxes(input, top.moov.data, top.moov.end, budget), ['mvhd', 'trak'], ['udta']);
+  if (moov.udta && length(moov.udta) > MAX_UDTA_BYTES) unsupported(); // Opaque metadata, never interpreted.
   const movie = clock(input, moov.mvhd, true);
-  const trak = group(boxes(input, moov.trak.data, moov.trak.end, budget), ['tkhd', 'mdia']);
+  const trak = group(boxes(input, moov.trak.data, moov.trak.end, budget), ['tkhd', 'mdia'], ['edts']);
   trackHeader(input, trak.tkhd, movie);
   const mdia = group(boxes(input, trak.mdia.data, trak.mdia.end, budget), ['mdhd', 'hdlr', 'minf']);
   const media = clock(input, mdia.mdhd, false), handler = mdia.hdlr;
@@ -220,12 +267,16 @@ export function inspectVoiceM4a(input) {
   const references = boxes(input, dinf.dref.data + 8, dinf.dref.end, budget);
   if (references.length !== 1 || references[0].type !== 'url ') unsupported();
   full(input, references[0], 1); requireLength(references[0], 4);
-  const tables = group(boxes(input, minf.stbl.data, minf.stbl.end, budget), ['stsd', 'stts', 'stsc', 'stsz'], ['stco', 'co64']);
+  const tables = group(boxes(input, minf.stbl.data, minf.stbl.end, budget), ['stsd', 'stts', 'stsc', 'stsz'], ['stco', 'co64', 'sgpd', 'sbgp']);
   const rate = sampleDescription(input, tables.stsd, budget);
   if (rate !== media.scale) invalid();
-  const difference = BigInt(movie.duration) * BigInt(media.scale) - BigInt(media.duration) * BigInt(movie.scale);
+  const priming = trak.edts ? editList(input, trak.edts, movie, budget) : 0;
+  if (priming >= media.duration) fail('VOICE_DURATION_INVALID');
+  const presented = media.duration - priming;
+  if (presented * 1000 / media.scale < MIN_DURATION_MS) fail('VOICE_DURATION_INVALID');
+  const difference = BigInt(movie.duration) * BigInt(media.scale) - BigInt(presented) * BigInt(movie.scale);
   if ((difference < 0n ? -difference : difference) > BigInt(media.scale)) fail('VOICE_DURATION_INVALID');
   sampleTables(input, tables, media, top.mdat);
-  return Object.freeze({ durationMs: Math.round(media.duration * 1000 / media.scale), byteSize: input.byteLength, contentType: 'audio/mp4' });
+  return Object.freeze({ durationMs: Math.round(presented * 1000 / media.scale), byteSize: input.byteLength, contentType: 'audio/mp4' });
 }
 export const VOICE_M4A_LIMITS = Object.freeze({ maxBytes: MAX_BYTES, minDurationMs: MIN_DURATION_MS, maxDurationMs: MAX_DURATION_MS });

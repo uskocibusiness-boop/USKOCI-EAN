@@ -1,71 +1,94 @@
-import { useCallback,useMemo,useRef,useState } from 'react';
-import { AppState,type ViewToken } from 'react-native';
+import { useSyncRef } from '../../hooks/useSyncRef';
+import { useCallback,useEffect,useMemo,useRef,useState,useSyncExternalStore } from 'react';
+import { AppState, type ListViewToken } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router,useFocusEffect } from 'expo-router';
 import { useSesija,sesijaSada } from '../../store/sesija';
+import { subscribeAgreementInvalidations } from '../../data/agreementInvalidationService';
 
-import { groupBody,normalizeGroupBody,type GroupMessage } from '../../data/groupConversationService';
+import { groupBody,normalizeGroupBody } from '../../data/groupConversationService';
+import { createGroupConversationDraft } from '../../data/groupConversationDraft';
 import { GroupConversationController,initialGroupState } from './GroupConversationController';
 import { GroupConversationPresentation } from './GroupConversationPresentation';
 import { privateConversationChoices } from './ConversationChannels';
 import { ProfilePhoto } from '../media/ContextPhotos';
 import { SupportContextEntry } from '../support/SupportContextEntry';
-export function GroupConversationScreen({agreementId,fromInbox=false}:{agreementId:string;fromInbox?:boolean}){
- const {user,accountRevision}=useSesija(),accountId=user?.id??'';
- const [state,setState]=useState(initialGroupState),[epoch,setEpoch]=useState(0),[generation,setGeneration]=useState(0),[draft,setDraft]=useState(''),[showPeople,setShowPeople]=useState(false);
- const owner=useRef<object|null>(null),engine=useRef<GroupConversationController|null>(null),input=useRef('');
- const heldDraft=useRef<{accountId:string;accountRevision:number;agreementId:string;groupId:string;text:string}|null>(null);
- if(heldDraft.current&&(heldDraft.current.accountId!==accountId||heldDraft.current.accountRevision!==accountRevision||heldDraft.current.agreementId!==agreementId))heldDraft.current=null;
+/** WI-38: recovery read only; arrivals come through the Agreement reread hint. */
+export const GROUP_RECOVERY_SYNC_MS=60_000;
+export function GroupConversationScreen({agreementId,fromInbox=false,initialTarget,embedded=false}:{agreementId:string;fromInbox?:boolean;initialTarget?:{groupId:string;messageId:string;sequence:string};embedded?:boolean}){
+ const {user,accountRevision,sessionEpoch}=useSesija(),accountId=user?.id??'';
+ const [state,setState]=useState(initialGroupState),[epoch,setEpoch]=useState(0),[generation,setGeneration]=useState(0),[showPeople,setShowPeople]=useState(false);
+ const owner=useRef<object|null>(null),engine=useRef<GroupConversationController|null>(null);
+ // Render reads the owner and the controller from mirrors written with the refs (WI-40); each write is followed by a
+ // state change in the same task, so render saw the same values before. The target is read when its fields change.
+ const [shownOwner,setShownOwner]=useState<object|null>(null),[shownEngine,setShownEngine]=useState<GroupConversationController|null>(null);
+ const latestTarget=useRef(initialTarget);useSyncRef(latestTarget,initialTarget);
+ const draftModel=useMemo(()=>createGroupConversationDraft({accountId,agreementId,storage:AsyncStorage,
+  owns:()=>sesijaSada().user?.id===accountId&&sesijaSada().accountRevision===accountRevision}),[accountId,accountRevision,agreementId]);
+ useEffect(()=>{draftModel.activate();return()=>draftModel.dispose();},[draftModel]);
+ const draftState=useSyncExternalStore(draftModel.subscribe,draftModel.getSnapshot,draftModel.getSnapshot);
+ const draft=state.context?.accountId===accountId&&state.context?.group?.groupId===draftState.groupId
+  &&state.phase!=='ERROR'&&!['background','inactive'].includes(AppState.currentState ?? '')?draftState.text:'';
  useFocusEffect(useCallback(()=>{
-  const scope={};owner.current=scope;setGeneration(x=>x+1);setState(initialGroupState);input.current='';setDraft('');setShowPeople(false);
-  const current=()=>owner.current===scope&&!['background','inactive'].includes(AppState.currentState)&&sesijaSada().user?.id===accountId
+  const initialTarget=latestTarget.current;
+  const scope={};owner.current=scope;setShownOwner(scope);setGeneration(x=>x+1);setState(initialGroupState);setShowPeople(false);
+  const current=()=>owner.current===scope&&!['background','inactive'].includes(AppState.currentState ?? '')&&sesijaSada().user?.id===accountId
    &&sesijaSada().accountRevision===accountRevision;
-  const controller=new GroupConversationController({agreementId,account:{accountId,accountRevision},current,storage:AsyncStorage});engine.current=controller;
-  controller.subscribe(()=>{if(current()){
-   const next=controller.snapshot();setState(next);
-   if(next.journal||next.phase==='CONFIRMED')heldDraft.current=null;
-   if(next.phase==='CONFIRMED'){input.current='';setDraft('');}
-   const held=heldDraft.current,group=next.context?.group;
-   if(held&&next.context?.authoritative&&(!group?.canSend||group.groupId!==held.groupId)){
-    heldDraft.current=null;input.current='';setDraft('');
-   }else if(held&&next.phase==='READY'&&!next.journal&&group?.canSend&&group.groupId===held.groupId){
-    input.current=held.text;setDraft(held.text);
-   }
-  }});void controller.load();
-  const listener=AppState.addEventListener('change',next=>{if(next!=='active'){controller.dispose();owner.current=null;input.current='';setDraft('');setState(initialGroupState);}else setEpoch(x=>x+1);});
-  return()=>{listener.remove();controller.dispose();if(owner.current===scope)owner.current=null;if(engine.current===controller)engine.current=null;input.current='';setDraft('');setShowPeople(false);setState(initialGroupState);};
- },[agreementId,accountId,accountRevision,epoch]));
- const renderedOwner=owner.current,controller=engine.current;
+  const controller=new GroupConversationController({agreementId,initialTarget,account:{accountId,accountRevision},current,storage:AsyncStorage,draft:draftModel});engine.current=controller;setShownEngine(controller);
+  controller.subscribe(()=>{if(current())setState(controller.snapshot());});void controller.load();
+  // Focus-scoped reads: no background traffic and no automatic write retries.
+  // WI-38: a group message bumps this Agreement's reread hint (Realtime, RLS-checked, no message content), so new
+  // messages arrive on the hint; the timer is only a 60 s recovery read for a lost hint or a roster/lifecycle change.
+  const stopHints=subscribeAgreementInvalidations({accountId,accountRevision,sessionEpoch,agreementId,
+   isCurrent:()=>current()&&sesijaSada().sessionEpoch===sessionEpoch,refresh:()=>controller.syncLatest()});
+  const syncTimer=setInterval(()=>{if(current())void controller.syncLatest();},GROUP_RECOVERY_SYNC_MS);
+  let foreground=!AppState.currentState||AppState.currentState==='active';
+  const listener=AppState.addEventListener('change',next=>{
+   const nextForeground=next==='active';
+   // Repeated native activity notifications are not a return from background.
+   // Replacing this owner mid-send would strand its journal and lose the text.
+   if(nextForeground===foreground)return;
+   foreground=nextForeground;
+   if(!foreground){controller.dispose();owner.current=null;setShownOwner(null);setState(initialGroupState);}
+   else setEpoch(x=>x+1);
+  });
+  return()=>{stopHints();clearInterval(syncTimer);listener.remove();controller.dispose();if(owner.current===scope){owner.current=null;setShownOwner(null);}if(engine.current===controller){engine.current=null;setShownEngine(null);}setShowPeople(false);setState(initialGroupState);};
+ },[agreementId,accountId,accountRevision,sessionEpoch,draftModel,epoch,initialTarget?.groupId,initialTarget?.messageId,initialTarget?.sequence]));
+ const renderedOwner=shownOwner,controller=shownEngine;
  const current=()=>renderedOwner!==null&&owner.current===renderedOwner&&engine.current===controller&&controller?.snapshot()===state
-  &&!['background','inactive'].includes(AppState.currentState)&&sesijaSada().user?.id===accountId&&sesijaSada().accountRevision===accountRevision;
+  &&!['background','inactive'].includes(AppState.currentState ?? '')&&sesijaSada().user?.id===accountId&&sesijaSada().accountRevision===accountRevision;
  const invoke=(method:'refresh'|'older'|'acknowledge'|'managementNext')=>{if(current())void controller?.[method]();};
- const change=(value:string)=>{if(current()&&(state.phase==='READY'||state.phase==='UNKNOWN')){
-  input.current=value;setDraft(value);
-  const group=state.context?.group;
-  heldDraft.current=state.phase==='READY'&&!state.journal&&group?.canSend&&value
-   ?{accountId,accountRevision,agreementId,groupId:group.groupId,text:value}:null;
- }};
+ const captured=!!state.journal&&draftState.capture?.clientRequestId===state.journal.clientRequestId
+  &&draftState.capture?.bodySha256===state.journal.bodySha256;
+ // Before the initial durable capture finishes the original field is held.
+ // Once dispatch begins, a newer draft can be edited independently of it.
+ const draftEditable=!!state.context?.group?.canSend&&draftState.loaded
+  &&(['READY','UNKNOWN','CONFIRMED'].includes(state.phase)||(state.phase==='SENDING'&&captured));
+ const change=(value:string)=>{if(current()&&draftEditable)draftModel.change(value);};
  const retry=state.phase==='UNKNOWN'&&state.canRetry;
- const onVisible=useMemo(()=>({viewableItems}:{viewableItems:ViewToken<GroupMessage>[]})=>{
+ const onVisible=useMemo(()=>({viewableItems}:{viewableItems:ListViewToken[]})=>{
   // The current controller owns the list; blur/background disposal suppresses
   // late callbacks. Only actually viewable message IDs enter the bounded RPC.
   if(renderedOwner!==null&&owner.current===renderedOwner&&engine.current===controller)void controller?.markVisible(viewableItems.filter(x=>x.isViewable).map(x=>x.item.messageId));
  },[renderedOwner,controller]);
- const viewability=useRef({viewAreaCoveragePercentThreshold:60,minimumViewTime:600}).current;
+ const [viewability]=useState(()=>({viewAreaCoveragePercentThreshold:60,minimumViewTime:600}));
  const allowedPrivate=(id:string)=>current()&&!!state.context&&privateConversationChoices(state.context).some(choice=>choice.id===id);
  const openAgreement=(id:string)=>{if(allowedPrivate(id))router.push({pathname:'/dogovor/[id]',params:{id}});};
  const openPrivate=(id:string)=>{if(allowedPrivate(id))router.push({pathname:'/dogovor/[id]',params:{id,tab:'poruke'}});};
  // The conversation was opened from its Dogovor: back returns there, and only a cold start (no stack) opens it anew.
  const back=()=>{if(!current())return;if(router.canGoBack())router.back();else if(fromInbox)router.replace('/poruke');else router.replace({pathname:'/dogovor/[id]',params:{id:agreementId}});};
  const ready=state.phase==='READY',group=state.context?.group;
- const body=normalizeGroupBody(draft);
- return <GroupConversationPresentation state={state} draft={draft} draftLength={Array.from(body).length} draftSendable={!!groupBody(body)} showPeople={showPeople} listKey={generation} viewability={viewability} onVisible={onVisible}
+ const body=normalizeGroupBody(draft),capture=draftState.capture;
+ const retryBody=retry&&capture&&!capture.confirmed&&capture.clientRequestId===state.journal?.clientRequestId
+  &&capture.bodySha256===state.journal?.bodySha256?capture.body??undefined:undefined;
+ return <GroupConversationPresentation embedded={embedded} state={state} draft={draft} draftLength={Array.from(body).length} draftSendable={!!groupBody(body)} draftEditable={draftEditable} draftError={draftState.error} draftSaving={draftState.saving} retryBody={retryBody} newerDraft={draftState.newerThanCapture} showPeople={showPeople} listKey={generation} viewability={viewability} onVisible={onVisible}
   onBack={back} backLabel={fromInbox?'Nazad na Poruke':'Nazad na Dogovor'} onTogglePeople={()=>{if(current())setShowPeople(x=>!x);}} onRefresh={()=>invoke('refresh')} onOlder={()=>invoke('older')}
   onManagementNext={()=>invoke('managementNext')} onOpenAgreement={openAgreement} onPrivate={openPrivate} onDraft={change} onAcknowledge={()=>invoke('acknowledge')}
-  onSend={()=>{if(current()){if(retry)void controller?.retry(input.current);else void controller?.send(input.current);}}}
+  onSaveDraft={()=>{if(current()&&draftEditable)void draftModel.flush().catch(()=>undefined);}}
+  onSend={()=>{if(current()){if(retry)void controller?.retry(draftModel.getSnapshot().text);else void controller?.send(draftModel.getSnapshot().text);}}}
   photo={(member,fallback)=><ProfilePhoto profileId={member.profileId} size={40} fallback={fallback}/>}
   support={group?item=><SupportContextEntry reference={{kind:'GROUP_MESSAGE',id:item.messageId,revision:null}} previewText={item.body}
-   label="Izaberi ovu poruku za podršku" disabled={!ready}
+   label="Izaberite ovu poruku za podršku" disabled={!ready}
    canAct={()=>current()&&ready&&state.messages.some(message=>message.messageId===item.messageId)}
-   navigate={action=>{if(current()&&ready){owner.current=null;controller?.dispose();input.current='';setDraft('');setState(initialGroupState);action();}}}/>:undefined}/>;
+   navigate={action=>{if(current()&&ready){owner.current=null;controller?.dispose();setState(initialGroupState);action();}}}/>:undefined}/>;
 }

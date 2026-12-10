@@ -5,9 +5,12 @@ import type { AuthAccountScope, AuthClientPort } from '../contracts/auth';
 import { sesijaSada } from '../store/sesija';
 import { supabaseKlijent } from './supabaseClient';
 import { revokePushBeforeLogout } from './pushDeviceClientService';
-import { forgetAgreementOutboxes } from './agreementOutbox';
+import { prepareAgreementOutboxErasure } from './agreementOutbox';
+import { prepareGroupDraftErasure } from './groupConversationDraft';
 import { recentSearchesKey } from './recentSearchesKey';
+import { writeSettledMapPlace } from './confirmedDiscoveryMapPlace';
 import { voiceMessagesBuilt } from './voiceMessagesGate';
+import type { VoiceFileErasure } from '../features/voiceMessages/nativeVoiceFiles';
 import { signupConfirmationRedirect } from './authSignupRedirect';
 import {
   PROVIDER_UNAVAILABLE_COPY, RATE_LIMITED_COPY, SignInFailureError, authFailureSignals, classifySignInFailure,
@@ -35,10 +38,10 @@ function safeAuthFailure(error: unknown, operation: UserAuthOperation): Error {
   const signals = authFailureSignals(error);
   if (isRateLimited(signals)) return new Error(RATE_LIMITED_COPY);
   if (isProviderUnavailable(signals)) return new Error(PROVIDER_UNAVAILABLE_COPY);
-  if (operation === 'SIGN_UP') return new Error('Registracija trenutno nije uspela. Proveri podatke i pokušaj ponovo.');
-  if (operation === 'SIGNUP_RESEND') return new Error('Novu potvrdu trenutno nije moguće zatražiti. Pokušaj ponovo.');
-  if (operation === 'PHONE_SEND') return new Error('Kod trenutno nije moguće poslati. Proveri broj i pokušaj ponovo.');
-  return new Error('Kod nije potvrđen. Proveri kod i pokušaj ponovo.');
+  if (operation === 'SIGN_UP') return new Error('Registracija trenutno nije uspela. Proverite podatke i pokušajte ponovo.');
+  if (operation === 'SIGNUP_RESEND') return new Error('Novu potvrdu trenutno nije moguće zatražiti. Pokušajte ponovo.');
+  if (operation === 'PHONE_SEND') return new Error('Kod trenutno nije moguće poslati. Proverite broj i pokušajte ponovo.');
+  return new Error('Kod nije potvrđen. Proverite kod i pokušajte ponovo.');
 }
 
 /** The existing Auth transport boundary; no provider, policy or session authority is added. */
@@ -54,14 +57,19 @@ export const authClientService: AuthClientPort = {
 
   async signUp({ email, password, firstName, lastName, city }) {
     const emailRedirectTo = signupConfirmationRedirect();
-    if (!emailRedirectTo) throw new Error('Potvrda registracije trenutno nije dostupna. Pokušaj ponovo malo kasnije.');
-    const { data, error } = await supabaseKlijent().auth.signUp({
-      email, password,
-      // The existing signup trigger reads full_name. Keep the split metadata
-      // as well; neither credentials nor historical profile rows are rewritten.
-      options: { emailRedirectTo, data: { first_name: firstName, last_name: lastName,
-        full_name: [firstName.trim(), lastName.trim()].filter(Boolean).join(' '), city } },
-    });
+    if (!emailRedirectTo) throw new Error('Potvrda registracije trenutno nije dostupna. Pokušajte ponovo malo kasnije.');
+    let result: Awaited<ReturnType<ReturnType<typeof supabaseKlijent>['auth']['signUp']>>;
+    try {
+      result = await supabaseKlijent().auth.signUp({
+        email, password,
+        // The existing signup trigger reads full_name. Keep the split metadata
+        // as well; neither credentials nor historical profile rows are rewritten.
+        options: { emailRedirectTo, data: { first_name: firstName, last_name: lastName,
+          full_name: [firstName.trim(), lastName.trim()].filter(Boolean).join(' '),
+          ...(city === undefined ? {} : { city }) } },
+      });
+    } catch (thrown) { throw safeAuthFailure(thrown, 'SIGN_UP'); }
+    const { data, error } = result;
     if (error) throw safeAuthFailure(error, 'SIGN_UP');
     return { hasSession: !!data.session };
   },
@@ -70,22 +78,32 @@ export const authClientService: AuthClientPort = {
     const owner = sesijaSada();
     if (owner.user) throw new Error('Potvrda registracije je namenjena neprijavljenom nalogu.');
     const emailRedirectTo = signupConfirmationRedirect();
-    if (!emailRedirectTo) throw new Error('Potvrda registracije trenutno nije dostupna. Pokušaj ponovo malo kasnije.');
+    if (!emailRedirectTo) throw new Error('Potvrda registracije trenutno nije dostupna. Pokušajte ponovo malo kasnije.');
     const address = email.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) throw new Error('Unesi ispravnu email adresu.');
-    const { error } = await supabaseKlijent().auth.resend({ type: 'signup', email: address, options: { emailRedirectTo } });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) throw new Error('Unesite ispravnu email adresu.');
+    let error: unknown;
+    try { ({ error } = await supabaseKlijent().auth.resend({ type: 'signup', email: address, options: { emailRedirectTo } })); }
+    catch (thrown) {
+      const current = sesijaSada();
+      if (current.user || current.accountRevision !== owner.accountRevision) throw new Error('AUTH_ACCOUNT_CHANGED');
+      throw safeAuthFailure(thrown, 'SIGNUP_RESEND');
+    }
     const current = sesijaSada();
     if (current.user || current.accountRevision !== owner.accountRevision) throw new Error('AUTH_ACCOUNT_CHANGED');
     if (error) throw safeAuthFailure(error, 'SIGNUP_RESEND');
   },
 
   async sendPhoneOtp(input) {
-    const { error } = await supabaseKlijent().auth.signInWithOtp(input);
+    let error: unknown;
+    try { ({ error } = await supabaseKlijent().auth.signInWithOtp(input)); }
+    catch (thrown) { throw safeAuthFailure(thrown, 'PHONE_SEND'); }
     if (error) throw safeAuthFailure(error, 'PHONE_SEND');
   },
 
   async verifyPhoneOtp(input) {
-    const { error } = await supabaseKlijent().auth.verifyOtp({ ...input, type: 'sms' });
+    let error: unknown;
+    try { ({ error } = await supabaseKlijent().auth.verifyOtp({ ...input, type: 'sms' })); }
+    catch (thrown) { throw safeAuthFailure(thrown, 'PHONE_VERIFY'); }
     if (error) throw safeAuthFailure(error, 'PHONE_VERIFY');
   },
 
@@ -119,20 +137,31 @@ export const authClientService: AuthClientPort = {
     assertCurrentAccount(expected);
     // Only the captured current account may begin the SDK's local logout.
     // Its Auth event, not this command or the screen, owns session cleanup.
-    const { error } = await client.auth.signOut({ scope: 'local' });
-    if (error) throw error;
+    const storage = require('@react-native-async-storage/async-storage').default;
+    const groupErasure = prepareGroupDraftErasure(expected.accountId, storage);
+    const privateErasure = prepareAgreementOutboxErasure(expected.accountId, storage);
+    // Native cleanup and new file admission share this pre-Auth boundary too.
+    // Flag-off builds never load Expo's filesystem/audio modules.
+    let voiceErasure: VoiceFileErasure | null = null;
+    if (voiceMessagesBuilt()) {
+      try { voiceErasure = require('../features/voiceMessages/nativeVoiceFiles').prepareVoiceFileErasure(); }
+      catch { /* unavailable native cleanup must not prevent local Auth logout */ }
+    }
+    const erasures = [groupErasure, privateErasure, ...(voiceErasure ? [voiceErasure] : [])];
+    try {
+      const { error } = await client.auth.signOut({ scope: 'local' });
+      if (error) throw error;
+    } catch (error) { await Promise.allSettled(erasures.map(erasure => erasure.cancel())); throw error; }
+    // Commit the captured boundary before other cleanup awaits. A newly signed
+    // in incarnation may already exist; it waits behind this purge and survives.
+    await Promise.allSettled(erasures.map(erasure => erasure.confirm()));
     // The device forgets this account's Agreement message text (deep read 7.28). A storage failure never
     // blocks a logout that has already happened.
     try {
-      const storage = require('@react-native-async-storage/async-storage').default;
-      await forgetAgreementOutboxes(expected.accountId, storage);
       // The recent searches of Zadaci belong to this account too and go with its session.
       await storage.removeItem(recentSearchesKey(expected.accountId));
     } catch { /* the text stays where it was; the session is gone either way */ }
-    // Voice recordings and downloaded voice messages exist only as files in the private cache; every one of them goes with the session.
-    // A build without the voice flag never loads the file module.
-    if (voiceMessagesBuilt()) {
-      try { await require('../features/voiceMessages/nativeVoiceFiles').purgeVoiceFiles(); } catch { /* the operating system evicts the cache */ }
-    }
+    // The confirmed camera place is local account context, and leaves with this session.
+    try { await writeSettledMapPlace(expected.accountId, null); } catch { /* logout already succeeded */ }
   },
 };

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 
 type Message = { id: string; fromAi: boolean; body: string };
@@ -12,13 +12,19 @@ export type ConversationArrivalInput = {
 };
 type Memory = {
   key: string | undefined; committed: boolean; baselined: boolean;
-  seen: Set<string>; announced: Set<string>;
+  seen: Set<string>;
   lastSent: string | null; preview: string | null;
   streamPending: boolean; streamConsumed: boolean; streamVisible: boolean;
+  /** What the last real change brought: rows that enter, and committed assistant rows to announce. */
+  entering: ReadonlySet<string>; announcements: readonly Message[];
 };
+const NONE: ReadonlySet<string> = new Set();
 const empty = (key: string | undefined): Memory => ({ key, committed: false, baselined: false,
-  seen: new Set(), announced: new Set(), lastSent: null, preview: null,
-  streamPending: false, streamConsumed: false, streamVisible: false });
+  seen: new Set(), lastSent: null, preview: null,
+  streamPending: false, streamConsumed: false, streamVisible: false, entering: NONE, announcements: [] });
+const sameState = (a: Memory, b: Memory) => a.key === b.key && a.committed === b.committed && a.baselined === b.baselined
+  && a.seen === b.seen && a.lastSent === b.lastSent && a.preview === b.preview && a.streamPending === b.streamPending
+  && a.streamConsumed === b.streamConsumed && a.streamVisible === b.streamVisible;
 
 /**
  * Presentation bookkeeping for ONE owned conversation. `messages` are canonical completed rows; fragments belong
@@ -27,10 +33,13 @@ const empty = (key: string | undefined): Memory => ({ key, committed: false, bas
  * Only committed new assistant rows are announced, once by ID. Stream fragments never trigger speech.
  */
 export function useConversationArrival(input: ConversationArrivalInput) {
-  const memory = useRef<Memory>(empty(input.conversationKey));
-  const prior = memory.current.key === input.conversationKey ? memory.current : empty(input.conversationKey);
-  // Render is a pure preview of the next commit: repeated reads/StrictMode renders cannot consume an entrance.
-  const next: Memory = { ...prior, seen: new Set(prior.seen), announced: new Set(prior.announced) };
+  // WI-40: the ledger is React state, advanced during render only when it really changes. An abandoned or StrictMode
+  // render discards its own update, so repeated reads cannot consume an entrance; no ref is read during render.
+  const [stored, setStored] = useState<Memory>(() => empty(input.conversationKey));
+  const prior = stored.key === input.conversationKey ? stored : empty(input.conversationKey);
+  // Stream fragments and composer keystrokes do not add canonical IDs. Share the committed ledger until a real
+  // arrival requires a copy; never mutate a prior render's ledger while computing the next one.
+  const next: Memory = { ...prior };
   const sent = input.sentMessage?.trim() || null, stream = !!input.streamingText?.trim();
   if (sent && sent !== prior.lastSent) {
     next.preview = sent;
@@ -64,6 +73,7 @@ export function useConversationArrival(input: ConversationArrivalInput) {
   const entering = new Set<string>(), announcements: Message[] = [];
   input.messages.forEach((message, index) => {
     if (next.seen.has(message.id)) return;
+    if (next.seen === prior.seen) next.seen = new Set(prior.seen);
     next.seen.add(message.id);
     if (index < firstArrival) return;
     if (message.fromAi) {
@@ -76,15 +86,23 @@ export function useConversationArrival(input: ConversationArrivalInput) {
   });
   next.committed = true;
   next.baselined = prior.baselined || input.messages.length > 0;
+  // Unchanged ledger (the confirming pass, a keystroke, a re-render): what the last change brought stays as it was.
+  // Any real change replaces it, so a row remounted later (a live reply handing its row back) never enters again.
+  const current = sameState(prior, next) && prior === stored ? stored
+    : { ...next, entering: entering.size ? entering : NONE, announcements };
+  if (current !== stored) setStored(current);
 
+  const announced = useRef<{ key: string | undefined; ids: Set<string> }>({ key: undefined, ids: new Set() });
+  const toAnnounce = current.announcements, key = current.key;
   useEffect(() => {
-    // The effect may be replayed in StrictMode. Mutating this committed ledger before announcing makes that replay silent.
-    memory.current = next;
-    for (const message of announcements) {
-      if (next.announced.has(message.id)) continue;
-      next.announced.add(message.id);
+    // StrictMode replays effects; marking before speaking makes that replay silent. A new conversation starts its own ledger.
+    if (announced.current.key !== key) announced.current = { key, ids: new Set() };
+    for (const message of toAnnounce) {
+      if (announced.current.ids.has(message.id)) continue;
+      announced.current.ids.add(message.id);
       AccessibilityInfo?.announceForAccessibility?.(`USKOČI: ${message.body}`);
     }
-  });
-  return { shouldEnter: (id: string) => entering.has(id) };
+  }, [toAnnounce, key]);
+  const enter = current.entering;
+  return { shouldEnter: (id: string) => enter.has(id) };
 }

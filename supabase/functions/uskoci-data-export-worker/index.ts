@@ -1,4 +1,5 @@
 import { bounded, BUCKET, bytesCount, expectedPath, hash, json, liveInstant, MAX_BYTES, md5, objectAbsent, only, parseJSON, preflight, readBytes, Rejected, reserve, row, sha256, Transport, uuid } from '../_shared/data-export.ts';
+import { runExportMaintenance } from './maintenance.mjs';
 declare const Deno: { serve(handler: (req: Request) => Promise<Response> | Response): unknown };
 
 async function prepare(transport: Transport, receiptId: string | null, accountId: string | null) {
@@ -87,8 +88,11 @@ Deno.serve(async req => {
         if (status?.hasRequest !== true || request?.receiptId !== receiptId) return json({ receiptId, kind: 'NOT_READY', code: 'NOT_AVAILABLE' });
       }
       if (input.action === 'cleanup') { await cleanup(transport, receiptId, accountId); return json({ receiptId, kind: 'NOT_READY', code: 'NOT_AVAILABLE' }); }
+      if (internal && input.action === 'tick') {
+        await runExportMaintenance(signal, () => prepare(transport, null, null), () => cleanup(transport, null, null));
+        return json({ kind: 'TICK_COMPLETED' });
+      }
       const result = await prepare(transport, receiptId, accountId);
-      if (internal && input.action === 'tick') { await cleanup(transport, null, null); return json({ kind: 'TICK_COMPLETED' }); }
       return json({ receiptId, ...result });
     } finally { release(); }
   });

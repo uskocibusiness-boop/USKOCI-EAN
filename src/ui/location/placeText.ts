@@ -1,6 +1,9 @@
 import type { ConfirmedLocationPoint, LocationSlot } from '../../contracts/location';
-import type { NeedTaskGeography, NeedTaskGeographyPoint } from '../../contracts/needFactsV2';
+import type { NeedTaskGeography } from '../../contracts/needFactsV2';
 import { locationSlots } from '../../lib/location';
+import { normalizedPlaceText, slotPlace, slotSeed, type PlaceValue } from '../../contracts/placeReadiness';
+// One definition of how far a place is known, shared with the NEED Edge function (owner, 06.12.2026).
+export { exactAddressForSlot, normalizedPlaceText, slotIsCityOnly, slotNeedsCloserPlace, slotSeed } from '../../contracts/placeReadiness';
 
 /**
  * The words for a place: what each slot is called, the conversation's own search seed and the short line a confirmed
@@ -10,9 +13,6 @@ import { locationSlots } from '../../lib/location';
 
 import { toSerbianLatin } from '../../lib/serbianLatin';
 export { toSerbianLatin } from '../../lib/serbianLatin';
-
-export const normalizedPlaceText = (value: string): string => toSerbianLatin(value).normalize('NFKD').replace(/[̀-ͯ]/g, '')
-  .toLocaleLowerCase('sr-Latn-RS').replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, ' ').trim();
 
 const CASE_LOCALE = 'sr-Latn-RS';
 // A letter is upper case when lowering it changes it, lower case when raising it does; this reads Serbian Latin and Cyrillic alike
@@ -59,70 +59,11 @@ export function tidyPlaceLabel(label: string): string {
   }).join('');
 }
 
-type PlaceValue = Readonly<{ geography: NeedTaskGeography | null; exactAddress: string | null }>;
-
 export const slotTitle = (slot: LocationSlot, geography: NeedTaskGeography | null): string => {
   if (slot === 'start') return geography?.mode === 'STATIONARY' ? 'Mesto zadatka' : 'Polazište';
   if (slot === 'end') return 'Odredište';
   if (slot === 'serviceArea') return 'Područje rada';
   return `Stanica ${Number(slot.slice('waypoints/'.length)) + 1}`;
-};
-
-const slotPlace = (slot: LocationSlot, geography: NeedTaskGeography | null): NeedTaskGeographyPoint | undefined =>
-  slot === 'start' ? geography?.start
-    : slot === 'end' ? geography?.end
-      : slot === 'serviceArea' ? geography?.serviceArea
-        : geography?.waypoints?.[Number(slot.slice('waypoints/'.length))];
-
-export const exactAddressForSlot = (slot: LocationSlot, value: PlaceValue): string | null => {
-  const geography = value.geography, exact = value.exactAddress?.trim();
-  if (!geography || !exact) return null;
-  if (geography.mode === 'STATIONARY' && slot === 'start') return exact;
-  const place = slotPlace(slot, geography);
-  if (!place) return null;
-  // A route has one legacy private exact-address fact, so bind it only when the street/POI
-  // text itself matches this slot. City is deliberately excluded: both ends often share it.
-  const exactNormalized = normalizedPlaceText(exact);
-  const identities = [place.label, place.area].filter((part): part is string => typeof part === 'string')
-    .map(part => normalizedPlaceText(part)).filter(part => part.length >= 4);
-  return identities.some(identity => exactNormalized.includes(identity)) ? exact : null;
-};
-
-const uniqueSeedParts = (parts: readonly (string | null | undefined)[]): string[] => {
-  const result: string[] = [];
-  for (const raw of parts) {
-    if (typeof raw !== 'string') continue;
-    for (const piece of raw.split(',').map(part => part.trim()).filter(Boolean)) {
-      const normalized = normalizedPlaceText(piece);
-      if (!normalized || result.some(existing => {
-        const existingTokens = new Set(normalizedPlaceText(existing).split(' ').filter(Boolean));
-        const candidateTokens = normalized.split(' ').filter(Boolean);
-        return candidateTokens.length > 0 && candidateTokens.every(token => existingTokens.has(token));
-      })) continue;
-      result.push(piece);
-    }
-  }
-  return result;
-};
-
-/** The most precise thing already known for this slot, used only as a search seed. */
-export const slotSeed = (slot: LocationSlot, value: PlaceValue): string => {
-  const place = slotPlace(slot, value.geography);
-  // Use the private house/street string only when it can be bound to this slot by the slot's
-  // own street/POI identity. That gives the geocoder the exact spoken address without ever
-  // copying one endpoint's private address onto another endpoint.
-  return uniqueSeedParts([exactAddressForSlot(slot, value), place?.label, place?.area, place?.city]).join(', ');
-};
-
-/** A city is context, not an address. Area-wide work intentionally needs an area rather than a street. */
-export const slotNeedsCloserPlace = (slot: LocationSlot, value: PlaceValue): boolean => {
-  if (value.geography?.mode === 'AREA_BASED') return false;
-  const place = slotPlace(slot, value.geography);
-  const label = normalizedPlaceText(place?.label ?? '');
-  const city = normalizedPlaceText(place?.city ?? '');
-  if (city && normalizedPlaceText(slotSeed(slot, value)) === city) return true;
-  return !exactAddressForSlot(slot, value)
-    && ['ovde', 'moja lokacija', 'trenutna lokacija', 'ovde gde sam', 'gde se nalazim'].includes(label);
 };
 
 /** A confirmed point's own words: its address, or for a provider point the conversation's place. A hand-placed pin with no
@@ -219,9 +160,6 @@ export function ownerPlace(slot: LocationSlot, input: OwnerPlaceInput): OwnerPla
   const text = words.join(' · ');
   return { slot, source: 'GEOGRAPHY', main: text, locality: null, text, spoken: text };
 }
-
-/** The same line as plain text, or null when the slot has neither a confirmed point nor a place of its own. */
-export const ownerPlaceLine = (slot: LocationSlot, input: OwnerPlaceInput): string | null => ownerPlace(slot, input)?.text ?? null;
 
 /** One place per slot of the geography, in route order (start, the stops, the end, a service area). */
 export function ownerPlaces(input: OwnerPlaceInput): OwnerPlace[] {

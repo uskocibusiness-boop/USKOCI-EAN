@@ -1,0 +1,144 @@
+'use strict';
+// O-35 client: the service carries the server's answers about ending a Dogovor by agreement and refuses one it cannot read; the
+// section says each state in the owner's words; "Otkažite Dogovor" opens the place where both ways stand; the notices open it.
+// Real TS through the harness with a recording RPC. Not Android.
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {createHarness}=require('./ux-component-harness.cjs');
+const root=path.join(__dirname,'..'),read=f=>fs.readFileSync(path.join(root,f),'utf8');
+const A='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',G='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',P='cccccccc-cccc-4ccc-8ccc-cccccccccccc',K='dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+const T0='2026-12-06T12:00:00.000Z',T48='2026-12-08T12:00:00.000Z';
+const proposal=(o={})=>({schema:'MUTUAL_CANCEL_V1',proposalId:P,agreementId:G,agreementVersion:1,status:'PENDING',proposedByMe:true,
+ createdAt:T0,expiresAt:T48,respondedAt:null,note:null,...o});
+const state=(o={})=>({schema:'AGREEMENT_MUTUAL_CANCEL_V1',agreementId:G,latest:null,canPropose:true,asOf:T0,authoritative:true,...o});
+function load(reply){
+ const calls=[];
+ const h=createHarness({'src/data/supabaseClient.ts':{supabaseKlijent:()=>({rpc:(name,args)=>{calls.push({name,args});return Promise.resolve(reply(name,args));}})},
+  'src/store/sesija.ts':{sesijaSada:()=>({user:{id:A},accountRevision:1})}});
+ return {m:h.load('src/data/mutualCancelClientService.ts'),calls};
+}
+
+test('decoders: exact shape, one open proposal, the Dogovor asked for',()=>{
+ const {m}=load(()=>({}));
+ assert.ok(m.decodeMutualCancelState(state(),G));
+ assert.equal(m.decodeMutualCancelState(state({latest:proposal()}),G),null,'an open proposal and canPropose cannot both be');
+ assert.ok(m.decodeMutualCancelState(state({latest:proposal(),canPropose:false}),G));
+ assert.equal(m.decodeMutualCancelState(state(),A),null,'another Dogovor');
+ assert.equal(m.decodeMutualCancelState({...state(),extra:1},G),null);
+ assert.equal(m.decodeMutualCancelProposal(proposal({status:'ACCEPTED'})),null,'an answer has its time');
+ assert.ok(m.decodeMutualCancelProposal(proposal({status:'ACCEPTED',respondedAt:T48})));
+ assert.ok(m.decodeMutualCancelProposal(proposal({status:'EXPIRED'})),'expired is read without a write');
+ assert.equal(m.decodeMutualCancelProposal(proposal({note:'  '})),null);
+ assert.equal(m.decodeMutualCancelProposal(proposal({status:'MAYBE'})),null);
+});
+
+test('service: one call each, the note is optional, answers from the wrong side are refused',async()=>{
+ let next=()=>({data:proposal({agreementVersion:3}),error:null});
+ const {m,calls}=load(()=>next());
+ const sent=await m.mutualCancelService.propose({agreementId:G,termsVersion:3,note:'  ',clientRequestId:K});
+ assert.equal(sent.ok,true);
+ assert.deepEqual(calls[0],{name:'rpc_propose_mutual_cancel_v1',args:{p_agreement_id:G,p_expected_terms_version:3,p_note:null,p_client_request_id:K}});
+ next=()=>({data:proposal(),error:null});
+ const answer=await m.mutualCancelService.respond(proposal(),true);
+ assert.equal(answer.ok,false,'the responder never receives their own proposal');
+ next=()=>({data:proposal({proposedByMe:false,status:'ACCEPTED',respondedAt:T48}),error:null});
+ assert.equal((await m.mutualCancelService.respond(proposal(),true)).podatak.status,'ACCEPTED');
+ next=()=>({data:null,error:null});
+ const none=await m.mutualCancelService.read(G);assert.equal(none.ok,true);assert.equal(none.podatak,null,'not the caller\'s Dogovor');
+ next=()=>({data:null,error:{message:'MUTUAL_CANCEL_PENDING'}});
+ const refused=await m.mutualCancelService.propose({agreementId:G,termsVersion:3,note:'',clientRequestId:K});
+ assert.equal(refused.kod,'MUTUAL_CANCEL_PENDING');assert.ok(m.MUTUAL_CANCEL_REFUSALS.has(refused.kod));
+ assert.equal((await m.mutualCancelService.propose({agreementId:G,termsVersion:3,note:'x'.repeat(501),clientRequestId:K})).kod,'NOTE_TOO_LONG');
+});
+
+test('words: every state is said, formally and without a gendered participle',()=>{
+ const src=read('src/ui/agreements/MutualCancelSection.tsx');
+ for(const w of ['Predložite sporazumni prekid','Prihvatite prekid','Odbijte','Povucite predlog','Da, prekinite Dogovor','To ne utiče na pouzdanost',
+  'ima 48 sati da odgovori','Napomena (nije obavezno)','Otkažite jednostrano']) assert.ok(src.includes(w),w);
+ assert.doesNotMatch(src,/\/la\b|prihvatio|odbio|\bti\b|\btvoj/);
+ const h=createHarness({'src/data/supabaseClient.ts':{supabaseKlijent:()=>({})},'src/store/sesija.ts':{sesijaSada:()=>({})}});
+ const {mutualStatusLine}=h.load('src/ui/agreements/MutualCancelSection.tsx');
+ const at=s=>({proposalId:P,agreementId:G,status:s,proposedByMe:true,createdAt:T0,expiresAt:T48,respondedAt:T48,note:null});
+ assert.match(mutualStatusLine({...at('PENDING'),respondedAt:null},'Ana'),/^Čeka se odgovor do .+ u \d{2}:\d{2}\.$/);
+ assert.match(mutualStatusLine({...at('PENDING'),proposedByMe:false,respondedAt:null},'Ana'),/^Odgovorite do /);
+ assert.equal(mutualStatusLine(at('ACCEPTED'),'Ana'),'Dogovor je sporazumno prekinut. To ne utiče na pouzdanost.');
+ assert.equal(mutualStatusLine(at('DECLINED'),'Ana'),'Ana: sporazumni prekid nije prihvaćen. Dogovor ostaje na snazi.');
+ assert.equal(mutualStatusLine(at('EXPIRED'),null),'Predlog za sporazumni prekid je istekao bez odgovora.');
+ assert.equal(mutualStatusLine(at('SUPERSEDED'),null),null);
+});
+
+test('"Otkažite Dogovor" opens the hub with both ways; the hub draws no second cancel; the notices open the changes',()=>{
+ const screen=read('src/ui/agreements/AgreementActionsScreen.tsx');
+ assert.match(screen,/const kind = \(start === 'CANCEL' \? undefined : start\) \?\? cached\?\.form\.kind;/);
+ assert.match(screen,/onCancelAlone=\{snapshot\.actions\.canCancel \? \(\) => openForm\('CANCEL'\) : undefined\}/);
+ const hub=read('src/ui/agreements/AgreementActionsPresentation.tsx');
+ assert.match(hub,/actions\.canCancel && !mutual \? <V2Action tone="neutral" label="Otkažite Dogovor"/);
+ assert.match(read('src/app/obavestenja.tsx'),/item\.eventType === 'EXECUTION_STATE_CHANGED' && MUTUAL_CANCEL_NOTICE_TITLES\.has\(item\.title\)/);
+ const h=createHarness({'src/data/supabaseClient.ts':{supabaseKlijent:()=>({})},'src/store/sesija.ts':{sesijaSada:()=>({})}});
+ const {inboxDestination,inboxActionLabel}=h.load('src/ui/notifications/inboxCopy.ts');
+ const item={eventType:'EXECUTION_STATE_CHANGED',role:'WORKER',title:'Predlog za sporazumni prekid'};
+ assert.equal(inboxDestination(item),'Otvara predlog za sporazumni prekid');assert.equal(inboxActionLabel(item),'Pogledajte predlog');
+ assert.equal(inboxDestination({...item,title:'Status Dogovora je promenjen'}),'Otvara Dogovor','other execution notices are unchanged');
+ // The server's titles are the ones the client knows.
+ const sql=read('scripts/sql/o35_mutual_cancel_20261206.sql');
+ for(const t of ['Predlog za sporazumni prekid','Sporazumni prekid nije prihvaćen']) assert.ok(sql.includes(`'${t}'`),t);
+});
+
+test('mutual cancellation receipt binds the proposal version and note and refuses impossible chronology',async()=>{
+ const {m,calls}=load(()=>({data:proposal({agreementVersion:3,note:'Dogovorena napomena'}),error:null}));
+ const command={agreementId:G,termsVersion:3,note:'Dogovorena napomena',clientRequestId:K};
+ assert.equal((await m.mutualCancelService.propose(command)).ok,true);
+ for(const changed of [{termsVersion:4},{note:'Druga napomena'}]){
+  const r=await m.mutualCancelService.propose({...command,...changed});
+  assert.equal(r.ok,false);assert.equal(r.kod,'MUTUAL_CANCEL_INVALID');
+ }
+ for(const changed of [{agreementVersion:0},{agreementVersion:1.5},{expiresAt:'2026-12-08T12:00:01Z'},{status:'DECLINED',respondedAt:'2026-12-05T12:00:00Z'},{note:'🙂'.repeat(501)}])
+  assert.equal(m.decodeMutualCancelProposal(proposal(changed)),null);
+ assert.ok(m.decodeMutualCancelProposal(proposal({createdAt:'2026-12-06T12:00:00.123456Z',expiresAt:'2026-12-08T12:00:00.123456Z'})));
+ assert.equal((await m.mutualCancelService.respond(proposal(),'true')).ok,false);
+ assert.equal(calls.length,3);
+ for(const own of [true,false]){
+  const h=load(()=>({data:proposal({proposedByMe:own}),error:null}));
+  const r=own?await h.m.mutualCancelService.withdraw(proposal()):await h.m.mutualCancelService.respond(proposal(),true);
+  assert.equal(r.ok,false,'PENDING is not an acknowledgement of an answer or withdrawal');
+ }
+});
+test('mutual cancellation keeps an unresolved proposal key attached to the original command',()=>{
+ const src=read('src/ui/agreements/MutualCancelSection.tsx');
+ assert.match(src,/previous\.termsVersion !== command\.termsVersion/);
+ assert.match(src,/previous\.note !== command\.note/);
+ assert.match(src,/previous\.accountRevision !== command\.accountRevision/);
+ assert.match(src,/void read\(\); return;/);
+ assert.match(src,/inFlight\.current = true/);
+ assert.match(src,/inFlight\.current = false/);
+});
+
+test('mutual cancellation parent refresh follows accepted state readback and stale reads retire',()=>{
+ const src=read('src/ui/agreements/MutualCancelSection.tsx');
+ assert.match(src,/generation !== readGeneration\.current/);
+ assert.match(src,/mounted\.current = false; readGeneration\.current\+\+/);
+ assert.match(src,/notifyEnd && termsVersion !== null && latest\?\.status === 'ACCEPTED'/);
+ assert.match(src,/await read\(true\)/);
+ assert.doesNotMatch(src,/result\.status === 'ACCEPTED'\) onEnded\(/);
+ assert.match(read('src/ui/agreements/AgreementActionsScreen.tsx'),/key=\{\x60\$\{accountId\}:\$\{accountRevision\}:\$\{agreementId\}/);
+});
+
+test('confirmation is never transferred to a refreshed proposal and accepted initial read refreshes the parent',async()=>{
+ const {React,RTR,mount,nodes,target,press,unmount}=require('./ux-component-harness.cjs');
+ let next=proposal({proposedByMe:false}),ended=0;const calls=[];
+ const h=createHarness({'src/data/supabaseClient.ts':{supabaseKlijent:()=>({rpc:async(name,args)=>{
+  calls.push({name,args});return {data:state({latest:next,canPropose:false}),error:null};
+ }})},'src/store/sesija.ts':{sesijaSada:()=>({user:{id:A},accountRevision:1})}});
+ const C=h.load('src/ui/agreements/MutualCancelSection.tsx').MutualCancelSection;
+ const props={agreementId:G,account:{accountId:A,accountRevision:1},termsVersion:1,counterpartName:'Ana',current:()=>true,onEnded:()=>{ended++;}};
+ const r=await mount(C,props);
+ try{
+  await press(target(r,'Prihvatite prekid'));assert.ok(target(r,'Da, prekinite Dogovor'));
+  next=proposal({proposalId:K,proposedByMe:false});
+  await RTR.act(async()=>r.update(React.createElement(C,{...props,current:()=>true})));
+  assert.equal(nodes(r,n=>n.props.label==='Da, prekinite Dogovor').length,0);assert.ok(target(r,'Prihvatite prekid'));
+  next=proposal({proposalId:K,proposedByMe:false,status:'ACCEPTED',respondedAt:T48});
+  await RTR.act(async()=>r.update(React.createElement(C,{...props,current:()=>true})));
+  assert.equal(ended,1);assert.ok(calls.every(c=>c.name==='rpc_agreement_mutual_cancel_v1'));
+ }finally{await unmount(r);}
+ const r2=await mount(C,props);try{assert.equal(ended,2);}finally{await unmount(r2);}
+});

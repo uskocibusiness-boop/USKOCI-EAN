@@ -16,7 +16,7 @@ import { MATERIAL_SUBJECTS } from './materialSubjects';
  */
 export const FACT_KINDS = ['home', 'pin', 'calendar', 'clock', 'users', 'person', 'money', 'remote', 'map', 'tasks', 'agreements',
   'offers', 'chat', 'bell', 'phone', 'star', 'check', 'info', 'shield', 'lock', 'eye', 'document', 'download', 'photo', 'support',
-  'vehicle', 'tool', 'alert', 'publish', 'send'] as const;
+  'vehicle', 'tool', 'alert', 'publish', 'send', 'applications'] as const;
 export type FactArtKind = (typeof FACT_KINDS)[number];
 
 /** Explicit state treatment takes precedence over subject color. */
@@ -29,7 +29,6 @@ export type FactDrawnCut = Exclude<FactCut, 'auto'>;
 
 /** The sizes a picture is meant to be drawn at. `size` stays any number so existing call sites keep compiling. */
 export const FACT_SIZES = [16, 20, 24, 32, 48, 64] as const;
-export type FactSize = (typeof FACT_SIZES)[number];
 /** The largest size the flat `mark` cut serves. A size between the two cuts (26, a Profil row) keeps the sticker. */
 export const MARK_MAX_SIZE = 24;
 /** The thinnest line the `mark` cut may draw, in canvas units (half a dp per unit at 16 dp). */
@@ -49,7 +48,6 @@ const MARK_FACE: Record<FactTone, string> = {
   quiet: sys.color.art.quiet.front,
   danger: sys.color.art.danger.front,
 };
-export const factMarkFace = (tone: FactTone): string => MARK_FACE[tone];
 
 /** A kind that is orange without being asked: the bell and the rating star mean attention or a score everywhere. */
 const DEFAULT_TONE: Partial<Record<FactArtKind, FactTone>> = { bell: 'accent', star: 'accent', alert: 'accent' };
@@ -60,43 +58,7 @@ const ART_ROLE: Partial<Record<FactArtKind, FactArtRole>> = {
   home: 'location', pin: 'location', map: 'location', remote: 'location',
   calendar: 'time', clock: 'time', users: 'people', person: 'people',
   chat: 'people', support: 'people', tool: 'skills', vehicle: 'skills', tasks: 'location',
-};
-
-/**
- * What each picture MEANS, one phrase per kind (audit ICO-04). The test keeps the table honest: no two kinds may share a
- * phrase, so a new picture has to say what it is that no other one already says. Words only; nothing reads this at run time.
- */
-export const FACT_MEANING: Record<FactArtKind, string> = {
-  home: 'the home screen',
-  pin: 'a place on the map',
-  calendar: 'a date or a term in the calendar',
-  clock: 'a time of day or a duration',
-  users: 'several people, the helpers a task needs',
-  person: 'one person, a profile',
-  money: 'cash, an amount that is paid',
-  remote: 'work done from a distance',
-  map: 'the map of tasks around you',
-  tasks: 'your own list of tasks',
-  agreements: 'an agreement (Dogovor) that two people made',
-  offers: 'a price tag: what a task is priced at or offered for',
-  chat: 'a conversation or a message',
-  bell: 'a notification',
-  phone: 'a phone number or a call',
-  star: 'a rating',
-  check: 'something confirmed or done',
-  info: 'a note or an explanation',
-  shield: 'protection, a verified or safe state',
-  lock: 'something private or locked',
-  eye: 'who can see it',
-  document: 'a document or a written text',
-  download: 'a file to save',
-  photo: 'a photo or the camera',
-  support: 'help from support',
-  vehicle: 'a van or a vehicle a task needs',
-  tool: 'a tool or equipment a task needs',
-  alert: 'a warning: something needs you or went wrong',
-  publish: 'publishing a new task',
-  send: 'sending an application',
+  applications: 'application',
 };
 
 /** The only kinds that may draw a tick: they say "confirmed". The test finds a tick by its shape, so this list cannot drift. */
@@ -131,7 +93,15 @@ function mark(kind: FactArtKind, m: string): ReactNode {
     // Two people side by side with a gap, never overlapping: the second is smaller and lower, both in the full tone.
     case 'users': return solid('M10.4 4.2a5.6 5.6 0 1 0 0 11.2 5.6 5.6 0 0 0 0-11.2ZM2.4 27.6v-2.6a8 6.6 0 0 1 16 0v2.6ZM25.7 9.5a3.9 3.9 0 1 0 0 7.8 3.9 3.9 0 0 0 0-7.8ZM21.4 27.6v-2.2a4.3 4.3 0 0 1 8.6 0v2.2Z');
     case 'person': return <>{solid('M16 3.2a5.4 5.4 0 1 0 0 10.8 5.4 5.4 0 0 0 0-10.8Z')}{solid('M5.4 29v-2.6c0-5.3 4.7-9 10.6-9s10.6 3.7 10.6 9V29Z')}</>;
-    case 'money': return <><Rect x={2.4} y={7.2} width={27.2} height={17.6} rx={4.2} fill={m} /><Circle cx={16} cy={16} r={4.6} fill={WHITE} /></>;
+    // Dinar coins: a tactile pair of overlapping coins with relief rings and central emblem.
+    case 'money': return <>
+      <Circle cx={20.2} cy={12} r={7.6} fill={m} />
+      <Circle cx={20.2} cy={12} r={5.2} fill="none" stroke={WHITE} strokeWidth={1.4} />
+      <Circle cx={13} cy={18} r={9.6} fill={WHITE} />
+      <Circle cx={13} cy={18} r={8.4} fill={m} />
+      <Circle cx={13} cy={18} r={6} fill="none" stroke={WHITE} strokeWidth={1.4} />
+      <Circle cx={13} cy={18} r={2.8} fill={WHITE} />
+    </>;
     // A screen with a person on it and a stand: a video call, work that happens somewhere else.
     case 'remote': return <>{solid('M6.8 4h18.4a3.6 3.6 0 0 1 3.6 3.6v11.6a3.6 3.6 0 0 1-3.6 3.6H6.8a3.6 3.6 0 0 1-3.6-3.6V7.6A3.6 3.6 0 0 1 6.8 4Z')}
       {solid('M16 7a2.6 2.6 0 1 0 0 5.2A2.6 2.6 0 0 0 16 7ZM10.4 19.8a5.6 4.6 0 0 1 11.2 0Z', WHITE)}{stroke('M16 22.8v4M10.6 28.2h10.8')}</>;
@@ -175,6 +145,7 @@ function mark(kind: FactArtKind, m: string): ReactNode {
     case 'publish': return <><Rect x={3.6} y={2.8} width={20.4} height={25.2} rx={4.2} fill={m} />{stroke('M8.4 9.6h10.8M8.4 15h6', 2.6, WHITE)}
       <Circle cx={23.2} cy={23} r={6.6} fill={m} stroke={WHITE} strokeWidth={MARK_MIN_STROKE} />{stroke('M23.2 19.6v6.8M19.8 23h6.8', 2.6, WHITE)}</>;
     // A paper plane flying up and to the right, with the fold in white.
+    case 'applications':
     case 'send': return <>{rounded('M4 14.6 28 4 18.6 28 14 18.4Z', m, MARK_MIN_STROKE)}{stroke('M14.2 18.2 23.2 9.2', MARK_MIN_STROKE, WHITE)}</>;
   }
 }
@@ -207,10 +178,18 @@ function art(kind: FactArtKind, c: Tone): ReactNode {
       <Circle cx={11.1} cy={10.1} r={5.3} fill={c.edge} /><Circle cx={11.1} cy={9.1} r={5.3} fill={c.front} />
       {shine('M8.2 7.7a3.2 3.2 0 0 1 2.9-1.8')}{edge('M2 25.8v-2.3a9.1 9.1 0 0 1 18.2 0v2.3a2.6 2.6 0 0 1-2.6 2.6h-13A2.6 2.6 0 0 1 2 25.8Z')}
       {face('M2 24.2v-2.1a9.1 9.1 0 0 1 18.2 0v2.1a2.6 2.6 0 0 1-2.6 2.6h-13A2.6 2.6 0 0 1 2 24.2Z')}{shine('M5.9 21.5a5.3 5.3 0 0 1 2.2-3.1')}</>;
-    case 'money': return <>{shadow}<Rect x={7.5} y={3.6} width={21.8} height={16} rx={4} fill={c.soft} stroke={c.light} strokeWidth={1.1} />
-      <Rect x={2.3} y={11} width={26.4} height={17} rx={4.2} fill={c.edge} /><Rect x={2.3} y={9.1} width={26.4} height={17} rx={4.2} fill={c.front} />
-      {shine('M6.6 11.8h17.7')}<Ellipse cx={15.5} cy={17.5} rx={4} ry={4.8} fill={WHITE} />
-      {line('M15.5 15.9v3.1', c.edge, 1.8)}{line('M6.6 17.7v3.4m17.8-6.7v3.4', c.light, 1.9)}</>;
+    // Dinar coins: tactile pair of coins with 3D edge, shaded relief and metallic shine.
+    case 'money': return <>{shadow}
+      <Ellipse cx={20.2} cy={20.5} rx={6} ry={1.4} fill="#163D2B" opacity={0.06} />
+      <Circle cx={20.2} cy={13.2} r={8} fill={c.edge} />
+      <Circle cx={20.2} cy={11.8} r={8} fill={c.soft} stroke={c.light} strokeWidth={1.1} />
+      <Circle cx={20.2} cy={11.8} r={5.4} fill="none" stroke={c.light} strokeWidth={1.2} />
+      <Circle cx={13} cy={19.2} r={8.8} fill={c.edge} />
+      <Circle cx={13} cy={17.6} r={8.8} fill={c.front} />
+      {shine('M7.4 14.8a6.8 6.8 0 0 1 7.6-3.8')}
+      <Circle cx={13} cy={17.6} r={6} fill="none" stroke={WHITE} strokeWidth={1.3} opacity={0.9} />
+      <Circle cx={13} cy={17.6} r={2.6} fill={WHITE} opacity={0.95} />
+    </>;
     // A screen with a person on it, a call: work from a distance. It used to carry a tick, which said "confirmed".
     case 'remote': return <>{shadow}<Rect x={2.6} y={4.8} width={26.8} height={19.7} rx={4.2} fill={c.edge} />
       <Rect x={2.6} y={3.4} width={26.8} height={19.7} rx={4.2} fill={c.front} /><Rect x={5.3} y={6.1} width={21.4} height={13.7} rx={1.8} fill={WHITE} />
@@ -233,7 +212,7 @@ function art(kind: FactArtKind, c: Tone): ReactNode {
       <Rect x={10.2} y={2.8} width={10.1} height={4.2} rx={1.8} fill={c.edge} /><Rect x={10.2} y={1.4} width={10.1} height={4.2} rx={1.8} fill={c.front} />
       {line('M9.8 12.4h10.9M9.8 17.4h10.9M9.8 22.4h6.8', '#7B887E', 1.7)}</>;
     case 'agreements': return <>{shadow}
-      <Path d="M15.3 10.2h11a4.3 4.3 0 0 1 4.3 4.3v8.7a4.3 4.3 0 0 1-4.3 4.3h-1.5v3l-5-3h-4.5a4.3 4.3 0 0 1-4.3-4.3v-8.7a4.3 4.3 0 0 1 4.3-4.3Z" fill={c.soft} stroke={c.light} strokeWidth={1.1} />
+      <Path d="M15.3 10.2h11a4.3 4.3 0 0 1 4.3 4.3v8.7a4.3 4.3 0 0 1-4.3 4.3h-1.5v3l-5-3h-4.5a4.3 4.3 0 0 1-4.3-4.3v-8.7a4.3 4.3 0 0 1 4.3-4.3Z" fill="#FF850F" opacity={0.88} stroke="#E8630A" strokeWidth={1.2} />
       {edge('M8.5 3.4h13A5.5 5.5 0 0 1 27 8.9v11a5.5 5.5 0 0 1-5.5 5.5H12l-8 5V8.9a5.5 5.5 0 0 1 4.5-5.5Z')}
       {face('M8.5 1.8h13A5.5 5.5 0 0 1 27 7.3v11a5.5 5.5 0 0 1-5.5 5.5H12l-8 5V7.3a5.5 5.5 0 0 1 4.5-5.5Z')}
       {shine('M8.2 6a2.5 2.5 0 0 1 2.1-1h10.2')}{line('m9.6 13.1 3.6 3.7 7.4-7.4', WHITE, 2.5)}</>;
@@ -281,6 +260,7 @@ function art(kind: FactArtKind, c: Tone): ReactNode {
       {line('M8.4 9.4h10.8M8.4 14.6h6.4', '#7B887E', 1.7)}<Circle cx={23.2} cy={24.3} r={6.6} fill={c.edge} /><Circle cx={23.2} cy={23} r={6.6} fill={c.front} />
       {line('M23.2 19.7v6.6M19.9 23h6.6', WHITE, 2.2)}{shine('M19.4 19.2a4.4 4.4 0 0 1 2.6-1.2')}</>;
     // A paper plane flying up and to the right, lifted 1.5 units off its edge, with the fold in white: an application sent.
+    case 'applications':
     case 'send': return <>{shadow}{rounded('M4 16 28 5.4 18.6 29.4 14 19.8Z', c.edge, 2.4)}{rounded('M4 14.6 28 4 18.6 28 14 18.4Z', c.front, 2.4)}
       {line('M14.2 18.2 23.2 9.2', WHITE, 2)}</>;
   }
@@ -326,7 +306,7 @@ function FactArtBase({ kind, size = 20, tone, role, cut = 'auto', muted = false 
   const drawnCut = factCutFor(size, cut);
   const artRole = muted || tone ? undefined : role ?? (drawnCut === 'art' ? ART_ROLE[kind] : undefined);
   // Explicit warning/confirmed/AI role colors have meaning and must not disappear into an image.
-  const subject = drawnCut === 'art' && size >= 24 && !muted && !tone
+  const subject = (drawnCut === 'art' || cut === 'art') && size >= 20 && !muted && !tone
     && role !== 'waiting' && role !== 'confirmed' && role !== 'ai' ? MATERIAL_SUBJECTS[kind] : undefined;
   if (subject !== undefined) return <View aria-hidden accessible={false} accessibilityElementsHidden
     importantForAccessibility="no-hide-descendants" style={{ width: size, height: size }}>

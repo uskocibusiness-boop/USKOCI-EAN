@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, type ReactNode } from 'react';
+import { memo, useEffect, type ReactNode, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import Svg, { Ellipse, Path } from 'react-native-svg';
 import { layout } from '../system/layout';
@@ -53,7 +53,7 @@ const GLOW_PEAK = 0.8;
 export function StarGlow({ width, play, delay = 0, children }: { width: number; play: boolean; delay?: number; children: ReactNode }) {
   const reduced = useReducedMotion();
   const sweeps = play && !reduced;
-  const progress = useRef(new Animated.Value(0)).current;
+  const [progress] = useState(() => new Animated.Value(0));
   useEffect(() => {
     if (!sweeps) return;
     progress.setValue(0);

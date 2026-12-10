@@ -12,7 +12,8 @@ export type InboxState = {
 // Request ownership lives outside rendering. A blurred screen, replaced role or
 // signed-out account cannot publish an old response or navigate the new session.
 export function createInboxModel(port: InboxPort, role: InboxRole | null, isCurrent: () => boolean,
-  resolveMessage?: (eventId: string, signal: AbortSignal) => Promise<InboxTarget>) {
+  resolveMessage?: (eventId: string, signal: AbortSignal) => Promise<InboxTarget>,
+  resolveApplication?: (eventId: string, needId: string, signal: AbortSignal) => Promise<InboxTarget>) {
   let state: InboxState = {page:null,loading:false,paging:false,acting:null,error:null,unavailable:false};
   let active = false;
   let epoch = 0;
@@ -33,6 +34,26 @@ export function createInboxModel(port: InboxPort, role: InboxRole | null, isCurr
     } catch {
       if (valid(token)) set({loading:false,error:'load'});
     }
+  }
+  /**
+   * WI-39: something new arrived (a server hint, never content). The first page is read again quietly: no spinner, no
+   * error over what is shown, and older pages the person already loaded stay below the fresh head. While the person is
+   * acting, loading or paging the hint is left to that read or to the next one.
+   */
+  async function arrived() {
+    if (!active || !isCurrent() || state.acting || state.loading || state.paging) return;
+    if (!state.page) return refresh();
+    const token = ++epoch;
+    try {
+      const head = await port.list(role);
+      if (!valid(token) || state.acting || !state.page) return;
+      const previous = state.page, last = head.items.at(-1);
+      const ids = new Set(head.items.map(item => item.id));
+      const older = (item: InboxItem) => !!last && (Date.parse(item.occurredAt) < Date.parse(last.occurredAt)
+        || (item.occurredAt === last.occurredAt && item.id < last.id));
+      const tail = head.hasMore ? previous.items.filter(item => !ids.has(item.id) && older(item)) : [];
+      set({page: tail.length ? {...head, items: [...head.items, ...tail], hasMore: previous.hasMore} : head, error: null});
+    } catch { /* The list on screen stays; the next focus, pull or hint reads again. */ }
   }
   async function more() {
     if (!active || !isCurrent() || state.loading || state.paging || state.acting || !state.page?.hasMore) return;
@@ -56,7 +77,8 @@ export function createInboxModel(port: InboxPort, role: InboxRole | null, isCurr
       && row.role === item.role && row.occurredAt === item.occurredAt)) return null;
     const token = ++epoch;
     set({acting:item.id,error:null,unavailable:false});
-    const controller = item.eventType === 'MESSAGE_RECEIVED' ? new AbortController() : null;
+    const controller = item.eventType === 'MESSAGE_RECEIVED' || item.eventType === 'RESPONSE_RECEIVED' || item.eventType === 'RESPONSE_UPDATED'
+      ? new AbortController() : null;
     if (controller) messageRead = controller;
     try {
       // Opening a message notification is only an attempt to reach its conversation.
@@ -72,12 +94,20 @@ export function createInboxModel(port: InboxPort, role: InboxRole | null, isCurr
       }
       // P4 resolves this recipient's event to its canonical message. Never downgrade a
       // failed/absent resolver to the legacy Agreement-only target or a newest-row guess.
-      if (controller && !resolveMessage) throw new Error('INBOX_MESSAGE_TARGET_UNCONFIRMED');
-      const target = controller ? await resolveMessage!(item.id, controller.signal) : await port.resolve(item.id);
+      if (item.eventType === 'MESSAGE_RECEIVED' && !resolveMessage) throw new Error('INBOX_MESSAGE_TARGET_UNCONFIRMED');
+      let target = item.eventType === 'MESSAGE_RECEIVED' ? await resolveMessage!(item.id, controller!.signal) : await port.resolve(item.id);
       if (!valid(token)) return null;
-      if (controller && target.kind !== 'UNAVAILABLE' && (target.kind !== 'AGREEMENT_MESSAGE'
+      if (item.eventType === 'MESSAGE_RECEIVED' && target.kind !== 'UNAVAILABLE' && ((target.kind !== 'AGREEMENT_MESSAGE' && target.kind !== 'GROUP_MESSAGE')
         || target.eventId.toLowerCase() !== item.id.toLowerCase() || target.role !== item.role)) {
         throw new Error('INBOX_MESSAGE_TARGET_INVALID');
+      }
+      if (controller && resolveApplication && item.role === 'REQUESTER' && target.kind === 'CANDIDATES' && target.role === 'REQUESTER') {
+        const needId = target.id;
+        target = await resolveApplication(item.id, needId, controller.signal);
+        if (!valid(token)) return null;
+        if (!(target.kind === 'CANDIDATES' && target.id === needId && target.role === 'REQUESTER')
+          && !(target.kind === 'CANDIDATE' && target.id === needId && target.role === 'REQUESTER'))
+          throw new Error('INBOX_APPLICATION_TARGET_INVALID');
       }
       set({acting:null,unavailable:target.kind==='UNAVAILABLE'});
       return target;
@@ -109,6 +139,6 @@ export function createInboxModel(port: InboxPort, role: InboxRole | null, isCurr
     subscribe(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn); }; },
     start() { if (active) return; active=true; set({acting:null}); void refresh(); },
     stop() { active=false; epoch++; messageRead?.abort(); messageRead=null; set({page:null,loading:false,paging:false,acting:null,error:null,unavailable:false}); },
-    refresh,more,open,readAll,
+    refresh,arrived,more,open,readAll,
   };
 }

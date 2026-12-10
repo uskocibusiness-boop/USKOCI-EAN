@@ -14,12 +14,12 @@ export type AgreementPhotoMessage = Readonly<{ messageId: string; agreementVersi
 const exact = (v: Record<string, unknown>, keys: readonly string[]) => Object.keys(v).length === keys.length && keys.every(k => Object.hasOwn(v, k));
 const boundedInt = (v: unknown, max: number): v is number => positiveInteger(v) && v <= max;
 const agreementPhotoErrors = {
-  AUTH_REQUIRED: 'Prijavi se da nastaviš.', MEDIA_NOT_FOUND: 'Fotografija nije dostupna.',
-  MEDIA_INPUT_INVALID: 'Izaberi fotografiju do 10 MB.', MEDIA_SANITIZATION_FAILED: 'Fotografija nije mogla da se pripremi.',
-  MEDIA_VERSION_CONFLICT: 'Uslovi Dogovora su promenjeni. Osveži Dogovor i ukloni stare pripremljene fotografije.',
-  MEDIA_COMMAND_CONFLICT: 'Ovaj pokušaj pripada drugoj fotografiji. Proveri sačuvani ishod.',
-  MEDIA_RATE_LIMITED: 'Trenutno je dostignuta zaštitna granica slanja. Pokušaj kasnije.',
-  MEDIA_BUSY: 'Slanje fotografije je trenutno zauzeto. Sačekaj nekoliko sekundi pa pokušaj ponovo.', MEDIA_UPLOAD_PENDING: 'Slanje fotografije je trenutno zauzeto. Sačekaj nekoliko sekundi pa pokušaj ponovo.',
+  AUTH_REQUIRED: 'Prijavite se da nastavite.', MEDIA_NOT_FOUND: 'Fotografija nije dostupna.',
+  MEDIA_INPUT_INVALID: 'Izaberite fotografiju do 10 MB.', MEDIA_SANITIZATION_FAILED: 'Fotografija nije mogla da se pripremi.',
+  MEDIA_VERSION_CONFLICT: 'Uslovi Dogovora su promenjeni. Osvežite Dogovor i uklonite stare pripremljene fotografije.',
+  MEDIA_COMMAND_CONFLICT: 'Ova fotografija je već u slanju. Sačekajte da se završi.',
+  MEDIA_RATE_LIMITED: 'Poslali ste mnogo fotografija zaredom. Pokušajte malo kasnije.',
+  MEDIA_BUSY: 'Slanje fotografije je trenutno zauzeto. Sačekajte nekoliko sekundi pa pokušajte ponovo.', MEDIA_UPLOAD_PENDING: 'Slanje fotografije je trenutno zauzeto. Sačekajte nekoliko sekundi pa pokušajte ponovo.',
   INTERACTION_BLOCKED: 'U ovom Dogovoru nije dozvoljeno novo slanje.', ACCOUNT_CLOSING: 'Zatvaranje naloga ne dopušta novo slanje.',
 };
 function decodeAgreementPhoto(raw: unknown): AgreementPhoto | null {
@@ -32,7 +32,7 @@ export function decodeAgreementUpload(raw: unknown, accountId: string, ref?: Agr
   const r = record(raw);
   if (!r || !exact(r, ['accountId', 'agreementId', 'agreementVersion', 'clientRequestId', 'assetId', 'state', 'attachedMessageId', 'photo', 'authoritative'])
     || !sameId(r.accountId, accountId) || !uuid(r.agreementId) || !positiveInteger(r.agreementVersion) || !uuid(r.clientRequestId)
-    || r.authoritative !== true || !['ABSENT', 'PROCESSING', 'STAGED', 'READY', 'FAILED', 'CANCELLED'].includes(String(r.state))
+    || r.authoritative !== true || (typeof r.state !== 'string' || !['ABSENT', 'PROCESSING', 'STAGED', 'READY', 'FAILED', 'CANCELLED'].includes(r.state))
     || (ref && (!sameId(r.agreementId, ref.agreementId) || r.agreementVersion !== ref.agreementVersion || !sameId(r.clientRequestId, ref.clientRequestId)))) return null;
   const photo = r.photo === null ? null : decodeAgreementPhoto(r.photo);
   if (r.state === 'ABSENT' ? r.assetId !== null : !uuid(r.assetId)) return null;
@@ -57,14 +57,15 @@ export function decodeAgreementPhotoMessage(raw: unknown): AgreementPhotoMessage
 }
 const validRef = (ref: AgreementUploadRef) => uuid(ref.agreementId) && positiveInteger(ref.agreementVersion) && uuid(ref.clientRequestId);
 function owner(scope?: ReceiptAccount): ReceiptAccount | null {
-  const session = sesijaSada(); return scope ?? (session.user ? { accountId: session.user.id, accountRevision: session.accountRevision } : null);
+  const session = sesijaSada(); return scope ? { ...scope } : (session.user ? { accountId: session.user.id, accountRevision: session.accountRevision } : null);
 }
 async function edge<T>(operation: string, body: ArrayBuffer | Record<string, unknown>, decode: (v: unknown) => T | null, scope?: ReceiptAccount, write = false,
   headers?: Record<string, string>, signal?: AbortSignal): Promise<Ishod<T>> {
   const account = owner(scope); if (!account) return failure('AUTH_REQUIRED', agreementPhotoErrors.AUTH_REQUIRED);
   return readOwnedResult({ account, write, errors: agreementPhotoErrors, fallback: 'AGREEMENT_PHOTO_UNCONFIRMED', invalid: 'AGREEMENT_PHOTO_INVALID_RESPONSE',
-    decode, request: async () => {
-      const result = await supabaseKlijent().functions.invoke('uskoci-media', { body, headers: { 'x-media-operation': operation, ...headers }, signal });
+    signal, ...(operation === 'agreement-upload' ? { timeoutMs: 55_000 as const } : {}),
+    decode, request: async ownedSignal => {
+      const result = await supabaseKlijent().functions.invoke('uskoci-media', { body, headers: { 'x-media-operation': operation, ...headers }, signal: ownedSignal });
       if (result.error) {
         const context = record(result.error)?.context;
         if (context instanceof Response) { try { const error = record(await context.json());
@@ -83,11 +84,12 @@ export const agreementPhotoClientService = {
         || !sameId(r.agreementId, agreementId) || r.authoritative !== true || !Array.isArray(r.uploads) || r.uploads.length > 120) return null;
       const uploads = r.uploads.map(v => decodeAgreementUpload(v, account.accountId));
       if (uploads.some(v => !v || !sameId(v.agreementId, agreementId) || v.attachedMessageId !== null || ['ABSENT', 'FAILED', 'CANCELLED'].includes(v.state))
-        || new Set(uploads.map(v => v!.clientRequestId)).size !== uploads.length || new Set(uploads.map(v => v!.assetId)).size !== uploads.length) return null;
+        || new Set(uploads.map(v => v!.clientRequestId.toLowerCase())).size !== uploads.length || new Set(uploads.map(v => v!.assetId!.toLowerCase())).size !== uploads.length) return null;
       return uploads as AgreementPhotoUpload[];
     }, account);
   },
   upload: (ref: AgreementUploadRef, bytes: ArrayBuffer, scope?: ReceiptAccount, signal?: AbortSignal): Promise<Ishod<AgreementPhotoUpload>> => {
+    ref = { ...ref };
     const account = owner(scope);
     if (!account || !validRef(ref) || !(bytes instanceof ArrayBuffer) || bytes.byteLength < 1 || bytes.byteLength > 10485760 || signal?.aborted)
       return Promise.resolve(failure('MEDIA_INPUT_INVALID', agreementPhotoErrors.MEDIA_INPUT_INVALID));
@@ -96,16 +98,19 @@ export const agreementPhotoClientService = {
     }, signal);
   },
   read: (ref: AgreementUploadRef, scope?: ReceiptAccount): Promise<Ishod<AgreementPhotoUpload>> => {
+    ref = { ...ref };
     const account = owner(scope); if (!account || !validRef(ref)) return Promise.resolve(failure('MEDIA_NOT_FOUND', agreementPhotoErrors.MEDIA_NOT_FOUND));
     return edge('agreement-upload-read', { ...ref }, v => decodeAgreementUpload(v, account.accountId, ref), account);
   },
   cancel: (ref: AgreementUploadRef, scope?: ReceiptAccount): Promise<Ishod<AgreementPhotoUpload>> => {
+    ref = { ...ref };
     const account = owner(scope); if (!account || !validRef(ref)) return Promise.resolve(failure('MEDIA_NOT_FOUND', agreementPhotoErrors.MEDIA_NOT_FOUND));
     return edge('agreement-upload-cancel', { ...ref }, v => decodeAgreementUpload(v, account.accountId, ref), account, true);
   },
   async messages(agreementId: string, messages: readonly PorukaProjekcija[], scope: ReceiptAccount): Promise<PorukaProjekcija[]> {
     if (!uuid(agreementId) || messages.some(m => !uuid(m.id)) || new Set(messages.map(m => m.id.toLowerCase())).size !== messages.length)
       throw new Error('AGREEMENT_PHOTO_SCOPE_INVALID');
+    scope = { ...scope };
     const snapshot = messages.map(m => ({ ...m })), result: PorukaProjekcija[] = [];
     for (let i = 0; i < snapshot.length; i += 50) {
       const batch = snapshot.slice(i, i + 50), ids = batch.map(m => m.id);

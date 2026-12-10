@@ -1,0 +1,80 @@
+'use strict';
+// WI-39 client: a server hint re-reads the notification list quietly; one shared channel per account; no polling.
+// Real TS through the harness with an inert transport. Hosted Realtime and Android are not proven here.
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {createHarness}=require('./ux-component-harness.cjs');
+const A='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',B='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const load=()=>createHarness({'src/data/supabaseClient.ts':{supabaseKlijent:()=>({})},'src/store/sesija.ts':{sesijaSada:()=>({})}});
+
+function signal(owner){
+ const opened=[];
+ const h=load();
+ const make=h.load('src/data/inboxSignalService.ts').createInboxSignalService({owner:()=>owner,activity:()=>owner.activity??'active',
+  open:topic=>{const ch={topic,broadcast:null,status:null,removed:0};opened.push(ch);
+   return {broadcast:cb=>{ch.broadcast=cb;},subscribe:cb=>{ch.status=cb;},remove:()=>{ch.removed++;}};}});
+ return {opened,make};
+}
+const scope=(owner,hits,extra={})=>({accountId:owner.accountId,accountRevision:owner.accountRevision,sessionEpoch:owner.sessionEpoch,isCurrent:()=>true,onHint:()=>hits.push(1),...extra});
+
+test('one private topic per account is shared by the bell and the list and closes with the last reader',()=>{
+ const owner={accountId:A,accountRevision:1,sessionEpoch:2},{opened,make}=signal(owner),bell=[],list=[];
+ const stopBell=make(scope(owner,bell)),stopList=make(scope(owner,list));
+ assert.equal(opened.length,1);assert.equal(opened[0].topic,'inbox:'+A);
+ opened[0].broadcast();assert.equal(bell.length,1);assert.equal(list.length,1);
+ stopBell();assert.equal(opened[0].removed,0);opened[0].broadcast();assert.equal(bell.length,1);assert.equal(list.length,2);
+ stopList();assert.equal(opened[0].removed,1);opened[0].broadcast();assert.equal(list.length,2,'a closed channel hints nobody');
+});
+test('the first join is the opening read; a rejoin catches up once',()=>{
+ const owner={accountId:A,accountRevision:1,sessionEpoch:2},{opened,make}=signal(owner),hits=[];
+ make(scope(owner,hits));opened[0].status('SUBSCRIBED');assert.equal(hits.length,0);
+ opened[0].status('CHANNEL_ERROR');assert.equal(hits.length,0);opened[0].status('SUBSCRIBED');assert.equal(hits.length,1);
+});
+test('another account, a changed session, the background or a blurred reader never receives a hint',()=>{
+ const owner={accountId:A,accountRevision:1,sessionEpoch:2},{opened,make}=signal(owner),hits=[],blurred=[];
+ make(scope(owner,hits));make(scope(owner,blurred,{isCurrent:()=>false}));
+ owner.sessionEpoch=3;opened[0].broadcast();assert.equal(hits.length,0,'old session');owner.sessionEpoch=2;
+ owner.activity='background';opened[0].broadcast();assert.equal(hits.length,0,'background');owner.activity='active';
+ opened[0].broadcast();assert.equal(hits.length,1);assert.equal(blurred.length,0);
+ owner.accountId=B;const other=[];make(scope(owner,other));
+ assert.equal(opened[0].removed,1,'the old account channel closes');assert.equal(opened[1].topic,'inbox:'+B);
+ opened[0].broadcast();assert.equal(hits.length,1);
+ assert.equal(make(scope({accountId:'not-a-uuid',accountRevision:1,sessionEpoch:2},[]))(),undefined);assert.equal(opened.length,2);
+});
+
+const item=(id,at,read=null)=>({id,eventType:'RESPONSE_RECEIVED',role:'REQUESTER',occurredAt:at,readAt:read,title:'t',body:'b',family:'f'});
+function model(pages){
+ const h=load(),calls=[];
+ const m=h.load('src/data/inboxModel.ts').createInboxModel({list:async(role,cursor)=>{calls.push(cursor??null);return pages.shift();},read:async()=>null,readAll:async()=>{},resolve:async()=>({kind:'UNAVAILABLE'})},null,()=>true);
+ return {m,calls};
+}
+const flush=()=>new Promise(r=>setImmediate(r));
+test('an arrival puts the new head on top quietly and keeps the older pages already loaded',async()=>{
+ const p1={items:[item('e3','2026-12-06T10:03:00Z'),item('e2','2026-12-06T10:02:00Z')],hasMore:true,unreadCount:2,asOf:'x'};
+ const p2={items:[item('e1','2026-12-06T10:01:00Z')],hasMore:false,unreadCount:2,asOf:'x'};
+ const head={items:[item('e4','2026-12-06T10:04:00Z'),item('e3','2026-12-06T10:03:00Z')],hasMore:true,unreadCount:3,asOf:'y'};
+ const {m}=model([p1,p2,head]);const seen=[];m.subscribe(()=>seen.push(m.snapshot().loading));
+ m.start();await flush();await m.more();seen.length=0;
+ await m.arrived();
+ const s=m.snapshot();
+ assert.deepEqual(s.page.items.map(x=>x.id),['e4','e3','e2','e1']);
+ assert.equal(s.page.unreadCount,3);assert.equal(s.page.hasMore,false,'the loaded tail keeps its own end');
+ assert.deepEqual(seen.filter(Boolean),[],'no spinner for a hint');
+});
+test('a failed hint read keeps the list and shows no error; a hint while acting or paging waits',async()=>{
+ const p1={items:[item('e1','2026-12-06T10:01:00Z')],hasMore:false,unreadCount:1,asOf:'x'};
+ const h=load();let fail=false,n=0;
+ const m=h.load('src/data/inboxModel.ts').createInboxModel({list:async()=>{n++;if(fail)throw new Error('NET');return p1;},read:async()=>null,readAll:async()=>{},resolve:async()=>({kind:'UNAVAILABLE'})},null,()=>true);
+ m.start();await flush();fail=true;await m.arrived();
+ assert.equal(m.snapshot().error,null);assert.deepEqual(m.snapshot().page.items.map(x=>x.id),['e1']);assert.equal(n,2);
+ m.stop();await m.arrived();assert.equal(n,2,'a stopped list reads nothing');
+});
+test('the inbox hook listens only while focused and in front, and never polls',()=>{
+ const hook=fs.readFileSync(path.join(__dirname,'../src/hooks/useInbox.ts'),'utf8');
+ assert.match(hook,/subscribeInboxSignal\(\{ accountId, accountRevision, sessionEpoch, isCurrent: model\.canNavigate/);
+ assert.match(hook,/refresh: \(\) => model\.arrived\(\)/);
+ assert.match(hook,/else \{ quiet\(\); model\.stop\(\); \}/);
+ assert.doesNotMatch(hook,/setInterval|setTimeout/);
+ const service=fs.readFileSync(path.join(__dirname,'../src/data/inboxSignalService.ts'),'utf8');
+ assert.match(service,/client\.channel\(topic, \{ config: \{ private: true \} \}\)/);
+ assert.match(service,/'broadcast', \{ event: 'changed' \}/);
+});

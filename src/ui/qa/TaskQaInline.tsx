@@ -5,8 +5,8 @@ import { T } from '../Text';
 import { Press } from '../Press';
 import { V2Action } from '../v2/V2Action';
 import { Glyph } from '../system/Glyph';
+import { FactArt } from '../system/FactArt';
 import { ruleWidth } from '../system/layout';
-import { SkeletonList } from '../system/Skeleton';
 import { sys } from '../system/tokens';
 import { qaCountLine, waitingWords, type QaInlineItem, type QaInlineReady, type TaskQaInlineState } from './taskQaInlineModel';
 
@@ -49,12 +49,12 @@ export function TaskQaInline({ state, onRetry, onAsk, onAnswer, onOpenAll, disab
       {state.phase === 'ready' && state.waiting > 0 ? <WaitingChip label={waitingWords(state.waiting)} testID="task-qa-waiting" /> : null}
     </View>
     {state.phase === 'loading' ? <View style={s.loading} accessibilityLiveRegion="polite">
-      <SkeletonList count={1} rows={2} variant="thread" />
+      <FactArt kind="chat" size={24} />
       <T variant="meta" tone="muted">Učitavamo pitanja…</T>
     </View>
       : state.phase === 'error' ? <View style={s.trouble}>
         <T variant="copy" tone="muted" accessibilityRole="alert">{state.message}</T>
-        <V2Action label="Učitaj pitanja ponovo" kind="quiet" compact disabled={disabled} onPress={onRetry} style={s.link} />
+        <V2Action label="Učitajte pitanja ponovo" kind="quiet" compact disabled={disabled} onPress={onRetry} style={s.link} />
       </View>
         : <Thread ready={state} disabled={disabled} now={now} onAsk={onAsk} onAnswer={onAnswer} onOpenAll={onOpenAll} />}
   </View>;
@@ -69,14 +69,23 @@ function Thread({ ready, disabled, now, onAsk, onAnswer, onOpenAll }: Pick<TaskQ
       <Row item={item} viewer={ready.viewer} canAnswer={ready.canAnswer} disabled={disabled} now={now} onAnswer={onAnswer} />
     </Fragment>)}</View>
       // A thread kept out because the task changed must not read as a task nobody asked about.
-      : <T variant="copy" tone="muted">{ready.olderVersion ? 'Zadatak je izmenjen. Ranija pitanja pripadaju starijoj verziji.' : ready.viewer === 'PUBLIC' ? 'Još nema objavljenih odgovora.' : 'Još nema pitanja.'}</T>}
+      : <View style={s.emptyRow}>
+        <FactArt kind="chat" size={28} />
+        <T variant="copy" tone="muted" style={s.emptyCopy}>
+          {ready.olderVersion
+            ? 'Zadatak je izmenjen. Ranija pitanja pripadaju starijoj verziji.'
+            : ready.viewer === 'PUBLIC'
+              ? 'Još nema pitanja.'
+              : 'Još nema pitanja.'}
+        </T>
+      </View>}
     {ready.shown.length && ready.olderVersion ? <T variant="note" tone="muted">Neka ranija pitanja pripadaju starijoj verziji zadatka.</T> : null}
-    {ready.all > ready.shown.length ? <Press accessibilityRole="button" accessibilityLabel={`Prikaži sva pitanja (${ready.all})`}
-      accessibilityState={{ disabled }} disabled={disabled} onPress={onOpenAll} haptic="select" scaleTo={sys.motion.scale.row} style={s.more}>
-      <T variant="bodyStrong" style={s.moreText}>{`Prikaži sva pitanja (${ready.all})`}</T>
+    {ready.all > ready.shown.length ? <Press accessibilityRole="button" accessibilityLabel={`Prikažite sva pitanja (${ready.all})`}
+      accessibilityState={{ disabled }} disabled={disabled} onPress={onOpenAll} scaleTo={sys.motion.scale.row} style={s.more}>
+      <T variant="bodyStrong" style={s.moreText}>{`Prikažite sva pitanja (${ready.all})`}</T>
       <Glyph name="caret-right" size={16} tone="green" />
     </Press> : null}
-    {ready.canAsk ? <V2Action label="Postavi pitanje" kind="secondary" tone="neutral" disabled={disabled} onPress={onAsk} style={s.link} /> : null}
+    {ready.canAsk ? <V2Action label="Postavite pitanje" kind="secondary" tone="neutral" disabled={disabled} onPress={onAsk} style={s.link} /> : null}
   </>;
 }
 
@@ -88,7 +97,7 @@ function Row({ item, viewer, canAnswer, disabled, now, onAnswer }: {
     // Who answered: to the owner it is his own answer. Only the stranger's read says when; the owner's read does not.
     // "Upravo" is a sentence's first word elsewhere; in the middle of this line it is not capitalised.
     const age = item.answeredAt ? starost(item.answeredAt, { sada: now }) : null;
-    const by = [viewer === 'OWNER' ? 'Tvoj odgovor' : 'Odgovor osobe koja je objavila zadatak', age === 'Upravo' ? 'upravo' : age, item.edited ? 'izmenjeno' : null]
+    const by = [viewer === 'OWNER' ? 'Vaš odgovor' : 'Odgovor osobe koja je objavila zadatak', age === 'Upravo' ? 'upravo' : age, item.edited ? 'izmenjeno' : null]
       .filter(Boolean).join(' · ');
     return <View style={s.item}>
       <T variant="bodyStrong">{item.question}</T>
@@ -96,7 +105,7 @@ function Row({ item, viewer, canAnswer, disabled, now, onAnswer }: {
         <T variant="meta" tone="muted" accessibilityLabel={spoken(by)}>{by}</T>
         <T>{item.answer}</T>
       </View>
-      {viewer === 'OWNER' && canAnswer ? <V2Action label="Izmeni odgovor" accessibilityLabel={`Izmeni odgovor na pitanje: ${shorten(item.question)}`}
+      {viewer === 'OWNER' && canAnswer ? <V2Action label="Izmenite odgovor" accessibilityLabel={`Izmenite odgovor na pitanje: ${shorten(item.question)}`}
         kind="secondary" tone="neutral" compact disabled={disabled} onPress={() => onAnswer(item.questionId)} style={s.link} /> : null}
     </View>;
   }
@@ -107,7 +116,7 @@ function Row({ item, viewer, canAnswer, disabled, now, onAnswer }: {
       <WaitingChip label="Čeka odgovor" />
       {asked ? <T variant="meta" tone="muted">{asked === 'Upravo' ? 'Upravo postavljeno' : `Postavljeno ${asked}`}</T> : null}
     </View>
-    {canAnswer ? <V2Action label="Odgovori" accessibilityLabel={`Odgovori na pitanje: ${shorten(item.question)}`} kind="secondary" tone="neutral" compact
+    {canAnswer ? <V2Action label="Odgovorite" accessibilityLabel={`Odgovorite na pitanje: ${shorten(item.question)}`} kind="secondary" tone="neutral" compact
       disabled={disabled} onPress={() => onAnswer(item.questionId)} style={s.link} /> : null}
   </View>;
 }
@@ -127,7 +136,9 @@ const s = StyleSheet.create({
   section: { gap: sys.space.md },
   head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: sys.space.md, rowGap: sys.space.xs },
   title: { color: sys.color.ink },
-  loading: { gap: sys.space.sm },
+  loading: { flexDirection: 'row', alignItems: 'center', gap: sys.space.sm, paddingVertical: sys.space.sm },
+  emptyRow: { flexDirection: 'row', alignItems: 'center', gap: sys.space.md, paddingVertical: sys.space.xs },
+  emptyCopy: { flex: 1, minWidth: 0 },
   trouble: { gap: sys.space.xs, alignItems: 'flex-start' },
   // A question is a bare item on the page, parted from the next by a line of 1 dp (`rule`): the thread is one list, not a stack of cards.
   item: { gap: sys.space.sm, paddingVertical: sys.space.md },

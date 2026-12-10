@@ -27,7 +27,18 @@ export type LocationResolverCandidate = Readonly<{
   countryCode: CountryCode;
   position: Readonly<{ latitude: number; longitude: number }>;
   origin: Extract<LocationPinOrigin, { kind: 'PROVIDER_CANDIDATE' }>;
+  /** Reverse only (WI-16/FA-072): the provider's structured city/neighbourhood of the pin. */
+  place?: LocationReversePlace;
 }>;
+export type LocationReversePlace = Readonly<{ city: string; area?: string }>;
+function reversePlace(raw: unknown): LocationReversePlace | null | undefined {
+  if (raw === undefined) return undefined;
+  const place = record(raw);
+  if (!place || !only(place, ['city', 'area'])) return null;
+  const city = locationText(place.city, 120), area = place.area === undefined ? undefined : locationText(place.area, 120);
+  if (!city || area === null) return null;
+  return area ? { city, area } : { city };
+}
 export type ConfiguredLocationResolution =
   | Readonly<{ status: 'PROPOSALS'; candidates: readonly LocationResolverCandidate[]; requiresConfirmation: true }>
   | Readonly<{ status: 'PROVIDER_ACTIVATION_BLOCKED' | 'INVALID_QUERY' | 'UNAVAILABLE' | 'RATE_LIMITED' | 'CANCELLED' }>;
@@ -72,14 +83,14 @@ function reverseQuery(raw: unknown): ConfiguredReverseLocationQuery | null {
  * { candidates: [{ label, countryCode, position: {latitude, longitude}, providerHint, candidateId? }] }
  * No response fields are copied wholesale and no missing coordinates/identity are inferred.
  */
-function candidates(raw: unknown, input: Pick<ConfiguredLocationQuery, 'countryCode'>, providerHint: string): readonly LocationResolverCandidate[] | null {
+function candidates(raw: unknown, input: Pick<ConfiguredLocationQuery, 'countryCode'>, providerHint: string, reverse = false): readonly LocationResolverCandidate[] | null {
   const envelope = record(raw);
   if (!envelope || !only(envelope, ['candidates']) || !Array.isArray(envelope.candidates) || envelope.candidates.length > 20) return null;
   const result: LocationResolverCandidate[] = [];
   const identities = new Set<string>();
   for (const item of envelope.candidates) {
     const candidate = record(item);
-    if (!candidate || !only(candidate, ['label', 'countryCode', 'position', 'providerHint', 'candidateId'])
+    if (!candidate || !only(candidate, ['label', 'countryCode', 'position', 'providerHint', 'candidateId', ...(reverse ? ['place'] : [])])
       || candidate.countryCode !== input.countryCode || candidate.providerHint !== providerHint) return null;
     const label = locationText(candidate.label, 1000), position = record(candidate.position);
     if (!label || !position || !only(position, ['latitude', 'longitude'])) return null;
@@ -93,8 +104,10 @@ function candidates(raw: unknown, input: Pick<ConfiguredLocationQuery, 'countryC
       if (identities.has(candidateHint)) return null;
       identities.add(candidateHint);
     }
+    const place = reverse ? reversePlace(candidate.place) : undefined;
+    if (place === null) return null;
     result.push({ label, countryCode: input.countryCode, position: { latitude, longitude },
-      origin: { kind: 'PROVIDER_CANDIDATE', providerHint, candidateHint } });
+      origin: { kind: 'PROVIDER_CANDIDATE', providerHint, candidateHint }, ...(place ? { place } : {}) });
   }
   return result;
 }
@@ -154,7 +167,7 @@ export function createConfiguredLocationResolver(rawConfig?: ConfiguredLocationR
           if (!response.ok || response.redirected) throw new Error('LOCATION_UNAVAILABLE');
           const raw: unknown = await response.json();
           if (!owns()) throw new Error('LOCATION_CANCELLED');
-          const normalized = candidates(raw, input, config.providerHint);
+          const normalized = candidates(raw, input, config.providerHint, reverse);
           if (normalized === null || reverse && normalized.length > 1) throw new Error('LOCATION_INVALID_RESPONSE');
           return { status: 'PROPOSALS', candidates: normalized, requiresConfirmation: true };
         };

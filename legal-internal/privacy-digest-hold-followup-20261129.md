@@ -1,0 +1,10 @@
+# Privacy digest and hint hold follow-up — 29 November 2026
+
+DEV only. Migrations 20261129144231 and 20261129144314 scope legacy seven-day opportunistic cleanup to the current conversation (bounded expiry batch), serialize with the existing retention-hold lock, preserve held records and exact duplicate semantics, and use actual insertion time for the latest hint. Regression: first latest-read assertion failed because the default now() used transaction start; explicit clock_timestamp() corrected it. Final rollback proof PASS. Inactive-conversation expiry still needs an approved scheduled adapter; no new cleanup cadence activated. Existing one-day read window unchanged.
+
+Migration 20261129144451 binds 37 explicit function signatures (including new owner, closure, retention, location and export helpers), RLS policy expressions/roles and dataset catalog metadata into the existing program digest. It returns null if an additional signature is absent. The pin-bearing retention_ai_source_ready() is deliberately excluded from its own digest to avoid circular dependence. Existing program/source pins remain untouched. Catalog-change rollback test PASS; all six prior regression proofs rerun PASS. This is a strengthened candidate, not exhaustive transitive source certification or successful closure.
+
+Observed DEV candidate source: a4bda41fa28329041ab79a2f96b26bdbc10f47ec64ebad9b87142b543c72d146
+Old erasure pin: 0201a7ccf74a3a5d0ed397d714392881af6ea1056b42f549097f9d3ecd9a4acb
+Source readiness: false; erasure binding absent: true; export binding absent: true.
+Post-baseline migration inventory reviewed at function/DDL-name level; full baseline replay and semantic comparison not yet complete. Need a disposable environment to run admitted synthetic closure end-to-end (including actual Auth/Storage), test RLS-policy drift and concurrent holds/retention, then explicitly approve reviewed pins. No real account deleted, no policy activated, no financial limit changes or production deployment.

@@ -1,9 +1,9 @@
-import type { JavniProfilProjekcija, NeedUrgencyProjection, PrilikaProjekcija } from '../contracts/projections';
+import type { JavniProfilProjekcija, PrilikaProjekcija } from '../contracts/projections';
 import type { Izvor } from './ports';
 import type { DiscoveryV1Item } from './discoveryV1Contract';
 import { discoveryV1EnrichmentTargets, discoveryV1Opportunities } from './discoveryV1MarketplaceAdapter';
+import { mediaAssetId } from './mediaAssetId';
 import { publicProfileClientService } from './publicProfileClientService';
-import { readNeedUrgencies } from './needUrgencyClientService';
 import type { TaskRelation, TaskRelationIndex } from './taskRelation';
 
 export const DISCOVERY_V1_OVERLAY_LIMIT = 100;
@@ -12,7 +12,8 @@ export const DISCOVERY_V1_PROFILE_CONCURRENCY = 4;
 export type DiscoveryV1OverlayLoaders = {
   relations: (needIds: readonly string[], signal: AbortSignal) => Promise<TaskRelationIndex>;
   profile: (profileId: string, signal: AbortSignal) => Promise<JavniProfilProjekcija | null>;
-  urgencies: (rows: readonly { id: string; urgent: boolean }[], signal: AbortSignal) => Promise<Map<string, NeedUrgencyProjection>>;
+  /** Optional for existing fixtures/adapters; the production reader returns an explicit answer, including null, for every requested id. */
+  profiles?: (profileIds: readonly string[], signal: AbortSignal) => Promise<ReadonlyMap<string, JavniProfilProjekcija | null>>;
 };
 /**
  * The optional enrichment of the rows on screen. While `loading`, the entries are what the last settled load knew about the ids that are
@@ -24,10 +25,9 @@ export type DiscoveryV1OverlaySnapshot = {
   active: boolean; generation: number; sliceKey: string | null; loading: boolean;
   admitted: ReadonlyMap<string, string>;
   relations: TaskRelationIndex | null; profiles: ReadonlyMap<string, JavniProfilProjekcija>;
-  urgency: ReadonlyMap<string, NeedUrgencyProjection>;
   /** Requested requester profiles with nothing to show: answered absent, or never answered and never known. Disjoint from `profiles`. */
   missingProfiles: ReadonlySet<string>;
-  errors: { relations: boolean; profiles: boolean; urgencies: boolean };
+  errors: { relations: boolean; profiles: boolean };
 };
 export type DiscoveryV1OverlayLoadResult = { kind: 'applied'; snapshot: DiscoveryV1OverlaySnapshot } | { kind: 'stale' };
 
@@ -42,8 +42,8 @@ const reviewCount = (profile: JavniProfilProjekcija | undefined): number | null 
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
 };
 
-const overlayFingerprint=(item:DiscoveryV1Item)=>[item.revision,item.requesterProfileId,item.urgent?'1':'0'].join(':');
-const noErrors = () => ({ relations: false, profiles: false, urgencies: false });
+const overlayFingerprint=(item:DiscoveryV1Item)=>[item.revision,item.requesterProfileId].join(':');
+const noErrors = () => ({ relations: false, profiles: false });
 
 /** The answers of an earlier read for the ids asked now, and UNKNOWN for every other id: a dropped id is not answered any more. */
 const scopeRelations = (index: TaskRelationIndex, asked: readonly string[]): TaskRelationIndex => {
@@ -58,16 +58,27 @@ export function discoveryV1OverlaySliceKey(items: readonly DiscoveryV1Item[]): s
   return items.map(item => {
     if (ids.has(item.id)) throw new Error('DISCOVERY_V1_OVERLAY_DUPLICATE');
     ids.add(item.id);
-    return [item.id, item.revision, item.requesterProfileId, item.urgent ? '1' : '0'].join(':');
+    return [item.id, item.revision, item.requesterProfileId].join(':');
   }).join('|');
 }
 
 type Overlaid = PrilikaProjekcija & { revision: number };
 /**
- * EX-03: a row with its details is made again only when what it shows changes (the row, its publisher's profile object or its urgency object); every
+ * EX-03: a row with its details is made again only when what it shows changes (the row or its publisher's profile object); every
  * commit used to build every row anew, which also re-rendered every memoised list row. Nothing may mutate what this returns.
  */
-const overlaid = new WeakMap<Overlaid, { profile: JavniProfilProjekcija | undefined; urgency: NeedUrgencyProjection | undefined; value: Overlaid }>();
+const overlaid = new WeakMap<Overlaid, { profile: JavniProfilProjekcija | undefined; value: Overlaid }>();
+export function discoveryV1ApplyOverlayItem(item: Overlaid, overlay: DiscoveryV1OverlaySnapshot): Overlaid {
+  const profile = overlay.profiles.get(item.narucilacProfilId);
+  if (!profile) return item;
+  const known = overlaid.get(item);
+  if (known && known.profile === profile) return known.value;
+  const value = { ...item, narucilacIme: profile?.ime ?? '',
+    narucilacOcena: formatRating(profile), narucilacBrojOcena: reviewCount(profile),
+    narucilacAvatarId: profile?.avatarPutanja ? mediaAssetId(profile.avatarPutanja) : null };
+  overlaid.set(item, { profile, value });
+  return value;
+}
 /** The rows with what the overlay knows about them; a row it has no answer for (not admitted, or not yet answered) stays bare. */
 export function discoveryV1ApplyOverlays(items: readonly DiscoveryV1Item[], overlay: DiscoveryV1OverlaySnapshot)
   : (PrilikaProjekcija & { revision: number })[] {
@@ -75,12 +86,13 @@ export function discoveryV1ApplyOverlays(items: readonly DiscoveryV1Item[], over
   return base.map((item, index) => {
     const source = items[index];
     if (overlay.admitted.get(source.id) !== overlayFingerprint(source)) return item;
-    const profile = overlay.profiles.get(source.requesterProfileId), urgency = overlay.urgency.get(source.id);
+    const profile = overlay.profiles.get(source.requesterProfileId);
     const known = overlaid.get(item);
-    if (known && known.profile === profile && known.urgency === urgency) return known.value;
-    const value = { ...item, ...(urgency ? { urgency } : {}), narucilacIme: profile?.ime ?? '',
-      narucilacOcena: formatRating(profile), narucilacBrojOcena: reviewCount(profile), narucilacAvatarId: null };
-    overlaid.set(item, { profile, urgency, value });
+    if (known && known.profile === profile) return known.value;
+    const value = { ...item, narucilacIme: profile?.ime ?? '',
+      narucilacOcena: formatRating(profile), narucilacBrojOcena: reviewCount(profile),
+      narucilacAvatarId: profile?.avatarPutanja ? mediaAssetId(profile.avatarPutanja) : null };
+    overlaid.set(item, { profile, value });
     return value;
   });
 }
@@ -92,20 +104,20 @@ export function createDiscoveryV1ExistingOverlayLoaders(source: Pick<Izvor, 'odn
   return {
     relations: (ids, signal) => source.odnosiPremaZadacima(ids, { signal }),
     profile: (id, signal) => publicProfileClientService.javniProfil(id, signal),
-    urgencies: (rows, signal) => readNeedUrgencies(rows, signal),
+    profiles: (ids, signal) => publicProfileClientService.javniProfili(ids, signal),
   };
 }
 
 export function createDiscoveryV1OverlayOwner(loaders: DiscoveryV1OverlayLoaders, isCurrent: () => boolean = () => true) {
   let active = true, generation = 0, controller: AbortController | null = null;
   const empty = (): DiscoveryV1OverlaySnapshot => ({ active, generation, sliceKey: null, loading: false, admitted: new Map(), relations: null,
-    profiles: new Map(), urgency: new Map(), missingProfiles: new Set(), errors: noErrors() });
+    profiles: new Map(), missingProfiles: new Set(), errors: noErrors() });
   let state = empty();
-  const snapshot = (): DiscoveryV1OverlaySnapshot => ({ ...state, admitted:new Map(state.admitted), profiles: new Map(state.profiles), urgency: new Map(state.urgency),
+  const snapshot = (): DiscoveryV1OverlaySnapshot => ({ ...state, admitted:new Map(state.admitted), profiles: new Map(state.profiles),
     missingProfiles: new Set(state.missingProfiles), errors: { ...state.errors } });
   const current = (g: number) => active && generation === g && isCurrent();
 
-  /** `reuseProfiles`: the profiles this owner already holds are not read again (a screen that comes back within minutes); the account's relations and urgencies always are. */
+  /** `reuseProfiles`: the profiles this owner already holds are not read again (a screen that comes back within minutes); the account's relations always are. */
   async function load(items: readonly DiscoveryV1Item[], options: { reuseProfiles?: boolean } = {}): Promise<DiscoveryV1OverlayLoadResult> {
     if (!active) return { kind: 'stale' };
     const sliceKey = discoveryV1OverlaySliceKey(items), admitted=new Map(items.map(item=>[item.id,overlayFingerprint(item)] as const));
@@ -113,18 +125,15 @@ export function createDiscoveryV1OverlayOwner(loaders: DiscoveryV1OverlayLoaders
     controller?.abort();
     const own = new AbortController(); controller = own; const g = ++generation;
     // Stale-while-revalidate (independent review): what the last settled load knew about the ids still asked for stays until its fresh answer
-    // lands. A dropped id goes now; a changed row (another revision, requester or urgency flag) does not carry the older row's urgency; a
+    // lands. A dropped id goes now; a changed row (another revision or requester) is asked again; a
     // requester's profile is the same person whichever of their rows asks for it. A retired owner starts from nothing (see `retire`).
     const kept = {
       relations: state.relations ? scopeRelations(state.relations, needIds) : null,
       profiles: new Map([...state.profiles].filter(([id]) => profileIds.includes(id))),
-      urgency: new Map([...state.urgency].filter(([id]) => admitted.get(id) === state.admitted.get(id))),
     };
     state = { active: true, generation: g, sliceKey, loading: true, admitted, ...kept, missingProfiles: new Set(), errors: noErrors() };
 
     const relationTask = loaders.relations(needIds, own.signal).then(value => ({ ok: true as const, value }), () => ({ ok: false as const }));
-    const urgencyRows = items.map(item => ({ id: item.id, urgent: item.urgent }));
-    const urgencyTask = loaders.urgencies(urgencyRows, own.signal).then(value => ({ ok: true as const, value }), () => ({ ok: false as const }));
     // A landed answer: the profile, or null for one that is absent (gone, hidden). A read that failed or answered another profile lands nothing.
     const answered = new Map<string, JavniProfilProjekcija | null>();
     let profileCursor = 0, profileFailed = false;
@@ -141,19 +150,33 @@ export function createDiscoveryV1OverlayOwner(loaders: DiscoveryV1OverlayLoaders
         } catch { if (!own.signal.aborted) profileFailed = true; }
       }
     };
-    await Promise.all([relationTask, urgencyTask,
-      Promise.all(Array.from({ length: Math.min(DISCOVERY_V1_PROFILE_CONCURRENCY, profileIds.length) }, worker))]);
-    const relations = await relationTask, urgencies = await urgencyTask;
+    const batchProfiles = async () => {
+      const asked = profileIds.filter(id => !options.reuseProfiles || !kept.profiles.has(id));
+      if (!asked.length || own.signal.aborted) return;
+      try {
+        const values = await loaders.profiles!(asked, own.signal);
+        if (own.signal.aborted) return;
+        // A truncated, foreign or duplicated result is not an absence receipt.
+        if (values.size !== asked.length || [...values.keys()].some(id => !asked.includes(id))
+          || asked.some(id => !values.has(id) || (values.get(id) !== null && values.get(id)?.profilId !== id)))
+          throw new Error('PUBLIC_PROFILE_BATCH_INVALID_RECEIPT');
+        for (const id of asked) {
+          const value = values.get(id)!;
+          if (value && value.uloga !== 'narucilac') { profileFailed = true; answered.set(id, null); }
+          else answered.set(id, value);
+        }
+      } catch (error) {
+        if (own.signal.aborted) return;
+        profileFailed = true;
+        if (error instanceof Error && ['AUTH_REQUIRED', 'AUTH_ACCOUNT_CHANGED', 'AUTH_CONTEXT_CHANGED', 'ACCOUNT_CLOSING'].includes(error.message))
+          for (const id of profileIds) answered.set(id, null);
+      }
+    };
+    await Promise.all([relationTask,
+      loaders.profiles ? batchProfiles() : Promise.all(Array.from({ length: Math.min(DISCOVERY_V1_PROFILE_CONCURRENCY, profileIds.length) }, worker))]);
+    const relations = await relationTask;
     if (!current(g)) { own.abort(); return { kind: 'stale' }; }
 
-    let urgenciesValid = urgencies.ok;
-    if (urgencies.ok) {
-      for (const [id, value] of urgencies.value) {
-        const valid = needIds.includes(id) && (value.level === 'NORMAL' ? value.expiresAt === null
-          : value.level === 'HITNO' && typeof value.expiresAt === 'string' && Number.isFinite(Date.parse(value.expiresAt)));
-        if (!valid) { urgenciesValid = false; break; }
-      }
-    }
     const profiles = new Map<string, JavniProfilProjekcija>(), missingProfiles = new Set<string>();
     for (const id of profileIds) {
       // A fresh answer replaces the kept entry, absent included; without one the kept entry stays.
@@ -161,11 +184,9 @@ export function createDiscoveryV1OverlayOwner(loaders: DiscoveryV1OverlayLoaders
       if (value) profiles.set(id, value); else missingProfiles.add(id);
     }
     state = { active: true, generation: g, sliceKey, loading: false, admitted, relations: relations.ok ? relations.value : kept.relations,
-      profiles, urgency: urgencies.ok && urgenciesValid ? new Map(urgencies.value) : kept.urgency, missingProfiles,
-      errors: { relations: !relations.ok, profiles: profileFailed, urgencies: !urgenciesValid } };
+      profiles, missingProfiles, errors: { relations: !relations.ok, profiles: profileFailed } };
     if (controller === own) controller = null;
     own.abort();
-    if (!urgenciesValid && urgencies.ok) throw new Error('DISCOVERY_V1_OVERLAY_URGENCY_INVALID');
     return { kind: 'applied', snapshot: snapshot() };
   }
 

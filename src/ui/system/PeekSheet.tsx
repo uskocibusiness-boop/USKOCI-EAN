@@ -4,6 +4,7 @@ import BottomSheet, { BottomSheetScrollView, BottomSheetView, type BottomSheetBa
 import { SHEET_SPRING, sheetCloseConfig } from '../product/ProductSheet';
 import { useSystemReducedMotion } from '../../hooks/useSystemReducedMotion';
 import { sheetLift, sys } from './tokens';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 const PeekBackground = ({ style }: BottomSheetBackgroundProps) => <View pointerEvents="none" accessible={false}
   importantForAccessibility="no" style={[style, s.background]} />;
@@ -13,7 +14,7 @@ export const PEEK_MAX_SHARE = 0.5;
 
 /**
  * A card that peeks up over a screen without taking it over: no backdrop, no dimming, no modal focus trap, detached
- * above the tab bar, 16 dp in from both edges. Made for the pin card on the map, where the map must stay live around it.
+ * above the caller's bottom inset, 16 dp in from both edges. Made for the pin card on the map, where the map must stay live around it.
  * A drag down or Android Back closes it (Back closes the card before it leaves the screen); the screen underneath keeps
  * its own touches. Render it as the last child of a full-screen container. `handle={false}` leaves the grab bar out
  * for a card that carries its own close button (Discovery V47); a drag down still closes it.
@@ -34,7 +35,7 @@ export function PeekSheet({ label, active, onClose, children, bottomInset = sys.
   scrollable?: boolean;
   /** Fixed controls above scrolling content. Only the controls take touches; the rest of the card stays interactive. */
   overlay?: (dismiss: () => void) => ReactNode;
-  /** The gap to the bottom of the screen it floats over. The tab bar sits outside the screen, so 12 clears it. */
+  /** The gap to the bottom of the screen it floats over; the caller must clear its safe area or visible controls. */
   bottomInset?: number;
   reduced?: boolean;
   /** The grab bar above the content; a card with its own × leaves it out. */
@@ -49,7 +50,7 @@ export function PeekSheet({ label, active, onClose, children, bottomInset = sys.
   const reduced = callerReduced ?? systemReduced;
   const sheet = useRef<BottomSheet>(null), closing = useRef(false);
   const identity = useMemo(() => ({}), [contentKey]);
-  const current = useRef(identity); current.current = identity;
+  const current = useRef(identity); useSyncRef(current, identity);
   const closeOwner = useRef<object | null>(null), recovering = useRef(false), previous = useRef(identity);
   useLayoutEffect(() => {
     if (previous.current === identity) return;
@@ -88,11 +89,15 @@ export function PeekSheet({ label, active, onClose, children, bottomInset = sys.
     backgroundComponent={PeekBackground} handleComponent={handle ? PeekHandle : null}>
     {scrollable ? <BottomSheetScrollView key={contentKey} contentContainerStyle={[s.content, !handle && s.unhandled]}
       keyboardShouldPersistTaps="handled" bounces={false} showsVerticalScrollIndicator>
-      {children(dismiss)}
-    </BottomSheetScrollView> : <BottomSheetView style={[s.content, !handle && s.unhandled]}>{children(dismiss)}</BottomSheetView>}
-    {overlay ? <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>{overlay(dismiss)}</View> : null}
+      <Slot render={children} dismiss={dismiss} />
+    </BottomSheetScrollView> : <BottomSheetView style={[s.content, !handle && s.unhandled]}><Slot render={children} dismiss={dismiss} /></BottomSheetView>}
+    {overlay ? <View pointerEvents="box-none" style={StyleSheet.absoluteFill}><Slot render={overlay} dismiss={dismiss} /></View> : null}
   </BottomSheet>;
 }
+
+/** Draws a render prop with the sheet's `dismiss`. A component boundary, so the sheet's render never calls a function
+ * that holds its ref-reading close command (WI-40); the drawn content is the same. */
+function Slot({ render, dismiss }: { render: (dismiss: () => void) => ReactNode; dismiss: () => void }) { return <>{render(dismiss)}</>; }
 
 const s = StyleSheet.create({
   sheet: { marginHorizontal: sys.space.base },

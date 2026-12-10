@@ -1,15 +1,19 @@
 import { useDiscoveryWorkArea } from '../../hooks/useDiscoveryWorkArea';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import { noviUuidZahtevId } from '../../lib/idempotencija';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import Constants from 'expo-constants';
 import { useFocusedResource } from '../../hooks/useFocusedResource';
+import { readFailureReason } from '../../data/readFailure';
 import { initialMarketplaceView, type MarketplaceItem, type MarketplaceView } from '../../data/marketplaceView';
 import { sesijaSada, useSesija } from '../../store/sesija';
 import { izvorSada, useIzvor } from '../../store/uloga';
 import { DiscoveryPresentation, type DiscoveryTrace } from '../../ui/v2/DiscoveryPresentation';
 import { selectDiscoveryReader } from '../../data/discoveryV1ReaderGate';
 import { DiscoveryV1Route } from '../../ui/v2/discovery/DiscoveryV1Route';
+import { useSyncRef } from '../../hooks/useSyncRef';
+import { attempt, withDeadline } from '../../lib/settle';
 
 /**
  * Zadaci, the middle tab: open tasks with this account's relationship labeled (Početna | Zadaci |
@@ -24,9 +28,8 @@ export default function Zadaci() {
   const { user, accountRevision } = useSesija();
   const proofParams = useLocalSearchParams<{ p6Proof?: string | string[] }>();
   const proofParam = Array.isArray(proofParams.p6Proof) ? proofParams.p6Proof[0] : proofParams.p6Proof;
-  // The build's compile-time flag (never a URL parameter) selects the P6 server reader.
-  // A URL alone cannot open the proof reader: the compile-time proof flag + exact DEV package are both required.
-  return selectDiscoveryReader({ publicationHandoff: false, proofParam }) === 'P6'
+  const reader = selectDiscoveryReader({ publicationHandoff: false, proofParam });
+  return reader === 'P6'
     ? <DiscoveryV1Route key={`p6:${user?.id ?? ''}:${accountRevision}`} />
     : <Discovery key={`${user?.id ?? ''}:${accountRevision}`} />;
 }
@@ -37,7 +40,7 @@ function Discovery() {
   // Bounded native diagnosis only: the gallery's package gate, narrowed to this exact DEV package.
   // No __DEV__ override, persisted flag, UI entry, identifiers, free text or native event objects.
   const traceEnabled = Constants.expoConfig?.android?.package === 'rs.uskoci.dev' && params.discoveryTrace === '1';
-  const traceGate = useRef(traceEnabled); traceGate.current = traceEnabled;
+  const traceGate = useRef(traceEnabled); useSyncRef(traceGate, traceEnabled);
   const traceCount = useRef(0);
   const traceSamples = useRef(0);
   const trace = useCallback<DiscoveryTrace>((event, ...values) => {
@@ -54,7 +57,7 @@ function Discovery() {
   const [view, setView] = useState<MarketplaceView>(() => ({ ...initialMarketplaceView(), mode: 'map' }));
   const workArea = useDiscoveryWorkArea({ accountId: user?.id ?? null, accountRevision, source,
     focus: scope, focusRef: focus, view, publication: false });
-  const traceView = useRef(view); traceView.current = view;
+  const traceView = useRef(view); useSyncRef(traceView, view);
   useEffect(() => { if (traceEnabled) trace('route-trace', traceView.current.listOffset ?? 0, traceSheet(traceView.current)); }, [traceEnabled, trace]);
   useFocusEffect(useCallback(() => {
     let owner: object | null = null;
@@ -79,11 +82,12 @@ function Discovery() {
     return () => { subscription.remove(); leave(); };
   }, [trace]));
   const load = useCallback(async (signal: AbortSignal) => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try { return await Promise.race([source.otvorenePrilike({ signal }), new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error('MARKETPLACE_READ_TIMEOUT')), 15_000);
-    })]);
-    } finally { if (timer) clearTimeout(timer); }
+    const read = await attempt(() => withDeadline(() => source.otvorenePrilike({ signal }), 15_000, () => new Error('MARKETPLACE_READ_TIMEOUT')));
+    if (read.threw) {
+      console.error('[ZADACI_LOAD_ERROR]', readFailureReason(read.error));
+      throw read.error;
+    }
+    return read.value;
   }, [source]);
   const resource = useFocusedResource(load, { coalesce: true });
   const items = resource.data ?? NO_ITEMS;
@@ -94,20 +98,17 @@ function Discovery() {
   const visible = items.map(row => row.id).join(',');
   // The same 15 s limit as the list read: a read that never answers is a failed read, not one still running, so it costs
   // the labels and never the count, the sheet's start or the map (review r3b).
-  const loadRelations = useCallback(async (signal: AbortSignal) => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try { return await Promise.race([source.odnosiPremaZadacima(visible ? visible.split(',') : [], { signal }), new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error('TASK_RELATIONS_READ_TIMEOUT')), 15_000);
-    })]); } finally { if (timer) clearTimeout(timer); }
-  }, [source, visible]);
+  const loadRelations = useCallback((signal: AbortSignal) => withDeadline(
+    () => source.odnosiPremaZadacima(visible ? visible.split(',') : [], { signal }), 15_000, () => new Error('TASK_RELATIONS_READ_TIMEOUT')),
+  [source, visible]);
   const relations = useFocusedResource(loadRelations, { coalesce: true });
   // Ownership is an overlay, never a visibility filter. A missing answer stays unknown while the
   // public rows, counts and map remain usable. Every explicit refresh retries both reads, even if
   // the public task IDs did not change since a failed overlay read.
   const relationsPending = relations.loading || relations.refreshing;
-  const latestResource = useRef(resource); latestResource.current = resource;
-  const latestItems = useRef(items); latestItems.current = items;
-  const latestRelations = useRef(relations); latestRelations.current = relations;
+  const latestResource = useRef(resource); useSyncRef(latestResource, resource);
+  const latestItems = useRef(items); useSyncRef(latestItems, items);
+  const latestRelations = useRef(relations); useSyncRef(latestRelations, relations);
   const current = () => !!scope && focus.current === scope && !!user?.id && sesijaSada().user?.id === user.id
     && sesijaSada().accountRevision === accountRevision && izvorSada() === source
     && AppState.currentState !== 'background' && AppState.currentState !== 'inactive';
@@ -124,6 +125,7 @@ function Discovery() {
   // Looking for work, seeing my own tasks and publishing a new one are three things one account
   // does; none of them switches the app into another mode first (owner decision 1, 2026-09-19).
   return <DiscoveryPresentation items={items} loading={resource.loading} refreshing={resource.refreshing || relations.refreshing} error={!!resource.error}
+      errorReason={resource.error ? resource.errorReason : undefined}
       initialWorkArea={workArea.target} onInitialWorkAreaHandled={workArea.handled}
       scopeKey={`${user?.id ?? ''}:${accountRevision}`} view={view} relations={relations.data ?? undefined} relationsPending={relationsPending}
       relationsError={relations.error}
@@ -138,7 +140,7 @@ function Discovery() {
       onBack={() => navigate(() => router.canGoBack() ? router.back() : router.navigate('/'))}
       onProfile={() => navigate(() => router.navigate('/profil'))}
       onNotifications={() => navigate(() => router.navigate('/obavestenja'))}
-      onNew={() => navigate(() => router.navigate('/nova'))} />;
+      onNew={() => navigate(() => router.push({ pathname: '/nova', params: { entryKey: noviUuidZahtevId() } }))} />;
 }
 
 const traceSheet = (view: MarketplaceView) => view.sheet === 'full' ? 2 : view.sheet === 'half' ? 1 : view.sheet === 'peek' ? 0 : -1;

@@ -3,11 +3,11 @@ import type { FactArtKind } from '../system/FactArt';
 /**
  * Permissions are asked in context (owner decisions 2026-09-16 and 2026-10-07, design proposal N): never at entry, and never
  * as a bare system window. Right before the system asks, a small dialog says in one question why, with a picture, a green
- * "Nastavi" and a quiet "Ne sada". The system window follows only on "Nastavi"; "Ne sada" leaves the app usable and says
+ * "Nastavite" and a quiet "Ne sada". The system window follows only on "Nastavite"; "Ne sada" leaves the app usable and says
  * nothing more.
  *
- * The green word is "Nastavi", not "Dozvoli" (F7, 2026-10-08): this dialog grants nothing, it only explains and goes on to the
- * system's own question, and a person who taps "Dozvoli" believes the permission is given and is then asked again. The same rule
+ * The green word is "Nastavite", not "Dozvolite" (F7, 2026-10-08): this dialog grants nothing, it only explains and goes on to the
+ * system's own question, and a person who taps "Dozvolite" believes the permission is given and is then asked again. The same rule
  * as the platforms' own guidance for a question that comes before the system's (the word is Continue, never Allow).
  *
  * This module is the store the features talk to, in the same shape as `poruka` (ui/system/Poruka): a feature asks and awaits,
@@ -22,7 +22,7 @@ export type PermissionAskAnswer = 'allow' | 'later';
 
 export type PermissionAskCopy = Readonly<{ art: FactArtKind; title: string; message: string; allow: string; later: string }>;
 
-const ALLOW = 'Nastavi';
+const ALLOW = 'Nastavite';
 const LATER = 'Ne sada';
 
 /**
@@ -31,10 +31,10 @@ const LATER = 'Ne sada';
  * so the voice message is drawn as the message it is.
  */
 export const PERMISSION_ASK_COPY: Readonly<Record<PermissionKind, PermissionAskCopy>> = {
-  microphone: { art: 'chat', title: 'Da snimiš glasovnu poruku?', message: 'Snima se samo dok držiš dugme.', allow: ALLOW, later: LATER },
-  photos: { art: 'photo', title: 'Da dodaš fotografiju?', message: 'Dodaju se samo slike koje izabereš.', allow: ALLOW, later: LATER },
+  microphone: { art: 'chat', title: 'Da snimite glasovnu poruku?', message: 'Snima se samo dok držite dugme.', allow: ALLOW, later: LATER },
+  photos: { art: 'photo', title: 'Da dodate fotografiju?', message: 'Dodaju se samo slike koje izaberete.', allow: ALLOW, later: LATER },
   location: { art: 'pin', title: 'Da nađemo zadatke u blizini?', message: 'Samo dok je aplikacija otvorena.', allow: ALLOW, later: LATER },
-  notifications: { art: 'bell', title: 'Da ti javimo kad stigne odgovor?', message: 'Samo o tvojim zadacima i Dogovorima.', allow: ALLOW, later: LATER },
+  notifications: { art: 'bell', title: 'Da Vam javimo kad stigne odgovor?', message: 'Samo o Vašim zadacima i Dogovorima.', allow: ALLOW, later: LATER },
 };
 
 /** A question that is open: what is asked, and the id its answer must carry. */
@@ -77,6 +77,16 @@ export const permissionAsk = {
   /** The question on show for this host: only the first host that was mounted draws, so two hosts never stack two dialogs. */
   current(host: object): PermissionAskOpen | null {
     return hosts[0] === host ? queue[0]?.open ?? null : null;
+  },
+  /**
+   * FA-101: the flow that asked is gone (the account changed, or the app went to the background), so every question still waiting is
+   * answered "later". It is never drawn afterwards over another screen or another account, and no system window follows from it; the
+   * feature stays calm and the person asks again from the feature when they want it.
+   */
+  retireAll() {
+    if (!queue.length) return;
+    releaseAll();
+    notify();
   },
   /** A host is mounted for as long as the returned function has not been called. When the last one goes, open questions are "later". */
   mountHost(host: object): () => void {

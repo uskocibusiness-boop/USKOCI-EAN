@@ -1,0 +1,86 @@
+'use strict';
+// Dopuna 10 t.21-22: the chosen pin's price proof belongs to the task's identity and revision. A settled pan (PAGE + MAP) used to
+// retire it, which dropped the price, rebuilt the whole pin layer twice and re-read the same task. The real P6 owner, transport,
+// contracts and screen session run; only the server answers are a labelled synthetic boundary.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { clients, rpcFor, item, id, instant } = require('./p6-discovery-integration-harness.cjs');
+
+function server(state) {
+  const asOf = '2026-11-08T12:01:01.123456Z';
+  const anchor = { version: 'DISCOVERY_V1', filterKey: 'k', timeAt: '2026-11-08T12:01:00.000001Z', publishedThrough: '2026-11-08T12:01:00.000001Z',
+    expiresAt: '2026-11-08T12:31:00.000001Z' };
+  return rpcFor(request => {
+    state.calls[request.mode] = (state.calls[request.mode] ?? 0) + 1;
+    const key = require('node:crypto').createHash('md5').update(JSON.stringify(request.filter)).digest('hex');
+    const rows = [item(1, state.patch), item(2, { pin: { lat: 45.26, lng: 19.85, precision: 'COARSE_1KM' } })];
+    if (request.mode === 'EXACT_PUBLIC') return { version: 'DISCOVERY_V1', mode: 'EXACT_PUBLIC', asOf, items: rows.filter(r => r.id === request.needId), hasMore: false, nextCursor: null };
+    if (request.mode === 'MAP') return { version: 'DISCOVERY_V1', mode: 'MAP', asOf, filterKey: key, anchor: request.anchor ?? { ...anchor, filterKey: key },
+      coverageBounds: request.bounds, effectiveGrid: 8, wholeBounds: [19.83, 45.24, 19.86, 45.27],
+      buckets: [{ kind: 'TASK', key: 'task:' + id(1), point: { lat: 45.25, lng: 19.84 }, taskId: id(1) },
+        { kind: 'TASK', key: 'task:' + id(2), point: { lat: 45.26, lng: 19.85 }, taskId: id(2) }],
+      counts: { kind: 'exact_live', observedAt: asOf, mapped: 2, withoutPoint: 0 } };
+    return { version: 'DISCOVERY_V1', mode: 'PAGE', asOf, filterKey: key, anchor: request.anchor ?? { ...anchor, filterKey: key },
+      items: rows, hasMore: false, nextCursor: null,
+      counts: { kind: 'exact_live', observedAt: asOf, mapped: 2, listed: 2, inArea: 2, withoutPoint: 0, undated: 2 },
+      availability: { hasKnownWorkMode: true, hasKnownSchedule: false, priceModes: ['MY_PRICE'] } };
+  });
+}
+
+async function chosen(state) {
+  const { client } = server(state);
+  const c = clients(client);
+  const session = c.load('src/data/discoveryV1ScreenSession.ts').createDiscoveryV1ScreenSession(c.transport);
+  await session.open(c.view({ area: [19.8, 45.2, 19.9, 45.3] }));
+  const marker = session.snapshot().mapMarkers.find(m => m.kind === 'TASK' && m.taskId === id(1));
+  assert.ok(marker);
+  await session.selectMarker(marker);
+  return session;
+}
+
+test('a settled pan keeps the chosen task, its card object and its price proof, and reads it again from nobody', async () => {
+  const state = { calls: {}, patch: {} };
+  const session = await chosen(state);
+  const before = session.snapshot();
+  assert.equal(before.exactTaskId, id(1));
+  const exactReads = state.calls.EXACT_PUBLIC;
+  await session.settleMap([19.81, 45.21, 19.91, 45.31]);
+  const after = session.snapshot();
+  assert.equal(after.exactTaskId, id(1), 'the price proof survives PAGE + MAP');
+  assert.equal(after.peek, before.peek, 'the same card object: nothing to re-render');
+  assert.equal((await session.refreshSelectedExact()).kind, 'noop');
+  assert.equal(state.calls.EXACT_PUBLIC, exactReads, 'no extra read of the same task');
+});
+
+test('a newer revision in the list refreshes the card from that row and keeps the proof; a map answer alone changes nothing', async () => {
+  const state = { calls: {}, patch: {} };
+  const session = await chosen(state);
+  state.patch = { revision: 2, requesterPriceRsd: 1500 };
+  await session.settleMap([19.81, 45.21, 19.91, 45.31]);
+  const s = session.snapshot();
+  assert.equal(s.peek.kind, 'TASK');
+  assert.equal(s.peek.item.revision, 2);
+  assert.equal(s.peek.item.ponudjenaCena.iznos, 1500);
+  assert.equal(s.exactTaskId, id(1));
+  const card = s.peek;
+  await session.refreshMap([19.7, 45.1, 19.95, 45.35]);
+  assert.equal(session.snapshot().peek, card);
+  assert.equal(session.snapshot().exactTaskId, id(1));
+});
+
+test('closing the card lets the price proof go with it', async () => {
+  const state = { calls: {}, patch: {} };
+  const session = await chosen(state);
+  session.clearPeek();
+  const s = session.snapshot();
+  assert.equal(s.peek, null);
+  assert.equal(s.exactTaskId, null);
+});
+
+test('choosing a pin or its price arriving never rebuilds the source of all pins', () => {
+  const layer = require('node:fs').readFileSync(require('node:path').join(__dirname, '../src/ui/v2/discovery/DiscoveryV1ServerMarkerLayer.tsx'), 'utf8');
+  assert.match(layer, /\}\)\)\] \}\), \[specs, spread, spreadPlaces, itemById\]\);/);
+  const main = layer.slice(layer.indexOf('const data = useMemo('), layer.indexOf('const selectedData = useMemo('));
+  assert.doesNotMatch(main, /selectedPrice/);
+  assert.match(layer, /<GeoJSONSource id=\{SERVER_SELECTED_SOURCE_ID\} data=\{selectedData\}>/);
+});

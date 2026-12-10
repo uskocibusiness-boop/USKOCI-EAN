@@ -41,7 +41,9 @@ export async function saveDataExportFile({ artifact, isCurrent, signal }: SaveDa
       ownedFile = file;
     } else return { status: 'UNSUPPORTED' };
     if (!current()) return cleanup() ? { status: 'STALE' } : { status: 'FAILED', code: 'CLEANUP_FAILED' };
-    file.write(artifact.bytes);
+    // SDK 57 writes synchronously; SDK 58 returns a Promise. Do not verify,
+    // acknowledge or delete an owned export before the native write settles.
+    await file.write(artifact.bytes);
     if (!current()) return cleanup() ? { status: 'STALE' } : { status: 'FAILED', code: 'CLEANUP_FAILED' };
     if (!file.exists || file.size !== artifact.byteLength || file.md5?.toLowerCase() !== artifact.md5) {
       return { status: 'FAILED', code: cleanup() ? 'WRITE_FAILED' : 'CLEANUP_FAILED' };

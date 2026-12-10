@@ -1,9 +1,9 @@
 import { legacyRpcFailure } from './legacyRpcFailure';
 import type { DogovorProjekcija, DogovorRadnje, PredlogIzmeneSazetak, UcesnikProjekcija } from '../contracts/projections';
-import { completionErrors, completionFailure } from './agreementCompletion';
+import { completionErrors } from './agreementCompletion';
 import type { Ishod, IzmenaKomanda, Izvor, PotvrdaZavrsetka } from './ports';
 import { calendarFailure } from './calendarErrors';
-import { failure, positiveInteger, readOwnedResult, record, sameId, timestamp, uuid, type ReceiptAccount } from './serverReceipt';
+import { failure, positiveInteger, readOwnedResult, readReceipt, record, sameId, timestamp, uuid, type ReceiptAccount } from './serverReceipt';
 import { calendarInstant } from '../lib/calendarTime';
 import { tacanTermin } from '../lib/tacanTermin';
 import { needScheduleText } from './needDetailPresentation';
@@ -12,8 +12,9 @@ import { supabaseKlijent } from './supabaseClient';
 import { novac as novacTekst } from '../lib/novac';
 import { vreme } from '../lib/vreme';
 import { inicijali } from '../lib/inicijali';
-import { sesijaSada } from '../store/sesija';
+import { onAccountChange, sesijaSada } from '../store/sesija';
 import { ratingReadOwnerCurrent, withAgreementRatings } from './agreementRatingsRead';
+import { decodeOwnAgreementPage, isOwnAgreementPageRequest } from './ownAgreementGroupsPage';
 
 const supabase = new Proxy({} as ReturnType<typeof supabaseKlijent>, {
   get: (_target, prop) => (supabaseKlijent() as never)[prop],
@@ -21,7 +22,7 @@ const supabase = new Proxy({} as ReturnType<typeof supabaseKlijent>, {
 
 type AgreementService = Pick<
   Izvor,
-  'mojiDogovori' | 'dogovor' | 'posaljiPoruku' | 'predloziIzmenu' | 'odgovoriNaIzmenu' | 'prijaviProblem' | 'oznaciZavrsetak' | 'potvrdiZavrsetak'
+  'mojiDogovori' | 'mojiDogovoriStrana' | 'dogovor' | 'posaljiPoruku' | 'predloziIzmenu' | 'odgovoriNaIzmenu' | 'prijaviProblem' | 'oznaciZavrsetak' | 'potvrdiZavrsetak'
 >;
 
 function fail<T>(error: unknown, code: string, message: string): Ishod<T> {
@@ -43,16 +44,35 @@ function formatTime(iso: string | null | undefined) {
   return vreme(iso, { inace: 'Fleksibilno' });
 }
 
+/** All Agreement projections, including the retained list, must belong to the
+ * current participant. A server read is not permission to map another pair. */
+function ownedAgreementDocument(raw: unknown, uid: string): Record<string, unknown> | null {
+  const row = record(raw);
+  return row && uuid(row.id) && uuid(row.requesterAccountId) && uuid(row.workerAccountId)
+    && !sameId(row.requesterAccountId, row.workerAccountId)
+    && (sameId(row.requesterAccountId, uid) || sameId(row.workerAccountId, uid)) ? row : null;
+}
+
 function mapAgreement(raw: any, uid: string): DogovorProjekcija {
-  const requester = raw.requesterAccountId === uid;
+  if (!ownedAgreementDocument(raw, uid)) throw new Error('AGREEMENT_LIST_INVALID_PROJECTION');
+  const requester = sameId(raw.requesterAccountId, uid);
   const myId = requester ? raw.requesterAccountId : raw.workerAccountId;
   const otherId = requester ? raw.workerAccountId : raw.requesterAccountId;
   const myName = requester ? raw.requesterName : raw.workerName;
   const otherName = requester ? raw.workerName : raw.requesterName;
   const terms = raw.terms ?? {};
+  if (terms.priceBasis != null && terms.priceBasis !== 'TOTAL' && terms.priceBasis !== 'HOURLY')
+    throw new Error('AGREEMENT_PRICE_BASIS_INVALID');
+  if (Object.prototype.hasOwnProperty.call(terms, 'currency') && terms.currency !== 'RSD')
+    throw new Error('AGREEMENT_CURRENCY_INVALID');
   const acceptedTerms = record(raw.terms);
-  const total = Number(raw.requiredSlots ?? 1);
-  const covered = Math.max(0, Math.min(total, Number(terms.covered_slots ?? 1)));
+  const covered = terms.covered_slots;
+  if (!positiveInteger(covered) || covered > 50 || (terms.required_slots != null
+    && (!positiveInteger(terms.required_slots) || terms.required_slots > 50 || terms.required_slots < covered)))
+    throw new Error('AGREEMENT_COVERAGE_INVALID');
+  // Both counts belong to the accepted version. A later task edit cannot shrink
+  // this party's team; older terms without the original task count keep it unknown.
+  const total = terms.required_slots ?? 0;
 
   // pkg024a: the read names each side's public profile as well as its account. An account id is
   // not a profile id, so a missing or malformed key stays null rather than becoming a wrong read.
@@ -78,14 +98,22 @@ function mapAgreement(raw: any, uid: string): DogovorProjekcija {
       uloga: requester ? 'uskocer' : 'narucilac',
       mesta: requester ? covered : null,
       viSte: false,
-      telefon: raw.theirPhone ?? null,
+      // The current product uses only in-app messages, even against an old RPC.
+      telefon: null,
     },
   ];
 
   const mode = raw.executionMode;
+  const executionScope = terms.executionScope;
+  // An explicit accepted mode must agree with the execution row. Legacy absence is not consent.
+  if (executionScope !== undefined && (executionScope !== 'REMOTE' && executionScope !== 'ON_SITE'
+    || executionScope === 'REMOTE' && mode !== 'REMOTE' || executionScope === 'ON_SITE' && mode !== 'PHYSICAL'))
+    throw new Error('AGREEMENT_EXECUTION_SCOPE_INVALID');
   const status = raw.status as DogovorProjekcija['stanje'];
   const amount = Number(terms.price_rsd ?? 0);
-  const currency = String(terms.currency ?? 'RSD');
+  // The historic field is explicitly price_rsd. Omission of a redundant currency
+  // key does not erase that known unit; an explicit contradictory unit is refused above.
+  const currency = 'RSD';
   // A missing, zero or unreadable agreed amount never reads as "0 RSD" (plan step 0, 2026-09-23): the projection
   // keeps its shape with an empty `prikaz`, and every screen says that in words instead of drawing an amount.
   const agreedAmount = Number.isFinite(amount) && amount > 0;
@@ -96,15 +124,19 @@ function mapAgreement(raw: any, uid: string): DogovorProjekcija {
     naslov: raw.title ?? '',
     stanje: status,
     cena: agreedAmount ? novac(amount, currency) : { iznos: 0, valuta: currency, prikaz: '' },
+    osnovaCene: terms.priceBasis ?? null,
+    ...(executionScope === undefined ? {} : { nacinIzvrsenja: executionScope }),
     // Parent task edits cannot silently change an already accepted Agreement.
     vremeTekst: acceptedSchedule(terms),
     ...(acceptedTerms ? {
       prihvacenPocetak: calendarInstant(acceptedTerms.proposed_start_at) !== null
-        ? acceptedTerms.proposed_start_at as string : null,
+        ? acceptedTerms.proposed_start_at as string
+        : calendarInstant(acceptedTerms.declared_start_at) !== null
+          ? acceptedTerms.declared_start_at as string : null,
       prihvacenObim: typeof acceptedTerms.scope_note === 'string' && acceptedTerms.scope_note.trim()
         && Array.from(acceptedTerms.scope_note).length <= 4000 ? acceptedTerms.scope_note : null,
     } : {}),
-    putanjaTekst: [raw.approximateArea, raw.approximateCity].filter(Boolean).join(', '),
+    putanjaTekst: mode === 'REMOTE' ? '' : [raw.approximateArea, raw.approximateCity].filter(Boolean).join(', '),
     pokrivenost: {
       ukupno: total,
       popunjeno: covered,
@@ -114,8 +146,10 @@ function mapAgreement(raw: any, uid: string): DogovorProjekcija {
     ucesnici: participants,
     rezim: mode === 'REMOTE' ? 'DALJINSKI' : mode === 'PICKUP_DELIVERY' ? 'PREUZIMANJE_DOSTAVA' : 'FIZICKI',
     kontakt: {
-      mojTelefonPodeljen: Boolean(raw.myPhoneShared),
-      njihovTelefon: raw.theirPhone ?? null,
+      // A legacy server may still project older PHONE grants until migration.
+      // Never surface those fields in the supported messages-only client.
+      mojTelefonPodeljen: false,
+      njihovTelefon: null,
       lokacijaPostoji: mode !== 'REMOTE',
       tacnaLokacija: null,
       emailNijeDeljen: true,
@@ -177,20 +211,29 @@ function pendingChangeSummary(raw: Record<string, unknown>, actions: ServerActio
     && uuid(raw.requesterAccountId) && uuid(raw.workerAccountId)
     ? decodePendingProposal(actions.pendingChanges[0], raw.id, raw.currentVersion, raw.requesterAccountId, raw.workerAccountId) : null;
   const accepted = decodeChangeTerms(raw.terms);
-  if (!proposal || !proposal.termsAvailable || !accepted) return null;
+  if (!proposal || !proposal.termsAvailable || !accepted
+    || proposal.terms.priceBasis !== accepted.priceBasis || proposal.terms.coveredSlots !== accepted.coveredSlots || proposal.terms.executionScope !== accepted.executionScope) return null;
   const proposed = proposal.terms, mine = sameId(proposal.proposedBy, uid);
   const window = (terms: AgreementChangeTerms) => acceptedSchedule({ proposed_start_at: terms.startsAt, proposed_end_at: terms.endsAt });
   const izmene: PredlogIzmeneSazetak['izmene'] = [];
-  if (proposed.priceRsd !== accepted.priceRsd) izmene.push({ polje: 'Cena', sada: novac(accepted.priceRsd).prikaz, predlog: novac(proposed.priceRsd).prikaz });
+  if (proposed.priceRsd !== accepted.priceRsd) izmene.push({ polje: 'Cena', sada: novac(accepted.priceRsd).prikaz + (accepted.priceBasis === 'HOURLY' ? '/sat po osobi' : ''), predlog: novac(proposed.priceRsd).prikaz + (proposed.priceBasis === 'HOURLY' ? '/sat po osobi' : '') });
   if (proposed.startsAt !== accepted.startsAt || proposed.endsAt !== accepted.endsAt) izmene.push({ polje: 'Termin', sada: window(accepted), predlog: window(proposed) });
-  if ((proposed.scopeNote ?? '') !== (accepted.scopeNote ?? '')) izmene.push({ polje: 'Obim', sada: accepted.scopeNote || 'Nije naveden', predlog: proposed.scopeNote || 'Nije naveden' });
+  if ((proposed.scopeNote ?? '') !== (accepted.scopeNote ?? '')) izmene.push({ polje: 'Posao', sada: accepted.scopeNote || 'Nije naveden', predlog: proposed.scopeNote || 'Nije naveden' });
   return { id: proposal.proposalId, moj: mine, mozeOdgovoriti: !mine && actions.canRespondChange,
     mozePovuci: mine && actions.canWithdrawChange, razlog: proposal.reason, izmene };
 }
 
 function acceptedSchedule(terms: Record<string, unknown>): string {
   const start = terms.proposed_start_at, end = terms.proposed_end_at;
-  if (start == null && end == null) return 'Termin nije dogovoren';
+  if (start == null && end == null) {
+    // Confirmed task beginning, no invented agreement duration or calendar lock.
+    const declared = terms.declared_start_at;
+    if (typeof declared === 'string' && calendarInstant(declared) !== null) {
+      return needScheduleText({ kind: 'FIXED_WINDOW', startsAt: declared, endsAt: null },
+        DOGOVORENA_ZONA) + ' · trajanje po dogovoru';
+    }
+    return 'Termin nije dogovoren';
+  }
   if ((start != null && (typeof start !== 'string' || calendarInstant(start) === null)) ||
     (end != null && (typeof end !== 'string' || calendarInstant(end) === null))) return 'Termin nije dostupan';
   // The workspace returns accepted instants but no accepted display timezone. They were once shown
@@ -217,13 +260,14 @@ export type AgreementProblemSnapshot = {
 } & ({ state: 'AVAILABLE'; report: { openedAt: string; openedBy: string; narrative: string } }
   | { state: 'ABSENT' | 'LEGACY_UNAVAILABLE'; report: null });
 const problemErrors = {
-  AUTH_REQUIRED: 'Prijavi se da nastaviš.', NOT_PARTY: 'Nemaš pristup ovom Dogovoru.',
-  ACCOUNT_CLOSING: 'Radnja je zaustavljena zbog postupka zatvaranja naloga. Osveži prikaz.',
-  NEED_NOT_FOUND: 'Zadatak ovog Dogovora nije dostupan. Osveži prikaz.',
+  AUTH_REQUIRED: 'Prijavite se da nastavite.', NOT_PARTY: 'Nemate pristup ovom Dogovoru.',
+  ACCOUNT_CLOSING: 'Radnja je zaustavljena jer se nalog zatvara. Osvežite prikaz.',
+  NEED_NOT_FOUND: 'Zadatak ovog Dogovora nije dostupan. Osvežite prikaz.',
   AGREEMENT_NOT_FOUND: 'Dogovor nije dostupan.', EXECUTION_NOT_FOUND: 'Stanje Dogovora nije dostupno.',
   AGREEMENT_NOT_REPORTABLE: 'Problem se može prijaviti samo dok je Dogovor aktivan.',
-  EXECUTION_NOT_REPORTABLE: 'Dogovor je promenjen. Proveri njegovo stanje.',
-  NARRATIVE_REQUIRED: 'Opiši problem.', NARRATIVE_TOO_LONG: 'Opis može imati najviše 4.000 znakova.',
+  EXECUTION_NOT_REPORTABLE: 'Dogovor je promenjen. Proverite njegovo stanje.',
+  NARRATIVE_REQUIRED: 'Opišite problem.', NARRATIVE_TOO_LONG: 'Opis može imati najviše 4.000 znakova.',
+  STALE_REVIEW_REQUIRED: 'Uslovi Dogovora su se u međuvremenu promenili. Pogledajte važeće uslove pa pokušajte ponovo.',
 };
 const problemOptions = { errors: problemErrors, fallback: 'PROBLEM_REPORT_UNCONFIRMED', invalid: 'PROBLEM_REPORT_INVALID' };
 /** A problem report refused for a known reason (deep read 8.8): its own sentence, not "Prijava nije potvrđena". */
@@ -234,13 +278,14 @@ const exactKeys = (row: Record<string, unknown>, keys: readonly string[]) =>
 /** One existing P0E writer. Its narrative is shared in Agreement messages;
  * this is not a confidential abuse report or a separate moderation case. */
 export const agreementProblemService = {
-  async submit(agreementId: string, description: string, account?: ReceiptAccount): Promise<Ishod<AgreementProblemReceipt>> {
+  /** WI-21: `expectedVersion` is the terms version the screen showed; the server refuses a newer one (STALE_REVIEW_REQUIRED). */
+  async submit(agreementId: string, description: string, expectedVersion: number, account?: ReceiptAccount): Promise<Ishod<AgreementProblemReceipt>> {
     const narrative = description.trim();
     if (!narrative) return failure('NARRATIVE_REQUIRED', problemErrors.NARRATIVE_REQUIRED);
     if (Array.from(narrative).length > 4000) return failure('NARRATIVE_TOO_LONG', problemErrors.NARRATIVE_TOO_LONG);
-    if (!uuid(agreementId)) return failure('AGREEMENT_NOT_FOUND', problemErrors.AGREEMENT_NOT_FOUND);
+    if (!uuid(agreementId) || !positiveInteger(expectedVersion)) return failure('AGREEMENT_NOT_FOUND', problemErrors.AGREEMENT_NOT_FOUND);
     return readOwnedResult({ ...problemOptions, account, write: true,
-      request: () => supabase.rpc('rpc_report_problem', { p_agreement_id: agreementId, p_narrative: narrative }),
+      request: () => supabase.rpc('rpc_report_problem', { p_agreement_id: agreementId, p_narrative: narrative, p_expected_terms_version: expectedVersion }),
       decode: raw => {
         const row = record(raw);
         if (!row || !exactKeys(row, ['agreementId', 'problemOpenedAt', 'problemOpenedBy', 'idempotentReplay', 'noAutomaticFaultOrDebt', 'authoritative']) ||
@@ -254,13 +299,15 @@ export const agreementProblemService = {
   read(agreementId: string, version: number, participantIds: readonly string[], account: ReceiptAccount): Promise<Ishod<AgreementProblemSnapshot>> {
     if (!uuid(agreementId) || !positiveInteger(version) || participantIds.length !== 2 ||
       !participantIds.every(uuid) || participantIds[0] === participantIds[1] || !participantIds.includes(account.accountId)) {
-      return Promise.resolve(failure('PROBLEM_REPORT_INVALID', 'Prijava problema nije dostupna. Ponovo otvori Dogovor.'));
+      return Promise.resolve(failure('PROBLEM_REPORT_INVALID', 'Prijava problema nije dostupna. Ponovo otvorite Dogovor.'));
     }
     return readOwnedResult({ ...problemOptions, account, fallback: 'PROBLEM_REPORT_READ_FAILED',
       // Existing participant RLS owns access; no raw account or private unrelated fields.
-      request: () => supabase.from('agreement_execution')
-        .select('agreement_id,agreement_version,problem_opened_at,problem_opened_by,problem_narrative')
-        .eq('agreement_id', agreementId).maybeSingle(),
+      request: signal => {
+        const query = supabase.from('agreement_execution')
+          .select('agreement_id,agreement_version,problem_opened_at,problem_opened_by,problem_narrative').eq('agreement_id', agreementId);
+        return (typeof query.abortSignal === 'function' ? query.abortSignal(signal) : query).maybeSingle();
+      },
       decode: raw => {
         const row = record(raw);
         if (!row || !exactKeys(row, ['agreement_id', 'agreement_version', 'problem_opened_at', 'problem_opened_by', 'problem_narrative']) ||
@@ -286,7 +333,10 @@ export const agreementProblemService = {
 /** Selective admission from saved M05 commit60a3ce68, with source113 action
  * snapshot and bounds. PR101 safe errors and legacy message refusal stay intact. */
 export type AgreementChangeTerms = {
-  priceRsd: number; currency: 'RSD'; scopeNote: string | null; startsAt: string | null; endsAt: string | null;
+  priceRsd: number; priceBasis: 'TOTAL' | 'HOURLY'; currency: 'RSD'; coveredSlots: number;
+  scopeNote: string | null; startsAt: string | null; endsAt: string | null;
+  /** Immutable accepted alternative; absent only in legacy terms. */
+  executionScope?: 'ON_SITE' | 'REMOTE';
 };
 export type AgreementChangeProposal = {
   proposalId: string; agreementId: string; baseVersion: number; proposedBy: string;
@@ -332,36 +382,37 @@ function decodeActionState(raw: unknown, agreementId: unknown, version: unknown,
     pendingChanges: actions.pendingChanges };
 }
 const changeErrors = {
-  ACCOUNT_CLOSING: 'Radnja je zaustavljena zbog postupka zatvaranja naloga. Osveži prikaz.',
-  INTERACTION_BLOCKED: 'Ova radnja nije dostupna zbog blokiranja između učesnika. Za pomoć otvori podršku.',
-  ALREADY_COMPLETED: 'Dogovor je već završen i ne može da se otkaže. Osveži njegov status.',
-  NEED_NOT_FOUND: 'Zadatak ovog Dogovora nije dostupan. Osveži prikaz.',
-  AGREEMENT_NEED_MISMATCH: 'Podaci Dogovora nisu usklađeni. Osveži prikaz; ako problem ostane, otvori podršku.',
-  REASON_REQUIRED: 'Unesi razlog otkazivanja.',
-  AGREEMENT_CAPABILITIES_NOT_READY: 'Radnje Dogovora još nisu spremne. Osveži prikaz kasnije.',
+  ACCOUNT_CLOSING: 'Radnja je zaustavljena jer se nalog zatvara. Osvežite prikaz.',
+  INTERACTION_BLOCKED: 'Ova radnja nije dostupna zbog blokiranja između učesnika. Za pomoć otvorite podršku.',
+  ALREADY_COMPLETED: 'Dogovor je već završen i ne može da se otkaže. Osvežite njegov status.',
+  NEED_NOT_FOUND: 'Zadatak ovog Dogovora nije dostupan. Osvežite prikaz.',
+  AGREEMENT_NEED_MISMATCH: 'Dogovor se promenio. Osvežite ga i pokušajte ponovo; ako problem ostane, otvorite podršku.',
+  REASON_REQUIRED: 'Unesite razlog otkazivanja.',
+  STALE_REVIEW_REQUIRED: 'Uslovi Dogovora su se u međuvremenu promenili. Pogledajte važeće uslove pa pokušajte ponovo.',
+  AGREEMENT_CAPABILITIES_NOT_READY: 'Radnje Dogovora još nisu spremne. Osvežite prikaz malo kasnije.',
   AGREEMENT_CHANGE_AFTER_WORK_DONE: 'Rad je označen kao završen. Uslovi se više ne mogu menjati.',
-  AGREEMENT_CHANGE_PENDING: 'Najpre odgovori na postojeći predlog izmene.',
+  AGREEMENT_CHANGE_PENDING: 'Najpre odgovorite na postojeći predlog izmene.',
   AGREEMENT_NOT_FOUND_OR_FORBIDDEN: 'Dogovor nije dostupan.',
   NOT_PROPOSER: 'Samo autor može da povuče ovaj predlog.',
-  CHANGE_INPUT_TOO_LARGE: 'Predlog prelazi dozvoljenu dužinu.',
-  AUTH_REQUIRED: 'Prijavi se da nastaviš.', NOT_PARTY: 'Nemaš pristup ovom Dogovoru.',
-  AGREEMENT_NOT_FOUND: 'Dogovor nije dostupan.', AGREEMENT_VERSION_NOT_FOUND: 'Verzija Dogovora nije dostupna.',
-  AGREEMENT_NOT_ACTIVE: 'Dogovor više nije aktivan. Osveži njegov status.',
-  VERSION_REQUIRED: 'Ponovo učitaj važeću verziju Dogovora.', VERSION_CONFLICT: 'Dogovor je promenjen. Osveži važeće uslove.',
-  CHANGE_PATCH_REQUIRED: 'Izmeni bar jedno polje Dogovora.',
-  CLIENT_REQUEST_ID_REQUIRED: 'Zahtev nije spreman. Ponovo otvori izmenu.',
-  CHANGE_REQUEST_ID_REUSED: 'Ovaj zahtev već pripada drugoj izmeni. Osveži predloge.',
-  UNSUPPORTED_CHANGE_FIELD: 'Predlog sadrži nepodržanu izmenu.', INVALID_PRICE: 'Unesi pozitivan ceo iznos u RSD.',
-  CHANGE_SCOPE_INVALID: 'Proveri opis obima zadatka.', CHANGE_CURRENCY_INVALID: 'Valuta Dogovora mora biti RSD.',
+  CHANGE_INPUT_TOO_LARGE: 'Predlog je predugačak. Skratite ga.',
+  AUTH_REQUIRED: 'Prijavite se da nastavite.', NOT_PARTY: 'Nemate pristup ovom Dogovoru.',
+  AGREEMENT_NOT_FOUND: 'Dogovor nije dostupan.', AGREEMENT_VERSION_NOT_FOUND: 'Dogovor se promenio. Osvežite ga i pokušajte ponovo.',
+  AGREEMENT_NOT_ACTIVE: 'Dogovor više nije aktivan. Osvežite njegov status.',
+  VERSION_REQUIRED: 'Dogovor se promenio. Osvežite ga i pokušajte ponovo.', VERSION_CONFLICT: 'Dogovor je promenjen. Osvežite važeće uslove.',
+  CHANGE_PATCH_REQUIRED: 'Izmenite bar jedno polje Dogovora.',
+  CLIENT_REQUEST_ID_REQUIRED: 'Dogovor se promenio. Otvorite izmenu ponovo.',
+  CHANGE_REQUEST_ID_REUSED: 'Ova izmena je već poslata. Osvežite predloge.',
+  UNSUPPORTED_CHANGE_FIELD: 'Ova izmena nije moguća. Promenite cenu, posao ili termin.', INVALID_PRICE: 'Unesite pozitivan ceo iznos u RSD.',
+  CHANGE_SCOPE_INVALID: 'Proverite opis obima zadatka.', CHANGE_CURRENCY_INVALID: 'Valuta Dogovora mora biti RSD.',
   CHANGE_TERMS_INVALID: 'Uslovi predloga nisu dostupni za prihvatanje.',
   CHANGE_PROPOSAL_NOT_FOUND: 'Predlog izmene nije dostupan.', PROPOSER_CANNOT_RESPOND: 'Na predlog odgovara druga strana.',
-  PROPOSAL_NOT_PENDING: 'Na ovaj predlog više nije moguće odgovoriti.', DECISION_REQUIRED: 'Izaberi odgovor na predlog.',
-  AGREEMENT_CALENDAR_INTERVAL_INVALID: 'Proveri tačan početak i kraj dogovorenog termina.',
-  WORKER_CALENDAR_CONFLICT: 'Termin se preklapa sa drugim Dogovorom. Proveri Raspored i izaberi drugi termin.',
-  CALENDAR_RECHECK_REQUIRED: 'Raspored se upravo promenio. Osveži podatke pre ponovnog pokušaja.',
+  PROPOSAL_NOT_PENDING: 'Na ovaj predlog više nije moguće odgovoriti.', DECISION_REQUIRED: 'Izaberite odgovor na predlog.',
+  AGREEMENT_CALENDAR_INTERVAL_INVALID: 'Proverite tačan početak i kraj dogovorenog termina.',
+  WORKER_CALENDAR_CONFLICT: 'Termin se preklapa sa drugim Dogovorom. Proverite Raspored i izaberite drugi termin.',
+  CALENDAR_RECHECK_REQUIRED: 'Raspored se upravo promenio. Osvežite podatke pre ponovnog pokušaja.',
   // PKG-031a (owner decision 2026-09-21, deep read 7.16): after the worker says done, the requester
   // confirms or reports a problem; the server refuses a cancel from a screen that did not know yet.
-  AGREEMENT_WORK_REPORTED_DONE: 'Druga strana je javila da je zadatak gotov. Potvrdi završetak ili prijavi problem.',
+  AGREEMENT_WORK_REPORTED_DONE: 'Druga strana je javila da je zadatak gotov. Potvrdite završetak ili prijavite problem.',
 };
 // Input refusal and malformed success receipt must never share a code: only the
 // former proves no command was accepted. The controller uses this same allowlist.
@@ -391,15 +442,21 @@ function respondChange(proposalId: string, accept: boolean) {
 function decodeChangeTerms(raw: unknown): AgreementChangeTerms | null {
   const terms = record(raw);
   if (!terms || !positiveInteger(terms.price_rsd) ||
+    (terms.priceBasis !== 'TOTAL' && terms.priceBasis !== 'HOURLY') ||
+    !positiveInteger(terms.covered_slots) || terms.covered_slots > 50 ||
+    (terms.required_slots != null && (!positiveInteger(terms.required_slots) || terms.required_slots > 50 || terms.required_slots < terms.covered_slots)) ||
     (terms.scope_note != null && (typeof terms.scope_note !== 'string' || Array.from(terms.scope_note).length > 4000)) ||
     (Object.prototype.hasOwnProperty.call(terms, 'currency') && terms.currency !== 'RSD')) return null;
+  if (terms.executionScope !== undefined && terms.executionScope !== 'ON_SITE' && terms.executionScope !== 'REMOTE') return null;
   const start = terms.proposed_start_at ?? null, end = terms.proposed_end_at ?? null;
   if (start !== null || end !== null) {
     const s = calendarInstant(start), e = calendarInstant(end);
     if ((s === undefined) !== (e === undefined) || s === null || e === null || s >= e) return null;
   }
-  return { priceRsd: terms.price_rsd, currency: 'RSD', scopeNote: terms.scope_note as string | null ?? null,
-    startsAt: start as string | null, endsAt: end as string | null };
+  return { priceRsd: terms.price_rsd, priceBasis: terms.priceBasis, currency: 'RSD', coveredSlots: terms.covered_slots,
+    scopeNote: terms.scope_note as string | null ?? null,
+    startsAt: start as string | null, endsAt: end as string | null,
+    ...(terms.executionScope === undefined ? {} : { executionScope: terms.executionScope }) };
 }
 /** The workspace owns both pending rows and capability truth. One bounded
  * snapshot replaces the saved branch's unbounded history read and triple query.
@@ -412,11 +469,15 @@ function decodeChangeWorkspace(raw: unknown, agreementId: string, accountId: str
     !['CONFIRMED', 'SUPERSEDED', 'COMPLETED', 'CANCELLED'].includes(row.agreementStatus as string)) return null;
   const actions = decodeActionState(row.actionState, agreementId, row.currentVersion, accountId);
   if (!actions) return null;
+  const accepted = decodeChangeTerms(row.terms);
   const proposals: AgreementChangeProposal[] = [];
   for (const item of actions.pendingChanges) {
     const proposal = decodePendingProposal(item, agreementId, row.currentVersion, row.requesterAccountId, row.workerAccountId);
-    if (!proposal) return null;
-    proposals.push(proposal);
+    if (!proposal || accepted && proposal.termsAvailable
+      && (proposal.terms.priceBasis !== accepted.priceBasis || proposal.terms.coveredSlots !== accepted.coveredSlots || proposal.terms.executionScope !== accepted.executionScope)) return null;
+    // An unreadable accepted unit cannot become TOTAL by accepting a later
+    // proposal. Keep the identity so a party may still reject or withdraw it.
+    proposals.push(accepted ? proposal : { ...proposal, termsAvailable: false, terms: null });
   }
   // The same two name fields the Dogovor projection reads (mapAgreement); a missing or blank one is null, never a label.
   const counterpart = sameId(row.requesterAccountId, accountId) ? row.workerName : row.requesterName;
@@ -425,9 +486,9 @@ function decodeChangeWorkspace(raw: unknown, agreementId: string, accountId: str
     agreementStatus: row.agreementStatus as AgreementChangeSnapshot['agreementStatus'],
     requesterAccountId: row.requesterAccountId, workerAccountId: row.workerAccountId,
     counterpartName: typeof counterpart === 'string' && counterpart.trim() ? counterpart.trim() : null,
-    terms: decodeChangeTerms(row.terms), proposals,
+    terms: accepted, proposals,
     actions: { agreementId, agreementVersion: row.currentVersion, accountId, authoritative: true,
-      canProposeChange: actions.canProposeChange, canRespondChange: actions.canRespondChange,
+      canProposeChange: actions.canProposeChange && accepted !== null, canRespondChange: actions.canRespondChange,
       canWithdrawChange: actions.canWithdrawChange, canMarkWorkDone: actions.canMarkWorkDone,
       canConfirmCompletion: actions.canConfirmCompletion, canCancel: actions.canCancel } };
 }
@@ -462,11 +523,12 @@ export const agreementChangeService = {
     const value = byId ? selector?.proposalId : selector?.clientRequestId;
     if (!owner || !selector || !exactKeys(selector, [byId ? 'proposalId' : 'clientRequestId']) || !uuid(agreementId) || typeof value !== 'string' || (byId ? !uuid(value)
       : !value.trim() || Array.from(value).length > 200))
-      return Promise.resolve(failure('AGREEMENT_CHANGE_INVALID', 'Potvrda radnje nije dostupna.'));
+      return Promise.resolve(failure('AGREEMENT_CHANGE_INVALID', 'Ne možemo da proverimo stanje. Osvežite Dogovor.'));
     return readOwnedResult({ ...changeOptions, account: owner, fallback: 'AGREEMENT_CHANGE_READ_FAILED',
-      request: () => {
+      request: signal => {
         const query = supabase.from('agreement_change_proposals').select('id,agreement_id,base_version,proposed_by_account_id,status').eq('agreement_id', agreementId);
-        return (byId ? query.eq('id', value) : query.eq('proposed_by_account_id', owner.accountId).eq('client_request_id', value)).maybeSingle();
+        const selected = byId ? query.eq('id', value) : query.eq('proposed_by_account_id', owner.accountId).eq('client_request_id', value);
+        return (typeof selected.abortSignal === 'function' ? selected.abortSignal(signal) : selected).maybeSingle();
       },
       decode: raw => {
         if (raw === null) return { found: false };
@@ -482,21 +544,22 @@ export const agreementChangeService = {
   },
   /** The existing RPC returns void. Its ACK is not a terminal-state receipt;
    * callers still read the canonical workspace before displaying CANCELLED. */
-  cancel(agreementId: string, reason: string, account: ReceiptAccount): Promise<Ishod<{ acknowledged: true }>> {
+  cancel(agreementId: string, reason: string, expectedVersion: number, account: ReceiptAccount): Promise<Ishod<{ acknowledged: true }>> {
     const owner = changeAccount(account);
-    if (!owner || !uuid(agreementId) || typeof reason !== 'string' || !reason.trim() || Array.from(reason).length > 4000)
-      return Promise.resolve(failure('AGREEMENT_CHANGE_INVALID', 'Unesi razlog otkazivanja, do 4.000 znakova.'));
+    if (!owner || !uuid(agreementId) || !positiveInteger(expectedVersion) || typeof reason !== 'string' || !reason.trim() || Array.from(reason).length > 4000)
+      return Promise.resolve(failure('AGREEMENT_CHANGE_INVALID', 'Unesite razlog otkazivanja, do 4.000 znakova.'));
     return readOwnedResult({ ...changeOptions, account: owner, write: true,
-      request: () => supabase.rpc('rpc_cancel_agreement', { p_agreement_id: agreementId, p_reason: reason.trim() }),
+      request: () => supabase.rpc('rpc_cancel_agreement', { p_agreement_id: agreementId, p_reason: reason.trim(), p_expected_terms_version: expectedVersion }),
       decode: raw => raw === null ? { acknowledged: true } : null,
     });
   },
   async read(agreementId: string, account: ReceiptAccount): Promise<Ishod<AgreementChangeSnapshot>> {
     const owner = changeAccount(account);
-    if (!uuid(agreementId) || !owner) return failure('AGREEMENT_CHANGE_INVALID', 'Dogovor nije dostupan. Ponovo ga otvori.');
+    if (!uuid(agreementId) || !owner) return failure('AGREEMENT_CHANGE_INVALID', 'Dogovor nije dostupan. Ponovo ga otvorite.');
     return readOwnedResult({ ...changeOptions, account: owner, fallback: 'AGREEMENT_CHANGE_READ_FAILED',
-      request: async () => {
-        const result = await supabase.rpc('rpc_get_agreement_workspace', { p_agreement_id: agreementId });
+      request: async signal => {
+        const request = supabase.rpc('rpc_get_agreement_workspace', { p_agreement_id: agreementId });
+        const result = await (typeof request.abortSignal === 'function' ? request.abortSignal(signal) : request);
         if (result.error === null && record(result.data) && !record(record(result.data)?.actionState)) {
           return { data: null, error: { message: 'AGREEMENT_CAPABILITIES_NOT_READY' } };
         }
@@ -512,7 +575,7 @@ export const agreementChangeService = {
       Object.keys(delta).some(key => !changeFields.includes(key))) return failure('AGREEMENT_CHANGE_INVALID', 'Predlog izmene nije ispravan.');
     if (typeof raw.clientRequestId !== 'string' || !raw.clientRequestId.trim()) return failure('CLIENT_REQUEST_ID_REQUIRED', changeErrors.CLIENT_REQUEST_ID_REQUIRED);
     if (Array.from(raw.clientRequestId).length > 200 || (typeof raw.razlog === 'string' && Array.from(raw.razlog).length > 4000)) return failure('CHANGE_INPUT_TOO_LARGE', changeErrors.CHANGE_INPUT_TOO_LARGE);
-    if (raw.razlog !== undefined && typeof raw.razlog !== 'string') return failure('AGREEMENT_CHANGE_INVALID', 'Proveri razlog izmene.');
+    if (raw.razlog !== undefined && typeof raw.razlog !== 'string') return failure('AGREEMENT_CHANGE_INVALID', 'Proverite razlog izmene.');
     if (delta.cenaIznos !== undefined && !positiveInteger(delta.cenaIznos)) return failure('INVALID_PRICE', changeErrors.INVALID_PRICE);
     if (delta.cenaValuta !== undefined && delta.cenaValuta !== 'RSD') return failure('CHANGE_CURRENCY_INVALID', changeErrors.CHANGE_CURRENCY_INVALID);
     if (typeof delta.obim === 'string' && Array.from(delta.obim).length > 4000) return failure('CHANGE_INPUT_TOO_LARGE', changeErrors.CHANGE_INPUT_TOO_LARGE);
@@ -530,11 +593,15 @@ export const agreementChangeService = {
     const owner = changeAccount(account);
     if (!owner || !proposal || !uuid(proposal.proposalId) || !uuid(proposal.agreementId) || !uuid(proposal.proposedBy) ||
       !positiveInteger(proposal.baseVersion) || typeof accept !== 'boolean' ||
-      !['PENDING', 'ACCEPTED', 'REJECTED', 'SUPERSEDED', 'WITHDRAWN'].includes(proposal.status)) return failure('AGREEMENT_CHANGE_INVALID', 'Predlog nije dostupan. Osveži Dogovor.');
+      !['PENDING', 'ACCEPTED', 'REJECTED', 'SUPERSEDED', 'WITHDRAWN'].includes(proposal.status)) return failure('AGREEMENT_CHANGE_INVALID', 'Predlog nije dostupan. Osvežite Dogovor.');
     if (sameId(proposal.proposedBy, owner.accountId)) return failure('PROPOSER_CANNOT_RESPOND', changeErrors.PROPOSER_CANNOT_RESPOND);
     if (proposal.status !== 'PENDING' && !(accept && proposal.status === 'ACCEPTED') && !(!accept && proposal.status === 'REJECTED'))
       return failure('PROPOSAL_NOT_PENDING', changeErrors.PROPOSAL_NOT_PENDING);
-    if (accept && (!proposal.termsAvailable || !proposal.terms || !positiveInteger(proposal.baseVersion + 1)))
+    if (accept && (!proposal.termsAvailable || !proposal.terms || !positiveInteger(proposal.baseVersion + 1)
+      || (proposal.terms.executionScope !== undefined && proposal.terms.executionScope !== 'REMOTE' && proposal.terms.executionScope !== 'ON_SITE')
+      || !positiveInteger(proposal.terms.priceRsd) || proposal.terms.currency !== 'RSD'
+      || (proposal.terms.priceBasis !== 'TOTAL' && proposal.terms.priceBasis !== 'HOURLY')
+      || !positiveInteger(proposal.terms.coveredSlots) || proposal.terms.coveredSlots > 50))
       return failure('CHANGE_TERMS_INVALID', changeErrors.CHANGE_TERMS_INVALID);
     const proposalId = proposal.proposalId, expectedVersion = proposal.baseVersion + (accept ? 1 : 0);
     return readOwnedResult({ ...changeOptions, account: owner, write: true,
@@ -564,12 +631,74 @@ export const agreementChangeService = {
 
 };
 
-/**
- * Canonical production client boundary for Agreement operations migrated so far.
- * Backend authority remains in canonical Agreement RPCs; this service preserves
- * the existing Izvor request, validation, mapping and error semantics exactly.
- */
+type AgreementCursor = { at: string; id: string };
+/** The page envelope must explicitly finish or advance. An invalid continuation is
+ * unavailable, never a successful partial list. Preserve PostgreSQL microseconds. */
+function agreementPage(raw: unknown, cursor: AgreementCursor | null, seen: Set<string>) {
+  const invalid = (): never => { throw new Error('AGREEMENT_LIST_INVALID_PROJECTION'); };
+  const data = record(raw);
+  if (!data || !Array.isArray(data.items) || typeof data.hasMore !== 'boolean'
+      || data.items.length > 100 || (data.hasMore && data.items.length === 0)) return invalid();
+  const items: Record<string, unknown>[] = [];
+  let previous = cursor ? { instant: calendarInstant(cursor.at)!, id: cursor.id.toLowerCase() } : null;
+  let last: AgreementCursor | null = null;
+  for (const item of data.items) {
+    const row = record(item);
+    if (!row || typeof row.id !== 'string' || !row.id.trim() || seen.has(row.id.toLowerCase())) return invalid();
+    // A single terminal page also supports the existing workspace projection.
+    // As soon as a page is traversed, every row must obey its keyset contract.
+    if (data.hasMore || cursor) {
+      const instant = calendarInstant(row.sortAt);
+      if (!uuid(row.id) || typeof row.sortAt !== 'string' || instant === null) return invalid();
+      const id = row.id.toLowerCase();
+      if (previous && (instant > previous.instant || (instant === previous.instant && id >= previous.id))) return invalid();
+      previous = { instant, id }; last = { at: row.sortAt, id: row.id };
+    }
+    seen.add(row.id.toLowerCase()); items.push(row);
+  }
+  return { items, hasMore: data.hasMore, next: last };
+}
+
+/** Canonical production client boundary; backend authority remains in Agreement RPCs. */
 export const agreementClientService: AgreementService = {
+  async mojiDogovoriStrana(request) {
+    if (!isOwnAgreementPageRequest(request)) throw new Error('AGREEMENT_PAGE_INVALID_REQUEST');
+    if (request.signal?.aborted) throw new Error('AGREEMENT_LIST_ABORTED');
+    const session = sesijaSada(), owner = { accountId: session.user?.id ?? '', accountRevision: session.accountRevision };
+    const controller = new AbortController();
+    let rejectBoundary!: (reason: Error) => void;
+    const boundary = new Promise<never>((_, reject) => { rejectBoundary = reject; });
+    const stop = (code: string) => { controller.abort(); rejectBoundary(new Error(code)); };
+    const externalAbort = () => stop('AGREEMENT_LIST_ABORTED');
+    const timeout = setTimeout(() => stop('AGREEMENTS_READ_TIMEOUT'), 15_000);
+    const unwatch = onAccountChange(() => { if (!ratingReadOwnerCurrent(owner)) stop('AUTH_ACCOUNT_CHANGED'); });
+    request.signal?.addEventListener('abort', externalAbort, { once: true });
+    const current = () => {
+      if (!ratingReadOwnerCurrent(owner)) throw new Error('AUTH_ACCOUNT_CHANGED');
+      if (controller.signal.aborted) throw new Error('AGREEMENT_LIST_ABORTED');
+    };
+    try {
+      return await Promise.race([boundary, (async () => {
+        current();
+        const uid = await userId();
+        current();
+        if (uid !== owner.accountId) throw new Error('AUTH_ACCOUNT_CHANGED');
+        const rpc = supabase.rpc('rpc_list_my_agreement_groups_page', {
+          p_view: request.view, p_limit: request.limit, p_cursor: request.cursor,
+        });
+        const { data, error } = await rpc.abortSignal(controller.signal);
+        current();
+        if (error) throw new Error('AGREEMENT_LIST_FAILED');
+        const page = decodeOwnAgreementPage(data, request, uid, mapAgreement);
+        if (!page) throw new Error('AGREEMENT_LIST_INVALID_PROJECTION');
+        return page;
+      })()]);
+    } finally {
+      clearTimeout(timeout); unwatch();
+      request.signal?.removeEventListener('abort', externalAbort);
+      controller.abort();
+    }
+  },
   /**
    * PKG-023a. The paged reader answers what the unpaged one could not: the start instant of the work
    * and whether a change proposal is waiting for an answer. The pages are a keyset on the Agreement's
@@ -577,25 +706,31 @@ export const agreementClientService: AgreementService = {
    * refusal, never a silent truncation.
    */
   async mojiDogovori(options) {
+    const signal = options?.signal;
+    const checkAbort = () => { if (signal?.aborted) throw new Error('AGREEMENT_LIST_ABORTED'); };
+    checkAbort();
     const session = sesijaSada();
     const owner = { accountId: session.user?.id ?? '', accountRevision: session.accountRevision };
     const uid = await userId();
+    checkAbort();
     if (uid !== owner.accountId || !ratingReadOwnerCurrent(owner)) throw new Error('AUTH_ACCOUNT_CHANGED');
     const rows: any[] = [];
-    let cursor: { at: string; id: string } | null = null;
+    let cursor: AgreementCursor | null = null;
+    const seen = new Set<string>();
     for (let page = 0; ; page++) {
+      checkAbort();
       if (page >= 20) throw new Error('AGREEMENT_LIST_TOO_MANY_PAGES');
-      const { data, error } = await supabase.rpc('rpc_list_my_agreements_page', {
+      const request = supabase.rpc('rpc_list_my_agreements_page', {
         p_scope: 'ALL', p_limit: 100, p_before_at: cursor?.at ?? null, p_before_id: cursor?.id ?? null,
       });
+      const { data, error } = await (signal ? request.abortSignal(signal) : request);
+      checkAbort();
       if (!ratingReadOwnerCurrent(owner)) throw new Error('AUTH_ACCOUNT_CHANGED');
       if (error) throw new Error('AGREEMENT_LIST_FAILED');
-      const items = (data as { items?: unknown; hasMore?: unknown } | null)?.items;
-      if (!Array.isArray(items)) throw new Error('AGREEMENT_LIST_INVALID_PROJECTION');
-      rows.push(...items);
-      const last = items[items.length - 1] as { sortAt?: unknown; id?: unknown } | undefined;
-      if ((data as any).hasMore !== true || !last || typeof last.sortAt !== 'string' || typeof last.id !== 'string') break;
-      cursor = { at: last.sortAt, id: last.id };
+      const result = agreementPage(data, cursor, seen);
+      rows.push(...result.items);
+      if (!result.hasMore) break;
+      cursor = result.next;
     }
     const agreements = rows.map((row) => mapAgreement(row, uid));
     // Calendar and support use Agreement facts, not rating actions. An omitted read is unknown, never NOT_DUE.
@@ -615,26 +750,46 @@ export const agreementClientService: AgreementService = {
   },
 
   async dogovor(id) {
-    const uid = await userId();
-    const { data, error } = await supabase.rpc('rpc_get_agreement_workspace', {
-      p_agreement_id: id,
+    if (!uuid(id)) throw new Error('AGREEMENT_READ_INVALID');
+    const session = sesijaSada();
+    const owner = { accountId: session.user?.id ?? '', accountRevision: session.accountRevision };
+    if (!uuid(owner.accountId)) throw new Error('AUTH_REQUIRED');
+    // Bound the Auth check and workspace read to the original account generation.
+    // The transport may ignore cancellation; it must never deliver a stale document.
+    const result = await readOwnedResult({ account: owner, errors: { AUTH_REQUIRED: 'Prijavite se da nastavite.', AUTH_ACCOUNT_CHANGED: 'Nalog je promenjen.' },
+      fallback: 'AGREEMENT_READ_FAILED', invalid: 'AGREEMENT_READ_INVALID',
+      request: async signal => {
+        let uid: string;
+        try { uid = await userId(); } catch { return { data: null, error: { message: 'AUTH_REQUIRED' } }; }
+        if (uid !== owner.accountId || !ratingReadOwnerCurrent(owner))
+          return { data: null, error: { message: 'AUTH_ACCOUNT_CHANGED' } };
+        if (signal.aborted) return { data: null, error: { message: 'AGREEMENT_READ_FAILED' } };
+        const request = supabase.rpc('rpc_get_agreement_workspace', { p_agreement_id: id });
+        return typeof request.abortSignal === 'function' ? request.abortSignal(signal) : request;
+      },
+      decode(raw) {
+        if (raw === null) return { document: null };
+        const row = ownedAgreementDocument(raw, owner.accountId);
+        if (!row || !sameId(row.id, id)) return null;
+        return { document: row };
+      },
     });
-    if (error) throw new Error('AGREEMENT_READ_FAILED');
-    if (!data) return null;
-    return mapAgreement(data, uid);
+    if (!result.ok) throw new Error(result.kod);
+    if (!ratingReadOwnerCurrent(owner)) throw new Error('AUTH_ACCOUNT_CHANGED');
+    return result.podatak.document === null ? null : mapAgreement(result.podatak.document, owner.accountId);
   },
 
   async posaljiPoruku(_dogovorId, telo) {
-    if (!telo.trim()) return { ok: false, kod: 'MESSAGE_REQUIRED', poruka: 'Unesi poruku.' };
+    if (!telo.trim()) return { ok: false, kod: 'MESSAGE_REQUIRED', poruka: 'Unesite poruku.' };
     return { ok: false, kod: 'MESSAGE_RETRY_KEY_REQUIRED',
-      poruka: 'Otvori Poruke u Dogovoru i pošalji poruku iz tog prikaza.' };
+      poruka: 'Otvorite Poruke u Dogovoru i pošaljite poruku odatle.' };
   },
 
   async predloziIzmenu(k: IzmenaKomanda) {
     const patch = changePatch(k);
 
     if (!Object.keys(patch).length) {
-      return { ok: false, kod: 'CHANGE_PATCH_REQUIRED', poruka: 'Izmeni bar jedno polje Dogovora.' };
+      return { ok: false, kod: 'CHANGE_PATCH_REQUIRED', poruka: 'Izmenite bar jedno polje Dogovora.' };
     }
 
     const { data, error } = await proposeChange(k, patch);
@@ -648,27 +803,27 @@ export const agreementClientService: AgreementService = {
     return { ok: true, podatak: null };
   },
 
-  async prijaviProblem(dogovorId, opis) {
-    const result = await agreementProblemService.submit(dogovorId, opis);
+  async prijaviProblem(dogovorId, opis, verzija) {
+    const result = await agreementProblemService.submit(dogovorId, opis, verzija);
     return result.ok ? { ok: true, podatak: null } : result;
   },
 
-  async oznaciZavrsetak(dogovorId) {
-    const { data, error } = await supabase.rpc('rpc_mark_work_done', {
-      p_agreement_id: dogovorId,
-    });
-    // PKG-007: the pending-change and completion guards are known denials with their own copy.
-    if (error || !data) return completionFailure(error) ?? fail(error, 'COMPLETION_FAILED', 'Završetak nije mogao da se označi.');
-    return { ok: true, podatak: { rokPotvrdeIso: data } };
+  async oznaciZavrsetak(dogovorId, verzija) {
+    if (!uuid(dogovorId) || !positiveInteger(verzija)) return failure('COMPLETION_COMMAND_INVALID', 'Dogovor nije dostupan. Ponovo ga otvorite.');
+    // Both completion actions use the owned command receipt boundary. An ACK
+    // still requires canonical workspace readback before showing success.
+    return readReceipt({ write: true, errors: completionErrors, fallback: 'COMPLETION_UNCONFIRMED', invalid: 'COMPLETION_RECEIPT_INVALID',
+      rpc: 'rpc_mark_work_done', args: { p_agreement_id: dogovorId, p_expected_terms_version: verzija },
+      decode: raw => timestamp(raw) ? { rokPotvrdeIso: raw } : null });
   },
 
   /** PKG-007 / GAP-0033: sole production owner of the requester confirmation. The
    * server's structured terminal receipt (original or already-completed replay) is
    * required; the screen still confirms only by reading COMPLETED back. */
-  async potvrdiZavrsetak(dogovorId) {
-    if (!uuid(dogovorId)) return failure('COMPLETION_COMMAND_INVALID', 'Dogovor nije dostupan. Ponovo ga otvori.');
-    return readOwnedResult({ write: true, errors: completionErrors, fallback: 'COMPLETION_UNCONFIRMED', invalid: 'COMPLETION_RECEIPT_INVALID',
-      request: () => supabase.rpc('rpc_confirm_completion', { p_agreement_id: dogovorId }),
+  async potvrdiZavrsetak(dogovorId, verzija) {
+    if (!uuid(dogovorId) || !positiveInteger(verzija)) return failure('COMPLETION_COMMAND_INVALID', 'Dogovor nije dostupan. Ponovo ga otvorite.');
+    return readReceipt({ write: true, errors: completionErrors, fallback: 'COMPLETION_UNCONFIRMED', invalid: 'COMPLETION_RECEIPT_INVALID',
+      rpc: 'rpc_confirm_completion', args: { p_agreement_id: dogovorId, p_expected_terms_version: verzija },
       decode: raw => decodeCompletionReceipt(raw, dogovorId) });
   },
 };

@@ -1,7 +1,7 @@
 import * as Linking from 'expo-linking';
 import { passwordRecoveryIntent } from '../store/passwordRecoveryIntent';
 import { signupConfirmationIntent } from '../store/signupConfirmationIntent';
-import { hasSignupReturnData, signupReturnKind } from '../data/signupConfirmationReturn';
+import { hasSignupReturnData, parseSignupReturn } from '../data/signupConfirmationReturn';
 import { sesijaSada } from '../store/sesija';
 
 /** Native OS callbacks enter through a clean route, never token-bearing params. */
@@ -22,7 +22,8 @@ export function redirectSystemPath({ path, initial }: { path: string; initial: b
       if (previous) signupConfirmationIntent.clear(previous.id);
       return initial ? '/' : null;
     }
-    signupConfirmationIntent.publish(signupReturnKind(link, 'uskociapp://auth?form=login'));
+    const result = parseSignupReturn(link, 'uskociapp://auth?form=login');
+    signupConfirmationIntent.publish(result.kind, result.tokens);
     return '/auth?form=login';
   }
   if (url.protocol !== 'uskociapp:' || url.hostname !== 'oporavak') return path;

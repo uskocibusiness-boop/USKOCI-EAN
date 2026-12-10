@@ -1,17 +1,22 @@
 'use strict';
 const { buildIdentity } = require('./scripts/build-identity.cjs');
+const { assertProductionTarget, assertCandidateContractsDisabled } = require('./scripts/build-contract.cjs');
+const { SOUND_ASSETS } = require('./scripts/notification-audio-assets.cjs');
 
 // Expo supplies normalized app.json, including each disposable workflow's
 // package/label overrides. Never replace those with the preview identity.
 // The Google Play identity (owner, 2026-09-23: "rs.uskoci"). Only the EAS production profile, the store app bundle,
 // takes it; the preview APK and every CI build keep the package they are given. A package is permanent in Play Console.
 const STORE_PACKAGE = 'rs.uskoci';
-const PREVIEW_RUNTIME = 'uskoci-v1-preview-r1';
+const STORE_FIREBASE_FILE = './config/firebase/google-services.production.json';
+const PREVIEW_RUNTIME = 'uskoci-v2-preview-r1';
 const PRODUCTION_RUNTIME = 'uskoci-v1-production-r1';
 const UPDATE_URL = 'https://u.expo.dev/1e6cc490-9851-4741-9226-128612122db6';
-const NEARBY_PERMISSION = 'USKOČI koristi jednu lokaciju kada pritisneš „U blizini”, da prikaže mapu zadataka oko tebe.';
+const NEARBY_PERMISSION = 'USKOČI koristi jednu lokaciju kada izaberete „U blizini”, kako bi prikazao mapu zadataka u Vašoj okolini.';
 
 module.exports = ({ config }) => {
+  assertProductionTarget(process.env);
+  assertCandidateContractsDisabled(process.env);
   const profile = process.env.EAS_BUILD_PROFILE;
   const otaTarget = process.env.USKOCI_OTA_TARGET;
   if (profile && otaTarget && ((profile === 'production') !== (otaTarget === 'production'))) {
@@ -31,8 +36,24 @@ module.exports = ({ config }) => {
   } };
   const inertPlugin = './plugins/withFirebaseEnrollmentDisabled.js';
   const pushProof = process.env.USKOCI_PUSH_PROOF_BUILD === '1';
+  const phonePreview = process.env.USKOCI_PHONE_PREVIEW_BUILD === '1';
+  if (phonePreview && (production || profile !== 'preview' || !pushProof
+    || android.package !== 'rs.uskoci.preview'
+    || process.env.EXPO_PUBLIC_SUPABASE_URL !== 'https://leqcwgzvjsxugfgzdmth.supabase.co')) {
+    throw new Error('PHONE_PREVIEW_REQUIRES_CANONICAL_PREVIEW_PUSH_PROOF_BUILD');
+  }
+  const devAutoPush = process.env.EXPO_PUBLIC_USKOCI_DEV_AUTO_PUSH_ENROLL === '1';
   const plugins = (config.plugins ?? []).filter(plugin =>
     (Array.isArray(plugin) ? plugin[0] : plugin) !== inertPlugin);
+  if (!production) {
+    // Native sounds require a new binary/runtime. This only embeds original
+    // resources; it does not reroute old tokens or reset the default channel.
+    const index = plugins.findIndex(plugin => (Array.isArray(plugin) ? plugin[0] : plugin) === 'expo-notifications');
+    const previous = index < 0 ? {} : Array.isArray(plugins[index]) ? plugins[index][1] ?? {} : {};
+    const notificationPlugin = ['expo-notifications', { ...previous,
+      sounds: [...new Set([...(previous.sounds ?? []), ...SOUND_ASSETS])] }];
+    if (index < 0) plugins.push(notificationPlugin); else plugins[index] = notificationPlugin;
+  }
   const mapPlugin = '@maplibre/maplibre-react-native';
   const photoPlugin = 'expo-image-picker';
   const locationPlugin = 'expo-location';
@@ -51,9 +72,9 @@ module.exports = ({ config }) => {
   }
   if (!plugins.some(plugin => (Array.isArray(plugin) ? plugin[0] : plugin) === photoPlugin)) {
     plugins.push([photoPlugin, {
-      photosPermission: 'Izaberi fotografiju za svoj zadatak ili profil.',
-      cameraPermission: 'USKOČI koristi kameru kada želiš da dodaš fotografiju zadatka ili profila.',
-      microphonePermission: 'Drži mikrofon za razgovor sa USKOČI asistentom. Puštanje završava transkript koji možeš da izmeniš; poruku šalješ tek kada izabereš Pošalji.',
+      photosPermission: 'Izaberite fotografiju za svoj zadatak ili profil.',
+      cameraPermission: 'USKOČI koristi kameru kada želite da dodate fotografiju zadatka ili profila.',
+      microphonePermission: 'Držite mikrofon za razgovor sa USKOČI asistentom. Puštanje završava transkript koji možete da izmenite; poruku šaljete tek kada izaberete Pošalji.',
     }]);
   }
   if (!plugins.some(plugin => (Array.isArray(plugin) ? plugin[0] : plugin) === mapPlugin)) {
@@ -63,11 +84,15 @@ module.exports = ({ config }) => {
   const audioPlugin = 'expo-audio';
   if (!plugins.some(plugin => (Array.isArray(plugin) ? plugin[0] : plugin) === audioPlugin)) {
     plugins.push([audioPlugin, {
-      microphonePermission: 'Mikrofon se koristi samo dok držiš dugme za snimanje glasovne poruke u razgovoru o Dogovoru.',
+      microphonePermission: 'Mikrofon se koristi samo dok držite dugme za snimanje glasovne poruke u razgovoru o Dogovoru.',
       recordAudioAndroid: true,
       enableBackgroundRecording: false,
       enableBackgroundPlayback: false,
     }]);
+  }
+  if (devAutoPush && (!pushProof || production || android.package !== 'rs.uskoci.preview'
+    || process.env.EXPO_PUBLIC_SUPABASE_URL !== 'https://leqcwgzvjsxugfgzdmth.supabase.co')) {
+    throw new Error('DEV_AUTO_PUSH_REQUIRES_ISOLATED_PREVIEW_PUSH_PROOF_BUILD');
   }
   if (pushProof && android.package !== 'rs.uskoci.preview') {
     throw new Error('USKOCI_PUSH_PROOF_BUILD_REQUIRES_PREVIEW_PACKAGE');
@@ -77,15 +102,25 @@ module.exports = ({ config }) => {
     // Ordinary preview builds stay consent-safe and provider-inert. The dedicated
     // push proof is the only build that may initialise Firebase Messaging.
     if (!pushProof) plugins.push(inertPlugin);
+  } else if (production && android.package === STORE_PACKAGE) {
+    android.googleServicesFile = STORE_FIREBASE_FILE;
   } else {
     // Preview Firebase has no Android client for proof/dev/unknown packages.
     delete android.googleServicesFile;
   }
-  const updates = { ...config.updates, url: UPDATE_URL, enabled: true, checkAutomatically: 'ON_LOAD', fallbackToCacheTimeout: 0,
+  // The side-by-side QA APK must keep the exact bundle being attested, even online.
+  // Ordinary preview builds retain their existing OTA channel and behaviour.
+  const embeddedOnly = android.package === 'rs.uskoci.preview.qa' || phonePreview;
+  const updates = { ...config.updates, url: UPDATE_URL, enabled: !embeddedOnly,
+    checkAutomatically: embeddedOnly ? 'NEVER' : 'ON_LOAD', fallbackToCacheTimeout: 0,
     requestHeaders: { ...(config.updates?.requestHeaders ?? {}), 'expo-channel-name': channel } };
+  if (embeddedOnly) updates.useEmbeddedUpdate = true;
   return { ...config, android, ios, plugins, runtimeVersion, updates, extra: { ...config.extra,
     uskociBuild: { ...buildIdentity({ root: __dirname, version: config.version }), runtimeVersion, updateChannel: channel },
   } };
 };
 
 module.exports.otaConfig = { PREVIEW_RUNTIME, PRODUCTION_RUNTIME, UPDATE_URL };
+// Public release identity only; inspection must not need to bypass the build guard.
+module.exports.androidReleaseIdentity = Object.freeze({ package: STORE_PACKAGE, runtimeVersion: PRODUCTION_RUNTIME,
+  googleServicesFile: STORE_FIREBASE_FILE });

@@ -1,30 +1,32 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
-import type { JavniProfilProjekcija } from '../../contracts/projections';
+import type { JavniProfilProjekcija, RadnikProfilProjekcija } from '../../contracts/projections';
 import { sesijaSada, useSesija } from '../../store/sesija';
 import { useIzvor } from '../../store/uloga';
-import { authClientService } from '../../data/authClientService';
 import { ownProfileClientService, type OwnProfileIdentity } from '../../data/ownProfileClientService';
-import { readBuildIdentity } from '../../data/buildIdentity';
 import { publicProfileClientService } from '../../data/publicProfileClientService';
+import { authClientService } from '../../data/authClientService';
 import { useFocusedResource } from '../../hooks/useFocusedResource';
+import { useWorkerExecutionModes } from '../../hooks/useWorkerExecutionModes';
 import { AccountReputation } from '../../ui/reviews/AccountReputation';
 import { ProfilePhoto } from '../../ui/media/ContextPhotos';
 import { ProfileWorkSummary } from '../../ui/profile/ProfileWorkSummary';
+import { ownPreviewPhoto } from '../../ui/profile/ownPreviewPhoto';
 import { cityLabel } from '../../ui/profile/cityLabel';
-import { hubWords, versionWord } from '../../ui/profile/hubStates';
-import { useHubStates, type HubStateKey } from '../../ui/profile/useHubStates';
 import { workProfileSummary } from '../../ui/profile/workProfileSummary';
 import { Avatar } from '../../ui/system/Avatar';
 import { PublicProfileSheet, type PublicProfileState } from '../../ui/system/PublicProfileSheet';
+import { useConfirmSheet } from '../../ui/system/ConfirmSheet';
 import { inicijali } from '../../lib/inicijali';
 import { PROFILE_AVATAR, ProfileHub, type ProfileHubIdentity, type ProfileHubPath } from '../../ui/profile/ProfileHubPresentation';
+import { attempt, settle } from '../../lib/settle';
 
 type ActionScope = { accountId: string; accountRevision: number; busy: boolean };
-/** The rows that say their own state (open requests, blocked people, the export, the legal documents); read apart from the profile, so none of them can hold it up. */
-const STATE_ROWS: readonly HubStateKey[] = ['support', 'blocked', 'export', 'legal'];
-/** The work profile as the hub reads it: the account's own row, with the two facts its one line needs (skills and radius). */
-type WorkCapability = OwnProfileIdentity & { vestine?: string[]; radijusKm?: number };
+/** The work profile's saved skills and territory, as read by the profile screen. */
+type WorkCapability = OwnProfileIdentity & Pick<RadnikProfilProjekcija, 'vestine' | 'radijusKm' | 'workAreas'>;
+
+/** The visit's own busy flag lives on its scope object, which handlers share; set outside render (WI-40). */
+function markBusy(scope: ActionScope, busy: boolean) { scope.busy = busy; }
 
 export default function Profil() {
   const { user, accountRevision } = useSesija();
@@ -36,18 +38,22 @@ export default function Profil() {
   // the photo, the other says whether tasks can be offered to this person at all. The work profile is
   // read by its own projection (the one the work profile screen reads), because its one line on the hub
   // names its skills and area as well as its state (owner's phone, 8 Oct 2026).
-  const load = useCallback(async () => {
-    const [identity, worker] = await Promise.all([ownProfileClientService.read(accountId ?? '', 'narucilac'), izvor.mojRadnikProfil()]);
+  const loadIdentity = useCallback(() => ownProfileClientService.read(accountId ?? '', 'narucilac'), [accountId]);
+  const loadCapability = useCallback(async (): Promise<WorkCapability | null> => {
+    const worker = await izvor.mojRadnikProfil();
     const capability: WorkCapability | null = worker ? { accountId: accountId ?? '', profileId: worker.id, kind: 'WORKER', ime: worker.ime.trim() || null,
-      grad: worker.grad.trim() || null, stanje: worker.stanje, vestine: worker.vestine, radijusKm: worker.radijusKm } : null;
-    return { identity: identity ?? capability, capability };
+      grad: worker.grad.trim() || null, stanje: worker.stanje, vestine: worker.vestine, radijusKm: worker.radijusKm, workAreas: worker.workAreas } : null;
+    return capability;
   }, [accountId, izvor]);
-  const profile = useFocusedResource(load);
-  const words = hubWords(useHubStates(STATE_ROWS));
+  const requesterRead = useFocusedResource(loadIdentity);
+  const capabilityRead = useFocusedResource(loadCapability);
+  const executionModes = useWorkerExecutionModes(capabilityRead.data?.profileId ?? null);
   const actionScope = useRef<ActionScope | null>(null);
+  const logoutQuestion = useRef<ActionScope | null>(null);
   const [renderedScope, setRenderedScope] = useState<ActionScope | null>(null);
   const [busy, setBusy] = useState(false);
   const [logoutError, setLogoutError] = useState(false);
+  const confirmation = useConfirmSheet(), retireConfirmation = confirmation.close;
   // "Kako te drugi vide" (Airbnb's standard): the person's own public profile, as a sheet over this screen. Opened only by an explicit
   // press and retired with the focus and the account, like every sheet of a read that can arrive late.
   const [publicView, setPublicView] = useState<PublicProfileState>(null);
@@ -60,8 +66,10 @@ export default function Profil() {
     setRenderedScope(scope);
     setBusy(false);
     setLogoutError(false);
-    return () => { if (actionScope.current === scope) actionScope.current = null; publicRequest.current++; setPublicView(null); };
-  }, [accountId, accountRevision]));
+    return () => { if (actionScope.current === scope) actionScope.current = null;
+      if (logoutQuestion.current === scope) logoutQuestion.current = null;
+      retireConfirmation(); publicRequest.current++; setPublicView(null); };
+  }, [accountId, accountRevision, retireConfirmation]));
 
   function isCurrent(scope: ActionScope) {
     return actionScope.current === scope && sesijaSada().user?.id === scope.accountId &&
@@ -71,8 +79,8 @@ export default function Profil() {
   function beginAction() {
     // A retained callback belongs to the visit that rendered it, never a later account or focus.
     const scope = renderedScope;
-    if (!scope || scope.busy || !isCurrent(scope)) return null;
-    scope.busy = true;
+    if (!scope || scope.busy || logoutQuestion.current || !isCurrent(scope)) return null;
+    markBusy(scope, true);
     setBusy(true);
     return scope;
   }
@@ -83,27 +91,47 @@ export default function Profil() {
   }
 
   async function logout() {
-    const scope = beginAction();
-    if (!scope) return;
+    const scope = beginAction(); if (!scope) return;
     setLogoutError(false);
-    try {
-      await authClientService.signOutLocal({ accountId: scope.accountId, accountRevision: scope.accountRevision });
-    } catch {
-      if (isCurrent(scope)) setLogoutError(true);
-    } finally {
-      // A late response must not change a new account or focused screen.
-      if (isCurrent(scope)) {
-        scope.busy = false;
-        setBusy(false);
-      }
-    }
+    await settle(async () => {
+      const out = await attempt(() => authClientService.signOutLocal({ accountId: scope.accountId, accountRevision: scope.accountRevision }));
+      if (out.threw && isCurrent(scope)) setLogoutError(true);
+    }, () => { if (isCurrent(scope)) { markBusy(scope, false); setBusy(false); } });
   }
 
-  const identity = profile.data?.identity ?? null, capability: WorkCapability | null = profile.data?.capability ?? null;
-  // The row says the state, the skills and the area, and nothing else: while the read runs or failed there is nothing true to say yet.
-  const capabilityDetail = !profile.data ? undefined : workProfileSummary(capability);
-  const photoReady = !!identity?.profileId && !profile.loading && !profile.error;
-  const openPhoto = () => { const id = identity?.profileId; if (!id || profile.loading || profile.error) return;
+  function askLogout() {
+    const scope = renderedScope;
+    if (!scope || scope.busy || logoutQuestion.current || !isCurrent(scope)) return;
+    logoutQuestion.current = scope;
+    confirmation.ask({ title: 'Odjaviti se?',
+      message: 'Ako se odjavite, neposlate poruke u Dogovorima i lokalni glasovni snimci možda više neće biti dostupni na ovom uređaju.',
+      confirmLabel: 'Odjavite se', cancelLabel: 'Ostanite prijavljeni', tone: 'danger',
+      onCancel: () => { if (logoutQuestion.current === scope) logoutQuestion.current = null; },
+      onConfirm: () => { if (logoutQuestion.current !== scope || !isCurrent(scope)) return;
+        logoutQuestion.current = null; return logout(); },
+    });
+  }
+
+  function retryRead(refresh: () => Promise<void>) {
+    const scope = renderedScope;
+    if (!scope || scope.busy || logoutQuestion.current || !isCurrent(scope)) return;
+    void refresh();
+  }
+
+  const requesterMissing = !requesterRead.loading && !requesterRead.error && requesterRead.data === null;
+  const identity: OwnProfileIdentity | null = requesterRead.data ??
+    (requesterMissing && !capabilityRead.loading && !capabilityRead.error ? capabilityRead.data : null);
+  const capability = capabilityRead.loading || capabilityRead.error ? null : capabilityRead.data;
+  // Most accounts have a requester row. If that row is genuinely absent, wait for the work row
+  // before deciding whether a fallback identity exists. A failed optional work read is never "no profile".
+  const identityLoading = requesterRead.loading || (requesterMissing && capabilityRead.loading);
+  const identityError = requesterRead.error || (requesterMissing && capabilityRead.error);
+  const retryIdentity = requesterRead.error ? requesterRead.refresh : capabilityRead.refresh;
+  const capabilityDetail = capabilityRead.loading ? 'Učitavamo radni profil…'
+    : capabilityRead.error ? 'Radni profil trenutno nije dostupan.'
+      : workProfileSummary(capability, executionModes.view);
+  const photoReady = !!identity?.profileId && !identityLoading && !identityError;
+  const openPhoto = () => { const id = identity?.profileId; if (!id || identityLoading || identityError) return;
     navigate(() => router.push({ pathname: '/profil/fotografija', params: { profileId: id } })); };
   // Sentences that mean something lead to the place (T4a, 2026-10-07): the rating line to "Ocene", "Završeni Dogovori" to the
   // Dogovori, on the section that holds the finished ones ("istorija"; the Dogovori screen takes it as `odeljak`).
@@ -117,18 +145,19 @@ export default function Profil() {
   const publicProfileId = (capability?.stanje === 'ACTIVE' ? capability.profileId : null) ?? identity?.profileId ?? null;
   function openPublicProfile() {
     const scope = renderedScope, profileId = publicProfileId;
-    if (!scope || scope.busy || !isCurrent(scope) || !profileId || publicView?.loading) return;
+    if (!scope || scope.busy || logoutQuestion.current || !isCurrent(scope) || !profileId || publicView?.loading) return;
     const request = ++publicRequest.current;
     setPublicView({ loading: true, data: null });
-    const settle = (data: JavniProfilProjekcija | null) => {
-      if (request === publicRequest.current && isCurrent(scope)) setPublicView({ loading: false, data });
+    const settle = (data: JavniProfilProjekcija | null, notFound = false) => {
+      if (request === publicRequest.current && isCurrent(scope)) setPublicView({ loading: false, data, ...(notFound ? { notFound: true } : {}) });
     };
     void publicProfileClientService.javniProfil(profileId)
-      .then(value => settle(value?.profilId === profileId ? value : null)).catch(() => settle(null));
+      .then(value => settle(value?.profilId === profileId ? value : null, value === null)).catch(() => settle(null));
   }
   const closePublicProfile = () => { publicRequest.current++; setPublicView(null); };
-  const hubIdentity: ProfileHubIdentity = profile.loading ? { state: 'loading' }
-    : profile.error ? { state: 'error', retry: () => { void profile.refresh(); } }
+  const identityReady = !identityLoading && !identityError;
+  const hubIdentity: ProfileHubIdentity = identityLoading ? { state: 'loading' }
+    : identityError ? { state: 'error', retry: () => retryRead(retryIdentity) }
       : { state: 'ready', name: identity?.ime || null,
         // The place under the name is the one the account really has: the requester row's city, or else the work area's.
         // Nothing in the app sets the requester's city, so "Grad još nije unet" invited an action that did not exist.
@@ -139,16 +168,16 @@ export default function Profil() {
           ? <AccountReputation accountId={accountId} onOpen={openRatings} /> : null };
 
   // Something waits for the person when the work profile is not set up or is still a draft: the row says so with its dot (and says nothing while it reads).
-  const capabilityNeedsAttention = !!profile.data && (!capability || capability.stanje === 'DRAFT');
-  return <ProfileHub identity={hubIdentity} capabilityDetail={capabilityDetail} capabilityNeedsAttention={capabilityNeedsAttention}
-    busy={busy} email={user?.email ?? null} words={words} version={versionWord(readBuildIdentity().version)}
-    workSummary={hubIdentity.state === 'ready' ? <ProfileWorkSummary
+  const capabilityNeedsAttention = !capabilityRead.loading && !capabilityRead.error && (!capability || capability.stanje === 'DRAFT');
+  return <><ProfileHub identity={hubIdentity} capabilityDetail={capabilityDetail} capabilityNeedsAttention={capabilityNeedsAttention}
+    capabilityError={capabilityRead.error} onRetryCapability={() => retryRead(capabilityRead.refresh)}
+    busy={busy} email={user?.email} logoutError={logoutError} onLogout={askLogout}
+    workSummary={identityReady ? <ProfileWorkSummary
       requesterProfileId={identity?.kind === 'REQUESTER' ? identity.profileId : null}
       workerProfileId={capability?.profileId ?? null} onOpen={openFinished} /> : undefined}
-    onViewPublic={hubIdentity.state === 'ready' && publicProfileId ? openPublicProfile : undefined}
+    onViewPublic={identityReady && publicProfileId ? openPublicProfile : undefined}
     sheet={publicView ? <PublicProfileSheet state={publicView} onClose={closePublicProfile} onRetry={openPublicProfile}
-      photo={(profileId, size) => <ProfilePhoto profileId={profileId} size={size} initial={identity?.ime} own />} /> : undefined}
+      photo={ownPreviewPhoto(publicView.data?.profilId, identity?.ime)} /> : undefined}
     open={(path: ProfileHubPath) => navigate(() => router.navigate(path))}
-    onBack={() => navigate(() => router.canGoBack() ? router.back() : router.replace('/'))}
-    onLogout={() => { void logout(); }} logoutError={logoutError} />;
+    onBack={() => navigate(() => router.canGoBack() ? router.back() : router.replace('/'))} />{confirmation.sheet}</>;
 }

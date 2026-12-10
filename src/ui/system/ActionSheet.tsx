@@ -8,7 +8,7 @@ import { pictureWell, sys } from './tokens';
 
 export type SheetAction = {
   key: string;
-  /** What the action does, as a command: "Prijavi ili blokiraj", "Otkaži Dogovor". */
+  /** What the action does, as a command: "Prijavite ili blokiraj", "Otkažite Dogovor". */
   label: string;
   icon: FactArtKind;
   onPress: () => void;
@@ -59,7 +59,7 @@ export function ActionSheet({ title, label = 'Radnje', actions, onClose, reduced
   const firstDestructive = ordered.findIndex(action => action.destructive);
   // The sheet's own name sits on a container a screen reader skips, so an untitled menu carries it where it is read. A
   // titled one does not repeat it: the visible heading is read right before the menu, and saying it twice is noise.
-  return <ProductSheet title={title} label={label} reduced={reduced} onClose={closed} backdropHint="Zatvara meni bez izbora.">
+  return <ProductSheet title={title} label={label} reduced={reduced} onClose={closed} backdropHint="Zatvara meni bez izbora." placement="bottom">
     {dismiss => <View accessibilityRole="menu" accessibilityLabel={title ? undefined : label} style={s.list}>
       {ordered.map((action, index) => {
         const off = !!action.disabled;
@@ -72,7 +72,6 @@ export function ActionSheet({ title, label = 'Radnje', actions, onClose, reduced
           {index > 0 && index === firstDestructive ? <View style={s.rule} /> : null}
           <Press accessibilityRole="menuitem" accessibilityLabel={action.label} accessibilityHint={[line, action.hint].filter(Boolean).join(' ') || undefined}
             accessibilityState={{ disabled: off }} disabled={action.disabled}
-            haptic={off ? 'none' : action.destructive ? 'medium' : 'select'}
             onPress={() => { if (off || chosen.current) return; chosen.current = action; dismiss(); }}
             style={[s.row, off && s.off]}>
             <View style={[pictureWell, action.destructive && !off && s.dangerWell, off && s.offWell]}>

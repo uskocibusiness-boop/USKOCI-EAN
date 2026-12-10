@@ -1,0 +1,58 @@
+'use strict';
+// O-33 (owner, 06.12.2026): ratings in two tabs, "O meni" and "Koje sam dao/la", each review with the role it was given in.
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {createHarness}=require('./ux-component-harness.cjs');
+const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
+const A='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',B='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const agreement=(myRole)=>({id:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',stanje:'COMPLETED',naslov:'Krečenje sobe',ucesnici:[
+ {id:A,profilId:null,ime:'Ja',inicijali:'J',uloga:myRole,viSte:true},
+ {id:B,profilId:null,ime:'Druga strana',inicijali:'D',uloga:myRole==='uskocer'?'narucilac':'uskocer',viSte:false}]});
+const context={targetAccountId:B,review:{rating:5,createdAt:'2026-12-01T10:00:00Z',comment:null}};
+
+test('the tabs carry the owner\'s words',()=>{
+ const s=read('src/ui/reviews/RatingsPresentation.tsx');
+ assert.match(s,/\{ key: 'received', label: 'O meni' \}, \{ key: 'given', label: 'Koje sam dao\/la' \}/);
+});
+
+test('a given rating knows the role it was given in',()=>{
+ const {givenRating}=createHarness({}).load('src/ui/reviews/givenRatings.ts');
+ assert.equal(givenRating(agreement('uskocer'),context).givenAs,'WORKER');
+ assert.equal(givenRating(agreement('narucilac'),context).givenAs,'REQUESTER');
+ const unknown=agreement('narucilac');unknown.ucesnici[0].viSte=false;
+ assert.equal(givenRating(unknown,context).givenAs,null);
+ assert.equal(givenRating(agreement('uskocer'),context).person.name,'Druga strana');
+});
+
+test('received and given rows say the role in the same words',()=>{
+ assert.match(read('src/ui/reviews/RatingsPresentation.tsx'),/row\.givenAs === 'WORKER' \? 'kad uskačete' : row\.givenAs === 'REQUESTER' \? 'kad tražite pomoć' : null/);
+ assert.match(read('src/ui/reviews/ReceivedReviewsList.tsx'),/item\.receivedAs === 'WORKER' \? 'kad uskačete' : 'kad tražite pomoć'/);
+});
+
+// Actual mounted hook; pending reads must not unlock their replacement.
+test('given ratings retire an old page on blur and preserve the replacement read lock and owner',async()=>{
+ const {React,RTR,deferred,mount,unmount}=require('./ux-component-harness.cjs');
+ const agreements=Array.from({length:16},(_,i)=>({...agreement('uskocer'),id:`agreement-${i}`}));
+ let focused=true,session={user:{id:A},accountRevision:1},view,phase='initial';
+ const old=deferred(),fresh=deferred(),calls=[];
+ const empty={ok:true,podatak:{targetAccountId:B,review:null}};
+ const readContext=(id,owner)=>{calls.push({id,owner,phase});return phase==='old'?old.promise:phase==='refresh'?fresh.promise:Promise.resolve(empty);};
+ const readAgreements=async()=>agreements;
+ const h=createHarness({'expo-router':{useIsFocused:()=>focused},'src/store/sesija.ts':{useSesija:()=>session,sesijaSada:()=>session},
+  'src/data/agreementClientService.ts':{agreementClientService:{}},'src/data/reviewCommentsClientService.ts':{reviewCommentsClientService:{}},
+  'src/hooks/useFocusedResource.ts':{useFocusedResource:()=>({data:agreements,loading:false,error:false,refresh:async()=>{}})}});
+ const {useGivenRatings}=h.load('src/ui/reviews/useGivenRatings.ts');
+ function Probe(){view=useGivenRatings(readAgreements,readContext);return null;}
+ const r=await mount(Probe,{});
+ try{
+  assert.equal(view.older,true);assert.equal(calls.length,15);assert.equal(view.working,null);
+  phase='old';await RTR.act(async()=>view.more());assert.equal(calls.length,16);
+  focused=false;await RTR.act(async()=>r.update(React.createElement(Probe)));
+  focused=true;phase='refresh';await RTR.act(async()=>r.update(React.createElement(Probe)));
+  assert.equal(view.working,'refresh');assert.equal(calls.length,20);
+  await RTR.act(async()=>old.resolve(empty));
+  await RTR.act(async()=>{view.more();view.retryFailed();});assert.equal(calls.length,20);
+  await RTR.act(async()=>fresh.resolve(empty));assert.equal(calls.length,31);assert.equal(view.working,null);
+  phase='next';await RTR.act(async()=>view.more());assert.equal(calls.length,32);assert.equal(view.older,false);
+  assert.ok(calls.every(call=>call.owner.accountId===A&&call.owner.accountRevision===1));
+ }finally{await unmount(r);}
+});

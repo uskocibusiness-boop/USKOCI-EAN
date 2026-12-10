@@ -1,0 +1,109 @@
+{
+  "schema": "USKOCI_LEGAL_REVIEW_EVIDENCE_V1",
+  "reviewedAt": "2026-11-08T10:11:32.331991+00:00",
+  "classification": "RESEARCH_AND_SOURCE_CORRECTION_NOT_LEGAL_CLEARANCE",
+  "ownerDecision": {
+    "operator": "physical person",
+    "territory": "Serbia",
+    "companyExists": "not asserted",
+    "platformMonetization": false,
+    "privateHomeAddress": "not collected or published",
+    "supportPrivacyDeletionEmail": "uskoci.support@gmail.com",
+    "supportContactEvidence": {
+      "status": "OWNER_CONFIRMED_PRIOR_DECISION_PRESERVED",
+      "ownerMessageAt": "2026-11-07T15:59:29Z",
+      "evidence": "Retrieved prior user context confirms this is the owner's Gmail and can receive mail; the same decision was already recorded in the existing CODEX master.",
+      "limit": "No new email sent; no independent inbox delivery, response handling, public website or completed erasure verification performed.",
+      "correction": "The first capacity2 draft incorrectly treated all contact details as unconfirmed. This follow-up restores the previously confirmed address without reactivating unreviewed legal documents.",
+      "reconciledAt": "2026-11-08T10:26:25Z"
+    }
+  },
+  "confirmedOperationalFacts": [
+    "DEV previously had2active legal documents and1active processor map with an unverified counsel_reference; no user acceptance existed.",
+    "Exact guarded retirement applied20261108100023; all records preserved; legal readiness nowfalse.",
+    "Four canonical docs/legal HTML files remain drafts with no effective date and noindex. Unsupported corporate identity, DPO, 24-hour support and blanket liability/deletion guarantees removed. Previously owner-confirmed support/privacy/deletion email is preserved after continuity reconciliation.",
+    "Public terms/privacy/deletion/support URLs returned404; homepage200. No public website publication performed."
+  ],
+  "sources": [
+    {
+      "url": "https://pravno-informacioni-sistem.rs/SlGlasnikPortal/eli/rep/sgrs/skupstina/zakon/2009/41/4/reg",
+      "authority": "Pravno-informacioni sistem RS",
+      "law": "Zakon o elektronskoj trgovini41/2009,95/2013,52/2019",
+      "relevantArticles": [
+        "3",
+        "6"
+      ],
+      "finding": "Commercial information-society service activity and required provider identification must be assessed. Article6 includes name/provider name, seat and contact including email, with registration/regulatory/tax details as applicable. No conclusion that zero platform fees alone exempt this marketplace."
+    },
+    {
+      "url": "https://pravno-informacioni-sistem.rs/eli/rep/sgrs/skupstina/zakon/2026/35/1/reg",
+      "authority": "Pravno-informacioni sistem RS",
+      "law": "Zakon o zaštiti potrošača35/2026",
+      "relevantArticles": [
+        "3",
+        "4",
+        "5",
+        "28"
+      ],
+      "finding": "Current2026 text contains online-marketplace definitions and information duties. Some digital-service rules also cover personal-data consideration with specific exceptions. Applicability to this operator and user roles requires legal qualification; using the old2021 law alone is inadequate."
+    },
+    {
+      "url": "https://mto.gov.rs/tekst/sr/175/zakoni.php",
+      "authority": "Ministarstvo turizma i omladine RS",
+      "finding": "Official law inventory lists consumer law35of23April2026."
+    },
+    {
+      "url": "https://poverenik.rs/zastita-podataka/obaveze-rukovaoca/",
+      "authority": "Poverenik",
+      "finding": "Serbian personal-data protection obligations apply to relevant controllers/processors based in Serbia. A personal/public marketplace is not automatically exempt by lacking a company or platform fees."
+    },
+    {
+      "url": "https://support.google.com/googleplay/android-developer/answer/13628312?hl=en",
+      "authority": "Google Play",
+      "finding": "Personal developer account requires legal identity/address and verified contact details. Public baseline is legal name, country, developer email; full address is displayed if monetizing on Play, with regional additional-information exceptions. This does not settle Serbian provider-identification law."
+    },
+    {
+      "url": "https://support.google.com/googleplay/android-developer/answer/13327111?hl=en",
+      "authority": "Google Play",
+      "finding": "An account-creation app needs an in-app account/data deletion request route and a functioning web request path that does not require reinstallation. Legitimate retention exceptions must be disclosed. A404 or an informational draft is not a working request channel."
+    },
+    {
+      "url": "https://support.google.com/googleplay/android-developer/answer/9876937?hl=en",
+      "authority": "Google Play",
+      "finding": "UGC requires appropriate terms/content rules, effective moderation and reporting/blocking relevant to public content and1:1interaction; buttons without operational handling are insufficient."
+    },
+    {
+      "url": "https://support.google.com/googleplay/android-developer/answer/11926878?hl=en",
+      "authority": "Google Play",
+      "finding": "From31August2026 new Android phone apps and updates require targetAPI36orhigher; standard extension ended1November2026. QA target36 meets only this specific requirement, not production acceptance."
+    },
+    {
+      "url": "https://support.google.com/googleplay/android-developer/answer/14151465?hl=en",
+      "authority": "Google Play",
+      "finding": "Personal accounts created after13November2023 require at least12testers opted in continuously for14days of closed testing before applying for production access. Approval is not automatic; owner account creation date and acceptance are not established."
+    }
+  ],
+  "unresolved": [
+    "Whether the actual physical-person operator may perform the proposed activity without registering an activity; no legal approval has been obtained.",
+    "Confirmed legal operator identity, lawful required public identification and any address obligation. Support email is already owner-confirmed; complete delivery/handling and public request path remain unverified. Do not invent a firm or substitute address.",
+    "Consumer/trader user status, online-marketplace ranking and responsibility disclosures, regulated-service categories, tax/employment qualifications.",
+    "Actual processor legal entities/contracts/regions/transfers and service inventory; old map falsely omitted activeExpo and assertedOpenAI.",
+    "Executable retention/export/account-erasure bindings and response/deletion timelines matched to tested behavior.",
+    "Google Play Console account-specific requirements, DataSafety, country/targetSDK/appaccess/UGC declarations and physical acceptance."
+  ],
+  "release": "NO_GO",
+  "consumerLawApplicability": {
+    "law": "Zakon o zaštiti potrošača, Sl. glasnik RS 35/2026",
+    "officialPublicationDate": "2026-04-23",
+    "officialText": "https://slgl.pravno-informacioni-sistem.rs/api/prins/viewdoc?uuid=5e1627a4-81c0-452d-9f5c-d8c3ab84ddd1",
+    "enactedAssemblyText": "https://www.parlament.gov.rs/upload/archive/files/cir/pdf/zakoni/14_saziv/1317-26.pdf",
+    "article220": "Entry into force on the eighth day after publication; general application after three months; articles 4(1) and 6 apply on entry into force.",
+    "entryIntoForceDerived": "2026-05-01",
+    "generalApplicationDerived": "2026-08-02",
+    "dateQualification": "Calendar derivation from the publication date and article 220, not a separately located official announcement spelling out 2 August. General application is unambiguously in force by 8 November 2026.",
+    "transition": "Article 219 replaces 88/21; article 215 preserves rules for already started proceedings; article 218 covers subsequent digital supplies, with articles 85–86 restricted to contracts concluded after application starts.",
+    "article4Boundary": "Certain digital services supplied for personal data are covered, with an exception where data processing is exclusively necessary for that service or a statutory duty. Zero fees alone do not settle applicability.",
+    "article28Boundary": "Where the online-marketplace regime applies, ranking parameters, provider trader status, applicable consumer-law boundary and allocation of obligations require clear pre-contract information; terms alone are insufficient.",
+    "notEstablished": "No conclusion that the planned physical-person operator may lawfully carry out this activity without registration."
+  }
+}

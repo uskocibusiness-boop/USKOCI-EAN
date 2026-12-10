@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
+import { MUTUAL_CANCEL_NOTICE_TITLES } from '../data/mutualCancelClientService';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, Stack, useFocusEffect } from 'expo-router';
@@ -16,9 +17,10 @@ import { layout } from '../ui/system/layout';
 import { sys } from '../ui/system/tokens';
 import { T } from '../ui/Text';
 import { V2Action } from '../ui/v2/V2Action';
+import { useSyncRef } from '../hooks/useSyncRef';
 
 /**
- * The inbox. The list is drawn by `InboxList` (day groups, rows on a hairline, a dot for unread); this route owns what
+ * The inbox. The list is drawn by `InboxList` (day groups, white cards, a dot for unread); this route owns what
  * a row does: the model resolves it, and the landing below goes exactly where the event points. Message events are
  * acknowledged only by the measured conversation, never by this navigation. The
  * route literals stay in this file: the control table (scripts/control/osvezi.mjs) checks them here.
@@ -38,7 +40,10 @@ export default function Obavestenja() {
   const ingress = useMessagePushIngress(target => {
     if (focus.current === null || navigating.current || !model.canNavigate()) return;
     navigating.current = true;
-    router.replace({pathname:'/dogovor/[id]',params:{id:target.agreementId,tab:'poruke',messageId:target.messageId}});
+    if (target.kind === 'OPPORTUNITY') router.replace({pathname:'/prilike/[id]',params:{id:target.needId}});
+    else if (target.kind === 'APPLICATION') router.replace({pathname:'/potrebe/[id]/kandidati',params:{id:target.needId,prijavaId:target.responseId}});
+    else if (target.kind === 'GROUP_MESSAGE') router.replace({pathname:'/dogovor/[id]/grupa',params:{id:target.agreementId,groupId:target.groupId,messageId:target.messageId,sequence:target.sequence}});
+    else router.replace({pathname:'/dogovor/[id]',params:{id:target.agreementId,tab:'poruke',messageId:target.messageId}});
   });
   useFocusEffect(useCallback(() => {
     const visit = {}; focus.current=visit; setRenderedFocus(visit); navigating.current=false;
@@ -67,13 +72,17 @@ export default function Obavestenja() {
       : cancelledTask ? {pathname:'/moje-prijave' as const,params:{}} : {pathname:'/prilike/[id]' as const,params:{id}};
     // Inside a Dogovor the event says which part of it the person came for. Everything else keeps the
     // overview, which is where the next step is stated.
+    // O-35: a proposal to end the Dogovor by agreement (or its refusal) is answered where the Dogovor's changes are.
     const agreementTarget = (id: string) => item.eventType === 'AGREEMENT_CHANGE_PROPOSED'
+      || (item.eventType === 'EXECUTION_STATE_CHANGED' && MUTUAL_CANCEL_NOTICE_TITLES.has(item.title))
       ? {pathname:'/dogovor/[id]/izmene' as const,params:{id}}
       : {pathname:'/dogovor/[id]' as const,params:{id}};
     const go = () => { switch (target.kind) {
+      case 'GROUP_MESSAGE': router.push({pathname:'/dogovor/[id]/grupa',params:{id:target.id,groupId:target.groupId,messageId:target.messageId,sequence:target.sequence}}); break;
       case 'AGREEMENT_MESSAGE': router.push({pathname:'/dogovor/[id]',params:{id:target.id,tab:'poruke',messageId:target.messageId}}); break;
       case 'AGREEMENT': router.push(agreementTarget(target.id)); break;
       case 'APPLICATIONS': router.push({pathname:'/moje-prijave',params:{prijavaId:target.id}}); break;
+      case 'CANDIDATE': router.push({pathname:'/potrebe/[id]/kandidati',params:{id:target.id,prijavaId:target.responseId}}); break;
       case 'CANDIDATES': router.push({pathname:'/potrebe/[id]/kandidati',params:{id:target.id}}); break;
       case 'OWN_NEED': router.push(needTarget(target.id,true)); break;
       case 'OPPORTUNITY': router.push(needTarget(target.id,false)); break;
@@ -84,14 +93,14 @@ export default function Obavestenja() {
     navigate(go);
   }
   // The rows are memoised, so they get one stable handler that always runs the latest `open`.
-  const latestOpen = useRef(open); latestOpen.current = open;
+  const latestOpen = useRef(open); useSyncRef(latestOpen, open);
   const onOpen = useCallback((item: InboxItem) => { void latestOpen.current(item); }, []);
   // Settling ONE row without opening it (the swipe). The check is the screen's own `current()` read at the moment of use, so a
   // press that outlives its visit, its account or its set does nothing; the outcome is said once, after the server confirmed it.
-  const latestCurrent = useRef(current); latestCurrent.current = current;
+  const latestCurrent = useRef(current); useSyncRef(latestCurrent, current);
   const owns = useCallback(() => latestCurrent.current(), []);
   const reads = useInboxReads(model, owns);
-  const latestMarkRead = useRef(reads.markRead); latestMarkRead.current = reads.markRead;
+  const latestMarkRead = useRef(reads.markRead); useSyncRef(latestMarkRead, reads.markRead);
   const onMarkRead = useCallback((item: InboxItem) => {
     void latestMarkRead.current(item).then(done => { if (done) poruka.show({ text: 'Označeno kao pročitano.', confirmed: true }); });
   }, []);
@@ -106,14 +115,14 @@ export default function Obavestenja() {
     <Stack.Screen options={{headerShown:false}}/>
     <DetailTopBar title="Obaveštenja"
       onBack={()=>navigate(()=>router.canGoBack()?router.back():router.replace('/'))}
-      right={<ChromeIconButton label="Podesi obaveštenja" icon={GearSix} onPress={settings} />} />
+      right={<ChromeIconButton label="Podesite obaveštenja" icon={GearSix} onPress={settings} />} />
     {ingress.phase ? <View style={styles.opening} accessibilityLiveRegion="polite">
       {ingress.phase === 'loading' ? <View style={styles.openingLine}><ActivityIndicator color={sys.color.green} />
-        <T variant="copy">Otvaramo poruku…</T></View> : <>
-        <T variant="copy" accessibilityRole="alert">{ingress.phase === 'error' ? 'Poruka nije učitana. Proveri vezu i pokušaj ponovo.' : 'Ova poruka više nije dostupna.'}</T>
-        {ingress.phase === 'error' ? <V2Action label="Pokušaj ponovo" onPress={ingress.retry} compact /> : null}
+        <T variant="copy">Otvaramo obaveštenje…</T></View> : <>
+        <T variant="copy" accessibilityRole="alert">{ingress.phase === 'error' ? 'Nismo uspeli da otvorimo obaveštenje. Proverite vezu i pokušajte ponovo.' : 'Ovo obaveštenje više nije dostupno.'}</T>
+        {ingress.phase === 'error' ? <V2Action label="Pokušajte ponovo" onPress={ingress.retry} compact /> : null}
       </>}
-      <V2Action label="Prikaži obaveštenja" kind="quiet" onPress={ingress.cancel} compact />
+      <V2Action label="Prikažite obaveštenja" kind="quiet" onPress={ingress.cancel} compact />
     </View> : null}
     {/* One list for every filter: it stays mounted, so the tab just pressed keeps a screen reader's focus; the list itself
         treats a filter's first page as what was there, not as arrivals. */}

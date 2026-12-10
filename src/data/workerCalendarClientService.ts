@@ -6,7 +6,7 @@ import { calendarInstant } from '../lib/calendarTime';
 
 const INVALID = 'WORKER_CALENDAR_INVALID_RESPONSE';
 const CALENDAR_COPY: Readonly<Record<string, string>> = {
-  AUTH_REQUIRED: 'Prijavi se da otvoriš svoj Raspored.',
+  AUTH_REQUIRED: 'Prijavite se da otvorite svoj Raspored.',
   CALENDAR_RANGE_INVALID: 'Izabrani period nije ispravan.',
 };
 
@@ -45,19 +45,19 @@ function mapEvent(raw: unknown, from: string, to: string): WorkerCalendarEvent |
 async function calendarReceipt(options: Parameters<typeof readReceipt<WorkerCalendarRange>>[0]): Promise<Ishod<WorkerCalendarRange>> {
   const result = await readReceipt(options);
   if (!result.ok && result.kod === 'AUTH_ACCOUNT_CHANGED') {
-    return failure(result.kod, 'Nalog je promenjen. Ponovo otvori Raspored.');
+    return failure(result.kod, 'Nalog je promenjen. Ponovo otvorite Raspored.');
   }
   if (!result.ok && result.kod === 'AUTH_REQUIRED') return failure(result.kod, CALENDAR_COPY.AUTH_REQUIRED);
   return result;
 }
 
 export const workerCalendarClientService = {
-  readRange(from: string, to: string): Promise<Ishod<WorkerCalendarRange>> {
+  readRange(from: string, to: string, signal?: AbortSignal): Promise<Ishod<WorkerCalendarRange>> {
     if (!validRange(from, to)) {
       return Promise.resolve(failure('CALENDAR_RANGE_INVALID', CALENDAR_COPY.CALENDAR_RANGE_INVALID));
     }
     return calendarReceipt({
-      rpc: 'rpc_get_worker_calendar',
+      signal, rpc: 'rpc_get_worker_calendar',
       args: { p_from: from, p_to: to },
       errors: CALENDAR_COPY,
       fallback: 'WORKER_CALENDAR_READ_FAILED',

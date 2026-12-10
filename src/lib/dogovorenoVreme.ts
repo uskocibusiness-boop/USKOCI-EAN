@@ -15,13 +15,14 @@
  * same on both phones, and a phone set to another zone is told so with "po vremenu u Srbiji". The
  * accepted Agreement window and the change form read this constant too, so there is one answer.
  */
-import { vreme, zonaTelefona } from './vreme';
+import { vreme } from './vreme';
 
 export const DOGOVORENA_ZONA = 'Europe/Belgrade';
 
 /** " (po vremenu u Srbiji)" on a phone set to another zone; nothing on a phone already in Serbian time. */
 export function napomenaZone(): string {
-  return zonaTelefona() === DOGOVORENA_ZONA ? '' : ' (po vremenu u Srbiji)';
+  // Owner, 26.11.2026: Serbian time is never spelled out.
+  return '';
 }
 
 export function dogovorenoVreme(value: unknown, fallback = 'Po dogovoru'): string {

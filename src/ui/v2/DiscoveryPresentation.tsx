@@ -1,30 +1,33 @@
 import type { WorkAreaCamera } from '../../data/discoveryWorkArea';
-import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type Context, type ReactNode } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Animated as NativeAnimated, BackHandler, Easing, Keyboard, Platform, StyleSheet, View, useWindowDimensions, type ListRenderItemInfo,
-  type CellRendererProps, type NativeScrollEvent, type ViewToken } from 'react-native';
+import type { ReadFailureReason } from '../../data/readFailure';
+import { createContext, memo, useCallback, useContext, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, type Context, type ReactNode } from 'react';
+import { AccessibilityInfo, ActivityIndicator, Animated as NativeAnimated, BackHandler, Easing, Keyboard, Platform, StyleSheet, View, useWindowDimensions, type ListRenderItemInfo, type NativeScrollEvent, type ViewInstance, type ListViewToken } from 'react-native';
+import type { CellRendererProps } from '@react-native/virtualized-lists';
 import * as SafeArea from 'react-native-safe-area-context';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BlurTargetView } from 'expo-blur';
 import { useIsFocused } from 'expo-router';
 import Animated, { runOnJS, useAnimatedReaction, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { State as GestureState } from 'react-native-gesture-handler';
 import { ANIMATION_STATUS, BottomSheetFlatList, SCROLLABLE_STATUS, SHEET_STATE, useBottomSheetInternal, useScrollEventsHandlersDefault,
   type BottomSheetFlatListMethods, type ScrollEventsHandlersHookType } from '@gorhom/bottom-sheet';
 import { Crosshair } from 'phosphor-react-native';
-import { atLeast, dateRange, discoveryConditions, discoveryFiltered, discoveryMapScope, discoveryShown, discoveryStartSnap, initialMarketplaceView,
-  pinPlaces, placeKey, pointKey, publicInitialBounds, publicPoint, remoteDiscoveryScope, sameBounds, saysWhen, saysWorkMode, undatedCount, workMode, type DiscoveryShown,
+import { atLeast, dateRange, discoveryConditions, discoveryFiltered, discoveryMapScope, discoveryShown, discoveryStartSnap, initialMarketplaceView, inBounds,
+  pinPlaces, placeKey, pointKey, publicBounds, publicInitialBounds, publicPoint, remoteDiscoveryScope, sameBounds, saysWhen, saysWorkMode, undatedCount, workMode, type DiscoveryShown,
   type DiscoverySnap, type MarketplaceItem, type MarketplaceView, type PublicBounds, type WhenFilter } from '../../data/marketplaceView';
+import { readSettledMapPlace, settledMapPlaceMatches, writeSettledMapPlace, type SettledMapPlace } from '../../data/confirmedDiscoveryMapPlace';
+import { discoveryV1RouteIntentKey } from '../../data/discoveryV1RouteCoordinator';
+import { novac } from '../../lib/novac';
 import { Press } from '../Press';
 import { T } from '../Text';
 import { Glyph } from '../system/Glyph';
 import { Appear, useAppear } from '../system/Appear';
-import { ActionSheet } from '../system/ActionSheet';
 import { useReducedMotion } from '../system/motion';
 import { zadataka } from '../system/plural';
 import { Surface } from '../system/Surface';
 import { sys } from '../system/tokens';
+import { layout } from '../system/layout';
 import { DiscoveryMap } from './DiscoveryMap';
-import type { DiscoveryV1ServerMapSeam } from './DiscoveryMap.types';
+import type { DiscoveryV1ServerMapSeam, NearbyCameraTarget } from './DiscoveryMap.types';
 import type { DiscoveryV1Availability, DiscoveryV1Counts } from '../../data/discoveryV1Contract';
 import { DiscoveryListSheet, SNAP } from './discovery/DiscoveryListSheet';
 import { DiscoveryPeek } from './discovery/DiscoveryPeek';
@@ -37,8 +40,8 @@ import { useCoverValue, useRidingStyle } from './discovery/mapControls';
 import { handleHint, listViewport, nextSheetIndex, snapHeights } from './discovery/sheetSnaps';
 import { TaskAgeContext, taskAgeOf, type PublishedAt } from './discovery/taskAge';
 import { useNearbyMap } from './discovery/useNearbyMap';
-import { useZadaciBar, useZadaciBarMotion, zadaciBarRevealTop } from './discovery/zadaciBar';
-import { DiscoverySearchPanel, type DiscoveryV1SearchPanelSeam, type PanelMode, type SearchDraft, type SearchReadiness } from './discovery/DiscoverySearchPanel';
+import { useZadaciBar, useZadaciBarMotion } from './discovery/zadaciBar';
+import { DiscoverySearchPanel, type ConfirmedMapPlace, type DiscoveryV1SearchPanelSeam, type PanelMode, type SearchDraft, type SearchReadiness } from './discovery/DiscoverySearchPanel';
 import { useRecentSearches } from './discovery/recentSearches';
 import { DistanceFromContext } from './discovery/taskDistance';
 import { CLEAR_ALL, FOR_ME_REFUSED, NEWEST_FIRST, OFF_MAP_CHIP, PRICE, QUICK_WHEN, WHEN, WHERE, WORK_PROFILE_ENTRY, countLineWords, countWords, datesWords, offMapWords,
@@ -47,6 +50,8 @@ import { TaskCard } from './TaskCard';
 import type { TaskCardRelation } from './TaskFace';
 import type { TaskRelationIndex } from '../../data/taskRelation';
 import { TaskPublisherPortrait } from './TaskPublisherPortrait';
+import { useSyncRef } from '../../hooks/useSyncRef';
+import { advanceSheetMount, departedMount, type SheetMount } from './discovery/sheetMount';
 
 /** Internal diagnosis. Route owns the exact package gate, numeric validation and per-visit limit. */
 export type DiscoveryTrace = (event: 'route-trace' | 'route-focus' | 'route-blur' | 'route-open' | 'route-view' | 'focus' | 'blur'
@@ -57,8 +62,11 @@ export type DiscoveryTrace = (event: 'route-trace' | 'route-focus' | 'route-blur
 export type DiscoveryV1PresentationSeam = {
   /** Server MAP geometry; legacy client GeoJSON clustering is bypassed only while this quarantined seam is supplied. */
   map: Omit<DiscoveryV1ServerMapSeam, 'onClear'>;
+  /** Business MAP read only; PAGE and the native map renderer keep their own status and recovery. */
+  mapRead?: { loading: boolean; error: ReadFailureReason | null; onRetry: () => void };
   /** Exact TASK or bounded POINT_MEMBERS rows already owned by the P6 screen session. */
-  peek: { key: string; item: MarketplaceItem | null; place: readonly MarketplaceItem[]; placeTotalCount?: number } | null;
+  peek: { key: string; item: MarketplaceItem | null; place: readonly MarketplaceItem[]; placeTotalCount?: number;
+    priceUnverified?: boolean } | null;
   /** Exact live PAGE counts; loaded rows may be only the first bounded pages. */
   counts: DiscoveryV1Counts | null;
   /**
@@ -86,6 +94,7 @@ export type DiscoveryV1PresentationSeam = {
 };
 
 export type DiscoveryPresentationProps = { items: readonly MarketplaceItem[]; loading: boolean; refreshing?: boolean; error: boolean;
+  errorReason?: ReadFailureReason;
   /** An exact published row can be shown while the independent collection is incomplete. */
   collectionStatus?: 'loading' | 'error';
   /** One-shot locality fallback, never a filter, task point or GPS marker. */
@@ -141,7 +150,7 @@ export const HIDDEN = 1;
 const CARD_BOTTOM = sys.space.md;
 /**
  * The window's bottom inset (the gesture bar or the navigation keys), read from the provider's context: the screen reaches the bottom of the window
- * (the bottom navigation is drawn over it, and away while the list rests low), so what stands at the bottom clears that inset itself. A test double
+ * (the bottom navigation is drawn over it and withdraws for a selected pin), so what stands at the bottom clears that inset itself. A test double
  * that leaves the context out reads 0, as the search panel's frame does.
  */
 const InsetsContext = (SafeArea as { SafeAreaInsetsContext?: Context<{ bottom: number } | null> }).SafeAreaInsetsContext;
@@ -153,6 +162,13 @@ export const OFFSET_SETTLE_MS = 250;
 /** How long the list's area stays still before iOS VoiceOver hears the new count (Android hears it by the live region). */
 export const AREA_ANNOUNCE_MS = 1000;
 const Separator = () => <View style={s.separator} />;
+/** WI-40: owner tokens are identities with mutable fields. A module helper writes those fields, so a memoized token
+ * keeps its identity for the compiler, and its sequence comes from a counter instead of a ref bumped in render. */
+let ownerSequence = 0;
+const nextOwnerSequence = () => { ownerSequence += 1; return ownerSequence; };
+type EmptyFacts = { kind: 'place'; point: boolean } | { kind: 'forMe' | 'filtered' | 'none' } | null;
+const sameEmpty = (a: EmptyFacts, b: EmptyFacts) => a === b
+  || (!!a && !!b && a.kind === b.kind && (a.kind !== 'place' || (b.kind === 'place' && a.point === b.point)));
 /** What the list says while the next page is read (UX plan 2.16: a list of a thousand tasks is read page by page). */
 export const PAGING_WORDS = 'Učitavamo još zadataka…';
 const keyOf = (item: MarketplaceItem) => item.id;
@@ -173,7 +189,7 @@ const RESTORE_STALL_RETRIES = 2;
 const SNAP_NAME: readonly DiscoverySnap[] = ['peek', 'half', 'full'];
 /** Nothing to show yet (reading) or at all (a failed read). */
 const NOTHING: DiscoveryShown = { mapped: [], inArea: [], withoutPoint: [], listed: [] };
-type ListSection = { kind: 'map' | 'remote' | 'unlocated'; label: string; count: number };
+type ListSection = { kind: 'map' | 'remote' | 'unlocated' | 'offMap'; label: string; count: number; partial?: boolean };
 const listKind = (item: MarketplaceItem): ListSection['kind'] => publicPoint(item) ? 'map' : workMode(item) === 'remote' ? 'remote' : 'unlocated';
 
 const DiscoveryRow = memo(function DiscoveryRow({ item, index, animate, relation, onOpen, section, portraitVisible }: {
@@ -185,8 +201,8 @@ const DiscoveryRow = memo(function DiscoveryRow({ item, index, animate, relation
   const open = useCallback(() => onOpen(item), [onOpen, item]);
   return <>
     {section ? <View testID={`section-${section.kind}`} accessible accessibilityRole="header"
-      accessibilityLabel={`${section.label}, ${zadataka(section.count)}`} style={[s.section, index === 0 && s.sectionFirst]}>
-      <T variant="bodyStrong" style={s.sectionTitle}>{section.label}</T><T variant="meta" style={s.sectionCount}>{section.count}</T>
+      accessibilityLabel={`${section.label}, ${section.partial ? 'učitano: ' : ''}${zadataka(section.count)}`} style={[s.section, index === 0 && s.sectionFirst]}>
+      <T variant="bodyStrong" style={s.sectionTitle}>{section.label}</T><T variant="meta" style={s.sectionCount}>{section.partial ? `Učitano: ${section.count}` : section.count}</T>
     </View> : null}
     <Appear index={index} animate={animate}><TaskCard item={item} onOpen={open} relation={relation}
       portrait={portraitVisible ? <TaskPublisherPortrait item={item} size={40} /> : undefined} /></Appear>
@@ -195,26 +211,15 @@ const DiscoveryRow = memo(function DiscoveryRow({ item, index, animate, relation
 
 /**
  * Zadaci as one screen (owner step 4, 2026-09-24; critique A5–A7, B8–B12; Discovery V47, Airbnb's interaction in
- * USKOČI's look; recomposed on the owner's phone of 8 Oct 2026 and by the approved plan, U1 to U5). The map is the whole screen. Over it, at every height of the
- * list, float the tools: one white pill that says what is SEARCHED (a word and a place) and opens the SEARCH (which fills the screen: the words, the places with how
- * many tasks each, and what was searched before), a menu of secondary destinations, beside the pill the ROUND button of the FILTERS (with how many are on; it opens a
- * sheet from the bottom: when, how the work is done, the amount), and under them ONE row of raised capsules: "Za mene" (on or off) and the quick choices that toggle
- * real filters at once ("Danas", "Ovaj vikend", "Na daljinu", "Sa iznosom", each only where the tasks can back it), with "Nisu na mapi ✕" among them while that is on.
- * The pill never opens the filters, the button never opens the search and the capsules open neither.
+ * USKOČI's look; recomposed on the owner's phone of 8 Oct 2026 and by the approved plan, U1 to U5). The map is the whole screen. Its top control opens Filteri;
+ * the search is reached from there. The filter control names the active place or words and clears them, while quick choices toggle supported conditions directly.
+ * The list and its sheet remain available below these controls in every resting position.
  *
- * The list is a sheet over the map with three heights, and it follows the map: after the person's own move settles (a drag, a cluster, "moja
- * lokacija"), the list holds what the map shows, then every task that has no point at all, which an area can never leave out. The camera's
- * own moves never change what is listed. A place's "Prikaži sve u listi" narrows the list to exactly that point instead. The search pill says
- * either narrowing and carries its "×" back to every task. The sheet's top line says honestly how many tasks there are (never blank: while the
- * list is read it says so) and in what order, and under it, when some are not on the map (remote work, or a task placed nowhere), how many:
- * that row shows only them, and its capsule is the way back. The top line is itself the button that opens the list. The list rests low
- * (only its top line over the map, and the bottom navigation is AWAY), at half (the navigation comes back) or all the way up (directly under
- * the pill and the capsules, which stay on top; a floating "Mapa" brings the same map back, as does Android Back). It starts half open when
- * the map cannot show most of the tasks or there are few, and at its top line otherwise; where it rests, how far the list is scrolled and
- * where the camera stands are kept in the route's view. Choosing a pin opens one floating card for it at the very bottom of the screen; the
- * list sinks behind it (out of sight and out of a screen reader's reach), the navigation stays away and the map stays readable above it: the
- * camera moves only when the pin would be under the card. An empty list under the map rests at half the screen at most, so its own green
- * action and the green "Mapa" are never on screen together.
+ * The list is a sheet over the map with peek, half and full stops. A settled user move changes its AREA; camera-only moves do not.
+ * A place's "Prikažite sve u listi" narrows the list to one public point, while the filter control can clear search context.
+ * The list header gives the result count and a return to the map when the full sheet covers it. Main navigation remains accessible
+ * at each resting stop. The route keeps the sheet, list offset and viewport for a return from task detail. A selected pin opens its
+ * card above the list, and the native map retains ownership of camera and gestures.
  *
  * Own tasks remain visible with "Tvoj zadatak"; applied and unknown relationships are labeled distinctly.
  * Presentation only: every callback is the route's own guarded command.
@@ -234,10 +239,10 @@ const useDiscoveryScrollEvents: ScrollEventsHandlersHookType = (ref, contentOffs
     if (!alive.value) return;
     const ready = animatedSheetState.value === SHEET_STATE.EXTENDED || animatedSheetState.value === SHEET_STATE.FILL_PARENT;
     const y = event.contentOffset.y;
-    if (ready && animatedScrollableStatus.value === SCROLLABLE_STATUS.UNLOCKED && Number.isFinite(y)) chromeOffset.value = Math.max(0, y);
+    if (ready && animatedScrollableStatus.value === SCROLLABLE_STATUS.UNLOCKED && Number.isFinite(y)) chromeOffset.set(Math.max(0, y));
     // A LOCKED handler may itself scroll to another position: its incoming y is not evidence of that result.
-    witness.value = { extent, offset: ready && animatedScrollableStatus.value === SCROLLABLE_STATUS.UNLOCKED && Number.isFinite(y)
-      ? Math.max(0, y) : -1, dragging: dragging ?? witness.value.dragging, momentum: momentum ?? witness.value.momentum };
+    witness.set({ extent, offset: ready && animatedScrollableStatus.value === SCROLLABLE_STATUS.UNLOCKED && Number.isFinite(y)
+      ? Math.max(0, y) : -1, dragging: dragging ?? witness.value.dragging, momentum: momentum ?? witness.value.momentum });
   }, [extent, witness, chromeOffset, alive, animatedSheetState, animatedScrollableStatus]);
   // Gorhom can reset (or lock) native content itself while the sheet is below FULL. Its incoming event is not
   // the resulting position. Mirror only that explicit lock target for the chrome; it never acknowledges a restore.
@@ -245,7 +250,7 @@ const useDiscoveryScrollEvents: ScrollEventsHandlersHookType = (ref, contentOffs
     'worklet';
     if (alive.value && animatedScrollableStatus.value === SCROLLABLE_STATUS.LOCKED) {
       const y = context.shouldLockInitialPosition ? context.initialContentOffsetY ?? 0 : 0;
-      if (Number.isFinite(y)) chromeOffset.value = Math.max(0, y);
+      if (Number.isFinite(y)) chromeOffset.set(Math.max(0, y));
     }
   }, [alive, animatedScrollableStatus, chromeOffset]);
   // Preserve every Gorhom handler and its context. This witness reads actual native deliveries, including hidden
@@ -258,6 +263,8 @@ const useDiscoveryScrollEvents: ScrollEventsHandlersHookType = (ref, contentOffs
     handleOnMomentumEnd: (event, context) => { 'worklet'; defaults.handleOnMomentumEnd?.(event, context); observe(event, false, false); lockedChrome(context); },
   }), [defaults, observe, lockedChrome]);
 };
+/** Gorhom's list calls this hook itself; the component only hands it over (a hook passed by its `use` name reads as a call site). */
+const discoveryScrollEventsHook: ScrollEventsHandlersHookType = useDiscoveryScrollEvents;
 
 function DiscoveryScrollReadiness({ owner, extent, command, requestedIndex, pendingRequest, onReady, chromeOffset, children }: {
   owner: number; extent: number; command: number; requestedIndex: number; pendingRequest: boolean;
@@ -267,7 +274,7 @@ function DiscoveryScrollReadiness({ owner, extent, command, requestedIndex, pend
   // This provider is inside the keyed sheet: a native replacement can never inherit the previous list's witness.
   const witness = useSharedValue<NativeScrollWitness>({ extent: -1, offset: -1, dragging: false, momentum: false });
   const alive = useSharedValue(true);
-  useEffect(() => { alive.value = true; return () => { alive.value = false; }; }, [alive]);
+  useEffect(() => { alive.set(true); return () => { alive.set(false); }; }, [alive]);
   const context = useMemo(() => ({ extent, witness, chromeOffset, alive }), [extent, witness, chromeOffset, alive]);
   const { animatedSheetState, animatedIndex, animatedPosition, animatedDetentsState, animatedAnimationState,
     animatedContentGestureState, animatedHandleGestureState, isInTemporaryPosition, animatedScrollableStatus } = useBottomSheetInternal();
@@ -289,7 +296,7 @@ function DiscoveryScrollReadiness({ owner, extent, command, requestedIndex, pend
       offset: canRestore && settled && observed.extent === extent ? observed.offset : -1 };
   }, (next, previous) => {
     if ((!next.ready || !next.unlocked || witness.value.extent !== extent) && witness.value.offset >= 0) {
-      witness.value = { ...witness.value, offset: -1 };
+      witness.set({ ...witness.value, offset: -1 });
     }
     // Sample on focus/geometry/native settlement, not every scroll frame or React index request. Otherwise an
     // old physical stop could undo a new button command before its native animation begins.
@@ -322,7 +329,7 @@ function DiscoveryCell({ cellKey: _key, index, item: _item, onLayout, ...nativeP
  * while it fades out and is gone after; under reduced motion it is simply there, and simply gone.
  */
 function usePillFade(shown: boolean, reduced: boolean) {
-  const opacity = useRef(new NativeAnimated.Value(shown ? 1 : 0)).current;
+  const [opacity] = useState(() => new NativeAnimated.Value(shown ? 1 : 0));
   const [leaving, setLeaving] = useState(false);
   const was = useRef(shown);
   useEffect(() => {
@@ -332,34 +339,71 @@ function usePillFade(shown: boolean, reduced: boolean) {
     setLeaving(!shown);
     const run = NativeAnimated.timing(opacity, { toValue: shown ? 1 : 0, duration: shown ? sys.motion.enter : sys.motion.exit,
       easing: Easing.bezier(...sys.motion.easeOut), useNativeDriver: true });
-    run.start(({ finished }) => { if (finished && !shown) setLeaving(false); });
-    return () => run.stop();
+    run.start(() => { if (!shown) setLeaving(false); });
+    return () => { run.stop(); if (!shown) setLeaving(false); };
   }, [shown, reduced, opacity]);
   return { opacity, mounted: shown || leaving };
 }
 
 export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   const { items, loading, error, refreshing = false } = props, view = remoteDiscoveryScope(props.view), reduced = useReducedMotion(), focused = useIsFocused();
-  const userIntent = props.onUserIntent;
-  const traceRef = useRef(props.trace); traceRef.current = props.trace;
+  const pendingFacetPlace = useRef<{ scopeKey: string; place: string; intentKey: string } | null>(null);
+  const onUserIntent = props.onUserIntent;
+  const userIntent = useCallback(() => { pendingFacetPlace.current = null; onUserIntent?.(); }, [onUserIntent]);
+  const placeAccount = props.scopeKey.split(':')[0];
+  const [activeMapPlace, setActiveMapPlace] = useState<{ scopeKey: string; place: ConfirmedMapPlace | null } | null>(null);
+  const [restoredMapPlace, setRestoredMapPlace] = useState<{ scopeKey: string; place: SettledMapPlace | null } | null>(null);
+  const placeMutation = useRef(0);
+  const pendingMapPlace = useRef<{ scopeKey: string; place: ConfirmedMapPlace } | null>(null);
+  const p6PlaceStorage = !!props.p6Seam;
+  useEffect(() => {
+    if (!p6PlaceStorage) return;
+    let current = true;
+    const mutation = placeMutation.current;
+    setRestoredMapPlace({ scopeKey: props.scopeKey, place: null });
+    void readSettledMapPlace(placeAccount).then(place => {
+      if (current && placeMutation.current === mutation) setRestoredMapPlace({ scopeKey: props.scopeKey, place });
+    }, () => {
+      if (current && placeMutation.current === mutation) setRestoredMapPlace({ scopeKey: props.scopeKey, place: null });
+    });
+    return () => { current = false; };
+  }, [placeAccount, props.scopeKey, p6PlaceStorage]);
+  const savedPlace = restoredMapPlace?.scopeKey === props.scopeKey && settledMapPlaceMatches(restoredMapPlace.place, view.area)
+    ? restoredMapPlace.place : null;
+  const appliedMapPlace = activeMapPlace?.scopeKey === props.scopeKey ? activeMapPlace.place : savedPlace;
+  const setAppliedMapPlace = (place: ConfirmedMapPlace | null) => {
+    placeMutation.current++;
+    setActiveMapPlace({ scopeKey: props.scopeKey, place });
+    if (p6PlaceStorage) {
+      const mayBeStored = (activeMapPlace?.scopeKey === props.scopeKey && !!activeMapPlace.place)
+        || restoredMapPlace?.scopeKey !== props.scopeKey || !!restoredMapPlace.place;
+      setRestoredMapPlace({ scopeKey: props.scopeKey, place: null });
+      if (mayBeStored) void writeSettledMapPlace(placeAccount, null).catch(() => undefined);
+    }
+  };
+  const rememberSettledMapPlace = (place: ConfirmedMapPlace, area: PublicBounds) => {
+    const settled: SettledMapPlace = { ...place, area: [...area] as PublicBounds };
+    placeMutation.current++;
+    setRestoredMapPlace({ scopeKey: props.scopeKey, place: settled });
+    if (p6PlaceStorage) void writeSettledMapPlace(placeAccount, settled).catch(() => undefined);
+  };
+  const traceRef = useRef(props.trace); useSyncRef(traceRef, props.trace);
   const trace = useCallback<DiscoveryTrace>((...args) => traceRef.current?.(...args), []);
   const traceState = useRef({ scrolled: false, index: -1 });
-  const [more, setMore] = useState(false);
-  useEffect(() => { setMore(false); }, [props.scopeKey]);
-  useEffect(() => { if (!focused) setMore(false); }, [focused]);
   const nearby = useNearbyMap(props.scopeKey, focused);
   const { width: windowWidth, height: windowHeight, fontScale } = useWindowDimensions();
-  // The bottom navigation lies OVER the bottom of this screen from half height up and is away below that: the layout owns it (its height
-  // and the one value that moves it); with none (a gallery, a test) nothing is reserved and nothing moves. What stands at the very bottom clears
-  // the system's own inset.
+  // The navigator owns the bar: it withdraws at the map's lowered PEEK stop and returns at HALF/FULL.
+  // Only the Android system inset is reserved under the count at PEEK.
   const bar = useZadaciBar(), barHeight = bar?.height ?? 0, bottomInset = useBottomInset();
+  // A selected pin takes over the map's bottom edge. Its preview clears the Android gesture area,
+  // while the tab bar leaves the screen; reserving the bar's height here stranded the card mid-map.
   const cardBottom = Math.max(CARD_BOTTOM, bottomInset);
   const relations = props.relations;
   const pending = !!props.relationsPending;
   // Every change goes through the route's latest guarded `onView`, and two changes in one turn (a chip that also closes a
   // pin's card) build on each other, not on the same render's view.
-  const latestView = useRef(view); latestView.current = view;
-  const onViewRef = useRef(props.onView); onViewRef.current = props.onView;
+  const latestView = useRef(view); useSyncRef(latestView, view);
+  const onViewRef = useRef(props.onView); useSyncRef(onViewRef, props.onView);
   const change = useCallback((patch: Partial<MarketplaceView>) => {
     const next = remoteDiscoveryScope({ ...latestView.current, ...patch });
     latestView.current = next;
@@ -376,22 +420,22 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   // The route hands down a fresh `onOpen` closure on every render (its guards read the latest read); rows get one
   // stable function that calls whatever is current at press time. A scroll that is not written yet is written first:
   // once the task is open, this screen is not in front and the route takes no more changes of its view.
-  const openRef = useRef(props.onOpen); openRef.current = props.onOpen;
+  const openRef = useRef(props.onOpen); useSyncRef(openRef, props.onOpen);
   const openItem = useCallback((item: MarketplaceItem) => {
     trace('preopen', latestView.current.listOffset ?? 0, offset.current, traceState.current.scrolled, traceState.current.index, !!offsetTimer.current);
     if (offsetTimer.current) { clearTimeout(offsetTimer.current); writeOffset(); }
     openRef.current(item);
   }, [writeOffset, trace]);
 
-  // The two panels: the SEARCH (a word and a place; it fills the screen) opened by the pill, and the FILTERS (conditions; a sheet from the bottom) opened by the round
-  // button beside it. What the person searched before is read from the phone only once the search is open, and kept when a search is made.
+  // The map opens FILTERS from one visible control. SEARCH remains reachable inside filters and fills the screen.
+  // What the person searched before is read from the phone only once search is open, and kept when a search is made.
   const [panel, setPanel] = useState<PanelMode | null>(null);
   const recents = useRecentSearches(props.scopeKey, panel === 'search');
-  // "Nisu na mapi": the list shows only the tasks that have no point on the map (remote work, or a task placed nowhere). A way of looking at the
-  // loaded list, not a filter the server has: it is the presentation's own, it goes with the screen, and its number is the server's own count.
+  // "Nisu na mapi" is a view of actual point-free rows, not a new server filter. A total is shown only
+  // when the scope's server count is usable or the complete result has been read.
   const [offMap, setOffMap] = useState(false);
   useEffect(() => { setOffMap(false); }, [props.scopeKey]);
-  const searchBlurTarget = useRef<View | null>(null);
+  const searchBlurTarget = useRef<ViewInstance | null>(null);
   // The list is read from what filters it and nothing else: moving the map or choosing a pin changes the view, and must
   // not hand the map a new list (the native source would be set again on every pan). The map's own set leaves the area
   // out, so a move of the map never takes a pin away; only the list follows the area. "Now" is read again with every new
@@ -405,8 +449,9 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   const publicationToken = props.publicationFocus?.kind === 'map' ? props.publicationFocus.token : null;
   const cameraOwner = useRef({ token: publicationToken, scopeKey: props.scopeKey, filterKey: cameraFilterKey,
     selected: !!publicationToken && props.publicationFocus?.id === view.selectedId, focused });
-  cameraOwner.current = { token: publicationToken, scopeKey: props.scopeKey, filterKey: cameraFilterKey,
-    selected: !!publicationToken && props.publicationFocus?.id === view.selectedId, focused };
+  // Published after commit (insertion effects run before every layout/passive effect and native callback).
+  useSyncRef(cameraOwner, { token: publicationToken, scopeKey: props.scopeKey, filterKey: cameraFilterKey,
+    selected: !!publicationToken && props.publicationFocus?.id === view.selectedId, focused });
   useEffect(() => {
     setCameraIntent(current => {
       const owner = cameraOwner.current;
@@ -471,8 +516,11 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   const listFocusId = props.publicationFocus?.kind === 'list' && !view.area && !view.pinPlace
     && (retiredListFocus?.token !== props.publicationFocus.token || retiredListFocus.scopeKey !== props.scopeKey)
     ? props.publicationFocus.id : null;
-  // "Nisu na mapi": of everything the list holds, only what has no point on the map (never an invented row: the loaded ones that have none).
-  const lensed = useMemo(() => offMap ? ordinaryList.filter(item => !publicPoint(item)) : ordinaryList, [ordinaryList, offMap]);
+  // P6's ALL page interleaves map and point-free work by publication time. Present two distinct sections,
+  // preserving the server order within each; pagination/cursors and the map's own rows stay untouched.
+  const groupedList = useMemo(() => serverOwned ? [...inArea, ...withoutPoint] : ordinaryList,
+    [serverOwned, inArea, withoutPoint, ordinaryList]);
+  const lensed = useMemo(() => offMap ? groupedList.filter(item => !publicPoint(item)) : groupedList, [groupedList, offMap]);
   const listed = useMemo(() => {
     if (!listFocusId) return lensed;
     const chosen = lensed.find(item => item.id === listFocusId);
@@ -481,10 +529,21 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   const p6WholeList = !!props.p6Seam && !area && !pinPlace;
   const sections = useMemo(() => {
     const result = new Map<number, ListSection>();
-    // The server orders a whole-list P6 page by time, so the three kinds interleave: a heading for every run of a kind would cut
-    // the list into one-card sections, and each card already names its own place ("Na daljinu", "Bez tačke"). Headings return where
-    // the server itself puts the mapped section first, that is, once an area or a place is chosen.
-    if (p6WholeList) return result;
+    if (serverOwned) {
+      // No public point is not evidence of REMOTE: cards retain their own execution mode.
+      // The heading counts only loaded rows when the authoritative page has a continuation.
+      let at = 0;
+      while (at < listed.length) {
+        const kind = publicPoint(listed[at]) ? 'map' : 'offMap';
+        let end = at + 1;
+        while (end < listed.length && !!publicPoint(listed[end]) === (kind === 'map')) end++;
+        if (kind === 'offMap' || withoutPoint.length) result.set(at, { kind, count: end - at,
+          label: kind === 'offMap' ? OFF_MAP_CHIP : pinPlace ? 'Na ovom mestu' : area ? 'U ovoj oblasti' : 'Na mapi',
+          partial: props.p6Seam?.pageHasMore === true });
+        at = end;
+      }
+      return result;
+    }
     // Publication remains the first, highlighted row; its temporary promotion does not turn
     // following map tasks into remote work or create a duplicate remote section above it.
     let at = listFocusId && listed[0]?.id === listFocusId ? 1 : 0;
@@ -498,7 +557,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
       at = end;
     }
     return result;
-  }, [listed, listFocusId, withoutPoint.length, pinPlace, area, p6WholeList]);
+  }, [listed, listFocusId, withoutPoint.length, pinPlace, area, serverOwned, props.p6Seam?.pageHasMore]);
   const sectionsSignature = JSON.stringify([...sections]);
   const mappedWithoutPin = useMemo(() => mapped.filter(item => !publicPoint(item)).length, [mapped]);
   const groups = useMemo(() => pinPlaces(mapped), [mapped]);
@@ -506,11 +565,11 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   const relation = useCallback((item: MarketplaceItem): TaskCardRelation | undefined => {
     const answer = relations?.relation(item.id);
     return answer?.kind === 'OWNER' ? 'OWNED' : answer?.kind === 'APPLIED' ? 'APPLIED'
-      : answer?.kind === 'NONE' ? undefined : pending ? 'PENDING' : 'UNKNOWN';
+      : answer?.kind === 'NONE' || answer?.kind === 'WITHDRAWN' ? undefined : pending ? 'PENDING' : 'UNKNOWN';
   }, [relations, pending]);
   const undated = useMemo(() => loading || error ? 0 : props.p6Seam?.counts?.undated
     ?? undatedCount(items, filters, undefined, now), [loading, error, items, filters, now, props.p6Seam?.counts?.undated]);
-  const conditionCount = discoveryConditions(view);
+  const conditionCount = discoveryConditions(view) + Number(!!view.query.trim()) + Number(!!view.place || !!appliedMapPlace);
   // "Za mene" is on: the list is narrowed to the tasks that fit the person's work profile (the switch is drawn only when the route says it exists).
   const scope: ScopeKey = props.scope ?? (view.forMe ? 'forMe' : 'all');
   const forMeOn = !!props.forMeAvailable && scope === 'forMe';
@@ -526,12 +585,14 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   sequence: 0, pending: false }));
   const sheetIndex = sheet.index, sheetCommand = useRef(sheet);
   const cameraListDetent = useSharedValue(sheetIndex);
+  const sheetAnimatedIndex = useSharedValue(sheetIndex);
   const setSheetIndex = useCallback((index: number) => {
     if (sheetCommand.current.index === index) return;
     trace('want', index, sheetCommand.current.index);
     const next = { index, sequence: sheetCommand.current.sequence + 1, pending: true };
     sheetCommand.current = next; applySheet(next);
-  }, [trace]);
+    sheetAnimatedIndex.set(index);
+  }, [trace, sheetAnimatedIndex, applySheet]);
   const appliedPublication = useRef<string | null>(null);
   useEffect(() => {
     const request = props.publicationFocus;
@@ -543,7 +604,8 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     const command = sheetCommand.current;
     // Native observations may reconcile a drag, but cannot cancel an explicit target before its spring starts.
     if (command.pending && command.index !== index) return false;
-    cameraListDetent.value = index;
+    cameraListDetent.set(index);
+    sheetAnimatedIndex.set(index);
     if (command.index !== index) {
       const next = { index, sequence: command.sequence + 1, pending: false };
       sheetCommand.current = next; applySheet(next);
@@ -553,7 +615,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
       sheetCommand.current = { ...command, pending: false };
     }
     return true;
-  }, [cameraListDetent]);
+  }, [cameraListDetent, sheetAnimatedIndex, applySheet]);
   // Requested React index and physically settled native index are deliberately separate.
   // This lets a quiet return keep native FlatList geometry, while an interrupted spring still forces a fresh mount.
   const nativeSettledIndex = useRef(sheetIndex), nativeSpringMoving = useRef(false);
@@ -649,7 +711,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
       retireCameraIntent(); change({ selectedId: null, selectedPlace: null });
     }
   };
-  // "Prikaži sve u listi": the mapped part narrows to this one public point; tasks without a
+  // "Prikažite sve u listi": the mapped part narrows to this one public point; tasks without a
   // point remain below in their own section. The search pill names the chosen point and clears it.
   const showPlace = () => {
     if (props.p6Seam) {
@@ -663,22 +725,26 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   };
   // Every task again: the map's area and the one point are gone (the pill's "×", or an empty list's way back).
   const showAll = () => {
-    userIntent?.(); retireCameraIntent(); retireListFocus();
+    userIntent?.(); retireCameraIntent(); retireListFocus(); setAppliedMapPlace(null); pendingMapPlace.current = null;
     if (props.p6Seam) props.p6Seam.onShowAll(); else change({ area: null, pinPlace: null });
   };
-  const onIndex = (index: number) => {
-    trace('index', index, sheetIndex, currentSheet());
-    // A spring completion can already be queued when this screen loses focus. It belongs to that visit,
-    // not to the requested stop or selected pin restored when the person comes back.
-    if (!currentSheet() || !acceptSheetIndex(index)) return;
-    nativeSettledIndex.current = index; nativeSpringMoving.current = false;
-    // Pulling the list up is looking at the list: a pin's card does not stay over it.
-    if (index > SNAP.peek) clearSelection();
-  };
+  const announceBarRef = useRef<((next: boolean) => void) | null>(null);
   // The list follows the map: a settled move of the person's own hands up the bounds it shows, and it is a new "where",
   // so the one point a place's list was narrowed to is let go.
+  // Declared before `followArea`, which clears it (WI-40: no use before declaration).
+  const [geocodedTarget, setGeocodedTarget] = useState<NearbyCameraTarget | null>(null);
   const followArea = (bounds: PublicBounds, frame?: PublicBounds) => {
     userIntent?.(); retireListFocus();
+    const pending = pendingMapPlace.current;
+    pendingMapPlace.current = null;
+    if (pending?.scopeKey === props.scopeKey) {
+      if (inBounds({ lat: pending.place.position.latitude, lng: pending.place.position.longitude }, frame ?? bounds)) {
+        rememberSettledMapPlace(pending.place, bounds);
+      } else {
+        setAppliedMapPlace(null);
+        setGeocodedTarget(null);
+      }
+    } else if (!sameBounds(bounds, latestView.current.area)) setAppliedMapPlace(null);
     if (props.p6Seam) { props.p6Seam.onArea(bounds, frame); return; }
     const current = latestView.current;
     if (!sameBounds(bounds, current.area) || current.pinPlace) change({ area: bounds, pinPlace: null });
@@ -713,9 +779,10 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   const [kick, setKick] = useState(0);
   // A hand on the list ends the nudging: a later nudge would move the sheet under the scroll (Gorhom locks the list while the sheet moves).
   const interacted = useRef(false);
-  // The list's top line as it stands with no card over it, and the system's inset under it (the sheet reaches the bottom of the screen, and the
-  // bottom navigation is away while it rests here). With a card it steps out of sight (HIDDEN) and only that one line changes.
-  const collapsedLead = tallHeader ? Math.min(headerLeadHeight, mapClearSheet - 2) : peek;
+  // The low stop exposes just the handle and count. The rest of the header and first card stay below the screen.
+  const collapsedLead = tallHeader ? Math.min(headerLeadHeight, mapClearSheet - 2) : headerLeadHeight;
+  // Owner, 25.11.2026: the navigation stays on the map, so the low stop sits above it.
+  // Owner, 26.11.2026: with the list lowered the map is the screen and the tab bar steps away, so this stop keeps no room for it.
   const collapsedSnap = tallHeader ? Math.min(collapsedLead + bottomInset, Math.max(3, mapClearSheet - 2)) : collapsedLead + bottomInset;
   const snapPoints = useMemo(() => snapHeights({ bodyHeight, fullTop: listTop, halfTop: fullSheetTop(toolsBottom, LIST_GAP),
     collapsed: collapsedSnap, hidden: HIDDEN, cardShown, margin: GAP, bar: barHeight }),
@@ -737,12 +804,38 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   const locateRide = useRidingStyle({ sheetTop: position, cover: locateCover, height: bodyHeight, rowHeight: footerRow, gap: GAP, minTop: toolsBottom + GAP });
   // Requested index is not physical coverage: a button's spring can return to its old stop without onChange.
   // Only crossing the actual full-height boundary reaches JS. New scope/focus owners reject already queued work.
-  const coverageSequence = useRef(0);
-  const coverageOwner = useMemo(() => ({ sequence: ++coverageSequence.current, active: true }), [props.scopeKey, focused]);
-  const currentCoverageOwner = useRef(coverageOwner); currentCoverageOwner.current = coverageOwner;
-  useEffect(() => { coverageOwner.active = true; return () => { coverageOwner.active = false; }; }, [coverageOwner]);
-  const currentSheet = useCallback(() => focused && coverageOwner.active && currentCoverageOwner.current === coverageOwner,
+  const coverageOwner = useMemo(() => ({ sequence: nextOwnerSequence() }), [props.scopeKey, focused]);
+  const currentCoverageOwner = useRef(coverageOwner); useSyncRef(currentCoverageOwner, coverageOwner);
+  // The live owner (it was a mutable `active` flag on the token): live from its commit, as the flag was true from the
+  // token's creation, until its passive cleanup, as the flag was cleared. The token itself is never written (WI-40).
+  const liveCoverage = useRef<object | null>(null);
+  useInsertionEffect(() => { liveCoverage.current = coverageOwner; }, [coverageOwner]);
+  useEffect(() => { liveCoverage.current = coverageOwner;
+    return () => { if (liveCoverage.current === coverageOwner) liveCoverage.current = null; }; }, [coverageOwner]);
+  const currentSheet = useCallback(() => focused && liveCoverage.current === coverageOwner && currentCoverageOwner.current === coverageOwner,
     [focused, coverageOwner]);
+  // After `currentSheet` and `cardShown`, which it reads (WI-40: no use before declaration).
+  const onIndex = (index: number) => {
+    trace('index', index, sheetIndex, currentSheet());
+    // A spring completion can already be queued when this screen loses focus. It belongs to that visit,
+    // not to the requested stop or selected pin restored when the person comes back.
+    if (!currentSheet()) return;
+    if (sheetCommand.current.pending) sheetCommand.current = { ...sheetCommand.current, pending: false };
+    if (!acceptSheetIndex(index)) return;
+    nativeSettledIndex.current = index; nativeSpringMoving.current = false;
+    // Pulling the list up is looking at the list: a pin's card does not stay over it.
+    if (index > SNAP.peek) clearSelection();
+    announceBarRef.current?.(!cardShown);
+    if (bar) {
+      if (cardShown) {
+        bar.hidden.setValue(1);
+        bar.setVisible?.(false);
+      } else {
+        bar.hidden.setValue(0);
+        bar.setVisible?.(true);
+      }
+    }
+  };
   const contentHeight = useRef(0), listHeight = useRef(0), listReady = useRef(false), listRestoreReady = useRef(false);
   const restore = useRef<number | null>(null), restoreTarget = useRef<number | null>(null), restoreAttempted = useRef(false);
   // A fresh focus owner retires stale callbacks, but it no longer automatically replaces the native list.
@@ -764,45 +857,42 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     undated, sectionsSignature,
     ...snapSignature([collapsedSnap, ...snapPoints.slice(1)]),
   ].join(':');
-  const sheetMount = useRef({
+  // The keyed native sheet mount is state, advanced during render by the pure `advanceSheetMount` (WI-40). What only the
+  // physical sheet knows at departure is read once that departure commits, below; a render never reads those refs.
+  const [sheetMount, setSheetMount] = useState<SheetMount>(() => ({
     key: 1, focused, scopeKey: props.scopeKey, rows: rowMountSignature, layout: layoutMountSignature, reusable: true,
-  });
-  const previousFocused = sheetMount.current.focused;
-  const unchangedMount = sheetMount.current.scopeKey === props.scopeKey
-    && sheetMount.current.rows === rowMountSignature && sheetMount.current.layout === layoutMountSignature;
-  if (previousFocused && !focused) {
+  }));
+  const mount = advanceSheetMount(sheetMount, { focused, scopeKey: props.scopeKey, rows: rowMountSignature, layout: layoutMountSignature });
+  if (mount !== sheetMount) setSheetMount(mount);
+  const nativeMountKey = mount.key;
+  const wasFocused = useRef(focused);
+  useLayoutEffect(() => {
+    // Only a real departure decides; a screen that starts unfocused has left nothing.
+    if (focused) { wasFocused.current = true; return; }
+    if (!wasFocused.current) return;
+    wasFocused.current = false;
     // Round31 proved a retained FULL Android sheet can come back with its native body reset to Gorhom's hidden
     // mount props (alpha 0 / off-screen translation) while shared index/position and the saved list offset still
     // report the correct FULL state. Retire only that native FULL mount on route departure. The logical view,
     // viewport, filters, selection and listOffset live above this keyed boundary; the existing bounded restore
     // rebuilds the list at the saved offset after the fresh native sheet becomes unlocked. Peek/half mounts may
     // still be retained when their physical state is settled. Do not replace this with a global Reanimated flag.
-    const nativeMountMaySurviveReturn = sheetIndex !== SNAP.full;
-    sheetMount.current.reusable = nativeMountMaySurviveReturn && unchangedMount && !nativeSpringMoving.current
+    // Read in the commit of the departure (before any native callback), where the render used to read it.
+    const settled = sheetIndex !== SNAP.full && !nativeSpringMoving.current
       && nativeSettledIndex.current === sheetIndex && restore.current === null
       && Math.abs(offset.current - (latestView.current.listOffset ?? 0)) <= 1;
-  } else if (!previousFocused && focused) {
-    const reusable = sheetMount.current.reusable && unchangedMount;
-    if (!reusable) {
-      sheetMount.current.key++;
-      nativeSettledIndex.current = sheetIndex; nativeSpringMoving.current = false;
-    }
-  } else if (focused && sheetMount.current.scopeKey !== props.scopeKey) {
-    sheetMount.current.key++;
+    setSheetMount(current => departedMount(current, settled, props.scopeKey, rowMountSignature, layoutMountSignature));
+  }, [focused]); // eslint-disable-line react-hooks/exhaustive-deps -- only the departure itself decides
+  // A new native mount starts from its requested index; written before any child effect or native event of that mount.
+  const appliedMountKey = useRef(nativeMountKey);
+  useInsertionEffect(() => {
+    if (appliedMountKey.current === nativeMountKey) return;
+    appliedMountKey.current = nativeMountKey;
     nativeSettledIndex.current = sheetIndex; nativeSpringMoving.current = false;
-  }
-  // A changed-away-and-back dataset has already disturbed native cell geometry while hidden.
-  if (!focused && !unchangedMount) sheetMount.current.reusable = false;
-  sheetMount.current.focused = focused;
-  if (focused) {
-    sheetMount.current.scopeKey = props.scopeKey;
-    sheetMount.current.rows = rowMountSignature;
-    sheetMount.current.layout = layoutMountSignature;
-  }
-  const nativeMountKey = sheetMount.current.key;
-  useEffect(() => { chromeOffset.value = 0; }, [nativeMountKey, props.scopeKey, chromeOffset]);
+  });
+  useEffect(() => { chromeOffset.set(0); }, [nativeMountKey, props.scopeKey, chromeOffset]);
   const chipsOwner = useMemo(() => ({ visit: coverageOwner, mount: nativeMountKey }), [coverageOwner, nativeMountKey]);
-  const currentChipsOwner = useRef(chipsOwner); currentChipsOwner.current = chipsOwner;
+  const currentChipsOwner = useRef(chipsOwner); useSyncRef(currentChipsOwner, chipsOwner);
   const [chipsState, setChipsState] = useState<{ owner: typeof chipsOwner; hidden: boolean } | null>(null);
   const receiveChipsHidden = useCallback((hidden: boolean) => {
     if (currentSheet() && currentChipsOwner.current === chipsOwner)
@@ -827,41 +917,43 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     }, ms));
     return () => { timers.forEach(clearTimeout); setKick(0); };
   }, [kickable, nativeMountKey, trace]);
-  // A requested detent is not a physical height. Gorhom can return an interrupted spring to the
-  // original detent without either callback; an announced HALF must never strand the bar over PEEK.
-  const barOwner = useMemo(() => ({ visit: coverageOwner, mount: nativeMountKey }), [coverageOwner, nativeMountKey]);
-  const currentBarOwner = useRef(barOwner); currentBarOwner.current = barOwner;
-  const [barPlacement, setBarPlacement] = useState<{ owner: typeof barOwner; shown: boolean } | null>(null);
-  const receiveBarPlacement = useCallback((shown: boolean) => {
-    if (!focused || !barOwner.visit.active || currentBarOwner.current !== barOwner) return;
-    setBarPlacement(previous => previous?.owner === barOwner && previous.shown === shown ? previous : { owner: barOwner, shown });
-  }, [barOwner, focused]);
-  const barHalfTop = zadaciBarRevealTop(bodyHeight, Number(snapPoints[SNAP.peek]), Number(snapPoints[SNAP.half]));
-  const barVisitSequence = coverageOwner.sequence;
-  const hasBar = !!bar;
-  useAnimatedReaction(() => ({ shown: bodyHeight > 0 && position.value <= barHalfTop, visit: barVisitSequence, mount: nativeMountKey }),
-    (next, previous) => {
-      if (hasBar && (next.shown !== previous?.shown || next.visit !== previous?.visit || next.mount !== previous?.mount))
-        runOnJS(receiveBarPlacement)(next.shown);
-    }, [position, bodyHeight, barHalfTop, barVisitSequence, nativeMountKey, hasBar, receiveBarPlacement]);
   useLayoutEffect(() => {
     if (!props.trace || !bar) return;
     const listener = bar.hidden.addListener(({ value }) => trace('bar-value', value));
     return () => bar.hidden.removeListener(listener);
   }, [props.trace, trace, bar]);
-  useZadaciBarMotion({ bar, shown: barPlacement?.owner === barOwner && barPlacement.shown && !cardShown, active: focused, reduced });
-  useEffect(() => {
-    if (!props.trace) return;
-    trace('bar', focused, hasBar, barOwner.visit.active, barPlacement?.owner === barOwner, !!barPlacement?.shown, cardShown,
-      bodyHeight, barHalfTop, position.value);
-  }, [props.trace, trace, focused, hasBar, barOwner, barPlacement, cardShown, bodyHeight, barHalfTop, position]);
-  const onSheetAnimate = useCallback((_fromIndex: number, _toIndex: number) => {
+  const { announce: announceBar } = useZadaciBarMotion({ bar, shown: !cardShown, active: focused, reduced });
+  useSyncRef(announceBarRef, announceBar);
+  const onSheetAnimate = useCallback((_fromIndex: number, toIndex: number) => {
     if (!currentSheet()) return;
     nativeSpringMoving.current = true; // A same-index geometry spring can also be interrupted.
-  }, [currentSheet]);
+    announceBar(!cardShown && toIndex !== SNAP.peek);
+  }, [currentSheet, announceBar, cardShown]);
+  const hasBar = !!bar;
+  const receiveBarProgress = useCallback((progress: number) => {
+    if (!bar || !focused || coverageOwner.sequence !== currentCoverageOwner.current.sequence) return;
+    bar.hidden.setValue(progress);
+    bar.setVisible?.(progress < 0.95);
+  }, [bar, focused, coverageOwner]);
+  const barVisit = coverageOwner.sequence;
+  const barHalfTop = bodyHeight - (typeof snapPoints[1] === 'number' ? snapPoints[1] : bodyHeight / 2);
+  const barLowTop = bodyHeight - (typeof snapPoints[0] === 'number' ? snapPoints[0] : 0);
+  useAnimatedReaction(() => {
+    const visit = barVisit;
+    if (!hasBar || !focused || cardShown) return { progress: 1, visit };
+    // Owner, 26.11.2026 (replaces 25.11): the tab bar is on show while the list is up and steps away as the list is lowered onto the
+    // map, following the finger; at the lowered stop the map has the whole screen.
+    if (!bodyHeight || barLowTop <= barHalfTop) return { progress: 0, visit };
+    const raw = (position.value - barHalfTop) / (barLowTop - barHalfTop);
+    return { progress: Math.round(Math.min(1, Math.max(0, raw)) * 20) / 20, visit };
+  }, (next, previous) => {
+    if (!previous || next.progress !== previous.progress || next.visit !== previous.visit) {
+      runOnJS(receiveBarProgress)(next.progress);
+    }
+  }, [hasBar, focused, cardShown, barVisit, coverageOwner, receiveBarProgress, position, bodyHeight, barHalfTop, barLowTop]);
   const [coverage, setCoverage] = useState<{ owner: typeof coverageOwner; covered: boolean } | null>(null);
   const receiveCoverage = useCallback((covered: boolean) => {
-    if (!focused || !coverageOwner.active || currentCoverageOwner.current !== coverageOwner) return;
+    if (!focused || liveCoverage.current !== coverageOwner || currentCoverageOwner.current !== coverageOwner) return;
     setCoverage(previous => previous?.owner === coverageOwner && previous.covered === covered ? previous : { owner: coverageOwner, covered });
   }, [coverageOwner, focused]);
   const coverageSequenceValue = coverageOwner.sequence;
@@ -870,8 +962,10 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
       if (next.covered !== previous?.covered || next.owner !== previous?.owner) runOnJS(receiveCoverage)(next.covered);
     }, [position, mapShown, bodyHeight, listTop, coverageSequenceValue, receiveCoverage]);
   const mapCovered = coverage?.owner === coverageOwner && coverage.covered;
-  // The floating "Mapa" stands over the end of the list at the full height.
-  const pillShown = expanded && mapShown && mapCovered;
+  // Mapa belongs to the full-list header, beside the result count.
+  // Mapa floats only once the list is being scrolled down (owner, 26.11.2026).
+  const [listScrolled, setListScrolled] = useState(() => (view.listOffset ?? 0) > SCROLLED);
+  const pillShown = expanded && mapShown && mapCovered && listScrolled;
   const pillFade = usePillFade(pillShown, reduced);
   // The first fit of the pins keeps them above where the sheet starts: its top line, or half the map (review r3 item 3).
   const halfSheet = typeof snapPoints[1] === 'number' ? snapPoints[1] : Math.round(windowHeight / 2);
@@ -882,48 +976,83 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   const nearbyFitBottom = collapsedSnap + GAP + footerRow;
   // The card at the bottom may take what the map leaves between the tools above it and the row of furniture over it (the pin stays above the card).
   const previewMaxHeight = bodyHeight ? Math.max(48, bodyHeight - toolsBottom - footerRow - cardBottom - 3 * GAP - HIDDEN) : undefined;
-  // Android Back with the whole list up over the map lowers it to its top line, as the card and the panel close on Back.
+  // Android Back lowers either raised list stop to its top line; the map stays in context.
   useEffect(() => {
-    if (!focused || !expanded || !mapShown || cardShown || panel !== null) return;
+    if (!focused || sheetIndex === SNAP.peek || !mapShown || cardShown || panel !== null) return;
     const back = BackHandler.addEventListener('hardwareBackPress', () => { userIntent?.(); setSheetIndex(SNAP.peek); return true; });
     return () => back.remove();
-  }, [focused, expanded, mapShown, cardShown, panel, userIntent]);
+  }, [focused, sheetIndex, mapShown, cardShown, panel, userIntent, setSheetIndex]);
 
   // The panel's draft applies all at once; a newly chosen place brings its pins into view (the camera's own move, never an area).
   const openPanel = (mode: PanelMode) => { userIntent?.(); Keyboard.dismiss(); setPanel(mode); };
   const [fit, setFit] = useState<{ key: number; bounds: PublicBounds; bottom: number } | null>(null);
+  const fits = useRef(0);
+  // P6's PLACES facet has names and exact counts, but no coordinates. A different place must first read its own MAP seed;
+  // the bounded PAGE from the previous city cannot decide where the camera goes. Manual map intent cancels this one shot.
+  useEffect(() => {
+    const pending = pendingFacetPlace.current;
+    if (!pending || !props.p6Seam) return;
+    if (pending.scopeKey !== props.scopeKey || !view.place || placeKey(view.place) !== pending.place
+      || discoveryV1RouteIntentKey(view) !== pending.intentKey) {
+      pendingFacetPlace.current = null; return;
+    }
+    if (refreshing || loading || error) return;
+    pendingFacetPlace.current = null;
+    const bounds = publicBounds(props.p6Seam.map.wholeBounds);
+    if (bounds) setFit({ key: ++fits.current, bounds, bottom: (sheetIndex === SNAP.peek ? collapsedSnap : halfSheet) + GAP + footerRow });
+  }, [props.p6Seam?.map.wholeBounds, props.scopeKey, view.place, refreshing, loading, error, sheetIndex, collapsedSnap, halfSheet, footerRow]);
+  const geocodedKey = useRef(0);
   const findNearby = () => {
     if (!nearby.start()) return;
-    userIntent?.(); Keyboard.dismiss(); clearSelection(); setFit(null); setSheetIndex(SNAP.peek);
+    userIntent?.(); Keyboard.dismiss(); clearSelection(); setFit(null); setGeocodedTarget(null);
+    setAppliedMapPlace(null); pendingMapPlace.current = null; setSheetIndex(SNAP.peek);
   };
-  const fits = useRef(0);
-  const apply = (draft: SearchDraft) => {
+  const apply = (draft: SearchDraft, options?: { clearMapPlace?: boolean }) => {
     const before = latestView.current.place;
     userIntent?.(); retireCameraIntent(); retireListFocus();
+    if (options?.clearMapPlace || draft.where === 'remote' || (panel === 'search' && (!draft.area || !!draft.place))) {
+      setAppliedMapPlace(null); pendingMapPlace.current = null;
+    }
     // A search that was made is kept for the next time (the search only: the filters change no word and no place).
     if (panel === 'search') recents.remember({ query: draft.query, place: draft.place });
-    change({ ...draft, selectedId: null, selectedPlace: null });
+    const newFacetPlace = !!props.p6Seam && panel === 'search' && !!draft.place && (!before || placeKey(before) !== placeKey(draft.place));
+    // A chosen P6 place starts a fresh MAP seed for that filter. The former viewport belongs to the previous city.
+    change({ ...draft, ...(newFacetPlace ? { viewport: null } : {}), selectedId: null, selectedPlace: null });
+    if (newFacetPlace) pendingFacetPlace.current = { scopeKey: props.scopeKey, place: placeKey(draft.place!),
+      intentKey: discoveryV1RouteIntentKey(latestView.current) };
     if (!draft.place || (before && placeKey(before) === placeKey(draft.place))) return;
+    if (newFacetPlace) return;
     const bounds = publicInitialBounds(discoveryShown(items, latestView.current, undefined, now).mapped);
     trace('fit', sheetIndex, bounds ? 1 : 0, sheetIndex === SNAP.peek ? collapsedSnap : halfSheet);
     if (bounds) setFit({ key: ++fits.current, bounds, bottom: (sheetIndex === SNAP.peek ? collapsedSnap : halfSheet) + GAP + footerRow });
   };
-  // "Poništi filtere" takes the conditions away, not the scope: "Za mene" is a choice of which tasks the list is about, so it stays.
-  const reset = () => { userIntent?.(); retireCameraIntent(); retireListFocus(); setOffMap(false);
-    props.onView({ ...initialMarketplaceView(), mode: view.mode, viewport: view.viewport, sheet: view.sheet, ...(view.forMe ? { forMe: true } : {}) }); };
+  const centerOnConfirmedPlace = (place: ConfirmedMapPlace) => {
+    const { position } = place;
+    if (!Number.isFinite(position.latitude) || !Number.isFinite(position.longitude)) return;
+    userIntent?.(); clearSelection(); setFit(null); setSheetIndex(SNAP.peek);
+    setAppliedMapPlace(place); pendingMapPlace.current = { scopeKey: props.scopeKey, place };
+    setGeocodedTarget({ key: --geocodedKey.current, center: [position.longitude, position.latitude] });
+  };
+  // "Poništite filtere" takes the conditions away, not the scope: "Za mene" is a choice of which tasks the list is about, so it stays.
+  const reset = () => { userIntent?.(); retireCameraIntent(); retireListFocus(); setOffMap(false); setAppliedMapPlace(null); pendingMapPlace.current = null;
+    props.onView({ ...initialMarketplaceView(), ...(props.p6Seam ? { where: 'onsite' as const } : {}), mode: view.mode, viewport: view.viewport, sheet: view.sheet, ...(view.forMe ? { forMe: true } : {}) }); };
 
   // Quick chips: each toggles one existing filter at once, and is offered only when the tasks carry the fact it reads (or it is
   // already on and must be removable). The legacy reader holds every task, so its loaded rows say it. P6 holds one area's pages,
   // which change with every move of the map, so a chip read from them came and went while the person panned: there the server's
   // whole-filter availability says it (kept through a read that has not answered yet).
   const p6 = props.p6Seam;
-  const lastAvailability = useRef<{ scopeKey: string; value: DiscoveryV1Availability } | null>(null);
-  if (p6?.availability) lastAvailability.current = { scopeKey: props.scopeKey, value: p6.availability };
-  const availability = p6 && lastAvailability.current?.scopeKey === props.scopeKey ? lastAvailability.current.value : null;
+  // The last answer is previous-render state, advanced during render only when it changes (WI-40).
+  const [lastAvailability, setLastAvailability] = useState<{ scopeKey: string; value: DiscoveryV1Availability } | null>(null);
+  if (p6?.availability && (lastAvailability?.scopeKey !== props.scopeKey || lastAvailability.value !== p6.availability))
+    setLastAvailability({ scopeKey: props.scopeKey, value: p6.availability });
+  const availability = !p6 ? null : p6.availability ?? (lastAvailability?.scopeKey === props.scopeKey ? lastAvailability.value : null);
   const timed = useMemo(() => p6 ? !!availability?.hasKnownSchedule : saysWhen(items, now), [p6, availability, items, now]);
   const workModes = useMemo(() => p6 ? !!availability?.hasKnownWorkMode : saysWorkMode(items), [p6, availability, items]);
   const priceSaid = (key: 'MY_PRICE' | 'OFFERS') => p6 ? !!availability?.priceModes.includes(key) : items.some(item => item.rezimCene === key);
-  const toggle = (patch: Partial<MarketplaceView>) => { userIntent?.(); retireCameraIntent(); retireListFocus(); change({ ...patch, selectedId: null, selectedPlace: null }); };
+  const toggle = (patch: Partial<MarketplaceView>) => { userIntent?.(); retireCameraIntent(); retireListFocus();
+    if (patch.where === 'remote') { setAppliedMapPlace(null); pendingMapPlace.current = null; }
+    change({ ...patch, selectedId: null, selectedPlace: null }); };
   // The scope is the route's when it owns one; otherwise it is the view's own `forMe`, which the server reader sends as the filter's one optional key.
   const chooseScope = (next: ScopeKey) => { if (props.onScope) props.onScope(next); else toggle({ forMe: next === 'forMe' }); };
   const currentWhen = dateRange(view.dates) ? 'any' : view.when ?? 'any';
@@ -936,8 +1065,10 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     ...(range ? [{ key: 'dates', label: datesWords(range, now), selected: true, removable: true, hint: taken, onPress: () => toggle({ dates: null }) }]
       : currentWhen !== 'any' && !QUICK_WHEN.includes(currentWhen) ? [{ key: 'when', label: said(WHEN, currentWhen), selected: true, removable: true, hint: taken,
         onPress: () => toggle({ when: 'any' }) }] : []),
-    ...(view.where === 'onsite' ? [{ key: 'where:onsite', label: said(WHERE, 'onsite'), selected: true, removable: true, hint: taken, onPress: () => toggle({ where: 'any' }) }] : []),
+    ...(!p6 && view.where === 'onsite' ? [{ key: 'where:onsite', label: said(WHERE, 'onsite'), selected: true, removable: true, hint: taken, onPress: () => toggle({ where: 'any' }) }] : []),
     ...(view.price === 'OFFERS' ? [{ key: 'price:OFFERS', label: said(PRICE, 'OFFERS'), selected: true, removable: true, hint: taken, onPress: () => toggle({ price: 'all' }) }] : []),
+    ...(view.minBudgetRsd != null ? [{ key: 'price:min', label: `Od ${novac(view.minBudgetRsd)}`, selected: true, removable: true,
+      hint: 'Uklonite najmanju fiksnu cenu.', onPress: () => toggle({ minBudgetRsd: null }) }] : []),
     ...(atLeast(freePlaces) > 1 ? [{ key: 'places', label: placesWords(freePlaces), selected: true, removable: true, hint: taken, onPress: () => toggle({ places: 1 }) }] : []),
   ];
   const chips: QuickChip[] = [
@@ -947,17 +1078,17 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     // "Na daljinu" comes first of the quick capsules (the owner, 8 Oct 2026: remote tasks must be marked and easy to reach): the tasks the map
     // cannot show are one tap away and visible without scrolling the row at his phone's width. Then Danas, Ovaj vikend, Sa iznosom, each only
     // where the tasks can back it. Remote work has no stale map scope.
-    ...(workModes || view.where === 'remote' ? [{ key: 'where:remote', label: said(WHERE, 'remote'), selected: view.where === 'remote',
-      onPress: () => toggle({ where: view.where === 'remote' ? 'any' : 'remote' }) }] : []),
+    ...(p6 ? [{ key: 'where:onsite', label: 'Na lokaciji', selected: view.where === 'onsite', onPress: () => toggle({ where: 'onsite' }) }] : []),
+    ...(p6 || workModes || view.where === 'remote' ? [{ key: 'where:remote', label: said(WHERE, 'remote'), selected: view.where === 'remote',
+      onPress: () => toggle({ where: view.where === 'remote' ? (p6 ? 'onsite' : 'any') : 'remote' }) }] : []),
     ...QUICK_WHEN.filter(key => timed || currentWhen === key).map(key => ({ key: `when:${key}`, label: said(WHEN, key), selected: currentWhen === key,
       onPress: () => toggle({ when: currentWhen === key ? 'any' : key as WhenFilter, dates: null }) })),
     ...(view.price === 'MY_PRICE' || priceSaid('MY_PRICE') ? [{ key: 'price:MY_PRICE', label: said(PRICE, 'MY_PRICE'), selected: view.price === 'MY_PRICE',
       onPress: () => toggle({ price: view.price === 'MY_PRICE' ? 'all' : 'MY_PRICE' }) }] : []),
   ];
 
-  // The one row of capsules over the map under the search pill, at every height of the list (UX plan section P; the owner's phone of 7 and 8 Oct 2026; the approved
-  // plan, U1). "Za mene" is a capsule that is on or off, built only when the route says it exists; the quick capsules write into the same state as the filters. The
-  // filters themselves are the round button beside the pill. The row is the tools' own, measured with the pill: the list stops under it.
+  // The one row of capsules under Filteri stays over ordinary map/list browsing. A chosen pin gives the map to its task card;
+  // its date/quick-filter row steps away until the card closes. The full Filteri entry and the selected criteria remain available.
   const chipRow = <DiscoveryChipRow forMeAvailable={props.forMeAvailable} scope={scope} onScope={chooseScope} chips={chips} />;
 
   // The list's scroll offset: remembered in the route's view a moment after the list stops, found again when the list
@@ -978,54 +1109,69 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   const retainedRestoreOwner = useRef<number | null>(null);
   const restoreFrame = useRef(0);
   const restoreCommand = useRef(-1);
-  const hasRows = listed.length > 0;
+  const hasRows = listed.length > 0, hasP6Seam = !!props.p6Seam;
   // RN limits the unmeasured tail spacer to measured cells. Content size alone cannot
   // prove that an offset is unreachable: only the actual final cell and footer can.
-  const extentSequence = useRef(0);
-  const extent = useMemo(() => ({ sequence: ++extentSequence.current, bottom: null as number | null, footer: undated ? null as number | null : 0 }),
+  const extent = useMemo(() => ({ sequence: nextOwnerSequence(), footerless: !undated }),
     [rowMountSignature, nativeMountKey, rowGeometrySignature, undated]);
   const currentExtent = useRef(extent);
-  if (currentExtent.current !== extent) {
+  // What the final cell and the footer measured for this extent. Kept beside the token, never on it (WI-40):
+  // a token written by a layout callback made every value that callback captured "mutable" for the compiler.
+  const measured = useRef<{ extent: object; bottom: number | null; footer: number | null }>({ extent, bottom: null, footer: undated ? null : 0 });
+  const measure = useCallback((key: 'bottom' | 'footer', value: number) => {
+    if (measured.current.extent !== extent) measured.current = { extent, bottom: null, footer: extent.footerless ? 0 : null };
+    measured.current[key] = value;
+  }, [extent]);
+  const measuredEnd = useCallback(() => measured.current.extent === extent ? measured.current
+    : { bottom: null, footer: extent.footerless ? 0 : null }, [extent]);
+  // WI-40: the restore bookkeeping below ran in render so that it preceded every child effect and native event of the
+  // new commit. Insertion effects keep that order (they all run before any layout effect or native callback) without
+  // a render that writes refs. They run in declaration order: mount, extent, then seed.
+  useInsertionEffect(() => {
+    if (currentExtent.current === extent) return;
     // Keep this mount's last native content height as a provisional bound: unchanged dimensions produce no
     // new content-size event. Fresh final-cell/footer geometry must agree before it can certify a shorter end.
     // A previous data/layout owner's scroll acknowledgement cannot settle the new restore.
     restoreTarget.current = null; restoreAck.current = null; restoreAttempted.current = false;
     retainedRestoreOwner.current = null;
     currentExtent.current = extent;
-  }
+  });
   const currentList = useCallback(() => currentSheet() && currentExtent.current === extent, [currentSheet, extent]);
-  // What the list leaves under its last card: room for the floating "Mapa" at the full height, and the bottom navigation, which lies over the lower part
-  // of the sheet from half height up. It does not depend on whether the navigation is on show at the moment (a list that is read at its top line is
-  // not looked at), so the rows' own geometry never changes with it.
-  const endPadding = (pillShown ? sys.space.huge + sys.space.xxl : sys.space.xxl) + barHeight;
+  // Keep the final card clear of both the tab bar and the floating Mapa action.
+  // This stays fixed when the pill fades so restoring a scroll position does not move the list's end.
+  const endPadding = sys.space.xxl + barHeight + 48 + sys.space.base;
   const minimumListContent = listWindow > 0 ? listWindow + capsuleSpace : 0;
   const listPadding = useMemo(() => ({ paddingHorizontal: sys.space.lg, paddingTop: sys.space.xs, paddingBottom: endPadding, flexGrow: 1,
     ...(minimumListContent ? { minHeight: minimumListContent } : {}) }), [endPadding, minimumListContent]);
   const hasMeasuredEnd = useCallback(() => {
-    if (extent.bottom === null || extent.footer === null) return false;
-    const end = extent.bottom + extent.footer + endPadding;
+    const { bottom, footer } = measuredEnd();
+    if (bottom === null || footer === null) return false;
+    const end = bottom + footer + endPadding;
     return contentHeight.current >= end - 1
       && (contentHeight.current <= minimumListContent || Math.abs(contentHeight.current - end) <= 1);
-  }, [extent, endPadding, minimumListContent]);
+  }, [measuredEnd, endPadding, minimumListContent]);
   const restoreVisit = useRef<number | null>(null), restoreMount = useRef<number | null>(null), restoreHadRows = useRef(hasRows);
-  traceState.current = { scrolled: scrolledRef.current, index: sheetIndex };
+  useInsertionEffect(() => { traceState.current = { scrolled: scrolledRef.current, index: sheetIndex }; });
   const tracedScroll = useRef<number | null>(null);
   const tracedRejectedScroll = useRef<string | null>(null);
   const tracedZero = useRef<string | null>(null);
-  // Seed before mounting children: initial native scroll/layout events may precede the parent's effect.
+  // Seed before the children's effects: initial native scroll/layout events may precede the parent's effect.
   // A newly empty loading surface must not replace a retained logical offset with its synthetic zero either.
-  if (focused && (restoreVisit.current !== coverageOwner.sequence || (restoreHadRows.current && !hasRows))) {
-    if (restoreVisit.current !== coverageOwner.sequence) { listReady.current = false; listRestoreReady.current = false; }
-    retainedRestoreOwner.current = restoreMount.current === nativeMountKey && sheetMount.current.reusable && hasRows ? coverageOwner.sequence : null;
-    if (restoreMount.current !== nativeMountKey || !hasRows) { listHeight.current = 0; contentHeight.current = 0; }
-    restoreVisit.current = coverageOwner.sequence; restoreMount.current = nativeMountKey;
-    const at = latestView.current.listOffset ?? 0;
-    trace('seed', coverageOwner.sequence, at, offset.current, hasRows, scrolledRef.current, sheetIndex);
-    offset.current = at; restore.current = at > 0 ? at : null;
-    restoreTarget.current = null; restoreAck.current = null; restoreAttempted.current = false; stalls.current = 0;
-  }
-  if (hasRows && !restoreHadRows.current) contentHeight.current = 0; // the loading/empty view's height is not row geometry
-  restoreHadRows.current = hasRows;
+  const mountReusable = mount.reusable;
+  useInsertionEffect(() => {
+    if (focused && (restoreVisit.current !== coverageOwner.sequence || (restoreHadRows.current && !hasRows))) {
+      if (restoreVisit.current !== coverageOwner.sequence) { listReady.current = false; listRestoreReady.current = false; }
+      retainedRestoreOwner.current = restoreMount.current === nativeMountKey && mountReusable && hasRows ? coverageOwner.sequence : null;
+      if (restoreMount.current !== nativeMountKey || !hasRows) { listHeight.current = 0; contentHeight.current = 0; }
+      restoreVisit.current = coverageOwner.sequence; restoreMount.current = nativeMountKey;
+      const at = latestView.current.listOffset ?? 0;
+      trace('seed', coverageOwner.sequence, at, offset.current, hasRows, scrolledRef.current, sheetIndex);
+      offset.current = at; restore.current = at > 0 ? at : null;
+      restoreTarget.current = null; restoreAck.current = null; restoreAttempted.current = false; stalls.current = 0;
+    }
+    if (hasRows && !restoreHadRows.current) contentHeight.current = 0; // the loading/empty view's height is not row geometry
+    restoreHadRows.current = hasRows;
+  });
   const tryRestore = useCallback(() => {
     const at = restore.current;
     if (at !== null) trace('restore-check', currentSheet(), hasRows, listReady.current, at, restoreAttempted.current, !!listRef.current,
@@ -1033,7 +1179,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     if (!currentList() || at === null) return;
     if (!hasRows && !loading && !error) {
       restore.current = null; restoreTarget.current = null; offset.current = 0;
-      scrolledRef.current = false; writeOffset();
+      scrolledRef.current = false; setListScrolled(false); writeOffset();
       return;
     }
     if (!hasRows || !listReady.current || !listRestoreReady.current || nativeSettledIndex.current !== sheetIndex || !listRef.current
@@ -1047,7 +1193,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
       trace('clamp0', at, contentHeight.current, listWindow, latestView.current.listOffset ?? 0);
       // The measured current list fits in its window: there can be no offset event to acknowledge.
       restore.current = null; restoreTarget.current = null; offset.current = 0;
-      scrolledRef.current = false; writeOffset();
+      scrolledRef.current = false; setListScrolled(false); writeOffset();
       return;
     }
     // A provisional scroll may have arrived before the last cell's layout. Once its
@@ -1065,9 +1211,10 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     restoreCommand.current = sheetCommand.current.sequence;
     trace('request', at, target, contentHeight.current, listWindow);
     listRef.current.scrollToOffset({ offset: target, animated: false });
-    if (props.p6Seam) armStallRef.current();
-  }, [currentSheet, currentList, hasRows, loading, error, listWindow, hasMeasuredEnd, writeOffset, trace, sheetIndex]);
-  const retryRestore = useRef(tryRestore); retryRestore.current = tryRestore;
+    if (hasP6Seam) armStallRef.current();
+  }, [currentSheet, currentList, hasRows, loading, error, listWindow, hasMeasuredEnd, writeOffset, trace, sheetIndex,
+    setListScrolled, nativeSettledIndex, hasP6Seam]);
+  const retryRestore = useRef(tryRestore); useSyncRef(retryRestore, tryRestore);
   const armStall = useCallback(() => {
     clearStall();
     stallTimer.current = setTimeout(() => {
@@ -1079,7 +1226,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
       const wanted = restore.current;
       const reachable = restoreTarget.current !== null && restoreTarget.current >= wanted;
       stalls.current += 1;
-      trace('stall', stalls.current, wanted, restoreTarget.current ?? -1, contentHeight.current, observedY.current, extent.bottom ?? -1, extent.footer ?? -1);
+      trace('stall', stalls.current, wanted, restoreTarget.current ?? -1, contentHeight.current, observedY.current, measuredEnd().bottom ?? -1, measuredEnd().footer ?? -1);
       if (stalls.current <= RESTORE_STALL_RETRIES) {
         restoreAttempted.current = false;
         if (stalls.current === 1 || reachable) retryRestore.current(); else listRef.current.scrollToEnd?.({ animated: false });
@@ -1091,18 +1238,18 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
       trace('ack', reached, reached, reached, false);
       offset.current = reached; writeOffset();
     }, RESTORE_STALL_MS);
-  }, [clearStall, currentList, extent, trace, writeOffset]);
-  armStallRef.current = armStall;
+  }, [clearStall, currentList, extent, trace, writeOffset, nativeSettledIndex, measuredEnd]);
+  useSyncRef(armStallRef, armStall);
   useEffect(() => clearStall, [coverageOwner, clearStall]);
   const receiveCellLayout = useCallback((index: number, bottom: number) => {
     if (!currentSheet() || currentExtent.current !== extent || index !== listed.length - 1) return;
-    extent.bottom = bottom;
+    measure('bottom', bottom);
     retryRestore.current();
-  }, [currentSheet, extent, listed.length]);
+  }, [currentSheet, extent, listed.length, measure]);
   const cellLayoutContext = useMemo(() => ({ sequence: extent.sequence, receiveLayout: receiveCellLayout }), [extent, receiveCellLayout]);
   const receiveListReady = useCallback(({ ready, canRestore, gestureStarted, state, settledIndex, offset: observed, command }: NativeListSnapshot) => {
     trace('ready', ready, state, currentSheet(), restore.current ?? -1, offset.current, position.value,
-      focused, coverageOwner.active, currentCoverageOwner.current === coverageOwner, listHeight.current, contentHeight.current, listWindow, settledIndex, observed, canRestore);
+      focused, liveCoverage.current === coverageOwner, currentCoverageOwner.current === coverageOwner, listHeight.current, contentHeight.current, listWindow, settledIndex, observed, canRestore);
     if (!currentList() || command !== sheetCommand.current.sequence) return;
     if (gestureStarted) { interacted.current = true; userIntent?.(); }
     if (gestureStarted && sheetCommand.current.pending) {
@@ -1131,21 +1278,22 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
         restoreAttempted.current = false; retainedRestoreOwner.current = null; writeOffset();
       } else tryRestore();
     }
-  }, [currentSheet, currentList, tryRestore, trace, position, focused, coverageOwner, listWindow, highest, writeOffset, acceptSheetIndex, userIntent]);
+  }, [currentSheet, currentList, tryRestore, trace, position, focused, coverageOwner, listWindow, highest, writeOffset, acceptSheetIndex, userIntent,
+    applySheet, nativeSettledIndex]);
   const onScroll = useCallback((event: { nativeEvent: NativeScrollEvent }) => {
     const y = Math.max(0, event?.nativeEvent?.contentOffset?.y ?? 0);
     observedY.current = y;
     if (y === 0) {
       const values = [currentSheet(), listReady.current, restore.current ?? -1, restoreTarget.current ?? -1,
-        restoreAttempted.current, offset.current, scrolledRef.current, focused, coverageOwner.active, currentCoverageOwner.current === coverageOwner];
+        restoreAttempted.current, offset.current, scrolledRef.current, focused, liveCoverage.current === coverageOwner, currentCoverageOwner.current === coverageOwner];
       const signature = values.join(':');
       if (signature !== tracedZero.current) { tracedZero.current = signature; trace('scroll0', ...values); }
     } else tracedZero.current = null;
     if (!currentList() || !listReady.current) {
-      const rejected = [Math.floor(y / 64), focused, coverageOwner.active, currentCoverageOwner.current === coverageOwner, listReady.current].join(':');
+      const rejected = [Math.floor(y / 64), focused, liveCoverage.current === coverageOwner, currentCoverageOwner.current === coverageOwner, listReady.current].join(':');
       if (rejected !== tracedRejectedScroll.current) {
         tracedRejectedScroll.current = rejected;
-        trace('scroll-reject', y, focused, coverageOwner.active, currentCoverageOwner.current === coverageOwner, listReady.current);
+        trace('scroll-reject', y, focused, liveCoverage.current === coverageOwner, currentCoverageOwner.current === coverageOwner, listReady.current);
       }
       return;
     }
@@ -1166,11 +1314,12 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     if (y > 0 && (tracedScroll.current === null || Math.abs(y - tracedScroll.current) >= 64)) {
       trace('scroll', y, latestView.current.listOffset ?? 0, scrolledRef.current); tracedScroll.current = y;
     }
+    if ((y > SCROLLED) !== scrolledRef.current) setListScrolled(y > SCROLLED);
     scrolledRef.current = y > SCROLLED;
     if (offsetTimer.current) clearTimeout(offsetTimer.current);
     // An accepted user scroll still belongs to this visit if folding the chips changes the viewport before saving.
     offsetTimer.current = setTimeout(() => { if (currentSheet()) writeOffset(); }, OFFSET_SETTLE_MS);
-  }, [writeOffset, currentSheet, currentList, hasMeasuredEnd, trace, focused, coverageOwner]);
+  }, [writeOffset, currentSheet, currentList, hasMeasuredEnd, trace, focused, coverageOwner, setListScrolled]);
   // Opening a row flushes deliberately before navigation; background scroll deliveries and a pending
   // debounce from the retired visit must not overwrite the position restored on the next visit.
   useEffect(() => () => {
@@ -1213,33 +1362,36 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   const published = props.p6Seam?.published;
   const ageOf = useMemo(() => taskAgeOf(published, new Date()), [published]);
   const appear = useAppear();
-  const cameFromSkeleton = useRef(props.arriveAfterLoading ?? props.loading).current;
+  const [cameFromSkeleton] = useState(props.arriveAfterLoading ?? props.loading);
   appear.settle(listed.map(keyOf), searchKey, { afterLoading: cameFromSkeleton });
-  const appearRef = useRef(appear); appearRef.current = appear;
-  const sectionsRef = useRef(sections); sectionsRef.current = sections;
+  const appearRef = useRef(appear); useSyncRef(appearRef, appear);
+  const sectionsRef = useRef(sections); useSyncRef(sectionsRef, sections);
   // The render window is wider than the visible list. Start authorized photo reads only for settled visible rows,
   // and unmount them when the sheet is hidden or this route loses focus; AuthorizedPhoto aborts on unmount.
   // Gorhom sizes its content to the highest detent even at half height, so native viewability is trusted only at full.
   const [portraitIds, setPortraitIds] = useState<ReadonlySet<string>>(() => new Set());
-  const portraitViewability = useRef({ itemVisiblePercentThreshold: 30, minimumViewTime: 180 }).current;
-  const visibleRangeRef = useRef(props.p6Seam?.onVisibleRange); visibleRangeRef.current = props.p6Seam?.onVisibleRange;
+  const [portraitViewability] = useState(() => ({ itemVisiblePercentThreshold: 30, minimumViewTime: 180 }));
+  const visibleRangeRef = useRef(props.p6Seam?.onVisibleRange); useSyncRef(visibleRangeRef, props.p6Seam?.onVisibleRange);
+  const sourceIndexes = useMemo(() => new Map(mapped.map((item, index) => [item.id, index])), [mapped]);
+  const sourceIndexesRef = useRef(sourceIndexes); useSyncRef(sourceIndexesRef, sourceIndexes);
   // One function for the life of the list: React Native refuses a FlatList whose `onViewableItemsChanged` changes on the fly ("Changing
   // onViewableItemsChanged on the fly is not supported", in development builds and on the web), so the current guard is read through a ref.
-  const currentListRef = useRef(currentList); currentListRef.current = currentList;
-  const onVisibleRows = useCallback(({ viewableItems }: { viewableItems: ViewToken<MarketplaceItem>[] }) => {
+  const currentListRef = useRef(currentList); useSyncRef(currentListRef, currentList);
+  const onVisibleRows = useCallback(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
     if (!currentListRef.current()) return;
     const shown = viewableItems.filter(token => token.isViewable);
     const next = new Set(shown.slice(0, 6).map(token => token.item.id));
     setPortraitIds(current => current.size === next.size && [...next].every(id => current.has(id)) ? current : next);
     // P6: the rows on screen get their optional details (relation, publisher), not only the first hundred of the list.
-    const indexes = shown.map(token => token.index).filter((index): index is number => typeof index === 'number' && index >= 0);
+    // A section, publication promotion or point-free lens changes display indexes, never the P6 source indexes.
+    const indexes = shown.map(token => sourceIndexesRef.current.get(token.item.id)).filter((index): index is number => index !== undefined);
     if (indexes.length) visibleRangeRef.current?.(Math.min(...indexes), Math.max(...indexes));
   }, []);
   useEffect(() => { setPortraitIds(new Set()); }, [props.scopeKey]);
-  const showPortraits = focused && !cardShown && sheetIndex === SNAP.full;
+  const showPortraits = focused && !cardShown && sheetIndex > SNAP.peek;
   const renderItem = useCallback(({ item, index }: ListRenderItemInfo<MarketplaceItem>) =>
     <DiscoveryRow item={item} index={index} animate={appearRef.current.isNew(keyOf(item))} relation={relation(item)} onOpen={openItem}
-      portraitVisible={showPortraits && portraitIds.has(item.id)}
+      portraitVisible={showPortraits && (portraitIds.has(item.id) || index < 6)}
       section={sectionsRef.current.get(index)} />, [relation, openItem, showPortraits, portraitIds]);
 
   // The count says what is listed, honestly: under a map area, the area's tasks and, apart, those with no point at all;
@@ -1248,51 +1400,63 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   const exactListed = p6Counts?.listed ?? listed.length;
   const exactInArea = p6Counts?.inArea ?? inArea.length;
   const exactWithoutPoint = p6Counts?.withoutPoint ?? withoutPoint.length;
-  const exactPinless = view.where === 'remote' ? 0 : p6Counts?.withoutPoint ?? mappedWithoutPin;
-  // "Nisu na mapi": the number is the server's own count of the tasks that have no point (never counted from what happens to be loaded), the list shows
-  // those of them that are loaded, and while some are still to come on later pages they are asked for, one page at a time, until they are all here.
+  // The current P6 ALL contract counts section=1 as withoutPoint, but ALL puts every row in section=0.
+  // Its zero is not an exact count of point-free work. Until a complete page set is present, do not invent a total.
+  const pinlessCountKnown = !p6WholeList || !p6?.pageHasMore && mapped.length >= (p6Counts?.listed ?? mapped.length);
+  const exactPinless = view.where === 'remote' ? 0 : p6WholeList ? mappedWithoutPin : p6Counts?.withoutPoint ?? mappedWithoutPin;
+  // Continue through the same authorized pages until the point-free section is complete. An unknown
+  // ALL total must not hide later point-free rows or stop after a page containing only mapped work.
   const offMapNeeded = offMap ? exactPinless : 0;
-  const offMapMore = !!p6 && offMap && !loading && !refreshing && !error && p6.pageHasMore && !p6.loadingMore && listed.length < offMapNeeded;
-  useEffect(() => { if (offMapMore && currentList()) p6?.onNextPage(); }, [offMapMore, listed.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const offMapMore = !!p6 && offMap && !loading && !refreshing && !error && p6.pageHasMore && !p6.loadingMore
+    && (!pinlessCountKnown || listed.length < offMapNeeded);
+  useEffect(() => { if (offMapMore && currentList()) p6?.onNextPage(); }, [offMapMore, listed.length, mapped.length]); // eslint-disable-line react-hooks/exhaustive-deps
   // The way in is a row under the count, only while some tasks are not on the map; the way out is its capsule. When nothing is left off the map (the
   // conditions changed, the remote filter came on) the choice has nothing to say and goes.
-  useEffect(() => { if (offMap && !loading && !refreshing && !error && !props.collectionStatus && exactPinless === 0) setOffMap(false); }, [offMap, loading, refreshing, error, props.collectionStatus, exactPinless]);
+  useEffect(() => { if (offMap && !loading && !refreshing && !error && !props.collectionStatus && pinlessCountKnown && exactPinless === 0) setOffMap(false); }, [offMap, loading, refreshing, error, props.collectionStatus, exactPinless, pinlessCountKnown]);
 
   // The one state view: reading, not read, nothing here, nothing for these conditions, nothing at all. The map and the list always show every
-  // published task (owner, 2026-10-07): an empty list is never about the person's profile, only about where the map stands and what is searched.
+  // published task (owner, 2026-10-07); the explicit 'Za mene' subset also requires a current confirmed worker profile.
   // Tasks under these conditions exist elsewhere when the legacy read holds them, or when P6's whole-filter count says so.
   const elsewhere = p6 ? (p6.counts?.mapped ?? 0) > 0 : mapped.length > 0;
-  const conditionsOn = !!view.query.trim() || discoveryFiltered(view) || !!view.place;
+  const conditionsOn = !!view.query.trim() || (p6 ? conditionCount > 0 : discoveryFiltered(view)) || !!view.place;
+  // P6 opens on "Na lokaciji" (remote work has no map point), and "Poništite filtere" returns to exactly that. When it is the only
+  // condition, that reset changed nothing and a remote-only worker stayed on "0 zadataka" with a button that did nothing: the way on
+  // is to show the remote tasks as well.
+  const onlyOnsite = !!p6 && view.where === 'onsite' && conditionCount === 1;
+  const showBothModes = () => toggle({ where: 'any' });
   // "Za mene" on, and nothing else narrowing the list: what the person asked for is what leaves nothing, and the way on is every task again.
   const emptyKey = JSON.stringify([props.scopeKey, query, price, when, where, freePlaces, chosenPlace, dates, forMeOn, offMap]);
   type EmptyDescriptor = { kind: 'place'; point: boolean } | { kind: 'forMe' | 'filtered' | 'none' };
-  const confirmedEmpty = useRef<{ key: string; value: EmptyDescriptor | null }>({ key: emptyKey, value: null });
-  if (confirmedEmpty.current.key !== emptyKey) confirmedEmpty.current = { key: emptyKey, value: null };
-  const heldEmpty = refreshing && !loading && !error && !props.collectionStatus ? confirmedEmpty.current.value : null;
+  // Confirmed after commit and kept as state; a changed key reads as nothing confirmed yet (WI-40).
+  const [confirmedEmpty, setConfirmedEmpty] = useState<{ key: string; value: EmptyDescriptor | null }>({ key: emptyKey, value: null });
+  const confirmedValue = confirmedEmpty.key === emptyKey ? confirmedEmpty.value : null;
+  const heldEmpty = refreshing && !loading && !error && !props.collectionStatus ? confirmedValue : null;
   const computedState: DiscoveryListStateKind = loading || (refreshing && !heldEmpty) || props.collectionStatus === 'loading' || offMapMore || (offMap && !!p6?.loadingMore && !listed.length) ? { kind: 'loading' }
-    : error || props.collectionStatus === 'error' ? { kind: 'error', onRetry: refreshList }
+    : error || props.collectionStatus === 'error' ? { kind: 'error', onRetry: refreshList, errorReason: props.errorReason }
       // Only the map's area or its one point leaves nothing: the tasks are elsewhere on the map, one move or one tap away.
       : (pinPlace || area) && elsewhere && !offMap ? { kind: 'place', point: !!pinPlace, onShowAll: showAll }
-        : forMeOn && !conditionsOn ? { kind: 'forMe', onShowAll: () => chooseScope('all') }
-          : conditionsOn ? { kind: 'filtered', onClear: reset }
-            : { kind: 'none', onRefresh: refreshList, onNew: props.onNew };
+        : forMeOn && !conditionsOn ? { kind: 'forMe', onShowAll: () => chooseScope('all'), onWorkProfile: props.onWorkProfile }
+          : onlyOnsite ? { kind: 'filtered', onsite: true, onClear: showBothModes }
+            : conditionsOn ? { kind: 'filtered', remote: where === 'remote', onClear: reset }
+              : { kind: 'none', onRefresh: refreshList, onNew: props.onNew };
   // Keep the last confirmed empty picture during a map pan, just as the coordinator retains its rows.
   // Store facts only: callbacks always belong to this render and account; a first read still shows loading.
   const listState: DiscoveryListStateKind = !heldEmpty ? computedState
     : heldEmpty.kind === 'place' ? { ...heldEmpty, onShowAll: showAll }
-      : heldEmpty.kind === 'forMe' ? { kind: 'forMe', onShowAll: () => chooseScope('all') }
-        : heldEmpty.kind === 'filtered' ? { kind: 'filtered', onClear: reset }
+      : heldEmpty.kind === 'forMe' ? { kind: 'forMe', onShowAll: () => chooseScope('all'), onWorkProfile: props.onWorkProfile }
+        : heldEmpty.kind === 'filtered' ? onlyOnsite ? { kind: 'filtered', onsite: true, onClear: showBothModes } : { kind: 'filtered', remote: where === 'remote', onClear: reset }
           : { kind: 'none', onRefresh: refreshList, onNew: props.onNew };
   useLayoutEffect(() => {
     if (loading || refreshing || props.collectionStatus || offMapMore || p6?.loadingMore) return;
-    confirmedEmpty.current.value = error || listed.length || computedState.kind === 'loading' || computedState.kind === 'error' ? null
+    const value: EmptyDescriptor | null = error || listed.length || computedState.kind === 'loading' || computedState.kind === 'error' ? null
       : computedState.kind === 'place' ? { kind: 'place', point: computedState.point } : { kind: computedState.kind };
+    setConfirmedEmpty(previous => previous.key === emptyKey && sameEmpty(previous.value, value) ? previous : { key: emptyKey, value });
   });
   const empty = <View style={s.empty}><DiscoveryListState state={listState} clearAllLabel={CLEAR_ALL} compact={mapShown} /></View>;
   // A time choice leaves out the tasks whose schedule names no day; the list says how many instead of hiding them silently.
   const footer = undated ? <View key={extent.sequence} onLayout={event => {
     if (!currentSheet() || currentExtent.current !== extent) return;
-    extent.footer = event.nativeEvent.layout.height; tryRestore();
+    measure('footer', event.nativeEvent.layout.height); tryRestore();
   }}><T variant="note" tone="muted" style={s.undated}>{undatedWords(undated)}</T></View> : null;
 
   const line = countLineWords({ status: loading ? 'loading' : error ? 'error' : 'ready', listed: exactListed, inArea: exactInArea,
@@ -1300,32 +1464,42 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   const collectionWords = props.collectionStatus === 'loading' ? 'Učitavamo ostale zadatke…'
     : props.collectionStatus === 'error' ? 'Ostali zadaci nisu učitani' : null;
   const replacingWords = refreshing && !loading ? 'Osvežavamo zadatke…' : null;
-  // With "Nisu na mapi" on the list is those tasks alone, and the top line counts exactly them.
-  const shownCount = offMap && !loading && !error ? exactPinless : exactListed;
-  const spoken = replacingWords ?? collectionWords ?? (offMap && !loading && !error ? `${countWords(shownCount)} · ${OFF_MAP_CHIP.toLocaleLowerCase('sr-Latn-RS')}` : `${line.words}${line.extra}`);
+  // The focused point-free list distinguishes an exact total from a still-partial loaded count.
+  // On the map (where !== 'remote' and !offMap), count only tasks with a map point (or in the map area), never remote tasks.
+  const mapTaskCount = area || pinPlace ? exactInArea : Math.max(0, exactListed - exactPinless);
+  const shownCount = offMap && !loading && !error ? exactPinless : view.where === 'remote' ? exactListed : mapTaskCount;
+  const offMapCountWords = pinlessCountKnown ? countWords(shownCount) : `${OFF_MAP_CHIP} · učitano: ${listed.length}`;
+  const spoken = replacingWords ?? collectionWords ?? (offMap && !loading && !error
+    ? pinlessCountKnown ? `${offMapCountWords} · ${OFF_MAP_CHIP.toLocaleLowerCase('sr-Latn-RS')}` : offMapCountWords : `${line.words}${line.extra}`);
   // The top edge is a glanceable count of the actual list. Area and pinless context remain in its
   // accessible name, the search summary and the list's own section heading.
   const count = <T variant="note" style={s.count}>
-    {replacingWords ?? collectionWords ?? (loading || error ? line.words : shownCount ? countWords(shownCount) : 'Nema zadataka')}
+    {replacingWords ?? collectionWords ?? (loading || error ? line.words : offMap ? offMapCountWords : countWords(shownCount))}
   </T>;
   // The server reads the open tasks newest first (UX plan 2.14), and says so over the list: only a P6 page that holds more than one.
   const sorted = !!p6 && !loading && !refreshing && !error && !collectionWords && shownCount > 1;
+  const sortedWords = !offMap && inArea.length > 0 && withoutPoint.length > 0 ? 'Najnovije prvo u odeljku' : NEWEST_FIRST;
   // A passive map pan must not grow the top bar or move its chips. Its reset belongs beside the list count.
   const areaOnly = !!area && !view.place && !view.query.trim() && !pinPlace;
-  // What the pill says is searched (a place, words, one point), and its "×" ("Prikaži sve zadatke") takes all of that away in one step. A place has taken
+  // The filter control summarizes a selected place, words or one point; its "×" takes that context away in one step. A place has taken
   // over the area, so it goes with the area; words alone leave the area as it was (the list still follows the map); a point and the area go through the reader's own command.
-  const searchedWords = areaOnly ? null : searchWords(view);
+  const searchedWords = appliedMapPlace ? searchWords({ ...view, place: appliedMapPlace.label }) : areaOnly ? null : searchWords(view);
   const clearSearch = () => {
     const words = view.query.trim() !== '';
-    if (view.place) { toggle({ place: null, query: '', area: null, pinPlace: null }); return; }
+    if (appliedMapPlace || view.place) {
+      setAppliedMapPlace(null); pendingMapPlace.current = null; setGeocodedTarget(null);
+      toggle({ place: null, query: '', area: null, pinPlace: null }); return;
+    }
     if (words) toggle({ query: '' });
     if (pinPlace || (!words && area)) showAll();
   };
   // The row under the top line (the way in to "Nisu na mapi"): only while some are not on the map and the list is the whole list.
-  const showOffMap = !offMap && !loading && !refreshing && !error && !collectionWords && exactPinless > 0;
+  const showOffMap = !offMap && where !== 'remote' && !loading && !refreshing && !error && !collectionWords
+    && (!pinlessCountKnown || exactPinless > 0);
+  const offMapEntryWords = pinlessCountKnown ? offMapWords(exactPinless) : OFF_MAP_CHIP;
   const openOffMap = () => { userIntent?.(); retireCameraIntent(); retireListFocus(); clearSelection(); setOffMap(true); setSheetIndex(SNAP.half); };
   // iOS has no live region: a screen reader hears the new count once the list's area has stayed still for a second.
-  const spokenRef = useRef(spoken); spokenRef.current = spoken;
+  const spokenRef = useRef(spoken); useSyncRef(spokenRef, spoken);
   const whereKey = JSON.stringify([area ?? null, pinPlace ?? null]), lastWhere = useRef(whereKey);
   useEffect(() => {
     if (lastWhere.current === whereKey) return;
@@ -1343,48 +1517,62 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     onLayout={event => { const next = Math.ceil(event.nativeEvent.layout.height); if (next > 0) setPeek(current => current === next ? current : next); }}>
     <View testID="discovery-list-header-lead" onLayout={event => {
       const next = Math.ceil(event.nativeEvent.layout.height) + sys.space.sm;
-      if (next > sys.space.sm) setHeaderLeadHeight(current => current === next ? current : next);
+      const capped = Math.min(next, 96);
+      if (capped > sys.space.sm) setHeaderLeadHeight(current => current === capped ? current : capped);
     }}>
     <View style={s.grab} />
     {/* A polite live region: TalkBack hears the count when it changes (a new area, a new read), without moving its focus. */}
     <View style={s.countLine}>
-    <Press testID="list-count" accessibilityRole="button" accessibilityLabel={spoken} accessibilityValue={sorted ? { text: NEWEST_FIRST } : undefined}
-      accessibilityState={{ expanded: sheetIndex > SNAP.peek, busy: loading || refreshing }} accessibilityHint={handleHint(sheetIndex)} accessibilityLiveRegion="polite"
-      haptic="select" scaleTo={sys.motion.scale.row} onPress={cycleSheet} style={s.countRow}>
-      {count}{sorted && !areaOnly ? <T variant="note" tone="muted" style={s.sortedBy}>{NEWEST_FIRST}</T> : null}
+    <Press testID="list-count" accessibilityRole="button" accessibilityLabel={spoken} accessibilityValue={sorted ? { text: sortedWords } : undefined}
+      accessibilityState={{ expanded: sheetIndex > SNAP.peek, busy: loading || refreshing }} accessibilityHint={handleHint(sheetIndex)} accessibilityLiveRegion="polite" scaleTo={sys.motion.scale.row} onPress={cycleSheet} style={s.countRow}>
+      {count}{sheetIndex > SNAP.peek && sorted && !areaOnly && !pillShown ? <T variant="note" tone="muted" style={s.sortedBy}>{sortedWords}</T> : null}
     </Press>
-    {areaOnly ? <Press testID="clear-map-area" accessibilityRole="button" accessibilityLabel="Prikaži sve zadatke"
-      haptic="select" hitSlop={0} onPress={showAll} style={s.areaReset}>
+    {/* Always in its place while the list is up, quiet during a read, so the count line never shifts when the read ends. */}
+    {sheetIndex > SNAP.peek ? <Press testID="discovery-refresh" accessibilityRole="button" accessibilityLabel="Osvežite zadatke"
+      accessibilityState={{ disabled: loading || refreshing }} disabled={loading || refreshing} scaleTo={sys.motion.scale.button} hitSlop={0} onPress={refreshList} style={[s.headerIcon, (loading || refreshing) && s.headerIconQuiet]}>
+      <Glyph name="refresh" size={20} tone="green" />
+    </Press> : null}
+    </View>
+    {areaOnly ? <Press testID="clear-map-area" accessibilityRole="button" accessibilityLabel="Prikažite sve zadatke" hitSlop={0} onPress={showAll} style={s.areaReset}>
       <T variant="note" style={s.areaResetText}>Sve oblasti</T>
     </Press> : null}
-    </View>
-    {/* The way to the tasks that are not on the map: a quiet row under the count, which raises the list and shows only them. The number is the server's own. */}
-    {showOffMap ? <Press testID="off-map-entry" accessibilityRole="button" accessibilityLabel={`${offMapWords(exactPinless)}. Prikaži samo te zadatke.`}
-      haptic="select" scaleTo={sys.motion.scale.row} onPress={openOffMap} style={s.offMapRow}>
-      <T variant="note" style={s.offMapText}>{offMapWords(exactPinless)}</T><Glyph name="caret-right" size={16} tone="muted" />
+    {/* The focused point-free list remains reachable even before an ALL page set has a known count. */}
+    {showOffMap ? <Press testID="off-map-entry" accessibilityRole="button" accessibilityLabel={`${offMapEntryWords}. Prikažite samo te zadatke.`} scaleTo={sys.motion.scale.row} onPress={openOffMap} style={s.offMapRow}>
+      <T variant="note" style={s.offMapText}>{offMapEntryWords}</T><Glyph name="caret-right" size={16} tone="muted" />
     </Press> : null}
     </View>
+    {p6?.mapRead && (p6.mapRead.loading || p6.mapRead.error) ? <View style={s.mapRecovery}>
+      <T variant="note" tone="muted" accessibilityLiveRegion="polite">{p6.mapRead.loading
+        ? 'Učitavamo oznake na mapi…' : p6.map.markers.length
+          ? 'Oznake zadataka na mapi nisu osvežene.' : 'Oznake zadataka na mapi nisu učitane.'}</T>
+      <Press accessibilityRole="button" accessibilityLabel="Pokušajte ponovo sa mapom" hitSlop={0}
+        accessibilityState={{ disabled: p6.mapRead.loading, busy: p6.mapRead.loading }} disabled={p6.mapRead.loading}
+        onPress={p6.mapRead.loading ? undefined : p6.mapRead.onRetry} style={s.mapRetry}>
+        <T variant="action" style={p6.mapRead.loading ? s.mapRetryBusy : s.relationsRetryText}>Pokušajte ponovo sa mapom</T>
+      </Press>
+    </View> : null}
     {props.collectionStatus === 'error' ? <View style={s.relationsRecovery}>
-      <T variant="note" style={s.relationsMessage}>Tvoj zadatak je objavljen. Osveži listu da vidiš i ostale.</T>
-      <Press accessibilityRole="button" accessibilityLabel="Osveži ostale zadatke" onPress={refreshList}
-        style={s.relationsRetry}><T variant="action" style={s.relationsRetryText}>Osveži</T></Press>
+      <T variant="note" style={s.relationsMessage}>Vaš zadatak je objavljen. Osvežite listu da vidite i ostale.</T>
+      <Press accessibilityRole="button" accessibilityLabel="Osvežite ostale zadatke" onPress={refreshList}
+        style={s.relationsRetry}><T variant="action" style={s.relationsRetryText}>Osvežite</T></Press>
     </View> : null}
     {props.publicationUnavailable ? <View style={s.relationsRecovery}>
       <T variant="note" style={s.relationsMessage}>{props.publicationUnavailable === 'missing'
         ? 'Objavljen zadatak trenutno nije dostupan u pretrazi.' : 'Prikaz objavljenog zadatka nije potvrđen.'}</T>
-      {props.onOpenPublishedTask ? <Press accessibilityRole="button" accessibilityLabel="Otvori moj objavljen zadatak"
-        onPress={props.onOpenPublishedTask} style={s.relationsRetry}><T variant="action" style={s.relationsRetryText}>Otvori moj zadatak</T></Press> : null}
+      {props.onOpenPublishedTask ? <Press accessibilityRole="button" accessibilityLabel="Otvorite Vaš objavljen zadatak"
+        onPress={props.onOpenPublishedTask} style={s.relationsRetry}><T variant="action" style={s.relationsRetryText}>Otvorite Vaš zadatak</T></Press> : null}
     </View> : null}
     {!loading && !error && items.length > 0 && props.relationsError ? <View style={s.relationsRecovery}>
-      <T variant="note" tone="muted" style={s.relationsMessage}>Tvoj status uz zadatke nije učitan.</T>
-      <Press accessibilityRole="button" accessibilityLabel="Proveri status zadataka" onPress={refreshList}
-        style={s.relationsRetry}><T variant="action" style={s.relationsRetryText}>Proveri</T></Press>
+      <T variant="note" tone="muted" style={s.relationsMessage}>Vaš status uz zadatke nije učitan.</T>
+      <Press accessibilityRole="button" accessibilityLabel="Proverite status zadataka" onPress={refreshList}
+        style={s.relationsRetry}><T variant="action" style={s.relationsRetryText}>Proverite</T></Press>
     </View> : null}
+    {/* Within the measured, scrolling header: no overlay over map controls, and both readers use the same explanation. */}
   </View>;
 
   return <TaskAgeContext.Provider value={ageOf}><DistanceFromContext.Provider value={nearby.me}><SafeAreaView edges={['top']} style={s.screen}>
     {/* Search is this screen's header. Identity belongs to Home; the existing account/publication entries stay in Još. */}
-    <BlurTargetView ref={searchBlurTarget} testID="discovery-body" style={s.body} onLayout={event => { const next = Math.round(event.nativeEvent.layout.height); if (next > 0) setBodyHeight(next); }}>
+    <View ref={searchBlurTarget} testID="discovery-body" style={s.body} onLayout={event => { const next = Math.round(event.nativeEvent.layout.height); if (next > 0) setBodyHeight(next); }}>
       {/* The map is the whole screen at every height of the list. When the list is all the way up it covers the map and the map locks; a tap on what
           is left of it (a gap by the tools) lowers the list to half. */}
       <View testID="discovery-map-layer" style={StyleSheet.absoluteFill}>
@@ -1397,7 +1585,8 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
           onPublicationCameraConsumed={consumeCameraIntent} onPublicationCameraRetired={retireCameraIntent}
           initialWorkArea={props.initialWorkArea} onInitialWorkAreaHandled={props.onInitialWorkAreaHandled}
           viewport={view.viewport} scopeKey={props.scopeKey} onSelect={select} onSelectPlace={selectPlace} onClear={clearSelection}
-          onViewport={viewport => change({ viewport })} onArea={followArea} fitTo={fit} centerNearby={nearby.target} me={nearby.me} onNearbyConsumed={nearby.consume}
+          onViewport={viewport => change({ viewport })} onArea={followArea} fitTo={fit} centerNearby={geocodedTarget ?? nearby.target} me={nearby.me}
+          onNearbyConsumed={key => { if (key < 0) setGeocodedTarget(current => current?.key === key ? null : current); else nearby.consume(key); }}
           onFitted={key => setFit(current => current?.key === key ? null : current)}
           onList={() => { userIntent?.(); setSheetIndex(SNAP.full); }} sheetTop={position} toolsBottom={toolsBottom} fitBottom={fitBottom} nearbyFitBottom={nearbyFitBottom}
           listDetent={cameraListDetent}
@@ -1414,13 +1603,12 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
         <Surface kind="float" style={[s.locate, { top: Math.round((footerRow - CONTROL_SIZE) / 2) }]}>
           <Press testID="locate" accessibilityRole="button" accessibilityLabel="Moja lokacija"
             accessibilityHint="Jednom koristi lokaciju da centrira mapu. Ne čuva je i ne menja uslove pretrage."
-            accessibilityState={{ disabled: nearby.busy, busy: nearby.busy }} disabled={nearby.busy}
-            haptic="select" scaleTo={sys.motion.scale.button} hitSlop={2} onPress={findNearby} style={s.locateTouch}>
+            accessibilityState={{ disabled: nearby.busy, busy: nearby.busy }} disabled={nearby.busy} scaleTo={sys.motion.scale.button} hitSlop={2} onPress={findNearby} style={s.locateTouch}>
             {nearby.busy ? <ActivityIndicator size="small" color={sys.color.ink} /> : <Crosshair size={22} color={sys.color.ink} />}
           </Press>
         </Surface>
       </Animated.View> : null}
-      <DiscoveryListSheet key={nativeMountKey} index={sheetIndex} snapPoints={sheetSnapPoints} position={position} reduced={reduced}
+      <DiscoveryListSheet key={nativeMountKey} index={sheetIndex} snapPoints={sheetSnapPoints} position={position} animatedIndex={sheetAnimatedIndex} reduced={reduced}
         compactTop={listTop} capsuleSpace={capsuleSpace}
         // Gorhom's `index` effect returns early while `animateOnMount` is set and its mount animation has not FINISHED (an interrupted one never
         // sets `didAnimateOnMount`), and nothing re-runs it: a later request for another detent is lost, React says FULL and the native sheet stays
@@ -1429,13 +1617,13 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
         animateOnMount={nativeMountKey === 1 && !props.p6Seam}
         onIndex={onIndex} onAnimate={onSheetAnimate} header={scrollHeader ? null : header}
         sunk={cardShown}>
-        <DiscoveryScrollReadiness owner={coverageOwner.sequence} extent={extent.sequence} command={sheetCommand.current.sequence}
-          requestedIndex={sheetIndex} pendingRequest={sheetCommand.current.pending} onReady={receiveListReady} chromeOffset={chromeOffset}>
+        <DiscoveryScrollReadiness owner={coverageOwner.sequence} extent={extent.sequence} command={sheet.sequence}
+          requestedIndex={sheetIndex} pendingRequest={sheet.pending} onReady={receiveListReady} chromeOffset={chromeOffset}>
         {/* The content drag raises the sheet, then scrolls the list; at offset zero a downward drag lowers it again.
-            An onRefresh prop makes Gorhom reserve that FULL gesture for refresh. Refresh is an explicit menu action. */}
+            An onRefresh prop makes Gorhom reserve that FULL gesture for refresh. Refresh has its own action beside the list count. */}
         <CellLayoutContext.Provider value={cellLayoutContext}>
         <BottomSheetFlatList<MarketplaceItem> ref={listRef} data={listed} keyExtractor={keyOf} renderItem={renderItem} CellRendererComponent={DiscoveryCell}
-          scrollEventsHandlersHook={useDiscoveryScrollEvents}
+          scrollEventsHandlersHook={discoveryScrollEventsHook}
           style={[listWindow > 0 ? { height: listWindow, flexGrow: 0, flexShrink: 0 } : undefined, listMotion]}
           viewabilityConfig={portraitViewability} onViewableItemsChanged={onVisibleRows}
           ListHeaderComponent={<View testID="discovery-scrolling-header" style={s.scrollingHeader}>
@@ -1452,66 +1640,64 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
           }}
           onScrollBeginDrag={() => { interacted.current = true; trace('drag', currentSheet(), listReady.current, restore.current ?? -1, offset.current); tracedScroll.current = null; if (currentList()) { userIntent?.(); restore.current = null; } }}
           keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}
-          // The floating "Mapa" stands over the list's end at the full height, and the bottom navigation over its lower part from half height up;
-          // the end scrolls clear of both (`endPadding`).
+          // The bottom navigation overlays the lower list; the last card clears it through `endPadding`.
           contentContainerStyle={listPadding}
           // Six cards are more than one phone screen of this card; the window stays modest so a fast
           // scroll fills in quickly without holding the whole list mounted.
           initialNumToRender={6} maxToRenderPerBatch={6} windowSize={7} removeClippedSubviews={CLIP_OFFSCREEN}
-          ItemSeparatorComponent={Separator} ListEmptyComponent={empty} ListFooterComponent={footer} />
+          ItemSeparatorComponent={Separator} ListEmptyComponent={empty ?? undefined} ListFooterComponent={footer ?? undefined} />
         </CellLayoutContext.Provider>
         </DiscoveryScrollReadiness>
       </DiscoveryListSheet>
-      <DiscoverySearchBar where={searchedWords} onBack={props.onBack}
-        onSearch={() => openPanel('search')} onMore={() => { Keyboard.dismiss(); setMore(true); }}
+      <DiscoverySearchBar where={searchedWords}
+        // With the list lowered there is no tab bar: the arrow leaves the map for the previous screen (owner, 26.11.2026).
+        onBack={bar ? sheetIndex === SNAP.peek && !cardShown ? props.onBack : undefined : props.onBack}
         onClearWhere={searchedWords ? clearSearch : undefined}
         filters={{ count: conditionCount, onPress: () => openPanel('filters') }}
         onLayout={bottom => { setToolsBottom(current => current === bottom ? current : bottom); setToolsMeasured(true); }}
         onSearchLayout={bottom => setSearchBottom(current => current === bottom ? current : bottom)}
         motion={{ sheetTop: position, offset: chromeOffset, compactTop: listTop, capsules: capsuleSpace, hidden: chipsHidden }}
-        chips={chipRow}
+        chips={cardShown ? undefined : chipRow}
         below={<>
           {canLocate && nearby.message ? <NearbyNotice message={nearby.message} onSettings={nearby.settings} /> : null}
           {props.forMeRefused ? <ForMeNotice message={FOR_ME_REFUSED} entry={WORK_PROFILE_ENTRY} onEntry={props.onWorkProfile}
             onClose={() => props.onDismissForMeRefused?.()} /> : null}
         </>} />
-      {/* At the full height the same map is one tap away: a floating dark-green "Mapa" that lowers the list to its top line.
-          It fades in and out only when motion is allowed; under reduced motion it is simply there. */}
-      {pillFade.mounted ? <NativeAnimated.View pointerEvents={pillShown ? 'box-none' : 'none'} style={[s.mapPillRow, { bottom: sys.space.base + barHeight, opacity: pillFade.opacity }]}
-        accessibilityElementsHidden={!pillShown} importantForAccessibility={pillShown ? 'auto' : 'no-hide-descendants'}>
-        <Surface kind="float" style={[s.mapPillSurface, emptyOverMap && s.mapPillQuiet]}>
-          <Press accessibilityRole="button" accessibilityLabel="Mapa" accessibilityHint="Spušta listu i prikazuje mapu." haptic="select" scaleTo={sys.motion.scale.button}
-            onPress={() => { userIntent?.(); setSheetIndex(SNAP.peek); }} style={s.mapPill}>
-            <Glyph name="map" size={20} tone={emptyOverMap ? 'green' : 'onGreen'} on />
-            <T variant="action" style={[s.mapPillText, emptyOverMap && s.mapPillQuietText]}>Mapa</T>
-          </Press>
-        </Surface>
-      </NativeAnimated.View> : null}
+      {/* Mapa floats at the bottom centre while the list covers the map (owner, 26.11.2026). */}
+      {pillFade.mounted ? <NativeAnimated.View pointerEvents={pillShown ? 'box-none' : 'none'} style={[s.mapPillFloat, { bottom: sys.space.base + barHeight, opacity: pillFade.opacity }]}
+      accessibilityElementsHidden={!pillShown} importantForAccessibility={pillShown ? 'auto' : 'no-hide-descendants'}>
+      <Surface kind="float" style={[s.mapPillSurface, emptyOverMap && s.mapPillQuiet]}>
+        <Press accessibilityRole="button" accessibilityLabel="Mapa" accessibilityHint="Spušta listu i prikazuje mapu." scaleTo={sys.motion.scale.button}
+      onPress={() => { userIntent?.(); setSheetIndex(SNAP.peek); }} style={s.mapPill}>
+        <Glyph name="map" size={20} tone={emptyOverMap ? 'green' : 'onGreen'} on />
+        <T variant="action" style={[s.mapPillText, emptyOverMap && s.mapPillQuietText]}>Mapa</T>
+        </Press>
+      </Surface>
+  </NativeAnimated.View> : null}
       {/* The next page of a long list is on its way. It is said over the list's end and not inside it, so the end the list measures (and the
           place a return restores to) never moves; a quiet line, since a spinner lives only inside a button. */}
       {paging ? <View pointerEvents="none" accessible accessibilityLabel={PAGING_WORDS} accessibilityLiveRegion="polite"
-        style={[s.pagingRow, { bottom: sys.space.base + barHeight + (pillShown ? 48 + sys.space.sm : 0) }]}>
+        style={[s.pagingRow, { bottom: sys.space.base + barHeight }]}>
         <Surface kind="float" style={s.paging}><T variant="note" style={s.pagingText}>{PAGING_WORDS}</T></Surface>
       </View> : null}
       {cardShown ? <DiscoveryPeek selectionKey={props.p6Seam?.peek?.key ?? (chosen ? `task:${chosen.id}` : `place:${place!.key}`)}
         item={chosen} place={placeTasks} placeTotalCount={props.p6Seam?.peek?.placeTotalCount} relation={relation} active={focused} bottomInset={cardBottom} reduced={reduced}
+        priceUnverified={props.p6Seam?.peek?.priceUnverified}
         maxHeight={previewMaxHeight}
         onOpen={openItem} onShowPlace={showPlace} onClose={clearSelection}
         onHeight={next => setCardHeight(current => current === next ? current : next)} /> : null}
-    </BlurTargetView>
+    </View>
     {panel ? <DiscoverySearchPanel blurTarget={searchBlurTarget} items={items} view={view} mine={relations?.owned} now={now} mapArea={view.viewport?.bounds ?? null}
       mode={panel} reduced={reduced} readiness={readiness} p6Search={props.p6Seam?.search} recent={recents.items}
+      placeScopeKey={props.scopeKey} appliedMapPlace={appliedMapPlace} onCenterPlace={centerOnConfirmedPlace} onOpenSearch={() => setPanel('search')}
       onApply={apply} onClose={() => setPanel(null)} onOpenTask={openItem} /> : null}
-    {more && focused ? <ActionSheet title="Još mogućnosti" reduced={reduced} onClose={() => setMore(false)} actions={[
-      ...(props.onNew ? [{ key: 'new', label: 'Objavi zadatak', icon: 'tasks' as const, onPress: props.onNew }] : []),
-      { key: 'profile', label: 'Moj profil', icon: 'person', onPress: props.onProfile },
-      { key: 'refresh', label: 'Osveži zadatke', icon: 'tasks', onPress: refreshList },
-      ...(props.onNotifications ? [{ key: 'notifications', label: 'Obaveštenja', icon: 'bell' as const, onPress: props.onNotifications }] : []),
-    ]} /> : null}
   </SafeAreaView></DistanceFromContext.Provider></TaskAgeContext.Provider>;
 }
 
 const s = StyleSheet.create({
+  mapRecovery: { paddingHorizontal: sys.space.md, paddingTop: sys.space.xs },
+  mapRetry: { alignSelf: 'flex-start', minHeight: layout.touch, minWidth: layout.touch, justifyContent: 'center' },
+  mapRetryBusy: { color: sys.color.muted },
   relationsRecovery: { flexDirection: 'row', alignItems: 'center', gap: sys.space.sm, paddingHorizontal: sys.space.md },
   relationsMessage: { flex: 1 },
   relationsRetry: { minHeight: 44, justifyContent: 'center', paddingHorizontal: sys.space.sm },
@@ -1529,9 +1715,11 @@ const s = StyleSheet.create({
   // Cancel the list's side inset so the moved header keeps the same measured width and cannot oscillate between modes.
   scrollingHeader: { marginHorizontal: -sys.space.lg },
   grab: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, marginTop: sys.space.sm, marginBottom: 0, backgroundColor: sys.color.lineStrong },
-  // Area reset is a separate target beside the handle; panning never adds another header row.
+  // Area reset is a separate row so the count and Mapa fit at 360 dp.
   countLine: { flexDirection: 'row', alignItems: 'center', gap: sys.space.md },
-  areaReset: { minHeight: 48, maxWidth: '50%', justifyContent: 'center', flexShrink: 0 },
+  headerIcon: { width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  publishSurface: { borderRadius: sys.radius.pill, backgroundColor: sys.color.orange, borderColor: sys.color.orange },
+  areaReset: { minHeight: 48, alignSelf: 'flex-start', justifyContent: 'center' },
   areaResetText: { color: sys.color.green, fontWeight: '600' },
   countRow: { flex: 1, minWidth: 0, minHeight: 48, paddingVertical: sys.space.sm, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     gap: sys.space.md, borderRadius: sys.radius.control },
@@ -1541,7 +1729,7 @@ const s = StyleSheet.create({
   // on the count's own left edge, with its caret right after the words.
   offMapRow: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: sys.space.xs, minHeight: 40, paddingRight: sys.space.sm },
   offMapText: { color: sys.color.ink, fontWeight: '500' },
-  // The list's own padding is `listPadding` (it also clears the floating "Mapa" and the bottom navigation).
+  // The list's own padding is `listPadding` (it clears the bottom navigation).
   empty: { flex: 1, paddingVertical: sys.space.sm },
   undated: { paddingTop: sys.space.base, textAlign: 'center' },
   // The heading of a group of tasks (on the map, remote, with no point): the list's own words, never a card. 24 above it (12 of the gap between cards and 12 of its own), 12 under it.
@@ -1550,16 +1738,15 @@ const s = StyleSheet.create({
   sectionFirst: { paddingTop: 0 },
   sectionTitle: { fontWeight: '600', color: sys.color.ink },
   sectionCount: { color: sys.color.muted, fontVariant: ['tabular-nums'] },
-  // Bottom-centre, just above the bottom navigation (it lies over the bottom of the screen while the list is at the full height); the row's
-  // `bottom` is set where it is drawn, from the navigation's height.
-  mapPillRow: { position: 'absolute', left: 0, right: 0, bottom: sys.space.base, alignItems: 'center' },
-  // The quiet note while the next page is read: where the "Mapa" pill stands, or just above it when that is on show (`bottom` is set where it is drawn).
+  headerIconQuiet: { opacity: 0.35 },
+  mapPillFloat: { position: 'absolute', alignSelf: 'center' },
+  // The quiet note while the next page is read, above the bottom navigation.
   pagingRow: { position: 'absolute', left: 0, right: 0, bottom: sys.space.base, alignItems: 'center' },
   paging: { paddingHorizontal: sys.space.base, paddingVertical: sys.space.sm, borderRadius: sys.radius.pill },
   pagingText: { color: sys.color.ink },
   // The green pill is a float like the rest: its own colour for ground and line, the system's shadow.
   mapPillSurface: { borderRadius: sys.radius.pill, backgroundColor: sys.color.green, borderColor: sys.color.green },
-  mapPill: { flexDirection: 'row', alignItems: 'center', gap: sys.space.sm, minHeight: 48 - 2, paddingHorizontal: sys.space.xl, borderRadius: sys.radius.pill },
+  mapPill: { flexDirection: 'row', alignItems: 'center', gap: sys.space.sm, minHeight: 48 - 2, paddingHorizontal: sys.space.md, borderRadius: sys.radius.pill },
   mapPillText: { color: sys.color.onGreen },
   mapPillQuiet: { backgroundColor: sys.color.surface, borderColor: sys.color.lineStrong },
   mapPillQuietText: { color: sys.color.green },

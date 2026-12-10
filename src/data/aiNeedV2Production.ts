@@ -4,12 +4,16 @@ import type {
   AiNeedEditConfirmed, AiNeedEditOpened, AiNeedMessage, AiNeedSafety,
   AiNeedTurnReceipt, AiNeedTurnStatus, AiNeedTurnRecovery, AiNeedV2Conversation, AiNeedV2Fact, AiNeedV2Review,
 } from '../contracts/aiNeedV2';
-import { MAX_NEED_FACT_V2_PAYLOAD, NEED_FACT_SCHEMA_V2, NEED_FACT_V2_DEFINITIONS, isNeedFactV2Key } from '../contracts/needFactsV2';
+import { MAX_AI_NEED_FACT_V2_PROPOSALS, MAX_NEED_FACT_V2_PAYLOAD, NEED_FACT_SCHEMA_V2, NEED_FACT_TURN_CAPABILITY_HEADER, NEED_FACT_TURN_CAPABILITY_VERSION, NEED_FACT_V2_DEFINITIONS, isNeedFactV2Key } from '../contracts/needFactsV2';
+import { decodeServiceHandoff } from '../contracts/serviceHandoff';
+import type { AiConversationIntent } from '../contracts/aiConversationIntent';
 import type { Ishod } from './ports';
 import { supabaseKlijent } from './supabaseClient';
+import { readPublicSupabaseConfig } from './publicSupabaseConfig';
 import { listOpenIntakes } from './aiOpenIntakes';
 import { sesijaSada } from '../store/sesija';
 import { aiAvailabilityFromSdkError, requestAiTurnStream, type AiTurnStreamOptions } from './aiNeedTurnStream';
+import { checkAiPreparedRecovery, resumeAiPreparedRecovery } from './aiPreparedRecovery';
 import { capabilityTerms } from '../lib/capabilityTerms';
 import { countryCode } from '../lib/market';
 import { locationPayloadFits, normalizeNeedLocation, normalizeTaskGeography } from '../lib/location';
@@ -17,6 +21,7 @@ import { failure as fail, positiveInteger, readOwnedResult, readReceipt, record,
   type ReceiptAccount } from './serverReceipt';
 
 const NEED_EDIT_COPY: Record<string, string> = {
+  PUBLISHED_TASK_EDIT_NOT_READY: 'Objavljivanje izmena trenutno nije dostupno. Postojeća objava nije promenjena; izmene ostaju u razgovoru.',
   NEED_EDIT_LOCKED_AFTER_FIRST_DOGOVOR:
     'Zadatak više ne može da se menja jer je već sklopljen Dogovor. Promene idu kroz izmenu Dogovora.',
   NEED_NOT_EDITABLE_PUBLIC_STATE: 'Ovaj zadatak trenutno nije u stanju u kom može da se menja.',
@@ -24,56 +29,57 @@ const NEED_EDIT_COPY: Record<string, string> = {
   NEED_NOT_OWNED: 'Samo vlasnik zadatka može da ga menja.',
   NOT_OWNER: 'Samo vlasnik zadatka može da ga menja.',
   NEED_NOT_FOUND: 'Zadatak nije pronađen.',
-  STALE_REVIEW_REQUIRED: 'Zadatak je u međuvremenu promenjen. Otvori ga ponovo i proveri podatke.',
-  NEED_EDIT_CONFLICT: 'Zadatak je u međuvremenu promenjen. Otvori ga ponovo i proveri podatke.',
-  EDIT_FACTS_REQUIRE_HUMAN_CONFIRMATION: 'Potvrdi sve podatke pre čuvanja izmena.',
-  REQUIRED_CONFIRMED_FACTS_MISSING: 'Nedostaju obavezni podaci. Dopuni ih pre čuvanja.',
+  STALE_REVIEW_REQUIRED: 'Zadatak je u međuvremenu promenjen. Otvorite ga ponovo i proverite podatke.',
+  NEED_EDIT_CONFLICT: 'Zadatak je u međuvremenu promenjen. Otvorite ga ponovo i proverite podatke.',
+  NEED_EDIT_BUSY: 'Razgovor o ovom zadatku trenutno obrađuje drugu radnju. Sačekajte kratko i osvežite prikaz pre ponovnog otvaranja izmene.',
+  EDIT_FACTS_REQUIRE_HUMAN_CONFIRMATION: 'Potvrdite podatke u pregledu pre čuvanja izmena.',
+  REQUIRED_CONFIRMED_FACTS_MISSING: 'Nedostaju obavezni podaci. Dopunite ih pre čuvanja.',
   NO_MATERIAL_CHANGE: 'Nijedan podatak nije promenjen.',
-  EDIT_CONVERSATION_NOT_CONFIRMABLE: 'Ova izmena više nije otvorena. Pokreni izmenu ponovo iz zadatka.',
+  EDIT_CONVERSATION_NOT_CONFIRMABLE: 'Ova izmena više nije otvorena. Pokrenite izmenu ponovo iz zadatka.',
   EDIT_CONVERSATION_NEED_MISMATCH: 'Ova izmena ne pripada ovom zadatku.',
-  MY_PRICE_AMOUNT_REQUIRED: 'Unesi cenu ili izaberi prikupljanje ponuda.',
-  FIXED_WINDOW_BOUNDS_REQUIRED: 'Termin mora imati početak i kraj.',
+  MY_PRICE_AMOUNT_REQUIRED: 'Unesite cenu ili izaberite prikupljanje ponuda.',
+  FIXED_WINDOW_BOUNDS_REQUIRED: 'Unesite početak termina. Kraj je opcioni; ako ga navedete, mora biti kasnije.',
 };
 
 
 const ERRORS: Readonly<Record<string, string>> = {
   ...NEED_EDIT_COPY,
-  IDENTITY_VERIFICATION_UNAVAILABLE: 'Provera identiteta nije dostupna. U pregledu ukloni taj uslov da nastaviš običnim zadatkom.',
-  AUTH_REQUIRED: 'Prijavi se da nastaviš.',
-  AUTH_ACCOUNT_CHANGED: 'Nalog je promenjen. Ponovo otvori razgovor.',
+  IDENTITY_VERIFICATION_UNAVAILABLE: 'Provera identiteta nije dostupna. U pregledu uklonite taj uslov da nastavite običnim zadatkom.',
+  AUTH_REQUIRED: 'Prijavite se da nastavite.',
+  AUTH_ACCOUNT_CHANGED: 'Nalog je promenjen. Ponovo otvorite razgovor.',
   CONVERSATION_NOT_FOUND: 'Razgovor nije pronađen.',
   CONVERSATION_NOT_OPEN: 'Ovaj razgovor više nije otvoren.',
   CONVERSATION_PURPOSE_MISMATCH: 'Ovaj razgovor ne pripada unosu zadatka.',
   CONVERSATION_SCHEMA_MISMATCH: 'Ovaj razgovor nije spreman za ovaj unos.',
   REQUESTER_PROFILE_NOT_READY: 'Profil za objavu zadataka nije spreman.',
-  NEED_REVISION_STALE: 'Zadatak je u međuvremenu promenjen. Ponovo proveri podatke.',
-  CLIENT_REQUEST_ID_INVALID: 'Zahtev nije ispravan. Ponovo otvori razgovor.',
-  AI_RATE_LIMITED: 'Zahtevi su trenutno ograničeni. Proveri ishod pre ponovnog pokušaja.',
-  AI_ACCESS_DENIED: 'Pristup razgovoru nije odobren. Ponovo otvori razgovor.',
+  NEED_REVISION_STALE: 'Zadatak je u međuvremenu promenjen. Ponovo proverite podatke.',
+  CLIENT_REQUEST_ID_INVALID: 'Zahtev nije ispravan. Ponovo otvorite razgovor.',
+  AI_RATE_LIMITED: 'Zahtevi su trenutno ograničeni. Proverite ishod pre ponovnog pokušaja.',
+  AI_ACCESS_DENIED: 'Pristup razgovoru nije odobren. Ponovo otvorite razgovor.',
   AI_SERVICE_UNAVAILABLE: 'AI trenutno nije dostupan.',
   [AI_CREDITS_UNAVAILABLE]: AI_CREDITS_UNAVAILABLE_COPY,
-  AI_REQUEST_ID_REUSED: 'Ovaj zahtev već pripada drugoj poruci. Proveri prethodni rezultat.',
-  CONVERSATION_NOT_ABANDONABLE: 'Ovaj razgovor više ne može da se napusti. Proveri njegovo stanje.',
-  CLIENT_REQUEST_ID_REUSED_WITH_DIFFERENT_SNAPSHOT: 'Ovaj zahtev već pripada drugom pregledu. Proveri sačuvano stanje.',
-  DRAFT_SAVE_BLOCKED_BY_SAFETY: 'Proveri zahtev pre čuvanja nacrta.',
-  FACT_NOT_FOUND: 'Podatak više nije dostupan. Osveži pregled.',
-  FACT_SUPERSEDED: 'Podatak je u međuvremenu promenjen. Osveži pregled.',
+  AI_REQUEST_ID_REUSED: 'Ovaj zahtev već pripada drugoj poruci. Proverite prethodni rezultat.',
+  CONVERSATION_NOT_ABANDONABLE: 'Ovaj razgovor više ne može da se napusti. Proverite njegovo stanje.',
+  CLIENT_REQUEST_ID_REUSED_WITH_DIFFERENT_SNAPSHOT: 'Ovaj zahtev već pripada drugom pregledu. Proverite sačuvano stanje.',
+  DRAFT_SAVE_BLOCKED_BY_SAFETY: 'Proverite zahtev pre čuvanja nacrta.',
+  FACT_NOT_FOUND: 'Podatak više nije dostupan. Osvežite pregled.',
+  FACT_SUPERSEDED: 'Podatak je u međuvremenu promenjen. Osvežite pregled.',
   // What the server actually raises on a correction or a confirmation (deep read 7.24). Each of these is
   // an answer "no, because…", not a lost reply, so it must not read "Ishod radnje nije potvrđen".
-  SUPERSEDED: 'Podatak je u međuvremenu promenjen. Osveži pregled.',
-  AI_NEED_DRAFT_BLOCKED: 'Proveri zahtev pre čuvanja nacrta.',
-  CONVERSATION_CLOSED: 'Ovaj razgovor je zatvoren. Otvori zadatak ponovo.',
+  SUPERSEDED: 'Podatak je u međuvremenu promenjen. Osvežite pregled.',
+  AI_NEED_DRAFT_BLOCKED: 'Proverite zahtev pre čuvanja nacrta.',
+  CONVERSATION_CLOSED: 'Ovaj razgovor je zatvoren. Otvorite zadatak ponovo.',
   CONVERSATION_NOT_EDITABLE: 'Ovaj razgovor više ne može da se menja.',
   FACT_SCOPE_NOT_EDITABLE: 'Ovaj podatak ne može da se menja ovde.',
-  LOCATION_EDITOR_REQUIRED: 'Mesto izmeni na mapi, u delu za lokaciju.',
-  CONFIRMED_PROVENANCE_INVALID: 'Ovaj podatak ne može da se potvrdi ovde. Izmeni ga, pa potvrdi.',
+  LOCATION_EDITOR_REQUIRED: 'Mesto izmenite na mapi, u delu za lokaciju.',
+  CONFIRMED_PROVENANCE_INVALID: 'Ovaj podatak ne može da se potvrdi ovde. Izmenite ga, pa potvrdite.',
   V2_FACT_DISPLAY_INVALID: 'Tekst nije ispravan ili je predugačak.',
-  V2_FACT_VALUE_REQUIRED: 'Unesi vrednost.',
-  V2_FACT_INTEGER_REQUIRED: 'Unesi ceo broj.',
+  V2_FACT_VALUE_REQUIRED: 'Unesite vrednost.',
+  V2_FACT_INTEGER_REQUIRED: 'Unesite ceo broj.',
   V2_FACT_TYPE_INVALID: 'Vrednost nije odgovarajućeg oblika.',
-  V2_FACT_ARRAY_ITEM_INVALID: 'Proveri listu: najviše 50 stavki, do 500 znakova po stavci.',
-  V2_FACT_TIMESTAMP_SHAPE_INVALID: 'Termin nije ispravan. Proveri datum i vreme.',
-  V2_TIMESTAMP_INVALID: 'Termin nije ispravan. Proveri datum i vreme.',
+  V2_FACT_ARRAY_ITEM_INVALID: 'Proverite listu: najviše 50 stavki, do 500 znakova po stavci.',
+  V2_FACT_TIMESTAMP_SHAPE_INVALID: 'Termin nije ispravan. Proverite datum i vreme.',
+  V2_TIMESTAMP_INVALID: 'Termin nije ispravan. Proverite datum i vreme.',
   V2_PRICE_INVALID: 'Iznos mora biti između 1 i 100.000.000 RSD.',
   V2_PEOPLE_INVALID: 'Broj ljudi mora biti između 1 i 50.',
   V2_EXPERIENCE_INVALID: 'Iskustvo može biti od 0 do 60 godina.',
@@ -83,16 +89,16 @@ const ERRORS: Readonly<Record<string, string>> = {
   V2_EXACT_ADDRESS_INVALID: 'Adresa može imati najviše 1.000 znakova.',
   V2_ACCESS_NOTES_INVALID: 'Napomena o pristupu može imati najviše 2.000 znakova.',
   V2_PRICE_MODE_INVALID: 'Cena može biti „moja cena“ ili „ponude“.',
-  V2_PRICE_BASIS_INVALID: 'Cena može biti „ukupno“ ili „po osobi“.',
-  V2_SCHEDULE_KIND_INVALID: 'Termin izmeni prirodnim jezikom kroz razgovor.',
-  V2_AREA_GEOGRAPHY_INVALID: 'Lokaciju izmeni kroz razgovor.',
-  V2_STATIONARY_GEOGRAPHY_INVALID: 'Lokaciju izmeni kroz razgovor.',
-  V2_POINT_TO_POINT_GEOGRAPHY_INVALID: 'Lokaciju izmeni kroz razgovor.',
-  V2_MULTI_STOP_GEOGRAPHY_INVALID: 'Lokaciju izmeni kroz razgovor.',
-  V2_TASK_GEOGRAPHY_MODE_INVALID: 'Lokaciju izmeni kroz razgovor.',
-  V2_TASK_GEOGRAPHY_LOCATION_INVALID: 'Lokaciju izmeni kroz razgovor.',
-  V2_TASK_GEOGRAPHY_WAYPOINTS_INVALID: 'Lokaciju izmeni kroz razgovor.',
-  V2_REMOTE_MUST_HAVE_NO_PHYSICAL_GEOGRAPHY: 'Zadatak na daljinu nema mesto izvođenja. Lokaciju izmeni kroz razgovor.',
+  V2_PRICE_BASIS_INVALID: 'Cena može biti „ukupno“, „po osobi“ ili „po satu, po osobi“.',
+  V2_SCHEDULE_KIND_INVALID: 'Termin izmenite prirodnim jezikom kroz razgovor.',
+  V2_AREA_GEOGRAPHY_INVALID: 'Lokaciju izmenite kroz razgovor.',
+  V2_STATIONARY_GEOGRAPHY_INVALID: 'Lokaciju izmenite kroz razgovor.',
+  V2_POINT_TO_POINT_GEOGRAPHY_INVALID: 'Lokaciju izmenite kroz razgovor.',
+  V2_MULTI_STOP_GEOGRAPHY_INVALID: 'Lokaciju izmenite kroz razgovor.',
+  V2_TASK_GEOGRAPHY_MODE_INVALID: 'Lokaciju izmenite kroz razgovor.',
+  V2_TASK_GEOGRAPHY_LOCATION_INVALID: 'Lokaciju izmenite kroz razgovor.',
+  V2_TASK_GEOGRAPHY_WAYPOINTS_INVALID: 'Lokaciju izmenite kroz razgovor.',
+  V2_REMOTE_MUST_HAVE_NO_PHYSICAL_GEOGRAPHY: 'Zadatak na daljinu nema mesto izvođenja. Lokaciju izmenite kroz razgovor.',
 };
 const SAFETY = ['ALLOW', 'CLARIFY', 'REVIEW', 'BLOCK'] as const;
 const STATUS = ['OPEN', 'COMPLETED', 'ABANDONED'] as const;
@@ -137,7 +143,7 @@ function safeJson(value: unknown, depth = 0): boolean {
 function turnReceipt(raw: unknown): AiNeedTurnReceipt | null {
   const r = exact(raw, ['userMessageId', 'assistantMessageId', 'proposedCount', 'safety', 'schemaVersion', 'authoritative']);
   if (!r || !uuid(r.userMessageId) || !uuid(r.assistantMessageId) || sameId(r.userMessageId, r.assistantMessageId)
-    || typeof r.proposedCount !== 'number' || !Number.isInteger(r.proposedCount) || r.proposedCount < 0 || r.proposedCount > 12
+    || typeof r.proposedCount !== 'number' || !Number.isInteger(r.proposedCount) || r.proposedCount < 0 || r.proposedCount > MAX_AI_NEED_FACT_V2_PROPOSALS
     || !safety(r.safety) || r.schemaVersion !== NEED_FACT_SCHEMA_V2 || r.authoritative !== true) return null;
   return { userMessageId: r.userMessageId, assistantMessageId: r.assistantMessageId, proposedCount: r.proposedCount,
     safety: r.safety, schemaVersion: NEED_FACT_SCHEMA_V2, authoritative: true };
@@ -237,13 +243,14 @@ function validFactValue(key: AiNeedV2Fact['key'], value: unknown): boolean {
   }
   if (key === 'need.task_country_code') return typeof value === 'string' && countryCode(value) === value;
   if (key === 'need.task_geography') return normalizeTaskGeography(value) !== null;
+  if (key === 'need.handoff') return decodeServiceHandoff(value) !== null;
   if (key === 'need.resolved_location') {
     const resolved = record(value);
     return !!resolved && !!normalizeNeedLocation({ ...record(resolved.binding), accessNotes: null, resolvedLocation: value })?.resolvedLocation;
   }
   if (type === 'TIMESTAMPTZ') return timestamp(value);
   if (key === 'need.price_mode') return ['FASTEST', 'MY_PRICE', 'OFFERS'].some(item => item === value);
-  if (key === 'need.price_basis') return ['TOTAL', 'PER_PERSON'].some(item => item === value);
+  if (key === 'need.price_basis') return ['TOTAL', 'PER_PERSON', 'HOURLY'].some(item => item === value);
   if (key === 'need.schedule_kind') return ['FIXED_WINDOW', 'FLEXIBLE', 'REMOTE_ANYTIME', 'TODAY_FLEXIBLE', 'TOMORROW_FLEXIBLE', 'WEEK_FLEXIBLE'].some(item => item === value);
   const max = key === 'need.title' ? 140 : key === 'need.category' ? 120 : key === 'need.exact_address' ? 1000 : key === 'need.access_notes' ? 2000 : 6000;
   return boundedText(value, max);
@@ -298,7 +305,7 @@ function mapConversation(raw: unknown, conversationId: string, accountId: string
     const r = exact(row, ['id', 'account_id', 'conversation_id', 'role', 'body', 'safety', 'proposed_fact_ids', 'sequence_no']);
     if (!r || !uuid(r.id) || !sameId(r.account_id, accountId) || !sameId(r.conversation_id, conversationId)
       || !['USER', 'ASSISTANT'].some(role => role === r.role) || !boundedText(r.body, r.role === 'ASSISTANT' ? 1500 : 4000)
-      || !(r.safety === null || safety(r.safety)) || !uuidList(r.proposed_fact_ids, 12)
+      || !(r.safety === null || safety(r.safety)) || !uuidList(r.proposed_fact_ids, MAX_AI_NEED_FACT_V2_PROPOSALS)
       || typeof r.sequence_no !== 'number' || !Number.isSafeInteger(r.sequence_no) || r.sequence_no <= previous) return null;
     previous = r.sequence_no;
     if (r.role === 'ASSISTANT' && safety(r.safety)) latest = r.safety;
@@ -322,7 +329,7 @@ export const aiNeedV2Production = {
   },
 
   async loadConversation(conversationId: string): Promise<AiNeedV2Conversation | null> {
-    if (!uuid(conversationId)) throw new Error('Razgovor nije ispravan. Ponovo otvori unos.');
+    if (!uuid(conversationId)) throw new Error('Razgovor nije ispravan. Ponovo otvorite unos.');
     const account = scope(), deadline = Date.now() + REQUEST_TIMEOUT_MS;
     const result = await readOwnedResult({ account, errors: ERRORS, fallback: 'AI_V2_CONVERSATION_READ_FAILED', invalid: 'AI_V2_CONVERSATION_INVALID_RESPONSE',
       request: async () => {
@@ -351,46 +358,65 @@ export const aiNeedV2Production = {
   },
 
   async readTurn(conversationId: string, clientRequestId: string): Promise<Ishod<AiNeedTurnStatus>> {
-    if (!uuid(conversationId) || !uuid(clientRequestId)) return fail('AI_TURN_IDENTITY_INVALID', 'Ponovo otvori razgovor.');
+    if (!uuid(conversationId) || !uuid(clientRequestId)) return fail('AI_TURN_IDENTITY_INVALID', 'Ponovo otvorite razgovor.');
     return readReceipt({ rpc: 'rpc_ai_read_need_turn_v2', args: { p_conversation_id: conversationId, p_client_request_id: clientRequestId },
       errors: ERRORS, fallback: 'AI_TURN_READ_FAILED', invalid: 'AI_TURN_INVALID_RESPONSE', decode: raw => turnStatus(raw, conversationId, clientRequestId) });
   },
 
   async recoverTurn(conversationId: string, clientRequestId: string): Promise<Ishod<AiNeedTurnRecovery>> {
     const account = scope();
-    if (!account || !uuid(conversationId) || !uuid(clientRequestId)) return fail('AI_TURN_IDENTITY_INVALID', 'Ponovo otvori razgovor.');
+    if (!account || !uuid(conversationId) || !uuid(clientRequestId)) return fail('AI_TURN_IDENTITY_INVALID', 'Ponovo otvorite razgovor.');
     return readReceipt({ rpc: 'rpc_ai_recover_need_turn_v2',
       args: { p_conversation_id: conversationId, p_client_request_id: clientRequestId },
       errors: ERRORS, fallback: 'AI_TURN_READ_FAILED', invalid: 'AI_TURN_INVALID_RESPONSE',
       decode: raw => turnRecovery(raw, account.accountId, conversationId, clientRequestId) });
   },
 
+  checkPrepared: (conversationId: string, clientRequestId: string) =>
+    checkAiPreparedRecovery('uskoci-ai-interview', conversationId, clientRequestId),
+  resumePrepared: (conversationId: string, clientRequestId: string, stream: AiTurnStreamOptions) =>
+    resumeAiPreparedRecovery('uskoci-ai-interview', conversationId, clientRequestId,
+      raw => turnStatus(raw, conversationId, clientRequestId), stream),
+
   async cancelTurn(conversationId: string, clientRequestId: string): Promise<Ishod<AiNeedTurnRecovery>> {
     const account = scope();
-    if (!account || !uuid(conversationId) || !uuid(clientRequestId)) return fail('AI_TURN_IDENTITY_INVALID', 'Ponovo otvori razgovor.');
+    if (!account || !uuid(conversationId) || !uuid(clientRequestId)) return fail('AI_TURN_IDENTITY_INVALID', 'Ponovo otvorite razgovor.');
     return readReceipt({ write: true, rpc: 'rpc_ai_cancel_need_turn_v2',
       args: { p_conversation_id: conversationId, p_client_request_id: clientRequestId },
       errors: ERRORS, fallback: 'AI_TURN_CANCEL_UNCONFIRMED', invalid: 'AI_TURN_INVALID_RESPONSE',
       decode: raw => turnRecovery(raw, account.accountId, conversationId, clientRequestId) });
   },
 
-  async sendMessage(conversationId: string, body: string, clientRequestId: string, stream?: AiTurnStreamOptions): Promise<Ishod<AiNeedTurnStatus>> {
-    if (!uuid(conversationId) || !uuid(clientRequestId)) return fail('AI_TURN_IDENTITY_INVALID', 'Ponovo otvori razgovor.');
+  async sendMessage(conversationId: string, body: string, clientRequestId: string, stream?: AiTurnStreamOptions, image?: { base64: string; mimeType: string }): Promise<Ishod<AiNeedTurnStatus>> {
+    if (!uuid(conversationId) || !uuid(clientRequestId)) return fail('AI_TURN_IDENTITY_INVALID', 'Ponovo otvorite razgovor.');
     const text = typeof body === 'string' ? body.trim() : '';
-    if (!text) return fail('MESSAGE_REQUIRED', 'Unesi poruku.');
-    if (!boundedText(text, 4000)) return fail('MESSAGE_TOO_LONG', 'Poruka može imati najviše 4000 znakova i ispravan tekst.');
+    if (!text && !image) return fail('MESSAGE_REQUIRED', 'Unesite poruku ili priložite fotografiju.');
+    if (text && !boundedText(text, 4000)) return fail('MESSAGE_TOO_LONG', 'Poruka može imati najviše 4000 znakova i ispravan tekst.');
     const account = scope(), deadline = Date.now() + 55_000;
-    return readOwnedResult({ account, write: true, timeoutMs: 55_000, errors: ERRORS, fallback: 'AI_TURN_SEND_UNCONFIRMED', invalid: 'AI_TURN_INVALID_RESPONSE',
+    const hint: { value: AiConversationIntent | null } = { value: null };
+    const completed = await readOwnedResult({ account, write: true, timeoutMs: 55_000, errors: ERRORS, fallback: 'AI_TURN_SEND_UNCONFIRMED', invalid: 'AI_TURN_INVALID_RESPONSE',
       request: async () => {
         if (!account) return scopeChanged();
         if (stream) {
           const session = sesijaSada().session;
-          const url = process.env.EXPO_PUBLIC_SUPABASE_URL, anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+          const config = readPublicSupabaseConfig();
+          const url = config?.url, anonKey = config?.anonKey;
           if (!session?.access_token || !url || !anonKey) return scopeChanged();
-          return requestAiTurnStream({ ...stream, url, anonKey, accessToken: session.access_token,
-            conversationId, clientRequestId, text, deadline, current: () => scopeCurrent(account) });
+          const response = await requestAiTurnStream({ ...stream, url, anonKey, accessToken: session.access_token,
+            conversationId, clientRequestId, text, deadline, current: () => scopeCurrent(account),
+            imageBase64: image?.base64, imageMime: image?.mimeType });
+          hint.value = response.conversationIntent ?? null;
+          return response;
         }
-        const response = await supabaseKlijent().functions.invoke('uskoci-ai-interview', { body: { conversationId, text, clientRequestId }, headers: { [AI_DIAGNOSTICS_HEADER]: AI_DIAGNOSTICS_VERSION } });
+        const response = await supabaseKlijent().functions.invoke('uskoci-ai-interview', {
+          body: {
+            conversationId,
+            text,
+            clientRequestId,
+            ...(image ? { imageBase64: image.base64, imageMime: image.mimeType } : {}),
+          },
+          headers: { [AI_DIAGNOSTICS_HEADER]: AI_DIAGNOSTICS_VERSION, [NEED_FACT_TURN_CAPABILITY_HEADER]: NEED_FACT_TURN_CAPABILITY_VERSION },
+        });
         if (!scopeCurrent(account)) return scopeChanged();
         if (Date.now() >= deadline) return invalidResponse();
         if (response.error) {
@@ -402,10 +428,15 @@ export const aiNeedV2Production = {
         const envelope = turnStatus(response.data, conversationId, clientRequestId);
         return envelope && (envelope.state === 'SUCCEEDED' || envelope.state === 'PROCESSING') ? { data: envelope, error: null } : invalidResponse();
       }, decode: raw => turnStatus(raw, conversationId, clientRequestId) });
+    if (completed.ok && completed.podatak.state === 'SUCCEEDED' && account && scopeCurrent(account)
+      && !stream?.signal?.aborted && hint.value) {
+      try { stream?.onConversationIntent?.(hint.value); } catch { /* A UI suggestion cannot invalidate a confirmed turn. */ }
+    }
+    return completed;
   },
 
   async abandonConversation(conversationId: string): Promise<Ishod<AiNeedConversationAbandoned>> {
-    if (!uuid(conversationId)) return fail('CONVERSATION_REQUIRED', 'Ponovo otvori razgovor.');
+    if (!uuid(conversationId)) return fail('CONVERSATION_REQUIRED', 'Ponovo otvorite razgovor.');
     return readReceipt({ rpc: 'rpc_ai_abandon_need_conversation_v2', args: { p_conversation_id: conversationId }, errors: ERRORS,
       write: true, fallback: 'AI_CONVERSATION_ABANDON_UNCONFIRMED', invalid: 'AI_CONVERSATION_ABANDON_INVALID_RESPONSE', decode(raw) {
         const r = exact(raw, ['conversationId', 'status', 'authoritative', 'idempotentReplay']);
@@ -415,22 +446,22 @@ export const aiNeedV2Production = {
   },
 
   async confirmFact(factId: string): Promise<Ishod<null>> {
-    if (!uuid(factId)) return fail('FACT_REQUIRED', 'Osveži pregled podataka.');
+    if (!uuid(factId)) return fail('FACT_REQUIRED', 'Osvežite pregled podataka.');
     const result = await readReceipt({ rpc: 'rpc_ai_confirm_fact', args: { p_fact_id: factId }, errors: ERRORS, write: true,
       fallback: 'AI_FACT_CONFIRM_FAILED', invalid: 'AI_FACT_CONFIRM_INVALID_RESPONSE', decode: raw => sameId(raw, factId) ? { factId: raw } : null });
     return result.ok ? { ok: true, podatak: null } : result;
   },
 
   async correctFact(factId: string, value: unknown, displayValue: string): Promise<Ishod<{ newFactId: string }>> {
-    if (!uuid(factId)) return fail('FACT_REQUIRED', 'Osveži pregled podataka.');
+    if (!uuid(factId)) return fail('FACT_REQUIRED', 'Osvežite pregled podataka.');
     const display = typeof displayValue === 'string' ? displayValue.trim() : '';
-    if (!boundedText(display, 1000) || value === null || !safeJson(value) || !locationPayloadFits(value)) return fail('FACT_VALUE_INVALID', 'Unesi ispravnu vrednost.');
+    if (!boundedText(display, 1000) || value === null || !safeJson(value) || !locationPayloadFits(value)) return fail('FACT_VALUE_INVALID', 'Unesite ispravnu vrednost.');
     return readReceipt({ rpc: 'rpc_ai_correct_fact_v2', args: { p_fact_id: factId, p_value: value, p_display_value: display }, errors: ERRORS, write: true,
       fallback: 'AI_V2_FACT_CORRECTION_FAILED', invalid: 'AI_V2_FACT_CORRECTION_INVALID_RESPONSE', decode: raw => uuid(raw) && !sameId(raw, factId) ? { newFactId: raw } : null });
   },
 
   async saveDraft(conversationId: string, clientRequestId: string): Promise<Ishod<AiNeedDraftSaved>> {
-    if (!uuid(conversationId) || !commandKey(clientRequestId)) return fail('DRAFT_IDENTITY_REQUIRED', 'Ponovo otvori pregled nacrta.');
+    if (!uuid(conversationId) || !commandKey(clientRequestId)) return fail('DRAFT_IDENTITY_REQUIRED', 'Ponovo otvorite pregled nacrta.');
     const account = scope(), deadline = Date.now() + REQUEST_TIMEOUT_MS;
     return readOwnedResult({ account, errors: ERRORS, write: true, fallback: 'NEED_V2_DRAFT_SAVE_FAILED', invalid: 'NEED_V2_DRAFT_INVALID_RESPONSE',
       request: async () => {
@@ -451,8 +482,16 @@ export const aiNeedV2Production = {
   },
 
   async openEditConversation(needId: string): Promise<Ishod<AiNeedEditOpened>> {
-    if (!uuid(needId)) return fail('NEED_REQUIRED', 'Učitaj zadatak pre izmene.');
-    return readReceipt({ rpc: 'rpc_ai_open_need_edit_conversation_v2', args: { p_need_id: needId }, errors: ERRORS,
+    if (!uuid(needId)) return fail('NEED_REQUIRED', 'Učitajte zadatak pre izmene.');
+    return readOwnedResult({ errors: ERRORS, request: async () => {
+      const result = await supabaseKlijent().rpc('rpc_ai_open_need_edit_conversation_v2', { p_need_id: needId });
+      // This opener uses NOWAIT on the existing conversation. A returned
+      // PostgreSQL lock refusal is different from a lost response; translate
+      // only that closed SQLSTATE, never arbitrary database text or a timeout.
+      // The editor still requires a read before a new attempt; no auto replay.
+      return result.data === null && result.error?.code === '55P03'
+        ? { data: null, error: { message: 'NEED_EDIT_BUSY' } } : result;
+    },
       write: true, fallback: 'NEED_EDIT_OPEN_FAILED', invalid: 'NEED_EDIT_INVALID_RESPONSE', decode(raw) {
         const r = exact(raw, ['conversationId', 'needId', 'revision', 'status', 'authoritative']);
         return r && uuid(r.conversationId) && sameId(r.needId, needId) && positiveInteger(r.revision)
@@ -463,7 +502,7 @@ export const aiNeedV2Production = {
 
   async confirmEdit(needId: string, expectedRevision: number, conversationId: string, clientRequestId: string): Promise<Ishod<AiNeedEditConfirmed>> {
     if (!uuid(needId) || !uuid(conversationId) || !positiveInteger(expectedRevision) || expectedRevision === 2_147_483_647 || !commandKey(clientRequestId))
-      return fail('NEED_EDIT_IDENTITY_INVALID', 'Ponovo otvori pregled izmene.');
+      return fail('NEED_EDIT_IDENTITY_INVALID', 'Ponovo otvorite pregled izmene.');
     return readReceipt({ rpc: 'rpc_confirm_need_edit_from_review_v2', args: { p_need_id: needId, p_expected_revision: expectedRevision,
       p_conversation_id: conversationId, p_client_request_id: clientRequestId }, errors: ERRORS, write: true, fallback: 'NEED_EDIT_CONFIRM_FAILED', invalid: 'NEED_EDIT_INVALID_RESPONSE', decode(raw) {
         const r = exact(raw, ['needId', 'fromRevision', 'revision', 'status', 'revisionEventId', 'conversationId', 'requiresReadmission', 'idempotentReplay', 'authoritative']);

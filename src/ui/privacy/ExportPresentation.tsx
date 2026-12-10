@@ -2,19 +2,19 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { DataExportPreparation, DataExportStatus } from '../../contracts/dataExport';
 import { vreme } from '../../lib/vreme';
-import { SettingsGroup, SettingsScreen, SettingsText as T } from '../settings/SettingsPresentation';
+import { SettingsAction, SettingsGroup, SettingsScreen, SettingsText as T } from '../settings/SettingsPresentation';
 import { Glyph } from '../system/Glyph';
 import { ListRow } from '../system/ListRow';
-import { SkeletonList } from '../system/Skeleton';
 import { StateView } from '../system/StateView';
 import { STATUS_TONES, StatusMark, type StatusShape, type StatusTone } from '../system/StatusChip';
 import { sys } from '../system/tokens';
+import { QuietReadState } from '../v2/QuietReadState';
 import { InlineNote, QuietLine } from './InlineNote';
 
 export const exportPreparationCopy: Record<NonNullable<DataExportPreparation['code']>, string> = {
-  POLICY_NOT_READY: 'Priprema kopije trenutno nije dostupna. Tvoj zahtev ostaje zabeležen.',
-  BUSY: 'Kopija se priprema. Proveri stanje kasnije.',
-  RETRY_REQUIRED: 'Priprema nije završena. Proveri stanje pa pokušaj ponovo.',
+  POLICY_NOT_READY: 'Priprema kopije trenutno nije dostupna. Vaš zahtev ostaje zabeležen.',
+  BUSY: 'Kopija se priprema. Proverite stanje kasnije.',
+  RETRY_REQUIRED: 'Priprema nije završena. Proverite stanje pa pokušajte ponovo.',
   NOT_AVAILABLE: 'Ova kopija se ne može sačuvati.',
 };
 
@@ -83,23 +83,23 @@ const spoken: Record<StepState, string> = { done: 'završeno', current: 'na redu
 /** The three steps of a phase, in the owner's words. */
 export function exportSteps(phase: ExportPhase, status: DataExportStatus | null | undefined): Step[] {
   const request = status?.request, artifact = status?.fulfillment;
-  const requested: Step = { label: 'Zahtev', state: 'done', copy: 'Zahtev je zabeležen na tvom nalogu.',
+  const requested: Step = { label: 'Zahtev', state: 'done', copy: 'Zahtev je zabeležen na Vašem nalogu.',
     meta: request ? [vreme(request.requestedAt)].filter(Boolean) : undefined };
   const waiting: Step = { label: 'Preuzimanje', state: 'pending', copy: 'Dostupno kada kopija bude spremna.' };
   const prepared: Step = { label: 'Priprema kopije', state: 'done', copy: 'Obrada je završena.' };
   switch (phase) {
     case 'REQUESTED': return [requested, { label: 'Priprema kopije', state: 'current', copy: 'Priprema još nije pokrenuta.' }, waiting];
     case 'PROCESSING': return [requested, { label: 'Priprema kopije', state: 'current', copy: 'Kopija se priprema.' }, waiting];
-    case 'READY_AVAILABLE': return [requested, prepared, { label: 'Preuzimanje', state: 'current', copy: 'Kopija je dostupna. Izaberi fasciklu za čuvanje.',
+    case 'READY_AVAILABLE': return [requested, prepared, { label: 'Preuzimanje', state: 'current', copy: 'Kopija je dostupna. Izaberite fasciklu za čuvanje.',
       meta: artifact ? [`Dostupno do ${vreme(Date.parse(artifact.artifactExpiresAt))}.`, `Datoteka JSON · ${exportSizeLabel(artifact.byteLength)}`] : undefined }];
     // Not a step still to come: this copy cannot be saved and the footer offers a new one (round 5 review).
     case 'READY_UNAVAILABLE': return [requested, prepared, { label: 'Preuzimanje', state: 'stopped', copy: exportPreparationCopy.NOT_AVAILABLE }];
     case 'EXPIRED': return [requested, prepared, { label: 'Preuzimanje', state: 'stopped', copy: 'Dostupnost kopije je istekla.' }];
     case 'FAILED': return [requested, { label: 'Priprema kopije', state: 'stopped', copy: 'Priprema nije završena.' }, waiting];
     case 'CANCELLED': return [{ ...requested, state: 'stopped', copy: 'Zahtev je otkazan.' },
-      { label: 'Priprema kopije', state: 'pending', copy: 'Priprema počinje nakon tvog zahteva.' }, waiting];
-    default: return [{ label: 'Zahtev', state: 'pending', copy: 'Kopija podataka tvog naloga.' },
-      { label: 'Priprema kopije', state: 'pending', copy: 'Priprema počinje nakon tvog zahteva.' }, waiting];
+      { label: 'Priprema kopije', state: 'pending', copy: 'Priprema počinje nakon Vašeg zahteva.' }, waiting];
+    default: return [{ label: 'Zahtev', state: 'pending', copy: 'Kopija podataka Vašeg naloga.' },
+      { label: 'Priprema kopije', state: 'pending', copy: 'Priprema počinje nakon Vašeg zahteva.' }, waiting];
   }
 }
 
@@ -150,17 +150,18 @@ export function ExportNoticeLine({ text, tone }: { text: string; tone: NoticeTon
  *
  * Until a copy has been asked for there is nothing to track, so there is no chip "Nije traženo" and no three grey steps that said what had not
  * happened (owner's phone, 8 Oct 2026): the screen is ONE sentence and the green action, and the steps appear once the request is sent. The
- * state is read again by pulling the screen, not by a standing "Osveži" (the retry of a failed read keeps its button). Presentation only: the
+ * state is read again by pulling the screen, not by a standing "Osvežite" (the retry of a failed read keeps its button). Presentation only: the
  * route owns every read, command, fence and label of the foot's action.
  */
 export function ExportScreenView({ onBack, loading, failure, status, preparation, now, busy, notice, primary,
-  onCancel, onRevoke, onRefresh, refreshDisabled }: {
+  onCancel, onRevoke, onRefresh, refreshDisabled, policyUnavailable, onSupport, supportDisabled }: {
   onBack: () => void; loading: boolean;
   /** The screen could not read, or must read before anything else: the one way forward is a refresh. */
   failure: { title: string; body: string } | null;
   status: DataExportStatus | null; preparation: DataExportPreparation | null;
   now: number; busy: boolean; notice: { text: string; tone: NoticeTone } | null; primary: ReactNode;
   onCancel: () => void; onRevoke: () => void; onRefresh: () => void; refreshDisabled: boolean;
+  policyUnavailable: boolean; onSupport: () => void; supportDisabled: boolean;
 }) {
   const request = status?.request;
   const noticeLine = notice ? <ExportNoticeLine text={notice.text} tone={notice.tone} /> : null;
@@ -169,14 +170,14 @@ export function ExportScreenView({ onBack, loading, failure, status, preparation
   return <SettingsScreen title="Izvoz podataka" onBack={onBack} footer={primary ? <>{noticeLine}{primary}</> : null}
     refresh={{ onRefresh: () => { if (!busy && !loading && !refreshDisabled) onRefresh(); }, busy: loading }}>
     {notice && !primary ? noticeLine : null}
-    {/* The skeleton is for the first read. A re-read keeps the steps on screen: the word at the end of the title shows it works. */}
-    {loading && !status ? <View accessible accessibilityLabel="Učitavanje stanja izvoza"><SkeletonList count={1} rows={3} /></View>
-      // The sentences of a failure end in "Osveži stanje.", so the one retry says the same words.
+    {/* The first read has no result yet. A re-read keeps the steps on screen while the pull shows it works. */}
+    {loading && !status ? <QuietReadState title="Učitavamo stanje izvoza" body="Proveravamo zahtev i dostupnost kopije pre prikaza." art="download" />
+      // The sentences of a failure end in "Osvežite stanje.", so the one retry says the same words.
       : failure ? <StateView kind="error" art="download" title={failure.title} body={failure.body}
-        primary={{ label: 'Osveži stanje', onPress: onRefresh, disabled: refreshDisabled }} />
-      : phase === 'NONE' ? <StateView kind="empty" art="download" title="Zatraži kopiju podataka svog naloga i preuzmi je kad bude spremna." />
+        primary={{ label: 'Osvežite stanje', onPress: onRefresh, disabled: refreshDisabled }} />
+      : phase === 'NONE' ? <StateView kind="empty" art="download" title="Zatražite kopiju podataka svog naloga i preuzmite je kad bude spremna." />
       : <>
-        <SettingsGroup title="Tvoja kopija">
+        <SettingsGroup title="Vaša kopija">
           <View style={s.track}>
             <ExportStatusChip phase={phase} />
             <ExportStepper steps={exportSteps(phase, status)} />
@@ -184,13 +185,15 @@ export function ExportScreenView({ onBack, loading, failure, status, preparation
         </SettingsGroup>
         {preparation?.kind === 'NOT_READY' ? <InlineNote tone="warn" alert>{exportPreparationCopy[preparation.code ?? 'NOT_AVAILABLE']}</InlineNote> : null}
         {/* About keeping a copy: said only when there is a copy to keep. */}
-        {phase === 'READY_AVAILABLE' ? <QuietLine art="shield">Izvoz je vezan za tvoj nalog. Čuvaj kopiju na mestu kome samo ti imaš pristup.</QuietLine> : null}
+        {phase === 'READY_AVAILABLE' ? <QuietLine art="shield">Izvoz je vezan za Vaš nalog. Čuvajte kopiju na mestu kome samo Vi imate pristup.</QuietLine> : null}
         {request?.status === 'REQUESTED' || (request?.status === 'READY' && status?.fulfillment && phase !== 'EXPIRED') ? <View>
-          {request?.status === 'REQUESTED' ? <ListRow title="Otkaži zahtev" tone="danger" disabled={busy} onPress={onCancel} last /> : null}
+          {request?.status === 'REQUESTED' ? <ListRow title="Otkažite zahtev" tone="danger" disabled={busy} onPress={onCancel} last /> : null}
           {/* A copy whose availability has run out is not there to withdraw: no command is offered over a file that does not exist. */}
           {request?.status === 'READY' && status?.fulfillment && phase !== 'EXPIRED' ? <ListRow title="Opozovi kopiju" tone="danger" disabled={busy} onPress={onRevoke} last /> : null}
         </View> : null}
       </>}
+    {!loading && (policyUnavailable || (preparation?.kind === 'NOT_READY' && preparation.code === 'POLICY_NOT_READY'))
+      ? <SettingsAction label="Otvorite privatnu podršku" kind="secondary" disabled={supportDisabled} onPress={onSupport} /> : null}
   </SettingsScreen>;
 }
 

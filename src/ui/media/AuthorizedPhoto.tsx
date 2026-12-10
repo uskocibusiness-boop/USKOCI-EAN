@@ -1,7 +1,8 @@
+import { attempt as attemptRun, attemptSync } from '../../lib/settle';
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Image } from 'expo-image';
 import { useFocusEffect } from 'expo-router';
-import { ActivityIndicator, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, AppState, View, type StyleProp, type ViewStyle } from 'react-native';
 import { mediaClientService } from '../../data/mediaClientService';
 export { mediaAssetId } from '../../data/mediaAssetId';
 import { sesijaSada, useSesija } from '../../store/sesija';
@@ -12,6 +13,16 @@ import { sys } from '../system/tokens';
 // Bounded in-memory representation; no signed URL or persistent image cache.
 import { jpegDataUri } from './jpegDataUri';
 import { ownPhotoCache } from './ownPhotoCache';
+import { createPhotoMemoryCache } from './photoMemoryCache';
+import { useSyncRef } from '../../hooks/useSyncRef';
+
+const inMemoryPhotoCache = createPhotoMemoryCache();
+
+if (typeof AppState?.addEventListener === 'function') {
+  AppState.addEventListener('change', (state) => {
+    if (state !== 'active') inMemoryPhotoCache.clear();
+  });
+}
 
 type PhotoAttempt = { visit: object; binding: string; abort: AbortController; phase: 'loading' | 'image' | 'failed' };
 type PhotoState = { attempt: PhotoAttempt; uri: string | null } | null;
@@ -23,27 +34,32 @@ export function AuthorizedPhoto(p: { assetId: string; needId?: string; profileId
   /** Drawn instead of the failure sentence when the photo cannot be read, e.g. initials in a small avatar. */ unavailable?: ReactNode;
   /** The signed-in person's OWN photograph: it is remembered in memory for a while (`ownPhotoCache`) and drawn at once when the screen is entered again,
    * instead of the stand-in that waits for the read. Anyone else's photograph is never remembered, whatever this says. */ own?: boolean }) {
-  const { user, accountRevision } = useSesija();
-  const binding = `${user?.id}:${accountRevision}:${p.assetId}:${p.needId ?? ''}:${p.profileId ?? ''}:${p.caseId ?? ''}:${p.agreementId ?? ''}:${p.messageId ?? ''}`;
+  const { user, accountRevision } = useSesija(), userId = user?.id;
+  const binding = `${userId}:${accountRevision}:${p.assetId}:${p.needId ?? ''}:${p.profileId ?? ''}:${p.caseId ?? ''}:${p.agreementId ?? ''}:${p.messageId ?? ''}`;
+  // Private conversation/support media must re-authorize every focused visit.
+  // Previously downloaded bytes are not a new permission after membership or
+  // access changes. Only the currently focused image remains in its component.
+  const canRemember = !p.agreementId && !p.caseId;
   // A remembered picture is kept under the exact account, revision, profile and asset that read it (null: nothing about this photograph is remembered).
-  const scope = useMemo(() => p.own && user?.id ? { accountId: user.id, accountRevision } : null, [p.own, user?.id, accountRevision]);
+  const scope = useMemo(() => canRemember && p.own && userId ? { accountId: userId, accountRevision } : null, [canRemember, p.own, userId, accountRevision]);
   const profileKey = p.profileId ?? '';
-  const renderedBinding = useRef(binding); renderedBinding.current = binding;
-  const opening = useRef(p.open); opening.current = p.open;
+  const renderedBinding = useRef(binding); useSyncRef(renderedBinding, binding);
+  const opening = useRef(p.open); useSyncRef(opening, p.open);
   const [state, setState] = useState<PhotoState>(null);
   const active = useRef<object | null>(null);
   const request = useRef<PhotoAttempt | null>(null);
   const ownsVisit = useCallback((visit: object) => active.current === visit && renderedBinding.current === binding
-    && !!user?.id && sesijaSada().user?.id === user.id && sesijaSada().accountRevision === accountRevision,
-  [binding, user?.id, accountRevision]);
+    && !!userId && sesijaSada().user?.id === userId && sesijaSada().accountRevision === accountRevision,
+  [binding, userId, accountRevision]);
   const current = useCallback((attempt: PhotoAttempt) => request.current === attempt && !attempt.abort.signal.aborted
     && attempt.binding === binding && ownsVisit(attempt.visit), [binding, ownsVisit]);
   const fail = useCallback((attempt: PhotoAttempt) => {
     if (!current(attempt) || attempt.phase === 'failed') return;
     // A picture that could not be drawn is not kept for the next visit.
+    if (canRemember) inMemoryPhotoCache.forget(binding);
     if (scope) ownPhotoCache.forgetImage(scope, profileKey, p.assetId);
     attempt.phase = 'failed'; setState({ attempt, uri: null });
-  }, [current, scope, profileKey, p.assetId]);
+  }, [current, canRemember, binding, scope, profileKey, p.assetId]);
   const read = useCallback((visit: object, retry?: PhotoAttempt) => {
     if (!ownsVisit(visit)) return;
     // Retained presses belong to one failed attempt. The synchronous reservation
@@ -52,36 +68,60 @@ export function AuthorizedPhoto(p: { assetId: string; needId?: string; profileId
     request.current?.abort.abort();
     const attempt: PhotoAttempt = { visit, binding, abort: new AbortController(), phase: 'loading' };
     request.current = attempt;
-    // The person's own photograph, when it is remembered under this exact key, is the answer: nothing is read. Only a press on "Pokušaj ponovo" asks again.
+    // The person's own photograph, when it is remembered under this exact key, is the answer: nothing is read. Only a press on "Pokušajte ponovo" asks again.
     const known = scope && !retry ? ownPhotoCache.image(scope, profileKey, p.assetId) : undefined;
     if (known) { attempt.phase = 'image'; setState({ attempt, uri: known }); return; }
+    const sessionKnown = canRemember ? inMemoryPhotoCache.get(binding) : undefined;
+    if (sessionKnown && !retry) {
+      attempt.phase = 'image'; setState({ attempt, uri: sessionKnown }); return;
+    }
     const mark = scope ? ownPhotoCache.mark() : 0;
+    const cacheMark = inMemoryPhotoCache.mark();
     setState({ attempt, uri: null });
     void (async () => {
-      try {
-        const result = await mediaClientService.readMedia(p.assetId, { ...(p.needId ? { needId: p.needId } : {}),
-          ...(p.profileId ? { profileId: p.profileId } : {}), ...(p.caseId ? { caseId: p.caseId } : {}),
-          ...(p.agreementId ? { agreementId: p.agreementId } : {}), ...(p.messageId ? { messageId: p.messageId } : {}) }, { signal: attempt.abort.signal });
-        if (!current(attempt)) return;
-        if (!result.ok) { fail(attempt); return; }
+      // `try … catch` as values (WI-40): any throw, from the read or from drawing its bytes, fails this attempt as before.
+      const response = await attemptRun(() => mediaClientService.readMedia(p.assetId, { ...(p.needId ? { needId: p.needId } : {}),
+        ...(p.profileId ? { profileId: p.profileId } : {}), ...(p.caseId ? { caseId: p.caseId } : {}),
+        ...(p.agreementId ? { agreementId: p.agreementId } : {}), ...(p.messageId ? { messageId: p.messageId } : {}) }, { signal: attempt.abort.signal }));
+      if (response.threw) { fail(attempt); return; }
+      const result = response.value;
+      if (!current(attempt)) return;
+      if (!result.ok) { fail(attempt); return; }
+      const drawn = attemptSync(() => {
         const uri = jpegDataUri(result.podatak.bytes);
+        if (canRemember) inMemoryPhotoCache.set(binding, uri, cacheMark);
         if (scope) ownPhotoCache.rememberImage(scope, profileKey, p.assetId, uri, mark);
         attempt.phase = 'image'; setState({ attempt, uri });
-      } catch { fail(attempt); }
+      });
+      if (!drawn) fail(attempt);
     })();
-  }, [binding, current, fail, ownsVisit, scope, profileKey, p.assetId, p.needId, p.profileId, p.caseId, p.agreementId, p.messageId]);
+  }, [binding, current, fail, ownsVisit, scope, canRemember, profileKey, p.assetId, p.needId, p.profileId, p.caseId, p.agreementId, p.messageId]);
   useFocusEffect(useCallback(() => {
-    const visit = {}; active.current = visit; setState(null); read(visit);
+    const visit = {}; active.current = visit;
+    const sessionKnown = canRemember ? inMemoryPhotoCache.get(binding) : undefined;
+    if (sessionKnown) {
+      const attempt: PhotoAttempt = { visit, binding, abort: new AbortController(), phase: 'image' };
+      request.current = attempt;
+      setState({ attempt, uri: sessionKnown });
+    } else {
+      setState(null);
+      read(visit);
+    }
     return () => {
       if (active.current !== visit) return;
-      active.current = null; request.current?.abort.abort(); request.current = null; setState(null);
+      active.current = null; request.current?.abort.abort(); request.current = null;
+      // Leaving the screen draws what an out-of-focus render drew before: no attempt of this visit (WI-40: the render reads state, not refs).
+      setState(null);
     };
-  }, [read]));
-  const shown = state && current(state.attempt) ? state : null;
+  }, [binding, read, canRemember]));
+  // The attempt in state is the current one: it is replaced together with `request` and cleared on leaving (WI-40).
+  const shown = state && !state.attempt.abort.signal.aborted && state.attempt.binding === binding ? state : null;
+  // The fallbacks read the caches only while nothing of this visit is shown, so they follow `shown` as well as the key.
+  const fallback = shown ? null : (scope ? ownPhotoCache.image(scope, profileKey, p.assetId) : undefined)
+    ?? (canRemember ? inMemoryPhotoCache.get(binding) : undefined) ?? null;
   // Until this visit has decided anything (the very first render, or a screen that is out of focus) the person's own remembered picture of this exact key
   // stands in for it. The key holds the account, its revision, the profile and the asset, so it can never be another face.
-  const remembered = scope && !shown ? ownPhotoCache.image(scope, profileKey, p.assetId) : undefined;
-  const uri = shown ? shown.attempt.phase === 'image' ? shown.uri : null : remembered ?? null;
+  const uri = shown ? shown.attempt.phase === 'image' ? shown.uri : null : fallback;
   const image = uri ? <Image source={{ uri }} accessibilityLabel={p.label}
     accessible={!p.open} contentFit={p.contentFit ?? 'contain'} cachePolicy="none" recyclingKey={binding}
     onError={() => { if (shown) fail(shown.attempt); }} transition={0} style={{ width: '100%', height: '100%' }} /> : null;
@@ -94,11 +134,11 @@ export function AuthorizedPhoto(p: { assetId: string; needId?: string; profileId
       // The entire failure frame is the target: a separate button below the old
       // multi-line notice would be clipped in the 96px prepared-photo thumbnail.
       : shown?.attempt.phase === 'failed' ? p.unavailable ?? <Press accessibilityRole="button"
-        accessibilityLabel={`Pokušaj ponovo · ${p.label}`} accessibilityHint="Fotografija trenutno nije dostupna. Ponovo učitaj fotografiju."
+        accessibilityLabel={`Pokušajte ponovo · ${p.label}`} accessibilityHint="Fotografija trenutno nije dostupna. Ponovo učitajte fotografiju."
         onPress={() => read(shown.attempt.visit, shown.attempt)}
         style={{ width: '100%', height: '100%', minHeight: 48, alignItems: 'center', justifyContent: 'center', gap: sys.space.xs, padding: sys.space.xs }}>
         <FactArt kind="photo" size={24} muted />
-        <T variant="note" style={{ color: sys.color.green, textAlign: 'center' }}>Pokušaj ponovo</T>
+        <T variant="note" style={{ color: sys.color.green, textAlign: 'center' }}>Pokušajte ponovo</T>
       </Press>
         : p.pending ? <View accessible accessibilityLabel="Učitavanje fotografije" accessibilityState={{ busy: true }}
           style={{ width: '100%', height: '100%', alignItems: 'center', justifyContent: 'center' }}>

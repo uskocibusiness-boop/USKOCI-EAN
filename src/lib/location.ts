@@ -1,6 +1,8 @@
 import type { NeedTaskGeography, NeedTaskGeographyPoint } from '../contracts/needFactsV2';
 import type { CoarsePosition, ConfirmedLocationPoint, LocationPinOrigin, LocationSlot, NeedLocationInput, ResolvedLocationValue, WorkerLocationInput } from '../contracts/location';
 import { countryCode } from './market';
+import { isPublicGrid } from './publicGrid';
+import { placeSlots } from '../contracts/placeReadiness';
 
 function object(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -35,9 +37,14 @@ function point(value: unknown): NeedTaskGeographyPoint | null {
 }
 export function normalizeTaskGeography(value: unknown): NeedTaskGeography | null {
   const input = object(value);
-  if (!input || !only(input, ['mode', 'start', 'end', 'waypoints', 'serviceArea'])) return null;
+  if (!input || !only(input, ['mode', 'start', 'end', 'waypoints', 'serviceArea', 'acceptsRemote'])) return null;
   const modes = ['STATIONARY', 'POINT_TO_POINT', 'MULTI_STOP', 'AREA_BASED', 'REMOTE'] as const;
   if (!modes.some(mode => mode === input.mode)) return null;
+  // Preserve explicit consent in the topology and in every derived pin binding.
+  // Remote-only and transport routes cannot carry an additional remote option.
+  if (Object.hasOwn(input, 'acceptsRemote') && typeof input.acceptsRemote !== 'boolean') return null;
+  if (input.acceptsRemote === true && input.mode !== 'STATIONARY' && input.mode !== 'AREA_BASED') return null;
+  const option = typeof input.acceptsRemote === 'boolean' ? { acceptsRemote: input.acceptsRemote } : {};
   // Null optional endpoints from old V2 providers mean absent, never GPS (0,0).
   const start = input.start == null ? undefined : point(input.start);
   const end = input.end == null ? undefined : point(input.end);
@@ -53,15 +60,22 @@ export function normalizeTaskGeography(value: unknown): NeedTaskGeography | null
     }
   }
   switch (input.mode) {
-    case 'REMOTE': return start || end || serviceArea || waypoints.length ? null : { mode: 'REMOTE' };
-    case 'STATIONARY': return !start || end || serviceArea || waypoints.length ? null : { mode: 'STATIONARY', start };
-    case 'POINT_TO_POINT': return !start || !end || serviceArea || waypoints.length ? null : { mode: 'POINT_TO_POINT', start, end };
+    case 'REMOTE': return start || end || serviceArea || waypoints.length ? null : { mode: 'REMOTE', ...option };
+    case 'STATIONARY': return !start || end || serviceArea || waypoints.length ? null : { mode: 'STATIONARY', start, ...option };
+    case 'POINT_TO_POINT': return !start || !end || serviceArea || waypoints.length ? null : { mode: 'POINT_TO_POINT', start, end, ...option };
     case 'MULTI_STOP': return !start || serviceArea || (!end && !waypoints.length) ? null
-      : { mode: 'MULTI_STOP', start, ...(end ? { end } : {}), ...(waypoints.length ? { waypoints } : {}) };
+      : { mode: 'MULTI_STOP', start, ...(end ? { end } : {}), ...(waypoints.length ? { waypoints } : {}), ...option };
     case 'AREA_BASED': return end || waypoints.length || (!start && !serviceArea) ? null
-      : { mode: 'AREA_BASED', ...(start ? { start } : {}), ...(serviceArea ? { serviceArea } : {}) };
+      : { mode: 'AREA_BASED', ...(start ? { start } : {}), ...(serviceArea ? { serviceArea } : {}), ...option };
     default: return null;
   }
+}
+/** Canonical scopes for a validated geography; same order as the SQL signed snapshot. */
+export function needExecutionScopes(geography: NeedTaskGeography | null | undefined): ('ON_SITE' | 'REMOTE')[] {
+  if (!geography) return [];
+  if (geography.mode === 'REMOTE') return geography.acceptsRemote === true ? [] : ['REMOTE'];
+  if (geography.acceptsRemote === true) return geography.mode === 'STATIONARY' || geography.mode === 'AREA_BASED' ? ['ON_SITE', 'REMOTE'] : [];
+  return ['STATIONARY', 'POINT_TO_POINT', 'MULTI_STOP', 'AREA_BASED'].includes(geography.mode) ? ['ON_SITE'] : [];
 }
 export function normalizeNeedLocation(value: unknown): NeedLocationInput | null {
   const input = object(value);
@@ -99,14 +113,9 @@ export function locationPayloadFits(value: unknown): boolean {
   } catch { return false; }
 }
 
+/** The points a geography asks for; the one definition is shared with the NEED Edge function. */
 export function locationSlots(geography: NeedTaskGeography): LocationSlot[] {
-  if (geography.mode === 'REMOTE') return [];
-  return [
-    ...(geography.start ? ['start' as const] : []),
-    ...(geography.waypoints ?? []).map((_, index) => `waypoints/${index}` as LocationSlot),
-    ...(geography.end ? ['end' as const] : []),
-    ...(geography.serviceArea ? ['serviceArea' as const] : []),
-  ];
+  return placeSlots(geography);
 }
 
 /** undefined is invalid; null is an honest unresolved or legacy value. */
@@ -152,7 +161,7 @@ export function coarsePosition(value: unknown): CoarsePosition | null {
   if (!input || !only(input, ['latitude', 'longitude'])) return null;
   const { latitude, longitude } = input;
   const bounded = (x: unknown, bound: number): x is number => typeof x === 'number' && Number.isFinite(x)
-    && Math.abs(x) <= bound && x === Number(x.toFixed(2));
+    && Math.abs(x) <= bound && isPublicGrid(x);
   return bounded(latitude, 90) && bounded(longitude, 180) ? { latitude, longitude } : null;
 }
 export function normalizeWorkerLocation(value: unknown, allowIncomplete = false): WorkerLocationInput | null {
@@ -169,9 +178,6 @@ export function normalizeWorkerLocation(value: unknown, allowIncomplete = false)
 export const locationRevision = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
 export function sameNeedLocation(left: NeedLocationInput, right: unknown): boolean {
   return JSON.stringify(left) === JSON.stringify(normalizeNeedLocation(right));
-}
-export function sameWorkerLocation(left: WorkerLocationInput, right: unknown): boolean {
-  return JSON.stringify(left) === JSON.stringify(normalizeWorkerLocation(right));
 }
 
 /**

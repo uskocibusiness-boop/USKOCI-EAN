@@ -1,4 +1,6 @@
+import { candidateRatingValue } from '../../data/candidateRating';
 import { memo, type ReactNode } from 'react';
+import { applicationPriceBasisText } from '../../lib/novac';
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import type { KandidatProjekcija } from '../../contracts/projections';
@@ -18,43 +20,11 @@ import { usePressLift } from '../system/usePressLift';
 import { Press } from '../Press';
 import { T } from '../Text';
 import { RecordFoot, recordBody, recordFlush } from './offer/RecordParts';
-import { PRICE_NOT_STORED, PrijavaPriceText, PrijavaState, prijavaStatusWord, type PrijavaModel, type PrijavaStatus } from './PrijavaCard';
+import { PRICE_NOT_STORED, PrijavaPriceText, PrijavaState, prijavaStatusWord, type PrijavaPrice, type PrijavaStatus } from './PrijavaCard';
 
-/**
- * The requester's side of an application (owner's step 7, 2026-09-24; one `Surface record` since 2026-10-08, composition spec 4.7; "Ponude
- * preko stola" since the owner's pick of 2026-10-08). An application is chosen as a PERSON first, and an offer is the person and the
- * price together, so the card is ONE shape for every offer in the list, five rows a person can compare at a glance:
- *
- *   1. the person and the offer: the face (56), the name and the rating with the count it stands on, and the TOTAL on the right in
- *      the same row ("4.500" large, "RSD ukupno" under it): the owner's note is that the price belongs beside the person it is the
- *      price of. An amount nobody stored is words, never a figure ("Cena nije navedena");
- *   2. the term, always: the exact time the person can ("Može: …") or else the task's own, which then applies;
- *   3. how many people they bring, and what they have (a vehicle, a tool: "Ima: Kombi · Trake");
- *   4. one MARK, a dot and a few words, for what can be told from the fields and from nothing else: why the application cannot be
- *      chosen now (the server's own reasons), or, when the list is whole, that it is the lowest price or the best rating among the
- *      applications that can still be chosen. No mark when nothing is true: never a "best", never a guess;
- *   5. their message in quotes, two lines of it;
- *   6. the foot, "Izaberi", for an application that can be chosen now: the one thing to do, a target of its own under a line (the approved
- *      draft R4). It opens the application, where the choice is asked once more and made; the body opens it too.
- *
- * The state chip (Poslata, Viđena, Izabrana, Nije izabrana, Povučena) is only drawn when it says something: every application of the
- * list was sent, so "Poslata" is not repeated on each card, but "Viđena" (the server confirmed that this phone opened it), a chosen
- * one and one that is over are always said. The card is ONE press that opens the application and is heard once, as the person
- * and everything the card shows.
- *
- * Nothing here invents a rating, a count, a time or a state: a missing rating says it is missing, a count is the server's own
- * words, and "Viđena" is said only for an application the server confirmed as seen on this phone (the candidate read merges SUBMITTED,
- * VIEWED and SHORTLISTED into one SELECTABLE and carries no viewed flag; until it does, an application opened earlier reads as
- * a plain one again after a restart, which is still true).
- *
- * Pure helpers first (tested on their own), then the parts the list, the comparison and the offer are built from.
- */
 
-/* ------------------------------------------------------------------------------------------------ what it says */
 
-/** What the service writes when the read carried no rating (`candidateClientService`). */
-const NO_RATING = '—';
-
+export { candidateRatingValue } from '../../data/candidateRating';
 export type CandidateTrust = { text: string; star: boolean; spoken: string };
 /**
  * The rating with the count it stands on, as the read gave them. A star only beside a real figure; a missing rating is
@@ -63,7 +33,7 @@ export type CandidateTrust = { text: string; star: boolean; spoken: string };
  */
 export function candidateTrust(k: Pick<KandidatProjekcija, 'ocenaTekst' | 'recenzijeTekst'>): CandidateTrust {
   const rating = (k.ocenaTekst ?? '').trim(), count = (k.recenzijeTekst ?? '').trim();
-  const rated = rating !== '' && rating !== NO_RATING && /\d/.test(rating);
+  const rated = candidateRatingValue(rating) !== null && count !== '0 ocena';
   if (rated) return { star: true, text: count ? `${rating} · ${count}` : rating, spoken: count ? `ocena ${rating}, ${count}` : `ocena ${rating}` };
   // The read counted the ratings and there are none: that is news the person can read, not a rating that is "unavailable".
   if (count === '0 ocena') return { star: false, text: 'Još nema ocena', spoken: 'još nema ocena' };
@@ -72,14 +42,14 @@ export function candidateTrust(k: Pick<KandidatProjekcija, 'ocenaTekst' | 'recen
 }
 
 /** What stands in the price row: the total, or the quiet words for a price that was not stored. The people have a place of their own. */
-export type CandidateValue = PrijavaModel['price'];
+export type CandidateValue = PrijavaPrice;
 export const UNPRICED = PRICE_NOT_STORED;
-export function candidateValue(k: Pick<KandidatProjekcija, 'cena' | 'pokrivaMesta'>): CandidateValue {
+export function candidateValue(k: Pick<KandidatProjekcija, 'cena' | 'pokrivaMesta' | 'osnovaCene'>): CandidateValue {
   const shown = (k.cena?.prikaz ?? '').trim();
   if (!shown || !/\d/.test(shown) || !Number.isSafeInteger(k.cena.iznos) || k.cena.iznos <= 0) return { kind: 'unpriced' };
   // An amount never loses its currency: a figure written without one gets the offer's own.
-  const amount = /[A-Za-z]/.test(shown) ? shown : `${shown} ${k.cena.valuta || 'RSD'}`;
-  return { kind: 'amount', amount, basis: 'ukupno' };
+  const amount = /[A-Za-z€]/.test(shown) ? shown : `${shown} ${k.cena.valuta || 'RSD'}`;
+  return { kind: 'amount', amount, basis: applicationPriceBasisText(k.osnovaCene) };
 }
 
 /** An amount as it is written, in its figure and its currency ("4.500 RSD" → "4.500", "RSD"): the figure carries the card's right side, the currency is a quiet word. */
@@ -113,13 +83,14 @@ export function candidateTime(k: Pick<KandidatProjekcija, 'predlozeniPocetak' | 
 /**
  * The state of an application as the chip says it (the owner's five words, 2026-10-07). The candidate read merges SUBMITTED, VIEWED
  * and SHORTLISTED into one SELECTABLE and carries no viewed flag, so "Viđena" is only said when the screen knows the server confirmed
- * the view (`viewed`). An application that cannot be chosen because the task is full or closed was not chosen: "Nije izabrana".
+ * the view (`viewed`). CLOSED may follow an actual selection and cancellation, so it says "Zatvorena".
  */
 export function candidateChip(k: Pick<KandidatProjekcija, 'stanje'>, viewed = false): PrijavaStatus {
   switch (k.stanje) {
     case 'SELECTED': return 'application.selected';
     case 'WITHDRAWN': return 'application.withdrawn';
-    case 'CLOSED': case 'FULL': return 'application.notSelected';
+    case 'CLOSED': return 'application.closed';
+    case 'FULL': return 'application.notSelected';
     // Open, whether it can be chosen right now (SELECTABLE) or waits on something (STALE, OVERFILL): it was sent, and perhaps seen.
     default: return viewed ? 'application.seen' : 'application.sent';
   }
@@ -127,12 +98,26 @@ export function candidateChip(k: Pick<KandidatProjekcija, 'stanje'>, viewed = fa
 
 /** Why an application that the chip alone does not explain is not simply open. The chip is the state; this is only the reason. */
 export const CANDIDATE_REASON: Partial<Record<KandidatProjekcija['stanje'], string>> = {
-  STALE: 'Zadatak je izmenjen. Čekamo da osoba potvrdi prijavu.', OVERFILL: 'Više ljudi nego što je preostalo',
-  CLOSED: 'Zadatak je zatvoren', FULL: 'Sva mesta su popunjena',
+  // The server also maps calendar and readiness failures to STALE. It does not
+  // expose which cause won, so the card cannot claim the task was edited.
+  STALE: 'Prijava trenutno nije dostupna za izbor.', OVERFILL: 'Više ljudi nego što je preostalo',
+  // CLOSED also covers a cancelled agreement whose task may be open for a
+  // replacement. The projection does not carry a cause to justify a claim
+  // that the whole task has closed.
+  CLOSED: 'Prijava više nije u izboru.', FULL: 'Sva mesta su popunjena',
 };
 export type CandidateTone = 'warn' | 'muted';
 /** The reason line, only when it says something: an application that can simply be chosen, and one that was chosen or withdrawn, need none. */
-export function candidateStatus(k: Pick<KandidatProjekcija, 'stanje'>): { text: string; tone: CandidateTone } | null {
+export function candidateStatus(k: Pick<KandidatProjekcija, 'stanje' | 'terminZauzet' | 'osnovaCene' | 'nacinIzvrsenjaZahtevaPotvrdu'>): { text: string; tone: CandidateTone } | null {
+  if (k.terminZauzet && (k.stanje === 'STALE' || k.stanje === 'SELECTABLE')) return {
+    text: 'Termin zauzet · preklapa se sa drugim Dogovorom.', tone: 'warn',
+  };
+  if ((k.stanje === 'SELECTABLE' || k.stanje === 'STALE') && k.osnovaCene !== 'TOTAL' && k.osnovaCene !== 'HOURLY') return {
+    text: 'Osnovica cene nije potvrđena. Podnosilac treba da pregleda i potvrdi prijavu.', tone: 'warn',
+  };
+  if ((k.stanje === 'SELECTABLE' || k.stanje === 'STALE') && k.nacinIzvrsenjaZahtevaPotvrdu) return {
+    text: 'Način izvršenja zahteva novu potvrdu prijave.', tone: 'warn',
+  };
   const text = CANDIDATE_REASON[k.stanje];
   return text ? { text, tone: k.stanje === 'STALE' || k.stanje === 'OVERFILL' ? 'warn' : 'muted' } : null;
 }
@@ -153,24 +138,18 @@ export function messagePreview(message: string): { text: string; cut: boolean } 
 }
 
 /**
- * The shared card's model for an application seen by the requester: nothing here that the read did not carry. The requester's list no longer
- * draws it ("Ponude preko stola": `CandidateCard` draws its own five rows, with the term always on it); the function stays only as the shared
- * model's description of what the read carries about an application (the same `PrijavaModel` the worker's card is built from), and is held by its test.
- */
-export function requesterPrijava(k: KandidatProjekcija, context: { timezone?: string | null; taskTerm: string; viewed?: boolean; avatar: ReactNode }): PrijavaModel {
-  const message = k.napomena?.trim();
-  return { status: candidateChip(k, context.viewed), reason: candidateStatus(k),
-    who: { kind: 'person', name: k.ime, avatar: context.avatar, trust: <CandidateTrustLine candidate={k} /> },
-    term: candidateTerm(k, context.timezone, context.taskTerm), showTerm: candidateTime(k, context.timezone) !== null,
-    price: candidateValue(k), people: osoba(k.pokrivaMesta), has: candidateHas(k), message: message || null,
-    quiet: k.stanje === 'WITHDRAWN' || k.stanje === 'CLOSED' || k.stanje === 'FULL' };
-}
-
-/**
  * Everything the card shows, as one sentence a screen reader hears after its name: the state, the rating, the term, the price, the
  * people, what the person has, a bounded preview of the message and, for an application that cannot be chosen, why. `measure` is the
  * list's one comparative mark ("Najniža cena"), said last, as the card draws it.
  */
+export function candidateCapacityLabel(k: Pick<KandidatProjekcija,'svojstvoPruzaoca'>): string | null {
+  return k.svojstvoPruzaoca==='PRIVATE'?'Privatno lice':k.svojstvoPruzaoca==='BUSINESS'?'Poslovno (trgovac)':k.svojstvoPruzaoca==='UNKNOWN'?'Svojstvo nije potvrđeno':null;
+}
+
+export function candidateExecutionLabel(k: Pick<KandidatProjekcija,'nacinIzvrsenja'>): string | null {
+  return k.nacinIzvrsenja==='ON_SITE'?'Na licu mesta':k.nacinIzvrsenja==='REMOTE'?'Na daljinu':null;
+}
+
 export function candidateSpoken(k: KandidatProjekcija, taskTerm: string, timezone?: string | null, viewed = false, measure?: string | null): string {
   const trust = candidateTrust(k), reason = candidateStatus(k), has = candidateHas(k);
   const message = k.napomena?.trim() ?? '';
@@ -178,8 +157,8 @@ export function candidateSpoken(k: KandidatProjekcija, taskTerm: string, timezon
   const price = candidateValue(k), proposed = candidateTime(k, timezone);
   return [prijavaStatusWord(candidateChip(k, viewed)), `${trust.spoken.charAt(0).toLocaleUpperCase('sr-Latn-RS')}${trust.spoken.slice(1)}`,
     proposed ? `Može: ${proposed}` : `Termin: ${taskTerm}`, price.kind === 'amount' ? `Ponuda: ${price.amount} ${price.basis}` : UNPRICED, osoba(k.pokrivaMesta),
-    has?.text ?? null,
-    message ? `Poruka: „${preview.text}${preview.cut ? '…' : ''}“. Otvori prijavu za celu poruku` : null, reason?.text.replace(/\.$/, '') ?? measure ?? null]
+    candidateCapacityLabel(k), candidateExecutionLabel(k), has?.text ?? null,
+    message ? `Poruka: „${preview.text}${preview.cut ? '…' : ''}“. Otvorite prijavu za celu poruku` : null, reason?.text.replace(/\.$/, '') ?? measure ?? null]
     .filter((part): part is string => typeof part === 'string' && part.trim().length > 0).join('. ').concat('.');
 }
 
@@ -231,7 +210,8 @@ function CandidateMark({ text, tone }: { text: string; tone: CandidateMarkTone }
  * list's comparative mark for this application ("Najniža cena"), given only when the list is whole; a reason the server gives for
  * an application that cannot be chosen takes its place. Large text and a narrow window stack the total under the person.
  */
-export const CandidateCard = memo(function CandidateCard({ candidate: k, timezone, fallbackTime, viewed = false, onOpen, photo, large, narrow = false, measure = null }: {
+export const CandidateCard = memo(function CandidateCard({ candidate: k, timezone, fallbackTime, viewed = false, onOpen, photo, large, narrow = false, measure = null, disabled = false }: {
+  disabled?: boolean;
   candidate: KandidatProjekcija; timezone?: string | null;
   /** The task's own term: what applies when the person proposed none. */ fallbackTime: string;
   /** The server confirmed that this application was seen (see `candidateChip`). */ viewed?: boolean;
@@ -245,21 +225,21 @@ export const CandidateCard = memo(function CandidateCard({ candidate: k, timezon
   const message = k.napomena?.trim() ?? '';
   const stacked = large || narrow;
   const mark: { text: string; tone: CandidateMarkTone } | null = reason ? { text: reason.text, tone: reason.tone }
-    : measure && k.stanje === 'SELECTABLE' ? { text: measure, tone: 'green' } : null;
+    : measure && k.stanje === 'SELECTABLE' && k.mozeIzabrati === true ? { text: measure, tone: 'green' } : null;
   const total = <OfferedTotal value={value} stacked={stacked} />;
   // The one thing to do with an offer that can be chosen now; any other offer (changed, full, closed, chosen, withdrawn) has none.
   const choosable = k.stanje === 'SELECTABLE' && k.mozeIzabrati;
   return <Animated.View style={lift.style}>
     <Surface kind="record" style={[recordFlush, k.stanje === 'SELECTED' && s.chosen]}>
-      <Press accessibilityRole="button" accessibilityLabel={`Pogledaj prijavu: ${k.ime}`}
-        accessibilityValue={{ text: candidateSpoken(k, fallbackTime, timezone, viewed, mark && !reason ? mark.text : null) }} accessibilityHint="Otvara celu prijavu."
-        haptic="select" scaleTo={1} onPressIn={lift.give} onPressOut={lift.settle} onPress={onOpen} style={recordBody}>
+      <Press disabled={disabled} accessibilityState={{ disabled }} accessibilityRole="button" accessibilityLabel={`Pogledajte prijavu: ${k.ime}`}
+        accessibilityValue={{ text: candidateSpoken(k, fallbackTime, timezone, viewed, mark && !reason ? mark.text : null) }} accessibilityHint="Otvara celu prijavu." scaleTo={1} onPressIn={lift.give} onPressOut={lift.settle} onPress={onOpen} style={recordBody}>
         {chip === 'application.sent' ? null : <PrijavaState status={chip} reason={null} silent />}
         <View style={s.head}>
           <CandidateAvatar candidate={k} size={layout.slotFace} photo={photo} />
           <View style={s.identity}>
             <T variant="bodyStrong" style={s.name}>{k.ime}</T>
             <CandidateTrustLine candidate={k} />
+            {candidateCapacityLabel(k) ? <T variant="note" tone="muted">{candidateCapacityLabel(k)}</T> : null}
             {stacked ? total : null}
           </View>
           {stacked ? null : total}
@@ -267,14 +247,15 @@ export const CandidateCard = memo(function CandidateCard({ candidate: k, timezon
         <View>
           <FactRow art="calendar" value={candidateTerm(k, timezone, fallbackTime)} />
           <FactRow art="users" value={osoba(k.pokrivaMesta)} />
+          {candidateExecutionLabel(k) ? <T variant="note">Način rada: {candidateExecutionLabel(k)}</T> : null}
           {has ? <FactRow art={has.art} value={has.text} /> : null}
         </View>
         {mark || message ? <View style={s.words}>
           {mark ? <CandidateMark text={mark.text} tone={mark.tone} /> : null}
-          {message ? <T variant="note" tone="muted" numberOfLines={2}>{`„${message}“`}</T> : null}
+          {message ? <T variant="note" tone="muted" numberOfLines={2}>{message}</T> : null}
         </View> : null}
       </Press>
-      {choosable ? <RecordFoot label="Izaberi" tone="green" accessibilityLabel={`Izaberi: ${k.ime}`} accessibilityHint="Otvara prijavu, gde izbor potvrđuješ."
+      {choosable ? <RecordFoot disabled={disabled} label="Izaberite" tone="green" accessibilityLabel={`Izaberite: ${k.ime}`} accessibilityHint="Otvara prijavu, gde izbor potvrđujete."
         onPress={onOpen} onPressIn={lift.give} onPressOut={lift.settle} /> : null}
     </Surface>
   </Animated.View>;
@@ -299,7 +280,8 @@ const TRUST_LINE = sys.type.note.lineHeight!, COMPARE_IDENTITY_GAP = sys.space.s
  * cell is a small grey label over its value, and the cells are told apart by the space between them, not by lines. `aligned` holds
  * the head to one height when two columns stand side by side.
  */
-export const CandidateCompareCard = memo(function CandidateCompareCard({ candidate: k, timezone, fallbackTime, viewed = false, onOpen, photo, aligned }: {
+export const CandidateCompareCard = memo(function CandidateCompareCard({ candidate: k, timezone, fallbackTime, viewed = false, onOpen, photo, aligned, disabled = false }: {
+  disabled?: boolean;
   candidate: KandidatProjekcija; timezone?: string | null; fallbackTime: string; viewed?: boolean; onOpen: () => void; photo?: ReactNode; aligned: boolean;
 }) {
   const reason = candidateStatus(k), value = candidateValue(k), message = k.napomena?.trim() ?? '', has = candidateHas(k);
@@ -307,15 +289,15 @@ export const CandidateCompareCard = memo(function CandidateCompareCard({ candida
   const lift = usePressLift();
   return <Animated.View style={[s.column, lift.style]}>
     <Surface kind="record" style={[recordFlush, s.column, k.stanje === 'SELECTED' && s.chosen]}>
-      <Press accessibilityRole="button" accessibilityLabel={`Otvori prijavu: ${k.ime}`}
-        accessibilityValue={{ text: candidateSpoken(k, fallbackTime, timezone, viewed) }} accessibilityHint="Otvara celu prijavu."
-        haptic="select" scaleTo={1} onPressIn={lift.give} onPressOut={lift.settle} onPress={onOpen} style={[recordBody, s.columnBody]}>
+      <Press disabled={disabled} accessibilityState={{ disabled }} accessibilityRole="button" accessibilityLabel={`Otvorite prijavu: ${k.ime}`}
+        accessibilityValue={{ text: candidateSpoken(k, fallbackTime, timezone, viewed) }} accessibilityHint="Otvara celu prijavu." scaleTo={1} onPressIn={lift.give} onPressOut={lift.settle} onPress={onOpen} style={[recordBody, s.columnBody]}>
         <View style={[s.compareHead, aligned && { minHeight: compareIdentityHeight(scale) }]}>
           <View style={[s.compareIdentity, !aligned && s.comparePhoneHead]}>
             <CandidateAvatar candidate={k} size={40} photo={photo} />
             <View style={[!aligned && s.identity, s.comparePersonCopy]}>
               <T variant="heading" style={s.compareName} numberOfLines={aligned ? 3 : undefined}>{k.ime}</T>
               <CandidateTrustLine candidate={k} />
+              {candidateCapacityLabel(k) ? <T variant="note" tone="muted">{candidateCapacityLabel(k)}</T> : null}
             </View>
           </View>
           <PrijavaState status={candidateChip(k, viewed)} reason={reason ? { text: reason.text, tone: reason.tone } : null} silent />
@@ -324,6 +306,7 @@ export const CandidateCompareCard = memo(function CandidateCompareCard({ candida
         {/* A column reads from its left edge: the quiet words too (review r4 rk item 7). */}
         <View style={s.cell}><T variant="label" tone="muted">Ponuda</T><PrijavaPriceText price={value} large={false} /></View>
         <View style={s.cell}><T variant="label" tone="muted">Ljudi</T><T variant="bodyStrong">{osoba(k.pokrivaMesta)}</T></View>
+        {candidateExecutionLabel(k) || k.nacinIzvrsenjaZahtevaPotvrdu ? <View style={s.cell}><T variant="label" tone="muted">Način rada</T><T variant="note">{candidateExecutionLabel(k) ?? 'Nije potvrđen'}</T></View> : null}
         {has ? <View style={s.cell}><T variant="label" tone="muted">Ima</T><T variant="note">{has.text.replace(/^Ima: /, '')}</T></View> : null}
         {message ? <View style={s.cell}><T variant="label" tone="muted">Poruka</T><T variant="note" tone="muted">{message}</T></View> : null}
       </Press>
@@ -343,13 +326,13 @@ export function CandidatePerson({ candidate: k, photo, onPress, disabled = false
   // No heading role inside the press: a screen reader never reaches a heading that lives in a button (review r4 rk item
   // 3). The sheet's own title is the heading.
   return <Press accessibilityRole="button" accessibilityLabel={`${k.ime}, ${trust.spoken}`} accessibilityHint="Otvara javni profil"
-    accessibilityState={{ disabled }} disabled={disabled} haptic="select" scaleTo={sys.motion.scale.row} onPress={onPress} style={s.person}>
+    accessibilityState={{ disabled }} disabled={disabled} scaleTo={sys.motion.scale.row} onPress={onPress} style={s.person}>
     <CandidateAvatar candidate={k} size={layout.slotFace} photo={photo} />
     <View style={s.identity}>
       <CandidateTrustLine candidate={k} lines={3} />
       {/* A visible word for the row (verify r4c item 3): with only the picture and "Ocena nije dostupna" beside the caret,
           the row read as dead or as a link to the rating. It stays while a command runs, as the caret does. */}
-      <T variant="bodyStrong" tone="green">Pogledaj profil</T>
+      <T variant="bodyStrong" tone="green">Pogledajte profil</T>
     </View>
     <Glyph name="caret-right" size={20} tone="muted" />
   </Press>;

@@ -7,21 +7,43 @@ import type { AgreementMessageCommand } from '../contracts/agreementMessages';
 import { pickPreparedPhoto, photoSelectionMessage, type PhotoSource, type PreparedPhoto } from '../features/media/nativePhotoPicker';
 import { noviUuidZahtevId } from '../lib/idempotencija';
 import { sesijaSada, useSesija } from '../store/sesija';
+import { useSyncRef } from './useSyncRef';
+import { attempt, settle } from '../lib/settle';
 
 
 type Item = { ref: AgreementUploadRef; receipt: AgreementPhotoUpload | null };
 type State = { loaded: boolean; busy: boolean; items: readonly Item[]; saved: readonly AgreementPhotoUpload[]; message: string | null; sending?: string | null };
+/** A photo is reserved while a message in the outbox carries its asset. */
+const reservedIn = (snapshot: Pick<OutboxSnapshot, 'entries'>) => (item: Item) => !!item.receipt?.assetId
+  && snapshot.entries.some(entry => entry.command.photos?.assetIds.includes(item.receipt!.assetId!));
+/** The photos a message may carry now, or null; the same rule for the rendered answer and for the command. */
+function selection(view: { loaded: boolean; items: readonly Item[] }, writable: boolean, agreementVersion: number | null,
+  reserved: (item: Item) => boolean): AgreementMessageCommand['photos'] | null {
+  if (!writable || !view.loaded) return null;
+  const selected = view.items.filter(item => !reserved(item));
+  if (selected.length < 1 || selected.some(item => item.receipt?.state !== 'READY' || item.receipt.attachedMessageId
+    || item.ref.agreementVersion !== agreementVersion || !item.receipt.assetId)) return null;
+  return { agreementVersion: agreementVersion!, assetIds: selected.map(item => item.receipt!.assetId!) };
+}
+/**
+ * `outboxState` is the outbox snapshot the screen renders (`useAgreementOutbox().state`): render derives the reservation
+ * from it, so the answer follows the outbox as React sees it (WI-40). Commands still read the outbox at the moment they run.
+ */
 export function useAgreementPhotos(accountId: string, agreementId: string, agreementVersion: number | null, writable: boolean,
-  outbox: { getSnapshot(): Pick<OutboxSnapshot, 'capturing' | 'entries'> }) {
+  outbox: { getSnapshot(): Pick<OutboxSnapshot, 'capturing' | 'entries'> }, outboxState: Pick<OutboxSnapshot, 'capturing' | 'entries'>) {
   const { accountRevision } = useSesija();
-  const live = useRef({ agreementVersion, writable, outbox }); live.current = { agreementVersion, writable, outbox };
+  const live = useRef({ agreementVersion, writable, outbox }); useSyncRef(live, { agreementVersion, writable, outbox });
   const identity = useMemo(() => ({ accountId, accountRevision, agreementId }), [accountId, accountRevision, agreementId]);
-  const focus = useRef<object | null>(null), operation = useRef<object | null>(null), navigate = useRef(false);
+  const focus = useRef<object | null>(null), operation = useRef<object | null>(null);
+  // The visit render belongs to: written with `focus` (WI-40: render does not read the ref).
+  const [focusShown, setFocusShown] = useState<object | null>(null);
   const prepared = useRef(new Map<string, PreparedPhoto>()), abort = useRef<AbortController | null>(null);
   const [state, setState] = useState<State>({ loaded: false, busy: false, items: [], saved: [], message: null });
-  const latest = useRef(state); latest.current = state;
+  const latest = useRef(state); useSyncRef(latest, state);
   const owns = () => sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision;
-  const apply = (patch: Partial<State>) => setState(old => { const next = { ...old, ...patch }; latest.current = next; return next; });
+  const apply = (patch: Partial<State> | ((old: State) => Partial<State>)) => setState(old => {
+    const next = { ...old, ...(typeof patch === 'function' ? patch(old) : patch) }; latest.current = next; return next;
+  });
   async function read(current: () => boolean) {
     if (!current()) return;
     const refs = await agreementPhotoJournal.load(accountId, agreementId);
@@ -42,30 +64,34 @@ export function useAgreementPhotos(accountId: string, agreementId: string, agree
     if (!current()) return;
     if (!inventory.ok) { apply({ loaded: false, items, saved: [], message: inventory.poruka }); return; }
     apply({ loaded: true, items, saved: inventory.podatak.filter(upload => !items.some(item => item.ref.clientRequestId === upload.clientRequestId)),
-      ...(unknown ? { message: 'Ne znamo da li je fotografija poslata. Osveži fotografije pre novog izbora.' } : {}) });
+      ...(unknown ? { message: 'Ne znamo da li je fotografija poslata. Osvežite fotografije pre novog izbora.' } : {}) });
   }
+  // The focus callback uses the committed `owns` and `read` (WI-40: render functions; `identity` stays the only trigger).
+  const focusWork = useRef({ owns, read }); useSyncRef(focusWork, { owns, read });
   useFocusEffect(useCallback(() => {
-    const token = {}; focus.current = token; operation.current = token; navigate.current = false;
-    const current = () => focus.current === token && owns();
+    const { owns: ownsNow, read: readNow } = focusWork.current;
+    const token = {}; focus.current = token; setFocusShown(token); operation.current = token;
+    const current = () => focus.current === token && ownsNow();
     apply({ loaded: false, busy: true, items: [], saved: [], message: null, sending: null });
-    void read(current).catch(() => { if (current()) apply({ loaded: false, message: 'Sačuvani izbor nije učitan. Osveži fotografije.' }); })
+    void readNow(current).catch(() => { if (current()) apply({ loaded: false, message: 'Sačuvani izbor nije učitan. Osvežite fotografije.' }); })
       .finally(() => { if (current()) { operation.current = null; apply({ busy: false }); } });
-    return () => { if (focus.current === token) focus.current = null; operation.current = null; abort.current?.abort(); prepared.current.clear(); };
+    return () => { if (focus.current === token) { focus.current = null; setFocusShown(null); } operation.current = null; abort.current?.abort(); prepared.current.clear(); };
   }, [identity]));
-  const renderedFocus = focus.current;
-  const current = () => !!renderedFocus && focus.current === renderedFocus && owns() && !navigate.current;
+  const renderedFocus = focusShown;
+  const current = () => !!renderedFocus && focus.current === renderedFocus && owns();
   async function run(work: (isCurrent: () => boolean) => Promise<void>) {
     if (!current() || operation.current) return;
     const token = {}; operation.current = token; apply({ busy: true, message: null });
     const valid = () => current() && operation.current === token;
-    try { await work(valid); } catch { if (valid()) apply({ loaded: false, message: 'Ishod nije potvrđen. Proveri fotografije pre novog pokušaja.' }); }
-    finally { if (valid()) { operation.current = null; apply({ busy: false, sending: null }); } }
+    await settle(async () => {
+      if ((await attempt(() => work(valid))).threw && valid()) apply({ loaded: false, message: 'Ishod nije potvrđen. Proverite fotografije pre novog pokušaja.' });
+    }, () => { if (valid()) { operation.current = null; apply({ busy: false, sending: null }); } });
   }
   async function upload(ref: AgreementUploadRef, photo: PreparedPhoto, valid: () => boolean) {
     await agreementPhotoJournal.save(accountId, ref, valid);
     if (!valid()) return;
     if (!live.current.writable || live.current.agreementVersion !== ref.agreementVersion) {
-      apply({ message: 'Osveži uslove Dogovora pre slanja fotografije.' }); await read(valid); return;
+      apply({ message: 'Osvežite uslove Dogovora pre slanja fotografije.' }); await read(valid); return;
     }
     const controller = new AbortController(); abort.current = controller;
     // The journal owns the request before the first pixel is sent. The preview stays in this focused visit's memory.
@@ -74,24 +100,36 @@ export function useAgreementPhotos(accountId: string, agreementId: string, agree
     const result = await agreementPhotoClientService.upload(ref, photo.bytes, identity, controller.signal);
     if (!valid()) return;
     apply({ sending: null, message: result.ok ? null : result.poruka });
+    // The upload response has already passed the account/ref/asset decoder. A
+    // complete READY receipt is the authoritative readback for this command;
+    // re-reading every previously selected photo adds no new send authority.
+    // Keep the journal until the message captures/attaches the asset. Focus,
+    // refresh and every uncertain outcome still reconcile with the server.
+    if (result.ok && result.podatak.state === 'READY' && !result.podatak.attachedMessageId) {
+      apply(old => ({ items: old.items.map(item => item.ref.clientRequestId === ref.clientRequestId
+        ? { ref, receipt: result.podatak } : item),
+        saved: old.saved.filter(item => item.clientRequestId !== ref.clientRequestId) }));
+      return;
+    }
     await read(valid);
   }
-  const reserved = (item: Item) => !!item.receipt?.assetId && live.current.outbox.getSnapshot().entries.some(entry => entry.command.photos?.assetIds.includes(item.receipt!.assetId!));
+  // Rendered reservation (the snapshot this render holds) and the one a command checks when it runs (the outbox now).
+  const reserved = reservedIn(outboxState);
+  const reservedNow = (item: Item) => reservedIn(live.current.outbox.getSnapshot())(item);
   const editable = state.loaded && !state.busy && writable;
   const pending = state.items.some(item => !item.receipt || !['READY', 'CANCELLED', 'FAILED'].includes(item.receipt.state));
   const unreserved = state.items.filter(item => !reserved(item));
   function capture(): AgreementMessageCommand['photos'] | null {
-    if (!current() || operation.current || !live.current.writable || !latest.current.loaded) return null;
-    const selected = latest.current.items.filter(item => !reserved(item));
-    if (selected.length < 1 || selected.some(item => item.receipt?.state !== 'READY' || item.receipt.attachedMessageId
-      || item.ref.agreementVersion !== live.current.agreementVersion || !item.receipt.assetId)) return null;
-    return { agreementVersion: live.current.agreementVersion!, assetIds: selected.map(item => item.receipt!.assetId!) };
+    if (!current() || operation.current) return null;
+    return selection(latest.current, live.current.writable, live.current.agreementVersion, reservedNow);
   }
+  // The rendered answer: the same rule over this render's values. `busy` is set and cleared with `operation`.
+  const ready = !!renderedFocus && owns() && !state.busy && selection(state, writable, agreementVersion, reserved) !== null;
   return { ...state, agreementId, available: editable && !pending && state.items.length < 6,
-    selected: unreserved, hasSelection: unreserved.length > 0, ready: !!capture(), capture,
+    selected: unreserved, hasSelection: unreserved.length > 0, ready, capture,
     versionConflict: unreserved.some(item => item.ref.agreementVersion !== agreementVersion),
     canSubmit: () => current() && !operation.current && live.current.writable && latest.current.loaded
-      && (latest.current.items.every(reserved) || capture() !== null),
+      && (latest.current.items.every(reservedNow) || capture() !== null),
     canRetry: (id: string) => prepared.current.has(id), reserved,
     preview: (id: string) => current() ? prepared.current.get(id)?.bytes : undefined,
     refresh: () => run(read),
@@ -105,9 +143,9 @@ export function useAgreementPhotos(accountId: string, agreementId: string, agree
       if (live.current.outbox.getSnapshot().capturing || !latest.current.loaded || !live.current.writable || !live.current.agreementVersion || latest.current.items.length >= 6
         || latest.current.items.some(item => !item.receipt || item.receipt.state !== 'READY')) return;
       const version = live.current.agreementVersion;
-      let photo: PreparedPhoto | null;
-      try { photo = await pickPreparedPhoto(source, valid, () => { if (valid()) apply({ message: 'Pripremamo fotografiju…' }); }); }
-      catch (error) { if (valid()) apply({ message: photoSelectionMessage(error) }); return; }
+      const picked = await attempt(() => pickPreparedPhoto(source, valid, () => { if (valid()) apply({ message: 'Pripremamo fotografiju…' }); }));
+      if (picked.threw) { if (valid()) apply({ message: photoSelectionMessage(picked.error) }); return; }
+      const photo = picked.value;
       if (!valid()) return;
       if (!photo) { apply({ message: null }); return; }
       const ref = { agreementId, agreementVersion: version, clientRequestId: noviUuidZahtevId() };
@@ -115,7 +153,7 @@ export function useAgreementPhotos(accountId: string, agreementId: string, agree
     }),
     retry: (ref: AgreementUploadRef) => run(async valid => {
       const item = latest.current.items.find(item => item.ref.clientRequestId === ref.clientRequestId), photo = prepared.current.get(ref.clientRequestId);
-      if (!item || !photo || reserved(item) || live.current.outbox.getSnapshot().capturing) return;
+      if (!item || !photo || reservedNow(item) || live.current.outbox.getSnapshot().capturing) return;
       // Read first. A dispatched unknown request never allocates another key or
       // asserts absence; the server also refuses a second Storage dispatch.
       const receipt = await agreementPhotoClientService.read(item.ref, identity); if (!valid()) return;
@@ -124,7 +162,7 @@ export function useAgreementPhotos(accountId: string, agreementId: string, agree
     }),
     remove: (ref: AgreementUploadRef) => run(async valid => {
       const item = latest.current.items.find(item => item.ref.clientRequestId === ref.clientRequestId);
-      if (!item || reserved(item) || live.current.outbox.getSnapshot().capturing) return;
+      if (!item || reservedNow(item) || live.current.outbox.getSnapshot().capturing) return;
       const result = await agreementPhotoClientService.cancel(item.ref, identity); if (!valid()) return;
       if (!result.ok) { apply({ message: result.poruka }); return; }
       if (result.podatak.state === 'CANCELLED' || result.podatak.attachedMessageId) {

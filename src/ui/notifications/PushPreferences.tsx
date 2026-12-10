@@ -1,19 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { attempt as attemptRun, settle as settleAfter } from '../../lib/settle';
 import { AccessibilityInfo, ActivityIndicator, AppState, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import type { AuthAccountScope } from '../../contracts/auth';
-import type { NotificationPreferences, NotificationRole, NotificationSettings } from '../../contracts/notificationPreferences';
+import type { NotificationPairWrite, NotificationPreferences, NotificationRole, NotificationSettings } from '../../contracts/notificationPreferences';
 import { notificationPreferencesClientService } from '../../data/notificationPreferencesClientService';
-import { nativePushDevice, type NativePushState } from '../../data/nativePushDevice';
+import { nativePushDevice, type NativePushState, type PushPermissionWait } from '../../data/nativePushDevice';
 import { pushDeviceClientService, type PushDevice } from '../../data/pushDeviceClientService';
 import { pushReadinessClientService, type PushReadiness } from '../../data/pushReadinessClientService';
 import { sesijaSada, useSesija } from '../../store/sesija';
+import { quietHoursDraftProblem } from './quietHours';
 import { T } from '../Text';
 import { V2Action } from '../v2/V2Action';
 import { CivilField } from '../calendar/CalendarControls';
 import { SettingsFooter, SettingsGroup, SettingsInfo } from '../settings/SettingsPresentation';
-import { ListSkeleton } from './ListSkeleton';
+import { NotificationLoading } from './NotificationLoading';
 import { NoticeSwitchRow } from './NoticeSwitchRow';
+import { NotificationAudioPreferences } from './NotificationAudioPreferences';
 import { Disclosure } from '../system/Disclosure';
 import { FactArt } from '../system/FactArt';
 import { InfoButton } from '../system/InfoButton';
@@ -24,44 +27,57 @@ import { layout, ruleWidth } from '../system/layout';
 import { useLayoutClass } from '../system/textScale';
 import { brandAction, sys } from '../system/tokens';
 import { vreme } from '../../lib/vreme';
-import { urgentBuilt } from '../../lib/needUrgency';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
 /**
  * The notification settings, ONE screen (the owner's phone of 8 Oct 2026: two tabs, "Moji zadaci" and "Moje prijave", repeated the same
  * phone, in-app and quiet-hours blocks, and the approved blueprint, P4, makes it one). The server keeps two sets of settings for one
  * account, one for the tasks it publishes (REQUESTER) and one for the work it applies to (WORKER); this screen reads both, draws what is
  * the account's once ("Ovaj telefon", "Tihi sati", "Obaveštenja u aplikaciji") and what is a set's under its own heading ("Kad
- * objavljuješ", "Kad uskačeš"), and writes each set it changed, one after the other, with its own revision. An edit of what is shared
+ * objavljujete", "Kad uskačete"), and writes the sets it changed together, in one server transaction, each against its own revision. An edit of what is shared
  * is made in both drafts, so the two sets agree from the first save on; a screen that finds them apart (they were once kept apart, one
  * per tab) shows them as they are and changes nothing the person did not touch.
  */
 export type Roles<V> = Record<NotificationRole, V>;
 const ROLES: readonly NotificationRole[] = ['REQUESTER', 'WORKER'];
 type Snapshot = { preferences: Roles<NotificationPreferences>; native: NativePushState; device: PushDevice | null; readiness: PushReadiness | null };
-type Scope = AuthAccountScope & { alive: boolean; busy: boolean; generation: number };
+type Scope = AuthAccountScope & { alive: boolean; busy: boolean; generation: number; foreground: boolean;
+ permissionPending?: boolean; resumePermission?: () => void; cancelPending?: () => void };
 type Draft = { owner: Scope; settings: Roles<NotificationSettings> };
+type PendingWrite = { owner: Scope; original: Roles<NotificationPreferences>; wanted: Roles<NotificationSettings>; roles: readonly NotificationRole[] };
 const SETTING_KEYS: (keyof NotificationSettings)[] = [
  'in_app_enabled', 'push_enabled', 'opportunities_enabled', 'responses_enabled', 'dogovor_enabled', 'execution_enabled',
  'recovery_enabled', 'account_enabled', 'quiet_hours_enabled', 'quiet_start', 'quiet_end', 'quiet_timezone', 'urgent_overrides_quiet_hours',
 ];
-const QUIET_KEYS = ['quiet_hours_enabled', 'quiet_start', 'quiet_end', 'quiet_timezone', 'urgent_overrides_quiet_hours'] as const;
+const QUIET_KEYS = ['quiet_hours_enabled', 'quiet_start', 'quiet_end', 'quiet_timezone'] as const;
 type QuietKey = typeof QUIET_KEYS[number];
-const TIME = /^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,6})?)?$/;
 function sameSettings(a: NotificationSettings, b: NotificationSettings) { return SETTING_KEYS.every(key => a[key] === b[key]); }
 function cloneSettings(value: NotificationSettings): NotificationSettings { return { ...value }; }
-function validateDraft(value: NotificationSettings): string | null {
- if (!value.quiet_timezone.trim()) return 'Izaberi zonu telefona za tihe sate.';
- if (!value.quiet_hours_enabled) return null;
- if (!value.quiet_start || !value.quiet_end) return 'Za tihe sate izaberi početak i kraj.';
- if (!TIME.test(value.quiet_start) || !TIME.test(value.quiet_end)) return 'Vreme tihih sati nije ispravno. Izaberi ga ponovo.';
- return null;
+/** Re-read before any retry: only unchanged rows can retain an unfinished explicit choice. */
+function reconcilePendingWrite(pending: PendingWrite, snapshot: Snapshot) {
+ const settings: Roles<NotificationSettings> = {
+  REQUESTER: cloneSettings(snapshot.preferences.REQUESTER.settings),
+  WORKER: cloneSettings(snapshot.preferences.WORKER.settings),
+ };
+ const incomplete = pending.roles.filter(role => !sameSettings(snapshot.preferences[role].settings, pending.wanted[role]));
+ const conflict = incomplete.some(role => snapshot.preferences[role].revision !== pending.original[role].revision
+  || !sameSettings(snapshot.preferences[role].settings, pending.original[role].settings));
+ // An external change to either role invalidates the proposed shared edit as a whole.
+ if (!conflict) for (const role of incomplete) settings[role] = cloneSettings(pending.wanted[role]);
+ return { settings, conflict, confirmed: incomplete.length === 0 };
 }
+/** The sets to write, each with the revision it was read at; null when nothing changes. */
+function pairWrite(original: Roles<NotificationPreferences>, roles: readonly NotificationRole[], wanted: Roles<NotificationSettings>): NotificationPairWrite | null {
+ if (!roles.length) return null;
+ return Object.fromEntries(roles.map(role => [role, { settings: wanted[role], expectedRevision: original[role].revision }])) as NotificationPairWrite;
+}
+const validateDraft = (value: NotificationSettings): string | null => quietHoursDraftProblem(value);
 
 /** The quiet hours of the account as ONE value: the set that has them on speaks for both, otherwise the first set does. */
 export function sharedQuiet(sets: Roles<NotificationSettings>): Pick<NotificationSettings, QuietKey> {
  const source = !sets.REQUESTER.quiet_hours_enabled && sets.WORKER.quiet_hours_enabled ? sets.WORKER : sets.REQUESTER;
  return { quiet_hours_enabled: source.quiet_hours_enabled, quiet_start: source.quiet_start, quiet_end: source.quiet_end,
-  quiet_timezone: source.quiet_timezone, urgent_overrides_quiet_hours: source.urgent_overrides_quiet_hours };
+  quiet_timezone: source.quiet_timezone };
 }
 /** `on` when both sets have the flag on, `off` when neither has, `mixed` when they differ (it reads as off and says so). */
 export function sharedFlag(sets: Roles<NotificationSettings>, key: 'in_app_enabled' | 'push_enabled'): 'on' | 'off' | 'mixed' {
@@ -101,27 +117,66 @@ export function PushPreferences({ onDirtyChange, onWritingChange }: {
  /** Told while one of this screen's writes (save, enable, disable) runs, so the route keeps the screen where it is. */
  onWritingChange?: (writing: boolean) => void }) {
  const { user, accountRevision } = useSesija(); const accountId = user?.id ?? '';
- const renderedOwner = useRef({ accountId, accountRevision }); renderedOwner.current = { accountId, accountRevision };
+ const renderedOwner = useRef({ accountId, accountRevision }); useSyncRef(renderedOwner, { accountId, accountRevision });
  const scopeRef = useRef<Scope | null>(null);
+ // The scope and its generation as drawn (WI-40): published after every change of either, so the render reads state and its
+ // handlers compare the live scope with the generation they were drawn at.
+ const [drawn, setDrawn] = useState<{ scope: Scope | null; generation: number | undefined }>({ scope: null, generation: undefined });
+ const publishScope = (scope: Scope | null) => { setDrawn({ scope, generation: scope?.generation }); };
  const [view, setView] = useState<{ owner: Scope; snapshot: Snapshot } | null>(null);
  const [draft, setDraft] = useState<Draft | null>(null);
  const [busy, setBusy] = useState(false); const [error, setError] = useState(false); const [validation, setValidation] = useState<string | null>(null);
  const [working, setWorking] = useState<Working>(null);
  /** The snapshot a save's own re-read returned; the check shows only once that very read-back is on screen. */
  const savedSnapshot = useRef<Snapshot | null>(null);
+ const [savedShown, setSavedShown] = useState<Snapshot | null>(null);
+ const markSaved = (value: Snapshot | null) => { savedSnapshot.current = value; setSavedShown(value); };
+ const pendingWrite = useRef<PendingWrite | null>(null);
  const current = (scope: Scope, generation: number) => scopeRef.current === scope && scope.alive && scope.generation === generation
   && sesijaSada().user?.id === scope.accountId && sesijaSada().accountRevision === scope.accountRevision
   && renderedOwner.current.accountId === scope.accountId && renderedOwner.current.accountRevision === scope.accountRevision;
- async function bounded<T>(task: Promise<T>, scope: Scope): Promise<T> {
+ async function bounded<T>(work: (permissionWait: PushPermissionWait) => Promise<T>, scope: Scope): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  try { return await Promise.race([task, new Promise<never>((_, reject) => { timer = setTimeout(() => { scope.generation++; reject(Error('TIMEOUT')); }, 15000); })]); }
-  finally { if (timer) clearTimeout(timer); }
+  let remaining = 15000, startedAt = Date.now(), waiting = false, settled = false, retired = false;
+  let rejectPending!: (error: Error) => void;
+  const cancelled = new Promise<never>((_, reject) => { rejectPending = reject; });
+  const stop = (code: string) => {
+   if (settled || retired) return;
+   retired = true; if (timer !== undefined) clearTimeout(timer);
+   scope.generation++; if (scopeRef.current === scope) publishScope(scope); scope.resumePermission?.(); rejectPending(Error(code));
+  };
+  const cancel = () => stop('STALE');
+  const arm = () => { startedAt = Date.now(); timer = setTimeout(() => stop('TIMEOUT'), remaining); };
+  const permissionWait: PushPermissionWait = next => {
+   if (settled || retired || waiting === next) return;
+   if (next) {
+    waiting = true; scope.permissionPending = true;
+    if (timer !== undefined) clearTimeout(timer);
+    timer = undefined; remaining = Math.max(0, remaining - (Date.now() - startedAt));
+   } else {
+    const resume = () => { waiting = false; scope.permissionPending = false;
+     scope.resumePermission = undefined; if (!settled && !retired) arm(); };
+    // Android may report a temporary system Activity as background. The OS
+    // result can arrive before the foreground event: never register from there.
+    if (!scope.foreground) return new Promise<void>(resolve => {
+     scope.resumePermission = () => { resume(); resolve(); };
+    });
+    resume();
+   }
+  };
+  scope.cancelPending = cancel; arm();
+  return settleAfter(() => Promise.race([work(permissionWait), cancelled]), () => {
+   settled = true; if (timer !== undefined) clearTimeout(timer);
+   scope.resumePermission?.(); scope.permissionPending = false;
+   if (scope.cancelPending === cancel) scope.cancelPending = undefined;
+  });
  }
- async function read(scope: Scope, generation: number, ask: boolean): Promise<Snapshot> {
+ async function read(scope: Scope, generation: number, ask: boolean, permissionWait?: PushPermissionWait): Promise<Snapshot> {
   const transport = readTransport();
   const [requester, worker] = await Promise.all(ROLES.map(role => notificationPreferencesClientService.read(scope.accountId, role)));
   if (!current(scope, generation)) throw Error('STALE');
-  const native = await nativePushDevice(ask, () => current(scope, generation));
+  const native = ask ? await nativePushDevice(true, () => current(scope, generation), permissionWait)
+   : await nativePushDevice(false, () => current(scope, generation));
   if (!current(scope, generation)) throw Error('STALE');
   const result = native.kind === 'READY' ? await pushDeviceClientService.read(scope, native.token) : null;
   if (!current(scope, generation) || result && !result.ok) throw Error('READ_UNAVAILABLE');
@@ -129,63 +184,91 @@ export function PushPreferences({ onDirtyChange, onWritingChange }: {
   if (!current(scope, generation)) throw Error('STALE');
   return { preferences: { REQUESTER: requester, WORKER: worker }, native, device: result?.ok ? result.podatak : null, readiness };
  }
- async function run(scope: Scope, work: (generation: number) => Promise<Snapshot>, kind: Working = null) {
+ async function run(scope: Scope, work: (generation: number, permissionWait: PushPermissionWait) => Promise<Snapshot>, kind: Working = null) {
   if (scope.busy || !current(scope, scope.generation)) return;
-  // setView(null) here meant that pressing "Sačuvaj podešavanja" made nine switches, three fields
+  // setView(null) here meant that pressing "Sačuvajte podešavanja" made nine switches, three fields
   // and five buttons vanish behind a spinner, and on any failure the wipe was permanent: the error
   // panel replaced the settings instead of standing beside them. The last good state stays mounted
   // and waits (every control is locked) while the work runs; only a first read has nothing to show.
   // The spinner goes to the command that really starts, after the busy check: a press or a foreground re-read that is
   // refused here must not move it onto its own button while another command runs.
-  scope.busy = true; const generation = ++scope.generation; setBusy(true); setError(false); setValidation(null); setWorking(kind);
-  try {
-   const snapshot = await bounded(work(generation), scope);
-   if (current(scope, generation)) {
-    setView({ owner: scope, snapshot });
-    setDraft({ owner: scope, settings: { REQUESTER: cloneSettings(snapshot.preferences.REQUESTER.settings), WORKER: cloneSettings(snapshot.preferences.WORKER.settings) } });
-   }
-  }
-  catch { if (scopeRef.current === scope && scope.alive) setError(true); }
-  finally { if (scopeRef.current === scope && scope.alive) { scope.busy = false; setBusy(false); setWorking(null); } }
+  scope.busy = true; const generation = ++scope.generation; publishScope(scope); setBusy(true); setError(false); setValidation(null); setWorking(kind);
+  await settleAfter(async () => {
+   const outcome = await attemptRun(async () => {
+    // Keep the same command lock and remaining network deadline while allowing
+    // an unhurried answer to the OS dialog. No token/RPC work is unbounded.
+    const snapshot = await bounded(permissionWait => work(generation, permissionWait), scope);
+    if (current(scope, generation)) {
+     const pending = pendingWrite.current?.owner === scope ? pendingWrite.current : null;
+     const recovered = pending ? reconcilePendingWrite(pending, snapshot) : null;
+     setView({ owner: scope, snapshot });
+     setDraft({ owner: scope, settings: recovered?.settings ?? {
+      REQUESTER: cloneSettings(snapshot.preferences.REQUESTER.settings),
+      WORKER: cloneSettings(snapshot.preferences.WORKER.settings),
+     } });
+     if (pending) {
+      pendingWrite.current = null;
+      markSaved(kind === 'save' && recovered?.confirmed ? snapshot : null);
+      if (recovered?.conflict) setValidation('Podešavanja su promenjena na drugom mestu. Proverite obe uloge pre novog čuvanja.');
+     } else if (kind === 'save') markSaved(null);
+    }
+   });
+   if (outcome.threw && scopeRef.current === scope && scope.alive) setError(true);
+  }, () => { if (scopeRef.current === scope && scope.alive) { scope.busy = false; setBusy(false); setWorking(null); publishScope(scope); } });
  }
  // What the foreground re-read below reads at the moment the app comes back; never a value captured at focus.
  const latest = useRef({ snapshot: null as Snapshot | null, busy: false, dirty: false });
+ // The focus scope runs the committed commands (a synced ref, WI-40, instead of a suppressed dependency list).
+ const commands = useRef({ run, read, publishScope, markSaved }); useSyncRef(commands, { run, read, publishScope, markSaved });
  useFocusEffect(useCallback(() => {
-  const scope: Scope = { accountId, accountRevision, alive: true, busy: false, generation: 0 };
-  scopeRef.current = scope; setView(null); setDraft(null); setError(false); setValidation(null); setBusy(false); setWorking(null);
+  const { run, read, publishScope, markSaved } = commands.current;
+  const scope: Scope = { accountId, accountRevision, alive: true, busy: false, generation: 0,
+   foreground: AppState.currentState !== 'background' && AppState.currentState !== 'inactive' };
+  scopeRef.current = scope; publishScope(scope); pendingWrite.current = null; markSaved(null);
+  setView(null); setDraft(null); setError(false); setValidation(null); setBusy(false); setWorking(null);
   if (accountId) void run(scope, generation => read(scope, generation, false));
   // Back from the phone's own settings, where the person may just have allowed notifications: read the state again, but
   // only when that read can change something shown (a denial or a missing permission) and never over unsaved changes,
   // because a read replaces the draft with what the server holds.
   const foreground = AppState.addEventListener('change', next => {
+   scope.foreground = next === 'active';
+   // A consent dialog can temporarily take foreground on either OS. Its result
+   // waits for active again; ordinary background network work is retired.
+   if (next === 'background' && !scope.permissionPending) { scope.cancelPending?.(); return; }
+   if (next === 'active') scope.resumePermission?.();
    const now = latest.current;
    // `scope.busy` as well as the rendered value: a command that started after the last render is already at work.
    if (next !== 'active' || scopeRef.current !== scope || scope.busy || !now.snapshot || now.busy || now.dirty
     || (now.snapshot.native.kind !== 'DENIED' && now.snapshot.native.kind !== 'PERMISSION_REQUIRED')) return;
    void run(scope, generation => read(scope, generation, false), 'read');
   });
-  return () => { foreground?.remove(); scope.alive = false; scope.generation++; if (scopeRef.current === scope) scopeRef.current = null; };
- // eslint-disable-next-line react-hooks/exhaustive-deps
+  return () => { foreground?.remove(); scope.alive = false; scope.generation++; scope.cancelPending?.();
+   if (scopeRef.current === scope) { scopeRef.current = null; commands.current.publishScope(null); } };
  }, [accountId, accountRevision]));
- const owner = scopeRef.current;
- const renderedGeneration = owner?.generation;
+ const owner = drawn.scope;
+ const renderedGeneration = drawn.generation;
  const snapshot = owner && owner.accountId === accountId && owner.accountRevision === accountRevision && view?.owner === owner ? view.snapshot : null;
  const settings = owner && draft?.owner === owner ? draft.settings : null;
  function refresh() { const scope = scopeRef.current; if (scope) void run(scope, generation => read(scope, generation, false), 'read'); }
  function enable() {
   const scope = scopeRef.current; if (!scope || !snapshot || view?.owner !== scope || scope.busy || scope.generation !== renderedGeneration) return;
-  void run(scope, async generation => {
-   const fresh = await read(scope, generation, true);
+  void run(scope, async (generation, permissionWait) => {
+   const fresh = await read(scope, generation, true, permissionWait);
    if (fresh.native.kind !== 'READY' || !fresh.device) return fresh;
    const registered = await pushDeviceClientService.set(scope, fresh.native.token, fresh.native.platform, true, fresh.device.revision);
    if (!current(scope, generation) || !registered.ok) throw Error('REGISTRATION_UNCONFIRMED');
-   // Switching on is the one consent of the account: both sets send to the phone, each written with its own revision.
-   for (const role of ROLES) {
-    const held = fresh.preferences[role];
-    if (held.settings.push_enabled) continue;
-    if (!current(scope, generation)) throw Error('STALE');
-    await notificationPreferencesClientService.save(scope.accountId, role, { ...held.settings, push_enabled: true }, held.revision);
-   }
+   // A partially acknowledged two-role switch is resumed only after readback, never by registering again.
+   const on: PendingWrite = { owner: scope, original: fresh.preferences,
+    roles: ROLES.filter(role => !fresh.preferences[role].settings.push_enabled),
+    wanted: {
+     REQUESTER: { ...fresh.preferences.REQUESTER.settings, push_enabled: true },
+     WORKER: { ...fresh.preferences.WORKER.settings, push_enabled: true },
+    } };
+   pendingWrite.current = on;
+   // Switching on is the one consent of the account: both sets send to the phone, written together in one server transaction (F-144).
+   if (!current(scope, generation)) throw Error('STALE');
+   const switchOn = pairWrite(fresh.preferences, on.roles, on.wanted);
+   if (switchOn) await notificationPreferencesClientService.saveBoth(scope.accountId, switchOn);
    if (!current(scope, generation)) throw Error('STALE');
    return read(scope, generation, false);
   }, 'enable');
@@ -194,11 +277,17 @@ export function PushPreferences({ onDirtyChange, onWritingChange }: {
   const scope = scopeRef.current; if (!scope || !snapshot || view?.owner !== scope || scope.busy || scope.generation !== renderedGeneration) return;
   const original = snapshot.preferences;
   void run(scope, async generation => {
-   for (const role of ROLES) {
-    if (!original[role].settings.push_enabled) continue;
-    await notificationPreferencesClientService.save(scope.accountId, role, { ...original[role].settings, push_enabled: false }, original[role].revision);
-    if (!current(scope, generation)) throw Error('STALE');
-   }
+   const off: PendingWrite = { owner: scope, original,
+    roles: ROLES.filter(role => original[role].settings.push_enabled),
+    wanted: {
+     REQUESTER: { ...original.REQUESTER.settings, push_enabled: false },
+     WORKER: { ...original.WORKER.settings, push_enabled: false },
+    } };
+   pendingWrite.current = off;
+   // Both sets stop together or neither does (F-144).
+   const switchOff = pairWrite(original, off.roles, off.wanted);
+   if (switchOff) await notificationPreferencesClientService.saveBoth(scope.accountId, switchOff);
+   if (!current(scope, generation)) throw Error('STALE');
    return read(scope, generation, false);
   }, 'disable');
  }
@@ -217,23 +306,22 @@ export function PushPreferences({ onDirtyChange, onWritingChange }: {
   for (const role of changed) { const problem = validateDraft(settings[role]); if (problem) { setValidation(problem); return; } }
   const original = snapshot.preferences; const payload: Roles<NotificationSettings> = { REQUESTER: cloneSettings(settings.REQUESTER), WORKER: cloneSettings(settings.WORKER) };
   void run(scope, async generation => {
-   // Only the set that changed is written, each against the revision it was read at; the first that fails leaves the others as they were,
-   // and the read-back (the "Pokušaj ponovo" of an unconfirmed outcome) shows which of them the server holds.
-   for (const role of changed) {
-    await notificationPreferencesClientService.save(scope.accountId, role, payload[role], original[role].revision);
-    if (!current(scope, generation)) throw Error('STALE');
-   }
-   const confirmed = await read(scope, generation, false);
-   savedSnapshot.current = confirmed;
-   return confirmed;
+   // Retain only this account/revision's explicit intention; never replay it on an unknown result.
+   pendingWrite.current = { owner: scope, original, wanted: payload, roles: changed };
+   // Only the sets that changed are written, each against the revision it was read at, in ONE server transaction (F-144): a conflict on
+   // either leaves both as they were, and the read-back shows what the server holds before another save.
+   const write = pairWrite(original, changed, payload);
+   if (write) await notificationPreferencesClientService.saveBoth(scope.accountId, write);
+   if (!current(scope, generation)) throw Error('STALE');
+   return read(scope, generation, false);
   }, 'save');
  }
  const push = snapshot ? pushScope({ REQUESTER: snapshot.preferences.REQUESTER.settings, WORKER: snapshot.preferences.WORKER.settings }) : null;
  const registered = snapshot?.native.kind === 'READY' && snapshot.device?.active && snapshot.device.sessionBound;
  const dirty = !!snapshot && !!settings && ROLES.some(role => !sameSettings(snapshot.preferences[role].settings, settings[role]));
- latest.current = { snapshot, busy, dirty };
- // While "Sačuvaj podešavanja" runs the changes are on their way, so Back must not offer to throw them away. After an
- // unconfirmed outcome it is not known whether they were saved, so Back must not say they were not: until "Pokušaj
+ useSyncRef(latest, { snapshot, busy, dirty });
+ // While "Sačuvajte podešavanja" runs the changes are on their way, so Back must not offer to throw them away. After an
+ // unconfirmed outcome it is not known whether they were saved, so Back must not say they were not: until "Pokušajte
  // ponovo" reads the state again, every control is locked and nothing on screen is a draft worth keeping.
  const unsaved = dirty && !busy && !error;
  useEffect(() => { onDirtyChange?.(unsaved); }, [unsaved, onDirtyChange]);
@@ -242,11 +330,11 @@ export function PushPreferences({ onDirtyChange, onWritingChange }: {
  // An unconfirmed outcome used to remove the controls by wiping the whole body. Keeping them on
  // screen must not make them usable: until the state is read back, everything here is locked.
  const locked = busy || error;
- const change: Edit = (role, key, value) => { savedSnapshot.current = null; edit(role, key, value); };
+ const change: Edit = (role, key, value) => { markSaved(null); edit(role, key, value); };
  return <PushPreferencesView signedIn={!!accountId}
   data={snapshot && settings && push ? { settings, native: snapshot.native.kind, push, registered: !!registered, readiness: snapshot.readiness } : null}
   busy={busy} error={error} locked={locked} dirty={dirty} validation={validation} working={busy ? working : null}
-  justSaved={!!snapshot && snapshot === savedSnapshot.current && !dirty && !busy}
+  justSaved={!!snapshot && snapshot === savedShown && !dirty && !busy}
   onEdit={change} onSave={saveSettings} onEnable={enable} onDisable={disable} onRefresh={refresh} />;
 }
 
@@ -274,18 +362,18 @@ export function choiceState(settings: NotificationSettings, choice: Notification
 const CHOICES: readonly NotificationChoice[] = ['tasks', 'talk', 'other'];
 const CHOICE_LABEL: Record<NotificationChoice, string> = { tasks: 'Novi zadaci', talk: 'Prijave i poruke', other: 'Ostalo' };
 /** The two sets by what the person is doing in them, as the approved blueprint names them (P4), and as a screen reader hears them after a label. */
-const SECTION: Record<NotificationRole, string> = { REQUESTER: 'Kad objavljuješ', WORKER: 'Kad uskačeš' };
-const SPOKEN: Record<NotificationRole, string> = { REQUESTER: 'kad objavljuješ', WORKER: 'kad uskačeš' };
+const SECTION: Record<NotificationRole, string> = { REQUESTER: 'Kad objavljujete', WORKER: 'Kad uskačete' };
+const SPOKEN: Record<NotificationRole, string> = { REQUESTER: 'kad objavljujete', WORKER: 'kad uskačete' };
 /** The categories one by one, under "Napredno", for each set. "Novi zadaci" is the one category of its choice and is not drawn twice. */
 const CATEGORIES: readonly { key: keyof NotificationSettings; label: string }[] = [
  { key: 'responses_enabled', label: 'Prijave i odgovori' }, { key: 'dogovor_enabled', label: 'Dogovor i poruke' },
  { key: 'execution_enabled', label: 'Završetak zadatka' }, { key: 'recovery_enabled', label: 'Nedovršeno' }, { key: 'account_enabled', label: 'Nalog i ostalo' },
 ];
 /** The one sentence of the screen: what a switch off means for the whole of it. It stands at the bottom, after everything it is about. */
-export const SWITCHED_OFF = 'Ono što isključiš ne stiže ni u aplikaciju ni na telefon.';
-const PRIVACY = 'Na zaključanom ekranu prikazujemo samo da imaš novo obaveštenje. Poruke i privatne lokacije ostaju u aplikaciji.';
-const SAVE_FIRST = 'Prvo sačuvaj izmene.';
-const CHECK_FIRST = 'Prvo pokušaj ponovo.';
+export const SWITCHED_OFF = 'Ono što isključite ne stiže ni u aplikaciju ni na telefon.';
+const PRIVACY = 'Na zaključanom ekranu prikazujemo samo da imate novo obaveštenje. Poruke i privatne lokacije ostaju u aplikaciji.';
+const SAVE_FIRST = 'Prvo sačuvajte izmene.';
+const CHECK_FIRST = 'Prvo proverite stanje.';
 /** Said once a save has been read back, in place of the reason the grey button otherwise gives. */
 const SAVED = 'Podešavanja su sačuvana.';
 
@@ -303,25 +391,21 @@ export type PushPreferencesViewProps = {
 
 /**
  * The notification settings, drawn from what the container read. In the order the approved blueprint gives (P4): "Ovaj telefon" (its
- * state in one row and the one step that connects it), "Kad objavljuješ" and "Kad uskačeš" (each set's three choices), "Tihi sati"
+ * state in one row and the one step that connects it), "Kad objavljujete" and "Kad uskačete" (each set's three choices), "Tihi sati"
  * (the account's, with the explanation one tap away), "Napredno" (the app's own list, every category one by one, and the facts of the
- * phone and of the last sending check), and the one sentence under it all. "Sačuvaj podešavanja" sits in the footer, so a change at the
+ * phone and of the last sending check), and the one sentence under it all. "Sačuvajte podešavanja" sits in the footer, so a change at the
  * top does not need a scroll to be saved; the phone's own actions are white and never compete with it.
  */
 export function PushPreferencesView({ signedIn, data, busy, error, locked, dirty, validation, working, justSaved,
  onEdit, onSave, onEnable, onDisable, onRefresh, onOpenSystemSettings, deviceZone: fixedZone }: PushPreferencesViewProps) {
  const { stacked } = useLayoutClass();
  if (!signedIn) return <View style={styles.fill}><ScrollView contentContainerStyle={styles.content}>
-  <StateView kind="error" title="Prijavi se da urediš obaveštenja." />
+  <StateView kind="error" title="Prijavite se da uredite obaveštenja." />
  </ScrollView></View>;
  if (!data) return <View style={styles.fill}><ScrollView contentContainerStyle={styles.content}>
-  {error ? <StateView kind="error" title="Podešavanja nisu učitana" body="Ne možemo da učitamo podešavanja. Pokušaj ponovo."
-   primary={{ label: 'Pokušaj ponovo', onPress: onRefresh, disabled: busy }} />
-   // The rows that are coming, in their geometry (a title, its words, a switch), and the one sentence a screen reader hears.
-   : <View accessibilityLiveRegion="polite" style={styles.loading}>
-    <ListSkeleton rows={4} heading switches />
-    <T variant="meta" tone="muted" style={styles.loadingText}>Učitavamo podešavanja obaveštenja…</T>
-   </View>}
+  {error ? <StateView kind="error" title="Podešavanja nisu učitana" body="Ne možemo da učitamo podešavanja. Proverite vezu."
+   primary={{ label: 'Pokušajte ponovo', onPress: onRefresh, disabled: busy }} />
+   : <NotificationLoading label="Učitavamo podešavanja obaveštenja…" />}
  </ScrollView></View>;
  const { settings, native, push, registered, readiness } = data;
  const quiet = sharedQuiet(settings);
@@ -343,26 +427,24 @@ export function PushPreferencesView({ signedIn, data, busy, error, locked, dirty
     : readiness?.state === 'OPERATIONAL' ? null : 'Stanje slanja na telefon još nije potvrđeno.'
   : null;
  // Sending is already on for both sets and only this phone is missing: the step is to connect it, not to switch on.
- if (deviceCanAsk && (!registered || push.state !== 'all')) phoneActions.push({ label: push.state === 'all' ? 'Poveži ovaj telefon' : 'Uključi obaveštenja na telefonu',
+ if (deviceCanAsk && (!registered || push.state !== 'all')) phoneActions.push({ label: push.state === 'all' ? 'Povežite ovaj telefon' : 'Uključite obaveštenja na telefonu',
   kind: 'secondary', onPress: onEnable, working: 'enable', guarded: true });
- if (enabled && deviceKnowsPush) phoneActions.push({ label: 'Isključi obaveštenja na telefonu', kind: 'quiet', onPress: onDisable, working: 'disable', guarded: true });
- // Reading again is offered only where it can change something, and not beside "Pokušaj ponovo", which already does it.
- if (deviceKnowsPush && !error) phoneActions.push({ label: 'Osveži', kind: 'quiet', onPress: onRefresh, working: 'read', guarded: true });
+ if (enabled && deviceKnowsPush) phoneActions.push({ label: 'Isključite obaveštenja na telefonu', kind: 'quiet', onPress: onDisable, working: 'disable', guarded: true });
+ // Reading again is offered only where it can change something, and not beside "Pokušajte ponovo", which already does it.
+ if (deviceKnowsPush && !error) phoneActions.push({ label: 'Osvežite', kind: 'quiet', onPress: onRefresh, working: 'read', guarded: true });
  // A denied permission already has its immediate SystemSettingsAction. Otherwise connect/enable leads,
  // or the connected phone can be switched off directly. Refresh and the remaining command stay nearby.
  const primaryPhoneAction = native === 'DENIED' ? null : phoneActions.find(action => action.working !== 'read') ?? null;
  const secondaryPhoneActions = phoneActions.filter(action => action !== primaryPhoneAction);
- // While the state is unconfirmed the alert and "Pokušaj ponovo" stand directly above the phone buttons, and Save says
- // "Prvo pokušaj ponovo." already; a second copy here was spoken twice in a row.
+ // While the state is unconfirmed the alert and "Pokušajte ponovo" stand directly above the phone buttons, and Save says
+ // The recovery action is already present; a second explanation here was spoken twice in a row.
  const waitReason = dirty && !error ? SAVE_FIRST : null;
  const showZone = quiet.quiet_timezone !== zone && (quiet.quiet_hours_enabled || !quiet.quiet_timezone.trim());
  // Reading clean settings needs no disabled action blocking the choices. Preserve the footer throughout a save,
  // uncertain readback and validation; a phone-only refresh never announces an irrelevant Save state.
  const showSave = dirty || working === 'save' || !!validation || error || justSaved;
  const saveReason = error ? CHECK_FIRST : null;
- const urgent = urgentBuilt();
- const quietLines = ['Bez obaveštenja na telefon u ovom periodu. Period može da prelazi preko ponoći.',
-  ...(urgent ? ['Hitni događaji mogu da prođu i tada, ali samo kada je to posebno uključeno.'] : [])];
+ const quietLines = ['Bez obaveštenja na telefon u ovom periodu. Period može da prelazi preko ponoći.'];
  return <View style={styles.fill}>
   <SavedAnnouncement justSaved={justSaved} />
   <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, showSave && styles.contentAboveFoot]}>
@@ -371,8 +453,8 @@ export function PushPreferencesView({ signedIn, data, busy, error, locked, dirty
     <T variant="note" tone="muted">Proveravamo stanje…</T>
    </View> : null}
    {error ? <View style={styles.block} accessibilityLiveRegion="polite">
-    <T tone="danger" accessibilityRole="alert">Ne možemo da učitamo podešavanja. Pokušaj ponovo.</T>
-    <V2Action label="Pokušaj ponovo" kind="secondary" onPress={onRefresh} disabled={busy} />
+    <T tone="danger" accessibilityRole="alert">Ne možemo da učitamo podešavanja. Proverite vezu.</T>
+    <V2Action label="Pokušajte ponovo" kind="secondary" onPress={onRefresh} disabled={busy} />
    </View> : null}
 
    <Section title="Ovaj telefon">
@@ -403,6 +485,8 @@ export function PushPreferencesView({ signedIn, data, busy, error, locked, dirty
     </View>
    </Section>
 
+   <NotificationAudioPreferences openSystemSettings={onOpenSystemSettings} />
+
    {/* While a command runs the choices stay readable and visibly wait: every locked row draws its words in muted ink, so
        the block is not faded a second time on top of that. The phone's state and the footer are not touched. Each set has the choices
        it can have: the one who publishes is never told of new tasks (that event is sent to the set that applies only). */}
@@ -421,7 +505,7 @@ export function PushPreferencesView({ signedIn, data, busy, error, locked, dirty
      <T variant="heading" accessibilityRole="header" style={styles.titleText}>Tihi sati</T>
      <InfoButton title="Tihi sati" lines={quietLines} />
     </View>
-    <NoticeSwitchRow label="Uključi tihe sate" value={quiet.quiet_hours_enabled} disabled={locked}
+    <NoticeSwitchRow label="Uključite tihe sate" value={quiet.quiet_hours_enabled} disabled={locked}
      onChange={value => onEdit('ALL', 'quiet_hours_enabled', value)} last={!quiet.quiet_hours_enabled && !showZone} />
     {quiet.quiet_hours_enabled ? <View style={[styles.times, stacked && styles.timesStacked]}>
      <View style={styles.time}><CivilField label="Početak tihih sati" mode="time" value={quiet.quiet_start ?? ''} disabled={locked}
@@ -433,11 +517,9 @@ export function PushPreferencesView({ signedIn, data, busy, error, locked, dirty
         is gone. The device knows its zone; the stored value is shown only when it is not the phone's own. */}
     {showZone ? <View style={quiet.quiet_hours_enabled ? styles.zone : undefined}>
      <SettingsInfo title="Vremenska zona tihih sati" last>{quiet.quiet_timezone.trim() ? zoneLabel(quiet.quiet_timezone) : 'Nije izabrana.'}</SettingsInfo>
-     {zone ? <V2Action label={`Koristi zonu telefona (${zoneLabel(zone)})`} kind="quiet" compact disabled={locked}
+     {zone ? <V2Action label={`Koristite zonu telefona (${zoneLabel(zone)})`} kind="quiet" compact disabled={locked}
       onPress={() => onEdit('ALL', 'quiet_timezone', zone)} style={styles.inline} /> : null}
     </View> : null}
-    {quiet.quiet_hours_enabled && urgent ? <NoticeSwitchRow label="Hitno može i tokom tihih sati" value={quiet.urgent_overrides_quiet_hours} disabled={locked}
-     onChange={value => onEdit('ALL', 'urgent_overrides_quiet_hours', value)} last /> : null}
    </View>
 
    {/* "Napredno" holds what a person who wants every detail reaches for: the app's own list, each category of each set one by one (a
@@ -463,7 +545,7 @@ export function PushPreferencesView({ signedIn, data, busy, error, locked, dirty
          : readiness?.state === 'NOT_READY' ? 'Slanje iz aplikacije trenutno nije uključeno, čak i ako je telefon povezan.'
           : 'Ne znamo da li slanje obaveštenja radi.'}</T>
        {readiness ? <T variant="meta" tone="muted">Provereno: {vreme(readiness.checkedAt)}</T> : null}
-       <T variant="meta" tone="muted">Ova provera ne potvrđuje da je obaveštenje stiglo na tvoj telefon.</T>
+       <T variant="meta" tone="muted">Ova provera ne potvrđuje da je obaveštenje stiglo na Vaš telefon.</T>
       </View>
      </SettingsGroup>
     </View>
@@ -476,7 +558,7 @@ export function PushPreferencesView({ signedIn, data, busy, error, locked, dirty
    {/* The confirmed save is said in words (in the success colour, once to a screen reader), not only by a check that
        leaves after a moment on a button that turns grey again. */}
    {justSaved ? <T variant="note" tone="success" accessibilityLiveRegion="polite">{SAVED}</T> : null}
-   <V2Action label="Sačuvaj podešavanja" onPress={onSave} disabled={locked || !dirty} loading={working === 'save'}
+   <V2Action label="Sačuvajte podešavanja" onPress={onSave} disabled={locked || !dirty} loading={working === 'save'}
     success={justSaved} reason={saveReason} style={brandAction} />
   </SettingsFooter> : null}
  </View>;
@@ -494,15 +576,15 @@ function phoneStatus(native: NativePushState['kind'], push: PushScope, registere
   : `Obaveštenja na telefon su uključena samo za „${SECTION[push.on]}“.`;
  // A saved preference is not evidence that another phone received a notification.
  const onElsewhere = push.state !== 'none' ? ` ${choice}` : '';
- if (native === 'UNSUPPORTED') return { title: 'Nije dostupno na ovom uređaju', body: `Ovde ne možeš da uključiš obaveštenja na telefonu. Podešavanja u aplikaciji i dalje možeš da uređuješ.${onElsewhere}` };
+ if (native === 'UNSUPPORTED') return { title: 'Nije dostupno na ovom uređaju', body: `Ovde ne možete da uključite obaveštenja na telefonu. Podešavanja u aplikaciji i dalje možete da uređujete.${onElsewhere}` };
  if (native === 'UNCONFIGURED') return { title: 'Povezivanje trenutno nije dostupno', body: `Ova verzija aplikacije trenutno ne može da poveže telefon za obaveštenja.${onElsewhere}` };
- if (native === 'DENIED') return { title: 'Telefon ne dozvoljava obaveštenja', body: `Dozvoli obaveštenja u podešavanjima telefona.${onElsewhere}` };
+ if (native === 'DENIED') return { title: 'Telefon ne dozvoljava obaveštenja', body: `Dozvolite obaveštenja u podešavanjima telefona.${onElsewhere}` };
  if (native === 'PERMISSION_REQUIRED') return { title: 'Potrebna je dozvola telefona',
   body: `Dugme ispod traži dozvolu za obaveštenja i povezuje ovaj telefon. ${choice}` };
  if (!registered) return { title: 'Ovaj telefon još nije povezan', body: `Dozvola telefona je data. ${choice}` };
  const only = push.state === 'some' ? ` Obaveštenja stižu samo za „${SECTION[push.on]}“.` : '';
  return { title: push.state === 'all' ? 'Obaveštenja su uključena' : push.state === 'none' ? 'Obaveštenja su isključena' : 'Obaveštenja su delimično uključena',
-  body: `Ovaj telefon je povezan sa tvojim nalogom.${only} Stanje slanja je prikazano ispod.` };
+  body: `Ovaj telefon je povezan sa Vašim nalogom.${only} Stanje slanja je prikazano ispod.` };
 }
 
 /** iOS ignores `accessibilityLiveRegion`, so there the saved line is also said once, when it appears. */
@@ -526,8 +608,6 @@ const styles = StyleSheet.create({
  block: { gap: sys.space.sm },
  // What "Napredno" holds stands in parts 24 apart, like the parts of the screen: the app's own list, each set's categories, the facts.
  advanced: { gap: layout.section },
- loading: { gap: sys.space.base },
- loadingText: { textAlign: 'center' },
  ink: { color: sys.color.ink },
  phoneStatus: { flexDirection: 'row', alignItems: 'flex-start', gap: sys.space.md, paddingVertical: sys.space.xs },
  phoneCopy: { flex: 1, minWidth: 0, gap: sys.space.xs },

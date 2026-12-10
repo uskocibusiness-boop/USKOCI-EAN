@@ -7,33 +7,76 @@ import { messagePushIntent, ownsMessagePush } from '../../store/messagePushInten
 import { publicPushTarget } from './pushTarget';
 import { useSesija, sesijaSada } from '../../store/sesija';
 import { nativePushDevice } from '../../data/nativePushDevice';
+import { notificationPreferencesClientService } from '../../data/notificationPreferencesClientService';
 import { pushDeviceClientService, revokePushBeforeLogout } from '../../data/pushDeviceClientService';
-import { isPublicInboxNotification as publicInbox } from './publicInboxCopy';
+import { createForegroundAlertPolicy } from './foregroundAlertPolicy';
+import { foregroundNotificationAudio } from '../../data/foregroundNotificationAudio';
+import { ownsForegroundEvent } from '../../data/inboxClientService';
+import { isPublicInboxNotification } from './publicInboxCopy';
+import { useSyncRef } from '../../hooks/useSyncRef';
 
-/** Fixed owned Inbox navigation + rotation of an already explicit registration.
+/** Fixed owned Inbox navigation + permitted enrollment and rotation for the current session.
  * Mount once under the existing router/Auth runtime. Never asks OS permission,
  * enables a preference, accepts a payload URL or interprets push as delivery.
  */
 export function PushRuntime({ ready = false }: { ready?: boolean }) {
  const { user, accountRevision, sessionEpoch } = useSesija(); const accountId = user?.id;
  const seen = useRef(new Set<string>()), coldStarted = useRef(false), blocked = useRef(new Set<string>());
+ const foregroundAlerts = useRef(createForegroundAlertPolicy());
  const rendered = useRef({ ready, accountId, accountRevision, sessionEpoch });
- rendered.current = { ready, accountId, accountRevision, sessionEpoch };
+ useSyncRef(rendered, { ready, accountId, accountRevision, sessionEpoch });
  useEffect(() => {
   if (!ready || !accountId || (Platform.OS !== 'ios' && Platform.OS !== 'android')) return;
   let alive = true, pending = false, generation = 0, tapGeneration = 0;
   let activeTimer: ReturnType<typeof setTimeout> | undefined;
   const scope = { accountId, accountRevision };
   const identity = { ...scope, sessionEpoch };
-  const owned = () => alive && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision && sesijaSada().sessionEpoch === sessionEpoch;
-  let foreground = AppState.currentState === 'active';
-  Notifications.setNotificationHandler({ handleNotification: async notification => {
+  const owned = () => {
    const owner = rendered.current;
-   const show = owned() && owner.ready && owner.accountId === accountId && owner.accountRevision === accountRevision
-    && owner.sessionEpoch === sessionEpoch && foreground && publicInbox(notification);
-   // Immediate local presentation only: no permission, RPC, navigation, badge or
-   // read/delivery acknowledgment. Sound still obeys native permission/channel.
-   return { shouldShowBanner: show, shouldShowList: show, shouldPlaySound: show, shouldSetBadge: false };
+   // Auth/recovery or account closure can retire readiness in the render before
+   // passive cleanup. Retained token callbacks and in-flight native reads must
+   // stop at the same boundary as notification presentation and navigation.
+   return alive && owner.ready && owner.accountId === accountId && owner.accountRevision === accountRevision
+    && owner.sessionEpoch === sessionEpoch && sesijaSada().user?.id === accountId
+    && sesijaSada().accountRevision === accountRevision && sesijaSada().sessionEpoch === sessionEpoch;
+  };
+  let foreground = AppState.currentState === 'active';
+  const foregroundChecks = new Map<string, { controller: AbortController; result: Promise<boolean> }>();
+  const visible = () => owned() && foreground && AppState.currentState === 'active';
+  function checkForegroundEvent(eventId: string, eventType: string): Promise<boolean> {
+   const key = eventId + ':' + eventType;
+   const existing = foregroundChecks.get(key);
+   if (existing) return existing.result;
+   const controller = new AbortController();
+   let finishStopped: () => void = () => {};
+   const stopped = new Promise<false>(resolve => { finishStopped = () => resolve(false); });
+   controller.signal.addEventListener('abort', finishStopped, { once: true });
+   // SDK57 requires a response within three seconds. An unconfirmed recipient
+   // stays silent; the durable Inbox is unaffected. Native abort is not assumed
+   // to settle a transport that has stopped responding.
+   const timer = setTimeout(() => controller.abort(), 1200);
+   const result = Promise.race([
+    Promise.resolve().then(() => ownsForegroundEvent(eventId, eventType, scope, controller.signal)).catch(() => false),
+    stopped,
+   ]).finally(() => {
+    clearTimeout(timer); controller.signal.removeEventListener('abort', finishStopped); controller.abort();
+    if (foregroundChecks.get(key)?.controller === controller) foregroundChecks.delete(key);
+   });
+   foregroundChecks.set(key, { controller, result });
+   return result;
+  }
+  void foregroundNotificationAudio.load();
+  Notifications.setNotificationHandler({ handleNotification: async notification => {
+   if (!visible() || !isPublicInboxNotification(notification))
+    return foregroundAlerts.current(notification, false, foregroundNotificationAudio.snapshot());
+   const target = publicPushTarget(notification.request.content.data)!;
+   const confirmed = target.kind === 'INBOX' || await checkForegroundEvent(target.eventId,
+    target.kind === 'APPLICATION_EVENT' ? target.eventType
+     : target.kind === 'MESSAGE_EVENT' ? 'MESSAGE_RECEIVED' : 'OPPORTUNITY_AVAILABLE');
+   // Recheck the account, session, readiness and foreground after the read.
+   // Legacy generic events retain their existing generic-only presentation;
+   // they cannot prove recipient ownership without a future server envelope.
+   return foregroundAlerts.current(notification, confirmed && visible(), foregroundNotificationAudio.snapshot());
   } });
   const remember = (set: Set<string>, value: string, max: number) => { set.add(value); if (set.size > max) set.delete(set.values().next().value!); };
   function tap(response: Notifications.NotificationResponse | null, cold = false) {
@@ -51,11 +94,13 @@ export function PushRuntime({ ready = false }: { ready?: boolean }) {
    // for the other: the consumer resolves a stored intent and replaces the route, which lands on
    // top of the Inbox this push just opened. Recording the same destination makes the order stop
    // mattering — whichever of the two finishes last, both of them mean the Inbox.
-   tapGeneration++;
+   tapGeneration += 1;
    const prior = messagePushIntent.snapshot();
    if (prior && ownsMessagePush(prior, identity)) pendingRoute.delivered(prior.coldRoute, prior);
    const coldRoute = cold ? pendingRoute.remember('/obavestenja') : null;
    if (target.kind === 'MESSAGE_EVENT') messagePushIntent.remember(target.eventId, identity, coldRoute);
+   else if (target.kind === 'OPPORTUNITY_EVENT') messagePushIntent.rememberOpportunity(target.eventId, identity, coldRoute);
+   else if (target.kind === 'APPLICATION_EVENT') messagePushIntent.rememberApplication(target.eventId, target.eventType, identity, coldRoute);
    else messagePushIntent.clear();
    // Reuse an already open Inbox instead of stacking another copy on each tap.
    router.navigate('/obavestenja');
@@ -63,18 +108,48 @@ export function PushRuntime({ ready = false }: { ready?: boolean }) {
   }
   function reconcile() {
    if (!owned() || pending) return;
-   pending = true; const operation = ++generation;
+   pending = true; generation += 1; const operation = generation;
    const current = () => owned() && operation === generation;
-   const timer = setTimeout(() => { if (operation === generation) { generation++; pending = false; } }, 20000);
+   const timer = setTimeout(() => { if (operation === generation) { generation += 1; pending = false; } }, 20000);
    activeTimer = timer;
    void (async () => {
     const existing = await pushDeviceClientService.sessionDevice(scope);
-    if (!current() || !existing.ok || existing.podatak.kind !== 'DEVICE') return;
-    const previous = existing.podatak;
+    if (!current() || !existing.ok || existing.podatak.kind === 'AMBIGUOUS') return;
     const native = await nativePushDevice(false, current);
     if (!current()) return;
-    if (native.kind === 'DENIED' || native.kind === 'PERMISSION_REQUIRED') { await revokePushBeforeLogout(scope); return; }
-    if (native.kind !== 'READY' || previous.platform !== native.platform || previous.token === native.token) return;
+    if (native.kind === 'DENIED' || native.kind === 'PERMISSION_REQUIRED') {
+     if (existing.podatak.kind === 'DEVICE') await revokePushBeforeLogout(scope);
+     return;
+    }
+    if (native.kind !== 'READY') return;
+    if (existing.podatak.kind === 'NONE') {
+     // Login/account switch may legitimately leave this session without a device.
+     // Only already-granted OS consent and current account push preferences
+     // permit enrollment. Never prompt or modify preferences in this runtime.
+     if (!visible()) return;
+     const [requester, worker] = await Promise.all([
+      notificationPreferencesClientService.read(scope.accountId, 'REQUESTER'),
+      notificationPreferencesClientService.read(scope.accountId, 'WORKER'),
+     ]);
+     if (!current() || !visible() || !(requester.settings.push_enabled || worker.settings.push_enabled)) return;
+     const held = await pushDeviceClientService.read(scope, native.token);
+     if (!current() || !visible() || !held.ok || held.podatak.sessionBound) return;
+     // A parallel explicit settings write could have registered another token.
+     const latest = await pushDeviceClientService.sessionDevice(scope);
+     if (!current() || !visible() || !latest.ok || latest.podatak.kind !== 'NONE') return;
+     const key = `enroll:${accountId}:${accountRevision}:${sessionEpoch}:${held.podatak.revision}:${native.token}`;
+     if (blocked.current.has(key)) return;
+     remember(blocked.current, key, 32);
+     const result = await pushDeviceClientService.set(scope, native.token, native.platform, true, held.podatak.revision);
+     if (!current()) return;
+     if (result.ok) blocked.current.delete(key);
+     else await pushDeviceClientService.sessionDevice(scope); // readback only; do not blindly replay
+     return;
+    }
+    // Existing-device rotation keeps the previous owned-session fence.
+    if (existing.podatak.kind !== 'DEVICE') return;
+    const previous = existing.podatak;
+    if (previous.platform !== native.platform || previous.token === native.token) return;
     const key = `${accountId}:${accountRevision}:${previous.id}:${previous.revision}:${native.token}`;
     if (blocked.current.has(key)) return;
     // Persist an immutable uncertainty fence before the write. Readback can
@@ -97,7 +172,9 @@ export function PushRuntime({ ready = false }: { ready?: boolean }) {
   }
   reconcile();
   return () => {
-   alive = false; generation++; Notifications.setNotificationHandler(null);
+   alive = false; generation += 1; Notifications.setNotificationHandler(null);
+   for (const check of foregroundChecks.values()) check.controller.abort();
+   foregroundChecks.clear();
    const intent = messagePushIntent.snapshot();
    if (intent && ownsMessagePush(intent, identity)) {
     pendingRoute.delivered(intent.coldRoute, intent); messagePushIntent.retire(intent.serial);

@@ -5,10 +5,13 @@ import type { InboxRole } from '../contracts/inbox';
 import { createInboxModel } from '../data/inboxModel';
 import { inboxClientService } from '../data/inboxClientService';
 import { activityMessageTargetService } from '../data/activityMessageTargetService';
+import { activityApplicationTargetService } from '../data/activityApplicationTargetService';
 import { sesijaSada, useSesija } from '../store/sesija';
+import { subscribeInboxSignal } from '../data/inboxSignalService';
+import { createAgreementIncomingRefresh } from '../data/agreementIncomingRefresh';
 
 export function useInbox(role: InboxRole | null) {
-  const {user, accountRevision} = useSesija();
+  const {user, accountRevision, sessionEpoch} = useSesija();
   const accountId = user?.id;
   const model = useMemo(() => createInboxModel(inboxClientService,role,
     () => !!accountId && sesijaSada().user?.id===accountId && sesijaSada().accountRevision===accountRevision,
@@ -17,17 +20,36 @@ export function useInbox(role: InboxRole | null) {
       const result = await activityMessageTargetService.resolve(eventId,{signal},{accountId,accountRevision});
       if (!result.ok) throw new Error(result.kod);
       const target = result.podatak;
-      return target.kind === 'UNAVAILABLE' ? {kind:'UNAVAILABLE'} : {
+      return target.kind === 'UNAVAILABLE' ? {kind:'UNAVAILABLE'} : target.kind === 'GROUP_MESSAGE'
+        ? {kind:'GROUP_MESSAGE',id:target.agreementId,groupId:target.groupId,messageId:target.messageId,sequence:target.sequence,eventId:target.eventId,role:target.role} : {
         kind:'AGREEMENT_MESSAGE',id:target.agreementId,messageId:target.messageId,eventId:target.eventId,role:target.role,
       };
+    }, async (eventId, needId, signal) => {
+      if (!accountId) return { kind: 'CANDIDATES', id: needId, role: 'REQUESTER' };
+      const result = await activityApplicationTargetService.resolve(eventId, needId, signal, { accountId, accountRevision });
+      // The legacy authorized Need remains a safe landing when direct owned-event
+      // SELECT is unavailable; never guess which of several applications arrived.
+      return result.ok ? { kind: 'CANDIDATE', id: needId, responseId: result.podatak.responseId, role: 'REQUESTER' }
+        : { kind: 'CANDIDATES', id: needId, role: 'REQUESTER' };
     }),[accountId,accountRevision,role]);
   const state = useSyncExternalStore(model.subscribe,model.snapshot,model.snapshot);
   useFocusEffect(useCallback(() => {
-    if (!AppState.currentState || AppState.currentState==='active') model.start();
+    // WI-39: while the list or bell is in view and the app is in front, a server hint re-reads it (no polling).
+    let listening: (() => void) | null = null, arrivals: ReturnType<typeof createAgreementIncomingRefresh> | null = null;
+    const quiet = () => { listening?.(); listening = null; arrivals?.stop(); arrivals = null; };
+    const listen = () => {
+      quiet();
+      if (!accountId || !model.canNavigate()) return;
+      const coordinator = createAgreementIncomingRefresh({ refresh: () => model.arrived(), isCurrent: model.canNavigate });
+      arrivals = coordinator;
+      listening = subscribeInboxSignal({ accountId, accountRevision, sessionEpoch, isCurrent: model.canNavigate, onHint: () => coordinator.hint() });
+    };
+    const open = () => { model.start(); listen(); };
+    if (!AppState.currentState || AppState.currentState==='active') open();
     const sub = AppState.addEventListener('change', value => {
-      if (value==='active') model.start(); else model.stop();
+      if (value==='active') open(); else { quiet(); model.stop(); }
     });
-    return () => {sub.remove(); model.stop();};
-  },[model]));
+    return () => {sub.remove(); quiet(); model.stop();};
+  },[model,accountId,accountRevision,sessionEpoch]));
   return {state,model};
 }

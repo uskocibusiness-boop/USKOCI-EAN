@@ -8,8 +8,8 @@ import { dogovorenoVreme } from '../lib/dogovorenoVreme';
 import { podrucjeTekst } from '../lib/location';
 import { timeZone } from '../lib/market';
 import { needScheduleText } from './needDetailPresentation';
-import { decodeOwnApplicationsPage } from './ownApplicationsPage';
-import { positiveInteger, readOwnedResult } from './serverReceipt';
+import { decodeOwnApplicationsPage, isOwnApplicationsPageRequest } from './ownApplicationsPage';
+import { positiveInteger, readReceipt } from './serverReceipt';
 
 const supabase = new Proxy({} as ReturnType<typeof supabaseKlijent>, {
   get: (_target, prop) => (supabaseKlijent() as never)[prop],
@@ -46,7 +46,7 @@ function readTaskFacts(raw: any, required: boolean): ApplicationTaskFacts | null
   const mode = raw.executionLocationMode === null ? null : LOCATION_MODES.find(value => value === raw.executionLocationMode) ?? invalid();
   const zone = raw.taskTimezone === null ? null : typeof raw.taskTimezone === 'string' && timeZone(raw.taskTimezone) ? raw.taskTimezone : invalid();
   const priceMode = raw.priceMode === 'MY_PRICE' || raw.priceMode === 'OFFERS' ? raw.priceMode : invalid();
-  const basis = raw.priceBasis === null ? null : raw.priceBasis === 'TOTAL' || raw.priceBasis === 'PER_PERSON' ? raw.priceBasis : invalid();
+  const basis = raw.priceBasis === null ? null : raw.priceBasis === 'TOTAL' || raw.priceBasis === 'PER_PERSON' || raw.priceBasis === 'HOURLY' ? raw.priceBasis : invalid();
   if (priceMode === 'OFFERS' && basis !== null) invalid();
   if (!positiveInteger(raw.requiredSlots) || raw.requiredSlots > 50) invalid();
   return { raspored: { kind, startsAt, endsAt }, rezimLokacije: mode, vremenskaZona: zone, rezimCene: priceMode, osnovaCene: basis,
@@ -74,10 +74,21 @@ function mapApplication(raw: any, options: { facts: 'optional' | 'required' } = 
   const version = Number(raw?.version ?? 0);
   const coveredSlots = Number(raw?.coveredSlots ?? 0);
 
-  if (!raw?.applicationId || !raw?.needId || currentNeedRevision < 1 || submittedNeedRevision < 1 || version < 1 || coveredSlots < 1 || amount <= 0) {
+  // PostgREST numeric fields can be number-like, but NaN/Infinity and fractional revisions/seats never become a valid card.
+  if (!raw?.applicationId || !raw?.needId || !Number.isFinite(amount) || amount <= 0
+    || !Number.isSafeInteger(currentNeedRevision) || currentNeedRevision < 1
+    || !Number.isSafeInteger(submittedNeedRevision) || submittedNeedRevision < 1
+    || !Number.isSafeInteger(version) || version < 1
+    || !Number.isSafeInteger(coveredSlots) || coveredSlots < 1) {
     throw new Error('MY_APPLICATIONS_INVALID_PROJECTION');
   }
+  if (raw.applicationPriceBasis != null && !['TOTAL', 'HOURLY'].includes(raw.applicationPriceBasis))
+    throw new Error('APPLICATION_PRICE_BASIS_INVALID');
+  if (raw.currency != null && raw.currency !== 'RSD') throw new Error('APPLICATION_CURRENCY_INVALID');
+  if (raw.priceReviewRequired !== undefined && typeof raw.priceReviewRequired !== 'boolean') throw new Error('APPLICATION_PRICE_REVIEW_INVALID');
+  if (raw.executionScope != null && raw.executionScope !== 'ON_SITE' && raw.executionScope !== 'REMOTE') throw new Error('APPLICATION_EXECUTION_SCOPE_INVALID');
   const facts = readTaskFacts(raw, options.facts === 'required');
+  if (raw.calendarConflict !== undefined && typeof raw.calendarConflict !== 'boolean') throw new Error('MY_APPLICATIONS_CALENDAR_INVALID');
 
   return {
     prijavaId: String(raw.applicationId),
@@ -86,6 +97,9 @@ function mapApplication(raw: any, options: { facts: 'optional' | 'required' } = 
     prijavaRevizija: submittedNeedRevision,
     prijavaVerzija: version,
     stanje: state,
+    ...(raw.executionScope == null ? {} : {nacinIzvrsenja:raw.executionScope}),
+    ...(raw.priceReviewRequired === undefined ? {} : { osnovicaZaProveru: raw.priceReviewRequired }),
+    ...(raw.calendarConflict !== undefined ? { terminZauzet: raw.calendarConflict } : {}),
     naslov: String(raw?.title ?? 'Zadatak'),
     opis: String(raw?.description ?? ''),
     cena: {
@@ -94,10 +108,11 @@ function mapApplication(raw: any, options: { facts: 'optional' | 'required' } = 
       prikaz: novac(amount),
     },
     pokrivaMesta: coveredSlots,
+    ...(raw.applicationPriceBasis == null ? {} : { osnovaCene: raw.applicationPriceBasis }),
     napomena: String(raw?.scopeNote ?? ''),
     // With the task's facts the card says what the task says: remote is "Na daljinu" (never a city), and the term is written the way the task card writes it,
     // end date and zone included. Without them (the whole-list read) it keeps its older wording.
-    podrucjeTekst: facts?.rezimLokacije === 'REMOTE' ? 'Na daljinu' : podrucjeTekst(raw?.approximateArea, raw?.approximateCity),
+    podrucjeTekst: raw.executionScope === 'REMOTE' || (raw.executionScope == null && facts?.rezimLokacije === 'REMOTE') ? 'Na daljinu' : podrucjeTekst(raw?.approximateArea, raw?.approximateCity),
     vremeTekst: facts ? needScheduleText(facts.raspored, facts.vremenskaZona ?? undefined) : dogovorenoVreme(raw?.startsAt, 'Fleksibilno'),
     dogovorId: raw?.agreementId ? String(raw.agreementId) : null,
     promenjenaPotreba: raw?.requiresStaleReview === true,
@@ -109,10 +124,13 @@ function mapApplication(raw: any, options: { facts: 'optional' | 'required' } = 
 
 export const applicationClientService: ApplicationLifecycleService = {
   async mojePrijave() {
-    const { data, error } = await supabase.rpc('rpc_list_my_applications');
-    if (error) throw new Error('MY_APPLICATIONS_READ_FAILED');
-    if (!Array.isArray(data)) throw new Error('MY_APPLICATIONS_INVALID_PROJECTION');
-    return data.map(row => mapApplication(row));
+    const result = await readReceipt({ rpc: 'rpc_list_my_applications', args: {}, errors: {},
+      fallback: 'MY_APPLICATIONS_READ_FAILED', invalid: 'MY_APPLICATIONS_INVALID_PROJECTION',
+      decode: raw => Array.isArray(raw) ? raw : null });
+    if (!result.ok) throw new Error(result.kod);
+    const rows = result.podatak.map(row => mapApplication(row));
+    if (new Set(rows.map(row => row.prijavaId.toLowerCase())).size !== rows.length) throw new Error('MY_APPLICATIONS_INVALID_PROJECTION');
+    return rows;
   },
 
   /**
@@ -120,11 +138,11 @@ export const applicationClientService: ApplicationLifecycleService = {
    * on the first page, the four counts of the tabs. A page that does not add up is an invalid read, never a short one. Needs the ex04b server contract: a build
    * flag keeps the screen on `mojePrijave` until DEV has it.
    */
-  async mojePrijaveStrana(request) {
+  async mojePrijaveStrana(request, options) {
+    if (!isOwnApplicationsPageRequest(request)) throw new Error('OWN_APPLICATIONS_PAGE_INVALID');
     const args: Record<string, unknown> = { p_scope: request.scope, p_limit: request.limit };
     if (request.cursor) { args.p_before_at = request.cursor.at; args.p_before_id = request.cursor.id; args.p_before_rank = request.cursor.rank; }
-    const result = await readOwnedResult({
-      request: () => supabase.rpc('rpc_list_my_applications_page', args),
+    const result = await readReceipt({ rpc: 'rpc_list_my_applications_page', args, signal: options?.signal,
       decode: raw => decodeOwnApplicationsPage(raw, request, document => mapApplication(document, { facts: 'required' })),
       errors: {}, fallback: 'OWN_APPLICATIONS_PAGE_UNAVAILABLE', invalid: 'OWN_APPLICATIONS_PAGE_INVALID',
     });
@@ -140,14 +158,14 @@ export const applicationClientService: ApplicationLifecycleService = {
       p_client_request_id: k.clientRequestId,
       p_reason: k.razlog ?? null,
     });
-    if (error) return fail(error, 'WITHDRAW_RESPONSE_FAILED', 'Prijava nije mogla da se povuče. Pokušaj ponovo.');
+    if (error) return fail(error, 'WITHDRAW_RESPONSE_FAILED', 'Prijava nije mogla da se povuče. Pokušajte ponovo.');
     // The version is the server's to state. It used to fall back to the one this command was sent
     // with, so a receipt that named no version still read as a confirmed withdrawal at a version
     // nobody had confirmed, and the next command against this Prijava would have carried it.
     const version: unknown = data?.version;
     if (String(data?.status ?? '') !== 'WITHDRAWN'
       || typeof version !== 'number' || !Number.isSafeInteger(version) || version < 1) {
-      return { ok: false, kod: 'WITHDRAW_RESPONSE_INVALID_RESULT', poruka: 'Ne znamo da li je prijava povučena. Osveži listu.' };
+      return { ok: false, kod: 'WITHDRAW_RESPONSE_INVALID_RESULT', poruka: 'Ne znamo da li je prijava povučena. Osvežite listu.' };
     }
     return { ok: true, podatak: { stanje: 'WITHDRAWN', verzija: version } };
   },

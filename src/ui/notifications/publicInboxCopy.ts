@@ -1,33 +1,33 @@
 import type { Notification } from 'expo-notifications';
 import { publicPushTarget } from './pushTarget';
 
-// Exact A1 transport title/body pairs, including its urgent opportunity variant
-// and both previously shipped generic copies for queued pushes. The runtime
+// Exact A1 transport title/body pairs, including both previously shipped
+// generic copies for queued pushes. The runtime
 // tests execute the shared Edge formatter to detect any contract drift.
 const publicInboxCopies = Object.freeze([
  ['Novi zadatak za tebe', 'Pojavila se nova prilika koja može da ti odgovara.'],
- ['HITNO — nova prilika', 'Pojavila se nova prilika koja može da ti odgovara.'],
  ['Nova prijava', 'Stigla je nova prijava na tvoj zadatak.'],
  ['Prijava je izmenjena', 'Jedna prijava na tvoj zadatak je ažurirana.'],
  ['Prijava je pregledana', 'Tvoja prijava je pregledana.'],
  ['U užem si izboru', 'Tvoja prijava je izdvojena za dalji izbor.'],
  ['Izabran si', 'Tvoja prijava je prihvaćena. Otvori Dogovor.'],
  ['Prijava je završena', 'Za ovaj zadatak je izabrana druga osoba.'],
- ['Proveri prijavu', 'Zadatak je promenjen nakon tvoje prijave.'],
+ ['Proverite prijavu', 'Zadatak je promenjen nakon tvoje prijave.'],
  ['Prijava je povučena', 'Jedna prijava više nije aktivna.'],
  ['Prijava je istekla', 'Ova prijava više nije aktivna.'],
  ['Zadatak je izmenjen', 'Promenjeni su podaci zadatka koji pratiš.'],
  ['Zadatak je otkazan', 'Zadatak više nije aktivan.'],
+ ['Potraga je završena', 'Termin Vašeg zadatka je prošao. Otvorite zadatak za pregled.'],
  ['Dogovor je ažuriran', 'Promenjeni su uslovi Dogovora.'],
- ['Predložena je izmena Dogovora', 'Proveri predložene uslove.'],
+ ['Predložena je izmena Dogovora', 'Proverite predložene uslove.'],
  ['Izmena nije prihvaćena', 'Predlog izmene Dogovora nije prihvaćen.'],
- ['Dogovor je otkazan', 'Otvori Dogovor da vidiš trenutno stanje.'],
- ['Status Dogovora je promenjen', 'Otvori Dogovor da vidiš sledeći korak.'],
- ['Potvrdi završetak', 'Druga strana je označila posao kao završen.'],
+ ['Dogovor je otkazan', 'Otvorite Dogovor da vidiš trenutno stanje.'],
+ ['Status Dogovora je promenjen', 'Otvorite Dogovor da vidiš sledeći korak.'],
+ ['Potvrdite završetak', 'Druga strana je označila zadatak kao završen.'],
  ['Nova poruka u Dogovoru', 'Imaš novu poruku.'],
- ['Podaci Dogovora su dostupni', 'Otvori Dogovor da vidiš podatke kojima sada imaš pristup.'],
+ ['Podaci Dogovora su dostupni', 'Otvorite Dogovor da vidiš podatke kojima sada imaš pristup.'],
  ['Oporavak naloga', 'Otvoren je postupak oporavka naloga.'],
- ['Stigla ti je nova ocena', 'Pogledaj novu ocenu saradnje.'],
+ ['Stigla ti je nova ocena', 'Pogledajte novu ocenu saradnje.'],
  ['Novo pitanje za zadatak', 'Stiglo je novo pitanje.'],
  ['Stigao je odgovor', 'Na pitanje za zadatak je odgovoreno.'],
  ['USKOČI', 'Imate novo obaveštenje. Otvorite aplikaciju.'],
@@ -50,10 +50,29 @@ const publicInboxCopies = Object.freeze([
  * pair above stays too, until the old builds are retired.
  */
 export const PLANNED_PUBLIC_INBOX_COPIES = Object.freeze([
- ['Tvoja prijava je izabrana', 'Otvori Dogovor.'],
- ['Potvrdi završetak', 'Zadatak je označen kao gotov.'],
- ['Prijavljen je problem u Dogovoru', 'Otvori Dogovor da vidiš prijavljeni problem.'],
+ ['Tvoja prijava je izabrana', 'Otvorite Dogovor.'],
+ ['Potvrdite završetak', 'Zadatak je označen kao gotov.'],
+ ['Prijavljen je problem u Dogovoru', 'Otvorite Dogovor da vidiš prijavljeni problem.'],
  ['Novi zadatak za tebe', 'Pojavio se novi zadatak koji može da ti odgovara.'],
+ ['Novi zadatak za Vas', 'Pojavila se nova prilika koja može da Vam odgovara.'],
+ ['Novi zadatak za Vas', 'Pojavio se novi zadatak koji može da Vam odgovara.'],
+ ['Nova prijava', 'Stigla je nova prijava na Vaš zadatak.'],
+ ['Prijava je izmenjena', 'Jedna prijava na Vaš zadatak je ažurirana.'],
+ ['Prijava je pregledana', 'Vaša prijava je pregledana.'],
+ ['U užem ste izboru', 'Vaša prijava je izdvojena za dalji izbor.'],
+ ['Vaša prijava je izabrana', 'Otvorite Dogovor.'],
+ ['Proverite prijavu', 'Zadatak je promenjen nakon Vaše prijave.'],
+ ['Zadatak je izmenjen', 'Promenjeni su podaci zadatka koji pratite.'],
+ ['Predložena je izmena Dogovora', 'Proverite predložene uslove.'],
+ ['Dogovor je otkazan', 'Otvorite Dogovor da vidite trenutno stanje.'],
+ ['Status Dogovora je promenjen', 'Otvorite Dogovor da vidite sledeći korak.'],
+ ['Potvrdite završetak', 'Zadatak je označen kao gotov.'],
+ ['Nova poruka u Dogovoru', 'Imate novu poruku.'],
+ ['Podaci Dogovora su dostupni', 'Otvorite Dogovor da vidite podatke kojima sada imate pristup.'],
+ ['Prijavljen je problem u Dogovoru', 'Otvorite Dogovor da vidite prijavljeni problem.'],
+ ['Stigla Vam je nova ocena', 'Pogledajte novu ocenu saradnje.'],
+ // WI-33: RESPONSE_NOT_SELECTED is emitted only when the requester declines an application; nobody else was chosen.
+ ['Prijava nije izabrana', 'Vaša prijava za ovaj zadatak nije izabrana.'],
 ].map(([title, body]) => Object.freeze({ title, body })));
 
 export function isPublicInboxCopy(title: unknown, body: unknown): boolean {
@@ -71,8 +90,20 @@ export function isPublicInboxNotification(notification: Notification): boolean {
  const data = content.data, value = content as unknown as Record<string, unknown>;
  if (!isPublicInboxCopy(content.title, content.body)
   || !publicPushTarget(data)) return false;
- if (publicPushTarget(data)?.kind === 'MESSAGE_EVENT'
-  && (content.title !== 'Nova poruka u Dogovoru' || content.body !== 'Imaš novu poruku.')) return false;
+ const target = publicPushTarget(data);
+ if (target?.kind === 'MESSAGE_EVENT'
+  && (content.title !== 'Nova poruka u Dogovoru' || !['Imaš novu poruku.', 'Imate novu poruku.'].includes(String(content.body)))) return false;
+ if (target?.kind === 'OPPORTUNITY_EVENT'
+  && !([
+   ['Novi zadatak za tebe','Pojavila se nova prilika koja može da ti odgovara.'],
+   ['Novi zadatak za tebe','Pojavio se novi zadatak koji može da ti odgovara.'],
+   ['Novi zadatak za Vas','Pojavila se nova prilika koja može da Vam odgovara.'],
+   ['Novi zadatak za Vas','Pojavio se novi zadatak koji može da Vam odgovara.'],
+  ] as const).some(([title,body]) => content.title === title && content.body === body)) return false;
+ if (target?.kind === 'APPLICATION_EVENT'
+  && !(target.eventType === 'RESPONSE_RECEIVED'
+   ? content.title === 'Nova prijava' && ['Stigla je nova prijava na tvoj zadatak.', 'Stigla je nova prijava na Vaš zadatak.'].includes(String(content.body))
+   : content.title === 'Prijava je izmenjena' && ['Jedna prijava na tvoj zadatak je ažurirana.', 'Jedna prijava na Vaš zadatak je ažurirana.'].includes(String(content.body)))) return false;
  if (['subtitle', 'categoryIdentifier', 'summaryArgument', 'launchImageName', 'targetContentIdentifier', 'threadIdentifier']
   .some(key => value[key] != null && value[key] !== '')) return false;
  if (value.attachments != null && (!Array.isArray(value.attachments) || value.attachments.length !== 0)) return false;

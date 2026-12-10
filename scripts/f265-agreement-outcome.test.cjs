@@ -1,0 +1,70 @@
+'use strict';
+// WI-52 / F-265 (owner, 05.12.2026: „B da“): Dogovori history is one list without outcome filters; each closed task card says one quiet
+// word of how it ended ("Završen", "Otkazan", "Završen · 1 otkazan"). An active card says nothing of its closed siblings.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createHarness, mount, unmount } = require('./ux-component-harness.cjs');
+
+const party = (viSte, uloga, ime) => ({ viSte, uloga, ime, profilId: null, accountId: ime, inicijali: ime[0] });
+const item = (id, stanje) => ({ id, stanje, naslov: 'Selidba', cena: { prikaz: '5.000 RSD' }, osnovaCene: 'TOTAL', rezim: 'NA_LOKACIJI',
+  putanjaTekst: 'Novi Sad', vremeTekst: '24. sep · 14:00', pokrivenost: { ukupno: 2, popunjeno: 1 }, izvor: { zadatakId: 'n1' },
+  ucesnici: [party(true, 'narucilac', 'Ana'), party(false, 'uskocer', 'Marko' + id)], ocenaMoguca: false });
+const group = (...states) => ({ key: 'n1', items: states.map((s, i) => item(String(i), s)) });
+
+function load() {
+  const h = createHarness();
+  const H = n => h.host(n);
+  Object.assign(h.stubs, {
+    'react-native-reanimated': { __esModule: true, default: { View: 'AnimatedView' } },
+    'expo-image': { Image: H('Image') },
+    'src/ui/Text.tsx': { T: H('T') }, 'src/ui/Press.tsx': { Press: H('Press') }, 'src/ui/system/Surface.tsx': { Surface: H('Surface') },
+    'src/ui/system/FactArt.tsx': { FactArt: H('FactArt') }, 'src/ui/system/FactRow.tsx': { FACT_ROW_ART: 24, FactRow: H('FactRow') },
+    'src/ui/system/Avatar.tsx': { Avatar: H('Avatar') }, 'src/ui/system/Glyph.tsx': { Glyph: H('Glyph') },
+    'src/ui/system/Appear.tsx': { Appear: H('Appear') }, 'src/ui/media/ContextPhotos.tsx': { ProfilePhoto: H('ProfilePhoto') },
+    'src/ui/system/usePressLift.ts': { usePressLift: () => ({ style: {}, give() {}, settle() {} }) },
+    'assets/illustrations/natural-v1/users.webp': 1,
+  });
+  delete h.stubs['src/ui/agreements/AgreementTaskCard.tsx'];
+  return { model: h.load('src/ui/agreements/agreementTaskModel.ts'), Card: h.load('src/ui/agreements/AgreementTaskCard.tsx').AgreementTaskCard };
+}
+
+test('F-265: the outcome word of a closed task', () => {
+  const { model } = load();
+  assert.equal(model.agreementOutcomeText(group('COMPLETED')), 'Završen');
+  assert.equal(model.agreementOutcomeText(group('CANCELLED')), 'Otkazan');
+  assert.equal(model.agreementOutcomeText(group('COMPLETED', 'CANCELLED')), 'Završen · 1 otkazan');
+  assert.equal(model.agreementOutcomeText(group('COMPLETED', 'CANCELLED', 'CANCELLED')), 'Završen · 2 otkazana');
+  assert.equal(model.agreementOutcomeText(group('CONFIRMED', 'CANCELLED')), null);
+});
+
+test('F-265: a history card shows the word, an active card does not', async () => {
+  const { Card } = load();
+  const shown = async g => { const r = await mount(Card, { group: g, index: 0, animate: false, onOpen() {} });
+    const text = JSON.stringify(r.toJSON()); await unmount(r); return text; };
+  assert.match(await shown(group('COMPLETED', 'CANCELLED')), /"testID":"agreement-outcome"[^]*Završen · 1 otkazan/);
+  assert.doesNotMatch(await shown(group('CONFIRMED', 'CANCELLED')), /agreement-outcome/);
+});
+
+// F-264 / F-266: the newest row of a task may be a cancelled Dogovor while the worker was chosen again (an allowed reselection).
+const reselected = () => {
+  const cancelled = { ...item('old', 'CANCELLED'), cena: { prikaz: '9.000 RSD' }, vremeTekst: 'Juče 10:00',
+    ucesnici: [party(true, 'uskocer', 'Ja'), party(false, 'narucilac', 'Stari')] };
+  const live = { ...item('new', 'CONFIRMED'), cena: { prikaz: '5.000 RSD' }, vremeTekst: 'Sutra 14:00',
+    ucesnici: [party(true, 'uskocer', 'Ja'), party(false, 'narucilac', 'Ana')] };
+  return { key: 'n1', items: [cancelled, live] };
+};
+
+test('F-266: the task owner a worker sees is bound to the live Dogovor, not the newest cancelled one', () => {
+  const { model } = load();
+  const summary = model.agreementTaskSummary(reselected());
+  assert.equal(summary.owner.agreementId ?? summary.owner.agreement.id, 'new');
+  assert.equal(summary.whenText, 'Sutra 14:00');
+});
+
+test('F-264: the drawn price is the price of the same live Dogovor the spoken line names', async () => {
+  const { Card } = load();
+  const r = await mount(Card, { group: reselected(), index: 0, animate: false, onOpen() {} });
+  const text = JSON.stringify(r.toJSON()); await unmount(r);
+  assert.match(text, /5\.000 RSD/);
+  assert.doesNotMatch(text, /9\.000 RSD/);
+});

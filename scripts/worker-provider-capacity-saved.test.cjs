@@ -1,0 +1,18 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
+const file=path.join(__dirname,'../src/contracts/workerSavedServices.ts');
+const compiled=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+const loadTs=rel=>{const m={exports:{}};new Function('require','module','exports',ts.transpileModule(fs.readFileSync(path.join(__dirname,rel),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(()=>{throw Error('unexpected import')},m,m.exports);return m.exports;};
+const workerRegions=loadTs('../src/contracts/workerRegions.ts');
+const mod={exports:{}};new Function('require','module','exports',compiled)(name=>{if(name==='./serviceHandoff')return {decodeServiceHandoff:()=>null};if(name==='./workerRegions')return workerRegions;throw Error(name)},mod,mod.exports);
+const {decodeWorkerSavedServices:decode}=mod.exports;
+const V2='WORKER_SAVED_SERVICES_V2';
+const base={service:'Krečenje',status:'CONFIRMED',modes:[{mode:'ON_SITE',status:'CONFIRMED',handoff:null}]};
+const row=(capacity,revision)=>({...base,providerCapacity:{capacity,revision}});
+test('legacy receipt still decodes exactly',()=>assert.deepEqual(decode([base]),[base]));
+test('V2 accepts explicit and unknown status only',()=>{for(const [c,r] of [['PRIVATE',1],['BUSINESS',4],['UNKNOWN',0]])assert.deepEqual(decode([row(c,r)],V2),[row(c,r)]);});
+test('V2 must carry a capacity on each service',()=>assert.equal(decode([base],V2),null));
+test('legacy version rejects new fields instead of dropping them',()=>assert.equal(decode([row('PRIVATE',1)]),null));
+test('incorrect or fabricated revision is rejected',()=>{for(const [c,r] of [['UNKNOWN',1],['PRIVATE',0],['BUSINESS',-1],['PRIVATE',1.5],['COMPANY',1]])assert.equal(decode([row(c,r)],V2),null);});
+test('pending addition does not erase confirmed sibling',()=>{const pending={service:'Časovi',status:'PENDING',modes:[{mode:'REMOTE',status:'PENDING',handoff:null}],providerCapacity:{capacity:'UNKNOWN',revision:0}};assert.deepEqual(decode([row('PRIVATE',1),pending],V2),[row('PRIVATE',1),pending]);});
+test('unbound pending service cannot display confirmed declaration',()=>assert.equal(decode([{...row('PRIVATE',1),status:'PENDING',modes:[{mode:'ON_SITE',status:'PENDING',handoff:null}]}],V2),null));

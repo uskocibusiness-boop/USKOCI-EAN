@@ -25,13 +25,6 @@ export function rememberPublication(input: {
   return latest;
 }
 
-/** Identity revision rejects A→B→A, while an ordinary token refresh keeps the same account context. */
-export function publicationIsCurrent(handoff: PublicationHandoff): boolean {
-  const session = sesijaSada();
-  return latest === handoff && session.user?.id === handoff.accountId
-    && session.accountRevision === handoff.accountRevision;
-}
-
 /**
  * Where a confirmed publication lands: the task's OWN overview (owner, 2026-10-07: the whole life of a task "vidno i lako
  * razumljivo"), not the Zadaci map. The pin was a stranger's view of the task and the map a place to look for work; the overview
@@ -41,13 +34,4 @@ export function publicationIsCurrent(handoff: PublicationHandoff): boolean {
  */
 export function publishedTaskRoute(handoff: PublicationHandoff) {
   return { pathname: '/potrebe/[id]/pregled', params: { id: handoff.needId } } as const;
-}
-
-/** An external/old route is not proof of ownership or of a publication performed in this app session. */
-export function readPublicationHandoff(params: {
-  publishedHandoff?: unknown; publishedNeedId?: unknown; publishedRevision?: unknown;
-}): PublicationHandoff | null {
-  return latest && publicationIsCurrent(latest) && params.publishedHandoff === latest.token
-    && sameId(params.publishedNeedId, latest.needId) && params.publishedRevision === String(latest.needRevision)
-    ? latest : null;
 }

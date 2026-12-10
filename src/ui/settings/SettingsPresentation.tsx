@@ -37,7 +37,7 @@ export function SettingsScreen({ title, onBack, backLabel, disabled = false, chi
   /** Why the green action of the foot cannot be pressed yet: a quiet line ABOVE it (the system foot's rule), not under the button. */
   footerReason?: string | null; right?: ReactNode;
   /**
-   * Pull to read the screen again, in place of a standing "Osveži" or "Proveri ponovo" (J12: a screen is refreshed by pulling it). `busy` is
+   * Pull to read the screen again, in place of a standing "Osvežite" or "Proverite ponovo" (J12: a screen is refreshed by pulling it). `busy` is
    * the screen's own "a read is running": the spinner is the PULL's, and a read that starts by itself never raises it (`usePullRefresh`).
    */
   refresh?: { onRefresh: () => void; busy: boolean };
@@ -115,13 +115,13 @@ export function SettingsSwitchRow({ label, help, value, disabled = false, reason
   const why = disabled && reason ? reason : null;
   const hint = [help, why].filter(Boolean).join(' ') || undefined;
   return <Press accessibilityRole="switch" accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{ checked: value, disabled }}
-    disabled={disabled} haptic={disabled ? 'none' : 'select'} scaleTo={sys.motion.scale.none} onPress={() => onChange(!value)} style={styles.switchRow}>
+    disabled={disabled} scaleTo={sys.motion.scale.none} onPress={() => onChange(!value)} style={styles.switchRow}>
     <View style={styles.switchHeading}>
       <View style={styles.rowCopy}>
         <SettingsText variant="bodyStrong" tone={disabled ? 'muted' : 'ink'}>{label}</SettingsText>
       </View>
-      <View style={styles.switchControl} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-        <Switch value={value} disabled={disabled} onValueChange={onChange}
+      <View style={styles.switchControl} pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+        <Switch value={value} disabled={disabled}
           trackColor={{ false: sys.color.lineStrong, true: sys.color.green }} thumbColor={sys.color.surface}
           ios_backgroundColor={sys.color.lineStrong} />
       </View>
@@ -143,7 +143,7 @@ export function SettingsPersonRow({ name, initials, onOpen, openHint, action, la
   last?: boolean;
 }) {
   return <View style={styles.person}>
-    <Press accessibilityRole="button" accessibilityLabel={name} accessibilityHint={openHint} haptic="select" scaleTo={sys.motion.scale.row}
+    <Press accessibilityRole="button" accessibilityLabel={name} accessibilityHint={openHint} scaleTo={sys.motion.scale.row}
       onPress={onOpen} style={styles.personOpen}>
       <View style={styles.personFace}><Avatar initials={initials} size={layout.slot} /></View>
       <SettingsText variant="bodyStrong" numberOfLines={2} style={styles.personName}>{name}</SettingsText>

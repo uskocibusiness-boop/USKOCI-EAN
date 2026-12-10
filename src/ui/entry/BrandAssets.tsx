@@ -1,14 +1,15 @@
-import Svg, { G } from 'react-native-svg';
+import Svg, { G, Image } from 'react-native-svg';
 import { brandParts } from './spojBrandData';
 import { BRAND_PARTS } from './spojBrandMath';
 import { BrandMaterialDefs, BrandMaterialPath, useBrandMaterialId } from './BrandMaterial';
-import { BrandRasterDefs, BrandRasterMark, BrandRasterWords, useBrandRasterId } from './BrandRaster';
+const R46_SYMBOL = require('../../../assets/brand/r46/symbol.png');
+const R46_LOGO = require('../../../assets/brand/r46/logo.png');
 
 export function BrandMark({ size = 58 }: { size?: number }) {
-  const material = useBrandMaterialId(), raster = useBrandRasterId();
+  const material = useBrandMaterialId();
   // Optical symbol at map/auth sizes: crisp and synchronous for native snapshots.
-  if (size >= 48) return <Svg width={size} height={size * 291 / 280} viewBox="0 0 280 291" accessible={false}>
-    <BrandRasterDefs id={raster} /><BrandRasterMark id={raster} />
+  if (size >= 48) return <Svg width={size} height={size * 646 / 615} viewBox="0 0 615 646" accessible={false}>
+    <Image href={R46_SYMBOL} width={615} height={646} />
   </Svg>;
   return <Svg width={size} height={size * 291 / 280} viewBox="0 0 280 291" accessible={false}>
     <BrandMaterialDefs id={material} />
@@ -19,12 +20,7 @@ export function BrandMark({ size = 58 }: { size?: number }) {
 }
 
 export function BrandLockup({ width = 156 }: { width?: number }) {
-  const material = useBrandRasterId();
-  return <Svg width={width} height={width * 104 / 320} viewBox="39 174 320 104" accessible accessibilityRole="image" accessibilityLabel="USKOČI">
-    <BrandRasterDefs id={material} />
-    <G transform="translate(42.806 175.496) scale(.34)"><G transform="rotate(.40107046 140 145.44829)">
-      <BrandRasterMark id={material} />
-    </G></G>
-    <BrandRasterWords id={material} />
+  return <Svg width={width} height={width * 724 / 2322} viewBox="0 0 2322 724" accessible accessibilityRole="image" accessibilityLabel="USKOČI">
+    <Image href={R46_LOGO} width={2322} height={724} />
   </Svg>;
 }

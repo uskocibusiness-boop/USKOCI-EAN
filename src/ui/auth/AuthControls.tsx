@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View, type TextInputInstance, type ViewInstance } from 'react-native';
 import { Press } from '../Press';
 import { T } from '../Text';
 import { Glyph } from '../system/Glyph';
@@ -34,7 +34,7 @@ type AuthFieldProps = {
   error?: string | null;
   /** A quiet line under the field while nothing is wrong with it. */
   hint?: string;
-  inputRef?: Ref<TextInput>;
+  inputRef?: Ref<TextInputInstance>;
   /** The key at the bottom right of the keyboard: `next` goes to the next field and keeps the keyboard, `go` sends the form. */
   returnKeyType?: 'next' | 'go' | 'done';
   onSubmitEditing?: () => void;
@@ -45,7 +45,7 @@ type AuthFieldProps = {
 /**
  * One field of a form: its label above it (outside the box, 4 dp over it, so a long label has room and the box is the system
  * field), the box, and under it the one sentence that is wrong or the one quiet line that helps. The whole field is what is kept
- * in view when it takes focus and the keyboard comes up (`keyboardReveal`).
+ * in view when it takes focus and the keyboard comes up; the input has priority if the whole field cannot fit (`keyboardReveal`).
  */
 export function AuthField({
   label, value, onChangeText, placeholder, secure, keyboardType, autoCapitalize = 'none', editable = true, newPassword = false,
@@ -53,23 +53,24 @@ export function AuthField({
 }: AuthFieldProps) {
   const [shown, setShown] = useState(false);
   const [focused, setFocused] = useState(false);
-  const box = useRef<View>(null);
+  const box = useRef<ViewInstance>(null);
+  const control = useRef<ViewInstance>(null);
   const reveal = useFocusRevealContext();
   const complete = autoComplete ?? (keyboardType === 'email-address' ? 'email' : secure ? (newPassword ? 'new-password' : 'current-password') : 'off');
   return <View ref={box} testID={`auth-field:${label}`} collapsable={false} style={s.field}>
     {/* The input carries the label for assistive technology; saying it twice would read it twice. */}
     <T variant="meta" tone={focused ? 'ink' : 'muted'} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{label}</T>
-    <View style={s.boxFrame}>
+    <View ref={control} testID={`auth-input:${label}`} collapsable={false} style={s.boxFrame}>
       <TextInput testID={testID} ref={inputRef} accessibilityLabel={label} value={value} onChangeText={onChangeText}
         editable={editable} autoCapitalize={autoCapitalize} autoCorrect={false} keyboardType={keyboardType} placeholder={placeholder}
         placeholderTextColor={sys.color.muted} secureTextEntry={secure && !shown} selectionColor={sys.color.green}
         autoComplete={complete} returnKeyType={returnKeyType} onSubmitEditing={onSubmitEditing}
         submitBehavior={returnKeyType === 'next' ? 'submit' : 'blurAndSubmit'}
-        onFocus={() => { setFocused(true); reveal.focus(box); }}
+        onFocus={() => { setFocused(true); reveal.focus(box, control); }}
         onBlur={() => { setFocused(false); reveal.blur(box); onBlur?.(); }}
         style={[field, secure && s.withEye, focused && s.focused, !!error && s.invalid, !editable && s.disabled]} />
       {secure ? <Press accessibilityRole="button" disabled={!editable} accessibilityState={{ disabled: !editable }}
-        accessibilityLabel={shown ? 'Sakrij lozinku' : 'Prikaži lozinku'} haptic="select" hitSlop={0}
+        accessibilityLabel={shown ? 'Sakrijte lozinku' : 'Prikažite lozinku'} hitSlop={0}
         onPress={() => setShown(value => !value)} style={s.eye}>
         <Glyph name={shown ? 'eye-off' : 'eye'} size={20} tone="muted" />
       </Press> : null}
@@ -116,7 +117,7 @@ export function LinkAction({ title, onPress, disabled, align = 'start', testID }
  * is revealed again. Outside a sheet that keeps things in view it is only a view.
  */
 export function RevealWhenShown({ children, testID }: { children: ReactNode; testID?: string }) {
-  const box = useRef<View>(null);
+  const box = useRef<ViewInstance>(null);
   const reveal = useFocusRevealContext();
   useEffect(() => { reveal.focus(box); return () => reveal.blur(box); }, [reveal]);
   return <View ref={box} testID={testID} collapsable={false}>{children}</View>;

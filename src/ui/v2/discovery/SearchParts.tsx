@@ -1,5 +1,5 @@
 import type { Ref } from 'react';
-import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { StyleSheet, TextInput, View, type TextInputProps, type TextInputInstance } from 'react-native';
 import { Press } from '../../Press';
 import { T } from '../../Text';
 import { withInter } from '../../interFont';
@@ -19,8 +19,7 @@ export function Choice<K extends string>({ label, options, value, compact = fals
     {options.map(([key, words]) => {
       const checked = key === value;
       // The 48 dp minimum and existing hit slop remain; text can wrap at larger system scales.
-      return <Press key={key} accessibilityRole="radio" accessibilityLabel={words} accessibilityState={{ checked }} aria-checked={checked}
-        haptic="select" scaleTo={sys.motion.scale.button} hitSlop={{ top: sys.space.xs, bottom: sys.space.xs }} onPress={() => onChange(key)} style={[s.chip, checked && s.chipOn]}>
+      return <Press key={key} accessibilityRole="radio" accessibilityLabel={words} accessibilityState={{ checked }} aria-checked={checked} scaleTo={sys.motion.scale.button} hitSlop={{ top: sys.space.xs, bottom: sys.space.xs }} onPress={() => onChange(key)} style={[s.chip, checked && s.chipOn]}>
         {checked ? <Glyph name="check" size={16} /> : null}
         <T variant={compact ? 'note' : 'copy'} style={[s.chipText, checked && s.chipTextOn]}>{words}</T>
       </Press>;
@@ -34,14 +33,14 @@ export function Choice<K extends string>({ label, options, value, compact = fals
  */
 export function SearchField({ value, onChangeText, label, placeholder, clearLabel, returnKeyType, onSubmit, testID, inputRef, autoFocus = false, maxLength = 1000 }: {
   value: string; onChangeText: (text: string) => void; label: string; placeholder: string; clearLabel: string;
-  returnKeyType?: TextInputProps['returnKeyType']; onSubmit?: () => void; testID?: string; inputRef?: Ref<TextInput>; autoFocus?: boolean; maxLength?: number;
+  returnKeyType?: TextInputProps['returnKeyType']; onSubmit?: () => void; testID?: string; inputRef?: Ref<TextInputInstance>; autoFocus?: boolean; maxLength?: number;
 }) {
   return <View style={s.field}>
     <Glyph name="search" tone="muted" />
     <TextInput ref={inputRef} testID={testID} accessibilityLabel={label} placeholder={placeholder} placeholderTextColor={sys.color.muted}
       value={value} onChangeText={text => onChangeText(text.slice(0, maxLength))} maxLength={maxLength} style={s.input}
       multiline={false} numberOfLines={1} returnKeyType={returnKeyType} onSubmitEditing={onSubmit} autoFocus={autoFocus} />
-    {value ? <Press accessibilityRole="button" accessibilityLabel={clearLabel} haptic="select" hitSlop={0} style={s.clear}
+    {value ? <Press accessibilityRole="button" accessibilityLabel={clearLabel} hitSlop={0} style={s.clear}
       onPress={() => onChangeText('')}><Glyph name="close" size={16} /></Press> : null}
   </View>;
 }
@@ -62,8 +61,7 @@ export function PlaceRow({ art, count, lead, text, note, label, hint, role = 'ra
   role?: 'radio' | 'button'; checked?: boolean; onPress: () => void;
 }) {
   return <Press accessibilityRole={role} accessibilityLabel={label} accessibilityHint={hint}
-    accessibilityState={role === 'radio' ? { checked } : undefined} aria-checked={role === 'radio' ? checked : undefined}
-    haptic="select" scaleTo={sys.motion.scale.row} hitSlop={0} onPress={onPress} style={[s.place, checked && s.placeOn]}>
+    accessibilityState={role === 'radio' ? { checked } : undefined} aria-checked={role === 'radio' ? checked : undefined} scaleTo={sys.motion.scale.row} hitSlop={0} onPress={onPress} style={[s.place, checked && s.placeOn]}>
     <View style={[s.lead, (art || typeof count === 'number') && s.leadTile]}>
       {art ? <FactArt kind={art} size={LEAD_ART} />
         : typeof count === 'number' ? <T variant="priceRow" tone={count === 0 ? 'muted' : undefined} style={s.count}>{count}</T>

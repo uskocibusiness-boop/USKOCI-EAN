@@ -14,12 +14,6 @@ import type { Izvor } from '../data/ports';
 let trenutniIzvor: Izvor = defaultIzvor;
 const pretplatnici = new Set<() => void>();
 
-export function postaviIzvor(i: Izvor) {
-  if (trenutniIzvor === i) return;
-  trenutniIzvor = i;
-  pretplatnici.forEach((f) => f());
-}
-
 export function izvorSada(): Izvor {
   return trenutniIzvor;
 }

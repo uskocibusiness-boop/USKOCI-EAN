@@ -41,7 +41,7 @@ export function TaskPhotoRecovery({ photos, disabled = false, align = 'end' }: {
       loading={photos.working === 'RETRY'} disabled={off} onPress={() => { void photos.retry(); }} /> : null}
     {photos.unconfirmed ? <V2Action tone="neutral" kind="quiet" compact label={PHOTO_WORDS.cancel}
       loading={photos.working === 'CANCEL'} disabled={off} onPress={() => { void photos.cancel(); }} /> : null}
-    {/* The shared vocabulary (`system/outcomeCopy`): what is not known is looked at with ONE word, "Proveri"; a read that did not arrive is
+    {/* The shared vocabulary (`system/outcomeCopy`): what is not known is looked at with ONE word, "Proverite"; a read that did not arrive is
         tried again. The sentence above says what is not known and never the verb of this button; a screen reader still hears what is checked. */}
     <V2Action tone="neutral" kind="quiet" compact label={photos.readError && !photos.unconfirmed && !photos.checkByHand ? OUTCOME_ACTION.retry : OUTCOME_ACTION.check}
       accessibilityLabel={PHOTO_WORDS.check} loading={photos.working === 'REFRESH'} disabled={off} onPress={() => { void photos.refresh(); }} />
@@ -61,13 +61,14 @@ function addedWords(count: number): string {
  * moment also carries what is happening now: the status sentence, a denied camera's way forward, and the recovery of an
  * unconfirmed send.
  */
-export function TaskPhotoLine({ photos, items, total = items.length, latest, ask, disabled = false, onGallery }: {
+export function TaskPhotoLine({ photos, items, total: givenTotal, latest, ask, disabled = false, onGallery }: {
   photos: TaskPhotosController; items: readonly TaskPhotoItem[];
   /** Every photo the draft holds now, across all its lines (the "(2/6)"). */ total?: number; latest: boolean;
   ask: (request: ConfirmRequest) => void; disabled?: boolean;
   /** The gallery as the way forward after a denied camera. */
   onGallery?: () => void;
 }) {
+  const total = givenTotal ?? items.length;
   const saved = items.filter(item => item.state.kind === 'READY').length;
   const used = Math.min(PHOTO_LIMIT, Math.max(PHOTO_LIMIT - photos.remaining, total));
   const caption = saved ? `${addedWords(saved)}${latest ? ` (${used}/${PHOTO_LIMIT})` : ''}` : null;

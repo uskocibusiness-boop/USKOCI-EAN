@@ -14,12 +14,12 @@ import type { NameSaveControl } from './DisplayNameForm';
 export const EDIT_PHOTO = 96;
 
 /**
- * The parts of "Lični podaci" that sit around the name (T4a, 2026-10-07; owner's phone, 8 Oct 2026: "natrpano"; the screen was "Izmeni profil" until the
+ * The parts of "Lični podaci" that sit around the name (T4a, 2026-10-07; owner's phone, 8 Oct 2026: "natrpano"; the screen was "Izmenite profil" until the
  * product draft the owner approved the same day, P2). The pencil on the profile opens a screen that says what the person is made of: the photo, the
  * name, "O meni" and the city. Each part is only what the app already
  * holds and can already save, and nothing on the screen explains itself:
  * - the photo opens the photo screen that already exists (nothing of it is rebuilt here);
- * - the name is the one field, and its one green "Sačuvaj ime" is drawn only once the name has been changed (`DisplayNameForm`);
+ * - the name is the one field, and its one green "Sačuvajte ime" is drawn only once the name has been changed (`DisplayNameForm`);
  * - "O meni" is the text of the work profile (the only profile whose save carries a description); it is shown as written, never made up, and it
  *   opens the work profile, where it is written;
  * - the city is the work area's, said as its answer at the end of its row; the row opens the work area, where the city is changed, so the
@@ -48,7 +48,7 @@ export function aboutDetail(view: AboutView): string {
   switch (view.kind) {
     case 'loading': return 'Učitavamo…';
     case 'error': return 'Opis trenutno nije dostupan';
-    case 'none': case 'empty': return 'Dodaj opis';
+    case 'none': case 'empty': return 'Dodajte opis';
     case 'text': return clipText(view.text);
   }
 }
@@ -72,31 +72,31 @@ export const WORK_NAME_NOT_WRITTEN = 'Ime je sačuvano na nalogu, ali nije upisa
 /** The photo, one control: the picture the way others see it, the camera mark on its edge, and under it what pressing does. */
 export function ProfilePhotoBlock({ photo, ready, onOpen }: { photo: ReactNode; ready: boolean; onOpen: () => void }) {
   return <View style={s.photoBlock}>
-    <Press accessibilityRole="button" accessibilityLabel="Promeni fotografiju" accessibilityHint="Otvara izbor fotografije profila."
-      accessibilityState={{ disabled: !ready }} disabled={!ready} haptic="select" scaleTo={sys.motion.scale.button} onPress={onOpen} style={s.photoPress}>
+    <Press accessibilityRole="button" accessibilityLabel="Promenite fotografiju" accessibilityHint="Otvara izbor fotografije profila."
+      accessibilityState={{ disabled: !ready }} disabled={!ready} scaleTo={sys.motion.scale.button} onPress={onOpen} style={s.photoPress}>
       <View style={s.photoFrame}>
         {photo}
         {ready ? <View style={s.camera} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden><Glyph name="camera" size={16} /></View> : null}
       </View>
-      <T variant="bodyStrong" style={[s.photoWord, !ready && s.photoWordOff]}>Promeni fotografiju</T>
+      <T variant="bodyStrong" style={[s.photoWord, !ready && s.photoWordOff]}>Promenite fotografiju</T>
     </Press>
   </View>;
 }
 
 /** About and work area: the city is the existing work-profile area, not a separate home address. */
-export function ProfileFactRows({ about, city, onAbout, onCity }: { about: AboutView; city: CityView; onAbout: () => void; onCity: () => void }) {
+export function ProfileFactRows({ about, city, onAbout, onCity, disabled=false }: { about: AboutView; city: CityView; onAbout: () => void; onCity: () => void; disabled?:boolean }) {
   return <SettingsGroup>
-    <SettingsRow label="O meni" detail={aboutDetail(about)} onPress={onAbout} />
-    <SettingsRow label="Područje rada" value={cityDetail(city)} valuePlacement="below" onPress={onCity} last />
+    <SettingsRow label="O meni" detail={aboutDetail(about)} onPress={onAbout} disabled={disabled} />
+    <SettingsRow label="Područje rada" value={cityDetail(city)} valuePlacement="below" onPress={onCity} disabled={disabled} last />
   </SettingsGroup>;
 }
 
 /**
- * The bar's "Sačuvaj" (approved draft, P2: "Sačuvaj u zaglavlju tek kad se nešto promeni"): a green pill with the check and the word, drawn only while the name
+ * The bar's "Sačuvajte" (approved draft, P2: "Sačuvajte u zaglavlju tek kad se nešto promeni"): a green pill with the check and the word, drawn only while the name
  * differs from the saved one (the form reports it, `NameSaveControl`). It is grey while the save cannot be pressed and says "Čuvamo…" while it runs.
  */
 export function NameSaveButton({ control }: { control: NameSaveControl }) {
-  return <ChromeIconButton glyph="check" caption={control.loading ? 'Čuvamo…' : 'Sačuvaj'} label="Sačuvaj ime" tone="green"
+  return <ChromeIconButton glyph="check" caption={control.loading ? 'Čuvamo…' : 'Sačuvajte'} label="Sačuvajte ime" tone="green"
     disabled={control.disabled || control.loading} onPress={control.press} />;
 }
 
@@ -116,7 +116,7 @@ export function VisibilityNote() {
 export function WorkNameNotice({ retrying, onRetry }: { retrying: boolean; onRetry: () => void }) {
   return <View testID="work-name-notice" style={s.workName}>
     <InlineNote tone="warn" art="info" alert>{WORK_NAME_NOT_WRITTEN}</InlineNote>
-    <SettingsAction label="Pokušaj ponovo" loading={retrying} disabled={retrying} onPress={onRetry} />
+    <SettingsAction label="Pokušajte ponovo" loading={retrying} disabled={retrying} onPress={onRetry} />
   </View>;
 }
 

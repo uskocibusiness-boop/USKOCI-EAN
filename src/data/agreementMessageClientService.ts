@@ -57,8 +57,8 @@ export function createAgreementMessageService(rpc: Rpc): AgreementMessagePort {
         })]);
       } catch { return fail('UNAVAILABLE'); }
       finally { if (timer !== undefined) clearTimeout(timer); }
-      if (!object(response)) return fail('INVALID_RESPONSE');
-      if (response.error) {
+      if (!object(response) || !Object.hasOwn(response, 'error')) return fail('INVALID_RESPONSE');
+      if (response.error !== null) {
         const error = object(response.error) ? response.error : {};
         if (error.code === '28000') return fail('AUTH_CONTEXT_CHANGED');
         // B24: a conflict the function raises on purpose is PT409 (HTTP 409) since the server stopped using 40001, which PostgREST 14 retries without end; the old code stays accepted.

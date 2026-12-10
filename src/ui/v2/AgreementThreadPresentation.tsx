@@ -20,8 +20,10 @@ type Props = {
   /** Inbox entry returns to the inbox; the task identity still opens accepted terms. */
   onBack?: () => void;
   channels?: ReactNode;
+  /** Opened on its own (from a person on the task screen or from Poruke): no Pregled | Poruke switch, back leaves the conversation. */
+  standalone?: boolean;
   /**
-   * The Dogovor's "···" menu (change terms, share the number, report a problem, cancel, and "Prijavi ili blokiraj osobu"): the conversation's
+   * The Dogovor's "···" menu (change terms, share the number, report a problem, cancel, and "Prijavite ili blokiraj osobu"): the conversation's
    * own, since the overview has none - its actions are rows of the page (J15) and the person is one tap from them, on the Pregled tab. Absent
    * when the Dogovor offers none. Drawn in the full bar only: with the keyboard up the bar keeps Back and "Uslovi", and the menu is one
    * dismissal of the keyboard away.
@@ -39,7 +41,7 @@ type Props = {
  * With room, the bar is the person, the task and "···", and the same Pregled | Poruke tabs as the overview stand under it
  * (proposal R1), so the two halves of a Dogovor are one tap apart from either side.
  */
-export function AgreementThreadPresentation({ agreement, person, onOverview, onBack = onOverview, onMore, channels, waiting = null, chat }: Props) {
+export function AgreementThreadPresentation({ agreement, person, onOverview, onBack = onOverview, onMore, channels, standalone = false, waiting = null, chat }: Props) {
   const { height } = useWindowDimensions();
   const scale = useTextScale();
   const [availableHeight, setAvailableHeight] = useState<number | null>(null);
@@ -71,7 +73,7 @@ export function AgreementThreadPresentation({ agreement, person, onOverview, onB
         {scale < 1.6 ? <T variant="meta" tone="muted" numberOfLines={1}>{title}</T> : null}
       </View>
       <Press accessibilityRole="button" accessibilityLabel={`Uslovi Dogovora: ${title}${waiting ? `. ${waiting}` : ''}`}
-        accessibilityHint="Otvara pregled prihvaćenih uslova i narednih koraka." onPress={onOverview} haptic="select" hitSlop={0} style={s.overview}>
+        accessibilityHint="Otvara pregled prihvaćenih uslova i narednih koraka." onPress={onOverview} hitSlop={0} style={s.overview}>
         {waiting ? <View style={s.dot} /> : null}
         <T variant="note" tone="green">Uslovi</T>
       </Press>
@@ -83,7 +85,7 @@ export function AgreementThreadPresentation({ agreement, person, onOverview, onB
             beside the person, with one explicit way back to its accepted terms (the Pregled tab says the same below). */}
         <Press accessibilityRole="button" accessibilityLabel={`Dogovor: ${title}${person ? `. ${person.ime}` : ''}`}
           accessibilityHint="Otvara pregled prihvaćenih uslova i narednih koraka."
-          onPress={onOverview} haptic="select" hitSlop={0} style={s.threadIdentity}>
+          onPress={onOverview} hitSlop={0} style={s.threadIdentity}>
           {/* The name in the type the bar of Pregled gives it (the chrome's title), and the task under it in the chrome's own second line, so the
               bar does not change its look when the tab does. */}
           <View style={s.identity}>
@@ -91,21 +93,17 @@ export function AgreementThreadPresentation({ agreement, person, onOverview, onB
             <T variant="meta" tone="muted" numberOfLines={1}>{title}</T>
           </View>
         </Press>
-        {onMore ? <ChromeIconButton glyph="more" label="Više radnji" hint="Izmena uslova, deljenje broja, prijava problema, otkazivanje, blokiranje osobe"
+        {onMore ? <ChromeIconButton glyph="more" label="Više radnji" hint="Izmena uslova, tačna lokacija, prijava problema, otkazivanje, blokiranje osobe"
           onPress={onMore} /> : null}
       </View>
-      <View testID="agreement-thread-tabs" style={s.tabs}><AgreementTabs tab="poruke" onChange={tab => { if (tab === 'pregled') onOverview(); }} /></View>
       {waiting ? <View style={s.waitingRow}><T variant="note" style={s.waiting}>{waiting}</T></View> : null}
     </>}
-    {channels ? <View style={s.tabs}>{channels}</View> : null}
-    <AgreementChat {...chat} compact={compact} context={context} sender={message => {
-      const member = agreement.ucesnici.find(item => message.posiljalacAccountId ? item.id === message.posiljalacAccountId : item.viSte === message.moja);
-      const fallback = <Avatar initials={member?.inicijali ?? null} size={40} />;
-      return <View style={[s.sender, message.moja && s.senderMine]}>
-        {member?.profilId ? <ProfilePhoto profileId={member.profilId} size={40} fallback={fallback} /> : fallback}
-        <T variant="note" tone="muted">{member?.ime || (message.moja ? 'Ti' : message.posiljalacIme || 'Sagovornik')}</T>
-      </View>;
-    }} />
+    {!compact && !(standalone && !channels) ? <View testID="agreement-thread-tabs" style={s.tabs}>
+      {channels ?? <AgreementTabs tab="poruke" onChange={tab => { if (tab === 'pregled') onOverview(); }} />}
+    </View> : channels ? <View style={s.tabs}>{channels}</View> : null}
+    {/* A private conversation has two people and the header already names and shows the other one (owner-approved tidy chat,
+        25.11.2026): no message carries a face or a name; the bubble side says who wrote it. */}
+    <AgreementChat {...chat} compact={compact} context={context} sender={() => null} />
   </View>;
 }
 
@@ -118,6 +116,7 @@ const s = StyleSheet.create({
     backgroundColor: sys.conversation.ground },
   barTitle: { flex: 1, minWidth: 0 },
   tabs: { paddingHorizontal: layout.gutter, paddingBottom: sys.space.sm, backgroundColor: sys.conversation.ground },
+  hiddenTabs: { height: 0, opacity: 0, overflow: 'hidden', position: 'absolute' },
   identity: { flex: 1, minWidth: 0 },
   threadIdentity: { flex: 1, minWidth: 0, minHeight: layout.touch, flexDirection: 'row', alignItems: 'center', gap: sys.space.md },
   overview: { minHeight: layout.touch, minWidth: layout.touch, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: sys.space.xs,
@@ -127,8 +126,6 @@ const s = StyleSheet.create({
   // The context joins the history's scroll at a large text size; it is parted from the first message by space, not by a line.
   context: { gap: sys.space.base, paddingBottom: layout.section, marginBottom: sys.space.md },
   person: { flexDirection: 'row', alignItems: 'flex-start', gap: sys.space.md },
-  sender: { flexDirection: 'row', alignItems: 'center', gap: sys.space.sm, paddingVertical: sys.space.xs },
-  senderMine: { alignSelf: 'flex-end' },
   personCopy: { flex: 1, minWidth: 0, gap: sys.space.xs },
   waiting: { color: sys.color.warn },
 });

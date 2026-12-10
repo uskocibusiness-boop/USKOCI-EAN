@@ -51,9 +51,6 @@ export type StanjePotrebe = (typeof STANJA_POTREBE)[number];
 
 export type RezimCene = 'MY_PRICE' | 'OFFERS';
 
-/** Existing fn_need_urgency result; missing means unobserved, never active. */
-export type NeedUrgencyProjection = { level: 'NORMAL'; expiresAt: null } | { level: 'HITNO'; expiresAt: string };
-
 /** Exact current Need schedule columns; absence never means a guessed interval. */
 export type NeedScheduleProjection = {
   kind: 'FIXED_WINDOW' | 'FLEXIBLE' | 'REMOTE_ANYTIME' | 'TODAY_FLEXIBLE' | 'TOMORROW_FLEXIBLE' | 'WEEK_FLEXIBLE';
@@ -64,6 +61,8 @@ export type NeedScheduleProjection = {
 /** Existing public Need columns/relations; private addresses and pins are absent. */
 export type NeedDetailProjection = {
   kategorija: string;
+  /** Current server-signed alternatives, if the public reader supplies them. */
+  executionScopes?: readonly ('ON_SITE'|'REMOTE')[];
   geografija: import('./needFactsV2').NeedTaskGeography | null;
   rezimLokacije: import('./needFactsV2').NeedTaskGeographyMode | null;
   zahtevi: { vestine: string[]; alati: string[]; vozila: string[]; dozvole: string[];
@@ -72,7 +71,8 @@ export type NeedDetailProjection = {
 
 export type PotrebaProjekcija = {
   id: string;
-  urgency?: NeedUrgencyProjection;
+  /** Owner read's update instant; Home uses it only to keep a recent draft in "Čeka te". Older readers may omit it. */
+  azurirano?: string;
   /** Tačna revizija. Izbor mora da se veže za nju. */
   revizija: number;
   naslov: string;
@@ -82,7 +82,7 @@ export type PotrebaProjekcija = {
   vremeTekst: string;
   /** Javno bezbedna geografija. Tačna adresa NIJE ovde. */
   podrucjeTekst: string;
-  /** Gruba tacka sa same potrebe, ~1km. Isti par koji javni citac salje kao `pin`. */
+  /** Gruba tacka sa same potrebe, mreza ~200 m (0.002°). Isti par koji javni citac salje kao `pin`. */
   priblizno?: { lat: number; lng: number } | null;
   taskCountryCode?: string;
   taskTimezone?: string;
@@ -91,9 +91,13 @@ export type PotrebaProjekcija = {
   brojPrijava: number;
   /** Server-owned selectable count. Absent/null is unknown, never the historical total. */
   brojPrijavaZaIzbor?: number | null;
+  /** Server-owned publication instant. Null/absent for draft or unknown. */
+  objavljeno?: string | null;
+  /** Number of attached photos. */
+  brojFotografija?: number;
   rezimCene?: RezimCene;
-  /** Sta cena znaci: TOTAL = ceo zadatak, PER_PERSON = jedno mesto. null/undefined = postojece znacenje. */
-  osnovaCene?: "TOTAL" | "PER_PERSON" | null;
+  /** Sta cena znaci: TOTAL = ceo zadatak, PER_PERSON = jedno mesto, HOURLY = po osobi po satu. null/undefined = postojece znacenje. */
+  osnovaCene?: "TOTAL" | "PER_PERSON" | "HOURLY" | null;
   ponudjenaCena?: Novac;
   /** Missing only for earlier saved/mock projections; never infer missing topology. */
   detalji?: NeedDetailProjection;
@@ -107,15 +111,14 @@ export type PotrebaProjekcija = {
  */
 export type PrilikaProjekcija = {
   id: string;
-  urgency?: NeedUrgencyProjection;
+  /** Public task revision for read invalidation; older projections may omit it. */
+  revision?: number;
   naslov: string;
   opis?: string;
   detalji?: NeedDetailProjection;
   statusTekst: string;
   /** Task-level read gate only; recheck its server deadline before navigation. Not worker eligibility. */
   primaNovePrijave?: boolean;
-  /** Public server-owned deadline. Null means no cutoff; undefined means unknown. */
-  rokZaPrijaveIso?: string | null;
   podrucjeTekst: string;
   taskCountryCode?: string;
   taskTimezone?: string;
@@ -137,8 +140,8 @@ export type PrilikaProjekcija = {
   /** Približna tačka za mapu. Tačna lokacija se otkriva tek po pravilima Dogovora. */
   priblizno: { lat: number; lng: number } | null;
   rezimCene?: RezimCene;
-  /** Sta cena znaci: TOTAL = ceo zadatak, PER_PERSON = jedno mesto. null/undefined = postojece znacenje. */
-  osnovaCene?: "TOTAL" | "PER_PERSON" | null;
+  /** Sta cena znaci: TOTAL = ceo zadatak, PER_PERSON = jedno mesto, HOURLY = po osobi po satu. null/undefined = postojece znacenje. */
+  osnovaCene?: "TOTAL" | "PER_PERSON" | "HOURLY" | null;
   ponudjenaCena?: Novac;
 };
 
@@ -147,21 +150,14 @@ export type PrilikaProjekcija = {
 export type StanjeProfila = 'DRAFT' | 'ACTIVE' | 'SUSPENDED';
 
 export type RadnikProfilProjekcija = {
+  workAreas?:import('./workerAreas').WorkerArea[];
   id: string;
   ime: string;
   grad: string;
   biografija: string;
   vestine: string[];
-  alati: string[];
-  vozila: string[];
-  /** Owned, self-declared values; required even when empty, never evidence of verification. */
-  licence: string[];
   stanje: StanjeProfila;
-  dostupanOdmah: boolean;
   radijusKm: number;
-  /** Present only after authoritative capacity readback; never inferred from a vehicle. */
-  kapacitetTima?: number;
-  capacityRevision?: string;
 };
 
 /**
@@ -211,6 +207,11 @@ export type DokazPrijave = {
 };
 
 export type KandidatProjekcija = {
+  /** Self-declared capacity saved with this exact application; missing/UNKNOWN is not private. */
+  svojstvoPruzaoca?: 'PRIVATE' | 'BUSINESS' | 'UNKNOWN';
+  /** Confirmed on this exact application version; never inferred from profile or task. */
+  nacinIzvrsenja?: 'ON_SITE' | 'REMOTE';
+  nacinIzvrsenjaZahtevaPotvrdu?: boolean;
   /** Id prijave, ne id osobe. Izbor bira prijavu. */
   prijavaId: string;
   /** Current RPC values for this exact application; absent only in historical projections. */
@@ -227,12 +228,16 @@ export type KandidatProjekcija = {
   ocenaTekst: string;
   recenzijeTekst: string;
   cena: Novac;
+  /** Immutable unit: HOURLY is RSD per person per hour; TOTAL covers the application. Missing legacy basis is unknown. */
+  osnovaCene?: 'TOTAL' | 'HOURLY' | null;
   pokrivaMesta: number;
   preostaloMesta: number;
   dolazakTekst: string;
   prevozTekst: string;
   napomena: string;
   stanje: StanjePrijave;
+  /** Server-confirmed overlap; no identity/details of the other agreement. */
+  terminZauzet?: boolean;
   mozeIzabrati: boolean;
   dokazPrijave: DokazPrijave;
   /**
@@ -260,12 +265,14 @@ export type ApplicationTaskFacts = {
   rezimLokacije: import('./needFactsV2').NeedTaskGeographyMode | null;
   vremenskaZona: string | null;
   rezimCene: RezimCene;
-  osnovaCene: 'TOTAL' | 'PER_PERSON' | null;
+  osnovaCene: 'TOTAL' | 'PER_PERSON' | 'HOURLY' | null;
   potrebnoMesta: number;
 };
 
 /** RU-5 / P0C-03 — Worker-facing own Application lifecycle DTO. */
 export type MojaPrijavaProjekcija = {
+  /** Immutable alternative chosen on the submitted version; absent on legacy rows. */
+  nacinIzvrsenja?: 'ON_SITE' | 'REMOTE';
   /** Paged read only (EX-04 S2); absent from the whole-list read, which keeps its older wording of place and time. */
   zadatak?: ApplicationTaskFacts;
   prijavaId: string;
@@ -274,9 +281,14 @@ export type MojaPrijavaProjekcija = {
   prijavaRevizija: number;
   prijavaVerzija: number;
   stanje: StanjeMojePrijave;
+  /** The server asks for explicit review of legacy price metadata, even without a task edit. */
+  osnovicaZaProveru?: boolean;
+  terminZauzet?: boolean;
   naslov: string;
   opis: string;
   cena: Novac;
+  /** Immutable unit: HOURLY is RSD per person per hour; TOTAL covers the application. Missing legacy basis is unknown. */
+  osnovaCene?: 'TOTAL' | 'HOURLY' | null;
   pokrivaMesta: number;
   napomena: string;
   podrucjeTekst: string;
@@ -361,7 +373,7 @@ export type PredlogIzmeneSazetak = {
   mozePovuci: boolean;
   razlog: string | null;
   /** Samo ono što se razlikuje od prihvaćenih uslova, već formatirano za prikaz. */
-  izmene: { polje: 'Cena' | 'Termin' | 'Obim'; sada: string; predlog: string }[];
+  izmene: { polje: 'Cena' | 'Termin' | 'Posao'; sada: string; predlog: string }[];
 };
 
 export type DogovorProjekcija = {
@@ -371,7 +383,11 @@ export type DogovorProjekcija = {
   naslov: string;
   stanje: StanjeDogovora;
   cena: Novac;
+  /** Immutable unit: HOURLY is RSD per person per hour; TOTAL covers the application. Missing legacy basis is unknown. */
+  osnovaCene?: 'TOTAL' | 'HOURLY' | null;
   vremeTekst: string;
+  /** Exact alternative accepted in the originating application. Legacy absence stays unknown. */
+  nacinIzvrsenja?: 'ON_SITE' | 'REMOTE';
   /** Validated start from accepted terms only; never the source task's current start. Absent when terms were not read. */
   prihvacenPocetak?: string | null;
   /** Full accepted scope, within the server's 4,000-code-point bound. Absent when terms were not read. */
@@ -443,47 +459,6 @@ export type KljucCinjenice =
   | 'osoba'
   | 'vozilo'
   | 'uslovi';
-
-export type Cinjenica = {
-  id: string;
-  kljuc: KljucCinjenice;
-  /** Već formatirano za prikaz — kartica ne formatira sama. */
-  prikaz: string;
-  status: StatusCinjenice;
-  izvor: IzvorCinjenice;
-  /** Citat iz razgovora na osnovu kog je zaključeno. Bez njega nema provere. */
-  citat: string | null;
-};
-
-export type OdlukaBezbednosti = 'ALLOW' | 'CLARIFY' | 'REVIEW' | 'BLOCK';
-
-/**
- * JEDNO autoritativno stanje nacrta.
- *
- * Chat i live kartica su DVE PROJEKCIJE ovoga — ne dva stanja.
- * Ako korisnik kaže „ipak u 18h", stara činjenica se potiskuje, a obe
- * projekcije odmah vide isto. Paralelno stanje za karticu je zabranjeno.
- */
-export type NacrtPotrebeProjekcija = {
-  razgovorId: string;
-  /** Samo aktuelne — potisnute se ne projektuju. */
-  cinjenice: Cinjenica[];
-  /** Šta AI još ne zna, pa mora ciljano da pita. */
-  nedostaje: KljucCinjenice[];
-  /** Server je autoritet; UI prikazuje ishod bez internog obrazloženja. */
-  bezbednost: OdlukaBezbednosti;
-  bezbednostPoruka: string | null;
-  /** Objava je moguća tek kad je sve što je obavezno potvrđeno. */
-  spremnoZaObjavu: boolean;
-};
-
-export type PorukaRazgovora = {
-  id: string;
-  odAI: boolean;
-  telo: string;
-  /** Činjenice koje je ova poruka predložila — veza chata i kartice. */
-  predlozene: string[];
-};
 
 export type PorukaProjekcija = {
   id: string;

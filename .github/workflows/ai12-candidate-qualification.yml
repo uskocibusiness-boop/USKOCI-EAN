@@ -1,0 +1,83 @@
+name: AI-12 isolated candidate qualification
+on:
+  push:
+    branches:
+      - work/ai12-retired-profile-cleanup-20261207
+permissions:
+  contents: read
+concurrency:
+  group: ai12-candidate-qualification
+  cancel-in-progress: false
+jobs:
+  focused-integral:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Locked install
+        id: install
+        run: npm ci
+      - name: TypeScript
+        if: "!cancelled() && steps.install.outcome == 'success'"
+        run: npx --no-install tsc --noEmit
+      - name: Focused integral catalog, review, application and replay tests
+        if: "!cancelled() && steps.install.outcome == 'success'"
+        run: node --test scripts/ai13-catalog-tree-v2.test.mjs scripts/ai-classification-feedback.test.cjs scripts/worker-finish-reply.test.cjs scripts/worker-area-admission.test.mjs scripts/ai-natural-dialogue.test.cjs scripts/public-text-privacy.test.cjs scripts/ai-provisional-stream.test.cjs scripts/ai-stream-display.test.cjs scripts/gemini-context-cache.test.cjs scripts/r06-gemini-cache-input.test.cjs scripts/ai13-catalog-structure-v2.test.cjs scripts/need-mixed-execution-foundation.test.cjs scripts/r06-first-plan-replay.test.cjs scripts/review-publication-client.test.cjs scripts/need-classification-ready-interview.test.cjs scripts/worker-provider-capacity-application-client.test.mjs scripts/wi23-application-service-phase-a.test.cjs scripts/ux-application-service-focus.test.cjs scripts/ux-application-review-keyboard.test.cjs scripts/r07-application-recovery.test.cjs scripts/r07-agreement-snapshot.test.cjs scripts/wi21-terms-version-client.test.cjs scripts/o35-mutual-cancel-client.test.cjs scripts/o35-mutual-cancel.test.cjs scripts/agreement-task-hub.test.cjs scripts/worker-provider-capacity-offer-placement.test.mjs scripts/p6-discovery-pagination.test.cjs scripts/r09-agreement-groups-sql.test.cjs scripts/ai12-worker-legacy-sql.test.cjs scripts/need-expiry-explicit-end.test.cjs scripts/conversation-intent-server.test.cjs scripts/conversation-intent-integration.test.cjs scripts/ai-review-expiry.test.cjs
+      - uses: denoland/setup-deno@v2
+        if: "!cancelled() && steps.install.outcome == 'success'"
+        with:
+          deno-version: v2.x
+      - name: Edge typecheck (no deploy)
+        if: "!cancelled() && steps.install.outcome == 'success'"
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(supabase/functions/*/index.ts)
+          test "${#files[@]}" -gt 0
+          deno check --node-modules-dir=manual --no-lock "${files[@]}"
+  qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Locked install
+        id: install
+        run: npm ci
+      - name: Archive exact tracked source for DNS-independent inspection
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          out="$RUNNER_TEMP/uskoci-source"
+          mkdir -p "$out"
+          git archive --format=tar HEAD | gzip -n > "$out/source.tar.gz"
+          git rev-parse HEAD > "$out/HEAD.txt"
+          git ls-tree -r HEAD > "$out/tree.txt"
+          (cd "$out" && sha256sum source.tar.gz HEAD.txt tree.txt > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: uskoci-source-${{ github.sha }}
+          path: ${{ runner.temp }}/uskoci-source/
+          retention-days: 3
+          if-no-files-found: error
+          compression-level: 0
+      - name: Existing regression suite
+        if: "!cancelled() && steps.install.outcome == 'success'"
+        run: npm test

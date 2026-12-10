@@ -1,0 +1,352 @@
+{
+  "schemaVersion": "USKOCI_ANDROID_RECOVERY_ISOLATION_V1",
+  "recordedAt": "2026-11-10T18:13:48.975090+00:00",
+  "baseline": {
+    "sourceCommit": "e1034ff3c4d1d621e7e00ae6d9e9a6bdb066969c",
+    "qa": 129,
+    "worktree": "/workspace/scratch/e3e59e0c2a16/android-qa129-baseline"
+  },
+  "status": {
+    "source": "IMPLEMENTED",
+    "localTests": "PASS",
+    "typescript": "PASS",
+    "android": "BLOCKED",
+    "dev": "NOT_EXECUTED",
+    "production": "NOT_MODIFIED",
+    "ci": "ROOT_INTEGRATION_PENDING"
+  },
+  "changes": [
+    {
+      "owner": "R06/Worker client",
+      "behavior": "Foreground generation fences ordinary commands while account-name alignment is pending, including before an AbortController exists. Fresh explicit sends and duplicate active notifications remain valid."
+    },
+    {
+      "owner": "R09/R10 private local storage",
+      "behavior": "Capture group and private erasure boundaries before awaiting Auth. A new same-account incarnation waits for erasure and retains its newer drafts. Auth failure cancels both boundaries without deleting data."
+    },
+    {
+      "owner": "R10 authoritative CLOSED",
+      "behavior": "A current authoritative CLOSED read erases private text/voice outboxes, drafts and upload identity journals, as well as group drafts. Existing private writers are retired and late receipts cannot recreate erased payloads."
+    },
+    {
+      "owner": "R09 local upload identity lifecycle",
+      "behavior": "Photo and voice journals share the local account storage queue; an admitted write finishes before erasure and cannot reappear after it."
+    }
+  ],
+  "tests": [
+    {
+      "command": "node --test scripts/r06-prepared-client-recovery.test.cjs",
+      "pass": 33,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "newCases": 4
+    },
+    {
+      "command": "node --test scripts/agreement-outbox-lifecycle.test.cjs",
+      "pass": 11,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "scope": "Real production local outbox/journals, Auth logout and mounted closing hook; inert storage/SDK/native boundaries. No live backend or device."
+    },
+    {
+      "command": "node --test scripts/agreement-outbox-lifecycle.test.cjs scripts/group-conversation-lifecycle.test.cjs scripts/r06-prepared-client-recovery.test.cjs scripts/agreement-incoming-lifecycle.test.cjs scripts/agreement-photo-efficiency.test.cjs scripts/photo-cache-privacy.test.cjs scripts/voice-gesture-lifecycle.test.cjs",
+      "pass": 122,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "durationMs": 11197.199897,
+      "scope": "Earlier integrated milestone included the first 10 private outbox tests. The later eleventh test passed in the separate final 11/11 run. Do not describe this as a final 123-test execution."
+    },
+    {
+      "command": "node --test scripts/worker-draft-activation.test.cjs scripts/ai-role-handoff.test.cjs scripts/ai-budget-client-recovery.test.cjs scripts/voice-recovery-ownership.test.cjs scripts/worker-catalog-conflict.test.cjs scripts/worker-shared-reuse.test.cjs",
+      "pass": 93,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "scope": "Relevant neighboring Worker checks, executed before the private storage changes; historical within this development round."
+    },
+    {
+      "command": "node node_modules/typescript/bin/tsc --noEmit",
+      "exitCode": 0,
+      "diagnosticBytes": 0
+    },
+    {
+      "command": "git diff --check",
+      "exitCode": 0
+    }
+  ],
+  "negativeControls": [
+    {
+      "sourceCommit": "e1034ff3c4d1d621e7e00ae6d9e9a6bdb066969c",
+      "command": "node --test --test-name-pattern='Worker: (name alignment|current name alignment)' scripts/r06-prepared-client-recovery.test.cjs",
+      "pass": 3,
+      "fail": 1,
+      "observedFailure": "Old Worker action dispatched a provider request after background-return while the name patch was pending. Provider is a local fixture, not Gemini."
+    },
+    {
+      "sourceCommit": "e1034ff3c4d1d621e7e00ae6d9e9a6bdb066969c",
+      "command": "node --test scripts/agreement-outbox-lifecycle.test.cjs",
+      "pass": 5,
+      "fail": 6,
+      "observedFailures": [
+        "Old logout erased newer same-account text.",
+        "CLOSED left private/voice stored payloads.",
+        "Photo and voice already-started journal writes reappeared after erasure.",
+        "New erasure boundary and incomplete-erasure UI were absent."
+      ],
+      "qualification": "Six failing scenarios are not six independent defects. Failure of Auth-cancel boundary timing is a check of the new synchronization contract; terminal preservation also has separate positive proof."
+    }
+  ],
+  "androidAvailability": {
+    "adbPath": null,
+    "emulatorPath": null,
+    "devKvm": false,
+    "usbBus": false,
+    "androidSdkEnvironmentConfigured": false,
+    "nativeDiskVerified": false,
+    "processKillVerified": false,
+    "keyboardVerified": false,
+    "talkBackVerified": false,
+    "realPushVerified": false
+  },
+  "limits": [
+    "Disk erasure failure can leave bytes on disk; old writers are retired and current CLOSED reports incomplete erasure.",
+    "Remote account deletion without a received authoritative CLOSED read is not proven to remove local data.",
+    "Server rejection of stale JWTs after account closure is a separate backend gate.",
+    "No actual Auth session, provider, push, DEV business action or device was used.",
+    "Test groups overlap and must not be added together."
+  ],
+  "files": [
+    {
+      "path": "src/app/(app)/profil/razgovor.tsx",
+      "bytes": 53279,
+      "sha256": "4c72922d2262d59cecb1e84f85db80628bf79feb7e388b60ec05b4e703d7a2ff"
+    },
+    {
+      "path": "src/data/agreementOutbox.ts",
+      "bytes": 32650,
+      "sha256": "c3eea99cc03b259ccf513bcec2ac4e845ac326f43294ba8320191eb4589f25fa"
+    },
+    {
+      "path": "src/data/agreementOutboxStorage.ts",
+      "bytes": 3219,
+      "sha256": "4be5a162c1b89c33c00357bf6e983949be252f1f0a20e13dfae72e8adaed45be"
+    },
+    {
+      "path": "src/data/agreementPhotoJournal.ts",
+      "bytes": 5010,
+      "sha256": "7f0017296345a3acffe5f83b58db780e7b04b6fc5cc38e726f4cc21f47893699"
+    },
+    {
+      "path": "src/data/authClientService.ts",
+      "bytes": 9581,
+      "sha256": "d1bfa86b38b7ee4a8539ed9a850101288cfd29eef5ac6a06a0a74563da9defa7"
+    },
+    {
+      "path": "src/ui/auth/AccountClosingState.tsx",
+      "bytes": 11131,
+      "sha256": "4b33e1a2bd66bd2e0be12954997d96b3a9a13aea59c390b705b45b2505f40ed9"
+    },
+    {
+      "path": "scripts/r06-prepared-client-recovery.test.cjs",
+      "bytes": 31064,
+      "sha256": "36d40dffc0d0a98277ffc0ad701a5660346dfcf4334bd511bd133af025f8312b"
+    },
+    {
+      "path": "scripts/agreement-outbox-lifecycle.test.cjs",
+      "bytes": 17626,
+      "sha256": "ed774a100d8f1672d55d3434b2a84131f9ffaed3428345dbaa30501e9c4293e2"
+    }
+  ],
+  "logs": [
+    {
+      "path": "/workspace/scratch/e3e59e0c2a16/android-integrated-tests.log",
+      "bytes": 26548,
+      "sha256": "d40a1e35ff3dba40d11d65ea95de75a8af9c80e04250ea17e03ef5815b83cfd4"
+    },
+    {
+      "path": "/workspace/scratch/e3e59e0c2a16/android-neighbor-tests.log",
+      "bytes": 8433,
+      "sha256": "8a620637b95954acd91d2c241b166c2c2a1a3bc5d4dfe89805346602319fb93c"
+    },
+    {
+      "path": "/workspace/scratch/e3e59e0c2a16/android-typecheck.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/workspace/scratch/e3e59e0c2a16/android-private-negative-control.log",
+      "bytes": 6911,
+      "sha256": "d1fe1da789fc1152ef4a08b69b03de36040cf550e02d011d1709ebd181f793ea"
+    },
+    {
+      "path": "/workspace/scratch/e3e59e0c2a16/android-worker-negative-control.log",
+      "bytes": 1584,
+      "sha256": "e34f54a2a168f17625dc9fe65206b8a413ae7563a7025b1c013cb190544625fd"
+    }
+  ],
+  "nativeVoiceFollowup": {
+    "recordedAt": "2026-11-10T18:39:19.415821+00:00",
+    "baseCommit": "b6ef9fb27b2f41cf765c51f21261a513fb82f940",
+    "status": {
+      "source": "IMPLEMENTED",
+      "localTests": "PASS",
+      "typescript": "PASS",
+      "independentReview": "PASS",
+      "android": "BLOCKED",
+      "ci": "ROOT_INTEGRATION_PENDING",
+      "dev": "NOT_REQUIRED_CLIENT_ONLY"
+    },
+    "changes": [
+      "Reserve native voice erasure before awaiting Auth. New file/native admissions wait behind the captured boundary; confirmed old owners are retired before cache deletion.",
+      "Wait for old pending prepare, stop, duration probe and native player work before deleting voice/SDK UUID M4A cache files. New-session files and native handles survive late logout cleanup.",
+      "Failed Auth cancels the reservation without deleting files or stopping still-owned native audio.",
+      "A current authoritative CLOSED read also captures native erasure before any disk/native await; stale identity, foreign/unconfirmed receipt and offline reads cannot erase voice bytes.",
+      "Native-release or disk failure leaves an explicit incomplete-erasure boundary. CLOSED shows the existing incomplete-local-data message; new voice work fails until a successful purge."
+    ],
+    "tests": [
+      {
+        "command": "node --test scripts/voice-native-lifecycle.test.cjs",
+        "passed": 14,
+        "failed": 0,
+        "scope": "Actual TypeScript Auth/file/native-adapter and mounted CLOSED code at synthetic Expo filesystem/audio seams."
+      },
+      {
+        "command": "node --test scripts/voice-native-lifecycle.test.cjs scripts/voice-gesture-lifecycle.test.cjs scripts/voice-recovery-ownership.test.cjs scripts/agreement-outbox-lifecycle.test.cjs scripts/group-conversation-lifecycle.test.cjs",
+        "passed": 83,
+        "failed": 0,
+        "scope": "Integrated native-adapter, gesture, recovered-asset, private-outbox and group-draft lifecycle tests. Includes the 14 above."
+      },
+      {
+        "command": "node node_modules/typescript/bin/tsc --noEmit",
+        "exitCode": 0,
+        "diagnostics": []
+      },
+      {
+        "command": "git diff --check",
+        "exitCode": 0
+      }
+    ],
+    "negativeControls": [
+      {
+        "source": "b6ef9fb27b2f41cf765c51f21261a513fb82f940, before voice edits",
+        "passed": 0,
+        "failed": 2,
+        "assertion": "Late old logout erased a new same-account/new-revision or different-account download; scratch reproduction also stopped the new recorder and removed its SDK raw file."
+      },
+      {
+        "source": "AccountClosingState.tsx from b6ef9fb27b2f41cf765c51f21261a513fb82f940 before native CLOSED binding",
+        "passed": 0,
+        "failed": 1,
+        "assertion": "Current authoritative CLOSED left voice cache bytes and active native recorder until logout."
+      }
+    ],
+    "independentReview": {
+      "agent": "/root/ai_context",
+      "result": "NO_BLOCKERS",
+      "integratedTests": {
+        "passed": 83,
+        "failed": 0
+      },
+      "additionalSyntheticProbes": {
+        "passed": 6,
+        "failed": 0,
+        "scope": [
+          "pending duration probe",
+          "pending player load",
+          "CLOSED native release failure retains bytes and reports incomplete erasure",
+          "flag-off has zero native imports",
+          "two reserved boundaries with confirm/cancel",
+          "old asynchronous read cannot return bytes after erasure"
+        ]
+      },
+      "receipt": {
+        "path": "/workspace/scratch/e3e59e0c2a16/voice-independent-review.json",
+        "sha256": "118c1506ad535a13e14a741a1bd1616e4561d0c8e69b70c5d3eda64be8933ddc"
+      }
+    },
+    "files": [
+      {
+        "path": "src/features/voiceMessages/nativeVoiceFiles.ts",
+        "sha256": "f5a90464b53b212420642798b63beec52797ed3dd81b31c70e14059a445d6bf2"
+      },
+      {
+        "path": "src/features/voiceMessages/nativeAudioAdapters.ts",
+        "sha256": "c38d7a33a1added9ba5bebde7fbc11253a4a591f379fab8e209bbbb0fc936b90"
+      },
+      {
+        "path": "src/data/authClientService.ts",
+        "sha256": "4d1b9dba321e384c703b6a10cef008fe0ee32724a9507917fef2a844f87a4e8b"
+      },
+      {
+        "path": "src/ui/auth/AccountClosingState.tsx",
+        "sha256": "75f6f65f65eb4c1e732b6ddfeb7d7bd0a2033c35464a0a7d4fa8ae2e126303fe"
+      },
+      {
+        "path": "scripts/voice-native-lifecycle.test.cjs",
+        "sha256": "a80d383aa3d30fba218c400df946efe2dd31d154f07efdb96e561faa6becb695"
+      }
+    ],
+    "log": {
+      "path": "/workspace/scratch/e3e59e0c2a16/voice-native-integrated-tests.log",
+      "bytes": 18403,
+      "sha256": "285b105b51b7a989f1f431e3ef1903ed5cdc81b67a1b095f7d5db0b0008e0273"
+    },
+    "limits": [
+      "No real Android device/emulator, native filesystem, microphone, audio playback or force-kill was exercised.",
+      "The existing helper ports use inert Expo seams; these results do not certify physical bytes removed when a real native/disk operation fails.",
+      "No backend, Auth session, provider, budget, push or production action was performed by this follow-up.",
+      "Cross-device closure without a current authoritative read and process-kill during erasure remain separate acceptance checks.",
+      "The 14-test and 83-test groups overlap and must not be added together."
+    ]
+  },
+  "deviceAcceptanceDelta": {
+    "sourceCommit": "bb3cc00e7778d52862220c14f7dbbf46a2fba2cf",
+    "status": "BLOCKED_NOT_EXECUTED",
+    "reason": "No Android device/emulator/ADB, permitted live test sessions or native fault instrumentation available.",
+    "recordForEachCase": [
+      "device model",
+      "Android version",
+      "APK SHA-256",
+      "account revisions",
+      "original client command/message/upload identity",
+      "matching server readback"
+    ],
+    "cases": [
+      {
+        "case": "Late logout A→A/new revision and A→B",
+        "expected": "New recording/playback waits for old native cleanup and survives the late prior logout; the old microphone cannot restart; cleanup alone never sends a message."
+      },
+      {
+        "case": "Actual Auth logout failure",
+        "expected": "A real Auth failure cancels erasure and preserves valid session/drafts/audio; later successful logout clears only old owners. Offline alone is not proof of Auth failure."
+      },
+      {
+        "case": "Authoritative current CLOSED",
+        "expected": "All three local namespaces and native owners are retired for the same account/revision; stale A→B→A response cannot erase new state. Native/disk failure remains visibly incomplete. Never fabricate CLOSED to bypass disabled policy gates."
+      },
+      {
+        "case": "Private text/photo/voice journal through account transition and process death",
+        "expected": "Old late writes cannot restore erased data; new draft survives; another account cannot access it; canonical historical messages remain."
+      },
+      {
+        "case": "Private lost ACK and equal-text newer draft",
+        "expected": "After process death recover the original clientMessageId and voiceAssetId, one canonical message, no resend of unknown outcome, newer identical draft retained. Verify rpc_read_agreement_messages_page_v2/window."
+      },
+      {
+        "case": "Group lost ACK and draft with at least three permitted accounts",
+        "expected": "Publisher plus two different selected workers; recover the same group command/message and preserve new identical draft. Group membership never grants access to a separate private conversation. Verify rpc_read_group_context_v5, rpc_read_group_command_v5 and rpc_read_group_messages_v5."
+      }
+    ],
+    "limits": [
+      "UI disappearance alone does not prove physical native-cache erasure.",
+      "The complete publish/apply/agreement/complete/rating flow, cold launch, keyboard, small screen, TalkBack, permissions, media, sound and actual push remain separate unexecuted device acceptance."
+    ]
+  }
+}

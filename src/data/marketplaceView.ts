@@ -1,3 +1,4 @@
+import { toPublicGrid } from '../lib/publicGrid';
 import type { PotrebaProjekcija, PrilikaProjekcija } from '../contracts/projections';
 import { calendarInstant } from '../lib/calendarTime';
 import { podrucjeTekst } from '../lib/location';
@@ -22,6 +23,10 @@ export const PLACES_MAX = 10;
 export type DiscoverySnap = 'peek' | 'half' | 'full';
 export type MarketplaceView = { query: string; section: 'active' | 'drafts' | 'history' | 'all'; attention: boolean;
   price: 'all' | 'MY_PRICE' | 'OFFERS'; mode: 'list' | 'map'; area: PublicBounds | null; viewport: PublicViewport | null; selectedId: string | null;
+  /** P6 only: minimal stated fixed price, not a derived total or guaranteed income. With all, OFFERS remain eligible.
+   * Null/absent means no minimum; OFFERS-only has no threshold.
+   * Expose only after server capability verification; legacy loaded-page filtering does not implement this field. */
+  minBudgetRsd?: number | null;
   /** Zadaci filters (2026-09-24). Absent means 'any': a view written before them filters exactly as it did. */
   when?: WhenFilter; where?: WhereFilter; places?: PlacesFilter;
   /**
@@ -34,15 +39,15 @@ export type MarketplaceView = { query: string; section: 'active' | 'drafts' | 'h
   /**
    * "Za mene" (R28, DISCOVERY-ZAMENE): the server narrows the list, the map and their counts to the tasks that fit this person's work profile (the kind
    * of work, the area and the time: the rule of the notifications). Absent or false is every task, exactly as before. It is a scope and not a filter:
-   * it is not counted by `discoveryConditions` and "Obriši sve" does not take it away. Only the P6 server reader understands it.
+   * it is not counted by `discoveryConditions` and "Obrišite sve" does not take it away. Only the P6 server reader understands it.
    */
   forMe?: boolean;
   /** A chosen place on the map where several tasks share one public point (its `pointKey`); null when none. */
   selectedPlace?: string | null;
   /**
    * Zadaci only: the list shows the tasks on one public point (its `pointKey`) first, from a place's
-   * "Prikaži sve u listi". It is not an area: tasks without a public point follow in their own section.
-   * The next move of the map the person makes takes it away, as does the search pill's "Prikaži sve zadatke".
+   * "Prikažite sve u listi". It is not an area: tasks without a public point follow in their own section.
+   * The next move of the map the person makes takes it away, as does the search pill's "Prikažite sve zadatke".
    */
   pinPlace?: string | null;
   /**
@@ -56,6 +61,14 @@ export type MarketplaceView = { query: string; section: 'active' | 'drafts' | 'h
    * otherwise an offset deeper than the first page would be clamped to its end. Absent means the first page only.
    */
   pages?: number };
+/** The five server-owned sets of MY tasks, shared by the pager and its
+ * presentation. Keeping this pure avoids loading auth/Data API from a gallery. */
+export type OwnTasksScope = 'ALL' | 'ACTIVE' | 'DRAFTS' | 'HISTORY' | 'WAITING';
+export function ownTasksScope(view: Pick<MarketplaceView, 'section' | 'attention'>): OwnTasksScope | null {
+  if (view.attention) return view.section === 'drafts' || view.section === 'history' ? null : 'WAITING';
+  return view.section === 'active' ? 'ACTIVE' : view.section === 'drafts' ? 'DRAFTS' : view.section === 'history' ? 'HISTORY' : 'ALL';
+}
+
 export const initialMarketplaceView = (): MarketplaceView => ({ query: '', section: 'active', attention: false,
   price: 'all', mode: 'list', area: null, viewport: null, selectedId: null, when: 'any', where: 'any', places: 1, selectedPlace: null,
   place: null, dates: null, pinPlace: null });
@@ -91,7 +104,7 @@ export function publicPoint(item: MarketplaceItem): { lat: number; lng: number }
   const point = item.priblizno;
   return point && typeof point.lat === 'number' && Number.isFinite(point.lat) && Math.abs(point.lat) <= 90
     && typeof point.lng === 'number' && Number.isFinite(point.lng) && Math.abs(point.lng) <= 180
-    ? { lat: Number(point.lat.toFixed(2)), lng: Number(point.lng.toFixed(2)) } : null;
+    ? { lat: toPublicGrid(point.lat), lng: toPublicGrid(point.lng) } : null;
 }
 export function publicBounds(raw: unknown): PublicBounds | null {
   if (!Array.isArray(raw) || raw.length !== 4 || !raw.every(value => typeof value === 'number' && Number.isFinite(value))) return null;
@@ -115,13 +128,14 @@ export function hasNeedAttention(item: PotrebaProjekcija): boolean {
  * Kada filter; a view without the Zadaci filters never looks at it.
  */
 export function marketplaceItems(items: readonly MarketplaceItem[], view: MarketplaceView, owned: boolean, now: Date = new Date()): MarketplaceItem[] {
+  view = remoteDiscoveryScope(view);
   const query = view.query.trim().toLocaleLowerCase('sr-Latn-RS');
   const when = view.when ?? 'any', where = view.where ?? 'any', places = atLeast(view.places), dates = dateRange(view.dates);
   const place = typeof view.place === 'string' && view.place.trim() ? placeKey(view.place) : null;
   return items.filter(item => {
     // Dates and the flexible words are one choice; a range wins over a stale word.
     if (dates ? !happensBetween(item, dates, now) : when !== 'any' && !happensIn(item, when, now)) return false;
-    if (where !== 'any' && workMode(item) !== where) return false;
+    if (!matchesWorkMode(item, where)) return false;
     // "Koliko vas dolazi": a task that says it has fewer open places than people coming is left out. A task whose open
     // places are unknown is KEPT (a count the read did not give is not "full", so it is never hidden silently); it is
     // simply never counted as having room for n: the "N+ mesta" chip is offered only on a known count (`openPlaces`).
@@ -176,6 +190,17 @@ export function publicInitialBounds(items: readonly MarketplaceItem[]): PublicBo
 export function workMode(item: MarketplaceItem): 'onsite' | 'remote' | null {
   const mode = item.detalji?.rezimLokacije;
   return mode === 'REMOTE' ? 'remote' : typeof mode === 'string' && mode ? 'onsite' : null;
+}
+/** Physical topology stays physical for pins and area grouping. The optional
+ * remote alternative changes filter membership, not identity or coordinates. */
+export function acceptsRemoteAlternative(item: Pick<MarketplaceItem,'detalji'>): boolean {
+  const mode = item.detalji?.rezimLokacije, geo = item.detalji?.geografija;
+  if (mode!=='STATIONARY'&&mode!=='AREA_BASED') return false;
+  const scopes=item.detalji?.executionScopes;
+  return scopes!==undefined ? scopes.includes('ON_SITE') && scopes.includes('REMOTE') : geo?.mode===mode && geo.acceptsRemote===true;
+}
+export function matchesWorkMode(item: MarketplaceItem, where: WhereFilter): boolean {
+  return where==='any' || workMode(item)===where || (where==='remote' && acceptsRemoteAlternative(item));
 }
 /** Whether any of these tasks says how it is done, so "Gde se radi" has something to choose from. */
 export const saysWorkMode = (items: readonly MarketplaceItem[]) => items.some(item => workMode(item) !== null);
@@ -284,7 +309,7 @@ export function publicArea(item: MarketplaceItem): string | null {
  * (`withoutPoint`: online work, or a task placed nowhere), which an area can neither hold nor leave out, so they are
  * never lost. Without an area the list is `mapped`, in the read's order. No coordinate is ever invented.
  *
- * One public point (`pinPlace`, a place's "Prikaži sve u listi") shows that point first. Tasks
+ * One public point (`pinPlace`, a place's "Prikažite sve u listi") shows that point first. Tasks
  * with no public point still follow in their own section: they must remain discoverable while
  * someone explores any part of the map.
  */
@@ -329,7 +354,7 @@ export const sameBounds = (a: PublicBounds | null | undefined, b: PublicBounds |
 /** How many of the conditions (Kada, Kako se radi, Koliko vas dolazi, Cena) are on: the count on "Uslovi pretrage". */
 export function discoveryConditions(view: MarketplaceView): number {
   return Number((view.when ?? 'any') !== 'any' || !!dateRange(view.dates)) + Number((view.where ?? 'any') !== 'any')
-    + Number(atLeast(view.places) > 1) + Number(view.price !== 'all');
+    + Number(atLeast(view.places) > 1) + Number(view.price !== 'all' || view.minBudgetRsd != null);
 }
 /** Whether the Zadaci conditions (price and the time, work-mode and places choices) differ from "everything". */
 export function discoveryFiltered(view: MarketplaceView): boolean {
@@ -374,8 +399,8 @@ export function discoveryStartSnap(shown: number, withoutPin: number): Discovery
   return shown <= 3 || withoutPin * 2 >= shown ? 'half' : 'peek';
 }
 
-/** One public point, as the map draws it: the rounded coarse point (~1 km) is the key. */
-export const pointKey = (point: { lat: number; lng: number }) => `${point.lat.toFixed(2)},${point.lng.toFixed(2)}`;
+/** One public point, as the map draws it: the public grid point (~200 m) is the key. */
+export const pointKey = (point: { lat: number; lng: number }) => `${toPublicGrid(point.lat)},${toPublicGrid(point.lng)}`;
 export type PinPlace = { key: string; point: { lat: number; lng: number }; ids: string[] };
 /**
  * Tasks grouped by their public point. Several tasks rounded to one point sit exactly on top of each other on the map,
@@ -403,5 +428,6 @@ export function pinLabel(item: MarketplaceItem): PinLabel {
   if (item.rezimCene === 'OFFERS') return { text: 'Ponude', tone: 'offer', spoken: 'Tražim ponude' };
   const price = item.ponudjenaCena, full = typeof price?.prikaz === 'string' ? price.prikaz.trim() : '';
   if (!price || !full) return { text: '', tone: 'none', spoken: 'Cena nije navedena' };
-  return { text: full, tone: 'money', spoken: full };
+  const basis = item.osnovaCene === 'HOURLY' ? '/sat po osobi' : item.osnovaCene === 'TOTAL' ? ' ukupno' : item.osnovaCene === 'PER_PERSON' ? ' po osobi' : '';
+  return { text: full + basis, tone: 'money', spoken: full + basis };
 }

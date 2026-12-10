@@ -1,0 +1,61 @@
+name: USKOCI baseline preview APK inspection (integration audit)
+on:
+  push:
+    branches: [work/uskoci-integration-20261129]
+    paths: [.github/workflows/apk-inspection.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  apk-inspection:
+    if: github.ref == 'refs/heads/work/uskoci-integration-20261129'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          repository: uskocibusiness-boop/USKOCI-EAN
+          run-id: '46419181002'
+          name: uskoci-phone-preview-apk-452
+          path: ${{ runner.temp }}/uskoci-apk-audit
+      - name: Inspect fixed baseline preview APK from commit 0b179c2e1 (not current HEAD)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t apks < <(find "$RUNNER_TEMP/uskoci-apk-audit" -type f -name '*.apk')
+          test "${#apks[@]}" -eq 1
+          apk="${apks[0]}"
+          sha256sum "$apk"
+          du -b "$apk"
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$sdk"
+          aapt="$(find "$sdk/build-tools" -type f -name aapt2 | sort -V | tail -1)"
+          signer="$(find "$sdk/build-tools" -type f -name apksigner | sort -V | tail -1)"
+          align="$(find "$sdk/build-tools" -type f -name zipalign | sort -V | tail -1)"
+          test -x "$aapt" && test -x "$signer" && test -x "$align"
+          status=0
+          "$aapt" dump badging "$apk" | grep -E '^package:|^sdkVersion:|^targetSdkVersion:|^uses-permission:|^application-debuggable|^native-code:' || status=1
+          "$aapt" dump xmltree "$apk" --file AndroidManifest.xml | grep -E 'android:debuggable|android:allowBackup|android:usesCleartextTraffic|android:largeHeap' || true
+          "$signer" verify --verbose "$apk" || status=1
+          "$align" -c -P 16 4 "$apk" || status=1
+          exit "$status"
+      - name: Inspect archive integrity and largest native and bundled resources
+        if: "!cancelled()"
+        run: |
+          python3 - <<'PY'
+          import pathlib, os, zipfile, collections
+          root=pathlib.Path(os.environ["RUNNER_TEMP"])/"uskoci-apk-audit"
+          apks=list(root.rglob("*.apk"))
+          if len(apks)!=1: raise SystemExit("Expected one APK")
+          with zipfile.ZipFile(apks[0]) as z:
+              if z.testzip(): raise SystemExit("APK CRC integrity failure")
+              by_group=collections.Counter()
+              for f in z.infolist():
+                  by_group[f.filename.split("/")[0]]+=f.file_size
+              print("Uncompressed bytes per group:",dict(by_group))
+              print("Largest compressed entries:")
+              for f in sorted(z.infolist(),key=lambda x:x.compress_size,reverse=True)[:25]:
+                  print(f.compress_size,f.filename)
+          PY

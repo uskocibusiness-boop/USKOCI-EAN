@@ -1,6 +1,6 @@
 import type { ReactElement, ReactNode, Ref } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View, type RefreshControlProps,
-  type ScrollView as ScrollViewType } from 'react-native';
+  type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { SupportChannel, SupportStatus } from '../../data/supportCaseTypes';
 import { vreme } from '../../lib/vreme';
@@ -13,16 +13,16 @@ import { FactArt, type FactArtKind } from '../system/FactArt';
 import { Glyph } from '../system/Glyph';
 import { TurningCaret } from '../system/Disclosure';
 import { ScreenChrome } from '../system/ScreenChrome';
-import { StateView } from '../system/StateView';
 import { STATUS_TONES, StatusMark, type StatusShape, type StatusTone } from '../system/StatusChip';
 import { layout, ruleWidth } from '../system/layout';
 import { Surface } from '../system/Surface';
+import { QuietReadState } from '../v2/QuietReadState';
 import { field, sys } from '../system/tokens';
 
 const supportLabels = {
   // The five states of a request, in the words of its chip (the same on the list and on the request). A request nobody has taken
   // up yet "čeka pregled": it says no more than is true, and it does not say that somebody is already working on it.
-  RECEIVED: 'Čeka pregled', IN_REVIEW: 'U obradi', WAITING_FOR_AUTHOR: 'Čeka tvoju dopunu',
+  RECEIVED: 'Čeka pregled', IN_REVIEW: 'U obradi', WAITING_FOR_AUTHOR: 'Čeka Vašu dopunu',
   DECIDED: 'Odgovoreno', CLOSED: 'Zatvoren',
   SERVICE: 'USKOČI podrška', TASK: 'Pomoć oko zadatka', LEGAL_PRIVACY: 'Sadržaj i privatnost', SAFETY: 'Privatna bezbednosna prijava',
   TECHNICAL: 'Tehnička pomoć', SERVICE_COMPLAINT: 'Reklamacija na USKOČI uslugu', OTHER: 'Drugo',
@@ -58,7 +58,7 @@ export function SupportFrame({ title, onBack, children, footer, footerReason, re
  */
 export function SupportThreadFrame({ title, subtitle, onBack, strip, refresh, scrollRef, onContentSizeChange, composer, children }: {
   title: string; subtitle?: string; onBack: () => void; strip?: ReactNode;
-  refresh?: ReactElement<RefreshControlProps>; scrollRef?: Ref<ScrollViewType>;
+  refresh?: ReactElement<RefreshControlProps>; scrollRef?: Ref<ScrollViewInstance>;
   onContentSizeChange?: (width: number, height: number) => void; composer?: ReactNode; children: ReactNode;
 }) {
   // The conversation moves under the bar and its strip: once it has, they stand on their line (the same one every settings screen draws).
@@ -86,11 +86,11 @@ export function SupportNotice({ children, error = false }: { children: ReactNode
   return <SupportNote tone={error ? 'danger' : 'info'}>{children}</SupportNote>;
 }
 export function SupportLoading() {
-  return <StateView kind="loading" title="Učitavamo sačuvano stanje…" skeleton={{ count: 3, rows: 2 }} />;
+  return <QuietReadState title="Učitavamo sačuvano stanje…" body="Proveravamo podatke pre prikaza." art="support" />;
 }
 export function SupportPrivacy({ safety = false }: { safety?: boolean }) {
   return <QuietLine art="shield">{safety
-    ? 'Ovaj predmet je privatan. Prijavljena osoba i grupa ne dobijaju sadržaj tvoje prijave.'
+    ? 'Ovaj predmet je privatan. Prijavljena osoba i grupa ne dobijaju sadržaj Vaše prijave.'
     : 'Zahtev vide podnosilac i posebno ovlašćeni operater. Sadržaj se ne prosleđuje drugoj strani u saradnji.'}</QuietLine>;
 }
 export function SupportField({ label, value, onChange, maximum, disabled = false, multiline = false, optional = false }: {
@@ -106,7 +106,7 @@ export function SupportField({ label, value, onChange, maximum, disabled = false
       autoCapitalize="sentences" textAlignVertical={multiline ? 'top' : 'center'} placeholderTextColor={sys.color.muted}
       style={[supportStyles.input, multiline && supportStyles.multiline, invalid && supportStyles.invalid, disabled && supportStyles.inputDisabled]} />
     {counted ? <T variant="meta" tone={invalid ? 'danger' : 'muted'} accessibilityLiveRegion={invalid ? 'polite' : 'none'}>
-      {count} / {maximum}{invalid ? ' · Skrati tekst pre slanja.' : ''}
+      {count} / {maximum}{invalid ? ' · Skratite tekst pre slanja.' : ''}
     </T> : null}
   </View>;
 }
@@ -117,15 +117,15 @@ export function SupportRecovery({ busy, absent, working = null, onRead, onCancel
 }) {
   return <View style={supportStyles.recovery}>
     <InlineNote tone="warn" alert>
-      <T variant="bodyStrong" accessibilityRole="header">Najpre proveri prethodno slanje</T>
+      <T variant="bodyStrong" accessibilityRole="header">Najpre proverite prethodno slanje</T>
       <T variant="note">{absent ? 'Ne znamo da li je zahtev stigao. Moguće je da će ipak stići.'
-        : 'Ne znamo da li je prethodno slanje uspelo. Novo slanje čeka da proveriš.'}</T>
-      <T variant="note" tone="muted">Provera ništa ne šalje ponovo. Ako zaustaviš slanje, ranije primljen zahtev ostaje.</T>
+        : 'Ne znamo da li je prethodno slanje uspelo. Novo slanje čeka da proverite.'}</T>
+      <T variant="note" tone="muted">Provera ništa ne šalje ponovo. Ako zaustavite slanje, ranije primljen zahtev ostaje.</T>
     </InlineNote>
     <View style={supportStyles.recoveryActions}>
-      <SettingsAction kind="secondary" label="Proveri da li je uspelo" disabled={busy} loading={working === 'read'} onPress={onRead} />
-      <SettingsAction label="Zaustavi prethodno slanje" kind="quiet" disabled={busy} loading={working === 'cancel'} onPress={onCancel} />
-      {onReplay || working === 'replay' ? <SettingsAction label="Pošalji ponovo" kind="quiet" disabled={busy || !onReplay}
+      <SettingsAction kind="secondary" label="Proverite da li je uspelo" disabled={busy} loading={working === 'read'} onPress={onRead} />
+      <SettingsAction label="Zaustavite prethodno slanje" kind="quiet" disabled={busy} loading={working === 'cancel'} onPress={onCancel} />
+      {onReplay || working === 'replay' ? <SettingsAction label="Pošaljite ponovo" kind="quiet" disabled={busy || !onReplay}
         loading={working === 'replay'} onPress={onReplay ?? (() => {})} /> : null}
     </View>
   </View>;
@@ -165,7 +165,7 @@ export function SupportCaseRow({ topic, status, channel, time, caseNumber, unrea
   disabled: boolean; last: boolean; onPress: () => void;
 }) {
   return <Press accessibilityRole="button" accessibilityLabel={`${topic}, ${supportLabel(status)}${unread ? ', novo' : ''}, ${time}, zahtev #${caseNumber}`}
-    accessibilityState={{ disabled }} disabled={disabled} haptic={disabled ? 'none' : 'select'} scaleTo={sys.motion.scale.row} onPress={onPress}
+    accessibilityState={{ disabled }} disabled={disabled} scaleTo={sys.motion.scale.row} onPress={onPress}
     style={supportStyles.caseRow}>
     <View style={supportStyles.caseArt}><FactArt kind={channelArt[channel] ?? 'support'} size={32} muted={disabled} /></View>
     <View style={supportStyles.caseCopy}>
@@ -191,8 +191,8 @@ export function SupportTopicDisclosure({ selectedLabel, expanded, disabled, onTo
 }) {
   return <View>
     <Press accessibilityRole="button" accessibilityLabel="Tema zahteva" accessibilityValue={{ text: selectedLabel }}
-      accessibilityHint={expanded ? 'Zatvori izbor teme.' : 'Prikaži teme zahteva.'}
-      accessibilityState={{ expanded, disabled }} disabled={disabled} haptic={disabled ? 'none' : 'select'} scaleTo={sys.motion.scale.row}
+      accessibilityHint={expanded ? 'Zatvorite izbor teme.' : 'Prikažite teme zahteva.'}
+      accessibilityState={{ expanded, disabled }} disabled={disabled} scaleTo={sys.motion.scale.row}
       onPress={() => { if (!disabled) onToggle(); }}
       style={supportStyles.topicToggle}>
       <T variant="bodyStrong" tone={disabled ? 'muted' : 'ink'} style={supportStyles.grow}>{selectedLabel}</T>
@@ -212,7 +212,7 @@ export function SupportChoiceRow({ kind, label, detail, selected, disabled = fal
 }) {
   const radio = kind === 'radio';
   return <Press accessibilityRole={radio ? 'radio' : 'checkbox'} accessibilityLabel={label} accessibilityHint={detail}
-    accessibilityState={{ checked: selected, disabled }} disabled={disabled} haptic={disabled ? 'none' : 'select'} scaleTo={0.99}
+    accessibilityState={{ checked: selected, disabled }} disabled={disabled} scaleTo={0.99}
     onPress={onPress} style={supportStyles.choice}>
     <View style={[radio ? supportStyles.radio : supportStyles.check, selected && (radio ? supportStyles.radioOn : supportStyles.checkOn)]}>
       {selected ? radio ? <View style={supportStyles.radioDot} /> : <Glyph name="check" size={16} tone="onGreen" /> : null}
@@ -274,12 +274,12 @@ export function SupportComposer({ value, onChange, placeholder, editable, canSen
 }) {
   const empty = !value.trim();
   // The caller's reason wins: a locked, empty field (an unconfirmed reply) is not told to type (round 5c review).
-  const why = sending || canSend ? undefined : reason ?? (empty ? 'Unesi tekst pre slanja.' : undefined);
+  const why = sending || canSend ? undefined : reason ?? (empty ? 'Unesite tekst pre slanja.' : undefined);
   return <View style={supportStyles.pill}>
     <TextInput accessibilityLabel="Tekst poruke" placeholder={placeholder} placeholderTextColor={sys.color.muted} value={value}
       onChangeText={onChange} editable={editable} multiline textAlignVertical="center" maxLength={maxLength} style={supportStyles.pillInput} />
-    <Press accessibilityRole="button" accessibilityLabel="Pošalji poruku" accessibilityHint={why}
-      accessibilityState={{ disabled: !canSend || sending, busy: sending }} disabled={!canSend || sending} haptic={canSend ? 'light' : 'none'}
+    <Press accessibilityRole="button" accessibilityLabel="Pošaljite poruku" accessibilityHint={why}
+      accessibilityState={{ disabled: !canSend || sending, busy: sending }} disabled={!canSend || sending}
       onPress={onSend} style={supportStyles.sendArea}>
       <View style={[supportStyles.send, canSend || sending ? supportStyles.sendOn : supportStyles.sendOff]}>
         {sending ? <ActivityIndicator size="small" color={sys.color.onGreen} />

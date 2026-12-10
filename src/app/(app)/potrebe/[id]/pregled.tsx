@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { attempt as attemptRun, settle as settleAfter } from '../../../../lib/settle';
+import { AppState, Share } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { STANJA_POTREBE, type PotrebaProjekcija } from '../../../../contracts/projections';
 import type { Ishod } from '../../../../data/ports';
 import { aiNeedV2Izvor } from '../../../../data';
+import { ownProfileClientService, type OwnProfileIdentity } from '../../../../data/ownProfileClientService';
+import { reviewsClientService, type AccountReputation } from '../../../../data/reviewsClientService';
 import { failure, positiveInteger, sameId, uuid } from '../../../../data/serverReceipt';
 import { knownRemainingSearchRefusal, ru4Production } from '../../../../data/ru4Production';
 import { knownSearchRecoveryRefusal, needSearchRecoveryClientService } from '../../../../data/needSearchRecoveryClientService';
@@ -12,25 +15,32 @@ import { retainRemainingSearchCloseAttempt, type RemainingSearchCloseAttempt } f
 import { needPublicationReadiness, type NeedPublicationReadiness } from '../../../../data/needPublicationReadiness';
 import { useOwnedEditor } from '../../../../hooks/useOwnedEditor';
 import { NeedPresentation } from '../../../../ui/v2/NeedPresentation';
+import { TaskDecisionPublisher } from '../../../../ui/v2/detail/TaskDecision';
+import { taskShareMessage } from '../../../../ui/v2/detail/taskShare';
 import { missingPeople, noApplicationsHelp } from '../../../../ui/v2/ownTaskOverview';
-import { UrgentActivationActions, useUrgentActivationActions } from '../../../../ui/v2/UrgentActivationActions';
 import { LocationMapPreview } from '../../../../ui/location/LocationMapPreview';
-import { NeedPhotos } from '../../../../ui/media/ContextPhotos';
+import { NeedPhotos, ProfilePhoto } from '../../../../ui/media/ContextPhotos';
 import { NeedLifecycleActions, needLifecycleEntries, type NeedLifecycleMenu } from '../../../../ui/needs/NeedLifecycleActions';
 import { NeedSearchRecoveryController, initialSearchRecoveryView } from '../../../../ui/needs/NeedSearchRecoveryController';
 import { NeedSearchRecoverySection } from '../../../../ui/needs/NeedSearchRecoverySection';
 import { needSearchRecoveryCopy, type SearchRecoveryAction } from '../../../../ui/needs/needSearchRecoveryCopy';
+import { ratingText } from '../../../../ui/profile/ProfileFigures';
+import { usePublicWorkTrust } from '../../../../ui/profile/usePublicWorkTrust';
+import { publicTrustFacts } from '../../../../ui/profile/workTrustModel';
 import type { SheetAction } from '../../../../ui/system/ActionSheet';
+import { Avatar } from '../../../../ui/system/Avatar';
 import { TaskQaInline } from '../../../../ui/qa/TaskQaInline';
 import { useTaskQaInline } from '../../../../ui/qa/useTaskQaInline';
+import { inicijali } from '../../../../lib/inicijali';
 import { noviZahtevId } from '../../../../lib/idempotencija';
 import { plural } from '../../../../ui/system/plural';
 import { useConfirmSheet } from '../../../../ui/system/ConfirmSheet';
 import { sesijaSada, useSesija } from '../../../../store/sesija';
 import { useIzvor } from '../../../../store/uloga';
+import { useSyncRef } from '../../../../hooks/useSyncRef';
 
 type Snapshot = { need: PotrebaProjekcija; remainingClosed: boolean };
-const changed = () => failure('REVIEW_CHANGED', 'Ponovo otvori zadatak i pregledaj trenutno stanje.');
+const changed = () => failure('REVIEW_CHANGED', 'Ponovo otvorite zadatak i pregledajte trenutno stanje.');
 
 export default function PregledPotrebe() {
   const params = useLocalSearchParams<{ id?: string | string[] }>();
@@ -43,10 +53,17 @@ function OwnedNeed({ id }: { id: string }) {
   const { user, accountRevision } = useSesija();
   const accountId = user?.id;
   const identity = useMemo(() => ({}), [id, izvor, accountId, accountRevision]);
-  const latestIdentity = useRef(identity); latestIdentity.current = identity;
+  const latestIdentity = useRef(identity); useSyncRef(latestIdentity, identity);
   const focus = useRef<object | null>(null), life = useRef(0), navigating = useRef(false), dialog = useRef<object | null>(null);
   const foreground = useRef(AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
   const [lifecycle, setLifecycle] = useState(0);
+  // The scope as drawn (WI-40): written after every change of the refs above, so the render reads state and the handlers
+  // it made compare the live refs with the scope they were drawn in.
+  const [drawn, setDrawn] = useState<{ focus: object | null; life: number; foreground: boolean; navigating: boolean }>(
+    () => ({ focus: null, life: 0, foreground: true, navigating: false }));
+  const publishScope = useCallback(() => {
+    setDrawn({ focus: focus.current, life: life.current, foreground: foreground.current, navigating: navigating.current });
+  }, []);
   const reading = useRef<object | null>(null);
   // An unconfirmed close keeps its command identity for the explicit retry; the
   // owner remounts on id/account, so the attempt never outlives them.
@@ -56,9 +73,6 @@ function OwnedNeed({ id }: { id: string }) {
   const lifecycleMenu = useRef<NeedLifecycleMenu | null>(null);
   const [terminalActive, setTerminalActive] = useState(false);
   const terminalActiveRef = useRef(false);
-  const [urgentActive, setUrgentActive] = useState(false);
-  const urgentActiveRef = useRef(false);
-  const setUrgent = useCallback((active: boolean) => { urgentActiveRef.current = active; setUrgentActive(active); }, []);
   const setTerminal = useCallback((active: boolean) => { terminalActiveRef.current = active; setTerminalActive(active); }, []);
   // Wherever the screen retires `dialog.current`, the open question it belonged to leaves the screen too.
   const confirmSheet = useConfirmSheet(), retireConfirmation = confirmSheet.close;
@@ -66,15 +80,16 @@ function OwnedNeed({ id }: { id: string }) {
     const scope = {}; focus.current = scope; life.current++; navigating.current = false;
     foreground.current = AppState.currentState !== 'background' && AppState.currentState !== 'inactive';
     void recoveryController.current?.check();
+    publishScope();
     const subscription = AppState.addEventListener('change', state => {
       const active = state === 'active';
       if (active === foreground.current) return;
       foreground.current = active; life.current++; dialog.current = null; retireConfirmation();
-      setLifecycle(value => value + 1);
+      setLifecycle(value => value + 1); publishScope();
     });
     return () => { subscription.remove(); if (focus.current === scope) focus.current = null;
-      life.current++; dialog.current = null; retireConfirmation(); };
-  }, [identity, retireConfirmation]));
+      life.current++; dialog.current = null; retireConfirmation(); publishScope(); };
+  }, [identity, retireConfirmation, publishScope]));
   const read = useCallback(async (): Promise<Ishod<Snapshot>> => {
     const owner = focus.current, generation = life.current, invocation = {};
     reading.current = invocation;
@@ -96,16 +111,16 @@ function OwnedNeed({ id }: { id: string }) {
       return { ok: true, podatak: { need, remainingClosed: search.closed } };
     };
     let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-      return await Promise.race([load(), new Promise<Ishod<Snapshot>>(resolve => {
-        timer = setTimeout(() => resolve(failure('NEED_READ_TIMEOUT', 'Učitavanje traje predugo. Proveri vezu i pokušaj ponovo.')), 15_000);
-      })]);
-    } catch { return failure('NEED_READ_FAILED', 'Zadatak trenutno nije moguće učitati. Proveri vezu i pokušaj ponovo.'); }
-    finally {
+    return settleAfter(async () => {
+      const run = await attemptRun(() => Promise.race([load(), new Promise<Ishod<Snapshot>>(resolve => {
+        timer = setTimeout(() => resolve(failure('NEED_READ_TIMEOUT', 'Učitavanje traje predugo. Proverite vezu i pokušajte ponovo.')), 15_000);
+      })]));
+      return run.threw ? failure('NEED_READ_FAILED', 'Zadatak trenutno nije moguće učitati. Proverite vezu i pokušajte ponovo.') : run.value;
+    }, () => {
       if (timer !== undefined) clearTimeout(timer);
       // SDK reads may finish after the timeout. Retire their side-effect authority.
       if (reading.current === invocation) reading.current = null;
-    }
+    });
   }, [id, identity, izvor, accountId, accountRevision, lifecycle]);
   const editor = useOwnedEditor(read);
   const potreba = editor.data?.need ?? null;
@@ -114,17 +129,37 @@ function OwnedNeed({ id }: { id: string }) {
   // private and nobody can have asked about it, so it reads nothing.
   const publicNeedId = potreba && potreba.stanje !== 'NACRT' ? potreba.id : null;
   const questions = useTaskQaInline(publicNeedId, potreba?.revizija ?? null);
+  const [ownerIdentity, setOwnerIdentity] = useState<OwnProfileIdentity | null>(null);
+  const [ownerReputation, setOwnerReputation] = useState<AccountReputation | null>(null);
+  useEffect(() => {
+    if (!accountId) {
+      setOwnerIdentity(null);
+      setOwnerReputation(null);
+      return;
+    }
+    let alive = true;
+    void ownProfileClientService.read(accountId, 'narucilac').then(res => {
+      if (alive) setOwnerIdentity(res);
+    }, () => {});
+    void reviewsClientService.reputation(accountId).then(res => {
+      if (alive && res.ok) setOwnerReputation(res.podatak);
+    }, () => {});
+    return () => { alive = false; };
+  }, [accountId, accountRevision, lifecycle]);
+  const ownerTrust = usePublicWorkTrust(ownerIdentity?.profileId ?? null);
+  const ownerReliability = publicTrustFacts(ownerTrust)?.reliability;
+  const ownerReliabilityPercent = ownerReliability?.kind === 'percent' ? ownerReliability.percent : null;
   // A draft is told why it cannot be published, by the gate that decides it rather than by a
   // guess. Read-only: it reports, and the server decides again when publishing is attempted.
   const [readiness, setReadiness] = useState<NeedPublicationReadiness | null>(null);
-  // "Osveži zadatak" asks the gate again: a draft held back for something that only waits (photos still being processed) is
+  // "Osvežite zadatak" asks the gate again: a draft held back for something that only waits (photos still being processed) is
   // told to read again, and the same revision of the same task would otherwise never ask a second time.
   const [readinessRun, setReadinessRun] = useState(0);
   const preostalaPotragaZatvorena = editor.data?.remainingClosed ?? false;
   const recoveryBusy = recoveryView.phase === 'SENDING' || (recoveryView.phase === 'LOADING' && !!recoveryView.command);
   const ucitava = editor.loading, greska = editor.error, akcijaUToku = editor.busy || editor.uncertain || recoveryBusy;
-  const renderedFocus = focus.current, renderedLife = life.current;
-  const latestData = useRef(editor.data); latestData.current = editor.data;
+  const renderedFocus = drawn.focus, renderedLife = drawn.life;
+  const latestData = useRef(editor.data); useSyncRef(latestData, editor.data);
   const current = () => focus.current !== null && focus.current === renderedFocus && foreground.current
     && life.current === renderedLife && latestIdentity.current === identity && latestData.current === editor.data
     && !!accountId && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision;
@@ -181,16 +216,15 @@ function OwnedNeed({ id }: { id: string }) {
   }, [potreba?.id, potreba?.revizija, potreba?.stanje, identity, lifecycle, readinessRun]);
   // This screen shows a Zadatak returned by the owner-only read, so whoever sees it owns it; the
   // server checks that again on every command. No app-wide mode stands in for that any more.
-  const canAct = () => current() && !terminalActiveRef.current && !urgentActiveRef.current && !navigating.current
+  const canAct = () => current() && !terminalActiveRef.current && !navigating.current
+    && !editor.loading && !editor.busy && !editor.uncertain && !recoveryBusy && !!editor.data;
+  // What the page draws as enabled (WI-40): the same fence from state, without the live refs that belong to the handlers.
+  const actShown = drawn.focus !== null && drawn.foreground && !drawn.navigating && !!accountId && !terminalActive
     && !editor.loading && !editor.busy && !editor.uncertain && !recoveryBusy && !!editor.data;
   const navigate = (action: () => void) => { if (!current() || navigating.current) return;
-    dialog.current = null; retireConfirmation(); navigating.current = true; action(); };
+    dialog.current = null; retireConfirmation(); navigating.current = true; publishScope(); action(); };
   const refresh = () => { if (!current() || editor.busy) return; dialog.current = null; retireConfirmation();
     setReadinessRun(value => value + 1); void editor.refresh(); void recoveryController.current?.check(); };
-  const urgent = useUrgentActivationActions({
-    needId: id, need: potreba, disabled: akcijaUToku || ucitava || !!greska || terminalActive,
-    onActiveChange: setUrgent, onRefresh: refresh,
-  });
   // `danger` for a question whose confirm cannot be undone (closing the search), drawn like izvoz's withdrawals.
   const ask = (title: string, description: string, label: string, tone: 'default' | 'danger', command: () => Promise<void>,
     onCancel?: () => void) => {
@@ -199,7 +233,7 @@ function OwnedNeed({ id }: { id: string }) {
     const cancel = () => { if (dialog.current === confirmation) dialog.current = null; onCancel?.(); };
     // The sheet waits on the command it started (a busy confirm; Back returns after a few seconds without cancelling it)
     // and shows no outcome of its own.
-    confirmSheet.ask({ title, message: description, cancelLabel: 'Odustani', onCancel: cancel, confirmLabel: label, tone,
+    confirmSheet.ask({ title, message: description, cancelLabel: 'Odustanite', onCancel: cancel, confirmLabel: label, tone,
       onConfirm: () => { if (dialog.current !== confirmation || !canAct()) return;
         dialog.current = null; return command(); } });
   };
@@ -207,7 +241,7 @@ function OwnedNeed({ id }: { id: string }) {
     if (!canAct() || !potreba || preostalaPotragaZatvorena || potreba.pokrivenost.popunjeno <= 0 || potreba.pokrivenost.preostalo <= 0) return;
     // "za preostalih 1 mesta" counted the English way; the case follows the number.
     ask('Ne traži više nikoga?', `Zatvorićemo potragu za ${plural(potreba.pokrivenost.preostalo, 'preostalo mesto', 'preostala mesta', 'preostalih mesta')}. Postojeći Dogovori i prvobitni uslovi zadatka ostaju nepromenjeni.`,
-      'Zatvori potragu', 'danger', async () => { await editor.save(async () => {
+      'Zatvorite potragu', 'danger', async () => { await editor.save(async () => {
         const attempt = retainRemainingSearchCloseAttempt(closeAttempt.current, potreba.id, potreba.revizija, () => noviZahtevId('zatvori-preostalu-potragu'));
         closeAttempt.current = attempt;
         const result = await ru4Production.closeRemainingSearch(attempt.needId, attempt.revision, attempt.clientRequestId);
@@ -244,8 +278,8 @@ function OwnedNeed({ id }: { id: string }) {
   const otvoriIzmenu = () => {
     if (!canAct() || !potreba) return;
     if (potreba.stanje === 'NACRT') { void openOwnedReview('/nova'); return; }
-    ask('Izmena zadatka', 'Izmene prvo pregledaš pa objaviš. Posle objave se postojeće prijave ponovo proveravaju.',
-      'Izmeni zadatak', 'default', async () => openOwnedReview('/nova'));
+    ask('Izmena zadatka', 'Najpre pripremite izmene u razgovoru. Zadatak ostaje objavljen dok ih ne potvrdite u završnom pregledu.',
+      'Izmenite zadatak', 'default', async () => openOwnedReview('/nova'));
   };
   const effectiveRecoveryView = recoveryView;
   // R3 recovery is additive authority: a temporary read failure must never make the whole owned task unreadable.
@@ -281,7 +315,7 @@ function OwnedNeed({ id }: { id: string }) {
     ask('Ponovo traži ljude?', missing === 1
       ? `${missingPeople(missing)} Ponovo ćemo otvoriti potragu za tim mestom; postojeći Dogovori ostaju nepromenjeni.`
       : `${missingPeople(missing)} Ponovo ćemo otvoriti potragu samo za tim mestima; postojeći Dogovori ostaju nepromenjeni.`,
-      'Nastavi potragu', 'default', async () => {
+      'Nastavite potragu', 'default', async () => {
         await controller.submit(command);
         if (current()) await editor.refresh();
       }, () => controller.cancelReview());
@@ -292,15 +326,15 @@ function OwnedNeed({ id }: { id: string }) {
   // exactly as it did inline.
   const entries = needLifecycleEntries(potreba);
   // One way into deleting a draft, shared by the "···" row and the visible row of the draft's own screen (owner, 2026-10-07).
-  const deleteDraft = entries.deleteDraft ? () => { if (canAct()) lifecycleMenu.current?.request('DELETE_DRAFT'); } : undefined;
+  const deleteDraftNow = () => { if (canAct()) lifecycleMenu.current?.request('DELETE_DRAFT'); };
+  const deleteDraft = entries.deleteDraft ? deleteDraftNow : undefined;
   const lifecycleMenuActions: SheetAction[] = [
-    ...(urgent.entry ? [urgent.entry] : []),
     // A task with agreed places cannot be cancelled as a whole, and the menu says why where it is seen, not only to a
     // screen reader: the line under the row replaces the inline sentence the lifecycle used to draw.
-    ...(entries.agreements ? [{ key: 'agreements', label: 'Otvori moje Dogovore', icon: 'agreements' as const, subtitle: 'Postojeći Dogovori se otkazuju zasebno.',
+    ...(entries.agreements ? [{ key: 'agreements', label: 'Otvorite moje Dogovore', icon: 'agreements' as const, subtitle: 'Postojeći Dogovori se otkazuju zasebno.',
       onPress: () => { if (canAct()) lifecycleMenu.current?.openAgreements(); } }] : []),
-    ...(deleteDraft ? [{ key: 'delete-draft', label: 'Obriši nacrt', icon: 'document' as const, destructive: true, onPress: deleteDraft }] : []),
-    ...(entries.cancel ? [{ key: 'cancel', label: 'Otkaži zadatak', icon: 'tasks' as const, destructive: true,
+    ...(entries.deleteDraft ? [{ key: 'delete-draft', label: 'Obrišite nacrt', icon: 'document' as const, destructive: true, onPress: deleteDraftNow }] : []),
+    ...(entries.cancel ? [{ key: 'cancel', label: 'Otkažite zadatak', icon: 'tasks' as const, destructive: true,
       onPress: () => { if (canAct()) lifecycleMenu.current?.request('CANCEL'); } }] : []),
   ];
 
@@ -311,37 +345,66 @@ function OwnedNeed({ id }: { id: string }) {
     if (potreba && canAct()) navigate(() => router.push({ pathname: '/pitanja-zadatka', params: { needId: potreba.id, own: '1', ...(questionId ? { questionId } : {}) } }));
   };
 
+  const ownerDisplayName = ownerIdentity?.ime?.trim() ? `${ownerIdentity.ime.trim()} (Vi)` : 'Vi (Domaćin zadatka)';
+  const ownerRating = ownerReputation && typeof ownerReputation.averageRating === 'number' && Number.isFinite(ownerReputation.averageRating)
+    ? ratingText(ownerReputation.averageRating)
+    : null;
+  const ownerReviewCount = ownerReputation && typeof ownerReputation.reviewCount === 'number'
+    ? ownerReputation.reviewCount
+    : null;
+  const ownerAvatar = <Avatar initials={inicijali(ownerIdentity?.ime)} size={56} />;
+
   return <><NeedPresentation key={`${potreba?.id ?? id}:${potreba?.revizija ?? ''}`} need={potreba} loading={ucitava}
     photos={potreba ? <NeedPhotos needId={potreba.id} owned /> : undefined}
     map={potreba?.priblizno && !ucitava && !greska
       ? <LocationMapPreview points={[{ id: 'area', label: 'Približno mesto', latitude: potreba.priblizno.lat, longitude: potreba.priblizno.lng }]} coarse height={184}
         scopeKey={`potreba:${potreba.id}:${potreba.revizija}:${potreba.priblizno.lat}:${potreba.priblizno.lng}`} />
       : undefined}
-    // The section of questions is drawn only when it has something to say: a question that was asked (or one of an earlier version), or a read that failed.
-    // Reading, and "Još nema pitanja." on one's own task (nobody can ask the owner anything else), would be a heading over nothing (owner, 8 Oct 2026).
-    qaAction={potreba && publicNeedId && (questions.state.phase === 'error' || (questions.state.phase === 'ready' && (questions.state.shown.length > 0 || questions.state.olderVersion)))
+    publisher={potreba && !ucitava && !greska ? <TaskDecisionPublisher
+      name={ownerDisplayName}
+      rating={ownerRating}
+      count={ownerReviewCount}
+      reliabilityPercent={ownerReliabilityPercent}
+      initials={inicijali(ownerIdentity?.ime)}
+      photo={ownerIdentity?.profileId ? <ProfilePhoto profileId={ownerIdentity.profileId} size={56} fallback={ownerAvatar} own /> : ownerAvatar}
+      onPress={() => { if (canAct()) navigate(() => router.navigate('/profil')); }}
+      disabled={!actShown}
+    /> : undefined}
+    qaAction={potreba && publicNeedId && questions.state.phase !== 'idle'
       ? <TaskQaInline key={`${accountId}:${accountRevision}:${potreba.id}`} state={questions.state}
-        disabled={!canAct()} onRetry={questions.retry} onAsk={() => openQuestions()} onAnswer={openQuestions} onOpenAll={() => openQuestions()} /> : undefined}
+        disabled={!actShown} onRetry={questions.retry} onAsk={() => openQuestions()} onAnswer={openQuestions} onOpenAll={() => openQuestions()} /> : undefined}
+    onShare={potreba && potreba.stanje !== 'NACRT' ? () => { void Share.share({ message: taskShareMessage(potreba) }, { dialogTitle: 'Podelite zadatak' }).catch(() => {}); } : undefined}
     lifecycleActions={uuid(id) ? <>
-      <UrgentActivationActions control={urgent} />
       <NeedLifecycleActions need={potreba} needId={id} menu={lifecycleMenu}
-        disabled={akcijaUToku || ucitava || !!greska || urgentActive} onActiveChange={setTerminal} onRefresh={refresh} />
+        disabled={akcijaUToku || ucitava || !!greska} onActiveChange={setTerminal} onRefresh={refresh} />
       {recoveryCopy && !routineClosed ? <NeedSearchRecoverySection copy={recoveryCopy}
-        disabled={akcijaUToku || terminalActive || urgentActive} onAction={handleRecoveryAction} /> : null}
+        disabled={akcijaUToku || terminalActive} onAction={handleRecoveryAction} /> : null}
     </> : undefined}
     lifecycleMenu={lifecycleMenuActions} onDeleteDraft={deleteDraft}
+    // Owner, 25.11.2026: the published task wears the four parts of its Dogovor on top; Dogovoreni, Prijave and Poruke open the
+    // task screen of the Dogovor in place of this page, whose own Pregled brings it back.
+    tabs={potreba && potreba.stanje !== 'NACRT' ? {
+      agreed: potreba.pokrivenost.popunjeno, applications: potreba.brojPrijavaZaIzbor ?? 0, messages: potreba.pokrivenost.popunjeno > 0,
+      onSelect: tab => { if (tab !== 'overview' && canAct()) navigate(() => router.replace({ pathname: '/dogovor/zadatak',
+        params: { needId: id, role: 'narucilac', title: potreba.naslov, pane: tab } })); },
+    } : undefined}
     primaryOverride={recoveryCopy?.primary ? {
       label: recoveryCopy.primary.label,
       disabled: !!recoveryCopy.primary.disabled || !recoveryPrimaryReady || recoveryBusy,
       arrow: recoveryCopy.primary.action === 'REOPEN' || recoveryCopy.primary.action === 'AGREEMENTS',
       onPress: () => handleRecoveryAction(recoveryCopy.primary!.action),
     } : undefined}
-    error={greska} busy={akcijaUToku || terminalActive || urgentActive} remainingClosed={preostalaPotragaZatvorena}
+    error={greska} busy={akcijaUToku || terminalActive} remainingClosed={preostalaPotragaZatvorena}
     readiness={readiness}
     // R16 (F3's `noApplicationsHelp`): the page says "Nema prijava već 24 sata" only when the read can tell the truth. Today the owner's read of a
     // task carries neither `publishedAt` nor the photo count, so the answer is null; the day the server gives them (and the switch is on), the
     // rows appear. Every one of the ways is a change of the task, which the edit asks about before it opens.
-    waitingHelp={potreba ? noApplicationsHelp({ need: potreba, canEdit: potreba.pokrivenost.popunjeno === 0 && !preostalaPotragaZatvorena && potreba.stanje !== 'ZATVORENA' }) : null}
+    waitingHelp={potreba ? noApplicationsHelp({
+      need: potreba,
+      publishedAt: potreba.objavljeno ?? null,
+      photoCount: potreba.brojFotografija ?? 0,
+      canEdit: potreba.pokrivenost.popunjeno === 0 && !preostalaPotragaZatvorena && potreba.stanje !== 'ZATVORENA',
+    }) : null}
     onWaitingHelp={otvoriIzmenu}
     // What the page may say about the search for the missing places comes only from what this screen already read (the R3 state):
     // "Dogovor je otkazan" and "Tvoj zadatak opet prima prijave" never from a guess. `speaks` is true while the recovery section is
@@ -351,5 +414,5 @@ function OwnedNeed({ id }: { id: string }) {
     // Opened from a notification on a cold start there is nothing behind this screen; the arrow then
     // lands on the person's own tasks instead of doing nothing.
     onBack={() => navigate(() => router.canGoBack() ? router.back() : router.replace('/potrebe'))} onRefresh={refresh} onReview={() => { void openOwnedReview('/pregled-zadatka'); }} onEdit={otvoriIzmenu} onCloseRemaining={zatvoriPreostaluPotragu}
-    onCandidates={() => navigate(() => router.push({ pathname: '/potrebe/[id]/kandidati', params: { id } }))} />{confirmSheet.sheet}{urgent.sheet}</>;
+    onCandidates={() => navigate(() => router.push({ pathname: '/potrebe/[id]/kandidati', params: { id } }))} />{confirmSheet.sheet}</>;
 }

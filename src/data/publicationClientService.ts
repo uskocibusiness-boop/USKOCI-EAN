@@ -1,29 +1,27 @@
-import type { PublicationDecision, PublicationEvaluation, PublicationNotReadyCode, PublicationRequest, PublishNeedCommand, PublishNeedReceipt } from '../contracts/publication';
+import type { PublicationDecision, PublicationEvaluation, PublicationNotReadyCode, PublicationRequest } from '../contracts/publication';
 import type { LocationSlot } from '../contracts/location';
-import { calendarInstant } from '../lib/calendarTime';
 import { sesijaSada } from '../store/sesija';
 import type { Ishod } from './ports';
-import { failure, positiveInteger, readOwnedResult, readReceipt, record, sameId, timestamp, uuid } from './serverReceipt';
+import { failure, positiveInteger, readOwnedResult, record, sameId, timestamp, uuid } from './serverReceipt';
 import { supabaseKlijent } from './supabaseClient';
 
 const COPY: Readonly<Record<string, string>> = {
-  AUTH_REQUIRED: 'Prijavi se da objaviš zadatak.',
-  NEED_NOT_OWNED: 'Ovaj zadatak ne možeš da objaviš.',
-  NEED_NOT_FOUND: 'Ovaj zadatak više ne postoji. Vrati se na zadatke.',
+  AUTH_REQUIRED: 'Prijavite se da objavite zadatak.',
+  NEED_NOT_OWNED: 'Ovaj zadatak ne možete da objavite.',
+  NEED_NOT_FOUND: 'Ovaj zadatak više ne postoji. Vratite se na zadatke.',
   NEED_NOT_DRAFT: 'Zadatak više nije nacrt.',
-  NEED_REVISION_STALE: 'Zadatak je izmenjen. Učitaj novu verziju i ponovi proveru.',
-  PUBLICATION_CONTEXT_STALE: 'Zadatak ili pravila su promenjeni. Ponovi proveru pre objave.',
-  PUBLICATION_CONTEXT_NOT_READY: 'Uslovi za objavu su se promenili. Otvori zadatak i ponovi proveru.',
-  PUBLICATION_DECISION_STALE: 'Pre objave je potrebna nova provera. Otvori pregled.',
-  PUBLICATION_DECISION_CONTEXT_STALE: 'Zadatak ili pravila su promenjeni. Ponovi proveru pre objave.',
-  PUBLICATION_DECISION_FINGERPRINT_STALE: 'Zadatak je promenjen. Ponovi proveru pre objave.',
+  NEED_REVISION_STALE: 'Zadatak je izmenjen. Učitajte novu verziju i ponovite proveru.',
+  PUBLICATION_CONTEXT_STALE: 'Zadatak ili pravila su promenjeni. Ponovite proveru pre objave.',
+  PUBLICATION_CONTEXT_NOT_READY: 'Uslovi za objavu su se promenili. Otvorite zadatak i ponovite proveru.',
+  PUBLICATION_DECISION_STALE: 'Pre objave je potrebna nova provera. Otvorite pregled.',
+  PUBLICATION_DECISION_CONTEXT_STALE: 'Zadatak ili pravila su promenjeni. Ponovite proveru pre objave.',
+  PUBLICATION_DECISION_FINGERPRINT_STALE: 'Zadatak je promenjen. Ponovite proveru pre objave.',
   PUBLICATION_DECISION_NOT_ALLOW: 'Ovaj zadatak još nije odobren za objavu.',
-  PUBLICATION_POLICY_STALE: 'Pravila su promenjena. Ponovi proveru pre objave.',
+  PUBLICATION_POLICY_STALE: 'Pravila su promenjena. Ponovite proveru pre objave.',
   POLICY_BUNDLE_NOT_READY: 'Provera pravila trenutno nije dostupna. Nacrt je sačuvan.',
   POLICY_CONTENT_NOT_READY: 'Provera pravila trenutno nije dostupna. Nacrt je sačuvan.',
-  PUBLICATION_LOCATION_INCOMPLETE: 'Potvrdi sve potrebne tačke lokacije pre objave.',
-  RESPONSE_DEADLINE_INVALID: 'Rok za prijave mora biti u budućnosti.',
-  FIXED_WINDOW_START_PASSED: 'Početak termina je već prošao. Izmeni termin, pa objavi zadatak.',
+  PUBLICATION_LOCATION_INCOMPLETE: 'Potvrdite sve potrebne tačke lokacije pre objave.',
+  FIXED_WINDOW_START_PASSED: 'Početak termina je već prošao. Izmenite termin, pa objavi zadatak.',
   IDEMPOTENCY_KEY_REUSED: 'Zadatak se promenio od prethodnog pokušaja.',
 };
 const NOT_READY = new Set<PublicationNotReadyCode>(['POLICY_NOT_READY', 'POLICY_CONTENT_NOT_READY', 'LOCATION_INCOMPLETE', 'COUNTRY_NOT_READY', 'PUBLIC_MEDIA_NOT_READY', 'EVALUATOR_UNAVAILABLE', 'EVALUATOR_INVALID_RESPONSE', 'RATE_LIMITED', 'NEED_CHANGED']);
@@ -64,7 +62,7 @@ export function decodePublicationEvaluation(raw: unknown, request: PublicationRe
     ...(value.missingSlots === undefined ? {} : { missingSlots: value.missingSlots as LocationSlot[] }) };
 }
 function validRequest(request: PublicationRequest): boolean { return uuid(request?.needId) && positiveInteger(request?.expectedRevision); }
-const invalid = () => Promise.resolve(failure('PUBLICATION_INPUT_INVALID', 'Otvori zadatak i proveri podatke pre objave.'));
+const invalid = () => Promise.resolve(failure('PUBLICATION_INPUT_INVALID', 'Otvorite zadatak i proverite podatke pre objave.'));
 
 export const publicationClientService = {
   evaluate(request: PublicationRequest): Promise<Ishod<PublicationEvaluation>> {
@@ -94,29 +92,6 @@ export const publicationClientService = {
           }
           return result;
         } finally { clearTimeout(timer); }
-      },
-    });
-  },
-  publish(command: PublishNeedCommand): Promise<Ishod<PublishNeedReceipt>> {
-    if (!validRequest(command) || !sequence(command?.decisionSequence) || command.confirmed !== true
-      || typeof command.clientRequestId !== 'string' || command.clientRequestId.trim() !== command.clientRequestId
-      || command.clientRequestId.length < 8 || command.clientRequestId.length > 200
-      || (command.responseDeadline !== null && calendarInstant(command.responseDeadline) === null)) return invalid();
-    command = { ...command };
-    // An elapsed deadline may recover an already committed receipt. Only B07 can
-    // distinguish recovery from a new publication; do not reject it on the client.
-    return readReceipt({ rpc: 'rpc_publish_need_canonical', args: { p_need_id: command.needId,
-      p_expected_revision: command.expectedRevision, p_decision_sequence: command.decisionSequence,
-      p_response_deadline: command.responseDeadline, p_client_request_id: command.clientRequestId },
-      errors: COPY, write: true, fallback: 'NEED_PUBLISH_UNCONFIRMED', invalid: 'PUBLICATION_INVALID_RESPONSE',
-      decode(raw): PublishNeedReceipt | null {
-        const value = record(raw);
-        if (!value || !only(value, ['needId', 'status', 'publishedAt', 'responseDeadline', 'idempotentReplay'])
-          || !sameId(value.needId, command.needId) || value.status !== 'PUBLISHED' || !timestamp(value.publishedAt)
-          || typeof value.idempotentReplay !== 'boolean'
-          || (command.responseDeadline === null ? value.responseDeadline !== null
-            : calendarInstant(value.responseDeadline) === null || calendarInstant(value.responseDeadline) !== calendarInstant(command.responseDeadline))) return null;
-        return value as unknown as PublishNeedReceipt;
       },
     });
   },
