@@ -100,18 +100,15 @@ export function parseWorkerOutput(raw: unknown) {
 
 
 function workerRuntimeContext(context: Record<string, any>, now: string) {
-  // WORKER_PROFILE_V1 keeps its legacy wire fields for installed clients. They
-  // are neither interview inputs nor writable proposals for a personal profile.
-  const { displayName, bio, skills, location, workAreas } = context.candidate;
+  // The area list is the worker's territory. The legacy single location can
+  // contradict it and must not become a second source of conversational facts.
+  const { displayName, bio, skills, workAreas } = context.candidate;
   // The model needs human work constraints, not geocoder/source coordinates or
-  // persistence identities. Keep the original context for all server guards.
-  const locationForModel = location ? {
-    operatingCountryCode: location.operatingCountryCode, city: location.city, radiusKm: location.radiusKm,
-  } : location;
+  // persistence identities. Keep the original context for server admission.
   const areasForModel = Array.isArray(workAreas) ? workAreas.map(area => ({
     kind: area.kind, countryCode: area.countryCode, city: area.city, radiusKm: area.radiusKm,
   })) : undefined;
-  const personalCandidate = { displayName, bio, skills, location: locationForModel,
+  const personalCandidate = { displayName, bio, skills,
     ...(areasForModel ? {workAreas: areasForModel} : {}) };
   // Owner, 06.12.2026: the same rule as the NEED interview. The review is prepared and confirmed in the app; the reply never claims it.
   return `Server UTC now: ${now}. Server-owned worker profile status: ${context.profileStatus}. Owned candidate (not verified claims): ${JSON.stringify(personalCandidate)}. `

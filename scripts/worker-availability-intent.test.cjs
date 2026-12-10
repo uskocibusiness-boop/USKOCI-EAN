@@ -32,10 +32,12 @@ test('Worker schema cannot ask the provider to create weekly, dated or immediate
 test('Worker model context excludes saved manual availability and immediate status', () => {
   const context = { profileStatus: 'ACTIVE', candidate: {
     displayName: 'Milan', bio: 'Lektura', skills: ['Lektura'], location: { city: 'Novi Sad', radiusKm: 20 },
-    workAreas: [], availability: { availableNow: true, rules: [{ weekdays: [1, 2] }], windows: [{ state: 'AVAILABLE' }] },
+    workAreas: [{ kind: 'CITY', countryCode: 'RS', city: 'Novi Sad', radiusKm: null }],
+    availability: { availableNow: true, rules: [{ weekdays: [1, 2] }], windows: [{ state: 'AVAILABLE' }] },
   } };
   const value = sandbox.runtime(context, '2026-11-28T12:00:00Z');
   assert.match(value, /Lektura|Novi Sad/);
+  assert.doesNotMatch(value, /operatingCountryCode|"location"/);
   assert.doesNotMatch(value, /availability|availableNow|weekdays|windows|AVAILABLE/);
 });
 
