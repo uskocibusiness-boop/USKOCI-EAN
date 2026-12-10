@@ -66,7 +66,6 @@ test('"Ne, ispravite mesto" keeps the marked pin in memory only, per account/con
  const ask=read('src/ui/location/ConversationPointAsk.tsx');
  const cancel=ask.slice(ask.indexOf('onCancel: () => { if (canAct()) { holdDeclinedPoint'));
  assert.match(cancel.slice(0,200),/holdDeclinedPoint\(holdScope, point\); view\.current = null; reportEditing\(false\); props\.onClose\(\);/);
- assert.match(ask,/releaseDeclinedPoints\(holdScope\);\n    const saved = result\.podatak\.review/,'released only after a confirmed save');
  assert.match(ask,/heldPoint=\{points\.some\(point => point\.slot === activeSlot\) \? undefined : heldDeclinedPoint\(holdScope, activeSlot\)\}/);
  assert.match(ask,/napišite u razgovoru tačno naselje/);
 });

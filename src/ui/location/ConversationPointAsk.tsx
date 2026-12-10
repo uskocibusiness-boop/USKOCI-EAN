@@ -4,7 +4,7 @@ import { BackHandler, View } from 'react-native';
 import type { ConfirmedLocationPoint, LocationSlot, NeedLocationReview } from '../../contracts/location';
 import { needLocationClientService } from '../../data/locationClientService';
 import { createProductionLocationResolver } from '../../data/productionLocationResolver';
-import { locationSlots, normalizeNeedLocation } from '../../lib/location';
+import { locationSlots, normalizeNeedLocation, sameNeedLocation } from '../../lib/location';
 import { sesijaSada, useSesija } from '../../store/sesija';
 import { T } from '../Text';
 import { Press } from '../Press';
@@ -38,7 +38,7 @@ import { useSyncRef } from '../../hooks/useSyncRef';
 
 type State =
   | { kind: 'LOADING' }
-  | { kind: 'FAILED'; message: string; review?: NeedLocationReview }
+  | { kind: 'FAILED'; message: string; review?: NeedLocationReview; pendingGeography?: NeedTaskGeography }
   | { kind: 'READY'; review: NeedLocationReview }
   | { kind: 'SAVING'; review: NeedLocationReview }
   | { kind: 'SAVED'; review: NeedLocationReview };
@@ -193,24 +193,36 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
     const exactAddress = geographyToSave.mode === 'STATIONARY' && changedStart
       ? start.address?.trim() || null : current.value.exactAddress;
     setState({ kind: 'SAVING', review: current });
+    const value = { taskCountryCode, geography: geographyToSave, exactAddress,
+      accessNotes: current.value.accessNotes,
+      resolvedLocation: { version: 1 as const, points: all,
+        binding: { taskCountryCode, geography: geographyToSave, exactAddress } } };
     const result = await needLocationClientService.save({
-      conversationId: props.conversationId, expectedRevision: current.revision, confirmed: true,
-      value: {
-        taskCountryCode,
-        geography: geographyToSave,
-        exactAddress,
-        accessNotes: current.value.accessNotes,
-        resolvedLocation: { version: 1, points: all,
-          binding: { taskCountryCode, geography: geographyToSave,
-            exactAddress } },
-      },
+      conversationId: props.conversationId, expectedRevision: current.revision, confirmed: true, value,
     }).catch(() => ({ ok: false as const, kod: 'NEED_LOCATION_SAVE_UNCONFIRMED',
       poruka: 'Ne znamo da li je mesto sačuvano. Potvrđene tačke su ostale za ponovni pokušaj.' }));
     saving.current = false;
     if (!ownsAccount()) return false;
-    if (!result.ok) { setState({ kind: 'FAILED', message: result.poruka, review: current }); return false; }
+    // A lost write receipt is not proof of failure. Read the owned canonical review before offering a retry
+    // against an obsolete revision; never replace the person's pin with a different server value.
+    const uncertain = !result.ok && (result.kod === 'NEED_LOCATION_SAVE_UNCONFIRMED'
+      || result.kod === 'LOCATION_INVALID_RESPONSE' || result.kod === 'LOCATION_VERSION_CONFLICT');
+    const checked = uncertain ? await needLocationClientService.read(props.conversationId).catch(() => null) : null;
+    if (!ownsAccount()) return false;
+    const intended = normalizeNeedLocation(value);
+    const saved = result.ok ? result.podatak.review
+      : checked?.ok && checked.podatak.confirmed && intended && sameNeedLocation(intended, checked.podatak.value)
+        ? checked.podatak : null;
+    if (!saved) {
+      const changedOnServer = checked?.ok && checked.podatak.revision !== current.revision;
+      setState({ kind: 'FAILED',
+        message: changedOnServer ? 'Mesto je u međuvremenu promenjeno. Učitajte sačuvano mesto pre nove potvrde.'
+          : result.ok ? 'Proverite sačuvano mesto.' : result.poruka,
+        review: changedOnServer ? undefined : current, pendingGeography: pinGeography });
+      return false;
+    }
     releaseDeclinedPoints(holdScope);
-    const saved = result.podatak.review, confirmed = savedPoints(saved.value);
+    const confirmed = savedPoints(saved.value);
     const savedSlots = saved.value.geography ? locationSlots(saved.value.geography) : [];
     const complete = savedSlots.length > 0 && savedSlots.every(slot => confirmed.some(point => point.slot === slot));
     setChangedSlots(new Set(confirmed.filter(point => {
@@ -352,7 +364,9 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
   if (state.kind === 'FAILED') return <View style={{ gap: 12 }}>
     <T accessibilityRole="alert" tone="danger">{state.message}</T>
     {points.length ? <T variant="meta" tone="muted">Vaše potvrđene tačke nisu izgubljene.</T> : null}
-    {points.length && review ? <Button label="Sačuvajte ponovo" disabled={inactive} onPress={() => { if (canAct()) void commit(points, review); }} /> : null}
+    {points.length && review ? <Button label="Sačuvajte ponovo" disabled={inactive} onPress={() => {
+      if (canAct()) void commit(points, review, state.pendingGeography);
+    }} /> : null}
     {points.length
       // `load()` puts the saved place back over the points on screen, so the saved place is what replaces.
       ? <Button kind="quiet" label="Učitajte sačuvano mesto" disabled={inactive} onPress={() => { if (canAct()) confirmation.ask({ title: 'Učitajte sačuvano mesto?',
