@@ -58,11 +58,9 @@ test('candidate is fenced and pinned to the exact current function', async () =>
   assert.match(candidate, /TAXONOMY_V2_PROJECTION_SOURCE_ONLY_INTEGRATED_R10_REQUIRED/);
   assert.match(candidate, /CATALOG_TREE_V2_REQUIRED/);
   assert.ok(candidate.includes(crypto.createHash('md5').update(source).digest('hex')));
-  assert.equal(
-    replacement.split('\n').slice(0, 128).join('\n'),
-    source.replace(/\r\n/g, '\n').split('\n').slice(0, 128).join('\n'),
-    'the active V2 branch is unchanged',
-  );
+  const normalized = replacement.replace(/\r\n/g, '\n');
+  const typedBranch = normalized.slice(normalized.indexOf('\nBEGIN\n'), normalized.lastIndexOf('\n END IF;') + '\n END IF;'.length);
+  assert.ok(source.replace(/\r\n/g, '\n').includes(typedBranch), 'the active V2 execution branch is unchanged');
   assert.doesNotMatch(replacement, /taxonomy_review_exact_projection_v1|taxonomy_risk_triage_v1|taxonomy_resolved_turn_proposals_v1/);
   const db = await fixture();
   try {

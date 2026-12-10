@@ -1,6 +1,6 @@
 -- SOURCE ONLY. Integrate only with the typed V2 seed and a fresh R10 baseline.
 -- Removes the retired V1 exact/alias/semantic fallback from the V2 projection.
--- The V2 ROOT branch is byte-for-byte the current deployed definition.
+-- The V2 ROOT execution branch is unchanged from the current definition.
 DO $source_only$ BEGIN
   RAISE EXCEPTION 'TAXONOMY_V2_PROJECTION_SOURCE_ONLY_INTEGRATED_R10_REQUIRED';
 END $source_only$;
@@ -24,13 +24,11 @@ CREATE OR REPLACE FUNCTION private.taxonomy_review_candidate_projection_v2(p_pur
  SET search_path TO 'pg_catalog', 'private'
 AS $function$
 DECLARE
- v_exact jsonb;v_one jsonb;v_hint private.work_taxonomy_gemini_turn_hints_v1%ROWTYPE;
- v_source text;v_version bigint;v_fingerprint text;v_item jsonb;v_proposal jsonb;
- v_service text;v_mode text;v_key text;v_parent uuid;v_parent_label text;
- v_category uuid;v_category_parent uuid;v_category_label text;v_plan jsonb;
- v_matches integer;v_path jsonb;v_label text;v_step integer;
- v_plans jsonb:='[]'::jsonb;v_visible jsonb:='[]'::jsonb;
- v_semantic jsonb:='[]'::jsonb;
+ v_hint private.work_taxonomy_gemini_turn_hints_v1%ROWTYPE;
+ v_source text;v_version bigint;v_fingerprint text;v_item jsonb;
+ v_service text;v_mode text;v_plan jsonb;
+ v_matches integer;
+ v_plans jsonb:='[]'::jsonb;
  v_snapshot jsonb;v_pending jsonb;v_context jsonb;v_saved jsonb;
 BEGIN
  IF p_owner_account_id IS NULL OR p_conversation_id IS NULL
