@@ -521,7 +521,7 @@
     },
     {
       "id": "a1300000-0000-4000-8000-000000000060",
-      "parentId": "a1300000-0000-4000-8000-000000000055",
+      "parentId": "a1300000-0000-4000-8000-000000000126",
       "kind": "SERVICE",
       "label": "Popločavanje dvorišta",
       "modes": [
@@ -798,7 +798,7 @@
     },
     {
       "id": "a1300000-0000-4000-8000-000000000097",
-      "parentId": "a1300000-0000-4000-8000-000000000080",
+      "parentId": "a1300000-0000-4000-8000-000000000126",
       "kind": "SERVICE",
       "label": "Čišćenje snega",
       "modes": [
@@ -807,7 +807,7 @@
     },
     {
       "id": "a1300000-0000-4000-8000-000000000098",
-      "parentId": "a1300000-0000-4000-8000-000000000080",
+      "parentId": "a1300000-0000-4000-8000-000000000126",
       "kind": "SERVICE",
       "label": "Održavanje bazena",
       "modes": [
@@ -896,15 +896,6 @@
       "parentId": "a1300000-0000-4000-8000-000000000102",
       "kind": "SERVICE",
       "label": "Pomoć pri raščišćavanju prostora",
-      "modes": [
-        "ON_SITE"
-      ]
-    },
-    {
-      "id": "a1300000-0000-4000-8000-000000000109",
-      "parentId": "a1300000-0000-4000-8000-000000000104",
-      "kind": "SERVICE",
-      "label": "Pomoć pri istovaru građevinskog materijala",
       "modes": [
         "ON_SITE"
       ]
@@ -1913,28 +1904,10 @@
       ]
     },
     {
-      "id": "a1300000-0000-4000-8000-000000000220",
-      "parentId": "a1300000-0000-4000-8000-000000000217",
-      "kind": "SERVICE",
-      "label": "Dizajn letaka i plakata",
-      "modes": [
-        "REMOTE"
-      ]
-    },
-    {
       "id": "a1300000-0000-4000-8000-000000000221",
       "parentId": "a1300000-0000-4000-8000-000000000217",
       "kind": "SERVICE",
       "label": "Dizajn ambalaže",
-      "modes": [
-        "REMOTE"
-      ]
-    },
-    {
-      "id": "a1300000-0000-4000-8000-000000000222",
-      "parentId": "a1300000-0000-4000-8000-000000000217",
-      "kind": "SERVICE",
-      "label": "Dizajn grafike za društvene mreže",
       "modes": [
         "REMOTE"
       ]
@@ -2210,7 +2183,7 @@
     },
     {
       "id": "a1300000-0000-4000-8000-000000000254",
-      "parentId": "a1300000-0000-4000-8000-000000000242",
+      "parentId": "a1300000-0000-4000-8000-000000000241",
       "kind": "GROUP",
       "label": "Usmeno prevođenje",
       "modes": []
@@ -3374,7 +3347,7 @@
     },
     {
       "id": "a1300000-0000-4000-8000-000000000386",
-      "parentId": "a1300000-0000-4000-8000-000000000199",
+      "parentId": "a1300000-0000-4000-8000-000000000187",
       "kind": "SERVICE",
       "label": "Podešavanje i održavanje veb-hostinga",
       "modes": [

@@ -37,12 +37,16 @@ test('AI-13.3 no automatic mode or category admission by nearby label',()=>{
  assert.throws(()=>validateCatalogProposalV2(tree,{version:1,action:'REUSE_EXISTING',categoryId:find('Fotografija').id,mode:'REMOTE'}),/SERVICE_ID_REQUIRED/);
 });
 
-test('AI-13.4 editorial corrections keep true scope, no age-based duplicate, no redundant help label',()=>{
+test('curated catalog keeps distinct trades and object-neutral capabilities',()=>{
  assert.equal(find('Montaža klima-uređaja').parentId,find('Radovi na klima-uređajima').id);
  assert.equal(find('Dubinsko čišćenje nameštaja i dušeka').kind,'SERVICE');
- assert.equal(find('Pomoć pri istovaru građevinskog materijala').parentId,find('Utovar i istovar').id);
+ assert.deepEqual(find('Utovar i istovar').modes,['ON_SITE']);
  assert.equal(find('Servis laptopova').parentId,find('Servis računara').id);
- assert.ok(!seed.nodes.some(n=>['Nemedicinska pomoć u domaćinstvu','Pomoć pri kupovini za starije'].includes(n.label)));
+ for(const label of ['Pomoć pri istovaru građevinskog materijala','Dizajn letaka i plakata','Dizajn grafike za društvene mreže','Nemedicinska pomoć u domaćinstvu','Pomoć pri kupovini za starije'])
+  assert.ok(!seed.nodes.some(n=>n.label===label),label);
+ assert.deepEqual(find('Grafički dizajn').modes,['REMOTE']);
+ assert.equal(find('Dizajn logotipa').parentId,find('Grafički dizajn').id);
+ assert.equal(find('Dizajn ambalaže').parentId,find('Grafički dizajn').id);
 });
 test('AI-13.4 actual seed traversal identifies only exact service and true broader service, not siblings',()=>{
  for(const [task,parent,mode] of [['Krečenje zidova','Molerski radovi','ON_SITE'],['Matematika za fakultet','Časovi matematike','REMOTE'],['Servis laptopova','Servis računara','ON_SITE']]){
@@ -106,7 +110,7 @@ test('AI-13.10 directional ancestry scenarios prevent sibling, upward and GROUP 
  ['Časovi matematike','Matematika za fakultet','REMOTE',true],
  ['Časovi engleskog jezika','Konverzacijski engleski','REMOTE',true],
  ['Časovi engleskog jezika','Časovi francuskog jezika','REMOTE',false],
- ['Utovar i istovar','Pomoć pri istovaru građevinskog materijala','ON_SITE',true],
+ ['Utovar i istovar','Pomoć pri sortiranju i pakovanju robe','ON_SITE',false],
  ['Fizička pomoć','Pomoć pri slaganju robe na police','ON_SITE',false],
  ['Pomoć pri nošenju stvari','Pomoć pri slaganju robe na police','ON_SITE',false],
  ['Automatizacija poslovnih procesa','Automatizacija poslovnih procesa uz AI','REMOTE',true],
@@ -124,8 +128,21 @@ test('AI-13.10 directional ancestry scenarios prevent sibling, upward and GROUP 
 });
 test('AI-13.10 expanded source seed covers actual work without catch-all, keeping reviewed IDs',()=>{
  for(const label of ["Pomoć pri sortiranju i pakovanju robe","Pomoć pri slaganju robe na police","Pomoć pri radu u plasteniku","Sortiranje i pakovanje poljoprivrednih proizvoda","Okopavanje i održavanje useva","Pomoć pri popunjavanju obrazaca","Pomoć pri zakazivanju termina","Časovi mađarskog jezika","Časovi slovačkog jezika","Časovi kineskog jezika","Časovi elektrotehnike","Časovi statistike","Časovi harmonike","Obuka za korišćenje AI alata","Izrada AI asistenata","Integracija AI funkcija u softver","Automatizacija poslovnih procesa uz AI","Deljenje promotivnog materijala","Prevođenje tekstova između srpskog i italijanskog","Prevođenje tekstova između srpskog i španskog","Prevođenje tekstova između srpskog i ruskog","Prevođenje tekstova između srpskog i mađarskog","Prevođenje tekstova između srpskog i slovačkog","Usmeno prevođenje između srpskog i engleskog","Usmeno prevođenje između srpskog i nemačkog","Usmeno prevođenje između srpskog i francuskog","Usmeno prevođenje između srpskog i mađarskog","Usmeno prevođenje između srpskog i ruskog","Servis mašina za sušenje veša","Popravka i krpljenje pneumatika","Oblikovanje obrva","Čuvanje kunića"])assert.equal(find(label).kind,'SERVICE');
- assert.equal(seed.nodes.length,378);
- assert.equal(seed.nodes.filter(n=>n.kind==='SERVICE').length,332);
+ assert.equal(validateCatalogProposalV2(tree,{version:seed.version,action:'REUSE_EXISTING',categoryId:find('Utovar i istovar').id,mode:'ON_SITE'}).categoryId,find('Utovar i istovar').id);
+});
+
+test('organizational parents reflect the work without creating new capability inheritance',()=>{
+ for(const label of ['Popločavanje dvorišta','Čišćenje snega','Održavanje bazena']){
+  const service=find(label);
+  assert.equal(service.parentId,find('Dvorište, bašta i poljoprivreda').id);
+  assert.deepEqual(catalogServiceAncestorsV2(tree,service.id,'ON_SITE').map(x=>x.categoryId),[service.id]);
+ }
+ assert.equal(find('Usmeno prevođenje').parentId,find('Pisanje, jezici i poslovna podrška').id);
+ assert.equal(find('Usmeno prevođenje').kind,'GROUP');
+ assert.equal(find('Podešavanje i održavanje veb-hostinga').parentId,find('Računari, tehnologija i digitalni proizvodi').id);
+ assert.deepEqual(catalogServiceAncestorsV2(tree,find('Podešavanje i održavanje veb-hostinga').id,'REMOTE').map(x=>x.categoryId),[find('Podešavanje i održavanje veb-hostinga').id]);
+ assert.equal(find('Izrada tehničkih crteža i CAD dokumentacije').parentId,find('Vizuelni dizajn').id);
+ assert.ok(!catalogServiceAncestorsV2(tree,find('Izrada tehničkih crteža i CAD dokumentacije').id,'REMOTE').some(x=>x.categoryId===find('Tehničko crtanje').id));
 });
 
 test('V2 object-only leaves resolve to the retained capability while narrower skills stay narrow',()=>{
@@ -152,7 +169,7 @@ test('curated digital service coverage preserves semantic boundaries, modes and 
   ['Sređivanje tabela i formula','Administracija i poslovanje','REMOTE'],
   ['Uređivanje i preoblikovanje tekstova','Tekst i prevodi','REMOTE'],
   ['Izrada tehničkih crteža i CAD dokumentacije','Vizuelni dizajn','REMOTE'],
-  ['Podešavanje i održavanje veb-hostinga','Razvoj softvera','REMOTE']
+  ['Podešavanje i održavanje veb-hostinga','Računari, tehnologija i digitalni proizvodi','REMOTE']
  ]){
   const service=find(label),p=find(parent);
   assert.equal(service.kind,'SERVICE');assert.equal(service.parentId,p.id);assert.deepEqual(service.modes,[mode]);

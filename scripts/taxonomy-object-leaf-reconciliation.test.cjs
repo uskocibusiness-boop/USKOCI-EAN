@@ -10,7 +10,7 @@ const sql = fs.readFileSync(path.join(__dirname, 'sql/taxonomy_object_leaf_recon
 const id = n => `a1300000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const read = relative => fs.readFileSync(path.join(__dirname, relative), 'utf8');
 
-test('fresh cutover and historical cutover plus reconciliation have the same active IDs', () => {
+test('fresh cutover follows the curated seed while historical reconciliation covers its six object leaves', () => {
   const old = read('sql/ai13_catalog_v2_seed_cutover.sql');
   const fresh = read('sql/catalog_v2_fresh_cutover_20261210.candidate.sql');
   const seed = JSON.parse(read('catalog/uskoci_catalog_v2_seed.candidate.json'));
@@ -20,9 +20,10 @@ test('fresh cutover and historical cutover plus reconciliation have the same act
     return new Set([...block.matchAll(/\('([^']+)'::uuid/g)].map(match=>match[1]));
   };
   const before=ids(old), after=ids(fresh);
-  assert.equal(before.size,384);
-  assert.equal(after.size,378);
-  assert.deepEqual([...before].filter(x=>!after.has(x)).sort(),[63,64,65,66,90,91].map(id).sort());
+  const historicalObjectLeaves=[63,64,65,66,90,91].map(id);
+  assert.ok(historicalObjectLeaves.every(x=>before.has(x)));
+  assert.deepEqual([...before].filter(x=>!after.has(x)).sort(),
+    [63,64,65,66,90,91,109,220,222].map(id).sort());
   assert.deepEqual([...after].sort(),seed.nodes.map(n=>n.id).sort());
 });
 
