@@ -24,6 +24,7 @@ delete from public.agreement_execution where agreement_id in (select id from pub
 delete from public.agreement_versions where agreement_id in (select id from public.agreements where requester_account_id in (select id from old_ids));
 delete from public.agreements where requester_account_id in (select id from old_ids);
 delete from public.need_selections where selected_by_account_id in (select id from old_ids);
+delete from private.response_application_snapshots where response_id in (select id from public.marketplace_responses where worker_account_id in (select id from old_ids));
 delete from public.marketplace_response_versions where response_id in (select id from public.marketplace_responses where worker_account_id in (select id from old_ids));
 delete from public.marketplace_responses where worker_account_id in (select id from old_ids);
 delete from private.work_taxonomy_need_bindings_v1 where owner_account_id in (select id from old_ids);
@@ -59,8 +60,8 @@ insert into public.app_accounts(id, email, full_name, city, active_mode, onboard
 insert into public.app_profiles(id, account_id, kind, display_name, city, profile_status, operating_country_code)
  select req_pid, id, 'REQUESTER', 'Korisnik '||n, city, 'ACTIVE', 'RS' from u;
 insert into public.app_profiles(id, account_id, kind, display_name, city, profile_status, radius_km, operating_country_code,
-  worker_dispatch_eligible_since, worker_dispatch_clock_source)
- select wrk_pid, id, 'WORKER', 'Korisnik '||n, city, 'ACTIVE', 10 + (n % 4)*10, 'RS', now() - interval '180 days', 'FIRST_ACTIVATION'
+  worker_dispatch_eligible_since, worker_dispatch_clock_source, skills)
+ select wrk_pid, id, 'WORKER', 'Korisnik '||n, city, 'ACTIVE', 10 + (n % 4)*10, 'RS', now() - interval '180 days', 'FIRST_ACTIVATION', array['Usluga']
  from u where works;
 insert into public.worker_match_preferences(worker_profile_id, worker_account_id, timezone, approximate_lat, approximate_lng)
  select wrk_pid, id, 'Europe/Belgrade', round(lat::numeric,2), round(lng::numeric,2) from u where works;
@@ -140,15 +141,28 @@ insert into private.dispatch_schedule(need_id, next_run_at) select id, now() + i
 -- 4. Applications: three workers of the same city per open task.
 create temp table w on commit drop as select row_number() over (order by n) as k, id, wrk_pid, city from u where works;
 select count(*) as workers from w \gset
+-- Applicants are workers who offer the task's own service (as in the product: they found it in "Za mene" or by notification).
+create temp table wc on commit drop as
+ select c.category_id, c.worker_account_id as uid, row_number() over (partition by c.category_id order by c.worker_account_id) as k,
+   count(*) over (partition by c.category_id) as cnt
+ from private.work_taxonomy_worker_capabilities c join u on u.id = c.worker_account_id;
 insert into public.marketplace_responses(id, need_id, worker_account_id, worker_profile_id, response_kind, status,
-  submitted_against_need_revision, price_rsd, current_version, covered_slots, created_at)
+  submitted_against_need_revision, price_rsd, price_basis, current_version, covered_slots, created_at)
  select md5('load-resp-'||t.n||'-'||j)::uuid, t.id, w.id, w.wrk_pid, 'APPLICATION',
-   case when t.open then 'SUBMITTED' else 'NOT_SELECTED' end, 1, 2500, 1, 1, now() - interval '1 day'
- from t cross join lateral generate_series(0,2) j join w on w.k = 1 + ((t.n * 3 + j * 1009) % :workers)
+   case when t.open then 'SUBMITTED' else 'NOT_SELECTED' end, 1, round((2000 + (t.n % 50) * 100)::numeric / t.slots)::int, 'TOTAL', 1, 1, now() - interval '1 day'
+ from t cross join lateral generate_series(0,2) j
+ join wc on wc.category_id = t.category_id and wc.k = 1 + ((t.n * 3 + j) % wc.cnt)
+ join w on w.id = wc.uid
  where w.id <> t.owner on conflict do nothing;
-insert into public.marketplace_response_versions(response_id, version, need_revision, price_rsd, covered_slots, content_hash)
- select id, 1, 1, price_rsd, 1, md5(id::text)||md5(id::text) from public.marketplace_responses r
+insert into public.marketplace_response_versions(response_id, version, need_revision, price_rsd, price_basis, covered_slots, content_hash)
+ select id, 1, 1, price_rsd, 'TOTAL', 1, md5(id::text)||md5(id::text) from public.marketplace_responses r
  where r.id in (select md5('load-resp-'||t.n||'-'||j)::uuid from t, generate_series(0,2) j);
+-- The self-declared application snapshot the selection reads its price basis from.
+insert into private.response_application_snapshots(response_id, response_version, snapshot_schema, worker_profile_id, worker_team_capacity,
+  covered_slots, need_required_slots, need_selected_slots_before_submit, need_remaining_slots_before_submit, pricing_mode, requester_price_rsd, execution_scope, provider_capacity, provider_capacity_revision, provider_capacity_category_id)
+ select r.id, 1, 'APPLICATION_V1_SELF_DECLARED', r.worker_profile_id, 1, 1, t.slots, 0, t.slots, 'MY_PRICE', 2000 + (t.n % 50) * 100, 'ON_SITE', 'PRIVATE', 1, t.category_id
+ from public.marketplace_responses r join t on t.id = r.need_id
+ where r.id in (select md5('load-resp-'||t2.n||'-'||j)::uuid from t t2, generate_series(0,2) j);
 
 -- 5. Dogovori on completed tasks (one per task), with versions, execution and six messages each.
 create temp table a on commit drop as
