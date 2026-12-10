@@ -1,4 +1,4 @@
-import { useCallback, useInsertionEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useInsertionEffect, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { applicationServiceAccountCurrent, applicationServiceClientService,
@@ -13,6 +13,11 @@ import { applicationServiceOfferV2Built } from '../../data/applicationServiceOff
 type ApplicationServiceOfferProps = {
   input: ApplicationServiceIntent; openProfile: () => void; receiptOnly?: boolean; onDismiss?: () => void;
 };
+type ApplicationServiceLease = {
+  input: ApplicationServiceIntent; focused: boolean; generation: number; busy: boolean;
+  checkOnIdle: boolean; dismissed: boolean;
+  offerKey: string | null; cancelWait: (() => void) | null;
+};
 
 export function ApplicationServiceOffer(props: ApplicationServiceOfferProps) {
   const { accountId, accountRevision, applicationId, applicationVersion, needId, profileId } = props.input;
@@ -23,32 +28,34 @@ export function ApplicationServiceOffer(props: ApplicationServiceOfferProps) {
 }
 
 function OwnedApplicationServiceOffer({ input, openProfile, receiptOnly = false, onDismiss }: ApplicationServiceOfferProps) {
-  const owner = useMemo(() => ({ input: { ...input }, focused: false, generation: 0, busy: false, explicitAddition: false,
-    checkOnIdle: false, dismissed: false, offerKey: null as string|null, selection: null as readonly ApplicationServiceMode[]|null, capacitySelection: null as ApplicationServiceCapacity|null, capacityRevision: null as number|null, cancelWait: null as (() => void) | null }),
-    [input.accountId, input.accountRevision, input.applicationId, input.applicationVersion, input.needId, input.profileId]);
+  // The keyed parent remounts for each application/account identity. Only async
+  // leases live in this ref; everything the render draws is React state.
+  const lease = useRef<ApplicationServiceLease>({ input: { ...input }, focused: false, generation: 0, busy: false,
+    checkOnIdle: false, dismissed: false, offerKey: null, cancelWait: null });
   const [value, setValue] = useState<ApplicationServiceResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [uncertain, setUncertain] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [alreadyPresent, setAlreadyPresent] = useState(false);
-  const [needsProfile, setNeedsProfile] = useState<{ owner: typeof owner; code: string } | null>(null);
-  const [presentationRevision, renderDismiss] = useState(0);
-  const dismissed = owner.dismissed;
+  const [needsProfile, setNeedsProfile] = useState<string | null>(null);
+  const [selection, setSelection] = useState<readonly ApplicationServiceMode[] | null>(null);
+  const [capacitySelection, setCapacitySelection] = useState<{ capacity: ApplicationServiceCapacity; revision: number } | null>(null);
+  const [explicitAddition, setExplicitAddition] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const [focusGeneration, setFocusGeneration] = useState(0);
   const mounted = useRef(false);
-  const activeOwner = useRef(owner);
-  activeOwner.current = owner;
-  const current = (generation: number) => activeOwner.current === owner && mounted.current && owner.focused && owner.generation === generation
-    && applicationServiceAccountCurrent(owner.input);
+  const current = (generation: number) => mounted.current && lease.current.focused && lease.current.generation === generation
+    && applicationServiceAccountCurrent(lease.current.input);
   // Native press callbacks can outlive a refetch of the same application. A
   // new offer or focus must not accept a click tied to the previous rendering.
-  const generationAtRender = owner.generation;
-  const presentation = useMemo(() => ({}), [owner, generationAtRender, value, busy, uncertain, error, alreadyPresent, needsProfile, presentationRevision]);
+  const generationAtRender = focusGeneration;
+  const presentation = {};
   const committedPresentation = useRef<object | null>(null);
   useInsertionEffect(() => {
     committedPresentation.current = presentation;
     return () => { if (committedPresentation.current === presentation) committedPresentation.current = null; };
   }, [presentation]);
-  const fromPresentation = () => committedPresentation.current === presentation && current(generationAtRender) && !owner.busy;
+  const fromPresentation = () => committedPresentation.current === presentation && current(generationAtRender) && !lease.current.busy;
 
   const offer = value?.state==='NONE' ? value.offer : undefined;
   const preparedModes = value && value.state!=='NONE' ? value.selectedModes : undefined;
@@ -56,12 +63,13 @@ function OwnedApplicationServiceOffer({ input, openProfile, receiptOnly = false,
   const options = offer?.modes ?? preparedModes;
   // A recovered signed review is the displayed choice. A local selection from
   // an earlier unsigned offer must never override its modes on the next click.
-  const selected = preparedModes ?? (owner.selection && options && owner.selection.every(mode=>options.includes(mode)) ? owner.selection
+  const selected = preparedModes ?? (selection && options && selection.every(mode=>options.includes(mode)) ? selection
     : options?.length===1 ? options : null);
-  const capacity = offer ? offer.providerCapacity ?? (owner.capacityRevision===offer.capacityRevision ? owner.capacitySelection : null) : value && value.state!=='NONE' ? value.declaration?.capacity : null;
+  const capacity = offer ? offer.providerCapacity ?? (capacitySelection?.revision===offer.capacityRevision ? capacitySelection.capacity : null) : value && value.state!=='NONE' ? value.declaration?.capacity : null;
   const capacityRevision = offer?.capacityRevision ?? (value && value.state!=='NONE' ? value.declaration?.previousRevision : undefined);
   const declaration = capacity && capacityRevision!==undefined ? {capacity,previousRevision:capacityRevision} : undefined;
   const act = async (add: boolean) => {
+    const owner = lease.current;
     const generation = owner.generation;
     if (!current(generation) || (receiptOnly && owner.dismissed)) return;
     // A fast blur/focus can happen before an old read or Save settles. Queue one
@@ -70,7 +78,7 @@ function OwnedApplicationServiceOffer({ input, openProfile, receiptOnly = false,
     // Presentation only: a later read-only check can still confirm this click.
     // It never grants permission to prepare or save again.
     if (add && (!identity || !selected || !declaration)) return;
-    if (add) owner.explicitAddition = true;
+    if (add) setExplicitAddition(true);
     owner.checkOnIdle = false;
     owner.busy = true; setBusy(true); setUncertain(true); setError(null);
     try {
@@ -106,7 +114,7 @@ function OwnedApplicationServiceOffer({ input, openProfile, receiptOnly = false,
         if (freshOffer) {
           const offerKey = JSON.stringify([freshOffer.categoryId, freshOffer.service, freshOffer.modes, freshOffer.providerCapacity, freshOffer.capacityRevision]);
           if (owner.offerKey !== offerKey) {
-            owner.selection = null; owner.capacitySelection = null; owner.capacityRevision = null;
+            setSelection(null); setCapacitySelection(null);
             owner.offerKey = offerKey;
           }
         }
@@ -119,7 +127,7 @@ function OwnedApplicationServiceOffer({ input, openProfile, receiptOnly = false,
         setNeedsProfile(['APPLICATION_SERVICE_PROFILE_DRAFT_OPEN', 'APPLICATION_SERVICE_DRAFT_CHANGED',
           'APPLICATION_SERVICE_PROFILE_REVIEW_REQUIRED', 'APPLICATION_SERVICE_AREA_REQUIRED',
           'APPLICATION_SERVICE_LIMIT', 'APPLICATION_SERVICE_TASK_CHANGED', 'WORKER_PROFILE_RESTRICTED'].includes(result.kod)
-          ? { owner, code: result.kod } : null);
+          ? result.kod : null);
       }
     } catch {
       if (current(generation)) { setValue(null); setAlreadyPresent(false); setError('Trenutno ne možemo da potvrdimo dodavanje. Pokušajte ponovo.'); setUncertain(true); }
@@ -132,7 +140,9 @@ function OwnedApplicationServiceOffer({ input, openProfile, receiptOnly = false,
     }
   };
   useFocusEffect(useCallback(() => {
+    const owner = lease.current;
     mounted.current = true; owner.focused = true; owner.generation++;
+    setFocusGeneration(owner.generation);
     setUncertain(true);
     // The same response ID locates a prepared/saved result after cold start.
     void act(false);
@@ -143,17 +153,17 @@ function OwnedApplicationServiceOffer({ input, openProfile, receiptOnly = false,
       // Settle the local wait after invalidating this focus; it cannot send a write.
       owner.cancelWait?.();
     };
-    // Owner identity, not a render or state update, opens this read.
+    // The keyed component's lease, not a render or state update, opens this read.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [owner]));
+  }, []));
 
   const prepared = value && value.state !== 'NONE' ? value : null;
   const confirmed = !uncertain && (alreadyPresent || prepared?.state === 'CONFIRMED');
   const saved = prepared?.state === 'SAVED';
   const changed = !uncertain && prepared?.state === 'CHANGED';
-  const profileHelp = needsProfile?.owner === owner || changed;
-  if (receiptOnly && (dismissed || (!owner.explicitAddition && (confirmed || uncertain || (value?.state !== 'NONE' && !(preparedModes && value?.state==='READY')))))) return null;
-  if (!uncertain && alreadyPresent && !owner.explicitAddition) return null;
+  const profileHelp = !!needsProfile || changed;
+  if (receiptOnly && (dismissed || (!explicitAddition && (confirmed || uncertain || (value?.state !== 'NONE' && !(preparedModes && value?.state==='READY')))))) return null;
+  if (!uncertain && alreadyPresent && !explicitAddition) return null;
   return <Section>
     <View style={styles.body} testID="application-service-offer">
       <T variant="bodyStrong" accessibilityLiveRegion="polite">{confirmed
@@ -164,11 +174,11 @@ function OwnedApplicationServiceOffer({ input, openProfile, receiptOnly = false,
         {options?.length===1 ? <T variant="meta">{options[0]==='REMOTE'?'Na daljinu':'Na licu mesta'}</T>
           : <View style={styles.body}>{([['Na licu mesta',['ON_SITE']],['Na daljinu',['REMOTE']],['Na oba načina',['ON_SITE','REMOTE']]] as const).map(([label,modes])=><V2Action
             key={label} compact kind={JSON.stringify(selected)===JSON.stringify(modes)?'primary':'quiet'} label={label} disabled={busy||uncertain}
-            onPress={()=>{if(fromPresentation()&&!uncertain){owner.selection=modes;renderDismiss(v=>v+1);}}}/>)}</View>}
+            onPress={()=>{if(fromPresentation()&&!uncertain) setSelection(modes);}}/>)}</View>}
         {offer.providerCapacity ? <T variant="meta">Svojstvo pružaoca: {offer.providerCapacity==='PRIVATE'?'Privatno lice':'Trgovac'}</T> : <>
           <T variant="body">U kom svojstvu pružate ovu uslugu?</T>
           {([['Kao privatno lice','PRIVATE'],['Kao trgovac','BUSINESS']] as const).map(([label,choice])=><V2Action key={choice} compact kind={capacity===choice?'primary':'quiet'} label={label} disabled={busy||uncertain}
-            onPress={()=>{if(fromPresentation()&&!uncertain){owner.capacitySelection=choice;owner.capacityRevision=offer.capacityRevision;renderDismiss(v=>v+1);}}}/>)}
+            onPress={()=>{if(fromPresentation()&&!uncertain) setCapacitySelection({ capacity: choice, revision: offer.capacityRevision });}}/>)}
         </>}
       </> : null}
       {preparedModes && !offer && !confirmed ? <T variant="meta">Način rada: {preparedModes.length===2?'Na oba načina':preparedModes[0]==='REMOTE'?'Na daljinu':'Na licu mesta'}</T> : null}
@@ -179,7 +189,7 @@ function OwnedApplicationServiceOffer({ input, openProfile, receiptOnly = false,
       {profileHelp ? <V2Action compact kind="quiet" label="Otvorite radni profil" error={error ?? 'Profil je u međuvremenu izmenjen.'} onPress={() => {
         if (fromPresentation()) openProfile();
       }} disabled={busy} /> : null}
-      {receiptOnly && !busy ? <V2Action compact kind="quiet" label={confirmed?'U redu':'Ne sada'} onPress={() => { if (fromPresentation()) { owner.dismissed = true; renderDismiss(v => v + 1); onDismiss?.(); } }} /> : null}
+      {receiptOnly && !busy ? <V2Action compact kind="quiet" label={confirmed?'U redu':'Ne sada'} onPress={() => { if (fromPresentation()) { lease.current.dismissed = true; setDismissed(true); onDismiss?.(); } }} /> : null}
     </View>
   </Section>;
 }
