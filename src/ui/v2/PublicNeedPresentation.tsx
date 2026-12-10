@@ -41,7 +41,7 @@ const relationStatus = (relation: TaskRelation): { text: string; quiet: boolean 
   : relation.kind === 'APPLIED' ? { text: relation.agreementId ? 'Prijava je izabrana' : 'Prijava poslata', quiet: false }
   : relation.kind === 'WITHDRAWN' ? { text: 'Prijava povučena', quiet: true } : null;
 
-/** What the worker's own plans and work area say about this task (UX plan R25), drawn as two quiet rows under the facts; see `detail/taskFit`. A row without its fact is not drawn. */
+/** A confirmed time overlap is shown only when it can be established from the person's Dogovori. */
 export type { TaskFitContext };
 
 /**
@@ -141,10 +141,8 @@ export function PublicNeedPresentation({ need, loading, error, missing, stale, b
           <TaskDecisionTitle prominent onLayout={scrollTitle.onTitleLayout}>{readableTitle(need.naslov)}</TaskDecisionTitle>
         </View>
         <TaskDetailSummary need={need} audience="worker" place={taskPlace(need).text} remote={remote} />
-        {ready && (fit?.overlapTitle || typeof fit?.distanceKm === 'number' && fit.distanceKm >= 0) ? <View style={s.fit}>
-          {fit?.overlapTitle ? <FactRow size="detail" art="alert" value={`Preklapa se sa Vašim Dogovorom ${fit.overlapTitle}`} /> : null}
-          {typeof fit?.distanceKm === 'number' && fit.distanceKm >= 0 ? <FactRow size="detail" art="map"
-            value={`Oko ${Math.max(1, Math.round(fit.distanceKm))} km od Vašeg područja rada`} /> : null}
+        {ready && fit?.overlapTitle ? <View style={s.fit}>
+          <FactRow size="detail" art="alert" value={`Preklapa se sa Vašim Dogovorom ${fit.overlapTitle}`} />
         </View> : null}
         {need.opis ? <Section title="O zadatku"><DetailDescription text={need.opis} /></Section> : null}
         {ready && !stale ? photos : null}

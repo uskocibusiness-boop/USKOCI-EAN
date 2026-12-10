@@ -214,7 +214,8 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
       : checked?.ok && checked.podatak.confirmed && intended && sameNeedLocation(intended, checked.podatak.value)
         ? checked.podatak : null;
     if (!saved) {
-      const changedOnServer = checked?.ok && checked.podatak.revision !== current.revision;
+      const changedOnServer = (!result.ok && result.kod === 'LOCATION_VERSION_CONFLICT')
+        || (checked?.ok === true && checked.podatak.revision !== current.revision);
       setState({ kind: 'FAILED',
         message: changedOnServer ? 'Mesto je u međuvremenu promenjeno. Učitajte sačuvano mesto pre nove potvrde.'
           : result.ok ? 'Proverite sačuvano mesto.' : result.poruka,

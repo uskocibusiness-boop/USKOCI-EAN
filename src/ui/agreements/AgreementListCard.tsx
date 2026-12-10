@@ -211,11 +211,11 @@ export const AgreementTaskRow = memo(function AgreementTaskRow({ group, index, n
     cancellation={cancellationOf(cancellations, first.id)} capacity={capacity}
     onOpenOwnerTask={onOpenOwnerTask} onOpen={onOpen} onRate={onRate} />;
   const at = new Date(now), title = readableTitle(first.naslov);
-  const byUrgency = [...groupActiveAgreements(group.items.filter(isActiveAgreement), at).flatMap(section => section.items), ...group.items.filter(item => !isActiveAgreement(item))];
+  const groupedItems = [...groupActiveAgreements(group.items.filter(isActiveAgreement), at).flatMap(section => section.items), ...group.items.filter(item => !isActiveAgreement(item))];
   // The reason this task matched the current filter is visible without expanding it.
   const matches = (item: DogovorProjekcija) => prioritize === 'confirmation' ? awaitsMyConfirmation(item)
     : prioritize === 'completed' ? item.stanje === 'COMPLETED' : prioritize === 'cancelled' ? item.stanje === 'CANCELLED' : true;
-  const prioritized = prioritize === 'all' ? byUrgency : [...byUrgency.filter(matches), ...byUrgency.filter(item => !matches(item))];
+  const prioritized = prioritize === 'all' ? groupedItems : [...groupedItems.filter(matches), ...groupedItems.filter(item => !matches(item))];
   // Keep a found person visible in a collapsed group without discarding siblings.
   const ordered = prioritizeAgreementSearch(prioritized, searchQuery, prioritize === 'completed' || prioritize === 'cancelled' ? prioritize : 'all');
   const shown = expanded ? ordered : ordered.slice(0, 3);
