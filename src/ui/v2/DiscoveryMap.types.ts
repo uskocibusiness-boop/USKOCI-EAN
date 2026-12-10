@@ -9,6 +9,8 @@ export type NearbyCameraTarget = { key: number; center: [longitude: number, lati
 export type DiscoveryV1ServerMapSeam = {
   markers: readonly DiscoveryV1MapMarker[];
   selectedKey: string | null;
+  /** The public selected bucket is retained while its card stands, even when a quiet viewport read omits it. */
+  selectedMarker?: DiscoveryV1MapMarker | null;
   selectedTask?: DiscoveryV1ExactSelectedTask | null;
   wholeBounds: PublicBounds | null;
   onSelect: (marker: DiscoveryV1MapMarker) => void;

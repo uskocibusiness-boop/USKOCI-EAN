@@ -94,6 +94,22 @@ test('repeated quiet settles share the pending MAP; a changed viewport supersede
   assert.equal(state.calls.MAP, 3, 'the genuinely new viewport is still read');
 });
 
+test('a quiet MAP that omits the chosen bucket retains its public pin until the card closes', async () => {
+  const state = { calls: {}, patch: {} };
+  const session = await chosen(state);
+  const before = session.snapshot();
+  const marker = before.chosenMarker;
+  assert.equal(marker?.key, `task:${id(1)}`);
+  state.mapReply = (_request, answer) => ({ ...answer, buckets: [] });
+  assert.equal((await session.refreshMap([20.1, 45.5, 20.2, 45.6])).kind, 'applied');
+  const after = session.snapshot();
+  assert.deepEqual(after.mapMarkers, [], 'the new MAP covers another viewport');
+  assert.equal(after.chosenMarker, marker, 'the selected pin stays tied to the public bucket the person touched');
+  assert.equal(after.peek, before.peek, 'quiet MAP leaves the card open');
+  session.clearPeek();
+  assert.equal(session.snapshot().chosenMarker, null, 'closing the card retires its pin too');
+});
+
 test('closing the card lets the price proof go with it', async () => {
   const state = { calls: {}, patch: {} };
   const session = await chosen(state);

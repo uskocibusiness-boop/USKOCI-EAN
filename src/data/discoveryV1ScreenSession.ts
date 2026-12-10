@@ -24,6 +24,8 @@ export type DiscoveryV1ScreenSnapshot = {
   wireItems: DiscoveryV1Item[];
   items: (PrilikaProjekcija & { revision: number })[];
   mapMarkers: DiscoveryV1MapMarker[];
+  /** The public bucket whose card still stands through a quiet MAP refresh, even when that viewport no longer returns its key. */
+  chosenMarker: DiscoveryV1MapMarker | null;
   mapWholeBounds: PublicBounds | null;
   /** MAP transport/contract state only. Native map style readiness has its own owner. */
   mapRead: DiscoveryV1MapRead;
@@ -118,6 +120,7 @@ export function createDiscoveryV1ScreenSession(transport: DiscoveryV1OwnerTransp
       wireItems:page?page.wire:[],
       items:page?page.items:[],
       mapMarkers:state.map?markersOf(state.map):[],
+      chosenMarker:chosen,
       mapWholeBounds:state.map?.wholeBounds ? [...state.map.wholeBounds] as PublicBounds : null,
       mapRead,
       places:state.places?placesOf(state.places):[],

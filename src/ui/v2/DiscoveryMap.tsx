@@ -607,7 +607,8 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
       </GeoJSONSource> : null}
       {/* The server buckets are native layers, not view annotations: a bitmap of a React view needs its child laid out inside MapLibre's
           offscreen container, and none was ever drawn on the emulator (queued annotations lost their size, later ones snapshot blank). */}
-      {serverMap ? <DiscoveryV1ServerMarkerLayer markers={serverMap.markers} selectedKey={serverMap.selectedKey} selectedTask={serverMap.selectedTask}
+      {serverMap ? <DiscoveryV1ServerMarkerLayer markers={serverMap.markers} selectedKey={serverMap.selectedKey}
+        selectedMarker={serverMap.selectedMarker} selectedTask={serverMap.selectedTask}
         items={props.items}
         onSelect={marker => {
           if (!owns() || load.current !== 'ready') return;

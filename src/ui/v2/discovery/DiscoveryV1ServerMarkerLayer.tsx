@@ -10,6 +10,8 @@ import { sys } from '../../system/tokens';
 export type DiscoveryV1ServerMarkerLayerProps = {
   markers: readonly DiscoveryV1MapMarker[];
   selectedKey: string | null;
+  /** The public selected bucket retained by the session when the refreshed MAP has moved past it. */
+  selectedMarker?: DiscoveryV1MapMarker | null;
   selectedTask?: DiscoveryV1ExactSelectedTask | null;
   /** The tasks the list already holds; a task pin shows its price from here. */
   items?: readonly MarketplaceItem[];
@@ -70,8 +72,12 @@ export const DiscoveryV1ServerMarkerLayer = memo(function DiscoveryV1ServerMarke
   // Owner, 06.12.2026: tasks that share one public point stand side by side once the map is close enough (see discoveryV1PlaceSpread).
   const spread = useMemo(() => discoveryV1PlaceSpread(props.markers, props.items ?? []), [props.markers, props.items]);
   const spreadPlaces = useMemo(() => new Set(spread.map(pin => pin.placeKey)), [spread]);
-  const byKey = useMemo(() => new Map([...props.markers, ...spread.map(pin => pin.marker)].map(marker => [marker.key, marker] as const)),
-    [props.markers, spread]);
+  const byKey = useMemo(() => {
+    const markers = new Map([...props.markers, ...spread.map(pin => pin.marker)].map(marker => [marker.key, marker] as const));
+    if (props.selectedMarker?.key === props.selectedKey && !markers.has(props.selectedKey))
+      markers.set(props.selectedKey, props.selectedMarker);
+    return markers;
+  }, [props.markers, spread, props.selectedKey, props.selectedMarker]);
   const chosen = props.selectedKey ?? '';
   const itemById = useMemo(() => new Map((props.items ?? []).map(item => [item.id, item] as const)), [props.items]);
   const selectedPrice = useMemo(() => {
@@ -98,7 +104,8 @@ export const DiscoveryV1ServerMarkerLayer = memo(function DiscoveryV1ServerMarke
   const selectedData = useMemo(() => {
     const marker = byKey.get(chosen);
     if (!marker) return null;
-    const spec = specs.find(candidate => candidate.marker.key === chosen);
+    const spec = specs.find(candidate => candidate.marker.key === chosen)
+      ?? discoveryV1ServerMarkerSpecs([marker], null)[0];
     const pin = spread.find(candidate => candidate.marker.key === chosen);
     const iconOffset = pin ? [pin.offset[0] / PIN_ICON_SIZE, pin.offset[1] / PIN_ICON_SIZE] : [0, 0];
     const textOffset = pin ? [Math.round(pin.offset[0] / 14 * 100) / 100, Math.round((pin.offset[1] / 14 + 0.4) * 100) / 100] : [0, 0.4];

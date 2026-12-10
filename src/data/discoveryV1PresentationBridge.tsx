@@ -73,7 +73,9 @@ export function discoveryV1PresentationBridgeModel(snapshot: DiscoveryV1ScreenSn
     relationsError: overlay.errors.relations,
     view: snapshot.view,
     p6Seam: {
-      map: { markers: snapshot.mapMarkers, selectedKey: selectedMarkerKey, selectedTask, wholeBounds: snapshot.mapWholeBounds,
+      map: { markers: snapshot.mapMarkers, selectedKey: selectedMarkerKey,
+        selectedMarker: snapshot.chosenMarker?.key === selectedMarkerKey ? snapshot.chosenMarker : null,
+        selectedTask, wholeBounds: snapshot.mapWholeBounds,
         onSelect: actions.onSelectMarker, ...(actions.onViewportSettled ? { onViewportSettled: actions.onViewportSettled } : {}) },
       ...(actions.onRetryMap ? { mapRead: { ...snapshot.mapRead, onRetry: actions.onRetryMap } } : {}),
       peek,
