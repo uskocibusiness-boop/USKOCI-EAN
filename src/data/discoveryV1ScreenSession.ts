@@ -86,6 +86,8 @@ export function createDiscoveryV1ScreenSession(transport: DiscoveryV1OwnerTransp
   const owner=createDiscoveryV1Owner(transport,isCurrent);
   let view:MarketplaceView|null=null, peek:DiscoveryV1Peek|null=null, exactTaskId:string|null=null, verifiedPlaceKey:string|null=null, selectionSequence=0, priceGeneration=0;
   let pendingTaskSelection:number|null=null;
+  /** The public row the TASK card shows (PAGE and EXACT_PUBLIC return the same item): its id and revision own the price proof. */
+  let peekWire:DiscoveryV1Item|null=null;
   let listSequence=0,mapGeneration=0,mapSequence=0,mapRead:DiscoveryV1MapRead={loading:false,error:null};
   let mapRetry:{bounds:PublicBounds;seed:boolean}|null=null;
   /** The task or place bucket the person chose last, while that choice stands (a read for it may still be on its way). */
@@ -129,26 +131,42 @@ export function createDiscoveryV1ScreenSession(transport: DiscoveryV1OwnerTransp
   };
   /** The choice is let go: its card, its reads and the view's selection. */
   const letGo=()=>{
-    selectionSequence++;peek=null;exactTaskId=null;verifiedPlaceKey=null;chosen=null;owner.clearSelectionReads();
+    selectionSequence++;peek=null;peekWire=null;exactTaskId=null;verifiedPlaceKey=null;chosen=null;owner.clearSelectionReads();
     if(view) view={...view,selectedId:null,selectedPlace:null};
   };
-  /** PAGE and MAP carry no exact price revision. Any accepted read retires the earlier price proof, without closing the card. */
-  const freshPublicRead=()=>{priceGeneration++;exactTaskId=null;verifiedPlaceKey=null;};
-  const freshPublicReadFor=(selection:number)=>{if(selection===selectionSequence) freshPublicRead();};
+  /**
+   * Dopuna 10 t.21-22: a price proof belongs to the chosen task's identity and revision, never to a read generation. A MAP answer carries
+   * no task terms and leaves the card and its proof alone (it used to retire the proof, so every settled pan or zoom dropped the chosen
+   * pin's price, rebuilt the whole pin layer twice and re-read the same task). A PAGE answer that holds the chosen task refreshes the card
+   * from that row when the row differs (a newer revision or other terms), and keeps the proof: the PAGE row is the same public item as
+   * EXACT_PUBLIC. A PAGE without the task says nothing about it. For a chosen place the shown rows must still be the rows at that point.
+   */
+  const reconcileChosenWithPage=(selection:number)=>{
+    if(selection!==selectionSequence||!peek)return;
+    const rows=owner.snapshot().page?.items??[];
+    const shownPeek=peek;
+    if(shownPeek.kind==='TASK'){
+      const row=rows.find(candidate=>candidate.id===shownPeek.item.id);
+      if(!row||(peekWire&&row.revision<peekWire.revision))return;
+      if(!peekWire||JSON.stringify(row)!==JSON.stringify(peekWire)){priceGeneration++;peekWire=row;peek={kind:'TASK',item:discoveryV1Opportunities([row])[0]};}
+      exactTaskId=row.id;
+      return;
+    }
+    const shown=new Map(shownPeek.items.map(item=>[item.id,item.revision] as const));
+    if(rows.some(row=>shown.has(row.id)&&shown.get(row.id)!==row.revision))verifiedPlaceKey=null;
+  };
 
   /** A retry belongs to this traversal and latest viewport. A stale seed cannot launch its second MAP over a newer viewport. */
   async function readMap(frame:PublicBounds,seed=false){
-    const generation=mapGeneration,sequence=++mapSequence,selection=selectionSequence;
+    const generation=mapGeneration,sequence=++mapSequence;
     const current=()=>generation===mapGeneration&&sequence===mapSequence&&isCurrent()&&owner.snapshot().active;
     mapRetry={bounds:[...frame] as PublicBounds,seed};mapRead={loading:true,error:mapRead.error};
     try{
       let result=await owner.loadMap(frame);
       if(!current()||result.kind==='stale')return {kind:'stale' as const};
-      if(result.kind==='applied')freshPublicReadFor(selection);
       if(seed&&result.kind==='applied'&&result.value.wholeBounds){
         result=await owner.loadMap([...result.value.wholeBounds] as PublicBounds);
         if(!current()||result.kind==='stale')return {kind:'stale' as const};
-        if(result.kind==='applied')freshPublicReadFor(selection);
       }
       if(result.kind==='applied')mapRead={loading:false,error:null};
       return result;
@@ -170,7 +188,7 @@ export function createDiscoveryV1ScreenSession(transport: DiscoveryV1OwnerTransp
   async function open(next:MarketplaceView,pageLimit=50){
     const list=++listSequence,generation=++mapGeneration;mapSequence++;mapRetry=null;mapRead={loading:false,error:null};
     const currentList=()=>list===listSequence&&generation===mapGeneration&&isCurrent();
-    view=cloneView(next);peek=null;exactTaskId=null;verifiedPlaceKey=null;chosen=null;selectionSequence++;
+    view=cloneView(next);peek=null;peekWire=null;exactTaskId=null;verifiedPlaceKey=null;chosen=null;selectionSequence++;
     owner.clearSelectionReads();
     const plan=discoveryV1ViewPlan(view);
     owner.begin(plan.filter,plan.pageScope,pageLimit);
@@ -196,7 +214,7 @@ export function createDiscoveryV1ScreenSession(transport: DiscoveryV1OwnerTransp
     const area=bounds(listBounds),frame=bounds(mapBounds);
     view={...view,area:[...area] as PublicBounds,pinPlace:null};
     owner.setScope({kind:'AREA',bounds:[...area] as PublicBounds});
-    const pagePromise=owner.firstPage().then(result=>{if(currentList()&&result.kind==='applied') freshPublicReadFor(selection);return result;});
+    const pagePromise=owner.firstPage().then(result=>{if(currentList()&&result.kind==='applied') reconcileChosenWithPage(selection);return result;});
     const mapPromise=readMap(frame),mapRequest=mapSequence;
     const [pageRead,mapReadResult]=await Promise.allSettled([pagePromise,mapPromise]);
     if(!currentList())return {kind:'stale' as const,snapshot:snapshot()};
@@ -227,7 +245,7 @@ export function createDiscoveryV1ScreenSession(transport: DiscoveryV1OwnerTransp
     const list=++listSequence;
     const key=pointKey(point);
     if(!key) throw new Error('DISCOVERY_V1_SCREEN_POINT');
-    view={...view,pinPlace:key,selectedId:null,selectedPlace:null};peek=null;exactTaskId=null;verifiedPlaceKey=null;chosen=null;selectionSequence++;owner.clearSelectionReads();
+    view={...view,pinPlace:key,selectedId:null,selectedPlace:null};peek=null;peekWire=null;exactTaskId=null;verifiedPlaceKey=null;chosen=null;selectionSequence++;owner.clearSelectionReads();
     owner.setScope({kind:'POINT_LIST',point:{...point}});
     const result=await owner.firstPage();
     if(list!==listSequence||!isCurrent())return {kind:'stale' as const,snapshot:snapshot()};
@@ -237,7 +255,7 @@ export function createDiscoveryV1ScreenSession(transport: DiscoveryV1OwnerTransp
   async function showAll(){
     if(!view) return {kind:'noop' as const,snapshot:snapshot()};
     const list=++listSequence;
-    view={...view,area:null,pinPlace:null,selectedId:null,selectedPlace:null};peek=null;exactTaskId=null;verifiedPlaceKey=null;chosen=null;selectionSequence++;owner.clearSelectionReads();
+    view={...view,area:null,pinPlace:null,selectedId:null,selectedPlace:null};peek=null;peekWire=null;exactTaskId=null;verifiedPlaceKey=null;chosen=null;selectionSequence++;owner.clearSelectionReads();
     owner.setScope({kind:'ALL'});
     const result=await owner.firstPage();
     if(list!==listSequence||!isCurrent())return {kind:'stale' as const,snapshot:snapshot()};
@@ -258,7 +276,7 @@ export function createDiscoveryV1ScreenSession(transport: DiscoveryV1OwnerTransp
       // answer differs, a failed read keeps the known card, an answer without the task takes it away. A task that is not loaded waits for the exact read as before, and the card
       // that was showing stays until the new one lands.
       const loaded=owner.snapshot().page?.items.find(row=>row.id===marker.taskId)??null;
-      if(loaded){peek={kind:'TASK',item:discoveryV1Opportunities([loaded])[0]};if(priceReadGeneration===priceGeneration)exactTaskId=loaded.id;}
+      if(loaded){peekWire=loaded;peek={kind:'TASK',item:discoveryV1Opportunities([loaded])[0]};if(priceReadGeneration===priceGeneration)exactTaskId=loaded.id;}
       let result;
       try{result=await owner.readExact(marker.taskId);}
       catch(error){
@@ -270,7 +288,7 @@ export function createDiscoveryV1ScreenSession(transport: DiscoveryV1OwnerTransp
       if(result.kind!=='applied'){if(!loaded){peek=null;failed();}return {kind:'TASK',applied:!!loaded};}
       const item=result.value.items[0];
       if(!item){peek=null;failed();return {kind:'TASK',applied:false};}
-      if(!loaded||JSON.stringify(item)!==JSON.stringify(loaded)) peek={kind:'TASK',item:discoveryV1Opportunities([item])[0]};
+      if(!loaded||JSON.stringify(item)!==JSON.stringify(loaded)){peekWire=item;peek={kind:'TASK',item:discoveryV1Opportunities([item])[0]};}
       if(priceReadGeneration===priceGeneration) exactTaskId=item.id;
       return {kind:'TASK',applied:true};
       }finally{if(pendingTaskSelection===selection)pendingTaskSelection=null;}
@@ -311,11 +329,11 @@ export function createDiscoveryV1ScreenSession(transport: DiscoveryV1OwnerTransp
     if(result.kind!=='applied') return {kind:'failed' as const};
     const item=result.value.items[0];
     if(!item){letGo();return {kind:'applied' as const};}
-    peek={kind:'TASK',item:discoveryV1Opportunities([item])[0]};exactTaskId=item.id;
+    peekWire=item;peek={kind:'TASK',item:discoveryV1Opportunities([item])[0]};exactTaskId=item.id;
     return {kind:'applied' as const};
   }
 
-  async function nextPage(){const selection=selectionSequence,result=await owner.nextPage();if(result.kind==='applied') freshPublicReadFor(selection);return {kind:result.kind,snapshot:snapshot()};}
+  async function nextPage(){const selection=selectionSequence,result=await owner.nextPage();if(result.kind==='applied') reconcileChosenWithPage(selection);return {kind:result.kind,snapshot:snapshot()};}
   async function nextMembers(){
     const selection=selectionSequence,result=await owner.nextMembers();
     if(selection!==selectionSequence||!isCurrent()) return {kind:'stale' as const,snapshot:snapshot()};
@@ -327,12 +345,12 @@ export function createDiscoveryV1ScreenSession(transport: DiscoveryV1OwnerTransp
     const result=await owner.firstPlaces(prefix,facetArea?bounds(facetArea):null,limit);return {kind:result.kind,snapshot:snapshot()};
   }
   async function nextPlaces(){const result=await owner.nextPlaces();return {kind:result.kind,snapshot:snapshot()};}
-  const clearPeek=()=>{selectionSequence++;peek=null;exactTaskId=null;verifiedPlaceKey=null;chosen=null;owner.clearSelectionReads();};
+  const clearPeek=()=>{selectionSequence++;peek=null;peekWire=null;exactTaskId=null;verifiedPlaceKey=null;chosen=null;owner.clearSelectionReads();};
   const peekNow=()=>peek;
   /** The key of the bucket whose choice stands (its read may still be on its way), or null. */
   const chosenKey=()=>chosen?.key ?? null;
   const suspend=()=>{selectionSequence++;listSequence++;mapGeneration++;mapSequence++;mapRead={...mapRead,loading:false};exactTaskId=null;verifiedPlaceKey=null;owner.suspend();};
-  const retire=()=>{selectionSequence++;listSequence++;mapGeneration++;mapSequence++;mapRetry=null;mapRead={loading:false,error:null};peek=null;exactTaskId=null;verifiedPlaceKey=null;chosen=null;view=null;owner.retire();pageMade=null;mapMade=null;placesMade=null;};
+  const retire=()=>{selectionSequence++;listSequence++;mapGeneration++;mapSequence++;mapRetry=null;mapRead={loading:false,error:null};peek=null;peekWire=null;exactTaskId=null;verifiedPlaceKey=null;chosen=null;view=null;owner.retire();pageMade=null;mapMade=null;placesMade=null;};
 
   return {open,settleMap,refreshMap,retryMap,showPoint,showAll,selectMarker,refreshSelectedExact,nextPage,nextMembers,queryPlaces,nextPlaces,clearPeek,peekNow,chosenKey,suspend,retire,snapshot};
 }
