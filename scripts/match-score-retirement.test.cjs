@@ -1,0 +1,117 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
+const { PGlite } = require('@electric-sql/pglite');
+
+const root = join(__dirname, '..');
+const candidate = readFileSync(join(__dirname, 'sql/match_score_retirement_20261210.candidate.sql'), 'utf8');
+const sourceFence = "DO $source_only$ BEGIN RAISE EXCEPTION 'MATCH_SCORE_RETIREMENT_SOURCE_ONLY_R10_REBASELINE_REQUIRED'; END $source_only$;";
+assert.equal(candidate.split(sourceFence).length,2);
+const calendar = readFileSync(join(root, 'supabase/schema/current/private.match_detail_for_calendar_interval__a7540ffc5bad2e38.sql'), 'utf8');
+const detail = readFileSync(join(root, 'supabase/schema/current/private.match_detail__09da690b8179782a.sql'), 'utf8');
+const candidates = readFileSync(join(root, 'supabase/schema/current/private.dispatch_candidates_v2__f1bd00c24a69d86c.sql'), 'utf8');
+const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const need = id(1), requester = id(2), allowedAccount = id(3), blockedAccount = id(4);
+const allowedProfile = id(13), blockedProfile = id(14);
+
+test('retired score has no remaining candidate calculation, storage or notification dependency', () => {
+  assert.match(candidate, /DROP COLUMN match_score RESTRICT,\s*DROP COLUMN score_components RESTRICT/);
+  assert.doesNotMatch(candidate, /account_reputation|rating_worker|exposure|NEWCOMER_FAIRNESS|\bscoreComponents\b|'score'/);
+  assert.match(candidate, /for c in select \* from private\.dispatch_candidates_v2\(n\.id, lim\) loop/);
+  assert.match(candidate, /on conflict do nothing/);
+  assert.match(candidate, /if found then\s*inserted := inserted \+ 1/);
+  assert.match(candidate, /ACCOUNT_BLOCKED/);
+});
+
+test('manual admission, calendar safety and real wave writer survive score retirement', async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(`
+      create schema private; create schema extensions;
+      create table public.needs(id uuid primary key, requester_account_id uuid, starts_at timestamptz,
+        ends_at timestamptz, published_at timestamptz, task_timezone text, schedule_kind text,
+        execution_location_mode text, verified_identity_required boolean default false,
+        status text, remaining_search_closed_at timestamptz, required_slots integer, revision integer, title text,
+        approx_geog text);
+      create table public.app_profiles(id uuid primary key, account_id uuid, kind text, profile_status text);
+      create table public.worker_match_preferences(worker_profile_id uuid primary key, timezone text,
+        proactive_notifications boolean, approximate_geog text);
+      create table private.taxonomy_confirmed_worker_modes_v1(worker_account_id uuid,active boolean,category_id uuid);
+      create table public.opportunity_deliveries(worker_account_id uuid, worker_profile_id uuid, need_id uuid,
+        need_revision integer, dispatch_round_id uuid, match_score numeric not null default 0,
+        score_components jsonb not null default '{}'::jsonb, reason_codes text[] not null,
+        status text, expires_at timestamptz, unique(worker_account_id,need_id,need_revision));
+      create table public.need_selections(need_id uuid,status text,covered_slots integer);
+      create table public.dispatch_rounds(id uuid default gen_random_uuid(),need_id uuid,need_revision integer,
+        round_no integer,urgency text,batch_size integer,target_responses integer,candidate_limit_used integer,
+        budget_source text,status text,deadline_at timestamptz,stop_reason text);
+      create table private.marketplace_config(key text primary key,value jsonb);
+      insert into private.marketplace_config values('match_v1_dispatch','{"validMinutes":60,"workerNotifyPerTransaction":50}');
+      create table private.probe_events(recipient uuid,dedupe_key text unique,payload jsonb);
+      create function private.worker_need_fit_v1(nid uuid,pid uuid,first_refusal boolean)
+        returns jsonb language sql stable as $$
+        select jsonb_build_object('matches', p.account_id <> '${blockedAccount}'::uuid,
+          'service',true,'area',true,'timeTier',2,'distanceKm',null,'effectiveRadiusKm',null,
+          'matchingExecutionScopes','["ON_SITE"]'::jsonb,'matchingScope','ON_SITE',
+          'hard',case when p.account_id='${blockedAccount}'::uuid then '["ACCOUNT_BLOCKED"]'::jsonb else '[]'::jsonb end)
+        from public.app_profiles p where p.id=pid$$;
+      create function private.accounts_same_world(uuid,uuid) returns boolean language sql stable as $$select true$$;
+      create function private.identity_admitted(uuid) returns boolean language sql stable as $$select true$$;
+      create function private.worker_calendar_conflict(uuid,timestamptz,timestamptz,uuid)
+        returns boolean language sql stable as $$select current_setting('fixture.calendar',true)='blocked'$$;
+      create function public.need_time_open_v1(text,timestamptz,timestamptz,timestamptz,text,timestamptz)
+        returns boolean language sql stable as $$select true$$;
+      create function private.taxonomy_need_scope_admitted_v2(uuid,text)
+        returns boolean language sql stable as $$select true$$;
+      create function private.need_service_path_categories_v1(uuid)
+        returns uuid[] language sql stable as $$select null::uuid[]$$;
+      create function private.worker_saved_areas_v1(uuid)
+        returns jsonb language sql stable as $$select '[]'::jsonb$$;
+      create function private.dispatch_cheap_candidate_admitted(uuid,uuid)
+        returns boolean language sql stable as $$select true$$;
+      create function extensions.st_dwithin(text,text,numeric)
+        returns boolean language sql stable as $$select true$$;
+      create function private.emit_event(p_recipient uuid,p_role text,p_event_type text,p_entity_type text,
+        p_entity_id uuid,p_entity_version integer,p_title text,p_body text,p_dedupe_key text,
+        p_urgency text,p_payload jsonb,p_expires_at timestamptz)
+        returns void language sql as $$insert into private.probe_events values(p_recipient,p_dedupe_key,p_payload) on conflict do nothing$$;
+    `);
+    await db.exec(candidate.replace(sourceFence,''));
+    await db.exec(calendar + ';');
+    await db.exec(detail + ';');
+    await db.exec(candidates + ';');
+    await db.query(`insert into public.needs(id,requester_account_id,execution_location_mode,status,required_slots,revision,title)
+      values($1,$2,'STATIONARY','PUBLISHED',1,1,'Pomoć')`, [need,requester]);
+    await db.query(`insert into public.app_profiles values($1,$2,'WORKER','ACTIVE'),($3,$4,'WORKER','ACTIVE')`,
+      [allowedProfile,allowedAccount,blockedProfile,blockedAccount]);
+    await db.exec("select set_config('fixture.calendar','open',false)");
+    assert.deepEqual((await db.query(`select column_name from information_schema.columns
+      where table_schema='public' and table_name='opportunity_deliveries' and column_name in ('match_score','score_components')`)).rows, []);
+    const match = async profile => (await db.query('select private.match_detail_without_calendar($1,$2) v',[need,profile])).rows[0].v;
+    const allowed = await match(allowedProfile);
+    assert.equal(allowed.responseAllowed, true);
+    assert.equal(allowed.dispatchEligible, true);
+    assert.deepEqual(allowed.reasonCodes,['SERVICE_MATCH','SCHEDULE_MATCH','START_PROXIMITY_MATCH']);
+    assert.equal(Object.hasOwn(allowed,'score'),false);
+    assert.equal(Object.hasOwn(allowed,'scoreComponents'),false);
+    const blocked = await match(blockedProfile);
+    assert.equal(blocked.responseAllowed,false);
+    assert.equal(blocked.dispatchEligible,false);
+    assert.deepEqual(blocked.hardBlockers,['ACCOUNT_BLOCKED']);
+    assert.deepEqual((await db.query('select uid from private.dispatch_candidates_v2($1,50)',[need])).rows,
+      [{uid:allowedAccount}]);
+    await db.exec("select set_config('fixture.calendar','blocked',false)");
+    const calendarBlocked = (await db.query('select private.match_detail_for_calendar_interval($1,$2,now(),now()+interval \'1 hour\') v',[need,allowedProfile])).rows[0].v;
+    assert.equal(calendarBlocked.responseAllowed,false);
+    assert.deepEqual(calendarBlocked.hardBlockers,['CALENDAR_CONFLICT']);
+    await db.exec("select set_config('fixture.calendar','open',false)");
+    const wave = async () => (await db.query('select private.dispatch_next_wave($1) v',[need])).rows[0].v;
+    assert.equal((await wave()).inserted,1);
+    assert.deepEqual((await db.query('select worker_account_id from public.opportunity_deliveries')).rows,[{worker_account_id:allowedAccount}]);
+    assert.equal((await db.query('select count(*)::int n from private.probe_events')).rows[0].n,1);
+    assert.equal((await wave()).inserted,0);
+    assert.equal((await db.query('select count(*)::int n from public.opportunity_deliveries')).rows[0].n,1);
+  } finally { await db.close(); }
+});
