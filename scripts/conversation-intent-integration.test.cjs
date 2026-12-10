@@ -1057,7 +1057,10 @@ test('Worker actual Edge: an obsolete historical change cannot conceal a duplica
     assert.deepEqual(planBindings(result),[independent],'A genuinely ambiguous current change remains unresolved');
     assert.deepEqual(result.writes[0].args.p_output.patch,{});
     assert.equal(result.writes[0].args.p_output.assistantMessage,'Hvala, sve sam zapisao 🙂 Pregled još nije spreman, ali ne morate ništa da ponavljate.');
-    assertOnePaidAttempt(result);
+    assert.equal(result.calls.filter(call => /:(?:generateContent|streamGenerateContent)$/.test(call.name)).length, 2,
+      'a rejected declaration quoting this turn may receive one Gemini explanation');
+    assert.equal(result.calls.filter(call => /dispatch.*turn/.test(call.name)).length, 1,
+      'the business turn is still dispatched once');
   }
 });
 

@@ -624,6 +624,15 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
         }
         const invalidModeFailure=builtTaxonomy?.failures?.find((failure: any) => failure.code === 'WORKER_MODE_REQUEST_INVALID');
         const invalidModeRequest=!!invalidModeFailure;
+        // An obsolete or invented historical quote can fail admission during
+        // an unrelated edit. Only a declaration quoting this USER turn needs
+        // a second Gemini reply about its rejected mode.
+        const currentModeChangeQuoted=(()=>{try{
+          if(typeof serviceModeChangesJson!=='string')return false;
+          const changes=JSON.parse(serviceModeChangesJson);
+          return Array.isArray(changes)&&changes.some((change:any)=>typeof change?.evidence==='string'
+            &&!!change.evidence.trim()&&input.text.includes(change.evidence));
+        }catch{return false;}})();
         if (invalidModeRequest || builtTaxonomy?.discardedHistoricalModeServices?.length) {
           // A rejected mode/handoff may already be reflected in model prose or
           // its full biography. Keep the prior description with the prior
@@ -632,7 +641,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           // The rejected structured change is a technical result, not a reason
           // to classify Serbian wording with a server-side question regex.
           // An area failure already has one correction reply for this turn.
-          const modeReply=invalidModeRequest && !areaCheckFailed
+          const modeReply=invalidModeRequest && currentModeChangeQuoted && !areaCheckFailed
             ? await measureAiPhase('WORKER_MODE_REPLY',()=>technicalResultReply({apiKey:key,model,supabaseUrl:url,serviceRoleKey:service,
               accountId:account,clientRequestId:input.clientRequestId,history:context.messages,userText:input.text,
               result:{operation:'WORKER_MODE',service:invalidModeFailure.service},signal:completionSignal,

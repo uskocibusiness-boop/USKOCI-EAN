@@ -247,7 +247,7 @@ test('Worker territory resolution never authors or appends a biography',async()=
     if(ts.isIfStatement(node)&&node.expression.getText(ast)==="Object.hasOwn(output.patch,'areaRequests')")nodes.push(node);
     ts.forEachChild(node,visit);
   };visit(ast);assert.equal(nodes.length,1);
-  const code=ts.transpileModule('async function run(output,resolveWorkerAreas,Deno,boundedJson,completionSignal,ownedAreas,workerAreaFailureReply){'+nodes[0].getText(ast)+';return output;}',{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
+  const code=ts.transpileModule('async function run(output,resolveWorkerAreas,Deno,boundedJson,completionSignal,ownedAreas,workerAreaFailureReply){let areaCheckFailed=false;'+nodes[0].getText(ast)+';return output;}',{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
   const run=new Function(code+';return run;')();
   const areas=[{kind:'CITY',city:'Novi Sad'},{kind:'CITY',city:'Beograd'}];
   for(const patch of [{areaRequests:areas,displayName:'Ana'},{areaRequests:areas,bio:'Radim lekturu.'},{areaRequests:areas,bio:'Radim lekturu u Novom Sadu.'},{areaRequests:areas,bio:'',location:{city:'stari'},skills:['Lektura']}]) {

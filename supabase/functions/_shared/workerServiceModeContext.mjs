@@ -1,6 +1,5 @@
 import { normalizedClassificationIdentity, reviewClassificationProposal } from './classificationEngine.mjs';
 import { decodeServiceHandoff } from './serviceHandoff.mjs';
-import { clarificationQuestion } from './conversationIntent.mjs';
 import { WORKER_SERVICE_LIMIT, WORKER_SERVICE_MODE_LIMIT } from './workerRegions.mjs';
 // About 1 KB per declared service×mode change, the ratio of the former 12-change/12 KB bound.
 const MODE_CHANGES_BYTES = 1024 * WORKER_SERVICE_MODE_LIMIT;
@@ -54,7 +53,7 @@ export function workerServiceModeSchema(schema) {
 
 export function workerServiceModeInstruction(context, includeContext = true, includeClassification = true) {
   return 'Per-service modes/handoff: draftServices replace savedServices for that service; otherwise preserve owned choices. No change or activation from catalog modes or unrelated edits. serviceModeChangesJson is a STRING array of {service,modes,evidence,handoff?}, or "[]" for no change. service exactly matches an offered skill; modes is the COMPLETE intended REMOTE/ON_SITE set; evidence is verbatim USER quote (3–1000 characters), original script. '
-    + 'An isolated mode choice ("Uživo", "Onlajn", "Oba") must answer the immediately preceding question uniquely naming that service and offering the alternatives at the same server revision. Return the selected set and actual quote; no new handoff. Ambiguous yes/no or assent is not a mode choice. Obvious initial work ALWAYS establishes mode automatically without asking; include its entry with current evidence, separately for each offered service. '
+    + 'Interpret a short answer about execution mode from the actual conversation and identify the one service it concerns. If that service or the intended mode is unclear, ask naturally; never assign a mode to another service. Return the selected set and actual USER quote; no new handoff from a short answer. Obvious initial work ALWAYS establishes mode automatically without asking; include its entry with current evidence, separately for each offered service. '
     + 'handoff requires REMOTE; handoff-only changes preserve modes and omission preserves handoff. '
     + (includeClassification ? 'Its handoff must equal the new REMOTE classification proposal. ' : 'Declare handoff here once; the server attaches it to classification. ')
     + 'Unchanged owned choices need no repeated declaration. Changes require CURRENT USER evidence. Missing metadata (unresolvedServices) does not mean the user never answered. Recover explicit choices from owned history using original verbatim quotes and complete intended mode sets, even during an unrelated turn, except WORKER_BIO (description-only: return [] and retain owned choices). Historical evidence can preserve owned choices or recover missing ones, never override a newer choice or extend an old group answer to later additions. Classify recovered choices afresh; no reuse of rejected IDs, no consent from assistant/catalog/bio or unrelated text. Ask only for genuinely unclear execution, never default BOTH. '
@@ -63,35 +62,6 @@ export function workerServiceModeInstruction(context, includeContext = true, inc
     + (includeContext ? ' Server-owned service mode context: ' + JSON.stringify(context) + '.' : '');
 }
 
-// Elliptical choices belong to the immediately previous service-specific
-// question on the same SQL-owned revision. Length and punctuation must not
-// change their authority. This is not a second classifier or an activation.
-const questionWords = value => (typeof value === 'string'
-  ? value.match(/[\p{L}\p{N}]+/gu) ?? [] : [])
-  .map(word => normalizedClassificationIdentity(word))
-  .filter(word => typeof word === 'string' && word.length >= 4);
-function questionNamesService(words, service) {
-  const terms = questionWords(service);
-  if (!terms.length) return false;
-  return terms.filter(term => words.some(word => word === term
-    || (word.length >= 5 && term.length >= 5 && word.slice(0, 4) === term.slice(0, 4))))
-    .length >= Math.min(2, terms.length);
-}
-const modeReplyKey = evidence => {
-  const text = evidence.trim().replace(/[\s.!?…]+$/u, '');
-  // The service normalizer deliberately requires three characters. Preserve
-  // two-letter yes/no here only to reject them; do not change service identity.
-  if (/^(?:da|ne|да|не)$/iu.test(text)) return 'AMBIGUOUS';
-  return normalizedClassificationIdentity(text)?.normalize('NFD').replace(/[\u0300-\u036f]/g, '') ?? null;
-};
-const modeReplyChoices = new Map([
-  ['uzivo', ['ON_SITE']], ['licno', ['ON_SITE']],
-  ['na lokaciji', ['ON_SITE']], ['na terenu', ['ON_SITE']],
-  ['onlajn', ['REMOTE']], ['online', ['REMOTE']], ['na daljinu', ['REMOTE']],
-  ['oba', ['REMOTE', 'ON_SITE']], ['oboje', ['REMOTE', 'ON_SITE']],
-  ['obadva', ['REMOTE', 'ON_SITE']], ['oba nacina', ['REMOTE', 'ON_SITE']],
-  ['na oba nacina', ['REMOTE', 'ON_SITE']], ['i jedno i drugo', ['REMOTE', 'ON_SITE']],
-]);
 const foldSameScriptQuote = value => typeof value === 'string'
   ? value.normalize('NFKC').toLowerCase()
     .replace(/[čć]/gu, 'c').replace(/š/gu, 's').replace(/ž/gu, 'z').replace(/đ/gu, 'dj')
@@ -100,35 +70,13 @@ const foldSameScriptQuote = value => typeof value === 'string'
 const textContainsQuote = (body, quote) => typeof body === 'string' && typeof quote === 'string' && !!quote.trim()
   && (body.includes(quote) || (!!foldSameScriptQuote(quote) && foldSameScriptQuote(body).includes(foldSameScriptQuote(quote))));
 
-function boundedModeReply(change, context, offered, expected) {
-  if (change.modes.length !== expected.length || !expected.every(value => change.modes.includes(value))
-      // A short choice says nothing about shipping or physical exchange.
-      || Object.hasOwn(change, 'handoff')
-      || !Number.isSafeInteger(context.revision)
-      || context.serviceModeContext?.revision !== context.revision
-      || !Array.isArray(context.messages) || context.messages.length < 2) return false;
-  const user = context.messages.at(-1), assistant = context.messages.at(-2);
-  if (user?.role !== 'USER' || assistant?.role !== 'ASSISTANT'
-      || typeof user.body !== 'string' || typeof assistant.body !== 'string'
-      || (user.body.trim() !== change.evidence.trim() && foldSameScriptQuote(user.body) !== foldSameScriptQuote(change.evidence))
-      || (assistant.body.match(/\?/g) ?? []).length !== 1) return false;
-  const words = questionWords(assistant.body);
-  const remote = words.some(word => ['onlajn', 'online', 'daljinu'].includes(word));
-  const onsite = words.some(word => ['uživo', 'uzivo', 'terenu', 'lokaciji', 'lično', 'licno'].includes(word));
-  if (!remote || !onsite) return false;
-  const named = [...offered.values()].filter(service => questionNamesService(words, service));
-  return named.length === 1 && normalizedClassificationIdentity(named[0]) === normalizedClassificationIdentity(change.service);
-}
-function modeEvidenceAllowed(change, context, offered, userTexts) {
+function modeEvidenceAllowed(change, userTexts) {
   if (typeof change.evidence !== 'string' || !change.evidence.trim()
       || change.evidence.length > 1000 || !userTexts.some(body => textContainsQuote(body, change.evidence))) return false;
-  const key = modeReplyKey(change.evidence);
-  if (key === 'AMBIGUOUS' || key === 'moze' || key === 'vazi') return false;
-  const expected = modeReplyChoices.get(key);
-  // Apply the same context check to "Uživo" and "Uživo."/"Onlajn", not only
-  // strings shorter than six characters. Longer complete statements retain
-  // the existing quote contract and all downstream signed-review checks.
-  return expected ? boundedModeReply(change, context, offered, expected) : change.evidence.trim().length >= 3;
+  // Gemini owns the meaning of a short answer in its conversational context.
+  // The server checks provenance, shape, offered service and signed review;
+  // it does not infer REMOTE/ON_SITE from a Serbian word list.
+  return true;
 }
 
 // History may repair missing metadata, but it cannot undo a newer owned
@@ -185,7 +133,7 @@ export function inspectWorkerModeRequests(serviceModeChangesJson, context, offer
         || !Array.isArray(change.modes) || change.modes.length < 1 || change.modes.length > 2
         || !change.modes.every(mode) || new Set(change.modes).size !== change.modes.length
         || (Object.hasOwn(change, 'handoff') && (!change.modes.includes('REMOTE') || !decodeServiceHandoff(change.handoff)))
-        || !modeEvidenceAllowed(change, context, offered, userTexts)) continue;
+        || !modeEvidenceAllowed(change, userTexts)) continue;
     // A well-formed historical declaration that contradicts owned choices is
     // obsolete, not a new unresolved user edit. Preserve the current owned
     // draft through normal catalog validation into the next revision; omitting
