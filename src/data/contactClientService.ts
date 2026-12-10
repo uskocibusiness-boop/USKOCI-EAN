@@ -5,7 +5,7 @@ import { locationPrivateText, normalizeNeedLocation } from '../lib/location';
 import { sesijaSada } from '../store/sesija';
 import { failure, positiveInteger, readOwnedResult, readReceipt, record, sameId, timestamp, uuid } from './serverReceipt';
 
-type ContactClientService = Pick<Izvor, 'podeliTelefon' | 'opoziviTelefon' | 'otkrijTacnuLokaciju'
+type ContactClientService = Pick<Izvor, 'otkrijTacnuLokaciju'
   | 'lokacijskaDozvola' | 'podeliTacnuLokaciju' | 'opoziviTacnuLokaciju'>;
 
 const locationErrors = {
@@ -78,37 +78,6 @@ async function setLocationGrant(agreementId: string, granted: boolean): Promise<
  * the already-active request/error contract without adding client-side authority.
  */
 export const contactClientService: ContactClientService = {
-  async podeliTelefon(_dogovorId) {
-    // Messages-only policy: never send a legacy PHONE-grant RPC, even while
-    // an older server deployment still accepts it. Revocation remains below.
-    return failure('PHONE_SHARING_DISABLED', 'Brojevi telefona se ne dele. Koristite poruke u aplikaciji.');
-  },
-
-  async opoziviTelefon(dogovorId) {
-    // Historical PHONE revocation remains available. A void ACK or lost write
-    // must not be called successful; only the owned server receipt confirms it.
-    if (!uuid(dogovorId)) return failure('AGREEMENT_NOT_FOUND', 'Dogovor nije dostupan.');
-    const accountId = sesijaSada().user?.id;
-    const result = await readReceipt({
-      rpc: 'rpc_set_contact_grant',
-      args: { p_agreement_id: dogovorId, p_channel: 'PHONE', p_granted: false },
-      write: true,
-      errors: { AUTH_REQUIRED: 'Prijavite se da nastavite.', NOT_PARTY: 'Niste učesnik ovog Dogovora.',
-        AGREEMENT_NOT_FOUND: 'Dogovor nije dostupan.' },
-      fallback: 'PHONE_REVOKE_UNCONFIRMED', invalid: 'PHONE_REVOKE_INVALID',
-      decode: raw => {
-        const data = record(raw);
-        return data?.authoritative === true && data.channel === 'PHONE'
-          && sameId(data.agreementId, dogovorId) && !!accountId
-          && sameId(data.grantedByAccountId, accountId)
-          && uuid(data.grantedToAccountId) && !sameId(data.grantedToAccountId, accountId)
-          && data.granted === false
-          && (uuid(data.grantId) || data.grantId === null) ? { accepted: true } : null;
-      },
-    });
-    return result.ok ? { ok: true, podatak: null } : result;
-  },
-
   async lokacijskaDozvola(dogovorId) {
     if (!uuid(dogovorId)) return failure('AGREEMENT_NOT_FOUND', 'Dogovor nije dostupan.');
     const accountId = sesijaSada().user?.id;

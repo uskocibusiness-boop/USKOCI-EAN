@@ -166,8 +166,6 @@ type SupabaseIzvor = Omit<
   | 'prijaveZaPotrebu'
   | 'prijaveZaPotrebuStrana'
   | 'oznaciPrijavuVidjenom'
-  | 'podeliTelefon'
-  | 'opoziviTelefon'
   | 'prijaviProblem'
   | 'oznaciZavrsetak'
   | 'potvrdiZavrsetak'

@@ -72,14 +72,6 @@ type Alokacija = {
   povezivanjeIznos: number;
 };
 
-type Deljenje = {
-  /** Ja sam podelio SVOJ broj. */
-  jaPodelio: boolean;
-  /** Druga strana je podelila SVOJ broj sa mnom. */
-  oniPodelili: boolean;
-  lokacijaOtkrivena: boolean;
-};
-
 type Zavrsetak = {
   stanje: 'CONFIRMED' | 'AWAITING_REQUESTER' | 'COMPLETED';
   /** Server postavlja rok. Klijent ga NE računa. */
@@ -90,7 +82,6 @@ type Zavrsetak = {
 type Stanje = {
   potrebaRevizija: number;
   kandidati: Kandidat[];
-  deljenje: Record<string, Deljenje>;
   zavrsetak: Record<string, Zavrsetak>;
   /** Serverski sat. Testovi ga pomeraju; klijent ga nikad ne dira. */
   sadaMs: number;
@@ -107,7 +98,6 @@ type Stanje = {
 const POCETNO: Stanje = {
   potrebaRevizija: 3,
   kandidati: POCETNI_KANDIDATI,
-  deljenje: {},
   zavrsetak: {},
   sadaMs: Date.UTC(2026, 7, 29, 12, 0, 0),
   alokacije: [],
@@ -134,7 +124,6 @@ function struktuiraj(s: Stanje): Stanje {
   return {
     potrebaRevizija: s.potrebaRevizija,
     kandidati: s.kandidati.map(k => ({ ...k, cena: { ...k.cena } })),
-    deljenje: JSON.parse(JSON.stringify(s.deljenje)),
     zavrsetak: JSON.parse(JSON.stringify(s.zavrsetak)),
     sadaMs: s.sadaMs,
     alokacije: [...s.alokacije],
@@ -175,19 +164,13 @@ function rezimZa(_dogovorId: string): RezimIzvrsenja {
   return 'FIZICKI';
 }
 
-function deljenjeZa(dogovorId: string): Deljenje {
-  return stanje.deljenje[dogovorId] ?? { jaPodelio: false, oniPodelili: false, lokacijaOtkrivena: false };
-}
-
 function kontaktZa(dogovorId: string): KontaktProjekcija {
-  const d = deljenjeZa(dogovorId);
   const lokacijaPostoji = rezimZa(dogovorId) !== 'DALJINSKI';
   return {
-    mojTelefonPodeljen: d.jaPodelio,
-    // Njihov broj se vidi SAMO ako su ga oni podelili. Moje deljenje ovde ne učestvuje.
-    njihovTelefon: d.oniPodelili ? '+381 63 555 0142' : null,
+    mojTelefonPodeljen: false,
+    njihovTelefon: null,
     lokacijaPostoji,
-    tacnaLokacija: lokacijaPostoji && d.lokacijaOtkrivena ? 'Bulevar oslobođenja 76, 4. sprat' : null,
+    tacnaLokacija: null,
     emailNijeDeljen: true,
   };
 }
@@ -777,24 +760,6 @@ export const lazniIzvor: Izvor = {
     }
     // Problem blokira automatsko zatvaranje po isteku prozora.
     stanje.zavrsetak[dogovorId] = { ...z, problemOtvoren: true };
-    return { ok: true, podatak: null };
-  },
-
-  async podeliTelefon(dogovorId) {
-    await kasnjenje();
-    if (!stanje.alokacije.some((a) => a.dogovorId === dogovorId)) {
-      return { ok: false, kod: 'NOT_FOUND', poruka: 'Dogovor ne postoji.' };
-    }
-    const d = deljenjeZa(dogovorId);
-    // Deli se SAMO moj broj. Njihov ostaje netaknut.
-    stanje.deljenje[dogovorId] = { ...d, jaPodelio: true };
-    return { ok: true, podatak: null };
-  },
-
-  async opoziviTelefon(dogovorId) {
-    await kasnjenje();
-    const d = deljenjeZa(dogovorId);
-    stanje.deljenje[dogovorId] = { ...d, jaPodelio: false };
     return { ok: true, podatak: null };
   },
 

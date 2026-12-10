@@ -197,15 +197,6 @@ export interface Komande {
   /** M07 — prijavljen problem blokira automatsko zatvaranje po isteku prozora. */
   prijaviProblem(dogovorId: string, opis: string, verzija: number): Promise<Ishod<null>>;
 
-  /**
-   * M04 — deljenje telefona je usmereno i opozivo.
-   * Deli SVOJ broj sa drugom stranom. Ne dobija njihov zauzvrat.
-   */
-  podeliTelefon(dogovorId: string): Promise<Ishod<null>>;
-
-  /** OD-12: podeljen broj ostaje dok korisnik ne opozove ili Dogovor ne postane terminalan. */
-  opoziviTelefon(dogovorId: string): Promise<Ishod<null>>;
-
   /** M04 — tačna lokacija je vezana za režim; daljinski Dogovor je nema. */
   lokacijskaDozvola(dogovorId: string): Promise<Ishod<LocationGrantState>>;
   podeliTacnuLokaciju(dogovorId: string): Promise<Ishod<null>>;
