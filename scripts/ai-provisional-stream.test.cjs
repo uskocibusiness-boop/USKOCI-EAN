@@ -202,7 +202,7 @@ function handlerHarness(domain, message, options = {}) {
   const output = options.output ? options.output : domain === 'NEED'
     ? { assistantMessage: message, safety: 'ALLOW', facts: [], dialogue: { next: 'ANSWER', questionKey: 'NONE', taskRelation: 'CONTINUE', priceUnit: 'UNSPECIFIED', schedulePattern: 'UNSPECIFIED' },
       conversationIntent: { kind: 'CONTINUE', evidence: '' } }
-    : { assistantMessage: message, safety: 'ALLOW', patch: { availability: null }, availabilityChange: { kind: 'NONE', scope: 'NONE', evidence: '' },
+    : { assistantMessage: message, safety: 'ALLOW', patch: {},
       serviceChanges: [], conversationIntent: { kind: 'CONTINUE', evidence: '' } };
   const fetchMock = async (url, init = {}) => {
     const parsed = new URL(String(url)), name = parsed.pathname.split('/').at(-1);

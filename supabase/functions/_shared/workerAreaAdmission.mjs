@@ -23,8 +23,6 @@ export function guardWorkerAreaOutput(output) {
   // The server never builds or corrects areas from the person's words; the resolver checks every entry (a known
   // region code, a real place in Serbia, a distance of 1–200 km) and asks when a place cannot be found.
   const patch = { ...output.patch };
-  // The legacy single location is never written next to the area list.
-  delete patch.location;
   const requests = Array.isArray(patch.areaRequests) ? patch.areaRequests : null;
   if (requests && requests.length > WORKER_AREA_LIMIT) {
     delete patch.areaRequests;

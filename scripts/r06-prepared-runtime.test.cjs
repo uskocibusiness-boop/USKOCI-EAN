@@ -183,8 +183,8 @@ function providerOutput(purpose) {
   return purpose === 'NEED_SERVICE'
     ? { assistantMessage: 'Možete li pojasniti šta Vam je potrebno?', safety: 'ALLOW', facts: [], conversationIntent: intent,
       dialogue: { next: 'ANSWER', questionKey: 'NONE', taskRelation: 'CONTINUE', priceUnit: 'UNSPECIFIED', schedulePattern: 'UNSPECIFIED' } }
-    : { assistantMessage: 'Možete li pojasniti koju uslugu nudite?', safety: 'ALLOW', patch: { availability: null },
-      availabilityChange: { kind: 'NONE', scope: 'NONE', evidence: '' }, serviceChanges: [], conversationIntent: intent };
+    : { assistantMessage: 'Možete li pojasniti koju uslugu nudite?', safety: 'ALLOW', patch: {},
+      serviceChanges: [], conversationIntent: intent };
 }
 
 async function handlerHarness(f, purpose, options = {}) {

@@ -43,12 +43,9 @@ test('Worker model context excludes saved manual availability and immediate stat
   assert.doesNotMatch(value, /availability|availableNow|weekdays|windows|AVAILABLE/);
 });
 
-test('completed Worker output strips legacy calendar proposals before saving', () => {
-  const start = source.indexOf('const {availabilityChange: _retiredAvailabilityChange,serviceChanges,providerCapacityChangesJson:capacityRaw,...parsed} = extracted.output;');
-  const strip = source.indexOf("const {availability: _unchanged,tools: _tools,vehicles: _vehicles,...rest}=parsed.patch;", start);
-  const assignment = source.indexOf('parsed.patch=rest;', strip);
-  const parse = source.indexOf('output=parseWorkerOutput(classified);', assignment);
-  assert.ok(start > 0 && start < strip && strip < assignment && assignment < parse,
-    'retired provider fields must be removed before business output parsing');
-  assert.match(source, /Omit retired availabilityChange, patch\.availability and patch\.location/);
+test('completed Worker output validates the provider fields without a legacy strip', () => {
+  const start = source.indexOf('const {serviceChanges,providerCapacityChangesJson:capacityRaw,...parsed} = extracted.output;');
+  const parse = source.indexOf('output=parseWorkerOutput(classified);', start);
+  assert.ok(start > 0 && start < parse, 'provider output reaches strict shape validation');
+  assert.doesNotMatch(source, /_retiredAvailabilityChange|_unchanged|_tools|_vehicles|_legacyLocation/);
 });

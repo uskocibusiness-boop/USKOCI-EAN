@@ -50,8 +50,8 @@ function server(options={}){
       assert.equal(state.dispatched,true,'Provider requires prior database dispatch acknowledgement');
       bodies.push(clone(args));
       if(options.providerUnknown)throw new Error('SYNTHETIC_PROVIDER_UNKNOWN');
-      const output=options.providerOutput??{assistantMessage:'Navedite šta želite da promenite.',safety:'ALLOW',patch:{availability:null},
-        availabilityChange:{kind:'NONE',scope:'NONE',evidence:''},serviceChanges:[],conversationIntent:{kind:'QUESTION',evidence:TEXT},
+      const output=options.providerOutput??{assistantMessage:'Navedite šta želite da promenite.',safety:'ALLOW',patch:{},
+        serviceChanges:[],conversationIntent:{kind:'QUESTION',evidence:TEXT},
         ...(options.singlePass?{serviceModeChangesJson:'[]',taxonomyDecisions:[]}: {})};
       return new Response('data: '+JSON.stringify({candidates:[{content:{parts:[{text:JSON.stringify(output)}]},finishReason:'STOP'}],
         usageMetadata:{promptTokenCount:100,candidatesTokenCount:30,totalTokenCount:130}})+'\n\n',{headers:{'content-type':'text/event-stream'}});
@@ -186,11 +186,29 @@ test('Worker actual handler: two fresh processes sharing a prepared command cann
   assert.equal(count(s,'rpc_complete_worker_ai_turn_service'),1);assert.equal(count(s,'rpc_fail_worker_ai_turn_service'),0);
 });
 test('Worker actual handler: invalid paid output preserves strict validation and usage accounting',async()=>{
-  const s=server({providerOutput:{assistantMessage:'Bad synthetic output',safety:'ALLOW',patch:{availability:null,unknownAuthority:true},
-    availabilityChange:{kind:'NONE',scope:'NONE',evidence:''},serviceChanges:[],conversationIntent:{kind:'CONTINUE',evidence:''}}});
+  const s=server({providerOutput:{assistantMessage:'Bad synthetic output',safety:'ALLOW',patch:{unknownAuthority:true},
+    serviceChanges:[],conversationIntent:{kind:'CONTINUE',evidence:''}}});
   const result=await s.run();assert.equal(result.events.at(-1)?.kind,'safe_error');
   assert.equal(count(s,'rpc_complete_worker_ai_turn_service'),0);assert.equal(count(s,'rpc_ai_test_record_usage_service'),1);
   assert.equal(s.bodies.length,1);await s.run();assert.equal(s.bodies.length,1);
+});
+test('Worker actual handler: prepared output rejects retired provider fields before any profile write',async()=>{
+  const base={assistantMessage:'Promena je u nacrtu.',safety:'ALLOW',patch:{},serviceChanges:[],
+    conversationIntent:{kind:'CONTINUE',evidence:''}};
+  for(const [field,output] of [
+    ['availabilityChange',{...base,availabilityChange:{kind:'NONE',scope:'NONE',evidence:''}}],
+    ['patch.availability',{...base,patch:{availability:null}}],
+    ['patch.tools',{...base,patch:{tools:[]}}],
+    ['patch.vehicles',{...base,patch:{vehicles:[]}}],
+    ['patch.location',{...base,patch:{location:{city:'Novi Sad'}}}],
+    ['patch.skills',{...base,patch:{skills:['Prevoz']}}],
+  ]){
+    const s=server({providerOutput:output});
+    const result=await s.run();
+    assert.equal(result.events.at(-1)?.kind,'safe_error',field);
+    assert.equal(count(s,'rpc_complete_worker_ai_turn_service'),0,field);
+    assert.equal(count(s,'rpc_ai_test_record_usage_service'),1,field);
+  }
 });
 test('Worker actual handler: bounded prepared envelopes allow snapshot overhead but reject oversized transport',async()=>{
   const accepted=server({preparedEnvelopeBytes:524289});

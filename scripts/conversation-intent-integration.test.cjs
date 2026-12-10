@@ -320,8 +320,8 @@ function providerNeed(kind, text, patch = {}) {
     conversationIntent: { kind, evidence: text }, ...patch };
 }
 function providerWorker(kind, text, patch = {}) {
-  return { assistantMessage: 'Proverite sledeći korak.', safety: 'ALLOW', patch: { availability: null },
-    availabilityChange: { kind: 'NONE', scope: 'NONE', evidence: '' }, serviceChanges: [], conversationIntent: { kind, evidence: text }, ...patch };
+  return { assistantMessage: 'Proverite sledeći korak.', safety: 'ALLOW', patch: {},
+    serviceChanges: [], conversationIntent: { kind, evidence: text }, ...patch };
 }
 
 test('NEED actual Edge: complete REMOTE draft keeps a genuine scope question through one confirmed turn', async()=>{
@@ -525,7 +525,7 @@ test('Worker actual Edge: adding explicit digital and physical work to a modeles
     {categoryId:id(25),label:'Kurirske dostave',parentId:null,isLeaf:true,aliases:[],modes:['ON_SITE']}];
   const output=providerWorker('WORKER_ADD_SERVICE',text,{
     assistantMessage:'Dodate su obe usluge. Sve je spremno za pregled.',
-    patch:{availability:null,bio:'Izrađujem prezentacije onlajn i nosim stvari pri selidbi. Nemam kombi.'},
+    patch:{bio:'Izrađujem prezentacije onlajn i nosim stvari pri selidbi. Nemam kombi.'},
     serviceChanges:[digital,physical].map(service=>({action:'ADD',service,replacement:'',evidence:text})),
     serviceModeChangesJson:JSON.stringify([{service:digital,modes:['REMOTE'],evidence:text,handoff:{required:false}},
       {service:physical,modes:['ON_SITE'],evidence:text}]),
@@ -654,7 +654,7 @@ test('Worker actual Edge: unchanged owned services need no repeated provider tax
   const text = 'Promenite ime u Ana.';
   const saved = [binding('Lektura', 'REMOTE', id(21), { required: false }), binding('Lektura', 'ON_SITE', id(21))];
   const result = await handlerHarness('WORKER', text, providerWorker('CONTINUE', text, {
-    patch: { availability: null, displayName: 'Ana' }, serviceModeChangesJson: '[]', taxonomyDecisions: [],
+    patch: { displayName: 'Ana' }, serviceModeChangesJson: '[]', taxonomyDecisions: [],
   }), { singlePass: true, skills: ['Lektura'], serviceModeContext: modeContext(saved), catalog: mutationCatalog }).run();
   const request = result.calls.find(call => call.name.endsWith(':streamGenerateContent')).args;
   assert.match(JSON.stringify(request.systemInstruction), /Omit unchanged owned saved\/draft identities; server revalidates and carries them/);
@@ -728,18 +728,27 @@ test('Worker actual Edge: removing the last saved service creates no replacement
   assertOnePaidAttempt(result);
 });
 
-test('Worker actual Edge: mismatched removals, stale evidence and legacy full-list overwrite keep existing services', async () => {
+test('Worker actual Edge: mismatched removals and stale evidence keep existing services', async () => {
   const text = 'Više ne radim selidbe.', base = ['Prevoz', 'Utovar'];
   for (const extra of [
     { serviceChanges: [{ action: 'REMOVE', service: 'Selidbe', replacement: '', evidence: text }] },
     { serviceChanges: [{ action: 'REMOVE', service: 'Prevoz', replacement: '', evidence: 'Ranije sam radio prevoz.' }] },
-    { patch: { availability: null, skills: ['Selidbe'], bio: 'Radim samo selidbe.' }, serviceChanges: [] },
   ]) {
     const result = await handlerHarness('WORKER', text, providerWorker('WORKER_REMOVE_SERVICE', text, extra), { skills: base }).run();
     assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify({ events: result.events, logs: result.logs }));
     assert.deepEqual(result.writes[0].args.p_output.patch, {});
     assert.equal(result.writes[0].args.p_output.safety, 'CLARIFY');
   }
+});
+
+test('Worker actual Edge: provider full-list skills cannot overwrite owned services', async () => {
+  const text = 'Više ne radim selidbe.';
+  const result = await handlerHarness('WORKER', text, providerWorker('WORKER_REMOVE_SERVICE', text, {
+    patch: { skills: ['Selidbe'], bio: 'Radim samo selidbe.' }, serviceChanges: [],
+  }), { skills: ['Prevoz', 'Utovar'] }).run();
+  assert.equal(result.events.at(-1)?.kind, 'safe_error');
+  assert.equal(result.writes.length, 0);
+  assert.equal(providerCalls(result, 'WORKER').length, 1);
 });
 
 test('Worker actual Edge: a recurring statement cannot become today-only availability even under a mislabeled DATED plan', async () => {
@@ -781,16 +790,16 @@ test('Worker actual Edge: paused now toggle is rejected without changing weekly 
   assert.equal(Object.hasOwn(result.events.at(-1), 'conversationIntent'), false);
 });
 
-test('Worker actual Edge: historical availability evidence cannot authorize a new calendar change', async () => {
+test('Worker actual Edge: historical availability fields reject the whole provider output', async () => {
   const previous = 'Sada sam dostupan.', text = 'Dodaj i prevode.';
   const result = await handlerHarness('WORKER', text, providerWorker('WORKER_ADD_SERVICE', text, {
     patch: { availability: { availableNow: true } },
     serviceChanges: [{ action: 'ADD', service: 'Prevođenje', replacement: '', evidence: text }],
     availabilityChange: { kind: 'PATCH', scope: 'NOW', evidence: previous },
   }), { skills: ['Lektura tekstova'], history: [{ role: 'USER', body: previous, id: id(55) }] }).run();
-  assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify({ events: result.events, logs: result.logs }));
-  assert.deepEqual(result.writes[0].args.p_output.patch, { skills: ['Lektura tekstova', 'Prevođenje'] });
-  assert.equal(result.writes[0].args.p_output.safety, 'ALLOW');
+  assert.equal(result.events.at(-1)?.kind, 'safe_error', JSON.stringify({ events: result.events, logs: result.logs }));
+  assert.equal(result.writes.length, 0);
+  assert.equal(providerCalls(result, 'WORKER').length, 1);
 });
 
 // Cross-domain intent metadata remains advisory for wire compatibility.
@@ -826,7 +835,7 @@ test('Worker actual Edge: finish-only keeps the exact owned mode and cannot inve
   const text='Mislim da smo sve završili.',service='Lektura',retained=binding(service,'REMOTE',id(21),{required:false});
   const output=providerWorker('WORKER_FINISH',text,{
     assistantMessage:'U redu, sada radite samo na lokaciji.',
-    patch:{availability:null,bio:'Izmišljena izmena',displayName:'Izmišljeno ime'},
+    patch:{bio:'Izmišljena izmena',displayName:'Izmišljeno ime'},
     serviceChanges:[{action:'ADD',service:'Košenje trave',replacement:'',evidence:text}],
     serviceModeChangesJson:JSON.stringify([{service,modes:['ON_SITE'],evidence:text}]),
     taxonomyDecisions:[reuseDecision(service,'ON_SITE',id(21))],
@@ -936,7 +945,7 @@ for (const scope of ['saved','draft']) test(`Worker actual Edge: historical quot
   const independent=binding('Košenje trave','ON_SITE',id(22));
   const output=providerWorker('CONTINUE',text,{
     assistantMessage:'Opis je dopunjen. Lekturu ponovo radite i na lokaciji i onlajn.',
-    patch:{availability:null,bio:'Imam deset godina iskustva.'},
+    patch:{bio:'Imam deset godina iskustva.'},
     serviceModeChangesJson:JSON.stringify([{service,modes:['REMOTE','ON_SITE'],evidence:previous}]),
     taxonomyDecisions:[reuseDecision(service,'REMOTE',id(21)),reuseDecision(service,'ON_SITE',id(21))],
   });
@@ -955,7 +964,7 @@ for (const scope of ['saved','draft']) test(`Worker actual Edge: historical quot
   // into the next turn: an omitted REMOTE hint would revive saved BOTH here.
   const nextText='Promenite ime u Ana.';
   const next=await handlerHarness('WORKER',nextText,providerWorker('CONTINUE',nextText,{
-    patch:{availability:null,displayName:'Ana'},serviceModeChangesJson:'[]',taxonomyDecisions:[],
+    patch:{displayName:'Ana'},serviceModeChangesJson:'[]',taxonomyDecisions:[],
   }),{singlePass:true,skills:[service,independent.service],revision:2,
     history:[{role:'USER',body:previous},{role:'USER',body:correction},{role:'USER',body:text},{role:'USER',body:nextText}],
     serviceModeContext:{...modeContext(baseline.savedServices,planBindings(result)),revision:2},catalog:mutationCatalog}).run();
@@ -971,7 +980,7 @@ test('Worker actual Edge: historical handoff cannot broaden a later owned exchan
   const oldHandoff={required:true,localExchange:{countryCode:'RS',city:'Beograd'}};
   const independent=binding('Košenje trave','ON_SITE',id(22));
   const result=await handlerHarness('WORKER',text,providerWorker('CONTINUE',text,{
-    assistantMessage:'Predaja je ponovo u Beogradu.',patch:{availability:null,bio:'Imam deset godina iskustva.'},
+    assistantMessage:'Predaja je ponovo u Beogradu.',patch:{bio:'Imam deset godina iskustva.'},
     serviceModeChangesJson:JSON.stringify([{service,modes:['REMOTE'],evidence:previous,handoff:oldHandoff}]),
     taxonomyDecisions:[reuseDecision(service,'REMOTE',id(21))],
   }),{singlePass:true,skills:[service,independent.service],
@@ -989,7 +998,7 @@ test('Worker actual Edge: rejected historical mode cannot remain in a proposed b
   const service='Lektura',previous='Lekturu radim i na lokaciji i onlajn.',text='Promenite ime u Ana.';
   const result=await handlerHarness('WORKER',text,providerWorker('CONTINUE',text,{
     assistantMessage:'Lekturu opet radite i na lokaciji. Kojim danima ste dostupni?',
-    patch:{availability:null,displayName:'Ana',bio:'Radim lekturu i na lokaciji i onlajn.'},
+    patch:{displayName:'Ana',bio:'Radim lekturu i na lokaciji i onlajn.'},
     serviceModeChangesJson:JSON.stringify([{service,modes:['ON_SITE','REMOTE'],evidence:previous}]),
     taxonomyDecisions:[reuseDecision(service,'ON_SITE',id(21)),reuseDecision(service,'REMOTE',id(21))],
   }),{singlePass:true,skills:[service],
@@ -1006,7 +1015,7 @@ test('Worker actual Edge: historical declaration of the same owned choices prese
   const service='Lektura',prior='Lekturu radim onlajn i na lokaciji, bez fizičke predaje.',text='U opisu napišite da imam deset godina iskustva.';
   const remote=binding(service,'REMOTE',id(21),{required:false}),onsite=binding(service,'ON_SITE',id(21));
   const result=await handlerHarness('WORKER',text,providerWorker('CONTINUE',text,{
-    patch:{availability:null,bio:'Imam deset godina iskustva.'},
+    patch:{bio:'Imam deset godina iskustva.'},
     serviceModeChangesJson:JSON.stringify([{service,modes:['ON_SITE','REMOTE'],evidence:prior,handoff:{required:false}}]),
     taxonomyDecisions:[reuseDecision(service,'REMOTE',id(21)),reuseDecision(service,'ON_SITE',id(21))],
   }),{singlePass:true,skills:[service],history:[{role:'USER',body:prior},{role:'USER',body:text}],
@@ -1023,7 +1032,7 @@ test('Worker actual Edge: current explicit mode and handoff correction still rep
   const text='Lekturu od sada radim i onlajn i na lokaciji. Lična predaja je isključivo u Beogradu.';
   const handoff={required:true,localExchange:{countryCode:'RS',city:'Beograd'}};
   const result=await handlerHarness('WORKER',text,providerWorker('CORRECTION',text,{
-    patch:{availability:null,bio:'Radim lekturu onlajn i na lokaciji. Lična predaja je u Beogradu.'},
+    patch:{bio:'Radim lekturu onlajn i na lokaciji. Lična predaja je u Beogradu.'},
     serviceModeChangesJson:JSON.stringify([{service,modes:['REMOTE','ON_SITE'],evidence:text,handoff}]),
     taxonomyDecisions:[reuseDecision(service,'REMOTE',id(21)),reuseDecision(service,'ON_SITE',id(21))],
   }),{singlePass:true,skills:[service],history:[{role:'USER',body:prior},{role:'USER',body:text}],
@@ -1045,7 +1054,7 @@ test('Worker actual Edge: an obsolete historical change cannot conceal a duplica
     const independent=binding('Košenje trave','ON_SITE',id(22));
     const result=await handlerHarness('WORKER',text,providerWorker('CORRECTION',text,{
       assistantMessage:'Lekturu sada radite na lokaciji. Sve je spremno za čuvanje.',
-      patch:{availability:null,bio:'Radim lekturu na lokaciji.'},
+      patch:{bio:'Radim lekturu na lokaciji.'},
       serviceModeChangesJson:JSON.stringify(changes),
       taxonomyDecisions:[reuseDecision(service,'REMOTE',id(21)),reuseDecision(service,'ON_SITE',id(21))],
     }),{singlePass:true,skills:[service,independent.service],
@@ -1067,7 +1076,7 @@ test('Worker actual Edge: ignoring a historical change never preserves an archiv
   const service='Lektura',previous='Lekturu radim i na lokaciji i onlajn.',text='Promenite ime u Ana.';
   const independent=binding('Košenje trave','ON_SITE',id(22));
   const result=await handlerHarness('WORKER',text,providerWorker('CONTINUE',text,{
-    patch:{availability:null,displayName:'Ana'},
+    patch:{displayName:'Ana'},
     serviceModeChangesJson:JSON.stringify([{service,modes:['ON_SITE','REMOTE'],evidence:previous}]),
     taxonomyDecisions:[reuseDecision(service,'ON_SITE',id(21)),reuseDecision(service,'REMOTE',id(21))],
   }),{singlePass:true,skills:[service,independent.service],

@@ -78,8 +78,7 @@ async function boundedJson(url: string, init: RequestInit, maximum: number, time
 export function workerProviderSchema() {
   const string = { type: 'STRING' };
   const obj = (properties: Record<string, unknown>, required: string[] = []) => ({ type: 'OBJECT', properties, ...(required.length ? { required } : {}) });
-  // New requests carry only active profile inputs. Frozen R06 requests keep
-  // their original schema; the transport boundary discards retired fields.
+  // Only active profile inputs may come from the provider, including on R06 replay.
   return withConversationIntentSchema(obj({ assistantMessage: string, safety: { type: 'STRING', enum: ['ALLOW','CLARIFY','REVIEW','BLOCK'],
     description:'Use shared safety rules. REVIEW means a safety concern, never profile preview.' },
     serviceChanges: workerServiceChangesSchema,
@@ -91,9 +90,8 @@ export function parseWorkerOutput(raw: unknown) {
   const value = object(raw);
   if (!value || !keys(value, ['assistantMessage','safety','patch']) || !text(value.assistantMessage,1200)
     || !['ALLOW','CLARIFY','REVIEW','BLOCK'].includes(value.safety) || !object(value.patch)
-    || Object.keys(value.patch).some(k => !['displayName','bio','skills','location','areaRequests'].includes(k))
+    || Object.keys(value.patch).some(k => !['displayName','bio','areaRequests'].includes(k))
     || new TextEncoder().encode(JSON.stringify(value)).byteLength > 131072) throw new Error('WORKER_AI_OUTPUT_INVALID');
-  if (object(value.patch.location) && Object.hasOwn(value.patch.location,'approximatePosition')) throw new Error('WORKER_AI_OUTPUT_INVALID');
   if(Object.hasOwn(value.patch,'areaRequests'))parseWorkerAreaRequests(value.patch.areaRequests);
   return value;
 }
@@ -455,14 +453,8 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           const guarded=guardInterviewIntentOutput(intentDecision.output,intentDecision,'WORKER');
           const extracted = needsWorkerTree ? takeSinglePassTaxonomy(guarded,fullCatalog) : {output:guarded,decisions:[]};
           taxonomyDecisions = extracted.decisions;
-          const {availabilityChange: _retiredAvailabilityChange,serviceChanges,providerCapacityChangesJson:capacityRaw,...parsed} = extracted.output;
+          const {serviceChanges,providerCapacityChangesJson:capacityRaw,...parsed} = extracted.output;
           providerCapacityChangesJson=capacityRaw;
-          // Frozen legacy requests may return retired keys. Drop them once at the transport boundary;
-          // never reinterpret ordinary dialogue or modify historical facts.
-          if (object(parsed.patch)) {
-            const {availability: _unchanged,tools: _tools,vehicles: _vehicles,...rest}=parsed.patch;
-            parsed.patch=rest;
-          }
           let classified = parsed;
           if (serviceModeContext && object(parsed)) {
             const {serviceModeChangesJson:changes,...remaining}=parsed;
@@ -543,7 +535,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
         // bounded persistence; explicit cancellation is still checked by SQL.
         const completionSignal=new AbortController().signal;
         if(Object.hasOwn(output.patch,'areaRequests')){
-          const {areaRequests,location:_legacyLocation,...independent}=output.patch;
+          const {areaRequests,...independent}=output.patch;
           output={...output,patch:independent};
           if(['ALLOW','CLARIFY'].includes(output.safety)){
             try{

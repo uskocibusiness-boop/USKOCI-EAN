@@ -77,7 +77,7 @@ test('semantic finish is Worker-only, requires actual user evidence and keeps th
     assert.equal(intentAllowsDomain(d,'WORKER',current),true);
     assert.equal(intentAllowsDomain(d,'NEED',current),false);
     const guarded=guardInterviewIntentOutput(d.output,d,'WORKER',current);
-    assert.deepEqual(guarded.patch,{availability:null});
+    assert.deepEqual(guarded.patch,{});
     assert.deepEqual(guarded.serviceChanges,[]);
     assert.equal(guarded.providerCapacityChangesJson,'[]');
     assert.equal(guarded.serviceModeChangesJson,'[{}]');

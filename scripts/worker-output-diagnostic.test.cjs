@@ -69,13 +69,14 @@ test('Worker diagnostic: top-level output rejection logs only a closed stage and
 });
 
 test('Worker diagnostic: empty areaRequests remains invalid and is not normalized into a save', async () => {
-  const result = await run(weeklyOutput({ conversationIntent:{kind:'WORKER_AREA',evidence:TEXT}, patch: { availability: AVAILABILITY, areaRequests: [] } }));
+  const result = await run(providerWorker('WORKER_AREA', TEXT, { patch: { areaRequests: [] }, taxonomyDecisions: [], serviceModeChangesJson: '[]' }));
   rejectedAfterOneDispatch(result, ['WORKER_OUTPUT_GATE', 'OUTPUT', 'AREA_SHAPE']);
 });
 
 test('Worker diagnostic: malformed area with private content never reaches logs or geocoding', async () => {
-  const result = await run(weeklyOutput({ conversationIntent:{kind:'WORKER_AREA',evidence:TEXT}, patch: { availability: AVAILABILITY,
-    areaRequests: [{ kind: 'CITY', countryCode: 'RS', query: PRIVATE, radiusKm: null, [PRIVATE_KEY]: PRIVATE }] } }));
+  const result = await run(providerWorker('WORKER_AREA', TEXT, { patch: {
+    areaRequests: [{ kind: 'CITY', countryCode: 'RS', query: PRIVATE, radiusKm: null, [PRIVATE_KEY]: PRIVATE }] },
+    taxonomyDecisions: [], serviceModeChangesJson: '[]' }));
   rejectedAfterOneDispatch(result, ['WORKER_OUTPUT_GATE', 'OUTPUT', 'AREA_SHAPE']);
   assert.equal(result.calls.some(call => /locationiq/i.test(call.url)), false);
 });
@@ -129,7 +130,7 @@ test('Worker provider request excludes the retired calendar from its schema and 
   privateLogsAbsent(result);
 });
 
-test('Worker ignores obsolete calendar operations while preserving a legitimate independent bio edit', async () => {
+test('Worker rejects obsolete calendar operations even beside a biography edit', async () => {
   const oldWindow='00000000-0000-4000-8000-000000000012';
   const text='Opis: Radim lekturu. Dostupan sam svakog dana od 8 do 22. Uklonite prethodno pogrešan termin samo za danas.';
   for(const calendar of [
@@ -141,10 +142,8 @@ test('Worker ignores obsolete calendar operations while preserving a legitimate 
       availabilityChange:{kind:'PATCH',scope:'MIXED',evidence:text},
       taxonomyDecisions:[],serviceModeChangesJson:'[]',
     }),{singlePass:true,skills:['Lektura tekstova']}).run();
-    assert.equal(result.events.at(-1).kind,'final');
-    assert.equal(result.writes.length,1);
-    assert.equal(result.writes[0].args.p_output.safety,'ALLOW');
-    assert.deepEqual(result.writes[0].args.p_output.patch,{bio:'Radim lekturu.'},'the prior dated window is not removed');
+    assert.equal(result.events.at(-1).kind,'safe_error');
+    assert.equal(result.writes.length,0);
     assert.equal(result.calls.filter(call=>call.name.endsWith(':streamGenerateContent')).length,1,'no repair model call');
     privateLogsAbsent(result);
   }
@@ -205,7 +204,7 @@ test('Worker diagnostic: local JSON catch is closed even when diagnostics themse
   }
 });
 
-test('legacy profile keys are discarded at the real Worker boundary without rewriting the description or reply', async () => {
+test('retired profile keys are rejected at the real Worker boundary', async () => {
   const text='Imam sopstveni alat.';
   const reply='Opis možete da pregledate i dopunite.';
   // Compare otherwise identical turns. Independent readiness/mode validation
@@ -219,18 +218,14 @@ test('legacy profile keys are discarded at the real Worker boundary without rewr
   assert.deepEqual(clean.writes[0].args.p_output.patch,{bio:text});
   for (const legacy of [{tools:['alat']},{vehicles:['kombi']},{tools:[],vehicles:[]}]) {
     const result=await fixture(legacy);
-    assert.equal(result.events.at(-1).kind,'final');
-    assert.equal(result.writes.length,1);
-    assert.deepEqual(result.writes[0].args.p_output.patch,{bio:text});
-    assert.equal(result.writes[0].args.p_output.assistantMessage,clean.writes[0].args.p_output.assistantMessage);
-    assert.doesNotMatch(result.writes[0].args.p_output.assistantMessage,/alat|vozilo|kombi/i);
+    assert.equal(result.events.at(-1).kind,'safe_error');
+    assert.equal(result.writes.length,0);
     privateLogsAbsent(result);
   }
 });
 
 test('new Worker response omits retired fields and still persists one independent edit',async()=>{
   const output=providerWorker('WORKER_BIO', 'Radim lekturu.', {assistantMessage:'U redu.',patch:{bio:'Radim lekturu.'},taxonomyDecisions:[],serviceModeChangesJson:'[]'});
-  delete output.availabilityChange;
   const result=await handlerHarness('WORKER','Radim lekturu.',output,{singlePass:true,skills:['Lektura tekstova']}).run();
   assert.equal(result.events.at(-1).kind,'final');
   assert.equal(result.writes.length,1);
@@ -250,9 +245,9 @@ test('Worker territory resolution never authors or appends a biography',async()=
   const code=ts.transpileModule('async function run(output,resolveWorkerAreas,Deno,boundedJson,completionSignal,ownedAreas,workerAreaFailureReply){let areaCheckFailed=false;'+nodes[0].getText(ast)+';return output;}',{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
   const run=new Function(code+';return run;')();
   const areas=[{kind:'CITY',city:'Novi Sad'},{kind:'CITY',city:'Beograd'}];
-  for(const patch of [{areaRequests:areas,displayName:'Ana'},{areaRequests:areas,bio:'Radim lekturu.'},{areaRequests:areas,bio:'Radim lekturu u Novom Sadu.'},{areaRequests:areas,bio:'',location:{city:'stari'},skills:['Lektura']}]) {
+  for(const patch of [{areaRequests:areas,displayName:'Ana'},{areaRequests:areas,bio:'Radim lekturu.'},{areaRequests:areas,bio:'Radim lekturu u Novom Sadu.'},{areaRequests:areas,bio:'',skills:['Lektura']}]) {
     const out=await run({safety:'ALLOW',patch,assistantMessage:'U redu.'},async()=>areas,{env:{get:()=>undefined}},null,null,[],()=>{throw Error('unexpected failure')});
-    const {areaRequests,location,...independent}=patch;
+    const {areaRequests,...independent}=patch;
     assert.deepEqual(out.patch,{...independent,workAreas:areas});assert.equal(out.assistantMessage,'U redu.');
   }
   const fail=await run({safety:'ALLOW',patch:{areaRequests:areas,bio:'Novo područje.',displayName:'Ana',skills:['Lektura']},assistantMessage:'U redu.'},async()=>{throw Error('WORKER_AREA_UNAVAILABLE')},{env:{get:()=>undefined}},null,null,[],()=> 'Proverite područje.');
