@@ -8,6 +8,9 @@ const { PGlite } = require('@electric-sql/pglite');
 
 const root = path.join(__dirname, '..');
 const sqlDir = path.join(__dirname, 'sql');
+const snapshotDir = path.join(root, 'supabase/schema/current');
+const packageSql = fs.readFileSync(path.join(sqlDir, 'worker_v2_review_activation_integrated_20261211.candidate.sql'), 'utf8');
+const integrated = packageSql.replace(/DO \$source_only\$ BEGIN[\s\S]*?END \$source_only\$;/, '');
 const stages = [
   ['projection', 'private.taxonomy_review_candidate_projection_v2__bb83432f7d52dae0.sql', 'taxonomy_v2_projection_legacy_retirement_20261210.candidate.sql'],
   ['ordinary', 'public.rpc_prepare_worker_ai_review_taxonomy__dd9797ee820e200c.sql', 'worker_v2_ordinary_review_legacy_retirement_20261211.candidate.sql'],
@@ -24,12 +27,13 @@ const fingerprint = 'f'.repeat(64);
 
 function stageSql() {
   return stages.map(([name, snapshot, candidate]) => {
-    const original = fs.readFileSync(path.join(root, 'supabase/schema/current', snapshot), 'utf8');
+    const original = fs.readFileSync(path.join(snapshotDir, snapshot), 'utf8');
     const sourceOnly = fs.readFileSync(path.join(sqlDir, candidate), 'utf8');
-    const integrated = sourceOnly.replace(/DO \$source_only\$ BEGIN[\s\S]*?END \$source_only\$;/, '');
-    assert.notEqual(integrated, sourceOnly, `${name} has an execution fence`);
-    assert.match(integrated, /PREIMAGE_MISMATCH/, `${name} retains its exact preimage guard`);
-    return { name, original, sourceOnly, integrated };
+    const functionName = snapshot.split('__')[0];
+    const definition = sourceOnly.match(new RegExp(`CREATE OR REPLACE FUNCTION ${functionName.replaceAll('.', '\\.')}\\([\\s\\S]*?\\$function\\$;`));
+    assert.ok(definition, `${name} has one complete staged definition`);
+    assert.ok(integrated.includes(definition[0]), `${name} staged definition is present unchanged in the package`);
+    return { name, original };
   });
 }
 
@@ -62,7 +66,6 @@ async function fixture() {
         OR $3#>>'{0,mode}' IS DISTINCT FROM 'REMOTE' THEN
         RAISE EXCEPTION 'BAD_TYPED_CAPTURE'; END IF; RETURN $1; END$$;
     CREATE FUNCTION private.taxonomy_preserve_review_handoff_v1(jsonb,uuid,uuid) RETURNS jsonb LANGUAGE plpgsql AS $$BEGIN RAISE EXCEPTION 'LEGACY_HANDOFF_CALLED'; END$$;
-    CREATE FUNCTION private.worker_remote_review_ready_v1(jsonb) RETURNS boolean LANGUAGE plpgsql AS $$BEGIN RAISE EXCEPTION 'LEGACY_REMOTE_REVIEW_CALLED'; END$$;
     CREATE FUNCTION private.worker_remote_only_activation_ready_v1(uuid,text[]) RETURNS boolean LANGUAGE plpgsql AS $$BEGIN RAISE EXCEPTION 'LEGACY_REMOTE_ACTIVATION_CALLED'; END$$;
     CREATE FUNCTION private.taxonomy_admission_fingerprint_v1() RETURNS text LANGUAGE plpgsql AS $$BEGIN RAISE EXCEPTION 'LEGACY_FINGERPRINT_CALLED'; END$$;
     CREATE FUNCTION private.taxonomy_risk_triage_v1(text) RETURNS text LANGUAGE plpgsql AS $$BEGIN RAISE EXCEPTION 'LEGACY_TRIAGE_CALLED'; END$$;
@@ -99,12 +102,32 @@ async function fixture() {
   return db;
 }
 
+async function installSnapshot(db) {
+  const sql = stageSql();
+  await db.exec(fs.readFileSync(path.join(snapshotDir,
+    'private.worker_remote_review_ready_v1__e33117382d84e797.sql'), 'utf8'));
+  for (const stage of sql) await db.exec(stage.original);
+}
+
 test('staged typed projection, ordinary review, confirmed review and activation replay together', async () => {
   const db = await fixture();
   try {
-    const sql = stageSql();
-    for (const stage of sql) await db.exec(stage.original);
-    for (const stage of sql) await db.exec(stage.integrated);
+    assert.notEqual(packageSql, integrated, 'package has an execution fence');
+    assert.match(packageSql, /WORKER_V2_INTEGRATED_SOURCE_ONLY_R10_REQUIRED/);
+    const helperReferences = fs.readdirSync(snapshotDir).filter((file) => file.endsWith('.sql') &&
+      fs.readFileSync(path.join(snapshotDir, file), 'utf8').includes('worker_remote_review_ready_v1(')).sort();
+    assert.deepEqual(helperReferences, [
+      'private.complete_worker_profile_v1__8a0e79778ffb80b8.sql',
+      'private.worker_remote_review_ready_v1__e33117382d84e797.sql',
+      'public.rpc_prepare_worker_ai_review_taxonomy__dd9797ee820e200c.sql',
+      'public.rpc_prepare_worker_ai_review_taxonomy_confirmed__82fdb3d56680ef9b.sql',
+    ]);
+    await installSnapshot(db);
+    await assert.rejects(db.exec(packageSql), /WORKER_V2_INTEGRATED_SOURCE_ONLY_R10_REQUIRED/);
+    await db.exec(integrated);
+    assert.equal((await db.query("SELECT to_regprocedure('private.worker_remote_review_ready_v1(jsonb)') AS oid")).rows[0].oid, null);
+    await assert.rejects(db.exec(integrated), /WORKER_V2_INTEGRATED_PREIMAGE_MISMATCH/);
+    await db.exec('ROLLBACK');
 
     const pending = (await db.query('SELECT public.rpc_prepare_worker_ai_review_taxonomy($1,1,true) AS doc',
       [conversation])).rows[0].doc;
@@ -148,5 +171,20 @@ test('staged typed projection, ordinary review, confirmed review and activation 
     const status = (await db.query('SELECT profile_status FROM public.app_profiles WHERE id=$1', [profile])).rows[0];
     assert.equal(status.profile_status, 'ACTIVE');
     assert.equal((await db.query('SELECT count(*)::int AS n FROM private.worker_ai_reviews')).rows[0].n, 5);
+  } finally { await db.close(); }
+});
+
+test('unexpected helper caller aborts the integrated transaction before retirement', async () => {
+  const db = await fixture();
+  try {
+    await installSnapshot(db);
+    await db.exec(`CREATE FUNCTION private.unexpected_remote_caller(jsonb) RETURNS boolean
+      LANGUAGE sql AS $$SELECT private.worker_remote_review_ready_v1($1)$$`);
+    await assert.rejects(db.exec(integrated), /WORKER_REMOTE_REVIEW_HELPER_STILL_REFERENCED/);
+    await db.exec('ROLLBACK');
+    assert.notEqual((await db.query("SELECT to_regprocedure('private.worker_remote_review_ready_v1(jsonb)') AS oid")).rows[0].oid, null);
+    assert.equal((await db.query(`SELECT md5(pg_get_functiondef(
+      'public.rpc_prepare_worker_ai_review_taxonomy(uuid,integer,boolean)'::regprocedure)) AS digest`)).rows[0].digest,
+    '849ab0e7a7234886df50419867e7db93');
   } finally { await db.close(); }
 });
