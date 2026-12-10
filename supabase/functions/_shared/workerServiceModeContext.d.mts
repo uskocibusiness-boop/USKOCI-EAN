@@ -12,10 +12,6 @@ export type WorkerModeRequest = {service: string; modes: Array<'REMOTE' | 'ON_SI
 export function workerModeRequests(serviceModeChangesJson: unknown, context: {messages: Array<{role: string; body?: unknown}>},
   offered: ReadonlyMap<string, unknown>): Map<string, WorkerModeRequest>;
 export function workerFinishModeChanges(serviceModeChangesJson: unknown, context: Record<string, any>, currentText: string): string;
-export function recoverWorkerExistingIdentity(input: {
-  raw: Record<string, any>; inspection: any; context: Record<string, any>;
-  modeContext: WorkerServiceModeContext; catalog: any;
-}): {output: Record<string, any>; recoveredCount: number};
 export function preserveWorkerServiceModes(input: {
   raw: Record<string, any>; hints: Record<string, any>[]; context: Record<string, any>;
   modeContext: WorkerServiceModeContext; catalog: any;
