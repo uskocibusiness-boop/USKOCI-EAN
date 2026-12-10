@@ -106,7 +106,7 @@ function workerRuntimeContext(context: Record<string, any>, now: string) {
   // The model needs human work constraints, not geocoder/source coordinates or
   // persistence identities. Keep the original context for server admission.
   const areasForModel = Array.isArray(workAreas) ? workAreas.map(area => ({
-    kind: area.kind, countryCode: area.countryCode, city: area.city, radiusKm: area.radiusKm,
+    kind: area.kind, countryCode: area.countryCode, label: area.label, city: area.city, radiusKm: area.radiusKm,
   })) : undefined;
   const personalCandidate = { displayName, bio, skills,
     ...(areasForModel ? {workAreas: areasForModel} : {}) };
