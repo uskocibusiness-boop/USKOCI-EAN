@@ -9,7 +9,7 @@ const { PGlite } = require('@electric-sql/pglite');
 
 const root = path.join(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'supabase/schema/current/private.complete_worker_profile_v1__8a0e79778ffb80b8.sql'), 'utf8');
-const candidate = fs.readFileSync(path.join(__dirname, 'sql/worker_v2_activation_legacy_retirement_20261210.candidate.sql'), 'utf8');
+const candidate = fs.readFileSync(path.join(__dirname, 'sql/worker_v2_review_activation_integrated_20261211.candidate.sql'), 'utf8');
 const start = candidate.indexOf('CREATE OR REPLACE FUNCTION private.complete_worker_profile_v1(');
 const end = candidate.indexOf('$function$;', start);
 assert.ok(start > 0 && end > start);
@@ -74,13 +74,13 @@ async function activate(db) {
 }
 
 test('source-only fence and complete definition keep legacy helpers out of V2 activation', async () => {
-  assert.match(candidate, /WORKER_V2_ACTIVATION_SOURCE_ONLY_INTEGRATED_R10_REQUIRED/);
-  assert.match(candidate, /WORKER_V2_ACTIVATION_PREIMAGE_MISMATCH/);
+  assert.match(candidate, /WORKER_V2_INTEGRATED_SOURCE_ONLY_R10_REQUIRED/);
+  assert.match(candidate, /WORKER_V2_INTEGRATED_PREIMAGE_MISMATCH/);
   assert.ok(candidate.includes(crypto.createHash('md5').update(source).digest('hex')));
   assert.doesNotMatch(replacement, /worker_remote_only_activation_ready_v1|worker_remote_review_ready_v1|taxonomy_admission_fingerprint_v1/);
   const db = await fixture();
   try {
-    await assert.rejects(db.exec(candidate), /WORKER_V2_ACTIVATION_SOURCE_ONLY_INTEGRATED_R10_REQUIRED/);
+    await assert.rejects(db.exec(candidate), /WORKER_V2_INTEGRATED_SOURCE_ONLY_R10_REQUIRED/);
     assert.equal(await activate(db), 'ACTIVE');
   } finally { await db.close(); }
 });

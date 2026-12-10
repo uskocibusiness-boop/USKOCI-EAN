@@ -9,7 +9,7 @@ const { PGlite } = require('@electric-sql/pglite');
 
 const root = path.join(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'supabase/schema/current/private.taxonomy_review_candidate_projection_v2__bb83432f7d52dae0.sql'), 'utf8');
-const candidate = fs.readFileSync(path.join(__dirname, 'sql/taxonomy_v2_projection_legacy_retirement_20261210.candidate.sql'), 'utf8');
+const candidate = fs.readFileSync(path.join(__dirname, 'sql/worker_v2_review_activation_integrated_20261211.candidate.sql'), 'utf8');
 const start = candidate.indexOf('CREATE OR REPLACE FUNCTION private.taxonomy_review_candidate_projection_v2(');
 const end = candidate.indexOf('END $function$;', start);
 assert.ok(start > 0 && end > start, 'full static function definition exists');
@@ -55,7 +55,7 @@ async function project(db) {
 }
 
 test('candidate is fenced and pinned to the exact current function', async () => {
-  assert.match(candidate, /TAXONOMY_V2_PROJECTION_SOURCE_ONLY_INTEGRATED_R10_REQUIRED/);
+  assert.match(candidate, /WORKER_V2_INTEGRATED_SOURCE_ONLY_R10_REQUIRED/);
   assert.match(candidate, /CATALOG_TREE_V2_REQUIRED/);
   assert.ok(candidate.includes(crypto.createHash('md5').update(source).digest('hex')));
   const normalized = replacement.replace(/\r\n/g, '\n');
@@ -65,7 +65,7 @@ test('candidate is fenced and pinned to the exact current function', async () =>
   const db = await fixture();
   try {
     await db.exec(source);
-    await assert.rejects(db.exec(candidate), /TAXONOMY_V2_PROJECTION_SOURCE_ONLY_INTEGRATED_R10_REQUIRED/);
+    await assert.rejects(db.exec(candidate), /WORKER_V2_INTEGRATED_SOURCE_ONLY_R10_REQUIRED/);
     assert.equal((await project(db)).status, 'PENDING_CLASSIFICATION');
   } finally { await db.close(); }
 });

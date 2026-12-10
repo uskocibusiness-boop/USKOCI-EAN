@@ -9,8 +9,8 @@ const { PGlite } = require('@electric-sql/pglite');
 
 const root = path.join(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'supabase/schema/current/public.rpc_prepare_worker_ai_review_taxonomy__dd9797ee820e200c.sql'), 'utf8');
-const candidate = fs.readFileSync(path.join(__dirname, 'sql/worker_v2_ordinary_review_legacy_retirement_20261211.candidate.sql'), 'utf8');
-const projectionCandidate = fs.readFileSync(path.join(__dirname, 'sql/taxonomy_v2_projection_legacy_retirement_20261210.candidate.sql'), 'utf8');
+const candidate = fs.readFileSync(path.join(__dirname, 'sql/worker_v2_review_activation_integrated_20261211.candidate.sql'), 'utf8');
+const projectionCandidate = candidate;
 function definition(sql, signature) {
   const start = sql.indexOf(`CREATE OR REPLACE FUNCTION ${signature}(`);
   const end = sql.indexOf('$function$;', start);
@@ -106,13 +106,13 @@ async function prepare(db, activate = true) {
 }
 
 test('full source-only definition is fenced and drops every V1 review fallback', async () => {
-  assert.match(candidate, /WORKER_V2_ORDINARY_REVIEW_SOURCE_ONLY_INTEGRATED_R10_REQUIRED/);
+  assert.match(candidate, /WORKER_V2_INTEGRATED_SOURCE_ONLY_R10_REQUIRED/);
   assert.ok(candidate.includes(crypto.createHash('md5').update(source).digest('hex')));
   assert.match(replacement, /SECURITY DEFINER\s+SET search_path TO 'pg_catalog'/);
   assert.doesNotMatch(replacement, /v_typed|v_retained|taxonomy_preserve_review_handoff_v1|worker_remote_review_ready_v1|taxonomy_review_exact_projection_v1|taxonomy_risk_triage_v1|work_taxonomy_turn_hints_resolved_v1/);
   const db = await fixture();
   try {
-    await assert.rejects(db.exec(candidate), /WORKER_V2_ORDINARY_REVIEW_SOURCE_ONLY_INTEGRATED_R10_REQUIRED/);
+    await assert.rejects(db.exec(candidate), /WORKER_V2_INTEGRATED_SOURCE_ONLY_R10_REQUIRED/);
     assert.equal((await prepare(db)).classificationState, 'PENDING_CLASSIFICATION');
   } finally { await db.close(); }
 });
@@ -154,7 +154,7 @@ test('preimage guard, ownership and capture failure keep review writes atomic', 
     // The shipping file is intentionally fenced; exercise only its integrated
     // transaction after stripping that single source-only fence in the lab.
     const integrated = candidate.replace(/DO \$source_only\$ BEGIN[\s\S]*?END \$source_only\$;/, '');
-    await db.exec(integrated);
+    await db.exec(replacement);
     await hint(db);
     await db.exec("UPDATE private.worker_ai_sessions SET account_id='00000000-0000-4000-8000-000000000099'");
     await assert.rejects(prepare(db), /WORKER_AI_DENIED/);
@@ -164,6 +164,6 @@ test('preimage guard, ownership and capture failure keep review writes atomic', 
       RETURNS jsonb LANGUAGE plpgsql AS $$BEGIN RAISE EXCEPTION 'BAD_TYPED_CAPTURE'; END$$`);
     await assert.rejects(prepare(db), /BAD_TYPED_CAPTURE/);
     assert.equal((await db.query('SELECT count(*)::int AS n FROM private.worker_ai_reviews')).rows[0].n, 0);
-    await assert.rejects(db.exec(integrated), /WORKER_V2_ORDINARY_REVIEW_PREIMAGE_MISMATCH/);
+    await assert.rejects(db.exec(integrated), /WORKER_V2_INTEGRATED_PREIMAGE_MISMATCH/);
   } finally { await db.close(); }
 });

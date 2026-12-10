@@ -12,10 +12,10 @@ const snapshotDir = path.join(root, 'supabase/schema/current');
 const packageSql = fs.readFileSync(path.join(sqlDir, 'worker_v2_review_activation_integrated_20261211.candidate.sql'), 'utf8');
 const integrated = packageSql.replace(/DO \$source_only\$ BEGIN[\s\S]*?END \$source_only\$;/, '');
 const stages = [
-  ['projection', 'private.taxonomy_review_candidate_projection_v2__bb83432f7d52dae0.sql', 'taxonomy_v2_projection_legacy_retirement_20261210.candidate.sql'],
-  ['ordinary', 'public.rpc_prepare_worker_ai_review_taxonomy__dd9797ee820e200c.sql', 'worker_v2_ordinary_review_legacy_retirement_20261211.candidate.sql'],
-  ['confirmed', 'public.rpc_prepare_worker_ai_review_taxonomy_confirmed__82fdb3d56680ef9b.sql', 'worker_v2_confirmed_review_legacy_retirement_20261211.candidate.sql'],
-  ['activation', 'private.complete_worker_profile_v1__8a0e79778ffb80b8.sql', 'worker_v2_activation_legacy_retirement_20261210.candidate.sql'],
+  ['projection', 'private.taxonomy_review_candidate_projection_v2__bb83432f7d52dae0.sql'],
+  ['ordinary', 'public.rpc_prepare_worker_ai_review_taxonomy__dd9797ee820e200c.sql'],
+  ['confirmed', 'public.rpc_prepare_worker_ai_review_taxonomy_confirmed__82fdb3d56680ef9b.sql'],
+  ['activation', 'private.complete_worker_profile_v1__8a0e79778ffb80b8.sql'],
 ];
 const account = '00000000-0000-4000-8000-000000000001';
 const profile = '00000000-0000-4000-8000-000000000002';
@@ -26,13 +26,11 @@ const service = 'Popravka bicikla';
 const fingerprint = 'f'.repeat(64);
 
 function stageSql() {
-  return stages.map(([name, snapshot, candidate]) => {
+  return stages.map(([name, snapshot]) => {
     const original = fs.readFileSync(path.join(snapshotDir, snapshot), 'utf8');
-    const sourceOnly = fs.readFileSync(path.join(sqlDir, candidate), 'utf8');
     const functionName = snapshot.split('__')[0];
-    const definition = sourceOnly.match(new RegExp(`CREATE OR REPLACE FUNCTION ${functionName.replaceAll('.', '\\.')}\\([\\s\\S]*?\\$function\\$;`));
-    assert.ok(definition, `${name} has one complete staged definition`);
-    assert.ok(integrated.includes(definition[0]), `${name} staged definition is present unchanged in the package`);
+    const definitions = [...integrated.matchAll(new RegExp(`CREATE OR REPLACE FUNCTION ${functionName.replaceAll('.', '\\.')}\\([\\s\\S]*?\\$function\\$;`, 'g'))];
+    assert.equal(definitions.length, 1, `${name} has one complete definition in the package`);
     return { name, original };
   });
 }

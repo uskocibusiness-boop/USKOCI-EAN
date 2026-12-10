@@ -9,7 +9,7 @@ const { PGlite } = require('@electric-sql/pglite');
 
 const root = path.join(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'supabase/schema/current/public.rpc_prepare_worker_ai_review_taxonomy_confirmed__82fdb3d56680ef9b.sql'), 'utf8');
-const candidate = fs.readFileSync(path.join(__dirname, 'sql/worker_v2_confirmed_review_legacy_retirement_20261211.candidate.sql'), 'utf8');
+const candidate = fs.readFileSync(path.join(__dirname, 'sql/worker_v2_review_activation_integrated_20261211.candidate.sql'), 'utf8');
 const start = candidate.indexOf('CREATE OR REPLACE FUNCTION public.rpc_prepare_worker_ai_review_taxonomy_confirmed(');
 const end = candidate.indexOf('$function$;', start);
 assert.ok(start > 0 && end > start, 'complete function definition');
@@ -88,13 +88,13 @@ async function prepare(db, mode = 'REMOTE', activate = true) {
 }
 
 test('source-only fence and exact preimage protect the full typed review definition', async () => {
-  assert.match(candidate, /WORKER_V2_CONFIRMED_REVIEW_SOURCE_ONLY_INTEGRATED_R10_REQUIRED/);
+  assert.match(candidate, /WORKER_V2_INTEGRATED_SOURCE_ONLY_R10_REQUIRED/);
   assert.ok(candidate.includes(crypto.createHash('md5').update(source).digest('hex')));
   assert.match(replacement, /SECURITY DEFINER\s+SET search_path TO 'pg_catalog'/);
   assert.doesNotMatch(replacement, /taxonomy_preserve_review_handoff_v1|worker_remote_review_ready_v1|v_typed/);
   const db = await fixture();
   try {
-    await assert.rejects(db.exec(candidate), /WORKER_V2_CONFIRMED_REVIEW_SOURCE_ONLY_INTEGRATED_R10_REQUIRED/);
+    await assert.rejects(db.exec(candidate), /WORKER_V2_INTEGRATED_SOURCE_ONLY_R10_REQUIRED/);
     assert.equal((await prepare(db)).classificationState, 'READY');
   } finally { await db.close(); }
 });
