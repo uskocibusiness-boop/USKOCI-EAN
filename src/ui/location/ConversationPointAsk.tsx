@@ -12,7 +12,7 @@ import { V2Action as Button } from '../v2/V2Action';
 import { LocationPointEditor, type PointPrompt } from './LocationPointEditor';
 import type { LocationDialogueRequest, LocationDialogueResult } from '../../contracts/locationDialogue';
 import { useConfirmSheet } from '../system/ConfirmSheet';
-import { geographyWithPinPlace, heldDeclinedPoint, holdDeclinedPoint, movedPointNeedsPlaceCheck, releaseDeclinedPoints } from './publicPlaceCheck';
+import { confirmedAddressChanged, geographyWithPinPlace, heldDeclinedPoint, holdDeclinedPoint, movedPointNeedsPlaceCheck, releaseDeclinedPoints } from './publicPlaceCheck';
 import type { NeedTaskGeography } from '../../contracts/needFactsV2';
 import type { LocationReversePlace } from '../../data/configuredLocationResolver';
 import { sys } from '../system/tokens';
@@ -189,9 +189,9 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
     // Route/area-wide private text is not replaced by one of its component points.
     const start = all.find(point => point.slot === 'start');
     const savedStart = baseline.current.find(point => point.slot === 'start');
-    const changedStart = start && (!savedStart || pointKey(start) !== pointKey(savedStart));
+    const changedStart = confirmedAddressChanged(savedStart, start);
     const exactAddress = geographyToSave.mode === 'STATIONARY' && changedStart
-      ? start.address?.trim() || null : current.value.exactAddress;
+      ? start?.address?.trim() || null : current.value.exactAddress;
     setState({ kind: 'SAVING', review: current });
     const value = { taskCountryCode, geography: geographyToSave, exactAddress,
       accessNotes: current.value.accessNotes,

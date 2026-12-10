@@ -6,7 +6,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const {createHarness,ROOT}=require('./ux-component-harness.cjs');
-const {publicPlaceText,movedPointNeedsPlaceCheck}=createHarness().load('src/ui/location/publicPlaceCheck.ts');
+const {publicPlaceText,movedPointNeedsPlaceCheck,confirmedAddressChanged}=createHarness().load('src/ui/location/publicPlaceCheck.ts');
 const P=(slot,lat,lng,address)=>({slot,latitudeE6:lat,longitudeE6:lng,origin:{kind:'MANUAL_PIN'},...(address?{address}:{})});
 const stationary={mode:'STATIONARY',start:{area:'Detelinara',city:'Novi Sad'}};
 
@@ -141,12 +141,27 @@ test('A->B: one moved end changes only its place; the private address of a route
  assert.equal(pinOnlyLocationChange(before,loc({...route,start:{city:'Novi Sad',area:'Detelinara'}},[P('start',1,1),P('end',3,3)],null)),false,'the unmoved start keeps its place');
  assert.equal(pinOnlyLocationChange(before,loc({...route,end:{city:'Beograd',area:'Vračar'}},[P('start',1,1),P('end',3,3)],'X 1')),false);
 });
+test('correcting the address at the same confirmed pin updates only the worksite address',()=>{
+ const beforePoint=P('start',45260000,19810000,'Stara ulica 1');
+ const afterPoint=P('start',45260000,19810000,'Nova ulica 3');
+ const before=loc(stationary,[beforePoint],'Stara ulica 1');
+ const after=loc(stationary,[afterPoint],'Nova ulica 3');
+ assert.equal(confirmedAddressChanged(beforePoint,afterPoint),true);
+ assert.equal(confirmedAddressChanged(beforePoint,{...beforePoint,origin:{kind:'PROVIDER_CANDIDATE'}}),false,
+   'changing point metadata alone cannot clear the confirmed address');
+ assert.equal(pinOnlyLocationChange(before,after),true);
+ assert.equal(pinOnlyLocationChange(before,{...after,exactAddress:'Nevezana adresa 8'}),false,
+   'the exact address must be the newly confirmed point address');
+ assert.equal(pinOnlyLocationChange(before,{...after,geography:{mode:'STATIONARY',start:{city:'Beograd'}}}),false,
+   'an address-only correction cannot silently change the public place');
+});
 test('the review screen uses the pin rule and the review form saves the moved worksite address with the binding',()=>{
  const screen=fs.readFileSync(path.join(ROOT,'src/app/(app)/pregled-zadatka.tsx'),'utf8');
  assert.match(screen,/\|\| !pinOnlyLocationChange\(base, next\)\) return;/);
  assert.doesNotMatch(screen,/JSON\.stringify\(base\.geography\) !== JSON\.stringify\(next\.geography\)/);
  const form=fs.readFileSync(path.join(ROOT,'src/ui/location/NeedLocationForm.tsx'),'utf8');
- assert.match(form,/const exactAddress = savedGeography\.mode === 'STATIONARY' && startMoved \? start\.address\?\.trim\(\) \|\| null : review\.value\.exactAddress;/);
+ assert.match(form,/const startMoved = confirmedAddressChanged\(savedStart, start\);/);
+ assert.match(form,/const exactAddress = savedGeography\.mode === 'STATIONARY' && startMoved \? start\?\.address\?\.trim\(\) \|\| null : review\.value\.exactAddress;/);
  assert.match(form,/binding: \{ taskCountryCode: country, geography: savedGeography, exactAddress \}/);
 });
 test('Gemini keeps the place out of the public title and description (one source: the public place)',()=>{

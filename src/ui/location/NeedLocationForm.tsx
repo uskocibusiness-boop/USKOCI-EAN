@@ -13,7 +13,7 @@ import { LocationChoice, LocationDetails } from './LocationControls';
 import { countryName, selectableCountry, useCountryOptions, type CountryOptions } from './CountryField';
 import { LocationPointEditor } from './LocationPointEditor';
 import { normalizedPlaceText } from './placeText';
-import { geographyWithPinPlace, movedPointNeedsPlaceCheck } from './publicPlaceCheck';
+import { confirmedAddressChanged, geographyWithPinPlace, movedPointNeedsPlaceCheck } from './publicPlaceCheck';
 import { useConfirmSheet } from '../system/ConfirmSheet';
 import type { createConfiguredLocationResolver } from '../../data/configuredLocationResolver';
 import { useSyncRef } from '../../hooks/useSyncRef';
@@ -125,8 +125,8 @@ function PointConfirmation({ review, busy, uncertain, onSave, resolver, onEditIn
     // One worksite has one private address: a moved start pin carries its own (as in the conversation's point sheet).
     const start = live.current.points.find(point => point.slot === 'start');
     const savedStart = restored?.points.find(point => point.slot === 'start');
-    const startMoved = !!start && (!savedStart || savedStart.latitudeE6 !== start.latitudeE6 || savedStart.longitudeE6 !== start.longitudeE6);
-    const exactAddress = savedGeography.mode === 'STATIONARY' && startMoved ? start.address?.trim() || null : review.value.exactAddress;
+    const startMoved = confirmedAddressChanged(savedStart, start);
+    const exactAddress = savedGeography.mode === 'STATIONARY' && startMoved ? start?.address?.trim() || null : review.value.exactAddress;
     const checked = normalizeNeedLocation({ ...review.value, geography: savedGeography, exactAddress, resolvedLocation: { version: 1,
       binding: { taskCountryCode: country, geography: savedGeography, exactAddress }, points: live.current.points } });
     if (!checked?.resolvedLocation) return;

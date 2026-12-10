@@ -40,6 +40,10 @@ export function geographyWithPinPlace(geography: NeedTaskGeography, slot: Locati
 }
 
 const sameSpot = (a: ConfirmedLocationPoint, b: ConfirmedLocationPoint) => a.latitudeE6 === b.latitudeE6 && a.longitudeE6 === b.longitudeE6;
+/** A confirmed worksite's private address follows its point, even when only the address text was corrected. */
+export function confirmedAddressChanged(before: ConfirmedLocationPoint | undefined, after: ConfirmedLocationPoint | undefined): boolean {
+  return !!after && (!before || !sameSpot(before, after) || (before.address?.trim() || null) !== (after.address?.trim() || null));
+}
 
 /** A first or moved point with a public place needs explicit confirmation; an unchanged saved coordinate does not. */
 export function movedPointNeedsPlaceCheck(geography: NeedTaskGeography | null | undefined, saved: readonly ConfirmedLocationPoint[],
@@ -96,6 +100,11 @@ export function pinOnlyLocationChange(base: LocationShape, next: LocationShape):
     if (!moved(slot) || !after || typeof after.city !== 'string' || !after.city.trim() || after.label !== undefined
       || Object.keys(after).some(key => key !== 'city' && key !== 'area')) return false;
   }
-  if (base.exactAddress !== next.exactAddress && !(a.mode === 'STATIONARY' && moved('start'))) return false;
+  if (base.exactAddress !== next.exactAddress) {
+    const before = base.resolvedLocation?.points.find(point => point.slot === 'start');
+    const after = next.resolvedLocation?.points.find(point => point.slot === 'start');
+    if (a.mode !== 'STATIONARY' || !confirmedAddressChanged(before, after)
+      || next.exactAddress !== (after?.address?.trim() || null)) return false;
+  }
   return true;
 }
