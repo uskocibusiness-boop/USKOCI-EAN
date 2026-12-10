@@ -11,7 +11,7 @@ const source = fs.readFileSync(sourcePath, 'utf8');
 
 const parsed = ts.createSourceFile('LocationPointEditor.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 
-// Extract only statements up to Props type definition (all the pure search/token/fallback functions)
+// Extract the pure provider-result matching functions.
 const statementsToKeep = [];
 for (const stmt of parsed.statements) {
   if (ts.isTypeAliasDeclaration(stmt) && stmt.name.text === 'Props') break;
@@ -49,38 +49,15 @@ vm.runInNewContext(
   `
   ${compiled}
   this.candidateFitsSeed = candidateFitsSeed;
-  this.resolveLocalPlaceFallback = resolveLocalPlaceFallback;
-  this.normalizeConversationalPlaceQuery = normalizeConversationalPlaceQuery;
   this.searchTokens = searchTokens;
   `,
   context
 );
 
-test('LOCAL_PLACE_FALLBACKS: resolves specific POIs to precise coordinates before generic city center', () => {
-  const savskaPosta = context.resolveLocalPlaceFallback('pošta u Savskoj');
-  assert.ok(savskaPosta, 'Savska pošta must resolve');
-  assert.equal(savskaPosta.latitude, 44.8086);
-  assert.equal(savskaPosta.longitude, 20.4547);
-
-  const takovskaPosta = context.resolveLocalPlaceFallback('Glavna pošta Takovska');
-  assert.ok(takovskaPosta, 'Glavna pošta Takovska must resolve');
-  assert.equal(takovskaPosta.latitude, 44.8115);
-  assert.equal(takovskaPosta.longitude, 20.4682);
-
-  const bgPosta = context.resolveLocalPlaceFallback('pošta Beograd');
-  assert.ok(bgPosta, 'pošta Beograd must resolve to Glavna pošta rather than generic Trg Republike');
-  assert.equal(bgPosta.latitude, 44.8115);
-  assert.equal(bgPosta.longitude, 20.4682);
-
-  const nsPosta = context.resolveLocalPlaceFallback('pošta Novi Sad');
-  assert.ok(nsPosta, 'pošta Novi Sad must resolve to Glavna pošta Novi Sad');
-  assert.equal(nsPosta.latitude, 45.2536);
-  assert.equal(nsPosta.longitude, 19.8436);
-
-  const bareBg = context.resolveLocalPlaceFallback('u Beogradu');
-  assert.ok(bareBg, 'bare city fallback remains valid for pure city context');
-  assert.equal(bareBg.latitude, 44.8125);
-  assert.equal(bareBg.longitude, 20.4612);
+test('the editor never substitutes a memorized place or a rewritten query for a provider search', () => {
+  assert.doesNotMatch(source, /LOCAL_PLACE_FALLBACKS|resolveLocalPlaceFallback|SERBIAN_LOCATIVE_MAP|fallbackSearchQueries/);
+  assert.match(source, /resolver\.search\(\{ text: searchText, countryCode, scopeKey \}\)/);
+  assert.match(source, /const shownCameraHint = position \? undefined : cameraHint \?\? providerCameraHint/);
 });
 
 test('candidateFitsSeed: matches POI + city queries with or without comma', () => {
@@ -95,10 +72,4 @@ test('candidateFitsSeed: keeps bare city as context-only (never an auto-pin)', (
   const candidate = 'Pošta 11000 Beograd 6, Savska 2, Savski Venac, Beograd, Centralna Srbija, Srbija';
   assert.equal(context.candidateFitsSeed('beograd', candidate), false, 'bare city without POI must not match a specific building');
   assert.equal(context.candidateFitsSeed('novi sad', candidate), false, 'other bare city fails');
-});
-
-test('normalizeConversationalPlaceQuery: normalizes Serbian locative cases for POIs and landmarks', () => {
-  assert.match(context.normalizeConversationalPlaceQuery('u pošti u Savskoj'), /Pošta.*Savska/);
-  assert.match(context.normalizeConversationalPlaceQuery('u poštu na Dorćolu'), /Pošta.*Dorćol/);
-  assert.match(context.normalizeConversationalPlaceQuery('kod pošte u Takovskoj'), /Pošta.*Takovska/);
 });

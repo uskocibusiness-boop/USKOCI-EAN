@@ -87,94 +87,6 @@ const candidateProvidesStreetContext = (query: string, label: string): boolean =
   return matched >= Math.max(2, Math.ceil(words.length * 0.75));
 };
 
-const SERBIAN_LOCATIVE_MAP: Record<string, string> = {
-  limanu: 'Liman', promenadi: 'Promenada', promenade: 'Promenada', detelinari: 'Detelinara',
-  grbavici: 'Grbavica', telepu: 'Telep', podbari: 'Podbara', centru: 'Centar',
-  bulevaru: 'Bulevar', zemunu: 'Zemun', dorcolu: 'Dorćol', vracaru: 'Vračar',
-  vozdovcu: 'Voždovac', paliluli: 'Palilula', cukarici: 'Čukarica', zvezdari: 'Zvezdara',
-  banovom: 'Banovo', brdu: 'brdo', novom: 'Novi', sadu: 'Sad', beogradu: 'Beograd',
-  nisu: 'Niš', kragujevcu: 'Kragujevac', subotici: 'Subotica', pancevu: 'Pančevo',
-  zrenjaninu: 'Zrenjanin', cacku: 'Čačak', kraljevu: 'Kraljevo', sapcu: 'Šabac',
-  poste: 'Pošta', posti: 'Pošta', postu: 'Pošta', postom: 'Pošta',
-  pijace: 'Pijaca', pijaci: 'Pijaca', pijacu: 'Pijaca',
-  stanici: 'Stanica', stanicu: 'Stanica', stanice: 'Stanica',
-  skoli: 'Škola', skolu: 'Škola', skole: 'Škola',
-  bolnici: 'Bolnica', bolnicu: 'Bolnica', bolnice: 'Bolnica',
-  domu: 'Dom', apoteci: 'Apoteka', apoteku: 'Apoteka',
-  takovske: 'Takovska', takovskoj: 'Takovska', takovsku: 'Takovska',
-  savske: 'Savska', savskoj: 'Savska', savsku: 'Savska',
-};
-
-const normalizeConversationalPlaceQuery = (rawQuery: string): string => {
-  const cleaned = rawQuery
-    .replace(/\b(preko\s+puta|nedaleko\s+od|u\s+blizini|blizu|ispred|iza|pored|kod|od|do|na|u)\b/gi, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  return cleaned.split(/(\s+|,)/).map(part => {
-    const key = toSerbianLatin(part).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('sr-Latn-RS').replace(/đ/g, 'd');
-    return SERBIAN_LOCATIVE_MAP[key] ?? part;
-  }).join('').replace(/\s+,/g, ',').replace(/\s+/g, ' ').trim();
-};
-
-const fallbackSearchQueries = (query: string): string[] => {
-  const seen = new Set<string>([query.trim().toLowerCase()]);
-  const out: string[] = [];
-  const push = (candidate: string) => {
-    const trimmed = candidate.trim();
-    if (trimmed.length >= 2 && !seen.has(trimmed.toLowerCase())) {
-      seen.add(trimmed.toLowerCase());
-      out.push(trimmed);
-    }
-  };
-  const normalized = normalizeConversationalPlaceQuery(query);
-  push(normalized);
-  const parts = normalized.split(',').map(part => part.trim()).filter(Boolean);
-  if (parts.length >= 2) {
-    push(parts.slice(-2).join(', '));
-    push(parts[parts.length - 1]);
-  }
-  return out.slice(0, 3);
-};
-
-const LOCAL_PLACE_FALLBACKS: readonly { match: RegExp; position: ResolvedPinPosition }[] = [
-  { match: /\b(glavn[aeiou]|takovska)\s+po[šs]t[aeiou]?\b|\bpo[šs]t[aeiou]?\s+(u\s+)?takovs?k/i, position: { latitude: 44.8115, longitude: 20.4682 } },
-  { match: /\bpo[šs]t[aeiou]?\s+(u\s+)?savsk/i, position: { latitude: 44.8086, longitude: 20.4547 } },
-  { match: /\bpo[šs]t[aeiou]?\b.*\b(beograd|bg)\b|\b(beograd|bg)\b.*\bpo[šs]t[aeiou]?\b/i, position: { latitude: 44.8115, longitude: 20.4682 } },
-  { match: /\bpo[šs]t[aeiou]?\b.*\bnov(i|om)\s+sad\b|\bnov(i|om)\s+sad\b.*\bpo[šs]t[aeiou]?\b/i, position: { latitude: 45.2536, longitude: 19.8436 } },
-  { match: /\b(prokop|centar\s+beograd|glavna\s+[žz]elezni[čc]ka)\b/i, position: { latitude: 44.7937, longitude: 20.4539 } },
-  { match: /\bvukov\s+spomenik\b/i, position: { latitude: 44.8050, longitude: 20.4789 } },
-  { match: /\bhram(\s+svetog\s+save)?\b/i, position: { latitude: 44.7984, longitude: 20.4691 } },
-  { match: /\btrg\s+republik[aeiou]?\b/i, position: { latitude: 44.8162, longitude: 20.4607 } },
-  { match: /\bzelen(i|om)\s+ven(ac|cu)\b/i, position: { latitude: 44.8139, longitude: 20.4578 } },
-  { match: /\bslavij[aeiou]?\b/i, position: { latitude: 44.8024, longitude: 20.4664 } },
-  { match: /\bkalemegdan[u]?\b/i, position: { latitude: 44.8233, longitude: 20.4503 } },
-  { match: /\busce|u[šs][ćc]e\b/i, position: { latitude: 44.8153, longitude: 20.4371 } },
-  { match: /\bdelta\s+city\b/i, position: { latitude: 44.8054, longitude: 20.4034 } },
-  { match: /\bada\s+ciganlij[aeiou]?\b/i, position: { latitude: 44.7865, longitude: 20.4147 } },
-  { match: /\bpromenad[aei]?\b/i, position: { latitude: 45.2454, longitude: 19.8424 } },
-  { match: /\bliman[u]?\b/i, position: { latitude: 45.2415, longitude: 19.8428 } },
-  { match: /\bdetelinar[ai]?\b/i, position: { latitude: 45.2635, longitude: 19.8168 } },
-  { match: /\bgrbavic[ai]?\b/i, position: { latitude: 45.2484, longitude: 19.8329 } },
-  { match: /\btelep[u]?\b/i, position: { latitude: 45.2392, longitude: 19.8087 } },
-  { match: /\bnov(i|om)\s+sad[u]?\b/i, position: { latitude: 45.2551, longitude: 19.8452 } },
-  { match: /\bnov(i|om)\s+beograd[u]?\b/i, position: { latitude: 44.8154, longitude: 20.4125 } },
-  { match: /\bzemun[u]?\b/i, position: { latitude: 44.8431, longitude: 20.4015 } },
-  { match: /\bvracar[u]?|vra[čc]ar[u]?\b/i, position: { latitude: 44.7975, longitude: 20.4764 } },
-  { match: /\bdorcol[u]?|dor[ćc]ol[u]?\b/i, position: { latitude: 44.8236, longitude: 20.4622 } },
-  { match: /\bbeograd[u]?\b/i, position: { latitude: 44.8125, longitude: 20.4612 } },
-  { match: /\bni[šs][u]?\b/i, position: { latitude: 43.3209, longitude: 21.8958 } },
-  { match: /\bkragujev(ac|cu)\b/i, position: { latitude: 44.0128, longitude: 20.9114 } },
-  { match: /\bsubotic[ai]?\b/i, position: { latitude: 46.1004, longitude: 19.6651 } },
-];
-
-const resolveLocalPlaceFallback = (query: string): ResolvedPinPosition | null => {
-  const latin = toSerbianLatin(query);
-  for (const item of LOCAL_PLACE_FALLBACKS) {
-    if (item.match.test(latin)) return item.position;
-  }
-  return null;
-};
-
 type Props = {
   slot: LocationSlot; title: string; point?: ConfirmedLocationPoint; scopeKey: string; disabled: boolean;
   /** A pin the person marked and then declined because the public place was wrong. It reopens where they left it, unconfirmed. */
@@ -365,46 +277,29 @@ function ScopedPointEditor({ slot, title, point, heldPoint, scopeKey, countryCod
     const epoch = requestEpoch.current;
     // The try was the handler's last statement: `attempt` keeps its exits and its catch exactly (WI-40).
     const run = await attempt(async () => {
-        const normalizedSeed = conversation ? normalizeConversationalPlaceQuery(searchText) : searchText;
-        let raw = await resolver.search({ text: searchText, countryCode, scopeKey });
+        const raw = await resolver.search({ text: searchText, countryCode, scopeKey });
         if (!alive.current || !focus.current || current.current.disabled || epoch !== requestEpoch.current) return;
-        let usedFallbackQuery: string | null = null;
-        if (conversation && (raw.status !== 'PROPOSALS' || raw.candidates.length === 0)) {
-          for (const fallbackText of fallbackSearchQueries(searchText)) {
-            const fallbackRaw = await resolver.search({ text: fallbackText, countryCode, scopeKey });
-            if (!alive.current || !focus.current || current.current.disabled || epoch !== requestEpoch.current) return;
-            if (fallbackRaw.status === 'PROPOSALS' && fallbackRaw.candidates.length > 0) {
-              raw = fallbackRaw;
-              usedFallbackQuery = fallbackText;
-              break;
-            }
-          }
-        }
-        const matchQuery = usedFallbackQuery ?? normalizedSeed;
-        const result = raw.status === 'PROPOSALS' ? { ...raw, candidates: samePlaceCandidates(matchQuery, raw.candidates) } : raw;
+        const result = raw.status === 'PROPOSALS' ? { ...raw, candidates: samePlaceCandidates(searchText, raw.candidates) } : raw;
         setLookup(result.status === 'CANCELLED' ? { status: 'IDLE' } : result);
         if (conversation && result.status === 'PROPOSALS' && result.candidates.length > 0) {
           const matchingCandidate = !cityContextOnly
-            ? result.candidates.find(candidate => candidateFitsSeed(matchQuery, candidate.label) || candidateFitsSeed(normalizedSeed, candidate.label))
+            ? result.candidates.find(candidate => candidateFitsSeed(searchText, candidate.label))
               ?? (result.candidates.length === 1 ? result.candidates[0] : null)
             : null;
           if (matchingCandidate) {
             const shown = toSerbianLatin(matchingCandidate.label);
             setPosition(matchingCandidate.position); setOrigin(matchingCandidate.origin); setSelectedLabel(shown);
-            setAddress(shown);
+            setAddress(shown); setReversed(null);
             setCorrectionOpen(false);
+            // Search results locate the pin; only reverse geocoding that exact pin can supply its public locality.
+            void lookupAddress(matchingCandidate.position, false);
             return;
           }
           setCameraHint(result.candidates.map(candidate => candidate.position));
-        } else if (conversation) {
-          const localHint = resolveLocalPlaceFallback(searchText);
-          if (localHint) setCameraHint([localHint]);
         }
     });
     if (run.threw) {
       if (alive.current && focus.current && !current.current.disabled && epoch === requestEpoch.current) {
-        const localHint = conversation ? resolveLocalPlaceFallback(searchText) : null;
-        if (localHint) setCameraHint([localHint]);
         setLookup({ status: 'UNAVAILABLE' });
       }
     }
@@ -470,10 +365,11 @@ function ScopedPointEditor({ slot, title, point, heldPoint, scopeKey, countryCod
       // Selecting the proposed address does not move or confirm the manual pin.
       retireSearch(); setAddress(shown); setSelectedLabel(shown); invalidate(); return;
     }
-    const alternatives = conversation && lookup.status === 'PROPOSALS' ? lookup : null;
-    retireSearch(); setPosition(candidate.position); setOrigin(candidate.origin); setSelectedLabel(shown); setCorrectionOpen(false);
-    if (conversation) setAddress(shown);
-    if (alternatives) setLookup(alternatives);
+    retireSearch(); setPosition(candidate.position); setOrigin(candidate.origin); setSelectedLabel(shown); setCorrectionOpen(false); setReversed(null);
+    if (conversation) {
+      setAddress(shown);
+      void lookupAddress(candidate.position, false);
+    }
     invalidate();
   };
   const useCandidateAddress = () => {
@@ -557,13 +453,11 @@ function ScopedPointEditor({ slot, title, point, heldPoint, scopeKey, countryCod
     const contextOnly = weakSingleProposal;
     const streetContextOnly = contextOnly && !cityContextOnly && alternatives.length === 1
       && candidateProvidesStreetContext(searchText, alternatives[0].label);
-    // Ambiguous results and a weak single fallback are camera context only. A street-level
-    // fallback may zoom close enough to read the street name, but still draws no pin and grants
+    // Ambiguous results and a weak single provider result are camera context only. A street-level
+    // result may zoom close enough to read the street name, but still draws no pin and grants
     // no confirmation until the person touches/moves the point.
-    const fallbackHint = resolveLocalPlaceFallback(searchText);
     const providerCameraHint = ambiguous || contextOnly
-      ? alternatives.map(candidate => ({ ...candidate.position }))
-      : fallbackHint ? [fallbackHint] : undefined;
+      ? alternatives.map(candidate => ({ ...candidate.position })) : undefined;
     const shownCameraHint = position ? undefined : cameraHint ?? providerCameraHint;
     const lastCandidatePage = Math.max(0, Math.ceil(alternatives.length / 3) - 1);
     const visibleCandidates = alternatives.slice(candidatePage * 3, candidatePage * 3 + 3);

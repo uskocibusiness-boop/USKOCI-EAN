@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { guardWorkerAreaOutput, workerAreaFailureReply } from '../supabase/functions/_shared/workerAreaAdmission.mjs';
 import { WORKER_AREA_LIMIT } from '../supabase/functions/_shared/workerRegions.mjs';
-import { resolveWorkerAreaRows } from '../supabase/functions/_shared/workerAreaResolver.mjs';
+import { parseWorkerAreaRequests, resolveWorkerAreaRows } from '../supabase/functions/_shared/workerAreaResolver.mjs';
 
 const area = city => ({ kind: 'CITY', countryCode: 'RS', query: city, radiusKm: null });
 // Distinct capitalized place names, more than the area limit.
@@ -26,14 +26,14 @@ describe('A failed area check is stated from its structured result (ROOT MASTER 
       { token: 'x', requestJson, signal: new AbortController().signal }),
       error => error.message === 'WORKER_AREA_UNRESOLVED' && error.place === 'Nepostojeće Mesto');
   });
-  it('a Gemini-composed bio keeps territory out by the structured area names, with Serbian case endings', () => {
+  it('does not classify or rewrite descriptive biography by place names', () => {
     const context = { candidate: { bio: '', workAreas: [{ kind: 'CITY', countryCode: 'RS', city: 'Novi Sad', label: 'Novi Sad' }] } };
     const bio = text => guardWorkerAreaOutput({ safety: 'ALLOW', assistantMessage: 'U redu.', patch: { bio: text } }, 'Dodajte krečenje.', context).patch.bio;
-    assert.equal(bio('Krečim stanove. Radim u Novom Sadu i okolini.'), 'Krečim stanove.');
+    assert.equal(bio('Krečim stanove. Radim u Novom Sadu i okolini.'), 'Krečim stanove. Radim u Novom Sadu i okolini.');
     assert.equal(bio('Novinar sam, sadim cveće.'), 'Novinar sam, sadim cveće.');
     const region = guardWorkerAreaOutput({ safety: 'ALLOW', assistantMessage: 'U redu.', patch: { bio: 'Pokrivam celu Vojvodinu, krečim stanove.',
       areaRequests: [{ kind: 'REGION', countryCode: 'RS', query: 'RS-VO', radiusKm: null }] } }, 'Radim po celoj Vojvodini.', context);
-    assert.equal(region.patch.bio, 'Krečim stanove.');
+    assert.equal(region.patch.bio, 'Pokrivam celu Vojvodinu, krečim stanove.');
   });
 });
 
@@ -66,33 +66,34 @@ describe('Worker area admission respects the area limit without silent loss', ()
     const result = guardWorkerAreaOutput(output, 'Radim u ' + many.join(', ') + '.', { candidate: { skills: ['Selidbe'], workAreas: [] } });
     assert.equal(result.safety, 'CLARIFY');
     assert.equal(Object.hasOwn(result.patch, 'areaRequests'), false);
-    assert.equal(Object.hasOwn(result.patch, 'bio'), false);
+    assert.equal(result.patch.bio, output.patch.bio);
     assert.deepEqual(result.patch.skills, ['Selidbe']);
     assert.match(result.assistantMessage, new RegExp(`najviše ${WORKER_AREA_LIMIT} mesta`, 'u'));
   });
 
-  it('a distance nobody said is not saved; a said distance is', () => {
+  it('does not mistake any number in a message for confirmed radius evidence', () => {
     const output = km => ({ safety: 'ALLOW', assistantMessage: 'Zabeležio sam.', patch: { skills: ['Selidbe'],
       areaRequests: [{ kind: 'RADIUS', countryCode: 'RS', query: 'Novi Sad', radiusKm: km }] } });
     const context = { candidate: { skills: ['Selidbe'], workAreas: [] } };
-    const invented = guardWorkerAreaOutput(output(50), 'Novi Sad i okolina', context);
-    assert.equal(invented.safety, 'CLARIFY');
-    assert.equal(Object.hasOwn(invented.patch, 'areaRequests'), false);
+    const priceOnly = guardWorkerAreaOutput(output(50), 'Cena je 50 dinara.', context);
+    assert.deepEqual(priceOnly, output(50));
+    assert.deepEqual(parseWorkerAreaRequests(priceOnly.patch.areaRequests), priceOnly.patch.areaRequests);
+    assert.throws(() => parseWorkerAreaRequests(output(201).patch.areaRequests), /WORKER_AREA_INVALID/);
     const said = guardWorkerAreaOutput(output(30), 'Novi Sad i 30 km oko njega', context);
     assert.equal(said.patch.areaRequests[0].radiusKm, 30);
   });
 
-  it('an invented radius cannot survive in the biography while independent profile facts remain', () => {
+  it('structured radius proposal does not block independent profile facts', () => {
     const output = { safety: 'ALLOW', assistantMessage: 'Zabeležio sam područje rada.', patch: {
-      displayName: 'Milica', skills: ['Selidbe'], bio: 'Radim selidbe u krugu od 50 km.',
+      displayName: 'Milica', skills: ['Selidbe'], bio: 'Radim selidbe.',
       areaRequests: [{ kind: 'RADIUS', countryCode: 'RS', query: 'Novi Sad', radiusKm: 50 }],
     } };
     const result = guardWorkerAreaOutput(output, 'Radim selidbe u Novom Sadu', {
       candidate: { skills: [], bio: '', workAreas: [] },
     });
-    assert.equal(result.safety, 'CLARIFY');
-    assert.equal(Object.hasOwn(result.patch, 'areaRequests'), false);
-    assert.equal(Object.hasOwn(result.patch, 'bio'), false);
+    assert.equal(result.safety, 'ALLOW');
+    assert.deepEqual(result.patch.areaRequests, output.patch.areaRequests);
+    assert.equal(result.patch.bio, output.patch.bio);
     assert.equal(result.patch.displayName, 'Milica');
     assert.deepEqual(result.patch.skills, ['Selidbe']);
     const confirmed = guardWorkerAreaOutput(output, 'Radim selidbe u Novom Sadu, do 50 km', {
@@ -130,24 +131,6 @@ describe('Live round 23.11.2026: words that are not places never become cities',
   });
 });
 
-// AI-11.6b: do not transfer the radius of one locality to a similarly spelled locality.
-describe('Radius reuse uses exactly the resolver locality identity',()=>{
-  const radius=(city,km=30,countryCode='RS')=>({kind:'RADIUS',countryCode,query:city,radiusKm:km});
-  const old={kind:'RADIUS',countryCode:'RS',city:'Kamenica',radiusKm:30};
-  const run=(request,owned=[old],text='Dodajte ovo područje.')=>guardWorkerAreaOutput({safety:'ALLOW',assistantMessage:'U redu.',patch:{areaRequests:[request],displayName:'Ana'}},text,{candidate:{workAreas:owned}});
-  it('similar locality name, different country and duplicate owned identities do not authorize a radius',()=>{
-    for(const [request,owned] of [[radius('Kamenice'),[old]],[radius('Kamenica'),[{...old,countryCode:'BA'}]],[radius('Kamenica'),[old,{...old,radiusKm:10}]]]) {
-      const out=run(request,owned);assert.equal(out.safety,'CLARIFY');assert.deepEqual(out.patch,{displayName:'Ana'});
-    }
-  });
-  it('exact canonical spelling, including Cyrillic and case, preserves the signed owned radius',()=>{
-    for(const name of ['Kamenica','КАМЕНИЦА','kamenica']) {const out=run(radius(name));assert.equal(out.safety,'ALLOW');assert.equal(out.patch.areaRequests[0].radiusKm,30);}
-  });
-  it('a newly stated number is still eligible for resolver validation, never automatically geocoded by the guard',()=>{
-    const out=run(radius('Kamenice'),[old],'Kamenice i 30 km okolo.');assert.equal(out.safety,'ALLOW');assert.deepEqual(out.patch.areaRequests,[radius('Kamenice')]);
-  });
-});
-
 // AI-11.6c: no geographical identity inference from distance alone.
 describe('Worker geocoder keeps distinct same-name OSM objects unresolved',()=>{
   const request={kind:'CITY',countryCode:'RS',query:'Kamenica',radiusKm:null};
@@ -175,9 +158,6 @@ it('verbatim user biography keeps geographic experience without granting work co
     assert.equal(result.patch.bio,bio);
     assert.equal(Object.hasOwn(result.patch,'areaRequests'),false);
     assert.deepEqual(context.candidate.workAreas,[]);
-    const rejected=guardWorkerAreaOutput({...output,patch:{bio,areaRequests:[{kind:'RADIUS',countryCode:'RS',query:'Novi Sad',radiusKm:50}]}},bio,context);
-    assert.equal(rejected.safety,'CLARIFY');assert.equal(Object.hasOwn(rejected.patch,'bio'),false);
-    assert.equal(Object.hasOwn(rejected.patch,'areaRequests'),false);
   }
 });
 
@@ -193,19 +173,14 @@ it('mixed turn preserves complete user-authored biography sentences without gran
     const result=guardWorkerAreaOutput(output,sentence+' '+edit,context);
     assert.equal(result.patch.bio,bio);
     assert.equal(Object.hasOwn(result.patch,'areaRequests'),false);
-    // An unsupported model-added territory is still scrubbed, without
-    // deleting the separately authored sentence.
+    // Descriptive text does not grant structured territory.
     const mixed=guardWorkerAreaOutput({...output,patch:{bio:bio+' Radim širom Srbije.'}},sentence+' '+edit,context);
-    assert.equal(mixed.patch.bio,bio);
-    const rejected=guardWorkerAreaOutput({...output,patch:{bio,areaRequests:[{kind:'RADIUS',countryCode:'RS',query:'Novi Sad',radiusKm:50}]}},sentence+' '+edit,context);
-    assert.equal(rejected.safety,'CLARIFY');
-    assert.equal(Object.hasOwn(rejected.patch,'bio'),false);
-    assert.equal(Object.hasOwn(rejected.patch,'areaRequests'),false);
+    assert.equal(mixed.patch.bio,bio+' Radim širom Srbije.');
   }
 });
 
 
-it('area scrub does not rewrite unrelated generated biography sentences', () => {
+it('area admission leaves the complete generated biography to the biography flow', () => {
   for (const [unsupported,independent] of [
     ['Radim širom Srbije.', 'Pažljivo obrađujem fotografije, video i zvuk.'],
     ['Радим широм Србије.', 'Пажљиво обрађујем фотографије, видео и звук.'],
@@ -213,11 +188,8 @@ it('area scrub does not rewrite unrelated generated biography sentences', () => 
     const output={safety:'ALLOW',assistantMessage:'U redu.',patch:{bio:unsupported+' '+independent}};
     const context={candidate:{bio:'Prethodni opis.',workAreas:[]}};
     const out=guardWorkerAreaOutput(output,'Bavim se kreativnim poslovima.',context);
-    assert.equal(out.patch.bio,independent);
+    assert.equal(out.patch.bio,unsupported+' '+independent);
     assert.equal(Object.hasOwn(out.patch,'areaRequests'),false);
     assert.deepEqual(context.candidate.workAreas,[]);
-    const rejected=guardWorkerAreaOutput({...output,patch:{...output.patch,areaRequests:[{kind:'RADIUS',countryCode:'RS',query:'Novi Sad',radiusKm:50}]}},'Bavim se kreativnim poslovima.',context);
-    assert.equal(rejected.safety,'CLARIFY');
-    assert.equal(Object.hasOwn(rejected.patch,'bio'),false);
   }
 });

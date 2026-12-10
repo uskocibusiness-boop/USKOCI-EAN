@@ -357,7 +357,8 @@ test('empty service plan remains valid for non-service Worker changes',async()=>
 
 
 
-test('generic intent cannot smuggle service claims into bio without a service plan',async()=>{
+test('biography edits need their structured intent, without a lexical service classifier',async()=>{
+  const h=await helper;
   const cases=[
     {kind:'CONTINUE',current:'Nudim košenje trave.'},
     {kind:'CONTINUE',current:'Dodaj i košenje trave.'},
@@ -365,11 +366,14 @@ test('generic intent cannot smuggle service claims into bio without a service pl
     {kind:'CORRECTION',current:'Ukloni uslugu selidbe.'},
   ];
   for(const item of cases) {
-    const out=await mutation({...item,changes:[],patch:{bio:'Nudim košenje trave.',displayName:'Ana'}});
-    assert.equal(out.valid,false,item.current);
+    const intent=await decision(item.kind,item.current);
+    const admitted=h.guardWorkerBiographyOutput({safety:'ALLOW',assistantMessage:'Promena je u nacrtu.',
+      patch:{bio:'Nudim košenje trave.',displayName:'Ana'}},intent,item.current,[],'Stari opis.');
+    const out=h.applyWorkerServiceChanges(admitted.output,[],{skills:['Prevoz']},item.current,intent);
+    assert.equal(out.valid,true,item.current);
     assert.equal(out.output.safety,'CLARIFY',item.current);
     assert.deepEqual(out.output.patch,{displayName:'Ana'},item.current);
-    assert.match(out.output.assistantMessage,/Koju uslugu/);
+    assert.equal(admitted.authorized,false);
   }
 });
 

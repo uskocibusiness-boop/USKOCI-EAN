@@ -138,7 +138,7 @@ function PointConfirmation({ review, busy, uncertain, onSave, resolver, onEditIn
   const cityOnly = !!selected && !base?.exactAddress && !descriptionFor(selected)?.area && !descriptionFor(selected)?.label;
   const body = <>
     <T variant="heading" accessibilityRole="header">Proverite mesto iz razgovora</T>
-    <T variant="note" tone="muted">Ovde potvrđujete tačke na mapi. Opis mesta i rutu menjate kroz razgovor.</T>
+    <T variant="note" tone="muted">Ovde potvrđujete tačke na mapi. Pouzdano utvrđeno naselje menja se zajedno sa pinom; rutu i ostale podatke menjate kroz razgovor.</T>
     {country ? <T variant="meta" tone="muted">{countryName(country)}</T> : null}
     {slots.map(slot => <View key={slot} style={f.place}>
       <T variant="bodyStrong">{titleFor(slot)}</T><T>{placeText(descriptionFor(slot))}</T>

@@ -25,35 +25,6 @@ const foldSameScript = value => value.normalize('NFKC').toLowerCase()
 const currentQuote = (evidence, currentText) => safeText(evidence, 500) && !!evidence.trim()
   && typeof currentText === 'string' && !!quoteText(evidence)
   && quoteText(currentText).includes(quoteText(evidence));
-const ROLE_CYRILLIC = {
-  а:'a', б:'b', в:'v', г:'g', д:'d', ђ:'dj', е:'e', ж:'z', з:'z', и:'i', ј:'j',
-  к:'k', л:'l', љ:'lj', м:'m', н:'n', њ:'nj', о:'o', п:'p', р:'r', с:'s', т:'t',
-  ћ:'c', у:'u', ф:'f', х:'h', ц:'c', ч:'c', џ:'dz', ш:'s',
-};
-const normalizeRoleText = value => Array.from(value.toLocaleLowerCase('sr'), char => ROLE_CYRILLIC[char] ?? char).join('')
-  .replace(/đ/g, 'dj').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-  .replace(/[^a-z0-9]+/g, ' ').trim();
-const withoutQuotedRoleText = value => value.replace(/„[^“]*“|“[^”]*”|«[^»]*»|"[^"]*"/gu, ' ');
-const ROLE_QUESTION = /(?:^| )(?:da li|je li|jel|kako|gde|sta|zasto|mogu li|smem li|treba li|trebaju li)(?: |$)/;
-const ROLE_OFFER_PREDICATE = 'nudim|pruzam|pozelim da ponudim|zelim da (?:nudim|ponudim|pruzam|radim|se bavim)|hocu da (?:nudim|ponudim|pruzam|radim|se bavim)|(?:hteo|htela|zeleo|zelela|voleo|volela) bih da (?:nudim|ponudim|radim)|ja mogu da (?:radim|pruzam|pomognem)|radim kao|bavim se|drzim (?:privatne |online |onlajn )?casove|dajem (?:privatne )?casove';
-const ROLE_POSITIVE_OFFER = new RegExp('(?:^| )(?:' + ROLE_OFFER_PREDICATE + ')(?: |$)');
-const ROLE_NEGATED_OFFER = new RegExp('(?:^| )(?:ne|nisam|necu(?: da)?) (?:' + ROLE_OFFER_PREDICATE + ')(?: |$)');
-const ROLE_PRICE_OFFER = /(?:^| )nudim (?:\d[\d ]*|cenu(?: od)? \d[\d ]*|iznos od \d[\d ]*) (?:rsd|din(?:ar|ara|arima)?|eur|evro|evra|evrima)(?: |$)/gu;
-function explicitWorkerOffer(text) {
-  if (!safeText(text, 4000) || !text.trim()) return false;
-  const unquoted = withoutQuotedRoleText(text);
-  const normalized = normalizeRoleText(unquoted);
-  if (!normalized || /[?？]/u.test(unquoted) || ROLE_QUESTION.test(normalized) || ROLE_NEGATED_OFFER.test(normalized)) return false;
-  return ROLE_POSITIVE_OFFER.test(normalized.replace(ROLE_PRICE_OFFER, ' '));
-}
-// Generic dialogue intent must not smuggle a service-list edit through bio.
-// Keep this narrow: ordinary vehicle/equipment and availability facts are not service mutations.
-function explicitWorkerServiceMutationSignal(text) {
-  if (!safeText(text, 4000) || !text.trim()) return false;
-  const normalized = normalizeRoleText(withoutQuotedRoleText(text));
-  return explicitWorkerOffer(text)
-    || /(?:^| )(?:dodaj|dodati|dodajem|ukloni|ukloniti|izbaci|izbaciti|zameni|zameniti|vise ne radim|vise ne nudim|necu vise da radim)(?: |$)/u.test(normalized);
-}
 const skillLabel = value => safeText(value, 120) && value.trim().length >= 3 && !/[<>\u0000-\u001f]/u.test(value);
 // Preserve a useful local clarification, without retaining a prefixed claim
 // of Save/publication/navigation. This is formatting admission, not an intent
@@ -253,11 +224,9 @@ export function applyWorkerServiceChanges(output, changes, candidate, currentTex
   // Old or malformed provider output must not bypass the explicit change plan.
   if (providerSkills !== undefined) return rejected();
   if (!changes.length) {
-    // A generic CONTINUE/CORRECTION can update ordinary profile facts, but a
-    // service-offer/edit statement cannot be copied into bio without its
-    // matching explicit service operation. Preserve unrelated fields only.
-    if (serviceMutation || Object.hasOwn(independent, 'bio')
-        && explicitWorkerServiceMutationSignal(currentText)) return rejected();
+    // Service mutations need an explicit structured operation. Biography
+    // admission is owned separately, never inferred from Serbian verb patterns.
+    if (serviceMutation) return rejected();
     return { output, valid: true };
   }
   // Generic CONTINUE/CORRECTION may preserve the current conversation domain,

@@ -1,7 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { workProfileSummary } from './workProfileSummary';
-import { guardWorkerAreaOutput } from '../../../supabase/functions/_shared/workerAreaAdmission.mjs';
 import { withUnresolvedSinglePassReply } from '../../../supabase/functions/_shared/singlePassTaxonomy.mjs';
 import { workerReviewPresentable } from '../../features/ai/intake/intakeReviewReadiness';
 
@@ -22,47 +21,6 @@ describe('Celina 1: Radni profil — više gradova (workAreas) i očuvanje opisa
     assert.ok(summary.includes('Novi Sad · do 20 km · Beograd · do 30 km'), `Očekivano da sadrži oba grada, dobijeno: ${summary}`);
   });
 
-  it('guardWorkerAreaOutput automatski prepoznaje više gradova u jednoj poruci (MULTI_LOCALITY)', () => {
-    const output = {
-      safety: 'ALLOW',
-      assistantMessage: 'Zabeležio sam oba grada.',
-      patch: {
-        bio: 'Radim selidbe i montažu nameštaja u Novom Sadu i Beogradu.',
-      },
-    };
-    const context = {
-      candidate: {
-        skills: ['Selidbe i prevoz'],
-        location: { operatingCountryCode: 'RS', city: 'Novi Sad', radiusKm: 20 },
-        workAreas: [],
-      },
-    };
-    const guarded = guardWorkerAreaOutput(output, 'Radim u Novom Sadu i Beogradu', context);
-    assert.equal(guarded.safety, 'ALLOW');
-    assert.equal(guarded.patch.areaRequests.length, 2);
-    assert.equal(guarded.patch.areaRequests[0].query, 'Novi Sad');
-    assert.equal(guarded.patch.areaRequests[1].query, 'Beograd');
-  });
-
-  it('guardWorkerAreaOutput automatski dodaje novi grad uz postojeći kada korisnik kaže "Dodajte i Beograd"', () => {
-    const output = {
-      safety: 'ALLOW',
-      assistantMessage: 'Dodat je i Beograd.',
-      patch: {
-        bio: 'Radim selidbe u Novom Sadu.',
-      },
-    };
-    const context = {
-      candidate: {
-        skills: ['Selidbe'],
-        location: { operatingCountryCode: 'RS', city: 'Novi Sad', radiusKm: 20 },
-        workAreas: [{ kind: 'RADIUS', countryCode: 'RS', city: 'Novi Sad', radiusKm: 20 }],
-      },
-    };
-    const guarded = guardWorkerAreaOutput(output, 'Dodajte i Beograd', context);
-    assert.ok(Array.isArray(guarded.patch.areaRequests));
-    assert.equal(guarded.patch.areaRequests.length, 2);
-  });
 });
 
 describe('Celina 2 & 3: Spremnost pregleda i single-pass potvrda', () => {
@@ -121,4 +79,3 @@ describe('Celina 2 & 3: Spremnost pregleda i single-pass potvrda', () => {
     assert.equal(result.assistantMessage, naturalMessage);
   });
 });
-

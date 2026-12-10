@@ -522,7 +522,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
             // Availability is retired; no legacy calendar mutations or follow-up questions.
             // A verified, description-only turn has no geography to resolve.
             outputStage='AREA';
-            if (!bioAuthorized) output=guardWorkerAreaOutput(output,input.text,context);
+            if (!bioAuthorized) output=guardWorkerAreaOutput(output);
           }
         } catch (error) {
           // Closed diagnostics distinguish a completed paid response from a

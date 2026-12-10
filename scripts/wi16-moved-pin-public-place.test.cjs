@@ -90,6 +90,10 @@ test('the place is known only for the exact pin it was computed for',()=>{
  const src=fs.readFileSync(path.join(ROOT,'src/ui/location/LocationPointEditor.tsx'),'utf8');
  assert.match(src,/const place = reversed && reversed\.latitude === position\.latitude && reversed\.longitude === position\.longitude \? reversed\.place : undefined;/);
  assert.match(src,/retireSearch\(\); setCorrectionOpen\(false\); setReversed\(null\);/,'a newly dragged pin forgets the previous place');
+ assert.match(src,/setAddress\(shown\); setReversed\(null\);[\s\S]*?void lookupAddress\(matchingCandidate\.position, false\);/,
+   'the first provider proposal obtains its locality from reverse geocoding');
+ assert.match(src,/void lookupAddress\(candidate\.position, false\);/,
+   'a selected provider proposal obtains its locality from reverse geocoding');
 });
 test('the location search Edge reads the locality from structured address parts, only for reverse',()=>{
  const ts=require('typescript');
