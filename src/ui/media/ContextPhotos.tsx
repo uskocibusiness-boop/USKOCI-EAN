@@ -70,7 +70,8 @@ function NeedPhotoGallery({ needId, photos, onLost }: { needId: string; photos: 
   return <>
     <View style={galleryStyles.inline} accessibilityElementsHidden={open} importantForAccessibility={open ? 'no-hide-descendants' : 'auto'}>
       <PhotoPages context={context} photos={photos} index={index} onIndex={setIndex} onOpen={page => { setIndex(page); setOpen(true); }}
-        pending={<FactArt kind="photo" size={48} />} unavailable={assetId => <Lost onLost={() => onLost(assetId)} />} />
+        pending={<FactArt kind="photo" size={48} />} unavailable={assetId => <Lost onLost={() => onLost(assetId)} />}
+        readAllForUnavailable />
       {/* The count of the pages is a fact about more than one photo; one photo is "1 / 1" and says nothing. */}
       {photos.length > 1 ? <View pointerEvents="none" style={galleryStyles.overlay}>
         <View style={galleryStyles.counter}><Glyph name="expand" size={16} />

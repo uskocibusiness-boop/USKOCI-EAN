@@ -23,15 +23,18 @@ export type PagePhoto = Readonly<{ assetId: string }>;
 
 /** The actual viewport owns a page's width, including narrow layouts and split-screen resizing.
  * Every image stays on the existing contextual reader: no URL, file copy, or persistent cache. */
-export function PhotoPages({ context, photos, index, onIndex, onOpen, full = false, pending, unavailable }: {
+export function PhotoPages({ context, photos, index, onIndex, onOpen, full = false, pending, unavailable, readAllForUnavailable = false }: {
   context: PhotoReadContext; photos: readonly PagePhoto[]; index: number; onIndex: (value: number) => void;
   onOpen?: (value: number) => void; full?: boolean;
   /** What stands in a page while its photo is read: a picture of a place for it (never a spinner, never a bare grey plate). Inline pages only. */
   pending?: ReactNode;
   /** What stands in a page whose photo cannot be read; the gallery that draws pages for a task uses it to leave that page out (nothing grey, nothing broken). */
   unavailable?: (assetId: string) => ReactNode;
+  /** The published task gallery checks every photo so failed ones can be removed from its count. */
+  readAllForUnavailable?: boolean;
 }) {
   const [size, setSize] = useState({ width: 0, height: 0 });
+  const [visible, setVisible] = useState(() => ({ first: index, last: index }));
   const scroll = useRef<ScrollViewInstance>(null);
   const measure = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
@@ -40,21 +43,34 @@ export function PhotoPages({ context, photos, index, onIndex, onOpen, full = fal
   };
   // Reframing on rotation, or coming back from the viewer, preserves the chosen photo without a slide across unrelated pages.
   useEffect(() => { if (size.width > 0) scroll.current?.scrollTo({ x: index * size.width, animated: false }); }, [index, size.width]);
+  const observeVisible = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const x = event.nativeEvent.contentOffset.x;
+    if (size.width <= 0 || !Number.isFinite(x)) return;
+    const last = Math.max(0, photos.length - 1);
+    const first = Math.max(0, Math.min(last, Math.floor(x / size.width)));
+    const end = Math.max(0, Math.min(last, Math.ceil(x / size.width)));
+    setVisible(previous => previous.first === first && previous.last === end ? previous : { first, last: end });
+  };
   const settled = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     if (size.width <= 0 || !Number.isFinite(event.nativeEvent.contentOffset.x)) return;
+    observeVisible(event);
     onIndex(Math.max(0, Math.min(photos.length - 1, Math.round(event.nativeEvent.contentOffset.x / size.width))));
   };
   return <View testID={full ? 'task-photo-viewer-viewport' : 'task-photo-viewport'} onLayout={measure}
     style={full ? s.viewerViewport : s.viewport}>
     {size.width > 0 ? <ScrollView ref={scroll} horizontal pagingEnabled directionalLockEnabled bounces={false}
       testID={full ? 'task-photo-viewer-pages' : 'task-photo-pages'} showsHorizontalScrollIndicator={false}
-      onMomentumScrollEnd={settled} contentOffset={{ x: index * size.width, y: 0 }} style={s.pager}>
+      onScroll={observeVisible} scrollEventThrottle={16} onMomentumScrollEnd={settled}
+      contentOffset={{ x: index * size.width, y: 0 }} style={s.pager}>
       {photos.map((photo, i) => {
-        const picture = <AuthorizedPhoto assetId={photo.assetId} {...context} label={`Fotografija ${i + 1} od ${photos.length}`}
+        // A swipe can show two pages at once. Keep their frames in the pager, but let only visible pages own a media read.
+        // The task gallery opts into checking all pages because its failed-photo removal depends on those results.
+        const showing = readAllForUnavailable || i === index || (i >= visible.first && i <= visible.last);
+        const picture = showing ? <AuthorizedPhoto assetId={photo.assetId} {...context} label={`Fotografija ${i + 1} od ${photos.length}`}
           contentFit="contain" style={{ width: size.width, height: size.height, aspectRatio: undefined, borderRadius: 0 }}
           pending={full ? undefined : pending} unavailable={full ? undefined : unavailable?.(photo.assetId)}
           open={full ? undefined : { label: `Otvorite fotografiju ${i + 1} od ${photos.length}`,
-            hint: 'Otvara fotografiju preko celog ekrana.', onPress: () => onOpen?.(i) }} />;
+            hint: 'Otvara fotografiju preko celog ekrana.', onPress: () => onOpen?.(i) }} /> : null;
         return <View key={photo.assetId} accessibilityElementsHidden={i !== index} importantForAccessibility={i === index ? 'auto' : 'no-hide-descendants'}
           style={{ width: size.width, height: size.height }}>{picture}</View>;
       })}

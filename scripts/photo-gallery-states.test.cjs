@@ -53,6 +53,7 @@ test('list failure stays distinct from no photos and only explicit retry reads a
   assert.equal(reads, 2); assert.equal(status(r).length, 0);
   assert.deepEqual(pages(r)[0].props.photos, photos);
   assert.deepEqual(pages(r)[0].props.context, { needId: 'need' });
+  assert.equal(pages(r)[0].props.readAllForUnavailable, true, 'published gallery still checks hidden failures for removal');
   await unmount(r);
 });
 
@@ -96,18 +97,75 @@ test('inline portrait and panorama preserve full content, measured pages and exa
   const viewport = () => nodes(r, n => n.props.testID === 'task-photo-viewport')[0];
   await RTR.act(async () => viewport().props.onLayout({ nativeEvent: { layout: { width: 320, height: 240 } } }));
   const images = () => nodes(r, n => n.type === 'AuthorizedPhoto');
-  assert.equal(images().length, 2);
+  assert.equal(images().length, 1, 'only the chosen page reads before a swipe');
   for (const item of images()) {
     assert.equal(item.props.contentFit, 'contain'); assert.equal(item.props.needId, 'need');
     assert.deepEqual(item.props.style, { width: 320, height: 240, aspectRatio: undefined, borderRadius: 0 });
   }
-  await RTR.act(async () => images()[1].props.open.onPress()); assert.deepEqual(opened, [1]);
+  await RTR.act(async () => images()[0].props.open.onPress()); assert.deepEqual(opened, [1]);
   await RTR.act(async () => viewport().props.onLayout({ nativeEvent: { layout: { width: 430, height: 322.5 } } }));
   const pager = nodes(r, n => n.props.testID === 'task-photo-pages')[0];
   assert.equal(pager.props.contentOffset.x, 430, 'resize retains selected photo');
   for (const item of images()) assert.equal(item.props.style.width, 430);
+  await RTR.act(async () => pager.props.onScroll({ nativeEvent: { contentOffset: { x: 215 } } }));
+  assert.equal(images().length, 2, 'both partly visible pages may read during a swipe');
   await RTR.act(async () => pager.props.onMomentumScrollEnd({ nativeEvent: { contentOffset: { x: 9999 } } }));
   assert.deepEqual(chosen, [1], 'settled page is clamped to existing photos');
+  await unmount(r);
+});
+
+test('message viewer reads only visible pages and releases a page after it leaves the viewport', async () => {
+  const mounted = [], released = [];
+  function TrackedPhoto(p) {
+    React.useEffect(() => { mounted.push(p.assetId); return () => released.push(p.assetId); }, [p.assetId]);
+    return React.createElement('AuthorizedPhoto', p);
+  }
+  const h = createHarness({
+    'src/ui/media/AuthorizedPhoto.tsx': { AuthorizedPhoto: TrackedPhoto },
+    'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
+    'src/ui/system/ScreenChrome.tsx': { ChromeIconButton: 'ChromeIconButton' },
+    'src/ui/system/motion.ts': { useReducedMotion: () => true },
+  }); h.native.Modal = 'Modal';
+  const { PhotoViewer } = h.load('src/ui/media/PhotoViewer.tsx');
+  const gallery = [...photos, { assetId: 'third' }];
+  function Probe() {
+    const [index, setIndex] = React.useState(0);
+    return React.createElement(PhotoViewer, { context: { agreementId: 'agreement', messageId: 'message' },
+      photos: gallery, index, onIndex: setIndex, onClose() {} });
+  }
+  const r = await mount(Probe);
+  const viewport = () => nodes(r, n => n.props.testID === 'task-photo-viewer-viewport')[0];
+  const pager = () => nodes(r, n => n.props.testID === 'task-photo-viewer-pages')[0];
+  await RTR.act(async () => viewport().props.onLayout({ nativeEvent: { layout: { width: 320, height: 600 } } }));
+  assert.deepEqual(mounted, ['portrait']);
+  await RTR.act(async () => pager().props.onScroll({ nativeEvent: { contentOffset: { x: 80 } } }));
+  assert.deepEqual(mounted, ['portrait', 'panorama'], 'a second page starts reading as it becomes visible');
+  assert.deepEqual(released, []);
+  await RTR.act(async () => pager().props.onMomentumScrollEnd({ nativeEvent: { contentOffset: { x: 320 } } }));
+  assert.deepEqual(released, ['portrait'], 'unmount lets AuthorizedPhoto abort its old visit');
+  assert.equal(nodes(r, n => n.type === 'AuthorizedPhoto').length, 1);
+  assert.equal(nodes(r, n => n.type === 'AuthorizedPhoto')[0].props.messageId, 'message');
+  await unmount(r);
+  assert.deepEqual(released, ['portrait', 'panorama']);
+  assert.equal(mounted.includes('third'), false, 'hidden third photo never starts a read');
+});
+
+test('published task can still check hidden photos so failed pages leave the gallery', async () => {
+  const h = createHarness({
+    'src/ui/media/AuthorizedPhoto.tsx': { AuthorizedPhoto: 'AuthorizedPhoto' },
+    'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
+    'src/ui/system/ScreenChrome.tsx': { ChromeIconButton: 'ChromeIconButton' },
+    'src/ui/system/motion.ts': { useReducedMotion: () => true },
+  });
+  const { PhotoPages } = h.load('src/ui/media/PhotoViewer.tsx');
+  const gallery = [...photos, { assetId: 'third' }];
+  const r = await mount(PhotoPages, { context: { needId: 'need' }, photos: gallery, index: 0, onIndex() {},
+    readAllForUnavailable: true, unavailable: assetId => React.createElement('Lost', { assetId }) });
+  const viewport = nodes(r, n => n.props.testID === 'task-photo-viewport')[0];
+  await RTR.act(async () => viewport.props.onLayout({ nativeEvent: { layout: { width: 320, height: 240 } } }));
+  const images = nodes(r, n => n.type === 'AuthorizedPhoto');
+  assert.deepEqual(images.map(image => image.props.assetId), gallery.map(photo => photo.assetId));
+  assert.deepEqual(images.map(image => image.props.unavailable.props.assetId), gallery.map(photo => photo.assetId));
   await unmount(r);
 });
 
