@@ -15,7 +15,6 @@ import type {
   JavniProfilProjekcija,
   MojaPrijavaProjekcija,
   KandidatProjekcija,
-  PorukaProjekcija,
   PotrebaProjekcija,
   PrilikaProjekcija,
   RadnikProfilProjekcija,
@@ -99,7 +98,6 @@ export interface DogovoriCitanje {
   /** Defaults to all rows and my rating state. Consumers that only need active or historical rows can narrow the existing server read. */
   mojiDogovori(options?: { includeRatings?: boolean; signal?: AbortSignal; scope?: 'ALL' | 'ACTIVE' | 'HISTORY' }): Promise<DogovorProjekcija[]>;
   dogovor(id: string): Promise<DogovorProjekcija | null>;
-  poruke(dogovorId: string, expectedAccountId?: string): Promise<PorukaProjekcija[]>;
 }
 
 /* --------------------------------------------------------------- komande */

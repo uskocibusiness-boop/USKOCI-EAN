@@ -35,21 +35,8 @@ if (!koristiLazniIzvor && !supabaseKonfigurisan()) {
   );
 }
 
-// Existing adapter remains the baseline while strict canonical closures replace
-// known unsafe/incorrect paths. CDL-A03 physically removed legacy Need reads;
-// needClientService is their only production owner. CDL-A04 physically removed
-// both lower response-viewed owners; responseClientService is its only owner.
-// CDL-A05 consolidated PHONE grants and CDL-A08 exact-location reveal;
-// contactClientService is the canonical contact/privacy owner for those paths.
-// CDL-A09 makes workerProfileClientService the sole Worker-profile mutation owner,
-// preserving DRAFT creation and server-authoritative activation by profile id.
-// CDL-A06/A07 moved problem reporting and completion marking into Agreement service.
-// AI intake uses the separate V2 boundary below; the central port owns only
-// the non-AI reads and commands.
-// RU-5 P0C-01 owns cross-account profile reads through a narrow public RPC;
-// raw app_profiles remains owner-only and is never opened for marketplace cards.
-// RU-5 P0D-01 makes candidateClientService the sole Requester candidate-list
-// owner; raw response/version reads do not feed R05 directly anymore.
+// Each service below owns its reads and commands. The Supabase adapter supplies
+// only the remaining shared operations; AI intake uses its separate V2 boundary.
 const produkcijskiIzvor: Izvor = {
   ...supabaseIzvor,
   ...applicationClientService,

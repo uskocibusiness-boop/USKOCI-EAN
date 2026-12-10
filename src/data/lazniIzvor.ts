@@ -17,7 +17,6 @@ import type {
   KandidatProjekcija,
   Novac,
   MojaPrijavaProjekcija,
-  PorukaProjekcija,
   PotrebaProjekcija,
   PrilikaProjekcija,
 } from '../contracts/projections';
@@ -101,7 +100,6 @@ type Stanje = {
   povlacenja: Map<string, string>;
   povucenePrijave: Set<string>;
   prijavaRevizije: Record<string, number>;
-  poruke: Record<string, PorukaProjekcija[]>;
   brojac: number;
   profil: import('../contracts/projections').RadnikProfilProjekcija;
 };
@@ -118,7 +116,6 @@ const POCETNO: Stanje = {
   povlacenja: new Map(),
   povucenePrijave: new Set(),
   prijavaRevizije: {},
-  poruke: {},
   brojac: 0,
   profil: {
     id: 'moj-profil-1',
@@ -146,7 +143,6 @@ function struktuiraj(s: Stanje): Stanje {
     povlacenja: new Map(s.povlacenja),
     povucenePrijave: new Set(s.povucenePrijave),
     prijavaRevizije: { ...s.prijavaRevizije },
-    poruke: { ...s.poruke },
     brojac: s.brojac,
     profil: JSON.parse(JSON.stringify(s.profil)),
   };
@@ -581,11 +577,6 @@ export const lazniIzvor: Izvor = {
     return a ? dogovorIz(a) : null;
   },
 
-  async poruke(dogovorId) {
-    await kasnjenje();
-    return stanje.poruke[dogovorId] ?? [];
-  },
-
   /* ------------------------------------------------------------ komande */
 
   async podnesiPrijavu(k: PodnesiPrijavuKomanda): Promise<Ishod<{ prijavaId: string; verzija: number; hash: string }>> {
@@ -707,7 +698,6 @@ export const lazniIzvor: Izvor = {
       povezivanjeIznos: 0,
     });
     stanje.dogovorVerzija[dogovorId] = 1;
-    stanje.poruke[dogovorId] = [];
     stanje.idempotencija.set(k.clientRequestId, dogovorId);
 
     return { ok: true, podatak: { dogovorId } };
