@@ -10,7 +10,7 @@ const ts = require('typescript');
 const root = path.resolve(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'supabase/functions/uskoci-ai-interview/index.ts'), 'utf8');
 const parsed = ts.createSourceFile('index.ts', source, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
-const names = ['serbiaTimeParts', 'serbiaMidnight', 'serverTimeContext', 'explicitPublicationOnly', 'validTimestamp', 'nextMonthDateEvidence', 'guardTimestampProposals', 'normalizeLocationPoint', 'unfoldPointAliases', 'normalizeAiGeographyProposal',
+const names = ['serbiaTimeParts', 'serbiaMidnight', 'serverTimeContext', 'validTimestamp', 'nextMonthDateEvidence', 'guardTimestampProposals', 'normalizeLocationPoint', 'unfoldPointAliases', 'normalizeAiGeographyProposal',
   'NEED_MISSING_WORDS', 'needMissingFacts', 'mapStepPending', 'needNextStepMessage', 'SLOT_NAME', 'slotName', 'needStepState', 'claimPlaceState', 'needProcessState', 'guardConversationTurn',
   'RELATIVE_KINDS', 'shortDate', 'dayAfter', 'relativeScheduleWindow', 'relativeDateKindMatches', 'relativeScheduleConflict', 'rejectRelativeSchedule', 'settleSchedule', 'settleAdmittedSchedule', 'effectiveNeedFacts', 'needTurnPersistenceProposals',
   'PRICE_MODES', 'PRICE_BASES', 'SCHEDULE_KINDS', 'interviewFactKeySet', 'DIALOGUE_VALUES', 'SCHEDULE_LIMITS',
@@ -28,7 +28,7 @@ function contract(relative) {
   const exports={}; new Function('exports',compiled)(exports); return exports;
 }
 const sandbox = {
-  Date, Intl, taskFinishOnly: () => false,
+  Date, Intl,
   GEOGRAPHY_MODES: new Set(['STATIONARY', 'POINT_TO_POINT', 'MULTI_STOP', 'AREA_BASED', 'REMOTE']),
   sameFactValue: (a, b) => JSON.stringify(a) === JSON.stringify(b),
   decodeServiceHandoff: require('../supabase/functions/_shared/serviceHandoff.mjs').decodeServiceHandoff,
@@ -53,8 +53,33 @@ const turn = (assistantMessage, proposals = [], questionKey = '', next = 'ASK') 
   dialogue: { next, questionKey, taskRelation: 'CONTINUE', priceUnit: 'UNSPECIFIED', schedulePattern: 'UNSPECIFIED' },
 });
 // Dopuna 7: the application-deadline parameter is gone from the guard; the old slot stays here so callers keep their shape.
-const run = (value, input, facts = [], history = [], currentTime = time, _retiredDeadlineSlot = false, placeState = null) =>
-  sandbox.run(value, input, history, facts, currentTime, undefined, placeState);
+const run = (value, input, facts = [], history = [], currentTime = time, _retiredDeadlineSlot = false, placeState = null, finishRequested = false) =>
+  sandbox.run(value, input, history, facts, currentTime, undefined, placeState, finishRequested);
+
+test('Need finish follows the model intent, not a literal phrase, and keeps Gemini reply',()=>{
+  const facts=active([['need.title','Čas francuskog'],['need.category','Časovi francuskog'],['need.description','Potrebni su časovi francuskog.'],
+    ['need.people_needed',1],['need.price_mode','OFFERS'],['need.schedule_kind','FLEXIBLE'],['need.task_country_code','RS'],
+    ['need.task_geography',{mode:'STATIONARY',start:{city:'Novi Sad'}}]]);
+  const phrase='Možemo da pogledamo zadatak kad stignete.';
+  const next=turn('Naravno, pogledajte zadatak i potvrdite uslove.',[],'','ASK');
+  const semantic=run(next,phrase,facts,[],time,false,null,true);
+  assert.equal(semantic.dialogue.next,'REVIEW');
+  assert.equal(semantic.assistantMessage,next.assistantMessage);
+  assert.deepEqual(semantic.proposals,[]);
+  const ordinary=run(next,phrase,facts);
+  assert.equal(ordinary.dialogue.next,'ASK');
+  const inventedPrice=run(turn(next.assistantMessage,[fact('need.price_rsd',999,phrase)],'','ASK'),phrase,facts,[],time,false,null,true);
+  assert.equal(inventedPrice.proposals.some(proposal=>proposal.key==='need.price_rsd'),false);
+  const mapTurn={...next,locationAction:'CONTINUE'};
+  const onMap=sandbox.run(mapTurn,phrase,[],facts,time,{phase:'PROPOSAL'}, {confirmedSlots:[]},true);
+  assert.equal(onMap.locationAction,'CONTINUE');
+  assert.match(onMap.assistantMessage,/mapi/i,'finishing cannot bypass the unconfirmed point');
+  const missingPrice=facts.filter(item=>item.fact_key!=='need.price_mode');
+  const asksPrice=run(turn('Da li želite da navedete cenu ili da tražite ponude?',[],'need.price_mode','ASK'),phrase,missingPrice,[],time,false,null,true);
+  assert.equal(asksPrice.dialogue.next,'ASK');
+  assert.equal(asksPrice.dialogue.questionKey,'need.price_mode');
+  assert.equal(asksPrice.assistantMessage,'Da li želite da navedete cenu ili da tražite ponude?');
+});
 
 test('WI-30: a rejected place keeps Gemini’s safe question without claiming it was saved', async () => {
   const node = parsed.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === 'rejectedGeographyReply');

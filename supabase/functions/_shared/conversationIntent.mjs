@@ -5,7 +5,7 @@ export const INTERVIEW_INTENT_HEADER = 'x-uskoci-interview-intent';
 export const INTERVIEW_INTENT_CAPABILITY = 'v1';
 export const INTERVIEW_INTENT_SCHEMA = 'AI_CONVERSATION_INTENT_V1';
 export const CONVERSATION_INTENT_KINDS = [
-  'NEED_REQUEST', 'NEED_EDIT', 'WORKER_OFFER', 'WORKER_ADD_SERVICE',
+  'NEED_REQUEST', 'NEED_EDIT', 'NEED_FINISH', 'WORKER_OFFER', 'WORKER_ADD_SERVICE',
   'WORKER_REMOVE_SERVICE', 'WORKER_EDIT_SERVICE',
   'WORKER_AREA', 'CORRECTION', 'CONTINUE', 'QUESTION', 'MIXED', 'UNCLEAR',
 ];
@@ -68,7 +68,7 @@ export function intentAllowsDomain(decision, domain) {
   const kind = decision.intent.kind;
   if (['CONTINUE', 'CORRECTION'].includes(kind)) return true;
   return domain === 'NEED'
-    ? ['NEED_REQUEST', 'NEED_EDIT'].includes(kind)
+    ? ['NEED_REQUEST', 'NEED_EDIT', 'NEED_FINISH'].includes(kind)
     : ['WORKER_OFFER', 'WORKER_ADD_SERVICE', 'WORKER_REMOVE_SERVICE', 'WORKER_EDIT_SERVICE',
         'WORKER_AREA', 'WORKER_FINISH', 'WORKER_BIO'].includes(kind);
 }
@@ -127,7 +127,7 @@ export function conversationIntentHint(decision, safety, domain) {
     ? { schemaVersion: INTERVIEW_INTENT_SCHEMA, ...decision.intent,
       // V1 APKs already understand CONTINUE. Finish is server-internal and
       // must not create a new client action or bypass signed review.
-      kind: ['WORKER_FINISH', 'WORKER_BIO'].includes(decision.intent.kind) ? 'CONTINUE' : decision.intent.kind } : null;
+      kind: ['NEED_FINISH', 'WORKER_FINISH', 'WORKER_BIO'].includes(decision.intent.kind) ? 'CONTINUE' : decision.intent.kind } : null;
 }
 
 export const workerServiceChangesSchema = { type: 'ARRAY', maxItems: WORKER_SERVICE_MODE_LIMIT, items: {

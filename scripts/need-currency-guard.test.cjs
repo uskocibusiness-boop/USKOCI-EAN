@@ -33,7 +33,6 @@ const calendarExports={};new Function('exports',calendarCode)(calendarExports);
 const sandbox = {
   Intl, calendarInstant: calendarExports.calendarInstant,
   guardTimestampProposals: turn => turn,
-  taskFinishOnly: () => false,
   applicationDeadlineEnabled: () => false,
   sameFactValue: (a, b) => JSON.stringify(a) === JSON.stringify(b),
   decodeServiceHandoff: () => null,

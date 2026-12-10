@@ -654,7 +654,7 @@ function legacyInstruction(activeFacts: any[], timeContext: ServerTimeContext) {
   ].join(' ');
 }
 
-function v2Instruction(activeFacts: any[], timeContext: ServerTimeContext, finishPresentation = false, includeRuntime = true, mixedExecution = false) {
+function v2Instruction(activeFacts: any[], timeContext: ServerTimeContext, includeRuntime = true, mixedExecution = false) {
   // Only model-relevant type/requirement information; mobile labels and repeated
   // property names are not part of the conversation instruction.
   const registry = INTERVIEW_NEED_FACT_V2_KEYS.map(key => {
@@ -681,16 +681,16 @@ function v2Instruction(activeFacts: any[], timeContext: ServerTimeContext, finis
     'If need.title or need.description still names a place (older draft), propose both without it when you next change them; never ask for the place again when need.task_geography is EXPLICIT_USER_ANSWER (confirmed on the map).',
     'Public points use privacy-safe street/POI; exact address/access notes use private facts, never copied between stops. Stationary need.exact_address may be the stated street/landmark without number for lookup. Known city+landmark lets the app geocode and user check the map: no invented coordinates, prose geocoding or repeated interview. Provider pickup/shipping belongs to need.handoff, not a work pin.',
     `Fact types; required = complete-draft requirement, not a repeated question: ${registry}`,
-    ...(includeRuntime ? [needRuntimeContext(activeFacts, timeContext), needFinishContext(activeFacts, finishPresentation)] : []),
+    ...(includeRuntime ? [needRuntimeContext(activeFacts, timeContext), needFinishContext(activeFacts)] : []),
   ].join('\n');
 }
 
-function needFinishContext(activeFacts: any[], finishPresentation: boolean) {
+function needFinishContext(activeFacts: any[]) {
   const known = new Map(activeFacts.filter(f => f.status !== 'UNKNOWN').map(f => [f.fact_key, f.fact_value]));
   const description = known.get('need.description');
   const missingPresentation = ['need.title', 'need.category'].filter(key => !known.has(key));
-  return (finishPresentation && missingPresentation.length && typeof description === 'string' && description.trim() ? [
-      `Završetak istog zadatka. Iz postojećeg need.description u serverskim činjenicama dopunite samo ${missingPresentation.join(', ')}; evidence je doslovan isečak tog opisa, ne Sinteza/komanda završetka. Bez izmene drugih vrednosti/uslova. dialogue: taskRelation CONTINUE, priceUnit UNSPECIFIED, schedulePattern UNSPECIFIED. Nejasan zadatak razjasnite, bez rezervne kategorije.`,
+  return (missingPresentation.length && typeof description === 'string' && description.trim() ? [
+      `Ako korisnik završava opis istog zadatka, iz postojećeg need.description u serverskim činjenicama možete dopuniti samo ${missingPresentation.join(', ')}; evidence je doslovan isečak tog opisa, ne komanda završetka. Bez izmene drugih vrednosti/uslova. Nejasan zadatak razjasnite, bez rezervne kategorije.`,
     ] : []).join(' ');
 }
 
@@ -1077,6 +1077,10 @@ async function callGemini(
     }
     const parseFacts=(output:any)=>parseV2Output(output,maxProposals,mixedExecution);
     const parsedTurn=locationContext ? parseLocationOutput(value,locationContext,parseFacts) : parseFacts(value);
+    // A request to finish the task cannot also confirm the displayed point.
+    // Set this before the turn guard so its pending-map check sees the same
+    // action that the SQL writer will receive.
+    if (locationContext && intentDecision.valid && intentDecision.intent.kind === 'NEED_FINISH') parsedTurn.locationAction = 'CONTINUE';
     const intentAllowsChanges = intentAllowsDomain(intentDecision, 'NEED') && ['ALLOW', 'CLARIFY'].includes(parsedTurn.safety);
     // An opposite/ambiguous intention cannot become a price retraction, map
     // confirmation, category proposal or task fact through a downstream guard.
@@ -1093,7 +1097,8 @@ async function callGemini(
     // same complete catalog. No tool loop or second model can alter the answer.
     // Public title/description never carry a contact or exact house number,
     // whatever the model wrote; the reply says once what was left out.
-    let guarded = guardConversationTurn(parsedTurn,text,history,activeFacts,timeContext,locationContext,placeState);
+    let guarded = guardConversationTurn(parsedTurn,text,history,activeFacts,timeContext,locationContext,placeState,
+      intentDecision.intent.kind === 'NEED_FINISH');
     if (parsedTurn.geographyRejected && ['ALLOW','CLARIFY'].includes(guarded.safety)) {
       // Keep independent facts and the prior coherent location. Do not treat a
       // rejected model topology as confirmation of the previous execution mode.
@@ -1135,11 +1140,11 @@ async function callGemini(
   contents.push({ role: 'user', parts: userParts });
   // Stable rules precede private per-turn data. This permits provider prefix
   // caching without sharing application context or trusting stale catalog data.
-  const instruction = schemaVersion === NEED_FACT_SCHEMA_V2 ? v2Instruction(activeFacts, timeContext, false, false, mixedExecution) : legacyInstruction(activeFacts, timeContext);
+  const instruction = schemaVersion === NEED_FACT_SCHEMA_V2 ? v2Instruction(activeFacts, timeContext, false, mixedExecution) : legacyInstruction(activeFacts, timeContext);
   const stableParts = [{ text: instruction }, { text: serviceExecutionInstruction('NEED_SERVICE', mixedExecution) }];
   const runtimeParts = [
     ...(schemaVersion === NEED_FACT_SCHEMA_V2 ? [{text:needRuntimeContext(activeFacts,timeContext)},{text:needProcessState(activeFacts,timeContext,placeState)},
-      {text:needFinishContext(activeFacts,taskFinishOnly(text) && !locationContext)}].filter(part=>part.text) : []),
+      {text:needFinishContext(activeFacts)}].filter(part=>part.text) : []),
     ...(clarificationHint?.ambiguityPrompt ? [{
       text: `Ranije je nedostajalo razjašnjenje: „${clarificationHint.ambiguityPrompt}“. Najpre proveri da li ga je korisnik već dao u ovoj poruci. Pitaj samo ako ta poslovna činjenica još nedostaje.`,
     }] : []),
@@ -1241,22 +1246,6 @@ payloadBody = JSON.stringify({
   if (!raw) throw new Error('PROVIDER_OUTPUT_MISSING');
   const parsed = JSON.parse(raw);
   return schemaVersion === NEED_FACT_SCHEMA_V2 ? parseOutput(parsed) : parseLegacyOutput(parsed);
-}
-
-function taskFinishOnly(input: string): boolean {
-  const normalized = input.normalize('NFKC').toLowerCase().trim().replace(/[.!?,…]+/g, ' ').replace(/\s+/g, ' ').trim();
-  // Thanks is natural conversation framing, not a second command or a correction.
-  // Remove only a complete, bounded greeting/farewell; exact finish intents remain
-  // anchored so "to je to, ali promenite..." reaches the normal interview.
-  const utterance = normalized.replace(/^(?:hvala(?: vam)?|хвала(?: вам)?)\s+/u, '')
-    .replace(/\s+(?:hvala(?: vam)?|хвала(?: вам)?)$/u, '');
-  return /^(?:to je to|to je sve|gotovo|gotovo to je sve|objavi|objavi zadatak|sačuvaj|sacuvaj|то је то|то је све|готово|објави|објави задатак|сачувај)$/.test(utterance);
-}
-
-// Explicit task publication stays outside map confirmation. This is a publication
-// guard, not a vocabulary for recognizing natural affirmative replies.
-function explicitPublicationOnly(input: string): boolean {
-  return /^(?:objavi(?: zadatak)?|објави(?: задатак)?|sačuvaj zadatak|sacuvaj zadatak|сачувај задатак)[.!?,…\s]*$/i.test(input.trim());
 }
 
 function sameFactValue(left: unknown, right: unknown): boolean {
@@ -1445,7 +1434,7 @@ function effectiveNeedFacts(activeFacts: any[], turn: ParsedTurn): Map<string, u
   return facts;
 }
 
-function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], activeFacts: any[], time: ServerTimeContext, contextualLocation?: LocationContext, placeState: NeedPlaceState | null = null): ParsedTurn {
+function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], activeFacts: any[], time: ServerTimeContext, contextualLocation?: LocationContext, placeState: NeedPlaceState | null = null, finishRequested = false): ParsedTurn {
   if (turn.safety === 'BLOCK') return turn;
   // The monetary contract stores whole RSD only. A model that returns the
   // numeral from "100 EUR" as need.price_rsd would silently change its meaning.
@@ -1642,8 +1631,7 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
       assistantMessage: unsupportedPrice ? filtered.assistantMessage : `Ovaj zahtev treba dodatno proveriti. ${unitMessage}` };
     return guardTimestampProposals(filtered, input, activeFacts, time, placeState);
   }
-  if (taskFinishOnly(input) && (!contextualLocation || turn.locationAction !== 'CONFIRM_DISPLAYED')
-    || contextualLocation && explicitPublicationOnly(input)) {
+  if (finishRequested) {
     // Ending the interview supplies no new terms. Only missing presentation of an existing
     // description may be completed, with literal evidence from that description. Map replies
     // and task/price/schedule ambiguity never take this exception. Semantic accuracy still
@@ -1656,9 +1644,13 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
       ? turn.proposals.filter(proposal => ['need.title', 'need.category'].includes(proposal.key) && !known.has(proposal.key)
         && typeof proposal.evidence === 'string' && proposal.evidence.trim().length >= 3
         && description.includes(proposal.evidence.trim())) : [];
-    // Finish cannot bypass the completeness/map checks below.
-    turn = { ...turn, proposals, dialogue: turn.dialogue ? { ...turn.dialogue, next: 'REVIEW', questionKey: '' } : undefined,
-      assistantMessage: 'Hvala, skoro smo gotovi. Pregled zadatka pojaviće se čim sve proverim.' };
+    const remaining = needMissingFacts(effectiveNeedFacts(activeFacts, { ...turn, proposals }));
+    const askedRequired = turn.dialogue?.next === 'ASK' && remaining.includes(turn.dialogue.questionKey)
+      && !['need.people_needed', 'need.task_country_code'].includes(turn.dialogue.questionKey);
+    // The model's question about a genuinely missing fact stays natural; a
+    // finish request never turns an incomplete draft into a ready review.
+    turn = { ...turn, proposals, dialogue: turn.dialogue ? { ...turn.dialogue,
+      next: askedRequired ? 'ASK' : 'REVIEW', questionKey: askedRequired ? turn.dialogue.questionKey : '' } : undefined };
   }
   const clarification = (assistantMessage: string, code: NeedCheckCode): ParsedTurn => ({ safety: 'CLARIFY', proposals: [], assistantMessage, technicalResult: { code } });
   // A contradictory date does not erase independent budget/people/place answers.
@@ -2221,7 +2213,7 @@ Deno.serve(async (req: Request) => {
       if (locationContext) {
         // A validated answer to the shown question (e.g. 'to je to') stays a map
         // confirmation. Explicit task publication can never take that route.
-        if (!aiTurn.intentAllowsChanges || explicitPublicationOnly(effectiveUserMessage) || taskFinishOnly(effectiveUserMessage) && aiTurn.locationAction !== 'CONFIRM_DISPLAYED') aiTurn.locationAction = 'CONTINUE';
+        if (!aiTurn.intentAllowsChanges || aiTurn.intentDecision?.intent.kind === 'NEED_FINISH') aiTurn.locationAction = 'CONTINUE';
         else if (!aiTurn.locationAction || aiTurn.safety !== 'ALLOW') aiTurn.locationAction = 'CLARIFY';
       }
     } catch (providerError: any) {

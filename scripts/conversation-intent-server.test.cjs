@@ -444,6 +444,18 @@ test('MIXED keeps a local natural clarification, freezes both write paths and do
   }
 });
 
+test('Need finish is model-owned, read-only for Worker, and advisory to existing clients',async()=>{
+ const h=await helper,text='Hajde da pogledamo zadatak.';
+ const d=await decision('NEED_FINISH',text);
+ assert.equal(d.valid,true);
+ assert.equal(h.intentAllowsDomain(d,'NEED'),true);
+ assert.equal(h.intentAllowsDomain(d,'WORKER'),false);
+ assert.deepEqual(h.conversationIntentHint(d,'ALLOW','NEED'),{
+  schemaVersion:'AI_CONVERSATION_INTENT_V1',kind:'CONTINUE',evidence:text});
+ const wrong=h.guardInterviewIntentOutput(worker(),d,'WORKER');
+ assert.deepEqual(wrong.serviceChanges,[]);
+});
+
 // Owner 06.12.2026: old V1 clients may use the optional opposite-domain hint to offer navigation.
 test('final intent metadata never offers the opposite interview, even to V1 clients',async()=>{
   const h=await helper,text='Potvrđena poruka.';
@@ -453,7 +465,7 @@ test('final intent metadata never offers the opposite interview, even to V1 clie
       const out=h.conversationIntentHint(d,safety,domain);
       const opposite=kind.startsWith(domain==='NEED'?'WORKER_':'NEED_');
       if(opposite || safety==='REVIEW' || safety==='BLOCK') assert.equal(out,null,domain+': '+kind+' '+safety);
-      else assert.deepEqual(out,{schemaVersion:'AI_CONVERSATION_INTENT_V1',kind:kind==='WORKER_FINISH'?'CONTINUE':kind,evidence:text});
+      else assert.deepEqual(out,{schemaVersion:'AI_CONVERSATION_INTENT_V1',kind:['NEED_FINISH','WORKER_FINISH'].includes(kind)?'CONTINUE':kind,evidence:text});
     }
   }
   const d=await decision('WORKER_OFFER',text);
