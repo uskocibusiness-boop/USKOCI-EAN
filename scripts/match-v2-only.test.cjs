@@ -7,7 +7,8 @@ const path = require('node:path');
 const s = fs.readFileSync(path.join(__dirname, 'sql/match_v2_only_20261210.sql'), 'utf8');
 
 test('no V1 branch, word stem, free-text skill or exclusion is left in the matcher', () => {
-  const body = s.slice(s.indexOf('CREATE OR REPLACE FUNCTION private.worker_need_fit_v1('), s.indexOf('drop function'));
+  const body = s.slice(s.indexOf('CREATE OR REPLACE FUNCTION private.worker_need_fit_v1('), s.indexOf('drop function'))
+    .split('\n').filter(line => !line.trim().startsWith('--')).join('\n');
   for (const gone of ['v_v2', 'work_kinds_v5', 'lower_arr', 'taxonomy_scope_eligible_v1', 'required_skill', 'p.exclusions', 'p.skills']) {
     assert.ok(!body.includes(gone), gone);
   }
