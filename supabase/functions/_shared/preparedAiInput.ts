@@ -47,7 +47,7 @@ function validInput(input: any, options: PreparedReadOptions): boolean {
   const config = request.generationConfig;
   if (!exact(config,['temperature','maxOutputTokens','responseMimeType','responseSchema','thinkingConfig'])
     || typeof config.temperature !== 'number' || config.temperature < 0 || config.temperature > 1
-    || config.maxOutputTokens !== 2048 || config.responseMimeType !== 'application/json' || !object(config.responseSchema)
+    || config.maxOutputTokens !== 4096 || config.responseMimeType !== 'application/json' || !object(config.responseSchema)
     || !exact(config.thinkingConfig,['thinkingBudget']) || config.thinkingConfig.thinkingBudget !== 0) return false;
   const typedCatalog = input.catalog?.schema === 'CATALOG_TREE_V2';
   const typedSchema = object(config.responseSchema?.properties?.taxonomyDecisions?.items?.properties?.path);

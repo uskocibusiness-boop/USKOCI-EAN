@@ -146,7 +146,7 @@ test('prepared-input validation accepts a cachedContent reference without accept
       cachedContent: 'cachedContents/test-cache',
       contents: [{ role: 'user', parts: [{ text: 'Treba mi čišćenje stana.' }] }],
       generationConfig: {
-        temperature: 0.7, maxOutputTokens: 2048, responseMimeType: 'application/json',
+        temperature: 0.7, maxOutputTokens: 4096, responseMimeType: 'application/json',
         responseSchema: { type: 'OBJECT' }, thinkingConfig: { thinkingBudget: 0 },
       },
     },

@@ -6,7 +6,8 @@ export const AI_TEST_LIMITS = Object.freeze({
   // Per model call, including the complete catalog and owned conversation.
   // Keep request/output limits and pre-dispatch cost admission on every path.
   llmRequestBytes: 10485760,
-  llmMaxOutputTokens: 2048,
+  // Dopuna 10 t.19 (owner): room for a complete answer (many services, modes or areas), not a target length.
+  llmMaxOutputTokens: 4096,
   llmReservationMicrousd: 250000,
   speechPcmBytes: 3840000,
   speechMaxOutputTokens: 8192,

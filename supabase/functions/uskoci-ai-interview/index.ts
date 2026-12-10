@@ -1234,6 +1234,8 @@ payloadBody = JSON.stringify({
     if (['SAFETY', 'BLOCKLIST', 'PROHIBITED_CONTENT', 'SPII', 'RECITATION'].includes(candidate?.finishReason))
       throw new GeminiSafetyBlockedError(candidate.finishReason);
     if (candidate?.safetyRatings?.some((rating: any) => rating?.blocked === true)) throw new GeminiSafetyBlockedError('SAFETY');
+    // An answer cut at the output limit (MAX_TOKENS) or for any other reason is never parsed into facts or saved.
+    if (candidate?.finishReason && candidate.finishReason !== 'STOP') throw new Error('AI_OUTPUT_INCOMPLETE');
   }
   const raw = geminiText(payload);
   if (!raw) throw new Error('PROVIDER_OUTPUT_MISSING');
