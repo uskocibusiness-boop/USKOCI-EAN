@@ -18,6 +18,13 @@ const IDENTITY = { p_account_id: A, p_conversation_id: C, p_client_request_id: R
 const ORIGIN = 'https://leqcwgzvjsxugfgzdmth.supabase.co';
 const COMPILED = new Map();
 const clone = value => JSON.parse(JSON.stringify(value));
+// Dopuna 10 t.19 (owner): the live check accepts exactly 4096 output tokens (ai_output_4096_step*_20261210.sql). The historical
+// candidate of 08.11 says 2048; the current Edge source sends 4096, so the isolated database gets the same one-word change.
+const OUTPUT_4096_SQL = `do $u$ declare d text; begin
+  select pg_get_functiondef('public.rpc_ai_prepare_input_service(uuid,uuid,uuid,uuid,text,jsonb)'::regprocedure) into d;
+  if position('''2048''::jsonb' in d) = 0 then raise exception 'R06_OUTPUT_CHECK_MOVED'; end if;
+  execute replace(d, '''2048''::jsonb', '''4096''::jsonb'); end $u$;`;
+const current4096 = value => { value.providerRequest.generationConfig.maxOutputTokens = 4096; return value; };
 const table = purpose => purpose === 'NEED_SERVICE' ? 'private.ai_need_turn_commands' : 'private.worker_ai_turns';
 const json = (value, status = 200) => new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json' } });
 
@@ -54,7 +61,7 @@ async function sourceContext(f, purpose) {
 }
 
 async function preparedInput(f, purpose) {
-  const value = input(purpose), context = await sourceContext(f, purpose);
+  const value = current4096(input(purpose)), context = await sourceContext(f, purpose);
   value.runtime = purpose === 'NEED_SERVICE'
     ? { schemaVersion: 'R06_NEED_RUNTIME_V1', sourceContext: context, singlePassActive: false,
       pendingClarificationHint: null, timeContext: { now: '2026-11-09T00:00:00Z' }, needsTree: false, maxProposals: 12 }
@@ -98,7 +105,7 @@ async function assertSingleReservation(f) {
 test('R06 prepared helper uses actual SQL for owned immutable recovery and one provider permission', async t => {
   const f = await fixture();
   try {
-    await f.db.exec(candidate);
+    await f.db.exec(candidate); await f.db.exec(OUTPUT_4096_SQL);
     await t.test('rollout requires the exact true value; absent/false do not activate', () => {
       const helper = loadSource()(HELPER);
       for (const value of [undefined, 'false', '', 'TRUE', '1']) assert.equal(helper.preparedAiInputEnabled(() => value), false);
@@ -275,7 +282,7 @@ const assertFinal = result => assert.equal(result.events.at(-1)?.kind, 'final', 
 test('R06 actual Need and Worker handlers reconnect a durable text turn without rebuilding or repeating the model call', async t => {
   const f = await fixture();
   try {
-    await f.db.exec(candidate);
+    await f.db.exec(candidate); await f.db.exec(OUTPUT_4096_SQL);
     // The existing SQL fixture intentionally has a minimal service-mode seam.
     // Supply its complete current wire shape for the real Worker decoder; the
     // actual read-context, prepared owner checks and dispatch remain unchanged.

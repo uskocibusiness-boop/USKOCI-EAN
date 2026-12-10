@@ -20,6 +20,11 @@ delete from public.agreement_messages where sender_account_id in (select id from
 delete from public.notification_deliveries where recipient_user_id in (select id from old_ids);
 delete from public.user_activity_events where recipient_user_id in (select id from old_ids);
 delete from public.opportunity_deliveries where worker_account_id in (select id from old_ids);
+-- With the triggers off (replica) the cascades of needs do not run, and the synthetic ids repeat between seeds: every table that
+-- hangs on a need or a Dogovor is cleared here explicitly, or an old completion marker or grant would follow the new task.
+delete from public.access_grants where agreement_id in (select id from public.agreements where requester_account_id in (select id from old_ids));
+delete from public.dispatch_rounds where need_id in (select id from public.needs where requester_account_id in (select id from old_ids));
+delete from public.need_requirement_details where need_id in (select id from public.needs where requester_account_id in (select id from old_ids));
 delete from public.agreement_execution where agreement_id in (select id from public.agreements where requester_account_id in (select id from old_ids));
 delete from public.agreement_versions where agreement_id in (select id from public.agreements where requester_account_id in (select id from old_ids));
 delete from public.agreements where requester_account_id in (select id from old_ids);
