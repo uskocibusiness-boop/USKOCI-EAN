@@ -78,7 +78,7 @@ export function guardInterviewIntentOutput(value, decision, domain) {
     if (domain === 'WORKER' && decision.intent.kind === 'WORKER_FINISH') {
       // Finish is read-only for new facts. The Worker still revalidates any
       // earlier unresolved mode evidence against the owned conversation.
-      return { ...value, patch: { availability: null }, serviceChanges: [],
+      return { ...value, patch: {}, serviceChanges: [],
         ...(Object.hasOwn(value, 'providerCapacityChangesJson') ? { providerCapacityChangesJson: '[]' } : {}) };
     }
     return value;
@@ -97,11 +97,13 @@ export function guardInterviewIntentOutput(value, decision, domain) {
       : localQuestion;
   }
   const safety = safetyHold ? value.safety : kind === 'QUESTION' || kind.startsWith('NEED_') || kind.startsWith('WORKER_') ? value.safety : 'CLARIFY';
-  if (domain === 'WORKER') return { ...value, safety, assistantMessage, patch: { availability: null },
-    availabilityChange: { kind: 'NONE', evidence: '' }, serviceChanges: [],
-    ...(Object.hasOwn(value, 'serviceModeChangesJson') ? { serviceModeChangesJson: '[]' } : {}),
-    ...(Object.hasOwn(value, 'providerCapacityChangesJson') ? { providerCapacityChangesJson: '[]' } : {}),
-    ...(Object.hasOwn(value, 'taxonomyDecisions') ? { taxonomyDecisions: [] } : {}) };
+  if (domain === 'WORKER') {
+    const { availabilityChange: _retired, ...workerValue } = value;
+    return { ...workerValue, safety, assistantMessage, patch: {}, serviceChanges: [],
+      ...(Object.hasOwn(value, 'serviceModeChangesJson') ? { serviceModeChangesJson: '[]' } : {}),
+      ...(Object.hasOwn(value, 'providerCapacityChangesJson') ? { providerCapacityChangesJson: '[]' } : {}),
+      ...(Object.hasOwn(value, 'taxonomyDecisions') ? { taxonomyDecisions: [] } : {}) };
+  }
   return { ...value, safety, assistantMessage, facts: [],
     ...(Object.hasOwn(value, 'taxonomyDecisions') ? { taxonomyDecisions: [] } : {}),
     dialogue: { next: kind === 'QUESTION' || kind.startsWith('WORKER_') ? 'ANSWER' : 'CLARIFY',

@@ -76,8 +76,8 @@ for(const phrase of ['Ja nudim onlajn časove francuskog.','Predajem francuski p
 test('Worker help request cannot become a skill, area, availability or mode',async()=>{
   const h=await helper,d=await decision('NEED_REQUEST','Treba mi neko da mi popravi slavinu.');
   const out=h.guardInterviewIntentOutput(worker(),d,'WORKER');
-  assert.deepEqual(out.patch,{availability:null}); assert.deepEqual(out.serviceChanges,[]);
-  assert.deepEqual(out.availabilityChange,{kind:'NONE',evidence:''}); assert.deepEqual(out.taxonomyDecisions,[]);
+  assert.deepEqual(out.patch,{}); assert.deepEqual(out.serviceChanges,[]);
+  assert.equal(Object.hasOwn(out,'availabilityChange'),false); assert.deepEqual(out.taxonomyDecisions,[]);
   assert.equal(out.serviceModeChangesJson,'[]'); assert.match(out.assistantMessage,/Koju uslugu želite da ponudite/);
 });
 
@@ -210,7 +210,7 @@ test('retired availability intent is invalid and cannot smuggle a service mutati
    assert.equal(d.valid,false,'retired intent is outside the current provider schema');
   assert.equal(h.intentAllowsDomain(d,'WORKER'),false);
   const guarded=h.guardInterviewIntentOutput({...worker(),providerCapacityChangesJson:'[{"service":"Prevođenje","capacity":"PRIVATE"}]'},d,'WORKER');
-  assert.deepEqual(guarded.patch,{availability:null});
+  assert.deepEqual(guarded.patch,{});
   assert.deepEqual(guarded.serviceChanges,[]);
   assert.deepEqual(guarded.taxonomyDecisions,[]);
   assert.equal(guarded.serviceModeChangesJson,'[]');
@@ -306,7 +306,7 @@ test('structured opposite, mixed, question and unclear decisions still freeze ev
     assert.equal(h.intentAllowsDomain(d,domain,current),false);
     assert.deepEqual(out.taxonomyDecisions,[]);
     if(domain==='NEED') {assert.deepEqual(out.facts,[]);assert.equal(out.locationDecision.explicitConfirmation,false);}
-    else {assert.deepEqual(out.patch,{availability:null});assert.deepEqual(out.serviceChanges,[]);assert.equal(out.serviceModeChangesJson,'[]');}
+    else {assert.deepEqual(out.patch,{});assert.deepEqual(out.serviceChanges,[]);assert.equal(out.serviceModeChangesJson,'[]');}
     if(safety==='REVIEW'||safety==='BLOCK') {assert.equal(out.safety,safety);assert.equal(out.assistantMessage,source.assistantMessage);}
   }
 });
@@ -426,7 +426,7 @@ test('read-only QUESTION preserves the model reply even when incidental words re
     assert.equal(h.intentAllowsDomain(d,domain,current),false);
     assert.deepEqual(out.taxonomyDecisions,[]);
     if(domain==='NEED'){assert.deepEqual(out.facts,[]);assert.equal(out.locationDecision.explicitConfirmation,false);}
-    else {assert.deepEqual(out.serviceChanges,[]);assert.equal(out.serviceModeChangesJson,'[]');assert.equal(out.providerCapacityChangesJson,'[]');assert.deepEqual(out.patch,{availability:null});}
+    else {assert.deepEqual(out.serviceChanges,[]);assert.equal(out.serviceModeChangesJson,'[]');assert.equal(out.providerCapacityChangesJson,'[]');assert.deepEqual(out.patch,{});}
   }
 });
 test('MIXED keeps a local natural clarification, freezes both write paths and does not claim Save',async()=>{
@@ -543,7 +543,7 @@ test('AI-12.13 retired availability intent is invalid in both domains and freeze
    assert.equal(h.intentAllowsDomain(d,domain),false);
    const out=h.guardInterviewIntentOutput(domain==='NEED'?need():worker(),d,domain);
    if(domain==='NEED'){assert.deepEqual(out.facts,[]);assert.equal(out.locationDecision.explicitConfirmation,false);}
-   else {assert.deepEqual(out.patch,{availability:null});assert.deepEqual(out.serviceChanges,[]);}
+   else {assert.deepEqual(out.patch,{});assert.deepEqual(out.serviceChanges,[]);}
    assert.deepEqual(out.taxonomyDecisions,[]);assert.equal(h.conversationIntentHint(d,'ALLOW',domain),null);
  }
 });

@@ -91,7 +91,7 @@ function providerSchema(value: unknown, isRoot = true): unknown {
   if (isRoot && result.type === 'OBJECT' && result.properties && typeof result.properties === 'object' && !Array.isArray(result.properties)) {
     const propKeys = Object.keys(result.properties as Record<string, unknown>);
     if (propKeys.includes('assistantMessage') && !Array.isArray(result.propertyOrdering)) {
-      const priority = ['assistantMessage', 'safety', 'dialogue', 'availabilityChange', 'patch', 'facts', 'locationDecision', 'serviceModeChangesJson', 'taxonomyDecisions'];
+      const priority = ['assistantMessage', 'safety', 'dialogue', 'patch', 'facts', 'locationDecision', 'serviceModeChangesJson', 'taxonomyDecisions'];
       const ordered = [
         ...priority.filter(k => propKeys.includes(k)),
         ...propKeys.filter(k => !priority.includes(k)),
