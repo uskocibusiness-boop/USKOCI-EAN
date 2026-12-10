@@ -1,0 +1,385 @@
+id	parent_id	kind	depth	path
+a1300000-0000-4000-8000-000000000001		ROOT	0	USKOČI
+a1300000-0000-4000-8000-000000000080	a1300000-0000-4000-8000-000000000001	GROUP	1	USKOČI > Čišćenje i održavanje
+a1300000-0000-4000-8000-000000000085	a1300000-0000-4000-8000-000000000080	SERVICE	2	USKOČI > Čišćenje i održavanje > Čišćenje nakon renoviranja
+a1300000-0000-4000-8000-000000000096	a1300000-0000-4000-8000-000000000080	SERVICE	2	USKOČI > Čišćenje i održavanje > Čišćenje podruma i tavana
+a1300000-0000-4000-8000-000000000086	a1300000-0000-4000-8000-000000000080	SERVICE	2	USKOČI > Čišćenje i održavanje > Čišćenje poslovnog prostora
+a1300000-0000-4000-8000-000000000097	a1300000-0000-4000-8000-000000000080	SERVICE	2	USKOČI > Čišćenje i održavanje > Čišćenje snega
+a1300000-0000-4000-8000-000000000081	a1300000-0000-4000-8000-000000000080	SERVICE	2	USKOČI > Čišćenje i održavanje > Čišćenje stambenog prostora
+a1300000-0000-4000-8000-000000000084	a1300000-0000-4000-8000-000000000081	SERVICE	3	USKOČI > Čišćenje i održavanje > Čišćenje stambenog prostora > Čišćenje nakon selidbe
+a1300000-0000-4000-8000-000000000083	a1300000-0000-4000-8000-000000000081	SERVICE	3	USKOČI > Čišćenje i održavanje > Čišćenje stambenog prostora > Generalno čišćenje stana
+a1300000-0000-4000-8000-000000000082	a1300000-0000-4000-8000-000000000081	SERVICE	3	USKOČI > Čišćenje i održavanje > Čišćenje stambenog prostora > Redovno čišćenje stana
+a1300000-0000-4000-8000-000000000087	a1300000-0000-4000-8000-000000000080	SERVICE	2	USKOČI > Čišćenje i održavanje > Čišćenje zajedničkih prostorija zgrade
+a1300000-0000-4000-8000-000000000100	a1300000-0000-4000-8000-000000000080	SERVICE	2	USKOČI > Čišćenje i održavanje > Deratizacija
+a1300000-0000-4000-8000-000000000099	a1300000-0000-4000-8000-000000000080	SERVICE	2	USKOČI > Čišćenje i održavanje > Dezinsekcija
+a1300000-0000-4000-8000-000000000089	a1300000-0000-4000-8000-000000000080	SERVICE	2	USKOČI > Čišćenje i održavanje > Dubinsko čišćenje nameštaja i dušeka
+a1300000-0000-4000-8000-000000000091	a1300000-0000-4000-8000-000000000089	SERVICE	3	USKOČI > Čišćenje i održavanje > Dubinsko čišćenje nameštaja i dušeka > Dubinsko čišćenje dušeka
+a1300000-0000-4000-8000-000000000090	a1300000-0000-4000-8000-000000000089	SERVICE	3	USKOČI > Čišćenje i održavanje > Dubinsko čišćenje nameštaja i dušeka > Dubinsko čišćenje sofa
+a1300000-0000-4000-8000-000000000098	a1300000-0000-4000-8000-000000000080	SERVICE	2	USKOČI > Čišćenje i održavanje > Održavanje bazena
+a1300000-0000-4000-8000-000000000095	a1300000-0000-4000-8000-000000000080	SERVICE	2	USKOČI > Čišćenje i održavanje > Organizovanje prostora
+a1300000-0000-4000-8000-000000000093	a1300000-0000-4000-8000-000000000080	SERVICE	2	USKOČI > Čišćenje i održavanje > Pranje i peglanje veša
+a1300000-0000-4000-8000-000000000094	a1300000-0000-4000-8000-000000000080	SERVICE	2	USKOČI > Čišćenje i održavanje > Pranje pod pritiskom
+a1300000-0000-4000-8000-000000000088	a1300000-0000-4000-8000-000000000080	SERVICE	2	USKOČI > Čišćenje i održavanje > Pranje prozora
+a1300000-0000-4000-8000-000000000092	a1300000-0000-4000-8000-000000000080	SERVICE	2	USKOČI > Čišćenje i održavanje > Pranje tepiha
+a1300000-0000-4000-8000-000000000215	a1300000-0000-4000-8000-000000000001	GROUP	1	USKOČI > Dizajn, mediji i stvaralaštvo
+a1300000-0000-4000-8000-000000000228	a1300000-0000-4000-8000-000000000215	GROUP	2	USKOČI > Dizajn, mediji i stvaralaštvo > Fotografija
+a1300000-0000-4000-8000-000000000379	a1300000-0000-4000-8000-000000000228	SERVICE	3	USKOČI > Dizajn, mediji i stvaralaštvo > Fotografija > Digitalizacija štampanih fotografija
+a1300000-0000-4000-8000-000000000232	a1300000-0000-4000-8000-000000000228	SERVICE	3	USKOČI > Dizajn, mediji i stvaralaštvo > Fotografija > Fotografisanje događaja
+a1300000-0000-4000-8000-000000000231	a1300000-0000-4000-8000-000000000228	SERVICE	3	USKOČI > Dizajn, mediji i stvaralaštvo > Fotografija > Fotografisanje nekretnina
+a1300000-0000-4000-8000-000000000230	a1300000-0000-4000-8000-000000000228	SERVICE	3	USKOČI > Dizajn, mediji i stvaralaštvo > Fotografija > Fotografisanje proizvoda
+a1300000-0000-4000-8000-000000000233	a1300000-0000-4000-8000-000000000228	SERVICE	3	USKOČI > Dizajn, mediji i stvaralaštvo > Fotografija > Obrada fotografija
+a1300000-0000-4000-8000-000000000378	a1300000-0000-4000-8000-000000000233	SERVICE	4	USKOČI > Dizajn, mediji i stvaralaštvo > Fotografija > Obrada fotografija > Digitalna restauracija fotografija
+a1300000-0000-4000-8000-000000000377	a1300000-0000-4000-8000-000000000233	SERVICE	4	USKOČI > Dizajn, mediji i stvaralaštvo > Fotografija > Obrada fotografija > Retuširanje fotografija
+a1300000-0000-4000-8000-000000000229	a1300000-0000-4000-8000-000000000228	SERVICE	3	USKOČI > Dizajn, mediji i stvaralaštvo > Fotografija > Portretna fotografija
+a1300000-0000-4000-8000-000000000234	a1300000-0000-4000-8000-000000000215	GROUP	2	USKOČI > Dizajn, mediji i stvaralaštvo > Video i zvuk
+a1300000-0000-4000-8000-000000000240	a1300000-0000-4000-8000-000000000234	SERVICE	3	USKOČI > Dizajn, mediji i stvaralaštvo > Video i zvuk > Izrada originalne muzike
+a1300000-0000-4000-8000-000000000237	a1300000-0000-4000-8000-000000000234	SERVICE	3	USKOČI > Dizajn, mediji i stvaralaštvo > Video i zvuk > Izrada titlova
+a1300000-0000-4000-8000-000000000238	a1300000-0000-4000-8000-000000000234	SERVICE	3	USKOČI > Dizajn, mediji i stvaralaštvo > Video i zvuk > Obrada zvuka
+a1300000-0000-4000-8000-000000000239	a1300000-0000-4000-8000-000000000234	SERVICE	3	USKOČI > Dizajn, mediji i stvaralaštvo > Video i zvuk > Snimanje naracije
+a1300000-0000-4000-8000-000000000235	a1300000-0000-4000-8000-000000000234	SERVICE	3	USKOČI > Dizajn, mediji i stvaralaštvo > Video i zvuk > Snimanje video-materijala
+a1300000-0000-4000-8000-000000000236	a1300000-0000-4000-8000-000000000234	SERVICE	3	USKOČI > Dizajn, mediji i stvaralaštvo > Video i zvuk > Video-montaža
+a1300000-0000-4000-8000-000000000216	a1300000-0000-4000-8000-000000000215	GROUP	2	USKOČI > Dizajn, mediji i stvaralaštvo > Vizuelni dizajn
+a1300000-0000-4000-8000-000000000225	a1300000-0000-4000-8000-000000000216	SERVICE	3	USKOČI > Dizajn, mediji i stvaralaštvo > Vizuelni dizajn > 3D modelovanje
+a1300000-0000-4000-8000-000000000226	a1300000-0000-4000-8000-000000000216	SERVICE	3	USKOČI > Dizajn, mediji i stvaralaštvo > Vizuelni dizajn > Animacija
+a1300000-0000-4000-8000-000000000223	a1300000-0000-4000-8000-000000000216	SERVICE	3	USKOČI > Dizajn, mediji i stvaralaštvo > Vizuelni dizajn > Dizajn korisničkog interfejsa
+a1300000-0000-4000-8000-000000000217	a1300000-0000-4000-8000-000000000216	SERVICE	3	USKOČI > Dizajn, mediji i stvaralaštvo > Vizuelni dizajn > Grafički dizajn
+a1300000-0000-4000-8000-000000000221	a1300000-0000-4000-8000-000000000217	SERVICE	4	USKOČI > Dizajn, mediji i stvaralaštvo > Vizuelni dizajn > Grafički dizajn > Dizajn ambalaže
+a1300000-0000-4000-8000-000000000222	a1300000-0000-4000-8000-000000000217	SERVICE	4	USKOČI > Dizajn, mediji i stvaralaštvo > Vizuelni dizajn > Grafički dizajn > Dizajn grafike za društvene mreže
+a1300000-0000-4000-8000-000000000220	a1300000-0000-4000-8000-000000000217	SERVICE	4	USKOČI > Dizajn, mediji i stvaralaštvo > Vizuelni dizajn > Grafički dizajn > Dizajn letaka i plakata
+a1300000-0000-4000-8000-000000000218	a1300000-0000-4000-8000-000000000217	SERVICE	4	USKOČI > Dizajn, mediji i stvaralaštvo > Vizuelni dizajn > Grafički dizajn > Dizajn logotipa
+a1300000-0000-4000-8000-000000000219	a1300000-0000-4000-8000-000000000217	SERVICE	4	USKOČI > Dizajn, mediji i stvaralaštvo > Vizuelni dizajn > Grafički dizajn > Dizajn vizitkarti
+a1300000-0000-4000-8000-000000000224	a1300000-0000-4000-8000-000000000216	SERVICE	3	USKOČI > Dizajn, mediji i stvaralaštvo > Vizuelni dizajn > Ilustracija
+a1300000-0000-4000-8000-000000000385	a1300000-0000-4000-8000-000000000216	SERVICE	3	USKOČI > Dizajn, mediji i stvaralaštvo > Vizuelni dizajn > Izrada tehničkih crteža i CAD dokumentacije
+a1300000-0000-4000-8000-000000000227	a1300000-0000-4000-8000-000000000216	SERVICE	3	USKOČI > Dizajn, mediji i stvaralaštvo > Vizuelni dizajn > Priprema za štampu
+a1300000-0000-4000-8000-000000000273	a1300000-0000-4000-8000-000000000001	GROUP	1	USKOČI > Događaji, ugostiteljstvo i hrana
+a1300000-0000-4000-8000-000000000274	a1300000-0000-4000-8000-000000000273	GROUP	2	USKOČI > Događaji, ugostiteljstvo i hrana > Organizacija događaja
+a1300000-0000-4000-8000-000000000277	a1300000-0000-4000-8000-000000000274	SERVICE	3	USKOČI > Događaji, ugostiteljstvo i hrana > Organizacija događaja > Dekoracija prostora za događaj
+a1300000-0000-4000-8000-000000000280	a1300000-0000-4000-8000-000000000274	SERVICE	3	USKOČI > Događaji, ugostiteljstvo i hrana > Organizacija događaja > DJ nastup
+a1300000-0000-4000-8000-000000000281	a1300000-0000-4000-8000-000000000274	SERVICE	3	USKOČI > Događaji, ugostiteljstvo i hrana > Organizacija događaja > Muzički nastup
+a1300000-0000-4000-8000-000000000275	a1300000-0000-4000-8000-000000000274	SERVICE	3	USKOČI > Događaji, ugostiteljstvo i hrana > Organizacija događaja > Planiranje događaja
+a1300000-0000-4000-8000-000000000278	a1300000-0000-4000-8000-000000000274	SERVICE	3	USKOČI > Događaji, ugostiteljstvo i hrana > Organizacija događaja > Pomoć pri dočeku gostiju
+a1300000-0000-4000-8000-000000000276	a1300000-0000-4000-8000-000000000274	SERVICE	3	USKOČI > Događaji, ugostiteljstvo i hrana > Organizacija događaja > Postavljanje opreme za događaje
+a1300000-0000-4000-8000-000000000279	a1300000-0000-4000-8000-000000000274	SERVICE	3	USKOČI > Događaji, ugostiteljstvo i hrana > Organizacija događaja > Rasklanjanje nakon događaja
+a1300000-0000-4000-8000-000000000282	a1300000-0000-4000-8000-000000000274	SERVICE	3	USKOČI > Događaji, ugostiteljstvo i hrana > Organizacija događaja > Vođenje događaja
+a1300000-0000-4000-8000-000000000283	a1300000-0000-4000-8000-000000000273	GROUP	2	USKOČI > Događaji, ugostiteljstvo i hrana > Priprema i posluživanje hrane
+a1300000-0000-4000-8000-000000000288	a1300000-0000-4000-8000-000000000283	SERVICE	3	USKOČI > Događaji, ugostiteljstvo i hrana > Priprema i posluživanje hrane > Pomoć u kuhinji
+a1300000-0000-4000-8000-000000000287	a1300000-0000-4000-8000-000000000283	SERVICE	3	USKOČI > Događaji, ugostiteljstvo i hrana > Priprema i posluživanje hrane > Posluživanje hrane i pića
+a1300000-0000-4000-8000-000000000286	a1300000-0000-4000-8000-000000000283	SERVICE	3	USKOČI > Događaji, ugostiteljstvo i hrana > Priprema i posluživanje hrane > Priprema keteringa
+a1300000-0000-4000-8000-000000000284	a1300000-0000-4000-8000-000000000283	SERVICE	3	USKOČI > Događaji, ugostiteljstvo i hrana > Priprema i posluživanje hrane > Priprema obroka
+a1300000-0000-4000-8000-000000000285	a1300000-0000-4000-8000-000000000283	SERVICE	3	USKOČI > Događaji, ugostiteljstvo i hrana > Priprema i posluživanje hrane > Priprema torti i kolača
+a1300000-0000-4000-8000-000000000002	a1300000-0000-4000-8000-000000000001	GROUP	1	USKOČI > Dom, gradnja i popravke
+a1300000-0000-4000-8000-000000000027	a1300000-0000-4000-8000-000000000002	GROUP	2	USKOČI > Dom, gradnja i popravke > Instalacije
+a1300000-0000-4000-8000-000000000033	a1300000-0000-4000-8000-000000000027	SERVICE	3	USKOČI > Dom, gradnja i popravke > Instalacije > Elektroinstalaterski radovi
+a1300000-0000-4000-8000-000000000035	a1300000-0000-4000-8000-000000000033	SERVICE	4	USKOČI > Dom, gradnja i popravke > Instalacije > Elektroinstalaterski radovi > Montaža rasvete
+a1300000-0000-4000-8000-000000000036	a1300000-0000-4000-8000-000000000033	SERVICE	4	USKOČI > Dom, gradnja i popravke > Instalacije > Elektroinstalaterski radovi > Popravka električnih instalacija
+a1300000-0000-4000-8000-000000000034	a1300000-0000-4000-8000-000000000033	SERVICE	4	USKOČI > Dom, gradnja i popravke > Instalacije > Elektroinstalaterski radovi > Zamena utičnica i prekidača
+a1300000-0000-4000-8000-000000000037	a1300000-0000-4000-8000-000000000027	SERVICE	3	USKOČI > Dom, gradnja i popravke > Instalacije > Radovi na grejanju
+a1300000-0000-4000-8000-000000000038	a1300000-0000-4000-8000-000000000027	SERVICE	3	USKOČI > Dom, gradnja i popravke > Instalacije > Radovi na klima-uređajima
+a1300000-0000-4000-8000-000000000039	a1300000-0000-4000-8000-000000000038	SERVICE	4	USKOČI > Dom, gradnja i popravke > Instalacije > Radovi na klima-uređajima > Čišćenje klima-uređaja
+a1300000-0000-4000-8000-000000000040	a1300000-0000-4000-8000-000000000038	SERVICE	4	USKOČI > Dom, gradnja i popravke > Instalacije > Radovi na klima-uređajima > Montaža klima-uređaja
+a1300000-0000-4000-8000-000000000041	a1300000-0000-4000-8000-000000000027	SERVICE	3	USKOČI > Dom, gradnja i popravke > Instalacije > Ventilacioni radovi
+a1300000-0000-4000-8000-000000000028	a1300000-0000-4000-8000-000000000027	SERVICE	3	USKOČI > Dom, gradnja i popravke > Instalacije > Vodoinstalaterski radovi
+a1300000-0000-4000-8000-000000000030	a1300000-0000-4000-8000-000000000028	SERVICE	4	USKOČI > Dom, gradnja i popravke > Instalacije > Vodoinstalaterski radovi > Montaža sanitarija
+a1300000-0000-4000-8000-000000000031	a1300000-0000-4000-8000-000000000028	SERVICE	4	USKOČI > Dom, gradnja i popravke > Instalacije > Vodoinstalaterski radovi > Otpušavanje odvoda
+a1300000-0000-4000-8000-000000000032	a1300000-0000-4000-8000-000000000028	SERVICE	4	USKOČI > Dom, gradnja i popravke > Instalacije > Vodoinstalaterski radovi > Popravka curenja vode
+a1300000-0000-4000-8000-000000000029	a1300000-0000-4000-8000-000000000028	SERVICE	4	USKOČI > Dom, gradnja i popravke > Instalacije > Vodoinstalaterski radovi > Popravka slavina
+a1300000-0000-4000-8000-000000000055	a1300000-0000-4000-8000-000000000002	GROUP	2	USKOČI > Dom, gradnja i popravke > Krov i spoljašnji radovi
+a1300000-0000-4000-8000-000000000059	a1300000-0000-4000-8000-000000000055	SERVICE	3	USKOČI > Dom, gradnja i popravke > Krov i spoljašnji radovi > Čišćenje oluka
+a1300000-0000-4000-8000-000000000056	a1300000-0000-4000-8000-000000000055	SERVICE	3	USKOČI > Dom, gradnja i popravke > Krov i spoljašnji radovi > Krovopokrivački radovi
+a1300000-0000-4000-8000-000000000057	a1300000-0000-4000-8000-000000000055	SERVICE	3	USKOČI > Dom, gradnja i popravke > Krov i spoljašnji radovi > Limarski radovi na krovu
+a1300000-0000-4000-8000-000000000060	a1300000-0000-4000-8000-000000000055	SERVICE	3	USKOČI > Dom, gradnja i popravke > Krov i spoljašnji radovi > Popločavanje dvorišta
+a1300000-0000-4000-8000-000000000058	a1300000-0000-4000-8000-000000000055	SERVICE	3	USKOČI > Dom, gradnja i popravke > Krov i spoljašnji radovi > Popravka oluka
+a1300000-0000-4000-8000-000000000061	a1300000-0000-4000-8000-000000000002	GROUP	2	USKOČI > Dom, gradnja i popravke > Nameštaj i montaža
+a1300000-0000-4000-8000-000000000071	a1300000-0000-4000-8000-000000000061	SERVICE	3	USKOČI > Dom, gradnja i popravke > Nameštaj i montaža > Kačenje slika i ogledala
+a1300000-0000-4000-8000-000000000070	a1300000-0000-4000-8000-000000000061	SERVICE	3	USKOČI > Dom, gradnja i popravke > Nameštaj i montaža > Montaža garnišni
+a1300000-0000-4000-8000-000000000068	a1300000-0000-4000-8000-000000000061	SERVICE	3	USKOČI > Dom, gradnja i popravke > Nameštaj i montaža > Montaža polica
+a1300000-0000-4000-8000-000000000069	a1300000-0000-4000-8000-000000000061	SERVICE	3	USKOČI > Dom, gradnja i popravke > Nameštaj i montaža > Montaža televizora na zid
+a1300000-0000-4000-8000-000000000072	a1300000-0000-4000-8000-000000000061	SERVICE	3	USKOČI > Dom, gradnja i popravke > Nameštaj i montaža > Popravka nameštaja
+a1300000-0000-4000-8000-000000000067	a1300000-0000-4000-8000-000000000061	SERVICE	3	USKOČI > Dom, gradnja i popravke > Nameštaj i montaža > Rastavljanje nameštaja
+a1300000-0000-4000-8000-000000000062	a1300000-0000-4000-8000-000000000061	SERVICE	3	USKOČI > Dom, gradnja i popravke > Nameštaj i montaža > Sastavljanje nameštaja
+a1300000-0000-4000-8000-000000000066	a1300000-0000-4000-8000-000000000062	SERVICE	4	USKOČI > Dom, gradnja i popravke > Nameštaj i montaža > Sastavljanje nameštaja > Sastavljanje komoda
+a1300000-0000-4000-8000-000000000064	a1300000-0000-4000-8000-000000000062	SERVICE	4	USKOČI > Dom, gradnja i popravke > Nameštaj i montaža > Sastavljanje nameštaja > Sastavljanje kreveta
+a1300000-0000-4000-8000-000000000063	a1300000-0000-4000-8000-000000000062	SERVICE	4	USKOČI > Dom, gradnja i popravke > Nameštaj i montaža > Sastavljanje nameštaja > Sastavljanje ormara
+a1300000-0000-4000-8000-000000000065	a1300000-0000-4000-8000-000000000062	SERVICE	4	USKOČI > Dom, gradnja i popravke > Nameštaj i montaža > Sastavljanje nameštaja > Sastavljanje stolova
+a1300000-0000-4000-8000-000000000073	a1300000-0000-4000-8000-000000000061	SERVICE	3	USKOČI > Dom, gradnja i popravke > Nameštaj i montaža > Stolarski radovi
+a1300000-0000-4000-8000-000000000074	a1300000-0000-4000-8000-000000000061	SERVICE	3	USKOČI > Dom, gradnja i popravke > Nameštaj i montaža > Tapaciranje nameštaja
+a1300000-0000-4000-8000-000000000042	a1300000-0000-4000-8000-000000000002	GROUP	2	USKOČI > Dom, gradnja i popravke > Podovi, vrata i prozori
+a1300000-0000-4000-8000-000000000054	a1300000-0000-4000-8000-000000000042	SERVICE	3	USKOČI > Dom, gradnja i popravke > Podovi, vrata i prozori > Montaža komarnika
+a1300000-0000-4000-8000-000000000051	a1300000-0000-4000-8000-000000000042	SERVICE	3	USKOČI > Dom, gradnja i popravke > Podovi, vrata i prozori > Montaža prozora
+a1300000-0000-4000-8000-000000000049	a1300000-0000-4000-8000-000000000042	SERVICE	3	USKOČI > Dom, gradnja i popravke > Podovi, vrata i prozori > Montaža unutrašnjih vrata
+a1300000-0000-4000-8000-000000000043	a1300000-0000-4000-8000-000000000042	SERVICE	3	USKOČI > Dom, gradnja i popravke > Podovi, vrata i prozori > Parketarski radovi
+a1300000-0000-4000-8000-000000000045	a1300000-0000-4000-8000-000000000043	SERVICE	4	USKOČI > Dom, gradnja i popravke > Podovi, vrata i prozori > Parketarski radovi > Brušenje i lakiranje parketa
+a1300000-0000-4000-8000-000000000044	a1300000-0000-4000-8000-000000000043	SERVICE	4	USKOČI > Dom, gradnja i popravke > Podovi, vrata i prozori > Parketarski radovi > Postavljanje parketa
+a1300000-0000-4000-8000-000000000052	a1300000-0000-4000-8000-000000000042	SERVICE	3	USKOČI > Dom, gradnja i popravke > Podovi, vrata i prozori > Popravka prozora
+a1300000-0000-4000-8000-000000000050	a1300000-0000-4000-8000-000000000042	SERVICE	3	USKOČI > Dom, gradnja i popravke > Podovi, vrata i prozori > Popravka vrata
+a1300000-0000-4000-8000-000000000046	a1300000-0000-4000-8000-000000000042	SERVICE	3	USKOČI > Dom, gradnja i popravke > Podovi, vrata i prozori > Postavljanje laminata
+a1300000-0000-4000-8000-000000000048	a1300000-0000-4000-8000-000000000042	SERVICE	3	USKOČI > Dom, gradnja i popravke > Podovi, vrata i prozori > Postavljanje tepiha
+a1300000-0000-4000-8000-000000000047	a1300000-0000-4000-8000-000000000042	SERVICE	3	USKOČI > Dom, gradnja i popravke > Podovi, vrata i prozori > Postavljanje vinilnih podova
+a1300000-0000-4000-8000-000000000053	a1300000-0000-4000-8000-000000000042	SERVICE	3	USKOČI > Dom, gradnja i popravke > Podovi, vrata i prozori > Servis roletni
+a1300000-0000-4000-8000-000000000075	a1300000-0000-4000-8000-000000000002	GROUP	2	USKOČI > Dom, gradnja i popravke > Tehničko planiranje
+a1300000-0000-4000-8000-000000000076	a1300000-0000-4000-8000-000000000075	SERVICE	3	USKOČI > Dom, gradnja i popravke > Tehničko planiranje > Arhitektonsko projektovanje
+a1300000-0000-4000-8000-000000000077	a1300000-0000-4000-8000-000000000075	SERVICE	3	USKOČI > Dom, gradnja i popravke > Tehničko planiranje > Dizajn enterijera
+a1300000-0000-4000-8000-000000000079	a1300000-0000-4000-8000-000000000075	SERVICE	3	USKOČI > Dom, gradnja i popravke > Tehničko planiranje > Izrada predmera radova
+a1300000-0000-4000-8000-000000000078	a1300000-0000-4000-8000-000000000075	SERVICE	3	USKOČI > Dom, gradnja i popravke > Tehničko planiranje > Tehničko crtanje
+a1300000-0000-4000-8000-000000000003	a1300000-0000-4000-8000-000000000002	GROUP	2	USKOČI > Dom, gradnja i popravke > Završni građevinski radovi
+a1300000-0000-4000-8000-000000000018	a1300000-0000-4000-8000-000000000003	SERVICE	3	USKOČI > Dom, gradnja i popravke > Završni građevinski radovi > Fasaderski radovi
+a1300000-0000-4000-8000-000000000009	a1300000-0000-4000-8000-000000000003	SERVICE	3	USKOČI > Dom, gradnja i popravke > Završni građevinski radovi > Gipsarski radovi
+a1300000-0000-4000-8000-000000000011	a1300000-0000-4000-8000-000000000009	SERVICE	4	USKOČI > Dom, gradnja i popravke > Završni građevinski radovi > Gipsarski radovi > Izrada pregradnih zidova od gipsa
+a1300000-0000-4000-8000-000000000012	a1300000-0000-4000-8000-000000000009	SERVICE	4	USKOČI > Dom, gradnja i popravke > Završni građevinski radovi > Gipsarski radovi > Izrada spuštenih plafona od gipsa
+a1300000-0000-4000-8000-000000000010	a1300000-0000-4000-8000-000000000009	SERVICE	4	USKOČI > Dom, gradnja i popravke > Završni građevinski radovi > Gipsarski radovi > Montaža gipsanih ploča
+a1300000-0000-4000-8000-000000000019	a1300000-0000-4000-8000-000000000003	SERVICE	3	USKOČI > Dom, gradnja i popravke > Završni građevinski radovi > Hidroizolacija
+a1300000-0000-4000-8000-000000000013	a1300000-0000-4000-8000-000000000003	SERVICE	3	USKOČI > Dom, gradnja i popravke > Završni građevinski radovi > Keramičarski radovi
+a1300000-0000-4000-8000-000000000016	a1300000-0000-4000-8000-000000000013	SERVICE	4	USKOČI > Dom, gradnja i popravke > Završni građevinski radovi > Keramičarski radovi > Fugovanje pločica
+a1300000-0000-4000-8000-000000000015	a1300000-0000-4000-8000-000000000013	SERVICE	4	USKOČI > Dom, gradnja i popravke > Završni građevinski radovi > Keramičarski radovi > Postavljanje podnih pločica
+a1300000-0000-4000-8000-000000000014	a1300000-0000-4000-8000-000000000013	SERVICE	4	USKOČI > Dom, gradnja i popravke > Završni građevinski radovi > Keramičarski radovi > Postavljanje zidnih pločica
+a1300000-0000-4000-8000-000000000017	a1300000-0000-4000-8000-000000000003	SERVICE	3	USKOČI > Dom, gradnja i popravke > Završni građevinski radovi > Malterisanje
+a1300000-0000-4000-8000-000000000004	a1300000-0000-4000-8000-000000000003	SERVICE	3	USKOČI > Dom, gradnja i popravke > Završni građevinski radovi > Molerski radovi
+a1300000-0000-4000-8000-000000000008	a1300000-0000-4000-8000-000000000004	SERVICE	4	USKOČI > Dom, gradnja i popravke > Završni građevinski radovi > Molerski radovi > Dekorativno krečenje
+a1300000-0000-4000-8000-000000000006	a1300000-0000-4000-8000-000000000004	SERVICE	4	USKOČI > Dom, gradnja i popravke > Završni građevinski radovi > Molerski radovi > Gletovanje zidova
+a1300000-0000-4000-8000-000000000005	a1300000-0000-4000-8000-000000000004	SERVICE	4	USKOČI > Dom, gradnja i popravke > Završni građevinski radovi > Molerski radovi > Krečenje zidova
+a1300000-0000-4000-8000-000000000007	a1300000-0000-4000-8000-000000000004	SERVICE	4	USKOČI > Dom, gradnja i popravke > Završni građevinski radovi > Molerski radovi > Postavljanje tapeta
+a1300000-0000-4000-8000-000000000020	a1300000-0000-4000-8000-000000000003	SERVICE	3	USKOČI > Dom, gradnja i popravke > Završni građevinski radovi > Termoizolacija
+a1300000-0000-4000-8000-000000000021	a1300000-0000-4000-8000-000000000002	GROUP	2	USKOČI > Dom, gradnja i popravke > Zidanje i konstrukcije
+a1300000-0000-4000-8000-000000000023	a1300000-0000-4000-8000-000000000021	SERVICE	3	USKOČI > Dom, gradnja i popravke > Zidanje i konstrukcije > Betonski radovi
+a1300000-0000-4000-8000-000000000026	a1300000-0000-4000-8000-000000000021	SERVICE	3	USKOČI > Dom, gradnja i popravke > Zidanje i konstrukcije > Izrada i popravka ograda
+a1300000-0000-4000-8000-000000000025	a1300000-0000-4000-8000-000000000021	SERVICE	3	USKOČI > Dom, gradnja i popravke > Zidanje i konstrukcije > Rušenje nenosećih pregrada
+a1300000-0000-4000-8000-000000000024	a1300000-0000-4000-8000-000000000021	SERVICE	3	USKOČI > Dom, gradnja i popravke > Zidanje i konstrukcije > Tesarski radovi
+a1300000-0000-4000-8000-000000000022	a1300000-0000-4000-8000-000000000021	SERVICE	3	USKOČI > Dom, gradnja i popravke > Zidanje i konstrukcije > Zidarski radovi
+a1300000-0000-4000-8000-000000000126	a1300000-0000-4000-8000-000000000001	GROUP	1	USKOČI > Dvorište, bašta i poljoprivreda
+a1300000-0000-4000-8000-000000000141	a1300000-0000-4000-8000-000000000126	SERVICE	2	USKOČI > Dvorište, bašta i poljoprivreda > Berba povrća
+a1300000-0000-4000-8000-000000000140	a1300000-0000-4000-8000-000000000126	SERVICE	2	USKOČI > Dvorište, bašta i poljoprivreda > Berba voća
+a1300000-0000-4000-8000-000000000143	a1300000-0000-4000-8000-000000000126	SERVICE	2	USKOČI > Dvorište, bašta i poljoprivreda > Cepanje i slaganje drva
+a1300000-0000-4000-8000-000000000138	a1300000-0000-4000-8000-000000000126	SERVICE	2	USKOČI > Dvorište, bašta i poljoprivreda > Montaža sistema za zalivanje
+a1300000-0000-4000-8000-000000000127	a1300000-0000-4000-8000-000000000126	SERVICE	2	USKOČI > Dvorište, bašta i poljoprivreda > Održavanje travnjaka
+a1300000-0000-4000-8000-000000000128	a1300000-0000-4000-8000-000000000127	SERVICE	3	USKOČI > Dvorište, bašta i poljoprivreda > Održavanje travnjaka > Košenje trave
+a1300000-0000-4000-8000-000000000130	a1300000-0000-4000-8000-000000000127	SERVICE	3	USKOČI > Dvorište, bašta i poljoprivreda > Održavanje travnjaka > Obnova travnjaka
+a1300000-0000-4000-8000-000000000129	a1300000-0000-4000-8000-000000000127	SERVICE	3	USKOČI > Dvorište, bašta i poljoprivreda > Održavanje travnjaka > Sejanje trave
+a1300000-0000-4000-8000-000000000349	a1300000-0000-4000-8000-000000000126	SERVICE	2	USKOČI > Dvorište, bašta i poljoprivreda > Okopavanje i održavanje useva
+a1300000-0000-4000-8000-000000000132	a1300000-0000-4000-8000-000000000126	SERVICE	2	USKOČI > Dvorište, bašta i poljoprivreda > Orezivanje voćaka
+a1300000-0000-4000-8000-000000000131	a1300000-0000-4000-8000-000000000126	SERVICE	2	USKOČI > Dvorište, bašta i poljoprivreda > Orezivanje žive ograde
+a1300000-0000-4000-8000-000000000134	a1300000-0000-4000-8000-000000000126	SERVICE	2	USKOČI > Dvorište, bašta i poljoprivreda > Plevljenje i održavanje leja
+a1300000-0000-4000-8000-000000000347	a1300000-0000-4000-8000-000000000126	SERVICE	2	USKOČI > Dvorište, bašta i poljoprivreda > Pomoć pri radu u plasteniku
+a1300000-0000-4000-8000-000000000142	a1300000-0000-4000-8000-000000000126	SERVICE	2	USKOČI > Dvorište, bašta i poljoprivreda > Pomoć pri setvi
+a1300000-0000-4000-8000-000000000139	a1300000-0000-4000-8000-000000000126	SERVICE	2	USKOČI > Dvorište, bašta i poljoprivreda > Priprema zemljišta
+a1300000-0000-4000-8000-000000000133	a1300000-0000-4000-8000-000000000126	SERVICE	2	USKOČI > Dvorište, bašta i poljoprivreda > Sadnja biljaka
+a1300000-0000-4000-8000-000000000136	a1300000-0000-4000-8000-000000000126	SERVICE	2	USKOČI > Dvorište, bašta i poljoprivreda > Sakupljanje lišća
+a1300000-0000-4000-8000-000000000144	a1300000-0000-4000-8000-000000000126	SERVICE	2	USKOČI > Dvorište, bašta i poljoprivreda > Seča stabala
+a1300000-0000-4000-8000-000000000348	a1300000-0000-4000-8000-000000000126	SERVICE	2	USKOČI > Dvorište, bašta i poljoprivreda > Sortiranje i pakovanje poljoprivrednih proizvoda
+a1300000-0000-4000-8000-000000000137	a1300000-0000-4000-8000-000000000126	SERVICE	2	USKOČI > Dvorište, bašta i poljoprivreda > Uređenje dvorišta
+a1300000-0000-4000-8000-000000000135	a1300000-0000-4000-8000-000000000126	SERVICE	2	USKOČI > Dvorište, bašta i poljoprivreda > Zalivanje biljaka
+a1300000-0000-4000-8000-000000000289	a1300000-0000-4000-8000-000000000001	GROUP	1	USKOČI > Kućni ljubimci
+a1300000-0000-4000-8000-000000000297	a1300000-0000-4000-8000-000000000289	SERVICE	2	USKOČI > Kućni ljubimci > Čišćenje prostora za ljubimce
+a1300000-0000-4000-8000-000000000376	a1300000-0000-4000-8000-000000000289	SERVICE	2	USKOČI > Kućni ljubimci > Čuvanje kunića
+a1300000-0000-4000-8000-000000000292	a1300000-0000-4000-8000-000000000289	SERVICE	2	USKOČI > Kućni ljubimci > Čuvanje mačaka
+a1300000-0000-4000-8000-000000000291	a1300000-0000-4000-8000-000000000289	SERVICE	2	USKOČI > Kućni ljubimci > Čuvanje pasa
+a1300000-0000-4000-8000-000000000293	a1300000-0000-4000-8000-000000000289	SERVICE	2	USKOČI > Kućni ljubimci > Hranjenje kućnih ljubimaca
+a1300000-0000-4000-8000-000000000295	a1300000-0000-4000-8000-000000000289	SERVICE	2	USKOČI > Kućni ljubimci > Kupanje i nega pasa
+a1300000-0000-4000-8000-000000000296	a1300000-0000-4000-8000-000000000289	SERVICE	2	USKOČI > Kućni ljubimci > Obuka pasa
+a1300000-0000-4000-8000-000000000294	a1300000-0000-4000-8000-000000000289	SERVICE	2	USKOČI > Kućni ljubimci > Prevoz kućnih ljubimaca
+a1300000-0000-4000-8000-000000000290	a1300000-0000-4000-8000-000000000289	SERVICE	2	USKOČI > Kućni ljubimci > Šetanje pasa
+a1300000-0000-4000-8000-000000000321	a1300000-0000-4000-8000-000000000001	GROUP	1	USKOČI > Lične usluge i zanati
+a1300000-0000-4000-8000-000000000339	a1300000-0000-4000-8000-000000000321	GROUP	2	USKOČI > Lične usluge i zanati > Metal i specijalizovani zanati
+a1300000-0000-4000-8000-000000000340	a1300000-0000-4000-8000-000000000339	SERVICE	3	USKOČI > Lične usluge i zanati > Metal i specijalizovani zanati > Bravarski radovi
+a1300000-0000-4000-8000-000000000342	a1300000-0000-4000-8000-000000000339	SERVICE	3	USKOČI > Lične usluge i zanati > Metal i specijalizovani zanati > Obrada metala
+a1300000-0000-4000-8000-000000000344	a1300000-0000-4000-8000-000000000339	SERVICE	3	USKOČI > Lične usluge i zanati > Metal i specijalizovani zanati > Popravka nakita
+a1300000-0000-4000-8000-000000000343	a1300000-0000-4000-8000-000000000339	SERVICE	3	USKOČI > Lične usluge i zanati > Metal i specijalizovani zanati > Restauracija predmeta
+a1300000-0000-4000-8000-000000000341	a1300000-0000-4000-8000-000000000339	SERVICE	3	USKOČI > Lične usluge i zanati > Metal i specijalizovani zanati > Zavarivanje
+a1300000-0000-4000-8000-000000000322	a1300000-0000-4000-8000-000000000321	GROUP	2	USKOČI > Lične usluge i zanati > Nega i stil
+a1300000-0000-4000-8000-000000000323	a1300000-0000-4000-8000-000000000322	SERVICE	3	USKOČI > Lične usluge i zanati > Nega i stil > Frizerske usluge
+a1300000-0000-4000-8000-000000000325	a1300000-0000-4000-8000-000000000322	SERVICE	3	USKOČI > Lične usluge i zanati > Nega i stil > Manikir
+a1300000-0000-4000-8000-000000000375	a1300000-0000-4000-8000-000000000322	SERVICE	3	USKOČI > Lične usluge i zanati > Nega i stil > Oblikovanje obrva
+a1300000-0000-4000-8000-000000000326	a1300000-0000-4000-8000-000000000322	SERVICE	3	USKOČI > Lične usluge i zanati > Nega i stil > Pedikir
+a1300000-0000-4000-8000-000000000327	a1300000-0000-4000-8000-000000000322	SERVICE	3	USKOČI > Lične usluge i zanati > Nega i stil > Savetovanje o ličnom stilu
+a1300000-0000-4000-8000-000000000324	a1300000-0000-4000-8000-000000000322	SERVICE	3	USKOČI > Lične usluge i zanati > Nega i stil > Šminkanje
+a1300000-0000-4000-8000-000000000328	a1300000-0000-4000-8000-000000000321	GROUP	2	USKOČI > Lične usluge i zanati > Tekstil, koža i predmeti
+a1300000-0000-4000-8000-000000000337	a1300000-0000-4000-8000-000000000328	SERVICE	3	USKOČI > Lične usluge i zanati > Tekstil, koža i predmeti > Graviranje predmeta
+a1300000-0000-4000-8000-000000000332	a1300000-0000-4000-8000-000000000328	SERVICE	3	USKOČI > Lične usluge i zanati > Tekstil, koža i predmeti > Izrada odeće po meri
+a1300000-0000-4000-8000-000000000338	a1300000-0000-4000-8000-000000000328	SERVICE	3	USKOČI > Lične usluge i zanati > Tekstil, koža i predmeti > Izrada predmeta 3D štampom
+a1300000-0000-4000-8000-000000000329	a1300000-0000-4000-8000-000000000328	SERVICE	3	USKOČI > Lične usluge i zanati > Tekstil, koža i predmeti > Krojačke usluge
+a1300000-0000-4000-8000-000000000331	a1300000-0000-4000-8000-000000000329	SERVICE	4	USKOČI > Lične usluge i zanati > Tekstil, koža i predmeti > Krojačke usluge > Popravka odeće
+a1300000-0000-4000-8000-000000000330	a1300000-0000-4000-8000-000000000329	SERVICE	4	USKOČI > Lične usluge i zanati > Tekstil, koža i predmeti > Krojačke usluge > Skraćivanje odeće
+a1300000-0000-4000-8000-000000000333	a1300000-0000-4000-8000-000000000328	SERVICE	3	USKOČI > Lične usluge i zanati > Tekstil, koža i predmeti > Obućarske popravke
+a1300000-0000-4000-8000-000000000335	a1300000-0000-4000-8000-000000000328	SERVICE	3	USKOČI > Lične usluge i zanati > Tekstil, koža i predmeti > Popravka satova
+a1300000-0000-4000-8000-000000000334	a1300000-0000-4000-8000-000000000328	SERVICE	3	USKOČI > Lične usluge i zanati > Tekstil, koža i predmeti > Popravka torbi
+a1300000-0000-4000-8000-000000000336	a1300000-0000-4000-8000-000000000328	SERVICE	3	USKOČI > Lične usluge i zanati > Tekstil, koža i predmeti > Uramljivanje slika
+a1300000-0000-4000-8000-000000000241	a1300000-0000-4000-8000-000000000001	GROUP	1	USKOČI > Pisanje, jezici i poslovna podrška
+a1300000-0000-4000-8000-000000000256	a1300000-0000-4000-8000-000000000241	GROUP	2	USKOČI > Pisanje, jezici i poslovna podrška > Administracija i poslovanje
+a1300000-0000-4000-8000-000000000257	a1300000-0000-4000-8000-000000000256	SERVICE	3	USKOČI > Pisanje, jezici i poslovna podrška > Administracija i poslovanje > Administrativna podrška
+a1300000-0000-4000-8000-000000000260	a1300000-0000-4000-8000-000000000257	SERVICE	4	USKOČI > Pisanje, jezici i poslovna podrška > Administracija i poslovanje > Administrativna podrška > Digitalizacija dokumenata
+a1300000-0000-4000-8000-000000000259	a1300000-0000-4000-8000-000000000257	SERVICE	4	USKOČI > Pisanje, jezici i poslovna podrška > Administracija i poslovanje > Administrativna podrška > Sređivanje evidencija
+a1300000-0000-4000-8000-000000000258	a1300000-0000-4000-8000-000000000257	SERVICE	4	USKOČI > Pisanje, jezici i poslovna podrška > Administracija i poslovanje > Administrativna podrška > Unos podataka
+a1300000-0000-4000-8000-000000000381	a1300000-0000-4000-8000-000000000256	SERVICE	3	USKOČI > Pisanje, jezici i poslovna podrška > Administracija i poslovanje > Formatiranje dokumenata
+a1300000-0000-4000-8000-000000000264	a1300000-0000-4000-8000-000000000256	SERVICE	3	USKOČI > Pisanje, jezici i poslovna podrška > Administracija i poslovanje > Istraživanje javno dostupnih podataka
+a1300000-0000-4000-8000-000000000262	a1300000-0000-4000-8000-000000000256	SERVICE	3	USKOČI > Pisanje, jezici i poslovna podrška > Administracija i poslovanje > Izrada prezentacija
+a1300000-0000-4000-8000-000000000380	a1300000-0000-4000-8000-000000000262	SERVICE	4	USKOČI > Pisanje, jezici i poslovna podrška > Administracija i poslovanje > Izrada prezentacija > Dizajn i redizajn prezentacija
+a1300000-0000-4000-8000-000000000261	a1300000-0000-4000-8000-000000000256	SERVICE	3	USKOČI > Pisanje, jezici i poslovna podrška > Administracija i poslovanje > Izrada tabela i obrazaca
+a1300000-0000-4000-8000-000000000265	a1300000-0000-4000-8000-000000000256	SERVICE	3	USKOČI > Pisanje, jezici i poslovna podrška > Administracija i poslovanje > Knjigovodstvene usluge
+a1300000-0000-4000-8000-000000000382	a1300000-0000-4000-8000-000000000256	SERVICE	3	USKOČI > Pisanje, jezici i poslovna podrška > Administracija i poslovanje > Konverzija formata dokumenata
+a1300000-0000-4000-8000-000000000263	a1300000-0000-4000-8000-000000000256	SERVICE	3	USKOČI > Pisanje, jezici i poslovna podrška > Administracija i poslovanje > Organizacija dokumentacije
+a1300000-0000-4000-8000-000000000350	a1300000-0000-4000-8000-000000000256	SERVICE	3	USKOČI > Pisanje, jezici i poslovna podrška > Administracija i poslovanje > Pomoć pri popunjavanju obrazaca
+a1300000-0000-4000-8000-000000000266	a1300000-0000-4000-8000-000000000256	SERVICE	3	USKOČI > Pisanje, jezici i poslovna podrška > Administracija i poslovanje > Poslovno savetovanje
+a1300000-0000-4000-8000-000000000383	a1300000-0000-4000-8000-000000000256	SERVICE	3	USKOČI > Pisanje, jezici i poslovna podrška > Administracija i poslovanje > Sređivanje tabela i formula
+a1300000-0000-4000-8000-000000000267	a1300000-0000-4000-8000-000000000241	GROUP	2	USKOČI > Pisanje, jezici i poslovna podrška > Marketing
+a1300000-0000-4000-8000-000000000362	a1300000-0000-4000-8000-000000000267	SERVICE	3	USKOČI > Pisanje, jezici i poslovna podrška > Marketing > Deljenje promotivnog materijala
+a1300000-0000-4000-8000-000000000270	a1300000-0000-4000-8000-000000000267	SERVICE	3	USKOČI > Pisanje, jezici i poslovna podrška > Marketing > Optimizacija sajtova za pretraživače
+a1300000-0000-4000-8000-000000000269	a1300000-0000-4000-8000-000000000267	SERVICE	3	USKOČI > Pisanje, jezici i poslovna podrška > Marketing > Planiranje marketinških kampanja
+a1300000-0000-4000-8000-000000000272	a1300000-0000-4000-8000-000000000267	SERVICE	3	USKOČI > Pisanje, jezici i poslovna podrška > Marketing > Podešavanje biltena
+a1300000-0000-4000-8000-000000000271	a1300000-0000-4000-8000-000000000267	SERVICE	3	USKOČI > Pisanje, jezici i poslovna podrška > Marketing > Upravljanje digitalnim oglasima
+a1300000-0000-4000-8000-000000000268	a1300000-0000-4000-8000-000000000267	SERVICE	3	USKOČI > Pisanje, jezici i poslovna podrška > Marketing > Upravljanje sadržajem društvenih mreža
+a1300000-0000-4000-8000-000000000242	a1300000-0000-4000-8000-000000000241	GROUP	2	USKOČI > Pisanje, jezici i poslovna podrška > Tekst i prevodi
+a1300000-0000-4000-8000-000000000255	a1300000-0000-4000-8000-000000000242	SERVICE	3	USKOČI > Pisanje, jezici i poslovna podrška > Tekst i prevodi > Izrada biografije za posao
+a1300000-0000-4000-8000-000000000248	a1300000-0000-4000-8000-000000000242	SERVICE	3	USKOČI > Pisanje, jezici i poslovna podrška > Tekst i prevodi > Korektura tekstova
+a1300000-0000-4000-8000-000000000247	a1300000-0000-4000-8000-000000000242	SERVICE	3	USKOČI > Pisanje, jezici i poslovna podrška > Tekst i prevodi > Lektura tekstova
+a1300000-0000-4000-8000-000000000243	a1300000-0000-4000-8000-000000000242	SERVICE	3	USKOČI > Pisanje, jezici i poslovna podrška > Tekst i prevodi > Pisanje tekstova
+a1300000-0000-4000-8000-000000000245	a1300000-0000-4000-8000-000000000243	SERVICE	4	USKOČI > Pisanje, jezici i poslovna podrška > Tekst i prevodi > Pisanje tekstova > Pisanje marketinških tekstova
+a1300000-0000-4000-8000-000000000246	a1300000-0000-4000-8000-000000000243	SERVICE	4	USKOČI > Pisanje, jezici i poslovna podrška > Tekst i prevodi > Pisanje tekstova > Pisanje opisa proizvoda
+a1300000-0000-4000-8000-000000000244	a1300000-0000-4000-8000-000000000243	SERVICE	4	USKOČI > Pisanje, jezici i poslovna podrška > Tekst i prevodi > Pisanje tekstova > Pisanje tekstova za sajtove
+a1300000-0000-4000-8000-000000000249	a1300000-0000-4000-8000-000000000242	GROUP	3	USKOČI > Pisanje, jezici i poslovna podrška > Tekst i prevodi > Prevođenje tekstova
+a1300000-0000-4000-8000-000000000250	a1300000-0000-4000-8000-000000000249	SERVICE	4	USKOČI > Pisanje, jezici i poslovna podrška > Tekst i prevodi > Prevođenje tekstova > Prevođenje tekstova između srpskog i engleskog
+a1300000-0000-4000-8000-000000000252	a1300000-0000-4000-8000-000000000249	SERVICE	4	USKOČI > Pisanje, jezici i poslovna podrška > Tekst i prevodi > Prevođenje tekstova > Prevođenje tekstova između srpskog i francuskog
+a1300000-0000-4000-8000-000000000363	a1300000-0000-4000-8000-000000000249	SERVICE	4	USKOČI > Pisanje, jezici i poslovna podrška > Tekst i prevodi > Prevođenje tekstova > Prevođenje tekstova između srpskog i italijanskog
+a1300000-0000-4000-8000-000000000366	a1300000-0000-4000-8000-000000000249	SERVICE	4	USKOČI > Pisanje, jezici i poslovna podrška > Tekst i prevodi > Prevođenje tekstova > Prevođenje tekstova između srpskog i mađarskog
+a1300000-0000-4000-8000-000000000251	a1300000-0000-4000-8000-000000000249	SERVICE	4	USKOČI > Pisanje, jezici i poslovna podrška > Tekst i prevodi > Prevođenje tekstova > Prevođenje tekstova između srpskog i nemačkog
+a1300000-0000-4000-8000-000000000365	a1300000-0000-4000-8000-000000000249	SERVICE	4	USKOČI > Pisanje, jezici i poslovna podrška > Tekst i prevodi > Prevođenje tekstova > Prevođenje tekstova između srpskog i ruskog
+a1300000-0000-4000-8000-000000000367	a1300000-0000-4000-8000-000000000249	SERVICE	4	USKOČI > Pisanje, jezici i poslovna podrška > Tekst i prevodi > Prevođenje tekstova > Prevođenje tekstova između srpskog i slovačkog
+a1300000-0000-4000-8000-000000000364	a1300000-0000-4000-8000-000000000249	SERVICE	4	USKOČI > Pisanje, jezici i poslovna podrška > Tekst i prevodi > Prevođenje tekstova > Prevođenje tekstova između srpskog i španskog
+a1300000-0000-4000-8000-000000000253	a1300000-0000-4000-8000-000000000242	SERVICE	3	USKOČI > Pisanje, jezici i poslovna podrška > Tekst i prevodi > Transkripcija snimaka
+a1300000-0000-4000-8000-000000000384	a1300000-0000-4000-8000-000000000242	SERVICE	3	USKOČI > Pisanje, jezici i poslovna podrška > Tekst i prevodi > Uređivanje i preoblikovanje tekstova
+a1300000-0000-4000-8000-000000000254	a1300000-0000-4000-8000-000000000242	GROUP	3	USKOČI > Pisanje, jezici i poslovna podrška > Tekst i prevodi > Usmeno prevođenje
+a1300000-0000-4000-8000-000000000368	a1300000-0000-4000-8000-000000000254	SERVICE	4	USKOČI > Pisanje, jezici i poslovna podrška > Tekst i prevodi > Usmeno prevođenje > Usmeno prevođenje između srpskog i engleskog
+a1300000-0000-4000-8000-000000000370	a1300000-0000-4000-8000-000000000254	SERVICE	4	USKOČI > Pisanje, jezici i poslovna podrška > Tekst i prevodi > Usmeno prevođenje > Usmeno prevođenje između srpskog i francuskog
+a1300000-0000-4000-8000-000000000371	a1300000-0000-4000-8000-000000000254	SERVICE	4	USKOČI > Pisanje, jezici i poslovna podrška > Tekst i prevodi > Usmeno prevođenje > Usmeno prevođenje između srpskog i mađarskog
+a1300000-0000-4000-8000-000000000369	a1300000-0000-4000-8000-000000000254	SERVICE	4	USKOČI > Pisanje, jezici i poslovna podrška > Tekst i prevodi > Usmeno prevođenje > Usmeno prevođenje između srpskog i nemačkog
+a1300000-0000-4000-8000-000000000372	a1300000-0000-4000-8000-000000000254	SERVICE	4	USKOČI > Pisanje, jezici i poslovna podrška > Tekst i prevodi > Usmeno prevođenje > Usmeno prevođenje između srpskog i ruskog
+a1300000-0000-4000-8000-000000000145	a1300000-0000-4000-8000-000000000001	GROUP	1	USKOČI > Podučavanje i razvoj veština
+a1300000-0000-4000-8000-000000000168	a1300000-0000-4000-8000-000000000145	GROUP	2	USKOČI > Podučavanje i razvoj veština > Digitalne veštine
+a1300000-0000-4000-8000-000000000172	a1300000-0000-4000-8000-000000000168	SERVICE	3	USKOČI > Podučavanje i razvoj veština > Digitalne veštine > Časovi grafičkog dizajna
+a1300000-0000-4000-8000-000000000170	a1300000-0000-4000-8000-000000000168	SERVICE	3	USKOČI > Podučavanje i razvoj veština > Digitalne veštine > Časovi programiranja
+a1300000-0000-4000-8000-000000000169	a1300000-0000-4000-8000-000000000168	SERVICE	3	USKOČI > Podučavanje i razvoj veština > Digitalne veštine > Časovi rada na računaru
+a1300000-0000-4000-8000-000000000171	a1300000-0000-4000-8000-000000000168	SERVICE	3	USKOČI > Podučavanje i razvoj veština > Digitalne veštine > Časovi rada u Excelu
+a1300000-0000-4000-8000-000000000358	a1300000-0000-4000-8000-000000000168	SERVICE	3	USKOČI > Podučavanje i razvoj veština > Digitalne veštine > Obuka za korišćenje AI alata
+a1300000-0000-4000-8000-000000000173	a1300000-0000-4000-8000-000000000145	GROUP	2	USKOČI > Podučavanje i razvoj veština > Muzika i umetnost
+a1300000-0000-4000-8000-000000000179	a1300000-0000-4000-8000-000000000173	SERVICE	3	USKOČI > Podučavanje i razvoj veština > Muzika i umetnost > Časovi crtanja
+a1300000-0000-4000-8000-000000000175	a1300000-0000-4000-8000-000000000173	SERVICE	3	USKOČI > Podučavanje i razvoj veština > Muzika i umetnost > Časovi gitare
+a1300000-0000-4000-8000-000000000357	a1300000-0000-4000-8000-000000000173	SERVICE	3	USKOČI > Podučavanje i razvoj veština > Muzika i umetnost > Časovi harmonike
+a1300000-0000-4000-8000-000000000174	a1300000-0000-4000-8000-000000000173	SERVICE	3	USKOČI > Podučavanje i razvoj veština > Muzika i umetnost > Časovi klavira
+a1300000-0000-4000-8000-000000000177	a1300000-0000-4000-8000-000000000173	SERVICE	3	USKOČI > Podučavanje i razvoj veština > Muzika i umetnost > Časovi pevanja
+a1300000-0000-4000-8000-000000000180	a1300000-0000-4000-8000-000000000173	SERVICE	3	USKOČI > Podučavanje i razvoj veština > Muzika i umetnost > Časovi slikanja
+a1300000-0000-4000-8000-000000000178	a1300000-0000-4000-8000-000000000173	SERVICE	3	USKOČI > Podučavanje i razvoj veština > Muzika i umetnost > Časovi solfeđa
+a1300000-0000-4000-8000-000000000176	a1300000-0000-4000-8000-000000000173	SERVICE	3	USKOČI > Podučavanje i razvoj veština > Muzika i umetnost > Časovi violine
+a1300000-0000-4000-8000-000000000181	a1300000-0000-4000-8000-000000000145	GROUP	2	USKOČI > Podučavanje i razvoj veština > Praktične i sportske veštine
+a1300000-0000-4000-8000-000000000185	a1300000-0000-4000-8000-000000000181	SERVICE	3	USKOČI > Podučavanje i razvoj veština > Praktične i sportske veštine > Časovi plesa
+a1300000-0000-4000-8000-000000000184	a1300000-0000-4000-8000-000000000181	SERVICE	3	USKOČI > Podučavanje i razvoj veština > Praktične i sportske veštine > Časovi plivanja
+a1300000-0000-4000-8000-000000000186	a1300000-0000-4000-8000-000000000181	SERVICE	3	USKOČI > Podučavanje i razvoj veština > Praktične i sportske veštine > Časovi šaha
+a1300000-0000-4000-8000-000000000183	a1300000-0000-4000-8000-000000000181	SERVICE	3	USKOČI > Podučavanje i razvoj veština > Praktične i sportske veštine > Individualni fitnes trening
+a1300000-0000-4000-8000-000000000182	a1300000-0000-4000-8000-000000000181	SERVICE	3	USKOČI > Podučavanje i razvoj veština > Praktične i sportske veštine > Kulinarske radionice
+a1300000-0000-4000-8000-000000000146	a1300000-0000-4000-8000-000000000145	GROUP	2	USKOČI > Podučavanje i razvoj veština > Školski predmeti
+a1300000-0000-4000-8000-000000000153	a1300000-0000-4000-8000-000000000146	SERVICE	3	USKOČI > Podučavanje i razvoj veština > Školski predmeti > Časovi biologije
+a1300000-0000-4000-8000-000000000157	a1300000-0000-4000-8000-000000000146	SERVICE	3	USKOČI > Podučavanje i razvoj veština > Školski predmeti > Časovi ekonomije
+a1300000-0000-4000-8000-000000000355	a1300000-0000-4000-8000-000000000146	SERVICE	3	USKOČI > Podučavanje i razvoj veština > Školski predmeti > Časovi elektrotehnike
+a1300000-0000-4000-8000-000000000151	a1300000-0000-4000-8000-000000000146	SERVICE	3	USKOČI > Podučavanje i razvoj veština > Školski predmeti > Časovi fizike
+a1300000-0000-4000-8000-000000000154	a1300000-0000-4000-8000-000000000146	SERVICE	3	USKOČI > Podučavanje i razvoj veština > Školski predmeti > Časovi geografije
+a1300000-0000-4000-8000-000000000152	a1300000-0000-4000-8000-000000000146	SERVICE	3	USKOČI > Podučavanje i razvoj veština > Školski predmeti > Časovi hemije
+a1300000-0000-4000-8000-000000000155	a1300000-0000-4000-8000-000000000146	SERVICE	3	USKOČI > Podučavanje i razvoj veština > Školski predmeti > Časovi istorije
+a1300000-0000-4000-8000-000000000147	a1300000-0000-4000-8000-000000000146	SERVICE	3	USKOČI > Podučavanje i razvoj veština > Školski predmeti > Časovi matematike
+a1300000-0000-4000-8000-000000000150	a1300000-0000-4000-8000-000000000147	SERVICE	4	USKOČI > Podučavanje i razvoj veština > Školski predmeti > Časovi matematike > Matematika za fakultet
+a1300000-0000-4000-8000-000000000148	a1300000-0000-4000-8000-000000000147	SERVICE	4	USKOČI > Podučavanje i razvoj veština > Školski predmeti > Časovi matematike > Matematika za osnovnu školu
+a1300000-0000-4000-8000-000000000149	a1300000-0000-4000-8000-000000000147	SERVICE	4	USKOČI > Podučavanje i razvoj veština > Školski predmeti > Časovi matematike > Matematika za srednju školu
+a1300000-0000-4000-8000-000000000156	a1300000-0000-4000-8000-000000000146	SERVICE	3	USKOČI > Podučavanje i razvoj veština > Školski predmeti > Časovi srpskog jezika i književnosti
+a1300000-0000-4000-8000-000000000356	a1300000-0000-4000-8000-000000000146	SERVICE	3	USKOČI > Podučavanje i razvoj veština > Školski predmeti > Časovi statistike
+a1300000-0000-4000-8000-000000000158	a1300000-0000-4000-8000-000000000145	GROUP	2	USKOČI > Podučavanje i razvoj veština > Strani jezici
+a1300000-0000-4000-8000-000000000159	a1300000-0000-4000-8000-000000000158	SERVICE	3	USKOČI > Podučavanje i razvoj veština > Strani jezici > Časovi engleskog jezika
+a1300000-0000-4000-8000-000000000160	a1300000-0000-4000-8000-000000000159	SERVICE	4	USKOČI > Podučavanje i razvoj veština > Strani jezici > Časovi engleskog jezika > Konverzacijski engleski
+a1300000-0000-4000-8000-000000000161	a1300000-0000-4000-8000-000000000159	SERVICE	4	USKOČI > Podučavanje i razvoj veština > Strani jezici > Časovi engleskog jezika > Poslovni engleski
+a1300000-0000-4000-8000-000000000163	a1300000-0000-4000-8000-000000000158	SERVICE	3	USKOČI > Podučavanje i razvoj veština > Strani jezici > Časovi francuskog jezika
+a1300000-0000-4000-8000-000000000164	a1300000-0000-4000-8000-000000000158	SERVICE	3	USKOČI > Podučavanje i razvoj veština > Strani jezici > Časovi italijanskog jezika
+a1300000-0000-4000-8000-000000000354	a1300000-0000-4000-8000-000000000158	SERVICE	3	USKOČI > Podučavanje i razvoj veština > Strani jezici > Časovi kineskog jezika
+a1300000-0000-4000-8000-000000000352	a1300000-0000-4000-8000-000000000158	SERVICE	3	USKOČI > Podučavanje i razvoj veština > Strani jezici > Časovi mađarskog jezika
+a1300000-0000-4000-8000-000000000162	a1300000-0000-4000-8000-000000000158	SERVICE	3	USKOČI > Podučavanje i razvoj veština > Strani jezici > Časovi nemačkog jezika
+a1300000-0000-4000-8000-000000000166	a1300000-0000-4000-8000-000000000158	SERVICE	3	USKOČI > Podučavanje i razvoj veština > Strani jezici > Časovi ruskog jezika
+a1300000-0000-4000-8000-000000000353	a1300000-0000-4000-8000-000000000158	SERVICE	3	USKOČI > Podučavanje i razvoj veština > Strani jezici > Časovi slovačkog jezika
+a1300000-0000-4000-8000-000000000165	a1300000-0000-4000-8000-000000000158	SERVICE	3	USKOČI > Podučavanje i razvoj veština > Strani jezici > Časovi španskog jezika
+a1300000-0000-4000-8000-000000000167	a1300000-0000-4000-8000-000000000158	SERVICE	3	USKOČI > Podučavanje i razvoj veština > Strani jezici > Srpski jezik za strance
+a1300000-0000-4000-8000-000000000298	a1300000-0000-4000-8000-000000000001	GROUP	1	USKOČI > Pomoć ljudima i domaćinstvu
+a1300000-0000-4000-8000-000000000303	a1300000-0000-4000-8000-000000000298	SERVICE	2	USKOČI > Pomoć ljudima i domaćinstvu > Čuvanje kuće
+a1300000-0000-4000-8000-000000000300	a1300000-0000-4000-8000-000000000298	SERVICE	2	USKOČI > Pomoć ljudima i domaćinstvu > Druženje i pratnja odraslih osoba
+a1300000-0000-4000-8000-000000000302	a1300000-0000-4000-8000-000000000298	SERVICE	2	USKOČI > Pomoć ljudima i domaćinstvu > Pomoć pri korišćenju telefona
+a1300000-0000-4000-8000-000000000351	a1300000-0000-4000-8000-000000000298	SERVICE	2	USKOČI > Pomoć ljudima i domaćinstvu > Pomoć pri zakazivanju termina
+a1300000-0000-4000-8000-000000000299	a1300000-0000-4000-8000-000000000298	SERVICE	2	USKOČI > Pomoć ljudima i domaćinstvu > Pomoć u svakodnevnim kućnim obavezama
+a1300000-0000-4000-8000-000000000187	a1300000-0000-4000-8000-000000000001	GROUP	1	USKOČI > Računari, tehnologija i digitalni proizvodi
+a1300000-0000-4000-8000-000000000199	a1300000-0000-4000-8000-000000000187	GROUP	2	USKOČI > Računari, tehnologija i digitalni proizvodi > Razvoj softvera
+a1300000-0000-4000-8000-000000000211	a1300000-0000-4000-8000-000000000199	SERVICE	3	USKOČI > Računari, tehnologija i digitalni proizvodi > Razvoj softvera > Analiza podataka
+a1300000-0000-4000-8000-000000000207	a1300000-0000-4000-8000-000000000199	SERVICE	3	USKOČI > Računari, tehnologija i digitalni proizvodi > Razvoj softvera > Automatizacija poslovnih procesa
+a1300000-0000-4000-8000-000000000361	a1300000-0000-4000-8000-000000000207	SERVICE	4	USKOČI > Računari, tehnologija i digitalni proizvodi > Razvoj softvera > Automatizacija poslovnih procesa > Automatizacija poslovnih procesa uz AI
+a1300000-0000-4000-8000-000000000360	a1300000-0000-4000-8000-000000000199	SERVICE	3	USKOČI > Računari, tehnologija i digitalni proizvodi > Razvoj softvera > Integracija AI funkcija u softver
+a1300000-0000-4000-8000-000000000206	a1300000-0000-4000-8000-000000000199	SERVICE	3	USKOČI > Računari, tehnologija i digitalni proizvodi > Razvoj softvera > Integracija API-ja
+a1300000-0000-4000-8000-000000000359	a1300000-0000-4000-8000-000000000199	SERVICE	3	USKOČI > Računari, tehnologija i digitalni proizvodi > Razvoj softvera > Izrada AI asistenata
+a1300000-0000-4000-8000-000000000212	a1300000-0000-4000-8000-000000000199	SERVICE	3	USKOČI > Računari, tehnologija i digitalni proizvodi > Razvoj softvera > Izrada izveštaja i kontrolnih tabli
+a1300000-0000-4000-8000-000000000200	a1300000-0000-4000-8000-000000000199	SERVICE	3	USKOČI > Računari, tehnologija i digitalni proizvodi > Razvoj softvera > Izrada veb-sajtova
+a1300000-0000-4000-8000-000000000202	a1300000-0000-4000-8000-000000000200	SERVICE	4	USKOČI > Računari, tehnologija i digitalni proizvodi > Razvoj softvera > Izrada veb-sajtova > Izrada internet prodavnica
+a1300000-0000-4000-8000-000000000201	a1300000-0000-4000-8000-000000000200	SERVICE	4	USKOČI > Računari, tehnologija i digitalni proizvodi > Razvoj softvera > Izrada veb-sajtova > Izrada prezentacionih sajtova
+a1300000-0000-4000-8000-000000000209	a1300000-0000-4000-8000-000000000199	SERVICE	3	USKOČI > Računari, tehnologija i digitalni proizvodi > Razvoj softvera > Održavanje veb-sajtova
+a1300000-0000-4000-8000-000000000386	a1300000-0000-4000-8000-000000000199	SERVICE	3	USKOČI > Računari, tehnologija i digitalni proizvodi > Razvoj softvera > Podešavanje i održavanje veb-hostinga
+a1300000-0000-4000-8000-000000000213	a1300000-0000-4000-8000-000000000199	SERVICE	3	USKOČI > Računari, tehnologija i digitalni proizvodi > Razvoj softvera > Priprema i čišćenje podataka
+a1300000-0000-4000-8000-000000000205	a1300000-0000-4000-8000-000000000199	SERVICE	3	USKOČI > Računari, tehnologija i digitalni proizvodi > Razvoj softvera > Programiranje serverskih sistema
+a1300000-0000-4000-8000-000000000210	a1300000-0000-4000-8000-000000000199	SERVICE	3	USKOČI > Računari, tehnologija i digitalni proizvodi > Razvoj softvera > Razvoj baza podataka
+a1300000-0000-4000-8000-000000000203	a1300000-0000-4000-8000-000000000199	SERVICE	3	USKOČI > Računari, tehnologija i digitalni proizvodi > Razvoj softvera > Razvoj mobilnih aplikacija
+a1300000-0000-4000-8000-000000000204	a1300000-0000-4000-8000-000000000199	SERVICE	3	USKOČI > Računari, tehnologija i digitalni proizvodi > Razvoj softvera > Razvoj veb-aplikacija
+a1300000-0000-4000-8000-000000000214	a1300000-0000-4000-8000-000000000199	SERVICE	3	USKOČI > Računari, tehnologija i digitalni proizvodi > Razvoj softvera > Tehnička dokumentacija softvera
+a1300000-0000-4000-8000-000000000208	a1300000-0000-4000-8000-000000000199	SERVICE	3	USKOČI > Računari, tehnologija i digitalni proizvodi > Razvoj softvera > Testiranje softvera
+a1300000-0000-4000-8000-000000000188	a1300000-0000-4000-8000-000000000187	GROUP	2	USKOČI > Računari, tehnologija i digitalni proizvodi > Tehnička podrška
+a1300000-0000-4000-8000-000000000198	a1300000-0000-4000-8000-000000000188	SERVICE	3	USKOČI > Računari, tehnologija i digitalni proizvodi > Tehnička podrška > Migracija i rezervne kopije podataka
+a1300000-0000-4000-8000-000000000197	a1300000-0000-4000-8000-000000000188	SERVICE	3	USKOČI > Računari, tehnologija i digitalni proizvodi > Tehnička podrška > Podešavanje kućne mreže
+a1300000-0000-4000-8000-000000000189	a1300000-0000-4000-8000-000000000188	SERVICE	3	USKOČI > Računari, tehnologija i digitalni proizvodi > Tehnička podrška > Računarska tehnička podrška
+a1300000-0000-4000-8000-000000000190	a1300000-0000-4000-8000-000000000189	SERVICE	4	USKOČI > Računari, tehnologija i digitalni proizvodi > Tehnička podrška > Računarska tehnička podrška > Instalacija softvera
+a1300000-0000-4000-8000-000000000192	a1300000-0000-4000-8000-000000000189	SERVICE	4	USKOČI > Računari, tehnologija i digitalni proizvodi > Tehnička podrška > Računarska tehnička podrška > Podešavanje korisničkih naloga
+a1300000-0000-4000-8000-000000000191	a1300000-0000-4000-8000-000000000189	SERVICE	4	USKOČI > Računari, tehnologija i digitalni proizvodi > Tehnička podrška > Računarska tehnička podrška > Podešavanje operativnog sistema
+a1300000-0000-4000-8000-000000000195	a1300000-0000-4000-8000-000000000188	SERVICE	3	USKOČI > Računari, tehnologija i digitalni proizvodi > Tehnička podrška > Servis mobilnih telefona
+a1300000-0000-4000-8000-000000000193	a1300000-0000-4000-8000-000000000188	SERVICE	3	USKOČI > Računari, tehnologija i digitalni proizvodi > Tehnička podrška > Servis računara
+a1300000-0000-4000-8000-000000000194	a1300000-0000-4000-8000-000000000193	SERVICE	4	USKOČI > Računari, tehnologija i digitalni proizvodi > Tehnička podrška > Servis računara > Servis laptopova
+a1300000-0000-4000-8000-000000000196	a1300000-0000-4000-8000-000000000188	SERVICE	3	USKOČI > Računari, tehnologija i digitalni proizvodi > Tehnička podrška > Servis štampača
+a1300000-0000-4000-8000-000000000101	a1300000-0000-4000-8000-000000000001	GROUP	1	USKOČI > Selidbe, prevoz i fizička pomoć
+a1300000-0000-4000-8000-000000000117	a1300000-0000-4000-8000-000000000101	GROUP	2	USKOČI > Selidbe, prevoz i fizička pomoć > Dostava i svakodnevne obaveze
+a1300000-0000-4000-8000-000000000124	a1300000-0000-4000-8000-000000000117	SERVICE	3	USKOČI > Selidbe, prevoz i fizička pomoć > Dostava i svakodnevne obaveze > Čekanje u redu
+a1300000-0000-4000-8000-000000000119	a1300000-0000-4000-8000-000000000117	SERVICE	3	USKOČI > Selidbe, prevoz i fizička pomoć > Dostava i svakodnevne obaveze > Dostava dokumenata
+a1300000-0000-4000-8000-000000000121	a1300000-0000-4000-8000-000000000117	SERVICE	3	USKOČI > Selidbe, prevoz i fizička pomoć > Dostava i svakodnevne obaveze > Dostava hrane
+a1300000-0000-4000-8000-000000000120	a1300000-0000-4000-8000-000000000117	SERVICE	3	USKOČI > Selidbe, prevoz i fizička pomoć > Dostava i svakodnevne obaveze > Dostava namirnica
+a1300000-0000-4000-8000-000000000118	a1300000-0000-4000-8000-000000000117	SERVICE	3	USKOČI > Selidbe, prevoz i fizička pomoć > Dostava i svakodnevne obaveze > Dostava paketa
+a1300000-0000-4000-8000-000000000122	a1300000-0000-4000-8000-000000000117	SERVICE	3	USKOČI > Selidbe, prevoz i fizička pomoć > Dostava i svakodnevne obaveze > Kupovina po spisku
+a1300000-0000-4000-8000-000000000125	a1300000-0000-4000-8000-000000000117	SERVICE	3	USKOČI > Selidbe, prevoz i fizička pomoć > Dostava i svakodnevne obaveze > Pomoć pri odlasku u ustanovu
+a1300000-0000-4000-8000-000000000123	a1300000-0000-4000-8000-000000000117	SERVICE	3	USKOČI > Selidbe, prevoz i fizička pomoć > Dostava i svakodnevne obaveze > Preuzimanje i vraćanje stvari
+a1300000-0000-4000-8000-000000000102	a1300000-0000-4000-8000-000000000101	GROUP	2	USKOČI > Selidbe, prevoz i fizička pomoć > Fizička pomoć
+a1300000-0000-4000-8000-000000000105	a1300000-0000-4000-8000-000000000102	SERVICE	3	USKOČI > Selidbe, prevoz i fizička pomoć > Fizička pomoć > Pakovanje stvari za selidbu
+a1300000-0000-4000-8000-000000000103	a1300000-0000-4000-8000-000000000102	SERVICE	3	USKOČI > Selidbe, prevoz i fizička pomoć > Fizička pomoć > Pomoć pri nošenju stvari
+a1300000-0000-4000-8000-000000000107	a1300000-0000-4000-8000-000000000102	SERVICE	3	USKOČI > Selidbe, prevoz i fizička pomoć > Fizička pomoć > Pomoć pri premeštanju nameštaja
+a1300000-0000-4000-8000-000000000108	a1300000-0000-4000-8000-000000000102	SERVICE	3	USKOČI > Selidbe, prevoz i fizička pomoć > Fizička pomoć > Pomoć pri raščišćavanju prostora
+a1300000-0000-4000-8000-000000000346	a1300000-0000-4000-8000-000000000102	SERVICE	3	USKOČI > Selidbe, prevoz i fizička pomoć > Fizička pomoć > Pomoć pri slaganju robe na police
+a1300000-0000-4000-8000-000000000345	a1300000-0000-4000-8000-000000000102	SERVICE	3	USKOČI > Selidbe, prevoz i fizička pomoć > Fizička pomoć > Pomoć pri sortiranju i pakovanju robe
+a1300000-0000-4000-8000-000000000106	a1300000-0000-4000-8000-000000000102	SERVICE	3	USKOČI > Selidbe, prevoz i fizička pomoć > Fizička pomoć > Raspakivanje stvari
+a1300000-0000-4000-8000-000000000104	a1300000-0000-4000-8000-000000000102	SERVICE	3	USKOČI > Selidbe, prevoz i fizička pomoć > Fizička pomoć > Utovar i istovar
+a1300000-0000-4000-8000-000000000109	a1300000-0000-4000-8000-000000000104	SERVICE	4	USKOČI > Selidbe, prevoz i fizička pomoć > Fizička pomoć > Utovar i istovar > Pomoć pri istovaru građevinskog materijala
+a1300000-0000-4000-8000-000000000110	a1300000-0000-4000-8000-000000000101	GROUP	2	USKOČI > Selidbe, prevoz i fizička pomoć > Prevoz i selidbe
+a1300000-0000-4000-8000-000000000116	a1300000-0000-4000-8000-000000000110	SERVICE	3	USKOČI > Selidbe, prevoz i fizička pomoć > Prevoz i selidbe > Odvoz građevinskog otpada
+a1300000-0000-4000-8000-000000000115	a1300000-0000-4000-8000-000000000110	SERVICE	3	USKOČI > Selidbe, prevoz i fizička pomoć > Prevoz i selidbe > Odvoz kabastih stvari
+a1300000-0000-4000-8000-000000000111	a1300000-0000-4000-8000-000000000110	SERVICE	3	USKOČI > Selidbe, prevoz i fizička pomoć > Prevoz i selidbe > Organizovana selidba
+a1300000-0000-4000-8000-000000000113	a1300000-0000-4000-8000-000000000110	SERVICE	3	USKOČI > Selidbe, prevoz i fizička pomoć > Prevoz i selidbe > Prevoz kućnih aparata
+a1300000-0000-4000-8000-000000000112	a1300000-0000-4000-8000-000000000110	SERVICE	3	USKOČI > Selidbe, prevoz i fizička pomoć > Prevoz i selidbe > Prevoz nameštaja
+a1300000-0000-4000-8000-000000000114	a1300000-0000-4000-8000-000000000110	SERVICE	3	USKOČI > Selidbe, prevoz i fizička pomoć > Prevoz i selidbe > Prevoz robe
+a1300000-0000-4000-8000-000000000305	a1300000-0000-4000-8000-000000000001	GROUP	1	USKOČI > Vozila i oprema
+a1300000-0000-4000-8000-000000000315	a1300000-0000-4000-8000-000000000305	GROUP	2	USKOČI > Vozila i oprema > Kućni uređaji
+a1300000-0000-4000-8000-000000000318	a1300000-0000-4000-8000-000000000315	SERVICE	3	USKOČI > Vozila i oprema > Kućni uređaji > Servis frižidera
+a1300000-0000-4000-8000-000000000320	a1300000-0000-4000-8000-000000000315	SERVICE	3	USKOČI > Vozila i oprema > Kućni uređaji > Servis malih kućnih aparata
+a1300000-0000-4000-8000-000000000317	a1300000-0000-4000-8000-000000000315	SERVICE	3	USKOČI > Vozila i oprema > Kućni uređaji > Servis mašina za sudove
+a1300000-0000-4000-8000-000000000373	a1300000-0000-4000-8000-000000000315	SERVICE	3	USKOČI > Vozila i oprema > Kućni uređaji > Servis mašina za sušenje veša
+a1300000-0000-4000-8000-000000000319	a1300000-0000-4000-8000-000000000315	SERVICE	3	USKOČI > Vozila i oprema > Kućni uređaji > Servis šporeta
+a1300000-0000-4000-8000-000000000316	a1300000-0000-4000-8000-000000000315	SERVICE	3	USKOČI > Vozila i oprema > Kućni uređaji > Servis veš-mašina
+a1300000-0000-4000-8000-000000000306	a1300000-0000-4000-8000-000000000305	GROUP	2	USKOČI > Vozila i oprema > Održavanje vozila
+a1300000-0000-4000-8000-000000000308	a1300000-0000-4000-8000-000000000306	SERVICE	3	USKOČI > Vozila i oprema > Održavanje vozila > Dubinsko čišćenje automobila
+a1300000-0000-4000-8000-000000000309	a1300000-0000-4000-8000-000000000306	SERVICE	3	USKOČI > Vozila i oprema > Održavanje vozila > Poliranje automobila
+a1300000-0000-4000-8000-000000000374	a1300000-0000-4000-8000-000000000306	SERVICE	3	USKOČI > Vozila i oprema > Održavanje vozila > Popravka i krpljenje pneumatika
+a1300000-0000-4000-8000-000000000307	a1300000-0000-4000-8000-000000000306	SERVICE	3	USKOČI > Vozila i oprema > Održavanje vozila > Pranje automobila
+a1300000-0000-4000-8000-000000000310	a1300000-0000-4000-8000-000000000306	SERVICE	3	USKOČI > Vozila i oprema > Održavanje vozila > Servis automobila
+a1300000-0000-4000-8000-000000000313	a1300000-0000-4000-8000-000000000306	SERVICE	3	USKOČI > Vozila i oprema > Održavanje vozila > Servis bicikala
+a1300000-0000-4000-8000-000000000314	a1300000-0000-4000-8000-000000000306	SERVICE	3	USKOČI > Vozila i oprema > Održavanje vozila > Servis električnih trotineta
+a1300000-0000-4000-8000-000000000312	a1300000-0000-4000-8000-000000000306	SERVICE	3	USKOČI > Vozila i oprema > Održavanje vozila > Servis motocikala
+a1300000-0000-4000-8000-000000000311	a1300000-0000-4000-8000-000000000306	SERVICE	3	USKOČI > Vozila i oprema > Održavanje vozila > Zamena pneumatika

@@ -4,7 +4,8 @@
 
 - Jedini tehnički plan i evidencija: `docs/plan/CODEX_PLAN_RADA.md`. Ne pravi paralelne planove.
 - Trajni izvršni nalog vlasnika: `docs/plan/ROOT_MASTER_KOMANDA.md` (jedinstveni važeći operativni tekst i doslovni istorijski dodatak). Na početku sesije pročitaj važeći operativni deo; istoriju pročitaj u celosti pri prvom preuzimanju, kasnije po potrebi. Stanje svake tačke vodi se samo u `CODEX_PLAN_RADA.md`.
+- Najnoviji nalog od 10.12.2026. određuje novi sveži lokalni klon `USKOCI-CODEX-CLEAN-20261210` i jedinu novu lokalnu radnu granu `work/codex-integral-cleanup-20261210`. Ne nastavljaj razvoj na prethodnoj grani i ne menjaj PR #70. Lokalni commit nije push; prvi GitHub push tek posle kompletnog integralnog lokalnog čišćenja, pregleda i kvalifikacije. Racionalizuj i stvarni sadržaj jedinstvenog V2 stabla uz očuvanje legitimnih referenci, ne samo kod oko stabla.
 - Projektni skilovi u `.claude/skills/`: `uskoci-dizajn` (UI, tekst, Vi/Vam/Vas), `uskoci-baza` (Supabase DEV, RLS, SQL kandidati), `uskoci-ai` (NEED/WORKER intervju, Gemini), `uskoci-provera` (testovi, CI, APK).
-- Bez izričite reči vlasnika: nema push-a na GitHub, nema promene DEV baze ili Edge funkcija, nikad PROD (`fvyqqudqvizjrxaflhex`).
-- DEV projekat: `leqcwgzvjsxugfgzdmth` — čitanje samo SELECT upitima dok vlasnik ne odobri paket.
+- GitHub push tek po završnoj lokalnoj kapiji iznad. DEV baza i Edge funkcije menjaju se samo za konkretno već odobren i kvalifikovan paket, uz preflight, rollback i postflight; najnoviji nalog nije blanko odobrenje rizične migracije. PROD (`fvyqqudqvizjrxaflhex`) nikad ne dirati bez posebnog vlasničkog naloga.
+- DEV projekat: `leqcwgzvjsxugfgzdmth` — read-only katalog/SELECT za utvrđivanje stvarnog stanja; upis samo kroz navedeni odobreni postupak.
 - Odluke vlasnika 20.11.2026: „Čeka Vas“ uklonjeno (Početna i dalje bez njega); radnik koji povuče prijavu ne može ponovo na isti zadatak; približna javna lokacija do 200 m.

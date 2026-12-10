@@ -1,12 +1,16 @@
-name: AI-12 isolated candidate qualification
+name: USKOCI integral qualification
 on:
+  workflow_dispatch:
   push:
     branches:
-      - work/ai12-retired-profile-cleanup-20261207
+      - work/codex-integral-cleanup-20261210
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
 permissions:
   contents: read
 concurrency:
-  group: ai12-candidate-qualification
+  group: uskoci-integral-qualification-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   focused-integral:

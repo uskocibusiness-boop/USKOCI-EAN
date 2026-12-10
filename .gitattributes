@@ -4,6 +4,7 @@
 ## The captured production baseline preserves function-body whitespace from live DEV.
 scripts/bootstrap/production-application-schema-20261110.sql whitespace=-trailing-space
 supabase/migrations/*.sql text eol=lf
+supabase/schema/current/*.sql -text -whitespace
 supabase/migrations/*.sh text eol=lf
 supabase/migrations/*.txt text eol=lf
 supabase/migrations/*.json text eol=lf

@@ -1,0 +1,1339 @@
+{
+  "format": 1,
+  "source": "Supabase DEV read-only pg_catalog and cron.job",
+  "project": "leqcwgzvjsxugfgzdmth",
+  "triggerCount": 161,
+  "cronJobCount": 5,
+  "triggers": [
+    {
+      "schema_name": "private",
+      "table_name": "account_lineage_events_v5",
+      "trigger_name": "account_lineage_events_v5_append_only",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER account_lineage_events_v5_append_only BEFORE DELETE OR UPDATE ON private.account_lineage_events_v5 FOR EACH ROW EXECUTE FUNCTION private.account_lineage_events_append_only()",
+      "function_identity": "private.account_lineage_events_append_only()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "agreement_location_commands",
+      "trigger_name": "agreement_location_command_closure",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER agreement_location_command_closure BEFORE INSERT OR UPDATE ON private.agreement_location_commands FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('ACCOUNT', 'actor_account_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "agreement_location_points",
+      "trigger_name": "agreement_location_point_closure",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER agreement_location_point_closure BEFORE INSERT OR UPDATE ON private.agreement_location_points FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('ACCOUNT', 'actor_account_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "agreement_media_snapshots_v5",
+      "trigger_name": "media_snapshot_immutable_v5",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER media_snapshot_immutable_v5 BEFORE DELETE OR UPDATE ON private.agreement_media_snapshots_v5 FOR EACH ROW EXECUTE FUNCTION private.media_evidence_immutable_v5()",
+      "function_identity": "private.media_evidence_immutable_v5()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "agreement_personal_periods",
+      "trigger_name": "closure_agreement_personal_period_write",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER closure_agreement_personal_period_write BEFORE INSERT OR UPDATE ON private.agreement_personal_periods FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('ACCOUNT', 'account_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "agreement_photo_uploads_v5",
+      "trigger_name": "agreement_photo_asset_guard_v5",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER agreement_photo_asset_guard_v5 BEFORE DELETE OR UPDATE ON private.agreement_photo_uploads_v5 FOR EACH ROW EXECUTE FUNCTION private.agreement_photo_asset_guard_v5()",
+      "function_identity": "private.agreement_photo_asset_guard_v5()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "agreement_review_comments_v1",
+      "trigger_name": "agreement_review_comment_closure_guard_v1",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER agreement_review_comment_closure_guard_v1 BEFORE INSERT ON private.agreement_review_comments_v1 FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('ACCOUNT', 'author_account_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "agreement_review_comments_v1",
+      "trigger_name": "agreement_review_comment_mutation_guard_v1",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER agreement_review_comment_mutation_guard_v1 BEFORE DELETE OR UPDATE ON private.agreement_review_comments_v1 FOR EACH ROW EXECUTE FUNCTION private.guard_review_comment_mutation()",
+      "function_identity": "private.guard_review_comment_mutation()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "agreement_reviews",
+      "trigger_name": "pre_v3_closure_review",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pre_v3_closure_review BEFORE INSERT ON private.agreement_reviews FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('ACCOUNT', 'reviewer_account_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "agreement_reviews",
+      "trigger_name": "pre_v3_review_immutable",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pre_v3_review_immutable BEFORE DELETE OR UPDATE ON private.agreement_reviews FOR EACH ROW EXECUTE FUNCTION private.guard_review_immutable()",
+      "function_identity": "private.guard_review_immutable()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "agreement_voice_uploads_v1",
+      "trigger_name": "agreement_voice_asset_guard_v1",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER agreement_voice_asset_guard_v1 BEFORE DELETE OR UPDATE ON private.agreement_voice_uploads_v1 FOR EACH ROW EXECUTE FUNCTION private.agreement_voice_asset_guard_v1()",
+      "function_identity": "private.agreement_voice_asset_guard_v1()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "ai_need_turn_commands",
+      "trigger_name": "pre_v3_closure_ai_command",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pre_v3_closure_ai_command BEFORE INSERT OR UPDATE ON private.ai_need_turn_commands FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('ACCOUNT', 'account_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "ai_task_review_commands",
+      "trigger_name": "taxonomy_enqueue_need_accepted_v1",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER taxonomy_enqueue_need_accepted_v1 AFTER INSERT ON private.ai_task_review_commands FOR EACH ROW EXECUTE FUNCTION private.taxonomy_queue_review_after_save_v1()",
+      "function_identity": "private.taxonomy_queue_review_after_save_v1()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "ai_task_review_commands",
+      "trigger_name": "taxonomy_pending_need_save_v1",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER taxonomy_pending_need_save_v1 AFTER INSERT OR UPDATE OF state ON private.ai_task_review_commands FOR EACH ROW EXECUTE FUNCTION private.taxonomy_pending_saved_event_v1()",
+      "function_identity": "private.taxonomy_pending_saved_event_v1()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "ai_task_reviews",
+      "trigger_name": "ai_task_review_immutable",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER ai_task_review_immutable BEFORE UPDATE ON private.ai_task_reviews FOR EACH ROW EXECUTE FUNCTION private.ai_task_review_immutable()",
+      "function_identity": "private.ai_task_review_immutable()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "connection_activations",
+      "trigger_name": "connection_activations_immutable_trg",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER connection_activations_immutable_trg BEFORE DELETE OR UPDATE ON private.connection_activations FOR EACH ROW EXECUTE FUNCTION private.reject_connection_ledger_mutation()",
+      "function_identity": "private.reject_connection_ledger_mutation()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "connection_policy_versions",
+      "trigger_name": "connection_policy_versions_immutable_trg",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER connection_policy_versions_immutable_trg BEFORE DELETE OR UPDATE ON private.connection_policy_versions FOR EACH ROW EXECUTE FUNCTION private.reject_connection_ledger_mutation()",
+      "function_identity": "private.reject_connection_ledger_mutation()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "media_evidence_gaps_v5",
+      "trigger_name": "media_evidence_gap_immutable_v5",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER media_evidence_gap_immutable_v5 BEFORE DELETE OR UPDATE ON private.media_evidence_gaps_v5 FOR EACH ROW EXECUTE FUNCTION private.media_evidence_immutable_v5()",
+      "function_identity": "private.media_evidence_immutable_v5()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "media_evidence_refs_v5",
+      "trigger_name": "media_evidence_immutable_v5",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER media_evidence_immutable_v5 BEFORE DELETE OR UPDATE ON private.media_evidence_refs_v5 FOR EACH ROW EXECUTE FUNCTION private.media_evidence_immutable_v5()",
+      "function_identity": "private.media_evidence_immutable_v5()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "need_publication_decisions",
+      "trigger_name": "need_publication_decisions_immutable",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER need_publication_decisions_immutable BEFORE DELETE OR UPDATE ON private.need_publication_decisions FOR EACH ROW EXECUTE FUNCTION private.reject_need_publication_decision_mutation()",
+      "function_identity": "private.reject_need_publication_decision_mutation()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "owned_media_assets",
+      "trigger_name": "media_evidence_asset_v5",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER media_evidence_asset_v5 BEFORE DELETE OR UPDATE ON private.owned_media_assets FOR EACH ROW EXECUTE FUNCTION private.guard_media_evidence_asset_v5()",
+      "function_identity": "private.guard_media_evidence_asset_v5()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "owned_media_assets",
+      "trigger_name": "media_new_asset_hold_v5",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER media_new_asset_hold_v5 AFTER INSERT ON private.owned_media_assets FOR EACH ROW EXECUTE FUNCTION private.capture_media_active_hold_v5()",
+      "function_identity": "private.capture_media_active_hold_v5()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "provider_capacity_declarations_v1",
+      "trigger_name": "provider_capacity_owned_guard",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER provider_capacity_owned_guard BEFORE INSERT OR UPDATE ON private.provider_capacity_declarations_v1 FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('ACCOUNT', 'account_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "qa_ai_commands",
+      "trigger_name": "qa_ai_closure_guard",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER qa_ai_closure_guard BEFORE INSERT OR UPDATE ON private.qa_ai_commands FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('ACCOUNT', 'account_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "retention_holds",
+      "trigger_name": "media_hold_evidence_v5",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER media_hold_evidence_v5 AFTER INSERT OR UPDATE ON private.retention_holds FOR EACH ROW EXECUTE FUNCTION private.capture_case_media_trigger_v5()",
+      "function_identity": "private.capture_case_media_trigger_v5()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "retention_jobs",
+      "trigger_name": "pre_v3_closure_retention_claim",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pre_v3_closure_retention_claim BEFORE INSERT OR UPDATE ON private.retention_jobs FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('ACCOUNT', 'account_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "safety_reports",
+      "trigger_name": "media_safety_evidence_v5",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER media_safety_evidence_v5 AFTER INSERT ON private.safety_reports FOR EACH ROW EXECUTE FUNCTION private.capture_case_media_trigger_v5()",
+      "function_identity": "private.capture_case_media_trigger_v5()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "safety_reports",
+      "trigger_name": "support_safety_capture_v5",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER support_safety_capture_v5 AFTER INSERT ON private.safety_reports FOR EACH ROW EXECUTE FUNCTION private.support_safety_capture_v5()",
+      "function_identity": "private.support_safety_capture_v5()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "safety_reports",
+      "trigger_name": "support_safety_closure_v5",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER support_safety_closure_v5 BEFORE INSERT ON private.safety_reports FOR EACH ROW EXECUTE FUNCTION private.support_safety_closure_v5()",
+      "function_identity": "private.support_safety_closure_v5()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "support_cases_v5",
+      "trigger_name": "support_case_guard_v5",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER support_case_guard_v5 BEFORE DELETE OR UPDATE ON private.support_cases_v5 FOR EACH ROW EXECUTE FUNCTION private.support_case_guard_v5()",
+      "function_identity": "private.support_case_guard_v5()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "support_commands_v5",
+      "trigger_name": "support_immutable_v5",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER support_immutable_v5 BEFORE DELETE OR UPDATE ON private.support_commands_v5 FOR EACH ROW EXECUTE FUNCTION private.support_immutable_v5()",
+      "function_identity": "private.support_immutable_v5()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "support_decisions_v5",
+      "trigger_name": "support_immutable_v5",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER support_immutable_v5 BEFORE DELETE OR UPDATE ON private.support_decisions_v5 FOR EACH ROW EXECUTE FUNCTION private.support_immutable_v5()",
+      "function_identity": "private.support_immutable_v5()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "support_events_v5",
+      "trigger_name": "support_immutable_v5",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER support_immutable_v5 BEFORE DELETE OR UPDATE ON private.support_events_v5 FOR EACH ROW EXECUTE FUNCTION private.support_immutable_v5()",
+      "function_identity": "private.support_immutable_v5()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "support_evidence_v5",
+      "trigger_name": "support_immutable_v5",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER support_immutable_v5 BEFORE DELETE OR UPDATE ON private.support_evidence_v5 FOR EACH ROW EXECUTE FUNCTION private.support_immutable_v5()",
+      "function_identity": "private.support_immutable_v5()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "support_grant_commands_v5",
+      "trigger_name": "support_immutable_v5",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER support_immutable_v5 BEFORE DELETE OR UPDATE ON private.support_grant_commands_v5 FOR EACH ROW EXECUTE FUNCTION private.support_immutable_v5()",
+      "function_identity": "private.support_immutable_v5()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "support_operator_audit_v5",
+      "trigger_name": "support_immutable_v5",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER support_immutable_v5 BEFORE DELETE OR UPDATE ON private.support_operator_audit_v5 FOR EACH ROW EXECUTE FUNCTION private.support_immutable_v5()",
+      "function_identity": "private.support_immutable_v5()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "taxonomy_confirmed_worker_modes_v1",
+      "trigger_name": "closure_f01_immutable",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER closure_f01_immutable BEFORE UPDATE ON private.taxonomy_confirmed_worker_modes_v1 FOR EACH ROW EXECUTE FUNCTION private.closure_taxonomy_owner_immutable_v1('worker_account_id')",
+      "function_identity": "private.closure_taxonomy_owner_immutable_v1()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "taxonomy_confirmed_worker_modes_v1",
+      "trigger_name": "closure_f01_owned",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER closure_f01_owned BEFORE INSERT OR DELETE OR UPDATE ON private.taxonomy_confirmed_worker_modes_v1 FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('ACCOUNT', 'worker_account_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "work_taxonomy_admissions_v1",
+      "trigger_name": "closure_f01_immutable",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER closure_f01_immutable BEFORE UPDATE ON private.work_taxonomy_admissions_v1 FOR EACH ROW EXECUTE FUNCTION private.closure_taxonomy_owner_immutable_v1('owner_account_id')",
+      "function_identity": "private.closure_taxonomy_owner_immutable_v1()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "work_taxonomy_admissions_v1",
+      "trigger_name": "closure_f01_owned",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER closure_f01_owned BEFORE INSERT OR DELETE OR UPDATE ON private.work_taxonomy_admissions_v1 FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('ACCOUNT', 'owner_account_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "work_taxonomy_categories",
+      "trigger_name": "taxonomy_guard_parent_move",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER taxonomy_guard_parent_move BEFORE UPDATE OF parent_id ON private.work_taxonomy_categories FOR EACH ROW EXECUTE FUNCTION private.taxonomy_guard_parent_move_v1()",
+      "function_identity": "private.taxonomy_guard_parent_move_v1()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "work_taxonomy_gemini_turn_hints_v1",
+      "trigger_name": "closure_f01_immutable",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER closure_f01_immutable BEFORE UPDATE ON private.work_taxonomy_gemini_turn_hints_v1 FOR EACH ROW EXECUTE FUNCTION private.closure_taxonomy_owner_immutable_v1('account_id')",
+      "function_identity": "private.closure_taxonomy_owner_immutable_v1()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "work_taxonomy_gemini_turn_hints_v1",
+      "trigger_name": "closure_f01_owned",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER closure_f01_owned BEFORE INSERT OR DELETE OR UPDATE ON private.work_taxonomy_gemini_turn_hints_v1 FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('ACCOUNT', 'account_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "work_taxonomy_need_bindings_v1",
+      "trigger_name": "closure_f01_immutable",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER closure_f01_immutable BEFORE UPDATE ON private.work_taxonomy_need_bindings_v1 FOR EACH ROW EXECUTE FUNCTION private.closure_taxonomy_owner_immutable_v1('owner_account_id')",
+      "function_identity": "private.closure_taxonomy_owner_immutable_v1()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "work_taxonomy_need_bindings_v1",
+      "trigger_name": "closure_f01_owned",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER closure_f01_owned BEFORE INSERT OR DELETE OR UPDATE ON private.work_taxonomy_need_bindings_v1 FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('ACCOUNT', 'owner_account_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "work_taxonomy_need_bindings_v1",
+      "trigger_name": "taxonomy_signed_need_bound_requeue_v1",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER taxonomy_signed_need_bound_requeue_v1 AFTER INSERT ON private.work_taxonomy_need_bindings_v1 FOR EACH ROW EXECUTE FUNCTION private.taxonomy_signed_binding_requeue_v1()",
+      "function_identity": "private.taxonomy_signed_binding_requeue_v1()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "work_taxonomy_need_skills",
+      "trigger_name": "closure_f01_immutable",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER closure_f01_immutable BEFORE UPDATE ON private.work_taxonomy_need_skills FOR EACH ROW EXECUTE FUNCTION private.closure_taxonomy_owner_immutable_v1('need_id')",
+      "function_identity": "private.closure_taxonomy_owner_immutable_v1()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "work_taxonomy_need_skills",
+      "trigger_name": "closure_f01_owned",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER closure_f01_owned BEFORE INSERT OR DELETE OR UPDATE ON private.work_taxonomy_need_skills FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('NEED', 'need_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "work_taxonomy_need_snapshots",
+      "trigger_name": "closure_f01_immutable",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER closure_f01_immutable BEFORE UPDATE ON private.work_taxonomy_need_snapshots FOR EACH ROW EXECUTE FUNCTION private.closure_taxonomy_owner_immutable_v1('need_id')",
+      "function_identity": "private.closure_taxonomy_owner_immutable_v1()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "work_taxonomy_need_snapshots",
+      "trigger_name": "closure_f01_owned",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER closure_f01_owned BEFORE INSERT OR DELETE OR UPDATE ON private.work_taxonomy_need_snapshots FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('NEED', 'need_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "work_taxonomy_pending_reviews_v1",
+      "trigger_name": "closure_f01_immutable",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER closure_f01_immutable BEFORE UPDATE ON private.work_taxonomy_pending_reviews_v1 FOR EACH ROW EXECUTE FUNCTION private.closure_taxonomy_owner_immutable_v1('owner_account_id')",
+      "function_identity": "private.closure_taxonomy_owner_immutable_v1()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "work_taxonomy_pending_reviews_v1",
+      "trigger_name": "closure_f01_owned",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER closure_f01_owned BEFORE INSERT OR DELETE OR UPDATE ON private.work_taxonomy_pending_reviews_v1 FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('ACCOUNT', 'owner_account_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "work_taxonomy_related_acceptances",
+      "trigger_name": "closure_f01_immutable",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER closure_f01_immutable BEFORE UPDATE ON private.work_taxonomy_related_acceptances FOR EACH ROW EXECUTE FUNCTION private.closure_taxonomy_owner_immutable_v1('worker_account_id')",
+      "function_identity": "private.closure_taxonomy_owner_immutable_v1()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "work_taxonomy_related_acceptances",
+      "trigger_name": "closure_f01_owned",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER closure_f01_owned BEFORE INSERT OR DELETE OR UPDATE ON private.work_taxonomy_related_acceptances FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('ACCOUNT', 'worker_account_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "work_taxonomy_review_batches_v1",
+      "trigger_name": "closure_f01_immutable",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER closure_f01_immutable BEFORE UPDATE ON private.work_taxonomy_review_batches_v1 FOR EACH ROW EXECUTE FUNCTION private.closure_taxonomy_owner_immutable_v1('owner_account_id')",
+      "function_identity": "private.closure_taxonomy_owner_immutable_v1()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "work_taxonomy_review_batches_v1",
+      "trigger_name": "closure_f01_owned",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER closure_f01_owned BEFORE INSERT OR DELETE OR UPDATE ON private.work_taxonomy_review_batches_v1 FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('ACCOUNT', 'owner_account_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "work_taxonomy_review_outbox_v1",
+      "trigger_name": "closure_f01_immutable",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER closure_f01_immutable BEFORE UPDATE ON private.work_taxonomy_review_outbox_v1 FOR EACH ROW EXECUTE FUNCTION private.closure_taxonomy_owner_immutable_v1('owner_account_id')",
+      "function_identity": "private.closure_taxonomy_owner_immutable_v1()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "work_taxonomy_review_outbox_v1",
+      "trigger_name": "closure_f01_owned",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER closure_f01_owned BEFORE INSERT OR DELETE OR UPDATE ON private.work_taxonomy_review_outbox_v1 FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('ACCOUNT', 'owner_account_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "work_taxonomy_standard_coverage",
+      "trigger_name": "taxonomy_check_standard_coverage",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER taxonomy_check_standard_coverage BEFORE INSERT OR UPDATE ON private.work_taxonomy_standard_coverage FOR EACH ROW EXECUTE FUNCTION private.taxonomy_check_standard_coverage_v1()",
+      "function_identity": "private.taxonomy_check_standard_coverage_v1()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "work_taxonomy_worker_bindings_v1",
+      "trigger_name": "closure_f01_immutable",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER closure_f01_immutable BEFORE UPDATE ON private.work_taxonomy_worker_bindings_v1 FOR EACH ROW EXECUTE FUNCTION private.closure_taxonomy_owner_immutable_v1('owner_account_id')",
+      "function_identity": "private.closure_taxonomy_owner_immutable_v1()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "work_taxonomy_worker_bindings_v1",
+      "trigger_name": "closure_f01_owned",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER closure_f01_owned BEFORE INSERT OR DELETE OR UPDATE ON private.work_taxonomy_worker_bindings_v1 FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('ACCOUNT', 'owner_account_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "work_taxonomy_worker_bindings_v1",
+      "trigger_name": "worker_provider_capacity_bind_review_v1",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER worker_provider_capacity_bind_review_v1 BEFORE INSERT ON private.work_taxonomy_worker_bindings_v1 FOR EACH ROW EXECUTE FUNCTION private.worker_provider_capacity_bind_review_v1()",
+      "function_identity": "private.worker_provider_capacity_bind_review_v1()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "work_taxonomy_worker_capabilities",
+      "trigger_name": "closure_f01_immutable",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER closure_f01_immutable BEFORE UPDATE ON private.work_taxonomy_worker_capabilities FOR EACH ROW EXECUTE FUNCTION private.closure_taxonomy_owner_immutable_v1('worker_account_id')",
+      "function_identity": "private.closure_taxonomy_owner_immutable_v1()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "work_taxonomy_worker_capabilities",
+      "trigger_name": "closure_f01_owned",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER closure_f01_owned BEFORE INSERT OR DELETE OR UPDATE ON private.work_taxonomy_worker_capabilities FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('ACCOUNT', 'worker_account_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "worker_ai_reviews",
+      "trigger_name": "worker_ai_review_immutable",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER worker_ai_review_immutable BEFORE UPDATE ON private.worker_ai_reviews FOR EACH ROW EXECUTE FUNCTION private.ai_task_review_immutable()",
+      "function_identity": "private.ai_task_review_immutable()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "worker_ai_saves",
+      "trigger_name": "taxonomy_enqueue_worker_saved_v1",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER taxonomy_enqueue_worker_saved_v1 AFTER INSERT ON private.worker_ai_saves FOR EACH ROW EXECUTE FUNCTION private.taxonomy_queue_review_after_save_v1()",
+      "function_identity": "private.taxonomy_queue_review_after_save_v1()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "worker_ai_saves",
+      "trigger_name": "taxonomy_pending_worker_save_v1",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER taxonomy_pending_worker_save_v1 AFTER INSERT ON private.worker_ai_saves FOR EACH ROW EXECUTE FUNCTION private.taxonomy_pending_saved_event_v1()",
+      "function_identity": "private.taxonomy_pending_saved_event_v1()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "worker_ai_saves",
+      "trigger_name": "worker_ai_area_source_continuity_v1",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER worker_ai_area_source_continuity_v1 AFTER INSERT ON private.worker_ai_saves FOR EACH ROW EXECUTE FUNCTION private.worker_ai_area_source_continuity_v1()",
+      "function_identity": "private.worker_ai_area_source_continuity_v1()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "worker_execution_mode_choices",
+      "trigger_name": "closure_f01_immutable",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER closure_f01_immutable BEFORE UPDATE ON private.worker_execution_mode_choices FOR EACH ROW EXECUTE FUNCTION private.closure_taxonomy_owner_immutable_v1('worker_account_id')",
+      "function_identity": "private.closure_taxonomy_owner_immutable_v1()"
+    },
+    {
+      "schema_name": "private",
+      "table_name": "worker_execution_mode_choices",
+      "trigger_name": "closure_f01_owned",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER closure_f01_owned BEFORE INSERT OR DELETE OR UPDATE ON private.worker_execution_mode_choices FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('ACCOUNT', 'worker_account_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "access_grants",
+      "trigger_name": "pre_v3_closure_grant",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pre_v3_closure_grant BEFORE INSERT OR UPDATE ON public.access_grants FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('PAIR', 'granted_by_account_id', 'granted_to_account_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "access_grants",
+      "trigger_name": "pre_v3_safety_grant",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pre_v3_safety_grant BEFORE INSERT OR UPDATE ON public.access_grants FOR EACH ROW EXECUTE FUNCTION private.safety_guard_interaction_write()",
+      "function_identity": "private.safety_guard_interaction_write()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "agreement_change_proposals",
+      "trigger_name": "pre_v3_closure_proposal",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pre_v3_closure_proposal BEFORE INSERT OR UPDATE ON public.agreement_change_proposals FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('AGREEMENT', 'agreement_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "agreement_change_proposals",
+      "trigger_name": "pre_v3_safety_proposal",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pre_v3_safety_proposal BEFORE INSERT OR UPDATE ON public.agreement_change_proposals FOR EACH ROW EXECUTE FUNCTION private.safety_guard_interaction_write()",
+      "function_identity": "private.safety_guard_interaction_write()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "agreement_execution",
+      "trigger_name": "agreement_execution_set_updated_at",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER agreement_execution_set_updated_at BEFORE UPDATE ON public.agreement_execution FOR EACH ROW EXECUTE FUNCTION private.set_updated_at()",
+      "function_identity": "private.set_updated_at()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "agreement_execution",
+      "trigger_name": "media_problem_evidence_v5",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER media_problem_evidence_v5 AFTER INSERT OR UPDATE OF problem_opened_at ON public.agreement_execution FOR EACH ROW EXECUTE FUNCTION private.capture_case_media_trigger_v5()",
+      "function_identity": "private.capture_case_media_trigger_v5()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "agreement_execution",
+      "trigger_name": "trg_auto_grant_exact_location_on_execution",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER trg_auto_grant_exact_location_on_execution AFTER INSERT ON public.agreement_execution FOR EACH ROW EXECUTE FUNCTION private.auto_grant_exact_location_on_execution_v1()",
+      "function_identity": "private.auto_grant_exact_location_on_execution_v1()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "agreement_messages",
+      "trigger_name": "agreement_photo_link_guard_v5",
+      "enabled": "O",
+      "definition": "CREATE CONSTRAINT TRIGGER agreement_photo_link_guard_v5 AFTER INSERT ON public.agreement_messages DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION private.agreement_photo_link_guard_v5()",
+      "function_identity": "private.agreement_photo_link_guard_v5()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "agreement_messages",
+      "trigger_name": "agreement_photo_message_guard_v5",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER agreement_photo_message_guard_v5 BEFORE INSERT OR UPDATE ON public.agreement_messages FOR EACH ROW EXECUTE FUNCTION private.agreement_photo_message_guard_v5()",
+      "function_identity": "private.agreement_photo_message_guard_v5()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "agreement_messages",
+      "trigger_name": "agreement_voice_link_guard_v1",
+      "enabled": "O",
+      "definition": "CREATE CONSTRAINT TRIGGER agreement_voice_link_guard_v1 AFTER INSERT ON public.agreement_messages DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION private.agreement_voice_link_guard_v1()",
+      "function_identity": "private.agreement_voice_link_guard_v1()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "agreement_messages",
+      "trigger_name": "agreement_voice_message_guard_v1",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER agreement_voice_message_guard_v1 BEFORE INSERT OR UPDATE ON public.agreement_messages FOR EACH ROW EXECUTE FUNCTION private.agreement_voice_message_guard_v1()",
+      "function_identity": "private.agreement_voice_message_guard_v1()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "agreement_messages",
+      "trigger_name": "chat_b3c_invalidation_after_message",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER chat_b3c_invalidation_after_message AFTER INSERT ON public.agreement_messages FOR EACH ROW EXECUTE FUNCTION private.agreement_message_invalidate_v1()",
+      "function_identity": "private.agreement_message_invalidate_v1()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "agreement_messages",
+      "trigger_name": "pre_v3_closure_message",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pre_v3_closure_message BEFORE INSERT ON public.agreement_messages FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('AGREEMENT', 'agreement_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "agreement_messages",
+      "trigger_name": "pre_v3_safety_message",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pre_v3_safety_message BEFORE INSERT ON public.agreement_messages FOR EACH ROW EXECUTE FUNCTION private.safety_guard_interaction_write()",
+      "function_identity": "private.safety_guard_interaction_write()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "agreement_versions",
+      "trigger_name": "agreement_version_calendar_sync",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER agreement_version_calendar_sync AFTER INSERT ON public.agreement_versions FOR EACH ROW EXECUTE FUNCTION private.tg_worker_calendar_version_insert()",
+      "function_identity": "private.tg_worker_calendar_version_insert()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "agreement_versions",
+      "trigger_name": "media_agreement_snapshot_v5",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER media_agreement_snapshot_v5 AFTER INSERT ON public.agreement_versions FOR EACH ROW EXECUTE FUNCTION private.capture_agreement_media_trigger_v5()",
+      "function_identity": "private.capture_agreement_media_trigger_v5()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "agreement_versions",
+      "trigger_name": "pre_v3_closure_terms",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pre_v3_closure_terms BEFORE INSERT OR UPDATE ON public.agreement_versions FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('AGREEMENT', 'agreement_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "agreements",
+      "trigger_name": "agreement_calendar_sync",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER agreement_calendar_sync AFTER UPDATE OF current_version, status ON public.agreements FOR EACH ROW EXECUTE FUNCTION private.tg_worker_calendar_agreement_update()",
+      "function_identity": "private.tg_worker_calendar_agreement_update()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "agreements",
+      "trigger_name": "agreements_require_connection_activation_trg",
+      "enabled": "O",
+      "definition": "CREATE CONSTRAINT TRIGGER agreements_require_connection_activation_trg AFTER INSERT ON public.agreements DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION private.require_connection_activation_for_new_agreement()",
+      "function_identity": "private.require_connection_activation_for_new_agreement()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "agreements",
+      "trigger_name": "agreements_set_updated_at",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER agreements_set_updated_at BEFORE UPDATE ON public.agreements FOR EACH ROW EXECUTE FUNCTION private.set_updated_at()",
+      "function_identity": "private.set_updated_at()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "agreements",
+      "trigger_name": "chat_b3c_invalidation_lifecycle",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER chat_b3c_invalidation_lifecycle AFTER UPDATE OF status, requester_account_id, worker_account_id ON public.agreements FOR EACH ROW EXECUTE FUNCTION private.agreement_invalidation_cleanup_v1()",
+      "function_identity": "private.agreement_invalidation_cleanup_v1()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "agreements",
+      "trigger_name": "pre_v3_closure_agreement",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pre_v3_closure_agreement BEFORE INSERT OR UPDATE ON public.agreements FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('PAIR', 'requester_account_id', 'worker_account_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "agreements",
+      "trigger_name": "pre_v3_safety_agreement",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pre_v3_safety_agreement BEFORE INSERT ON public.agreements FOR EACH ROW EXECUTE FUNCTION private.safety_guard_interaction_write()",
+      "function_identity": "private.safety_guard_interaction_write()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "agreements",
+      "trigger_name": "v5_group_agreement_admission",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER v5_group_agreement_admission AFTER INSERT OR UPDATE OF status ON public.agreements FOR EACH ROW EXECUTE FUNCTION private.group_agreement_changed_v5()",
+      "function_identity": "private.group_agreement_changed_v5()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "ai_action_proposals",
+      "trigger_name": "guard_ai_proposal_write_trg",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER guard_ai_proposal_write_trg BEFORE UPDATE ON public.ai_action_proposals FOR EACH ROW EXECUTE FUNCTION private.guard_ai_proposal_write()",
+      "function_identity": "private.guard_ai_proposal_write()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "ai_action_proposals",
+      "trigger_name": "guard_retention_ai_proposals_trg",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER guard_retention_ai_proposals_trg BEFORE INSERT OR DELETE OR UPDATE ON public.ai_action_proposals FOR EACH ROW EXECUTE FUNCTION private.guard_retention_ai_child()",
+      "function_identity": "private.guard_retention_ai_child()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "ai_conversations",
+      "trigger_name": "guard_need_edit_base_marker_trg",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER guard_need_edit_base_marker_trg BEFORE INSERT OR UPDATE ON public.ai_conversations FOR EACH ROW EXECUTE FUNCTION private.guard_need_edit_base_marker()",
+      "function_identity": "private.guard_need_edit_base_marker()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "ai_conversations",
+      "trigger_name": "guard_retention_ai_origin_trg",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER guard_retention_ai_origin_trg BEFORE INSERT OR UPDATE ON public.ai_conversations FOR EACH ROW EXECUTE FUNCTION private.guard_retention_ai_origin()",
+      "function_identity": "private.guard_retention_ai_origin()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "ai_conversations",
+      "trigger_name": "pre_v3_closure_ai_conversation",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pre_v3_closure_ai_conversation BEFORE INSERT OR UPDATE ON public.ai_conversations FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('ACCOUNT', 'account_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "ai_messages",
+      "trigger_name": "guard_retention_ai_messages_trg",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER guard_retention_ai_messages_trg BEFORE INSERT OR DELETE OR UPDATE ON public.ai_messages FOR EACH ROW EXECUTE FUNCTION private.guard_retention_ai_child()",
+      "function_identity": "private.guard_retention_ai_child()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "ai_messages",
+      "trigger_name": "pre_v3_closure_ai_message",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pre_v3_closure_ai_message BEFORE INSERT ON public.ai_messages FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('CONVERSATION', 'conversation_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "ai_structured_facts",
+      "trigger_name": "guard_ai_fact_schema_trg",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER guard_ai_fact_schema_trg BEFORE INSERT OR UPDATE OF conversation_id, fact_key, fact_value, fact_schema_version, value_type, display_value ON public.ai_structured_facts FOR EACH ROW EXECUTE FUNCTION private.guard_ai_fact_schema()",
+      "function_identity": "private.guard_ai_fact_schema()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "ai_structured_facts",
+      "trigger_name": "guard_ai_fact_write_trg",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER guard_ai_fact_write_trg BEFORE UPDATE ON public.ai_structured_facts FOR EACH ROW EXECUTE FUNCTION private.guard_ai_fact_write()",
+      "function_identity": "private.guard_ai_fact_write()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "ai_structured_facts",
+      "trigger_name": "guard_resolved_location_fact_trg",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER guard_resolved_location_fact_trg BEFORE INSERT OR UPDATE ON public.ai_structured_facts FOR EACH ROW EXECUTE FUNCTION private.guard_resolved_location_fact()",
+      "function_identity": "private.guard_resolved_location_fact()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "ai_structured_facts",
+      "trigger_name": "guard_retention_ai_facts_trg",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER guard_retention_ai_facts_trg BEFORE INSERT OR DELETE OR UPDATE ON public.ai_structured_facts FOR EACH ROW EXECUTE FUNCTION private.guard_retention_ai_child()",
+      "function_identity": "private.guard_retention_ai_child()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "ai_structured_facts",
+      "trigger_name": "invalidate_resolved_location_fact_trg",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER invalidate_resolved_location_fact_trg AFTER INSERT OR UPDATE ON public.ai_structured_facts FOR EACH ROW EXECUTE FUNCTION private.invalidate_resolved_location_fact()",
+      "function_identity": "private.invalidate_resolved_location_fact()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "ai_structured_facts",
+      "trigger_name": "pre_v3_closure_ai_fact",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pre_v3_closure_ai_fact BEFORE INSERT OR UPDATE ON public.ai_structured_facts FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('CONVERSATION', 'conversation_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "app_accounts",
+      "trigger_name": "app_accounts_set_updated_at",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER app_accounts_set_updated_at BEFORE UPDATE ON public.app_accounts FOR EACH ROW EXECUTE FUNCTION set_updated_at()",
+      "function_identity": "set_updated_at()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "app_accounts",
+      "trigger_name": "pre_v3_closure_account",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pre_v3_closure_account BEFORE UPDATE ON public.app_accounts FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('ACCOUNT', 'id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "app_profiles",
+      "trigger_name": "app_profiles_set_updated_at",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER app_profiles_set_updated_at BEFORE UPDATE ON public.app_profiles FOR EACH ROW EXECUTE FUNCTION set_updated_at()",
+      "function_identity": "set_updated_at()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "app_profiles",
+      "trigger_name": "guard_profile_write_trg",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER guard_profile_write_trg BEFORE INSERT OR UPDATE ON public.app_profiles FOR EACH ROW EXECUTE FUNCTION private.guard_profile_write()",
+      "function_identity": "private.guard_profile_write()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "app_profiles",
+      "trigger_name": "guard_worker_equipment_retired_v1",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER guard_worker_equipment_retired_v1 BEFORE INSERT OR UPDATE OF tools, vehicles ON public.app_profiles FOR EACH ROW EXECUTE FUNCTION private.guard_worker_equipment_retired_v1()",
+      "function_identity": "private.guard_worker_equipment_retired_v1()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "app_profiles",
+      "trigger_name": "pre_v3_closure_profile",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pre_v3_closure_profile BEFORE INSERT OR UPDATE ON public.app_profiles FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('ACCOUNT', 'account_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "app_profiles",
+      "trigger_name": "pre_v3_requester_identity",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pre_v3_requester_identity BEFORE UPDATE ON public.app_profiles FOR EACH ROW EXECUTE FUNCTION private.guard_requester_identity_writer()",
+      "function_identity": "private.guard_requester_identity_writer()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "app_profiles",
+      "trigger_name": "pre_v3_worker_fact_authority",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pre_v3_worker_fact_authority BEFORE INSERT OR UPDATE ON public.app_profiles FOR EACH ROW EXECUTE FUNCTION private.guard_worker_fact_authority()",
+      "function_identity": "private.guard_worker_fact_authority()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "app_profiles",
+      "trigger_name": "worker_profile_sync_taxonomy_capabilities_trg",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER worker_profile_sync_taxonomy_capabilities_trg AFTER INSERT OR UPDATE OF skills ON public.app_profiles FOR EACH ROW WHEN ((new.kind = 'WORKER'::text)) EXECUTE FUNCTION private.worker_profile_sync_taxonomy_capabilities_trg_fn()",
+      "function_identity": "private.worker_profile_sync_taxonomy_capabilities_trg_fn()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "app_profiles",
+      "trigger_name": "z_w02_persistent_availability",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER z_w02_persistent_availability BEFORE INSERT OR UPDATE ON public.app_profiles FOR EACH ROW EXECUTE FUNCTION private.guard_persistent_availability()",
+      "function_identity": "private.guard_persistent_availability()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "app_profiles",
+      "trigger_name": "zz_worker_dispatch_clock_v1",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER zz_worker_dispatch_clock_v1 BEFORE INSERT OR UPDATE ON public.app_profiles FOR EACH ROW EXECUTE FUNCTION private.guard_worker_dispatch_clock_v1()",
+      "function_identity": "private.guard_worker_dispatch_clock_v1()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "data_export_requests",
+      "trigger_name": "pre_v3_closure_export_claim",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pre_v3_closure_export_claim BEFORE INSERT OR UPDATE ON public.data_export_requests FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('ACCOUNT', 'account_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "marketplace_response_versions",
+      "trigger_name": "pre_v3_application_event",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pre_v3_application_event AFTER INSERT ON public.marketplace_response_versions FOR EACH ROW EXECUTE FUNCTION private.pre_v3_application_event()",
+      "function_identity": "private.pre_v3_application_event()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "marketplace_response_versions",
+      "trigger_name": "pre_v3_closure_response_version",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pre_v3_closure_response_version BEFORE INSERT ON public.marketplace_response_versions FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('RESPONSE', 'response_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "marketplace_responses",
+      "trigger_name": "guard_closed_remaining_search_response_trg",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER guard_closed_remaining_search_response_trg BEFORE INSERT OR UPDATE OF status, submitted_against_need_revision, current_version ON public.marketplace_responses FOR EACH ROW EXECUTE FUNCTION private.guard_closed_remaining_search_response()",
+      "function_identity": "private.guard_closed_remaining_search_response()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "marketplace_responses",
+      "trigger_name": "marketplace_responses_set_updated_at",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER marketplace_responses_set_updated_at BEFORE UPDATE ON public.marketplace_responses FOR EACH ROW EXECUTE FUNCTION private.set_updated_at()",
+      "function_identity": "private.set_updated_at()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "marketplace_responses",
+      "trigger_name": "pre_v3_closure_response",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pre_v3_closure_response BEFORE INSERT OR UPDATE ON public.marketplace_responses FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('APPLICATION')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "marketplace_responses",
+      "trigger_name": "pre_v3_safety_response",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pre_v3_safety_response BEFORE INSERT OR UPDATE ON public.marketplace_responses FOR EACH ROW EXECUTE FUNCTION private.safety_guard_interaction_write()",
+      "function_identity": "private.safety_guard_interaction_write()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "need_geography",
+      "trigger_name": "need_geography_public_topology_sanitize_trg",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER need_geography_public_topology_sanitize_trg BEFORE INSERT OR UPDATE OF public_topology ON public.need_geography FOR EACH ROW EXECUTE FUNCTION private.sanitize_need_geography_public_topology()",
+      "function_identity": "private.sanitize_need_geography_public_topology()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "need_geography",
+      "trigger_name": "resolved_location_topology_binding_trg",
+      "enabled": "O",
+      "definition": "CREATE CONSTRAINT TRIGGER resolved_location_topology_binding_trg AFTER INSERT OR UPDATE ON public.need_geography DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION private.check_need_resolved_location_binding()",
+      "function_identity": "private.check_need_resolved_location_binding()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "need_selections",
+      "trigger_name": "need_selections_set_updated_at",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER need_selections_set_updated_at BEFORE UPDATE ON public.need_selections FOR EACH ROW EXECUTE FUNCTION private.set_updated_at()",
+      "function_identity": "private.set_updated_at()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "need_selections",
+      "trigger_name": "pre_v3_closure_selection",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pre_v3_closure_selection BEFORE INSERT ON public.need_selections FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('NEED', 'need_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "need_sensitive",
+      "trigger_name": "guard_need_resolved_location_write_trg",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER guard_need_resolved_location_write_trg BEFORE INSERT OR UPDATE ON public.need_sensitive FOR EACH ROW EXECUTE FUNCTION private.guard_need_resolved_location_write()",
+      "function_identity": "private.guard_need_resolved_location_write()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "need_sensitive",
+      "trigger_name": "need_sensitive_set_updated_at",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER need_sensitive_set_updated_at BEFORE UPDATE ON public.need_sensitive FOR EACH ROW EXECUTE FUNCTION private.set_updated_at()",
+      "function_identity": "private.set_updated_at()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "need_sensitive",
+      "trigger_name": "pre_v3_closure_location",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pre_v3_closure_location BEFORE INSERT OR UPDATE ON public.need_sensitive FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('NEED', 'need_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "need_sensitive",
+      "trigger_name": "resolved_location_sensitive_binding_trg",
+      "enabled": "O",
+      "definition": "CREATE CONSTRAINT TRIGGER resolved_location_sensitive_binding_trg AFTER INSERT OR UPDATE ON public.need_sensitive DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION private.check_need_resolved_location_binding()",
+      "function_identity": "private.check_need_resolved_location_binding()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "needs",
+      "trigger_name": "guard_remaining_search_close_fields_trg",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER guard_remaining_search_close_fields_trg BEFORE UPDATE OF remaining_search_closed_at, remaining_search_closed_by_account_id, remaining_search_close_reason ON public.needs FOR EACH ROW EXECUTE FUNCTION private.guard_remaining_search_close_fields()",
+      "function_identity": "private.guard_remaining_search_close_fields()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "needs",
+      "trigger_name": "guard_unavailable_identity_requirement_v5_trg",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER guard_unavailable_identity_requirement_v5_trg BEFORE INSERT OR UPDATE ON public.needs FOR EACH ROW EXECUTE FUNCTION private.guard_unavailable_identity_requirement_v5()",
+      "function_identity": "private.guard_unavailable_identity_requirement_v5()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "needs",
+      "trigger_name": "needs_after_revision",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER needs_after_revision AFTER UPDATE ON public.needs FOR EACH ROW EXECUTE FUNCTION private.after_need_revision()",
+      "function_identity": "private.after_need_revision()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "needs",
+      "trigger_name": "needs_enqueue_dispatch",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER needs_enqueue_dispatch AFTER INSERT OR UPDATE OF status, revision ON public.needs FOR EACH ROW EXECUTE FUNCTION private.enqueue_on_need_change()",
+      "function_identity": "private.enqueue_on_need_change()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "needs",
+      "trigger_name": "needs_guard_urgent",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER needs_guard_urgent BEFORE INSERT OR UPDATE OF urgent ON public.needs FOR EACH ROW EXECUTE FUNCTION private.guard_urgent_need()",
+      "function_identity": "private.guard_urgent_need()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "needs",
+      "trigger_name": "needs_guard_write",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER needs_guard_write BEFORE INSERT OR UPDATE ON public.needs FOR EACH ROW EXECUTE FUNCTION private.guard_need_write()",
+      "function_identity": "private.guard_need_write()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "needs",
+      "trigger_name": "needs_set_updated_at",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER needs_set_updated_at BEFORE UPDATE ON public.needs FOR EACH ROW EXECUTE FUNCTION private.set_updated_at()",
+      "function_identity": "private.set_updated_at()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "needs",
+      "trigger_name": "needs_sync_taxonomy_category_trg",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER needs_sync_taxonomy_category_trg BEFORE INSERT OR UPDATE OF category ON public.needs FOR EACH ROW EXECUTE FUNCTION private.needs_sync_taxonomy_category_trigger_fn()",
+      "function_identity": "private.needs_sync_taxonomy_category_trigger_fn()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "needs",
+      "trigger_name": "pre_v3_closure_need",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pre_v3_closure_need BEFORE INSERT OR UPDATE ON public.needs FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('ACCOUNT', 'requester_account_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "needs",
+      "trigger_name": "resolved_location_need_binding_trg",
+      "enabled": "O",
+      "definition": "CREATE CONSTRAINT TRIGGER resolved_location_need_binding_trg AFTER INSERT OR UPDATE ON public.needs DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION private.check_need_resolved_location_binding()",
+      "function_identity": "private.check_need_resolved_location_binding()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "needs",
+      "trigger_name": "v5_group_need_lifecycle",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER v5_group_need_lifecycle AFTER UPDATE OF status ON public.needs FOR EACH ROW EXECUTE FUNCTION private.group_need_changed_v5()",
+      "function_identity": "private.group_need_changed_v5()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "notification_deliveries",
+      "trigger_name": "pre_v3_closure_delivery",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pre_v3_closure_delivery BEFORE INSERT ON public.notification_deliveries FOR EACH ROW EXECUTE FUNCTION private.closure_guard_delivery()",
+      "function_identity": "private.closure_guard_delivery()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "notification_deliveries",
+      "trigger_name": "pre_v3_safety_delivery",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pre_v3_safety_delivery BEFORE INSERT ON public.notification_deliveries FOR EACH ROW EXECUTE FUNCTION private.safety_guard_delivery()",
+      "function_identity": "private.safety_guard_delivery()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "notification_deliveries",
+      "trigger_name": "trg_wake_push_on_delivery",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER trg_wake_push_on_delivery AFTER INSERT ON public.notification_deliveries REFERENCING NEW TABLE AS new_table FOR EACH STATEMENT EXECUTE FUNCTION private.trg_wake_push_worker_on_delivery()",
+      "function_identity": "private.trg_wake_push_worker_on_delivery()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "notification_preferences",
+      "trigger_name": "notification_preferences_guard",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER notification_preferences_guard BEFORE INSERT OR UPDATE ON public.notification_preferences FOR EACH ROW EXECUTE FUNCTION private.notification_preferences_write_guard()",
+      "function_identity": "private.notification_preferences_write_guard()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "notification_push_devices",
+      "trigger_name": "pre_v3_closure_device",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pre_v3_closure_device BEFORE INSERT OR UPDATE ON public.notification_push_devices FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('ACCOUNT', 'user_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "opportunity_deliveries",
+      "trigger_name": "guard_closed_remaining_search_delivery_trg",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER guard_closed_remaining_search_delivery_trg BEFORE INSERT OR UPDATE OF status ON public.opportunity_deliveries FOR EACH ROW EXECUTE FUNCTION private.guard_closed_remaining_search_delivery()",
+      "function_identity": "private.guard_closed_remaining_search_delivery()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "opportunity_deliveries",
+      "trigger_name": "od_updated_at",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER od_updated_at BEFORE UPDATE ON public.opportunity_deliveries FOR EACH ROW EXECUTE FUNCTION private.set_updated_at()",
+      "function_identity": "private.set_updated_at()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "profile_availability_rules",
+      "trigger_name": "pre_v3_closure_availability_rule",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pre_v3_closure_availability_rule BEFORE INSERT OR DELETE OR UPDATE ON public.profile_availability_rules FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('PROFILE', 'profile_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "profile_availability_rules",
+      "trigger_name": "profile_rules_set_updated_at",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER profile_rules_set_updated_at BEFORE UPDATE ON public.profile_availability_rules FOR EACH ROW EXECUTE FUNCTION set_updated_at()",
+      "function_identity": "set_updated_at()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "profile_availability_windows",
+      "trigger_name": "pre_v3_closure_availability_window",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pre_v3_closure_availability_window BEFORE INSERT OR DELETE OR UPDATE ON public.profile_availability_windows FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('PROFILE', 'profile_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "profile_availability_windows",
+      "trigger_name": "profile_windows_set_updated_at",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER profile_windows_set_updated_at BEFORE UPDATE ON public.profile_availability_windows FOR EACH ROW EXECUTE FUNCTION set_updated_at()",
+      "function_identity": "set_updated_at()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "user_activity_events",
+      "trigger_name": "user_activity_events_inbox_signal_v1",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER user_activity_events_inbox_signal_v1 AFTER INSERT ON public.user_activity_events FOR EACH ROW EXECUTE FUNCTION private.inbox_signal_v1()",
+      "function_identity": "private.inbox_signal_v1()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "worker_match_preferences",
+      "trigger_name": "guard_wmp_write_trg",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER guard_wmp_write_trg BEFORE INSERT OR UPDATE ON public.worker_match_preferences FOR EACH ROW EXECUTE FUNCTION private.guard_wmp_write()",
+      "function_identity": "private.guard_wmp_write()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "worker_match_preferences",
+      "trigger_name": "pre_v3_closure_worker_preferences",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pre_v3_closure_worker_preferences BEFORE INSERT OR DELETE OR UPDATE ON public.worker_match_preferences FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('PROFILE', 'worker_profile_id')",
+      "function_identity": "private.closure_guard_owned_write()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "worker_match_preferences",
+      "trigger_name": "pre_v3_worker_preference_authority",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER pre_v3_worker_preference_authority BEFORE INSERT OR DELETE OR UPDATE ON public.worker_match_preferences FOR EACH ROW EXECUTE FUNCTION private.guard_worker_preference_authority()",
+      "function_identity": "private.guard_worker_preference_authority()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "worker_match_preferences",
+      "trigger_name": "w02_availability_timezone",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER w02_availability_timezone BEFORE INSERT OR UPDATE ON public.worker_match_preferences FOR EACH ROW EXECUTE FUNCTION private.guard_availability_timezone()",
+      "function_identity": "private.guard_availability_timezone()"
+    },
+    {
+      "schema_name": "public",
+      "table_name": "worker_match_preferences",
+      "trigger_name": "wmp_updated_at",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER wmp_updated_at BEFORE UPDATE ON public.worker_match_preferences FOR EACH ROW EXECUTE FUNCTION private.set_updated_at()",
+      "function_identity": "private.set_updated_at()"
+    }
+  ],
+  "cronJobs": [
+    {
+      "jobid": 1,
+      "schedule": "* * * * *",
+      "active": true,
+      "database": "postgres",
+      "username": "postgres",
+      "command": "select private.marketplace_tick(25);"
+    },
+    {
+      "jobid": 2,
+      "schedule": "* * * * *",
+      "active": true,
+      "database": "postgres",
+      "username": "postgres",
+      "command": "select private.edge_worker_tick_v5()"
+    },
+    {
+      "jobid": 5,
+      "schedule": "17 * * * *",
+      "active": true,
+      "database": "postgres",
+      "username": "postgres",
+      "command": "select private.ai_budget_reconcile_stale_v1(100)"
+    },
+    {
+      "jobid": 13,
+      "schedule": "10 seconds",
+      "active": true,
+      "database": "postgres",
+      "username": "postgres",
+      "command": "call private.dispatch_drain_v1()"
+    },
+    {
+      "jobid": 14,
+      "schedule": "23 3 * * *",
+      "active": true,
+      "database": "postgres",
+      "username": "postgres",
+      "command": "delete from cron.job_run_details where end_time < now() - interval '7 days'"
+    }
+  ]
+}

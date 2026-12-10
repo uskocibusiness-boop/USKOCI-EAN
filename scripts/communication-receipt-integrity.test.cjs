@@ -11,7 +11,8 @@ function harness(reviewComments=false){
  const stubs={'src/data/reviewCommentGate.ts':{reviewCommentBuilt:()=>reviewComments},'src/store/sesija.ts':{sesijaSada:()=>session},'src/data/supabaseClient.ts':{supabaseKlijent:()=>({rpc:transport,functions:{invoke:transport}})},
   'src/data/aiNeedTurnStream.ts':{requestAiTurnStream:()=>{throw Error('NO_PROVIDER_CALL');}},
   'src/data/aiPreparedRecovery.ts':{checkAiPreparedRecovery:()=>{throw Error('NO_PROVIDER_CALL');},resumeAiPreparedRecovery:()=>{throw Error('NO_PROVIDER_CALL');}}};
- function load(rel){
+ function load(input){
+  const rel=input.replaceAll('\\','/');
   if(stubs[rel])return stubs[rel];if(cache.has(rel))return cache.get(rel).exports;
   const file=path.join(ROOT,rel),m={exports:{}};cache.set(rel,m);
   const out=ts.transpileModule(fs.readFileSync(file,'utf8'),{fileName:file.endsWith('.mjs')?file+'.ts':file,reportDiagnostics:true,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}});
