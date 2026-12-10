@@ -27,9 +27,8 @@ describe('Worker regions (owner decision 22.11.2026)', () => {
     const resolved = await resolveWorkerAreas([
       { kind: 'REGION', countryCode: 'RS', query: 'RS-VO', radiusKm: null },
       { kind: 'REGION', countryCode: 'RS', query: 'RS-08', radiusKm: null },
-      { kind: 'CITY', countryCode: 'RS', query: 'Beograd', radiusKm: null },
     ], noLookup);
-    assert.deepEqual(resolved.slice(0, 2), [region('RS-VO'), region('RS-08')]);
+    assert.deepEqual(resolved, [region('RS-VO'), region('RS-08')]);
     assert.equal(resolved[0].label, 'Cela Vojvodina');
     assert.ok(decodeWorkerAreas(resolved));
   });
