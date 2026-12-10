@@ -169,7 +169,7 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
         traceDiscoveryV1('read-failed', discoveryV1ErrorCode(failure)); setError(true);
       }
     }, () => { if (changed) commit(); });
-  }, [commit, live, refusal]);
+  }, [commit, coordinator, live, refusal]);
 
   // Declared before the visit's effect, whose cleanup resets them (see `handleView` and `selectMarker` below).
   const askedView = useRef<MarketplaceView | null>(null);
