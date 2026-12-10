@@ -1,6 +1,5 @@
 'use strict';
-// WI-55 / O-04 (owner, 05.12.2026): a stranger's public profile shows the face, the name, the person's own description, the rating
-// with its count and the reviews; no city and no task history ("završenih", reliability, "Dogovoreno N zadataka").
+// WI-55: the latest ROOT contract exposes the aggregate completed-agreement count, not individual task history.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { React, createHarness, mount, nodes, unmount } = require('./ux-component-harness.cjs');
@@ -30,17 +29,19 @@ const text = r => { const out = []; const walk = n => { if (typeof n === 'string
   if (typeof n.props?.value === 'string') out.push(n.props.value); (Array.isArray(n) ? n : n.children ?? []).forEach(walk); } };
   walk(r.toJSON()); return out.join(' | '); };
 
-test('public profile: name, description, rating; no city and no task history', async () => {
+test('public profile: name, description, rating and completed count; no city or task history', async () => {
   const C = sheet();
   const r = await mount(C, { state: { loading: false, data: profile }, onClose() {}, onRetry() {}, trust });
   const all = text(r);
   assert.match(all, /Sitne popravke u stanu/);
   assert.match(all, /Radim uredno i dogovoreno\./);
   assert.equal(nodes(r, n => n.props?.testID === 'public-profile-figure-rating').length, 1);
+  assert.equal(nodes(r, n => n.props?.testID === 'public-profile-figure-finished').length, 1);
   assert.doesNotMatch(all, /Novi Beograd/, 'no city');
-  for (const id of ['public-profile-figure-finished', 'public-profile-figure-reliability', 'public-profile-fact-agreed'])
+  for (const id of ['public-profile-figure-reliability', 'public-profile-fact-agreed'])
     assert.equal(nodes(r, n => n.props?.testID === id).length, 0, id);
-  assert.doesNotMatch(all, /završen|Dogovoreno \d/i);
+  assert.doesNotMatch(all, /Dogovoreno \d/i);
+  assert.equal(nodes(r, n => n.props?.testID === 'public-profile-figure-finished')[0].props.figure.label, 'završen Dogovor');
   await unmount(r);
 });
 

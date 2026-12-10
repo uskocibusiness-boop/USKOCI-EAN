@@ -4,6 +4,7 @@ import type { JavniProfilPoverenje, JavniProfilProjekcija } from '../../contract
 import type { PublicWorkTrust } from '../../data/workTrustClientService';
 import { reviewCommentBuilt } from '../../data/reviewCommentGate';
 import { inicijali } from '../../lib/inicijali';
+import { plural } from './plural';
 import { FigureCell, FigureRow, NEW_RATING, ratingFigure, type Figure } from '../profile/ProfileFigures';
 import { publicTrustFacts } from '../profile/workTrustModel';
 import { ProductSheet } from '../product/ProductSheet';
@@ -57,10 +58,9 @@ export function publicRatingFigure(trust: JavniProfilPoverenje): Figure | null {
  * are). Presentation over the existing `javniProfil` read: a rating, a review count or a verified identity appear solely
  * when the server marks them available. The caller owns the read and its guards.
  *
- * O-04 (owner, 05.12.2026, the picture O04_profil_javni_i_sopstveni.png): a stranger's profile shows the face at 72 with its sticker
- * edge, centred, the person's own line under it (`naslov`), the rating with its count, the person's own "O meni" when they wrote one and
- * the written reviews the server lets this visitor read. No city, work area, services, address, pin or task history ("završenih",
- * "Dogovoreno N zadataka", how reliably they come): those stay on the person's own profile. "Identitet je potvrđen" (only when true) and
+ * The latest ROOT contract adds the aggregate number of completed agreements to the public profile. It still does not expose city,
+ * work area, services, address, pin, individual task history, agreed count or attendance reliability. The face, own summary,
+ * account rating and server-authorized written reviews remain as in O-04. "Identitet je potvrđen" (only when true) and
  * "Na USKOČI-ju od ..." (only when the server lets this viewer have it) remain, as `FactRow`s. Nothing here is a control except the
  * safety entry, which is last and red: no row opens another person's private received ratings.
  *
@@ -121,13 +121,19 @@ export function PublicProfileSheet({ state, onClose, onRetry, photo, safety, tru
 }
 
 /**
- * The rating of a person (O-04, owner 05.12.2026): the average with the count it stands on, or "Nova ocena" while there is none, and
- * only when the server returned it. What the person did on USKOČI ("završenih", how reliably they come, "Dogovoreno N zadataka") is
- * their task history, which a stranger's profile does not show.
+ * Show the server's aggregate completed-agreement count beside the account rating, without exposing individual agreements.
  */
 function TrustFigures({ facts }: { facts: JavniProfilPoverenje }) {
   const rating = publicRatingFigure(facts);
-  return rating ? <FigureRow testID="public-profile-figures"><FigureCell figure={rating} testID="public-profile-figure-rating" /></FigureRow> : null;
+  const finished = facts.zavrseniBroj;
+  const completed = Number.isSafeInteger(finished) && finished >= 0
+    ? { value: finished.toLocaleString('sr-Latn-RS'), label: plural(finished, 'završen Dogovor', 'završena Dogovora', 'završenih Dogovora').replace(/^\S+\s/u, '') }
+    : null;
+  if (!rating && !completed) return null;
+  return <FigureRow testID="public-profile-figures">
+    {rating ? <FigureCell figure={rating} testID="public-profile-figure-rating" /> : null}
+    {completed ? <FigureCell figure={completed} testID="public-profile-figure-finished" /> : null}
+  </FigureRow>;
 }
 
 /**
