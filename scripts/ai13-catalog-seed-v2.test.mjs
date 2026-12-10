@@ -42,11 +42,17 @@ test('curated catalog keeps distinct trades and object-neutral capabilities',()=
  assert.equal(find('Dubinsko čišćenje nameštaja i dušeka').kind,'SERVICE');
  assert.deepEqual(find('Utovar i istovar').modes,['ON_SITE']);
  assert.equal(find('Servis laptopova').parentId,find('Servis računara').id);
- for(const label of ['Pomoć pri istovaru građevinskog materijala','Dizajn letaka i plakata','Dizajn grafike za društvene mreže','Nemedicinska pomoć u domaćinstvu','Pomoć pri kupovini za starije'])
+ for(const label of ['Pomoć pri istovaru građevinskog materijala','Dizajn vizitkarti','Dizajn letaka i plakata','Dizajn grafike za društvene mreže','Dostava dokumenata','Nemedicinska pomoć u domaćinstvu','Pomoć pri kupovini za starije'])
   assert.ok(!seed.nodes.some(n=>n.label===label),label);
  assert.deepEqual(find('Grafički dizajn').modes,['REMOTE']);
  assert.equal(find('Dizajn logotipa').parentId,find('Grafički dizajn').id);
  assert.equal(find('Dizajn ambalaže').parentId,find('Grafički dizajn').id);
+ const delivery=find('Dostava paketa i dokumenata');
+ assert.deepEqual(delivery.modes,['ON_SITE']);
+ assert.equal(delivery.parentId,find('Dostava i svakodnevne obaveze').id);
+ assert.ok(!tree.byId.has('a1300000-0000-4000-8000-000000000119'));
+ assert.ok(!tree.byId.has('a1300000-0000-4000-8000-000000000219'));
+ assert.deepEqual(catalogServiceAncestorsV2(tree,find('Dostava hrane').id,'ON_SITE').map(x=>x.categoryId),[find('Dostava hrane').id]);
 });
 test('AI-13.4 actual seed traversal identifies only exact service and true broader service, not siblings',()=>{
  for(const [task,parent,mode] of [['Krečenje zidova','Molerski radovi','ON_SITE'],['Matematika za fakultet','Časovi matematike','REMOTE'],['Servis laptopova','Servis računara','ON_SITE']]){
@@ -109,6 +115,8 @@ test('organizational parents reflect the work without creating new capability in
  assert.equal(find('Usmeno prevođenje').kind,'GROUP');
  assert.equal(find('Podešavanje i održavanje veb-hostinga').parentId,find('Računari, tehnologija i digitalni proizvodi').id);
  assert.deepEqual(catalogServiceAncestorsV2(tree,find('Podešavanje i održavanje veb-hostinga').id,'REMOTE').map(x=>x.categoryId),[find('Podešavanje i održavanje veb-hostinga').id]);
+ assert.equal(find('Restauracija predmeta').parentId,find('Lične usluge i zanati').id);
+ assert.deepEqual(catalogServiceAncestorsV2(tree,find('Restauracija predmeta').id,'ON_SITE').map(x=>x.categoryId),[find('Restauracija predmeta').id]);
  assert.equal(find('Izrada tehničkih crteža i CAD dokumentacije').parentId,find('Vizuelni dizajn').id);
  assert.ok(!catalogServiceAncestorsV2(tree,find('Izrada tehničkih crteža i CAD dokumentacije').id,'REMOTE').some(x=>x.categoryId===find('Tehničko crtanje').id));
 });

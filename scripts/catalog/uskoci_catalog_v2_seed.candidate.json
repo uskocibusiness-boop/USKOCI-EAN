@@ -972,16 +972,7 @@
       "id": "a1300000-0000-4000-8000-000000000118",
       "parentId": "a1300000-0000-4000-8000-000000000117",
       "kind": "SERVICE",
-      "label": "Dostava paketa",
-      "modes": [
-        "ON_SITE"
-      ]
-    },
-    {
-      "id": "a1300000-0000-4000-8000-000000000119",
-      "parentId": "a1300000-0000-4000-8000-000000000117",
-      "kind": "SERVICE",
-      "label": "Dostava dokumenata",
+      "label": "Dostava paketa i dokumenata",
       "modes": [
         "ON_SITE"
       ]
@@ -1890,15 +1881,6 @@
       "parentId": "a1300000-0000-4000-8000-000000000217",
       "kind": "SERVICE",
       "label": "Dizajn logotipa",
-      "modes": [
-        "REMOTE"
-      ]
-    },
-    {
-      "id": "a1300000-0000-4000-8000-000000000219",
-      "parentId": "a1300000-0000-4000-8000-000000000217",
-      "kind": "SERVICE",
-      "label": "Dizajn vizitkarti",
       "modes": [
         "REMOTE"
       ]
@@ -2946,7 +2928,7 @@
     },
     {
       "id": "a1300000-0000-4000-8000-000000000343",
-      "parentId": "a1300000-0000-4000-8000-000000000339",
+      "parentId": "a1300000-0000-4000-8000-000000000321",
       "kind": "SERVICE",
       "label": "Restauracija predmeta",
       "modes": [

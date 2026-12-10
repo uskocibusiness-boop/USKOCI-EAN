@@ -20,5 +20,5 @@ test('fresh V2 cutover has exactly the curated seed identities', () => {
   const before = ids(historical), after = ids(fresh);
   assert.deepEqual([...after].sort(), seed.nodes.map(node => node.id).sort());
   assert.deepEqual([...before].filter(value => !after.has(value)).sort(),
-    [63, 64, 65, 66, 90, 91, 109, 220, 222].map(id).sort());
+    [63, 64, 65, 66, 90, 91, 109, 119, 219, 220, 222].map(id).sort());
 });
