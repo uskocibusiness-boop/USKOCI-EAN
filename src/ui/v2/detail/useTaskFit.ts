@@ -26,9 +26,10 @@ export function useTaskFit({ prilika, relation, izvor, accountId, accountRevisio
     const task = live.current.prilika;
     if (!key || !accountId || !task) return;
     let alive = true;
+    const controller = new AbortController();
     const same = () => alive && live.current.key === key && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision;
     const agreements = async (): Promise<readonly DogovorProjekcija[] | null> => {
-      const read = await attempt(async () => typeof live.current.izvor.mojiDogovori === 'function' ? await live.current.izvor.mojiDogovori({ includeRatings: false, scope: 'ACTIVE' }) : null);
+      const read = await attempt(async () => typeof live.current.izvor.mojiDogovori === 'function' ? await live.current.izvor.mojiDogovori({ includeRatings: false, scope: 'ACTIVE', signal: controller.signal }) : null);
       return read.threw ? null : read.value;
     };
     void agreements().then(held => {
@@ -36,7 +37,7 @@ export function useTaskFit({ prilika, relation, izvor, accountId, accountRevisio
       const overlapTitle = held ? overlappingAgreementTitle(task.schedule, held) : null;
       setRead(overlapTitle ? { key, fit: { overlapTitle } } : null);
     });
-    return () => { alive = false; };
+    return () => { alive = false; controller.abort(); };
   }, [key, accountId, accountRevision]);
   return read && read.key === key ? read.fit : undefined;
 }
