@@ -751,7 +751,7 @@ test('Worker actual Edge: provider full-list skills cannot overwrite owned servi
   assert.equal(providerCalls(result, 'WORKER').length, 1);
 });
 
-test('Worker actual Edge: a recurring statement cannot become today-only availability even under a mislabeled DATED plan', async () => {
+test('Worker actual Edge: recurring calendar output is rejected before SQL even under a mislabeled DATED plan', async () => {
   for (const text of ['Dostupan sam svakog dana od 8 do 22.', 'Доступан сам сваког дана од 8 до 22.']) {
     for (const scope of ['WEEKLY', 'DATED']) {
       const availability = { windowsUpsert: [{ id: null, startsAt: '2026-11-07T07:00:00Z',
@@ -761,15 +761,14 @@ test('Worker actual Edge: a recurring statement cannot become today-only availab
         serviceChanges:[{action:'ADD',service:'Prevođenje',replacement:'',evidence:text}],
         availabilityChange: { kind: 'PATCH', scope, evidence: text },
       }), { skills: ['Lektura tekstova'] }).run();
-      assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify({ events: result.events, logs: result.logs }));
-      assert.deepEqual(result.writes[0].args.p_output.patch, {}, 'No dated window may reach the canonical writer');
-      assert.equal(result.writes[0].args.p_output.safety, 'CLARIFY');
+      assert.equal(result.events.at(-1)?.kind, 'safe_error', JSON.stringify({ events: result.events, logs: result.logs }));
+      assert.equal(result.writes.length, 0, 'No dated window may reach the canonical writer');
       assert.equal(result.calls.filter(call => /:streamGenerateContent$/.test(call.name)).length,1);
     }
   }
 });
 
-test('Worker actual Edge: paused now toggle is rejected without changing weekly or current saved data', async () => {
+test('Worker actual Edge: paused now toggle is rejected before SQL', async () => {
   const text = 'Dostupan sam svakog dana od 8 do 22 po vremenu Beograda. Trenutno sam dostupan.';
   const availability = { timezone: 'Europe/Belgrade', availableNow: true, ruleChanges: [{ ruleId: null,
     weekdays: [0, 1, 2, 3, 4, 5, 6], value: { startTime: '08:00', endTime: '22:00', startsOn: '2026-11-07',
@@ -777,9 +776,8 @@ test('Worker actual Edge: paused now toggle is rejected without changing weekly 
   const result = await handlerHarness('WORKER', text, providerWorker('WORKER_AVAILABILITY', text, {
     patch: { availability }, availabilityChange: { kind: 'PATCH', scope: 'MIXED', evidence: text },
   }), { skills: ['Lektura tekstova'] }).run();
-  assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify({ events: result.events, logs: result.logs }));
-  assert.deepEqual(result.writes[0].args.p_output.patch, {}, 'The paused immediate feature cannot change any calendar facts');
-  assert.equal(result.writes[0].args.p_output.safety, 'CLARIFY');
+  assert.equal(result.events.at(-1)?.kind, 'safe_error', JSON.stringify({ events: result.events, logs: result.logs }));
+  assert.equal(result.writes.length, 0, 'The paused immediate feature cannot change any calendar facts');
   assert.equal(result.calls.filter(call => /streamGenerateContent/.test(call.name)).length, 1);
   const request = result.calls.find(call => /streamGenerateContent/.test(call.name)).args;
   const schema = request.generationConfig.responseSchema;

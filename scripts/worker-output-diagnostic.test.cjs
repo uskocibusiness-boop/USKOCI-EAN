@@ -26,8 +26,7 @@ const TEXT = 'Dostupan sam svakog dana od 8 do 22. ' + PRIVATE;
 const AVAILABILITY = { ruleChanges: [{ ruleId: null, weekdays: [0, 1, 2, 3, 4, 5, 6],
   value: { startTime: '08:00', endTime: '22:00', startsOn: '2026-11-07', endsOn: null, label: PRIVATE, active: true } }] };
 const weeklyOutput = extra => providerWorker('WORKER_AVAILABILITY', TEXT, {
-  assistantMessage: PRIVATE, patch: { availability: AVAILABILITY },
-  availabilityChange: { kind: 'PATCH', scope: 'WEEKLY', evidence: TEXT },
+  assistantMessage: PRIVATE, patch: {},
   taxonomyDecisions: [], serviceModeChangesJson: '[]', ...extra,
 });
 const run = (output, options = {}) => handlerHarness('WORKER', TEXT, output,
@@ -88,10 +87,7 @@ test('Worker diagnostic: retired calendar intent never reaches the writer or pri
     { kind: 'PATCH', scope: 'WEEKLY', evidence: { [PRIVATE_KEY]: PRIVATE } },
   ]) {
     const result = await run(weeklyOutput({ availabilityChange }));
-    assert.equal(result.events.at(-1).kind, 'final');
-    assert.equal(result.writes.length, 1);
-    assert.deepEqual(result.writes[0].args.p_output.patch, {});
-    privateLogsAbsent(result);
+    rejectedAfterOneDispatch(result, ['WORKER_OUTPUT_GATE', 'OUTPUT', 'OUTPUT_SHAPE']);
   }
 });
 
@@ -102,7 +98,7 @@ test('Worker diagnostic: real stream JSON rejection stays in PROVIDER and record
   assert.ok(result.logs.some(row => row[0] === 'AI_PHASE_MS' && row[1] === 'PROVIDER' && row[3] === 'FAILED'));
 });
 
-test('Worker diagnostic: retired seven-day correction completes without a calendar write', async () => {
+test('Worker diagnostic: clean seven-day reply completes without a calendar write', async () => {
   const result = await run(weeklyOutput());
   assert.equal(result.events.at(-1).kind, 'final');
   assert.equal(result.events.at(-1).turn.state, 'SUCCEEDED');
@@ -149,7 +145,7 @@ test('Worker rejects obsolete calendar operations even beside a biography edit',
   }
 });
 
-test('Worker full daily correction cannot write retired calendar data', async () => {
+test('Worker full daily correction with retired calendar output is rejected', async () => {
   const text='Доступан сам сваког дана од 8 до 22. Уклоните претходни погрешан термин само за данас.';
   const calendar={ruleChanges:AVAILABILITY.ruleChanges,windowsUpsert:[],
     windowIdsRemove:['00000000-0000-4000-8000-000000000012']};
@@ -157,26 +153,17 @@ test('Worker full daily correction cannot write retired calendar data', async ()
     patch:{availability:calendar},availabilityChange:{kind:'PATCH',scope:'MIXED',evidence:text},
     taxonomyDecisions:[],serviceModeChangesJson:'[]',
   }),{singlePass:true,skills:['Lektura tekstova']}).run();
-  assert.equal(result.events.at(-1).kind,'final');
-  assert.equal(result.writes.length,1);
-  assert.equal(result.writes[0].args.p_output.safety,'CLARIFY');
-  assert.deepEqual(result.writes[0].args.p_output.patch,{});
-  assert.equal(result.calls.filter(call=>call.name.endsWith(':streamGenerateContent')).length,1);
-  privateLogsAbsent(result);
+  rejectedAfterOneDispatch(result, ['WORKER_OUTPUT_GATE', 'OUTPUT', 'OUTPUT_SHAPE']);
 });
 
-test('Worker diagnostic: a pure question still freezes irrelevant invalid patch before output admission', async () => {
+test('Worker diagnostic: a pure question cannot launder retired output fields', async () => {
   const question = 'Kako da promenim raspored? ' + PRIVATE;
   const output = providerWorker('QUESTION', question, { assistantMessage: PRIVATE,
     patch: { availability: { [PRIVATE_KEY]: PRIVATE }, areaRequests: [] },
     availabilityChange: { kind: 'PATCH', scope: PRIVATE, evidence: TEXT },
     taxonomyDecisions: [], serviceModeChangesJson: '[]' });
   const result = await handlerHarness('WORKER', question, output, { singlePass: true }).run();
-  assert.equal(result.events.at(-1).kind, 'final');
-  assert.equal(result.writes.length, 1);
-  assert.deepEqual(result.writes[0].args.p_output.patch, {});
-  assert.deepEqual(gates(result), []);
-  privateLogsAbsent(result);
+  rejectedAfterOneDispatch(result, ['WORKER_OUTPUT_GATE', 'OUTPUT', 'OUTPUT_SHAPE']);
 });
 
 test('Worker diagnostic: local JSON catch is closed even when diagnostics themselves fail', () => {

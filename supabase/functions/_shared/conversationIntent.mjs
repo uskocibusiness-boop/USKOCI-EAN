@@ -98,8 +98,7 @@ export function guardInterviewIntentOutput(value, decision, domain) {
   }
   const safety = safetyHold ? value.safety : kind === 'QUESTION' || kind.startsWith('NEED_') || kind.startsWith('WORKER_') ? value.safety : 'CLARIFY';
   if (domain === 'WORKER') {
-    const { availabilityChange: _retired, ...workerValue } = value;
-    return { ...workerValue, safety, assistantMessage, patch: {}, serviceChanges: [],
+    return { ...value, safety, assistantMessage, patch: {}, serviceChanges: [],
       ...(Object.hasOwn(value, 'serviceModeChangesJson') ? { serviceModeChangesJson: '[]' } : {}),
       ...(Object.hasOwn(value, 'providerCapacityChangesJson') ? { providerCapacityChangesJson: '[]' } : {}),
       ...(Object.hasOwn(value, 'taxonomyDecisions') ? { taxonomyDecisions: [] } : {}) };

@@ -77,7 +77,8 @@ test('Worker help request cannot become a skill, area, availability or mode',asy
   const h=await helper,d=await decision('NEED_REQUEST','Treba mi neko da mi popravi slavinu.');
   const out=h.guardInterviewIntentOutput(worker(),d,'WORKER');
   assert.deepEqual(out.patch,{}); assert.deepEqual(out.serviceChanges,[]);
-  assert.equal(Object.hasOwn(out,'availabilityChange'),false); assert.deepEqual(out.taxonomyDecisions,[]);
+  assert.deepEqual(out.availabilityChange,worker().availabilityChange);
+  assert.deepEqual(out.taxonomyDecisions,[]);
   assert.equal(out.serviceModeChangesJson,'[]'); assert.match(out.assistantMessage,/Koju uslugu želite da ponudite/);
 });
 
