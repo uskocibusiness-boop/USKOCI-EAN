@@ -100,6 +100,20 @@ test('unconfirmed taxonomy never announces review or a successful category write
     const answer={...source,assistantMessage:'Objavljivanje zahteva Vašu potvrdu.',dialogue:{...source.dialogue,next:'ANSWER'}};
     assert.equal(guard(answer,built,plan),answer);
   });
+  await t.test('pending catalog resolution keeps an honest Gemini reply even when its proposed step was REVIEW',()=>{
+    const patch={skills:['Kurirske dostave']};
+    const source={...need('REVIEW','Razumem, želite da nudite kurirske dostave. Ako želite, recite mi još nešto o načinu rada.'),patch};
+    const built={clarifications:[],failures:[],unconfirmedModeServices:[],unresolvedServices:['Kurirske dostave']};
+    const plan={proposals:[{service:'Kurirske dostave',action:'REUSE_EXISTING'}]};
+    const result=guard(source,built,plan);
+    assert.equal(result.assistantMessage,source.assistantMessage);
+    assert.equal(result.dialogue.next,'ACK');
+    assert.equal(result.patch,patch);
+    assert.equal(result.proposals,source.proposals);
+    const falseClaim=guard({...source,assistantMessage:'Profil je sačuvan. Pregled je spreman.'},built,plan);
+    assert.notEqual(falseClaim.assistantMessage,'Profil je sačuvan. Pregled je spreman.');
+    assert.equal(falseClaim.dialogue.next,'ACK');
+  });
   await t.test('missing service plan or an actual validation failure cannot become a saved-data acknowledgement',()=>{
     const built={clarifications:[],failures:[],unconfirmedModeServices:[],unresolvedServices:['Kurirske dostave','Lektura']};
     const plan={proposals:[{service:'Kurirske dostave',action:'REUSE_EXISTING'},{service:'Lektura',action:'REUSE_EXISTING'}]};

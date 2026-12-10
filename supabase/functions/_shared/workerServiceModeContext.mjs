@@ -488,13 +488,3 @@ export function workerProviderCapacityFailureMessage(invalidServices) {
     +' Ostale jasne izmene ostaju u nacrtu.';
 
 }
-
-const MODE_QUESTION = /(?:^|[^\p{L}])(?:način\p{L}*|daljin\p{L}*|online|onlajn|internet\p{L}*|uživo|licu mesta|dolaz\p{L}*|kod klijent\p{L}*|kod Vas|radionic\p{L}*|predaj\p{L}*|preda\p{L}*|preuzim\p{L}*|preuze\p{L}*|dostav\p{L}*|pošt\p{L}*|kurir\p{L}*)(?=$|[^\p{L}])/iu;
-
-/** WI-30: a rejected mode/handoff change cannot be confirmed, but Gemini's own question about the way of working stays.
- * Any preceding (unconfirmed) claim is dropped; an unrelated question keeps the honest status. */
-export function workerModeRejectedReply(message) {
-  const question = typeof message === 'string' ? clarificationQuestion(message) : null;
-  return question && MODE_QUESTION.test(question) ? question
-    : 'Promena načina rada ili predaje nije potvrđena. Ostali jasni podaci ostaju u nacrtu.';
-}

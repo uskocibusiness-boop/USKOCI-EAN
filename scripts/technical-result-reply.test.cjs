@@ -83,3 +83,17 @@ test('MENI TREBA: every server check that replaces the reply names its result; t
   const block = src.slice(src.indexOf("measureAiPhase('NEED_CHECK_REPLY'"), src.indexOf('const completionRpc = taxonomyPlan'));
   assert.doesNotMatch(block, /proposals:|safety:/);
 });
+test('JA MOGU: rejected mode is explained by Gemini from the structured result, without a lexical question classifier', async () => {
+  const h = setup({ reply: 'Kako pružate časove francuskog: uživo, onlajn ili na oba načina?',
+    result: { operation: 'WORKER_MODE', service: 'Časovi francuskog jezika' } });
+  assert.match(await h.run(), /Kako pružate časove francuskog/);
+  const op = await h.technicalReplyOperationId('c1', 'WORKER_MODE');
+  assert.equal(h.reservations[0].p_operation_id, op);
+  assert.match(h.provider[0].body.systemInstruction.parts[0].text, /predložena izmena za uslugu „Časovi francuskog jezika“ NIJE prihvaćena/);
+  assert.doesNotMatch(h.provider[0].body.systemInstruction.parts[0].text, /vodi do ispravnog mesta/);
+  const rejected = setup({ reply: 'Sačuvao sam način rada.', result: { operation: 'WORKER_MODE' } });
+  assert.equal(await rejected.run(), null);
+  const edge = fs.readFileSync(path.join(ROOT, 'supabase/functions/uskoci-worker-interview/index.ts'), 'utf8');
+  assert.match(edge, /result:\{operation:'WORKER_MODE',service:invalidModeFailure\.service\}/);
+  assert.doesNotMatch(edge, /workerModeRejectedReply/);
+});

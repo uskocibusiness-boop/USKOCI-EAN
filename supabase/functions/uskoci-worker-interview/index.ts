@@ -18,7 +18,7 @@ import { completeFirstPlan } from '../_shared/completeFirstPlan.ts';
 import { preparedAiInputEnabled, readPreparedInput, readPreparedInputByIdentity, preparedRecoveryStatus, prepareAiInput, dispatchPreparedInput } from '../_shared/preparedAiInput.ts';
 import { serviceExecutionInstruction } from '../_shared/serviceExecutionInstruction.mjs';
 import { createResearchDeadline } from '../_shared/researchDeadline.ts';
-import { readWorkerServiceModeContext, workerServiceModeSchema, workerServiceModeInstruction, workerFinishModeChanges, workerProviderCapacitySchema, workerProviderCapacityInstruction, readWorkerProviderCapacityContext, workerProviderCapacityPromptContext, bindWorkerProviderCapacityProposals, workerProviderCapacityFailureMessage, workerModeRejectedReply } from '../_shared/workerServiceModeContext.mjs';
+import { readWorkerServiceModeContext, workerServiceModeSchema, workerServiceModeInstruction, workerFinishModeChanges, workerProviderCapacitySchema, workerProviderCapacityInstruction, readWorkerProviderCapacityContext, workerProviderCapacityPromptContext, bindWorkerProviderCapacityProposals, workerProviderCapacityFailureMessage } from '../_shared/workerServiceModeContext.mjs';
 import { guardWorkerAreaOutput, workerAreaFailureReply } from '../_shared/workerAreaAdmission.mjs';
 import { technicalResultReply } from '../_shared/technicalResultReply.ts';
 import { workerAreaRequestSchema, parseWorkerAreaRequests, resolveWorkerAreas } from '../_shared/workerAreaResolver.mjs';
@@ -554,6 +554,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           onUsageDetails:details=>recordGeminiUsage('WORKER',model,'SSE',details),timeoutMs:30000}));
         const {output: preparedOutput,serviceModeChangesJson,providerCapacityChangesJson,taxonomyDecisions,intentDecision,intentAllowsChanges,serviceChangesValid,finishRequested,bioFollowup,bioReplyBeforeGuards} = analyzeOutput(raw);
         let output = preparedOutput;
+        let areaCheckFailed = false;
         research!.dispose();
         // The answer is complete. A disconnected phone must not cancel its
         // bounded persistence; explicit cancellation is still checked by SQL.
@@ -569,6 +570,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
               // Preserve an independent model/user bio edit verbatim; never synthesize one.
               output={...output,patch:{...independent,workAreas}};
             }catch(error){
+              areaCheckFailed = true;
               // A proposed biography can already claim the new territory. Keep
               // the previous bio together with the previous areas until both
               // can be saved coherently; independent services/calendar survive.
@@ -620,15 +622,27 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
             })).catch(() => null);
           }
         }
-        const invalidModeRequest=builtTaxonomy?.failures?.some((failure: any) => failure.code === 'WORKER_MODE_REQUEST_INVALID');
+        const invalidModeFailure=builtTaxonomy?.failures?.find((failure: any) => failure.code === 'WORKER_MODE_REQUEST_INVALID');
+        const invalidModeRequest=!!invalidModeFailure;
         if (invalidModeRequest || builtTaxonomy?.discardedHistoricalModeServices?.length) {
           // A rejected mode/handoff may already be reflected in model prose or
           // its full biography. Keep the prior description with the prior
           // choices; independently admitted services/calendar/name survive.
           const {bio: _unconfirmedModeBio, ...independent}=output.patch;
+          // The rejected structured change is a technical result, not a reason
+          // to classify Serbian wording with a server-side question regex.
+          // An area failure already has one correction reply for this turn.
+          const modeReply=invalidModeRequest && !areaCheckFailed
+            ? await measureAiPhase('WORKER_MODE_REPLY',()=>technicalResultReply({apiKey:key,model,supabaseUrl:url,serviceRoleKey:service,
+              accountId:account,clientRequestId:input.clientRequestId,history:context.messages,userText:input.text,
+              result:{operation:'WORKER_MODE',service:invalidModeFailure.service},signal:completionSignal,
+              recordUsage:(operationId,u)=>{void runInBackground(rpc('rpc_ai_test_record_usage_service',{p_operation_id:operationId,p_model:model,
+                p_prompt_tokens:u.promptTokens,p_output_tokens:u.outputTokens,p_total_tokens:u.totalTokens},new AbortController().signal,3000).catch(()=>{}));}}))
+            : null;
           output={...output,patch:independent,
             assistantMessage:invalidModeRequest
-              ? workerModeRejectedReply(output.assistantMessage)
+              ? (areaCheckFailed ? `${output.assistantMessage} Promena načina rada ili predaje takođe nije potvrđena.`
+                : modeReply??'Promena načina rada ili predaje nije potvrđena. Ostali jasni podaci ostaju u nacrtu.')
               : 'Prethodni način rada, predaja i opis profila su zadržani. Pregledajte nacrt pre čuvanja.'};
         }
         const taxonomyPlan = singlePassCapturePlan(builtTaxonomy, fullCatalog);

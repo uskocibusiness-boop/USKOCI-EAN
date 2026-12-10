@@ -245,8 +245,9 @@ export function withUnresolvedSinglePassReply(turn, built, plan, serviceHint, te
     && Array.isArray(built?.unresolvedServices) && built.unresolvedServices.length > 0
     && built.unresolvedServices.every(service => plan.proposals.some(proposal => proposal.service === service
       && ['REUSE_EXISTING', 'EXTEND_MODE'].includes(proposal.action)));
-  if (!question && pendingSemanticOnly && turn.dialogue?.next !== 'REVIEW'
-      && cleanMessage.length > 0 && !prematureClaim) {
+  // REVIEW is only the model's proposed next step. When catalog resolution is
+  // still pending, demote it without replacing an otherwise honest reply.
+  if (!question && pendingSemanticOnly && cleanMessage.length > 0 && !prematureClaim) {
     return turn.dialogue ? { ...turn, dialogue: { ...turn.dialogue, next: 'ACK', questionKey: 'NONE' } } : turn;
   }
   // A pending map point is the person's real next step whatever the
