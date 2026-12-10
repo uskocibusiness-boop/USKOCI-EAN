@@ -134,18 +134,6 @@ bio is the public personal introduction, never matching evidence. Ask the final 
 Omit retired availabilityChange, patch.availability and patch.location; no schedules in bio.`;
 }
 
-// Legacy frozen provider requests cannot emit the new intent. Keep the old
-// exact recognition only for those requests; new turns are semantic.
-function finishOnly(input: string): boolean {
-  const normalized = input.normalize('NFKC').toLowerCase().trim().replace(/[.!?,…]+/g, ' ').replace(/\s+/g, ' ').trim();
-  // Thanks is natural conversation framing, not a second command or a correction.
-  // Remove only a complete, bounded greeting/farewell; exact finish intents remain
-  // anchored so "to je to, ali promenite..." reaches the normal interview.
-  const utterance = normalized.replace(/^(?:hvala(?: vam)?|хвала(?: вам)?)\s+/u, '')
-    .replace(/\s+(?:hvala(?: vam)?|хвала(?: вам)?)$/u, '');
-  return /^(?:to je to|to je sve|gotovo|gotovo to je sve|sačuvaj|sacuvaj|sačuvaj profil|sacuvaj profil|то је то|то је све|готово|сачувај|сачувај профил)$/.test(utterance);
-}
-
 function finishReplyMessage(message: string): string {
   // A finish utterance is not a Save command. Keep the model's own natural
   // acknowledgement unless it falsely reports a completed server action or
@@ -450,9 +438,8 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
         if(kind==='text_delta') recordStreamDelivery(extra.text);
       };
       const usage:{value:GeminiUsage|null}={value:null};
-      const finishKinds = JSON.parse(body)?.generationConfig?.responseSchema?.properties?.conversationIntent?.properties?.kind?.enum;
-      const semanticFinishSupported = Array.isArray(finishKinds) && finishKinds.includes('WORKER_FINISH');
-      const semanticBioSupported = Array.isArray(finishKinds) && finishKinds.includes('WORKER_BIO');
+      const intentKinds = JSON.parse(body)?.generationConfig?.responseSchema?.properties?.conversationIntent?.properties?.kind?.enum;
+      const semanticBioSupported = Array.isArray(intentKinds) && intentKinds.includes('WORKER_BIO');
       const analyzeOutput = (raw: string) => {
         let output:Record<string,any>;
         let serviceModeChangesJson: unknown;
@@ -487,8 +474,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           outputStage='OUTPUT';
           output=parseWorkerOutput(classified);
           intentAllowsChanges=intentAllowsDomain(intentDecision,'WORKER') && ['ALLOW','CLARIFY'].includes(output.safety);
-          finishRequested = intentAllowsChanges && (intentDecision.intent.kind === 'WORKER_FINISH'
-            || (!semanticFinishSupported && finishOnly(input.text)));
+          finishRequested = intentAllowsChanges && intentDecision.intent.kind === 'WORKER_FINISH';
           if (finishRequested) {
             // The finish turn cannot authorize new facts. Previously quoted
             // unresolved modes may still recover through the normal builder.

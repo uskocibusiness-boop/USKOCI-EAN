@@ -204,10 +204,10 @@ test('invalid service label is withheld before the strict writer rejects the who
   }
 });
 
-test('availability-only intent cannot smuggle a service mutation',async()=>{
+test('retired availability intent is invalid and cannot smuggle a service mutation',async()=>{
   const current='Mogu odmah.';
   const h=await helper,d=await decision('WORKER_AVAILABILITY',current);
-  assert.equal(d.valid,true,'recognize old cached shape without allowing writes');
+   assert.equal(d.valid,false,'retired intent is outside the current provider schema');
   assert.equal(h.intentAllowsDomain(d,'WORKER'),false);
   const guarded=h.guardInterviewIntentOutput({...worker(),providerCapacityChangesJson:'[{"service":"Prevođenje","capacity":"PRIVATE"}]'},d,'WORKER');
   assert.deepEqual(guarded.patch,{availability:null});
@@ -217,7 +217,7 @@ test('availability-only intent cannot smuggle a service mutation',async()=>{
   assert.equal(guarded.providerCapacityChangesJson,'[]');
   assert.equal(h.conversationIntentHint(d,'ALLOW','WORKER'),null);
   assert.equal(h.conversationIntentHint(d,'ALLOW','NEED'),null);
-  assert.match(guarded.assistantMessage,/Raspored rada se ne čuva u profilu/);
+  assert.match(guarded.assistantMessage,/Koju uslugu želite da ponudite/);
 });
 
 test('rejected mode metadata cannot reclassify an unmentioned preserved service',async()=>{
@@ -530,7 +530,7 @@ test('service mutation quote cannot use label-style folding, but service label r
   assert.equal(out.valid,true);assert.deepEqual(out.output.patch.skills,['Košenje trave']);
 });
 
-test('AI-12.13 fresh model schemas omit retired availability intent in both domains; old output freezes all writes',async()=>{
+test('AI-12.13 retired availability intent is invalid in both domains and freezes all writes',async()=>{
  const h=await helper;
  for(const workerFinish of [false,true]){
    const schema=h.withConversationIntentSchema({properties:{},required:[]},workerFinish);
@@ -539,6 +539,7 @@ test('AI-12.13 fresh model schemas omit retired availability intent in both doma
  }
  for(const current of ['Mogu odmah.','Доступан сам викендом.']) for(const domain of ['NEED','WORKER']){
    const d=await decision('WORKER_AVAILABILITY',current);
+   assert.equal(d.valid,false);
    assert.equal(h.intentAllowsDomain(d,domain),false);
    const out=h.guardInterviewIntentOutput(domain==='NEED'?need():worker(),d,domain);
    if(domain==='NEED'){assert.deepEqual(out.facts,[]);assert.equal(out.locationDecision.explicitConfirmation,false);}

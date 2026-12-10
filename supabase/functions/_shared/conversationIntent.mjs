@@ -9,9 +9,6 @@ export const CONVERSATION_INTENT_KINDS = [
   'WORKER_REMOVE_SERVICE', 'WORKER_EDIT_SERVICE',
   'WORKER_AREA', 'CORRECTION', 'CONTINUE', 'QUESTION', 'MIXED', 'UNCLEAR',
 ];
-// Compatibility only: an old cached model response may still use this kind.
-// It is never advertised to a new model or allowed to modify any facts.
-const RETIRED_WORKER_INTENT = 'WORKER_AVAILABILITY';
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const exact = (value, keys) => record(value) && Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
 const safeText = (value, max) => typeof value === 'string' && value.length <= max
@@ -54,7 +51,7 @@ export function takeConversationIntent(value, currentText) {
   if (!record(value)) return { output: value, intent: { kind: 'UNCLEAR', evidence: '' }, valid: false };
   const { conversationIntent, ...output } = value;
   const valid = exact(conversationIntent, ['kind', 'evidence'])
-    && (CONVERSATION_INTENT_KINDS.includes(conversationIntent.kind) || ['WORKER_FINISH', 'WORKER_BIO'].includes(conversationIntent.kind) || conversationIntent.kind === RETIRED_WORKER_INTENT)
+    && (CONVERSATION_INTENT_KINDS.includes(conversationIntent.kind) || ['WORKER_FINISH', 'WORKER_BIO'].includes(conversationIntent.kind))
     && safeText(conversationIntent.evidence, 500)
     && (currentQuote(conversationIntent.evidence, currentText)
       || ['CONTINUE', 'UNCLEAR'].includes(conversationIntent.kind) && conversationIntent.evidence === '');
@@ -94,8 +91,7 @@ export function guardInterviewIntentOutput(value, decision, domain) {
   if (!safetyHold && kind !== 'QUESTION') {
     // A role mismatch freezes edits; it never recommends another chat.
     // Keep the user in the selected domain. The fallback asks only about that domain.
-    const localQuestion = domain === 'NEED' ? 'Koji zadatak Vam je potreban?' : kind === RETIRED_WORKER_INTENT
-      ? 'Raspored rada se ne čuva u profilu. Koju uslugu želite da ponudite?' : 'Koju uslugu želite da ponudite?';
+    const localQuestion = domain === 'NEED' ? 'Koji zadatak Vam je potreban?' : 'Koju uslugu želite da ponudite?';
     assistantMessage = (decision.valid && (kind === 'MIXED' || kind === 'UNCLEAR'))
       ? clarificationQuestion(value.assistantMessage) || localQuestion
       : localQuestion;
@@ -121,7 +117,7 @@ export function guardInterviewIntentOutput(value, decision, domain) {
 export function conversationIntentHint(decision, safety, domain) {
   if (!decision?.valid || !['NEED', 'WORKER'].includes(domain)) return null;
   const kind = decision.intent.kind;
-  if (kind === RETIRED_WORKER_INTENT || domain === 'NEED' && kind.startsWith('WORKER_')
+  if (domain === 'NEED' && kind.startsWith('WORKER_')
     || domain === 'WORKER' && kind.startsWith('NEED_')) return null;
   return ['ALLOW', 'CLARIFY'].includes(safety)
     ? { schemaVersion: INTERVIEW_INTENT_SCHEMA, ...decision.intent,

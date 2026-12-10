@@ -10,8 +10,8 @@ const ts = require('typescript');
 const source = fs.readFileSync(path.join(__dirname, '..', 'supabase/functions/uskoci-worker-interview/index.ts'), 'utf8');
 const parsed = ts.createSourceFile('worker.ts', source, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
 const functions = parsed.statements.filter(node => ts.isFunctionDeclaration(node)
-  && ['finishOnly', 'finishReplyMessage'].includes(node.name?.text));
-assert.equal(functions.length, 2, 'exercise the actual Worker finish handlers');
+  && node.name?.text === 'finishReplyMessage');
+assert.equal(functions.length, 1, 'exercise the actual Worker finish reply handler');
 
 async function runtime() {
   const { clarificationQuestion } = await import('../supabase/functions/_shared/conversationIntent.mjs');
@@ -20,13 +20,14 @@ async function runtime() {
   });
   assert.deepEqual(compiled.diagnostics, []);
   const scope = { clarificationQuestion };
-  vm.runInNewContext(compiled.outputText + '\nthis.finishOnly = finishOnly; this.finishReplyMessage = finishReplyMessage;', scope);
+  vm.runInNewContext(compiled.outputText + '\nthis.finishReplyMessage = finishReplyMessage;', scope);
   return scope;
 }
 
-test('a pure finish utterance keeps the Gemini acknowledgement instead of a generic replacement', async () => {
-  const { finishOnly, finishReplyMessage } = await runtime();
-  assert.equal(finishOnly('To je to, hvala.'), true);
+test('Worker finish is model-owned; its natural acknowledgement is retained', async () => {
+  const { finishReplyMessage } = await runtime();
+  assert.doesNotMatch(source, /finishOnly\(/);
+  assert.match(source, /intentDecision\.intent\.kind === 'WORKER_FINISH'/);
   const answer = 'U redu, sada možete pregledati svoje usluge i područje rada.';
   assert.equal(finishReplyMessage(answer), answer);
 });

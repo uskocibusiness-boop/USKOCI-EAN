@@ -160,7 +160,7 @@ test('Worker full daily correction cannot write retired calendar data', async ()
   }),{singlePass:true,skills:['Lektura tekstova']}).run();
   assert.equal(result.events.at(-1).kind,'final');
   assert.equal(result.writes.length,1);
-  assert.equal(result.writes[0].args.p_output.safety,'ALLOW');
+  assert.equal(result.writes[0].args.p_output.safety,'CLARIFY');
   assert.deepEqual(result.writes[0].args.p_output.patch,{});
   assert.equal(result.calls.filter(call=>call.name.endsWith(':streamGenerateContent')).length,1);
   privateLogsAbsent(result);

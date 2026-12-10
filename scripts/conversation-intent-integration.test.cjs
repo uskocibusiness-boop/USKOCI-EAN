@@ -106,7 +106,6 @@ const corpus = [
   ['Додај и кошење траве.', 'WORKER_ADD_SERVICE', 'NEED', 'WORKER'],
   ['Više ne radim selidbe.', 'WORKER_REMOVE_SERVICE', 'NEED', 'WORKER'],
   ['Prevoz radim, ali utovar više ne.', 'WORKER_EDIT_SERVICE', 'NEED', 'WORKER'],
-  ['Radnim danima mogu posle 15.', 'WORKER_AVAILABILITY', 'NEED', 'WORKER'],
   ['Radim u Novom Sadu i Beogradu.', 'WORKER_AREA', 'NEED', 'WORKER'],
   ['Kako se šalje prijava?', 'QUESTION', 'NEED', null],
   ['Да ли овде могу да нудим превоз?', 'QUESTION', 'WORKER', null],
@@ -755,7 +754,7 @@ test('Worker actual Edge: a recurring statement cannot become today-only availab
       }), { skills: ['Lektura tekstova'] }).run();
       assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify({ events: result.events, logs: result.logs }));
       assert.deepEqual(result.writes[0].args.p_output.patch, {}, 'No dated window may reach the canonical writer');
-      assert.equal(result.writes[0].args.p_output.safety, 'ALLOW');
+      assert.equal(result.writes[0].args.p_output.safety, 'CLARIFY');
       assert.equal(result.calls.filter(call => /:streamGenerateContent$/.test(call.name)).length,1);
     }
   }
@@ -771,7 +770,7 @@ test('Worker actual Edge: paused now toggle is rejected without changing weekly 
   }), { skills: ['Lektura tekstova'] }).run();
   assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify({ events: result.events, logs: result.logs }));
   assert.deepEqual(result.writes[0].args.p_output.patch, {}, 'The paused immediate feature cannot change any calendar facts');
-  assert.equal(result.writes[0].args.p_output.safety, 'ALLOW');
+  assert.equal(result.writes[0].args.p_output.safety, 'CLARIFY');
   assert.equal(result.calls.filter(call => /streamGenerateContent/.test(call.name)).length, 1);
   const request = result.calls.find(call => /streamGenerateContent/.test(call.name)).args;
   const schema = request.generationConfig.responseSchema;
