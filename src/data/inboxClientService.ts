@@ -1,7 +1,7 @@
 import type { InboxItem, InboxPage, InboxPort, InboxTarget } from '../contracts/inbox';
 import { supabaseKlijent } from './supabaseClient';
 import { readOwnedResult, record, sameId, uuid, type ReceiptAccount } from './serverReceipt';
-type Rpc = (name: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>;
+type Rpc = (name: string, args: Record<string, unknown>, signal: AbortSignal) => PromiseLike<{ data: unknown; error: unknown }>;
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const isId = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const isDate = (v: unknown): v is string => typeof v === 'string' && Number.isFinite(Date.parse(v));
@@ -19,12 +19,13 @@ function item(v: unknown): InboxItem {
 export function createInboxService(rpc: Rpc): InboxPort {
   async function call(name: string, args: Record<string, unknown>): Promise<unknown> {
     let timer: ReturnType<typeof setTimeout> | undefined;
+    const controller = new AbortController();
     try {
-      const { data,error }=await Promise.race([Promise.resolve(rpc(name,args)),
-        new Promise<never>((_, reject) => { timer=setTimeout(() => reject(new Error('INBOX_REQUEST_UNCONFIRMED')),15_000); })]);
+      const { data,error }=await Promise.race([Promise.resolve(rpc(name,args,controller.signal)),
+        new Promise<never>((_, reject) => { timer=setTimeout(() => { controller.abort(); reject(new Error('INBOX_REQUEST_UNCONFIRMED')); },15_000); })]);
       if (error) throw new Error('INBOX_REQUEST_FAILED');
       return data;
-    } finally { if (timer!==undefined) clearTimeout(timer); }
+    } finally { if (timer!==undefined) clearTimeout(timer); controller.abort(); }
   }
   return {
     async list(role,cursor,limit=30): Promise<InboxPage> {
@@ -60,7 +61,7 @@ export function createInboxService(rpc: Rpc): InboxPort {
   };
 }
 // One production owner. No mock fallback, no raw table writes, no transport mutation.
-export const inboxClientService=createInboxService((name,args)=>supabaseKlijent().rpc(name,args));
+export const inboxClientService=createInboxService((name,args,signal)=>supabaseKlijent().rpc(name,args).abortSignal(signal));
 
 /** A delayed push may belong to the previous user of this phone. The active
  * session alone does not establish its recipient. Read only the existing RLS
