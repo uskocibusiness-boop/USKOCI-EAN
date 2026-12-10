@@ -67,10 +67,12 @@ insert into public.app_profiles(id, account_id, kind, display_name, city, profil
 insert into public.worker_match_preferences(worker_profile_id, worker_account_id, timezone, approximate_lat, approximate_lng)
  select wrk_pid, id, 'Europe/Belgrade', round(lat::numeric,2), round(lng::numeric,2) from u where works;
 
--- 2. Services: 1-5 per worker from the real catalog (categories that have a mode), all on site.
+-- 2. Services: 1-5 per worker from the real catalog, all on site, so only services the catalog admits ON_SITE on a valid
+-- rooted path (taxonomy_service_path_witness_v2); a REMOTE-only service would make an on-site task that never matches.
 create temp table cat on commit drop as
  select row_number() over (order by c.id) - 1 as i, c.id from private.work_taxonomy_categories c
- where c.state = 'ESTABLISHED' and exists(select 1 from private.work_taxonomy_category_modes m where m.category_id = c.id);
+ where c.state = 'ESTABLISHED' and c.node_kind = 'SERVICE'
+   and exists(select 1 from private.taxonomy_service_path_witness_v2(c.id, 'ON_SITE') w where w.depth = 0 and w.mode_supported);
 select count(*) as cats from cat \gset
 insert into private.work_taxonomy_worker_capabilities(worker_account_id, category_id, confirmed_at, origin, updated_at)
  select u.id, cat.id, date_trunc('day', now()) - interval '150 days', 'WORKER_CONFIRMED', date_trunc('day', now()) - interval '150 days'
