@@ -77,10 +77,18 @@ test('closing the card lets the price proof go with it', async () => {
   assert.equal(s.exactTaskId, null);
 });
 
-test('choosing a pin or its price arriving never rebuilds the source of all pins', () => {
+test('choosing a pin leaves bulk pin geometry and symbol filters stable', () => {
   const layer = require('node:fs').readFileSync(require('node:path').join(__dirname, '../src/ui/v2/discovery/DiscoveryV1ServerMarkerLayer.tsx'), 'utf8');
   assert.match(layer, /\}\)\)\] \}\), \[specs, spread, spreadPlaces, itemById\]\);/);
   const main = layer.slice(layer.indexOf('const data = useMemo('), layer.indexOf('const selectedData = useMemo('));
   assert.doesNotMatch(main, /selectedPrice/);
-  assert.match(layer, /<GeoJSONSource id=\{SERVER_SELECTED_SOURCE_ID\} data=\{selectedData\}>/);
+  const bulk = layer.slice(layer.indexOf('<GeoJSONSource id={SERVER_MARKER_SOURCE_ID}'), layer.indexOf('</GeoJSONSource>', layer.indexOf('<GeoJSONSource id={SERVER_MARKER_SOURCE_ID}')));
+  for (const id of ['p6-pins', 'p6-place-far', 'p6-place-spread']) {
+    const declaration = bulk.match(new RegExp(`<Layer id="${id}"[^>]*>`))?.[0];
+    assert.ok(declaration, id);
+    assert.doesNotMatch(declaration, /chosen/, id);
+  }
+  assert.doesNotMatch(bulk, /id="p6-chosen"/);
+  assert.match(layer, /<GeoJSONSource id=\{SERVER_SELECTED_SOURCE_ID\} data=\{selectedData\}/);
+  assert.match(layer, /onPress=\{event => \{ event\.stopPropagation\(\); const marker = byKey\.get\(chosen\); if \(marker\) props\.onSelect\(marker\); \}\}/);
 });

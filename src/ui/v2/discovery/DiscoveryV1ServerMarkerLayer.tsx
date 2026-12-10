@@ -92,15 +92,20 @@ export const DiscoveryV1ServerMarkerLayer = memo(function DiscoveryV1ServerMarke
       // The chosen task's price line follows its pin (text-offset is in ems of the 14 dp price text).
       textOffset: [Math.round(pin.offset[0] / 14 * 100) / 100, Math.round((pin.offset[1] / 14 + 0.4) * 100) / 100] },
   }))] }), [specs, spread, spreadPlaces, itemById]);
-  // Dopuna 10 t.22: choosing a pin, or its price arriving, changes only this one-feature source, never the layer of all pins.
+  // Selection uses one feature. The bulk symbol layers keep their filters and
+  // geometry unchanged while a card opens/closes; the selected sprite covers
+  // its ordinary sprite at the same point.
   const selectedData = useMemo(() => {
-    const marker = selectedPrice ? byKey.get(chosen) : undefined;
-    if (!marker || !selectedPrice) return null;
+    const marker = byKey.get(chosen);
+    if (!marker) return null;
+    const spec = specs.find(candidate => candidate.marker.key === chosen);
     const pin = spread.find(candidate => candidate.marker.key === chosen);
+    const iconOffset = pin ? [pin.offset[0] / PIN_ICON_SIZE, pin.offset[1] / PIN_ICON_SIZE] : [0, 0];
     const textOffset = pin ? [Math.round(pin.offset[0] / 14 * 100) / 100, Math.round((pin.offset[1] / 14 + 0.4) * 100) / 100] : [0, 0.4];
     return JSON.stringify({ type: 'Feature', geometry: { type: 'Point', coordinates: [marker.point.lng, marker.point.lat] },
-      properties: { selectedPrice, textOffset } });
-  }, [byKey, chosen, selectedPrice, spread]);
+      properties: { kind: marker.kind, chosenImage: spec?.pin.chosenImage ?? 'p6-pin-task-chosen', label: spec?.pin.count ?? '',
+        iconOffset, ...(selectedPrice ? { selectedPrice, textOffset } : {}) } });
+  }, [byKey, chosen, selectedPrice, specs, spread]);
   // DEV package only: how many buckets are on the native map.
   useEffect(() => { traceDiscoveryV1('markers', `${Math.min(specs.length, 9999)}/1`); }, [specs.length]);
   return <>
@@ -117,22 +122,23 @@ export const DiscoveryV1ServerMarkerLayer = memo(function DiscoveryV1ServerMarke
       layout={{ 'symbol-sort-key': ['get', 'order'], 'text-field': ['get', 'price'], 'text-font': ['literal', ['Noto Sans Regular']], 'text-size': 13,
         'text-anchor': 'top', 'text-offset': [0, 0.6], 'text-max-width': 12, 'text-optional': true }}
       paint={{ 'text-color': sys.color.ink, 'text-halo-color': sys.color.surface, 'text-halo-width': 2 }} />
-    <Layer id="p6-pins" type="symbol" filter={['all', ['!=', ['get', 'key'], chosen], ['!', ['has', 'spreadPlace']], ['!', ['has', 'spreadTask']]]}
+    <Layer id="p6-pins" type="symbol" filter={['all', ['!', ['has', 'spreadPlace']], ['!', ['has', 'spreadTask']]]}
       layout={PIN_LAYOUT} paint={PIN_PAINT} />
     {/* A place whose tasks can stand apart: its capsule farther out, its own task pins from DISCOVERY_V1_SPREAD_ZOOM on. */}
-    <Layer id="p6-place-far" type="symbol" maxzoom={DISCOVERY_V1_SPREAD_ZOOM} filter={['all', ['!=', ['get', 'key'], chosen], ['has', 'spreadPlace']]}
+    <Layer id="p6-place-far" type="symbol" maxzoom={DISCOVERY_V1_SPREAD_ZOOM} filter={['has', 'spreadPlace']}
       layout={PIN_LAYOUT} paint={PIN_PAINT} />
-    <Layer id="p6-place-spread" type="symbol" minzoom={DISCOVERY_V1_SPREAD_ZOOM} filter={['all', ['!=', ['get', 'key'], chosen], ['has', 'spreadTask']]}
+    <Layer id="p6-place-spread" type="symbol" minzoom={DISCOVERY_V1_SPREAD_ZOOM} filter={['has', 'spreadTask']}
       layout={PIN_LAYOUT} paint={PIN_PAINT} />
-    <Layer id="p6-chosen" type="symbol" filter={['==', ['get', 'key'], chosen]}
+  </GeoJSONSource>
+  {selectedData ? <GeoJSONSource id={SERVER_SELECTED_SOURCE_ID} data={selectedData}
+    onPress={event => { event.stopPropagation(); const marker = byKey.get(chosen); if (marker) props.onSelect(marker); }}>
+    <Layer id="p6-chosen" type="symbol"
       layout={{ 'icon-image': ['get', 'chosenImage'], 'icon-size': PIN_ICON_SIZE * PIN_CHOSEN_SCALE, 'icon-anchor': ANCHOR, 'icon-offset': ['get', 'iconOffset'],
         'icon-allow-overlap': true, 'icon-ignore-placement': true,
         'text-field': ['get', 'label'], 'text-font': ['literal', ['Noto Sans Regular']], 'text-size': COUNT_SIZE * PIN_CHOSEN_SCALE, 'text-offset': COUNT_OFFSET,
         'text-allow-overlap': true, 'text-ignore-placement': true }}
       paint={{ 'text-color': sys.color.onGreen, 'text-halo-color': sys.color.onGreen, 'text-halo-width': 0.4 }} />
-  </GeoJSONSource>
-  {selectedData ? <GeoJSONSource id={SERVER_SELECTED_SOURCE_ID} data={selectedData}>
-    <Layer id="p6-selected-price" type="symbol"
+    <Layer id="p6-selected-price" type="symbol" filter={['has', 'selectedPrice']}
       layout={{ 'text-field': ['get', 'selectedPrice'], 'text-font': ['literal', ['Noto Sans Regular']], 'text-size': 14,
         'text-anchor': 'top', 'text-offset': ['get', 'textOffset'], 'text-max-width': 18, 'text-justify': 'center',
         'text-allow-overlap': true, 'text-ignore-placement': true }}
