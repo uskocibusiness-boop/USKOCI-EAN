@@ -16,7 +16,7 @@ Dovršavaj postojeći USKOČI kroz velike povezane izvršne celine, sa stvarnim 
 
 Potvrdi repozitorijum, stvarnu radnu granu, HEAD, nekomitovane izmene i noviji remote rad. Sačuvaj tuđe promene; bez hard reset-a i force push-a.
 
-Na početku nastavka pročitaj strukturu postojećeg plana i njegov aktuelni checkpoint. Zatim za pojedinačni zahvat čitaj relevantan ugovor, kod i dokaze. Ne ponavljaj već završenu analizu kada se njeni ulazi nisu promenili.
+**Ulaz za Codex i svakog narednog agenta:** na početku rada pročitaj važeći operativni deo `docs/plan/ROOT_MASTER_KOMANDA.md`, odeljak „AKTUELNI IZVRŠNI PRESEK“ na početku `docs/plan/CODEX_PLAN_RADA.md` i `CLAUDE.md` radi postojećih projektnih pravila. Pri prvom preuzimanju pročitaj i doslovni istorijski ROOT sa svim dopunama, kompletan centralni plan i relevantne WI/AI/R06/R10 ugovore; razlikuj istoriju od trenutno važećeg naloga. Zatim odmah izvršavaj povezane zahvate kroz stvarni kod, bez novog plana i čekanja dodatne komande za već odobreni rad. U narednim sesijama čitaj aktuelni presek i relevantne izmenjene ugovore i dokaze; ne ponavljaj već završenu analizu kada se ulazi nisu promenili. `AGENTS.md` je zajednički ulaz; nije potreban poseban CODEX.md niti drugi tehnički plan.
 
 Aktuelni SHA, CI run, broj migracija i Edge verzije pripadaju datiranom checkpointu, ne trajnim pravilima ovog fajla. Ako su relevantni ulazi isti, koristi prethodni dokaz za isti obim umesto ponavljanja provere. Razlikuj istorijski nalaz od sadašnjeg kvara. U početnom statusu navedi šta je dostupno: lokalni kod, GitHub, DEV, Auth i Android.
 
