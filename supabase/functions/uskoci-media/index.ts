@@ -203,7 +203,8 @@ export async function handleMedia(req:Request):Promise<Response>{
      // F-276: one fixed-shape operator line with the finite parser phase; never bytes, ids or paths. Client code unchanged.
      const reason=typeof parsed==='string'&&VOICE_REASONS.includes(parsed)?parsed:'VOICE_PARSER_EXCEPTION';
      console.warn(JSON.stringify({event:'voice_admission_rejected',reason,byteSize:input.length}));
-     await call('FAIL');
+     // Dopuna 9 t.17: the finite phase is also kept on the attempt itself, so a phone's refusal can be read later.
+     await call('FAIL',{reason});
      throw new Safe(reason==='VOICE_SIZE_INVALID'?'MEDIA_INPUT_INVALID':'MEDIA_FORMAT_UNSUPPORTED');}
     if(info.byteSize!==input.length)throw new Error('INVALID_VOICE_INSPECTION');
     t=await call('STAGE',{attemptId:t.attemptId,sha256,byteSize:input.length,durationMs:info.durationMs});
