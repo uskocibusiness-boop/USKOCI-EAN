@@ -14,10 +14,16 @@ import { GIVEN_STEP, afterNextGiven, afterRetryGiven, failedGiven, finishedAgree
 
 /** The list of Dogovori is read with the same patience the Dogovori screen has. */
 const AGREEMENTS_MS = 15_000;
-async function within<T>(request: Promise<T>): Promise<T> {
+async function within<T>(read: (signal: AbortSignal) => Promise<T>, signal: AbortSignal): Promise<T> {
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  if (signal.aborted) cancel();
+  else signal.addEventListener('abort', cancel, { once: true });
   let timer: ReturnType<typeof setTimeout> | undefined;
-  try { return await Promise.race([request, new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('AGREEMENTS_READ_TIMEOUT')), AGREEMENTS_MS); })]); }
-  finally { if (timer !== undefined) clearTimeout(timer); }
+  try { return await Promise.race([read(controller.signal), new Promise<never>((_, reject) => {
+    timer = setTimeout(() => { controller.abort(); reject(new Error('AGREEMENTS_READ_TIMEOUT')); }, AGREEMENTS_MS);
+  })]); }
+  finally { if (timer !== undefined) clearTimeout(timer); signal.removeEventListener('abort', cancel); controller.abort(); }
 }
 
 /** The two reads, as module constants: a hook whose defaults were new functions on every render would restart its walk on every render. */
@@ -48,7 +54,7 @@ export function useGivenRatings(readAgreements: (signal: AbortSignal) => Promise
     && sesijaSada().accountRevision === accountRevision, [accountId, accountRevision]);
   const readForOwner = useCallback((agreementId: string) => readContext(agreementId, { accountId: accountId!, accountRevision }),
     [readContext, accountId, accountRevision]);
-  const load = useCallback((signal: AbortSignal) => within(readAgreements(signal)), [readAgreements]);
+  const load = useCallback((signal: AbortSignal) => within(readAgreements, signal), [readAgreements]);
   const agreements = useFocusedResource(load);
   const finished = useMemo(() => agreements.data ? finishedAgreements(agreements.data) : null, [agreements.data]);
   // The set of finished Dogovori, by what it is, not by which array carried it.

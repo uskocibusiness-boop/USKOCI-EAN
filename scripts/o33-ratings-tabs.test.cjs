@@ -56,3 +56,24 @@ test('given ratings retire an old page on blur and preserve the replacement read
   assert.ok(calls.every(call=>call.owner.accountId===A&&call.owner.accountRevision===1));
  }finally{await unmount(r);}
 });
+
+test('given ratings timeout aborts its underlying agreement read',async()=>{
+ const {mount,unmount,React}=require('./ux-component-harness.cjs');
+ let load,tick,requestSignal;
+ const session={user:{id:A},accountRevision:1};
+ const h=createHarness({'expo-router':{useIsFocused:()=>true},
+  'src/store/sesija.ts':{useSesija:()=>session,sesijaSada:()=>session},
+  'src/data/agreementClientService.ts':{agreementClientService:{}},
+  'src/data/reviewCommentsClientService.ts':{reviewCommentsClientService:{}},
+  'src/hooks/useFocusedResource.ts':{useFocusedResource:reader=>{load=reader;return{data:null,loading:true,error:false,refresh:async()=>{}}}},
+ },{'src/ui/reviews/useGivenRatings.ts':{setTimeout:fn=>{tick=fn;return 1;},clearTimeout:()=>{}}});
+ const {useGivenRatings}=h.load('src/ui/reviews/useGivenRatings.ts');
+ const r=await mount(()=>{useGivenRatings(signal=>{requestSignal=signal;return new Promise(()=>{});});return null;},{});
+ try{
+  const waiting=load(new AbortController().signal);
+  assert.equal(requestSignal.aborted,false);
+  tick();
+  await assert.rejects(waiting,/AGREEMENTS_READ_TIMEOUT/);
+  assert.equal(requestSignal.aborted,true);
+ }finally{await unmount(r);}
+});
