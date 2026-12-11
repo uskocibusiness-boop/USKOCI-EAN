@@ -8,9 +8,9 @@ const ID='00000000-0000-4000-8000-000000000001';
 const marker=(over={})=>({kind:'TASK',key:`task:${ID}`,taskId:ID,point:{lat:45.25,lng:19.84},...over});
 const item=(over={})=>({id:ID,rezimLokacije:'STATIONARY',priblizno:{lat:45.25,lng:19.84},rezimCene:'MY_PRICE',osnovaCene:'TOTAL',
   ponudjenaCena:{iznos:3000,valuta:'RSD',prikaz:'3.000 RSD'},...over});
-test('a set price shows its amount, an hourly one says /sat',()=>{
-  assert.equal(price(marker(),item()),'3.000 RSD');
-  assert.equal(price(marker(),item({osnovaCene:'HOURLY',ponudjenaCena:{iznos:800,valuta:'RSD',prikaz:'800 RSD'}})),'800 RSD/sat');
+test('map price uses the same explicit basis as the task card',()=>{
+  assert.equal(price(marker(),item()),'3.000 RSD ukupno');
+  assert.equal(price(marker(),item({osnovaCene:'HOURLY',ponudjenaCena:{iznos:800,valuta:'RSD',prikaz:'800 RSD'}})),'800 RSD/sat po osobi');
 });
 test('a task waiting for offers says Ponude',()=>{assert.equal(price(marker(),item({rezimCene:'OFFERS',ponudjenaCena:undefined})),'Ponude');});
 test('no price without the same task, the same point or a valid amount',()=>{
@@ -20,11 +20,13 @@ test('no price without the same task, the same point or a valid amount',()=>{
   assert.equal(price(marker({kind:'PLACE'}),item()),null);
   assert.equal(price(marker(),item({ponudjenaCena:{iznos:-5,valuta:'RSD',prikaz:''}})),null);
   assert.equal(price(marker(),item({ponudjenaCena:{iznos:30,valuta:'EUR',prikaz:'30 EUR'}})),null);
+  assert.equal(price(marker(),item({osnovaCene:null})),null);
+  assert.equal(price(marker(),item({ponudjenaCena:{iznos:3000,valuta:'RSD',prikaz:'8.000 RSD'}})),null);
 });
 
-test('FA-056: a price per person says /os., the whole job stays bare',()=>{
-  assert.equal(price(marker(),item({osnovaCene:'PER_PERSON',ponudjenaCena:{iznos:1500,valuta:'RSD',prikaz:'1.500 RSD'}})),'1.500 RSD/os.');
-  assert.equal(price(marker(),item({osnovaCene:'TOTAL',ponudjenaCena:{iznos:1500,valuta:'RSD',prikaz:'1.500 RSD'}})),'1.500 RSD');
+test('FA-056: a price per person and a whole-job price stay distinguishable',()=>{
+  assert.equal(price(marker(),item({osnovaCene:'PER_PERSON',ponudjenaCena:{iznos:1500,valuta:'RSD',prikaz:'1.500 RSD'}})),'1.500 RSD po osobi');
+  assert.equal(price(marker(),item({osnovaCene:'TOTAL',ponudjenaCena:{iznos:1500,valuta:'RSD',prikaz:'1.500 RSD'}})),'1.500 RSD ukupno');
 });
 
 test('a PAGE price change updates only price text, not the native bucket source; selected exact price stays current',async()=>{
@@ -41,10 +43,10 @@ test('a PAGE price change updates only price text, not the native bucket source;
   const renderer=await mount(DiscoveryV1ServerMarkerLayer,props);
   const source=id=>renderer.root.findAllByType('GeoJSONSource').find(node=>node.props.id===id);
   const geometry=source(SERVER_MARKER_SOURCE_ID).props.data;
-  assert.equal(JSON.parse(source(SERVER_PRICE_SOURCE_ID).props.data).features[0].properties.price,'3.000 RSD');
+  assert.equal(JSON.parse(source(SERVER_PRICE_SOURCE_ID).props.data).features[0].properties.price,'3.000 RSD ukupno');
   await RTR.act(async()=>{renderer.update(React.createElement(DiscoveryV1ServerMarkerLayer,{...props,items:[changed]}));});
   assert.equal(source(SERVER_MARKER_SOURCE_ID).props.data,geometry,'price-only PAGE update must not replace all native pins');
-  assert.equal(JSON.parse(source(SERVER_PRICE_SOURCE_ID).props.data).features[0].properties.price,'5.000 RSD');
+  assert.equal(JSON.parse(source(SERVER_PRICE_SOURCE_ID).props.data).features[0].properties.price,'5.000 RSD ukupno');
   source(SERVER_PRICE_SOURCE_ID).props.onPress({stopPropagation(){},nativeEvent:{features:[{properties:{key:selected.key}}]}});
   assert.deepEqual(presses,[selected.key],'the price label selects its current public marker');
   await RTR.act(async()=>{renderer.update(React.createElement(DiscoveryV1ServerMarkerLayer,{...props,items:[changed],

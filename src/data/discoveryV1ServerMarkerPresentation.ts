@@ -1,5 +1,5 @@
 import type { DiscoveryV1MapMarker } from './discoveryV1MarketplaceAdapter';
-import { pointKey, publicPoint, type MarketplaceItem } from './marketplaceView';
+import { pinLabel, pointKey, publicPoint, type MarketplaceItem } from './marketplaceView';
 import { novac } from '../lib/novac';
 import { zadataka } from '../ui/system/plural';
 
@@ -21,19 +21,19 @@ export function discoveryV1SelectedTaskPrice(marker: DiscoveryV1MapMarker, selec
 
 /**
  * The short price beside an unchosen task pin (owner, 25.11.2026: „Dozvoli cenu na pinu“). The MAP bucket carries no price, so it comes from
- * the list item with the same task ID, and only when that item's public point is the pin's point. A price the person set says its amount
- * („3.000 RSD“ for the whole job, „800 RSD/sat“, „1.500 RSD/os.“ per person, FA-056); a task that waits for offers says „Ponude“. Anything else stays the plain mark.
+ * the list item with the same task ID, and only when that item's public point is the pin's point. Its basis comes from
+ * the same task label used elsewhere, so an hourly amount still says "po osobi". An unconfirmed basis stays a plain mark.
  */
 export function discoveryV1PinPrice(marker: DiscoveryV1MapMarker, item: MarketplaceItem | undefined): string | null {
   if (marker.kind !== 'TASK' || !item || item.id !== marker.taskId) return null;
   const point = publicPoint(item);
   if (!point || pointKey(point) !== pointKey(marker.point)) return null;
-  if (item.rezimCene === 'OFFERS') return 'Ponude';
+  if (item.rezimCene === 'OFFERS') return pinLabel(item).text;
   if (item.rezimCene !== 'MY_PRICE') return null;
   const price = item.ponudjenaCena, amount = price?.iznos;
-  if (!price || price.valuta !== 'RSD' || typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount < 1 || amount > 2_147_483_647) return null;
-  // FA-056 (owner, 05.12.2026): a price per person says so, or „5.000 RSD“ would read as the whole job.
-  return item.osnovaCene === 'HOURLY' ? `${novac(amount)}/sat` : item.osnovaCene === 'PER_PERSON' ? `${novac(amount)}/os.` : novac(amount);
+  if (!price || price.valuta !== 'RSD' || typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount < 1 || amount > 2_147_483_647
+    || price.prikaz !== novac(amount) || !['TOTAL', 'PER_PERSON', 'HOURLY'].includes(item.osnovaCene ?? '')) return null;
+  return pinLabel(item).text;
 }
 
 /** The sprite of a capsule: the mark alone for one task, the mark and room for 1 to 4 characters of count for several. */
