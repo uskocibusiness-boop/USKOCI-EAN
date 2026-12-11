@@ -44,12 +44,16 @@ test('an unconfirmed older service never invents or replaces the current busines
   }
 });
 
-test('a validated model-authored taxonomy clarification remains available without changing facts',async()=>{
+test('a taxonomy clarification cannot replace Gemini’s complete reply or independent facts',async()=>{
   const {withUnresolvedSinglePassReply:guard}=await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
   const question='Nudite li samo nošenje stvari ili i prevoz svojim vozilom?';
-  const source=turn('Razumem.','REVIEW');
+  const source=turn(`Razumem da nosite stvari bez kombija. ${question}`,'REVIEW');
   const result=guard(source,{clarifications:[{ambiguityPrompt:question}]},null);
-  assert.equal(result.assistantMessage,question);assert.equal(result.dialogue.next,'CLARIFY');assert.equal(result.proposals,facts);
+  assert.equal(result.assistantMessage,source.assistantMessage);
+  assert.equal(result.dialogue.next,'ACK');
+  assert.equal(result.proposals,facts);
+  const worker={assistantMessage:source.assistantMessage,safety:'ALLOW',patch:{displayName:'Ana'},serviceChanges:[]};
+  assert.equal(guard(worker,{clarifications:[{ambiguityPrompt:question}]},null),worker);
 });
 
 test('prior technical correction and safety holds retain existing behavior',async()=>{

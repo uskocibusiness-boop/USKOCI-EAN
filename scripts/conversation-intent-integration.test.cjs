@@ -363,6 +363,33 @@ test('NEED actual Edge: complete REMOTE draft keeps a genuine scope question thr
   assert.equal(result.calls.some(call=>call.name==='rpc_ai_fail_need_turn_v2_service'),false);
 });
 
+test('NEED actual Edge: catalog clarification preserves the complete Gemini reply and independent people fact', async()=>{
+  const text='Za obradu fotografije treba mi dvoje ljudi; razjasnimo obim posla.';
+  const question='Da li želite samo uklanjanje pozadine ili i retuširanje?';
+  const reply=`Za obradu fotografije zabeležio sam dvoje ljudi. ${question}`;
+  const definitions=sourceLoader({})('src/contracts/needFactsV2.ts').NEED_FACT_V2_DEFINITIONS;
+  const activeFacts=[['need.category','Obrada fotografija'],['need.task_geography',{mode:'REMOTE'}],
+    ['need.handoff',{required:false}]].map(([fact_key,fact_value])=>({fact_key,fact_value,
+      value_type:definitions[fact_key].valueType,display_value:typeof fact_value==='object'?JSON.stringify(fact_value):String(fact_value),
+      fact_schema_version:'NEED_FACT_V2',status:'CONFIRMED',source:'USER',created_at:'2026-11-10T10:00:00Z'}));
+  const output=providerNeed('CONTINUE',text,{
+    safety:'CLARIFY',assistantMessage:reply,
+    facts:[{key:'need.people_needed',valueJson:'2',displayValue:'2 izvršioca',evidence:'treba mi dvoje ljudi',confidence:1}],
+    taxonomyDecisions:[{service:'Obrada fotografija',mode:'REMOTE',action:'NEEDS_CLARIFICATION',
+      categoryId:'',parentId:'',proposedPath:[],ambiguityPrompt:question,reason:'Obim obrade zahteva korisnikovo razjašnjenje.'}],
+  });
+  const result=await handlerHarness('NEED',text,output,{singlePass:true,
+    activeFacts,
+    catalog:[{categoryId:id(20),label:'Obrada fotografija',parentId:null,isLeaf:true,aliases:[],modes:['REMOTE']}],
+  }).run();
+  assert.equal(result.events.at(-1)?.kind,'final',JSON.stringify({json:result.json,logs:result.logs,calls:result.calls.map(c=>c.name)}));
+  assert.equal(result.writes.length,1);
+  assert.equal(result.writes[0].args.p_assistant_message,reply);
+  assert.equal(result.writes[0].args.p_proposals.find(p=>p.key==='need.people_needed')?.value,2);
+  assert.equal(Object.hasOwn(result.writes[0].args,'p_taxonomy_plan'),false);
+  assert.equal(providerCalls(result,'NEED').length,1);
+});
+
 for(const text of [
   'Ne lektura, treba prevesti tekst na nemački. Ostalo zadržite.',
   'Уместо лектуре, треба превести текст на немачки. Остало задржите.',
@@ -601,6 +628,28 @@ const assertOnePaidAttempt = result => {
   assert.equal(result.calls.filter(call => call.name === 'rpc_ai_test_record_usage_service').length, 1);
   assert.equal(result.calls.some(call => /(?:publish|activate|save_worker|release_unused)/.test(call.name)), false);
 };
+
+test('Worker actual Edge: catalog clarification preserves Gemini’s complete reply and admitted service edit',async()=>{
+  const text='Nudim pomoć pri selidbi na lokaciji, ali nemam kombi.';
+  const service='Fizička pomoć pri selidbi';
+  const question='Da li nudite samo nošenje stvari ili i organizaciju selidbe?';
+  const reply=`Razumem da nemate kombi. ${question}`;
+  const output=providerWorker('WORKER_ADD_SERVICE',text,{
+    assistantMessage:reply,
+    serviceChanges:[{action:'ADD',service,replacement:'',evidence:text}],
+    serviceModeChangesJson:JSON.stringify([{service,modes:['ON_SITE']}]),
+    taxonomyDecisions:[{service,mode:'ON_SITE',action:'NEEDS_CLARIFICATION',categoryId:'',parentId:'',
+      proposedPath:[],ambiguityPrompt:question,reason:'Obim fizičke pomoći pri selidbi treba razjasniti.'}],
+  });
+  const result=await handlerHarness('WORKER',text,output,{singlePass:true,skills:[],
+    serviceModeContext:modeContext([],[],[]),catalog:mutationCatalog}).run();
+  assert.equal(result.events.at(-1)?.kind,'final',JSON.stringify(result.logs));
+  assert.equal(result.writes.length,1);
+  assert.equal(result.writes[0].args.p_output.assistantMessage,reply);
+  assert.deepEqual(result.writes[0].args.p_output.patch.skills,[service]);
+  assert.equal(Object.hasOwn(result.writes[0].args,'p_taxonomy_plan'),false);
+  assertOnePaidAttempt(result);
+});
 
 test('Worker actual Edge: false Save receives bounded correction without dropping an independent draft edit',async()=>{
   const text='Promenite ime u Ana.';

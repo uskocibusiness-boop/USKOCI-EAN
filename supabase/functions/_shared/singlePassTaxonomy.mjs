@@ -189,18 +189,15 @@ export function needClassificationReminder(category, mode, catalog, allowReuse =
     : `Usluga ovog zadatka je „${label}“ (${mode}). taxonomyDecisions u ovom odgovoru mora da sadrži tačno jednu odluku za nju; ako se ništa nije promenilo, ponovite istu odluku.`;
 }
 
-// Gemini owns the meaning and wording of its reply. Catalog state can change
-// advisory REVIEW metadata, but it cannot invent a missing human fact or Save.
-// Self-reported unperformed actions use the handlers' existing reply-only
-// correction path; catalog acceptance never makes those claims authoritative.
+// Gemini owns the meaning and wording of its reply. An unresolved catalog
+// decision cannot make REVIEW ready, but its separate ambiguityPrompt must not
+// replace a complete answer or discard an independent fact already in prose.
+// The interview prompt asks Gemini to include its genuine question there.
 export function withUnresolvedSinglePassReply(turn, built, plan, options = {}) {
   if (!['ALLOW', 'CLARIFY'].includes(turn?.safety)) return turn;
   if (options.classificationCurrent || plan && !built?.clarifications?.length
       && !built?.failures?.length && !built?.unresolvedServices?.length
       && !built?.unconfirmedModeServices?.length) return turn;
-  const question = built?.clarifications?.[0]?.ambiguityPrompt;
-  if (question) return { ...turn, assistantMessage: question,
-    ...(turn.dialogue ? { dialogue: { ...turn.dialogue, next: 'CLARIFY', questionKey: 'NONE' } } : {}) };
   return turn.dialogue?.next === 'REVIEW'
     ? { ...turn, dialogue: { ...turn.dialogue, next: 'ACK', questionKey: 'NONE' } } : turn;
 }
