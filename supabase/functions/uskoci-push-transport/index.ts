@@ -58,7 +58,7 @@ async function read(stream: ReadableStream<Uint8Array> | null, max: number, sign
   return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
  } finally { signal.removeEventListener('abort', cancel); cancel(); }
 }
-type Result = 'TICKET' | 'PROVIDER_ACCEPTED' | 'DEVICE_NOT_REGISTERED' | 'RETRYABLE' | 'RECEIPT_RATE_EXCEEDED' | 'FATAL' | 'UNKNOWN' | 'RECEIPT_PENDING';
+type Result = 'TICKET' | 'PROVIDER_ACCEPTED' | 'DEVICE_NOT_REGISTERED' | 'INVALID_PUSH_TOKEN' | 'RETRYABLE' | 'RECEIPT_RATE_EXCEEDED' | 'FATAL' | 'UNKNOWN' | 'RECEIPT_PENDING';
 type ProviderResult = { result: Result; ticketId: string | null };
 type Claim = { kind: 'SEND' | 'RECEIPT'; attemptId: string; leaseId: string; leaseExpiresAt: string; ticketId: string | null };
 function validClaim(value: unknown, kind: 'SEND' | 'RECEIPT'): value is Claim {
@@ -92,8 +92,9 @@ function expoResult(value: unknown, receipt: boolean): ProviderResult {
  // resending: an extended error shape never grants a new SEND on its own.
  if (receipt && error === 'MessageRateExceeded' && Object.keys(value).some(k => !['status','message','details','__debug'].includes(k)))
   return { result: 'UNKNOWN', ticketId: null };
- return { result: error === 'DeviceNotRegistered' ? 'DEVICE_NOT_REGISTERED' : error === 'MessageRateExceeded' ? (receipt ? 'RECEIPT_RATE_EXCEEDED' : 'RETRYABLE')
-  : ['MessageTooBig', 'MismatchSenderId', 'InvalidCredentials', 'InvalidPushToken'].includes(error) ? 'FATAL' : 'UNKNOWN', ticketId: null };
+ return { result: error === 'DeviceNotRegistered' ? 'DEVICE_NOT_REGISTERED' : error === 'InvalidPushToken' ? 'INVALID_PUSH_TOKEN'
+  : error === 'MessageRateExceeded' ? (receipt ? 'RECEIPT_RATE_EXCEEDED' : 'RETRYABLE')
+  : ['MessageTooBig', 'MismatchSenderId', 'InvalidCredentials'].includes(error) ? 'FATAL' : 'UNKNOWN', ticketId: null };
 }
 Deno.serve(async req => {
  if (req.method !== 'POST') return json({ code: 'METHOD_NOT_ALLOWED' }, 405);
@@ -184,7 +185,7 @@ Deno.serve(async req => {
   async function settle(claim: Claim, parsed: ProviderResult) {
    if (signal.aborted || !live(claim.leaseExpiresAt)) throw new Invalid();
    const done = await rpc('rpc_complete_push_transport', { p_attempt_id: claim.attemptId, p_lease_id: claim.leaseId, p_result: parsed.result, p_ticket_id: parsed.ticketId });
-   const states: Record<Result, string[]> = { TICKET: ['TICKET_PENDING'], PROVIDER_ACCEPTED: ['PROVIDER_ACCEPTED'], DEVICE_NOT_REGISTERED: ['FINAL'],
+   const states: Record<Result, string[]> = { TICKET: ['TICKET_PENDING'], PROVIDER_ACCEPTED: ['PROVIDER_ACCEPTED'], DEVICE_NOT_REGISTERED: ['FINAL'], INVALID_PUSH_TOKEN: ['FINAL'],
     RETRYABLE: claim.kind === 'SEND' ? ['RETRYABLE', 'FINAL'] : ['TICKET_PENDING'], RECEIPT_RATE_EXCEEDED: ['RETRYABLE', 'FINAL'], FATAL: ['FINAL'], UNKNOWN: ['UNKNOWN'], RECEIPT_PENDING: ['TICKET_PENDING'] };
    if (!row(done) || !only(done, ['attemptId', 'state']) || done.attemptId !== claim.attemptId || !states[parsed.result].includes(String(done.state))) throw new Invalid();
    return String(done.state);

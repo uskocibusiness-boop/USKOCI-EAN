@@ -68,7 +68,7 @@ function edgeHarness(options = {}) {
    const a = attempts.get(args.p_attempt_id); assert.ok(a); assert.equal(args.p_lease_id, a.lease);
    assert.equal(completed.some(c => c.p_attempt_id === a.id), false, 'No repeated settlement');
    completed.push(args);
-   const state = { TICKET: 'TICKET_PENDING', PROVIDER_ACCEPTED: 'PROVIDER_ACCEPTED', DEVICE_NOT_REGISTERED: 'FINAL',
+   const state = { TICKET: 'TICKET_PENDING', PROVIDER_ACCEPTED: 'PROVIDER_ACCEPTED', DEVICE_NOT_REGISTERED: 'FINAL', INVALID_PUSH_TOKEN: 'FINAL',
     RETRYABLE: 'RETRYABLE', RECEIPT_RATE_EXCEEDED: 'RETRYABLE', FATAL: 'FINAL', UNKNOWN: 'UNKNOWN', RECEIPT_PENDING: 'TICKET_PENDING' }[args.p_result];
    assert.ok(state); return { attemptId: a.id, state };
   }
