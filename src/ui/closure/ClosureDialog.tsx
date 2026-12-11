@@ -22,6 +22,7 @@ import { attempt as attemptRun, settle as settleAfter } from '../../lib/settle';
  */
 export function ClosureEntry({ canOpen = () => true, disabled = false }: { canOpen?: () => boolean; disabled?: boolean }) {
   const [open, setOpen] = useState(false);
+  const { user, accountRevision } = useSesija();
   const requestClose = useRef<(() => void) | null>(null);
   const reduced = useReducedMotion();
   useFocusEffect(useCallback(() => () => setOpen(false), []));
@@ -29,7 +30,7 @@ export function ClosureEntry({ canOpen = () => true, disabled = false }: { canOp
     <SettingsRow compact last label="Zatvaranje naloga"
       disabled={disabled} onPress={() => { if (!open && canOpen()) setOpen(true); }} />
     {open ? <Modal visible presentationStyle="fullScreen" animationType={reduced ? 'none' : 'fade'} onRequestClose={() => requestClose.current?.()}>
-      <ClosureDialog onClose={() => setOpen(false)} closeRequestRef={requestClose} />
+      <ClosureDialog key={`${user?.id ?? ''}:${accountRevision}`} onClose={() => setOpen(false)} closeRequestRef={requestClose} />
     </Modal> : null}
   </>;
 }
