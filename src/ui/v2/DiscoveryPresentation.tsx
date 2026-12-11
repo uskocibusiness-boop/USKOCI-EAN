@@ -52,6 +52,7 @@ import type { TaskRelationIndex } from '../../data/taskRelation';
 import { TaskPublisherPortrait } from './TaskPublisherPortrait';
 import { useSyncRef } from '../../hooks/useSyncRef';
 import { advanceSheetMount, departedMount, type SheetMount } from './discovery/sheetMount';
+import { useConfirmedEmpty, type EmptyDescriptor } from './discovery/useConfirmedEmpty';
 
 /** Internal diagnosis. Route owns the exact package gate, numeric validation and per-visit limit. */
 export type DiscoveryTrace = (event: 'route-trace' | 'route-focus' | 'route-blur' | 'route-open' | 'route-view' | 'focus' | 'blur'
@@ -166,9 +167,7 @@ const Separator = () => <View style={s.separator} />;
  * keeps its identity for the compiler, and its sequence comes from a counter instead of a ref bumped in render. */
 let ownerSequence = 0;
 const nextOwnerSequence = () => { ownerSequence += 1; return ownerSequence; };
-type EmptyFacts = { kind: 'place'; point: boolean } | { kind: 'forMe' | 'filtered' | 'none' } | null;
-const sameEmpty = (a: EmptyFacts, b: EmptyFacts) => a === b
-  || (!!a && !!b && a.kind === b.kind && (a.kind !== 'place' || (b.kind === 'place' && a.point === b.point)));
+const recordNativeSettledIndex = (ref: { current: number }, index: number) => { ref.current = index; };
 /** What the list says while the next page is read (UX plan 2.16: a list of a thousand tasks is read page by page). */
 export const PAGING_WORDS = 'Učitavamo još zadataka…';
 const keyOf = (item: MarketplaceItem) => item.id;
@@ -976,8 +975,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   const mapCovered = coverage?.owner === coverageOwner && coverage.covered;
   // Mapa belongs to the full-list header, beside the result count.
   // Mapa floats only once the list is being scrolled down (owner, 26.11.2026).
-  const [listScrolled, setListScrolled] = useState(() => (view.listOffset ?? 0) > SCROLLED);
-  const pillShown = expanded && mapShown && mapCovered && listScrolled;
+  const pillShown = expanded && mapShown && mapCovered && (view.listOffset ?? 0) > SCROLLED;
   const pillFade = usePillFade(pillShown, reduced);
   // The first fit of the pins keeps them above where the sheet starts: its top line, or half the map (review r3 item 3).
   const halfSheet = typeof snapPoints[1] === 'number' ? snapPoints[1] : Math.round(windowHeight / 2);
@@ -1191,7 +1189,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     if (!currentList() || at === null) return;
     if (!hasRows && !loading && !error) {
       restore.current = null; restoreTarget.current = null; offset.current = 0;
-      scrolledRef.current = false; setListScrolled(false); writeOffset();
+      scrolledRef.current = false; writeOffset();
       return;
     }
     if (!hasRows || !listReady.current || !listRestoreReady.current || nativeSettledIndex.current !== sheetIndex || !listRef.current
@@ -1205,7 +1203,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
       trace('clamp0', at, contentHeight.current, listWindow, latestView.current.listOffset ?? 0);
       // The measured current list fits in its window: there can be no offset event to acknowledge.
       restore.current = null; restoreTarget.current = null; offset.current = 0;
-      scrolledRef.current = false; setListScrolled(false); writeOffset();
+      scrolledRef.current = false; writeOffset();
       return;
     }
     // A provisional scroll may have arrived before the last cell's layout. Once its
@@ -1225,7 +1223,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     listRef.current.scrollToOffset({ offset: target, animated: false });
     if (hasP6Seam) armStallRef.current();
   }, [currentSheet, currentList, hasRows, loading, error, listWindow, hasMeasuredEnd, writeOffset, trace, sheetIndex,
-    setListScrolled, nativeSettledIndex, hasP6Seam]);
+    nativeSettledIndex, hasP6Seam]);
   const retryRestore = useRef(tryRestore); useSyncRef(retryRestore, tryRestore);
   const armStall = useCallback(() => {
     clearStall();
@@ -1275,7 +1273,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     }
     if (settledIndex >= 0 && settledIndex <= highest) {
       acceptSheetIndex(settledIndex);
-      nativeSettledIndex.current = settledIndex; nativeSpringMoving.current = false;
+      recordNativeSettledIndex(nativeSettledIndex, settledIndex); nativeSpringMoving.current = false;
     }
     listReady.current = ready; listRestoreReady.current = canRestore;
     if (!canRestore) { restoreAttempted.current = false; restoreAck.current = null; }
@@ -1326,12 +1324,14 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     if (y > 0 && (tracedScroll.current === null || Math.abs(y - tracedScroll.current) >= 64)) {
       trace('scroll', y, latestView.current.listOffset ?? 0, scrolledRef.current); tracedScroll.current = y;
     }
-    if ((y > SCROLLED) !== scrolledRef.current) setListScrolled(y > SCROLLED);
+    // The route's view is already the persisted scroll state. Publish only the threshold crossing now so the
+    // floating map action reacts immediately; the settled offset is still written by the debounce below.
+    if ((y > SCROLLED) !== scrolledRef.current) change({ listOffset: y > SCROLLED ? Math.max(SCROLLED + 1, Math.round(y)) : Math.round(y) });
     scrolledRef.current = y > SCROLLED;
     if (offsetTimer.current) clearTimeout(offsetTimer.current);
     // An accepted user scroll still belongs to this visit if folding the chips changes the viewport before saving.
     offsetTimer.current = setTimeout(() => { if (currentSheet()) writeOffset(); }, OFFSET_SETTLE_MS);
-  }, [writeOffset, currentSheet, currentList, hasMeasuredEnd, trace, focused, coverageOwner, setListScrolled]);
+  }, [writeOffset, currentSheet, currentList, hasMeasuredEnd, trace, focused, coverageOwner, change]);
   // Opening a row flushes deliberately before navigation; background scroll deliveries and a pending
   // debounce from the retired visit must not overwrite the position restored on the next visit.
   useEffect(() => () => {
@@ -1439,19 +1439,21 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   const showBothModes = () => toggle({ where: 'any' });
   // "Za mene" on, and nothing else narrowing the list: what the person asked for is what leaves nothing, and the way on is every task again.
   const emptyKey = JSON.stringify([props.scopeKey, query, price, when, where, freePlaces, chosenPlace, dates, forMeOn, offMap]);
-  type EmptyDescriptor = { kind: 'place'; point: boolean } | { kind: 'forMe' | 'filtered' | 'none' };
-  // Confirmed after commit and kept as state; a changed key reads as nothing confirmed yet (WI-40).
-  const [confirmedEmpty, setConfirmedEmpty] = useState<{ key: string; value: EmptyDescriptor | null }>({ key: emptyKey, value: null });
-  const confirmedValue = confirmedEmpty.key === emptyKey ? confirmedEmpty.value : null;
-  const heldEmpty = refreshing && !loading && !error && !props.collectionStatus ? confirmedValue : null;
+  const emptyDescriptor: EmptyDescriptor = (pinPlace || area) && elsewhere && !offMap ? { kind: 'place', point: !!pinPlace }
+    : forMeOn && !conditionsOn ? { kind: 'forMe' }
+      : onlyOnsite || conditionsOn ? { kind: 'filtered' }
+        : { kind: 'none' };
+  const canConfirmEmpty = !loading && !refreshing && !props.collectionStatus && !offMapMore && !p6?.loadingMore;
+  const heldEmpty = useConfirmedEmpty(emptyKey, error || listed.length ? null : emptyDescriptor,
+    canConfirmEmpty, refreshing && !loading && !error && !props.collectionStatus);
   const computedState: DiscoveryListStateKind = loading || (refreshing && !heldEmpty) || props.collectionStatus === 'loading' || offMapMore || (offMap && !!p6?.loadingMore && !listed.length) ? { kind: 'loading' }
     : error || props.collectionStatus === 'error' ? { kind: 'error', onRetry: refreshList, errorReason: props.errorReason }
       // Only the map's area or its one point leaves nothing: the tasks are elsewhere on the map, one move or one tap away.
-      : (pinPlace || area) && elsewhere && !offMap ? { kind: 'place', point: !!pinPlace, onShowAll: showAll }
-        : forMeOn && !conditionsOn ? { kind: 'forMe', onShowAll: () => chooseScope('all'), onWorkProfile: props.onWorkProfile }
-          : onlyOnsite ? { kind: 'filtered', onsite: true, onClear: showBothModes }
-            : conditionsOn ? { kind: 'filtered', remote: where === 'remote', onClear: reset }
-              : { kind: 'none', onRefresh: refreshList, onNew: props.onNew };
+      : emptyDescriptor.kind === 'place' ? { ...emptyDescriptor, onShowAll: showAll }
+        : emptyDescriptor.kind === 'forMe' ? { kind: 'forMe', onShowAll: () => chooseScope('all'), onWorkProfile: props.onWorkProfile }
+          : emptyDescriptor.kind === 'filtered' ? onlyOnsite ? { kind: 'filtered', onsite: true, onClear: showBothModes }
+            : { kind: 'filtered', remote: where === 'remote', onClear: reset }
+            : { kind: 'none', onRefresh: refreshList, onNew: props.onNew };
   // Keep the last confirmed empty picture during a map pan, just as the coordinator retains its rows.
   // Store facts only: callbacks always belong to this render and account; a first read still shows loading.
   const listState: DiscoveryListStateKind = !heldEmpty ? computedState
@@ -1459,12 +1461,6 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
       : heldEmpty.kind === 'forMe' ? { kind: 'forMe', onShowAll: () => chooseScope('all'), onWorkProfile: props.onWorkProfile }
         : heldEmpty.kind === 'filtered' ? onlyOnsite ? { kind: 'filtered', onsite: true, onClear: showBothModes } : { kind: 'filtered', remote: where === 'remote', onClear: reset }
           : { kind: 'none', onRefresh: refreshList, onNew: props.onNew };
-  useLayoutEffect(() => {
-    if (loading || refreshing || props.collectionStatus || offMapMore || p6?.loadingMore) return;
-    const value: EmptyDescriptor | null = error || listed.length || computedState.kind === 'loading' || computedState.kind === 'error' ? null
-      : computedState.kind === 'place' ? { kind: 'place', point: computedState.point } : { kind: computedState.kind };
-    setConfirmedEmpty(previous => previous.key === emptyKey && sameEmpty(previous.value, value) ? previous : { key: emptyKey, value });
-  });
   const empty = <View style={s.empty}><DiscoveryListState state={listState} clearAllLabel={CLEAR_ALL} compact={mapShown} /></View>;
   // A time choice leaves out the tasks whose schedule names no day; the list says how many instead of hiding them silently.
   const footer = undated ? <View key={extent.sequence} onLayout={event => {
