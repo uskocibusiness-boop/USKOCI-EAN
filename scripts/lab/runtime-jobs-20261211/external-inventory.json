@@ -1,0 +1,59 @@
+{
+  "network": {
+    "network_routines": [
+      "private.edge_worker_tick_v5(p_at timestamp with time zone)",
+      "private.wake_push_worker()"
+    ],
+    "network_triggers": [
+      {
+        "table": "notification_deliveries",
+        "enabled": "O",
+        "trigger": "trg_wake_push_on_delivery",
+        "function": "private.trg_wake_push_worker_on_delivery()"
+      }
+    ]
+  },
+  "edge_workers": [
+    {
+      "id": "3c5c0e78-ad5b-49c5-836f-ce7f491a47c6",
+      "slug": "uskoci-push-transport",
+      "name": "uskoci-push-transport",
+      "status": "ACTIVE",
+      "version": 12,
+      "created_at": 1794270037413,
+      "updated_at": 1797013675170,
+      "verify_jwt": false,
+      "import_map": false,
+      "entrypoint_path": "file:///tmp/user_fn_fvyqqudqvizjrxaflhex_3c5c0e78-ad5b-49c5-836f-ce7f491a47c6_12/source/supabase/functions/uskoci-push-transport/index.ts",
+      "ezbr_sha256": "b21c1e54099404ba49ba86e4e5b8d0d57a3b00f2aca179f060d7037f5f561eee"
+    },
+    {
+      "id": "55dd1163-a29b-438d-893a-c9ce11380ce8",
+      "slug": "uskoci-data-export-worker",
+      "name": "uskoci-data-export-worker",
+      "status": "ACTIVE",
+      "version": 12,
+      "created_at": 1794270031119,
+      "updated_at": 1797013672642,
+      "verify_jwt": false,
+      "import_map": false,
+      "entrypoint_path": "file:///tmp/user_fn_fvyqqudqvizjrxaflhex_55dd1163-a29b-438d-893a-c9ce11380ce8_12/source/supabase/functions/uskoci-data-export-worker/index.ts",
+      "ezbr_sha256": "d05d9990c95fd3c9f3e512ead7d2f8eb538df943222452745642075675ca15f4"
+    },
+    {
+      "id": "a0bbe7d8-a0e6-4a5e-943a-bef08c0c2936",
+      "slug": "uskoci-account-closure-worker",
+      "name": "uskoci-account-closure-worker",
+      "status": "ACTIVE",
+      "version": 12,
+      "created_at": 1794270034408,
+      "updated_at": 1797013673788,
+      "verify_jwt": false,
+      "import_map": false,
+      "entrypoint_path": "file:///tmp/user_fn_fvyqqudqvizjrxaflhex_a0bbe7d8-a0e6-4a5e-943a-bef08c0c2936_12/source/supabase/functions/uskoci-account-closure-worker/index.ts",
+      "ezbr_sha256": "8784d3448bea1e75112452a872c8a4e8738292b681032c70fd4e40a8bfd65ae7"
+    }
+  ],
+  "env_values_read": false,
+  "observations_read_only": true
+}

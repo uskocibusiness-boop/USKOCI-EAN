@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from './appStorage';
 import type { CoarsePosition } from '../contracts/location';
 import { locationText } from '../lib/location';
 import { sameBounds, type PublicBounds } from './marketplaceView';

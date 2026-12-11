@@ -111,7 +111,7 @@ test('future admitted production selects its Firebase file without preview enrol
   const sandbox = { module: { exports: {} }, __dirname: root,
     process: { env: { EAS_BUILD_PROFILE: 'production', USKOCI_OTA_TARGET: 'production' } },
     require(id) {
-      if (id === './scripts/build-contract.cjs') return { assertProductionTarget() { admissions++; }, assertCandidateContractsDisabled };
+      if (id === './scripts/build-contract.cjs') return { ...require('./build-contract.cjs'), assertProductionTarget() { admissions++; } };
       return configRequire(id);
     } };
   vm.runInNewContext(fs.readFileSync(path.join(root, 'app.config.js'), 'utf8'), sandbox);

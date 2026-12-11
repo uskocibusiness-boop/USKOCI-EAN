@@ -2,6 +2,10 @@
 
 // Public build requirements only. This does not attest a live backend release.
 const DEV_URL = 'https://leqcwgzvjsxugfgzdmth.supabase.co';
+const LAB_URL = 'https://fvyqqudqvizjrxaflhex.supabase.co';
+const LAB_PUBLIC_KEY = 'sb_publishable_Uy4WcXRTWYy9xzoqRrMgYQ_jtaMii-a';
+const LAB_PROFILE = 'lab-preview';
+const LAB_RUNTIME = 'uskoci-v2-lab-r1';
 // EAS, CI and OTA must select the same bounded own-task/application/candidate readers.
 const PAGED_READ_ENV = Object.freeze({
   EXPO_PUBLIC_EX04_OWN_TASKS_PAGED: '1',
@@ -43,11 +47,35 @@ function assertDevBuildContract(environment) {
   }
 }
 
-module.exports = { DEV_URL, PAGED_READ_ENV, REQUIRED_BUILD_ENV, assertProductionTarget, assertCandidateContractsDisabled, assertDevBuildContract };
+function assertLabBuildContract(environment) {
+  assertProductionTarget(environment);
+  assertCandidateContractsDisabled(environment);
+  if (environment.EXPO_PUBLIC_SUPABASE_URL !== LAB_URL || environment.EXPO_PUBLIC_SUPABASE_ANON_KEY !== LAB_PUBLIC_KEY) {
+    throw new Error('USKOCI_LAB_PUBLIC_TARGET_MISMATCH');
+  }
+  for (const [key, value] of Object.entries({ ...DEV_REQUIRED_BUILD_ENV,
+    EAS_BUILD_PROFILE: LAB_PROFILE, USKOCI_OTA_TARGET: LAB_PROFILE,
+    USKOCI_LAB_PHONE_PREVIEW_BUILD: '1', USKOCI_PHONE_PREVIEW_BUILD: '1', USKOCI_PUSH_PROOF_BUILD: '1',
+    EXPO_PUBLIC_USE_FAKE_SOURCE: '0',
+  })) {
+    if (environment[key] !== value) throw new Error(`USKOCI_LAB_BUILD_CONTRACT_MISMATCH:${key}`);
+  }
+}
+
+function assertTestBuildContract(environment) {
+  // A lab marker, profile or URL must never silently fall back to DEV admission.
+  if (environment.EAS_BUILD_PROFILE === LAB_PROFILE || environment.USKOCI_OTA_TARGET === LAB_PROFILE
+    || environment.USKOCI_LAB_PHONE_PREVIEW_BUILD === '1' || environment.EXPO_PUBLIC_SUPABASE_URL === LAB_URL) {
+    assertLabBuildContract(environment);
+  } else assertDevBuildContract(environment);
+}
+
+module.exports = { DEV_URL, LAB_URL, LAB_PUBLIC_KEY, LAB_PROFILE, LAB_RUNTIME, PAGED_READ_ENV, REQUIRED_BUILD_ENV,
+  assertProductionTarget, assertCandidateContractsDisabled, assertDevBuildContract, assertLabBuildContract, assertTestBuildContract };
 if (require.main === module) {
   try {
-    assertDevBuildContract(process.env);
-    console.log('DEV build contract PASS: canonical target, signed AI review and bounded reader flags.');
+    assertTestBuildContract(process.env);
+    console.log(`${process.env.EXPO_PUBLIC_SUPABASE_URL === LAB_URL ? 'LAB' : 'DEV'} build contract PASS: reviewed public target and required reader flags.`);
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;

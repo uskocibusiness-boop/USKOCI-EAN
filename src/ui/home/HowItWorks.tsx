@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from '../../data/appStorage';
 import { StyleSheet, View } from 'react-native';
 import { FactArt, type FactArtKind } from '../system/FactArt';
 import { Section } from '../system/Section';

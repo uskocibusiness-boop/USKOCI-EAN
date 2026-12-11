@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, TextInput, View } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from '../../data/appStorage';
 import { router, useFocusEffect } from 'expo-router';
 import { safetyClientService, SAFETY_CATEGORIES, type AccountBlockReceipt, type SafetyCategory, type SafetyReportCommand, type SafetyReportReceipt } from '../../data/safetyClientService';
 import { safetyTargetNameBuilt } from '../../data/safetyTargetNameGate';

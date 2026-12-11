@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from './appStorage';
 import type { PodnesiPrijavuKomanda } from './ports';
 import { positiveInteger, record, uuid } from './serverReceipt';
 import { calendarInstant } from '../lib/calendarTime';

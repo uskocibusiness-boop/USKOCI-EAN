@@ -3,6 +3,7 @@ const { execFileSync } = require('node:child_process');
 
 const COMMIT = /^[0-9a-f]{40}$/;
 const CANONICAL_HOST = 'leqcwgzvjsxugfgzdmth.supabase.co';
+const LAB_HOST = 'fvyqqudqvizjrxaflhex.supabase.co';
 
 function backendTarget(value) {
   if (!value) return 'unconfigured';
@@ -10,6 +11,7 @@ function backendTarget(value) {
     const url = new URL(value);
     if (url.username || url.password || url.search || url.hash || !['', '/'].includes(url.pathname)) return 'other';
     if (url.protocol === 'https:' && url.hostname === CANONICAL_HOST && !url.port) return 'canonical';
+    if (url.protocol === 'https:' && url.hostname === LAB_HOST && !url.port) return 'lab';
     if (['http:', 'https:'].includes(url.protocol) && ['127.0.0.1', 'localhost', '10.0.2.2'].includes(url.hostname)) return 'local';
   } catch { /* Unknown deployment identity is not a canonical fallback. */ }
   return 'other';

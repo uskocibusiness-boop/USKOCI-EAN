@@ -1381,12 +1381,26 @@ for(const applicationScope of ['ON_SITE','REMOTE']) test('WI-23 actual typed Pre
   assert.ok(binderStart>=0);await db.exec(bindings.slice(binderStart,bindings.indexOf('END $function$;',binderStart)+'END $function$;'.length));
   const sql=read('sql/ai15_worker_save_v2.candidate.sql'),start=sql.indexOf('CREATE FUNCTION public.rpc_worker_service_from_application(p_expected_user_id');
   assert.ok(start>=0);await db.exec(sql.slice(start,sql.lastIndexOf('COMMIT;')));
-  // Preserve the existing ACL, then exercise the final ordered Worker package.
-  const integrated=read('sql/worker_v2_review_activation_integrated_20261211.candidate.sql');
+  // This integration case must use the current lock and Worker composition,
+  // not the historical AI13 global-generation rejection tested above. A new
+  // unrelated catalog generation does not revoke a signed service identity.
+  const integrated=read('sql/worker_last_service_signed_withdrawal_20261211.candidate.sql')+'\n'
+    +read('sql/worker_v2_review_activation_integrated_20261211.candidate.sql');
   const currentDefinition=name=>{
    const body=integrated.match(new RegExp('CREATE OR REPLACE FUNCTION '+name.replaceAll('.','\\.')+'\\([\\s\\S]*?\\$function\\$;'))?.[0];
    assert.ok(body,name);return body;
   };
+  await db.exec(read('../supabase/schema/current/private.taxonomy_lock_bound_catalog_v2__fc89824355d7528a.sql')+';');
+  const currentCatalog=read('sql/taxonomy_risk_triage_semantic_cleanup_20261210.candidate.sql');
+  for(const name of ['private.taxonomy_validate_capture_v2','private.taxonomy_apply_reviewed_capture_v2','private.taxonomy_catalog_snapshot_v2']){
+   const body=currentCatalog.match(new RegExp('CREATE OR REPLACE FUNCTION '+name.replaceAll('.','\\.')+'\\([\\s\\S]*?\\$function\\$;'))?.[0];
+   assert.ok(body,name);await db.exec(body);
+  }
+  const currentScope=read('sql/scope_dynamic_inheritance_20261209.sql');
+  await db.exec(currentScope.slice(currentScope.indexOf('CREATE OR REPLACE FUNCTION private.taxonomy_scope_fit_v2'),currentScope.lastIndexOf('COMMIT;')));
+  await db.exec(currentDefinition('private.worker_provider_capacity_review_v1'));
+  await db.exec(currentDefinition('private.worker_bind_confirmed_review_v1'));
+  await db.exec(currentDefinition('private.taxonomy_commit_signed_capture_v2'));
   await db.exec(currentDefinition('public.rpc_worker_service_from_application'));
   await db.query("select set_config('fixture.initial',$1,false),set_config('fixture.slots',$2,false),set_config('fixture.capacities',$3,false)",[JSON.stringify(initial),JSON.stringify([oldSlot]),JSON.stringify([oldCapacity])]);
   await db.query("insert into private.work_taxonomy_categories(id,parent_id,label,state,node_kind) values($1,null,'USKOČI','ESTABLISHED','ROOT'),($2,$1,'Lektura','ESTABLISHED','SERVICE'),($3,$1,'Časovi engleskog','ESTABLISHED','SERVICE')",[root,old,svc]);
@@ -1494,8 +1508,7 @@ for(const applicationScope of ['ON_SITE','REMOTE']) test('WI-23 actual typed Pre
    await db.query("update private.provider_capacity_declarations_v1 set declaration_scope='APPLICATION' where category_id=$1",[svc]);
    await db.query("insert into private.work_taxonomy_worker_capabilities(worker_account_id,category_id,confirmed_at,excluded,origin,updated_at,allow_related_offers) values($1,$2,statement_timestamp(),false,'WORKER_CONFIRMED',statement_timestamp(),false)",[worker,old]);
    await db.query("insert into private.taxonomy_confirmed_worker_modes_v1 values($1,$2,'REMOTE',$3,$4,(select confirmed_at from private.work_taxonomy_worker_capabilities where worker_account_id=$1 and category_id=$2),true,$5::jsonb)",[worker,old,id(313),id(314),JSON.stringify(oldSlot.handoff)]);
-   const capacityStart=bindings.indexOf('CREATE OR REPLACE FUNCTION private.worker_provider_capacity_bind_review_v1()');
-   await db.exec(bindings.slice(capacityStart,bindings.indexOf('END $function$;',capacityStart)+'END $function$;'.length));
+   await db.exec(currentDefinition('private.worker_provider_capacity_bind_review_v1'));
    const requeueStart=bindings.indexOf('CREATE OR REPLACE FUNCTION private.taxonomy_signed_binding_requeue_v1()');
    await db.exec(bindings.slice(requeueStart,bindings.lastIndexOf('COMMIT;')));
    await db.exec('create trigger fixture_capacity before insert on private.work_taxonomy_worker_bindings_v1 for each row execute function private.worker_provider_capacity_bind_review_v1(); create trigger fixture_requeue after insert on private.work_taxonomy_worker_bindings_v1 for each row execute function private.taxonomy_signed_binding_requeue_v1();');
@@ -1536,11 +1549,19 @@ for(const applicationScope of ['ON_SITE','REMOTE']) test('WI-23 actual typed Pre
    await rejectedSave('withdrawn application',()=>db.query("update public.marketplace_responses set status='WITHDRAWN',withdrawn_at=clock_timestamp() where id=$1",[app]),/APPLICATION_SERVICE_TASK_CHANGED/);
    if(applicationScope==='REMOTE')await rejectedSave('lost REMOTE admission',()=>db.query('update public.need_requirement_details set handoff=null where need_id=$1',[need]),/APPLICATION_SERVICE_TASK_CHANGED/);
    await rejectedSave('expired review',()=>db.query("update private.worker_ai_reviews set expires_at=clock_timestamp()-interval '1 second' where id=$1",[fresh.review.reviewId]),/WORKER_AI_STALE/);
-   await rejectedSave('stale catalog',()=>db.exec('update private.work_taxonomy_control set catalog_version=2'),/WORKER_CAPACITY_REVIEW_REQUIRED/);
+   await rejectedSave('retired referenced service',()=>db.query("update private.work_taxonomy_categories set state='RETIRED' where id=$1",[svc]),/APPLICATION_SERVICE_TASK_CHANGED/);
    await rejectedSave('newer declaration',()=>db.query("insert into private.provider_capacity_declarations_v1(account_id,category_id,capacity,revision,declaration_scope) values($1,$2,'PRIVATE',2,'APPLICATION')",[worker,svc]),/WORKER_CAPACITY_REVIEW_REQUIRED/);
    // Save must detect a missing required capacity binding even after its own
    // profile, receipt, batch and mode writes, and roll them all back.
    await rejectedSave('missing capacity trigger',()=>db.exec('alter table private.work_taxonomy_worker_bindings_v1 disable trigger fixture_capacity'),/WORKER_CAPACITY_BINDING_NOT_COMMITTED/);
+   await db.exec('SAVEPOINT unrelated_catalog');
+   try {
+    await db.exec('update private.work_taxonomy_control set catalog_version=2');
+    const changedGenerationSave=await save();
+    assert.equal(changedGenerationSave.authoritative,true);
+    assert.equal(await fit(),'EXACT','an unrelated catalog generation preserves the exact signed service');
+    assert.deepEqual(await save(),changedGenerationSave,'the same successful Save remains replayable');
+   } finally {await db.exec('ROLLBACK TO SAVEPOINT unrelated_catalog; RELEASE SAVEPOINT unrelated_catalog')}
    const saved=await save();assert.equal(saved.authoritative,true);assert.equal(saved.profileStatus,'ACTIVE');
    assert.deepEqual(await save(),saved);
    assert.equal((await call()).state,'CONFIRMED');

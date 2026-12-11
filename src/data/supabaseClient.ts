@@ -3,6 +3,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState } from 'react-native';
 import { readPublicSupabaseConfig } from './publicSupabaseConfig';
+import { backendPersistenceScope } from './backendPersistence';
 
 let klijent: SupabaseClient | null = null;
 
@@ -20,6 +21,7 @@ export function supabaseKlijent(): SupabaseClient {
   klijent = createClient(config.url, config.anonKey, {
     auth: {
       storage: AsyncStorage,
+      storageKey: backendPersistenceScope(config.url).authStorageKey,
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: false,

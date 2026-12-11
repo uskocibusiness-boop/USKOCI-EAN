@@ -35,6 +35,39 @@
         "EXPO_PUBLIC_APPLICATION_SCOPE_V2": "1"
       }
     },
+    "lab-preview": {
+      "distribution": "internal",
+      "environment": "preview",
+      "autoIncrement": true,
+      "credentialsSource": "remote",
+      "android": {
+        "buildType": "apk"
+      },
+      "channel": "lab-preview",
+      "env": {
+        "USKOCI_OTA_TARGET": "lab-preview",
+        "EXPO_PUBLIC_SUPABASE_URL": "https://fvyqqudqvizjrxaflhex.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_Uy4WcXRTWYy9xzoqRrMgYQ_jtaMii-a",
+        "EXPO_PUBLIC_USE_FAKE_SOURCE": "0",
+        "EXPO_PUBLIC_AUTH_RECOVERY_REDIRECT_URL": "uskociapp://oporavak",
+        "EXPO_PUBLIC_P6_DISCOVERY_READER": "1",
+        "EXPO_PUBLIC_EX04_OWN_TASKS_PAGED": "1",
+        "EXPO_PUBLIC_EX04_OWN_APPLICATIONS_PAGED": "1",
+        "EXPO_PUBLIC_EX04_CANDIDATES_PAGED": "1",
+        "EXPO_PUBLIC_VOICE_MESSAGES": "1",
+        "EXPO_PUBLIC_AI_LOCATION_DIALOGUE": "1",
+        "EXPO_PUBLIC_CONVERSATION_INBOX": "1",
+        "EXPO_PUBLIC_SUPPORT_EMAIL": "podrska@uskoci.rs",
+        "EXPO_PUBLIC_D12_REVIEW_COMMENT": "1",
+        "EXPO_PUBLIC_EX07_SAFETY_TARGET_NAME": "1",
+        "EXPO_PUBLIC_P6_MIN_BUDGET_FILTER": "1",
+        "USKOCI_PUSH_PROOF_BUILD": "1",
+        "EXPO_PUBLIC_USKOCI_DEV_AUTO_PUSH_ENROLL": "1",
+        "EXPO_PUBLIC_APPLICATION_SCOPE_V2": "1",
+        "USKOCI_PHONE_PREVIEW_BUILD": "1",
+        "USKOCI_LAB_PHONE_PREVIEW_BUILD": "1"
+      }
+    },
     "production": {
       "distribution": "store",
       "environment": "production",

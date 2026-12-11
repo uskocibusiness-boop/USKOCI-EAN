@@ -1,0 +1,42 @@
+{
+  "kind": "ISOLATED_LAB_NATIVE_RUNTIME_QUALIFICATION",
+  "date": "2026-12-11",
+  "project": "fvyqqudqvizjrxaflhex",
+  "recorded_from": "Coordinator native execution results and native-installed-readback.json",
+  "r10_qualification": "NOT_ACTIVATED",
+  "behavioral_rehearsal": {
+    "migration_name": "lab_runtime_ai01_ai04_ai05_rollback_rehearsal_3_20261211",
+    "sha256": "d76ab2b5fbc6e449a22b1a8af53cffbc09e0b8f0b860b2aa9a9af1c9ca06f0df",
+    "result": "PASS",
+    "final_transaction_action": "ROLLBACK",
+    "original_preimage_rechecked_before_install": true
+  },
+  "installed_forward": {
+    "sha256": "767753e63ee438aab2543a4bd1579ff2c053d9950c674db7b72ae5a68bd7ddd9",
+    "result": "COMMITTED_AND_READBACK_PASSED",
+    "native_readback_file": "native-installed-readback.json",
+    "native_readback_sha256": "0d27a54f4a487310c66f3e185c33d24e9daff10e4c784929a7974951c951a123",
+    "tables": 167,
+    "routines": 761,
+    "auth_count": 0,
+    "storage_count": 0,
+    "net_count": 0
+  },
+  "final_metadata_seal": {
+    "readback_sha256": "71a2cddf61a9313e8fb821d5f5b95c838feab4fe1f8a554643b12245b7572303",
+    "result": "NATIVE_READ_ONLY_PASS_AFTER_CONFIGURATION",
+    "new_function_full_definition_md5_count": 5,
+    "pin_surface_digest": "d17b257002ced440945e5c707dbaee95362e74ea3f86481386fcce751ffdc23b",
+    "application_ddl_dml_unchanged_statement_count": 37,
+    "local_metadata_drift_mutations_rejected": 9,
+    "source_digest_after_configuration_and_publication": "210ec520a8cbe1bba224ae01239c78eefe733a54d6a5ebc59a7362e4d602d02b",
+    "erasure_digest": "07ebf661d72085f8439747d9b600d699623abb02f555ddd78a7f748db0f8506c",
+    "schema_digest": "06750b804278390cf22ec9c7bf827a2bb607f486912db5d88b3178779c203968"
+  },
+  "boundaries": [
+    "No provider invocation or paid AI call is represented by this SQL rehearsal.",
+    "No Android or physical-device execution is represented by this evidence.",
+    "The separate explicit rollback.sql script was not executed after the permanent installation.",
+    "Closure, erasure and export policy bindings remained absent; retention source readiness remained false."
+  ]
+}

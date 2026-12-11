@@ -1,6 +1,6 @@
 'use strict';
 const { buildIdentity } = require('./scripts/build-identity.cjs');
-const { assertProductionTarget, assertCandidateContractsDisabled } = require('./scripts/build-contract.cjs');
+const { assertProductionTarget, assertCandidateContractsDisabled, assertLabBuildContract, LAB_PROFILE, LAB_RUNTIME, LAB_URL } = require('./scripts/build-contract.cjs');
 const { SOUND_ASSETS } = require('./scripts/notification-audio-assets.cjs');
 
 // Expo supplies normalized app.json, including each disposable workflow's
@@ -23,8 +23,11 @@ module.exports = ({ config }) => {
     throw new Error('USKOCI_OTA_TARGET_PROFILE_MISMATCH');
   }
   const production = profile === 'production' || otaTarget === 'production';
-  const channel = production ? 'production' : 'preview';
-  const runtimeVersion = production ? PRODUCTION_RUNTIME : PREVIEW_RUNTIME;
+  const labPreview = profile === LAB_PROFILE || otaTarget === LAB_PROFILE || process.env.USKOCI_LAB_PHONE_PREVIEW_BUILD === '1';
+  if (labPreview) assertLabBuildContract(process.env);
+  if (!labPreview && process.env.EXPO_PUBLIC_SUPABASE_URL === LAB_URL) throw new Error('USKOCI_LAB_PROFILE_REQUIRED');
+  const channel = production ? 'production' : labPreview ? LAB_PROFILE : 'preview';
+  const runtimeVersion = production ? PRODUCTION_RUNTIME : labPreview ? LAB_RUNTIME : PREVIEW_RUNTIME;
   const android = { ...config.android };
   // Expo's template includes overlay access, but USKOČI has no draw-over-other-apps feature.
   android.blockedPermissions = [...new Set([...(android.blockedPermissions ?? []), 'android.permission.SYSTEM_ALERT_WINDOW'])];
@@ -37,9 +40,9 @@ module.exports = ({ config }) => {
   const inertPlugin = './plugins/withFirebaseEnrollmentDisabled.js';
   const pushProof = process.env.USKOCI_PUSH_PROOF_BUILD === '1';
   const phonePreview = process.env.USKOCI_PHONE_PREVIEW_BUILD === '1';
-  if (phonePreview && (production || profile !== 'preview' || !pushProof
+  if (phonePreview && (production || profile !== (labPreview ? LAB_PROFILE : 'preview') || !pushProof
     || android.package !== 'rs.uskoci.preview'
-    || process.env.EXPO_PUBLIC_SUPABASE_URL !== 'https://leqcwgzvjsxugfgzdmth.supabase.co')) {
+    || process.env.EXPO_PUBLIC_SUPABASE_URL !== (labPreview ? LAB_URL : 'https://leqcwgzvjsxugfgzdmth.supabase.co'))) {
     throw new Error('PHONE_PREVIEW_REQUIRES_CANONICAL_PREVIEW_PUSH_PROOF_BUILD');
   }
   const devAutoPush = process.env.EXPO_PUBLIC_USKOCI_DEV_AUTO_PUSH_ENROLL === '1';
@@ -91,7 +94,7 @@ module.exports = ({ config }) => {
     }]);
   }
   if (devAutoPush && (!pushProof || production || android.package !== 'rs.uskoci.preview'
-    || process.env.EXPO_PUBLIC_SUPABASE_URL !== 'https://leqcwgzvjsxugfgzdmth.supabase.co')) {
+    || process.env.EXPO_PUBLIC_SUPABASE_URL !== (labPreview ? LAB_URL : 'https://leqcwgzvjsxugfgzdmth.supabase.co'))) {
     throw new Error('DEV_AUTO_PUSH_REQUIRES_ISOLATED_PREVIEW_PUSH_PROOF_BUILD');
   }
   if (pushProof && android.package !== 'rs.uskoci.preview') {
@@ -115,12 +118,12 @@ module.exports = ({ config }) => {
     checkAutomatically: embeddedOnly ? 'NEVER' : 'ON_LOAD', fallbackToCacheTimeout: 0,
     requestHeaders: { ...(config.updates?.requestHeaders ?? {}), 'expo-channel-name': channel } };
   if (embeddedOnly) updates.useEmbeddedUpdate = true;
-  return { ...config, android, ios, plugins, runtimeVersion, updates, extra: { ...config.extra,
+  return { ...config, ...(labPreview ? { name: 'USKOČI • LAB' } : {}), android, ios, plugins, runtimeVersion, updates, extra: { ...config.extra,
     uskociBuild: { ...buildIdentity({ root: __dirname, version: config.version }), runtimeVersion, updateChannel: channel },
   } };
 };
 
-module.exports.otaConfig = { PREVIEW_RUNTIME, PRODUCTION_RUNTIME, UPDATE_URL };
+module.exports.otaConfig = { PREVIEW_RUNTIME, LAB_RUNTIME, PRODUCTION_RUNTIME, UPDATE_URL };
 // Public release identity only; inspection must not need to bypass the build guard.
 module.exports.androidReleaseIdentity = Object.freeze({ package: STORE_PACKAGE, runtimeVersion: PRODUCTION_RUNTIME,
   googleServicesFile: STORE_FIREBASE_FILE });

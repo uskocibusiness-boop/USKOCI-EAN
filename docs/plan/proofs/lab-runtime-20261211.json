@@ -1,0 +1,818 @@
+{
+  "date": "2026-12-11",
+  "source_commit": "8ed09960973fa4c51c02c1de19278c13a38cc241",
+  "work_branch": "work/lab-runtime-apk-20261211",
+  "target_project": "fvyqqudqvizjrxaflhex",
+  "dev_project": "leqcwgzvjsxugfgzdmth",
+  "dev_access": "READ_ONLY",
+  "scope": "LAB_SOURCE_RUNTIME_INTEGRATION_NOT_PUBLIC_RELEASE",
+  "migrations": [
+    {
+      "name": "lab_runtime_need_fact_reference_20261211",
+      "sha256": "6ce958ddf72cd072e9a53db648faabe8d1b9a4e7cf782a4bceac7f937e87c3da",
+      "result": {
+        "success": true
+      }
+    },
+    {
+      "name": "lab_runtime_ai01_ai04_ai05_rollback_rehearsal_3_20261211",
+      "sha256": "d76ab2b5fbc6e449a22b1a8af53cffbc09e0b8f0b860b2aa9a9af1c9ca06f0df",
+      "result": {
+        "success": true
+      },
+      "transaction": "ROLLBACK"
+    },
+    {
+      "name": "lab_runtime_ai01_ai04_ai05_20261211",
+      "sha256": "767753e63ee438aab2543a4bd1579ff2c053d9950c674db7b72ae5a68bd7ddd9",
+      "result": {
+        "success": true
+      }
+    },
+    {
+      "name": "lab_runtime_policy_control_realtime_20261211",
+      "sha256": "5be82f9f20e156fd20d01ae352158cd25331a721a68cc3554d1cba273042df95",
+      "result": {
+        "success": true
+      }
+    },
+    {
+      "name": "lab_runtime_publication_rollback_rehearsal_20261211",
+      "sha256": "77ad3272e125f3afc84e5f1525dd2e042fa5563c879a704a07d29accff3ae0ab",
+      "result": {
+        "success": true
+      },
+      "transaction": "ROLLBACK"
+    },
+    {
+      "name": "lab_runtime_signed_v2_canonical_publication_20261211",
+      "sha256": "b4e5917ca760a4db5ecd505a375bd995ab4daad77411d35784f710d6209faec2",
+      "result": {
+        "success": true
+      }
+    },
+    {
+      "name": "lab_runtime_database_jobs_managed_rollback_rehearsal_20261211",
+      "sha256": "21eee7ed3672468f59fdc62e716344a345a0ceb3a2b0bb5cda4941316c13441d",
+      "result": {
+        "success": true
+      },
+      "transaction": "ROLLBACK"
+    },
+    {
+      "name": "lab_runtime_database_jobs_20261211",
+      "sha256": "081477a3115d7eaa60317aa3e592653584e6e55952a1849ee28b2ee0bd4c0428",
+      "result": {
+        "success": true
+      }
+    }
+  ],
+  "readback": {
+    "reference": [
+      {
+        "result": {
+          "status": "LAB_RUNTIME_REFERENCE_INSTALLED",
+          "digests": {
+            "schema": "6ea37972d4590caf1c06b3a3fffd48e9e9dafcb1756ac18f6fd272e9c7b53a2a",
+            "source": "bfe0e888554eb9a059d082517f19171247ca5db3354af330aa3be7bfcf717685",
+            "erasure": "173f6f19e12c995dec236682e4dca089d759816e39203ed541338d234f2e6d36"
+          },
+          "fact_count": 24,
+          "closed_gates": {
+            "legal": 0,
+            "activeLegal": 0,
+            "retentionSets": 0,
+            "retentionRules": 0,
+            "erasureBindings": 0
+          },
+          "required_facts": [
+            "need.category",
+            "need.description",
+            "need.people_needed",
+            "need.price_mode",
+            "need.schedule_kind",
+            "need.task_country_code",
+            "need.task_geography",
+            "need.title"
+          ],
+          "marketplace_keys": [
+            "match_v1_dispatch"
+          ]
+        }
+      }
+    ],
+    "core": [
+      {
+        "runtime_readback": {
+          "tables": 167,
+          "routines": 761,
+          "net_count": 0,
+          "auth_count": 0,
+          "pin_surface": {
+            "column": {
+              "name": "pin_event_revision",
+              "type": "text",
+              "default": null,
+              "notNull": false,
+              "identity": "",
+              "generated": ""
+            },
+            "tables": [
+              {
+                "acl": "{postgres=arwdDxtm/postgres}",
+                "rls": false,
+                "kind": "r",
+                "name": "private.ai_confirmed_pin_pending",
+                "owner": "postgres",
+                "columns": [
+                  {
+                    "name": "account_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true,
+                    "identity": "",
+                    "generated": ""
+                  },
+                  {
+                    "name": "changed_at",
+                    "type": "timestamp with time zone",
+                    "default": "clock_timestamp()",
+                    "notNull": true,
+                    "identity": "",
+                    "generated": ""
+                  },
+                  {
+                    "name": "conversation_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true,
+                    "identity": "",
+                    "generated": ""
+                  },
+                  {
+                    "name": "location_revision",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true,
+                    "identity": "",
+                    "generated": ""
+                  }
+                ],
+                "forceRls": false,
+                "policies": null,
+                "constraints": [
+                  {
+                    "name": "ai_confirmed_pin_pending_conversation_id_fkey",
+                    "validated": true,
+                    "definition": "FOREIGN KEY (conversation_id) REFERENCES ai_conversations(id) ON DELETE CASCADE"
+                  },
+                  {
+                    "name": "ai_confirmed_pin_pending_location_revision_check",
+                    "validated": true,
+                    "definition": "CHECK ((location_revision ~ '^[0-9a-f]{64}$'::text))"
+                  },
+                  {
+                    "name": "ai_confirmed_pin_pending_pkey",
+                    "validated": true,
+                    "definition": "PRIMARY KEY (conversation_id)"
+                  }
+                ],
+                "persistence": "p"
+              },
+              {
+                "acl": "{postgres=arwdDxtm/postgres}",
+                "rls": false,
+                "kind": "r",
+                "name": "private.ai_confirmed_pin_results",
+                "owner": "postgres",
+                "columns": [
+                  {
+                    "name": "account_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true,
+                    "identity": "",
+                    "generated": ""
+                  },
+                  {
+                    "name": "assistant_message",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true,
+                    "identity": "",
+                    "generated": ""
+                  },
+                  {
+                    "name": "context_hash",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true,
+                    "identity": "",
+                    "generated": ""
+                  },
+                  {
+                    "name": "conversation_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true,
+                    "identity": "",
+                    "generated": ""
+                  },
+                  {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "default": "clock_timestamp()",
+                    "notNull": true,
+                    "identity": "",
+                    "generated": ""
+                  },
+                  {
+                    "name": "description",
+                    "type": "text",
+                    "default": null,
+                    "notNull": false,
+                    "identity": "",
+                    "generated": ""
+                  },
+                  {
+                    "name": "description_depends",
+                    "type": "boolean",
+                    "default": null,
+                    "notNull": true,
+                    "identity": "",
+                    "generated": ""
+                  },
+                  {
+                    "name": "location_revision",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true,
+                    "identity": "",
+                    "generated": ""
+                  },
+                  {
+                    "name": "title",
+                    "type": "text",
+                    "default": null,
+                    "notNull": false,
+                    "identity": "",
+                    "generated": ""
+                  },
+                  {
+                    "name": "title_depends",
+                    "type": "boolean",
+                    "default": null,
+                    "notNull": true,
+                    "identity": "",
+                    "generated": ""
+                  }
+                ],
+                "forceRls": false,
+                "policies": null,
+                "constraints": [
+                  {
+                    "name": "ai_confirmed_pin_results_assistant_message_check",
+                    "validated": true,
+                    "definition": "CHECK (((char_length(btrim(assistant_message)) >= 2) AND (char_length(btrim(assistant_message)) <= 1000)))"
+                  },
+                  {
+                    "name": "ai_confirmed_pin_results_check",
+                    "validated": true,
+                    "definition": "CHECK (((title_depends AND (title IS NOT NULL) AND ((char_length(btrim(title)) >= 2) AND (char_length(btrim(title)) <= 140))) OR ((NOT title_depends) AND (title IS NULL))))"
+                  },
+                  {
+                    "name": "ai_confirmed_pin_results_check1",
+                    "validated": true,
+                    "definition": "CHECK (((description_depends AND (description IS NOT NULL) AND ((char_length(btrim(description)) >= 2) AND (char_length(btrim(description)) <= 6000))) OR ((NOT description_depends) AND (description IS NULL))))"
+                  },
+                  {
+                    "name": "ai_confirmed_pin_results_context_hash_check",
+                    "validated": true,
+                    "definition": "CHECK ((context_hash ~ '^[0-9a-f]{64}$'::text))"
+                  },
+                  {
+                    "name": "ai_confirmed_pin_results_conversation_id_fkey",
+                    "validated": true,
+                    "definition": "FOREIGN KEY (conversation_id) REFERENCES ai_conversations(id) ON DELETE CASCADE"
+                  },
+                  {
+                    "name": "ai_confirmed_pin_results_location_revision_check",
+                    "validated": true,
+                    "definition": "CHECK ((location_revision ~ '^[0-9a-f]{64}$'::text))"
+                  },
+                  {
+                    "name": "ai_confirmed_pin_results_pkey",
+                    "validated": true,
+                    "definition": "PRIMARY KEY (conversation_id, location_revision)"
+                  }
+                ],
+                "persistence": "p"
+              }
+            ],
+            "indexes": [
+              {
+                "name": "ai_confirmed_pin_pending_pkey",
+                "ready": true,
+                "valid": true,
+                "definition": "CREATE UNIQUE INDEX ai_confirmed_pin_pending_pkey ON private.ai_confirmed_pin_pending USING btree (conversation_id)"
+              },
+              {
+                "name": "ai_confirmed_pin_results_pkey",
+                "ready": true,
+                "valid": true,
+                "definition": "CREATE UNIQUE INDEX ai_confirmed_pin_results_pkey ON private.ai_confirmed_pin_results USING btree (conversation_id, location_revision)"
+              },
+              {
+                "name": "ai_messages_pin_event_once",
+                "ready": true,
+                "valid": true,
+                "definition": "CREATE UNIQUE INDEX ai_messages_pin_event_once ON public.ai_messages USING btree (conversation_id, pin_event_revision) WHERE (pin_event_revision IS NOT NULL)"
+              }
+            ],
+            "triggers": [
+              {
+                "name": "ai_pin_guard_command_insert",
+                "enabled": "O",
+                "relation": "private.ai_task_review_commands",
+                "definition": "CREATE TRIGGER ai_pin_guard_command_insert BEFORE INSERT OR UPDATE OF state ON private.ai_task_review_commands FOR EACH ROW EXECUTE FUNCTION private.ai_pin_guard_review()"
+              },
+              {
+                "name": "ai_pin_guard_review_insert",
+                "enabled": "O",
+                "relation": "private.ai_task_reviews",
+                "definition": "CREATE TRIGGER ai_pin_guard_review_insert BEFORE INSERT ON private.ai_task_reviews FOR EACH ROW EXECUTE FUNCTION private.ai_pin_guard_review()"
+              }
+            ],
+            "messageConstraint": "CHECK (((pin_event_revision IS NULL) OR ((role = 'ASSISTANT'::text) AND (pin_event_revision ~ '^[0-9a-f]{64}$'::text))))",
+            "inboundForeignKeys": null
+          },
+          "schema_digest": "06750b804278390cf22ec9c7bf827a2bb607f486912db5d88b3178779c203968",
+          "source_digest": "210ec520a8cbe1bba224ae01239c78eefe733a54d6a5ebc59a7362e4d602d02b",
+          "storage_count": 0,
+          "erasure_digest": "07ebf661d72085f8439747d9b600d699623abb02f555ddd78a7f748db0f8506c",
+          "r10_qualification": "NOT_ACTIVATED",
+          "pin_surface_digest": "d17b257002ced440945e5c707dbaee95362e74ea3f86481386fcce751ffdc23b",
+          "export_binding_absent": true,
+          "closure_binding_absent": true,
+          "erasure_binding_absent": true,
+          "retention_source_ready": false,
+          "new_function_definitions": [
+            {
+              "signature": "private.ai_pin_guard_review()",
+              "definition_md5": "de0f90566702dea7a196244a94a66b86"
+            },
+            {
+              "signature": "public.rpc_ai_complete_confirmed_pin_event_service(uuid,uuid,text,text,text,boolean,text,boolean,text)",
+              "definition_md5": "100c19e137e5d5a269c04d174fd92207"
+            },
+            {
+              "signature": "public.rpc_ai_confirmed_pin_context_service(uuid,uuid,text)",
+              "definition_md5": "7f3f1aa0e68936281c5d3be0f02a2f44"
+            },
+            {
+              "signature": "public.rpc_ai_store_confirmed_pin_result_service(uuid,uuid,text,text,text,boolean,text,boolean,text)",
+              "definition_md5": "0eec322cba8b65f84995f8b074b40bb0"
+            },
+            {
+              "signature": "public.rpc_get_ai_confirmed_pin_state(uuid)",
+              "definition_md5": "45264355e10702f7db6b727878099ae4"
+            }
+          ]
+        }
+      }
+    ],
+    "config": [
+      {
+        "runtime_config_readback": {
+          "scope": "REFERENCE_RUNTIME_CONFIG_ONLY_NOT_END_TO_END_OR_R10_GO",
+          "target": [
+            {
+              "purpose": "ISOLATED_DEVELOPMENT_LAB_NOT_PUBLIC_PRODUCTION",
+              "marked_at": "2026-12-11T13:58:43.337521+00:00",
+              "project_ref": "fvyqqudqvizjrxaflhex"
+            }
+          ],
+          "catalog": {
+            "rootId": "a1300000-0000-4000-8000-000000000001",
+            "schema": "CATALOG_TREE_V2",
+            "version": 2,
+            "nodeCount": 369,
+            "catalogFingerprint": "cdd57193ec74a835a930af6ccb3237a6cde34478a172cede71405583bf2ff935"
+          },
+          "net_queue": 0,
+          "published": [
+            {
+              "table": "agreement_invalidations_v1",
+              "filter": null,
+              "schema": "public",
+              "columns": [
+                "agreement_id",
+                "revision"
+              ]
+            }
+          ],
+          "auth_users": 0,
+          "active_cron": 0,
+          "closed_gates": {
+            "legal_rows": 0,
+            "active_legal": 0,
+            "retention_sets": 0,
+            "retention_rules": 0,
+            "erasure_bindings": 0
+          },
+          "storage_objects": 0,
+          "catalog_unchanged": true,
+          "publication_exact": true,
+          "closure_schema_digest": "06750b804278390cf22ec9c7bf827a2bb607f486912db5d88b3178779c203968",
+          "closure_source_digest": "210ec520a8cbe1bba224ae01239c78eefe733a54d6a5ebc59a7362e4d602d02b",
+          "closure_erasure_digest": "07ebf661d72085f8439747d9b600d699623abb02f555ddd78a7f748db0f8506c",
+          "installed_config_exact": true,
+          "publication_policy_documents": [
+            {
+              "ready": true,
+              "policy_id": "PRESELECTION_QA_V1",
+              "executable_valid": true,
+              "executable_sha256": "13c04e231cb2bca8d4688bd5aa06103d32e062ba22068705fcb3941494babec4"
+            },
+            {
+              "ready": true,
+              "policy_id": "RS_PUBLICATION_POLICY_MINIMUM",
+              "executable_valid": true,
+              "executable_sha256": "9644253ad938b319a2560b4b792a3fdc86c8ec9b3f4b25362c1c4e480a361213"
+            }
+          ],
+          "agreement_invalidation_surface": "bf41dba19958d5af652aaa75573fc4b014efbdd536e5b20dbb6b94467935cf94"
+        }
+      }
+    ],
+    "publication": [
+      {
+        "publication_readback": {
+          "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+          "target": "fvyqqudqvizjrxaflhex",
+          "preserved": {
+            "rules": "4f211a30a22cd2942ededf194ee642a0",
+            "policies": "7f6c628d8d12503a747022f324929236",
+            "fact_registry": "1f4d7aa70ad67cee2399cc0f465196d8",
+            "schema_digest": "06750b804278390cf22ec9c7bf827a2bb607f486912db5d88b3178779c203968",
+            "source_digest": "210ec520a8cbe1bba224ae01239c78eefe733a54d6a5ebc59a7362e4d602d02b",
+            "erasure_digest": "07ebf661d72085f8439747d9b600d699623abb02f555ddd78a7f748db0f8506c",
+            "other_routines": "501433bccdf543ad3a051431282fb615"
+          },
+          "source_md5": "e30b05f4356927bb48b72d129428f37c",
+          "definition_md5": "cc7ee2fe2ba623045fb2e5c93c6f50d5",
+          "r10_qualification": "NOT_ACTIVATED"
+        }
+      }
+    ],
+    "jobs": [
+      {
+        "runtime_jobs": {
+          "jobs": [
+            {
+              "jobid": null,
+              "active": true,
+              "jobname": "uskoci_cron_log_cleanup",
+              "database": "postgres",
+              "nodename": "localhost",
+              "nodeport": 5432,
+              "schedule": "23 3 * * *",
+              "username": "postgres",
+              "command_md5": "e1ee65996769996016713071bbba465c"
+            },
+            {
+              "jobid": null,
+              "active": true,
+              "jobname": "uskoci_dispatch_drain",
+              "database": "postgres",
+              "nodename": "localhost",
+              "nodeport": 5432,
+              "schedule": "10 seconds",
+              "username": "postgres",
+              "command_md5": "5627f21aef8db0b97eb393d2674703e3"
+            },
+            {
+              "jobid": 4,
+              "active": false,
+              "jobname": "uskoci_edge_workers",
+              "database": "postgres",
+              "nodename": "localhost",
+              "nodeport": 5432,
+              "schedule": "* * * * *",
+              "username": "postgres",
+              "command_md5": "6abaf04335ccd2f8240bafcd4dbfb314"
+            },
+            {
+              "jobid": 3,
+              "active": true,
+              "jobname": "uskoci_marketplace_tick",
+              "database": "postgres",
+              "nodename": "localhost",
+              "nodeport": 5432,
+              "schedule": "* * * * *",
+              "username": "postgres",
+              "command_md5": "93518fd0382301fc76f79037123bccfc"
+            },
+            {
+              "jobid": 6,
+              "active": false,
+              "jobname": "uskoci_taxonomy_postsave_tick_prod",
+              "database": "postgres",
+              "nodename": "localhost",
+              "nodeport": 5432,
+              "schedule": "* * * * *",
+              "username": "postgres",
+              "command_md5": "df864579e0508beb405ee22e5a1617ea"
+            }
+          ],
+          "phase": "database",
+          "digests": {
+            "schema": "06750b804278390cf22ec9c7bf827a2bb607f486912db5d88b3178779c203968",
+            "source": "9e80386e139f9c865d110e7e342b6657fa4450fe3386d23a872fb722b7ad3233",
+            "erasure": "2f4e2870654f3f934dea6243b3ca17ffcb4fb70441f6e561b3c6c4b2676b5f38"
+          },
+          "push_wake": [
+            {
+              "name": "trg_wake_push_on_delivery",
+              "enabled": "D",
+              "definition": "CREATE TRIGGER trg_wake_push_on_delivery AFTER INSERT ON notification_deliveries REFERENCING NEW TABLE AS new_table FOR EACH STATEMENT EXECUTE FUNCTION private.trg_wake_push_worker_on_delivery()"
+            }
+          ],
+          "observed_at": "2026-12-11T19:06:00.483738+00:00",
+          "closed_gates": {
+            "active_legal": 0,
+            "retention_sets": 0,
+            "retention_rules": 0,
+            "erasure_bindings": 0,
+            "export_artifacts": 0,
+            "closure_executing": 0,
+            "pending_export_requests": 0
+          },
+          "matching_config": {
+            "owner": "Dopuna 10 2026-12-10: all relevant at once",
+            "validMinutes": 1440,
+            "tickBudgetSeconds": 40,
+            "workerNotifyPerTransaction": 1000
+          },
+          "net_queue_count": 0,
+          "push_observation": null,
+          "worker_key_present": false,
+          "export_binding_ready": false,
+          "closure_binding_ready": false
+        }
+      }
+    ],
+    "scheduler": [
+      {
+        "scheduler_observation": {
+          "jobs": [
+            {
+              "active": true,
+              "failed": 0,
+              "jobname": "uskoci_cron_log_cleanup",
+              "succeeded": 0,
+              "latest_end": null,
+              "latest_runs": null
+            },
+            {
+              "active": true,
+              "failed": 0,
+              "jobname": "uskoci_dispatch_drain",
+              "succeeded": 13,
+              "latest_end": "2026-12-11T19:08:06.78395+00:00",
+              "latest_runs": [
+                {
+                  "result": "CALL",
+                  "status": "succeeded",
+                  "end_time": "2026-12-11T19:08:06.78395+00:00",
+                  "start_time": "2026-12-11T19:08:06.779428+00:00"
+                },
+                {
+                  "result": "CALL",
+                  "status": "succeeded",
+                  "end_time": "2026-12-11T19:07:56.776557+00:00",
+                  "start_time": "2026-12-11T19:07:56.764271+00:00"
+                },
+                {
+                  "result": "CALL",
+                  "status": "succeeded",
+                  "end_time": "2026-12-11T19:07:46.747265+00:00",
+                  "start_time": "2026-12-11T19:07:46.741504+00:00"
+                }
+              ]
+            },
+            {
+              "active": true,
+              "failed": 0,
+              "jobname": "uskoci_marketplace_tick",
+              "succeeded": 3,
+              "latest_end": "2026-12-11T19:08:00.168581+00:00",
+              "latest_runs": [
+                {
+                  "result": "1 row",
+                  "status": "succeeded",
+                  "end_time": "2026-12-11T19:08:00.168581+00:00",
+                  "start_time": "2026-12-11T19:08:00.075359+00:00"
+                },
+                {
+                  "result": "1 row",
+                  "status": "succeeded",
+                  "end_time": "2026-12-11T19:07:00.133955+00:00",
+                  "start_time": "2026-12-11T19:07:00.075839+00:00"
+                },
+                {
+                  "result": "1 row",
+                  "status": "succeeded",
+                  "end_time": "2026-12-11T19:06:00.343205+00:00",
+                  "start_time": "2026-12-11T19:06:00.260344+00:00"
+                }
+              ]
+            }
+          ],
+          "net_queue": 0,
+          "auth_users": 0,
+          "observed_at": "2026-12-11T19:08:12.603396+00:00",
+          "storage_objects": 0
+        }
+      }
+    ]
+  },
+  "edge": {
+    "sourceVerified": [
+      {
+        "name": "uskoci-media",
+        "version": 12,
+        "verify_jwt": true,
+        "runtimeFiles": 5,
+        "uploadedDeclarations": 1,
+        "mismatch": [],
+        "pass": true
+      },
+      {
+        "name": "uskoci-location-search",
+        "version": 12,
+        "verify_jwt": true,
+        "runtimeFiles": 2,
+        "uploadedDeclarations": 1,
+        "mismatch": [],
+        "pass": true
+      },
+      {
+        "name": "uskoci-data-export-download",
+        "version": 12,
+        "verify_jwt": true,
+        "runtimeFiles": 3,
+        "uploadedDeclarations": 1,
+        "mismatch": [],
+        "pass": true
+      },
+      {
+        "name": "uskoci-data-export-worker",
+        "version": 12,
+        "verify_jwt": false,
+        "runtimeFiles": 4,
+        "uploadedDeclarations": 1,
+        "mismatch": [],
+        "pass": true
+      },
+      {
+        "name": "uskoci-account-closure-worker",
+        "version": 12,
+        "verify_jwt": false,
+        "runtimeFiles": 4,
+        "uploadedDeclarations": 1,
+        "mismatch": [],
+        "pass": true
+      },
+      {
+        "name": "uskoci-push-transport",
+        "version": 12,
+        "verify_jwt": false,
+        "runtimeFiles": 3,
+        "uploadedDeclarations": 1,
+        "mismatch": [],
+        "pass": true
+      },
+      {
+        "name": "uskoci-speech-session",
+        "version": 12,
+        "verify_jwt": true,
+        "runtimeFiles": 6,
+        "uploadedDeclarations": 1,
+        "mismatch": [],
+        "pass": true
+      },
+      {
+        "name": "uskoci-qa-classify",
+        "version": 12,
+        "verify_jwt": true,
+        "runtimeFiles": 9,
+        "omittedTypeOnlyFiles": [
+          "src/contracts/preselectionQa.ts",
+          "supabase/functions/_shared/supabaseKeys.d.mts"
+        ],
+        "mismatch": [],
+        "pass": true
+      },
+      {
+        "name": "uskoci-publication-evaluate",
+        "version": 12,
+        "verify_jwt": true,
+        "runtimeFiles": 7,
+        "omittedTypeOnlyFiles": [
+          "supabase/functions/_shared/supabaseKeys.d.mts"
+        ],
+        "mismatch": [],
+        "pass": true
+      },
+      {
+        "name": "uskoci-worker-interview",
+        "version": 12,
+        "verify_jwt": false,
+        "runtimeFiles": 30,
+        "omittedTypeOnlyFiles": [
+          "supabase/functions/_shared/classificationEngine.d.mts",
+          "supabase/functions/_shared/geminiContextCache.d.mts",
+          "supabase/functions/_shared/serviceExecutionInstruction.d.mts",
+          "supabase/functions/_shared/serviceHandoff.d.mts",
+          "supabase/functions/_shared/supabaseKeys.d.mts",
+          "supabase/functions/_shared/workerServiceModeContext.d.mts"
+        ],
+        "mismatch": [],
+        "pass": true
+      },
+      {
+        "name": "uskoci-ai-interview",
+        "version": 12,
+        "verify_jwt": false,
+        "runtimeFiles": 33,
+        "omittedTypeOnlyFiles": [
+          "supabase/functions/_shared/classificationEngine.d.mts",
+          "supabase/functions/_shared/geminiContextCache.d.mts",
+          "supabase/functions/_shared/serviceExecutionInstruction.d.mts",
+          "supabase/functions/_shared/serviceHandoff.d.mts",
+          "supabase/functions/_shared/supabaseKeys.d.mts",
+          "supabase/functions/_shared/workerServiceModeContext.d.mts"
+        ],
+        "mismatch": [],
+        "pass": true
+      }
+    ],
+    "retired": [
+      {
+        "name": "uskoci-taxonomy-postsave-worker",
+        "version": 12,
+        "status": "HTTP_410_DISABLED_STUB"
+      },
+      {
+        "name": "cf-inject-qz3qzv",
+        "version": 3,
+        "status": "HTTP_410_DISABLED_STUB"
+      }
+    ]
+  },
+  "limits": {
+    "live_provider_call": "NOT_PERFORMED",
+    "real_device_push": "NOT_PERFORMED",
+    "device_qualification": "NOT_PERFORMED",
+    "r10": "NOT_ACTIVATED",
+    "public_store_release": "NOT_PERFORMED"
+  },
+  "local_validation": {
+    "build_storage": {
+      "pass": 60,
+      "fail": 0
+    },
+    "typescript": "PASS",
+    "ci_preflight": "PASS",
+    "first_full": {
+      "tests": 3200,
+      "pass": 3191,
+      "fail": 9,
+      "status": "BEFORE_FIXES"
+    },
+    "second_full": {
+      "tests": 3204,
+      "pass": 3203,
+      "fail": 1,
+      "status": "ONE_TEST_FILE_PROCESS_INTERRUPTED",
+      "file": "scripts/wi17-exact-location-agreement-mode.test.cjs"
+    },
+    "interrupted_file_isolated_rerun": {
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "status": "PASS",
+      "source_changed": false
+    },
+    "metadata_wrapper_after_second_full_loaded": {
+      "pass": 4,
+      "fail": 0
+    },
+    "publication_after_manifest_repin": {
+      "pass": 3,
+      "fail": 0
+    },
+    "github_exact_commit_integral_gate": "PENDING"
+  }
+}

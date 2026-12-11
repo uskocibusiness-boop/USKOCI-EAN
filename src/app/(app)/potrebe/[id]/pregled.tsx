@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { attempt as attemptRun, settle as settleAfter } from '../../../../lib/settle';
 import { AppState, Share } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from '../../../../data/appStorage';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { STANJA_POTREBE, type PotrebaProjekcija } from '../../../../contracts/projections';
 import type { Ishod } from '../../../../data/ports';

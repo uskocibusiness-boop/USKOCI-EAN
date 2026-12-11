@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from '../../data/appStorage';
 import { router, useFocusEffect } from 'expo-router';
 import type { PotrebaProjekcija } from '../../contracts/projections';
 import type { NeedLifecycleCommand } from '../../contracts/needLifecycle';

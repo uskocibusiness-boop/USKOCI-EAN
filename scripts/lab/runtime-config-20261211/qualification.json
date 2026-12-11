@@ -1,0 +1,39 @@
+{
+  "scope": "CONFIG_PACKAGE_LOCAL_EXECUTION_AND_NATIVE_READ_ONLY_PREFLIGHT",
+  "recorded_at_utc": "2026-12-11 18:29:38 UTC",
+  "preflight_sha256": "80e7884717a42fa9d697e612a583701090642105ca13cdcd02b142520ff51bea",
+  "native_preflight_before_core": [
+    {
+      "runtime_config_preflight": {
+        "catalog": {
+          "rootId": "a1300000-0000-4000-8000-000000000001",
+          "schema": "CATALOG_TREE_V2",
+          "version": 2,
+          "nodeCount": 369,
+          "catalogFingerprint": "cdd57193ec74a835a930af6ccb3237a6cde34478a172cede71405583bf2ff935"
+        },
+        "closed_gates": {
+          "legal_rows": 0,
+          "active_legal": 0,
+          "retention_sets": 0,
+          "retention_rules": 0,
+          "erasure_bindings": 0
+        },
+        "closure_schema_digest": "6ea37972d4590caf1c06b3a3fffd48e9e9dafcb1756ac18f6fd272e9c7b53a2a",
+        "closure_source_digest": "bfe0e888554eb9a059d082517f19171247ca5db3354af330aa3be7bfcf717685",
+        "config_preflight_pass": true,
+        "closure_erasure_digest": "173f6f19e12c995dec236682e4dca089d759816e39203ed541338d234f2e6d36"
+      }
+    }
+  ],
+  "local": {
+    "command": "node --test scripts/lab-runtime-config.test.cjs",
+    "passed": 9,
+    "failed": 0,
+    "duration_ms": 6611.856178,
+    "fixture_scope": "Scoped PGlite execution of exact generated transactions, actual reference table constraints, 11 captured routines, native policy content hashes, complete pinned V2 catalog, minimal Realtime publication and participant RLS. Auth/closure prerequisites are modeled; not complete R10 or GoTrue/network qualification."
+  },
+  "remote_writes_performed": false,
+  "remote_forward_rollback_replay_performed": false,
+  "requires_parent": "Apply CORE first, rerun preflight, apply forward and readback on the explicitly selected LAB project. Roll CONFIG back before CORE when rehearsing."
+}

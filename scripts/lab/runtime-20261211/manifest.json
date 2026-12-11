@@ -1,0 +1,234 @@
+{
+  "project": "fvyqqudqvizjrxaflhex",
+  "scope": "AI01 + AI04 + AI05; LAB only",
+  "captured_on": "2026-12-11",
+  "r10_qualification": "NOT_ACTIVATED",
+  "preimage": {
+    "source_digest": "bfe0e888554eb9a059d082517f19171247ca5db3354af330aa3be7bfcf717685",
+    "erasure_digest": "173f6f19e12c995dec236682e4dca089d759816e39203ed541338d234f2e6d36",
+    "schema_digest": "6ea37972d4590caf1c06b3a3fffd48e9e9dafcb1756ac18f6fd272e9c7b53a2a"
+  },
+  "native_installed_postimage": {
+    "source_digest": "2b8da32984779e01632e8a3e86b22091aaae1bdd87cc1a90dd4c1d6457f4efa9",
+    "erasure_digest": "07ebf661d72085f8439747d9b600d699623abb02f555ddd78a7f748db0f8506c",
+    "schema_digest": "06750b804278390cf22ec9c7bf827a2bb607f486912db5d88b3178779c203968",
+    "pin_surface_digest": "d17b257002ced440945e5c707dbaee95362e74ea3f86481386fcce751ffdc23b"
+  },
+  "native_qualification": {
+    "probe_sha256": "d76ab2b5fbc6e449a22b1a8af53cffbc09e0b8f0b860b2aa9a9af1c9ca06f0df",
+    "probe_result": "PASS_WITH_FINAL_ROLLBACK",
+    "installed_forward_sha256": "767753e63ee438aab2543a4bd1579ff2c053d9950c674db7b72ae5a68bd7ddd9",
+    "installed_readback": "PASS",
+    "subsequent_change": "Only full new-function metadata and pin-surface guards were sealed from native readback; executable application definitions are unchanged."
+  },
+  "inputs": {
+    "scripts/lab/runtime-20261211/lab-preimages.json": "5d0aec445c2ea703efde153ff4bd3b63c4b19744be79dfe8d5cf6576b0e7bfb9",
+    "scripts/lab/runtime-20261211/erasure-preimage.json": "b582e5063772e6f6f9e9cf1c48e139fadd339be6df54de5fcfd808788bac8280",
+    "scripts/lab/runtime-20261211/native-installed-readback.json": "0d27a54f4a487310c66f3e185c33d24e9daff10e4c784929a7974951c951a123",
+    "scripts/lab/runtime-20261211/resolved-erasure-program.sql": "03470696f55324c8f8fecf8adde7e62569bbf257dfcd4cc677e4019e71a0ae59",
+    "scripts/lab/runtime-20261211/behavioral-probe.sql": "3ebea19711f9b3771a9e05345e9be929fc1e3036017fc6fdc81a49da0a9b5edd",
+    "scripts/lab/runtime-20261211/fixture-native-schema.json": "70f60cda8778ffebeed40f7f3f45a9598f0c41bedc1435260bd52776432652a5",
+    "scripts/lab/build_ai01_last_service_rollback_probe.py": "9ae39272d4783fd87a29237772a1432777263e834a48f9c37dd1fd919a146b30",
+    "scripts/lab/runtime-20261211/resolved-taxonomy-validator.sql": "3d17b29b7effb7e95f22d69124a22cd2c57e0c253c5936f082538a4ccbf640a3",
+    "scripts/lab/runtime-20261211/resolved-pin-location-writer.sql": "cd8218adbb6684c915a72ec73c10e06d3efa4b855dca5e38bfe73be4869ffba5",
+    "scripts/sql/worker_last_service_signed_withdrawal_20261211.candidate.sql": "5a388b82bc21aae80981e2624a9423eca6a76d1eebc087690648e1bffc9c2ccc",
+    "supabase/migrations/20261211010000_need_confirmed_pin_event.sql": "8b9dad978385b7bb09f6edd168829e3e12e94625cac8714dd480feba401185f6",
+    "scripts/sql/ai04_confirmed_pin_durable_result_20261211.candidate.sql": "889a584c07c787925f60f26333ac9fe99d9d2a35c6482a7dbabaea87209165a8",
+    "scripts/sql/ai04_pin_privacy_20261211.candidate.sql": "7f8dc70d0ba53171ab58106bc090a4debe8443bfcbede550f1e26d71f1ce0acd"
+  },
+  "functions": [
+    {
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "signature": "private.taxonomy_review_candidate_projection_v2(text, jsonb, jsonb, uuid, uuid)",
+      "source_md5": "c06ff06f805cf084c5b49d9a6bbc4c2e",
+      "definition_md5": "c0232d179eb6cdaad5f0891f3761dc2f",
+      "new": false
+    },
+    {
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "owner": "postgres",
+      "signature": "public.rpc_prepare_worker_ai_review_taxonomy(uuid, integer, boolean)",
+      "source_md5": "eba412255c99fab9a45b0f4990c65318",
+      "definition_md5": "162fbc4f5b04027143a348136d066649",
+      "new": false
+    },
+    {
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "owner": "postgres",
+      "signature": "public.rpc_prepare_worker_ai_review_taxonomy_confirmed(uuid, integer, boolean, jsonb)",
+      "source_md5": "a5bfab7ca5a9d9b507405e53e5aef3bc",
+      "definition_md5": "2f14cd37758226ce8388fed82a7c4423",
+      "new": false
+    },
+    {
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "signature": "private.worker_provider_capacity_review_v1(uuid, uuid, jsonb)",
+      "source_md5": "db350a2e2d386403d91199883f857e1c",
+      "definition_md5": "6456b7a4ac9d6c86e75215d4d566ace4",
+      "new": false
+    },
+    {
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "signature": "private.taxonomy_validate_capture_v2(jsonb, text, jsonb)",
+      "source_md5": "3c331f631675b7599b1b076198086f7e",
+      "definition_md5": "90c0eb90982c0e6bc17d6df2653fb6fa",
+      "new": false
+    },
+    {
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "signature": "private.taxonomy_commit_signed_capture_v2(uuid, uuid, text, uuid)",
+      "source_md5": "05f488d7dca49de13bb72f77c2651363",
+      "definition_md5": "170bd84f59e6c568607b730be506a8e2",
+      "new": false
+    },
+    {
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "signature": "private.worker_bind_confirmed_review_v1(uuid, uuid, uuid, uuid)",
+      "source_md5": "1bb3056c90a7754147aea8b4a64de321",
+      "definition_md5": "7f1e45a3dabed406dfb7a6255edd2c9b",
+      "new": false
+    },
+    {
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "signature": "private.worker_provider_capacity_bind_review_v1()",
+      "source_md5": "fb818d0be70891c81beaa9e3d5cc872c",
+      "definition_md5": "03c9d8c0b59b2231bd9c5a305bc810d6",
+      "new": false
+    },
+    {
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "owner": "postgres",
+      "signature": "public.rpc_save_worker_ai_review(uuid, text, uuid)",
+      "source_md5": "5778d1408714bfe2c799c5632dbab704",
+      "definition_md5": "8056600d6ef06bb41b3090f65d1181b9",
+      "new": false
+    },
+    {
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "owner": "postgres",
+      "signature": "public.rpc_save_need_location_review(uuid, text, jsonb, boolean)",
+      "source_md5": "00a9ce6d6a11058f28d2bea306da36de",
+      "definition_md5": "df0897147470906e4cbfba2dc4ed5830",
+      "new": false
+    },
+    {
+      "signature": "private.ai_pin_guard_review()",
+      "source_md5": "9bf8afb073de60d0a5fd761339ef09cb",
+      "definition_md5": "de0f90566702dea7a196244a94a66b86",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "new": true,
+      "volatility": "v"
+    },
+    {
+      "signature": "public.rpc_get_ai_confirmed_pin_state(uuid)",
+      "source_md5": "bde34d16e4abcddabf545b7eb21046a8",
+      "definition_md5": "45264355e10702f7db6b727878099ae4",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+      "new": true,
+      "volatility": "s"
+    },
+    {
+      "signature": "public.rpc_ai_store_confirmed_pin_result_service(uuid,uuid,text,text,text,boolean,text,boolean,text)",
+      "source_md5": "b3f2f286555ff7790352fabb27659a33",
+      "definition_md5": "0eec322cba8b65f84995f8b074b40bb0",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "new": true,
+      "volatility": "v"
+    },
+    {
+      "signature": "public.rpc_ai_confirmed_pin_context_service(uuid,uuid,text)",
+      "source_md5": "46101124fb8000dfb38c2e0199f15d4f",
+      "definition_md5": "7f3f1aa0e68936281c5d3be0f02a2f44",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "new": true,
+      "volatility": "s"
+    },
+    {
+      "signature": "public.rpc_ai_complete_confirmed_pin_event_service(uuid,uuid,text,text,text,boolean,text,boolean,text)",
+      "source_md5": "a1d33612f97b51e3b1cf32d4ad39c57a",
+      "definition_md5": "100c19e137e5d5a269c04d174fd92207",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "new": true,
+      "volatility": "v"
+    },
+    {
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "signature": "private.closure_redaction_relations_v5()",
+      "source_md5": "889ae622db938b4eec11f11574cdc2e6",
+      "definition_md5": "edbb65e7c8bd3636e9f2aa86669e7dd1",
+      "new": false
+    },
+    {
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "signature": "private.closure_redaction_scope_v5(text)",
+      "source_md5": "632a348ebb9547b62494bfe06f34efa2",
+      "definition_md5": "b91723291eabf859253b8c7b2a4b679b",
+      "new": false
+    },
+    {
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "signature": "private.closure_redaction_patch_v5(text, jsonb, uuid, uuid)",
+      "source_md5": "cdf9f4e684c56882cb2d3315d512f600",
+      "definition_md5": "d8cd6a8a43af4f255883711044e5ffdb",
+      "new": false
+    },
+    {
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "signature": "private.data_export_dataset_catalog()",
+      "source_md5": "7ad9d13d5b14e04a9da94728c7c64cdf",
+      "definition_md5": "b00d9a38e432b0b4d297e954777d1128",
+      "new": false
+    },
+    {
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "signature": "private.data_export_snapshot(uuid, uuid, jsonb, timestamp with time zone)",
+      "source_md5": "63e9d4933fbb8048ee66d1d8bd038bc5",
+      "definition_md5": "5d414d95b059a573dd6bc5df9cc97b98",
+      "new": false
+    },
+    {
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "signature": "private.retention_ai_source_ready()",
+      "source_md5": "a0df213c64d7423f32139feecb115576",
+      "definition_md5": "b2cf598a558f5c20a6aed0ec0f342ce4",
+      "new": false
+    },
+    {
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "signature": "private.closure_erasure_program_digest_v5()",
+      "source_md5": "6f301fd19cd9a48f25c3452402389287",
+      "definition_md5": "3045944c8875ab9f71a9732ee45db984",
+      "new": false
+    }
+  ],
+  "preserved_functions": [
+    "private.push_suppression(notification_deliveries)",
+    "public.rpc_agreement_mutual_cancel_v1(uuid)",
+    "public.rpc_cancel_agreement(uuid, text)",
+    "public.rpc_cancel_agreement(uuid, text, integer)",
+    "public.rpc_claim_push_transport(text)",
+    "public.rpc_get_public_profile(uuid)",
+    "public.rpc_list_need_candidates(uuid)",
+    "public.rpc_list_need_candidates_page(uuid, integer, timestamp with time zone, uuid)",
+    "public.rpc_propose_mutual_cancel_v1(uuid, integer, text, uuid)"
+  ],
+  "composition_resolution": "Use captured LAB validator plus empty WORKER slot guard; preserve idempotent EXTEND_MODE and retired lexical grammar."
+}

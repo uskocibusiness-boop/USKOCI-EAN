@@ -1,0 +1,1562 @@
+{
+  "schema": "LAB_RUNTIME_REFERENCE_CAPTURE_V1",
+  "captured_at_client_date": "2026-12-11",
+  "source": {
+    "project_ref": "leqcwgzvjsxugfgzdmth",
+    "access": "READ_ONLY"
+  },
+  "target": {
+    "project_ref": "fvyqqudqvizjrxaflhex",
+    "purpose": "ISOLATED_DEVELOPMENT_LAB_NOT_PUBLIC_PRODUCTION"
+  },
+  "lab": {
+    "counts": [
+      {
+        "count": 15,
+        "table_name": "closure_dataset_catalog_v5"
+      },
+      {
+        "count": 1,
+        "table_name": "connection_policy_versions"
+      },
+      {
+        "count": 1,
+        "table_name": "location_market_configs"
+      },
+      {
+        "count": 1,
+        "table_name": "marketplace_config"
+      },
+      {
+        "count": 0,
+        "table_name": "need_fact_registry"
+      },
+      {
+        "count": 0,
+        "table_name": "processor_map_entries"
+      },
+      {
+        "count": 0,
+        "table_name": "processor_map_sets"
+      },
+      {
+        "count": 0,
+        "table_name": "processor_provider_inventory"
+      },
+      {
+        "count": 0,
+        "table_name": "publication_policy_bundles"
+      },
+      {
+        "count": 0,
+        "table_name": "publication_policy_rule_refs"
+      },
+      {
+        "count": 0,
+        "table_name": "push_runtime_readiness"
+      },
+      {
+        "count": 0,
+        "table_name": "retention_data_classes"
+      },
+      {
+        "count": 0,
+        "table_name": "taxonomy_match_scope_control_v1"
+      },
+      {
+        "count": 0,
+        "table_name": "work_taxonomy_aliases"
+      },
+      {
+        "count": 0,
+        "table_name": "work_taxonomy_binding_control_v1"
+      },
+      {
+        "count": 369,
+        "table_name": "work_taxonomy_categories"
+      },
+      {
+        "count": 392,
+        "table_name": "work_taxonomy_category_modes"
+      },
+      {
+        "count": 1,
+        "table_name": "work_taxonomy_control"
+      },
+      {
+        "count": 0,
+        "table_name": "work_taxonomy_legacy_kind_map"
+      },
+      {
+        "count": 0,
+        "table_name": "work_taxonomy_relations"
+      },
+      {
+        "count": 0,
+        "table_name": "work_taxonomy_review_outbox_control_v1"
+      },
+      {
+        "count": 0,
+        "table_name": "work_taxonomy_risk_actions"
+      },
+      {
+        "count": 2,
+        "table_name": "work_taxonomy_risk_rules"
+      },
+      {
+        "count": 0,
+        "table_name": "work_taxonomy_sentence_prefixes"
+      },
+      {
+        "count": 0,
+        "table_name": "work_taxonomy_service_meanings"
+      },
+      {
+        "count": 0,
+        "table_name": "work_taxonomy_service_scopes"
+      },
+      {
+        "count": 0,
+        "table_name": "work_taxonomy_service_verbs"
+      },
+      {
+        "count": 0,
+        "table_name": "work_taxonomy_standard_coverage"
+      }
+    ],
+    "markets": [
+      {
+        "country_code": "RS",
+        "product_status": "BUILDING",
+        "default_timezone": "Europe/Belgrade",
+        "default_language_tag": "sr-Latn-RS",
+        "default_currency_code": "RSD"
+      }
+    ],
+    "need_facts": [],
+    "marketplace_keys": [
+      {
+        "key": "match_v1_dispatch",
+        "md5": "22ecebc181963d3bdcaf923c2a7d3adf",
+        "value_keys": [
+          "owner",
+          "tickBudgetSeconds",
+          "validMinutes",
+          "workerNotifyPerTransaction"
+        ]
+      }
+    ],
+    "taxonomy_control": [
+      {
+        "singleton": true,
+        "updated_at": "2026-12-11T14:31:31.459009+00:00",
+        "catalog_version": 2,
+        "auto_registration_enabled": false,
+        "max_auto_creates_per_hour": 100
+      }
+    ],
+    "connection_policy": [
+      {
+        "version": 1,
+        "created_at": "2026-12-11T14:36:48.006211+00:00",
+        "policy_key": "REQUESTER_SELECTION_V1",
+        "unit_basis": "HEADCOUNT",
+        "charge_mode": "PROMOTIONAL_FREE",
+        "policy_snapshot": {
+          "schema": "CONNECTION_POLICY_V1",
+          "version": 1,
+          "policyKey": "REQUESTER_SELECTION_V1",
+          "unitBasis": "HEADCOUNT",
+          "chargeMode": "PROMOTIONAL_FREE",
+          "beneficiaryRole": "REQUESTER",
+          "platformCostRsd": 0,
+          "activationReason": "SELECTION"
+        },
+        "beneficiary_role": "REQUESTER",
+        "activation_reason": "SELECTION",
+        "platform_cost_rsd": 0
+      }
+    ]
+  },
+  "dev": {
+    "counts": [
+      {
+        "count": 15,
+        "table_name": "closure_dataset_catalog_v5"
+      },
+      {
+        "count": 1,
+        "table_name": "connection_policy_versions"
+      },
+      {
+        "count": 1,
+        "table_name": "location_market_configs"
+      },
+      {
+        "count": 7,
+        "table_name": "marketplace_config"
+      },
+      {
+        "count": 24,
+        "table_name": "need_fact_registry"
+      },
+      {
+        "count": 6,
+        "table_name": "processor_map_entries"
+      },
+      {
+        "count": 2,
+        "table_name": "processor_map_sets"
+      },
+      {
+        "count": 4,
+        "table_name": "processor_provider_inventory"
+      },
+      {
+        "count": 2,
+        "table_name": "publication_policy_bundles"
+      },
+      {
+        "count": 21,
+        "table_name": "publication_policy_rule_refs"
+      },
+      {
+        "count": 1,
+        "table_name": "push_runtime_readiness"
+      },
+      {
+        "count": 15,
+        "table_name": "retention_data_classes"
+      },
+      {
+        "count": 1,
+        "table_name": "taxonomy_match_scope_control_v1"
+      },
+      {
+        "count": 72,
+        "table_name": "work_taxonomy_aliases"
+      },
+      {
+        "count": 1,
+        "table_name": "work_taxonomy_binding_control_v1"
+      },
+      {
+        "count": 610,
+        "table_name": "work_taxonomy_categories"
+      },
+      {
+        "count": 649,
+        "table_name": "work_taxonomy_category_modes"
+      },
+      {
+        "count": 1,
+        "table_name": "work_taxonomy_control"
+      },
+      {
+        "count": 11,
+        "table_name": "work_taxonomy_legacy_kind_map"
+      },
+      {
+        "count": 4,
+        "table_name": "work_taxonomy_relations"
+      },
+      {
+        "count": 1,
+        "table_name": "work_taxonomy_review_outbox_control_v1"
+      },
+      {
+        "count": 19,
+        "table_name": "work_taxonomy_risk_actions"
+      },
+      {
+        "count": 2,
+        "table_name": "work_taxonomy_risk_rules"
+      },
+      {
+        "count": 0,
+        "table_name": "work_taxonomy_sentence_prefixes"
+      },
+      {
+        "count": 0,
+        "table_name": "work_taxonomy_service_meanings"
+      },
+      {
+        "count": 0,
+        "table_name": "work_taxonomy_service_scopes"
+      },
+      {
+        "count": 0,
+        "table_name": "work_taxonomy_service_verbs"
+      },
+      {
+        "count": 56,
+        "table_name": "work_taxonomy_standard_coverage"
+      }
+    ],
+    "markets": [
+      {
+        "country_code": "RS",
+        "product_status": "BUILDING",
+        "default_timezone": "Europe/Belgrade",
+        "default_language_tag": "sr-Latn-RS",
+        "default_currency_code": "RSD"
+      }
+    ],
+    "need_facts": [
+      {
+        "fact_key": "need.access_notes",
+        "material": true,
+        "value_type": "TEXT",
+        "target_owner": "need_sensitive.access_notes",
+        "privacy_class": "PRIVATE",
+        "schema_version": "NEED_FACT_V2",
+        "required_for_draft": false
+      },
+      {
+        "fact_key": "need.category",
+        "material": true,
+        "value_type": "TEXT",
+        "target_owner": "needs.category",
+        "privacy_class": "PUBLIC",
+        "schema_version": "NEED_FACT_V2",
+        "required_for_draft": true
+      },
+      {
+        "fact_key": "need.critical_conditions",
+        "material": true,
+        "value_type": "TEXT_ARRAY",
+        "target_owner": "need_requirement_details.critical_conditions",
+        "privacy_class": "PUBLIC",
+        "schema_version": "NEED_FACT_V2",
+        "required_for_draft": false
+      },
+      {
+        "fact_key": "need.description",
+        "material": true,
+        "value_type": "TEXT",
+        "target_owner": "needs.description",
+        "privacy_class": "PUBLIC",
+        "schema_version": "NEED_FACT_V2",
+        "required_for_draft": true
+      },
+      {
+        "fact_key": "need.ends_at",
+        "material": true,
+        "value_type": "TIMESTAMPTZ",
+        "target_owner": "needs.ends_at",
+        "privacy_class": "PUBLIC",
+        "schema_version": "NEED_FACT_V2",
+        "required_for_draft": false
+      },
+      {
+        "fact_key": "need.exact_address",
+        "material": true,
+        "value_type": "TEXT",
+        "target_owner": "need_sensitive.exact_address",
+        "privacy_class": "PRIVATE",
+        "schema_version": "NEED_FACT_V2",
+        "required_for_draft": false
+      },
+      {
+        "fact_key": "need.handoff",
+        "material": true,
+        "value_type": "OBJECT",
+        "target_owner": "need_requirement_details.handoff",
+        "privacy_class": "PUBLIC",
+        "schema_version": "NEED_FACT_V2",
+        "required_for_draft": false
+      },
+      {
+        "fact_key": "need.minimum_experience_years",
+        "material": true,
+        "value_type": "INTEGER",
+        "target_owner": "needs.minimum_experience_years",
+        "privacy_class": "PUBLIC",
+        "schema_version": "NEED_FACT_V2",
+        "required_for_draft": false
+      },
+      {
+        "fact_key": "need.people_needed",
+        "material": true,
+        "value_type": "INTEGER",
+        "target_owner": "needs.required_slots",
+        "privacy_class": "PUBLIC",
+        "schema_version": "NEED_FACT_V2",
+        "required_for_draft": true
+      },
+      {
+        "fact_key": "need.price_basis",
+        "material": true,
+        "value_type": "ENUM",
+        "target_owner": "needs.price_basis",
+        "privacy_class": "PUBLIC",
+        "schema_version": "NEED_FACT_V2",
+        "required_for_draft": false
+      },
+      {
+        "fact_key": "need.price_mode",
+        "material": true,
+        "value_type": "ENUM",
+        "target_owner": "needs.mode",
+        "privacy_class": "PUBLIC",
+        "schema_version": "NEED_FACT_V2",
+        "required_for_draft": true
+      },
+      {
+        "fact_key": "need.price_rsd",
+        "material": true,
+        "value_type": "INTEGER",
+        "target_owner": "needs.requester_price_rsd",
+        "privacy_class": "PUBLIC",
+        "schema_version": "NEED_FACT_V2",
+        "required_for_draft": false
+      },
+      {
+        "fact_key": "need.public_photo_paths",
+        "material": true,
+        "value_type": "TEXT_ARRAY",
+        "target_owner": "needs.public_photo_paths",
+        "privacy_class": "PUBLIC",
+        "schema_version": "NEED_FACT_V2",
+        "required_for_draft": false
+      },
+      {
+        "fact_key": "need.required_licenses",
+        "material": true,
+        "value_type": "TEXT_ARRAY",
+        "target_owner": "needs.required_licenses",
+        "privacy_class": "PUBLIC",
+        "schema_version": "NEED_FACT_V2",
+        "required_for_draft": false
+      },
+      {
+        "fact_key": "need.required_skills",
+        "material": true,
+        "value_type": "TEXT_ARRAY",
+        "target_owner": "needs.required_skills",
+        "privacy_class": "PUBLIC",
+        "schema_version": "NEED_FACT_V2",
+        "required_for_draft": false
+      },
+      {
+        "fact_key": "need.required_tools",
+        "material": true,
+        "value_type": "TEXT_ARRAY",
+        "target_owner": "needs.required_tools",
+        "privacy_class": "PUBLIC",
+        "schema_version": "NEED_FACT_V2",
+        "required_for_draft": false
+      },
+      {
+        "fact_key": "need.required_vehicles",
+        "material": true,
+        "value_type": "TEXT_ARRAY",
+        "target_owner": "needs.required_vehicles",
+        "privacy_class": "PUBLIC",
+        "schema_version": "NEED_FACT_V2",
+        "required_for_draft": false
+      },
+      {
+        "fact_key": "need.resolved_location",
+        "material": true,
+        "value_type": "OBJECT",
+        "target_owner": "need_sensitive.resolved_location",
+        "privacy_class": "PRIVATE",
+        "schema_version": "NEED_FACT_V2",
+        "required_for_draft": false
+      },
+      {
+        "fact_key": "need.schedule_kind",
+        "material": true,
+        "value_type": "ENUM",
+        "target_owner": "needs.schedule_kind",
+        "privacy_class": "PUBLIC",
+        "schema_version": "NEED_FACT_V2",
+        "required_for_draft": true
+      },
+      {
+        "fact_key": "need.starts_at",
+        "material": true,
+        "value_type": "TIMESTAMPTZ",
+        "target_owner": "needs.starts_at",
+        "privacy_class": "PUBLIC",
+        "schema_version": "NEED_FACT_V2",
+        "required_for_draft": false
+      },
+      {
+        "fact_key": "need.task_country_code",
+        "material": true,
+        "value_type": "TEXT",
+        "target_owner": "needs.task_country_code",
+        "privacy_class": "PUBLIC",
+        "schema_version": "NEED_FACT_V2",
+        "required_for_draft": true
+      },
+      {
+        "fact_key": "need.task_geography",
+        "material": true,
+        "value_type": "OBJECT",
+        "target_owner": "need_geography.public_topology",
+        "privacy_class": "PUBLIC",
+        "schema_version": "NEED_FACT_V2",
+        "required_for_draft": true
+      },
+      {
+        "fact_key": "need.title",
+        "material": true,
+        "value_type": "TEXT",
+        "target_owner": "needs.title",
+        "privacy_class": "PUBLIC",
+        "schema_version": "NEED_FACT_V2",
+        "required_for_draft": true
+      },
+      {
+        "fact_key": "need.verified_identity_required",
+        "material": true,
+        "value_type": "BOOLEAN",
+        "target_owner": "needs.verified_identity_required",
+        "privacy_class": "PUBLIC",
+        "schema_version": "NEED_FACT_V2",
+        "required_for_draft": false
+      }
+    ],
+    "marketplace_keys": [
+      {
+        "key": "match_v1_dispatch",
+        "md5": "22ecebc181963d3bdcaf923c2a7d3adf",
+        "value_keys": [
+          "owner",
+          "tickBudgetSeconds",
+          "validMinutes",
+          "workerNotifyPerTransaction"
+        ]
+      },
+      {
+        "key": "platform_payments",
+        "md5": "36bf43baa7ec09a937df2f5e5d181805",
+        "value_keys": [
+          "enabled",
+          "schema"
+        ]
+      },
+      {
+        "key": "platform_price_head",
+        "md5": "39a74e49c37e08bca7b0a212c3c4288d",
+        "value_keys": [
+          "heads",
+          "schema"
+        ]
+      },
+      {
+        "key": "platform_price:CONNECTION:000001",
+        "md5": "d273b8384c291de8f08f78b58baa5e6c",
+        "value_keys": [
+          "amountMinor",
+          "currency",
+          "effectiveAt",
+          "payerRole",
+          "previousSha256",
+          "product",
+          "recordedAt",
+          "schema",
+          "sha256",
+          "unitBasis",
+          "version"
+        ]
+      },
+      {
+        "key": "platform_price:URGENT_BOOST:000001",
+        "md5": "fb251651ad4c1d6ab57a7cf33ce787eb",
+        "value_keys": [
+          "amountMinor",
+          "currency",
+          "effectiveAt",
+          "payerRole",
+          "previousSha256",
+          "product",
+          "recordedAt",
+          "schema",
+          "sha256",
+          "unitBasis",
+          "version"
+        ]
+      },
+      {
+        "key": "profile_trust_visibility",
+        "md5": "ffb0aba0dc5dacc643d3345220b3f02c",
+        "value_keys": [
+          "mode",
+          "owner",
+          "schema"
+        ]
+      },
+      {
+        "key": "received_reviews_detail",
+        "md5": "d57d65d1abf28652ae310720a3ecc8cf",
+        "value_keys": [
+          "mode",
+          "owner",
+          "schema"
+        ]
+      }
+    ],
+    "taxonomy_control": [
+      {
+        "singleton": true,
+        "updated_at": "2026-12-09T19:52:03.816244+00:00",
+        "catalog_version": 43,
+        "auto_registration_enabled": false,
+        "max_auto_creates_per_hour": 100
+      }
+    ],
+    "connection_policy": [
+      {
+        "version": 1,
+        "created_at": "2026-09-06T10:20:21.554839+00:00",
+        "policy_key": "REQUESTER_SELECTION_V1",
+        "unit_basis": "HEADCOUNT",
+        "charge_mode": "PROMOTIONAL_FREE",
+        "policy_snapshot": {
+          "schema": "CONNECTION_POLICY_V1",
+          "version": 1,
+          "policyKey": "REQUESTER_SELECTION_V1",
+          "unitBasis": "HEADCOUNT",
+          "chargeMode": "PROMOTIONAL_FREE",
+          "beneficiaryRole": "REQUESTER",
+          "platformCostRsd": 0,
+          "activationReason": "SELECTION"
+        },
+        "beneficiary_role": "REQUESTER",
+        "activation_reason": "SELECTION",
+        "platform_cost_rsd": 0
+      }
+    ]
+  },
+  "lab_consumers": {
+    "enums": null,
+    "consumers": [
+      {
+        "funcs": [
+          "private.closure_binding_v5()",
+          "private.closure_erasure_program_digest_v5()"
+        ],
+        "table_name": "closure_dataset_catalog_v5"
+      },
+      {
+        "funcs": [
+          "private.require_connection_activation_for_new_agreement()",
+          "public.rpc_select_response(p_need_id uuid, p_need_revision integer, p_response_id uuid, p_response_version integer, p_content_hash text, p_client_request_id text)"
+        ],
+        "table_name": "connection_policy_versions"
+      },
+      {
+        "funcs": [
+          "private.ai_task_review_policy(country text)",
+          "private.guard_need_write()",
+          "private.need_publication_context(p_need_id uuid, p_expected_revision integer, p_owner uuid)",
+          "private.require_location_country(value jsonb)",
+          "private.stage_task_replacement(p_conversation_id uuid, p_requester_profile_id uuid, p_client_request_id text, p_replacement jsonb)",
+          "public.rpc_accept_ai_task_review(p_review_id uuid, p_displayed_content_digest text, p_client_request_id uuid)",
+          "public.rpc_claim_ai_task_review_evaluation_service(p_account_id uuid, p_review_id uuid, p_need_id uuid, p_need_revision integer, p_binding jsonb)",
+          "public.rpc_complete_ai_task_review_evaluation_service(p_account_id uuid, p_review_id uuid, p_attempt_id uuid, p_outcome text, p_rule_ids text[], p_safe_reason_codes text[], p_provider_ref text, p_model_ref text, p_not_ready_code text)",
+          "public.rpc_confirm_need_edit_from_review(p_need_id uuid, p_expected_revision integer, p_conversation_id uuid, p_client_request_id text)",
+          "public.rpc_list_location_markets()",
+          "public.rpc_prepare_ai_task_review_taxonomy(p_conversation_id uuid, p_response_deadline timestamp with time zone, p_location jsonb)",
+          "public.rpc_publish_accepted_ai_task_review(p_review_id uuid, p_client_request_id uuid)",
+          "public.rpc_save_need_draft_from_review(p_conversation_id uuid, p_requester_profile_id uuid, p_client_request_id text)"
+        ],
+        "table_name": "location_market_configs"
+      },
+      {
+        "funcs": [
+          "private.dispatch_next_wave(nid uuid)",
+          "private.dispatch_tick(p_batch integer, p_at timestamp with time zone)",
+          "private.platform_payments_enabled()",
+          "private.platform_price_add_version(p_product text, p_expected_latest_version integer, p_amount_minor bigint, p_payer_role text, p_unit_basis text, p_effective_at timestamp with time zone, p_currency text)",
+          "private.platform_price_versions()",
+          "private.profile_trust_visibility_v1()",
+          "private.received_reviews_detail_v1()"
+        ],
+        "table_name": "marketplace_config"
+      },
+      {
+        "funcs": [
+          "private.ai_need_turn_context(p_conversation_id uuid)",
+          "private.guard_ai_fact_schema()",
+          "private.stage_task_replacement(p_conversation_id uuid, p_requester_profile_id uuid, p_client_request_id text, p_replacement jsonb)",
+          "private.validate_need_v2_fact(p_key text, p_value jsonb)",
+          "private.validate_need_v2_fact_pre_fastest_retirement(p_key text, p_value jsonb)",
+          "public.rpc_ai_apply_interview_turn_v2_service(p_account_id uuid, p_conversation_id uuid, p_user_message text, p_assistant_message text, p_safety text, p_proposals jsonb)",
+          "public.rpc_ai_correct_fact_v2(p_fact_id uuid, p_value jsonb, p_display_value text)",
+          "public.rpc_ai_need_review_v2(p_conversation_id uuid)",
+          "public.rpc_ai_open_need_edit_conversation_v2(p_need_id uuid)",
+          "public.rpc_confirm_need_edit_from_review(p_need_id uuid, p_expected_revision integer, p_conversation_id uuid, p_client_request_id text)",
+          "public.rpc_prepare_ai_task_review_taxonomy(p_conversation_id uuid, p_response_deadline timestamp with time zone, p_location jsonb)",
+          "public.rpc_save_need_draft_from_review(p_conversation_id uuid, p_requester_profile_id uuid, p_client_request_id text)"
+        ],
+        "table_name": "need_fact_registry"
+      },
+      {
+        "funcs": [
+          "public.rpc_get_processor_map_status()",
+          "public.rpc_publish_processor_map(p_map_version text, p_counsel_reference text, p_effective_at timestamp with time zone, p_entries jsonb)"
+        ],
+        "table_name": "processor_map_entries"
+      },
+      {
+        "funcs": [
+          "public.rpc_get_processor_map_status()",
+          "public.rpc_publish_processor_map(p_map_version text, p_counsel_reference text, p_effective_at timestamp with time zone, p_entries jsonb)"
+        ],
+        "table_name": "processor_map_sets"
+      },
+      {
+        "funcs": [
+          "public.rpc_get_processor_map_status()",
+          "public.rpc_publish_processor_map(p_map_version text, p_counsel_reference text, p_effective_at timestamp with time zone, p_entries jsonb)"
+        ],
+        "table_name": "processor_provider_inventory"
+      },
+      {
+        "funcs": [
+          "private.ai_task_review_policy(country text)",
+          "private.current_publication_policy_bundle(p_policy_id text, p_jurisdiction text, p_at timestamp with time zone)",
+          "private.need_publication_context(p_need_id uuid, p_expected_revision integer, p_owner uuid)",
+          "private.publication_policy_bundle_ready(p_bundle_id uuid, p_jurisdiction text, p_at timestamp with time zone)",
+          "private.publication_policy_document(p_bundle_id uuid)",
+          "private.qa_ai_assert_actor(a uuid, nid uuid, rev integer, qid uuid, t text)",
+          "private.qa_ai_source(nid uuid, rev integer, qid uuid)",
+          "private.rpc_ru4b_record_policy_decision_service(p_subject_kind text, p_need_id uuid, p_need_revision integer, p_question_id uuid, p_content_fingerprint text, p_policy_bundle_id uuid, p_outcome text, p_safe_reason_codes text[], p_decision_source text, p_service_provenance jsonb)",
+          "private.ru4b_has_exact_policy_allow(p_subject_kind text, p_need_id uuid, p_need_revision integer, p_question_id uuid, p_content_fingerprint text)",
+          "public.rpc_accept_ai_task_review(p_review_id uuid, p_displayed_content_digest text, p_client_request_id uuid)",
+          "public.rpc_claim_ai_task_review_evaluation_service(p_account_id uuid, p_review_id uuid, p_need_id uuid, p_need_revision integer, p_binding jsonb)",
+          "public.rpc_complete_ai_task_review_evaluation_service(p_account_id uuid, p_review_id uuid, p_attempt_id uuid, p_outcome text, p_rule_ids text[], p_safe_reason_codes text[], p_provider_ref text, p_model_ref text, p_not_ready_code text)",
+          "public.rpc_prepare_ai_task_review_taxonomy(p_conversation_id uuid, p_response_deadline timestamp with time zone, p_location jsonb)",
+          "public.rpc_publish_accepted_ai_task_review(p_review_id uuid, p_client_request_id uuid)",
+          "public.rpc_publish_need_canonical(p_need_id uuid, p_expected_revision integer, p_decision_sequence bigint, p_response_deadline timestamp with time zone, p_client_request_id text)",
+          "public.rpc_record_need_publication_decision_service(p_need_id uuid, p_expected_revision integer, p_policy_id text, p_jurisdiction text, p_outcome text, p_rule_ids text[], p_decision_source text, p_safe_reason_codes text[], p_provider_ref text, p_model_ref text, p_reviewer_provenance jsonb, p_service_provenance jsonb)"
+        ],
+        "table_name": "publication_policy_bundles"
+      },
+      {
+        "funcs": [
+          "private.ai_task_review_policy(country text)",
+          "private.need_publication_context(p_need_id uuid, p_expected_revision integer, p_owner uuid)",
+          "private.publication_policy_document(p_bundle_id uuid)",
+          "private.qa_ai_assert_actor(a uuid, nid uuid, rev integer, qid uuid, t text)",
+          "private.rpc_ru4b_record_policy_decision_service(p_subject_kind text, p_need_id uuid, p_need_revision integer, p_question_id uuid, p_content_fingerprint text, p_policy_bundle_id uuid, p_outcome text, p_safe_reason_codes text[], p_decision_source text, p_service_provenance jsonb)",
+          "private.ru4b_has_exact_policy_allow(p_subject_kind text, p_need_id uuid, p_need_revision integer, p_question_id uuid, p_content_fingerprint text)",
+          "public.rpc_accept_ai_task_review(p_review_id uuid, p_displayed_content_digest text, p_client_request_id uuid)",
+          "public.rpc_claim_ai_task_review_evaluation_service(p_account_id uuid, p_review_id uuid, p_need_id uuid, p_need_revision integer, p_binding jsonb)",
+          "public.rpc_complete_ai_task_review_evaluation_service(p_account_id uuid, p_review_id uuid, p_attempt_id uuid, p_outcome text, p_rule_ids text[], p_safe_reason_codes text[], p_provider_ref text, p_model_ref text, p_not_ready_code text)",
+          "public.rpc_prepare_ai_task_review_taxonomy(p_conversation_id uuid, p_response_deadline timestamp with time zone, p_location jsonb)",
+          "public.rpc_publish_accepted_ai_task_review(p_review_id uuid, p_client_request_id uuid)",
+          "public.rpc_publish_need_canonical(p_need_id uuid, p_expected_revision integer, p_decision_sequence bigint, p_response_deadline timestamp with time zone, p_client_request_id text)",
+          "public.rpc_record_need_publication_decision_service(p_need_id uuid, p_expected_revision integer, p_policy_id text, p_jurisdiction text, p_outcome text, p_rule_ids text[], p_decision_source text, p_safe_reason_codes text[], p_provider_ref text, p_model_ref text, p_reviewer_provenance jsonb, p_service_provenance jsonb)"
+        ],
+        "table_name": "publication_policy_rule_refs"
+      },
+      {
+        "funcs": [
+          "public.rpc_get_push_readiness()",
+          "public.rpc_record_push_readiness(p_sender_version text, p_observation text)"
+        ],
+        "table_name": "push_runtime_readiness"
+      },
+      {
+        "funcs": [
+          "private.claim_retention_job(p_account_id uuid)",
+          "private.closure_binding_v5()",
+          "private.data_export_lock(p_receipt_id uuid, p_account_id uuid, p_skip_locked boolean)",
+          "private.data_export_policy_binding()",
+          "private.execute_retention_job(p_job_id uuid, p_attempt_id uuid)",
+          "private.retention_execution_binding()",
+          "public.rpc_get_retention_execution_status()",
+          "public.rpc_get_retention_policy_status()",
+          "public.rpc_publish_retention_policy(p_policy_version text, p_counsel_reference text, p_effective_at timestamp with time zone, p_rules jsonb)"
+        ],
+        "table_name": "retention_data_classes"
+      },
+      {
+        "funcs": [],
+        "table_name": "taxonomy_match_scope_control_v1"
+      },
+      {
+        "funcs": [
+          "private.needs_sync_taxonomy_category_trigger_fn()",
+          "private.sync_worker_skills_to_taxonomy_capabilities(p_account_id uuid, p_skills text[])",
+          "private.taxonomy_admission_fingerprint_v1()",
+          "private.taxonomy_ai_catalog_context_v1(p_execution_location_mode text, p_limit integer, p_after_key text)",
+          "private.taxonomy_validate_capture_v2(p_capture jsonb, p_purpose text, p_expected jsonb)",
+          "private.worker_bind_confirmed_review_v1(p_owner_account_id uuid, p_request_key uuid, p_source_review_id uuid, p_profile_id uuid)",
+          "private.worker_remote_only_activation_ready_v1(p_account uuid, p_skills text[])",
+          "public.rpc_get_worker_execution_modes(p_worker_profile_id uuid, p_include_provider_capacity boolean)",
+          "public.rpc_taxonomy_fetch_snapshot_if_changed_v1(p_known_content_stamp text)",
+          "public.rpc_taxonomy_fetch_snapshot_v1(p_generation integer)",
+          "public.rpc_taxonomy_query_catalog_service(p_query jsonb)"
+        ],
+        "table_name": "work_taxonomy_aliases"
+      },
+      {
+        "funcs": [
+          "public.rpc_taxonomy_bind_ready_reviews_service(p_limit integer)"
+        ],
+        "table_name": "work_taxonomy_binding_control_v1"
+      },
+      {
+        "funcs": [
+          "private.ai_need_turn_context(p_conversation_id uuid)",
+          "private.complete_worker_profile_v1(p_profile_id uuid, p_review_id uuid, p_displayed_digest text)",
+          "private.need_service_path_categories_v1(p_need_id uuid)",
+          "private.needs_sync_taxonomy_category_trigger_fn()",
+          "private.provider_service_categories_v1(a uuid)",
+          "private.sync_worker_skills_to_taxonomy_capabilities(p_account_id uuid, p_skills text[])",
+          "private.taxonomy_admission_fingerprint_v1()",
+          "private.taxonomy_ai_catalog_context_v1(p_execution_location_mode text, p_limit integer, p_after_key text)",
+          "private.taxonomy_apply_reviewed_capture_v2(p_capture jsonb, p_purpose text, p_expected jsonb, p_request_key uuid)",
+          "private.taxonomy_browse_children_v1(p_scope text, p_parent_id uuid, p_limit integer, p_offset integer)",
+          "private.taxonomy_catalog_snapshot_v2()",
+          "private.taxonomy_category_path_valid_v1(p_category_id uuid)",
+          "private.taxonomy_check_standard_coverage_v1()",
+          "private.taxonomy_queue_review_after_save_v1()",
+          "private.taxonomy_requirement_tier_inherited_v1(p_req uuid, p_worker_account_id uuid)",
+          "private.taxonomy_review_candidate_projection_v2(p_purpose text, p_services jsonb, p_service_modes jsonb, p_owner_account_id uuid, p_conversation_id uuid)",
+          "private.taxonomy_service_meaning_ids_v1(p_label text)",
+          "private.taxonomy_service_needs_disambiguation_v1(p_label text)",
+          "private.taxonomy_service_path_witness_v2(p_category_id uuid, p_scope text)",
+          "private.taxonomy_turn_category_identity_v1(p_category uuid)",
+          "private.taxonomy_validate_capture_v2(p_capture jsonb, p_purpose text, p_expected jsonb)",
+          "private.worker_ai_service_mode_context_v1(p_account_id uuid, p_conversation_id uuid)",
+          "private.worker_bind_confirmed_review_v1(p_owner_account_id uuid, p_request_key uuid, p_source_review_id uuid, p_profile_id uuid)",
+          "private.worker_provider_capacity_review_v1(a uuid, c uuid, doc jsonb)",
+          "private.worker_remote_only_activation_ready_v1(p_account uuid, p_skills text[])",
+          "public.discovery_for_me_categories_v1()",
+          "public.rpc_accept_ai_task_review(p_review_id uuid, p_displayed_content_digest text, p_client_request_id uuid)",
+          "public.rpc_get_worker_execution_modes(p_worker_profile_id uuid, p_include_provider_capacity boolean)",
+          "public.rpc_prepare_ai_task_review_taxonomy(p_conversation_id uuid, p_response_deadline timestamp with time zone, p_location jsonb)",
+          "public.rpc_prepare_worker_ai_review_taxonomy(p_conversation_id uuid, p_expected_revision integer, p_activate boolean)",
+          "public.rpc_prepare_worker_ai_review_taxonomy_confirmed(p_conversation_id uuid, p_expected_revision integer, p_activate boolean, p_selected_modes jsonb)",
+          "public.rpc_publish_accepted_ai_task_review(p_review_id uuid, p_client_request_id uuid)",
+          "public.rpc_save_worker_ai_review(p_review_id uuid, p_displayed_digest text, p_client_request_id uuid)",
+          "public.rpc_taxonomy_assign_worker_categories_service(p_worker_account_id uuid, p_category_ids uuid[])",
+          "public.rpc_taxonomy_bind_reviewed_need_service(p_owner_account_id uuid, p_request_key uuid, p_source_review_id uuid, p_need_id uuid, p_need_revision integer)",
+          "public.rpc_taxonomy_fetch_snapshot_if_changed_v1(p_known_content_stamp text)",
+          "public.rpc_taxonomy_fetch_snapshot_v1(p_generation integer)",
+          "public.rpc_taxonomy_query_catalog_service(p_query jsonb)",
+          "public.rpc_taxonomy_reconcile_reviewed_outbox_service(p_limit integer)",
+          "public.rpc_worker_service_from_application(p_expected_user_id uuid, p_application_id uuid, p_worker_profile_id uuid, p_prepare boolean)",
+          "public.rpc_worker_service_from_application(p_expected_user_id uuid, p_application_id uuid, p_worker_profile_id uuid, p_expected_application_version integer, p_prepare boolean)",
+          "public.rpc_worker_service_from_application(p_expected_user_id uuid, p_application_id uuid, p_worker_profile_id uuid, p_expected_application_version integer, p_prepare boolean, p_execution_modes text[], p_provider_capacity text, p_expected_capacity_revision integer, p_expected_category_id uuid, p_expected_service_label text)"
+        ],
+        "table_name": "work_taxonomy_categories"
+      },
+      {
+        "funcs": [
+          "private.provider_service_categories_v1(a uuid)",
+          "private.sync_worker_skills_to_taxonomy_capabilities(p_account_id uuid, p_skills text[])",
+          "private.taxonomy_admission_fingerprint_v1()",
+          "private.taxonomy_ai_catalog_context_v1(p_execution_location_mode text, p_limit integer, p_after_key text)",
+          "private.taxonomy_apply_reviewed_capture_v2(p_capture jsonb, p_purpose text, p_expected jsonb, p_request_key uuid)",
+          "private.taxonomy_browse_children_v1(p_scope text, p_parent_id uuid, p_limit integer, p_offset integer)",
+          "private.taxonomy_catalog_snapshot_v2()",
+          "private.taxonomy_check_standard_coverage_v1()",
+          "private.taxonomy_requirement_tier_inherited_v1(p_req uuid, p_worker_account_id uuid)",
+          "private.taxonomy_review_candidate_projection_v2(p_purpose text, p_services jsonb, p_service_modes jsonb, p_owner_account_id uuid, p_conversation_id uuid)",
+          "private.taxonomy_service_path_witness_v2(p_category_id uuid, p_scope text)",
+          "private.worker_ai_service_mode_context_v1(p_account_id uuid, p_conversation_id uuid)",
+          "private.worker_bind_confirmed_review_v1(p_owner_account_id uuid, p_request_key uuid, p_source_review_id uuid, p_profile_id uuid)",
+          "private.worker_remote_only_activation_ready_v1(p_account uuid, p_skills text[])",
+          "public.rpc_get_worker_execution_modes(p_worker_profile_id uuid, p_include_provider_capacity boolean)",
+          "public.rpc_taxonomy_bind_reviewed_need_service(p_owner_account_id uuid, p_request_key uuid, p_source_review_id uuid, p_need_id uuid, p_need_revision integer)",
+          "public.rpc_taxonomy_fetch_snapshot_if_changed_v1(p_known_content_stamp text)",
+          "public.rpc_taxonomy_fetch_snapshot_v1(p_generation integer)",
+          "public.rpc_taxonomy_query_catalog_service(p_query jsonb)",
+          "public.rpc_worker_service_from_application(p_expected_user_id uuid, p_application_id uuid, p_worker_profile_id uuid, p_prepare boolean)",
+          "public.rpc_worker_service_from_application(p_expected_user_id uuid, p_application_id uuid, p_worker_profile_id uuid, p_expected_application_version integer, p_prepare boolean)",
+          "public.rpc_worker_service_from_application(p_expected_user_id uuid, p_application_id uuid, p_worker_profile_id uuid, p_expected_application_version integer, p_prepare boolean, p_execution_modes text[], p_provider_capacity text, p_expected_capacity_revision integer, p_expected_category_id uuid, p_expected_service_label text)"
+        ],
+        "table_name": "work_taxonomy_category_modes"
+      },
+      {
+        "funcs": [
+          "private.ai_complete_need_turn_v2_core(p_account_id uuid, p_conversation_id uuid, p_client_request_id uuid, p_attempt_id uuid, p_user_message text, p_assistant_message text, p_safety text, p_proposals jsonb, p_capture_schedule_continuity boolean)",
+          "private.complete_worker_profile_v1(p_profile_id uuid, p_review_id uuid, p_displayed_digest text)",
+          "private.taxonomy_ai_catalog_context_v1(p_execution_location_mode text, p_limit integer, p_after_key text)",
+          "private.taxonomy_apply_reviewed_capture_v2(p_capture jsonb, p_purpose text, p_expected jsonb, p_request_key uuid)",
+          "private.taxonomy_catalog_snapshot_v2()",
+          "private.taxonomy_lock_bound_catalog_v2(p_version bigint, p_fingerprint text)",
+          "public.rpc_accept_ai_task_review(p_review_id uuid, p_displayed_content_digest text, p_client_request_id uuid)",
+          "public.rpc_save_worker_ai_review(p_review_id uuid, p_displayed_digest text, p_client_request_id uuid)",
+          "public.rpc_taxonomy_fetch_snapshot_if_changed_v1(p_known_content_stamp text)",
+          "public.rpc_taxonomy_fetch_snapshot_v1(p_generation integer)",
+          "public.rpc_taxonomy_query_catalog_service(p_query jsonb)",
+          "public.rpc_worker_service_from_application(p_expected_user_id uuid, p_application_id uuid, p_worker_profile_id uuid, p_expected_application_version integer, p_prepare boolean, p_execution_modes text[], p_provider_capacity text, p_expected_capacity_revision integer, p_expected_category_id uuid, p_expected_service_label text)",
+          "public.rpc_worker_service_from_application(p_expected_user_id uuid, p_application_id uuid, p_worker_profile_id uuid, p_expected_application_version integer, p_prepare boolean)",
+          "public.rpc_worker_service_from_application(p_expected_user_id uuid, p_application_id uuid, p_worker_profile_id uuid, p_prepare boolean)"
+        ],
+        "table_name": "work_taxonomy_control"
+      },
+      {
+        "funcs": [],
+        "table_name": "work_taxonomy_legacy_kind_map"
+      },
+      {
+        "funcs": [
+          "private.taxonomy_requirement_tier_inherited_v1(p_req uuid, p_worker_account_id uuid)"
+        ],
+        "table_name": "work_taxonomy_relations"
+      },
+      {
+        "funcs": [
+          "private.taxonomy_queue_review_after_save_v1()",
+          "public.rpc_taxonomy_reconcile_reviewed_outbox_service(p_limit integer)"
+        ],
+        "table_name": "work_taxonomy_review_outbox_control_v1"
+      },
+      {
+        "funcs": [],
+        "table_name": "work_taxonomy_risk_actions"
+      },
+      {
+        "funcs": [
+          "private.taxonomy_apply_reviewed_capture_v2(p_capture jsonb, p_purpose text, p_expected jsonb, p_request_key uuid)"
+        ],
+        "table_name": "work_taxonomy_risk_rules"
+      },
+      {
+        "funcs": [],
+        "table_name": "work_taxonomy_sentence_prefixes"
+      },
+      {
+        "funcs": [
+          "private.taxonomy_service_meaning_ids_v1(p_label text)"
+        ],
+        "table_name": "work_taxonomy_service_meanings"
+      },
+      {
+        "funcs": [
+          "private.taxonomy_service_meaning_ids_v1(p_label text)"
+        ],
+        "table_name": "work_taxonomy_service_scopes"
+      },
+      {
+        "funcs": [
+          "private.taxonomy_service_meaning_ids_v1(p_label text)",
+          "private.taxonomy_service_needs_disambiguation_v1(p_label text)"
+        ],
+        "table_name": "work_taxonomy_service_verbs"
+      },
+      {
+        "funcs": [
+          "private.taxonomy_requirement_tier_inherited_v1(p_req uuid, p_worker_account_id uuid)"
+        ],
+        "table_name": "work_taxonomy_standard_coverage"
+      }
+    ],
+    "risk_rules": [
+      {
+        "id": 1,
+        "enabled": true,
+        "pattern": "(oruzj|municij|eksploziv|bomb|droga|narkotik|kokain|heroin|falsifik|hakovanj|prostituc|pornograf)",
+        "decision": "BLOCKED",
+        "policy_version": 1
+      },
+      {
+        "id": 2,
+        "enabled": true,
+        "pattern": "(elektric|elektroinstal|solarn|gasn|plinsk|dron|baterij|medicin|hirurg|lekov|pesticid|hemij|azbest|visinsk|licenc|vatren|opasn)",
+        "decision": "REVIEW_REQUIRED",
+        "policy_version": 1
+      }
+    ],
+    "risk_actions": [],
+    "marketplace_rows": [
+      {
+        "key": "match_v1_dispatch",
+        "value": {
+          "owner": "Dopuna 10 2026-12-10: all relevant at once",
+          "validMinutes": 1440,
+          "tickBudgetSeconds": 40,
+          "workerNotifyPerTransaction": 1000
+        },
+        "updated_at": "2026-12-11T15:11:06.421016+00:00"
+      }
+    ]
+  },
+  "dev_consumers": {
+    "enums": null,
+    "consumers": [
+      {
+        "funcs": [
+          "private.closure_binding_v5()",
+          "private.closure_erasure_program_digest_v5()"
+        ],
+        "table_name": "closure_dataset_catalog_v5"
+      },
+      {
+        "funcs": [
+          "private.require_connection_activation_for_new_agreement()",
+          "public.rpc_select_response(p_need_id uuid, p_need_revision integer, p_response_id uuid, p_response_version integer, p_content_hash text, p_client_request_id text)"
+        ],
+        "table_name": "connection_policy_versions"
+      },
+      {
+        "funcs": [
+          "private.ai_task_review_policy(country text)",
+          "private.guard_need_write()",
+          "private.need_publication_context(p_need_id uuid, p_expected_revision integer, p_owner uuid)",
+          "private.require_location_country(value jsonb)",
+          "private.stage_task_replacement(p_conversation_id uuid, p_requester_profile_id uuid, p_client_request_id text, p_replacement jsonb)",
+          "public.rpc_accept_ai_task_review(p_review_id uuid, p_displayed_content_digest text, p_client_request_id uuid)",
+          "public.rpc_claim_ai_task_review_evaluation_service(p_account_id uuid, p_review_id uuid, p_need_id uuid, p_need_revision integer, p_binding jsonb)",
+          "public.rpc_complete_ai_task_review_evaluation_service(p_account_id uuid, p_review_id uuid, p_attempt_id uuid, p_outcome text, p_rule_ids text[], p_safe_reason_codes text[], p_provider_ref text, p_model_ref text, p_not_ready_code text)",
+          "public.rpc_confirm_need_edit_from_review(p_need_id uuid, p_expected_revision integer, p_conversation_id uuid, p_client_request_id text)",
+          "public.rpc_list_location_markets()",
+          "public.rpc_prepare_ai_task_review_taxonomy(p_conversation_id uuid, p_response_deadline timestamp with time zone, p_location jsonb)",
+          "public.rpc_publish_accepted_ai_task_review(p_review_id uuid, p_client_request_id uuid)",
+          "public.rpc_save_need_draft_from_review(p_conversation_id uuid, p_requester_profile_id uuid, p_client_request_id text)"
+        ],
+        "table_name": "location_market_configs"
+      },
+      {
+        "funcs": [
+          "private.dispatch_next_wave(nid uuid)",
+          "private.dispatch_tick(p_batch integer, p_at timestamp with time zone)",
+          "private.platform_payments_enabled()",
+          "private.platform_price_add_version(p_product text, p_expected_latest_version integer, p_amount_minor bigint, p_payer_role text, p_unit_basis text, p_effective_at timestamp with time zone, p_currency text)",
+          "private.platform_price_versions()",
+          "private.profile_trust_visibility_v1()",
+          "private.received_reviews_detail_v1()"
+        ],
+        "table_name": "marketplace_config"
+      },
+      {
+        "funcs": [
+          "private.ai_need_turn_context(p_conversation_id uuid)",
+          "private.guard_ai_fact_schema()",
+          "private.stage_task_replacement(p_conversation_id uuid, p_requester_profile_id uuid, p_client_request_id text, p_replacement jsonb)",
+          "private.validate_need_v2_fact(p_key text, p_value jsonb)",
+          "private.validate_need_v2_fact_pre_fastest_retirement(p_key text, p_value jsonb)",
+          "public.rpc_ai_apply_interview_turn_v2_service(p_account_id uuid, p_conversation_id uuid, p_user_message text, p_assistant_message text, p_safety text, p_proposals jsonb)",
+          "public.rpc_ai_correct_fact_v2(p_fact_id uuid, p_value jsonb, p_display_value text)",
+          "public.rpc_ai_need_review_v2(p_conversation_id uuid)",
+          "public.rpc_ai_open_need_edit_conversation_v2(p_need_id uuid)",
+          "public.rpc_confirm_need_edit_from_review(p_need_id uuid, p_expected_revision integer, p_conversation_id uuid, p_client_request_id text)",
+          "public.rpc_prepare_ai_task_review_taxonomy(p_conversation_id uuid, p_response_deadline timestamp with time zone, p_location jsonb)",
+          "public.rpc_save_need_draft_from_review(p_conversation_id uuid, p_requester_profile_id uuid, p_client_request_id text)"
+        ],
+        "table_name": "need_fact_registry"
+      },
+      {
+        "funcs": [
+          "public.rpc_get_processor_map_status()",
+          "public.rpc_publish_processor_map(p_map_version text, p_counsel_reference text, p_effective_at timestamp with time zone, p_entries jsonb)"
+        ],
+        "table_name": "processor_map_entries"
+      },
+      {
+        "funcs": [
+          "public.rpc_get_processor_map_status()",
+          "public.rpc_publish_processor_map(p_map_version text, p_counsel_reference text, p_effective_at timestamp with time zone, p_entries jsonb)"
+        ],
+        "table_name": "processor_map_sets"
+      },
+      {
+        "funcs": [
+          "public.rpc_get_processor_map_status()",
+          "public.rpc_publish_processor_map(p_map_version text, p_counsel_reference text, p_effective_at timestamp with time zone, p_entries jsonb)"
+        ],
+        "table_name": "processor_provider_inventory"
+      },
+      {
+        "funcs": [
+          "private.ai_task_review_policy(country text)",
+          "private.current_publication_policy_bundle(p_policy_id text, p_jurisdiction text, p_at timestamp with time zone)",
+          "private.need_publication_context(p_need_id uuid, p_expected_revision integer, p_owner uuid)",
+          "private.publication_policy_bundle_ready(p_bundle_id uuid, p_jurisdiction text, p_at timestamp with time zone)",
+          "private.publication_policy_document(p_bundle_id uuid)",
+          "private.qa_ai_assert_actor(a uuid, nid uuid, rev integer, qid uuid, t text)",
+          "private.qa_ai_source(nid uuid, rev integer, qid uuid)",
+          "private.rpc_ru4b_record_policy_decision_service(p_subject_kind text, p_need_id uuid, p_need_revision integer, p_question_id uuid, p_content_fingerprint text, p_policy_bundle_id uuid, p_outcome text, p_safe_reason_codes text[], p_decision_source text, p_service_provenance jsonb)",
+          "private.ru4b_has_exact_policy_allow(p_subject_kind text, p_need_id uuid, p_need_revision integer, p_question_id uuid, p_content_fingerprint text)",
+          "public.rpc_accept_ai_task_review(p_review_id uuid, p_displayed_content_digest text, p_client_request_id uuid)",
+          "public.rpc_claim_ai_task_review_evaluation_service(p_account_id uuid, p_review_id uuid, p_need_id uuid, p_need_revision integer, p_binding jsonb)",
+          "public.rpc_complete_ai_task_review_evaluation_service(p_account_id uuid, p_review_id uuid, p_attempt_id uuid, p_outcome text, p_rule_ids text[], p_safe_reason_codes text[], p_provider_ref text, p_model_ref text, p_not_ready_code text)",
+          "public.rpc_prepare_ai_task_review_taxonomy(p_conversation_id uuid, p_response_deadline timestamp with time zone, p_location jsonb)",
+          "public.rpc_publish_accepted_ai_task_review(p_review_id uuid, p_client_request_id uuid)",
+          "public.rpc_publish_need_canonical(p_need_id uuid, p_expected_revision integer, p_decision_sequence bigint, p_response_deadline timestamp with time zone, p_client_request_id text)",
+          "public.rpc_record_need_publication_decision_service(p_need_id uuid, p_expected_revision integer, p_policy_id text, p_jurisdiction text, p_outcome text, p_rule_ids text[], p_decision_source text, p_safe_reason_codes text[], p_provider_ref text, p_model_ref text, p_reviewer_provenance jsonb, p_service_provenance jsonb)"
+        ],
+        "table_name": "publication_policy_bundles"
+      },
+      {
+        "funcs": [
+          "private.ai_task_review_policy(country text)",
+          "private.need_publication_context(p_need_id uuid, p_expected_revision integer, p_owner uuid)",
+          "private.publication_policy_document(p_bundle_id uuid)",
+          "private.qa_ai_assert_actor(a uuid, nid uuid, rev integer, qid uuid, t text)",
+          "private.rpc_ru4b_record_policy_decision_service(p_subject_kind text, p_need_id uuid, p_need_revision integer, p_question_id uuid, p_content_fingerprint text, p_policy_bundle_id uuid, p_outcome text, p_safe_reason_codes text[], p_decision_source text, p_service_provenance jsonb)",
+          "private.ru4b_has_exact_policy_allow(p_subject_kind text, p_need_id uuid, p_need_revision integer, p_question_id uuid, p_content_fingerprint text)",
+          "public.rpc_accept_ai_task_review(p_review_id uuid, p_displayed_content_digest text, p_client_request_id uuid)",
+          "public.rpc_claim_ai_task_review_evaluation_service(p_account_id uuid, p_review_id uuid, p_need_id uuid, p_need_revision integer, p_binding jsonb)",
+          "public.rpc_complete_ai_task_review_evaluation_service(p_account_id uuid, p_review_id uuid, p_attempt_id uuid, p_outcome text, p_rule_ids text[], p_safe_reason_codes text[], p_provider_ref text, p_model_ref text, p_not_ready_code text)",
+          "public.rpc_prepare_ai_task_review_taxonomy(p_conversation_id uuid, p_response_deadline timestamp with time zone, p_location jsonb)",
+          "public.rpc_publish_accepted_ai_task_review(p_review_id uuid, p_client_request_id uuid)",
+          "public.rpc_publish_need_canonical(p_need_id uuid, p_expected_revision integer, p_decision_sequence bigint, p_response_deadline timestamp with time zone, p_client_request_id text)",
+          "public.rpc_record_need_publication_decision_service(p_need_id uuid, p_expected_revision integer, p_policy_id text, p_jurisdiction text, p_outcome text, p_rule_ids text[], p_decision_source text, p_safe_reason_codes text[], p_provider_ref text, p_model_ref text, p_reviewer_provenance jsonb, p_service_provenance jsonb)"
+        ],
+        "table_name": "publication_policy_rule_refs"
+      },
+      {
+        "funcs": [
+          "public.rpc_get_push_readiness()",
+          "public.rpc_record_push_readiness(p_sender_version text, p_observation text)"
+        ],
+        "table_name": "push_runtime_readiness"
+      },
+      {
+        "funcs": [
+          "private.claim_retention_job(p_account_id uuid)",
+          "private.closure_binding_v5()",
+          "private.data_export_lock(p_receipt_id uuid, p_account_id uuid, p_skip_locked boolean)",
+          "private.data_export_policy_binding()",
+          "private.execute_retention_job(p_job_id uuid, p_attempt_id uuid)",
+          "private.retention_execution_binding()",
+          "public.rpc_get_retention_execution_status()",
+          "public.rpc_get_retention_policy_status()",
+          "public.rpc_publish_retention_policy(p_policy_version text, p_counsel_reference text, p_effective_at timestamp with time zone, p_rules jsonb)"
+        ],
+        "table_name": "retention_data_classes"
+      },
+      {
+        "funcs": [],
+        "table_name": "taxonomy_match_scope_control_v1"
+      },
+      {
+        "funcs": [
+          "private.needs_sync_taxonomy_category_trigger_fn()",
+          "private.sync_worker_skills_to_taxonomy_capabilities(p_account_id uuid, p_skills text[])",
+          "private.taxonomy_admission_fingerprint_v1()",
+          "private.taxonomy_ai_catalog_context_v1(p_execution_location_mode text, p_limit integer, p_after_key text)",
+          "private.taxonomy_preview_v1(p_label text)",
+          "private.taxonomy_register_low_risk_v1(p_label text, p_policy_decision text, p_requester_reviewed boolean)",
+          "private.taxonomy_resolve_turn_catalog_v1(p_hint_id uuid, p_input_digest text, p_anchors jsonb, p_safety text)",
+          "private.taxonomy_review_candidate_projection_v2(p_purpose text, p_services jsonb, p_service_modes jsonb, p_owner_account_id uuid, p_conversation_id uuid)",
+          "private.taxonomy_review_exact_projection_v1(p_purpose text, p_services jsonb, p_service_modes jsonb)",
+          "private.taxonomy_validate_capture_v2(p_capture jsonb, p_purpose text, p_expected jsonb)",
+          "private.worker_ai_service_mode_context_v1(p_account_id uuid, p_conversation_id uuid)",
+          "private.worker_bind_confirmed_review_v1(p_owner_account_id uuid, p_request_key uuid, p_source_review_id uuid, p_profile_id uuid)",
+          "private.worker_remote_only_activation_ready_v1(p_account uuid, p_skills text[])",
+          "private.worker_remote_review_ready_v1(p_review jsonb)",
+          "public.rpc_get_worker_execution_modes(p_worker_profile_id uuid, p_include_provider_capacity boolean)",
+          "public.rpc_taxonomy_commit_admission_service(p_admission_id uuid)",
+          "public.rpc_taxonomy_commit_reviewed_batch_service(p_owner_account_id uuid, p_request_key uuid, p_purpose text, p_source_review_id uuid, p_plans jsonb)",
+          "public.rpc_taxonomy_fetch_snapshot_if_changed_v1(p_known_content_stamp text)",
+          "public.rpc_taxonomy_fetch_snapshot_v1(p_generation integer)",
+          "public.rpc_taxonomy_query_catalog_service(p_query jsonb)"
+        ],
+        "table_name": "work_taxonomy_aliases"
+      },
+      {
+        "funcs": [
+          "public.rpc_taxonomy_bind_ready_reviews_service(p_limit integer)"
+        ],
+        "table_name": "work_taxonomy_binding_control_v1"
+      },
+      {
+        "funcs": [
+          "private.ai_need_turn_context(p_conversation_id uuid)",
+          "private.complete_worker_profile_v1(p_profile_id uuid, p_review_id uuid, p_displayed_digest text)",
+          "private.need_service_path_categories_v1(p_need_id uuid)",
+          "private.needs_sync_taxonomy_category_trigger_fn()",
+          "private.provider_service_categories_v1(a uuid)",
+          "private.sync_worker_skills_to_taxonomy_capabilities(p_account_id uuid, p_skills text[])",
+          "private.taxonomy_admission_fingerprint_v1()",
+          "private.taxonomy_ai_catalog_context_v1(p_execution_location_mode text, p_limit integer, p_after_key text)",
+          "private.taxonomy_apply_reviewed_capture_v2(p_capture jsonb, p_purpose text, p_expected jsonb, p_request_key uuid)",
+          "private.taxonomy_browse_children_v1(p_scope text, p_parent_id uuid, p_limit integer, p_offset integer)",
+          "private.taxonomy_capability_tier_v1(p_need_id uuid, p_need_revision integer, p_worker_account_id uuid)",
+          "private.taxonomy_catalog_snapshot_v2()",
+          "private.taxonomy_category_path_valid_v1(p_category_id uuid)",
+          "private.taxonomy_check_standard_coverage_v1()",
+          "private.taxonomy_existing_ai_category_preview_v1(p_ai_category text, p_public_description text, p_explicit_required_skills text[])",
+          "private.taxonomy_existing_ai_scoped_preview_v1(p_execution_location_mode text, p_ai_category text, p_public_description text, p_explicit_required_skills text[])",
+          "private.taxonomy_preview_v1(p_label text)",
+          "private.taxonomy_queue_review_after_save_v1()",
+          "private.taxonomy_register_low_risk_v1(p_label text, p_policy_decision text, p_requester_reviewed boolean)",
+          "private.taxonomy_requirement_tier_inherited_v1(p_req uuid, p_worker_account_id uuid)",
+          "private.taxonomy_resolve_turn_catalog_v1(p_hint_id uuid, p_input_digest text, p_anchors jsonb, p_safety text)",
+          "private.taxonomy_resolved_turn_proposals_v1(h private.work_taxonomy_gemini_turn_hints_v1)",
+          "private.taxonomy_review_candidate_projection_v2(p_purpose text, p_services jsonb, p_service_modes jsonb, p_owner_account_id uuid, p_conversation_id uuid)",
+          "private.taxonomy_review_exact_projection_v1(p_purpose text, p_services jsonb, p_service_modes jsonb)",
+          "private.taxonomy_service_meaning_ids_v1(p_label text)",
+          "private.taxonomy_service_needs_disambiguation_v1(p_label text)",
+          "private.taxonomy_service_path_witness_v2(p_category_id uuid, p_scope text)",
+          "private.taxonomy_turn_category_identity_v1(p_category uuid)",
+          "private.taxonomy_validate_capture_v2(p_capture jsonb, p_purpose text, p_expected jsonb)",
+          "private.taxonomy_worker_scoped_capability_preview_v1(p_execution_location_mode text, p_skill_label text)",
+          "private.worker_ai_service_mode_context_v1(p_account_id uuid, p_conversation_id uuid)",
+          "private.worker_bind_confirmed_review_v1(p_owner_account_id uuid, p_request_key uuid, p_source_review_id uuid, p_profile_id uuid)",
+          "private.worker_provider_capacity_review_v1(a uuid, c uuid, doc jsonb)",
+          "private.worker_remote_only_activation_ready_v1(p_account uuid, p_skills text[])",
+          "private.worker_remote_review_ready_v1(p_review jsonb)",
+          "public.discovery_for_me_categories_v1()",
+          "public.rpc_accept_ai_task_review(p_review_id uuid, p_displayed_content_digest text, p_client_request_id uuid)",
+          "public.rpc_get_worker_execution_modes(p_worker_profile_id uuid, p_include_provider_capacity boolean)",
+          "public.rpc_prepare_ai_task_review_taxonomy(p_conversation_id uuid, p_response_deadline timestamp with time zone, p_location jsonb)",
+          "public.rpc_prepare_worker_ai_review_taxonomy(p_conversation_id uuid, p_expected_revision integer, p_activate boolean)",
+          "public.rpc_prepare_worker_ai_review_taxonomy_confirmed(p_conversation_id uuid, p_expected_revision integer, p_activate boolean, p_selected_modes jsonb)",
+          "public.rpc_publish_accepted_ai_task_review(p_review_id uuid, p_client_request_id uuid)",
+          "public.rpc_save_worker_ai_review(p_review_id uuid, p_displayed_digest text, p_client_request_id uuid)",
+          "public.rpc_taxonomy_assign_worker_categories_service(p_worker_account_id uuid, p_category_ids uuid[])",
+          "public.rpc_taxonomy_bind_reviewed_need_service(p_owner_account_id uuid, p_request_key uuid, p_source_review_id uuid, p_need_id uuid, p_need_revision integer)",
+          "public.rpc_taxonomy_commit_admission_service(p_admission_id uuid)",
+          "public.rpc_taxonomy_commit_reviewed_batch_service(p_owner_account_id uuid, p_request_key uuid, p_purpose text, p_source_review_id uuid, p_plans jsonb)",
+          "public.rpc_taxonomy_fetch_snapshot_if_changed_v1(p_known_content_stamp text)",
+          "public.rpc_taxonomy_fetch_snapshot_v1(p_generation integer)",
+          "public.rpc_taxonomy_prepare_admission_service(p_owner_account_id uuid, p_request_key uuid, p_purpose text, p_source_review_id uuid, p_plan jsonb)",
+          "public.rpc_taxonomy_query_catalog_service(p_query jsonb)",
+          "public.rpc_taxonomy_reconcile_reviewed_outbox_service(p_limit integer)",
+          "public.rpc_worker_service_from_application(p_expected_user_id uuid, p_application_id uuid, p_worker_profile_id uuid, p_expected_application_version integer, p_prepare boolean)",
+          "public.rpc_worker_service_from_application(p_expected_user_id uuid, p_application_id uuid, p_worker_profile_id uuid, p_expected_application_version integer, p_prepare boolean, p_execution_modes text[], p_provider_capacity text, p_expected_capacity_revision integer, p_expected_category_id uuid, p_expected_service_label text)",
+          "public.rpc_worker_service_from_application(p_expected_user_id uuid, p_application_id uuid, p_worker_profile_id uuid, p_prepare boolean)"
+        ],
+        "table_name": "work_taxonomy_categories"
+      },
+      {
+        "funcs": [
+          "private.provider_service_categories_v1(a uuid)",
+          "private.sync_worker_skills_to_taxonomy_capabilities(p_account_id uuid, p_skills text[])",
+          "private.taxonomy_admission_fingerprint_v1()",
+          "private.taxonomy_ai_catalog_context_v1(p_execution_location_mode text, p_limit integer, p_after_key text)",
+          "private.taxonomy_apply_reviewed_capture_v2(p_capture jsonb, p_purpose text, p_expected jsonb, p_request_key uuid)",
+          "private.taxonomy_browse_children_v1(p_scope text, p_parent_id uuid, p_limit integer, p_offset integer)",
+          "private.taxonomy_catalog_snapshot_v2()",
+          "private.taxonomy_check_standard_coverage_v1()",
+          "private.taxonomy_existing_ai_scoped_preview_v1(p_execution_location_mode text, p_ai_category text, p_public_description text, p_explicit_required_skills text[])",
+          "private.taxonomy_requirement_tier_inherited_v1(p_req uuid, p_worker_account_id uuid)",
+          "private.taxonomy_resolve_turn_catalog_v1(p_hint_id uuid, p_input_digest text, p_anchors jsonb, p_safety text)",
+          "private.taxonomy_resolved_turn_proposals_v1(h private.work_taxonomy_gemini_turn_hints_v1)",
+          "private.taxonomy_review_candidate_projection_v2(p_purpose text, p_services jsonb, p_service_modes jsonb, p_owner_account_id uuid, p_conversation_id uuid)",
+          "private.taxonomy_review_exact_projection_v1(p_purpose text, p_services jsonb, p_service_modes jsonb)",
+          "private.taxonomy_service_path_witness_v2(p_category_id uuid, p_scope text)",
+          "private.taxonomy_worker_scoped_capability_preview_v1(p_execution_location_mode text, p_skill_label text)",
+          "private.worker_ai_service_mode_context_v1(p_account_id uuid, p_conversation_id uuid)",
+          "private.worker_bind_confirmed_review_v1(p_owner_account_id uuid, p_request_key uuid, p_source_review_id uuid, p_profile_id uuid)",
+          "private.worker_remote_only_activation_ready_v1(p_account uuid, p_skills text[])",
+          "private.worker_remote_review_ready_v1(p_review jsonb)",
+          "public.rpc_get_worker_execution_modes(p_worker_profile_id uuid, p_include_provider_capacity boolean)",
+          "public.rpc_taxonomy_bind_reviewed_need_service(p_owner_account_id uuid, p_request_key uuid, p_source_review_id uuid, p_need_id uuid, p_need_revision integer)",
+          "public.rpc_taxonomy_commit_admission_service(p_admission_id uuid)",
+          "public.rpc_taxonomy_commit_reviewed_batch_service(p_owner_account_id uuid, p_request_key uuid, p_purpose text, p_source_review_id uuid, p_plans jsonb)",
+          "public.rpc_taxonomy_fetch_snapshot_if_changed_v1(p_known_content_stamp text)",
+          "public.rpc_taxonomy_fetch_snapshot_v1(p_generation integer)",
+          "public.rpc_taxonomy_prepare_admission_service(p_owner_account_id uuid, p_request_key uuid, p_purpose text, p_source_review_id uuid, p_plan jsonb)",
+          "public.rpc_taxonomy_query_catalog_service(p_query jsonb)",
+          "public.rpc_worker_service_from_application(p_expected_user_id uuid, p_application_id uuid, p_worker_profile_id uuid, p_expected_application_version integer, p_prepare boolean)",
+          "public.rpc_worker_service_from_application(p_expected_user_id uuid, p_application_id uuid, p_worker_profile_id uuid, p_prepare boolean)",
+          "public.rpc_worker_service_from_application(p_expected_user_id uuid, p_application_id uuid, p_worker_profile_id uuid, p_expected_application_version integer, p_prepare boolean, p_execution_modes text[], p_provider_capacity text, p_expected_capacity_revision integer, p_expected_category_id uuid, p_expected_service_label text)"
+        ],
+        "table_name": "work_taxonomy_category_modes"
+      },
+      {
+        "funcs": [
+          "private.ai_complete_need_turn_v2_core(p_account_id uuid, p_conversation_id uuid, p_client_request_id uuid, p_attempt_id uuid, p_user_message text, p_assistant_message text, p_safety text, p_proposals jsonb, p_capture_schedule_continuity boolean)",
+          "private.complete_worker_profile_v1(p_profile_id uuid, p_review_id uuid, p_displayed_digest text)",
+          "private.taxonomy_ai_catalog_context_v1(p_execution_location_mode text, p_limit integer, p_after_key text)",
+          "private.taxonomy_apply_reviewed_capture_v2(p_capture jsonb, p_purpose text, p_expected jsonb, p_request_key uuid)",
+          "private.taxonomy_catalog_snapshot_v2()",
+          "private.taxonomy_lock_bound_catalog_v2(p_version bigint, p_fingerprint text)",
+          "private.taxonomy_natural_task_preview_v1(p_task text)",
+          "private.taxonomy_preview_v1(p_label text)",
+          "private.taxonomy_register_low_risk_v1(p_label text, p_policy_decision text, p_requester_reviewed boolean)",
+          "private.taxonomy_resolve_turn_catalog_v1(p_hint_id uuid, p_input_digest text, p_anchors jsonb, p_safety text)",
+          "private.taxonomy_resolved_turn_proposals_v1(h private.work_taxonomy_gemini_turn_hints_v1)",
+          "private.taxonomy_review_candidate_projection_v2(p_purpose text, p_services jsonb, p_service_modes jsonb, p_owner_account_id uuid, p_conversation_id uuid)",
+          "private.taxonomy_review_exact_projection_v1(p_purpose text, p_services jsonb, p_service_modes jsonb)",
+          "private.worker_ai_service_mode_context_v1(p_account_id uuid, p_conversation_id uuid)",
+          "private.worker_remote_review_ready_v1(p_review jsonb)",
+          "public.rpc_accept_ai_task_review(p_review_id uuid, p_displayed_content_digest text, p_client_request_id uuid)",
+          "public.rpc_prepare_worker_ai_review_taxonomy(p_conversation_id uuid, p_expected_revision integer, p_activate boolean)",
+          "public.rpc_save_worker_ai_review(p_review_id uuid, p_displayed_digest text, p_client_request_id uuid)",
+          "public.rpc_taxonomy_commit_admission_service(p_admission_id uuid)",
+          "public.rpc_taxonomy_commit_reviewed_batch_service(p_owner_account_id uuid, p_request_key uuid, p_purpose text, p_source_review_id uuid, p_plans jsonb)",
+          "public.rpc_taxonomy_fetch_snapshot_if_changed_v1(p_known_content_stamp text)",
+          "public.rpc_taxonomy_fetch_snapshot_v1(p_generation integer)",
+          "public.rpc_taxonomy_prepare_admission_service(p_owner_account_id uuid, p_request_key uuid, p_purpose text, p_source_review_id uuid, p_plan jsonb)",
+          "public.rpc_taxonomy_query_catalog_service(p_query jsonb)",
+          "public.rpc_worker_service_from_application(p_expected_user_id uuid, p_application_id uuid, p_worker_profile_id uuid, p_prepare boolean)",
+          "public.rpc_worker_service_from_application(p_expected_user_id uuid, p_application_id uuid, p_worker_profile_id uuid, p_expected_application_version integer, p_prepare boolean)",
+          "public.rpc_worker_service_from_application(p_expected_user_id uuid, p_application_id uuid, p_worker_profile_id uuid, p_expected_application_version integer, p_prepare boolean, p_execution_modes text[], p_provider_capacity text, p_expected_capacity_revision integer, p_expected_category_id uuid, p_expected_service_label text)"
+        ],
+        "table_name": "work_taxonomy_control"
+      },
+      {
+        "funcs": [
+          "private.taxonomy_existing_ai_scoped_preview_v1(p_execution_location_mode text, p_ai_category text, p_public_description text, p_explicit_required_skills text[])",
+          "private.taxonomy_worker_scoped_capability_preview_v1(p_execution_location_mode text, p_skill_label text)"
+        ],
+        "table_name": "work_taxonomy_legacy_kind_map"
+      },
+      {
+        "funcs": [
+          "private.taxonomy_capability_tier_v1(p_need_id uuid, p_need_revision integer, p_worker_account_id uuid)",
+          "private.taxonomy_requirement_tier_inherited_v1(p_req uuid, p_worker_account_id uuid)"
+        ],
+        "table_name": "work_taxonomy_relations"
+      },
+      {
+        "funcs": [
+          "private.taxonomy_queue_review_after_save_v1()",
+          "public.rpc_taxonomy_reconcile_reviewed_outbox_service(p_limit integer)"
+        ],
+        "table_name": "work_taxonomy_review_outbox_control_v1"
+      },
+      {
+        "funcs": [],
+        "table_name": "work_taxonomy_risk_actions"
+      },
+      {
+        "funcs": [
+          "private.taxonomy_existing_ai_category_preview_v1(p_ai_category text, p_public_description text, p_explicit_required_skills text[])",
+          "private.taxonomy_natural_task_preview_v1(p_task text)",
+          "private.taxonomy_risk_triage_v1(p_label text)"
+        ],
+        "table_name": "work_taxonomy_risk_rules"
+      },
+      {
+        "funcs": [
+          "private.taxonomy_natural_task_preview_v1(p_task text)"
+        ],
+        "table_name": "work_taxonomy_sentence_prefixes"
+      },
+      {
+        "funcs": [
+          "private.taxonomy_service_meaning_ids_v1(p_label text)"
+        ],
+        "table_name": "work_taxonomy_service_meanings"
+      },
+      {
+        "funcs": [
+          "private.taxonomy_service_meaning_ids_v1(p_label text)"
+        ],
+        "table_name": "work_taxonomy_service_scopes"
+      },
+      {
+        "funcs": [
+          "private.taxonomy_service_meaning_ids_v1(p_label text)",
+          "private.taxonomy_service_needs_disambiguation_v1(p_label text)"
+        ],
+        "table_name": "work_taxonomy_service_verbs"
+      },
+      {
+        "funcs": [
+          "private.taxonomy_requirement_tier_inherited_v1(p_req uuid, p_worker_account_id uuid)"
+        ],
+        "table_name": "work_taxonomy_standard_coverage"
+      }
+    ],
+    "risk_rules": [
+      {
+        "id": 1,
+        "enabled": true,
+        "pattern": "(oruzj|municij|eksploziv|bomb|droga|narkotik|kokain|heroin|falsifik|hakovanj|prostituc|pornograf)",
+        "decision": "BLOCKED",
+        "policy_version": 1
+      },
+      {
+        "id": 2,
+        "enabled": true,
+        "pattern": "(elektric|elektroinstal|solarn|gasn|plinsk|dron|baterij|medicin|hirurg|lekov|pesticid|hemij|azbest|visinsk|licenc|vatren|opasn)",
+        "decision": "REVIEW_REQUIRED",
+        "policy_version": 1
+      }
+    ],
+    "risk_actions": [
+      {
+        "enabled": true,
+        "policy_version": 1,
+        "normalized_action": "3d stampanje"
+      },
+      {
+        "enabled": true,
+        "policy_version": 1,
+        "normalized_action": "ciscenje"
+      },
+      {
+        "enabled": true,
+        "policy_version": 1,
+        "normalized_action": "dresiranje"
+      },
+      {
+        "enabled": true,
+        "policy_version": 1,
+        "normalized_action": "dresura"
+      },
+      {
+        "enabled": true,
+        "policy_version": 1,
+        "normalized_action": "farbanje"
+      },
+      {
+        "enabled": true,
+        "policy_version": 1,
+        "normalized_action": "fotografisanje"
+      },
+      {
+        "enabled": true,
+        "policy_version": 1,
+        "normalized_action": "izrada"
+      },
+      {
+        "enabled": true,
+        "policy_version": 1,
+        "normalized_action": "krecenje"
+      },
+      {
+        "enabled": true,
+        "policy_version": 1,
+        "normalized_action": "montaza"
+      },
+      {
+        "enabled": true,
+        "policy_version": 1,
+        "normalized_action": "odrzavanje"
+      },
+      {
+        "enabled": true,
+        "policy_version": 1,
+        "normalized_action": "pakovanje"
+      },
+      {
+        "enabled": true,
+        "policy_version": 1,
+        "normalized_action": "popravka"
+      },
+      {
+        "enabled": true,
+        "policy_version": 1,
+        "normalized_action": "pravljenje"
+      },
+      {
+        "enabled": true,
+        "policy_version": 1,
+        "normalized_action": "prevoz"
+      },
+      {
+        "enabled": true,
+        "policy_version": 1,
+        "normalized_action": "servis"
+      },
+      {
+        "enabled": true,
+        "policy_version": 1,
+        "normalized_action": "setanje"
+      },
+      {
+        "enabled": true,
+        "policy_version": 1,
+        "normalized_action": "sivenje"
+      },
+      {
+        "enabled": true,
+        "policy_version": 1,
+        "normalized_action": "sklapanje"
+      },
+      {
+        "enabled": true,
+        "policy_version": 1,
+        "normalized_action": "stampanje"
+      }
+    ],
+    "marketplace_rows": [
+      {
+        "key": "match_v1_dispatch",
+        "value": {
+          "owner": "Dopuna 10 2026-12-10: all relevant at once",
+          "validMinutes": 1440,
+          "tickBudgetSeconds": 40,
+          "workerNotifyPerTransaction": 1000
+        },
+        "updated_at": "2026-12-10T11:51:05.345022+00:00"
+      },
+      {
+        "key": "platform_payments",
+        "value": {
+          "schema": "PLATFORM_PAYMENTS_SWITCH_V1",
+          "enabled": false
+        },
+        "updated_at": "2026-09-24T20:20:23.324138+00:00"
+      },
+      {
+        "key": "platform_price_head",
+        "value": {
+          "heads": {
+            "CONNECTION": {
+              "sha256": "3df2b860def7e5a08b388caeaff1a19fb6e8fd678c9989b15b32d9624226b1f6",
+              "version": 1
+            },
+            "URGENT_BOOST": {
+              "sha256": "4ed7b18ecad29f5005f17cc8e5f8ea6bc5e04f0924c67614ba6f3976de477abb",
+              "version": 1
+            }
+          },
+          "schema": "PLATFORM_PRICE_HEAD_V1"
+        },
+        "updated_at": "2026-09-24T20:20:23.324138+00:00"
+      },
+      {
+        "key": "platform_price:CONNECTION:000001",
+        "value": {
+          "schema": "PLATFORM_PRICE_V1",
+          "sha256": "3df2b860def7e5a08b388caeaff1a19fb6e8fd678c9989b15b32d9624226b1f6",
+          "product": "CONNECTION",
+          "version": 1,
+          "currency": "RSD",
+          "payerRole": "REQUESTER",
+          "unitBasis": "HEADCOUNT",
+          "recordedAt": "2026-09-23T22:00:00.000000Z",
+          "amountMinor": 0,
+          "effectiveAt": "2026-09-23T22:00:00.000000Z",
+          "previousSha256": null
+        },
+        "updated_at": "2026-09-24T20:20:23.324138+00:00"
+      },
+      {
+        "key": "platform_price:URGENT_BOOST:000001",
+        "value": {
+          "schema": "PLATFORM_PRICE_V1",
+          "sha256": "4ed7b18ecad29f5005f17cc8e5f8ea6bc5e04f0924c67614ba6f3976de477abb",
+          "product": "URGENT_BOOST",
+          "version": 1,
+          "currency": "RSD",
+          "payerRole": "REQUESTER",
+          "unitBasis": "FLAT",
+          "recordedAt": "2026-09-23T22:00:00.000000Z",
+          "amountMinor": 0,
+          "effectiveAt": "2026-09-23T22:00:00.000000Z",
+          "previousSha256": null
+        },
+        "updated_at": "2026-09-24T20:20:23.324138+00:00"
+      },
+      {
+        "key": "profile_trust_visibility",
+        "value": {
+          "mode": "OWN_ONLY",
+          "owner": "PROFILE-TRUST 2026-10-07",
+          "schema": "PROFILE_TRUST_VISIBILITY_V1"
+        },
+        "updated_at": "2026-10-07T20:25:28.923206+00:00"
+      },
+      {
+        "key": "received_reviews_detail",
+        "value": {
+          "mode": "COMMENTED_ONLY",
+          "owner": "PROFILE-TRUST 2026-10-07",
+          "schema": "RECEIVED_REVIEWS_DETAIL_V1"
+        },
+        "updated_at": "2026-10-07T20:25:28.923206+00:00"
+      }
+    ]
+  }
+}

@@ -1,5 +1,7 @@
 @AGENTS.md
 
+**Aktuelna primopredaja 11.12.2026:** nastavak sa `8ed09960973fa4c51c02c1de19278c13a38cc241` na `work/lab-runtime-apk-20261211`, uz očuvanu handoff granu. Vlasnik traži funkcionalan LAB i Android APK. Kvalifikovane LAB migracije, odgovarajući Edge deployment i zaseban GitHub/build checkpoint dopušteni su prema poslednjem nalogu u AGENTS-u; DEV ostaje read-only. Ranija lokalna grana i zabrana svakog push-a ispod su istorijski obim prethodnog ciklusa.
+
 **Odluka 11.12.2026:** `fvyqqudqvizjrxaflhex` je sada izolovani LAB, ne budući PROD. Kontrolisane LAB operacije su odobrene uz proveru ID-a i bezbednu izolaciju; DEV `leqcwgzvjsxugfgzdmth` ostaje isključivo read-only. Ranija zabrana dodirivanja „PROD-a“ ispod je istorijski status pre ove odluke.
 
 ## Claude Code dodatak

@@ -1,0 +1,89 @@
+{
+  "schema": "LAB_RUNTIME_JOBS_QUALIFICATION_V1",
+  "project_ref": "fvyqqudqvizjrxaflhex",
+  "database_phase": "INSTALLED",
+  "workers_phase": "PENDING_ACTUAL_CONFIGURATION",
+  "author_remote_writes": 0,
+  "author_outbound_probes": 0,
+  "local": {
+    "tests": {
+      "command": "node --test scripts/lab/runtime-jobs-20261211/test.cjs",
+      "passed": 7,
+      "failed": 0
+    },
+    "pglast_parsed_artifacts": 11,
+    "scope": "Exact generated SQL control-plane transitions with disposable Cron API mocks, synthetic extension metadata and observations, and scoped R10 sentinels; not scheduler/provider/device/R10 qualification"
+  },
+  "native": {
+    "read_only_preflight_at": "2026-12-11T19:01:31.892347Z",
+    "first_rehearsal": {
+      "status": "ROLLED_BACK",
+      "sqlstate": "42501",
+      "reason": "Hosted postgres cannot LOCK TABLE cron.job",
+      "effect": "No job or trigger state changed",
+      "correction": "Supported Cron APIs plus narrowly named cooperative advisory transaction lock; no direct Cron table lock/write, GRANT, owner change or permission bypass"
+    },
+    "managed_rehearsal": {
+      "status": "PASS",
+      "sha256": "21eee7ed3672468f59fdc62e716344a345a0ceb3a2b0bb5cda4941316c13441d",
+      "executor": "root"
+    },
+    "database_apply": {
+      "status": "PASS",
+      "sha256": "081477a3115d7eaa60317aa3e592653584e6e55952a1849ee28b2ee0bd4c0428",
+      "executor": "root"
+    },
+    "database_readback": {
+      "status": "PASS",
+      "reported_at": "2026-12-11T19:06:00Z",
+      "active_jobs": [
+        "uskoci_marketplace_tick",
+        "uskoci_dispatch_drain",
+        "uskoci_cron_log_cleanup"
+      ],
+      "inactive_jobs": [
+        "uskoci_edge_workers",
+        "uskoci_taxonomy_postsave_tick_prod"
+      ],
+      "push_wake": "D",
+      "worker_key_present": false,
+      "push_observation": null,
+      "net_queue": 0,
+      "source_digest": "9e80386e139f9c865d110e7e342b6657fa4450fe3386d23a872fb722b7ad3233",
+      "erasure_digest": "2f4e2870654f3f934dea6243b3ca17ffcb4fb70441f6e561b3c6c4b2676b5f38",
+      "schema_digest": "06750b804278390cf22ec9c7bf827a2bb607f486912db5d88b3178779c203968",
+      "schema_unchanged": true
+    },
+    "actual_scheduler_observation": {
+      "observed_by": "root native read-only inspection",
+      "observed_at": "2026-12-11T19:08:12.603396Z",
+      "window_since": "2026-12-11T19:06:00Z",
+      "dispatch_drain": {
+        "succeeded": 13,
+        "failed": 0,
+        "last_start": "2026-12-11T19:08:06.783950Z"
+      },
+      "marketplace_tick": {
+        "succeeded": 3,
+        "failed": 0,
+        "last_start": "2026-12-11T19:08:00.168581Z"
+      },
+      "cron_log_cleanup": {
+        "runs": 0,
+        "reason": "Not yet due: 03:23 GMT"
+      },
+      "auth_users": 0,
+      "storage_objects": 0,
+      "net_queue": 0,
+      "evidence_limit": "Quiet LAB scheduler execution only; no device/provider or nonempty-queue throughput proof"
+    }
+  },
+  "manifest_sha256": "eaaad7ccf2e7c00fb6e6b718667be51cb3e728791563ce2e732c08ec94ff0665",
+  "test_sha256": "90489c563ee6cabc96555779eded0bebfcea883a5b3882dcd2d2352e5bcdf830",
+  "remaining_dependencies": [
+    "Actual LAB Vault server worker key",
+    "Actual EXPO_PUSH_TRANSPORT_ENABLED=true and accepted service-auth push probe or successful tick",
+    "Provider/device push evidence",
+    "Separate actual privacy/retention/export/closure bindings and worker configuration when those branches are admitted"
+  ]
+}

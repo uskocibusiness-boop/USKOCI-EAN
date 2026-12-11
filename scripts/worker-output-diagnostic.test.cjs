@@ -279,7 +279,7 @@ test('Worker territory resolution never authors or appends a biography',async()=
     if(ts.isIfStatement(node)&&node.expression.getText(ast)==="Object.hasOwn(output.patch,'areaRequests')")nodes.push(node);
     ts.forEachChild(node,visit);
   };visit(ast);assert.equal(nodes.length,1);
-  const code=ts.transpileModule('async function run(output,resolveWorkerAreas,Deno,boundedJson,completionSignal,ownedAreas,workerAreaFailureReply){let areaCheckFailed=false,areaFailure=null;'+nodes[0].getText(ast)+';return output;}',{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
+  const code=ts.transpileModule('async function run(output,resolveWorkerAreas,Deno,boundedJson,completionSignal,ownedAreas,workerAreaFailureReply,biographyAuthorized=false){let areaCheckFailed=false,areaFailure=null;'+nodes[0].getText(ast)+';return output;}',{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
   const run=new Function(code+';return run;')();
   const areas=[{kind:'CITY',city:'Novi Sad'},{kind:'CITY',city:'Beograd'}];
   for(const patch of [{areaRequests:areas,displayName:'Ana'},{areaRequests:areas,bio:'Radim lekturu.'},{areaRequests:areas,bio:'Radim lekturu u Novom Sadu.'},{areaRequests:areas,bio:'',skills:['Lektura']}]) {
@@ -289,4 +289,7 @@ test('Worker territory resolution never authors or appends a biography',async()=
   }
   const fail=await run({safety:'ALLOW',patch:{areaRequests:areas,bio:'Novo područje.',displayName:'Ana',skills:['Lektura']},assistantMessage:'U redu.'},async()=>{throw Error('WORKER_AREA_UNAVAILABLE')},{env:{get:()=>undefined}},null,null,[],()=> 'Proverite područje.');
   assert.deepEqual(fail.patch,{displayName:'Ana',skills:['Lektura']});assert.equal(fail.safety,'CLARIFY');assert.equal(fail.assistantMessage,'Proverite područje.');
+  const independentBio=await run({safety:'ALLOW',patch:{areaRequests:areas,bio:'Radim lekturu.',displayName:'Ana'},assistantMessage:'U redu.'},async()=>{throw Error('WORKER_AREA_UNAVAILABLE')},{env:{get:()=>undefined}},null,null,[],()=> 'Proverite područje.',true);
+  assert.deepEqual(independentBio.patch,{bio:'Radim lekturu.',displayName:'Ana'});
+  assert.equal(independentBio.safety,'CLARIFY');assert.equal(independentBio.assistantMessage,'Proverite područje.');
 });

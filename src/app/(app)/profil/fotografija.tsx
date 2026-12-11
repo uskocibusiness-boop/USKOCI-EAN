@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { attempt as attemptRun, settle as settleAfter } from '../../../lib/settle';
 import { useSyncRef } from '../../../hooks/useSyncRef';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from '../../../data/appStorage';
 import { mediaClientService, type MediaAsset, type ProfileAvatar } from '../../../data/mediaClientService';
 import { replaceAvatarIntent } from '../../../data/avatarIntentJournal';
 import { PHOTO_PERMISSION_MESSAGE, pickPreparedPhoto, photoSelectionMessage, type PreparedPhoto, type PhotoSource } from '../../../features/media/nativePhotoPicker';

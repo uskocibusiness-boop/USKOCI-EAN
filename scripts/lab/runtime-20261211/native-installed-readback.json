@@ -1,0 +1,280 @@
+[
+  {
+    "runtime_readback": {
+      "tables": 167,
+      "routines": 761,
+      "net_count": 0,
+      "auth_count": 0,
+      "pin_surface": {
+        "column": {
+          "name": "pin_event_revision",
+          "type": "text",
+          "default": null,
+          "notNull": false,
+          "identity": "",
+          "generated": ""
+        },
+        "tables": [
+          {
+            "acl": "{postgres=arwdDxtm/postgres}",
+            "rls": false,
+            "kind": "r",
+            "name": "private.ai_confirmed_pin_pending",
+            "owner": "postgres",
+            "columns": [
+              {
+                "name": "account_id",
+                "type": "uuid",
+                "default": null,
+                "notNull": true,
+                "identity": "",
+                "generated": ""
+              },
+              {
+                "name": "changed_at",
+                "type": "timestamp with time zone",
+                "default": "clock_timestamp()",
+                "notNull": true,
+                "identity": "",
+                "generated": ""
+              },
+              {
+                "name": "conversation_id",
+                "type": "uuid",
+                "default": null,
+                "notNull": true,
+                "identity": "",
+                "generated": ""
+              },
+              {
+                "name": "location_revision",
+                "type": "text",
+                "default": null,
+                "notNull": true,
+                "identity": "",
+                "generated": ""
+              }
+            ],
+            "forceRls": false,
+            "policies": null,
+            "constraints": [
+              {
+                "name": "ai_confirmed_pin_pending_conversation_id_fkey",
+                "validated": true,
+                "definition": "FOREIGN KEY (conversation_id) REFERENCES ai_conversations(id) ON DELETE CASCADE"
+              },
+              {
+                "name": "ai_confirmed_pin_pending_location_revision_check",
+                "validated": true,
+                "definition": "CHECK ((location_revision ~ '^[0-9a-f]{64}$'::text))"
+              },
+              {
+                "name": "ai_confirmed_pin_pending_pkey",
+                "validated": true,
+                "definition": "PRIMARY KEY (conversation_id)"
+              }
+            ],
+            "persistence": "p"
+          },
+          {
+            "acl": "{postgres=arwdDxtm/postgres}",
+            "rls": false,
+            "kind": "r",
+            "name": "private.ai_confirmed_pin_results",
+            "owner": "postgres",
+            "columns": [
+              {
+                "name": "account_id",
+                "type": "uuid",
+                "default": null,
+                "notNull": true,
+                "identity": "",
+                "generated": ""
+              },
+              {
+                "name": "assistant_message",
+                "type": "text",
+                "default": null,
+                "notNull": true,
+                "identity": "",
+                "generated": ""
+              },
+              {
+                "name": "context_hash",
+                "type": "text",
+                "default": null,
+                "notNull": true,
+                "identity": "",
+                "generated": ""
+              },
+              {
+                "name": "conversation_id",
+                "type": "uuid",
+                "default": null,
+                "notNull": true,
+                "identity": "",
+                "generated": ""
+              },
+              {
+                "name": "created_at",
+                "type": "timestamp with time zone",
+                "default": "clock_timestamp()",
+                "notNull": true,
+                "identity": "",
+                "generated": ""
+              },
+              {
+                "name": "description",
+                "type": "text",
+                "default": null,
+                "notNull": false,
+                "identity": "",
+                "generated": ""
+              },
+              {
+                "name": "description_depends",
+                "type": "boolean",
+                "default": null,
+                "notNull": true,
+                "identity": "",
+                "generated": ""
+              },
+              {
+                "name": "location_revision",
+                "type": "text",
+                "default": null,
+                "notNull": true,
+                "identity": "",
+                "generated": ""
+              },
+              {
+                "name": "title",
+                "type": "text",
+                "default": null,
+                "notNull": false,
+                "identity": "",
+                "generated": ""
+              },
+              {
+                "name": "title_depends",
+                "type": "boolean",
+                "default": null,
+                "notNull": true,
+                "identity": "",
+                "generated": ""
+              }
+            ],
+            "forceRls": false,
+            "policies": null,
+            "constraints": [
+              {
+                "name": "ai_confirmed_pin_results_assistant_message_check",
+                "validated": true,
+                "definition": "CHECK (((char_length(btrim(assistant_message)) >= 2) AND (char_length(btrim(assistant_message)) <= 1000)))"
+              },
+              {
+                "name": "ai_confirmed_pin_results_check",
+                "validated": true,
+                "definition": "CHECK (((title_depends AND (title IS NOT NULL) AND ((char_length(btrim(title)) >= 2) AND (char_length(btrim(title)) <= 140))) OR ((NOT title_depends) AND (title IS NULL))))"
+              },
+              {
+                "name": "ai_confirmed_pin_results_check1",
+                "validated": true,
+                "definition": "CHECK (((description_depends AND (description IS NOT NULL) AND ((char_length(btrim(description)) >= 2) AND (char_length(btrim(description)) <= 6000))) OR ((NOT description_depends) AND (description IS NULL))))"
+              },
+              {
+                "name": "ai_confirmed_pin_results_context_hash_check",
+                "validated": true,
+                "definition": "CHECK ((context_hash ~ '^[0-9a-f]{64}$'::text))"
+              },
+              {
+                "name": "ai_confirmed_pin_results_conversation_id_fkey",
+                "validated": true,
+                "definition": "FOREIGN KEY (conversation_id) REFERENCES ai_conversations(id) ON DELETE CASCADE"
+              },
+              {
+                "name": "ai_confirmed_pin_results_location_revision_check",
+                "validated": true,
+                "definition": "CHECK ((location_revision ~ '^[0-9a-f]{64}$'::text))"
+              },
+              {
+                "name": "ai_confirmed_pin_results_pkey",
+                "validated": true,
+                "definition": "PRIMARY KEY (conversation_id, location_revision)"
+              }
+            ],
+            "persistence": "p"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "ai_confirmed_pin_pending_pkey",
+            "ready": true,
+            "valid": true,
+            "definition": "CREATE UNIQUE INDEX ai_confirmed_pin_pending_pkey ON private.ai_confirmed_pin_pending USING btree (conversation_id)"
+          },
+          {
+            "name": "ai_confirmed_pin_results_pkey",
+            "ready": true,
+            "valid": true,
+            "definition": "CREATE UNIQUE INDEX ai_confirmed_pin_results_pkey ON private.ai_confirmed_pin_results USING btree (conversation_id, location_revision)"
+          },
+          {
+            "name": "ai_messages_pin_event_once",
+            "ready": true,
+            "valid": true,
+            "definition": "CREATE UNIQUE INDEX ai_messages_pin_event_once ON public.ai_messages USING btree (conversation_id, pin_event_revision) WHERE (pin_event_revision IS NOT NULL)"
+          }
+        ],
+        "triggers": [
+          {
+            "name": "ai_pin_guard_command_insert",
+            "enabled": "O",
+            "relation": "private.ai_task_review_commands",
+            "definition": "CREATE TRIGGER ai_pin_guard_command_insert BEFORE INSERT OR UPDATE OF state ON private.ai_task_review_commands FOR EACH ROW EXECUTE FUNCTION private.ai_pin_guard_review()"
+          },
+          {
+            "name": "ai_pin_guard_review_insert",
+            "enabled": "O",
+            "relation": "private.ai_task_reviews",
+            "definition": "CREATE TRIGGER ai_pin_guard_review_insert BEFORE INSERT ON private.ai_task_reviews FOR EACH ROW EXECUTE FUNCTION private.ai_pin_guard_review()"
+          }
+        ],
+        "messageConstraint": "CHECK (((pin_event_revision IS NULL) OR ((role = 'ASSISTANT'::text) AND (pin_event_revision ~ '^[0-9a-f]{64}$'::text))))",
+        "inboundForeignKeys": null
+      },
+      "schema_digest": "06750b804278390cf22ec9c7bf827a2bb607f486912db5d88b3178779c203968",
+      "source_digest": "2b8da32984779e01632e8a3e86b22091aaae1bdd87cc1a90dd4c1d6457f4efa9",
+      "storage_count": 0,
+      "erasure_digest": "07ebf661d72085f8439747d9b600d699623abb02f555ddd78a7f748db0f8506c",
+      "r10_qualification": "NOT_ACTIVATED",
+      "pin_surface_digest": "d17b257002ced440945e5c707dbaee95362e74ea3f86481386fcce751ffdc23b",
+      "export_binding_absent": true,
+      "closure_binding_absent": true,
+      "erasure_binding_absent": true,
+      "retention_source_ready": false,
+      "new_function_definitions": [
+        {
+          "signature": "private.ai_pin_guard_review()",
+          "definition_md5": "de0f90566702dea7a196244a94a66b86"
+        },
+        {
+          "signature": "public.rpc_ai_complete_confirmed_pin_event_service(uuid,uuid,text,text,text,boolean,text,boolean,text)",
+          "definition_md5": "100c19e137e5d5a269c04d174fd92207"
+        },
+        {
+          "signature": "public.rpc_ai_confirmed_pin_context_service(uuid,uuid,text)",
+          "definition_md5": "7f3f1aa0e68936281c5d3be0f02a2f44"
+        },
+        {
+          "signature": "public.rpc_ai_store_confirmed_pin_result_service(uuid,uuid,text,text,text,boolean,text,boolean,text)",
+          "definition_md5": "0eec322cba8b65f84995f8b074b40bb0"
+        },
+        {
+          "signature": "public.rpc_get_ai_confirmed_pin_state(uuid)",
+          "definition_md5": "45264355e10702f7db6b727878099ae4"
+        }
+      ]
+    }
+  }
+]

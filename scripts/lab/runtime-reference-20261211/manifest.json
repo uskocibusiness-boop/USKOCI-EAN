@@ -1,0 +1,45 @@
+{
+  "project": "fvyqqudqvizjrxaflhex",
+  "source_project": "leqcwgzvjsxugfgzdmth",
+  "observed_at": "2026-12-11T18:43:34.517282+00:00",
+  "source_access": "READ_ONLY",
+  "local_only": true,
+  "copied": {
+    "need_fact_registry": 24,
+    "marketplace_config": []
+  },
+  "already_present": {
+    "location_market_configs": [
+      {
+        "country_code": "RS",
+        "product_status": "BUILDING",
+        "default_timezone": "Europe/Belgrade",
+        "default_language_tag": "sr-Latn-RS",
+        "default_currency_code": "RSD"
+      }
+    ],
+    "connection_policy_versions": "same logical free policy",
+    "work_taxonomy_control": "preserve target V2 catalog_version=2"
+  },
+  "excluded": [
+    "personal/user rows",
+    "budgets/resets",
+    "secrets",
+    "legal documents/policies",
+    "retention/erasure readiness",
+    "push readiness observations",
+    "DEV V1 taxonomy/aliases/coverage/legacy maps",
+    "all historical marketplace settings including profile privacy and the retired URGENT_BOOST price chain"
+  ],
+  "inputs": {
+    "captured-reference.json": "8777071ac94c541ca49ceec68b72b98b9d7ddaae17589b26180d0352b2748f3d",
+    "target-seal.json": "8b4b82c1c6d22d190cd5cf709370bbb9472ea3807913f0500a891688eebede4c",
+    "build.cjs": "b42c2ccd542cc9c4d8bed891339a45e428b95ce7e15641328fbb45590bb622d7"
+  },
+  "artifacts": {
+    "preflight.sql": "570cbf7c3c7d4afcc25345d1dd9da86e0c2c0c717c22c27677bfe551fc8c6dd7",
+    "forward.sql": "6ce958ddf72cd072e9a53db648faabe8d1b9a4e7cf782a4bceac7f937e87c3da",
+    "rollback.sql": "3f9a29480ca0847d2d506d0285567c984360eb16b361b6bed83e8e8e1f7c2f90",
+    "readback.sql": "bd59539ea10bcc50bf310d04c284943c4156dc9e4c57235f432f9d9566c46ca3"
+  }
+}

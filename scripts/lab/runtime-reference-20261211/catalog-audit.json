@@ -1,0 +1,607 @@
+{
+  "tables": [
+    "private.account_block_commands",
+    "private.account_blocks",
+    "private.account_closure_commands",
+    "private.account_closure_requests",
+    "private.account_lineage_events_v5",
+    "private.account_lineage_v5",
+    "private.agreement_location_commands",
+    "private.agreement_location_points",
+    "private.agreement_media_snapshots_v5",
+    "private.agreement_mutual_cancellations_v1",
+    "private.agreement_personal_periods",
+    "private.agreement_photo_uploads_v5",
+    "private.agreement_review_comments_v1",
+    "private.agreement_reviews",
+    "private.agreement_voice_uploads_v1",
+    "private.ai_need_open_commands",
+    "private.ai_need_turn_commands",
+    "private.ai_task_review_commands",
+    "private.ai_task_review_pre_evaluations",
+    "private.ai_task_reviews",
+    "private.ai_test_accounts_v5",
+    "private.ai_test_budget_v5",
+    "private.ai_test_reservations_v5",
+    "private.ai_test_usage_v5",
+    "private.capacity4_transaction_probe",
+    "private.classification_turn_hints",
+    "private.closure_actions_v5",
+    "private.closure_dataset_catalog_v5",
+    "private.closure_erasure_source_v5",
+    "private.closure_executions_v5",
+    "private.closure_redaction_certificate_v5",
+    "private.closure_redaction_steps_v5",
+    "private.closure_scope_sources_v5",
+    "private.closure_source_v5",
+    "private.closure_start_commands_v5",
+    "private.connection_activations",
+    "private.connection_policy_versions",
+    "private.data_export_artifacts",
+    "private.dispatch_schedule",
+    "private.gemini_debug_log",
+    "private.geo_privacy_20261121_preimage",
+    "private.group_conversations_v5",
+    "private.group_memberships_v5",
+    "private.group_message_visibility_v5",
+    "private.group_messages_v5",
+    "private.legal_document_versions",
+    "private.location_market_configs",
+    "private.marketplace_audit_log",
+    "private.marketplace_config",
+    "private.media_evidence_gaps_v5",
+    "private.media_evidence_refs_v5",
+    "private.need_draft_save_commands",
+    "private.need_edit_commands",
+    "private.need_fact_registry",
+    "private.need_publication_decisions",
+    "private.need_publish_commands",
+    "private.need_revision_events",
+    "private.owned_media_assets",
+    "private.preselection_qa_answer_versions",
+    "private.preselection_qa_commands",
+    "private.preselection_qa_materiality_decisions",
+    "private.preselection_qa_policy_decisions",
+    "private.preselection_qa_questions",
+    "private.processor_map_entries",
+    "private.processor_map_sets",
+    "private.processor_provider_inventory",
+    "private.provider_capacity_declarations_v1",
+    "private.publication_policy_bundles",
+    "private.publication_policy_rule_refs",
+    "private.push_runtime_readiness",
+    "private.qa_ai_commands",
+    "private.remaining_search_close_commands",
+    "private.requester_identity_commands",
+    "private.response_application_snapshots",
+    "private.response_decline_commands",
+    "private.response_revision_resolution_commands",
+    "private.response_submit_commands",
+    "private.response_withdraw_commands",
+    "private.retention_data_classes",
+    "private.retention_holds",
+    "private.retention_jobs",
+    "private.retention_policy_rules",
+    "private.retention_policy_sets",
+    "private.retention_scan_cursors",
+    "private.rs_district_boundary",
+    "private.safety_reports",
+    "private.selection_commands",
+    "private.support_appeals_v5",
+    "private.support_cases_v5",
+    "private.support_commands_v5",
+    "private.support_decisions_v5",
+    "private.support_events_v5",
+    "private.support_evidence_v5",
+    "private.support_grant_commands_v5",
+    "private.support_operator_audit_v5",
+    "private.support_operator_grants_v5",
+    "private.support_read_markers_v5",
+    "private.taxonomy_confirmed_worker_modes_v1",
+    "private.taxonomy_match_scope_control_v1",
+    "private.work_taxonomy_admissions_v1",
+    "private.work_taxonomy_aliases",
+    "private.work_taxonomy_audit",
+    "private.work_taxonomy_binding_control_v1",
+    "private.work_taxonomy_categories",
+    "private.work_taxonomy_category_modes",
+    "private.work_taxonomy_control",
+    "private.work_taxonomy_gemini_turn_hints_v1",
+    "private.work_taxonomy_legacy_kind_map",
+    "private.work_taxonomy_need_bindings_v1",
+    "private.work_taxonomy_need_skills",
+    "private.work_taxonomy_need_snapshots",
+    "private.work_taxonomy_pending_control_v1",
+    "private.work_taxonomy_pending_reviews_v1",
+    "private.work_taxonomy_related_acceptances",
+    "private.work_taxonomy_relations",
+    "private.work_taxonomy_review_batches_v1",
+    "private.work_taxonomy_review_outbox_control_v1",
+    "private.work_taxonomy_review_outbox_v1",
+    "private.work_taxonomy_risk_actions",
+    "private.work_taxonomy_risk_rules",
+    "private.work_taxonomy_sentence_prefixes",
+    "private.work_taxonomy_service_meanings",
+    "private.work_taxonomy_service_scopes",
+    "private.work_taxonomy_service_verbs",
+    "private.work_taxonomy_standard_coverage",
+    "private.work_taxonomy_worker_bindings_v1",
+    "private.work_taxonomy_worker_capabilities",
+    "private.worker_ai_reviews",
+    "private.worker_ai_saves",
+    "private.worker_ai_sessions",
+    "private.worker_ai_turns",
+    "private.worker_calendar_events",
+    "private.worker_calendar_serialization",
+    "private.worker_execution_mode_choices",
+    "public.access_grants",
+    "public.account_legal_acceptance_events",
+    "public.agreement_change_proposals",
+    "public.agreement_execution",
+    "public.agreement_invalidations_v1",
+    "public.agreement_messages",
+    "public.agreement_versions",
+    "public.agreements",
+    "public.ai_action_proposals",
+    "public.ai_conversations",
+    "public.ai_messages",
+    "public.ai_structured_facts",
+    "public.app_accounts",
+    "public.app_profiles",
+    "public.data_export_requests",
+    "public.dispatch_rounds",
+    "public.gemini_debug_log",
+    "public.marketplace_response_versions",
+    "public.marketplace_responses",
+    "public.need_geography",
+    "public.need_requirement_details",
+    "public.need_selections",
+    "public.need_sensitive",
+    "public.needs",
+    "public.notification_deliveries",
+    "public.notification_preferences",
+    "public.notification_push_attempts",
+    "public.notification_push_devices",
+    "public.opportunity_deliveries",
+    "public.profile_availability_rules",
+    "public.profile_availability_windows",
+    "public.user_activity_events",
+    "public.worker_match_preferences"
+  ],
+  "columns": [
+    {
+      "type": "pg_catalog.text",
+      "table": "private.connection_policy_versions",
+      "column": "policy_key",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.int4",
+      "table": "private.connection_policy_versions",
+      "column": "version",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.text",
+      "table": "private.connection_policy_versions",
+      "column": "beneficiary_role",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.text",
+      "table": "private.connection_policy_versions",
+      "column": "activation_reason",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.text",
+      "table": "private.connection_policy_versions",
+      "column": "charge_mode",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.text",
+      "table": "private.connection_policy_versions",
+      "column": "unit_basis",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.int4",
+      "table": "private.connection_policy_versions",
+      "column": "platform_cost_rsd",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.jsonb",
+      "table": "private.connection_policy_versions",
+      "column": "policy_snapshot",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.timestamptz",
+      "table": "private.connection_policy_versions",
+      "column": "created_at",
+      "default": "statement_timestamp()",
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.text",
+      "table": "private.location_market_configs",
+      "column": "country_code",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.text",
+      "table": "private.location_market_configs",
+      "column": "product_status",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.text",
+      "table": "private.location_market_configs",
+      "column": "default_currency_code",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.text",
+      "table": "private.location_market_configs",
+      "column": "default_language_tag",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.text",
+      "table": "private.location_market_configs",
+      "column": "default_timezone",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.text",
+      "table": "private.marketplace_config",
+      "column": "key",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.jsonb",
+      "table": "private.marketplace_config",
+      "column": "value",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.timestamptz",
+      "table": "private.marketplace_config",
+      "column": "updated_at",
+      "default": "statement_timestamp()",
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.text",
+      "table": "private.need_fact_registry",
+      "column": "fact_key",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.text",
+      "table": "private.need_fact_registry",
+      "column": "schema_version",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.text",
+      "table": "private.need_fact_registry",
+      "column": "value_type",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.bool",
+      "table": "private.need_fact_registry",
+      "column": "required_for_draft",
+      "default": "false",
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.text",
+      "table": "private.need_fact_registry",
+      "column": "privacy_class",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.bool",
+      "table": "private.need_fact_registry",
+      "column": "material",
+      "default": "true",
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.text",
+      "table": "private.need_fact_registry",
+      "column": "target_owner",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.bool",
+      "table": "private.work_taxonomy_control",
+      "column": "singleton",
+      "default": "true",
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.bool",
+      "table": "private.work_taxonomy_control",
+      "column": "auto_registration_enabled",
+      "default": "false",
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.int4",
+      "table": "private.work_taxonomy_control",
+      "column": "max_auto_creates_per_hour",
+      "default": "100",
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.int8",
+      "table": "private.work_taxonomy_control",
+      "column": "catalog_version",
+      "default": "1",
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.timestamptz",
+      "table": "private.work_taxonomy_control",
+      "column": "updated_at",
+      "default": "now()",
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.text",
+      "table": "private.work_taxonomy_legacy_kind_map",
+      "column": "legacy_kind",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.uuid",
+      "table": "private.work_taxonomy_legacy_kind_map",
+      "column": "category_id",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.text",
+      "table": "private.work_taxonomy_legacy_kind_map",
+      "column": "authority",
+      "default": "'NONE'::text",
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.bool",
+      "table": "private.work_taxonomy_legacy_kind_map",
+      "column": "family_only",
+      "default": "true",
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.text",
+      "table": "private.work_taxonomy_legacy_kind_map",
+      "column": "source_ref",
+      "default": "'WORK_KINDS_HEAD_V1'::text",
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.timestamptz",
+      "table": "private.work_taxonomy_legacy_kind_map",
+      "column": "mapped_at",
+      "default": "now()",
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.text",
+      "table": "private.work_taxonomy_risk_actions",
+      "column": "normalized_action",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.int8",
+      "table": "private.work_taxonomy_risk_actions",
+      "column": "policy_version",
+      "default": "1",
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.bool",
+      "table": "private.work_taxonomy_risk_actions",
+      "column": "enabled",
+      "default": "true",
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.int8",
+      "table": "private.work_taxonomy_risk_rules",
+      "column": "id",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.text",
+      "table": "private.work_taxonomy_risk_rules",
+      "column": "pattern",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.text",
+      "table": "private.work_taxonomy_risk_rules",
+      "column": "decision",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.int8",
+      "table": "private.work_taxonomy_risk_rules",
+      "column": "policy_version",
+      "default": "1",
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.bool",
+      "table": "private.work_taxonomy_risk_rules",
+      "column": "enabled",
+      "default": "true",
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.text",
+      "table": "private.work_taxonomy_sentence_prefixes",
+      "column": "normalized_prefix",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.text",
+      "table": "private.work_taxonomy_sentence_prefixes",
+      "column": "provenance_ref",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.uuid",
+      "table": "private.work_taxonomy_service_meanings",
+      "column": "category_id",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.text",
+      "table": "private.work_taxonomy_service_meanings",
+      "column": "canonical_action",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.text",
+      "table": "private.work_taxonomy_service_meanings",
+      "column": "canonical_object",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.text",
+      "table": "private.work_taxonomy_service_meanings",
+      "column": "source_ref",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.timestamptz",
+      "table": "private.work_taxonomy_service_meanings",
+      "column": "verified_at",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.uuid",
+      "table": "private.work_taxonomy_service_scopes",
+      "column": "category_id",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.text",
+      "table": "private.work_taxonomy_service_scopes",
+      "column": "normalized_scope",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.text",
+      "table": "private.work_taxonomy_service_scopes",
+      "column": "scope_role",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.text",
+      "table": "private.work_taxonomy_service_scopes",
+      "column": "source_ref",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.uuid",
+      "table": "private.work_taxonomy_service_verbs",
+      "column": "category_id",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.text",
+      "table": "private.work_taxonomy_service_verbs",
+      "column": "normalized_action",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.text",
+      "table": "private.work_taxonomy_service_verbs",
+      "column": "source_ref",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.uuid",
+      "table": "private.work_taxonomy_standard_coverage",
+      "column": "parent_category_id",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.uuid",
+      "table": "private.work_taxonomy_standard_coverage",
+      "column": "child_category_id",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.text",
+      "table": "private.work_taxonomy_standard_coverage",
+      "column": "verification",
+      "default": "'VERIFIED'::text",
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.text",
+      "table": "private.work_taxonomy_standard_coverage",
+      "column": "evidence_ref",
+      "default": null,
+      "nullable": "NO"
+    },
+    {
+      "type": "pg_catalog.timestamptz",
+      "table": "private.work_taxonomy_standard_coverage",
+      "column": "reviewed_at",
+      "default": "now()",
+      "nullable": "NO"
+    }
+  ]
+}

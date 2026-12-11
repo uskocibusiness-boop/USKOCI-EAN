@@ -246,14 +246,37 @@ test('integrated source-only package predicts full R10 digest postimage from pin
     const postSourceOrder = routines.sourceSignatureOrder.filter(signature =>
       selectors.source.includes(signature));
     assert.equal(postSourceOrder.length, 141);
-    const sourcePost = crypto.createHash('sha256').update([
-      schemaPost, erasurePost, routines.agreementInvalidationSurface,
+    const sourceDigest = erasureDigest => crypto.createHash('sha256').update([
+      schemaPost, erasureDigest, routines.agreementInvalidationSurface,
       routines.agreementVoiceSurface,
       postSourceOrder.map(signature =>
         `${signature}:${postCatalog.get(canonical(signature)).source}`).join('\n'),
     ].join(':')).digest('hex');
-    assert.equal(erasurePost, '029a4a3940a285192a01ae00ac6d3f5c807bdaabeff056126b42deafd6e8bc38');
-    assert.equal(sourcePost, '11de0c8e2bfb97003f94f87449be9dd1bea661d4f8be7a317770bcf1d7750e85');
+    const sourcePost = sourceDigest(erasurePost);
+    assert.equal(erasurePost, 'f7ed71de0bc665fbe6c779dbeddc0ea93e4d40fe5e2776e8eb13fe096d35e9eb');
+    assert.equal(sourcePost, 'ddbbead09517353e2e7fff8d41577132eb872728e065f1345afd68008d07f753');
+    // The approved AI05 Save change removed only the global-version equality
+    // check. Reconstruct the prior body to prove why the previous exact R10
+    // postimage is no longer current, while retaining both fingerprint gates.
+    const save = definitions(candidate('worker_v2_review_activation_integrated_20261211.candidate.sql'))
+      .find(row => row.name === 'public.rpc_save_worker_ai_review');
+    const previousBody = save.body.replace(
+      " OR r.envelope->>'accountId' IS DISTINCT FROM auth.uid()::text",
+      " OR r.envelope->'classificationCatalogVersion' IS DISTINCT FROM\n" +
+      '    (SELECT to_jsonb(catalog_version) FROM private.work_taxonomy_control WHERE singleton)\n' +
+      " OR r.envelope->>'accountId' IS DISTINCT FROM auth.uid()::text",
+    ).replace(' -- A global catalog version increase is not staleness by itself. The capture\n' +
+      ' -- validator below checks the bound version and every referenced live ID,\n' +
+      ' -- parent and mode under this same catalog lock.\n', '');
+    assert.notEqual(previousBody, save.body);
+    assert.equal(md5(previousBody), 'c63cd74a399593745ba667b8477ebba4');
+    const saveInput = postCatalog.get(canonical(currentRoutine(save).signature));
+    assert.ok(postInput.functions.includes(saveInput), 'Save remains in the erasure inventory');
+    saveInput.source = md5(previousBody);
+    const previousErasure = await digest(db, postInput);
+    assert.equal(previousErasure, '029a4a3940a285192a01ae00ac6d3f5c807bdaabeff056126b42deafd6e8bc38');
+    assert.equal(sourceDigest(previousErasure), '11de0c8e2bfb97003f94f87449be9dd1bea661d4f8be7a317770bcf1d7750e85');
+    saveInput.source = md5(save.body);
     // Rehashing the immutable postinput checks deterministic model replay.
     assert.equal(await digest(db, postInput), erasurePost);
   } finally { await db.close(); }

@@ -668,7 +668,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
     const flight = {}; pinFlight.current = flight; setPinBusy(true);
     const ownsPin = () => ownsVisit() && pinFlight.current === flight && !navigating.current
       && conversation.current === saved.conversationId;
-    try {
+    await settle(async () => {
       if (readPinFirst) await editor.refresh();
       if (!ownsPin()) return;
       const outcome = await attempt(() => confirmSavedPin(saved.conversationId, saved.revision));
@@ -676,9 +676,9 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
       // A lost completion ACK can still have committed the canonical reply.
       await editor.refresh();
       if (ownsPin() && !outcome.threw && outcome.value.ok) setPendingPin(null);
-    } finally {
+    }, () => {
       if (pinFlight.current === flight) { pinFlight.current = null; setPinBusy(false); }
-    }
+    });
   };
   const osvezi = () => { if (!isCurrent() || navigating.current || radi || editor.loading || pinFlight.current) return;
     preparedReview.current = null;

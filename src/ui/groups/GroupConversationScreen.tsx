@@ -1,7 +1,7 @@
 import { useSyncRef } from '../../hooks/useSyncRef';
 import { useCallback,useEffect,useMemo,useRef,useState,useSyncExternalStore } from 'react';
 import { AppState, type ListViewToken } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from '../../data/appStorage';
 import { router,useFocusEffect } from 'expo-router';
 import { useSesija,sesijaSada } from '../../store/sesija';
 import { subscribeAgreementInvalidations } from '../../data/agreementInvalidationService';

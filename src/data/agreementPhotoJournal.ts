@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from './appStorage';
 import { agreementStorageSerial, captureAgreementStorageOwner } from './agreementOutboxStorage';
 import type { AgreementUploadRef } from './agreementPhotoClientService';
 import { positiveInteger, record, uuid } from './serverReceipt';

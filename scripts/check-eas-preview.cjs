@@ -4,7 +4,7 @@
 // No network, credential reads, environment writes, or key values in output.
 const fs = require('node:fs');
 const path = require('node:path');
-const { assertProductionTarget, assertCandidateContractsDisabled, assertDevBuildContract } = require('./build-contract.cjs');
+const { assertProductionTarget, assertCandidateContractsDisabled, assertTestBuildContract, LAB_PROFILE, LAB_RUNTIME, LAB_URL } = require('./build-contract.cjs');
 
 const PROJECT_ID = '1e6cc490-9851-4741-9226-128612122db6';
 const SUPABASE_REF = 'leqcwgzvjsxugfgzdmth';
@@ -15,13 +15,13 @@ function requireCondition(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-function isPublicKeyForm(value) {
+function isPublicKeyForm(value, ref = SUPABASE_REF) {
   if (typeof value !== 'string' || value.trim() !== value) return false;
   if (/^sb_publishable_[A-Za-z0-9_-]+$/.test(value)) return true;
   if (!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(value)) return false;
   try {
     const payload = JSON.parse(Buffer.from(value.split('.')[1], 'base64url').toString('utf8'));
-    return payload.role === 'anon' && payload.ref === SUPABASE_REF;
+    return payload.role === 'anon' && payload.ref === ref;
   } catch {
     return false;
   }
@@ -46,6 +46,8 @@ function validateFirebase(firebase) {
 const REVIEWED_PROFILES = {
   preview: profile => profile?.autoIncrement === true && profile?.distribution === 'internal' && profile?.environment === 'preview' &&
     profile?.channel === 'preview' && profile?.credentialsSource === 'remote' && profile?.android?.buildType === 'apk',
+  [LAB_PROFILE]: profile => profile?.autoIncrement === true && profile?.distribution === 'internal' && profile?.environment === 'preview' &&
+    profile?.channel === LAB_PROFILE && profile?.credentialsSource === 'remote' && profile?.android?.buildType === 'apk',
 };
 
 function validatePreview({ app, eas, env, firebase }) {
@@ -57,8 +59,9 @@ function validatePreview({ app, eas, env, firebase }) {
   requireCondition(expo?.owner === 'sljivas-team' && expo?.slug === 'uskoci' &&
     expo?.extra?.eas?.projectId === PROJECT_ID, 'Expected the existing @sljivas-team/uskoci EAS project.');
 
-  const channel = 'preview';
-  const runtime = PREVIEW_RUNTIME;
+  const lab = name === LAB_PROFILE;
+  const channel = lab ? LAB_PROFILE : 'preview';
+  const runtime = lab ? LAB_RUNTIME : PREVIEW_RUNTIME;
   requireCondition(expo?.runtimeVersion === runtime && expo?.updates?.url === UPDATE_URL
     && expo?.updates?.requestHeaders?.['expo-channel-name'] === channel,
     'Expected the reviewed OTA runtime, URL and channel for this build profile.');
@@ -75,11 +78,14 @@ function validatePreview({ app, eas, env, firebase }) {
     'The EAS job project does not match the selected existing project.');
   requireCondition(env.EXPO_PUBLIC_USE_FAKE_SOURCE !== '1' && env.NODE_ENV !== 'test' &&
     env.JEST_WORKER_ID === undefined, 'Preview cannot use the fake or test data composition.');
-  requireCondition(env.EXPO_PUBLIC_SUPABASE_URL === `https://${SUPABASE_REF}.supabase.co`,
-    'EXPO_PUBLIC_SUPABASE_URL must identify the confirmed canonical Supabase project.');
-  requireCondition(isPublicKeyForm(env.EXPO_PUBLIC_SUPABASE_ANON_KEY),
-    'EXPO_PUBLIC_SUPABASE_ANON_KEY must be a public publishable key or canonical-project anon JWT.');
-  assertDevBuildContract(env);
+  requireCondition(env.EXPO_PUBLIC_SUPABASE_URL === (lab ? LAB_URL : `https://${SUPABASE_REF}.supabase.co`),
+    'EXPO_PUBLIC_SUPABASE_URL must identify the reviewed project for this build profile.');
+  requireCondition(isPublicKeyForm(env.EXPO_PUBLIC_SUPABASE_ANON_KEY, lab ? new URL(LAB_URL).hostname.split('.')[0] : SUPABASE_REF),
+    'EXPO_PUBLIC_SUPABASE_ANON_KEY must be a public publishable key or reviewed-project anon JWT.');
+  assertTestBuildContract(env);
+  if (lab) requireCondition(expo?.updates?.enabled === false && expo.updates.checkAutomatically === 'NEVER'
+    && expo.updates.useEmbeddedUpdate === true && expo?.extra?.uskociBuild?.backendTarget === 'lab',
+  'LAB_PHONE_PREVIEW_REQUIRES_EMBEDDED_LAB_SOURCE');
   const pushProof = env.USKOCI_PUSH_PROOF_BUILD === '1';
   requireCondition(env.EXPO_PUBLIC_USKOCI_DEV_AUTO_PUSH_ENROLL !== '1' || pushProof,
     'DEV_AUTO_PUSH_REQUIRES_ISOLATED_PREVIEW_PUSH_PROOF_BUILD');

@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from '../../data/appStorage';
 import { record,uuid } from '../../data/serverReceipt';
 import type { ClosureStartIntent } from '../../data/closureExecutionClientService';
 export type ClosureIntent=ClosureStartIntent|{kind:'PREPARE';accountId:string;clientRequestId:string;expectedRevision:number};

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from '../data/appStorage';
 import { useFocusEffect } from 'expo-router';
 import { AppState, StyleSheet, View } from 'react-native';
 import type { DogovorProjekcija } from '../contracts/projections';

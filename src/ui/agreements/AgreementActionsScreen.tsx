@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, BackHandler } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from '../../data/appStorage';
 import { router, useFocusEffect } from 'expo-router';
 import type { AgreementChangeTerms } from '../../data/agreementClientService';
 import { sesijaSada, useSesija } from '../../store/sesija';

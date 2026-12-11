@@ -140,7 +140,7 @@ export const authClientService: AuthClientPort = {
     assertCurrentAccount(expected);
     // Only the captured current account may begin the SDK's local logout.
     // Its Auth event, not this command or the screen, owns session cleanup.
-    const storage = require('@react-native-async-storage/async-storage').default;
+    const storage = require('./appStorage').default;
     const groupErasure = prepareGroupDraftErasure(expected.accountId, storage);
     const privateErasure = prepareAgreementOutboxErasure(expected.accountId, storage);
     // Native cleanup and new file admission share this pre-Auth boundary too.

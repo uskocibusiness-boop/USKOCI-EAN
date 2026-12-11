@@ -1,0 +1,528 @@
+[
+  {
+    "table": "ai_structured_facts",
+    "columns": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "default": "extensions.gen_random_uuid()",
+        "not_null": true
+      },
+      {
+        "name": "account_id",
+        "type": "uuid",
+        "default": null,
+        "not_null": true
+      },
+      {
+        "name": "conversation_id",
+        "type": "uuid",
+        "default": null,
+        "not_null": true
+      },
+      {
+        "name": "subject_need_id",
+        "type": "uuid",
+        "default": null,
+        "not_null": false
+      },
+      {
+        "name": "fact_key",
+        "type": "text",
+        "default": null,
+        "not_null": true
+      },
+      {
+        "name": "fact_value",
+        "type": "jsonb",
+        "default": null,
+        "not_null": false
+      },
+      {
+        "name": "status",
+        "type": "text",
+        "default": null,
+        "not_null": true
+      },
+      {
+        "name": "source",
+        "type": "text",
+        "default": null,
+        "not_null": true
+      },
+      {
+        "name": "scope",
+        "type": "text",
+        "default": null,
+        "not_null": true
+      },
+      {
+        "name": "confidence",
+        "type": "numeric(5,4)",
+        "default": null,
+        "not_null": false
+      },
+      {
+        "name": "evidence_excerpt",
+        "type": "text",
+        "default": null,
+        "not_null": false
+      },
+      {
+        "name": "confirmed_by_user_id",
+        "type": "uuid",
+        "default": null,
+        "not_null": false
+      },
+      {
+        "name": "confirmed_at",
+        "type": "timestamp with time zone",
+        "default": null,
+        "not_null": false
+      },
+      {
+        "name": "superseded_at",
+        "type": "timestamp with time zone",
+        "default": null,
+        "not_null": false
+      },
+      {
+        "name": "superseded_by",
+        "type": "uuid",
+        "default": null,
+        "not_null": false
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "default": "statement_timestamp()",
+        "not_null": true
+      },
+      {
+        "name": "fact_schema_version",
+        "type": "text",
+        "default": "'LEGACY_TEXT_V1'::text",
+        "not_null": true
+      },
+      {
+        "name": "value_type",
+        "type": "text",
+        "default": "'TEXT'::text",
+        "not_null": true
+      },
+      {
+        "name": "display_value",
+        "type": "text",
+        "default": null,
+        "not_null": false
+      }
+    ],
+    "triggers": [
+      {
+        "name": "guard_ai_fact_schema_trg",
+        "definition": "CREATE TRIGGER guard_ai_fact_schema_trg BEFORE INSERT OR UPDATE OF conversation_id, fact_key, fact_value, fact_schema_version, value_type, display_value ON public.ai_structured_facts FOR EACH ROW EXECUTE FUNCTION private.guard_ai_fact_schema()",
+        "function_definition": "CREATE OR REPLACE FUNCTION private.guard_ai_fact_schema()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\ndeclare\n  v_conversation_schema text;\n  v_registry_type text;\nbegin\n if auth.role()='service_role' then\n  if TG_OP in ('UPDATE','DELETE') and private.closure_redaction_allowed_v5(TG_RELID,TG_OP,to_jsonb(OLD),case when TG_OP='UPDATE' then to_jsonb(NEW) else null end) then\n   if TG_OP='DELETE' then return OLD;end if;return NEW;\n  end if;\n end if;\n\n  select fact_schema_version\n    into v_conversation_schema\n    from public.ai_conversations\n   where id=new.conversation_id;\n\n  if not found then\n    raise exception 'AI_CONVERSATION_NOT_FOUND' using errcode='23503';\n  end if;\n\n  if v_conversation_schema is distinct from new.fact_schema_version then\n    raise exception 'AI_FACT_SCHEMA_MISMATCH' using errcode='22023';\n  end if;\n\n  if new.fact_schema_version='NEED_FACT_V2' then\n    select value_type into v_registry_type\n      from private.need_fact_registry\n     where fact_key=new.fact_key;\n    if not found or v_registry_type is distinct from new.value_type then\n      raise exception 'V2_FACT_REGISTRY_MISMATCH' using errcode='22023',detail=new.fact_key;\n    end if;\n    if coalesce(char_length(btrim(new.display_value)),0)<1 then\n      raise exception 'V2_FACT_DISPLAY_REQUIRED' using errcode='22023',detail=new.fact_key;\n    end if;\n    perform private.validate_need_v2_fact(new.fact_key,new.fact_value);\n    if new.fact_key='need.verified_identity_required' and new.fact_value='true'::jsonb\n     and (tg_op='INSERT' or new.fact_key is distinct from old.fact_key or new.fact_value is distinct from old.fact_value\n      or new.conversation_id is distinct from old.conversation_id or new.fact_schema_version is distinct from old.fact_schema_version)\n     and (tg_op='INSERT' and new.source='SYSTEM_DERIVED' and new.status='CONFIRMED'\n      and new.confirmed_by_user_id=new.account_id and new.confirmed_at is not null\n      and exists(select 1 from public.ai_conversations c join public.needs n on n.id=c.bound_need_id\n       where c.id=new.conversation_id and c.account_id=new.account_id and n.requester_account_id=c.account_id\n        and n.id=new.subject_need_id and n.verified_identity_required and c.purpose='NEED_INTAKE'\n        and c.fact_schema_version='NEED_FACT_V2' and c.status='OPEN')) is not true\n    then raise exception 'IDENTITY_VERIFICATION_UNAVAILABLE' using errcode='22023';end if;\n  end if;\n\n  return new;\nend\n$function$\n"
+      },
+      {
+        "name": "guard_ai_fact_write_trg",
+        "definition": "CREATE TRIGGER guard_ai_fact_write_trg BEFORE UPDATE ON public.ai_structured_facts FOR EACH ROW EXECUTE FUNCTION private.guard_ai_fact_write()",
+        "function_definition": "CREATE OR REPLACE FUNCTION private.guard_ai_fact_write()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\ndeclare\n  v_uid uuid:=auth.uid();\n  v_role text:=auth.role();\n  v_only_subject_binding boolean;\n  v_only_supersede_start boolean;\n  v_only_supersede_link boolean;\n  v_need_owner uuid;\n  v_need_status text;\n  v_conv_account uuid;\n  v_conv_schema text;\n  v_conv_status text;\n  v_conv_bound_need uuid;\nbegin\n if auth.role()='service_role' then\n  if TG_OP in ('UPDATE','DELETE') and private.closure_redaction_allowed_v5(TG_RELID,TG_OP,to_jsonb(OLD),case when TG_OP='UPDATE' then to_jsonb(NEW) else null end) then\n   if TG_OP='DELETE' then return OLD;end if;return NEW;\n  end if;\n end if;\n\n  -- This trigger guards UPDATE only.\n  if tg_op<>'UPDATE' then return new; end if;\n\n  -- ------------------------------------------------------------\n  -- 1) RU-2 canonical DRAFT binding.\n  -- Exactly one field may change: subject_need_id NULL -> one newly selected\n  -- DRAFT Need owned by the same account. The V2 conversation must still be\n  -- OPEN and unbound; rpc_save_need_draft_from_review binds the conversation\n  -- only after every fact has passed this guard.\n  -- ------------------------------------------------------------\n  v_only_subject_binding:=\n       old.fact_schema_version='NEED_FACT_V2'\n   and new.fact_schema_version='NEED_FACT_V2'\n   and old.subject_need_id is null\n   and new.subject_need_id is not null\n   and (to_jsonb(new)-'subject_need_id') is not distinct from (to_jsonb(old)-'subject_need_id');\n\n  if v_only_subject_binding then\n    if v_uid is null or new.account_id is distinct from v_uid then\n      raise exception 'FACT_SUBJECT_BIND_REQUIRES_OWNER_COMMAND' using errcode='42501';\n    end if;\n\n    select n.requester_account_id,n.status\n      into v_need_owner,v_need_status\n      from public.needs n\n     where n.id=new.subject_need_id;\n    if not found\n       or v_need_owner is distinct from new.account_id\n       or v_need_status<>'DRAFT' then\n      raise exception 'FACT_SUBJECT_BIND_TARGET_INVALID' using errcode='42501';\n    end if;\n\n    select c.account_id,c.fact_schema_version,c.status,c.bound_need_id\n      into v_conv_account,v_conv_schema,v_conv_status,v_conv_bound_need\n      from public.ai_conversations c\n     where c.id=new.conversation_id;\n    if not found\n       or v_conv_account is distinct from new.account_id\n       or v_conv_schema<>'NEED_FACT_V2'\n       or v_conv_status<>'OPEN'\n       or v_conv_bound_need is not null then\n      raise exception 'FACT_SUBJECT_BIND_CONVERSATION_INVALID' using errcode='42501';\n    end if;\n\n    return new;\n  end if;\n\n  -- ------------------------------------------------------------\n  -- 2) Supersession start.\n  -- Old live fact becomes superseded. No content/provenance field may change.\n  -- This is used both by owner typed correction and the service-only V2 writer.\n  -- ------------------------------------------------------------\n  v_only_supersede_start:=\n       old.superseded_at is null\n   and new.superseded_at is not null\n   and new.superseded_by is not distinct from old.superseded_by\n   and (to_jsonb(new)-'superseded_at'-'superseded_by')\n       is not distinct from\n       (to_jsonb(old)-'superseded_at'-'superseded_by');\n\n  if v_only_supersede_start then\n    if not (\n      (v_uid is not null and new.account_id=v_uid)\n      or v_role='service_role'\n    ) then\n      raise exception 'FACT_SUPERSEDE_REQUIRES_OWNER_OR_SERVICE' using errcode='42501';\n    end if;\n    return new;\n  end if;\n\n  -- ------------------------------------------------------------\n  -- 3) Supersession link.\n  -- After the replacement fact exists, the already-superseded row may receive\n  -- only superseded_by, and that target must be the live replacement for the\n  -- same account/conversation/key/schema.\n  -- ------------------------------------------------------------\n  v_only_supersede_link:=\n       old.superseded_at is not null\n   and new.superseded_at is not distinct from old.superseded_at\n   and old.superseded_by is null\n   and new.superseded_by is not null\n   and (to_jsonb(new)-'superseded_by') is not distinct from (to_jsonb(old)-'superseded_by');\n\n  if v_only_supersede_link then\n    if not (\n      (v_uid is not null and new.account_id=v_uid)\n      or v_role='service_role'\n    ) then\n      raise exception 'FACT_SUPERSEDE_LINK_REQUIRES_OWNER_OR_SERVICE' using errcode='42501';\n    end if;\n    if not exists (\n      select 1\n        from public.ai_structured_facts r\n       where r.id=new.superseded_by\n         and r.account_id=new.account_id\n         and r.conversation_id=new.conversation_id\n         and r.fact_key=new.fact_key\n         and r.fact_schema_version=new.fact_schema_version\n         and r.superseded_at is null\n    ) then\n      raise exception 'FACT_SUPERSEDE_LINK_TARGET_INVALID' using errcode='42501';\n    end if;\n    return new;\n  end if;\n\n  -- ------------------------------------------------------------\n  -- 4) Human confirmation. Existing semantics preserved: owner only, immutable\n  -- fact content, one allowed status transition, confirmation metadata derived.\n  -- ------------------------------------------------------------\n  if new.account_id is distinct from v_uid then\n    raise exception 'FACT_NOT_OWNED_BY_CALLER' using errcode='42501';\n  end if;\n\n  if new.fact_key is distinct from old.fact_key then raise exception 'FACT_KEY_IMMUTABLE' using errcode='42501'; end if;\n  if new.fact_value is distinct from old.fact_value then raise exception 'FACT_VALUE_IMMUTABLE' using errcode='42501'; end if;\n  if new.source is distinct from old.source then raise exception 'FACT_SOURCE_IMMUTABLE' using errcode='42501'; end if;\n  if new.evidence_excerpt is distinct from old.evidence_excerpt then raise exception 'FACT_EVIDENCE_IMMUTABLE' using errcode='42501'; end if;\n  if new.scope is distinct from old.scope then raise exception 'FACT_SCOPE_IMMUTABLE' using errcode='42501'; end if;\n  if new.confidence is distinct from old.confidence then raise exception 'FACT_CONFIDENCE_IMMUTABLE' using errcode='42501'; end if;\n  if new.conversation_id is distinct from old.conversation_id then raise exception 'FACT_CONVERSATION_IMMUTABLE' using errcode='42501'; end if;\n  if new.subject_need_id is distinct from old.subject_need_id then raise exception 'FACT_SUBJECT_IMMUTABLE' using errcode='42501'; end if;\n  if new.fact_schema_version is distinct from old.fact_schema_version then raise exception 'FACT_SCHEMA_IMMUTABLE' using errcode='42501'; end if;\n  if new.value_type is distinct from old.value_type then raise exception 'FACT_VALUE_TYPE_IMMUTABLE' using errcode='42501'; end if;\n  if new.display_value is distinct from old.display_value then raise exception 'FACT_DISPLAY_IMMUTABLE' using errcode='42501'; end if;\n  if new.superseded_at is distinct from old.superseded_at\n     or new.superseded_by is distinct from old.superseded_by then\n    raise exception 'FACT_SUPERSESSION_REQUIRES_CANONICAL_PATH' using errcode='42501';\n  end if;\n\n  if new.status is distinct from old.status then\n    if not (old.status in ('NEEDS_CONFIRMATION','INFERRED','UNKNOWN') and new.status='CONFIRMED') then\n      raise exception 'INVALID_FACT_STATUS_TRANSITION'\n        using errcode='22023',detail=old.status||' -> '||new.status;\n    end if;\n    new.confirmed_by_user_id:=v_uid;\n    new.confirmed_at:=statement_timestamp();\n  elsif new.confirmed_at is distinct from old.confirmed_at\n     or new.confirmed_by_user_id is distinct from old.confirmed_by_user_id then\n    raise exception 'CONFIRMED_METADATA_REQUIRES_STATUS_TRANSITION' using errcode='42501';\n  end if;\n\n  return new;\nend\n$function$\n"
+      },
+      {
+        "name": "guard_resolved_location_fact_trg",
+        "definition": "CREATE TRIGGER guard_resolved_location_fact_trg BEFORE INSERT OR UPDATE ON public.ai_structured_facts FOR EACH ROW EXECUTE FUNCTION private.guard_resolved_location_fact()",
+        "function_definition": "CREATE OR REPLACE FUNCTION private.guard_resolved_location_fact()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\ndeclare c public.ai_conversations;\nbegin\n if auth.role()='service_role' then\n  if TG_OP in ('UPDATE','DELETE') and private.closure_redaction_allowed_v5(TG_RELID,TG_OP,to_jsonb(OLD),case when TG_OP='UPDATE' then to_jsonb(NEW) else null end) then\n   if TG_OP='DELETE' then return OLD;end if;return NEW;\n  end if;\n end if;\n\n  if new.fact_key<>'need.resolved_location' then return new; end if;\n  if tg_op='UPDATE' then\n    -- Existing immutable-content/subject-binding/supersession guard remains the owner.\n    if new.status is distinct from old.status or new.source is distinct from old.source\n      or new.confirmed_by_user_id is distinct from old.confirmed_by_user_id or new.confirmed_at is distinct from old.confirmed_at then\n      raise exception 'LOCATION_EDITOR_REQUIRED' using errcode='42501'; end if;\n    return new;\n  end if;\n  select * into c from public.ai_conversations where id=new.conversation_id for update;\n  if auth.uid() is null or new.account_id is distinct from auth.uid() or c.account_id is distinct from auth.uid()\n    or c.status is distinct from 'OPEN' or c.purpose is distinct from 'NEED_INTAKE'\n    or new.fact_schema_version<>'NEED_FACT_V2' or new.status<>'CONFIRMED' or new.source<>'EXPLICIT_USER_ANSWER'\n    or new.confirmed_by_user_id is distinct from auth.uid() or new.confirmed_at is null\n    or new.confirmed_at>statement_timestamp() or new.evidence_excerpt is not null then\n    raise exception 'LOCATION_EDITOR_REQUIRED' using errcode='42501'; end if;\n  return new;\nend;\n$function$\n"
+      },
+      {
+        "name": "guard_retention_ai_facts_trg",
+        "definition": "CREATE TRIGGER guard_retention_ai_facts_trg BEFORE INSERT OR DELETE OR UPDATE ON public.ai_structured_facts FOR EACH ROW EXECUTE FUNCTION private.guard_retention_ai_child()",
+        "function_definition": "CREATE OR REPLACE FUNCTION private.guard_retention_ai_child()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\ndeclare parent_id uuid; old_id uuid; evidence boolean;\nbegin\n if auth.role()='service_role' then\n  if TG_OP in ('UPDATE','DELETE') and private.closure_redaction_allowed_v5(TG_RELID,TG_OP,to_jsonb(OLD),case when TG_OP='UPDATE' then to_jsonb(NEW) else null end) then\n   if TG_OP='DELETE' then return OLD;end if;return NEW;\n  end if;\n end if;\n\n parent_id:=case when tg_op='DELETE' then old.conversation_id else new.conversation_id end;\n old_id:=case when tg_op='UPDATE' then old.conversation_id else parent_id end;\n perform 1 from public.ai_conversations where id in(parent_id,old_id) order by id for update;\n if tg_op<>'DELETE' then\n   evidence:=tg_table_name<>'ai_messages';\n   if tg_table_name='ai_messages' then evidence:=cardinality(new.proposed_fact_ids)>0 or new.safety in('REVIEW','BLOCK'); end if;\n   update public.ai_conversations set retention_unbound_origin=false where id=parent_id and retention_unbound_origin\n    and (coalesce(evidence,false) or status='ABANDONED');\n end if;\n if tg_op='DELETE' then return old; end if;return new;\nend $function$\n"
+      },
+      {
+        "name": "invalidate_resolved_location_fact_trg",
+        "definition": "CREATE TRIGGER invalidate_resolved_location_fact_trg AFTER INSERT OR UPDATE ON public.ai_structured_facts FOR EACH ROW EXECUTE FUNCTION private.invalidate_resolved_location_fact()",
+        "function_definition": "CREATE OR REPLACE FUNCTION private.invalidate_resolved_location_fact()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\ndeclare f public.ai_structured_facts; country text; geo jsonb; address text; wanted jsonb;\nbegin\n if auth.role()='service_role' then\n  if TG_OP in ('UPDATE','DELETE') and private.closure_redaction_allowed_v5(TG_RELID,TG_OP,to_jsonb(OLD),case when TG_OP='UPDATE' then to_jsonb(NEW) else null end) then\n   if TG_OP='DELETE' then return OLD;end if;return NEW;\n  end if;\n end if;\n\n  if new.fact_key not in ('need.task_country_code','need.task_geography','need.exact_address') or new.superseded_at is not null then return new; end if;\n  perform 1 from public.ai_conversations where id=new.conversation_id for update;\n  select * into f from public.ai_structured_facts where conversation_id=new.conversation_id and fact_key='need.resolved_location' and superseded_at is null for update;\n  if not found then return new; end if;\n  select fact_value#>>'{}' into country from public.ai_structured_facts where conversation_id=new.conversation_id and fact_key='need.task_country_code' and superseded_at is null;\n  select fact_value into geo from public.ai_structured_facts where conversation_id=new.conversation_id and fact_key='need.task_geography' and superseded_at is null;\n  select fact_value#>>'{}' into address from public.ai_structured_facts where conversation_id=new.conversation_id and fact_key='need.exact_address' and superseded_at is null;\n  begin wanted:=private.normalize_resolved_location(f.fact_value,country,geo,address);\n  exception when sqlstate '22023' then wanted:=null; end;\n  if wanted is null then update public.ai_structured_facts set superseded_at=statement_timestamp() where id=f.id; end if;\n  return new;\nend;\n$function$\n"
+      },
+      {
+        "name": "pre_v3_closure_ai_fact",
+        "definition": "CREATE TRIGGER pre_v3_closure_ai_fact BEFORE INSERT OR UPDATE ON public.ai_structured_facts FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('CONVERSATION', 'conversation_id')",
+        "function_definition": "CREATE OR REPLACE FUNCTION private.closure_guard_owned_write()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\ndeclare r jsonb; prior jsonb; a uuid; b uuid;\nbegin\n if auth.role()='service_role' then\n  if TG_OP in ('UPDATE','DELETE') and private.closure_redaction_allowed_v5(TG_RELID,TG_OP,to_jsonb(OLD),case when TG_OP='UPDATE' then to_jsonb(NEW) else null end) then\n   if TG_OP='DELETE' then return OLD;end if;return NEW;\n  end if;\n end if;\n\n r:=case when tg_op='DELETE' then to_jsonb(old) else to_jsonb(new) end;\n prior:=case when tg_op='INSERT' then '{}'::jsonb else to_jsonb(old) end;\n if tg_table_name='needs' and tg_op='UPDATE' and (r->>'status') is distinct from (prior->>'status') and (r->>'status') in('CANCELLED','COMPLETED','EXPIRED','ARCHIVED') then return new; end if;\n if tg_table_name='marketplace_responses' and tg_op='UPDATE' and (r->>'status') is distinct from (prior->>'status') and (r->>'status') in('WITHDRAWN','EXPIRED','NOT_SELECTED','STALE') then return new; end if;\n if tg_table_name='agreements' and tg_op='UPDATE' and (r->>'status') is distinct from (prior->>'status') and (r->>'status') in('CANCELLED','COMPLETED') then return new; end if;\n if tg_table_name='agreement_versions' and tg_op='UPDATE' and (r->>'status')='CANCELLED' then return new; end if;\n if tg_table_name='agreement_change_proposals' and tg_op='UPDATE' and (r->>'status') not in('PENDING','ACCEPTED') then return new; end if;\n if tg_table_name='access_grants' and tg_op='UPDATE' and (r->>'status')='REVOKED' then return new; end if;\n if tg_table_name='notification_push_devices' and tg_op='UPDATE' and (r->>'active')::boolean is false\n  and (r->>'user_id')=(prior->>'user_id') and (r->>'expo_push_token')=(prior->>'expo_push_token') and (r->>'platform')=(prior->>'platform') then return new; end if;\n if tg_table_name='ai_need_turn_commands' and tg_op='UPDATE' and (prior->>'state')='PROCESSING' and (r->>'state') in('SUCCEEDED','FAILED') then return new; end if;\n -- Export remains a separate request/read/cancel capability; only a new\n -- processing claim is fenced. Existing attempts can settle without new work.\n if tg_table_name='data_export_requests' and (r->>'status')<>'PROCESSING' then\n  if tg_op='DELETE' then return old; end if; return new;\n end if;\n if tg_table_name='retention_jobs' and (r->>'status')<>'CLAIMED' then return new; end if;\n if tg_argv[0]='ACCOUNT' then a:=(r->>tg_argv[1])::uuid;\n elsif tg_argv[0]='PROFILE' then select account_id into a from public.app_profiles where id=(r->>tg_argv[1])::uuid;\n elsif tg_argv[0]='NEED' then select requester_account_id into a from public.needs where id=(r->>tg_argv[1])::uuid;\n elsif tg_argv[0]='CONVERSATION' then select account_id into a from public.ai_conversations where id=(r->>tg_argv[1])::uuid;\n elsif tg_argv[0]='PAIR' then a:=(r->>tg_argv[1])::uuid;b:=(r->>tg_argv[2])::uuid;\n elsif tg_argv[0]='AGREEMENT' then select requester_account_id,worker_account_id into a,b from public.agreements where id=(r->>tg_argv[1])::uuid;\n elsif tg_argv[0]='RESPONSE' then select n.requester_account_id,m.worker_account_id into a,b from public.marketplace_responses m join public.needs n on n.id=m.need_id where m.id=(r->>tg_argv[1])::uuid;\n elsif tg_argv[0]='APPLICATION' then select requester_account_id into a from public.needs where id=(r->>'need_id')::uuid;b:=(r->>'worker_account_id')::uuid;\n else raise exception 'CLOSURE_CONTEXT_INVALID' using errcode='42501'; end if;\n perform private.closure_assert_open(a,b);\n if tg_op='DELETE' then return old; end if;\n return new;\nend;\n$function$\n"
+      }
+    ],
+    "constraints": [
+      {
+        "name": "ai_structured_facts_account_id_fkey",
+        "definition": "FOREIGN KEY (account_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "ai_structured_facts_check",
+        "definition": "CHECK (((status <> 'CONFIRMED'::text) OR (confirmed_at IS NOT NULL)))"
+      },
+      {
+        "name": "ai_structured_facts_check1",
+        "definition": "CHECK (((source <> 'AI_INFERENCE'::text) OR (evidence_excerpt IS NOT NULL)))"
+      },
+      {
+        "name": "ai_structured_facts_confidence_check",
+        "definition": "CHECK (((confidence IS NULL) OR ((confidence >= (0)::numeric) AND (confidence <= (1)::numeric))))"
+      },
+      {
+        "name": "ai_structured_facts_confirmed_by_user_id_fkey",
+        "definition": "FOREIGN KEY (confirmed_by_user_id) REFERENCES auth.users(id) ON DELETE SET NULL"
+      },
+      {
+        "name": "ai_structured_facts_conversation_id_fkey",
+        "definition": "FOREIGN KEY (conversation_id) REFERENCES ai_conversations(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "ai_structured_facts_display_value_check",
+        "definition": "CHECK (((display_value IS NULL) OR ((char_length(btrim(display_value)) >= 1) AND (char_length(btrim(display_value)) <= 1000))))"
+      },
+      {
+        "name": "ai_structured_facts_fact_key_check",
+        "definition": "CHECK (((char_length(btrim(fact_key)) >= 1) AND (char_length(btrim(fact_key)) <= 160)))"
+      },
+      {
+        "name": "ai_structured_facts_fastest_retired_check",
+        "definition": "CHECK ((NOT ((fact_schema_version = 'NEED_FACT_V2'::text) AND (fact_key = 'need.price_mode'::text) AND (fact_value = '\"FASTEST\"'::jsonb))))"
+      },
+      {
+        "name": "ai_structured_facts_pkey",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "name": "ai_structured_facts_schema_version_check",
+        "definition": "CHECK ((fact_schema_version = ANY (ARRAY['LEGACY_TEXT_V1'::text, 'NEED_FACT_V2'::text])))"
+      },
+      {
+        "name": "ai_structured_facts_scope_check",
+        "definition": "CHECK ((scope = ANY (ARRAY['STABLE_PROFILE'::text, 'LIVE_OVERRIDE'::text, 'NEED_DRAFT'::text])))"
+      },
+      {
+        "name": "ai_structured_facts_source_check",
+        "definition": "CHECK ((source = ANY (ARRAY['EXPLICIT_USER_ANSWER'::text, 'CONFIRMED_PROFILE'::text, 'AI_INFERENCE'::text, 'SYSTEM_DERIVED'::text])))"
+      },
+      {
+        "name": "ai_structured_facts_status_check",
+        "definition": "CHECK ((status = ANY (ARRAY['CONFIRMED'::text, 'INFERRED'::text, 'UNKNOWN'::text, 'NEEDS_CONFIRMATION'::text])))"
+      },
+      {
+        "name": "ai_structured_facts_subject_need_id_fkey",
+        "definition": "FOREIGN KEY (subject_need_id) REFERENCES needs(id) ON DELETE CASCADE"
+      },
+      {
+        "name": "ai_structured_facts_superseded_by_fkey",
+        "definition": "FOREIGN KEY (superseded_by) REFERENCES ai_structured_facts(id) ON DELETE SET NULL"
+      },
+      {
+        "name": "ai_structured_facts_value_type_check",
+        "definition": "CHECK ((value_type = ANY (ARRAY['TEXT'::text, 'INTEGER'::text, 'BOOLEAN'::text, 'TEXT_ARRAY'::text, 'ENUM'::text, 'TIMESTAMPTZ'::text, 'OBJECT'::text])))"
+      }
+    ]
+  },
+  {
+    "table": "private.ai_task_reviews",
+    "columns": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "default": "extensions.gen_random_uuid()",
+        "not_null": true
+      },
+      {
+        "name": "account_id",
+        "type": "uuid",
+        "default": null,
+        "not_null": true
+      },
+      {
+        "name": "conversation_id",
+        "type": "uuid",
+        "default": null,
+        "not_null": true
+      },
+      {
+        "name": "requester_profile_id",
+        "type": "uuid",
+        "default": null,
+        "not_null": true
+      },
+      {
+        "name": "source_hash",
+        "type": "text",
+        "default": null,
+        "not_null": true
+      },
+      {
+        "name": "policy_binding",
+        "type": "jsonb",
+        "default": null,
+        "not_null": true
+      },
+      {
+        "name": "envelope",
+        "type": "jsonb",
+        "default": null,
+        "not_null": true
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "default": "clock_timestamp()",
+        "not_null": true
+      },
+      {
+        "name": "expires_at",
+        "type": "timestamp with time zone",
+        "default": null,
+        "not_null": true
+      }
+    ],
+    "triggers": [
+      {
+        "name": "ai_task_review_immutable",
+        "definition": "CREATE TRIGGER ai_task_review_immutable BEFORE UPDATE ON private.ai_task_reviews FOR EACH ROW EXECUTE FUNCTION private.ai_task_review_immutable()",
+        "function_definition": "CREATE OR REPLACE FUNCTION private.ai_task_review_immutable()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nbegin\n if auth.role()='service_role' then\n  if TG_OP in ('UPDATE','DELETE') and private.closure_redaction_allowed_v5(TG_RELID,TG_OP,to_jsonb(OLD),case when TG_OP='UPDATE' then to_jsonb(NEW) else null end) then\n   if TG_OP='DELETE' then return OLD;end if;return NEW;\n  end if;\n end if;\n raise exception 'TASK_REVIEW_IMMUTABLE' using errcode='55000'; end $function$\n"
+      }
+    ],
+    "constraints": [
+      {
+        "name": "ai_task_reviews_check",
+        "definition": "CHECK ((expires_at > created_at))"
+      },
+      {
+        "name": "ai_task_reviews_envelope_check",
+        "definition": "CHECK (((jsonb_typeof(envelope) = 'object'::text) AND (octet_length((envelope)::text) <= 131072)))"
+      },
+      {
+        "name": "ai_task_reviews_pkey",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "name": "ai_task_reviews_source_hash_check",
+        "definition": "CHECK ((source_hash ~ '^[a-f0-9]{64}$'::text))"
+      }
+    ]
+  },
+  {
+    "table": "private.work_taxonomy_gemini_turn_hints_v1",
+    "columns": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "default": "extensions.gen_random_uuid()",
+        "not_null": true
+      },
+      {
+        "name": "purpose",
+        "type": "text",
+        "default": null,
+        "not_null": true
+      },
+      {
+        "name": "account_id",
+        "type": "uuid",
+        "default": null,
+        "not_null": true
+      },
+      {
+        "name": "conversation_id",
+        "type": "uuid",
+        "default": null,
+        "not_null": true
+      },
+      {
+        "name": "client_request_id",
+        "type": "uuid",
+        "default": null,
+        "not_null": true
+      },
+      {
+        "name": "turn_id",
+        "type": "uuid",
+        "default": null,
+        "not_null": true
+      },
+      {
+        "name": "attempt_id",
+        "type": "uuid",
+        "default": null,
+        "not_null": true
+      },
+      {
+        "name": "source_fingerprint",
+        "type": "text",
+        "default": null,
+        "not_null": true
+      },
+      {
+        "name": "catalog_version",
+        "type": "bigint",
+        "default": null,
+        "not_null": true
+      },
+      {
+        "name": "proposals",
+        "type": "jsonb",
+        "default": null,
+        "not_null": true
+      },
+      {
+        "name": "payload_digest",
+        "type": "text",
+        "default": null,
+        "not_null": true
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "default": "statement_timestamp()",
+        "not_null": true
+      },
+      {
+        "name": "catalog_resolution",
+        "type": "jsonb",
+        "default": null,
+        "not_null": false
+      }
+    ],
+    "triggers": [
+      {
+        "name": "closure_f01_immutable",
+        "definition": "CREATE TRIGGER closure_f01_immutable BEFORE UPDATE ON private.work_taxonomy_gemini_turn_hints_v1 FOR EACH ROW EXECUTE FUNCTION private.closure_taxonomy_owner_immutable_v1('account_id')",
+        "function_definition": "CREATE OR REPLACE FUNCTION private.closure_taxonomy_owner_immutable_v1()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n -- The existing owner guard checks the resulting owner. A second narrow guard\n -- prevents moving a historical copy away from its original closing account.\n IF (to_jsonb(OLD)->TG_ARGV[0]) IS DISTINCT FROM (to_jsonb(NEW)->TG_ARGV[0])\n THEN RAISE EXCEPTION 'F01_OWNER_IMMUTABLE';END IF;\n RETURN NEW;\nEND $function$\n"
+      },
+      {
+        "name": "closure_f01_owned",
+        "definition": "CREATE TRIGGER closure_f01_owned BEFORE INSERT OR DELETE OR UPDATE ON private.work_taxonomy_gemini_turn_hints_v1 FOR EACH ROW EXECUTE FUNCTION private.closure_guard_owned_write('ACCOUNT', 'account_id')",
+        "function_definition": "CREATE OR REPLACE FUNCTION private.closure_guard_owned_write()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\ndeclare r jsonb; prior jsonb; a uuid; b uuid;\nbegin\n if auth.role()='service_role' then\n  if TG_OP in ('UPDATE','DELETE') and private.closure_redaction_allowed_v5(TG_RELID,TG_OP,to_jsonb(OLD),case when TG_OP='UPDATE' then to_jsonb(NEW) else null end) then\n   if TG_OP='DELETE' then return OLD;end if;return NEW;\n  end if;\n end if;\n\n r:=case when tg_op='DELETE' then to_jsonb(old) else to_jsonb(new) end;\n prior:=case when tg_op='INSERT' then '{}'::jsonb else to_jsonb(old) end;\n if tg_table_name='needs' and tg_op='UPDATE' and (r->>'status') is distinct from (prior->>'status') and (r->>'status') in('CANCELLED','COMPLETED','EXPIRED','ARCHIVED') then return new; end if;\n if tg_table_name='marketplace_responses' and tg_op='UPDATE' and (r->>'status') is distinct from (prior->>'status') and (r->>'status') in('WITHDRAWN','EXPIRED','NOT_SELECTED','STALE') then return new; end if;\n if tg_table_name='agreements' and tg_op='UPDATE' and (r->>'status') is distinct from (prior->>'status') and (r->>'status') in('CANCELLED','COMPLETED') then return new; end if;\n if tg_table_name='agreement_versions' and tg_op='UPDATE' and (r->>'status')='CANCELLED' then return new; end if;\n if tg_table_name='agreement_change_proposals' and tg_op='UPDATE' and (r->>'status') not in('PENDING','ACCEPTED') then return new; end if;\n if tg_table_name='access_grants' and tg_op='UPDATE' and (r->>'status')='REVOKED' then return new; end if;\n if tg_table_name='notification_push_devices' and tg_op='UPDATE' and (r->>'active')::boolean is false\n  and (r->>'user_id')=(prior->>'user_id') and (r->>'expo_push_token')=(prior->>'expo_push_token') and (r->>'platform')=(prior->>'platform') then return new; end if;\n if tg_table_name='ai_need_turn_commands' and tg_op='UPDATE' and (prior->>'state')='PROCESSING' and (r->>'state') in('SUCCEEDED','FAILED') then return new; end if;\n -- Export remains a separate request/read/cancel capability; only a new\n -- processing claim is fenced. Existing attempts can settle without new work.\n if tg_table_name='data_export_requests' and (r->>'status')<>'PROCESSING' then\n  if tg_op='DELETE' then return old; end if; return new;\n end if;\n if tg_table_name='retention_jobs' and (r->>'status')<>'CLAIMED' then return new; end if;\n if tg_argv[0]='ACCOUNT' then a:=(r->>tg_argv[1])::uuid;\n elsif tg_argv[0]='PROFILE' then select account_id into a from public.app_profiles where id=(r->>tg_argv[1])::uuid;\n elsif tg_argv[0]='NEED' then select requester_account_id into a from public.needs where id=(r->>tg_argv[1])::uuid;\n elsif tg_argv[0]='CONVERSATION' then select account_id into a from public.ai_conversations where id=(r->>tg_argv[1])::uuid;\n elsif tg_argv[0]='PAIR' then a:=(r->>tg_argv[1])::uuid;b:=(r->>tg_argv[2])::uuid;\n elsif tg_argv[0]='AGREEMENT' then select requester_account_id,worker_account_id into a,b from public.agreements where id=(r->>tg_argv[1])::uuid;\n elsif tg_argv[0]='RESPONSE' then select n.requester_account_id,m.worker_account_id into a,b from public.marketplace_responses m join public.needs n on n.id=m.need_id where m.id=(r->>tg_argv[1])::uuid;\n elsif tg_argv[0]='APPLICATION' then select requester_account_id into a from public.needs where id=(r->>'need_id')::uuid;b:=(r->>'worker_account_id')::uuid;\n else raise exception 'CLOSURE_CONTEXT_INVALID' using errcode='42501'; end if;\n perform private.closure_assert_open(a,b);\n if tg_op='DELETE' then return old; end if;\n return new;\nend;\n$function$\n"
+      }
+    ],
+    "constraints": [
+      {
+        "name": "work_taxonomy_gemini_turn_hints__purpose_account_id_turn_id_key",
+        "definition": "UNIQUE (purpose, account_id, turn_id)"
+      },
+      {
+        "name": "work_taxonomy_gemini_turn_hints_v1_catalog_resolution_check",
+        "definition": "CHECK (((catalog_resolution IS NULL) OR ((jsonb_typeof(catalog_resolution) = 'object'::text) AND (pg_column_size(catalog_resolution) <= 12000) AND ((catalog_resolution ->> 'state'::text) = ANY (ARRAY['RESOLVED'::text, 'DEFERRED'::text])) AND ((catalog_resolution ->> 'inputDigest'::text) ~ '^[0-9a-f]{64}$'::text))))"
+      },
+      {
+        "name": "work_taxonomy_gemini_turn_hints_v1_catalog_version_check",
+        "definition": "CHECK ((catalog_version > 0))"
+      },
+      {
+        "name": "work_taxonomy_gemini_turn_hints_v1_payload_digest_check",
+        "definition": "CHECK ((payload_digest ~ '^[a-f0-9]{64}$'::text))"
+      },
+      {
+        "name": "work_taxonomy_gemini_turn_hints_v1_pkey",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "name": "work_taxonomy_gemini_turn_hints_v1_proposals_check",
+        "definition": "CHECK (((jsonb_typeof(proposals) = 'array'::text) AND (jsonb_array_length(proposals) >= 1) AND (jsonb_array_length(proposals) <= 200)))"
+      },
+      {
+        "name": "work_taxonomy_gemini_turn_hints_v1_purpose_check",
+        "definition": "CHECK ((purpose = ANY (ARRAY['WORKER_CAPABILITY'::text, 'NEED_SERVICE'::text])))"
+      },
+      {
+        "name": "work_taxonomy_gemini_turn_hints_v1_source_fingerprint_check",
+        "definition": "CHECK ((source_fingerprint ~ '^[a-f0-9]{64}$'::text))"
+      }
+    ]
+  },
+  {
+    "table": "private.worker_ai_sessions",
+    "columns": [
+      {
+        "name": "conversation_id",
+        "type": "uuid",
+        "default": null,
+        "not_null": true
+      },
+      {
+        "name": "account_id",
+        "type": "uuid",
+        "default": null,
+        "not_null": true
+      },
+      {
+        "name": "open_request_id",
+        "type": "uuid",
+        "default": null,
+        "not_null": true
+      },
+      {
+        "name": "profile_id",
+        "type": "uuid",
+        "default": null,
+        "not_null": true
+      },
+      {
+        "name": "base_hash",
+        "type": "text",
+        "default": null,
+        "not_null": true
+      },
+      {
+        "name": "candidate",
+        "type": "jsonb",
+        "default": null,
+        "not_null": true
+      },
+      {
+        "name": "revision",
+        "type": "integer",
+        "default": "0",
+        "not_null": true
+      },
+      {
+        "name": "safety",
+        "type": "text",
+        "default": "'ALLOW'::text",
+        "not_null": true
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "default": "clock_timestamp()",
+        "not_null": true
+      },
+      {
+        "name": "provider_capacity_draft",
+        "type": "jsonb",
+        "default": "'[]'::jsonb",
+        "not_null": true
+      }
+    ],
+    "triggers": null,
+    "constraints": [
+      {
+        "name": "worker_ai_sessions_account_id_open_request_id_key",
+        "definition": "UNIQUE (account_id, open_request_id)"
+      },
+      {
+        "name": "worker_ai_sessions_candidate_check",
+        "definition": "CHECK ((octet_length((candidate)::text) <= 524288))"
+      },
+      {
+        "name": "worker_ai_sessions_pkey",
+        "definition": "PRIMARY KEY (conversation_id)"
+      },
+      {
+        "name": "worker_ai_sessions_provider_capacity_draft_check",
+        "definition": "CHECK (((jsonb_typeof(provider_capacity_draft) = 'array'::text) AND (jsonb_array_length(provider_capacity_draft) <= 100)))"
+      },
+      {
+        "name": "worker_ai_sessions_revision_check",
+        "definition": "CHECK ((revision >= 0))"
+      },
+      {
+        "name": "worker_ai_sessions_safety_check",
+        "definition": "CHECK ((safety = ANY (ARRAY['ALLOW'::text, 'CLARIFY'::text, 'REVIEW'::text, 'BLOCK'::text])))"
+      }
+    ]
+  }
+]

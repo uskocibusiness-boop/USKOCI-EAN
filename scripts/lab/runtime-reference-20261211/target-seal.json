@@ -1,0 +1,249 @@
+{
+  "schemas": [
+    {
+      "acl": null,
+      "rls": true,
+      "owner": "postgres",
+      "table": "private.marketplace_config",
+      "columns": [
+        {
+          "name": "key",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "identity": "",
+          "generated": ""
+        },
+        {
+          "name": "value",
+          "type": "jsonb",
+          "default": null,
+          "notnull": true,
+          "identity": "",
+          "generated": ""
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "default": "statement_timestamp()",
+          "notnull": true,
+          "identity": "",
+          "generated": ""
+        }
+      ],
+      "policies": null,
+      "triggers": null,
+      "force_rls": false,
+      "constraints": [
+        {
+          "name": "marketplace_config_pkey",
+          "definition": "PRIMARY KEY (key)"
+        }
+      ]
+    },
+    {
+      "acl": "{postgres=arwdDxtm/postgres}",
+      "rls": true,
+      "owner": "postgres",
+      "table": "private.need_fact_registry",
+      "columns": [
+        {
+          "name": "fact_key",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "identity": "",
+          "generated": ""
+        },
+        {
+          "name": "schema_version",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "identity": "",
+          "generated": ""
+        },
+        {
+          "name": "value_type",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "identity": "",
+          "generated": ""
+        },
+        {
+          "name": "required_for_draft",
+          "type": "boolean",
+          "default": "false",
+          "notnull": true,
+          "identity": "",
+          "generated": ""
+        },
+        {
+          "name": "privacy_class",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "identity": "",
+          "generated": ""
+        },
+        {
+          "name": "material",
+          "type": "boolean",
+          "default": "true",
+          "notnull": true,
+          "identity": "",
+          "generated": ""
+        },
+        {
+          "name": "target_owner",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "identity": "",
+          "generated": ""
+        }
+      ],
+      "policies": null,
+      "triggers": null,
+      "force_rls": true,
+      "constraints": [
+        {
+          "name": "need_fact_registry_pkey",
+          "definition": "PRIMARY KEY (fact_key)"
+        },
+        {
+          "name": "need_fact_registry_privacy_class_check",
+          "definition": "CHECK (privacy_class = ANY (ARRAY['PUBLIC'::text, 'PRIVATE'::text]))"
+        },
+        {
+          "name": "need_fact_registry_schema_version_check",
+          "definition": "CHECK (schema_version = 'NEED_FACT_V2'::text)"
+        },
+        {
+          "name": "need_fact_registry_target_owner_check",
+          "definition": "CHECK (char_length(btrim(target_owner)) >= 1)"
+        },
+        {
+          "name": "need_fact_registry_value_type_check",
+          "definition": "CHECK (value_type = ANY (ARRAY['TEXT'::text, 'INTEGER'::text, 'BOOLEAN'::text, 'TEXT_ARRAY'::text, 'ENUM'::text, 'TIMESTAMPTZ'::text, 'OBJECT'::text]))"
+        }
+      ]
+    }
+  ],
+  "routines": [
+    {
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "settings": [
+        "search_path=pg_catalog"
+      ],
+      "signature": "private.guard_ai_fact_schema()",
+      "source_md5": "58c5a40f731b3aef845691668ec1f2d4",
+      "volatility": "v",
+      "definition_md5": "bed688638896a53573132af845a54eb2",
+      "security_definer": true
+    },
+    {
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "settings": [
+        "search_path=pg_catalog"
+      ],
+      "signature": "private.platform_payments_enabled()",
+      "source_md5": "f4998801754e272d2be0a42d9e52ca77",
+      "volatility": "s",
+      "definition_md5": "57adb7ebdbc2c7fa89ee86a40cb2e4da",
+      "security_definer": false
+    },
+    {
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "settings": [
+        "search_path=pg_catalog"
+      ],
+      "signature": "private.profile_trust_visibility_v1()",
+      "source_md5": "e590c5e928bd0e354eefb48284576738",
+      "volatility": "s",
+      "definition_md5": "d55479dd28abef86bfa9359e0a437dde",
+      "security_definer": true
+    },
+    {
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "settings": [
+        "search_path=pg_catalog"
+      ],
+      "signature": "private.received_reviews_detail_v1()",
+      "source_md5": "990523c10a4e40152068570cdb71371d",
+      "volatility": "s",
+      "definition_md5": "aef0198cece45daf174f1daeb1c20f35",
+      "security_definer": true
+    },
+    {
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "settings": [
+        "search_path=pg_catalog"
+      ],
+      "signature": "private.require_location_country(jsonb)",
+      "source_md5": "e57a66d5644c6652504d59a8bf6b5f2f",
+      "volatility": "s",
+      "definition_md5": "b098c24a5434a38d7b68c95fc5be9b75",
+      "security_definer": true
+    },
+    {
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "settings": [
+        "search_path=pg_catalog"
+      ],
+      "signature": "private.validate_need_v2_fact_pre_country(text,jsonb)",
+      "source_md5": "6bfc84d00aaf74ea1f057053c92b4649",
+      "volatility": "v",
+      "definition_md5": "55a3a2939c4c9005096e0958b1f9bbbd",
+      "security_definer": true
+    },
+    {
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "settings": [
+        "search_path=pg_catalog"
+      ],
+      "signature": "private.validate_need_v2_fact_pre_fastest_retirement(text,jsonb)",
+      "source_md5": "14d72565f9397f808cc2b24a7ccaf712",
+      "volatility": "s",
+      "definition_md5": "baf275f934ec8a22b5b8f57876a79f15",
+      "security_definer": false
+    },
+    {
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "settings": [
+        "search_path=pg_catalog"
+      ],
+      "signature": "private.validate_need_v2_fact_pre_location(text,jsonb)",
+      "source_md5": "cfb6efa2581c8d2c0d60cc3e11f55c7c",
+      "volatility": "v",
+      "definition_md5": "4f556675af95d35cbc0324b8ba290822",
+      "security_definer": true
+    },
+    {
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "settings": [
+        "search_path=pg_catalog"
+      ],
+      "signature": "private.validate_need_v2_fact(text,jsonb)",
+      "source_md5": "a09d1b629431902b59636ff078ff282e",
+      "volatility": "s",
+      "definition_md5": "20e2800046e49187eb96349d9b329e2e",
+      "security_definer": true
+    }
+  ],
+  "observed_at": "2026-12-11T18:43:34.517282+00:00",
+  "vault_names": [
+    "uskoci_edge_base_url"
+  ],
+  "taxonomy_link_counts": null
+}

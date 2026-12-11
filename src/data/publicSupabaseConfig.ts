@@ -6,7 +6,7 @@
  * The production build/OTA target stays explicitly blocked by build-contract.cjs.
  */
 export type PublicSupabaseConfig = Readonly<{ url: string; anonKey: string }>;
-const CANONICAL_DEV_URL = 'https://leqcwgzvjsxugfgzdmth.supabase.co';
+export const CANONICAL_DEV_URL = 'https://leqcwgzvjsxugfgzdmth.supabase.co';
 const CANONICAL_DEV_ANON = 'sb_publishable_o_I-YOn57oPCrIboF0OjPQ_c3DHmOZW';
 const DEV_DEFAULT: PublicSupabaseConfig = Object.freeze({ url: CANONICAL_DEV_URL, anonKey: CANONICAL_DEV_ANON });
 

@@ -2,7 +2,7 @@ import { attempt as attemptRun, settle as settleAfter } from '../../lib/settle';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from '../../data/appStorage';
 import { mediaClientService, type MediaAsset, type TaskPhotos } from '../../data/mediaClientService';
 import { uuid } from '../../data/serverReceipt';
 import { pickPreparedPhotos, photoSelectionMessage, photoSelectionSkipped, type PhotoSource, type PreparedPhoto } from '../../features/media/nativePhotoPicker';

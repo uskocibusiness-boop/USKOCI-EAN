@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from './appStorage';
 
 export type ForegroundAudioSettings = { messageSounds: boolean; notificationSounds: boolean };
 export type ForegroundAudioSnapshot = Readonly<ForegroundAudioSettings & {

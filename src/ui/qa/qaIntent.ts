@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from '../../data/appStorage';
 import {record, uuid, positiveInteger} from '../../data/serverReceipt';
 import type {QaRecoveredCommand} from '../../data/qaRecoveryClientService';
 

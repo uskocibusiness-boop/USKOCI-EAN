@@ -5,7 +5,7 @@ import { readBuildIdentity } from '../data/buildIdentity';
 import { sys } from './system/tokens';
 
 const targets = {
-  canonical: 'Referentni USKOČI projekat', local: 'Lokalno test okruženje',
+  canonical: 'Referentni USKOČI projekat', lab: 'USKOČI LAB test okruženje', local: 'Lokalno test okruženje',
   other: 'Drugo ili neprepoznato okruženje', unconfigured: 'Okruženje nije zabeleženo',
 };
 

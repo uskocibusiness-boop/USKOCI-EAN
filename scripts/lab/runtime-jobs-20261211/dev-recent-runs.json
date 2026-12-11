@@ -1,0 +1,42 @@
+{
+  "source_project_ref": "leqcwgzvjsxugfgzdmth",
+  "access": "READ_ONLY",
+  "rows": [
+    {
+      "active": true,
+      "jobname": "uskoci_cron_log_cleanup",
+      "recent_runs": 1,
+      "latest_start": "2026-12-11T03:23:00.040181+00:00",
+      "recent_failed": 0,
+      "recent_succeeded": 1,
+      "max_duration_seconds": 11.879754
+    },
+    {
+      "active": true,
+      "jobname": "uskoci_dispatch_drain",
+      "recent_runs": 100,
+      "latest_start": "2026-12-11T19:02:26.563532+00:00",
+      "recent_failed": 0,
+      "recent_succeeded": 100,
+      "max_duration_seconds": 0.04323
+    },
+    {
+      "active": true,
+      "jobname": "uskoci_edge_workers",
+      "recent_runs": 100,
+      "latest_start": "2026-12-11T19:02:00.01825+00:00",
+      "recent_failed": 0,
+      "recent_succeeded": 100,
+      "max_duration_seconds": 1.425041
+    },
+    {
+      "active": true,
+      "jobname": "uskoci_marketplace_tick",
+      "recent_runs": 100,
+      "latest_start": "2026-12-11T19:02:00.019851+00:00",
+      "recent_failed": 0,
+      "recent_succeeded": 100,
+      "max_duration_seconds": 0.693324
+    }
+  ]
+}

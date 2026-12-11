@@ -1,4 +1,4 @@
-name: USKOCI Android DEV APK proof
+name: USKOCI Android test APK proof
 
 # Test-only; does not sign with the official EAS preview or Play keystore.
 # Old branch: automatic isolated QA. Integration: manual or this one approved
@@ -12,24 +12,25 @@ on:
         required: true
         default: isolated-qa
         type: choice
-        options: [isolated-qa, phone-preview, emulator-qa]
+        options: [isolated-qa, phone-preview, emulator-qa, lab-phone-preview]
   push:
-    branches: [work/uskoci-cist-proizvod-20261104, work/uskoci-integration-20261129]
+    branches: [work/uskoci-cist-proizvod-20261104, work/uskoci-integration-20261129, work/lab-runtime-apk-20261211]
     paths-ignore: ['docs/**', '**/*.md']
 
 permissions:
   contents: read
 
 concurrency:
-  group: uskoci-qa-apk-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.target || (github.ref == 'refs/heads/work/uskoci-integration-20261129' && 'phone-preview' || 'isolated-qa') }}
+  group: uskoci-qa-apk-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && inputs.target || (github.ref == 'refs/heads/work/lab-runtime-apk-20261211' && 'lab-phone-preview' || github.ref == 'refs/heads/work/uskoci-integration-20261129' && 'phone-preview' || 'isolated-qa') }}
   # Let a running integration APK finish; keep at most the newest pending build.
   cancel-in-progress: ${{ github.ref != 'refs/heads/work/uskoci-integration-20261129' }}
 
 jobs:
   qa-apk:
     # The owner approved (05.12.2026) a free phone-preview APK of the R45b review branch: manual dispatch only, same checks.
+    # Owner, 11.12.2026: LAB phone preview on its work branch, manual or one reviewed milestone message only.
     # Owner, 08.12.2026: integral V2 preview APK of the AI12 working branch, same manual phone-preview dispatch and checks.
-    if: github.ref == 'refs/heads/work/uskoci-cist-proizvod-20261104' || (github.ref == 'refs/heads/work/uskoci-integration-20261129' && ((github.event_name == 'workflow_dispatch' && (inputs.target == 'isolated-qa' || inputs.target == 'phone-preview')) || (github.event_name == 'push' && github.event.head_commit.message == 'Build approved DEV phone-preview milestone 20261201'))) || (github.ref == 'refs/heads/claude/r45b-location-flow-20261204' && github.event_name == 'workflow_dispatch' && inputs.target == 'phone-preview') || (github.ref == 'refs/heads/work/ai12-retired-profile-cleanup-20261207' && github.event_name == 'workflow_dispatch' && inputs.target == 'phone-preview') || (github.ref == 'refs/heads/work/codex-integral-cleanup-20261210' && github.event_name == 'workflow_dispatch' && (inputs.target == 'isolated-qa' || inputs.target == 'phone-preview'))
+    if: github.ref == 'refs/heads/work/uskoci-cist-proizvod-20261104' || (github.ref == 'refs/heads/work/uskoci-integration-20261129' && ((github.event_name == 'workflow_dispatch' && (inputs.target == 'isolated-qa' || inputs.target == 'phone-preview')) || (github.event_name == 'push' && github.event.head_commit.message == 'Build approved DEV phone-preview milestone 20261201'))) || (github.ref == 'refs/heads/claude/r45b-location-flow-20261204' && github.event_name == 'workflow_dispatch' && inputs.target == 'phone-preview') || (github.ref == 'refs/heads/work/ai12-retired-profile-cleanup-20261207' && github.event_name == 'workflow_dispatch' && inputs.target == 'phone-preview') || (github.ref == 'refs/heads/work/codex-integral-cleanup-20261210' && github.event_name == 'workflow_dispatch' && (inputs.target == 'isolated-qa' || inputs.target == 'phone-preview')) || (github.ref == 'refs/heads/work/lab-runtime-apk-20261211' && ((github.event_name == 'workflow_dispatch' && inputs.target == 'lab-phone-preview') || (github.event_name == 'push' && github.event.head_commit.message == 'Build reviewed LAB phone-preview 20261211')))
     runs-on: ubuntu-latest
     outputs:
       ux_tests: ${{ steps.source_checks.outputs.ux_tests }}
@@ -39,7 +40,8 @@ jobs:
       CI: '1'
       EAS_BUILD_PROFILE: preview
       USKOCI_OTA_TARGET: preview
-      USKOCI_ANDROID_TEST_TARGET: ${{ github.event_name == 'workflow_dispatch' && inputs.target || (github.ref == 'refs/heads/work/uskoci-integration-20261129' && 'phone-preview' || 'isolated-qa') }}
+      USKOCI_HEAD_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+      USKOCI_ANDROID_TEST_TARGET: ${{ github.event_name == 'workflow_dispatch' && inputs.target || (github.ref == 'refs/heads/work/lab-runtime-apk-20261211' && 'lab-phone-preview' || github.ref == 'refs/heads/work/uskoci-integration-20261129' && 'phone-preview' || 'isolated-qa') }}
     steps:
       - name: Check out exact source
         uses: actions/checkout@v4
@@ -128,26 +130,27 @@ jobs:
           path: ${{ runner.temp }}/uskoci-checks/
           if-no-files-found: ignore
           retention-days: 3
-      - name: Pin canonical DEV settings and isolate app identity
+      - name: Pin reviewed backend and native test identity
         shell: bash
         run: |
           set -euo pipefail
           node <<'NODE'
           const fs = require('node:fs');
-          const {assertDevBuildContract} = require('./scripts/build-contract.cjs');
+          const {assertTestBuildContract} = require('./scripts/build-contract.cjs');
           const candidate = require('./scripts/android-test-candidate.cjs').selectTestCandidate({
-            target: process.env.USKOCI_ANDROID_TEST_TARGET, eventName: process.env.GITHUB_EVENT_NAME, gitRef: process.env.GITHUB_REF,
-            previewEnvironment: require('./eas.json').build.preview.env });
+            target: process.env.USKOCI_ANDROID_TEST_TARGET, eventName: process.env.GITHUB_EVENT_NAME, gitRef: process.env.GITHUB_REF, commitMessage: process.env.USKOCI_HEAD_COMMIT_MESSAGE,
+            previewEnvironment: require('./eas.json').build.preview.env, labEnvironment: require('./eas.json').build['lab-preview'].env });
           const config = candidate.environment;
           if (Object.keys(config).some(name => !/^\w+$/.test(name))) throw new Error('INVALID_PREVIEW_KEY');
           const env = {...process.env, ...config};
-          assertDevBuildContract(env);
+          assertTestBuildContract(env);
           for (const [key,value] of Object.entries(config)) {
             if (typeof value !== 'string' || /[\r\n]/.test(value)) throw new Error('INVALID_PREVIEW_VALUE');
             fs.appendFileSync(process.env.GITHUB_ENV, key + '=' + value + '\n');
           }
           fs.appendFileSync(process.env.GITHUB_ENV, 'USKOCI_ANDROID_TEST_PACKAGE=' + candidate.package + '\n');
           fs.appendFileSync(process.env.GITHUB_ENV, 'USKOCI_TEST_CERT_SHA256=' + candidate.expectedCertificateSha256 + '\n');
+          fs.appendFileSync(process.env.GITHUB_ENV, 'USKOCI_APK_FILENAME_PREFIX=' + candidate.filenamePrefix + '\n');
           const src = JSON.parse(fs.readFileSync('app.json', 'utf8'));
           if (src.expo?.android?.package !== 'rs.uskoci.preview') throw new Error('UNEXPECTED_SOURCE_PACKAGE');
           src.expo.name = candidate.name;
@@ -156,18 +159,18 @@ jobs:
           NODE
           node - <<'NODE'
           const candidate = require('./scripts/android-test-candidate.cjs').selectTestCandidate({
-            target: process.env.USKOCI_ANDROID_TEST_TARGET, eventName: process.env.GITHUB_EVENT_NAME, gitRef: process.env.GITHUB_REF,
-            previewEnvironment: require('./eas.json').build.preview.env });
+            target: process.env.USKOCI_ANDROID_TEST_TARGET, eventName: process.env.GITHUB_EVENT_NAME, gitRef: process.env.GITHUB_REF, commitMessage: process.env.USKOCI_HEAD_COMMIT_MESSAGE,
+            previewEnvironment: require('./eas.json').build.preview.env, labEnvironment: require('./eas.json').build['lab-preview'].env });
           Object.assign(process.env, candidate.environment);
           const expo=require('./app.config.js')({config: require('./app.json').expo});
-          if(expo.android.package!==candidate.package||expo.extra?.uskociBuild?.backendTarget!=='canonical'||expo.runtimeVersion!=='uskoci-v2-preview-r1') throw Error('QA_BUILD_IDENTITY_INVALID');
+          if(expo.android.package!==candidate.package||expo.extra?.uskociBuild?.backendTarget!==candidate.backendTarget||expo.runtimeVersion!==candidate.runtimeVersion) throw Error('QA_BUILD_IDENTITY_INVALID');
           if (candidate.firebaseConfigured) {
             require('./scripts/check-eas-preview.cjs').validateFirebase(require('./config/firebase/google-services.json'));
             if (expo.android.googleServicesFile !== './config/firebase/google-services.json') throw Error('PHONE_PREVIEW_FIREBASE_REQUIRED');
           } else if (expo.android.googleServicesFile) throw Error('QA_MUST_HAVE_NO_FIREBASE');
           if (expo.updates.enabled !== false || expo.updates.checkAutomatically !== 'NEVER' || expo.updates.useEmbeddedUpdate !== true) throw Error('QA_MUST_USE_EMBEDDED_SOURCE');
           if (expo.extra.uskociBuild.sourceCommit !== process.env.GITHUB_SHA) throw Error('QA_SOURCE_COMMIT_MISMATCH');
-          console.log('QA package isolation, DEV backend and embedded-only source PASS');
+          console.log('Reviewed package, ' + candidate.backend + ' backend and embedded-only source PASS');
           NODE
       - name: Generate only the Android native project
         run: npx expo prebuild --platform android --no-install --clean
@@ -272,7 +275,7 @@ jobs:
           from apk_audio_resources import verify_apk_audio
           directory = Path('artifacts/qa-apk')
           package = os.environ['USKOCI_ANDROID_TEST_PACKAGE']
-          phone = os.environ['USKOCI_ANDROID_TEST_TARGET'] == 'phone-preview'
+          phone = os.environ['USKOCI_ANDROID_TEST_TARGET'] in ('phone-preview', 'lab-phone-preview')
           assert package == ('rs.uskoci.preview' if phone else 'rs.uskoci.preview.qa'), 'APK_TARGET_PACKAGE_MISMATCH'
           signature = (directory / 'signature.txt').read_text()
           certificates = re.findall(r'certificate SHA-256 digest: ([0-9a-f]{64})', signature)
@@ -313,9 +316,7 @@ jobs:
           (directory / 'native-receipt.json').write_text(json.dumps({'abis': abis, 'embeddedBundle': True, 'otaEnabled': False, 'firebaseConfigured': phone, 'certificateSha256': certificates[0], 'dexFiles': len(dex), 'bundledAudioSha256': {name: value['sha256'] for name, value in audio['resources'].items()}, 'bundledAudioResources': audio['resources'], 'audioResourceTableVerification': {'aapt2': audio['aapt2'], 'resourceDump': audio['resourceDump']}, 'customSoundActivation': 'NOT_ACTIVE_SERVER_DEFAULT_CHANNEL_RETAINED'}, indent=2) + '\n')
           print('Final APK: ' + ', '.join(abis) + ', React Native/Hermes, embedded bundle, OTA disabled PASS')
           PY
-          filename_prefix=USKOCI-QA
-          if [ "$USKOCI_ANDROID_TEST_TARGET" = phone-preview ]; then filename_prefix=USKOCI-PHONE-PREVIEW; fi
-          if [ "$USKOCI_ANDROID_TEST_TARGET" = emulator-qa ]; then filename_prefix=USKOCI-EMULATOR-QA; fi
+          filename_prefix="$USKOCI_APK_FILENAME_PREFIX"
           cp "$apk" "artifacts/qa-apk/$filename_prefix-$(git rev-parse --short=9 HEAD).apk"
           (cd artifacts/qa-apk && sha256sum *.apk > SHA256SUMS.txt)
           node - <<'NODE'
@@ -325,12 +326,12 @@ jobs:
           if(files.length!==1)throw Error('APK_COUNT_INVALID');
           const data=fs.readFileSync(dir + '/' + files[0]);
           const native=JSON.parse(fs.readFileSync(dir + '/native-receipt.json','utf8'));
-          const candidate=require('./scripts/android-test-candidate.cjs').selectTestCandidate({target:process.env.USKOCI_ANDROID_TEST_TARGET,eventName:process.env.GITHUB_EVENT_NAME,gitRef:process.env.GITHUB_REF,previewEnvironment:{}});
-          const phone=candidate.target==='phone-preview';
-          const meta={status:'BUILD_OUTPUT_NOT_NATIVE_E2E',sourceCommit:process.env.GITHUB_SHA,filename:files[0],bytes:data.length,sha256:crypto.createHash('sha256').update(data).digest('hex'),package:candidate.package,signing:'EXPO_TEMPLATE_ANDROID_DEBUG_KEY',backend:'DEV',runtimeVersion:'uskoci-v2-preview-r1',...native,configOverrides:{name:candidate.name,androidPackage:candidate.package},push:'NOT_PROVEN',deviceInstall:'NOT_PERFORMED',replacesExistingPreview:phone,candidateTarget:candidate.target,installationBoundary:phone?'Only update an existing preview whose certificate matches certificateSha256. Never uninstall or clear app data.':'Side-by-side QA package; does not replace preview.'};
+          const candidate=require('./scripts/android-test-candidate.cjs').selectTestCandidate({target:process.env.USKOCI_ANDROID_TEST_TARGET,eventName:process.env.GITHUB_EVENT_NAME,gitRef:process.env.GITHUB_REF,commitMessage:process.env.USKOCI_HEAD_COMMIT_MESSAGE,previewEnvironment:require('./eas.json').build.preview.env,labEnvironment:require('./eas.json').build['lab-preview'].env});
+          const phone=candidate.firebaseConfigured;
+          const meta={status:'BUILD_OUTPUT_NOT_NATIVE_E2E',sourceCommit:process.env.GITHUB_SHA,filename:files[0],bytes:data.length,sha256:crypto.createHash('sha256').update(data).digest('hex'),package:candidate.package,signing:'EXPO_TEMPLATE_ANDROID_DEBUG_KEY',backend:candidate.backend,backendProjectRef:new URL(candidate.environment.EXPO_PUBLIC_SUPABASE_URL).hostname.split('.')[0],backendRelease:null,runtimeVersion:candidate.runtimeVersion,...native,configOverrides:{name:candidate.name,androidPackage:candidate.package},push:'NOT_PROVEN',deviceInstall:'NOT_PERFORMED',replacesExistingPreview:phone,candidateTarget:candidate.target,installationBoundary:phone?'Only update an existing preview whose certificate matches certificateSha256. Never uninstall or clear app data.':'Side-by-side QA package; does not replace preview.'};
           fs.writeFileSync(dir + '/build-receipt.json',JSON.stringify(meta,null,2)+'\n');
           fs.writeFileSync(dir+'/README.txt',phone
-            ? `DEV phone preview test APK (${native.abis.join(', ')}). Template debug certificate, DEV, embedded source only, OTA disabled, Firebase configured. Install -r only after matching the installed preview certificate. NOT EAS signing or Play; NO device/FCM acceptance is claimed.\n`
+            ? `${candidate.backend} phone preview test APK (${native.abis.join(', ')}). Template debug certificate, ${candidate.backend}, embedded source only, OTA disabled, Firebase configured. Install -r only after matching the installed preview certificate. NOT EAS signing or Play; NO device/FCM acceptance is claimed.\n`
             : `Temporary side-by-side QA APK only (${native.abis.join(', ')}). Embedded source only; OTA disabled. New package/signing; NOT the signed EAS preview, NOT production/store, NO push or device-install proof.\n`);
           NODE
       - name: Upload installable APK and bounded receipt

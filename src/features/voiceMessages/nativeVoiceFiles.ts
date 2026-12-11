@@ -1,12 +1,13 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import type { VoiceFilePort } from './ports';
+import { configuredBackendPersistenceScope } from '../../data/backendPersistence';
 
 /**
  * The file seam of the voice messages on a device: recordings and downloaded messages exist only as files in the app's PRIVATE cache, and only while they are
  * needed. Nothing here touches a photo library, a content URI or another app's document: a path outside the cache, a path with a traversal or an
  * encoded separator, or a leaf that is not a plain file name is refused.
  */
-export const VOICE_CACHE_DIRECTORY = 'uskoci-voice';
+export const VOICE_CACHE_DIRECTORY = configuredBackendPersistenceScope().voiceCacheDirectory;
 /** The server refuses more than 4 MiB; reading more than that is never useful. */
 export const VOICE_FILE_MAX_BYTES = 4_194_304;
 const LEAF = /^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$/;
@@ -18,7 +19,7 @@ function insideCache(uri: string): boolean {
   return !(uri.includes('/../') || uri.includes('/./') || uri.endsWith('/..') || uri.endsWith('/.') || /%2e|%2f|%5c/i.test(uri) || uri.includes('\\'));
 }
 const voiceDirectory = () => new Directory(Paths.cache, VOICE_CACHE_DIRECTORY);
-/** F-356: read/remove accept only a plain leaf directly inside uskoci-voice, the only place the recorder's
+/** F-356: read/remove accept only a plain leaf directly inside this backend's voice directory, the only place the recorder's
  * finalized output and writeTemp put voice files; never another cache folder of the app or the SDK. */
 function ownedVoiceFile(uri: string): boolean {
   if (!insideCache(uri)) return false;

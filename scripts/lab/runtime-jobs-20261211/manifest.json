@@ -1,0 +1,47 @@
+{
+  "project_ref": "fvyqqudqvizjrxaflhex",
+  "source_project_ref": "leqcwgzvjsxugfgzdmth",
+  "captured_at": "2026-12-11T18:53:29.053189+00:00",
+  "local_only": true,
+  "database": {
+    "enable_existing": "uskoci_marketplace_tick",
+    "add": [
+      "uskoci_dispatch_drain",
+      "uskoci_cron_log_cleanup"
+    ],
+    "push_trigger": "D",
+    "network": false
+  },
+  "workers": {
+    "enable_existing": "uskoci_edge_workers",
+    "push_trigger": "O",
+    "requires": [
+      "actual LAB base and server key",
+      "fresh actual enabled push observation"
+    ],
+    "export_and_closure": "existing SQL bindings remain closed; no invented policy or erasure certificate"
+  },
+  "excluded": [
+    "uskoci_taxonomy_postsave_tick_prod",
+    "uskoci_ai_budget_reconcile_dev",
+    "cf-inject-qz3qzv"
+  ],
+  "inputs": {
+    "captured-reference.json": "b676bdd873b8d1c9d26dd88fe25f82f45c2eff36efffb268a3e45e931b0056f1",
+    "external-inventory.json": "d552296b0d55f6a60366900027fd9030ede7d164cb920f0f82112f48c7017237",
+    "build.cjs": "ebc409308f8b446b86e1aef678c44cb60b54788fd5472a6592ab3ea9a002d036"
+  },
+  "artifacts": {
+    "database-preflight.sql": "e6bd78e1823fd8ebc82351a398bd44a8949e96fdfaf62a78d763f9bec3ad66a5",
+    "database-forward.sql": "081477a3115d7eaa60317aa3e592653584e6e55952a1849ee28b2ee0bd4c0428",
+    "database-rollback.sql": "97fac3db611f3d998af9d8c76301a9b9fd7fc5559542395de4c61a08a1c53213",
+    "database-readback.sql": "180e50aacf33cb9a15532580981ab33f0204cc66f39e9a261d05492abb5b80a2",
+    "workers-preflight.sql": "9bfc96362734837ec5e89d98abd6f61b3697d26dbe1902e5f7aeebca57cb324f",
+    "workers-forward.sql": "f00ab934b2099aed4fa714165150decf8730518345412fee6a9fa1d11cf4c0e0",
+    "workers-rollback.sql": "ab702d8b83a65d02459c0a793da8d75986e6c0e8da83b7500ed9e88e9a4c262a",
+    "workers-readback.sql": "02ab869cb49f226ac48774d3a318c7cab43ea91453db488f4f3705d8193094a6",
+    "push-probe.sql": "586ff36cae60130a00bd66919ead649fdd29f5b7fddfcf5c7e0fb9e94e260194",
+    "export-closure-readiness.sql": "5b90c8476850e5cf6dbfd333c8b226720315c4d0273df3f025bd45ccc5c01eea",
+    "database-native-rehearsal.sql": "21eee7ed3672468f59fdc62e716344a345a0ceb3a2b0bb5cda4941316c13441d"
+  }
+}

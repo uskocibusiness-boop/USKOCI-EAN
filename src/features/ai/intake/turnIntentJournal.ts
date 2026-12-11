@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from '../../../data/appStorage';
 import { record, uuid } from '../../../data/serverReceipt';
 
 /** Persist ONLY opaque IDs for an unknown AI turn outcome, never text, facts or addresses.

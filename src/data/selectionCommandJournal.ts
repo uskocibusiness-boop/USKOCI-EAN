@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from './appStorage';
 import type { IzborKomanda } from './ports';
 import { applicationSelectionErrors, conclusiveSelectionRefusal, type SelectionRefusal } from './applicationSelectionClientService';
 import { positiveInteger, record, sameId, uuid } from './serverReceipt';

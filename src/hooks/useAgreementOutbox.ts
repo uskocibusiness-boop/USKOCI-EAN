@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { useCommittedGetter } from './useCommittedGetter';
 import { useFocusEffect } from 'expo-router';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from '../data/appStorage';
 import { createAgreementOutbox } from '../data/agreementOutbox';
 import { agreementMessageClientService } from '../data/agreementMessageClientService';
 import { noviZahtevId } from '../lib/idempotencija';

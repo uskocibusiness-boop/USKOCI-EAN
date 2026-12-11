@@ -67,7 +67,7 @@ async function readClosingStanding(manual: boolean, visit: ClosingVisit, setFoun
           if (sesijaSada().user?.id !== owner.scope.accountId || sesijaSada().accountRevision !== owner.scope.accountRevision) return;
           const { forgetGroupConversationDrafts } = require('../../data/groupConversationDraft') as typeof import('../../data/groupConversationDraft');
           const { forgetAgreementOutboxes } = require('../../data/agreementOutbox') as typeof import('../../data/agreementOutbox');
-          const storage = require('@react-native-async-storage/async-storage').default;
+          const storage = require('../../data/appStorage').default;
           // Capture every boundary before disk or native teardown can yield to
           // a new account. Failure in one namespace must not skip the others.
           const erasures: Promise<unknown>[] = [

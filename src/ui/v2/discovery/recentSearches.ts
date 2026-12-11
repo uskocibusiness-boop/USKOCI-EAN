@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from '../../../data/appStorage';
 import { placeKey } from '../../../data/marketplaceView';
 import { recentSearchesKey } from '../../../data/recentSearchesKey';
 import { foldPlace } from './popularCities';

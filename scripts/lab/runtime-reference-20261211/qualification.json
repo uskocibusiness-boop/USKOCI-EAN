@@ -1,0 +1,24 @@
+{
+  "schema": "LAB_RUNTIME_REFERENCE_QUALIFICATION_V1",
+  "qualified_at_utc": "2026-12-11T18:50:36Z",
+  "target_project_ref": "fvyqqudqvizjrxaflhex",
+  "native_read_only_preflight": "LAB_RUNTIME_REFERENCE_PREFLIGHT_OK",
+  "local_tests": {
+    "command": "node --test scripts/lab/runtime-reference-20261211/test.cjs",
+    "passed": 7,
+    "failed": 0,
+    "fixture_limitations": [
+      "R10 digest sentinels only; not erasure readiness",
+      "No real Auth/provider/publication operation"
+    ]
+  },
+  "pglast": {
+    "parsed_artifacts": 4,
+    "statements_each": 8
+  },
+  "forward_sha256": "6ce958ddf72cd072e9a53db648faabe8d1b9a4e7cf782a4bceac7f937e87c3da",
+  "manifest_sha256": "936f122ce252d244c856ecf8e4496b5d9997b6df148aa45372e1018de3a86418",
+  "remote_writes_by_package_author": 0,
+  "scope": "24 Need registry definitions only; no marketplace setting mutation",
+  "root_reported_after_freeze": "Root reports successful installed/readback of 24 rows and unchanged three R10 digests/binding counts."
+}

@@ -191,17 +191,45 @@ const r10PostMd5 = {
 };
 const r10Definitions = sql => [...sql.matchAll(/CREATE OR REPLACE FUNCTION private\.closure_(?:source|erasure_program)_digest_v5\(\)[\s\S]*?\$function\$;/g)]
   .map(match => match[0]);
+const resolvedHintsViewDdl = taxonomyRollback.match(
+  /CREATE VIEW private\.work_taxonomy_turn_hints_resolved_v1[\s\S]*?GRANT ALL ON private\.work_taxonomy_turn_hints_resolved_v1 TO postgres;/,
+)?.[0];
+assert.ok(resolvedHintsViewDdl, 'captured V1 reader restoration');
+const resolvedHintsViewPreimage = {
+  body_md5: 'f17fec7b4c7e4c411abd0c6eef8b2432',
+  options: '{security_invoker=true}', acl: '{postgres=arwdDxtm/postgres}', owner: 'postgres',
+};
+
+async function resolvedHintsViewState(db) {
+  return (await db.query(`SELECT md5(pg_get_viewdef(c.oid,true)) body_md5,
+    c.reloptions::text options,c.relacl::text acl,c.relowner::regrole::text owner
+    FROM pg_class c WHERE c.oid=to_regclass('private.work_taxonomy_turn_hints_resolved_v1')`)).rows[0] ?? null;
+}
+
+async function restoreResolvedHintsView(db) {
+  await db.exec(resolvedHintsViewDdl);
+  assert.deepEqual(await resolvedHintsViewState(db), resolvedHintsViewPreimage,
+    'exact captured V1 reader definition, invoker security, owner and ACL');
+}
 
 async function fixture() {
   const db = new PGlite();
   await db.exec(`CREATE SCHEMA private; CREATE SCHEMA auth;
     CREATE ROLE anon; CREATE ROLE service_role; CREATE ROLE authenticated;
-    CREATE TABLE private.work_taxonomy_gemini_turn_hints_v1(id uuid);
     SET check_function_bodies = off;`);
+  // The retired view calls a function with the complete hint row type. Build
+  // those columns from the immutable structural readback before installing it.
+  for (const name of ['private.work_taxonomy_gemini_turn_hints_v1', 'private.work_taxonomy_control']) {
+    const table = structurePreimage.schemaTables.find(row => row.table === name);
+    assert.ok(table, `captured V1 reader relation: ${name}`);
+    await db.exec(`CREATE TABLE ${name}(${table.columns.map(([column, type, required]) =>
+      `${column} ${type}${required ? ' NOT NULL' : ''}`).join(',')});`);
+  }
   for (const row of rows) {
     await db.exec(`${row.definition};`);
     await restoreAcl(db, row);
   }
+  await restoreResolvedHintsView(db);
   return db;
 }
 
@@ -413,6 +441,7 @@ test('real captured taxonomy preimages and privileges survive local retirement r
     await assert.rejects(db.exec(retirementDdl), /TAXONOMY_RETIRED_CALLER_REMAINS/);
     await db.exec('ROLLBACK;');
     assert.deepEqual(await state(db), before, 'failed retirement rolls back all prior semantic replacements');
+    assert.deepEqual(await resolvedHintsViewState(db), resolvedHintsViewPreimage);
     await db.exec('DROP FUNCTION private.closure_source_digest_v5();');
     for (let cycle = 0; cycle < 2; cycle++) {
       await db.exec('BEGIN;');
@@ -422,6 +451,7 @@ test('real captured taxonomy preimages and privileges survive local retirement r
         assert.equal(semanticState.find(([name]) => name === signature)[1].body_md5, postMd5.get(signature), signature);
       await db.exec(retirementDdl);
       await db.exec('COMMIT;');
+      assert.equal(await resolvedHintsViewState(db), null, 'V1 reader is retired with its helper');
       const after = await state(db);
       for (const signature of retired)
         assert.equal(after.find(([name]) => name === signature)[1], null, signature);
@@ -435,6 +465,7 @@ test('real captured taxonomy preimages and privileges survive local retirement r
         await db.exec(`${row.definition};`);
         await restoreAcl(db, row);
       }
+      await restoreResolvedHintsView(db);
       await db.exec('COMMIT;');
       assert.deepEqual(await state(db), before, `exact source and ACL restoration, cycle ${cycle + 1}`);
     }
@@ -453,6 +484,7 @@ test('captured SQL preview wrapper prevents retirement without its own dispositi
     await db.exec(semanticDdl);
     await assert.rejects(db.exec(incomplete), /TAXONOMY_RETIRED_CALLER_REMAINS|dependent objects still exist/);
     await db.exec('ROLLBACK;');
+    assert.deepEqual(await resolvedHintsViewState(db), resolvedHintsViewPreimage);
     for (const signature of [wrapper, helper])
       assert.notEqual((await db.query('SELECT to_regprocedure($1) AS oid', [signature])).rows[0].oid, null);
     await db.exec('BEGIN;');
@@ -487,6 +519,7 @@ test('taxonomy and Worker captured bodies share one atomic forward, rollback and
       for (const definition of r10Definitions(r10Current)) await db.exec(definition);
       await db.exec(retirementFullDdl);
       await db.exec('COMMIT;');
+      assert.equal(await resolvedHintsViewState(db), null);
       await assertClosedGates(db);
       const after = await state(db, all);
       for (const signature of [...retired, 'private.worker_remote_review_ready_v1(jsonb)'])
@@ -510,6 +543,7 @@ test('taxonomy and Worker captured bodies share one atomic forward, rollback and
         await db.exec(`${row.definition};`);
         await restoreAcl(db, row);
       }
+      await restoreResolvedHintsView(db);
       for (const row of r10Rows) await db.exec(`${row.definition};`);
       await db.exec('COMMIT;');
       await assertClosedGates(db);
@@ -652,9 +686,9 @@ test('taxonomy, Worker, WI62, R10 and orphan retirements replay atomically', asy
         assert.equal(after[index][1].body_md5,r10PostMd5.wi62[index],row.signature);
       const liveCatalog = await liveRoutineCatalog(db,touched);
       const erasureDigest = await linkedErasureDigest(db,liveCatalog,postStructure);
-      assert.equal(erasureDigest,'029a4a3940a285192a01ae00ac6d3f5c807bdaabeff056126b42deafd6e8bc38');
+      assert.equal(erasureDigest,'f7ed71de0bc665fbe6c779dbeddc0ea93e4d40fe5e2776e8eb13fe096d35e9eb');
       assert.equal(linkedSourceDigest(liveCatalog,postSchemaDigest,erasureDigest,141),
-      '11de0c8e2bfb97003f94f87449be9dd1bea661d4f8be7a317770bcf1d7750e85',
+      'ddbbead09517353e2e7fff8d41577132eb872728e065f1345afd68008d07f753',
       `executed R10 source postimage, cycle ${cycle+1}`);
 
       await assert.rejects(db.exec(taxonomyRollbackDdl), /TAXONOMY_V1_ROLLBACK_ORDER_INVALID/);
@@ -677,6 +711,7 @@ test('taxonomy, Worker, WI62, R10 and orphan retirements replay atomically', asy
       await db.exec('ROLLBACK TO SAVEPOINT taxonomy_data;');
       await db.exec(taxonomyRollbackDdl);
       await db.exec('COMMIT;');
+      assert.deepEqual(await resolvedHintsViewState(db), resolvedHintsViewPreimage);
       await assertClosedGates(db);
       assert.deepEqual(await wi62Structure(db),{tables:2,triggers:4,catalog_rows:1,rls_tables:2});
       assert.deepEqual(await wi62Metadata(db),metadata,`WI62 relation/trigger/ACL shape, cycle ${cycle+1}`);

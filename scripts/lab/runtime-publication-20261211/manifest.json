@@ -1,0 +1,96 @@
+{
+  "scope": "LAB_CANONICAL_PUBLICATION_SIGNED_V2_GATE_ONLY",
+  "target_project_ref": "fvyqqudqvizjrxaflhex",
+  "captured_on": "2026-12-11",
+  "r10_qualification": "NOT_ACTIVATED",
+  "apply_order": [
+    "runtime-20261211 CORE",
+    "runtime-config-20261211 CONFIG",
+    "runtime-reference-20261211 REFERENCE",
+    "runtime-publication-20261211 forward.sql"
+  ],
+  "rollback_order": [
+    "runtime-publication-20261211 rollback.sql",
+    "runtime-reference-20261211 rollback.sql",
+    "runtime-config-20261211 rollback.sql",
+    "runtime-20261211 rollback.sql"
+  ],
+  "function": {
+    "signature": "public.rpc_publish_need_canonical(uuid,integer,bigint,timestamp with time zone,text)",
+    "before_definition_md5": "71f0a9283cab6cec8fd1d01b4f2a3d6d",
+    "before_source_md5": "87ff9f4b6fa341e33d6ff661bd5f6697",
+    "after_definition_md5": "cc7ee2fe2ba623045fb2e5c93c6f50d5",
+    "after_source_md5": "e30b05f4356927bb48b72d129428f37c",
+    "owner": "postgres",
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}"
+  },
+  "inputs": {
+    "scripts/lab/runtime-publication-20261211/lab-preimage.json": "b45d8f720c50108bb7f373cabedfd0dacb982cd1364601cf5653ee9cfd1feb16",
+    "scripts/lab/runtime-publication-20261211/dependencies.json": "973d7b64bf2c6f666fc5886cf7cacab8b78d1e77ac8efa5355342093512a7f3f",
+    "scripts/sql/canonical_publish_v2_binding_20261211.candidate.sql": "0a558cdc014c41d98adad23c54a3a38b42a8369de7007f84696aa88325938f38",
+    "scripts/sql/canonical_publish_v2_binding_20261211.rollback.sql": "c5cc18b8d55f1ed440fb44487584ba0302fb89b57b1020b627de4705e7db4727",
+    "scripts/lab/runtime-reference-20261211/captured-reference.json": "8777071ac94c541ca49ceec68b72b98b9d7ddaae17589b26180d0352b2748f3d",
+    "scripts/lab/runtime-20261211/manifest.json": "9ad2fc806427387a074f4714be13a0af37ef755a6bd8c8c2a7d45e4a36309985",
+    "scripts/lab/runtime-publication-20261211/behavioral-probe.sql": "85404674f7c9bac556d936e09a797e7f20ff999056d9100a0d9fc22e1a5ad789"
+  },
+  "generator_sha256": "0902171a1c94bdfc85f340324a78b9525b92a8617d828096cbdcbfe6142bd4e8",
+  "core_prerequisites": [
+    {
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "signature": "private.taxonomy_review_candidate_projection_v2(text, jsonb, jsonb, uuid, uuid)",
+      "source_md5": "c06ff06f805cf084c5b49d9a6bbc4c2e",
+      "definition_md5": "c0232d179eb6cdaad5f0891f3761dc2f",
+      "new": false
+    },
+    {
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "signature": "private.taxonomy_validate_capture_v2(jsonb, text, jsonb)",
+      "source_md5": "3c331f631675b7599b1b076198086f7e",
+      "definition_md5": "90c0eb90982c0e6bc17d6df2653fb6fa",
+      "new": false
+    },
+    {
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "signature": "private.taxonomy_commit_signed_capture_v2(uuid, uuid, text, uuid)",
+      "source_md5": "05f488d7dca49de13bb72f77c2651363",
+      "definition_md5": "170bd84f59e6c568607b730be506a8e2",
+      "new": false
+    },
+    {
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "owner": "postgres",
+      "signature": "public.rpc_save_need_location_review(uuid, text, jsonb, boolean)",
+      "source_md5": "00a9ce6d6a11058f28d2bea306da36de",
+      "definition_md5": "df0897147470906e4cbfba2dc4ed5830",
+      "new": false
+    }
+  ],
+  "files": {
+    "preflight.sql": {
+      "sha256": "fb445f993b3e87306ad5169cd43d2794baf8795316d43097eb08c4ffa86f501d",
+      "bytes": 16678
+    },
+    "forward.sql": {
+      "sha256": "b4e5917ca760a4db5ecd505a375bd995ab4daad77411d35784f710d6209faec2",
+      "bytes": 30812
+    },
+    "rollback.sql": {
+      "sha256": "ad6b1d2f96831fec9cbf5d9e6fefec576dfe7ccf274c77e71484d800c512b00c",
+      "bytes": 30157
+    },
+    "readback.sql": {
+      "sha256": "791a8e871fa7aebec3b0ffa47ceb5b790d4cae80a2f707cddba0a54eb0eb37c8",
+      "bytes": 16679
+    },
+    "native-rollback-probe.sql": {
+      "sha256": "77ad3272e125f3afc84e5f1525dd2e042fa5563c879a704a07d29accff3ae0ab",
+      "bytes": 70096
+    }
+  },
+  "proof_scope": "Native real prepare/accept/draft/evaluator-record/publish/dispatch/replay; controlled model and decision fixtures; no provider/network call.",
+  "probe_transaction_limit": "All fixture rows and definitions roll back. PostgreSQL sequence counters can advance during rolled-back native inserts.",
+  "native_qualification": "NOT_RUN_BY_GENERATOR"
+}

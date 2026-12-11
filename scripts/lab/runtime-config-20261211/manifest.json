@@ -1,0 +1,35 @@
+{
+  "scope": "LAB_REFERENCE_RUNTIME_CONFIG_ONLY",
+  "target_project_ref": "fvyqqudqvizjrxaflhex",
+  "source_project_read_only": "leqcwgzvjsxugfgzdmth",
+  "capture_sha256": "5ba18910b2d5b5e2f5a747feba3e25a0dacfb971d9935152689ec6c94edc57e0",
+  "generator_sha256": "883c9a2b2a28958a53d85bd715607005b2ab57f71bd10e82099354825b2712a1",
+  "apply_order": [
+    "runtime-20261211 core",
+    "runtime-config-20261211 forward.sql"
+  ],
+  "rollback_order": [
+    "runtime-config-20261211 rollback.sql",
+    "runtime-20261211 core rollback"
+  ],
+  "catalog_fingerprint": "cdd57193ec74a835a930af6ccb3237a6cde34478a172cede71405583bf2ff935",
+  "closure_note": "Publication membership intentionally changes the source digest. Erasure/schema stay unchanged within this package. No new erasure binding or GO is written.",
+  "files": {
+    "preflight.sql": {
+      "sha256": "80e7884717a42fa9d697e612a583701090642105ca13cdcd02b142520ff51bea",
+      "bytes": 11203
+    },
+    "forward.sql": {
+      "sha256": "5be82f9f20e156fd20d01ae352158cd25331a721a68cc3554d1cba273042df95",
+      "bytes": 61570
+    },
+    "rollback.sql": {
+      "sha256": "6872696f8ec3282c0163824fa727c6d578617513ca158b6bce91530da24b6ec5",
+      "bytes": 60402
+    },
+    "readback.sql": {
+      "sha256": "a3dec1b34cc88be8c4973001285e309f0d49fa4ccc06736c49d5c07d41ac79b7",
+      "bytes": 23261
+    }
+  }
+}
