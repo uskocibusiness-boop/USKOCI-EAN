@@ -1,5 +1,7 @@
 # AGENTS.md — USKOČI
 
+**Najnovija vlasnička odluka 11.12.2026:** projekat `fvyqqudqvizjrxaflhex` više nije budući PROD; odobren je isključivo kao USKOČI LAB. Pravi budući PROD biće nov projekat. LAB je dozvoljen za kontrolisano čišćenje, SQL izvršavanje i sintetičku kvalifikaciju nakon provere tačnog ID-a, strukturne kopije i izolacije spoljnog slanja. DEV `leqcwgzvjsxugfgzdmth` je strogo read-only. Ne menjati sačuvani GitHub checkpoint, ne raditi merge i ne pokretati neodobrene plaćene pozive. Ranije rečenice „PROD ne diraj“ u ovom fajlu odnose se na prethodni status istog projekta i zamenjene su ovom odlukom.
+
 Operativna pravila za postojeći proizvod `uskocibusiness-boop/USKOCI-EAN`. Ovo nije novi izvršni plan ili UX master.
 
 ## 1. Svrha i autoritet

@@ -1,5 +1,7 @@
 @AGENTS.md
 
+**Odluka 11.12.2026:** `fvyqqudqvizjrxaflhex` je sada izolovani LAB, ne budući PROD. Kontrolisane LAB operacije su odobrene uz proveru ID-a i bezbednu izolaciju; DEV `leqcwgzvjsxugfgzdmth` ostaje isključivo read-only. Ranija zabrana dodirivanja „PROD-a“ ispod je istorijski status pre ove odluke.
+
 ## Claude Code dodatak
 
 - Jedini tehnički plan i evidencija: `docs/plan/CODEX_PLAN_RADA.md`. Ne pravi paralelne planove.
