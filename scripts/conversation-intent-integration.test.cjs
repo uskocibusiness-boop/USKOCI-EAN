@@ -665,6 +665,47 @@ test('Worker actual Edge: invalid provider capacity does not pay for a discarded
   assertOnePaidAttempt(result);
 });
 
+test('Worker actual Edge: rejected service edit keeps an independent declaration for an owned service', async () => {
+  const service = 'Lektura tekstova';
+  const text = 'Lekturu nudim privatno. Dodajte i programiranje.';
+  const result = await handlerHarness('WORKER', text, providerWorker('WORKER_ADD_SERVICE', text, {
+    patch: { displayName: 'Ana' },
+    serviceChanges: [{ action: 'ADD', service: 'Programiranje', replacement: 'Nevažeće' }],
+    serviceModeChangesJson: '[]', taxonomyDecisions: [],
+    providerCapacityChangesJson: JSON.stringify([{ service, capacity: 'PRIVATE', evidence: 'Lekturu nudim privatno.' }]),
+  }), { singlePass: true, skills: [service], catalog: mutationCatalog,
+    serviceModeContext: modeContext([binding(service, 'REMOTE', id(21), { required: false })]),
+    providerCapacityContext: { schemaVersion: 'WORKER_PROVIDER_CAPACITY_CONTEXT_V1', revision: 1,
+      services: [{ service, categoryId: id(21), capacity: 'UNKNOWN', previousRevision: 0 }] },
+  }).run();
+  assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify({ events: result.events, logs: result.logs }));
+  assert.equal(result.writes.length, 1);
+  assert.deepEqual(result.writes[0].args.p_output.patch, { displayName: 'Ana' });
+  assert.deepEqual(result.writes[0].args.p_output.providerCapacityChanges, [{
+    service, capacity: 'PRIVATE', evidence: 'Lekturu nudim privatno.', categoryId: id(21), previousRevision: 0,
+  }]);
+  assert.equal(result.calls.filter(call => call.name.endsWith(':streamGenerateContent')).length, 1);
+});
+
+test('Worker actual Edge: rejected new service cannot receive a capacity declaration', async () => {
+  const service = 'Lektura tekstova';
+  const text = 'Dodajte programiranje, nudim ga privatno.';
+  const result = await handlerHarness('WORKER', text, providerWorker('WORKER_ADD_SERVICE', text, {
+    serviceChanges: [{ action: 'ADD', service: 'Programiranje', replacement: 'Nevažeće' }],
+    serviceModeChangesJson: '[]', taxonomyDecisions: [],
+    providerCapacityChangesJson: JSON.stringify([{ service: 'Programiranje', capacity: 'PRIVATE', evidence: 'nudim ga privatno' }]),
+  }), { singlePass: true, skills: [service], catalog: mutationCatalog,
+    serviceModeContext: modeContext([binding(service, 'REMOTE', id(21), { required: false })]),
+    providerCapacityContext: { schemaVersion: 'WORKER_PROVIDER_CAPACITY_CONTEXT_V1', revision: 1,
+      services: [{ service, categoryId: id(21), capacity: 'UNKNOWN', previousRevision: 0 }] },
+  }).run();
+  assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify({ events: result.events, logs: result.logs }));
+  assert.equal(result.writes.length, 1);
+  assert.deepEqual(result.writes[0].args.p_output.patch, {});
+  assert.deepEqual(result.writes[0].args.p_output.providerCapacityChanges, []);
+  assert.equal(result.calls.filter(call => call.name.endsWith(':streamGenerateContent')).length, 1);
+});
+
 test('Worker actual Edge: catalog clarification preserves Gemini’s complete reply and admitted service edit',async()=>{
   const text='Nudim pomoć pri selidbi na lokaciji, ali nemam kombi.';
   const service='Fizička pomoć pri selidbi';

@@ -567,7 +567,11 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
         const taxonomyPlan = singlePassCapturePlan(builtTaxonomy, fullCatalog, (code: string) => { catalogCaptureIssue = code; });
         // Capacity admission is local and independent of area/mode reply wording.
         // Know whether its failure will replace that wording before reserving another model call.
-        const capacity=providerCapacityActive&&providerCapacityContext&&intentAllowsChanges&&serviceChangesValid&&!finishRequested
+        // Capacity is admitted against the effective owned skills. A rejected
+        // service edit cannot erase a separate current-user declaration for a
+        // service that was already offered; the binder and SQL check its exact
+        // service identity, evidence and revision independently.
+        const capacity=providerCapacityActive&&providerCapacityContext&&intentAllowsChanges&&!finishRequested
           && ['ALLOW','CLARIFY'].includes(output.safety)
           ? bindWorkerProviderCapacityProposals(providerCapacityChangesJson,{messages:context.messages},output.patch.skills??context.candidate.skills,providerCapacityContext)
           : null;
