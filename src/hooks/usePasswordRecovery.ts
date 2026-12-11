@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PasswordRecoverySession, RecoveryIdentity } from '../contracts/passwordRecovery';
 import { PasswordRecoveryError } from '../contracts/passwordRecovery';
 import { passwordRecoveryClientService } from '../data/passwordRecoveryClientService';
@@ -15,34 +15,35 @@ type State =
 export function usePasswordRecovery(link: string | null, intentId: number | null) {
   const account = useSesija();
   const [attempt, setAttempt] = useState(0);
-  const [state, setState] = useState<State>({ status: 'verifying' });
+  const scope = JSON.stringify([link, intentId, attempt, account.accountRevision, account.user?.id]);
+  const [record, setRecord] = useState<{ scope: string; state: State }>(() => ({ scope, state: { status: 'verifying' } }));
+  // A new callback or account never draws the previous link's verified identity while its own read starts.
+  if (record.scope !== scope) setRecord({ scope, state: { status: 'verifying' } });
+  const state = useMemo<State>(() => account.user?.id ? { status: 'error', error: new PasswordRecoveryError('SIGNED_IN') }
+    : !link ? { status: 'error', error: new PasswordRecoveryError('INVALID_LINK') }
+      : record.scope === scope ? record.state : { status: 'verifying' }, [account.user?.id, link, record, scope]);
   const active = useRef<{ service: PasswordRecoverySession; revision: number } | null>(null);
   const saving = useRef(false);
   const interruptedWrite = useRef(false);
 
   useEffect(() => {
-    if (account.user) {
-      setState({ status: 'error', error: new PasswordRecoveryError('SIGNED_IN') });
-      return;
-    }
+    if (account.user?.id) return;
     if (interruptedWrite.current) {
       saving.current = false;
-      setState({ status: 'error', error: new PasswordRecoveryError('UPDATE_UNKNOWN') });
-      return;
+      // Cleanup of the previous lease has already marked the write uncertain. Publish that outcome after this commit.
+      let cancelled = false;
+      queueMicrotask(() => { if (!cancelled) setRecord({ scope, state: { status: 'error', error: new PasswordRecoveryError('UPDATE_UNKNOWN') } }); });
+      return () => { cancelled = true; };
     }
-    if (!link) {
-      setState({ status: 'error', error: new PasswordRecoveryError('INVALID_LINK') });
-      return;
-    }
+    if (!link) return;
     const lease = { service: passwordRecoveryClientService.createSession(), revision: account.accountRevision };
     active.current = lease;
     saving.current = false;
-    setState({ status: 'verifying' });
     const current = () => active.current === lease && !sesijaSada().user && sesijaSada().accountRevision === lease.revision;
     void lease.service.verify(link).then(identity => {
-      if (current()) setState({ status: 'ready', identity });
+      if (current()) setRecord({ scope, state: { status: 'ready', identity } });
     }, error => {
-      if (current()) setState({ status: 'error', error: recoveryError(error, 'verify') });
+      if (current()) setRecord({ scope, state: { status: 'error', error: recoveryError(error, 'verify') } });
     });
     return () => {
       if (saving.current) interruptedWrite.current = true;
@@ -51,30 +52,32 @@ export function usePasswordRecovery(link: string | null, intentId: number | null
     };
   // A new OS event is a new attempt even when it carries the same link.
   // Never reuse a prior success as the result of a newly opened callback.
-  }, [link, intentId, attempt, account.accountRevision, account.user?.id]);
+  }, [link, intentId, attempt, account.accountRevision, account.user?.id, scope]);
 
   const save = useCallback(async (password: string) => {
     const lease = active.current;
-    if (saving.current || state.status !== 'ready' || !lease) return;
+    if (saving.current || state.status !== 'ready' || !lease) return false;
     const current = () => active.current === lease && !sesijaSada().user && sesijaSada().accountRevision === lease.revision;
-    if (!current()) return;
+    if (!current()) return false;
     saving.current = true;
     const identity = state.identity;
-    setState({ status: 'saving', identity });
+    setRecord({ scope, state: { status: 'saving', identity } });
+    let confirmed = false;
     await settle(async () => {
       const outcome = await attemptRun(async () => {
         await lease.service.updatePassword(password);
-        if (current()) setState({ status: 'success' });
+        if (current()) { confirmed = true; setRecord({ scope, state: { status: 'success' } }); }
       });
       if (!outcome.threw || !current()) return;
       const failure = recoveryError(outcome.error, 'update');
       if (['WEAK_PASSWORD', 'SAME_PASSWORD', 'RATE_LIMITED'].includes(failure.code)) {
-        setState({ status: 'ready', identity, error: failure });
-      } else setState({ status: 'error', error: failure });
+        setRecord({ scope, state: { status: 'ready', identity, error: failure } });
+      } else setRecord({ scope, state: { status: 'error', error: failure } });
     }, () => {
       if (active.current === lease) saving.current = false;
     });
-  }, [state]);
+    return confirmed;
+  }, [scope, state]);
 
   const retry = useCallback(() => {
     if (state.status === 'error' && state.error.code === 'VERIFY_UNAVAILABLE' && !saving.current) setAttempt(value => value + 1);

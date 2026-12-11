@@ -56,7 +56,6 @@ export default function AuthScreen() {
   }, []));
   const [otvoren, setOtvoren] = useState(params.form === 'login' || params.form === 'recovery');
   const [entrySeen, setEntrySeen] = useState(!otvoren);
-  useEffect(() => { if (!otvoren) setEntrySeen(true); }, [otvoren]);
   const { onLayout: onFormLayout } = useEntrySplashReady({ enabled: otvoren });
   const [rezim, setRezim] = useState<Rezim>('LOGIN');
   const [faza, setFaza] = useState<Faza>(params.form === 'recovery' ? 'RECOVERY' : 'EMAIL');
@@ -150,7 +149,13 @@ export default function AuthScreen() {
     // Focus may arrive after the callback. Keystrokes and command completion must not replay it.
   });
   // The same triggers as before; the body reads the values of the render that runs it (WI-40).
-  useEffect(() => { applyReturnedSignup(); }, [returnedSignup?.id, entryFocusRevision, authLoaded, commands.busy]);
+  useEffect(() => {
+    if (!returnedSignup || !authLoaded) return;
+    // A native callback is external to this render; consume it after the commit, when focus and command ownership are settled.
+    let cancelled = false;
+    queueMicrotask(() => { if (!cancelled) applyReturnedSignup(); });
+    return () => { cancelled = true; };
+  }, [returnedSignup, entryFocusRevision, authLoaded, commands.busy]);
 
   // A session the provider ended because the account is restricted shows that screen, once.
   const showRestricted = useEffectEvent(() => {
@@ -190,7 +195,7 @@ export default function AuthScreen() {
   const retreat = () => commands.changeForm(() => {
     setSignupReturn(null);
     if (faza !== 'EMAIL') { setFaza('EMAIL'); setRezim('LOGIN'); }
-    else setOtvoren(false);
+    else { setOtvoren(false); setEntrySeen(true); }
     clearFeedback();
   });
   const retreatOnBack = useEffectEvent(() => { retreat(); });

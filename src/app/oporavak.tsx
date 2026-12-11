@@ -31,28 +31,29 @@ function phaseOf(state: RecoveryState): RecoveryLinkPhase {
  * "Nazad" and the line with the build's version are gone. It never explains where you are: the title says what to do.
  */
 export default function PasswordRecoveryScreen() {
-  const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { user } = useSesija();
   const intent = useSyncExternalStore(passwordRecoveryIntent.subscribe, passwordRecoveryIntent.snapshot, passwordRecoveryIntent.serverSnapshot);
   const link = intent?.link ?? null;
+  const recovery = usePasswordRecovery(link, intent?.id ?? null);
+  return <PasswordRecoveryVisit key={intent?.id ?? 'missing'} intentId={intent?.id ?? null} userId={user?.id} recovery={recovery} />;
+}
+
+function PasswordRecoveryVisit({ intentId, userId, recovery }: {
+  intentId: number | null; userId: string | undefined; recovery: ReturnType<typeof usePasswordRecovery>;
+}) {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [validation, setValidation] = useState<RecoveryLinkValidation>(null);
-  const recovery = usePasswordRecovery(link, intent?.id ?? null);
   const busy = recovery.state.status === 'saving';
   const scroller = useRef<ScrollViewInstance>(null);
   // Back clears exactly the link that is open (also after a second link arrived); it depends on nothing else.
-  const intentId = intent ? intent.id : null, userId = user?.id;
   const back = useCallback(() => {
     if (intentId !== null) passwordRecoveryIntent.clear(intentId);
     router.replace(userId !== undefined ? '/' : { pathname: '/auth', params: { form: 'login' } });
   }, [intentId, router, userId]);
   const newLink = () => router.replace({ pathname: '/auth', params: { form: 'recovery' } });
-
-  useEffect(() => {
-    setPassword(''); setConfirmation(''); setValidation(null);
-  }, [intent?.id]);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -62,18 +63,12 @@ export default function PasswordRecoveryScreen() {
     return () => subscription.remove();
   }, [busy, back]);
 
-  useEffect(() => {
-    if (recovery.state.status === 'success' || recovery.state.status === 'error') {
-      setPassword(''); setConfirmation('');
-    }
-  }, [recovery.state.status]);
-
   async function save() {
     if (busy) return;
     if (password.length < MIN_PASSWORD_LENGTH) { setValidation({ field: 'password', message: authFieldMessages.lozinkaShort }); return; }
     if (password !== confirmation) { setValidation({ field: 'confirmation', message: MISMATCH }); return; }
     setValidation(null);
-    await recovery.save(password);
+    if (await recovery.save(password)) { setPassword(''); setConfirmation(''); }
   }
 
   const state = recovery.state;
@@ -81,7 +76,7 @@ export default function PasswordRecoveryScreen() {
   // change nothing, so none is offered. The screen is the restricted-account screen with its one way back, not a state under
   // the greeting of a form that can no longer be used.
   if (state.status === 'error' && state.error.code === 'RESTRICTED_ACCOUNT') {
-    return <RestrictedAccountScreen exitLabel={user ? 'Nazad u aplikaciju' : authCopy.backToSignIn} onExit={back} />;
+    return <RestrictedAccountScreen exitLabel={userId ? 'Nazad u aplikaciju' : authCopy.backToSignIn} onExit={back} />;
   }
 
   const phase = phaseOf(state);
@@ -91,8 +86,8 @@ export default function PasswordRecoveryScreen() {
     <KeyboardAvoidingView style={s.fill} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <AuthFlowFrame title={authCopy.recoveryName} onBack={back} backDisabled={busy} scrollRef={scroller} scrollKey={phase.kind}
         footer={phase.kind === 'verifying' ? null
-          : <RecoveryLinkFooter phase={phase} signedIn={!!user} busy={busy} onSave={() => void save()} onBack={back} onNewLink={newLink} onRetry={recovery.retry} />}>
-        <RecoveryLinkContent phase={phase} signedIn={!!user} busy={busy} password={password} confirmation={confirmation} validation={validation}
+          : <RecoveryLinkFooter phase={phase} signedIn={!!userId} busy={busy} onSave={() => void save()} onBack={back} onNewLink={newLink} onRetry={recovery.retry} />}>
+        <RecoveryLinkContent phase={phase} signedIn={!!userId} busy={busy} password={password} confirmation={confirmation} validation={validation}
           onPassword={value => { setPassword(value); setValidation(null); }} onConfirmation={value => { setConfirmation(value); setValidation(null); }}
           onSave={() => void save()} onNewLink={newLink} />
       </AuthFlowFrame>
