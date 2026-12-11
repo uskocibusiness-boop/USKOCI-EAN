@@ -193,10 +193,10 @@ test('integrated source-only package predicts full R10 digest postimage from pin
       for (const match of sql.matchAll(/^\s*drop function\s+([a-z_]+\.[a-z_0-9]+\([^)]*\))/gim))
         dropped.add(canonical(match[1]));
     }
-    assert.equal(dropped.size, 17);
+    assert.equal(dropped.size, 18);
     assert.deepEqual([...dropped].filter(signature => !bySignature.has(signature)), []);
     const remaining = postFunctions.filter(row => !dropped.has(row.signature));
-    assert.equal(remaining.length, 767);
+    assert.equal(remaining.length, 766);
     const postStructure = structuredClone(structure);
     const removedTables = new Set(['private.work_taxonomy_pending_control_v1',
       'private.work_taxonomy_pending_reviews_v1']);
