@@ -29,9 +29,13 @@ export function useConversationInbox() {
     return () => subscription.remove();
   }, [model]);
   useFocusEffect(useCallback(() => {
-    if (!AppState.currentState || AppState.currentState === 'active') void model.start();
+    let foreground = !AppState.currentState || AppState.currentState === 'active';
+    if (foreground) void model.start();
     const subscription = AppState.addEventListener('change', value => {
-      if (value === 'active') void model.start();
+      const nextForeground = value === 'active';
+      if (nextForeground === foreground) return;
+      foreground = nextForeground;
+      if (foreground) void model.start();
     });
     return () => { subscription.remove(); model.stop(); };
   }, [model]));
@@ -67,7 +71,9 @@ export function useConversationInbox() {
     };
     if (foreground) listen();
     const subscription = AppState.addEventListener('change', value => {
-      foreground = value === 'active';
+      const nextForeground = value === 'active';
+      if (nextForeground === foreground) return;
+      foreground = nextForeground;
       if (foreground) listen();
       else stopHints();
     });

@@ -35,6 +35,10 @@ test('renewing the same account session keeps loaded Poruke and only reconnects 
   const tree = await mount(Host, {});
   try {
     assert.deepEqual(calls, { start: 1, stop: 0, forget: 0, subscribed: 2, unsubscribed: 0 });
+    await RTR.act(async () => changeActivity('active'));
+    await RTR.act(async () => changeActivity('active'));
+    assert.equal(calls.subscribed, 2, 'unchanged active notices do not reconnect arrival listeners');
+    assert.equal(calls.unsubscribed, 0);
     session.sessionEpoch++;
     await RTR.act(async () => tree.update(React.createElement(Host)));
     assert.equal(shown, snapshot.page, 'the same account keeps its confirmed inbox');
