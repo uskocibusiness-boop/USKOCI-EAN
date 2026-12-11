@@ -1,12 +1,10 @@
-import { useSyncRef } from '../../hooks/useSyncRef';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Animated, Keyboard, StyleSheet, TextInput, View } from 'react-native';
 import type { PotrebaProjekcija, PrilikaProjekcija } from '../../contracts/projections';
 import { fixedApplicationPrice, needScheduleText, readableTitle } from '../../data/needDetailPresentation';
 import { calendarInstant } from '../../lib/calendarTime';
 import { applicationPriceBasisText, cenaSaOsnovom, novac, udeoPoOsobi } from '../../lib/novac';
 import { ProductHeader } from '../product/ProductDetails';
-import { ProductSheet } from '../product/ProductSheet';
 import { FactArt } from '../system/FactArt';
 import { FactRow } from '../system/FactRow';
 import { FlowFooter } from '../system/FlowFooter';
@@ -34,7 +32,7 @@ import { QuietReadState } from './QuietReadState';
  * One application, with task context followed by price, people, availability and an optional message.
  * The review groups its total and labeled facts with the same artwork as the task and candidate detail.
  * A fixed task price stays read-only; only an offer-taking task exposes the amount input.
- * One footer action opens the exact review, then sends it explicitly. A pending or uncertain command
+ * One footer action sends the form explicitly. A pending or uncertain command
  * shows its retained facts instead of an editable form. Only confirmed success shows the sent receipt.
  *
  * Presentation only. Every guard stays in the route (`app/(app)/prilike/[id]/prijava.tsx`): the task revision, the durable
@@ -250,7 +248,7 @@ function SentReceipt({ fresh, price, hourly, title, people, time, timeNote, mess
 }
 
 /** A new application follows the task's term; historical frozen commands may still show an old proposed term in their receipt. */
-export function ApplicationComposerPresentation({ applicationPriceBasis, need, opportunity, draft, change, submit, back, busy, pending, uncertain, refresh, error, confirmed, openApplications, canSubmit, reset, blocked, pendingHelp, refreshHelps = true, initialSheet, afterConfirmation, askProviderCapacity = false, executionScopes }: {
+export function ApplicationComposerPresentation({ applicationPriceBasis, need, opportunity, draft, change, submit, back, busy, pending, uncertain, refresh, error, confirmed, openApplications, canSubmit, reset, blocked, pendingHelp, refreshHelps = true, afterConfirmation, askProviderCapacity = false, executionScopes }: {
   applicationPriceBasis?: 'TOTAL' | 'HOURLY' | null;
   need: PotrebaProjekcija; opportunity: PrilikaProjekcija; draft: ApplicationDraft; change: (value: ApplicationDraft) => void;
   submit: () => void; back: () => void; busy: boolean; pending: boolean; uncertain: boolean; refresh: () => void;
@@ -261,17 +259,11 @@ export function ApplicationComposerPresentation({ applicationPriceBasis, need, o
   pendingHelp?: { lines: readonly string[]; actions: readonly { label: string; onPress: () => void }[] } | null;
   /** False when the error on screen is one a fresh read of the task cannot fix (the phone could not save the request). */
   refreshHelps?: boolean;
-  /** A sheet open from the start. Only the internal gallery sets it; the review it opens is still retired by any change. */
-  initialSheet?: 'review';
   /** A separate optional profile action, only after the application receipt. */
   afterConfirmation?: ReactNode;
   askProviderCapacity?: boolean;
   executionScopes?: readonly ('ON_SITE'|'REMOTE')[];
 }) {
-  // The review only stages presentation. The route still validates, journals and sends the command.
-  // A changed draft/task cannot be sent through a retained confirmation from the previous review.
-  const reviewKey = JSON.stringify([need.id, need.revizija, need.naslov, need.vremeTekst, need.taskTimezone, need.schedule, need.rezimCene, need.osnovaCene, applicationPriceBasis, draft]);
-  const [review, setReview] = useState<{ key: string } | null>(() => initialSheet === 'review' ? { key: reviewKey } : null);
   const [focused, setFocused] = useState<'price' | 'note' | null>(null);
   // The success mark springs only when the send was confirmed while this screen was open.
   const [confirmedAtMount] = useState(confirmed);
@@ -283,16 +275,6 @@ export function ApplicationComposerPresentation({ applicationPriceBasis, need, o
     const hidden = Keyboard.addListener('keyboardDidHide', () => setKeyboard(false));
     return () => { shown.remove(); hidden.remove(); };
   }, []);
-  // Mount the review only after the native IME has closed. Opening the Modal
-  // during Android's keyboard resize can retain an offset below its price.
-  const reviewing = !!review && review.key === reviewKey && !keyboard && !busy && !pending && !confirmed && canSubmit;
-  const liveReview = useRef<typeof review>(null);
-  useSyncRef(liveReview, reviewing ? review : null);
-  const closeReview = () => { liveReview.current = null; setReview(null); };
-  const confirmReview = () => {
-    if (!review || liveReview.current !== review) return;
-    closeReview(); submit();
-  };
   // A task that no longer takes applications locks the fields too (r6): an offer that can never be sent is not typed into.
   const closed = opportunity.primaNovePrijave !== true;
   const disabled = busy || pending || confirmed || closed;
@@ -319,7 +301,7 @@ export function ApplicationComposerPresentation({ applicationPriceBasis, need, o
   const reviewReason = shownBlock?.reason ?? issue.reason;
   const sendNow = () => {
     if (disabled || !canSubmit || issue.reason) return;
-    Keyboard.dismiss(); closeReview(); submit();
+    Keyboard.dismiss(); submit();
   };
   // Every green action is label-only, as the brand action is drawn everywhere else (r6: two of them carried a glyph).
   const primary = confirmed ? <V2Action label="Otvorite moje prijave" onPress={openApplications} style={brandAction} />
@@ -363,7 +345,7 @@ export function ApplicationComposerPresentation({ applicationPriceBasis, need, o
     proposed={proposedTaskTime} share={priceBasis === 'TOTAL' ? udeoPoOsobi(price, count) : null} />;
   const noteLeft = NOTE_LIMIT - draft.note.length;
   // The sent receipt ("Etiketa odlazi") is a moment with its own way on right under it, not a form with a foot: it has no pinned footer.
-  return <ComposerFrame key={confirmed ? 'receipt' : 'form'} back={() => { closeReview(); back(); }} footer={confirmed ? undefined : footer} info={!confirmed}>
+  return <ComposerFrame key={confirmed ? 'receipt' : 'form'} back={back} footer={confirmed ? undefined : footer} info={!confirmed}>
     {/* A real confirmation is the first thing on the resulting screen, not below the old form's task summary. */}
     {confirmed ? <><SentReceipt hourly={hourly} fresh={!confirmedAtMount} price={shownPrice} title={readableTitle(opportunity.naslov)}
       people={count !== null ? osoba(count) : 'Proverite broj osoba'} time={time} error={error}
@@ -430,22 +412,6 @@ export function ApplicationComposerPresentation({ applicationPriceBasis, need, o
       </Section>
     </>}
     </>}
-    {reviewing ? <ProductSheet title="Pregled prijave" contentKey={reviewKey} closeLabel="Nazad na izmenu prijave" backdropHint="Vraća na izmenu prijave." onClose={closeReview}
-      footer={() => <>
-        <V2Action label="Pošaljite ovu prijavu" onPress={confirmReview} style={brandAction} />
-        <V2Action label="Izmenite prijavu" kind="quiet" onPress={closeReview} />
-      </>}>
-      {() => <View style={s.reviewBody}>
-        <View style={s.reviewTask}>
-          <T accessibilityRole="header" variant="heading">{readableTitle(opportunity.naslov)}</T>
-          <FactRow art="pin" value={opportunity.podrucjeTekst} />
-        </View>
-        {sentFacts}
-        {draft.executionScope ? <T variant="meta">Način rada: {draft.executionScope==='REMOTE'?'Na daljinu':'Na lokaciji'}</T> : null}
-        <SentMessage note={draft.note} />
-        <T variant="meta" tone="muted">Ako Vaša prijava bude izabrana, odmah nastaje Dogovor.</T>
-      </View>}
-    </ProductSheet> : null}
   </ComposerFrame>;
 }
 
@@ -491,7 +457,6 @@ const s = StyleSheet.create({
   receiptNote: { maxWidth: 360, width: '100%', alignSelf: 'center' },
   actions: { alignSelf: 'center', maxWidth: 320, width: '100%', gap: sys.space.sm },
   reviewBody: { gap: layout.section },
-  reviewTask: { gap: sys.space.sm },
   noteAction: { alignSelf: 'flex-start', paddingHorizontal: 0 },
   // The bar's one control stands in a 48 dp column, so the mark lines up with the arrow and with every other bar's control.
   infoSlot: { width: layout.touch, height: layout.touch, alignItems: 'center', justifyContent: 'center' },
