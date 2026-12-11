@@ -10,6 +10,8 @@ const { roots, protectedTables, targets, build } = require('./r10-v2-test-dispos
 
 const file = path.resolve(__dirname, 'sql/r10_v2_test_data_disposition_20261211.candidate.sql');
 const sql = fs.readFileSync(file, 'utf8');
+const rollback = fs.readFileSync(path.resolve(__dirname,
+  'sql/r10_v2_test_data_disposition_20261211.rollback.sql'), 'utf8');
 const truncate = sql.match(/TRUNCATE TABLE\n([\s\S]*?)\nRESTRICT;/)?.[0];
 const jsonAndSigned = [
   'private.ai_task_review_commands',
@@ -34,6 +36,7 @@ test('fenced disposition exactly matches pinned FK closure and preserves V2 conf
   assert.match(sql, /R10_V2_TEST_DISPOSITION_FRAGMENT_ONLY/);
   assert.match(sql, /R10_V2_DISPOSITION_UNCOVERED_FK/);
   assert.match(sql, /R10_V2_DISPOSITION_RESIDUAL_JSON/);
+  assert.match(rollback, /ROLLBACK;\s*$/);
   assert.doesNotMatch(truncate, /CASCADE/);
   assert.equal(roots.length, 23);
   assert.equal(targets.length, 83);
@@ -69,7 +72,7 @@ test('RESTRICT test-row reset is atomic and rejects an unlisted FK dependent in 
     await db.exec('BEGIN;');
     await db.exec(truncate);
     assert.equal((await db.query('SELECT count(*)::int n FROM public.needs')).rows[0].n, 0);
-    await db.exec('ROLLBACK;');
+    await db.exec(rollback);
     assert.equal((await db.query('SELECT count(*)::int n FROM public.needs')).rows[0].n, 1);
     await db.exec('CREATE TABLE public.unlisted_test_dependency(id integer PRIMARY KEY, need_id integer REFERENCES public.needs(id));');
     await assert.rejects(db.exec(truncate), /foreign key|referenced/i);
