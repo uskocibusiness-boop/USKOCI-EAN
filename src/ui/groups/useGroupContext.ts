@@ -26,8 +26,12 @@ export function useGroupContext(agreementId: string, enabled = true) {
       if (result.ok) { latest.current = result.podatak; setContext(result.podatak); }
       else setError(true);
     }).catch(() => { if (current()) setError(true); });
+    let foreground = AppState.currentState !== 'inactive' && AppState.currentState !== 'background';
     const listener = AppState.addEventListener('change', next => {
-      if (next !== 'active') { owner.current = null; setRenderedOwner(null); latest.current = null; setContext(null); }
+      const nextForeground = next === 'active';
+      if (nextForeground === foreground) return;
+      foreground = nextForeground;
+      if (!nextForeground) { owner.current = null; setRenderedOwner(null); latest.current = null; setContext(null); }
       else setEpoch(value => value + 1);
     });
     return () => { listener.remove(); if (owner.current === scope) owner.current = null; };
