@@ -285,8 +285,10 @@ export function createDiscoveryV1RouteCoordinator(transport:DiscoveryV1OwnerTran
   }
 
   async function selectMarker(marker:DiscoveryV1MapMarker){
-    const g=generation;selections++;
-    const result=await screen.selectMarker(marker);
+    const g=generation,chosen=++selections;
+    let result;
+    try{result=await screen.selectMarker(marker);}
+    catch(error){if(current(g)&&chosen===selections)clearPeek();throw error;}
     if(!current(g)||result.kind==='stale')return {kind:'stale' as const,snapshot:snapshot()};
     if(result.kind==='CLUSTER'){
       if(routeView)routeView={...routeView,selectedId:null,selectedPlace:null};

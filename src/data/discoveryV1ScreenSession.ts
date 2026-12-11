@@ -282,7 +282,7 @@ export function createDiscoveryV1ScreenSession(transport: DiscoveryV1OwnerTransp
     if(marker.kind==='CLUSTER'){peek=null;chosen=null;return {kind:'CLUSTER',bounds:[...marker.memberBounds] as PublicBounds};}
     chosen=marker;
     // The choice did not stand (nothing to show for it): it is no longer the chosen bucket.
-    const failed=()=>{if(selection===selectionSequence)chosen=null;};
+    const failed=()=>{if(selection===selectionSequence)letGo();};
     if(marker.kind==='TASK'){
       try{
       // EX-03: PAGE and EXACT_PUBLIC return the same public item, so a row the list already holds IS the card's data. It is exposed at once (this runs before the first await,

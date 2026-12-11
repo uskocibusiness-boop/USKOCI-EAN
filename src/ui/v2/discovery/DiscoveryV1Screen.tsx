@@ -124,7 +124,7 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
 
   // A search draft has its own PAGE/PLACES preview; its outcome cannot prove or invalidate the displayed list.
   const execute = useCallback(async (action: () => Promise<unknown>, busy = false, publishPending = false,
-    readScope: 'list' | 'search' = 'list') => {
+    readScope: 'list' | 'search' | 'selection' = 'list') => {
     if (!live()) return;
     if (busy && live()) { setLoading(true); setError(false); }
     let publishCompletion = true;
@@ -350,7 +350,7 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
       const result = await reading;
       applied = (result.kind === 'TASK' || result.kind === 'PLACE') && result.applied;
       return result;
-    }).then(() => {
+    }, false, false, 'selection').then(() => {
       settled = true;
       if (!live()) return;
       const latest = tap.current;
