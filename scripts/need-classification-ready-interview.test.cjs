@@ -383,9 +383,11 @@ test('a technical need.category without a human label is dropped; a stored UUID 
   }
   // Existing DEV row: the stored fact is already a UUID and the model does not fix it.
   const stored = facts([['need.category', uuid], ['need.task_geography', { mode: 'STATIONARY', start: { city: 'Novi Sad', area: 'Dositejeva' } }]]);
-  const result = await needHarness(text, provider(text), { activeFacts: stored }).run();
+  const result = await needHarness(text, provider(text), { activeFacts: stored,
+    correctionReply: 'Šta tačno treba da se uradi na ovom zadatku?' }).run();
   assert.match(runtimeText(result.provider[0].args), /need\.category je tehnički identifikator/);
-  assert.equal(result.writes[0].args.p_assistant_message, 'Hvala! Još mi treba šta tačno treba da se uradi.');
+  assert.equal(result.provider.length, 2, 'the incomplete review is explained by Gemini from the specific missing fact');
+  assert.equal(result.writes[0].args.p_assistant_message, 'Šta tačno treba da se uradi na ovom zadatku?');
   assert.equal(result.writes[0].name, 'rpc_ai_complete_need_turn_v2_service', 'no plan is built for a technical identifier');
 });
 
