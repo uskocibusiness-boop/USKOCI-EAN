@@ -119,4 +119,25 @@ test('task hub keeps card actions, cancellation and period ownership across an a
   assert.ok(find(tree, 'StateView').some(view => view.props.title === 'Još nema dogovorenih osoba'),
     'after all agreements close, the removed Messages tab cannot leave an empty screen');
   await unmount(tree);
+
+  // A task may ask for three workers while only one has actually been selected.
+  // In that state the owner's Messages action opens the one private conversation,
+  // not an empty group choice based on requested capacity.
+  account = A; revision = 1; snapshot = { user: { id: A }, accountRevision: 1 };
+  items = [row(COMPLETE, 'CONFIRMED', 'Radnik A')];
+  navigation.length = 0;
+  const one = await mount(Hub, { needId: TASK, role: 'narucilac', title: 'Selidba', initialPane: 'agreed' });
+  try {
+    await RTR.act(async () => find(one, 'TaskTopBar')[0].props.onSelect('messages'));
+    assert.deepEqual(navigation, [{ pathname: '/dogovor/[id]', params: { id: COMPLETE, tab: 'poruke' } }]);
+    assert.equal(one.root.findAll(n => n.props.accessibilityLabel === 'Grupni razgovor, svi učesnici zadatka').length, 0);
+  } finally { await unmount(one); }
+  items = [row(COMPLETE, 'CONFIRMED', 'Radnik A'), row(PERIOD, 'CONFIRMED', 'Radnik B')];
+  navigation.length = 0;
+  const several = await mount(Hub, { needId: TASK, role: 'narucilac', title: 'Selidba', initialPane: 'agreed' });
+  try {
+    await RTR.act(async () => find(several, 'TaskTopBar')[0].props.onSelect('messages'));
+    assert.equal(navigation.length, 0);
+    assert.ok(several.root.findAll(n => n.props.accessibilityLabel === 'Grupni razgovor, svi učesnici zadatka').length > 0);
+  } finally { await unmount(several); }
 });

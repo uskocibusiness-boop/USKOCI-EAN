@@ -285,7 +285,9 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   };
   // Poruke (owner's choice, 25.11.2026, after WhatsApp/Slack/Airbnb): one person on the task opens that conversation at once;
   // several open a short list - the group of everyone on top, then a private conversation with each person.
-  const hasGroup = (anchor?.pokrivenost.ukupno ?? 1) > 1;
+  // The requester's number of requested places is not a count of agreed people.
+  // Workers only see their own Agreement here, so retain the task capacity as their group hint.
+  const hasGroup = owner ? live.length > 1 : (anchor?.pokrivenost.ukupno ?? 1) > 1;
   // The owner's Pregled is the task's own page (owner, 25.11.2026: the task looks like its Dogovor from the moment it is
   // published); the two pages carry the same top, so moving between them reads as one screen.
   const openOverview = () => {
