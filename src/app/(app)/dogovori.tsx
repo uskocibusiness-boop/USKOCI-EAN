@@ -120,7 +120,11 @@ function OwnedAgreements({ foregroundRef, foregroundGeneration, section, confirm
     return () => { if (focus.current === owner) { focus.current = null; setScope(null); } };
   }, [source]));
   const load = useCallback(async (request: OwnAgreementPageRequest) => {
-    readGeneration.current++; setReadGenerationShown(readGeneration.current);
+    // A continuation keeps the same visible cards until its answer lands. Their optional task reads
+    // already belong to this generation; the appended data will start any new ones when it arrives.
+    if (request.cursor === null) {
+      readGeneration.current++; setReadGenerationShown(readGeneration.current);
+    }
     return source.mojiDogovoriStrana(request);
   }, [source]);
   const view = useMemo(() => ownAgreementView({ section, role: roleFilter, outcome: historyFilter,

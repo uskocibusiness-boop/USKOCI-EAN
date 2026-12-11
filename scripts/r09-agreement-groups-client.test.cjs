@@ -175,14 +175,15 @@ test('WI-39 search pager retains only the eight most recent query scopes',async(
  await tick();pager.stop();
 });
 
-async function routeHarness(initialParams={}){
+async function routeHarness(initialParams={},options={}){
  const session={user:{id:account},accountRevision:1},calls=[],states=new Set(),back=new Set(),navigations=[];
  let params=initialParams;
  const model=pure.load('src/data/ownAgreementGroupsPage.ts');
  const item={id:ID(10),izvor:{zadatakId:ID(110),prijavaId:ID(210)},naslov:'Selidba',stanje:'CONFIRMED',ocenaMoguca:false,stanjeProvereOcene:'NOT_DUE',
   ucesnici:[{id:account,viSte:true,uloga:'narucilac'},{id:other,viSte:false,uloga:'uskocer'}],rezim:'FIZICKI',putanjaTekst:'Liman',izmenaCeka:null};
  const source={mojiDogovori:()=>{throw new Error('Root must not drain history');},mojiDogovoriStrana:async request=>{
-  calls.push(request);const number=request.cursor?2:1,rows=request.view.section==='history'?[]:[{key:'g'+number,needId:ID(110+number),role:'narucilac',rank:5,sortAt:start,items:[{...item,id:ID(10+number)}]}];
+  calls.push(request);if(request.cursor&&options.moreGate)await options.moreGate.promise;
+  const number=request.cursor?2:1,rows=request.view.section==='history'?[]:[{key:'g'+number,needId:ID(110+number),role:'narucilac',rank:5,sortAt:start,items:[{...item,id:ID(10+number)}]}];
   return{items:rows,cursor:rows.length?{rank:5,at:start,id:ID(110+number),role:'narucilac',viewAt:at,view:request.view}:null,
    hasMore:request.view.section==='active'&&!request.cursor,asOf:at,counts:request.cursor?null:{matching:request.view.section==='active'?2:0,
     attention:0,confirmation:0,active:2,activeAttention:0,history:0,hasAny:true,hasBothRoles:false,historyInActive:false,viewKey:model.ownAgreementScope(request.view)}};
@@ -193,7 +194,7 @@ async function routeHarness(initialParams={}){
   'src/data/supabaseClient.ts':{supabaseKlijent:()=>{throw new Error('Unexpected transport');}},
   'expo-router':{router:{navigate:x=>navigations.push(x),setParams:next=>{params={...params,...next};}},useLocalSearchParams:()=>params,useFocusEffect:fn=>React.useEffect(fn,[fn])},
   'src/data/agreementCancellationClientService.ts':{agreementCancellationService:{read:async()=>({ok:false})}},
-  'src/data/needSearchRecoveryClientService.ts':{needSearchRecoveryClientService:{read:async()=>({ok:false})}},
+  'src/data/needSearchRecoveryClientService.ts':{needSearchRecoveryClientService:{read:async(...args)=>{options.onCapacityRead?.(...args);return{ok:false};}}},
  });
  h.native.AppState={currentState:'active',addEventListener:(_,fn)=>{states.add(fn);return{remove:()=>states.delete(fn)};}};
  h.native.BackHandler={addEventListener:(_,fn)=>{back.add(fn);return{remove:()=>back.delete(fn)};}};h.native.Keyboard={dismiss:()=>{}};
@@ -209,6 +210,19 @@ test('R09 mounted root fetches one active page; history opens only on explicit n
  const h=await routeHarness();assert.equal(h.calls.length,1);assert.equal(h.calls[0].view.section,'active');assert.equal(h.props().items.length,1);
  await RTR.act(async()=>h.props().pagination.onMore());assert.equal(h.calls.length,2);assert.equal(h.props().items.length,2);
  await RTR.act(async()=>h.props().onSection('history'));assert.equal(h.calls.length,3);assert.equal(h.calls[2].view.section,'history');assert.deepEqual(h.props().items,[]);await h.stop();
+});
+test('R09 pagination start does not reread optional task capacity for unchanged visible cards',async()=>{
+ const moreGate=deferred(), capacityReads=[];
+ const h=await routeHarness({}, {moreGate,onCapacityRead:id=>capacityReads.push(id)});
+ try{
+  assert.ok(capacityReads.length>0,'the first active page reads visible task capacity');
+  const first=capacityReads.length;
+  await RTR.act(async()=>{h.props().pagination.onMore();await tick();});
+  assert.equal(h.calls.length,2,'the next Agreement page is in flight');
+  assert.equal(capacityReads.length,first,'unchanged visible cards do not start the same optional read again');
+  await RTR.act(async()=>{moreGate.resolve();await tick();});
+  assert.ok(capacityReads.length>first,'the newly appended page can read capacity for new visible work');
+ }finally{moreGate.resolve();await h.stop();}
 });
 test('R09 a cold profile history entry reads history first and consumes its route parameter',async()=>{
  const h=await routeHarness({odeljak:'istorija'});
