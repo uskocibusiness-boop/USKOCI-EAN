@@ -117,8 +117,10 @@ export function ClosureDialog({ onClose, closeRequestRef }: { onClose: () => voi
   const flow = useRef({ restore, run, retireQuestion, live }); useSyncRef(flow, { restore, run, retireQuestion, live });
   useFocusEffect(useCallback(() => {
     const { restore, run, live } = flow.current;
-    const token = {}; focus.current = token; setVisit(token); leaving.current = false; locked.current = true; setBusy(true); setWorking(null);
-    void restore(token).catch(() => { if (live(token)) setMessage('Sačuvani zahtev trenutno nije dostupan. Pokušajte ponovo.'); })
+    const token = {}, foreground = active.current;
+    focus.current = foreground ? token : null; setVisit(foreground ? token : null);
+    leaving.current = false; locked.current = foreground; setBusy(true); setWorking(null);
+    if (foreground) void restore(token).catch(() => { if (live(token)) setMessage('Sačuvani zahtev trenutno nije dostupan. Pokušajte ponovo.'); })
       .finally(() => { if (live(token)) { locked.current = false; setBusy(false); setWorking(null); } });
     const subscription = AppState.addEventListener('change', next => {
       active.current = next === 'active';

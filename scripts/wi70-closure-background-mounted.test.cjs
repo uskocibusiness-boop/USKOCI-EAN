@@ -41,3 +41,35 @@ test('closure dialog hides its private review in the background and reads it aga
     assert.equal(model().review?.marker, 'fresh review');
   } finally { await unmount(tree); }
 });
+
+test('closure dialog mounted in the background starts its first review on foreground return', async () => {
+  const session = { user: { id: accountId }, accountRevision: 1 };
+  let onState, reads = 0;
+  const h = createHarness({
+    'expo-router': { useFocusEffect: cb => React.useEffect(cb, [cb]), useRouter: () => ({ push() {}, navigate() {} }) },
+    'react-native': { AppState: { currentState: 'background', addEventListener: (_event, callback) => {
+      onState = callback; return { remove() {} };
+    } }, Modal: ({ children }) => children },
+    'src/store/sesija.ts': { useSesija: () => session, sesijaSada: () => session },
+    'src/ui/system/ConfirmSheet.tsx': { useConfirmSheet: () => ({ ask() {}, close() {}, sheet: null }) },
+    'src/ui/closure/ClosurePresentation.tsx': { ClosureView: props => React.createElement('ClosureView', props),
+      closureUnconfirmedCopy: { CAUGHT: 'unknown', START: 'unknown', PREPARE: 'unknown' } },
+    'src/ui/closure/closureIntent.ts': { closureIntentJournal: { load: async () => null, save: async () => {}, clear: async () => {} } },
+    'src/data/authClientService.ts': { authClientService: { signOutLocal: async () => {} } },
+    'src/data/accountClosureClientService.ts': { accountClosureClientService: {} },
+    'src/data/closureExecutionClientService.ts': { closureExecutionClientService: { review: async () => {
+      reads += 1; return { ok: true, podatak: { accountId, ready: true } };
+    } } },
+  });
+  const { ClosureDialog } = h.load('src/ui/closure/ClosureDialog.tsx');
+  const tree = await mount(ClosureDialog, { onClose() {} });
+  const model = () => tree.root.findByType('ClosureView').props.model;
+  try {
+    assert.equal(reads, 0);
+    assert.equal(model().review, null);
+    await RTR.act(async () => { onState('active'); await new Promise(resolve => setImmediate(resolve)); });
+    assert.equal(reads, 1, 'the first active event must start the deferred review');
+    assert.equal(model().review?.accountId, accountId);
+    assert.equal(model().busy, false);
+  } finally { await unmount(tree); }
+});
