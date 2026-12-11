@@ -120,11 +120,17 @@ test('source census still refuses an artifact if only the PROD guard is removed'
   assert.ok(result.blockers.includes('CURRENT_SNAPSHOT_HAS_NO_EXECUTABLE_RELATION_DDL'));
 });
 
-test('captured column projection cannot decide the dispatch delivery id default needed for replay', async () => {
+test('tracked sources agree on delivery id default, but current catalog projection cannot prove it', async () => {
   const fs = require('node:fs');
   const path = require('node:path');
   const root = path.join(__dirname, '..');
   const structure = require('../supabase/schema/current/r10-digest-structure-preimage-20261211.json');
+  const foundation = fs.readFileSync(path.join(root,
+    'supabase/migrations/20260829211420_clean_dispatch_foundation.sql'), 'utf8');
+  const bootstrap = fs.readFileSync(path.join(root,
+    'scripts/bootstrap/production-application-schema-20261110.sql'), 'utf8');
+  assert.match(foundation, /create table public\.opportunity_deliveries\s*\(\s*id uuid primary key default gen_random_uuid\(\)/i);
+  assert.match(bootstrap, /ALTER TABLE "public"\."opportunity_deliveries" ALTER COLUMN "id" SET DEFAULT gen_random_uuid\(\);/);
   const delivery = structure.schemaTables.find(row => row.table === 'public.opportunity_deliveries');
   assert.ok(delivery);
   assert.deepEqual(delivery.columns.find(column => column[0] === 'id'), ['id', 'uuid', true]);
@@ -135,8 +141,8 @@ test('captured column projection cannot decide the dispatch delivery id default 
   assert.ok(insert);
   assert.equal(insert[1].split(',').map(column => column.trim()).includes('id'), false);
 
-  // Both table shapes have the same captured column type/nullability. Only the
-  // uncaptured default decides whether this writer can insert a delivery.
+  // Both table shapes have the same captured column type/nullability. The
+  // source-backed historical default works; its current presence is uncaptured.
   const db = new PGlite();
   try {
     await db.exec('create table public.opportunity_deliveries(id uuid not null, worker_account_id uuid not null)');
