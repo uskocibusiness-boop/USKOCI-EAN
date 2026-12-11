@@ -99,6 +99,8 @@ const workerFiles = [
   ['private.data_export_worker_candidate_v5(jsonb)', 'private.data_export_worker_candidate_v5__27b8d16c4e993446.sql'],
   ['private.worker_ai_source(uuid)', 'private.worker_ai_source__fb621adc7cf28b31.sql'],
   ['private.worker_ai_initial(uuid)', 'private.worker_ai_initial__d5eb6a31064585a6.sql'],
+  ['private.worker_ai_document(uuid)', 'private.worker_ai_document__e4e2601047e90602.sql'],
+  ['public.rpc_read_worker_ai_taxonomy(uuid)', 'public.rpc_read_worker_ai_taxonomy__4b71e4c95e2c59d9.sql'],
   ['private.worker_ai_service_mode_context_v1(uuid,uuid)', 'private.worker_ai_service_mode_context_v1__6a538c502ed8e737.sql'],
   ['private.taxonomy_review_candidate_projection_v2(text,jsonb,jsonb,uuid,uuid)', 'private.taxonomy_review_candidate_projection_v2__bb83432f7d52dae0.sql'],
   ['public.rpc_prepare_worker_ai_review_taxonomy(uuid,integer,boolean)', 'public.rpc_prepare_worker_ai_review_taxonomy__dd9797ee820e200c.sql'],

@@ -23,6 +23,8 @@ const stages = [
   ['export', 'private.data_export_worker_candidate_v5__27b8d16c4e993446.sql'],
   ['source', 'private.worker_ai_source__fb621adc7cf28b31.sql'],
   ['initial', 'private.worker_ai_initial__d5eb6a31064585a6.sql'],
+  ['document', 'private.worker_ai_document__e4e2601047e90602.sql'],
+  ['owned read', 'public.rpc_read_worker_ai_taxonomy__4b71e4c95e2c59d9.sql'],
   ['context', 'private.worker_ai_service_mode_context_v1__6a538c502ed8e737.sql'],
   ['projection', 'private.taxonomy_review_candidate_projection_v2__bb83432f7d52dae0.sql'],
   ['ordinary', 'public.rpc_prepare_worker_ai_review_taxonomy__dd9797ee820e200c.sql'],
@@ -65,6 +67,7 @@ async function fixture() {
     CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$SELECT '${account}'::uuid$$;
     CREATE FUNCTION private.closure_assert_open(uuid) RETURNS void LANGUAGE sql AS $$SELECT$$;
     CREATE FUNCTION private.worker_ai_source_hash(uuid) RETURNS text LANGUAGE sql STABLE AS $$SELECT 'base'$$;
+    CREATE FUNCTION private.worker_ai_turn_document(uuid) RETURNS jsonb LANGUAGE sql STABLE AS $$SELECT NULL::jsonb$$;
     CREATE FUNCTION private.worker_saved_areas_v1(uuid) RETURNS jsonb LANGUAGE sql STABLE AS $$SELECT '[]'::jsonb$$;
     CREATE FUNCTION private.worker_availability_document(uuid) RETURNS jsonb LANGUAGE sql STABLE AS $$SELECT '{}'::jsonb$$;
     CREATE FUNCTION private.worker_capacity_document(uuid) RETURNS jsonb LANGUAGE sql STABLE AS $$SELECT '{}'::jsonb$$;
@@ -102,7 +105,7 @@ async function fixture() {
       revision integer,base_hash text,envelope jsonb,expires_at timestamptz,created_at timestamptz);
     CREATE TABLE private.worker_ai_saves(account_id uuid,review_id uuid,client_request_id uuid,
       receipt jsonb,created_at timestamptz);
-    CREATE TABLE private.worker_ai_turns(conversation_id uuid,state text);
+    CREATE TABLE private.worker_ai_turns(conversation_id uuid,state text,turn_id uuid,created_at timestamptz);
     CREATE TABLE private.work_taxonomy_categories(id uuid,state text,node_kind text,canonical_key text,
       label text,parent_id uuid);
     CREATE TABLE private.work_taxonomy_category_modes(category_id uuid,execution_scope text);
@@ -122,6 +125,7 @@ async function fixture() {
     CREATE TABLE private.work_taxonomy_worker_capabilities(category_id uuid,worker_account_id uuid,
       excluded boolean,origin text,confirmed_at timestamptz,updated_at timestamptz);
     CREATE TABLE public.ai_conversations(id uuid,status text,account_id uuid,purpose text);
+    CREATE TABLE public.ai_messages(id uuid,conversation_id uuid,role text,body text,sequence_no integer);
     CREATE TABLE public.app_profiles(id uuid,account_id uuid,kind text,profile_status text,
       display_name text,bio text,city text,skills text[],tools text[],vehicles text[],
       licenses text[],team_capacity integer);
@@ -409,7 +413,7 @@ test('reconstructed Worker definitions and captured upgrade converge through rep
       assert.deepEqual(Object.keys(review.profile).sort(), ['bio','displayName','location','skills','workAreas']);
       if (businessResult) assert.deepEqual(review, businessResult); else businessResult = review;
       await db.exec(rollback);
-      assert.deepEqual(await routineState(db), baseline, 'all ten old bodies, helper and ACLs must return');
+      assert.deepEqual(await routineState(db), baseline, 'all twelve old bodies, helper and ACLs must return');
       assert.equal((await db.query("SELECT has_function_privilege('anon',$1,'EXECUTE') AS allowed",
         [helperSignature])).rows[0].allowed, false, 'recreated helper must not inherit PUBLIC execute');
       await db.exec(integrated);

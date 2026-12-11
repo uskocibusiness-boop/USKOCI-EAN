@@ -234,6 +234,8 @@ test('task prepare and replacement acceptance cannot be retargeted by changing r
 });
 const workerReview=(patch={})=>({schemaVersion:'WORKER_PROFILE_V1',reviewId:id(50),conversationId,accountId,profileId,revision:1,
  profile:{displayName:'Test',bio:'',skills:['Krečenje'],workAreas:[],location:{operatingCountryCode:'RS',city:'Novi Sad',radiusKm:15,approximatePosition:null}},
+ classificationCatalogSchema:'CATALOG_TREE_V2',classificationState:'READY',classificationCatalogVersion:1,classificationCatalogFingerprint:'a'.repeat(64),
+ reviewedServiceModes:[{service:'Krečenje',mode:'ON_SITE'}],classificationCandidates:[{schema:'CATALOG_PROPOSAL_V2',version:1,catalogFingerprint:'a'.repeat(64),action:'REUSE_EXISTING',service:'Krečenje',mode:'ON_SITE',categoryId:id(51)}],
  activate:false,missingRequired:[],canAccept:true,expiresAt:'2026-12-08T12:30:00Z',displayedContentDigest:'b'.repeat(64),...patch});
 test('worker prepare returns only the exact revision and activation intent',async()=>{
  const h=harness(),svc=h.load('src/data/workerAiClientService.ts').workerAiClientService;

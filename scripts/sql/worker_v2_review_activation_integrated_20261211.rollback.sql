@@ -1,5 +1,5 @@
 -- SOURCE ONLY: complete structural rollback of the integrated Worker V2 package.
--- Restores all ten captured preimages and the removed remote-review helper.
+-- Restores all twelve captured preimages and the removed remote-review helper.
 -- Captured public/private definitions and ACLs are not a whole-schema backup.
 -- Compose with the final catalog/test-business-data package and R10 closed-gate
 -- checks before deployment; do not run after unrelated migrations or writes
@@ -20,6 +20,8 @@ BEGIN
     ('private.data_export_worker_candidate_v5(jsonb)','01ce86010f5c31e1ab1e0c7f9825b1fd','{postgres=X/postgres}'),
     ('private.worker_ai_source(uuid)','fd9b2f0e982016647251848740ba6b86','{postgres=X/postgres}'),
     ('private.worker_ai_initial(uuid)','70dc67f07c511a5f6a50395424ff8fbf','{postgres=X/postgres}'),
+    ('public.rpc_read_worker_ai_taxonomy(uuid)','d665178dc995c2bcf4ac190c8736e47e','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}'),
+    ('private.worker_ai_document(uuid)','90f72b2b26ccb70ff6948770a68e12bc','{postgres=X/postgres}'),
     ('private.worker_ai_service_mode_context_v1(uuid,uuid)','1d961cb45abd5ca9e2f16746deec8996','{postgres=X/postgres}'),
     ('private.taxonomy_review_candidate_projection_v2(text,jsonb,jsonb,uuid,uuid)','94fbf49647c826f70c26f5991d47e255','{postgres=X/postgres}'),
     ('public.rpc_prepare_worker_ai_review_taxonomy(uuid,integer,boolean)','10376e73f6d2701df821f38deddc7b9e','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}'),
@@ -357,6 +359,53 @@ begin
   'availability',coalesce(private.worker_availability_document(p.id)-array['profileId','accountId','revision'],
     jsonb_build_object('timezone','Europe/Belgrade','availableNow',false,'rules','[]'::jsonb,'windows','[]'::jsonb)));
 end $function$;
+
+CREATE OR REPLACE FUNCTION private.worker_ai_document(cid uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+ select jsonb_build_object('schemaVersion','WORKER_PROFILE_V1','conversationId',s.conversation_id,'accountId',s.account_id,
+  'profileId',s.profile_id,'status',c.status,'profileStatus',coalesce((select p.profile_status from public.app_profiles p where p.id=s.profile_id),'DRAFT'),
+  'revision',s.revision,'candidate',s.candidate,'safety',s.safety,
+  'stale',s.base_hash<>private.worker_ai_source_hash(s.account_id),
+  'messages',coalesce((select jsonb_agg(jsonb_build_object('id',m.id,'role',m.role,'body',m.body,'sequence',m.sequence_no) order by m.sequence_no)
+    from (select * from public.ai_messages where conversation_id=cid order by sequence_no desc limit 100) m),'[]'::jsonb),
+  'turn',(select private.worker_ai_turn_document(t.turn_id) from private.worker_ai_turns t where t.conversation_id=cid order by t.created_at desc,t.turn_id desc limit 1),
+  'review',(select r.envelope from private.worker_ai_reviews r where r.conversation_id=cid AND NOT(r.envelope ? 'classificationState') order by
+    exists(select 1 from private.worker_ai_saves z where z.review_id=r.id) desc,r.created_at desc,r.id desc limit 1),
+  'saved',(select z.receipt from private.worker_ai_saves z join private.worker_ai_reviews r on r.id=z.review_id where r.conversation_id=cid AND NOT(r.envelope ? 'classificationState') limit 1))
+ from private.worker_ai_sessions s join public.ai_conversations c on c.id=s.conversation_id and c.account_id=s.account_id and c.purpose='PROFILE'
+ where s.conversation_id=cid;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.rpc_read_worker_ai_taxonomy(p_conversation_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+DECLARE v_document jsonb;v_review jsonb;v_saved jsonb;v_review_id uuid;
+BEGIN
+ IF auth.uid() IS NULL THEN RAISE EXCEPTION 'AUTH_REQUIRED' USING errcode='42501'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM private.worker_ai_sessions
+  WHERE conversation_id=p_conversation_id AND account_id=auth.uid())
+ THEN RAISE EXCEPTION 'WORKER_AI_DENIED' USING errcode='42501'; END IF;
+ v_document:=private.worker_ai_document(p_conversation_id);
+ IF v_document IS NULL THEN RAISE EXCEPTION 'WORKER_AI_DENIED' USING errcode='42501'; END IF;
+ SELECT r.envelope,r.id INTO v_review,v_review_id
+ FROM private.worker_ai_reviews r
+ WHERE r.conversation_id=p_conversation_id AND r.account_id=auth.uid()
+   AND r.envelope ? 'classificationState'
+ ORDER BY EXISTS(SELECT 1 FROM private.worker_ai_saves saved
+   WHERE saved.review_id=r.id) DESC,r.created_at DESC,r.id DESC LIMIT 1;
+ IF NOT FOUND THEN RETURN v_document; END IF;
+ SELECT saved.receipt INTO v_saved FROM private.worker_ai_saves saved
+ WHERE saved.review_id=v_review_id AND saved.account_id=auth.uid()
+ ORDER BY saved.created_at DESC LIMIT 1;
+ RETURN v_document||jsonb_build_object('review',v_review,'saved',v_saved);
+END $function$;
 
 CREATE OR REPLACE FUNCTION private.worker_ai_service_mode_context_v1(p_account_id uuid, p_conversation_id uuid)
  RETURNS jsonb
@@ -2142,6 +2191,8 @@ BEGIN
     ('private.data_export_worker_candidate_v5(jsonb)','dab482e2cf98b49813d13e79e9898db2','{postgres=X/postgres}'),
     ('private.worker_ai_source(uuid)','80b68ae6f3ab164eee3d9f3faad11b0d','{postgres=X/postgres}'),
     ('private.worker_ai_initial(uuid)','e74f666d636b83d53e5795450a774202','{postgres=X/postgres}'),
+    ('public.rpc_read_worker_ai_taxonomy(uuid)','a6e7e1c87b1863a92a1095f252777c7f','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}'),
+    ('private.worker_ai_document(uuid)','8d796caef6b4039c89c6bf16a9e6c020','{postgres=X/postgres}'),
     ('private.worker_ai_service_mode_context_v1(uuid,uuid)','5a9ad6ac5c1e448a9eb46de3e30175e2','{postgres=X/postgres}'),
     ('private.taxonomy_review_candidate_projection_v2(text,jsonb,jsonb,uuid,uuid)','9fcec389546775370e140dbe59956fe3','{postgres=X/postgres}'),
     ('public.rpc_prepare_worker_ai_review_taxonomy(uuid,integer,boolean)','849ab0e7a7234886df50419867e7db93','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}'),

@@ -14,7 +14,7 @@
 -- R10 Worker export uses the same five active profile fields, including for
 -- historical candidate JSON. This projection does not mutate stored rows or
 -- grant an export. worker_v2_review_activation_integrated_20261211.rollback.sql
--- restores all ten exact captured definitions and the retired helper. Neither
+-- restores all twelve exact captured definitions and the retired helper. Neither
 -- file changes business rows, configuration, migration history or R10 pins.
 -- Retires only private.worker_remote_review_ready_v1 after its three external
 -- callers below are replaced; all other V1 helpers remain pending wider work.
@@ -39,6 +39,14 @@ DO $preimage$ BEGIN
   IF md5(pg_get_functiondef('private.worker_ai_source(uuid)'::regprocedure))
       IS DISTINCT FROM '80b68ae6f3ab164eee3d9f3faad11b0d' THEN
     RAISE EXCEPTION 'WORKER_V2_INTEGRATED_PREIMAGE_MISMATCH: private.worker_ai_source(uuid)';
+  END IF;
+  IF md5(pg_get_functiondef('private.worker_ai_document(uuid)'::regprocedure))
+      IS DISTINCT FROM '8d796caef6b4039c89c6bf16a9e6c020' THEN
+    RAISE EXCEPTION 'WORKER_V2_INTEGRATED_PREIMAGE_MISMATCH: private.worker_ai_document(uuid)';
+  END IF;
+  IF md5(pg_get_functiondef('public.rpc_read_worker_ai_taxonomy(uuid)'::regprocedure))
+      IS DISTINCT FROM 'a6e7e1c87b1863a92a1095f252777c7f' THEN
+    RAISE EXCEPTION 'WORKER_V2_INTEGRATED_PREIMAGE_MISMATCH: public.rpc_read_worker_ai_taxonomy(uuid)';
   END IF;
   IF md5(pg_get_functiondef('private.taxonomy_review_candidate_projection_v2(text,jsonb,jsonb,uuid,uuid)'::regprocedure))
       IS DISTINCT FROM '9fcec389546775370e140dbe59956fe3' THEN
@@ -76,6 +84,8 @@ BEGIN
   FOR expected IN SELECT * FROM (VALUES
     ('private.worker_ai_source(uuid)','80b68ae6f3ab164eee3d9f3faad11b0d','{postgres=X/postgres}'),
     ('private.worker_ai_initial(uuid)','e74f666d636b83d53e5795450a774202','{postgres=X/postgres}'),
+    ('private.worker_ai_document(uuid)','8d796caef6b4039c89c6bf16a9e6c020','{postgres=X/postgres}'),
+    ('public.rpc_read_worker_ai_taxonomy(uuid)','a6e7e1c87b1863a92a1095f252777c7f','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}'),
     ('private.worker_ai_service_mode_context_v1(uuid,uuid)','5a9ad6ac5c1e448a9eb46de3e30175e2','{postgres=X/postgres}'),
     ('private.taxonomy_review_candidate_projection_v2(text,jsonb,jsonb,uuid,uuid)','9fcec389546775370e140dbe59956fe3','{postgres=X/postgres}'),
     ('public.rpc_prepare_worker_ai_review_taxonomy(uuid,integer,boolean)','849ab0e7a7234886df50419867e7db93','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}'),
@@ -175,6 +185,52 @@ begin
   'location',coalesce(private.worker_location_document(p.id)-array['profileId','accountId','revision'],
     jsonb_build_object('operatingCountryCode',null,'city','','radiusKm',15,'approximatePosition',null)));
 end $function$;
+
+-- Every snapshot caller uses this same owned V2 review and its exact receipt.
+-- The service context also calls this helper and removes review/saved before
+-- returning model input, so ownership is tied to the session, not auth.uid().
+CREATE OR REPLACE FUNCTION private.worker_ai_document(cid uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+ select jsonb_build_object('schemaVersion','WORKER_PROFILE_V1','conversationId',s.conversation_id,'accountId',s.account_id,
+  'profileId',s.profile_id,'status',c.status,'profileStatus',coalesce((select p.profile_status from public.app_profiles p where p.id=s.profile_id),'DRAFT'),
+  'revision',s.revision,'candidate',s.candidate,'safety',s.safety,
+  'stale',s.base_hash<>private.worker_ai_source_hash(s.account_id),
+  'messages',coalesce((select jsonb_agg(jsonb_build_object('id',m.id,'role',m.role,'body',m.body,'sequence',m.sequence_no) order by m.sequence_no)
+    from (select * from public.ai_messages where conversation_id=cid order by sequence_no desc limit 100) m),'[]'::jsonb),
+  'turn',(select private.worker_ai_turn_document(t.turn_id) from private.worker_ai_turns t where t.conversation_id=cid order by t.created_at desc,t.turn_id desc limit 1),
+  'review',review.envelope,'saved',review.receipt)
+ from private.worker_ai_sessions s join public.ai_conversations c on c.id=s.conversation_id and c.account_id=s.account_id and c.purpose='PROFILE'
+ left join lateral (
+   select r.envelope,saved.receipt
+   from private.worker_ai_reviews r
+   left join private.worker_ai_saves saved on saved.review_id=r.id and saved.account_id=s.account_id
+   where r.conversation_id=s.conversation_id and r.account_id=s.account_id
+     and r.envelope->>'classificationCatalogSchema'='CATALOG_TREE_V2'
+   order by (saved.review_id is not null) desc,r.created_at desc,r.id desc limit 1
+ ) review on true
+ where s.conversation_id=cid;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.rpc_read_worker_ai_taxonomy(p_conversation_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+DECLARE v_document jsonb;
+BEGIN
+ IF auth.uid() IS NULL THEN RAISE EXCEPTION 'AUTH_REQUIRED' USING errcode='42501'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM private.worker_ai_sessions
+  WHERE conversation_id=p_conversation_id AND account_id=auth.uid())
+ THEN RAISE EXCEPTION 'WORKER_AI_DENIED' USING errcode='42501'; END IF;
+ v_document:=private.worker_ai_document(p_conversation_id);
+ IF v_document IS NULL THEN RAISE EXCEPTION 'WORKER_AI_DENIED' USING errcode='42501'; END IF;
+ RETURN v_document;
+END $function$;
 
 CREATE OR REPLACE FUNCTION private.worker_ai_service_mode_context_v1(p_account_id uuid, p_conversation_id uuid)
  RETURNS jsonb
@@ -1445,6 +1501,8 @@ BEGIN
     ('private.data_export_worker_candidate_v5(jsonb)','01ce86010f5c31e1ab1e0c7f9825b1fd','{postgres=X/postgres}'),
     ('private.worker_ai_source(uuid)','fd9b2f0e982016647251848740ba6b86','{postgres=X/postgres}'),
     ('private.worker_ai_initial(uuid)','70dc67f07c511a5f6a50395424ff8fbf','{postgres=X/postgres}'),
+    ('private.worker_ai_document(uuid)','90f72b2b26ccb70ff6948770a68e12bc','{postgres=X/postgres}'),
+    ('public.rpc_read_worker_ai_taxonomy(uuid)','d665178dc995c2bcf4ac190c8736e47e','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}'),
     ('private.worker_ai_service_mode_context_v1(uuid,uuid)','1d961cb45abd5ca9e2f16746deec8996','{postgres=X/postgres}'),
     ('private.taxonomy_review_candidate_projection_v2(text,jsonb,jsonb,uuid,uuid)','94fbf49647c826f70c26f5991d47e255','{postgres=X/postgres}'),
     ('public.rpc_prepare_worker_ai_review_taxonomy(uuid,integer,boolean)','10376e73f6d2701df821f38deddc7b9e','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}'),

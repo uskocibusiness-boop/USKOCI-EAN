@@ -5,7 +5,7 @@ import { WORKER_SERVICE_MODE_LIMIT } from '../contracts/workerRegions';
 import { decodeServiceHandoff } from '../contracts/serviceHandoff';
 import { decodeReviewedProviderCapacities, WORKER_PROVIDER_CAPACITY_MISSING, WORKER_PROVIDER_CAPACITY_POLICY, type WorkerReviewedProviderCapacity } from '../contracts/workerProviderCapacityReview';
 import type { AiConversationIntent } from '../contracts/aiConversationIntent';
-import { decodeTaxonomySemanticReviewCandidates, decodeTypedCatalogReviewCandidates, type TypedCatalogReviewCandidate, type TaxonomySemanticReviewCandidate } from '../contracts/taxonomySemanticReview';
+import { decodeTypedCatalogReviewCandidates, type TypedCatalogReviewCandidate } from '../contracts/taxonomySemanticReview';
 import type { WorkerLocation } from '../contracts/location';
 import type { Ishod } from './ports';
 import { capabilityTerms } from '../lib/capabilityTerms';
@@ -32,25 +32,16 @@ export type WorkerAiTurnRecovery = Readonly<{ schemaVersion:'WORKER_PROFILE_V1';
   conversationStatus:'OPEN'|'COMPLETED'|'ABANDONED'; clientRequestId:string; turn:WorkerAiTurn|null;
   providerDispatched:boolean; cancelled:boolean; canCancel:boolean; retryAllowed:boolean; authoritative:true }>;
 export type WorkerAiReviewedMode = Readonly<{service:string;mode:'ON_SITE'|'REMOTE'}>;
-export type WorkerAiClassificationCandidate = TypedCatalogReviewCandidate | Readonly<{handoff?:import('../contracts/serviceHandoff').ServiceHandoff} & (
-  {action:'REUSE_EXISTING';service:string;mode:'ON_SITE'|'REMOTE';categoryId:string;categoryLabel?:string;categoryParentId?:string|null;catalogVersion:number;reason:string}|
-  {action:'EXTEND_MODE';service:string;mode:'ON_SITE'|'REMOTE';categoryId:string;categoryLabel:string;categoryParentId:string|null;
-    catalogVersion:number;reason:string}|
-  {action:'CREATE_CHILD';service:string;mode:'ON_SITE'|'REMOTE';parentId:string;parentLabel:string;
-    path:string[];catalogVersion:number;reason:string}|
-  {action:'CREATE_NEW_BRANCH';service:string;mode:'ON_SITE'|'REMOTE';parentId:null;parentLabel:null;
-    path:string[];catalogVersion:number;reason:string})>;
+export type WorkerAiClassificationCandidate = TypedCatalogReviewCandidate;
 export type WorkerAiClassificationState = 'READY'|'PENDING_CLASSIFICATION'|'REVIEW_REQUIRED'|
   'SERVICE_MODE_CONFIRMATION_REQUIRED'|'CATALOG_UNAVAILABLE'|'STALE_CATALOG';
 export type WorkerAiReviewClassification = Readonly<{
   classificationState:WorkerAiClassificationState;
-  classificationCatalogSchema?:'CATALOG_TREE_V2';
+  classificationCatalogSchema:'CATALOG_TREE_V2';
   classificationCandidates:WorkerAiClassificationCandidate[];
   reviewedServiceModes:WorkerAiReviewedMode[];
   classificationCatalogVersion:number|null;
   classificationCatalogFingerprint:string|null;
-  /** A signed but unapproved existing-ID meaning comparison, never READY. */
-  semanticReviewCandidates?:TaxonomySemanticReviewCandidate[];
 }>;
 /** Server-digested origin of an explicit application offer. It is never a Gemini proposal field. */
 export type WorkerApplicationServiceSource = Readonly<{
@@ -63,7 +54,7 @@ export type WorkerAiReview = Readonly<{ schemaVersion:'WORKER_PROFILE_V1'; revie
   profileId:string; revision:number; profile:WorkerAiProfile; activate:boolean; missingRequired:string[]; canAccept:boolean;
   expiresAt:string; displayedContentDigest:string; workAreaPolicy?:'SIGNED_WORK_AREAS_V1';
   providerCapacityPolicy?:typeof WORKER_PROVIDER_CAPACITY_POLICY; reviewedProviderCapacities?:WorkerReviewedProviderCapacity[];
-  applicationServiceSource?:WorkerApplicationServiceSource }> & Partial<WorkerAiReviewClassification>;
+  applicationServiceSource?:WorkerApplicationServiceSource }> & WorkerAiReviewClassification;
 export type WorkerAiSaved = Readonly<{ reviewId:string; conversationId:string; accountId:string; profileId:string;
   profileStatus:'DRAFT'|'ACTIVE'; saved:true; authoritative:true }>;
 export type WorkerAiSnapshot = Readonly<{ schemaVersion:'WORKER_PROFILE_V1'; conversationId:string; accountId:string; profileId:string;
@@ -122,9 +113,7 @@ export function decodeWorkerAiTurnRecovery(raw:unknown,account:string,cid:string
     conversationStatus:v.conversationStatus,clientRequestId:v.clientRequestId,turn,providerDispatched:v.providerDispatched,
     cancelled:v.cancelled,canCancel:v.canCancel,retryAllowed:v.retryAllowed,authoritative:true};
 }
-// Gate A: strict dual-wire parser. An old installed APK still receives its exact
-// WORKER_PROFILE_V1 review; a new signed projection must display EVERY mode that
-// can later be bound. Neither Gemini hints nor global mode heuristics grant it.
+// The signed V2 classification is shared by Prepare, snapshot readback and Save.
 const classKeys=['classificationState','classificationCandidates','reviewedServiceModes',
   'classificationCatalogVersion','classificationCatalogFingerprint'] as const;
 const knownStates:readonly WorkerAiClassificationState[]=['READY','PENDING_CLASSIFICATION','REVIEW_REQUIRED',
@@ -133,31 +122,16 @@ function decodeClassification(v:Record<string,unknown>,profile:WorkerAiProfile):
   if(!knownStates.includes(v.classificationState as WorkerAiClassificationState)
     ||!Array.isArray(v.classificationCandidates)||v.classificationCandidates.length>WORKER_SERVICE_MODE_LIMIT
     ||!Array.isArray(v.reviewedServiceModes)||v.reviewedServiceModes.length>WORKER_SERVICE_MODE_LIMIT)return null;
-  const typed=Object.hasOwn(v,'classificationCatalogSchema');
-  if(typed&&(v.classificationCatalogSchema!=='CATALOG_TREE_V2'||Object.hasOwn(v,'semanticReviewCandidates')))return null;
+  if(v.classificationCatalogSchema!=='CATALOG_TREE_V2')return null;
   const state=v.classificationState as WorkerAiClassificationState;
   const result:WorkerAiReviewClassification={classificationState:state,
-    classificationCandidates:[],reviewedServiceModes:[],
-    classificationCatalogVersion:null,classificationCatalogFingerprint:null,...(typed?{classificationCatalogSchema:'CATALOG_TREE_V2' as const}:{})};
-  if(state!=='READY'){
-    if(Object.hasOwn(v,'semanticReviewCandidates')){
-      if(state!=='REVIEW_REQUIRED'||v.classificationCandidates.length!==0||v.reviewedServiceModes.length!==0
-        ||!revision(v.classificationCatalogVersion)||Number(v.classificationCatalogVersion)<1
-        ||typeof v.classificationCatalogFingerprint!=='string'
-        ||!/^[a-f0-9]{32}$/.test(v.classificationCatalogFingerprint))return null;
-      const candidate=decodeTaxonomySemanticReviewCandidates(
-        v.semanticReviewCandidates,v.classificationCatalogVersion,profile.skills);
-      return candidate?{...result,semanticReviewCandidates:candidate,
-        classificationCatalogVersion:v.classificationCatalogVersion as number,
-        classificationCatalogFingerprint:v.classificationCatalogFingerprint}:null;
-    }
-    return v.classificationCandidates.length===0&&v.reviewedServiceModes.length===0
-      &&v.classificationCatalogVersion===null&&v.classificationCatalogFingerprint===null?result:null;
-  }
-  if(Object.hasOwn(v,'semanticReviewCandidates'))return null;
+    classificationCandidates:[],reviewedServiceModes:[],classificationCatalogSchema:'CATALOG_TREE_V2',
+    classificationCatalogVersion:null,classificationCatalogFingerprint:null};
+  if(state!=='READY')return v.classificationCandidates.length===0&&v.reviewedServiceModes.length===0
+    &&v.classificationCatalogVersion===null&&v.classificationCatalogFingerprint===null?result:null;
   const version=v.classificationCatalogVersion;
   if(!revision(version)||version<1||typeof v.classificationCatalogFingerprint!=='string'
-    ||!(typed?/^[a-f0-9]{64}$/:/^[a-f0-9]{32}$/).test(v.classificationCatalogFingerprint))return null;
+    ||!/^[a-f0-9]{64}$/.test(v.classificationCatalogFingerprint))return null;
   const seen=new Set<string>(),covered=new Set<string>(),canonicalSkills=new Set(profile.skills);
   for(const rawMode of v.reviewedServiceModes){
     const m=record(rawMode);
@@ -169,59 +143,8 @@ function decodeClassification(v:Record<string,unknown>,profile:WorkerAiProfile):
     result.reviewedServiceModes.push({service:m.service,mode:m.mode});
   }
   if(covered.size!==canonicalSkills.size||!seen.size||v.classificationCandidates.length!==seen.size)return null;
-  if(typed){
-    const candidates=decodeTypedCatalogReviewCandidates(v.classificationCandidates,result.reviewedServiceModes,version,v.classificationCatalogFingerprint,value=>!!decodeServiceHandoff(value));
-    return candidates?{...result,classificationCandidates:candidates,classificationCatalogVersion:version,classificationCatalogFingerprint:v.classificationCatalogFingerprint}:null;
-  }
-  const plans=new Set<string>();
-  for(const rawPlan of v.classificationCandidates){
-    const c=record(rawPlan);
-    if(!c||typeof c.service!=='string'
-      ||(c.mode!=='ON_SITE'&&c.mode!=='REMOTE')
-      ||c.catalogVersion!==version||!text(c.reason,1000)||!c.reason.trim())return null;
-    const hasHandoff=Object.hasOwn(c,'handoff');
-    if(hasHandoff&&(c.mode!=='REMOTE'||!decodeServiceHandoff(c.handoff)))return null;
-    const candidateKeys=(keys:string[])=>hasHandoff?[...keys,'handoff']:keys;
-    const hasLabel=Object.hasOwn(c,'categoryLabel');
-    const reuseKeys=hasLabel
-      ? ['action','service','mode','categoryId','categoryLabel','categoryParentId','catalogVersion','reason']
-      : ['action','service','mode','categoryId','catalogVersion','reason'];
-    const reuse=c.action==='REUSE_EXISTING'&&exact(c,candidateKeys(reuseKeys))
-      &&uuid(c.categoryId)
-      &&(!hasLabel||(text(c.categoryLabel,120)&&c.categoryLabel.trim().length>=3&&(c.categoryParentId===null||uuid(c.categoryParentId))));
-    const extend=c.action==='EXTEND_MODE'&&exact(c,candidateKeys(['action','service','mode','categoryId','categoryLabel','categoryParentId','catalogVersion','reason']))
-      &&uuid(c.categoryId)&&text(c.categoryLabel,120)&&c.categoryLabel.trim().length>=3
-      &&(c.categoryParentId===null||uuid(c.categoryParentId));
-    const child=c.action==='CREATE_CHILD'&&exact(c,candidateKeys(['action','service','mode','parentId','parentLabel','path','catalogVersion','reason']))
-      &&uuid(c.parentId)&&text(c.parentLabel,120)&&c.parentLabel.trim().length>=3
-      &&Array.isArray(c.path)&&c.path.length>=1&&JSON.stringify(c.path).length<=12000
-      &&c.path.every(x=>text(x,120)&&x.trim().length>=3)
-      &&c.path[c.path.length-1]===c.service;
-    const root=c.action==='CREATE_NEW_BRANCH'&&exact(c,candidateKeys(['action','service','mode','parentId','parentLabel','path','catalogVersion','reason']))
-      &&c.parentId===null&&c.parentLabel===null
-      &&Array.isArray(c.path)&&c.path.length>=1&&JSON.stringify(c.path).length<=12000
-      &&c.path.every(x=>text(x,120)&&x.trim().length>=3)
-      &&c.path[c.path.length-1]===c.service;
-    if(!reuse&&!extend&&!child&&!root)return null;
-    const key=c.service+'|'+c.mode;
-    if(!seen.has(key)||plans.has(key))return null;
-    plans.add(key);
-    const handoff=hasHandoff?{handoff:decodeServiceHandoff(c.handoff)!}:{};
-    const extraReuse=hasLabel
-      ?{categoryLabel:c.categoryLabel as string,categoryParentId:c.categoryParentId as string|null}
-      :{};
-    result.classificationCandidates.push(reuse
-      ?{...handoff,action:'REUSE_EXISTING',service:c.service,mode:c.mode,categoryId:c.categoryId as string,
-        ...extraReuse,catalogVersion:version,reason:c.reason}
-      :extend?{...handoff,action:'EXTEND_MODE',service:c.service,mode:c.mode,categoryId:c.categoryId as string,
-        categoryLabel:c.categoryLabel as string,categoryParentId:c.categoryParentId as string|null,catalogVersion:version,reason:c.reason}
-      :child?{...handoff,action:'CREATE_CHILD',service:c.service,mode:c.mode,parentId:c.parentId as string,
-        parentLabel:c.parentLabel as string,path:c.path as string[],catalogVersion:version,reason:c.reason}
-      :{...handoff,action:'CREATE_NEW_BRANCH',service:c.service,mode:c.mode,parentId:null,parentLabel:null,
-        path:c.path as string[],catalogVersion:version,reason:c.reason});
-  }
-  return {...result,classificationCatalogVersion:version,
-    classificationCatalogFingerprint:v.classificationCatalogFingerprint};
+  const candidates=decodeTypedCatalogReviewCandidates(v.classificationCandidates,result.reviewedServiceModes,version,v.classificationCatalogFingerprint,value=>!!decodeServiceHandoff(value));
+  return candidates?{...result,classificationCandidates:candidates,classificationCatalogVersion:version,classificationCatalogFingerprint:v.classificationCatalogFingerprint}:null;
 }
 /** This verifies the signed projection's shape and its exact relationship to
  * the reviewed modes/capacity. The server still owns the source and digest. */
@@ -249,24 +172,20 @@ function decodeApplicationServiceSource(raw:unknown,classification:WorkerAiRevie
 }
 export function decodeWorkerAiReview(raw:unknown,account:string,cid:string):WorkerAiReview|null {
   const v=record(raw),profile=decodeWorkerAiProfile(v?.profile);
-  const legacy=['schemaVersion','reviewId','conversationId','accountId','profileId','revision','profile','activate','missingRequired','canAccept','expiresAt','displayedContentDigest'];
-  const extra=!!v&&classKeys.some(key=>Object.hasOwn(v,key));
-  const typed=!!v&&Object.hasOwn(v,'classificationCatalogSchema');
+  const base=['schemaVersion','reviewId','conversationId','accountId','profileId','revision','profile','activate','missingRequired','canAccept','expiresAt','displayedContentDigest'];
   const areas=!!v&&Object.hasOwn(v,'workAreaPolicy');
-  const semantic=!!v&&Object.hasOwn(v,'semanticReviewCandidates');
   const capacity=!!v&&(Object.hasOwn(v,'providerCapacityPolicy')||Object.hasOwn(v,'reviewedProviderCapacities'));
   const applicationSource=!!v&&Object.hasOwn(v,'applicationServiceSource');
-  const keys=[...(applicationSource?['applicationServiceSource']:[]),...(extra?[...legacy,...classKeys]:legacy),...(typed?['classificationCatalogSchema']:[]),...(semantic?['semanticReviewCandidates']:[]),...(areas?['workAreaPolicy']:[]),...(capacity?['providerCapacityPolicy','reviewedProviderCapacities']:[])];
-  if(!v||((semantic||typed)&&!extra)||!exact(v,keys)
+  const keys=[...base,...classKeys,'classificationCatalogSchema',...(applicationSource?['applicationServiceSource']:[]),...(areas?['workAreaPolicy']:[]),...(capacity?['providerCapacityPolicy','reviewedProviderCapacities']:[])];
+  if(!v||!exact(v,keys)
     ||(areas&&v.workAreaPolicy!=='SIGNED_WORK_AREAS_V1')
     ||v.schemaVersion!=='WORKER_PROFILE_V1'||!uuid(v.reviewId)||!sameId(v.conversationId,cid)||!sameId(v.accountId,account)||!uuid(v.profileId)
     ||!revision(v.revision)||!profile||typeof v.activate!=='boolean'||typeof v.canAccept!=='boolean'||!Array.isArray(v.missingRequired)
     ||v.missingRequired.length>(capacity?12:4)||v.missingRequired.some(x=>!['Ime','Mesto rada','Veštine','Država i mesto rada','Potvrda usluga za rad na daljinu',...(capacity?[WORKER_PROVIDER_CAPACITY_MISSING,'Usluge','Način rada','Područje rada']:[])].includes(x))
     ||v.canAccept!==(v.missingRequired.length===0)||!text(v.expiresAt,40)||calendarInstant(v.expiresAt)===null||!digest(v.displayedContentDigest))return null;
-  const classification=extra?decodeClassification(v,profile):null;
-  if(extra&&!classification)return null;
-  // The staged signed capacity contract is only valid with an exact service plan.
-  // Old envelopes remain readable; the server must gate their use at rollout.
+  const classification=decodeClassification(v,profile);
+  if(!classification)return null;
+  // Signed capacity must agree with the exact V2 service plan.
   const capacities=capacity&&classification?.classificationState==='READY'
     ?decodeReviewedProviderCapacities(v.reviewedProviderCapacities,profile.skills,classification.classificationCandidates):null;
   const incompleteCapacityReview=capacity&&v.canAccept===false&&Array.isArray(v.reviewedProviderCapacities)&&v.reviewedProviderCapacities.length===0
