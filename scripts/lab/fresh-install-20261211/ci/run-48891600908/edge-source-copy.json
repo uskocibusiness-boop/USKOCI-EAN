@@ -1,0 +1,211 @@
+{
+  "status": "EXACT_SOURCE_COPY_FOR_LOCAL_RUNTIME",
+  "sourceSha": "5311c74cc603ad0f3879314c3ada4f3e174aba15",
+  "files": [
+    {
+      "path": "uskoci-media/index.ts",
+      "sha256": "e93945a17eab668a2b158ebf6db89cbc6e9777c61fa8abc3b8169a9ee62bd9c0"
+    },
+    {
+      "path": "uskoci-account-closure-worker/closure.ts",
+      "sha256": "e8c6e49c6d2f74891feb4e678b2fd74b39c56207018edaf0c73d911fe6a0c93e"
+    },
+    {
+      "path": "uskoci-account-closure-worker/index.ts",
+      "sha256": "0f87d3abbb09ecd29720da54e023b3d327bf13cce4f688fde3731e06013bc36b"
+    },
+    {
+      "path": "uskoci-data-export-worker/index.ts",
+      "sha256": "e8f400e24253b890dfe77bda9f1be210e1704eb7217670812c029374dde42f81"
+    },
+    {
+      "path": "uskoci-data-export-worker/maintenance.mjs",
+      "sha256": "cf618003928fefadca1e5b65f83de2415d755340d8c0afe104d0807f4825af67"
+    },
+    {
+      "path": "uskoci-data-export-download/index.ts",
+      "sha256": "c12ef1ddadde14964cfbb74950b14530e8aaa9a467550c2b1b8fb94dfe25abc0"
+    },
+    {
+      "path": "_shared/aiPhaseTiming.mjs",
+      "sha256": "ac40f61f6195aa73ac2d04010854978351e61b3f72c9ebe6b200d91ae3ef20ff"
+    },
+    {
+      "path": "_shared/aiTestBudget.ts",
+      "sha256": "f849ab6543b105bb7148366ca276852f182836f2853f2961a516e8672f590afc"
+    },
+    {
+      "path": "_shared/assistantMessageStream.ts",
+      "sha256": "eb9a61916f7573c6c52e727a7bbc936001335de1d55eb5b9e02d9fb05842f360"
+    },
+    {
+      "path": "_shared/backgroundTaxonomyArchitect.mjs",
+      "sha256": "81f373792532bab25e8701172240503cf5aad308dbf5e5b97872de2d93c95dc3"
+    },
+    {
+      "path": "_shared/catalogTreeV2.mjs",
+      "sha256": "bf91073b2714a50dd7b0453c4c89eda1ce0f39ec12dd219c36c190b210c600f9"
+    },
+    {
+      "path": "_shared/classificationEngine.d.mts",
+      "sha256": "2dbb1a5daae6775a893dfb9dccc059c011a80d8d3011be75a4132c1a1256db6a"
+    },
+    {
+      "path": "_shared/classificationEngine.mjs",
+      "sha256": "7b888425294c7c2d9d95927b14c4a0a544d44ad0b785a6f0749c610b1b433971"
+    },
+    {
+      "path": "_shared/completeFirstPlan.ts",
+      "sha256": "09db698bf5b3a728d80daeffd14c3be3ba9a0e4b83c70f13f9ba6472f7ae48de"
+    },
+    {
+      "path": "_shared/confirmedPinEvent.ts",
+      "sha256": "7ab4d927dd37127cc46f09bcc888896c4b990b62a242f7c6c5c906cf30941b4c"
+    },
+    {
+      "path": "_shared/conversationIntent.mjs",
+      "sha256": "f2604dfb4183591c36f2c0a35b0f03b13566743444e510cbd2eb1f124829337e"
+    },
+    {
+      "path": "_shared/data-export.ts",
+      "sha256": "981c6dc12767efc45b5d6f6d302d00acc1fc126dbfe953d56c22b118f77fbf41"
+    },
+    {
+      "path": "_shared/geminiContextCache.d.mts",
+      "sha256": "f813a9c980884e2c964eb737178ef9547d664eb974b87e71879300d7e942d52c"
+    },
+    {
+      "path": "_shared/geminiContextCache.mjs",
+      "sha256": "3439b1986724a4d321ad1fc724f165dc6a4ed00d56fa085ffc4ecec1a0b08680"
+    },
+    {
+      "path": "_shared/geminiTaskStream.ts",
+      "sha256": "a30fa6c961b277359513f8bc81ddcd76cb3458aa8cd33dbcaaf588b500fa9912"
+    },
+    {
+      "path": "_shared/groupMediaTransport.mjs",
+      "sha256": "fe853531fd05ad2ba22169112cddaf972e119f41fe650d250ec2649aeab63156"
+    },
+    {
+      "path": "_shared/interviewVoiceInstruction.mjs",
+      "sha256": "f5f52d19de92b8c22bcf14bde0be8eb83cf52801232b6bdcc4cf2c5a6db8756a"
+    },
+    {
+      "path": "_shared/locationReply.ts",
+      "sha256": "e58382d12212257801fdbfdb5271ea5488891533e2208943cf18b81fe49770e3"
+    },
+    {
+      "path": "_shared/magickWasm.d.ts",
+      "sha256": "c21b54933d99806ac927d95062840147d70d6740b86753ccb4a79596e99122b4"
+    },
+    {
+      "path": "_shared/mediaImageSanitizer.mjs",
+      "sha256": "9db536a2acb7c527a163798beb27635b4ff8220660c8699fcb4162352f8613a8"
+    },
+    {
+      "path": "_shared/mediaUploadAdmission.mjs",
+      "sha256": "3ab0c07b3203bd52b6b8eefea69689b20b79c26d3dd077b6d02d679f7e5a3171"
+    },
+    {
+      "path": "_shared/needConversationInstruction.mjs",
+      "sha256": "24c483313ddd0abbd8887bfedd280e000fa0e0363a8212e27702cb12cb1b54a0"
+    },
+    {
+      "path": "_shared/needConversationIntentInstruction.mjs",
+      "sha256": "c67b1cfbf0d73ed8fd0b39307b064c2081de5d799300ca28314aa476782da048"
+    },
+    {
+      "path": "_shared/placeCorrection.mjs",
+      "sha256": "78c17a5a771803b2f56bd167e44387035a0dad4355e3f3514014c42f39df9963"
+    },
+    {
+      "path": "_shared/preparedAiInput.ts",
+      "sha256": "70468918604f8439a7bb3ac22ee55062a6a016b412823a081769e94dce2af7b7"
+    },
+    {
+      "path": "_shared/publicTextPrivacy.mjs",
+      "sha256": "bc17e5d984271db5388b921676473f09c25920e2c31b2eecfbae70dfb81c1433"
+    },
+    {
+      "path": "_shared/pushNotificationCopy.mjs",
+      "sha256": "420d93b76a7cdba88721ea81e91bc155370c9fedb565a5e44cce6cbe394a1705"
+    },
+    {
+      "path": "_shared/researchDeadline.ts",
+      "sha256": "6ae7a25c1bac1b2da89a10ed2c1ddbeed12def545411f796ce151695708054f9"
+    },
+    {
+      "path": "_shared/serviceExecutionInstruction.d.mts",
+      "sha256": "e39000a333fe86ad9eee6d99d75d77abb796f600cfe624365717195e0a791f33"
+    },
+    {
+      "path": "_shared/serviceExecutionInstruction.mjs",
+      "sha256": "71555200691dfc15084080795e70835de23202c74b886689c4b27c78e47fee25"
+    },
+    {
+      "path": "_shared/serviceHandoff.d.mts",
+      "sha256": "7e8de49d42abc6322044aa6af4ff6eafcba5ff0caf5c7c6defa5d97ab98ae1ac"
+    },
+    {
+      "path": "_shared/serviceHandoff.mjs",
+      "sha256": "784f55be68944570acac509444e19eaf51b27664f686ecd7e210c9ae9681df2e"
+    },
+    {
+      "path": "_shared/singlePassTaxonomy.mjs",
+      "sha256": "6abf0e65146d3e971da8308e40903cf559ac657b91f8c79a2c53a13ef314f8fd"
+    },
+    {
+      "path": "_shared/supabaseKeys.d.mts",
+      "sha256": "0dc2b3c16f9048b7f62600abb3d4d819ba1a9ad11eb387bab1756bc18961178a"
+    },
+    {
+      "path": "_shared/supabaseKeys.mjs",
+      "sha256": "d1f903f379d30f0c9c1da684b335013f37b1cd5b62eb6e2b61d4d3a27352ab61"
+    },
+    {
+      "path": "_shared/taxonomyRuntimeConfig.mjs",
+      "sha256": "5a41a1a179704b5878f44414923319b6b074449dbe30a6bd380f899656d8dfc5"
+    },
+    {
+      "path": "_shared/technicalResultReply.ts",
+      "sha256": "bd9883d684babd19d4e694f32f24cdaccd490ac585c02ba19725482bcabbe7c3"
+    },
+    {
+      "path": "_shared/voiceM4a.mjs",
+      "sha256": "61804ac558101431f361be706782d0a5333252ef0b90a1fd512c7397651b7e2b"
+    },
+    {
+      "path": "_shared/workerAreaAdmission.mjs",
+      "sha256": "670fdf0e3080efe45814571a4c2b7a2a906dd3658e935bc0c688080be8695288"
+    },
+    {
+      "path": "_shared/workerAreaResolver.mjs",
+      "sha256": "ed6e9a9e0c50d0bda59c9ab81c6f451a85a9687b03a4a8857086c850bb47c06d"
+    },
+    {
+      "path": "_shared/workerConversationInstruction.mjs",
+      "sha256": "94ab248ee30564ce4628cd4053a1dd30477e04f10c0d7178ae48672faadb2230"
+    },
+    {
+      "path": "_shared/workerConversationIntentInstruction.mjs",
+      "sha256": "3eaea48d4693352db6d0f3a524e2db48f8bd77986e7342f920e0b0c6841df41e"
+    },
+    {
+      "path": "_shared/workerLocalityBoundary.mjs",
+      "sha256": "eaed0a749568872bc1b749e4e138ae3b595754ac48727a2ae82c665ff9e553aa"
+    },
+    {
+      "path": "_shared/workerRegions.mjs",
+      "sha256": "f907b8c9a0e6ad193659b938bb2c19e0172e91c2878be51106542044b31f5e15"
+    },
+    {
+      "path": "_shared/workerServiceModeContext.d.mts",
+      "sha256": "21c62c71c6829402fff72939d8c769ba361f70c5a14fb04ed4d631e7b176dbe9"
+    },
+    {
+      "path": "_shared/workerServiceModeContext.mjs",
+      "sha256": "f77a777379cb1d59fa2e712540587c2ca0722b6b4d56265073e2f75ebdba39d0"
+    }
+  ],
+  "hostedDeployment": false
+}

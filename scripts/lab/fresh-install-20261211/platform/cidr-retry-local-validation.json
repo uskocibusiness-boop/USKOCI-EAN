@@ -1,0 +1,39 @@
+{
+  "schemaVersion": "USKOCI_FRESH_INET_CIDR_RETRY_LOCAL_VALIDATION_V1",
+  "status": "LOCAL_ACTUAL_ARTIFACT_REGRESSION_PASS_CI_RETRY_PENDING",
+  "baseSourceSha": "5311c74cc603ad0f3879314c3ada4f3e174aba15",
+  "workingTreeChangesIncluded": true,
+  "secondActualCiRun": 48891600908,
+  "secondActualCiStatus": "FAILED_BEFORE_APPLICATION_DDL_WITH_CONFIRMED_OWN_CLEANUP",
+  "confirmedActualTransport": "DOCKER_EXEC_PSQL_TCP_127_0_0_1_5432",
+  "actualServerAddress": "127.0.0.1/32",
+  "actualServerPort": 5432,
+  "change": "Accept only exact loopback host INET serializations with complete /32 or /128 host masks; no SQL/platform/container/role/extension changes.",
+  "localTests": {
+    "runnerPass": 16,
+    "runnerFail": 0,
+    "actualFirstAndSecondArtifactHashesVerified": true,
+    "actualSecondDockerInspectAndStorageMarkerReplayed": true
+  },
+  "sourceFiles": {
+    "run.py": "8b85a663b4a85a6689dba8b4ae28bd96a736cac9f0c0403e81d6fdb9dad1bce9",
+    "test_runner.py": "c1fd28931e5c0acce38961c029f468b42deee29890be47ddfb0573391b629925"
+  },
+  "proofFiles": {
+    "platform/cidr-runner-tests.txt": "f87695e5909b5106f323095c06d6640b469082de8ec76ff51592fd962f72b4f2",
+    "ci/run-48891600908/manifest.json": "6f4638e25057d4fd72288e40cbcf53476379597e693aa8c6ec4bbd68fc3fca3f"
+  },
+  "unchangedReviewedInputs": {
+    "filesVerified": 9,
+    "applicationSqlSha256": "15d0a16eafe0a97aeca90d5fc5ac696b9705d3147c5992de8096d10a46612237",
+    "referenceSqlSha256": "4ca764efafd1700288cde60c81a919b6d9ef4b5d2c914d52601ee63d15c7a78e",
+    "extensions": 8
+  },
+  "limits": {
+    "secondCiOutcomeRewritten": false,
+    "freshInstallerQualified": false,
+    "httpAuthStorageQualified": false,
+    "hostedProjectChanged": false,
+    "thirdCiStarted": false
+  }
+}

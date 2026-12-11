@@ -104,6 +104,40 @@ class FreshAdmission(unittest.TestCase):
         self.assertEqual(metadata['sourceSha'], 'e3869b9f961d75e595752f3ce98c42f6d06c3d54')
         self.assertEqual(metadata['status'], 'FAILED_BEFORE_APPLICATION_DDL')
 
+    def test_actual_second_ci_tcp_artifact_replays_with_exact_inet_host_mask(self):
+        directory = HERE / 'ci/run-48891600908'
+        metadata = json.loads((directory / 'manifest.json').read_text())
+        for name, evidence in metadata['files'].items():
+            self.assertEqual(runner.sha((directory / name).read_bytes()), evidence['sha256'])
+        actual = json.loads((directory / 'platform-before.json').read_text())
+        self.assertEqual(actual['address'], '127.0.0.1/32')
+        self.assertEqual(actual['port'], 5432)
+        runner.admit_platform(actual)
+        # Replaying real metadata with the corrected parser does not rewrite
+        # the historical run outcome or claim the unexecuted application DDL.
+        self.assertEqual(json.loads((directory / 'outcome.json').read_text())['status'], 'FAILED')
+        self.assertEqual(metadata['sourceSha'], '5311c74cc603ad0f3879314c3ada4f3e174aba15')
+        self.assertEqual(metadata['status'], 'FAILED_BEFORE_APPLICATION_DDL')
+        transport = json.loads((directory / 'database-transport.json').read_text())
+        readback = json.loads((directory / 'database-container-readback.json').read_text())
+        config = {**transport, 'supabaseHome': str(Path(transport['stackRoot']).parents[2])}
+        replay = runner.docker_psql.validate_container(config, readback['inspection'], readback['storageMarker'])
+        self.assertEqual(replay['databaseTransport'], 'DOCKER_EXEC_PSQL_TCP_127_0_0_1_5432')
+
+    def test_postgres_inet_admission_accepts_only_exact_hosts_with_complete_host_masks(self):
+        for address in ('127.0.0.1', '127.0.0.1/32', '::1', '::1/128'):
+            with self.subTest(address=address):
+                runner.admit_platform(platform() | {'address': address})
+        for address in (None, '', '127.0.0.0/8', '127.0.0.1/8', '127.0.0.1/24', '127.0.0.2/32',
+                        '0.0.0.0/32', '172.17.0.2/32', '::1/64', '::/128', '::ffff:127.0.0.1/128',
+                        'localhost', '127.0.0.1/255.255.255.255', '127.0.0.1/32 ', '::1%lo/128'):
+            with self.subTest(address=address), self.assertRaisesRegex(runner.Refused, 'FRESH_NATIVE_POSTGRES_TARGET_MISMATCH'):
+                runner.admit_platform(platform() | {'address': address})
+        for mutation in ({'postgresSuperuser': True}, {'supautils': None}, {'inheritedPrivilegedRole': False},
+                         {'user': 'supabase_admin'}, {'port': None}, {'port': 5433}, {'applicationRelations': 1}):
+            with self.subTest(mutation=mutation), self.assertRaises(runner.Refused):
+                runner.admit_platform(platform() | {'address': '127.0.0.1/32'} | mutation)
+
     def test_actual_available_extension_fixture_admits_only_explicit_empty_vault_preparation(self):
         actual = json.loads((HERE / 'ci/run-48887411229/platform-before.json').read_text())
         required = json.loads((HERE / 'source/current-generation-manifest.json').read_text())['prerequisite_extensions']

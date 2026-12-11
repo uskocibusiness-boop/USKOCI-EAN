@@ -1,9 +1,11 @@
 # Aktuelna čista instalacija i stvarna lokalna HTTP kvalifikacija
 
-Ovaj paket nastavlja postojeći R01 generator. **Prvi stvarni CI48887411229 na
-e3869b9 je zaustavljen pre aplikacionog DDL-a; sopstveni stack je uklonjen.**
-Podržani Docker transport ispravlja utvrđeni native socket/proxy problem;
-njegovo stvarno ponovno izvršavanje ostaje uslov za instalacioni i HTTP PASS.
+Ovaj paket nastavlja postojeći R01 generator. **Oba stvarna CI pokušaja su
+zaustavljena pre aplikacionog DDL-a; oba sopstvena stack-a su uklonjena.** Prvi
+CI48887411229 na e3869b9 otkrio je native socket/proxy problem. Drugi CI48891600908
+na5311c74 potvrdio je ispravan Docker/TCP transport i otkrio preusku Python proveru
+kanonskog PostgreSQL INET teksta. Ona je ispravljena uz stvarni artefakt kao
+regresioni ulaz; instalacioni i HTTP PASS i dalje zahtevaju novi stvarni CI.
 Ovo nije hosted instalacija, produkcioni installer niti R10 odobrenje.
 
 ## Tačan ulaz
@@ -127,6 +129,18 @@ Server readback i dalje mora imati stvarni TCP loopback i port5432. Privatni
 adapter prosleđuje lozinku samo po imenu env promenljive; postojeći HTTP driver-i
 koriste svoj `USKOCI_LOCAL_PSQL` ulaz i isti SQL/HTTP assertions. Dokazi izričito
 navode runtime `docker`; on nije označen kao CLI native runtime.
+
+`ci/run-48891600908/` čuva drugi originalni ZIP i svih sedam JSON dokaza sa
+SHA256. Stvarni `database-transport.json` potvrđuje tačan kontejner, image,
+daemon, volume/subpath i TCP; `platform-before.json` ima adresu `127.0.0.1/32`,
+port5432 i pune očekivane managed/role uslove. Python je pogrešno zahtevao oblik
+bez maske. Ispravka dozvoljava samo `127.0.0.1`/`127.0.0.1/32` i
+`::1`/`::1/128`, odnosno ista dva tačna hosta sa potpunom host maskom. Šire
+mreže, drugi127/8 hostovi, mapped IPv6, hostname i NULL ostaju odbijeni. SQL
+uslovi, Docker ownership, role i extension pravila nisu promenjeni. Izvorni
+drugi rezultat ostaje FAIL pre DDL-a; offline replay njegovog metadata ulaza
+nije preimenovan u uspešan CI. `platform/cidr-retry-local-validation.json`
+beleži16/16 ciljnih runner provera ovog zahvata.
 
 Prvi artefakt je takođe pokazao instaliran Vault0.3.2 i dostupnu0.3.1.
 `platform/prepare-empty-vault-031.sql` dozvoljava isključivo ovu poznatu razliku

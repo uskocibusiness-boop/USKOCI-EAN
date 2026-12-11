@@ -153,8 +153,12 @@ SELECT jsonb_build_object(
 
 
 def admit_platform(platform, empty=True):
+    # PostgreSQL inet::text includes a host mask (observed as 127.0.0.1/32).
+    # Admit only the same two exact hosts with their complete host masks;
+    # network prefixes, other 127/8 addresses, mapped IPv6 and sockets stay out.
     require(platform.get('database') == platform.get('user') == 'postgres'
-            and platform.get('address') in ('127.0.0.1', '::1') and platform.get('port') == 5432
+            and platform.get('address') in ('127.0.0.1', '127.0.0.1/32', '::1', '::1/128')
+            and platform.get('port') == 5432
             and platform.get('serverVersion', 0) // 10000 == 17,
             'FRESH_NATIVE_POSTGRES_TARGET_MISMATCH')
     require(platform.get('postgresSuperuser') is False and platform.get('inheritedPrivilegedRole') is True

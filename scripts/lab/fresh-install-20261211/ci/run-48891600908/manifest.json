@@ -1,0 +1,50 @@
+{
+  "schemaVersion": "USKOCI_SECOND_FRESH_DOCKER_CI_FAILURE_V1",
+  "runId": 48891600908,
+  "jobId": 150359286888,
+  "artifactId": 16578231252,
+  "url": "https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/48891600908",
+  "sourceSha": "5311c74cc603ad0f3879314c3ada4f3e174aba15",
+  "sourceTree": "014b18af2487b8932312de980c89cf968b694052",
+  "status": "FAILED_BEFORE_APPLICATION_DDL",
+  "code": "FRESH_NATIVE_POSTGRES_TARGET_MISMATCH",
+  "diagnosedCause": "EXACT_LOOPBACK_INET_CIDR_TEXT_NOT_ACCEPTED",
+  "actualSqlAddress": "127.0.0.1/32",
+  "actualSqlPort": 5432,
+  "actualDockerTransport": "OWN_STACK_TCP_TRANSPORT_CONFIRMED",
+  "cleanup": "OWN_ISOLATED_STACK_DESTROYED",
+  "files": {
+    "artifact.zip": {
+      "bytes": 6452,
+      "sha256": "95f837a6b661f3a805fb218107a1d9ba7f397745087a91fc77a175a18fa88ee6"
+    },
+    "cleanup.json": {
+      "bytes": 187,
+      "sha256": "27725a3058f6b207930b16f66f70b4ad7d87d273b333805e211b9b1ccfdfe982"
+    },
+    "database-container-readback.json": {
+      "bytes": 3462,
+      "sha256": "38a8f929211abb2682e75533c1c2f55df6172031463d0c2a5e46918c9ee2364f"
+    },
+    "database-transport.json": {
+      "bytes": 1056,
+      "sha256": "494d05d084ffdc493b8d93288d9e7f519e0587a8a192958fef392170c1cfdda3"
+    },
+    "edge-source-copy.json": {
+      "bytes": 7574,
+      "sha256": "c240bb9fbdcc32ed7c4e087c3d3ee36dca1dbe0e17391b3d7d86cabb38833763"
+    },
+    "outcome.json": {
+      "bytes": 178,
+      "sha256": "31c910952682fea10e904758b3ae1ae15280d68b625025f2a73fca7e448afeb6"
+    },
+    "platform-before.json": {
+      "bytes": 2872,
+      "sha256": "20a35f66c929e73efab966f6b858ddee0f41bd8fcd25a1549d722520b5479c93"
+    },
+    "runtime.json": {
+      "bytes": 504,
+      "sha256": "2c0511f84f0066bbb9407374341da6567a373ff5e8d35704e784db89277770fd"
+    }
+  }
+}
