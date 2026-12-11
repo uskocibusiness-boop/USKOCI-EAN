@@ -11,6 +11,8 @@ const forward = read('sql/catalog_v2_org_rationalization_20261211.candidate.sql'
 const rollback = read('sql/catalog_v2_org_rationalization_20261211.rollback.sql');
 const retireVariants = read('sql/catalog_v2_retire_test_variants_20261211.candidate.sql');
 const restoreVariants = read('sql/catalog_v2_retire_test_variants_20261211.rollback.sql');
+const alignSeed = read('sql/catalog_v2_seed_alignment_20261211.candidate.sql');
+const restoreSeedAlignment = read('sql/catalog_v2_seed_alignment_20261211.rollback.sql');
 const executable = sql => sql.replace(/DO \$source_only\$ BEGIN[\s\S]*?END \$source_only\$;/, '');
 const currentSnapshotFunction = read('../supabase/schema/current/private.taxonomy_catalog_snapshot_v2__147e30e0b4dfc2e7.sql');
 const currentPathFunction = read('../supabase/schema/current/private.taxonomy_service_path_witness_v2__c8fadafce6dd47ff.sql');
@@ -192,5 +194,31 @@ test('retiring a test variant refuses an undisposed worker claim', async () => {
     await assert.rejects(db.exec(executable(retireVariants)), /CATALOG_V2_VARIANTS_TEST_REFERENCES_REQUIRE_DISPOSITION/);
     await db.exec('ROLLBACK');
     assert.deepEqual(await snapshot(db), before);
+  } finally { await db.close(); }
+});
+
+test('combined source-only cutover reaches exact 369-node curated seed without widening a narrow claim', async () => {
+  const db = await fixture();
+  try {
+    const original = await snapshot(db);
+    await assert.rejects(db.exec(alignSeed), /CATALOG_V2_ALIGNMENT_SOURCE_ONLY_NOT_DEV_READY/);
+    await db.exec(executable(forward));
+    await db.exec(executable(retireVariants));
+    await db.exec(executable(alignSeed));
+    const after = await snapshot(db);
+    const { validateCatalogTreeV2, catalogServiceAncestorsV2 } = await import('../supabase/functions/_shared/catalogTreeV2.mjs');
+    const tree = validateCatalogTreeV2(after.snapshot);
+    assert.equal(after.snapshot.nodes.length, 369);
+    assert.deepEqual(after.snapshot.nodes, [...seed.nodes].sort((a, b) => a.id.localeCompare(b.id)));
+    const scope = categoryId => catalogServiceAncestorsV2(tree, id(categoryId), 'ON_SITE').map(item => item.categoryId);
+    assert.deepEqual(scope(350), [id(350), id(257)]);
+    assert.deepEqual(scope(257), [id(257)]);
+    assert.equal(scope(257).includes(id(350)), false);
+    await db.exec(executable(restoreSeedAlignment));
+    await db.exec(executable(restoreVariants));
+    await db.exec(executable(rollback));
+    const restored = await snapshot(db);
+    assert.deepEqual(restored.snapshot.nodes, original.snapshot.nodes);
+    assert.equal(restored.snapshot.version, 7);
   } finally { await db.close(); }
 });

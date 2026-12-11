@@ -2,7 +2,15 @@
 -- already curated 369-node source seed. No live data is deleted or remapped.
 -- All 15 nodes are task/object variants of a retained broader SERVICE;
 -- retiring them does not assert that a narrower worker offered the broader skill.
--- Final application needs explicit disposition of test-only business references.
+-- This is NOT promotion-ready. The FK scan below only covers typed references.
+-- The current SQL also stores catalog IDs, fingerprints or paths inside JSON:
+-- private.ai_task_reviews.envelope, private.worker_ai_reviews.envelope,
+-- private.work_taxonomy_review_batches_v1.plans/result,
+-- private.work_taxonomy_worker_bindings_v1.result,
+-- private.worker_ai_saves.receipt, and worker AI session candidates.
+-- There are also signed review commands and turn handoffs. A final qualified
+-- DEV cutover must inventory/dispose of those test-only records and their
+-- dependent projections, not silently rewrite a narrower worker claim.
 DO $source_only$ BEGIN
  RAISE EXCEPTION 'CATALOG_V2_VARIANTS_SOURCE_ONLY_NOT_DEV_READY';
 END $source_only$;
