@@ -1680,8 +1680,13 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
     const kindKnown = effective.has('need.schedule_kind');
     const flexibleKind = ['FLEXIBLE', 'WEEK_FLEXIBLE', 'TODAY_FLEXIBLE', 'TOMORROW_FLEXIBLE'].includes(effectiveKind);
     const singleBound = (start !== null) !== (end !== null);
+    // A newly proposed end without a start is a deadline even if the model
+    // also mislabeled it FIXED_WINDOW. The same turn is normalized below,
+    // after timestamp validation; asking for a start here would preempt it.
+    const currentDeadline = effectiveKind === 'FIXED_WINDOW' && start === null && end !== null
+      && turn.proposals.some(p => p.key === 'need.ends_at');
     const complete = start !== null && end !== null ? end > start && (flexibleKind || !kindKnown)
-      : (flexibleKind || !kindKnown) && singleBound;
+      : (flexibleKind || !kindKnown || currentDeadline) && singleBound;
     const fixedComplete = effectiveKind === 'FIXED_WINDOW' && start !== null && (end === null || end > start);
     const bound = turn.proposals.find(p => p.key === (end !== null ? 'need.ends_at' : 'need.starts_at'));
     if ((complete || fixedComplete) && !kindKnown && bound) {

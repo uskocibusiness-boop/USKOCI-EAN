@@ -376,6 +376,17 @@ test('an earliest boundary alone is a complete flexible schedule (no end questio
   assert.doesNotMatch(out.assistantMessage,/Do kog datuma|Od kog/i);
 });
 
+test('a model range label cannot turn a deadline-only fixed guess into a start question',()=>{
+  const end=fact('need.ends_at','2026-12-11T00:00:00+01:00','do desetog decembra');
+  const out=run(flexibleTurn([fact('need.schedule_kind','FIXED_WINDOW','do desetog decembra'),end]),
+    'Završite do desetog decembra.');
+  assert.equal(out.safety,'ALLOW');
+  assert.equal(out.proposals.find(p=>p.key==='need.schedule_kind')?.value,'FLEXIBLE');
+  assert.equal(out.proposals.find(p=>p.key==='need.ends_at')?.value,end.value);
+  assert.equal(out.proposals.some(p=>p.key==='need.starts_at'),false);
+  assert.notEqual(out.dialogue.questionKey,'need.starts_at');
+});
+
 test('owner 06.12 (AI-7 DEV probe): a fixed window with a valid start and end is complete whatever the range label',()=>{
   const out=run(flexibleTurn([fact('need.schedule_kind','FIXED_WINDOW','u subotu od 10 do 14h'),
     fact('need.starts_at','2026-11-14T10:00:00+01:00','od 10'),fact('need.ends_at','2026-11-14T14:00:00+01:00','do 14h')]),'u subotu od 10 do 14h');
