@@ -2,6 +2,7 @@
 DO $wi55_account_rollback_preflight$
 BEGIN
   IF md5(pg_get_functiondef(to_regprocedure('public.rpc_get_public_profile(uuid)'))) IS DISTINCT FROM '405db4979ab9144acb1c57428c6f2916'
+     OR (SELECT proacl::text FROM pg_proc WHERE oid=to_regprocedure('public.rpc_get_public_profile(uuid)')) IS DISTINCT FROM '{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}'
   THEN RAISE EXCEPTION 'WI55_ACCOUNT_COMPLETED_ROLLBACK_DRIFT'; END IF;
 END
 $wi55_account_rollback_preflight$;
@@ -79,6 +80,7 @@ $function$;
 DO $wi55_account_rollback_postflight$
 BEGIN
   IF md5(pg_get_functiondef(to_regprocedure('public.rpc_get_public_profile(uuid)'))) IS DISTINCT FROM 'f5a223892782370b4ec7a12fb9e23b62'
+     OR (SELECT proacl::text FROM pg_proc WHERE oid=to_regprocedure('public.rpc_get_public_profile(uuid)')) IS DISTINCT FROM '{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}'
   THEN RAISE EXCEPTION 'WI55_ACCOUNT_COMPLETED_ROLLBACK_FAILED'; END IF;
 END
 $wi55_account_rollback_postflight$;
