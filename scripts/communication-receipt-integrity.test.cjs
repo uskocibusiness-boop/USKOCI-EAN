@@ -233,11 +233,14 @@ test('task prepare and replacement acceptance cannot be retargeted by changing r
  h.set(response({...command,state:['ACCEPTED']}));assert.equal((await svc.acceptAsDraft({review:taskReview({replacement:{...replace.replacement,targetNeedId:id(42)}}),clientRequestId:requestId})).ok,false);
 });
 const workerReview=(patch={})=>({schemaVersion:'WORKER_PROFILE_V1',reviewId:id(50),conversationId,accountId,profileId,revision:1,
- profile:{displayName:'Test',bio:'',skills:['Krečenje'],tools:[],vehicles:[],licenses:[],teamCapacity:1,location:{operatingCountryCode:'RS',city:'Novi Sad',radiusKm:15,approximatePosition:null},availability:{timezone:'Europe/Belgrade',availableNow:false,rules:[],windows:[]}},
+ profile:{displayName:'Test',bio:'',skills:['Krečenje'],workAreas:[],location:{operatingCountryCode:'RS',city:'Novi Sad',radiusKm:15,approximatePosition:null}},
  activate:false,missingRequired:[],canAccept:true,expiresAt:'2026-12-08T12:30:00Z',displayedContentDigest:'b'.repeat(64),...patch});
 test('worker prepare returns only the exact revision and activation intent',async()=>{
  const h=harness(),svc=h.load('src/data/workerAiClientService.ts').workerAiClientService;
  h.set(response(workerReview()));assert.equal((await svc.prepare(conversationId,1,false)).ok,true);
+ const current=workerReview();
+ h.set(response({...current,profile:{...current.profile,tools:[]}}));
+ assert.equal((await svc.prepare(conversationId,1,false)).ok,false,'retired Worker facts cannot re-enter a signed V2 review');
  for(const patch of [{activate:true},{revision:2},{conversationId:other}]){
   h.set(response(workerReview(patch)));assert.equal((await svc.prepare(conversationId,1,false)).ok,false);
  }
