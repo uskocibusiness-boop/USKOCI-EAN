@@ -94,3 +94,42 @@ test('real V2 SQL reader accepts writer postflight and the next Need/Worker capt
     } finally { await db.close(); }
   }
 });
+
+test('Worker draft revalidates after an unrelated real SQL write and reaches the same reviewed writer', async () => {
+  const { singlePassCapturePlanV2, singlePassCapturePlan } = await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
+  const { restorePreparedCatalog, buildWorkerFullTreeTaxonomyProposals } = await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
+  const { readWorkerServiceModeContext } = await import('../supabase/functions/_shared/workerServiceModeContext.mjs');
+  const db = await fixture();
+  const capture = (envelope, decisions) => singlePassCapturePlanV2({ envelope, purpose: 'WORKER_CAPABILITY',
+    expectedItems: decisions.map(({ service, mode }) => ({ service, mode })), decisions });
+  try {
+    const established = await apply(db, capture(await snapshot(db), [decision('Molerski radovi')]));
+    const categoryId = established.items[0].categoryId;
+    const before = await snapshot(db);
+    const oldCapture = capture(before, [decision('Obrada dijamanata'), {
+      service: 'Molerski radovi', mode: 'REMOTE', action: 'EXTEND_MODE', categoryId, parentId: '', path: [], ambiguityPrompt: '',
+    }]);
+    const skills = oldCapture.proposals.map(p => p.service);
+    const serviceModeContext = readWorkerServiceModeContext({ revision: 3, candidate: { skills }, serviceModeContext: {
+      schemaVersion: 'WORKER_SERVICE_MODE_CONTEXT_V1', revision: 3, savedServices: [], unresolvedServices: [],
+      draftServices: oldCapture.proposals.map(p => ({ service: p.service, mode: p.mode, categoryId: p.categoryId ?? null, proposal: p })),
+    } });
+    await apply(db, capture(before, [decision('Pletenje korpi')]));
+    const after = await snapshot(db), catalog = restorePreparedCatalog(after);
+    assert.equal(after.snapshot.version, before.snapshot.version + 1);
+    assert.notEqual(after.catalogFingerprint, before.catalogFingerprint);
+    const built = await buildWorkerFullTreeTaxonomyProposals({ skills, serviceModeContext,
+      serviceModeChangesJson: '[]', suppliedDecisions: [], suppliedCatalog: catalog, draftRevision: 4 });
+    const continued = singlePassCapturePlan(built, catalog);
+    assert.ok(continued, 'the fresh reader must preserve structurally valid owned drafts');
+    assert.deepEqual(await snapshot(db), after, 'draft revalidation performs no catalog write');
+    assert.deepEqual(continued.proposals.map(({ version, catalogFingerprint, ...p }) => p),
+      oldCapture.proposals.map(({ version, catalogFingerprint, ...p }) => p));
+    const result = await apply(db, continued);
+    assert.equal(result.createdCount, 1);
+    assert.equal(result.items.find(item => item.service === 'Molerski radovi').categoryId, categoryId);
+    const final = await snapshot(db);
+    assert.ok(final.snapshot.nodes.find(node => node.id === categoryId).modes.includes('REMOTE'));
+    assert.equal(final.snapshot.nodes.filter(node => node.label === 'Obrada dijamanata').length, 1);
+  } finally { await db.close(); }
+});

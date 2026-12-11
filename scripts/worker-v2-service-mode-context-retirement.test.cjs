@@ -150,3 +150,33 @@ test('signed V2 batch and binding survive, while stale digest cannot create save
     assert.deepEqual(rejected.unresolvedServices, [service]);
   } finally { await db.close(); }
 });
+
+test('owned SQL draft context survives an unrelated catalog version in the next Edge capture', async () => {
+  const { singlePassCapturePlan } = await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
+  const { restorePreparedCatalog, buildWorkerFullTreeTaxonomyProposals } = await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
+  const { readWorkerServiceModeContext } = await import('../supabase/functions/_shared/workerServiceModeContext.mjs');
+  const db = await fixture();
+  try {
+    await db.exec(contextDefinition);
+    const proposal = { schema: 'CATALOG_PROPOSAL_V2', version: 1, catalogFingerprint: 'a'.repeat(64),
+      service, mode: 'REMOTE', action: 'REUSE_EXISTING', categoryId: category };
+    await db.query(`INSERT INTO private.work_taxonomy_gemini_turn_hints_v1
+      VALUES($1,'WORKER_CAPABILITY',$2,$3,$4,1,$5::jsonb,$6::jsonb,now())`,
+    [hintId, owner, conversation, digest, JSON.stringify({ schema: 'CATALOG_CAPTURE_V2', state: 'RESOLVED',
+      catalogFingerprint: proposal.catalogFingerprint }), JSON.stringify([proposal])]);
+    const readback = readWorkerServiceModeContext({ revision: 1, candidate: { skills: [service] }, serviceModeContext: await context(db) });
+    const catalog = restorePreparedCatalog({ schema: 'CATALOG_TREE_V2', catalogFingerprint: 'b'.repeat(64),
+      snapshot: { version: 2, rootId, nodes: [
+        { id: rootId, parentId: null, kind: 'ROOT', label: 'Root', modes: [] },
+        { id: category, parentId: rootId, kind: 'SERVICE', label: service, modes: ['REMOTE'] },
+        { id: '00000000-0000-4000-8000-000000000099', parentId: rootId, kind: 'SERVICE', label: 'Pletenje korpi', modes: ['ON_SITE'] },
+      ] } });
+    const built = await buildWorkerFullTreeTaxonomyProposals({ skills: [service], serviceModeContext: readback,
+      serviceModeChangesJson: '[]', suppliedDecisions: [], suppliedCatalog: catalog, draftRevision: 2 });
+    const next = singlePassCapturePlan(built, catalog);
+    assert.ok(next, 'the real owned SQL proposal reaches the next typed capture');
+    assert.deepEqual(next.proposals, [{ ...proposal, version: 2, catalogFingerprint: catalog.catalogFingerprint }]);
+    assert.deepEqual(readback.savedServices, [], 'carrying draft intent never grants saved authority');
+    assert.deepEqual((await context(db)).draftServices, readback.draftServices, 'pure Edge revalidation leaves the source receipt intact');
+  } finally { await db.close(); }
+});

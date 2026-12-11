@@ -204,9 +204,37 @@ test('typed Worker draft keeps a new path and existing mode extension on unrelat
  assert.deepEqual(singlePassCapturePlan(result,catalog),captured);
  const removed=await buildWorkerFullTreeTaxonomyProposals({...args,skills:[fresh.service]});
  assert.equal(singlePassCapturePlan(removed,catalog).proposals.length,1);
- const stale=restorePreparedCatalog({...envelope,catalogFingerprint:'b'.repeat(64)});
- const expired=await buildWorkerFullTreeTaxonomyProposals({...args,suppliedCatalog:stale});
- assert.equal(singlePassCapturePlan(expired,stale),null);
+ const newer=restorePreparedCatalog({...envelope,catalogFingerprint:'b'.repeat(64),
+  snapshot:{...snapshot([...nodes,n(8,1,'SERVICE','Pletenje korpi',['ON_SITE'])]),version:2}});
+ const continued=singlePassCapturePlan(await buildWorkerFullTreeTaxonomyProposals({...args,suppliedCatalog:newer}),newer);
+ assert.ok(continued,'an unrelated catalog addition must not erase owned draft intent');
+ assert.equal(continued.catalogVersion,2);
+ assert.equal(continued.catalogFingerprint,newer.catalogFingerprint);
+ assert.deepEqual(continued.proposals.map(({version,catalogFingerprint,...p})=>p),
+  captured.proposals.map(({version,catalogFingerprint,...p})=>p),'only the current technical binding changes');
+ assert.deepEqual(modeContext.draftServices,draftServices,'revalidation never mutates the owned receipt');
+ for(const changed of [
+  nodes.filter(node=>node.id!==id(4)),
+  nodes.map(node=>node.id===id(4)?{...node,kind:'GROUP',modes:[]}:node),
+  nodes.map(node=>node.id===id(4)?{...node,modes:['ON_SITE','REMOTE']}:node),
+  [...nodes,n(8,1,'SERVICE',fresh.service,['ON_SITE'])],
+ ]){
+  const conflict=restorePreparedCatalog({...envelope,catalogFingerprint:'c'.repeat(64),snapshot:{...snapshot(changed),version:2}});
+  assert.equal(singlePassCapturePlan(await buildWorkerFullTreeTaxonomyProposals({...args,suppliedCatalog:conflict}),conflict),null,
+   'a removed/retyped ID, changed mode action or new-path collision still fails current validation');
+ }
+ const futureContext={...modeContext,draftServices:draftServices.map(entry=>({...entry,proposal:{...entry.proposal,version:3}}))};
+ assert.equal(singlePassCapturePlan(await buildWorkerFullTreeTaxonomyProposals({...args,serviceModeContext:futureContext,suppliedCatalog:newer}),newer),null);
+ const changedMode=await buildWorkerFullTreeTaxonomyProposals({...args,suppliedCatalog:newer,
+  serviceModeChangesJson:JSON.stringify([{service:fresh.service,modes:['REMOTE']}])});
+ assert.ok(changedMode.unresolvedServices.includes(fresh.service),'a fresh mode edit needs its own resolved decision');
+ assert.equal(singlePassCapturePlan(changedMode,newer).proposals.some(p=>p.service===fresh.service),false);
+ const childDraft={...draftServices[0],proposal:{...draftServices[0].proposal,action:'CREATE_CHILD',parentId:id(7)}};
+ const childArgs={...args,skills:[fresh.service],serviceModeContext:{...modeContext,draftServices:[childDraft]}};
+ assert.ok(singlePassCapturePlan(await buildWorkerFullTreeTaxonomyProposals({...childArgs,suppliedCatalog:newer}),newer));
+ const missingParent=restorePreparedCatalog({...envelope,catalogFingerprint:'d'.repeat(64),
+  snapshot:{...snapshot(nodes.filter(node=>node.id!==id(7))),version:2}});
+ assert.equal(singlePassCapturePlan(await buildWorkerFullTreeTaxonomyProposals({...childArgs,suppliedCatalog:missingParent}),missingParent),null);
 });
 
 test('MENI TREBA f266be19: Gemini may name the competence differently from the task; the decision reaches Capture',async()=>{
