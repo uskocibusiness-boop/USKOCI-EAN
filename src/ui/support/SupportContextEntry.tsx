@@ -41,8 +41,12 @@ export function SupportContextEntry({ reference, label = 'Otvorite podršku', di
     const set = (value: object | null) => { focus.current = value; setRenderedFocus(value); };
     const clear = () => { selection.current = null; setSelectionShown(null); setSelected(false); };
     const token = {}; set(token); lock.current = null; clear(); setBusy(false); setError(null);
+    let foreground = !['background', 'inactive'].includes(AppState.currentState ?? '');
     const listener = AppState.addEventListener('change', state => {
-      if (state !== 'active') { set(null); lock.current = null; clear(); setBusy(false); setError(null); }
+      const active = state === 'active';
+      if (active === foreground) return;
+      foreground = active;
+      if (!active) { set(null); lock.current = null; clear(); setBusy(false); setError(null); }
       else { set({}); lock.current = null; setBusy(false); }
     });
     return () => { listener.remove(); set(null); lock.current = null; clear(); };
