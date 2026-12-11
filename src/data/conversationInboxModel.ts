@@ -146,7 +146,8 @@ export function createConversationInboxModel(port: ConversationInboxPort, isCurr
     },
     // Background or account teardown is deliberately stronger than an ordinary blur.
     forget,
-    refresh(): Promise<void> { return run(state.page ? 'refresh' : 'load', 1, false); },
+    // A pull uses the same complete read as focus/hints, so it does not discard already loaded rows.
+    refresh(): Promise<void> { return run(state.page ? 'refresh' : 'load', Math.max(1, state.loadedPages), false); },
     revalidate,
     more(): Promise<void> {
       if (!available() || flight || busy() || !state.page?.nextCursor) return Promise.resolve();
