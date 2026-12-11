@@ -51,8 +51,8 @@ function OwnTaskCardBase({ item, onOpen, onApplications, disabled = false, secti
   const title = readableTitle(item.naslov);
   const standing = ownTaskStanding(item);
   const chip = standing.chip;
-  // What is drawn: the chip, unless the group the card stands in says it already.
-  const drawnChip = sectionSays ? null : chip;
+  // The agreed group does not say that a fixed work window is already in progress.
+  const drawnChip = sectionSays && chip?.status !== 'task.now' ? null : chip;
   const value = taskValue(item);
   const place = taskPlace(item);
   const schedule = item.schedule ? needScheduleText(place.remote && item.schedule.kind === 'REMOTE_ANYTIME'
