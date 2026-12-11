@@ -542,13 +542,14 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
             }
           }
         }
-        // REVIEW/BLOCK freeze the candidate in the database. Provider prose
-        // cannot acknowledge a patch that the authoritative writer discards.
-        // Preserve the safety decision; never turn a rejection into ALLOW.
+        // REVIEW/BLOCK freeze the candidate in the database. Keep a valid,
+        // self-marked truthful provider explanation, as the Need interview
+        // already does; older or unsafe replies retain the bounded fallback.
         if (output.safety==='REVIEW' || output.safety==='BLOCK') {
-          output={...output,patch:{},assistantMessage:output.safety==='REVIEW'
-            ? 'Ovaj predlog je označen za dodatnu proveru i ne može da se sačuva. Nacrt nije promenjen.'
-            : 'Ovaj zahtev ne mogu da prihvatim i nacrt nije promenjen. Ako nudite neku drugu uslugu, slobodno je opišite.'};
+          output={...output,patch:{},...(intentDecision.valid && intentDecision.replySafe ? {} : {
+            assistantMessage:output.safety==='REVIEW'
+              ? 'Ovaj predlog je označen za dodatnu proveru i ne može da se sačuva. Nacrt nije promenjen.'
+              : 'Ovaj zahtev ne mogu da prihvatim i nacrt nije promenjen. Ako nudite neku drugu uslugu, slobodno je opišite.'})};
         }
         let builtTaxonomy: any = null;
         if (singlePassActive && intentAllowsChanges && serviceChangesValid && ['ALLOW','CLARIFY'].includes(output.safety)) {

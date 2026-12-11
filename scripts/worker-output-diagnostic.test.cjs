@@ -110,6 +110,41 @@ test('Worker diagnostic: clean seven-day reply completes without a calendar writ
   privateLogsAbsent(result);
 });
 
+test('Worker safety holds writes while keeping a truthful Gemini explanation', async () => {
+  for (const safety of ['REVIEW', 'BLOCK']) {
+    const reply = safety === 'REVIEW'
+      ? 'Ovaj zahtev zahteva proveru; nacrt sada nije promenjen.'
+      : 'Ne mogu da pomognem sa tim zahtevom. Možete opisati drugu uslugu.';
+    const result = await run(providerWorker('WORKER_OFFER', TEXT, {
+      safety, assistantMessage: reply, claimsUnperformedAction: false,
+      patch: { bio: 'Novi nepotvrđeni opis.' }, taxonomyDecisions: [], serviceModeChangesJson: '[]',
+    }));
+    assert.equal(result.events.at(-1).kind, 'final');
+    assert.equal(result.writes.length, 1);
+    assert.equal(result.writes[0].args.p_output.safety, safety);
+    assert.deepEqual(result.writes[0].args.p_output.patch, {});
+    assert.equal(result.writes[0].args.p_output.assistantMessage, reply);
+    assert.equal(result.calls.filter(call => call.name.endsWith(':streamGenerateContent')).length, 1);
+  }
+});
+
+test('Worker safety falls back when Gemini claims an unperformed action or omits its truth marker', async () => {
+  for (const truthMarker of [true, undefined]) {
+    const result = await run(providerWorker('WORKER_OFFER', TEXT, {
+      safety: 'BLOCK', assistantMessage: 'Sačuvao sam profil.',
+      ...(truthMarker === undefined ? {} : { claimsUnperformedAction: truthMarker }),
+      patch: { bio: 'Novi nepotvrđeni opis.' }, taxonomyDecisions: [], serviceModeChangesJson: '[]',
+    }));
+    assert.equal(result.events.at(-1).kind, 'final');
+    assert.equal(result.writes.length, 1);
+    assert.equal(result.writes[0].args.p_output.safety, 'BLOCK');
+    assert.deepEqual(result.writes[0].args.p_output.patch, {});
+    assert.match(result.writes[0].args.p_output.assistantMessage, /nacrt nije promenjen/);
+    assert.doesNotMatch(result.writes[0].args.p_output.assistantMessage, /Sačuvao sam/);
+    assert.equal(result.calls.filter(call => call.name.endsWith(':streamGenerateContent')).length, 1);
+  }
+});
+
 test('Worker provider request excludes the retired calendar from its schema and prompt', async () => {
   const result=await run(weeklyOutput());
   const request=result.calls.find(call=>call.name.endsWith(':streamGenerateContent')).args;
