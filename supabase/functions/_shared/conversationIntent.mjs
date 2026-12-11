@@ -13,15 +13,6 @@ const record = value => value !== null && typeof value === 'object' && !Array.is
 const exact = (value, keys) => record(value) && Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
 const safeText = (value, max) => typeof value === 'string' && value.length <= max
   && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(value);
-const quoteText = value => value.normalize('NFKC').replace(/\s+/gu, ' ').trim();
-const foldSameScript = value => value.normalize('NFKC').toLowerCase()
-  .replace(/[čć]/gu, 'c').replace(/š/gu, 's').replace(/ž/gu, 'z').replace(/đ/gu, 'dj')
-  .replace(/[.,!?;:"„”«»()]/gu, ' ').replace(/\s+/gu, ' ').trim();
-// Same quote contract as the V1 client: NFKC and whitespace only.
-// Label normalization is not evidence normalization.
-const currentQuote = (evidence, currentText) => safeText(evidence, 500) && !!evidence.trim()
-  && typeof currentText === 'string' && !!quoteText(evidence)
-  && quoteText(currentText).includes(quoteText(evidence));
 const skillLabel = value => safeText(value, 120) && value.trim().length >= 3 && !/[<>\u0000-\u001f]/u.test(value);
 // Preserve a useful local clarification, without retaining a prefixed claim
 // of Save/publication/navigation. This is formatting admission, not an intent
@@ -33,7 +24,7 @@ export function clarificationQuestion(value) {
   const masked = value.trim().replace(/(^|[^\p{L}])(npr|tj|itd|ul|br|sl|odn|нпр|тј|итд|ул|бр)\./giu, '$1$2\u2024');
   const match = masked.match(/(?:^|[.!]\s+)([^.!?]+\?)$/u);
   const question = match?.[1]?.trim().replace(/\u2024/gu, '.');
-  if (!question || /(?:sačuv|sacuv|objav|aktivir|prebac|preusmer|сачув|објав|активир|пребац|преусмер)/iu.test(question)) return null;
+  if (!question) return null;
   return question;
 }
 
@@ -41,8 +32,8 @@ export function withConversationIntentSchema(schema, workerFinish = false) {
   return { ...schema, properties: {
     claimsUnperformedAction: { type: 'BOOLEAN' },
     conversationIntent: { type: 'OBJECT', additionalProperties: false,
-      properties: { kind: { type: 'STRING', enum: workerFinish ? [...CONVERSATION_INTENT_KINDS, 'WORKER_FINISH', 'WORKER_BIO'] : CONVERSATION_INTENT_KINDS }, evidence: { type: 'STRING' } },
-      required: ['kind', 'evidence'] },
+      properties: { kind: { type: 'STRING', enum: workerFinish ? [...CONVERSATION_INTENT_KINDS, 'WORKER_FINISH', 'WORKER_BIO'] : CONVERSATION_INTENT_KINDS } },
+      required: ['kind'] },
     ...schema.properties,
   }, required: [...(schema.required ?? []), 'conversationIntent', 'claimsUnperformedAction'] };
 }
@@ -51,12 +42,11 @@ export function withConversationIntentSchema(schema, workerFinish = false) {
 export function takeConversationIntent(value, currentText) {
   if (!record(value)) return { output: value, intent: { kind: 'UNCLEAR', evidence: '' }, valid: false };
   const { conversationIntent, claimsUnperformedAction, ...output } = value;
-  const valid = exact(conversationIntent, ['kind', 'evidence'])
+  const valid = (exact(conversationIntent, ['kind']) || exact(conversationIntent, ['kind', 'evidence']))
     && (CONVERSATION_INTENT_KINDS.includes(conversationIntent.kind) || ['WORKER_FINISH', 'WORKER_BIO'].includes(conversationIntent.kind))
-    && safeText(conversationIntent.evidence, 500)
-    && (currentQuote(conversationIntent.evidence, currentText)
-      || ['CONTINUE', 'UNCLEAR'].includes(conversationIntent.kind) && conversationIntent.evidence === '');
-  return { output, intent: valid ? { ...conversationIntent } : { kind: 'UNCLEAR', evidence: '' }, valid,
+    && typeof currentText === 'string'
+    && (!Object.hasOwn(conversationIntent, 'evidence') || safeText(conversationIntent.evidence, 500));
+  return { output, intent: valid ? { ...conversationIntent } : { kind: 'UNCLEAR' }, valid,
     // The provider describes its own prose, as in technicalResultReply. A
     // missing field on a prepared old request does not grant reply authority.
     replySafe: claimsUnperformedAction === false,
@@ -97,7 +87,7 @@ export function guardInterviewIntentOutput(value, decision, domain) {
     // A role mismatch freezes edits; it never recommends another chat.
     // Keep the user in the selected domain. The fallback asks only about that domain.
     const localQuestion = domain === 'NEED' ? 'Koji zadatak Vam je potreban?' : 'Koju uslugu želite da ponudite?';
-    assistantMessage = decision.valid && decision.replySafe ? value.assistantMessage : localQuestion;
+    assistantMessage = decision.replySafe ? value.assistantMessage : localQuestion;
   }
   const safety = safetyHold ? value.safety : kind === 'QUESTION' || kind.startsWith('NEED_') || kind.startsWith('WORKER_') ? value.safety : 'CLARIFY';
   if (domain === 'WORKER') {
@@ -131,14 +121,14 @@ export function conversationIntentHint(decision, safety, domain) {
 }
 
 export const workerServiceChangesSchema = { type: 'ARRAY', maxItems: WORKER_SERVICE_MODE_LIMIT, items: {
-  type: 'OBJECT', additionalProperties: false, required: ['action', 'service', 'replacement', 'evidence'], properties: {
+  type: 'OBJECT', additionalProperties: false, required: ['action', 'service', 'replacement'], properties: {
     action: { type: 'STRING', enum: ['ADD', 'REMOVE', 'REPLACE'] }, service: { type: 'STRING' },
-    replacement: { type: 'STRING' }, evidence: { type: 'STRING' },
+    replacement: { type: 'STRING' },
   },
 } };
 
 export function workerServiceChangesInstruction() {
-  return 'serviceChanges is the ONLY service edit plan; NEVER output patch.skills. ADD new concrete work or EXACT existing label for an explicit re-offer (idempotent REUSE). Do NOT return [] for an explicit re-offer. REMOVE EXACT existing label; REPLACE EXACT old label with corrected work. {action,service,replacement,evidence}; replacement="" for ADD/REMOVE. Every operation needs verbatim CURRENT USER evidence (1–500 characters). '
+  return 'serviceChanges is the ONLY service edit plan; NEVER output patch.skills. ADD new concrete work or EXACT existing label for an explicit re-offer (idempotent REUSE). Do NOT return [] for an explicit re-offer. REMOVE EXACT existing label; REPLACE EXACT old label with corrected work. {action,service,replacement}; replacement="" for ADD/REMOVE. Use the current message and owned conversation context to understand what changed; no verbatim quote or separate citation is required. '
     + 'Preserve unmentioned services. Description-only acceptance is WORKER_BIO; do not generate or rewrite patch.bio during service changes. No duplicate/conflicting targets, style renames, speculative additions or negative capabilities. An exclusion narrows only the relevant service; REPLACE the combined scope or clarify. Knowledge, equipment, examples, questions and another person’s skills are not offers. Suggestions require explicit current-user agreement. Area/mode contracts separate.';
 }
 
@@ -194,7 +184,7 @@ export function guardWorkerBiographyOutput(output, decision, currentText, messag
   return { output: { ...output, patch: bio === existingBio ? {} : { bio } }, authorized: true, followup: null };
 }
 
-/** Translate a quoted mutation plan into the existing writer's complete list. */
+/** Apply the model's structured service edit against the owned draft list. */
 export function applyWorkerServiceChanges(output, changes, candidate, currentText, decision) {
   if (!intentAllowsDomain(decision, 'WORKER') || !['ALLOW', 'CLARIFY'].includes(output.safety)) return { output, valid: true };
   if (decision.intent.kind === 'WORKER_FINISH') return { output: { ...output, patch: {} }, valid: true };
@@ -214,9 +204,9 @@ export function applyWorkerServiceChanges(output, changes, candidate, currentTex
     // A biography may already claim the rejected service edit. Keep its prior
     // version together with the prior services; unrelated valid fields survive.
     const { bio: _unconfirmedBio, ...patch } = independent;
-    const assistantMessage = ['WORKER_OFFER', 'WORKER_ADD_SERVICE'].includes(kind)
+    const assistantMessage = clarificationQuestion(output.assistantMessage) ?? (['WORKER_OFFER', 'WORKER_ADD_SERVICE'].includes(kind)
       ? 'Koju uslugu konkretno želite da ponudite?'
-      : 'Koju uslugu želite da promenite ili uklonite?';
+      : 'Koju uslugu želite da promenite ili uklonite?');
     return { valid: false, output: { ...output, safety: 'CLARIFY', patch, assistantMessage } };
   };
   if (!Array.isArray(base) || base.length > 2 * WORKER_SERVICE_LIMIT || base.some(service => typeof service !== 'string')
@@ -235,28 +225,20 @@ export function applyWorkerServiceChanges(output, changes, candidate, currentTex
   if (!serviceMutation) return rejected();
 
   const next = [...base], touched = new Set();
-  // One identity comparison for both lookup and conflict detection.
-  // A non-exact alias may resolve only to a unique owned label.
-  const findSkillIndex = (list, target) => {
-    const exactIdx = list.indexOf(target);
-    if (exactIdx >= 0) return exactIdx;
-    const key = foldSameScript(target);
-    if (!key) return -1;
-    const matches = list.map((item, index) => foldSameScript(item) === key ? index : -1).filter(index => index >= 0);
-    return matches.length === 1 ? matches[0] : matches.length > 1 ? -2 : -1;
-  };
+  // The model names a service; the server may mutate only an exact owned
+  // identity. It must not infer a different service from spelling or synonyms.
+  const findSkillIndex = (list, target) => list.indexOf(target);
   for (const change of changes) {
-    if (!exact(change, ['action', 'service', 'replacement', 'evidence'])
+    if (!(exact(change, ['action', 'service', 'replacement']) || exact(change, ['action', 'service', 'replacement', 'evidence']))
         || !['ADD', 'REMOVE', 'REPLACE'].includes(change.action) || !skillLabel(change.service)
-        || !currentQuote(change.evidence, currentText) || !foldSameScript(change.service)
-        || touched.has(foldSameScript(change.service))
+        || Object.hasOwn(change, 'evidence') && !safeText(change.evidence, 500)
+        || touched.has(change.service)
         || kind === 'WORKER_ADD_SERVICE' && change.action !== 'ADD'
         || kind === 'WORKER_REMOVE_SERVICE' && change.action !== 'REMOVE') return rejected();
-    touched.add(foldSameScript(change.service));
+    touched.add(change.service);
     if (change.action === 'ADD') {
       if (change.replacement !== '') return rejected();
       const index = findSkillIndex(next, change.service);
-      if (index === -2) return rejected();
       if (index === -1) next.push(change.service);
     } else {
       const index = findSkillIndex(base, change.service), current = findSkillIndex(next, change.service);
@@ -265,10 +247,10 @@ export function applyWorkerServiceChanges(output, changes, candidate, currentTex
         if (change.replacement !== '') return rejected();
         next.splice(current, 1);
       } else {
-        if (!skillLabel(change.replacement) || !foldSameScript(change.replacement)
-            || findSkillIndex(next, change.replacement) !== -1 || touched.has(foldSameScript(change.replacement))) return rejected();
+        if (!skillLabel(change.replacement)
+            || findSkillIndex(next, change.replacement) !== -1 || touched.has(change.replacement)) return rejected();
         next[current] = change.replacement;
-        touched.add(foldSameScript(change.replacement));
+        touched.add(change.replacement);
       }
     }
   }

@@ -11,20 +11,20 @@ export type AiConversationIntentKind = typeof AI_CONVERSATION_INTENT_KINDS[numbe
 export type AiConversationIntent = Readonly<{
   schemaVersion: typeof AI_CONVERSATION_INTENT_SCHEMA;
   kind: AiConversationIntentKind;
-  evidence: string;
+  evidence?: string;
 }>;
 
-/** A quote must belong to this exact user turn, never to earlier conversation prose. */
-export function decodeAiConversationIntent(raw: unknown, userText: string): AiConversationIntent | null {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw) || typeof userText !== 'string') return null;
+/** Optional advisory metadata; a model quote never grants a business write. */
+export function decodeAiConversationIntent(raw: unknown): AiConversationIntent | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const value = raw as Record<string, unknown>;
-  if (Object.keys(value).length !== 3 || !['schemaVersion', 'kind', 'evidence'].every(key => Object.hasOwn(value, key))
+  if ((Object.keys(value).length !== 2 && Object.keys(value).length !== 3)
+    || !['schemaVersion', 'kind'].every(key => Object.hasOwn(value, key))
     || value.schemaVersion !== AI_CONVERSATION_INTENT_SCHEMA
     || !AI_CONVERSATION_INTENT_KINDS.includes(value.kind as AiConversationIntentKind)
-    || typeof value.evidence !== 'string' || value.evidence.length > 500
-    || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value.evidence)) return null;
-  const quote = value.evidence.normalize('NFKC').replace(/\s+/gu, ' ').trim();
-  if (!quote && (value.evidence !== '' || value.kind !== 'CONTINUE' && value.kind !== 'UNCLEAR')) return null;
-  if (quote && !userText.normalize('NFKC').replace(/\s+/gu, ' ').trim().includes(quote)) return null;
-  return { schemaVersion: AI_CONVERSATION_INTENT_SCHEMA, kind: value.kind as AiConversationIntentKind, evidence: value.evidence };
+    || Object.keys(value).some(key => !['schemaVersion', 'kind', 'evidence'].includes(key))
+    || (Object.hasOwn(value, 'evidence') && (typeof value.evidence !== 'string' || value.evidence.length > 500
+      || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value.evidence)))) return null;
+  return { schemaVersion: AI_CONVERSATION_INTENT_SCHEMA, kind: value.kind as AiConversationIntentKind,
+    ...(Object.hasOwn(value, 'evidence') ? { evidence: value.evidence as string } : {}) };
 }

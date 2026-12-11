@@ -55,7 +55,7 @@ export function createAiTurnStreamDecoder(input: {
         || !sameId(result.turnId, turn)
         || (Object.hasOwn(result, 'attemptId') && !sameId(result.attemptId, attempt))) throw new Error('AI_STREAM_INVALID');
       if (Object.hasOwn(e, 'conversationIntent')) {
-        intent = decodeAiConversationIntent(e.conversationIntent, input.text ?? '');
+        intent = decodeAiConversationIntent(e.conversationIntent);
         if (!intent) throw new Error('AI_STREAM_INVALID');
       }
       receipt = e.turn; terminal = true;

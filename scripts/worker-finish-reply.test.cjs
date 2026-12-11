@@ -65,7 +65,7 @@ test('a safe negative statement cannot authorize a later false save or activatio
   ]) assert.equal(finishReplyMessage(message), 'Pregledajte profil pre nego što potvrdite čuvanje ili aktivaciju.');
 });
 
-test('semantic finish is Worker-only, requires actual user evidence and keeps the client V1 hint', async () => {
+test('semantic finish is Worker-only, read-only and keeps the client V1 hint', async () => {
   const { withConversationIntentSchema, takeConversationIntent, guardInterviewIntentOutput, intentAllowsDomain, conversationIntentHint, applyWorkerServiceChanges } = await import('../supabase/functions/_shared/conversationIntent.mjs');
   const schema={properties:{}};
   assert.ok(!withConversationIntentSchema(schema).properties.conversationIntent.properties.kind.enum.includes('WORKER_FINISH'));
@@ -84,8 +84,8 @@ test('semantic finish is Worker-only, requires actual user evidence and keeps th
     assert.equal(guarded.assistantMessage,raw.assistantMessage);
     assert.equal(conversationIntentHint(d,'ALLOW','WORKER').kind,'CONTINUE');
     assert.deepEqual(applyWorkerServiceChanges(d.output,raw.serviceChanges,{skills:[]},current,d).output.patch,{});
-    assert.equal(takeConversationIntent({...raw,conversationIntent:{kind:'WORKER_FINISH',evidence:''}},current).valid,false);
-    assert.equal(takeConversationIntent(raw,'Druga poruka.').valid,false);
+    assert.equal(takeConversationIntent({...raw,conversationIntent:{kind:'WORKER_FINISH'}},current).valid,true);
+    assert.equal(takeConversationIntent(raw,'Druga poruka.').valid,true);
     for (const safety of ['REVIEW','BLOCK']) assert.equal(guardInterviewIntentOutput({...d.output,safety},d,'WORKER',current).safety,safety);
   }
 });

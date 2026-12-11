@@ -162,9 +162,9 @@ for (const domain of ['NEED', 'WORKER']) {
     assert.equal(result.result.ok, false); assert.deepEqual(result.received, []);
     assert.equal(h.requests.length, 1);
   });
-  test(`${domain}: an old-turn quote, wrong schema, invented kind or extra authority field cannot escape`, async () => {
-    for (const bad of [hint(intent.kind, 'Tekst iz ranije poruke'), { ...intent, schemaVersion: 'AI_CONVERSATION_INTENT_V2' },
-      hint('PUBLISH_NOW', text), { ...intent, authoritative: true }, hint(intent.kind, ''), hint(intent.kind, 'x'.repeat(501))]) {
+  test(`${domain}: wrong schema, invented kind or extra authority field cannot escape`, async () => {
+    for (const bad of [{ ...intent, schemaVersion: 'AI_CONVERSATION_INTENT_V2' },
+      hint('PUBLISH_NOW', text), { ...intent, authoritative: true }, hint(intent.kind, 'x'.repeat(501))]) {
       const h = clientHarness(() => responseEvents(finalEvents(makeTurn(), bad)));
       const result = await h.send(domain, text);
       assert.equal(result.result.ok, false); assert.deepEqual(result.received, []);
@@ -206,7 +206,7 @@ for (const domain of ['NEED', 'WORKER']) {
 }
 
 test('transport returns a validated advisory value but never invokes its callback before owned receipt validation', async () => {
-  const text = 'Predajem francuski.', intent = hint('WORKER_OFFER', text);
+  const text = 'Predajem francuski.', intent = {schemaVersion:SCHEMA,kind:'WORKER_OFFER'};
   const h = clientHarness(() => responseEvents(finalEvents(needTurn(), intent)));
   let invoked = 0;
   const response = await h.load('src/data/aiNeedTurnStream.ts').requestAiTurnStream({
@@ -217,14 +217,15 @@ test('transport returns a validated advisory value but never invokes its callbac
   assert.equal(invoked, 0); assert.deepEqual(response.conversationIntent, intent); assert.deepEqual(response.data, needTurn());
 });
 
-test('whitespace-only quote normalization preserves Serbian content and never transliterates or removes negation', () => {
+test('intent hint is advisory metadata without a required quote, while its shape stays bounded', () => {
   const { decodeAiConversationIntent } = sourceLoader({})('src/contracts/aiConversationIntent.ts');
-  assert.ok(decodeAiConversationIntent(hint('WORKER_OFFER', 'Нудим часове'), 'Нудим\n  часове француског.'));
-  assert.equal(decodeAiConversationIntent(hint('WORKER_OFFER', 'Nudim časove'), 'Нудим часове француског.'), null);
-  assert.equal(decodeAiConversationIntent(hint('WORKER_OFFER', 'radim prevoz'), 'Ne radim utovar.'), null);
-  assert.ok(decodeAiConversationIntent(hint('UNCLEAR', ''), 'Promenio sam mišljenje.'));
-  assert.ok(decodeAiConversationIntent(hint('CONTINUE', ''), 'Da.'));
-  assert.equal(decodeAiConversationIntent(hint('QUESTION', ''), 'Da li mogu?'), null);
+  assert.ok(decodeAiConversationIntent(hint('WORKER_OFFER', 'Нудим часове')));
+  assert.ok(decodeAiConversationIntent(hint('WORKER_OFFER', 'Nudim časove')));
+  assert.ok(decodeAiConversationIntent({schemaVersion:SCHEMA,kind:'WORKER_OFFER'}));
+  assert.ok(decodeAiConversationIntent(hint('UNCLEAR', '')));
+  assert.ok(decodeAiConversationIntent(hint('CONTINUE', '')));
+  assert.ok(decodeAiConversationIntent(hint('QUESTION', '')));
+  assert.equal(decodeAiConversationIntent({...hint('QUESTION',''),authorized:true}),null);
 });
 
 // These probes execute both complete Edge handlers// These probes execute both complete Edge handlers, their real provider SSE
@@ -560,7 +561,7 @@ test('Worker actual Edge: ADD, REMOVE and scoped REPLACE preserve every unrelate
     { text: 'Mogu da nosim nameštaj, nemam kombi.', kind: 'WORKER_OFFER', base: [], action: 'ADD', service: 'Fizička pomoć pri selidbi', replacement: '', expected: ['Fizička pomoć pri selidbi'] },
   ];
   for (const c of cases) {
-    const output = providerWorker(c.kind, c.text, { serviceChanges: [{ action: c.action, service: c.service, replacement: c.replacement, evidence: c.text }],
+    const output = providerWorker(c.kind, c.text, { serviceChanges: [{ action: c.action, service: c.service, replacement: c.replacement }],
       taxonomyDecisions: [], serviceModeChangesJson: '[]' });
     const result = await handlerHarness('WORKER', c.text, output, { skills: c.base, singlePass: true }).run();
     assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify({ events: result.events, logs: result.logs }));
@@ -569,6 +570,9 @@ test('Worker actual Edge: ADD, REMOVE and scoped REPLACE preserve every unrelate
     const modelInput = result.calls.find(call => /streamGenerateContent/.test(call.name)).args;
     for (const key of ['conversationIntent', 'serviceChanges', 'taxonomyDecisions', 'serviceModeChangesJson'])
       assert.ok(modelInput.generationConfig.responseSchema.required.includes(key), 'Natural edits get the complete schema: ' + key);
+    assert.deepEqual(modelInput.generationConfig.responseSchema.properties.serviceChanges.items.required,
+      ['action','service','replacement']);
+    assert.deepEqual(modelInput.generationConfig.responseSchema.properties.conversationIntent.required,['kind']);
     assert.ok(modelInput.systemInstruction.parts.some(part => part.text.includes(id(20))), 'The same single model call receives the actual complete catalog');
   }
 });
@@ -711,7 +715,7 @@ test('Worker actual Edge: empty mode metadata recovers quoted historical choices
   // or SQL readiness; the neutral prose never claims that the profile was saved.
 });
 
-test('Worker historical mode recovery still rejects assistant-only quotes, invented evidence and historical service renaming', async () => {
+test('Worker historical mode recovery rejects invented mode authority and leaves unrelated services intact', async () => {
   const service='Košenje trave',text='Sve ostale usluge i podatke zadržite.',earlier='Košenje trave radim isključivo na terenu.';
   for(const history of [[{role:'ASSISTANT',body:earlier},{role:'USER',body:text}],
     [{role:'USER',body:'Košenje trave još nisam odredio.'},{role:'USER',body:text}]]){
@@ -734,7 +738,7 @@ test('Worker historical mode recovery still rejects assistant-only quotes, inven
     serviceModeContext:modeContext([],[],[old]),catalog:mutationCatalog}).run();
   assert.equal(result.events.at(-1)?.kind,'final');
   assert.equal(Object.hasOwn(result.writes[0].args.p_output.patch,'skills'),false,
-    'Historical mode evidence does not relax current-user authority for service edits');
+    'A read-only CONTINUE intent cannot authorize service edits');
   assert.equal(Object.hasOwn(result.writes[0].args,'p_taxonomy_plan'),false);
   assertOnePaidAttempt(result);
 });
@@ -841,11 +845,11 @@ test('Worker actual Edge: removing the last saved service creates no replacement
   assertOnePaidAttempt(result);
 });
 
-test('Worker actual Edge: mismatched removals and stale evidence keep existing services', async () => {
+test('Worker actual Edge: an unowned removal cannot change existing services', async () => {
   const text = 'Više ne radim selidbe.', base = ['Prevoz', 'Utovar'];
   for (const extra of [
     { serviceChanges: [{ action: 'REMOVE', service: 'Selidbe', replacement: '', evidence: text }] },
-    { serviceChanges: [{ action: 'REMOVE', service: 'Prevoz', replacement: '', evidence: 'Ranije sam radio prevoz.' }] },
+    { serviceChanges: [{ action: 'REMOVE', service: 'Nepostojeći prevoz', replacement: '', evidence: 'Ranije sam radio prevoz.' }] },
   ]) {
     const result = await handlerHarness('WORKER', text, providerWorker('WORKER_REMOVE_SERVICE', text, extra), { skills: base }).run();
     assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify({ events: result.events, logs: result.logs }));
