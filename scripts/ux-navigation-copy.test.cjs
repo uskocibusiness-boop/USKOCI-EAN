@@ -221,10 +221,11 @@ test('Worker summary treats a saved empty V2 service list as authoritative',()=>
 
 async function workerActivationRoute(profilePatch={},modeView={kind:'confirmed',modes:['ON_SITE']}){
  const session={user:{id:'owner'},accountRevision:1},routes=[],writes=[],listeners=new Set();
+ let profileReads=0;
  const profile={id:'profile',stanje:'DRAFT',ime:'Milan',grad:'',biografija:'Dostavljam pakete i pomažem pri selidbi.',
   vestine:['Kurirske dostave','Nabavka i kupovina','Pomoć pri selidbi'],alati:[],vozila:[],licence:[],radijusKm:0,dostupanOdmah:false,
   workAreas:[WORKER_AREA_CITY],...profilePatch};
- const source={mojRadnikProfil:async()=>profile,azurirajRadnikProfil:async command=>{writes.push(command);return{ok:false,kod:'UNEXPECTED_WRITE'};}};
+ const source={mojRadnikProfil:async()=>{profileReads++;return profile;},azurirajRadnikProfil:async command=>{writes.push(command);return{ok:false,kod:'UNEXPECTED_WRITE'};}};
  const control={modes:modeView},router={navigate:route=>routes.push(route),canGoBack:()=>true,back:()=>{},replace:route=>routes.push(route)};
  const h=createHarness({
   'expo-router':{router,useLocalSearchParams:()=>({}),useFocusEffect:fn=>React.useEffect(fn,[fn])},
@@ -243,11 +244,45 @@ async function workerActivationRoute(profilePatch={},modeView={kind:'confirmed',
   ['src/ui/media/ContextPhotos.tsx',['ProfilePhoto']],['src/ui/profile/RatingLine.tsx',['RatingLine']],['src/ui/settings/InfoTitle.tsx',['HeaderInfo']],
  ])h.stubs[file]=Object.fromEntries(names.map(name=>[name,h.host(name)]));
  const C=h.load('src/app/(app)/profil/radnik.tsx').default,r=await mount(C,{});
- return{r,C,session,control,routes,writes,profile,form:()=>nodes(r,n=>n.type==='WorkerProfileForm')[0],
+ return{r,C,session,control,routes,writes,profile,profileReads:()=>profileReads,form:()=>nodes(r,n=>n.type==='WorkerProfileForm')[0],
   redraw:()=>RTR.act(async()=>r.update(React.createElement(C,{}))),
   background:()=>RTR.act(async()=>{h.native.AppState.currentState='background';for(const fn of listeners)fn('background');}),
+  foreground:()=>RTR.act(async()=>{h.native.AppState.currentState='active';for(const fn of listeners)fn('active');}),
   stop:()=>unmount(r)};
 }
+
+test('work profile reads once after real foreground return, not on duplicate active signals',async()=>{
+ const x=await workerActivationRoute();
+ const initial=x.profileReads();
+ await x.foreground();await x.foreground();
+ assert.equal(x.profileReads(),initial);
+ await x.background();await x.foreground();
+ assert.equal(x.profileReads(),initial+1);
+ await x.stop();
+});
+
+test('confirmed Worker modes do not reload on duplicate active signals',async()=>{
+ const session={user:{id:'owner'},accountRevision:1},listeners=new Set();
+ let reads=0;
+ const h=createHarness({
+  'expo-router':{useFocusEffect:fn=>React.useEffect(fn,[fn])},
+  'src/store/sesija.ts':{useSesija:()=>session,sesijaSada:()=>session},
+  'src/data/workerExecutionModeClientService.ts':{workerExecutionModeClientService:{read:async()=>{reads++;return{workerProfileId:'profile',confirmed:true,modes:['ON_SITE']};}}},
+ });
+ h.native.AppState={currentState:'active',addEventListener:(_,fn)=>{listeners.add(fn);return{remove:()=>listeners.delete(fn)};}};
+ const {useWorkerExecutionModes}=h.load('src/hooks/useWorkerExecutionModes.ts');
+ const Probe=()=>React.createElement('Probe',{view:useWorkerExecutionModes('profile').view});
+ const r=await mount(Probe,{});
+ try{
+  const initial=reads;
+  await RTR.act(async()=>{for(const fn of listeners)fn('active');for(const fn of listeners)fn('active');});
+  assert.equal(reads,initial);
+  await RTR.act(async()=>{h.native.AppState.currentState='background';for(const fn of listeners)fn('background');});
+  await RTR.act(async()=>{h.native.AppState.currentState='active';for(const fn of listeners)fn('active');});
+  assert.equal(reads,initial+1);
+  assert.equal(nodes(r,n=>n.type==='Probe')[0].props.view.kind,'confirmed');
+ }finally{await unmount(r);}
+});
 
 test('saved Worker with signed CITY area enters existing conversation without writing',async()=>{
  const x=await workerActivationRoute();

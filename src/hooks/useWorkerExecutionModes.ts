@@ -19,6 +19,7 @@ export function useWorkerExecutionModes(profileId: string | null, profileRead = 
   const refreshRef = useRef<() => void>(() => undefined);
   useFocusEffect(useCallback(() => {
     let alive = true, request = 0;
+    let foreground = AppState.currentState !== 'background' && AppState.currentState !== 'inactive';
     let pending: AbortController | null = null;
     const owned = () => alive && !!accountId && sesijaSada().user?.id === accountId
       && sesijaSada().accountRevision === accountRevision;
@@ -39,7 +40,10 @@ export function useWorkerExecutionModes(profileId: string | null, profileRead = 
     refreshRef.current = read;
     read();
     const subscription = AppState.addEventListener('change', next => {
-      if (next === 'active') read();
+      const active = next === 'active';
+      if (foreground === active) return;
+      foreground = active;
+      if (active) read();
       else { request += 1; pending?.abort(); pending = null; setState({ key, view: { kind: 'loading' } }); }
     });
     return () => {

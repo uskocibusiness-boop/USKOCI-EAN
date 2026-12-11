@@ -58,7 +58,9 @@ function OwnedWorkerProfile({ accountId, accountRevision }: { accountId?: string
     return () => { if (lifecycle.current.focus === token) { lifecycle.current.focus = null; lifecycle.current.generation++; setLife({ ...lifecycle.current }); } };
   }, []));
   useEffect(() => { const subscription = AppState.addEventListener('change', state => {
-    lifecycle.current.active = state === 'active'; lifecycle.current.generation++; setLife({ ...lifecycle.current });
+    const active = state === 'active';
+    if (lifecycle.current.active === active) return;
+    lifecycle.current.active = active; lifecycle.current.generation++; setLife({ ...lifecycle.current });
     setForeground(lifecycle.current.active); setResumeRequired(true);
   }); return () => { subscription.remove(); lifecycle.current.active = false; }; }, []);
   const readSequence = useRef(0);
