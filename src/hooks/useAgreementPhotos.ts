@@ -58,6 +58,9 @@ export function useAgreementPhotos(accountId: string, agreementId: string, agree
         && upload.agreementVersion === ref.agreementVersion) : undefined;
       const receipt = listed ? { ok: true as const, podatak: listed } : await agreementPhotoClientService.read(ref, identity);
       if (!current()) return;
+      // READY is held by the server under its asset id. The original JPEG is
+      // needed only while an ABSENT/unknown command may still be retried.
+      if (receipt.ok && receipt.podatak.state === 'READY') prepared.current.delete(ref.clientRequestId);
       if (receipt.ok && (receipt.podatak.state === 'CANCELLED' || receipt.podatak.state === 'FAILED' || receipt.podatak.attachedMessageId)) {
         await agreementPhotoJournal.clear(accountId, ref, current); prepared.current.delete(ref.clientRequestId);
         if (!current()) return;
@@ -110,6 +113,7 @@ export function useAgreementPhotos(accountId: string, agreementId: string, agree
     // Keep the journal until the message captures/attaches the asset. Focus,
     // refresh and every uncertain outcome still reconcile with the server.
     if (result.ok && result.podatak.state === 'READY' && !result.podatak.attachedMessageId) {
+      prepared.current.delete(ref.clientRequestId);
       apply(old => ({ items: old.items.map(item => item.ref.clientRequestId === ref.clientRequestId
         ? { ref, receipt: result.podatak } : item),
         saved: old.saved.filter(item => item.clientRequestId !== ref.clientRequestId) }));

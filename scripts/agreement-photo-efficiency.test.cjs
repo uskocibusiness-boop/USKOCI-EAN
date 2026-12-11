@@ -65,6 +65,8 @@ test('six successful photographs use six uploads, with no repeated status/invent
     assert.equal(f.refs.size, 6, 'confirmed uploads remain journaled until message attachment');
     assert.equal(f.current.capture().assetIds.length, 6);
     assert.equal(f.current.ready, true);
+    assert.equal(f.current.canRetry([...f.refs.keys()][0]), false, 'confirmed uploads no longer retain the original JPEG for retry');
+    assert.equal(f.current.preview([...f.refs.keys()][0]), undefined, 'the server asset is the image source after READY');
     await RTR.act(async () => { await f.current.pick('LIBRARY'); });
     assert.equal(f.calls.upload.length, 6, 'six-photo limit is unchanged');
     await RTR.act(async () => { await f.current.refresh(); });
@@ -90,12 +92,14 @@ test('uncertain upload keeps its identity and performs readback without another 
     await RTR.act(async () => { await f.current.pick('LIBRARY'); });
     assert.equal(f.calls.upload.length, 1); assert.equal(f.calls.read.length, 1);
     assert.equal(f.refs.size, 1); assert.equal(f.current.capture(), null);
+    assert.ok(f.current.preview([...f.refs.keys()][0]) instanceof ArrayBuffer, 'an unknown outcome keeps bytes for explicit retry');
     await RTR.act(async () => { await f.current.pick('LIBRARY'); });
     assert.equal(f.calls.upload.length, 1, 'unknown state blocks a new selection');
     const ref = [...f.refs.values()][0]; f.setRead(ok(receipt(ref)));
     await RTR.act(async () => { await f.current.retry(ref); });
     assert.equal(f.calls.upload.length, 1, 'readback READY never resends bytes');
     assert.equal(f.current.capture().assetIds.length, 1);
+    assert.equal(f.current.preview(ref.clientRequestId), undefined, 'authoritative READY read releases retry bytes');
   } finally { await unmount(r); }
 });
 test('authoritative readback clears an upload error once the same photo is READY', async () => {
