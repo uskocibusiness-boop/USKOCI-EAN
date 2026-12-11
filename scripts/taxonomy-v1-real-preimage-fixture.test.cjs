@@ -29,6 +29,8 @@ const availabilityRpc = read('scripts/sql/worker_legacy_availability_rpc_retirem
 const availabilityRpcRollback = read('scripts/sql/worker_legacy_availability_rpc_retirement_20261211.rollback.sql');
 const availabilityFuture = read('scripts/sql/worker_availability_future_helper_retirement_20261211.candidate.sql');
 const availabilityFutureRollback = read('scripts/sql/worker_availability_future_helper_retirement_20261211.rollback.sql');
+const grammar = read('scripts/sql/taxonomy_legacy_grammar_retirement_20261211.candidate.sql');
+const grammarRollback = read('scripts/sql/taxonomy_legacy_grammar_retirement_20261211.rollback.sql');
 const wi62 = read('scripts/sql/wi62_taxonomy_pending_retirement_20261210.candidate.sql');
 const wi62Rollback = read('scripts/sql/wi62_taxonomy_pending_retirement_20261210.rollback.sql');
 const r10Current = read('scripts/sql/r10_current_taxonomy_retirement_digest.fixture.sql');
@@ -75,6 +77,8 @@ const availabilityRpcDdl = withoutFenceOrTransaction(availabilityRpc);
 const availabilityRpcRollbackDdl = withoutFenceOrTransaction(availabilityRpcRollback);
 const availabilityFutureDdl = withoutFenceOrTransaction(availabilityFuture);
 const availabilityFutureRollbackDdl = withoutFenceOrTransaction(availabilityFutureRollback);
+const grammarDdl = withoutFenceOrTransaction(grammar);
+const grammarRollbackDdl = withoutFenceOrTransaction(grammarRollback);
 const retirementFullDdl = withoutFenceOrTransaction(retirement);
 const taxonomyRollbackDdl = withoutFenceOrTransaction(taxonomyRollback);
 const postMd5 = new Map([
@@ -118,6 +122,16 @@ const availabilityRows = availabilityFiles.map(([signature, file]) => {
   assert.ok(entry, `missing availability snapshot: ${signature}`);
   const definition = fs.readFileSync(path.join(snapshotDir, file), 'utf8');
   assert.equal(md5(definition), entry.md5, `availability captured file drift: ${signature}`);
+  return { signature, definition, acl: entry.aclRaw, md5: entry.md5 };
+});
+const grammarRows = [
+  ['private.taxonomy_natural_task_preview_v1(text)', 'private.taxonomy_natural_task_preview_v1__c51f418581cdd251.sql'],
+  ['private.taxonomy_ai_claim_review_v1(text,jsonb)', 'private.taxonomy_ai_claim_review_v1__096de1edab5e0a2b.sql'],
+].map(([signature, file]) => {
+  const entry = manifest.entries.find(item => item.file === file);
+  assert.ok(entry, `missing grammar snapshot: ${signature}`);
+  const definition = fs.readFileSync(path.join(snapshotDir, file), 'utf8');
+  assert.equal(md5(definition), entry.md5, `grammar captured file drift: ${signature}`);
   return { signature, definition, acl: entry.aclRaw, md5: entry.md5 };
 });
 const r10Files = [
@@ -201,6 +215,13 @@ async function installWorker(db) {
 
 async function installAvailability(db) {
   for (const row of availabilityRows) {
+    await db.exec(`${row.definition};`);
+    await restoreAcl(db, row);
+  }
+}
+
+async function installGrammar(db) {
+  for (const row of grammarRows) {
     await db.exec(`${row.definition};`);
     await restoreAcl(db, row);
   }
@@ -489,15 +510,16 @@ test('full WI62 R10 digest definitions compose with four retired taxonomy signat
   } finally { await db.close(); }
 });
 
-test('taxonomy, Worker, WI62, R10 and availability retirements replay atomically with captured closure bodies', async () => {
+test('taxonomy, Worker, WI62, R10, availability and grammar retirements replay atomically', async () => {
   const db = await fixture();
   try {
     await installWorker(db);
     await installAvailability(db);
+    await installGrammar(db);
     await installR10(db);
     await installWi62Pending(db);
     await assertClosedGates(db);
-    const all = [...rows,...workerRows,...availabilityRows,...r10Rows,...wi62Rows];
+    const all = [...rows,...workerRows,...availabilityRows,...grammarRows,...r10Rows,...wi62Rows];
     const touched = all.map(row => row.signature);
     const postStructure = structuredClone(structurePreimage);
     postStructure.schemaTables = postStructure.schemaTables.filter(row =>
@@ -538,9 +560,14 @@ test('taxonomy, Worker, WI62, R10 and availability retirements replay atomically
       const actual=before.find(([signature])=>signature===row.signature)[1];
       assert.deepEqual(actual,{body_md5:row.md5,acl:row.acl,owner:'postgres'},row.signature);
     }
+    for (const row of grammarRows) {
+      const actual=before.find(([signature])=>signature===row.signature)[1];
+      assert.deepEqual(actual,{body_md5:row.md5,acl:row.acl,owner:'postgres'},row.signature);
+    }
     await assert.rejects(db.exec(taxonomyRollback), /TAXONOMY_V1_ROLLBACK_SOURCE_ONLY_R10_REQUIRED/);
     await assert.rejects(db.exec(availabilityRpc), /WORKER_AVAILABILITY_RPC_RETIREMENT_SOURCE_ONLY/);
     await assert.rejects(db.exec(availabilityFuture), /WORKER_AVAILABILITY_FUTURE_RETIREMENT_SOURCE_ONLY/);
+    await assert.rejects(db.exec(grammar), /TAXONOMY_GRAMMAR_RETIREMENT_SOURCE_ONLY/);
     for (let cycle=0;cycle<2;cycle++) {
       await db.exec(wi62Preflight);
       await db.exec('BEGIN;');
@@ -549,6 +576,7 @@ test('taxonomy, Worker, WI62, R10 and availability retirements replay atomically
       await db.exec(wi62ForwardDdl);
       for (const definition of r10Definitions(r10Wi62)) await db.exec(definition);
       await db.exec(retirementFullDdl);
+      await db.exec(grammarDdl);
       await db.exec(availabilityRpcDdl);
       await db.exec(availabilityFutureDdl);
       await db.exec('COMMIT;');
@@ -556,7 +584,8 @@ test('taxonomy, Worker, WI62, R10 and availability retirements replay atomically
       assert.deepEqual(await wi62Structure(db),{tables:0,triggers:0,catalog_rows:0,rls_tables:0});
       for (const signature of [...retired,'private.taxonomy_pending_saved_event_v1()',
         'private.taxonomy_reconcile_pending_reviews_v1(integer)',
-        ...availabilityRows.slice(0, 5).map(row => row.signature)])
+        ...availabilityRows.slice(0, 5).map(row => row.signature),
+        ...grammarRows.map(row => row.signature)])
         assert.equal((await db.query('SELECT to_regprocedure($1) oid',[signature])).rows[0].oid,null,signature);
       assert.deepEqual((await state(db, availabilityRows))[5][1],
         {body_md5:availabilityRows[5].md5,acl:availabilityRows[5].acl,owner:'postgres'},
@@ -577,6 +606,7 @@ test('taxonomy, Worker, WI62, R10 and availability retirements replay atomically
       await db.exec('BEGIN;');
       await db.exec(availabilityFutureRollbackDdl);
       await db.exec(availabilityRpcRollbackDdl);
+      await db.exec(grammarRollbackDdl);
       await db.exec(wi62RollbackDdl);
       await db.exec(workerRollbackDdl);
       await db.exec('SAVEPOINT taxonomy_drift;');
