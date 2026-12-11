@@ -28,7 +28,7 @@ async function fixture() {
       label text,parent_id uuid,state text,source text,catalog_version bigint,node_kind text);
     INSERT INTO private.work_taxonomy_categories(id,canonical_key,label,state,catalog_version,node_kind)
       VALUES('${rootId}','root','Root','ESTABLISHED',1,'ROOT');
-    CREATE TABLE private.work_taxonomy_category_modes(category_id uuid,execution_scope text,source_ref text);
+    CREATE TABLE private.work_taxonomy_category_modes(category_id uuid,execution_scope text,source_ref text,PRIMARY KEY(category_id,execution_scope));
     CREATE TABLE private.work_taxonomy_aliases(normalized_key text);
     CREATE TABLE private.work_taxonomy_audit(action text,category_id uuid,normalized_key text,catalog_version bigint,source_ref text);
     CREATE TABLE private.work_taxonomy_risk_rules(pattern text,decision text,enabled boolean);
@@ -132,4 +132,108 @@ test('Worker draft revalidates after an unrelated real SQL write and reaches the
     assert.ok(final.snapshot.nodes.find(node => node.id === categoryId).modes.includes('REMOTE'));
     assert.equal(final.snapshot.nodes.filter(node => node.label === 'Obrada dijamanata').length, 1);
   } finally { await db.close(); }
+});
+
+test('two distinct signed Need/Worker reviews fulfill the same EXTEND_MODE once, with atomic receipt and replay', async () => {
+  const { singlePassCapturePlanV2 } = await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
+  const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  for (const purpose of ['NEED_SERVICE', 'WORKER_CAPABILITY']) {
+    const db = await fixture();
+    try {
+      await db.exec(`CREATE SCHEMA extensions;
+        CREATE FUNCTION extensions.digest(text,text) RETURNS bytea LANGUAGE sql IMMUTABLE AS $$SELECT sha256(convert_to($1,'UTF8'))$$;
+        CREATE FUNCTION extensions.digest(bytea,text) RETURNS bytea LANGUAGE sql IMMUTABLE AS $$SELECT sha256($1)$$;
+        CREATE FUNCTION private.closure_assert_open(uuid) RETURNS void LANGUAGE sql AS $$SELECT null::void$$;
+        CREATE TABLE private.worker_ai_reviews(id uuid PRIMARY KEY,account_id uuid,base_hash text,envelope jsonb,
+          expires_at timestamptz,created_at timestamptz DEFAULT now()-interval '1 minute');
+        CREATE TABLE private.worker_ai_saves(review_id uuid PRIMARY KEY,account_id uuid,client_request_id uuid,created_at timestamptz,receipt jsonb);
+        CREATE TABLE private.ai_task_reviews(id uuid PRIMARY KEY,account_id uuid,policy_binding jsonb,envelope jsonb,
+          expires_at timestamptz,created_at timestamptz DEFAULT now()-interval '1 minute');
+        CREATE TABLE private.ai_task_review_commands(review_id uuid PRIMARY KEY,account_id uuid,client_request_id uuid,state text,created_at timestamptz);
+        CREATE TABLE private.work_taxonomy_review_batches_v1(owner_account_id uuid,request_key uuid,purpose text,
+          source_review_id uuid,review_digest text,plans_digest text,plans jsonb,catalog_version bigint,result jsonb,
+          PRIMARY KEY(owner_account_id,request_key));`);
+      for (const name of ['taxonomy_handoff_valid_v1', 'taxonomy_need_review_facts_v2', 'taxonomy_service_path_witness_v2', 'taxonomy_commit_signed_capture_v2'])
+        await db.exec(current(name));
+      const service = 'Molerski radovi', initial = await snapshot(db);
+      const create = singlePassCapturePlanV2({ envelope: initial, purpose, expectedItems: [{ service, mode: 'ON_SITE' }], decisions: [decision(service)] });
+      const categoryId = (await apply(db, create)).items[0].categoryId, before = await snapshot(db);
+      const d = { service, mode: 'REMOTE', action: 'EXTEND_MODE', categoryId, parentId: '', path: [], ambiguityPrompt: '' };
+      const capture = singlePassCapturePlanV2({ envelope: before, purpose, expectedItems: [{ service, mode: 'REMOTE' }], decisions: [d] });
+      const plans = capture.proposals.map(p => ({ ...p, handoff: { required: false } }));
+      const commit = async (n, owner = id(100 + n)) => (await db.query(
+        'SELECT private.taxonomy_commit_signed_capture_v2($1,$2,$3,$4) value', [owner, id(300 + n), purpose, id(200 + n)],
+      )).rows[0].value;
+      for (const n of [1, 2]) {
+        const owner = id(100 + n), reviewId = id(200 + n), request = id(300 + n), profileId = id(400 + n);
+        const doc = { reviewId, accountId: owner, profileId, canAccept: true, classificationState: 'READY',
+          classificationCatalogSchema: 'CATALOG_TREE_V2', classificationCatalogVersion: before.snapshot.version,
+          classificationCatalogFingerprint: before.catalogFingerprint, classificationCandidates: plans,
+          reviewedServiceModes: [{ service, mode: 'REMOTE' }], ...(purpose === 'WORKER_CAPABILITY'
+            ? { profile: { skills: [service] } }
+            : { publicProjection: [{ key: 'need.category', value: service, status: 'CONFIRMED' },
+              { key: 'need.handoff', value: { required: false }, status: 'CONFIRMED' }], location: { geography: { mode: 'REMOTE' } } }) };
+        const signExpression = purpose === 'WORKER_CAPABILITY' ? "$1::jsonb||jsonb_build_object('baseHash','base')"
+          : "jsonb_build_object('envelope',$1::jsonb,'policy','{}'::jsonb)";
+        const signed = (await db.query(`SELECT $1::jsonb||jsonb_build_object('displayedContentDigest',
+          encode(extensions.digest((${signExpression})::text,'sha256'),'hex')) value`, [JSON.stringify(doc)])).rows[0].value;
+        if (purpose === 'WORKER_CAPABILITY') {
+          await db.query("INSERT INTO private.worker_ai_reviews(id,account_id,base_hash,envelope,expires_at) VALUES($1,$2,'base',$3,now()+interval '1 hour')",
+            [reviewId, owner, signed]);
+          await assert.rejects(commit(n), /CATALOG_V2_REVIEW_NOT_BOUND/);
+          await db.query('INSERT INTO private.worker_ai_saves VALUES($1,$2,$3,now(),$4)', [reviewId, owner, request,
+            { saved: true, authoritative: true, accountId: owner, reviewId, profileId, profileStatus: 'DRAFT' }]);
+        } else {
+          await db.query("INSERT INTO private.ai_task_reviews(id,account_id,policy_binding,envelope,expires_at) VALUES($1,$2,'{}',$3,now()+interval '1 hour')",
+            [reviewId, owner, signed]);
+          await assert.rejects(commit(n), /CATALOG_V2_REVIEW_NOT_BOUND/);
+          await db.query("INSERT INTO private.ai_task_review_commands VALUES($1,$2,$3,'ACCEPTED',now())", [reviewId, owner, request]);
+        }
+        await assert.rejects(commit(n, id(999)), /CATALOG_V2_REVIEW_NOT_BOUND/);
+        const table = purpose === 'WORKER_CAPABILITY' ? 'worker_ai_reviews' : 'ai_task_reviews';
+        await db.query(`UPDATE private.${table} SET envelope=jsonb_set(envelope,'{classificationCandidates,0,categoryId}',to_jsonb($1::text)) WHERE id=$2`, [rootId, reviewId]);
+        await assert.rejects(commit(n), /CATALOG_V2_REVIEW_NOT_BOUND/);
+        await db.query(`UPDATE private.${table} SET envelope=$1 WHERE id=$2`, [signed, reviewId]);
+      }
+      const first = await commit(1), fulfilled = await snapshot(db);
+      assert.equal(first.extendedCount, 1);
+      assert.equal(fulfilled.snapshot.version, before.snapshot.version + 1);
+      const auditCount = async () => (await db.query('SELECT count(*)::int n FROM private.work_taxonomy_audit')).rows[0].n;
+      const beforeFailure = await auditCount();
+      await db.exec(`ALTER TABLE private.work_taxonomy_review_batches_v1 ADD CONSTRAINT fixture_receipt_abort CHECK(owner_account_id<>'${id(102)}'::uuid)`);
+      await assert.rejects(commit(2), /fixture_receipt_abort/, 'a fulfilled extension still must commit its signed receipt atomically');
+      assert.equal(await auditCount(), beforeFailure, 'failed receipt rolls back the reuse audit');
+      assert.deepEqual(await snapshot(db), fulfilled);
+      await db.exec('ALTER TABLE private.work_taxonomy_review_batches_v1 DROP CONSTRAINT fixture_receipt_abort');
+      const second = await commit(2);
+      assert.equal(second.extendedCount, 0);
+      assert.equal(second.createdCount, 0);
+      assert.equal(second.items[0].categoryId, categoryId);
+      assert.equal(second.capabilityAuthority, 'NONE');
+      assert.equal(second.requiresBinding, true);
+      assert.deepEqual(await snapshot(db), fulfilled, 'no catalog version or fingerprint churn for the completed operation');
+      assert.equal((await db.query("SELECT count(*)::int n FROM private.work_taxonomy_category_modes WHERE category_id=$1 AND execution_scope='REMOTE'", [categoryId])).rows[0].n, 1);
+      assert.deepEqual((await db.query('SELECT plans FROM private.work_taxonomy_review_batches_v1 WHERE owner_account_id=$1', [id(102)])).rows[0].plans, plans,
+        'signed EXTEND_MODE intent is preserved without rewriting the review');
+      const afterSecond = await auditCount();
+      assert.deepEqual(await commit(2), second);
+      assert.equal(await auditCount(), afterSecond, 'request replay never repeats writes');
+      const currentCapture = singlePassCapturePlanV2({ envelope: fulfilled, purpose, expectedItems: [{ service, mode: 'REMOTE' }], decisions: [d] });
+      assert.ok(currentCapture, 'current Edge admission accepts the exact fulfilled identity and mode');
+      if (purpose === 'WORKER_CAPABILITY') {
+        const mixed = singlePassCapturePlanV2({ envelope: fulfilled, purpose,
+          expectedItems: [{ service, mode: 'REMOTE' }, { service: 'Pletenje korpi', mode: 'ON_SITE' }],
+          decisions: [d, decision('Pletenje korpi')] });
+        const result = await apply(db, mixed);
+        assert.equal(result.createdCount, 1);
+        assert.equal(result.extendedCount, 0);
+        assert.equal(result.catalogVersion, fulfilled.snapshot.version + 1, 'a mixed batch versions only its actual new work');
+      }
+      const badId = structuredClone(currentCapture); badId.proposals[0].categoryId = rootId;
+      await assert.rejects(apply(db, badId), /CATALOG_V2_SERVICE_MODE_INVALID/);
+      await db.query("DELETE FROM private.work_taxonomy_category_modes WHERE category_id=$1 AND execution_scope='REMOTE'", [categoryId]);
+      const missingMode = structuredClone(currentCapture); missingMode.proposals[0].action = 'REUSE_EXISTING';
+      await assert.rejects(apply(db, missingMode), /CATALOG_V2_SERVICE_MODE_INVALID/);
+    } finally { await db.close(); }
+  }
 });

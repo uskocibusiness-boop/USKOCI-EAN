@@ -55,7 +55,9 @@ export function validateCatalogProposalV2(tree,proposal){
   if(!exact(proposal,['version','action','mode','categoryId'])||!isUUID(proposal.categoryId))fail('PROPOSAL_INVALID');
   const selected=tree.byId.get(proposal.categoryId);
   if(selected?.kind!=='SERVICE')fail('SERVICE_ID_REQUIRED');
-  if((action==='REUSE_EXISTING')!==selected.modes.includes(mode))fail('MODE_ACTION_INVALID');
+  // Another confirmed request may already have fulfilled this exact extension.
+  // Keep the original ID/mode intent; the writer decides whether work remains.
+  if(action==='REUSE_EXISTING'&&!selected.modes.includes(mode))fail('MODE_ACTION_INVALID');
   return {action,categoryId:selected.id,mode};
  }
  if(!['CREATE_CHILD','CREATE_NEW_BRANCH'].includes(action)||!exact(proposal,['version','action','mode','parentId','path'])||

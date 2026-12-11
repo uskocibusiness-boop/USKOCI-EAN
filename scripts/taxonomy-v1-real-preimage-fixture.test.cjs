@@ -90,8 +90,8 @@ const taxonomyRollbackDdl = withoutFenceOrTransaction(taxonomyRollback);
 const postMd5 = new Map([
   ['private.taxonomy_catalog_snapshot_v2()', '2da320be09d2d64d6cace898db035967'],
   ['private.taxonomy_risk_triage_v1(text)', '93a9cc569b82380081a44ab1a21ef55e'],
-  ['private.taxonomy_validate_capture_v2(jsonb,text,jsonb)', '76e8832454961f2a4a39e1a0406e3e64'],
-  ['private.taxonomy_apply_reviewed_capture_v2(jsonb,text,jsonb,uuid)', 'fd9029bece1512847edf08c1a2c359a8'],
+  ['private.taxonomy_validate_capture_v2(jsonb,text,jsonb)', 'd97efd18e450f9983838162586d18923'],
+  ['private.taxonomy_apply_reviewed_capture_v2(jsonb,text,jsonb,uuid)', '18841c7815d7fe6d5dd045d20f24fe64'],
   ['private.taxonomy_first_plan_complete_receipt_v1(uuid,uuid,uuid,uuid,text,text,jsonb,jsonb,text,boolean)', '7c1e67c8f2411914d2881fcd523f1f01'],
   ['public.rpc_taxonomy_capture_gemini_turn_hints_service(uuid,uuid,uuid,uuid,uuid,text,bigint,jsonb)', '9bb570b0ae665cea68632eccd6d0c516'],
 ]);

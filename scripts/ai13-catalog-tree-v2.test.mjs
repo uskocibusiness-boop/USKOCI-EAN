@@ -12,7 +12,7 @@ test('AI-13.2 broad service and child can both be selected independent of leaf s
 });
 test('AI-13.2 catalog mode extension stays on the same explicit service ID',()=>{
  assert.equal(check({action:'EXTEND_MODE',mode:'REMOTE',categoryId:id(3)}).categoryId,id(3));
- assert.throws(()=>check({action:'EXTEND_MODE',mode:'ON_SITE',categoryId:id(3)}),/MODE_ACTION_INVALID/);
+ assert.equal(check({action:'EXTEND_MODE',mode:'ON_SITE',categoryId:id(3)}).categoryId,id(3),'an already fulfilled extension keeps the same service and mode');
  assert.throws(()=>check({action:'REUSE_EXISTING',mode:'REMOTE',categoryId:id(3)}),/MODE_ACTION_INVALID/);
 });
 test('AI-13.2 entirely new branch may have meaningful intermediate levels under the single root',()=>{
@@ -216,13 +216,16 @@ test('typed Worker draft keeps a new path and existing mode extension on unrelat
  for(const changed of [
   nodes.filter(node=>node.id!==id(4)),
   nodes.map(node=>node.id===id(4)?{...node,kind:'GROUP',modes:[]}:node),
-  nodes.map(node=>node.id===id(4)?{...node,modes:['ON_SITE','REMOTE']}:node),
   [...nodes,n(8,1,'SERVICE',fresh.service,['ON_SITE'])],
  ]){
   const conflict=restorePreparedCatalog({...envelope,catalogFingerprint:'c'.repeat(64),snapshot:{...snapshot(changed),version:2}});
   assert.equal(singlePassCapturePlan(await buildWorkerFullTreeTaxonomyProposals({...args,suppliedCatalog:conflict}),conflict),null,
-   'a removed/retyped ID, changed mode action or new-path collision still fails current validation');
+   'a removed/retyped ID or new-path collision still fails current validation');
  }
+ const fulfilled=restorePreparedCatalog({...envelope,catalogFingerprint:'c'.repeat(64),
+  snapshot:{...snapshot(nodes.map(node=>node.id===id(4)?{...node,modes:['ON_SITE','REMOTE']}:node)),version:2}});
+ assert.equal(singlePassCapturePlan(await buildWorkerFullTreeTaxonomyProposals({...args,suppliedCatalog:fulfilled}),fulfilled)
+  .proposals.find(p=>p.categoryId===id(4)).action,'EXTEND_MODE','fulfillment does not rewrite the owned intent');
  const futureContext={...modeContext,draftServices:draftServices.map(entry=>({...entry,proposal:{...entry.proposal,version:3}}))};
  assert.equal(singlePassCapturePlan(await buildWorkerFullTreeTaxonomyProposals({...args,serviceModeContext:futureContext,suppliedCatalog:newer}),newer),null);
  const changedMode=await buildWorkerFullTreeTaxonomyProposals({...args,suppliedCatalog:newer,

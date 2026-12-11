@@ -6,6 +6,8 @@
 -- The full snapshot reader must change with the writer; its old lexical veto
 -- otherwise aborts the writer postflight. Exact rollback is included in
 -- taxonomy_v1_triage_retirement_20261211.rollback.sql after the integrated retirement.
+-- An EXTEND_MODE already fulfilled by another signed request reuses that same
+-- ID/mode without changing the signed plan or advancing the catalog version.
 DO $source_only$ BEGIN RAISE EXCEPTION 'TAXONOMY_TRIAGE_SOURCE_ONLY_INTEGRATED_V2_REQUIRED'; END $source_only$;
 BEGIN;
 DO $pre$ BEGIN
@@ -129,8 +131,10 @@ BEGIN
     RAISE EXCEPTION 'CATALOG_V2_PROPOSAL_INVALID' USING ERRCODE='22023';
    END IF;
    SELECT n INTO v_node FROM jsonb_array_elements(v_env->'snapshot'->'nodes') n WHERE n->>'id'=v_p->>'categoryId';
+   -- EXTEND keeps the same signed ID/mode if another confirmed request has
+   -- already fulfilled it. REUSE still requires an existing catalog mode.
    IF v_node->>'kind' IS DISTINCT FROM 'SERVICE'
-    OR (v_action='REUSE_EXISTING') IS DISTINCT FROM (v_node->'modes' ? v_mode) THEN
+    OR (v_action='REUSE_EXISTING' AND NOT (v_node->'modes' ? v_mode)) THEN
     RAISE EXCEPTION 'CATALOG_V2_SERVICE_MODE_INVALID' USING ERRCODE='22023';
    END IF;
    v_identity:=jsonb_build_array('ID',v_p->'categoryId');
@@ -245,8 +249,14 @@ BEGIN
    END LOOP;
   END IF;
  END LOOP;
+ -- Only actual catalog changes advance its version. The shared catalog fence
+ -- held by validation also protects the fulfilled-extension no-op path.
  SELECT EXISTS(SELECT 1 FROM jsonb_array_elements(v_capture->'proposals') p
-  WHERE p->>'action'<>'REUSE_EXISTING') INTO v_changed;
+  WHERE p->>'action' IN ('CREATE_CHILD','CREATE_NEW_BRANCH')
+    OR (p->>'action'='EXTEND_MODE' AND NOT EXISTS(
+      SELECT 1 FROM private.work_taxonomy_category_modes m
+      WHERE m.category_id=(p->>'categoryId')::uuid AND m.execution_scope=p->>'mode'))
+ ) INTO v_changed;
  IF v_changed THEN
   IF v_version>=9007199254740991 THEN
    RAISE EXCEPTION 'CATALOG_V2_VERSION_LIMIT' USING ERRCODE='55000';
@@ -259,7 +269,9 @@ BEGIN
   IF v_action IN ('REUSE_EXISTING','EXTEND_MODE') THEN
    v_category:=(v_p->>'categoryId')::uuid;
    SELECT canonical_key INTO STRICT v_key FROM private.work_taxonomy_categories WHERE id=v_category;
-   IF v_action='EXTEND_MODE' THEN
+   IF v_action='EXTEND_MODE' AND NOT EXISTS(
+    SELECT 1 FROM private.work_taxonomy_category_modes m
+    WHERE m.category_id=v_category AND m.execution_scope=v_mode) THEN
     INSERT INTO private.work_taxonomy_category_modes(category_id,execution_scope,source_ref)
      VALUES(v_category,v_mode,v_ref);
     v_extended:=v_extended+1;
@@ -355,6 +367,9 @@ BEGIN
 END
 $function$;
 DO $postflight$ BEGIN
+ IF md5(pg_get_functiondef('private.taxonomy_validate_capture_v2(jsonb,text,jsonb)'::regprocedure)) IS DISTINCT FROM 'd97efd18e450f9983838162586d18923'
+  OR md5(pg_get_functiondef('private.taxonomy_apply_reviewed_capture_v2(jsonb,text,jsonb,uuid)'::regprocedure)) IS DISTINCT FROM '18841c7815d7fe6d5dd045d20f24fe64'
+ THEN RAISE EXCEPTION 'V2_CAPTURE_POSTIMAGE_MISMATCH'; END IF;
  IF to_regprocedure('private.taxonomy_catalog_snapshot_v2()') IS NULL OR md5(pg_get_functiondef(to_regprocedure('private.taxonomy_catalog_snapshot_v2()'))) IS DISTINCT FROM '2da320be09d2d64d6cace898db035967'
   OR (SELECT p.proowner::regrole::text FROM pg_proc p WHERE p.oid=to_regprocedure('private.taxonomy_catalog_snapshot_v2()')) IS DISTINCT FROM 'postgres'
   OR (SELECT p.proacl::text FROM pg_proc p WHERE p.oid=to_regprocedure('private.taxonomy_catalog_snapshot_v2()')) IS DISTINCT FROM '{postgres=X/postgres,service_role=X/postgres}'
