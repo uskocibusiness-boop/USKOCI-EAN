@@ -64,6 +64,7 @@ function ask(isCurrent: () => boolean) {
 
 function follow(): () => void {
   let live = true;
+  let foregroundNow = AppState.currentState !== 'background' && AppState.currentState !== 'inactive';
   const isCurrent = () => live;
   let preference: Subscription, foreground: Subscription;
   try {
@@ -74,7 +75,11 @@ function follow(): () => void {
     });
   } catch { /* not available here */ }
   try {
-    foreground = AppState?.addEventListener?.('change', state => { if (live && state === 'active') ask(isCurrent); });
+    foreground = AppState?.addEventListener?.('change', state => {
+      const nextForeground = state === 'active';
+      if (live && !foregroundNow && nextForeground) ask(isCurrent);
+      foregroundNow = nextForeground;
+    });
   } catch { /* not available here */ }
   ask(isCurrent);
   return () => {
