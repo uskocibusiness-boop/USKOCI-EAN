@@ -29,7 +29,10 @@ async function prepareIntro(live: () => boolean): Promise<boolean> {
 
 type Props = { children: ReactNode; skip: boolean; account: string | null; loaded: boolean };
 export function R46StartupHost({ children, skip, account, loaded }: Props) {
-  const [stage, setStage] = useState<'probe' | 'play' | 'done'>(() => consumed || skip || Platform.OS === 'web' ? 'done' : 'probe');
+  const [playbackStage, setStage] = useState<'probe' | 'play' | 'done'>(() => consumed || skip || Platform.OS === 'web' ? 'done' : 'probe');
+  // A changed launch condition is an input, not a second playback state transition.
+  const stage = playbackStage === 'done' || consumed || skip
+    || (AppState.currentState !== null && AppState.currentState !== 'active') ? 'done' : playbackStage;
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [origin, setOrigin] = useState({ x: 0, y: 0 });
   const [welcome, setWelcome] = useState<R46Rect | null>(null);
@@ -40,10 +43,7 @@ export function R46StartupHost({ children, skip, account, loaded }: Props) {
   const firstAccount = useRef<{ value: string | null } | null>(null);
   const finish = useCallback(() => { retired.current = true; consumed = true; setStage('done'); }, []);
   const publishLogo = useCallback((rect: R46Rect | null) => { if (!retired.current) setWelcome(rect); }, []);
-  useEffect(() => {
-    if (stage === 'done') { consumed = true; return; }
-    if (skip || (AppState.currentState !== null && AppState.currentState !== 'active')) finish();
-  }, [skip, stage, finish]);
+  useEffect(() => { if (stage === 'done') { retired.current = true; consumed = true; } }, [stage]);
   useEffect(() => {
     if (retired.current) return;
     if (r46AccountInterrupted(firstAccount.current, loaded, account)) { finish(); return; }

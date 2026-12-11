@@ -109,7 +109,7 @@ export function NeedLifecycleActions(p: { need: PotrebaProjekcija | null; needId
   const scopeWork = useRef({ current, install, closeConfirmation }); useSyncRef(scopeWork, { current, install, closeConfirmation });
   useFocusEffect(useCallback(() => {
     const { current, install, closeConfirmation } = scopeWork.current;
-    const owner = {}; scope.current = owner; setDrawnScope(owner); latch.current = false; setView(initial);
+    const owner = {}; scope.current = owner; setDrawnScope(owner); latch.current = false; setView({ ...initial });
     let retired = false;
     const restore = async () => {
       const outcome = await attemptRun(async () => {
@@ -186,12 +186,12 @@ export function NeedLifecycleActions(p: { need: PotrebaProjekcija | null; needId
   useImperativeHandle(p.menu, () => ({ request, openAgreements }));
   // The check of a retained command is said only when it takes long enough to be seen: a line that came and went on
   // every open would move the whole task under it.
-  const [slowCheck, setSlowCheck] = useState(false);
+  const [slowCheckFor, setSlowCheckFor] = useState<ViewState | null>(null);
   useEffect(() => {
-    if (!view.loading) { setSlowCheck(false); return; }
-    const timer = setTimeout(() => setSlowCheck(true), LIFECYCLE_CHECK_NOTICE_MS);
+    if (!view.loading) return;
+    const timer = setTimeout(() => setSlowCheckFor(view), LIFECYCLE_CHECK_NOTICE_MS);
     return () => clearTimeout(timer);
-  }, [view.loading]);
+  }, [view]);
   const run = (operation: 'reconcile' | 'retrySame' | 'refreshCollection') => {
     if (current(owner) && !latch.current) void controller.current?.[operation]();
   };
@@ -210,7 +210,7 @@ export function NeedLifecycleActions(p: { need: PotrebaProjekcija | null; needId
   const phase = view.state?.phase;
   // The initial loading pass runs with or without the Need row, so a retained command can be recovered; with nothing to
   // say, nothing is drawn and the screen keeps its rhythm.
-  const body = view.loading ? (slowCheck ? <T accessibilityLiveRegion="polite" style={s.copy}>Proveravamo prethodni zahtev…</T> : null)
+  const body = view.loading ? (slowCheckFor === view ? <T accessibilityLiveRegion="polite" style={s.copy}>Proveravamo prethodni zahtev…</T> : null)
     : view.state ? <>
       {/* The outcome in plain words, first under the task's name: what happened, not which system said so. */}
       <T accessibilityLiveRegion="polite" style={s.copy}>{phase === 'CONFIRMED'

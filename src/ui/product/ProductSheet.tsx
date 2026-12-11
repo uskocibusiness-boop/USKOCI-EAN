@@ -73,7 +73,7 @@ export function ProductSheet({ title, label, closeLabel = 'Zatvorite', backdropH
     else scale.set(reduced ? 1 : withTiming(1, { duration: sys.motion.dialog.enter, easing: Easing.bezier(...sys.motion.easeOut) }));
     return () => { cancelAnimation(scale); cancelAnimation(rise); };
   }, [reduced, scale, rise, bottom]);
-  useEffect(() => { if (!dirty) setAsking(false); }, [dirty]);
+  if (!dirty && asking) setAsking(false);
   const resetContent = useCallback(() => {
     // A keyed overview starts at its first fact after native Modal focus too.
     // Do not reset arbitrary sheets or later user scrolling on layout changes.

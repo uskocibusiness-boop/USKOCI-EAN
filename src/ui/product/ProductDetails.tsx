@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { ArrowRight, DotsThree } from 'phosphor-react-native';
 import { needPriceBasisNote, needPriceText } from '../../data/needDetailPresentation';
@@ -67,7 +67,7 @@ export function useDetailMenu(actions: readonly SheetAction[], { disabled = fals
   const close = useCallback(() => setOpen(false), []);
   const available = actions.length > 0;
   // A menu whose actions all went away (the task changed under it) is closed, and does not come back by itself later.
-  useEffect(() => { if (!available) setOpen(false); }, [available]);
+  if (!available && open) setOpen(false);
   if (!available) return { button: undefined, sheet: null };
   return {
     // Quiet like the back arrow beside it: no ring (owner, 26.11.2026).
