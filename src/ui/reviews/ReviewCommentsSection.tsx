@@ -59,7 +59,12 @@ export function ReviewCommentsSection({ profileId, photo }: { profileId: string;
     else if (result.podatak === null) setHeld(waiting(scope, 'nothing'));
     else setHeld({ scope, phase: 'ready', data: appended(NOTHING, result.podatak), more: 'idle' });
   }, [scope, profileId, accountId, accountRevision]);
-  useEffect(() => { void load(); return () => { generation.current += 1; }; }, [load]);
+  useEffect(() => {
+    // Begin after the effect has installed its cleanup; the load itself publishes the waiting state.
+    let active = true;
+    void Promise.resolve().then(() => { if (active) void load(); });
+    return () => { active = false; generation.current += 1; };
+  }, [load]);
 
   const loadMore = async () => {
     const cursor = state.data.cursor;

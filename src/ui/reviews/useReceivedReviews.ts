@@ -51,7 +51,12 @@ export function useReceivedReviews(refreshRevision = 0) {
     setHeld({ scope, phase: 'ready', mode: page.mode, items: page.items, hasMore: page.hasMore, cursor: page.nextAfter, totalCount: page.totalCount,
       notListedCount: page.notListedCount, more: 'idle' });
   }, [scope, accountId, accountRevision]);
-  useEffect(() => { void load(); return () => { generation.current += 1; }; }, [load, refreshRevision]);
+  useEffect(() => {
+    // The request starts after cleanup is installed; its loading update cannot cascade from this effect.
+    let active = true;
+    void Promise.resolve().then(() => { if (active) void load(); });
+    return () => { active = false; generation.current += 1; };
+  }, [load, refreshRevision]);
 
   const loadMore = useCallback(async () => {
     const cursor = state.cursor;

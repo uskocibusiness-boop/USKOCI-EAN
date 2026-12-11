@@ -80,12 +80,13 @@ export function AgreementReviewScreen({ agreementId, accountId, accountRevision,
     });
     return () => { subscription.remove(); activeRef.current = false; };
   }, []);
+  const refreshWorkspace = workspace.refresh, workspaceBusy = workspace.busy;
   useEffect(() => {
-    if (!foreground || !resumeRequired || workspace.busy) return;
+    if (!foreground || !resumeRequired || workspaceBusy) return;
     let current = true;
-    void workspace.refresh().then(() => { if (current && activeRef.current) setResumeRequired(false); });
+    void refreshWorkspace().then(() => { if (current && activeRef.current) setResumeRequired(false); });
     return () => { current = false; };
-  }, [foreground, resumeRequired, workspace.busy, workspace.refresh]);
+  }, [foreground, resumeRequired, workspaceBusy, refreshWorkspace]);
   const context = workspace.data, receipt = context?.review;
   // Only a v2 context carries a comment policy, so a build without the flag (or a backend without D12) can never have a field.
   const commentPolicy = context?.commentPolicy ?? null, commentOn = commentPolicy !== null;
@@ -95,21 +96,20 @@ export function AgreementReviewScreen({ agreementId, accountId, accountRevision,
   const blocked = (prepared?.kind === 'invalid' ? REVIEW_COMMENT_MESSAGES[prepared.code] : null) ?? refusedNow;
   // Whom the rating is about: the Dogovor's own participant with the account the server named, and never me.
   const target = context?.targetAccountId ?? null;
-  const [person, setPerson] = useState<{ who: UcesnikProjekcija; task: string } | null>(null);
-  const personRequest = useRef(0);
+  const personKey = target ? `${accountId}:${accountRevision}:${agreementId}:${target}` : null;
+  const [person, setPerson] = useState<{ key: string; who: UcesnikProjekcija; task: string } | null>(null);
   useEffect(() => {
     if (!readAgreement || !target) return;
-    const request = ++personRequest.current;
+    let active = true;
     readAgreement().then(agreement => {
-      if (request !== personRequest.current) return;
+      if (!active) return;
       const who = agreement?.ucesnici.find(p => p.id === target && !p.viSte);
-      setPerson(who && agreement ? { who, task: readableTitle(agreement.naslov) } : null);
-    }).catch(() => { if (request === personRequest.current) setPerson(null); });
-    return () => { personRequest.current++; };
-  }, [readAgreement, target]);
+      setPerson(who && agreement && personKey ? { key: personKey, who, task: readableTitle(agreement.naslov) } : null);
+    }).catch(() => { if (active) setPerson(null); });
+    return () => { active = false; };
+  }, [readAgreement, target, personKey]);
   // "Ponovite istu ocenu" only once a save has come back unconfirmed; the first save keeps its own words while it runs.
   const [settled, setSettled] = useState(false);
-  useEffect(() => { if (attempt && !workspace.busy) setSettled(true); }, [attempt, workspace.busy]);
   // The refusal of the comment is said under the save and does not hold the screen: the person edits the comment and sends again.
   const refused = refusal !== null && workspace.error === refusal.message;
   const enabled = foreground && !resumeRequired && !workspace.loading && !workspace.busy && (!workspace.error || refused) && !workspace.uncertain;
@@ -136,7 +136,8 @@ export function AgreementReviewScreen({ agreementId, accountId, accountRevision,
         return failure('REVIEW_READBACK_REQUIRED', 'Ne možemo da vidimo da li je ocena sačuvana. Proverite to.');
       }
       return checked;
-    }, commentOn ? { settledFailure: result => !result.ok && COMMENT_REFUSALS.has(result.kod) } : undefined);
+    }, commentOn ? { settledFailure: result => !result.ok && COMMENT_REFUSALS.has(result.kod) } : undefined)
+      .then(() => { if (attemptRef.current) setSettled(true); });
   };
   const loading = workspace.loading || !foreground || resumeRequired;
   const retry = { label: attempt ? 'Proverite sačuvanu ocenu' : 'Ponovo učitajte ocenu', disabled: workspace.busy || !foreground,
@@ -157,6 +158,7 @@ export function AgreementReviewScreen({ agreementId, accountId, accountRevision,
     : context ? { kind: 'unavailable' } : { kind: 'none' };
   return <AgreementReviewPresentation backLabel={backLabel} onBack={onBack} view={view} retry={retry}
     notice={!loading && workspace.error && context && workspace.error !== refusal?.message ? workspace.error : null}
-    person={person ? { name: person.who.ime, initials: person.who.inicijali, profileId: person.who.profilId, role: roleOf?.(person.who) ?? '', task: person.task } : null}
+    person={person && person.key === personKey ? { name: person.who.ime, initials: person.who.inicijali, profileId: person.who.profilId,
+      role: roleOf?.(person.who) ?? '', task: person.task } : null}
     photo={photo} keyboardAware={commentOn} />;
 }
