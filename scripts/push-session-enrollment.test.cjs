@@ -24,7 +24,7 @@ async function exercise(source, opts={}) {
   set:async(_scope,_token,_platform,_active,rev)=>{calls.push('set:'+rev);return opts.failWrite?{ok:false}:response({active:true})},
   rotate:async()=>{calls.push('rotate');return response({active:true})}
  };
- const reconcile=new Function('scope','owned','visible','nativePushDevice','notificationPreferencesClientService','pushDeviceClientService','revokePushBeforeLogout','blocked','remember','accountId','accountRevision','sessionEpoch','setTimeout','clearTimeout', 'let pending=false,generation=0,activeTimer;'+source+';return reconcile;')(scope,owned,visible,nativePushDevice,notificationPreferencesClientService,pushDeviceClientService,revokePushBeforeLogout,blocked,remember,accountId,accountRevision,sessionEpoch,setTimeout,clearTimeout);
+ const reconcile=new Function('scope','owned','visible','foreground','nativePushDevice','notificationPreferencesClientService','pushDeviceClientService','revokePushBeforeLogout','blocked','remember','accountId','accountRevision','sessionEpoch','setTimeout','clearTimeout', 'let pending=false,generation=0,activeTimer;'+source+';return reconcile;')(scope,owned,visible,opts.foreground!==false,nativePushDevice,notificationPreferencesClientService,pushDeviceClientService,revokePushBeforeLogout,blocked,remember,accountId,accountRevision,sessionEpoch,setTimeout,clearTimeout);
  reconcile();for(let i=0;i<25;i++)await Promise.resolve();
  if(opts.twice){reconcile();for(let i=0;i<25;i++)await Promise.resolve();}
  return calls;
