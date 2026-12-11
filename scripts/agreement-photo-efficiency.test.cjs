@@ -98,6 +98,19 @@ test('uncertain upload keeps its identity and performs readback without another 
     assert.equal(f.current.capture().assetIds.length, 1);
   } finally { await unmount(r); }
 });
+test('authoritative readback clears an upload error once the same photo is READY', async () => {
+  const f = hookFixture(); f.setUpload(unknown());
+  const r = await mount(f.Host, {});
+  try {
+    f.setRead(ok(receipt({ agreementId, agreementVersion: 1, clientRequestId: uuid(11) })));
+    await RTR.act(async () => { await f.current.pick('LIBRARY'); });
+    assert.equal(f.calls.upload.length, 1);
+    assert.equal(f.calls.read.length, 1, 'the omitted command gets an exact authoritative read');
+    assert.equal(f.current.ready, true);
+    assert.equal(f.current.message, null, 'a confirmed photo must not show the earlier upload error');
+    assert.equal(f.refs.size, 1, 'the journal remains until the message attaches');
+  } finally { await unmount(r); }
+});
 test('only authoritative ABSENT permits explicit retry with the same command identity', async () => {
   const f = hookFixture(); f.setUpload(unknown());
   const r = await mount(f.Host, {});

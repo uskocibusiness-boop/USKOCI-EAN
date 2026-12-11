@@ -68,7 +68,7 @@ export function useAgreementPhotos(accountId: string, agreementId: string, agree
     }
     if (!inventory.ok) { apply({ loaded: false, items, saved: [], message: inventory.poruka }); return; }
     apply({ loaded: true, items, saved: inventory.podatak.filter(upload => !items.some(item => item.ref.clientRequestId.toLowerCase() === upload.clientRequestId.toLowerCase())),
-      ...(unknown ? { message: 'Ne znamo da li je fotografija poslata. Osvežite fotografije pre novog izbora.' } : {}) });
+      message: unknown ? 'Ne znamo da li je fotografija poslata. Osvežite fotografije pre novog izbora.' : null });
   }
   // The focus callback uses the committed `owns` and `read` (WI-40: render functions; `identity` stays the only trigger).
   const focusWork = useRef({ owns, read }); useSyncRef(focusWork, { owns, read });
