@@ -35,6 +35,9 @@ export function createReadFlights<T>() {
           if (aborted) resolve(aborted()); else reject(new Error('READ_ABORTED'));
         };
         signal?.addEventListener('abort', onAbort, { once: true });
+        // `start` dispatches before this subscriber is installed. If it synchronously
+        // caused the caller to leave, the abort event has already passed.
+        if (signal?.aborted) onAbort();
         mine.promise.then(value => { if (leave()) resolve(value); }, error => { if (leave()) reject(error); });
       });
     },
