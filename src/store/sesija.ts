@@ -13,6 +13,7 @@ export type SignOutReason = { kind: 'RESTRICTED_ACCOUNT'; revision: number };
 
 type SesijaStanje = {
   isLoaded: boolean;
+  restoreUnknown: boolean;
   session: Session | null;
   user: User | null;
   sessionEpoch: number;
@@ -23,6 +24,7 @@ type SesijaStanje = {
 
 let trenutna: SesijaStanje = {
   isLoaded: false,
+  restoreUnknown: false,
   session: null,
   user: null,
   sessionEpoch: 0,
@@ -67,24 +69,26 @@ export function inicijalizujSesiju() {
   // Auth events take precedence over the startup read. Keep the callback
   // synchronous; storage work must not hold up Supabase's event dispatch.
   supabase.auth.onAuthStateChange((event, session) => {
+    // A duplicate empty initial snapshot is not proof of sign-out while the
+    // startup read is still unresolved. A real SIGNED_OUT event remains final.
+    if (event === 'INITIAL_SESSION' && !session && trenutna.restoreUnknown) return;
     acceptSession(session, event === 'SIGNED_OUT', event === 'USER_UPDATED');
     if (event === 'SIGNED_OUT') explainSignOut(supabase.auth);
   });
 
-  let restoreTimedOut = false;
   const finishRestore = (session: Session | null) => {
     if (trenutna.sessionEpoch === restoreEpoch) acceptSession(session);
-    // WI-10 / F-314: the 8s bound only lets the person leave the splash; it is not a sign-out. A stored session that
-    // answers late is still accepted, as long as nothing else (an Auth event) has decided the session since.
-    else if (restoreTimedOut && session?.user && !trenutna.user && trenutna.sessionEpoch === restoreEpoch + 1) acceptSession(session);
   };
   // Nothing bounded this read, and the native splash gives up after four seconds, so a stalled
-  // restore handed the person a white field with a spinner and no words, no retry and no way out,
-  // for as long as it hung. Every other read in the app has a bound: 10s for auth availability,
-  // 15s for recovery, 5s for the intent write. A restore that does not answer means "signed out",
-  // which lands on the entry rather than on nothing; a late real session still arrives through
-  // onAuthStateChange, which is registered above and takes precedence.
-  const bound = setTimeout(() => { finishRestore(null); restoreTimedOut = true; }, 8000);
+  // restore handed the person a white field with a spinner and no way out. At
+  // eight seconds its outcome is UNKNOWN, not evidence of a signed-out account.
+  // A late stored session may still finish this same epoch; an explicit choice
+  // to sign in or a newer Auth event owns the next epoch instead.
+  const bound = setTimeout(() => {
+    if (trenutna.sessionEpoch !== restoreEpoch || trenutna.isLoaded) return;
+    trenutna = { ...trenutna, restoreUnknown: true };
+    obavesti();
+  }, 8000);
   const settle = (session: Session | null) => { clearTimeout(bound); finishRestore(session); };
   try {
     void supabase.auth.getSession().then(
@@ -98,6 +102,12 @@ export function inicijalizujSesiju() {
   } catch {
     settle(null);
   }
+}
+
+/** The person explicitly chooses the sign-in path after an unresolved restore. */
+export function continueToSignInAfterUnknown() {
+  if (!trenutna.restoreUnknown || trenutna.isLoaded) return;
+  acceptSession(null);
 }
 
 /** The one refusal already shown, so a repeated SIGNED_OUT for the same refusal does not show it again. */
@@ -158,6 +168,7 @@ function acceptSession(session: Session | null, signedOut = false, userUpdated =
   trenutna = {
     ...trenutna,
     isLoaded: true,
+    restoreUnknown: false,
     session,
     user: session?.user ?? null,
     sessionEpoch: trenutna.sessionEpoch + 1,

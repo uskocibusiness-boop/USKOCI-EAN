@@ -7,7 +7,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { useReducedMotion as useLaunchReducedMotion } from 'react-native-reanimated';
 import { sys } from '../ui/system/tokens';
 import { useReducedMotion, useReducedMotionRoot } from '../ui/system/motion';
-import { sesijaSada, useSesija } from '../store/sesija';
+import { continueToSignInAfterUnknown, sesijaSada, useSesija } from '../store/sesija';
 import { povratniCilj } from '../store/povratniCilj';
 import { pendingRoute } from '../store/pendingRoute';
 import { signupConfirmationIntent } from '../store/signupConfirmationIntent';
@@ -19,6 +19,7 @@ import { R46StartupHost } from '../ui/entry/R46StartupHost';
 import { r46OrdinaryRoute } from '../ui/entry/r46StartupPolicy';
 import { passwordRecoveryIntent } from '../store/passwordRecoveryIntent';
 import { T } from '../ui/Text';
+import { V2Action } from '../ui/v2/V2Action';
 import { useEntrySplashReady } from '../hooks/useEntrySplashReady';
 import { AccountClosingScreen, useAccountClosing } from '../ui/auth/AccountClosingState';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -36,7 +37,7 @@ export default function RootLayout() {
   // of the first screen already respects it, and from here the store follows every change (ui/system/motion.ts).
   useReducedMotionRoot(useLaunchReducedMotion());
   const reduced = useReducedMotion();
-  const { isLoaded, session, sessionEpoch, accountRevision, returnTargetRevision } = useSesija();
+  const { isLoaded, restoreUnknown, session, sessionEpoch, accountRevision, returnTargetRevision } = useSesija();
   const router = useRouter();
   const segments = useSegments();
   const pathname = usePathname();
@@ -129,17 +130,21 @@ export default function RootLayout() {
     };
   }, [isLoaded, routeResolved, session, sessionEpoch, accountRevision, returnTargetRevision, naOporavku, router]);
 
-  const introSkip = reduced || !r46OrdinaryRoute(pathname, routeResolved) || naOporavku || closingShown
+  const introSkip = reduced || restoreUnknown || !r46OrdinaryRoute(pathname, routeResolved) || naOporavku || closingShown
     || !!passwordRecoveryIntent.snapshot() || !!signupConfirmationIntent.snapshot();
   const content = !isLoaded ? (
       <View style={{ flex: 1, backgroundColor: sys.color.surface, justifyContent: 'center', alignItems: 'center' }}>
         {/* Same original mark and nominal size as the padded native splash. */}
         <BrandMark size={126} />
-        <View style={{ position: 'absolute', alignSelf: 'center', top: '65%', alignItems: 'center', gap: 10 }}>
-          <ActivityIndicator accessibilityLabel="Učitavanje" size="small" color={sys.color.ink} />
-          {/* A wordless white field says nothing about whether anything is happening. The restore
-              is bounded at 8s, so this sentence is never the last thing on screen for long. */}
-          {slowStart ? <T variant="copy" tone="muted">Otvaramo aplikaciju…</T> : null}
+        <View style={{ position: 'absolute', alignSelf: 'center', top: '65%', alignItems: 'center', gap: 10, paddingHorizontal: 24 }}>
+          {restoreUnknown ? <>
+            <T variant="bodyStrong" accessibilityRole="header">Proveravamo prethodnu prijavu</T>
+            <T variant="copy" tone="muted">Provera još nije završena. Možete sačekati ili otvoriti prijavu.</T>
+            <V2Action label="Otvorite prijavu" onPress={continueToSignInAfterUnknown} />
+          </> : <>
+            <ActivityIndicator accessibilityLabel="Učitavanje" size="small" color={sys.color.ink} />
+            {slowStart ? <T variant="copy" tone="muted">Otvaramo aplikaciju…</T> : null}
+          </>}
         </View>
       </View>
     ) : (
