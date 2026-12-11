@@ -69,7 +69,10 @@ export function useTaskPhotoUploads(conversationId: string | null) {
   const [batch, setBatchState] = useState<{ total: number; done: number } | null>(null);
   const setBatch = (next: { total: number; done: number } | null) => { sequence.current = next; setBatchState(next); };
   const readyInSequence = useRef(0);
-  const [visit, setVisit] = useState(0), [pollRound, setPollRound] = useState(0), [pollSpent, setPollSpent] = useState(false);
+  const [visit, setVisit] = useState(0), [pollRound, setPollRound] = useState(0);
+  const pollKey = `${visit}:${pollRound}`;
+  const [spentPollKey, setSpentPollKey] = useState<string | null>(null);
+  const pollSpent = spentPollKey === pollKey;
   const say = (text: string | null, kind: PhotoTone = 'info') => { setMessage(text); setTone(kind); };
   const owns = useCallback(() => !!accountId && sesijaSada().user?.id === accountId
     && sesijaSada().accountRevision === accountRevision, [accountId, accountRevision]);
@@ -312,7 +315,6 @@ export function useTaskPhotoUploads(conversationId: string | null) {
     return true;
   };
   const quiet = useRef(checkQuietly); useSyncRef(quiet, checkQuietly);
-  useEffect(() => { setPollSpent(false); }, [pollRound, visit]);
   useEffect(() => {
     if (!processing || !conversationId) return;
     let ticks = 0, timer: ReturnType<typeof setTimeout> | null = null, stopped = false;
@@ -320,13 +322,13 @@ export function useTaskPhotoUploads(conversationId: string | null) {
     const stop = () => { if (timer) clearTimeout(timer); timer = null; };
     const schedule = () => {
       stop(); if (stopped || !active) return;
-      if (ticks >= POLL_LIMIT) { setPollSpent(true); return; }
+      if (ticks >= POLL_LIMIT) { setSpentPollKey(pollKey); return; }
       timer = setTimeout(() => { timer = null; ticks += 1; void quiet.current().finally(() => { if (!stopped) schedule(); }); }, POLL_MS);
     };
     const subscription = AppState.addEventListener('change', state => { active = state === 'active'; if (active) schedule(); else stop(); });
     schedule();
     return () => { stopped = true; stop(); subscription.remove(); };
-  }, [processing, conversationId, visit, pollRound]);
+  }, [processing, conversationId, visit, pollRound, pollKey]);
 
   const pendingCommand = pendingShown;
   const items: TaskPhotoItem[] = [
