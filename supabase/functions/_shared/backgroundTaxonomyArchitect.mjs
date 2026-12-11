@@ -402,12 +402,6 @@ async function fetchFullCatalogTreeFromDb(rpc, signal) {
     // paged walk. Neither path may return an unverified partial result.
   }
 
-  assertActive();
-  const metaRes = await rpc('rpc_taxonomy_query_catalog_service', {
-    p_query: { operation: 'META', scope: 'ALL', limit: 1 },
-  }, signal, 3000);
-  assertActive();
-  const meta = metaRes?.ok ? metaRes.data : metaRes;
   // Admission metadata omits display/alias labels. An equal pair cannot certify
   // unchanged model input or authorize stale fallback after a failed snapshot.
   // Until the server supplies a complete content stamp, drain the current pages.
@@ -471,8 +465,16 @@ async function fetchFullCatalogTreeFromDb(rpc, signal) {
     return result;
   };
 
-  const roots = await readPages('ROOTS');
+  // META and the first ROOTS page have no input dependency. Start both reads
+  // together, then compare their identities before traversing any children.
+  const [metaRes, roots] = await Promise.all([
+    rpc('rpc_taxonomy_query_catalog_service', {
+      p_query: { operation: 'META', scope: 'ALL', limit: 1 },
+    }, signal, 3000),
+    readPages('ROOTS'),
+  ]);
   assertActive();
+  const meta = metaRes?.ok ? metaRes.data : metaRes;
   if (meta && Number.isSafeInteger(meta.catalogVersion)
       && (meta.catalogVersion !== catalogVersion
           || meta.catalogFingerprint !== catalogFingerprint)) {

@@ -193,6 +193,40 @@ test('full catalog RAM snapshot is immutable, reused and shares a single cold re
   } finally { invalidateCatalogCache(); }
 });
 
+test('paged catalog fallback starts independent META and ROOTS reads together and rejects drift', async () => {
+  const { loadFullCatalogTree, invalidateCatalogCache } =
+    await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
+  const run = async metaVersion => {
+    invalidateCatalogCache();
+    const calls = [];
+    let releaseMeta, rejectMeta, releaseRoots;
+    const rpc = (name, args) => {
+      if (name === 'rpc_taxonomy_fetch_snapshot_v1') return Promise.reject(new Error('snapshot unavailable'));
+      assert.equal(name, 'rpc_taxonomy_query_catalog_service');
+      calls.push(args.p_query.operation);
+      if (args.p_query.operation === 'META') return new Promise((resolve, reject) => { releaseMeta = resolve; rejectMeta = reject; });
+      assert.equal(args.p_query.operation, 'ROOTS');
+      return new Promise(resolve => { releaseRoots = resolve; });
+    };
+    const pending = loadFullCatalogTree(rpc);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(calls, ['META', 'ROOTS']);
+    releaseRoots({ catalogVersion: 4, catalogFingerprint: 'a'.repeat(32), operation: 'ROOTS', scope: 'ALL',
+      count: 1, nextCursor: null, items: [{ categoryId: 'leaf', parentId: null, label: 'Krečenje',
+        isLeaf: true, modes: ['ON_SITE'], aliases: [] }] });
+    if (metaVersion instanceof Error) rejectMeta(metaVersion);
+    else releaseMeta({ catalogVersion: metaVersion, catalogFingerprint: 'a'.repeat(32) });
+    return pending;
+  };
+  try {
+    const catalog = await run(4);
+    assert.equal(catalog.catalogVersion, 4);
+    assert.equal(catalog.categories[0].label, 'Krečenje');
+    await assert.rejects(run(5), /FULL_CATALOG_META_STALE/);
+    await assert.rejects(run(new Error('metadata unavailable')), /metadata unavailable/);
+  } finally { invalidateCatalogCache(); }
+});
+
 test('invalidated in-flight catalog cannot overwrite the newer snapshot or clear its pending load', async () => {
   const { loadFullCatalogTree, invalidateCatalogCache, formatFullCatalogHierarchy } =
     await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
