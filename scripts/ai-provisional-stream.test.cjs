@@ -193,6 +193,7 @@ function handlerHarness(domain, message, options = {}) {
   const calls = [], handlers = [], background = [];
   const env = { SUPABASE_URL: 'https://leqcwgzvjsxugfgzdmth.supabase.co', SUPABASE_ANON_KEY: 'public-fixture',
     SUPABASE_SERVICE_ROLE_KEY: 'server-fixture', GEMINI_API_KEY: 'provider-fixture', GEMINI_MODEL: 'gemini-3.8-flash',
+    LOCATIONIQ_ACCESS_TOKEN: options.locationToken,
     AI_PROVIDER: 'gemini', USKOCI_GEMINI_PAID_TEST_ENABLED: 'true', USKOCI_TAXONOMY_DUAL_GEMINI: String(options.singlePass === true),
     USKOCI_GEMINI_SCHEMA_MODE: options.jsonOnly ? 'json-only-v1' : options.compactSchema ? 'compact-v1' : undefined,
     USKOCI_TAXONOMY_ROLLOUT_SCOPE: 'DEV', USKOCI_TAXONOMY_ALLOWED_PROJECT_REF: 'leqcwgzvjsxugfgzdmth' };
@@ -210,6 +211,17 @@ function handlerHarness(domain, message, options = {}) {
     calls.push({ name, args });
     if (parsed.pathname === '/auth/v1/user') return json({ id: ACCOUNT });
     if (parsed.pathname === '/rest/v1/ai_conversations') return json([{ id: CONVERSATION, account_id: ACCOUNT, fact_schema_version: 'NEED_FACT_V2', status: 'OPEN' }]);
+    if (parsed.hostname === 'eu1.locationiq.com' && name === 'search' && options.areaSearchRows) {
+      assert.equal(parsed.searchParams.get('source'), 'v1n'); return json(options.areaSearchRows);
+    }
+    if (parsed.hostname === 'eu1.locationiq.com' && name === 'lookup' && options.areaLookupRows) {
+      assert.equal(parsed.searchParams.get('osm_ids'), 'R123456');
+      assert.equal(parsed.searchParams.get('polygon_geojson'), '1');
+      assert.equal(parsed.searchParams.get('polygon_threshold'), '0'); return json(options.areaLookupRows);
+    }
+    if (name === 'rpc_read_locality_boundaries_service' && options.boundaryRefs) return json(options.boundaryRefs);
+    if (name === 'rpc_store_locality_boundary_service' && options.areaLookupRows)
+      return json({sourceRef:args.p_source_ref,ready:true});
     if (parsed.hostname === 'generativelanguage.googleapis.com') {
       await options.beforeProvider?.();
       if (init.signal?.aborted) throw new Error('aborted');
@@ -226,7 +238,7 @@ function handlerHarness(domain, message, options = {}) {
     if (name === 'rpc_read_worker_ai_context_service') return json({ schemaVersion: 'WORKER_PROFILE_V1', accountId: ACCOUNT,
       conversationId: CONVERSATION, status: 'OPEN', stale: false, safety: 'ALLOW', profileStatus: 'DRAFT', revision: 1,
       candidate: { displayName: 'QA', bio: '', skills: [], location: { operatingCountryCode: 'RS', city: '', radiusKm: 0 },
-        availability: { timezone: 'Europe/Belgrade', rules: [], windows: [] }, tools: [], vehicles: [], workAreas: [] },
+        availability: { timezone: 'Europe/Belgrade', rules: [], windows: [] }, tools: [], vehicles: [], workAreas: options.ownedAreas ?? [] },
       messages: [{ role: 'USER', body: 'Zdravo', id: id(6) }] });
     if (name === 'rpc_ai_test_budget_reserve_service') return json({ admitted: true, replay: false, reservationId: id(10), code: 'AI_TEST_RESERVED' });
     if (name === 'rpc_ai_dispatch_need_turn_v2_service' || name === 'rpc_dispatch_worker_ai_turn_service') {
@@ -263,6 +275,42 @@ function handlerHarness(domain, message, options = {}) {
 }
 const parseEvents = raw => raw.split('\n\n').filter(Boolean).map(part => JSON.parse(part.slice(6)));
 const persisted = calls => calls.filter(call => /^rpc_(?:ai_)?complete_/.test(call.name));
+
+for (const scope of ['new_polygon', 'cached_polygon', 'missing_polygon']) {
+  test(`WORKER actual Edge M01: ${scope} preserves one completion and admitted geography`, async () => {
+    const area = {kind:'CITY',countryCode:'RS',label:'Kamenica',city:'Kamenica',sourceRef:'osm:relation:123456',
+      latitude:44.01,longitude:20.01,radiusKm:null};
+    const row = {osm_type:'relation',osm_id:'123456',class:'boundary',type:'administrative',lat:'44.01',lon:'20.01',
+      address:{municipality:'Kamenica',country_code:'rs'},geojson:scope==='missing_polygon'
+        ? {type:'Point',coordinates:[20.01,44.01]}
+        : {type:'Polygon',coordinates:[[[20,44],[20.02,44],[20.02,44.02],[20,44.02],[20,44]]]}};
+    const h=handlerHarness('WORKER','',{
+      text:'Radim u Kamenici.',locationToken:scope==='cached_polygon'?undefined:'synthetic-location-key',
+      ownedAreas:scope==='cached_polygon'?[area]:[],boundaryRefs:scope==='cached_polygon'?[area.sourceRef]:[],
+      areaSearchRows:[row],areaLookupRows:[row],output:{assistantMessage:'Područje je u nacrtu. Želite li još nešto da dodate?',
+        safety:'ALLOW',claimsUnperformedAction:false,biographyAction:'UNCHANGED',serviceChanges:[],
+        conversationIntent:{kind:'WORKER_AREA'},patch:{areaRequests:[{kind:'CITY',countryCode:'RS',query:'Kamenica',radiusKm:null}]}}});
+    try {
+      const response=await h.start({provisional:false}), events=parseEvents(await response.text()); await h.settle();
+      assert.equal(events.at(-1).kind,'final'); assert.equal(persisted(h.calls).length,1);
+      const completion=persisted(h.calls)[0].args.p_output;
+      assert.equal(Object.hasOwn(completion.patch,'areaRequests'),false);
+      assert.equal(Object.hasOwn(completion.patch,'bio'),false);
+      if(scope==='missing_polygon') {
+        assert.equal(completion.safety,'CLARIFY'); assert.equal(Object.hasOwn(completion.patch,'workAreas'),false);
+        assert.match(completion.assistantMessage,/Granice mesta „Kamenica“/);
+        assert.match(completion.assistantMessage,/područje rada nije promenjeno/);
+        assert.equal(h.calls.some(c=>c.name==='rpc_store_locality_boundary_service'),false);
+      } else {
+        assert.deepEqual(completion.patch.workAreas,[area]);
+        assert.equal(h.calls.filter(c=>c.name==='rpc_store_locality_boundary_service').length,scope==='cached_polygon'?0:1);
+      }
+      assert.equal(h.calls.filter(c=>c.name==='search').length,scope==='cached_polygon'?0:1);
+      assert.equal(h.calls.filter(c=>c.name==='lookup').length,scope==='cached_polygon'?0:1);
+      assert.equal(h.calls.filter(c=>c.name.startsWith('gemini-')).length,1);
+    } finally {h.restore();}
+  });
+}
 
 for (const domain of ['NEED', 'WORKER']) {
   test(`${domain} actual Edge: opted-in client sees gated provisional text before final; persistence uses the guarded message`, async () => {

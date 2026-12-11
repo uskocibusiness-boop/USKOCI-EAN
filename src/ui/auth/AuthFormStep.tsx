@@ -49,6 +49,7 @@ export type AuthFormStepProps = {
   onRetryCheck: () => void;
   onForgot: () => void;
   onPhone: () => void;
+  onGoogle?: () => void;
   /** The keyboard's "go" on the last field sends the form. */
   onSubmit: () => void;
   inputRefs?: Partial<Record<AuthFieldName, RefObject<TextInputInstance | null>>>;
@@ -101,8 +102,10 @@ export function AuthFormStep(p: AuthFormStepProps) {
         </View> : null}
       </View></RevealWhenShown> : null}
       {p.way === 'LOGIN' ? <LinkAction title={authCopy.forgot} align="end" disabled={p.busy} onPress={p.onForgot} /> : null}
-      <SocialAuthButtons disabled={p.busy} />
     </View> : null}
+
+    {!p.emailOpen && p.failure ? <T variant="note" tone="danger" accessibilityRole="alert">{p.failure}</T> : null}
+    <SocialAuthButtons disabled={p.busy} onGoogle={p.onGoogle} />
 
     {p.emailOpen && !p.signUpOpen ? <T variant="note" tone="muted">Otvaranje novih naloga trenutno nije dostupno.</T> : null}
     {signingUp && p.emailOpen && p.confirmEmail ? <T variant="note" tone="muted">Pre prve prijave potrebno je da potvrdite email.</T> : null}

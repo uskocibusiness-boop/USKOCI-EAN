@@ -21,7 +21,8 @@ import { createResearchDeadline } from '../_shared/researchDeadline.ts';
 import { readWorkerServiceModeContext, workerServiceModeSchema, workerServiceModeInstruction, workerProviderCapacitySchema, workerProviderCapacityInstruction, readWorkerProviderCapacityContext, workerProviderCapacityPromptContext, bindWorkerProviderCapacityProposals, workerProviderCapacityFailureMessage } from '../_shared/workerServiceModeContext.mjs';
 import { workerAreaFailureReply } from '../_shared/workerAreaAdmission.mjs';
 import { technicalResultReply } from '../_shared/technicalResultReply.ts';
-import { workerAreaRequestSchema, resolveWorkerAreas } from '../_shared/workerAreaResolver.mjs';
+import { workerAreaRequestSchema, resolveWorkerAreas, WORKER_AREA_LOOKUP_DEADLINE_MS } from '../_shared/workerAreaResolver.mjs';
+import { ensureWorkerCityBoundaries } from '../_shared/workerLocalityBoundary.mjs';
 import { restorePreparedCatalog, preparedCatalogEnvelope, loadFullCatalogTree, buildWorkerFullTreeTaxonomyProposals, runInBackground, getUnconsumedClarificationHint, storeClarificationHint, consumeClarificationHint } from '../_shared/backgroundTaxonomyArchitect.mjs';
 import { INTERVIEW_INTENT_HEADER, INTERVIEW_INTENT_CAPABILITY, withConversationIntentSchema,
   takeConversationIntent, intentAllowsDomain, guardInterviewIntentOutput, conversationIntentHint,
@@ -518,8 +519,16 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           output={...output,patch:independent};
           if(['ALLOW','CLARIFY'].includes(output.safety)){
             try{
+              const areaDeadline=Date.now()+WORKER_AREA_LOOKUP_DEADLINE_MS;
               const workAreas=await resolveWorkerAreas(areaRequests,{token:Deno.env.get('LOCATIONIQ_ACCESS_TOKEN'),requestJson:boundedJson,signal:completionSignal,
                 ownedAreas:ownedAreas??[]});
+              await ensureWorkerCityBoundaries(workAreas,{
+                token:Deno.env.get('LOCATIONIQ_ACCESS_TOKEN'),requestJson:boundedJson,signal:completionSignal,deadlineAt:areaDeadline,
+                readReferences:(refs:string[],timeout:number)=>rpc('rpc_read_locality_boundaries_service',{p_source_refs:refs},completionSignal,timeout),
+                storeReference:(reference:{sourceRef:string;countryCode:string;localityType:string;geometry:unknown},timeout:number)=>
+                  rpc('rpc_store_locality_boundary_service',{p_source_ref:reference.sourceRef,p_country_code:reference.countryCode,
+                    p_locality_type:reference.localityType,p_geometry:reference.geometry},completionSignal,timeout),
+              });
               // Territory is structured profile data, not a server-authored biography.
               // Preserve an independent model/user bio edit verbatim; never synthesize one.
               output={...output,patch:{...independent,workAreas}};

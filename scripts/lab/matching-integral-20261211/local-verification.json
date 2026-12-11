@@ -1,0 +1,51 @@
+{
+  "schema": "USKOCI_SQL_M01_LOCAL_VERIFICATION_V1",
+  "recorded_at_utc": "2026-12-11T20:25:16.259767+00:00",
+  "target_project_ref": "fvyqqudqvizjrxaflhex",
+  "runtime_and_test_sha256": {
+    "supabase/functions/_shared/workerLocalityBoundary.mjs": "eaed0a749568872bc1b749e4e138ae3b595754ac48727a2ae82c665ff9e553aa",
+    "supabase/functions/_shared/workerAreaResolver.mjs": "ed6e9a9e0c50d0bda59c9ab81c6f451a85a9687b03a4a8857086c850bb47c06d",
+    "supabase/functions/_shared/workerAreaAdmission.mjs": "670fdf0e3080efe45814571a4c2b7a2a906dd3658e935bc0c688080be8695288",
+    "supabase/functions/uskoci-worker-interview/index.ts": "c4e2887901d8aad43adc203081c39bdd13b9a05cd448945b7a17ef9bc38f213f",
+    "src/contracts/workerAreas.ts": "a8881413135a2ed02c94e18481619e5e18f886a3edc68356b11ef3863752c903",
+    "scripts/worker-locality-boundary.test.mjs": "7aa710a81d1a59636a7c59114afb2cf64d27c7fcbeca0fbce07148a8364351f5",
+    "scripts/ai-provisional-stream.test.cjs": "29afb154235b75492cd39fed273eeffc68709173251c4378c77b773e29893322"
+  },
+  "executions": [
+    {
+      "command": "node --test scripts/worker-locality-boundary.test.mjs scripts/worker-area-admission.test.mjs scripts/worker-regions.test.mjs scripts/wi31-worker-area-deadline.test.mjs scripts/worker-area-catalog-reply.test.cjs scripts/ai-provisional-stream.test.cjs",
+      "exit_code": 0,
+      "tests": 71,
+      "pass": 71,
+      "fail": 0,
+      "skipped": 0,
+      "todo": 0,
+      "duration_ms": 12017.743485,
+      "level": "LOCAL_SOURCE_WITH_SYNTHETIC_TRANSPORT",
+      "log_sha256": "3ab7aa51ecbca4dfa7da002c0e325d019dfa04d1359bf3144df1843bb858e150"
+    },
+    {
+      "command": "npx tsc --noEmit --pretty false",
+      "exit_code": 0,
+      "level": "LOCAL_SOURCE_TYPECHECK"
+    },
+    {
+      "command": "node scripts/lab/matching-integral-20261211/backfill-reference.mjs --input /tmp/uskoci-m01-backfill-input.json --receipt /tmp/uskoci-m01-backfill-dry-receipt.json",
+      "exit_code": 0,
+      "mode": "DRY_RUN",
+      "input_reference_count": 1,
+      "network_calls": 0,
+      "level": "OFFLINE_OPERATOR_INPUT_ADMISSION"
+    }
+  ],
+  "separate_required_evidence": {
+    "native_lab_sql": "PENDING_ROOT_EXECUTION",
+    "live_edge_rollout": "PENDING_ROOT_EXECUTION",
+    "actual_locationiq_provider": "NOT_EXECUTED",
+    "actual_gemini_provider": "NOT_EXECUTED",
+    "physical_device": "NOT_EXECUTED",
+    "full_distribution_delivery": "NOT_EXECUTED",
+    "sql_m02": "NOT_IMPLEMENTED",
+    "r10_activation": "NOT_ACTIVATED"
+  }
+}

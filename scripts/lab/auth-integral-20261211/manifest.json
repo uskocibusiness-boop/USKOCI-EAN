@@ -1,0 +1,30 @@
+{
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "sourceBodyMd5": {
+    "private.initialize_auth_account_v1(uuid,boolean)": "6db7362eb6a263db4e00f8499f557036",
+    "public.handle_uskoci_auth_user_created()": "4dcfb5da439b1373d7d1d254c601c7d0",
+    "public.rpc_complete_google_registration_v1(uuid,boolean)": "244d0c605a6a965f5ff7d4874bf1d29e"
+  },
+  "files": {
+    "preflight.sql": {
+      "bytes": 1635,
+      "sha256": "7426bb3ec775e064dadde17554ce4a24fbb71e2a912f15e898ea7c3720ae6ced"
+    },
+    "forward.sql": {
+      "bytes": 8406,
+      "sha256": "4ae6c76f0e6e1314d7105b17e1c220dc062c0e16fa11ab1d3064b415f9c82c52"
+    },
+    "rollback.sql": {
+      "bytes": 6335,
+      "sha256": "8f5c72a671bfed13dc1c44242ca192f026d23c06df246a3fb02f6bc04857bedd"
+    },
+    "readback.sql": {
+      "bytes": 2761,
+      "sha256": "ff92d8789fad2f2f7cd07cca42de4e3d2692d3f2175c5f88deadf00ad09034df"
+    },
+    "native-rollback-probe.sql": {
+      "bytes": 29064,
+      "sha256": "4d71cdfb53e97d1aa4e5d0a2aa725f7eb8da528ba913c83dbe300feb75d52be0"
+    }
+  }
+}

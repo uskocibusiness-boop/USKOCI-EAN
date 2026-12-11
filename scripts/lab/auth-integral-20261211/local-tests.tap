@@ -1,0 +1,49 @@
+✔ email and phone signup transport carries only an explicit adult declaration (190.669377ms)
+✔ new Auth users require an exact adult declaration; old users are not silently attested (3417.396818ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ Auth availability waits for foreground when mounted in background and reads once on return (188.045966ms)
+✔ logout from a protected screen does not send the next account to that screen (105.033833ms)
+✔ a fresh guest deep link after logout still resumes after sign-in (14.073132ms)
+✔ logout on the auth route clears an older pending destination (8.165472ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ an Auth command that settles after an account change releases the form busy state (233.195223ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ a recovery deep link received during a failed sign-in opens after the command settles (469.606712ms)
+✔ no executable provider commands means no social sign-in section (1.511773ms)
+✔ only a connected provider is offered and preserves its actual command (0.546516ms)
+✔ both connected providers respect the existing busy state (4.435773ms)
+✔ website describes the existing AI service profile, not retired availability (0.562336ms)
+✔ Google callback accepts only its exact native code return (2.109134ms)
+✔ Google native callbacks are scrubbed before routing and never become email confirmation (65.946882ms)
+✔ Google admission needs the explicit declaration and a loaded signed-out owner (318.171953ms)
+✔ verified Google identity is admitted before the main session is adopted (22.638669ms)
+✔ back or a different owner at each asynchronous boundary prevents main adoption (274.117605ms)
+✔ cancel, dismiss and malformed returns cannot exchange or admit an identity (120.413128ms)
+✔ unverified, anonymous, different or non-Google users cannot be admitted (80.405943ms)
+✔ failed exchange or an untrusted admission receipt never reaches the main session (86.052419ms)
+✔ one Google attempt owns the browser; completion and failure both release it (20.75426ms)
+✔ a failed or wrong main adoption is not reported as a successful sign-in (19.15153ms)
+✔ native Google transport uses native 256-bit entropy and a matching S256 verifier without persistent isolated storage (14.204698ms)
+✔ native entropy, provider exchange and environment failures never fall back to a plain or main session (71.937282ms)
+✔ a new legal version with unchanged bytes still requires its own acceptance (397.139794ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ recovery keeps a rejected password draft and clears fields for a different link (246.398786ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ recovery retires an in-flight write when a new callback arrives (87.625671ms)
+✔ a confirmed password refusal keeps the verified form available for correction (77.026346ms)
+✔ only the exact signup callback yields transient session tokens (1.853268ms)
+✔ confirmation credentials are handed over once and cleared on replacement (26.669559ms)
+✔ verified confirmation adopts exactly that account without asking for the password (14.55545ms)
+✔ unconfirmed, changed-account, and inactive callbacks cannot adopt a session (25.920775ms)
+✔ preview appears only on signup; existing submit action remains owned by auth (1.19815ms)
+✔ both existing public document choices open and close without an acceptance action (0.670107ms)
+✔ busy signup cannot open a new legal sheet even if a stale press reaches its handler (0.185635ms)
+ℹ tests 35
+ℹ suites 0
+ℹ pass 35
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4226.800273

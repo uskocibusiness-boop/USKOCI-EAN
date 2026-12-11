@@ -1,7 +1,8 @@
 import { WORKER_AREA_LIMIT, WORKER_REGIONS } from './workerRegions.ts';
 /** Signed work territory. COUNTRY is country-wide stationary work; REGION is a
  * named region or district matched by the task point's district; CITY uses
- * the same canonical locality-name match as legacy discovery, never a polygon.
+ * the provider's exact OSM locality boundary retained privately by the server.
+ * The label/rounded centre are display facts, never a name-based match.
  * A RADIUS is measured from a resolved city centre, not a home address. */
 export type WorkerArea = Readonly<{
   kind:'COUNTRY'|'REGION'|'CITY'|'RADIUS'; countryCode:'RS'; label:string;

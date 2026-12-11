@@ -1,5 +1,16 @@
 # USKOČI — jedinstveni plan dovršavanja proizvoda i objavljivanja
 
+## Nastavak posle prekinutog razgovora — 11.12.2026.
+
+**Aktuelna radna grana:** `work/lab-integral-resume-20261211`, izvedena iz neposredno proverenog GitHub HEAD-a `0838907d6481eaa84b2d37cdc908dfe4194d2531`. Ranije grane nisu prepisane. Pronađene su i očuvane prethodne nekomitovane Auth, CITY i grupne medijske izmene; nisu pretpostavljene kao već isporučene. Centralni plan ostaje jedina operativna evidencija.
+
+**Auth/18+ — SOURCE + LOCAL + LAB_NATIVE:** kompletan Google native PKCE transport i povrat ostaju izolovani do serverske potvrde identiteta, deklaracije punoletstva i account admission potvrde; tek tada postojeći session owner preuzima sesiju. Google koristi isti pregled pravnih dokumenata kao email registracija; ne izmišlja pravno prihvatanje. Novi Auth trigger odbija odsutnu/lažnu/string deklaraciju kod obične registracije, a Google identitet bez deklaracije ostaje bez marketplace profila do sopstvenog autorizovanog RPC-a. Metadata ne aktivira usluge. Povezani lokalni Auth/legal/recovery skup **35/35 PASS**. Native preflight, forward→behavioral→rollback→replay proba i trajni forward/readback prošli su na LAB-u, uz Auth=0 i bez spoljnih poziva. Prva proba je ispravno odbijena zato što je sintetički profile-update fixture ostavio authenticated claims posle RESET ROLE; ispravljen je fixture kontekst, zaštita produkcionog writer-a nije menjana. Tačan izvor i dokaz: `scripts/lab/auth-integral-20261211/`. Google provider, email isporuka i uređaj još nisu kvalifikovani.
+
+**SQL-M01 — SOURCE + LOCAL + LAB_NATIVE:** CITY koristi tačan OSM identitet i nepromenljivu stvarnu Polygon/MultiPolygon referencu, a geografsko poklapanje potvrđenu privatnu Need tačku kroz PostGIS ST_Covers. Ista imena mesta/javni zaokruženi pin nisu dokaz pripadnosti. Sačuvani su REGION/RADIUS/COUNTRY/REMOTE, V2 matcher i pravila prijema. **71/71 lokalnih testova PASS**; native proba uključuje granice/rupe, istoimena mesta, signed Worker Prepare→Save, potvrđeni pin i canonical Need draft, rollback/replay. Trajni forward i readback prošli su na LAB-u. Nema LocationIQ/Gemini poziva niti fizičkog dokaza. Tačan paket/dokazi: `scripts/lab/matching-integral-20261211/`. Povezani Worker Edge prenos se vodi zasebno.
+
+**Preostalo u ovom ciklusu:** grupni PHOTO/VOICE SQL→Edge→klijent i R10, M02 originalni skup primalaca uz R13 merenje, profilni UI checkpoint, spojeni regression/build i sve preostale važeće ROOT/WI granice. Ni prethodni APK ni pojedinačni lokalni test ne dokazuju nov izvor ili završetak proizvoda.
+
+
 ## Integralni nastavak sa potvrđenog APK checkpointa — 11.12.2026.
 
 Rad polazi od potvrđenog `8b2884e0cd769a31073c93bdf824ad044bdb2b4d`, na novoj grani `work/lab-integral-finalization-20261211`. Vlasnikov nalog potvrđuje LAB `fvyqqudqvizjrxaflhex` kao izvršno okruženje i DEV `leqcwgzvjsxugfgzdmth` isključivo za čitanje. Raniji odeljci su istorijska evidencija; ovaj odeljak beleži nove izvršene rezultate.

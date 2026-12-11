@@ -1,0 +1,38 @@
+{
+  "agent": "matching_integral",
+  "recorded_at_utc": "2026-12-11T20:25:16.259767+00:00",
+  "scope": "Delegated semantic reading, not a claim of reading the entire repository",
+  "documents": [
+    {
+      "path": "docs/plan/ROOT_MASTER_KOMANDA.md",
+      "sha256": "2504815246b88301dc67aa1d7f95f852a2b8b8a76f4f5cc606af2aa2417056f0",
+      "complete_ranges": [
+        [
+          2201,
+          4400
+        ]
+      ],
+      "context": "Additional operative introduction and relevant current matching instructions read separately; other ROOT ranges owned by root and sibling agent."
+    },
+    {
+      "path": "docs/plan/CODEX_PLAN_RADA.md",
+      "sha256": "847fafff669614f4da2ba34e18d700452bd3f5b5905788b5ac52e8f2a489df5a",
+      "complete_ranges": [
+        [
+          5001,
+          7500
+        ]
+      ],
+      "context": "All lines read semantically; tool-output truncation gaps were reread separately, not counted from search or hashes."
+    }
+  ],
+  "semantic_constraints": [
+    "Latest owner decisions and current handoff supersede historic execution permissions and branches. DEV remains read-only in this session.",
+    "Preserve one authorized geographic matcher and D08 start-location policy; AREA_BASED uses its declared confirmed serviceArea when present.",
+    "Do not infer ability from biography, city labels, public rounded points, or models; no second matching system.",
+    "Preserve V2 categories, service modes, authenticated signed review/save, source/revision and idempotency.",
+    "No historical dual/background post-save classification, retired worker calendar or price/term negotiation restoration.",
+    "Source, local tests, native SQL, live Edge, provider and physical-device evidence remain distinct.",
+    "SQL-M02 original publication membership requires coherent authoritative inputs and current eligibility revalidation; no timestamp-only or delayed snapshot substitute."
+  ]
+}
