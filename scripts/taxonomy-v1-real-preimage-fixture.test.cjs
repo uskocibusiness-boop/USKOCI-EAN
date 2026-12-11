@@ -1,8 +1,9 @@
 'use strict';
 
-// Local fixture stage for the larger R10 cutover. It deliberately installs the
-// captured DEV SQL bodies, rather than the dummy signatures used by the narrow
-// retirement test. R10 and Worker integrated replay are separate pending work.
+// Local fixture stage for the larger R10 cutover. It installs captured SQL bodies
+// and replays taxonomy, Worker, WI62 relation/trigger and R10 definition changes.
+// The reduced relation catalog cannot evaluate a live closure digest or prove a
+// promotion package; it checks exact definitions, ACLs and rollback structure.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -19,6 +20,7 @@ const retirement = read('scripts/sql/taxonomy_v1_triage_retirement_20261211.cand
 const worker = read('scripts/sql/worker_v2_review_activation_integrated_20261211.candidate.sql');
 const workerRollback = read('scripts/sql/worker_v2_review_activation_integrated_20261211.rollback.sql');
 const wi62 = read('scripts/sql/wi62_taxonomy_pending_retirement_20261210.candidate.sql');
+const wi62Rollback = read('scripts/sql/wi62_taxonomy_pending_retirement_20261210.rollback.sql');
 const r10Current = read('scripts/sql/r10_current_taxonomy_retirement_digest.fixture.sql');
 const r10Wi62 = read('scripts/sql/r10_wi62_taxonomy_retirement_digest.fixture.sql');
 const md5 = source => crypto.createHash('md5').update(source).digest('hex');
@@ -98,6 +100,27 @@ const r10Rows = r10Files.map(([signature, file]) => {
   assert.equal(md5(definition), entry.md5, `R10 captured file drift: ${signature}`);
   return { signature, definition, acl: entry.aclRaw, md5: entry.md5 };
 });
+const wi62Names = [
+  'closure_redaction_relations_v5', 'closure_redaction_scope_v5', 'closure_redaction_patch_v5',
+  'closure_taxonomy_inventory_v1', 'closure_taxonomy_patch_v1',
+  'taxonomy_pending_saved_event_v1', 'taxonomy_reconcile_pending_reviews_v1',
+  'closure_taxonomy_owner_immutable_v1', 'closure_guard_owned_write',
+];
+const wi62Rows = wi62Names.map(name => {
+  const entry = manifest.entries.find(item => item.schema === 'private' && item.name === name);
+  assert.ok(entry, `missing WI62 snapshot: ${name}`);
+  const definition = fs.readFileSync(path.join(snapshotDir, entry.file), 'utf8');
+  assert.equal(md5(definition), entry.md5, `WI62 captured file drift: ${name}`);
+  const signature = entry.identity.replace(/\b[a-z][a-z_0-9]* (?=(?:uuid|text|jsonb|integer|bigint|boolean|timestamp with time zone))/g, '');
+  return { signature, definition, acl: entry.aclRaw, md5: entry.md5 };
+});
+const wi62ForwardDdl = wi62.slice(wi62.indexOf('drop trigger taxonomy_pending_need_save_v1'),
+  wi62.indexOf('do $postflight$ begin'));
+const wi62RollbackDdl = wi62Rollback.slice(wi62Rollback.indexOf('create table private.work_taxonomy_pending_control_v1'),
+  wi62Rollback.indexOf('do $postflight$ begin'));
+const wi62Preflight = wi62.slice(wi62.indexOf('do $preflight$ begin'),wi62.indexOf('end $preflight$;')+'end $preflight$;'.length);
+const wi62RollbackPreflight = wi62Rollback.slice(wi62Rollback.indexOf('do $preflight$ begin'),
+  wi62Rollback.indexOf('end $preflight$;')+'end $preflight$;'.length);
 const r10PostMd5 = {
   current: ['f175e498d73f575cb7049ce3596ddb38', '01e693496bb99aac389b356ee547e8df'],
   wi62: ['f290de02aeb811cb26ffe6196f1e333b', '24bd95224ca8271551dab7810cf12f9f'],
@@ -155,6 +178,61 @@ async function installR10(db) {
     await db.exec(`${row.definition};`);
     await restoreAcl(db, row);
   }
+}
+
+async function installWi62Pending(db) {
+  for (const row of wi62Rows) {
+    await db.exec(`${row.definition};`);
+    await restoreAcl(db, row);
+  }
+  await db.exec(`CREATE TABLE private.ai_task_review_commands(id uuid, state text);
+    CREATE TABLE private.worker_ai_saves(id uuid);
+    CREATE TABLE private.closure_dataset_catalog_v5(data_class text primary key, relations text[] not null);
+    INSERT INTO private.closure_dataset_catalog_v5 VALUES
+      ('COMMAND_LEDGERS',ARRAY['private.work_taxonomy_review_outbox_v1','private.work_taxonomy_pending_reviews_v1',
+        'private.work_taxonomy_gemini_turn_hints_v1']::text[]);`);
+  const tableDdl = wi62RollbackDdl.slice(0, wi62RollbackDdl.indexOf('update private.closure_dataset_catalog_v5'));
+  await db.exec(tableDdl);
+  await db.exec(`CREATE TRIGGER taxonomy_pending_need_save_v1 AFTER INSERT OR UPDATE OF state ON private.ai_task_review_commands
+    FOR EACH ROW EXECUTE FUNCTION private.taxonomy_pending_saved_event_v1();
+    CREATE TRIGGER taxonomy_pending_worker_save_v1 AFTER INSERT ON private.worker_ai_saves
+    FOR EACH ROW EXECUTE FUNCTION private.taxonomy_pending_saved_event_v1();`);
+}
+
+async function wi62Structure(db) {
+  const result = await db.query(`SELECT
+    (SELECT count(*)::int FROM pg_class WHERE oid IN (to_regclass('private.work_taxonomy_pending_control_v1'),
+      to_regclass('private.work_taxonomy_pending_reviews_v1'))) tables,
+    (SELECT count(*)::int FROM pg_trigger WHERE NOT tgisinternal AND tgname IN
+      ('taxonomy_pending_need_save_v1','taxonomy_pending_worker_save_v1','closure_f01_immutable','closure_f01_owned')) triggers,
+    (SELECT count(*)::int FROM private.closure_dataset_catalog_v5 WHERE
+      'private.work_taxonomy_pending_reviews_v1'=ANY(relations)) catalog_rows,
+    (SELECT count(*)::int FROM pg_class WHERE oid IN (to_regclass('private.work_taxonomy_pending_control_v1'),
+      to_regclass('private.work_taxonomy_pending_reviews_v1')) AND relrowsecurity) rls_tables`);
+  return result.rows[0];
+}
+
+async function wi62Metadata(db) {
+  const result = await db.query(`SELECT jsonb_build_object(
+    'relations',(SELECT jsonb_agg(jsonb_build_array(c.relname,c.relacl::text,c.relrowsecurity,c.relforcerowsecurity)
+      ORDER BY c.relname) FROM pg_class c WHERE c.oid IN
+      (to_regclass('private.work_taxonomy_pending_control_v1'),to_regclass('private.work_taxonomy_pending_reviews_v1'))),
+    'columns',(SELECT jsonb_agg(jsonb_build_array(c.relname,a.attname,format_type(a.atttypid,a.atttypmod),a.attnotnull)
+      ORDER BY c.relname,a.attnum) FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid WHERE c.oid IN
+      (to_regclass('private.work_taxonomy_pending_control_v1'),to_regclass('private.work_taxonomy_pending_reviews_v1'))
+      AND a.attnum>0 AND NOT a.attisdropped),
+    'constraints',(SELECT jsonb_agg(jsonb_build_array(c.relname,x.conname,pg_get_constraintdef(x.oid))
+      ORDER BY c.relname,x.conname) FROM pg_constraint x JOIN pg_class c ON c.oid=x.conrelid WHERE c.oid IN
+      (to_regclass('private.work_taxonomy_pending_control_v1'),to_regclass('private.work_taxonomy_pending_reviews_v1'))),
+    'triggers',(SELECT jsonb_agg(jsonb_build_array(t.tgname,pg_get_triggerdef(t.oid)) ORDER BY t.tgname)
+      FROM pg_trigger t WHERE NOT t.tgisinternal AND t.tgname IN
+      ('taxonomy_pending_need_save_v1','taxonomy_pending_worker_save_v1','closure_f01_immutable','closure_f01_owned')),
+    'indexes',(SELECT jsonb_agg(pg_get_indexdef(i.indexrelid) ORDER BY c.relname)
+      FROM pg_index i JOIN pg_class c ON c.oid=i.indexrelid WHERE i.indrelid IN
+      (to_regclass('private.work_taxonomy_pending_control_v1'),to_regclass('private.work_taxonomy_pending_reviews_v1'))),
+    'catalog',(SELECT relations FROM private.closure_dataset_catalog_v5 WHERE data_class='COMMAND_LEDGERS')
+  ) metadata`);
+  return result.rows[0].metadata;
 }
 
 async function assertClosedGates(db) {
@@ -305,6 +383,53 @@ test('full WI62 R10 digest definitions compose with four retired taxonomy signat
       await db.exec('COMMIT;');
       await assertClosedGates(db);
       assert.deepEqual(await state(db, r10Rows), before, `WI62 branch restored, cycle ${cycle + 1}`);
+    }
+  } finally { await db.close(); }
+});
+
+test('taxonomy, Worker and WI62 pending structure replay atomically with full captured closure bodies', async () => {
+  const db = await fixture();
+  try {
+    await installWorker(db);
+    await installR10(db);
+    await installWi62Pending(db);
+    await assertClosedGates(db);
+    const all = [...rows,...workerRows,...r10Rows,...wi62Rows];
+    const before = await state(db,all);
+    const metadata = await wi62Metadata(db);
+    assert.deepEqual(await wi62Structure(db),{tables:2,triggers:4,catalog_rows:1,rls_tables:2});
+    for (const row of wi62Rows) {
+      const actual=before.find(([signature])=>signature===row.signature)[1];
+      assert.deepEqual(actual,{body_md5:row.md5,acl:row.acl,owner:'postgres'},row.signature);
+    }
+    for (let cycle=0;cycle<2;cycle++) {
+      await db.exec(wi62Preflight);
+      await db.exec('BEGIN;');
+      await db.exec(semanticDdl);
+      await db.exec(workerDdl);
+      await db.exec(wi62ForwardDdl);
+      for (const definition of r10Definitions(r10Wi62)) await db.exec(definition);
+      await db.exec(retirementFullDdl);
+      await db.exec('COMMIT;');
+      await assertClosedGates(db);
+      assert.deepEqual(await wi62Structure(db),{tables:0,triggers:0,catalog_rows:0,rls_tables:0});
+      for (const signature of [...retired,'private.taxonomy_pending_saved_event_v1()',
+        'private.taxonomy_reconcile_pending_reviews_v1(integer)'])
+        assert.equal((await db.query('SELECT to_regprocedure($1) oid',[signature])).rows[0].oid,null,signature);
+      const after=await state(db,r10Rows);
+      for (const [index,row] of r10Rows.entries())
+        assert.equal(after[index][1].body_md5,r10PostMd5.wi62[index],row.signature);
+
+      await db.exec(wi62RollbackPreflight);
+      await db.exec('BEGIN;');
+      await db.exec(wi62RollbackDdl);
+      await db.exec(workerRollbackDdl);
+      for (const row of rows) { await db.exec(`${row.definition};`); await restoreAcl(db,row); }
+      await db.exec('COMMIT;');
+      await assertClosedGates(db);
+      assert.deepEqual(await wi62Structure(db),{tables:2,triggers:4,catalog_rows:1,rls_tables:2});
+      assert.deepEqual(await wi62Metadata(db),metadata,`WI62 relation/trigger/ACL shape, cycle ${cycle+1}`);
+      assert.deepEqual(await state(db,all),before,`captured SQL and ACL, cycle ${cycle+1}`);
     }
   } finally { await db.close(); }
 });

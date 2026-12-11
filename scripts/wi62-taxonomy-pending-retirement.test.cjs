@@ -46,6 +46,8 @@ test('rollback restores the original closure definitions, private ACL, and trigg
   assert.match(rollback, /create trigger taxonomy_pending_worker_save_v1/);
   assert.match(rollback, /create trigger closure_f01_immutable/);
   assert.match(rollback, /create trigger closure_f01_owned/);
+  assert.match(rollback, /revoke all on function private\.taxonomy_pending_saved_event_v1\(\) from public, anon, authenticated, service_role/);
+  assert.match(rollback, /revoke all on function private\.taxonomy_reconcile_pending_reviews_v1\(integer\) from public, anon, authenticated, service_role/);
   assert.match(rollback, /having count\(\*\)=147/);
   assert.match(rollback, /array_position\(relations,'private\.work_taxonomy_review_outbox_v1'\)/);
   assert.match(rollback, /WI62P_ROLLBACK_R10_GATES_NOT_CLOSED/);

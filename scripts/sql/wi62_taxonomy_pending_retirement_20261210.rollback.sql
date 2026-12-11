@@ -524,6 +524,10 @@ BEGIN
  SELECT count(*)::integer INTO v_count FROM ins;
  RETURN v_count;
 END $function$;
+revoke all on function private.taxonomy_pending_saved_event_v1() from public, anon, authenticated, service_role;
+grant execute on function private.taxonomy_pending_saved_event_v1() to postgres;
+revoke all on function private.taxonomy_reconcile_pending_reviews_v1(integer) from public, anon, authenticated, service_role;
+grant execute on function private.taxonomy_reconcile_pending_reviews_v1(integer) to postgres;
 create trigger taxonomy_pending_need_save_v1 after insert or update of state on private.ai_task_review_commands for each row execute function private.taxonomy_pending_saved_event_v1();
 create trigger taxonomy_pending_worker_save_v1 after insert on private.worker_ai_saves for each row execute function private.taxonomy_pending_saved_event_v1();
 do $postflight$ begin
