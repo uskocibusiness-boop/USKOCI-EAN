@@ -253,7 +253,9 @@ test('G: active Worker prompt requires ON_SITE/BOTH work coverage and keeps REMO
   assert.match(scope.prompt,/Existing description: never silently rewrite or delete it; if confirmed service scope changes and text becomes stale, offer a targeted revision for consent/);
   assert.match(scope.prompt,/edit services only through serviceChanges/);
   assert.match(scope.prompt,/NO fixed order for services, execution mode, territory or bio/);
-  assert.match(scope.prompt,/Weekly working days\/hours and manual availability are retired; never ask, write or claim to have saved them/);
+  assert.match(scope.prompt,/TERMINI: Nedeljna\/ručna dostupnost nije deo profila ni preporuka\. Ne pitajte\/upisujte raspored/);
+  assert.doesNotMatch(scope.prompt,/Weekly working days\/hours and manual availability are retired/,
+    'the retired schedule rule is supplied once by workerConversationInstruction');
   assert.match(scope.prompt,/friendly, capable business conversation—not onboarding paperwork/);
   assert.doesNotMatch(scope.prompt,/Priorities: offered services, genuinely unclear execution/);
 });
