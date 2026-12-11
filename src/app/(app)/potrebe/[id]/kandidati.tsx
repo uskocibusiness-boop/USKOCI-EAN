@@ -30,6 +30,11 @@ const NO_ROWS: KandidatProjekcija[] = [];
 const STALE_REVIEW_MESSAGE = 'Zadatak se upravo promenio. Učitajte prijave ponovo.';
 const NOT_SAVED_ON_DEVICE = 'Izbor nije poslat jer zahtev nije pouzdano sačuvan na telefonu. Proverite stanje pre ponovnog pokušaja.';
 const NOT_RETIRED_ON_DEVICE = 'Izbor je potvrđen, ali zapis na telefonu još nije uklonjen. Možete otvoriti Dogovor ili ponoviti proveru.';
+const newSession = () => ({ pending: null as Pending | null, viewed: new Map<string, Viewed>(), navigated: false,
+  active: AppState.currentState !== 'background' && AppState.currentState !== 'inactive', focused: false,
+  focusToken: 0, readRevision: 0, reading: false, compare: false, hardReload: false, resetting: false, notice: null as string | null,
+  targetHandled: false, targetViewed: false, targetMissing: false, targetIncomplete: false });
+type Session = ReturnType<typeof newSession>;
 
 /** Reconcile only the immutable pending intent. A refreshed candidate list is
  * not a command receipt, and this helper never calls the selection writer. */
@@ -86,19 +91,28 @@ export default function Kandidati() {
   const params = useLocalSearchParams<{ id?: string; prijavaId?: string }>();
   const id = typeof params.id === 'string' ? params.id : undefined;
   const focusId = typeof params.prijavaId === 'string' && uuid(params.prijavaId) ? params.prijavaId.toLowerCase() : null;
-  const izvor = useIzvor(), router = useRouter();
+  const izvor = useIzvor();
   const { user, accountRevision } = useSesija();
-  const session = useMemo(() => ({ pending: null as Pending | null, viewed: new Map<string, Viewed>(), navigated: false,
-    active: AppState.currentState !== 'background' && AppState.currentState !== 'inactive', focused: false,
-    focusToken: 0, readRevision: 0, reading: false, compare: false, hardReload: false, resetting: false, notice: null as string | null,
-    targetHandled: false, targetMissing: false, targetIncomplete: false }), [id, focusId, izvor, user?.id, accountRevision]);
-  const [, render] = useState(0), [resume, setResume] = useState(0);
-  const currentAccount = useCallback(() => !!user?.id && sesijaSada().user?.id === user.id &&
-    sesijaSada().accountRevision === accountRevision, [user?.id, accountRevision]);
+  return <OwnedKandidati key={`${user?.id ?? ''}:${accountRevision}:${id ?? ''}:${focusId ?? ''}`} id={id} focusId={focusId}
+    izvor={izvor} accountId={user?.id} accountRevision={accountRevision} />;
+}
+function OwnedKandidati({ id, focusId, izvor, accountId, accountRevision }: {
+  id: string | undefined; focusId: string | null; izvor: Izvor; accountId: string | undefined; accountRevision: number;
+}) {
+  const router = useRouter();
+  // Async work owns the mutable lease. Render sees only an explicit snapshot.
+  const [session, setSession] = useState(newSession);
+  const lease = useRef<Session>({ ...session });
+  const publish = useCallback(() => setSession({ ...lease.current,
+    pending: lease.current.pending ? { ...lease.current.pending } : null,
+    viewed: new Map([...lease.current.viewed].map(([key, value]) => [key, { ...value }])) }), []);
+  const [resume, setResume] = useState(0);
+  const currentAccount = useCallback(() => !!accountId && sesijaSada().user?.id === accountId &&
+    sesijaSada().accountRevision === accountRevision, [accountId, accountRevision]);
   const [opened, setOpened] = useState<{ data: Loaded; candidate: KandidatProjekcija } | null>(null);
   // The order chosen on the list outlives opening one offer and coming back; it belongs to this Task and
   // this account only, and it is a view of rows already read, never a new request.
-  const sortScope = `${id ?? ''}:${user?.id ?? ''}:${accountRevision}`;
+  const sortScope = `${id ?? ''}:${accountId ?? ''}:${accountRevision}`;
   const [sorted, setSorted] = useState<{ scope: string; sort: CandidateSort } | null>(null);
   const sort = sorted?.scope === sortScope ? sorted.sort : 'ARRIVAL';
   // Paged builds only. The order by price and the comparison are only right over every application: while either is on, the rest of the set is read, a page at a time and up to a bound.
@@ -114,59 +128,61 @@ export default function Kandidati() {
   const seen = Array.from(session.viewed, ([key, view]) => view.state === 'CONFIRMED' ? key : '').filter(Boolean).sort().join('|');
   const viewed = useMemo(() => new Set(seen ? seen.split('|') : []), [seen]);
   useFocusEffect(useCallback(() => {
-    session.focused = true; session.focusToken++; render(v => v + 1);
-    return () => { session.focused = false; };
-  }, [session]));
+    lease.current.focused = true; lease.current.focusToken++; publish();
+    return () => { lease.current.focused = false; publish(); };
+  }, [publish]));
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
       const active = state === 'active';
-      if (session.active === active) return;
-      session.active = active; session.focusToken++; session.readRevision++; session.reading = false;
+      if (lease.current.active === active) return;
+      lease.current.active = active; lease.current.focusToken++; lease.current.readRevision++; lease.current.reading = false;
+      if (!active && lease.current.targetViewed) lease.current.targetHandled = true;
       // Private offer/profile/confirmation sheets leave with this visit. A dispatched command is
       // still owned by its original pending record and is reconciled after the next current read.
       setOpened(null);
-      if (active) setResume(value => value + 1); else render(value => value + 1);
+      publish();
+      if (active) setResume(value => value + 1);
     });
     return () => subscription.remove();
-  }, [session]);
+  }, [publish]);
   const read = useCallback(async (): Promise<Ishod<Loaded>> => {
-    const generation = ++session.readRevision, token = session.focusToken; session.reading = true;
-    session.navigated = false;
-    const hard = session.hardReload; session.hardReload = false;
-    if (!id) { session.reading = false; return { ok: false, kod: 'UNAVAILABLE', poruka: 'Ovaj zadatak više nije dostupan. Vratite se na zadatke.' }; }
+    const generation = ++lease.current.readRevision, token = lease.current.focusToken; lease.current.reading = true;
+    lease.current.navigated = false;
+    const hard = lease.current.hardReload; lease.current.hardReload = false;
+    if (!id) { lease.current.reading = false; return { ok: false, kod: 'UNAVAILABLE', poruka: 'Ovaj zadatak više nije dostupan. Vratite se na zadatke.' }; }
     try {
-      const stillCurrent = () => generation === session.readRevision && token === session.focusToken && session.focused && session.active && currentAccount();
-      if (!stillCurrent() || !user?.id)
+      const stillCurrent = () => generation === lease.current.readRevision && token === lease.current.focusToken && lease.current.focused && lease.current.active && currentAccount();
+      if (!stillCurrent() || !accountId)
         return { ok: false, kod: 'STALE_READ', poruka: 'Osvežite pa pokušajte ponovo.' };
-      session.notice = null;
-      if (!session.pending) {
+      lease.current.notice = null;
+      if (!lease.current.pending) {
         // Recover the exact old identity before any current task/list read. A
         // new mount, Auth session or candidate revision never allocates a key.
         try {
-          const stored = await selectionCommandJournal.load(user.id, id, stillCurrent);
-          if (!stillCurrent() || session.pending) return { ok: false, kod: 'STALE_READ', poruka: 'Ponovo otvorite prijave.' };
+          const stored = await selectionCommandJournal.load(accountId, id, stillCurrent);
+          if (!stillCurrent() || lease.current.pending) return { ok: false, kod: 'STALE_READ', poruka: 'Ponovo otvorite prijave.' };
           if (stored.state === 'CORRUPT') return { ok: false, kod: 'SELECTION_COMMAND_JOURNAL_INVALID',
             poruka: 'Sačuvani izbor na telefonu nije moguće pročitati. Proverite svoje Dogovore; novi izbor još nije otvoren.' };
-          if (stored.state === 'PRESENT') session.pending = { command: stored.record.command, need: null, candidate: null,
+          if (stored.state === 'PRESENT') lease.current.pending = { command: stored.record.command, need: null, candidate: null,
             result: stored.record.version === 2 ? stored.record.refusal : null, inFlight: false, reconciled: false };
         } catch { return { ok: false, kod: 'SELECTION_COMMAND_JOURNAL_READ_FAILED',
           poruka: 'Ne možemo da proverimo sačuvani izbor na telefonu. Pokušajte ponovo.' }; }
       }
-      const request = session.pending;
+      const request = lease.current.pending;
       let selectionChecked = false;
       if (request && !request.inFlight) {
         // Resolve the accepted choice first. A stale, empty or unavailable list
         // cannot hide its committed receipt. Only the owned reviewed title is
         // reused below; the recovered view opens the current Agreement itself.
-        const recovered = await recoverPendingSelection(request.command, { accountId: user.id, accountRevision },
-          () => stillCurrent() && session.pending === request && !request.inFlight);
+        const recovered = await recoverPendingSelection(request.command, { accountId: accountId, accountRevision },
+          () => stillCurrent() && lease.current.pending === request && !request.inFlight);
         if (!recovered.ok) return recovered;
         selectionChecked = true;
         if (recovered.podatak) {
-          const retired = await retirePendingSelection(request.command, user.id,
-            () => stillCurrent() && session.pending === request && !request.inFlight);
-          if (!stillCurrent() || session.pending !== request) return { ok: false, kod: 'STALE_READ', poruka: 'Ponovo otvorite prijave.' };
-          if (!retired) session.notice = NOT_RETIRED_ON_DEVICE;
+          const retired = await retirePendingSelection(request.command, accountId,
+            () => stillCurrent() && lease.current.pending === request && !request.inFlight);
+          if (!stillCurrent() || lease.current.pending !== request) return { ok: false, kod: 'STALE_READ', poruka: 'Ponovo otvorite prijave.' };
+          if (!retired) lease.current.notice = NOT_RETIRED_ON_DEVICE;
           request.result = { ok: true, podatak: recovered.podatak }; request.reconciled = true;
           return { ok: true, podatak: { need: request.need, candidates: NO_ROWS, receipt: recovered.podatak } };
         }
@@ -174,9 +190,9 @@ export default function Kandidati() {
       // An unavailable or changed list cannot replace a saved request with a
       // new choice. The recovery-only view does not invent its old offer.
       const recoveryOnly = (message: string): Ishod<Loaded> => {
-        if (!stillCurrent() || session.pending !== request || !request || !selectionChecked || request.inFlight)
+        if (!stillCurrent() || lease.current.pending !== request || !request || !selectionChecked || request.inFlight)
           return { ok: false, kod: 'READ_FAILED', poruka: message };
-        request.reconciled = true; session.notice = message;
+        request.reconciled = true; lease.current.notice = message;
         return { ok: true, podatak: { need: null, candidates: NO_ROWS, receipt: null } };
       };
       let need: PotrebaProjekcija | null, candidates: KandidatProjekcija[];
@@ -192,7 +208,7 @@ export default function Kandidati() {
       // Never combine independent reads from different current Need revisions.
       if (candidates.some(k => k.potrebaRevizija !== need!.revizija)) return request ? recoveryOnly(STALE_REVIEW_MESSAGE)
         : { ok: false, kod: 'STALE_REVIEW_REQUIRED', poruka: STALE_REVIEW_MESSAGE };
-      if (!stillCurrent() || session.pending !== request)
+      if (!stillCurrent() || lease.current.pending !== request)
         return { ok: false, kod: 'STALE_READ', poruka: 'Osvežite pa pokušajte ponovo.' };
       if (request && selectionChecked && !request.inFlight) {
         // No saved receipt is only a snapshot observation. The old request stays
@@ -206,56 +222,66 @@ export default function Kandidati() {
           if (exact) { request.need = need; request.candidate = exact; }
         }
       }
-      const result = session.pending?.result;
+      const result = lease.current.pending?.result;
       return { ok: true, podatak: { need, candidates: pager ? NO_ROWS : candidates, receipt: result?.ok ? result.podatak : null } };
     } catch { return { ok: false, kod: 'READ_FAILED', poruka: 'Prijave trenutno nije moguće učitati. Proverite vezu i pokušajte ponovo.' }; }
-    finally { if (generation === session.readRevision) session.reading = false; }
-  }, [id, izvor, session, currentAccount, resume, pager, user?.id, accountRevision]);
+    finally { if (generation === lease.current.readRevision) { lease.current.reading = false; publish(); } }
+  }, [id, izvor, currentAccount, resume, pager, accountId, accountRevision, publish]);
   const editor = useOwnedEditor(read), data = editor.data;
   // The applications on screen: the whole list's rows, or (paged) what the pager holds for this task.
   const shownRows = paged ? paged.rows : data?.candidates ?? NO_ROWS;
   const pending = session.pending;
-  const candidate = pending ? pending.candidate : (opened?.data === data ? opened.candidate : null);
+  // The notification target is part of the current read, not another mutable
+  // screen command. Keep its sheet derived until Back explicitly dismisses it.
+  const autoCandidate = focusId && !session.targetHandled && !pending && session.focused && session.active && !session.reading &&
+    !editor.busy && !editor.loading && data?.need && shownRows.every(row => row.potrebaRevizija === data.need!.revizija)
+    ? shownRows.find(row => row.prijavaId.toLowerCase() === focusId && row.stanje !== 'WITHDRAWN') ?? null : null;
+  const candidate = pending ? pending.candidate : (opened?.data === data ? opened.candidate : autoCandidate);
   // F05: a candidate is a person; the server resolves the safety target before bezbednost opens.
   const safety = useSafetyEntry(candidate?.radnikProfilId, { needId: id ?? null });
   // Your own name and photo for "Dogovoreno!", read while an offer is open (see `useOwnIdentity`).
-  const own = useOwnIdentity(!!candidate, user?.id);
+  const own = useOwnIdentity(!!candidate, accountId);
   const focusToken = session.focusToken, readRevision = session.readRevision;
-  const current = () => session.focused && session.active && session.focusToken === focusToken && session.readRevision === readRevision && currentAccount();
-  const refresh = () => { if (current() && !session.reading && !session.pending?.inFlight && !session.resetting) {
-    if (session.targetMissing) { session.targetMissing = false; session.targetIncomplete = false; session.targetHandled = false; }
-    session.hardReload = true; void editor.refresh();
+  const current = () => lease.current.focused && lease.current.active && lease.current.focusToken === focusToken && lease.current.readRevision === readRevision && currentAccount();
+  const refresh = () => { if (current() && !lease.current.reading && !lease.current.pending?.inFlight && !lease.current.resetting) {
+    if (lease.current.targetMissing) { lease.current.targetMissing = false; lease.current.targetIncomplete = false; lease.current.targetHandled = false; }
+    if (autoCandidate) { lease.current.targetHandled = true; publish(); }
+    lease.current.hardReload = true; void editor.refresh();
   } };
   const back = () => {
     if (!current()) return;
     // An offer still open on screen closes first. One left behind by a fresh read (the band's "Osvežite prijave" brings new
     // data, so the sheet is gone) is cleared on the way out, and this same press goes back (review r4 rk item 1): it
     // used to take one press to clear what nobody could see.
-    if (opened && !pending) { setOpened(null); if (candidate) return; }
-    if (session.navigated) return; session.navigated = true;
+    if (candidate && !pending) {
+      setOpened(null);
+      if (autoCandidate) { lease.current.targetHandled = true; lease.current.targetMissing = false; lease.current.targetIncomplete = false; publish(); }
+      return;
+    }
+    if (opened && !pending) setOpened(null);
+    if (lease.current.navigated) return; lease.current.navigated = true;
     if (router.canGoBack()) router.back(); else if (id) router.replace({ pathname: '/potrebe/[id]/pregled', params: { id } });
     else router.replace('/potrebe');
   };
   // The offer's confirmation waits on the returned command; every guard below still decides alone whether it runs.
   const choose = () => {
     const k = candidate;
-    const accountId = user?.id;
-    if (!current() || !accountId || session.pending?.inFlight || session.resetting || session.reading || editor.uncertain || !data
-      || (session.pending && (!session.pending.reconciled || session.pending.result?.ok ||
-        (session.pending.result && conclusiveSelectionRefusal(session.pending.result))))
-      || (!session.pending && (!data.need || !k || !k.mozeIzabrati || k.stanje !== 'SELECTABLE' || k.potrebaRevizija !== data.need.revizija))) return;
+    if (!current() || !accountId || lease.current.pending?.inFlight || lease.current.resetting || lease.current.reading || editor.uncertain || !data
+      || (lease.current.pending && (!lease.current.pending.reconciled || lease.current.pending.result?.ok ||
+        (lease.current.pending.result && conclusiveSelectionRefusal(lease.current.pending.result))))
+      || (!lease.current.pending && (!data.need || !k || !k.mozeIzabrati || k.stanje !== 'SELECTABLE' || k.potrebaRevizija !== data.need.revizija))) return;
     return editor.save(async () => {
       if (!current()) return { ok: false, kod: 'STALE_READ', poruka: 'Ponovo otvorite prijave.' };
-      if (!session.pending) {
+      if (!lease.current.pending) {
         if (!data.need || !k) return { ok: false, kod: 'STALE_READ', poruka: 'Ponovo otvorite prijave.' };
-        session.pending = { need: data.need, candidate: k, result: null, inFlight: false, reconciled: false,
+        lease.current.pending = { need: data.need, candidate: k, result: null, inFlight: false, reconciled: false,
           command: Object.freeze({ potrebaId: data.need.id, potrebaRevizija: data.need.revizija, prijavaId: k.prijavaId,
             prijavaVerzija: k.verzija, prijavaHash: k.hash, mesta: k.pokrivaMesta, clientRequestId: noviZahtevId('izbor') }) };
       }
-      const request = session.pending;
+      const request = lease.current.pending;
       request.inFlight = true; request.reconciled = false;
       let result: Ishod<Receipt>;
-      const ownsWrite = () => current() && session.pending === request;
+      const ownsWrite = () => current() && lease.current.pending === request;
       try {
         try {
           await selectionCommandJournal.save({ version: 1, accountId, needId: request.command.potrebaId, command: request.command }, ownsWrite);
@@ -263,7 +289,7 @@ export default function Kandidati() {
           // Another retained screen's unresolved record must be loaded instead
           // of being overwritten by this screen's newly allocated request.
           if (ownsWrite() && error instanceof Error && ['SELECTION_COMMAND_UNRESOLVED', 'SELECTION_COMMAND_PAYLOAD_CHANGED',
-            'SELECTION_COMMAND_JOURNAL_INVALID', 'SELECTION_COMMAND_REFUSED'].includes(error.message)) session.pending = null;
+            'SELECTION_COMMAND_JOURNAL_INVALID', 'SELECTION_COMMAND_REFUSED'].includes(error.message)) lease.current.pending = null;
           result = { ok: false, kod: 'SELECTION_COMMAND_NOT_SAVED', poruka: NOT_SAVED_ON_DEVICE };
           request.result = result;
           return result;
@@ -272,7 +298,7 @@ export default function Kandidati() {
         result = await izvor.izaberiPrijavu(request.command);
         if (result.ok && ownsWrite()) {
           const retired = await retirePendingSelection(request.command, accountId, ownsWrite);
-          if (ownsWrite()) session.notice = retired ? null : NOT_RETIRED_ON_DEVICE;
+          if (ownsWrite()) lease.current.notice = retired ? null : NOT_RETIRED_ON_DEVICE;
         } else if (conclusiveSelectionRefusal(result) && ownsWrite()) {
           try {
             await selectionCommandJournal.recordRefusal({ version: 1, accountId, needId: request.command.potrebaId, command: request.command }, result, ownsWrite);
@@ -286,41 +312,35 @@ export default function Kandidati() {
       catch { result = { ok: false, kod: 'APPLICATION_SELECTION_UNCONFIRMED', poruka: 'Ne znamo da li je izbor sačuvan. Izaberite „Proverite da li je izabrano“.' }; }
       finally { request.inFlight = false; }
       request.result = result;
-      if (session.focused && session.active && currentAccount()) render(v => v + 1);
+      if (lease.current.focused && lease.current.active && currentAccount()) publish();
       return result.ok ? { ok: true, podatak: { ...data, receipt: result.podatak } } : result;
     }, { settledFailure: conclusiveSelectionRefusal });
   };
   const resetPending = async () => {
-    const request = session.pending, accountId = user?.id;
-    if (!current() || !accountId || editor.busy || session.reading || session.resetting || !request || request.inFlight
+    const request = lease.current.pending;
+    if (!current() || !accountId || editor.busy || lease.current.reading || lease.current.resetting || !request || request.inFlight
       || (!request.result?.ok && !(request.result && conclusiveSelectionRefusal(request.result)))) return;
     const outcome = request.result;
-    const ownsReset = () => current() && session.pending === request && request.result === outcome && !request.inFlight;
-    session.resetting = true; render(value => value + 1);
+    const ownsReset = () => current() && lease.current.pending === request && request.result === outcome && !request.inFlight;
+    lease.current.resetting = true; publish();
     try {
       const retired = await retirePendingSelection(request.command, accountId, ownsReset);
       if (!ownsReset()) return;
-      if (!retired) { session.notice = 'Zapis prethodnog izbora nije uklonjen sa telefona. Pokušajte ponovo pre novog izbora.'; return; }
-      session.pending = null; session.notice = null; setOpened(null); void editor.refresh();
-    } finally { session.resetting = false; if (current()) render(value => value + 1); }
+      if (!retired) { lease.current.notice = 'Zapis prethodnog izbora nije uklonjen sa telefona. Pokušajte ponovo pre novog izbora.'; return; }
+      lease.current.pending = null; lease.current.notice = null; setOpened(null); void editor.refresh();
+    } finally { lease.current.resetting = false; if (current()) publish(); }
   };
   const openAgreement = () => {
-    if (!current() || !data?.receipt || session.navigated) return;
-    session.navigated = true; router.replace({ pathname: '/dogovor/[id]', params: { id: data.receipt.dogovorId } });
+    if (!current() || !data?.receipt || lease.current.navigated) return;
+    lease.current.navigated = true; router.replace({ pathname: '/dogovor/[id]', params: { id: data.receipt.dogovorId } });
   };
-  const openOffer = (k: KandidatProjekcija) => {
-    if (!current() || session.navigated || session.reading || editor.busy || editor.loading || !data ||
-        !shownRows.includes(k)) return;
-    // FA-106: an offer read against another revision of the task than the one on screen is not opened, and so not marked viewed:
-    // the screen shows the stale-review state for it, and the person never saw it.
-    if (!data.need || k.potrebaRevizija !== data.need.revizija) return;
-    setOpened({ data, candidate: k });
-    const previous = session.viewed.get(k.prijavaId);
+  const markViewed = (k: KandidatProjekcija) => {
+    const previous = lease.current.viewed.get(k.prijavaId);
     if (previous && previous.state !== 'UNCONFIRMED') return;
     const attempt: Viewed = { state: 'PENDING' };
-    session.viewed.set(k.prijavaId, attempt);
-    // Only this explicit offer-opening action writes viewed state. Reopening an
-    // unconfirmed offer may repeat its exact idempotent target; reads never do.
+    lease.current.viewed.set(k.prijavaId, attempt);
+    // Opening a reviewed offer writes viewed state. Reopening an unconfirmed
+    // offer may repeat its exact idempotent target; reads never do.
     void (async () => {
       try {
         const result = await izvor.oznaciPrijavuVidjenom(k.prijavaId);
@@ -328,36 +348,54 @@ export default function Kandidati() {
       } catch { attempt.state = 'UNCONFIRMED'; }
       // The result remains scoped to this original account/session object.
       // A late result cannot navigate, change selection, or update another view.
-      if (current() && session.viewed.get(k.prijavaId) === attempt) render(value => value + 1);
+      if (current() && lease.current.viewed.get(k.prijavaId) === attempt) publish();
     })();
   };
+  const openOffer = (k: KandidatProjekcija) => {
+    if (!current() || lease.current.navigated || lease.current.reading || editor.busy || editor.loading || !data ||
+        !shownRows.includes(k)) return;
+    // FA-106: an offer read against another revision of the task than the one on screen is not opened, and so not marked viewed:
+    // the screen shows the stale-review state for it, and the person never saw it.
+    if (!data.need || k.potrebaRevizija !== data.need.revizija) return;
+    setOpened({ data, candidate: k });
+    markViewed(k);
+  };
+  useEffect(() => {
+    if (autoCandidate && current() && !lease.current.targetViewed) {
+      lease.current.targetViewed = true;
+      markViewed(autoCandidate);
+    }
+    // The derived notification sheet only marks the offer actually shown.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoCandidate, focusToken, readRevision]);
   // A notification passes an opaque response ID only after its owned event and Need
   // were read. The route never trusts that parameter as an offer: this screen opens
   // it only after the normal owner-scoped candidate read and revision check.
   useEffect(() => {
-    if (!focusId || session.targetHandled || !data || !current() || session.reading || editor.busy || editor.loading || session.pending) return;
+    if (!focusId || lease.current.targetHandled || !data || !current() || lease.current.reading || editor.busy || editor.loading || lease.current.pending) return;
     // FA-106: wait for one coherent snapshot (every row read against the task's revision) before a notification's offer is opened.
     if (!data.need || shownRows.some(row => row.potrebaRevizija !== data.need!.revizija)) return;
     const exact = shownRows.find(row => row.prijavaId.toLowerCase() === focusId);
     if (exact) {
-      session.targetHandled = true;
-      session.targetIncomplete = false;
-      if (exact.stanje === 'WITHDRAWN') { session.targetMissing = true; render(value => value + 1); }
-      else openOffer(exact);
+      if (exact.stanje === 'WITHDRAWN') { lease.current.targetHandled = true; lease.current.targetMissing = true; lease.current.targetIncomplete = false; publish(); }
+      else if (lease.current.targetMissing || lease.current.targetIncomplete) {
+        lease.current.targetMissing = false; lease.current.targetIncomplete = false; publish();
+      }
     } else if (!paged?.state.hasMore && !paged?.state.loadingMore) {
-      session.targetHandled = true; session.targetMissing = true; session.targetIncomplete = false; render(value => value + 1);
-    } else if ((paged?.state.moreError || paged?.state.pageBoundReached) && !paged.state.loadingMore && !session.targetMissing) {
+      lease.current.targetHandled = true; lease.current.targetMissing = true; lease.current.targetIncomplete = false; publish();
+    } else if ((paged?.state.moreError || paged?.state.pageBoundReached) && !paged.state.loadingMore && !lease.current.targetMissing) {
       // Automatic search stopped, while manual Load more or refresh can still find it.
-      session.targetMissing = true; session.targetIncomplete = true; render(value => value + 1);
+      lease.current.targetMissing = true; lease.current.targetIncomplete = true; publish();
     }
     // Each render owns its current focus/read/account fence; the session marker
     // prevents opening the same offer again after the viewed receipt comes back.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusId, data, shownRows, paged?.state.hasMore, paged?.state.loadingMore, paged?.state.moreError, paged?.state.pageBoundReached, session.focused, session.active, session.reading]);
+  }, [focusId, data, shownRows, paged?.state.hasMore, paged?.state.loadingMore, paged?.state.moreError, paged?.state.pageBoundReached,
+    session.focused, session.active, session.reading]);
   // The row at the top of the list opens the Task itself, whichever screen the list was opened from.
   const openTask = () => {
-    if (!current() || session.navigated || !id) return;
-    session.navigated = true; router.navigate({ pathname: '/potrebe/[id]/pregled', params: { id } });
+    if (!current() || lease.current.navigated || !id) return;
+    lease.current.navigated = true; router.navigate({ pathname: '/potrebe/[id]/pregled', params: { id } });
   };
   // One function per offer, read revision and account (it was a new one on every render, and the Dogovor link of an
   // offer already chosen was read again on each, e.g. when the viewed mark came back). Every check stays inside it.
@@ -368,15 +406,19 @@ export default function Kandidati() {
     return current() ? result : { ok: false, kod: 'STALE_READ', poruka: 'Ponovo otvorite prijavu.' };
     // `current` reads the render's focus token and read revision and the account; those are the dependencies.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [needId, chosenId, focusToken, readRevision, user?.id, accountRevision, session]);
+  }, [needId, chosenId, focusToken, readRevision, accountId, accountRevision]);
   // Paged: a later page may have been read after the task changed under the first one. Applications of two revisions are never shown together: the same refusal the whole list makes,
   // unless a choice is already being decided (its sheet is what matters then).
   const mixed = !!paged && !!data?.need && !pending && paged.rows.some(k => k.potrebaRevizija !== data.need!.revizija);
   // Keep one coherent, same-account snapshot while the independent task/page reads settle.
   // A newer page must not appear beside an older task's capacity or revision.
-  const retained = useRef<{ session: typeof session; rows: typeof shownRows; paging: CandidatesPaging | undefined } | null>(null);
-  if (!editor.loading && data && !mixed) retained.current = { session, rows: shownRows, paging: paged?.paging };
-  const snapshot = editor.loading && retained.current?.session === session ? retained.current : null;
+  const [retained, setRetained] = useState<{ data: Loaded; rows: typeof shownRows; paging: CandidatesPaging | undefined } | null>(null);
+  const paging = paged?.paging;
+  if (!editor.loading && data && !mixed && (retained?.data !== data || retained.rows !== shownRows ||
+    retained.paging?.total !== paging?.total || retained.paging?.hasMore !== paging?.hasMore ||
+    retained.paging?.loadingMore !== paging?.loadingMore || retained.paging?.moreError !== paging?.moreError))
+    setRetained({ data, rows: shownRows, paging });
+  const snapshot = editor.loading ? retained : null;
   if (!session.focused || !session.active || !data || (mixed && !editor.loading))
     return <SelectionUnavailable loading={!session.focused || !session.active || editor.loading}
       message={mixed ? STALE_REVIEW_MESSAGE : editor.error ?? 'Prijave nisu dostupne.'} retry={refresh} back={back} />;
@@ -394,20 +436,20 @@ export default function Kandidati() {
       : 'Ova prijava više nije dostupna. Pogledajte ostale prijave ili osvežite listu.' : undefined}
     open={openOffer} openTask={openTask} sort={sort}
     onSort={sort => { if (current()) setSorted({ scope: sortScope, sort }); }}
-    comparison={session.compare} onComparison={compare => { if (current()) { session.compare = compare; render(value => value + 1); } }} photo={photo} viewed={viewed} />;
+    comparison={session.compare} onComparison={compare => { if (current()) { lease.current.compare = compare; publish(); } }} photo={photo} viewed={viewed} />;
   if (!candidate || (editor.loading && !data.receipt?.agreementStatus)) return list;
   return <>{list}<CandidateSelectionPresentation need={pending?.need ?? data.need} candidate={candidate} back={back}
     photo={photo(candidate, 56)} safety={safety} viewed={viewed.has(candidate.prijavaId)}
     // "Dogovoreno!": the two faces at 72. Yours is your own photo, through the path the header's avatar takes, else the letters of your own name (the drawn
     // person while the answer has not come, or when you have no name); theirs is their photo, else the letters the candidate read already carries.
-    ownFace={own ? <ProfilePhoto key={`${user?.id}:${accountRevision}:${own.profileId}`} profileId={own.profileId} size={72}
+    ownFace={own ? <ProfilePhoto key={`${accountId}:${accountRevision}:${own.profileId}`} profileId={own.profileId} size={72}
       fallback={<Avatar size={72} initials={inicijali(own.ime)} />} /> : undefined}
     themFace={photo(candidate, 72)}
     // The profile sheet's 96 px portrait, as the task's poster sheet draws it: the photo or its own large stand-in.
     publicPhoto={(profileId, size) => <ProfilePhoto profileId={profileId} size={size ?? 96} initial={null} />}
     readAgreement={readAgreement} openLinkedAgreement={agreementId => {
-      if (!current() || session.navigated) return;
-      session.navigated = true; router.replace({ pathname: '/dogovor/[id]', params: { id: agreementId } });
+      if (!current() || lease.current.navigated) return;
+      lease.current.navigated = true; router.replace({ pathname: '/dogovor/[id]', params: { id: agreementId } });
     }}
     publicProfile={async () => {
       if (!current()) return null;
@@ -417,8 +459,8 @@ export default function Kandidati() {
     // R24: "Dolazi kako je dogovoreno N%" is the server's to give (the owner's privacy switch): the profile sheet draws what comes back for this viewer and
     // nothing when it is hidden. A failed or stale read is no answer, for this account and this visit only.
     publicTrust={async profileId => {
-      if (!current() || !user?.id) return null;
-      const result = await workTrustClientService.publicTrust(profileId, { accountId: user.id, accountRevision });
+      if (!current() || !accountId) return null;
+      const result = await workTrustClientService.publicTrust(profileId, { accountId: accountId, accountRevision });
       return current() && result.ok ? result.podatak.trust : null;
     }}
     choose={choose} busy={editor.busy || !!pending?.inFlight || session.resetting} pending={!!pending} uncertain={editor.uncertain || (!!pending && !pending.reconciled && !data.receipt && !refusal)} refresh={refresh}
