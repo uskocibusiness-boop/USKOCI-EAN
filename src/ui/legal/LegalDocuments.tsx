@@ -17,8 +17,8 @@ import { attempt, settle } from '../../lib/settle';
 
 const legalTitle = (kind: LegalDocumentKind) => kind === 'TERMS' ? 'Uslovi korišćenja' : 'Politika privatnosti';
 export const processorRoles: Record<ProcessorLegalRole, string> = { PROCESSOR: 'Obrađivač', SUBPROCESSOR: 'Podobrađivač', INDEPENDENT_CONTROLLER: 'Samostalni rukovalac' };
-/** The one honest sentence when the documents are not published (and nothing is offered in their place). */
-export const LEGAL_NOT_PUBLISHED = 'Uslovi korišćenja i Politika privatnosti još nisu objavljeni.';
+/** Bundle readiness controls acceptance; public website publication is a separate fact. */
+export const LEGAL_NOT_PUBLISHED = 'Prihvatanje uslova trenutno nije dostupno. Pokušajte ponovo kasnije.';
 const LEGAL_UNAVAILABLE = 'Dokumenti trenutno nisu dostupni.';
 
 export function LegalDocumentRows({ bundle, onOpen, disabled = false, refresh }: {
@@ -37,8 +37,8 @@ export function LegalDocumentRows({ bundle, onOpen, disabled = false, refresh }:
 
 /**
  * The state of a screen that has nothing to read BECAUSE IT COULD NOT READ (composition spec T7): a column on the screen's own centre
- * line, a picture of 96, one title, one sentence and the one green retry, about a third of the way down. A screen whose documents are simply
- * not published is NOT this: that is one calm line at the top (owner's phone, 8 Oct 2026: a whole screen and a "Proverite ponovo" for one sentence).
+ * line, a picture of 96, one title, one sentence and the one green retry, about a third of the way down. A known unready server bundle
+ * uses one calm line about unavailable acceptance (owner's phone, 8 Oct 2026: avoid a whole error screen for that one sentence).
  */
 function CenteredState({ art, title, body, primary }: {
   art: FactArtKind; title: string; body?: string;
@@ -78,9 +78,10 @@ function ProviderDisclosure({ provider, onOpenUrl, divider = true }: { provider:
 /**
  * Pravna dokumenta: whether the current Terms are accepted and the Privacy Policy acknowledged, the two documents, and
  * who processes the data, each provider folded to its name until opened. The one command (the explicit acceptance) is
- * the footer's, with its error right above it. Documents that are not published are ONE line, "Uslovi korišćenja i Politika
- * privatnosti još nisu objavljeni.", with no button: the screen is read again by pulling it (owner's phone, 8 Oct 2026: the whole screen
+ * the footer's, with its error right above it. An unready server bundle uses ONE line explaining that acceptance is unavailable,
+ * with no button: the screen is read again by pulling it (owner's phone, 8 Oct 2026: the whole screen
  * held that one sentence and "Proverite ponovo"; a standing "Osvežite" at the title of the documents is gone for the same reason).
+ * Public website availability does not activate the server bundle or its acceptance action.
  * Presentation only: the route owns the controller, the fences and the link opening; every legal word is the owner's, verbatim.
  */
 export function LegalReviewView({ state, onBack, action, actionReason = null, linkError, onOpen, onOpenUrl, onRefresh }: {

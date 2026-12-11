@@ -1,0 +1,68 @@
+{
+  "status": "SOURCE_CHECKPOINT_M02_NOT_INSTALLED_NOT_DEPLOYABLE",
+  "created_at_utc": "2026-12-11T22:26:15.662Z",
+  "repository_base": "Existing saved continuation; root controls Git checkpoint",
+  "scope": "One immutable publication witness and same shared predicate through existing background queue",
+  "source": [
+    {
+      "name": "asof-sources.sql",
+      "sha256": "0b1c715e9820c9170c4f421fb7f78422e25cfc0625f7bee0d65c5f221410bc29"
+    },
+    {
+      "name": "asof-source-triggers.sql",
+      "sha256": "fb6fd33aabb34a2b045c9a16a73015aac9ce7f5662865fcce8aa42debfa1e51a"
+    },
+    {
+      "name": "asof-taxonomy.sql",
+      "sha256": "f2b81c4c1514228882447d774da1e0fbd0bf4da6f47b62f16f54d5e47f273834"
+    },
+    {
+      "name": "asof-context.sql",
+      "sha256": "4e45db9310d32fe596d8ee91877ec8f11b43d41015ce035950262599b2b50be5"
+    },
+    {
+      "name": "asof-publication.sql",
+      "sha256": "b4a93d290667f16ae6e3e9387675bc431ef84718f2ac127053883a49da84be52"
+    },
+    {
+      "name": "asof-fit.sql",
+      "sha256": "1d3a683c94ffd6db4f0b163c1293e79134038d7c9d8e567e4f5016ab114d9ff1"
+    },
+    {
+      "name": "asof-orchestration.sql",
+      "sha256": "a7669b9d403183763fa6705f43624ce1cd136e9eb9db10d732894f97d7f71b53"
+    }
+  ],
+  "localTests": [
+    {
+      "file": "scripts/distribution-asof-witness.test.cjs",
+      "log": "scripts/lab/distribution-integral-20261211/local-asof-witness.tap"
+    },
+    {
+      "file": "scripts/distribution-asof-sources.test.cjs",
+      "log": "scripts/lab/distribution-integral-20261211/local-asof-sources.tap"
+    },
+    {
+      "file": "scripts/distribution-asof-taxonomy.test.cjs",
+      "log": "scripts/lab/distribution-integral-20261211/local-asof-taxonomy.tap"
+    },
+    {
+      "file": "scripts/distribution-asof-fit.test.cjs",
+      "log": "scripts/lab/distribution-integral-20261211/local-asof-fit.tap"
+    },
+    {
+      "file": "scripts/distribution-asof-context.test.cjs",
+      "log": "scripts/lab/distribution-integral-20261211/local-asof-context.tap"
+    },
+    {
+      "file": "scripts/distribution-asof-queue.test.cjs",
+      "log": "scripts/lab/distribution-integral-20261211/local-asof-queue.tap"
+    }
+  ],
+  "remaining": [
+    "Retention local/native proof, active publication vs GC actual two-session proof",
+    "Existing closure producer fences and owner/peer erasure/export with current R10 inventory",
+    "Fresh native actual signed canonical publish and complete queue/outcome validation",
+    "Rollback/forward/readback composition and real scale qualification"
+  ]
+}

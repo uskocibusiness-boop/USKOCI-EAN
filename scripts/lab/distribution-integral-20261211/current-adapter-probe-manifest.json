@@ -1,0 +1,8 @@
+{
+  "status": "ROLLBACK_ONLY_SOURCE_NOT_EXECUTED",
+  "workers": 12000,
+  "scope": "Native current adapter planning/latency, independent old/new full fit JSON on five spread profiles and both refusal modes; no publication or provider execution",
+  "expected_result": "M02_CURRENT_ADAPTER_MEASUREMENT_ROLLBACK with metric JSON; expected diagnostic exception rolls back every fixture row and definition",
+  "source_sha256": "06d9a9da9d737b75725b09c6296b69d9237f887b5f30c4d4425b3d05c26dffc7",
+  "report_sha256": "4610d39eb6ca5f70fa6716cdd3feb5ef72b987bc900057449a6913267446d128"
+}

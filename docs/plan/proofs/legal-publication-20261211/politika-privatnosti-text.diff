@@ -1,0 +1,122 @@
+--- approved-repo-politika-privatnosti
+
++++ current-public-politika-privatnosti
+
+@@ -1,23 +1,94 @@
+
+-NACRT — Politika privatnosti — USKOČI
+-Nacrt — nije za prihvatanje
+ Politika privatnosti — USKOČI
+-Radna verzija 30. novembar 2026. · Datum primene nije određen
+-Radni tekst, nije važeći dokument. Pre objave proveriti pravni status i obavezne podatke operatera, stvarne tokove i tehničke kontrole. Ne aktivirati pravne verzije na osnovu ovog nacrta.
+-1. Rukovalac i kontakt
+-Rukovalac je Miloš Šljivić, fizičko lice iz Novog Sada, Republika Srbija, operater USKOČI. Kontakt za privatnost: podrska@uskoci.rs. Politika obuhvata aplikaciju i povezane usluge. Namenjena je osobama od 18 godina.
+-2. Podaci i svrhe obrade
+-Za nalog, pristup i profil obrađuju se email, identifikatori naloga, ime za prikaz i podaci koje unesete. Za povezivanje obrađuju se opis potreba, sposobnosti, resursi, oblast rada, lokacija, termin, prijave i Dogovori, cene i ocene. Za pojedinačnu uslugu u radnom profilu i konkretne prijave obrađuju se izričito svojstvo pružaoca, verzija izjave, kanonska usluga i potrebni poslovni podaci. Izjava iz prijave sama ne menja radni profil. Dobrovoljna dopuna nakon prijave koristi potvrđene podatke te prijave, bez novog AI poziva. Istorijski podaci prijave i Dogovora ne prepisuju se kasnijom izmenom profila. Za komunikaciju obrađuju se poruke i sadržaj fotografija i glasa koji dostavite. Za obaveštenja, bezbednost i otklanjanje grešaka obrađuju se tokeni uređaja, relevantni tehnički zapisi i prijave. Podrška obrađuje Vašu korespondenciju.
+-Neophodna obrada za nalog, povezivanje i Dogovor zasniva se na izvršenju ugovora ili radnjama na Vaš zahtev pre ugovora. Bezbednost, sprečavanje zloupotrebe i opravdano čuvanje dokaza mogu se zasnivati na legitimnom interesu uz procenu nužnosti i Vaših prava. Zakonske evidencije čuvaju se prema zakonskoj obavezi. Za opcione obrade za koje je pristanak odgovarajući osnov traži se zaseban, opoziv pristanak. Upoznavanje sa Politikom ne predstavlja opšti pristanak. Nedavanje neophodnih podataka može onemogućiti odgovarajuću funkciju.
+-3. Lokacija, dozvole i vidljivost
+-Pre Dogovora prikazuje se približna lokacija; tačna adresa se otkriva samo ovlašćenim učesnicima kada je potrebna. Zadatak na daljinu ne zahteva fizičku adresu. Za prevoz mogu biti potrebne polazna i odredišna tačka. Aplikacija nije namenjena praćenju lokacije u pozadini. Dozvole za lokaciju, kameru, fotografije, mikrofon i obaveštenja koriste se za odgovarajuće funkcije; njima upravljate u podešavanjima uređaja. Javno vidljivi profil, zadaci i ocene razlikuju se od privatne komunikacije i adrese. Poslovni podaci se prikazuju u obimu koji zahteva zakon. Potvrda Dogovora ne znači automatsko otkrivanje telefona.
+-4. AI i preporučivanje
+-AI pomaže u razgovoru, pripremi zadatka i radnog profila; obrađuje relevantni tekst i, kada koristite glas, potrebne podatke za govornu funkciju. Predlog može biti pogrešan. Ne unosite tuđe privatne podatke, tajne ili osetljive podatke koji nisu neophodni. Pre slanja ličnih podataka spoljnom AI servisu treba prikazati jasno obaveštenje i pribaviti izričitu dozvolu kada je potrebna prema pravilima prodavnice i primenljivom pravu. Preporuke i obaveštenja zasnivaju se na relevantnim sposobnostima, načinu izvršenja, području i drugim stvarno primenjenim kriterijumima, a ne na privatnom ili poslovnom svojstvu niti na postojanju takve izjave. Preporuke ne zaključuju Dogovor umesto Vas. Konačnu odluku donosite Vi.
+-5. Primaoci i međunarodni prenosi
+-Podatke mogu primati ovlašćeni učesnici, pružaoci infrastrukture, autentifikacije, AI obrade, mapa, push obaveštenja i elektronske pošte u potrebnom obimu, kao i nadležni organi kada postoji pravni osnov. Radni inventar uključuje Supabase, Google Gemini, LocationIQ, Expo, Amazon SES i sisteme prosleđivanja i prijema podrške ImprovMX i Gmail. Pre primene se proveravaju konkretne ugovorne strane, uloge, podobrađivači, regioni, podešavanja AI zadržavanja i mehanizmi prenosa van Srbije. Ne dajemo nepotvrđeno obećanje da se podaci kod svih pružalaca nikada ne koriste za unapređenje modela. Prvo izdanje nema prodaju ličnih podataka niti marketinško oglašavanje.
+-6. Čuvanje podataka
+-Predviđena politika: nalog i profil do zatvaranja; napušteni AI razgovori, nacrti, istekli zadaci bez Dogovora, neuspešne prijave i pitanja bez realizacije 30 dana od relevantnog završetka ili neaktivnosti; osnovni zapis završenog Dogovora 3 godine; poruke i mediji Dogovora 1 godina od završetka; precizna lokacija samo dok je potrebna; tehnički zapisi 30 dana, bezbednosni 90 dana; rešene prijave 3 godine od relevantnog završetka; evidencija prihvatanja Uslova 3 godine od zatvaranja naloga; datoteke izvoza 7 dana; nedovršeni mediji 24 sata; push tokeni do isteka, opoziva ili brisanja. Konkretni zakonski razlozi ili pravni zahtev mogu opravdati ograničeno duže čuvanje neophodnih dokaza, uz preispitivanje. Rezervne kopije se uklanjaju prema potvrđenoj rotaciji, uz sprečavanje ponovnog aktiviranja obrisanih podataka. Rokovi su predmet implementacije i provere pre objave ovog nacrta.
+-7. Bezbednost i prava
+-Primenjujemo kontrolu pristupa, zaštićen prenos, ograničenje pristupa i nadzor. Nijedan sistem nije apsolutno bezbedan. Možete zatražiti pristup i kopiju, ispravku, brisanje, ograničenje, prenosivost i prigovor kada su ispunjeni uslovi, kao i povući pristanak bez uticaja na zakonitost ranije obrade. Pišite na navedeni email. Identitet proveravamo srazmerno riziku, bez nepotrebnih dokumenata. O postupanju obaveštavamo bez odlaganja, najkasnije za 30 dana; zakon dopušta produženje za još 60 dana uz obrazloženje u prvih 30 dana. Imate pravo na pritužbu Povereniku i sudsku zaštitu.
+-8. Brisanje i izmene
+-Zahtev se može pokrenuti u aplikaciji ili putem javnog kanala bez instalirane aplikacije. Podnošenje zahteva nije isto što i izvršeno brisanje. Zadržavanje mora biti ograničeno i obrazloženo. Bitne izmene obaveštenja saopštavaju se pre primene, a novi pristanak traži se gde je potreban.
+-USKOČI — Vaš partner za svaki zadatak. · Nacrt.
++Politika privatnosti — USKOČI
++Verzija 1.0
++Sadržaj dokumenta1. Ko obrađuje Vaše podatke2. Koje podatke obrađujemo i zašto3. Vidljivost, lokacija i dozvole4. Veštačka inteligencija i preporuke5. Kome se podaci dostavljaju6. Koliko dugo čuvamo podatke7. Bezbednost i Vaša prava8. Brisanje naloga i izmene Politike
++1. Ko obrađuje Vaše podatke
++Ova Politika opisuje obradu podataka pri korišćenju USKOČI aplikacije i podrške povezane sa aplikacijom: svrhe, primaoce, čuvanje i Vaša prava. Za posetu promotivnom sajtu i komunikaciju o samom sajtu važi zasebno obaveštenje Privatnost promotivnog sajta.
++Rukovalac je Miloš Šljivić, fizičko lice, Novi Sad, Republika Srbija. Za pitanja i zahteve u vezi sa privatnošću pišite na [email protected].
++USKOČI je namenjen punoletnim osobama. Ova Politika je obaveštenje o obradi, a ne zahtev za opšti pristanak na sve obrade.
++2. Koje podatke obrađujemo i zašto
++Relevantni propis: Zakon o zaštiti podataka o ličnosti (87/2018).
++Podatke dobijamo od Vas, iz radnji koje preduzimate u aplikaciji, od drugih učesnika kada se njihova radnja odnosi na Vas i od pružalaca tehničkih usluga. Kada podatke dobijemo iz drugog izvora, obezbeđujemo dodatno obaveštavanje u skladu sa zakonom.
++Nalog i pristup. Adresa elektronske pošte, identifikatori naloga, podaci potrebni za prijavu i oporavak naloga, sesije i bezbednosni podaci omogućavaju otvaranje i korišćenje naloga. Kada koristite prijavu preko Google naloga ili, kada bude dostupna, preko Apple naloga, obrađujemo osnovne podatke potrebne za identifikaciju i pristup, koje nam taj servis dostavi. Kod Apple prijave možete koristiti posredničku adresu elektronske pošte umesto svoje stvarne adrese. Ne tražimo pristup Vašoj elektronskoj pošti, kontaktima ili dokumentima radi prijave. Pravni osnov za podatke potrebne za nalog je izvršenje ugovora ili preduzimanje radnji na Vaš zahtev pre njegovog zaključenja; zaštita naloga od zloupotreba zasniva se na legitimnom interesu za bezbednost.
++Profil, zadaci i saradnja. Ime za prikaz, fotografija, opis profila, usluge i sposobnosti, način i područje rada i relevantna lokacija, kao i podaci o zadacima, terminima, broju osoba, naknadama, prijavama i Dogovorima služe povezivanju i organizaciji saradnje. Osnov je izvršenje ugovora odnosno postupanje po Vašem zahtevu za uslugu ili opciju koju koristite.
++Svojstvo pružaoca. Obrađujemo izjavu o privatnom ili poslovnom svojstvu, kategoriju, vreme i verziju izjave, kao i svojstvo sačuvano uz prijavu i Dogovor. Pravni osnov je zakonska obaveza za propisano obaveštavanje potrošača, izvršenje ugovora za omogućavanje prijave i legitimni interes za dokazivanje prihvaćenih uslova. Poslovni podaci koje sami dostavite u komunikaciji mogu biti obrađeni u tom kontekstu.
++Komunikacija. Tekst poruka, fotografije, glasovne poruke, podaci o pošiljaocu, vremenu, pripadnosti Dogovoru ili grupi i potvrde čitanja kada se koriste služe komunikaciji učesnika. Osnov je izvršenje ugovora. AI razgovori i govorni unos opisani su u odeljku 4.
++Reputacija, podrška i bezbednost. Ocene, komentari i njihova povezanost sa završenim Dogovorima, prijave zloupotreba, blokiranja, zahtevi podršci, relevantni dokazi i odluke služe zaštiti zajednice i rešavanju problema. Legitimni interesi su pouzdanost reputacije, sprečavanje zloupotreba, zaštita korisnika i ostvarivanje pravnih zahteva. Kada obradu nalaže zakon, osnov je odgovarajuća zakonska obaveza; pomoć pri korišćenju ugovorene usluge zasniva se na izvršenju ugovora.
++Tehnički podaci i pravna evidencija. Tehnički i bezbednosni zapisi, identifikatori uređaja, tehničke oznake za dostavu obaveštenja i njihova podešavanja, potvrde radnji, verzije i vreme prihvatanja Uslova, kao i IP adresa i podaci o pristupu kada se obrađuju, služe radu, bezbednosti i dokazivanju. Osnov zavisi od namene: izvršenje ugovora za neophodne funkcije, legitimni interes za pouzdanost, bezbednost i dokazivanje ili konkretna zakonska obaveza. Kada obrada zavisi od Vašeg pristanka, pribavljamo ga pre obrade.
++Izvršenje ugovora kao pravni osnov u ovoj Politici odnosi se na Vaš odnos sa operaterom prema Uslovima korišćenja, samo u meri potrebnoj za pružanje platforme. USKOČI time ne zaključuje formalne ugovore o zadacima niti postaje strana u Vašem Dogovoru sa drugim korisnikom.
++Ako su podaci neophodni za nalog ili traženu funkciju, bez njih tu funkciju ne možemo pružiti. Dozvole koje nisu obavezne možete odbiti, pri čemu funkcija koja ih zahteva možda neće biti dostupna. Nemojte unositi nepotrebne poverljive podatke, posebne vrste podataka ili podatke o krivičnim postupcima, naročito ako se odnose na druga lica.
++3. Vidljivost, lokacija i dozvole
++Šta drugi korisnici mogu da vide. Profil i objavljeni zadatak, uključujući povezane ocene i komentare, vidljivi su drugim korisnicima u meri potrebnoj za pronalaženje zadataka i saradnju. Podaci prijave, Dogovora i komunikacije dostupni su ovlašćenim učesnicima. Grupne poruke dostupne su učesnicima grupe prema pravilima pristupa. Ovlašćeno lice podrške može pristupiti relevantnim podacima kada je to neophodno za rešavanje konkretnog predmeta i postoji odgovarajući pravni osnov.
++Dokaze o sporu ili zloupotrebi dostavljajte samo u obimu potrebnom za konkretan predmet, uz uklanjanje nepotrebnih podataka trećih lica. Prijava ne znači da se sadržaj dokaza javno objavljuje. Otkrivanje drugom učesniku ili nadležnom organu vrši se samo kada postoji odgovarajući pravni osnov i u potrebnom obimu.
++Lokacija i kontakt. Pre Dogovora prikazujemo približnu lokaciju zadatka, ne i tačnu privatnu adresu. Tačna adresa može biti dostupna samo ovlašćenim učesnicima potvrđenog Dogovora koji se izvršava na lokaciji. Za zadatak sa polaznom i odredišnom tačkom obrađuju se obe relevantne lokacije. Dogovor na daljinu ne zahteva fizičku adresu. Broj telefona nije automatski dostupan samim potvrđivanjem Dogovora. Ne unosite adresu ili kontakt u sadržaj vidljiv drugima pre Dogovora.
++Radi pronalaženja adrese ili određivanja mesta, tekst pretrage, država ili koordinate mogu biti prosleđeni servisu LocationIQ. Čak i kada drugi korisnici ne vide tačnu adresu, servis može obraditi podatke potrebne da pronađe adresu na mapi.
++Dozvole uređaja. Mikrofon služi snimanju koje sami pokrenete, fotografije dostavljate izborom, lokacija služi pronalaženju i određivanju mesta dok koristite aplikaciju, a obaveštenja informisanju o relevantnim radnjama. Aplikacija nije namenjena kontinuiranom praćenju lokacije u pozadini. Dozvolama upravljate u podešavanjima uređaja. Dozvola za mikrofon nije sama po sebi dozvola za prosleđivanje ličnih podataka spoljnom AI servisu.
++4. Veštačka inteligencija i preporuke
++AI asistent koristi relevantne poruke, kontekst razgovora i govorni unos kada ga koristite da bi pomogao pri pripremi zadatka ili profila usluga. AI se koristi i za određene provere sadržaja pre objavljivanja i razvrstavanje pitanja i odgovora pre Dogovora. Spoljni AI servis je Google Gemini. Kada je dostupna funkcija AI analize fotografije i koristite je, izabrana fotografija i relevantan kontekst mogu biti prosleđeni tom servisu. Dodavanje fotografije zadatku ne znači samo po sebi da je AI analizira. Ne unosite nepotrebne lične ili poverljive podatke.
++Priprema sadržaja na Vaš zahtev zasniva se na izvršenju ugovora u meri u kojoj je obrada neophodna za traženu funkciju. Provere sadržaja služe legitimnom interesu zaštite korisnika i sprečavanja zloupotreba, odnosno ispunjenju zakonskih obaveza kada su primenljive. Kada zakon zahteva pristanak ili pravila distribucije aplikacije zahtevaju posebnu dozvolu pre prosleđivanja ličnih podataka spoljnom AI servisu, takva saglasnost odnosno dozvola pribavlja se zasebno. Odbijanje ili povlačenje dozvole može ograničiti funkciju koja zahteva tu obradu.
++AI predlog može biti pogrešan. Vi proveravate i potvrđujete podatke; AI ne prihvata prijavu ili Dogovor umesto Vas. Ako smatrate da je automatizovana provera pogrešna, možete se obratiti podršci. Prava u vezi sa automatizovanim odlučivanjem ostvaruju se pod zakonskim uslovima.
++Rokovi čuvanja kod AI pružaoca razlikuju se od rokova u aplikaciji. Za plaćeni Gemini API Google navodi da sadržaj zahteva i odgovora ne koristi za opšte unapređivanje svojih proizvoda. Prema objavljenoj politici sprečavanja zloupotreba, Google može čuvati tekst zahteva, dodatni kontekst i odgovore 55 dana radi bezbednosti, sprovođenja pravila i zakonskih obaveza. To nije rok čuvanja podataka u USKOČI-ju niti tvrdnja da Google ne čuva druge tehničke podatke. Detalji: https://ai.google.dev/gemini-api/terms i https://ai.google.dev/gemini-api/docs/usage-policies. Informacije o primenljivim rokovima i zaštitnim merama možete zatražiti na [email protected].
++Preporuke zadataka zasnivaju se prvenstveno na potvrđenim uslugama i sposobnostima, načinu i području rada, lokaciji kada je relevantna, terminu i bezbednosnim uslovima. Izjavljeno svojstvo privatnog lica ili trgovca ne utiče na to koji Vam se zadaci preporučuju. Svrha je pronalaženje relevantnih prilika u okviru funkcije koju koristite; odluku o prijavi ili izboru kandidata donosite Vi. Više o načinu prikaza i sortiranja nalazi se u Uslovima korišćenja.
++5. Kome se podaci dostavljaju
++Podatke primaju drugi korisnici u obimu potrebnom za funkciju i saradnju, ovlašćena lica koja obezbeđuju rad platforme, tehnički pružaoci usluga i nadležni organi kada postoji odgovarajući pravni osnov.
++Pružalac usluge
++Svrha
++Supabase
++Prijava, baza podataka, skladištenje i serverske funkcije; primarna baza, Auth i Storage u odabranom regionu Frankfurt, Nemačka; prateće obrade mogu biti izvan regiona.
++Google i Apple (kada je Apple prijava dostupna)
++Prijava preko naloga kod izabranog pružaoca usluge.
++Google Gemini
++AI obrada teksta, govornog unosa i izabranih fotografija kada je dostupna AI analiza, provere i klasifikacija sadržaja.
++LocationIQ
++Pretraga adresa i određivanje mesta na osnovu koordinata. Za prikaz mape mogu se koristiti i dobavljači kartografskih podataka; pri učitavanju mape mogu se obrađivati IP adresa i podaci o prikazanom području.
++Expo, Google FCM i Apple APNs
++Dostavljanje obaveštenja uređajima pomoću tehničkih oznaka uređaja i podataka potrebnih za isporuku. Apple servis se koristi na podržanim iOS uređajima kada je ta verzija dostupna.
++Cloudflare
++Hosting sajta i neophodna tehnička obrada pristupa.
++Amazon SES, ImprovMX i Gmail
++Amazon SES za automatske poruke; ImprovMX za prosleđivanje pošte na Gmail, koji se koristi za prijem i obradu podrške.
++Prema postojećim podešavanjima ImprovMX-a, detaljni metapodaci pošte, uključujući predmet poruke, adrese pošiljaoca, primaoca i prosleđivanja, kao i tehničke podatke o dostavi, čuvaju se sedam dana u evidenciji; taj rok ne važi za Gmail sanduče. Informacije o privatnosti servisa za elektronsku poštu: ImprovMX i Google.
++Podaci se mogu obrađivati izvan Srbije. Lokacija glavne baze podataka ne znači da se svi podaci obrađuju na istom mestu. Prenosi u države sa primerenim nivoom zaštite i prenosi u druge države podležu različitim zakonskim uslovima; za druge države potrebno je obezbediti odgovarajuće mere zaštite ili drugi dopušteni mehanizam prenosa. Sama upotreba platforme ne predstavlja opštu saglasnost za sve prenose. Informacije o merama zaštite i način dobijanja njihove kopije možete zatražiti na [email protected].
++USKOČI u prvom izdanju ne prodaje lične podatke i ne koristi ih za reklamno profilisanje. Obaveštenja potrebna za rad usluge odvajaju se od promotivnih poruka, za koje se pristanak pribavlja kada je propisan. Prigovor na direktno oglašavanje možete podneti u svakom trenutku.
++6. Koliko dugo čuvamo podatke
++Podatke čuvamo samo koliko je potrebno za određenu svrhu, uz poštovanje zakonskih obaveza i prava drugih lica. Za prvo izdanje aplikacije predviđeni su sledeći rokovi čuvanja.
++Vrsta podataka
++Rok ili kriterijum
++Nalog i profil
++Dok je nalog aktivan, uz postupak brisanja i opravdane izuzetke.
++AI razgovori koje niste završili, nacrti, istekli zadaci bez Dogovora, prijave i pitanja koja nisu dovela do Dogovora
++30 dana od završetka ili utvrđene neaktivnosti, zavisno od vrste podataka.
++Osnovni podaci o završenom Dogovoru
++3 godine od završetka.
++Poruke, fotografije i glasovne poruke u Dogovoru
++1 godina od završetka.
++Tačna lokacija
++Dok je neophodna za konkretnu saradnju ili drugu opravdanu svrhu.
++Tehnički zapisi
++30 dana.
++Bezbednosni zapisi
++90 dana.
++Rešene prijave i predmeti podrške
++Obični upiti samo dok su potrebni; predmeti za koje je opravdano sačuvati dokaze do 3 godine od relevantnog završetka, uz procenu neophodnosti. Zakonska evidencija reklamacija najmanje 2 godine od podnošenja kada je to obavezno.
++Evidencija prihvatanja Uslova
++3 godine od zatvaranja naloga.
++Pripremljene kopije podataka za preuzimanje
++Najviše 7 dana.
++Nedovršeno slanje fotografija i drugih datoteka
++24 sata.
++Identifikatori uređaja za dostavu obaveštenja
++Do opoziva, isteka ili trenutka kada više nisu potrebni.
++Ocene, komentari i zajednički podaci
++Dok postoji opravdana svrha za reputaciju i zajedničke zapise, uz procenu prilikom brisanja naloga.
++Konkretna zakonska obaveza ili potreba za ostvarivanjem ili odbranom pravnog zahteva može opravdati ograničeno duže čuvanje neophodnih podataka. Potreba se preispituje, a pristup ograničava. Podaci iz kojih su uklonjeni neposredni identifikatori i dalje se štite ako se mogu povezati sa licem.
++Predviđeno je uklanjanje rezervnih kopija prema rasporedu čuvanja, uz mere koje sprečavaju vraćanje obrisanih podataka u upotrebu. Pružaoci tehničkih usluga mogu primenjivati drugačije rokove, u okviru odgovarajućih ugovornih i zakonskih obaveza.
++7. Bezbednost i Vaša prava
++Primenjujemo odgovarajuće tehničke i organizacione mere zaštite, ograničavamo pristup podacima i postupamo po obavezama u slučaju povrede podataka. Nijedan sistem ne može garantovati apsolutnu bezbednost.
++U skladu sa zakonom možete zatražiti informacije o obradi i kopiju svojih podataka, ispravku, brisanje, ograničenje obrade i prenosivost kada su ispunjeni uslovi. Možete podneti prigovor na obradu zasnovanu na legitimnom interesu, povući pristanak bez uticaja na zakonitost prethodne obrade i ostvariti prava u vezi sa isključivo automatizovanim odlukama kada su ispunjeni zakonski uslovi.
++Zahtev podnesite na [email protected] ili putem odgovarajuće funkcije u aplikaciji. Ako opravdano sumnjamo u identitet podnosioca, tražimo samo dodatne podatke neophodne za potvrdu identiteta. O postupanju Vas obaveštavamo bez odlaganja, najkasnije u roku od 30 dana od prijema. Kada je potrebno zbog složenosti ili broja zahteva i zakon to dopušta, rok se može produžiti za još 60 dana; o razlozima produženja obavestićemo Vas u roku od prvih 30 dana. Ako ne postupimo po zahtevu, obavestićemo Vas o razlozima i pravnim sredstvima u zakonskom roku.
++Imate pravo na pritužbu Povereniku za informacije od javnog značaja i zaštitu podataka o ličnosti (https://www.poverenik.rs) i sudsku zaštitu. Kontakt Poverenika: Bulevar kralja Aleksandra 15, Beograd; [email protected]; https://poverenik.rs/kontakt/.
++8. Brisanje naloga i izmene Politike
++Zahtev možete podneti elektronskom poštom bez instalacije aplikacije. Nakon javnog objavljivanja aplikacije predviđena je i mogućnost podnošenja iz aplikacije. Podnošenje zahteva nije potvrda da je brisanje završeno. Više o postupku, rokovima i opravdanim izuzecima nalazi se u dokumentu Brisanje naloga i podataka.
++O bitnim izmenama ove Politike bićete blagovremeno obavešteni. Zaseban pristanak pribavlja se kada je to potrebno prema pravnom osnovu i svrsi obrade.
++Povezani dokumentiUslovi korišćenjaBrisanje naloga i podatakaKontakt i podrškaAI i dozvolePomoć pri pristupu naloguKako se prikazuju zadaci i prijavePrivatnost promotivnog sajta uskoci.rs
++USKOČI — Vaš partner za svaki zadatak.

@@ -1,0 +1,46 @@
+--- approved-repo-brisanje-naloga
+
++++ current-public-brisanje-naloga
+
+@@ -1,16 +1,25 @@
+
+-NACRT — Brisanje naloga i podataka — USKOČI
+-Nacrt — nije za prihvatanje
+ Brisanje naloga i podataka — USKOČI
+-Radna verzija 30. novembar 2026. · Datum primene nije određen
+-Radni tekst, nije važeći dokument. Pre objave proveriti pravni status i obavezne podatke operatera, stvarne tokove i tehničke kontrole. Ne aktivirati pravne verzije na osnovu ovog nacrta.
+-Kako podneti zahtev
+-Predviđeni postupak je da iz profila u aplikaciji pokrenete brisanje naloga, ili bez aplikacije pišete na podrska@uskoci.rs. Navedite email povezan sa nalogom i da tražite brisanje naloga i povezanih podataka. Ne šaljite lozinku, kodove ili lične dokumente bez obrazloženog zahteva. Ako je potrebno, zatražićemo srazmernu proveru identiteta.
+-Šta se briše
+-Nalog, identifikatori autentifikacije, profil, radne sposobnosti, izjave o svojstvu pružaoca, tokeni i povezani podaci brišu se kada više ne postoji zakonit razlog za obradu. Vidljivost profila i pristup se ukidaju u okviru postupka. Povezani sadržaj, mediji i podaci kod obrađivača moraju biti obuhvaćeni izvršenjem. Nalog se ne zatvara samo privremenom deaktivacijom.
+-Dogovori i izuzeci
+-Aktivan Dogovor nije razlog da se zahtev ne primi. Otvorene obaveze razmatraju se odvojeno. Opravdani zakonski izuzeci mogu zahtevati ograničeno čuvanje pojedinih dokaza, uz svrhu, rok, ograničen pristup i preispitivanje. Rezervne kopije uklanjaju se po potvrđenoj rotaciji. Tuđa prava i podaci štite se prilikom brisanja zajedničkog sadržaja.
+-Rok i potvrda
+-O postupanju obaveštavamo bez odlaganja, po pravilu u roku od 30 dana, uz zakonski dopušteno produženje i obrazloženje. Slanje emaila nije samo po sebi izvršeno brisanje. Korisnik dobija informaciju o rezultatu i opravdanim izuzecima. Pre brisanja možete zatražiti kopiju svojih podataka.
+-Kontakt
+-Za pristup, ispravku, brisanje, prigovor ili druge zahteve pišite na podrska@uskoci.rs. Pravo na pritužbu Povereniku ostaje.
+-USKOČI — Vaš partner za svaki zadatak. · Nacrt.
++Brisanje naloga i podataka — USKOČI
++Verzija 1.0
++Sadržaj dokumenta1. Kako da podnesete zahtev2. Šta se događa sa Vašim podacima3. Aktivni Dogovori i izuzeci4. Rok i potvrda5. Kontakt i zaštita prava
++1. Kako da podnesete zahtev
++Sajt ne zahteva prijavu niti instalaciju aplikacije. Zahtev sa sajta podnosite isključivo elektronskom poštom na [email protected]. Pošaljite zahtev za brisanje. Dok aplikacija nije javno dostupna, zahtev možete podneti putem elektronske pošte. Nakon objavljivanja predviđeno je i podnošenje zahteva iz aplikacije.
++Navedite da tražite brisanje naloga i adresu elektronske pošte povezanu sa njim. Ako želite brisanje samo određenih podataka, navedite koje. Ako je potrebno da potvrdimo da zahtev podnosi ovlašćeno lice, tražićemo samo dodatne informacije neophodne za proveru. Ne šaljite lozinku, jednokratni kod ili kopiju dokumenta na svoju inicijativu.
++Ako se otvori unapred popunjena poruka, pošaljite je da biste podneli zahtev. O završetku brisanja obavestićemo Vas nakon obrade zahteva.
++2. Šta se događa sa Vašim podacima
++Zatvaranje naloga podrazumeva ukidanje pristupa i stvarno brisanje povezanih ličnih podataka za koje više ne postoji zakonit razlog obrade, a ne samo privremeno deaktiviranje naloga.
++Postupak obuhvata podatke o prijavi i pristupu nalogu, profil, usluge, izjave, tehničke oznake uređaja i lični sadržaj, uključujući fotografije i druge datoteke. Prilikom uklanjanja podataka iz zajedničkih Dogovora i razgovora uvažavaju se prava drugih učesnika. Nepotreban lični sadržaj briše se ili uklanja iz zajedničkih zapisa. Ako ste koristili prijavu preko Apple naloga, postupak brisanja obuhvata i opoziv pristupa USKOČI-ja tom nalogu u skladu sa pravilima Apple-a.
++Brisanje obuhvata i podatke kod obrađivača u skladu sa primenljivim zakonskim i ugovornim obavezama. Za rezervne kopije predviđen je postupak uklanjanja prema rasporedu čuvanja, uz mere koje sprečavaju vraćanje obrisanih podataka u upotrebu. Informacije o rokovima i načinu brisanja možete zatražiti od operatera.
++3. Aktivni Dogovori i izuzeci
++Otvoren zadatak, prijava ili aktivan Dogovor ne sprečavaju podnošenje zahteva za brisanje. Oni mogu zahtevati dodatno razmatranje postojećih obaveza i prava drugih učesnika. Zatvaranje naloga ne poništava automatski zakonito preuzete obaveze.
++Određene podatke možemo zadržati ako postoji zakonski osnov, na primer konkretna zakonska obaveza ili potreba za ostvarivanjem ili odbranom pravnog zahteva. Zadržavanje se ograničava na neophodne podatke i trajanje opravdane svrhe. Pristup tim podacima je ograničen, a potreba za čuvanjem se preispituje. Podaci iz kojih su uklonjeni neposredni identifikatori i dalje se štite ako se mogu povezati sa licem.
++Ako ne možemo da usvojimo zahtev u celini ili delimično, obavestićemo Vas o razlozima i dostupnim pravnim sredstvima. Tehničke prepreke same po sebi nisu trajni pravni osnov za odbijanje brisanja.
++4. Rok i potvrda
++O postupanju po zahtevu obavestićemo Vas bez odlaganja, najkasnije u roku od 30 dana od prijema. Ako je produženje neophodno zbog složenosti ili broja zahteva i zakon ga dopušta, rok se može produžiti za još 60 dana. O produženju i razlozima bićete obavešteni u roku od prvih 30 dana.
++Kada postupak bude završen, obavestićemo Vas o rezultatu i eventualnim zakonski opravdanim izuzecima. Rok za obaveštavanje ne znači da se sve rezervne kopije i podaci kod svih pružalaca moraju fizički ukloniti istog dana; primenjuju se zakonske obaveze brisanja bez nepotrebnog odlaganja.
++Pre zatvaranja naloga možete zatražiti kopiju svojih podataka. Ako ostvarujete zakonsko pravo na raskid ugovora o digitalnoj usluzi, možete, pod primenljivim uslovima i izuzecima, zatražiti i sadržaj koji ste dostavili ili stvorili a koji nije podatak o ličnosti, besplatno i u uobičajenom mašinski čitljivom formatu. Ovo pravo nije isto što i pravo na pristup podacima o ličnosti.
++5. Kontakt i zaštita prava
++Za brisanje, pristup, ispravku i druga prava pišite na [email protected]. Dodatne informacije nalaze se u Politici privatnosti.
++Imate pravo na pritužbu Povereniku za informacije od javnog značaja i zaštitu podataka o ličnosti (https://www.poverenik.rs) i sudsku zaštitu. Videti čl. 21 i 30 Zakona o zaštiti podataka o ličnosti.
++Povezani dokumentiUslovi korišćenjaPolitika privatnostiKontakt i podrškaAI i dozvolePomoć pri pristupu naloguKako se prikazuju zadaci i prijavePrivatnost promotivnog sajta uskoci.rs
++USKOČI — Vaš partner za svaki zadatak.

@@ -1,0 +1,32 @@
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ an Auth command that settles after an account change releases the form busy state (158.995757ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ a recovery deep link received during a failed sign-in opens after the command settles (397.726824ms)
+✔ real prior RPCs wrongly report ready; exact quarantine closes both and preserves audit contents and ACL (3939.167002ms)
+✔ unrelated historical acceptances, future drafts and retired processor rows survive byte for byte (1583.256878ms)
+✔ a newly accepted target bundle stops the withdrawal atomically for review (1732.981827ms)
+✔ current LegalReviewController stops offering acceptance after the real RPC refresh reports withdrawn documents (1907.04123ms)
+▶ changed or missing documents, map approval and provider claims each fail their exact drift guard
+  ✔ document hash (1799.203461ms)
+  ✔ document URL (1571.149021ms)
+  ✔ document already retired (1777.366823ms)
+  ✔ document missing (1717.140596ms)
+  ✔ map counsel reference (1665.659812ms)
+  ✔ map effective time (1873.328145ms)
+  ✔ provider DPA claim (1708.983595ms)
+  ✔ provider entry missing (1611.881445ms)
+✔ changed or missing documents, map approval and provider claims each fail their exact drift guard (13737.646868ms)
+✔ repeating the migration does not silently overwrite an already withdrawn snapshot (1907.828441ms)
+✔ client roles cannot read or republish the quarantined private registry (1781.11362ms)
+✔ a new legal version with unchanged bytes still requires its own acceptance (167.403689ms)
+✔ preview appears only on signup; existing submit action remains owned by auth (1.532832ms)
+✔ both existing public document choices open and close without an acceptance action (1.05909ms)
+✔ busy signup cannot open a new legal sheet even if a stale press reaches its handler (0.465576ms)
+ℹ tests 21
+ℹ suites 0
+ℹ pass 21
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 26858.584156

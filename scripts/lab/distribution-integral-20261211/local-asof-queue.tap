@@ -1,0 +1,13 @@
+✔ publish only enqueues a witness; background membership/check/delivery is atomic and retries cannot duplicate notifications (4379.413506ms)
+✔ an empty original-membership technical chunk continues to later profiles without waves, ranking or a recipient ceiling (2288.971216ms)
+✔ original membership includes activation during the publish RPC before its witness and excludes changes after its same-transaction barrier (1886.844971ms)
+✔ current opt-out/block/calendar rejection is checked once and does not become a later retroactive push (1717.543944ms)
+✔ terminal task closure releases pending snapshot payload without delivering or rebuilding an audience (2418.122783ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 12934.286197

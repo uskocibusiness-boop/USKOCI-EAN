@@ -1,0 +1,181 @@
+{
+  "schemaVersion": "USKOCI_PUBLIC_LEGAL_CONTENT_COMPARISON_V1",
+  "status": "FOUR_SAVED_CAPTURES_EQUIVALENT_AFTER_EXACT_CLOUDFLARE_TRANSFORMATIONS",
+  "observedDate": "2026-12-11",
+  "scope": "PUBLIC_READ_ONLY_CONTENT_COMPARISON_NOT_APPROVAL_OR_ACTIVATION",
+  "repeatReadback": "repeat-read/readback.json",
+  "decoderReadback": "cloudflare-decoder-readback.json",
+  "decoderAlgorithm": "First hex byte is XOR key; remaining bytes XOR key, decoded as UTF-8. Only data-cfemail and email-protection href fragments are normalized to key 00.",
+  "exactOptionalAnalyticsFragment": {
+    "bytes": 367,
+    "sha256": "c317dfe481886421a903491ab27dbc49713d7760acb4aa63a9a9b182500b5df0"
+  },
+  "limitations": [
+    "Comparison covers these saved responses, not future page changes.",
+    "The comparison hash is not a source artifact hash suitable for automatic legal_documents activation.",
+    "Analytics script presence differs; no reason for its conditional delivery is inferred.",
+    "An HTTP 200 response and version label do not prove the provenance of approval or a database activation."
+  ],
+  "documents": [
+    {
+      "document": "uslovi-koriscenja",
+      "url": "https://uskoci.rs/legal/uslovi-koriscenja",
+      "first": {
+        "sha256": "e9a72ee1921b00ee5b356179a5ce54257b604176fc6ca1acf26bc7399bd0f63d",
+        "bytes": 26451,
+        "analyticsFragmentCount": 1
+      },
+      "repeat": {
+        "sha256": "a589610c901b287a9afc1f2c5a5ca17d911601b1a21791e41efdfd9806ef7e3d",
+        "bytes": 26084,
+        "analyticsFragmentCount": 0
+      },
+      "rawBytesEqual": false,
+      "emailOnlyNormalizedBytesEqual": false,
+      "allRemainingBytesEqual": true,
+      "comparativeNormalizedSha256": "d2a0527ab658ad4921728884e811c48e87bde49b690d8c0968664b46ab281437",
+      "decodedMainTextSha256": "2c0b1b79467e5312b8f88208333e986e847ee841f2515f65a42499a37365dd68",
+      "cloudflareEmailAttributes": [
+        {
+          "attribute": "data-cfemail=\"",
+          "decodedTarget": "kontakt@uskoci.rs"
+        }
+      ],
+      "visibleVersion": "1.0",
+      "robots": [
+        "<meta content=\"index,follow\" name=\"robots\"/>"
+      ],
+      "visibleDraftMarker": false
+    },
+    {
+      "document": "politika-privatnosti",
+      "url": "https://uskoci.rs/legal/politika-privatnosti",
+      "first": {
+        "sha256": "9e6772fb38eede13b9182abcd425d60efb043f4af5175d595e0e14b9032b77d8",
+        "bytes": 26064,
+        "analyticsFragmentCount": 1
+      },
+      "repeat": {
+        "sha256": "d7bab59a00b30684d85f36be12fb6c8aa2e471b98e4068eed85a3afd04c454ab",
+        "bytes": 25697,
+        "analyticsFragmentCount": 0
+      },
+      "rawBytesEqual": false,
+      "emailOnlyNormalizedBytesEqual": false,
+      "allRemainingBytesEqual": true,
+      "comparativeNormalizedSha256": "312e1458ea4bee3c4b97024a4ff47c5d998bdb3d37777c95e4ca0c871f34ae1a",
+      "decodedMainTextSha256": "94816e35bf1e0032b5a01759bc805b27dbf23db1ba4ba85727f8c427fc8bc3fe",
+      "cloudflareEmailAttributes": [
+        {
+          "attribute": "data-cfemail=\"",
+          "decodedTarget": "privatnost@uskoci.rs"
+        },
+        {
+          "attribute": "data-cfemail=\"",
+          "decodedTarget": "privatnost@uskoci.rs"
+        },
+        {
+          "attribute": "data-cfemail=\"",
+          "decodedTarget": "privatnost@uskoci.rs"
+        },
+        {
+          "attribute": "data-cfemail=\"",
+          "decodedTarget": "privatnost@uskoci.rs"
+        },
+        {
+          "attribute": "data-cfemail=\"",
+          "decodedTarget": "office@poverenik.rs"
+        }
+      ],
+      "visibleVersion": "1.0",
+      "robots": [
+        "<meta content=\"index,follow\" name=\"robots\"/>"
+      ],
+      "visibleDraftMarker": false
+    },
+    {
+      "document": "brisanje-naloga",
+      "url": "https://uskoci.rs/legal/brisanje-naloga",
+      "first": {
+        "sha256": "6a4017ee99826fce845a4c1be45684d41c216714379868af50d6a93064bc5691",
+        "bytes": 12944,
+        "analyticsFragmentCount": 1
+      },
+      "repeat": {
+        "sha256": "a0604da66e94cbbb3622796b7bea0de2766c556edd8599ec66d7784f328a3b50",
+        "bytes": 12577,
+        "analyticsFragmentCount": 0
+      },
+      "rawBytesEqual": false,
+      "emailOnlyNormalizedBytesEqual": false,
+      "allRemainingBytesEqual": true,
+      "comparativeNormalizedSha256": "1f0c472f15f352d2736b30693fdf63268e1472791aab1d12d85a46cd4cad330a",
+      "decodedMainTextSha256": "839f638855712fc2d03f379c4f309716d45f936127a4acad4e3819b45377ebde",
+      "cloudflareEmailAttributes": [
+        {
+          "attribute": "data-cfemail=\"",
+          "decodedTarget": "privatnost@uskoci.rs"
+        },
+        {
+          "attribute": "data-cfemail=\"",
+          "decodedTarget": "privatnost@uskoci.rs"
+        },
+        {
+          "attribute": "href=\"/cdn-cgi/l/email-protection#",
+          "decodedTarget": "privatnost@uskoci.rs?subject=USKO%C4%8CI%20%E2%80%94%20brisanje%20naloga&body=Po%C5%A1tovani%2C%0A%0A%C5%BDelim%20da%20podnesem%20zahtev%20za%20brisanje%20USKO%C4%8CI%20naloga%20i%20povezanih%20podataka.%0AEmail%20povezan%20sa%20nalogom%3A%20"
+        }
+      ],
+      "visibleVersion": "1.0",
+      "robots": [
+        "<meta content=\"index,follow\" name=\"robots\"/>"
+      ],
+      "visibleDraftMarker": false
+    },
+    {
+      "document": "podrska",
+      "url": "https://uskoci.rs/legal/podrska",
+      "first": {
+        "sha256": "80761accc9919f8c4be45332ccc0d9ab242a9766328faf6048d131b4d26891a5",
+        "bytes": 14262,
+        "analyticsFragmentCount": 1
+      },
+      "repeat": {
+        "sha256": "2e41aefe73d119f59d5365cad6fdb6206d06b7adac533af05b9b0b0295b77a1a",
+        "bytes": 13895,
+        "analyticsFragmentCount": 0
+      },
+      "rawBytesEqual": false,
+      "emailOnlyNormalizedBytesEqual": false,
+      "allRemainingBytesEqual": true,
+      "comparativeNormalizedSha256": "31fd8a66045b1fde912bf7acc564df71b5f263d4df21aeda7c5580f736ceeeb2",
+      "decodedMainTextSha256": "cb44b8560fd2738990e51ac2006777d3924f3ec6d6aa78e41927689474038a4c",
+      "cloudflareEmailAttributes": [
+        {
+          "attribute": "data-cfemail=\"",
+          "decodedTarget": "podrska@uskoci.rs"
+        },
+        {
+          "attribute": "data-cfemail=\"",
+          "decodedTarget": "kontakt@uskoci.rs"
+        },
+        {
+          "attribute": "data-cfemail=\"",
+          "decodedTarget": "privatnost@uskoci.rs"
+        },
+        {
+          "attribute": "href=\"/cdn-cgi/l/email-protection#",
+          "decodedTarget": "podrska@uskoci.rs"
+        },
+        {
+          "attribute": "href=\"/cdn-cgi/l/email-protection#",
+          "decodedTarget": "kontakt@uskoci.rs"
+        }
+      ],
+      "visibleVersion": "1.0",
+      "robots": [
+        "<meta content=\"index,follow\" name=\"robots\"/>"
+      ],
+      "visibleDraftMarker": false
+    }
+  ]
+}

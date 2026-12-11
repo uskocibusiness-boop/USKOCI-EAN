@@ -1,0 +1,46 @@
+{
+  "observedAt": "2026-12-11T22:13:08.986Z",
+  "scope": "PUBLIC_READ_ONLY_NO_LEGAL_OR_RETENTION_ACTIVATION",
+  "results": [
+    {
+      "name": "uslovi-koriscenja",
+      "url": "https://uskoci.rs/legal/uslovi-koriscenja",
+      "status": 200,
+      "bytes": 26084,
+      "sha256": "a589610c901b287a9afc1f2c5a5ca17d911601b1a21791e41efdfd9806ef7e3d",
+      "serverDate": "Fri, 11 Dec 2026 22:13:08 GMT",
+      "cfRay": "a687d5ba693852df-WAW",
+      "cacheStatus": "DYNAMIC"
+    },
+    {
+      "name": "politika-privatnosti",
+      "url": "https://uskoci.rs/legal/politika-privatnosti",
+      "status": 200,
+      "bytes": 25697,
+      "sha256": "d7bab59a00b30684d85f36be12fb6c8aa2e471b98e4068eed85a3afd04c454ab",
+      "serverDate": "Fri, 11 Dec 2026 22:13:08 GMT",
+      "cfRay": "a687d5ba693a52df-WAW",
+      "cacheStatus": "DYNAMIC"
+    },
+    {
+      "name": "brisanje-naloga",
+      "url": "https://uskoci.rs/legal/brisanje-naloga",
+      "status": 200,
+      "bytes": 12577,
+      "sha256": "a0604da66e94cbbb3622796b7bea0de2766c556edd8599ec66d7784f328a3b50",
+      "serverDate": "Fri, 11 Dec 2026 22:13:08 GMT",
+      "cfRay": "a687d5ba693e52df-WAW",
+      "cacheStatus": "DYNAMIC"
+    },
+    {
+      "name": "podrska",
+      "url": "https://uskoci.rs/legal/podrska",
+      "status": 200,
+      "bytes": 13895,
+      "sha256": "2e41aefe73d119f59d5365cad6fdb6206d06b7adac533af05b9b0b0295b77a1a",
+      "serverDate": "Fri, 11 Dec 2026 22:13:08 GMT",
+      "cfRay": "a687d5ba694452df-WAW",
+      "cacheStatus": "DYNAMIC"
+    }
+  ]
+}

@@ -18,7 +18,7 @@ function fail(kod: string, poruka: string): Ishod<never> {
 
 // Server exception names → product language. The user never sees a code.
 const LEGAL_COPY: Record<string, string> = {
-  LEGAL_DOCUMENTS_NOT_PUBLISHED: 'Uslovi korišćenja i Politika privatnosti još nisu objavljeni.',
+  LEGAL_DOCUMENTS_NOT_PUBLISHED: 'Prihvatanje uslova trenutno nije dostupno. Pokušajte ponovo kasnije.',
   LEGAL_ACCEPTANCE_REQUEST_REUSED_FOR_DIFFERENT_BUNDLE:
     'Uslovi su u međuvremenu ažurirani. Pročitajte ih ponovo pre prihvatanja.',
   INVALID_CLIENT_REQUEST_ID: 'Prihvatanje trenutno nije moglo da se zabeleži. Pokušajte ponovo.',

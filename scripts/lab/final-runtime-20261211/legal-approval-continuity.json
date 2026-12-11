@@ -19,6 +19,36 @@
   },
   "approvalLimit": "Publication/activation, documented legal exceptions and executable coverage are separate WI-70 work; approval is not fabricated from this synthetic SQL fixture.",
   "supersedesEarlierConclusion": "The November quarantine and draft labels do not establish that December O-09 approval is absent.",
-  "currentPublicationState": "HTML still contains draft/noindex and no effective date. Public HTTPS paths could not be retrieved by the web tool; accessibility/hash is not established.",
-  "nativeErasureBoundary": "OWNER_AF_D22_EVENT_ERASURE_V1 is owner-directed technical erasure with legalPolicyAttested=false; independent current-source and lifecycle qualification is still required."
+  "currentPublicationState": {
+    "observedDate": "2026-12-11",
+    "publicHttpsAvailable": true,
+    "documents": 4,
+    "httpStatus": 200,
+    "visibleVersion": "1.0",
+    "robots": "index,follow",
+    "visibleDraftMarker": false,
+    "activationLanguage": "The published Terms apply from the start of public service through the application; no calendar effective date was identified in the four observed texts.",
+    "differentFromApprovedRepositoryFiles": true,
+    "proof": "docs/plan/proofs/legal-publication-20261211/readback.json",
+    "repeatProof": "docs/plan/proofs/legal-publication-20261211/repeat-read/readback.json",
+    "contentStabilityProof": "docs/plan/proofs/legal-publication-20261211/stability-readback.json",
+    "rawHashStability": false,
+    "exactExplainedTransformations": [
+      "Cloudflare XOR key changes in data-cfemail and email-protection href fragments",
+      "Presence versus absence of one exact 367-byte Cloudflare analytics script plus its trailing newline"
+    ],
+    "allRemainingBytesEqual": true,
+    "hashBoundary": "Comparative normalized hashes prove equivalence only for these saved responses. They are not substituted for an approved canonical artifact content_sha256 and were not published to SQL."
+  },
+  "nativeErasureBoundary": "OWNER_AF_D22_EVENT_ERASURE_V1 remains owner-directed technical erasure with legalPolicyAttested=false. The three closure follow-on functions were installed and received bounded native proof (lifecycle/native-execution.json, migration 20261211214642). That proof explicitly does not attest full R10 or actual Auth/Storage HTTP; isolated native HTTP qualification is a separate gate, and no real retention/legal readiness seal was activated.",
+  "currentByteHashComparisonScope": "Only the four repository docs/legal HTML files listed in documents, re-hashed on 2026-12-11; not the newer public website responses.",
+  "publicVersionApprovalContinuity": {
+    "previousOwnerApprovalPreserved": true,
+    "newPublicVersionApprovalAbsent": null,
+    "newPublicVersionProvenanceMappedToExactOwnerApproval": false,
+    "finding": "The observed published version is materially newer than the preserved repository documents. Publication is established. The exact provenance linking these newer bytes to an owner-approved source artifact is not yet present in this proof; that is not evidence that approval is absent.",
+    "requiredReconciliation": "Locate or establish the canonical source artifact for the already published version and map its content to the existing owner decisions. Preserve approval of unchanged documents/periods; review any actual changed obligation specifically.",
+    "runtimeActivationPerformed": false
+  },
+  "technicalComparisonProof": "docs/plan/proofs/legal-publication-20261211/README.md"
 }

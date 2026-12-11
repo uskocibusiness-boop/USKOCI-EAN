@@ -1,0 +1,372 @@
+{
+  "status": "IMPLEMENTATION_INPUT_INVENTORY_NOT_INSTALLED",
+  "project_ref": "fvyqqudqvizjrxaflhex",
+  "recorded_at_utc": "2026-12-11T21:33:30.069359+00:00",
+  "owner": "Existing SQL-M02 / R13 continuation, same dispatch queue and same matcher",
+  "source_readers": {
+    "taxonomy_scope": "private.taxonomy_scope_fit_batch_v2",
+    "worker_fit": "private.worker_need_fit_batch_v1",
+    "geography": "private.worker_need_geo_area_v1 / private.worker_area_fit_v1 (installed M01)",
+    "saved_areas": "private.worker_saved_areas_v1",
+    "calendar": "private.worker_need_time_tier_v1 / private.worker_calendar_conflict",
+    "world": "private.accounts_same_world / private.account_visibility_world / private.account_lineage",
+    "block": "private.safety_pair_blocked",
+    "identity": "private.identity_admitted (current immutable false)"
+  },
+  "journal_relations": [
+    {
+      "relation": "public.app_profiles",
+      "key": [
+        "id"
+      ],
+      "projected_fields": [
+        "id",
+        "account_id",
+        "kind",
+        "profile_status",
+        "radius_km",
+        "operating_country_code",
+        "worker_dispatch_eligible_since"
+      ],
+      "export_owner": "account_id",
+      "fact_kind": "WORKER_PROFILE",
+      "operations": [
+        "INSERT",
+        "UPDATE_PROJECTED_FIELDS",
+        "DELETE_TOMBSTONE"
+      ]
+    },
+    {
+      "relation": "public.worker_match_preferences",
+      "key": [
+        "worker_profile_id"
+      ],
+      "projected_fields": [
+        "worker_profile_id",
+        "worker_account_id",
+        "proactive_notifications",
+        "approximate_lat",
+        "approximate_lng"
+      ],
+      "export_owner": "worker_account_id",
+      "fact_kind": "WORKER_PREFERENCES",
+      "operations": [
+        "INSERT",
+        "UPDATE_PROJECTED_FIELDS",
+        "DELETE_TOMBSTONE"
+      ]
+    },
+    {
+      "relation": "private.worker_ai_saves",
+      "key": [
+        "review_id"
+      ],
+      "projected_fields": [
+        "review_id",
+        "account_id",
+        "client_request_id",
+        "created_at",
+        "receipt.saved",
+        "receipt.authoritative",
+        "receipt.profileStatus",
+        "receipt.profileId"
+      ],
+      "export_owner": "account_id",
+      "fact_kind": "WORKER_SAVE_RECEIPT",
+      "operations": [
+        "INSERT",
+        "UPDATE_PROJECTED_FIELDS",
+        "DELETE_TOMBSTONE"
+      ]
+    },
+    {
+      "relation": "private.worker_ai_reviews",
+      "key": [
+        "id"
+      ],
+      "projected_fields": [
+        "id",
+        "account_id",
+        "envelope.profile.workAreas"
+      ],
+      "export_owner": "account_id",
+      "fact_kind": "WORKER_SAVED_AREAS",
+      "operations": [
+        "INSERT",
+        "UPDATE_PROJECTED_FIELDS",
+        "DELETE_TOMBSTONE"
+      ]
+    },
+    {
+      "relation": "private.taxonomy_confirmed_worker_modes_v1",
+      "key": [
+        "worker_account_id",
+        "category_id",
+        "execution_scope"
+      ],
+      "projected_fields": [
+        "worker_account_id",
+        "category_id",
+        "execution_scope",
+        "source_review_id",
+        "source_request_key",
+        "confirmed_at",
+        "active",
+        "handoff"
+      ],
+      "export_owner": "worker_account_id",
+      "fact_kind": "WORKER_CONFIRMED_MODE",
+      "operations": [
+        "INSERT",
+        "UPDATE_PROJECTED_FIELDS",
+        "DELETE_TOMBSTONE"
+      ]
+    },
+    {
+      "relation": "private.work_taxonomy_worker_capabilities",
+      "key": [
+        "worker_account_id",
+        "category_id"
+      ],
+      "projected_fields": [
+        "worker_account_id",
+        "category_id",
+        "confirmed_at",
+        "excluded",
+        "origin",
+        "updated_at"
+      ],
+      "export_owner": "worker_account_id",
+      "fact_kind": "WORKER_CAPABILITY",
+      "operations": [
+        "INSERT",
+        "UPDATE_PROJECTED_FIELDS",
+        "DELETE_TOMBSTONE"
+      ]
+    },
+    {
+      "relation": "private.work_taxonomy_review_batches_v1",
+      "key": [
+        "owner_account_id",
+        "request_key"
+      ],
+      "projected_fields": [
+        "owner_account_id",
+        "request_key",
+        "source_review_id",
+        "purpose",
+        "catalog_version",
+        "result.schema",
+        "result.status",
+        "result.items[].categoryId",
+        "result.items[].mode",
+        "result.items[].handoff"
+      ],
+      "export_owner": "owner_account_id",
+      "fact_kind": "WORKER_BATCH_RECEIPT",
+      "operations": [
+        "INSERT",
+        "UPDATE_PROJECTED_FIELDS",
+        "DELETE_TOMBSTONE"
+      ]
+    },
+    {
+      "relation": "private.work_taxonomy_worker_bindings_v1",
+      "key": [
+        "owner_account_id",
+        "request_key"
+      ],
+      "projected_fields": [
+        "owner_account_id",
+        "request_key",
+        "source_review_id",
+        "profile_id",
+        "catalog_version",
+        "bound_at",
+        "result.status"
+      ],
+      "export_owner": "owner_account_id",
+      "fact_kind": "WORKER_BINDING_RECEIPT",
+      "operations": [
+        "INSERT",
+        "UPDATE_PROJECTED_FIELDS",
+        "DELETE_TOMBSTONE"
+      ]
+    },
+    {
+      "relation": "private.worker_execution_mode_choices",
+      "key": [
+        "worker_profile_id"
+      ],
+      "projected_fields": [
+        "worker_profile_id",
+        "worker_account_id",
+        "modes",
+        "consent_source",
+        "confirmed_at"
+      ],
+      "export_owner": "worker_account_id",
+      "fact_kind": "WORKER_MODE_CONSENT",
+      "operations": [
+        "INSERT",
+        "UPDATE_PROJECTED_FIELDS",
+        "DELETE_TOMBSTONE"
+      ]
+    },
+    {
+      "relation": "private.worker_calendar_events",
+      "key": [
+        "id"
+      ],
+      "projected_fields": [
+        "id",
+        "worker_account_id",
+        "worker_profile_id",
+        "agreement_id",
+        "state",
+        "starts_at",
+        "ends_at"
+      ],
+      "export_owner": "worker_account_id",
+      "fact_kind": "WORKER_CALENDAR",
+      "operations": [
+        "INSERT",
+        "UPDATE_PROJECTED_FIELDS",
+        "DELETE_TOMBSTONE"
+      ]
+    },
+    {
+      "relation": "private.account_lineage_v5",
+      "key": [
+        "account_id"
+      ],
+      "projected_fields": [
+        "account_id",
+        "lineage"
+      ],
+      "export_owner": "account_id",
+      "fact_kind": "ACCOUNT_WORLD",
+      "operations": [
+        "INSERT",
+        "UPDATE_PROJECTED_FIELDS",
+        "DELETE_TOMBSTONE"
+      ]
+    },
+    {
+      "relation": "private.account_blocks",
+      "key": [
+        "blocker_account_id",
+        "blocked_account_id"
+      ],
+      "projected_fields": [
+        "blocker_account_id",
+        "blocked_account_id",
+        "active"
+      ],
+      "export_owner": "blocker_account_id",
+      "fact_kind": "PAIR_BLOCK",
+      "operations": [
+        "INSERT",
+        "UPDATE_PROJECTED_FIELDS",
+        "DELETE_TOMBSTONE"
+      ]
+    },
+    {
+      "relation": "public.marketplace_responses",
+      "key": [
+        "id"
+      ],
+      "projected_fields": [
+        "id",
+        "need_id",
+        "worker_account_id",
+        "status",
+        "created_at",
+        "submitted_against_need_revision",
+        "response_kind"
+      ],
+      "export_owner": "worker_account_id",
+      "fact_kind": "RESPONSE_SUPPRESSION",
+      "operations": [
+        "INSERT",
+        "UPDATE_PROJECTED_FIELDS",
+        "DELETE_TOMBSTONE"
+      ]
+    },
+    {
+      "relation": "public.opportunity_deliveries",
+      "key": [
+        "id"
+      ],
+      "projected_fields": [
+        "id",
+        "need_id",
+        "need_revision",
+        "worker_account_id"
+      ],
+      "export_owner": "worker_account_id",
+      "fact_kind": "DELIVERY_SUPPRESSION",
+      "operations": [
+        "INSERT",
+        "UPDATE_PROJECTED_FIELDS",
+        "DELETE_TOMBSTONE"
+      ]
+    }
+  ],
+  "publication_payload": {
+    "need_columns": [
+      "id",
+      "requester_account_id",
+      "category_id",
+      "revision",
+      "published_at",
+      "execution_location_mode",
+      "verified_identity_required",
+      "task_country_code",
+      "task_timezone",
+      "approximate_city",
+      "approximate_lat",
+      "approximate_lng",
+      "schedule_kind",
+      "starts_at",
+      "ends_at"
+    ],
+    "other": [
+      "handoff",
+      "ON_SITE admission boolean and exact path witness",
+      "REMOTE admission boolean and exact path witness",
+      "confirmed CITY anchor latitudeE6/longitudeE6 only, no address or access notes",
+      "statement time",
+      "pg_snapshot",
+      "top-level xid8",
+      "CACHE 1 sequence barrier",
+      "matcher contract revision"
+    ]
+  },
+  "immutable_reference_dependencies": [
+    "private.locality_boundaries_v1: geometry immutable by exact source_ref; must preserve creation visibility or a validated pre-existing reference proof",
+    "Serbia district and worker-region reference data: pinned implementation/reference revision; pending publication drain before semantic replacement"
+  ],
+  "semantics": [
+    "One short publication row plus existing enqueue; no scan of workers in publication.",
+    "Per-source row history avoids lost updates from concurrent changes to different worker-owned tables.",
+    "As-of source adapter selects last visible committed version per source/key with seq < publication barrier and pg_visible_in_snapshot(xid,snapshot) or own top-level xid.",
+    "An aborted transaction contributes no durable journal rows; no reliance on pg_xact_status retention.",
+    "The shared canonical predicate consumes either current or as-of inputs, with current revalidation immediately before delivery.",
+    "Old currently relevant tasks in ZA MENE keep the current source, independent of original push membership."
+  ],
+  "required_native_proofs": [
+    "two-session commit-after-snapshot with earlier allocated xid/sequence",
+    "profile service, area, opt-in, block, calendar, lineage changes after publication",
+    "same-transaction before/after publication barrier and rollback savepoints",
+    "real signed canonical/AI publisher latency independent of total worker count",
+    "technical chunk crash/replay, empty chunks with remaining history and exact final audience equality",
+    "integrated export/closure/retention with newest installed privacy owners"
+  ],
+  "source_notes": [
+    "Inventory is derived from concrete current matcher function reads, not from general profile fields.",
+    "Identity admission is currently constant false; a future nonconstant identity owner must extend facts or hold pending publications before changing the contract.",
+    "Actual source-table primary keys and all trigger owners must be verified against live post-final-runtime catalogs before generating a deployable migration."
+  ],
+  "postgres_reference": "https://www.postgresql.org/docs/17/functions-info.html#FUNCTIONS-PG-SNAPSHOT"
+}
