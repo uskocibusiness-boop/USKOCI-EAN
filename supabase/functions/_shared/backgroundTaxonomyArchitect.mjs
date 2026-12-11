@@ -51,20 +51,12 @@ function decisionFailure(decision) {
     : { status: 'RETRYABLE_PROVIDER', code: 'PROVIDER_INVALID_DECISION' };
 }
 
-/**
- * Semantic reuse is an untrusted proposal for the owned atomic completion
- * and catalog resolver. The complete server snapshot proves an ID and supported mode
- * exist, NOT that the model understood the work correctly. The server-owned
- * resolver validates catalog identity; business review/Save still owns task
- * publication and worker capabilities. This local hint alone is not READY,
- * a global alias or a binder instruction.
- */
-function semanticReuseHint(decision, service, mode, catalog) {
-  const key = normalizedClassificationIdentity(service);
-  if (!['REUSE_EXISTING', 'EXTEND_MODE'].includes(decision?.action) || !key || !executionMode(mode)
+// Existing-category proposals are admitted by ID, action and shape only.
+// Gemini owns the semantic choice; the resolver and review own authority.
+function checkedExistingDecision(decision, mode, catalog) {
+  if (!['REUSE_EXISTING', 'EXTEND_MODE'].includes(decision?.action) || !executionMode(mode)
       || catalog?.verifiedComplete !== true || !Array.isArray(catalog.categories)
       || decision.parentId !== '' || typeof decision.categoryId !== 'string'
-      || normalizedClassificationIdentity(decision.service) !== key
       || decision.mode !== mode || typeof decision.reason !== 'string'
       || decision.reason.trim().length < 10 || decision.reason.length > 1000) return null;
   const matches = catalog.categories.filter(node => node.categoryId === decision.categoryId);
@@ -83,22 +75,19 @@ function semanticReuseHint(decision, service, mode, catalog) {
 
 // Model-generated structural paths are proposals; SQL validates every node.
 // Reject malformed paths instead of silently shortening them.
-function checkedNewPath(decision, service) {
+function checkedNewPath(decision) {
   const raw = decision?.proposedPath;
   if (!Array.isArray(raw) || raw.length === 0) return null;
-  const expected = normalizedClassificationIdentity(service);
-  if (!expected) return null;
   const path = [], seen = new Set();
   for (const part of raw) {
     if (typeof part !== 'string') return null;
-    const label = part.trim(), identity = normalizedClassificationIdentity(label);
-    if (!identity || Array.from(label).length > 120
+    const label = part, identity = normalizedClassificationIdentity(label);
+    if (label !== label.trim() || !identity || Array.from(label).length > 120
         || /[<>\u0000-\u001f]/u.test(label) || seen.has(identity)) return null;
     seen.add(identity);
     path.push(label);
   }
-  if (normalizedClassificationIdentity(path[path.length - 1]) !== expected
-      || new TextEncoder().encode(JSON.stringify(path)).length > 16000) return null;
+  if (new TextEncoder().encode(JSON.stringify(path)).length > 16000) return null;
   return path;
 }
 
@@ -642,13 +631,11 @@ export async function buildFullTreeTaxonomyProposals({
   if (unresolved.length > 0) {
     const aiDecisions = Array.isArray(suppliedDecisions) ? suppliedDecisions : [];
     for (const item of unresolved) {
-      const norm = normalizedClassificationIdentity(item.service);
-      const decisions = aiDecisions.filter(
-        (d) => normalizedClassificationIdentity(d?.service) === norm && d?.mode === item.mode
-      );
+      // A Need has one effective service; pair its Gemini decision by mode.
+      const decisions = aiDecisions.filter((d) => d?.mode === item.mode);
       const decision = decisions.length === 1 ? decisions[0] : null;
-      const newPath = checkedNewPath(decision, item.service);
-      const reusable = semanticReuseHint(decision, item.service, item.mode, catalog);
+      const newPath = checkedNewPath(decision);
+      const reusable = checkedExistingDecision(decision, item.mode, catalog);
       if (validClarification(decision)) {
         const clarification = {
           conversationId: conversationId ?? null,
@@ -931,11 +918,11 @@ export async function buildWorkerFullTreeTaxonomyProposals({
         // Match Need: a new child may reference an existing parent but never
         // claim an existing category identity in the same model decision.
         const isNewCategory = decision?.categoryId === '';
-        const newPath = checkedNewPath(decision, service);
+        const newPath = checkedNewPath(decision);
         const isNewRoot = decision?.action === 'CREATE_NEW_BRANCH'
           && decision.parentId === '' && decision.categoryId === '';
         const reusable = requested
-          ? semanticReuseHint(decision, service, chosen.mode, catalog) : null;
+          ? checkedExistingDecision(decision, chosen.mode, catalog) : null;
         if (reusable) {
           // SQL resolves catalog identity; signed profile Save admits capabilities.
           proposals.push({

@@ -147,6 +147,24 @@ test('specific language lessons keep distinct service identities through need an
   assert.ok(worker.proposals.every(p => p.categoryId !== family));
 });
 
+test('legacy Need builder retains Gemini identity and path labels despite different user wording', async () => {
+  const { indexFullCatalog, buildFullTreeTaxonomyProposals } = await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
+  const catalog = indexFullCatalog(7, 'snapshot', [
+    { categoryId: 'root', parentId: null, label: 'Radovi', isLeaf: false, modes: [], aliases: [] },
+    { categoryId: 'service', parentId: 'root', label: 'Krečenje', isLeaf: true, modes: ['ON_SITE'], aliases: [] },
+  ], true);
+  const base = { service: 'Molerski radovi', mode: 'ON_SITE', categoryId: 'service', parentId: '', proposedPath: [],
+    ambiguityPrompt: '', reason: 'Gemini je izabrao postojeću uslugu za opisani posao.' };
+  const reuse = await buildFullTreeTaxonomyProposals({ suppliedCatalog: catalog,
+    suppliedDecisions: [{ ...base, action: 'REUSE_EXISTING' }], items: [{ service: 'Treba mi da okrečite dnevnu sobu', mode: 'ON_SITE' }] });
+  assert.equal(reuse.proposals[0].categoryId, 'service');
+  assert.equal(reuse.proposals[0].service, 'Treba mi da okrečite dnevnu sobu');
+  const create = await buildFullTreeTaxonomyProposals({ suppliedCatalog: catalog,
+    suppliedDecisions: [{ ...base, action: 'CREATE_CHILD', categoryId: '', parentId: 'service', proposedPath: ['Dekorativno farbanje zidova'] }],
+    items: [{ service: 'Treba mi da okrečite dnevnu sobu', mode: 'ON_SITE' }] });
+  assert.deepEqual(create.proposals[0].proposedPath, ['Dekorativno farbanje zidova']);
+});
+
 function fullCatalogFixture(version, label = 'Krečenje', alias = 'Moleraj') {
   return { ok: true, data: { catalogVersion: version, catalogFingerprint: 'a'.repeat(32), count: 2,
     categories: [

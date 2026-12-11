@@ -93,8 +93,32 @@ test('MENI TREBA: every server check that replaces the reply names its result; t
   assert.match(src, /if \(aiTurn\.technicalResult && guardReply !== null && aiTurn\.assistantMessage === guardReply && aiTurn\.safety === 'CLARIFY'\)/);
   assert.match(src, /if \(informed\) aiTurn = \{ \.\.\.aiTurn, assistantMessage: informed \};/);
   // Only the reply text changes: proposals, safety and dialogue stay what the server check decided.
-  const block = src.slice(src.indexOf("measureAiPhase('NEED_CHECK_REPLY'"), src.indexOf('const completionRpc = taxonomyPlan'));
+  const block = src.slice(src.indexOf("measureAiPhase('NEED_CHECK_REPLY'"), src.indexOf("if (catalogCaptureIssue === 'EXISTING_CATALOG_LABEL_REQUIRES_ID'"));
   assert.doesNotMatch(block, /proposals:|safety:/);
+});
+test('typed catalog identity refusal reaches the existing budgeted Gemini reply path without inventing a user fact', async () => {
+  for (const domain of ['NEED', 'WORKER']) {
+    const h = setup({ reply: domain === 'NEED'
+      ? 'Kategorija još nije potvrđena. Možete li mi reći više o poslu ako nešto nedostaje?'
+      : 'Kategorija veštine još nije potvrđena. Opis profila možemo nastaviti.',
+      result: { operation: 'CATALOG_CAPTURE', domain, code: 'EXISTING_CATALOG_LABEL_REQUIRES_ID' } });
+    assert.match(await h.run(), /još nije potvrđena/);
+    assert.equal(h.reservations[0].p_operation_id, await h.technicalReplyOperationId('c1', 'CATALOG_CAPTURE'));
+    const instruction = h.provider[0].body.systemInstruction.parts[0].text;
+    assert.match(instruction, /predlog nove kategorije ponavlja postojeći kanonski naziv/);
+    assert.match(instruction, /Korisnik ne bira tehnički ID kategorije/);
+    assert.match(instruction, /Druge nezavisno ispravne činjenice iz poruke mogu ostati u nacrtu/);
+    assert.match(instruction, /ne tvrdite da je klasifikacija potvrđena/);
+  }
+  const rejected = setup({ reply: 'Klasifikacija je sačuvana.', claimsSuccessfulSave: true,
+    result: { operation: 'CATALOG_CAPTURE', domain: 'NEED', code: 'EXISTING_CATALOG_LABEL_REQUIRES_ID' } });
+  assert.equal(await rejected.run(), null);
+  const need = fs.readFileSync(path.join(ROOT, 'supabase/functions/uskoci-ai-interview/index.ts'), 'utf8');
+  const worker = fs.readFileSync(path.join(ROOT, 'supabase/functions/uskoci-worker-interview/index.ts'), 'utf8');
+  assert.match(need, /const taxonomyPlan = singlePassCapturePlan\(builtTaxonomy, fullCatalog, \(code: string\)/);
+  assert.match(worker, /const taxonomyPlan = singlePassCapturePlan\(builtTaxonomy, fullCatalog, \(code: string\)/);
+  assert.match(need, /completionArgs = \{ \.\.\.identityArgs\(\), p_attempt_id: attemptId,[\s\S]*?p_proposals: needTurnPersistenceProposals\(aiTurn\)/);
+  assert.match(worker, /completionOutput=\{\.\.\.completionOutput,safety:'CLARIFY',assistantMessage:informed\?\?/);
 });
 test('JA MOGU: rejected mode is explained by Gemini from the structured result, without a lexical question classifier', async () => {
   const h = setup({ reply: 'Kako pružate časove francuskog: uživo, onlajn ili na oba načina?',

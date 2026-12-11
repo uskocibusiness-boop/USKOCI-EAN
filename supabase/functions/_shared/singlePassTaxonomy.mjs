@@ -84,11 +84,11 @@ export function needMixedPlanIdentity(proposals) {
     JSON.stringify(a.proposedPath)===JSON.stringify(b.proposedPath);
 }
 
-export function singlePassCapturePlan(built, catalog) {
+export function singlePassCapturePlan(built, catalog, onReject) {
   if(catalog?.typedEnvelope){
     if(!built||built.catalogVersion!==catalog.catalogVersion||!Array.isArray(built.proposals)||!Array.isArray(built.expectedItems))return null;
     const capture=singlePassCapturePlanV2({envelope:catalog.typedEnvelope,purpose:built.purpose,expectedItems:built.expectedItems,
-      decisions:built.proposals.map(({handoff,...decision})=>decision)});
+      decisions:built.proposals.map(({handoff,...decision})=>decision),onReject});
     if(!capture)return null;
     capture.proposals=capture.proposals.map(proposal=>{
       const row=built.proposals.find(p=>p.service===proposal.service&&p.mode===proposal.mode);
@@ -293,7 +293,7 @@ export function takeSinglePassTaxonomyV2(value){
 }
 // Expected slots MUST originate in separately guarded owned business facts,
 // not in taxonomyDecisions. Fail closed on a partial or conflicting batch.
-export function singlePassCapturePlanV2({envelope,purpose,expectedItems,decisions}){
+export function singlePassCapturePlanV2({envelope,purpose,expectedItems,decisions,onReject}){
  if(!v2Purpose(purpose)||!Array.isArray(expectedItems)||!expectedItems.length||expectedItems.length>SLOT_LIMIT)return null;
  const parsed=takeSinglePassTaxonomyV2({taxonomyDecisions:decisions});
  if(!parsed.valid||parsed.decisions.length!==expectedItems.length)return null;
@@ -313,7 +313,10 @@ export function singlePassCapturePlanV2({envelope,purpose,expectedItems,decision
   const existing=['REUSE_EXISTING','EXTEND_MODE'].includes(d.action);
   const proposal={schema:'CATALOG_PROPOSAL_V2',version:tree.version,catalogFingerprint:tree.catalogFingerprint,action:d.action,mode:d.mode,
    ...(existing?{categoryId:d.categoryId}:{parentId:d.parentId,path:d.path.map(n=>({...n,modes:[...n.modes].sort()}))})};
-  let admitted;try{admitted=validateBoundCatalogProposalV2(tree,proposal)}catch{return null}
+  let admitted;try{admitted=validateBoundCatalogProposalV2(tree,proposal)}catch(error){
+   if(error instanceof Error&&error.message==='EXISTING_CATALOG_LABEL_REQUIRES_ID')onReject?.(error.message);
+   return null;
+  }
   const identity=existing?JSON.stringify(['ID',admitted.categoryId]):JSON.stringify(['PATH',admitted.action,admitted.parentId,admitted.path]);
   if(byService.has(d.service)&&byService.get(d.service)!==identity)return null;
   // Distinct display labels may not become duplicate canonical competencies.

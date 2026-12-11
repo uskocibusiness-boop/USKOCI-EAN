@@ -30,7 +30,9 @@ test('AI-13.2 new child remains a structural proposal; no forced synonym lookup 
  const admitted=validateCatalogProposalV2(tree,proposal);
  assert.equal(admitted.parentId,id(3));assert.equal(tree.byId.size,nodes.length);
  assert.throws(()=>validateCatalogProposalV2(tree,{...proposal,version:2}),/STALE/);
- assert.throws(()=>check({...proposal,path:[{...path[0],label:'KREČENJE ZIDOVA'}]}),/EXISTING_CHILD_REQUIRES_ID/);
+ assert.throws(()=>check({...proposal,path:[{...path[0],label:'KREČENJE ZIDOVA'}]}),/EXISTING_CATALOG_LABEL_REQUIRES_ID/);
+ assert.throws(()=>check({...proposal,path:[{...path[0],label:'Molerski radovi'}]}),/EXISTING_CATALOG_LABEL_REQUIRES_ID/,
+  'repeating the selected parent cannot reach the first-plan SQL writer');
  assert.throws(()=>check({...proposal,path:[{...path[0],aliases:['sinonim']}]}),/PATH_NODE_INVALID/);
 });
 test('AI-13.2 no catch-all, duplicate sibling, orphan, second root, disconnected cycle or mode on grouping node',()=>{
@@ -118,6 +120,16 @@ test('AI-13.8 new branch and mixed mode capture require one typed path/identity'
  const worker={...args,purpose:'WORKER_CAPABILITY',expectedItems:[known,extend].map(({service,mode})=>({service,mode}))};
  assert.equal(singlePassCapturePlanV2({...worker,decisions:[known,extend]}).proposals.length,2);
  assert.equal(singlePassCapturePlanV2({...worker,decisions:[known,{...extend,categoryId:id(3)}]}),null);
+});
+test('AI-13.8 structural catalog conflict returns a reason for the existing reply path',async()=>{
+ const {singlePassCapturePlanV2}=await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
+ const envelope={schema:'CATALOG_TREE_V2',snapshot:snapshot(),catalogFingerprint:'a'.repeat(64)};
+ const d={service:'Molerski radovi',mode:'ON_SITE',action:'CREATE_CHILD',categoryId:'',parentId:id(3),
+  path:[{kind:'SERVICE',label:'Molerski radovi',modes:['ON_SITE']}],ambiguityPrompt:''};
+ const errors=[];
+ assert.equal(singlePassCapturePlanV2({envelope,purpose:'NEED_SERVICE',expectedItems:[{service:d.service,mode:d.mode}],decisions:[d],
+  onReject:code=>errors.push(code)}),null);
+ assert.deepEqual(errors,['EXISTING_CATALOG_LABEL_REQUIRES_ID']);
 });
 test('AI-13.8 complete current seed prompt contains all typed nodes without aliases',async()=>{
  const {singlePassTaxonomyInstructionV2}=await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');

@@ -596,7 +596,8 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
             assistantMessage:areaCheckFailed ? `${output.assistantMessage} Promena načina rada ili predaje takođe nije potvrđena.`
               : modeReply??'Promena načina rada ili predaje nije potvrđena. Ostali jasni podaci ostaju u nacrtu.'};
         }
-        const taxonomyPlan = singlePassCapturePlan(builtTaxonomy, fullCatalog);
+        let catalogCaptureIssue: string | null = null;
+        const taxonomyPlan = singlePassCapturePlan(builtTaxonomy, fullCatalog, (code: string) => { catalogCaptureIssue = code; });
         if (singlePassActive && intentAllowsChanges && serviceChangesValid && (output.patch.skills ?? context.candidate?.skills ?? []).length > 0)
           output = withUnresolvedSinglePassReply(output, builtTaxonomy, taxonomyPlan);
         if (builtTaxonomy?.proposals?.length && !taxonomyPlan) console.info('WORKER_TAXONOMY_HINT_CAPTURE', 'PAYLOAD_UNAVAILABLE');
@@ -628,6 +629,16 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
             if (draftChangesAllowed) throw new Error('AI_REPLY_UNPERFORMED_ACTION');
             completionOutput={...completionOutput,assistantMessage:'Radni profil nije promenjen. Možete ga pregledati pre potvrde čuvanja.'};
           }
+        }
+        if(catalogCaptureIssue==='EXISTING_CATALOG_LABEL_REQUIRES_ID'&&intentAllowsChanges&&serviceChangesValid
+          &&['ALLOW','CLARIFY'].includes(completionOutput.safety)){
+          const informed=await measureAiPhase('WORKER_CATALOG_REPLY',()=>technicalResultReply({apiKey:key,model,supabaseUrl:url,serviceRoleKey:service,
+            accountId:account,clientRequestId:input.clientRequestId,history:context.messages,userText:input.text,
+            result:{operation:'CATALOG_CAPTURE',domain:'WORKER',code:'EXISTING_CATALOG_LABEL_REQUIRES_ID'},signal:completionSignal,
+            recordUsage:(operationId,u)=>{void runInBackground(rpc('rpc_ai_test_record_usage_service',{p_operation_id:operationId,p_model:model,
+              p_prompt_tokens:u.promptTokens,p_output_tokens:u.outputTokens,p_total_tokens:u.totalTokens},new AbortController().signal,3000).catch(()=>{}));}}));
+          completionOutput={...completionOutput,safety:'CLARIFY',assistantMessage:informed??
+            'Predlog kategorije za ovu veštinu nije potvrđen. Možete nastaviti da uređujete nacrt profila; klasifikacija ostaje nerešena.'};
         }
         const completionArgs={...identity,p_attempt_id:claim.turn.attemptId,p_output:completionOutput,
           ...(taxonomyPlan ? {p_taxonomy_plan:taxonomyPlan} : {})};

@@ -61,9 +61,12 @@ export function validateCatalogProposalV2(tree,proposal){
    !isUUID(proposal.parentId)||!Array.isArray(proposal.path)||!proposal.path.length||proposal.path.length>32)fail('PATH_INVALID');
  const parent=tree.byId.get(proposal.parentId);
  if(!parent||(action==='CREATE_NEW_BRANCH')!==(parent.kind==='ROOT'))fail('PARENT_INVALID');
- for(const [i,n] of proposal.path.entries()){
+ for(const n of proposal.path){
   if(!exact(n,['kind','label','modes'])||!labelOk(n.label)||n.kind==='ROOT'||!validKindModes(n.kind,n.modes))fail('PATH_NODE_INVALID');
-  if(i===0&&[...tree.byId.values()].some(existing=>existing.parentId===parent.id&&key(existing.label)===key(n.label)))fail('EXISTING_CHILD_REQUIRES_ID');
+  // SQL refuses a new canonical key already owned anywhere in the catalog.
+  // This also catches a path that repeats its selected parent. The snapshot
+  // has canonical labels only; SQL remains authoritative for registered aliases.
+  if([...tree.byId.values()].some(existing=>key(existing.label)===key(n.label)))fail('EXISTING_CATALOG_LABEL_REQUIRES_ID');
  }
  const last=proposal.path.at(-1);
  if(last.kind!=='SERVICE'||!last.modes.includes(mode))fail('FINAL_SERVICE_REQUIRED');

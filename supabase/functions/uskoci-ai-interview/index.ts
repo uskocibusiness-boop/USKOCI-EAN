@@ -2313,7 +2313,8 @@ Deno.serve(async (req: Request) => {
           }
         }
       }
-      const taxonomyPlan = singlePassCapturePlan(builtTaxonomy, fullCatalog);
+      let catalogCaptureIssue: string | null = null;
+      const taxonomyPlan = singlePassCapturePlan(builtTaxonomy, fullCatalog, (code: string) => { catalogCaptureIssue = code; });
       // Accepted catalog identity still cannot authorize a Save/Publish claim.
       // Actual readiness continues to belong to the signed server review.
       if (singlePassActive && aiTurn.intentAllowsChanges)
@@ -2351,6 +2352,19 @@ Deno.serve(async (req: Request) => {
             p_prompt_tokens: u.promptTokens, p_output_tokens: u.outputTokens, p_total_tokens: u.totalTokens }, new AbortController().signal, 3000).catch(() => {})); } }));
         if (informed) aiTurn = { ...aiTurn, assistantMessage: informed };
         else if (aiTurn.intentAllowsChanges) throw new Error('AI_REPLY_UNPERFORMED_ACTION');
+      }
+      if (catalogCaptureIssue === 'EXISTING_CATALOG_LABEL_REQUIRES_ID' && aiTurn.intentAllowsChanges
+        && ['ALLOW', 'CLARIFY'].includes(aiTurn.safety)) {
+        const informed = await measureAiPhase('NEED_CATALOG_REPLY', () => technicalResultReply({ apiKey: geminiKey, model: geminiModel,
+          supabaseUrl, serviceRoleKey, accountId, clientRequestId: requestId,
+          history: history.map((m: any) => ({ role: String(m?.role ?? '').toUpperCase(), body: String(m?.body ?? m?.content ?? '') })),
+          userText: effectiveUserMessage, result: { operation: 'CATALOG_CAPTURE', domain: 'NEED', code: catalogCaptureIssue },
+          signal: new AbortController().signal,
+          recordUsage: (operationId, u) => { void runInBackground(rpc('rpc_ai_test_record_usage_service', { p_operation_id: operationId, p_model: geminiModel,
+            p_prompt_tokens: u.promptTokens, p_output_tokens: u.outputTokens, p_total_tokens: u.totalTokens }, new AbortController().signal, 3000).catch(() => {})); } }));
+        aiTurn = { ...aiTurn, safety: 'CLARIFY',
+          assistantMessage: informed ?? 'Predlog kategorije za ovu uslugu nije potvrđen. Možete nastaviti da uređujete nacrt; klasifikacija ostaje nerešena.',
+          ...(aiTurn.dialogue ? { dialogue: { ...aiTurn.dialogue, next: 'CLARIFY', questionKey: '' } } : {}) };
       }
       const completionRpc = taxonomyPlan
         ? (locationContext ? 'rpc_ai_complete_need_location_turn_with_first_plan_service' : 'rpc_ai_complete_need_turn_with_first_plan_service')
