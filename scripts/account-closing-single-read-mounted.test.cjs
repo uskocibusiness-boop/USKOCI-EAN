@@ -48,3 +48,47 @@ test('closing-state check shares one in-flight read, while a new account gets it
     await unmount(tree);
   }
 });
+
+test('closing-state sign-out admits one action per account before the busy render', async () => {
+  const signOuts = [];
+  const h = createHarness({
+    'src/data/accountClosingStanding.ts': { readAccountClosingStanding: async () =>
+      ({ ok: true, podatak: { closing: true, execution: null } }) },
+    'src/ui/closure/closureIntent.ts': { closureIntentJournal: { load: async () => null } },
+    'src/data/voiceMessagesGate.ts': { voiceMessagesBuilt: () => false },
+    'src/data/authClientService.ts': { authClientService: { signOutLocal: scope => {
+      const pending = deferred();
+      signOuts.push({ scope, pending });
+      return pending.promise;
+    } } },
+    'src/ui/auth/AuthControls.tsx': { PrimaryButton: 'PrimaryButton' },
+    'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) },
+  });
+  const { useAccountClosing } = h.load('src/ui/auth/AccountClosingState.tsx');
+  const Probe = ({ scope }) => React.createElement('ClosingProbe', useAccountClosing(scope));
+  const scopeA = { accountId: 'account-a', accountRevision: 1 };
+  const scopeB = { accountId: 'account-b', accountRevision: 2 };
+  const tree = await mount(Probe, { scope: scopeA });
+  try {
+    assert.equal(tree.root.findByType('ClosingProbe').props.closing, true);
+    await RTR.act(async () => {
+      const signOut = tree.root.findByType('ClosingProbe').props.signOut;
+      signOut(); signOut();
+    });
+    assert.equal(signOuts.length, 1, 'two presses before busy is rendered start one Auth command');
+    await RTR.act(async () => { tree.update(React.createElement(Probe, { scope: scopeB })); });
+    assert.equal(tree.root.findByType('ClosingProbe').props.closing, true);
+    await RTR.act(async () => { tree.root.findByType('ClosingProbe').props.signOut(); });
+    assert.equal(signOuts.length, 2, 'a new account can start its own sign-out');
+    await RTR.act(async () => { signOuts[0].pending.reject(new Error('OLD_AUTH_FAILURE')); });
+    assert.equal(tree.root.findByType('ClosingProbe').props.message, null, 'old error stays with old account');
+    await RTR.act(async () => { signOuts[1].pending.reject(new Error('AUTH_FAILURE')); });
+    assert.match(tree.root.findByType('ClosingProbe').props.message, /Odjava/);
+    await RTR.act(async () => { tree.root.findByType('ClosingProbe').props.signOut(); });
+    assert.equal(signOuts.length, 3, 'failure releases the action for a retry');
+    await RTR.act(async () => { signOuts[2].pending.resolve(); });
+  } finally {
+    for (const call of signOuts) call.pending.resolve();
+    await unmount(tree);
+  }
+});

@@ -124,6 +124,7 @@ export function useAccountClosing(scope: AccountClosingScope) {
   // One object per account incarnation: a read or a sign-out that outlives it changes nothing.
   const visit = useRef<{ scope: NonNullable<AccountClosingScope>; key: string } | null>(null);
   const readInFlight = useRef<{ owner: NonNullable<ClosingVisit['current']>; promise: Promise<void> } | null>(null);
+  const signOutInFlight = useRef<{ owner: NonNullable<ClosingVisit['current']>; promise: Promise<void> } | null>(null);
 
   const read = useCallback((manual: boolean) => {
     const owner = visit.current;
@@ -150,7 +151,16 @@ export function useAccountClosing(scope: AccountClosingScope) {
 
   const check = useCallback(() => { if (!working) void read(true); }, [read, working]);
 
-  const signOut = useCallback(() => signOutClosing(visit, working, setWorking, setMessage), [working, setWorking, setMessage]);
+  const signOut = useCallback(() => {
+    const owner = visit.current;
+    if (!owner) return Promise.resolve();
+    if (signOutInFlight.current?.owner === owner) return signOutInFlight.current.promise;
+    const promise = signOutClosing(visit, working, setWorking, setMessage);
+    signOutInFlight.current = { owner, promise };
+    const clear = () => { if (signOutInFlight.current?.promise === promise) signOutInFlight.current = null; };
+    void promise.then(clear, clear);
+    return promise;
+  }, [working, setWorking, setMessage]);
 
   const state = found && found.key === key ? found : null;
   return { closing: !!state, execution: state?.execution ?? null, working, message, check, signOut: () => { void signOut(); } };
