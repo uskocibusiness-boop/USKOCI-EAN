@@ -175,7 +175,17 @@ export function createDiscoveryV1ScreenSession(transport: DiscoveryV1OwnerTransp
         result=await owner.loadMap([...result.value.wholeBounds] as PublicBounds);
         if(!current()||result.kind==='stale')return {kind:'stale' as const};
       }
-      if(result.kind==='applied')mapRead={loading:false,error:null};
+      if(result.kind==='applied'){
+        // A quiet camera move keeps the selected place open. If MAP now reports a different
+        // count for that same bucket, its member card needs a fresh POINT_MEMBERS proof.
+        if(chosen?.kind==='PLACE'&&peek?.kind==='PLACE'){
+          const selected=markersOf(result.value).find(marker=>marker.kind==='PLACE'&&marker.key===chosen?.key);
+          if(selected?.kind==='PLACE'&&selected.taskCount!==chosen.taskCount){
+            chosen=selected;priceGeneration++;verifiedPlaceKey=null;
+          }
+        }
+        mapRead={loading:false,error:null};
+      }
       return result;
     }catch(error){
       if(!current())return {kind:'stale' as const};

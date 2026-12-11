@@ -234,6 +234,7 @@ export function createDiscoveryV1RouteCoordinator(transport:DiscoveryV1OwnerTran
       await restoreMapSelection(g,chosen);
       if(!current(g))return {kind:'stale' as const,snapshot:snapshot()};
       refreshSelectedExactInBackground(g,chosen);
+      refreshSelectedPlaceInBackground(g,chosen);
     }
     return {kind:result.kind,snapshot:snapshot()};
   }
@@ -255,6 +256,7 @@ export function createDiscoveryV1RouteCoordinator(transport:DiscoveryV1OwnerTran
       await restoreMapSelection(g,chosen);
       if(!current(g))return {kind:'stale' as const,snapshot:snapshot()};
       refreshSelectedExactInBackground(g,chosen);
+      refreshSelectedPlaceInBackground(g,chosen);
     }
     return {kind:result.kind,snapshot:snapshot()};
   }
