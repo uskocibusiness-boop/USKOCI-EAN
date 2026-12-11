@@ -119,6 +119,35 @@ test('terminal failed uploads release their journal keys before each retry',asyn
   }finally{await composer.dispose();}
 });
 
+test('unsupported voice bytes offer a new recording, not another upload of the same file',async()=>{
+  let uploads=0, reads=0, removed=0;
+  const lease=()=>{};lease.isCurrent=()=>true;
+  const composer=mod.exports.createVoiceMessageComposer({
+    accountId,accountRevision:1,agreementId,isCurrent:()=>true,
+    agreement:()=>({version:1,writable:true}),
+    recorder:{requestPermission:async()=> 'granted',start:async()=>{},stop:async()=>({uri:'recording.m4a',durationMs:1500}),
+      cancel:async()=>{},onInterrupted:()=>()=>{}},
+    player:{stop:async()=>{},release:async()=>{}},
+    files:{read:async()=>new ArrayBuffer(64),remove:async()=>{removed++;}},arbiter:{claim:async()=>lease},
+    journal:{load:async()=>[],save:async()=>{},clear:async()=>{}},
+    uploads:{upload:async()=>{uploads++;return {ok:false,kod:'MEDIA_FORMAT_UNSUPPORTED',poruka:'Snimite ponovo.'};},
+      read:async()=>{reads++;throw Error('unsupported bytes must not be retried');},list:async()=>[],cancel:async()=>({ok:true,podatak:{state:'FAILED',attachedMessageId:null}})},
+    outbox:{getSnapshot:()=>({capturing:false,entries:[]}),sendVoice:async()=>{throw Error('not sent');}},
+    newRequestId:()=>uuid(51),timers:{setInterval:()=>1,clearInterval:()=>{}}
+  });
+  try{
+    await composer.start();await composer.stop();await composer.send();
+    assert.equal(composer.getSnapshot().phase,'failed');
+    assert.equal(composer.getSnapshot().error.code,'MEDIA_FORMAT_UNSUPPORTED');
+    assert.equal(composer.getSnapshot().canRetry,false);
+    assert.equal(composer.getSnapshot().canDiscard,true);
+    await composer.retry();
+    assert.equal(uploads,1);assert.equal(reads,0);
+    await composer.discard();
+    assert.equal(composer.getSnapshot().phase,'idle');assert.equal(removed,1);
+  }finally{await composer.dispose();}
+});
+
 test('a terminal readback releases the old key before retrying an unknown upload',async()=>{
   const saved=new Map(), seen=[];let nextId=30, uploadCount=0;
   const lease=()=>{};lease.isCurrent=()=>true;
