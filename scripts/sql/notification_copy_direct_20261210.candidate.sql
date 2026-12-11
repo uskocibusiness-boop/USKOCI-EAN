@@ -2,6 +2,9 @@
 -- whose single dispatch writer owns the final opportunity title directly.
 -- Writers own their final Serbian copy; emit_event only owns durable event and delivery semantics.
 -- CREATE OR REPLACE preserves existing EXECUTE grants and ownership for each existing function.
+-- Promotion requires the final whole-schema R10 preimage, closure rebaseline and rollback.
+DO $source_only$ BEGIN RAISE EXCEPTION 'NOTIFICATION_COPY_DIRECT_SOURCE_ONLY_R10_REBASELINE_REQUIRED'; END $source_only$;
+BEGIN;
 
 -- private.emit_event__d60a2ad62dd52265.sql
 CREATE OR REPLACE FUNCTION private.emit_event(p_recipient uuid, p_role text, p_event_type text, p_entity_type text, p_entity_id uuid, p_entity_version integer, p_title text, p_body text, p_dedupe_key text, p_urgency text DEFAULT 'NORMAL'::text, p_payload jsonb DEFAULT '{}'::jsonb, p_expires_at timestamp with time zone DEFAULT NULL::timestamp with time zone)
@@ -928,3 +931,4 @@ $function$;
 -- emission and the send recheck. The old helper has no current SQL caller.
 drop function private.in_quiet_hours(public.notification_preferences);
 drop function private.notification_copy_v5(text);
+COMMIT;

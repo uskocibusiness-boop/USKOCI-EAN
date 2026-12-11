@@ -8,6 +8,21 @@ const { PGlite } = require('@electric-sql/pglite');
 
 const sql = fs.readFileSync(path.join(__dirname, 'sql', 'notification_copy_direct_20261210.candidate.sql'), 'utf8');
 const emit = sql.match(/CREATE OR REPLACE FUNCTION private\.emit_event[\s\S]*?\$function\$;/)?.[0];
+const sourceFence = "DO $source_only$ BEGIN RAISE EXCEPTION 'NOTIFICATION_COPY_DIRECT_SOURCE_ONLY_R10_REBASELINE_REQUIRED'; END $source_only$;";
+
+test('unqualified notification-copy package refuses execution before DDL', async () => {
+  assert.equal(sql.split(sourceFence).length, 2);
+  assert.match(sql.slice(sql.indexOf(sourceFence) + sourceFence.length), /^\s*BEGIN;/);
+  assert.match(sql, /drop function private\.notification_copy_v5\(text\);\s*COMMIT;\s*$/);
+  const db = new PGlite();
+  try {
+    await db.exec('create schema private');
+    await assert.rejects(db.exec(sql), /NOTIFICATION_COPY_DIRECT_SOURCE_ONLY_R10_REBASELINE_REQUIRED/);
+    assert.deepEqual((await db.query(`select to_regprocedure('private.notification_copy_v5(text)') as copy,
+      to_regprocedure('private.emit_event(uuid,text,text,text,uuid,integer,text,text,text,text,jsonb,timestamp with time zone)') as emit`)).rows,
+    [{ copy: null, emit: null }]);
+  } finally { await db.close(); }
+});
 
 test('notification emission preserves writer copy and keeps event and delivery ownership', async () => {
   assert.ok(emit);
@@ -91,5 +106,5 @@ test('owned legacy notification writers have final copy before the translator is
   assert.doesNotMatch(dispatch, /Nova prilika koja može da Vam odgovara/);
   assert.doesNotMatch(dispatch, /dispatch_round_id,match_score,score_components/);
   assert.match(sql, /drop function private\.in_quiet_hours\(public\.notification_preferences\);/);
-  assert.match(sql, /drop function private\.notification_copy_v5\(text\);\s*$/);
+  assert.match(sql, /drop function private\.notification_copy_v5\(text\);\s*COMMIT;\s*$/);
 });
