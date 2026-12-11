@@ -117,7 +117,9 @@ export class GroupConversationController{
   // A second arrival may happen after the first page was read but before it
   // settles. Remember one trailing read instead of waiting for the 60 s recovery.
   if(this.syncing){this.syncPending=true;return;}
-  if(this.busy||this.marking||start.phase!=='READY'||start.journal||!g||(g.terminal&&!this.syncHasMore))return;
+  if(this.marking){this.syncPending=true;return;}
+  if(this.busy)return;
+  if(start.phase!=='READY'||start.journal||!g||(g.terminal&&!this.syncHasMore))return;
   this.syncing=true;
   const unchanged=()=>this.current()&&!this.busy&&this.operationRevision===revision&&this.state===start;
   try{
@@ -244,6 +246,10 @@ export class GroupConversationController{
     if(result.ok&&result.podatak.markedCount>0&&unchanged())await this.context(unchanged,true);
    }
   }catch{/* Best effort only; an unconfirmed read never changes message or command state. */}
-  finally{this.marking=false;if(this.visible&&!this.state.syncUnavailable)void this.flushVisible();}
+  finally{
+   this.marking=false;
+   if(this.visible&&!this.state.syncUnavailable)void this.flushVisible();
+   else if(this.syncPending){this.syncPending=false;void this.syncLatest();}
+  }
  }
 }

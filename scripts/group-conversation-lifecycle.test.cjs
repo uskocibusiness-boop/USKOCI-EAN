@@ -12,7 +12,7 @@ function harness(options = {}) {
   const session = { user: { id: ACCOUNT }, accountRevision: 1, sessionEpoch: 1 };
   const state = { agreementId: AGREEMENT, groupId: GROUP, sendWait: null, sendError: false, storageWait: null,
     storageBeforeWait: null, removeBeforeWait: null, removeError: false, draftBeforeWait: null, draftAckBeforeWait: null,
-    draftError: false, draftAckError: false, draftReadWait: null, journalError: false, messages: [], messagesWait: null, receipt: null, markReadError: false, markedCount: null,
+    draftError: false, draftAckError: false, draftReadWait: null, journalError: false, messages: [], messagesWait: null, receipt: null, markReadError: false, markReadWait: null, markedCount: null,
     authWait: null, authError: false, eraseWait: null, eraseError: false, mapCleanupWait: null, contextError: false, readbackError: false,
     closingResult: { ok: true, podatak: { closing: false, execution: null } }, closingWait: null, hints: [] };
   // Command journals and draft payloads occupy separate real key namespaces.
@@ -69,9 +69,9 @@ function harness(options = {}) {
         nextBeforeSequence: null, nextAfterSequence: null, authoritative: true,
       } }; }
     if (name === 'rpc_mark_group_messages_read_v5' && state.markReadError) throw Error('READ_ACK_OFFLINE');
-    if (name === 'rpc_mark_group_messages_read_v5') return { error: null, data: {
+    if (name === 'rpc_mark_group_messages_read_v5') { if (state.markReadWait) await state.markReadWait.promise; return { error: null, data: {
       accountId, groupId: args.p_group_id, markedCount: state.markedCount ?? args.p_message_ids.length, authoritative: true,
-    } };
+    } }; }
     if (name === 'rpc_read_group_command_v5') return { error: null, data: {
       accountId, groupId: args.p_group_id, clientRequestId: args.p_client_request_id,
       found: state.receipt !== null, receipt: state.receipt, authoritative: true,
@@ -1115,4 +1115,29 @@ test('group WI-38: a hint during the recovery tail read is not delayed until the
     assert.equal(h.count('rpc_read_group_messages_v5'), before + 2, 'the later arrival needs one trailing read');
     assert.deepEqual(h.props().state.messages.map(message => message.messageId), [first.messageId, second.messageId]);
   } finally { await h.close(); global.setInterval = realSet; global.clearInterval = realClear; }
+});
+
+test('group WI-38: a message hint during read acknowledgement is read after ACK, not at the next 60 s recovery', async () => {
+  const h = harness();
+  const first = { messageId: id(9), sequence: '1', senderAccountId: OTHER, body: 'Prva poruka', createdAt: CREATED, mine: false };
+  const second = { ...first, messageId: id(10), sequence: '2', body: 'Druga poruka' };
+  h.state.messages = [first];
+  try {
+    await h.mount();
+    const hint = h.state.hints[0], before = h.count('rpc_read_group_messages_v5');
+    const ack = h.state.markReadWait = deferred();
+    await RTR.act(async () => {
+      h.props().onVisible({ viewableItems: [{ isViewable: true, item: first }] });
+      await new Promise(resolve => setImmediate(resolve));
+      assert.equal(h.count('rpc_mark_group_messages_read_v5'), 1);
+      h.state.messages = [first, second];
+      await hint.options.refresh();
+      await hint.options.refresh();
+      assert.equal(h.count('rpc_read_group_messages_v5'), before, 'ACK is still in flight');
+      ack.resolve();
+      await new Promise(resolve => setImmediate(resolve));
+    });
+    assert.equal(h.count('rpc_read_group_messages_v5'), before + 1, 'multiple hints coalesce into one post-ACK tail read');
+    assert.deepEqual(h.props().state.messages.map(message => message.messageId), [first.messageId, second.messageId]);
+  } finally { h.state.markReadWait?.resolve(); await h.close(); }
 });
