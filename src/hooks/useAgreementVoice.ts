@@ -112,7 +112,7 @@ export function useAgreementVoice(options: Options) {
       if (nextForeground) enter(); else retire();
     });
     return () => { focused = false; admissionChanged.current = () => {}; app.remove(); retire(); };
-  }, [options.accountId, options.accountRevision, options.agreementId, options.version, outbox]));
+  }, [options.accountId, options.accountRevision, options.agreementId, options.version, outbox, scope]));
   const admitted = options.isCurrent();
   useLayoutEffect(() => { admissionChanged.current(); }, [admitted]);
 
