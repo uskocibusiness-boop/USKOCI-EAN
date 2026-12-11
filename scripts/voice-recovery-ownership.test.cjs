@@ -148,6 +148,36 @@ test('terminal failed uploads release their journal keys before each retry',asyn
   }finally{await composer.dispose();}
 });
 
+test('confirmed voice sends free upload journal capacity without leaving the conversation',async()=>{
+  const saved=new Map();let nextId=100, uploads=0, sends=0;
+  const lease=()=>{};lease.isCurrent=()=>true;
+  const entries=[];
+  const composer=mod.exports.createVoiceMessageComposer({
+    accountId,accountRevision:1,agreementId,isCurrent:()=>true,
+    agreement:()=>({version:1,writable:true}),
+    recorder:{requestPermission:async()=> 'granted',start:async()=>{},stop:async()=>({uri:'recording.m4a',durationMs:1500}),
+      cancel:async()=>{},onInterrupted:()=>()=>{}},
+    player:{stop:async()=>{},release:async()=>{}},
+    files:{read:async()=>new ArrayBuffer(64),remove:async()=>{}},arbiter:{claim:async()=>lease},
+    journal:{load:async()=>[...saved.values()],save:async(_account,ref)=>{
+      if(!saved.has(ref.clientRequestId)&&saved.size>=3)throw Error('VOICE_JOURNAL_CAPACITY');
+      saved.set(ref.clientRequestId,ref);
+    },clear:async(_account,ref)=>{saved.delete(ref.clientRequestId);}},
+    uploads:{upload:async()=>{uploads++;return {ok:true,podatak:{state:'READY',assetId:uuid(200+uploads),attachedMessageId:null}};},
+      read:async()=>{throw Error('unexpected read')},list:async()=>{throw Error('unexpected list')},cancel:async()=>{throw Error('unexpected cancel')}},
+    outbox:{getSnapshot:()=>({capturing:false,entries}),sendVoice:async voice=>{sends++;entries.push({command:{voice},state:'confirmed',persisted:true});}},
+    newRequestId:()=>uuid(nextId++),timers:{setInterval:()=>1,clearInterval:()=>{}}
+  });
+  try{
+    for(let i=0;i<4;i++){
+      await composer.start();await composer.stop();await composer.send();
+      assert.equal(composer.getSnapshot().phase,'idle',`recording ${i+1} should finish`);
+    }
+    assert.equal(uploads,4);assert.equal(sends,4);
+    assert.equal(saved.size,0,'confirmed messages no longer occupy upload recovery slots');
+  }finally{await composer.dispose();}
+});
+
 test('unsupported voice bytes offer a new recording, not another upload of the same file',async()=>{
   let uploads=0, reads=0, removed=0;
   const lease=()=>{};lease.isCurrent=()=>true;

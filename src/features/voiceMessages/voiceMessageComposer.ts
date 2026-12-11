@@ -46,7 +46,8 @@ export type VoiceComposerSnapshot = Readonly<{
 
 type Outbox = Readonly<{
   sendVoice(voice: Readonly<{ agreementVersion: number; assetId: string }>): Promise<void>;
-  getSnapshot(): Readonly<{ capturing: boolean; error: string | null; entries: readonly Readonly<{ command: Readonly<{ voice?: Readonly<{ assetId: string }> }> }>[] }>;
+  getSnapshot(): Readonly<{ capturing: boolean; error: string | null; entries: readonly Readonly<{ command: Readonly<{ voice?: Readonly<{ assetId: string }> }>;
+    state?: 'sending' | 'unknown' | 'failed' | 'confirmed'; persisted?: boolean }>[] }>;
 }>;
 type Journal = Readonly<{
   load(accountId: string, agreementId: string): Promise<AgreementUploadRef[]>;
@@ -364,9 +365,17 @@ export function createVoiceMessageComposer(options: VoiceComposerOptions) {
     if (!agreementNow().writable) { phase = 'failed'; fail(error('NOT_AVAILABLE')); publish(); return; }
     await options.outbox.sendVoice({ agreementVersion: item.ref.agreementVersion, assetId });
     if (!alive(g)) return;
-    let stored = false;
-    try { stored = options.outbox.getSnapshot().entries.some(entry => entry.command.voice?.assetId === assetId); } catch { stored = false; }
-    if (!stored) { phase = 'failed'; fail(error('SEND_NOT_STORED')); publish(); return; }
+    let captured: ReturnType<Outbox['getSnapshot']>['entries'][number] | undefined;
+    try { captured = options.outbox.getSnapshot().entries.find(entry => entry.command.voice?.assetId === assetId); } catch { /* a later read will reconcile */ }
+    if (!captured) { phase = 'failed'; fail(error('SEND_NOT_STORED')); publish(); return; }
+    // The confirmed outbox receipt already proves server attachment and owns the
+    // message durably. Waiting for a future focus read would fill the three-slot
+    // upload journal after three successful sends in one conversation visit.
+    if (captured.state === 'confirmed' && captured.persisted === true) {
+      try { await options.journal.clear(options.accountId, item.ref, () => alive(g)); }
+      catch { /* recovery will clear the old key on its next authoritative read */ }
+      if (!alive(g)) return;
+    }
     await finishDelivered(g, item.ref);
   }
   async function finishDelivered(g: number, _ref: AgreementUploadRef) {
