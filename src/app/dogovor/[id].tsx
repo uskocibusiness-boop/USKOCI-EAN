@@ -238,7 +238,10 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
   const writable = enabled && dogovor?.chatDostupan === true;
   // Frozen accepted people do not establish today's group membership. Read the
   // authorized group even for a legacy or initially one-person agreement.
-  const groupModel = useGroupContext(id, enabled && !!dogovor
+  // A retained, authorized roster belongs to this Agreement visit, not to each
+  // workspace read. The 20 s refresh temporarily fences actions through `enabled`
+  // but must not discard the roster and issue another context RPC on settlement.
+  const groupModel = useGroupContext(id, foreground && !resumeRequired && !workspace.error && !workspace.uncertain && !!dogovor
     && dogovor.ucesnici.some(party => party.viSte && party.id === accountId));
   const incomingChatAvailable = useRef(false);
   useSyncRef(incomingChatAvailable, dogovor?.chatDostupan === true);
@@ -552,7 +555,7 @@ function DogovorContent({ id, accountId, accountRevision, requestedTab, requeste
   };
   const channels = groupModel.context?.group ? <ConversationChannels context={groupModel.context} selected="private"
     error={groupModel.error}
-    disabled={!enabled || groupModel.loadingMore} onPrivate={openPrivateConversation} onMore={() => void groupModel.more()}
+    disabled={!enabled || groupModel.loadingMore} onPrivate={openPrivateConversation} onMore={() => { if (enabled) void groupModel.more(); }}
     onGroup={() => { if (formCurrent() && groupModel.current()) router.push({ pathname: '/dogovor/[id]/grupa', params: { id } }); }} /> : null;
 
   // The problem form on its own (owner's Dogovor concept): the same form, draft, command and readback, with the note and its

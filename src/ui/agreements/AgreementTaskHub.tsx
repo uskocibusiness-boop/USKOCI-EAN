@@ -156,10 +156,11 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   const declineIds = useRef(new Map<string, string>());
   const declineFlight = useRef<{ account: string; revision: number } | null>(null);
   const retiredCandidates = useRef(new WeakSet<KandidatProjekcija>());
-  // Rendered mirror of `focused` for the private location (WI-40): the ref stays the async guard.
+  // Rendered ownership of the private task view; refs fence callbacks before React commits.
   const [shownFocused, setShownFocused] = useState(false);
+  const [shownForeground, setShownForeground] = useState(false);
   const groupRead = useRef<AbortController | null>(null), periodRead = useRef<AbortController | null>(null);
-  const generation = useRef(0), focused = useRef(false), navigating = useRef(false), profileRequest = useRef(0);
+  const generation = useRef(0), focused = useRef(false), foreground = useRef(false), navigating = useRef(false), profileRequest = useRef(0);
   const owns = useCallback((run: number, account: string | undefined) => run === generation.current && sesijaSada().user?.id === account
     && sesijaSada().accountRevision === accountRevision && izvorSada() === source, [accountRevision, source]);
 
@@ -216,8 +217,28 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
     }
   }, [source, needId, role, title, user?.id, owner, owns, fallbackAgreementId, accountRevision, loadPeriods]);
   useFocusEffect(useCallback(() => {
-    focused.current = true; setShownFocused(true); navigating.current = false; void load();
-    return () => { focused.current = false; setShownFocused(false); generation.current++; profileRequest.current++; groupRead.current?.abort(); groupRead.current = null; periodRead.current?.abort(); periodRead.current = null; };
+    const retire = () => {
+      generation.current++; profileRequest.current++;
+      groupRead.current?.abort(); groupRead.current = null;
+      periodRead.current?.abort(); periodRead.current = null;
+    };
+    const activate = (active: boolean) => {
+      if (!focused.current || foreground.current || !active) return;
+      foreground.current = true; setShownForeground(true); void load();
+    };
+    const suspend = () => {
+      if (!foreground.current) return;
+      foreground.current = false; setShownForeground(false); retire();
+    };
+    focused.current = true; setShownFocused(true); navigating.current = false;
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') activate(true); else suspend();
+    });
+    activate(AppState.currentState === 'active');
+    return () => {
+      subscription.remove(); focused.current = false; setShownFocused(false);
+      foreground.current = false; setShownForeground(false); retire();
+    };
   }, [load]));
   const go = useCallback((action: () => void) => {
     if (!focused.current || navigating.current || AppState.currentState !== 'active') return;
@@ -248,7 +269,8 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
     return ratingWords(rating, trust.recenzijeDostupne ? trust.brojRecenzija : null)?.text ?? null;
   };
   const openProfile = (profileId: string | null) => {
-    if (!profileId) return;
+    if (!profileId || !focused.current || !foreground.current || AppState.currentState !== 'active'
+      || loadedRun === null || !owns(loadedRun, user?.id)) return;
     const request = ++profileRequest.current, known = profiles.get(profileId) ?? null;
     setProfile(known ? { loading: false, data: known } : { loading: true, data: null });
     if (known) return;
@@ -437,6 +459,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
     </ScrollView>;
   }
 
+  if (!shownFocused || !shownForeground) return null;
   return <SafeAreaView edges={['top']} style={s.screen}>
     {bar}
     {body}

@@ -17,7 +17,7 @@ const row = (agreementId, state, name, accountId = A) => ({ id: agreementId, nas
 
 test('task hub keeps card actions, cancellation and period ownership across an account refresh', async () => {
   let account = A, revision = 1, snapshot = { user: { id: A }, accountRevision: 1 };
-  const listeners = new Set(), navigation = [], periodReads = [];
+  const listeners = new Set(), appListeners = new Set(), navigation = [], periodReads = [];
   let agreementReads = 0;
   let finishPendingRead;
   const pendingRead = new Promise(resolve => { finishPendingRead = resolve; });
@@ -76,7 +76,13 @@ test('task hub keeps card actions, cancellation and period ownership across an a
     'src/ui/AgreementPrivateLocation.tsx': { AgreementPrivateLocation: () => null },
     'src/ui/groups/GroupConversationScreen.tsx': { GroupConversationScreen: () => null },
   });
-  h.native.AppState = { currentState: 'active' };
+  h.native.AppState = { currentState: 'active', addEventListener: (_event, listener) => {
+    appListeners.add(listener); return { remove: () => appListeners.delete(listener) };
+  } };
+  const appState = async state => RTR.act(async () => {
+    h.native.AppState.currentState = state;
+    for (const listener of appListeners) listener(state);
+  });
   const Hub = h.load('src/ui/agreements/AgreementTaskHub.tsx').AgreementTaskHub;
   const find = (tree, type) => tree.root.findAllByType(type);
   const tree = await mount(Hub, { needId: TASK, role: 'narucilac', title: 'Selidba', initialPane: 'agreed' });
@@ -230,4 +236,44 @@ test('task hub keeps card actions, cancellation and period ownership across an a
     await RTR.act(async () => cached.root.findAll(n => n.props.accessibilityLabel === 'Profil: Radnik A')[0].props.onPress());
     assert.deepEqual(find(cached, 'PublicProfileSheet')[0].props.state, { loading: false, data: known });
   } finally { await unmount(cached); }
+
+  // WI-38/39: the route stays focused while the app backgrounds. Private rows,
+  // applications and an open profile must vanish until a fresh foreground read.
+  snapshot = { user: { id: A }, accountRevision: 5 };
+  candidates = [candidate(80)];
+  items = [row(COMPLETE, 'CONFIRMED', 'Radnik A')];
+  items[0].ucesnici[1].profilId = id(99);
+  const foreground = await mount(Hub, { needId: TASK, role: 'narucilac', title: 'Selidba', initialPane: 'applications' });
+  try {
+    assert.equal(find(foreground, 'ApplicationSwipeCard')[0].props.candidate.prijavaId, id(80));
+    await RTR.act(async () => find(foreground, 'TaskTopBar')[0].props.onSelect('agreed'));
+    await RTR.act(async () => foreground.root.findAll(n => n.props.accessibilityLabel === 'Profil: Radnik A')[0].props.onPress());
+    assert.equal(find(foreground, 'PublicProfileSheet').length, 1);
+    const readsBeforeBackground = agreementReads;
+    await appState('background');
+    assert.equal(find(foreground, 'TaskTopBar').length, 0, 'focused route hides its private content in the background');
+    assert.equal(find(foreground, 'ApplicationSwipeCard').length, 0);
+    assert.equal(find(foreground, 'PublicProfileSheet').length, 0);
+    assert.equal(agreementReads, readsBeforeBackground, 'background causes no read');
+    candidates = [candidate(81)];
+    items = [row(PERIOD, 'CONFIRMED', 'Radnik B')];
+    await appState('active');
+    assert.equal(agreementReads, readsBeforeBackground + 1, 'foreground remount makes one authoritative task read');
+    assert.equal(foreground.root.findAll(n => n.props.accessibilityLabel === 'Profil: Radnik A').length, 0);
+    assert.ok(foreground.root.findAll(n => n.props.accessibilityLabel === 'Profil: Radnik B').length > 0);
+    assert.equal(find(foreground, 'PublicProfileSheet')[0].props.state, null, 'the previous profile sheet stays closed');
+    await RTR.act(async () => find(foreground, 'TaskTopBar')[0].props.onSelect('applications'));
+    assert.equal(find(foreground, 'ApplicationSwipeCard')[0].props.candidate.prijavaId, id(81));
+    await appState('active');
+    assert.equal(agreementReads, readsBeforeBackground + 1, 'duplicate active does not make another task read');
+  } finally { await unmount(foreground); }
+  await appState('background');
+  const readsBeforeColdBackground = agreementReads;
+  const backgroundMount = await mount(Hub, { needId: TASK, role: 'narucilac', title: 'Selidba', initialPane: 'agreed' });
+  try {
+    assert.equal(find(backgroundMount, 'TaskTopBar').length, 0, 'a route mounted in the background draws no private content');
+    assert.equal(agreementReads, readsBeforeColdBackground, 'background mount starts no private read');
+    await appState('active');
+    assert.equal(agreementReads, readsBeforeColdBackground + 1, 'first foreground activation reads once');
+  } finally { await unmount(backgroundMount); }
 });

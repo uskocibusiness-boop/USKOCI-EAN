@@ -17,7 +17,7 @@ async function harness(options = {}) {
   let session = { user: { id: ACCOUNT }, session: { user: { id: ACCOUNT } }, accountRevision: 1, sessionEpoch: 1 };
   let focused = true;
   const sessionListeners = new Set(), focusListeners = new Set(), activityListeners = new Set();
-  const channels = [], reads = [], historyReads = [], mutations = [], acknowledgements = [], navigation = [];
+  const channels = [], reads = [], rosterReads = [], historyReads = [], mutations = [], acknowledgements = [], navigation = [];
   const state = { hold: null, fail: false, data: {
     id: AGREEMENT, verzija: 1, naslov: 'Probni Dogovor', stanje: options.status ?? 'CONFIRMED', chatDostupan: options.chatAvailable !== false,
     izvor: { zadatakId: id(4), prijavaId: id(5) }, rezim: 'DALJINSKI', vremeTekst: 'Po dogovoru',
@@ -87,6 +87,14 @@ async function harness(options = {}) {
     ['src/ui/groups/ConversationChannels.tsx', ['ConversationChannels']],
   ]) h.stubs[file] = Object.fromEntries(exports.map(name => [name, h.host(name)]));
   h.stubs['src/ui/groups/ConversationChannels.tsx'].privateConversationChoices = () => [];
+  if (options.actualGroup) {
+    delete h.stubs['src/ui/groups/useGroupContext.ts'];
+    h.stubs['src/data/groupConversationService.ts'] = { groupConversationService: { context: async () => {
+      rosterReads.push('context');
+      return { ok: true, podatak: { accountId: ACCOUNT, agreementId: AGREEMENT, needId: id(4), authoritative: true,
+        group: { groupId: id(6), role: 'REQUESTER', members: [], management: [], managementNextId: id(7), unreadCount: 0 } } };
+    } } };
+  }
   h.stubs['src/ui/agreements/agreementListModel.ts'] = { cancellationDetailsOf: () => null };
   h.stubs['src/ui/v2/AgreementPresentation.tsx'] = { AgreementTabs: h.host('AgreementTabs'), AgreementPersonBar: h.host('AgreementPersonBar'), isNoTermText: () => true };
   h.stubs['src/ui/agreements/AgreementWorkspace.tsx'] = { WorkspaceFooter: h.host('WorkspaceFooter'), agreementNextStep: () => null,
@@ -109,7 +117,7 @@ async function harness(options = {}) {
   const tree = await mount(routeModule.exports.default, {});
   const props = name => nodes(tree, node => node.type === name)[0]?.props;
   const flush = () => RTR.act(async () => { await tick(); });
-  return { tree, state, channels, reads, historyReads, mutations, acknowledgements, navigation, props, flush,
+  return { tree, state, channels, reads, rosterReads, historyReads, mutations, acknowledgements, navigation, props, flush,
     live: () => channels.filter(channel => !channel.removed),
     async join(channel = channels.at(-1)) { await RTR.act(async () => { channel.subscribed('SUBSCRIBED'); await tick(); }); },
     async ready(channel = channels.at(-1)) { await RTR.act(async () => { channel.system({ extension: 'postgres_changes', status: 'ok' }); await tick(); }); },
@@ -123,6 +131,29 @@ async function harness(options = {}) {
     async stop() { await unmount(tree); assert.equal(channels.filter(channel => !channel.removed).length, 0); },
   };
 }
+
+test('retained Dogovor refresh does not retire the group roster or start another roster read', async () => {
+  const h = await harness({ tab: 'poruke', actualGroup: true });
+  try {
+    assert.equal(h.rosterReads.length, 1);
+    assert.ok(h.props('AgreementThreadPresentation').channels, 'authorized group channels are available');
+    h.state.hold = deferred();
+    const pendingJoin = h.join();
+    await tick();
+    assert.equal(h.props('AgreementThreadPresentation').chat.writable, false, 'actions remain fenced while the workspace reads');
+    assert.equal(h.props('AgreementThreadPresentation').channels?.props.disabled, true, 'retained channels cannot act during the read');
+    await RTR.act(async () => { h.props('AgreementThreadPresentation').channels.props.onMore(); await tick(); });
+    assert.equal(h.rosterReads.length, 1, 'a workspace read must not trigger a second group-context RPC');
+    h.state.hold.resolve();
+    await pendingJoin;
+    h.state.hold = null; await h.flush();
+    assert.equal(h.rosterReads.length, 1, 'settlement must not recreate the group reader');
+    assert.equal(h.props('AgreementThreadPresentation').channels?.props.disabled, false);
+    h.state.data.ucesnici = h.state.data.ucesnici.filter(party => party.id !== ACCOUNT);
+    await RTR.act(async () => { await h.props('AgreementThreadPresentation').chat.refreshWorkspace(); await tick(); });
+    assert.ok(!h.props('AgreementThreadPresentation')?.channels, 'lost membership withdraws the group channels');
+  } finally { h.state.hold?.resolve(); await h.stop(); }
+});
 
 test('mounted Dogovor keeps one channel across SUBSCRIBED refresh instead of loading/rejoin/read loop', async () => {
   const h = await harness();
