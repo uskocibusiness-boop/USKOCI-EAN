@@ -170,6 +170,23 @@ function ScopedPointEditor({ slot, title, point, heldPoint, scopeKey, countryCod
   // `editing` is the committed edit revision: the state written together with `editEpoch` (WI-40: not read from the ref in render).
   const editEpoch = useRef(0);
   const [editing, setEditRevision] = useState(0);
+  useSyncRef(editEpoch, editing);
+  const [seenReset, setSeenReset] = useState({ disabled, resolver, conversation });
+  // A disabled editor drops an unsaved pin, search, and reply at this render. The private form fields stay as typed,
+  // just as they did under the previous reset; a conversation restores its confirmed address.
+  if (seenReset.disabled !== disabled || seenReset.resolver !== resolver || seenReset.conversation !== conversation) {
+    setSeenReset({ disabled, resolver, conversation });
+    if (disabled) {
+      setEditRevision(editing + 1);
+      setReplyLocked(false);
+      setLookup({ status: 'IDLE' }); setSelectedLabel(null); setCorrectionOpen(false); setSearchOpen(false); setExpandedMap(false);
+      setCameraHint(undefined); if (conversation) setPlaceByHand(false);
+      setHere(null);
+      setPosition(seed ? { latitude: seed.latitudeE6 / 1e6, longitude: seed.longitudeE6 / 1e6 } : null);
+      setOrigin(seed?.origin ?? { kind: 'MANUAL_PIN' });
+      if (conversation) setAddress(seed?.address ?? '');
+    }
+  }
   // One-shot actions belong to the values they were drawn from (WI-40: `useDrawFence` instead of a counter bumped in every render).
   // Every prop and state value of this editor is listed: a press drawn from any earlier value is refused.
   const fence = useDrawFence([slot, title, point, heldPoint, scopeKey, countryCode, initialQuery, resolver, autoLocate, initialQuestion,
@@ -203,19 +220,12 @@ function ScopedPointEditor({ slot, title, point, heldPoint, scopeKey, countryCod
   }, [resolver, retireDrawn]));
   useEffect(() => {
     if (!disabled) return;
-    retireEditing();
-    replyLease.current = null; setReplyLocked(false);
-    requestEpoch.current++; resolver.cancel(); setLookup({ status: 'IDLE' }); setSelectedLabel(null); setCorrectionOpen(false); setSearchOpen(false); setExpandedMap(false);
-    setCameraHint(undefined); if (conversation) setPlaceByHand(false);
-    hereRequest.current?.abort(); hereRequest.current = null; setHere(null);
-    const saved = current.current.point;
-    // Recovery retires the unsaved proposal. Allow its normal guarded lookup again
-    // when editing resumes; a confirmed point still always wins below.
+    replyLease.current = null;
+    requestEpoch.current++; retireDrawn(); resolver.cancel();
+    hereRequest.current?.abort(); hereRequest.current = null;
+    // Recovery retires the unsaved proposal; the guarded lookup can run again when editing resumes.
     located.current = false;
-    setPosition(saved ? { latitude: saved.latitudeE6 / 1e6, longitude: saved.longitudeE6 / 1e6 } : null);
-    setOrigin(saved?.origin ?? { kind: 'MANUAL_PIN' });
-    if (conversation) setAddress(saved?.address ?? '');
-  }, [disabled, resolver, conversation]);
+  }, [disabled, resolver, retireDrawn]);
   const owns = () => alive.current && focus.current && !current.current.disabled && !replyLease.current && fence.current();
   const ownsEdit = () => alive.current && focus.current && !current.current.disabled && !replyLease.current && editing === editEpoch.current;
   const retireSearch = (clearCandidatePin = false, keepEditing = false) => {

@@ -33,7 +33,8 @@ function coarseLookup(result: Awaited<ReturnType<NonNullable<Props['resolver']>[
 }
 /** Public city lookup only. Precise candidate coordinates never enter Worker state. */
 export function WorkerAreaSearch(props: Props) {
-  return <ScopedAreaSearch key={JSON.stringify([props.scopeKey, props.countryCode, props.city])} {...props} />;
+  // Disabling retires a lookup incarnation. Re-enabling starts with IDLE, without a reset render from an effect.
+  return <ScopedAreaSearch key={JSON.stringify([props.scopeKey, props.countryCode, props.city, props.disabled])} {...props} />;
 }
 function ScopedAreaSearch({ city, countryCode, scopeKey, disabled, resolver: injectedResolver, onChoose }: Props) {
   const [productionResolver] = useState(() => createProductionLocationResolver());
@@ -52,9 +53,6 @@ function ScopedAreaSearch({ city, countryCode, scopeKey, disabled, resolver: inj
       setFocused(false); setLookup({ status: 'IDLE' });
     };
   }, [resolver, retireDrawn]));
-  useEffect(() => {
-    if (disabled) { requestEpoch.current++; resolver.cancel(); setLookup({ status: 'IDLE' }); }
-  }, [disabled, resolver]);
   const owns = () => alive.current && focus.current && !currentDisabled.current && fence.current();
   const retire = () => { requestEpoch.current++; retireDrawn(); resolver.cancel(); setLookup({ status: 'IDLE' }); };
   const search = async () => {
