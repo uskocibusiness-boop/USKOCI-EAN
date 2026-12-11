@@ -35,6 +35,8 @@ WITH RECURSIVE tree AS (
       AS retired_availability_absent,
     to_regprocedure('private.worker_saved_remote_only_v1(uuid)') IS NULL
       AS retired_remote_classifier_absent,
+    md5(pg_get_functiondef('private.guard_profile_write()'::regprocedure))
+      AS profile_guard_md5,
     private.closure_source_digest_v5() AS closure_source_digest,
     private.closure_erasure_program_digest_v5() AS closure_erasure_digest,
     private.closure_schema_digest_v5_139() AS closure_schema_digest,
@@ -52,9 +54,10 @@ SELECT *,
        AND closure_categories = 15 AND marketplace_config_rows = 1
        AND app_routines = 756 AND retired_availability_absent
        AND retired_remote_classifier_absent
-       AND closure_source_digest = 'd01e9d45ddd50a4a121c2a893983ef8d849c0c25ac7f30786ae6336774d14384'
-       AND closure_erasure_digest = '92d636202d67022442b68b73addff21b6a075f4984489814a1ce9bb95b5f5add'
-       AND closure_schema_digest = 'a2c8a02d236d44e578f39b4b76343de32445f2e167f725e4272817e58e11310a'
+       AND profile_guard_md5 = 'cd040e6e6282cdaa99971867f66c494f'
+       AND closure_source_digest = 'a0135c6a1683f09fa4ab840010813d69c7773e131480cdd9eb368f7995ea1a75'
+       AND closure_erasure_digest = '673509805dcdb42392d729f96ba5be6fffe2e25b2534227cf8846555a3e9db59'
+       AND closure_schema_digest = '6ea37972d4590caf1c06b3a3fffd48e9e9dafcb1756ac18f6fd272e9c7b53a2a'
        AND (dispatch_config->>'workerNotifyPerTransaction')::integer = 1000
        AS checkpoint_pass
   FROM facts;

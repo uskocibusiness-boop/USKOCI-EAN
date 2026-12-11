@@ -74,6 +74,19 @@ active SQL callers and unchanged R10 digests. The candidate fences remain in
 Git; the generated applied SQL is outside Git. This is not a Worker business
 scenario or an Auth/dispatch/release qualification.
 
+The first rollback-only synthetic `auth.users` insert exposed a real startup
+failure: `guard_profile_write` validated Worker `skills` against the retired
+Need key `need.required_skills`. The full SOURCE_ONLY replacement
+`scripts/sql/guard_profile_signup_v2_20261211.candidate.sql` removes that
+incorrect cross-domain loop; it retains the profile's ownership, state,
+country and rating guards. `build_hosted_profile_guard_probe.py` pins its
+LAB forward and exact preimage rollback. Native forward, rollback and replay
+succeeded. `hosted_lab_auth_bootstrap_rollback_20261211.sql` then verified one
+synthetic account, two profiles, a DRAFT Worker, no direct authenticated
+Worker edit and no outbound queue item; all rows were rolled back. The R10
+digests changed because they include the profile trigger body; policy bindings
+remain inactive. This does not test GoTrue, SMTP or real session renewal.
+
 Run the read-only `hosted_lab_native_readback_20261211.sql` after these
 reference seeds and each subsequent LAB DDL block. It checks the LAB marker,
 empty Auth/Storage, inactive Cron, polygon fingerprint, V2 reachability and
