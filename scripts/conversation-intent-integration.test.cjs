@@ -239,7 +239,8 @@ function handlerHarness(domain, text, providerOutput, options = {}) {
     SUPABASE_ANON_KEY: 'public-fixture', SUPABASE_SERVICE_ROLE_KEY: 'server-fixture',
     GEMINI_API_KEY: 'provider-fixture', GEMINI_MODEL: 'gemini-3.8-flash', AI_PROVIDER: 'gemini',
     USKOCI_GEMINI_PAID_TEST_ENABLED: 'true', USKOCI_TAXONOMY_DUAL_GEMINI: String(singlePass),
-    USKOCI_TAXONOMY_ROLLOUT_SCOPE: 'DEV', USKOCI_TAXONOMY_ALLOWED_PROJECT_REF: 'leqcwgzvjsxugfgzdmth', ...options.env };
+    USKOCI_TAXONOMY_ROLLOUT_SCOPE: 'DEV', USKOCI_TAXONOMY_ALLOWED_PROJECT_REF: 'leqcwgzvjsxugfgzdmth',
+    ...(options.areaLookupResult ? { LOCATIONIQ_ACCESS_TOKEN: 'fixture-location-key' } : {}), ...options.env };
   const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
   const processing = domain === 'NEED' ? needTurn({ state: 'PROCESSING', receipt: null }) : workerTurn({ state: 'PROCESSING' });
   const candidate = { displayName: 'QA Fixture', bio: options.bio ?? '', skills: options.skills ?? [],
@@ -252,6 +253,7 @@ function handlerHarness(domain, text, providerOutput, options = {}) {
     calls.push({ url: parsed.origin + parsed.pathname, name, args, headers: new Headers(init.headers) });
     if (parsed.pathname === '/auth/v1/user') return options.authDenied ? json({}, 401) : json({ id: ACCOUNT });
     if (parsed.pathname === '/rest/v1/ai_conversations') return json([{ id: CONVERSATION, account_id: ACCOUNT, fact_schema_version: 'NEED_FACT_V2', status: 'OPEN' }]);
+    if (parsed.hostname === 'eu1.locationiq.com' && options.areaLookupResult) return json(options.areaLookupResult);
     if (parsed.hostname === 'generativelanguage.googleapis.com') {
       const correction = parsed.pathname.endsWith(':generateContent');
       assert.equal(calls.filter(call => call.url.startsWith(parsed.origin)).length, correction ? 2 : 1,
@@ -274,7 +276,8 @@ function handlerHarness(domain, text, providerOutput, options = {}) {
     if (name === 'rpc_read_worker_ai_context_service') return json({ schemaVersion: 'WORKER_PROFILE_V1', accountId: ACCOUNT,
       conversationId: CONVERSATION, status: 'OPEN', stale: false, safety: 'ALLOW', profileStatus: 'DRAFT', revision: options.revision ?? 1, candidate,
       messages: options.history ?? [{ role: 'USER', body: text, id: id(6) }],
-      serviceModeContext: options.serviceModeContext ?? { schemaVersion: 'WORKER_SERVICE_MODE_CONTEXT_V1', revision: 1, savedServices: [], draftServices: [], unresolvedServices: candidate.skills } });
+      serviceModeContext: options.serviceModeContext ?? { schemaVersion: 'WORKER_SERVICE_MODE_CONTEXT_V1', revision: 1, savedServices: [], draftServices: [], unresolvedServices: candidate.skills },
+      ...(options.providerCapacityContext ? { providerCapacityContext: options.providerCapacityContext } : {}) });
     if (name === 'rpc_ai_test_budget_reserve_service') return json({ admitted: true, replay: false, reservationId: id(10), code: 'AI_TEST_RESERVED' });
     if (name === 'rpc_ai_dispatch_need_turn_v2_service') return json(true);
     if (name === 'rpc_dispatch_worker_ai_turn_service') return json({ dispatched: true, turn: processing });
@@ -628,6 +631,39 @@ const assertOnePaidAttempt = result => {
   assert.equal(result.calls.filter(call => call.name === 'rpc_ai_test_record_usage_service').length, 1);
   assert.equal(result.calls.some(call => /(?:publish|activate|save_worker|release_unused)/.test(call.name)), false);
 };
+
+test('Worker actual Edge: invalid provider capacity does not pay for a discarded area clarification', async () => {
+  const service = 'Lektura tekstova', text = 'Radim u Nepoznatom Mestu.';
+  const result = await handlerHarness('WORKER', text, providerWorker('WORKER_AREA', text, {
+    patch: { areaRequests: [{ kind: 'CITY', countryCode: 'RS', query: 'Nepoznato Mesto', radiusKm: null }] },
+    serviceModeChangesJson: '[]', taxonomyDecisions: [],
+    providerCapacityChangesJson: JSON.stringify([{ service, capacity: 'PRIVATE', evidence: 'Lektura privatno.' }]),
+  }), { singlePass: true, skills: [service], catalog: mutationCatalog,
+    serviceModeContext: modeContext([binding(service, 'REMOTE', id(21), { required: false })]),
+    providerCapacityContext: { schemaVersion: 'WORKER_PROVIDER_CAPACITY_CONTEXT_V1', revision: 1,
+      services: [{ service, categoryId: id(21), capacity: 'UNKNOWN', previousRevision: 0 }] },
+    areaLookupResult: [], correctionReply: 'Koje mesto ste mislili?' }).run();
+  assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify({ events: result.events, logs: result.logs }));
+  assert.match(result.writes[0].args.p_output.assistantMessage, /privatno ili poslovno/);
+  assert.deepEqual(result.writes[0].args.p_output.patch, {}, 'neither unconfirmed area nor biography is saved');
+  assertOnePaidAttempt(result);
+});
+
+test('Worker actual Edge: invalid provider capacity does not pay for a discarded mode clarification', async () => {
+  const service = 'Lektura tekstova', text = 'Lekturu sada radim na lokaciji.';
+  const result = await handlerHarness('WORKER', text, providerWorker('CORRECTION', text, {
+    serviceModeChangesJson: JSON.stringify([{ service, modes: ['REMOTE'] }, { service, modes: ['ON_SITE'] }]),
+    taxonomyDecisions: [reuseDecision(service, 'ON_SITE', id(21))],
+    providerCapacityChangesJson: JSON.stringify([{ service, capacity: 'PRIVATE', evidence: 'Lektura privatno.' }]),
+  }), { singlePass: true, skills: [service], catalog: mutationCatalog,
+    serviceModeContext: modeContext([binding(service, 'REMOTE', id(21), { required: false })]),
+    providerCapacityContext: { schemaVersion: 'WORKER_PROVIDER_CAPACITY_CONTEXT_V1', revision: 1,
+      services: [{ service, categoryId: id(21), capacity: 'UNKNOWN', previousRevision: 0 }] },
+    correctionReply: 'Koji način rada ste mislili?' }).run();
+  assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify({ events: result.events, logs: result.logs }));
+  assert.match(result.writes[0].args.p_output.assistantMessage, /privatno ili poslovno/);
+  assertOnePaidAttempt(result);
+});
 
 test('Worker actual Edge: catalog clarification preserves Gemini’s complete reply and admitted service edit',async()=>{
   const text='Nudim pomoć pri selidbi na lokaciji, ali nemam kombi.';

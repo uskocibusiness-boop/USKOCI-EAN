@@ -39,7 +39,12 @@ test('Worker does not pay for a mode reply replaced by a simultaneous catalog re
     'the catalog refusal must be known before deciding whether to request mode wording');
   const condition = source.match(/const modeReply=([\s\S]*?)\? await measureAiPhase\('WORKER_MODE_REPLY'/);
   assert.ok(condition, 'the actual mode-reply decision is present');
-  const requestModeReply = new Function('areaCheckFailed', 'catalogCaptureIssue', `return Boolean(${condition[1]});`);
-  assert.equal(requestModeReply(false, null), true, 'ordinary rejected mode still receives Gemini wording');
-  assert.equal(requestModeReply(false, catalogCaptureIssue), false, 'catalog reply replaces mode wording in this turn');
+  const requestModeReply = new Function('areaCheckFailed', 'catalogCaptureIssue', 'capacity', 'intentAllowsChanges', 'serviceChangesValid', 'output', `return Boolean(${condition[1]});`);
+  const allow = { safety: 'ALLOW' };
+  assert.equal(requestModeReply(false, null, null, true, true, allow), true, 'ordinary rejected mode still receives Gemini wording');
+  assert.equal(requestModeReply(false, catalogCaptureIssue, null, true, true, allow), false, 'catalog reply replaces mode wording in this turn');
+  assert.equal(requestModeReply(false, null, { valid: false }, true, true, allow), false, 'invalid capacity replaces mode wording in this turn');
+  assert.equal(requestModeReply(false, catalogCaptureIssue, null, true, false, allow), true, 'a rejected service edit cannot invoke the later catalog reply');
+  assert.equal(requestModeReply(false, catalogCaptureIssue, null, false, true, allow), true, 'read-only intent cannot invoke the later catalog reply');
+  assert.equal(requestModeReply(false, catalogCaptureIssue, null, true, true, { safety: 'REVIEW' }), true, 'safety hold cannot invoke the later catalog reply');
 });

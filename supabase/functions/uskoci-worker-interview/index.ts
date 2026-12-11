@@ -565,10 +565,17 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
         }
         let catalogCaptureIssue: string | null = null;
         const taxonomyPlan = singlePassCapturePlan(builtTaxonomy, fullCatalog, (code: string) => { catalogCaptureIssue = code; });
+        // Capacity admission is local and independent of area/mode reply wording.
+        // Know whether its failure will replace that wording before reserving another model call.
+        const capacity=providerCapacityActive&&providerCapacityContext&&intentAllowsChanges&&serviceChangesValid&&!finishRequested
+          && ['ALLOW','CLARIFY'].includes(output.safety)
+          ? bindWorkerProviderCapacityProposals(providerCapacityChangesJson,{messages:context.messages},output.patch.skills??context.candidate.skills,providerCapacityContext)
+          : null;
         if (areaFailure) {
           // Wait for the local catalog check before paying for area wording that its final reply would replace.
           // An outage stays a technical status; failure of this call keeps the structured server reply.
           const informed=['WORKER_AREA_UNRESOLVED','WORKER_AREA_AMBIGUOUS','WORKER_AREA_INVALID'].includes(areaFailure.code)
+            && capacity?.valid!==false
             && !(catalogCaptureIssue==='EXISTING_CATALOG_LABEL_REQUIRES_ID'&&intentAllowsChanges&&serviceChangesValid
               && ['ALLOW','CLARIFY'].includes(output.safety))
             ? await measureAiPhase('WORKER_AREA_REPLY',()=>technicalResultReply({apiKey:key,model,supabaseUrl:url,serviceRoleKey:service,
@@ -589,7 +596,9 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           // The rejected structured change is a technical result, not a reason
           // to classify Serbian wording with a server-side question regex.
           // An area failure already has one correction reply for this turn.
-          const modeReply=!areaCheckFailed && catalogCaptureIssue!=='EXISTING_CATALOG_LABEL_REQUIRES_ID'
+          const modeReply=!areaCheckFailed && capacity?.valid!==false
+            && !(catalogCaptureIssue==='EXISTING_CATALOG_LABEL_REQUIRES_ID'&&intentAllowsChanges&&serviceChangesValid
+              && ['ALLOW','CLARIFY'].includes(output.safety))
             ? await measureAiPhase('WORKER_MODE_REPLY',()=>technicalResultReply({apiKey:key,model,supabaseUrl:url,serviceRoleKey:service,
               accountId:account,clientRequestId:input.clientRequestId,history:context.messages,userText:input.text,
               result:{operation:'WORKER_MODE',service:invalidModeFailure.service},signal:completionSignal,
@@ -607,9 +616,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
         // An absent RPC/lost ACK never triggers a split write or another model.
         const completionRpc=taxonomyPlan ? 'rpc_complete_worker_ai_turn_with_first_plan_service' : 'rpc_complete_worker_ai_turn_service';
         let completionOutput=output;
-        if(providerCapacityActive&&providerCapacityContext&&intentAllowsChanges&&serviceChangesValid&&!finishRequested&&['ALLOW','CLARIFY'].includes(output.safety)){
-          // The owned context's message rows were checked at admission above.
-          const capacity=bindWorkerProviderCapacityProposals(providerCapacityChangesJson,{messages:context.messages},output.patch.skills??context.candidate.skills,providerCapacityContext);
+        if(capacity){
           if(!capacity.valid){const {bio:_unconfirmedCapacityBio,...rest}=output.patch;output={...output,patch:rest,safety:'CLARIFY',assistantMessage:workerProviderCapacityFailureMessage(capacity.invalidServices)};}
           completionOutput={...output,providerCapacityChanges:capacity.changes};
         }
