@@ -65,6 +65,12 @@ test('Grbavica -> pin on Novo naselje: the slot public place becomes the provide
  assert.deepEqual(next,{mode:'STATIONARY',start:{city:'Novi Sad',area:'Novo naselje'}},'the old label with the old place is not kept');
  assert.equal(geographyWithPinPlace(stationary,'start',{city:'novi sad',area:'DETELINARA'}),null,'same place: nothing changes');
 });
+test('a moved pin in the same locality drops a label attached to the old point',()=>{
+ const before={mode:'STATIONARY',start:{city:'Novi Sad',area:'Liman',label:'kod stare zgrade'}};
+ const next=geographyWithPinPlace(before,'start',{city:'Novi Sad',area:'Liman'});
+ assert.deepEqual(next,{mode:'STATIONARY',start:{city:'Novi Sad',area:'Liman'}});
+ assert.equal(before.start.label,'kod stare zgrade','the source review is not mutated');
+});
 test('without a reliable neighbourhood the old one is dropped, never kept beside a pin elsewhere',()=>{
  assert.deepEqual(geographyWithPinPlace(stationary,'start',{city:'Novi Sad'}),{mode:'STATIONARY',start:{city:'Novi Sad'}});
 });
@@ -133,6 +139,10 @@ test('final review accepts exactly what a moved pin changes',()=>{
  assert.equal(pinOnlyLocationChange(before,loc({mode:'AREA_BASED',serviceArea:{city:'Novi Sad'}},[P('serviceArea',2,2)])),false,'mode stays the conversation\'s');
  assert.equal(pinOnlyLocationChange(before,{...before,accessNotes:'Interfon 4'}),false);
  assert.equal(pinOnlyLocationChange(before,before),true,'unchanged location still confirms points');
+ const labelled=loc({mode:'STATIONARY',start:{city:'Novi Sad',area:'Liman',label:'kod stare zgrade'}},[P('start',1,1)]);
+ const sameLocality=geographyWithPinPlace(labelled.geography,'start',{city:'Novi Sad',area:'Liman'});
+ assert.equal(pinOnlyLocationChange(labelled,loc(sameLocality,[P('start',2,2,'Nova adresa 2')],'Nova adresa 2')),true,
+   'the review accepts removal of an old pin label when the public locality itself stays the same');
 });
 test('A->B: one moved end changes only its place; the private address of a route is not replaced',()=>{
  const route={mode:'POINT_TO_POINT',start:{city:'Novi Sad',area:'Liman'},end:{city:'Beograd',area:'Zemun'}};

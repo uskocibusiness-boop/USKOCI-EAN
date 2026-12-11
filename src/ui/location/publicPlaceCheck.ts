@@ -30,7 +30,9 @@ export function geographyWithPinPlace(geography: NeedTaskGeography, slot: Locati
   const waypoint = slot.startsWith('waypoints/') ? Number(slot.slice('waypoints/'.length)) : null;
   const current = waypoint !== null ? geography.waypoints?.[waypoint] : geography[slot as 'start' | 'end' | 'serviceArea'];
   if (!current) return null;
-  if (fold(current.city) === fold(next.city) && fold(current.area) === fold(next.area)) return null;
+  // A moved pin may stay in the same locality while its old free-text landmark is no longer true.
+  // The reverse result certifies only city/area, so the label cannot follow the new point.
+  if (fold(current.city) === fold(next.city) && fold(current.area) === fold(next.area) && !current.label) return null;
   if (waypoint !== null) {
     const waypoints = [...(geography.waypoints ?? [])];
     waypoints[waypoint] = next;
