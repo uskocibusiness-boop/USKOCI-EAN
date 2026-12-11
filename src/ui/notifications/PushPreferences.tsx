@@ -231,6 +231,7 @@ export function PushPreferences({ onDirtyChange, onWritingChange }: {
   // only when that read can change something shown (a denial or a missing permission) and never over unsaved changes,
   // because a read replaces the draft with what the server holds.
   const foreground = AppState.addEventListener('change', next => {
+   const wasForeground = scope.foreground;
    scope.foreground = next === 'active';
    // A consent dialog can temporarily take foreground on either OS. Its result
    // waits for active again; ordinary background network work is retired.
@@ -238,7 +239,7 @@ export function PushPreferences({ onDirtyChange, onWritingChange }: {
    if (next === 'active') scope.resumePermission?.();
    const now = latest.current;
    // `scope.busy` as well as the rendered value: a command that started after the last render is already at work.
-   if (next !== 'active' || scopeRef.current !== scope || scope.busy || !now.snapshot || now.busy || now.dirty
+   if (next !== 'active' || wasForeground || scopeRef.current !== scope || scope.busy || !now.snapshot || now.busy || now.dirty
     || (now.snapshot.native.kind !== 'DENIED' && now.snapshot.native.kind !== 'PERMISSION_REQUIRED')) return;
    void run(scope, generation => read(scope, generation, false), 'read');
   });
