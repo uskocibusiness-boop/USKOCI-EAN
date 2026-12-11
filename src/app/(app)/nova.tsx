@@ -327,9 +327,10 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
   }
   const view = useMemo(() => ({}), [editor.data]), currentView = useRef(view);
   useSyncRef(currentView, view);
-  const isCurrent = () => renderedFocus !== null && focus.current === renderedFocus && currentView.current === view
+  const ownsVisit = () => renderedFocus !== null && focus.current === renderedFocus
     && renderedForeground !== null && restartOwner.current === renderedForeground
     && !!accountId && sesijaSada().user?.id === accountId && sesijaSada().accountRevision === accountRevision;
+  const isCurrent = () => ownsVisit() && currentView.current === view;
   const canAct = () => isCurrent() && !navigating.current && editor.loaded && !editor.loading && !editor.busy && !editor.uncertain && !!stanje;
   // The same answers for this render, from state alone (this render's session is useSesija's). Handlers still ask
   // `isCurrent`/`canAct`, which read the live refs and session at the moment of the press.
@@ -759,12 +760,18 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
     restartDisabled={restartBlockedShown}
     onBack={back} onSend={posalji} onRefresh={osvezi} onAbandon={napusti}
     onPinConfirmed={saved => { void (async () => {
+      if (!isCurrent() || navigating.current || conversation.current !== saved.conversationId) return;
+      // This receipt belongs to the visit and conversation, not the old data object
+      // that our own refresh replaces. Blur, background and account changes still retire it.
+      const ownsPin = () => ownsVisit() && !navigating.current && conversation.current === saved.conversationId;
       // The canonical pin and public place reach the card first. Gemini then receives the
       // exact saved revision as a typed event, without inventing a USER message.
       await editor.refresh();
-      if (!isCurrent()) return;
-      const result = await confirmSavedPin(saved.conversationId, saved.revision);
-      if (result.ok && isCurrent()) await editor.refresh();
+      if (!ownsPin()) return;
+      await attempt(() => confirmSavedPin(saved.conversationId, saved.revision));
+      // A missing receipt may follow a committed acknowledgement/title correction.
+      // Read its actual outcome once; do not retry the model or invent a reply locally.
+      if (ownsPin()) await editor.refresh();
     })(); }}
     onChange={value => { if (canAct() && writable && !request.current) {
       draftRevision.current += 1; draftText.current = value; setUnos(value);
