@@ -116,7 +116,9 @@ export async function resolveWorkerAreas(raw,{token,requestJson,signal,deadlineM
   }
   if(!token){console.warn('WORKER_AREA_LOOKUP','TOKEN_MISSING');throw Error('WORKER_AREA_UNAVAILABLE');}
   const url=new URL('https://eu1.locationiq.com/v1/search');
-  for(const [key,value] of Object.entries({key:token,q:a.query,format:'json',countrycodes:'rs',addressdetails:'1',limit:'5','accept-language':'sr-Latn'}))url.searchParams.set(key,value);
+  // A persisted sourceRef must be an OSM object supported by exact Lookup.
+  // LocationIQ's source=v1n selects that upstream, excluding alternate sources.
+  for(const [key,value] of Object.entries({key:token,q:a.query,source:'v1n',format:'json',countrycodes:'rs',addressdetails:'1',limit:'5','accept-language':'sr-Latn'}))url.searchParams.set(key,value);
   for(;;){
    const gap=Math.max(0,lastProviderStart+LOOKUP_GAP_MS-Date.now());
    remainingFor(gap);

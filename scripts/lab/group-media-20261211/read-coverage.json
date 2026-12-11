@@ -1,0 +1,46 @@
+{
+  "agent": "group_media_integral",
+  "date": "2026-12-11",
+  "assignedRangesPersonallyRead": [
+    {
+      "document": "docs/plan/ROOT_MASTER_KOMANDA.md",
+      "readFromLine": 4401,
+      "readThroughLine": 6353,
+      "fullyRead": true,
+      "rangeSha256": "fa39f6054ea6546ee6361e3c61523f1d59c568921ed35bec346523d072f8e6a2"
+    },
+    {
+      "document": "docs/plan/CODEX_PLAN_RADA.md",
+      "readFromLine": 7501,
+      "readThroughLine": 7780,
+      "fullyRead": true,
+      "rangeSha256": "e6ac6c62c68b559c0eb83498ad8cd608dd2c3295ce195d80f64f391c7a6bcedf"
+    }
+  ],
+  "additionalPersonalReads": [
+    "AGENTS.md",
+    "CLAUDE.md",
+    "handoff/00_MASTER_IZVRSNA_KOMANDA.md",
+    "handoff/01_AKTUELNI_CHECKPOINT_I_IZVRSNI_DOKAZI.md",
+    "handoff/02_UX_UI_VLASNICKE_SMERnice.md"
+  ],
+  "remainingAssignedRangeDelegated": {
+    "agent": "matching_integral",
+    "document": "docs/plan/CODEX_PLAN_RADA.md",
+    "fromLine": 7781,
+    "throughLine": 9562,
+    "reportedFullyRead": true,
+    "evidence": "scripts/lab/matching-integral-20261211/read-coverage.json"
+  },
+  "application": [
+    "LAB is fvyqqudqvizjrxaflhex; DEV is read-only.",
+    "O27 group PHOTO/VOICE supersedes historical text-only restriction.",
+    "O28 first later account admission grants eligible past messages once; omitted blocked history never backfills.",
+    "O29 completed members remain until the group ends; distinct account count creates the group.",
+    "Private messages, immutable grants, sequencer, audio arbitration and explicit owner recovery remain their existing owners.",
+    "No legal/export/closure binding or physical-device proof is fabricated."
+  ],
+  "limitations": [
+    "This agent does not claim to have personally read all 38 WI or the complete historical plan. Team coverage is recorded by the parent and the other agents."
+  ]
+}

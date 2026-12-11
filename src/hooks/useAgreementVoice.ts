@@ -28,7 +28,7 @@ const EMPTY_RECORDING: VoiceComposerSnapshot = Object.freeze({ phase: 'idle', el
   canDiscard: false, canRetry: false, recovered: [], unresolved: [], recoveryBusy: false });
 const EMPTY_PLAYBACK: VoicePlaybackSnapshot = Object.freeze({ assetId: null, status: 'idle', positionMs: 0, durationMs: 0, error: null });
 const noSubscribe = () => () => {};
-type Runtime = { scope: string; composer: ReturnType<typeof createVoiceMessageComposer>; playback: ReturnType<typeof createVoiceMessagePlayback>; retire(): void; current(): boolean };
+type Runtime = { scope: string; composer: ReturnType<typeof createVoiceMessageComposer>; playback: ReturnType<typeof createVoiceMessagePlayback<{agreementId:string}>>; retire(): void; current(): boolean };
 type Hold = { runtime: Runtime; cancelled: boolean; completed: boolean; review: boolean; stopping: Promise<void> | null; explicitStop: boolean };
 const voiceDelivered = (before: VoiceComposerSnapshot, after: VoiceComposerSnapshot) => !after.error && (
   ((before.phase === 'review' || before.phase === 'failed') && after.phase === 'idle')
@@ -92,7 +92,7 @@ export function useAgreementVoice(options: Options) {
         recorder: createNativeVoiceRecorder(), player: createNativeVoicePlayer(), files: nativeVoiceFiles,
         arbiter: sharedAudioArbiter, uploads: agreementVoiceClientService, journal: agreementVoiceJournal, outbox,
         newRequestId: noviUuidZahtevId });
-      const playback = createVoiceMessagePlayback({ accountId, accountRevision, isCurrent: current,
+      const playback = createVoiceMessagePlayback<{agreementId:string}>({ accountId, accountRevision, isCurrent: current,
         service: agreementVoiceClientService, player: createNativeVoicePlayer(), files: nativeVoiceFiles, arbiter: sharedAudioArbiter });
       next = { scope, composer, playback, current, retire() {
         admitted = false;

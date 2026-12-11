@@ -1,0 +1,300 @@
+{
+  "date": "2026-12-11",
+  "baseCheckpoint": "8b2884e0cd769a31073c93bdf824ad044bdb2b4d",
+  "scope": "Shared working tree; parent owns final Git checkpoint and every remote action.",
+  "targetProject": "fvyqqudqvizjrxaflhex",
+  "devProjectReadOnly": "leqcwgzvjsxugfgzdmth",
+  "status": "LOCAL_IMPLEMENTATION_VERIFIED_NATIVE_EXECUTION_PENDING",
+  "differentTestsPassed": 187,
+  "testRuns": [
+    {
+      "file": "local-tests.tap",
+      "tests": 184,
+      "pass": 184,
+      "fail": 0,
+      "skipped": 0,
+      "cancelled": 0
+    },
+    {
+      "file": "sql-final-tests.tap",
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0,
+      "cancelled": 0
+    },
+    {
+      "file": "handler-final-tests.tap",
+      "tests": 24,
+      "pass": 24,
+      "fail": 0,
+      "skipped": 0,
+      "cancelled": 0
+    },
+    {
+      "file": "controller-final-tests.tap",
+      "tests": 13,
+      "pass": 13,
+      "fail": 0,
+      "skipped": 0,
+      "cancelled": 0
+    }
+  ],
+  "typecheck": {
+    "exitCode": 0,
+    "file": "typecheck.log"
+  },
+  "eslint": {
+    "exitCode": 0,
+    "errors": 0,
+    "warnings": 0,
+    "file": "lint.log",
+    "finalController": {
+      "exitCode": 0,
+      "file": "controller-final-lint.log"
+    }
+  },
+  "nativeExecution": null,
+  "paidProviderCalls": 0,
+  "remoteWritesByThisAgent": 0,
+  "buildFlag": "EXPO_PUBLIC_GROUP_MEDIA=1",
+  "enablementRequires": [
+    "fresh inbox LAB preimage confirmation",
+    "native rollback-replay PASS",
+    "paired SQL and Edge deployment/readback",
+    "current privacy qualification",
+    "qualified flag-on APK/device tests"
+  ],
+  "newPrivacySignatures": "privacy-source-signatures.json",
+  "inboxPreimageProvenance": "EXACT_CHECKPOINT_SQL_PENDING_FRESH_LAB_RECAPTURE",
+  "artifacts": {
+    "src/data/groupMediaService.ts": {
+      "bytes": 9207,
+      "sha256": "76634de010fad7a04cc77dc21e29d1f988366ae12a393fa388010fd0d9b94d72"
+    },
+    "src/data/groupMediaJournal.ts": {
+      "bytes": 3244,
+      "sha256": "6397d1b2cfe892e7cbf05349060d903478d0d26fd4cfece73273413050aef77b"
+    },
+    "src/data/groupConversationService.ts": {
+      "bytes": 11392,
+      "sha256": "6eedc02205b038c4fa7efeb4ff8c90eb36cb9672bc9a78553097a634847e81b9"
+    },
+    "src/data/conversationInboxClientService.ts": {
+      "bytes": 9263,
+      "sha256": "6e24246325b3b9fd4e8664b0cbdcd6e82615db1b1101faf4eabbd078dc5be34d"
+    },
+    "src/data/agreementOutboxStorage.ts": {
+      "bytes": 3632,
+      "sha256": "601589deae58cd2ddee997180b83d761103b07d4d2b5a4c72ce0659a51020a76"
+    },
+    "src/data/mediaClientService.ts": {
+      "bytes": 17325,
+      "sha256": "c7fe2a4cc2689f3bfcbe29b503c58de0a018757da8e1a24fbe7959b0787f30c1"
+    },
+    "src/data/mediaBinaryRead.ts": {
+      "bytes": 4458,
+      "sha256": "2d225b8f0f07c3e924a915d11d49b2bc4225058f734e97e940de3da1bc208be9"
+    },
+    "src/data/voiceBinaryRead.ts": {
+      "bytes": 3953,
+      "sha256": "32ec5551be848e77ec3a37dc2ff55373106b303302c6ae8b6dd82b9a39568529"
+    },
+    "src/data/supportCaseReadDecoders.ts": {
+      "bytes": 14302,
+      "sha256": "82a87e96d15b14a657c29aa67c5eb385bd941b3099aa4f22ace21c62d56aa659"
+    },
+    "src/ui/groups/GroupMediaController.ts": {
+      "bytes": 9698,
+      "sha256": "e4c6925cb12e1f6d6a2b2444fc189bf72e2feb5c287d308b934f17da2e0b93a9"
+    },
+    "src/ui/groups/GroupMediaUI.tsx": {
+      "bytes": 12790,
+      "sha256": "1786a78404168e9a71aceaf41b71bce3592e9e5fd5df4d22a57fab30524b5811"
+    },
+    "src/ui/groups/GroupMediaEntry.tsx": {
+      "bytes": 1172,
+      "sha256": "f4d3ff7fc502d6cec73be8584d66cf0e276d043cd521f14c4a0bb5e70cf00e77"
+    },
+    "src/ui/groups/GroupConversationScreen.tsx": {
+      "bytes": 10713,
+      "sha256": "8bb06d8666fa3753d50c992bdbaf7c17edc3db741459d3bde880b58a09b4e72d"
+    },
+    "src/ui/groups/GroupConversationPresentation.tsx": {
+      "bytes": 26203,
+      "sha256": "211a65db89d35c6519040961978718d0bf25fe2bdef7b980b0b45e09d5ceb095"
+    },
+    "src/ui/media/AuthorizedPhoto.tsx": {
+      "bytes": 11452,
+      "sha256": "cb98b6b3d3998f8ba0eaa3d80eeebae5d5988bed9adf075e7eae39c0e0eb29de"
+    },
+    "src/ui/media/AuthorizedSupportVoice.tsx": {
+      "bytes": 4395,
+      "sha256": "616c784dddaff9ff3a2dc9d6953339f6bc256c033c409b2e5bca1ad73cf7394e"
+    },
+    "src/ui/media/PhotoViewer.tsx": {
+      "bytes": 8101,
+      "sha256": "157bb548247efcfc4178a06233c43270e388a4c798077f11fc76c0248c34068a"
+    },
+    "src/ui/media/AgreementVoiceControls.tsx": {
+      "bytes": 12035,
+      "sha256": "b72a4ba7ce0f7e03cb85f100c051199ca4fdb58cd40f7ec2b600b1ad08997f5a"
+    },
+    "src/ui/messages/MessageBubbles.tsx": {
+      "bytes": 10466,
+      "sha256": "b811ecfd1d6da0176788752d8098fd4859659dccf9753839cf8406a121aa2024"
+    },
+    "src/ui/support/SupportReferenceView.tsx": {
+      "bytes": 4354,
+      "sha256": "a731818d3c392c1f305f5f5fc31fc0bc69eaab7ee6133330393bcc4fa9f3292e"
+    },
+    "src/features/voiceMessages/voiceMessagePlayback.ts": {
+      "bytes": 8301,
+      "sha256": "74a63e228c4d43cd8240d0cb5a71e5b763f8cba0d96197727b709aa919819f7a"
+    },
+    "src/hooks/useAgreementVoice.ts": {
+      "bytes": 14285,
+      "sha256": "2b1b9f31fede8cd652a7fe9c864777d7771a9e5ed8ede0f9bca1d858bd143666"
+    },
+    "supabase/functions/_shared/groupMediaTransport.mjs": {
+      "bytes": 10465,
+      "sha256": "0874a31afca88de5adef0095a62b0cf7890ea08739111776c5883f72c0401852"
+    },
+    "supabase/functions/uskoci-media/index.ts": {
+      "bytes": 42653,
+      "sha256": "e4c6f2488fe0da11444452a5340ef359763eb32429d1074b77c06097de0be668"
+    },
+    "scripts/group-media-integral.test.cjs": {
+      "bytes": 18162,
+      "sha256": "069b897d6a91fd23aa81914d64727a6e6fa14123a8bf1006540931b53e8f6a5c"
+    },
+    "scripts/group-media-edge.test.mjs": {
+      "bytes": 8717,
+      "sha256": "eefcbee063594dbcad679b439defaff77e97d2ce6fa6c19da3690a5486fc035e"
+    },
+    "scripts/group-media-controller.test.cjs": {
+      "bytes": 8572,
+      "sha256": "781fe77b436b3b3e1cebd2c84e95c9ee87c519069fb0944ecfc88923a6f39585"
+    },
+    "scripts/group-media-mounted.test.cjs": {
+      "bytes": 7618,
+      "sha256": "a80690c787513fd44dc79b2d5ad0a1ea4eacd23dfed4c71a4b59202b0a0ea79e"
+    },
+    "scripts/group-media-support.test.cjs": {
+      "bytes": 1929,
+      "sha256": "e71212ed000ed2ea642d3614bffccb9585d43d941086130f06d3c5f2ea56db35"
+    },
+    "scripts/group-media-inbox.test.cjs": {
+      "bytes": 1712,
+      "sha256": "957a268b2be04195528fa6db5cded926463de4775bd51924b4816a3874e3f039"
+    },
+    "scripts/media-handler-admission.test.cjs": {
+      "bytes": 42214,
+      "sha256": "878f7cf4d71fb4bfb3a1ad6c65ba8a317ea9b07626bb9380898ee5c95e3e5963"
+    },
+    "scripts/photo-cache-privacy.test.cjs": {
+      "bytes": 8190,
+      "sha256": "df7982d3ae54a3efa2eb09cfe416ee4af50ede9c383f3a00e35847e4606581f1"
+    },
+    "scripts/lab/group-media-20261211/README.md": {
+      "bytes": 8538,
+      "sha256": "d3b1286fb498eca8926ae53ba7b9b4b2370d8b7ec585c76cadd853d30fea2d4e"
+    },
+    "scripts/lab/group-media-20261211/behavioral-probe.sql": {
+      "bytes": 23558,
+      "sha256": "32ff845658c3054153d4cf421532622160be14bfc985004fc4f567c658f53861"
+    },
+    "scripts/lab/group-media-20261211/build.py": {
+      "bytes": 23717,
+      "sha256": "edd52bcf8180237283137980dcdaf4b4f617fec227c4699bacc296c46892c151"
+    },
+    "scripts/lab/group-media-20261211/controller-final-tests.tap": {
+      "bytes": 3973,
+      "sha256": "b83b12e0a24a4f98a1ffcca8a015909af3d4ffc859c1cf2f38d2c0d6e01955fc"
+    },
+    "scripts/lab/group-media-20261211/core.sql": {
+      "bytes": 18522,
+      "sha256": "43a80a16e3f29c774992e51e2eb434fb22eb6036cbcf12065823a6bc1c3b30a8"
+    },
+    "scripts/lab/group-media-20261211/derived.sql": {
+      "bytes": 106604,
+      "sha256": "5bee13ae2febe4021418b3324b8d613443c8cdbb7462e1854339c01c2ca8b02a"
+    },
+    "scripts/lab/group-media-20261211/domain.sql": {
+      "bytes": 36324,
+      "sha256": "cbda8edeb2aa6cec916d3c4c5e3bd5bfb82e7b267dc85a198691eb6f90bc6884"
+    },
+    "scripts/lab/group-media-20261211/forward.sql": {
+      "bytes": 144399,
+      "sha256": "3ce739c5bc91bbf9c6db98f1c200c015dc0cc0f2f669decb56c5b16e3a07deb2"
+    },
+    "scripts/lab/group-media-20261211/guards.sql": {
+      "bytes": 6189,
+      "sha256": "6ad0fd575393af231b1f3de6d5d14f81473616cb3059065fbb77fa2c3da66552"
+    },
+    "scripts/lab/group-media-20261211/handler-final-tests.tap": {
+      "bytes": 6085,
+      "sha256": "77ac59ba82b3ce3961f226cbc8379593dbba1e820511a28ee0d049622bf5d99a"
+    },
+    "scripts/lab/group-media-20261211/inbox-preimage.json": {
+      "bytes": 7921,
+      "sha256": "910756b38e1a823bd53fdab01ebaeb350232a1812f6c7cf7a08f5785e55f1d83"
+    },
+    "scripts/lab/group-media-20261211/lint.log": {
+      "bytes": 873,
+      "sha256": "1866ae3179b8210cee9ac7926048eabf4214f2fb039c41a77294f5a0c546b2c1"
+    },
+    "scripts/lab/group-media-20261211/live-preimage.json": {
+      "bytes": 203987,
+      "sha256": "614040917c99d3962616fea1f363b8fdcca3e614d4b83e70591b79044e8488e5"
+    },
+    "scripts/lab/group-media-20261211/local-tests.tap": {
+      "bytes": 58080,
+      "sha256": "e1b0b815dc29ff8e10e29991060c4f944d2cc53f9e7d625e5bfb9f27834bbe15"
+    },
+    "scripts/lab/group-media-20261211/native-rollback-probe.sql": {
+      "bytes": 423547,
+      "sha256": "85ac6d1d1a8c72d8fe37d0e080598270a0df257148583f7f3da971ca96e0248b"
+    },
+    "scripts/lab/group-media-20261211/postflight-pins.json": {
+      "bytes": 7981,
+      "sha256": "319c333b1a4d24e9592bfc7b825e545597af2b2dc4850373da3eb3dc14b837aa"
+    },
+    "scripts/lab/group-media-20261211/postflight.sql": {
+      "bytes": 8335,
+      "sha256": "19d7eea23f9f897edd8d8881d477a29722c89883147f5f4003ced6cebf9fdf3a"
+    },
+    "scripts/lab/group-media-20261211/preflight-pins.json": {
+      "bytes": 3375,
+      "sha256": "c7503f9b059dff2b673786317f818ba514831ef3ab670173688e2ab0171dd192"
+    },
+    "scripts/lab/group-media-20261211/privacy-source-signatures.json": {
+      "bytes": 550,
+      "sha256": "468ab71ba4477c4994bc287977de0044814c5881d15ae5a89ae196fa65eac484"
+    },
+    "scripts/lab/group-media-20261211/read-coverage.json": {
+      "bytes": 1836,
+      "sha256": "5dcd37fe8ddb3ae2ac088b3cc9e4c155258aded72a0502870f50b7f2cc5d8ea4"
+    },
+    "scripts/lab/group-media-20261211/readback.sql": {
+      "bytes": 8853,
+      "sha256": "5b1b582890316084d4032e1f91eea2c40f1135eca3c53253d8bc61431b1976d5"
+    },
+    "scripts/lab/group-media-20261211/rollback.sql": {
+      "bytes": 114449,
+      "sha256": "5ab4336c73d62fe5461dd03ffc40458cfb054af6c5fbfca3754e9ec074e8ea20"
+    },
+    "scripts/lab/group-media-20261211/sql-final-tests.tap": {
+      "bytes": 1722,
+      "sha256": "32ce1a4265c0ba05a3b150740f0eb803eabddba1b16b2bdb615edfdf1794eafd"
+    },
+    "scripts/lab/group-media-20261211/typecheck.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "scripts/lab/group-media-20261211/controller-final-lint.log": {
+      "bytes": 246,
+      "sha256": "9569bbb319e81d6a715bf9ff7e27855bd024c3861d7695be1220f03a48ca3431"
+    }
+  }
+}

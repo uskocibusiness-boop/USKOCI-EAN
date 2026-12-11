@@ -2,6 +2,7 @@
 // JPEG under an immutable server-generated path; upload never publishes a Task.
 import * as magick from 'npm:@imagemagick/magick-wasm@0.0.43';
 import { configureImageLimits, sanitizeImage } from '../_shared/mediaImageSanitizer.mjs';
+import { handleGroupMedia } from '../_shared/groupMediaTransport.mjs';
 import { inspectVoiceM4a } from '../_shared/voiceM4a.mjs';
 import { createMediaUploadAdmission } from '../_shared/mediaUploadAdmission.mjs';
 import { readSupabasePublishableKey, readSupabaseServiceKey, supabaseServiceHeaders } from '../_shared/supabaseKeys.mjs';
@@ -15,7 +16,7 @@ const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'au
 const json=(status:number,data:unknown)=>new Response(JSON.stringify(data),{status,headers:{...cors,'Content-Type':'application/json'}});
 const safeCodes=['MEDIA_INPUT_INVALID','MEDIA_FORMAT_UNSUPPORTED','MEDIA_DIMENSIONS_TOO_LARGE','MEDIA_SANITIZATION_FAILED','MEDIA_LIMIT_REACHED',
  'MEDIA_NOT_FOUND','MEDIA_NOT_EDITABLE','MEDIA_TURN_PENDING','MEDIA_UPLOAD_PENDING','IDEMPOTENCY_KEY_REUSED',
- 'MEDIA_VERSION_CONFLICT','MEDIA_COMMAND_CONFLICT','MEDIA_COMMAND_CANCELLED','MEDIA_RATE_LIMITED','INTERACTION_BLOCKED','ACCOUNT_CLOSING'];
+ 'GROUP_NOT_AVAILABLE','GROUP_READ_ONLY','MEDIA_VERSION_CONFLICT','MEDIA_COMMAND_CONFLICT','MEDIA_COMMAND_CANCELLED','MEDIA_RATE_LIMITED','INTERACTION_BLOCKED','ACCOUNT_CLOSING'];
 class Safe extends Error{constructor(readonly code:string,readonly status=400){super(code);}}
 let initialized:Promise<void>|undefined;
 // Isolate-local admission: one ImageMagick WASM operation, two bounded voice uploads.
@@ -66,9 +67,9 @@ function supportSession(authorization:string,accountId:string,origin:string):str
 function supportMedia(raw:unknown,caseId:string,assetId:string):Row{
  const r=row(raw),path=typeof r?.path==='string'?r.path.split('/'):[];
  if(!r||Object.keys(r).length!==8||Object.keys(r).some(k=>!['assetId','caseId','bucket','path','sha256','contentType','byteSize','authoritative'].includes(k))
-  ||r.assetId!==assetId||r.caseId!==caseId||r.bucket!=='profile-media'||!hash(r.sha256)||r.contentType!=='image/jpeg'||r.authoritative!==true
+  ||r.assetId!==assetId||r.caseId!==caseId||!['profile-media','agreement-voice'].includes(r.bucket)||!hash(r.sha256)||!['image/jpeg','audio/mp4'].includes(r.contentType)||r.authoritative!==true
   ||!Number.isInteger(r.byteSize)||r.byteSize<1||r.byteSize>5242880||path.length!==4||!id(path[0])
-  ||!['v5','agreement-v5'].includes(path[1])||r.path!==`${path[0]}/${path[1]}/${assetId}/${r.sha256}.jpg`)throw new Error('INVALID_SUPPORT_MEDIA');
+  ||(r.contentType==='image/jpeg'?(r.bucket!=='profile-media'||!['v5','agreement-v5','group-photo-v5'].includes(path[1])||r.path!==`${path[0]}/${path[1]}/${assetId}/${r.sha256}.jpg`):(r.bucket!=='agreement-voice'||path[1]!=='group-voice-v5'||r.path!==`${path[0]}/group-voice-v5/${assetId}/${r.sha256}.m4a`)))throw new Error('INVALID_SUPPORT_MEDIA');
  return r;
 }
 const exact=(v:Row,keys:string[])=>Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
@@ -126,7 +127,7 @@ export async function handleMedia(req:Request):Promise<Response>{
  const op=req.headers.get('x-media-operation');
  // One absolute budget includes auth, admission, body, Storage and SQL. Voice
  // leaves 5s below the client's 55s deadline; never restart after admission.
- const abort=new AbortController(),stop=()=>abort.abort();const timer=setTimeout(stop,op==='agreement-voice-upload'?50000:25000);req.signal.addEventListener('abort',stop,{once:true});if(req.signal.aborted)stop();
+ const abort=new AbortController(),stop=()=>abort.abort();const timer=setTimeout(stop,(op==='agreement-voice-upload'||op==='group-media-upload')?50000:25000);req.signal.addEventListener('abort',stop,{once:true});if(req.signal.aborted)stop();
  const fetchBound=(path:string,init:RequestInit)=>fetch(path,{...init,redirect:'error',signal:abort.signal});
  const userHeaders={apikey:anon,Authorization:authorization,'Content-Type':'application/json'};
  const serviceHeaders=supabaseServiceHeaders(service,{'Content-Type':'application/json'});
@@ -139,6 +140,19 @@ export async function handleMedia(req:Request):Promise<Response>{
   const auth=await fetchBound(url.origin+'/auth/v1/user',{headers:userHeaders});if(!auth.ok)return json(401,{code:'AUTH_REQUIRED'});
   const user=row(parse(await bytes(auth,65536,abort.signal)));if(!id(user?.id))return json(401,{code:'AUTH_REQUIRED'});const aid=user.id;
   const preview=(a:Row)=>({assetId:a.assetId,width:a.width,height:a.height,contentType:'image/jpeg'});
+  if(op?.startsWith('group-media-')){
+   const sessionId=supportSession(authorization,aid,url.origin);
+   return await handleGroupMedia(req,{accountId:aid,sessionId,operation:op,signal:abort.signal,rpc,bytes,parse,digest,reply:json,cors,
+    refuse:(code:string,status=400)=>new Safe(code,status),admission:(kind:string)=>kind==='PHOTO'?imageAdmission:voiceAdmission,
+    reauthorize:()=>supportSession(authorization,aid,url.origin),inspectVoice:inspectVoiceM4a,
+    sanitize:async(input:Uint8Array,type:string)=>sanitizeImage(input,type,await loadMediaRuntime()),
+    readObject:async(bucket:string,path:string,sha:string,size:number,mime:string)=>{
+     const r=await fetchBound(url.origin+'/storage/v1/object/'+bucket+'/'+path,{headers:supabaseServiceHeaders(service)});
+     if(!r.ok||r.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!==mime)throw new Error('STORAGE_UNCONFIRMED');
+     const b=await bytes(r,5242880,abort.signal);if(b.length!==size||await digest(b)!==sha){b.fill(0);throw new Error('STORAGE_UNCONFIRMED');}return b;
+    },writeObject:(bucket:string,path:string,mime:string,data:Uint8Array)=>fetchBound(url.origin+'/storage/v1/object/'+bucket+'/'+path,
+     {method:'POST',headers:supabaseServiceHeaders(service,{'Content-Type':mime,'x-upsert':'false'}),body:new Uint8Array(data)})});
+  }
   if(op?.startsWith('agreement-voice-')){
    // Voice messages (B1-c). The original bytes ARE the stored bytes: one validated self-contained mono AAC-LC M4A, no transcoding, never a URL.
    const sessionId=supportSession(authorization,aid,url.origin);
@@ -337,14 +351,17 @@ export async function handleMedia(req:Request):Promise<Response>{
      }
      return supportMedia(data,caseId,assetId);
     };
-    const admitted=await authorize();const b=await objectBytes(admitted.path,admitted.sha256,admitted.byteSize,true);
+    const admitted=await authorize();const stored=await fetchBound(url.origin+'/storage/v1/object/'+admitted.bucket+'/'+admitted.path,{headers:supabaseServiceHeaders(service)});
+    if(!stored.ok||stored.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!==admitted.contentType)throw new Error('STORAGE_UNCONFIRMED');
+    const b=await bytes(stored,5242880,abort.signal);
+    if(b.length!==admitted.byteSize||await digest(b)!==admitted.sha256){b.fill(0);throw new Error('STORAGE_UNCONFIRMED');}
     try{
      // The private Storage await must not outlive a revoked grant/session. No
      // bytes reach the caller until the same exact authority is checked again.
      supportSession(authorization,aid,url.origin);const current=await authorize();
-     if(current.path!==admitted.path||current.sha256!==admitted.sha256||current.byteSize!==admitted.byteSize)throw new Error('SUPPORT_MEDIA_CHANGED');
+     if(current.path!==admitted.path||current.sha256!==admitted.sha256||current.byteSize!==admitted.byteSize||current.bucket!==admitted.bucket||current.contentType!==admitted.contentType)throw new Error('SUPPORT_MEDIA_CHANGED');
      if(abort.signal.aborted)throw new Error('CANCELLED');
-     return new Response(new Uint8Array(b).buffer,{status:200,headers:{...cors,'Content-Type':'image/jpeg','Content-Length':String(b.length)}});
+     return new Response(new Uint8Array(b).buffer,{status:200,headers:{...cors,'Content-Type':admitted.contentType,'Content-Length':String(b.length)}});
     }finally{b.fill(0);}
    }
    const a=asset(await rpc('rpc_read_media_asset_service',{p_asset_id:input.assetId}));

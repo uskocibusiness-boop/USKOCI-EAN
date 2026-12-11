@@ -3,6 +3,7 @@ import { passwordRecoveryIntent } from '../store/passwordRecoveryIntent';
 import { signupConfirmationIntent } from '../store/signupConfirmationIntent';
 import { hasSignupReturnData, parseSignupReturn } from '../data/signupConfirmationReturn';
 import { sesijaSada } from '../store/sesija';
+import { isGoogleAuthReturn } from '../data/googleAuthReturn';
 
 /** Native OS callbacks enter through a clean route, never token-bearing params. */
 export function redirectSystemPath({ path, initial }: { path: string; initial: boolean }): string | null {
@@ -15,6 +16,12 @@ export function redirectSystemPath({ path, initial }: { path: string; initial: b
   }
   let url: URL;
   try { url = new URL(link); } catch { return path; }
+  if (isGoogleAuthReturn(url)) {
+    // openAuthSessionAsync owns this one in-memory PKCE attempt. Router must
+    // never receive the code, impersonate email confirmation or adopt tokens.
+    try { Linking.clearInitialURL(); } catch { /* No credential enters Router. */ }
+    return initial ? '/auth?form=login' : null;
+  }
   if (url.protocol === 'uskociapp:' && url.hostname === 'auth' && hasSignupReturnData(url)) {
     try { Linking.clearInitialURL(); } catch { /* No credential is handed to Router. */ }
     const previous = signupConfirmationIntent.snapshot();

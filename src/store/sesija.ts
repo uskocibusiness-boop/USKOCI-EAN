@@ -1,7 +1,7 @@
 
 import { useSyncExternalStore } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
-import { supabaseKlijent } from '../data/supabaseClient';
+import { authSessionAllowed, supabaseKlijent } from '../data/supabaseClient';
 import { isRestrictedAccountSignal, restrictedRefreshRefusal } from '../data/authFailureClasses';
 import { povratniCilj } from './povratniCilj';
 
@@ -69,6 +69,7 @@ export function inicijalizujSesiju() {
   // Auth events take precedence over the startup read. Keep the callback
   // synchronous; storage work must not hold up Supabase's event dispatch.
   supabase.auth.onAuthStateChange((event, session) => {
+    if (!authSessionAllowed(session)) return;
     // A duplicate empty initial snapshot is not proof of sign-out while the
     // startup read is still unresolved. A real SIGNED_OUT event remains final.
     if (event === 'INITIAL_SESSION' && !session && trenutna.restoreUnknown) return;
@@ -77,7 +78,7 @@ export function inicijalizujSesiju() {
   });
 
   const finishRestore = (session: Session | null) => {
-    if (trenutna.sessionEpoch === restoreEpoch) acceptSession(session);
+    if (trenutna.sessionEpoch === restoreEpoch && authSessionAllowed(session, false)) acceptSession(session);
   };
   // Nothing bounded this read, and the native splash gives up after four seconds, so a stalled
   // restore handed the person a white field with a spinner and no way out. At

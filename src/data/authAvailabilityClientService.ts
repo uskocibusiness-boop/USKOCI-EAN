@@ -1,5 +1,6 @@
 import { configuredRecoveryRedirect } from './passwordRecoveryLink';
 import { readPublicSupabaseConfig } from './publicSupabaseConfig';
+import { Platform } from 'react-native';
 import type { AuthAvailability, AuthAvailabilityPort } from '../contracts/authAvailability';
 
 function projectSettings(raw: unknown): AuthAvailability {
@@ -12,12 +13,12 @@ function projectSettings(raw: unknown): AuthAvailability {
     typeof settings.disable_signup !== 'boolean' || typeof settings.mailer_autoconfirm !== 'boolean') {
     throw new Error('AUTH_SETTINGS_INVALID');
   }
-  // Intersect public server settings with the implemented password/SMS clients.
-  // OAuth flags cannot create an unimplemented Google/Apple client flow.
+  // Google now has a native PKCE/admission client. Apple remains unavailable.
   return {
     emailPassword: providers.email,
     emailSignup: providers.email && !settings.disable_signup,
     phoneOtp: providers.phone,
+    google: Platform.OS !== 'web' && providers.google === true,
     emailConfirmationRequired: !settings.mailer_autoconfirm,
     passwordRecovery: providers.email && configuredRecoveryRedirect() !== null,
   };

@@ -1,0 +1,46 @@
+TAP version 13
+# Subtest: O27 photos/voice share sequencer, real 1→2 admission, O28 history and 2→1→0 authority
+ok 1 - O27 photos/voice share sequencer, real 1→2 admission, O28 history and 2→1→0 authority
+  ---
+  duration_ms: 4444.43171
+  type: 'test'
+  ...
+# Subtest: group media session, ownership, immutable Storage and cancel-before-claim fences
+ok 2 - group media session, ownership, immutable Storage and cancel-before-claim fences
+  ---
+  duration_ms: 1703.171559
+  type: 'test'
+  ...
+# Subtest: O29 completed members retain their group authority; block omissions at first admission never backfill later
+ok 3 - O29 completed members retain their group authority; block omissions at first admission never backfill later
+  ---
+  duration_ms: 1975.048871
+  type: 'test'
+  ...
+# Subtest: dispatch expiry and cancellation serialize a missing first Storage object into a finite rejected attempt
+ok 4 - dispatch expiry and cancellation serialize a missing first Storage object into a finite rejected attempt
+  ---
+  duration_ms: 1791.073377
+  type: 'test'
+  ...
+# Subtest: new cancel-before-claim tombstones share admission budgets while existing attempts remain cancellable
+ok 5 - new cancel-before-claim tombstones share admission budgets while existing attempts remain cancellable
+  ---
+  duration_ms: 1729.238927
+  type: 'test'
+  ...
+# Subtest: generated routine postflight pins match PostgreSQL canonical definitions and refuse source drift
+ok 6 - generated routine postflight pins match PostgreSQL canonical definitions and refuse source drift
+  ---
+  duration_ms: 1711.516385
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 13612.175439

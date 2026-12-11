@@ -20,6 +20,12 @@ function media(value: unknown) {
   return value.every(raw => { const m = record(raw); return !!m && keys(m, ['assetId', 'sha256', 'width', 'height'])
     && uuid(m.assetId) && hash(m.sha256) && positiveInteger(m.width) && m.width <= 1600 && positiveInteger(m.height) && m.height <= 1600; });
 }
+function groupMedia(value:unknown){
+  if(!Array.isArray(value)||value.length!==1)return false;const m=record(value[0]);
+  if(!m||!uuid(m.assetId)||!hash(m.sha256)||!positiveInteger(m.byteSize))return false;
+  if(m.kind==='PHOTO')return keys(m,['assetId','kind','byteSize','contentType','width','height','sha256'])&&m.contentType==='image/jpeg'&&m.byteSize<=5242880&&positiveInteger(m.width)&&m.width<=1600&&positiveInteger(m.height)&&m.height<=1600;
+  return m.kind==='VOICE'&&keys(m,['assetId','kind','byteSize','contentType','durationMs','sha256'])&&m.contentType==='audio/mp4'&&m.byteSize<=4194304&&positiveInteger(m.durationMs)&&m.durationMs>=300&&m.durationMs<=300000;
+}
 function publicPoint(raw: unknown) {
   const r = record(raw); return !!r && keys(r, ['label', 'city', 'area']) && Object.values(r).every(v => nullableText(v, 1000));
 }
@@ -65,7 +71,7 @@ export function decodeSupportSnapshot(raw: unknown): SupportSnapshot | null {
   else if (r.kind === 'AGREEMENT_MESSAGE') valid = (keys(c, ['agreementId', 'body', 'createdAt', 'mine'])
     || keys(c, ['agreementId', 'body', 'createdAt', 'mine', 'media']) && media(c.media)) && uuid(c.agreementId)
     && str(c.body, 6000) && timestamp(c.createdAt) && typeof c.mine === 'boolean';
-  else if (r.kind === 'GROUP_MESSAGE') valid = keys(c, ['groupId', 'sequence', 'body', 'createdAt', 'mine']) && uuid(c.groupId)
+  else if (r.kind === 'GROUP_MESSAGE') valid = (keys(c, ['groupId', 'sequence', 'body', 'createdAt', 'mine']) || keys(c,['groupId','sequence','body','createdAt','mine','media'])&&groupMedia(c.media)) && uuid(c.groupId)
     && sequence(c.sequence) && str(c.body, 2000) && timestamp(c.createdAt) && typeof c.mine === 'boolean';
   else if (r.kind === 'SAFETY_REPORT') valid = keys(c, ['category', 'needId', 'agreementId', 'createdAt'])
     && member(c.category, ['HARASSMENT', 'FRAUD', 'UNSAFE_WORK', 'DISCRIMINATION', 'OTHER'])

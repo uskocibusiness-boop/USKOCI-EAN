@@ -9,7 +9,8 @@ import { VOICE_ERROR_COPY, type VoiceErrorCode } from './voiceCopy';
  * authorizes the exact message twice), written to ONE temporary file and played from it; the file is removed when playback stops, ends, is replaced, the
  * screen loses focus or the account changes. Nothing is cached across those moments and no URL ever exists.
  */
-export type VoicePlaybackTarget = Readonly<{ agreementId: string; assetId: string; messageId?: string; durationMs: number }>;
+export type VoicePlaybackContext = { agreementId: string } | { groupId: string } | { caseId: string };
+export type VoicePlaybackTarget<T extends VoicePlaybackContext = {agreementId:string}> = Readonly<T & { assetId: string; messageId?: string; durationMs: number }>;
 export type VoicePlaybackStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'error';
 export type VoicePlaybackSnapshot = Readonly<{
   /** The message that owns the speaker now (loading, playing, paused or failed), else null. */
@@ -19,27 +20,27 @@ export type VoicePlaybackSnapshot = Readonly<{
   durationMs: number;
   error: Readonly<{ code: VoiceErrorCode; message: string }> | null;
 }>;
-export type VoicePlaybackOptions = Readonly<{
+export type VoicePlaybackOptions<T extends VoicePlaybackContext = {agreementId:string}> = Readonly<{
   accountId: string; accountRevision: number;
   isCurrent(): boolean;
-  service: Readonly<{ playback(input: Readonly<{ agreementId: string; assetId: string; messageId?: string }>, scope?: ReceiptAccount, signal?: AbortSignal): Promise<Ishod<AgreementVoicePlayback>> }>;
+  service: Readonly<{ playback(input: Readonly<T & { assetId: string; messageId?: string }>, scope?: ReceiptAccount, signal?: AbortSignal): Promise<Ishod<AgreementVoicePlayback>> }>;
   player: VoicePlayerPort; files: VoiceFilePort; arbiter: AudioArbiter;
 }>;
 
 const IDLE: VoicePlaybackSnapshot = Object.freeze({ assetId: null, status: 'idle', positionMs: 0, durationMs: 0, error: null });
 let playbackInstance = 0;
 
-export function createVoiceMessagePlayback(options: VoicePlaybackOptions) {
+export function createVoiceMessagePlayback<T extends VoicePlaybackContext = {agreementId:string}>(options: VoicePlaybackOptions<T>) {
   const instance = ++playbackInstance;
   const scope: ReceiptAccount = { accountId: options.accountId, accountRevision: options.accountRevision };
   const listeners = new Set<() => void>();
   let snapshot: VoicePlaybackSnapshot = IDLE;
-  let generation = 0, current: { target: VoicePlaybackTarget; token: object } | null = null;
+  let generation = 0, current: { target: VoicePlaybackTarget<T>; token: object } | null = null;
   let tempUri: string | null = null, unsubscribe: (() => void) | null = null, releaseClaim: AudioLease | null = null, abort: AbortController | null = null;
   let tearingDown: Promise<void> | null = null;
   const publish = (next: VoicePlaybackSnapshot) => { snapshot = Object.freeze(next); for (const listener of [...listeners]) { try { listener(); } catch { /* a screen's failure never stops playback */ } } };
   const alive = (token: object, g: number) => current?.token === token && g === generation && options.isCurrent();
-  const failure = (target: VoicePlaybackTarget, code: VoiceErrorCode): VoicePlaybackSnapshot =>
+  const failure = (target: VoicePlaybackTarget<T>, code: VoiceErrorCode): VoicePlaybackSnapshot =>
     ({ assetId: target.assetId, status: 'error', positionMs: 0, durationMs: target.durationMs, error: { code, message: VOICE_ERROR_COPY[code] } });
 
   /** Stops whatever plays, frees the native player, removes the temporary file and forgets the target. Idempotent. */
@@ -63,7 +64,7 @@ export function createVoiceMessagePlayback(options: VoicePlaybackOptions) {
   }
   async function stop() { const g = ++generation; await teardown(); if (generation === g) publish(IDLE); }
 
-  async function toggle(target: VoicePlaybackTarget): Promise<void> {
+  async function toggle(target: VoicePlaybackTarget<T>): Promise<void> {
     if (!options.isCurrent()) return;
     const same = current?.target.assetId === target.assetId && (current.target.messageId ?? null) === (target.messageId ?? null);
     if (same && snapshot.status === 'playing') { try { await options.player.pause(); } catch { /* status follows */ } return; }
@@ -90,7 +91,8 @@ export function createVoiceMessagePlayback(options: VoicePlaybackOptions) {
       if (!alive(token, g) || !lease.isCurrent()) { lease(); return; }
       releaseClaim = lease;
       const requestAbort = new AbortController(); abort = requestAbort;
-      const result = await options.service.playback({ agreementId: target.agreementId, assetId: target.assetId, ...(target.messageId ? { messageId: target.messageId } : {}) }, scope, requestAbort.signal);
+      const { durationMs: _duration, ...reference } = target;
+      const result = await options.service.playback(reference as Readonly<T & {assetId:string;messageId?:string}>, scope, requestAbort.signal);
       if (abort === requestAbort) abort = null;
       if (!alive(token, g) || !lease.isCurrent()) return;
       if (!result.ok) { publish(failure(target, result.kod === 'MEDIA_NOT_FOUND' || result.kod === 'MEDIA_UNAVAILABLE' ? 'PLAYBACK_UNAVAILABLE' : 'PLAYBACK_FAILED')); await teardown(); return; }

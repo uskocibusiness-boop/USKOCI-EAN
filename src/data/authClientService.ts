@@ -3,7 +3,8 @@ import { PasswordRecoveryError } from '../contracts/passwordRecovery';
 import { recoveryDeadline, recoveryError } from './passwordRecoveryErrors';
 import type { AuthAccountScope, AuthClientPort } from '../contracts/auth';
 import { sesijaSada } from '../store/sesija';
-import { supabaseKlijent } from './supabaseClient';
+import { beginAuthSessionAdmission, createSignInTransport, supabaseKlijent } from './supabaseClient';
+import type { Session } from '@supabase/supabase-js';
 import { revokePushBeforeLogout } from './pushDeviceClientService';
 import { prepareAgreementOutboxErasure } from './agreementOutbox';
 import { prepareGroupDraftErasure } from './groupConversationDraft';
@@ -44,13 +45,30 @@ function safeAuthFailure(error: unknown, operation: UserAuthOperation): Error {
   return new Error('Kod nije potvrđen. Proverite kod i pokušajte ponovo.');
 }
 
+async function signedOutCommand<T extends { data: { session: Session | null }; error: unknown }>(
+  run: (auth: ReturnType<typeof createSignInTransport>['auth']) => Promise<T>,
+): Promise<T> {
+  const owner = sesijaSada();
+  const current = () => owner.isLoaded && sesijaSada().isLoaded && !sesijaSada().user
+    && sesijaSada().accountRevision === owner.accountRevision;
+  const admission = beginAuthSessionAdmission(current);
+  let transport: ReturnType<typeof createSignInTransport> | undefined;
+  try {
+    transport = createSignInTransport();
+    const result = await run(transport.auth);
+    admission.assertCurrent();
+    if (!result.error && result.data.session) await admission.adopt(supabaseKlijent().auth, result.data.session);
+    return result;
+  } finally { transport?.dispose(); admission.release(); }
+}
+
 /** The existing Auth transport boundary; no provider, policy or session authority is added. */
 export const authClientService: AuthClientPort = {
   async signInWithPassword(input) {
     // A rejection (client setup, storage, a listener) is as much a failed sign-in as a returned error, and neither may
     // reach the screen with its own text. The classified error is thrown outside the try so it is never classified again.
     let failure: unknown = null;
-    try { ({ error: failure } = await supabaseKlijent().auth.signInWithPassword(input)); }
+    try { ({ error: failure } = await signedOutCommand(auth => auth.signInWithPassword(input))); }
     catch (thrown) { throw safeAuthFailure(thrown, 'SIGN_IN'); }
     if (failure) throw safeAuthFailure(failure, 'SIGN_IN');
   },
@@ -61,14 +79,14 @@ export const authClientService: AuthClientPort = {
     if (!emailRedirectTo) throw new Error('Potvrda registracije trenutno nije dostupna. Pokušajte ponovo malo kasnije.');
     let result: Awaited<ReturnType<ReturnType<typeof supabaseKlijent>['auth']['signUp']>>;
     try {
-      result = await supabaseKlijent().auth.signUp({
+      result = await signedOutCommand(auth => auth.signUp({
         email, password,
         // The existing signup trigger reads full_name. Keep the split metadata
         // as well; neither credentials nor historical profile rows are rewritten.
         options: { emailRedirectTo, data: { first_name: firstName, last_name: lastName,
           full_name: [firstName.trim(), lastName.trim()].filter(Boolean).join(' '),
           ...(city === undefined ? {} : { city }), adult_self_attested_v1: true } },
-      });
+      }));
     } catch (thrown) { throw safeAuthFailure(thrown, 'SIGN_UP'); }
     const { data, error } = result;
     if (error) throw safeAuthFailure(error, 'SIGN_UP');
@@ -105,7 +123,7 @@ export const authClientService: AuthClientPort = {
 
   async verifyPhoneOtp(input) {
     let error: unknown;
-    try { ({ error } = await supabaseKlijent().auth.verifyOtp({ ...input, type: 'sms' })); }
+    try { ({ error } = await signedOutCommand(auth => auth.verifyOtp({ ...input, type: 'sms' }))); }
     catch (thrown) { throw safeAuthFailure(thrown, 'PHONE_VERIFY'); }
     if (error) throw safeAuthFailure(error, 'PHONE_VERIFY');
   },

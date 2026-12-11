@@ -7,7 +7,7 @@ import { T } from '../ui/Text';
 import { AuthIntro } from '../ui/auth/AuthPresentation';
 import { AuthSheet } from '../ui/auth/AuthSheet';
 import { AuthFlowFrame } from '../ui/auth/AuthFlowFrame';
-import { AdultDeclaration, AuthFormFooter, AuthFormStep, type AuthCheck } from '../ui/auth/AuthFormStep';
+import { AdultDeclaration, AuthFormFooter, AuthFormStep, SignupLegalPreview, type AuthCheck } from '../ui/auth/AuthFormStep';
 import { OtpStep, PhoneStep, PhoneUnavailableStep, RecoverySentStep, RecoveryStep, SignupNextStep } from '../ui/auth/AuthStateSteps';
 import { PrimaryButton } from '../ui/auth/AuthControls';
 import { RestrictedAccountScreen } from '../ui/auth/RestrictedAccountPanel';
@@ -19,6 +19,7 @@ import {
 import { publicSupportMailto } from '../ui/auth/supportContact';
 
 import { authClientService } from '../data/authClientService';
+import { signInWithGoogle } from '../data/googleAuthClientService';
 import { PROVIDER_UNAVAILABLE_COPY, RATE_LIMITED_COPY, isRestrictedAccountFailure } from '../data/authFailureClasses';
 import type { AuthAvailability } from '../contracts/authAvailability';
 import { useAuthAvailability } from '../hooks/useAuthAvailability';
@@ -32,7 +33,7 @@ import { completeSignupConfirmation } from '../data/signupConfirmationClientServ
 import type { SignupReturnKind } from '../data/signupConfirmationReturn';
 
 type Rezim = 'LOGIN' | 'SIGNUP';
-type Faza = 'EMAIL' | 'PHONE' | 'OTP' | 'RECOVERY' | 'SIGNUP_NEXT_STEP' | 'RECOVERY_SENT' | 'RESTRICTED';
+type Faza = 'EMAIL' | 'GOOGLE' | 'PHONE' | 'OTP' | 'RECOVERY' | 'SIGNUP_NEXT_STEP' | 'RECOVERY_SENT' | 'RESTRICTED';
 /** Said above the grey command when the server has email sign-in switched off. */
 const EMAIL_OFF = 'Prijava emailom trenutno nije dostupna.';
 /** What a failure offers as its next step: to sign in (an account may exist already) or to send the confirmation again. */
@@ -302,6 +303,18 @@ export default function AuthScreen() {
     }, error => prijaviGresku(error, rezim === 'SIGNUP' ? 'signup' : 'signin'));
   }
 
+  async function googleAkcija() {
+    if (confirmingId.current || !availability.current()?.google) return;
+    if (!adultDeclared) { setAdultError(true); return; }
+    const focusRevision = entryScope.current.revision;
+    const current = () => entryScope.current.focused && entryScope.current.revision === focusRevision;
+    await commands.run(async () => {
+      clearFeedback();
+      return signInWithGoogle(adultDeclared, current);
+    }, result => { if (result === 'CANCELLED') setPoruka('Google prijava je otkazana. Možete pokušati ponovo.'); },
+    error => prijaviGresku(error));
+  }
+
   async function ponoviPotvrduEmaila() {
     if (!confirmationRequired) return;
     if (!isEmailAddress(email.trim())) {
@@ -402,6 +415,7 @@ export default function AuthScreen() {
         busy={radi} check={check} onRetryCheck={() => void availability.retry()}
         onForgot={() => commands.changeForm(() => { setSignupReturn(null); setFaza('RECOVERY'); setLozinka(''); clearFeedback(); })}
         onPhone={() => commands.changeForm(() => { setSignupReturn(null); setFaza('PHONE'); clearFeedback(); })}
+        onGoogle={methods.google ? () => { commands.changeForm(() => { setSignupReturn(null); setFaza('GOOGLE'); clearFeedback(); }); } : undefined}
         onSubmit={() => void emailAkcija()} inputRefs={inputRefs} />;
       // Each mode follows its own availability flag: sign-up stays usable even if password sign-in is closed.
       // An unavailable sign-in command remains visible with a reason above it.
@@ -410,6 +424,19 @@ export default function AuthScreen() {
         : <PrimaryButton title={authCopy.signIn} onPress={() => undefined} disabled />;
       footerReason = emailAvailable ? undefined : EMAIL_OFF;
     }
+  } else if (faza === 'GOOGLE') {
+    content = <>
+      <AuthIntro title="Prijava preko Google naloga" />
+      <T variant="copy" tone="muted">Izaberite svoj Google nalog. Ako prvi put koristite USKOČI, otvorićemo Vaš nalog.</T>
+      {greska ? <T variant="note" tone="danger" accessibilityRole="alert">{greska}</T> : null}
+      {poruka ? <T variant="note" tone="muted" accessibilityLiveRegion="polite">{poruka}</T> : null}
+      {!methods.google ? <T variant="note" tone="muted">Google prijava trenutno nije dostupna.</T> : null}
+      <SignupLegalPreview busy={radi} />
+    </>;
+    footer = <>
+      <AdultDeclaration checked={adultDeclared} onPress={toggleAdult} disabled={radi} error={adultError} />
+      <PrimaryButton title="Nastavite preko Google naloga" onPress={() => void googleAkcija()} busy={radi} disabled={!methods.google} />
+    </>;
   } else if (faza === 'PHONE' || faza === 'OTP') {
     if (!methods.phoneOtp) {
       content = <PhoneUnavailableStep />;

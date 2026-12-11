@@ -1,0 +1,93 @@
+TAP version 13
+# Subtest: group media capture precedes upload, exact same key retries unknown send and never consumes text
+ok 1 - group media capture precedes upload, exact same key retries unknown send and never consumes text
+  ---
+  duration_ms: 7.658145
+  type: 'test'
+  ...
+# Subtest: group media old owner cannot upload after a delayed durable capture or auto-send a late receipt
+ok 2 - group media old owner cannot upload after a delayed durable capture or auto-send a late receipt
+  ---
+  duration_ms: 1.185895
+  type: 'test'
+  ...
+# Subtest: group cold recovery reads pending identity and cancellation tombstone clears only that identity
+ok 3 - group cold recovery reads pending identity and cancellation tombstone clears only that identity
+  ---
+  duration_ms: 1.195403
+  type: 'test'
+  ...
+# Subtest: group voice released during permission asks records and sends nothing
+ok 4 - group voice released during permission asks records and sends nothing
+  ---
+  duration_ms: 0.929739
+  type: 'test'
+  ...
+# Subtest: group hold release uses existing audio arbitration, one M4A upload/send and removes its native file
+ok 5 - group hold release uses existing audio arbitration, one M4A upload/send and removes its native file
+  ---
+  duration_ms: 1.384245
+  type: 'test'
+  ...
+# Subtest: group review/accessibility release keeps ready media for explicit send and changed authority refuses it
+ok 6 - group review/accessibility release keeps ready media for explicit send and changed authority refuses it
+  ---
+  duration_ms: 0.841876
+  type: 'test'
+  ...
+# Subtest: five-minute voice limit stops recording and requires explicit review, even in hold-to-send mode
+ok 7 - five-minute voice limit stops recording and requires explicit review, even in hold-to-send mode
+  ---
+  duration_ms: 10.992608
+  type: 'test'
+  ...
+# Subtest: cancelled but unsettled transfer retains its durable identity until the server returns terminal cancellation
+ok 8 - cancelled but unsettled transfer retains its durable identity until the server returns terminal cancellation
+  ---
+  duration_ms: 1.141574
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: disabled group-media build imports no recorder or player and performs no attachment reads
+ok 9 - disabled group-media build imports no recorder or player and performs no attachment reads
+  ---
+  duration_ms: 252.612019
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: enabled group microphone uses the real hold gesture, same upload identity and explicit audio cleanup
+ok 10 - enabled group microphone uses the real hold gesture, same upload identity and explicit audio cleanup
+  ---
+  duration_ms: 442.095004
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: first render after account change hides old pending media and late microphone permission cannot record
+ok 11 - first render after account change hides old pending media and late microphone permission cannot record
+  ---
+  duration_ms: 215.694695
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: readonly group history can inspect a recovered attachment without offering a new write
+ok 12 - readonly group history can inspect a recovered attachment without offering a new write
+  ---
+  duration_ms: 157.607865
+  type: 'test'
+  ...
+# Subtest: audio-focus interruption preserves the valid group recording for explicit review and never sends it
+ok 13 - audio-focus interruption preserves the valid group recording for explicit review and never sends it
+  ---
+  duration_ms: 245.226455
+  type: 'test'
+  ...
+1..13
+# tests 13
+# suites 0
+# pass 13
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1939.973386

@@ -1,0 +1,176 @@
+-- MB07/O27. Both attachment kinds use the existing group sequencer and grants.
+create table private.group_media_uploads_v5 (
+ id uuid primary key default gen_random_uuid(),
+ group_id uuid not null references private.group_conversations_v5(id),
+ account_id uuid not null references public.app_accounts(id),
+ client_request_id uuid not null, attempt_id uuid not null default gen_random_uuid(),
+ kind text not null check(kind in('PHOTO','VOICE')),
+ state text not null default 'PROCESSING' check(state in('PROCESSING','STAGED','READY','FAILED','CANCELLED')),
+ input_sha256 text not null check(input_sha256~'^[a-f0-9]{64}$'),
+ input_bytes integer not null check(input_bytes between 1 and 10485760),
+ input_type text not null,
+ sanitized_sha256 text check(sanitized_sha256~'^[a-f0-9]{64}$'), storage_path text,
+ width integer check(width between 1 and 1600), height integer check(height between 1 and 1600),
+ duration_ms integer check(duration_ms between 300 and 300000),
+ byte_size integer check(byte_size between 1 and 5242880),
+ dispatch_state text not null default 'NOT_DISPATCHED' check(dispatch_state in('NOT_DISPATCHED','DISPATCHING','SETTLED')),
+ dispatch_outcome text check(dispatch_outcome in('STORED','REJECTED')),
+ dispatch_expires_at timestamptz,
+ attached_message_id uuid references private.group_messages_v5(id),
+ admitted_at timestamptz not null default clock_timestamp(),cancelled_at timestamptz,
+ failure_reason text check(failure_reason in('VOICE_SIZE_INVALID','VOICE_CONTAINER_INVALID','VOICE_FORMAT_UNSUPPORTED','VOICE_DURATION_INVALID','VOICE_PARSER_EXCEPTION','MEDIA_SANITIZATION_FAILED')),
+ unique(account_id,client_request_id),unique(attached_message_id),
+ check((kind='PHOTO' and input_type in('image/jpeg','image/png','image/webp') and duration_ms is null)
+   or(kind='VOICE' and input_type='audio/mp4' and input_bytes<=4194304 and width is null and height is null)),
+ check((storage_path is null)=(sanitized_sha256 is null)),
+ check(storage_path is null or(byte_size is not null and ((kind='PHOTO' and width is not null and height is not null) or(kind='VOICE' and duration_ms is not null)))),
+ check((dispatch_state='SETTLED')=(dispatch_outcome is not null)),
+ check((dispatch_state='NOT_DISPATCHED')=(dispatch_expires_at is null)),
+ check(failure_reason is null or state='FAILED'),
+ check(state<>'READY' or(dispatch_state='SETTLED' and dispatch_outcome='STORED' and storage_path is not null)),
+ check(attached_message_id is null or state='READY'),
+ check(kind<>'VOICE' or byte_size<=4194304)
+);
+create index group_media_uploads_admission_v5 on private.group_media_uploads_v5(account_id,kind,admitted_at desc);
+create index group_media_uploads_unattached_v5 on private.group_media_uploads_v5(account_id,group_id,admitted_at desc)
+ where attached_message_id is null and(state not in('FAILED','CANCELLED') or dispatch_state='DISPATCHING');
+alter table private.group_media_uploads_v5 enable row level security;
+revoke all on private.group_media_uploads_v5 from public,anon,authenticated,service_role;
+alter table private.group_messages_v5 add column media_asset_id uuid references private.group_media_uploads_v5(id);
+alter table private.group_messages_v5 drop constraint group_messages_v5_body_check;
+alter table private.group_messages_v5 add constraint group_messages_v5_content_check
+ check(char_length(body) between 0 and 2000 and body=btrim(body) and(char_length(body)>0 or media_asset_id is not null));
+create unique index group_messages_media_asset_v5 on private.group_messages_v5(media_asset_id) where media_asset_id is not null;
+
+create function private.group_media_metadata_v5(a private.group_media_uploads_v5) returns jsonb
+language sql stable set search_path=pg_catalog as $f$
+ select case when a.state='READY' then
+  jsonb_build_object('assetId',a.id,'kind',a.kind,'byteSize',a.byte_size,'contentType',case a.kind when 'PHOTO' then 'image/jpeg' else 'audio/mp4' end)
+  ||case a.kind when 'PHOTO' then jsonb_build_object('width',a.width,'height',a.height) else jsonb_build_object('durationMs',a.duration_ms) end end;
+$f$;
+create function private.group_media_document_v5(a private.group_media_uploads_v5) returns jsonb
+language sql stable set search_path=pg_catalog as $f$
+ select jsonb_build_object('accountId',a.account_id,'groupId',a.group_id,'clientRequestId',a.client_request_id,'assetId',a.id,
+  'kind',a.kind,'state',case when a.state='CANCELLED' and a.dispatch_state='DISPATCHING' then 'CANCELLING' else a.state end,
+  'attachedMessageId',a.attached_message_id,'media',private.group_media_metadata_v5(a),'authoritative',true);
+$f$;
+
+create function public.rpc_group_media_upload_service_v5(p_account_id uuid,p_session_id uuid,p_group_id uuid,
+ p_client_request_id uuid,p_operation text,p_input jsonb default '{}'::jsonb) returns jsonb
+language plpgsql security definer set search_path=pg_catalog as $f$
+declare g private.group_conversations_v5;a private.group_media_uploads_v5;v jsonb:=coalesce(p_input,'{}');acquired boolean:=false;present boolean;media_kind text;path_part text;
+begin
+ if auth.role() is distinct from 'service_role' then raise exception 'SERVICE_ROLE_REQUIRED' using errcode='42501';end if;
+ if p_account_id is null or p_group_id is null or jsonb_typeof(v)<>'object' or p_operation is null or p_operation not in('LIST','CLAIM','READ','CANCEL','STAGE','DISPATCH','SETTLE','EXPIRE','FAIL')
+  or(p_operation<>'LIST' and p_client_request_id is null) then raise exception 'MEDIA_INPUT_INVALID' using errcode='22023';end if;
+ if p_operation<>'SETTLE' and not private.push_session_valid(p_account_id,p_session_id) then raise exception 'AUTH_REQUIRED' using errcode='28000';end if;
+ -- Share the group lifecycle lock with sends, admission, cancellation and completion.
+ select * into g from private.group_conversations_v5 where id=p_group_id for update;
+ if not found or(p_operation<>'SETTLE' and not private.group_member_v5(g,p_account_id)) then raise exception 'GROUP_NOT_AVAILABLE' using errcode='42501';end if;
+ if p_operation in('CLAIM','STAGE','DISPATCH') then
+  perform private.closure_assert_open(p_account_id,g.requester_account_id);
+  if p_account_id<>g.requester_account_id then perform pg_advisory_xact_lock_shared(private.safety_pair_key(p_account_id,g.requester_account_id));end if;
+  if not private.group_can_send_v5(g,p_account_id) then raise exception 'GROUP_READ_ONLY' using errcode='42501';end if;
+ end if;
+ if p_operation='LIST' then
+  if v<>'{}' or p_client_request_id is not null then raise exception 'MEDIA_INPUT_INVALID' using errcode='22023';end if;
+  return jsonb_build_object('accountId',p_account_id,'groupId',p_group_id,'uploads',(select coalesce(jsonb_agg(private.group_media_document_v5(x) order by x.admitted_at),'[]')
+   from(select t.* from private.group_media_uploads_v5 t where account_id=p_account_id and group_id=p_group_id and attached_message_id is null and (state not in('FAILED','CANCELLED') or dispatch_state='DISPATCHING') order by admitted_at desc limit 6)x),'authoritative',true);
+ end if;
+ perform pg_advisory_xact_lock(hashtextextended('uskoci:group-media:'||p_account_id::text||':'||p_client_request_id::text,137));
+ select * into a from private.group_media_uploads_v5 where account_id=p_account_id and client_request_id=p_client_request_id for update;present:=found;
+ if present and a.group_id<>p_group_id then raise exception 'MEDIA_COMMAND_CONFLICT' using errcode='PT409';end if;
+ if p_operation in('READ','DISPATCH','EXPIRE') and v<>'{}' then raise exception 'MEDIA_INPUT_INVALID' using errcode='22023';end if;
+ if p_operation='READ' and not present then
+  return jsonb_build_object('receipt',jsonb_build_object('accountId',p_account_id,'groupId',p_group_id,'clientRequestId',p_client_request_id,
+   'assetId',null,'kind',null,'state','ABSENT','attachedMessageId',null,'media',null,'authoritative',true),
+   'attemptId',null,'path',null,'sha256',null,'byteSize',null,'dispatchState','NOT_DISPATCHED','dispatchOutcome',null,'acquired',false);
+ elsif p_operation='CANCEL' then
+  if v-array['kind']<>'{}' or coalesce(v->>'kind','') not in('PHOTO','VOICE') then raise exception 'MEDIA_INPUT_INVALID' using errcode='22023';end if;
+  if present and a.kind<>v->>'kind' then raise exception 'MEDIA_COMMAND_CONFLICT' using errcode='PT409';end if;
+  if not present then
+   -- The cancel-before-claim fence is a new ledger row too. Existing uploads
+   -- remain cancellable even after the admission budget is exhausted.
+   media_kind:=v->>'kind';
+   perform pg_advisory_xact_lock(hashtextextended('uskoci:group-media-admission:'||p_account_id::text,137));
+   if(select count(*) from private.group_media_uploads_v5 where account_id=p_account_id and kind=media_kind and admitted_at>clock_timestamp()-interval '24 hours')>=(case media_kind when 'PHOTO' then 120 else 60 end)
+    or(select count(*) from private.group_media_uploads_v5 where account_id=p_account_id and kind=media_kind and admitted_at>clock_timestamp()-interval '1 minute')>=(case media_kind when 'PHOTO' then 12 else 6 end) then raise exception 'MEDIA_RATE_LIMITED' using errcode='54000';end if;
+   insert into private.group_media_uploads_v5(group_id,account_id,client_request_id,kind,state,input_sha256,input_bytes,input_type,cancelled_at)
+    values(p_group_id,p_account_id,p_client_request_id,v->>'kind','CANCELLED',repeat('0',64),1,case v->>'kind' when 'PHOTO' then 'image/jpeg' else 'audio/mp4' end,clock_timestamp()) returning * into a;
+  elsif a.attached_message_id is null and a.state not in('FAILED','CANCELLED') then
+   update private.group_media_uploads_v5 set state='CANCELLED',cancelled_at=clock_timestamp() where id=a.id returning * into a;
+  end if;
+ elsif p_operation='CLAIM' then
+  media_kind:=v->>'kind';
+  if v-array['kind','sha256','byteSize','contentType']<>'{}' or not(v?&array['kind','sha256','byteSize','contentType'])
+   or jsonb_typeof(v->'byteSize')<>'number' or coalesce(media_kind,'') not in('PHOTO','VOICE') or coalesce(v->>'sha256','')!~'^[a-f0-9]{64}$' or coalesce(v->>'byteSize','')!~'^[1-9][0-9]{0,7}$'
+   or(v->>'byteSize')::integer>(case media_kind when 'VOICE' then 4194304 else 10485760 end)
+   or not((media_kind='PHOTO' and v->>'contentType' in('image/jpeg','image/png','image/webp'))or(media_kind='VOICE' and v->>'contentType'='audio/mp4'))
+   then raise exception 'MEDIA_INPUT_INVALID' using errcode='22023';end if;
+  if present then
+   if a.kind<>media_kind or(a.state<>'CANCELLED' and(a.input_sha256<>v->>'sha256' or a.input_bytes<>(v->>'byteSize')::integer or a.input_type<>v->>'contentType')) then raise exception 'MEDIA_COMMAND_CONFLICT' using errcode='PT409';end if;
+  else
+   perform pg_advisory_xact_lock(hashtextextended('uskoci:group-media-admission:'||p_account_id::text,137));
+   if(select count(*) from private.group_media_uploads_v5 where account_id=p_account_id and kind=media_kind and admitted_at>clock_timestamp()-interval '24 hours')>=(case media_kind when 'PHOTO' then 120 else 60 end)
+    or(select count(*) from private.group_media_uploads_v5 where account_id=p_account_id and kind=media_kind and admitted_at>clock_timestamp()-interval '1 minute')>=(case media_kind when 'PHOTO' then 12 else 6 end) then raise exception 'MEDIA_RATE_LIMITED' using errcode='54000';end if;
+   if(select count(*) from private.group_media_uploads_v5 where account_id=p_account_id and group_id=p_group_id and attached_message_id is null and (state not in('FAILED','CANCELLED') or dispatch_state='DISPATCHING'))>=6 then raise exception 'MEDIA_LIMIT_REACHED' using errcode='55000';end if;
+   insert into private.group_media_uploads_v5(group_id,account_id,client_request_id,kind,input_sha256,input_bytes,input_type)
+    values(p_group_id,p_account_id,p_client_request_id,media_kind,v->>'sha256',(v->>'byteSize')::integer,v->>'contentType') returning * into a;acquired:=true;
+  end if;
+ elsif not present then raise exception 'MEDIA_NOT_FOUND' using errcode='42501';
+ elsif p_operation='STAGE' then
+  if v->>'attemptId' is distinct from a.attempt_id::text or coalesce(v->>'sha256','')!~'^[a-f0-9]{64}$'
+   or jsonb_typeof(v->'byteSize')<>'number' or coalesce(v->>'byteSize','')!~'^[1-9][0-9]{0,7}$' or(v->>'byteSize')::integer>5242880 then raise exception 'MEDIA_INPUT_INVALID' using errcode='22023';end if;
+  if a.kind='PHOTO' then
+   if v-array['attemptId','sha256','width','height','byteSize']<>'{}' or not(v?&array['attemptId','sha256','width','height','byteSize'])
+    or exists(select 1 from unnest(array['width','height'])k where jsonb_typeof(v->k)<>'number' or coalesce(v->>k,'')!~'^[1-9][0-9]{0,3}$' or(v->>k)::integer>1600) then raise exception 'MEDIA_INPUT_INVALID' using errcode='22023';end if;
+  else
+   if v-array['attemptId','sha256','durationMs','byteSize']<>'{}' or not(v?&array['attemptId','sha256','durationMs','byteSize'])
+    or jsonb_typeof(v->'durationMs')<>'number' or coalesce(v->>'durationMs','')!~'^[1-9][0-9]{0,5}$' or(v->>'durationMs')::integer not between 300 and 300000 then raise exception 'MEDIA_INPUT_INVALID' using errcode='22023';end if;
+  end if;
+  path_part:=case a.kind when 'PHOTO' then 'group-photo-v5/' else 'group-voice-v5/' end;
+  if a.state='PROCESSING' then
+   update private.group_media_uploads_v5 set state='STAGED',sanitized_sha256=v->>'sha256',storage_path=p_account_id::text||'/'||path_part||a.id::text||'/'||(v->>'sha256')||case a.kind when 'PHOTO' then '.jpg' else '.m4a' end,
+    width=(v->>'width')::integer,height=(v->>'height')::integer,duration_ms=(v->>'durationMs')::integer,byte_size=(v->>'byteSize')::integer where id=a.id returning * into a;
+  elsif a.state<>'CANCELLED' and(a.sanitized_sha256 is distinct from v->>'sha256' or a.width is distinct from(v->>'width')::integer or a.height is distinct from(v->>'height')::integer
+   or a.duration_ms is distinct from(v->>'durationMs')::integer or a.byte_size is distinct from(v->>'byteSize')::integer) then raise exception 'MEDIA_COMMAND_CONFLICT' using errcode='PT409';end if;
+ elsif p_operation='DISPATCH' then
+  if a.state='STAGED' and a.dispatch_state='NOT_DISPATCHED' then update private.group_media_uploads_v5 set dispatch_state='DISPATCHING',dispatch_expires_at=clock_timestamp()+interval '90 seconds' where id=a.id returning * into a;acquired:=true;end if;
+ elsif p_operation='EXPIRE' then
+  -- The Storage INSERT guard takes this same ledger row FOR UPDATE before
+  -- admitting a first object. A cancelled or expired dispatch can never insert
+  -- afterwards; an earlier in-flight insert must commit before this absence test.
+  if a.dispatch_state='DISPATCHING' and(a.state='CANCELLED' or a.dispatch_expires_at<=clock_timestamp())
+   and not exists(select 1 from storage.objects where bucket_id=case a.kind when 'PHOTO' then 'profile-media' else 'agreement-voice' end and name=a.storage_path) then
+   update private.group_media_uploads_v5 set dispatch_state='SETTLED',dispatch_outcome='REJECTED',state=case when state='CANCELLED' then state else 'FAILED' end where id=a.id returning * into a;
+  end if;
+ elsif p_operation='SETTLE' then
+  if v-array['sha256','outcome']<>'{}' or not(v?&array['sha256','outcome']) or v->>'sha256' is distinct from a.sanitized_sha256 or coalesce(v->>'outcome','') not in('STORED','REJECTED') or a.dispatch_state='NOT_DISPATCHED' then raise exception 'MEDIA_INPUT_INVALID' using errcode='22023';end if;
+  if a.dispatch_state='SETTLED' and a.dispatch_outcome<>v->>'outcome' then raise exception 'MEDIA_COMMAND_CONFLICT' using errcode='PT409';end if;
+  if v->>'outcome'='REJECTED' and exists(select 1 from storage.objects where bucket_id=case a.kind when 'PHOTO' then 'profile-media' else 'agreement-voice' end and name=a.storage_path) then raise exception 'MEDIA_COMMAND_CONFLICT' using errcode='PT409';end if;
+  update private.group_media_uploads_v5 set dispatch_state='SETTLED',dispatch_outcome=v->>'outcome',state=case when state='CANCELLED' then state when v->>'outcome'='STORED' then 'READY' else 'FAILED' end where id=a.id returning * into a;
+ elsif p_operation='FAIL' then
+  if v-array['reason']<>'{}' or coalesce(v->>'reason','') not in('VOICE_SIZE_INVALID','VOICE_CONTAINER_INVALID','VOICE_FORMAT_UNSUPPORTED','VOICE_DURATION_INVALID','VOICE_PARSER_EXCEPTION','MEDIA_SANITIZATION_FAILED') then raise exception 'MEDIA_INPUT_INVALID' using errcode='22023';end if;
+  if a.state='PROCESSING' then update private.group_media_uploads_v5 set state='FAILED',failure_reason=v->>'reason' where id=a.id returning * into a;end if;
+ end if;
+ return jsonb_build_object('receipt',private.group_media_document_v5(a),'attemptId',a.attempt_id,'path',a.storage_path,'sha256',a.sanitized_sha256,
+  'byteSize',a.byte_size,'dispatchState',a.dispatch_state,'dispatchOutcome',a.dispatch_outcome,'acquired',acquired);
+end $f$;
+
+create function public.rpc_group_media_read_service_v5(p_account_id uuid,p_session_id uuid,p_group_id uuid,p_message_id uuid,p_asset_id uuid)
+returns jsonb language plpgsql stable security definer set search_path=pg_catalog as $f$
+declare g private.group_conversations_v5;a private.group_media_uploads_v5;
+begin
+ if auth.role() is distinct from 'service_role' then raise exception 'SERVICE_ROLE_REQUIRED' using errcode='42501';end if;
+ if not private.push_session_valid(p_account_id,p_session_id) then raise exception 'AUTH_REQUIRED' using errcode='28000';end if;
+ select * into g from private.group_conversations_v5 where id=p_group_id;
+ if not found or not private.group_member_v5(g,p_account_id) then raise exception 'GROUP_NOT_AVAILABLE' using errcode='42501';end if;
+ select * into a from private.group_media_uploads_v5 where id=p_asset_id and group_id=p_group_id and state='READY' and dispatch_outcome='STORED';
+ if not found then raise exception 'MEDIA_NOT_FOUND' using errcode='42501';end if;
+ if p_message_id is null then
+  if a.account_id<>p_account_id or a.attached_message_id is not null then raise exception 'MEDIA_NOT_FOUND' using errcode='42501';end if;
+ elsif not exists(select 1 from private.group_messages_v5 m join private.group_message_visibility_v5 v on v.message_id=m.id and v.account_id=p_account_id
+  where m.id=p_message_id and m.group_id=p_group_id and m.media_asset_id=a.id and a.attached_message_id=m.id) then raise exception 'MEDIA_NOT_FOUND' using errcode='42501';end if;
+ return jsonb_build_object('assetId',a.id,'groupId',p_group_id,'messageId',p_message_id,'kind',a.kind,'bucket',case a.kind when 'PHOTO' then 'profile-media' else 'agreement-voice' end,
+  'path',a.storage_path,'sha256',a.sanitized_sha256,'contentType',case a.kind when 'PHOTO' then 'image/jpeg' else 'audio/mp4' end,'byteSize',a.byte_size,'authoritative',true);
+end $f$;

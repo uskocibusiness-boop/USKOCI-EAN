@@ -1,0 +1,5 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> uskoci-app@1.0.0 lint:ci
+> node ./scripts/lint-ci.cjs src/ui/groups/GroupMediaController.ts src/ui/groups/GroupMediaUI.tsx src/ui/groups/GroupMediaEntry.tsx src/ui/media/AuthorizedSupportVoice.tsx src/ui/media/AuthorizedPhoto.tsx src/ui/media/PhotoViewer.tsx src/ui/media/AgreementVoiceControls.tsx src/ui/messages/MessageBubbles.tsx src/ui/support/SupportReferenceView.tsx src/data/groupMediaService.ts src/data/groupMediaJournal.ts src/data/supportCaseReadDecoders.ts src/data/conversationInboxClientService.ts src/data/groupConversationService.ts src/data/mediaClientService.ts src/data/mediaBinaryRead.ts src/data/voiceBinaryRead.ts src/features/voiceMessages/voiceMessagePlayback.ts src/hooks/useAgreementVoice.ts
+

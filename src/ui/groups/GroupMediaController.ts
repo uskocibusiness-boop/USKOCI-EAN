@@ -1,0 +1,94 @@
+import type { ReceiptAccount } from '../../data/serverReceipt';
+import { groupMediaService, type GroupMediaRef, type GroupMediaUpload, type GroupMediaKind } from '../../data/groupMediaService';
+import { groupMediaJournal } from '../../data/groupMediaJournal';
+import type { AudioArbiter, AudioLease, VoiceRecorderPort, VoiceFilePort } from '../../features/voiceMessages/ports';
+export type GroupMediaPending={ref:GroupMediaRef;upload:GroupMediaUpload|null};
+export type GroupMediaState={phase:'idle'|'requesting'|'recording'|'uploading'|'sending'|'recovering';items:GroupMediaPending[];error:string|null;elapsedMs:number;level:number|null;loaded:boolean};
+export const emptyGroupMediaState:GroupMediaState={phase:'idle',items:[],error:null,elapsedMs:0,level:null,loaded:false};
+type Options={account:ReceiptAccount;groupId:string;current():boolean;writable():boolean;newId():string;sent():void|Promise<void>;
+ now?:()=>number;timers?:{setInterval(fn:()=>void,ms:number):unknown;clearInterval(id:unknown):void};service?:typeof groupMediaService;journal?:typeof groupMediaJournal;recorder:VoiceRecorderPort;files:VoiceFilePort;arbiter:AudioArbiter};
+/** Attachment identities share the existing group command key and immutable sequencer. Text drafts are never read or consumed. */
+export class GroupMediaController{
+ private state={...emptyGroupMediaState};private listeners=new Set<()=>void>();private disposed=false;private busy=false;private abort:AbortController|null=null;
+ private lease:AudioLease|null=null;private hold:{released:boolean;cancelled:boolean;review:boolean;start:Promise<void>}|null=null;private tick:unknown=null;
+ private interrupt:()=>void;private levels:()=>void;
+ constructor(private options:Options){this.interrupt=options.recorder.onInterrupted(reason=>{void(reason==='AUDIO_FOCUS'&&this.current()?this.release(true):this.cancelRecording()).catch(()=>undefined);});this.levels=options.recorder.onLevel?.(level=>this.update({level}))??(()=>{});}
+ private get now(){return this.options.now??Date.now;}private get timers(){return this.options.timers??{setInterval:(fn:()=>void,ms:number)=>setInterval(fn,ms),clearInterval:(id:unknown)=>clearInterval(id as ReturnType<typeof setInterval>)};}
+ private get service(){return this.options.service??groupMediaService;}private get journal(){return this.options.journal??groupMediaJournal;}
+ private current=()=>!this.disposed&&this.options.current();snapshot=()=>this.state;
+ subscribe=(fn:()=>void)=>{this.listeners.add(fn);return()=>{this.listeners.delete(fn);};};
+ private update(patch:Partial<GroupMediaState>){if(!this.current())return;this.state={...this.state,...patch};for(const fn of this.listeners)fn();}
+ private async work(phase:GroupMediaState['phase'],work:(signal:AbortSignal)=>Promise<void>){
+  if(this.busy||this.hold||!this.current())return;this.busy=true;const abort=new AbortController();this.abort=abort;this.update({phase,error:null});
+  try{await work(abort.signal);}catch{this.update({error:'Potvrda priloga još nije dostupna. Proverite isto slanje.'});}
+  finally{this.busy=false;if(this.abort===abort)this.abort=null;this.update({phase:'idle'});}
+ }
+ private ref(u:GroupMediaUpload):GroupMediaRef{return{groupId:this.options.groupId,clientRequestId:u.clientRequestId,kind:u.kind!};}
+ private async accept(ref:GroupMediaRef,u:GroupMediaUpload){
+  if(!this.current())return;
+  if(u.attachedMessageId!==null||u.state==='CANCELLED'||u.state==='FAILED'){
+   await this.journal.clear(this.options.account.accountId,ref,this.current);if(!this.current())return;
+   this.update({items:this.state.items.filter(x=>x.ref.clientRequestId!==ref.clientRequestId),...(u.state==='FAILED'?{error:'Prilog nije obrađen. Izaberite fotografiju ili snimite ponovo.'}:{})});
+   if(u.attachedMessageId!==null)await this.options.sent();return;
+  }
+  const item={ref,upload:u};this.update({items:[...this.state.items.filter(x=>x.ref.clientRequestId!==ref.clientRequestId),item]});
+ }
+ refresh=()=>this.work('recovering',async signal=>{
+  const refs=await this.journal.load(this.options.account.accountId,this.options.groupId);if(!this.current())return;
+  this.update({items:refs.map(ref=>({ref,upload:null}))});
+  for(const ref of refs){const r=await this.service.read(ref,this.options.account,signal);if(!this.current())return;if(r.ok)await this.accept(ref,r.podatak);else this.update({error:r.poruka});}
+  const all=await this.service.list(this.options.groupId,this.options.account,signal);if(!this.current())return;
+  if(all.ok){for(const u of all.podatak){const ref=this.ref(u);await this.journal.save(this.options.account.accountId,ref,this.current);await this.accept(ref,u);}}
+  else this.update({error:all.poruka});this.update({loaded:true});
+ });
+ upload=async(kind:GroupMediaKind,bytes:ArrayBuffer,contentType:string,autoSend=false)=>{try{await this.work('uploading',async signal=>{
+   if(!this.options.writable()||!this.state.loaded||this.state.items.length>=6)return;
+   const ref:GroupMediaRef={groupId:this.options.groupId,kind,clientRequestId:this.options.newId()};
+   // Capture before any upload; a killed process can recover or cancel that exact first attempt.
+   await this.journal.save(this.options.account.accountId,ref,this.current);if(!this.current()||!this.options.writable())return;
+   this.update({items:[...this.state.items,{ref,upload:null}]});
+   const r=await this.service.upload(ref,bytes,contentType,this.options.account,signal);if(!this.current())return;
+   if(!r.ok){this.update({error:r.poruka});return;}await this.accept(ref,r.podatak);
+   if(autoSend&&r.podatak.state==='READY'&&r.podatak.assetId&&r.podatak.attachedMessageId===null&&this.current()&&this.options.writable())await this.sendOne(ref,r.podatak.assetId);
+ });}finally{new Uint8Array(bytes).fill(0);}};
+ private async sendOne(ref:GroupMediaRef,assetId:string){
+  if(!this.current()||!this.options.writable())return;const r=await this.service.send(ref,assetId,this.options.account);if(!this.current())return;
+  if(!r.ok){this.update({error:r.poruka});return;}await this.journal.clear(this.options.account.accountId,ref,this.current);if(!this.current())return;
+  this.update({items:this.state.items.filter(x=>x.ref.clientRequestId!==ref.clientRequestId)});await this.options.sent();
+ }
+ send=(item:GroupMediaPending)=>this.work('sending',async()=>{if(item.upload?.state==='READY'&&item.upload.assetId)await this.sendOne(item.ref,item.upload.assetId);});
+ cancel=(item:GroupMediaPending)=>this.work('recovering',async signal=>{const r=await this.service.cancel(item.ref,this.options.account,signal);if(r.ok)await this.accept(item.ref,r.podatak);else this.update({error:r.poruka});});
+ begin(review:boolean):Promise<void>{
+  if(!this.current()||!this.options.writable()||!this.state.loaded||this.busy||this.hold||this.state.phase!=='idle'||this.state.items.length>=6)return Promise.resolve();
+  const hold={released:false,cancelled:false,review,start:Promise.resolve()};this.hold=hold;this.update({phase:'requesting',error:null,elapsedMs:0});
+  hold.start=(async()=>{
+   const allowed=await this.options.recorder.requestPermission();
+   if(!this.current()||this.hold!==hold||hold.cancelled||hold.released)return;
+   if(allowed!=='granted'){this.hold=null;this.update({phase:'idle',error:allowed==='later'?null:'Dozvolite mikrofon u podešavanjima da snimite glasovnu poruku.'});return;}
+   const lease=await this.options.arbiter.claim('recording',()=>this.cancelRecording());
+   if(!this.current()||this.hold!==hold||hold.cancelled||hold.released||!lease.isCurrent()){lease();return;}
+   this.lease=lease;await this.options.recorder.start();
+   if(!this.current()||this.hold!==hold||hold.cancelled){await this.cancelRecording();return;}
+   const started=this.now();this.update({phase:'recording'});this.tick=this.timers.setInterval(()=>{const elapsedMs=Math.min(300000,Math.max(0,this.now()-started));this.update({elapsedMs});if(elapsedMs>=300000)void this.release(true).catch(()=>this.update({error:'Snimak nije pripremljen. Snimite ponovo.'}));},100);
+  })().catch(async()=>{if(this.hold===hold){await this.cancelRecording();this.update({error:'Snimanje nije počelo. Pokušajte ponovo.'});}});
+  return hold.start;
+ }
+ release=async(forceReview=false)=>{
+  const hold=this.hold;if(!hold||hold.released)return;hold.released=true;await hold.start;
+  if(!this.current()||this.hold!==hold||hold.cancelled||this.state.phase!=='recording'){if(this.hold===hold)await this.cancelRecording();return;}
+  this.hold=null;if(this.tick!==null){this.timers.clearInterval(this.tick);this.tick=null;}this.update({phase:'uploading'});
+  let uri:string|null=null;
+  try{
+   const file=await this.options.recorder.stop();uri=file.uri;this.lease?.();this.lease=null;
+   if(!this.current()||!this.options.writable())return;const bytes=await this.options.files.read(file.uri);
+   if(!this.current()){new Uint8Array(bytes).fill(0);return;}
+   await this.upload('VOICE',bytes,'audio/mp4',!hold.review&&!forceReview);
+  }catch{this.update({phase:'idle',error:'Snimak nije pripremljen. Snimite ponovo.'});}
+  finally{if(uri){try{await this.options.files.remove(uri);}catch{/* owner erasure removes a remaining cache copy */}}if(!this.busy)this.update({phase:'idle'});}
+ };
+ cancelRecording=async()=>{
+  const hold=this.hold;if(hold)hold.cancelled=true;this.hold=null;if(this.tick!==null){this.timers.clearInterval(this.tick);this.tick=null;}
+  await this.options.recorder.cancel();this.lease?.();this.lease=null;if(!this.busy)this.update({phase:'idle',elapsedMs:0,level:null});
+ };
+ async dispose(){this.disposed=true;this.abort?.abort();this.interrupt();this.levels();this.listeners.clear();await this.cancelRecording();this.state={...emptyGroupMediaState};}
+}

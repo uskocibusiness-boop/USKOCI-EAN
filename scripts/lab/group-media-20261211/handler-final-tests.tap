@@ -1,0 +1,154 @@
+TAP version 13
+# Subtest: captured v28 rejects a second image and voice while the first image holds its global flag
+ok 1 - captured v28 rejects a second image and voice while the first image holds its global flag
+  ---
+  duration_ms: 383.82241
+  type: 'test'
+  ...
+# Subtest: two image requests complete FIFO; a waiting image never reads its upload body
+ok 2 - two image requests complete FIFO; a waiting image never reads its upload body
+  ---
+  duration_ms: 237.877284
+  type: 'test'
+  ...
+# Subtest: two voice requests progress independently from a held image; the third voice waits
+ok 3 - two voice requests progress independently from a held image; the third voice waits
+  ---
+  duration_ms: 199.456012
+  type: 'test'
+  ...
+# Subtest: image queue holds at most four requests and preserves each established refusal code
+ok 4 - image queue holds at most four requests and preserves each established refusal code
+  ---
+  duration_ms: 347.170782
+  type: 'test'
+  ...
+# Subtest: waiting deadline refuses without reading bytes; the next upload can use the freed place
+ok 5 - waiting deadline refuses without reading bytes; the next upload can use the freed place
+  ---
+  duration_ms: 117.62154
+  type: 'test'
+  ...
+# Subtest: cancelling a queued upload removes it without consuming body or another admission
+ok 6 - cancelling a queued upload removes it without consuming body or another admission
+  ---
+  duration_ms: 85.847998
+  type: 'test'
+  ...
+# Subtest: active body cancellation and body error wipe received bytes and release the waiting image
+ok 7 - active body cancellation and body error wipe received bytes and release the waiting image
+  ---
+  duration_ms: 366.563522
+  type: 'test'
+  ...
+# Subtest: an oversized just-received chunk is wiped together with all earlier chunks
+ok 8 - an oversized just-received chunk is wiped together with all earlier chunks
+  ---
+  duration_ms: 326.911173
+  type: 'test'
+  ...
+# Subtest: a chunk resolved immediately before cancellation is still cleared before refusal
+ok 9 - a chunk resolved immediately before cancellation is still cleared before refusal
+  ---
+  duration_ms: 77.923523
+  type: 'test'
+  ...
+# Subtest: server ownership and six-photo-limit refusals survive admission and free the next request
+ok 10 - server ownership and six-photo-limit refusals survive admission and free the next request
+  ---
+  duration_ms: 423.448263
+  type: 'test'
+  ...
+# Subtest: upload identity comes from Auth; a foreign authoritative receipt is refused before Storage
+ok 11 - upload identity comes from Auth; a foreign authoritative receipt is refused before Storage
+  ---
+  duration_ms: 260.044661
+  type: 'test'
+  ...
+# Subtest: successful TASK and Agreement photo uploads keep canonical claim-stage-dispatch-readback-settle
+ok 12 - successful TASK and Agreement photo uploads keep canonical claim-stage-dispatch-readback-settle
+  ---
+  duration_ms: 178.083437
+  type: 'test'
+  ...
+# Subtest: archived mono AAC-LC M4A reaches READY through actual voice admission and Storage readback
+ok 13 - archived mono AAC-LC M4A reaches READY through actual voice admission and Storage readback
+  ---
+  duration_ms: 101.900037
+  type: 'test'
+  ...
+# Subtest: sanitizer and Storage errors release admission and never pretend an unknown dispatch was rejected
+ok 14 - sanitizer and Storage errors release admission and never pretend an unknown dispatch was rejected
+  ---
+  duration_ms: 161.356352
+  type: 'test'
+  ...
+# Subtest: lost Storage response can reconcile the same upload without a second POST
+ok 15 - lost Storage response can reconcile the same upload without a second POST
+  ---
+  duration_ms: 63.787542
+  type: 'test'
+  ...
+# Subtest: private image proxy refuses a foreign viewer and rechecks a revoked Agreement grant
+ok 16 - private image proxy refuses a foreign viewer and rechecks a revoked Agreement grant
+  ---
+  duration_ms: 154.777665
+  type: 'test'
+  ...
+# Subtest: voice upload has one 50s budget including auth and cancels a slow body before the 55s client deadline
+ok 17 - voice upload has one 50s budget including auth and cancels a slow body before the 55s client deadline
+  ---
+  duration_ms: 92.361643
+  type: 'test'
+  ...
+# Subtest: voice auth can use its bounded upload budget without the old unrelated 25s cutoff
+ok 18 - voice auth can use its bounded upload budget without the old unrelated 25s cutoff
+  ---
+  duration_ms: 77.016495
+  type: 'test'
+  ...
+# Subtest: voice admission wait consumes the original deadline instead of starting a fresh timer
+ok 19 - voice admission wait consumes the original deadline instead of starting a fresh timer
+  ---
+  duration_ms: 105.092936
+  type: 'test'
+  ...
+# Subtest: voice deadline preserves a previously dispatched unknown outcome and recovery never reposts
+ok 20 - voice deadline preserves a previously dispatched unknown outcome and recovery never reposts
+  ---
+  duration_ms: 99.124724
+  type: 'test'
+  ...
+# Subtest: photo upload retains its 25s absolute deadline including auth and body
+ok 21 - photo upload retains its 25s absolute deadline including auth and body
+  ---
+  duration_ms: 94.244557
+  type: 'test'
+  ...
+# Subtest: F-276: a rejected voice upload logs only the finite parser phase and keeps the public code
+ok 22 - F-276: a rejected voice upload logs only the finite parser phase and keeps the public code
+  ---
+  duration_ms: 215.974848
+  type: 'test'
+  ...
+# Subtest: actual group PHOTO Edge handler binds Auth/session, sanitizes or parses, stores once and reauthorizes binary read
+ok 23 - actual group PHOTO Edge handler binds Auth/session, sanitizes or parses, stores once and reauthorizes binary read
+  ---
+  duration_ms: 99.086061
+  type: 'test'
+  ...
+# Subtest: actual group VOICE Edge handler binds Auth/session, sanitizes or parses, stores once and reauthorizes binary read
+ok 24 - actual group VOICE Edge handler binds Auth/session, sanitizes or parses, stores once and reauthorizes binary read
+  ---
+  duration_ms: 69.539654
+  type: 'test'
+  ...
+1..24
+# tests 24
+# suites 0
+# pass 24
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4922.223336

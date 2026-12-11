@@ -51,7 +51,7 @@ function item(raw: unknown): ConversationInboxItem | null {
     || (value.unreadMessageCount !== null && !integer(value.unreadMessageCount, 0, Number.MAX_SAFE_INTEGER))) return null;
   if (value.counterpart !== null && (!counterpart || !exact(counterpart, ['profileId', 'displayName'])
     || !id(counterpart.profileId) || !text(counterpart.displayName, 200))) return null;
-  if (value.kind === 'GROUP' ? value.counterpart !== null || message.kind !== 'TEXT'
+  if (value.kind === 'GROUP' ? value.counterpart !== null
     : value.unreadMessageCount !== null || !sameId(value.routeAgreementId, value.id)) return null;
   return {
     kind: value.kind, id: value.id, routeAgreementId: value.routeAgreementId,

@@ -1,0 +1,28 @@
+{
+  "project_ref": "fvyqqudqvizjrxaflhex",
+  "read_only": true,
+  "functions": [
+    {
+      "signature": "private.worker_area_fit_v1(jsonb,text,text,text,numeric,numeric)",
+      "definition": "CREATE OR REPLACE FUNCTION private.worker_area_fit_v1(areas jsonb, mode text, country text, city text, lat numeric, lng numeric)\n RETURNS boolean\n LANGUAGE plpgsql\n STABLE\n SET search_path TO 'pg_catalog'\nAS $function$\ndeclare a jsonb; district text; district_known boolean:=false;\nbegin\n if jsonb_array_length(areas)=0 or mode='REMOTE' then return null; end if;\n if mode not in ('STATIONARY','POINT_TO_POINT','MULTI_STOP','AREA_BASED') or country is distinct from 'RS' then return false; end if;\n for a in select value from jsonb_array_elements(areas) loop\n  if a->>'kind'='COUNTRY' then return true; end if;\n  if a->>'kind'='CITY' and private.worker_area_city_key_v1(city)<>''\n   and private.worker_area_city_key_v1(city)=private.worker_area_city_key_v1(a->>'city') then return true; end if;\n  if a->>'kind'='RADIUS' and lat is not null and lng is not null\n   and private.haversine_km(lat,lng,(a->>'latitude')::numeric,(a->>'longitude')::numeric)<=(a->>'radiusKm')::numeric then return true; end if;\n  if a->>'kind'='REGION' and lat is not null and lng is not null then\n   if not district_known then district:=private.rs_district_at_v1(lat,lng); district_known:=true; end if;\n   if district is not null and district=any(private.worker_region_districts_v1(substr(a->>'sourceRef',8))) then return true; end if;\n  end if;\n end loop;\n return false;\nend $function$\n",
+      "md5": "315de4756f9c5f43e107142d84761296",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "source_md5": "9cb9babbdafee1111d41f66cfa35ed6b"
+    },
+    {
+      "signature": "private.worker_need_geo_area_v1(needs,app_profiles)",
+      "definition": "CREATE OR REPLACE FUNCTION private.worker_need_geo_area_v1(n needs, p app_profiles, OUT area boolean, OUT dist numeric, OUT radius numeric)\n RETURNS record\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\ndeclare v_saved_areas jsonb; pref public.worker_match_preferences;\nbegin\n  -- The place part of worker_need_fit_v1, unchanged: the worker's saved areas when there are any, otherwise the legacy\n  -- profile point and radius, or the same city in the same country.\n  v_saved_areas:=private.worker_saved_areas_v1(p.account_id);\n  if jsonb_array_length(v_saved_areas)>0 then\n    radius:=null; dist:=null;\n    area:=private.worker_area_fit_v1(v_saved_areas,n.execution_location_mode,n.task_country_code,n.approximate_city,n.approximate_lat,n.approximate_lng);\n  else\n    radius:=private.effective_radius_km(p.radius_km);\n    select * into pref from public.worker_match_preferences where worker_profile_id=p.id;\n    dist:=private.haversine_km(n.approximate_lat,n.approximate_lng,pref.approximate_lat,pref.approximate_lng);\n    area:=coalesce(case when dist is not null then dist<=radius\n      else n.task_country_code is not null\n        and n.task_country_code=p.operating_country_code\n        and btrim(coalesce(n.approximate_city,''))<>'' and lower(coalesce(n.approximate_city,''))=lower(coalesce(p.city,'')) end,false);\n  end if;\nend;\n$function$\n",
+      "md5": "6b398ddc9ff8f206b03c27c28d08133c",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "source_md5": "e86303dfd39c69e65f76d996dce95a95"
+    }
+  ]
+}

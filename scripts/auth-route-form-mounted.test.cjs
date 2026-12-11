@@ -23,6 +23,7 @@ test('a recovery deep link received during a failed sign-in opens after the comm
     'src/data/authClientService.ts': { authClientService: { signInWithPassword: () => pending.promise } },
     'src/data/entryIntentClientService.ts': { entryIntentClientService: { prepare: async () => {} } },
     'src/data/signupConfirmationClientService.ts': { completeSignupConfirmation: async () => {} },
+    'src/data/googleAuthClientService.ts': { signInWithGoogle: async () => { throw new Error('Google is not offered in this test'); } },
     ...Object.fromEntries([
       component('src/ui/auth/AuthPresentation.tsx', ['AuthIntro']),
       component('src/ui/auth/AuthSheet.tsx', ['AuthSheet']),

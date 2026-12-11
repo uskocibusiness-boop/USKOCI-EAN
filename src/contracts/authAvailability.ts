@@ -3,6 +3,8 @@ export type AuthAvailability = {
   emailPassword: boolean;
   emailSignup: boolean;
   phoneOtp: boolean;
+  /** Offered only when the native client and the server's Google provider are available. */
+  google?: boolean;
   emailConfirmationRequired: boolean;
   // Intersects implemented recovery with an explicitly configured deployment redirect.
   passwordRecovery: boolean;

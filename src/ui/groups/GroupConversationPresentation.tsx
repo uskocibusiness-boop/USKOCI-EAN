@@ -23,6 +23,7 @@ import { V2Action } from '../v2/V2Action';
 import type { GroupState } from './GroupConversationController';
 import { ConversationChannels } from './ConversationChannels';
 import { ProductSheet } from '../product/ProductSheet';
+import type { GroupAttachmentBubbleProps } from './GroupMediaUI';
 import { GROUP_READING_POSITION, useGroupReading } from './useGroupReading';
 
 type Group = NonNullable<NonNullable<GroupState['context']>['group']>;
@@ -52,6 +53,8 @@ export type GroupConversationPresentationProps = {
   photo?: (member: Member, fallback: ReactNode) => ReactNode;
   /** The support entry under a message, drawn by the screen (it opens support); the gallery leaves it out. */
   support?: (message: GroupMessage) => ReactNode;
+  attachment?: (message:GroupMessage, common:GroupAttachmentBubbleProps)=>ReactNode;
+  mediaComposer?:ReactNode;
 };
 
 /**
@@ -108,7 +111,7 @@ function ScopedGroupConversation(p: GroupConversationPresentationProps) {
   const sendAvailable = ready || retry;
   const name = (message: GroupMessage) => senderName(message, group);
   // The same runs, Serbian day lines and tails as the Dogovor's conversation (proposal R): the group only adds the sender's
-  // name at the start of another person's run. The thread is text only (decision A07).
+  // name at the start of another person's run. O27 attachments share these same runs and marks.
   const today = serbianToday();
   const thread = useMemo(() => buildThread(state.messages.map((message): ThreadMessage => ({ id: message.messageId, moja: message.mine,
     posiljalacAccountId: message.senderAccountId, posiljalacIme: senderName(message, group), telo: message.body, vremeTekst: '', procitano: null,
@@ -206,6 +209,13 @@ function ScopedGroupConversation(p: GroupConversationPresentationProps) {
           const mark = item.mine ? 'sent' as const : null;
           const sender = group?.members.find(member => member.accountId === item.senderAccountId);
           const senderFallback = <Avatar initials={sender ? inicijali(sender.displayName) : null} size={40} />;
+          const common:GroupAttachmentBubbleProps={mine:item.mine,first:entry.first,last:entry.last,afterSeparator:entry.separator!==null,
+            mark:mark?<MessageMark kind={mark}/>:null,summary:{accessibilityRole:p.support?'button':'text',
+              accessibilityLabel:messageSpoken({moja:item.mine,posiljalacIme:name(item),telo:item.body||(item.media?.kind==='PHOTO'?'Fotografija':item.media?.kind==='VOICE'?'Glasovna poruka':'')},entry.moment,mark?MARK_WORDS[mark].toLowerCase():undefined),
+              accessibilityHint:p.support?'Dodirom birate poruku za prijavu podršci.':undefined,scaleTo:1,disabled:!p.support,
+              onPress:p.support?()=>toggle(item.messageId):undefined,onLongPress:p.support?()=>toggle(item.messageId):undefined,
+              accessibilityActions:p.support?[{name:'activate',label:'Izaberite ovu poruku za podršku'}]:undefined,
+              onAccessibilityAction:p.support?()=>toggle(item.messageId):undefined}};
           return <Appear index={index} animate={appear.isNew(item.messageId)}>
             {entry.separator ? <T accessibilityRole="header" variant="label" tone="muted" style={s.day}>{entry.separator}</T> : null}
             {entry.first ? <Press testID={`group-message-sender-${item.messageId}`} accessibilityRole="button" disabled={item.mine}
@@ -217,15 +227,7 @@ function ScopedGroupConversation(p: GroupConversationPresentationProps) {
             {/* A tap (or a long press, or the screen reader's action) offers the message to support: the entry that stood
                 under every message is one step away, never behind a gesture alone (review r6). Without support the
                 bubble is text, not a button. */}
-            <TextBubble lines={[item.body]} mine={item.mine} first={entry.first} last={entry.last} afterSeparator={entry.separator !== null}
-              sender={null} mark={mark ? <MessageMark kind={mark} /> : null}
-              summary={{ accessibilityRole: p.support ? 'button' : 'text',
-                accessibilityLabel: messageSpoken({ moja: item.mine, posiljalacIme: name(item), telo: item.body }, entry.moment, mark ? MARK_WORDS[mark].toLowerCase() : undefined),
-                accessibilityHint: p.support ? 'Dodirom birate poruku za prijavu podršci.' : undefined, scaleTo: 1,
-                disabled: !p.support, onPress: p.support ? () => toggle(item.messageId) : undefined,
-                onLongPress: p.support ? () => toggle(item.messageId) : undefined,
-                accessibilityActions: p.support ? [{ name: 'activate', label: 'Izaberite ovu poruku za podršku' }] : undefined,
-                onAccessibilityAction: p.support ? () => toggle(item.messageId) : undefined }} />
+            {item.media&&p.attachment?(p.attachment(item,common)??<TextBubble {...common} lines={[item.body||(item.media.kind==='PHOTO'?'Fotografija':'Glasovna poruka')]} sender={null}/>):<TextBubble {...common} lines={[item.body||(item.media?.kind==='PHOTO'?'Fotografija':'Glasovna poruka')]} sender={null}/>}
             {p.support && chosen === item.messageId ? <View style={[s.support, item.mine ? s.supportMine : s.supportTheirs]}>{p.support(item)}</View> : null}
           </Appear>;
         }}
@@ -250,6 +252,7 @@ function ScopedGroupConversation(p: GroupConversationPresentationProps) {
         {p.onSaveDraft && editable ? <V2Action label="Sačuvajte nacrt ponovo" compact kind="quiet" disabled={!!p.draftSaving} onPress={p.onSaveDraft} /> : null}
       </View> : null}
       {p.draftSaving ? <PillNote>Čuvamo nacrt na uređaju…</PillNote> : null}
+      {p.mediaComposer}
       {composer ? <PillComposer value={p.draft} onChange={p.onDraft} label={retry && !p.retryBody ? 'Upišite istu poruku' : 'Poruka grupi'}
         placeholder={retry && !p.retryBody ? 'Prvobitna poruka…' : 'Napišite poruku grupi…'} sendLabel={retry ? p.retryBody ? 'Ponovite slanje prethodne poruke' : 'Ponovite slanje iste poruke' : 'Pošaljite poruku grupi'}
         editable={editable} canSend={sendAvailable && (!!p.retryBody || p.draftSendable) && !state.syncUnavailable} reason={!sendAvailable ? 'Prvo proverite potvrdu prethodnog slanja.' : state.syncUnavailable ? 'Sačekajte da se veza obnovi.' : length === 0 ? 'Upišite poruku pre slanja.' : length > LIMIT ? 'Poruka je duža od 2.000 znakova.' : invalidText ? 'Tekst sadrži nepodržan znak. Ispravite ga pre slanja.' : null}

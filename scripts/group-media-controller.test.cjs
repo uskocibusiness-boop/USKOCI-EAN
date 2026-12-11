@@ -1,0 +1,55 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
+function load(file,mocks={}){const m={exports:{}};const code=ts.transpileModule(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
+ new Function('module','exports','require',code)(m,m.exports,id=>{if(Object.hasOwn(mocks,id))return mocks[id];throw Error('UNEXPECTED_IMPORT '+id);});return m.exports;}
+const {GroupMediaController}=load('src/ui/groups/GroupMediaController.ts',{'../../data/groupMediaService':{},'../../data/groupMediaJournal':{}});
+const {createAudioArbiter}=load('src/features/voiceMessages/ports.ts');
+const id=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`,A=id(1),G=id(2),AS=id(3);const deferred=()=>{let resolve;return{promise:new Promise(r=>resolve=r),resolve};};
+function fixture(){
+ let current=true,writable=true,key=10,rows=[],sent=0,starts=0,cancels=0,removed=0,permission=null,saveWait=null,uploadWait=null,unknownSend=false,now=0;const calls=[],timers=new Set();const file=new Uint8Array([1,2,3]);
+ const receipt=ref=>({accountId:A,...ref,assetId:AS,state:'READY',attachedMessageId:null,media:{assetId:AS,kind:ref.kind,byteSize:3,...(ref.kind==='PHOTO'?{contentType:'image/jpeg',width:20,height:20}:{contentType:'audio/mp4',durationMs:2000})},authoritative:true});
+ const service={list:async()=>({ok:true,podatak:[]}),read:async ref=>{calls.push(['READ',ref]);return{ok:true,podatak:{...receipt(ref),state:'ABSENT',assetId:null,media:null,kind:null}};},
+  upload:async(ref)=>{calls.push(['UPLOAD',ref]);if(uploadWait)await uploadWait.promise;return{ok:true,podatak:receipt(ref)};},
+  send:async(ref)=>{calls.push(['SEND',ref]);return unknownSend?{ok:false,kod:'UNKNOWN',poruka:'Proverite isto slanje.'}:{ok:true,podatak:{messageId:id(90),mediaAssetId:AS}};},
+  cancel:async ref=>{calls.push(['CANCEL',ref]);return{ok:true,podatak:{...receipt(ref),state:'CANCELLED',media:null}};}};
+ const journal={load:async()=>rows,save:async(_a,ref)=>{if(saveWait)await saveWait.promise;rows=[...rows,ref];},clear:async(_a,ref)=>{rows=rows.filter(x=>x.clientRequestId!==ref.clientRequestId);}};
+ const model=new GroupMediaController({account:{accountId:A,accountRevision:1},groupId:G,current:()=>current,writable:()=>writable,newId:()=>id(key++),sent:()=>{sent++;},service,journal,arbiter:createAudioArbiter(),now:()=>now,timers:{setInterval:fn=>{timers.add(fn);return fn;},clearInterval:fn=>timers.delete(fn)},
+  recorder:{requestPermission:async()=>permission?permission.promise:'granted',start:async()=>{starts++;},stop:async()=>({uri:'cache/safe.m4a',durationMs:2000}),cancel:async()=>{cancels++;},onInterrupted:()=>()=>{},onLevel:()=>()=>{}},
+  files:{read:async()=>file.buffer,remove:async()=>{removed++;}}});
+ return{model,service,calls,file,receipt,timers,advance:async ms=>{now+=ms;for(const fn of [...timers])fn();await new Promise(r=>setImmediate(r));},get rows(){return rows;},get sent(){return sent;},get starts(){return starts;},get removed(){return removed;},setCurrent:v=>{current=v;},setWritable:v=>{writable=v;},permission:v=>{permission=v;},waitSave:v=>{saveWait=v;},waitUpload:v=>{uploadWait=v;},unknown:v=>{unknownSend=v;}};
+}
+test('group media capture precedes upload, exact same key retries unknown send and never consumes text',async()=>{const f=fixture();try{
+ await f.model.refresh();const data=new Uint8Array([8,9]);await f.model.upload('PHOTO',data.buffer,'image/jpeg');assert.equal(f.rows.length,1);assert.equal(f.calls[0][0],'UPLOAD');assert.ok(data.every(x=>x===0));
+ const item=f.model.snapshot().items[0];f.unknown(true);await f.model.send(item);assert.equal(f.rows.length,1);assert.equal(f.sent,0);f.unknown(false);await f.model.send(item);
+ assert.equal(f.sent,1);assert.equal(f.rows.length,0);assert.deepEqual(f.calls.filter(c=>c[0]==='SEND').map(c=>c[1].clientRequestId),[item.ref.clientRequestId,item.ref.clientRequestId]);
+ }finally{await f.model.dispose();}});
+test('group media old owner cannot upload after a delayed durable capture or auto-send a late receipt',async()=>{const f=fixture();try{
+ await f.model.refresh();const gate=deferred();f.waitSave(gate);const bytes=new Uint8Array([9]);const upload=f.model.upload('PHOTO',bytes.buffer,'image/jpeg',true);await Promise.resolve();f.setCurrent(false);gate.resolve();await upload;assert.equal(f.calls.length,0);assert.equal(f.rows.length,1);assert.equal(bytes[0],0);
+ }finally{await f.model.dispose();}
+ const g=fixture();try{await g.model.refresh();const gate=deferred();g.waitUpload(gate);const upload=g.model.upload('VOICE',new Uint8Array([1,2]).buffer,'audio/mp4',true);await Promise.resolve();await Promise.resolve();g.setCurrent(false);gate.resolve();await upload;assert.equal(g.sent,0);assert.equal(g.rows.length,1);}finally{await g.model.dispose();}});
+test('group cold recovery reads pending identity and cancellation tombstone clears only that identity',async()=>{const f=fixture();try{
+ await f.model.refresh();await f.model.upload('PHOTO',new Uint8Array([1]).buffer,'image/jpeg');const ref=f.rows[0];f.calls.length=0;await f.model.refresh();assert.deepEqual(f.calls.map(c=>c[0]),['READ']);assert.equal(f.model.snapshot().items[0].upload.state,'ABSENT');
+ await f.model.cancel(f.model.snapshot().items[0]);assert.equal(f.rows.length,0);assert.equal(f.sent,0);assert.deepEqual(f.calls.at(-1),['CANCEL',ref]);
+ }finally{await f.model.dispose();}});
+test('group voice released during permission asks records and sends nothing',async()=>{const f=fixture();try{
+ await f.model.refresh();const permission=deferred();f.permission(permission);const begin=f.model.begin(false),release=f.model.release();permission.resolve('granted');await begin;await release;assert.equal(f.starts,0);assert.equal(f.calls.length,0);assert.equal(f.model.snapshot().phase,'idle');
+ }finally{await f.model.dispose();}});
+test('group hold release uses existing audio arbitration, one M4A upload/send and removes its native file',async()=>{const f=fixture();try{
+ await f.model.refresh();await f.model.begin(false);assert.equal(f.starts,1);const release=f.model.release();await Promise.all([release,f.model.release()]);assert.equal(f.calls.filter(c=>c[0]==='UPLOAD').length,1);assert.equal(f.calls.filter(c=>c[0]==='SEND').length,1);assert.equal(f.sent,1);assert.equal(f.removed,1);assert.ok(f.file.every(x=>x===0));
+ }finally{await f.model.dispose();}});
+test('group review/accessibility release keeps ready media for explicit send and changed authority refuses it',async()=>{const f=fixture();try{
+ await f.model.refresh();await f.model.begin(true);await f.model.release();assert.equal(f.calls.filter(c=>c[0]==='SEND').length,0);const item=f.model.snapshot().items[0];assert.equal(item.upload.state,'READY');f.setWritable(false);await f.model.send(item);assert.equal(f.sent,0);assert.equal(f.rows.length,1);
+ }finally{await f.model.dispose();}});
+test('five-minute voice limit stops recording and requires explicit review, even in hold-to-send mode',async()=>{const f=fixture();try{
+ await f.model.refresh();await f.model.begin(false);await f.advance(299900);assert.equal(f.model.snapshot().phase,'recording');assert.equal(f.calls.length,0);
+ await f.advance(100);assert.equal(f.timers.size,0);assert.equal(f.removed,1);assert.equal(f.model.snapshot().items[0].upload.state,'READY');assert.equal(f.model.snapshot().elapsedMs,300000);
+ assert.equal(f.calls.filter(c=>c[0]==='UPLOAD').length,1);assert.equal(f.calls.filter(c=>c[0]==='SEND').length,0);await f.model.release();assert.equal(f.calls.filter(c=>c[0]==='UPLOAD').length,1);
+ await f.model.send(f.model.snapshot().items[0]);assert.equal(f.sent,1);
+ }finally{await f.model.dispose();}});
+test('cancelled but unsettled transfer retains its durable identity until the server returns terminal cancellation',async()=>{const f=fixture();try{
+ await f.model.refresh();await f.model.upload('PHOTO',new Uint8Array([1]).buffer,'image/jpeg');const item=f.model.snapshot().items[0];
+ f.service.cancel=async ref=>({ok:true,podatak:{...f.receipt(ref),state:'CANCELLING',media:null}});await f.model.cancel(item);
+ assert.equal(f.rows.length,1);assert.equal(f.model.snapshot().items[0].upload.state,'CANCELLING');assert.equal(f.sent,0);
+ f.service.read=async ref=>({ok:true,podatak:{...f.receipt(ref),state:'CANCELLED',media:null}});await f.model.refresh();
+ assert.equal(f.rows.length,0);assert.equal(f.model.snapshot().items.length,0);
+ }finally{await f.model.dispose();}});

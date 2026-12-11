@@ -86,6 +86,10 @@ function harness(options = {}) {
     attemptId: r.attemptId, path: r.path ?? null, sha256: r.sha256 ?? null, byteSize: r.byteSize ?? null,
     ...(r.kind === 'VOICE' ? { durationMs: r.path ? r.durationMs : null } : {}),
     dispatchState: r.dispatchState, dispatchOutcome: r.dispatchOutcome, acquired: r.acquired });
+  const groupTransfer = r => ({receipt:{accountId:r.accountId,groupId:TARGET,clientRequestId:r.key,assetId:r.assetId,kind:r.kind,state:r.state,
+    attachedMessageId:null,media:r.state==='READY'?{assetId:r.assetId,kind:r.kind,byteSize:r.byteSize,contentType:r.kind==='VOICE'?'audio/mp4':'image/jpeg',
+      ...(r.kind==='VOICE'?{durationMs:r.durationMs}:{width:r.width,height:r.height})}:null,authoritative:true},
+    attemptId:r.attemptId,path:r.path??null,sha256:r.sha256??null,byteSize:r.byteSize??null,dispatchState:r.dispatchState,dispatchOutcome:r.dispatchOutcome,acquired:r.acquired});
   function createRecord(key, accountId, kind) {
     const r = { key, accountId, kind, assetId: randomUUID(), attemptId: randomUUID(), state: 'PROCESSING',
       dispatchState: 'NOT_DISPATCHED', dispatchOutcome: null, acquired: config.full };
@@ -127,6 +131,25 @@ function harness(options = {}) {
     }
     if (url.pathname === '/rest/v1/needs') { calls.push({ name: 'public-need-projection' }); return json([]); }
     const name = url.pathname.split('/').at(-1), args = JSON.parse(init.body ?? '{}'); calls.push({ name, args });
+    if(name==='rpc_group_media_upload_service_v5'){
+      assert.equal(args.p_account_id,ACCOUNT);assert.equal(args.p_session_id,SESSION);assert.equal(args.p_group_id,TARGET);
+      assert.equal(args.p_agreement_id,undefined);assert.equal(args.p_version,undefined);
+      const existed=records.has(args.p_client_request_id),r=records.get(args.p_client_request_id)??createRecord(args.p_client_request_id,args.p_account_id,args.p_input.kind);
+      r.acquired=false;
+      if(args.p_operation==='CLAIM')r.acquired=config.full&&!existed;
+      else if(args.p_operation==='STAGE')Object.assign(r,{state:'STAGED',sha256:args.p_input.sha256,byteSize:args.p_input.byteSize,
+        width:args.p_input.width,height:args.p_input.height,durationMs:args.p_input.durationMs,
+        path:`${r.accountId}/${r.kind==='VOICE'?'group-voice-v5':'group-photo-v5'}/${r.assetId}/${args.p_input.sha256}.${r.kind==='VOICE'?'m4a':'jpg'}`});
+      else if(args.p_operation==='DISPATCH'){r.acquired=r.dispatchState==='NOT_DISPATCHED';r.dispatchState='DISPATCHING';}
+      else if(args.p_operation==='SETTLE'){r.dispatchState='SETTLED';r.dispatchOutcome=args.p_input.outcome;r.state=args.p_input.outcome==='STORED'?'READY':'FAILED';}
+      else if(args.p_operation!=='READ')assert.fail('Unexpected group operation: '+args.p_operation);
+      return json(groupTransfer(r));
+    }
+    if(name==='rpc_group_media_read_service_v5'){
+      const r=[...records.values()].find(x=>x.assetId===args.p_asset_id);assert.ok(r);assert.equal(args.p_account_id,r.accountId);assert.equal(args.p_session_id,SESSION);assert.equal(args.p_group_id,TARGET);
+      return json({assetId:r.assetId,groupId:TARGET,messageId:args.p_message_id,kind:r.kind,bucket:r.kind==='VOICE'?'agreement-voice':'profile-media',
+        path:r.path,sha256:r.sha256,contentType:r.kind==='VOICE'?'audio/mp4':'image/jpeg',byteSize:r.byteSize,authoritative:true});
+    }
     if (name === 'rpc_read_media_asset_service') {
       const r = [...records.values()].find(x => x.assetId === args.p_asset_id); assert.ok(r); return json(plain(r));
     }
@@ -527,4 +550,19 @@ test('F-276: a rejected voice upload logs only the finite parser phase and keeps
     }
     assert.equal(lines.length, cases.length);
   } finally { console.warn = original; }
+});
+
+for(const kind of ['PHOTO','VOICE'])test(`actual group ${kind} Edge handler binds Auth/session, sanitizes or parses, stores once and reauthorizes binary read`,async()=>{
+ const h=harness({full:true}),original=kind==='VOICE'?new Uint8Array(fs.readFileSync(path.join(__dirname,'fixtures','voice-m4a','v2_16k_default.m4a'))):new Uint8Array(SAMPLE);
+ const upload=request(kind,{headers:{'x-media-operation':'group-media-upload','x-media-scope':kind},body:body([original.slice()])});
+ const result=await h.decode(upload);assert.equal(result.status,200);assert.equal(result.body.state,'READY');assert.equal(result.body.kind,kind);assert.equal(result.body.groupId,TARGET);
+ assert.equal(h.posts.length,1);assert.match(h.posts[0],kind==='VOICE'?/agreement-voice\/.*\/group-voice-v5\//:/profile-media\/.*\/group-photo-v5\//);
+ assert.deepEqual(h.calls.filter(c=>c.name==='rpc_group_media_upload_service_v5').map(c=>c.args.p_operation),['CLAIM','STAGE','DISPATCH','SETTLE']);
+ const record=h.records.get(upload.key),payload=new TextEncoder().encode(JSON.stringify({groupId:TARGET,assetId:record.assetId}));
+ const read=await h.handler(request(kind,{headers:{'x-media-operation':'group-media-read'},body:body([payload])}));
+ assert.equal(read.status,200);assert.equal(read.headers.get('content-type'),kind==='VOICE'?'audio/mp4':'image/jpeg');
+ const received=new Uint8Array(await read.arrayBuffer());assert.deepEqual(received,h.storage.get(h.posts[0]));
+ assert.equal(h.calls.filter(c=>c.name==='rpc_group_media_read_service_v5').length,2);
+ const again=await h.decode(request(kind,{key:upload.key,headers:{'x-media-operation':'group-media-upload','x-media-scope':kind},body:body([original.slice()])}));
+ assert.equal(again.body.assetId,record.assetId);assert.equal(h.posts.length,1);assert.equal(h.timer.active.size,0);
 });

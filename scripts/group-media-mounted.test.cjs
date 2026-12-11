@@ -1,0 +1,71 @@
+'use strict';
+// Actual enabled entry, hook, controller, microphone, playback and shared arbiter;
+// native I/O and server transport are explicit substitutes, not device evidence.
+const {test}=require('node:test');const assert=require('node:assert/strict');
+const {React,RTR,createHarness,deferred,mount,nodes,target,press,unmount}=require('./ux-component-harness.cjs');
+const id=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
+const tick=()=>new Promise(r=>setImmediate(r));
+async function fixture({enabled=true,permission='granted',recovered=false}={}){
+ const prior=process.env.EXPO_PUBLIC_GROUP_MEDIA;process.env.EXPO_PUBLIC_GROUP_MEDIA=enabled?'1':'0';
+ const h=createHarness(),account={accountId:id(1),accountRevision:1},input={account,groupId:id(2),writable:true,current:()=>true,sent:async()=>{calls.sent++;}};
+ const calls={uploads:[],sends:[],sent:0,reads:[],records:0,lists:0},journal=new Map(),renders=[],recorders=[],players=[];let next=10;
+ const{createFakeRecorder,createFakePlayer,createFakeFiles}=h.load('src/features/voiceMessages/testing/fakes.ts');
+ const{createAudioArbiter}=h.load('src/features/voiceMessages/ports.ts');const arbiter=createAudioArbiter(),files=createFakeFiles();
+ const receipt=ref=>({accountId:input.account.accountId,...ref,assetId:id(++next),state:'READY',attachedMessageId:null,authoritative:true,
+  media:{assetId:id(next),kind:ref.kind,byteSize:64,contentType:ref.kind==='VOICE'?'audio/mp4':'image/jpeg',...(ref.kind==='VOICE'?{durationMs:4200}:{width:200,height:100})}});
+ const old=receipt({groupId:id(2),clientRequestId:id(7),kind:'PHOTO'});
+ h.native.AccessibilityInfo={isScreenReaderEnabled:async()=>false,addEventListener:()=>({remove(){}})};
+ Object.assign(h.stubs,{
+  'react-native-reanimated':{__esModule:true,default:{View:'AnimatedView'}},
+  'expo-router':{useFocusEffect:fn=>React.useEffect(fn,[fn])},
+  'src/data/groupMediaJournal.ts':{groupMediaJournal:{load:async(a,g)=>[...journal.values()].filter(x=>x.owner===a&&x.ref.groupId===g).map(x=>x.ref),save:async(a,ref)=>{journal.set(ref.clientRequestId,{owner:a,ref});},clear:async(a,ref)=>{if(journal.get(ref.clientRequestId)?.owner===a)journal.delete(ref.clientRequestId);}}},
+  'src/data/groupMediaService.ts':{groupMediaService:{list:async()=>{calls.lists++;return{ok:true,podatak:recovered&&input.account.accountId===id(1)?[old]:[]};},read:async()=>({ok:true,podatak:old}),
+   upload:async(ref,bytes)=>{calls.uploads.push({ref,bytes});return{ok:true,podatak:receipt(ref)};},send:async(ref,asset)=>{calls.sends.push({ref,asset});return{ok:true,podatak:{}};},
+   cancel:async ref=>({ok:true,podatak:{...receipt(ref),state:'CANCELLED',media:null}}),playback:async ref=>{calls.reads.push(ref);return{ok:true,podatak:{bytes:new ArrayBuffer(64)}};}}},
+  'src/features/voiceMessages/nativeVoiceFiles.ts':{nativeVoiceFiles:files.port},
+  'src/features/voiceMessages/nativeAudioAdapters.ts':{createNativeVoiceRecorder:()=>{calls.records++;const r=createFakeRecorder({permission,file:{uri:`file:///cache/group-${recorders.length}.m4a`,durationMs:4200}});recorders.push(r);files.put(r.state.file.uri);return r.port;},createNativeVoicePlayer:()=>{const p=createFakePlayer();players.push(p);return p.port;}},
+  'src/features/voiceMessages/audioArbiter.ts':{sharedAudioArbiter:arbiter},
+  'src/lib/idempotencija.ts':{noviUuidZahtevId:()=>id(++next)},
+  'src/ui/media/AuthorizedPhoto.tsx':{AuthorizedPhoto:'AuthorizedPhoto'},'src/ui/media/PhotoViewer.tsx':{PhotoViewer:'PhotoViewer'},
+  'src/ui/media/PhotoAttachSheet.tsx':{PhotoAttachSheet:'PhotoAttachSheet'},'src/ui/messages/MessageBubbles.tsx':{PhotoBubble:'PhotoBubble',VoiceBubble:'VoiceBubble'},
+ });
+ const{GroupMediaEntry}=h.load('src/ui/groups/GroupMediaEntry.tsx');
+ function Host(){return React.createElement(GroupMediaEntry,{input},slots=>{renders.push({account:input.account.accountId,composer:slots.composer});return React.createElement('GroupMediaHost',{},slots.composer);});}
+ const r=await mount(Host,{}),mic=()=>target(r,'Držite za glasovnu poruku');
+ return{r,h,input,calls,journal,renders,recorders,players,files,arbiter,mic,
+  grant:()=>RTR.act(async()=>{mic().props.onResponderGrant({nativeEvent:{pageX:20,pageY:40}});await tick();}),
+  release:()=>RTR.act(async()=>{mic().props.onResponderRelease();await tick();}),
+  rerender:()=>RTR.act(async()=>r.update(React.createElement(Host,{}))),
+  stop:async()=>{await unmount(r);await tick();if(prior===undefined)delete process.env.EXPO_PUBLIC_GROUP_MEDIA;else process.env.EXPO_PUBLIC_GROUP_MEDIA=prior;}};
+}
+test('disabled group-media build imports no recorder or player and performs no attachment reads',async()=>{
+ const f=await fixture({enabled:false});try{assert.equal(f.calls.records,0);assert.equal(f.calls.lists,0);assert.equal(nodes(f.r,n=>n.type==='AuthorizedPhoto').length,0);}finally{await f.stop();}
+});
+test('enabled group microphone uses the real hold gesture, same upload identity and explicit audio cleanup',async()=>{
+ const f=await fixture();try{await f.grant();assert.equal(f.recorders[0].state.recording,true);await f.release();
+  assert.equal(f.calls.uploads.length,1);assert.equal(f.calls.sends.length,1);assert.equal(f.calls.sent,1);assert.equal(f.journal.size,0);
+  assert.equal(f.calls.uploads[0].ref.clientRequestId,f.calls.sends[0].ref.clientRequestId);assert.equal(f.calls.uploads[0].ref.groupId,id(2));
+  assert.equal(f.recorders[0].state.recording,false);assert.equal(f.arbiter.current(),null);assert.equal(f.files.log.removed.length,1);
+ }finally{await f.stop();}
+});
+test('first render after account change hides old pending media and late microphone permission cannot record',async()=>{
+ const f=await fixture({recovered:true}),permission=deferred();try{
+  assert.equal(nodes(f.r,n=>n.type==='AuthorizedPhoto').length,1);f.recorders[0].port.requestPermission=()=>permission.promise;await f.grant();
+  f.renders.length=0;f.input.account={accountId:id(99),accountRevision:2};await f.rerender();
+  assert.equal(f.renders[0].composer,null,'scope mismatch must be hidden before effect cleanup');assert.equal(nodes(f.r,n=>n.type==='AuthorizedPhoto').length,0);
+  await RTR.act(async()=>{permission.resolve('granted');await tick();});assert.equal(f.recorders[0].state.started,0);assert.equal(f.calls.uploads.length,0);
+  assert.ok([...f.journal.values()].some(row=>row.owner===id(1)),'unresolved previous-account identity is not erased by navigation');
+ }finally{permission.resolve('granted');await f.stop();}
+});
+test('readonly group history can inspect a recovered attachment without offering a new write',async()=>{
+ const f=await fixture({recovered:true});try{f.input.writable=false;await f.rerender();assert.equal(nodes(f.r,n=>n.type==='AuthorizedPhoto').length,1);
+  assert.equal(nodes(f.r,n=>n.props.label==='Pošaljite fotografiju'||n.props.accessibilityLabel==='Dodajte fotografiju grupi').length,0);
+  await press(target(f.r,'Uklonite'));assert.equal(f.journal.size,0);assert.equal(f.calls.sends.length,0);
+ }finally{await f.stop();}
+});
+test('audio-focus interruption preserves the valid group recording for explicit review and never sends it',async()=>{
+ const f=await fixture();try{await f.grant();await RTR.act(async()=>{f.recorders[0].interrupt('AUDIO_FOCUS');await tick();});
+  assert.equal(f.recorders[0].state.recording,false);assert.equal(f.calls.uploads.length,1);assert.equal(f.calls.sends.length,0);assert.equal(f.journal.size,1);
+  await f.release();assert.equal(f.calls.sends.length,0);await press(target(f.r,'Pošaljite snimak'));assert.equal(f.calls.sends.length,1);assert.equal(f.arbiter.current(),null);
+ }finally{await f.stop();}
+});

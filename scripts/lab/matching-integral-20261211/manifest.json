@@ -1,0 +1,66 @@
+{
+  "target_project_ref": "fvyqqudqvizjrxaflhex",
+  "scope": "SQL_M01_CITY_OSM_BOUNDARY",
+  "readiness": "UPGRADE_REQUIRES_ALL_EXISTING_CITY_BOUNDARIES_BEFORE_MATCHER_CUTOVER",
+  "r10_qualification": "NOT_ACTIVATED",
+  "source_functions": [
+    {
+      "signature": "private.worker_area_fit_v1(jsonb,text,text,text,numeric,numeric)",
+      "source_md5": "fb48916a3ccd49d442c2baab24becdc0",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}"
+    },
+    {
+      "signature": "private.worker_need_geo_area_v1(public.needs,public.app_profiles)",
+      "source_md5": "20145d224f3a40c0f382bd5be73b1104",
+      "owner": "postgres",
+      "acl": "{postgres=X/postgres}"
+    }
+  ],
+  "inputs": {
+    "lab-preimages.json": "0c42138ab45e53875f9493519c57ab73257c46982d1c278d6b986ff676fa4371",
+    "reference.sql": "5b1054655347cdda643b8b4a38080057edd24dee6356263654bafe169b2a7d50",
+    "definitions.sql": "0d3aca8def22bcaa8620f9d30afd1fac9fdc0b0d4166ba5e372a9f7f160e4d0c",
+    "behavioral-probe.sql": "30354f21e76025119f9eccbfa395d1b15292001aa6eeebaea7709a5572d431d8",
+    "owned-flow-probe.sql": "6c23fdbf06670a83e028182c8fda28f96d65b84d20f0be6cf66e5fb8f5bce7e6",
+    "backfill-needed.sql": "a062f8e572d483857bc7293aafbbf2db0dfab657076fc403e4ae5943876e0a0c",
+    "backfill-reference.mjs": "eb7d84be61bee2382f51e82233a5a0b0aac7de5281043ee635ac7f91255b681a",
+    "export-reference.sql": "3d0dbac4765fbc826215bb4430f43da5093c78e6aaae3ca08ded6e67609f71b2",
+    "build.cjs": "e8293c79623924998d3be6c75f19d2feb2f13bd19aba3c86cc61a92b421b4937"
+  },
+  "files": {
+    "preflight.sql": {
+      "bytes": 1823,
+      "sha256": "fc5d566cad94ce12f198f1519d69b84729364fb41b0e738dc4b0469ee71c37e1"
+    },
+    "prepare-reference.sql": {
+      "bytes": 8865,
+      "sha256": "e545735f45d32b0376ddb5b8f8e64a986833474cf599d700ea8cdaff43b53e17"
+    },
+    "forward.sql": {
+      "bytes": 16465,
+      "sha256": "8f9999052d0696d04ebc51901102232e51aa83a365f9c6f25c989b49206338b0"
+    },
+    "activate-after-backfill.sql": {
+      "bytes": 11178,
+      "sha256": "2798328ec3dde05212482f34f04ca4e1f9ee1d5ffaccb33c3a9b8d62284ca237"
+    },
+    "rollback.sql": {
+      "bytes": 7787,
+      "sha256": "745ab10d2e5e80160f7e32b14729017816fe55497ea1e747bcf6697292ee7726"
+    },
+    "readback.sql": {
+      "bytes": 5563,
+      "sha256": "75b41b796ddf40169785a57627675f6b8eec28c5da83ca3b574edb5a46d52334"
+    },
+    "native-rollback-probe.sql": {
+      "bytes": 39818,
+      "sha256": "94f0e2919f94fda2b5040efdbfc1e2ca2e0ad4455facaa3450c8c97897d12c1b"
+    }
+  },
+  "provider_reference": [
+    "https://docs.locationiq.com/reference/lookup-1",
+    "https://docs.locationiq.com/reference/search"
+  ],
+  "proof_scope": "Native PostGIS, provider/reference role admission, exact boundary vs homonymous label, existing scope semantics and rollback. Synthetic geometry is not a real provider or device proof."
+}
