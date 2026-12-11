@@ -1,6 +1,7 @@
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
+import { AndroidImportance, AndroidNotificationVisibility } from 'expo-notifications';
 import { Platform } from 'react-native';
 import type { PushPlatform } from './pushDeviceClientService';
 export type NativePushState = { kind: 'READY'; token: string; platform: PushPlatform } | { kind: 'UNSUPPORTED' | 'UNCONFIGURED' | 'PERMISSION_REQUIRED' | 'DENIED' };
@@ -17,8 +18,8 @@ export async function nativePushDevice(requestPermission: boolean, current: () =
  check();
  // Android requires a channel before asking for notification permission/token.
  if (platform === 'ANDROID') {
-  await Notifications.setNotificationChannelAsync('default', { name: 'USKOČI', importance: Notifications.AndroidImportance.DEFAULT,
-   lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE });
+  await Notifications.setNotificationChannelAsync('default', { name: 'USKOČI', importance: AndroidImportance.DEFAULT,
+   lockscreenVisibility: AndroidNotificationVisibility.PRIVATE });
   check();
  }
  let permission = await Notifications.getPermissionsAsync(); check();
