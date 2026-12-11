@@ -52,3 +52,11 @@ test('draft cards show actual bounds even when a named flexible day or week is u
   assert.equal(publicSummary([f('need.schedule_kind','WEEK_FLEXIBLE')]).schedule,'Ove nedelje');
   assert.equal(publicSummary([f('need.schedule_kind','REMOTE_ANYTIME')]).schedule,'Bilo kada');
 });
+test('a deadline-only flexible fact reads as a completion deadline on draft and review cards',()=>{
+  const end='2026-12-07T20:00:00+01:00';
+  const f=(key,value)=>({key,value,privacyClass:'PUBLIC',status:'CONFIRMED'});
+  const draft=publicSummary([f('need.schedule_kind','FLEXIBLE'),f('need.ends_at',end)]).schedule;
+  const review=text({kind:'FLEXIBLE',startsAt:null,endsAt:end},'Europe/Belgrade',now);
+  assert.match(draft,/^Rok do 7\. dec(?: 2026)? · 20:00$/);
+  assert.equal(draft,review);
+});

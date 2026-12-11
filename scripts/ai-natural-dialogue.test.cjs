@@ -1319,6 +1319,21 @@ test('AI-8.3: relative dates preserve repeated bounds, evidence, civil week and 
   }
 });
 
+test('a relative day with a stated completion time saves only the deadline', () => {
+  const now = sandbox.time(new Date('2026-12-06T10:00:00Z'));
+  const end = fact('need.ends_at', '2026-12-07T20:00:00+01:00', 'sutra do 20h');
+  const reply = turn('Rok je sutra do 20h.', [fact('need.schedule_kind', 'TOMORROW_FLEXIBLE', 'sutra'), end], '', 'ACK');
+  const out = run(reply, 'Treba završiti sutra do 20h.', [], [], now);
+  assert.equal(out.safety, 'ALLOW');
+  assert.equal(out.proposals.find(p => p.key === 'need.schedule_kind')?.value, 'FLEXIBLE');
+  assert.equal(out.proposals.find(p => p.key === 'need.ends_at')?.value, end.value);
+  assert.equal(out.proposals.some(p => p.key === 'need.starts_at'), false);
+  assert.equal(JSON.parse(JSON.stringify(sandbox.persist(out))).some(p => p.key === 'need.starts_at'), false);
+  const day = run(turn('Termin je sutra.', [fact('need.schedule_kind', 'TOMORROW_FLEXIBLE', 'sutra')], '', 'ACK'),
+    'Sutra mi odgovara.', [], [], now);
+  assert.equal(day.proposals.find(p => p.key === 'need.starts_at')?.value, '2026-12-07T00:00:00+01:00');
+});
+
 test('AI-8.4: day-only relative correction can be FLEXIBLE without reserving the entire day', () => {
   const now=sandbox.time(new Date('2026-12-06T10:00:00Z'));
   const ps={confirmedSlots:[],reviewPrepared:false};

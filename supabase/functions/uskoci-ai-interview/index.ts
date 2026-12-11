@@ -1381,7 +1381,10 @@ function settleSchedule(turn: ParsedTurn, stated: Array<Record<string, unknown>>
     });
     if (!window?.end || relativeScheduleConflict([proposals[kindAt], ...statedBounds], time)) return rejectRelativeSchedule(turn);
     if (window.end) {
-      const start = (explicit('need.starts_at')?.value as string | undefined) ?? window.start;
+      // A relative day with only an explicit end is a deadline, not a request
+      // to begin at midnight. Keep the absent start absent in the saved card.
+      const endOnly = !!explicit('need.ends_at') && !explicit('need.starts_at');
+      const start = endOnly ? null : (explicit('need.starts_at')?.value as string | undefined) ?? window.start;
       const end = (explicit('need.ends_at')?.value as string | undefined) ?? window.end;
       if (start && Date.parse(end) <= Date.parse(start)) return rejectRelativeSchedule(turn);
       const evidence = String(proposals[kindAt].evidence ?? '');
