@@ -59,6 +59,7 @@ test('agreement pager switches filters immediately and debounces only a nonempty
 
 test('arriving action form opens once from the owned READY notification', async () => {
   let session = { user: { id: 'account-a' }, accountRevision: 1 };
+  let onAppState;
   const instances = [];
   const initial = { phase: 'LOADING', snapshot: null, journal: null, error: null, message: null, canRetry: false, needsReentry: false };
   class Controller {
@@ -89,7 +90,7 @@ test('arriving action form opens once from the owned READY notification', async 
       rememberAgreementUnsentDraft: (scope, version, form) => drafts.set(scope, { agreementVersion: version, form }),
     },
   });
-  h.native.AppState = { currentState: 'active', addEventListener: () => ({ remove() {} }) };
+  h.native.AppState = { currentState: 'active', addEventListener: (_event, listener) => { onAppState = listener; return { remove() {} }; } };
   h.native.BackHandler = { addEventListener: () => ({ remove() {} }) };
   const Screen = h.load('src/ui/agreements/AgreementActionsScreen.tsx').AgreementActionsScreen;
   const Shell = ({ owner }) => React.createElement(Screen, { key: owner, agreementId: 'agreement-1', start: 'PROPOSE' });
@@ -103,6 +104,9 @@ test('arriving action form opens once from the owned READY notification', async 
   await RTR.act(async () => instances[0].emit(ready(1)));
   assert.equal(shown().form.kind, 'PROPOSE');
   const firstToken = shown().form.token;
+  await RTR.act(async () => onAppState('active'));
+  assert.equal(instances.length, 1, 'duplicate active signal must not reload the agreement controller');
+  assert.equal(shown().form.token, firstToken, 'duplicate active signal keeps the draft open');
   await RTR.act(async () => instances[0].emit(ready(2)));
   assert.equal(shown().form.token, firstToken, 'a refresh does not recreate the editor');
   await RTR.act(async () => shown().onCloseForm());
@@ -118,6 +122,12 @@ test('arriving action form opens once from the owned READY notification', async 
   await RTR.act(async () => instances[0].emit(ready(4)));
   assert.equal(shown().form, null, 'retired account cannot restore its form');
   await RTR.act(async () => instances[1].emit(ready(1)));
+  assert.equal(shown().form.kind, 'PROPOSE');
+  await RTR.act(async () => { h.native.AppState.currentState = 'background'; onAppState('background'); });
+  assert.equal(instances[1].disposed, true);
+  await RTR.act(async () => { h.native.AppState.currentState = 'active'; onAppState('active'); });
+  assert.equal(instances.length, 3, 'a real foreground return opens one fresh owned controller');
+  await RTR.act(async () => instances[2].emit(ready(2)));
   assert.equal(shown().form.kind, 'PROPOSE');
   await unmount(tree);
 });

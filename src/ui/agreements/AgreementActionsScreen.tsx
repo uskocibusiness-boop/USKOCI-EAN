@@ -31,6 +31,7 @@ export function AgreementActionsScreen({ agreementId, start }: {
   const [review, setReview] = useState<AgreementActionCommand | null>(null), [error, setError] = useState<string | null>(null), [epoch, setEpoch] = useState(0);
   const owner = useRef<object | null>(null), engine = useRef<AgreementActionsController | null>(null), arrived = useRef(false);
   const leaving = useRef(false);
+  const foreground = useRef(AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
   const formRef = useRef(form); useSyncRef(formRef, form);
   const reviewRef = useRef(review); useSyncRef(reviewRef, review);
   const reviewBase = useRef(state.snapshot), reviewDraft = useRef<Form | null>(null), submitting = useRef(false);
@@ -90,7 +91,10 @@ export function AgreementActionsScreen({ agreementId, start }: {
     }); void controller.load();
     const listener = AppState.addEventListener('change', next => {
       if (leaving.current) return;
-      if (next !== 'active') { controller.dispose(); owner.current = null; }
+      const active = next === 'active';
+      if (foreground.current === active) return;
+      foreground.current = active;
+      if (!active) { controller.dispose(); owner.current = null; }
       else setEpoch(value => value + 1);
     });
     return () => { listener.remove(); controller.dispose(); if (owner.current === scope) owner.current = null; if (engine.current === controller) engine.current = null; };
