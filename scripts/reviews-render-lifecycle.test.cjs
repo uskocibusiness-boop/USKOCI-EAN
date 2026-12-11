@@ -47,6 +47,40 @@ test('received reviews keep a ready page during refresh and never show a retired
   } finally { await unmount(r); }
 });
 
+test('received reviews restart the first page when its listing mode changes between pages', async () => {
+  const session = { user: { id: A }, accountRevision: 1 };
+  const calls = [];
+  const starOnly = { reviewId: 'star-only', comment: null };
+  const commented = { reviewId: 'commented', comment: 'Thanks' };
+  const page = (mode, items, hasMore, nextAfter, notListedCount) => ({ ok: true, podatak: {
+    mode, items, hasMore, nextAfter, totalCount: 2, notListedCount,
+  } });
+  const responses = [
+    page('ALL', [starOnly], true, 'old-cursor', 0),
+    page('COMMENTED_ONLY', [], false, null, 1),
+    page('COMMENTED_ONLY', [commented], false, null, 1),
+  ];
+  const h = createHarness({
+    'src/store/sesija.ts': { useSesija: () => session },
+    'src/data/workTrustClientService.ts': { RECEIVED_REVIEWS_PAGE_SIZE: 20, workTrustClientService: {
+      receivedReviews: (options, owner) => { calls.push({ options, owner }); return Promise.resolve(responses[calls.length - 1]); },
+    } },
+  });
+  const { useReceivedReviews } = h.load('src/ui/reviews/useReceivedReviews.ts');
+  let view;
+  const r = await mount(() => { view = useReceivedReviews(); return null; }, {});
+  try {
+    assert.equal(view.state.mode, 'ALL');
+    assert.deepEqual(view.state.items.map(item => item.reviewId), ['star-only']);
+    await RTR.act(async () => { await view.loadMore(); });
+    assert.deepEqual(calls.map(call => call.options.after ?? null), [null, 'old-cursor', null], 'a changed mode requires a fresh first page');
+    assert.equal(view.state.mode, 'COMMENTED_ONLY');
+    assert.deepEqual(view.state.items.map(item => item.reviewId), ['commented'], 'the old ALL-only item must be retired');
+    assert.equal(view.state.notListedCount, 1);
+    assert.ok(calls.every(call => call.owner.accountId === A && call.owner.accountRevision === 1));
+  } finally { await unmount(r); }
+});
+
 test('public comments hide an account-scoped list immediately and discard its late page', async () => {
   let session = { user: { id: A }, accountRevision: 1 };
   const first = deferred(), second = deferred();

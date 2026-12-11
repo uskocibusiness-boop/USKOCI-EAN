@@ -34,17 +34,17 @@ export function useReceivedReviews(refreshRevision = 0) {
   // A read belongs to the account that asked: a later load, another account or an unmount retires it.
   const generation = useRef(0), asking = useRef(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (dropReady = false) => {
     const mine = ++generation.current;
     asking.current = false;
     if (!accountId) { setHeld(waiting(scope, 'error')); return; }
     // A return to the screen must re-read the first page, but must not blank the last good page.
-    setHeld(current => current.scope === scope && current.phase === 'ready' ? { ...current, more: 'idle' } : waiting(scope));
+    setHeld(current => !dropReady && current.scope === scope && current.phase === 'ready' ? { ...current, more: 'idle' } : waiting(scope));
     let result;
     try { result = await workTrustClientService.receivedReviews({ limit: RECEIVED_REVIEWS_PAGE_SIZE }, { accountId, accountRevision }); } catch { result = null; }
     if (mine !== generation.current) return;
     if (!result || !result.ok) {
-      setHeld(current => current.scope === scope && current.phase === 'ready' ? { ...current, more: 'idle' } : waiting(scope, 'error'));
+      setHeld(current => !dropReady && current.scope === scope && current.phase === 'ready' ? { ...current, more: 'idle' } : waiting(scope, 'error'));
       return;
     }
     const page = result.podatak;
@@ -68,6 +68,11 @@ export function useReceivedReviews(refreshRevision = 0) {
     try { result = await workTrustClientService.receivedReviews({ limit: RECEIVED_REVIEWS_PAGE_SIZE, after: cursor }, { accountId, accountRevision }); } catch { result = null; }
     if (mine !== generation.current) return;
     asking.current = false;
+    if (result?.ok && result.podatak.mode !== state.mode) {
+      // A policy change makes the old cursor and every item from its listing mode obsolete.
+      await load(true);
+      return;
+    }
     setHeld(current => {
       if (current.scope !== scope) return current;
       if (!result || !result.ok) return { ...current, more: 'error' };
@@ -77,7 +82,7 @@ export function useReceivedReviews(refreshRevision = 0) {
       return { ...current, more: 'idle', mode: page.mode, items: [...current.items, ...fresh], hasMore: page.hasMore, cursor: page.nextAfter,
         totalCount: page.totalCount, notListedCount: page.notListedCount };
     });
-  }, [state.cursor, state.hasMore, state.phase, scope, accountId, accountRevision]);
+  }, [state.cursor, state.hasMore, state.phase, state.mode, scope, accountId, accountRevision, load]);
 
   return { state, reload: load, loadMore };
 }
