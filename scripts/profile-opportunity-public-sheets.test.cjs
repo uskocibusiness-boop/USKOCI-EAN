@@ -57,6 +57,7 @@ test('task poster sheet follows the displayed task and account, not a late profi
   let taskId = 'task-a';
   const taskData = Object.fromEntries(['task-a', 'task-b'].map(id => [id, { prilika: { id, narucilacProfilId: `${id}-poster`, narucilacIme: id, priblizno: null, primaNovePrijave: true }, request: 0, relation: { kind: 'NONE' } }]));
   const pending = [];
+  let safety = { onPress: noop, busy: false, error: null };
   const source = { javniProfil: profileId => { const read = deferred(); pending.push({ profileId, read }); return read.promise; } };
   const h = createHarness({
     'react-native': { Share: { share: async () => {} } },
@@ -68,7 +69,7 @@ test('task poster sheet follows the displayed task and account, not a late profi
     'src/ui/v2/detail/useTaskFit.ts': { useTaskFit: () => null },
     'src/ui/profile/usePublicWorkTrust.ts': { usePublicWorkTrust: id => { if (id) trustReads.push(id); return null; } },
     'src/ui/qa/useTaskQaInline.ts': { useTaskQaInline: () => ({ state: { phase: 'idle' }, retry: noop }) },
-    'src/ui/safety/useSafetyEntry.ts': { useSafetyEntry: () => null },
+    'src/ui/safety/useSafetyEntry.ts': { useSafetyEntry: () => safety },
     'src/ui/media/ContextPhotos.tsx': { NeedPhotos: () => null, ProfilePhoto: () => null },
     'src/ui/location/LocationMapPreview.tsx': { LocationMapPreview: () => null },
     'src/ui/qa/TaskQaInline.tsx': { TaskQaInline: () => null },
@@ -98,6 +99,16 @@ test('task poster sheet follows the displayed task and account, not a late profi
     await RTR.act(async () => shown(r, 'PublicNeedPresentation').props.onRequesterProfile());
     await RTR.act(async () => pending[2].read.reject(new Error('OFFLINE')));
     assert.deepEqual(shown(r, 'PublicNeedPresentation').props.requesterProfile, { loading: false, data: null }, 'task poster read can recover');
+    safety = { onPress: noop, busy: true, error: null };
+    await redraw(r, C);
+    safety = { onPress: noop, busy: false, error: 'Old task safety lookup failed' };
+    await redraw(r, C);
+    assert.equal(shown(r, 'PublicNeedPresentation').props.safety.error, 'Old task safety lookup failed');
+    taskId = 'task-a';
+    safety = { onPress: noop, busy: false, error: null };
+    await redraw(r, C);
+    assert.equal(shown(r, 'PublicNeedPresentation').props.safety.error, null,
+      'new task cannot show the prior task\'s failed safety action');
     session.user = { id: 'account-b' }; session.accountRevision = 2;
     await redraw(r, C);
     assert.equal(shown(r, 'PublicNeedPresentation').props.requesterProfile, null);

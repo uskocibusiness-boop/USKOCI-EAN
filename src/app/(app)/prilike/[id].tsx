@@ -130,7 +130,7 @@ export default function PrilikaDetaljiEkran() {
     if (!scope || !fresh || resource.data?.request !== readRequest.current || requesterProfile?.loading) return;
     const request = ++profileRequest.current, profileId = fresh.narucilacProfilId;
     // An error from the "···" attempt belongs to the task: the profile opens without it, before anything is pressed there.
-    setSafetyError(null);
+    setSafetyFailure(null);
     setProfileState({ key: profileKey, profileId, view: { loading: true, data: null } });
     void izvor.javniProfil(profileId)
       .then(value => { if (request === profileRequest.current && currentScope()) setProfileState({ key: profileKey, profileId, view: { loading: false, data: value?.profilId === profileId ? value : null } }); })
@@ -143,16 +143,18 @@ export default function PrilikaDetaljiEkran() {
   // on: when the profile opens or closes (the sheet says its own) and when the screen comes back into focus. An entry that
   // comes back with its old error after the task was read again from empty is not an attempt, so it says nothing (review
   // r3b). A new attempt that fails the same way is said again.
-  const [safetyError, setSafetyError] = useState<string | null>(null);
-  const safetyWasBusy = useRef(false);
+  const [safetyFailure, setSafetyFailure] = useState<{ key: string; message: string | null } | null>(null);
+  const safetyError = safetyFailure?.key === profileKey ? safetyFailure.message : null;
+  const safetyWasBusy = useRef({ key: profileKey, busy: false });
   useEffect(() => {
     const busyNow = !!safetyEntry?.busy;
-    if (safetyWasBusy.current && !busyNow) setSafetyError(safetyEntry?.error ?? null);
-    safetyWasBusy.current = busyNow;
-  }, [safetyEntry?.busy, safetyEntry?.error]);
-  useFocusEffect(useCallback(() => { setSafetyError(null); }, [setSafetyError]));
+    if (safetyWasBusy.current.key === profileKey && safetyWasBusy.current.busy && !busyNow)
+      setSafetyFailure({ key: profileKey, message: safetyEntry?.error ?? null });
+    safetyWasBusy.current = { key: profileKey, busy: busyNow };
+  }, [profileKey, safetyEntry?.busy, safetyEntry?.error]);
+  useFocusEffect(useCallback(() => { setSafetyFailure(null); }, [setSafetyFailure]));
   const safety = safetyEntry ? { ...safetyEntry, error: safetyError } : undefined;
-  function closeRequesterProfile() { profileRequest.current++; setProfileState(null); setSafetyError(null); }
+  function closeRequesterProfile() { profileRequest.current++; setProfileState(null); setSafetyFailure(null); }
 
   return <PublicNeedPresentation key={`${accountId}:${accountRevision}:${id}`}
     qa={fresh && !resource.loading && !resource.error && questions.state.phase !== 'idle' ? <TaskQaInline key={`${accountId}:${accountRevision}:${fresh.id}`} state={questions.state}
