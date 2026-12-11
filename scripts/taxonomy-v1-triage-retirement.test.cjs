@@ -20,7 +20,7 @@ test('retirement pins source snapshots and stays fenced until V2 and R10 are int
   assert.match(candidate, /TAXONOMY_V1_TRIAGE_RETIREMENT_SOURCE_ONLY_R10_REQUIRED/);
   assert.equal(dropped.length, 14);
   const pinned = [...candidate.matchAll(/\('((?:private|public)\.[^']+\([^']+\))','([0-9a-f]{32})'\)/g)];
-  assert.equal(pinned.length, 15);
+  assert.equal(pinned.length, 16);
   for (const [, signature, expected] of pinned) {
     if (signature === 'private.taxonomy_risk_triage_v1(text)') continue;
     const prefix = signature.slice(0, signature.indexOf('('));
@@ -55,6 +55,7 @@ test('full retirement DDL removes V1 entry points while the typed receipt keeps 
       CREATE TABLE private.work_taxonomy_gemini_turn_hints_v1(id uuid);
       CREATE TABLE private.ai_need_turn_commands(account_id uuid,conversation_id uuid,client_request_id uuid,
         turn_id uuid,attempt_id uuid,state text,cancelled_at timestamptz,doc jsonb);
+      CREATE FUNCTION private.closure_assert_open(uuid) RETURNS void LANGUAGE plpgsql AS $$ BEGIN RETURN; END $$;
       CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$
         SELECT coalesce(current_setting('test.jwt',true),'{}')::jsonb $$;
       CREATE FUNCTION private.ai_need_turn_status(uuid,uuid,uuid) RETURNS jsonb LANGUAGE sql STABLE AS $$
@@ -72,6 +73,10 @@ test('full retirement DDL removes V1 entry points while the typed receipt keeps 
     assert.doesNotMatch(body, /taxonomy_resolve_turn_catalog_v1|v_typed|CATALOG_ONLY/);
     assert.match(body, /R06_FIRST_PLAN_DENIED/);
     assert.match(body, /taxonomy_validate_capture_v2/);
+    const captureBody = (await db.query("SELECT pg_get_functiondef('public.rpc_taxonomy_capture_gemini_turn_hints_service(uuid,uuid,uuid,uuid,uuid,text,bigint,jsonb)'::regprocedure) body")).rows[0].body;
+    assert.doesNotMatch(captureBody, /v_typed|proposedPath|ELSE private\.taxonomy_normalize_v1\(offered/);
+    assert.match(captureBody, /TAXONOMY_CAPTURE_DENIED/);
+    assert.match(captureBody, /TAXONOMY_CAPTURE_TURN_UNCONFIRMED/);
 
     const account = id(1), conversation = id(2), request = id(3), attempt = id(4), turn = id(5);
     const receipt = {conversationId:conversation,clientRequestId:request,turnId:turn,state:'SUCCEEDED',receipt:{safety:'ALLOW'}};
@@ -85,6 +90,9 @@ test('full retirement DDL removes V1 entry points while the typed receipt keeps 
     await assert.rejects(invoke(), /R06_FIRST_PLAN_DENIED/);
     await db.query("SELECT set_config('test.jwt',$1,false)", [JSON.stringify({role:'service_role'})]);
     await assert.rejects(invoke(), /CATALOG_TREE_V2_REQUIRED/);
+    await assert.rejects(db.query(`SELECT public.rpc_taxonomy_capture_gemini_turn_hints_service(
+      $1,$2,$3,$4,$5,'NEED_SERVICE',1,$6::jsonb)`,
+    [account,conversation,request,turn,attempt,JSON.stringify([{service:'Servis bicikala'}])]), /CATALOG_TREE_V2_REQUIRED/);
   } finally { await db.close(); }
 });
 
