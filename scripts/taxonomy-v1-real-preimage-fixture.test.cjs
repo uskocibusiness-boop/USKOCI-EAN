@@ -21,6 +21,7 @@ const structurePreimage = require('../supabase/schema/current/r10-digest-structu
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const semantic = read('scripts/sql/taxonomy_risk_triage_semantic_cleanup_20261210.candidate.sql');
 const retirement = read('scripts/sql/taxonomy_v1_triage_retirement_20261211.candidate.sql');
+const taxonomyRollback = read('scripts/sql/taxonomy_v1_triage_retirement_20261211.rollback.sql');
 const worker = read('scripts/sql/worker_v2_review_activation_integrated_20261211.candidate.sql');
 const workerRollback = read('scripts/sql/worker_v2_review_activation_integrated_20261211.rollback.sql');
 const wi62 = read('scripts/sql/wi62_taxonomy_pending_retirement_20261210.candidate.sql');
@@ -66,6 +67,7 @@ const withoutFenceOrTransaction = sql => sql.replace(/DO \$source_only\$ BEGIN[\
 const workerDdl = withoutFenceOrTransaction(worker);
 const workerRollbackDdl = withoutFenceOrTransaction(workerRollback);
 const retirementFullDdl = withoutFenceOrTransaction(retirement);
+const taxonomyRollbackDdl = withoutFenceOrTransaction(taxonomyRollback);
 const postMd5 = new Map([
   ['private.taxonomy_risk_triage_v1(text)', '01107566bd8357c21262fdac4077cbf1'],
   ['private.taxonomy_validate_capture_v2(jsonb,text,jsonb)', 'ba6a0019687e27a61df18d8e721bdc57'],
@@ -499,6 +501,7 @@ test('taxonomy, Worker and WI62 pending structure replay atomically with full ca
       const actual=before.find(([signature])=>signature===row.signature)[1];
       assert.deepEqual(actual,{body_md5:row.md5,acl:row.acl,owner:'postgres'},row.signature);
     }
+    await assert.rejects(db.exec(taxonomyRollback), /TAXONOMY_V1_ROLLBACK_SOURCE_ONLY_R10_REQUIRED/);
     for (let cycle=0;cycle<2;cycle++) {
       await db.exec(wi62Preflight);
       await db.exec('BEGIN;');
@@ -523,11 +526,17 @@ test('taxonomy, Worker and WI62 pending structure replay atomically with full ca
       '11de0c8e2bfb97003f94f87449be9dd1bea661d4f8be7a317770bcf1d7750e85',
       `executed R10 source postimage, cycle ${cycle+1}`);
 
+      await assert.rejects(db.exec(taxonomyRollbackDdl), /TAXONOMY_V1_ROLLBACK_ORDER_INVALID/);
+
       await db.exec(wi62RollbackPreflight);
       await db.exec('BEGIN;');
       await db.exec(wi62RollbackDdl);
       await db.exec(workerRollbackDdl);
-      for (const row of rows) { await db.exec(`${row.definition};`); await restoreAcl(db,row); }
+      await db.exec('SAVEPOINT taxonomy_drift;');
+      await db.exec('ALTER FUNCTION private.taxonomy_validate_capture_v2(jsonb,text,jsonb) SECURITY DEFINER;');
+      await assert.rejects(db.exec(taxonomyRollbackDdl), /TAXONOMY_V1_ROLLBACK_POSTIMAGE_MISMATCH/);
+      await db.exec('ROLLBACK TO SAVEPOINT taxonomy_drift;');
+      await db.exec(taxonomyRollbackDdl);
       await db.exec('COMMIT;');
       await assertClosedGates(db);
       assert.deepEqual(await wi62Structure(db),{tables:2,triggers:4,catalog_rows:1,rls_tables:2});
