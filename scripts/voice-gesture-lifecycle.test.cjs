@@ -82,6 +82,18 @@ test('interrupted valid recording requires explicit send and does not block the 
   assert.equal(h.voice().recording.phase,'idle');await h.grant();assert.equal(h.recorder().state.started,2);
  }finally{await h.stop();}
 });
+test('interruption while native start is still resolving cannot leave a dead recording on screen',async()=>{
+ const h=await fixture();try{
+  const recorder=h.recorder(),start=recorder.port.start;
+  recorder.port.start=async()=>{await start();recorder.interrupt('AUDIO_FOCUS');};
+  await h.grant();
+  assert.equal(h.voice().recording.phase,'review');
+  assert.equal(h.voice().recording.error.code,'RECORDING_INTERRUPTED');
+  assert.equal(recorder.state.stopped,1);
+  assert.equal(h.arbiter.current(),null);
+  await h.release();assert.equal(h.calls.send.length,0);
+ }finally{await h.stop();}
+});
 test('maximum-duration stop keeps review explicit and releases the old gesture for another recording',async()=>{
  const h=await fixture();try{
   await h.grant();await h.advance(300000);assert.equal(h.voice().recording.phase,'review');assert.equal(h.timers.size,0);

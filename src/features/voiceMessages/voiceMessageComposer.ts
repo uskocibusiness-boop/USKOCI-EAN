@@ -197,18 +197,27 @@ export function createVoiceMessageComposer(options: VoiceComposerOptions) {
     });
     if (!alive(g) || phase !== 'requesting' || !release.isCurrent()) { release(); return; }
     releaseRecordingClaim = release;
+    // Native capture may finish or lose audio focus before start() resolves. Listen
+    // before that await so the completed recorder cannot leave a dead "recording" UI.
+    let interruptedDuringStart = false;
+    unsubscribeRecorder = [options.recorder.onInterrupted(reason => {
+      if (phase === 'requesting') { interruptedDuringStart = true; return; }
+      recordingInterrupted(reason);
+    })];
     try { await options.recorder.start(); } catch {
+      unsubscribeRecording();
       if (!release.isCurrent()) return;
       await options.recorder.cancel(); release(); if (releaseRecordingClaim === release) releaseRecordingClaim = null;
       if (!alive(g)) return;
       phase = 'idle'; fail(error('RECORDING_FAILED')); publish(); return;
     }
     if (!alive(g) || phase !== 'requesting' || !release.isCurrent()) {
+      unsubscribeRecording();
       if (release.isCurrent()) { await options.recorder.cancel(); release(); }
       if (releaseRecordingClaim === release) releaseRecordingClaim = null; return;
     }
     startedAt = now(); elapsedMs = 0; phase = 'recording';
-    unsubscribeRecorder = [options.recorder.onInterrupted(recordingInterrupted)];
+    if (interruptedDuringStart) { await finishRecording(g, 'interrupted'); return; }
     if (options.recorder.onLevel) unsubscribeRecorder.push(options.recorder.onLevel(value => { if (phase === 'recording') { level = Math.max(0, Math.min(1, value)); publish(); } }));
     ticker = timers.setInterval(() => {
       if (phase !== 'recording') return;
