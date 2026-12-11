@@ -84,8 +84,10 @@ function Home() {
   const opportunitiesResource = useFocusedResource(loadOpportunities, KEEP_LAST_READ);
   const agreementCarouselResource = useFocusedResource(loadAgreementCarousel, KEEP_LAST_READ);
   const loading = needsResource.loading || applicationsResource.loading || agreementsResource.loading;
-  const refreshing = needsResource.refreshing || applicationsResource.refreshing || agreementsResource.refreshing;
-  const stale = !!(needsResource.refreshError || applicationsResource.refreshError || agreementsResource.refreshError);
+  const refreshing = needsResource.refreshing || applicationsResource.refreshing || agreementsResource.refreshing
+    || opportunitiesResource.refreshing || agreementCarouselResource.refreshing;
+  const stale = !!(needsResource.refreshError || applicationsResource.refreshError || agreementsResource.refreshError
+    || opportunitiesResource.refreshError || agreementCarouselResource.refreshError);
   const reads = useMemo<HomeReads>(() => ({
     needs: needsResource.data ? { kind: 'known', value: needsResource.data.value } : { kind: 'unavailable' },
     applications: applicationsResource.data ? { kind: 'known', value: applicationsResource.data.value } : { kind: 'unavailable' },

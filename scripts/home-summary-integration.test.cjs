@@ -166,9 +166,10 @@ test('Home puts active agreements before matching opportunities and offers a tru
   await unmount(r);
 });
 
-async function routeHarness({ initialFailure = false, pendingSummary = null, allFailure = false } = {}) {
+async function routeHarness({ initialFailure = false, pendingSummary = null, allFailure = false,
+  optionalCards = false, pendingOptionalRefresh = null } = {}) {
   const calls = [], states = new Set(), navigation = [], session = { user: { id: A }, accountRevision: 1 };
-  let failSummary = initialFailure;
+  let failSummary = initialFailure, failOptional = false, opportunityReads = 0;
   const source = {
     mojePotrebe: async () => { if (allFailure) throw Error('NETWORK_ERROR'); return []; },
     mojePotrebeZaPocetnu: async () => { if (allFailure) throw Error('NETWORK_ERROR'); return []; },
@@ -179,7 +180,10 @@ async function routeHarness({ initialFailure = false, pendingSummary = null, all
       if (failSummary || allFailure) throw Error('MISSING_RPC'); return summary({ accountId: session.user.id }); },
     podsetniciDogovoraZaPocetnu: async () => assert.fail('Home must not page "Čeka Vas" prompts'),
     mojiDogovori: async () => assert.fail('Home must not read ALL Agreement history'),
-    prilikeZaPocetnu: async () => [],
+    prilikeZaPocetnu: async () => { if (opportunityReads++ > 0 && pendingOptionalRefresh) await pendingOptionalRefresh.promise;
+      if (failOptional) throw Error('NETWORK_ERROR'); return optionalCards ? [{ id: ID(801) }] : []; },
+    mojiDogovoriStrana: async () => { if (failOptional) throw Error('NETWORK_ERROR');
+      return { items: optionalCards ? [{ items: [{ id: ID(802) }] }] : [] }; },
     paznjaZaPocetnu: async () => assert.fail('Home must not read the "Čeka Vas" attention list'),
     mojRadnikProfil: async () => null,
   };
@@ -195,7 +199,8 @@ async function routeHarness({ initialFailure = false, pendingSummary = null, all
     ['src/ui/media/ContextPhotos.tsx', 'ProfilePhoto'], ['src/ui/system/ActualUserAvatar.tsx', 'ActualUserAvatar']]) h.stubs[file] = { [name]: h.host(name) };
   const C = h.load('src/app/(app)/index.tsx').default, r = await mount(C, {});
   const props = () => nodes(r, n => n.type === 'HomePresentation')[0].props;
-  return { r, C, h, calls, props, states, source, session, navigation, fail: () => { failSummary = true; }, stop: () => unmount(r) };
+  return { r, C, h, calls, props, states, source, session, navigation, fail: () => { failSummary = true; },
+    failOptional: () => { failOptional = true; }, stop: () => unmount(r) };
 }
 test('Home shows a finished section while the Dogovori summary is still waiting', async () => {
   const pendingSummary = deferred(), h = await routeHarness({ pendingSummary });
@@ -240,6 +245,20 @@ test('Mounted Home retains its verified summary on partial refresh failure witho
   assert.equal(h.props().home.agreements.kind, 'known'); assert.equal(h.props().stale, true);
   assert.equal(h.props().home.agreements.value.rows[0].target.agreementId, ID(500));
   assert.deepEqual(h.calls.map(c => c[0]).filter(name => name === 'applications' || name === 'summary'), ['applications', 'summary', 'applications', 'summary']); await h.stop();
+});
+test('Mounted Home labels retained optional cards when only their refresh fails', async () => {
+  const pendingOptionalRefresh = deferred(), h = await routeHarness({ optionalCards: true, pendingOptionalRefresh });
+  assert.deepEqual(h.props().home.opportunityItems.map(item => item.id), [ID(801)]);
+  assert.deepEqual(h.props().home.agreementItems.map(item => item.id), [ID(802)]);
+  assert.equal(h.props().stale, false);
+  h.failOptional(); await RTR.act(async () => h.props().onRefresh());
+  assert.equal(h.props().refreshing, true, 'overview refresh still waits for its optional card read');
+  await RTR.act(async () => pendingOptionalRefresh.resolve());
+  assert.equal(h.props().refreshing, false);
+  assert.deepEqual(h.props().home.opportunityItems.map(item => item.id), [ID(801)]);
+  assert.deepEqual(h.props().home.agreementItems.map(item => item.id), [ID(802)]);
+  assert.equal(h.props().stale, true, 'retained carousel cards must be identified as the last read');
+  await h.stop();
 });
 test('Mounted Home initial missing summary stays unavailable, never an empty account or an ALL fallback', async () => {
   const h = await routeHarness({ initialFailure: true });
