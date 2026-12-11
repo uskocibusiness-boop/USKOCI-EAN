@@ -1163,13 +1163,20 @@ BEGIN
   RAISE EXCEPTION 'WORKER_BINDER_TIME_ORDER_INVALID' USING errcode='PT409'; END IF;
  IF v_onsite THEN v_modes:=array_append(v_modes,'ON_SITE'); END IF;
  IF v_remote THEN v_modes:=array_append(v_modes,'REMOTE'); END IF;
- INSERT INTO private.worker_execution_mode_choices(
-   worker_profile_id,worker_account_id,modes,consent_source,confirmed_at,updated_at)
- VALUES(p_profile_id,p_owner_account_id,v_modes,'EXPLICIT_PROFILE_REVIEW',
-   v_bound_at,v_bound_at)
- ON CONFLICT(worker_profile_id) DO UPDATE
-   SET modes=excluded.modes,consent_source='EXPLICIT_PROFILE_REVIEW',
-       confirmed_at=v_bound_at,updated_at=v_bound_at;
+ -- A profile with no remaining service has no execution mode choice. The
+ -- native table deliberately permits only nonempty mode sets.
+ IF cardinality(v_modes)=0 THEN
+   DELETE FROM private.worker_execution_mode_choices
+   WHERE worker_profile_id=p_profile_id AND worker_account_id=p_owner_account_id;
+ ELSE
+   INSERT INTO private.worker_execution_mode_choices(
+     worker_profile_id,worker_account_id,modes,consent_source,confirmed_at,updated_at)
+   VALUES(p_profile_id,p_owner_account_id,v_modes,'EXPLICIT_PROFILE_REVIEW',
+     v_bound_at,v_bound_at)
+   ON CONFLICT(worker_profile_id) DO UPDATE
+     SET modes=excluded.modes,consent_source='EXPLICIT_PROFILE_REVIEW',
+         confirmed_at=v_bound_at,updated_at=v_bound_at;
+ END IF;
  -- Catalog identities and per-service scope are granted only AFTER the
  -- signed review, saved receipt and current profile all passed.
  FOR v_count IN 0..jsonb_array_length(v_batch.plans)-1 LOOP

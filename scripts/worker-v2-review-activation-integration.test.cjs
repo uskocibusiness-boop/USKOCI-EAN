@@ -123,7 +123,9 @@ async function fixture() {
     CREATE TABLE private.work_taxonomy_review_batches_v1(owner_account_id uuid,source_review_id uuid,
       request_key uuid,purpose text,result jsonb,catalog_version bigint,plans jsonb,plans_digest text,review_digest text);
     CREATE TABLE private.worker_execution_mode_choices(worker_profile_id uuid PRIMARY KEY,worker_account_id uuid,
-      consent_source text,confirmed_at timestamptz,updated_at timestamptz,modes text[]);
+      consent_source text,confirmed_at timestamptz,updated_at timestamptz,modes text[],
+      CONSTRAINT valid_worker_execution_modes CHECK (modes=ARRAY['ON_SITE']::text[]
+        OR modes=ARRAY['REMOTE']::text[] OR modes=ARRAY['ON_SITE','REMOTE']::text[]));
     CREATE TABLE private.taxonomy_confirmed_worker_modes_v1(worker_account_id uuid,active boolean,
       source_review_id uuid,source_request_key uuid,category_id uuid,execution_scope text,
       confirmed_at timestamptz,handoff jsonb);
@@ -402,12 +404,12 @@ test('signed removal of the final Worker service revokes matching rights without
       (SELECT count(*)::int FROM public.fixture_agreements WHERE worker_account_id=$1) AS agreement_count,
       (SELECT count(*)::int FROM public.fixture_reputation WHERE worker_account_id=$1) AS reputation_count
       FROM public.app_profiles p
-      JOIN private.worker_execution_mode_choices m ON m.worker_profile_id=p.id
+      LEFT JOIN private.worker_execution_mode_choices m ON m.worker_profile_id=p.id
       JOIN private.work_taxonomy_worker_capabilities c ON c.worker_account_id=p.account_id
       JOIN private.taxonomy_confirmed_worker_modes_v1 old ON old.worker_account_id=p.account_id
       WHERE p.id=$2`, [account, profile])).rows[0];
     assert.deepEqual(state.skills, []);
-    assert.deepEqual(state.modes, []);
+    assert.equal(state.modes, null);
     assert.equal(state.excluded, true);
     assert.equal(state.allow_related_offers, false);
     assert.equal(state.active, false);
