@@ -8,61 +8,10 @@ const vm = require('node:vm');
 const ts = require('typescript');
 
 const source = fs.readFileSync(path.join(__dirname, '..', 'supabase/functions/uskoci-worker-interview/index.ts'), 'utf8');
-const parsed = ts.createSourceFile('worker.ts', source, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
-const functions = parsed.statements.filter(node => ts.isFunctionDeclaration(node)
-  && node.name?.text === 'finishReplyMessage');
-assert.equal(functions.length, 1, 'exercise the actual Worker finish reply handler');
-
-async function runtime() {
-  const { clarificationQuestion } = await import('../supabase/functions/_shared/conversationIntent.mjs');
-  const compiled = ts.transpileModule(functions.map(node => node.getText(parsed)).join('\n'), {
-    compilerOptions: { target: ts.ScriptTarget.ES2022 }, reportDiagnostics: true,
-  });
-  assert.deepEqual(compiled.diagnostics, []);
-  const scope = { clarificationQuestion };
-  vm.runInNewContext(compiled.outputText + '\nthis.finishReplyMessage = finishReplyMessage;', scope);
-  return scope;
-}
-
-test('Worker finish is model-owned; its natural acknowledgement is retained', async () => {
-  const { finishReplyMessage } = await runtime();
+test('Worker finish uses model-owned reply claims without a lexical text gate', () => {
   assert.doesNotMatch(source, /finishOnly\(/);
-  assert.match(source, /intentDecision\.intent\.kind === 'WORKER_FINISH'/);
-  const answer = 'U redu, sada možete pregledati svoje usluge i područje rada.';
-  assert.equal(finishReplyMessage(answer), answer);
-});
-
-test('a genuine follow-up question is kept while a false completed Save claim is blocked', async () => {
-  const { finishReplyMessage } = await runtime();
-  const natural = 'Još mi nedostaje područje rada. U kom gradu želite da radite?';
-  assert.equal(finishReplyMessage(natural), natural);
-  assert.equal(finishReplyMessage('Vaš profil je sačuvan. U kom gradu želite da radite?'),
-    'U kom gradu želite da radite?');
-  assert.equal(finishReplyMessage('Profil nije sačuvan. U kom gradu želite da radite?'),
-    'Profil nije sačuvan. U kom gradu želite da radite?');
-  const cyrillic = 'Хвала Вам. Да ли желите да проверите опис?';
-  assert.equal(finishReplyMessage(cyrillic), cyrillic);
-  assert.equal(finishReplyMessage('Profil još nije sačuvan; prvo ga pregledajte.'),
-    'Profil još nije sačuvan; prvo ga pregledajte.');
-  assert.equal(finishReplyMessage('Vaš profil je sačuvan.'),
-    'Pregledajte profil pre nego što potvrdite čuvanje ili aktivaciju.');
-  assert.equal(finishReplyMessage('U redu, sada radite samo na lokaciji.'),
-    'Pregledajte profil pre nego što potvrdite čuvanje ili aktivaciju.');
-});
-
-
-test('a safe negative statement cannot authorize a later false save or activation claim', async () => {
-  const { finishReplyMessage } = await runtime();
-  const safe = 'Profil još nije sačuvan niti aktiviran; prvo ga pregledajte.';
-  assert.equal(finishReplyMessage(safe), safe);
-  for (const message of [
-    'Profil nije sačuvan, ali je aktiviran.',
-    'Profil nije sačuvan. Vaše usluge su objavljene.',
-    'Профил није сачуван, али су услуге објављене.',
-    'Profil nije sačuvan, ali sam ga aktivirao.',
-    'Profil nisam sačuvala, ali sam ga aktivirala.',
-    'Профил није сачуван, али сада радите само на локацији.',
-  ]) assert.equal(finishReplyMessage(message), 'Pregledajte profil pre nego što potvrdite čuvanje ili aktivaciju.');
+  assert.doesNotMatch(source, /finishReplyMessage/);
+  assert.match(source, /intentDecision\.replyClaimed/);
 });
 
 test('semantic finish is Worker-only, read-only and keeps the client V1 hint', async () => {

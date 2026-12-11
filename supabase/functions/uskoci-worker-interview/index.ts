@@ -25,7 +25,7 @@ import { workerAreaRequestSchema, parseWorkerAreaRequests, resolveWorkerAreas } 
 import { restorePreparedCatalog, preparedCatalogEnvelope, loadFullCatalogTree, buildWorkerFullTreeTaxonomyProposals, runInBackground, fetchUnconsumedClarificationHint, persistClarificationHint, persistConsumeClarificationHint } from '../_shared/backgroundTaxonomyArchitect.mjs';
 import { INTERVIEW_INTENT_HEADER, INTERVIEW_INTENT_CAPABILITY, withConversationIntentSchema,
   takeConversationIntent, intentAllowsDomain, guardInterviewIntentOutput, conversationIntentHint,
-  workerServiceChangesSchema, workerServiceChangesInstruction, applyWorkerServiceChanges, guardWorkerBiographyOutput, clarificationQuestion } from '../_shared/conversationIntent.mjs';
+  workerServiceChangesSchema, workerServiceChangesInstruction, applyWorkerServiceChanges, guardWorkerBiographyOutput } from '../_shared/conversationIntent.mjs';
 import { workerConversationIntentInstruction } from '../_shared/workerConversationIntentInstruction.mjs';
 declare const Deno: { env: { get(name:string):string|undefined }; serve(handler:(request:Request)=>Promise<Response>):void };
 
@@ -127,24 +127,6 @@ For ON_SITE, ask for the city and area where the person WANTS TO WORK when that 
 ON_SITE patch.areaRequests is a COMPLETE list (any number of places, up to 200), preserving untouched areas. COUNTRY/RS: query="", radiusKm=null. REGION: query is one region code, radiusKm=null: RS-VO cela Vojvodina, RS-BG ceo Beograd (sve opštine), RS-SZ Šumadija i Zapadna Srbija, RS-JI Južna i Istočna Srbija, RS-BACKA Bačka, RS-BANAT Banat, RS-SREM Srem, or a district RS-01 Severnobački, 02 Srednjobanatski, 03 Severnobanatski, 04 Južnobanatski, 05 Zapadnobački, 06 Južnobački, 07 Sremski, 08 Mačvanski, 09 Kolubarski, 10 Podunavski, 11 Braničevski, 12 Šumadijski, 13 Pomoravski, 14 Borski, 15 Zaječarski, 16 Zlatiborski, 17 Moravički, 18 Raški, 19 Rasinski, 20 Nišavski, 21 Toplički, 22 Pirotski, 23 Jablanički, 24 Pčinjski okrug. Understand the meaning yourself (e.g. „po celoj Vojvodini“ = RS-VO, „Mačva“ = RS-08) and confirm it in the reply; regions and cities may be combined. CITY: nominative locality, radiusKm=null. RADIUS: locality + explicit 1–200 km. Novi Sad i Beograd = two CITY areas; i okolina needs km. When a same-name place was ambiguous and the person clarifies its municipality or nearby city, send query as "locality, municipality"; never invent the qualifier. Server resolves places: no coordinates/sourceRef/workAreas or simultaneous legacy patch.location. Places outside Serbia are not supported yet: explain and ask for Serbian places/all Serbia; never silently narrow or substitute a giant radius. Search radius changes do not remove service areas.
 bio is the public personal introduction, never matching evidence. Ask the final choice for a new description as above. When proposing or revising it, show ONE complete concise description in assistantMessage, ask whether it suits the user, safety=CLARIFY, omit patch.bio. Read the current user message in the owned conversation context: use WORKER_BIO and patch.bio only when the user explicitly accepts the actual proposed description, supplies their own complete description, or explicitly asks to clear it. Acceptance may be phrased naturally or refer to the proposal without repeating its words; use the accepted description from the conversation. A quoted example, an old description, silence, or a generic acknowledgement is not acceptance. If they request a change in their words rather than write the complete text, first show the revised proposal and seek confirmation. An explicit request to clear uses patch.bio="". No additional serviceChanges, mode, area, declaration or taxonomy edit on a WORKER_BIO turn. Existing description: never silently rewrite or delete it; if confirmed service scope changes and text becomes stale, offer a targeted revision for consent. Do not ask again when the choice is known or when the user declines. Do not invent credentials, clients, promises or personal facts. User-stated equipment, vehicle and experience may be mentioned as descriptive facts only; no new profile fields. Services in the description must agree with offered/classified work; clarify new offers separately and edit services only through serviceChanges. Only acknowledge a changed description when the user's explicit choice is in patch.bio; review and Save still require the existing signed confirmation.
 Omit retired availabilityChange, patch.availability and patch.location; no schedules in bio.`;
-}
-
-function finishReplyMessage(message: string): string {
-  // A finish utterance is not a Save command. Keep the model's own natural
-  // acknowledgement unless it falsely reports a completed server action or
-  // a mode/profile change that this finish-only turn cannot authorize.
-  const modeClaim = /(?:sada|od sada|сада|од сада)\s+(?:radite|nudite|pružate|pruzate|радите|нудите|пружате)(?![\p{L}\p{N}])/iu;
-  // A negative claim protects only its own verb (and an explicit "niti"
-  // continuation), never another positive claim elsewhere in the same reply.
-  const completed = /(?:sačuv(?:an|ao|ala|ali|ale)|sacuv(?:an|ao|ala|ali|ale)|aktivir(?:an|ao|ala|ali|ale)|objav(?:ljen|io|ila|ili|ile)|сачув(?:ан|ао|ала|али|але)|активир(?:ан|ао|ала|али|але)|објав(?:љен|ио|ила|или|иле))\p{L}*/iu.source;
-  const negated = new RegExp(String.raw`(?<![\p{L}\p{N}])(?:nije|nisu|nisam|nismo|није|нису|нисам|нисмо)\s+(?:još\s+|још\s+)?${completed}(?:\s+(?:niti|нити)\s+${completed})*`, 'giu');
-  const unsafe = (text: string) => modeClaim.test(text) || new RegExp(completed, 'iu').test(text.replace(negated, ''));
-  if (!unsafe(message)) return message;
-  // Only an actual unconfirmed claim justifies dropping the surrounding prose.
-  // A normal explanation followed by a genuine question stays untouched.
-  const question = clarificationQuestion(message);
-  if (question && !unsafe(question)) return question;
-  return 'Pregledajte profil pre nego što potvrdite čuvanje ili aktivaciju.';
 }
 
 export async function handleWorkerInterview(req: Request): Promise<Response> {
@@ -466,7 +448,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           if (finishRequested) {
             // The finish turn cannot authorize new facts or modes. The builder
             // carries previously owned choices into this review revision.
-            output={...output,patch:{},assistantMessage:finishReplyMessage(output.assistantMessage)};
+            output={...output,patch:{}};
             serviceModeChangesJson='[]';
             providerCapacityChangesJson='[]';
             serviceChangesValid=true;
@@ -486,7 +468,6 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
               output=bio.output; bioAuthorized=bio.authorized;
               if(isBio) {
                 servicePlan=[]; serviceModeChangesJson='[]'; providerCapacityChangesJson='[]'; taxonomyDecisions=[];
-                output={...output,assistantMessage:finishReplyMessage(output.assistantMessage)};
               }
             }
             const services=applyWorkerServiceChanges(output,servicePlan,context.candidate,input.text,intentDecision);
@@ -634,13 +615,19 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           && ['ALLOW','CLARIFY'].includes(output.safety)) {
           // This bounded correction changes prose only. Valid draft proposals
           // remain separate from the signed Save/activation operation.
+          const draftChangesAllowed=Object.keys(completionOutput.patch).length>0
+            || Array.isArray(completionOutput.providerCapacityChanges) && completionOutput.providerCapacityChanges.length>0
+            || typeof serviceModeChangesJson==='string' && serviceModeChangesJson!=='[]';
           const informed = await measureAiPhase('WORKER_INTENT_REPLY', () => technicalResultReply({apiKey:key,model,supabaseUrl:url,serviceRoleKey:service,
             accountId:account,clientRequestId:input.clientRequestId,history:context.messages,userText:input.text,
-            result:{operation:'INTERVIEW_INTENT',domain:'WORKER',...(intentAllowsChanges?{draftChangesAllowed:true}:{})},signal:completionSignal,
+            result:{operation:'INTERVIEW_INTENT',domain:'WORKER',...(draftChangesAllowed?{draftChangesAllowed:true}:{})},signal:completionSignal,
             recordUsage:(operationId,u)=>{void runInBackground(rpc('rpc_ai_test_record_usage_service',{p_operation_id:operationId,p_model:model,
               p_prompt_tokens:u.promptTokens,p_output_tokens:u.outputTokens,p_total_tokens:u.totalTokens},new AbortController().signal,3000).catch(()=>{}));}}));
           if (informed) completionOutput={...completionOutput,assistantMessage:informed};
-          else if(intentAllowsChanges)throw new Error('AI_REPLY_UNPERFORMED_ACTION');
+          else if (intentAllowsChanges) {
+            if (draftChangesAllowed) throw new Error('AI_REPLY_UNPERFORMED_ACTION');
+            completionOutput={...completionOutput,assistantMessage:'Radni profil nije promenjen. Možete ga pregledati pre potvrde čuvanja.'};
+          }
         }
         const completionArgs={...identity,p_attempt_id:claim.turn.attemptId,p_output:completionOutput,
           ...(taxonomyPlan ? {p_taxonomy_plan:taxonomyPlan} : {})};

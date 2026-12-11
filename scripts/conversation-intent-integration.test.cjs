@@ -943,7 +943,7 @@ test('production intake uses its own exact-project admission before one paid pro
 test('Worker actual Edge: finish-only keeps the exact owned mode and cannot invent a new mode', async () => {
   const text='Mislim da smo sve završili.',service='Lektura',retained=binding(service,'REMOTE',id(21),{required:false});
   const output=providerWorker('WORKER_FINISH',text,{
-    assistantMessage:'U redu, sada radite samo na lokaciji.',
+    assistantMessage:'U redu, sada možete pregledati usluge i područje rada.',claimsUnperformedAction:false,
     patch:{bio:'Izmišljena izmena',displayName:'Izmišljeno ime'},
     serviceChanges:[{action:'ADD',service:'Košenje trave',replacement:'',evidence:text}],
     serviceModeChangesJson:JSON.stringify([{service,modes:['ON_SITE']}]),
@@ -954,7 +954,7 @@ test('Worker actual Edge: finish-only keeps the exact owned mode and cannot inve
   assert.equal(result.events.at(-1)?.kind,'final',JSON.stringify({events:result.events,logs:result.logs}));
   assert.deepEqual(result.writes[0].args.p_output.patch,{});
   assert.deepEqual(planBindings(result),[retained]);
-  assert.doesNotMatch(result.writes[0].args.p_output.assistantMessage,/samo na lokaciji/);
+  assert.equal(result.writes[0].args.p_output.assistantMessage,output.assistantMessage);
   assertOnePaidAttempt(result);
 });
 
@@ -1034,17 +1034,33 @@ test('Worker actual Edge: finish-only preserves one genuine missing work-area qu
 test('Worker actual Edge: finishing never confirms Save or bypasses REVIEW', async () => {
   for(const safety of ['ALLOW','REVIEW']) {
     const text='Сачувај профил.',service='Lektura';
-    const output=providerWorker('WORKER_FINISH',text,{safety,assistantMessage:'Profil je sačuvan i aktiviran.',
+    const output=providerWorker('WORKER_FINISH',text,{safety,assistantMessage:'Profil je sačuvan i aktiviran.',claimsUnperformedAction:true,
       serviceModeChangesJson:'[]',taxonomyDecisions:[],
     });
+    const correctionReply='Profil nije sačuvan. Možete ga pregledati pre potvrde.';
     const result=await handlerHarness('WORKER',text,output,{singlePass:true,skills:[service],
-      serviceModeContext:modeContext([binding(service,'REMOTE',id(21),{required:false})]),catalog:mutationCatalog}).run();
+      serviceModeContext:modeContext([binding(service,'REMOTE',id(21),{required:false})]),catalog:mutationCatalog,
+      correctionReply}).run();
     assert.equal(result.events.at(-1)?.kind,'final',JSON.stringify({events:result.events,logs:result.logs}));
     assert.deepEqual(result.writes[0].args.p_output.patch,{});
     assert.equal(result.writes[0].args.p_output.safety,safety);
     assert.doesNotMatch(result.writes[0].args.p_output.assistantMessage,/Profil je sačuvan|aktiviran/);
-    assertOnePaidAttempt(result);
+    assert.equal(result.calls.filter(call=>/:(?:generateContent|streamGenerateContent)$/.test(call.name)).length,safety==='ALLOW'?2:1);
+    if(safety==='ALLOW') {
+      assert.equal(result.writes[0].args.p_output.assistantMessage,correctionReply);
+      const correction=result.calls.find(call=>call.name.endsWith(':generateContent')).args;
+      assert.match(JSON.stringify(correction.systemInstruction),/ova poruka nije izmenila radni profil/);
+    }
   }
+  const text='Hajde da završimo razgovor.';
+  const invalidCorrection=await handlerHarness('WORKER',text,providerWorker('WORKER_FINISH',text,{
+    assistantMessage:'Profil je sačuvan.',claimsUnperformedAction:true,serviceModeChangesJson:'[]',taxonomyDecisions:[]
+  }),{singlePass:true,skills:[],serviceModeContext:modeContext([]),catalog:mutationCatalog,
+    correctionReply:'Profil je sačuvan.',correctionClaimsSuccessfulSave:true}).run();
+  assert.equal(invalidCorrection.events.at(-1)?.kind,'final');
+  assert.deepEqual(invalidCorrection.writes[0].args.p_output.patch,{});
+  assert.equal(invalidCorrection.writes[0].args.p_output.assistantMessage,
+    'Radni profil nije promenjen. Možete ga pregledati pre potvrde čuvanja.');
 });
 
 for (const scope of ['saved','draft']) test(`Worker actual Edge: an unrelated edit preserves the latest ${scope} mode`,async()=>{
@@ -1242,13 +1258,15 @@ test('Worker actual Edge: biography consent has the same contract in compact and
   const bio='Diplomirao sam u Srbiji. Imam automobil.';
   const request='Predložite mi opis.',reply='Predlažem: „'+bio+'“ Da li Vam odgovara?',accept='Odgovara mi.';
   for(const mode of ['compact-v1','json-only-v1']){
+    const naturalReply='Sada radite na svom opisu; nova verzija je u nacrtu.';
     const result=await handlerHarness('WORKER',accept,providerWorker('WORKER_BIO',accept,{
-      assistantMessage:'U redu.',patch:{bio},serviceModeChangesJson:'[]',taxonomyDecisions:[]
+      assistantMessage:naturalReply,claimsUnperformedAction:false,patch:{bio},serviceModeChangesJson:'[]',taxonomyDecisions:[]
     }),{singlePass:true,skills:[service],catalog:mutationCatalog,serviceModeContext:modeContext([owned]),
       bio:'Stari opis.',env:{USKOCI_GEMINI_SCHEMA_MODE:mode},
       history:[{role:'USER',body:request},{role:'ASSISTANT',body:reply},{role:'USER',body:accept}]}).run();
     assert.equal(result.events.at(-1)?.kind,'final',JSON.stringify({mode,events:result.events,logs:result.logs}));
     assert.deepEqual(result.writes[0].args.p_output.patch,{bio});
+    assert.equal(result.writes[0].args.p_output.assistantMessage,naturalReply);
     assert.deepEqual(planBindings(result),[owned]);assertOnePaidAttempt(result);
     assert.equal(result.events.at(-1).conversationIntent.kind,'CONTINUE');
   }
