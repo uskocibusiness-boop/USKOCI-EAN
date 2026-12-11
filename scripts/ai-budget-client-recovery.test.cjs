@@ -127,9 +127,8 @@ function workerHarness(outcome = 'FAILED') {
   const useFocusEffect = callback => { const focused = React.useContext(Focus);
     React.useEffect(() => focused ? callback() : undefined, [focused, callback]); };
   const app = { currentState: 'active', addEventListener: (_type, fn) => { listeners.add(fn); return { remove: () => listeners.delete(fn) }; } };
-  const profile = { displayName: 'Milan', bio: '', skills: [], tools: [], vehicles: [], licenses: [], teamCapacity: 1,
-    workAreas: [], location: { city: '', operatingCountryCode: null, radiusKm: 1, approximatePosition: null },
-    availability: { timezone: 'Europe/Belgrade', availableNow: false, rules: [], windows: [] } };
+  const profile = { displayName: 'Milan', bio: '', skills: [], workAreas: [],
+    location: { city: '', operatingCountryCode: null, radiusKm: 1, approximatePosition: null } };
   const oldMessages = [{ id: id(10), role: 'USER', body: 'Moja prethodna poruka.', sequence: 1 },
     { id: id(11), role: 'ASSISTANT', body: 'Prethodni odgovor.', sequence: 2 }];
   let snapshot = { schemaVersion: 'WORKER_PROFILE_V1', accountId: ACCOUNT, conversationId: CONVERSATION, profileId: id(6),
@@ -137,6 +136,10 @@ function workerHarness(outcome = 'FAILED') {
     review: null, saved: null, messages: oldMessages, turn: null };
   let journalValue = null;
   const decoders = transport.load('src/data/workerAiClientService.ts');
+  // Validate before mounting: the route handles a rejected read as an error
+  // screen, which would otherwise obscure fixture drift as a missing chat.
+  assert.ok(decoders.decodeWorkerAiSnapshot(snapshot, ACCOUNT, CONVERSATION),
+    'initial Worker fixture must satisfy the active snapshot contract');
   const api = {
     read: async () => { calls.push('read'); const decoded = decoders.decodeWorkerAiSnapshot(snapshot, ACCOUNT, CONVERSATION);
       assert.ok(decoded, 'read fixture must pass the actual receipt decoder'); return ok(decoded); },
