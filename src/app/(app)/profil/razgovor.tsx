@@ -99,9 +99,10 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
   // later conversation turn retires the review; returning to review must not
   // silently turn a deliberate "keep draft" back into activation.
   const activationChoice=useRef<{conversationId:string;activate:boolean}|null>(null);
-  const [activationShown,setActivationShown]=useState<{conversationId:string;activate:boolean}|null>(null);
+  const [activationShown,setActivationShown]=useState<{conversationId:string;activate:boolean;seenReviewId?:string}|null>(null);
   const rememberActivation=useCallback((choice:{conversationId:string;activate:boolean})=>{activationChoice.current=choice;
-    setActivationShown(shown=>shown?.conversationId===choice.conversationId&&shown.activate===choice.activate?shown:choice);},[]);
+    setActivationShown(shown=>shown?.conversationId===choice.conversationId&&shown.activate===choice.activate?shown
+      :{...choice,seenReviewId:shown?.conversationId===choice.conversationId?shown.seenReviewId:undefined});},[]);
   const [preparationIssue,setPreparationIssue]=useState<{conversationId:string;revision:number;message:string}|null>(null);
   const [turnIssue,setTurnIssue]=useState<{conversationId:string;message:string}|null>(null);
   // Leaving, or the app going to the background, makes an open question stale (its answer checks canAct), so it goes too.
@@ -242,11 +243,14 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
   },[invalid,owns,openKey,accountId,activationRequest,setPending,rememberActivation]);
   const editor=useOwnedEditor(read);useSyncRef(refreshRef,editor.refresh);
   const data=editor.data;
+  // Keep the signed choice with the render that displays it, so a later turn can retire the review
+  // without silently changing the person's earlier activation decision.
+  if(data?.review&&activationShown?.seenReviewId!==data.review.reviewId)
+    setActivationShown({conversationId:data.conversationId,activate:data.review.activate,seenReviewId:data.review.reviewId});
   useEffect(()=>{
-    if(data?.review)rememberActivation({conversationId:data.conversationId,activate:data.review.activate});
+    if(data?.review)activationChoice.current={conversationId:data.conversationId,activate:data.review.activate};
   },[data?.conversationId,data?.review]);
   const reviewNeedsRestart=!!rejectedReviewId&&data?.review?.reviewId===rejectedReviewId&&!data.saved;
-  useEffect(()=>{if(data&&data.review?.reviewId!==rejectedReviewId)setRejectedReviewId(null);},[data?.review?.reviewId,rejectedReviewId]);
   const reviewHasExpired=useReviewExpiry(data?.review&&!data.saved?data.review.expiresAt:null);
   // A return to foreground starts a new command owner. In particular, a pending
   // account-name patch must not revive Send before its abort controller exists.
@@ -575,10 +579,6 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
       ?'Pregled više nije aktuelan. Proverite razgovor pre nastavka.':null;
   const conversationError=editor.error??(turnIssue?.conversationId===data.conversationId?turnIssue.message:null);
   // The "+" selects a topic for the same conversation. Only an explicit message changes the proposal.
-  const openPart=(next:WorkerAiPart)=>{
-    if(!canAct()||!enabled||!writable)return;
-    correctPart(next);
-  };
   return <><AiConversationShell conversationKey={data.conversationId} title="Radni profil" questionFocus initialInputMode="voice"
     correction={correction&&writable?{...correction,onDismiss:()=>{if(canAct()&&enabled)setCorrection(null);}}:undefined}
     cardPlacement="end"
@@ -653,8 +653,10 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
         disabled:!enabled,subtitle:unavailableNow??'Povratak čuva razgovor. Napušten razgovor više ne možete da nastavite.',
         onPress:abandon}]:[]),
     ]}/>:null}
-    {adding?<ActionSheet label="Dodajte podatke" onClose={()=>setAdding(false)} actions={([
-      ['skills','tasks'],['area','pin'],
-    ] as const).map(([key,icon])=>({key,icon,label:key==='area'?'Područje rada':WORKER_PART_TITLE[key],disabled:!enabled||!writable,subtitle:unavailableNow,
-      onPress:()=>openPart(key)}))}/>:null}</>;
+    {adding?<ActionSheet label="Dodajte podatke" onClose={()=>setAdding(false)} actions={[
+      {key:'skills',icon:'tasks',label:WORKER_PART_TITLE.skills,disabled:!enabled||!writable,subtitle:unavailableNow,
+        onPress:()=>correctPart('skills')},
+      {key:'area',icon:'pin',label:'Područje rada',disabled:!enabled||!writable,subtitle:unavailableNow,
+        onPress:()=>correctPart('area')},
+    ]}/>:null}</>;
 }
