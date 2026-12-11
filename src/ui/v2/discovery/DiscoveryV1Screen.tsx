@@ -98,6 +98,7 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
   ), [props.source, kept, currentNow, optionalCommit]);
   const warmStart = !!kept && coordinator === kept.coordinator;
   const [state, setState] = useState<DiscoveryV1RouteSnapshot | null>(() => warmStart ? coordinator.snapshot() : null);
+  const persistedView = useRef(warmStart && state?.view ? JSON.stringify(state.view) : null);
   const [loading, setLoading] = useState(!warmStart), [error, setError] = useState(false);
   // "Za mene" was refused (no active work profile): the switch is back off and the screen says why, once, until the person closes it.
   const [forMeRefused, setForMeRefused] = useState(false);
@@ -114,24 +115,42 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
     if (!live()) return;
     const next = coordinator.snapshot();
     setState(next);
-    if (next.view) persistRef.current(next.view);
+    if (next.view) {
+      const key = JSON.stringify(next.view);
+      if (persistedView.current !== key) { persistedView.current = key; persistRef.current(next.view); }
+    }
   }, [coordinator, live]);
   useInsertionEffect(() => { optionalCommit.set(commit); });
 
   const execute = useCallback(async (action: () => Promise<unknown>, busy = false, publishPending = false) => {
     if (!live()) return;
     if (busy && live()) { setLoading(true); setError(false); }
+    let publishCompletion = true;
+    let publishedStart = false;
+    let transientStart = false;
     await settleAfter(async () => {
       const outcome = await attemptRun(async () => {
+        const before = publishPending ? coordinator.snapshot() : null;
         const pending = action();
         // Only replacement/paging actions publish their start. Pin feedback deliberately keeps
         // the halo in its own frame before the known card, even while another read is pending.
-        if (publishPending) commit();
+        if (before) {
+          const started = coordinator.snapshot();
+          transientStart = started.replacing !== before.replacing || started.loadingMore !== before.loadingMore
+            || started.screen.mapRead !== before.screen.mapRead;
+          if (transientStart || JSON.stringify(started.view) !== JSON.stringify(before.view)) {
+            publishedStart = true;
+            commit();
+          }
+        }
         return await pending;
       });
       if (!outcome.threw) {
+        const kind = (outcome.value as { kind?: string } | undefined)?.kind;
+        if ((kind === 'noop' || kind === 'stale') && !transientStart) { publishCompletion = false; return; }
+        if (kind === 'passive' && publishedStart && !transientStart) { publishCompletion = false; return; }
         // A read that failed keeps the error state until a later read APPLIES: a passive or superseded action proves nothing.
-        if (live() && (outcome.value as { kind?: string } | undefined)?.kind === 'applied') setError(false);
+        if (live() && kind === 'applied') setError(false);
         return;
       }
       const failure = outcome.error;
@@ -142,9 +161,9 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
       }
     }, () => {
       if (busy && live()) setLoading(false);
-      commit();
+      if (publishCompletion) commit();
     });
-  }, [commit, live, refusal]);
+  }, [commit, coordinator, live, refusal]);
 
   // MAP has its own status. Only anchor recovery that actually accepted a new PAGE can clear a list failure.
   const executeMap = useCallback(async (action: () => Promise<unknown>) => {
@@ -319,6 +338,7 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
     void execute(async () => {
       const result = await reading;
       applied = (result.kind === 'TASK' || result.kind === 'PLACE') && result.applied;
+      return result;
     }).then(() => {
       if (!live()) return;
       const latest = tap.current;
@@ -361,7 +381,7 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
     if (searchTimer.current) clearTimeout(searchTimer.current);
     searchTimer.current = setTimeout(() => {
       if (generation !== searchGeneration.current || !live()) return;
-      void execute(async () => { await coordinator.previewSearch(draft, mapArea); });
+      void execute(() => coordinator.previewSearch(draft, mapArea));
     }, SEARCH_SETTLE_MS);
   }, [coordinator, execute, live]);
   const onNextSearchPlaces = useCallback(() => {
