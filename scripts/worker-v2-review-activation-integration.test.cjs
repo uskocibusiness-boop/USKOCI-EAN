@@ -12,6 +12,7 @@ const snapshotDir = path.join(root, 'supabase/schema/current');
 const packageSql = fs.readFileSync(path.join(sqlDir, 'worker_v2_review_activation_integrated_20261211.candidate.sql'), 'utf8');
 const integrated = packageSql.replace(/DO \$source_only\$ BEGIN[\s\S]*?END \$source_only\$;/, '');
 const stages = [
+  ['export', 'private.data_export_worker_candidate_v5__27b8d16c4e993446.sql'],
   ['source', 'private.worker_ai_source__fb621adc7cf28b31.sql'],
   ['initial', 'private.worker_ai_initial__d5eb6a31064585a6.sql'],
   ['context', 'private.worker_ai_service_mode_context_v1__6a538c502ed8e737.sql'],
@@ -126,9 +127,15 @@ async function fixture() {
 
 async function installSnapshot(db) {
   const sql = stageSql();
+  for (const file of [
+    'private.data_export_scalar_v5__0ebf4e5bf2abaab8.sql',
+    'private.data_export_array_v5__be882fbd14e7900c.sql',
+    'private.data_export_worker_areas_v5__31e5134f117e3af6.sql',
+  ]) await db.exec(fs.readFileSync(path.join(snapshotDir, file), 'utf8'));
   await db.exec(fs.readFileSync(path.join(snapshotDir,
     'private.worker_remote_review_ready_v1__e33117382d84e797.sql'), 'utf8'));
   for (const stage of sql) await db.exec(stage.original);
+  await db.exec('REVOKE ALL ON FUNCTION private.data_export_worker_candidate_v5(jsonb) FROM PUBLIC');
 }
 
 test('staged typed projection, ordinary review, confirmed review and activation replay together', async () => {
@@ -152,6 +159,9 @@ test('staged typed projection, ordinary review, confirmed review and activation 
     await db.exec(integrated);
     const initial = (await db.query('SELECT private.worker_ai_initial($1) AS doc', [account])).rows[0].doc;
     assert.deepEqual(Object.keys(initial).sort(), ['bio','displayName','location','skills','workAreas']);
+    const exported = (await db.query('SELECT private.data_export_worker_candidate_v5($1::jsonb) AS doc',
+      [JSON.stringify({ ...initial, tools: ['retired'], availability: { availableNow: true } })])).rows[0].doc;
+    assert.deepEqual(Object.keys(exported).sort(), ['bio','displayName','location','skills','workAreas']);
     const appOffer = (await db.query(`SELECT pg_get_functiondef(
       'public.rpc_worker_service_from_application(uuid,uuid,uuid,integer,boolean,text[],text,integer,uuid,text)'::regprocedure) AS sql`)).rows[0].sql;
     assert.doesNotMatch(appOffer, /equipmentPolicy|PRESERVE_LEGACY_NO_WRITE_V1/);
@@ -222,6 +232,9 @@ test('unexpected helper caller aborts the integrated transaction before retireme
     assert.equal((await db.query(`SELECT md5(pg_get_functiondef(
       'public.rpc_prepare_worker_ai_review_taxonomy(uuid,integer,boolean)'::regprocedure)) AS digest`)).rows[0].digest,
     '849ab0e7a7234886df50419867e7db93');
+    assert.equal((await db.query(`SELECT md5(pg_get_functiondef(
+      'private.data_export_worker_candidate_v5(jsonb)'::regprocedure)) AS digest`)).rows[0].digest,
+    'dab482e2cf98b49813d13e79e9898db2', 'later Worker failure must roll the export replacement back too');
   } finally { await db.close(); }
 });
 
@@ -254,5 +267,21 @@ test('Save preimage drift aborts the package before any V2 replacement', async (
     '849ab0e7a7234886df50419867e7db93');
     assert.notEqual((await db.query("SELECT to_regprocedure('private.worker_remote_review_ready_v1(jsonb)') AS oid")).rows[0].oid,
       null);
+  } finally { await db.close(); }
+});
+
+test('export privilege drift aborts the whole Worker package without replacing functions', async () => {
+  const db = await fixture();
+  try {
+    await installSnapshot(db);
+    await db.exec('GRANT EXECUTE ON FUNCTION private.data_export_worker_candidate_v5(jsonb) TO PUBLIC');
+    await assert.rejects(db.exec(integrated), /WORKER_V2_EXPORT_METADATA_MISMATCH/);
+    await db.exec('ROLLBACK');
+    assert.equal((await db.query(`SELECT md5(pg_get_functiondef(
+      'public.rpc_prepare_worker_ai_review_taxonomy(uuid,integer,boolean)'::regprocedure)) AS digest`)).rows[0].digest,
+    '849ab0e7a7234886df50419867e7db93');
+    assert.equal((await db.query(`SELECT md5(pg_get_functiondef(
+      'private.data_export_worker_candidate_v5(jsonb)'::regprocedure)) AS digest`)).rows[0].digest,
+    'dab482e2cf98b49813d13e79e9898db2');
   } finally { await db.close(); }
 });

@@ -6,6 +6,11 @@
 -- Worker initial/review/Save carry only active profile facts; typed-only
 -- context precedes its V2 projection/review callers, then Save follows activation.
 -- V1 Save receipt replay is retired.
+-- R10 Worker export uses the same five active profile fields, including for
+-- historical candidate JSON. This projection does not mutate stored rows or
+-- grant an export. worker_v2_export_projection_20261211.rollback.sql restores
+-- only this export segment; compose it with the rest of this package's exact
+-- rollback before qualification/deployment. Neither file reopens R10 gates.
 -- Retires only private.worker_remote_review_ready_v1 after its three external
 -- callers below are replaced; all other V1 helpers remain pending wider work.
 DO $source_only$ BEGIN
@@ -55,6 +60,56 @@ DO $preimage$ BEGIN
     RAISE EXCEPTION 'CATALOG_TREE_V2_REQUIRED';
   END IF;
 END $preimage$;
+
+DO $worker_export_preflight$ BEGIN
+  IF md5(pg_get_functiondef('private.data_export_worker_candidate_v5(jsonb)'::regprocedure))
+      IS DISTINCT FROM 'dab482e2cf98b49813d13e79e9898db2' THEN
+    RAISE EXCEPTION 'WORKER_V2_EXPORT_PREIMAGE_MISMATCH';
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM pg_proc p
+      WHERE p.oid='private.data_export_worker_candidate_v5(jsonb)'::regprocedure
+        AND p.proowner='postgres'::regrole
+        AND p.proacl::text='{postgres=X/postgres}'
+        AND NOT p.prosecdef AND NOT p.proisstrict AND p.provolatile='i'
+        AND p.proconfig=ARRAY['search_path=pg_catalog']::text[]) THEN
+    RAISE EXCEPTION 'WORKER_V2_EXPORT_METADATA_MISMATCH';
+  END IF;
+END $worker_export_preflight$;
+
+CREATE OR REPLACE FUNCTION private.data_export_worker_candidate_v5(v jsonb)
+ RETURNS jsonb
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'pg_catalog'
+AS $function$
+ select jsonb_build_object(
+   'displayName',private.data_export_scalar_v5(v->'displayName','string'),
+   'bio',private.data_export_scalar_v5(v->'bio','string'),
+   'skills',private.data_export_array_v5(v->'skills','string'),
+   'workAreas',private.data_export_worker_areas_v5(v->'workAreas'),
+   'location',jsonb_build_object(
+     'operatingCountryCode',private.data_export_scalar_v5(v#>'{location,operatingCountryCode}','string'),
+     'city',private.data_export_scalar_v5(v#>'{location,city}','string'),
+     'radiusKm',private.data_export_scalar_v5(v#>'{location,radiusKm}','number'),
+     'approximatePosition',jsonb_build_object(
+       'latitude',private.data_export_scalar_v5(v#>'{location,approximatePosition,latitude}','number'),
+       'longitude',private.data_export_scalar_v5(v#>'{location,approximatePosition,longitude}','number'))));
+$function$;
+
+DO $worker_export_postflight$ BEGIN
+  IF md5(pg_get_functiondef('private.data_export_worker_candidate_v5(jsonb)'::regprocedure))
+      IS DISTINCT FROM '01ce86010f5c31e1ab1e0c7f9825b1fd' THEN
+    RAISE EXCEPTION 'WORKER_V2_EXPORT_POSTIMAGE_MISMATCH';
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM pg_proc p
+      WHERE p.oid='private.data_export_worker_candidate_v5(jsonb)'::regprocedure
+        AND p.proowner='postgres'::regrole
+        AND p.proacl::text='{postgres=X/postgres}'
+        AND NOT p.prosecdef AND NOT p.proisstrict AND p.provolatile='i'
+        AND p.proconfig=ARRAY['search_path=pg_catalog']::text[]) THEN
+    RAISE EXCEPTION 'WORKER_V2_EXPORT_METADATA_MISMATCH';
+  END IF;
+END $worker_export_postflight$;
 
 -- Only persisted facts that this conversation can edit or relies on for
 -- activation make a review stale. The old whole-row witness also included
