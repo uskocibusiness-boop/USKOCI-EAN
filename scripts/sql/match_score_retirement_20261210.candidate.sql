@@ -1,8 +1,11 @@
 -- SOURCE-ONLY CANDIDATE. Compose with the final R10 whole-schema source rebaseline before promotion.
 -- Removes the unused numeric worker ranking and score storage; keeps admission,
 -- safety, calendar, user push consent, stable-keyset dispatch, and deduplication.
--- Rebase any later dispatch writer candidate before use; the current source snapshot
--- has no score-column dependents beyond the writer. RESTRICT keeps unknown dependents safe.
+-- This is the single dispatch writer for score retirement and direct notification
+-- copy. The earlier copy-only writer targeted the old preimage and inserted score
+-- columns; its preimage hash cannot qualify this combined definition.
+-- The current source snapshot has no score-column dependents beyond the writer.
+-- RESTRICT keeps unknown dependents safe.
 DO $source_only$ BEGIN RAISE EXCEPTION 'MATCH_SCORE_RETIREMENT_SOURCE_ONLY_R10_REBASELINE_REQUIRED'; END $source_only$;
 BEGIN;
 
@@ -158,7 +161,7 @@ begin
         p_recipient => c.uid, p_role => 'WORKER',
         p_event_type => 'OPPORTUNITY_AVAILABLE',
         p_entity_type => 'NEED', p_entity_id => n.id, p_entity_version => n.revision,
-        p_title => 'Nova prilika koja može da Vam odgovara',
+        p_title => 'Pojavio se novi zadatak za Vas',
         p_body => left(n.title,140),
         p_dedupe_key => 'opp:'||n.id::text||':'||n.revision::text||':'||c.uid::text,
         p_urgency => 'NORMAL',

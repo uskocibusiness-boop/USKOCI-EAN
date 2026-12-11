@@ -86,9 +86,10 @@ test('owned legacy notification writers have final copy before the translator is
   assert.ok(reviewV2);
   assert.doesNotMatch(reviewV2, /Dobili ste ocenu za zavr.*chr\(353\)/);
   assert.match(reviewV2, /Stigla je ocena za završen Dogovor\./);
-  const dispatch = fs.readFileSync(path.join(__dirname, 'sql', 'dispatch_notification_copy_direct_20261210.candidate.sql'), 'utf8');
+  const dispatch = fs.readFileSync(path.join(__dirname, 'sql', 'match_score_retirement_20261210.candidate.sql'), 'utf8');
   assert.match(dispatch, /p_title\s*=>\s*'Pojavio se novi zadatak za Vas'/);
   assert.doesNotMatch(dispatch, /Nova prilika koja može da Vam odgovara/);
+  assert.doesNotMatch(dispatch, /dispatch_round_id,match_score,score_components/);
   assert.match(sql, /drop function private\.in_quiet_hours\(public\.notification_preferences\);/);
   assert.match(sql, /drop function private\.notification_copy_v5\(text\);\s*$/);
 });

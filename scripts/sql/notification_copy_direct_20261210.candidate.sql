@@ -1,4 +1,5 @@
--- SOURCE-ONLY SQL package. Apply after the current notification and agreement definitions, and the dispatch package that writes its final title directly.
+-- SOURCE-ONLY SQL package. Compose after match_score_retirement_20261210.candidate.sql,
+-- whose single dispatch writer owns the final opportunity title directly.
 -- Writers own their final Serbian copy; emit_event only owns durable event and delivery semantics.
 -- CREATE OR REPLACE preserves existing EXECUTE grants and ownership for each existing function.
 

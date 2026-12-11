@@ -13,6 +13,9 @@ assert.equal(candidate.split(sourceFence).length,2);
 const calendar = readFileSync(join(root, 'supabase/schema/current/private.match_detail_for_calendar_interval__a7540ffc5bad2e38.sql'), 'utf8');
 const detail = readFileSync(join(root, 'supabase/schema/current/private.match_detail__09da690b8179782a.sql'), 'utf8');
 const candidates = readFileSync(join(root, 'supabase/schema/current/private.dispatch_candidates_v2__f1bd00c24a69d86c.sql'), 'utf8');
+const notificationCopy = readFileSync(join(__dirname, 'sql/notification_copy_direct_20261210.candidate.sql'), 'utf8');
+const emitEvent = notificationCopy.match(/CREATE OR REPLACE FUNCTION private\.emit_event[\s\S]*?\$function\$;/)?.[0];
+assert.ok(emitEvent);
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const need = id(1), requester = id(2), allowedAccount = id(3), blockedAccount = id(4);
 const allowedProfile = id(13), blockedProfile = id(14);
@@ -71,7 +74,15 @@ test('manual admission, calendar safety and real wave writer survive score retir
         budget_source text,status text,deadline_at timestamptz,stop_reason text);
       create table private.marketplace_config(key text primary key,value jsonb);
       insert into private.marketplace_config values('match_v1_dispatch','{"validMinutes":60,"workerNotifyPerTransaction":50}');
-      create table private.probe_events(recipient uuid,dedupe_key text unique,payload jsonb);
+      create table public.notification_preferences(user_id uuid,role_context text,in_app_enabled boolean,
+        push_enabled boolean,opportunities_enabled boolean,responses_enabled boolean,dogovor_enabled boolean,
+        execution_enabled boolean,recovery_enabled boolean,account_enabled boolean,quiet_hours_enabled boolean);
+      create table public.user_activity_events(id uuid primary key default gen_random_uuid(),
+        recipient_user_id uuid,recipient_role text,event_type text,entity_type text,entity_id uuid,
+        entity_version integer,urgency text,payload jsonb,dedupe_key text unique);
+      create table public.notification_deliveries(event_id uuid,recipient_user_id uuid,recipient_role text,
+        channel text,priority text,state text,suppression_reason text,title text,body text,
+        dedupe_key text unique,expires_at timestamptz);
       create function private.worker_need_fit_v1(nid uuid,pid uuid,first_refusal boolean)
         returns jsonb language sql stable as $$
         select jsonb_build_object('matches', p.account_id <> '${blockedAccount}'::uuid,
@@ -96,11 +107,12 @@ test('manual admission, calendar safety and real wave writer survive score retir
         returns boolean language sql stable as $$select true$$;
       create function extensions.st_dwithin(text,text,numeric)
         returns boolean language sql stable as $$select true$$;
-      create function private.emit_event(p_recipient uuid,p_role text,p_event_type text,p_entity_type text,
-        p_entity_id uuid,p_entity_version integer,p_title text,p_body text,p_dedupe_key text,
-        p_urgency text,p_payload jsonb,p_expires_at timestamptz)
-        returns void language sql as $$insert into private.probe_events values(p_recipient,p_dedupe_key,p_payload) on conflict do nothing$$;
+      create function private.category_of_event(text) returns text language sql immutable
+        as $$select 'opportunities'::text$$;
+      create function private.push_preference_suppression_v1(uuid,text,text,timestamptz)
+        returns text language sql stable as $$select 'PUSH_OFF'::text$$;
     `);
+    await db.exec(emitEvent);
     await db.exec(currentDetail + ';');
     await db.query(`insert into public.needs(id,requester_account_id,execution_location_mode,status,required_slots,revision,title)
       values($1,$2,'STATIONARY','PUBLISHED',1,1,'Pomoć')`, [need,requester]);
@@ -139,7 +151,11 @@ test('manual admission, calendar safety and real wave writer survive score retir
     const wave = async () => (await db.query('select private.dispatch_next_wave($1) v',[need])).rows[0].v;
     assert.equal((await wave()).inserted,1);
     assert.deepEqual((await db.query('select worker_account_id from public.opportunity_deliveries')).rows,[{worker_account_id:allowedAccount}]);
-    assert.equal((await db.query('select count(*)::int n from private.probe_events')).rows[0].n,1);
+    assert.deepEqual((await db.query('select recipient_user_id,channel,state,title,body from public.notification_deliveries order by channel')).rows,[
+      {recipient_user_id:allowedAccount,channel:'IN_APP',state:'CREATED',title:'Pojavio se novi zadatak za Vas',body:'Pomoć'},
+      {recipient_user_id:allowedAccount,channel:'PUSH',state:'SUPPRESSED',title:'Pojavio se novi zadatak za Vas',body:'Pomoć'},
+    ]);
+    assert.equal((await db.query('select count(*)::int n from public.user_activity_events')).rows[0].n,1);
     assert.equal((await wave()).inserted,0);
     assert.equal((await db.query('select count(*)::int n from public.opportunity_deliveries')).rows[0].n,1);
   } finally { await db.close(); }
