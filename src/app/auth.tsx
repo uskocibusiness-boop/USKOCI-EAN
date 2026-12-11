@@ -174,21 +174,20 @@ export default function AuthScreen() {
   const handledRouteForm = useRef(params.form);
   const consumeRouteForm = useEffectEvent(() => {
     if (handledRouteForm.current === params.form) return;
-    handledRouteForm.current = params.form;
-    if (params.form !== 'login' && params.form !== 'recovery') return;
+    if (params.form !== 'login' && params.form !== 'recovery') { handledRouteForm.current = params.form; return; }
     // Native query parameters may arrive after mount; warm links also reuse
     // this screen. Consume each change once, without interrupting an Auth write
     // or replaying the parameter over a form the person selected themselves.
-    commands.changeForm(() => {
+    if (commands.changeForm(() => {
       setPreparedIntent(null);
       setRezim('LOGIN');
       setFaza(params.form === 'recovery' ? 'RECOVERY' : 'EMAIL');
       setLozinka(''); clearFeedback();
       setOtvoren(true);
-    });
+    })) handledRouteForm.current = params.form;
   });
   // The same triggers as before; the body reads the values of the render that runs it (WI-40).
-  useEffect(() => { consumeRouteForm(); }, [params.form, commands.changeForm]);
+  useEffect(() => { consumeRouteForm(); }, [params.form, commands.changeForm, commands.busy]);
 
   // One step back, for the arrow and for the phone's Back: any step after the form returns to the sign-in form, and the form
   // itself, in either mode (they are two sides of one screen), closes the sheet and shows the entry again.
