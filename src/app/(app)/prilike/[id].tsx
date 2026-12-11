@@ -78,12 +78,15 @@ export default function PrilikaDetaljiEkran() {
   const reliabilityPercent = reliability?.kind === 'percent' ? reliability.percent : null;
   const scopeRef = useRef<ActionScope | null>(null);
   const [busy, setBusy] = useState(false);
+  const [profileState, setProfileState] = useState<{ key: string; profileId: string; view: PublicProfileState } | null>(null);
+  const profileRequest = useRef(0);
 
   useFocusEffect(useCallback(() => {
     const scope: ActionScope = { id, accountId, accountRevision, busy: false, refreshing: false };
     scopeRef.current = scope;
     setBusy(false);
-    return () => { if (scopeRef.current === scope) scopeRef.current = null; };
+    return () => { if (scopeRef.current === scope) scopeRef.current = null;
+      profileRequest.current++; setProfileState(null); };
   }, [id, accountId, accountRevision]));
 
   function currentScope() {
@@ -127,20 +130,19 @@ export default function PrilikaDetaljiEkran() {
 
   // Owner decision 3 (2026-09-16): the requester's public profile is a sheet over the
   // existing `javniProfil` read; opened only by an explicit press, retired with the scope.
-  const [requesterProfile, setRequesterProfile] = useState<PublicProfileState>(null);
-  const profileRequest = useRef(0);
-  useEffect(() => { profileRequest.current++; setRequesterProfile(null); }, [id, accountId, accountRevision]);
-  useEffect(() => () => { profileRequest.current++; }, []);
+  const profileKey = JSON.stringify([id, accountId, accountRevision]);
+  const requesterProfile = profileState?.key === profileKey && (!fresh || profileState.profileId === fresh.narucilacProfilId)
+    ? profileState.view : null;
   function openRequesterProfile() {
     const scope = currentScope();
     if (!scope || !fresh || resource.data?.request !== readRequest.current || requesterProfile?.loading) return;
     const request = ++profileRequest.current, profileId = fresh.narucilacProfilId;
     // An error from the "···" attempt belongs to the task: the profile opens without it, before anything is pressed there.
     setSafetyError(null);
-    setRequesterProfile({ loading: true, data: null });
+    setProfileState({ key: profileKey, profileId, view: { loading: true, data: null } });
     void izvor.javniProfil(profileId)
-      .then(value => { if (request === profileRequest.current && currentScope()) setRequesterProfile({ loading: false, data: value?.profilId === profileId ? value : null }); })
-      .catch(() => { if (request === profileRequest.current && currentScope()) setRequesterProfile({ loading: false, data: null }); });
+      .then(value => { if (request === profileRequest.current && currentScope()) setProfileState({ key: profileKey, profileId, view: { loading: false, data: value?.profilId === profileId ? value : null } }); })
+      .catch(() => { if (request === profileRequest.current && currentScope()) setProfileState({ key: profileKey, profileId, view: { loading: false, data: null } }); });
   }
   // F05: the poster is a person, not a profile; the server resolves the target before bezbednost opens.
   const safetyEntry = useSafetyEntry(fresh?.narucilacProfilId, { needId: fresh?.id ?? null });
@@ -158,7 +160,7 @@ export default function PrilikaDetaljiEkran() {
   }, [safetyEntry?.busy, safetyEntry?.error]);
   useFocusEffect(useCallback(() => { setSafetyError(null); }, [setSafetyError]));
   const safety = safetyEntry ? { ...safetyEntry, error: safetyError } : undefined;
-  function closeRequesterProfile() { profileRequest.current++; setRequesterProfile(null); setSafetyError(null); }
+  function closeRequesterProfile() { profileRequest.current++; setProfileState(null); setSafetyError(null); }
 
   return <PublicNeedPresentation key={`${accountId}:${accountRevision}:${id}`}
     qa={fresh && !resource.loading && !resource.error && questions.state.phase !== 'idle' ? <TaskQaInline key={`${accountId}:${accountRevision}:${fresh.id}`} state={questions.state}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 import type { JavniProfilProjekcija, RadnikProfilProjekcija } from '../../contracts/projections';
 import { sesijaSada, useSesija } from '../../store/sesija';
@@ -56,9 +56,10 @@ export default function Profil() {
   const confirmation = useConfirmSheet(), retireConfirmation = confirmation.close;
   // "Kako te drugi vide" (Airbnb's standard): the person's own public profile, as a sheet over this screen. Opened only by an explicit
   // press and retired with the focus and the account, like every sheet of a read that can arrive late.
-  const [publicView, setPublicView] = useState<PublicProfileState>(null);
+  const [publicState, setPublicState] = useState<{ scope: ActionScope; view: PublicProfileState } | null>(null);
   const publicRequest = useRef(0);
-  useEffect(() => { publicRequest.current++; setPublicView(null); }, [accountId, accountRevision]);
+  const publicView = publicState?.scope === renderedScope && renderedScope?.accountId === accountId &&
+    renderedScope.accountRevision === accountRevision ? publicState.view : null;
 
   useFocusEffect(useCallback(() => {
     const scope: ActionScope | null = accountId ? { accountId, accountRevision, busy: false } : null;
@@ -68,7 +69,7 @@ export default function Profil() {
     setLogoutError(false);
     return () => { if (actionScope.current === scope) actionScope.current = null;
       if (logoutQuestion.current === scope) logoutQuestion.current = null;
-      retireConfirmation(); publicRequest.current++; setPublicView(null); };
+      retireConfirmation(); publicRequest.current++; setPublicState(null); };
   }, [accountId, accountRevision, retireConfirmation]));
 
   function isCurrent(scope: ActionScope) {
@@ -147,14 +148,14 @@ export default function Profil() {
     const scope = renderedScope, profileId = publicProfileId;
     if (!scope || scope.busy || logoutQuestion.current || !isCurrent(scope) || !profileId || publicView?.loading) return;
     const request = ++publicRequest.current;
-    setPublicView({ loading: true, data: null });
+    setPublicState({ scope, view: { loading: true, data: null } });
     const settle = (data: JavniProfilProjekcija | null, notFound = false) => {
-      if (request === publicRequest.current && isCurrent(scope)) setPublicView({ loading: false, data, ...(notFound ? { notFound: true } : {}) });
+      if (request === publicRequest.current && isCurrent(scope)) setPublicState({ scope, view: { loading: false, data, ...(notFound ? { notFound: true } : {}) } });
     };
     void publicProfileClientService.javniProfil(profileId)
       .then(value => settle(value?.profilId === profileId ? value : null, value === null)).catch(() => settle(null));
   }
-  const closePublicProfile = () => { publicRequest.current++; setPublicView(null); };
+  const closePublicProfile = () => { publicRequest.current++; setPublicState(null); };
   const identityReady = !identityLoading && !identityError;
   const hubIdentity: ProfileHubIdentity = identityLoading ? { state: 'loading' }
     : identityError ? { state: 'error', retry: () => retryRead(retryIdentity) }
