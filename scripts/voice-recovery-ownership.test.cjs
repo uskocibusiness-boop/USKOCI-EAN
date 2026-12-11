@@ -84,6 +84,35 @@ test('an unowned recovered recording can still be explicitly cancelled',async()=
   }finally{await f.composer.dispose()}
 });
 
+test('discard keeps an unsent recording visible until its durable journal key is removed',async()=>{
+  const saved=new Map();let clearFails=true,removed=0,uploads=0;
+  const lease=()=>{};lease.isCurrent=()=>true;
+  const composer=mod.exports.createVoiceMessageComposer({
+    accountId,accountRevision:1,agreementId,isCurrent:()=>true,
+    agreement:()=>({version:1,writable:true}),
+    recorder:{requestPermission:async()=> 'granted',start:async()=>{},stop:async()=>({uri:'recording.m4a',durationMs:1500}),
+      cancel:async()=>{},onInterrupted:()=>()=>{}},
+    player:{stop:async()=>{},release:async()=>{}},
+    files:{read:async()=>{throw Error('LOCAL_READ_FAILED')},remove:async()=>{removed++;}},arbiter:{claim:async()=>lease},
+    journal:{load:async()=>[...saved.values()],save:async(_account,ref)=>{saved.set(ref.clientRequestId,ref);},
+      clear:async(_account,ref)=>{if(clearFails)throw Error('LOCAL_CLEAR_FAILED');saved.delete(ref.clientRequestId);}},
+    uploads:{upload:async()=>{uploads++;throw Error('must not upload unread bytes')},read:async()=>({ok:true,podatak:{state:'ABSENT'}}),
+      list:async()=>({ok:true,podatak:[]}),cancel:async()=>{throw Error('no server upload was attempted')}},
+    outbox:{getSnapshot:()=>({capturing:false,entries:[]}),sendVoice:async()=>{}},
+    newRequestId:()=>uuid(70),timers:{setInterval:()=>1,clearInterval:()=>{}}
+  });
+  try{
+    await composer.start();await composer.stop();await composer.send();
+    assert.equal(composer.getSnapshot().phase,'failed');assert.equal(saved.size,1);assert.equal(uploads,0);
+    await composer.discard();
+    assert.equal(composer.getSnapshot().phase,'failed','failed local clear cannot claim discard completed');
+    assert.equal(composer.getSnapshot().canDiscard,true);assert.equal(removed,0,'keep the file for retry');
+    clearFails=false;await composer.discard();
+    assert.equal(composer.getSnapshot().phase,'idle');assert.equal(saved.size,0);assert.equal(removed,1);
+    await composer.restore();assert.equal(composer.getSnapshot().unresolved.length,0,'no phantom upload remains');
+  }finally{await composer.dispose();}
+});
+
 test('terminal failed uploads release their journal keys before each retry',async()=>{
   const saved=new Map(), uploads=[];let nextId=10, sent=0;
   const lease=()=>{};lease.isCurrent=()=>true;

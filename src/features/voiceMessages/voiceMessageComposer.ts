@@ -260,9 +260,11 @@ export function createVoiceMessageComposer(options: VoiceComposerOptions) {
       if (!result.ok || (result.podatak.state !== 'CANCELLED' && !result.podatak.attachedMessageId && result.podatak.state !== 'FAILED')) {
         fail(error('OUTCOME_UNKNOWN')); publish(); return;
       }
-      try { await options.journal.clear(options.accountId, toCancel.ref, () => alive(g)); } catch { /* the next restore clears a cancelled identity */ }
+      await options.journal.clear(options.accountId, toCancel.ref, () => alive(g));
     } else if (toCancel) {
-      try { await options.journal.clear(options.accountId, toCancel.ref, () => alive(g)); } catch { /* the next restore clears an unused identity */ }
+      // No upload was attempted, so the server cannot later prove this key terminal.
+      // Keep the file and the discard action until the local journal really removes it.
+      await options.journal.clear(options.accountId, toCancel.ref, () => alive(g));
     }
     await dropFile(); if (!alive(g)) return;
     pending = null; phase = 'idle'; fail(null); publish();
