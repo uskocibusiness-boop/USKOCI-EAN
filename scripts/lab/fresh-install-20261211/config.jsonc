@@ -1,0 +1,46 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "uskoci-fresh-qualification",
+  "experimental": { "stack": { "enabled": true } },
+  "api": {
+    "enabled": true,
+    "schemas": ["public", "graphql_public"],
+    "extra_search_path": ["public", "extensions"],
+    "max_rows": 1000
+  },
+  "db": {
+    "major_version": 17,
+    "health_timeout": "3m",
+    "migrations": { "enabled": false, "schema_paths": [] },
+    "seed": { "enabled": false, "sql_paths": [] },
+    "pooler": { "enabled": false }
+  },
+  "auth": {
+    "enabled": true,
+    "site_url": "http://127.0.0.1:3000",
+    "additional_redirect_urls": ["uskociapp://auth", "uskociapp://auth?oauth=google", "uskociapp://auth?form=login", "uskociapp://oporavak"],
+    "enable_signup": true,
+    "enable_anonymous_sign_ins": false,
+    "minimum_password_length": 8,
+    // This disposable Mailpit fixture sends signup and recovery messages only.
+    // Hosted SMTP/provider settings and their rate limits are never changed.
+    "rate_limit": { "email_sent": 20 },
+    "email": { "enabled": true, "enable_confirmations": true, "max_frequency": "1s" }
+  },
+  "storage": { "enabled": true, "file_size_limit": "50MiB" },
+  "realtime": { "enabled": true },
+  "local_smtp": { "enabled": true },
+  "studio": { "enabled": false },
+  "analytics": { "enabled": false },
+  "edge_runtime": {
+    "enabled": true,
+    "policy": "per_worker",
+    "secrets": { "USKOCI_ACCOUNT_CLOSURE_WORKER_ENABLED": "true" }
+  },
+  "functions": {
+    "uskoci-media": { "enabled": true, "verify_jwt": false },
+    "uskoci-account-closure-worker": { "enabled": true, "verify_jwt": false },
+    "uskoci-data-export-worker": { "enabled": true, "verify_jwt": false },
+    "uskoci-data-export-download": { "enabled": true, "verify_jwt": false }
+  }
+}

@@ -1,0 +1,96 @@
+{
+  "status": "LAB_EDGE_RUNTIME_BYTES_AND_ANONYMOUS_AUTH_READBACK_PASS",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "sourceCommit": "a0db80150e309802f07428963c44f0ead8651856",
+  "sourceTree": "e918ef646359788d99f056cee48e9ddce3dd4a51",
+  "deployments": [
+    {
+      "name": "uskoci-account-closure-worker",
+      "previousVersion": 12,
+      "version": 13,
+      "verifyJwt": false,
+      "runtimeFiles": [
+        "supabase/functions/_shared/data-export.ts",
+        "supabase/functions/_shared/supabaseKeys.mjs",
+        "supabase/functions/uskoci-account-closure-worker/closure.ts",
+        "supabase/functions/uskoci-account-closure-worker/index.ts"
+      ],
+      "runtimeByteEquality": true,
+      "omittedTypeOnly": [
+        "supabase/functions/_shared/supabaseKeys.d.mts"
+      ],
+      "missing": [],
+      "different": [],
+      "extra": [],
+      "edgeBundleSha256": "8de0295e7437bfdf2f7f86fe5a9d832292a3328ad61aefd92d2ae3dfd0e9a796"
+    },
+    {
+      "name": "uskoci-data-export-worker",
+      "previousVersion": 12,
+      "version": 13,
+      "verifyJwt": false,
+      "runtimeFiles": [
+        "supabase/functions/_shared/data-export.ts",
+        "supabase/functions/_shared/supabaseKeys.mjs",
+        "supabase/functions/uskoci-data-export-worker/index.ts",
+        "supabase/functions/uskoci-data-export-worker/maintenance.mjs"
+      ],
+      "runtimeByteEquality": true,
+      "omittedTypeOnly": [
+        "supabase/functions/_shared/supabaseKeys.d.mts"
+      ],
+      "missing": [],
+      "different": [],
+      "extra": [],
+      "edgeBundleSha256": "b7f1f3938fed16e2378a5936852bda0c301aaef4376af56514f4749bd779aca6"
+    },
+    {
+      "name": "uskoci-media",
+      "previousVersion": 13,
+      "version": 14,
+      "verifyJwt": true,
+      "runtimeFiles": [
+        "supabase/functions/_shared/groupMediaTransport.mjs",
+        "supabase/functions/_shared/mediaImageSanitizer.mjs",
+        "supabase/functions/_shared/mediaUploadAdmission.mjs",
+        "supabase/functions/_shared/supabaseKeys.mjs",
+        "supabase/functions/_shared/voiceM4a.mjs",
+        "supabase/functions/uskoci-media/index.ts"
+      ],
+      "runtimeByteEquality": true,
+      "omittedTypeOnly": [
+        "supabase/functions/_shared/supabaseKeys.d.mts"
+      ],
+      "missing": [],
+      "different": [],
+      "extra": [],
+      "edgeBundleSha256": "629c7a6ca2e5216b65b288c142418a0c1c624aee2144e53c392d69385830ffcc"
+    }
+  ],
+  "anonymousHttp": [
+    {
+      "name": "uskoci-account-closure-worker",
+      "httpStatus": 401,
+      "body": "{\"code\":\"AUTH_REQUIRED\"}"
+    },
+    {
+      "name": "uskoci-data-export-worker",
+      "httpStatus": 401,
+      "body": "{\"code\":\"AUTH_REQUIRED\"}"
+    },
+    {
+      "name": "uskoci-media",
+      "httpStatus": 401,
+      "body": "{\"code\":\"UNAUTHORIZED_NO_AUTH_HEADER\",\"message\":\"Missing authorization header\"}"
+    }
+  ],
+  "fullR10Qualified": false,
+  "authenticatedStorageHttpQualified": false,
+  "deviceQualified": false,
+  "workerTransportActivated": false,
+  "limitations": [
+    "Deployment and source byte equality do not prove authorized business execution.",
+    "Server credentials and enabled transport remain separate; no provider, email, push or media lifecycle was executed by the anonymous probes.",
+    "The media HTTP allowance is restricted to literal loopback for local integration; hosted LAB continues to use HTTPS."
+  ]
+}

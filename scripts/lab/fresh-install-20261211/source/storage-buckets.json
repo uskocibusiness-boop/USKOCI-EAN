@@ -1,0 +1,31 @@
+[
+  {
+    "id": "agreement-voice",
+    "name": "agreement-voice",
+    "public": false,
+    "fileSizeLimit": 4194304,
+    "allowedMimeTypes": [
+      "audio/mp4"
+    ]
+  },
+  {
+    "id": "data-export-artifacts",
+    "name": "data-export-artifacts",
+    "public": false,
+    "fileSizeLimit": 8388608,
+    "allowedMimeTypes": [
+      "application/json"
+    ]
+  },
+  {
+    "id": "profile-media",
+    "name": "profile-media",
+    "public": false,
+    "fileSizeLimit": 5242880,
+    "allowedMimeTypes": [
+      "image/jpeg",
+      "image/png",
+      "image/webp"
+    ]
+  }
+]

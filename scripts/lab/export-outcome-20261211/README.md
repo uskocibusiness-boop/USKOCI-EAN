@@ -13,7 +13,8 @@ artifact/Storage/client boundary. It does **not** qualify delivery of a complete
 export above that boundary. That remaining WI-70 requirement stays open.
 
 **Source, local integration, native rollback/replay and durable LAB SQL apply
-are verified. Edge deployment and physical-device qualification are pending.**
+are verified. The export Edge v13 runtime is byte-for-byte verified from remote
+checkpoint a0db801; authenticated HTTP and physical-device qualification remain pending.**
 `native-execution.json` records the successful native replay, durable forward
 and exact readback. The installed claim body is
 `10f6b04f90bd008cd95ede956c1eedb7`; the forward SHA256 is
