@@ -28,7 +28,6 @@ DECLARE
   profile_city text := COALESCE(NULLIF(trim(NEW.raw_user_meta_data->>'city'), ''), '');
   profile_phone text := COALESCE(NULLIF(trim(NEW.phone), ''), NULLIF(trim(NEW.raw_user_meta_data->>'phone'), ''), '');
   initial_mode text := CASE WHEN NEW.raw_user_meta_data->>'mode' = 'worker' THEN 'worker' ELSE 'requester' END;
-  initial_skills text[] := public.metadata_text_array(NEW.raw_user_meta_data->'skills');
 BEGIN
   -- Auth providers and direct Auth API calls share this boundary. String "true",
   -- absent metadata and false are all rejected; a client checkbox alone is not admission.
@@ -44,12 +43,15 @@ BEGIN
     city=CASE WHEN public.app_accounts.city='' THEN EXCLUDED.city ELSE public.app_accounts.city END,
     phone=CASE WHEN public.app_accounts.phone='' THEN EXCLUDED.phone ELSE public.app_accounts.phone END;
 
-  INSERT INTO public.app_profiles(account_id,kind,display_name,city,headline,bio,radius_km,available_now)
-  VALUES(NEW.id,'REQUESTER',profile_name,profile_city,'','',10,false)
+  INSERT INTO public.app_profiles(account_id,kind,display_name,city,headline,bio,radius_km)
+  VALUES(NEW.id,'REQUESTER',profile_name,profile_city,'','',10)
   ON CONFLICT(account_id,kind) DO NOTHING;
 
-  INSERT INTO public.app_profiles(account_id,kind,display_name,city,headline,bio,skills,radius_km,available_now)
-  VALUES(NEW.id,'WORKER',profile_name,profile_city,'','',initial_skills,15,false)
+  -- User-supplied Auth metadata is not a signed JA MOGU capability review.
+  -- The new Worker profile starts empty; the existing profile defaults retain
+  -- the legacy columns until the final database cleanup retires them.
+  INSERT INTO public.app_profiles(account_id,kind,display_name,city,headline,bio,radius_km)
+  VALUES(NEW.id,'WORKER',profile_name,profile_city,'','',15)
   ON CONFLICT(account_id,kind) DO NOTHING;
 
   -- The account creation transaction owns this immutable admission evidence.

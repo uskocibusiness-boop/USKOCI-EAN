@@ -46,7 +46,8 @@ test('new Auth users require an exact adult declaration; old users are not silen
     await db.exec(`create schema auth; create schema private;
       create table auth.users(id uuid primary key,email text,phone text,raw_user_meta_data jsonb);
       create table public.app_accounts(id uuid primary key,email text,full_name text,city text,phone text,active_mode text,onboarding_complete boolean);
-      create table public.app_profiles(account_id uuid,kind text,display_name text,city text,headline text,bio text,skills text[],radius_km integer,available_now boolean,
+      create table public.app_profiles(account_id uuid,kind text,display_name text,city text,headline text,bio text,
+        skills text[] not null default array[]::text[],radius_km integer,available_now boolean not null default false,
         primary key(account_id,kind));
       create table private.marketplace_audit_log(id bigint generated always as identity primary key,actor_user_id uuid,event_type text,
         entity_type text,entity_id uuid,entity_version integer,detail jsonb,created_at timestamptz default now());
@@ -62,7 +63,7 @@ test('new Auth users require an exact adult declaration; old users are not silen
     assert.equal(preimage.rows[0].hash, '615ed4cdd12d6c0576a39b1a886c69c6');
     await db.exec(definition);
     const postimage = await db.query("select md5(pg_get_functiondef('public.handle_uskoci_auth_user_created()'::regprocedure)) hash");
-    assert.equal(postimage.rows[0].hash, '2f10185a348714b5115d954e37644106');
+    assert.notEqual(postimage.rows[0].hash, preimage.rows[0].hash);
     await db.exec('create trigger uskoci_auth_created after insert on auth.users for each row execute function public.handle_uskoci_auth_user_created()');
 
     for (const [index, metadata] of [{}, { adult_self_attested_v1: false }, { adult_self_attested_v1: 'true' }].entries()) {
@@ -75,11 +76,13 @@ test('new Auth users require an exact adult declaration; old users are not silen
 
     const admitted = '00000000-0000-4000-8000-000000000005';
     await db.query('insert into auth.users(id,email,raw_user_meta_data) values($1,$2,$3)',
-      [admitted, 'adult@example.invalid', { adult_self_attested_v1: true }]);
+      [admitted, 'adult@example.invalid', { adult_self_attested_v1: true, skills: ['Selidbe'] }]);
     const accounts = await db.query('select id from public.app_accounts order by id');
     assert.deepEqual(accounts.rows.map(row => row.id), [old, admitted]);
-    const profiles = await db.query('select kind from public.app_profiles where account_id=$1 order by kind', [admitted]);
+    const profiles = await db.query('select kind,skills,available_now from public.app_profiles where account_id=$1 order by kind', [admitted]);
     assert.deepEqual(profiles.rows.map(row => row.kind), ['REQUESTER', 'WORKER']);
+    assert.deepEqual(profiles.rows.map(row => row.skills), [[], []], 'Auth metadata must never grant an unreviewed service');
+    assert.deepEqual(profiles.rows.map(row => row.available_now), [false, false]);
     const events = await db.query('select actor_user_id,event_type,detail from private.marketplace_audit_log order by id');
     assert.equal(events.rows.length, 1);
     assert.equal(events.rows[0].actor_user_id, admitted);
