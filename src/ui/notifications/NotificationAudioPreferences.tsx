@@ -40,6 +40,7 @@ function SystemAudioReadback() {
   const [native, setNative] = useState<NativeNotificationAudio | 'CHECKING' | 'UNKNOWN'>('CHECKING');
   useFocusEffect(useCallback(() => {
     let alive = true, sequence = 0;
+    let active = AppState.currentState === 'active';
     let timer: ReturnType<typeof setTimeout> | undefined;
     const read = () => {
       sequence += 1; const own = sequence;
@@ -50,9 +51,12 @@ function SystemAudioReadback() {
         if (alive && sequence === own) { clearTimeout(timer); setNative(value); }
       }, () => { if (alive && sequence === own) { clearTimeout(timer); setNative('UNKNOWN'); } });
     };
-    if (AppState.currentState === 'active') read();
+    if (active) read();
     const subscription = AppState.addEventListener('change', state => {
-      if (state === 'active') read();
+      const nextActive = state === 'active';
+      if (nextActive === active) return;
+      active = nextActive;
+      if (active) read();
       else { sequence += 1; if (timer !== undefined) clearTimeout(timer); }
     });
     return () => { alive = false; sequence += 1; if (timer !== undefined) clearTimeout(timer); subscription.remove(); };
