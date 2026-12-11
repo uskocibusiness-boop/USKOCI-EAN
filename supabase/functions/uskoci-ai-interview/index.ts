@@ -52,9 +52,9 @@ import {
   taskTaxonomyMode,
   taskClassificationFingerprint,
   runInBackground,
-  persistClarificationHint,
-  persistConsumeClarificationHint,
-  fetchUnconsumedClarificationHint,
+  storeClarificationHint,
+  consumeClarificationHint,
+  getUnconsumedClarificationHint,
 } from '../_shared/backgroundTaxonomyArchitect.mjs';
 
 const isLiveTaxonomyIntake = (): boolean => taxonomyIntakeEnabled((key:string)=>Deno.env.get(key));
@@ -2185,16 +2185,10 @@ Deno.serve(async (req: Request) => {
         const catalog = preparedRecovery.snapshot.input.catalog;
         fullCatalog = restorePreparedCatalog(catalog);
       } else if (singlePassActive) {
-        // These reads are independent: start both before awaiting either so
-        // catalog latency does not serially delay the clarification hint (or vice versa).
-        const [catalog, clarificationHint] = await Promise.all([
-          measureAiPhase('NEED_FULL_CATALOG', () => loadFullCatalogTree(
+        pendingClarificationHint = getUnconsumedClarificationHint(conversationId, taskDraftRevision);
+        fullCatalog = await measureAiPhase('NEED_FULL_CATALOG', () => loadFullCatalogTree(
             (name: string, args: Record<string, unknown>, sig?: AbortSignal, t?: number) => rpc(name, args, sig ?? research!.signal, t ?? 2500),
-            research.signal, { conditionalSnapshot: Deno.env.get('USKOCI_AI_CATALOG_CONDITIONAL_SNAPSHOT') === 'true' })).catch(() => null),
-          fetchUnconsumedClarificationHint(null, conversationId, taskDraftRevision).catch(() => null),
-        ]);
-        fullCatalog = catalog;
-        pendingClarificationHint = clarificationHint;
+            research.signal, { conditionalSnapshot: Deno.env.get('USKOCI_AI_CATALOG_CONDITIONAL_SNAPSHOT') === 'true' })).catch(() => null);
       }
       // An existing category cannot predict whether this message changes work,
       // scope or execution. Keep the already loaded compact catalog and its
@@ -2398,20 +2392,16 @@ Deno.serve(async (req: Request) => {
       if (completed.state === 'SUCCEEDED') completedIntentHint = conversationIntentHint(aiTurn.intentDecision, aiTurn.safety, 'NEED');
       if (completed.state === 'SUCCEEDED' && aiTurn.intentAllowsChanges && pendingClarificationHint?.service) {
           // Consumption belongs to the confirmed turn, not the classifier's budget.
-          const consumeSignal = new AbortController().signal;
-          void runInBackground(persistConsumeClarificationHint(
-            (name: string, args: Record<string, unknown>, sig?: AbortSignal, t?: number) => rpc(name, args, sig ?? consumeSignal, t ?? 2500),
-            conversationId, taskDraftRevision, pendingClarificationHint.service));
+          consumeClarificationHint(conversationId, taskDraftRevision, pendingClarificationHint.service);
       }
       if (completed.state === 'SUCCEEDED' && builtTaxonomy?.clarifications?.length) {
         // A question is advisory; accepted classification is already stored
         // atomically. This optional hint cannot certify or block completion.
-        const hintSignal = new AbortController().signal;
-        void runInBackground(Promise.all(builtTaxonomy.clarifications.slice(0,1).map((hint: any) =>
-          persistClarificationHint((name: string, args: Record<string, unknown>, sig?: AbortSignal, t?: number) =>
-            rpc(name, args, sig ?? hintSignal, t ?? 2500), hint).then(stored => {
-              if (!stored) { try { console.warn('NEED_TAXONOMY_HINT_STORE', 'UNAVAILABLE'); } catch { /* Nonfatal diagnostics. */ } }
-            }))));
+        const hint = builtTaxonomy.clarifications[0];
+        try {
+          if (!storeClarificationHint(hint.conversationId, hint.draftRevision, hint))
+            console.warn('NEED_TAXONOMY_HINT_STORE', 'UNAVAILABLE');
+        } catch { /* Advisory hint failure cannot change the confirmed turn. */ }
       }
       // Only opted-in clients saw provisional prose; the authoritative turn receipt
       // follows semantic checks and exact SQL completion and replaces it.

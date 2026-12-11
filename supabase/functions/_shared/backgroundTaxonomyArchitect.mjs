@@ -127,16 +127,21 @@ export function workerSkillsFingerprint(skills) {
 }
 
 export function storeClarificationHint(conversationId, draftRevision, hint) {
-  if (!conversationId) return;
+  if (!conversationId) return false;
   draftRevision = hintDraftRevision(draftRevision);
-  if (draftRevision === null) return;
+  if (draftRevision === null) return false;
+  const reason = typeof hint.reason === 'string'
+    ? trimSqlSpaces(boundedCodepoints(trimSqlSpaces(hint.reason), 300)) || null
+    : hint.reason ?? null;
   setHintMemorySlot({
-    service: hint.service, mode: hint.mode, ambiguityPrompt: hint.ambiguityPrompt, reason: hint.reason,
+    service: trimSqlSpaces(hint.service), mode: hint.mode ?? null,
+    ambiguityPrompt: trimSqlSpaces(hint.ambiguityPrompt), reason,
     conversationId,
     draftRevision,
     consumed: false,
     timestamp: Date.now(),
   });
+  return true;
 }
 
 export function getUnconsumedClarificationHint(conversationId, draftRevision) {
@@ -152,54 +157,19 @@ export function getUnconsumedClarificationHint(conversationId, draftRevision) {
 }
 
 export function consumeClarificationHint(conversationId, draftRevision, service) {
-  if (!conversationId) return;
+  if (!conversationId) return false;
   draftRevision = hintDraftRevision(draftRevision);
-  if (draftRevision === null) return;
+  if (draftRevision === null) return false;
   const previous = hintMemorySlot(conversationId, draftRevision);
   // Replace the fence even when the named service differs. Confirmed consume
   // drops the private text; an unrelated current hint keeps its original age.
   setHintMemorySlot(previous && !previous.consumed && service && previous.service !== service
     ? { ...previous }
     : { conversationId, draftRevision, consumed: true, timestamp: Date.now() });
+  return true;
 }
 
 const trimSqlSpaces = value => typeof value === 'string' ? value.replace(/^ +| +$/g, '') : value;
-
-// In-memory clarification hints (0 database roundtrips per turn).
-// DB RPC calls (rpc_taxonomy_*_turn_hint_*) are retired to eliminate turn latency.
-export async function persistClarificationHint(_rpc, hint) {
-  if (!hint?.conversationId) return false;
-  const draftRevision = hintDraftRevision(hint.draftRevision);
-  if (draftRevision === null) return false;
-  const reason = typeof hint.reason === 'string'
-    ? trimSqlSpaces(boundedCodepoints(trimSqlSpaces(hint.reason), 300)) || null
-    : hint.reason ?? null;
-  const normalizedHint = {
-    ...hint,
-    draftRevision,
-    service: trimSqlSpaces(hint.service),
-    mode: hint.mode ?? null,
-    ambiguityPrompt: trimSqlSpaces(hint.ambiguityPrompt),
-    reason,
-  };
-  setHintMemorySlot({
-    ...normalizedHint,
-    consumed: false,
-    timestamp: Date.now(),
-  });
-  return true;
-}
-
-export async function persistConsumeClarificationHint(_rpc, conversationId, draftRevision, service) {
-  draftRevision = hintDraftRevision(draftRevision);
-  if (!conversationId || draftRevision === null) return false;
-  consumeClarificationHint(conversationId, draftRevision, service);
-  return true;
-}
-
-export async function fetchUnconsumedClarificationHint(_rpc, conversationId, draftRevision) {
-  return getUnconsumedClarificationHint(conversationId, draftRevision);
-}
 
 export function runInBackground(promise) {
   const safe = Promise.resolve(promise).catch(() => {

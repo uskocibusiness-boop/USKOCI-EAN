@@ -22,7 +22,7 @@ import { readWorkerServiceModeContext, workerServiceModeSchema, workerServiceMod
 import { workerAreaFailureReply } from '../_shared/workerAreaAdmission.mjs';
 import { technicalResultReply } from '../_shared/technicalResultReply.ts';
 import { workerAreaRequestSchema, parseWorkerAreaRequests, resolveWorkerAreas } from '../_shared/workerAreaResolver.mjs';
-import { restorePreparedCatalog, preparedCatalogEnvelope, loadFullCatalogTree, buildWorkerFullTreeTaxonomyProposals, runInBackground, fetchUnconsumedClarificationHint, persistClarificationHint, persistConsumeClarificationHint } from '../_shared/backgroundTaxonomyArchitect.mjs';
+import { restorePreparedCatalog, preparedCatalogEnvelope, loadFullCatalogTree, buildWorkerFullTreeTaxonomyProposals, runInBackground, getUnconsumedClarificationHint, storeClarificationHint, consumeClarificationHint } from '../_shared/backgroundTaxonomyArchitect.mjs';
 import { INTERVIEW_INTENT_HEADER, INTERVIEW_INTENT_CAPABILITY, withConversationIntentSchema,
   takeConversationIntent, intentAllowsDomain, guardInterviewIntentOutput, conversationIntentHint,
   workerServiceChangesSchema, workerServiceChangesInstruction, applyWorkerServiceChanges, guardWorkerBiographyOutput } from '../_shared/conversationIntent.mjs';
@@ -264,14 +264,10 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
     try {fullCatalog=restorePreparedCatalog(catalog);}
     catch {research.dispose();return json(409,{code:'WORKER_AI_NOT_CONFIRMED'});}
   } else if (singlePassActive) {
-    // Both reads are independent. Begin the hint read while the catalog is in flight,
-    // as MENI TREBA already does, so neither latency is added to the other.
-    [fullCatalog, pendingWorkerClarificationHint] = await Promise.all([
-      measureAiPhase('WORKER_FULL_CATALOG', () => loadFullCatalogTree(
+    pendingWorkerClarificationHint = getUnconsumedClarificationHint(input.conversationId, context.revision);
+    fullCatalog = await measureAiPhase('WORKER_FULL_CATALOG', () => loadFullCatalogTree(
         (name: string, args: Record<string, unknown>, sig?: AbortSignal, t?: number) => rpc(name, args, sig ?? research!.signal, t ?? 2500),
-        research.signal, { conditionalSnapshot: Deno.env.get('USKOCI_AI_CATALOG_CONDITIONAL_SNAPSHOT') === 'true' })).catch(() => null),
-      fetchUnconsumedClarificationHint(null, input.conversationId, context.revision).catch(() => null),
-    ]);
+        research.signal, { conditionalSnapshot: Deno.env.get('USKOCI_AI_CATALOG_CONDITIONAL_SNAPSHOT') === 'true' })).catch(() => null);
   }
   let serviceModeContext: ReturnType<typeof readWorkerServiceModeContext> | null = null;
   if (singlePassActive) {
@@ -654,18 +650,14 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           : decodeCompletion(await rpc(completionRpc,completionArgs,completionSignal)));
         if (turn.state === 'SUCCEEDED' && intentAllowsChanges && serviceChangesValid && intentDecision.intent.kind!=='WORKER_BIO' && pendingWorkerClarificationHint?.service) {
           // Consumption belongs to the confirmed turn, not the classifier's budget.
-          const consumeSignal = new AbortController().signal;
-          void runInBackground(persistConsumeClarificationHint(
-            (name: string, args: Record<string, unknown>, sig?: AbortSignal, t?: number) => rpc(name, args, sig ?? consumeSignal, t ?? 2500),
-            input.conversationId, context.revision, pendingWorkerClarificationHint.service));
+          consumeClarificationHint(input.conversationId, context.revision, pendingWorkerClarificationHint.service);
         }
         if (turn.state === 'SUCCEEDED' && builtTaxonomy?.clarifications?.length) {
-          const hintSignal = new AbortController().signal;
-          void runInBackground(Promise.all(builtTaxonomy.clarifications.slice(0,1).map((hint: any) =>
-            persistClarificationHint((name: string,args:Record<string,unknown>,sig?:AbortSignal,t?:number) =>
-              rpc(name,args,sig??hintSignal,t??2500),hint).then(stored => {
-                if (!stored) { try { console.warn('WORKER_TAXONOMY_HINT_STORE', 'UNAVAILABLE'); } catch { /* Nonfatal diagnostics. */ } }
-              }))));
+          const hint = builtTaxonomy.clarifications[0];
+          try {
+            if (!storeClarificationHint(hint.conversationId, hint.draftRevision, hint))
+              console.warn('WORKER_TAXONOMY_HINT_STORE', 'UNAVAILABLE');
+          } catch { /* Advisory hint failure cannot change the confirmed turn. */ }
         }
         if(!abort.signal.aborted){
           // Legacy clients get the verified text after output guards and the exact SQL
