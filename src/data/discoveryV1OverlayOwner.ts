@@ -7,13 +7,10 @@ import { publicProfileClientService } from './publicProfileClientService';
 import type { TaskRelation, TaskRelationIndex } from './taskRelation';
 
 export const DISCOVERY_V1_OVERLAY_LIMIT = 100;
-export const DISCOVERY_V1_PROFILE_CONCURRENCY = 4;
 
 export type DiscoveryV1OverlayLoaders = {
   relations: (needIds: readonly string[], signal: AbortSignal) => Promise<TaskRelationIndex>;
-  profile: (profileId: string, signal: AbortSignal) => Promise<JavniProfilProjekcija | null>;
-  /** Optional for existing fixtures/adapters; the production reader returns an explicit answer, including null, for every requested id. */
-  profiles?: (profileIds: readonly string[], signal: AbortSignal) => Promise<ReadonlyMap<string, JavniProfilProjekcija | null>>;
+  profiles: (profileIds: readonly string[], signal: AbortSignal) => Promise<ReadonlyMap<string, JavniProfilProjekcija | null>>;
 };
 /**
  * The optional enrichment of the rows on screen. While `loading`, the entries are what the last settled load knew about the ids that are
@@ -103,7 +100,6 @@ export function discoveryV1OverlayRelation(overlay: DiscoveryV1OverlaySnapshot, 
 export function createDiscoveryV1ExistingOverlayLoaders(source: Pick<Izvor, 'odnosiPremaZadacima'>): DiscoveryV1OverlayLoaders {
   return {
     relations: (ids, signal) => source.odnosiPremaZadacima(ids, { signal }),
-    profile: (id, signal) => publicProfileClientService.javniProfil(id, signal),
     profiles: (ids, signal) => publicProfileClientService.javniProfili(ids, signal),
   };
 }
@@ -136,25 +132,12 @@ export function createDiscoveryV1OverlayOwner(loaders: DiscoveryV1OverlayLoaders
     const relationTask = loaders.relations(needIds, own.signal).then(value => ({ ok: true as const, value }), () => ({ ok: false as const }));
     // A landed answer: the profile, or null for one that is absent (gone, hidden). A read that failed or answered another profile lands nothing.
     const answered = new Map<string, JavniProfilProjekcija | null>();
-    let profileCursor = 0, profileFailed = false;
-    const worker = async () => {
-      while (!own.signal.aborted && profileCursor < profileIds.length) {
-        const id = profileIds[profileCursor++];
-        if (options.reuseProfiles && kept.profiles.has(id)) continue;
-        try {
-          const value = await loaders.profile(id, own.signal);
-          if (own.signal.aborted) return;
-          if (value === null) { answered.set(id, null); continue; }
-          if (value.profilId !== id || value.uloga !== 'narucilac') { profileFailed = true; continue; }
-          answered.set(id, value);
-        } catch { if (!own.signal.aborted) profileFailed = true; }
-      }
-    };
+    let profileFailed = false;
     const batchProfiles = async () => {
       const asked = profileIds.filter(id => !options.reuseProfiles || !kept.profiles.has(id));
       if (!asked.length || own.signal.aborted) return;
       try {
-        const values = await loaders.profiles!(asked, own.signal);
+        const values = await loaders.profiles(asked, own.signal);
         if (own.signal.aborted) return;
         // A truncated, foreign or duplicated result is not an absence receipt.
         if (values.size !== asked.length || [...values.keys()].some(id => !asked.includes(id))
@@ -172,8 +155,7 @@ export function createDiscoveryV1OverlayOwner(loaders: DiscoveryV1OverlayLoaders
           for (const id of profileIds) answered.set(id, null);
       }
     };
-    await Promise.all([relationTask,
-      loaders.profiles ? batchProfiles() : Promise.all(Array.from({ length: Math.min(DISCOVERY_V1_PROFILE_CONCURRENCY, profileIds.length) }, worker))]);
+    await Promise.all([relationTask, batchProfiles()]);
     const relations = await relationTask;
     if (!current(g)) { own.abort(); return { kind: 'stale' }; }
 

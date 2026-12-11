@@ -66,7 +66,7 @@ test('actual SQL delegates all visibility, requester/worker and account reputati
   } finally { await f.db.close(); }
 });
 
-test('100 authors execute through actual SQL → client → overlay in one RPC, with the legacy four-worker path as control', async () => {
+test('100 authors execute through actual SQL → client → overlay in one bounded RPC', async () => {
   const f = await sqlFixture();
   try {
     await f.asRole('authenticated');
@@ -75,20 +75,16 @@ test('100 authors execute through actual SQL → client → overlay in one RPC, 
       active++; peak = Math.max(peak, active);
       try {
         await wait(1);
-        assert.ok(['rpc_get_public_profile', 'rpc_get_public_profiles_batch'].includes(call.name));
-        const value = call.name === 'rpc_get_public_profile' ? await f.one(call.args.p_profile_id)
-          : await f.batch(call.args.p_profile_ids, call.args.p_expected_user_id);
+        assert.equal(call.name, 'rpc_get_public_profiles_batch');
+        const value = await f.batch(call.args.p_profile_ids, call.args.p_expected_user_id);
         return ok(value);
       } finally { active--; }
     });
-    const legacy = h.owner(true); await legacy.load(items(ids));
-    assert.equal(h.calls.length, 100); assert.equal(peak, 4);
-    const before = legacy.snapshot(); assert.equal(before.profiles.size, 100); legacy.retire();
-    h.calls.length = 0; peak = 0;
     const owner = h.owner(); await owner.load(items(ids));
     assert.equal(h.calls.length, 1); assert.equal(peak, 1);
     assert.equal(h.calls[0].name, 'rpc_get_public_profiles_batch');
-    assert.deepEqual([...owner.snapshot().profiles], [...before.profiles]);
+    assert.equal(owner.snapshot().profiles.size, 100);
+    assert.deepEqual([...owner.snapshot().profiles.keys()], ids);
     assert.equal(owner.snapshot().errors.profiles, false);
     assert.equal((await f.metadata('public.rpc_get_public_profile(uuid)')).body_md5, preimage.body_md5);
     owner.retire();
@@ -196,7 +192,7 @@ test('a changed account rejects a late receipt and cannot populate a retired ove
   h.client.javniProfili = async (...args) => {
     try { return await read(...args); } catch (error) { refusal = error.message; throw error; }
   };
-  const owner = h.owner(false, () => h.session.user.id === ACTOR && h.session.accountRevision === 1);
+  const owner = h.owner(() => h.session.user.id === ACTOR && h.session.accountRevision === 1);
   const request = owner.load(items([id(1)])); await begun.promise;
   h.session.user.id = OTHER; h.session.accountRevision++; gate.resolve();
   assert.equal((await request).kind, 'stale'); assert.equal(owner.snapshot().profiles.size, 0);
@@ -213,17 +209,13 @@ test('abort settles even when transport ignores it; late replies cannot populate
   assert.deepEqual([...owner.snapshot().profiles.keys()], [id(2)]); owner.retire();
 });
 
-test('optional injected batch loader rejects foreign map keys and preserves the individual-loader compatibility path', async () => {
+test('injected batch loader rejects foreign map keys', async () => {
   const h = clientHarness(mockRpc), loaders = {
     relations: async () => ({ owned: new Set(), applied: new Set(), relation: () => ({ kind: 'NONE' }) }),
-    profile: async () => { throw Error('SINGLE_MUST_NOT_RUN'); },
     profiles: async () => new Map([[id(999), { profilId: id(999), uloga: 'narucilac' }]]),
   };
   const owner = h.overlay.createDiscoveryV1OverlayOwner(loaders); await owner.load(items([id(1)]));
   assert.equal(owner.snapshot().profiles.size, 0); assert.equal(owner.snapshot().errors.profiles, true); owner.retire();
-  const legacy = h.owner(true); await legacy.load(items([id(1), id(2)]));
-  assert.equal(legacy.snapshot().profiles.size, 2);
-  assert.ok(h.calls.every(call => call.name === 'rpc_get_public_profile')); legacy.retire();
 });
 
 test('individual profile read rejects foreign projections, stale account generations and aborted requests', async () => {

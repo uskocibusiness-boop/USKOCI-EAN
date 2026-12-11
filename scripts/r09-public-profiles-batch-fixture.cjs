@@ -115,9 +115,8 @@ function clientHarness(rpc) {
   const overlay = load('src/data/discoveryV1OverlayOwner.ts');
   const source = { odnosiPremaZadacima: async () => ({ owned: new Set(), applied: new Set(), relation: () => ({ kind: 'NONE' }) }) };
   return { session, calls, state, client, overlay,
-    owner(legacy = false, isCurrent = () => true) {
+    owner(isCurrent = () => true) {
       const loaders = overlay.createDiscoveryV1ExistingOverlayLoaders(source);
-      if (legacy) delete loaders.profiles;
       return overlay.createDiscoveryV1OverlayOwner(loaders, isCurrent);
     },
   };

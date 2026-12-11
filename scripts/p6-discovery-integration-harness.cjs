@@ -22,7 +22,6 @@ function clients(client, options = {}) {
       assert.ok(ids.length <= 100); overlayCalls.push({ mode: 'relations', rows: ids.length });
       return { owned: new Set(), applied: new Set(), relation: () => ({ kind: 'UNKNOWN' }) };
     },
-    profile: async () => { throw new Error('The actual coordinator should use the injected bounded batch'); },
     profiles: async ids => {
       assert.ok(ids.length <= 100); overlayCalls.push({ mode: 'profiles', rows: ids.length });
       return new Map(ids.map(value => [value, null]));
