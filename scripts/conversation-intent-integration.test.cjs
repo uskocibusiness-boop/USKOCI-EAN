@@ -652,9 +652,9 @@ test('Worker actual Edge: adding work preserves the model question and accepts a
   assert.deepEqual(saved.patch.skills,[...old,digital,physical]);
   assert.equal(Object.hasOwn(saved.patch,'bio'),false,'The user did not yet approve a public description.');
   assert.equal(Object.hasOwn(saved.patch,'vehicles'),false);
-  // The existing biography guard removes the unapproved bio acknowledgement;
-  // taxonomy must keep its retained Gemini question instead of inventing one.
-  assert.equal(saved.assistantMessage,'Kurirske dostave radite na lokaciji ili na daljinu?');
+  // With the unapproved biography withheld, the model's service confirmation
+  // and genuine missing-mode question remain intact.
+  assert.equal(saved.assistantMessage,output.assistantMessage);
   const newBindings=[binding(digital,'REMOTE',id(24),{required:false}),binding(physical,'ON_SITE',id(20))];
   assert.deepEqual(planBindings(result),newBindings,'Missing legacy choices do not erase independently supported new work');
   assertOnePaidAttempt(result);
@@ -1192,9 +1192,9 @@ test('Worker actual Edge: an archived category identity is not preserved by an u
   assertOnePaidAttempt(result);
 });
 
-test('Worker actual Edge: shown description stays in chat, explicit acceptance admits exact text without new work authority',async()=>{
+test('Worker actual Edge: model-owned biography consent admits natural approval without a quote witness',async()=>{
   const service='Lektura',owned=binding(service,'REMOTE',id(21),{required:false});
-  const bio='Diplomirao sam u Srbiji. Obrađujem tekstove i imam automobil.';
+  const bio='Bavim se lekturom tekstova.';
   const reply='Predlažem: „'+bio+'“ Da li Vam odgovara?';
   const request='Predložite mi opis.';
   const options={singlePass:true,skills:[service],catalog:mutationCatalog,serviceModeContext:modeContext([owned]),bio:'Stari opis.'};
@@ -1206,26 +1206,35 @@ test('Worker actual Edge: shown description stays in chat, explicit acceptance a
   assert.equal(proposal.writes[0].args.p_output.assistantMessage,reply);
   assert.equal(proposal.writes[0].args.p_output.safety,'CLARIFY');
   assert.deepEqual(planBindings(proposal),[owned]);assertOnePaidAttempt(proposal);
-  const accept='Odgovara mi.';
-  for(const [candidate,extra,expected,priorReply=reply] of [
-    [bio,{},true],
-    [bio,{},false,'Prethodni opis bio je „'+bio+'“.'],
-    [bio,{},false,'Na primer, „'+bio+'“.'],
-    [bio,{},false,'Predlog: „'+bio+'“'],
-    ['Diplomirao sam u Francuskoj.',{},false],
-    [bio,{serviceChanges:[{action:'ADD',service:'Prevoz',replacement:'',evidence:accept}]},false],
-    [bio,{serviceModeChangesJson:JSON.stringify([{service,modes:['ON_SITE']}])},false],
-    [bio,{patch:{bio,areaRequests:[{kind:'COUNTRY',countryCode:'RS',query:'',radiusKm:null}]}},false],
+  for(const [accept,priorReply,extra,expected] of [
+    ['Odgovara mi.',reply,{},true],
+    ['Može ta verzija.',`Predlažem opis: ${bio} Da li Vam odgovara?`,{},true],
+    [bio, 'Kako želite da se predstavite?',{},true],
+    ['Odgovara mi.',reply,{serviceChanges:[{action:'ADD',service:'Prevoz',replacement:'',evidence:'Odgovara mi.'}]},false],
+    ['Odgovara mi.',reply,{serviceModeChangesJson:JSON.stringify([{service,modes:['ON_SITE']}])},false],
+    ['Odgovara mi.',reply,{patch:{bio,areaRequests:[{kind:'COUNTRY',countryCode:'RS',query:'',radiusKm:null}]}},false],
   ]){
-    const result=await handlerHarness('WORKER',accept,providerWorker('WORKER_BIO',accept,{
-      assistantMessage:'U redu.',patch:{bio:candidate},serviceModeChangesJson:'[]',taxonomyDecisions:[],...extra
-    }),{...options,history:[{role:'USER',body:request},{role:'ASSISTANT',body:priorReply},{role:'USER',body:accept}]}).run();
+    const result=await handlerHarness('WORKER',accept,args=>{
+      const sent=JSON.stringify(args);
+      assert.match(sent,/explicitly accepts the actual proposed description/);
+      assert.match(sent,/Do not invent credentials, clients, promises or personal facts/);
+      return providerWorker('WORKER_BIO',accept,{
+        assistantMessage:'U redu.',patch:{bio},serviceModeChangesJson:'[]',taxonomyDecisions:[],...extra
+      });
+    },{...options,history:[{role:'USER',body:request},{role:'ASSISTANT',body:priorReply},{role:'USER',body:accept}]}).run();
     assert.equal(result.events.at(-1)?.kind,'final',JSON.stringify({events:result.events,logs:result.logs}));
     assert.deepEqual(result.writes[0].args.p_output.patch,expected?{bio}:{});
     assert.equal(result.writes[0].args.p_output.safety,expected?'ALLOW':'CLARIFY');
     assert.deepEqual(planBindings(result),[owned]);assertOnePaidAttempt(result);
     assert.equal(result.events.at(-1).conversationIntent.kind,'CONTINUE');
   }
+  const declined='Ne, samo mi dajte drugi predlog.';
+  const declinedResult=await handlerHarness('WORKER',declined,providerWorker('CONTINUE',declined,{
+    safety:'CLARIFY',assistantMessage:'Predložiću drugačiji opis.',patch:{bio},serviceModeChangesJson:'[]',taxonomyDecisions:[]
+  }),{...options,history:[{role:'ASSISTANT',body:reply},{role:'USER',body:declined}]}).run();
+  assert.deepEqual(declinedResult.writes[0].args.p_output.patch,{});
+  assert.equal(declinedResult.writes[0].args.p_output.assistantMessage,'Predložiću drugačiji opis.');
+  assertOnePaidAttempt(declinedResult);
 });
 
 test('Worker actual Edge: biography consent has the same contract in compact and JSON-only transport',async()=>{

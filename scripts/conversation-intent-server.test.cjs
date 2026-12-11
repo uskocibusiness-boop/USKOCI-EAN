@@ -392,7 +392,7 @@ test('biography edits need their structured intent, without a lexical service cl
   for(const item of cases) {
     const intent=await decision(item.kind,item.current);
     const admitted=h.guardWorkerBiographyOutput({safety:'ALLOW',assistantMessage:'Promena je u nacrtu.',
-      patch:{bio:'Nudim košenje trave.',displayName:'Ana'}},intent,item.current,[],'Stari opis.');
+      patch:{bio:'Nudim košenje trave.',displayName:'Ana'}},intent,'Stari opis.');
     const out=h.applyWorkerServiceChanges(admitted.output,[],{skills:['Prevoz']},item.current,intent);
     assert.equal(out.valid,true,item.current);
     assert.equal(out.output.safety,'CLARIFY',item.current);
@@ -563,42 +563,37 @@ test('AI-12.13 retired availability intent is invalid in both domains and freeze
  }
 });
 
-test('new Worker biography intent is exact, current, description-only and maps to the existing wire hint',async()=>{
+test('Worker biography intent admits semantic consent while preserving description-only structural guards',async()=>{
   const h=await helper;
   const schema=h.withConversationIntentSchema({properties:{}},true);
   assert.ok(schema.properties.conversationIntent.properties.kind.enum.includes('WORKER_BIO'));
   assert.ok(!h.withConversationIntentSchema({properties:{}}).properties.conversationIntent.properties.kind.enum.includes('WORKER_BIO'));
   const bio='Diplomirao sam u Srbiji. Imam automobil.';
-  const reply='Predlažem: „'+bio+'“ Da li Vam odgovara?';
   const current='Odgovara mi.';
   const d=await decision('WORKER_BIO',current);
   assert.equal(h.intentAllowsDomain(d,'NEED'),false);
   assert.equal(h.conversationIntentHint(d,'ALLOW','WORKER').kind,'CONTINUE');
   const output={safety:'ALLOW',assistantMessage:'Odlično.',patch:{bio}};
-  const history=[{role:'ASSISTANT',body:reply},{role:'USER',body:current}];
-  const admitted=h.guardWorkerBiographyOutput(output,d,current,history,'Stari opis.');
+  const admitted=h.guardWorkerBiographyOutput(output,d,'Stari opis.');
   assert.equal(admitted.authorized,true);
   assert.deepEqual(admitted.output.patch,{bio});
   assert.deepEqual(h.applyWorkerServiceChanges(admitted.output,[],{skills:['Lektura']},current,d).output.patch,{bio});
-  for(const [candidate,rows,extra] of [
-    [{...output,patch:{bio:'Diplomirao sam u Francuskoj.'}},history,false],
-    [output,[{role:'ASSISTANT',body:'Prethodni opis bio je „'+bio+'“.'},{role:'USER',body:current}],false],
-    [output,[{role:'ASSISTANT',body:'Na primer, „'+bio+'“.'},{role:'USER',body:current}],false],
-    [output,[{role:'ASSISTANT',body:'Predlog: „'+bio+'“'},{role:'USER',body:current}],false],
-    [output,[{role:'ASSISTANT',body:reply},{role:'USER',body:'Ne.'},{role:'ASSISTANT',body:'Šta želite da promenite?'},{role:'USER',body:current}],false],
-    [{...output,patch:{bio,areaRequests:[]}},history,false],
-    [output,history,true],
+  for(const [candidate,extra] of [
+    [{...output,patch:{bio,areaRequests:[]}},false],
+    [{...output,patch:{bio,displayName:'Ana'}},false],
+    [{...output,patch:{bio:'\u0000'}},false],
+    [output,true],
   ]){
-    const rejected=h.guardWorkerBiographyOutput(candidate,d,current,rows,'Stari opis.',extra);
+    const rejected=h.guardWorkerBiographyOutput(candidate,d,'Stari opis.',extra);
     assert.equal(rejected.authorized,false);assert.equal(rejected.output.safety,'CLARIFY');assert.deepEqual(rejected.output.patch,{});
   }
-  const own='Opis: '+bio;
-  const direct=h.guardWorkerBiographyOutput(output,await decision('WORKER_BIO',own),own,[],'');
+  const own='Ovaj tekst neka bude moj opis.';
+  const direct=h.guardWorkerBiographyOutput(output,await decision('WORKER_BIO',own),'');
   assert.equal(direct.authorized,true);
   assert.deepEqual(direct.output.patch,{bio});
   const clear='Uklonite moj opis.';
-  assert.deepEqual(h.guardWorkerBiographyOutput({...output,patch:{bio:''}},await decision('WORKER_BIO',clear),clear,[],bio).output.patch,{bio:''});
-  const hold=h.guardWorkerBiographyOutput({...output,safety:'BLOCK'},d,current,history,'Stari opis.');
+  assert.deepEqual(h.guardWorkerBiographyOutput({...output,patch:{bio:''}},await decision('WORKER_BIO',clear),bio).output.patch,{bio:''});
+  const hold=h.guardWorkerBiographyOutput({...output,safety:'BLOCK'},d,'Stari opis.');
   assert.equal(hold.authorized,false);assert.equal(hold.output.safety,'BLOCK');
 });
 
@@ -608,16 +603,16 @@ test('a new model biography proposal is displayed but not written before approva
   const d=await decision('CONTINUE',text);
   const bio='Obrađujem fotografije, video i zvuk.';
   const message='Predlažem: „'+bio+'“ Da li Vam odgovara?';
-  const proposal=h.guardWorkerBiographyOutput({safety:'CLARIFY',assistantMessage:message,patch:{bio}},d,text,[],'Stari opis.');
+  const proposal=h.guardWorkerBiographyOutput({safety:'CLARIFY',assistantMessage:message,patch:{bio}},d,'Stari opis.');
   assert.deepEqual(proposal.output.patch,{});
   assert.equal(proposal.output.assistantMessage,message);
   assert.equal(proposal.output.safety,'CLARIFY');
-  assert.equal(proposal.followup,null);
   const unrelated='Promenite ime u Ana.';
-  const result=h.guardWorkerBiographyOutput({safety:'ALLOW',assistantMessage:'U redu.',patch:{bio,displayName:'Ana'}},await decision('CORRECTION',unrelated),unrelated,[],'Stari opis.');
+  const result=h.guardWorkerBiographyOutput({safety:'ALLOW',assistantMessage:'U redu.',patch:{bio,displayName:'Ana'}},await decision('CORRECTION',unrelated),'Stari opis.');
   assert.deepEqual(result.output.patch,{displayName:'Ana'});
   assert.equal(result.output.safety,'CLARIFY');
-  assert.match(result.followup,/Postojeći opis je zadržan/);
+  assert.equal(result.output.assistantMessage,'U redu.');
+  assert.equal(Object.hasOwn(result,'followup'),false);
 });
 
 test('ROOT MASTER 09.12.2026: no 12-service limit; the one technical profile bound (100) holds and a reduction is always written',async()=>{

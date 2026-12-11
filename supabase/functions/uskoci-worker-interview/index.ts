@@ -125,7 +125,7 @@ Signed review owns readiness; never auto-save or ask unrelated optional question
 Modes/handoff are per-service metadata, not patch fields. Country is not inferred from language. No permanent team capacity. Reuse the same catalog identity for either Serbian script and use its Latin service label. Do not invent experience, verification, ratings, priority or legal eligibility.
 For ON_SITE, ask for the city and area where the person WANTS TO WORK when that work territory is missing. A BOTH service or a mixed REMOTE/ON_SITE profile still needs territory for its ON_SITE work. Keep known areas and ask only the missing extent. REMOTE-only digital work does not require a city or physical address.
 ON_SITE patch.areaRequests is a COMPLETE list (any number of places, up to 200), preserving untouched areas. COUNTRY/RS: query="", radiusKm=null. REGION: query is one region code, radiusKm=null: RS-VO cela Vojvodina, RS-BG ceo Beograd (sve opštine), RS-SZ Šumadija i Zapadna Srbija, RS-JI Južna i Istočna Srbija, RS-BACKA Bačka, RS-BANAT Banat, RS-SREM Srem, or a district RS-01 Severnobački, 02 Srednjobanatski, 03 Severnobanatski, 04 Južnobanatski, 05 Zapadnobački, 06 Južnobački, 07 Sremski, 08 Mačvanski, 09 Kolubarski, 10 Podunavski, 11 Braničevski, 12 Šumadijski, 13 Pomoravski, 14 Borski, 15 Zaječarski, 16 Zlatiborski, 17 Moravički, 18 Raški, 19 Rasinski, 20 Nišavski, 21 Toplički, 22 Pirotski, 23 Jablanički, 24 Pčinjski okrug. Understand the meaning yourself (e.g. „po celoj Vojvodini“ = RS-VO, „Mačva“ = RS-08) and confirm it in the reply; regions and cities may be combined. CITY: nominative locality, radiusKm=null. RADIUS: locality + explicit 1–200 km. Novi Sad i Beograd = two CITY areas; i okolina needs km. When a same-name place was ambiguous and the person clarifies its municipality or nearby city, send query as "locality, municipality"; never invent the qualifier. Server resolves places: no coordinates/sourceRef/workAreas or simultaneous legacy patch.location. Places outside Serbia are not supported yet: explain and ask for Serbian places/all Serbia; never silently narrow or substitute a giant radius. Search radius changes do not remove service areas.
-bio is the public personal introduction, never matching evidence. Ask the final choice for a new description as above. When proposing or revising it, show ONE complete concise description in Serbian quotes „…“ in assistantMessage, ask whether it suits the user, safety=CLARIFY, omit patch.bio. On explicit approval, use WORKER_BIO and patch.bio EXACTLY as shown in the immediately preceding assistant reply; when the user writes their own complete description, use its exact text. If they request a change in their words rather than write the complete text, first show the revised proposal. An explicit request to clear uses patch.bio="". No additional serviceChanges, mode, area, declaration or taxonomy edit on a WORKER_BIO turn. Existing description: never silently rewrite or delete it; if confirmed service scope changes and text becomes stale, offer a targeted revision for consent. Do not ask again when the choice is known or when the user declines. Do not invent credentials, clients, promises or personal facts. User-stated equipment, vehicle and experience may be mentioned as descriptive facts only; no new profile fields. Services in the description must agree with offered/classified work; clarify new offers separately and edit services only through serviceChanges. Only acknowledge a changed description when the exact user text or accepted proposal is in patch.bio; review and Save still require the existing signed confirmation.
+bio is the public personal introduction, never matching evidence. Ask the final choice for a new description as above. When proposing or revising it, show ONE complete concise description in assistantMessage, ask whether it suits the user, safety=CLARIFY, omit patch.bio. Read the current user message in the owned conversation context: use WORKER_BIO and patch.bio only when the user explicitly accepts the actual proposed description, supplies their own complete description, or explicitly asks to clear it. Acceptance may be phrased naturally or refer to the proposal without repeating its words; use the accepted description from the conversation. A quoted example, an old description, silence, or a generic acknowledgement is not acceptance. If they request a change in their words rather than write the complete text, first show the revised proposal and seek confirmation. An explicit request to clear uses patch.bio="". No additional serviceChanges, mode, area, declaration or taxonomy edit on a WORKER_BIO turn. Existing description: never silently rewrite or delete it; if confirmed service scope changes and text becomes stale, offer a targeted revision for consent. Do not ask again when the choice is known or when the user declines. Do not invent credentials, clients, promises or personal facts. User-stated equipment, vehicle and experience may be mentioned as descriptive facts only; no new profile fields. Services in the description must agree with offered/classified work; clarify new offers separately and edit services only through serviceChanges. Only acknowledge a changed description when the user's explicit choice is in patch.bio; review and Save still require the existing signed confirmation.
 Omit retired availabilityChange, patch.availability and patch.location; no schedules in bio.`;
 }
 
@@ -442,7 +442,6 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
         let taxonomyDecisions: any[] = [];
         let intentDecision: ReturnType<typeof takeConversationIntent>;
         let intentAllowsChanges=false, serviceChangesValid=false, finishRequested=false;
-        let bioFollowup: string | null = null, bioReplyBeforeGuards: string | null = null;
         let outputStage: 'JSON'|'INTENT'|'OUTPUT'|'SERVICES'|'AREA' = 'JSON';
         try {
           const providerOutput = JSON.parse(raw);
@@ -482,10 +481,9 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
                 try { const parsed=typeof value==='string'?JSON.parse(value):value; return Array.isArray(parsed)&&parsed.length===0; }
                 catch { return false; }
               };
-              const bio=guardWorkerBiographyOutput(output,intentDecision,input.text,context.messages,context.candidate.bio,
+              const bio=guardWorkerBiographyOutput(output,intentDecision,context.candidate.bio,
                 isBio && (!emptyChanges(serviceChanges)||!emptyChanges(serviceModeChangesJson)||!emptyChanges(providerCapacityChangesJson)||!emptyChanges(taxonomyDecisions)));
               output=bio.output; bioAuthorized=bio.authorized;
-              bioFollowup=bio.followup; bioReplyBeforeGuards=output.assistantMessage;
               if(isBio) {
                 servicePlan=[]; serviceModeChangesJson='[]'; providerCapacityChangesJson='[]'; taxonomyDecisions=[];
                 output={...output,assistantMessage:finishReplyMessage(output.assistantMessage)};
@@ -510,7 +508,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           try { console.warn('WORKER_OUTPUT_GATE',outputStage,code); } catch { /* Diagnostics cannot change the outcome. */ }
           throw new Error('WORKER_AI_INVALID');
         }
-        return {output,serviceModeChangesJson,providerCapacityChangesJson,taxonomyDecisions,intentDecision,intentAllowsChanges,serviceChangesValid,finishRequested,bioFollowup,bioReplyBeforeGuards};
+        return {output,serviceModeChangesJson,providerCapacityChangesJson,taxonomyDecisions,intentDecision,intentAllowsChanges,serviceChangesValid,finishRequested};
       };
 
       try {
@@ -527,7 +525,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           key,body,signal:research!.signal,purpose:'WORKER',onText:relay.onText,projectUrl:Deno.env.get('SUPABASE_URL'),onTextComplete:relay.onTextComplete,
           onUsage:value=>{usage.value=value;},
           onUsageDetails:details=>recordGeminiUsage('WORKER',model,'SSE',details),timeoutMs:30000}));
-        const {output: preparedOutput,serviceModeChangesJson,providerCapacityChangesJson,taxonomyDecisions,intentDecision,intentAllowsChanges,serviceChangesValid,finishRequested,bioFollowup,bioReplyBeforeGuards} = analyzeOutput(raw);
+        const {output: preparedOutput,serviceModeChangesJson,providerCapacityChangesJson,taxonomyDecisions,intentDecision,intentAllowsChanges,serviceChangesValid,finishRequested} = analyzeOutput(raw);
         let output = preparedOutput;
         let areaCheckFailed = false;
         research!.dispose();
@@ -620,10 +618,6 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
         const taxonomyPlan = singlePassCapturePlan(builtTaxonomy, fullCatalog);
         if (singlePassActive && intentAllowsChanges && serviceChangesValid && (output.patch.skills ?? context.candidate?.skills ?? []).length > 0)
           output = withUnresolvedSinglePassReply(output, builtTaxonomy, taxonomyPlan);
-        // A real mode/area/catalog clarification takes priority over an omitted
-        // unsolicited description; otherwise ask the existing consent question.
-        if (bioFollowup && output.assistantMessage===bioReplyBeforeGuards && ['ALLOW','CLARIFY'].includes(output.safety))
-          output={...output,safety:'CLARIFY',assistantMessage:bioFollowup};
         if (builtTaxonomy?.proposals?.length && !taxonomyPlan) console.info('WORKER_TAXONOMY_HINT_CAPTURE', 'PAYLOAD_UNAVAILABLE');
         // Requires the paired LOCAL_ONLY SQL candidate's reviewed promotion.
         // An absent RPC/lost ACK never triggers a split write or another model.

@@ -132,25 +132,14 @@ export function workerServiceChangesInstruction() {
     + 'Preserve unmentioned services. Description-only acceptance is WORKER_BIO; do not generate or rewrite patch.bio during service changes. No duplicate/conflicting targets, style renames, speculative additions or negative capabilities. An exclusion narrows only the relevant service; REPLACE the combined scope or clarify. Knowledge, equipment, examples, questions and another person’s skills are not offers. Suggestions require explicit current-user agreement. Area/mode contracts separate.';
 }
 
-// Use the same structural witness for display and later acceptance. A quoted
-// example, historical description or ordinary acknowledgement is not a proposal
-// merely because it contains the text. The semantic intent remains model-owned.
-function displayedBiographyProposal(message, bio) {
-  if (typeof message !== 'string' || !safeText(bio, 4000) || !bio.trim()) return false;
-  const quoted = '„' + bio + '“';
-  const index = message.indexOf(quoted);
-  return index >= 0 && !!clarificationQuestion(message.slice(index + quoted.length).trim());
-}
-
 /**
- * New Worker requests separate a displayed bio proposal from an admitted edit.
- * The intent is semantic; the text witness is exact and owned. It cannot add a
- * service, mode, area or declaration. No lexical geography or equipment rule
- * is needed for a user-authored or immediately accepted description.
+ * The provider decides whether the current turn explicitly accepts, supplies,
+ * changes or clears the biography. Keep only the structural write boundary:
+ * a safe description-only WORKER_BIO may edit it, never another profile field.
  * A frozen request with the old schema continues through its original guard.
  */
-export function guardWorkerBiographyOutput(output, decision, currentText, messages, existingBio, otherChanges = false) {
-  const unchanged = { output, authorized: false, followup: null };
+export function guardWorkerBiographyOutput(output, decision, existingBio, otherChanges = false) {
+  const unchanged = { output, authorized: false };
   if (!intentAllowsDomain(decision, 'WORKER') || !['ALLOW', 'CLARIFY'].includes(output.safety)) return unchanged;
   const patch = { ...output.patch };
   const bio = patch.bio;
@@ -158,30 +147,14 @@ export function guardWorkerBiographyOutput(output, decision, currentText, messag
     if (!Object.hasOwn(patch, 'bio')) return unchanged;
     delete patch.bio;
     if (bio === existingBio) return { ...unchanged, output: { ...output, patch } };
-    // A provider may accidentally include its displayed proposal in the patch.
-    // Never persist it before consent. A quoted sentence can end in a period;
-    // the actual question starts AFTER the closing quotation mark.
-    const quotedProposal = output.safety === 'CLARIFY' && displayedBiographyProposal(output.assistantMessage, bio);
-    const followup = quotedProposal ? null : clarificationQuestion(output.assistantMessage)
-      || (typeof existingBio === 'string' && existingBio.trim()
-        ? 'Postojeći opis je zadržan. Želite li da ga promenite?'
-        : 'Želite li da sami napišete opis o sebi ili da Vam predložim opis na osnovu razgovora?');
-    return { output: { ...output, safety: 'CLARIFY', patch }, authorized: false, followup };
+    return { output: { ...output, safety: 'CLARIFY', patch }, authorized: false };
   }
-  const rows = Array.isArray(messages) ? messages : [];
-  const last = rows.at(-1);
-  const previous = last?.role === 'USER' && last.body === currentText ? rows.at(-2) : last;
-  const direct = typeof currentText === 'string' && typeof bio === 'string' && !!bio.trim() && currentText.includes(bio);
-  const shown = typeof bio === 'string' && !!bio.trim() && previous?.role === 'ASSISTANT'
-    && displayedBiographyProposal(previous.body, bio);
-  const explicitClear = bio === '';
-  if (!safeText(bio, 4000) || Object.keys(patch).some(key => key !== 'bio') || otherChanges
-      || !(direct || shown || explicitClear)) {
+  if (!safeText(bio, 4000) || Object.keys(patch).some(key => key !== 'bio') || otherChanges) {
     return { output: { ...output, safety: 'CLARIFY', patch: {},
       assistantMessage: 'Opis nije promenjen. Napišite opis koji želite ili potvrdite poslednji predlog.' },
-      authorized: false, followup: null };
+      authorized: false };
   }
-  return { output: { ...output, patch: bio === existingBio ? {} : { bio } }, authorized: true, followup: null };
+  return { output: { ...output, patch: bio === existingBio ? {} : { bio } }, authorized: true };
 }
 
 /** Apply the model's structured service edit against the owned draft list. */
@@ -189,7 +162,7 @@ export function applyWorkerServiceChanges(output, changes, candidate, currentTex
   if (!intentAllowsDomain(decision, 'WORKER') || !['ALLOW', 'CLARIFY'].includes(output.safety)) return { output, valid: true };
   if (decision.intent.kind === 'WORKER_FINISH') return { output: { ...output, patch: {} }, valid: true };
   if (decision.intent.kind === 'WORKER_BIO') {
-    // The dedicated biography guard owns exact text admission. Service
+    // The dedicated biography guard owns description-only admission. Service
     // mutations are never admitted by the descriptive intent.
     if (!Array.isArray(changes) || changes.length || Object.keys(output.patch).some(key => key !== 'bio'))
       return { valid: false, output: { ...output, safety: 'CLARIFY', patch: {},
