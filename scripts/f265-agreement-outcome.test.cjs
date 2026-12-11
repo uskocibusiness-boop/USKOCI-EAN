@@ -88,3 +88,13 @@ test('a task card with one missing amount says so instead of borrowing the other
   assert.match(text, /Cena nije sačuvana za sve Dogovore/);
   assert.doesNotMatch(text, /5\.000 RSD/);
 });
+
+test('a task card with total and hourly agreements does not call their different prices per-person prices', async () => {
+  const { Card } = load();
+  const mixed = { key: 'n1', items: [item('total', 'CONFIRMED'),
+    { ...item('hourly', 'CONFIRMED'), cena: { prikaz: '1.200 RSD' }, osnovaCene: 'HOURLY', rezim: 'DALJINSKI' }] };
+  const view = await mount(Card, { group: mixed, index: 0, animate: false, onOpen() {} });
+  const text = JSON.stringify(view.toJSON()); await unmount(view);
+  assert.match(text, /Različite cene po Dogovorima/);
+  assert.doesNotMatch(text, /Različite cene po osobi/);
+});

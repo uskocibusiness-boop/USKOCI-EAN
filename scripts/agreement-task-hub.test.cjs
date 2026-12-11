@@ -4,9 +4,10 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
+const root=path.resolve(path.dirname(require.resolve('./agreement-task-hub.test.cjs')),'..');
 const {createHarness}=require('./ux-component-harness.cjs');
 const model=createHarness().load('src/ui/agreements/agreementTaskModel.ts');
-const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
+const read=f=>fs.readFileSync(path.join(root,f),'utf8');
 const has=(text,snippet,message)=>assert.ok(text.includes(snippet),message??snippet);
 const party=(id,uloga,viSte,ime)=>({id,profilId:null,ime,inicijali:ime.slice(0,2).toUpperCase(),uloga,mesta:1,viSte,telefon:null});
 const row=(id,patch={})=>({id,naslov:'Selidba stana',stanje:'CONFIRMED',rezim:'FIZICKI',izvor:{zadatakId:'task-1',prijavaId:null},verzija:1,
@@ -32,7 +33,7 @@ test('worker card: the task owner on one side, me on the other, never other work
 
 test('remote agreements and different prices are said plainly', () => {
   const s=model.agreementTaskSummary({key:'k',items:[row('a',{rezim:'DALJINSKI'}),row('b',{rezim:'DALJINSKI',cena:{prikaz:'1.500 RSD'}})]});
-  assert.equal(s.placeText,'Na daljinu'); assert.equal(s.remote,true); assert.equal(s.priceText,'Različite cene po osobi');
+  assert.equal(s.placeText,'Na daljinu'); assert.equal(s.remote,true); assert.equal(s.priceText,'Različite cene po Dogovorima');
   assert.equal(s.priceCommon,false);
 });
 
@@ -82,7 +83,7 @@ test('the Dogovori list opens the task screen for a task with a known source', (
   const route=read('src/app/(app)/dogovori.tsx');
   has(route,"pathname: '/dogovor/zadatak', params: { needId, role, title: first.naslov, id: first.id }");
   has(route,"if (!needId || (role !== 'narucilac' && role !== 'uskocer')) { open(first); return; }");
-  assert.ok(fs.existsSync(path.join(__dirname,'..','src/app/dogovor/zadatak.tsx')));
+  assert.ok(fs.existsSync(path.join(root,'src/app/dogovor/zadatak.tsx')));
 });
 
 test('Prijave: swipe right opens the existing selection review, swipe left declines after a confirmation', () => {

@@ -60,7 +60,7 @@ export function agreementTaskSummary(group: AgreementTaskGroup): AgreementTaskSu
   return {
     key: group.key, needId: first.izvor?.zadatakId ?? null, title: first.naslov.trim() || 'Zadatak', myRole,
     priceText: prices.length === 1 ? prices[0]
-      : prices.includes(BEZ_IZNOSA) ? 'Cena nije sačuvana za sve Dogovore' : 'Različite cene po osobi',
+      : prices.includes(BEZ_IZNOSA) ? 'Cena nije sačuvana za sve Dogovore' : 'Različite cene po Dogovorima',
     priceCommon: prices.length === 1 && prices[0] !== BEZ_IZNOSA,
     // The accepted place, time and scope of the live collaboration (they may differ per Dogovor after an accepted change).
     remote: placeCommon && place.remote,
