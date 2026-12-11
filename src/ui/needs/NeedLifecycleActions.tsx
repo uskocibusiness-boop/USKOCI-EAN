@@ -124,8 +124,12 @@ export function NeedLifecycleActions(p: { need: PotrebaProjekcija | null; needId
         error: 'Prethodni zahtev nije moguće proveriti. Pokušajte ponovo pre nove radnje.' });
     };
     void restore();
+    let foreground = !AppState.currentState || AppState.currentState === 'active';
     const app = AppState.addEventListener('change', state => {
-      if (state !== 'active') { controller.current?.dispose(); controller.current = null; scope.current = null; setDrawnScope(null); closeConfirmation(); }
+      const nextForeground = state === 'active';
+      if (nextForeground === foreground) return;
+      foreground = nextForeground;
+      if (!foreground) { controller.current?.dispose(); controller.current = null; scope.current = null; setDrawnScope(null); closeConfirmation(); }
       else if (!retired) setReload(value => value + 1);
     });
     return () => { retired = true; app.remove(); controller.current?.dispose(); controller.current = null;

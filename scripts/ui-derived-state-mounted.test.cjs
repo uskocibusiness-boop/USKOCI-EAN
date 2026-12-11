@@ -99,6 +99,9 @@ test('lifecycle slow notice belongs only to the loading visit that started its t
   assert.equal(notice(), false);
 
   await RTR.act(async () => { for (const listener of [...appListeners]) listener('active'); });
+  assert.equal(reads.length, 1, 'a repeated active signal is not a new lifecycle visit');
+  await RTR.act(async () => { for (const listener of [...appListeners]) listener('background'); });
+  await RTR.act(async () => { for (const listener of [...appListeners]) listener('active'); });
   assert.equal(reads.length, 2);
   assert.equal(notice(), false, 'a new loading visit does not inherit the prior delay');
   await RTR.act(async () => { [...timers.values()][0].fn(); timers.clear(); });
