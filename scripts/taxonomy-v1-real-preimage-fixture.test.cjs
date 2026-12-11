@@ -16,6 +16,11 @@ const manifest = JSON.parse(fs.readFileSync(path.join(snapshotDir, 'manifest.jso
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const semantic = read('scripts/sql/taxonomy_risk_triage_semantic_cleanup_20261210.candidate.sql');
 const retirement = read('scripts/sql/taxonomy_v1_triage_retirement_20261211.candidate.sql');
+const worker = read('scripts/sql/worker_v2_review_activation_integrated_20261211.candidate.sql');
+const workerRollback = read('scripts/sql/worker_v2_review_activation_integrated_20261211.rollback.sql');
+const wi62 = read('scripts/sql/wi62_taxonomy_pending_retirement_20261210.candidate.sql');
+const r10Current = read('scripts/sql/r10_current_taxonomy_retirement_digest.fixture.sql');
+const r10Wi62 = read('scripts/sql/r10_wi62_taxonomy_retirement_digest.fixture.sql');
 const md5 = source => crypto.createHash('md5').update(source).digest('hex');
 const signatures = [
   'private.taxonomy_risk_triage_v1(text)',
@@ -50,6 +55,11 @@ const unfencedSemantic = semantic.replace(/DO \$source_only\$ BEGIN RAISE EXCEPT
 const semanticDdl = unfencedSemantic.replace(/\r?\nBEGIN;\r?\n/, '\n').replace(/\r?\nCOMMIT;\s*$/, '\n');
 const retirementDdl = retirement.slice(retirement.indexOf('CREATE OR REPLACE FUNCTION private.taxonomy_first_plan_complete_receipt_v1'))
   .replace(/\r?\nCOMMIT;\s*$/, '\n');
+const withoutFenceOrTransaction = sql => sql.replace(/DO \$source_only\$ BEGIN[\s\S]*?END \$source_only\$;/, '')
+  .replace(/\r?\nBEGIN;\r?\n/, '\n').replace(/\r?\nCOMMIT;\s*$/, '\n');
+const workerDdl = withoutFenceOrTransaction(worker);
+const workerRollbackDdl = withoutFenceOrTransaction(workerRollback);
+const retirementFullDdl = withoutFenceOrTransaction(retirement);
 const postMd5 = new Map([
   ['private.taxonomy_risk_triage_v1(text)', '01107566bd8357c21262fdac4077cbf1'],
   ['private.taxonomy_validate_capture_v2(jsonb,text,jsonb)', 'ba6a0019687e27a61df18d8e721bdc57'],
@@ -57,11 +67,48 @@ const postMd5 = new Map([
   ['private.taxonomy_first_plan_complete_receipt_v1(uuid,uuid,uuid,uuid,text,text,jsonb,jsonb,text,boolean)', '7c1e67c8f2411914d2881fcd523f1f01'],
   ['public.rpc_taxonomy_capture_gemini_turn_hints_service(uuid,uuid,uuid,uuid,uuid,text,bigint,jsonb)', '9bb570b0ae665cea68632eccd6d0c516'],
 ]);
+const workerFiles = [
+  ['private.data_export_worker_candidate_v5(jsonb)', 'private.data_export_worker_candidate_v5__27b8d16c4e993446.sql'],
+  ['private.worker_ai_source(uuid)', 'private.worker_ai_source__fb621adc7cf28b31.sql'],
+  ['private.worker_ai_initial(uuid)', 'private.worker_ai_initial__d5eb6a31064585a6.sql'],
+  ['private.worker_ai_service_mode_context_v1(uuid,uuid)', 'private.worker_ai_service_mode_context_v1__6a538c502ed8e737.sql'],
+  ['private.taxonomy_review_candidate_projection_v2(text,jsonb,jsonb,uuid,uuid)', 'private.taxonomy_review_candidate_projection_v2__bb83432f7d52dae0.sql'],
+  ['public.rpc_prepare_worker_ai_review_taxonomy(uuid,integer,boolean)', 'public.rpc_prepare_worker_ai_review_taxonomy__dd9797ee820e200c.sql'],
+  ['public.rpc_prepare_worker_ai_review_taxonomy_confirmed(uuid,integer,boolean,jsonb)', 'public.rpc_prepare_worker_ai_review_taxonomy_confirmed__82fdb3d56680ef9b.sql'],
+  ['private.complete_worker_profile_v1(uuid,uuid,text)', 'private.complete_worker_profile_v1__8a0e79778ffb80b8.sql'],
+  ['public.rpc_save_worker_ai_review(uuid,text,uuid)', 'public.rpc_save_worker_ai_review__d848990f935b2315.sql'],
+  ['public.rpc_worker_service_from_application(uuid,uuid,uuid,integer,boolean,text[],text,integer,uuid,text)', 'public.rpc_worker_service_from_application__2d69dc39d42e8fb6.sql'],
+  ['private.worker_remote_review_ready_v1(jsonb)', 'private.worker_remote_review_ready_v1__e33117382d84e797.sql'],
+];
+const workerRows = workerFiles.map(([signature, file]) => {
+  const entry = manifest.entries.find(item => item.file === file);
+  assert.ok(entry, `missing Worker snapshot: ${signature}`);
+  const definition = fs.readFileSync(path.join(snapshotDir, file), 'utf8');
+  assert.equal(md5(definition), entry.md5, `Worker captured file drift: ${signature}`);
+  return { signature, definition, acl: entry.aclRaw, md5: entry.md5 };
+});
+const r10Files = [
+  ['private.closure_source_digest_v5()', 'private.closure_source_digest_v5__0302598a6c3a0e57.sql'],
+  ['private.closure_erasure_program_digest_v5()', 'private.closure_erasure_program_digest_v5__ecfeca44824413de.sql'],
+];
+const r10Rows = r10Files.map(([signature, file]) => {
+  const entry = manifest.entries.find(item => item.file === file);
+  assert.ok(entry, `missing R10 snapshot: ${signature}`);
+  const definition = fs.readFileSync(path.join(snapshotDir, file), 'utf8');
+  assert.equal(md5(definition), entry.md5, `R10 captured file drift: ${signature}`);
+  return { signature, definition, acl: entry.aclRaw, md5: entry.md5 };
+});
+const r10PostMd5 = {
+  current: ['f175e498d73f575cb7049ce3596ddb38', '01e693496bb99aac389b356ee547e8df'],
+  wi62: ['f290de02aeb811cb26ffe6196f1e333b', '24bd95224ca8271551dab7810cf12f9f'],
+};
+const r10Definitions = sql => [...sql.matchAll(/CREATE OR REPLACE FUNCTION private\.closure_(?:source|erasure_program)_digest_v5\(\)[\s\S]*?\$function\$;/g)]
+  .map(match => match[0]);
 
 async function fixture() {
   const db = new PGlite();
   await db.exec(`CREATE SCHEMA private; CREATE SCHEMA auth;
-    CREATE ROLE service_role; CREATE ROLE authenticated;
+    CREATE ROLE anon; CREATE ROLE service_role; CREATE ROLE authenticated;
     CREATE TABLE private.work_taxonomy_gemini_turn_hints_v1(id uuid);
     SET check_function_bodies = off;`);
   for (const row of rows) {
@@ -80,13 +127,43 @@ async function restoreAcl(db, row) {
     await db.exec(`GRANT EXECUTE ON FUNCTION ${row.signature} TO service_role;`);
 }
 
-async function state(db) {
-  return Promise.all(rows.map(async row => {
+async function state(db, expectedRows = rows) {
+  return Promise.all(expectedRows.map(async row => {
     const result = await db.query(`SELECT md5(pg_get_functiondef(p.oid)) body_md5,
       p.proacl::text acl, p.proowner::regrole::text owner
       FROM pg_proc p WHERE p.oid=to_regprocedure($1)`, [row.signature]);
     return [row.signature, result.rows[0] ?? null];
   }));
+}
+
+async function installWorker(db) {
+  await db.exec(`CREATE TABLE private.work_taxonomy_categories(state text,node_kind text);
+    INSERT INTO private.work_taxonomy_categories VALUES('ESTABLISHED','ROOT');`);
+  for (const row of workerRows) {
+    await db.exec(`${row.definition};`);
+    await restoreAcl(db, row);
+  }
+}
+
+async function installR10(db) {
+  await db.exec(`CREATE FUNCTION private.data_export_policy_binding() RETURNS jsonb LANGUAGE sql AS $$SELECT NULL::jsonb$$;
+    CREATE FUNCTION private.closure_binding_v5() RETURNS jsonb LANGUAGE sql AS $$SELECT NULL::jsonb$$;
+    CREATE FUNCTION private.closure_erasure_binding_v5() RETURNS jsonb LANGUAGE sql AS $$SELECT NULL::jsonb$$;
+    CREATE FUNCTION private.retention_execution_binding() RETURNS jsonb LANGUAGE sql AS $$SELECT NULL::jsonb$$;
+    CREATE FUNCTION private.retention_ai_source_ready() RETURNS boolean LANGUAGE sql AS $$SELECT false$$;`);
+  for (const row of r10Rows) {
+    await db.exec(`${row.definition};`);
+    await restoreAcl(db, row);
+  }
+}
+
+async function assertClosedGates(db) {
+  const result = await db.query(`SELECT private.data_export_policy_binding() IS NULL AS export_closed,
+    private.closure_binding_v5() IS NULL AS closure_closed,
+    private.closure_erasure_binding_v5() IS NULL AS erasure_closed,
+    private.retention_execution_binding() IS NULL AS retention_closed,
+    private.retention_ai_source_ready() IS FALSE AS readiness_closed`);
+  assert.ok(Object.values(result.rows[0]).every(Boolean), 'all five R10 gates remain closed');
 }
 
 test('real captured taxonomy preimages and privileges survive local retirement rollback and replay', async () => {
@@ -133,6 +210,101 @@ test('real captured taxonomy preimages and privileges survive local retirement r
       }
       await db.exec('COMMIT;');
       assert.deepEqual(await state(db), before, `exact source and ACL restoration, cycle ${cycle + 1}`);
+    }
+  } finally { await db.close(); }
+});
+
+test('taxonomy and Worker captured bodies share one atomic forward, rollback and replay order', async () => {
+  const db = await fixture();
+  try {
+    await installWorker(db);
+    await installR10(db);
+    await assertClosedGates(db);
+    assert.equal(r10Definitions(r10Current).length, 2);
+    await assert.rejects(db.exec(r10Current), /R10_DIGEST_FIXTURE_ONLY/);
+    const all = [...rows, ...workerRows, ...r10Rows];
+    const before = await state(db, all);
+    for (const row of workerRows) {
+      const actual = before.find(([signature]) => signature === row.signature)[1];
+      assert.deepEqual(actual, { body_md5: row.md5, acl: row.acl, owner: 'postgres' }, row.signature);
+    }
+    await assert.rejects(db.exec(worker), /WORKER_V2_INTEGRATED_SOURCE_ONLY_R10_REQUIRED/);
+    await assert.rejects(db.exec(workerRollback), /WORKER_V2_INTEGRATED_ROLLBACK_SOURCE_ONLY_R10_REQUIRED/);
+    for (let cycle = 0; cycle < 2; cycle++) {
+      await db.exec('BEGIN;');
+      await db.exec(semanticDdl);
+      await db.exec(workerDdl);
+      for (const definition of r10Definitions(r10Current)) await db.exec(definition);
+      await db.exec(retirementFullDdl);
+      await db.exec('COMMIT;');
+      await assertClosedGates(db);
+      const after = await state(db, all);
+      for (const signature of [...retired, 'private.worker_remote_review_ready_v1(jsonb)'])
+        assert.equal(after.find(([name]) => name === signature)[1], null, signature);
+      for (const row of [...rows, ...workerRows].filter(item => !retired.includes(item.signature)
+        && item.signature !== 'private.worker_remote_review_ready_v1(jsonb)')) {
+        const actual = after.find(([name]) => name === row.signature)[1];
+        assert.ok(actual && actual.body_md5 !== row.md5, `changed Worker/V2 body: ${row.signature}`);
+        assert.equal(actual.acl, row.acl, row.signature);
+      }
+      for (const [index, row] of r10Rows.entries()) {
+        const actual = after.find(([name]) => name === row.signature)[1];
+        assert.equal(actual.body_md5, r10PostMd5.current[index], row.signature);
+        assert.equal(actual.acl, row.acl, row.signature);
+      }
+      const r10Body = await db.query(`SELECT pg_get_functiondef(to_regprocedure($1)) body`, [r10Rows[0].signature]);
+      assert.match(r10Body.rows[0].body, /having count\(\*\)=143/);
+      await db.exec('BEGIN;');
+      await db.exec(workerRollbackDdl);
+      for (const row of rows) {
+        await db.exec(`${row.definition};`);
+        await restoreAcl(db, row);
+      }
+      for (const row of r10Rows) await db.exec(`${row.definition};`);
+      await db.exec('COMMIT;');
+      await assertClosedGates(db);
+      assert.deepEqual(await state(db, all), before, `all captured SQL and ACL restored, cycle ${cycle + 1}`);
+    }
+  } finally { await db.close(); }
+});
+
+test('full WI62 R10 digest definitions compose with four retired taxonomy signatures under closed gates', async () => {
+  const db = await fixture();
+  try {
+    await installR10(db);
+    const before = await state(db, r10Rows);
+    await assertClosedGates(db);
+    assert.equal(r10Definitions(wi62).length, 2);
+    assert.equal(r10Definitions(r10Wi62).length, 2);
+    await assert.rejects(db.exec(r10Wi62), /R10_DIGEST_FIXTURE_ONLY/);
+    for (let cycle = 0; cycle < 2; cycle++) {
+      await db.exec('BEGIN;');
+      for (const definition of r10Definitions(wi62)) await db.exec(definition);
+      const wi62Source = await db.query('SELECT pg_get_functiondef(to_regprocedure($1)) body', [r10Rows[0].signature]);
+      assert.match(wi62Source.rows[0].body, /having count\(\*\)=145/);
+      for (const definition of r10Definitions(r10Wi62)) await db.exec(definition);
+      await db.exec('COMMIT;');
+      await assertClosedGates(db);
+      const after = await state(db, r10Rows);
+      for (const [index, row] of r10Rows.entries()) {
+        const actual = after.find(([signature]) => signature === row.signature)[1];
+        assert.equal(actual.body_md5, r10PostMd5.wi62[index], row.signature);
+        assert.equal(actual.acl, row.acl, row.signature);
+      }
+      for (const row of r10Rows) {
+        const body = (await db.query('SELECT pg_get_functiondef(to_regprocedure($1)) body', [row.signature])).rows[0].body;
+        for (const retiredName of ['rpc_taxonomy_approve_admission', 'rpc_taxonomy_commit_reviewed_batch_service',
+          'rpc_taxonomy_prepare_admission_service', 'rpc_taxonomy_commit_admission_service',
+          'taxonomy_pending_saved_event_v1', 'taxonomy_reconcile_pending_reviews_v1'])
+          assert.doesNotMatch(body, new RegExp(retiredName), `${row.signature}: ${retiredName}`);
+      }
+      const source = (await db.query('SELECT pg_get_functiondef(to_regprocedure($1)) body', [r10Rows[0].signature])).rows[0].body;
+      assert.match(source, /having count\(\*\)=141/);
+      await db.exec('BEGIN;');
+      for (const row of r10Rows) await db.exec(`${row.definition};`);
+      await db.exec('COMMIT;');
+      await assertClosedGates(db);
+      assert.deepEqual(await state(db, r10Rows), before, `WI62 branch restored, cycle ${cycle + 1}`);
     }
   } finally { await db.close(); }
 });
