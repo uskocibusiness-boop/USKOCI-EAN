@@ -112,7 +112,9 @@ export function useTaskPhotoUploads(conversationId: string | null) {
         // PKG-008: absence alone is never success and never erases the identity. The owner keeps
         // the same-key retry while the bytes exist and always has the authoritative cancel below.
         const missing = receipt.kod === 'MEDIA_NOT_FOUND', retained = !!pending.current?.photo;
-        setCanRetry(retained); setProcessingPending(false);
+        // Only a confirmed missing command permits reusing its key. A network,
+        // auth or undecodable read leaves the first upload's outcome unknown.
+        setCanRetry(missing && retained); setProcessingPending(false);
         say(!missing ? 'Ne znamo da li je slanje uspelo.'
           : retained ? 'Slanje još nije primljeno. Možete da pošaljete istu fotografiju ponovo ili da odustanete od slanja.'
             : 'Slanje još nije primljeno, a fotografija više nije na uređaju. Odustanite od slanja pa izaberite fotografiju ponovo.', 'error');
