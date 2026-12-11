@@ -105,3 +105,6 @@ supabase/proofs/privacy/bootstrap/current-application.sql -text whitespace=cr-at
 # Portable evidence archives are immutable binary payloads.
 docs/continuation/payload/*.zip binary
 docs/continuation/*.py text eol=lf
+
+# Preserve exact generated LAB checkpoint bytes and their recorded SHA256 hashes.
+scripts/lab/checkpoint-20261211/** -text -whitespace
