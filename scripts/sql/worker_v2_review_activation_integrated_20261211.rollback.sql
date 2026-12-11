@@ -850,7 +850,7 @@ BEGIN
  -- returns the trusted exact/alias plan when the entire request already maps.
  v_exact:=private.taxonomy_review_exact_projection_v1(
    p_purpose,p_services,p_service_modes);
-
+ 
  SELECT catalog_version INTO v_version FROM private.work_taxonomy_control
    WHERE singleton=true;
  v_fingerprint:=private.taxonomy_admission_fingerprint_v1();
