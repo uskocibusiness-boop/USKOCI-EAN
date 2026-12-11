@@ -135,6 +135,10 @@ const s = StyleSheet.create({
     borderRadius: sys.radius.control, borderWidth: 1, borderColor: sys.color.cardLine, backgroundColor: sys.color.surface },
   switchWay: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 12 },
   switchWayAction: { fontWeight: '700' },
+  adultRow: { flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: sys.space.sm },
+  adultBox: { width: 24, height: 24, borderWidth: 1, borderColor: sys.color.lineStrong, borderRadius: 5, alignItems: 'center', justifyContent: 'center' },
+  adultBoxChecked: { backgroundColor: sys.color.wash },
+  adultText: { flex: 1 },
 });
 
 /**
@@ -147,14 +151,21 @@ export function AuthFormFooter({
   onSubmit,
   onSwitchWay,
   signUpOpen = true,
+  adultDeclared = false,
+  onAdultDeclaration,
+  adultError = false,
 }: {
   way: AuthWay;
   busy: boolean;
   onSubmit: () => void;
   onSwitchWay?: (way: AuthWay) => void;
   signUpOpen?: boolean;
+  adultDeclared?: boolean;
+  onAdultDeclaration?: () => void;
+  adultError?: boolean;
 }) {
   return <>
+    {way === 'SIGNUP' && onAdultDeclaration ? <AdultDeclaration checked={adultDeclared} onPress={onAdultDeclaration} disabled={busy} error={adultError} /> : null}
     <PrimaryButton title={way === 'SIGNUP' ? authCopy.signUp : authCopy.signIn} onPress={onSubmit} busy={busy} />
     {way === 'SIGNUP' ? <SignupLegalPreview busy={busy} /> : null}
     {onSwitchWay && (way === 'SIGNUP' || signUpOpen) ? (
@@ -170,6 +181,18 @@ export function AuthFormFooter({
       </View>
     ) : null}
   </>;
+}
+
+/** An explicit age statement; legal document review and acceptance remain separate. */
+export function AdultDeclaration({ checked, onPress, disabled, error }: { checked: boolean; onPress: () => void; disabled: boolean; error: boolean }) {
+  return <View>
+    <Press testID="adult-self-declaration" accessibilityRole="checkbox" accessibilityLabel="Potvrđujem da imam najmanje 18 godina"
+      accessibilityState={{ checked, disabled }} disabled={disabled} onPress={onPress} style={s.adultRow}>
+      <View style={[s.adultBox, checked && s.adultBoxChecked]}><T variant="note">{checked ? '✓' : ''}</T></View>
+      <T variant="note" style={s.adultText}>Potvrđujem da imam najmanje 18 godina.</T>
+    </Press>
+    {error ? <T variant="note" tone="danger" accessibilityRole="alert">Potvrdite da imate najmanje 18 godina.</T> : null}
+  </View>;
 }
 
 /** Anonymous review only. Actual acceptance remains an account-owned server command. */

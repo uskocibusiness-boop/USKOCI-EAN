@@ -7,7 +7,7 @@ import { T } from '../ui/Text';
 import { AuthIntro } from '../ui/auth/AuthPresentation';
 import { AuthSheet } from '../ui/auth/AuthSheet';
 import { AuthFlowFrame } from '../ui/auth/AuthFlowFrame';
-import { AuthFormFooter, AuthFormStep, type AuthCheck } from '../ui/auth/AuthFormStep';
+import { AdultDeclaration, AuthFormFooter, AuthFormStep, type AuthCheck } from '../ui/auth/AuthFormStep';
 import { OtpStep, PhoneStep, PhoneUnavailableStep, RecoverySentStep, RecoveryStep, SignupNextStep } from '../ui/auth/AuthStateSteps';
 import { PrimaryButton } from '../ui/auth/AuthControls';
 import { RestrictedAccountScreen } from '../ui/auth/RestrictedAccountPanel';
@@ -70,6 +70,8 @@ export default function AuthScreen() {
   // Signing up asks for the password once (design proposal N2): the eye on the field shows it, so a typo can be seen and
   // fixed there, and a second field that had to match the first is gone.
   const [lozinka, setLozinka] = useState('');
+  const [adultDeclared, setAdultDeclared] = useState(false);
+  const [adultError, setAdultError] = useState(false);
   const [telefon, setTelefon] = useState('');
   const [otp, setOtp] = useState('');
   const [confirmationRequired, setConfirmationRequired] = useState(true);
@@ -102,7 +104,8 @@ export default function AuthScreen() {
   const [failureNext, setFailureNext] = useState<FailureNext>(null);
   const returnedSignup = useSyncExternalStore(signupConfirmationIntent.subscribe, signupConfirmationIntent.snapshot, signupConfirmationIntent.serverSnapshot);
   const [signupReturn, setSignupReturn] = useState<{ kind: SignupReturnKind | 'AUTO_LOGIN_FAILED'; accountRevision: number } | null>(null);
-  const clearFeedback = () => { setGreska(null); setPoruka(null); setFieldErrors({}); setFailureNext(null); };
+  const clearFeedback = () => { setGreska(null); setPoruka(null); setFieldErrors({}); setFailureNext(null); setAdultError(false); };
+  const toggleAdult = () => commands.changeForm(() => { setAdultDeclared(value => !value); setAdultError(false); });
   const { signOutReason, isLoaded: authLoaded } = useSesija();
   // Owner decision 2026-10-07: a restricted account is its own screen, not a line of red text under the form. Nobody is signed
   // in then, so the approved public support address is available here.
@@ -273,6 +276,7 @@ export default function AuthScreen() {
       inputRefs[first].current?.focus();
       return;
     }
+    if (rezim === 'SIGNUP' && !adultDeclared) { setAdultError(true); return; }
     setFieldErrors({});
     await commands.run(async () => {
       setSignupReturn(null);
@@ -286,6 +290,7 @@ export default function AuthScreen() {
       const result = await authClientService.signUp({
         email: email.trim(), password: lozinka,
         firstName: ime.trim(), lastName: prezime.trim(),
+        adultSelfAttested: adultDeclared,
       });
       return result.hasSession;
     }, hasSession => {
@@ -315,9 +320,11 @@ export default function AuthScreen() {
 
   async function posaljiTelefon() {
     if (!availability.current()?.phoneOtp) return;
+    if (rezim === 'SIGNUP' && !adultDeclared) { setAdultError(true); return; }
     await commands.run(async () => {
       clearFeedback();
-      await authClientService.sendPhoneOtp({ phone: telefon.trim() });
+      await authClientService.sendPhoneOtp({ phone: telefon.trim(), createAccount: rezim === 'SIGNUP',
+        ...(rezim === 'SIGNUP' ? { adultSelfAttested: adultDeclared } : {}) });
     }, () => {
       setFaza('OTP');
       setPoruka('Poslali smo Vam kod.');
@@ -398,7 +405,8 @@ export default function AuthScreen() {
         onSubmit={() => void emailAkcija()} inputRefs={inputRefs} />;
       // Each mode follows its own availability flag: sign-up stays usable even if password sign-in is closed.
       // An unavailable sign-in command remains visible with a reason above it.
-      footer = emailAvailable ? <AuthFormFooter way={rezim} busy={radi} onSubmit={() => void emailAkcija()} onSwitchWay={switchWay} signUpOpen={methods.emailSignup} />
+      footer = emailAvailable ? <AuthFormFooter way={rezim} busy={radi} onSubmit={() => void emailAkcija()} onSwitchWay={switchWay} signUpOpen={methods.emailSignup}
+        adultDeclared={adultDeclared} adultError={adultError} onAdultDeclaration={toggleAdult} />
         : <PrimaryButton title={authCopy.signIn} onPress={() => undefined} disabled />;
       footerReason = emailAvailable ? undefined : EMAIL_OFF;
     }
@@ -409,7 +417,8 @@ export default function AuthScreen() {
     } else if (faza === 'PHONE') {
       content = <PhoneStep signUp={rezim === 'SIGNUP'} phone={telefon} onChange={value => commands.changeForm(() => setTelefon(value))}
         editable={!radi} error={null} failure={greska} onSubmit={() => void posaljiTelefon()} />;
-      footer = <PrimaryButton title="Pošaljite kod" onPress={() => void posaljiTelefon()} busy={radi} />;
+      footer = <>{rezim === 'SIGNUP' ? <AdultDeclaration checked={adultDeclared} onPress={toggleAdult} disabled={radi} error={adultError} /> : null}
+        <PrimaryButton title="Pošaljite kod" onPress={() => void posaljiTelefon()} busy={radi} /></>;
     } else {
       content = <OtpStep code={otp} onChange={value => commands.changeForm(() => setOtp(value))} editable={!radi} error={null}
         notice={poruka} failure={greska} busy={radi} onSubmit={() => void potvrdiOtp()} onResend={() => void posaljiTelefon()}

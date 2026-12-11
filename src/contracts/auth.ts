@@ -5,9 +5,11 @@ export type EmailSignUpInput = PasswordSignInInput & {
   lastName: string;
   /** Optional legacy metadata; city is collected in task/work contexts, not required for signup. */
   city?: string;
+  /** Explicit adult self-declaration, checked again by the Auth insert trigger. */
+  adultSelfAttested: boolean;
 };
-export type PhoneOtpInput = { phone: string };
-export type PhoneOtpVerificationInput = PhoneOtpInput & { token: string };
+export type PhoneOtpInput = { phone: string; createAccount: boolean; adultSelfAttested?: boolean };
+export type PhoneOtpVerificationInput = { phone: string; token: string };
 export type AuthAccountScope = { accountId: string; accountRevision: number };
 
 export type AuthClientPort = {

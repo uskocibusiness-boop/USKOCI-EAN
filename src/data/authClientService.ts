@@ -55,7 +55,8 @@ export const authClientService: AuthClientPort = {
     if (failure) throw safeAuthFailure(failure, 'SIGN_IN');
   },
 
-  async signUp({ email, password, firstName, lastName, city }) {
+  async signUp({ email, password, firstName, lastName, city, adultSelfAttested }) {
+    if (adultSelfAttested !== true) throw new Error('Potvrdite da imate najmanje 18 godina.');
     const emailRedirectTo = signupConfirmationRedirect();
     if (!emailRedirectTo) throw new Error('Potvrda registracije trenutno nije dostupna. Pokušajte ponovo malo kasnije.');
     let result: Awaited<ReturnType<ReturnType<typeof supabaseKlijent>['auth']['signUp']>>;
@@ -66,7 +67,7 @@ export const authClientService: AuthClientPort = {
         // as well; neither credentials nor historical profile rows are rewritten.
         options: { emailRedirectTo, data: { first_name: firstName, last_name: lastName,
           full_name: [firstName.trim(), lastName.trim()].filter(Boolean).join(' '),
-          ...(city === undefined ? {} : { city }) } },
+          ...(city === undefined ? {} : { city }), adult_self_attested_v1: true } },
       });
     } catch (thrown) { throw safeAuthFailure(thrown, 'SIGN_UP'); }
     const { data, error } = result;
@@ -94,8 +95,10 @@ export const authClientService: AuthClientPort = {
   },
 
   async sendPhoneOtp(input) {
+    if (input.createAccount && input.adultSelfAttested !== true) throw new Error('Potvrdite da imate najmanje 18 godina.');
     let error: unknown;
-    try { ({ error } = await supabaseKlijent().auth.signInWithOtp(input)); }
+    try { ({ error } = await supabaseKlijent().auth.signInWithOtp({ phone: input.phone,
+      options: { shouldCreateUser: input.createAccount, ...(input.createAccount ? { data: { adult_self_attested_v1: true } } : {}) } })); }
     catch (thrown) { throw safeAuthFailure(thrown, 'PHONE_SEND'); }
     if (error) throw safeAuthFailure(error, 'PHONE_SEND');
   },
