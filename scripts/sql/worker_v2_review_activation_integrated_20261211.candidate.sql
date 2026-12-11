@@ -10,7 +10,7 @@
 -- Their old SOURCE ONLY headers do not establish current deployment status.
 -- Worker initial/review/Save carry only active profile facts; typed-only
 -- context precedes its V2 projection/review callers, then Save follows activation.
--- V1 Save receipt replay is retired.
+-- V1 Save receipt replay and reason-marker application readback are retired.
 -- R10 Worker export uses the same five active profile fields, including for
 -- historical candidate JSON. This projection does not mutate stored rows or
 -- grant an export. worker_v2_review_activation_integrated_20261211.rollback.sql
@@ -1168,7 +1168,7 @@ DECLARE
  snapshot jsonb; source jsonb; result jsonb; target jsonb; targets jsonb; initial jsonb;
  slots jsonb; item jsonb; plans jsonb:='[]'; modes jsonb:='[]'; doc jsonb;
  catalog jsonb; version bigint; fingerprint text; capacity text; capacity_revision integer;
- handoff jsonb; v_readback_state text; typed boolean; marker text;
+ handoff jsonb; v_readback_state text;
 BEGIN
  IF aid IS NULL OR aid IS DISTINCT FROM p_expected_user_id THEN
   RAISE EXCEPTION 'AUTH_ACCOUNT_CHANGED' USING ERRCODE='42501'; END IF;
@@ -1203,7 +1203,6 @@ BEGIN
  IF NOT FOUND OR profile.profile_status IS DISTINCT FROM 'ACTIVE' THEN
   RAISE EXCEPTION 'WORKER_PROFILE_RESTRICTED' USING ERRCODE='42501'; END IF;
  result:=jsonb_build_object('accountId',aid,'applicationId',app.id,'applicationVersion',app.current_version,'needId',task.id,'profileId',profile.id);
- marker:='APPLICATION_SERVICE:'||app.id::text||':'||app.current_version::text;
  -- All writes serialize on the existing open key, then session/conversation,
  -- Need -> Response -> Profile -> declaration/catalog, as shared Save does.
  IF p_prepare THEN
@@ -1230,30 +1229,27 @@ BEGIN
  IF ses.conversation_id IS NOT NULL THEN
   SELECT r.* INTO rev FROM private.worker_ai_reviews r
    WHERE r.account_id=aid AND r.conversation_id=ses.conversation_id
-    AND (r.envelope->>'classificationCatalogSchema'='CATALOG_TREE_V2'
+    AND r.envelope->>'classificationCatalogSchema'='CATALOG_TREE_V2'
       AND r.envelope#>>'{applicationServiceSource,applicationId}'=app.id::text
       AND r.envelope#>'{applicationServiceSource,applicationVersion}'=to_jsonb(app.current_version)
       AND r.envelope#>>'{applicationServiceSource,needId}'=task.id::text
-      OR r.envelope->>'classificationCatalogSchema' IS DISTINCT FROM 'CATALOG_TREE_V2'
-      AND EXISTS(SELECT 1 FROM jsonb_array_elements(r.envelope->'classificationCandidates') p WHERE p->>'reason'=marker))
    ORDER BY EXISTS(SELECT 1 FROM private.worker_ai_saves s WHERE s.account_id=aid AND s.review_id=r.id) DESC,
     r.created_at DESC,r.id DESC LIMIT 1;
   IF FOUND THEN
-   typed:=rev.envelope->>'classificationCatalogSchema'='CATALOG_TREE_V2';
    source:=rev.envelope->'applicationServiceSource';
    SELECT coalesce(jsonb_agg(p ORDER BY p->>'mode'),'[]'::jsonb) INTO targets
    FROM jsonb_array_elements(rev.envelope->'classificationCandidates') p
-   WHERE CASE WHEN typed THEN p->>'categoryId'=source->>'categoryId' AND p->>'service'=source->>'service'
-      AND (source->'selectedModes') ? (p->>'mode') ELSE p->>'reason'=marker END;
+   WHERE p->>'categoryId'=source->>'categoryId' AND p->>'service'=source->>'service'
+      AND (source->'selectedModes') ? (p->>'mode');
    prior_modes:=ARRAY(SELECT p->>'mode' FROM jsonb_array_elements(targets) p);
    target:=targets->0;
    IF cardinality(prior_modes) NOT BETWEEN 1 AND 2 OR cardinality(prior_modes)<>(SELECT count(DISTINCT m) FROM unnest(prior_modes) m)
-    OR (typed AND source->'selectedModes' IS DISTINCT FROM to_jsonb(prior_modes))
+    OR source->'selectedModes' IS DISTINCT FROM to_jsonb(prior_modes)
     OR rev.envelope->>'profileId' IS DISTINCT FROM profile.id::text
    THEN RAISE EXCEPTION 'APPLICATION_SERVICE_DRAFT_CHANGED' USING ERRCODE='PT409'; END IF;
    SELECT * INTO saved FROM private.worker_ai_saves WHERE account_id=aid AND review_id=rev.id;
    IF FOUND THEN
-    IF p_prepare AND (NOT typed OR chosen IS DISTINCT FROM prior_modes
+    IF p_prepare AND (chosen IS DISTINCT FROM prior_modes
       OR source->>'categoryId' IS DISTINCT FROM p_expected_category_id::text OR source->>'service' IS DISTINCT FROM p_expected_service_label
       OR source->>'capacity' IS DISTINCT FROM p_provider_capacity OR source->'previousRevision' IS DISTINCT FROM to_jsonb(p_expected_capacity_revision))
     THEN RAISE EXCEPTION 'APPLICATION_SERVICE_DRAFT_CHANGED' USING ERRCODE='PT409'; END IF;
@@ -1283,21 +1279,16 @@ BEGIN
         AND EXISTS(SELECT 1 FROM private.worker_execution_mode_choices choice WHERE choice.worker_profile_id=profile.id
          AND choice.worker_account_id=aid AND choice.consent_source='EXPLICIT_PROFILE_REVIEW'
          AND choice.confirmed_at=m.confirmed_at AND m.execution_scope=ANY(choice.modes))
-        AND (typed AND b.result->>'status'='BOUND_WORKER_SERVICES_V2'
+        AND b.result->>'status'='BOUND_WORKER_SERVICES_V2'
           AND batch.result->>'schema'='CATALOG_REVIEW_BATCH_V2' AND batch.result->>'status'='COMMITTED_V2'
           AND EXISTS(SELECT 1 FROM jsonb_array_elements(batch.result->'items') i
            JOIN private.taxonomy_service_path_witness_v2(c.id,m.execution_scope) w ON w.depth=0 AND w.category_id=c.id AND w.mode_supported
            WHERE i->>'categoryId'=c.id::text AND i->>'service'=selected->>'service' AND i->>'mode'=m.execution_scope
             AND i->'handoff' IS NOT DISTINCT FROM m.handoff AND (i->>'pathFingerprint'=w.path_fingerprint OR i->'scopeWitness' @> jsonb_build_array(jsonb_build_object('categoryId',c.id,'pathFingerprint',w.path_fingerprint))))
-         OR NOT coalesce(typed,false) AND b.result->>'status'='BOUND_WORKER_SERVICES' AND batch.result->>'status'='COMMITTED'
-          AND c.label=selected->>'categoryLabel' AND private.taxonomy_category_path_valid_v1(c.id)
-          AND to_jsonb(c.parent_id) IS NOT DISTINCT FROM nullif(selected->'categoryParentId','null'::jsonb)
-          AND NOT EXISTS(SELECT 1 FROM private.work_taxonomy_categories child WHERE child.parent_id=c.id AND child.state='ESTABLISHED'))
       )) THEN v_readback_state:='CONFIRMED'; END IF;
     RETURN result||jsonb_build_object('state',v_readback_state,'service',target->>'service','mode',target->>'mode','categoryId',target->>'categoryId',
      'handoff',target->'handoff','review',rev.envelope,'selectedModes',to_jsonb(prior_modes));
    END IF;
-   IF NOT coalesce(typed,false) THEN RAISE EXCEPTION 'APPLICATION_SERVICE_PROFILE_REVIEW_REQUIRED' USING ERRCODE='PT409'; END IF;
   END IF;
  END IF;
  -- The task's selected scope comes only from its immutable application
@@ -1460,7 +1451,7 @@ BEGIN
     ('public.rpc_prepare_worker_ai_review_taxonomy_confirmed(uuid,integer,boolean,jsonb)','460e12a3514f75d0c28bf49c1da66cab','{postgres=X/postgres,service_role=X/postgres}'),
     ('private.complete_worker_profile_v1(uuid,uuid,text)','82e7dcdfc1a132240aa69b83379b3c7b','{postgres=X/postgres}'),
     ('public.rpc_save_worker_ai_review(uuid,text,uuid)','00c812fcf5192157599ee5283914498d','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}'),
-    ('public.rpc_worker_service_from_application(uuid,uuid,uuid,integer,boolean,text[],text,integer,uuid,text)','f3d60e45ef6f6ddd59085f75ecc0e080','{postgres=X/postgres,authenticated=X/postgres}')
+    ('public.rpc_worker_service_from_application(uuid,uuid,uuid,integer,boolean,text[],text,integer,uuid,text)','367686db733e13cba69a6e7245da8be3','{postgres=X/postgres,authenticated=X/postgres}')
   ) AS rows(signature,definition_md5,acl) LOOP
     IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure(expected.signature)
       AND md5(pg_get_functiondef(p.oid))=expected.definition_md5

@@ -284,7 +284,7 @@ test('typed application origin remains outside raw proposals and binds direct re
 
 
 // Exercise the real transport boundary and decoder; do not mock the receipt policy.
-test('direct readback preserves historical outcomes but refuses unfinished V1 offers and invalid new labels',async()=>{
+test('direct readback accepts only the signed V2 source, refusing V1 outcomes and invalid new labels',async()=>{
  const id='11111111-1111-4111-8111-111111111111';
  const intent={accountId:id,accountRevision:1,applicationId:id,applicationVersion:1,needId:id,profileId:id};
  const typed=typedApplicationReview(id),legacy={...typed};
@@ -302,22 +302,22 @@ test('direct readback preserves historical outcomes but refuses unfinished V1 of
   'src/data/aiPreparedRecovery.ts':{checkAiPreparedRecovery:()=>{},resumeAiPreparedRecovery:()=>{}},
  });
  const direct=h.load('src/data/applicationServiceClientService.ts'),service=direct.applicationServiceClientService;
- assert.ok(direct.decodeApplicationServiceResult(payload,intent),'historical decoder remains compatible');
+ assert.equal(direct.decodeApplicationServiceResult(payload,intent),null,'a V1 marker is not a V2 application source');
  for(const state of ['READY','EXPIRED','SAVED','CONFIRMED','CHANGED']){
   payload={...payload,state};const result=await service.read(intent);
-  if(state==='READY'||state==='EXPIRED')assert.equal(result.kod,'APPLICATION_SERVICE_PROFILE_REVIEW_REQUIRED');
-  else {assert.equal(result.ok,true);assert.equal(result.podatak.state,state);}
+  assert.equal(result.ok,false);assert.equal(result.kod,'APPLICATION_SERVICE_INVALID_RECEIPT');
  }
  assert.equal(calls.length,5);
  assert.ok(calls.every(c=>c.name==='rpc_worker_service_from_application'&&c.args.p_prepare===false&&c.args.p_execution_modes.length===0&&c.args.p_expected_service_label===null));
- payload={...payload,state:'READY',review:typed};
- assert.equal((await service.read(intent)).podatak.state,'READY');
+ for(const state of ['READY','EXPIRED','SAVED','CONFIRMED','CHANGED']){
+  payload={...payload,state,review:typed};assert.equal((await service.read(intent)).podatak.state,state);
+ }
  const declaration={capacity:'PRIVATE',previousRevision:1};
  for(const label of ['x'.repeat(121),'Krečenje\n','Krečenje\u007f',' ']){
   const result=await service.read(intent,true,['ON_SITE'],declaration,{categoryId:id,service:label});
   assert.equal(result.kod,'APPLICATION_SERVICE_TASK_CHANGED');
  }
- assert.equal(calls.length,6,'invalid labels do not dispatch Prepare');
+ assert.equal(calls.length,10,'invalid labels do not dispatch Prepare');
  assert.equal((await service.read(intent,true,['ON_SITE'],declaration,{categoryId:id,service:'Krečenje'})).ok,true);
- assert.equal(calls.length,7);assert.equal(calls[6].args.p_prepare,true);
+ assert.equal(calls.length,11);assert.equal(calls[10].args.p_prepare,true);
 });

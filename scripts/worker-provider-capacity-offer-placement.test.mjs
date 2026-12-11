@@ -21,20 +21,19 @@ test('application addition is signed from owned exact current declaration, not a
  assert.match(sql,/IF NOT p_prepare THEN RETURN result\|\|jsonb_build_object\('state','NONE'\)/);
 });
 
-test('receipt version is carried by the UI, RPC, signed marker and final Save guard',()=>{
+test('receipt version is carried by the UI, RPC, signed V2 source and final Save guard',()=>{
  const route=read('src/app/(app)/prilike/[id]/prijava.tsx'),client=read('src/data/applicationServiceClientService.ts');
- const sql=read('scripts/sql/worker_provider_capacity_interview_candidate.sql');
+ const sql=read('scripts/sql/worker_v2_review_activation_integrated_20261211.candidate.sql');
  assert.match(route,/session\.offerReceiptVersion === data\.receipt\.verzija/);
  assert.match(route,/applicationVersion:data\.receipt\.verzija/);
  assert.match(client,/p_expected_application_version: input\.applicationVersion/);
  assert.match(client,/row\.applicationVersion !== input\.applicationVersion/);
- assert.match(client,/APPLICATION_SERVICE:\$\{input\.applicationId\.toLowerCase\(\)\}:\$\{input\.applicationVersion\}/);
- assert.match(sql,/application\.current_version IS DISTINCT FROM p_expected_application_version/);
- assert.match(sql,/p->>'reason'='APPLICATION_SERVICE:'\|\|app\.id::text\|\|':'\|\|app\.current_version::text/);
+ assert.match(client,/source\.applicationVersion!==input\.applicationVersion/);
+ assert.match(sql,/app\.current_version IS DISTINCT FROM p_expected_application_version/);
+ assert.match(sql,/r\.envelope#>'\{applicationServiceSource,applicationVersion\}'=to_jsonb\(app\.current_version\)/);
  const save=sql.split('CREATE OR REPLACE FUNCTION public.rpc_save_worker_ai_review(')[1];
- assert.ok(save.indexOf('v_marker:=')<save.indexOf('insert into public.app_profiles'));
- assert.match(save,/WHERE plan->>'reason'=v_marker/);
- assert.equal((sql.match(/APPLICATION_SERVICE_RESERVED_PLAN/g)||[]).length,2);
+ const versionCheck=save.indexOf("v_source->'applicationVersion' IS DISTINCT FROM to_jsonb(v_application.current_version)");
+ assert.ok(versionCheck>=0&&versionCheck<save.indexOf('insert into public.app_profiles'));
 });
 
 

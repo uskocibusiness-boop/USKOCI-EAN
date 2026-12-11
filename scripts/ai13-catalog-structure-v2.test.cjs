@@ -1320,8 +1320,7 @@ for(const applicationScope of ['ON_SITE','REMOTE']) test('WI-23 actual typed Pre
   const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
   const [worker,owner,profile,need,app,root,old,svc,needReview,needKey]=[301,302,303,304,305,306,307,308,309,310].map(id);
   const initial={displayName:'Radnik',bio:'Opis koji se ne menja',skills:['Lektura'],workAreas:[],
-   location:{city:'Novi Sad',operatingCountryCode:'RS'},tools:[],vehicles:[],licenses:[],teamCapacity:1,
-   availability:{timezone:'Europe/Belgrade',availableNow:false,rules:[],windows:[]}};
+   location:{city:'Novi Sad',operatingCountryCode:'RS'}};
   const oldSlot={service:'Lektura',categoryId:old,mode:'REMOTE',handoff:{method:'ONLINE'}};
   const oldCapacity={service:'Lektura',categoryId:old,capacity:'PRIVATE',previousRevision:1};
   // Synthetic schema/owner/open/context rows; execute the actual producer,
@@ -1382,6 +1381,13 @@ for(const applicationScope of ['ON_SITE','REMOTE']) test('WI-23 actual typed Pre
   assert.ok(binderStart>=0);await db.exec(bindings.slice(binderStart,bindings.indexOf('END $function$;',binderStart)+'END $function$;'.length));
   const sql=read('sql/ai15_worker_save_v2.candidate.sql'),start=sql.indexOf('CREATE FUNCTION public.rpc_worker_service_from_application(p_expected_user_id');
   assert.ok(start>=0);await db.exec(sql.slice(start,sql.lastIndexOf('COMMIT;')));
+  // Preserve the existing ACL, then exercise the final ordered Worker package.
+  const integrated=read('sql/worker_v2_review_activation_integrated_20261211.candidate.sql');
+  const currentDefinition=name=>{
+   const body=integrated.match(new RegExp('CREATE OR REPLACE FUNCTION '+name.replaceAll('.','\\.')+'\\([\\s\\S]*?\\$function\\$;'))?.[0];
+   assert.ok(body,name);return body;
+  };
+  await db.exec(currentDefinition('public.rpc_worker_service_from_application'));
   await db.query("select set_config('fixture.initial',$1,false),set_config('fixture.slots',$2,false),set_config('fixture.capacities',$3,false)",[JSON.stringify(initial),JSON.stringify([oldSlot]),JSON.stringify([oldCapacity])]);
   await db.query("insert into private.work_taxonomy_categories(id,parent_id,label,state,node_kind) values($1,null,'USKOČI','ESTABLISHED','ROOT'),($2,$1,'Lektura','ESTABLISHED','SERVICE'),($3,$1,'Časovi engleskog','ESTABLISHED','SERVICE')",[root,old,svc]);
   await db.query("update private.work_taxonomy_categories set canonical_key=lower(label)");
@@ -1439,6 +1445,21 @@ for(const applicationScope of ['ON_SITE','REMOTE']) test('WI-23 actual typed Pre
   assert.equal((await call()).state,'EXPIRED');
   const fresh=await call(true,['ON_SITE','REMOTE']);assert.notEqual(fresh.review.reviewId,ready.review.reviewId);
   assert.equal(await count('private.worker_ai_reviews'),2);assert.equal(await count('private.worker_ai_saves'),0);
+  // A V1 saved row must not outrank the current typed source for this application.
+  await db.exec('BEGIN');
+  try {
+   const legacy={...fresh.review,reviewId:id(399),classificationCatalogFingerprint:'a'.repeat(32),
+    classificationCandidates:fresh.review.classificationCandidates.map(p=>({
+     action:p.action,service:p.service,mode:p.mode,categoryId:p.categoryId,categoryLabel:p.service,categoryParentId:root,
+     catalogVersion:fresh.review.classificationCatalogVersion,reason:p.categoryId===svc?`APPLICATION_SERVICE:${app}:1`:'PRESERVE_CONFIRMED_SERVICE',
+     ...(p.handoff?{handoff:p.handoff}:{})}))};
+   delete legacy.classificationCatalogSchema;delete legacy.applicationServiceSource;
+   await db.query("insert into private.worker_ai_reviews values($1,$2,$3,$4,'base',$5::jsonb,clock_timestamp()+interval '1 hour',clock_timestamp()+interval '1 second')",
+    [legacy.reviewId,worker,fresh.review.conversationId,fresh.review.revision,JSON.stringify(legacy)]);
+   await db.query("insert into private.worker_ai_saves values($1,$2,$3,clock_timestamp(),$4::jsonb)",
+    [legacy.reviewId,worker,id(398),JSON.stringify({profileId:profile,accountId:worker,reviewId:legacy.reviewId,saved:true,authoritative:true,profileStatus:'ACTIVE'})]);
+   assert.deepEqual(await call(),fresh,'a legacy reason marker cannot shadow the owned V2 application source');
+  } finally {await db.exec('ROLLBACK')}
   // Execute the actual public Save, binder and capacity trigger together on
   // the producer's signed review. Roll back this isolated fixture transaction
   // so the separate incomplete-receipt cases below remain independently valid.
@@ -1478,9 +1499,7 @@ for(const applicationScope of ['ON_SITE','REMOTE']) test('WI-23 actual typed Pre
    const requeueStart=bindings.indexOf('CREATE OR REPLACE FUNCTION private.taxonomy_signed_binding_requeue_v1()');
    await db.exec(bindings.slice(requeueStart,bindings.lastIndexOf('COMMIT;')));
    await db.exec('create trigger fixture_capacity before insert on private.work_taxonomy_worker_bindings_v1 for each row execute function private.worker_provider_capacity_bind_review_v1(); create trigger fixture_requeue after insert on private.work_taxonomy_worker_bindings_v1 for each row execute function private.taxonomy_signed_binding_requeue_v1();');
-   const saveStart=sql.indexOf('CREATE OR REPLACE FUNCTION public.rpc_save_worker_ai_review(');
-   const saveEnd=sql.indexOf('CREATE OR REPLACE FUNCTION public.rpc_taxonomy_bind_ready_reviews_service',saveStart);
-   await db.exec(sql.slice(saveStart,saveEnd));
+   await db.exec(currentDefinition('public.rpc_save_worker_ai_review'));
    const save=async(digest=fresh.review.displayedContentDigest)=>(await db.query('select public.rpc_save_worker_ai_review($1,$2,$3) v',[fresh.review.reviewId,digest,app])).rows[0].v;
    const fit=async(scope=applicationScope)=>(await db.query('select private.taxonomy_scope_fit_v2($1,$2,$3) v',[need,worker,scope])).rows[0].v;
    assert.equal(await fit('ON_SITE'),'NO_SAFE_MATCH');assert.equal(await fit('REMOTE'),'NO_SAFE_MATCH');

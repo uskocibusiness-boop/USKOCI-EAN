@@ -70,10 +70,10 @@ export function decodeApplicationServiceResult(raw: unknown, input: ApplicationS
       ||typeof o.capacityRevision!=='number'||!Number.isInteger(o.capacityRevision)||o.capacityRevision<0||o.capacityRevision>2147483647) return null;
     return {state:'NONE',offer:{service:o.service,categoryId:o.categoryId,modes,providerCapacity:o.providerCapacity,capacityRevision:o.capacityRevision}};
   }
-  const selectedModes=Object.hasOwn(row,'selectedModes')?applicationServiceModes(row.selectedModes):null;
-  if(Object.hasOwn(row,'selectedModes')&&!selectedModes)return null;
+  const selectedModes=applicationServiceModes(row.selectedModes);
+  if(!selectedModes)return null;
   if (!['READY', 'EXPIRED', 'SAVED', 'CONFIRMED', 'CHANGED'].includes(row.state as string)
-    || Object.keys(row).length !== common.length + 5 + (selectedModes?1:0)
+    || Object.keys(row).length !== common.length + 6
     || !['service', 'mode', 'categoryId', 'handoff', 'review'].every(key => Object.hasOwn(row, key))
     || typeof row.service !== 'string' || !row.service.trim() || row.service.length > 500
     || /[\u0000-\u001f\u007f]/.test(row.service) || !uuid(row.categoryId)
@@ -83,36 +83,19 @@ export function decodeApplicationServiceResult(raw: unknown, input: ApplicationS
   const review = decodeWorkerAiReview(row.review, input.accountId, nested.conversationId);
   const handoff = row.handoff === null ? null : decodeServiceHandoff(row.handoff);
   if (!review || !sameId(review.profileId, input.profileId) || review.activate || !review.canAccept
-    || review.classificationState !== 'READY' || (row.handoff !== null && (!handoff || row.mode !== 'REMOTE'))) return null;
-  // New direct offers carry their origin in the server-digested review,
-  // not in a classification reason. Historical V1 receipts remain readable.
-  if(review.classificationCatalogSchema==='CATALOG_TREE_V2'){
-    const source=review.applicationServiceSource;
-    if(!source||!sameId(source.applicationId,input.applicationId)||source.applicationVersion!==input.applicationVersion
-      ||!sameId(source.needId,input.needId)||!sameId(source.categoryId,row.categoryId)||source.service!==row.service
-      ||!selectedModes||JSON.stringify(applicationServiceModes(source.selectedModes))!==JSON.stringify(selectedModes)
-      ||!selectedModes.includes(row.mode))return null;
-    const target=review.classificationCandidates?.find(p=>p.action==='REUSE_EXISTING'&&'schema' in p
-      &&sameId(p.categoryId,source.categoryId)&&p.service===source.service&&p.mode===row.mode);
-    if(!target||JSON.stringify(target.handoff??null)!==JSON.stringify(handoff))return null;
-    return {state:row.state as ApplicationServiceReview['state'],service:row.service,mode:row.mode,categoryId:row.categoryId,handoff,review,selectedModes,
-      declaration:{capacity:source.capacity,previousRevision:source.previousRevision}};
-  }
-  // A legacy marker identifies only a historical V1 receipt.
-  const plans = review.classificationCandidates?.filter(plan => 'reason' in plan && plan.reason === `APPLICATION_SERVICE:${input.applicationId.toLowerCase()}:${input.applicationVersion}`);
-  const categoryId=row.categoryId;
-  const modes=selectedModes??[row.mode];
-  const target=plans?.find(plan=>plan.mode===row.mode);
-  if(!target||!plans||plans.length!==modes.length||new Set(plans.map(p=>p.mode)).size!==modes.length
-    ||plans.some(p=>p.action!=='REUSE_EXISTING'||!sameId(p.categoryId,categoryId)||p.service!==row.service||!modes.includes(p.mode))
-    ||JSON.stringify(target.handoff??null)!==JSON.stringify(handoff)) return null;
-  // New optional-card receipts must use the exact canonical tree label in every selected mode.
-  if(selectedModes&&plans.some(p=>p.action!=='REUSE_EXISTING'||!('categoryLabel' in p)||p.categoryLabel!==row.service))return null;
-  const capacity=review.reviewedProviderCapacities?.find(c=>c.service===row.service&&sameId(c.categoryId,categoryId));
-  if(selectedModes&&(!capacity||!['PRIVATE','BUSINESS'].includes(capacity.capacity)||!Number.isInteger(capacity.previousRevision)||capacity.previousRevision<0))return null;
-  const declaration=capacity&&(capacity.capacity==='PRIVATE'||capacity.capacity==='BUSINESS') ? {capacity:capacity.capacity,previousRevision:capacity.previousRevision} : undefined;
-  return { state: row.state as ApplicationServiceReview['state'], service: row.service, mode: row.mode,
-    categoryId: row.categoryId, handoff, review, ...(selectedModes?{selectedModes,declaration}: {}) };
+    || review.classificationState !== 'READY' || review.classificationCatalogSchema!=='CATALOG_TREE_V2'
+    || (row.handoff !== null && (!handoff || row.mode !== 'REMOTE'))) return null;
+  // Every direct offer carries its origin in the server-digested V2 review.
+  const source=review.applicationServiceSource;
+  if(!source||!sameId(source.applicationId,input.applicationId)||source.applicationVersion!==input.applicationVersion
+    ||!sameId(source.needId,input.needId)||!sameId(source.categoryId,row.categoryId)||source.service!==row.service
+    ||JSON.stringify(applicationServiceModes(source.selectedModes))!==JSON.stringify(selectedModes)
+    ||!selectedModes.includes(row.mode))return null;
+  const target=review.classificationCandidates?.find(p=>p.action==='REUSE_EXISTING'&&'schema' in p
+    &&sameId(p.categoryId,source.categoryId)&&p.service===source.service&&p.mode===row.mode);
+  if(!target||JSON.stringify(target.handoff??null)!==JSON.stringify(handoff))return null;
+  return {state:row.state as ApplicationServiceReview['state'],service:row.service,mode:row.mode,categoryId:row.categoryId,handoff,review,selectedModes,
+    declaration:{capacity:source.capacity,previousRevision:source.previousRevision}};
 }
 
 export const applicationServiceClientService = {
@@ -146,13 +129,6 @@ export const applicationServiceClientService = {
         return result;
       },
     });
-    // Historical receipts are still readable, but an unfinished legacy review
-    // must not become a new writable offer after the V2 cutover. Send the user
-    // to the existing profile path instead of repeatedly preparing V1.
-    if(result.ok&&result.podatak.state!=='NONE'
-      &&result.podatak.review.classificationCatalogSchema!=='CATALOG_TREE_V2'
-      &&(result.podatak.state==='READY'||result.podatak.state==='EXPIRED'))
-      return failure('APPLICATION_SERVICE_PROFILE_REVIEW_REQUIRED',errors.APPLICATION_SERVICE_PROFILE_REVIEW_REQUIRED);
     return result;
   },
   async save(input: ApplicationServiceIntent, value: ApplicationServiceReview) {
