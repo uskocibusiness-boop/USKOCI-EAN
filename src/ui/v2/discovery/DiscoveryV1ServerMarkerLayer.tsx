@@ -73,12 +73,14 @@ export const DiscoveryV1ServerMarkerLayer = memo(function DiscoveryV1ServerMarke
   // Owner, 06.12.2026: tasks that share one public point stand side by side once the map is close enough (see discoveryV1PlaceSpread).
   const spread = useMemo(() => discoveryV1PlaceSpread(props.markers, props.items ?? []), [props.markers, props.items]);
   const spreadPlaces = useMemo(() => new Set(spread.map(pin => pin.placeKey)), [spread]);
+  const mapByKey = useMemo(() => new Map([...props.markers, ...spread.map(pin => pin.marker)].map(marker => [marker.key, marker] as const)),
+    [props.markers, spread]);
   const byKey = useMemo(() => {
-    const markers = new Map([...props.markers, ...spread.map(pin => pin.marker)].map(marker => [marker.key, marker] as const));
-    if (props.selectedMarker?.key === props.selectedKey && !markers.has(props.selectedKey))
-      markers.set(props.selectedKey, props.selectedMarker);
-    return markers;
-  }, [props.markers, spread, props.selectedKey, props.selectedMarker]);
+    // The chosen sprite follows the card's public point through a quiet MAP refresh,
+    // while an ordinary MAP pin with the same key can still be touched at its newer point.
+    if (!props.selectedMarker || props.selectedMarker.key !== props.selectedKey) return mapByKey;
+    return new Map(mapByKey).set(props.selectedMarker.key, props.selectedMarker);
+  }, [mapByKey, props.selectedKey, props.selectedMarker]);
   const chosen = props.selectedKey ?? '';
   const itemById = useMemo(() => new Map((props.items ?? []).map(item => [item.id, item] as const)), [props.items]);
   const selectedPrice = useMemo(() => {
@@ -124,7 +126,7 @@ export const DiscoveryV1ServerMarkerLayer = memo(function DiscoveryV1ServerMarke
   const pressBucket: ComponentProps<typeof GeoJSONSource>['onPress'] = event => {
     event.stopPropagation();
     const key = event.nativeEvent?.features?.[0]?.properties?.key;
-    const marker = typeof key === 'string' ? byKey.get(key) : undefined;
+    const marker = typeof key === 'string' ? mapByKey.get(key) : undefined;
     if (marker) props.onSelect(marker);
   };
   // DEV package only: how many buckets are on the native map.

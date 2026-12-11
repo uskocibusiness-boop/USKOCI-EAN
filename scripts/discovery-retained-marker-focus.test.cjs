@@ -9,6 +9,7 @@ test('a newly selected retained public marker still receives one camera focus wh
     React.useImperativeHandle(ref, () => ({ jumpTo: options => moves.push(options), fitBounds: () => {}, easeTo: options => moves.push(options) }));
     return React.createElement('Camera', props);
   });
+  Camera.displayName = 'Camera';
   const h = createHarness({
     'expo-router': { useFocusEffect: callback => React.useEffect(callback, [callback]) },
     'expo-constants': { __esModule: true, default: { expoConfig: { android: { package: 'test' } } } },
@@ -60,3 +61,37 @@ test('a newly selected retained public marker still receives one camera focus wh
 });
 
 function hMap(props) { return React.createElement('Map', props, props.children); }
+
+test('a quiet MAP point change keeps the selected task sprite at its chosen public point', async () => {
+  const h = createHarness({
+    '@maplibre/maplibre-react-native': { GeoJSONSource: 'GeoJSONSource', Layer: 'Layer' },
+    'src/data/discoveryV1Trace.ts': { traceDiscoveryV1: () => {} },
+  });
+  const Layer = h.load('src/ui/v2/discovery/DiscoveryV1ServerMarkerLayer.tsx').DiscoveryV1ServerMarkerLayer;
+  const key = 'task:70000000-0000-4000-8000-000000000001';
+  const chosen = { kind: 'TASK', key, taskId: key.slice(5), taskCount: 1, point: { lng: 19.84, lat: 45.25 } };
+  const moved = { ...chosen, point: { lng: 19.92, lat: 45.3 } };
+  const selections = [];
+  const props = (markers, selectedMarker) => ({ markers, selectedKey: key, selectedMarker, items: [], onSelect: marker => selections.push(marker) });
+  const source = (tree, id) => tree.root.findAllByType('GeoJSONSource').find(node => node.props.id === id);
+  const point = (tree, id) => JSON.parse(source(tree, id).props.data).geometry?.coordinates;
+  let tree;
+  await RTR.act(async () => { tree = RTR.create(React.createElement(Layer, props([chosen], chosen))); });
+  assert.deepEqual(point(tree, 'p6-selected'), [chosen.point.lng, chosen.point.lat]);
+  await RTR.act(async () => { tree.update(React.createElement(Layer, props([moved], chosen))); });
+  assert.deepEqual(point(tree, 'p6-selected'), [chosen.point.lng, chosen.point.lat],
+    'the retained choice must not follow a newer MAP marker with the same key');
+  assert.deepEqual(JSON.parse(source(tree, 'p6-buckets').props.data).features[0].geometry.coordinates,
+    [moved.point.lng, moved.point.lat], 'bulk MAP geometry still follows the refreshed answer');
+  await RTR.act(async () => { source(tree, 'p6-selected').props.onPress({ stopPropagation() {} }); });
+  assert.equal(selections.at(-1), chosen, 'touching the retained sprite selects its visible public point');
+  await RTR.act(async () => { source(tree, 'p6-buckets').props.onPress({
+    stopPropagation() {}, nativeEvent: { features: [{ properties: { key } }] },
+  }); });
+  assert.equal(selections.at(-1), moved, 'touching the new MAP pin selects its changed public point');
+
+  await RTR.act(async () => { tree.update(React.createElement(Layer, props([moved], moved))); });
+  assert.deepEqual(point(tree, 'p6-selected'), [moved.point.lng, moved.point.lat],
+    'a deliberate choice at the changed public point moves the selected sprite');
+  await RTR.act(async () => { tree.unmount(); });
+});
