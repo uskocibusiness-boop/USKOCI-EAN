@@ -186,7 +186,7 @@ export function MarketplacePresentation(props: MarketplacePresentationProps) {
         n += count;
       }
       // Nothing is active, but there are drafts or finished tasks: say so once, and the two rows are right under it.
-      if (!out.length && hasOthers && !filterActive) out.push({ id: 'none', kind: 'none' });
+      if (!out.length && hasOthers && !filterActive && !props.refreshError) out.push({ id: 'none', kind: 'none' });
     } else {
       visible.filter(isOwnedNeed).forEach((item, at) => out.push({ id: `card:${item.id}`, kind: 'card', item, index: at, first: at === 0, sectionSays: view.section === 'drafts' }));
     }
