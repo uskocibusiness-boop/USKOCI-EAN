@@ -1,6 +1,7 @@
 import type { PotrebaProjekcija } from '../contracts/projections';
 import { calendarInstant } from '../lib/calendarTime';
 import { readableTitle } from './needDetailPresentation';
+import { isHomePreviewState } from './homeTaskPreviewState';
 import type { OwnedTaskCounts } from './marketplaceView';
 import { record, sameId, timestamp, uuid } from './serverReceipt';
 
@@ -17,7 +18,6 @@ export type HomeOwnedTasksSummary = {
 
 const COUNT_KEYS = ['total', 'active', 'drafts', 'history', 'waiting'] as const;
 const SUMMARY_KEYS = ['schemaVersion', 'accountId', 'asOf', 'counts', 'items', 'freshDraft'] as const;
-const PREVIEW_STATES = ['OBJAVLJENA', 'CEKA_PRIJAVE', 'DELIMICNO_POPUNJENA', 'POPUNJENA'] as const;
 const DAY_MS = 86_400_000;
 const keys = (value: Record<string, unknown>, expected: readonly string[]) =>
   Object.keys(value).length === expected.length && expected.every(key => Object.hasOwn(value, key));
@@ -64,7 +64,7 @@ export function decodeHomeOwnedTasksSummary(raw: unknown, accountId: string,
     let item: PotrebaProjekcija;
     try { item = map(document); } catch { return null; }
     if (!item || !uuid(item.id) || !sameId(item.id, document.id)) return null;
-    const eligible = PREVIEW_STATES.includes(item.stanje as typeof PREVIEW_STATES[number])
+    const eligible = isHomePreviewState(item.stanje)
       || item.stanje === 'NACRT' && !!readableTitle(item.naslov) && fresh(item.azurirano, data.asOf);
     if (!eligible || mapped.has(item.id.toLowerCase())) return null;
     mapped.set(item.id.toLowerCase(), { item, at: position.at });

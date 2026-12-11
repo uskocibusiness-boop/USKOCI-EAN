@@ -8,6 +8,7 @@ import { zonaTelefona } from '../lib/vreme';
 import { inicijali } from '../lib/inicijali';
 import type { HomeAgreementsSummary, HomeAgreementPrompt } from './homeAgreementsContract';
 import type { HomeOwnedTasksSummary } from './homeOwnedTasksContract';
+import { isHomePreviewState } from './homeTaskPreviewState';
 
 /**
  * Početna (owner decision 1, 2026-09-19; the overview of the owner's information architecture, 2026-09-23): what
@@ -339,7 +340,7 @@ export function composeHome(reads: HomeReads, serverAttention?: HomeSection<Home
 
   const opportunityItems = opportunities ? opportunities.slice(0, 6) : undefined;
   const ownTaskItems = ownedSummary ? ownedSummary.items : needs
-    ? needs.filter(row => ['OBJAVLJENA', 'CEKA_PRIJAVE', 'DELIMICNO_POPUNJENA', 'POPUNJENA'].includes(row.stanje)
+    ? needs.filter(row => isHomePreviewState(row.stanje)
       || (row.stanje === 'NACRT' && readableTitle(row.naslov) && draftIsFresh(row.azurirano, now))).slice(0, 6)
     : undefined;
   const applicationItems = applications ? applications.slice(0, 6) : undefined;
