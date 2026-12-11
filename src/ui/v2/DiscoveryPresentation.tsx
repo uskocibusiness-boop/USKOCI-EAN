@@ -434,7 +434,6 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   // "Nisu na mapi" is a view of actual point-free rows, not a new server filter. A total is shown only
   // when the scope's server count is usable or the complete result has been read.
   const [offMapSelection, setOffMapSelection] = useState<{ scopeKey: string; value: boolean } | null>(null);
-  const offMap = offMapSelection?.scopeKey === props.scopeKey && offMapSelection.value;
   const setOffMap = (value: boolean) => setOffMapSelection({ scopeKey: props.scopeKey, value });
   const searchBlurTarget = useRef<ViewInstance | null>(null);
   // The list is read from what filters it and nothing else: moving the map or choosing a pin changes the view, and must
@@ -460,7 +459,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
       return publicationToken ? current?.token === publicationToken && current.scopeKey === props.scopeKey ? current
         : { token: publicationToken, scopeKey: props.scopeKey, filterKey: owner.filterKey, status: 'pending' } : null;
     });
-  }, [publicationToken, props.scopeKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [publicationToken, props.scopeKey]);
   const retireCameraIntent = useCallback((token?: string, sourceScopeKey?: string) => {
     const owner = cameraOwner.current, target = token ?? owner.token;
     if (!target || target !== owner.token || (sourceScopeKey && sourceScopeKey !== owner.scopeKey)) return;
@@ -505,6 +504,20 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     ? { inArea: mapped.filter(item => !!publicPoint(item)), withoutPoint: mapped.filter(item => !publicPoint(item)), listed: mapped }
     : discoveryMapScope(mapped, { area, pinPlace, where }),
     [mapped, area, pinPlace, where, serverOwned]);
+  const mappedWithoutPin = useMemo(() => mapped.filter(item => !publicPoint(item)).length, [mapped]);
+  const p6WholeList = !!props.p6Seam && !area && !pinPlace;
+  const pinlessCountKnown = !p6WholeList || !props.p6Seam?.pageHasMore
+    && mapped.length >= (props.p6Seam?.counts?.listed ?? mapped.length);
+  const exactPinless = where === 'remote' ? 0 : p6WholeList ? mappedWithoutPin
+    : props.p6Seam?.counts?.withoutPoint ?? mappedWithoutPin;
+  const clearOffMap = !loading && !refreshing && !error && !props.collectionStatus
+    && pinlessCountKnown && exactPinless === 0;
+  const offMap = !!offMapSelection?.value && offMapSelection.scopeKey === props.scopeKey && !clearOffMap;
+  // A completed read with no point-free rows invalidates this choice before children render;
+  // otherwise the old selection could reopen when a later filter produces new rows.
+  if (clearOffMap && offMapSelection?.value && offMapSelection.scopeKey === props.scopeKey) {
+    setOffMapSelection({ scopeKey: props.scopeKey, value: false });
+  }
   const [retiredListFocus, setRetiredListFocus] = useState<{ token: string; scopeKey: string } | null>(null);
   const retireListFocus = () => {
     const request = props.publicationFocus;
@@ -527,7 +540,6 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     const chosen = lensed.find(item => item.id === listFocusId);
     return chosen ? [chosen, ...lensed.filter(item => item.id !== listFocusId)] : lensed;
   }, [lensed, listFocusId]);
-  const p6WholeList = !!props.p6Seam && !area && !pinPlace;
   const sections = useMemo(() => {
     const result = new Map<number, ListSection>();
     if (serverOwned) {
@@ -560,7 +572,6 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     return result;
   }, [listed, listFocusId, withoutPoint.length, pinPlace, area, serverOwned, props.p6Seam?.pageHasMore]);
   const sectionsSignature = JSON.stringify([...sections]);
-  const mappedWithoutPin = useMemo(() => mapped.filter(item => !publicPoint(item)).length, [mapped]);
   const groups = useMemo(() => pinPlaces(mapped), [mapped]);
   const byId = useMemo(() => new Map(mapped.map(item => [item.id, item] as const)), [mapped]);
   const relation = useCallback((item: MarketplaceItem): TaskCardRelation | undefined => {
@@ -1408,17 +1419,13 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   const exactWithoutPoint = p6Counts?.withoutPoint ?? withoutPoint.length;
   // The current P6 ALL contract counts section=1 as withoutPoint, but ALL puts every row in section=0.
   // Its zero is not an exact count of point-free work. Until a complete page set is present, do not invent a total.
-  const pinlessCountKnown = !p6WholeList || !p6?.pageHasMore && mapped.length >= (p6Counts?.listed ?? mapped.length);
-  const exactPinless = view.where === 'remote' ? 0 : p6WholeList ? mappedWithoutPin : p6Counts?.withoutPoint ?? mappedWithoutPin;
   // Continue through the same authorized pages until the point-free section is complete. An unknown
   // ALL total must not hide later point-free rows or stop after a page containing only mapped work.
   const offMapNeeded = offMap ? exactPinless : 0;
   const offMapMore = !!p6 && offMap && !loading && !refreshing && !error && p6.pageHasMore && !p6.loadingMore
     && (!pinlessCountKnown || listed.length < offMapNeeded);
   useEffect(() => { if (offMapMore && currentList()) p6?.onNextPage(); }, [offMapMore, listed.length, mapped.length]); // eslint-disable-line react-hooks/exhaustive-deps
-  // The way in is a row under the count, only while some tasks are not on the map; the way out is its capsule. When nothing is left off the map (the
-  // conditions changed, the remote filter came on) the choice has nothing to say and goes.
-  useEffect(() => { if (offMap && !loading && !refreshing && !error && !props.collectionStatus && pinlessCountKnown && exactPinless === 0) setOffMap(false); }, [offMap, loading, refreshing, error, props.collectionStatus, exactPinless, pinlessCountKnown]);
+  // The way in is a row under the count, only while some tasks are not on the map; the way out is its capsule.
 
   // The one state view: reading, not read, nothing here, nothing for these conditions, nothing at all. The map and the list always show every
   // published task (owner, 2026-10-07); the explicit 'Za mene' subset also requires a current confirmed worker profile.
