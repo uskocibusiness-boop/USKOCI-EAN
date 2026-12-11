@@ -233,6 +233,7 @@ function guardTimestampProposals(turn: ParsedTurn, input: string, activeFacts: a
   // An offset error never silently moves the user's instant or drops another
   // answer. Keep a policy REVIEW intact; it cannot be downgraded by a time guard.
   return { ...turn, safety: turn.safety === 'REVIEW' ? 'REVIEW' : 'CLARIFY',
+    technicalResult: { code: 'SCHEDULE_CONFLICT', detail: reversedBounds ? 'Kraj termina nije posle početka.' : 'Datum, vreme ili vremenska zona nisu ispravni.' },
     proposals: turn.proposals.filter(p => !['need.schedule_kind', 'need.starts_at', 'need.ends_at', ...(reversedBounds ? ['need.title', 'need.description'] : [])].includes(p.key)),
     ...(turn.safety === 'REVIEW' ? {} : {
       dialogue: turn.dialogue ? { ...turn.dialogue, next: 'CLARIFY', questionKey: '' } : undefined,
@@ -1289,6 +1290,7 @@ function relativeScheduleConflict(proposals: Array<Record<string, unknown>>, tim
 }
 function rejectRelativeSchedule(turn: ParsedTurn): ParsedTurn {
   return { ...turn, safety: turn.safety === 'REVIEW' ? 'REVIEW' : 'CLARIFY',
+    technicalResult: { code: 'SCHEDULE_CONFLICT', detail: 'Predloženi termini nisu u skladu sa odabranim kalendarskim periodom.' },
     proposals: turn.proposals.filter(p => !['need.schedule_kind','need.starts_at','need.ends_at','need.title','need.description'].includes(String(p.key))),
     scheduleBoundsCleared: undefined, stepChecked: undefined, nextStep: undefined,
     ...(turn.safety === 'REVIEW' ? {} : {

@@ -219,6 +219,7 @@ test('removing lexical month parsing still rejects an invalid civil timestamp an
     fact('need.people_needed',2,'dve osobe')],'','ACK'),
   'Treba završiti do kraja februara. Trebaju mi dve osobe.');
   assert.equal(out.safety,'CLARIFY');
+  assert.equal(out.technicalResult?.code,'SCHEDULE_CONFLICT');
   assert.equal(out.proposals.some(p=>['need.schedule_kind','need.ends_at'].includes(p.key)),false);
   assert.equal(out.proposals.find(p=>p.key==='need.people_needed')?.value,2);
 });
@@ -385,6 +386,7 @@ test('owner 06.12 (AI-7 DEV probe): a fixed window with a valid start and end is
   const reversed=run(flexibleTurn([fact('need.schedule_kind','FLEXIBLE','period'),
     fact('need.starts_at','2026-11-14T14:00:00+01:00','od 14'),fact('need.ends_at','2026-11-14T10:00:00+01:00','do 10')]),'od 14 do 10');
   assert.equal(reversed.safety,'CLARIFY');
+  assert.equal(reversed.technicalResult?.code,'SCHEDULE_CONFLICT');
   assert.equal(reversed.proposals.some(p=>['need.starts_at','need.ends_at'].includes(p.key)),false);
 });
 
@@ -408,6 +410,7 @@ test('contradictory schedule boundaries cannot reach the writer even outside FLE
   const out=run(turn('U redu.',[fact('need.ends_at','2026-12-11T00:00:00+01:00','do desetog decembra'),
     fact('need.people_needed',2,'dve osobe')],'','ACK'),'Do desetog decembra, dve osobe.',facts);
   assert.equal(out.safety,'CLARIFY');
+  assert.equal(out.technicalResult?.code,'SCHEDULE_CONFLICT');
   assert.equal(out.proposals.some(p=>p.key==='need.ends_at'),false);
   assert.equal(out.proposals.find(p=>p.key==='need.people_needed')?.value,2);
 });

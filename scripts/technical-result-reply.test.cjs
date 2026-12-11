@@ -89,7 +89,7 @@ test('MENI TREBA: every server check that replaces the reply names its result; t
   const src = fs.readFileSync(path.join(ROOT, 'supabase/functions/uskoci-ai-interview/index.ts'), 'utf8');
   for (const code of ['TASK_RELATION_DIFFERENT', 'TASK_RELATION_UNCLEAR', 'PRICE_CURRENCY_UNSUPPORTED', 'PRICE_NOT_STATED', 'PLACE_NOT_ACCEPTED'])
     assert.match(src, new RegExp(`'${code}'`), code);
-  assert.match(src, /technicalResult: \{ code: 'SCHEDULE_CONFLICT', detail \}/);
+  assert.match(src, /technicalResult: \{ code: 'SCHEDULE_CONFLICT'/);
   assert.match(src, /guardReply = aiTurn\.technicalResult \? aiTurn\.assistantMessage : null;/);
   const condition = src.match(/if \((aiTurn\.technicalResult && guardReply !== null && aiTurn\.assistantMessage === guardReply && aiTurn\.safety === 'CLARIFY'[\s\S]*?)\) \{/);
   assert.ok(condition, 'the actual Need check-reply branch is present');
