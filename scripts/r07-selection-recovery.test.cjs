@@ -176,7 +176,7 @@ test('recovered terminal Agreement never renders the new-cooperation celebration
 
 test('a confirmed recovered view stays visible while a later refresh is loading',()=>{
   const source=ts.createSourceFile(ROUTE,fs.readFileSync(path.join(ROOT,ROUTE),'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
-  const component=source.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='Kandidati');
+  const component=source.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='OwnedKandidati');
   const branch=component.body.statements.find(n=>ts.isIfStatement(n)&&n.expression.getText(source).startsWith('!candidate ||'));
   assert.ok(branch);
   const retainsList=(receipt,loading)=>evaluate('module.exports = '+branch.expression.getText(source)+';',{

@@ -117,7 +117,8 @@ function harness(wireResult = found(), options = {}) {
     const node = source.statements.find(n => ts.isVariableStatement(n) && n.declarationList.declarations.some(d => d.name.getText(source) === name));
     assert.ok(node, name); return node.getText(source);
   }).join('\n');
-  const component = source.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === 'Kandidati');
+  const component = source.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === 'OwnedKandidati');
+  assert.ok(component, 'OwnedKandidati');
   const nodes = {};
   function visit(node) {
     if (ts.isVariableDeclaration(node) && ['read', 'choose', 'resetPending', 'openAgreement'].includes(node.name.getText(source))) {
@@ -136,9 +137,11 @@ function harness(wireResult = found(), options = {}) {
   const bindings = () => {
     const focus = session.focusToken, generation = session.readRevision;
     const current = () => currentAccount() && session.focused && session.active && session.focusToken === focus && session.readRevision === generation;
-    return { session, id: needId, izvor, pager: null, boundedApplicationSelectionRead: service.boundedApplicationSelectionRead,
+    // The production callbacks mutate lease.current; this non-React harness inspects that same owned object directly.
+    const lease = { current: session };
+    return { lease, publish: () => {}, session, id: needId, izvor, pager: null, boundedApplicationSelectionRead: service.boundedApplicationSelectionRead,
       readSelectionResult: service.readSelectionResult, selectionCommandJournal: journal,
-      currentAccount, user, accountRevision: account.accountRevision, current, NO_ROWS: [],
+      currentAccount, user, accountId: account.accountId, accountRevision: account.accountRevision, current, NO_ROWS: [],
       candidate: session.pending ? session.pending.candidate : candidate, pending: session.pending,
       data: control.data, render: () => {}, setOpened: () => {}, router: { replace: () => events.push('navigate') },
       noviZahtevId: () => { control.newKeys++; return 'r07-selection-original'; },
