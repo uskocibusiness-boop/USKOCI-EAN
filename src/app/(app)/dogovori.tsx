@@ -181,29 +181,33 @@ function OwnedAgreements({ foregroundRef, foregroundGeneration, section, confirm
   const visibleGroups = useMemo(() => visibleAgreementTaskGroups(resource.data ?? [],
     { section, confirmationOnly, historyFilter, roleFilter, searchQuery: search.query }),
   [resource.data, section, confirmationOnly, historyFilter, roleFilter, search.query]);
-  const capacityIds = useMemo(() => ownerCapacityNeedIds(visibleGroups.flatMap(group => group.items)), [visibleGroups]);
-  const capacityKey = capacityIds.join('|');
-  const [capacities, setCapacities] = useState<{ key: string; value: ReadonlyMap<string, NeedSearchState>;
-    scope: object | null; generation: number; data: typeof resource.data } | null>(null);
+  const capacityKey = useMemo(() => ownerCapacityNeedIds(visibleGroups.flatMap(group => group.items)).join('|'), [visibleGroups]);
+  const capacityIds = useMemo(() => capacityKey ? capacityKey.split('|') : [], [capacityKey]);
+  const [capacities, setCapacities] = useState<{ value: ReadonlyMap<string, NeedSearchState>; asked: ReadonlySet<string>;
+    scope: object | null; generation: number } | null>(null);
   const stillCurrent = useEffectEvent(() => current());
+  const lastCapacities = useEffectEvent(() => capacities);
   const loading = resource.loading, refreshing = resource.refreshing, failed = resource.error, refreshFailed = resource.refreshError;
   useEffect(() => {
     if (!stillCurrent() || loading || refreshing || failed || refreshFailed || !capacityIds.length || !userId) return;
+    const prior = lastCapacities();
+    const reusable = prior?.scope === scope && prior.generation === renderedReadGeneration ? prior : null;
+    const missing = capacityIds.filter(id => !reusable?.asked.has(id));
+    if (!missing.length) return;
     let live = true;
-    const value = new Map<string, NeedSearchState>();
+    const value = new Map(reusable?.value), asked = new Set(reusable?.asked);
     void (async () => {
-      for (let from = 0; from < capacityIds.length; from += 4) {
-        const ids = capacityIds.slice(from, from + 4);
+      for (let from = 0; from < missing.length; from += 4) {
+        const ids = missing.slice(from, from + 4);
         const results = await Promise.all(ids.map(needId => needSearchRecoveryClientService.read(needId,
           { accountId: userId, accountRevision }).catch(() => null)));
         if (!live || !stillCurrent()) return;
-        results.forEach((result, index) => { if (result?.ok) value.set(ids[index], result.podatak); });
-        setCapacities({ key: capacityKey, value: new Map(value), scope,
-          generation: renderedReadGeneration, data });
+        results.forEach((result, index) => { asked.add(ids[index]); if (result?.ok) value.set(ids[index], result.podatak); });
+        setCapacities({ value: new Map(value), asked: new Set(asked), scope, generation: renderedReadGeneration });
       }
     })();
     return () => { live = false; };
-  }, [capacityKey, capacityIds, userId, accountRevision, scope, renderedReadGeneration, data, loading, refreshing, failed, refreshFailed]);
+  }, [capacityIds, userId, accountRevision, scope, renderedReadGeneration, loading, refreshing, failed, refreshFailed]);
   const openOwnerTask = (taskId: string, witness: DogovorProjekcija) => {
     if (!shown(witness) || !sameOwnerTaskId(witness.izvor?.zadatakId, taskId)
       || !witness.ucesnici?.some(person => person.viSte && person.uloga === 'narucilac')) return;
@@ -212,27 +216,32 @@ function OwnedAgreements({ foregroundRef, foregroundGeneration, section, confirm
   // One bounded read for cancelled collaborations in this section, including siblings of an active task.
   // A failed or stale read leaves the authoritative status visible without inventing a reason.
   // No cancelled-row details are visible under the history "Završeni" filter.
-  const cancelledIds = useMemo(() => cancelledIdsForVisibleAgreementGroups(visibleGroups, section, historyFilter),
+  const cancelledKey = useMemo(() => cancelledIdsForVisibleAgreementGroups(visibleGroups, section, historyFilter).join('|'),
     [visibleGroups, section, historyFilter]);
-  const cancelledKey = cancelledIds.join('|');
-  const [cancellations, setCancellations] = useState<{ key: string; value: AgreementCancellations; scope: object | null;
-    generation: number; data: typeof resource.data } | null>(null);
+  const cancelledIds = useMemo(() => cancelledKey ? cancelledKey.split('|') : [], [cancelledKey]);
+  const [cancellations, setCancellations] = useState<{ value: AgreementCancellations; asked: ReadonlySet<string>; scope: object | null;
+    generation: number } | null>(null);
+  const lastCancellations = useEffectEvent(() => cancellations);
   useEffect(() => {
     if (!stillCurrent() || loading || refreshing || failed || refreshFailed || !cancelledIds.length || !userId) return;
+    const prior = lastCancellations();
+    const reusable = prior?.scope === scope && prior.generation === renderedReadGeneration ? prior : null;
+    const missing = cancelledIds.filter(id => !reusable?.asked.has(id));
+    if (!missing.length) return;
     let live = true;
-    void agreementCancellationService.read(cancelledIds, { accountId: userId, accountRevision })
-      .then(result => { if (live && stillCurrent() && result.ok) setCancellations({ key: cancelledKey, value: result.podatak,
-        scope, generation: renderedReadGeneration, data }); }).catch(() => undefined);
+    void agreementCancellationService.read(missing, { accountId: userId, accountRevision })
+      .then(result => { if (live && stillCurrent() && result.ok) setCancellations({ value: new Map([...(reusable?.value ?? []), ...result.podatak]),
+        asked: new Set([...(reusable?.asked ?? []), ...missing]), scope, generation: renderedReadGeneration }); }).catch(() => undefined);
     return () => { live = false; };
-  }, [cancelledKey, cancelledIds, userId, accountRevision, scope, renderedReadGeneration, data, loading, refreshing, failed, refreshFailed]);
+  }, [cancelledIds, userId, accountRevision, scope, renderedReadGeneration, loading, refreshing, failed, refreshFailed]);
   return <AgreementCollectionPresentation header={<ScreenHeader title="Dogovori" showTitle onProfile={onProfile} profileEntry={<ActualUserAvatar onPress={onProfile} />}
     right={<>{search.open || search.query || !resource.loading && !resource.error && !!resource.data?.length ? <ChromeIconButton glyph="search"
       label={search.open ? 'Zatvorite pretragu Dogovora' : 'Pretražite Dogovore'} active={search.open}
       onPress={() => { if (current()) { if (search.open) Keyboard.dismiss(); onSearch(search.open ? { query: '', open: false } : { ...search, open: true }); } }} /> : null}<ChromeIconButton glyph="calendar" label="Raspored" onPress={() => navigate(() => router.navigate('/raspored'))} /></>} />} items={resource.data ?? []} loading={resource.loading} refreshing={resource.refreshing} refreshError={resource.refreshError} error={!!resource.error}
-    ownerCapacities={!resource.loading && !resource.refreshing && !resource.error && !resource.refreshError && drawnCurrent && capacities?.key === capacityKey
-      && capacities.scope === scope && capacities.generation === renderedReadGeneration && capacities.data === resource.data ? capacities.value : null}
-    cancellations={!resource.loading && !resource.refreshing && !resource.error && !resource.refreshError && drawnCurrent && cancellations?.key === cancelledKey && cancellations.scope === scope
-      && cancellations.generation === renderedReadGeneration && cancellations.data === resource.data ? cancellations.value : null}
+    ownerCapacities={!resource.loading && !resource.refreshing && !resource.error && !resource.refreshError && drawnCurrent
+      && capacities?.scope === scope && capacities.generation === renderedReadGeneration ? capacities.value : null}
+    cancellations={!resource.loading && !resource.refreshing && !resource.error && !resource.refreshError && drawnCurrent && cancellations?.scope === scope
+      && cancellations.generation === renderedReadGeneration ? cancellations.value : null}
     search={{ ...search, onChange: query => { if (current()) onSearch({ query: query.slice(0, AGREEMENT_SEARCH_MAX_LENGTH), open: true }); },
       onToggle: () => { if (current()) onSearch(search.open ? { query: '', open: false } : { ...search, open: true }); } }}
     section={section} confirmationOnly={confirmationOnly} historyFilter={historyFilter} roleFilter={roleFilter}

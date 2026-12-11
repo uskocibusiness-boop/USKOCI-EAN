@@ -183,7 +183,7 @@ async function routeHarness(initialParams={},options={}){
   ucesnici:[{id:account,viSte:true,uloga:'narucilac'},{id:other,viSte:false,uloga:'uskocer'}],rezim:'FIZICKI',putanjaTekst:'Liman',izmenaCeka:null};
  const source={mojiDogovori:()=>{throw new Error('Root must not drain history');},mojiDogovoriStrana:async request=>{
   calls.push(request);if(request.cursor&&options.moreGate)await options.moreGate.promise;
-  const number=request.cursor?2:1,rows=request.view.section==='history'?[]:[{key:'g'+number,needId:ID(110+number),role:'narucilac',rank:5,sortAt:start,items:[{...item,id:ID(10+number)}]}];
+  const number=request.cursor?2:1,rows=request.view.section==='history'?[]:[{key:'g'+number,needId:ID(110+number),role:'narucilac',rank:5,sortAt:start,items:[{...item,id:ID(10+number),izvor:{...item.izvor,zadatakId:ID(110+number)}}]}];
   return{items:rows,cursor:rows.length?{rank:5,at:start,id:ID(110+number),role:'narucilac',viewAt:at,view:request.view}:null,
    hasMore:request.view.section==='active'&&!request.cursor,asOf:at,counts:request.cursor?null:{matching:request.view.section==='active'?2:0,
     attention:0,confirmation:0,active:2,activeAttention:0,history:0,hasAny:true,hasBothRoles:false,historyInActive:false,viewKey:model.ownAgreementScope(request.view)}};
@@ -272,7 +272,7 @@ test('R09 mounted background gate retires private rows and stale load-more callb
 
 async function presentationHarness(patch={}){
  const h=createHarness(),calls=[];h.native.Keyboard={dismiss:()=>{}};
- h.native.FlatList=p=>React.createElement('FlatList',p,p.data.length?p.data.map((item,index)=>React.createElement(React.Fragment,{key:item.id},p.renderItem({item,index}))):p.ListEmptyComponent,p.ListFooterComponent);
+ h.native.FlatList=function MockFlatList(p){return React.createElement('FlatList',p,p.data.length?p.data.map((item,index)=>React.createElement(React.Fragment,{key:item.id},p.renderItem({item,index}))):p.ListEmptyComponent,p.ListFooterComponent);};
  for(const [file,name] of [['src/ui/system/ScreenChrome.tsx','ChromeIconButton'],['src/ui/system/StateView.tsx','StateView'],['src/ui/agreements/AgreementRoleRail.tsx','AgreementRoleRail'],['src/ui/agreements/AgreementListCard.tsx','AgreementTaskRow'],['src/ui/agreements/AgreementTaskCard.tsx','AgreementTaskCard'],['src/ui/v2/discovery/DiscoveryChipRow.tsx','DiscoveryChipRow'],['src/ui/v2/discovery/DateRangeGrid.tsx','DateRangeGrid'],['src/ui/agreements/GroupHeader.tsx','GroupHeader'],['src/ui/v2/QuietReadState.tsx','QuietReadState'],['src/ui/v2/discovery/SearchParts.tsx','SearchField'],['src/ui/system/Skeleton.tsx','SkeletonList']])h.stubs[file]={[name]:h.host(name)};
  h.stubs['src/ui/system/ScreenChrome.tsx'].ScreenChrome=h.host('ScreenChrome');h.stubs['react-native-safe-area-context']={SafeAreaView:h.host('SafeAreaView')};
  const C=h.load('src/ui/v2/AgreementCollectionPresentation.tsx').AgreementCollectionPresentation;
