@@ -378,11 +378,12 @@ test('an earliest boundary alone is a complete flexible schedule (no end questio
 
 test('a model range label cannot turn a deadline-only fixed guess into a start question',()=>{
   const end=fact('need.ends_at','2026-12-11T00:00:00+01:00','do desetog decembra');
-  const out=run(flexibleTurn([fact('need.schedule_kind','FIXED_WINDOW','do desetog decembra'),end]),
-    'Završite do desetog decembra.');
+  const out=run(flexibleTurn([fact('need.schedule_kind','FIXED_WINDOW','do desetog decembra'),end,
+    fact('need.people_needed',2,'dvoje ljudi')]), 'Završite do desetog decembra, trebaju mi dve osobe.');
   assert.equal(out.safety,'ALLOW');
   assert.equal(out.proposals.find(p=>p.key==='need.schedule_kind')?.value,'FLEXIBLE');
   assert.equal(out.proposals.find(p=>p.key==='need.ends_at')?.value,end.value);
+  assert.equal(out.proposals.find(p=>p.key==='need.people_needed')?.value,2);
   assert.equal(out.proposals.some(p=>p.key==='need.starts_at'),false);
   assert.notEqual(out.dialogue.questionKey,'need.starts_at');
 });
