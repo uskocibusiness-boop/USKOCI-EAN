@@ -97,7 +97,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
   const [corruptLocalIntent, setCorruptLocalIntent] = useState(false);
   const [streamingText, setStreamingText] = useState('');
   // Declared before the focus cleanup that clears it (WI-40: no use before declaration).
-  const [photoSourceAfterOpen, setPhotoSourceAfterOpen] = useState<PhotoSource | null>(null);
+  const [photoSourceAfterOpen, setPhotoSourceAfterOpen] = useState<{ source: PhotoSource; phase: 'OPENING' | 'PICKING' } | null>(null);
   const [resumeIssue, setResumeIssue] = useState<{ conversationId: string; clientRequestId: string; message: string } | null>(null);
   const preparedFlight = useRef<object | null>(null);
   const streamAbort = useRef<AbortController | null>(null);
@@ -321,6 +321,10 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
   // The draft's photos (the conversation's "+"): the task photo screen's own upload path and journal, bound to this conversation.
   const photos = useTaskPhotoUploads(razgovorId || null);
   // A source chosen before the conversation existed waits here until opening it is confirmed and its photos are read.
+  if (photoSourceAfterOpen?.phase === 'OPENING' && razgovorId) {
+    if (photos.readError) setPhotoSourceAfterOpen(null);
+    else if (photos.loaded && !photos.busy && !editor.busy) setPhotoSourceAfterOpen({ source: photoSourceAfterOpen.source, phase: 'PICKING' });
+  }
   const view = useMemo(() => ({}), [editor.data]), currentView = useRef(view);
   useSyncRef(currentView, view);
   const isCurrent = () => renderedFocus !== null && focus.current === renderedFocus && currentView.current === view
@@ -551,6 +555,8 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
   const voiceBusy = voice.state.phase !== 'IDLE';
   const photosBlocked = () => !canAct() || !writable || !!request.current || voiceBusy;
   const photosBlockedShown = !actable || !writable || !!pending || voiceBusy;
+  const photoAction = useRef({ blocked: photosBlocked, pick: photos.pick });
+  useSyncRef(photoAction, { blocked: photosBlocked, pick: photos.pick });
   /**
    * A source chosen in the conversation's photo sheet. With a conversation it picks at once. Before the first word there is
    * none, and choosing a source is the explicit gesture that opens it (owner, 2026-10-07: "+" works before the first word
@@ -561,7 +567,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
     if (photosBlocked() || photoSourceAfterOpen) return;
     if (razgovorId) { void photos.pick(source); return; }
     if (!canSubmit) return;
-    setPhotoSourceAfterOpen(source);
+    setPhotoSourceAfterOpen({ source, phase: 'OPENING' });
     void editor.save(async () => {
       if (!conversation.current) {
         const opened = await aiNeedV2Izvor.openConversation(openRequestId);
@@ -573,12 +579,13 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
     }).finally(() => { if (!conversation.current) setPhotoSourceAfterOpen(null); });
   };
   useEffect(() => {
-    if (!photoSourceAfterOpen || !razgovorId) return;
-    if (photos.readError) { setPhotoSourceAfterOpen(null); return; }
-    if (!photos.loaded || photos.busy) return;
-    const source = photoSourceAfterOpen; setPhotoSourceAfterOpen(null);
-    if (!photosBlocked()) void photos.pick(source);
-  }, [photoSourceAfterOpen, razgovorId, photos.loaded, photos.busy, photos.readError]);
+    if (photoSourceAfterOpen?.phase !== 'PICKING') return;
+    const { blocked, pick } = photoAction.current;
+    const operation = blocked() ? Promise.resolve() : pick(photoSourceAfterOpen.source);
+    let current = true;
+    void operation.then(() => { if (current) setPhotoSourceAfterOpen(null); }, () => { if (current) setPhotoSourceAfterOpen(null); });
+    return () => { current = false; };
+  }, [photoSourceAfterOpen]);
   const posalji = async () => {
     if (voice.controller.getSnapshot().phase !== 'IDLE') return;
     const prompt = dialogueEnabled && !request.current ? locationPrompt.current : null;
