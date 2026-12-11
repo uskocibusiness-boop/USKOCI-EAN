@@ -12,12 +12,14 @@ const snapshotDir = path.join(root, 'supabase/schema/current');
 const packageSql = fs.readFileSync(path.join(sqlDir, 'worker_v2_review_activation_integrated_20261211.candidate.sql'), 'utf8');
 const integrated = packageSql.replace(/DO \$source_only\$ BEGIN[\s\S]*?END \$source_only\$;/, '');
 const stages = [
+  ['initial', 'private.worker_ai_initial__d5eb6a31064585a6.sql'],
   ['context', 'private.worker_ai_service_mode_context_v1__6a538c502ed8e737.sql'],
   ['projection', 'private.taxonomy_review_candidate_projection_v2__bb83432f7d52dae0.sql'],
   ['ordinary', 'public.rpc_prepare_worker_ai_review_taxonomy__dd9797ee820e200c.sql'],
   ['confirmed', 'public.rpc_prepare_worker_ai_review_taxonomy_confirmed__82fdb3d56680ef9b.sql'],
   ['activation', 'private.complete_worker_profile_v1__8a0e79778ffb80b8.sql'],
   ['save', 'public.rpc_save_worker_ai_review__d848990f935b2315.sql'],
+  ['application offer', 'public.rpc_worker_service_from_application__2d69dc39d42e8fb6.sql'],
 ];
 const account = '00000000-0000-4000-8000-000000000001';
 const profile = '00000000-0000-4000-8000-000000000002';
@@ -44,8 +46,10 @@ async function fixture() {
     CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$SELECT '${account}'::uuid$$;
     CREATE FUNCTION private.closure_assert_open(uuid) RETURNS void LANGUAGE sql AS $$SELECT$$;
     CREATE FUNCTION private.worker_ai_source_hash(uuid) RETURNS text LANGUAGE sql STABLE AS $$SELECT 'base'$$;
-    CREATE FUNCTION private.worker_ai_initial(uuid) RETURNS jsonb LANGUAGE sql STABLE AS $$
-      SELECT '{"displayName":"Test radnik","skills":["${service}"],"location":{"city":""},"workAreas":[]}'::jsonb$$;
+    CREATE FUNCTION private.worker_saved_areas_v1(uuid) RETURNS jsonb LANGUAGE sql STABLE AS $$SELECT '[]'::jsonb$$;
+    CREATE FUNCTION private.worker_location_document(uuid) RETURNS jsonb LANGUAGE sql STABLE AS $$
+      SELECT jsonb_build_object('profileId',$1,'accountId','${account}','revision','fixture',
+        'operatingCountryCode',null,'city','','radiusKm',15,'approximatePosition',null)$$;
     CREATE FUNCTION extensions.gen_random_uuid() RETURNS uuid LANGUAGE sql VOLATILE AS $$SELECT pg_catalog.gen_random_uuid()$$;
     CREATE FUNCTION extensions.digest(text,text) RETURNS bytea LANGUAGE sql IMMUTABLE AS $$SELECT decode(repeat('ab',32),'hex')$$;
     CREATE FUNCTION extensions.digest(bytea,text) RETURNS bytea LANGUAGE sql IMMUTABLE AS $$SELECT decode(repeat('ab',32),'hex')$$;
@@ -98,15 +102,17 @@ async function fixture() {
       excluded boolean,origin text,confirmed_at timestamptz,updated_at timestamptz);
     CREATE TABLE public.ai_conversations(id uuid,status text,account_id uuid,purpose text);
     CREATE TABLE public.app_profiles(id uuid,account_id uuid,kind text,profile_status text,
-      display_name text,city text,skills text[]);
+      display_name text,bio text,city text,skills text[],tools text[],vehicles text[],
+      licenses text[],team_capacity integer);
     CREATE TABLE public.marketplace_responses(id uuid,need_id uuid);
     CREATE TABLE public.needs(id uuid);
   `);
-  const worker = { displayName: 'Test radnik', skills: [service], location: { city: '' }, workAreas: [] };
+  const worker = { displayName: 'Test radnik', bio: '', skills: [service], workAreas: [],
+    location: { operatingCountryCode: null, city: '', radiusKm: 15, approximatePosition: null } };
   await db.query('INSERT INTO private.worker_ai_sessions VALUES($1,$2,$3,1,$4,$5::jsonb,$6)',
     [conversation, account, profile, 'base', JSON.stringify(worker), 'ALLOW']);
   await db.query("INSERT INTO public.ai_conversations VALUES($1,'OPEN',$2,'PROFILE')", [conversation, account]);
-  await db.query("INSERT INTO public.app_profiles VALUES($1,$2,'WORKER','DRAFT','Test radnik','',$3::text[])",
+  await db.query("INSERT INTO public.app_profiles(id,account_id,kind,profile_status,display_name,bio,city,skills) VALUES($1,$2,'WORKER','DRAFT','Test radnik','','',$3::text[])",
     [profile, account, [service]]);
   await db.query("INSERT INTO private.work_taxonomy_categories VALUES($1,'ESTABLISHED','ROOT','root'),($2,'ESTABLISHED','SERVICE','popravka bicikla')",
     [rootId, category]);
@@ -129,6 +135,7 @@ test('staged typed projection, ordinary review, confirmed review and activation 
     assert.match(packageSql, /WORKER_V2_INTEGRATED_SOURCE_ONLY_R10_REQUIRED/);
     assert.match(packageSql, /WORKER_V2_INTEGRATED_PREIMAGE_MISMATCH: private\.worker_ai_service_mode_context_v1/);
     assert.match(packageSql, /WORKER_V2_INTEGRATED_PREIMAGE_MISMATCH: public\.rpc_save_worker_ai_review/);
+    assert.match(packageSql, /WORKER_V2_INTEGRATED_PREIMAGE_MISMATCH: public\.rpc_worker_service_from_application/);
     const helperReferences = fs.readdirSync(snapshotDir).filter((file) => file.endsWith('.sql') &&
       fs.readFileSync(path.join(snapshotDir, file), 'utf8').includes('worker_remote_review_ready_v1(')).sort();
     assert.deepEqual(helperReferences, [
@@ -140,6 +147,14 @@ test('staged typed projection, ordinary review, confirmed review and activation 
     await installSnapshot(db);
     await assert.rejects(db.exec(packageSql), /WORKER_V2_INTEGRATED_SOURCE_ONLY_R10_REQUIRED/);
     await db.exec(integrated);
+    const initial = (await db.query('SELECT private.worker_ai_initial($1) AS doc', [account])).rows[0].doc;
+    assert.deepEqual(Object.keys(initial).sort(), ['bio','displayName','location','skills','workAreas']);
+    const appOffer = (await db.query(`SELECT pg_get_functiondef(
+      'public.rpc_worker_service_from_application(uuid,uuid,uuid,integer,boolean,text[],text,integer,uuid,text)'::regprocedure) AS sql`)).rows[0].sql;
+    assert.doesNotMatch(appOffer, /equipmentPolicy|PRESERVE_LEGACY_NO_WRITE_V1/);
+    await assert.rejects(db.query(`SELECT public.rpc_worker_service_from_application(
+      '00000000-0000-4000-8000-000000000099'::uuid,NULL,NULL,1,false,ARRAY[]::text[],NULL,NULL,NULL,NULL)`),
+      /AUTH_ACCOUNT_CHANGED/);
     assert.equal((await db.query("SELECT to_regprocedure('private.worker_remote_review_ready_v1(jsonb)') AS oid")).rows[0].oid, null);
     await assert.rejects(db.exec(integrated), /WORKER_V2_INTEGRATED_PREIMAGE_MISMATCH/);
     await db.exec('ROLLBACK');
@@ -162,6 +177,8 @@ test('staged typed projection, ordinary review, confirmed review and activation 
       [conversation])).rows[0].doc;
     assert.equal(ordinary.classificationState, 'READY');
     assert.equal(ordinary.canAccept, true);
+    assert.deepEqual(Object.keys(ordinary.profile).sort(), ['bio','displayName','location','skills','workAreas']);
+    assert.equal(Object.hasOwn(ordinary,'equipmentPolicy'), false);
     assert.deepEqual(ordinary.reviewedServiceModes, [{ service, mode: 'REMOTE' }]);
     // The confirmed RPC calls the ordinary RPC on a pending projection. That
     // continuity review must not authorize a different explicit mode.
@@ -177,6 +194,7 @@ test('staged typed projection, ordinary review, confirmed review and activation 
       [conversation, JSON.stringify([{ service, mode: 'REMOTE' }])])).rows[0].doc;
     assert.equal(confirmed.classificationState, 'READY');
     assert.equal(confirmed.canAccept, true);
+    assert.equal(Object.hasOwn(confirmed,'equipmentPolicy'), false);
     assert.deepEqual(confirmed.classificationCandidates, ordinary.classificationCandidates);
     assert.notEqual(confirmed.reviewId, ordinary.reviewId);
     assert.match(confirmed.displayedContentDigest, /^[a-f0-9]{64}$/);

@@ -23,8 +23,8 @@ const request = '00000000-0000-4000-8000-000000000005';
 const category = '00000000-0000-4000-8000-000000000006';
 const service = 'Popravka bicikla';
 const digest = 'ab'.repeat(32);
-const worker = { displayName: 'Radnik', bio: '', skills: [service], tools: [],
-  vehicles: [], licenses: [], teamCapacity: 1, availability: {}, location: { city: '' } };
+const worker = { displayName: 'Radnik', bio: '', skills: [service], workAreas: [],
+  location: { operatingCountryCode: null, city: '', radiusKm: 15, approximatePosition: null } };
 
 async function fixture() {
   const db = new PGlite();
@@ -40,11 +40,12 @@ async function fixture() {
     CREATE FUNCTION private.taxonomy_need_scope_admitted_v2(uuid,text) RETURNS boolean LANGUAGE sql STABLE AS $$SELECT true$$;
     CREATE FUNCTION private.accounts_same_world(uuid,uuid) RETURNS boolean LANGUAGE sql STABLE AS $$SELECT true$$;
     CREATE FUNCTION private.worker_ai_initial(uuid) RETURNS jsonb LANGUAGE sql STABLE AS
-      $$SELECT '{"availability":{}}'::jsonb$$;
+      $$SELECT '{}'::jsonb$$;
     CREATE FUNCTION private.worker_ai_service_mode_context_v1(uuid,uuid) RETURNS jsonb LANGUAGE sql STABLE AS
       $$SELECT '{"savedServices":[]}'::jsonb$$;
     CREATE FUNCTION private.worker_location_document(uuid) RETURNS jsonb LANGUAGE sql STABLE AS
-      $$SELECT jsonb_build_object('profileId',$1,'accountId','${owner}','revision','fixture','city','')$$;
+      $$SELECT jsonb_build_object('profileId',$1,'accountId','${owner}','revision','fixture',
+        'operatingCountryCode',null,'city','','radiusKm',15,'approximatePosition',null)$$;
     CREATE FUNCTION public.rpc_save_worker_location(text,jsonb,boolean) RETURNS void LANGUAGE plpgsql AS
       $$BEGIN RAISE EXCEPTION 'UNEXPECTED_LOCATION_WRITE'; END$$;
     CREATE FUNCTION private.complete_worker_profile_v1(uuid,uuid,text) RETURNS void LANGUAGE plpgsql AS
@@ -200,6 +201,21 @@ test('legacy receipt replay and foreign review are rejected before any mutation'
     assert.equal(await count(db, 'commit_calls'), 0);
     await db.query("UPDATE private.worker_ai_reviews SET account_id=$1", [other]);
     await assert.rejects(save(db), /WORKER_AI_DENIED/);
+  } finally { await db.close(); }
+});
+
+test('pre-cutover signed profile facts are rejected before Save writes', async () => {
+  const db = await fixture();
+  try {
+    await db.exec(saveDefinition);
+    for (const retired of ['tools','vehicles','licenses','teamCapacity','availability']) {
+      const oldProfile = JSON.stringify({ ...worker, [retired]: retired==='teamCapacity' ? 1 : retired==='availability' ? {} : [] });
+      await db.query('UPDATE private.worker_ai_sessions SET candidate=$1::jsonb', [oldProfile]);
+      await db.query("UPDATE private.worker_ai_reviews SET envelope=jsonb_set(envelope,'{profile}',$1::jsonb)", [oldProfile]);
+      await assert.rejects(save(db), /WORKER_AI_STALE/, retired);
+      assert.equal(await count(db, 'worker_ai_saves'), 0);
+      assert.equal(await count(db, 'commit_calls'), 0);
+    }
   } finally { await db.close(); }
 });
 

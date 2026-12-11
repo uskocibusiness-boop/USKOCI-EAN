@@ -7,11 +7,9 @@ import { decodeReviewedProviderCapacities, WORKER_PROVIDER_CAPACITY_MISSING, WOR
 import type { AiConversationIntent } from '../contracts/aiConversationIntent';
 import { decodeTaxonomySemanticReviewCandidates, decodeTypedCatalogReviewCandidates, type TypedCatalogReviewCandidate, type TaxonomySemanticReviewCandidate } from '../contracts/taxonomySemanticReview';
 import type { WorkerLocation } from '../contracts/location';
-import type { WorkerAvailabilityInput } from '../contracts/workerAvailability';
 import type { Ishod } from './ports';
 import { capabilityTerms } from '../lib/capabilityTerms';
 import { countryCode } from '../lib/market';
-import { normalizeWorkerAvailability } from '../lib/workerAvailability';
 import { calendarInstant } from '../lib/calendarTime';
 import { sesijaSada } from '../store/sesija';
 import { failure, positiveInteger, readOwnedResult, record, sameId, uuid, type ReceiptAccount } from './serverReceipt';
@@ -20,11 +18,11 @@ import { readPublicSupabaseConfig } from './publicSupabaseConfig';
 import { requestAiTurnStream, type AiTurnStreamOptions } from './aiNeedTurnStream';
 import { checkAiPreparedRecovery, resumeAiPreparedRecovery } from './aiPreparedRecovery';
 
-/** Historical V1 envelope, validated and preserved for signed review/recovery. Do not expose its retired fields as writable facts. */
+/** Signed V2 Worker profile facts shown in the review and recovery flow. */
 export type WorkerAiProfile = Readonly<{
-  displayName: string; bio: string; skills: string[]; tools: string[]; vehicles: string[]; licenses: string[];
-  teamCapacity: number; location: Omit<WorkerLocation,'profileId'|'accountId'|'revision'>; availability: WorkerAvailabilityInput;
-  workAreas?:WorkerArea[];
+  displayName: string; bio: string; skills: string[];
+  location: Omit<WorkerLocation,'profileId'|'accountId'|'revision'>;
+  workAreas:WorkerArea[];
 }>;
 /** The only manual draft patch left is synchronization with the account name. */
 export type WorkerAiPatch = Readonly<{displayName:string}>;
@@ -63,7 +61,7 @@ export type WorkerApplicationServiceSource = Readonly<{
 }>;
 export type WorkerAiReview = Readonly<{ schemaVersion:'WORKER_PROFILE_V1'; reviewId:string; conversationId:string; accountId:string;
   profileId:string; revision:number; profile:WorkerAiProfile; activate:boolean; missingRequired:string[]; canAccept:boolean;
-  expiresAt:string; displayedContentDigest:string; equipmentPolicy?:'PRESERVE_LEGACY_NO_WRITE_V1'; workAreaPolicy?:'SIGNED_WORK_AREAS_V1';
+  expiresAt:string; displayedContentDigest:string; workAreaPolicy?:'SIGNED_WORK_AREAS_V1';
   providerCapacityPolicy?:typeof WORKER_PROVIDER_CAPACITY_POLICY; reviewedProviderCapacities?:WorkerReviewedProviderCapacity[];
   applicationServiceSource?:WorkerApplicationServiceSource }> & Partial<WorkerAiReviewClassification>;
 export type WorkerAiSaved = Readonly<{ reviewId:string; conversationId:string; accountId:string; profileId:string;
@@ -79,11 +77,10 @@ const text=(v:unknown,max:number):v is string=>typeof v==='string'&&v.length<=ma
 const digest=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 export function decodeWorkerAiProfile(raw:unknown):WorkerAiProfile|null {
   const v=record(raw),loc=record(v?.location);
-  const hasAreas=!!v&&Object.hasOwn(v,'workAreas');
-  const fields=['displayName','bio','skills','tools','vehicles','licenses','teamCapacity','location','availability'];
-  const workAreas=hasAreas?decodeWorkerAreas(v!.workAreas):undefined;
-  if(!v||!exact(v,hasAreas?[...fields,'workAreas']:fields)||(hasAreas&&!workAreas)
-    ||!text(v.displayName,160)||!text(v.bio,4000)||!revision(v.teamCapacity)||v.teamCapacity<1||v.teamCapacity>50
+  const fields=['displayName','bio','skills','workAreas','location'];
+  const workAreas=decodeWorkerAreas(v?.workAreas);
+  if(!v||!exact(v,fields)||!workAreas
+    ||!text(v.displayName,160)||!text(v.bio,4000)
     ||!loc||!exact(loc,['operatingCountryCode','city','radiusKm','approximatePosition'])||!text(loc.city,160)
     ||!revision(loc.radiusKm)||loc.radiusKm<1||loc.radiusKm>200) return null;
   const country=loc.operatingCountryCode===null?null:countryCode(loc.operatingCountryCode);
@@ -96,11 +93,10 @@ export function decodeWorkerAiProfile(raw:unknown):WorkerAiProfile|null {
       ||!isPublicGrid(point.latitude)||!isPublicGrid(point.longitude))return null;
     approximatePosition={latitude:point.latitude,longitude:point.longitude};
   }
-  const skills=capabilityTerms(v.skills),tools=capabilityTerms(v.tools),vehicles=capabilityTerms(v.vehicles),licenses=capabilityTerms(v.licenses);
-  const availability=normalizeWorkerAvailability(v.availability);
-  if(!skills||!tools||!vehicles||!licenses||!availability)return null;
-  return {displayName:v.displayName,bio:v.bio,skills,tools,vehicles,licenses,teamCapacity:v.teamCapacity,...(hasAreas?{workAreas:workAreas!}:{}),
-    location:{operatingCountryCode:country,city:loc.city,radiusKm:loc.radiusKm,approximatePosition},availability};
+  const skills=capabilityTerms(v.skills);
+  if(!skills)return null;
+  return {displayName:v.displayName,bio:v.bio,skills,workAreas,
+    location:{operatingCountryCode:country,city:loc.city,radiusKm:loc.radiusKm,approximatePosition}};
 }
 function decodeWorkerAiTurn(raw:unknown,cid:string,key?:string):WorkerAiTurn|null {
   const v=record(raw);
@@ -256,14 +252,12 @@ export function decodeWorkerAiReview(raw:unknown,account:string,cid:string):Work
   const legacy=['schemaVersion','reviewId','conversationId','accountId','profileId','revision','profile','activate','missingRequired','canAccept','expiresAt','displayedContentDigest'];
   const extra=!!v&&classKeys.some(key=>Object.hasOwn(v,key));
   const typed=!!v&&Object.hasOwn(v,'classificationCatalogSchema');
-  const equipment=!!v&&Object.hasOwn(v,'equipmentPolicy');
   const areas=!!v&&Object.hasOwn(v,'workAreaPolicy');
   const semantic=!!v&&Object.hasOwn(v,'semanticReviewCandidates');
   const capacity=!!v&&(Object.hasOwn(v,'providerCapacityPolicy')||Object.hasOwn(v,'reviewedProviderCapacities'));
   const applicationSource=!!v&&Object.hasOwn(v,'applicationServiceSource');
   const keys=[...(applicationSource?['applicationServiceSource']:[]),...(extra?[...legacy,...classKeys]:legacy),...(typed?['classificationCatalogSchema']:[]),...(semantic?['semanticReviewCandidates']:[]),...(areas?['workAreaPolicy']:[]),...(capacity?['providerCapacityPolicy','reviewedProviderCapacities']:[])];
-  if(!v||((semantic||typed)&&!extra)||!exact(v,equipment?[...keys,'equipmentPolicy']:keys)
-    ||(equipment&&v.equipmentPolicy!=='PRESERVE_LEGACY_NO_WRITE_V1')
+  if(!v||((semantic||typed)&&!extra)||!exact(v,keys)
     ||(areas&&v.workAreaPolicy!=='SIGNED_WORK_AREAS_V1')
     ||v.schemaVersion!=='WORKER_PROFILE_V1'||!uuid(v.reviewId)||!sameId(v.conversationId,cid)||!sameId(v.accountId,account)||!uuid(v.profileId)
     ||!revision(v.revision)||!profile||typeof v.activate!=='boolean'||typeof v.canAccept!=='boolean'||!Array.isArray(v.missingRequired)
@@ -289,7 +283,7 @@ export function decodeWorkerAiReview(raw:unknown,account:string,cid:string):Work
       ||!classification.reviewedServiceModes.length||classification.reviewedServiceModes.some(mode=>mode.mode!=='REMOTE')))return null;
   return {schemaVersion:'WORKER_PROFILE_V1',reviewId:v.reviewId,conversationId:v.conversationId,accountId:v.accountId,profileId:v.profileId,
     revision:v.revision,profile,activate:v.activate,missingRequired:[...v.missingRequired],canAccept:v.canAccept,expiresAt:v.expiresAt,displayedContentDigest:v.displayedContentDigest,
-    ...classification,...(source?{applicationServiceSource:source}:{}),...(capacity?{providerCapacityPolicy:WORKER_PROVIDER_CAPACITY_POLICY,reviewedProviderCapacities:capacities??[]}:{}),...(equipment?{equipmentPolicy:'PRESERVE_LEGACY_NO_WRITE_V1' as const}:{}),...(areas?{workAreaPolicy:'SIGNED_WORK_AREAS_V1' as const}:{})};
+    ...classification,...(source?{applicationServiceSource:source}:{}),...(capacity?{providerCapacityPolicy:WORKER_PROVIDER_CAPACITY_POLICY,reviewedProviderCapacities:capacities??[]}:{}),...(areas?{workAreaPolicy:'SIGNED_WORK_AREAS_V1' as const}:{})};
 }
 function decodeWorkerAiSaved(raw:unknown,review:WorkerAiReview):WorkerAiSaved|null {
   const v=record(raw);

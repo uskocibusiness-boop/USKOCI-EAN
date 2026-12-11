@@ -231,9 +231,9 @@ test('uncertain initial read and uncertain Save can only recover through a fresh
 function typedApplicationReview(id){
  const service='Krečenje',fingerprint='a'.repeat(64),mode='ON_SITE',slots=[{service,mode}];
  return {schemaVersion:'WORKER_PROFILE_V1',reviewId:id,conversationId:id,accountId:id,profileId:id,revision:1,
-  profile:{displayName:'Test',bio:'',skills:[service],tools:[],vehicles:[],licenses:[],teamCapacity:1,
+  profile:{displayName:'Test',bio:'',skills:[service],workAreas:[],
    location:{operatingCountryCode:'RS',city:'Novi Sad',radiusKm:15,approximatePosition:null},
-   availability:{timezone:'Europe/Belgrade',availableNow:false,rules:[],windows:[]}},
+   },
   activate:false,missingRequired:[],canAccept:true,expiresAt:new Date(Date.now()+60000).toISOString(),displayedContentDigest:'b'.repeat(64),
   classificationState:'READY',classificationCatalogSchema:'CATALOG_TREE_V2',classificationCatalogVersion:1,classificationCatalogFingerprint:fingerprint,
   classificationCandidates:slots.map(slot=>({...slot,schema:'CATALOG_PROPOSAL_V2',version:1,catalogFingerprint:fingerprint,action:'REUSE_EXISTING',categoryId:id})),
@@ -253,6 +253,9 @@ test('typed application origin remains outside raw proposals and binds direct re
  const review=typedApplicationReview(id),source=review.applicationServiceSource;
  const receipt={accountId:id,applicationId:id,applicationVersion:1,needId:id,profileId:id,state:'READY',service:'Krečenje',mode:'ON_SITE',categoryId:id,handoff:null,review,selectedModes:['ON_SITE']};
  assert.deepEqual(worker.decodeWorkerAiReview(review,id,id).applicationServiceSource,source);
+ for(const retired of ['tools','vehicles','licenses','teamCapacity','availability'])
+  assert.equal(worker.decodeWorkerAiReview({...review,profile:{...review.profile,[retired]:[]}},id,id),null,retired);
+ assert.equal(worker.decodeWorkerAiReview({...review,equipmentPolicy:'PRESERVE_LEGACY_NO_WRITE_V1'},id,id),null);
  assert.equal(direct.decodeApplicationServiceResult(receipt,intent).declaration.capacity,'PRIVATE');
  for(const changed of [{applicationVersion:0},{needRevision:0},{categoryId:other},{capacity:'BUSINESS'},{previousRevision:2},{selectedModes:['REMOTE']},{selectedModes:['ON_SITE','ON_SITE']},{reason:'APPLICATION_SERVICE'}]){
   const bad={...review,applicationServiceSource:{...source,...changed}};

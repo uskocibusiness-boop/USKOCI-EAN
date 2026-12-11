@@ -30,7 +30,7 @@ async function fixture() {
     CREATE FUNCTION private.closure_assert_open(uuid) RETURNS void LANGUAGE sql AS $$SELECT$$;
     CREATE FUNCTION private.worker_ai_source_hash(uuid) RETURNS text LANGUAGE sql STABLE AS $$SELECT 'base'$$;
     CREATE FUNCTION private.worker_ai_initial(uuid) RETURNS jsonb LANGUAGE sql STABLE AS $$
-      SELECT '{"displayName":"Test radnik","skills":["${service}"],"location":{"city":""},"workAreas":[]}'::jsonb$$;
+      SELECT '{"displayName":"Test radnik","bio":"","skills":["${service}"],"location":{"operatingCountryCode":null,"city":"","radiusKm":15,"approximatePosition":null},"workAreas":[]}'::jsonb$$;
     CREATE FUNCTION extensions.gen_random_uuid() RETURNS uuid LANGUAGE sql VOLATILE AS $$SELECT '${review}'::uuid$$;
     CREATE FUNCTION extensions.digest(text,text) RETURNS bytea LANGUAGE sql IMMUTABLE AS $$SELECT decode(repeat('ab',32),'hex')$$;
     CREATE FUNCTION private.taxonomy_normalize_v1(text) RETURNS text LANGUAGE sql IMMUTABLE AS $$SELECT lower(btrim($1))$$;
@@ -71,7 +71,8 @@ async function fixture() {
           'reviewedServiceModes',$3,'classificationCatalogVersion',1,'classificationCatalogFingerprint',repeat('f',64));
       END$$;
   `);
-  const worker = { displayName: 'Test radnik', skills: [service], location: { city: '' }, workAreas: [] };
+  const worker = { displayName: 'Test radnik', bio: '', skills: [service], workAreas: [],
+    location: { operatingCountryCode: null, city: '', radiusKm: 15, approximatePosition: null } };
   await db.query('INSERT INTO private.worker_ai_sessions VALUES($1,$2,$3,1,$4,$5::jsonb,$6)',
     [conversation, account, profile, 'base', JSON.stringify(worker), 'ALLOW']);
   await db.query("INSERT INTO public.ai_conversations VALUES($1,'OPEN')", [conversation]);

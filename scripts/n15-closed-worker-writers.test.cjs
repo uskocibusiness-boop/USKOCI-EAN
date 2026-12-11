@@ -42,7 +42,8 @@ test('active location/mode reads stay, standalone retired availability read is g
   assert.equal(fs.existsSync(path.join(root,'src','data','workerAvailabilityClientService.ts')),false);
   assert.equal(fs.existsSync(path.join(root,'src','ui','calendar','weekCopy.ts')),false);
   const wire=fs.readFileSync(path.join(root,'src','data','workerAiClientService.ts'),'utf8');
-  assert.match(wire,/normalizeWorkerAvailability\(v\.availability\)/,'preserve V1 signed envelope validation');
+  assert.doesNotMatch(wire,/normalizeWorkerAvailability\(v\.availability\)|equipmentPolicy|teamCapacity/,
+    'the V2 signed envelope has no retired Worker facts');
   const calendar=fs.readFileSync(path.join(root,'src','ui','calendar','CalendarControls.tsx'),'utf8');
   assert.doesNotMatch(calendar,/Učitavamo sačuvanu dostupnost|function CalendarScreen\(/);
   assert.match(calendar,/export function CivilField\(/,'preserve shared actual-agreement time/date picker');
