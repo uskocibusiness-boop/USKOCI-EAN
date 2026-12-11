@@ -41,6 +41,7 @@ function OwnedPersonalProfile() {
   const read = useCallback(() => requesterProfileClientService.read(), []);
   const editor = useOwnedEditor(read);
   const [dirty, setDirty] = useState(false);
+  const dirtyNow = useRef(false);
   const leave = useUnsavedProfileBack({ dirty: !!editor.data && dirty, busy: editor.busy, uncertain: editor.uncertain,
     revision: editor.data?.revision ?? null, onBack: () => router.canGoBack() ? router.back() : router.replace('/profil') });
   const check = () => { void editor.refresh(); };
@@ -84,11 +85,11 @@ function OwnedPersonalProfile() {
   };
   return <SettingsScreen title="Lični podaci" onBack={leave.back} right={profile && nameSave ? <NameSaveButton control={nameSave} /> : undefined}>
     {profile ? <>
-      <ProfilePhotoBlock ready={!editor.busy}
+      <ProfilePhotoBlock ready={!dirty && !editor.busy}
         photo={<ProfilePhoto profileId={profile.profileId} size={EDIT_PHOTO} fallback={<Avatar initials={inicijali(profile.displayName)} size={EDIT_PHOTO} />} own />}
-        onOpen={() => go(() => router.push({ pathname: '/profil/fotografija', params: { profileId: profile.profileId } }))} />
+        onOpen={() => { if (!dirtyNow.current) go(() => router.push({ pathname: '/profil/fotografija', params: { profileId: profile.profileId } })); }} />
       <DisplayNameForm key={profile.revision} savedName={profile.displayName} busy={editor.busy} uncertain={editor.uncertain}
-        onDirtyChange={setDirty} onSaveControl={setNameSave} saved={editor.saved} error={editor.error} checking={editor.busy || editor.loading} check={check}
+        onDirtyChange={value => { dirtyNow.current = value; setDirty(value); }} onSaveControl={setNameSave} saved={editor.saved} error={editor.error} checking={editor.busy || editor.loading} check={check}
         save={(name, requestId) => editor.save(async () => {
           setWorkNameFailed(false);
           const result = await requesterProfileClientService.save({ displayName: name, clientRequestId: requestId, expectedRevision: profile.revision });
@@ -100,7 +101,7 @@ function OwnedPersonalProfile() {
         })} />
       {showWorkNameRepair ? <WorkNameNotice retrying={retrying} onRetry={() => { void retryWorkName(); }} /> : null}
       {/* "O meni" is the work profile's text, written where the work profile is: its editor opens on that part. */}
-      {dirty?<T variant="note" tone="muted">Sačuvajte ime pre izmene radnog profila.</T>:null}
+      {dirty?<T variant="note" tone="muted">Sačuvajte ime pre izmene fotografije ili radnog profila.</T>:null}
       <ProfileFactRows about={about} city={city} onAbout={() => editWithAi('identity')} onCity={() => editWithAi('area')}
         disabled={dirty||editor.busy||editor.uncertain||retrying} />
       <VisibilityNote />
