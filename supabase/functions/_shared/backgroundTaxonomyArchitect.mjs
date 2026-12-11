@@ -776,7 +776,6 @@ export async function buildFullTreeTaxonomyProposals({
 
 export async function buildWorkerFullTreeTaxonomyProposals({
   skills,
-  messages,
   serviceModeContext,
   serviceModeChangesJson,
   conversationId,
@@ -802,12 +801,8 @@ export async function buildWorkerFullTreeTaxonomyProposals({
   const draftModes = Array.isArray(serviceModeContext?.draftServices) ? serviceModeContext.draftServices : [];
   const drafted = new Set(draftModes.map(item => normalizedClassificationIdentity(item?.service)));
   const priorModes = [...savedModes.filter(item => !drafted.has(normalizedClassificationIdentity(item?.service))), ...draftModes];
-  const ownedMessages = Array.isArray(messages) ? messages : [];
   const offeredSkills = new Map(cleanSkills.map(service => [normalizedClassificationIdentity(service), service]));
-  const { requests, invalidServices: invalidChanges, discardedHistoricalServices } = inspectWorkerModeRequests(
-    serviceModeChangesJson, { messages: ownedMessages,
-      revision: Number.isSafeInteger(draftRevision) ? draftRevision - 1 : null, serviceModeContext },
-    offeredSkills);
+  const { requests, invalidServices: invalidChanges } = inspectWorkerModeRequests(serviceModeChangesJson, offeredSkills);
 
   const savedEntriesValid = entries => entries.length > 0
     && new Set(entries.map(entry => entry.categoryId ?? (typed && entry.proposal
@@ -921,8 +916,8 @@ export async function buildWorkerFullTreeTaxonomyProposals({
 
       const decisions = matchingAi.filter(entry => entry.mode === chosen.mode);
       if (typed) {
-        // Reuse the SAME owned mode/evidence admission above. The typed
-        // branch only replaces lexical category selection, not consent.
+        // Reuse the SAME structured mode admission above. The typed
+        // branch only resolves catalog identity; Save still owns consent.
         let decision=decisions.length===1?decisions[0]:null;
         const priorId=savedValid?matchingPrior[0].categoryId:null;
         // Reuse the exact previously captured, unconfirmed proposal, not a fake
@@ -1008,8 +1003,7 @@ export async function buildWorkerFullTreeTaxonomyProposals({
         const reusable = requested
           ? semanticReuseHint(decision, service, chosen.mode, catalog) : null;
         if (reusable) {
-          // Only a USER-quoted mode can survive as a semantic ID proposal.
-          // SQL resolves its catalog identity; profile Save admits capabilities.
+          // SQL resolves catalog identity; signed profile Save admits capabilities.
           proposals.push({
             service, mode: chosen.mode, action: reusable.action,
             categoryId: reusable.categoryId, parentId: '', proposedPath: [],
@@ -1083,6 +1077,5 @@ export async function buildWorkerFullTreeTaxonomyProposals({
     failures,
     unresolvedServices: [...new Set(unresolvedServices)],
     unconfirmedModeServices: [...new Set(unconfirmedModeServices)],
-    discardedHistoricalModeServices: [...discardedHistoricalServices].map(key => offeredSkills.get(key)),
   };
 }

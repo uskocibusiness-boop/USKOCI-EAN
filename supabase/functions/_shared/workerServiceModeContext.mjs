@@ -52,125 +52,49 @@ export function workerServiceModeSchema(schema) {
 }
 
 export function workerServiceModeInstruction(context, includeContext = true, includeClassification = true) {
-  return 'Per-service modes/handoff: draftServices replace savedServices for that service; otherwise preserve owned choices. No change or activation from catalog modes or unrelated edits. serviceModeChangesJson is a STRING array of {service,modes,evidence,handoff?}, or "[]" for no change. service exactly matches an offered skill; modes is the COMPLETE intended REMOTE/ON_SITE set; evidence is verbatim USER quote (3–1000 characters), original script. '
-    + 'Interpret a short answer about execution mode from the actual conversation and identify the one service it concerns. If that service or the intended mode is unclear, ask naturally; never assign a mode to another service. Return the selected set and actual USER quote; no new handoff from a short answer. Obvious initial work ALWAYS establishes mode automatically without asking; include its entry with current evidence, separately for each offered service. '
+  return 'Per-service modes/handoff: draftServices replace savedServices for that service; otherwise preserve owned choices. No change or activation from catalog modes or unrelated edits. serviceModeChangesJson is a STRING array of {service,modes,handoff?}, or "[]" for no change. service exactly matches an offered skill; modes is the COMPLETE intended REMOTE/ON_SITE set. No quote or citation is required. '
+    + 'Interpret a short answer about execution mode from the actual conversation and identify the one service it concerns. If that service or the intended mode is unclear, ask naturally; never assign a mode to another service. Return the selected set; no new handoff from a short answer. Obvious initial work establishes mode without asking; include an entry for each newly offered service. '
     + 'handoff requires REMOTE; handoff-only changes preserve modes and omission preserves handoff. '
     + (includeClassification ? 'Its handoff must equal the new REMOTE classification proposal. ' : 'Declare handoff here once; the server attaches it to classification. ')
-    + 'Unchanged owned choices need no repeated declaration. Changes require CURRENT USER evidence. Missing metadata (unresolvedServices) does not mean the user never answered. Recover explicit choices from owned history using original verbatim quotes and complete intended mode sets, even during an unrelated turn, except WORKER_BIO (description-only: return [] and retain owned choices). Historical evidence can preserve owned choices or recover missing ones, never override a newer choice or extend an old group answer to later additions. Classify recovered choices afresh; no reuse of rejected IDs, no consent from assistant/catalog/bio or unrelated text. Ask only for genuinely unclear execution, never default BOTH. '
+    + 'Unchanged owned choices need no repeated declaration. Emit a mode change only when the current user turn offers a new service or changes its mode/handoff, including a short answer to the preceding scoped question. Do not replay historical choices during unrelated edits. WORKER_BIO and WORKER_FINISH return []; an unresolved service still needs a clear choice before Save. Never extend an old group answer to later additions, infer consent from assistant/catalog/bio, or default BOTH. Ask only for genuinely unclear execution. '
     + (includeClassification ? 'Keep classificationShadowJson full snapshot consistent with these choices. ' : '')
     + 'Draft until explicit Save.'
     + (includeContext ? ' Server-owned service mode context: ' + JSON.stringify(context) + '.' : '');
 }
 
-const foldSameScriptQuote = value => typeof value === 'string'
-  ? value.normalize('NFKC').toLowerCase()
-    .replace(/[čć]/gu, 'c').replace(/š/gu, 's').replace(/ž/gu, 'z').replace(/đ/gu, 'dj')
-    .replace(/[.,!?;:"„”«»()]/gu, ' ').replace(/\s+/gu, ' ').trim()
-  : '';
-const textContainsQuote = (body, quote) => typeof body === 'string' && typeof quote === 'string' && !!quote.trim()
-  && (body.includes(quote) || (!!foldSameScriptQuote(quote) && foldSameScriptQuote(body).includes(foldSameScriptQuote(quote))));
-
-function modeEvidenceAllowed(change, userTexts) {
-  if (typeof change.evidence !== 'string' || !change.evidence.trim()
-      || change.evidence.length > 1000 || !userTexts.some(body => textContainsQuote(body, change.evidence))) return false;
-  // Gemini owns the meaning of a short answer in its conversational context.
-  // The server checks provenance, shape, offered service and signed review;
-  // it does not infer REMOTE/ON_SITE from a Serbian word list.
-  return true;
-}
-
-// History may repair missing metadata, but it cannot undo a newer owned
-// choice during an unrelated turn. Draft choices replace the entire saved
-// mode set for that service, including removal of one half of BOTH. This
-// validates provenance/continuity; it does not infer consent from keywords.
-function historicalModeEvidencePreservesOwned(change, context) {
-  const current = context.messages.at(-1);
-  if (current?.role === 'USER' && typeof current.body === 'string'
-      && textContainsQuote(current.body, change.evidence)) return true;
-  const key = normalizedClassificationIdentity(change.service);
-  const matching = entries => Array.isArray(entries)
-    ? entries.filter(entry => normalizedClassificationIdentity(entry?.service) === key) : [];
-  const draft = matching(context.serviceModeContext?.draftServices);
-  const owned = draft.length ? draft : matching(context.serviceModeContext?.savedServices);
-  if (!owned.length) return true;
-  const modes = new Set(owned.map(entry => entry.mode));
-  if (change.modes.length !== modes.size || !change.modes.every(mode => modes.has(mode))) return false;
-  if (!Object.hasOwn(change, 'handoff')) return true;
-  const previous = owned.find(entry => entry.mode === 'REMOTE');
-  return JSON.stringify(decodeServiceHandoff(change.handoff))
-    === JSON.stringify(decodeServiceHandoff(previous?.handoff));
-}
-
-/** Quote checks bind a model proposal to owned USER text, not semantic proof of consent.
- * The existing signed review and explicit Save remain the authority for every mode change.
- */
-export function inspectWorkerModeRequests(serviceModeChangesJson, context, offered) {
-  const userTexts = context.messages.filter(row => row.role === 'USER' && typeof row.body === 'string').map(row => row.body);
+/** Structural admission only. The signed review and Save authorize a mode change. */
+export function inspectWorkerModeRequests(serviceModeChangesJson, offered) {
   let changes = [];
   // Parse once for both accepted requests and rejected declarations. An invalid
   // declaration must not disappear and look like an unrelated profile edit.
   if (typeof serviceModeChangesJson === 'string' && serviceModeChangesJson.trim() !== '') {
     if (new TextEncoder().encode(serviceModeChangesJson).byteLength > MODE_CHANGES_BYTES)
-      return { requests: new Map(), invalidServices: new Set(offered.keys()), discardedHistoricalServices: new Set() };
+      return { requests: new Map(), invalidServices: new Set(offered.keys()) };
     try {
       const value = JSON.parse(serviceModeChangesJson);
       if (!Array.isArray(value) || value.length > WORKER_SERVICE_MODE_LIMIT)
-        return { requests: new Map(), invalidServices: new Set(offered.keys()), discardedHistoricalServices: new Set() };
+        return { requests: new Map(), invalidServices: new Set(offered.keys()) };
       changes = value;
     } catch {
-      return { requests: new Map(), invalidServices: new Set(offered.keys()), discardedHistoricalServices: new Set() };
+      return { requests: new Map(), invalidServices: new Set(offered.keys()) };
     }
   }
-  const requests = new Map(), declared = new Set(), discardedHistoricalServices = new Set();
+  const requests = new Map(), declared = new Set();
   for (const change of changes) {
     const key = normalizedClassificationIdentity(change?.service);
     if (!key || !offered.has(key)) continue;
     // Count BEFORE validating the row: a valid row plus a malformed duplicate
     // is still ambiguous. Keep the key poisoned for every later occurrence.
-    if (declared.has(key)) { requests.delete(key); discardedHistoricalServices.delete(key); continue; }
+    if (declared.has(key)) { requests.delete(key); continue; }
     declared.add(key);
-    if (!exact(change, ['service', 'modes', 'evidence', ...(Object.hasOwn(change??{}, 'handoff') ? ['handoff'] : [])]) || !label(change.service)
+    if (!exact(change, ['service', 'modes', ...(Object.hasOwn(change??{}, 'handoff') ? ['handoff'] : [])]) || !label(change.service)
+        || offered.get(key) !== change.service
         || !Array.isArray(change.modes) || change.modes.length < 1 || change.modes.length > 2
         || !change.modes.every(mode) || new Set(change.modes).size !== change.modes.length
-        || (Object.hasOwn(change, 'handoff') && (!change.modes.includes('REMOTE') || !decodeServiceHandoff(change.handoff)))
-        || !modeEvidenceAllowed(change, userTexts)) continue;
-    // A well-formed historical declaration that contradicts owned choices is
-    // obsolete, not a new unresolved user edit. Preserve the current owned
-    // draft through normal catalog validation into the next revision; omitting
-    // its hint could otherwise revive an older saved mode on the next turn.
-    if (!historicalModeEvidencePreservesOwned(change, context)) {
-      discardedHistoricalServices.add(key); continue;
-    }
+        || (Object.hasOwn(change, 'handoff') && (!change.modes.includes('REMOTE') || !decodeServiceHandoff(change.handoff)))) continue;
     requests.set(key, change);
   }
-  return { requests, invalidServices: new Set([...declared].filter(key => !requests.has(key) && !discardedHistoricalServices.has(key))),
-    discardedHistoricalServices };
-}
-
-/** Finishing adds no execution choice. Keep owned modes; only an unresolved
- * service may recover a quote from earlier USER history, with normal admission
- * still applied by the builder. The current finish phrase is never evidence.
- */
-export function workerFinishModeChanges(serviceModeChangesJson, context, currentText) {
-  const modes = context.serviceModeContext;
-  const owned = new Set([...(modes?.savedServices ?? []), ...(modes?.draftServices ?? [])]
-    .map(entry => normalizedClassificationIdentity(entry?.service)));
-  const messages = Array.isArray(context.messages) ? context.messages : [];
-  const current = messages.at(-1);
-  if (current?.role !== 'USER' || current.body !== currentText
-      || typeof serviceModeChangesJson !== 'string'
-      || new TextEncoder().encode(serviceModeChangesJson).byteLength > MODE_CHANGES_BYTES) return '[]';
-  let changes;
-  try { changes = JSON.parse(serviceModeChangesJson); } catch { return '[]'; }
-  if (!Array.isArray(changes) || changes.length > WORKER_SERVICE_MODE_LIMIT) return '[]';
-  const priorTexts = messages.slice(0, -1).filter(row => row?.role === 'USER' && typeof row.body === 'string').map(row => row.body);
-  const blocked = new Set();
-  for (const change of changes) {
-    const key = normalizedClassificationIdentity(change?.service);
-    if (!key || owned.has(key) || typeof change?.evidence !== 'string' || !change.evidence.trim()
-        || currentText.includes(change.evidence) || !priorTexts.some(body => body.includes(change.evidence))) blocked.add(key);
-  }
-  return JSON.stringify(changes.filter(change => !blocked.has(normalizedClassificationIdentity(change?.service))));
+  return { requests, invalidServices: new Set([...declared].filter(key => !requests.has(key))) };
 }
 
 // STAGED: per-service declaration contract for the existing worker interview.

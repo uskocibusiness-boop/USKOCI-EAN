@@ -18,7 +18,7 @@ import { completeFirstPlan } from '../_shared/completeFirstPlan.ts';
 import { preparedAiInputEnabled, readPreparedInput, readPreparedInputByIdentity, preparedRecoveryStatus, prepareAiInput, dispatchPreparedInput } from '../_shared/preparedAiInput.ts';
 import { serviceExecutionInstruction } from '../_shared/serviceExecutionInstruction.mjs';
 import { createResearchDeadline } from '../_shared/researchDeadline.ts';
-import { readWorkerServiceModeContext, workerServiceModeSchema, workerServiceModeInstruction, workerFinishModeChanges, workerProviderCapacitySchema, workerProviderCapacityInstruction, readWorkerProviderCapacityContext, workerProviderCapacityPromptContext, bindWorkerProviderCapacityProposals, workerProviderCapacityFailureMessage } from '../_shared/workerServiceModeContext.mjs';
+import { readWorkerServiceModeContext, workerServiceModeSchema, workerServiceModeInstruction, workerProviderCapacitySchema, workerProviderCapacityInstruction, readWorkerProviderCapacityContext, workerProviderCapacityPromptContext, bindWorkerProviderCapacityProposals, workerProviderCapacityFailureMessage } from '../_shared/workerServiceModeContext.mjs';
 import { guardWorkerAreaOutput, workerAreaFailureReply } from '../_shared/workerAreaAdmission.mjs';
 import { technicalResultReply } from '../_shared/technicalResultReply.ts';
 import { workerAreaRequestSchema, parseWorkerAreaRequests, resolveWorkerAreas } from '../_shared/workerAreaResolver.mjs';
@@ -465,10 +465,10 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           intentAllowsChanges=intentAllowsDomain(intentDecision,'WORKER') && ['ALLOW','CLARIFY'].includes(output.safety);
           finishRequested = intentAllowsChanges && intentDecision.intent.kind === 'WORKER_FINISH';
           if (finishRequested) {
-            // The finish turn cannot authorize new facts. Previously quoted
-            // unresolved modes may still recover through the normal builder.
+            // The finish turn cannot authorize new facts or modes. The builder
+            // carries previously owned choices into this review revision.
             output={...output,patch:{},assistantMessage:finishReplyMessage(output.assistantMessage)};
-            serviceModeChangesJson=workerFinishModeChanges(serviceModeChangesJson,context,input.text);
+            serviceModeChangesJson='[]';
             providerCapacityChangesJson='[]';
             serviceChangesValid=true;
           } else if(intentAllowsChanges) {
@@ -588,7 +588,6 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
               suppliedCatalog: fullCatalog,
               suppliedDecisions: taxonomyDecisions,
               skills: effectiveSkills,
-              messages: context.messages,
               serviceModeContext: context.serviceModeContext,
               serviceModeChangesJson,
               conversationId: input.conversationId,
@@ -599,15 +598,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
         }
         const invalidModeFailure=builtTaxonomy?.failures?.find((failure: any) => failure.code === 'WORKER_MODE_REQUEST_INVALID');
         const invalidModeRequest=!!invalidModeFailure;
-        // Mode provenance still uses its own current-turn contract. Keep a
-        // historical malformed declaration from triggering a paid correction.
-        const currentModeChangeQuoted=(()=>{try{
-          if(typeof serviceModeChangesJson!=='string')return false;
-          const changes=JSON.parse(serviceModeChangesJson);
-          return Array.isArray(changes)&&changes.some((change:any)=>typeof change?.evidence==='string'
-            &&!!change.evidence.trim()&&input.text.includes(change.evidence));
-        }catch{return false;}})();
-        if (invalidModeRequest || builtTaxonomy?.discardedHistoricalModeServices?.length) {
+        if (invalidModeRequest) {
           // A rejected mode/handoff may already be reflected in model prose or
           // its full biography. Keep the prior description with the prior
           // choices; independently admitted services/calendar/name survive.
@@ -615,7 +606,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           // The rejected structured change is a technical result, not a reason
           // to classify Serbian wording with a server-side question regex.
           // An area failure already has one correction reply for this turn.
-          const modeReply=invalidModeRequest && currentModeChangeQuoted && !areaCheckFailed
+          const modeReply=!areaCheckFailed
             ? await measureAiPhase('WORKER_MODE_REPLY',()=>technicalResultReply({apiKey:key,model,supabaseUrl:url,serviceRoleKey:service,
               accountId:account,clientRequestId:input.clientRequestId,history:context.messages,userText:input.text,
               result:{operation:'WORKER_MODE',service:invalidModeFailure.service},signal:completionSignal,
@@ -623,10 +614,8 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
                 p_prompt_tokens:u.promptTokens,p_output_tokens:u.outputTokens,p_total_tokens:u.totalTokens},new AbortController().signal,3000).catch(()=>{}));}}))
             : null;
           output={...output,patch:independent,
-            assistantMessage:invalidModeRequest
-              ? (areaCheckFailed ? `${output.assistantMessage} Promena načina rada ili predaje takođe nije potvrđena.`
-                : modeReply??'Promena načina rada ili predaje nije potvrđena. Ostali jasni podaci ostaju u nacrtu.')
-              : 'Prethodni način rada, predaja i opis profila su zadržani. Pregledajte nacrt pre čuvanja.'};
+            assistantMessage:areaCheckFailed ? `${output.assistantMessage} Promena načina rada ili predaje takođe nije potvrđena.`
+              : modeReply??'Promena načina rada ili predaje nije potvrđena. Ostali jasni podaci ostaju u nacrtu.'};
         }
         const taxonomyPlan = singlePassCapturePlan(builtTaxonomy, fullCatalog);
         if (singlePassActive && intentAllowsChanges && serviceChangesValid && (output.patch.skills ?? context.candidate?.skills ?? []).length > 0)

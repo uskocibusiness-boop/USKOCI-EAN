@@ -6,31 +6,31 @@ import { inspectWorkerModeRequests } from '../supabase/functions/_shared/workerS
 const service = 'Časovi francuskog jezika';
 const key = normalizedClassificationIdentity(service);
 const offered = new Map([[key, service]]);
-const context = body => ({
-  revision: 3,
-  serviceModeContext: { revision: 3, savedServices: [], draftServices: [] },
-  messages: [
-    { role: 'USER', body: 'Držim časove francuskog jezika.' },
-    { role: 'ASSISTANT', body: 'Kako biste držali časove francuskog jezika?' },
-    { role: 'USER', body },
-  ],
-});
-const inspect = (body, evidence, modes, serviceName = service) => inspectWorkerModeRequests(
-  JSON.stringify([{ service: serviceName, modes, evidence }]), context(body), offered);
+const inspect = (modes, serviceName = service, extra = {}) => inspectWorkerModeRequests(
+  JSON.stringify([{ service: serviceName, modes, ...extra }]), offered);
 
-test('the model may bind a short mode answer to its offered service without a server word dictionary', () => {
-  const online = inspect('Samo onlajn.', 'Samo onlajn.', ['REMOTE']);
+test('Gemini mode choice needs no quote or server word dictionary', () => {
+  const online = inspect(['REMOTE']);
   assert.deepEqual(online.requests.get(key)?.modes, ['REMOTE']);
   assert.equal(online.invalidServices.size, 0);
-  const terse = inspect('Da.', 'Da.', ['ON_SITE']);
+  const terse = inspect(['ON_SITE']);
   assert.deepEqual(terse.requests.get(key)?.modes, ['ON_SITE']);
   assert.equal(terse.invalidServices.size, 0);
+  const both = inspect(['ON_SITE', 'REMOTE'], service, { handoff: {required:false} });
+  assert.deepEqual(both.requests.get(key)?.modes, ['ON_SITE', 'REMOTE']);
 });
 
-test('a mode proposal still needs real user evidence and an offered service', () => {
-  const invented = inspect('Samo onlajn.', 'Radim uživo.', ['ON_SITE']);
-  assert.equal(invented.requests.size, 0);
-  assert.deepEqual([...invented.invalidServices], [key]);
-  const other = inspect('Samo onlajn.', 'Samo onlajn.', ['REMOTE'], 'Časovi nemačkog jezika');
+test('only an exact offered service and a valid complete mode set are admitted', () => {
+  const other = inspect(['REMOTE'], 'Časovi nemačkog jezika');
   assert.equal(other.requests.size, 0);
+  for (const invalid of [inspect(['REMOTE'], 'ČASOVI FRANCUSKOG JEZIKA'), inspect(['REMOTE', 'REMOTE']),
+    inspect(['UNKNOWN']), inspect(['ON_SITE'], service, { handoff: {required:false} }),
+    inspect(['REMOTE'], service, { evidence: 'Stari citat' })]) {
+    assert.equal(invalid.requests.size, 0);
+    assert.deepEqual([...invalid.invalidServices], [key]);
+  }
+  const duplicate = inspectWorkerModeRequests(JSON.stringify([
+    {service,modes:['REMOTE']},{service,modes:['ON_SITE']}]),offered);
+  assert.equal(duplicate.requests.size,0);
+  assert.deepEqual([...duplicate.invalidServices],[key]);
 });

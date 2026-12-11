@@ -254,7 +254,7 @@ export function withSinglePassTaxonomySchemaV2(schema){
 export function singlePassTaxonomyInstructionV2(envelope,purpose){
  if(!v2Purpose(purpose))throw new Error('CATALOG_V2_PURPOSE_INVALID');
  const role=purpose==='NEED_SERVICE'?'Classify one effective task service from need.category and description; both explicitly interchangeable modes use one identity/path. For a known service and mode return the same decision on later turns unless the work changes.':
-  'Classify new, changed or unresolved service/mode facts only; preserve unchanged owned identities and exclusions. WORKER_BIO is description-only: taxonomyDecisions=[]. Follow serviceModeChangesJson and current USER evidence; never infer both modes or transfer NEED facts.';
+  'Classify new, changed or unresolved service/mode facts only; preserve unchanged owned identities and exclusions. WORKER_BIO is description-only: taxonomyDecisions=[]. Follow serviceModeChangesJson and the owned conversation; never infer both modes or transfer NEED facts.';
  const rules='Private taxonomyDecisions only. '+role+
   ' Use semantic equivalence, not spelling. ROOT and GROUP organize; only SERVICE is selectable, including SERVICE with children.  A broad SERVICE covers actual descendants only when the person offers that breadth; never infer all language pairs, education levels or specialties from a vague profession. Ask one concrete question when the distinction matters. '+
   'REUSE_EXISTING: equivalent SERVICE ID with requested mode. EXTEND_MODE: equivalent SERVICE ID lacking mode. Both use empty parentId and path. '+
