@@ -1,6 +1,6 @@
--- SOURCE ONLY: retire the orphaned weekly-window predicate after the Worker
+-- SOURCE ONLY: retire orphaned weekly-window/time-admission helpers after the Worker
 -- time-tier and availability RPC cutovers. No tables or business data change.
--- Restore this helper before any rollback to the historical weekly matcher.
+-- Restore these helpers before any rollback to the historical weekly matcher.
 DO $source_only$ BEGIN RAISE EXCEPTION 'WORKER_AVAILABILITY_FUTURE_RETIREMENT_SOURCE_ONLY'; END $source_only$;
 BEGIN;
 DO $preflight$ DECLARE v_cron boolean; BEGIN
@@ -23,19 +23,28 @@ DO $preflight$ DECLARE v_cron boolean; BEGIN
   OR (SELECT p.proowner::regrole::text FROM pg_proc p WHERE p.oid=to_regprocedure('private.availability_is_future(text,timestamptz,timestamptz,timestamptz)'))
       IS DISTINCT FROM 'postgres'
  THEN RAISE EXCEPTION 'WORKER_AVAILABILITY_FUTURE_PREIMAGE_MISMATCH'; END IF;
+ IF md5(pg_get_functiondef(to_regprocedure('private.worker_dispatch_time_admitted(uuid,uuid)')))
+      IS DISTINCT FROM '6159b02ac0280b9a89c3433ad2c5596c'
+  OR (SELECT p.proacl::text FROM pg_proc p WHERE p.oid=to_regprocedure('private.worker_dispatch_time_admitted(uuid,uuid)'))
+      IS DISTINCT FROM '{postgres=X/postgres}'
+  OR (SELECT p.proowner::regrole::text FROM pg_proc p WHERE p.oid=to_regprocedure('private.worker_dispatch_time_admitted(uuid,uuid)'))
+      IS DISTINCT FROM 'postgres'
+ THEN RAISE EXCEPTION 'WORKER_AVAILABILITY_TIME_WRAPPER_PREIMAGE_MISMATCH'; END IF;
  IF to_regclass('cron.job') IS NOT NULL THEN
-  EXECUTE 'SELECT EXISTS (SELECT 1 FROM cron.job WHERE command ~* ''availability_is_future'')' INTO v_cron;
+  EXECUTE 'SELECT EXISTS (SELECT 1 FROM cron.job WHERE command ~* ''(availability_is_future|worker_dispatch_time_admitted)'')' INTO v_cron;
   IF v_cron THEN RAISE EXCEPTION 'WORKER_AVAILABILITY_FUTURE_CRON_CALLER'; END IF;
  END IF;
 END $preflight$;
 
+DROP FUNCTION private.worker_dispatch_time_admitted(uuid,uuid) RESTRICT;
 DROP FUNCTION private.availability_is_future(text,timestamptz,timestamptz,timestamptz) RESTRICT;
 
 DO $postflight$ BEGIN
  IF to_regprocedure('private.availability_is_future(text,timestamptz,timestamptz,timestamptz)') IS NOT NULL
+  OR to_regprocedure('private.worker_dispatch_time_admitted(uuid,uuid)') IS NOT NULL
   OR EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
     WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND p.prokind IN ('f','p')
-      AND p.prosrc ~* 'availability_is_future')
+      AND p.prosrc ~* '(availability_is_future|worker_dispatch_time_admitted)')
  THEN RAISE EXCEPTION 'WORKER_AVAILABILITY_FUTURE_CALLER_REMAINS'; END IF;
 END $postflight$;
 COMMIT;

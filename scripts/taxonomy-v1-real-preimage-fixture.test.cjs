@@ -110,6 +110,7 @@ const availabilityFiles = [
   ['public.rpc_save_worker_availability(text,jsonb)', 'public.rpc_save_worker_availability__f0e93c67c7d13eeb.sql'],
   ['private.availability_is_future(text,timestamptz,timestamptz,timestamptz)',
     'private.availability_is_future__8c601e2d4be60fbe.sql'],
+  ['private.worker_dispatch_time_admitted(uuid,uuid)', 'private.worker_dispatch_time_admitted__738ad3b7262860bb.sql'],
   ['private.worker_need_time_tier_v1(uuid,uuid)', 'private.worker_need_time_tier_v1__5c94d45b5d343bd7.sql'],
 ];
 const availabilityRows = availabilityFiles.map(([signature, file]) => {
@@ -555,10 +556,10 @@ test('taxonomy, Worker, WI62, R10 and availability retirements replay atomically
       assert.deepEqual(await wi62Structure(db),{tables:0,triggers:0,catalog_rows:0,rls_tables:0});
       for (const signature of [...retired,'private.taxonomy_pending_saved_event_v1()',
         'private.taxonomy_reconcile_pending_reviews_v1(integer)',
-        ...availabilityRows.slice(0, 4).map(row => row.signature)])
+        ...availabilityRows.slice(0, 5).map(row => row.signature)])
         assert.equal((await db.query('SELECT to_regprocedure($1) oid',[signature])).rows[0].oid,null,signature);
-      assert.deepEqual((await state(db, availabilityRows))[4][1],
-        {body_md5:availabilityRows[4].md5,acl:availabilityRows[4].acl,owner:'postgres'},
+      assert.deepEqual((await state(db, availabilityRows))[5][1],
+        {body_md5:availabilityRows[5].md5,acl:availabilityRows[5].acl,owner:'postgres'},
         'current time-tier remains unchanged');
       const after=await state(db,r10Rows);
       for (const [index,row] of r10Rows.entries())
