@@ -2,7 +2,7 @@ import { createDiscoveryV1OverlayOwner, discoveryV1OverlaySliceKey, DISCOVERY_V1
 import { discoveryV1ViewPlan, type DiscoveryV1MapMarker } from './discoveryV1MarketplaceAdapter';
 import { createDiscoveryV1ScreenSession, type DiscoveryV1ScreenSnapshot } from './discoveryV1ScreenSession';
 import { createDiscoveryV1SearchOwner } from './discoveryV1SearchOwner';
-import type { DiscoveryV1OwnerTransport } from './discoveryV1Owner';
+import { wireBounds, type DiscoveryV1OwnerTransport } from './discoveryV1Owner';
 import { pointKey, type MarketplaceView, type PublicBounds } from './marketplaceView';
 
 export type DiscoveryV1SearchDraft = Pick<MarketplaceView,'query'|'place'|'area'|'pinPlace'|'when'|'dates'|'where'|'places'|'price'|'minBudgetRsd'>;
@@ -190,10 +190,11 @@ export function createDiscoveryV1RouteCoordinator(transport:DiscoveryV1OwnerTran
     const pending=areaFlight;
     // Native may report the same settled area again before its read lands. Share the entire traversal, including its
     // optional overlay refresh, so the duplicate does not abort PAGE/MAP or publish a second replacement.
-    if(pending&&pending.generation===generation&&pending.bounds.every((value,index)=>value===bounds[index])
-      &&pending.frame.every((value,index)=>value===frame[index])) { await pending.request; return {kind:'noop' as const,snapshot:snapshot()}; }
+    const wireArea=wireBounds(bounds),wireFrame=wireBounds(frame);
+    if(pending&&pending.generation===generation&&pending.bounds.every((value,index)=>value===wireArea[index])
+      &&pending.frame.every((value,index)=>value===wireFrame[index])) { await pending.request; return {kind:'noop' as const,snapshot:snapshot()}; }
     const request=readSettledArea(bounds,frame);
-    const flight={generation,bounds:[...bounds] as PublicBounds,frame:[...frame] as PublicBounds,request};areaFlight=flight;
+    const flight={generation,bounds:wireArea,frame:wireFrame,request};areaFlight=flight;
     void request.then(()=>{if(areaFlight===flight)areaFlight=null;},()=>{if(areaFlight===flight)areaFlight=null;});
     return await request;
   }

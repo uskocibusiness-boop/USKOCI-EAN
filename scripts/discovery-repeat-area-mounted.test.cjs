@@ -2,12 +2,21 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { React, RTR, createHarness, mount, unmount } = require('./ux-component-harness.cjs');
-const { clients, rpcFor, syntheticServer } = require('./p6-discovery-integration-harness.cjs');
+const { clients, rpcFor, syntheticServer, deferred } = require('./p6-discovery-integration-harness.cjs');
 
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
 test('the mounted Discovery screen does not reread PAGE and MAP for an already settled identical area', async () => {
-  const server = syntheticServer(12), rpc = rpcFor(server.answer), integration = clients(rpc.client), coordinator = integration.coordinator();
+  const server = syntheticServer(12);
+  let nextPageGate = null;
+  const rpc = rpcFor(async request => {
+    if (request.mode === 'PAGE' && nextPageGate) {
+      const gate = nextPageGate; nextPageGate = null;
+      await gate.promise;
+    }
+    return server.answer(request);
+  });
+  const integration = clients(rpc.client), coordinator = integration.coordinator();
   let bridge;
   const h = createHarness({
     'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
@@ -42,8 +51,20 @@ test('the mounted Discovery screen does not reread PAGE and MAP for an already s
     assert.equal(count('PAGE'), afterFirst.page, 'same visible area does not reissue PAGE');
     assert.equal(count('MAP'), afterFirst.map, 'same map frame does not reissue MAP');
 
+    const sameWireArea = [19.10000001, 45.1, 19.9, 45.9];
+    await RTR.act(async () => { bridge.actions.onArea(sameWireArea, [...mapBounds]); await tick(); await tick(); });
+    assert.equal(count('PAGE'), afterFirst.page, 'native sub-grid jitter does not reissue the same PAGE bounds');
+    assert.equal(count('MAP'), afterFirst.map, 'native sub-grid jitter does not reissue the same MAP frame');
+
     const movedFrame = [19.2, 45, 20.2, 46];
-    await RTR.act(async () => { bridge.actions.onArea([...listBounds], movedFrame); await tick(); await tick(); });
+    const gate = deferred(); nextPageGate = gate;
+    await RTR.act(async () => { bridge.actions.onArea([...listBounds], movedFrame); await tick(); });
+    const duringMove = { page: count('PAGE'), map: count('MAP') };
+    await RTR.act(async () => { bridge.actions.onArea(sameWireArea, [...movedFrame]); await tick(); });
+    assert.equal(count('PAGE'), duringMove.page, 'a second native report shares the pending PAGE');
+    assert.equal(count('MAP'), duringMove.map, 'a second native report shares the pending MAP');
+    gate.resolve();
+    await RTR.act(async () => { await tick(); await tick(); });
     assert.equal(count('MAP'), afterFirst.map + 1, 'a genuinely changed map frame still refreshes markers');
 
     await RTR.act(async () => { await coordinator.showPoint({ lat: 45.25, lng: 19.84 }); });

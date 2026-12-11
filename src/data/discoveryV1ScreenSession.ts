@@ -229,7 +229,7 @@ export function createDiscoveryV1ScreenSession(transport: DiscoveryV1OwnerTransp
     const area=bounds(listBounds),frame=bounds(mapBounds),shown=owner.snapshot();
     // Native can report the same settled move again after the first PAGE/MAP completed. The accepted
     // page and buckets already describe both regions; a repeated settle must not reopen that traversal.
-    if(!view.pinPlace&&sameBounds(view.area,area)&&shown.page&&shown.map&&!mapRead.loading&&!mapRead.error
+    if(!view.pinPlace&&view.area&&sameBounds(wireBounds(view.area),wireBounds(area))&&shown.page&&shown.map&&!mapRead.loading&&!mapRead.error
       &&nearBounds(shown.map.coverageBounds,wireBounds(frame)))
       return {kind:'noop' as const,snapshot:snapshot()};
     const selection=selectionSequence,list=++listSequence,generation=mapGeneration;
