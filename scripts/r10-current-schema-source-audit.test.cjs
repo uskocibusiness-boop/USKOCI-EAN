@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
-const { audit, localAudit, namesFromDDL } = require('./r10-current-schema-source-audit.cjs');
+const { audit, localAudit, namesFromDDL, canonicalSignature, signaturesFromDDL } = require('./r10-current-schema-source-audit.cjs');
 
 test('source census accepts quoted and unquoted PostgreSQL declarations', () => {
   const sql = `CREATE OR REPLACE FUNCTION private.one(a uuid) RETURNS text LANGUAGE sql AS $$SELECT ''$$;
@@ -15,11 +15,22 @@ CREATE TABLE public.five (id uuid);`;
   assert.deepEqual(namesFromDDL(sql, 'tables'), ['private.four', 'public.five']);
 });
 
+test('signature parser drops SQL defaults without splitting their expressions or public composite types', () => {
+  const sql = `CREATE FUNCTION "public"."one"(p_need public.needs, p_label text DEFAULT 'a,b''c'::text, p_flags text[] DEFAULT ARRAY['ON_SITE','REMOTE']::text[]) RETURNS text LANGUAGE sql AS $$SELECT ''$$;`;
+  const declaration = sql.slice(0, sql.indexOf(' RETURNS'));
+  assert.deepEqual(signaturesFromDDL(declaration, new Set(['needs'])), [
+    'public.one(p_need needs,p_label text,p_flags text[])',
+  ]);
+  assert.equal(canonicalSignature('public.one(p_need needs, p_label text, p_flags text[])'),
+    'public.one(p_need needs,p_label text,p_flags text[])');
+});
+
 test('source census refuses a missing overload even when its routine name exists', () => {
   const result = audit({
-    bootstrap: "CREATE FUNCTION public.rpc_action(uuid) RETURNS text LANGUAGE sql AS $$SELECT ''$$;",
+    bootstrap: 'CREATE FUNCTION public.rpc_action(p_id uuid)\n RETURNS text LANGUAGE sql;',
     manifest: { project: 'fixture', capturedCount: 2, entries: [
-      { schema: 'public', name: 'rpc_action' }, { schema: 'public', name: 'rpc_action' },
+      { schema: 'public', name: 'rpc_action', identity: 'public.rpc_action(p_id uuid)' },
+      { schema: 'public', name: 'rpc_action', identity: 'public.rpc_action(p_id uuid, p_version integer)' },
     ] },
     structure: { project: 'fixture', kind: 'R10_DIGEST_STRUCTURE_PREIMAGE_ONLY',
       counts: { schemaTables: 0 }, schemaTables: [] },
@@ -28,8 +39,27 @@ test('source census refuses a missing overload even when its routine name exists
   assert.deepEqual(result.underrepresentedRoutineNames, [
     { name: 'public.rpc_action', bootstrapDeclarations: 1, currentDefinitions: 2 },
   ]);
-  assert.deepEqual(result.blockers, ['CURRENT_ROUTINE_OVERLOADS_MISSING_FROM_BOOTSTRAP']);
+  assert.deepEqual(result.missingRoutineSignatures, ['public.rpc_action(p_id uuid,p_version integer)']);
+  assert.deepEqual(result.blockers, [
+    'CURRENT_ROUTINE_OVERLOADS_MISSING_FROM_BOOTSTRAP',
+    'CURRENT_ROUTINE_SIGNATURES_MISSING_FROM_BOOTSTRAP',
+  ]);
   assert.equal(result.status, 'NO_GO');
+});
+
+test('signature census rejects a changed argument even when name and overload count match', () => {
+  const result = audit({
+    bootstrap: 'CREATE FUNCTION public.rpc_action(p_id uuid)\n RETURNS text LANGUAGE sql;',
+    manifest: { project: 'fixture', capturedCount: 1, entries: [
+      { schema: 'public', name: 'rpc_action', identity: 'public.rpc_action(p_id text)' },
+    ] },
+    structure: { project: 'fixture', kind: 'R10_DIGEST_STRUCTURE_PREIMAGE_ONLY',
+      counts: { schemaTables: 0 }, schemaTables: [] },
+  });
+  assert.deepEqual(result.missingRoutineNames, []);
+  assert.deepEqual(result.underrepresentedRoutineNames, []);
+  assert.deepEqual(result.missingRoutineSignatures, ['public.rpc_action(p_id text)']);
+  assert.deepEqual(result.blockers, ['CURRENT_ROUTINE_SIGNATURES_MISSING_FROM_BOOTSTRAP']);
 });
 
 test('November PROD bootstrap cannot qualify December DEV current-schema replay', () => {
@@ -39,6 +69,11 @@ test('November PROD bootstrap cannot qualify December DEV current-schema replay'
   assert.equal(result.currentSnapshot.routineDefinitions, 784);
   assert.equal(result.missingRoutineNames.length, 85);
   assert.equal(result.underrepresentedRoutineNames.length, 7);
+  assert.equal(result.missingRoutineSignatures.length, 93);
+  assert.equal(result.missingRoutineSignatures.filter(signature =>
+    !result.missingRoutineNames.includes(signature.slice(0, signature.indexOf('(')))).length, 8);
+  assert.ok(result.missingRoutineSignatures.includes(
+    'public.rpc_cancel_agreement(p_agreement_id uuid,p_reason text,p_expected_terms_version integer)'));
   assert.deepEqual(result.underrepresentedRoutineNames.filter(row =>
     ['public.rpc_cancel_agreement', 'public.rpc_mark_work_done',
       'public.rpc_confirm_completion', 'public.rpc_report_problem'].includes(row.name))
@@ -55,6 +90,7 @@ test('November PROD bootstrap cannot qualify December DEV current-schema replay'
     'PROD_SYSTEM_IDENTIFIER_BOUND_BOOTSTRAP',
     'CURRENT_ROUTINES_MISSING_FROM_BOOTSTRAP',
     'CURRENT_ROUTINE_OVERLOADS_MISSING_FROM_BOOTSTRAP',
+    'CURRENT_ROUTINE_SIGNATURES_MISSING_FROM_BOOTSTRAP',
     'CURRENT_TABLES_MISSING_FROM_BOOTSTRAP',
     'BOOTSTRAP_TABLES_ABSENT_FROM_CURRENT_SNAPSHOT',
     'CURRENT_SNAPSHOT_HAS_NO_EXECUTABLE_RELATION_DDL',
