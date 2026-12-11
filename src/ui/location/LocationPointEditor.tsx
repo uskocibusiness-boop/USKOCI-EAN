@@ -604,16 +604,16 @@ function ScopedPointEditor({ slot, title, point, heldPoint, scopeKey, countryCod
     {here === 'DENIED' ? <T variant="meta" accessibilityRole="alert">Pristup lokaciji nije dozvoljen. Možete ga dozvoliti u podešavanjima ili upisati mesto iznad.</T> : null}
     {here === 'UNAVAILABLE' ? <T variant="meta" accessibilityRole="alert">Ne možemo da očitamo gde ste. Upišite mesto iznad ili izaberite tačku na mapi.</T> : null}
     {lookup.status === 'LOADING' ? <T variant="meta" accessibilityLiveRegion="polite">Tražimo predloge za uneto mesto…</T> : null}
-    {lookup.status === 'PROVIDER_ACTIVATION_BLOCKED' ? <T variant="meta" accessibilityLiveRegion="polite">Pretraga mesta još nije aktivirana. Tačku izaberi dodirom na mapi.</T> : null}
+    {lookup.status === 'PROVIDER_ACTIVATION_BLOCKED' ? <T variant="meta" accessibilityLiveRegion="polite">Pretraga mesta još nije aktivirana. Izaberite tačku dodirom na mapu.</T> : null}
     {lookup.status === 'UNAVAILABLE' ? <T variant="meta" accessibilityRole="alert">Predlozi trenutno nisu dostupni. Pokušajte ponovo ili izaberite tačku na mapi.</T> : null}
     {lookup.status === 'RATE_LIMITED' ? <T variant="meta" accessibilityRole="alert">Previše pretraga za kratko vreme. Sačekajte pa pokušajte ponovo ili izaberite tačku na mapi.</T> : null}
     {lookup.status === 'INVALID_QUERY' ? <T variant="meta" accessibilityRole="alert">Unesite mesto i proverite izabranu državu.</T> : null}
     {lookup.status === 'PROPOSALS' && lookup.candidates.length === 0 ? <T variant="meta" accessibilityLiveRegion="polite">{lookupMode === 'reverse'
-      ? 'Adresa za ovu tačku nije pronađena. Upišite je ručno.' : 'Nema predloga za uneti tekst. Preciziraj mesto ili izaberi tačku na mapi.'}</T> : null}
+      ? 'Adresa za ovu tačku nije pronađena. Upišite je ručno.' : 'Nema predloga za uneti tekst. Precizirajte mesto ili izaberite tačku na mapi.'}</T> : null}
     {/* Each proposal is the address itself, on a white row with a pin; what the tap does is its spoken name. */}
     {lookup.status === 'PROPOSALS' ? lookup.candidates.map((candidate, index) => <Button
       key={`${candidate.origin.candidateHint ?? 'candidate'}:${index}`} label={candidate.label}
-      accessibilityLabel={`${lookupMode === 'reverse' ? 'Koristi privatnu adresu' : 'Izaberite predlog'}: ${candidate.label}`}
+      accessibilityLabel={`${lookupMode === 'reverse' ? 'Koristite privatnu adresu' : 'Izaberite predlog'}: ${candidate.label}`}
       icon={<FactArt kind="pin" size={18} />} style={{ justifyContent: 'flex-start' }}
       kind="secondary" disabled={controlDisabled || !focused} onPress={() => selectCandidate(candidate)} />) : null}
     {lookup.status === 'PROPOSALS' ? <Press accessibilityRole="link" accessibilityLabel="Pretraga: LocationIQ · izvori podataka"
@@ -646,7 +646,7 @@ function ScopedPointEditor({ slot, title, point, heldPoint, scopeKey, countryCod
     {/* The line beside the confirm button says why it is grey while there is no point to confirm. */}
     <T variant="meta" tone={point && !pending ? 'success' : 'muted'}>
       {point && !pending ? 'Tačka je potvrđena u ovom obrascu.'
-        : pending ? `Izmena tačke još nije potvrđena.${position ? '' : ' Izaberi tačku na mapi ili predlog iz pretrage.'}`
+        : pending ? `Izmena tačke još nije potvrđena.${position ? '' : ' Izaberite tačku na mapi ili predlog iz pretrage.'}`
           : position ? 'Tačka još nije potvrđena.' : 'Izaberite tačku na mapi ili predlog iz pretrage, pa je potvrdite.'}
     </T>
     <Button label={`Potvrdite tačku: ${title}`} kind="secondary" style={confirmAsPrimary ? brandAction : undefined} disabled={controlDisabled || !focused || !position || lookup.status === 'LOADING'} onPress={confirm} />

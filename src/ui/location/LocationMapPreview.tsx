@@ -142,7 +142,7 @@ function PreviewSession({ points, scopeKey, coarse = false, route = false, heigh
             {routeUrl ? <V2Action label="Cela putanja u Google mapama" kind="secondary" disabled={launch === 'opening'} onPress={() => openLink(routeUrl)} /> : null}
             {route && points.length > 2 ? <T variant="meta" tone="muted">{routeUrl
               ? 'Proverite redosled stanica u Google mapama pre polaska.'
-              : 'Za ovu putanju otvori navigaciju do svake tačke posebno.'}</T> : null}
+              : 'Za ovu putanju otvorite navigaciju do svake tačke posebno.'}</T> : null}
           </View>
           </ScrollView>
         </View>

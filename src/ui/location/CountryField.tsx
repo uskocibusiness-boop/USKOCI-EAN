@@ -38,7 +38,7 @@ export function CountryField({ label, value, disabled, onChange, options }: {
     {options.loading ? <View style={[s.row, { minHeight: 24 }]} accessibilityLiveRegion="polite">
       <ActivityIndicator size="small" color={sys.color.green} /><T variant="meta" tone="muted">Učitavamo države…</T>
     </View> : null}
-    {value && !options.countries.some(country => country.countryCode === value) ? <T variant="note" style={{ color: sys.color.warn }}>Sačuvana država: {NAMES[value] ?? value}. Izaberi dostupnu državu pre čuvanja.</T> : null}
+    {value && !options.countries.some(country => country.countryCode === value) ? <T variant="note" style={{ color: sys.color.warn }}>Sačuvana država: {NAMES[value] ?? value}. Izaberite dostupnu državu pre čuvanja.</T> : null}
     {/* A failed read is a failure, not a green notice. */}
     {options.error || (!options.loading && !options.countries.length) ? <View style={[s.notice, { backgroundColor: sys.color.dangerSoft }]}>
       <T accessibilityRole="alert" tone="danger">{options.error ?? 'Izbor država trenutno nije dostupan.'}</T>
