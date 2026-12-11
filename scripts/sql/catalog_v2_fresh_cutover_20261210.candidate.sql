@@ -4,6 +4,7 @@
 -- Requires ai13_catalog_structure_v2 (node_kind). Nothing is deleted: every previous node is RETIRED and keeps its id,
 -- so historical references stay valid; a retired label gets the existing "[arh <id>]" convention (last 12 hex digits: the older system ids share their first 8) only where its
 -- canonical key collides with the seed or the node was still in use. One transaction; postflight is the V2 snapshot itself.
+DO $source_only$ BEGIN RAISE EXCEPTION 'CATALOG_V2_FRESH_CUTOVER_SOURCE_ONLY_R10_REQUIRED'; END $source_only$;
 BEGIN;
 SET LOCAL lock_timeout='5s';
 DO $preflight$
