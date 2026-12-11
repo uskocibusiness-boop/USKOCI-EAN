@@ -1,7 +1,8 @@
 'use strict';
 
 // Local fixture stage for the larger R10 cutover. It installs captured SQL bodies
-// and replays taxonomy, Worker, WI62 relation/trigger and R10 definition changes.
+// and replays taxonomy, Worker, WI62 relation/trigger, R10 definition and
+// retired availability-function changes in one forward/rollback order.
 // The captured R10 inventory reconstructs its hashes from executed changed
 // functions, but this reduced relation catalog cannot call the live closure
 // digest: its snapshot has no full DDL and PGlite has no PostGIS geometry types.
@@ -24,6 +25,10 @@ const retirement = read('scripts/sql/taxonomy_v1_triage_retirement_20261211.cand
 const taxonomyRollback = read('scripts/sql/taxonomy_v1_triage_retirement_20261211.rollback.sql');
 const worker = read('scripts/sql/worker_v2_review_activation_integrated_20261211.candidate.sql');
 const workerRollback = read('scripts/sql/worker_v2_review_activation_integrated_20261211.rollback.sql');
+const availabilityRpc = read('scripts/sql/worker_legacy_availability_rpc_retirement_20261211.candidate.sql');
+const availabilityRpcRollback = read('scripts/sql/worker_legacy_availability_rpc_retirement_20261211.rollback.sql');
+const availabilityFuture = read('scripts/sql/worker_availability_future_helper_retirement_20261211.candidate.sql');
+const availabilityFutureRollback = read('scripts/sql/worker_availability_future_helper_retirement_20261211.rollback.sql');
 const wi62 = read('scripts/sql/wi62_taxonomy_pending_retirement_20261210.candidate.sql');
 const wi62Rollback = read('scripts/sql/wi62_taxonomy_pending_retirement_20261210.rollback.sql');
 const r10Current = read('scripts/sql/r10_current_taxonomy_retirement_digest.fixture.sql');
@@ -66,6 +71,10 @@ const withoutFenceOrTransaction = sql => sql.replace(/DO \$source_only\$ BEGIN[\
   .replace(/\r?\nBEGIN;\r?\n/, '\n').replace(/\r?\nCOMMIT;\s*$/, '\n');
 const workerDdl = withoutFenceOrTransaction(worker);
 const workerRollbackDdl = withoutFenceOrTransaction(workerRollback);
+const availabilityRpcDdl = withoutFenceOrTransaction(availabilityRpc);
+const availabilityRpcRollbackDdl = withoutFenceOrTransaction(availabilityRpcRollback);
+const availabilityFutureDdl = withoutFenceOrTransaction(availabilityFuture);
+const availabilityFutureRollbackDdl = withoutFenceOrTransaction(availabilityFutureRollback);
 const retirementFullDdl = withoutFenceOrTransaction(retirement);
 const taxonomyRollbackDdl = withoutFenceOrTransaction(taxonomyRollback);
 const postMd5 = new Map([
@@ -93,6 +102,21 @@ const workerRows = workerFiles.map(([signature, file]) => {
   assert.ok(entry, `missing Worker snapshot: ${signature}`);
   const definition = fs.readFileSync(path.join(snapshotDir, file), 'utf8');
   assert.equal(md5(definition), entry.md5, `Worker captured file drift: ${signature}`);
+  return { signature, definition, acl: entry.aclRaw, md5: entry.md5 };
+});
+const availabilityFiles = [
+  ['private.worker_availability_document(uuid)', 'private.worker_availability_document__f7594cb36955b430.sql'],
+  ['public.rpc_get_worker_availability()', 'public.rpc_get_worker_availability__ed08497b370d167b.sql'],
+  ['public.rpc_save_worker_availability(text,jsonb)', 'public.rpc_save_worker_availability__f0e93c67c7d13eeb.sql'],
+  ['private.availability_is_future(text,timestamptz,timestamptz,timestamptz)',
+    'private.availability_is_future__8c601e2d4be60fbe.sql'],
+  ['private.worker_need_time_tier_v1(uuid,uuid)', 'private.worker_need_time_tier_v1__5c94d45b5d343bd7.sql'],
+];
+const availabilityRows = availabilityFiles.map(([signature, file]) => {
+  const entry = manifest.entries.find(item => item.file === file);
+  assert.ok(entry, `missing availability snapshot: ${signature}`);
+  const definition = fs.readFileSync(path.join(snapshotDir, file), 'utf8');
+  assert.equal(md5(definition), entry.md5, `availability captured file drift: ${signature}`);
   return { signature, definition, acl: entry.aclRaw, md5: entry.md5 };
 });
 const r10Files = [
@@ -169,6 +193,13 @@ async function installWorker(db) {
   await db.exec(`CREATE TABLE private.work_taxonomy_categories(state text,node_kind text);
     INSERT INTO private.work_taxonomy_categories VALUES('ESTABLISHED','ROOT');`);
   for (const row of workerRows) {
+    await db.exec(`${row.definition};`);
+    await restoreAcl(db, row);
+  }
+}
+
+async function installAvailability(db) {
+  for (const row of availabilityRows) {
     await db.exec(`${row.definition};`);
     await restoreAcl(db, row);
   }
@@ -457,14 +488,15 @@ test('full WI62 R10 digest definitions compose with four retired taxonomy signat
   } finally { await db.close(); }
 });
 
-test('taxonomy, Worker and WI62 pending structure replay atomically with full captured closure bodies', async () => {
+test('taxonomy, Worker, WI62, R10 and availability retirements replay atomically with captured closure bodies', async () => {
   const db = await fixture();
   try {
     await installWorker(db);
+    await installAvailability(db);
     await installR10(db);
     await installWi62Pending(db);
     await assertClosedGates(db);
-    const all = [...rows,...workerRows,...r10Rows,...wi62Rows];
+    const all = [...rows,...workerRows,...availabilityRows,...r10Rows,...wi62Rows];
     const touched = all.map(row => row.signature);
     const postStructure = structuredClone(structurePreimage);
     postStructure.schemaTables = postStructure.schemaTables.filter(row =>
@@ -501,7 +533,13 @@ test('taxonomy, Worker and WI62 pending structure replay atomically with full ca
       const actual=before.find(([signature])=>signature===row.signature)[1];
       assert.deepEqual(actual,{body_md5:row.md5,acl:row.acl,owner:'postgres'},row.signature);
     }
+    for (const row of availabilityRows) {
+      const actual=before.find(([signature])=>signature===row.signature)[1];
+      assert.deepEqual(actual,{body_md5:row.md5,acl:row.acl,owner:'postgres'},row.signature);
+    }
     await assert.rejects(db.exec(taxonomyRollback), /TAXONOMY_V1_ROLLBACK_SOURCE_ONLY_R10_REQUIRED/);
+    await assert.rejects(db.exec(availabilityRpc), /WORKER_AVAILABILITY_RPC_RETIREMENT_SOURCE_ONLY/);
+    await assert.rejects(db.exec(availabilityFuture), /WORKER_AVAILABILITY_FUTURE_RETIREMENT_SOURCE_ONLY/);
     for (let cycle=0;cycle<2;cycle++) {
       await db.exec(wi62Preflight);
       await db.exec('BEGIN;');
@@ -510,12 +548,18 @@ test('taxonomy, Worker and WI62 pending structure replay atomically with full ca
       await db.exec(wi62ForwardDdl);
       for (const definition of r10Definitions(r10Wi62)) await db.exec(definition);
       await db.exec(retirementFullDdl);
+      await db.exec(availabilityRpcDdl);
+      await db.exec(availabilityFutureDdl);
       await db.exec('COMMIT;');
       await assertClosedGates(db);
       assert.deepEqual(await wi62Structure(db),{tables:0,triggers:0,catalog_rows:0,rls_tables:0});
       for (const signature of [...retired,'private.taxonomy_pending_saved_event_v1()',
-        'private.taxonomy_reconcile_pending_reviews_v1(integer)'])
+        'private.taxonomy_reconcile_pending_reviews_v1(integer)',
+        ...availabilityRows.slice(0, 4).map(row => row.signature)])
         assert.equal((await db.query('SELECT to_regprocedure($1) oid',[signature])).rows[0].oid,null,signature);
+      assert.deepEqual((await state(db, availabilityRows))[4][1],
+        {body_md5:availabilityRows[4].md5,acl:availabilityRows[4].acl,owner:'postgres'},
+        'current time-tier remains unchanged');
       const after=await state(db,r10Rows);
       for (const [index,row] of r10Rows.entries())
         assert.equal(after[index][1].body_md5,r10PostMd5.wi62[index],row.signature);
@@ -530,6 +574,8 @@ test('taxonomy, Worker and WI62 pending structure replay atomically with full ca
 
       await db.exec(wi62RollbackPreflight);
       await db.exec('BEGIN;');
+      await db.exec(availabilityFutureRollbackDdl);
+      await db.exec(availabilityRpcRollbackDdl);
       await db.exec(wi62RollbackDdl);
       await db.exec(workerRollbackDdl);
       await db.exec('SAVEPOINT taxonomy_drift;');
