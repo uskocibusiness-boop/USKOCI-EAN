@@ -3,6 +3,7 @@ import { calendarInstant } from '../lib/calendarTime';
 import { locationSlots } from '../lib/location';
 import { displayDate, zonedParts } from '../ui/calendar/calendarPresentation';
 import { novac } from '../lib/novac';
+import { zoneOffsetText } from '../lib/vreme';
 
 const SCHEDULE: Record<NeedScheduleProjection['kind'], string> = {
   // One word for a flexible time everywhere (the owner's phone, 8 Oct 2026: "Fleksibilan termin", "Fleksibilan raspon" and "Fleksibilno" on one screen).
@@ -48,12 +49,9 @@ export function needScheduleText(schedule: NeedScheduleProjection, timezone?: st
       const dayOnly = endOfDay || (flexible && role === 'start' && whole && parts.time === '00:00:00');
       const year = parts.date.slice(0, 4);
       const dateText = year === thisYear ? displayDate(parts.date) : `${displayDate(parts.date)} ${year}`;
-      const wall = calendarInstant(`${parts.date}T${parts.time}Z`)!;
       // The offset is read at the instant the parts were taken from, so a midnight end moved back by 1 ms stays exact.
       const basis = endsAtMidnight ? parsed - 1000n : parsed;
-      const second = basis >= 0n ? basis / 1_000_000n : (basis - 999_999n) / 1_000_000n;
-      const offsetMinutes = Number((wall - second * 1_000_000n) / 60_000_000n);
-      const offset = `UTC${offsetMinutes < 0 ? '−' : '+'}${String(Math.floor(Math.abs(offsetMinutes) / 60)).padStart(2, '0')}:${String(Math.abs(offsetMinutes) % 60).padStart(2, '0')}`;
+      const offset = zoneOffsetText(Number(basis / 1000n), zone);
       return { text: dayOnly ? dateText : `${dateText} · ${time}`, dateText, dayOnly, endOfDay, offset, date: parts.date, time, midnight: whole && parts.time === '00:00:00' };
     } catch { return null; }
   };

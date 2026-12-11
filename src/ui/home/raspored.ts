@@ -1,6 +1,7 @@
 import type { DogovorProjekcija } from '../../contracts/projections';
 import { calendarInstant } from '../../lib/calendarTime';
 import { DOGOVORENA_ZONA } from '../../lib/dogovorenoVreme';
+import { zoneOffsetText } from '../../lib/vreme';
 import { withoutExactTerm } from '../calendar/agenda';
 import { civilInstant, displayDate, scheduleZone, shiftDate, showScheduleZone, weekDates, weekdayOf, zonedParts } from '../calendar/calendarPresentation';
 import { dogovora, plural } from '../system/plural';
@@ -62,14 +63,6 @@ export type RasporedWhen = Readonly<{ text: string; spoken: string }>;
 const instantMs = (at: bigint) => Number(at / 1000n);
 const instantParts = (at: bigint) => zonedParts(new Date(instantMs(at)), DOGOVORENA_ZONA);
 
-/** The zone's offset at an instant, "UTC+02:00": named only when a clock change falls inside a window, as the app writes it everywhere. */
-function offsetAt(at: bigint): string {
-  const ms = instantMs(at), wall = instantParts(at);
-  const minutes = Math.round((Date.parse(`${wall.date}T${wall.time}Z`) - Math.floor(ms / 1000) * 1000) / 60_000);
-  const abs = Math.abs(minutes), pad = (value: number) => String(value).padStart(2, '0');
-  return `UTC${minutes < 0 ? '−' : '+'}${pad(Math.floor(abs / 60))}:${pad(abs - Math.floor(abs / 60) * 60)}`;
-}
-
 /**
  * "Danas · 14:00–16:00", "Sutra · od 10:00" (one stored bound), "Petak · 22:00 – subota 06:00" (across midnight), "Danas ·
  * 14:00" (both ends in the same minute). `now` fixes what "today" is, in Serbian time. A clock change inside the window
@@ -82,7 +75,8 @@ export function rasporedWhen(term: AcceptedTerm, now: Date): RasporedWhen | null
     const day = dayWord(start.date, today), from = start.time.slice(0, 5);
     if (term.endAt === null) return { text: `${day} · od ${from}`, spoken: `${day}, od ${from}` };
     const end = instantParts(term.endAt), clockEnd = end.time.slice(0, 5);
-    const [offStart, offEnd] = [offsetAt(term.startAt), offsetAt(term.endAt)];
+    const [offStart, offEnd] = [zoneOffsetText(instantMs(term.startAt), DOGOVORENA_ZONA),
+      zoneOffsetText(instantMs(term.endAt), DOGOVORENA_ZONA)];
     const shifted = offStart !== offEnd;
     const a = shifted ? `${from} (${offStart})` : from, b = shifted ? `${clockEnd} (${offEnd})` : clockEnd;
     if (end.date === start.date) {

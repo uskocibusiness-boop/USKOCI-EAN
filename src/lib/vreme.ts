@@ -53,14 +53,14 @@ export function raspon(start: string | Date | null | undefined, end: string | Da
   // A clock change inside the window makes the wall clock lie about it (00:30Z–01:30Z in Belgrade on 25 Oct reads
   // 02:30–02:30): name both offsets then, as the task schedule does.
   const zone = opcije.zona ?? zonaTelefona() ?? 'UTC';
-  const [offA, offB] = [pomak(a, zone), pomak(b, zone)];
+  const [offA, offB] = [zoneOffsetText(a, zone), zoneOffsetText(b, zone)];
   if (offA !== offB) return fromDay === toDay ? `${fromDay} · ${fromClock} (${offA})–${toClock} (${offB})` : `${from} (${offA}) – ${to} (${offB})`;
   if (fromDay !== toDay) return `${from} – ${to}`;
   return fromClock === toClock ? from : `${fromDay} · ${fromClock}–${toClock}`;
 }
 
 /** The zone's UTC offset at an instant, as "UTC+02:00". */
-function pomak(instant: number, zone: string): string {
+export function zoneOffsetText(instant: number, zone: string): string {
   const parts = zonedParts(new Date(instant), zone);
   const wall = Date.UTC(Number(parts.date.slice(0, 4)), Number(parts.date.slice(5, 7)) - 1, Number(parts.date.slice(8, 10)),
     Number(parts.time.slice(0, 2)), Number(parts.time.slice(3, 5)), Number(parts.time.slice(6, 8)));
