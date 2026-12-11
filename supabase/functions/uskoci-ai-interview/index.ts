@@ -1971,9 +1971,9 @@ Deno.serve(async (req: Request) => {
     if (!verified.ok && (verified.status === 401 || verified.status === 403))
       return response(401, { code: 'AUTH_REQUIRED', message: 'Prijavite se da biste nastavili.' });
     if (!verified.ok || !isUuid(verified.data?.id))
-      return response(503, { code: 'AUTH_UNAVAILABLE', message: 'Provera naloga trenutno nije dostupna. Pokušaj ponovo.' });
+      return response(503, { code: 'AUTH_UNAVAILABLE', message: 'Provera naloga trenutno nije dostupna. Pokušajte ponovo.' });
     accountId = verified.data.id.toLowerCase();
-  } catch { return response(503, { code: 'AUTH_UNAVAILABLE', message: 'Provera naloga trenutno nije dostupna. Pokušaj ponovo.' }); }
+  } catch { return response(503, { code: 'AUTH_UNAVAILABLE', message: 'Provera naloga trenutno nije dostupna. Pokušajte ponovo.' }); }
   // A capability read cannot consume the six inference admissions or make a
   // later explicit resume unavailable merely because the person checked it.
   const release = recoveryMode === 'CHECK_PREPARED' ? () => {} : admitUser(accountId);
@@ -2076,7 +2076,7 @@ Deno.serve(async (req: Request) => {
       if (!result.ok) {
         const name = result.data?.message;
         if (name === 'LOCATION_VERSION_CONFLICT' || name === 'LOCATION_CONTEXT_INVALID')
-          return response(409, { code: name, message: 'Mesto je promenjeno. Pogledaj trenutni predlog pre odgovora.' });
+          return response(409, { code: name, message: 'Mesto je promenjeno. Pogledajte trenutni predlog pre odgovora.' });
         if (name === 'AI_RATE_LIMITED') return response(429, { code: 'AI_RATE_LIMITED', message: 'Sačekajte trenutak pre sledeće poruke.' });
         if (name === 'AI_REQUEST_ID_REUSED') return response(409, { code: 'AI_REQUEST_ID_REUSED', message: 'Ovaj pokušaj pripada drugoj poruci. Proverite razgovor.' });
         return response(502, { code: 'AI_TURN_NOT_CONFIRMED', message: 'Proverite ishod poruke pre nastavka.' });
