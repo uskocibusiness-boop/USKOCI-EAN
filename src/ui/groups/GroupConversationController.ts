@@ -32,7 +32,10 @@ export class GroupConversationController{
  dispose=()=>{this.disposed=true;this.inMemoryBody=null;this.visible=null;this.state={...initialGroupState};this.listeners.clear();};
  private update(patch:Partial<GroupState>){if(!this.current())return;this.state={...this.state,...patch};this.listeners.forEach(fn=>fn());}
  private async run(fn:()=>Promise<void>){if(this.busy||!this.current())return;this.busy=true;this.operationRevision++;try{await fn();}
- catch{this.update({phase:this.state.journal?'UNKNOWN':'ERROR',canRetry:false,message:'Provera još nije završena. Osvežite razgovor.'});}finally{this.busy=false;void this.flushVisible();}}
+ catch{this.update({phase:this.state.journal?'UNKNOWN':'ERROR',canRetry:false,message:'Provera još nije završena. Osvežite razgovor.'});}finally{
+  this.busy=false;void this.flushVisible();
+  if(this.syncPending){this.syncPending=false;void this.syncLatest();}
+ }}
  load=()=>this.run(async()=>{
   this.journalLoaded=false;this.update({...initialGroupState});
   const raw=await journalOperation(this.key,()=>this.deps.storage.getItem(this.key));if(!this.current())return;
@@ -118,7 +121,7 @@ export class GroupConversationController{
   // settles. Remember one trailing read instead of waiting for the 60 s recovery.
   if(this.syncing){this.syncPending=true;return;}
   if(this.marking){this.syncPending=true;return;}
-  if(this.busy)return;
+  if(this.busy){this.syncPending=true;return;}
   if(start.phase!=='READY'||start.journal||!g||(g.terminal&&!this.syncHasMore))return;
   this.syncing=true;
   const unchanged=()=>this.current()&&!this.busy&&this.operationRevision===revision&&this.state===start;

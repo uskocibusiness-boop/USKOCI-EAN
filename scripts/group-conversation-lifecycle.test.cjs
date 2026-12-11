@@ -1141,3 +1141,26 @@ test('group WI-38: a message hint during read acknowledgement is read after ACK,
     assert.deepEqual(h.props().state.messages.map(message => message.messageId), [first.messageId, second.messageId]);
   } finally { h.state.markReadWait?.resolve(); await h.close(); }
 });
+
+test('group WI-38: a message hint during manual refresh reads the new tail after refresh', async () => {
+  const h = harness();
+  const first = { messageId: id(9), sequence: '1', senderAccountId: OTHER, body: 'Prva poruka', createdAt: CREATED, mine: false };
+  const second = { ...first, messageId: id(10), sequence: '2', body: 'Druga poruka' };
+  h.state.messages = [first];
+  try {
+    await h.mount();
+    const hint = h.state.hints[0], before = h.count('rpc_read_group_messages_v5');
+    h.state.messagesWait = deferred();
+    await RTR.act(async () => {
+      h.props().onRefresh();
+      await new Promise(resolve => setImmediate(resolve));
+      assert.equal(h.count('rpc_read_group_messages_v5'), before + 1);
+      h.state.messages = [first, second];
+      await hint.options.refresh();
+      h.state.messagesWait.resolve();
+      await new Promise(resolve => setImmediate(resolve));
+    });
+    assert.equal(h.count('rpc_read_group_messages_v5'), before + 2, 'the hint needs one trailing read after the stale refresh page');
+    assert.deepEqual(h.props().state.messages.map(message => message.messageId), [first.messageId, second.messageId]);
+  } finally { h.state.messagesWait?.resolve(); await h.close(); }
+});
