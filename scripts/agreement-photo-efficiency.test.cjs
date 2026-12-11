@@ -12,7 +12,7 @@ function receipt(ref, state = 'READY') {
 const ok = podatak => ({ ok: true, podatak });
 const unknown = () => ({ ok: false, kod: 'AGREEMENT_PHOTO_UNCONFIRMED', poruka: 'Ishod nije potvrđen.' });
 function hookFixture() {
-  let current, key = 10, uploadResult, readResult, pending;
+  let current, key = 10, uploadResult, readResult, listResult, pending;
   const session = { user: { id: accountId }, accountRevision: 1 };
   const refs = new Map(), server = new Map(), calls = { upload: [], read: [], list: 0, pick: 0 };
   const service = {
@@ -25,7 +25,7 @@ function hookFixture() {
       return r;
     },
     read: async ref => { calls.read.push(ref); return readResult ?? ok(server.get(ref.clientRequestId) ?? receipt(ref, 'ABSENT')); },
-    list: async () => { calls.list++; return ok([...server.values()].filter(upload =>
+    list: async () => { calls.list++; return listResult ?? ok([...server.values()].filter(upload =>
       !upload.attachedMessageId && !['FAILED', 'CANCELLED', 'ABSENT'].includes(upload.state))); },
     cancel: async ref => { const r = receipt(ref, 'CANCELLED'); server.set(ref.clientRequestId, r); return ok(r); },
   };
@@ -50,7 +50,7 @@ function hookFixture() {
   const outboxState = outbox.getSnapshot();
   function Host() { current = useAgreementPhotos(accountId, agreementId, 1, true, outbox, outboxState); return null; }
   return { Host, session, refs, calls, get current() { return current; },
-    setUpload: r => { uploadResult = r; }, setRead: r => { readResult = r; },
+    setUpload: r => { uploadResult = r; }, setRead: r => { readResult = r; }, setList: r => { listResult = r; },
     setStored: (ref, value) => { server.set(ref.clientRequestId, value); },
     deferUpload: () => { pending = deferred(); return pending; } };
 }
@@ -83,6 +83,25 @@ test('an upload omitted from inventory still gets an exact terminal readback', a
     await RTR.act(async () => { await f.current.refresh(); });
     assert.deepEqual(f.calls.read, [ref]);
     assert.equal(f.refs.size, 0, 'a terminal receipt retires the journal identity');
+  } finally { await unmount(r); }
+});
+test('failed inventory does not fan out into unusable per-photo reads; next refresh recovers the same journal', async () => {
+  const f = hookFixture(), r = await mount(f.Host, {});
+  try {
+    await RTR.act(async () => { await f.current.pick('LIBRARY'); });
+    const ref = [...f.refs.values()][0];
+    f.setList(unknown());
+    await RTR.act(async () => { await f.current.refresh(); });
+    assert.equal(f.calls.list, 2);
+    assert.equal(f.calls.read.length, 0);
+    assert.equal(f.refs.has(ref.clientRequestId), true);
+    assert.equal(f.current.loaded, false);
+    assert.equal(f.current.capture(), null);
+    f.setList(undefined);
+    await RTR.act(async () => { await f.current.refresh(); });
+    assert.equal(f.calls.list, 3);
+    assert.equal(f.calls.read.length, 0);
+    assert.deepEqual(f.current.capture()?.assetIds, [receipt(ref).assetId]);
   } finally { await unmount(r); }
 });
 test('uncertain upload keeps its identity and performs readback without another upload', async () => {

@@ -50,12 +50,16 @@ export function useAgreementPhotos(accountId: string, agreementId: string, agree
     if (!current()) return;
     const inventory = await agreementPhotoClientService.list(agreementId, identity);
     if (!current()) return;
+    // Without the authoritative inventory the selection cannot be used. Exact
+    // reads of every journal key would only add requests before the same
+    // blocked result; keep the keys for a later successful refresh.
+    if (!inventory.ok) { apply({ loaded: false, items: [], saved: [], message: inventory.poruka }); return; }
     const items: Item[] = []; let unknown = false;
     for (const ref of refs) {
       // The inventory already carries authoritative active receipts. Only an
       // omitted journal key needs an exact read to settle attachment or failure.
-      const listed = inventory.ok ? inventory.podatak.find(upload => upload.clientRequestId.toLowerCase() === ref.clientRequestId.toLowerCase()
-        && upload.agreementVersion === ref.agreementVersion) : undefined;
+      const listed = inventory.podatak.find(upload => upload.clientRequestId.toLowerCase() === ref.clientRequestId.toLowerCase()
+        && upload.agreementVersion === ref.agreementVersion);
       const receipt = listed ? { ok: true as const, podatak: listed } : await agreementPhotoClientService.read(ref, identity);
       if (!current()) return;
       // READY is held by the server under its asset id. The original JPEG is
@@ -69,7 +73,6 @@ export function useAgreementPhotos(accountId: string, agreementId: string, agree
         if (!receipt.ok) unknown = true;
       }
     }
-    if (!inventory.ok) { apply({ loaded: false, items, saved: [], message: inventory.poruka }); return; }
     apply({ loaded: true, items, saved: inventory.podatak.filter(upload => !items.some(item => item.ref.clientRequestId.toLowerCase() === upload.clientRequestId.toLowerCase())),
       message: unknown ? 'Ne znamo da li je fotografija poslata. Osvežite fotografije pre novog izbora.' : null });
   }
