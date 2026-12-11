@@ -25,11 +25,17 @@ export function DiscoveryV1Route() {
   const focus = useRef<object | null>(null), navigating = useRef(false);
   const [scope, setScope] = useState<object | null>(null);
   const [view, setView] = useState<MarketplaceView>(() => ({ ...initialMarketplaceView(), mode: 'map', where: 'onsite' }));
+  const [forMeRequest, setForMeRequest] = useState<string | null>(null);
   // A source/account ABA creates a different surface even when its displayed key repeats: each change of the three is a
   // new identity with the next number, adjusted during render (WI-40: no counter ref written in render).
   const [identity, setIdentity] = useState(() => ({ number: 1, source, accountId, accountRevision }));
-  if (identity.source !== source || identity.accountId !== accountId || identity.accountRevision !== accountRevision)
+  if (identity.source !== source || identity.accountId !== accountId || identity.accountRevision !== accountRevision) {
+    if (identity.accountId !== accountId || identity.accountRevision !== accountRevision) {
+      setView({ ...initialMarketplaceView(), mode: 'map', where: 'onsite' });
+      setForMeRequest(null);
+    }
     setIdentity({ number: identity.number + 1, source, accountId, accountRevision });
+  }
   const latestIdentity = useRef(identity); useSyncRef(latestIdentity, identity);
   const held = useRef<{ identity: object; until: number } | null>(null);
   // The identity a map is held for, as render sees it; written with `held`. The hold's own deadline and a background
@@ -62,7 +68,6 @@ export function DiscoveryV1Route() {
   useEffect(() => { warmReturn.reopen(); return () => warmReturn.dispose(); }, [warmReturn]);
   // WI-51: "Za mene" asked from Početna, taken once when this tab gains focus (see forMeIntent). The view the next screen opens
   // with already has it on; a screen that is already open is handed the token and turns the switch on itself.
-  const [forMeRequest, setForMeRequest] = useState<string | null>(null);
   const forMeHandled = useCallback((token: string) => setForMeRequest(current => current === token ? null : current), []);
   const persistView = useCallback((next: MarketplaceView) => {
     traceRef.current?.('route-view', next.listOffset ?? 0, next.sheet === 'full' ? 2 : next.sheet === 'half' ? 1 : next.sheet === 'peek' ? 0 : -1);
