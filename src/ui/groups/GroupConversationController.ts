@@ -22,7 +22,7 @@ export class GroupConversationController{
  private state:GroupState={...initialGroupState};private busy=false;private disposed=false;private journalLoaded=false;private inMemoryBody:string|null=null;private listeners=new Set<()=>void>();
  private operationRevision=0;private marking=false;private visible:{groupId:string;ids:string[]}|null=null;
  private acknowledgedGroupId:string|null=null;private acknowledgedIds=new Set<string>();
- private syncing=false;private syncHasMore=false;private targetPending=true;
+ private syncing=false;private syncPending=false;private syncHasMore=false;private targetPending=true;
  readonly key:string;
  constructor(private deps:{agreementId:string;initialTarget?:{groupId:string;messageId:string;sequence:string};account:ReceiptAccount;current:()=>boolean;storage:{getItem(k:string):Promise<string|null>;setItem(k:string,v:string):Promise<unknown>;removeItem(k:string):Promise<unknown>};
  service?:typeof groupConversationService;uuid?:()=>string;draft?:GroupConversationDraft}){this.key=`uskoci:group-message:v5:${deps.account.accountId}:${deps.agreementId}`;}
@@ -113,7 +113,11 @@ export class GroupConversationController{
   * Any intervening user action/read ACK wins over this response. At most one bounded page per tick. */
  syncLatest=async()=>{
   const start=this.state,g=start.context?.group,revision=this.operationRevision;
-  if(this.syncing||this.busy||this.marking||!this.current()||start.phase!=='READY'||start.journal||!g||(g.terminal&&!this.syncHasMore))return;
+  if(!this.current())return;
+  // A second arrival may happen after the first page was read but before it
+  // settles. Remember one trailing read instead of waiting for the 60 s recovery.
+  if(this.syncing){this.syncPending=true;return;}
+  if(this.busy||this.marking||start.phase!=='READY'||start.journal||!g||(g.terminal&&!this.syncHasMore))return;
   this.syncing=true;
   const unchanged=()=>this.current()&&!this.busy&&this.operationRevision===revision&&this.state===start;
   try{
@@ -147,7 +151,7 @@ export class GroupConversationController{
    this.syncHasMore=added.length===50;
    this.update({context:context.podatak,messages:added.length?[...start.messages,...added]:start.messages,syncUnavailable:false});
   }catch{if(unchanged())this.update({phase:'ERROR',context:null,messages:[],before:null,message:'Razgovor nije učitan. Pokušajte ponovo.',syncUnavailable:false});}
-  finally{this.syncing=false;}
+  finally{this.syncing=false;if(this.syncPending){this.syncPending=false;await this.syncLatest();}}
  };
  older=()=>this.run(async()=>{if((this.state.phase==='READY'||(this.state.phase==='ERROR'&&this.state.olderPageUnavailable))&&this.state.before){
   const before=this.state.before;this.update({phase:'LOADING',olderPageUnavailable:false,message:null});await this.page(before);}});

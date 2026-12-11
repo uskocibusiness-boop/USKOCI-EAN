@@ -12,7 +12,7 @@ function harness(options = {}) {
   const session = { user: { id: ACCOUNT }, accountRevision: 1 };
   const state = { agreementId: AGREEMENT, groupId: GROUP, sendWait: null, sendError: false, storageWait: null,
     storageBeforeWait: null, removeBeforeWait: null, removeError: false, draftBeforeWait: null, draftAckBeforeWait: null,
-    draftError: false, draftAckError: false, draftReadWait: null, journalError: false, messages: [], receipt: null, markReadError: false, markedCount: null,
+    draftError: false, draftAckError: false, draftReadWait: null, journalError: false, messages: [], messagesWait: null, receipt: null, markReadError: false, markedCount: null,
     authWait: null, authError: false, eraseWait: null, eraseError: false, mapCleanupWait: null, contextError: false, readbackError: false,
     closingResult: { ok: true, podatak: { closing: false, execution: null } }, closingWait: null, hints: [] };
   // Command journals and draft payloads occupy separate real key namespaces.
@@ -60,10 +60,14 @@ function harness(options = {}) {
         role: 'PARTICIPANT', members: [{ accountId, profileId: id(7), displayName: 'Učesnik', role: 'PARTICIPANT' }],
         management: null, managementNextId: null, unreadCount: 0 },
     } };
-    if (name === 'rpc_read_group_messages_v5') return { error: null, data: {
-      accountId, groupId: args.p_group_id, messages: [...state.messages],
-      nextBeforeSequence: null, nextAfterSequence: null, authoritative: true,
-    } };
+    if (name === 'rpc_read_group_messages_v5') { const messages = state.messages.filter(message =>
+      (args.p_after_sequence === null || Number(message.sequence) > Number(args.p_after_sequence))
+      && (args.p_before_sequence === null || Number(message.sequence) < Number(args.p_before_sequence)));
+      if (state.messagesWait) await state.messagesWait.promise;
+      return { error: null, data: {
+        accountId, groupId: args.p_group_id, messages,
+        nextBeforeSequence: null, nextAfterSequence: null, authoritative: true,
+      } }; }
     if (name === 'rpc_mark_group_messages_read_v5' && state.markReadError) throw Error('READ_ACK_OFFLINE');
     if (name === 'rpc_mark_group_messages_read_v5') return { error: null, data: {
       accountId, groupId: args.p_group_id, markedCount: state.markedCount ?? args.p_message_ids.length, authoritative: true,
@@ -908,7 +912,7 @@ test('group durable draft: only current authoritative CLOSED erases text, and an
 
 // Actual production presentation and composer; native rendering/scrolling stay inert.
 function mountedGroupPresentationReview() {
-  const host=name=>props=>React.createElement(name,props,props.children,props.right);
+  const host=name=>{ const Host=props=>React.createElement(name,props,props.children,props.right); Host.displayName=name; return Host; };
   const noop=()=>{};
   const h=createHarness({
     'phosphor-react-native':{Users:host('Users'),PaperPlaneTilt:host('PaperPlaneTilt')},
@@ -1059,5 +1063,34 @@ test('group WI-38: an Agreement reread hint pulls the group tail; recovery read 
     assert.equal(hint.stopped, true, 'blur stops the hint subscription');
     assert.equal([...timers.values()].some(timer => timer.ms === 60_000), false, 'blur clears the recovery timer');
     assert.equal(hint.options.isCurrent(), false, 'a late hint after blur is not current');
+  } finally { await h.close(); global.setInterval = realSet; global.clearInterval = realClear; }
+});
+
+test('group WI-38: a hint during the recovery tail read is not delayed until the next poll', async () => {
+  const realSet = global.setInterval, realClear = global.clearInterval, timers = new Map(); let next = 1;
+  global.setInterval = (fn, ms) => { const handle = next++; timers.set(handle, { fn, ms }); return handle; };
+  global.clearInterval = handle => { timers.delete(handle); };
+  const h = harness();
+  try {
+    await h.mount();
+    const hint = h.state.hints[0], first = { messageId: id(9), sequence: '1', senderAccountId: OTHER,
+      body: 'Prva poruka', createdAt: CREATED, mine: false };
+    const second = { ...first, messageId: id(10), sequence: '2', body: 'Druga poruka' };
+    const recovery = [...timers.values()].find(timer => timer.ms === 60_000);
+    assert.ok(recovery, 'the focused group has one recovery timer');
+    h.state.messages = [first]; h.state.messagesWait = deferred();
+    const before = h.count('rpc_read_group_messages_v5');
+    await RTR.act(async () => {
+      recovery.fn();
+      await new Promise(resolve => setImmediate(resolve));
+      assert.equal(h.count('rpc_read_group_messages_v5'), before + 1);
+      h.state.messages = [first, second];
+      // The Realtime coalescer dispatches this callback after the second arrival.
+      await hint.options.refresh();
+      h.state.messagesWait.resolve();
+      await new Promise(resolve => setImmediate(resolve));
+    });
+    assert.equal(h.count('rpc_read_group_messages_v5'), before + 2, 'the later arrival needs one trailing read');
+    assert.deepEqual(h.props().state.messages.map(message => message.messageId), [first.messageId, second.messageId]);
   } finally { await h.close(); global.setInterval = realSet; global.clearInterval = realClear; }
 });
