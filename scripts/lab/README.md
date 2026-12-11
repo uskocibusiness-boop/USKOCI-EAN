@@ -2,6 +2,21 @@
 
 ## Hosted USKOČI LAB, 11.12.2026
 
+The hosted native replay is now at seven of seven guarded DEV-baseline stages
+on the isolated LAB, with 167 application tables and 787 application functions.
+The source and all generated SQL hashes are recorded in `CODEX_PLAN_RADA.md`.
+The baseline is a DEV structural preimage, not the final clean installer.
+`build_hosted_baseline.py`, `build_hosted_v2_seed.py`,
+`build_hosted_worker_probe.py`, and `build_hosted_triage_probe.py` use pinned
+inputs and `pglast` to prepare small LAB-only transactions outside Git. The
+original SOURCE_ONLY candidates stay fenced. Before remote execution, verify
+the exact LAB project ref, marker, empty Auth/Storage and disabled Cron. A
+failed migration must be treated as an atomic failure and read back before
+proceeding. The V1 triage retirement currently stops at the R10 inventory
+postflight because the two closure digests still name retired RPCs; do not
+weaken that gate. LAB Edge functions remain no-network stubs and no Auth or
+paid AI calls have been exercised.
+
 The former `fvyqqudqvizjrxaflhex` project is now an isolated development LAB
 by explicit owner decision. `leqcwgzvjsxugfgzdmth` remains read-only. Verify the
 exact project ref before **every** remote operation; the Dashboard may still show

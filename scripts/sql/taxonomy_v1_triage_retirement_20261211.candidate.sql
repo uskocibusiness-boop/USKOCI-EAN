@@ -47,6 +47,12 @@ BEGIN
   OR position('taxonomy_risk_triage_v1' IN pg_get_functiondef('private.worker_ai_service_mode_context_v1(uuid,uuid)'::regprocedure))>0
   OR position('taxonomy_risk_triage_v1' IN pg_get_functiondef('public.rpc_prepare_worker_ai_review_taxonomy(uuid,integer,boolean)'::regprocedure))>0
  THEN RAISE EXCEPTION 'TAXONOMY_V2_PREREQUISITE_MISSING'; END IF;
+ IF to_regclass('private.work_taxonomy_turn_hints_resolved_v1') IS NULL
+  OR (SELECT c.relkind FROM pg_class c WHERE c.oid=to_regclass('private.work_taxonomy_turn_hints_resolved_v1')) IS DISTINCT FROM 'v'
+  OR md5(pg_get_viewdef('private.work_taxonomy_turn_hints_resolved_v1'::regclass,true)) IS DISTINCT FROM 'f17fec7b4c7e4c411abd0c6eef8b2432'
+  OR (SELECT c.reloptions::text FROM pg_class c WHERE c.oid=to_regclass('private.work_taxonomy_turn_hints_resolved_v1')) IS DISTINCT FROM '{security_invoker=true}'
+  OR (SELECT c.relacl::text FROM pg_class c WHERE c.oid=to_regclass('private.work_taxonomy_turn_hints_resolved_v1')) IS DISTINCT FROM '{postgres=arwdDxtm/postgres}'
+ THEN RAISE EXCEPTION 'TAXONOMY_V1_VIEW_PREIMAGE_MISMATCH'; END IF;
 END $pre$;
 
 CREATE OR REPLACE FUNCTION private.taxonomy_first_plan_complete_receipt_v1(p_account_id uuid, p_conversation_id uuid, p_client_request_id uuid, p_attempt_id uuid, p_purpose text, p_safety text, p_turn jsonb, p_taxonomy_plan jsonb, p_completion_digest text, p_was_completed boolean)
@@ -359,6 +365,7 @@ DROP FUNCTION public.rpc_taxonomy_prepare_admission_service(uuid,uuid,text,uuid,
 DROP FUNCTION public.rpc_taxonomy_commit_admission_service(uuid) RESTRICT;
 DROP FUNCTION public.rpc_taxonomy_commit_reviewed_batch_service(uuid,uuid,text,uuid,jsonb) RESTRICT;
 DROP FUNCTION private.taxonomy_register_low_risk_v1(text,text,boolean) RESTRICT;
+DROP VIEW private.work_taxonomy_turn_hints_resolved_v1 RESTRICT;
 DROP FUNCTION private.taxonomy_resolved_turn_proposals_v1(private.work_taxonomy_gemini_turn_hints_v1) RESTRICT;
 DROP FUNCTION private.taxonomy_resolve_turn_catalog_v1(uuid,text,jsonb,text) RESTRICT;
 DROP FUNCTION private.taxonomy_review_exact_projection_v1(text,jsonb,jsonb) RESTRICT;

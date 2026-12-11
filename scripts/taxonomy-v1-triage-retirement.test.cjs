@@ -65,6 +65,9 @@ test('full retirement DDL removes V1 entry points while the typed receipt keeps 
       const resultType = signature === 'private.taxonomy_risk_triage_v1(text)' ? 'text' : 'jsonb';
       await db.exec(`CREATE FUNCTION ${signature} RETURNS ${resultType} LANGUAGE sql AS $$ SELECT ${resultType === 'text' ? "'LOW_RISK_CANDIDATE'::text" : "'{}'::jsonb"} $$;`);
     }
+    await db.exec(`CREATE VIEW private.work_taxonomy_turn_hints_resolved_v1 AS
+      SELECT private.taxonomy_resolved_turn_proposals_v1(h.*) AS proposals
+      FROM private.work_taxonomy_gemini_turn_hints_v1 h;`);
     await db.exec(packageDdl);
     for (const signature of dropped) {
       assert.equal((await db.query('SELECT to_regprocedure($1) IS NULL gone', [signature])).rows[0].gone, true, signature);
@@ -107,6 +110,9 @@ test('unchanged R10 digest reference aborts the retirement transaction', async (
       const resultType = signature === 'private.taxonomy_risk_triage_v1(text)' ? 'text' : 'jsonb';
       await db.exec(`CREATE FUNCTION ${signature} RETURNS ${resultType} LANGUAGE sql AS $$ SELECT NULL::${resultType} $$;`);
     }
+    await db.exec(`CREATE VIEW private.work_taxonomy_turn_hints_resolved_v1 AS
+      SELECT private.taxonomy_resolved_turn_proposals_v1(h.*) AS proposals
+      FROM private.work_taxonomy_gemini_turn_hints_v1 h;`);
     await assert.rejects(db.exec(packageDdl), /TAXONOMY_RETIRED_CALLER_REMAINS/);
     await db.exec('ROLLBACK');
     assert.equal((await db.query("SELECT to_regprocedure('private.taxonomy_risk_triage_v1(text)') IS NOT NULL present")).rows[0].present,
