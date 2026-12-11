@@ -108,16 +108,6 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
   const setSendFlight = useCallback((next: object | null) => { sendFlight.current = next; setSendingFlight(next !== null); }, []);
   const focus = useRef<object | null>(null), navigating = useRef(false);
   const [renderedFocus, setRenderedFocus] = useState<object | null>(null), [navigatingShown, setNavigatingShown] = useState(false);
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', state => {
-      if (state === 'active') return;
-      const hadContext = !!locationFlight.current;
-      retireLocation();
-      if (hadContext || preparedFlight.current) streamAbort.current?.abort();
-    });
-    return () => subscription.remove();
-  }, [retireLocation]);
-
   const reviewReturn = useRef<IntakeReviewReturn | null>(null);
   useEffect(() => () => retireIntakeReviewReturn(reviewReturn.current), []);
   const confirmation = useConfirmSheet(), retireConfirmation = confirmation.close;
@@ -127,12 +117,15 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
       if (state !== 'active') {
+        const hadLocation = !!locationFlight.current;
+        retireLocation();
+        if (hadLocation || preparedFlight.current) streamAbort.current?.abort();
         if (restartOwner.current) { restartOwner.current = null; setRenderedForeground(null); }
         retireConfirmation();
       } else if (!restartOwner.current) { const owner = {}; restartOwner.current = owner; setRenderedForeground(owner); }
     });
     return () => { restartOwner.current = null; subscription.remove(); };
-  }, [retireConfirmation]);
+  }, [retireConfirmation, retireLocation]);
   useFocusEffect(useCallback(() => {
     const scope = {}; focus.current = scope; navigating.current = false; setRenderedFocus(scope); setNavigatingShown(false);
     preparedReview.current = null;
@@ -141,7 +134,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
     // Leaving retires an open question: its answer checks this focus and would do nothing any more.
     return () => { if (focus.current === scope) focus.current = null; setRenderedFocus(shown => shown === scope ? null : shown); retireLocation(); retireConfirmation(); 
       streamAbort.current?.abort(); streamAbort.current = null; setStreamingText(''); setPhotoSourceAfterOpen(null); };
-  }, [accountId, accountRevision, retireConfirmation]));
+  }, [accountId, accountRevision, retireConfirmation, retireLocation]));
   const read = useCallback(async (confirmedTurn?: AiNeedTurnStatus): Promise<Ishod<IntakeSnapshot>> => {
     const scope = focus.current, presence = restartOwner.current;
     const current = () => scope !== null && scope === focus.current && presence !== null && presence === restartOwner.current && !!accountId

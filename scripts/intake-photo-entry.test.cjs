@@ -13,7 +13,7 @@ function mountedIntake() {
   let photoLoaded = false, photoReadError = false, loadCalls = 0, openCalls = 0;
   const picks = [];
   const session = () => account;
-  const editor = () => {
+  const useEditor = () => {
     const [data, setData] = React.useState({ conversation: blank, turn: null, recovery: null });
     const [busy, setBusy] = React.useState(false);
     return { data, loaded: true, loading: false, busy, error: null, uncertain: false,
@@ -26,8 +26,15 @@ function mountedIntake() {
   };
   const voice = { state: { phase: 'IDLE' }, controller: { getSnapshot: () => voice.state, subscribe: () => () => {}, cancel() {} } };
   const confirm = { close() {}, ask() {}, sheet: null };
-  const app = { currentState: 'active', addEventListener: () => ({ remove() {} }) };
-  const host = name => props => React.createElement(name, props, props.children);
+  const appListeners = new Set();
+  const app = { currentState: 'active', addEventListener: (_event, listener) => {
+    appListeners.add(listener); return { remove: () => appListeners.delete(listener) };
+  } };
+  const host = name => {
+    function Host(props) { return React.createElement(name, props, props.children); }
+    Host.displayName = name;
+    return Host;
+  };
   const h = createHarness({
     'expo-router': { useLocalSearchParams: () => ({}), useFocusEffect: callback => React.useEffect(callback, [callback]),
       router: { canGoBack: () => true, back() {}, replace() {}, push() {} } },
@@ -41,7 +48,7 @@ function mountedIntake() {
     'src/data/intakeReviewReturn.ts': { retireIntakeReviewReturn() {} },
     'src/data/serverReceipt.ts': { uuid: () => true },
     'src/data/aiCorrectionIntent.ts': { takeAiCorrection: () => null },
-    'src/hooks/useOwnedEditor.ts': { useOwnedEditor: editor },
+    'src/hooks/useOwnedEditor.ts': { useOwnedEditor: useEditor },
     'src/lib/idempotencija.ts': { noviUuidZahtevId: () => 'request-id' },
     'src/ui/v2/IntakePresentation.tsx': { IntakePresentation: host('IntakePresentation'), IntakeUnavailable: host('IntakeUnavailable') },
     'src/features/ai/intake/aiDownLine.ts': { SEND_UNCONFIRMED_CODE: 'UNKNOWN', conversationErrorLine: () => null },
@@ -61,12 +68,29 @@ function mountedIntake() {
   let tree;
   const shell = () => tree.root.findByType('IntakePresentation');
   return { picks, shell, get openCalls() { return openCalls; }, get loadCalls() { return loadCalls; },
+    get appSubscriptions() { return appListeners.size; },
+    async appState(state) { app.currentState = state; await RTR.act(async () => { for (const listener of appListeners) listener(state); }); },
     async mount() { await RTR.act(async () => { tree = RTR.create(React.createElement(Route)); }); },
     async loaded() { photoLoaded = true; await RTR.act(async () => tree.update(React.createElement(Route))); },
     async readFailure() { photoReadError = true; await RTR.act(async () => tree.update(React.createElement(Route))); },
     async close() { await RTR.act(async () => tree.unmount()); },
   };
 }
+
+test('Need screen uses one foreground owner for location cancellation and action availability', async () => {
+  const h = mountedIntake();
+  try {
+    await h.mount();
+    assert.equal(h.appSubscriptions, 1);
+    assert.equal(h.shell().props.photosDisabled, false);
+    await h.appState('background');
+    assert.equal(h.shell().props.photosDisabled, true);
+    await h.appState('active');
+    assert.equal(h.shell().props.photosDisabled, false);
+    assert.equal(h.appSubscriptions, 1);
+  } finally { await h.close(); }
+  assert.equal(h.appSubscriptions, 0);
+});
 
 test('photo source opens the conversation once, waits for photo readback, then picks once', async () => {
   const h = mountedIntake();
