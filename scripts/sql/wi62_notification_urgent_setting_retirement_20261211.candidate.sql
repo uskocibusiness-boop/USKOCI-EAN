@@ -1,6 +1,7 @@
 -- Source-only WI-62 candidate. Current-schema preimages from supabase/schema/current; do not apply alone to DEV.
 -- Retires a dead urgent/quiet-hours preference from read/write contracts. The existing column remains inert for exact rollback.
 -- Run with the companion test before coordinating with the final SQL/R10 promotion.
+DO $source_only$ BEGIN RAISE EXCEPTION 'NOTIFICATION_PREFS_RETIREMENT_SOURCE_ONLY_R10_REQUIRED'; END $source_only$;
 begin;
 do $guard$ begin
   if md5(pg_get_functiondef('private.notification_preferences_settings(public.notification_preferences)'::regprocedure)) <> '51c731afd61aed8763a63bc76e066ca4' then raise exception 'NOTIFICATION_PREFS_PREIMAGE_CHANGED: private.notification_preferences_settings(public.notification_preferences)'; end if;

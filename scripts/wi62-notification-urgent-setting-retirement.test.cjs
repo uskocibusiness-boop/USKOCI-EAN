@@ -14,6 +14,12 @@ const snapshots = [
 ];
 const candidate = read('scripts/sql/wi62_notification_urgent_setting_retirement_20261211.candidate.sql');
 const rollback = read('scripts/sql/wi62_notification_urgent_setting_retirement_20261211.rollback.sql');
+const candidateFence = "DO $source_only$ BEGIN RAISE EXCEPTION 'NOTIFICATION_PREFS_RETIREMENT_SOURCE_ONLY_R10_REQUIRED'; END $source_only$;";
+const rollbackFence = "DO $source_only$ BEGIN RAISE EXCEPTION 'NOTIFICATION_PREFS_RETIREMENT_ROLLBACK_SOURCE_ONLY_R10_REQUIRED'; END $source_only$;";
+assert.equal(candidate.split(candidateFence).length, 2);
+assert.equal(rollback.split(rollbackFence).length, 2);
+const qualifiedCandidate = candidate.replace(candidateFence, '');
+const qualifiedRollback = rollback.replace(rollbackFence, '');
 const user = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const fn = [
   'private.notification_preferences_settings(public.notification_preferences)',
@@ -54,11 +60,27 @@ const save = (db, value, revision, role='WORKER') => db.query(
   'select public.rpc_set_notification_preferences($1,$2,$3::jsonb,$4) value',
   [user,role,JSON.stringify(value),revision]);
 
+test('source-only forward and rollback stop before the first function replacement', async () => {
+  const db = await fixture();
+  try {
+    const definition = async () => (await db.query(
+      "select pg_get_functiondef('private.notification_preferences_settings(public.notification_preferences)'::regprocedure) value"
+    )).rows[0].value;
+    const before = await definition();
+    await assert.rejects(db.exec(candidate), /NOTIFICATION_PREFS_RETIREMENT_SOURCE_ONLY_R10_REQUIRED/);
+    assert.equal(await definition(), before);
+    await db.exec(qualifiedCandidate);
+    const after = await definition();
+    await assert.rejects(db.exec(rollback), /NOTIFICATION_PREFS_RETIREMENT_ROLLBACK_SOURCE_ONLY_R10_REQUIRED/);
+    assert.equal(await definition(), after);
+  } finally { await db.close(); }
+});
+
 test('full current-schema preimages cut over, roll back and replay atomically', async () => {
   const db = await fixture();
   const before = (await get(db)).rows[0].value;
   assert.equal(before.settings.urgent_overrides_quiet_hours, false);
-  await db.exec(candidate);
+  await db.exec(qualifiedCandidate);
   const initial = (await get(db)).rows[0].value;
   assert.equal(initial.exists,false);
   assert.equal(initial.settings.push_enabled,false);
@@ -81,9 +103,9 @@ test('full current-schema preimages cut over, roll back and replay atomically', 
   assert.equal(oldColumn.urgent_overrides_quiet_hours,false);
   for (const name of fn) assert.equal((await db.query(
     `select position('urgent_overrides_quiet_hours' in pg_get_functiondef($1::regprocedure)) n`,[name])).rows[0].n,0);
-  await db.exec(rollback);
+  await db.exec(qualifiedRollback);
   assert.equal((await get(db)).rows[0].value.settings.urgent_overrides_quiet_hours,false);
-  await db.exec(candidate);
+  await db.exec(qualifiedCandidate);
   assert.equal(Object.hasOwn((await get(db)).rows[0].value.settings,'urgent_overrides_quiet_hours'),false);
   await db.close();
 });
@@ -94,7 +116,7 @@ test('quiet hours suppression remains unconditional even when the old stored fla
   await db.exec(`create function private.category_of_event(text) returns text language sql immutable as $$select 'dogovor'$$`);
   await db.exec(`insert into public.notification_preferences(user_id,role_context,push_enabled,quiet_hours_enabled,
     quiet_start,quiet_end,urgent_overrides_quiet_hours) values ('${user}','WORKER',true,true,'00:00','23:59',true)`);
-  await db.exec(candidate);
+  await db.exec(qualifiedCandidate);
   const result=(await db.query(`select private.push_preference_suppression_v1($1,'WORKER','MESSAGE_RECEIVED',
     '2026-12-11 12:00:00+01'::timestamptz) reason`,[user])).rows[0];
   assert.equal(result.reason,'QUIET_HOURS');
@@ -105,10 +127,10 @@ test('candidate refuses source drift and accidental anon execute grants', async 
   const drift=await fixture();
   await drift.exec(`create or replace function private.notification_preferences_settings(p public.notification_preferences)
     returns jsonb language sql immutable set search_path to 'pg_catalog' as $$select '{}'::jsonb$$`);
-  await assert.rejects(drift.exec(candidate),/NOTIFICATION_PREFS_PREIMAGE_CHANGED/);
+  await assert.rejects(drift.exec(qualifiedCandidate),/NOTIFICATION_PREFS_PREIMAGE_CHANGED/);
   await drift.close();
   const acl=await fixture();
   await acl.exec(`grant execute on function public.rpc_get_notification_preferences(uuid,text) to anon`);
-  await assert.rejects(acl.exec(candidate),/NOTIFICATION_PREFS_ACL_CHANGED/);
+  await assert.rejects(acl.exec(qualifiedCandidate),/NOTIFICATION_PREFS_ACL_CHANGED/);
   await acl.close();
 });

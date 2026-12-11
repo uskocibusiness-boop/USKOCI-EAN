@@ -1,4 +1,5 @@
 -- Source-only rollback preimages; only for the paired candidate before a subsequent preferences change.
+DO $source_only$ BEGIN RAISE EXCEPTION 'NOTIFICATION_PREFS_RETIREMENT_ROLLBACK_SOURCE_ONLY_R10_REQUIRED'; END $source_only$;
 begin;
 do $guard$ begin
   if md5(pg_get_functiondef('private.notification_preferences_settings(public.notification_preferences)'::regprocedure)) <> '0727a58c1212eef26da4456dd566440f' then raise exception 'NOTIFICATION_PREFS_POSTIMAGE_CHANGED: private.notification_preferences_settings'; end if;
