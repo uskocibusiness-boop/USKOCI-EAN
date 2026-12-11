@@ -28,7 +28,7 @@ const EMPTY_RECORDING: VoiceComposerSnapshot = Object.freeze({ phase: 'idle', el
   canDiscard: false, canRetry: false, recovered: [], unresolved: [], recoveryBusy: false });
 const EMPTY_PLAYBACK: VoicePlaybackSnapshot = Object.freeze({ assetId: null, status: 'idle', positionMs: 0, durationMs: 0, error: null });
 const noSubscribe = () => () => {};
-type Runtime = { composer: ReturnType<typeof createVoiceMessageComposer>; playback: ReturnType<typeof createVoiceMessagePlayback>; retire(): void; current(): boolean };
+type Runtime = { scope: string; composer: ReturnType<typeof createVoiceMessageComposer>; playback: ReturnType<typeof createVoiceMessagePlayback>; retire(): void; current(): boolean };
 type Hold = { runtime: Runtime; cancelled: boolean; completed: boolean; review: boolean; stopping: Promise<void> | null; explicitStop: boolean };
 const voiceDelivered = (before: VoiceComposerSnapshot, after: VoiceComposerSnapshot) => !after.error && (
   ((before.phase === 'review' || before.phase === 'failed') && after.phase === 'idle')
@@ -36,6 +36,7 @@ const voiceDelivered = (before: VoiceComposerSnapshot, after: VoiceComposerSnaps
 
 /** Mounted only in an admitted Android voice-enabled thread. Leaving Poruke unmounts it, even though the route remains. */
 export function useAgreementVoice(options: Options) {
+  const scope = `${options.accountRevision}:${options.accountId}:${options.agreementId}:${options.version}`;
   const latest = useRef(options); useSyncRef(latest, options);
   const owns = () => sesijaSada().user?.id === latest.current.accountId
     && sesijaSada().accountRevision === latest.current.accountRevision && latest.current.isCurrent()
@@ -93,7 +94,7 @@ export function useAgreementVoice(options: Options) {
         newRequestId: noviUuidZahtevId });
       const playback = createVoiceMessagePlayback({ accountId, accountRevision, isCurrent: current,
         service: agreementVoiceClientService, player: createNativeVoicePlayer(), files: nativeVoiceFiles, arbiter: sharedAudioArbiter });
-      next = { composer, playback, current, retire() {
+      next = { scope, composer, playback, current, retire() {
         admitted = false;
         void composer.dispose().catch(() => {});
         void playback.dispose().catch(() => {});
@@ -119,6 +120,9 @@ export function useAgreementVoice(options: Options) {
     runtime?.composer.getSnapshot ?? (() => EMPTY_RECORDING), () => EMPTY_RECORDING);
   const playback = useSyncExternalStore(runtime?.playback.subscribe ?? noSubscribe,
     runtime?.playback.getSnapshot ?? (() => EMPTY_PLAYBACK), () => EMPTY_PLAYBACK);
+  // Focus retirement runs after render. A reused thread must not briefly show
+  // the previous account/agreement's recording or recovered voice inventory.
+  const visible = runtime?.scope === scope;
   useEffect(() => {
     if (hold.current?.runtime === runtime) retireStoppedHold();
   }, [runtime, recording.phase]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -200,7 +204,8 @@ export function useAgreementVoice(options: Options) {
     await work(owner);
     if (owner.current() && voiceDelivered(before, owner.composer.getSnapshot())) await latest.current.refresh();
   });
-  return { recording, playback, outbox, outboxState, review, reviewFirst, screenReader, setReviewFirst, interactionError,
+  return { recording: visible ? recording : EMPTY_RECORDING, playback: visible ? playback : EMPTY_PLAYBACK,
+    outbox, outboxState, review, reviewFirst, screenReader, setReviewFirst, interactionError: visible ? interactionError : null,
     begin, endHold, release,
     cancel: () => { cancelHold(); return run(owner => owner.composer.discard()); },
     preview: () => run(owner => owner.composer.togglePreview()),

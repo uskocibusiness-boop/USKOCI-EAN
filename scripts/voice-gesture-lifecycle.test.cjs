@@ -16,6 +16,7 @@ async function fixture({permission='granted',startError=false,screenReader=false
  const outboxState={phase:'ready',capturing:false,entries:[],error:null};
  const outbox={getSnapshot:()=>outboxState,sendVoice:async voice=>{calls.onSend?.();calls.send.push(voice);outboxState.entries.push({command:{voice}});},reconcile:async()=>{calls.reconcile++;}};
  const options={accountId:id(1),accountRevision:1,agreementId:id(2),version:1,isCurrent:()=>admitted,writable:true,canRecord:true,messages:[],historyError:false,refresh:async()=>{calls.refresh++;}};
+ const renders=[];
  h.native.AppState={currentState:'active',addEventListener:(_,fn)=>{appListeners.add(fn);return{remove:()=>appListeners.delete(fn)};}};
  h.native.AccessibilityInfo={isScreenReaderEnabled:async()=>screenReader,addEventListener:(_,fn)=>{accessListeners.add(fn);return{remove:()=>accessListeners.delete(fn)};}};
  Object.assign(h.stubs,{
@@ -41,7 +42,8 @@ async function fixture({permission='granted',startError=false,screenReader=false
  });
  const {useAgreementVoice}=h.load('src/hooks/useAgreementVoice.ts');
  const {AgreementVoiceMic,AgreementVoicePanel}=h.load('src/ui/media/AgreementVoiceControls.tsx');
- function Host(){const voice=useAgreementVoice(options);return React.createElement(React.Fragment,null,
+ function Host(){const voice=useAgreementVoice(options);renders.push({agreementId:options.agreementId,accountId:options.accountId,
+  phase:voice.recording.phase,recovered:voice.recording.recovered.length,playback:voice.playback.assetId});return React.createElement(React.Fragment,null,
   React.createElement('VoiceState',{voice}),React.createElement(AgreementVoiceMic,{voice}),React.createElement(AgreementVoicePanel,{voice,writable:options.writable}));}
  const r=await mount(Host,{}),voice=()=>nodes(r,n=>n.type==='VoiceState')[0].props.voice;
  const mic=()=>nodes(r,n=>n.props.accessibilityLabel==='Držite za glasovnu poruku')[0];
@@ -49,11 +51,30 @@ async function fixture({permission='granted',startError=false,screenReader=false
  const release=()=>RTR.act(async()=>{mic().props.onResponderRelease();await tick();});
  const background=state=>RTR.act(async()=>{h.native.AppState.currentState=state;for(const fn of [...appListeners])fn(state);await tick();});
  let stopped=false;
- return{r,voice,mic,grant,release,options,session,calls,files,recorders,players,timers,arbiter,appListeners,accessListeners,background,
+ return{r,voice,mic,grant,release,options,session,calls,files,recorders,players,timers,arbiter,appListeners,accessListeners,background,renders,
   recorder:()=>recorders.at(-1),advance:ms=>RTR.act(async()=>{now+=ms;for(const fn of [...timers])fn();await tick();}),
   rerender:()=>RTR.act(async()=>r.update(React.createElement(Host,{}))),
   stop:async()=>{if(!stopped){stopped=true;await unmount(r);await tick();}}};
 }
+
+test('the first render of another agreement never shows the previous voice capture',async()=>{
+ const h=await fixture();try{
+  await h.grant();assert.equal(h.voice().recording.phase,'recording');
+  h.renders.length=0;h.options.agreementId=id(9);await h.rerender();
+  assert.ok(h.renders.some(render=>render.agreementId===id(9)));
+  assert.ok(h.renders.every(render=>render.phase==='idle'&&render.recovered===0&&render.playback===null),
+   'new agreement renders must not expose previous voice state before focus cleanup');
+ }finally{await h.stop();}
+});
+test('the first render after an account switch never shows the previous account voice capture',async()=>{
+ const h=await fixture();try{
+  await h.grant();assert.equal(h.voice().recording.phase,'recording');
+  h.renders.length=0;h.session.user.id=id(7);h.session.accountRevision=2;
+  h.options.accountId=id(7);h.options.accountRevision=2;await h.rerender();
+  assert.ok(h.renders.some(render=>render.accountId===id(7)));
+  assert.ok(h.renders.every(render=>render.phase==='idle'&&render.recovered===0&&render.playback===null));
+ }finally{await h.stop();}
+});
 
 for(const permission of ['later','denied','blocked','unavailable'])test(`voice mic can retry after ${permission} without leaving the conversation`,async()=>{
  const h=await fixture({permission});try{
