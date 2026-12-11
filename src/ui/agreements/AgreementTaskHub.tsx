@@ -170,6 +170,8 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   const load = useCallback(async () => {
     const run = ++generation.current, account = user?.id;
     groupRead.current?.abort(); periodRead.current?.abort(); periodRead.current = null;
+    // The previous task read cannot speak for this run while its accepted status is being checked.
+    setLoaded(null);
     setPeriodSnapshot(null); setPeriodError(false); setPeriodFor(null); setCancellations(null);
     if (owner) { setApps(null); if (!declineFlight.current) setDeciding(null); }
     const controller = new AbortController(); groupRead.current = controller;

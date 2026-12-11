@@ -18,6 +18,8 @@ const row = (agreementId, state, name, accountId = A) => ({ id: agreementId, nas
 test('task hub keeps card actions, cancellation and period ownership across an account refresh', async () => {
   let account = A, revision = 1, snapshot = { user: { id: A }, accountRevision: 1 };
   const listeners = new Set(), navigation = [], periodReads = [];
+  let finishPendingRead;
+  const pendingRead = new Promise(resolve => { finishPendingRead = resolve; });
   let items = [row(COMPLETE, 'AWAITING_REQUESTER', 'Radnik A'), row(PERIOD, 'CONFIRMED', 'Radnik B'),
     row(CANCELLED, 'CANCELLED', 'Radnik C')];
   const source = { mojiDogovoriStrana: async () => ({ items, nextCursor: null }),
@@ -30,7 +32,8 @@ test('task hub keeps card actions, cancellation and period ownership across an a
     'src/store/sesija.ts': { sesijaSada: () => snapshot,
       useSesija: () => React.useSyncExternalStore(fn => { listeners.add(fn); return () => listeners.delete(fn); }, () => snapshot, () => snapshot) },
     'src/store/uloga.ts': { izvorSada: () => source, useIzvor: () => source },
-    'src/data/ownAgreementGroupsPage.ts': { readOwnAgreementTask: async () => items },
+    'src/data/ownAgreementGroupsPage.ts': { readOwnAgreementTask: async (_read, _needId, _role, title) =>
+      title === 'Checking current status' ? pendingRead : items },
     'src/data/applicationDeclineClientService.ts': { declineApplication: async () => ({ ok: false }) },
     'src/data/agreementPeriodClientService.ts': { readMyAgreementPeriods: async (_from, _to, _signal, owner) => {
       periodReads.push(owner.accountId); return { ok: true, podatak: [] }; } },
@@ -80,6 +83,13 @@ test('task hub keeps card actions, cancellation and period ownership across an a
   assert.deepEqual(periodReads, [A, B]);
   await RTR.act(async () => oldPeriodPress());
   assert.equal(find(tree, 'MyPeriodSheet').length, 0, 'old account period callback is retired');
+  await RTR.act(async () => tree.update(React.createElement(Hub,
+    { needId: TASK, role: 'narucilac', title: 'Checking current status', initialPane: 'agreed' })));
+  assert.ok(find(tree, 'StateView').some(view => view.props.title === 'Učitavamo Dogovor…'),
+    'a new read hides the former authoritative status until the new answer arrives');
+  assert.equal(tree.root.findAll(n => n.props.label === 'Potvrdite završetak').length, 0,
+    'a previous completion action is not drawn during the next task read');
+  await RTR.act(async () => finishPendingRead(items));
   const complete = tree.root.findAll(n => n.props.label === 'Potvrdite završetak')[0];
   assert.ok(complete);
   await RTR.act(async () => complete.props.onPress());
