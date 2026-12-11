@@ -20,7 +20,8 @@ const REVISION = 'a'.repeat(64), HASH = 'b'.repeat(64);
 const budget = value => ({ ok: true, body: { getReader: () => { let done = false; return {
   read: async () => done ? { done: true } : (done = true, { done: false, value: new TextEncoder().encode(JSON.stringify(value)) }), cancel() {},
 }; } } });
-function harness({ state = 'READY', admitted = true, providerOk = true, rewrite = true } = {}) {
+function harness({ state = 'READY', admitted = true, providerOk = true, rewrite = true,
+  finishReason = 'STOP', blockReason = null, blocked = false } = {}) {
   const calls = [], provider = [], reservations = [];
   const load = loadWith({ fetch: async (url, init) => { reservations.push(JSON.parse(init.body));
     return budget({ admitted, replay: !admitted, reservationId: admitted ? '11111111-2222-4333-8444-555555555555' : null,
@@ -37,7 +38,8 @@ function harness({ state = 'READY', admitted = true, providerOk = true, rewrite 
       : { ok: true, data: { state: 'DONE', assistantMessageId: '22222222-2222-4333-8444-555555555555' } };
   };
   const fetcher = async (_url, init) => { provider.push(JSON.parse(init.body)); return { ok: providerOk,
-    json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({
+    json: async () => ({ ...(blockReason ? { promptFeedback: { blockReason } } : {}), candidates: [{
+      finishReason, ...(blocked ? { safetyRatings: [{ blocked: true }] } : {}), content: { parts: [{ text: JSON.stringify({
       assistantMessage: 'Potvrdili ste mesto zadatka u Novom naselju.',
       titleDependsOnPreviousPlace: rewrite, title: rewrite ? 'Selidba' : '',
       descriptionDependsOnPreviousPlace: rewrite, description: rewrite ? 'Potrebna dva radnika.' : '',
@@ -82,6 +84,18 @@ test('budget refusal or provider failure leaves the already confirmed pin unchan
     const h = harness(options);
     assert.equal((await h.run()).status, options.admitted === false ? 503 : 502);
     assert.equal(h.calls.length, 1, 'no assistant write without a validated model answer');
+  }
+});
+test('a blocked or incomplete Gemini candidate cannot write a parseable pin acknowledgement', async () => {
+  for (const options of [{ finishReason: 'MAX_TOKENS' }, { finishReason: 'SAFETY' },
+    { blockReason: 'SAFETY' }, { blocked: true }]) {
+    const h = harness(options);
+    const result = await h.run();
+    assert.equal(result.status, 502);
+    assert.equal(result.body.code, 'PIN_EVENT_RESPONSE_INVALID');
+    assert.deepEqual(h.calls.map(call => call.name), ['rpc_ai_confirmed_pin_context_service'],
+      'provider refusal must not create an assistant message or revise the title');
+    assert.equal(h.provider.length, 1);
   }
 });
 test('SQL event has a current-revision fence, idempotent assistant identity and no fabricated USER insert', () => {

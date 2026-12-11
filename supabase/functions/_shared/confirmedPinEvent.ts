@@ -65,6 +65,12 @@ export async function confirmedPinEvent(input: {
     if (usage && Number.isSafeInteger(usage.promptTokenCount) && Number.isSafeInteger(usage.candidatesTokenCount))
       input.recordUsage?.(operationId, { promptTokens: usage.promptTokenCount, outputTokens: usage.candidatesTokenCount,
         totalTokens: Number.isSafeInteger(usage.totalTokenCount) ? usage.totalTokenCount : usage.promptTokenCount + usage.candidatesTokenCount });
+    // A parseable JSON part is not a completed answer if Gemini stopped for
+    // safety or output limits. Apply the same provider boundary as ordinary Need turns.
+    if (data?.promptFeedback?.blockReason || data?.candidates?.some((candidate: any) =>
+      candidate?.finishReason && candidate.finishReason !== 'STOP'
+      || candidate?.safetyRatings?.some((rating: any) => rating?.blocked === true)))
+      return { status: 502, body: { code: 'PIN_EVENT_RESPONSE_INVALID' } };
     const raw = data?.candidates?.[0]?.content?.parts?.map((part: { text?: unknown }) => typeof part?.text === 'string' ? part.text : '').join('');
     const answer = JSON.parse(String(raw ?? ''));
     const titleDepends = answer?.titleDependsOnPreviousPlace === true;
