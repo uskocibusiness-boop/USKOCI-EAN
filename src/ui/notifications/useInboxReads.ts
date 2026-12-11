@@ -25,16 +25,18 @@ const readOnServer = (id: string) => inboxClientService.read(id);
 export function useInboxReads(owner: object, owns: () => boolean, read: (id: string) => Promise<string> = readOnServer) {
   const [held, setHeld] = useState<Held>(() => empty(owner));
   const mine = held.owner === owner ? held : empty(owner);
-  const running = useRef(false);
+  const running = useRef<{ owner: object } | null>(null);
 
   const markRead = useCallback(async (item: Pick<InboxItem, 'id' | 'readAt'>): Promise<boolean> => {
-    if (item.readAt || running.current || !owns()) return false;
-    running.current = true;
-    const keep = (patch: (current: Held) => Partial<Held>) => setHeld(current => {
+    if (item.readAt || running.current?.owner === owner || !owns()) return false;
+    const flight = { owner };
+    running.current = flight;
+    const keep = (patch: (current: Held) => Partial<Held>, start = false) => setHeld(current => {
+      if (current.owner !== owner && !start) return current;
       const base = current.owner === owner ? current : empty(owner);
       return { ...base, ...patch(base) };
     });
-    keep(() => ({ pending: item.id, failed: false }));
+    keep(() => ({ pending: item.id, failed: false }), true);
     return settle(async () => {
       const outcome = await attempt(async () => {
         const readAt = await read(item.id);
@@ -46,7 +48,7 @@ export function useInboxReads(owner: object, owns: () => boolean, read: (id: str
       if (owns()) keep(() => ({ pending: null, failed: true })); else keep(() => ({ pending: null }));
       return false;
     }, () => {
-      running.current = false;
+      if (running.current === flight) running.current = null;
     });
   }, [owner, owns, read]);
 

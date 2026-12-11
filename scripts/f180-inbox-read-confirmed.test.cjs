@@ -38,3 +38,27 @@ test('F-180: the row is read with the server moment only after the server answer
   assert.deepEqual(get().stamps, { e1: '2026-12-06T10:00:00Z' });
   await unmount(r);
 });
+
+test('F-180: an old account read cannot block or replace a new account read', async () => {
+  const waiting = new Map();
+  const h = createHarness();
+  h.stubs['src/data/inboxClientService.ts'] = { inboxClientService: { read: () => Promise.resolve('') } };
+  const { useInboxReads } = h.load('src/ui/notifications/useInboxReads.ts');
+  let api;
+  const Probe = ({ owner, owns }) => { api = useInboxReads(owner, owns, id => new Promise(resolve => waiting.set(id, resolve))); return null; };
+  const first = {}, second = {};
+  let current = first;
+  const r = await mount(Probe, { owner: first, owns: () => current === first });
+  let oldDone, newDone;
+  await RTR.act(async () => { oldDone = api.markRead({ id: 'old', readAt: null }); });
+  current = second;
+  await RTR.act(async () => { r.update(React.createElement(Probe, { owner: second, owns: () => current === second })); });
+  await RTR.act(async () => { newDone = api.markRead({ id: 'new', readAt: null }); });
+  assert.equal(api.pending, 'new');
+  assert.equal(waiting.has('new'), true);
+  await RTR.act(async () => { waiting.get('old')('2026-12-06T10:00:00Z'); await oldDone; });
+  assert.equal(api.pending, 'new');
+  await RTR.act(async () => { waiting.get('new')('2026-12-06T10:01:00Z'); await newDone; });
+  assert.deepEqual(api.stamps, { new: '2026-12-06T10:01:00Z' });
+  await unmount(r);
+});
