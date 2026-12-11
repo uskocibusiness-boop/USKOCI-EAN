@@ -25,6 +25,17 @@ for (const total of [100, 1000, 5000, 5001, 10000, 30000]) {
   });
 }
 
+test('P6 multi-page restore enriches only the final visible window', async () => {
+  const server = syntheticServer(1000), rpc = rpcFor(server.answer), h = clients(rpc.client), c = h.coordinator();
+  const result = await c.restore(h.view({ where: 'remote', pages: 3 }));
+  await tick();
+  assert.equal(result.kind, 'applied');
+  assert.equal(c.snapshot().screen.items.length, 150);
+  assert.equal(h.overlayCalls.filter(call => call.mode === 'relations').length, 1);
+  assert.equal(h.overlayCalls.filter(call => call.mode === 'profiles').length, 1);
+  c.retire();
+});
+
 test('P6 rapid filter change fences a late previous PAGE and sends no remote MAP', async () => {
   const pending = deferred(), server = syntheticServer(1000);
   let delayed = false;

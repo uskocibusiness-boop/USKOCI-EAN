@@ -127,7 +127,7 @@ export function createDiscoveryV1RouteCoordinator(transport:DiscoveryV1OwnerTran
     }).catch(()=>{});
   };
 
-  async function open(next:MarketplaceView,pageLimit=50){
+  async function open(next:MarketplaceView,pageLimit=50,restoringPages=false){
     if(!active)return {kind:'stale' as const,snapshot:snapshot()};
     const g=++generation,chosen=selections;routeView={...cloneView(next),pages:1};selectedMarkerKey=null;loadingMore=false;overlayStart=0;
     const result=await whileReplacing(()=>screen.open(routeView!,pageLimit));
@@ -135,7 +135,7 @@ export function createDiscoveryV1RouteCoordinator(transport:DiscoveryV1OwnerTran
     if(result.kind!=='applied')return {kind:result.kind,snapshot:snapshot()};
     await restoreSelection(g,chosen);
     if(!current(g))return {kind:'stale' as const,snapshot:snapshot()};
-    refreshOverlayInBackground(g);
+    if(!restoringPages)refreshOverlayInBackground(g);
     return {kind:'applied' as const,snapshot:snapshot()};
   }
 
@@ -149,8 +149,9 @@ export function createDiscoveryV1RouteCoordinator(transport:DiscoveryV1OwnerTran
     restoring++;
     try{
       const wanted=Math.min(DISCOVERY_V1_RESTORE_PAGES,Math.max(1,Math.trunc(next.pages??1)||1));
-      const first=await open(next,pageLimit);
-      if(first.kind!=='applied'||wanted<2)return first;
+      const first=await open(next,pageLimit,true);
+      if(first.kind!=='applied')return first;
+      if(wanted<2){refreshOverlayInBackground(generation);return first;}
       const g=generation;
       for(let read=1;read<wanted&&screen.snapshot().pageHasMore;read++){
         let step;
