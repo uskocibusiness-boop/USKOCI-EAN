@@ -41,6 +41,17 @@ by explicit owner decision. `leqcwgzvjsxugfgzdmth` remains read-only. Verify the
 exact project ref before **every** remote operation; the Dashboard may still show
 the historical name `USKOCI-PROD`.
 
+`build_hosted_district_seed.py` extracts only the 25 public Serbian district
+polygons from the tracked 2026-11-22 migration, with a pinned source hash and
+the DEV EWKB fingerprint. The LAB migration
+`hosted_lab_district_reference_seed_20261211` succeeded. Readback gave 25 valid
+districts and the same fingerprint as read-only DEV:
+`c1f800218e17cfa100e6ecea6ec62fa1`. Native PostGIS probes resolved Novi
+Sad to RS-06, Beograd to RS-00, and Niš to RS-20; Vojvodina and Beograd area
+matches followed their actual polygons, while REMOTE did not use an area.
+This qualifies the district-reference data and those pure functions only; it
+does not qualify end-to-end matching or dispatch.
+
 Use `python scripts/lab/read_only_export_query.py` to emit the catalog-only
 export query without installing a temporary function. Keep captured chunks and
 assembled `schema_export.json` outside Git. `assemble_schema_export.py` rebuilds
