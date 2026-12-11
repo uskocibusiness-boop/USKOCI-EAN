@@ -18,6 +18,7 @@ const row = (agreementId, state, name, accountId = A) => ({ id: agreementId, nas
 test('task hub keeps card actions, cancellation and period ownership across an account refresh', async () => {
   let account = A, revision = 1, snapshot = { user: { id: A }, accountRevision: 1 };
   const listeners = new Set(), navigation = [], periodReads = [];
+  let agreementReads = 0;
   let finishPendingRead;
   const pendingRead = new Promise(resolve => { finishPendingRead = resolve; });
   let finishProfileRead;
@@ -37,8 +38,10 @@ test('task hub keeps card actions, cancellation and period ownership across an a
     'src/store/sesija.ts': { sesijaSada: () => snapshot,
       useSesija: () => React.useSyncExternalStore(fn => { listeners.add(fn); return () => listeners.delete(fn); }, () => snapshot, () => snapshot) },
     'src/store/uloga.ts': { izvorSada: () => source, useIzvor: () => source },
-    'src/data/ownAgreementGroupsPage.ts': { readOwnAgreementTask: async (_read, _needId, _role, title) =>
-      title === 'Checking current status' ? pendingRead : items },
+    'src/data/ownAgreementGroupsPage.ts': { readOwnAgreementTask: async (_read, _needId, _role, title) => {
+      agreementReads++;
+      return title === 'Checking current status' ? pendingRead : items;
+    } },
     'src/data/applicationDeclineClientService.ts': { declineApplication: (...args) => declineResponse(...args) },
     'src/data/agreementPeriodClientService.ts': { readMyAgreementPeriods: async (_from, _to, _signal, owner) => {
       periodReads.push(owner.accountId); return owner.accountId === B
@@ -96,10 +99,14 @@ test('task hub keeps card actions, cancellation and period ownership across an a
   assert.equal(find(tree, 'PublicProfileSheet')[0].props.state.loading, true);
   const retryPeriod = tree.root.findAll(n => n.props.accessibilityLabel === 'Ponovo učitajte Vaše vreme')[0];
   assert.ok(retryPeriod);
+  const readsBeforePeriodRetry = agreementReads;
   await RTR.act(async () => retryPeriod.props.onPress());
+  assert.equal(agreementReads, readsBeforePeriodRetry, 'retrying my period does not reload the whole task and applications');
+  assert.deepEqual(periodReads, [A, B, B]);
+  assert.equal(find(tree, 'PublicProfileSheet')[0].props.state.loading, true,
+    'the unrelated profile sheet stays open during the period retry');
   await RTR.act(async () => finishProfileRead({ profilId: id(99) }));
-  assert.equal(find(tree, 'PublicProfileSheet')[0].props.state, null,
-    'a profile response from before the same-account refresh cannot reopen its closed sheet');
+  assert.equal(find(tree, 'PublicProfileSheet')[0].props.state.data.profilId, id(99));
   await RTR.act(async () => tree.update(React.createElement(Hub,
     { needId: TASK, role: 'narucilac', title: 'Checking current status', initialPane: 'agreed' })));
   assert.ok(find(tree, 'StateView').some(view => view.props.title === 'Učitavamo Dogovor…'),

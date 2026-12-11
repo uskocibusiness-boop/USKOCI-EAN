@@ -162,6 +162,18 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   const owns = useCallback((run: number, account: string | undefined) => run === generation.current && sesijaSada().user?.id === account
     && sesijaSada().accountRevision === accountRevision && izvorSada() === source, [accountRevision, source]);
 
+  const loadPeriods = useCallback((run: number, account: string) => {
+    periodRead.current?.abort();
+    setPeriodError(false);
+    const day = 86_400_000, at = Date.now(), read = new AbortController(); periodRead.current = read;
+    void readMyAgreementPeriods(new Date(at - 60 * day), new Date(at + 400 * day), read.signal, { accountId: account, accountRevision }).then(result => {
+      if (!owns(run, account) || read.signal.aborted) return;
+      if (result.ok) setPeriodSnapshot({ run, items: new Map(result.podatak.map(period => [period.agreementId.toLowerCase(), period])) });
+      else setPeriodError(true);
+    }, () => { if (owns(run, account) && !read.signal.aborted) setPeriodError(true); })
+      .finally(() => { if (periodRead.current === read) periodRead.current = null; });
+  }, [accountRevision, owns]);
+
   const load = useCallback(async () => {
     const run = ++generation.current, account = user?.id;
     profileRequest.current++;
@@ -183,15 +195,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
     if (groupRead.current === controller) groupRead.current = null;
     if (!owns(run, account)) return;
     setLoaded(items ? { items } : { error: true });
-    if (items?.length && account) {
-      const day = 86_400_000, at = Date.now(), read = new AbortController(); periodRead.current = read;
-      void readMyAgreementPeriods(new Date(at - 60 * day), new Date(at + 400 * day), read.signal, { accountId: account, accountRevision }).then(result => {
-        if (!owns(run, account) || read.signal.aborted) return;
-        if (result.ok) setPeriodSnapshot({ run, items: new Map(result.podatak.map(period => [period.agreementId.toLowerCase(), period])) });
-        else setPeriodError(true);
-      }, () => { if (owns(run, account) && !read.signal.aborted) setPeriodError(true); })
-        .finally(() => { if (periodRead.current === read) periodRead.current = null; });
-    }
+    if (items?.length && account) loadPeriods(run, account);
     // NOVO-01: when, by whom and why each cancelled Dogovor of the task ended; a failed read leaves the chip alone ("Otkazan").
     const cancelledIds = (items ?? []).filter(item => item.stanje === 'CANCELLED').map(item => item.id);
     if (cancelledIds.length && account) void agreementCancellationService.read(cancelledIds, { accountId: account, accountRevision })
@@ -209,7 +213,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
       source.prijaveZaPotrebu(needId).then(list => { if (owns(run, account)) setApps({ run, items: list.filter(c => OPEN_APPLICATION.has(c.stanje)) }); },
         () => { if (owns(run, account)) setApps({ error: true }); });
     }
-  }, [source, needId, role, title, user?.id, owner, owns, fallbackAgreementId, accountRevision]);
+  }, [source, needId, role, title, user?.id, owner, owns, fallbackAgreementId, accountRevision, loadPeriods]);
   useFocusEffect(useCallback(() => {
     focused.current = true; setShownFocused(true); navigating.current = false; void load();
     return () => { focused.current = false; setShownFocused(false); generation.current++; profileRequest.current++; groupRead.current?.abort(); groupRead.current = null; periodRead.current?.abort(); periodRead.current = null; };
@@ -221,7 +225,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   const items = loaded && 'items' in loaded ? loaded.items : null;
   const openPeriod = (id: string) => {
     if (!focused.current || AppState.currentState !== 'active' || !owns(generation.current, user?.id)) return;
-    if (periodError && !groupRead.current && !periodRead.current) { void load(); return; }
+    if (periodError && !groupRead.current && !periodRead.current && user?.id) { loadPeriods(generation.current, user.id); return; }
     if (periodSnapshot && owns(periodSnapshot.run, user?.id)) setPeriodFor({ id, run: periodSnapshot.run });
   };
   const summary = useMemo(() => items?.length ? agreementTaskSummary({ key: needId, items }) : null, [items, needId]);
