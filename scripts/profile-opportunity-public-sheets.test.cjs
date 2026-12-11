@@ -53,6 +53,7 @@ test('own public profile sheet belongs to the account visit that opened it', asy
 
 test('task poster sheet follows the displayed task and account, not a late profile read', async () => {
   const session = { user: { id: 'account-a' }, accountRevision: 1 };
+  const trustReads = [];
   let taskId = 'task-a';
   const taskData = Object.fromEntries(['task-a', 'task-b'].map(id => [id, { prilika: { id, narucilacProfilId: `${id}-poster`, narucilacIme: id, priblizno: null, primaNovePrijave: true }, request: 0, relation: { kind: 'NONE' } }]));
   const pending = [];
@@ -65,7 +66,7 @@ test('task poster sheet follows the displayed task and account, not a late profi
     'src/hooks/useFocusedResource.ts': { useFocusedResource: () => ({ loading: false, error: null,
       data: taskData[taskId], refresh: async () => {} }) },
     'src/ui/v2/detail/useTaskFit.ts': { useTaskFit: () => null },
-    'src/ui/profile/usePublicWorkTrust.ts': { usePublicWorkTrust: () => null },
+    'src/ui/profile/usePublicWorkTrust.ts': { usePublicWorkTrust: id => { if (id) trustReads.push(id); return null; } },
     'src/ui/qa/useTaskQaInline.ts': { useTaskQaInline: () => ({ state: { phase: 'idle' }, retry: noop }) },
     'src/ui/safety/useSafetyEntry.ts': { useSafetyEntry: () => null },
     'src/ui/media/ContextPhotos.tsx': { NeedPhotos: () => null, ProfilePhoto: () => null },
@@ -77,6 +78,7 @@ test('task poster sheet follows the displayed task and account, not a late profi
   const C = h.load('src/app/(app)/prilike/[id].tsx').default;
   const r = await mount(C, {});
   try {
+    assert.deepEqual(trustReads, [], 'requester profile cannot answer the worker-only trust read');
     const oldOpen = shown(r, 'PublicNeedPresentation').props.onRequesterProfile;
     await RTR.act(async () => oldOpen());
     assert.equal(pending[0].profileId, 'task-a-poster');

@@ -14,7 +14,6 @@ import { layout } from '../../system/layout';
 import { plural } from '../../system/plural';
 import { Section } from '../../system/Section';
 import { sys } from '../../system/tokens';
-import { RELIABILITY_LABEL } from '../../profile/workTrustModel';
 import { VALUE_WORDS, taskValue } from '../TaskFace';
 
 /**
@@ -114,23 +113,20 @@ function StickerFace({ photo, initials }: { photo?: ReactNode; initials: string 
 
 /**
  * Who posted it: the one record of the page, the only thing on it that casts a shadow because it is the only thing that is touched (owner, 8 Oct 2026, "Objavio
- * kao kartica poverenja"). A face of 56 as a sticker, the name, the rating with its star, and how reliably the person comes as agreed, only when the server says so
- * (`reliabilityPercent`, from the public work-trust read; nothing is drawn, and nothing is said about what is hidden, when it is not given). Pressing it opens
+ * kao kartica poverenja"). A face of 56 as a sticker, the name and the rating with its star. Pressing it opens
  * their public profile. A refusal of the safety entry (the one place a person is reported or blocked from) is said under the record, politely, so a screen
  * reader hears it without losing its place.
  */
-export function TaskDecisionPublisher({ name, rating, count, reliabilityPercent, photo, initials, onPress, disabled = false, error }: {
+export function TaskDecisionPublisher({ name, rating, count, photo, initials, onPress, disabled = false, error }: {
   name: string; rating: string | null | undefined; count: number | null | undefined;
-  /** "Dolazi kako je dogovoreno": the server's percentage for this person, or nothing. */ reliabilityPercent?: number | null;
   photo?: ReactNode; initials: string | null; onPress?: () => void; disabled?: boolean; error?: string | null;
 }) {
   const trust = publisherTrust(rating, count);
-  const reliability = typeof reliabilityPercent === 'number' && Number.isFinite(reliabilityPercent) ? `${RELIABILITY_LABEL} · ${Math.round(reliabilityPercent)}%` : null;
   const pressable = !!onPress && !disabled;
   return <Section title="Objavio">
     {/* One soft grey row, as "Objavio zadatak" on the task screen of a Dogovor (owner, 25.11.2026): no shadowed card. */}
     <Press accessibilityRole={pressable ? 'button' : undefined} disabled={!pressable} onPress={pressable ? onPress : undefined}
-      accessibilityLabel={[name, publisherRatingLine(rating, count), reliability].filter(Boolean).join(', ')}
+      accessibilityLabel={[name, publisherRatingLine(rating, count)].filter(Boolean).join(', ')}
       accessibilityHint={pressable ? 'Otvara javni profil' : undefined} style={s.publisherRow}>
       <View style={s.person}>
         <StickerFace photo={photo} initials={initials} />
@@ -140,7 +136,6 @@ export function TaskDecisionPublisher({ name, rating, count, reliabilityPercent,
             {trust.star ? <FactArt kind="star" size={16} /> : null}
             <T variant="note" tone="muted" style={s.tabular}>{trust.text}</T>
           </View>
-          {reliability ? <T variant="note" style={s.reliability}>{reliability}</T> : null}
         </View>
         {onPress ? <Glyph name="caret-right" size={20} tone="muted" /> : null}
       </View>
@@ -175,7 +170,6 @@ const s = StyleSheet.create({
   personText: { flex: 1, minWidth: 0, gap: sys.space.xs },
   trustRow: { flexDirection: 'row', alignItems: 'center', gap: sys.space.xs },
   tabular: { fontVariant: ['tabular-nums'] },
-  reliability: { color: sys.color.fact },
   sticker: { width: FACE + 2 * RING, height: FACE + 2 * RING, borderRadius: sys.radius.pill, backgroundColor: sys.color.surface, alignItems: 'center', justifyContent: 'center',
     ...sys.elevation.card },
   stickerFace: { width: FACE, height: FACE, borderRadius: sys.radius.pill, overflow: 'hidden' },

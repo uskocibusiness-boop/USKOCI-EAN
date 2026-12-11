@@ -25,8 +25,6 @@ import { NeedSearchRecoveryController, initialSearchRecoveryView, type SearchRec
 import { NeedSearchRecoverySection } from '../../../../ui/needs/NeedSearchRecoverySection';
 import { needSearchRecoveryCopy, type SearchRecoveryAction } from '../../../../ui/needs/needSearchRecoveryCopy';
 import { ratingText } from '../../../../ui/profile/ProfileFigures';
-import { usePublicWorkTrust } from '../../../../ui/profile/usePublicWorkTrust';
-import { publicTrustFacts } from '../../../../ui/profile/workTrustModel';
 import type { SheetAction } from '../../../../ui/system/ActionSheet';
 import { Avatar } from '../../../../ui/system/Avatar';
 import { TaskQaInline } from '../../../../ui/qa/TaskQaInline';
@@ -143,9 +141,6 @@ function OwnedNeed({ id }: { id: string }) {
     }, () => {});
     return () => { alive = false; };
   }, [accountId, accountRevision, lifecycle]);
-  const ownerTrust = usePublicWorkTrust(ownerIdentity?.profileId ?? null);
-  const ownerReliability = publicTrustFacts(ownerTrust)?.reliability;
-  const ownerReliabilityPercent = ownerReliability?.kind === 'percent' ? ownerReliability.percent : null;
   // A draft is told why it cannot be published, by the gate that decides it rather than by a
   // guess. Read-only: it reports, and the server decides again when publishing is attempted.
   const [readinessResult, setReadinessResult] = useState<{
@@ -365,7 +360,6 @@ function OwnedNeed({ id }: { id: string }) {
       name={ownerDisplayName}
       rating={ownerRating}
       count={ownerReviewCount}
-      reliabilityPercent={ownerReliabilityPercent}
       initials={inicijali(ownerIdentity?.ime)}
       photo={ownerIdentity?.profileId ? <ProfilePhoto profileId={ownerIdentity.profileId} size={56} fallback={ownerAvatar} own /> : ownerAvatar}
       onPress={() => { if (canAct()) navigate(() => router.navigate('/profil')); }}

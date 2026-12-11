@@ -51,7 +51,7 @@ export type { TaskFitContext };
  * the presentation never sends an application or grants access. The route owns reads and guards.
  */
 export function PublicNeedPresentation({ need, loading, error, missing, stale, busy, canApply, canRetry, relation, back, retry, apply, onOwnTask, onOwnApplication, photos, qa, map,
-  onRequesterProfile, requesterProfile = null, onCloseRequesterProfile, publicPhoto, safety, onOtherTasks, onShare, fit, reliabilityPercent }: {
+  onRequesterProfile, requesterProfile = null, onCloseRequesterProfile, publicPhoto, safety, onOtherTasks, onShare, fit }: {
   need: PrilikaProjekcija | null; loading: boolean; error: boolean; missing: boolean; stale: boolean; busy: boolean;
   canApply: boolean; canRetry: boolean; back: () => void; retry: () => void; apply: () => void;
   /** What this account is to this task, from its own tasks and applications. Never from an app mode. */
@@ -71,8 +71,6 @@ export function PublicNeedPresentation({ need, loading, error, missing, stale, b
   onShare?: () => void;
   /** R25: the worker's overlap and distance, when the route could read them. */
   fit?: TaskFitContext;
-  /** "Dolazi kako je dogovoreno": the server's percentage for the person who posted it (the public work-trust read), only when the server says it; nothing is drawn without it. */
-  reliabilityPercent?: number | null;
 }) {
   const remote = need?.detalji?.rezimLokacije === 'REMOTE';
   const ready = !!need && !loading && !error && !missing;
@@ -148,7 +146,7 @@ export function PublicNeedPresentation({ need, loading, error, missing, stale, b
         {ready && !stale ? photos : null}
         <TaskDecisionRequirements rows={needRequirementRows(need)} />
         <TaskDecisionPublisher name={need.narucilacIme || 'Ime trenutno nije dostupno'} rating={need.narucilacOcena} count={need.narucilacBrojOcena}
-          reliabilityPercent={reliabilityPercent} initials={inicijali(need.narucilacIme)} photo={publicPhoto?.(need.narucilacProfilId, 56)} onPress={onRequesterProfile} disabled={busy}
+          initials={inicijali(need.narucilacIme)} photo={publicPhoto?.(need.narucilacProfilId, 56)} onPress={onRequesterProfile} disabled={busy}
           // The profile sheet announces its own reporting errors; avoid announcing the same error behind it.
           error={safety?.error && !requesterProfile ? safety.error : null} />
         {/* What was asked about the work, and what its owner answered, is read with the work (owner, 2026-10-07: it was a
