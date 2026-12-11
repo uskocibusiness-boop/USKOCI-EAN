@@ -28,8 +28,41 @@ assert.ok(applyStart > validatorEnd && applyEnd > applyStart, 'complete V2 write
 const applyDefinition = candidate.slice(applyStart, applyEnd + '$function$;'.length);
 const root = path.join(__dirname, '..');
 const current = name => fs.readFileSync(path.join(root, 'supabase/schema/current', name), 'utf8') + ';';
+const currentFunction = prefix => {
+  const names = fs.readdirSync(path.join(root, 'supabase/schema/current'));
+  const name = names.find(file => file.startsWith(`${prefix}__`) && file.endsWith('.sql'));
+  assert.ok(name, `current SQL snapshot exists for ${prefix}`);
+  return current(name);
+};
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const rootId = id(1), fingerprint = 'a'.repeat(64);
+
+test('source-only fence and exact current SQL preimages guard the coordinated package', async () => {
+  const db = new PGlite();
+  try {
+    await db.exec('CREATE SCHEMA private');
+    for (const name of [
+      'private.taxonomy_risk_triage_v1',
+      'private.taxonomy_validate_capture_v2',
+      'private.taxonomy_apply_reviewed_capture_v2',
+    ]) await db.exec(currentFunction(name));
+    await assert.rejects(db.exec(candidate), /TAXONOMY_TRIAGE_SOURCE_ONLY_INTEGRATED_V2_REQUIRED/);
+    const packageWithoutFence = candidate.replace(
+      /DO \$source_only\$ BEGIN RAISE EXCEPTION '[^']+'; END \$source_only\$;/,
+      '',
+    );
+    assert.notEqual(packageWithoutFence, candidate, 'test removed the source-only fence');
+    await db.exec(packageWithoutFence);
+    const bodies = await db.query(`SELECT
+      pg_get_functiondef('private.taxonomy_risk_triage_v1(text)'::regprocedure) triage,
+      pg_get_functiondef('private.taxonomy_validate_capture_v2(jsonb,text,jsonb)'::regprocedure) validator,
+      pg_get_functiondef('private.taxonomy_apply_reviewed_capture_v2(jsonb,text,jsonb,uuid)'::regprocedure) writer`);
+    assert.doesNotMatch(bodies.rows[0].triage, /ostalo\|drugo\|razno\|sve\|svasta/);
+    assert.doesNotMatch(bodies.rows[0].validator, /v_key\s*=\s*'ostalo'/);
+    assert.doesNotMatch(bodies.rows[0].writer, /taxonomy_risk_triage_v1/);
+    await assert.rejects(db.exec(packageWithoutFence), /RISK_TRIAGE_PREIMAGE_MISMATCH/);
+  } finally { await db.close(); }
+});
 
 test('previous deployed body reproduces the lexical veto', async () => {
   const previous = fs.readFileSync(
@@ -134,6 +167,8 @@ test('V2 signed capture admits reviewed Need and Worker labels without lexical v
     await db.exec(current(normalizeName));
     await db.exec(validatorDefinition);
     await db.exec(applyDefinition);
+    assert.equal((await db.query("SELECT to_regprocedure('private.taxonomy_risk_triage_v1(text)') IS NULL absent")).rows[0].absent,
+      true, 'V2 capture does not require the legacy lexical triage function');
     const version = async () => (await db.query('select catalog_version from private.work_taxonomy_control')).rows[0].catalog_version;
     const make = async (purpose, labels) => {
       const currentVersion = await version();
