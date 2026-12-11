@@ -1,10 +1,11 @@
 import { reserveAiTestBudget } from './aiTestBudget.ts';
 import { geminiRequestBody } from './geminiTaskStream.ts';
 import { technicalReplyOperationId } from './technicalResultReply.ts';
+import { scrubPublicText } from './publicTextPrivacy.mjs';
 
 type Rpc = (name: string, args: Record<string, unknown>, signal?: AbortSignal, timeout?: number) => Promise<{ ok: boolean; data: any }>;
 type Context = { state: 'READY'; contextHash: string; history: { role: string; body: string }[];
-  geography: unknown; previousGeography: unknown; confirmedSlots: string[] };
+  geography: unknown; previousGeography: unknown; confirmedSlots: string[]; title: string | null; description: string | null };
 const digest = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
 const safeText = (value: unknown, max: number): value is string => typeof value === 'string' && value.trim().length > 0
   && value.length <= max && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value);
@@ -38,12 +39,20 @@ export async function confirmedPinEvent(input: {
       + 'Server je već u jednoj operaciji sačuvao javno mesto, privatnu adresu i tačku. To je stvaran tehnički događaj, a ne korisnička poruka. '
       + 'Kratko i prirodno potvrdite novo javno mesto na srpskom latinicom, sa Vi/Vam/Vas. Ne postavljajte pitanje samo zbog ovog tehničkog događaja. '
       + 'Ne tvrdite da je zadatak objavljen. Privatna adresa i koordinate nisu deo ovog događaja. '
-      + 'Ne menjajte niti predlažite druge činjenice zadatka. Ne izmišljajte cenu, termin, broj ljudi, adresu ili nova svojstva zadatka.\n'
+      + 'Ako postojeći naslov ili opis zaista zavisi od PRETHODNOG javnog mesta, predložite najmanju potpunu ispravku baš tog polja, '
+      + 'uklonite mesto iz javnog teksta jer je novo mesto već posebno prikazano iz potvrđene geografije. '
+      + 'Za svako polje vratite zasebnu boolean procenu zavisnosti. Kada zavisnosti nema, vratite false i prazan string. '
+      + 'Sačuvajte sav drugi smisao i činjenice doslovno; ne menjajte cenu, termin, broj ljudi, adresu ili svojstva zadatka. '
+      + 'Nemojte menjati druga polja. Predlog će vlasnik ponovo videti u potpisanom pregledu.\n'
       + JSON.stringify({ event: 'CONFIRMED_PIN', previousPublicGeography: context.previousGeography,
-        currentPublicGeography: context.geography, confirmedSlots: context.confirmedSlots }) }] },
+        currentPublicGeography: context.geography, confirmedSlots: context.confirmedSlots,
+        currentTitle: context.title, currentDescription: context.description }) }] },
     contents: recent.map(row => ({ role: row.role === 'USER' ? 'user' : 'model', parts: [{ text: row.body.slice(0, 2000) }] })),
-    generationConfig: { maxOutputTokens: 512, temperature: 0.3, responseMimeType: 'application/json',
-      responseSchema: { type: 'OBJECT', properties: { assistantMessage: { type: 'STRING' } }, required: ['assistantMessage'] } },
+    generationConfig: { maxOutputTokens: 4096, temperature: 0.2, responseMimeType: 'application/json',
+      responseSchema: { type: 'OBJECT', properties: { assistantMessage: { type: 'STRING' },
+        titleDependsOnPreviousPlace: { type: 'BOOLEAN' }, title: { type: 'STRING' },
+        descriptionDependsOnPreviousPlace: { type: 'BOOLEAN' }, description: { type: 'STRING' } },
+        required: ['assistantMessage', 'titleDependsOnPreviousPlace', 'title', 'descriptionDependsOnPreviousPlace', 'description'] } },
   }));
   const timeout = new AbortController(), timer = setTimeout(() => timeout.abort(), 12_000);
   const abort = () => timeout.abort(); input.signal?.addEventListener('abort', abort, { once: true });
@@ -58,10 +67,22 @@ export async function confirmedPinEvent(input: {
         totalTokens: Number.isSafeInteger(usage.totalTokenCount) ? usage.totalTokenCount : usage.promptTokenCount + usage.candidatesTokenCount });
     const raw = data?.candidates?.[0]?.content?.parts?.map((part: { text?: unknown }) => typeof part?.text === 'string' ? part.text : '').join('');
     const answer = JSON.parse(String(raw ?? ''));
-    if (!safeText(answer?.assistantMessage, 1000))
+    const titleDepends = answer?.titleDependsOnPreviousPlace === true;
+    const descriptionDepends = answer?.descriptionDependsOnPreviousPlace === true;
+    if (!safeText(answer?.assistantMessage, 1000)
+      || typeof answer?.titleDependsOnPreviousPlace !== 'boolean' || typeof answer?.descriptionDependsOnPreviousPlace !== 'boolean'
+      || typeof answer?.title !== 'string' || typeof answer?.description !== 'string'
+      || (titleDepends && (!context.previousGeography || !safeText(context.title, 140) || !safeText(answer.title, 140)))
+      || (descriptionDepends && (!context.previousGeography || !safeText(context.description, 6000) || !safeText(answer.description, 6000)))
+      || (!titleDepends && answer.title !== '') || (!descriptionDepends && answer.description !== ''))
+      return { status: 502, body: { code: 'PIN_EVENT_RESPONSE_INVALID' } };
+    const title = titleDepends ? scrubPublicText(answer.title.trim()).text.trim() : null;
+    const description = descriptionDepends ? scrubPublicText(answer.description.trim()).text.trim() : null;
+    if (titleDepends && (!title || title.length > 140) || descriptionDepends && (!description || description.length > 6000))
       return { status: 502, body: { code: 'PIN_EVENT_RESPONSE_INVALID' } };
     const completed = await input.rpc('rpc_ai_complete_confirmed_pin_event_service', { ...args,
-      p_context_hash: context.contextHash, p_assistant_message: answer.assistantMessage.trim() }, undefined);
+      p_context_hash: context.contextHash, p_assistant_message: answer.assistantMessage.trim(),
+      p_title_depends: titleDepends, p_title: title, p_description_depends: descriptionDepends, p_description: description }, undefined);
     if (!completed.ok || completed.data?.state !== 'DONE' || typeof completed.data.assistantMessageId !== 'string')
       return { status: completed.data?.message === 'PIN_EVENT_STALE' ? 409 : 502,
         body: { code: completed.data?.message === 'PIN_EVENT_STALE' ? 'PIN_EVENT_STALE' : 'PIN_EVENT_WRITE_FAILED' } };

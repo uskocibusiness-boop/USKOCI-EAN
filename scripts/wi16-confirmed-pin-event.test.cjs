@@ -20,7 +20,7 @@ const REVISION = 'a'.repeat(64), HASH = 'b'.repeat(64);
 const budget = value => ({ ok: true, body: { getReader: () => { let done = false; return {
   read: async () => done ? { done: true } : (done = true, { done: false, value: new TextEncoder().encode(JSON.stringify(value)) }), cancel() {},
 }; } } });
-function harness({ state = 'READY', admitted = true, providerOk = true } = {}) {
+function harness({ state = 'READY', admitted = true, providerOk = true, rewrite = true } = {}) {
   const calls = [], provider = [], reservations = [];
   const load = loadWith({ fetch: async (url, init) => { reservations.push(JSON.parse(init.body));
     return budget({ admitted, replay: !admitted, reservationId: admitted ? '11111111-2222-4333-8444-555555555555' : null,
@@ -33,12 +33,14 @@ function harness({ state = 'READY', admitted = true, providerOk = true } = {}) {
         : { state, contextHash: HASH, history: [{ role: 'USER', body: 'Treba mi pomoć pri selidbi na Detelinari.' }],
           previousGeography: { mode: 'STATIONARY', start: { city: 'Novi Sad', area: 'Detelinara' } },
           geography: { mode: 'STATIONARY', start: { city: 'Novi Sad', area: 'Novo naselje' } }, confirmedSlots: ['start'],
-        } }
+          title: 'Selidba na Detelinari', description: 'Potrebna dva radnika na Detelinari.' } }
       : { ok: true, data: { state: 'DONE', assistantMessageId: '22222222-2222-4333-8444-555555555555' } };
   };
   const fetcher = async (_url, init) => { provider.push(JSON.parse(init.body)); return { ok: providerOk,
     json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({
       assistantMessage: 'Potvrdili ste mesto zadatka u Novom naselju.',
+      titleDependsOnPreviousPlace: rewrite, title: rewrite ? 'Selidba' : '',
+      descriptionDependsOnPreviousPlace: rewrite, description: rewrite ? 'Potrebna dva radnika.' : '',
     }) }] } }] }) };
   };
   const run = () => confirmedPinEvent({ rpc, fetcher, supabaseUrl: 'https://test.invalid', serviceRoleKey: 'sb_secret_fixture',
@@ -53,11 +55,22 @@ test('confirmed pin is a typed result: Gemini sees the new public place and SQL 
   assert.equal(h.calls[1].args.p_location_revision, REVISION);
   assert.equal(h.calls[1].args.p_context_hash, HASH);
   assert.deepEqual(Object.keys(h.calls[1].args).sort(),
-    ['p_account_id', 'p_assistant_message', 'p_context_hash', 'p_conversation_id', 'p_location_revision']);
+    ['p_account_id', 'p_assistant_message', 'p_context_hash', 'p_conversation_id', 'p_description',
+      'p_description_depends', 'p_location_revision', 'p_title', 'p_title_depends']);
+  assert.equal(h.calls[1].args.p_title, 'Selidba');
+  assert.equal(h.calls[1].args.p_description, 'Potrebna dva radnika.');
   assert.match(h.provider[0].systemInstruction.parts[0].text, /Novo naselje/);
   assert.doesNotMatch(h.provider[0].systemInstruction.parts[0].text, /Privatna 1|latitudeE6|longitudeE6/);
   assert.equal(h.provider[0].contents.filter(item => item.role === 'user').length, 1, 'only genuine conversation history enters Gemini');
   assert.equal(h.reservations.length, 1);
+});
+test('a pin can acknowledge a new place without rewriting independent copy', async () => {
+  const h = harness({ rewrite: false });
+  assert.equal((await h.run()).status, 200);
+  assert.equal(h.calls[1].args.p_title_depends, false);
+  assert.equal(h.calls[1].args.p_title, null);
+  assert.equal(h.calls[1].args.p_description_depends, false);
+  assert.equal(h.calls[1].args.p_description, null);
 });
 test('a saved acknowledgement replays without another paid call or another message', async () => {
   const h = harness({ state: 'DONE' });
@@ -83,8 +96,14 @@ test('SQL event has a current-revision fence, idempotent assistant identity and 
   const edge = fs.readFileSync(path.join(ROOT, 'supabase/functions/uskoci-ai-interview/index.ts'), 'utf8');
   assert.match(edge, /const allowedKeys = pinMode \? \['mode', 'conversationId', 'locationRevision'\]/);
   assert.match(edge, /\(!pinMode && !isUuid\(body\.clientRequestId\)\)/);
+  const signedReview = fs.readFileSync(path.join(ROOT, 'supabase/migrations/20261021101159_staged_task_replacement.sql'), 'utf8');
+  assert.match(signedReview, /source_hash:=encode\(extensions\.digest\(private\.ai_task_review_source\(c\.id\)::text,'sha256'\),'hex'\)/);
+  assert.match(signedReview, /if source_hash<>r\.source_hash then raise exception 'TASK_REVIEW_STALE'/);
+  const reviewSource = fs.readFileSync(path.join(ROOT, 'supabase/migrations/20260912213702_clean_v5_review_acceptance.sql'), 'utf8');
+  assert.match(reviewSource, /'facts',coalesce\(\(select jsonb_agg\(to_jsonb\(f\)/);
+  assert.match(reviewSource, /'messages',coalesce\(\(select jsonb_agg\(jsonb_build_object\('id',m\.id/);
 });
-test('SQL migration executes: one assistant event and every other fact stays untouched', async () => {
+test('SQL migration executes: only dependent title/description are proposed, other facts stay untouched', async () => {
   const { PGlite } = require('@electric-sql/pglite');
   const db = new PGlite();
   const migration = fs.readFileSync(path.join(ROOT, 'supabase/migrations/20261211010000_need_confirmed_pin_event.sql'), 'utf8');
@@ -132,19 +151,37 @@ test('SQL migration executes: one assistant event and every other fact stays unt
     assert.equal(context.previousGeography.start.area, 'Detelinara');
     assert.equal(context.geography.start.area, 'Novo naselje');
     assert.deepEqual(context.confirmedSlots, ['start']);
-    const args = [account, conversation, REVISION, HASH, 'Mesto je sada Novo naselje.'];
-    const completed = (await q('select public.rpc_ai_complete_confirmed_pin_event_service($1,$2,$3,$4,$5) value', args))[0].value;
+    const beforeReviewSource = JSON.stringify(await q('select fact_key,fact_value from public.ai_structured_facts where superseded_at is null order by fact_key'));
+    const args = [account, conversation, REVISION, HASH, 'Mesto je sada Novo naselje.', true, 'Selidba', true, 'Dva radnika.'];
+    const completed = (await q('select public.rpc_ai_complete_confirmed_pin_event_service($1,$2,$3,$4,$5,$6,$7,$8,$9) value', args))[0].value;
     assert.equal(completed.state, 'DONE');
     assert.equal((await q("select count(*)::int n from public.ai_messages where role='USER'"))[0].n, 0);
     assert.equal((await q("select count(*)::int n from public.ai_messages where role='ASSISTANT'"))[0].n, 1);
+    assert.equal((await q("select cardinality(proposed_fact_ids) n from public.ai_messages where role='ASSISTANT'"))[0].n, 2);
     const facts = await q("select fact_key,fact_value from public.ai_structured_facts where superseded_at is null order by fact_key");
     assert.equal(facts.find(row => row.fact_key === 'need.task_geography').fact_value.start.area, 'Novo naselje');
-    assert.equal(facts.find(row => row.fact_key === 'need.title').fact_value, 'Selidba na Detelinari');
-    assert.equal(facts.find(row => row.fact_key === 'need.description').fact_value, 'Dva radnika na Detelinari.');
+    assert.equal(facts.find(row => row.fact_key === 'need.title').fact_value, 'Selidba');
+    assert.equal(facts.find(row => row.fact_key === 'need.description').fact_value, 'Dva radnika.');
     assert.equal(facts.find(row => row.fact_key === 'need.price_rsd').fact_value, 5000);
-    const replay = (await q('select public.rpc_ai_complete_confirmed_pin_event_service($1,$2,$3,$4,$5) value', args))[0].value;
+    assert.notEqual(JSON.stringify(facts), beforeReviewSource, 'signed review source facts changed and prior digest must be stale');
+    assert.deepEqual((await q("select fact_key,status,source from public.ai_structured_facts where superseded_at is null and fact_key in('need.title','need.description') order by fact_key")),
+      [{ fact_key: 'need.description', status: 'NEEDS_CONFIRMATION', source: 'AI_INFERENCE' },
+        { fact_key: 'need.title', status: 'NEEDS_CONFIRMATION', source: 'AI_INFERENCE' }]);
+    const replay = (await q('select public.rpc_ai_complete_confirmed_pin_event_service($1,$2,$3,$4,$5,$6,$7,$8,$9) value', args))[0].value;
     assert.equal(replay.assistantMessageId, completed.assistantMessageId);
     assert.equal(replay.idempotentReplay, true);
     assert.equal((await q('select count(*)::int n from public.ai_messages'))[0].n, 1);
+    const independent = '33333333-4444-4555-8666-777777777777';
+    await q(`insert into public.ai_conversations values($1,$2,'NEED_INTAKE','NEED_FACT_V2','OPEN',null)`, [independent, account]);
+    await q('insert into private.pin_test_state values($1,$2,$3)', [independent, REVISION, HASH]);
+    await q(`insert into public.ai_structured_facts(account_id,conversation_id,fact_key,fact_value,status,source)
+      values($1,$2,'need.title',$3,'CONFIRMED','EXPLICIT_USER_ANSWER')`, [account, independent, JSON.stringify('Pomoć pri selidbi')]);
+    const untouched = await q('select id,fact_value,status from public.ai_structured_facts where conversation_id=$1', [independent]);
+    await assert.rejects(() => q('select public.rpc_ai_complete_confirmed_pin_event_service($1,$2,$3,$4,$5,$6,$7,$8,$9) value',
+      [account, independent, REVISION, HASH, 'Mesto je potvrđeno.', true, 'Nepovezan naslov', false, null]), /PIN_EVENT_REWRITE_INVALID/);
+    const noRewrite = (await q('select public.rpc_ai_complete_confirmed_pin_event_service($1,$2,$3,$4,$5,$6,$7,$8,$9) value',
+      [account, independent, REVISION, HASH, 'Mesto je potvrđeno.', false, null, false, null]))[0].value;
+    assert.equal(noRewrite.state, 'DONE');
+    assert.deepEqual(await q('select id,fact_value,status from public.ai_structured_facts where conversation_id=$1', [independent]), untouched);
   } finally { await db.close(); }
 });
