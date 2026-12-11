@@ -6,7 +6,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const {createHarness,ROOT}=require('./ux-component-harness.cjs');
-const {staleExactAddressRealignment}=require('../supabase/functions/_shared/placeCorrection.mjs');
+const {realignLookupOnPlaceChange}=require('../supabase/functions/_shared/placeCorrection.mjs');
 const harness=createHarness();
 const check=harness.load('src/ui/location/publicPlaceCheck.ts');
 const place=harness.load('src/ui/location/placeText.ts');
@@ -17,7 +17,7 @@ const geoProposal=value=>({key:'need.task_geography',value,displayValue:'x',conf
 const P=(slot,lat,lng,address)=>({slot,latitudeE6:lat,longitudeE6:lng,origin:{kind:'MANUAL_PIN'},...(address?{address}:{})});
 
 test('Grbavica -> Novo naselje: the stale private lookup text is realigned to the corrected place, with the user evidence',()=>{
- const out=staleExactAddressRealignment([geoProposal(geo('Novo naselje'))],
+ const out=realignLookupOnPlaceChange([geoProposal(geo('Novo naselje'))],
   [fact('need.task_geography',geo('Grbavica')),fact('need.exact_address','Grbavica, Novi Sad')]);
  assert.deepEqual(out,{key:'need.exact_address',value:'Novo naselje, Novi Sad',displayValue:'Novo naselje, Novi Sad',confidence:0.92,evidence:'ne, Novo naselje'});
  // The map seed then searches the corrected place, not Grbavica.
@@ -28,24 +28,27 @@ test('Grbavica -> Novo naselje: the stale private lookup text is realigned to th
 test('the stale private text without the guard really did send the map to the old place (regression shape)',()=>{
  assert.match(place.slotSeed('start',{geography:geo('Novo naselje'),exactAddress:'Grbavica, Novi Sad'}),/^Grbavica/);
 });
-test('no guessing: unchanged place, restated address, plain street, other city and non-stationary modes are untouched',()=>{
+test('a changed place retires its old lookup regardless of wording; unchanged, restated and routes stay untouched',()=>{
  const prior=[fact('need.task_geography',geo('Grbavica')),fact('need.exact_address','Grbavica, Novi Sad')];
- assert.equal(staleExactAddressRealignment([geoProposal(geo('Grbavica'))],prior),null,'same place');
- assert.equal(staleExactAddressRealignment([geoProposal(geo('Novo naselje')),{key:'need.exact_address',value:'Bulevar Evrope, Novi Sad'}],prior),null,'model restated it');
- assert.equal(staleExactAddressRealignment([geoProposal(geo('Novo naselje'))],
-  [fact('need.task_geography',geo('Grbavica')),fact('need.exact_address','Bulevar Evrope 5')]),null,'a street that does not name the old place is not contradicted');
- assert.equal(staleExactAddressRealignment([geoProposal(geo('Zemun','Beograd'))],prior),null,'a city change is restated by the conversation');
+ assert.equal(realignLookupOnPlaceChange([geoProposal(geo('Grbavica'))],prior),null,'same place');
+ assert.equal(realignLookupOnPlaceChange([geoProposal(geo('Novo naselje')),{key:'need.exact_address',value:'Bulevar Evrope, Novi Sad'}],prior),null,'model restated it');
+ assert.equal(realignLookupOnPlaceChange([geoProposal(geo('Novo naselje'))],
+  [fact('need.task_geography',geo('Grbavica')),fact('need.exact_address','Bulevar Evrope 5')]).value,
+  'Novo naselje, Novi Sad','the old lookup cannot outrank a newly confirmed place just because its words differ');
+ assert.equal(realignLookupOnPlaceChange([geoProposal(geo('Zemun','Beograd'))],prior).value,
+  'Zemun, Beograd','a city change also invalidates the previous place lookup');
  const route={mode:'POINT_TO_POINT',start:{city:'Novi Sad',area:'Liman'},end:{city:'Novi Sad',area:'Grbavica'}};
- assert.equal(staleExactAddressRealignment([geoProposal(route)],prior),null,'A->B keeps both stops; no single private text is rewritten');
- assert.equal(staleExactAddressRealignment([geoProposal({mode:'REMOTE'})],prior),null,'REMOTE has no address');
- assert.equal(staleExactAddressRealignment([geoProposal(geo('Novo naselje'))],[fact('need.task_geography',geo('Grbavica'))]),null,'nothing private to realign');
- assert.equal(staleExactAddressRealignment([geoProposal(geo('Novo naselje'))],
-  [fact('need.task_geography',geo('Grbavica')),fact('need.exact_address','Novo naselje 3, Grbavica')]),null,'text already names the new place');
+ assert.equal(realignLookupOnPlaceChange([geoProposal(route)],prior),null,'A->B keeps both stops; no single private text is rewritten');
+ assert.equal(realignLookupOnPlaceChange([geoProposal({mode:'REMOTE'})],prior),null,'REMOTE has no address');
+ assert.equal(realignLookupOnPlaceChange([geoProposal(geo('Novo naselje'))],[fact('need.task_geography',geo('Grbavica'))]),null,'nothing private to realign');
+ assert.equal(realignLookupOnPlaceChange([geoProposal(geo('Novo naselje'))],
+  [fact('need.task_geography',geo('Grbavica')),fact('need.exact_address','Novo naselje 3, Grbavica')]).value,
+  'Novo naselje, Novi Sad','old free text is retired as a whole, without parsing its place names');
 });
 test('the Edge turn applies the guard after public scrubbing, within the proposal limit, never for a rejected geography',()=>{
  const src=read('supabase/functions/uskoci-ai-interview/index.ts');
- assert.match(src,/import \{ staleExactAddressRealignment \} from '\.\.\/_shared\/placeCorrection\.mjs';/);
- const at=src.indexOf('staleExactAddressRealignment(guarded.proposals, activeFacts)');
+ assert.match(src,/import \{ realignLookupOnPlaceChange \} from '\.\.\/_shared\/placeCorrection\.mjs';/);
+ const at=src.indexOf('realignLookupOnPlaceChange(guarded.proposals, activeFacts)');
  assert.ok(at>src.indexOf('guarded = scrubPublicTaskProposals(guarded).turn;'));
  const gate=src.slice(src.lastIndexOf('if (',at),at);
  assert.match(gate,/!guarded\.geographyRejected/); assert.match(gate,/guarded\.proposals\.length < maxProposals/);
