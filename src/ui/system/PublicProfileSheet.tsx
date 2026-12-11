@@ -31,7 +31,7 @@ export const SAFETY_LABEL = 'Prijavite ili blokirajte osobu';
  * how many Dogovori the person made and finished, how reliably they come as agreed (a percentage from five Dogovori) and since when
  * they are here. Who may read the last three is the owner's privacy decision, and the server answers it: for a visitor it is `HIDDEN`
  * today (only the person themself reads them), and the sheet then draws NOTHING about them: no row, no placeholder, no word about what
- * is hidden. The caller reads it (`usePublicWorkTrust`) and hands it in; without it the sheet is exactly what it was.
+ * is hidden. A caller that needs this optional fact reads it only when the sheet opens; without it the sheet draws no trust row.
  */
 export type PublicProfileTrust = PublicWorkTrust | null | undefined;
 

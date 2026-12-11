@@ -8,7 +8,7 @@ test('owned overview shows only the current task gate and recovery owner',async(
  let need={id:ID,revizija:1,stanje:'NACRT',naslov:'Pomoć',pokrivenost:{popunjeno:0,preostalo:1}};
  let account='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
  let source={potreba:async()=>need};
- const gateReads=[],profileReads=[],controllers=[],trustReads=[];
+ const gateReads=[],profileReads=[],controllers=[];
  const initial=()=>({phase:'LOADING',snapshot:null,command:null,result:null,error:null,retryAllowed:false});
  class RecoveryController{
   constructor(){this.view=initial();this.listeners=new Set();controllers.push(this);}
@@ -47,7 +47,6 @@ test('owned overview shows only the current task gate and recovery owner',async(
   'src/ui/location/LocationMapPreview.tsx':{LocationMapPreview:hDummy('LocationMapPreview')},
   'src/ui/media/ContextPhotos.tsx':{NeedPhotos:hDummy('NeedPhotos'),ProfilePhoto:hDummy('ProfilePhoto')},
   'src/ui/profile/ProfileFigures.tsx':{ratingText:()=>''},
-  'src/ui/profile/usePublicWorkTrust.ts':{usePublicWorkTrust:id=>{if(id)trustReads.push(id);return null;}},
   'src/ui/profile/workTrustModel.ts':{publicTrustFacts:()=>null},
   'src/ui/system/Avatar.tsx':{Avatar:hDummy('Avatar')},
   'src/ui/qa/TaskQaInline.tsx':{TaskQaInline:hDummy('TaskQaInline')},
@@ -81,7 +80,6 @@ test('owned overview shows only the current task gate and recovery owner',async(
   assert.equal(overview().props.publisher.props.name,'Vi (Domaćin zadatka)','old account identity stays retired');
   await RTR.act(async()=>profileReads.at(-1).resolve({ime:'Novi nalog',profileId:'requester-profile',kind:'REQUESTER'}));
   assert.equal(overview().props.publisher.props.name,'Novi nalog (Vi)');
-  assert.deepEqual(trustReads,[],'requester identity cannot answer the worker-only trust read');
  }finally{await unmount(r);}
 });
 
