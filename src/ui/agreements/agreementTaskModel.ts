@@ -10,7 +10,7 @@ export type AgreementTaskPerson = {
 export type AgreementTaskSummary = {
   key: string; needId: string | null; title: string; myRole: 'narucilac' | 'uskocer';
   /** "1.200 RSD/sat po osobi", "5.000 RSD ukupno"; several different prices say so instead of picking one. */
-  priceText: string; remote: boolean; placeText: string; whenText: string; description: string | null;
+  priceText: string; priceCommon: boolean; remote: boolean; placeText: string; whenText: string; description: string | null;
   /** People agreed on this task (active or finished), the other side of each Dogovor. */
   people: AgreementTaskPerson[];
   /** The owner of the task, for a worker's card ("task owner left, my avatar right"). */
@@ -48,13 +48,15 @@ export function agreementTaskSummary(group: AgreementTaskGroup): AgreementTaskSu
   const anchor = shown[0];
   const place = agreementPlace(anchor);
   const ownerParty = myRole === 'uskocer' ? anchor.ucesnici.find(party => party.uloga === 'narucilac') ?? null : null;
-  const prices = [...new Set(shown.filter(item => item.cena.prikaz).map(item => cenaSaOsnovom(item.cena.prikaz, item.osnovaCene)))];
+  const prices = [...new Set(shown.map(item => item.cena.prikaz ? cenaSaOsnovom(item.cena.prikaz, item.osnovaCene) : BEZ_IZNOSA))];
   const total = Number.isInteger(first.pokrivenost?.ukupno) && first.pokrivenost.ukupno > 0 ? first.pokrivenost.ukupno : null;
   const filled = live.reduce((sum, item) => sum + Math.max(1, item.pokrivenost?.popunjeno ?? 1), 0);
   const attention = items.map(agreementAttention).find(Boolean) ?? null;
   return {
     key: group.key, needId: first.izvor?.zadatakId ?? null, title: first.naslov.trim() || 'Zadatak', myRole,
-    priceText: prices.length === 1 ? prices[0] : prices.length > 1 ? 'Različite cene po osobi' : BEZ_IZNOSA,
+    priceText: prices.length === 1 ? prices[0]
+      : prices.includes(BEZ_IZNOSA) ? 'Cena nije sačuvana za sve Dogovore' : 'Različite cene po osobi',
+    priceCommon: prices.length === 1 && prices[0] !== BEZ_IZNOSA,
     // The accepted place, time and scope of the live collaboration (they may differ per Dogovor after an accepted change).
     remote: place.remote, placeText: place.text,
     whenText: anchor.vremeTekst || 'Termin po dogovoru', description: anchor.prihvacenObim?.trim() || null,

@@ -47,7 +47,6 @@ type Loaded = { items: DogovorProjekcija[] } | { error: true } | null;
 type Apps = { run: number; items: KandidatProjekcija[] } | { error: true } | null;
 /** Applications the owner can still decide on; declined, withdrawn, closed and selected ones are not drawn. */
 const OPEN_APPLICATION = new Set(['SELECTABLE', 'STALE', 'OVERFILL']);
-const MIXED = 'Različite cene po osobi';
 
 function Face({ person, size }: { person: { profileId: string | null; initials: string }; size: AvatarSize }) {
   const letters = <Avatar initials={person.initials} size={size} edge />;
@@ -309,7 +308,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   else if (pane === 'group' && anchor) body = <View style={s.flex}><GroupConversationScreen agreementId={anchor.id} embedded /></View>;
   else {
     const first = summary?.people[0]?.agreement ?? items?.[0];
-    const amount = first?.cena.prikaz, mixed = summary?.priceText === MIXED;
+    const amount = first?.cena.prikaz, priceCommon = summary?.priceCommon;
     const approx = need?.priblizno ?? null;
     // Render card elements once; their ref-backed actions run only on press. A Dogovor may contain several people.
     const cards = new Map(people.map(person => [person, <PersonCard key={`${person.agreementId}:${person.accountId}`} person={person} owner={owner} facts={pane !== 'overview'}
@@ -329,8 +328,8 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
         <View style={s.valueWithArt}>
           <View style={s.valueArt}><FactArt kind="money" size={FACT_ROW_ART} /></View>
           <View style={s.valueCopy}>
-            <T variant="priceRow" style={s.money}>{mixed || !amount ? summary.priceText : amount}</T>
-            {amount && !mixed ? <T variant="note" tone="muted">{applicationPriceBasisText(first!.osnovaCene)}</T> : null}
+            <T variant="priceRow" style={s.money}>{priceCommon && amount ? amount : summary.priceText}</T>
+            {priceCommon && amount ? <T variant="note" tone="muted">{applicationPriceBasisText(first!.osnovaCene)}</T> : null}
           </View>
         </View>
         <FactRow art={summary.remote ? 'remote' : 'pin'} value={summary.placeText} size="detail" />

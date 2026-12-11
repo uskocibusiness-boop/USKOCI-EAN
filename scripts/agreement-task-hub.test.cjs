@@ -34,6 +34,13 @@ test('worker card: the task owner on one side, me on the other, never other work
 test('remote task and different prices are said plainly', () => {
   const s=model.agreementTaskSummary({key:'k',items:[row('a',{rezim:'DALJINSKI'}),row('b',{cena:{prikaz:'1.500 RSD'}})]});
   assert.equal(s.placeText,'Na daljinu'); assert.equal(s.remote,true); assert.equal(s.priceText,'Različite cene po osobi');
+  assert.equal(s.priceCommon,false);
+});
+
+test('a partly missing price does not make one worker price look common to everyone', () => {
+  const s=model.agreementTaskSummary({key:'k',items:[row('a'),row('b',{cena:{prikaz:null},osnovaCene:null})]});
+  assert.equal(s.priceText,'Cena nije sačuvana za sve Dogovore');
+  assert.equal(s.priceCommon,false);
 });
 
 test('the task screen: back and four premium 3D icons on top (handshake, blue paper plane, chat, notepad for edits); overview below', () => {

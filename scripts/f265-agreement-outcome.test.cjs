@@ -78,3 +78,13 @@ test('a Dogovor without a confirmed amount does not invent an agreed-price mode'
   assert.match(text, /Iznos nije sačuvan/);
   assert.doesNotMatch(text, /Cena po dogovoru/);
 });
+
+test('a task card with one missing amount says so instead of borrowing the other Dogovor price', async () => {
+  const { Card } = load();
+  const partial = { key: 'n1', items: [item('priced', 'CONFIRMED'),
+    { ...item('missing', 'CONFIRMED'), cena: { prikaz: null }, osnovaCene: null }] };
+  const view = await mount(Card, { group: partial, index: 0, animate: false, onOpen() {} });
+  const text = JSON.stringify(view.toJSON()); await unmount(view);
+  assert.match(text, /Cena nije sačuvana za sve Dogovore/);
+  assert.doesNotMatch(text, /5\.000 RSD/);
+});

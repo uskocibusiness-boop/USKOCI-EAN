@@ -54,7 +54,7 @@ export const AgreementTaskCard = memo(function AgreementTaskCard({ group, index,
   // F-264: the drawn price comes from the same collaboration the spoken price does (a live one first), never a cancelled newer row.
   const priced = task.people[0]?.agreement ?? first;
   const amount = priced.cena.prikaz, basis = amount ? applicationPriceBasisText(priced.osnovaCene) : null;
-  const priceSame = task.priceText !== 'Različite cene po osobi';
+  const priceSame = task.priceCommon;
   const left = owner ? { profileId: task.me?.profilId ?? null, initials: task.me?.inicijali ?? '', name: task.me?.ime || 'Vi', line: 'Vaš zadatak' }
     : { profileId: task.owner?.profileId ?? null, initials: task.owner?.initials ?? '', name: task.owner?.name ?? 'Naručilac', line: 'Objavio zadatak' };
   const chosen = task.people.filter(p => isLiveAgreement(p.agreement));
