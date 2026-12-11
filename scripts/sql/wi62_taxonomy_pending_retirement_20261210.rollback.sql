@@ -1,5 +1,6 @@
 -- Structure-only rollback. The forward preflight required zero pending rows, so none are lost.
 -- R10 gates remain closed; no policy, certificate or readiness pin is changed.
+DO $source_only$ BEGIN RAISE EXCEPTION 'WI62P_SOURCE_ONLY'; END $source_only$;
 begin;
 do $preflight$ begin
   if private.data_export_policy_binding() is not null

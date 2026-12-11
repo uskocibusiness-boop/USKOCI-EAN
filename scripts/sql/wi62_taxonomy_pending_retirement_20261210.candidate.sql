@@ -2,6 +2,7 @@
 -- The R10 source certificate, policy and readiness pin are deliberately not modified.
 -- Preflight enforces zero ledger rows, disabled control, exact DEV definitions and closed R10 gates.
 -- No CASCADE. Final legal/source admission remains a separate R10 release decision.
+DO $source_only$ BEGIN RAISE EXCEPTION 'WI62P_SOURCE_ONLY'; END $source_only$;
 begin;
 do $preflight$ begin
   if to_regprocedure('private.closure_redaction_relations_v5()') is null or md5(pg_get_functiondef('private.closure_redaction_relations_v5()'::regprocedure)) <> 'f13d9c140cbb082a4b87d6fcc2f45cef' then raise exception 'WI62P_PREIMAGE_CHANGED: private.closure_redaction_relations_v5()'; end if;

@@ -15,6 +15,18 @@ const retired = [
   'private.taxonomy_reconcile_pending_reviews_v1(integer)',
 ];
 
+test('source-only candidate and rollback refuse direct execution before DDL', async () => {
+  const db = new PGlite();
+  try {
+    await db.exec('create schema private; create table private.keep_me(id integer primary key); insert into private.keep_me values(1);');
+    for (const script of [forward, rollback]) {
+      await assert.rejects(db.exec(script), /WI62P_SOURCE_ONLY/);
+      const result = await db.query('select count(*)::int as n from private.keep_me');
+      assert.equal(result.rows[0].n, 1);
+    }
+  } finally { await db.close(); }
+});
+
 test('candidate contains complete closure replacements and no runtime text patch', () => {
   const definitions = forward.match(/CREATE OR REPLACE FUNCTION private\.closure_[a-z_0-9]+\(/g) || [];
   assert.equal(definitions.length, 7);

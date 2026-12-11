@@ -99,10 +99,12 @@ const r10Closed = `private.data_export_policy_binding() is not null
     or private.closure_erasure_binding_v5() is not null
     or private.retention_execution_binding() is not null
     or private.retention_ai_source_ready() is distinct from false`;
+const sourceOnlyFence = `DO $source_only$ BEGIN RAISE EXCEPTION 'WI62P_SOURCE_ONLY'; END $source_only$;`;
 const forward = `-- SOURCE-ONLY R10 closed-gate candidate. Full closure function definitions, no live-body text patch.
 -- The R10 source certificate, policy and readiness pin are deliberately not modified.
 -- Preflight enforces zero ledger rows, disabled control, exact DEV definitions and closed R10 gates.
 -- No CASCADE. Final legal/source admission remains a separate R10 release decision.
+${sourceOnlyFence}
 begin;
 do $preflight$ begin
 ${preflight}
@@ -147,6 +149,7 @@ revoke all on private.work_taxonomy_pending_control_v1, private.work_taxonomy_pe
 grant all on private.work_taxonomy_pending_control_v1, private.work_taxonomy_pending_reviews_v1 to postgres;`;
 const rollback = `-- Structure-only rollback. The forward preflight required zero pending rows, so none are lost.
 -- R10 gates remain closed; no policy, certificate or readiness pin is changed.
+${sourceOnlyFence}
 begin;
 do $preflight$ begin
   if ${r10Closed} then raise exception 'WI62P_ROLLBACK_R10_GATES_NOT_CLOSED'; end if;
@@ -160,6 +163,10 @@ set relations=relations[1:array_position(relations,'private.work_taxonomy_review
 where 'private.work_taxonomy_review_outbox_v1'=any(relations)
   and not '${relation}'=any(relations);
 ${all.map(name => original.get(name) + ';').join('\n')}
+revoke all on function private.taxonomy_pending_saved_event_v1() from public, anon, authenticated, service_role;
+grant execute on function private.taxonomy_pending_saved_event_v1() to postgres;
+revoke all on function private.taxonomy_reconcile_pending_reviews_v1(integer) from public, anon, authenticated, service_role;
+grant execute on function private.taxonomy_reconcile_pending_reviews_v1(integer) to postgres;
 create trigger taxonomy_pending_need_save_v1 after insert or update of state on private.ai_task_review_commands for each row execute function private.taxonomy_pending_saved_event_v1();
 create trigger taxonomy_pending_worker_save_v1 after insert on private.worker_ai_saves for each row execute function private.taxonomy_pending_saved_event_v1();
 do $postflight$ begin
