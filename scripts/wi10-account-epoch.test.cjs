@@ -7,12 +7,12 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {createHarness,ROOT}=require('./ux-component-harness.cjs');
 
-function store({restore}){
+function store({restore,restricted=false}){
  const auth={listener:null};
  const timers=[];
  const h=createHarness({
   'src/data/supabaseClient.ts':{supabaseKlijent:()=>({auth:{onAuthStateChange:fn=>{auth.listener=fn;},getSession:()=>restore.promise}})},
-  'src/data/authFailureClasses.ts':{isRestrictedAccountSignal:()=>false,restrictedRefreshRefusal:()=>null},
+  'src/data/authFailureClasses.ts':{isRestrictedAccountSignal:()=>restricted,restrictedRefreshRefusal:()=>null},
   'src/store/povratniCilj.ts':{povratniCilj:{captureSessionCleanup:()=>null,snapshot:async()=>null}},
   react:{useSyncExternalStore:()=>null},
  },{'src/store/sesija.ts':{setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimeout:id=>{if(timers[id-1])timers[id-1].fn=null;}}});
@@ -66,6 +66,21 @@ test('F-314: a late restore never overrides a newer Auth decision',async()=>{
  auth.listener('SIGNED_IN',session('B'));
  restore.resolve({data:{session:session('A')},error:null});await flush();
  assert.equal(s.sesijaSada().user?.id,'B');
+});
+test('a late startup restriction cannot label a different account after its sign-out',async()=>{
+ const restore=deferred();const {s,auth}=store({restore,restricted:true});s.inicijalizujSesiju();
+ auth.listener('SIGNED_IN',session('A'));
+ auth.listener('SIGNED_OUT',null);
+ auth.listener('SIGNED_IN',session('B'));
+ auth.listener('SIGNED_OUT',null);
+ restore.resolve({data:{session:null},error:{code:'user_banned'}});await flush();
+ assert.equal(s.sesijaSada().signOutReason,null,'the initial request belongs to the prior account epoch');
+});
+test('a late startup restriction still explains the original signed-out entry',async()=>{
+ const restore=deferred();const {s,timers}=store({restore,restricted:true});s.inicijalizujSesiju();
+ timers.find(t=>t.ms===8000).fn();
+ restore.resolve({data:{session:null},error:{code:'user_banned'}});await flush();
+ assert.equal(s.sesijaSada().signOutReason?.kind,'RESTRICTED_ACCOUNT');
 });
 test('the three readers use the subscription, not a 100 ms interval',()=>{
  for(const f of ['src/data/agreementRatingsRead.ts','src/data/publicProfileEnrichment.ts','src/data/agreementClientService.ts']){

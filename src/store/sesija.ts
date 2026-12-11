@@ -62,6 +62,7 @@ export function inicijalizujSesiju() {
 
   const supabase = supabaseKlijent();
   const restoreEpoch = trenutna.sessionEpoch;
+  const restoreAccountRevision = trenutna.accountRevision;
 
   // Auth events take precedence over the startup read. Keep the callback
   // synchronous; storage work must not hold up Supabase's event dispatch.
@@ -90,7 +91,7 @@ export function inicijalizujSesiju() {
       ({ data, error }) => {
         settle(error ? null : data.session);
         // A restore whose own refresh the provider refused as restricted says so here, with no SIGNED_OUT of its own.
-        if (error && isRestrictedAccountSignal(error)) noteRestrictedSignOut(error);
+        if (error && isRestrictedAccountSignal(error)) noteRestrictedSignOut(error, restoreAccountRevision);
       },
       () => settle(null),
     );
