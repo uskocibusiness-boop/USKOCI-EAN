@@ -30,11 +30,18 @@ export function NeedPhotos({ needId }: { needId: string; owned?: boolean }) {
   const { user, accountRevision } = useSesija();
   const read = useCallback(() => mediaClientService.readNeedPhotos(needId), [needId]);
   const editor = useOwnedEditor(read);
-  // The photos that could not be read in this visit. Every visit tries them again, so a photo that failed once is not lost for good.
-  const [lost, setLost] = useState<ReadonlySet<string>>(() => new Set());
-  useFocusEffect(useCallback(() => { setLost(previous => previous.size ? new Set() : previous); }, []));
-  const lose = useCallback((assetId: string) => setLost(previous => previous.has(assetId) ? previous : new Set(previous).add(assetId)), []);
-  const all = editor.data?.photos ?? [], photos = all.filter(photo => !lost.has(photo.assetId));
+  // A failed byte read belongs to this account's visit to this task. The same
+  // asset may be published with another task, where it gets a fresh read.
+  const lostScope = `${user?.id}:${accountRevision}:${needId}`;
+  const [lost, setLost] = useState<{ scope: string; ids: ReadonlySet<string> }>(() => ({ scope: lostScope, ids: new Set() }));
+  useFocusEffect(useCallback(() => { setLost(previous => previous.scope === lostScope && !previous.ids.size
+    ? previous : { scope: lostScope, ids: new Set() }); }, [lostScope]));
+  const lose = useCallback((assetId: string) => setLost(previous => {
+    const ids = previous.scope === lostScope ? previous.ids : new Set<string>();
+    return ids.has(assetId) ? previous : { scope: lostScope, ids: new Set(ids).add(assetId) };
+  }), [lostScope]);
+  const all = editor.data?.photos ?? [], currentLost = lost.scope === lostScope ? lost.ids : null;
+  const photos = all.filter(photo => !currentLost?.has(photo.assetId));
   if (!photos.length) {
     const failed = !!editor.error || all.length > 0;
     if (!editor.loading && !failed) return null;
@@ -44,7 +51,7 @@ export function NeedPhotos({ needId }: { needId: string; owned?: boolean }) {
       </T>
       {!editor.loading && failed ? <V2Action compact kind="quiet" label="Pokušajte ponovo" onPress={() => {
         if (editor.error) void editor.refresh();
-        else setLost(new Set());
+        else setLost({ scope: lostScope, ids: new Set<string>() });
       }} /> : null}
     </View>;
   }

@@ -70,6 +70,21 @@ test('if every image fails the gallery offers compact recovery instead of a larg
   await unmount(r);
 });
 
+test('a failed photo in one task does not hide the same asset in the next task', async () => {
+  const reads = [];
+  const h = galleryHarness(async needId => { reads.push(needId); return ok([photos[0]], needId); });
+  h.failBytes(true);
+  const r = await mount(h.NeedPhotos, { needId: 'first-need' });
+  assert.equal(status(r).length, 1, 'the first task hides its failed photo');
+  h.failBytes(false);
+  await RTR.act(async () => r.update(React.createElement(h.NeedPhotos, { needId: 'second-need' })));
+  assert.deepEqual(reads, ['first-need', 'second-need']);
+  assert.equal(status(r).length, 0);
+  assert.equal(pages(r).length, 1, 'a new task must get its own image-read outcome');
+  assert.equal(pages(r)[0].props.context.needId, 'second-need');
+  await unmount(r);
+});
+
 test('late metadata from the previous account cannot create its gallery after account switch', async () => {
   const previous = deferred(), next = deferred(); const reads = [];
   const h = galleryHarness((id, account) => { reads.push([id, account]); return account === 'account-a' ? previous.promise : next.promise; });
