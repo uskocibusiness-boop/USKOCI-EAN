@@ -39,8 +39,6 @@ export function GroupConversationScreen({agreementId,fromInbox=false,initialTarg
   // Focus-scoped reads: no background traffic and no automatic write retries.
   // WI-38: a group message bumps this Agreement's reread hint (Realtime, RLS-checked, no message content), so new
   // messages arrive on the hint; the timer is only a 60 s recovery read for a lost hint or a roster/lifecycle change.
-  const stopHints=subscribeAgreementInvalidations({accountId,accountRevision,sessionEpoch,agreementId,
-   isCurrent:()=>current()&&sesijaSada().sessionEpoch===sessionEpoch,refresh:()=>controller.syncLatest()});
   const syncTimer=setInterval(()=>{if(current())void controller.syncLatest();},GROUP_RECOVERY_SYNC_MS);
   let foreground=!AppState.currentState||AppState.currentState==='active';
   const listener=AppState.addEventListener('change',next=>{
@@ -52,9 +50,21 @@ export function GroupConversationScreen({agreementId,fromInbox=false,initialTarg
    if(!foreground){controller.dispose();owner.current=null;setShownOwner(null);setState(initialGroupState);}
    else setEpoch(x=>x+1);
   });
-  return()=>{stopHints();clearInterval(syncTimer);listener.remove();controller.dispose();if(owner.current===scope){owner.current=null;setShownOwner(null);}if(engine.current===controller){engine.current=null;setShownEngine(null);}setShowPeople(false);setState(initialGroupState);};
- },[agreementId,accountId,accountRevision,sessionEpoch,draftModel,epoch,initialTarget?.groupId,initialTarget?.messageId,initialTarget?.sequence]));
+  return()=>{clearInterval(syncTimer);listener.remove();controller.dispose();if(owner.current===scope){owner.current=null;setShownOwner(null);}if(engine.current===controller){engine.current=null;setShownEngine(null);}setShowPeople(false);setState(initialGroupState);};
+ },[agreementId,accountId,accountRevision,draftModel,epoch,initialTarget?.groupId,initialTarget?.messageId,initialTarget?.sequence]));
  const renderedOwner=shownOwner,controller=shownEngine;
+ // A token renewal changes only the Realtime authorization owner. The active
+ // conversation, its loaded window and unsent draft still belong to the same
+ // account, so replacing the whole controller here would cause a second read.
+ useFocusEffect(useCallback(()=>{
+  if(!renderedOwner||!controller||owner.current!==renderedOwner||engine.current!==controller)return;
+  const current=()=>owner.current===renderedOwner&&engine.current===controller
+   &&!['background','inactive'].includes(AppState.currentState??'')
+   &&sesijaSada().user?.id===accountId&&sesijaSada().accountRevision===accountRevision
+   &&sesijaSada().sessionEpoch===sessionEpoch;
+  return subscribeAgreementInvalidations({accountId,accountRevision,sessionEpoch,agreementId,
+   isCurrent:current,refresh:()=>controller.syncLatest()});
+ },[agreementId,accountId,accountRevision,sessionEpoch,renderedOwner,controller]));
  const current=()=>renderedOwner!==null&&owner.current===renderedOwner&&engine.current===controller&&controller?.snapshot()===state
   &&!['background','inactive'].includes(AppState.currentState ?? '')&&sesijaSada().user?.id===accountId&&sesijaSada().accountRevision===accountRevision;
  const invoke=(method:'refresh'|'older'|'acknowledge'|'managementNext')=>{if(current())void controller?.[method]();};

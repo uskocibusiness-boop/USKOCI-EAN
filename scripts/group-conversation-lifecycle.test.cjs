@@ -9,7 +9,7 @@ const ACCOUNT = id(1), OTHER = id(2), AGREEMENT = id(3), GROUP = id(4);
 const CREATED = '2026-11-10T00:00:00Z';
 
 function harness(options = {}) {
-  const session = { user: { id: ACCOUNT }, accountRevision: 1 };
+  const session = { user: { id: ACCOUNT }, accountRevision: 1, sessionEpoch: 1 };
   const state = { agreementId: AGREEMENT, groupId: GROUP, sendWait: null, sendError: false, storageWait: null,
     storageBeforeWait: null, removeBeforeWait: null, removeError: false, draftBeforeWait: null, draftAckBeforeWait: null,
     draftError: false, draftAckError: false, draftReadWait: null, journalError: false, messages: [], messagesWait: null, receipt: null, markReadError: false, markedCount: null,
@@ -163,6 +163,28 @@ test('group: repeated active event retains the current conversation and typed dr
     assert.equal(h.props().draft, 'Nacrt koji još nije poslat.');
     assert.equal(h.props().state.phase, 'READY');
     assert.equal(h.stored.size, 0, 'an unsent draft is not a command');
+  } finally { await h.close(); }
+});
+
+test('group: token renewal replaces the Realtime listener without reloading the conversation or draft', async () => {
+  const h = harness();
+  try {
+    await h.mount(); await h.type('Nacrt ostaje u otvorenom razgovoru.');
+    const generation = h.props().listKey;
+    const contextReads = h.count('rpc_read_group_context_v5');
+    const messageReads = h.count('rpc_read_group_messages_v5');
+    const first = h.state.hints.at(-1);
+    assert.ok(first && !first.stopped);
+    h.session.sessionEpoch++;
+    await h.render();
+    assert.equal(first.stopped, true, 'old token listener must be retired');
+    assert.equal(h.state.hints.length, 2, 'new token listener owns the same conversation');
+    assert.equal(h.state.hints.at(-1).options.sessionEpoch, h.session.sessionEpoch);
+    assert.equal(h.props().listKey, generation);
+    assert.equal(h.count('rpc_read_group_context_v5'), contextReads);
+    assert.equal(h.count('rpc_read_group_messages_v5'), messageReads);
+    assert.equal(h.props().draft, 'Nacrt ostaje u otvorenom razgovoru.');
+    assert.equal(h.props().state.phase, 'READY');
   } finally { await h.close(); }
 });
 
