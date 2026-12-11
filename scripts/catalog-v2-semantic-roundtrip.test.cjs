@@ -63,16 +63,15 @@ test('V2 JavaScript admits reviewed wording without a lexical veto in full snaps
 test('real V2 SQL reader accepts writer postflight and the next Need/Worker capture preserves binding', async () => {
   const { singlePassCapturePlanV2, singlePassTaxonomyInstructionV2 } = await import('../supabase/functions/_shared/singlePassTaxonomy.mjs');
   const { restorePreparedCatalog } = await import('../supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
-  for (const [purpose, label] of [['NEED_SERVICE', 'Ostalo'], ['WORKER_CAPABILITY', 'Остало']]) {
+  for (const [purpose, label] of [['NEED_SERVICE', 'Ostalo'], ['WORKER_CAPABILITY', 'Остало'],
+    ['NEED_SERVICE', 'C++'], ['WORKER_CAPABILITY', 'Node.js'], ['WORKER_CAPABILITY', 'UI/UX'], ['NEED_SERVICE', 'B2B']]) {
     const db = await fixture();
     try {
       const before = await snapshot(db), d = decision(label);
-      // Direct reviewed capture also isolates the SQL reader regression from JS admission.
-      const result = await apply(db, { schema: 'CATALOG_CAPTURE_V2', purpose,
-        catalogVersion: before.snapshot.version, catalogFingerprint: before.catalogFingerprint,
-        proposals: [{ schema: 'CATALOG_PROPOSAL_V2', version: before.snapshot.version,
-          catalogFingerprint: before.catalogFingerprint, service: label, action: d.action,
-          mode: d.mode, parentId: rootId, path: d.path }] });
+      const create = singlePassCapturePlanV2({ envelope: before, purpose,
+        expectedItems: [{ service: label, mode: d.mode }], decisions: [d] });
+      assert.ok(create, 'the reviewed competence reaches the same SQL writer');
+      const result = await apply(db, create);
       assert.equal(result.createdCount, 1);
       const after = await snapshot(db), categoryId = result.items[0].categoryId;
       assert.equal(result.catalogFingerprint, after.catalogFingerprint);

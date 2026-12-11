@@ -126,8 +126,8 @@ export function singlePassCapturePlan(built, catalog, onReject) {
   return new TextEncoder().encode(JSON.stringify(plan)).length <= 18000 ? plan : null;
 }
 
-// need.category is the owner's human service label. A catalog UUID, a dotted /
-// snake_case key or a code is a technical identifier and never a service name
+// need.category is the owner's human service label. A catalog UUID or the
+// literal wire field name is a technical identifier, never a service name
 // (DEV 05.11.2026: need.category held a category UUID, so the review fell back to
 // an exact-label lookup of that ID and stayed PENDING_CLASSIFICATION).
 // Keep in sync with src/features/ai/intake/intakeReviewReadiness.ts.
@@ -136,9 +136,9 @@ export function humanServiceLabel(value) {
   if (typeof value !== 'string') return null;
   const label = value.trim();
   if (label.length < 3 || label.length > 120 || /[<>{}[\]\\\u0000-\u001f]/u.test(label)) return null;
-  if (TECHNICAL_ID_RE.test(label) || !/\p{L}{2}/u.test(label)) return null;
-  if (/^[\p{L}\d]+(?:[_.:/#][\p{L}\d]+)+$/u.test(label)) return null;
-  if (/^[A-Z\d_-]+$/u.test(label) && /[\d_]/u.test(label)) return null;
+  if (TECHNICAL_ID_RE.test(label) || label === 'need.category' || !/\p{L}/u.test(label)) return null;
+  // Punctuation, capitals and digits also occur in real competences (C++,
+  // Node.js, UI/UX). They cannot classify a label as an internal code.
   return label;
 }
 

@@ -73,15 +73,13 @@ export function workerReviewReady(snapshot: WorkerAiSnapshot, now = Date.now()):
 }
 
 // Same rule as supabase/functions/_shared/singlePassTaxonomy.mjs humanServiceLabel:
-// a catalog UUID, dotted/snake_case key or code is never the owner's service name.
+// reject actual protocol identifiers without guessing from punctuation or capitals.
 const TECHNICAL_ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/iu;
 export function humanServiceLabel(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const label = value.trim();
   if (label.length < 3 || label.length > 120 || /[<>{}[\]\\\u0000-\u001f]/u.test(label)) return null;
-  if (TECHNICAL_ID.test(label) || !/\p{L}{2}/u.test(label)) return null;
-  if (/^[\p{L}\d]+(?:[_.:/#][\p{L}\d]+)+$/u.test(label)) return null;
-  if (/^[A-Z\d_-]+$/u.test(label) && /[\d_]/u.test(label)) return null;
+  if (TECHNICAL_ID.test(label) || label === 'need.category' || !/\p{L}/u.test(label)) return null;
   return label;
 }
 

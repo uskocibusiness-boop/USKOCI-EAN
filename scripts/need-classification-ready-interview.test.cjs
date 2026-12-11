@@ -89,6 +89,7 @@ function needHarness(text, providerOutput, options = {}) {
     if (name === 'rpc_ai_dispatch_need_turn_v2_service') return json(true);
     if (name === 'rpc_taxonomy_fetch_snapshot_v1') {
       if (options.catalogUnavailable) return json({ code: 'CATALOG_UNAVAILABLE' }, 503);
+      if (options.typedCatalog) return json(options.typedCatalog);
       const categories = options.catalog ?? [{ categoryId: id(20), label: 'Fizička pomoć pri selidbi', parentId: null, isLeaf: true, aliases: [], modes: ['ON_SITE'] }];
       return json({ catalogVersion: 17, catalogFingerprint: 'fixture-catalog', count: categories.length, categories });
     }
@@ -375,7 +376,7 @@ test('a technical need.category without a human label is dropped; a stored UUID 
   const dropped = await needHarness(text, provider(text, { assistantMessage: 'Zabeleženo.', dialogue: dialogue('ACK'),
     facts: [fact('need.category', uuid, uuid, text), fact('need.people_needed', 1, '1', text)] })).run();
   assert.deepEqual(dropped.writes[0].args.p_proposals.map(item => item.key), ['need.people_needed']);
-  for (const technical of ['krecenje_i_moleraj', 'need.category', 'CAT_103']) {
+  for (const technical of ['need.category']) {
     const result = await needHarness(text, provider(text, { assistantMessage: 'Zabeleženo.', dialogue: dialogue('ACK'),
       facts: [fact('need.category', technical, technical, text)] })).run();
     assert.deepEqual(result.writes[0].args.p_proposals, [], technical);
@@ -461,13 +462,47 @@ test('client and Edge agree on what is a human service label', () => {
   const client = readiness();
   const edge = sourceLoader({})('supabase/functions/_shared/singlePassTaxonomy.mjs');
   const corpus = ['Izrada herbarijuma', 'statiranje', 'Krečenje i moleraj', 'Časovi francuskog jezika', 'IT podrška', '3D štampa',
+    'C++', 'Node.js', 'UI/UX', 'B2B',
     'Лектура текста', '00000000-0000-4000-8000-000000000103', 'Krečenje 00000000-0000-4000-8000-000000000103',
     'krecenje_i_moleraj', 'need.category', 'CAT_103', '12345', 'ab', '', '   ', 'x'.repeat(121), '<b>Lektura</b>', null, 42];
   for (const value of corpus) assert.equal(client.humanServiceLabel(value), edge.humanServiceLabel(value), String(value));
   assert.equal(edge.humanServiceLabel('00000000-0000-4000-8000-000000000103'), null);
+  assert.equal(edge.humanServiceLabel('need.category'), null);
+  for (const value of ['krecenje_i_moleraj', 'CAT_103'])
+    assert.equal(edge.humanServiceLabel(value), value, 'shape alone does not establish an internal identifier');
   assert.equal(edge.humanServiceLabel(' Izrada herbarijuma '), 'Izrada herbarijuma');
   for (const value of ['Izrada herbarijuma', '00000000-0000-4000-8000-000000000103', ''])
     assert.equal(client.serviceConfirmationQuestion(value), edge.serviceConfirmationQuestion(value));
+});
+
+test('typed Need keeps named technologies through the real handler and client pending state', async () => {
+  const client = readiness();
+  for (const label of ['C++', 'Node.js', 'UI/UX', 'B2B']) {
+    const text = `Potrebna mi je pomoć za ${label}.`;
+    const typedCatalog = { schema: 'CATALOG_TREE_V2', catalogFingerprint: 'a'.repeat(64),
+      snapshot: { version: 17, rootId: id(20), nodes: [
+        { id: id(20), parentId: null, kind: 'ROOT', label: 'USKOČI', modes: [] },
+        { id: id(30), parentId: id(20), kind: 'SERVICE', label, modes: ['REMOTE'] },
+      ] } };
+    const output = provider(text, { dialogue: dialogue('ACK'),
+      facts: [fact('need.category', label, label, text)],
+      taxonomyDecisions: [{ service: label, mode: 'REMOTE', action: 'REUSE_EXISTING',
+        categoryId: id(30), parentId: '', path: [], ambiguityPrompt: '' }] });
+    const result = await needHarness(text, output, { typedCatalog, activeFacts: facts([
+      ['need.task_geography', { mode: 'REMOTE' }], ['need.handoff', { required: false }],
+    ]) }).run();
+    assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify(result.logs));
+    assert.equal(result.provider.length, 1);
+    assert.equal(result.writes.length, 1);
+    const write = result.writes[0];
+    assert.equal(write.name, 'rpc_ai_complete_need_turn_with_first_plan_service', label);
+    assert.equal(write.args.p_proposals.find(item => item.key === 'need.category')?.value, label);
+    assert.equal(write.args.p_taxonomy_plan.schema, 'CATALOG_CAPTURE_V2');
+    assert.equal(write.args.p_taxonomy_plan.proposals[0].categoryId, id(30));
+    assert.equal(client.humanServiceLabel(label), label);
+    assert.equal(client.taskReviewPreparationMessage({ classificationState: 'PENDING_CLASSIFICATION', missingRequired: [] }, conversation(label)),
+      'Povezivanje usluge još nije potvrđeno. Proverite stanje; nije potrebno da ponavljate opis.');
+  }
 });
 
 test('one mixed task preserves both allowed scopes and sends one complete canonical plan in one Gemini call', async () => {
