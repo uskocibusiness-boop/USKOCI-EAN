@@ -1,13 +1,14 @@
-"""Apply SQL candidates in order on the lab, one transaction each; report the first failure.
+"""Apply reviewed SQL files on a disposable local lab, one transaction each.
+
+SOURCE_ONLY fences are never stripped. A fenced candidate must be composed into
+a separately reviewed final package before execution on any database.
 Usage: python3 -I compose.py <dsn> <file>..."""
 import re, sys
 import psycopg
 
 dsn, files = sys.argv[1], sys.argv[2:]
-fence = re.compile(r"^DO \$(\w+)\$ BEGIN RAISE EXCEPTION '[A-Z0-9_]+'; END;? \$\1\$;\s*$", re.M)
 for path in files:
     sql = open(path).read()
-    sql = fence.sub('', sql)
     sql = re.sub(r'^\s*BEGIN\s*;\s*$', '', sql, count=1, flags=re.M)
     sql = re.sub(r'^\s*(COMMIT|ROLLBACK)\s*;\s*$', '', sql, flags=re.M)
     conn = psycopg.connect(dsn)
