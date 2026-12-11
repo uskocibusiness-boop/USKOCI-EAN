@@ -21,7 +21,7 @@ import { createResearchDeadline } from '../_shared/researchDeadline.ts';
 import { readWorkerServiceModeContext, workerServiceModeSchema, workerServiceModeInstruction, workerProviderCapacitySchema, workerProviderCapacityInstruction, readWorkerProviderCapacityContext, workerProviderCapacityPromptContext, bindWorkerProviderCapacityProposals, workerProviderCapacityFailureMessage } from '../_shared/workerServiceModeContext.mjs';
 import { workerAreaFailureReply } from '../_shared/workerAreaAdmission.mjs';
 import { technicalResultReply } from '../_shared/technicalResultReply.ts';
-import { workerAreaRequestSchema, parseWorkerAreaRequests, resolveWorkerAreas } from '../_shared/workerAreaResolver.mjs';
+import { workerAreaRequestSchema, resolveWorkerAreas } from '../_shared/workerAreaResolver.mjs';
 import { restorePreparedCatalog, preparedCatalogEnvelope, loadFullCatalogTree, buildWorkerFullTreeTaxonomyProposals, runInBackground, getUnconsumedClarificationHint, storeClarificationHint, consumeClarificationHint } from '../_shared/backgroundTaxonomyArchitect.mjs';
 import { INTERVIEW_INTENT_HEADER, INTERVIEW_INTENT_CAPABILITY, withConversationIntentSchema,
   takeConversationIntent, intentAllowsDomain, guardInterviewIntentOutput, conversationIntentHint,
@@ -92,7 +92,6 @@ export function parseWorkerOutput(raw: unknown) {
     || !['ALLOW','CLARIFY','REVIEW','BLOCK'].includes(value.safety) || !object(value.patch)
     || Object.keys(value.patch).some(k => !['displayName','bio','areaRequests'].includes(k))
     || new TextEncoder().encode(JSON.stringify(value)).byteLength > 131072) throw new Error('WORKER_AI_OUTPUT_INVALID');
-  if(Object.hasOwn(value.patch,'areaRequests'))parseWorkerAreaRequests(value.patch.areaRequests);
   return value;
 }
 
@@ -469,15 +468,15 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
             output=services.output; serviceChangesValid=services.valid;
             if(!serviceChangesValid) { serviceModeChangesJson='[]'; taxonomyDecisions=[]; }
             // Availability is retired; no legacy calendar mutations or follow-up questions.
-            // Area requests were admitted by parseWorkerOutput and are resolved
-            // once below. Description-only turns cannot propose an area edit.
+            // The area resolver validates its own field below, so an invalid
+            // area cannot erase another independently admitted profile edit.
+            // Description-only turns cannot propose an area edit.
           }
         } catch (error) {
           // Closed diagnostics distinguish a completed paid response from a
           // rejected local shape. Never log raw errors, keys, values or quotes;
           // this does not normalize output, grant a retry or acknowledge a save.
           const code=outputStage==='JSON' ? 'JSON_SYNTAX'
-            : outputStage==='OUTPUT' && error instanceof Error && error.message==='WORKER_AREA_INVALID' ? 'AREA_SHAPE'
             : outputStage==='OUTPUT' && error instanceof Error && error.message==='WORKER_AI_OUTPUT_INVALID'
               ? 'OUTPUT_SHAPE' : 'GATE_FAILED';
           try { console.warn('WORKER_OUTPUT_GATE',outputStage,code); } catch { /* Diagnostics cannot change the outcome. */ }

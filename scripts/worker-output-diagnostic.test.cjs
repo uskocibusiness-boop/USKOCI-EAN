@@ -40,7 +40,7 @@ function privateLogsAbsent(result) {
   for (const row of gates(result)) {
     assert.equal(row.length, 3);
     assert.ok(['JSON', 'INTENT', 'OUTPUT', 'SERVICES', 'AVAILABILITY', 'AREA'].includes(row[1]));
-    assert.ok(['JSON_SYNTAX', 'AREA_SHAPE', 'OUTPUT_SHAPE', 'GATE_FAILED'].includes(row[2]));
+    assert.ok(['JSON_SYNTAX', 'OUTPUT_SHAPE', 'GATE_FAILED'].includes(row[2]));
   }
 }
 
@@ -67,17 +67,31 @@ test('Worker diagnostic: top-level output rejection logs only a closed stage and
   assert.ok(result.logs.some(row => row[0] === 'AI_PHASE_MS' && row[1] === 'PROVIDER' && row[3] === 'SUCCEEDED'));
 });
 
-test('Worker diagnostic: empty areaRequests remains invalid and is not normalized into a save', async () => {
-  const result = await run(providerWorker('WORKER_AREA', TEXT, { patch: { areaRequests: [] }, taxonomyDecisions: [], serviceModeChangesJson: '[]' }));
-  rejectedAfterOneDispatch(result, ['WORKER_OUTPUT_GATE', 'OUTPUT', 'AREA_SHAPE']);
+test('Worker diagnostic: empty areaRequests remains invalid while another edit can complete', async () => {
+  const result = await run(providerWorker('WORKER_AREA', TEXT, {
+    patch: { displayName: 'Ana', areaRequests: [] }, taxonomyDecisions: [], serviceModeChangesJson: '[]' }),
+  { correctionReply: 'Područje nije potvrđeno. Koja mesta ste mislili?' });
+  assert.equal(result.events.at(-1).kind, 'final');
+  assert.equal(result.writes.length, 1);
+  assert.deepEqual(result.writes[0].args.p_output.patch, { displayName: 'Ana' });
+  assert.equal(result.writes[0].args.p_output.safety, 'CLARIFY');
+  assert.equal(result.calls.some(call => /locationiq/i.test(call.url)), false);
+  assert.deepEqual(gates(result), []);
+  privateLogsAbsent(result);
 });
 
 test('Worker diagnostic: malformed area with private content never reaches logs or geocoding', async () => {
   const result = await run(providerWorker('WORKER_AREA', TEXT, { patch: {
     areaRequests: [{ kind: 'CITY', countryCode: 'RS', query: PRIVATE, radiusKm: null, [PRIVATE_KEY]: PRIVATE }] },
-    taxonomyDecisions: [], serviceModeChangesJson: '[]' }));
-  rejectedAfterOneDispatch(result, ['WORKER_OUTPUT_GATE', 'OUTPUT', 'AREA_SHAPE']);
+    taxonomyDecisions: [], serviceModeChangesJson: '[]' }),
+  { correctionReply: 'Područje nije potvrđeno. Koja mesta ste mislili?' });
+  assert.equal(result.events.at(-1).kind, 'final');
+  assert.equal(result.writes.length, 1);
+  assert.deepEqual(result.writes[0].args.p_output.patch, {});
+  assert.equal(result.writes[0].args.p_output.safety, 'CLARIFY');
   assert.equal(result.calls.some(call => /locationiq/i.test(call.url)), false);
+  assert.deepEqual(gates(result), []);
+  privateLogsAbsent(result);
 });
 
 test('Worker diagnostic: retired calendar intent never reaches the writer or private logs', async () => {

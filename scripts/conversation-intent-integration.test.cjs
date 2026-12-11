@@ -706,6 +706,22 @@ test('Worker actual Edge: rejected new service cannot receive a capacity declara
   assert.equal(result.calls.filter(call => call.name.endsWith(':streamGenerateContent')).length, 1);
 });
 
+test('Worker actual Edge: invalid area shape keeps an independent name edit', async () => {
+  const text = 'Ime neka bude Ana. Radiću u više mesta.';
+  const result = await handlerHarness('WORKER', text, providerWorker('WORKER_AREA', text, {
+    patch: { displayName: 'Ana', areaRequests: [] },
+    serviceModeChangesJson: '[]', taxonomyDecisions: [],
+  }), { singlePass: true, skills: [], correctionReply: 'Područje nije prihvaćeno. Koja mesta ste mislili?' }).run();
+  assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify({ events: result.events, logs: result.logs }));
+  assert.equal(result.writes.length, 1);
+  assert.equal(result.writes[0].args.p_output.safety, 'CLARIFY');
+  assert.deepEqual(result.writes[0].args.p_output.patch, { displayName: 'Ana' });
+  assert.equal(result.writes[0].args.p_output.assistantMessage, 'Područje nije prihvaćeno. Koja mesta ste mislili?');
+  assert.equal(result.calls.some(call => /locationiq/i.test(call.url)), false);
+  assert.equal(result.calls.filter(call => call.name.endsWith(':streamGenerateContent')).length, 1);
+  assert.equal(result.calls.filter(call => call.name.endsWith(':generateContent')).length, 1);
+});
+
 test('Worker actual Edge: catalog clarification preserves Gemini’s complete reply and admitted service edit',async()=>{
   const text='Nudim pomoć pri selidbi na lokaciji, ali nemam kombi.';
   const service='Fizička pomoć pri selidbi';
