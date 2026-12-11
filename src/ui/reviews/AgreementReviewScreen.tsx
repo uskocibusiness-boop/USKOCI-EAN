@@ -76,7 +76,11 @@ export function AgreementReviewScreen({ agreementId, accountId, accountRevision,
   useEffect(() => {
     activeRef.current = true;
     const subscription = AppState.addEventListener('change', state => {
-      activeRef.current = state === 'active'; setForeground(activeRef.current); setResumeRequired(true);
+      const nextActive = state === 'active';
+      if (activeRef.current === nextActive) return;
+      activeRef.current = nextActive;
+      setForeground(nextActive);
+      setResumeRequired(true);
     });
     return () => { subscription.remove(); activeRef.current = false; };
   }, []);

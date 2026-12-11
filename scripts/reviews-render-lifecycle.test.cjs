@@ -112,3 +112,29 @@ test('review header follows the current target while its participant read is pen
     assert.equal(displayed().name, 'New person');
   } finally { await unmount(r); }
 });
+
+test('review screen refreshes after a real background return, not duplicate active signals', async () => {
+  let onState, reads = 0;
+  const workspace = { data: { eligible: false, review: null, targetAccountId: B, commentPolicy: null }, loading: false,
+    busy: false, error: null, uncertain: false, saved: false, refresh: async () => { reads++; }, save: async () => {} };
+  const h = createHarness({
+    'react-native': { AppState: { addEventListener: (_event, callback) => { onState = callback; return { remove: () => {} }; } } },
+    'expo-router': { router: { canGoBack: () => false, replace: () => {} } },
+    'src/hooks/useOwnedEditor.ts': { useOwnedEditor: () => workspace },
+    'src/data/reviewCommentsClientService.ts': { reviewCommentsClientService: {} },
+    'src/data/needDetailPresentation.ts': { readableTitle: value => value },
+    'src/data/serverReceipt.ts': { failure: () => ({ ok: false }) },
+    'src/lib/idempotencija.ts': { noviUuidZahtevId: () => 'request' },
+    'src/ui/reviews/AgreementReviewPresentation.tsx': { AgreementReviewPresentation: props => React.createElement('ReviewPresentation', props) },
+  });
+  const { AgreementReviewScreen } = h.load('src/ui/reviews/AgreementReviewScreen.tsx');
+  const r = await mount(AgreementReviewScreen, { agreementId: 'agreement', accountId: A, accountRevision: 1 });
+  try {
+    await RTR.act(async () => onState('active'));
+    await RTR.act(async () => onState('active'));
+    assert.equal(reads, 0, 'the unchanged foreground must not repeat the context RPC');
+    await RTR.act(async () => onState('background'));
+    await RTR.act(async () => onState('active'));
+    assert.equal(reads, 1, 'a real return checks the current review authority');
+  } finally { await unmount(r); }
+});
