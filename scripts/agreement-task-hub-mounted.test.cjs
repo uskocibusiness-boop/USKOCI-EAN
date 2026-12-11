@@ -1,0 +1,90 @@
+'use strict';
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { React, RTR, createHarness, mount, unmount } = require('./ux-component-harness.cjs');
+
+const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const A = id(1), B = id(2), TASK = id(3), COMPLETE = id(4), PERIOD = id(5), CANCELLED = id(6);
+const party = (accountId, role, self, name) => ({ id: accountId, profilId: null, ime: name,
+  inicijali: name.slice(0, 2).toUpperCase(), uloga: role, mesta: 1, viSte: self, telefon: null });
+const row = (agreementId, state, name, accountId = A) => ({ id: agreementId, naslov: 'Selidba', stanje: state,
+  rezim: 'DALJINSKI', izvor: { zadatakId: TASK, prijavaId: null }, verzija: 1,
+  ucesnici: [party(accountId, 'narucilac', true, 'Vlasnik'), party(id(20 + Number(agreementId.slice(-1))), 'uskocer', false, name)],
+  putanjaTekst: 'Na daljinu', vremeTekst: 'Po dogovoru', cena: { prikaz: '1.200 RSD' }, osnovaCene: 'TOTAL',
+  pokrivenost: { ukupno: 3, popunjeno: 2, preostalo: 1, udeo: 0.67 }, ocenaMoguca: false, izmenaCeka: null,
+  prihvacenObim: 'Nošenje', problemOtvoren: false, radnje: { mozePotvrditiZavrsetak: state === 'AWAITING_REQUESTER',
+    mozeOznacitiZavrsetak: false }, prihvacenPocetak: null });
+
+test('task hub keeps card actions, cancellation and period ownership across an account refresh', async () => {
+  let account = A, revision = 1, snapshot = { user: { id: A }, accountRevision: 1 };
+  const listeners = new Set(), navigation = [], periodReads = [];
+  let items = [row(COMPLETE, 'AWAITING_REQUESTER', 'Radnik A'), row(PERIOD, 'CONFIRMED', 'Radnik B'),
+    row(CANCELLED, 'CANCELLED', 'Radnik C')];
+  const source = { mojiDogovoriStrana: async () => ({ items, nextCursor: null }),
+    potreba: async () => ({ id: TASK, opis: 'Nošenje' }), prijaveZaPotrebu: async () => [] };
+  const router = { navigate: route => navigation.push(route), replace: route => navigation.push(route),
+    back: () => navigation.push('back'), canGoBack: () => false };
+  const h = createHarness({
+    'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
+    'expo-router': { useRouter: () => router, useFocusEffect: fn => React.useEffect(fn, [fn]) },
+    'src/store/sesija.ts': { sesijaSada: () => snapshot,
+      useSesija: () => React.useSyncExternalStore(fn => { listeners.add(fn); return () => listeners.delete(fn); }, () => snapshot, () => snapshot) },
+    'src/store/uloga.ts': { izvorSada: () => source, useIzvor: () => source },
+    'src/data/ownAgreementGroupsPage.ts': { readOwnAgreementTask: async () => items },
+    'src/data/applicationDeclineClientService.ts': { declineApplication: async () => ({ ok: false }) },
+    'src/data/agreementPeriodClientService.ts': { readMyAgreementPeriods: async (_from, _to, _signal, owner) => {
+      periodReads.push(owner.accountId); return { ok: true, podatak: [] }; } },
+    'src/data/agreementCancellationClientService.ts': { agreementCancellationService: { read: async () => ({ ok: true,
+      podatak: { [CANCELLED]: { reason: 'Dogovor otkazan' } } }) }, cancellationOf: (value, agreementId) => value[agreementId] },
+    'src/data/publicProfileClientService.ts': { publicProfileClientService: { javniProfili: async () => [], javniProfil: async () => null } },
+    'src/ui/agreements/agreementListModel.ts': { agreementAttention: () => null, agreementChip: item => item.stanje,
+      awaitsMyConfirmation: () => false, awaitsMyRating: () => false, cancellationDetailsOf: value => value,
+      cancellationLine: details => details.reason },
+    'src/ui/v2/AgreementPresentation.tsx': { isNoTermText: () => true },
+    'src/ui/v2/TaskFace.tsx': { ratingWords: () => null },
+    'src/ui/agreements/AgreementStatusChip.tsx': { AgreementStatusChip: () => null },
+    'src/ui/agreements/ApplicationSwipeCard.tsx': { ApplicationSwipeCard: () => null },
+    'src/ui/agreements/TaskTabs.tsx': { TaskTopBar: p => React.createElement('TaskTopBar', p) },
+    'src/ui/agreements/MyPeriodSheet.tsx': { MyPeriodSheet: p => React.createElement('MyPeriodSheet', p), periodLine: () => 'Moj termin' },
+    'src/ui/v2/detail/TaskDecision.tsx': { TaskDecisionTitle: p => React.createElement('TaskDecisionTitle', p) },
+    'src/ui/system/FactRow.tsx': { FACT_ROW_ART: 26, FactRow: p => React.createElement('FactRow', p) },
+    'src/ui/system/StateView.tsx': { StateView: p => React.createElement('StateView', p) },
+    'src/ui/system/ScreenChrome.tsx': { ChromeIconButton: p => React.createElement('ChromeIconButton', p) },
+    'src/ui/system/ActionSheet.tsx': { ActionSheet: p => React.createElement('ActionSheet', p) },
+    'src/ui/system/PublicProfileSheet.tsx': { PublicProfileSheet: p => React.createElement('PublicProfileSheet', p) },
+    'src/ui/media/ContextPhotos.tsx': { ProfilePhoto: p => React.createElement('ProfilePhoto', p) },
+    'src/ui/location/LocationMapPreview.tsx': { LocationMapPreview: () => null },
+    'src/ui/AgreementPrivateLocation.tsx': { AgreementPrivateLocation: () => null },
+    'src/ui/groups/GroupConversationScreen.tsx': { GroupConversationScreen: () => null },
+  });
+  h.native.AppState = { currentState: 'active' };
+  const Hub = h.load('src/ui/agreements/AgreementTaskHub.tsx').AgreementTaskHub;
+  const find = (tree, type) => tree.root.findAllByType(type);
+  const tree = await mount(Hub, { needId: TASK, role: 'narucilac', title: 'Selidba', initialPane: 'agreed' });
+  assert.deepEqual(periodReads, [A]);
+  assert.equal(find(tree, 'MyPeriodSheet').length, 0);
+  const cancellation = tree.root.findAll(n => typeof n.type === 'string' && n.props.testID === 'task-person-cancellation');
+  assert.equal(cancellation.length, 1);
+  assert.ok(cancellation[0].props.children.includes('Dogovor otkazan'));
+  const addPeriod = tree.root.findAll(n => n.props.accessibilityLabel === 'Dodajte u raspored')[0];
+  assert.ok(addPeriod);
+  const oldPeriodPress = addPeriod.props.onPress;
+  await RTR.act(async () => oldPeriodPress());
+  assert.equal(find(tree, 'MyPeriodSheet')[0].props.account.accountId, A);
+  await RTR.act(async () => find(tree, 'MyPeriodSheet')[0].props.onClose());
+
+  await RTR.act(async () => { account = B; revision++; snapshot = { user: { id: account }, accountRevision: revision };
+    items = [row(COMPLETE, 'AWAITING_REQUESTER', 'Radnik A', B), row(PERIOD, 'CONFIRMED', 'Radnik B', B),
+      row(CANCELLED, 'CANCELLED', 'Radnik C', B)];
+    for (const listener of listeners) listener(); });
+  assert.deepEqual(periodReads, [A, B]);
+  await RTR.act(async () => oldPeriodPress());
+  assert.equal(find(tree, 'MyPeriodSheet').length, 0, 'old account period callback is retired');
+  const complete = tree.root.findAll(n => n.props.label === 'Potvrdite završetak')[0];
+  assert.ok(complete);
+  await RTR.act(async () => complete.props.onPress());
+  assert.deepEqual(navigation, [{ pathname: '/dogovor/[id]', params: { id: COMPLETE, action: 'complete' } }]);
+  await RTR.act(async () => find(tree, 'TaskTopBar')[0].props.onBack());
+  assert.equal(navigation.length, 1, 'a second navigation is fenced');
+  await unmount(tree);
+});

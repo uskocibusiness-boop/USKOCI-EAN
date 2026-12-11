@@ -205,10 +205,10 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
     focused.current = true; setShownFocused(true); navigating.current = false; void load();
     return () => { focused.current = false; setShownFocused(false); generation.current++; profileRequest.current++; groupRead.current?.abort(); groupRead.current = null; periodRead.current?.abort(); periodRead.current = null; };
   }, [load]));
-  const go = (action: () => void) => {
+  const go = useCallback((action: () => void) => {
     if (!focused.current || navigating.current || AppState.currentState !== 'active') return;
     navigating.current = true; action();
-  };
+  }, []);
   const items = loaded && 'items' in loaded ? loaded.items : null;
   const openPeriod = (id: string) => {
     if (!focused.current || AppState.currentState !== 'active' || !owns(generation.current, user?.id)) return;
@@ -313,7 +313,8 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
     const first = summary?.people[0]?.agreement ?? items?.[0];
     const amount = first?.cena.prikaz, mixed = summary?.priceText === MIXED;
     const approx = need?.priblizno ?? null;
-    const card = (person: AgreementTaskPerson, removable: boolean, facts = true) => <PersonCard key={person.agreementId} person={person} owner={owner} facts={facts}
+    // Render card elements once; their ref-backed actions run only on press. A Dogovor may contain several people.
+    const cards = new Map(people.map(person => [person, <PersonCard key={`${person.agreementId}:${person.accountId}`} person={person} owner={owner} facts={pane !== 'overview'}
       onComplete={() => go(() => router.navigate({ pathname: '/dogovor/[id]', params: { id: person.agreementId, action: 'complete' } }))}
       onRate={() => go(() => router.navigate({ pathname: '/oceni-dogovor', params: { agreementId: person.agreementId } }))}
       remote={summary?.remote ?? false} place={summary?.placeText ?? ''} now={now} rating={ratingOf(person.profileId)} onProfile={() => openProfile(person.profileId)}
@@ -323,10 +324,10 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
       onMessage={() => openAgreement(person.agreementId, 'poruke')}
       period={periods?.get(person.agreementId.toLowerCase()) ?? null} periodError={periodError}
       onPeriod={person.agreement.stanje === 'CONFIRMED' && (periodSnapshot || periodError) ? () => openPeriod(person.agreementId) : undefined}
-      onMore={removable && isLiveAgreement(person.agreement) ? () => setMenuFor(person) : undefined}
+      onMore={pane === 'agreed' && isLiveAgreement(person.agreement) ? () => setMenuFor(person) : undefined}
       cancelled={person.agreement.stanje === 'CANCELLED' && cancellations
         ? (() => { const details = cancellationDetailsOf(cancellationOf(cancellations.value, person.agreementId), person.name); return details ? cancellationLine(details, now) : null; })()
-        : null} />;
+        : null} />]));
     body = <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
       {heading}
       {pane === 'overview' && summary ? <View style={s.overview}>
@@ -357,7 +358,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
             <T variant="meta" tone="muted">Približno mesto, oko 200 m. Tačna adresa se vidi posle Dogovora.</T>
           </View> : null}
         {/* A worker's Dogovor: the task owner, the message, "···" and the next step stand right here (owner, 25.11.2026). */}
-        {!owner && live[0] ? card(live[0], false, false) : live.length ? <Press accessibilityRole="button" accessibilityLabel={`${owner ? 'Dogovoreno sa' : 'Objavio zadatak'}: ${live.map(person => person.name).join(', ')}`}
+        {!owner && live[0] ? cards.get(live[0]) : live.length ? <Press accessibilityRole="button" accessibilityLabel={`${owner ? 'Dogovoreno sa' : 'Objavio zadatak'}: ${live.map(person => person.name).join(', ')}`}
           accessibilityHint={owner ? 'Otvara dogovorene osobe.' : 'Otvara profil i ocene.'}
           onPress={() => owner ? setPane('agreed') : openProfile(live[0].profileId)} style={s.peopleRow}>
           <View style={s.peopleCopy}>
@@ -370,10 +371,10 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
         </Press> : <T variant="note" tone="muted">{owner ? 'Još niko nije izabran. Pogledajte prijave.' : 'Podaci o naručiocu nisu dostupni.'}</T>}
       </View> : null}
       {pane === 'agreed' ? <View style={s.list}>
-        {live.length ? live.map(person => card(person, true))
+        {live.length ? live.map(person => cards.get(person))
           : <StateView compact art="agreements" title={owner ? 'Još nema dogovorenih osoba' : 'Dogovor nije aktivan'}
             body={owner ? 'Prevucite prijavu udesno da izaberete osobu.' : 'Ranije saradnje su ispod.'} />}
-        {earlier.length ? <><T variant="label" tone="muted" style={s.earlierTitle}>Ranije</T>{earlier.map(person => card(person, false))}</> : null}
+        {earlier.length ? <><T variant="label" tone="muted" style={s.earlierTitle}>Ranije</T>{earlier.map(person => cards.get(person))}</> : null}
       </View> : null}
       {pane === 'applications' ? <View style={s.list}>
         {!apps ? <StateView skeleton={{ rows: 2, face: true }} title="Učitavamo prijave…" body="Proveravamo ko se prijavio." />
