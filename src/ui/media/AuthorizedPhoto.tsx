@@ -97,22 +97,31 @@ export function AuthorizedPhoto(p: { assetId: string; needId?: string; profileId
     })();
   }, [binding, current, fail, ownsVisit, scope, canRemember, profileKey, p.assetId, p.needId, p.profileId, p.caseId, p.agreementId, p.messageId]);
   useFocusEffect(useCallback(() => {
-    const visit = {}; active.current = visit;
-    const sessionKnown = canRemember ? inMemoryPhotoCache.get(binding) : undefined;
-    if (sessionKnown) {
-      const attempt: PhotoAttempt = { visit, binding, abort: new AbortController(), phase: 'image' };
-      request.current = attempt;
-      setState({ attempt, uri: sessionKnown });
-    } else {
-      setState(null);
-      read(visit);
-    }
-    return () => {
-      if (active.current !== visit) return;
+    const activate = () => {
+      if (active.current || AppState.currentState === 'background' || AppState.currentState === 'inactive') return;
+      const visit = {}; active.current = visit;
+      const sessionKnown = canRemember ? inMemoryPhotoCache.get(binding) : undefined;
+      if (sessionKnown) {
+        const attempt: PhotoAttempt = { visit, binding, abort: new AbortController(), phase: 'image' };
+        request.current = attempt;
+        setState({ attempt, uri: sessionKnown });
+      } else {
+        setState(null);
+        read(visit);
+      }
+    };
+    const retire = () => {
+      if (!active.current) return;
       active.current = null; request.current?.abort.abort(); request.current = null;
-      // Leaving the screen draws what an out-of-focus render drew before: no attempt of this visit (WI-40: the render reads state, not refs).
+      // A private image remains mounted while the app switches away. Remove its visible bytes as well as the cache;
+      // coming back without navigation focus must authorize them again.
       setState(null);
     };
+    activate();
+    const subscription = canRemember ? null : AppState.addEventListener('change', value => {
+      if (value === 'active') activate(); else retire();
+    });
+    return () => { subscription?.remove(); retire(); };
   }, [binding, read, canRemember]));
   // The attempt in state is the current one: it is replaced together with `request` and cleared on leaving (WI-40).
   const shown = state && !state.attempt.abort.signal.aborted && state.attempt.binding === binding ? state : null;

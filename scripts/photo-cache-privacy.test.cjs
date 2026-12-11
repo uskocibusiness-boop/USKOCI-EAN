@@ -52,6 +52,7 @@ test('a decoded image failure is read again after gallery retry while unrelated 
       return { ok: true, podatak: { bytes: new Uint8Array([255,216,255,217]).buffer } };
     } } },
   });
+  h.stubs['react-native'] = { ...h.native, AppState: { currentState: 'active', addEventListener: () => ({ remove() {} }) } };
   const { AuthorizedPhoto } = h.load('src/ui/media/AuthorizedPhoto.tsx');
   const failedProps = { assetId: 'failed', needId: 'need', label: 'Fotografija zadatka' };
   const otherProps = { assetId: 'other', needId: 'need', label: 'Druga fotografija zadatka' };
@@ -86,6 +87,7 @@ for (const privateContext of [{ agreementId: 'agreement', messageId: 'message' }
           : { ok: false, kod: 'MEDIA_NOT_FOUND', poruka: 'Fotografija nije dostupna.' };
       } } },
     });
+    h.stubs['react-native'] = { ...h.native, AppState: { currentState: 'active', addEventListener: () => ({ remove() {} }) } };
     const { AuthorizedPhoto } = h.load('src/ui/media/AuthorizedPhoto.tsx');
     const props = { assetId: 'asset', label: 'Privatna fotografija', own: true, ...privateContext };
     let r = await mount(AuthorizedPhoto, props);
@@ -95,3 +97,39 @@ for (const privateContext of [{ agreementId: 'agreement', messageId: 'message' }
     await unmount(r);
   });
 }
+
+test('private photo leaves the mounted screen in background and rechecks access on foreground', async () => {
+  const listeners = new Set();
+  const AppState = { currentState: 'active', addEventListener: (_event, listener) => {
+    listeners.add(listener); return { remove: () => listeners.delete(listener) };
+  } };
+  const go = async state => RTR.act(async () => {
+    AppState.currentState = state;
+    for (const listener of [...listeners]) listener(state);
+  });
+  const session = { user: { id: 'owner' }, accountRevision: 1 };
+  let reads = 0, allowed = true;
+  const h = createHarness({
+    'expo-router': { useFocusEffect: cb => React.useEffect(cb, [cb]) },
+    'expo-image': { Image: 'ExpoImage' },
+    'src/store/sesija.ts': { sesijaSada: () => session, useSesija: () => session },
+    'src/data/supabaseClient.ts': { supabaseKlijent: () => { throw Error('unexpected direct transport'); } },
+    'src/data/mediaClientService.ts': { mediaClientService: { readMedia: async () => {
+      reads++;
+      return allowed ? { ok: true, podatak: { bytes: new Uint8Array([255,216,255,217]).buffer } }
+        : { ok: false, kod: 'MEDIA_NOT_FOUND', poruka: 'Fotografija nije dostupna.' };
+    } } },
+  });
+  h.stubs['react-native'] = { ...h.native, AppState };
+  const { AuthorizedPhoto } = h.load('src/ui/media/AuthorizedPhoto.tsx');
+  const tree = await mount(AuthorizedPhoto, { assetId: 'asset', agreementId: 'agreement', messageId: 'message', label: 'Privatna fotografija' });
+  assert.equal(reads, 1);
+  assert.equal(tree.root.findAllByType('ExpoImage').length, 1);
+  await go('background');
+  assert.equal(tree.root.findAllByType('ExpoImage').length, 0, 'mounted private bytes are removed in the app switcher');
+  allowed = false;
+  await go('active');
+  assert.equal(reads, 2, 'return without navigation still asks the server for access');
+  assert.equal(tree.root.findAllByType('ExpoImage').length, 0, 'revoked photo is not shown again');
+  await unmount(tree);
+});
