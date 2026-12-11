@@ -102,15 +102,19 @@ test('expense EUR with separate RSD task price does not corrupt task amount', ()
   assert.equal(entries(out).find(x => x.key === 'need.price_rsd')?.value, 2000);
   assert.equal(out.priceRetraction, undefined);
 });
-test('plain 2 workers do not silently become a price', () => {
-  const out = run(turn('Trebaju mi 2 radnika', [['need.price_rsd',2], ['need.people_needed',2]]),
-    'Trebaju mi 2 radnika', [], [], time);
+test('a typed headcount update preserves price instead of making the server classify the number', () => {
+  const out = run(turn('Trebaju Vam 3 osobe.', [['need.people_needed',3]]),
+    'Trebaju mi 3 radnika', [], knownPrice('HOURLY'), time);
   assert.equal(entries(out).some(x => x.key === 'need.price_rsd'), false);
-  assert.equal(entries(out).find(x => x.key === 'need.people_needed')?.value, 2);
+  assert.equal(entries(out).find(x => x.key === 'need.people_needed')?.value, 3);
+  assert.equal(sandbox.effectiveNeedFacts(knownPrice('HOURLY'),out).get('need.price_rsd'),1200);
 });
 test('prompt does not instruct Gemini to store EUR as a RSD fact', () => {
   assert.doesNotMatch(source, /store the exact stated amount \(50\)/);
   assert.match(source, /never store the foreign numeral or an unconfirmed conversion/i);
+  assert.match(source, /An amount-only correction keeps the known basis, headcount and schedule: propose only need.price_rsd/);
+  assert.match(source, /Change need.price_basis only when the user changes that unit/);
+  assert.match(source, /a headcount\/date\/time is not a price/);
 });
 
 const knownPrice = basis => [
@@ -120,36 +124,51 @@ const knownPrice = basis => [
   {fact_key:'need.people_needed',fact_value:2,status:'CONFIRMED'},
 ];
 for(const [text,basis] of [['Promeni na 1.500.','HOURLY'],['Промени на 1.500.','PER_PERSON'],['Povećaj cenu na 1500.','TOTAL']]) {
-  test('amount-only correction keeps known units and unrelated facts: '+text,()=>{
-    const input=turn('Sada je ukupno 1.500 RSD za jednu osobu.',[
-      ['need.price_rsd',1500],['need.price_basis','TOTAL'],['need.people_needed',1],
-      ['need.starts_at','2026-11-11T09:00:00+01:00']]);
-    input.dialogue.priceUnit='WHOLE_JOB';
+  test('a typed price delta keeps known units and natural reply: '+text,()=>{
+    const reply='U redu, iznos je sada 1500 RSD.';
+    const input=turn(reply,[['need.price_rsd',1500]]);
+    input.dialogue.priceUnit=basis==='HOURLY'?'PER_HOUR':basis==='TOTAL'?'WHOLE_JOB':'UNSPECIFIED';
     const facts=knownPrice(basis),before=JSON.stringify(facts);
     const out=run(input,text,[{role:'ASSISTANT',body:'Koji iznos želite da postavite?'}],facts,time);
     assert.equal(entries(out).find(p=>p.key==='need.price_rsd')?.value,1500);
     assert.equal(entries(out).some(p=>p.key!=='need.price_rsd'),false);
     assert.equal(JSON.stringify(facts),before);
-    assert.doesNotMatch(out.assistantMessage,/za jednu osobu/);
-    if(basis==='HOURLY') assert.match(out.assistantMessage,/RSD\/sat po osobi/);
-    if(basis==='PER_PERSON') assert.match(out.assistantMessage,/po osobi/);
+    assert.equal(out.assistantMessage,reply);
+    assert.equal(sandbox.effectiveNeedFacts(facts,out).get('need.price_basis'),basis);
+    assert.equal(sandbox.effectiveNeedFacts(facts,out).get('need.people_needed'),2);
   });
 }
 
-test('bare price answer cannot silently change the established unit',()=>{
-  const input=turn('Cena je ukupno 1500 RSD.',[['need.price_rsd',1500],['need.price_basis','TOTAL']]);
-  input.dialogue.priceUnit='WHOLE_JOB';
+test('a bare typed price delta preserves the established hourly unit',()=>{
+  const input=turn('Satnica je 1500 RSD po osobi.',[['need.price_rsd',1500]]);
+  input.dialogue.priceUnit='PER_HOUR';
   const out=run(input,'1500',[{role:'ASSISTANT',body:'Koju satnicu u dinarima nudite?'}],knownPrice('HOURLY'),time);
   assert.equal(entries(out).find(p=>p.key==='need.price_rsd')?.value,1500);
   assert.equal(entries(out).some(p=>p.key==='need.price_basis'),false);
   assert.doesNotMatch(out.assistantMessage,/ukupno/);
 });
 
-test('amount-only correction refuses an ungrounded model value including independent-looking fields',()=>{
-  const input=turn('Cena je 2500 RSD za jednu osobu.',[['need.price_rsd',2500],['need.price_basis','TOTAL'],['need.people_needed',1]]);
-  const out=run(input,'Promeni cenu na 1500 RSD.',[],knownPrice('HOURLY'),time);
+test('typed hourly constraints still reject team rates and never multiply by headcount',()=>{
+  for(const [priceUnit,amount,retraction] of [['PER_TEAM_HOUR',1500,'UNSUPPORTED_PRICE_BASIS'],['PER_HOUR',3000,undefined]]) {
+    const input=turn('Kolika je cena po osobi?',[['need.price_rsd',amount],['need.people_needed',3]]);
+    input.dialogue.priceUnit=priceUnit;
+    const facts=knownPrice('HOURLY');
+    const out=run(input,'Cena je 1500 RSD i trebaju mi 3 osobe.',[],facts,time);
+    assert.equal(out.safety,'CLARIFY');
+    assert.deepEqual(entries(out).map(p=>[p.key,p.value]),[['need.people_needed',3]]);
+    assert.equal(out.priceRetraction,retraction);
+    assert.equal(sandbox.effectiveNeedFacts(facts,out).get('need.price_rsd'),retraction?undefined:1200);
+  }
+});
+
+test('numeric provenance refuses an ungrounded amount while preserving an independent headcount',()=>{
+  const input=turn('Cena je 2500 RSD za tri osobe.',[['need.price_rsd',2500],['need.people_needed',3]]);
+  const facts=knownPrice('HOURLY');
+  const out=run(input,'Promeni cenu na 1500 RSD i trebaju mi 3 osobe.',[],facts,time);
   assert.equal(out.safety,'CLARIFY');
-  assert.equal(entries(out).length,0);
+  assert.deepEqual(entries(out).map(p=>[p.key,p.value]),[['need.people_needed',3]]);
+  assert.equal(sandbox.effectiveNeedFacts(facts,out).get('need.price_rsd'),1200);
+  assert.equal(sandbox.effectiveNeedFacts(facts,out).get('need.price_basis'),'HOURLY');
   assert.doesNotMatch(out.assistantMessage,/2500|za jednu osobu/);
 });
 
@@ -166,7 +185,7 @@ test('an amount that nobody said never inherits price authority',()=>{
   }
 });
 
-test('an explicit new price unit is not frozen by the amount-only correction guard',()=>{
+test('an explicit new price unit is applied as a typed delta',()=>{
   const text='Promeni cenu na 1500 RSD ukupno.';
   const input=turn('Cena je 1500 RSD ukupno.',[['need.price_rsd',1500],['need.price_basis','TOTAL']]);
   input.dialogue.priceUnit='WHOLE_JOB';
@@ -180,7 +199,7 @@ test('amount-only euro correction and REVIEW safety retain their existing protec
     'Promeni cenu na 1500 EUR.',[],knownPrice('HOURLY'),time);
   assert.equal(euro.safety,'CLARIFY');assert.equal(euro.priceRetraction,'UNSUPPORTED_CURRENCY');
   assert.equal(entries(euro).length,0);
-  const input=turn('Cena je ukupno 1500 RSD.',[['need.price_rsd',1500],['need.price_basis','TOTAL']]);
+  const input=turn('Ovaj zahtev treba proveriti.',[['need.price_rsd',1500]]);
   input.safety='REVIEW';
   const out=run(input,'Promeni cenu na 1500 RSD.',[],knownPrice('HOURLY'),time);
   assert.equal(out.safety,'REVIEW');
@@ -189,7 +208,7 @@ test('amount-only euro correction and REVIEW safety retain their existing protec
 });
 
 test('bounded amount correction keeps the maximum supported integer and never guesses a missing unit',()=>{
-  const maximum=run(turn('Cena je 100000000 RSD.',[['need.price_rsd',100000000],['need.price_basis','TOTAL']]),
+  const maximum=run(turn('Cena je 100000000 RSD.',[['need.price_rsd',100000000]]),
     'Promeni cenu na 100.000.000 RSD.',[],knownPrice('HOURLY'),time);
   assert.equal(entries(maximum).find(p=>p.key==='need.price_rsd')?.value,100000000);
   assert.equal(entries(maximum).some(p=>p.key==='need.price_basis'),false);
@@ -226,18 +245,18 @@ test('historical foreign numeral alone is not RSD consent; explicit RSD question
 });
 
 
-test('explicit small amount correction preserves existing RSD basis without weakening ambiguous numbers',()=>{
-  for(const text of ['Promeni cenu na 50.','Промени цену на 50.','Cena je 50']) {
-    const input=turn('Cena je 50 RSD ukupno.',[['need.price_rsd',50],['need.price_basis','TOTAL'],['need.people_needed',1]]);
-    input.dialogue.priceUnit='WHOLE_JOB';
+test('typed small prices use the same numeric provenance regardless of wording',()=>{
+  for(const text of ['Promeni cenu na 50.','Промени цену на 50.','Cena je 50','Snizite na 50.','50']) {
+    const input=turn('Satnica je 50 RSD po osobi.',[['need.price_rsd',50]]);
+    input.dialogue.priceUnit='PER_HOUR';
     const out=run(input,text,[],knownPrice('HOURLY'),time);
     assert.equal(entries(out).find(p=>p.key==='need.price_rsd')?.value,50,text);
     assert.equal(entries(out).some(p=>p.key!=='need.price_rsd'),false,text);
-    assert.match(out.assistantMessage,/RSD\/sat po osobi/);
+    assert.equal(out.assistantMessage,input.assistantMessage);
+    assert.equal(sandbox.effectiveNeedFacts(knownPrice('HOURLY'),out).get('need.price_basis'),'HOURLY');
   }
-  for(const [text,amount,facts] of [['2',2,knownPrice('HOURLY')],['Trebaju mi 2 radnika',2,knownPrice('HOURLY')],
-    ['Promeni cenu na 50.',40,knownPrice('HOURLY')],['Promeni cenu na 50.',50,[]]]) {
-    const out=run(turn('U redu.',[['need.price_rsd',amount]]),text,[],facts,time);
+  for(const [text,amount] of [['Promeni cenu na 50.',40],['Ne znam još.',50],['U 18:00.',18],['Do 7.12.',7]]) {
+    const out=run(turn('U redu.',[['need.price_rsd',amount]]),text,[],knownPrice('HOURLY'),time);
     assert.equal(entries(out).some(p=>p.key==='need.price_rsd'),false,text);
   }
 });

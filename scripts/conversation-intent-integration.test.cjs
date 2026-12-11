@@ -1131,11 +1131,16 @@ test('Worker actual Edge: an explicit mode correction after a finish phrase stil
   assertOnePaidAttempt(result);
 });
 
-for(const text of ['Promeni na 1.500.','Промени на 1.500.']) test('NEED actual Edge: amount-only correction preserves hourly price terms: '+text,async()=>{
+for(const [text,basis,priceUnit,delta,reply] of [
+  ['Promeni na 1.500.','HOURLY','PER_HOUR',[['need.price_rsd',1500]],'Satnica je sada 1500 RSD po osobi.'],
+  ['Промени на 1.500.','HOURLY','PER_HOUR',[['need.price_rsd',1500]],'Сатница је сада 1500 RSD по особи.'],
+  ['Satnica je 1500.','TOTAL','PER_HOUR',[['need.price_rsd',1500],['need.price_basis','HOURLY']],'U redu, 1500 RSD po satu za svaku osobu.'],
+  ['Snizite na 50, a trebaju mi 3 osobe.','HOURLY','PER_HOUR',[['need.price_rsd',50],['need.people_needed',3]],'U redu, tri osobe po 50 RSD na sat.'],
+]) test('NEED actual Edge: typed price delta preserves independent facts and Gemini reply: '+text,async()=>{
   const definitions=sourceLoader({})('src/contracts/needFactsV2.ts').NEED_FACT_V2_DEFINITIONS;
   const activeFacts=[
     ['need.title','Lektura teksta'],['need.category','Lektura'],['need.description','Potrebna je lektura teksta'],
-    ['need.people_needed',2],['need.price_mode','MY_PRICE'],['need.price_rsd',1200],['need.price_basis','HOURLY'],
+    ['need.people_needed',2],['need.price_mode','MY_PRICE'],['need.price_rsd',1200],['need.price_basis',basis],
     ['need.schedule_kind','REMOTE_ANYTIME'],['need.task_country_code','RS'],
     ['need.task_geography',{mode:'REMOTE'}],['need.handoff',{required:false}],
   ].map(([fact_key,fact_value])=>({fact_key,fact_value,value_type:definitions[fact_key].valueType,
@@ -1143,9 +1148,9 @@ for(const text of ['Promeni na 1.500.','Промени на 1.500.']) test('NEED
     fact_schema_version:'NEED_FACT_V2',status:'CONFIRMED',source:'USER',created_at:'2026-11-10T10:00:00Z'}));
   const before=JSON.stringify(activeFacts);
   const output=providerNeed('NEED_EDIT',text,{
-    assistantMessage:'Cena je sada ukupno 1500 RSD za jednu osobu.',
-    dialogue:{next:'ACK',questionKey:'NONE',taskRelation:'CONTINUE',priceUnit:'WHOLE_JOB',schedulePattern:'UNSPECIFIED'},
-    facts:[['need.price_rsd',1500],['need.price_basis','TOTAL'],['need.people_needed',1]]
+    assistantMessage:reply,claimsUnperformedAction:false,
+    dialogue:{next:'ACK',questionKey:'NONE',taskRelation:'CONTINUE',priceUnit,schedulePattern:'UNSPECIFIED'},
+    facts:delta
       .map(([key,value])=>({key,valueJson:JSON.stringify(value),displayValue:String(value),confidence:1,evidence:text})),
     taxonomyDecisions:[],
   });
@@ -1155,8 +1160,13 @@ for(const text of ['Promeni na 1.500.','Промени на 1.500.']) test('NEED
   }).run();
   assert.equal(result.events.at(-1)?.kind,'final',JSON.stringify({events:result.events,logs:result.logs}));
   assert.equal(result.writes.length,1);
-  assert.deepEqual(result.writes[0].args.p_proposals.map(p=>[p.key,p.value]),[['need.price_rsd',1500]]);
-  assert.doesNotMatch(result.writes[0].args.p_assistant_message,/ukupno|za jednu osobu/);
+  assert.deepEqual(result.writes[0].args.p_proposals.map(p=>[p.key,p.value]),delta);
+  assert.equal(result.writes[0].args.p_assistant_message,reply);
+  const effective=new Map(activeFacts.map(f=>[f.fact_key,f.fact_value]));
+  for(const proposal of result.writes[0].args.p_proposals) effective.set(proposal.key,proposal.value);
+  assert.equal(effective.get('need.price_basis'),'HOURLY');
+  assert.equal(effective.get('need.people_needed'),delta.find(([key])=>key==='need.people_needed')?.[1]??2);
+  assert.equal(effective.get('need.schedule_kind'),'REMOTE_ANYTIME');
   assert.equal(JSON.stringify(activeFacts),before);
   assertOnePaidAttempt(result);
 });

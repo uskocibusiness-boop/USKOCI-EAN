@@ -636,7 +636,7 @@ function v2Instruction(activeFacts: any[], timeContext: ServerTimeContext, inclu
     'need.category: natural action+object, without path, place, price, date, quantity or generic fallback. Preserve specialties that affect who can do the work. facts: new/changed schema keys; valueJson encodes the registered type. evidence: short verbatim USER quote; synthesized title/description may use "Sinteza potvrđenih činjenica i razgovora". An acknowledgement alone is not a fact update.',
     'dialogue.next: ASK=one missing fact with questionKey; CLARIFY=ambiguity, including known description; ACK=correction without question; ANSWER=explanation; REVIEW=business essentials clear, an internal intent only. Non-ASK questionKey=NONE.',
     'Finish-only adds no conditions or changed values. Only missing title/category may derive from clear saved description, with its literal excerpt as evidence. taskRelation CONTINUE=initial/same task; DIFFERENT_TASK=explicit separate task, keep this draft and direct to Novi zadatak; UNCLEAR=ask intent. Replacing the work in this draft requires deciding which old price/time/place remain; until clear use CONTINUE/CLARIFY, facts [], one question. Never silently transfer/erase terms.',
-    'Price: MY_PRICE requires positive whole RSD; OFFERS requests offers. EUR/other currency requires a user-confirmed RSD amount or offers; never store the foreign numeral or an unconfirmed conversion. Bare amount defaults to RSD unless context says otherwise. need.price_basis: TOTAL=whole job, PER_PERSON=each person, HOURLY=each person/hour. Store unit amount; clarify ambiguous multi-person/team-hour prices, never divide silently. Day rates unsupported. If duration is known, propose a total in RSD and ask for approval; do not claim the daily rate was recorded. TOTAL partial-team price=round(total × offered people / requested people), explain only on request.',
+    'Price: MY_PRICE requires positive whole RSD; OFFERS requests offers. EUR/other currency requires a user-confirmed RSD amount or offers; never store the foreign numeral or an unconfirmed conversion. Bare amount defaults to RSD unless context says otherwise. need.price_basis: TOTAL=whole job, PER_PERSON=each person, HOURLY=each person/hour. An amount-only correction keeps the known basis, headcount and schedule: propose only need.price_rsd, not a rewritten snapshot. Change need.price_basis only when the user changes that unit; a stated hourly price is HOURLY even if the old price was TOTAL. Interpret small amounts by context, not their size; a headcount/date/time is not a price. Preserve independent facts from the same message. Store unit amount; clarify ambiguous multi-person/team-hour prices, never divide silently. Day rates unsupported. If duration is known, propose a total in RSD and ask for approval; do not claim the daily rate was recorded. TOTAL partial-team price=round(total × offered people / requested people), explain only on request.',
     'dialogue.priceUnit: WHOLE_JOB / PER_HOUR / PER_TEAM_HOUR / PER_DAY / UNSPECIFIED. An amount-only correction preserves known currency, basis, people and time; clarify only if its target is unclear.',
     'need.schedule_kind: FIXED_WINDOW=required start, end only if stated; FLEXIBLE=flexible choice with zero, one or two bounds; TODAY_FLEXIBLE/TOMORROW_FLEXIBLE=no fixed hour, WEEK_FLEXIBLE=current calendar week. REMOTE_ANYTIME=samo kada korisnik izričito naglasi da nema nikakvog termina ili roka za rad na daljinu. REMOTE je isključivo način rada na daljinu u geografiji: online sastanak ili čas u zakazano vreme je FIXED_WINDOW; remote posao sa rokom je FLEXIBLE. A scheduled event/required working interval is fixed; a result/delivery deadline is FLEXIBLE, ends_at only. A choice within hours has both bounds; earliest start has only starts_at; "po dogovoru" is FLEXIBLE without bounds. A day without an hour is a flexible choice during that day, not a fixed appointment: "u petak" = FLEXIBLE, local midnight to next midnight; "do petka" = FLEXIBLE with only the exclusive midnight after Friday; "od petka" = FLEXIBLE, Friday midnight only. Only an explicitly required all-day work interval or all-day event is FIXED_WINDOW at both midnights. Use date-specific local offsets and server nextCalendarWeek. A date correction preserves required hours unless changed. Duration belongs in description. If the person asks to start as soon as possible before a deadline, store FLEXIBLE from today to that deadline. Ask about hours only if meaning genuinely unclear; do not invent bounds.',
     'dialogue.scheduleLimits: REPLACE samo kada korisnik u OVOJ poruci namerno menja vremensko ograničenje tako da neka već poznata granica više ne važi (rok mu više nije bitan, dogovoriće se sa izvršiocem, ostaje samo početak ili samo rok, drugi period). Tada u facts navedite need.schedule_kind i svaku granicu koja i dalje važi; poznata granica koju ne navedete se uklanja. KEEP u svim ostalim slučajevima, i kada poruka ne govori o vremenu ili samo ne ponavlja poznatu granicu: tada poznate granice ostaju.',
@@ -1390,8 +1390,8 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
   if (turn.safety === 'BLOCK') return turn;
   // The monetary contract stores whole RSD only. A model that returns the
   // numeral from "100 EUR" as need.price_rsd would silently change its meaning.
-  // A bare amount is ambiguous, and a short currency-only correction can refer
-  // to the immediately preceding bare-number user turn. Neither is RSD consent.
+  // A short currency-only correction can refer to the immediately preceding
+  // bare-number user turn; that foreign-currency correction is not RSD consent.
   const hasAmountIn = (text: string, unit: string) => new RegExp(
     `(?:^|[^\\p{L}\\p{N}])(?:\\d[\\d\\s.,]*\\s*(?:(?:u|na|у|на)\\s+)?${unit}|${unit}\\s*\\d[\\d\\s.,]*)(?=$|[^\\p{L}])`, 'iu').test(text);
   const foreignUnit = '(?:€|eur|evr(?:o|a|i|ima)?|euro|eura|евр(?:о|а|и|има)?|еур(?:о|а)?|[$£¥₽₺₴]|usd|gbp|chf|bam|cad|aud|jpy|cny|huf|rub|try|mkd|all|bgn)';
@@ -1415,34 +1415,6 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
   const proposedAmount = Number(priceProposal?.value);
   const proposedAmountToken = Number.isSafeInteger(proposedAmount) && proposedAmount > 0
     ? String(proposedAmount).split('').join('[\\s.,]*') : null;
-  // A short answer changes the amount only when its price target is known.
-  // Never let a model's redundant full snapshot turn "1500" into a new unit,
-  // headcount or schedule. Whole-message matching excludes negations, quotes,
-  // additional commands, explicit unit changes and unsupported currencies.
-  const amountOnlyInput = input.normalize('NFKC').trim().match(/^(?:(?:(?:promeni(?:te)?|pove[ćc]aj(?:te)?|smanji(?:te)?|stavi(?:te)?|промени(?:те)?|повећај(?:те)?|смањи(?:те)?|стави(?:те)?)\s+(?:(?<commandPriceTarget>cenu|iznos|bud[žz]et|satnicu|цену|износ|буџет|сатницу)\s+)?(?:na|на)\s+)|(?:(?<statedPriceTarget>cena|iznos|bud[žz]et|satnica|цена|износ|буџет|сатница)\s+(?:(?:je|је)\s+)?))?(?<amount>[1-9]\d{0,2}(?:[.,\s]\d{3})+|[1-9]\d*)(?:\s*(?:RSD|рсд|din(?:ara)?|дин(?:ара)?))?[.!\s]*$/iu);
-  const amountOnlyValue = amountOnlyInput?.groups?.amount ? Number(amountOnlyInput.groups.amount.replace(/[.,\s]/gu, '')) : null;
-  const knownPrice = (key: string) => activeFacts.find(fact => fact.fact_key === key && fact.status !== 'UNKNOWN')?.fact_value;
-  const knownBasis = knownPrice('need.price_basis');
-  const amountOnlyPriceContext = amountOnlyInput !== null && turn.dialogue?.taskRelation === 'CONTINUE' && !!priceProposal;
-  const amountOnlyMismatch = amountOnlyPriceContext && !!priceProposal && proposedAmount !== amountOnlyValue;
-  const amountOnlyCorrection = amountOnlyPriceContext && !!priceProposal && !amountOnlyMismatch
-    && knownPrice('need.price_mode') === 'MY_PRICE' && activeRsdPrice
-    && ['TOTAL', 'PER_PERSON', 'HOURLY'].includes(String(knownBasis));
-  if (amountOnlyCorrection) {
-    const unit = knownBasis === 'HOURLY' ? '/sat po osobi' : knownBasis === 'PER_PERSON' ? ' po osobi' : ' ukupno';
-    turn = { ...turn,
-      proposals: [{ ...priceProposal, evidence: input, displayValue: `${proposedAmount} RSD${unit}` }],
-      dialogue: { ...turn.dialogue!, next: 'ACK', questionKey: '',
-        priceUnit: knownBasis === 'HOURLY' ? 'PER_HOUR' : knownBasis === 'TOTAL' ? 'WHOLE_JOB' : 'UNSPECIFIED',
-        schedulePattern: 'UNSPECIFIED' },
-      assistantMessage: turn.safety === 'REVIEW' ? 'Ovaj predlog cene treba dodatno proveriti.'
-        : `Iznos u nacrtu je ${proposedAmount} RSD${unit}. Ostali uslovi ostaju isti.` };
-  } else if (amountOnlyMismatch) {
-    // The literal amount also bounds the provider. A mismatched value cannot
-    // carry a new price or unrelated fields out of this amount-only request.
-    turn = { ...turn, proposals: turn.proposals.filter(proposal => proposal.key === 'need.price_rsd'),
-      dialogue: turn.dialogue ? { ...turn.dialogue, priceUnit: 'UNSPECIFIED', schedulePattern: 'UNSPECIFIED' } : undefined };
-  }
   // The latest task-price clause wins. A later EUR correction must invalidate
   // an earlier RSD amount even when the same numeral appears in both clauses.
   const numberIn = (text: string) => !!proposedAmountToken
@@ -1471,14 +1443,12 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
   // amount or a subsequent RSD confirmation question can establish a new amount.
   const historicalForeignAmount = !!priceProposal && !proposedRsdExplicit && !amountInPreviousQuestion
     && amountHasUnit(previousAmountClause, foreignUnit);
-  // Provenance: the person said this amount now or a few turns ago, or confirms the amount our own question stated.
-  // Keep the existing ambiguous-small-number guard, but an explicit price-only
-  // correction of an established RSD price is not ambiguous headcount evidence.
-  // Reuse the already matched price target; no second language classifier.
-  const explicitAmountCorrection = amountOnlyCorrection && !!(amountOnlyInput?.groups?.commandPriceTarget || amountOnlyInput?.groups?.statedPriceTarget);
-  const amountSourced = amountStandsInInput && (proposedAmount >= 100 || proposedRsdExplicit || explicitAmountCorrection) || proposedRsdExplicit || proposedForeignExplicit
+  // Provenance bounds the typed amount, not its meaning: Gemini decides whether
+  // a number is price, headcount or time and sends only the current fact delta.
+  // Whole RSD has no 100-dinar floor; unmentioned basis/headcount remain owned facts.
+  const amountSourced = amountStandsInInput || proposedRsdExplicit || proposedForeignExplicit
     || amountInPreviousQuestion || amountInPreviousAnswer || proposedAmount === knownRsdAmount;
-  const spuriousNumericPriceProposal = amountOnlyMismatch || !!priceProposal && !amountSourced;
+  const spuriousNumericPriceProposal = !!priceProposal && !amountSourced;
   // A bad amount proposal must not erase a separate, explicit choice to
   // collect offers. Require the user's words and the mode fact's evidence.
   const quoted = (proposal: { evidence?: unknown }) => typeof proposal.evidence === 'string' && proposal.evidence.trim().length >= 2

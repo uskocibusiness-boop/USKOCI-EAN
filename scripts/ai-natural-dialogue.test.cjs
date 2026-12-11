@@ -811,8 +811,9 @@ test('after our price question, "Subota, 5000" is the price; a date, time or hea
   assert.equal(volunteered.proposals.find(p=>p.key==='need.price_rsd')?.value,5000,'Gemini decides the meaning; the amount stands in the message');
   const nowhere=run(price(),'Subota ujutru');
   assert.equal(nowhere.proposals.some(p=>p.key==='need.price_rsd'),false,'an amount the person never said is not written');
-  const people=run(turn('U redu.',[fact('need.price_rsd',5,'5')],'','ACK'),'Subota, 5 radnika',[],asked);
-  assert.equal(people.proposals.some(p=>p.key==='need.price_rsd'),false,'a headcount is not a price');
+  const people=run(turn('U redu.',[fact('need.people_needed',5,'5 radnika')],'','ACK'),'Subota, 5 radnika',[],asked);
+  assert.equal(people.proposals.some(p=>p.key==='need.price_rsd'),false,'the model supplies a headcount, not a price');
+  assert.equal(people.proposals.find(p=>p.key==='need.people_needed')?.value,5);
 });
 
 test('an amount Gemini computed is asked back for confirmation, not replaced by a canned question',()=>{
