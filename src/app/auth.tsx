@@ -105,7 +105,7 @@ export default function AuthScreen() {
   const clearFeedback = () => { setGreska(null); setPoruka(null); setFieldErrors({}); setFailureNext(null); };
   const { signOutReason, isLoaded: authLoaded } = useSesija();
   // Owner decision 2026-10-07: a restricted account is its own screen, not a line of red text under the form. Nobody is signed
-  // in then, so there is no private support to open; "Obrati se podršci" is drawn only when the owner has given a public address.
+  // in then, so the approved public support address is available here.
   const supportUrl = publicSupportMailto();
   const imeInput = useRef<TextInputInstance>(null), prezimeInput = useRef<TextInputInstance>(null);
   const emailInput = useRef<TextInputInstance>(null), lozinkaInput = useRef<TextInputInstance>(null);
