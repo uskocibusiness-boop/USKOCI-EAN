@@ -112,23 +112,4 @@ export const legalClientService = {
     };
   },
 
-  async acceptBundle(clientRequestId: string): Promise<Ishod<LegalAcceptanceReceipt>> {
-    const { data, error } = await supabase.rpc('rpc_accept_legal_bundle', { p_client_request_id: clientRequestId });
-    if (error) return legalFailure(error, 'LEGAL_ACCEPT_FAILED');
-    if (data?.accepted !== true || typeof data?.termsSha256 !== 'string' || typeof data?.privacySha256 !== 'string') {
-      return fail('LEGAL_ACCEPT_INVALID_RESPONSE', 'Prihvatanje uslova nije potvrđeno.');
-    }
-    return {
-      ok: true,
-      podatak: {
-        accepted: true,
-        idempotentReplay: data.idempotentReplay === true,
-        acceptedAt: String(data.acceptedAt ?? ''),
-        termsVersion: String(data.termsVersion ?? ''),
-        termsSha256: data.termsSha256,
-        privacyVersion: String(data.privacyVersion ?? ''),
-        privacySha256: data.privacySha256,
-      },
-    };
-  },
 };
