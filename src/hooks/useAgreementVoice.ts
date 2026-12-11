@@ -30,6 +30,9 @@ const EMPTY_PLAYBACK: VoicePlaybackSnapshot = Object.freeze({ assetId: null, sta
 const noSubscribe = () => () => {};
 type Runtime = { composer: ReturnType<typeof createVoiceMessageComposer>; playback: ReturnType<typeof createVoiceMessagePlayback>; retire(): void; current(): boolean };
 type Hold = { runtime: Runtime; cancelled: boolean; completed: boolean; review: boolean; stopping: Promise<void> | null; explicitStop: boolean };
+const voiceDelivered = (before: VoiceComposerSnapshot, after: VoiceComposerSnapshot) => !after.error && (
+  ((before.phase === 'review' || before.phase === 'failed') && after.phase === 'idle')
+  || before.recovered.some(item => !after.recovered.some(next => next.ref.clientRequestId === item.ref.clientRequestId)));
 
 /** Mounted only in an admitted Android voice-enabled thread. Leaving Poruke unmounts it, even though the route remains. */
 export function useAgreementVoice(options: Options) {
@@ -180,7 +183,7 @@ export function useAgreementVoice(options: Options) {
       if (!gesture.cancelled && gesture.explicitStop && !gesture.review && !reviewRef.current && owner.current()
         && result.phase === 'review' && !result.error) {
         await owner.composer.send();
-        if (owner.current()) await latest.current.refresh();
+        if (owner.current() && voiceDelivered(result, owner.composer.getSnapshot())) await latest.current.refresh();
       }
     });
     if (sent.threw && owner.current()) setInteractionError('Snimak nije poslat. Proverite stanje snimanja.');
@@ -193,7 +196,9 @@ export function useAgreementVoice(options: Options) {
     if ((await attempt(() => work(owner))).threw && owner.current()) setInteractionError('Promena snimka nije potvrđena. Pokušajte ponovo.');
   };
   const settle = async (work: (owner: Runtime) => Promise<void>) => run(async owner => {
-    await work(owner); if (owner.current()) await latest.current.refresh();
+    const before = owner.composer.getSnapshot();
+    await work(owner);
+    if (owner.current() && voiceDelivered(before, owner.composer.getSnapshot())) await latest.current.refresh();
   });
   return { recording, playback, outbox, outboxState, review, reviewFirst, screenReader, setReviewFirst, interactionError,
     begin, endHold, release,

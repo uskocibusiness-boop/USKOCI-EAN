@@ -14,7 +14,7 @@ async function fixture({permission='granted',startError=false,screenReader=false
  const files=createFakeFiles(),arbiter=createAudioArbiter(),recorders=[],players=[],timers=new Set();
  const calls={upload:[],send:[],read:0,refresh:0,reconcile:0};let sequence=10,now=0,admitted=true;
  const outboxState={phase:'ready',capturing:false,entries:[],error:null};
- const outbox={getSnapshot:()=>outboxState,sendVoice:async voice=>{calls.send.push(voice);outboxState.entries.push({command:{voice}});},reconcile:async()=>{calls.reconcile++;}};
+ const outbox={getSnapshot:()=>outboxState,sendVoice:async voice=>{calls.onSend?.();calls.send.push(voice);outboxState.entries.push({command:{voice}});},reconcile:async()=>{calls.reconcile++;}};
  const options={accountId:id(1),accountRevision:1,agreementId:id(2),version:1,isCurrent:()=>admitted,writable:true,canRecord:true,messages:[],historyError:false,refresh:async()=>{calls.refresh++;}};
  h.native.AppState={currentState:'active',addEventListener:(_,fn)=>{appListeners.add(fn);return{remove:()=>appListeners.delete(fn)};}};
  h.native.AccessibilityInfo={isScreenReaderEnabled:async()=>screenReader,addEventListener:(_,fn)=>{accessListeners.add(fn);return{remove:()=>accessListeners.delete(fn)};}};
@@ -26,9 +26,9 @@ async function fixture({permission='granted',startError=false,screenReader=false
   'src/data/agreementVoiceClientService.ts':{agreementVoiceClientService:{
    upload:async(ref,bytes,scope,signal)=>{calls.upload.push({ref,bytes,scope,signal});calls.onUpload?.();calls.lastAsset=id(++sequence);return{ok:true,podatak:{state:'READY',assetId:calls.lastAsset,voice:{durationMs:4200},attachedMessageId:null}};},
    list:async()=>({ok:true,podatak:[]}),
-   read:async()=>{calls.read++;return{ok:false,kod:'UNEXPECTED_READ',poruka:'Unexpected read'};},cancel:async()=>({ok:true,podatak:{state:'CANCELLED'}}),
+   read:async()=>{calls.read++;return calls.onRead?.()??{ok:false,kod:'UNEXPECTED_READ',poruka:'Unexpected read'};},cancel:async()=>({ok:true,podatak:{state:'CANCELLED'}}),
    playback:async()=>({ok:true,podatak:{bytes:new ArrayBuffer(64)}})}},
-  'src/data/agreementPhotoJournal.ts':{agreementVoiceJournal:{load:async()=>[],save:async()=>{},clear:async()=>{}}},
+  'src/data/agreementPhotoJournal.ts':{agreementVoiceJournal:{load:async()=>calls.journalRefs??[],save:async()=>{},clear:async()=>{}}},
   'src/features/voiceMessages/nativeVoiceFiles.ts':{nativeVoiceFiles:files.port},
   'src/features/voiceMessages/nativeAudioAdapters.ts':{
    createNativeVoiceRecorder:()=>{const r=createFakeRecorder({permission,file:{uri:`file:///cache/voice-${recorders.length}.m4a`,durationMs:4200}});r.state.startError=startError;recorders.push(r);files.put(r.state.file.uri);return r.port;},
@@ -114,7 +114,50 @@ test('ordinary explicit finger release still sends one recording and permits the
  const h=await fixture();try{
   await h.grant();assert.equal(h.voice().recording.phase,'recording');await h.release();
   assert.equal(h.calls.upload.length,1);assert.equal(h.calls.send.length,1);assert.equal(h.voice().recording.phase,'idle');
+  assert.equal(h.calls.refresh,1,'confirmed delivery refreshes conversation history');
   await h.release();assert.equal(h.calls.send.length,1);await h.grant();assert.equal(h.recorder().state.started,2);
+ }finally{await h.stop();}
+});
+test('failed voice upload keeps its visible error without an unrelated history refresh',async()=>{
+ const h=await fixture({screenReader:true});try{
+  h.calls.onUpload=()=>{throw Error('offline');};
+  await press(target(h.r,'Snimite glasovnu poruku'));
+  await press(target(h.r,'Zaustavite snimanje i pregledajte glasovnu poruku'));
+  await press(target(h.r,'Pošaljite snimak'));
+  assert.equal(h.calls.upload.length,1);
+  assert.equal(h.calls.send.length,0);
+  assert.equal(h.voice().recording.phase,'failed');
+  assert.equal(h.voice().recording.error.code,'UPLOAD_UNCONFIRMED');
+  assert.equal(h.calls.refresh,0,'no message was admitted into the outbox');
+ }finally{await h.stop();}
+});
+test('failed voice upload after gesture release does not refresh conversation history',async()=>{
+ const h=await fixture();try{
+  h.calls.onUpload=()=>{throw Error('offline');};
+  await h.grant();await h.release();
+  assert.equal(h.calls.send.length,0);
+  assert.equal(h.voice().recording.phase,'failed');
+  assert.equal(h.calls.refresh,0,'no message was admitted into the outbox');
+ }finally{await h.stop();}
+});
+test('recovered recording refreshes history only after outbox capture clears its prior failure',async()=>{
+ const h=await fixture();try{
+  const ref={agreementId:id(2),agreementVersion:1,clientRequestId:id(80)},assetId=id(81);
+  h.calls.journalRefs=[ref];
+  h.calls.onRead=()=>({ok:true,podatak:{state:'READY',assetId,voice:{durationMs:4200},attachedMessageId:null}});
+  await RTR.act(async()=>h.voice().refreshRecovery());
+  assert.equal(h.voice().recording.recovered.length,1);
+  h.calls.onSend=()=>{throw Error('outbox unavailable');};
+  await RTR.act(async()=>h.voice().sendRecovered(ref));
+  assert.equal(h.voice().recording.error.code,'SEND_NOT_STORED');
+  assert.equal(h.voice().recording.recovered.length,1);
+  assert.equal(h.calls.refresh,0);
+  h.calls.onSend=null;
+  await RTR.act(async()=>h.voice().sendRecovered(ref));
+  assert.equal(h.calls.send.length,1);
+  assert.equal(h.voice().recording.recovered.length,0);
+  assert.equal(h.voice().recording.error,null);
+  assert.equal(h.calls.refresh,1);
  }finally{await h.stop();}
 });
 test('release during permission request cannot send or open a late microphone',async()=>{
@@ -181,11 +224,13 @@ test('FA-107: write admission lost after READY ends in a visible failure; retry 
   assert.equal(h.calls.upload.length,1);assert.equal(h.calls.send.length,0,'no outbox capture without write admission');
   assert.equal(h.voice().recording.phase,'failed','never stranded in uploading');
   assert.equal(h.voice().recording.error.code,'NOT_AVAILABLE');assert.equal(h.voice().recording.canRetry,false);
+  assert.equal(h.calls.refresh,0,'failed handoff does not refresh conversation history');
   h.calls.onUpload=null;h.options.writable=true;await h.rerender();
   assert.equal(h.voice().recording.canRetry,true);
   await press(target(h.r,'Proverite isto slanje'));
   assert.equal(h.calls.upload.length,1,'the READY asset is reused, not uploaded again');
   assert.equal(h.calls.send.length,1);assert.equal(h.calls.send[0].assetId,h.calls.lastAsset);
   assert.equal(h.voice().recording.phase,'idle');
+  assert.equal(h.calls.refresh,1,'confirmed retry refreshes conversation history');
  }finally{await h.stop();}
 });

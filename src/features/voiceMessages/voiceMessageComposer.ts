@@ -479,7 +479,7 @@ export function createVoiceMessageComposer(options: VoiceComposerOptions) {
       await options.outbox.sendVoice({ agreementVersion: item.ref.agreementVersion, assetId: item.assetId });
       if (!alive(g)) return;
       const stored = options.outbox.getSnapshot().entries.some(entry => entry.command.voice?.assetId === item.assetId);
-      if (stored) recovered = recovered.filter(entry => entry.ref.clientRequestId !== ref.clientRequestId);
+      if (stored) { recovered = recovered.filter(entry => entry.ref.clientRequestId !== ref.clientRequestId); fail(null); }
       else fail(error('SEND_NOT_STORED'));
     } catch { if (alive(g)) fail(error('SEND_NOT_STORED')); }
     finally { working = false; if (alive(g)) publish(); }
