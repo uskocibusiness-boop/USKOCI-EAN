@@ -21,6 +21,7 @@ export type DiscoveryV1ServerMarkerLayerProps = {
 type LayerProps = ComponentProps<typeof Layer>;
 
 export const SERVER_MARKER_SOURCE_ID = 'p6-buckets';
+export const SERVER_PRICE_SOURCE_ID = 'p6-prices';
 export const SERVER_SELECTED_SOURCE_ID = 'p6-selected';
 
 /** The capsule sprites (scripts/design/generate_p6_pins.py), 4 px per dp. The map registers them with its other pin images. */
@@ -88,8 +89,7 @@ export const DiscoveryV1ServerMarkerLayer = memo(function DiscoveryV1ServerMarke
     type: 'Feature', geometry: { type: 'Point', coordinates: [spec.point.lng, spec.point.lat] },
     properties: { key: spec.marker.key, kind: spec.marker.kind, count: spec.marker.taskCount, label: spec.pin.count,
       image: spec.pin.image, chosenImage: spec.pin.chosenImage, order: spec.order, iconOffset: [0, 0], textOffset: [0, 0.4],
-      ...(spreadPlaces.has(spec.marker.key) ? { spreadPlace: true } : {}),
-      ...(spec.marker.kind === 'TASK' ? { price: discoveryV1PinPrice(spec.marker, itemById.get(spec.marker.taskId)) ?? '' } : {}) },
+      ...(spreadPlaces.has(spec.marker.key) ? { spreadPlace: true } : {}) },
   })), ...spread.map((pin, index) => ({
     // The shared public point itself; only the drawn icon moves. icon-offset is multiplied by icon-size, so dp are given in sprite pixels.
     type: 'Feature', geometry: { type: 'Point', coordinates: [pin.marker.point.lng, pin.marker.point.lat] },
@@ -97,7 +97,15 @@ export const DiscoveryV1ServerMarkerLayer = memo(function DiscoveryV1ServerMarke
       order: specs.length + index, spreadTask: true, iconOffset: [pin.offset[0] / PIN_ICON_SIZE, pin.offset[1] / PIN_ICON_SIZE],
       // The chosen task's price line follows its pin (text-offset is in ems of the 14 dp price text).
       textOffset: [Math.round(pin.offset[0] / 14 * 100) / 100, Math.round((pin.offset[1] / 14 + 0.4) * 100) / 100] },
-  }))] }), [specs, spread, spreadPlaces, itemById]);
+  }))] }), [specs, spread, spreadPlaces]);
+  // PAGE price changes must not replace the native source containing every pin. Only this small text source changes;
+  // its points and IDs are still the public MAP buckets and a press still selects that same bucket.
+  const priceData = useMemo(() => JSON.stringify({ type: 'FeatureCollection', features: specs.flatMap(spec => {
+    if (spec.marker.kind !== 'TASK') return [];
+    const price = discoveryV1PinPrice(spec.marker, itemById.get(spec.marker.taskId));
+    return price ? [{ type: 'Feature', geometry: { type: 'Point', coordinates: [spec.point.lng, spec.point.lat] },
+      properties: { key: spec.marker.key, price, order: spec.order } }] : [];
+  }) }), [specs, itemById]);
   // Selection uses one feature. The bulk symbol layers keep their filters and
   // geometry unchanged while a card opens/closes; the selected sprite covers
   // its ordinary sprite at the same point.
@@ -113,22 +121,22 @@ export const DiscoveryV1ServerMarkerLayer = memo(function DiscoveryV1ServerMarke
       properties: { kind: marker.kind, chosenImage: spec?.pin.chosenImage ?? 'p6-pin-task-chosen', label: spec?.pin.count ?? '',
         iconOffset, ...(selectedPrice ? { selectedPrice, textOffset } : {}) } });
   }, [byKey, chosen, selectedPrice, specs, spread]);
+  const pressBucket: ComponentProps<typeof GeoJSONSource>['onPress'] = event => {
+    event.stopPropagation();
+    const key = event.nativeEvent?.features?.[0]?.properties?.key;
+    const marker = typeof key === 'string' ? byKey.get(key) : undefined;
+    if (marker) props.onSelect(marker);
+  };
   // DEV package only: how many buckets are on the native map.
   useEffect(() => { traceDiscoveryV1('markers', `${Math.min(specs.length, 9999)}/1`); }, [specs.length]);
   return <>
-  <GeoJSONSource id={SERVER_MARKER_SOURCE_ID} data={data} hitbox={{ top: 24, right: 24, bottom: 24, left: 24 }}
-    onPress={event => {
-      event.stopPropagation();
-      const key = event.nativeEvent?.features?.[0]?.properties?.key;
-      const marker = typeof key === 'string' ? byKey.get(key) : undefined;
-      if (marker) props.onSelect(marker);
-    }}>
-    {/* Owner, 25.11.2026: the price sits under an unchosen task pin. It is drawn under the pins and placed after them, so a price that
-        would run into a pin or a count bubble is left out; the pins themselves always show (they allow overlap but claim their room). */}
-    <Layer id="p6-pin-price" type="symbol" filter={['all', ['!=', ['get', 'key'], chosen], ['==', ['get', 'kind'], 'TASK'], ['!', ['has', 'spreadTask']], ['!=', ['get', 'price'], '']]}
+  <GeoJSONSource id={SERVER_PRICE_SOURCE_ID} data={priceData} hitbox={{ top: 24, right: 24, bottom: 24, left: 24 }} onPress={pressBucket}>
+    <Layer id="p6-pin-price" type="symbol" filter={['!=', ['get', 'key'], chosen]}
       layout={{ 'symbol-sort-key': ['get', 'order'], 'text-field': ['get', 'price'], 'text-font': ['literal', ['Noto Sans Regular']], 'text-size': 13,
         'text-anchor': 'top', 'text-offset': [0, 0.6], 'text-max-width': 12, 'text-optional': true }}
       paint={{ 'text-color': sys.color.ink, 'text-halo-color': sys.color.surface, 'text-halo-width': 2 }} />
+  </GeoJSONSource>
+  <GeoJSONSource id={SERVER_MARKER_SOURCE_ID} data={data} hitbox={{ top: 24, right: 24, bottom: 24, left: 24 }} onPress={pressBucket}>
     <Layer id="p6-pins" type="symbol" filter={['all', ['!', ['has', 'spreadPlace']], ['!', ['has', 'spreadTask']]]}
       layout={PIN_LAYOUT} paint={PIN_PAINT} />
     {/* A place whose tasks can stand apart: its capsule farther out, its own task pins from DISCOVERY_V1_SPREAD_ZOOM on. */}

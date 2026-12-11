@@ -4,7 +4,8 @@
 // contracts and screen session run; only the server answers are a labelled synthetic boundary.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { clients, rpcFor, item, id, instant } = require('./p6-discovery-integration-harness.cjs');
+const { ROOT } = require('./ux-component-harness.cjs');
+const { clients, rpcFor, item, id } = require('./p6-discovery-integration-harness.cjs');
 
 function server(state) {
   const asOf = '2026-11-08T12:01:01.123456Z';
@@ -138,10 +139,11 @@ test('closing while the exact read is in flight ignores its late answer', async 
 });
 
 test('choosing a pin leaves bulk pin geometry and symbol filters stable', () => {
-  const layer = require('node:fs').readFileSync(require('node:path').join(__dirname, '../src/ui/v2/discovery/DiscoveryV1ServerMarkerLayer.tsx'), 'utf8');
-  assert.match(layer, /\}\)\)\] \}\), \[specs, spread, spreadPlaces, itemById\]\);/);
-  const main = layer.slice(layer.indexOf('const data = useMemo('), layer.indexOf('const selectedData = useMemo('));
-  assert.doesNotMatch(main, /selectedPrice/);
+  const layer = require('node:fs').readFileSync(require('node:path').join(ROOT, 'src/ui/v2/discovery/DiscoveryV1ServerMarkerLayer.tsx'), 'utf8');
+  assert.match(layer, /\}\)\)\] \}\), \[specs, spread, spreadPlaces\]\);/);
+  const main = layer.slice(layer.indexOf('const data = useMemo('), layer.indexOf('const priceData = useMemo('));
+  assert.doesNotMatch(main, /selectedPrice|itemById/);
+  assert.match(layer, /<GeoJSONSource id=\{SERVER_PRICE_SOURCE_ID\} data=\{priceData\}/);
   const bulk = layer.slice(layer.indexOf('<GeoJSONSource id={SERVER_MARKER_SOURCE_ID}'), layer.indexOf('</GeoJSONSource>', layer.indexOf('<GeoJSONSource id={SERVER_MARKER_SOURCE_ID}')));
   for (const id of ['p6-pins', 'p6-place-far', 'p6-place-spread']) {
     const declaration = bulk.match(new RegExp(`<Layer id="${id}"[^>]*>`))?.[0];

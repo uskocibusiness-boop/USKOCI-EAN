@@ -1,7 +1,7 @@
 'use strict';
 // Owner, 25.11.2026 („Dozvoli cenu na pinu“): a task pin shows its price from the list item with the same ID and the same public point.
 const test=require('node:test'),assert=require('node:assert/strict');
-const {createHarness}=require('./ux-component-harness.cjs');
+const {createHarness,React,RTR,mount,unmount}=require('./ux-component-harness.cjs');
 const h=createHarness();
 const {discoveryV1PinPrice:price}=h.load('src/data/discoveryV1ServerMarkerPresentation.ts');
 const ID='00000000-0000-4000-8000-000000000001';
@@ -25,4 +25,31 @@ test('no price without the same task, the same point or a valid amount',()=>{
 test('FA-056: a price per person says /os., the whole job stays bare',()=>{
   assert.equal(price(marker(),item({osnovaCene:'PER_PERSON',ponudjenaCena:{iznos:1500,valuta:'RSD',prikaz:'1.500 RSD'}})),'1.500 RSD/os.');
   assert.equal(price(marker(),item({osnovaCene:'TOTAL',ponudjenaCena:{iznos:1500,valuta:'RSD',prikaz:'1.500 RSD'}})),'1.500 RSD');
+});
+
+test('a PAGE price change updates only price text, not the native bucket source; selected exact price stays current',async()=>{
+  const layerHarness=createHarness({
+    '@maplibre/maplibre-react-native':{GeoJSONSource:'GeoJSONSource',Layer:'Layer'},
+    'src/data/discoveryV1Trace.ts':{traceDiscoveryV1:()=>{}},
+  });
+  const {DiscoveryV1ServerMarkerLayer,SERVER_MARKER_SOURCE_ID,SERVER_PRICE_SOURCE_ID,SERVER_SELECTED_SOURCE_ID}=
+    layerHarness.load('src/ui/v2/discovery/DiscoveryV1ServerMarkerLayer.tsx');
+  const selected=marker();
+  const shown=(amount)=>item({ponudjenaCena:{iznos:amount,valuta:'RSD',prikaz:`${amount.toLocaleString('de-DE')} RSD`}});
+  const first=shown(3000),changed=shown(5000),presses=[];
+  const props={markers:[selected],selectedKey:null,items:[first],selectedTask:null,onSelect:value=>presses.push(value.key)};
+  const renderer=await mount(DiscoveryV1ServerMarkerLayer,props);
+  const source=id=>renderer.root.findAllByType('GeoJSONSource').find(node=>node.props.id===id);
+  const geometry=source(SERVER_MARKER_SOURCE_ID).props.data;
+  assert.equal(JSON.parse(source(SERVER_PRICE_SOURCE_ID).props.data).features[0].properties.price,'3.000 RSD');
+  await RTR.act(async()=>{renderer.update(React.createElement(DiscoveryV1ServerMarkerLayer,{...props,items:[changed]}));});
+  assert.equal(source(SERVER_MARKER_SOURCE_ID).props.data,geometry,'price-only PAGE update must not replace all native pins');
+  assert.equal(JSON.parse(source(SERVER_PRICE_SOURCE_ID).props.data).features[0].properties.price,'5.000 RSD');
+  source(SERVER_PRICE_SOURCE_ID).props.onPress({stopPropagation(){},nativeEvent:{features:[{properties:{key:selected.key}}]}});
+  assert.deepEqual(presses,[selected.key],'the price label selects its current public marker');
+  await RTR.act(async()=>{renderer.update(React.createElement(DiscoveryV1ServerMarkerLayer,{...props,items:[changed],
+    selectedKey:selected.key,selectedTask:{key:selected.key,item:changed}}));});
+  assert.equal(source(SERVER_MARKER_SOURCE_ID).props.data,geometry,'selection must not replace bulk geometry');
+  assert.equal(JSON.parse(source(SERVER_SELECTED_SOURCE_ID).props.data).properties.selectedPrice,'5.000 RSD ukupno');
+  await unmount(renderer);
 });
