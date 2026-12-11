@@ -13,19 +13,21 @@ import { useSesija } from '../../store/sesija';
 export function useSafetyTargetName(profileId: string | null, targetAccountId: string): string | null {
   const { user, accountRevision } = useSesija();
   const accountId = user?.id;
-  const [name, setName] = useState<string | null>(null);
+  const scope = JSON.stringify([accountId, accountRevision, profileId, targetAccountId]);
+  const [read, setRead] = useState<{ scope: string; name: string | null } | null>(null);
   useEffect(() => {
     let current = true;
-    setName(null);
     // No profile to ask about (a screen reached from a Dogovor, from the blocked list, or built without the flag): nothing is read.
     if (accountId && profileId) {
       void safetyClientService.readTarget(profileId).then(result => {
         if (!current || !result.ok) return;
         const state = result.podatak;
-        if (state.available && state.target && sameId(state.target.targetAccountId, targetAccountId)) setName(state.displayName ?? null);
+        if (state.available && state.target && sameId(state.target.targetAccountId, targetAccountId)) {
+          setRead({ scope, name: state.displayName ?? null });
+        }
       }, () => {});
     }
     return () => { current = false; };
-  }, [profileId, targetAccountId, accountId, accountRevision]);
-  return name;
+  }, [profileId, targetAccountId, accountId, accountRevision, scope]);
+  return read?.scope === scope ? read.name : null;
 }
