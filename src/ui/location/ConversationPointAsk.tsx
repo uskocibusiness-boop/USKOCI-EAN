@@ -378,14 +378,7 @@ function OwnedPointAsk(props: Props & { accountId: string | undefined; accountRe
     {confirmation.sheet}
   </View>;
 
-  // The thread asks for the point from the geography alone, which never looks at the country, so a
-  // draft with no country yet met "Fali još mesto na mapi" and, two lines below, "nije potrebno".
-  // A missing country is a question for the conversation, not a statement about the task.
-  if (review && geography && slots.length && !country) return <View style={{ gap: 12 }}>
-    <T accessibilityRole="alert" tone="muted">Prvo navedite u kojoj je državi zadatak — bez toga mapa ne zna gde da traži.</T>
-    <Button kind="primary" label="Recite u razgovoru" disabled={inactive} onPress={leave} />
-  </View>;
-  if (!review || !country || !geography || !slots.length) return <View style={{ gap: 12 }}>
+  if (!review || !geography || !slots.length) return <View style={{ gap: 12 }}>
     <T accessibilityRole="alert" tone="muted">Za ovaj zadatak mesto na mapi nije potrebno.</T>
     <Button kind="quiet" label="Zatvorite" disabled={inactive} onPress={leave} />
   </View>;
