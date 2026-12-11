@@ -63,6 +63,7 @@ export function createDiscoveryV1RouteCoordinator(transport:DiscoveryV1OwnerTran
   // session's own (a filter, a place and everything drop it at once; a settled pan keeps it while its bucket stays on the map). A read that only ADDS to the picture
   // (a next page, a map refresh, a selection) holds nothing back: what another read lands meanwhile is shown at once.
   let reading=0,held:DiscoveryV1ScreenSnapshot|null=null;
+  let areaFlight:{generation:number;bounds:PublicBounds;frame:PublicBounds;request:ReturnType<typeof readSettledArea>}|null=null;
   const whileReplacing=async<T,>(work:()=>Promise<T>):Promise<T>=>{
     if(reading++===0)held=screen.snapshot();
     try{return await work();}
@@ -180,6 +181,17 @@ export function createDiscoveryV1RouteCoordinator(transport:DiscoveryV1OwnerTran
    */
   async function settleMap(bounds:PublicBounds,frame:PublicBounds=bounds){
     if(!routeView)return {kind:'noop' as const,snapshot:snapshot()};
+    const pending=areaFlight;
+    // Native may report the same settled area again before its read lands. Share the entire traversal, including its
+    // optional overlay refresh, so the duplicate does not abort PAGE/MAP or publish a second replacement.
+    if(pending&&pending.generation===generation&&pending.bounds.every((value,index)=>value===bounds[index])
+      &&pending.frame.every((value,index)=>value===frame[index])) { await pending.request; return {kind:'noop' as const,snapshot:snapshot()}; }
+    const request=readSettledArea(bounds,frame);
+    const flight={generation,bounds:[...bounds] as PublicBounds,frame:[...frame] as PublicBounds,request};areaFlight=flight;
+    void request.then(()=>{if(areaFlight===flight)areaFlight=null;},()=>{if(areaFlight===flight)areaFlight=null;});
+    return await request;
+  }
+  async function readSettledArea(bounds:PublicBounds,frame:PublicBounds){
     const g=generation,chosen=selections;
     let result;
     try{result=await whileReplacing(()=>screen.settleMap(bounds,frame));}

@@ -27,12 +27,34 @@ function server(state) {
       counts: { kind: 'exact_live', observedAt: asOf, mapped: 2, withoutPoint: 0 } };
       return state.mapReply ? state.mapReply(request, answer) : answer;
     }
-    return { version: 'DISCOVERY_V1', mode: 'PAGE', asOf, filterKey: key, anchor: request.anchor ?? { ...anchor, filterKey: key },
+    const answer = { version: 'DISCOVERY_V1', mode: 'PAGE', asOf, filterKey: key, anchor: request.anchor ?? { ...anchor, filterKey: key },
       items: rows, hasMore: false, nextCursor: null,
       counts: { kind: 'exact_live', observedAt: asOf, mapped: 2, listed: 2, inArea: 2, withoutPoint: 0, undated: 2 },
       availability: { hasKnownWorkMode: true, hasKnownSchedule: false, priceModes: ['MY_PRICE'] } };
+    return state.pageReply ? state.pageReply(request, answer) : answer;
   });
 }
+
+test('a repeated native area settle shares its pending PAGE and MAP instead of aborting them', async () => {
+  const state = { calls: {}, patch: {} };
+  const { client } = server(state);
+  const c = clients(client);
+  const route = c.coordinator();
+  await route.open(c.view({ area: [19.8, 45.2, 19.9, 45.3] }));
+  let releasePage, releaseMap;
+  const page = new Promise(resolve => { releasePage = resolve; });
+  const map = new Promise(resolve => { releaseMap = resolve; });
+  state.pageReply = (_request, answer) => page.then(() => answer);
+  state.mapReply = (_request, answer) => map.then(() => answer);
+  const area = [19.81, 45.21, 19.91, 45.31];
+  const first = route.settleMap(area, area);
+  const repeated = route.settleMap([...area], [...area]);
+  assert.deepEqual(state.calls, { PAGE: 2, MAP: 2 }, 'opening and one area read only');
+  releasePage(); releaseMap();
+  assert.equal((await first).kind, 'applied');
+  assert.equal((await repeated).kind, 'noop', 'only the first settle publishes the result');
+  assert.deepEqual(state.calls, { PAGE: 2, MAP: 2 }, 'the repeated native settle did not restart either request');
+});
 
 async function chosen(state) {
   const { client } = server(state);
