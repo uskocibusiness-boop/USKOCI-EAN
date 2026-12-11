@@ -197,13 +197,13 @@ const TAG_GONE = TAG_HOLDS + sys.motion.exit;
  * time (only the row that carries them rises into its place), and a receipt that is opened again later, or under reduced motion, is the last
  * frame at once (the tick stays under reduced motion: it is an outcome, not movement).
  */
-function SentReceipt({ fresh, price, hourly, title, people, time, timeNote, message, error, actions }: {
+function SentReceipt({ fresh, price, hourly, title, people, time, timeNote, executionScope, message, error, actions }: {
   /** The send was confirmed while this screen was open: the tag leaves and the tick plays. Otherwise it is the last frame. */
   fresh: boolean;
   /** The total that was sent, "4.500 RSD"; null only if it cannot be read back, and then the row says the state alone. */
   price: string | null; hourly: boolean; title: string; people: string; time: string;
   /** What the term is beside the task's own, when the person proposed another (or said none is agreed): one quiet line under the receipt. */
-  timeNote: string | null; message: string;
+  timeNote: string | null; executionScope?: 'ON_SITE' | 'REMOTE'; message: string;
   /** A line that must not be lost (a notice the route set), above the actions. */
   error: string | null;
   /** The green way on and the quiet way back, which the frame owns. */
@@ -235,6 +235,7 @@ function SentReceipt({ fresh, price, hourly, title, people, time, timeNote, mess
       <KeyValueRow label="Zadatak" value={title} />
       {/* Owner, 26.11.2026: a receipt says only what is there - one person and an empty message are not rows. */}
       {people !== osoba(1) ? <KeyValueRow label="Ljudi" value={people} /> : null}
+      {executionScope ? <KeyValueRow label="Način izvršenja" value={executionScope === 'REMOTE' ? 'Na daljinu' : 'Na lokaciji'} /> : null}
       <KeyValueRow label="Termin" value={time} />
       {message ? <View style={s.messageRow}>
         <T variant="meta" tone="muted">Poruka</T>
@@ -348,6 +349,7 @@ export function ApplicationComposerPresentation({ applicationPriceBasis, need, o
   return <ComposerFrame key={confirmed ? 'receipt' : 'form'} back={back} footer={confirmed ? undefined : footer} info={!confirmed}>
     {/* A real confirmation is the first thing on the resulting screen, not below the old form's task summary. */}
     {confirmed ? <><SentReceipt hourly={hourly} fresh={!confirmedAtMount} price={shownPrice} title={readableTitle(opportunity.naslov)}
+      executionScope={draft.executionScope}
       people={count !== null ? osoba(count) : 'Proverite broj osoba'} time={time} error={error}
       timeNote={!exact && !fixed ? 'Tačan početak i kraj još nisu dogovoreni.' : proposedTaskTime ? `Vaš predlog · termin zadatka je ${proposedTaskTime}` : null}
       message={draft.note.trim()} actions={<>{primary}<V2Action label="Nazad na zadatak" kind="quiet" onPress={back} /></>} />{afterConfirmation}</>

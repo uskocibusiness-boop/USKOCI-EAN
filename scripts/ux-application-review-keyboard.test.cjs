@@ -83,3 +83,13 @@ test('mixed task header shows the remote option next to its public physical plac
   assert.match(nodes(h.r,n=>n.type==='View'&&String(n.props.accessibilityLabel||'').includes('Čas engleskog'))[0]?.props.accessibilityLabel||'',/Novi Sad · ili na daljinu/);
  }finally{await h.stop()}
 });
+
+test('confirmed mixed application keeps its selected execution mode in the sent receipt',async()=>{
+ const h=await composer();try{
+  await h.redraw({confirmed:true,executionScopes:['ON_SITE','REMOTE'],draft:{...h.props.draft,executionScope:'REMOTE',executionNeedRevision:1}});
+  const receipt=nodes(h.r,n=>n.type==='Surface'&&n.props.testID==='sent-receipt')[0];
+  assert.ok(receipt,'confirmed application receipt');
+  const mode=receipt.findAll(n=>n.type==='KeyValueRow'&&n.props.label==='Način izvršenja')[0];
+  assert.equal(mode?.props.value,'Na daljinu');
+ }finally{await h.stop()}
+});
