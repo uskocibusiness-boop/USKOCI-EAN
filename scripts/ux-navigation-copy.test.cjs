@@ -5,7 +5,7 @@ const read=p=>fs.readFileSync(path.join(ROOT,p),'utf8');
 // Actual saved-profile route and owned editor; only native widgets/read services are fixtures.
 // Entry into signed preparation is not an activation write or installed-Android proof.
 const WORKER_AREA_CITY={kind:'CITY',countryCode:'RS',label:'Novi Sad',city:'Novi Sad',sourceRef:'osm:relation:123',latitude:45.26,longitude:19.84,radiusKm:null};
-test('account hub retains saved work areas in its mixed-mode Worker subtitle',async()=>{
+test('account hub uses saved V2 services and work areas in its mixed-mode Worker subtitle',async()=>{
  const session={user:{id:'owner'},accountRevision:1};
  const profile={id:'worker',stanje:'ACTIVE',ime:'Milan',grad:'',radijusKm:0,
   vestine:['Kurirske dostave','Nabavka i kupovina','Nošenje kutija','Košenje trave','Utovar i istovar','PowerPoint','Pomoć pri selidbi'],workAreas:[WORKER_AREA_CITY]};
@@ -19,7 +19,8 @@ test('account hub retains saved work areas in its mixed-mode Worker subtitle',as
   'src/data/publicProfileClientService.ts':{publicProfileClientService:{}},
   'src/data/authClientService.ts':{authClientService:{signOutLocal:async()=>{throw Error('UNEXPECTED_LOGOUT');}}},
   'src/ui/system/ConfirmSheet.tsx':{useConfirmSheet:()=>({close:closeNoop,sheet:null})},
-  'src/hooks/useWorkerExecutionModes.ts':{useWorkerExecutionModes:()=>({view:{kind:'confirmed',modes:['ON_SITE','REMOTE']}})},
+  'src/hooks/useWorkerExecutionModes.ts':{useWorkerExecutionModes:()=>({view:{kind:'confirmed',modes:['ON_SITE','REMOTE'],
+   services:[{service:'Dostava paketa',status:'CONFIRMED',modes:[{mode:'ON_SITE',status:'CONFIRMED',handoff:null}]}]}})},
   'src/ui/profile/useHubStates.ts':{useHubStates:()=>({})},
   'src/ui/profile/hubStates.ts':{hubWords:()=>({})},
  });
@@ -29,7 +30,7 @@ test('account hub retains saved work areas in its mixed-mode Worker subtitle',as
   ['src/ui/profile/ProfileHubPresentation.tsx','ProfileHub']])h.stubs[file]={[name]:h.host(name),PROFILE_AVATAR:48};
  const r=await mount(h.load('src/app/(app)/profil.tsx').default,{});
  try{assert.equal(nodes(r,n=>n.type==='ProfileHub')[0].props.capabilityDetail,
-  'Aktivan · Kurirske dostave +6 · Na daljinu · Dolazak: Novi Sad');}
+  'Aktivan · Dostava paketa · Na daljinu · Dolazak: Novi Sad');}
  finally{await unmount(r);}
 });
 
@@ -208,6 +209,14 @@ test('Worker summary never infers confirmed modes from saved area or absent lega
  for(const view of [undefined,{kind:'loading'},{kind:'unconfirmed'},{kind:'unavailable'}])
   assert.equal(workProfileSummary(profile,view),'Aktivan · Lektura');
  assert.equal(workProfileSummary({...profile,stanje:'SUSPENDED'},{kind:'confirmed',modes:['ON_SITE','REMOTE']}),'Suspendovan. Obratite se podršci.');
+});
+
+test('Worker summary treats a saved empty V2 service list as authoritative',()=>{
+ const {workProfileSummary}=createHarness().load('src/ui/profile/workProfileSummary.ts');
+ const profile={stanje:'ACTIVE',vestine:['Stara usluga'],workAreas:[WORKER_AREA_CITY]};
+ const confirmed={kind:'confirmed',modes:['ON_SITE'],services:[]};
+ assert.equal(workProfileSummary(profile,confirmed),'Aktivan · Dolazak: Novi Sad');
+ assert.equal(workProfileSummary(profile,{kind:'loading'}),'Aktivan · Stara usluga');
 });
 
 async function workerActivationRoute(profilePatch={},modeView={kind:'confirmed',modes:['ON_SITE']}){
