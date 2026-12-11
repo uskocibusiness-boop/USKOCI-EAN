@@ -1,0 +1,6 @@
+{
+  "scripts/sql/wi55_account_completed_count_candidate.sql": "6290186d4aa24c28929a89012a953ed8b23dedf1383f72d2212e338992c7a700",
+  "scripts/sql/wi62_notification_urgent_setting_retirement_20261211.candidate.sql": "1d7d28c693abb2156420e4fa4782dd07316cd18036caf406bb2b86eaba74737e",
+  "scripts/sql/o35_unilateral_reason_exception_20261211.candidate.sql": "5af024090162b719c26eb38fc28fde239e35004796f960bdf11422a09d137f92",
+  "scripts/sql/o35_exact_proposal_replay.candidate.sql": "693f24b1eac09a094f4160168aad411e08ebbd6aff0bbb2694563991ffa26f13"
+}

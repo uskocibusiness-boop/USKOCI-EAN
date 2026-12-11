@@ -1,0 +1,193 @@
+{
+  "functions": [
+    {
+      "acl": "{postgres=X/postgres}",
+      "kind": "f",
+      "owner": "postgres",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "exists": true,
+      "purpose": "UNCHANGED_TERMS_GUARD",
+      "signature": "private.agreement_terms_current_v1(uuid,integer)",
+      "sourceMd5": "8de4599cf0f7e69663a4b8e2c7b48868",
+      "definition": "CREATE OR REPLACE FUNCTION private.agreement_terms_current_v1(p_agreement_id uuid, p_expected_terms_version integer)\n RETURNS void\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\ndeclare\n  uid uuid:=auth.uid();\n  v_need_id uuid;\n  a public.agreements%rowtype;\nbegin\n  if uid is null then raise exception 'AUTH_REQUIRED' using errcode='28000'; end if;\n  if p_expected_terms_version is null or p_expected_terms_version < 1 then\n    raise exception 'EXPECTED_TERMS_VERSION_REQUIRED' using errcode='22023';\n  end if;\n  select ag.need_id into v_need_id from public.agreements ag where ag.id=p_agreement_id;\n  if not found then raise exception 'AGREEMENT_NOT_FOUND' using errcode='P0002'; end if;\n  -- The writers' own lock order: Need first, then the Agreement. The writer re-locks the same rows in this transaction.\n  perform 1 from public.needs nd where nd.id=v_need_id for update;\n  if not found then raise exception 'NEED_NOT_FOUND' using errcode='P0002'; end if;\n  select * into a from public.agreements ag where ag.id=p_agreement_id for update;\n  if not found then raise exception 'AGREEMENT_NOT_FOUND' using errcode='P0002'; end if;\n  -- A non-party learns nothing about the version; the writer gives its own refusal.\n  if uid<>a.requester_account_id and uid<>a.worker_account_id then return; end if;\n  -- A settled Dogovor: the writer's exact replay (or its own refusal) answers, whatever version was shown.\n  if a.status in ('CANCELLED','COMPLETED') then return; end if;\n  if a.current_version<>p_expected_terms_version then\n    raise exception 'STALE_REVIEW_REQUIRED' using errcode='P0001', detail=a.current_version::text;\n  end if;\nend;\n$function$\n",
+      "resultType": "void",
+      "volatility": "v",
+      "definitionMd5": "f1866dbcf525f40af95e72da2c8a76b3",
+      "securityDefiner": false
+    },
+    {
+      "acl": "{postgres=X/postgres}",
+      "kind": "f",
+      "owner": "postgres",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "exists": true,
+      "purpose": "UNCHANGED_MUTUAL_RECEIPT_GUARD",
+      "signature": "private.mutual_cancel_receipt_v1(private.agreement_mutual_cancellations_v1,uuid)",
+      "sourceMd5": "7a05de1dd059d78666492d7c669c6046",
+      "definition": "CREATE OR REPLACE FUNCTION private.mutual_cancel_receipt_v1(m private.agreement_mutual_cancellations_v1, p_uid uuid)\n RETURNS jsonb\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\n  select jsonb_build_object('schema', 'MUTUAL_CANCEL_V1', 'proposalId', m.id, 'agreementId', m.agreement_id,\n    'agreementVersion', m.agreement_version, 'status', private.mutual_cancel_effective_status_v1(m),\n    'proposedByMe', m.proposer_account_id = p_uid, 'createdAt', m.created_at, 'expiresAt', m.expires_at,\n    'respondedAt', m.responded_at,\n    -- The proposer's note, as long as their own message still carries it (a closure replaces a closing sender's text).\n    'note', (select nullif(substr(msg.body, char_length(x.prefix) + 1), '')\n               from public.agreement_messages msg, (select 'Predlažem sporazumni prekid Dogovora. Napomena: '::text as prefix) x\n              where msg.id = m.message_id and left(msg.body, char_length(x.prefix)) = x.prefix));\n$function$\n",
+      "resultType": "jsonb",
+      "volatility": "s",
+      "definitionMd5": "65546fbecf88b4eb9295bb58dac972a8",
+      "securityDefiner": true
+    },
+    {
+      "acl": "{postgres=X/postgres}",
+      "kind": "f",
+      "owner": "postgres",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "exists": true,
+      "purpose": "WI62_PREFERENCES_SHAPE",
+      "signature": "private.notification_preferences_settings(public.notification_preferences)",
+      "sourceMd5": "8448ca42aebbc17047aea6e303717194",
+      "definition": "CREATE OR REPLACE FUNCTION private.notification_preferences_settings(p notification_preferences)\n RETURNS jsonb\n LANGUAGE sql\n IMMUTABLE\n SET search_path TO 'pg_catalog'\nAS $function$\n  select jsonb_build_object(\n    'in_app_enabled',p.in_app_enabled,'push_enabled',p.push_enabled,\n    'opportunities_enabled',p.opportunities_enabled,'responses_enabled',p.responses_enabled,\n    'dogovor_enabled',p.dogovor_enabled,'execution_enabled',p.execution_enabled,\n    'recovery_enabled',p.recovery_enabled,'account_enabled',p.account_enabled,\n    'quiet_hours_enabled',p.quiet_hours_enabled,'quiet_start',p.quiet_start,'quiet_end',p.quiet_end,\n    'quiet_timezone',p.quiet_timezone,'urgent_overrides_quiet_hours',p.urgent_overrides_quiet_hours);\n$function$\n",
+      "resultType": "jsonb",
+      "volatility": "i",
+      "definitionMd5": "51c731afd61aed8763a63bc76e066ca4",
+      "securityDefiner": false
+    },
+    {
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "kind": "f",
+      "owner": "postgres",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "exists": true,
+      "purpose": "O35_REASON_PROJECTION",
+      "signature": "public.rpc_agreement_mutual_cancel_v1(uuid)",
+      "sourceMd5": "dac63277d68057fb314145e2c87dcf53",
+      "definition": "CREATE OR REPLACE FUNCTION public.rpc_agreement_mutual_cancel_v1(p_agreement_id uuid)\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\ndeclare\n  uid uuid := auth.uid();\n  a public.agreements%rowtype;\n  m private.agreement_mutual_cancellations_v1;\n  v_latest jsonb;\nbegin\n  if uid is null then raise exception 'AUTH_REQUIRED' using errcode = '28000'; end if;\n  if private.closure_account_restricted(uid) then raise exception 'ACCOUNT_CLOSING' using errcode = '42501'; end if;\n  select * into a from public.agreements where id = p_agreement_id;\n  -- Not the caller's Dogovor (or none): nothing to say, and nothing revealed.\n  if not found or uid not in (a.requester_account_id, a.worker_account_id) then return null; end if;\n  select * into m from private.agreement_mutual_cancellations_v1 where agreement_id = a.id order by created_at desc, id desc limit 1;\n  if found then v_latest := private.mutual_cancel_receipt_v1(m, uid); end if;\n  return jsonb_build_object('schema', 'AGREEMENT_MUTUAL_CANCEL_V1', 'agreementId', a.id, 'latest', v_latest,\n    'canPropose', a.status = 'CONFIRMED'\n      and exists (select 1 from public.agreement_execution x where x.agreement_id = a.id and x.state = 'CONFIRMED')\n      and not private.safety_pair_blocked(a.requester_account_id, a.worker_account_id)\n      and not private.closure_account_restricted(a.requester_account_id) and not private.closure_account_restricted(a.worker_account_id)\n      and coalesce(v_latest->>'status', '') <> 'PENDING',\n    'asOf', statement_timestamp(), 'authoritative', true);\nend\n$function$\n",
+      "resultType": "jsonb",
+      "volatility": "s",
+      "definitionMd5": "28688e5ed9944d815d778d404be71d8b",
+      "securityDefiner": true
+    },
+    {
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "kind": "f",
+      "owner": "postgres",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "exists": true,
+      "purpose": "UNCHANGED_CANCELLATION_VERSION_GUARD",
+      "signature": "public.rpc_cancel_agreement(uuid,text,integer)",
+      "sourceMd5": "0ab37a38b54582bc431ee822794906d3",
+      "definition": "CREATE OR REPLACE FUNCTION public.rpc_cancel_agreement(p_agreement_id uuid, p_reason text, p_expected_terms_version integer)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nbegin\n  perform private.agreement_terms_current_v1(p_agreement_id, p_expected_terms_version);\n  perform public.rpc_cancel_agreement(p_agreement_id, p_reason);\nend;\n$function$\n",
+      "resultType": "void",
+      "volatility": "v",
+      "definitionMd5": "ee965db09dc021b1766cd44a876997aa",
+      "securityDefiner": true
+    },
+    {
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "kind": "f",
+      "owner": "postgres",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "exists": true,
+      "purpose": "O35_REASON_EXCEPTION",
+      "signature": "public.rpc_cancel_agreement(uuid,text)",
+      "sourceMd5": "29b0b95ac244274ab69d59f210c51107",
+      "definition": "CREATE OR REPLACE FUNCTION public.rpc_cancel_agreement(p_agreement_id uuid, p_reason text)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\ndeclare\n  uid uuid := auth.uid();\n  v_need_id uuid;\n  v_agr public.agreements%rowtype;\n  v_covered integer;\n  v_need public.needs%rowtype;\n  v_execution public.agreement_execution%rowtype;\n  v_reason text := nullif(btrim(p_reason), '');\n  v_part integer;\n  v_parts integer;\n  v_message_prefix text;\n  v_chunk_chars constant integer := 1967;\nbegin\n  if uid is null then raise exception 'AUTH_REQUIRED' using errcode = '28000'; end if;\n  if v_reason is null or v_reason ~ '^[[:space:]]*$' then\n    raise exception 'REASON_REQUIRED' using errcode = 'P0001';\n  end if;\n  if char_length(v_reason) > 4000 then\n    raise exception 'REASON_TOO_LONG' using errcode = '22023';\n  end if;\n\n  select a.need_id into v_need_id\n    from public.agreements a\n   where a.id = p_agreement_id;\n  if not found then raise exception 'AGREEMENT_NOT_FOUND' using errcode = 'P0002'; end if;\n  if not public.fn_is_party(p_agreement_id, uid) then\n    raise exception 'NOT_PARTY' using errcode = '42501';\n  end if;\n\n  select * into v_need\n    from public.needs n\n   where n.id = v_need_id\n   for update;\n  if not found then raise exception 'NEED_NOT_FOUND' using errcode = 'P0002'; end if;\n\n  select * into v_agr from public.agreements\n   where id = p_agreement_id for update;\n  if not found then raise exception 'AGREEMENT_NOT_FOUND' using errcode = 'P0002'; end if;\n  if v_agr.need_id is distinct from v_need.id then\n    raise exception 'AGREEMENT_NEED_MISMATCH' using errcode = 'P0001';\n  end if;\n  if not public.fn_is_party(p_agreement_id, uid) then\n    raise exception 'NOT_PARTY' using errcode = '42501';\n  end if;\n  if v_agr.status = 'CANCELLED' then return; end if;\n  if v_agr.status = 'COMPLETED' then\n    raise exception 'ALREADY_COMPLETED' using errcode = 'P0001';\n  end if;\n\n  -- The same Need -> Agreement -> Execution order as completion. The action\n  -- projection permits either party while CONFIRMED and only the worker after\n  -- marking done. A direct RPC cannot bypass that already-published rule.\n  if v_agr.status <> 'CONFIRMED' then\n    raise exception 'AGREEMENT_NOT_ACTIVE' using errcode = 'P0001';\n  end if;\n  select * into v_execution from public.agreement_execution\n   where agreement_id = p_agreement_id for update;\n  if not found then\n    raise exception 'EXECUTION_NOT_FOUND' using errcode = 'P0002';\n  end if;\n  if v_execution.agreement_version <> v_agr.current_version then\n    raise exception 'EXECUTION_VERSION_MISMATCH' using errcode = 'P0001';\n  end if;\n  if not (v_execution.state = 'CONFIRMED'\n      or (v_execution.state = 'AWAITING_REQUESTER' and uid = v_agr.worker_account_id)) then\n    raise exception 'AGREEMENT_CANCELLATION_NOT_ALLOWED' using errcode = 'P0001';\n  end if;\n\n  update public.agreements set status = 'CANCELLED' where id = p_agreement_id;\n  -- A cancelled Dogovor has no open change: a pending proposal can no longer be answered or\n  -- withdrawn, so it is closed here, atomically with the cancellation.\n  update public.agreement_change_proposals\n     set status = 'SUPERSEDED', responded_at = statement_timestamp()\n   where agreement_id = p_agreement_id and status = 'PENDING';\n  update public.agreement_execution set state = 'CANCELLED'\n   where agreement_id = p_agreement_id;\n  update public.need_selections set status = 'CANCELLED'\n   where id = v_agr.selection_id;\n  update public.marketplace_responses\n     set status = 'NOT_SELECTED', selected_at = null\n   where id = v_agr.selected_response_id;\n  update public.access_grants\n     set status = 'REVOKED',\n         revoked_at = coalesce(revoked_at, statement_timestamp())\n   where agreement_id = p_agreement_id and status = 'GRANTED';\n  update public.notification_deliveries d\n     set state = 'EXPIRED'\n    from public.user_activity_events e\n   where d.event_id = e.id\n     and e.entity_type = 'AGREEMENT'\n     and e.entity_id = p_agreement_id\n     and d.state in ('CREATED','QUEUED','FAILED_RETRYABLE');\n\n  -- Keep the reason in its existing author-owned ordinary message domain.\n  -- These rows are already covered by ownAgreementMessages export and sender\n  -- closure redaction. The other party's activity payload must not retain a\n  -- second plaintext copy outside that author scope.\n  if not private.safety_pair_blocked(v_agr.requester_account_id,v_agr.worker_account_id)\n     and not private.closure_account_restricted(v_agr.requester_account_id)\n     and not private.closure_account_restricted(v_agr.worker_account_id) then\n    if char_length(v_reason) <= 1973 then\n      insert into public.agreement_messages(agreement_id,agreement_version,sender_account_id,body)\n      values(v_agr.id,v_agr.current_version,uid,'Otkazujem Dogovor. Razlog: '||v_reason);\n    else\n      -- PostgreSQL character slices preserve complete Unicode code points.\n      -- At most three numbered messages preserve all 4,000 accepted characters.\n      -- The first canonical prefix remains readable by the existing cancellation\n      -- projection; subsequent parts are read in the existing conversation.\n      v_parts := (char_length(v_reason)+v_chunk_chars-1)/v_chunk_chars;\n      -- One random UUID prefix orders the bounded parts in the existing\n      -- (created_at,id) reader while retaining the true shared statement time.\n      v_message_prefix := left(gen_random_uuid()::text,35);\n      for v_part in 1..v_parts loop\n        insert into public.agreement_messages(id,agreement_id,agreement_version,sender_account_id,body)\n        values((v_message_prefix||v_part::text)::uuid,v_agr.id,v_agr.current_version,uid,\n          case when v_part=1 then 'Otkazujem Dogovor. Razlog: '||format('[%s/%s] ',v_part,v_parts)\n            else format('Razlog otkazivanja [%s/%s]: ',v_part,v_parts) end\n          ||substr(v_reason,(v_part-1)*v_chunk_chars+1,v_chunk_chars));\n      end loop;\n    end if;\n  end if;\n\n  -- A single safe terminal event identifies who cancelled and when. Existing\n  -- notification privacy guards still suppress delivery to a closing account.\n  -- Persist it before the closed-search completion branch can return early.\n  perform private.emit_event(\n    case when uid=v_agr.requester_account_id then v_agr.worker_account_id else v_agr.requester_account_id end,\n    case when uid=v_agr.requester_account_id then 'WORKER' else 'REQUESTER' end,\n    'AGREEMENT_CANCELLED','AGREEMENT',v_agr.id,v_agr.current_version,\n    'Saradnja je otkazana','Otvorite Dogovor da vidite trenutne informacije.',\n    'agreement-cancelled:'||v_agr.id::text,'NORMAL',\n    jsonb_build_object('cancelledByRole',case when uid=v_agr.requester_account_id then 'REQUESTER' else 'WORKER' end),null);\n\n  if v_need.remaining_search_closed_at is not null then\n    if private.sync_need_completion(v_need.id) then\n      return;\n    end if;\n  end if;\n\n  v_covered := public.fn_need_covered_slots(v_agr.need_id);\n\n  if v_covered < v_need.required_slots\n     and v_need.status in ('ACTIVE','SELECTION') then\n    perform set_config('uskoci.need_lifecycle', 'CANCEL_AGREEMENT', true);\n    update public.needs set status = 'SELECTION' where id = v_need.id;\n    perform private.enqueue_dispatch(v_need.id, statement_timestamp());\n  end if;\nend;\n$function$\n",
+      "resultType": "void",
+      "volatility": "v",
+      "definitionMd5": "34a748acb3d86906b2b9ea3a4efe528e",
+      "securityDefiner": true
+    },
+    {
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "kind": "f",
+      "owner": "postgres",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "exists": true,
+      "purpose": "WI62_PREFERENCES_READ",
+      "signature": "public.rpc_get_notification_preferences(uuid,text)",
+      "sourceMd5": "29d586ea368744089afeefe62d568863",
+      "definition": "CREATE OR REPLACE FUNCTION public.rpc_get_notification_preferences(p_expected_user_id uuid, p_role text)\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\ndeclare v_uid uuid:=auth.uid(); d public.notification_preferences%rowtype; v_exists boolean:=true;\nbegin\n  if v_uid is null then raise exception 'AUTH_REQUIRED' using errcode='28000'; end if;\n  if p_expected_user_id is null or p_expected_user_id<>v_uid then\n    raise exception 'AUTH_CONTEXT_CHANGED' using errcode='28000'; end if;\n  if p_role is null or p_role not in ('REQUESTER','WORKER') then\n    raise exception 'INVALID_NOTIFICATION_ROLE' using errcode='22023'; end if;\n  select * into d from public.notification_preferences where user_id=v_uid and role_context=p_role;\n  if not found then\n    v_exists:=false;\n    -- An absent row is revision0, with the existing emitter defaults. Reading\n    -- never inserts a row and never acquires transport permission.\n    d:=jsonb_populate_record(null::public.notification_preferences,\n      '{\"revision\":0,\"in_app_enabled\":true,\"push_enabled\":false,\"opportunities_enabled\":true,\n        \"responses_enabled\":true,\"dogovor_enabled\":true,\"execution_enabled\":true,\n        \"recovery_enabled\":true,\"account_enabled\":true,\"quiet_hours_enabled\":false,\n        \"quiet_start\":null,\"quiet_end\":null,\"quiet_timezone\":\"Europe/Belgrade\",\n        \"urgent_overrides_quiet_hours\":false}'::jsonb);\n    d.role_context:=p_role;\n  end if;\n  return jsonb_build_object('userId',v_uid,'exists',v_exists,'roleContext',d.role_context,'revision',d.revision,\n    'updatedAt',d.updated_at,'settings',private.notification_preferences_settings(d));\nend\n$function$\n",
+      "resultType": "jsonb",
+      "volatility": "s",
+      "definitionMd5": "b570dbca6e672ee84d924d1758fd364a",
+      "securityDefiner": true
+    },
+    {
+      "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+      "kind": "f",
+      "owner": "postgres",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "exists": true,
+      "purpose": "WI55_ACCOUNT_COMPLETED_COUNT",
+      "signature": "public.rpc_get_public_profile(uuid)",
+      "sourceMd5": "a6e375432c09b7e43ef6ff89b7e3f79e",
+      "definition": "CREATE OR REPLACE FUNCTION public.rpc_get_public_profile(p_profile_id uuid)\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\ndeclare\n  v_actor uuid := auth.uid();\n  v_profile public.app_profiles;\n  v_completed bigint := 0;\n  v_reputation jsonb;\nbegin\n  if v_actor is null then\n    raise exception 'AUTH_REQUIRED' using errcode = '42501';\n  end if;\n\n  if p_profile_id is null then\n    raise exception 'PROFILE_ID_REQUIRED' using errcode = '22023';\n  end if;\n\n  select p.*\n  into v_profile\n  from public.app_profiles p\n  where p.id = p_profile_id\n    and p.profile_status = 'ACTIVE'\n    and p.kind in ('REQUESTER', 'WORKER');\n\n  if not found then\n    return null;\n  end if;\n\n  if private.closure_account_restricted(v_actor) or private.closure_account_restricted(v_profile.account_id) then return null; end if;\n  if private.safety_pair_blocked(v_actor,v_profile.account_id) then return null; end if;\n  if not private.accounts_same_world(v_actor, v_profile.account_id) then return null; end if;\n  if v_profile.kind = 'REQUESTER' then\n    select count(*)\n    into v_completed\n    from public.agreements a\n    where a.requester_profile_id = v_profile.id\n      and a.status = 'COMPLETED';\n  else\n    select count(*)\n    into v_completed\n    from public.agreements a\n    where a.worker_profile_id = v_profile.id\n      and a.status = 'COMPLETED';\n  end if;\n\n  v_reputation:=private.account_reputation(v_profile.account_id);\n  return jsonb_build_object(\n    'profileId', v_profile.id,\n    'role', v_profile.kind,\n    'displayName', nullif(btrim(v_profile.display_name), ''),\n    'avatarPath', v_profile.avatar_path,\n    'city', null::text,\n    'publicSummary', jsonb_build_object(\n      'headline', case when v_profile.kind = 'WORKER' then nullif(btrim(v_profile.headline), '') else null end,\n      'bio', case when v_profile.kind = 'WORKER' then nullif(btrim(v_profile.bio), '') else null end\n    ),\n    'trust', jsonb_build_object(\n      'ratingAverage', v_reputation->'averageRating',\n      'reviewCount', v_reputation->'reviewCount',\n      'completedCount', v_completed,\n      'identityVerified', false,\n      'ratingAvailable', (v_reputation->>'reviewCount')::bigint>0,\n      'reviewsAvailable', true,\n      'identityVerificationAvailable', false\n    )\n  );\nend;\n$function$\n",
+      "resultType": "jsonb",
+      "volatility": "s",
+      "definitionMd5": "f5a223892782370b4ec7a12fb9e23b62",
+      "securityDefiner": true
+    },
+    {
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "kind": "f",
+      "owner": "postgres",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "exists": true,
+      "purpose": "O35_EXACT_REPLAY",
+      "signature": "public.rpc_propose_mutual_cancel_v1(uuid,integer,text,uuid)",
+      "sourceMd5": "25607a4d8022b8a05f33ab8aeb67e69f",
+      "definition": "CREATE OR REPLACE FUNCTION public.rpc_propose_mutual_cancel_v1(p_agreement_id uuid, p_expected_terms_version integer, p_note text, p_client_request_id uuid)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\ndeclare\n  uid uuid := auth.uid();\n  v_note text := nullif(btrim(p_note), '');\n  a public.agreements%rowtype;\n  m private.agreement_mutual_cancellations_v1;\n  v_other uuid; v_message uuid;\nbegin\n  if uid is null then raise exception 'AUTH_REQUIRED' using errcode = '28000'; end if;\n  if p_agreement_id is null or p_client_request_id is null then raise exception 'INVALID_MUTUAL_CANCEL' using errcode = '22023'; end if;\n  if char_length(v_note) > 500 then raise exception 'NOTE_TOO_LONG' using errcode = '22023'; end if;\n  -- A repeated key answers with what it made; the same key for another Dogovor is refused.\n  select * into m from private.agreement_mutual_cancellations_v1 where proposer_account_id = uid and client_request_id = p_client_request_id;\n  if found then\n    if m.agreement_id <> p_agreement_id then raise exception 'MUTUAL_CANCEL_KEY_REUSED' using errcode = 'P0001'; end if;\n    return private.mutual_cancel_receipt_v1(m, uid);\n  end if;\n  -- Need, then Agreement (the writers' order); also the terms the person saw.\n  perform private.agreement_terms_current_v1(p_agreement_id, p_expected_terms_version);\n  select * into a from public.agreements where id = p_agreement_id for update;\n  if not found or uid not in (a.requester_account_id, a.worker_account_id) then raise exception 'NOT_PARTY' using errcode = '42501'; end if;\n  if a.status <> 'CONFIRMED' then raise exception 'AGREEMENT_NOT_ACTIVE' using errcode = 'P0001'; end if;\n  if not exists (select 1 from public.agreement_execution x where x.agreement_id = a.id and x.state = 'CONFIRMED') then\n    raise exception 'MUTUAL_CANCEL_NOT_ALLOWED' using errcode = 'P0001'; end if;\n  -- With a blocked pair or a closing account there is nobody to ask: one-sided cancellation is the way.\n  if private.safety_pair_blocked(a.requester_account_id, a.worker_account_id)\n  or private.closure_account_restricted(a.requester_account_id) or private.closure_account_restricted(a.worker_account_id) then\n    raise exception 'MUTUAL_CANCEL_UNAVAILABLE' using errcode = 'P0001'; end if;\n  perform private.mutual_cancel_settle_v1(a.id);\n  if exists (select 1 from private.agreement_mutual_cancellations_v1 where agreement_id = a.id and status = 'PENDING') then\n    raise exception 'MUTUAL_CANCEL_PENDING' using errcode = 'P0001'; end if;\n  v_other := case when uid = a.requester_account_id then a.worker_account_id else a.requester_account_id end;\n  insert into public.agreement_messages(agreement_id, agreement_version, sender_account_id, body)\n  values (a.id, a.current_version, uid, 'Predlažem sporazumni prekid Dogovora.' || coalesce(' Napomena: ' || v_note, ''))\n  returning id into v_message;\n  insert into private.agreement_mutual_cancellations_v1(agreement_id, agreement_version, proposer_account_id, responder_account_id,\n    client_request_id, message_id, expires_at)\n  values (a.id, a.current_version, uid, v_other, p_client_request_id, v_message, statement_timestamp() + interval '48 hours')\n  returning * into m;\n  perform private.emit_event(v_other, case when v_other = a.worker_account_id then 'WORKER' else 'REQUESTER' end,\n    'EXECUTION_STATE_CHANGED', 'AGREEMENT', a.id, a.current_version,\n    'Predlog za sporazumni prekid', 'Odgovorite u Dogovoru u roku od 48 sati.',\n    'agreement-mutual-cancel:' || m.id::text, 'NORMAL', '{}'::jsonb, m.expires_at);\n  return private.mutual_cancel_receipt_v1(m, uid);\nend\n$function$\n",
+      "resultType": "jsonb",
+      "volatility": "v",
+      "definitionMd5": "ee53213e413d23d54e2a9bcd81b622be",
+      "securityDefiner": true
+    },
+    {
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "kind": "f",
+      "owner": "postgres",
+      "config": [
+        "search_path=\"\""
+      ],
+      "exists": true,
+      "purpose": "UNCHANGED_PREFERENCES_PAIR_GUARD",
+      "signature": "public.rpc_set_notification_preferences_pair_v1(uuid,jsonb,bigint,jsonb,bigint)",
+      "sourceMd5": "9b8887e00a11ef1a44e66198bd11901e",
+      "definition": "CREATE OR REPLACE FUNCTION public.rpc_set_notification_preferences_pair_v1(p_expected_user_id uuid, p_requester_settings jsonb, p_requester_revision bigint, p_worker_settings jsonb, p_worker_revision bigint)\n RETURNS jsonb\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\ndeclare\n  v_requester jsonb; v_worker jsonb;\nbegin\n  -- A set that is not written comes as (null, null); one half of a pair is invalid, and so is a call that writes nothing.\n  if (p_requester_settings is null) <> (p_requester_revision is null)\n  or (p_worker_settings is null) <> (p_worker_revision is null)\n  or (p_requester_settings is null and p_worker_settings is null) then\n    raise exception 'INVALID_NOTIFICATION_PREFERENCES' using errcode='22023'; end if;\n  if p_requester_settings is not null then\n    v_requester := public.rpc_set_notification_preferences(p_expected_user_id, 'REQUESTER', p_requester_settings, p_requester_revision);\n  end if;\n  if p_worker_settings is not null then\n    v_worker := public.rpc_set_notification_preferences(p_expected_user_id, 'WORKER', p_worker_settings, p_worker_revision);\n  end if;\n  return jsonb_build_object('REQUESTER', v_requester, 'WORKER', v_worker);\nend\n$function$\n",
+      "resultType": "jsonb",
+      "volatility": "v",
+      "definitionMd5": "49c70cb6cf08d7c902b85463640b3300",
+      "securityDefiner": false
+    },
+    {
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "kind": "f",
+      "owner": "postgres",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "exists": true,
+      "purpose": "WI62_PREFERENCES_WRITE",
+      "signature": "public.rpc_set_notification_preferences(uuid,text,jsonb,bigint)",
+      "sourceMd5": "d07d80e3c9f689482fb2edf6b95587b4",
+      "definition": "CREATE OR REPLACE FUNCTION public.rpc_set_notification_preferences(p_expected_user_id uuid, p_role text, p_settings jsonb, p_expected_revision bigint)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\ndeclare\n  v_uid uuid:=auth.uid(); d public.notification_preferences%rowtype;\n  wanted public.notification_preferences%rowtype; k text; v_canonical jsonb;\n  v_keys constant text[]:=array['in_app_enabled','push_enabled','opportunities_enabled','responses_enabled',\n    'dogovor_enabled','execution_enabled','recovery_enabled','account_enabled','quiet_hours_enabled',\n    'quiet_start','quiet_end','quiet_timezone','urgent_overrides_quiet_hours'];\nbegin\n  if v_uid is null then raise exception 'AUTH_REQUIRED' using errcode='28000'; end if;\n  -- The mobile request captures its initiating account. A later token switch\n  -- must fail here, before reads, locks or writes under the new authenticated user.\n  if p_expected_user_id is null or p_expected_user_id<>v_uid then\n    raise exception 'AUTH_CONTEXT_CHANGED' using errcode='28000'; end if;\n  if p_role is null or p_role not in ('REQUESTER','WORKER') then\n    raise exception 'INVALID_NOTIFICATION_ROLE' using errcode='22023'; end if;\n  if p_expected_revision is null or p_expected_revision<0 or p_expected_revision=9223372036854775807\n     or p_settings is null or jsonb_typeof(p_settings)<>'object' then\n    raise exception 'INVALID_NOTIFICATION_PREFERENCES' using errcode='22023'; end if;\n  if not (p_settings ?& v_keys) or exists(select 1 from jsonb_object_keys(p_settings) x where not(x=any(v_keys))) then\n    raise exception 'INVALID_NOTIFICATION_PREFERENCES' using errcode='22023'; end if;\n  foreach k in array v_keys loop\n    if k in ('quiet_start','quiet_end') then\n      if jsonb_typeof(p_settings->k) not in ('null','string')\n         or (jsonb_typeof(p_settings->k)='string' and\n           (p_settings->>k) !~ '^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9](\\.[0-9]{1,6})?)?$') then\n        raise exception 'INVALID_NOTIFICATION_PREFERENCES' using errcode='22023'; end if;\n    elsif k='quiet_timezone' then\n      if jsonb_typeof(p_settings->k)<>'string'\n         or not exists(select 1 from pg_catalog.pg_timezone_names z where z.name=p_settings->>k) then\n        raise exception 'INVALID_NOTIFICATION_PREFERENCES' using errcode='22023'; end if;\n    elsif jsonb_typeof(p_settings->k)<>'boolean' then\n      raise exception 'INVALID_NOTIFICATION_PREFERENCES' using errcode='22023';\n    end if;\n  end loop;\n  wanted:=jsonb_populate_record(null::public.notification_preferences,p_settings);\n  if wanted.quiet_hours_enabled and (wanted.quiet_start is null or wanted.quiet_end is null) then\n    raise exception 'INVALID_NOTIFICATION_PREFERENCES' using errcode='22023'; end if;\n  v_canonical:=private.notification_preferences_settings(wanted);\n  -- Serialize missing-row first writes as well as updates for this owner/role.\n  -- No token, account switch, event, provider call or unrelated row is touched.\n  perform pg_advisory_xact_lock(hashtextextended('uskoci:notification-prefs:'||v_uid::text||':'||p_role,0));\n  select * into d from public.notification_preferences where user_id=v_uid and role_context=p_role for update;\n  if found then\n    if d.revision=p_expected_revision+1 and private.notification_preferences_settings(d)=v_canonical then\n      return jsonb_build_object('userId',v_uid,'exists',true,'roleContext',d.role_context,'revision',d.revision,\n        'updatedAt',d.updated_at,'settings',v_canonical);\n    end if;\n    if d.revision<>p_expected_revision then\n      raise exception 'NOTIFICATION_PREFERENCES_REVISION_CONFLICT' using errcode='PT409'; end if;\n    update public.notification_preferences set\n      in_app_enabled=wanted.in_app_enabled,push_enabled=wanted.push_enabled,\n      opportunities_enabled=wanted.opportunities_enabled,responses_enabled=wanted.responses_enabled,\n      dogovor_enabled=wanted.dogovor_enabled,execution_enabled=wanted.execution_enabled,\n      recovery_enabled=wanted.recovery_enabled,account_enabled=wanted.account_enabled,\n      quiet_hours_enabled=wanted.quiet_hours_enabled,quiet_start=wanted.quiet_start,quiet_end=wanted.quiet_end,\n      quiet_timezone=wanted.quiet_timezone,urgent_overrides_quiet_hours=wanted.urgent_overrides_quiet_hours\n    where user_id=v_uid and role_context=p_role returning * into d;\n  else\n    if p_expected_revision<>0 then\n      raise exception 'NOTIFICATION_PREFERENCES_REVISION_CONFLICT' using errcode='PT409'; end if;\n    insert into public.notification_preferences(user_id,role_context,in_app_enabled,push_enabled,\n      opportunities_enabled,responses_enabled,dogovor_enabled,execution_enabled,recovery_enabled,account_enabled,\n      quiet_hours_enabled,quiet_start,quiet_end,quiet_timezone,urgent_overrides_quiet_hours)\n    values(v_uid,p_role,wanted.in_app_enabled,wanted.push_enabled,wanted.opportunities_enabled,wanted.responses_enabled,\n      wanted.dogovor_enabled,wanted.execution_enabled,wanted.recovery_enabled,wanted.account_enabled,\n      wanted.quiet_hours_enabled,wanted.quiet_start,wanted.quiet_end,wanted.quiet_timezone,wanted.urgent_overrides_quiet_hours)\n    on conflict(user_id,role_context) do nothing returning * into d;\n    if not found then -- A concurrent trusted insert cannot be overwritten.\n      raise exception 'NOTIFICATION_PREFERENCES_REVISION_CONFLICT' using errcode='PT409'; end if;\n  end if;\n  return jsonb_build_object('userId',v_uid,'exists',true,'roleContext',d.role_context,'revision',d.revision,\n    'updatedAt',d.updated_at,'settings',private.notification_preferences_settings(d));\nend\n$function$\n",
+      "resultType": "jsonb",
+      "volatility": "v",
+      "definitionMd5": "1041ac6af62d8ca57ccdc4f83fad7530",
+      "securityDefiner": true
+    }
+  ],
+  "capturedAt": "2026-12-11T19:53:48.000366+00:00",
+  "projectRef": "fvyqqudqvizjrxaflhex"
+}

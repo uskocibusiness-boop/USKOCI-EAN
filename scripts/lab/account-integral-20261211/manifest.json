@@ -1,0 +1,251 @@
+{
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "capturedAt": "2026-12-11T19:53:48.000366+00:00",
+  "changedFunctions": 7,
+  "unchangedGuards": 4,
+  "scope": "EXISTING_FUNCTION_BODIES_ONLY",
+  "emptyLabRollbackOnly": true,
+  "routines": [
+    {
+      "signature": "public.rpc_get_public_profile(uuid)",
+      "source": "scripts/sql/wi55_account_completed_count_candidate.sql",
+      "pre": {
+        "signature": "public.rpc_get_public_profile(uuid)",
+        "definitionMd5": "f5a223892782370b4ec7a12fb9e23b62",
+        "sourceMd5": "a6e375432c09b7e43ef6ff89b7e3f79e",
+        "owner": "postgres",
+        "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+        "securityDefiner": true,
+        "config": [
+          "search_path=pg_catalog"
+        ],
+        "volatility": "s",
+        "kind": "f",
+        "resultType": "jsonb"
+      },
+      "post": {
+        "signature": "public.rpc_get_public_profile(uuid)",
+        "definitionMd5": "405db4979ab9144acb1c57428c6f2916",
+        "sourceMd5": "4ecb52504f75482c2b5777f8dbb0b1ae",
+        "owner": "postgres",
+        "acl": "{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}",
+        "securityDefiner": true,
+        "config": [
+          "search_path=pg_catalog"
+        ],
+        "volatility": "s",
+        "kind": "f",
+        "resultType": "jsonb"
+      }
+    },
+    {
+      "signature": "private.notification_preferences_settings(public.notification_preferences)",
+      "source": "scripts/sql/wi62_notification_urgent_setting_retirement_20261211.candidate.sql",
+      "pre": {
+        "signature": "private.notification_preferences_settings(public.notification_preferences)",
+        "definitionMd5": "51c731afd61aed8763a63bc76e066ca4",
+        "sourceMd5": "8448ca42aebbc17047aea6e303717194",
+        "owner": "postgres",
+        "acl": "{postgres=X/postgres}",
+        "securityDefiner": false,
+        "config": [
+          "search_path=pg_catalog"
+        ],
+        "volatility": "i",
+        "kind": "f",
+        "resultType": "jsonb"
+      },
+      "post": {
+        "signature": "private.notification_preferences_settings(public.notification_preferences)",
+        "definitionMd5": "0727a58c1212eef26da4456dd566440f",
+        "sourceMd5": "a736e119b71a6ec2706ebc3b11f3438a",
+        "owner": "postgres",
+        "acl": "{postgres=X/postgres}",
+        "securityDefiner": false,
+        "config": [
+          "search_path=pg_catalog"
+        ],
+        "volatility": "i",
+        "kind": "f",
+        "resultType": "jsonb"
+      }
+    },
+    {
+      "signature": "public.rpc_get_notification_preferences(uuid,text)",
+      "source": "scripts/sql/wi62_notification_urgent_setting_retirement_20261211.candidate.sql",
+      "pre": {
+        "signature": "public.rpc_get_notification_preferences(uuid,text)",
+        "definitionMd5": "b570dbca6e672ee84d924d1758fd364a",
+        "sourceMd5": "29d586ea368744089afeefe62d568863",
+        "owner": "postgres",
+        "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+        "securityDefiner": true,
+        "config": [
+          "search_path=pg_catalog"
+        ],
+        "volatility": "s",
+        "kind": "f",
+        "resultType": "jsonb"
+      },
+      "post": {
+        "signature": "public.rpc_get_notification_preferences(uuid,text)",
+        "definitionMd5": "d2da265893320a50939be9b10546a1cd",
+        "sourceMd5": "6cac04e7314e67de4688419261d51b86",
+        "owner": "postgres",
+        "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+        "securityDefiner": true,
+        "config": [
+          "search_path=pg_catalog"
+        ],
+        "volatility": "s",
+        "kind": "f",
+        "resultType": "jsonb"
+      }
+    },
+    {
+      "signature": "public.rpc_set_notification_preferences(uuid,text,jsonb,bigint)",
+      "source": "scripts/sql/wi62_notification_urgent_setting_retirement_20261211.candidate.sql",
+      "pre": {
+        "signature": "public.rpc_set_notification_preferences(uuid,text,jsonb,bigint)",
+        "definitionMd5": "1041ac6af62d8ca57ccdc4f83fad7530",
+        "sourceMd5": "d07d80e3c9f689482fb2edf6b95587b4",
+        "owner": "postgres",
+        "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+        "securityDefiner": true,
+        "config": [
+          "search_path=pg_catalog"
+        ],
+        "volatility": "v",
+        "kind": "f",
+        "resultType": "jsonb"
+      },
+      "post": {
+        "signature": "public.rpc_set_notification_preferences(uuid,text,jsonb,bigint)",
+        "definitionMd5": "fb2b7f194f8af02bdef0cbb88716e2c5",
+        "sourceMd5": "19266f52bd7d549b2251de0580862e36",
+        "owner": "postgres",
+        "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+        "securityDefiner": true,
+        "config": [
+          "search_path=pg_catalog"
+        ],
+        "volatility": "v",
+        "kind": "f",
+        "resultType": "jsonb"
+      }
+    },
+    {
+      "signature": "public.rpc_cancel_agreement(uuid,text)",
+      "source": "scripts/sql/o35_unilateral_reason_exception_20261211.candidate.sql",
+      "pre": {
+        "signature": "public.rpc_cancel_agreement(uuid,text)",
+        "definitionMd5": "34a748acb3d86906b2b9ea3a4efe528e",
+        "sourceMd5": "29b0b95ac244274ab69d59f210c51107",
+        "owner": "postgres",
+        "acl": "{postgres=X/postgres,service_role=X/postgres}",
+        "securityDefiner": true,
+        "config": [
+          "search_path=pg_catalog"
+        ],
+        "volatility": "v",
+        "kind": "f",
+        "resultType": "void"
+      },
+      "post": {
+        "signature": "public.rpc_cancel_agreement(uuid,text)",
+        "definitionMd5": "97cf75d150bfe48114b25be038cd5c58",
+        "sourceMd5": "99f94adb4071c4801a87a9c280cb44e5",
+        "owner": "postgres",
+        "acl": "{postgres=X/postgres,service_role=X/postgres}",
+        "securityDefiner": true,
+        "config": [
+          "search_path=pg_catalog"
+        ],
+        "volatility": "v",
+        "kind": "f",
+        "resultType": "void"
+      }
+    },
+    {
+      "signature": "public.rpc_agreement_mutual_cancel_v1(uuid)",
+      "source": "scripts/sql/o35_unilateral_reason_exception_20261211.candidate.sql",
+      "pre": {
+        "signature": "public.rpc_agreement_mutual_cancel_v1(uuid)",
+        "definitionMd5": "28688e5ed9944d815d778d404be71d8b",
+        "sourceMd5": "dac63277d68057fb314145e2c87dcf53",
+        "owner": "postgres",
+        "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+        "securityDefiner": true,
+        "config": [
+          "search_path=pg_catalog"
+        ],
+        "volatility": "s",
+        "kind": "f",
+        "resultType": "jsonb"
+      },
+      "post": {
+        "signature": "public.rpc_agreement_mutual_cancel_v1(uuid)",
+        "definitionMd5": "756619d220fab0f345a16e1241a9ff22",
+        "sourceMd5": "755dd344b05473f74dc57e7d97623f21",
+        "owner": "postgres",
+        "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+        "securityDefiner": true,
+        "config": [
+          "search_path=pg_catalog"
+        ],
+        "volatility": "s",
+        "kind": "f",
+        "resultType": "jsonb"
+      }
+    },
+    {
+      "signature": "public.rpc_propose_mutual_cancel_v1(uuid,integer,text,uuid)",
+      "source": "scripts/sql/o35_exact_proposal_replay.candidate.sql",
+      "pre": {
+        "signature": "public.rpc_propose_mutual_cancel_v1(uuid,integer,text,uuid)",
+        "definitionMd5": "ee53213e413d23d54e2a9bcd81b622be",
+        "sourceMd5": "25607a4d8022b8a05f33ab8aeb67e69f",
+        "owner": "postgres",
+        "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+        "securityDefiner": true,
+        "config": [
+          "search_path=pg_catalog"
+        ],
+        "volatility": "v",
+        "kind": "f",
+        "resultType": "jsonb"
+      },
+      "post": {
+        "signature": "public.rpc_propose_mutual_cancel_v1(uuid,integer,text,uuid)",
+        "definitionMd5": "fdeaea036da71bd29b4b81b3ac68e92e",
+        "sourceMd5": "86f2782c588858fbf6ca76610974d967",
+        "owner": "postgres",
+        "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+        "securityDefiner": true,
+        "config": [
+          "search_path=pg_catalog"
+        ],
+        "volatility": "v",
+        "kind": "f",
+        "resultType": "jsonb"
+      }
+    }
+  ],
+  "inputs": {
+    "scripts/lab/account-integral-20261211/build.cjs": "4c1c4a459622e3f5c867ac19f34f646bcd83837aa3202db53d1acad239097c40",
+    "scripts/lab/account-integral-20261211/lab-preimage.json": "8570a871817a60226f316e34ba277eaa49e3ea1e789f408de15f0e252cafc049",
+    "scripts/lab/account-integral-20261211/source-pins.json": "45fe27d4c1cb2b2b8eb70bd91711c51f5061a6c97e16d7c451e3000d06cf84cc",
+    "scripts/sql/wi55_account_completed_count_candidate.sql": "6290186d4aa24c28929a89012a953ed8b23dedf1383f72d2212e338992c7a700",
+    "scripts/sql/wi62_notification_urgent_setting_retirement_20261211.candidate.sql": "1d7d28c693abb2156420e4fa4782dd07316cd18036caf406bb2b86eaba74737e",
+    "scripts/sql/o35_unilateral_reason_exception_20261211.candidate.sql": "5af024090162b719c26eb38fc28fde239e35004796f960bdf11422a09d137f92",
+    "scripts/sql/o35_exact_proposal_replay.candidate.sql": "693f24b1eac09a094f4160168aad411e08ebbd6aff0bbb2694563991ffa26f13",
+    "scripts/lab/account-integral-20261211/behavioral-probe.sql": "fbc23b56850828d0b05b4d604ee9c7a9906901ecc8756526238827d3f553950a"
+  },
+  "artifacts": {
+    "preflight.sql": "41d7cfaa44cc544c95505e09a7095ed3c75e25619a0a522d7254dc5ff3259c3e",
+    "forward.sql": "4c47e4d9f25fc98d000fd58eff72c5495aed29f16b1d6144b81f09af16ff147e",
+    "rollback.sql": "4526d304244c4a38d66c8b3682e094b8b6f5ed3b70cb837fd2a465fc26ca049d",
+    "readback.sql": "e349fabd69d2c4a377a5eadbc2968dbe6d96419e46000137fd42c60b4ae30d85",
+    "native-rollback-probe.sql": "48575871ca11ca31420bbd82a69385130bbb174f9f50763442d0bcdf6576e382"
+  }
+}

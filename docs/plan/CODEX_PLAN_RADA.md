@@ -1,5 +1,15 @@
 # USKOČI — jedinstveni plan dovršavanja proizvoda i objavljivanja
 
+## Integralni nastavak sa potvrđenog APK checkpointa — 11.12.2026.
+
+Rad polazi od potvrđenog `8b2884e0cd769a31073c93bdf824ad044bdb2b4d`, na novoj grani `work/lab-integral-finalization-20261211`. Vlasnikov nalog potvrđuje LAB `fvyqqudqvizjrxaflhex` kao izvršno okruženje i DEV `leqcwgzvjsxugfgzdmth` isključivo za čitanje. Raniji odeljci su istorijska evidencija; ovaj odeljak beleži nove izvršene rezultate.
+
+**Postojeći APK / CI potvrđen:** GitHub run `48856025071` završio je uspešno na tačnom `8b2884e`; integralna regresija u preuzetom `tests.tap` ima **3220/3220 PASS**, bez neuspeha, preskakanja ili prekida. Preuzet stvarni `USKOCI-LAB-PHONE-PREVIEW-8b2884e0c.apk`: 109.968.862 bajta; nezavisno izračunat SHA256 `70d37b0c4f7fbf5ab419960e3ec6bed756c061a8c6b5b6f26ffb02077a61e9cd`. `rs.uskoci.preview`, ARM64, LAB backend, `uskoci-v2-lab-r1`, OTA isključen; CI potvrđuje postojeći template-debug sertifikat. Ovo je dokaz izgradnje prethodnog checkpointa, ne dokaz fizičkog uređaja i ne APK naknadnih izmena.
+
+**WI-55 / WI-62 / O-35 — stvarno primenjeno na LAB:** pregledan i pinovan paket `scripts/lab/account-integral-20261211/` sadrži sedam kompletnih izmena i četiri nepromenjena ugovora, tačne pre/post definicije, ACL/owner/config, rollback, readback i testove. Preflight, native behavioral proba i tačan povrat/replay prolaze; zatim je forward trajno primenjen. Proba dokazuje zajednički completedCount=3 u obe aktivne uloge istog naloga, atomik preference pair i replay/conflict, odsustvo povučenog urgent podešavanja uz očuvane quiet hours, obavezan običan razlog otkazivanja i izuzetke za blokiranu/zatvaranu drugu stranu, ponovnu proveru nakon deblokade, tačan mutual replay i odbijanje izmenjene/redaktovane komande. Worker aktivacija koristi stvarni signed V2 Prepare→Save; postojeći Agreement redovi su eksplicitni sintetički fixture-i sa stvarnim ograničenjima, ne tvrdnja o publish/select E2E. Povezani lokalni skup **42/42 PASS**. Native rezultat i readback: `scripts/lab/account-integral-20261211/native-execution.json`; posle rada Auth=0, Storage=0, mrežni red=0, privacy binding-i ostaju neaktivni. DEV nije menjan.
+
+**Nastavak u toku:** povezani grupni PHOTO/VOICE, autoritativni CITY obuhvat i Google/18+ prijava. Nisu proglašeni završenim pre kvalifikacije. Dashboard zahteva prijavu za spoljašnje Auth/Edge tajne; plaćeni provider pozivi, fizički uređaj, konačna privatnost/fresh-base, produkcija i Play ostaju zasebne izvršne granice.
+
 ## Aktuelni LAB runtime i Android priprema — 11.12.2026.
 
 Vlasnik je posle pauze naložio prenos celog funkcionalnog sistema na LAB i pripremu APK-a. Rad polazi od primopredajnog `8ed09960973fa4c51c02c1de19278c13a38cc241`, na zasebnoj grani `work/lab-runtime-apk-20261211`. Izvršni projekat je LAB `fvyqqudqvizjrxaflhex`; DEV `leqcwgzvjsxugfgzdmth` je korišćen isključivo za čitanje. Sledeći istorijski odeljci zadržavaju svoje tadašnje statuse; ovaj odeljak beleži nove stvarno izvršene promene.

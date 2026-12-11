@@ -1,0 +1,58 @@
+✔ account integral artifacts are deterministic and contain only the seven reviewed existing bodies (4.191418ms)
+▶ full generated PostgreSQL package preserves native headers, ACLs and all four unchanged contracts
+  ✔ read-only preflight accepts exact live capture (14.080568ms)
+  ✔ wrong project and a nonempty LAB refuse before mutation (16.631024ms)
+  ✔ changed grants and even an unchanged wrapper body stop the entire package (16.706135ms)
+  ✔ forward and readback use the calculated complete native postimage (26.339337ms)
+  ✔ rollback refuses drift before restoring any function (6.403344ms)
+  ✔ exact rollback and a new forward leave the captured metadata intact (43.389641ms)
+✔ full generated PostgreSQL package preserves native headers, ACLs and all four unchanged contracts (4424.188169ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ decoders: exact shape, one open proposal, the Dogovor asked for (132.742281ms)
+✔ service: one call each, the note is optional, answers from the wrong side are refused (50.732553ms)
+✔ unilateral client forwards an empty reason to the guarded writer without inventing a receipt (227.126588ms)
+✔ words: every state is said, formally and without a gendered participle (105.721461ms)
+✔ "Otkažite Dogovor" opens the hub with both ways; the hub draws no second cancel; the notices open the changes (32.927595ms)
+✔ mutual cancellation receipt binds the proposal version and note and refuses impossible chronology (62.090116ms)
+✔ mutual cancellation keeps an unresolved proposal key attached to the original command (0.339823ms)
+✔ mutual cancellation parent refresh follows accepted state readback and stale reads retire (0.269702ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ one-sided cancellation form asks for a reason only when the server can keep its message (150.163415ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ confirmation is never transferred to a refreshed proposal and accepted initial read refreshes the parent (70.656894ms)
+✔ only the current mounted read may replace the proposal or announce an accepted ending (37.593557ms)
+✔ O-35 preimage: a cancellation by the worker counts against reliability (what a mutual end must not do) (2393.662947ms)
+✔ accepted: the Dogovor is cancelled by the one writer, final, and not counted against the worker (1875.401142ms)
+✔ declined: the Dogovor stays, the proposer is told, and a new proposal may follow; withdraw stops the undelivered notice (1767.864181ms)
+✔ 48 hours, terms, "done" and one-sided cancellation settle an open proposal; nothing is cancelled by it (1716.06461ms)
+✔ blocked or closing pair, strangers, keys and limits (1718.454295ms)
+✔ O-35 unilateral reason exception is limited to blocked or closing pairs and rolls back exactly (1640.145774ms)
+✔ package text and rollback: preflight pins, writer untouched, rollback restores the preimage (1492.920616ms)
+✔ O35 exact replay candidate binds all command facts and reverses only the existing writer body (1720.247735ms)
+✔ both sets go in one call with their own revisions (130.733114ms)
+✔ one changed set sends the other as null and a reply for an unasked set is refused (54.897894ms)
+✔ a conflict on either set is one conflict; a reply with the wrong revision is refused (61.161468ms)
+✔ the retired urgency override is absent from writes and rejected in stale responses (74.00783ms)
+✔ the screen and the DEV auto-enrollment no longer write the sets one by one (2.229478ms)
+✔ the SQL package reuses the single writer, keeps anon out and never touches the old RPC (0.976858ms)
+✔ WI-55 candidate preimage is the checked-in current-schema public reader (1.21983ms)
+✔ WI-55 forward refuses changed reader body or ACL before replacing it (2287.821237ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ WI-55 account completed count is the same in both roles; rollback restores the exact prior reader (1851.271415ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ public profile: name, description, rating and completed count; no city or task history (195.106098ms)
+✔ an unrated profile still says "Nova ocena", never a false zero average (70.190636ms)
+✔ source-only forward and rollback stop before the first function replacement (2106.591326ms)
+✔ full current-schema preimages cut over, roll back and replay atomically (1739.048721ms)
+✔ quiet hours suppression remains unconditional even when the old stored flag is true (1695.077067ms)
+✔ candidate refuses source drift and accidental anon execute grants (3345.333875ms)
+ℹ tests 42
+ℹ suites 0
+ℹ pass 42
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 35019.706912
