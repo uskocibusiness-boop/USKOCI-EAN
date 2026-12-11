@@ -15,7 +15,8 @@ async function composer(){
  ])host(file,names);
  h.stubs['src/ui/v2/ApplicationPeopleInput.tsx']={ApplicationPeopleInput:h.host('ApplicationPeopleInput'),applicationPeopleCount:v=>Number(v)};
  h.stubs['src/ui/v2/DogovorenoMoment.tsx']={MomentRise:h.host('MomentRise'),useMomentPart:()=>({interpolate:()=>0})};
- h.stubs['src/ui/v2/TaskFace.tsx']={placesText:()=>({text:'Jedno mesto',spoken:'Jedno mesto'}),taskValue:()=>({}),valueSpoken:()=> 'Tražim ponude'};
+ h.stubs['src/ui/v2/TaskFace.tsx']={placesText:()=>({text:'Jedno mesto',spoken:'Jedno mesto'}),taskValue:()=>({}),valueSpoken:()=> 'Tražim ponude',
+  taskPlace:item=>({text:item.detalji?.geografija?.acceptsRemote ? `${item.podrucjeTekst} · ili na daljinu` : item.podrucjeTekst})};
  h.stubs['src/ui/system/motion.ts']={useReducedMotion:()=>true};h.stubs['src/ui/system/haptics.ts']={tick(){}};
  h.stubs['src/ui/interFont.ts']={withInter:x=>x};
  Object.assign(h.stubs['src/ui/system/tokens.ts'],{fieldBox:{},sheetLift:{detached:{}}});
@@ -71,5 +72,14 @@ test('mixed scope absent or stale: existing composer cannot submit before a curr
   await h.redraw({draft:{...h.props.draft,executionScope:'REMOTE',executionNeedRevision:1}});
   await h.action('Pošaljite prijavu');
   assert.deepEqual(h.calls,['submit']);
+ }finally{await h.stop()}
+});
+
+test('mixed task header shows the remote option next to its public physical place',async()=>{
+ const h=await composer();try{
+  await h.redraw({opportunity:{...h.props.opportunity,podrucjeTekst:'Novi Sad',detalji:{geografija:{mode:'STATIONARY',acceptsRemote:true}}}});
+  const place=nodes(h.r,n=>n.type==='FactRow'&&n.props.art==='pin')[0];
+  assert.equal(place?.props.value,'Novi Sad · ili na daljinu');
+  assert.match(nodes(h.r,n=>n.type==='View'&&String(n.props.accessibilityLabel||'').includes('Čas engleskog'))[0]?.props.accessibilityLabel||'',/Novi Sad · ili na daljinu/);
  }finally{await h.stop()}
 });

@@ -26,7 +26,7 @@ import { brandAction, fieldBox, sys } from '../system/tokens';
 import { T } from '../Text';
 import { withInter } from '../interFont';
 import { MomentRise, useMomentPart } from './DogovorenoMoment';
-import { placesText, taskValue, valueSpoken } from './TaskFace';
+import { placesText, taskPlace, taskValue, valueSpoken } from './TaskFace';
 import { V2Action } from './V2Action';
 import { QuietReadState } from './QuietReadState';
 
@@ -143,16 +143,17 @@ export function ComposerUnavailable({ loading, message, retry, back }: { loading
  */
 function TaskHead({ opportunity, showTerms = true }: { opportunity: PrilikaProjekcija; showTerms?: boolean }) {
   const title = readableTitle(opportunity.naslov), value = taskValue(opportunity);
+  const place = taskPlace(opportunity).text;
   const places = placesText(opportunity.pokrivenost, 'worker');
   const priced = opportunity.rezimCene === 'MY_PRICE';
-  const spoken = !showTerms ? [title, opportunity.podrucjeTekst, priced ? '' : valueSpoken(value)].filter(part => part.trim().length > 0).join(', ')
-    : priced ? [title, opportunity.podrucjeTekst, places.spoken].filter(part => part.trim().length > 0).join(', ')
-    : `${title}, ${valueSpoken(value)}, ${opportunity.podrucjeTekst}, ${places.spoken}`;
+  const spoken = !showTerms ? [title, place, priced ? '' : valueSpoken(value)].filter(part => part.trim().length > 0).join(', ')
+    : priced ? [title, place, places.spoken].filter(part => part.trim().length > 0).join(', ')
+    : `${title}, ${valueSpoken(value)}, ${place}, ${places.spoken}`;
   return <View accessible accessibilityLabel={spoken} style={s.task}>
     <T accessibilityRole="header" variant="pageTitle">{title}</T>
     {!priced ? <T variant="note" tone="muted">{valueSpoken(value)}</T> : null}
     <View style={s.taskFacts}>
-      <FactRow art="pin" value={opportunity.podrucjeTekst} />
+      <FactRow art="pin" value={place} />
       {showTerms ? <FactRow art="users" value={places.text} /> : null}
     </View>
   </View>;
