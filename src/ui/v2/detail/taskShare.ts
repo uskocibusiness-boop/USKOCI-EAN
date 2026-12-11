@@ -1,5 +1,6 @@
 import type { PrilikaProjekcija } from '../../../contracts/projections';
 import { readableTitle } from '../../../data/needDetailPresentation';
+import { taskPlace } from '../TaskFace';
 
 /**
  * What a task says when it leaves the app through the system's share sheet (UX plan R35): its name and its public area, and nothing else.
@@ -7,6 +8,6 @@ import { readableTitle } from '../../../data/needDetailPresentation';
  * posted it is theirs to add. There is no link yet (no page and no store listing to open it on), so there is none to give.
  */
 export function taskShareMessage(need: Pick<PrilikaProjekcija, 'naslov' | 'podrucjeTekst' | 'detalji'>): string {
-  const place = need.detalji?.rezimLokacije === 'REMOTE' ? 'Na daljinu' : need.podrucjeTekst.trim();
+  const place = taskPlace(need).text.trim();
   return [readableTitle(need.naslov), place].filter(Boolean).join('\n');
 }

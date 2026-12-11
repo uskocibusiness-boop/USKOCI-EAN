@@ -26,6 +26,7 @@ import { osoba, prijava as prijave } from '../system/plural';
 import { TaskDecisionRequirements, TaskDecisionTitle } from './detail/TaskDecision';
 import { TaskTopBar, type TaskTab } from '../agreements/TaskTabs';
 import { TaskDetailSummary } from './detail/TaskDetailSummary';
+import { taskPlace } from './TaskFace';
 import { TaskStateBlock, type StateAction } from './detail/TaskStateBlock';
 import { NO_APPLICATIONS_HELP_LABEL, ownTaskOverview, type NoApplicationsHelp, type NoApplicationsHelpAction, type OverviewSearch } from './ownTaskOverview';
 
@@ -235,7 +236,7 @@ export function NeedPresentation(props: NeedPresentationProps) {
           {/* What happened to a cancel or a delete the owner sent is said where they read first: the check, the command running, its
               uncertain, confirmed or refused outcome. It draws nothing while there is nothing to say. */}
           {props.lifecycleActions}
-          <TaskDetailSummary need={need} audience="owner" draft={draft} place={remote ? 'Na daljinu' : need.podrucjeTekst} remote={remote}
+          <TaskDetailSummary need={need} audience="owner" draft={draft} place={taskPlace(need).text} remote={remote}
             people={draft ? `Treba ${osoba(need.pokrivenost.ukupno)}` : undefined} />
           {/* A published task nobody has applied to for a day: the real ways to change it, each one row of one section (R16). Never a
               sentence about how many people would have applied, only what is true of this task. */}
