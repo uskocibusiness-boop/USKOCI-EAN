@@ -60,20 +60,21 @@ export function MutualCancelSection({ agreementId, account, termsVersion, counte
   const readGeneration = useRef(0);
   const mounted = useRef(false);
   const acceptedNotified = useRef<string | null>(null);
-  const read = useCallback(async (notifyEnd = false) => {
+  const read = useCallback((notifyEnd = false) => {
     const generation = ++readGeneration.current;
-    // A new read invalidates the prior confirmation, even if the next proposal is similar.
-    setConfirming(null);
-    const result = await mutualCancelService.read(agreementId, account);
-    if (!mounted.current || generation !== readGeneration.current || !current()) return;
-    setLoaded(true);
-    if (!result.ok) { setState(null); onStateRef.current?.(null); setError(result.poruka); return; }
-    setState(result.podatak); onStateRef.current?.(result.podatak);
-    const latest = result.podatak?.latest;
-    if (notifyEnd && termsVersion !== null && latest?.status === 'ACCEPTED' && acceptedNotified.current !== latest.proposalId) {
-      acceptedNotified.current = latest.proposalId;
-      setError(null); onEndedRef.current();
-    }
+    return mutualCancelService.read(agreementId, account).then(result => {
+      if (!mounted.current || generation !== readGeneration.current || !current()) return;
+      // Only the current service response may replace the proposal and retire its confirmation.
+      setConfirming(null);
+      setLoaded(true);
+      if (!result.ok) { setState(null); onStateRef.current?.(null); setError(result.poruka); return; }
+      setState(result.podatak); onStateRef.current?.(result.podatak);
+      const latest = result.podatak?.latest;
+      if (notifyEnd && termsVersion !== null && latest?.status === 'ACCEPTED' && acceptedNotified.current !== latest.proposalId) {
+        acceptedNotified.current = latest.proposalId;
+        setError(null); onEndedRef.current();
+      }
+    });
   }, [agreementId, account, current, termsVersion]);
   useEffect(() => {
     mounted.current = true; void read(true);

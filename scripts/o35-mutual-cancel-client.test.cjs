@@ -142,3 +142,23 @@ test('confirmation is never transferred to a refreshed proposal and accepted ini
  }finally{await unmount(r);}
  const r2=await mount(C,props);try{assert.equal(ended,2);}finally{await unmount(r2);}
 });
+
+test('only the current mounted read may replace the proposal or announce an accepted ending',async()=>{
+ const {React,RTR,mount,nodes,target,unmount,deferred}=require('./ux-component-harness.cjs');
+ const first=deferred(),second=deferred();let reads=0,ended=0;
+ const h=createHarness({'src/data/mutualCancelClientService.ts':{
+  mutualCancelService:{read:()=>++reads===1?first.promise:second.promise},MUTUAL_CANCEL_REFUSALS:new Set()}});
+ const C=h.load('src/ui/agreements/MutualCancelSection.tsx').MutualCancelSection;
+ const props={agreementId:G,account:{accountId:A,accountRevision:1},termsVersion:1,counterpartName:'Ana',current:()=>true,onEnded:()=>{ended++;}};
+ const r=await mount(C,props);
+ try{
+  await RTR.act(async()=>r.update(React.createElement(C,{...props,current:()=>true})));
+  assert.equal(reads,2);
+  await RTR.act(async()=>first.resolve({ok:true,podatak:state({latest:proposal({status:'ACCEPTED',respondedAt:T48}),canPropose:false})}));
+  assert.equal(ended,0);
+  assert.equal(nodes(r,n=>n.props.label==='Prihvatite prekid').length,0,'stale response cannot populate the view');
+  await RTR.act(async()=>second.resolve({ok:true,podatak:state({latest:proposal({proposedByMe:false}),canPropose:false})}));
+  assert.ok(target(r,'Prihvatite prekid'));
+  assert.equal(ended,0);
+ }finally{await unmount(r);}
+});
