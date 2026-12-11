@@ -14,6 +14,8 @@ const { PGlite } = require('@electric-sql/pglite');
 const root = path.join(__dirname, '..');
 const snapshotDir = path.join(root, 'supabase/schema/current');
 const manifest = JSON.parse(fs.readFileSync(path.join(snapshotDir, 'manifest.json'), 'utf8'));
+const routinePreimage = require('../supabase/schema/current/r10-digest-routine-preimage-20261211.json');
+const structurePreimage = require('../supabase/schema/current/r10-digest-structure-preimage-20261211.json');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const semantic = read('scripts/sql/taxonomy_risk_triage_semantic_cleanup_20261210.candidate.sql');
 const retirement = read('scripts/sql/taxonomy_v1_triage_retirement_20261211.candidate.sql');
@@ -244,6 +246,70 @@ async function assertClosedGates(db) {
   assert.ok(Object.values(result.rows[0]).every(Boolean), 'all five R10 gates remain closed');
 }
 
+// Tie the executed function bodies to the full captured R10 source inventory.
+// Unchanged functions retain their read-only DEV prosrc hashes; every function
+// touched by this fixture is read back from the same PGlite transaction.
+const canonicalSignature = signature => signature.replace(/,\s+/g, ',')
+  .replace(/\btimestamptz\b/g, 'timestamp with time zone');
+const jsonDigest = async (db, value) => (await db.query(
+  "SELECT encode(sha256(convert_to($1::jsonb::text,'UTF8')),'hex') digest",
+  [JSON.stringify(value)])).rows[0].digest;
+
+async function liveRoutineCatalog(db, touched) {
+  const catalog = new Map(routinePreimage.routines.map(row =>
+    [canonicalSignature(row.signature), { ...row }]));
+  const result = await db.query(`SELECT x.signature, md5(p.prosrc) source
+    FROM unnest($1::text[]) x(signature)
+    LEFT JOIN pg_proc p ON p.oid=to_regprocedure(x.signature)`, [touched]);
+  for (const row of result.rows) {
+    const signature = canonicalSignature(row.signature);
+    assert.ok(catalog.has(signature), `uncaptured R10 routine: ${signature}`);
+    if (row.source === null) catalog.delete(signature);
+    else catalog.get(signature).source = row.source;
+  }
+  return catalog;
+}
+
+function linkedSourceDigest(catalog, schemaDigest, erasureDigest, expectedCount) {
+  const ordered = routinePreimage.sourceSignatureOrder.filter(signature =>
+    catalog.has(canonicalSignature(signature)));
+  assert.equal(ordered.length, expectedCount, 'R10 source selector');
+  const payload = [schemaDigest, erasureDigest, routinePreimage.agreementInvalidationSurface,
+    routinePreimage.agreementVoiceSurface, ordered.map(signature =>
+      `${signature}:${catalog.get(canonicalSignature(signature)).source}`).join('\n')].join(':');
+  return crypto.createHash('sha256').update(payload).digest('hex');
+}
+
+async function linkedErasureDigest(db, catalog, postStructure) {
+  const body = (await db.query(`SELECT p.prosrc body FROM pg_proc p
+    WHERE p.oid=to_regprocedure('private.closure_erasure_program_digest_v5()')`)).rows[0].body;
+  const extra = body.match(/with extra_required as \(select signature,to_regprocedure\(signature\) oid from unnest\(array\[([\s\S]*?)\]::text\[\]\) signature\)/i);
+  const mainStart = body.indexOf("unnest('{"), mainEnd = body.indexOf("}'::text[]) x", mainStart);
+  const taxonomyStart = body.indexOf('unnest(ARRAY[', mainEnd);
+  const taxonomyEnd = body.indexOf(']::text[]) x', taxonomyStart);
+  assert.ok(extra && mainStart >= 0 && mainEnd > mainStart &&
+    taxonomyStart > mainEnd && taxonomyEnd > taxonomyStart, 'complete live R10 erasure selectors');
+  const quoted = segment => [...segment.matchAll(/'([^']+)'/g)].map(match => match[1]);
+  const main = (await db.query('SELECT unnest($1::text[]) signature',
+    [body.slice(mainStart + 8, mainEnd + 1)])).rows.map(row => row.signature);
+  const selected = new Set([...quoted(extra[1]), ...main,
+    ...quoted(body.slice(taxonomyStart + 13, taxonomyEnd)),
+    ...routinePreimage.redactionTriggerFunctions.filter(signature =>
+      catalog.has(canonicalSignature(signature)))].map(canonicalSignature));
+  assert.deepEqual([...selected].filter(signature => !catalog.has(signature)), [],
+    'all R10 erasure dependencies survive the cutover');
+  const functions = routinePreimage.routines.filter(row =>
+    selected.has(canonicalSignature(row.signature))).map(row =>
+    catalog.get(canonicalSignature(row.signature)));
+  return jsonDigest(db, {
+    functions,
+    tables: postStructure.erasureTables,
+    datasetCatalog: postStructure.datasetCatalog,
+    rowPolicies: postStructure.rowPolicies,
+    triggerState: postStructure.triggerState,
+  });
+}
+
 test('real captured taxonomy preimages and privileges survive local retirement rollback and replay', async () => {
   assert.equal(rows.length, 18);
   assert.equal(retired.length, 14);
@@ -395,6 +461,35 @@ test('taxonomy, Worker and WI62 pending structure replay atomically with full ca
     await installWi62Pending(db);
     await assertClosedGates(db);
     const all = [...rows,...workerRows,...r10Rows,...wi62Rows];
+    const touched = all.map(row => row.signature);
+    const postStructure = structuredClone(structurePreimage);
+    postStructure.schemaTables = postStructure.schemaTables.filter(row =>
+      !['private.work_taxonomy_pending_control_v1',
+        'private.work_taxonomy_pending_reviews_v1'].includes(row.table)).map(row => ({
+      ...row,
+      triggers: row.triggers?.filter(trigger => !(
+        (row.table === 'private.ai_task_review_commands' && trigger[0] === 'taxonomy_pending_need_save_v1') ||
+        (row.table === 'private.worker_ai_saves' && trigger[0] === 'taxonomy_pending_worker_save_v1'))) ?? null,
+    }));
+    const removedTables = new Set(['private.work_taxonomy_pending_control_v1',
+      'private.work_taxonomy_pending_reviews_v1']);
+    const removedTriggers = new Set(['private.ai_task_review_commands|taxonomy_pending_need_save_v1',
+      'private.worker_ai_saves|taxonomy_pending_worker_save_v1',
+      'private.work_taxonomy_pending_reviews_v1|closure_f01_immutable',
+      'private.work_taxonomy_pending_reviews_v1|closure_f01_owned']);
+    postStructure.erasureTables = postStructure.erasureTables.filter(row => !removedTables.has(row[0]));
+    postStructure.rowPolicies = postStructure.rowPolicies.filter(row => !removedTables.has(row.table));
+    postStructure.triggerState = postStructure.triggerState.filter(row =>
+      !removedTriggers.has(`${row[0]}|${row[1]}`));
+    postStructure.datasetCatalog = postStructure.datasetCatalog.map(row => ({
+      ...row, relations: row.relations.filter(relation =>
+        relation !== 'private.work_taxonomy_pending_reviews_v1'),
+    }));
+    assert.equal(await jsonDigest(db,structurePreimage.schemaTables),structurePreimage.schemaDigest);
+    const postSchemaDigest = await jsonDigest(db,postStructure.schemaTables);
+    assert.equal(postSchemaDigest, 'c5ac9018ef788904ae276755e264add4e7a19524da3d09a89a94dbb779c84c96');
+    assert.equal(linkedSourceDigest(await liveRoutineCatalog(db,touched),structurePreimage.schemaDigest,
+      structurePreimage.erasureDigest,147),structurePreimage.sourceDigest);
     const before = await state(db,all);
     const metadata = await wi62Metadata(db);
     assert.deepEqual(await wi62Structure(db),{tables:2,triggers:4,catalog_rows:1,rls_tables:2});
@@ -419,6 +514,12 @@ test('taxonomy, Worker and WI62 pending structure replay atomically with full ca
       const after=await state(db,r10Rows);
       for (const [index,row] of r10Rows.entries())
         assert.equal(after[index][1].body_md5,r10PostMd5.wi62[index],row.signature);
+      const liveCatalog = await liveRoutineCatalog(db,touched);
+      const erasureDigest = await linkedErasureDigest(db,liveCatalog,postStructure);
+      assert.equal(erasureDigest,'029a4a3940a285192a01ae00ac6d3f5c807bdaabeff056126b42deafd6e8bc38');
+      assert.equal(linkedSourceDigest(liveCatalog,postSchemaDigest,erasureDigest,141),
+      '11de0c8e2bfb97003f94f87449be9dd1bea661d4f8be7a317770bcf1d7750e85',
+      `executed R10 source postimage, cycle ${cycle+1}`);
 
       await db.exec(wi62RollbackPreflight);
       await db.exec('BEGIN;');
@@ -430,6 +531,9 @@ test('taxonomy, Worker and WI62 pending structure replay atomically with full ca
       assert.deepEqual(await wi62Structure(db),{tables:2,triggers:4,catalog_rows:1,rls_tables:2});
       assert.deepEqual(await wi62Metadata(db),metadata,`WI62 relation/trigger/ACL shape, cycle ${cycle+1}`);
       assert.deepEqual(await state(db,all),before,`captured SQL and ACL, cycle ${cycle+1}`);
+      assert.equal(linkedSourceDigest(await liveRoutineCatalog(db,touched),structurePreimage.schemaDigest,
+        structurePreimage.erasureDigest,147),structurePreimage.sourceDigest,
+      `full R10 source preimage restored, cycle ${cycle+1}`);
     }
   } finally { await db.close(); }
 });
