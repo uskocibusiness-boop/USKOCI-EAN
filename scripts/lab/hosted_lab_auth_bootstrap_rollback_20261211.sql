@@ -42,6 +42,8 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
   '{"sub":"00000000-0000-4000-8000-000000000112","role":"authenticated"}',true);
 DO $rls$ DECLARE affected integer; BEGIN
+ IF auth.uid() IS DISTINCT FROM '00000000-0000-4000-8000-000000000112'::uuid
+ THEN RAISE EXCEPTION 'LAB_AUTH_CONTEXT_NOT_SET'; END IF;
  BEGIN
   UPDATE public.app_profiles SET bio='Neodobrena direktna izmena'
    WHERE account_id='00000000-0000-4000-8000-000000000112'
