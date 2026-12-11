@@ -15,12 +15,37 @@ CREATE TABLE public.five (id uuid);`;
   assert.deepEqual(namesFromDDL(sql, 'tables'), ['private.four', 'public.five']);
 });
 
+test('source census refuses a missing overload even when its routine name exists', () => {
+  const result = audit({
+    bootstrap: "CREATE FUNCTION public.rpc_action(uuid) RETURNS text LANGUAGE sql AS $$SELECT ''$$;",
+    manifest: { project: 'fixture', capturedCount: 2, entries: [
+      { schema: 'public', name: 'rpc_action' }, { schema: 'public', name: 'rpc_action' },
+    ] },
+    structure: { project: 'fixture', kind: 'R10_DIGEST_STRUCTURE_PREIMAGE_ONLY',
+      counts: { schemaTables: 0 }, schemaTables: [] },
+  });
+  assert.deepEqual(result.missingRoutineNames, []);
+  assert.deepEqual(result.underrepresentedRoutineNames, [
+    { name: 'public.rpc_action', bootstrapDeclarations: 1, currentDefinitions: 2 },
+  ]);
+  assert.deepEqual(result.blockers, ['CURRENT_ROUTINE_OVERLOADS_MISSING_FROM_BOOTSTRAP']);
+  assert.equal(result.status, 'NO_GO');
+});
+
 test('November PROD bootstrap cannot qualify December DEV current-schema replay', () => {
   const result = localAudit();
   assert.equal(result.status, 'NO_GO');
   assert.equal(result.bootstrap.routineDeclarations, 719);
   assert.equal(result.currentSnapshot.routineDefinitions, 784);
   assert.equal(result.missingRoutineNames.length, 85);
+  assert.equal(result.underrepresentedRoutineNames.length, 7);
+  assert.deepEqual(result.underrepresentedRoutineNames.filter(row =>
+    ['public.rpc_cancel_agreement', 'public.rpc_mark_work_done',
+      'public.rpc_confirm_completion', 'public.rpc_report_problem'].includes(row.name))
+    .map(row => row.name), [
+    'public.rpc_cancel_agreement', 'public.rpc_confirm_completion',
+    'public.rpc_mark_work_done', 'public.rpc_report_problem',
+  ]);
   assert.equal(result.missingApplicationTables.length, 7);
   assert.equal(result.obsoleteBootstrapTables.length, 8);
   assert.equal(result.currentSnapshot.postgisColumnCount, 3);
@@ -29,6 +54,7 @@ test('November PROD bootstrap cannot qualify December DEV current-schema replay'
   assert.deepEqual(result.blockers, [
     'PROD_SYSTEM_IDENTIFIER_BOUND_BOOTSTRAP',
     'CURRENT_ROUTINES_MISSING_FROM_BOOTSTRAP',
+    'CURRENT_ROUTINE_OVERLOADS_MISSING_FROM_BOOTSTRAP',
     'CURRENT_TABLES_MISSING_FROM_BOOTSTRAP',
     'BOOTSTRAP_TABLES_ABSENT_FROM_CURRENT_SNAPSHOT',
     'CURRENT_SNAPSHOT_HAS_NO_EXECUTABLE_RELATION_DDL',

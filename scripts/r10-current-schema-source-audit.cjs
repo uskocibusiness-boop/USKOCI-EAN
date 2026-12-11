@@ -13,6 +13,8 @@ const structurePath = path.join(root, 'supabase/schema/current/r10-digest-struct
 const sha256 = value => crypto.createHash('sha256').update(value).digest('hex');
 const sorted = values => [...values].sort((a, b) => a.localeCompare(b, 'en'));
 const application = name => /^(public|private|rls_private)\./.test(name);
+const counts = names => names.reduce((result, name) =>
+  result.set(name, (result.get(name) ?? 0) + 1), new Map());
 
 function namesFromDDL(sql, kind) {
   const object = kind === 'routines' ? '(?:FUNCTION|PROCEDURE)' : 'TABLE';
@@ -33,7 +35,16 @@ function audit({ bootstrap, manifest, structure }) {
   const bootstrapTableNames = new Set(bootstrapTables.filter(application));
   const currentRoutineNames = new Set(currentRoutines);
   const currentTableNames = new Set(currentTables);
+  const bootstrapRoutineCounts = counts(bootstrapRoutines.filter(application));
+  const currentRoutineCounts = counts(currentRoutines.filter(application));
   const missingRoutineNames = sorted([...currentRoutineNames].filter(name => !bootstrapRoutineNames.has(name)));
+  // Name presence alone hides missing overloads (for example, the current
+  // versioned WI-21 command beside its older versionless implementation).
+  // Declaration counts are a lower bound, not a full signature comparison.
+  const underrepresentedRoutineNames = sorted([...currentRoutineCounts.keys()].filter(name =>
+    bootstrapRoutineCounts.has(name) && currentRoutineCounts.get(name) > bootstrapRoutineCounts.get(name)))
+    .map(name => ({ name, bootstrapDeclarations: bootstrapRoutineCounts.get(name),
+      currentDefinitions: currentRoutineCounts.get(name) }));
   const missingApplicationTables = sorted([...currentTableNames].filter(name => !bootstrapTableNames.has(name)));
   const obsoleteBootstrapTables = sorted([...bootstrapTableNames].filter(name => !currentTableNames.has(name)));
   const postgisColumns = structure.schemaTables.flatMap(row => row.columns
@@ -48,6 +59,7 @@ function audit({ bootstrap, manifest, structure }) {
   const blockers = [];
   if (prodBound) blockers.push('PROD_SYSTEM_IDENTIFIER_BOUND_BOOTSTRAP');
   if (missingRoutineNames.length) blockers.push('CURRENT_ROUTINES_MISSING_FROM_BOOTSTRAP');
+  if (underrepresentedRoutineNames.length) blockers.push('CURRENT_ROUTINE_OVERLOADS_MISSING_FROM_BOOTSTRAP');
   if (missingApplicationTables.length) blockers.push('CURRENT_TABLES_MISSING_FROM_BOOTSTRAP');
   if (obsoleteBootstrapTables.length) blockers.push('BOOTSTRAP_TABLES_ABSENT_FROM_CURRENT_SNAPSHOT');
   if (!relationDdlAvailable) blockers.push('CURRENT_SNAPSHOT_HAS_NO_EXECUTABLE_RELATION_DDL');
@@ -69,6 +81,7 @@ function audit({ bootstrap, manifest, structure }) {
       relationDdlAvailable,
     },
     missingRoutineNames,
+    underrepresentedRoutineNames,
     missingApplicationTables,
     obsoleteBootstrapTables,
     postgisColumns,
