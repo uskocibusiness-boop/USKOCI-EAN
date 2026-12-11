@@ -61,7 +61,7 @@ function OwnedExport() {
     requireFileReadback(false);
     if (pendingKey.current && result.podatak.request?.clientRequestId === pendingKey.current) setPendingKey(null);
     return { ok: true, podatak: { status: result.podatak, preparation: null } };
-  }, [identity, accountId, accountRevision]);
+  }, [identity, accountId, accountRevision, setPendingKey]);
   const editor = useOwnedEditor(read), status = editor.data?.status, request = status?.request;
   const latestData = useRef(editor.data); useSyncRef(latestData, editor.data);
   const renderedFocus = focus.current;
@@ -135,7 +135,7 @@ function OwnedExport() {
   };
   const revoke = () => {
     if (!request || request.status !== 'READY' || !artifact) return;
-    ask('Opozovi kopiju?', 'Kopija više neće biti dostupna za preuzimanje. Već sačuvani fajlovi na vašem uređaju ostaju kod vas.', 'Opozovi kopiju', async () => {
+    ask('Opozovite kopiju?', 'Kopija više neće biti dostupna za preuzimanje. Već sačuvani fajlovi na Vašem uređaju ostaju kod Vas.', 'Opozovite kopiju', async () => {
       await editor.save(async () => { const result = await exports.revokeExport(request.receiptId);
         if (!current()) return changed(); if (!result.ok) return result;
         if (!sameId(result.podatak.receiptId, request.receiptId) || result.podatak.revoked !== true) return changed();
@@ -163,7 +163,7 @@ function OwnedExport() {
       // only that warning survives expiry, never a saved claim or a result from a retired operation.
       if (!ownsDownload() || (Date.now() >= expires && !(saved.status === 'FAILED' && saved.code === 'CLEANUP_FAILED'))) return;
       const copy = saved.status === 'SAVED' ? 'Kopija je sačuvana u izabranoj fascikli.'
-        : saved.status === 'DOWNLOAD_STARTED' ? 'Preuzimanje je počelo u pregledaču. Fajl potraži u preuzetim datotekama.'
+        : saved.status === 'DOWNLOAD_STARTED' ? 'Preuzimanje je počelo u pregledaču. Fajl potražite u preuzetim datotekama.'
           : saved.status === 'CANCELLED' ? 'Čuvanje je otkazano. Kopija nije sačuvana.'
             : saved.status === 'UNSUPPORTED' ? 'Čuvanje fajla nije podržano na ovom uređaju.'
               : saved.status === 'BUSY' ? 'Završite prethodni izbor fascikle pre novog pokušaja.'

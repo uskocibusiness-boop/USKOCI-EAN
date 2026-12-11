@@ -189,7 +189,7 @@ export function ExportScreenView({ onBack, loading, failure, status, preparation
         {request?.status === 'REQUESTED' || (request?.status === 'READY' && status?.fulfillment && phase !== 'EXPIRED') ? <View>
           {request?.status === 'REQUESTED' ? <ListRow title="Otkažite zahtev" tone="danger" disabled={busy} onPress={onCancel} last /> : null}
           {/* A copy whose availability has run out is not there to withdraw: no command is offered over a file that does not exist. */}
-          {request?.status === 'READY' && status?.fulfillment && phase !== 'EXPIRED' ? <ListRow title="Opozovi kopiju" tone="danger" disabled={busy} onPress={onRevoke} last /> : null}
+          {request?.status === 'READY' && status?.fulfillment && phase !== 'EXPIRED' ? <ListRow title="Opozovite kopiju" tone="danger" disabled={busy} onPress={onRevoke} last /> : null}
         </View> : null}
       </>}
     {!loading && (policyUnavailable || (preparation?.kind === 'NOT_READY' && preparation.code === 'POLICY_NOT_READY'))
