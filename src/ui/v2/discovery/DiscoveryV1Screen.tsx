@@ -4,7 +4,7 @@ import type { Izvor } from '../../../data/ports';
 import { createDiscoveryV1SupabaseTransport, DISCOVERY_V1_FOR_ME_REFUSED } from '../../../data/discoveryV1ClientTransport';
 import { discoveryV1ErrorCode, traceDiscoveryV1 } from '../../../data/discoveryV1Trace';
 import { createDiscoveryV1ExistingOverlayLoaders, discoveryV1OverlayRelation } from '../../../data/discoveryV1OverlayOwner';
-import { createDiscoveryV1RouteCoordinator, type DiscoveryV1RouteSnapshot } from '../../../data/discoveryV1RouteCoordinator';
+import { createDiscoveryV1RouteCoordinator, discoveryV1RouteIntentKey, type DiscoveryV1RouteSnapshot } from '../../../data/discoveryV1RouteCoordinator';
 import type { DiscoveryV1MapMarker } from '../../../data/discoveryV1MarketplaceAdapter';
 import { pointKey, type MarketplaceItem, type MarketplaceView, type PublicBounds } from '../../../data/marketplaceView';
 import type { WorkAreaCamera } from '../../../data/discoveryWorkArea';
@@ -275,6 +275,13 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
   const handleView = useCallback((requested: MarketplaceView) => {
     if (!live()) return;
     const view = discoveryWorkMode(requested);
+    const previous = askedView.current ?? coordinator.snapshot().view;
+    // Applying a search/filter supersedes its queued draft preview. A sheet or viewport change
+    // leaves the open panel's preview alone because it does not change the server traversal intent.
+    if (searchTimer.current && previous && discoveryV1RouteIntentKey(view) !== discoveryV1RouteIntentKey(previous)) {
+      searchGeneration.current++;
+      clearTimeout(searchTimer.current); searchTimer.current = null;
+    }
     // Asking "Za mene" again is a new attempt: the last refusal is not repeated until this one is refused too.
     if (view.forMe) setForMeRefused(false);
     askedView.current = view; setAskedShown(view);
@@ -385,6 +392,7 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
     const generation = ++searchGeneration.current;
     if (searchTimer.current) clearTimeout(searchTimer.current);
     searchTimer.current = setTimeout(() => {
+      searchTimer.current = null;
       if (generation !== searchGeneration.current || !live()) return;
       void execute(() => coordinator.previewSearch(draft, mapArea), false, false, 'search');
     }, SEARCH_SETTLE_MS);

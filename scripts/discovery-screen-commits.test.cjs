@@ -40,7 +40,8 @@ function screenHarness() {
     'src/data/discoveryV1ClientTransport.ts': { createDiscoveryV1SupabaseTransport: () => ({}), DISCOVERY_V1_FOR_ME_REFUSED: 'refused' },
     'src/data/discoveryV1Trace.ts': { discoveryV1ErrorCode: () => 'error', traceDiscoveryV1: () => {} },
     'src/data/discoveryV1OverlayOwner.ts': { createDiscoveryV1ExistingOverlayLoaders: () => ({}), discoveryV1OverlayRelation: () => ({ kind: 'NONE' }) },
-    'src/data/discoveryV1RouteCoordinator.ts': { createDiscoveryV1RouteCoordinator: () => coordinator },
+    'src/data/discoveryV1RouteCoordinator.ts': { createDiscoveryV1RouteCoordinator: () => coordinator,
+      discoveryV1RouteIntentKey: value => JSON.stringify([value.query ?? '', value.place ?? null, value.where ?? 'any']) },
     'src/data/marketplaceView.ts': { pointKey: p => `${p.lat},${p.lng}` },
     'src/data/discoveryWorkMode.ts': { discoveryWorkMode: next => next },
     'src/data/discoveryV1PresentationBridge.tsx': { DiscoveryV1PresentationBridge: props => { renders++; bridgeProps = props; return React.createElement('Bridge', props); } },
@@ -82,6 +83,22 @@ test('search preview cannot clear or create a main PAGE failure', async () => {
     await preview('ciscenje');
     assert.equal(h.previews, 2);
     assert.equal(h.bridge.error, false, 'preview failure does not invalidate the main PAGE');
+  } finally { await unmount(tree); }
+});
+
+test('applying a search retires its queued draft preview while sheet changes leave preview intact', async () => {
+  const h = screenHarness();
+  const tree = await mount(h.DiscoveryV1Screen, h.props);
+  try {
+    await RTR.act(async () => h.bridge.actions.onSearchDraft({ query: 'selidba' }, null));
+    await RTR.act(async () => h.bridge.onView({ ...h.bridge.snapshot.view, sheet: 'half' }));
+    await RTR.act(async () => new Promise(resolve => setTimeout(resolve, 320)));
+    assert.equal(h.previews, 1, 'a passive sheet change does not cancel an open search preview');
+
+    await RTR.act(async () => h.bridge.actions.onSearchDraft({ query: 'ciscenje' }, null));
+    await RTR.act(async () => h.bridge.onView({ ...h.bridge.snapshot.view, query: 'ciscenje' }));
+    await RTR.act(async () => new Promise(resolve => setTimeout(resolve, 320)));
+    assert.equal(h.previews, 1, 'the closed panel does not issue a draft PAGE/PLACES after the applied filter');
   } finally { await unmount(tree); }
 });
 
