@@ -1,0 +1,55 @@
+{
+  "status": "STAGED_NOT_APPLIED",
+  "target_project_ref": "fvyqqudqvizjrxaflhex",
+  "source_sha256": "d761d5258ee46a9511a7bea532e741fba8601b209686e2ecdf98744981e9236d",
+  "source_statement_count": 6581,
+  "files": [
+    {
+      "name": "00_lab_cleanup.sql",
+      "sha256": "49d415a257a5589dbc0947c932f1cdedf1721f4748a0ae0648633dea49ab5c18",
+      "bytes": 5591
+    },
+    {
+      "name": "01_baseline.sql",
+      "sha256": "efeb73b1412451d2d2449464507f082d8a75d0436e827fe925fb7435a5c3304e",
+      "bytes": 451783,
+      "statement_count": 364
+    },
+    {
+      "name": "02_baseline.sql",
+      "sha256": "77791d226fa36ebc4950b1049f735d7caff2597ecfdad01981c962ed92319a19",
+      "bytes": 446943,
+      "statement_count": 217
+    },
+    {
+      "name": "03_baseline.sql",
+      "sha256": "9ad41378eda63a98112dc56c7b6d02dc8ddb11c83c4d86942769d272add6dba9",
+      "bytes": 434038,
+      "statement_count": 149
+    },
+    {
+      "name": "04_baseline.sql",
+      "sha256": "3876630f9bf2e9d927254260e6445539db4bc4f85770a7c319d825fea3752b5a",
+      "bytes": 449367,
+      "statement_count": 148
+    },
+    {
+      "name": "05_baseline.sql",
+      "sha256": "a4485f7fe609d61da56a671b93d0049f6312df344047a70e7e64b0347f0cf6f8",
+      "bytes": 451611,
+      "statement_count": 338
+    },
+    {
+      "name": "06_baseline.sql",
+      "sha256": "7340a5710837a51293a5243d7bccf2d96e80378db28b6f1ee7d9489a1f189a1f",
+      "bytes": 454897,
+      "statement_count": 3565
+    },
+    {
+      "name": "07_baseline.sql",
+      "sha256": "51939d9eb80e0beda494c634591ede539e3645bbeac0efc1c8324115eeeb481c",
+      "bytes": 450666,
+      "statement_count": 1793
+    }
+  ]
+}

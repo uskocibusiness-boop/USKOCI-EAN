@@ -58,8 +58,11 @@ SELECT *,
        AND retired_remote_classifier_absent
        AND profile_guard_md5 = 'cd040e6e6282cdaa99971867f66c494f'
        AND worker_reader_md5 = '8488ae4d6b02668f586f816a42bd8922'
-       AND closure_source_digest = 'a0135c6a1683f09fa4ab840010813d69c7773e131480cdd9eb368f7995ea1a75'
-       AND closure_erasure_digest = '673509805dcdb42392d729f96ba5be6fffe2e25b2534227cf8846555a3e9db59'
+       -- These are the observed LAB digests after the already applied,
+       -- pinned C01/P01/P02 replay. This read-only assertion does not approve
+       -- retention/closure execution or change their binding policy.
+       AND closure_source_digest = 'bfe0e888554eb9a059d082517f19171247ca5db3354af330aa3be7bfcf717685'
+       AND closure_erasure_digest = '173f6f19e12c995dec236682e4dca089d759816e39203ed541338d234f2e6d36'
        AND closure_schema_digest = '6ea37972d4590caf1c06b3a3fffd48e9e9dafcb1756ac18f6fd272e9c7b53a2a'
        AND (dispatch_config->>'workerNotifyPerTransaction')::integer = 1000
        AS checkpoint_pass

@@ -1,5 +1,12 @@
 # DEV-schema PostgreSQL lab (R10 composition proof)
 
+The 11 December reproducibility checkpoint is now tracked in
+`scripts/lab/checkpoint-20261211/` (55 generated structural, reference-seed,
+forward, rollback and replay SQL/JSON files). These files are a pinned
+development LAB *basis*, not a certified clean installation package. The
+pinning generators and SOURCE_ONLY candidates remain in their existing
+locations; never run a generated LAB script against DEV or a future PROD.
+
 ## Hosted USKOČI LAB, 11.12.2026
 
 The hosted native replay is now at seven of seven guarded DEV-baseline stages
