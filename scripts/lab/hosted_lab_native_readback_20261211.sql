@@ -33,6 +33,8 @@ WITH RECURSIVE tree AS (
       AND to_regprocedure('private.availability_is_future(text,timestamptz,timestamptz,timestamptz)') IS NULL
       AND to_regprocedure('private.worker_dispatch_time_admitted(uuid,uuid)') IS NULL
       AS retired_availability_absent,
+    to_regprocedure('private.worker_saved_remote_only_v1(uuid)') IS NULL
+      AS retired_remote_classifier_absent,
     private.closure_source_digest_v5() AS closure_source_digest,
     private.closure_erasure_program_digest_v5() AS closure_erasure_digest,
     private.closure_schema_digest_v5_139() AS closure_schema_digest,
@@ -48,7 +50,8 @@ SELECT *,
        AND districts = 25 AND district_fingerprint = 'c1f800218e17cfa100e6ecea6ec62fa1'
        AND v2_active = 369 AND v2_reachable = v2_active AND v2_modes = 392
        AND closure_categories = 15 AND marketplace_config_rows = 1
-       AND app_routines = 757 AND retired_availability_absent
+       AND app_routines = 756 AND retired_availability_absent
+       AND retired_remote_classifier_absent
        AND closure_source_digest = 'd01e9d45ddd50a4a121c2a893983ef8d849c0c25ac7f30786ae6336774d14384'
        AND closure_erasure_digest = '92d636202d67022442b68b73addff21b6a075f4984489814a1ce9bb95b5f5add'
        AND closure_schema_digest = 'a2c8a02d236d44e578f39b4b76343de32445f2e167f725e4272817e58e11310a'

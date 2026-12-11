@@ -36,6 +36,11 @@ grammar and capability-tier retirement pairs with exact source pins. Both
 pairs completed native forward, rollback and replay; the four functions are
 absent on LAB and R10 digests did not change.
 
+The same pinned generator now supports `--kind saved_remote` for the orphaned
+V1 remote-only classifier. Native forward, exact-body rollback and replay
+succeeded on LAB. Its final routine count is 756 (after the five availability
+functions were also retired), and all three R10 digests remain unchanged.
+
 The former `fvyqqudqvizjrxaflhex` project is now an isolated development LAB
 by explicit owner decision. `leqcwgzvjsxugfgzdmth` remains read-only. Verify the
 exact project ref before **every** remote operation; the Dashboard may still show

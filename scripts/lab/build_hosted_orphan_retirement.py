@@ -1,4 +1,4 @@
-"""Generate pinned LAB-only rehearsal of two orphan V1 function pairs."""
+"""Generate pinned LAB-only retirement/rollback of orphan V1 routines."""
 
 from __future__ import annotations
 
@@ -19,12 +19,17 @@ SPECS = {
                             "6fb806745201a07891ef901e516278aafb23daf60b884d83c01d8606968efee9", 7),
     ("capability", True): ("taxonomy_legacy_capability_tier_retirement_20261211.rollback.sql",
                            "dd3a620a06b40afc4b94e02c6aab5ab16b74ee195e34eb3f739c49d5721b933f", 11),
+    ("saved_remote", False): ("worker_saved_remote_only_orphan_retirement_20261211.candidate.sql",
+                              "2da50b69aacb226259a59ad2365ae19231aaf643868cad51c34e8b58ff426bad", 6),
+    ("saved_remote", True): ("worker_saved_remote_only_orphan_retirement_20261211.rollback.sql",
+                             "a159294d1783e30971bdb2fc78622646cb649d0b5df07a3e8d719cc988a96a43", 8),
 }
 TARGETS = {
     "grammar": ("private.taxonomy_ai_claim_review_v1(text,jsonb)",
                 "private.taxonomy_natural_task_preview_v1(text)"),
     "capability": ("private.taxonomy_capability_tier_v1(uuid,integer,uuid)",
                    "private.taxonomy_capability_tier_inherited_v1(uuid,integer,uuid)"),
+    "saved_remote": ("private.worker_saved_remote_only_v1(uuid)",),
 }
 
 
