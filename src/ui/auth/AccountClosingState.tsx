@@ -115,19 +115,22 @@ async function signOutClosing(visit: ClosingVisit, working: 'check' | 'signOut' 
 export function useAccountClosing(scope: AccountClosingScope) {
   const key = scope ? `${scope.accountId}:${scope.accountRevision}` : null;
   const [found, setFound] = useState<Found | null>(null);
-  const [working, setWorking] = useState<'check' | 'signOut' | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [workRecord, setWorkRecord] = useState<{ key: string | null; value: 'check' | 'signOut' | null } | null>(null);
+  const [messageRecord, setMessageRecord] = useState<{ key: string | null; value: string | null } | null>(null);
+  const working = workRecord?.key === key ? workRecord.value : null;
+  const message = messageRecord?.key === key ? messageRecord.value : null;
+  const setWorking = useCallback((value: 'check' | 'signOut' | null) => setWorkRecord({ key, value }), [key]);
+  const setMessage = useCallback((value: string | null) => setMessageRecord({ key, value }), [key]);
   // One object per account incarnation: a read or a sign-out that outlives it changes nothing.
   const visit = useRef<{ scope: NonNullable<AccountClosingScope>; key: string } | null>(null);
 
-  const read = useCallback((manual: boolean) => readClosingStanding(manual, visit, setFound, setWorking, setMessage), []);
+  const read = useCallback((manual: boolean) => readClosingStanding(manual, visit, setFound, setWorking, setMessage), [setWorking, setMessage]);
 
   // The scope is sampled when the account incarnation (`key`) changes, never on its own: a token refresh is not a new
   // account and asks nothing again. Read through an effect event so the effect's dependencies are complete (WI-40).
   const sampledScope = useEffectEvent(() => scope);
   useEffect(() => {
     const scope = sampledScope();
-    setFound(null); setWorking(null); setMessage(null);
     if (!scope || !key) { visit.current = null; return; }
     const owner = { scope: { accountId: scope.accountId, accountRevision: scope.accountRevision }, key };
     visit.current = owner;
@@ -137,7 +140,7 @@ export function useAccountClosing(scope: AccountClosingScope) {
 
   const check = useCallback(() => { if (!working) void read(true); }, [read, working]);
 
-  const signOut = useCallback(() => signOutClosing(visit, working, setWorking, setMessage), [working]);
+  const signOut = useCallback(() => signOutClosing(visit, working, setWorking, setMessage), [working, setWorking, setMessage]);
 
   const state = found && found.key === key ? found : null;
   return { closing: !!state, execution: state?.execution ?? null, working, message, check, signOut: () => { void signOut(); } };
