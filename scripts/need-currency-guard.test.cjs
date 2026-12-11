@@ -103,6 +103,34 @@ test('explicit RSD remains RSD and keeps its value', () => {
   assert.equal(entries(out).find(x => x.key === 'need.price_rsd')?.value, 50);
   assert.equal(out.priceRetraction, undefined);
 });
+test('a user-quoted price expressed in words is admitted without a numeric parser', () => {
+  const message = 'U redu, upisao sam cenu od 2000 RSD ukupno.';
+  const input = 'Nudim dve hiljade dinara ukupno.';
+  const proposed = turn(message, [['need.price_mode','MY_PRICE'], ['need.price_rsd',2000], ['need.price_basis','TOTAL']]);
+  proposed.proposals.find(p => p.key === 'need.price_rsd').evidence = 'dve hiljade dinara ukupno';
+  const out = run(proposed, input, [], [], time);
+  assert.equal(out.safety, 'ALLOW');
+  assert.equal(entries(out).find(p => p.key === 'need.price_rsd')?.value, 2000);
+  assert.equal(out.assistantMessage, message);
+});
+test('a quoted foreign-currency price in words cannot become RSD', () => {
+  const input = 'Nudim dve hiljade evra ukupno.';
+  const proposed = turn('Zabeležio sam cenu od 2000 RSD.', [['need.price_rsd',2000], ['need.description','Pomoć pri selidbi']]);
+  proposed.proposals.find(p => p.key === 'need.price_rsd').evidence = 'dve hiljade evra ukupno';
+  const out = run(proposed, input, [], [], time);
+  assert.equal(out.safety, 'CLARIFY');
+  assert.equal(entries(out).some(p => p.key === 'need.price_rsd'), false);
+  assert.equal(entries(out).find(p => p.key === 'need.description')?.value, 'Pomoć pri selidbi');
+  assert.match(out.assistantMessage, /RSD/);
+});
+test('a quoted numeral cannot authorize a different typed numeric amount', () => {
+  const input = 'Cena je 1500 RSD ukupno.';
+  const proposed = turn('Cena je sada 2500 RSD.', [['need.price_rsd',2500]]);
+  proposed.proposals[0].evidence = '1500 RSD ukupno';
+  const out = run(proposed, input, [], [], time);
+  assert.equal(out.safety, 'CLARIFY');
+  assert.equal(entries(out).some(p => p.key === 'need.price_rsd'), false);
+});
 test('EUR-only correction invalidates earlier RSD consent', () => {
   const active = [{ fact_key:'need.price_rsd', fact_value:50, status:'CONFIRMED' }];
   const history = [{ role:'USER', body:'Cena je 50' },{role:'ASSISTANT',body:'Koja je cena?' }];
