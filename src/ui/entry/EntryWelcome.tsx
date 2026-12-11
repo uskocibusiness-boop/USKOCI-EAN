@@ -33,7 +33,7 @@ export function EntryWelcome({ onRequester, onWorker, onSignIn, onSignUp, busy =
   const [fontsLoaded] = useFonts({
     'UskociRounded': require('../../../assets/generated/uskoci-rounded.ttf'),
   });
-  const { width, height, fontScale } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const safeTop = Math.max(0, insets.top ?? 0);
   const safeBottom = Math.max(0, insets.bottom ?? 0);
@@ -88,7 +88,7 @@ export function EntryWelcome({ onRequester, onWorker, onSignIn, onSignUp, busy =
   }, [reducedMotion]);
 
   // A callback may finish after a different account, a background transition or
-  // a replacement choice. Its isCurrent guard must become false immediately.
+  // a replacement choice. Layout and motion changes must not retire that choice.
   useEffect(() => {
     const cancel = () => {
       generation.current += 1;
@@ -104,7 +104,7 @@ export function EntryWelcome({ onRequester, onWorker, onSignIn, onSignUp, busy =
       pending.current = null;
       subscription.remove();
     };
-  }, [account, reducedMotion, width, height, fontScale]);
+  }, [account]);
 
   const available = !busy && !selected && !session.user;
   const choose = (intent: Intent) => {
