@@ -1,5 +1,7 @@
 -- SOURCE ONLY. Requires taxonomy_risk_triage_semantic_cleanup_20261210 and
 -- worker_v2_review_activation_integrated_20261211 before this package.
+-- The service-role SQL preview wrapper must retire before its private V1 target.
+-- Recheck external callers of that wrapper in the final promotion census.
 -- R10 closure digests explicitly name retired RPCs; update and qualify R10
 -- in the integrated promotion package. No DEV operation is authorized here.
 DO $source_only$ BEGIN RAISE EXCEPTION 'TAXONOMY_V1_TRIAGE_RETIREMENT_SOURCE_ONLY_R10_REQUIRED'; END $source_only$;
@@ -22,6 +24,7 @@ BEGIN
   ('public.rpc_taxonomy_approve_admission(uuid,text,text)','963b73f123fa18ac0d3725eb0688e6da'),
   ('private.taxonomy_existing_ai_category_preview_v1(text,text,text[])','a248f6e7556debf9db5ddab6956460ed'),
   ('private.taxonomy_existing_ai_scoped_preview_v1(text,text,text,text[])','e6fbbc401ec1e598d6abcc34707b9941'),
+  ('public.rpc_taxonomy_ai_scoped_preview_service(text,text,text,text[])','520bcfceddaf1938b1a5d8aced58d64a'),
   ('private.taxonomy_worker_scoped_capability_preview_v1(text,text)','1805854b5d80c4122bd152a619c1ad4e'),
   ('public.rpc_taxonomy_worker_scoped_preview_service(text,text)','33233a1e0bd7d178fc665d5711dc37d9')
  ) expected(signature,body_md5) LOOP
@@ -29,6 +32,11 @@ BEGIN
    RAISE EXCEPTION 'TAXONOMY_V1_PREIMAGE_MISMATCH: %',item.signature;
   END IF;
  END LOOP;
+ IF (SELECT p.proacl::text FROM pg_proc p WHERE p.oid=to_regprocedure('public.rpc_taxonomy_ai_scoped_preview_service(text,text,text,text[])'))
+      IS DISTINCT FROM '{postgres=X/postgres,service_role=X/postgres}'
+    OR (SELECT p.proowner::regrole::text FROM pg_proc p WHERE p.oid=to_regprocedure('public.rpc_taxonomy_ai_scoped_preview_service(text,text,text,text[])'))
+      IS DISTINCT FROM 'postgres'
+ THEN RAISE EXCEPTION 'TAXONOMY_V1_PREIMAGE_MISMATCH: public.rpc_taxonomy_ai_scoped_preview_service(text,text,text,text[])'; END IF;
  IF to_regprocedure('private.worker_remote_review_ready_v1(jsonb)') IS NOT NULL
   OR to_regprocedure('private.taxonomy_apply_reviewed_capture_v2(jsonb,text,jsonb,uuid)') IS NULL
   OR to_regprocedure('private.taxonomy_review_candidate_projection_v2(text,jsonb,jsonb,uuid,uuid)') IS NULL
@@ -341,6 +349,7 @@ BEGIN
 END $function$;
 
 DROP FUNCTION public.rpc_taxonomy_worker_scoped_preview_service(text,text) RESTRICT;
+DROP FUNCTION public.rpc_taxonomy_ai_scoped_preview_service(text,text,text,text[]) RESTRICT;
 DROP FUNCTION private.taxonomy_existing_ai_scoped_preview_v1(text,text,text,text[]) RESTRICT;
 DROP FUNCTION private.taxonomy_existing_ai_category_preview_v1(text,text,text[]) RESTRICT;
 DROP FUNCTION private.taxonomy_worker_scoped_capability_preview_v1(text,text) RESTRICT;
@@ -362,6 +371,7 @@ BEGIN
    'taxonomy_risk_triage_v1','taxonomy_preview_v1','taxonomy_register_low_risk_v1',
    'taxonomy_resolve_turn_catalog_v1','taxonomy_resolved_turn_proposals_v1',
    'taxonomy_review_exact_projection_v1','taxonomy_existing_ai_category_preview_v1',
+   'rpc_taxonomy_ai_scoped_preview_service',
    'taxonomy_existing_ai_scoped_preview_v1','taxonomy_worker_scoped_capability_preview_v1',
    'rpc_taxonomy_worker_scoped_preview_service','rpc_taxonomy_approve_admission',
    'rpc_taxonomy_prepare_admission_service','rpc_taxonomy_commit_admission_service',

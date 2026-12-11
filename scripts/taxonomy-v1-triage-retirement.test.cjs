@@ -18,9 +18,9 @@ const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
 test('retirement pins source snapshots and stays fenced until V2 and R10 are integrated', async () => {
   assert.match(candidate, /TAXONOMY_V1_TRIAGE_RETIREMENT_SOURCE_ONLY_R10_REQUIRED/);
-  assert.equal(dropped.length, 14);
+  assert.equal(dropped.length, 15);
   const pinned = [...candidate.matchAll(/\('((?:private|public)\.[^']+\([^']+\))','([0-9a-f]{32})'\)/g)];
-  assert.equal(pinned.length, 16);
+  assert.equal(pinned.length, 17);
   for (const [, signature, expected] of pinned) {
     if (signature === 'private.taxonomy_risk_triage_v1(text)') continue;
     const prefix = signature.slice(0, signature.indexOf('('));

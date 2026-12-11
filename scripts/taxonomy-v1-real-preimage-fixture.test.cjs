@@ -51,6 +51,7 @@ const signatures = [
   'public.rpc_taxonomy_approve_admission(uuid,text,text)',
   'private.taxonomy_existing_ai_category_preview_v1(text,text,text[])',
   'private.taxonomy_existing_ai_scoped_preview_v1(text,text,text,text[])',
+  'public.rpc_taxonomy_ai_scoped_preview_service(text,text,text,text[])',
   'private.taxonomy_worker_scoped_capability_preview_v1(text,text)',
   'public.rpc_taxonomy_worker_scoped_preview_service(text,text)',
   'private.taxonomy_first_plan_complete_receipt_v1(uuid,uuid,uuid,uuid,text,text,jsonb,jsonb,text,boolean)',
@@ -389,9 +390,9 @@ async function linkedErasureDigest(db, catalog, postStructure) {
 }
 
 test('real captured taxonomy preimages and privileges survive local retirement rollback and replay', async () => {
-  assert.equal(rows.length, 18);
-  assert.equal(retired.length, 14);
-  assert.deepEqual(new Set(retired).size, 14);
+  assert.equal(rows.length, 19);
+  assert.equal(retired.length, 15);
+  assert.deepEqual(new Set(retired).size, 15);
   const db = await fixture();
   try {
     const before = await state(db);
@@ -433,6 +434,29 @@ test('real captured taxonomy preimages and privileges survive local retirement r
       await db.exec('COMMIT;');
       assert.deepEqual(await state(db), before, `exact source and ACL restoration, cycle ${cycle + 1}`);
     }
+  } finally { await db.close(); }
+});
+
+test('captured SQL preview wrapper prevents retirement without its own disposition', async () => {
+  const db = await fixture();
+  try {
+    const wrapper = 'public.rpc_taxonomy_ai_scoped_preview_service(text,text,text,text[])';
+    const helper = 'private.taxonomy_existing_ai_scoped_preview_v1(text,text,text,text[])';
+    const incomplete = retirementDdl.replace(
+      'DROP FUNCTION public.rpc_taxonomy_ai_scoped_preview_service(text,text,text,text[]) RESTRICT;', '');
+    assert.notEqual(incomplete, retirementDdl);
+    await db.exec('BEGIN;');
+    await db.exec(semanticDdl);
+    await assert.rejects(db.exec(incomplete), /TAXONOMY_RETIRED_CALLER_REMAINS|dependent objects still exist/);
+    await db.exec('ROLLBACK;');
+    for (const signature of [wrapper, helper])
+      assert.notEqual((await db.query('SELECT to_regprocedure($1) AS oid', [signature])).rows[0].oid, null);
+    await db.exec('BEGIN;');
+    await db.exec(semanticDdl);
+    await db.exec(retirementDdl);
+    await db.exec('COMMIT;');
+    for (const signature of [wrapper, helper])
+      assert.equal((await db.query('SELECT to_regprocedure($1) AS oid', [signature])).rows[0].oid, null);
   } finally { await db.close(); }
 });
 
