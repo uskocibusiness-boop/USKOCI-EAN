@@ -193,6 +193,8 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
   const openedCluster = useRef<{ bounds: PublicBounds; at: number } | null>(null);
   const pendingFocus = useRef<{ key: string; dataKey: string; center: [number, number]; publicationToken?: string } | null>(null);
   const pendingServerFocus = useRef<{ key: string; dataKey: string; center: [number, number] } | null>(null);
+  /** The first fit covers the server buckets already read; only its own native settle may skip another MAP read. */
+  const skipSettledRefresh = useRef(false);
   const sheetCamera = useRef<{ detent: number | undefined; baseZoom: number | null; center: [number, number] | null }>(
     { detent: listDetent, baseZoom: null, center: null });
   const resetSheetCamera = () => { sheetCamera.current = { detent: listDetent, baseZoom: null, center: null }; };
@@ -208,6 +210,7 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
   const manualMapIntent = () => {
     if (!owns()) return;
     clusterRead.current++;
+    skipSettledRefresh.current = false;
     workAreaMayApply.current = false;
     resetSheetCamera();
     latest.current.props.onUserIntent?.();
@@ -215,8 +218,6 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
   };
   const settledZoom = useRef(props.viewport?.zoom ?? null);
   const fitted = useRef<number | null>(null), centeredNearby = useRef<number | null>(null);
-  /** The first fit is over the very bounds the server buckets were read for, so the settle that follows it needs no second read. */
-  const skipSettledRefresh = useRef(false);
   /** When a pill was last pressed, so that the same touch is not also taken as a tap on the empty map. */
   const pillTap = useRef(0);
   const [visibleIds, setVisibleIds] = useState<readonly string[]>([]);
@@ -313,6 +314,8 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
   const moveCamera = (options: { center: [number, number] } & CameraOptions, duration: number): boolean => {
     const nativeCamera = camera.current;
     if (!nativeCamera) return false;
+    // Only the first fit's own settle can skip MAP. Its native event may arrive after a newer camera destination.
+    skipSettledRefresh.current = false;
     if (reduced) nativeCamera.jumpTo(options); else nativeCamera.easeTo({ ...options, duration });
     return true;
   };
@@ -478,6 +481,7 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
     viewport.current = returnViewport;
     settledZoom.current = returnViewport.zoom;
     cancelArea(); intent.current = 0; openedCluster.current = null;
+    skipSettledRefresh.current = false;
     camera.current.fitBounds(returnViewport.bounds, { padding: { top: 0, right: 0, bottom: 0, left: 0 }, duration: reduced ? 0 : sys.motion.camera });
   }, [serverMap?.selectedKey, props.selectedId, props.selectedPlace, props.viewport, status, props.cameraLayoutReady, frame, focusEpoch]); // eslint-disable-line react-hooks/exhaustive-deps
   // Settled detents produce one quiet camera move, never a frame-by-frame bridge call. The same base is used for both
@@ -525,6 +529,7 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
     workAreaMayApply.current = false;
     if (bounds && bounds[0] <= bounds[2]) {
       cancelArea(); intent.current = 0; openedCluster.current = null;
+      skipSettledRefresh.current = false;
       // An optional failure leaves the existing initial-fit/retry path intact.
       const padding = boundedFitPadding(frame, props.toolsBottom ?? 0, props.fitBottom ?? 56), nativeCamera = camera.current;
       if (attemptSync(() => nativeCamera.fitBounds(bounds, { padding, duration: 0 }))) initialFitPending.current = false;
@@ -540,6 +545,7 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
     fitted.current = request.key;
     resetSheetCamera();
     intent.current = 0; openedCluster.current = null;
+    skipSettledRefresh.current = false;
     camera.current?.fitBounds?.(request.bounds, { padding: boundedFitPadding(frame, props.toolsBottom ?? 0, request.bottom),
       duration: reduced ? 0 : sys.motion.camera });
     props.onFitted?.(request.key);
@@ -556,6 +562,7 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
     centeredNearby.current = target.key;
     resetSheetCamera();
     cancelArea(); intent.current = 0; openedCluster.current = null;
+    skipSettledRefresh.current = false;
     const bounds = nearbyCameraBounds(target.center);
     camera.current.fitBounds(bounds, { padding: boundedFitPadding(frame, props.toolsBottom ?? 0, props.nearbyFitBottom ?? props.fitBottom ?? 56), duration: reduced ? 0 : sys.motion.camera });
     intent.current = Date.now();
