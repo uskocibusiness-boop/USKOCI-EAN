@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
+const { PGlite } = require('@electric-sql/pglite');
 const { audit, localAudit, namesFromDDL, canonicalSignature, signaturesFromDDL } = require('./r10-current-schema-source-audit.cjs');
 
 test('source census accepts quoted and unquoted PostgreSQL declarations', () => {
@@ -117,4 +118,33 @@ test('source census still refuses an artifact if only the PROD guard is removed'
   assert.equal(result.status, 'NO_GO');
   assert.ok(result.blockers.includes('CURRENT_ROUTINES_MISSING_FROM_BOOTSTRAP'));
   assert.ok(result.blockers.includes('CURRENT_SNAPSHOT_HAS_NO_EXECUTABLE_RELATION_DDL'));
+});
+
+test('captured column projection cannot decide the dispatch delivery id default needed for replay', async () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const root = path.join(__dirname, '..');
+  const structure = require('../supabase/schema/current/r10-digest-structure-preimage-20261211.json');
+  const delivery = structure.schemaTables.find(row => row.table === 'public.opportunity_deliveries');
+  assert.ok(delivery);
+  assert.deepEqual(delivery.columns.find(column => column[0] === 'id'), ['id', 'uuid', true]);
+  assert.equal(Object.hasOwn(delivery, 'columnDefaults'), false);
+  assert.equal(Object.hasOwn(delivery, 'createTableSql'), false);
+  const candidate = fs.readFileSync(path.join(root, 'scripts/sql/match_score_retirement_20261210.candidate.sql'), 'utf8');
+  const insert = candidate.match(/insert into public\.opportunity_deliveries\s*\(([^)]+)\)/i);
+  assert.ok(insert);
+  assert.equal(insert[1].split(',').map(column => column.trim()).includes('id'), false);
+
+  // Both table shapes have the same captured column type/nullability. Only the
+  // uncaptured default decides whether this writer can insert a delivery.
+  const db = new PGlite();
+  try {
+    await db.exec('create table public.opportunity_deliveries(id uuid not null, worker_account_id uuid not null)');
+    const write = () => db.query(`insert into public.opportunity_deliveries(worker_account_id)
+      values('00000000-0000-4000-8000-000000000001')`);
+    await assert.rejects(write(), /null value in column "id"/i);
+    await db.exec('alter table public.opportunity_deliveries alter column id set default gen_random_uuid()');
+    await write();
+    assert.equal((await db.query('select count(*)::integer as n from public.opportunity_deliveries')).rows[0].n, 1);
+  } finally { await db.close(); }
 });
