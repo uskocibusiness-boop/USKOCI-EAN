@@ -1,5 +1,31 @@
 # DEV-schema PostgreSQL lab (R10 composition proof)
 
+## Hosted USKOČI LAB, 11.12.2026
+
+The former `fvyqqudqvizjrxaflhex` project is now an isolated development LAB
+by explicit owner decision. `leqcwgzvjsxugfgzdmth` remains read-only. Verify the
+exact project ref before **every** remote operation; the Dashboard may still show
+the historical name `USKOCI-PROD`.
+
+Use `python scripts/lab/read_only_export_query.py` to emit the catalog-only
+export query without installing a temporary function. Keep captured chunks and
+assembled `schema_export.json` outside Git. `assemble_schema_export.py` rebuilds
+the input to this directory's existing loader; `assemble_catalog_capture.py`
+rebuilds the R01 bootstrap-generator input. Neither assembler connects to a
+database or includes business/Auth rows.
+
+The LAB overlay `hosted_lab_isolation_20261211.sql` checks for empty Auth and
+Storage, inactive Cron, and the expected push trigger. It marks the database as
+LAB and disables the trigger that would otherwise wake live push transport on a
+synthetic notification insert. All 13 old LAB Edge functions have separately
+been replaced by the no-network `edge_disabled` stub with JWT verification; 12
+prior sources are backed up locally outside Git. The unknown `cf-inject-qz3qzv`
+source could not be retrieved. Do not exercise Auth signup/email or paid AI until
+SMTP/hooks and any remaining external integrations have been verified. Restore
+only qualified Edge source when the corresponding synthetic integration test is
+ready. The old Docker instructions below are historical local-lab instructions,
+not a current-schema or final-installer verdict.
+
 Reproduces the exact DEV `public`/`private`/`rls_private` schema (no account rows) in `supabase/postgres:17.6.1.054`
 to compose SQL candidates, verify preimages, generate and prove a rollback before any hosted write.
 
