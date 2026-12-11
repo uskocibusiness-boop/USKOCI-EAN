@@ -333,7 +333,7 @@ for (const domain of ['NEED', 'WORKER']) {
   });
 }
 
-// ---- stuck classification: CREATE_CHILD repeating its parent (DEV 1c4fa742, 20.11.2026) ----
+// ---- Catalog decisions remain Gemini proposals; the resolver owns admission. ----
 const ROOT_ID = '00000000-0000-4000-8000-000000000001', PARENT_ID = '00000000-0000-4000-8000-000000000017';
 const SERVICE = 'Statiranje i pomoć na snimanju', PARENT_LABEL = 'Potrčko, svakodnevna pomoć i briga';
 const fixtureCatalog = [
@@ -345,47 +345,17 @@ const observedDecision = { service: SERVICE, mode: 'ON_SITE', action: 'CREATE_CH
   reason: 'Statiranje i asistencija na snimanju spota je fizička/praktična ispomoć na terenu.' };
 const taxonomy = sourceLoader({})('supabase/functions/_shared/backgroundTaxonomyArchitect.mjs');
 
-test('CREATE_CHILD that repeats its parent/ancestors keeps only the new labels (no SQL CATALOG_CONFLICT)', async () => {
+test('catalog intake preserves Gemini action and parent path instead of silently reclassifying them', async () => {
   const catalog = taxonomy.indexFullCatalog(17, 'a'.repeat(32), fixtureCatalog, true);
-  for (const proposedPath of [[PARENT_LABEL, SERVICE], ['Pomoć i usluge', PARENT_LABEL, SERVICE], [SERVICE]]) {
-    const normalized = taxonomy.normalizeCreateChildDecision({ ...observedDecision, proposedPath }, catalog);
-    assert.equal(normalized.action, 'CREATE_CHILD');
-    assert.deepEqual(normalized.proposedPath, [SERVICE]);
-  }
-  // The leaf itself named as the only path element is reuse of that leaf, revalidated later.
-  const same = taxonomy.normalizeCreateChildDecision({ ...observedDecision, service: PARENT_LABEL, proposedPath: [PARENT_LABEL] }, catalog);
-  assert.equal(same.action, 'REUSE_EXISTING'); assert.equal(same.categoryId, PARENT_ID); assert.deepEqual(same.proposedPath, []);
-  // Other actions are untouched.
-  // A new branch whose first label already exists is re-anchored below that node.
-  const branch = taxonomy.normalizeTaxonomyDecision({ ...observedDecision, action: 'CREATE_NEW_BRANCH', parentId: '' }, catalog);
-  assert.equal(branch.action, 'CREATE_CHILD'); assert.equal(branch.parentId, PARENT_ID); assert.deepEqual(branch.proposedPath, [SERVICE]);
-  // A "new" service that already exists anywhere is reused; a missing mode is an explicit extension.
-  const elsewhere = taxonomy.normalizeTaxonomyDecision({ ...observedDecision, service: PARENT_LABEL, parentId: ROOT_ID,
-    proposedPath: ['Nešto novo', PARENT_LABEL] }, catalog);
-  assert.equal(elsewhere.action, 'REUSE_EXISTING'); assert.equal(elsewhere.categoryId, PARENT_ID);
-  const remote = taxonomy.normalizeTaxonomyDecision({ ...observedDecision, service: PARENT_LABEL, mode: 'REMOTE', proposedPath: [PARENT_LABEL] }, catalog);
-  assert.equal(remote.action, 'EXTEND_MODE');
-  // REUSE/EXTEND are aligned with the leaf's real modes instead of failing in SQL (MODE_UNRESOLVED).
-  const reuse = { ...observedDecision, service: PARENT_LABEL, action: 'REUSE_EXISTING', categoryId: PARENT_ID, parentId: '', proposedPath: [] };
-  assert.equal(taxonomy.normalizeTaxonomyDecision({ ...reuse, mode: 'REMOTE' }, catalog).action, 'EXTEND_MODE');
-  assert.equal(taxonomy.normalizeTaxonomyDecision({ ...reuse, action: 'EXTEND_MODE' }, catalog).action, 'REUSE_EXISTING');
-  // Ambiguous duplicate labels are never guessed.
-  const twice = taxonomy.indexFullCatalog(17, 'a'.repeat(32), [...fixtureCatalog,
-    { categoryId: '00000000-0000-4000-8000-000000000099', label: PARENT_LABEL, parentId: null, isLeaf: true, aliases: [], modes: ['ON_SITE'] }], true);
-  const ambiguous = { ...observedDecision, action: 'CREATE_NEW_BRANCH', parentId: '' };
-  assert.deepEqual(taxonomy.normalizeTaxonomyDecision(ambiguous, twice), ambiguous);
   const built = await taxonomy.buildFullTreeTaxonomyProposals({ suppliedCatalog: catalog, suppliedDecisions: [observedDecision],
     items: [{ service: SERVICE, mode: 'ON_SITE' }], conversationId: CONVERSATION, draftRevision: 2 });
   assert.equal(built.proposals.length, 1);
-  assert.deepEqual(built.proposals[0].proposedPath, [SERVICE]);
+  assert.equal(built.proposals[0].action, 'CREATE_CHILD');
+  assert.deepEqual(built.proposals[0].proposedPath, observedDecision.proposedPath);
   assert.equal(built.proposals[0].parentId, PARENT_ID);
-  // SQL taxonomy_resolve_turn_catalog_v1 raises CATALOG_CONFLICT when a path label is an
-  // existing category whose parent differs from the walked parent; none may remain.
-  const existing = new Set(fixtureCatalog.map(node => taxonomy.normalizedClassificationIdentity(node.label)));
-  assert.ok(built.proposals[0].proposedPath.every(label => !existing.has(taxonomy.normalizedClassificationIdentity(label))));
 });
 
-test('NEED actual Edge: the observed conversation persists a resolvable CREATE_CHILD plan', async () => {
+test('NEED actual Edge: the observed conversation persists Gemini’s unaltered CREATE_CHILD plan', async () => {
   const definitions = sourceLoader({})('src/contracts/needFactsV2.ts').NEED_FACT_V2_DEFINITIONS;
   const activeFacts = [
     ['need.title', 'Statiranje na snimanju spota'], ['need.category', SERVICE],
@@ -409,7 +379,7 @@ test('NEED actual Edge: the observed conversation persists a resolvable CREATE_C
     const plan = writes[0].args.p_taxonomy_plan;
     assert.equal(plan.proposals[0].action, 'CREATE_CHILD');
     assert.equal(plan.proposals[0].parentId, PARENT_ID);
-    assert.deepEqual(plan.proposals[0].proposedPath, [SERVICE]);
+    assert.deepEqual(plan.proposals[0].proposedPath, [PARENT_LABEL, SERVICE]);
     assert.notEqual(writes[0].args.p_assistant_message, 'Hvala, sve sam zapisao 🙂 Pregled još nije spreman, ali ne morate ništa da ponavljate.');
   } finally { h.restore(); }
 });

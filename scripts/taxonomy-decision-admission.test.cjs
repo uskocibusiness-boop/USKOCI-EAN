@@ -1,7 +1,7 @@
 'use strict';
 // Reproduces the DEV 20.11.2026 stuck-classification payload (conversation
-// 1c4fa742-…) against the captured SQL turn resolver and catalog, then proves the
-// Edge normalization makes the same decision resolvable. Diagnostic SQL fixture:
+// 1c4fa742-…) against the captured SQL turn resolver and catalog. Gemini's
+// proposed path remains intact; SQL must defer a conflicting proposal. Diagnostic SQL fixture:
 // the resolver body is the 2026-11-09 capture (live DEV md5 has since changed);
 // its CREATE_* path walk is asserted below to be the code path that conflicts.
 const test = require('node:test'), assert = require('node:assert/strict');
@@ -89,25 +89,21 @@ test('captured resolver: CREATE_CHILD repeating its parent label is CATALOG_CONF
   } finally { await f.db.close(); }
 });
 
-test('Edge-normalized decision resolves: the server creates the new child under the decided parent', async () => {
+test('Edge keeps Gemini’s conflicting path for the SQL resolver to defer', async () => {
   const taxonomy = loadTaxonomy(), catalog = edgeCatalog(taxonomy);
   const built = await taxonomy.buildFullTreeTaxonomyProposals({ suppliedCatalog: catalog, suppliedDecisions: [{ ...observed, ambiguityPrompt: '' }],
     items: [{ service: SERVICE, mode: 'ON_SITE' }], conversationId: '20000000-0000-4000-8000-000000000001', draftRevision: 2 });
   assert.equal(built.proposals.length, 1);
-  assert.deepEqual(built.proposals[0].proposedPath, [SERVICE]);
+  assert.deepEqual(built.proposals[0].proposedPath, observed.proposedPath);
   const f = await fixture();
   try {
     const result = await f.resolve(built.proposals);
-    assert.equal(result.state, 'RESOLVED', JSON.stringify(result));
-    const created = await f.value('select row_to_json(c) as value from private.work_taxonomy_categories c where c.id=$1', [result.items[0].categoryId]);
-    assert.equal(created.label, SERVICE); assert.equal(created.parent_id, PARENT_ID);
-    // A later turn repeating the same decision reuses the created node (no conflict, no duplicate).
-    const again = await f.resolve(built.proposals);
-    assert.equal(again.state, 'RESOLVED'); assert.equal(again.items[0].categoryId, result.items[0].categoryId);
+    assert.equal(result.state, 'DEFERRED'); assert.equal(result.code, 'CATALOG_CONFLICT');
+    assert.equal(await f.value('select count(*)::int as value from private.work_taxonomy_audit'), 0);
   } finally { await f.db.close(); }
 });
 
-test('Edge repair turns a "new" service that already exists into reuse/extension, which the resolver accepts', async () => {
+test('Edge does not convert an existing service’s CREATE decision into REUSE', async () => {
   const taxonomy = loadTaxonomy(), catalog = edgeCatalog(taxonomy);
   const parents = new Set(capture.catalog.categories.map(c => c.parent_id).filter(Boolean));
   const leaf = capture.catalog.categories.find(c => c.state === 'ESTABLISHED' && !parents.has(c.id) && c.parent_id
@@ -115,13 +111,15 @@ test('Edge repair turns a "new" service that already exists into reuse/extension
     && !capture.catalog.aliases.some(a => a.normalized_key === c.canonical_key && a.category_id !== c.id)
     && capture.catalog.categories.filter(x => x.canonical_key === c.canonical_key).length === 1);
   assert.ok(leaf);
-  // Anchored under the wrong parent the resolver would conflict; reuse needs no path at all.
   const decision = { ...observed, service: leaf.label, parentId: PARENT_ID, proposedPath: [leaf.label] };
   const f = await fixture();
   try {
-    const repaired = taxonomy.normalizeTaxonomyDecision(decision, catalog);
-    assert.equal(repaired.action, 'REUSE_EXISTING'); assert.equal(repaired.categoryId, leaf.id);
-    const result = await f.resolve([{ ...repaired, catalogVersion: capture.catalog.catalogVersion }]);
-    assert.equal(result.state, 'RESOLVED', JSON.stringify(result)); assert.equal(result.items[0].categoryId, leaf.id);
+    const built = await taxonomy.buildFullTreeTaxonomyProposals({ suppliedCatalog: catalog, suppliedDecisions: [decision],
+      items: [{ service: leaf.label, mode: 'ON_SITE' }], conversationId: '20000000-0000-4000-8000-000000000001', draftRevision: 2 });
+    assert.equal(built.proposals[0].action, 'CREATE_CHILD');
+    assert.equal(built.proposals[0].categoryId, '');
+    const result = await f.resolve(built.proposals);
+    assert.equal(result.state, 'DEFERRED'); assert.equal(result.code, 'CATALOG_CONFLICT');
+    assert.equal(await f.value('select count(*)::int as value from private.work_taxonomy_audit'), 0);
   } finally { await f.db.close(); }
 });
