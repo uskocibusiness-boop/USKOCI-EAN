@@ -13,7 +13,7 @@ import { ANIMATION_STATUS, BottomSheetFlatList, SCROLLABLE_STATUS, SHEET_STATE, 
 import { Crosshair } from 'phosphor-react-native';
 import { atLeast, dateRange, discoveryConditions, discoveryFiltered, discoveryMapScope, discoveryShown, discoveryStartSnap, initialMarketplaceView, inBounds,
   pinPlaces, placeKey, pointKey, publicBounds, publicInitialBounds, publicPoint, remoteDiscoveryScope, sameBounds, saysWhen, saysWorkMode, undatedCount, workMode, type DiscoveryShown,
-  type DiscoverySnap, type MarketplaceItem, type MarketplaceView, type PublicBounds, type WhenFilter } from '../../data/marketplaceView';
+  type DiscoverySnap, type MarketplaceItem, type MarketplaceView, type PublicBounds, type PublicViewport, type WhenFilter } from '../../data/marketplaceView';
 import { readSettledMapPlace, settledMapPlaceMatches, writeSettledMapPlace, type SettledMapPlace } from '../../data/confirmedDiscoveryMapPlace';
 import { discoveryV1RouteIntentKey } from '../../data/discoveryV1RouteCoordinator';
 import { novac } from '../../lib/novac';
@@ -408,6 +408,14 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
     latestView.current = next;
     onViewRef.current(next);
   }, []);
+  const rememberViewport = useCallback((next: PublicViewport) => {
+    const saved = latestView.current.viewport;
+    // MapLibre can report the same settled camera again after a layer or sheet update. That report must not start
+    // another route commit, which rebuilds the presentation and hands the native map fresh props for no new view.
+    if (saved && saved.zoom === next.zoom && saved.center[0] === next.center[0] && saved.center[1] === next.center[1]
+      && sameBounds(saved.bounds, next.bounds)) return;
+    change({ viewport: next });
+  }, [change]);
   // The list's scroll offset, written into the route's view a moment after the list stops (see the list below).
   const offset = useRef(view.listOffset ?? 0), offsetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const writeOffset = useCallback(() => {
@@ -1594,7 +1602,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
           onPublicationCameraConsumed={consumeCameraIntent} onPublicationCameraRetired={retireCameraIntent}
           initialWorkArea={props.initialWorkArea} onInitialWorkAreaHandled={props.onInitialWorkAreaHandled}
           viewport={view.viewport} scopeKey={props.scopeKey} onSelect={select} onSelectPlace={selectPlace} onClear={clearSelection}
-          onViewport={viewport => change({ viewport })} onArea={followArea} fitTo={fit} centerNearby={geocodedTarget ?? nearby.target} me={nearby.me}
+          onViewport={rememberViewport} onArea={followArea} fitTo={fit} centerNearby={geocodedTarget ?? nearby.target} me={nearby.me}
           onNearbyConsumed={key => { if (key < 0) setGeocodedTarget(current => current?.key === key ? null : current); else nearby.consume(key); }}
           onFitted={key => setFit(current => current?.key === key ? null : current)}
           onList={() => { userIntent?.(); setSheetIndex(SNAP.full); }} sheetTop={position} toolsBottom={toolsBottom} fitBottom={fitBottom} nearbyFitBottom={nearbyFitBottom}
