@@ -27,6 +27,12 @@ test('task hub keeps card actions, cancellation and period ownership across an a
   let items = [row(COMPLETE, 'AWAITING_REQUESTER', 'Radnik A'),
     { ...row(PERIOD, 'CONFIRMED', 'Radnik B'), rezim: 'NA_LOKACIJI', putanjaTekst: 'Jugovićevo' },
     row(CANCELLED, 'CANCELLED', 'Radnik C')];
+  items[0].ucesnici[1].profilId = id(77);
+  items[1].ucesnici[1].profilId = id(78);
+  batchProfiles = new Map([[id(77), { poverenje: { ocenaDostupna: false, ocenaProsek: null,
+    recenzijeDostupne: true, brojRecenzija: 0 } }],
+  [id(78), { poverenje: { ocenaDostupna: true, ocenaProsek: 4.8,
+    recenzijeDostupne: true, brojRecenzija: 12 } }]]);
   const source = { mojiDogovoriStrana: async () => ({ items, nextCursor: null }),
     potreba: async () => ({ id: TASK, opis: 'Nošenje' }), prilika: async () => ({ opis: 'Nošenje' }),
     prijaveZaPotrebu: async () => candidates };
@@ -53,7 +59,8 @@ test('task hub keeps card actions, cancellation and period ownership across an a
       awaitsMyConfirmation: () => false, awaitsMyRating: () => false, cancellationDetailsOf: value => value,
       cancellationLine: details => details.reason },
     'src/ui/v2/AgreementPresentation.tsx': { isNoTermText: () => true },
-    'src/ui/v2/TaskFace.tsx': { ratingWords: rating => ({ text: rating }) },
+    'src/ui/v2/TaskFace.tsx': { ratingWords: (rating, count) => count === 0
+      ? { text: 'Još nema ocena' } : rating ? { text: rating } : null },
     'src/ui/agreements/AgreementStatusChip.tsx': { AgreementStatusChip: () => null },
     'src/ui/agreements/ApplicationSwipeCard.tsx': { ApplicationSwipeCard: p => React.createElement('ApplicationSwipeCard', p) },
     'src/ui/agreements/TaskTabs.tsx': { TaskTopBar: p => React.createElement('TaskTopBar', p) },
@@ -73,7 +80,12 @@ test('task hub keeps card actions, cancellation and period ownership across an a
   const Hub = h.load('src/ui/agreements/AgreementTaskHub.tsx').AgreementTaskHub;
   const find = (tree, type) => tree.root.findAllByType(type);
   const tree = await mount(Hub, { needId: TASK, role: 'narucilac', title: 'Selidba', initialPane: 'agreed' });
-  assert.match(JSON.stringify(tree.toJSON()), /Jugovićevo/, 'each person keeps the place accepted for that Dogovor');
+  assert.ok(tree.root.findAll(n => n.props.children === 'Još nema ocena').length > 0,
+    'a confirmed zero-review public profile keeps the same no-rating state on the Dogovor card');
+  assert.ok(tree.root.findAll(n => n.props.children === '4,8').length > 0,
+    'a rated public profile still shows its rating on the Dogovor card');
+  assert.ok(tree.root.findAll(n => n.props.children === 'Jugovićevo').length > 0,
+    'each person keeps the place accepted for that Dogovor');
   assert.deepEqual(periodReads, [A]);
   assert.equal(find(tree, 'MyPeriodSheet').length, 0);
   const cancellation = tree.root.findAll(n => typeof n.type === 'string' && n.props.testID === 'task-person-cancellation');

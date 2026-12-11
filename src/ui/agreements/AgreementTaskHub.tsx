@@ -243,7 +243,9 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   const visiblePane = (pane === 'messages' || pane === 'group') && !live.length ? owner ? 'agreed' : 'overview' : pane;
   const ratingOf = (profileId: string | null) => {
     const trust = profileId ? profiles.get(profileId)?.poverenje : null;
-    return trust?.ocenaDostupna && trust.ocenaProsek != null ? ratingWords(publicRatingText(trust.ocenaProsek), trust.brojRecenzija)?.text ?? null : null;
+    if (!trust) return null;
+    const rating = trust.ocenaDostupna && trust.ocenaProsek != null ? publicRatingText(trust.ocenaProsek) : null;
+    return ratingWords(rating, trust.recenzijeDostupne ? trust.brojRecenzija : null)?.text ?? null;
   };
   const openProfile = (profileId: string | null) => {
     if (!profileId) return;
