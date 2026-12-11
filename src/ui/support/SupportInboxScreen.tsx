@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import type { SupportMode } from '../../data/supportCaseTypes';
@@ -36,9 +36,15 @@ const NEW_UNAVAILABLE = 'Novi zahtev trenutno nije dostupan ovom nalogu.';
 export function SupportInboxView({ model, mode, onMode }: {
   model: ReturnType<typeof useSupportController>; mode: SupportMode; onMode?: (mode: 'OPERATOR' | 'SAFETY') => void;
 }) {
+  return <SupportInboxVisit key={`${model.accountId}:${model.accountRevision}:${model.incarnationId}:${mode}`}
+    model={model} mode={mode} onMode={onMode} />;
+}
+
+function SupportInboxVisit({ model, mode, onMode }: {
+  model: ReturnType<typeof useSupportController>; mode: SupportMode; onMode?: (mode: 'OPERATOR' | 'SAFETY') => void;
+}) {
   const { state, controller, current, navigate } = model;
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
-  useEffect(() => { setCursors([null]); }, [model.incarnation]);
   // The last full read of THIS visit (a new focus, account or incarnation is a new visit and starts empty): a re-read
   // the person asked for draws it again instead of the first-read state. It is read-only here; every command still needs a READY state.
   // Held as state adjusted during render (WI-40), so the memory the compiler sees is the memory drawn.

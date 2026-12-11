@@ -44,17 +44,18 @@ const appealState = (appeal: SupportAppeal) => appeal.status === 'RECEIVED' ? 'Z
  * other accounts, cases and deliberate discard cannot inherit them. No case data is cached.
  */
 export function SupportDetailView({ model, caseId }: { model: Model; caseId: string }) {
+  return <SupportDetailVisit key={`${model.accountId}:${model.accountRevision}:${model.incarnationId}:${caseId}`}
+    model={model} caseId={caseId} />;
+}
+
+function SupportDetailVisit({ model, caseId }: { model: Model; caseId: string }) {
   const { state, current, controller, navigate } = model;
   const replyScope = supportReplyDraftScope(model.accountId, model.accountRevision, caseId);
   const [cursors, setCursors] = useState<string[]>(['0']);
-  const [reply, setReply] = useState({ scope: '', key: '', text: '' });
+  const [reply, setReply] = useState(() => model.focused
+    ? { scope: replyScope, key: caseId, text: readSupportReplyDraft(replyScope) } : { scope: '', key: '', text: '' });
   const [form, setForm] = useState<{ action: FormAction; targetId: string | null; key: string } | null>(null);
   const confirm = useConfirmSheet();
-  useEffect(() => {
-    setCursors(['0']);
-    setReply(model.focused ? { scope: replyScope, key: caseId, text: readSupportReplyDraft(replyScope) } : { scope: '', key: '', text: '' });
-    setForm(null);
-  }, [model.incarnation, model.focused, replyScope, caseId]);
   useEffect(() => () => {
     const now = sesijaSada();
     if (now.user?.id !== model.accountId || now.accountRevision !== model.accountRevision) clearSupportReplyDraft(replyScope);
@@ -81,11 +82,15 @@ export function SupportDetailView({ model, caseId }: { model: Model; caseId: str
   // The person's own reply was confirmed: its words are sent, so they leave the field. A revision the other side made
   // (an operator's reply read on refresh) no longer wipes a half-typed reply (round 5 review).
   const receipt = state.receipt;
-  useEffect(() => {
-    if (receipt && receipt.caseId === caseId && (receipt.kind === 'AUTHOR_REPLY' || receipt.kind === 'OPERATOR_REPLY')) {
-      clearSupportReplyDraft(replyScope);
+  const [seenReceipt, setSeenReceipt] = useState<typeof receipt>(null);
+  if (receipt !== seenReceipt) {
+    setSeenReceipt(receipt);
+    if (receipt && receipt.caseId === caseId && (receipt.kind === 'AUTHOR_REPLY' || receipt.kind === 'OPERATOR_REPLY'))
       setReply({ scope: replyScope, key: '', text: '' });
-    }
+  }
+  useEffect(() => {
+    if (receipt && receipt.caseId === caseId && (receipt.kind === 'AUTHOR_REPLY' || receipt.kind === 'OPERATOR_REPLY'))
+      clearSupportReplyDraft(replyScope);
   }, [receipt, caseId, replyScope]);
   useEffect(() => {
     if (!model.focused || !current() || reply.scope !== replyScope || reply.key !== caseId) return;
@@ -98,7 +103,7 @@ export function SupportDetailView({ model, caseId }: { model: Model; caseId: str
   }, [model.focused, current, reply, replyScope, caseId, receipt, state.pending, state.phase]);
   // A read that drops the case (a reload, a failed read after a send) takes the form sheet with it, so the sheet does
   // not come back by itself, empty, when the same revision returns (round 5 review).
-  useEffect(() => { if (!live) setForm(null); }, [live]);
+  if (!live && form) setForm(null);
   // A question about this case belongs to the revision it was asked on: a new revision (or a dropped case) retires it.
   const closeQuestion = confirm.close;
   useEffect(() => { closeQuestion(); }, [key, closeQuestion]);
