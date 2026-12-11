@@ -34,9 +34,10 @@ export function useAgreementPhotos(accountId: string, agreementId: string, agree
   const { accountRevision } = useSesija();
   const live = useRef({ agreementVersion, writable, outbox }); useSyncRef(live, { agreementVersion, writable, outbox });
   const identity = useMemo(() => ({ accountId, accountRevision, agreementId }), [accountId, accountRevision, agreementId]);
+  const scope = `${accountRevision}:${accountId}:${agreementId}`;
   const focus = useRef<object | null>(null), operation = useRef<object | null>(null);
   // The visit render belongs to: written with `focus` (WI-40: render does not read the ref).
-  const [focusShown, setFocusShown] = useState<object | null>(null);
+  const [focusShown, setFocusShown] = useState<{ token: object; scope: string } | null>(null);
   const prepared = useRef(new Map<string, PreparedPhoto>()), abort = useRef<AbortController | null>(null);
   const [state, setState] = useState<State>({ loaded: false, busy: false, items: [], saved: [], message: null });
   const latest = useRef(state); useSyncRef(latest, state);
@@ -80,15 +81,16 @@ export function useAgreementPhotos(accountId: string, agreementId: string, agree
   const focusWork = useRef({ owns, read }); useSyncRef(focusWork, { owns, read });
   useFocusEffect(useCallback(() => {
     const { owns: ownsNow, read: readNow } = focusWork.current;
-    const token = {}; focus.current = token; setFocusShown(token); operation.current = token;
+    const token = {}; focus.current = token; setFocusShown({ token, scope }); operation.current = token;
     const current = () => focus.current === token && ownsNow();
     apply({ loaded: false, busy: true, items: [], saved: [], message: null, sending: null });
     void readNow(current).catch(() => { if (current()) apply({ loaded: false, message: 'Sačuvani izbor nije učitan. Osvežite fotografije.' }); })
       .finally(() => { if (current()) { operation.current = null; apply({ busy: false }); } });
     return () => { if (focus.current === token) { focus.current = null; setFocusShown(null); } operation.current = null; abort.current?.abort(); prepared.current.clear(); };
-  }, [identity]));
+  }, [identity, scope]));
   const renderedFocus = focusShown;
-  const current = () => !!renderedFocus && focus.current === renderedFocus && owns();
+  const scopeVisible = renderedFocus?.scope === scope;
+  const current = () => scopeVisible && focus.current === renderedFocus.token && owns();
   async function run(work: (isCurrent: () => boolean) => Promise<void>) {
     if (!current() || operation.current) return;
     const token = {}; operation.current = token; apply({ busy: true, message: null });
@@ -127,21 +129,25 @@ export function useAgreementPhotos(accountId: string, agreementId: string, agree
   // Rendered reservation (the snapshot this render holds) and the one a command checks when it runs (the outbox now).
   const reserved = reservedIn(outboxState);
   const reservedNow = (item: Item) => reservedIn(live.current.outbox.getSnapshot())(item);
-  const editable = state.loaded && !state.busy && writable;
-  const pending = state.items.some(item => !item.receipt || !['READY', 'CANCELLED', 'FAILED'].includes(item.receipt.state));
-  const unreserved = state.items.filter(item => !reserved(item));
+  // A prop change renders before the old focus effect cleans up. Never return its
+  // inventory or message to a different agreement/account during that render.
+  const view = scopeVisible ? state : { loaded: false, busy: true, items: [] as readonly Item[],
+    saved: [] as readonly AgreementPhotoUpload[], message: null, sending: null };
+  const editable = view.loaded && !view.busy && writable;
+  const pending = view.items.some(item => !item.receipt || !['READY', 'CANCELLED', 'FAILED'].includes(item.receipt.state));
+  const unreserved = view.items.filter(item => !reserved(item));
   function capture(): AgreementMessageCommand['photos'] | null {
     if (!current() || operation.current) return null;
     return selection(latest.current, live.current.writable, live.current.agreementVersion, reservedNow);
   }
   // The rendered answer: the same rule over this render's values. `busy` is set and cleared with `operation`.
-  const ready = !!renderedFocus && owns() && !state.busy && selection(state, writable, agreementVersion, reserved) !== null;
-  return { ...state, agreementId, available: editable && !pending && state.items.length < 6,
+  const ready = scopeVisible && owns() && !view.busy && selection(view, writable, agreementVersion, reserved) !== null;
+  return { ...view, agreementId, available: editable && !pending && view.items.length < 6,
     selected: unreserved, hasSelection: unreserved.length > 0, ready, capture,
     versionConflict: unreserved.some(item => item.ref.agreementVersion !== agreementVersion),
     canSubmit: () => current() && !operation.current && live.current.writable && latest.current.loaded
       && (latest.current.items.every(reservedNow) || capture() !== null),
-    canRetry: (id: string) => prepared.current.has(id), reserved,
+    canRetry: (id: string) => scopeVisible && prepared.current.has(id), reserved,
     preview: (id: string) => current() ? prepared.current.get(id)?.bytes : undefined,
     refresh: () => run(read),
     restore: (clientRequestId: string) => run(async valid => {
