@@ -19,7 +19,7 @@ import { preparedAiInputEnabled, readPreparedInput, readPreparedInputByIdentity,
 import { serviceExecutionInstruction } from '../_shared/serviceExecutionInstruction.mjs';
 import { createResearchDeadline } from '../_shared/researchDeadline.ts';
 import { readWorkerServiceModeContext, workerServiceModeSchema, workerServiceModeInstruction, workerProviderCapacitySchema, workerProviderCapacityInstruction, readWorkerProviderCapacityContext, workerProviderCapacityPromptContext, bindWorkerProviderCapacityProposals, workerProviderCapacityFailureMessage } from '../_shared/workerServiceModeContext.mjs';
-import { guardWorkerAreaOutput, workerAreaFailureReply } from '../_shared/workerAreaAdmission.mjs';
+import { workerAreaFailureReply } from '../_shared/workerAreaAdmission.mjs';
 import { technicalResultReply } from '../_shared/technicalResultReply.ts';
 import { workerAreaRequestSchema, parseWorkerAreaRequests, resolveWorkerAreas } from '../_shared/workerAreaResolver.mjs';
 import { restorePreparedCatalog, preparedCatalogEnvelope, loadFullCatalogTree, buildWorkerFullTreeTaxonomyProposals, runInBackground, fetchUnconsumedClarificationHint, persistClarificationHint, persistConsumeClarificationHint } from '../_shared/backgroundTaxonomyArchitect.mjs';
@@ -424,7 +424,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
         let taxonomyDecisions: any[] = [];
         let intentDecision: ReturnType<typeof takeConversationIntent>;
         let intentAllowsChanges=false, serviceChangesValid=false, finishRequested=false;
-        let outputStage: 'JSON'|'INTENT'|'OUTPUT'|'SERVICES'|'AREA' = 'JSON';
+        let outputStage: 'JSON'|'INTENT'|'OUTPUT'|'SERVICES' = 'JSON';
         try {
           const providerOutput = JSON.parse(raw);
           outputStage='INTENT';
@@ -455,7 +455,6 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           } else if(intentAllowsChanges) {
             outputStage='SERVICES';
             let servicePlan=serviceChanges;
-            let bioAuthorized=false;
             if (semanticBioSupported) {
               const isBio=intentDecision.intent.kind==='WORKER_BIO';
               const emptyChanges=(value: unknown) => {
@@ -465,7 +464,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
               };
               const bio=guardWorkerBiographyOutput(output,intentDecision,context.candidate.bio,
                 isBio && (!emptyChanges(serviceChanges)||!emptyChanges(serviceModeChangesJson)||!emptyChanges(providerCapacityChangesJson)||!emptyChanges(taxonomyDecisions)));
-              output=bio.output; bioAuthorized=bio.authorized;
+              output=bio.output;
               if(isBio) {
                 servicePlan=[]; serviceModeChangesJson='[]'; providerCapacityChangesJson='[]'; taxonomyDecisions=[];
               }
@@ -474,9 +473,8 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
             output=services.output; serviceChangesValid=services.valid;
             if(!serviceChangesValid) { serviceModeChangesJson='[]'; taxonomyDecisions=[]; }
             // Availability is retired; no legacy calendar mutations or follow-up questions.
-            // A verified, description-only turn has no geography to resolve.
-            outputStage='AREA';
-            if (!bioAuthorized) output=guardWorkerAreaOutput(output);
+            // Area requests were admitted by parseWorkerOutput and are resolved
+            // once below. Description-only turns cannot propose an area edit.
           }
         } catch (error) {
           // Closed diagnostics distinguish a completed paid response from a
