@@ -2027,7 +2027,7 @@
       "id": "a1300000-0000-4000-8000-000000000242",
       "parentId": "a1300000-0000-4000-8000-000000000241",
       "kind": "GROUP",
-      "label": "Tekst i prevodi",
+      "label": "Pisanje i obrada tekstova",
       "modes": []
     },
     {
@@ -2086,7 +2086,7 @@
     },
     {
       "id": "a1300000-0000-4000-8000-000000000249",
-      "parentId": "a1300000-0000-4000-8000-000000000242",
+      "parentId": "a1300000-0000-4000-8000-000000000241",
       "kind": "GROUP",
       "label": "Prevođenje tekstova",
       "modes": []
@@ -3284,7 +3284,7 @@
     },
     {
       "id": "a1300000-0000-4000-8000-000000000385",
-      "parentId": "a1300000-0000-4000-8000-000000000216",
+      "parentId": "a1300000-0000-4000-8000-000000000075",
       "kind": "SERVICE",
       "label": "Izrada tehničkih crteža i CAD dokumentacije",
       "modes": [
@@ -3293,7 +3293,7 @@
     },
     {
       "id": "a1300000-0000-4000-8000-000000000386",
-      "parentId": "a1300000-0000-4000-8000-000000000187",
+      "parentId": "a1300000-0000-4000-8000-000000000188",
       "kind": "SERVICE",
       "label": "Podešavanje i održavanje veb-hostinga",
       "modes": [

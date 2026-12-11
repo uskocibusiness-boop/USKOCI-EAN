@@ -112,12 +112,14 @@ test('organizational parents reflect the work without creating new capability in
   assert.deepEqual(catalogServiceAncestorsV2(tree,service.id,'ON_SITE').map(x=>x.categoryId),[service.id]);
  }
  assert.equal(find('Usmeno prevođenje').parentId,find('Pisanje, jezici i poslovna podrška').id);
+ assert.equal(find('Prevođenje tekstova').parentId,find('Pisanje, jezici i poslovna podrška').id);
+ assert.equal(find('Pisanje i obrada tekstova').parentId,find('Pisanje, jezici i poslovna podrška').id);
  assert.equal(find('Usmeno prevođenje').kind,'GROUP');
- assert.equal(find('Podešavanje i održavanje veb-hostinga').parentId,find('Računari, tehnologija i digitalni proizvodi').id);
+ assert.equal(find('Podešavanje i održavanje veb-hostinga').parentId,find('Tehnička podrška').id);
  assert.deepEqual(catalogServiceAncestorsV2(tree,find('Podešavanje i održavanje veb-hostinga').id,'REMOTE').map(x=>x.categoryId),[find('Podešavanje i održavanje veb-hostinga').id]);
  assert.equal(find('Restauracija predmeta').parentId,find('Lične usluge i zanati').id);
  assert.deepEqual(catalogServiceAncestorsV2(tree,find('Restauracija predmeta').id,'ON_SITE').map(x=>x.categoryId),[find('Restauracija predmeta').id]);
- assert.equal(find('Izrada tehničkih crteža i CAD dokumentacije').parentId,find('Vizuelni dizajn').id);
+ assert.equal(find('Izrada tehničkih crteža i CAD dokumentacije').parentId,find('Tehničko planiranje').id);
  assert.ok(!catalogServiceAncestorsV2(tree,find('Izrada tehničkih crteža i CAD dokumentacije').id,'REMOTE').some(x=>x.categoryId===find('Tehničko crtanje').id));
 });
 
@@ -168,9 +170,9 @@ test('curated digital service coverage preserves semantic boundaries, modes and 
   ['Formatiranje dokumenata','Administracija i poslovanje','REMOTE'],
   ['Konverzija formata dokumenata','Administracija i poslovanje','REMOTE'],
   ['Sređivanje tabela i formula','Administracija i poslovanje','REMOTE'],
-  ['Uređivanje i preoblikovanje tekstova','Tekst i prevodi','REMOTE'],
-  ['Izrada tehničkih crteža i CAD dokumentacije','Vizuelni dizajn','REMOTE'],
-  ['Podešavanje i održavanje veb-hostinga','Računari, tehnologija i digitalni proizvodi','REMOTE']
+  ['Uređivanje i preoblikovanje tekstova','Pisanje i obrada tekstova','REMOTE'],
+  ['Izrada tehničkih crteža i CAD dokumentacije','Tehničko planiranje','REMOTE'],
+  ['Podešavanje i održavanje veb-hostinga','Tehnička podrška','REMOTE']
  ]){
   const service=find(label),p=find(parent);
   assert.equal(service.kind,'SERVICE');assert.equal(service.parentId,p.id);assert.deepEqual(service.modes,[mode]);
