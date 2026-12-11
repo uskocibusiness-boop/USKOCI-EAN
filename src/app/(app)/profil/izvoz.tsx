@@ -119,7 +119,19 @@ function OwnedExport() {
         const result = await exports.prepareExport(request.receiptId);
         if (!current()) return changed(); if (!result.ok) return result;
         if (!sameId(result.podatak.receiptId, request.receiptId)) return failure('EXPORT_INVALID_RECEIPT', 'Ne znamo da li je priprema počela. Osvežite stanje.');
-        if (result.podatak.kind === 'NOT_READY') return { ok: true, podatak: { ...editor.data!, preparation: result.podatak } };
+        if (result.podatak.kind === 'NOT_READY') {
+          // A deterministic claim refusal may have committed FAILED. Reconcile
+          // the receipt before displaying another prepare action; an unknown
+          // read remains a readback requirement, never a fabricated terminal state.
+          const refreshed = await read();
+          if (!refreshed.ok) return refreshed;
+          const reconciled = refreshed.podatak.status.request;
+          return { ok: true, podatak: { ...refreshed.podatak,
+            // A confirmed READY or terminal receipt supersedes the worker's
+            // earlier refusal, including an uncertain completion that committed.
+            preparation: sameId(reconciled?.receiptId, request.receiptId)
+              && ['REQUESTED', 'PROCESSING'].includes(reconciled?.status ?? '') ? result.podatak : null } };
+        }
         setNotice(result.podatak.kind === 'PROCESSING' ? 'Priprema kopije je pokrenuta.' : 'Priprema je počela. Proveravamo da li je kopija spremna.', 'success');
         return read();
       }), () => { if (started) setWorking(null); });

@@ -1,0 +1,131 @@
+{
+  "purpose": "ISOLATED_DEVELOPMENT_LAB_NOT_PUBLIC_PRODUCTION",
+  "requests": 0,
+  "artifacts": 0,
+  "functions": [
+    {
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "signature": "private.data_export_lock(uuid,uuid,boolean)",
+      "sourceMd5": "01fcd1415e5d629b4df7497a23a17bd5",
+      "definitionMd5": "19f6f474393a8bbfcf37ffb8025c8736",
+      "securityDefiner": true
+    },
+    {
+      "acl": "{postgres=X/postgres}",
+      "owner": "postgres",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "signature": "private.data_export_snapshot(uuid,uuid,jsonb,timestamp with time zone)",
+      "sourceMd5": "bcceb3ee52af479b869b33c3f97f5ee6",
+      "definitionMd5": "96311fc503e6f02ff3cff39aa124f26b",
+      "securityDefiner": true
+    },
+    {
+      "acl": "{postgres=X/postgres,service_role=X/postgres}",
+      "owner": "postgres",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "signature": "rpc_claim_data_export(uuid,uuid)",
+      "sourceMd5": "e345ff7df6247b4cb0ca4dc431eed196",
+      "definitionMd5": "592c478619af69df449fc5ee05457384",
+      "securityDefiner": true
+    },
+    {
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "owner": "postgres",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "signature": "rpc_get_data_export_status()",
+      "sourceMd5": "ecf0c54d28e3c3bc6b206e79acc923df",
+      "definitionMd5": "026205e5e77b85ab975845b9ae731736",
+      "securityDefiner": true
+    },
+    {
+      "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+      "owner": "postgres",
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "signature": "rpc_request_data_export(text)",
+      "sourceMd5": "1276797dea9502ea261e2dead96ba9ff",
+      "definitionMd5": "18b93809f994d2dce6a9e097af96d99d",
+      "securityDefiner": true
+    }
+  ],
+  "capturedAt": "2026-12-11T21:25:01.343971+00:00",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "exportColumnTypes": {
+    "id": "uuid",
+    "status": "text",
+    "account_id": "uuid",
+    "updated_at": "timestamp with time zone",
+    "cancelled_at": "timestamp with time zone",
+    "completed_at": "timestamp with time zone",
+    "failure_code": "text",
+    "request_kind": "text",
+    "requested_at": "timestamp with time zone",
+    "request_source": "text",
+    "client_request_id": "text",
+    "export_revoked_at": "timestamp with time zone",
+    "export_attempt_count": "integer",
+    "export_next_attempt_at": "timestamp with time zone",
+    "active_export_attempt_id": "uuid"
+  },
+  "requestConstraints": [
+    {
+      "name": "data_export_cancelled_state_chk",
+      "definition": "CHECK (((status = 'CANCELLED'::text) = (cancelled_at IS NOT NULL)))"
+    },
+    {
+      "name": "data_export_completed_state_chk",
+      "definition": "CHECK (((status = ANY (ARRAY['READY'::text, 'FAILED'::text, 'EXPIRED'::text])) = (completed_at IS NOT NULL)))"
+    },
+    {
+      "name": "data_export_failure_code_chk",
+      "definition": "CHECK (((failure_code IS NULL) OR ((char_length(failure_code) >= 3) AND (char_length(failure_code) <= 64))))"
+    },
+    {
+      "name": "data_export_request_id_chk",
+      "definition": "CHECK (((char_length(client_request_id) >= 16) AND (char_length(client_request_id) <= 96) AND (client_request_id ~ '^[A-Za-z0-9_-]+$'::text)))"
+    },
+    {
+      "name": "data_export_request_kind_chk",
+      "definition": "CHECK ((request_kind = 'ACCESS_EXPORT'::text))"
+    },
+    {
+      "name": "data_export_request_replay_uq",
+      "definition": "UNIQUE (account_id, client_request_id)"
+    },
+    {
+      "name": "data_export_request_source_chk",
+      "definition": "CHECK ((request_source = 'IN_APP_AUTHENTICATED'::text))"
+    },
+    {
+      "name": "data_export_request_status_chk",
+      "definition": "CHECK ((status = ANY (ARRAY['REQUESTED'::text, 'PROCESSING'::text, 'READY'::text, 'FAILED'::text, 'CANCELLED'::text, 'EXPIRED'::text])))"
+    },
+    {
+      "name": "data_export_requests_account_id_fkey",
+      "definition": "FOREIGN KEY (account_id) REFERENCES app_accounts(id) ON DELETE RESTRICT"
+    },
+    {
+      "name": "data_export_requests_active_export_attempt_id_fkey",
+      "definition": "FOREIGN KEY (active_export_attempt_id) REFERENCES private.data_export_artifacts(id) ON DELETE RESTRICT"
+    },
+    {
+      "name": "data_export_requests_export_attempt_count_check",
+      "definition": "CHECK (((export_attempt_count >= 0) AND (export_attempt_count <= 5)))"
+    },
+    {
+      "name": "data_export_requests_pkey",
+      "definition": "PRIMARY KEY (id)"
+    }
+  ]
+}

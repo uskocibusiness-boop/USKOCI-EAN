@@ -1,0 +1,42 @@
+{
+  "scope": "SOURCE_LOCAL_ONLY_SCOPED_NATIVE_PENDING_FULL_STORAGE_NATIVE_ATTEMPT_FAILED",
+  "projectRef": "fvyqqudqvizjrxaflhex",
+  "tests": {
+    "sqlAndEdge": {
+      "command": "node --test scripts/closure-group-storage-lifecycle.test.cjs scripts/group-media-closure.test.cjs",
+      "pass": 7,
+      "fail": 0,
+      "tapSha256": "06e8af7d51124afc54e73a59564760f604c012ce2123891c701e597160d66dc0"
+    },
+    "generatedSQLParsed": true,
+    "httpDriverGeneration": {
+      "parsed": true,
+      "authUsers": 4,
+      "syntheticSessionsCreated": false,
+      "passwordFileMode": "0600",
+      "directoryMode": "0700",
+      "ephemeralValidationFilesRemoved": true,
+      "remoteExecuted": false
+    }
+  },
+  "forwardSha256": "f70c2c0b4e1e71f9a858a29b1a3534bf753eeb8f8a2a000f5b10162a7887034b",
+  "nativeProbeSha256": "46d7a601f4a733e5f2482dec9de606ef270111101bce0f3c715b98ad517c9923",
+  "closureEdgeSha256": "e8c6e49c6d2f74891feb4e678b2fd74b39c56207018edaf0c73d911fe6a0c93e",
+  "httpDriverSha256": "737f5baaa7d81f090850e84acd1f413c9dfccb147a42b60e87365e73a2b66afb",
+  "limits": {
+    "nativeLifecycleExecuted": false,
+    "durableSealActivated": false,
+    "realStorageTransfer": false,
+    "realAuthDeletion": false,
+    "physicalPhone": false,
+    "fullR10Qualified": false
+  },
+  "priorNativeAttempt": {
+    "file": "native-full-storage-attempt.sql",
+    "sha256": "7200f85d2e7eeb57c83be8c0b964566eaa3b0b20ac8b00a7cf9ae4b257335652",
+    "status": "FAILED_ROLLED_BACK",
+    "code": "42501",
+    "function": "storage.protect_delete()",
+    "reason": "Direct deletion from storage tables is not allowed. Use the Storage API instead."
+  }
+}

@@ -5,7 +5,7 @@ import type { Ishod } from './ports';
 import { failure, readOwnedResult, record, sameId, timestamp, uuid } from './serverReceipt';
 import { supabaseKlijent } from './supabaseClient';
 
-const codeSet = new Set(['POLICY_NOT_READY', 'BUSY', 'RETRY_REQUIRED', 'NOT_AVAILABLE']);
+const codeSet = new Set(['POLICY_NOT_READY', 'BUSY', 'RETRY_REQUIRED', 'NOT_AVAILABLE', 'SNAPSHOT_TOO_LARGE']);
 const changed = () => failure('AUTH_ACCOUNT_CHANGED', 'Nalog je promenjen. Ponovo otvorite izvoz podataka.');
 const interrupted = () => failure('DATA_EXPORT_INTERRUPTED', 'Preuzimanje je prekinuto. Izvoz možete ponovo preuzeti dok je dostupan.');
 const unavailable = () => failure('DATA_EXPORT_NOT_AVAILABLE', 'Izvoz trenutno nije dostupan. Učitajte trenutno stanje.');

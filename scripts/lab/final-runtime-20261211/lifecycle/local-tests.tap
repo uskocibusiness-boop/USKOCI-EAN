@@ -1,0 +1,15 @@
+✔ captured closure incorrectly queues protected group voice; repaired start leaves both media bucket holds intact (5875.647847ms)
+✔ resolved scoped group voice evidence is scheduled once before relational work resumes (1623.51949ms)
+✔ dispatch refuses protected group voice before recording any destructive admission (1493.113803ms)
+✔ closure accepts exact group and private M4A namespaces while rejecting foreign or malformed paths (2.747726ms)
+✔ group voice closure performs one admitted exact-path delete and separate positive absence readback (5.153406ms)
+✔ unknown group voice deletion reconciles without reissuing DELETE or fabricating completion (0.62975ms)
+✔ a group voice scoped-evidence refusal prevents every Storage request (0.391417ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9221.063417

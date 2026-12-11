@@ -1,0 +1,155 @@
+TAP version 13
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: real export worker returns the bounded oversized outcome without attempting Storage or an automatic retry
+ok 1 - real export worker returns the bounded oversized outcome without attempting Storage or an automatic retry
+  ---
+  duration_ms: 206.428746
+  type: 'test'
+  ...
+# Subtest: worker refuses foreign latest receipts and malformed/unknown SQL outcomes without leaking their contents
+ok 2 - worker refuses foreign latest receipts and malformed/unknown SQL outcomes without leaking their contents
+  ---
+  duration_ms: 9.634256
+  type: 'test'
+  ...
+# Subtest: real client accepts only the exact owned preparation outcome and rejects malformed or retired responses
+ok 3 - real client accepts only the exact owned preparation outcome and rejects malformed or retired responses
+  ---
+  duration_ms: 76.620652
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: mounted export reconciles NOT_READY to FAILED, stops prepare and requires an explicit new request
+ok 4 - mounted export reconciles NOT_READY to FAILED, stops prepare and requires an explicit new request
+  ---
+  duration_ms: 288.454301
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: a terminal receipt survives remount and opens existing private support without sending another export
+ok 5 - a terminal receipt survives remount and opens existing private support without sending another export
+  ---
+  duration_ms: 100.948307
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: a lost readback requires refresh and never fabricates FAILED or repeats the preparation
+ok 6 - a lost readback requires refresh and never fabricates FAILED or repeats the preparation
+  ---
+  duration_ms: 171.020966
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: authoritative READY after an unknown worker completion replaces the earlier retry warning
+ok 7 - authoritative READY after an unknown worker completion replaces the earlier retry warning
+  ---
+  duration_ms: 149.995223
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: readback of a newer receipt cannot inherit the previous refusal; retired owners cannot consume the outcome
+ok 8 - readback of a newer receipt cannot inherit the previous refusal; retired owners cannot consume the outcome
+  ---
+  duration_ms: 187.117025
+  type: 'test'
+  ...
+# Subtest: captured claim reproduces oversized NOT_READY forever without a terminal receipt
+ok 9 - captured claim reproduces oversized NOT_READY forever without a terminal receipt
+  ---
+  duration_ms: 4479.115116
+  type: 'test'
+  ...
+# Subtest: oversized snapshot commits FAILED, reads it back, preserves same-key replay and admits a new explicit request
+ok 10 - oversized snapshot commits FAILED, reads it back, preserves same-key replay and admits a new explicit request
+  ---
+  duration_ms: 2009.506502
+  type: 'test'
+  ...
+# Subtest: the existing exact byte boundary remains admitted while multibyte oversized JSON terminates
+ok 11 - the existing exact byte boundary remains admitted while multibyte oversized JSON terminates
+  ---
+  duration_ms: 2437.719356
+  type: 'test'
+  ...
+# Subtest: global maintenance records an oversized terminal receipt and continues to a deliverable account
+ok 12 - global maintenance records an oversized terminal receipt and continues to a deliverable account
+  ---
+  duration_ms: 2035.94461
+  type: 'test'
+  ...
+# Subtest: an expired unknown artifact keeps its exact identity and enters the existing cleanup owner before terminal failure
+ok 13 - an expired unknown artifact keeps its exact identity and enters the existing cleanup owner before terminal failure
+  ---
+  duration_ms: 2120.412022
+  type: 'test'
+  ...
+# Subtest: policy closure, unrelated owner and non-service callers cannot manufacture a terminal outcome
+ok 14 - policy closure, unrelated owner and non-service callers cannot manufacture a terminal outcome
+  ---
+  duration_ms: 1780.338488
+  type: 'test'
+  ...
+# Subtest: rollback and forward preserve committed terminal receipts while replacing the exact claim body
+ok 15 - rollback and forward preserve committed terminal receipts while replacing the exact claim body
+  ---
+  duration_ms: 2117.805873
+  type: 'test'
+  ...
+# Subtest: generated export delta pins the live changed body and preserves every other captured export owner
+ok 16 - generated export delta pins the live changed body and preserves every other captured export owner
+  ---
+  duration_ms: 2.029797
+  type: 'test'
+  ...
+# react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+# Subtest: export policy rejection offers private support even while the write needs reconciliation
+ok 17 - export policy rejection offers private support even while the write needs reconciliation
+  ---
+  duration_ms: 2.59284
+  type: 'test'
+  ...
+# Subtest: only an explicit policy refusal shows the privacy shortcut; active operations disable it
+ok 18 - only an explicit policy refusal shows the privacy shortcut; active operations disable it
+  ---
+  duration_ms: 1.842899
+  type: 'test'
+  ...
+# Subtest: existing support route only preselects privacy without a foreign or invalid context
+ok 19 - existing support route only preselects privacy without a foreign or invalid context
+  ---
+  duration_ms: 0.242511
+  type: 'test'
+  ...
+# Subtest: privacy support drafts are fenced by topic and account incarnation
+ok 20 - privacy support drafts are fenced by topic and account incarnation
+  ---
+  duration_ms: 0.401648
+  type: 'test'
+  ...
+# Subtest: both flows navigate to existing privacy support without automatically submitting or clearing the export key
+ok 21 - both flows navigate to existing privacy support without automatically submitting or clearing the export key
+  ---
+  duration_ms: 1.315037
+  type: 'test'
+  ...
+# Subtest: support thread indices retain order, all rows, missing groups and independent snapshots
+ok 22 - support thread indices retain order, all rows, missing groups and independent snapshots
+  ---
+  duration_ms: 12.654135
+  type: 'test'
+  ...
+# Subtest: support lifecycle does not reload on duplicate active events, and retires private state on a real background transition
+ok 23 - support lifecycle does not reload on duplicate active events, and retires private state on a real background transition
+  ---
+  duration_ms: 82.670669
+  type: 'test'
+  ...
+1..23
+# tests 23
+# suites 0
+# pass 23
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 17239.771533

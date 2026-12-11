@@ -103,7 +103,7 @@ function harness(options = {}) {
     } finally { signal.removeEventListener('abort', cancel); }
   };
   const network = async (raw, init = {}) => {
-    const url = new URL(raw); assert.equal(url.origin, ORIGIN, 'No external request escapes this fixture');
+    const url = new URL(raw); assert.equal(url.origin, new URL(config.env?.SUPABASE_URL ?? ORIGIN).origin, 'No external request escapes this fixture');
     if (init.signal?.aborted) throw new Error('synthetic aborted fetch');
     const headers = new Headers(init.headers);
     const observed = { path: url.pathname, method: init.method ?? 'GET', headers };
@@ -218,6 +218,24 @@ function harness(options = {}) {
     pending: () => calls.filter(c => /(?:claim_media|upload_service)/.test(c.name)),
     decode: async req => { const r = await handler(req); return { status: r.status, body: await r.json() }; } };
 }
+
+test('local HTTP Supabase origins still require verified Auth before reading media bytes', async () => {
+  for (const origin of ['http://127.0.0.1:54321', 'http://localhost:54321', 'http://[::1]:54321']) {
+    const h = harness({ env: { SUPABASE_URL: origin }, authDenied: true }), req = request();
+    assert.deepEqual(await h.decode(req), { status: 401, body: { code: 'AUTH_REQUIRED' } });
+    assert.equal(h.calls.filter(c => c.name === 'auth').length, 1);
+    assert.equal(req.stream.stats.acquired, 0, 'Local transport does not bypass authentication');
+  }
+});
+
+test('nonlocal HTTP and credential/path-bearing origins remain rejected before network access', async () => {
+  for (const origin of ['http://media-fixture.supabase.invalid', 'http://localhost.example.invalid',
+    'http://user@127.0.0.1:54321', 'http://127.0.0.1:54321/private', 'http://127.0.0.1:54321/?key=bad']) {
+    const h = harness({ env: { SUPABASE_URL: origin } }), req = request();
+    assert.deepEqual(await h.decode(req), { status: 503, body: { code: 'MEDIA_UNAVAILABLE' } });
+    assert.equal(h.calls.length, 0); assert.equal(req.stream.stats.acquired, 0);
+  }
+});
 
 test('captured v28 rejects a second image and voice while the first image holds its global flag', async () => {
   const h = harness({ old: true }), first = request('TASK', { bodyOptions: { holdAt: 0 } });

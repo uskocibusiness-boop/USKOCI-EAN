@@ -1,0 +1,16 @@
+TAP version 13
+# Subtest: generated export delta pins the live changed body and preserves every other captured export owner
+ok 1 - generated export delta pins the live changed body and preserves every other captured export owner
+  ---
+  duration_ms: 4.597005
+  type: 'test'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 147.65229

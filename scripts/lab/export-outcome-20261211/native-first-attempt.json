@@ -1,0 +1,17 @@
+{
+  "status": "NATIVE_GLOBAL_BATCH_ASSERTION_FAILED_OUTER_ROLLBACK",
+  "nativeProbeSha256": "7c19f17b76b1d1f7df8321bd35889e1712278a594cea8060cfd07adf12a1eb12",
+  "nativeResult": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"error\":{\"name\":\"HttpException\",\"message\":\"Failed to apply database migration: ERROR:  P0001: EXPORT_OUTCOME_GLOBAL_LEFT_OVERSIZED_OPEN\\nCONTEXT:  PL/pgSQL function inline_code_block line 3 at RAISE\\n\"}}"
+      }
+    ],
+    "structuredContent": {
+      "error_code": "INVALID_ARGUMENT"
+    },
+    "isError": true
+  },
+  "forwardApplied": false
+}
