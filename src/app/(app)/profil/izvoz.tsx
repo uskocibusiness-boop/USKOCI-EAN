@@ -41,11 +41,12 @@ function OwnedExport() {
   const [fileReadbackRequired, setFileReadbackRequired] = useState(false);
   const fileReadback = useRef(false);
   const requireFileReadback = (value: boolean) => { fileReadback.current = value; setFileReadbackRequired(value); };
-  const [, tick] = useState(0);
+  const [now, setNow] = useState(0);
   // Wherever the screen retires `dialog.current`, the open question it belonged to leaves the screen too.
   const confirmSheet = useConfirmSheet(), retireConfirmation = confirmSheet.close;
   useFocusEffect(useCallback(() => {
     const scope = {}; focus.current = scope; navigating.current = false; setSavingFile(false); setNotice(null); setPolicyUnavailable(false);
+    setNow(Date.now());
     return () => { if (focus.current === scope) focus.current = null; dialog.current = null; retireConfirmation();
       download.current?.abort(); download.current = null; };
   }, [identity, retireConfirmation]));
@@ -70,12 +71,12 @@ function OwnedExport() {
   const artifact = status?.fulfillment;
   const expires = artifact ? Date.parse(artifact.artifactExpiresAt) : NaN;
   const available = status?.downloadAvailable === true && request?.status === 'READY'
-    && artifact?.artifactAvailable === true && Number.isFinite(expires) && expires > Date.now();
+    && artifact?.artifactAvailable === true && Number.isFinite(expires) && now > 0 && expires > now;
   useEffect(() => {
-    if (!Number.isFinite(expires) || expires <= Date.now()) return;
-    const timer = setTimeout(() => tick(value => value + 1), Math.min(expires - Date.now() + 1, 2_147_483_647));
+    if (!Number.isFinite(expires) || expires <= now) return;
+    const timer = setTimeout(() => setNow(Date.now()), Math.max(0, Math.min(expires - Date.now() + 1, 2_147_483_647)));
     return () => clearTimeout(timer);
-  }, [expires]);
+  }, [expires, now]);
   const back = () => { if (!owned() || navigating.current) return; navigating.current = true; dialog.current = null; retireConfirmation();
     download.current?.abort(); if (router.canGoBack()) router.back(); else router.replace('/profil'); };
   const refresh = () => { if (!current() || editor.busy || download.current) return;
@@ -198,7 +199,7 @@ function OwnedExport() {
   return <><ExportScreenView onBack={back} loading={editor.loading} status={status ?? null} preparation={editor.data?.preparation ?? null}
     failure={editor.loading || !failed ? null : { title: fileReadbackRequired ? 'Proverite stanje izvoza' : 'Stanje izvoza nije učitano',
       body: editor.error ?? (fileReadbackRequired ? 'Učitajte trenutno stanje pre novog pokušaja.' : 'Stanje izvoza nije dostupno.') }}
-    now={Date.now()} busy={busy} notice={notice} primary={primary}
+    now={now} busy={busy} notice={notice} primary={primary}
     onCancel={cancelRequest} onRevoke={revoke} onRefresh={refresh} refreshDisabled={editor.busy}
     policyUnavailable={policyUnavailable} onSupport={support} supportDisabled={editor.busy || editor.loading || savingFile} />{confirmSheet.sheet}</>;
 }
