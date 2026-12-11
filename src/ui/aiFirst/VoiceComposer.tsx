@@ -63,7 +63,7 @@ export function VoiceComposer(p: VoiceInput & { onTooShort?: () => void; size?: 
   // Refs answer the touch handlers synchronously; what the control shows is the `shown` state, set at the same points.
   const gesture = useRef<string | null>(null), startX = useRef(0), startY = useRef(0);
   const gestureTap = useRef(false);
-  const [shown, setShown] = useState({ held: false, tap: false, latched: false });
+  const [shown, setShown] = useState(SHOWN_IDLE);
   // Gesture and delivery are independent. A held recording can be reviewed; a tapped
   // recording can auto-send. Screen readers always retain the explicit review step.
   const explicit = p.state.phase !== 'IDLE' && shown.held ? shown.tap : reader;
@@ -80,7 +80,7 @@ export function VoiceComposer(p: VoiceInput & { onTooShort?: () => void; size?: 
   // Pressable's onPressOut also fires on leaving its press rectangle or losing the responder.
   // Held speech must finish only on actual responder release; termination cancels it unsent.
   const MicTarget = explicit ? Pressable : View;
-  useEffect(() => { if (phase === 'IDLE') { gesture.current = null; latched.current = false; stopping.current = false; setShown(SHOWN_IDLE); } }, [phase]);
+  useEffect(() => { if (phase === 'IDLE') { gesture.current = null; latched.current = false; stopping.current = false; } }, [phase]);
   useEffect(() => {
     if (listening && !reduced && targetSize === 64) {
       const loop = Animated.loop(
