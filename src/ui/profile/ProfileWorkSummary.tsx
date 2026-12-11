@@ -5,17 +5,15 @@ import { useFocusedResource } from '../../hooks/useFocusedResource';
 import { FigureCell, FigureCellError, FigureCellPlaceholder, finishedFigure } from './ProfileFigures';
 import { ReliabilityFigure, type ProfileStatsState } from './ProfileStats';
 
-type Role = 'narucilac' | 'uskocer';
-/** How many Dogovori the person finished in one role, or null when that count could not be read (never a made-up zero). */
-export type FinishedFact = { role: Role; count: number | null };
-export type FinishedView = { kind: 'loading' } | { kind: 'ready'; facts: readonly FinishedFact[] };
+/** One account-wide count, or null when it could not be read (never a made-up zero). */
+export type FinishedView = { kind: 'loading' } | { kind: 'ready'; count: number | null };
 
 /**
  * "Završeno" as the profile draws it (8 Oct 2026, "Lice i tri broja"): the second of the three figures, the number of Dogovori the person
- * finished in every role they have, written under the face as "9 završenih". It replaces the section "Završeni Dogovori" with its two
+ * finished across both roles, written under the face as "9 završenih". It replaces the section "Završeni Dogovori" with its two
  * rows and its word "Pogledajte": with `onOpen` the figure itself is the way to the Dogovori that were finished (the Dogovori screen takes
- * `odeljak: 'istorija'`). Presentation only: the container below reads the counts. A count that could not be read is never added up as
- * if it were zero: the cell says so and offers "Osvežite" in the same place.
+ * `odeljak: 'istorija'`). Presentation only: the container below reads the count. An unavailable count is never shown as zero:
+ * the cell says so and offers "Osvežite" in the same place.
  */
 export function FinishedAgreements({ view, onOpen, onRefresh }: {
   view: FinishedView;
@@ -23,19 +21,17 @@ export function FinishedAgreements({ view, onOpen, onRefresh }: {
   onRefresh: () => void;
 }) {
   if (view.kind === 'loading') return <FigureCellPlaceholder label="Proveravamo završene Dogovore…" />;
-  if (view.facts.length === 0) return null;
-  if (view.facts.some(fact => fact.count === null)) {
+  if (view.count === null) {
     return <FigureCellError message="Broj završenih trenutno nije dostupan." retryLabel="Osvežite pregled završenih Dogovora" onRetry={onRefresh} />;
   }
-  const total = view.facts.reduce((sum, fact) => sum + (fact.count ?? 0), 0);
-  const figure = finishedFigure(total);
+  const figure = finishedFigure(view.count);
   return <FigureCell testID="profile-work-summary" figure={onOpen ? { ...figure, hint: 'Otvara završene Dogovore.' } : figure} onPress={onOpen} />;
 }
 
 /**
- * Own worker statistics include drafts and paused profiles; the public projection intentionally does not.
- * One private read supplies both the completed count and reliability. Requester counts stay independent,
- * so a slow requester read cannot hide an available reliability figure. Both reads are account/focus fenced.
+ * The public profile count is account-wide when a requester profile exists. Worker statistics remain role-specific
+ * for reliability and supply the count when there is no requester profile, including paused worker profiles.
+ * Both reads are account/focus fenced; a slow requester read cannot hide an available reliability figure.
  */
 export function ProfileWorkSummary({ requesterProfileId, workerProfileId, onOpen }: {
   requesterProfileId: string | null; workerProfileId: string | null;
@@ -60,14 +56,13 @@ export function ProfileWorkSummary({ requesterProfileId, workerProfileId, onOpen
   const worker = useFocusedResource(loadWorker);
   const requester = useFocusedResource(loadRequester);
   if (!requesterProfileId && !workerProfileId) return null;
-  const refresh = () => { if (workerProfileId) void worker.refresh(); if (requesterId) void requester.refresh(); };
-  const view: FinishedView = (workerProfileId && worker.loading) || (requesterId && requester.loading)
-    ? { kind: 'loading' } : { kind: 'ready', facts: [
-      ...(workerProfileId ? [{ role: 'uskocer' as const, count: worker.error ? null : worker.data?.agreementsCompleted ?? null }] : []),
-      ...(requesterId ? [{ role: 'narucilac' as const, count: requester.error ? null : requester.data }] : []),
-    ] };
+  const refreshCount = () => { if (requesterId) void requester.refresh(); else if (workerProfileId) void worker.refresh(); };
+  const refreshWorker = () => { if (workerProfileId) void worker.refresh(); };
+  const view: FinishedView = requesterId
+    ? requester.loading ? { kind: 'loading' } : { kind: 'ready', count: requester.error ? null : requester.data }
+    : worker.loading ? { kind: 'loading' } : { kind: 'ready', count: worker.error ? null : worker.data?.agreementsCompleted ?? null };
   const stats: ProfileStatsState = worker.loading ? { kind: 'loading' }
-    : worker.error || !worker.data ? { kind: 'error', onRetry: refresh } : { kind: 'ready', stats: worker.data };
-  return <><FinishedAgreements view={view} onOpen={onOpen} onRefresh={refresh} />
+    : worker.error || !worker.data ? { kind: 'error', onRetry: refreshWorker } : { kind: 'ready', stats: worker.data };
+  return <><FinishedAgreements view={view} onOpen={onOpen} onRefresh={refreshCount} />
     {workerProfileId ? <ReliabilityFigure state={stats} /> : null}</>;
 }

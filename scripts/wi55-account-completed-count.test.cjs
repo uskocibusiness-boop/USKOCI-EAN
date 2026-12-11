@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { sqlFixture, id } = require('./r09-public-profiles-batch-fixture.cjs');
+const { React, createHarness, mount, nodes, unmount } = require('./ux-component-harness.cjs');
 
 const read = name => fs.readFileSync(path.join(__dirname, 'sql', name), 'utf8');
 const previous = read('wi55_public_profile_no_city_20261205.sql');
@@ -45,6 +46,28 @@ test('WI-55 account completed count is the same in both roles; rollback restores
     assert.equal((await f.one(id(2))).trust.completedCount, 3);
     assert.equal(requester.trust.ratingAverage, worker.trust.ratingAverage);
     assert.equal(requester.trust.reviewCount, worker.trust.reviewCount);
+    const session = { user: { id: id(10001) }, accountRevision: 1 };
+    const h = createHarness({
+      'expo-router': { useFocusEffect: effect => React.useEffect(effect, [effect]) },
+      'src/store/sesija.ts': { useSesija: () => session, sesijaSada: () => session },
+      'src/data/publicProfileClientService.ts': { publicProfileClientService: { javniProfil: async profileId => ({
+        profilId: profileId, uloga: 'narucilac', poverenje: { zavrseniBroj: requester.trust.completedCount },
+      }) } },
+      'src/data/workTrustClientService.ts': { workTrustClientService: { myStats: async () => ({ ok: true, podatak: {
+        hasWorkerProfile: true, profileId: id(151), agreementsCompleted: 2,
+      } }) } },
+      'src/ui/profile/ProfileFigures.tsx': { FigureCell: p => React.createElement('FigureCell', p),
+        FigureCellError: p => React.createElement('FigureCellError', p), FigureCellPlaceholder: p => React.createElement('FigureCellPlaceholder', p),
+        finishedFigure: count => ({ value: String(count), label: 'završenih' }) },
+      'src/ui/profile/ProfileStats.tsx': { ReliabilityFigure: p => React.createElement('ReliabilityFigure', p) },
+    });
+    h.native.AppState = { currentState: 'active', addEventListener: () => ({ remove() {} }) };
+    const C = h.load('src/ui/profile/ProfileWorkSummary.tsx').ProfileWorkSummary;
+    const ui = await mount(C, { requesterProfileId: id(1), workerProfileId: id(151) });
+    try {
+      assert.equal(nodes(ui, node => node.props.testID === 'profile-work-summary')[0].props.figure.value, '5',
+        'own profile must not add WORKER completed count to the account-wide public count');
+    } finally { await unmount(ui); }
     await f.asRole('postgres');
     await f.db.exec(rollback);
     await f.asRole('authenticated');

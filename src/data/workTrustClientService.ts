@@ -32,7 +32,7 @@ export type PublicWorkTrust = Readonly<{
   /** The profile is the caller's own. */
   self: boolean;
   visibility: TrustVisibility;
-  /** The same count as `trust.completedCount` of the public profile: always there. */
+  /** Completed Dogovori as WORKER only; the public profile count spans both roles. */
   completedCount: number;
   /** Only when the viewer may read it (the person themself, or `PUBLIC`); otherwise null. */
   agreedCount: number | null;

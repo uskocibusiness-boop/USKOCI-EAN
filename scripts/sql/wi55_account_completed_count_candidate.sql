@@ -1,6 +1,7 @@
 -- SOURCE-ONLY candidate. Not applied to DEV or PROD.
 -- WI-55: public completedCount is one account-wide count across both roles, as the account rating already is.
 -- Only the existing public RPC changes. Batch public profiles call this same RPC.
+-- WORK_TRUST_V1 counts stay worker-specific because agreed/reliability describe worker performance.
 -- Preimage is the applied WI-55 DEV definition; verify the live catalog before any future application.
 DO $wi55_account_preflight$
 BEGIN
