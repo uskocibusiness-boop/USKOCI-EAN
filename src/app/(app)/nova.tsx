@@ -8,7 +8,7 @@ import { aiTaskReviewClientService, type AiTaskReviewEnvelope } from '../../data
 import { aiTurnIntentJournal } from '../../data/aiTurnIntentJournal';
 import type { AiPreparedRecovery } from '../../data/aiPreparedRecovery';
 import { locationDialogueEnabled, resolveLocationDialogue } from '../../data/locationDialogueClientService';
-import { confirmSavedPin } from '../../data/confirmedPinEventClient';
+import { confirmSavedPin, readConfirmedPinState, type ConfirmedPinState } from '../../data/confirmedPinEventClient';
 import type { LocationDialogueRequest } from '../../contracts/locationDialogue';
 import type { LocationReplyLease, LocationReplyPrompt } from '../../ui/location/ConversationPointAsk';
 import { rememberIntakeReviewReturn, retireIntakeReviewReturn, type IntakeReviewReturn } from '../../data/intakeReviewReturn';
@@ -34,9 +34,9 @@ import { useSyncRef } from '../../hooks/useSyncRef';
 
 type IntakeSnapshot = { conversation: AiNeedV2Conversation; turn: AiNeedTurnStatus | null; recovery: AiNeedTurnRecovery | null;
   readyReview?: AiTaskReviewEnvelope | null; reviewPreparationProblem?: string | null; publicationPending?: boolean;
-  preparedRecovery?: AiPreparedRecovery | null };
+  preparedRecovery?: AiPreparedRecovery | null; pinEventState?: ConfirmedPinState | null; pinEventReadFailed?: boolean };
 type SubmittedDraft = { value: string; revision: number };
-type PendingTurn = { id: string; body: string | null; submittedDraft: SubmittedDraft | null; locationContext?: LocationDialogueRequest['locationContext']; image?: { base64: string; mimeType: string } };
+type PendingTurn = { id: string; body: string | null; submittedDraft: SubmittedDraft | null; locationContext?: LocationDialogueRequest['locationContext'] };
 
 export default function NovaPotrebaV2() {
   const params = useLocalSearchParams<{ conversationId?: string | string[]; entryKey?: string | string[]; aiCorrection?: string | string[] }>();
@@ -67,6 +67,13 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
   const setRequest = useCallback((next: PendingTurn | null) => { request.current = next; setPendingShown(next); }, []);
   const setAbandoning = useCallback((next: boolean) => { abandoning.current = next; setAbandoningShown(next); }, []);
   const preparedReview = useRef<{ key: string; review: AiTaskReviewEnvelope } | null>(null);
+  const pendingPin = useRef<{ conversationId: string; revision: string } | null>(null);
+  const [pendingPinShown, setPendingPinShown] = useState<{ conversationId: string; revision: string } | null>(null);
+  const setPendingPin = useCallback((next: { conversationId: string; revision: string } | null) => {
+    pendingPin.current = next; setPendingPinShown(next);
+  }, []);
+  const pinFlight = useRef<object | null>(null);
+  const [pinBusy, setPinBusy] = useState(false);
   // The data layer's sentence for the last send it could not prove delivered: the status line says that once (`conversationErrorLine`).
   const unconfirmedSend = useRef<string | null>(null);
   const [unconfirmedShown, setUnconfirmedShown] = useState<string | null>(null);
@@ -195,6 +202,10 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
       }
       const next = await aiNeedV2Izvor.loadConversation(id);
       if (!current() || !next || next.conversationId !== id) return unavailable();
+      const pinRead = await readConfirmedPinState(id);
+      if (!current()) return unavailable();
+      const pinEventState = pinRead.ok ? pinRead.podatak : null, pinEventReadFailed = !pinRead.ok;
+      if (pinEventState?.state === 'SETTLED' && pendingPin.current?.conversationId === id) setPendingPin(null);
       // A canonical OPEN read settles an earlier abandon attempt without
       // discarding the typed draft. An unavailable read keeps that attempt
       // unresolved and blocks a second command until the person checks again.
@@ -236,7 +247,8 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
       let readyReview: AiTaskReviewEnvelope | null = null, reviewPreparationProblem: string | null = null, publicationPending = false;
       // Prepare an immutable server review only once the business facts and map
       // are complete. This neither calls Gemini nor accepts/publishes the task.
-      if (!request.current && taskReadyToPrepare(next)) {
+      if (!request.current && !pinEventReadFailed && pinEventState?.state !== 'PENDING'
+        && !pendingPin.current && taskReadyToPrepare(next)) {
         const key = taskReadinessKey(next), cached = preparedReview.current;
         if (cached?.key === key && taskReviewReady(cached.review, next)) readyReview = cached.review;
         else {
@@ -269,9 +281,15 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
           else { readyReview = reviewing.value.ready; reviewPreparationProblem = reviewing.value.problem; publicationPending = reviewing.value.publication; }
           if (!current()) return unavailable();
         }
-      } else preparedReview.current = null;
+      } else {
+        preparedReview.current = null;
+        if (pinEventReadFailed) reviewPreparationProblem = 'Stanje potvrđenog mesta nije dostupno. Proverite vezu pre pregleda.';
+        else if (pinEventState?.state === 'PENDING' || pendingPin.current)
+          reviewPreparationProblem = 'Potvrđeno mesto je sačuvano. Usklađivanje teksta još nije završeno; proverite stanje pre pregleda.';
+      }
       setResumeIssue(null);
-      return { ok: true, podatak: { conversation: next, turn, recovery, readyReview, reviewPreparationProblem, publicationPending, preparedRecovery } };
+      return { ok: true, podatak: { conversation: next, turn, recovery, readyReview, reviewPreparationProblem,
+        publicationPending, preparedRecovery, pinEventState, pinEventReadFailed } };
     });
     if (!owned.threw) return owned.value;
     const error = owned.error;
@@ -280,7 +298,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
       return { ok: false, kod: 'AI_LOCAL_INTENT_INVALID', poruka: 'Lokalni zapis prethodnog slanja nije ispravan. Slanje je zaustavljeno dok ne izaberete oporavak.' };
     }
     return unavailable();
-  }, [accountId, accountRevision, invalidRoute, openRequestId, resumeId, setRequest, setAbandoning]);
+  }, [accountId, accountRevision, invalidRoute, openRequestId, resumeId, setRequest, setAbandoning, setPendingPin]);
   const editor = useOwnedEditor(read);
   // The two controls offered at the worst moment - "Proverite ishod" and "Osvežite razgovor" - used to
   // unmount the whole thread and, if the re-read then failed, leave "Razgovor nije dostupan" where
@@ -342,8 +360,8 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
     && editor.data?.recovery?.providerDispatched === false && turn?.state === 'PROCESSING';
 
 
-  const submitTurn = async (body: string, submittedDraft: SubmittedDraft | null = null, pointLease: LocationReplyLease | null = null, image?: { base64: string; mimeType: string }) => {
-    if (!canAct() || !canSubmit || (!body && !image) || (pointLease && !pointLease.isCurrent())) { pointLease?.cancel(); return; }
+  const submitTurn = async (body: string, submittedDraft: SubmittedDraft | null = null, pointLease: LocationReplyLease | null = null) => {
+    if (!canAct() || !canSubmit || !body || (pointLease && !pointLease.isCurrent())) { pointLease?.cancel(); return; }
     // Context remains attached to the original request key, including in-memory safe retries. A restored journal id
     // has no context/lease and can only recover its receipt; it cannot replay a confirmation against a new map.
     setLocationFlight(pointLease);
@@ -353,7 +371,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
       setSendFlight(flight);
       // The first word is what makes the conversation exist. `openRequestId` is fixed for this
       // screen, so a second tap or a retry asks for the same conversation rather than another one.
-      const command: PendingTurn = request.current ?? { id: noviUuidZahtevId(), body, submittedDraft, image,
+      const command: PendingTurn = request.current ?? { id: noviUuidZahtevId(), body, submittedDraft,
         ...(pointLease ? { locationContext: pointLease.context } : {}) };
       setRequest(command);
       let id = conversation.current;
@@ -373,7 +391,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
       }
       // Backgrounding retires this command even while storage is pending, before an HTTP abort
       // controller exists. Returning to the foreground cannot revive it or a map confirmation.
-      if (!isCurrent() || (!command.body && !command.image) || (pointLease && !pointLease.isCurrent()))
+      if (!isCurrent() || !command.body || (pointLease && !pointLease.isCurrent()))
         return { ok: false, kod: 'AI_INTAKE_CHANGED', poruka: 'Ponovo otvorite razgovor.' };
       const abort = new AbortController(); streamAbort.current?.abort(); streamAbort.current = abort;
       setStreamingText('');
@@ -412,7 +430,6 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
                 }
               },
             },
-            command.image,
           );
           if (result.ok && result.podatak.state === 'SUCCEEDED' && isCurrent() && request.current === command && !abort.signal.aborted)
             recordTurnRole(result.podatak.receipt.assistantMessageId, 'ordinary');
@@ -646,9 +663,30 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
       },
     });
   };
-  const osvezi = () => { if (!isCurrent() || navigating.current || radi || editor.loading) return;
+  const finishSavedPin = async (saved: { conversationId: string; revision: string }, readPinFirst: boolean) => {
+    if (pinFlight.current || !ownsVisit() || navigating.current || conversation.current !== saved.conversationId) return;
+    const flight = {}; pinFlight.current = flight; setPinBusy(true);
+    const ownsPin = () => ownsVisit() && pinFlight.current === flight && !navigating.current
+      && conversation.current === saved.conversationId;
+    try {
+      if (readPinFirst) await editor.refresh();
+      if (!ownsPin()) return;
+      const outcome = await attempt(() => confirmSavedPin(saved.conversationId, saved.revision));
+      if (!ownsPin()) return;
+      // A lost completion ACK can still have committed the canonical reply.
+      await editor.refresh();
+      if (ownsPin() && !outcome.threw && outcome.value.ok) setPendingPin(null);
+    } finally {
+      if (pinFlight.current === flight) { pinFlight.current = null; setPinBusy(false); }
+    }
+  };
+  const osvezi = () => { if (!isCurrent() || navigating.current || radi || editor.loading || pinFlight.current) return;
     preparedReview.current = null;
-    voice.controller.cancel('navigation'); void editor.refresh(); };
+    voice.controller.cancel('navigation');
+    const saved = pendingPin.current ?? (editor.data?.pinEventState?.state === 'PENDING' && editor.data.pinEventState.revision
+      ? { conversationId: razgovorId!, revision: editor.data.pinEventState.revision } : null);
+    if (saved && saved.conversationId === razgovorId) { setPendingPin(saved); void finishSavedPin(saved, false); }
+    else void editor.refresh(); };
   const napusti = () => {
     if (!canAct() || !razgovorId || stanje?.status !== 'OPEN' || stanje.review.boundNeedId) return;
     const submit = () => {
@@ -678,7 +716,9 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
   // through to "Ishod slanja nije potvrđen" with a disabled "Proverite ishod" under a reply that was arriving. Every recovery
   // branch below still applies the moment the command settles without a confirmed outcome.
   const sending = radi && sendingFlight;
-  const readyToReview = taskReviewReady(editor.data?.readyReview, stanje);
+  const pinUnresolved = pinBusy || !!(pendingPinShown && pendingPinShown.conversationId === razgovorId)
+    || editor.data?.pinEventState?.state === 'PENDING' || !!editor.data?.pinEventReadFailed;
+  const readyToReview = !pinUnresolved && taskReviewReady(editor.data?.readyReview, stanje);
   const canOpenOutcome = stanje.status === 'COMPLETED' || !!editor.data?.publicationPending;
   const preparationProblem = editor.data?.reviewPreparationProblem
     ?? (editor.data?.readyReview && !readyToReview && !canOpenOutcome ? 'Pregled više nije aktuelan. Proverite stanje pre nastavka.' : null);
@@ -686,6 +726,7 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
     ? stanje.status === 'ABANDONED' ? 'Razgovor je napušten.'
       : stanje.status === 'COMPLETED' ? 'Razgovor je završen. Sačuvani zadatak možete otvoriti iz pregleda.'
         : 'Nastavak ovog razgovora nije dostupan.'
+    : pinUnresolved ? 'Potvrđeno mesto je sačuvano. Usklađivanje teksta još nije završeno; osvežite razgovor pre pregleda.'
     : abandoningShown ? 'Ne znamo da li je razgovor napušten.'
       // A dispatched attempt that can already be cancelled is one whose lease the server has let
       // go: on 2026-09-18 two of these sat at "AI još obrađuje poruku" for over two hours while the
@@ -733,12 +774,12 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
     // back through `onTranscript` above, so each guard on sending stays here.
     voice={stanje.status === 'OPEN' ? { controller: voice.controller, state: voice.state, disabled: !canSubmit || !!pending,
       onKeepText: keepTranscript } : undefined}
-    canReview={!!razgovorId && (readyToReview || canOpenOutcome) && editor.loaded && !radi && !editor.loading && !editor.uncertain && !pending}
+    canReview={!!razgovorId && !pinUnresolved && (readyToReview || canOpenOutcome) && editor.loaded && !radi && !editor.loading && !editor.uncertain && !pending}
     reviewReady={readyToReview}
     reviewDisabledReason={voiceBusy ? 'Završite govor pre otvaranja pregleda.' : writable ? photos.continueReason : null}
     reviewLabel={canOpenOutcome ? 'Proverite sačuvani zadatak' : stanje.review.boundNeedId ? 'Pregledajte izmene' : 'Pregledajte zadatak'}
-    showReadback={!sending && !!(editor.uncertain || ((pending || abandoningShown) && stanje.status === 'OPEN') || greska || preparationProblem)}
-    readbackDisabled={radi || editor.loading}
+    showReadback={!sending && !!(pinUnresolved || editor.uncertain || ((pending || abandoningShown) && stanje.status === 'OPEN') || greska || preparationProblem)}
+    readbackDisabled={radi || editor.loading || pinBusy}
     onResumePrepared={!sending && preparedAvailable ? () => { void resumePrepared(); } : undefined}
     resumePreparedDisabled={!actable || !writable || voiceBusy || !renderedForeground}
     onCancelPending={!sending && pending && editor.data?.recovery?.canCancel ? cancelPendingTurn : undefined}
@@ -752,20 +793,13 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
     onRestart={stanje.status === 'OPEN' && !stanje.review.boundNeedId && (!!razgovorId || !!unos) ? restart : undefined}
     restartDisabled={restartBlockedShown}
     onBack={back} onSend={posalji} onRefresh={osvezi} onAbandon={napusti}
-    onPinConfirmed={saved => { void (async () => {
+    onPinConfirmed={saved => {
       if (!isCurrent() || navigating.current || conversation.current !== saved.conversationId) return;
-      // This receipt belongs to the visit and conversation, not the old data object
-      // that our own refresh replaces. Blur, background and account changes still retire it.
-      const ownsPin = () => ownsVisit() && !navigating.current && conversation.current === saved.conversationId;
-      // The canonical pin and public place reach the card first. Gemini then receives the
-      // exact saved revision as a typed event, without inventing a USER message.
-      await editor.refresh();
-      if (!ownsPin()) return;
-      await attempt(() => confirmSavedPin(saved.conversationId, saved.revision));
-      // A missing receipt may follow a committed acknowledgement/title correction.
-      // Read its actual outcome once; do not retry the model or invent a reply locally.
-      if (ownsPin()) await editor.refresh();
-    })(); }}
+      setPendingPin(saved);
+      // The canonical pin reaches the card first. The typed event then carries
+      // this exact saved revision; completion failure remains pending for recovery.
+      void finishSavedPin(saved, true);
+    }}
     onChange={value => { if (canAct() && writable && !request.current) {
       draftRevision.current += 1; draftText.current = value; setUnos(value);
     } }}
@@ -773,6 +807,8 @@ function OwnedIntake({ resumeId, entryKey, invalidRoute, correctionToken }: { re
       // Check the controller itself: a retained native tap may precede the
       // render that disables review. Navigation would cancel this speech.
       if (!canAct() || !razgovorId || request.current || voice.controller.getSnapshot().phase !== 'IDLE'
+        || pinFlight.current || pendingPin.current?.conversationId === razgovorId
+        || editor.data?.pinEventState?.state === 'PENDING' || editor.data?.pinEventReadFailed
         || (!canOpenOutcome && !taskReviewReady(editor.data?.readyReview, stanje))
         || (writable && !photos.canContinue())) return;
       const handoff = rememberIntakeReviewReturn({ accountId: accountId!, accountRevision }, razgovorId,

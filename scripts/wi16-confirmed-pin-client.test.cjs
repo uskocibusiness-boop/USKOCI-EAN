@@ -19,9 +19,9 @@ const snapshot = (place, acknowledged = false) => ({ conversationId: CID, schema
   review: { conversationId: CID, schemaVersion: 'NEED_FACT_V2', boundNeedId: null, canSaveDraft: false, missingRequired: [], facts: [] } });
 
 // Actual route, owned editor and canonical read; native presentation and service boundaries are inert.
-function routeHarness({ receipt = 'success', commit = true, pauseAfterPinRead = false } = {}) {
+function routeHarness({ receipt = 'success', commit = true, pauseAfterPinRead = false, reviewable = false } = {}) {
   const Focus = React.createContext(true), listeners = new Set(), calls = [];
-  let session = { user: { id: 'person' }, accountRevision: 1 }, canonical = snapshot('Detelinara');
+  let session = { user: { id: 'person' }, accountRevision: 1 }, canonical = snapshot('Detelinara'), pinState = 'SETTLED';
   let focused = true, tree, eventWait = null, readWait = null, reads = 0;
   const readPublished = pauseAfterPinRead ? deferred() : null;
   const voice = { state: { phase: 'IDLE' }, controller: { getSnapshot: () => voice.state, subscribe: () => () => {}, cancel() {} } };
@@ -41,12 +41,17 @@ function routeHarness({ receipt = 'success', commit = true, pauseAfterPinRead = 
       return structuredClone(canonical);
     } } },
     'src/data/aiTurnIntentJournal.ts': { aiTurnIntentJournal: { load: async () => null } },
-    'src/data/aiTaskReviewClientService.ts': { aiTaskReviewClientService: {} },
+    'src/data/aiTaskReviewClientService.ts': { aiTaskReviewClientService: {
+      readLatest: async () => { calls.push('review-read'); return { ok: true, podatak: { command: {} } }; },
+    } },
     'src/data/locationDialogueClientService.ts': { locationDialogueEnabled: () => false },
-    'src/data/confirmedPinEventClient.ts': { confirmSavedPin: async (cid, revision) => {
+    'src/data/confirmedPinEventClient.ts': { readConfirmedPinState: async cid => {
+      assert.equal(cid, CID); return { ok: true, podatak: pinState === 'PENDING'
+        ? { state: 'PENDING', revision: REVISION } : { state: 'SETTLED' } };
+    }, confirmSavedPin: async (cid, revision) => {
       calls.push('event'); assert.equal(cid, CID); assert.equal(revision, REVISION);
       if (eventWait) await eventWait.promise;
-      if (commit) canonical = snapshot('Novo naselje', true);
+      if (commit) { canonical = snapshot('Novo naselje', true); pinState = 'SETTLED'; }
       if (receipt === 'throw') throw new Error('connection lost after commit');
       return receipt === 'success' ? { ok: true, podatak: { assistantMessageId: MID } }
         : { ok: false, kod: 'PIN_EVENT_UNCONFIRMED', poruka: 'Potvrda nije stigla.' };
@@ -57,7 +62,7 @@ function routeHarness({ receipt = 'success', commit = true, pauseAfterPinRead = 
     'src/lib/idempotencija.ts': { noviUuidZahtevId: () => 'request-id' },
     'src/ui/v2/IntakePresentation.tsx': { IntakePresentation: host('IntakePresentation'), IntakeUnavailable: host('IntakeUnavailable') },
     'src/features/ai/intake/aiDownLine.ts': { SEND_UNCONFIRMED_CODE: 'UNKNOWN', conversationErrorLine: () => null },
-    'src/features/ai/intake/intakeReviewReadiness.ts': { taskReadyToPrepare: () => false, taskReviewReady: () => false,
+    'src/features/ai/intake/intakeReviewReadiness.ts': { taskReadyToPrepare: () => reviewable, taskReviewReady: () => false,
       taskReadinessKey: () => '', taskReviewPreparationMessage: () => null },
     'src/features/voice/useHoldToTalk.ts': { useHoldToTalk: () => voice },
     'src/ui/system/ConfirmSheet.tsx': { useConfirmSheet: () => confirm },
@@ -84,7 +89,7 @@ function routeHarness({ receipt = 'success', commit = true, pauseAfterPinRead = 
   return { calls, shell, readPublished,
     async mount() { await RTR.act(async () => { tree = RTR.create(element()); }); },
     async confirm(callback = shell().props.onPinConfirmed, review = saved) {
-      canonical = snapshot('Novo naselje');
+      canonical = snapshot('Novo naselje'); pinState = 'PENDING';
       await RTR.act(async () => { callback(review); });
     },
     holdEvent() { eventWait = deferred(); return eventWait; },
@@ -144,6 +149,18 @@ test('refused pin event keeps the confirmed place and does not invent an acknowl
     assert.equal(h.shell().props.conversation.facts[2].value.start.area, 'Novo naselje');
     assert.equal(h.shell().props.conversation.facts[0].value, 'Selidba na Detelinari');
     assert.equal(h.shell().props.conversation.messages.length, 0);
+  } finally { await h.close(); }
+});
+
+test('a confirmed pin blocks review while its semantic event is pending, then restores review after settlement', async () => {
+  const h = routeHarness({ reviewable: true });
+  try {
+    await h.mount(); assert.equal(h.shell().props.canReview, true);
+    const event = h.holdEvent(); await h.confirm();
+    assert.equal(h.shell().props.canReview, false);
+    assert.equal(h.shell().props.showReadback, true);
+    await RTR.act(async () => event.resolve());
+    assert.equal(h.shell().props.canReview, true);
   } finally { await h.close(); }
 });
 

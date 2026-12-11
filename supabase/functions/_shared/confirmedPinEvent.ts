@@ -6,6 +6,8 @@ import { scrubPublicText } from './publicTextPrivacy.mjs';
 type Rpc = (name: string, args: Record<string, unknown>, signal?: AbortSignal, timeout?: number) => Promise<{ ok: boolean; data: any }>;
 type Context = { state: 'READY'; contextHash: string; history: { role: string; body: string }[];
   geography: unknown; previousGeography: unknown; confirmedSlots: string[]; title: string | null; description: string | null };
+type Prepared = { state: 'PREPARED'; contextHash: string; assistantMessage: string;
+  titleDepends: boolean; title: string | null; descriptionDepends: boolean; description: string | null };
 const digest = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
 const safeText = (value: unknown, max: number): value is string => typeof value === 'string' && value.trim().length > 0
   && value.length <= max && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value);
@@ -23,6 +25,29 @@ export async function confirmedPinEvent(input: {
     body: { code: read.data?.message === 'PIN_EVENT_STALE' ? 'PIN_EVENT_STALE' : 'PIN_EVENT_READ_FAILED' } };
   if (read.data?.state === 'DONE' && typeof read.data.assistantMessageId === 'string')
     return { status: 200, body: { state: 'DONE', assistantMessageId: read.data.assistantMessageId, authoritative: true } };
+  const complete = async (prepared: Prepared): Promise<{ status: number; body: Record<string, unknown> }> => {
+    try {
+      const completed = await input.rpc('rpc_ai_complete_confirmed_pin_event_service', { ...args,
+        p_context_hash: prepared.contextHash, p_assistant_message: prepared.assistantMessage,
+        p_title_depends: prepared.titleDepends, p_title: prepared.title,
+        p_description_depends: prepared.descriptionDepends, p_description: prepared.description }, undefined);
+      if (!completed.ok || completed.data?.state !== 'DONE' || typeof completed.data.assistantMessageId !== 'string')
+        return { status: completed.data?.message === 'PIN_EVENT_STALE' ? 409 : 502,
+          body: { code: completed.data?.message === 'PIN_EVENT_STALE' ? 'PIN_EVENT_STALE' : 'PIN_EVENT_WRITE_FAILED' } };
+      return { status: 200, body: { state: 'DONE', assistantMessageId: completed.data.assistantMessageId, authoritative: true } };
+    } catch { return { status: 502, body: { code: 'PIN_EVENT_WRITE_FAILED' } }; }
+  };
+  // A prior provider answer was committed before its final fact/message write failed.
+  // Replay exactly that answer; never reserve budget or call Gemini a second time.
+  if (read.data?.state === 'PREPARED') {
+    const saved = read.data as Prepared;
+    if (!digest(saved.contextHash) || !safeText(saved.assistantMessage, 1000)
+      || typeof saved.titleDepends !== 'boolean' || typeof saved.descriptionDepends !== 'boolean'
+      || (saved.titleDepends ? !safeText(saved.title, 140) : saved.title !== null)
+      || (saved.descriptionDepends ? !safeText(saved.description, 6000) : saved.description !== null))
+      return { status: 503, body: { code: 'PIN_EVENT_UNAVAILABLE' } };
+    return complete(saved);
+  }
   const context = read.data as Context;
   if (context?.state !== 'READY' || !digest(context.contextHash) || !Array.isArray(context.history)
     || !Array.isArray(context.confirmedSlots) || !context.confirmedSlots.every(slot => typeof slot === 'string')
@@ -86,13 +111,23 @@ export async function confirmedPinEvent(input: {
     const description = descriptionDepends ? scrubPublicText(answer.description.trim()).text.trim() : null;
     if (titleDepends && (!title || title.length > 140) || descriptionDepends && (!description || description.length > 6000))
       return { status: 502, body: { code: 'PIN_EVENT_RESPONSE_INVALID' } };
-    const completed = await input.rpc('rpc_ai_complete_confirmed_pin_event_service', { ...args,
-      p_context_hash: context.contextHash, p_assistant_message: answer.assistantMessage.trim(),
-      p_title_depends: titleDepends, p_title: title, p_description_depends: descriptionDepends, p_description: description }, undefined);
-    if (!completed.ok || completed.data?.state !== 'DONE' || typeof completed.data.assistantMessageId !== 'string')
-      return { status: completed.data?.message === 'PIN_EVENT_STALE' ? 409 : 502,
-        body: { code: completed.data?.message === 'PIN_EVENT_STALE' ? 'PIN_EVENT_STALE' : 'PIN_EVENT_WRITE_FAILED' } };
-    return { status: 200, body: { state: 'DONE', assistantMessageId: completed.data.assistantMessageId, authoritative: true } };
+    const prepared: Prepared = { state: 'PREPARED', contextHash: context.contextHash,
+      assistantMessage: answer.assistantMessage.trim(), titleDepends, title,
+      descriptionDepends, description };
+    // A failed durable-result write cannot be recovered from a paid response.
+    // Keep the budget reservation conservative and never try the provider again.
+    let stored;
+    try { stored = await input.rpc('rpc_ai_store_confirmed_pin_result_service', { ...args,
+      p_context_hash: prepared.contextHash, p_assistant_message: prepared.assistantMessage,
+      p_title_depends: prepared.titleDepends, p_title: prepared.title,
+      p_description_depends: prepared.descriptionDepends, p_description: prepared.description }, undefined); }
+    catch { return { status: 502, body: { code: 'PIN_EVENT_WRITE_FAILED' } }; }
+    if (!stored.ok || !['PREPARED', 'DONE'].includes(stored.data?.state))
+      return { status: stored.data?.message === 'PIN_EVENT_STALE' ? 409 : 502,
+        body: { code: stored.data?.message === 'PIN_EVENT_STALE' ? 'PIN_EVENT_STALE' : 'PIN_EVENT_WRITE_FAILED' } };
+    if (stored.data.state === 'DONE' && typeof stored.data.assistantMessageId === 'string')
+      return { status: 200, body: { state: 'DONE', assistantMessageId: stored.data.assistantMessageId, authoritative: true } };
+    return complete(prepared);
   } catch { return { status: 502, body: { code: 'PIN_EVENT_PROVIDER_FAILED' } }; }
   finally { clearTimeout(timer); input.signal?.removeEventListener('abort', abort); }
 }

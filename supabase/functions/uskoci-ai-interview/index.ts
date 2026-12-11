@@ -954,8 +954,6 @@ async function callGemini(
   onText?: (delta: string) => void,
   onUsage?: (usage: GeminiUsage) => void,
   locationContext?: LocationContext,
-  imageBase64?: string,
-  imageMime?: string,
   clarificationHint?: { ambiguityPrompt?: string; service?: string } | null,
   maxProposals = 12,
   singlePass?: { catalog: any; onDecisions: (decisions: any[]) => void },
@@ -1033,9 +1031,7 @@ async function callGemini(
     role: row.role === 'ASSISTANT' ? 'model' : 'user',
     parts: [{ text: String(row.body ?? '').slice(0, 4000) }],
   }));
-  const userParts: any[] = [{ text: text || 'Ovo je fotografija zadatka. Molim Vas analizirajte sliku i predložite opis ili detalje zadatka.' }];
-  if (imageBase64 && imageMime) userParts.push({ inlineData: { mimeType: imageMime, data: imageBase64 } });
-  contents.push({ role: 'user', parts: userParts });
+  contents.push({ role: 'user', parts: [{ text }] });
   // Stable rules precede private per-turn data. This permits provider prefix
   // caching without sharing application context or trusting stale catalog data.
   const instruction = v2Instruction(activeFacts, timeContext, false, mixedExecution);
@@ -1742,9 +1738,9 @@ Deno.serve(async (req: Request) => {
   const authorization = req.headers.get('Authorization') ?? '';
   if (!/^Bearer [^\s]+$/.test(authorization)) return response(401, { code: 'AUTH_REQUIRED', message: 'Prijavite se da biste nastavili.' });
   let body: any;
-  try { body = (await boundedJson(req, {}, 10485760, 15000, req.signal)).data; }
+  try { body = (await boundedJson(req, {}, 524288, 15000, req.signal)).data; }
   catch { return response(400, { code: 'INVALID_JSON', message: 'Zahtev nije ispravan.' }); }
-  if (!object(body) || Object.keys(body).some(key => !['conversationId', 'text', 'clientRequestId', 'mode', 'locationContext', 'imageBase64', 'imageMime', 'locationRevision'].includes(key)))
+  if (!object(body) || Object.keys(body).some(key => !['conversationId', 'text', 'clientRequestId', 'mode', 'locationContext', 'locationRevision'].includes(key)))
     return response(400, { code: 'REQUEST_INVALID', message: 'Zahtev nije ispravan.' });
   const locationMode = body.mode === 'locationReply';
   const pinMode = body.mode === 'confirmedPin';
@@ -1761,20 +1757,9 @@ Deno.serve(async (req: Request) => {
     return response(406, { code: 'LOCATION_STREAM_UNSUPPORTED', message: 'Odgovor o mestu koristi potvrđen pojedinačni odgovor.' });
   const conversationId = typeof body.conversationId === 'string' ? body.conversationId.trim().toLowerCase() : '';
   const text = typeof body.text === 'string' ? body.text.trim() : '';
-  let imageBase64: string | undefined = undefined;
-  let imageMime: string | undefined = undefined;
-  if (body.imageBase64 !== undefined || body.imageMime !== undefined) {
-    if (typeof body.imageBase64 !== 'string' || typeof body.imageMime !== 'string' ||
-        !['image/jpeg', 'image/png', 'image/webp'].includes(body.imageMime) ||
-        body.imageBase64.length === 0 || body.imageBase64.length > 7000000) {
-      return response(400, { code: 'IMAGE_INVALID', message: 'Slika nije ispravna (dozvoljeni formati su JPEG, PNG i WebP do 5MB).' });
-    }
-    imageBase64 = body.imageBase64;
-    imageMime = body.imageMime;
-  }
   if (!isUuid(conversationId)) return response(400, { code: 'CONVERSATION_ID_INVALID', message: 'Nacrt Zadatka nije ispravan.' });
-  if (!recoveryMode && !pinMode && ((!text && !imageBase64) || text.length > 4000)) return response(400, { code: 'MESSAGE_INVALID', message: 'Unesite poruku do 4.000 znakova ili fotografiju.' });
-  let effectiveUserMessage = text || (imageBase64 ? 'Poslao sam fotografiju zadatka.' : '');
+  if (!recoveryMode && !pinMode && (!text || text.length > 4000)) return response(400, { code: 'MESSAGE_INVALID', message: 'Unesite poruku do 4.000 znakova.' });
+  let effectiveUserMessage = text;
   const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
   const anonKey = readSupabasePublishableKey(name => Deno.env.get(name)) ?? '';
   if (!supabaseUrl || !anonKey) return response(500, { code: 'SERVER_CONFIG_ERROR', message: 'Serverska konfiguracija nije dostupna.' });
@@ -1805,9 +1790,9 @@ Deno.serve(async (req: Request) => {
   let completedIntentHint: ReturnType<typeof conversationIntentHint> = null;
   let detachedRelease = false;
   let requestId = '', attemptId: string | null = null, claimedTurnId: string | null = null;
-  // Media/location have distinct admission/hash contracts; the bounded text
-  // rollout does not silently reinterpret them or widen its SQL payload.
-  const preparedPath = preparedAiInputEnabled(name => Deno.env.get(name)) && !locationMode && !imageBase64;
+  // Location replies have a distinct admission/hash contract; the bounded
+  // text rollout does not reinterpret them or widen its SQL payload.
+  const preparedPath = preparedAiInputEnabled(name => Deno.env.get(name)) && !locationMode;
   let preparedRecovery: PreparedInput | null = null, preparedSourceContext: any = null;
   let preparationStarted = false, preparedPermissionGranted = false;
   let retirementStarted = false;
@@ -1845,7 +1830,7 @@ Deno.serve(async (req: Request) => {
     const allowedKeys = pinMode ? ['mode', 'conversationId', 'locationRevision']
       : recoveryMode ? ['mode', 'conversationId', 'clientRequestId'] : locationMode
       ? ['mode', 'conversationId', 'text', 'clientRequestId', 'locationContext']
-      : ['conversationId', 'text', 'clientRequestId', ...(imageBase64 ? ['imageBase64', 'imageMime'] : [])];
+      : ['conversationId', 'text', 'clientRequestId'];
     if (!exact(body, allowedKeys) || (!pinMode && !isUuid(body.clientRequestId)))
       return response(400, { code: 'CLIENT_REQUEST_ID_INVALID', message: 'Ponovo otvorite unos pre slanja.' });
     if (!pinMode) requestId = body.clientRequestId.toLowerCase();
@@ -1854,6 +1839,9 @@ Deno.serve(async (req: Request) => {
     if (pinMode) {
       if (rows[0].status !== 'OPEN')
         return response(409, { code: 'PIN_EVENT_STALE' });
+      if (Deno.env.get('AI_PROVIDER') !== 'gemini' || Deno.env.get('GEMINI_MODEL') !== 'gemini-3.8-flash'
+        || !Deno.env.get('GEMINI_API_KEY') || !aiProviderRuntimeEnabled(name => Deno.env.get(name)))
+        return response(503, { code: 'AI_PROVIDER_NOT_CONFIGURED' });
       const outcome = await confirmedPinEvent({ rpc, supabaseUrl, serviceRoleKey, accountId, conversationId,
         revision: body.locationRevision, apiKey: Deno.env.get('GEMINI_API_KEY') ?? '',
         model: Deno.env.get('GEMINI_MODEL') ?? '', signal: req.signal,
@@ -2023,7 +2011,7 @@ Deno.serve(async (req: Request) => {
       };
 
       aiTurn = await callGemini(geminiKey, geminiModel, history, activeFacts, effectiveUserMessage, timeContext, research.signal, onText,
-        (usage) => { reportedUsage = usage; }, locationContext, imageBase64, imageMime, pendingClarificationHint,
+        (usage) => { reportedUsage = usage; }, locationContext, pendingClarificationHint,
         maxProposals,
         needsTree ? {catalog:fullCatalog,onDecisions:(decisions) => { taxonomyDecisions=decisions; }} : undefined,
         preparedPath ? {current:preparedRecovery,admit:admitPrepared} : undefined,mixedExecution,onTextComplete,placeState,priorClassification);

@@ -387,10 +387,10 @@ export const aiNeedV2Production = {
       decode: raw => turnRecovery(raw, account.accountId, conversationId, clientRequestId) });
   },
 
-  async sendMessage(conversationId: string, body: string, clientRequestId: string, stream?: AiTurnStreamOptions, image?: { base64: string; mimeType: string }): Promise<Ishod<AiNeedTurnStatus>> {
+  async sendMessage(conversationId: string, body: string, clientRequestId: string, stream?: AiTurnStreamOptions): Promise<Ishod<AiNeedTurnStatus>> {
     if (!uuid(conversationId) || !uuid(clientRequestId)) return fail('AI_TURN_IDENTITY_INVALID', 'Ponovo otvorite razgovor.');
     const text = typeof body === 'string' ? body.trim() : '';
-    if (!text && !image) return fail('MESSAGE_REQUIRED', 'Unesite poruku ili priložite fotografiju.');
+    if (!text) return fail('MESSAGE_REQUIRED', 'Unesite poruku.');
     if (text && !boundedText(text, 4000)) return fail('MESSAGE_TOO_LONG', 'Poruka može imati najviše 4000 znakova i ispravan tekst.');
     const account = scope(), deadline = Date.now() + 55_000;
     const hint: { value: AiConversationIntent | null } = { value: null };
@@ -403,8 +403,7 @@ export const aiNeedV2Production = {
           const url = config?.url, anonKey = config?.anonKey;
           if (!session?.access_token || !url || !anonKey) return scopeChanged();
           const response = await requestAiTurnStream({ ...stream, url, anonKey, accessToken: session.access_token,
-            conversationId, clientRequestId, text, deadline, current: () => scopeCurrent(account),
-            imageBase64: image?.base64, imageMime: image?.mimeType });
+            conversationId, clientRequestId, text, deadline, current: () => scopeCurrent(account) });
           hint.value = response.conversationIntent ?? null;
           return response;
         }
@@ -413,7 +412,6 @@ export const aiNeedV2Production = {
             conversationId,
             text,
             clientRequestId,
-            ...(image ? { imageBase64: image.base64, imageMime: image.mimeType } : {}),
           },
           headers: { [AI_DIAGNOSTICS_HEADER]: AI_DIAGNOSTICS_VERSION, [NEED_FACT_TURN_CAPABILITY_HEADER]: NEED_FACT_TURN_CAPABILITY_VERSION },
         });

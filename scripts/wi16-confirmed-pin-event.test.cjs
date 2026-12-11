@@ -21,7 +21,7 @@ const budget = value => ({ ok: true, body: { getReader: () => { let done = false
   read: async () => done ? { done: true } : (done = true, { done: false, value: new TextEncoder().encode(JSON.stringify(value)) }), cancel() {},
 }; } } });
 function harness({ state = 'READY', admitted = true, providerOk = true, rewrite = true,
-  finishReason = 'STOP', blockReason = null, blocked = false } = {}) {
+  finishReason = 'STOP', blockReason = null, blocked = false, completionFails = false } = {}) {
   const calls = [], provider = [], reservations = [];
   const load = loadWith({ fetch: async (url, init) => { reservations.push(JSON.parse(init.body));
     return budget({ admitted, replay: !admitted, reservationId: admitted ? '11111111-2222-4333-8444-555555555555' : null,
@@ -31,10 +31,14 @@ function harness({ state = 'READY', admitted = true, providerOk = true, rewrite 
     calls.push({ name, args });
     return name === 'rpc_ai_confirmed_pin_context_service'
       ? { ok: true, data: state === 'DONE' ? { state, assistantMessageId: '11111111-2222-4333-8444-555555555555' }
+        : state === 'PREPARED' ? { state, contextHash: HASH, assistantMessage: 'Potvrdili ste mesto zadatka u Novom naselju.',
+          titleDepends: true, title: 'Selidba', descriptionDepends: true, description: 'Potrebna dva radnika.' }
         : { state, contextHash: HASH, history: [{ role: 'USER', body: 'Treba mi pomoć pri selidbi na Detelinari.' }],
           previousGeography: { mode: 'STATIONARY', start: { city: 'Novi Sad', area: 'Detelinara' } },
           geography: { mode: 'STATIONARY', start: { city: 'Novi Sad', area: 'Novo naselje' } }, confirmedSlots: ['start'],
           title: 'Selidba na Detelinari', description: 'Potrebna dva radnika na Detelinari.' } }
+      : name === 'rpc_ai_store_confirmed_pin_result_service' ? { ok: true, data: { state: 'PREPARED' } }
+      : completionFails ? { ok: false, data: { message: 'TRANSIENT_WRITE_FAILURE' } }
       : { ok: true, data: { state: 'DONE', assistantMessageId: '22222222-2222-4333-8444-555555555555' } };
   };
   const fetcher = async (_url, init) => { provider.push(JSON.parse(init.body)); return { ok: providerOk,
@@ -53,7 +57,8 @@ function harness({ state = 'READY', admitted = true, providerOk = true, rewrite 
 test('confirmed pin is a typed result: Gemini sees the new public place and SQL writes one assistant acknowledgement', async () => {
   const h = harness();
   assert.deepEqual((await h.run()).body, { state: 'DONE', assistantMessageId: '22222222-2222-4333-8444-555555555555', authoritative: true });
-  assert.deepEqual(h.calls.map(call => call.name), ['rpc_ai_confirmed_pin_context_service', 'rpc_ai_complete_confirmed_pin_event_service']);
+  assert.deepEqual(h.calls.map(call => call.name), ['rpc_ai_confirmed_pin_context_service',
+    'rpc_ai_store_confirmed_pin_result_service', 'rpc_ai_complete_confirmed_pin_event_service']);
   assert.equal(h.calls[1].args.p_location_revision, REVISION);
   assert.equal(h.calls[1].args.p_context_hash, HASH);
   assert.deepEqual(Object.keys(h.calls[1].args).sort(),
@@ -79,6 +84,15 @@ test('a saved acknowledgement replays without another paid call or another messa
   assert.equal((await h.run()).status, 200);
   assert.equal(h.calls.length, 1); assert.equal(h.provider.length, 0); assert.equal(h.reservations.length, 0);
 });
+test('a durable prepared answer completes after the previous completion failed, without budget or Gemini', async () => {
+  const first = harness({ completionFails: true });
+  assert.deepEqual(await first.run(), { status: 502, body: { code: 'PIN_EVENT_WRITE_FAILED' } });
+  assert.equal(first.provider.length, 1); assert.equal(first.reservations.length, 1);
+  const recovery = harness({ state: 'PREPARED', admitted: false });
+  assert.equal((await recovery.run()).status, 200);
+  assert.deepEqual(recovery.calls.map(call => call.name), ['rpc_ai_confirmed_pin_context_service', 'rpc_ai_complete_confirmed_pin_event_service']);
+  assert.equal(recovery.provider.length, 0); assert.equal(recovery.reservations.length, 0);
+});
 test('budget refusal or provider failure leaves the already confirmed pin unchanged', async () => {
   for (const options of [{ admitted: false }, { providerOk: false }]) {
     const h = harness(options);
@@ -100,11 +114,14 @@ test('a blocked or incomplete Gemini candidate cannot write a parseable pin ackn
 });
 test('SQL event has a current-revision fence, idempotent assistant identity and no fabricated USER insert', () => {
   const source = fs.readFileSync(path.join(ROOT, 'supabase/migrations/20261211010000_need_confirmed_pin_event.sql'), 'utf8');
+  const recovery = fs.readFileSync(path.join(ROOT, 'scripts/sql/ai04_confirmed_pin_durable_result_20261211.candidate.sql'), 'utf8');
   assert.match(source, /current_review->>'revision' is distinct from p_location_revision/);
   assert.match(source, /source->>'sha256' is distinct from p_context_hash/);
   assert.match(source, /create unique index ai_messages_pin_event_once/);
   assert.match(source, /values\(p_account_id,c.id,'ASSISTANT'/);
   assert.doesNotMatch(source, /values\([^\n]*'USER'/);
+  assert.match(recovery, /create table private\.ai_confirmed_pin_results/);
+  assert.match(recovery, /create trigger ai_pin_guard_review_insert/);
   const client = fs.readFileSync(path.join(ROOT, 'src/app/(app)/nova.tsx'), 'utf8');
   assert.match(client, /await editor\.refresh\(\);[\s\S]*confirmSavedPin\(saved\.conversationId, saved\.revision\)/);
   const edge = fs.readFileSync(path.join(ROOT, 'supabase/functions/uskoci-ai-interview/index.ts'), 'utf8');
@@ -121,19 +138,25 @@ test('SQL migration executes: only dependent title/description are proposed, oth
   const { PGlite } = require('@electric-sql/pglite');
   const db = new PGlite();
   const migration = fs.readFileSync(path.join(ROOT, 'supabase/migrations/20261211010000_need_confirmed_pin_event.sql'), 'utf8');
+  const recovery = fs.readFileSync(path.join(ROOT, 'scripts/sql/ai04_confirmed_pin_durable_result_20261211.candidate.sql'), 'utf8');
   const account = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee', conversation = 'bbbbbbbb-cccc-4ddd-8eee-ffffffffffff';
   const q = async (sql, args = []) => (await db.query(sql, args)).rows;
   try {
-    await db.exec(`create schema private; create schema extensions; create role service_role; create role anon; create role authenticated;
+    await db.exec(`create schema private; create schema extensions; create schema auth; create role service_role; create role anon; create role authenticated;
+      create function auth.uid() returns uuid language sql stable as $$select 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'::uuid$$;
+      create function auth.role() returns text language sql stable as $$select 'service_role'::text$$;
       create function extensions.gen_random_uuid() returns uuid language sql as $$select gen_random_uuid()$$;
       create table public.ai_conversations(id uuid primary key,account_id uuid,purpose text,fact_schema_version text,status text,bound_need_id uuid);
       create table public.ai_messages(id uuid primary key default gen_random_uuid(),account_id uuid,conversation_id uuid,
         role text,body text,safety text,proposed_fact_ids uuid[] default '{}');
       create table public.ai_structured_facts(id uuid primary key default gen_random_uuid(),account_id uuid,conversation_id uuid,
         subject_need_id uuid,fact_key text,fact_value jsonb,status text,source text,scope text,confidence numeric,
-        evidence_excerpt text,fact_schema_version text,value_type text,display_value text,
+        evidence_excerpt text,confirmed_by_user_id uuid,confirmed_at timestamptz,
+        fact_schema_version text,value_type text,display_value text,
         created_at timestamptz default clock_timestamp(),superseded_at timestamptz,superseded_by uuid);
       create table private.need_fact_registry(fact_key text primary key,value_type text);
+      create table private.ai_task_reviews(id uuid primary key,conversation_id uuid,account_id uuid);
+      create table private.ai_task_review_commands(review_id uuid,state text);
       insert into private.need_fact_registry values('need.title','TEXT'),('need.description','TEXT');
       create table private.pin_test_state(conversation_id uuid primary key,revision text,context_hash text);
       create function private.need_location_review_document(cid uuid) returns jsonb language sql stable as $$
@@ -143,9 +166,13 @@ test('SQL migration executes: only dependent title/description are proposed, oth
       create function private.ai_need_turn_context(cid uuid) returns jsonb language sql stable as $$
         select jsonb_build_object('sha256',context_hash,'context',jsonb_build_object('history','[]'::jsonb))
         from private.pin_test_state where conversation_id=cid $$;
+      create function private.normalize_need_location(v jsonb) returns jsonb language sql immutable as $$select v$$;
       create function private.validate_need_v2_fact(k text,v jsonb) returns void language plpgsql as $$
-        begin if jsonb_typeof(v)<>'string' or length(v#>>'{}')<2 then raise exception 'V2_FACT_INVALID' using errcode='22023'; end if; end $$;`);
+        begin if k not in ('need.task_geography','need.resolved_location')
+          and (jsonb_typeof(v)<>'string' or length(v#>>'{}')<2)
+          then raise exception 'V2_FACT_INVALID' using errcode='22023'; end if; end $$;`);
     await db.exec(migration);
+    await db.exec(recovery);
     await q(`insert into public.ai_conversations values($1,$2,'NEED_INTAKE','NEED_FACT_V2','OPEN',null)`, [conversation, account]);
     await q('insert into private.pin_test_state values($1,$2,$3)', [conversation, REVISION, HASH]);
     const old = '11111111-2222-4333-8444-555555555555', now = '22222222-3333-4444-8555-666666666666';
@@ -160,6 +187,14 @@ test('SQL migration executes: only dependent title/description are proposed, oth
         [account, conversation, key, JSON.stringify(value), 'CONFIRMED', 'EXPLICIT_USER_ANSWER']);
     await q('insert into public.ai_structured_facts(account_id,conversation_id,fact_key,fact_value,status,source) values($1,$2,$3,$4,$5,$6)',
       [account, conversation, 'need.price_rsd', JSON.stringify(5000), 'CONFIRMED', 'EXPLICIT_USER_ANSWER']);
+    assert.equal((await q('select count(*)::int n from private.ai_confirmed_pin_pending'))[0].n, 0,
+      'ordinary fact inserts must not create a pin event');
+    await q('insert into private.ai_confirmed_pin_pending(conversation_id,account_id,location_revision) values($1,$2,$3)',
+      [conversation, account, REVISION]);
+    await assert.rejects(() => q('insert into private.ai_task_reviews values(gen_random_uuid(),$1,$2)',
+      [conversation, account]), /PIN_EVENT_PENDING/);
+    await assert.rejects(() => q('select public.rpc_ai_confirmed_pin_context_service($1,$2,$3)',
+      [account, conversation, 'b'.repeat(64)]), /PIN_EVENT_STALE/);
     const context = (await q('select public.rpc_ai_confirmed_pin_context_service($1,$2,$3) value', [account, conversation, REVISION]))[0].value;
     assert.equal(context.state, 'READY');
     assert.equal(context.previousGeography.start.area, 'Detelinara');
@@ -167,8 +202,16 @@ test('SQL migration executes: only dependent title/description are proposed, oth
     assert.deepEqual(context.confirmedSlots, ['start']);
     const beforeReviewSource = JSON.stringify(await q('select fact_key,fact_value from public.ai_structured_facts where superseded_at is null order by fact_key'));
     const args = [account, conversation, REVISION, HASH, 'Mesto je sada Novo naselje.', true, 'Selidba', true, 'Dva radnika.'];
+    assert.equal((await q('select public.rpc_get_ai_confirmed_pin_state($1) value', [conversation]))[0].value.state, 'PENDING');
+    const stored = (await q('select public.rpc_ai_store_confirmed_pin_result_service($1,$2,$3,$4,$5,$6,$7,$8,$9) value', args))[0].value;
+    assert.equal(stored.state, 'PREPARED');
+    assert.equal((await q('select public.rpc_ai_confirmed_pin_context_service($1,$2,$3) value', [account, conversation, REVISION]))[0].value.state, 'PREPARED');
     const completed = (await q('select public.rpc_ai_complete_confirmed_pin_event_service($1,$2,$3,$4,$5,$6,$7,$8,$9) value', args))[0].value;
     assert.equal(completed.state, 'DONE');
+    assert.equal((await q('select public.rpc_get_ai_confirmed_pin_state($1) value', [conversation]))[0].value.state, 'SETTLED');
+    assert.equal((await q('select count(*)::int n from private.ai_confirmed_pin_results'))[0].n, 0,
+      'a completed event must not retain a second plaintext answer copy');
+    await q('insert into private.ai_task_reviews values(gen_random_uuid(),$1,$2)', [conversation, account]);
     assert.equal((await q("select count(*)::int n from public.ai_messages where role='USER'"))[0].n, 0);
     assert.equal((await q("select count(*)::int n from public.ai_messages where role='ASSISTANT'"))[0].n, 1);
     assert.equal((await q("select cardinality(proposed_fact_ids) n from public.ai_messages where role='ASSISTANT'"))[0].n, 2);
@@ -190,12 +233,29 @@ test('SQL migration executes: only dependent title/description are proposed, oth
     await q('insert into private.pin_test_state values($1,$2,$3)', [independent, REVISION, HASH]);
     await q(`insert into public.ai_structured_facts(account_id,conversation_id,fact_key,fact_value,status,source)
       values($1,$2,'need.title',$3,'CONFIRMED','EXPLICIT_USER_ANSWER')`, [account, independent, JSON.stringify('Pomoć pri selidbi')]);
+    await q(`insert into public.ai_structured_facts(account_id,conversation_id,fact_key,fact_value,status,source)
+      values($1,$2,'need.task_geography',$3,'CONFIRMED','EXPLICIT_USER_ANSWER')`,
+      [account, independent, JSON.stringify({ mode: 'STATIONARY', start: { city: 'Novi Sad', area: 'Novo naselje' } })]);
+    await q('insert into private.ai_confirmed_pin_pending(conversation_id,account_id,location_revision) values($1,$2,$3)',
+      [independent, account, REVISION]);
     const untouched = await q('select id,fact_value,status from public.ai_structured_facts where conversation_id=$1', [independent]);
-    await assert.rejects(() => q('select public.rpc_ai_complete_confirmed_pin_event_service($1,$2,$3,$4,$5,$6,$7,$8,$9) value',
+    await assert.rejects(() => q('select public.rpc_ai_store_confirmed_pin_result_service($1,$2,$3,$4,$5,$6,$7,$8,$9) value',
       [account, independent, REVISION, HASH, 'Mesto je potvrđeno.', true, 'Nepovezan naslov', false, null]), /PIN_EVENT_REWRITE_INVALID/);
+    await q('select public.rpc_ai_store_confirmed_pin_result_service($1,$2,$3,$4,$5,$6,$7,$8,$9) value',
+      [account, independent, REVISION, HASH, 'Mesto je potvrđeno.', false, null, false, null]);
     const noRewrite = (await q('select public.rpc_ai_complete_confirmed_pin_event_service($1,$2,$3,$4,$5,$6,$7,$8,$9) value',
       [account, independent, REVISION, HASH, 'Mesto je potvrđeno.', false, null, false, null]))[0].value;
     assert.equal(noRewrite.state, 'DONE');
     assert.deepEqual(await q('select id,fact_value,status from public.ai_structured_facts where conversation_id=$1', [independent]), untouched);
+    const writerConversation = '44444444-5555-4666-8777-888888888888';
+    await q(`insert into public.ai_conversations values($1,$2,'NEED_INTAKE','NEED_FACT_V2','OPEN',null)`, [writerConversation, account]);
+    await q('insert into private.pin_test_state values($1,$2,$3)', [writerConversation, REVISION, HASH]);
+    const pinValue = { taskCountryCode: 'RS', geography: { mode: 'STATIONARY', start: { city: 'Novi Sad', area: 'Novo naselje' } },
+      exactAddress: null, accessNotes: null, resolvedLocation: { points: [{ slot: 'start', latitudeE6: 45100000, longitudeE6: 19800000 }] } };
+    const savedPin = (await q('select public.rpc_save_need_location_review($1,$2,$3,true) value',
+      [writerConversation, REVISION, JSON.stringify(pinValue)]))[0].value;
+    assert.equal(savedPin.saved, true);
+    assert.deepEqual(await q('select location_revision from private.ai_confirmed_pin_pending where conversation_id=$1', [writerConversation]),
+      [{ location_revision: REVISION }]);
   } finally { await db.close(); }
 });

@@ -74,7 +74,6 @@ export async function requestAiTurnStream(input: AiTurnStreamOptions & {
   url: string; anonKey: string; accessToken: string; conversationId: string; clientRequestId: string;
   text: string; current: () => boolean; deadline: number;
   endpoint?: 'uskoci-ai-interview' | 'uskoci-worker-interview';
-  imageBase64?: string; imageMime?: string;
   /** Recovery names only the existing command. No new text, media or intent is submitted. */
   preparedMode?: 'CHECK_PREPARED' | 'RESUME_PREPARED';
 }): Promise<{ data: unknown; error: { message: string } | null; conversationIntent?: AiConversationIntent | null }> {
@@ -103,8 +102,7 @@ export async function requestAiTurnStream(input: AiTurnStreamOptions & {
       body: JSON.stringify({
         conversationId: input.conversationId,
         clientRequestId: input.clientRequestId,
-        ...(input.preparedMode ? { mode: input.preparedMode } : { text: input.text,
-          ...(input.imageBase64 && input.imageMime ? { imageBase64: input.imageBase64, imageMime: input.imageMime } : {}) }),
+        ...(input.preparedMode ? { mode: input.preparedMode } : { text: input.text }),
       }),
     }).then(value => {
       // A native response can arrive after cancellation already won the race.
