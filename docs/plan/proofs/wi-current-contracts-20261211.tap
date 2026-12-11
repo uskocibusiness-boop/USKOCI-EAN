@@ -1,0 +1,148 @@
+✔ failed NOT_PARTY grant read never reveals an address and clears any legacy copy (3.64959ms)
+✔ failed AUTH_REQUIRED grant read never reveals an address and clears any legacy copy (1.675818ms)
+✔ failed LOCATION_UNAVAILABLE grant read never reveals an address and clears any legacy copy (1.685085ms)
+✔ failed NETWORK_ERROR grant read never reveals an address and clears any legacy copy (2.097032ms)
+✔ reopen with an active grant shows nothing until a fresh server reveal (no cached address) (1.880469ms)
+✔ revoked grant hides the address and clears any legacy copy (1.780453ms)
+✔ wrong account response fails closed (1.726603ms)
+✔ fresh server reveal is shown from memory only and never written to storage (2.460107ms)
+✔ offline or refused reveal shows no address (8.014122ms)
+✔ reveal for a grant revoked meanwhile is refused (2.052108ms)
+✔ component source has no persistent read or write of the exact address (0.619232ms)
+✔ launch purge removes every legacy exact-address key and nothing else (1.925463ms)
+✔ account-scoped purge (logout / account change) removes only that account (0.466999ms)
+✔ storage failure never blocks launch (0.273449ms)
+✔ logout erasure and app launch both remove legacy exact addresses (1.605547ms)
+✔ AsyncStorage v3 (removeMany only, no multiRemove) is erased, not silently skipped (1.857245ms)
+✔ every account erasure uses the shared helper, never a bare multiRemove call (1.23607ms)
+✔ WI-17: opening the screen never grants exact-location access from the client (0.472109ms)
+✔ account change is announced synchronously: A -> B -> A and sign-out each fire once; token refresh does not (120.07992ms)
+✔ duplicate startup and foreground Auth snapshots do not restart session-owned readers (38.20278ms)
+✔ a duplicate empty initial event after splash timeout does not discard a late stored session (50.089985ms)
+✔ F-314: a stored session that answers after the 8 s bound is accepted, not lost (23.152397ms)
+✔ an explicit sign-in choice retires an unresolved restore without accepting its late session (38.119475ms)
+✔ F-314: a late restore never overrides a newer Auth decision (16.744284ms)
+✔ a late startup restriction cannot label a different account after its sign-out (14.000038ms)
+✔ a late startup restriction still explains the original signed-out entry (17.014538ms)
+✔ the three readers use the subscription, not a 100 ms interval (2.358058ms)
+✔ valid public keys with 0 to 3 decimals and negatives round-trip (1.770935ms)
+✔ the old two-decimal form of the retired 0.01° grid still reads (0.148085ms)
+✔ malformed, off-grid, finer than the public grid, out of range or non-canonical keys are refused (0.613903ms)
+✔ sign-out erasure also removes the account's confirmed Zadaci map place (no private place left for the next account) (119.149909ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ confirmed pin event survives the canonical pin read being committed before its continuation (308.363099ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ confirmed pin success receipt reads canonical title and reply without repeating the event (117.464995ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ confirmed pin lost receipt reads canonical title and reply without repeating the event (93.739862ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ confirmed pin throw receipt reads canonical title and reply without repeating the event (82.349529ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ a delayed successful acknowledgement refreshes after the pin read has rendered (98.616477ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ refused pin event keeps the confirmed place and does not invent an acknowledgement or rewrite (83.841269ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ a confirmed pin blocks review while its semantic event is pending, then restores review after settlement (120.849079ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ pin read cannot dispatch its event after focus ownership changes (53.442041ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ late pin event completion cannot refresh a later focus visit (103.165074ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ pin read cannot dispatch its event after background ownership changes (48.539291ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ late pin event completion cannot refresh a later background visit (56.343107ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ pin read cannot dispatch its event after account ownership changes (90.506466ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ late pin event completion cannot refresh a later account visit (49.754122ms)
+✔ a pin receipt for another conversation cannot start a refresh or event (96.199426ms)
+✔ Detelinara -> Liman manual move asks about the public place, without the private street (1.454435ms)
+✔ first placement also checks the public place; unchanged saved coordinates do not (0.164486ms)
+✔ A->B: only the moved slot is checked, with that slot's public place (0.261446ms)
+✔ REMOTE has no public place and no question; no geocoder text is ever used (0.214809ms)
+✔ the point editor asks before saving a moved pin and saves nothing on "Ne" (0.827379ms)
+✔ the final review map asks about the same public place before accepting its first or moved pin (0.740467ms)
+✔ Grbavica -> pin on Novo naselje: the slot public place becomes the provider locality, no street or number (0.78512ms)
+✔ a moved pin in the same locality drops a label attached to the old point (0.207516ms)
+✔ without a reliable neighbourhood the old one is dropped, never kept beside a pin elsewhere (0.195203ms)
+✔ A->B, stops and area: only the moved slot changes; REMOTE never (0.505811ms)
+✔ the conversation point sheet saves the pin place in the same confirmed save, and asks only without it (0.329393ms)
+✔ the place is known only for the exact pin it was computed for (1.054552ms)
+✔ the location search Edge reads the locality from structured address parts, only for reverse (8.975386ms)
+✔ the app resolver admits a bounded place only on reverse and rejects a malformed one (111.053718ms)
+✔ final review accepts exactly what a moved pin changes (0.630823ms)
+✔ A->B: one moved end changes only its place; the private address of a route is not replaced (0.308173ms)
+✔ correcting the address at the same confirmed pin updates only the worksite address (0.169666ms)
+✔ the review screen uses the pin rule and the review form saves the moved worksite address with the binding (1.233014ms)
+✔ Gemini keeps the place out of the public title and description (one source: the public place) (2.844772ms)
+✔ preimage snapshot is byte-exact with DEV (md5 of pg_get_functiondef) (1.554411ms)
+✔ candidate is prepared only: one transaction, no data DML, preflight first (0.519286ms)
+✔ N-14 defect reproduced on the DEV preimage: a REMOTE Dogovor on a non-REMOTE task gets the address (3675.775163ms)
+✔ after the candidate: ON_SITE with complete location is granted at confirmation and revealed to the worker only (1657.708475ms)
+✔ after the candidate: REMOTE Dogovor (also on a mixed task) never grants or reveals (1679.842402ms)
+✔ after the candidate: an ON_SITE Dogovor with an incomplete location gets no grant and reveals no invented address (2131.515088ms)
+✔ after the candidate: AWAITING_REQUESTER keeps access; cancelled Dogovor refuses it (1987.058592ms)
+✔ rollback restores the previous trigger arrangement and keeps the REMOTE refusals (2140.053359ms)
+✔ WI-17 continuation changes only the existing grant owner and has an exact rollback (2171.746755ms)
+✔ WI-17 continuation atomically refuses incomplete physical selection without inventing an address (1597.344622ms)
+✔ WI-17 continuation permits REMOTE but refuses physical execution of a REMOTE-only task (1645.749063ms)
+✔ three confirmed scopes, three different spoken texts (1.030086ms)
+✔ an unconfirmed or pending second mode never shows as BOTH; no confirmed mode -> no scope (0.162743ms)
+✔ decoded server rows feed the same mapper (0.45151ms)
+✔ the saved card pill speaks the mapped scope and marks BOTH visibly (0.952853ms)
+✔ each of the four commands sends exactly the shown terms version (553.537708ms)
+✔ a stale version is a known, readable refusal in every command, not an unknown outcome (332.939155ms)
+✔ without a valid version nothing is sent (280.026611ms)
+✔ the screens pass the version the person actually looked at (2.82194ms)
+✔ decline: the retry key belongs to the whole command, so a refreshed application gets a new key (33.187945ms)
+✔ worker completion accepts only a real server instant and never replays an unknown write (1584.123277ms)
+✔ both completion actions discard an old account generation without replay (261.475736ms)
+✔ decline uses one owned receipt and never accepts a foreign application or late prior-session response (10.182024ms)
+✔ cancellation batches cannot cross an account generation even without explicit scope (16.037939ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ flag off: the card stays after the application, is truthful, and makes 0 server calls (169.477304ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ flag off: "Ne sada" hides the card without touching the application (51.432523ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ flag off: retired suggestion callbacks cannot navigate or dismiss a new receipt, and a fresh click is single-use (51.105953ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ negative control: with the flag on, the signed v2 offer reads the server (so the 0 above is the gate) (32.235164ms)
+✔ flag off: the service client refuses before any rpc (no 10-arg call, not even a passive read) (50.097759ms)
+✔ flag off: scope_v2 submit/readback/resolve are never called; the plain paths stay (1.949378ms)
+✔ gate defaults to off and only "1" turns it on (3.273841ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ scope release does not enable the older signed service offer or make a profile RPC (72.454379ms)
+✔ independent scope flag is fail-closed and does not read the older offer setting (3.391539ms)
+✔ disabled direct service offer also fences Save of a previously prepared receipt (194.178476ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ receipt-only offer keeps confirmed result visible after explicit Save and dismisses without another write (27.01904ms)
+✔ uncertain initial read and uncertain Save can only recover through a fresh passive read (32.806558ms)
+✔ typed application origin remains outside raw proposals and binds direct receipt to exact signed review (110.272418ms)
+✔ direct readback accepts only the signed V2 source, refusing V1 outcomes and invalid new labels (86.122444ms)
+✔ both sets go in one call with their own revisions (148.566152ms)
+✔ one changed set sends the other as null and a reply for an unasked set is refused (156.203682ms)
+✔ a conflict on either set is one conflict; a reply with the wrong revision is refused (52.928205ms)
+✔ the retired urgency override is absent from writes and rejected in stale responses (40.92705ms)
+✔ the screen and the DEV auto-enrollment no longer write the sets one by one (1.980043ms)
+✔ the SQL package reuses the single writer, keeps anon out and never touches the old RPC (1.164707ms)
+✔ equal start and end are refused with a clear message, whatever the seconds (1.018685ms)
+✔ normal, overnight and disabled quiet hours are unchanged (0.156952ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ no source file plays haptics, vibrates or asks for a tick (216.143155ms)
+react-test-renderer is deprecated. See https://react.dev/warnings/react-test-renderer
+✔ Press hands the callback through untouched and calls it exactly once, for both kinds of surface (112.668589ms)
+✔ the intent is taken once, only by the account and revision that asked, and only soon after the ask (83.689648ms)
+✔ Početna asks and navigates; Zadaci takes it on focus and turns the switch on in an open screen (0.797995ms)
+✔ O-05: the capsule and the help text say "Za mene", the same as Početna (0.214269ms)
+✔ Zadaci tab uses the ListChecks symbol; the map keeps MapTrifold (1.243894ms)
+✔ a chosen tab only changes colour: no pop, no bold, same drawing in both states (0.317922ms)
+ℹ tests 117
+ℹ suites 0
+ℹ pass 117
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 31002.489848

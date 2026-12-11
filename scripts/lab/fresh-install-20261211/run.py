@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reviewed current-schema qualification on this job's disposable native stack.
+"""Reviewed current-schema qualification on this job's disposable Docker stack.
 
 No hosted project link/token, historical cleanup, role elevation, weakened
 extension requirement or synthetic LAB identity is used. Raw runtime keys and
@@ -27,6 +27,8 @@ SOURCE = HERE / 'source'
 FUNCTIONS = ('uskoci-media', 'uskoci-account-closure-worker', 'uskoci-data-export-worker', 'uskoci-data-export-download')
 SCHEMA = 'USKOCI_ISOLATED_LOCAL_RUNTIME_V1'
 LOOPBACK = frozenset(('127.0.0.1', '::1', 'localhost'))
+sys.path.insert(0, str(HERE))
+import docker_psql
 
 
 class Refused(RuntimeError):
@@ -152,7 +154,8 @@ SELECT jsonb_build_object(
 
 def admit_platform(platform, empty=True):
     require(platform.get('database') == platform.get('user') == 'postgres'
-            and platform.get('address') in LOOPBACK and platform.get('serverVersion', 0) // 10000 == 17,
+            and platform.get('address') in ('127.0.0.1', '::1') and platform.get('port') == 5432
+            and platform.get('serverVersion', 0) // 10000 == 17,
             'FRESH_NATIVE_POSTGRES_TARGET_MISMATCH')
     require(platform.get('postgresSuperuser') is False and platform.get('inheritedPrivilegedRole') is True
             and platform.get('supautils') == {'value': 'supabase_privileged_role', 'context': 'sighup'},
@@ -162,6 +165,25 @@ def admit_platform(platform, empty=True):
     if empty:
         require(platform.get('applicationRelations') == platform.get('applicationRoutines') == 0,
                 'FRESH_APPLICATION_TARGET_NOT_EMPTY')
+
+
+def extension_actions(platform, required_extensions):
+    present = {row['name']: row for row in platform['extensions'] or []}
+    available = {(row['name'], row['version']) for row in platform['availableExtensions'] or []}
+    actions = []
+    for required in required_extensions:
+        current = present.get(required['name'])
+        if current == required:
+            continue
+        require((required['name'], required['version']) in available, 'FRESH_PINNED_EXTENSION_VERSION_UNAVAILABLE')
+        if current:
+            require(current == {'name': 'supabase_vault', 'schema': 'vault', 'version': '0.3.2'}
+                    and required == {'name': 'supabase_vault', 'schema': 'vault', 'version': '0.3.1'},
+                    'FRESH_EXTENSION_VERSION_OR_SCHEMA_MISMATCH')
+            actions.append(('prepare-empty-vault', required))
+        else:
+            actions.append(('create', required))
+    return actions
 
 
 def parity(expected, actual):
@@ -190,9 +212,12 @@ class Runner:
         self.proofs = self.work / 'proofs'
         self.home = self.work / 'supabase-home'
         self.runtime = None
+        self.psql = None
         self.secrets = []
-        self.env = {k: v for k, v in os.environ.items() if not k.startswith('SUPABASE_') and not k.startswith('PG')}
-        self.env.update(SUPABASE_HOME=str(self.home), SUPABASE_EXPERIMENTAL_STACK_ENABLED='1')
+        self.env = {k: v for k, v in os.environ.items()
+                    if not k.startswith(('SUPABASE_', 'PG', 'DOCKER_'))}
+        self.env.update(SUPABASE_HOME=str(self.home), SUPABASE_EXPERIMENTAL_STACK_ENABLED='1',
+                        DOCKER_HOST=docker_psql.DOCKER_HOST)
 
     def command(self, name, args, *, input_text=None, env=None, timeout=900):
         result = subprocess.run(args, cwd=ROOT, input=input_text, text=True, capture_output=True,
@@ -214,7 +239,7 @@ class Runner:
     def status(self):
         result = json.loads(self.cli_command('stack-status', ['stack', 'status', '--stack', self.owner['stackName'], '--output-format', 'json'], 60))
         identity = result.get('identity', {})
-        require(result.get('runtime') == 'native' and identity.get('name') == self.owner['stackName']
+        require(result.get('runtime') == 'docker' and identity.get('name') == self.owner['stackName']
                 and Path(identity.get('project_root', '')).resolve() == self.project
                 and re.fullmatch('[a-zA-Z0-9_-]{8,128}', identity.get('id', '')) is not None,
                 'FRESH_STACK_IDENTITY_MISMATCH')
@@ -225,6 +250,35 @@ class Runner:
             write_json(self.private / 'owner.json', self.owner, True)
         return result
 
+    def prepare_database_transport(self):
+        db = local_url(self.runtime['databaseUrl'], True)
+        binary = shutil.which('docker', path=self.env.get('PATH'))
+        require(binary is not None, 'FRESH_DOCKER_EXECUTABLE_MISSING')
+        config = {'schemaVersion': docker_psql.SCHEMA, 'docker': str(Path(binary).resolve()),
+                  'dockerHost': docker_psql.DOCKER_HOST, 'sourceSha': self.source_sha,
+                  'stackId': self.owner['stackId'], 'supabaseHome': str(self.home),
+                  'stackRoot': str(self.home / 'stacks' / self.owner['stackId'] / 'data'),
+                  'image': read_json(HERE / 'supabase.lock')['services']['database']['resolved']['image'],
+                  'externalHost': db.hostname, 'externalPort': db.port}
+        config['daemonId'] = docker_psql.docker_output(config, ['info', '--format', '{{.ID}}']).strip()
+        require(bool(config['daemonId']), 'FRESH_DOCKER_DAEMON_ID_MISSING')
+        config, proof = docker_psql.discover(config, lambda value: write_json(
+            self.proofs / 'database-container-readback.json', dict(value, sourceSha=self.source_sha,
+                expectedStackId=self.owner['stackId'], expectedStackRoot=config['stackRoot'],
+                expectedImage=config['image'], expectedDaemonId=config['daemonId'])))
+        write_json(self.proofs / 'database-transport.json', dict(proof, status='OWN_STACK_TCP_TRANSPORT_CONFIRMED',
+                   sourceSha=self.source_sha, cliRuntime='docker', externalHost=db.hostname, externalPort=db.port))
+        config_path = self.private / 'docker-psql.json'
+        write_json(config_path, config, True)
+        self.psql = str(self.private / 'psql')
+        Path(self.psql).write_text('#!' + sys.executable + '\nimport sys\nsys.path.insert(0, '
+            + repr(str(HERE)) + ')\nfrom docker_psql import main\nmain('
+            + repr(str(config_path)) + ', sys.argv[1:])\n')
+        Path(self.psql).chmod(0o700)
+        self.owner['databaseContainerId'] = config['containerId']
+        self.owner['dockerDaemonId'] = config['daemonId']
+        write_json(self.private / 'owner.json', self.owner, True)
+
     def database_env(self):
         require(self.runtime is not None, 'FRESH_RUNTIME_NOT_READY')
         db = local_url(self.runtime['databaseUrl'], True)
@@ -232,8 +286,9 @@ class Runner:
                     PGPASSWORD=unquote(db.password), PGCONNECT_TIMEOUT='15')
 
     def database(self, name, sql, bootstrap=False):
+        require(self.psql is not None, 'FRESH_OWN_DATABASE_TRANSPORT_REQUIRED')
         prefix = "SET uskoci.r01.bootstrap='LOCAL_ONLY';\n" if bootstrap else ''
-        return self.command(name, ['psql', '-X', '-q', '-A', '-t', '--set=ON_ERROR_STOP=1'],
+        return self.command(name, [self.psql, '-X', '-q', '-A', '-t', '--set=ON_ERROR_STOP=1'],
                             input_text=prefix + sql, env=self.database_env(), timeout=180)
 
     def json_query(self, name, sql, bootstrap=False):
@@ -249,14 +304,15 @@ class Runner:
     def extensions(self, manifest):
         before = self.platform('platform-before')
         admit_platform(before)
-        present = {row['name']: row for row in before['extensions'] or []}
-        available = {(row['name'], row['version']) for row in before['availableExtensions'] or []}
-        for required in manifest['prerequisite_extensions']:
+        actions = extension_actions(before, manifest['prerequisite_extensions'])
+        for action, required in actions:
             name = required['name']
-            if name in present:
-                require(present[name] == required, 'FRESH_EXTENSION_VERSION_OR_SCHEMA_MISMATCH')
+            if action == 'prepare-empty-vault':
+                result = self.json_query('prepare-empty-vault', source_text(HERE / 'platform/prepare-empty-vault-031.sql'), bootstrap=True)
+                require(result.get('status') == 'OWN_EMPTY_LOCAL_VAULT_031_PREPARED', 'FRESH_EMPTY_VAULT_PREPARATION_UNCONFIRMED')
+                write_json(self.proofs / 'empty-vault-version-preparation.json', dict(result, sourceSha=self.source_sha,
+                           scope='EMPTY_OWN_DISPOSABLE_STACK_BEFORE_APPLICATION_INSTALL'))
                 continue
-            require((name, required['version']) in available, 'FRESH_PINNED_EXTENSION_VERSION_UNAVAILABLE')
             quote_id = lambda value: '"' + value.replace('"', '""') + '"'
             quote_text = lambda value: "'" + value.replace("'", "''") + "'"
             self.database('extension-' + name, 'CREATE EXTENSION ' + quote_id(name) + ' WITH SCHEMA '
@@ -318,7 +374,7 @@ class Runner:
                 path.write_bytes(("SET uskoci.r01.bootstrap='LOCAL_ONLY';\n" + source_text(directory / f'session-{name}.sql')).encode('utf-8'))
                 path.chmod(0o600)
                 with path.open() as stream:
-                    processes[name] = subprocess.Popen(['psql', '-X', '-q', '-A', '-t', '--set=ON_ERROR_STOP=1'],
+                    processes[name] = subprocess.Popen([self.psql, '-X', '-q', '-A', '-t', '--set=ON_ERROR_STOP=1'],
                         cwd=ROOT, stdin=stream, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=self.database_env())
             require(processes['writer'].pid != processes['publication'].pid, 'FRESH_MVCC_INDEPENDENT_PROCESSES_REQUIRED')
             # Both processes already have their SQL on stdin before either is awaited.
@@ -369,7 +425,7 @@ class Runner:
         run_id = os.environ.get('GITHUB_RUN_ID', '')
         require(re.fullmatch('[0-9]+', run_id) is not None, 'FRESH_CI_RUN_ID_REQUIRED')
         self.owner = {'schemaVersion': SCHEMA, 'sourceSha': self.source_sha, 'stackName': f'uskoci-ci-{self.source_sha[:12]}-{run_id}',
-                      'projectRoot': str(self.project), 'supabaseHome': str(self.home), 'startAttempted': False}
+                      'projectRoot': str(self.project), 'supabaseHome': str(self.home), 'runtime': 'docker', 'startAttempted': False}
         write_json(self.private / 'owner.json', self.owner, True)
         (self.project / 'supabase' / 'functions').mkdir(parents=True)
         shutil.copyfile(HERE / 'config.jsonc', self.project / 'supabase' / 'config.jsonc')
@@ -392,7 +448,7 @@ class Runner:
         self.cli_command('config-validation', ['config', 'validate', '--output-format', 'json'], 60)
         self.owner['startAttempted'] = True
         write_json(self.private / 'owner.json', self.owner, True)
-        self.cli_command('stack-start', ['stack', 'start', '--stack', self.owner['stackName'], '--runtime', 'native', '--frozen',
+        self.cli_command('stack-start', ['stack', 'start', '--stack', self.owner['stackName'], '--runtime', 'docker', '--frozen',
                                        '--exclude', 'studio,analytics,pooler', '--eager'], 1200)
         status = self.status()
         values = status.get('env', {})
@@ -410,11 +466,12 @@ class Runner:
                         'mailboxUrl': mailbox}
         self.secrets.extend((public, service, unquote(parsed_db.password), db))
         write_json(self.private / 'runtime.json', self.runtime, True)
-        write_json(self.proofs / 'runtime.json', {'schemaVersion': SCHEMA, 'runtime': 'native', 'sourceSha': self.source_sha,
+        write_json(self.proofs / 'runtime.json', {'schemaVersion': SCHEMA, 'runtime': 'docker', 'sourceSha': self.source_sha,
                    'stackId': self.owner['stackId'], 'apiOrigin': api, 'databaseHost': parsed_db.hostname,
                    'mailboxOrigin': mailbox,
                    'databasePort': parsed_db.port, 'cliVersion': '3.6.0', 'lockSha256': sha((HERE / 'supabase.lock').read_bytes()),
                    'hostedProjectLinked': False})
+        self.prepare_database_transport()
         self.extensions(manifest)
         generated = self.work / 'generated'
         generated.mkdir()
@@ -438,14 +495,14 @@ class Runner:
         self.storage()
         self.command('http-media-qualification', ['node', str(ROOT / 'scripts/lab/final-runtime-20261211/lifecycle/local-http-media.cjs')],
                      env=dict(self.env, USKOCI_LOCAL_RUNTIME_FILE=str(self.private / 'runtime.json'),
-                              USKOCI_LOCAL_PROOF_DIR=str(self.proofs / 'http')), timeout=900)
+                              USKOCI_LOCAL_PROOF_DIR=str(self.proofs / 'http'), USKOCI_LOCAL_PSQL=self.psql), timeout=900)
         http = read_json(self.proofs / 'http/local-http-lifecycle.json')
         require(http.get('schemaVersion') == 'USKOCI_LOCAL_HTTP_LIFECYCLE_PROOF_V1'
                 and http.get('status') == 'ISOLATED_LOCAL_AUTH_STORAGE_MEDIA_EXPORT_CLOSURE_PASS'
                 and http.get('sourceSha') == self.source_sha, 'FRESH_HTTP_LIFECYCLE_READBACK_NOT_CONFIRMED')
         self.command('http-email-auth-qualification', ['node', str(ROOT / 'scripts/lab/final-runtime-20261211/lifecycle/local-http-auth.cjs')],
                      env=dict(self.env, USKOCI_LOCAL_RUNTIME_FILE=str(self.private / 'runtime.json'),
-                              USKOCI_LOCAL_PROOF_DIR=str(self.proofs / 'http')), timeout=600)
+                              USKOCI_LOCAL_PROOF_DIR=str(self.proofs / 'http'), USKOCI_LOCAL_PSQL=self.psql), timeout=600)
         auth = read_json(self.proofs / 'http/local-http-auth.json')
         require(auth.get('schemaVersion') == 'USKOCI_LOCAL_EMAIL_AUTH_PROOF_V1'
                 and auth.get('status') == 'ISOLATED_LOCAL_EMAIL_AUTH_CLIENT_LIFECYCLE_PASS'
@@ -463,7 +520,8 @@ class Runner:
             return
         self.owner = read_json(owner_path)
         require(self.owner.get('schemaVersion') == SCHEMA and self.owner.get('sourceSha') == self.source_sha
-                and self.owner.get('projectRoot') == str(self.project) and self.owner.get('supabaseHome') == str(self.home),
+                and self.owner.get('projectRoot') == str(self.project) and self.owner.get('supabaseHome') == str(self.home)
+                and self.owner.get('runtime') == 'docker',
                 'FRESH_CLEANUP_OWNER_MISMATCH')
         if (self.private / 'runtime.json').exists():
             runtime = read_json(self.private / 'runtime.json')
@@ -476,10 +534,16 @@ class Runner:
             found = [row for row in listing['stacks'] if row.get('name') == self.owner['stackName']]
             require(len(found) <= 1, 'FRESH_CLEANUP_STACK_IDENTITY_AMBIGUOUS')
         if found:
-            require(found[0].get('runtime') == 'native' and Path(found[0].get('project_root', '')).resolve() == self.project,
+            require(found[0].get('runtime') == 'docker' and Path(found[0].get('project_root', '')).resolve() == self.project,
                     'FRESH_CLEANUP_LOCAL_TARGET_MISMATCH')
             self.status()
             self.cli_command('stack-destroy', ['stack', 'destroy', '--stack', self.owner['stackName'], '--yes'], 180)
+            binary = shutil.which('docker', path=self.env.get('PATH'))
+            require(binary is not None, 'FRESH_DOCKER_CLEANUP_READBACK_UNAVAILABLE')
+            remaining = self.command('stack-containers-cleanup-readback', [binary, '--host', docker_psql.DOCKER_HOST,
+                'ps', '--all', '--quiet', '--no-trunc', '--filter', 'label=com.supabase.stack=' + self.owner['stackId'],
+                '--filter', 'label=com.supabase.stack-root=' + str(self.home / 'stacks' / self.owner['stackId'] / 'data')], timeout=30)
+            require(not remaining.strip(), 'FRESH_DOCKER_OWN_CONTAINERS_REMAIN')
         write_json(self.proofs / 'cleanup.json', {'status': 'OWN_ISOLATED_STACK_DESTROYED' if found else 'NO_OWN_ISOLATED_STACK_PRESENT',
                    'sourceSha': self.source_sha, 'stackId': self.owner.get('stackId')})
         for path in (self.private, self.project, self.home, self.work / 'generated'):
@@ -499,7 +563,7 @@ def main():
         getattr(runner, args.command)()
         print(json.dumps({'status': 'COMPLETED', 'operation': args.command, 'sourceSha': args.source_sha}))
     except Exception as error:
-        code = str(error) if isinstance(error, Refused) else 'FRESH_RUNTIME_OR_RESPONSE_UNCONFIRMED'
+        code = str(error) if isinstance(error, (Refused, docker_psql.DockerBoundaryError)) else 'FRESH_RUNTIME_OR_RESPONSE_UNCONFIRMED'
         write_json(runner.proofs / 'outcome.json', {'status': 'FAILED', 'operation': args.command,
                    'code': code, 'type': type(error).__name__, 'sourceSha': args.source_sha})
         print(code, file=sys.stderr)

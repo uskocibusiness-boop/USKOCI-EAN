@@ -1,8 +1,10 @@
 # Aktuelna čista instalacija i stvarna lokalna HTTP kvalifikacija
 
-Ovaj paket nastavlja postojeći R01 generator. Trenutni status je **pregledani
-izvor i lokalne granice provereni; native CI još nije izvršen**. Nije novi master
-plan, hosted instalacija, produkcioni installer niti R10 odobrenje.
+Ovaj paket nastavlja postojeći R01 generator. **Prvi stvarni CI48887411229 na
+e3869b9 je zaustavljen pre aplikacionog DDL-a; sopstveni stack je uklonjen.**
+Podržani Docker transport ispravlja utvrđeni native socket/proxy problem;
+njegovo stvarno ponovno izvršavanje ostaje uslov za instalacioni i HTTP PASS.
+Ovo nije hosted instalacija, produkcioni installer niti R10 odobrenje.
 
 ## Tačan ulaz
 
@@ -58,7 +60,7 @@ aktuelnim imenima, limitima i MIME listama iz `source/storage-buckets.json`.
 SQL readback mora potvrditi tačnu jednakost. Istorijska Storage migracija sa
 drugim system identifier-om se ne prilagođava ovom targetu.
 
-## Native platforma i izvršavanje
+## Stvarna PostgreSQL platforma i izvršavanje
 
 Workflow `.github/workflows/uskoci-fresh-qualification.yml` dozvoljava samo
 `uskocibusiness-boop/USKOCI-EAN`, granu `work/lab-integral-resume-20261211` i
@@ -70,12 +72,12 @@ jedan od ova dva konkretna ulaza:
 Običan checkpoint ne pokreće posao. Pokretanje obavlja root posle pregleda
 integralnog izvora; ovaj paket ne šalje workflow-dispatch niti pravi commit.
 GitHub dozvola je samo `contents:read`; hosted token, projektni link i GitHub
-secrets nisu potrebni. Native runtime radi stvarni kvalifikacioni posao na
+secrets nisu potrebni. Izolovani runtime radi stvarni kvalifikacioni posao na
 runneru, a ne preuzima arhive radi zaobilaženja ograničenja drugog izvršioca.
 
-CLI je pinovan na3.6.0. `supabase.lock` pin-uje izdanja i checksum-e native
-arhiva; koristi se `--frozen --runtime native --eager`. Sadašnji lock razrešava
-PostgreSQL17.12.0.006-r0. **To samo po sebi nije dokaz kompatibilnosti** sa LAB
+CLI je pinovan na3.6.0. `supabase.lock` pin-uje izdanja, image digest i checksum-e
+arhiva; ponovljeni posao koristi `--frozen --runtime docker --eager` i isti
+PostgreSQL17.12.0.006-r0 pin. **To samo po sebi nije dokaz kompatibilnosti** sa LAB
 platformom. Pre aplikacionog DDL-a runner zahteva:
 
 - SQL konekciju na literalni loopback, bazu/rolu `postgres`, PostgreSQL17 i
@@ -84,8 +86,9 @@ platformom. Pre aplikacionog DDL-a runner zahteva:
   vrednost `supabase_privileged_role` i neposredno nasleđeno `USAGE` pravo.
 - `public` vlasnika `pg_database_owner`, šest stvarnih managed Auth/Storage/
   Realtime tabela i prazne aplikacione šeme.
-- Svih osam tačnih LAB ekstenzija. Postojeća pogrešna verzija se ne menja;
-  nedostajuća se dodaje samo ako je upravo pinovana verzija stvarno raspoloživa.
+- Svih osam tačnih LAB ekstenzija. Nedostajuća se dodaje samo ako je upravo
+  pinovana verzija stvarno raspoloživa. Jedina izričita priprema postojeće
+  verzije opisana je ispod, samo za potpuno prazan lokalni Vault.
 
 | Ekstenzija | Šema | Verzija |
 | --- | --- | --- |
@@ -98,10 +101,42 @@ platformom. Pre aplikacionog DDL-a runner zahteva:
 | supabase_vault | vault |0.3.1 |
 | uuid-ossp | extensions |1.1 |
 
-Ako pinovane native arhive ne zadovoljavaju ove uslove, `platform-before.json`
+Ako pinovana platforma ne zadovoljava ove uslove, `platform-before.json`
 beleži stvarno dostupne verzije i posao staje pre DDL-a. Guard se ne menja,
 uloga se ne unapređuje i ne imitira se managed Auth običnim PostgreSQL tabelama.
 Tada se rešava konkretan platformski pin preko podržanog runtime ugovora.
+
+### Prvi stvarni kvar i uska ispravka transporta
+
+`ci/run-48887411229/` čuva originalni ZIP i svih pet izvučenih JSON dokaza sa
+SHA256. Stvarni native rezultat pokazuje PostgreSQL17.12, postgres NOSUPERUSER,
+stvarni SIGHUP supautils/inherited-role i managed tabele, ali SQL adresu i port
+NULL. Ovo ostaje **FAIL**, nezavisno od uspešnog čišćenja. Tačan CLI3.6.0 izvor
+potvrđuje da native server namerno sluša samo Unix socket iza javnog TCP proxy-ja;
+`platform/cli-3.6.0-source-review.json` vezuje četiri zvanična izvora za Git blob
+i SHA256. Managed isolation polja se ne menjaju radi prolaska guard-a.
+
+Podržani Docker runtime omogućava stvarni TCP loopback unutar DB kontejnera.
+`docker_psql.py` najpre povezuje stvarni CLI stack/project identitet sa tačnim
+lokalnim daemon-om, container ID-jem, pinovanim image-om, svim četiri Supabase
+label-a, privatnom root-key bind putanjom i stvarnim storage marker-om/volume
+subpath-om. Sadržaj root-key fajla i Docker `Config.Env` se ne čitaju.
+Pre **svake** SQL konekcije ponavlja se ta provera, pa se pokreće
+`psql -h127.0.0.1 -p5432 -U postgres -d postgres` unutar upravo tog kontejnera.
+Server readback i dalje mora imati stvarni TCP loopback i port5432. Privatni
+adapter prosleđuje lozinku samo po imenu env promenljive; postojeći HTTP driver-i
+koriste svoj `USKOCI_LOCAL_PSQL` ulaz i isti SQL/HTTP assertions. Dokazi izričito
+navode runtime `docker`; on nije označen kao CLI native runtime.
+
+Prvi artefakt je takođe pokazao instaliran Vault0.3.2 i dostupnu0.3.1.
+`platform/prepare-empty-vault-031.sql` dozvoljava isključivo ovu poznatu razliku
+na sopstvenom praznom disposable stack-u, pre instalacije aplikacije. Ponovo
+zahteva LOCAL_ONLY, stvarni loopback/PG17/postgres NOSUPERUSER/supautils i prazne
+aplikacione šeme; zaključava i proverava da su Auth, Storage i Vault prazni.
+`DROP EXTENSION ... RESTRICT` i tačan `CREATE ... VERSION '0.3.1'` čine jednu
+transakciju sa readback-om. Nema CASCADE, promene role, čitanja tajni ili hosted
+izvršavanja. Svaka spoljna zavisnost, nedostupna verzija ili nedovoljno stvarno
+pravo zaustavlja posao. To nije postupak promene verzije postojeće korisničke baze.
 
 Posle instalacije isti read-only catalog capture i isti stdlib generator
 proveravaju tačne aplikacione objekte, potpise/tela/vlasnike/ACL, kolone,
@@ -144,12 +179,16 @@ R13 load kvalifikaciju.
 
 Samo `proofs/` se objavljuje kao artefakt
 `uskoci-fresh-qualification-<tačan SHA>`, sedam dana. Raw logovi, runtime ključevi,
-catalog snimci, native home i projektni radni direktorijum ostaju privatni i
+catalog snimci, runtime home i projektni radni direktorijum ostaju privatni i
 brišu se posle uništavanja **samo ovog** verifikovanog stack-a. Čišćenje radi i
-posle neuspeha; tuđi source/stack identitet ne može biti target.
+posle neuspeha; tuđi source/stack identitet ne može biti target. Posle CLI destroy
+proverava se da ne postoji nijedan kontejner sa oba sopstvena stack/root label-a.
+Nema opšteg Docker čišćenja niti uklanjanja tuđih volume-a.
 
 `local-validation.json` razlikuje offline 24/24 admission/platform/generator
 granice, parser 6641+60 iskaza, validan CLI config i stvarnu runtime kvalifikaciju.
+To je sačuvani dokaz prvog izvora. `platform/docker-retry-local-validation.json`
+zasebno beleži provere ispravke posle stvarnog CI neuspeha; nije runtime PASS.
 Python runner i oba R01 modula imaju samo standard-library zavisnosti.
 Pglast7.25 korišćen je zasebno za lokalni parser dokaz, nije skrivena CI zavisnost.
 

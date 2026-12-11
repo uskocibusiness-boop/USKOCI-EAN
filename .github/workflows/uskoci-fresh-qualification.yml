@@ -15,7 +15,7 @@ concurrency:
   group: uskoci-fresh-qualification-${{ github.sha }}
   cancel-in-progress: false
 jobs:
-  fresh-native:
+  fresh-docker:
     if: >-
       github.repository == 'uskocibusiness-boop/USKOCI-EAN' &&
       github.ref == 'refs/heads/work/lab-integral-resume-20261211' &&
@@ -49,7 +49,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          command -v psql
+          command -v docker
+          docker --host unix:///var/run/docker.sock info --format '{{.OSType}}'
           command -v tar
           npm install --prefix "$RUNNER_TEMP/uskoci-supabase-cli" --no-audit --no-fund --save-exact supabase@3.6.0
       - name: Install and qualify the isolated current schema

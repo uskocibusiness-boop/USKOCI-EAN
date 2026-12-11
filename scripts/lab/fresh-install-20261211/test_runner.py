@@ -1,4 +1,4 @@
-"""Offline admission/disposal tests. Never a substitute for the actual native run."""
+"""Offline admission/disposal tests. Never a substitute for the actual CI run."""
 from copy import deepcopy
 import importlib.util
 import json
@@ -16,11 +16,37 @@ SHA = '1234567890abcdef1234567890abcdef12345678'
 
 
 def platform():
-    return {'database': 'postgres', 'user': 'postgres', 'address': '127.0.0.1', 'serverVersion': 170011,
+    return {'database': 'postgres', 'user': 'postgres', 'address': '127.0.0.1', 'port': 5432, 'serverVersion': 170011,
             'postgresSuperuser': False, 'publicOwner': 'pg_database_owner',
             'supautils': {'value': 'supabase_privileged_role', 'context': 'sighup'}, 'inheritedPrivilegedRole': True,
             'managed': {name: True for name in ('authUsers', 'identities', 'sessions', 'refreshTokens', 'storageObjects', 'realtimeMessages')},
             'applicationRelations': 0, 'applicationRoutines': 0}
+
+
+def docker_fixture():
+    stack = 'a' * 64
+    root = '/tmp/own-ci/supabase-home/stacks/' + stack + '/data'
+    instance = 'database'
+    namespace = 'instance-' + stack + '-' + instance
+    config = {'schemaVersion': runner.docker_psql.SCHEMA, 'containerId': 'b' * 64, 'stackId': stack,
+              'instanceId': instance, 'stackRoot': root, 'supabaseHome': '/tmp/own-ci/supabase-home',
+              'image': 'ghcr.io/supabase/cli/postgres:17.12.0.006-r0@sha256:' + 'c' * 64,
+              'daemonId': 'test-owned-local-daemon', 'docker': '/usr/bin/docker',
+              'dockerHost': 'unix:///var/run/docker.sock', 'externalHost': '127.0.0.1', 'externalPort': 22677}
+    marker = {'initialized': True, 'backend': 'docker', 'volume': 'supabase-db-fixture',
+              'namespace': namespace, 'daemonId': config['daemonId']}
+    key_source = root + '/' + instance + '/pgsodium_root.key'
+    inspect = {'Id': config['containerId'], 'Status': 'running', 'Image': config['image'], 'Labels': {
+        'com.supabase.stack': stack, 'com.supabase.instance': instance,
+        'com.supabase.stack-root': root, 'com.supabase.service': 'database'},
+        'HostMounts': [
+            {'Type': 'volume', 'Source': marker['volume'], 'Target': runner.docker_psql.DATA_TARGET,
+             'VolumeOptions': {'Subpath': namespace + '/data'}},
+            {'Type': 'bind', 'Source': key_source, 'Target': runner.docker_psql.KEY_TARGET, 'ReadOnly': True}],
+        'Mounts': [
+            {'Type': 'volume', 'Destination': runner.docker_psql.DATA_TARGET, 'RW': True},
+            {'Type': 'bind', 'Source': key_source, 'Destination': runner.docker_psql.KEY_TARGET, 'RW': False}]}
+    return config, inspect, marker
 
 
 class FreshAdmission(unittest.TestCase):
@@ -55,12 +81,92 @@ class FreshAdmission(unittest.TestCase):
             {'postgresSuperuser': True}, {'supautils': None},
             {'supautils': {'value': 'supabase_privileged_role', 'context': 'user'}},
             {'inheritedPrivilegedRole': False}, {'publicOwner': 'postgres'}, {'address': '172.17.0.2'},
+            {'port': None}, {'port': 6543}, {'address': None}, {'address': 'localhost'},
             {'serverVersion': 160011}, {'applicationRelations': 1}, {'applicationRoutines': 1},
             {'managed': {'authUsers': True}}, {'database': 'other'},
         ]
         for mutation in changes:
             with self.subTest(mutation=mutation), self.assertRaises(runner.Refused):
                 runner.admit_platform(platform() | mutation)
+
+    def test_actual_first_ci_artifact_stays_failed_for_socket_transport(self):
+        directory = HERE / 'ci/run-48887411229'
+        metadata = json.loads((directory / 'manifest.json').read_text())
+        for name, evidence in metadata['files'].items():
+            self.assertEqual(runner.sha((directory / name).read_bytes()), evidence['sha256'])
+        actual = json.loads((directory / 'platform-before.json').read_text())
+        self.assertIsNone(actual['address'])
+        self.assertIsNone(actual['port'])
+        self.assertFalse(actual['postgresSuperuser'])
+        self.assertTrue(actual['inheritedPrivilegedRole'])
+        with self.assertRaisesRegex(runner.Refused, 'FRESH_NATIVE_POSTGRES_TARGET_MISMATCH'):
+            runner.admit_platform(actual)
+        self.assertEqual(metadata['sourceSha'], 'e3869b9f961d75e595752f3ce98c42f6d06c3d54')
+        self.assertEqual(metadata['status'], 'FAILED_BEFORE_APPLICATION_DDL')
+
+    def test_actual_available_extension_fixture_admits_only_explicit_empty_vault_preparation(self):
+        actual = json.loads((HERE / 'ci/run-48887411229/platform-before.json').read_text())
+        required = json.loads((HERE / 'source/current-generation-manifest.json').read_text())['prerequisite_extensions']
+        actions = runner.extension_actions(actual, required)
+        self.assertEqual([(action, row['name']) for action, row in actions], [
+            ('create', 'pg_cron'), ('create', 'pg_net'), ('create', 'postgis'), ('prepare-empty-vault', 'supabase_vault')])
+        for mutation in ({'version': '0.3.3'}, {'schema': 'public'}):
+            changed = deepcopy(actual)
+            next(row for row in changed['extensions'] if row['name'] == 'supabase_vault').update(mutation)
+            with self.subTest(mutation=mutation), self.assertRaises(runner.Refused):
+                runner.extension_actions(changed, required)
+        changed = deepcopy(actual)
+        changed['availableExtensions'] = [row for row in actual['availableExtensions']
+            if (row['name'], row['version']) != ('supabase_vault', '0.3.1')]
+        with self.assertRaisesRegex(runner.Refused, 'FRESH_PINNED_EXTENSION_VERSION_UNAVAILABLE'):
+            runner.extension_actions(changed, required)
+
+    def test_docker_target_requires_exact_running_image_stack_instance_and_storage_mounts(self):
+        config, inspected, marker = docker_fixture()
+        result = runner.docker_psql.validate_container(config, inspected, marker)
+        self.assertEqual(result['databaseTransport'], 'DOCKER_EXEC_PSQL_TCP_127_0_0_1_5432')
+        mutations = [
+            lambda c, i, m: i.update(Id='d' * 64),
+            lambda c, i, m: i.update(Status='exited'),
+            lambda c, i, m: i.update(Image=i['Image'] + 'unreviewed'),
+            lambda c, i, m: i['Labels'].update({'com.supabase.stack': 'foreign'}),
+            lambda c, i, m: i['Labels'].update({'com.supabase.instance': 'foreign'}),
+            lambda c, i, m: i['Labels'].update({'com.supabase.stack-root': '/tmp/foreign'}),
+            lambda c, i, m: i['Labels'].update({'com.supabase.service': 'auth'}),
+            lambda c, i, m: m.update(initialized=False),
+            lambda c, i, m: m.update(namespace='foreign'),
+            lambda c, i, m: m.update(daemonId='foreign-daemon'),
+            lambda c, i, m: i['HostMounts'][0].update(Source='foreign-volume'),
+            lambda c, i, m: i['HostMounts'][0]['VolumeOptions'].update(Subpath='foreign/data'),
+            lambda c, i, m: i['HostMounts'][0].update(ReadOnly=True),
+            lambda c, i, m: i['HostMounts'][1].update(Source='/tmp/foreign/key'),
+            lambda c, i, m: i['HostMounts'][1].update(ReadOnly=False),
+            lambda c, i, m: i['Mounts'][0].update(RW=False),
+        ]
+        for index, mutate in enumerate(mutations):
+            args = deepcopy((config, inspected, marker)); mutate(*args)
+            with self.subTest(index=index), self.assertRaises(runner.docker_psql.DockerBoundaryError):
+                runner.docker_psql.validate_container(*args)
+        self.assertNotIn('Config.Env', runner.docker_psql.INSPECT_FORMAT)
+
+    def test_docker_psql_accepts_actual_driver_arguments_but_no_target_or_command_overrides(self):
+        config, _, _ = docker_fixture()
+        secret = 'ephemeral-test-password'
+        env = {'PGHOST': config['externalHost'], 'PGPORT': str(config['externalPort']),
+               'PGUSER': 'postgres', 'PGDATABASE': 'postgres', 'PGPASSWORD': secret}
+        for args in runner.docker_psql.PSQL_ARGS:
+            command = runner.docker_psql.psql_command(config, args, env)
+            self.assertIn(config['containerId'], command)
+            self.assertEqual(command[command.index('psql'):command.index('psql') + 9],
+                ['psql', '-h', '127.0.0.1', '-p', '5432', '-U', 'postgres', '-d', 'postgres'])
+            self.assertIn('PGPASSWORD', command)
+            self.assertNotIn(secret, repr(command))
+        for args in (['-h', 'remote'], ['-U', 'supabase_admin'], ['-c', 'select 1'], ['-f', 'input.sql']):
+            with self.subTest(args=args), self.assertRaises(runner.docker_psql.DockerBoundaryError):
+                runner.docker_psql.psql_command(config, args, env)
+        for mutation in ({'PGHOST': 'remote'}, {'PGPORT': '5432'}, {'PGUSER': 'supabase_admin'}, {'PGDATABASE': 'other'}):
+            with self.subTest(mutation=mutation), self.assertRaises(runner.docker_psql.DockerBoundaryError):
+                runner.docker_psql.psql_command(config, runner.docker_psql.PSQL_ARGS[0], env | mutation)
 
     def test_manifest_parity_detects_acl_shape_and_prerequest_drift(self):
         expected = {'sections': {'function_inventory': {'sha256': 'a'}}, 'sequence_options_sha256': 'b',
@@ -114,6 +220,38 @@ class FreshAdmission(unittest.TestCase):
                     current.cleanup()
                 command.assert_not_called()
             self.assertTrue((current.private / 'owner.json').exists())
+
+    def test_cleanup_removes_only_confirmed_own_docker_stack_and_checks_remaining_containers(self):
+        for remaining in ('', 'b' * 64):
+            with self.subTest(remaining=bool(remaining)), tempfile.TemporaryDirectory(prefix='uskoci-fresh-tests-') as temp:
+                current = runner.Runner(Path(temp) / 'isolated', '/does-not-run', SHA)
+                owner = {'schemaVersion': runner.SCHEMA, 'sourceSha': SHA, 'runtime': 'docker',
+                    'stackId': 'a' * 64, 'stackName': 'owned-only', 'projectRoot': str(current.project),
+                    'supabaseHome': str(current.home), 'startAttempted': True}
+                runner.write_json(current.private / 'owner.json', owner, True)
+                def cli(name, args, timeout):
+                    if name == 'stack-list':
+                        return json.dumps({'stacks': [{'name': 'owned-only', 'runtime': 'docker', 'project_root': str(current.project)}]})
+                    if name == 'stack-status':
+                        return json.dumps({'runtime': 'docker', 'identity': {'name': 'owned-only',
+                            'id': owner['stackId'], 'project_root': str(current.project)}})
+                    self.assertEqual(args, ['stack', 'destroy', '--stack', 'owned-only', '--yes'])
+                    return ''
+                with patch.object(current, 'cli_command', side_effect=cli), \
+                     patch.object(current, 'command', return_value=remaining) as readback, \
+                     patch.object(runner.shutil, 'which', return_value='/usr/bin/docker'):
+                    if remaining:
+                        with self.assertRaisesRegex(runner.Refused, 'FRESH_DOCKER_OWN_CONTAINERS_REMAIN'):
+                            current.cleanup()
+                        self.assertTrue(current.private.exists())
+                    else:
+                        current.cleanup()
+                        self.assertFalse(current.private.exists())
+                        result = json.loads((current.proofs / 'cleanup.json').read_text())
+                        self.assertEqual(result['status'], 'OWN_ISOLATED_STACK_DESTROYED')
+                    args = readback.call_args.args[1]
+                    self.assertIn('label=com.supabase.stack=' + owner['stackId'], args)
+                    self.assertIn('label=com.supabase.stack-root=' + str(current.home / 'stacks' / owner['stackId'] / 'data'), args)
 
     def test_sanitized_failures_omit_credentials_and_connection_string(self):
         jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJzeW50aGV0aWMifQ.signature'

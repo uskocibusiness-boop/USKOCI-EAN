@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "USKOCI_ISOLATED_LOCAL_RUNTIME_V1",
+  "runtime": "native",
+  "sourceSha": "e3869b9f961d75e595752f3ce98c42f6d06c3d54",
+  "stackId": "d85093d9b1bfe4e6d94e8485f0359c432d96fe19455d8d5ce049b4a7dce624c0",
+  "apiOrigin": "http://127.0.0.1:20860",
+  "databaseHost": "127.0.0.1",
+  "mailboxOrigin": "http://127.0.0.1:32742",
+  "databasePort": 22677,
+  "cliVersion": "3.6.0",
+  "lockSha256": "bc942f4db27701f1589ea399686e6d08cdd4e2372c955fe25d1e6408b82511e5",
+  "hostedProjectLinked": false
+}

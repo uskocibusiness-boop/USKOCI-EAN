@@ -1,0 +1,123 @@
+{
+  "schemaVersion": "USKOCI_WI_EXECUTABLE_RECONCILIATION_V1",
+  "date": "2026-12-11",
+  "sourceHeadAtReadback": "e33c8b0f93078679626a5b224eb99ebf99f3e830",
+  "sourceTreeChangesOutsideHead": [],
+  "scope": "Existing WI evidence reconciliation; selected local contracts only, no remote writes or new master plan",
+  "status": "LOCAL_SELECTED_117_OF_117_PASS",
+  "tests": 117,
+  "passed": 117,
+  "failed": 0,
+  "testCommand": "node --test --test-concurrency=2 scripts/wi10-account-epoch.test.cjs scripts/wi14-public-pin-key.test.cjs scripts/location-grant-failclosed.test.cjs scripts/wi16-moved-pin-public-place.test.cjs scripts/wi16-confirmed-pin-client.test.cjs scripts/wi17-exact-location-agreement-mode.test.cjs scripts/wi20-service-scope-label.test.cjs scripts/wi21-terms-version-client.test.cjs scripts/wi23-application-service-phase-a.test.cjs scripts/wi34-notification-pair.test.cjs scripts/wi34-quiet-hours-draft.test.cjs scripts/wi50-no-app-vibration.test.cjs scripts/wi51-for-me-entry.test.cjs scripts/wi53-tab-icons.test.cjs",
+  "testSources": [
+    {
+      "path": "scripts/wi10-account-epoch.test.cjs",
+      "sha256": "e2c6179d6294168f742c0d25edc1a21fc3bcfb4037230357f65baa46ae5b0362"
+    },
+    {
+      "path": "scripts/wi14-public-pin-key.test.cjs",
+      "sha256": "b6ef6ebdacbfedf3985a0f85c5fd3a7a2989ecb8a415bc24c20b1de6cf13eb0c"
+    },
+    {
+      "path": "scripts/location-grant-failclosed.test.cjs",
+      "sha256": "499a14df1a4319f36fae4cbf06b7ae0ac8aa421d530f7ba2e86007159739a840"
+    },
+    {
+      "path": "scripts/wi16-moved-pin-public-place.test.cjs",
+      "sha256": "000e10670ab30f36b882eea1fcff98989eeebb8bdf404c7095439503616f31db"
+    },
+    {
+      "path": "scripts/wi16-confirmed-pin-client.test.cjs",
+      "sha256": "f68463166aa7b053db2107e6b20a0f60a71a6b2dd1ffd15803b2ac2dcb9efe14"
+    },
+    {
+      "path": "scripts/wi17-exact-location-agreement-mode.test.cjs",
+      "sha256": "86c3b4589cf5798e120354857d5be15839e34d84dd1cb32f36f3b427d7889e51"
+    },
+    {
+      "path": "scripts/wi20-service-scope-label.test.cjs",
+      "sha256": "e7653ee21f1330793a84cf7979ae64731fd1ea480b42e42dc86e7be1cfe94218"
+    },
+    {
+      "path": "scripts/wi21-terms-version-client.test.cjs",
+      "sha256": "90a3c94acfc6cd29f77d1a7d7f08595968d1313e54f8f0f8e2fa1426e8cd916b"
+    },
+    {
+      "path": "scripts/wi23-application-service-phase-a.test.cjs",
+      "sha256": "7386237b4740834e4a2a533141258e89fe4c61e13fb7db9b34fdff0e55635786"
+    },
+    {
+      "path": "scripts/wi34-notification-pair.test.cjs",
+      "sha256": "39b6f407f77f629b39a61e1247bcee2ba5ff9539332a97b213c182c8456399a4"
+    },
+    {
+      "path": "scripts/wi34-quiet-hours-draft.test.cjs",
+      "sha256": "c01c89562e24b62ad6b5f67f19a82deedc111dbe69eb28f2f32e9deff9acdcd6"
+    },
+    {
+      "path": "scripts/wi50-no-app-vibration.test.cjs",
+      "sha256": "49122b54cf3877c6c7432a4c0bde5cf42817e07b0a976795289f5e32daac4724"
+    },
+    {
+      "path": "scripts/wi51-for-me-entry.test.cjs",
+      "sha256": "79e1c40f13ed67daf2fb2733b79b9b468641793e20730a46d3dc472a2e19c5e1"
+    },
+    {
+      "path": "scripts/wi53-tab-icons.test.cjs",
+      "sha256": "971b39e58045631dbdbb42b169cb4a3f8779b460951dccf0f6be29b781abf2af"
+    }
+  ],
+  "tap": "docs/plan/proofs/wi-current-contracts-20261211.tap",
+  "tapSha256": "2f9ce5584fcdda6d75a5f8eb40a4291954bbb8c09a4f8d41c0b8c29c5e2a36c8",
+  "updatedWorkItems": [
+    "WI-00",
+    "WI-01",
+    "WI-02",
+    "WI-03",
+    "WI-10",
+    "WI-11",
+    "WI-14",
+    "WI-15",
+    "WI-16",
+    "WI-17",
+    "WI-20",
+    "WI-21",
+    "WI-22",
+    "WI-23",
+    "WI-24",
+    "WI-30",
+    "WI-31",
+    "WI-32",
+    "WI-33",
+    "WI-34",
+    "WI-38",
+    "WI-50",
+    "WI-51",
+    "WI-53"
+  ],
+  "preservedExcludedItems": [
+    "WI-12",
+    "WI-35",
+    "WI-36",
+    "WI-37",
+    "WI-52",
+    "WI-55",
+    "WI-62",
+    "WI-70",
+    "WI-71"
+  ],
+  "unchangedAfterReview": [
+    "WI-13: hosted API exposure still needs actual platform/HTTP proof",
+    "WI-39: already explicitly partial with source/test and device boundary",
+    "WI-40: already explicitly partial with compiler/Profiler/device boundary",
+    "WI-60: no current complete64-symbol no-unused-vars proof; not promoted",
+    "WI-61: explicitly SOURCE-only completion and device boundary already present"
+  ],
+  "limits": [
+    "Not the full regression of this checkpoint",
+    "No new hosted SQL or Edge mutation",
+    "No fresh native installation or Auth/Storage/SMTP/Google/provider proof",
+    "No physical Samsung/HONOR proof",
+    "No reactivation of retired PostSave jobs or disabled application/group feature gates"
+  ]
+}

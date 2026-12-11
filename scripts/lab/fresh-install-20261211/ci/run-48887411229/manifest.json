@@ -1,0 +1,36 @@
+{
+  "schemaVersion": "USKOCI_FIRST_FRESH_NATIVE_CI_FAILURE_V1",
+  "runId": 48887411229,
+  "url": "https://github.com/uskocibusiness-boop/USKOCI-EAN/actions/runs/48887411229",
+  "sourceSha": "e3869b9f961d75e595752f3ce98c42f6d06c3d54",
+  "sourceTree": "ce9876119ef6a025e4cfaf91351d523398f90f53",
+  "status": "FAILED_BEFORE_APPLICATION_DDL",
+  "code": "FRESH_NATIVE_POSTGRES_TARGET_MISMATCH",
+  "cleanup": "OWN_ISOLATED_STACK_DESTROYED",
+  "files": {
+    "artifact.zip": {
+      "bytes": 4577,
+      "sha256": "d52fdd9ed2ac4490bd91d7aaeb5ce83692eba24c316013e42d2cf023d6934a68"
+    },
+    "cleanup.json": {
+      "bytes": 187,
+      "sha256": "e3d75033bfe6903f80bd82b05dc0ab1bcd42b2bba3aa45f3a2828ea0ab7c3391"
+    },
+    "edge-source-copy.json": {
+      "bytes": 7574,
+      "sha256": "9336a61ffdb7b903ad5be174c30496aae9c768a83947e5898bfcf845947acf2d"
+    },
+    "outcome.json": {
+      "bytes": 178,
+      "sha256": "0ff88121f597a51a3c710b3220db468e0a4b07fd24db556cbf5d8e6c847789aa"
+    },
+    "platform-before.json": {
+      "bytes": 2862,
+      "sha256": "26315e6ccfbd83743feb940987dac596b7e162be2e0ce188cc6a6fce9ec5b84a"
+    },
+    "runtime.json": {
+      "bytes": 504,
+      "sha256": "d3e04c83dea8c7148aa51b7e25860e5ffeedda65b18eabc98374c99d26f405f9"
+    }
+  }
+}
