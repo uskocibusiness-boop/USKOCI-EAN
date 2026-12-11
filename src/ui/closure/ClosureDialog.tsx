@@ -64,32 +64,32 @@ export function ClosureDialog({ onClose, closeRequestRef }: { onClose: () => voi
   }
   // Reading an intent can finish it, and finishing one reads the next saved intent: one loop instead of two functions that
   // call each other (WI-40: the compiler does not rewrite hoisted mutual references). The steps are the ones they took.
-  async function followIntent(first: ClosureIntent, token: object, knownRefusal: boolean, finishFirst: boolean) {
+  async function followIntent(first: ClosureIntent, token: object, knownRefusal: boolean, finishFirst: boolean): Promise<string | null> {
     let i = first, refusal = knownRefusal, finishing = finishFirst;
     while (true) {
       if (!finishing) {
         if (i.kind === 'START') {
-          const result = await closureExecutionClientService.read(i.clientRequestId, owner); if (!live(token)) return;
-          if (!result.ok) { setMessage(result.poruka); return; }
+          const result = await closureExecutionClientService.read(i.clientRequestId, owner); if (!live(token)) return null;
+          if (!result.ok) { setMessage(result.poruka); return null; }
           if (!(!result.podatak.found && refusal)) {
             setAbsent(!result.podatak.found); setState(result.podatak.execution);
             setMessage(result.podatak.found ? '' : closureUnconfirmedCopy.START);
-            return;
+            return result.podatak.found ? null : i.clientRequestId;
           }
         } else {
-          const result = await accountClosureClientService.readReceipt(i.clientRequestId, owner); if (!live(token)) return;
-          if (!result.ok) { setMessage(result.poruka); return; }
-          if (!result.podatak.found && !refusal) { setAbsent(true); setMessage(closureUnconfirmedCopy.PREPARE); return; }
+          const result = await accountClosureClientService.readReceipt(i.clientRequestId, owner); if (!live(token)) return null;
+          if (!result.ok) { setMessage(result.poruka); return null; }
+          if (!result.podatak.found && !refusal) { setAbsent(true); setMessage(closureUnconfirmedCopy.PREPARE); return i.clientRequestId; }
         }
       }
       // Finishing: clear this intent, then read the one a different dialog may have saved.
-      if (!live(token)) return;
-      await closureIntentJournal.clear(i.accountId, i.clientRequestId, () => live(token)); if (!live(token)) return;
+      if (!live(token)) return null;
+      await closureIntentJournal.clear(i.accountId, i.clientRequestId, () => live(token)); if (!live(token)) return null;
       // A different dialog may have saved another intent. Clearing this key is
       // not permission to discard its successor or to start a new command.
-      const pending = await closureIntentJournal.load(i.accountId); if (!live(token)) return;
+      const pending = await closureIntentJournal.load(i.accountId); if (!live(token)) return null;
       setIntent(pending); setAbsent(false); setReview(null); setState(null);
-      if (!pending) { await readReview(token); return; }
+      if (!pending) { await readReview(token); return null; }
       i = pending; refusal = false; finishing = false;
     }
   }
@@ -175,12 +175,10 @@ export function ClosureDialog({ onClose, closeRequestRef }: { onClose: () => voi
   const refresh = () => { if (!live(visit)) return; retireQuestion(); return run(async token => { setReview(null); await restore(token); }, 'refresh'); };
   const retry = () => run(async token => {
     if (!intent || !absent) return;
-    await readIntent(intent, token); if (!live(token)) return;
-    // A read immediately before replay might now find the receipt. Never rely on
-    // stale React state; read again and submit only when this exact key is absent.
-    const known = intent.kind === 'START' ? await closureExecutionClientService.read(intent.clientRequestId, owner)
-      : await accountClosureClientService.readReceipt(intent.clientRequestId, owner);
-    if (!live(token) || !known.ok || known.podatak.found) return;
+    // Reconcile this exact key immediately before replay. The result of that
+    // read is enough; repeating it adds a second network round trip.
+    const absentKey = await readIntent(intent, token);
+    if (!live(token) || absentKey !== intent.clientRequestId) return;
     await send(intent, token);
   }, 'retry');
   const logout = () => run(async token => { if (!live(token)) return; await authClientService.signOutLocal(owner); }, 'logout');
