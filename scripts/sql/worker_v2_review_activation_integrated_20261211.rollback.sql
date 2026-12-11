@@ -27,7 +27,7 @@ BEGIN
     ('public.rpc_prepare_worker_ai_review_taxonomy(uuid,integer,boolean)','10376e73f6d2701df821f38deddc7b9e','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}'),
     ('public.rpc_prepare_worker_ai_review_taxonomy_confirmed(uuid,integer,boolean,jsonb)','460e12a3514f75d0c28bf49c1da66cab','{postgres=X/postgres,service_role=X/postgres}'),
     ('private.complete_worker_profile_v1(uuid,uuid,text)','82e7dcdfc1a132240aa69b83379b3c7b','{postgres=X/postgres}'),
-    ('public.rpc_save_worker_ai_review(uuid,text,uuid)','00c812fcf5192157599ee5283914498d','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}'),
+    ('public.rpc_save_worker_ai_review(uuid,text,uuid)','22207ca7c6a27c9d46c1a166acc45a90','{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}'),
     ('public.rpc_worker_service_from_application(uuid,uuid,uuid,integer,boolean,text[],text,integer,uuid,text)','367686db733e13cba69a6e7245da8be3','{postgres=X/postgres,authenticated=X/postgres}')
   ) AS rows(signature,definition_md5,acl) LOOP
     IF NOT EXISTS(SELECT 1 FROM pg_proc p WHERE p.oid=to_regprocedure(expected.signature)

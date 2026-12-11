@@ -84,7 +84,9 @@ async function fixture() {
         IF $1->>'schema' IS DISTINCT FROM 'CATALOG_CAPTURE_V2'
           OR $2 IS DISTINCT FROM 'WORKER_CAPABILITY'
           OR $1#>>'{proposals,0,categoryId}' IS DISTINCT FROM '${category}'
-          OR $3#>>'{0,mode}' IS DISTINCT FROM 'REMOTE' THEN
+          OR $3#>>'{0,mode}' IS DISTINCT FROM 'REMOTE'
+          OR (SELECT catalog_version FROM private.work_taxonomy_control WHERE singleton) < ($1->>'catalogVersion')::bigint
+          OR NOT EXISTS(SELECT 1 FROM private.work_taxonomy_categories WHERE id='${category}'::uuid AND state='ESTABLISHED') THEN
           RAISE EXCEPTION 'BAD_TYPED_CAPTURE';
         END IF;
         INSERT INTO private.validate_calls VALUES($3);
@@ -181,6 +183,30 @@ test('V2 Save is atomic and replays only its signed V2 binding', async () => {
     await assert.rejects(save(db), /WORKER_CAPACITY_REVIEW_REQUIRED/,
       'receipt replay still requires the committed V2 binding');
     assert.equal(await count(db, 'commit_calls'), 1);
+  } finally { await db.close(); }
+});
+
+test('an unrelated catalog version increase preserves a valid signed Worker Save',async()=>{
+  const db=await fixture();
+  try {
+    await db.exec(saveDefinition);
+    await db.exec('UPDATE private.work_taxonomy_control SET catalog_version=2');
+    const receipt=await save(db);
+    assert.equal(receipt.authoritative,true);
+    assert.equal(await count(db,'validate_calls'),1);
+    assert.equal(await count(db,'worker_ai_saves'),1);
+  } finally { await db.close(); }
+});
+
+test('a changed referenced catalog identity still blocks Worker Save',async()=>{
+  const db=await fixture();
+  try {
+    await db.exec(saveDefinition);
+    await db.exec("UPDATE private.work_taxonomy_control SET catalog_version=2");
+    await db.query("INSERT INTO private.work_taxonomy_categories VALUES($1,'ESTABLISHED','ROOT')",[other]);
+    await db.query("UPDATE private.work_taxonomy_categories SET state='RETIRED' WHERE id=$1",[category]);
+    await assert.rejects(save(db),/BAD_TYPED_CAPTURE/);
+    assert.equal(await count(db,'worker_ai_saves'),0);
   } finally { await db.close(); }
 });
 
