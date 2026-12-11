@@ -127,6 +127,12 @@ export function createDiscoveryV1RouteCoordinator(transport:DiscoveryV1OwnerTran
       binding.onOptionalState();
     }).catch(()=>{});
   };
+  const refreshSelectedPlaceInBackground=(g:number,chosen:number)=>{
+    if(!current(g)||chosen!==selections)return;
+    void screen.refreshSelectedPlace().then(result=>{
+      if(current(g)&&chosen===selections&&result.kind==='applied')binding.onOptionalState();
+    }).catch(()=>{});
+  };
 
   async function open(next:MarketplaceView,pageLimit=50,restoringPages=false){
     if(!active)return {kind:'stale' as const,snapshot:snapshot()};
@@ -207,6 +213,7 @@ export function createDiscoveryV1RouteCoordinator(transport:DiscoveryV1OwnerTran
       if(screen.chosenKey()===null){selectedMarkerKey=null;routeView={...routeView,selectedId:null,selectedPlace:null};}
       refreshOverlayInBackground(g);
       refreshSelectedExactInBackground(g,chosen);
+      refreshSelectedPlaceInBackground(g,chosen);
     }
     return {kind:result.kind,snapshot:snapshot()};
   }
@@ -300,8 +307,9 @@ export function createDiscoveryV1RouteCoordinator(transport:DiscoveryV1OwnerTran
         routeView={...routeView,selectedId:null,selectedPlace:pointKey(marker.point),sheet:'peek'};
       else throw new Error('DISCOVERY_V1_ROUTE_SELECTION_KIND_DRIFT');
       selectedMarkerKey=marker.key;
-      // A MAP accepted during this first exact read invalidated its price proof. Recheck only after the tap owns the route key.
+      // A newer PAGE/MAP accepted during the first pin read may invalidate its proof. Recheck only after the tap owns the route key.
       refreshSelectedExactInBackground(g,selections);
+      refreshSelectedPlaceInBackground(g,selections);
     }else{
       if(routeView)routeView={...routeView,selectedId:null,selectedPlace:null};
       selectedMarkerKey=null;
@@ -353,6 +361,7 @@ export function createDiscoveryV1RouteCoordinator(transport:DiscoveryV1OwnerTran
         if(existing.sliceKey!==discoveryV1OverlaySliceKey(window)||existing.errors.relations||existing.errors.profiles)
           refreshOverlayInBackground(g);
         refreshSelectedExactInBackground(g,chosen);
+        refreshSelectedPlaceInBackground(g,chosen);
       }
       return {kind:result.kind,snapshot:snapshot()};
     }finally{if(current(g))loadingMore=false;}
@@ -390,8 +399,9 @@ export function createDiscoveryV1RouteCoordinator(transport:DiscoveryV1OwnerTran
     if(!active)return false;
     // The profiles it already holds are kept (the warm window is minutes): what is asked again is the account's own relations, and the profiles it does not know.
     binding=next;attached=true;refreshOverlayInBackground(generation,{reuseProfiles:true});
-    // Suspend retires exact price proof; a warm card rechecks without delaying the saved map, list or gestures.
+    // Suspend retires the card's price proof; a warm card rechecks without delaying the saved map, list or gestures.
     refreshSelectedExactInBackground(generation,selections);
+    refreshSelectedPlaceInBackground(generation,selections);
     return true;
   };
   /** A detached coordinator whose picture can be shown again without a read: whole, and of the same search intent as the view the next screen would open (sheet, offset, camera and selection are not intent). */

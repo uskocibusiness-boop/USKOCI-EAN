@@ -88,6 +88,7 @@ export function createDiscoveryV1ScreenSession(transport: DiscoveryV1OwnerTransp
   const owner=createDiscoveryV1Owner(transport,isCurrent);
   let view:MarketplaceView|null=null, peek:DiscoveryV1Peek|null=null, exactTaskId:string|null=null, verifiedPlaceKey:string|null=null, selectionSequence=0, priceGeneration=0;
   let pendingTaskSelection:number|null=null;
+  let pendingPlaceSelection:number|null=null, placeRefreshPending:string|null=null;
   /** The public row the TASK card shows (PAGE and EXACT_PUBLIC return the same item): its id and revision own the price proof. */
   let peekWire:DiscoveryV1Item|null=null;
   let listSequence=0,mapGeneration=0,mapSequence=0,mapRead:DiscoveryV1MapRead={loading:false,error:null};
@@ -156,7 +157,10 @@ export function createDiscoveryV1ScreenSession(transport: DiscoveryV1OwnerTransp
       return;
     }
     const shown=new Map(shownPeek.items.map(item=>[item.id,item.revision] as const));
-    if(rows.some(row=>shown.has(row.id)&&shown.get(row.id)!==row.revision))verifiedPlaceKey=null;
+    if(rows.some(row=>shown.has(row.id)&&shown.get(row.id)!==row.revision)){
+      priceGeneration++;
+      verifiedPlaceKey=null;
+    }
   };
 
   /** A retry belongs to this traversal and latest viewport. A stale seed cannot launch its second MAP over a newer viewport. */
@@ -278,7 +282,9 @@ export function createDiscoveryV1ScreenSession(transport: DiscoveryV1OwnerTransp
 
   async function selectMarker(marker:DiscoveryV1MapMarker):Promise<DiscoveryV1SelectionResult>{
     const selection=++selectionSequence, priceReadGeneration=priceGeneration;
-    pendingTaskSelection=marker.kind==='TASK'?selection:null;exactTaskId=null;verifiedPlaceKey=null;owner.clearSelectionReads();
+    pendingTaskSelection=marker.kind==='TASK'?selection:null;
+    pendingPlaceSelection=marker.kind==='PLACE'?selection:null;
+    exactTaskId=null;verifiedPlaceKey=null;owner.clearSelectionReads();
     if(marker.kind==='CLUSTER'){peek=null;chosen=null;return {kind:'CLUSTER',bounds:[...marker.memberBounds] as PublicBounds};}
     chosen=marker;
     // The choice did not stand (nothing to show for it): it is no longer the chosen bucket.
@@ -314,20 +320,42 @@ export function createDiscoveryV1ScreenSession(transport: DiscoveryV1OwnerTransp
     const here=key?rows.filter(row=>row.pin&&pointKey(row.pin)===key):[];
     const known=here.length>0&&here.length===marker.taskCount?here:null;
     if(known){peek={kind:'PLACE',point:{...marker.point},items:discoveryV1Opportunities(known),totalCount:marker.taskCount};if(priceReadGeneration===priceGeneration)verifiedPlaceKey=key;}
-    let result;
-    try{result=await owner.firstMembers(marker.point,50);}
-    catch(error){
-      if(selection!==selectionSequence||!isCurrent()) return {kind:'stale'};
-      if(known) return {kind:'PLACE',applied:true};
-      failed();throw error;
-    }
-    if(selection!==selectionSequence||!isCurrent()||result.kind==='stale') return {kind:'stale'};
-    if(result.kind!=='applied'){if(!known){peek=null;failed();}return {kind:'PLACE',applied:!!known};}
-    // POINT_MEMBERS counts the entire filtered place; its bounded rows are only a preview. The live count may change even when those rows do not.
-    if(!known||result.value.counts.listed!==marker.taskCount||JSON.stringify(result.value.items)!==JSON.stringify(known))
+    try{
+      let result;
+      try{result=await owner.firstMembers(marker.point,50);}
+      catch(error){
+        if(selection!==selectionSequence||!isCurrent()) return {kind:'stale'};
+        if(known) return {kind:'PLACE',applied:true};
+        failed();throw error;
+      }
+      if(selection!==selectionSequence||!isCurrent()||result.kind==='stale') return {kind:'stale'};
+      if(result.kind!=='applied'){if(!known){peek=null;failed();}return {kind:'PLACE',applied:!!known};}
+      // POINT_MEMBERS counts the entire filtered place; its bounded rows are only a preview. The live count may change even when those rows do not.
+      if(!known||result.value.counts.listed!==marker.taskCount||JSON.stringify(result.value.items)!==JSON.stringify(known))
+        peek={kind:'PLACE',point:{...marker.point},items:discoveryV1Opportunities(result.value.items),totalCount:result.value.counts.listed};
+      if(priceReadGeneration===priceGeneration) verifiedPlaceKey=key;
+      return {kind:'PLACE',applied:true};
+    }finally{if(pendingPlaceSelection===selection)pendingPlaceSelection=null;}
+  }
+
+  /** A newer PAGE member revision invalidates the open place card's proof. Re-read its bounded members without replacing the list or map. */
+  async function refreshSelectedPlace(){
+    const marker=chosen,shown=peek;
+    if(marker?.kind!=='PLACE'||shown?.kind!=='PLACE'||verifiedPlaceKey!==null
+      ||pendingPlaceSelection===selectionSequence) return {kind:'noop' as const};
+    const selection=selectionSequence,generation=priceGeneration,flight=`${selection}:${generation}`;
+    if(placeRefreshPending===flight)return {kind:'noop' as const};
+    placeRefreshPending=flight;
+    try{
+      let result;
+      try{result=await owner.firstMembers(marker.point,50);}
+      catch{return {kind:'failed' as const};}
+      if(selection!==selectionSequence||generation!==priceGeneration||!isCurrent()||result.kind==='stale') return {kind:'stale' as const};
+      if(result.kind!=='applied')return {kind:'failed' as const};
       peek={kind:'PLACE',point:{...marker.point},items:discoveryV1Opportunities(result.value.items),totalCount:result.value.counts.listed};
-    if(priceReadGeneration===priceGeneration) verifiedPlaceKey=key;
-    return {kind:'PLACE',applied:true};
+      verifiedPlaceKey=pointKey(marker.point);
+      return {kind:'applied' as const};
+    }finally{if(placeRefreshPending===flight)placeRefreshPending=null;}
   }
 
   /** Recheck retained TASK terms after a newer PAGE/MAP. It never delays those reads or takes ownership from a newer tap. */
@@ -366,5 +394,5 @@ export function createDiscoveryV1ScreenSession(transport: DiscoveryV1OwnerTransp
   const suspend=()=>{selectionSequence++;listSequence++;mapGeneration++;mapSequence++;mapRead={...mapRead,loading:false};exactTaskId=null;verifiedPlaceKey=null;owner.suspend();};
   const retire=()=>{selectionSequence++;listSequence++;mapGeneration++;mapSequence++;mapRetry=null;mapRead={loading:false,error:null};peek=null;peekWire=null;exactTaskId=null;verifiedPlaceKey=null;chosen=null;view=null;owner.retire();pageMade=null;mapMade=null;placesMade=null;};
 
-  return {open,settleMap,refreshMap,retryMap,showPoint,showAll,selectMarker,refreshSelectedExact,nextPage,nextMembers,queryPlaces,nextPlaces,clearPeek,peekNow,chosenKey,suspend,retire,snapshot};
+  return {open,settleMap,refreshMap,retryMap,showPoint,showAll,selectMarker,refreshSelectedExact,refreshSelectedPlace,nextPage,nextMembers,queryPlaces,nextPlaces,clearPeek,peekNow,chosenKey,suspend,retire,snapshot};
 }
