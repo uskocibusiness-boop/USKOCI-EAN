@@ -1704,7 +1704,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
         onOpen={openItem} onShowPlace={showPlace} onClose={clearSelection}
         onHeight={next => setCardHeight(current => current === next ? current : next)} /> : null}
     </View>
-    {panel ? <DiscoverySearchPanel blurTarget={searchBlurTarget} items={items} view={view} mine={relations?.owned} now={now} mapArea={view.viewport?.bounds ?? null}
+    {panel ? <DiscoverySearchPanel key={props.scopeKey} blurTarget={searchBlurTarget} items={items} view={view} mine={relations?.owned} now={now} mapArea={view.viewport?.bounds ?? null}
       mode={panel} reduced={reduced} readiness={readiness} p6Search={props.p6Seam?.search} recent={recents.items}
       placeScopeKey={props.scopeKey} appliedMapPlace={appliedMapPlace} onCenterPlace={centerOnConfirmedPlace} onOpenSearch={() => setPanel('search')}
       onApply={apply} onClose={() => setPanel(null)} onOpenTask={openItem} /> : null}
