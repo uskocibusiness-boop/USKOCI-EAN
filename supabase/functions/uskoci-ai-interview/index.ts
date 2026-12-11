@@ -12,7 +12,6 @@ import { createProvisionalTextRelay, provisionalUserEvidence } from '../_shared/
 // GEMINI_API_KEY / SUPABASE_SERVICE_ROLE_KEY to Expo, source or logs.
 
 import {
-  LEGACY_FACT_SCHEMA_V1,
   NEED_FACT_SCHEMA_V2,
   NEED_FACT_V2_DEFINITIONS,
   AI_PROPOSABLE_NEED_FACT_V2_KEYS,
@@ -65,11 +64,6 @@ const corsHeaders = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
-const LEGACY_FACT_KEYS = [
-  'naslov', 'opis', 'kategorija', 'datum', 'vreme',
-  'polaziste', 'odrediste', 'osoba', 'vozilo', 'uslovi',
-] as const;
-const legacyFactKeySet = new Set<string>(LEGACY_FACT_KEYS);
 // Retired requirements stay readable in historical NEED_FACT_V2 documents, but
 // a new interview may only propose conditions the current product enforces.
 // Keep the old deployed writer compatible until the candidate registry/review RPC
@@ -77,9 +71,8 @@ const legacyFactKeySet = new Set<string>(LEGACY_FACT_KEYS);
 export const INTERVIEW_NEED_FACT_V2_KEYS = AI_PROPOSABLE_NEED_FACT_V2_KEYS.filter(key => key !== 'need.required_licenses');
 const interviewFactKeySet = new Set<string>(INTERVIEW_NEED_FACT_V2_KEYS);
 // Manual form witnesses remain in the full registry, but are neither AI input
-// nor AI proposals. Keep legacy context during the existing schema transition.
-const AI_CONTEXT_FACT_KEYS = [...LEGACY_FACT_KEYS, ...INTERVIEW_NEED_FACT_V2_KEYS];
-const aiContextFactKeySet = new Set<string>(AI_CONTEXT_FACT_KEYS);
+// nor AI proposals.
+const aiContextFactKeySet = new Set<string>(INTERVIEW_NEED_FACT_V2_KEYS);
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const PRICE_MODES = new Set(['MY_PRICE', 'OFFERS']);
 const PRICE_BASES = new Set(['TOTAL', 'PER_PERSON', 'HOURLY']);
@@ -93,7 +86,6 @@ const SCHEDULE_KINDS = new Set([
 ]);
 const GEOGRAPHY_MODES = new Set(['STATIONARY', 'POINT_TO_POINT', 'MULTI_STOP', 'AREA_BASED', 'REMOTE']);
 
-type FactSchemaVersion = typeof LEGACY_FACT_SCHEMA_V1 | typeof NEED_FACT_SCHEMA_V2;
 type ParsedTurn = {
   safety: 'ALLOW' | 'CLARIFY' | 'REVIEW' | 'BLOCK';
   assistantMessage: string;
@@ -259,7 +251,7 @@ const sameUuid = (value: unknown, expected: string) => isUuid(value) && value.to
 // list. Never the thrown text. A JSON parse error quotes the provider output it choked on, a runtime
 // network error quotes its request, and a text that is merely shaped like one of our names proves
 // nothing about where it came from. A name that is not listed is logged as UNKNOWN.
-const OWN_FAILURE_NAMES = new Set([AI_CREDITS_UNAVAILABLE, 'AI_CLAIM_INVALID', 'AI_CONTEXT_INVALID', 'AI_CONTEXT_TOO_LARGE', 'AI_LEGACY_PERSIST_FAILED',
+const OWN_FAILURE_NAMES = new Set([AI_CREDITS_UNAVAILABLE, 'AI_CLAIM_INVALID', 'AI_CONTEXT_INVALID', 'AI_CONTEXT_TOO_LARGE',
   'AI_MANUAL_ONLY_FACT_REJECTED', 'AI_PAYLOAD_EMPTY', 'AI_PAYLOAD_TOO_LARGE', 'AI_PRICE_RETRACTION_CONFLICT', 'AI_STREAM_INCOMPLETE',
   'AI_STREAM_INVALID', 'AI_STREAM_REJECTED', 'AI_STREAM_STOPPED', 'AI_STREAM_TOO_LARGE', 'AI_STREAM_UNAVAILABLE',
   'AI_TEST_ACCOUNTING_UNCONFIRMED', 'AI_TEST_BUDGET_UNAVAILABLE', 'AI_TRANSPORT_STOPPED', 'AI_TURN_RECEIPT_INVALID', 'AI_V2_FACT_INVALID', 'AI_V2_OUTPUT_INVALID',
@@ -412,33 +404,6 @@ async function postgrest(
       ...(init.headers ?? {}),
     },
   });
-}
-
-function legacyProviderSchema() {
-  return {
-    type: 'OBJECT',
-    additionalProperties: false,
-    properties: {
-      safety: { type: 'STRING', enum: ['ALLOW', 'CLARIFY', 'REVIEW', 'BLOCK'] },
-      assistantMessage: { type: 'STRING' },
-      facts: {
-        type: 'ARRAY',
-        maxItems: 10,
-        items: {
-          type: 'OBJECT',
-          additionalProperties: false,
-          properties: {
-            key: { type: 'STRING', enum: LEGACY_FACT_KEYS },
-            value: { type: 'STRING' },
-            confidence: { type: 'NUMBER', minimum: 0, maximum: 1 },
-            evidence: { type: 'STRING' },
-          },
-          required: ['key', 'value', 'confidence', 'evidence'],
-        },
-      },
-    },
-    required: ['safety', 'assistantMessage', 'facts'],
-  };
 }
 
 // A description is part of the exact frozen provider schema, so recovery never
@@ -609,16 +574,6 @@ function commonInstruction() {
   ];
 }
 
-function legacyInstruction(activeFacts: any[], timeContext: ServerTimeContext) {
-  return [
-    'Vi ste USKOČI razgovorni AI asistent koji vodi korisnika kroz unos jednog Zadatka.',
-    ...commonInstruction(),
-    'Iz NAJNOVIJE poruke izdvojite samo podržane legacy činjenice.',
-    'evidence mora biti kratak doslovan isečak najnovije korisnikove poruke.',
-    needRuntimeContext(activeFacts, timeContext),
-  ].join(' ');
-}
-
 function v2Instruction(activeFacts: any[], timeContext: ServerTimeContext, includeRuntime = true, mixedExecution = false) {
   // Only model-relevant type/requirement information; mobile labels and repeated
   // property names are not part of the conversation instruction.
@@ -669,32 +624,11 @@ function rejectManualOnlyFacts(parsed: any): void {
   for (const fact of Array.isArray(parsed?.facts) ? parsed.facts : []) {
     const key = typeof fact?.key === 'string' ? fact.key : '';
     if (isNeedFactV2Key(key) && !interviewFactKeySet.has(key)) {
-      // Reject the entire turn before any writer, including BLOCK and legacy
-      // replies; silently dropping this fact would still persist the response.
+      // Reject the entire turn before any writer, including BLOCK replies;
+      // silently dropping this fact would still persist the response.
       throw new Error('AI_MANUAL_ONLY_FACT_REJECTED');
     }
   }
-}
-
-function parseLegacyOutput(parsed: any): ParsedTurn {
-  rejectManualOnlyFacts(parsed);
-  const safety = parseSafety(parsed?.safety);
-  const assistantMessage = typeof parsed?.assistantMessage === 'string'
-    ? parsed.assistantMessage.trim().slice(0, 1200)
-    : '';
-  if (!assistantMessage) throw new Error('ASSISTANT_MESSAGE_MISSING');
-  const proposals: Array<Record<string, unknown>> = [];
-  if (safety !== 'BLOCK') {
-    for (const fact of Array.isArray(parsed?.facts) ? parsed.facts : []) {
-      const key = typeof fact?.key === 'string' ? fact.key : '';
-      const value = typeof fact?.value === 'string' ? fact.value.trim().slice(0, 2000) : '';
-      const evidence = typeof fact?.evidence === 'string' ? fact.evidence.trim().slice(0, 500) : '';
-      const confidence = Number(fact?.confidence);
-      if (!legacyFactKeySet.has(key) || !value || !evidence || !Number.isFinite(confidence)) continue;
-      proposals.push({ key, value, confidence: Math.max(0, Math.min(1, confidence)), evidence });
-    }
-  }
-  return { safety, assistantMessage, proposals };
 }
 
 function valueMatchesType(valueType: string, value: unknown): boolean {
@@ -1012,7 +946,6 @@ function rejectedGeographyReply(turn: ParsedTurn): { assistantMessage: string; n
 async function callGemini(
   key: string,
   model: string,
-  schemaVersion: FactSchemaVersion,
   history: any[],
   activeFacts: any[],
   text: string,
@@ -1105,31 +1038,30 @@ async function callGemini(
   contents.push({ role: 'user', parts: userParts });
   // Stable rules precede private per-turn data. This permits provider prefix
   // caching without sharing application context or trusting stale catalog data.
-  const instruction = schemaVersion === NEED_FACT_SCHEMA_V2 ? v2Instruction(activeFacts, timeContext, false, mixedExecution) : legacyInstruction(activeFacts, timeContext);
+  const instruction = v2Instruction(activeFacts, timeContext, false, mixedExecution);
   const stableParts = [{ text: instruction }, { text: serviceExecutionInstruction('NEED_SERVICE', mixedExecution) }];
   const runtimeParts = [
-    ...(schemaVersion === NEED_FACT_SCHEMA_V2 ? [{text:needRuntimeContext(activeFacts,timeContext)},{text:needProcessState(activeFacts,timeContext,placeState)},
-      {text:needFinishContext(activeFacts)}].filter(part=>part.text) : []),
+    {text:needRuntimeContext(activeFacts,timeContext)},
+    {text:needProcessState(activeFacts,timeContext,placeState)},
+    {text:needFinishContext(activeFacts)},
     ...(clarificationHint?.ambiguityPrompt ? [{
       text: `Ranije je nedostajalo razjašnjenje: „${clarificationHint.ambiguityPrompt}“. Najpre proveri da li ga je korisnik već dao u ovoj poruci. Pitaj samo ako ta poslovna činjenica još nedostaje.`,
     }] : []),
     ...(locationContext ? [{ text: locationInstruction(locationContext) }] : []),
     // Request-local: exact unchanged identity can be rebound by the server;
     // semantic decisions and actual corrections still belong to the provider.
-    ...(singlePass && schemaVersion === NEED_FACT_SCHEMA_V2 ? [{ text: needClassificationReminder(
+    ...(singlePass ? [{ text: needClassificationReminder(
       activeFacts.find((f: any) => f.fact_key === 'need.category' && f.status !== 'UNKNOWN')?.fact_value,
       taskTaxonomyMode(activeFacts.find((f: any) => f.fact_key === 'need.task_geography' && f.status !== 'UNKNOWN')?.fact_value),
       singlePass.catalog, !clarificationHint?.ambiguityPrompt, priorClassification) }]
       .filter(part => part.text) : []),
-  ];
+  ].filter(part => part.text);
   // Stable system instruction is 100% invariant across turns to maximize Google TPU prefix caching.
   const stableSystemParts = [
     ...stableParts,
     ...(singlePass ? [{text:singlePassTaxonomyInstruction(singlePass.catalog,'NEED_SERVICE',mixedExecution)}] : []),
   ];
-  const factSchema = schemaVersion === NEED_FACT_SCHEMA_V2
-    ? (locationContext ? locationProviderSchema(v2ProviderSchema(maxProposals,mixedExecution)) : v2ProviderSchema(maxProposals,mixedExecution))
-    : legacyProviderSchema();
+  const factSchema = locationContext ? locationProviderSchema(v2ProviderSchema(maxProposals,mixedExecution)) : v2ProviderSchema(maxProposals,mixedExecution);
   const responseSchema = singlePass ? withSinglePassTaxonomySchema(factSchema,singlePass.catalog) : factSchema;
   // Cache only role-wide instructions and the versioned catalog. User history,
   // facts, location and time remain request-local and are never stored in cache.
@@ -1210,7 +1142,7 @@ payloadBody = JSON.stringify({
   const raw = geminiText(payload);
   if (!raw) throw new Error('PROVIDER_OUTPUT_MISSING');
   const parsed = JSON.parse(raw);
-  return schemaVersion === NEED_FACT_SCHEMA_V2 ? parseOutput(parsed) : parseLegacyOutput(parsed);
+  return parseOutput(parsed);
 }
 
 function sameFactValue(left: unknown, right: unknown): boolean {
@@ -1903,22 +1835,21 @@ Deno.serve(async (req: Request) => {
     const rows = conversationQuery.data;
     if (!Array.isArray(rows) || rows.length !== 1 || !sameUuid(rows[0]?.id, conversationId) || !sameUuid(rows[0]?.account_id, accountId))
       return response(404, { code: 'CONVERSATION_NOT_FOUND', message: 'Nacrt nije dostupan ovom nalogu.' });
-    const schemaVersion: FactSchemaVersion = rows[0].fact_schema_version === NEED_FACT_SCHEMA_V2 ? NEED_FACT_SCHEMA_V2 : LEGACY_FACT_SCHEMA_V1;
-    if (schemaVersion === NEED_FACT_SCHEMA_V2) {
-      const allowedKeys = pinMode ? ['mode', 'conversationId', 'locationRevision']
-        : recoveryMode ? ['mode', 'conversationId', 'clientRequestId'] : locationMode
-        ? ['mode', 'conversationId', 'text', 'clientRequestId', 'locationContext']
-        : ['conversationId', 'text', 'clientRequestId', ...(imageBase64 ? ['imageBase64', 'imageMime'] : [])];
-      if (!exact(body, allowedKeys) || (!pinMode && !isUuid(body.clientRequestId)))
-        return response(400, { code: 'CLIENT_REQUEST_ID_INVALID', message: 'Ponovo otvorite unos pre slanja.' });
-      if (!pinMode) requestId = body.clientRequestId.toLowerCase();
-    } else if (!exact(body, ['conversationId', 'text']) || rows[0].status !== 'OPEN') {
-      return response(409, { code: 'CONVERSATION_NOT_OPEN', message: 'Ovaj razgovor više nije otvoren.' });
-    }
+    // Historical V1 conversations have no V2 attempt/receipt identity. They
+    // cannot reach the paid provider or an obsolete parallel writer.
+    if (rows[0].fact_schema_version !== NEED_FACT_SCHEMA_V2)
+      return response(409, { code: 'CONVERSATION_SCHEMA_RETIRED', message: 'Otvorite novi razgovor za zadatak.' });
+    const allowedKeys = pinMode ? ['mode', 'conversationId', 'locationRevision']
+      : recoveryMode ? ['mode', 'conversationId', 'clientRequestId'] : locationMode
+      ? ['mode', 'conversationId', 'text', 'clientRequestId', 'locationContext']
+      : ['conversationId', 'text', 'clientRequestId', ...(imageBase64 ? ['imageBase64', 'imageMime'] : [])];
+    if (!exact(body, allowedKeys) || (!pinMode && !isUuid(body.clientRequestId)))
+      return response(400, { code: 'CLIENT_REQUEST_ID_INVALID', message: 'Ponovo otvorite unos pre slanja.' });
+    if (!pinMode) requestId = body.clientRequestId.toLowerCase();
     serviceRoleKey = readSupabaseServiceKey(name => Deno.env.get(name)) ?? '';
     if (!serviceRoleKey) return response(500, { code: 'SERVER_CONFIG_ERROR', message: 'Serverska konfiguracija nije dostupna.' });
     if (pinMode) {
-      if (schemaVersion !== NEED_FACT_SCHEMA_V2 || rows[0].status !== 'OPEN')
+      if (rows[0].status !== 'OPEN')
         return response(409, { code: 'PIN_EVENT_STALE' });
       const outcome = await confirmedPinEvent({ rpc, supabaseUrl, serviceRoleKey, accountId, conversationId,
         revision: body.locationRevision, apiKey: Deno.env.get('GEMINI_API_KEY') ?? '',
@@ -1932,7 +1863,7 @@ Deno.serve(async (req: Request) => {
     }
     let history: any[], activeFacts: any[], placeState: NeedPlaceState | null = null, priorClassification: NeedPriorClassification | null = null;
     if (recoveryMode) {
-      const runtimeReady = preparedPath && schemaVersion === NEED_FACT_SCHEMA_V2
+      const runtimeReady = preparedPath
         && Deno.env.get('AI_PROVIDER') === 'gemini' && Deno.env.get('GEMINI_MODEL') === 'gemini-3.8-flash'
         && !!Deno.env.get('GEMINI_API_KEY') && aiProviderRuntimeEnabled(name => Deno.env.get(name));
       if (!runtimeReady) return recoveryMode === 'CHECK_PREPARED'
@@ -1952,7 +1883,7 @@ Deno.serve(async (req: Request) => {
       if (!validClaimContext(preparedSourceContext)) throw new Error('AI_CONTEXT_INVALID');
       history = preparedSourceContext.history; activeFacts = preparedSourceContext.activeFacts;
       priorClassification = claimPriorClassification(preparedSourceContext.classification);
-    } else if (schemaVersion === NEED_FACT_SCHEMA_V2) {
+    } else {
       const result = await rpc(locationMode ? 'rpc_ai_claim_need_location_turn_v1_service' : 'rpc_ai_claim_need_turn_v2_service',
         { ...identityArgs(), p_user_message: effectiveUserMessage, ...(locationContext ? { p_location_context: locationContext } : {}) }, req.signal);
       if (!result.ok) {
@@ -1989,17 +1920,6 @@ Deno.serve(async (req: Request) => {
       preparedSourceContext = claim.context;
       history = claim.context.history; activeFacts = claim.context.activeFacts; placeState = claimPlaceState(claim.context.placeState);
       priorClassification = claimPriorClassification(claim.context.classification);
-    } else {
-      const headers = { apikey: anonKey, Authorization: authorization };
-      const [messages, facts] = await Promise.all([
-        boundedJson(supabaseUrl + '/rest/v1/ai_messages?conversation_id=eq.' + encodeURIComponent(conversationId) +
-          '&select=role,body,sequence_no&order=sequence_no.desc&limit=40', { headers }, 262144, 8000, req.signal),
-        boundedJson(supabaseUrl + '/rest/v1/ai_structured_facts?conversation_id=eq.' + encodeURIComponent(conversationId) +
-          '&fact_key=in.(' + encodeURIComponent(AI_CONTEXT_FACT_KEYS.map(key => JSON.stringify(key)).join(',')) +
-          ')&superseded_at=is.null&select=fact_key,fact_value,value_type,display_value,fact_schema_version,status,source,created_at&order=created_at.asc', { headers }, 262144, 8000, req.signal),
-      ]);
-      if (!messages.ok || !facts.ok || !Array.isArray(messages.data) || !Array.isArray(facts.data)) throw new Error('AI_CONTEXT_INVALID');
-      history = [...messages.data].reverse(); activeFacts = facts.data;
     }
     const geminiKey = Deno.env.get('GEMINI_API_KEY') ?? '', geminiModel = Deno.env.get('GEMINI_MODEL') ?? '';
     const provider = Deno.env.get('AI_PROVIDER') ?? '';
@@ -2032,15 +1952,12 @@ Deno.serve(async (req: Request) => {
     const taskDraftRevision = history.reduce((latest: number, row: any) =>
       Number.isSafeInteger(row?.sequence_no) ? Math.max(latest, row.sequence_no) : latest, 0);
     try {
-      if (wantsStream && (schemaVersion !== NEED_FACT_SCHEMA_V2 || provider !== 'gemini' || geminiModel !== 'gemini-3.8-flash')) {
+      if (wantsStream && (provider !== 'gemini' || geminiModel !== 'gemini-3.8-flash')) {
         await retireAttempt();
         return response(503, { code: 'AI_STREAM_NOT_CONFIGURED', message: 'Razgovor uživo još nije podešen.' });
       }
-      // Every new inference uses the approved provider and shared reservation,
-      // regardless of Accept or historical optional environment flags. Legacy
-      // conversations retain their history/manual writers, but have no durable
-      // V2 operation identity with which to authorize a new paid attempt.
-      if (schemaVersion !== NEED_FACT_SCHEMA_V2 || provider !== 'gemini' || geminiModel !== 'gemini-3.8-flash'
+      // Every new inference uses the approved provider and shared reservation.
+      if (provider !== 'gemini' || geminiModel !== 'gemini-3.8-flash'
         || !geminiKey || !aiProviderRuntimeEnabled((key:string)=>Deno.env.get(key))) {
         await retireAttempt();
         return response(503, { code: 'AI_PROVIDER_NOT_CONFIGURED', message: 'AI obrada još nije aktivirana na serveru.' });
@@ -2051,16 +1968,14 @@ Deno.serve(async (req: Request) => {
         await retireAttempt();
         return response(503, { code: budget.code, message: 'AI zahtev trenutno nije odobren. Proverite ishod prethodne poruke pre ponovnog slanja.' });
       }
-      if (schemaVersion === NEED_FACT_SCHEMA_V2) {
-        // Persist dispatch intent before any provider I/O. Lost ACK, timeout or
-        // response parsing failure cannot authorize another billable attempt.
-        const dispatched = await rpc('rpc_ai_dispatch_need_turn_v2_service', { ...identityArgs(), p_attempt_id: attemptId }, signal);
-        if (!dispatched.ok || dispatched.data !== true) {
-          await retireAttempt();
-          return response(409, { code: 'AI_TURN_NOT_CONFIRMED', message: 'Proverite ishod poruke pre nastavka.' });
-        }
-        commitDispatch();
+      // Persist dispatch intent before any provider I/O. Lost ACK, timeout or
+      // response parsing failure cannot authorize another billable attempt.
+      const dispatched = await rpc('rpc_ai_dispatch_need_turn_v2_service', { ...identityArgs(), p_attempt_id: attemptId }, signal);
+      if (!dispatched.ok || dispatched.data !== true) {
+        await retireAttempt();
+        return response(409, { code: 'AI_TURN_NOT_CONFIRMED', message: 'Proverite ishod poruke pre nastavka.' });
       }
+      commitDispatch();
       }
       // The same deadline covers catalog loading and the foreground model.
       research = createResearchDeadline(signal, requestStartedAt);
@@ -2104,7 +2019,7 @@ Deno.serve(async (req: Request) => {
         return prepared;
       };
 
-      aiTurn = await callGemini(geminiKey, geminiModel, schemaVersion, history, activeFacts, effectiveUserMessage, timeContext, research.signal, onText,
+      aiTurn = await callGemini(geminiKey, geminiModel, history, activeFacts, effectiveUserMessage, timeContext, research.signal, onText,
         (usage) => { reportedUsage = usage; }, locationContext, imageBase64, imageMime, pendingClarificationHint,
         maxProposals,
         needsTree ? {catalog:fullCatalog,onDecisions:(decisions) => { taxonomyDecisions=decisions; }} : undefined,
@@ -2139,7 +2054,6 @@ Deno.serve(async (req: Request) => {
     }
     // A validated answer may finish after the phone disconnects. SQL still
     // checks explicit cancellation, ownership, source revision and lease.
-    if (schemaVersion === NEED_FACT_SCHEMA_V2) {
       let builtTaxonomy: any = null;
       let classificationService: string | null = null;
       let unchangedClassificationInput = false;
@@ -2294,14 +2208,6 @@ Deno.serve(async (req: Request) => {
       // Only opted-in clients saw provisional prose; the authoritative turn receipt
       // follows semantic checks and exact SQL completion and replaces it.
       return locationContext ? response(completed.state === 'SUCCEEDED' ? 200 : completed.state === 'PROCESSING' ? 202 : 409, completion) : turnResponse(completed);
-    }
-    // Existing LEGACY_TEXT_V1 path remains isolated. V2 never calls this writer.
-    const result = await rpc('rpc_ai_apply_legacy_need_turn_service', { p_account_id: accountId, p_conversation_id: conversationId,
-      p_user_message: text, p_assistant_message: aiTurn.assistantMessage, p_safety: aiTurn.safety, p_proposals: aiTurn.proposals }, signal);
-    if (!result.ok) throw new Error('AI_LEGACY_PERSIST_FAILED');
-    const proposedCount = Number(result.data?.proposedCount ?? result.data?.proposed_count ?? aiTurn.proposals.length);
-    return response(200, { predlozeno: Number.isFinite(proposedCount) ? Math.max(0, Math.trunc(proposedCount)) : aiTurn.proposals.length,
-      assistantMessage: aiTurn.assistantMessage, safety: aiTurn.safety, blocked: aiTurn.safety === 'BLOCK', schemaVersion, provider });
     };
     if (!wantsStream) {
       const work = execute(); void runInBackground(work); return await work;

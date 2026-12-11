@@ -65,7 +65,8 @@ function needHarness(text, providerOutput, options = {}) {
     const args = typeof init.body === 'string' ? JSON.parse(init.body) : null;
     calls.push({ url: parsed.origin + parsed.pathname, name, args });
     if (parsed.pathname === '/auth/v1/user') return json({ id: ACCOUNT });
-    if (parsed.pathname === '/rest/v1/ai_conversations') return json([{ id: CONVERSATION, account_id: ACCOUNT, fact_schema_version: 'NEED_FACT_V2', status: 'OPEN' }]);
+    if (parsed.pathname === '/rest/v1/ai_conversations') return json([{ id: CONVERSATION, account_id: ACCOUNT,
+      fact_schema_version: options.legacyConversation ? 'LEGACY_TEXT_V1' : 'NEED_FACT_V2', status: 'OPEN' }]);
     if (parsed.hostname === 'generativelanguage.googleapis.com' && parsed.pathname.endsWith(':generateContent')) {
       // Dopuna 8 t.4: at most one reply-only call, and only after the one conversation call of this message.
       assert.equal(calls.filter(call => call.url.startsWith(parsed.origin)).length, 2, 'one reply-only call after the conversation call');
@@ -134,6 +135,14 @@ const herbarium = facts([['need.title', 'Kompletna izrada herbarijuma sa dostavo
   ['need.price_mode', 'OFFERS'], ['need.schedule_kind', 'FLEXIBLE'], ['need.starts_at', '2026-11-14T01:00:00+01:00'],
   ['need.ends_at', '2026-12-01T00:00:00+01:00'], ['need.task_country_code', 'RS'], ['need.task_geography', { mode: 'REMOTE' }],
   ['need.handoff', { required: true, shippingCountries: ['RS'] }]]);
+
+test('historical V1 conversation cannot dispatch Gemini or write through the retired parallel path', async () => {
+  const result = await needHarness('Novi zadatak', provider('Novi zadatak'), { legacyConversation: true }).run();
+  assert.equal(result.status, 409);
+  assert.equal(result.provider.length, 0);
+  assert.equal(result.writes.length, 0);
+  assert.equal(result.calls.some(call => call.name === 'rpc_ai_apply_legacy_need_turn_service'), false);
+});
 
 test('a model-owned Need finish reaches the real completion writer without a template reply or new terms', async () => {
   const text = 'Za mene je opis potpun, možemo na pregled.';
@@ -422,7 +431,7 @@ test('Need explicit false publication receives bounded correction while valid dr
 
 test('location (map) turns carry the decision schema and the same first-plan writer path', () => {
   const source = fs.readFileSync(path.join(ROOT, 'supabase/functions/uskoci-ai-interview/index.ts'), 'utf8');
-  assert.match(source, /const factSchema = schemaVersion === NEED_FACT_SCHEMA_V2\s*\?\s*\(locationContext \? locationProviderSchema\(v2ProviderSchema\(maxProposals,mixedExecution\)\)/);
+  assert.match(source, /const factSchema = locationContext \? locationProviderSchema\(v2ProviderSchema\(maxProposals,mixedExecution\)\) : v2ProviderSchema\(maxProposals,mixedExecution\)/);
   assert.match(source, /const responseSchema = singlePass \? withSinglePassTaxonomySchema\(factSchema,singlePass\.catalog\) : factSchema;/,
     'the taxonomy schema wraps the location schema too');
   assert.match(source, /if \(singlePassActive && aiTurn\.intentAllowsChanges && !aiTurn\.geographyRejected && \['ALLOW','CLARIFY'\]\.includes\(aiTurn\.safety\)\) \{/,
