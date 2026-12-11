@@ -167,6 +167,9 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
     groupRead.current?.abort(); periodRead.current?.abort(); periodRead.current = null;
     // The previous task read cannot speak for this run while its accepted status is being checked.
     setLoaded(null);
+    // These reads finish independently after the agreement list. Without clearing them,
+    // the new account/task could briefly draw the previous one's description or profile.
+    setNeed(null); setTaskText(null); setProfiles(new Map()); setProfile(null); setMenuFor(null);
     setPeriodSnapshot(null); setPeriodError(false); setPeriodFor(null); setCancellations(null);
     if (owner) { setApps(null); if (!declineFlight.current) setDeciding(null); }
     const controller = new AbortController(); groupRead.current = controller;
