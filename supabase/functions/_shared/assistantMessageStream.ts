@@ -176,12 +176,15 @@ export function createProvisionalTextGate(maxChars: number | undefined, said: st
       const out = all.slice(emitted, end); emitted = end;
       return out;
     },
-    /** Call only when the extractor has reached the closing assistantMessage quote.
-     * A pause in transport alone cannot prove a word, number or claim is complete. */
-    flush(): string {
+    /** Only a closing assistantMessage quote can prove a numeric tail complete.
+     * Without that proof a transport pause retains the existing safe behavior. */
+    flush(messageComplete = false): string {
       if (closed || emitted >= all.length) return '';
       const tail = all.slice(emitted);
-      if (DIGIT.test(tail) || sensitive(all)) return '';
+      // The complete message has already been checked against the person's
+      // numeric evidence. Holding a known final number here delays it until
+      // the unrelated structured facts and SQL completion have finished.
+      if (sensitive(all) || (DIGIT.test(tail) && !messageComplete)) return '';
       emitted = all.length;
       return tail;
     },
@@ -215,7 +218,7 @@ export function createProvisionalTextRelay(input: {
     onTextComplete() {
       if (completed) return;
       completed = true;
-      if (gate && input.current()) emit(gate.flush());
+      if (gate && input.current()) emit(gate.flush(true));
     },
   };
 }

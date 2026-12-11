@@ -427,7 +427,7 @@ test('NEED actual Edge: unresolved catalog cannot replace the existing missing-b
   } finally { h.restore(); }
 });
 
-test('a completed assistant string releases its safe last word; a closed gate or a digit tail stays held', () => {
+test('a completed assistant string releases a known numeric tail; unknown numbers remain held', () => {
   const plain = helper.createProvisionalTextGate(undefined, '');
   assert.equal(plain.push('Da li to treba da donese majstor?'), 'Da li to treba da donese ');
   assert.equal(plain.flush(), 'majstor?');
@@ -435,6 +435,11 @@ test('a completed assistant string releases its safe last word; a closed gate or
   const digit = helper.createProvisionalTextGate(undefined, '');
   digit.push('Termin je u 15');
   assert.equal(digit.flush(), '', 'a number waits for its context');
+  const knownDigit = helper.createProvisionalTextGate(undefined, 'Termin je u 15 časova.');
+  assert.equal(knownDigit.push('Termin je u 15'), 'Termin je u ');
+  assert.equal(knownDigit.flush(), '', 'a transport pause cannot prove a number complete');
+  assert.equal(knownDigit.flush(true), '15', 'a completed known number need not wait for facts or SQL');
+  assert.equal(knownDigit.flush(), '', 'the complete known tail is released once');
   const price = helper.createProvisionalTextGate(undefined, '');
   price.push('Budžet je 5000 dinara ukupno');
   assert.equal(price.closed(), true); assert.equal(price.flush(), '', 'money never leaks through the pause');
@@ -524,6 +529,13 @@ test('both interview relays release only on actual message close, never on a pau
   assert.equal(out.join(''),'Kada Vam ');
   relay.onTextComplete(); relay.onTextComplete();
   assert.equal(out.join(''),'Kada Vam odgovara?');
+  const knownOut=[];
+  const knownRelay=helper.createProvisionalTextRelay({enabled:true,said:'Termin je u 15 časova.',current:()=>true,
+    recordFirstText:()=>{},emit:text=>knownOut.push(text)});
+  knownRelay.onText('Termin je u 15');
+  assert.equal(knownOut.join(''),'Termin je u ');
+  knownRelay.onTextComplete();
+  assert.equal(knownOut.join(''),'Termin je u 15','known number appears before the structured facts and SQL receipt');
   assert.deepEqual(recorded,['Kada Vam odgovara?']);
   const partial=[], unsafe=helper.createProvisionalTextRelay({enabled:true,said:'',current:()=>true,recordFirstText:()=>{},emit:t=>partial.push(t)});
   unsafe.onText('Zadatak je objav'); unsafe.onText('ljen.');
