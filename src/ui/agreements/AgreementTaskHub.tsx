@@ -153,7 +153,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   const [profile, setProfile] = useState<PublicProfileState>(null);
   const [deciding, setDeciding] = useState<{ id: string; error: string | null } | null>(null);
   const declineIds = useRef(new Map<string, string>());
-  const declineFlight = useRef(false);
+  const declineFlight = useRef<{ account: string; revision: number } | null>(null);
   const retiredCandidates = useRef(new WeakSet<KandidatProjekcija>());
   // Rendered mirror of `focused` for the private location (WI-40): the ref stays the async guard.
   const [shownFocused, setShownFocused] = useState(false);
@@ -172,7 +172,12 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
     // the new account/task could briefly draw the previous one's description or profile.
     setNeed(null); setTaskText(null); setProfiles(new Map()); setProfile(null); setMenuFor(null);
     setPeriodSnapshot(null); setPeriodError(false); setPeriodFor(null); setCancellations(null);
-    if (owner) { setApps(null); if (!declineFlight.current) setDeciding(null); }
+    if (owner) {
+      setApps(null);
+      if (declineFlight.current && (declineFlight.current.account !== account || declineFlight.current.revision !== accountRevision))
+        declineFlight.current = null;
+      if (!declineFlight.current) setDeciding(null);
+    }
     const controller = new AbortController(); groupRead.current = controller;
     const items = await readOwnAgreementTask(request => source.mojiDogovoriStrana(request), needId, role, title, controller.signal, !!fallbackAgreementId).catch(() => null);
     if (groupRead.current === controller) groupRead.current = null;
@@ -258,10 +263,11 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
     const command = `${c.prijavaId}:${c.potrebaRevizija}:${c.verzija}`;
     const requestId = declineIds.current.get(command) ?? noviZahtevId('odbijanje');
     declineIds.current.set(command, requestId);
-    declineFlight.current = true; setDeciding({ id: c.prijavaId, error: null });
+    const flight = { account, revision: accountRevision };
+    declineFlight.current = flight; setDeciding({ id: c.prijavaId, error: null });
     const result = await declineApplication({ prijavaId: c.prijavaId, potrebaRevizija: c.potrebaRevizija, verzija: c.verzija, clientRequestId: requestId }, { accountId: account, accountRevision });
     if (result.ok) retiredCandidates.current.add(c);
-    declineFlight.current = false;
+    if (declineFlight.current === flight) declineFlight.current = null;
     if (!focused.current || !owns(generation.current, account)) return;
     if (!owns(run, account)) { setDeciding(null); void load(); return; }
     if (result.ok) {

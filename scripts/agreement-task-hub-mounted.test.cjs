@@ -22,12 +22,13 @@ test('task hub keeps card actions, cancellation and period ownership across an a
   const pendingRead = new Promise(resolve => { finishPendingRead = resolve; });
   let finishProfileRead;
   const pendingProfileRead = new Promise(resolve => { finishProfileRead = resolve; });
+  let candidates = [], declineResponse = async () => ({ ok: false });
   let items = [row(COMPLETE, 'AWAITING_REQUESTER', 'Radnik A'),
     { ...row(PERIOD, 'CONFIRMED', 'Radnik B'), rezim: 'NA_LOKACIJI', putanjaTekst: 'Jugovićevo' },
     row(CANCELLED, 'CANCELLED', 'Radnik C')];
   const source = { mojiDogovoriStrana: async () => ({ items, nextCursor: null }),
     potreba: async () => ({ id: TASK, opis: 'Nošenje' }), prilika: async () => ({ opis: 'Nošenje' }),
-    prijaveZaPotrebu: async () => [] };
+    prijaveZaPotrebu: async () => candidates };
   const router = { navigate: route => navigation.push(route), replace: route => navigation.push(route),
     back: () => navigation.push('back'), canGoBack: () => false };
   const h = createHarness({
@@ -38,7 +39,7 @@ test('task hub keeps card actions, cancellation and period ownership across an a
     'src/store/uloga.ts': { izvorSada: () => source, useIzvor: () => source },
     'src/data/ownAgreementGroupsPage.ts': { readOwnAgreementTask: async (_read, _needId, _role, title) =>
       title === 'Checking current status' ? pendingRead : items },
-    'src/data/applicationDeclineClientService.ts': { declineApplication: async () => ({ ok: false }) },
+    'src/data/applicationDeclineClientService.ts': { declineApplication: (...args) => declineResponse(...args) },
     'src/data/agreementPeriodClientService.ts': { readMyAgreementPeriods: async (_from, _to, _signal, owner) => {
       periodReads.push(owner.accountId); return owner.accountId === B
         ? { ok: false, poruka: 'Vreme nije učitano.' } : { ok: true, podatak: [] }; } },
@@ -51,7 +52,7 @@ test('task hub keeps card actions, cancellation and period ownership across an a
     'src/ui/v2/AgreementPresentation.tsx': { isNoTermText: () => true },
     'src/ui/v2/TaskFace.tsx': { ratingWords: () => null },
     'src/ui/agreements/AgreementStatusChip.tsx': { AgreementStatusChip: () => null },
-    'src/ui/agreements/ApplicationSwipeCard.tsx': { ApplicationSwipeCard: () => null },
+    'src/ui/agreements/ApplicationSwipeCard.tsx': { ApplicationSwipeCard: p => React.createElement('ApplicationSwipeCard', p) },
     'src/ui/agreements/TaskTabs.tsx': { TaskTopBar: p => React.createElement('TaskTopBar', p) },
     'src/ui/agreements/MyPeriodSheet.tsx': { MyPeriodSheet: p => React.createElement('MyPeriodSheet', p), periodLine: () => 'Moj termin' },
     'src/ui/v2/detail/TaskDecision.tsx': { TaskDecisionTitle: p => React.createElement('TaskDecisionTitle', p) },
@@ -154,4 +155,29 @@ test('task hub keeps card actions, cancellation and period ownership across an a
     assert.deepEqual(navigation, [{ pathname: '/dogovor/[id]', params: { id: COMPLETE, tab: 'poruke' } }]);
     assert.equal(worker.root.findAll(n => n.props.accessibilityLabel === 'Grupni razgovor, svi učesnici zadatka').length, 0);
   } finally { await unmount(worker); }
+
+  // A pending decline on the previous account must not disable this account's applications.
+  const candidate = n => ({ prijavaId: id(n), potrebaRevizija: 1, verzija: 1, stanje: 'SELECTABLE' });
+  candidates = [candidate(70)];
+  snapshot = { user: { id: A }, accountRevision: 2 };
+  let finishOld, finishNew;
+  const oldDecline = new Promise(resolve => { finishOld = resolve; });
+  const newDecline = new Promise(resolve => { finishNew = resolve; });
+  declineResponse = (_command, account) => account.accountId === A ? oldDecline : newDecline;
+  const ownerApps = await mount(Hub, { needId: TASK, role: 'narucilac', title: 'Selidba', initialPane: 'applications' });
+  try {
+    await RTR.act(async () => find(ownerApps, 'ApplicationSwipeCard')[0].props.onDecline());
+    assert.equal(find(ownerApps, 'ApplicationSwipeCard')[0].props.busy, true);
+    candidates = [candidate(71)];
+    await RTR.act(async () => { snapshot = { user: { id: B }, accountRevision: 3 }; for (const listener of listeners) listener(); });
+    const next = find(ownerApps, 'ApplicationSwipeCard')[0];
+    assert.equal(next.props.candidate.prijavaId, id(71));
+    assert.equal(next.props.busy, false, 'old-account command cannot hold the new account busy');
+    await RTR.act(async () => next.props.onDecline());
+    assert.equal(find(ownerApps, 'ApplicationSwipeCard')[0].props.busy, true);
+    await RTR.act(async () => finishOld({ ok: true, podatak: { status: 'NOT_SELECTED' } }));
+    assert.equal(find(ownerApps, 'ApplicationSwipeCard')[0].props.busy, true, 'old reply cannot release the new command');
+    await RTR.act(async () => finishNew({ ok: true, podatak: { status: 'NOT_SELECTED' } }));
+    assert.equal(find(ownerApps, 'ApplicationSwipeCard').length, 0);
+  } finally { await unmount(ownerApps); }
 });
