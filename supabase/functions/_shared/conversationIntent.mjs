@@ -181,9 +181,11 @@ export function applyWorkerServiceChanges(output, changes, candidate, currentTex
   const kind = decision.intent.kind;
   const serviceMutation = ['WORKER_OFFER', 'WORKER_ADD_SERVICE', 'WORKER_REMOVE_SERVICE', 'WORKER_EDIT_SERVICE'].includes(kind);
   const rejected = () => {
-    // A biography may already claim the rejected service edit. Keep its prior
-    // version together with the prior services; unrelated valid fields survive.
-    const { bio: _unconfirmedBio, ...patch } = independent;
+    // The preceding biography admission accepts only the user's separate,
+    // explicit SET/CLEAR choice. A rejected service edit cannot revoke that
+    // independent choice; old requests without biographyAction remain closed.
+    const { bio: _unconfirmedBio, ...otherFields } = independent;
+    const patch = ['SET', 'CLEAR'].includes(decision.biographyAction) ? independent : otherFields;
     const assistantMessage = clarificationQuestion(output.assistantMessage) ?? (['WORKER_OFFER', 'WORKER_ADD_SERVICE'].includes(kind)
       ? 'Koju uslugu konkretno želite da ponudite?'
       : 'Koju uslugu želite da promenite ili uklonite?');
@@ -238,7 +240,8 @@ export function applyWorkerServiceChanges(output, changes, candidate, currentTex
   // The profile holds at most WORKER_SERVICE_LIMIT services (review/Save bound). Growth beyond it is not written:
   // say so and let the person choose; a reduction is always admitted, also from an older over-limit draft.
   if (next.length > WORKER_SERVICE_LIMIT && next.length > base.length) {
-    const { bio: _unconfirmedBio, ...patch } = independent;
+    const { bio: _unconfirmedBio, ...otherFields } = independent;
+    const patch = ['SET', 'CLEAR'].includes(decision.biographyAction) ? independent : otherFields;
     return { valid: false, output: { ...output, safety: 'CLARIFY', patch,
       assistantMessage: `U profilu može biti najviše ${WORKER_SERVICE_LIMIT} usluga, a sada ih ima ${base.length}. Koju postojeću uslugu želite da uklonite ili zamenite novom?` } };
   }

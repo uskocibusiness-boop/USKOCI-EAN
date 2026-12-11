@@ -689,6 +689,21 @@ test('Worker actual Edge: rejected service edit keeps an independent declaration
   assert.equal(result.calls.filter(call => call.name.endsWith(':streamGenerateContent')).length, 1);
 });
 
+test('Worker actual Edge: rejected service retains an explicitly accepted independent biography',async()=>{
+  const text='Dodajte programiranje. Moj opis neka bude: Pouzdana sam i tačna.';
+  const bio='Pouzdana sam i tačna.';
+  const result=await handlerHarness('WORKER',text,providerWorker('WORKER_ADD_SERVICE',text,{
+    biographyAction:'SET',patch:{bio,displayName:'Ana'},
+    serviceChanges:[{action:'ADD',service:'Programiranje',replacement:'Nevažeće'}],
+    serviceModeChangesJson:'[]',taxonomyDecisions:[],
+  }),{singlePass:true,skills:[],catalog:mutationCatalog,bio:'Stari opis.'}).run();
+  assert.equal(result.events.at(-1)?.kind,'final',JSON.stringify({events:result.events,logs:result.logs}));
+  assert.equal(result.writes.length,1);
+  assert.equal(result.writes[0].args.p_output.safety,'CLARIFY');
+  assert.deepEqual(result.writes[0].args.p_output.patch,{bio,displayName:'Ana'});
+  assertOnePaidAttempt(result);
+});
+
 test('Worker actual Edge: rejected new service cannot receive a capacity declaration', async () => {
   const service = 'Lektura tekstova';
   const text = 'Dodajte programiranje, nudim ga privatno.';
@@ -722,6 +737,22 @@ test('Worker actual Edge: invalid area shape keeps an independent name edit', as
   assert.equal(result.calls.some(call => /locationiq/i.test(call.url)), false);
   assert.equal(result.calls.filter(call => call.name.endsWith(':streamGenerateContent')).length, 1);
   assert.equal(result.calls.filter(call => call.name.endsWith(':generateContent')).length, 1);
+});
+
+test('Worker actual Edge: rejected area retains an explicitly accepted independent biography',async()=>{
+  const text='Moj opis neka bude: Pouzdana sam i tačna. Radim na više mesta.';
+  const bio='Pouzdana sam i tačna.';
+  const result=await handlerHarness('WORKER',text,providerWorker('WORKER_AREA',text,{
+    biographyAction:'SET',patch:{bio,areaRequests:[]},
+    serviceModeChangesJson:'[]',taxonomyDecisions:[],
+  }),{singlePass:true,skills:[],bio:'Stari opis.',correctionReply:'Koja mesta ste mislili?'}).run();
+  assert.equal(result.events.at(-1)?.kind,'final',JSON.stringify({events:result.events,logs:result.logs}));
+  assert.equal(result.writes.length,1);
+  assert.equal(result.writes[0].args.p_output.safety,'CLARIFY');
+  assert.deepEqual(result.writes[0].args.p_output.patch,{bio});
+  assert.equal(result.calls.filter(call=>call.name.endsWith(':streamGenerateContent')).length,1);
+  assert.equal(result.calls.filter(call=>call.name.endsWith(':generateContent')).length,1,
+    'the existing area clarification still uses its bounded correction');
 });
 
 test('Worker actual Edge: catalog clarification preserves Gemini’s complete reply and admitted service edit',async()=>{

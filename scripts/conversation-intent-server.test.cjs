@@ -205,6 +205,23 @@ test('missing owned labels, duplicate or mismatched operations cannot mutate ser
   }
 });
 
+test('an invalid service change does not revoke a separately authorized biography choice',async()=>{
+  const h=await helper;
+  const text='Dodajte programiranje. Moj opis neka bude: Pouzdan sam i tačan.';
+  const decision=h.takeConversationIntent({conversationIntent:{kind:'WORKER_ADD_SERVICE'},
+    biographyAction:'SET',claimsUnperformedAction:false},text);
+  const bio='Pouzdan sam i tačan.';
+  const admitted=h.guardWorkerBiographyOutput({safety:'ALLOW',assistantMessage:'Koju uslugu nudite?',
+    patch:{bio,displayName:'Milan'}},decision,'Stari opis.',false,true);
+  assert.equal(admitted.authorized,true);
+  const rejected=h.applyWorkerServiceChanges(admitted.output,
+    [{action:'ADD',service:'Programiranje',replacement:'Nevažeće'}],
+    {skills:[]},text,decision);
+  assert.equal(rejected.valid,false);
+  assert.deepEqual(rejected.output.patch,{bio,displayName:'Milan'});
+  assert.equal(Object.hasOwn(rejected.output.patch,'skills'),false);
+});
+
 test('a rejected service edit keeps the model question without its unconfirmed claim',async()=>{
   const out=await mutation({kind:'WORKER_REMOVE_SERVICE',current:'Više ne radim selidbe.',
     changes:[change('REMOVE','Selidbe','Više ne radim selidbe.')],

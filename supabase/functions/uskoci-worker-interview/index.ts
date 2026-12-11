@@ -422,7 +422,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
         let providerCapacityChangesJson: unknown;
         let taxonomyDecisions: any[] = [];
         let intentDecision: ReturnType<typeof takeConversationIntent>;
-        let intentAllowsChanges=false, serviceChangesValid=false, finishRequested=false;
+        let intentAllowsChanges=false, serviceChangesValid=false, finishRequested=false, biographyAuthorized=false;
         let outputStage: 'JSON'|'INTENT'|'OUTPUT'|'SERVICES' = 'JSON';
         try {
           const providerOutput = JSON.parse(raw);
@@ -465,6 +465,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
                 isBio && (!emptyChanges(serviceChanges)||!emptyChanges(serviceModeChangesJson)||!emptyChanges(providerCapacityChangesJson)||!emptyChanges(taxonomyDecisions)),
                 independentBiographySupported);
               output=bio.output;
+              biographyAuthorized=bio.authorized && independentBiographySupported;
               if(isBio) {
                 servicePlan=[]; serviceModeChangesJson='[]'; providerCapacityChangesJson='[]'; taxonomyDecisions=[];
               }
@@ -487,7 +488,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           try { console.warn('WORKER_OUTPUT_GATE',outputStage,code); } catch { /* Diagnostics cannot change the outcome. */ }
           throw new Error('WORKER_AI_INVALID');
         }
-        return {output,serviceModeChangesJson,providerCapacityChangesJson,taxonomyDecisions,intentDecision,intentAllowsChanges,serviceChangesValid,finishRequested};
+        return {output,serviceModeChangesJson,providerCapacityChangesJson,taxonomyDecisions,intentDecision,intentAllowsChanges,serviceChangesValid,finishRequested,biographyAuthorized};
       };
 
       try {
@@ -504,7 +505,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           key,body,signal:research!.signal,purpose:'WORKER',onText:relay.onText,projectUrl:Deno.env.get('SUPABASE_URL'),onTextComplete:relay.onTextComplete,
           onUsage:value=>{usage.value=value;},
           onUsageDetails:details=>recordGeminiUsage('WORKER',model,'SSE',details),timeoutMs:30000}));
-        const {output: preparedOutput,serviceModeChangesJson,providerCapacityChangesJson,taxonomyDecisions,intentDecision,intentAllowsChanges,serviceChangesValid,finishRequested} = analyzeOutput(raw);
+        const {output: preparedOutput,serviceModeChangesJson,providerCapacityChangesJson,taxonomyDecisions,intentDecision,intentAllowsChanges,serviceChangesValid,finishRequested,biographyAuthorized} = analyzeOutput(raw);
         let output = preparedOutput;
         let areaCheckFailed = false;
         let areaFailure: {code: string; place?: string} | null = null;
@@ -524,14 +525,12 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
               output={...output,patch:{...independent,workAreas}};
             }catch(error){
               areaCheckFailed = true;
-              // A proposed biography can already claim the new territory. Keep
-              // the previous bio together with the previous areas until both
-              // can be saved coherently; independent services/calendar survive.
               const {bio:_unresolvedAreaBio,...areaIndependent}=independent;
               const code=error instanceof Error?error.message:'WORKER_AREA_UNAVAILABLE';
               const place=(error as {place?:unknown})?.place as string|undefined;
               areaFailure={code,place};
-              output={...output,safety:'CLARIFY',patch:areaIndependent,assistantMessage:workerAreaFailureReply(code,place)};
+              output={...output,safety:'CLARIFY',patch:biographyAuthorized ? independent : areaIndependent,
+                assistantMessage:workerAreaFailureReply(code,place)};
             }
           }
         }
@@ -597,9 +596,6 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
         const invalidModeFailure=builtTaxonomy?.failures?.find((failure: any) => failure.code === 'WORKER_MODE_REQUEST_INVALID');
         const invalidModeRequest=!!invalidModeFailure;
         if (invalidModeRequest) {
-          // A rejected mode/handoff may already be reflected in model prose or
-          // its full biography. Keep the prior description with the prior
-          // choices; independently admitted services/calendar/name survive.
           const {bio: _unconfirmedModeBio, ...independent}=output.patch;
           // The rejected structured change is a technical result, not a reason
           // to classify Serbian wording with a server-side question regex.
@@ -613,7 +609,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
               recordUsage:(operationId,u)=>{void runInBackground(rpc('rpc_ai_test_record_usage_service',{p_operation_id:operationId,p_model:model,
                 p_prompt_tokens:u.promptTokens,p_output_tokens:u.outputTokens,p_total_tokens:u.totalTokens},new AbortController().signal,3000).catch(()=>{}));}}))
             : null;
-          output={...output,patch:independent,
+          output={...output,patch:biographyAuthorized ? output.patch : independent,
             assistantMessage:areaCheckFailed ? `${output.assistantMessage} Promena načina rada ili predaje takođe nije potvrđena.`
               : modeReply??'Promena načina rada ili predaje nije potvrđena. Ostali jasni podaci ostaju u nacrtu.'};
         }
@@ -625,7 +621,8 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
         const completionRpc=taxonomyPlan ? 'rpc_complete_worker_ai_turn_with_first_plan_service' : 'rpc_complete_worker_ai_turn_service';
         let completionOutput=output;
         if(capacity){
-          if(!capacity.valid){const {bio:_unconfirmedCapacityBio,...rest}=output.patch;output={...output,patch:rest,safety:'CLARIFY',assistantMessage:workerProviderCapacityFailureMessage(capacity.invalidServices)};}
+          if(!capacity.valid){const {bio:_unconfirmedCapacityBio,...rest}=output.patch;output={...output,patch:biographyAuthorized ? output.patch : rest,
+            safety:'CLARIFY',assistantMessage:workerProviderCapacityFailureMessage(capacity.invalidServices)};}
           completionOutput={...output,providerCapacityChanges:capacity.changes};
         }
         if (intentDecision.replyClaimed
