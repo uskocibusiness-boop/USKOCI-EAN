@@ -68,3 +68,13 @@ test('F-264: the drawn price is the price of the same live Dogovor the spoken li
   assert.match(text, /5\.000 RSD/);
   assert.doesNotMatch(text, /9\.000 RSD/);
 });
+
+test('a Dogovor without a confirmed amount does not invent an agreed-price mode', async () => {
+  const { model, Card } = load();
+  const withoutAmount = { key: 'n1', items: [{ ...item('missing', 'CONFIRMED'), cena: { prikaz: null }, osnovaCene: null }] };
+  assert.equal(model.agreementTaskSummary(withoutAmount).priceText, 'Iznos nije sačuvan');
+  const view = await mount(Card, { group: withoutAmount, index: 0, animate: false, onOpen() {} });
+  const text = JSON.stringify(view.toJSON()); await unmount(view);
+  assert.match(text, /Iznos nije sačuvan/);
+  assert.doesNotMatch(text, /Cena po dogovoru/);
+});

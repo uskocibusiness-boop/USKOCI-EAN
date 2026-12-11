@@ -20,7 +20,8 @@ test('task hub keeps card actions, cancellation and period ownership across an a
   const listeners = new Set(), navigation = [], periodReads = [];
   let finishPendingRead;
   const pendingRead = new Promise(resolve => { finishPendingRead = resolve; });
-  let items = [row(COMPLETE, 'AWAITING_REQUESTER', 'Radnik A'), row(PERIOD, 'CONFIRMED', 'Radnik B'),
+  let items = [row(COMPLETE, 'AWAITING_REQUESTER', 'Radnik A'),
+    { ...row(PERIOD, 'CONFIRMED', 'Radnik B'), rezim: 'NA_LOKACIJI', putanjaTekst: 'Jugovićevo' },
     row(CANCELLED, 'CANCELLED', 'Radnik C')];
   const source = { mojiDogovoriStrana: async () => ({ items, nextCursor: null }),
     potreba: async () => ({ id: TASK, opis: 'Nošenje' }), prijaveZaPotrebu: async () => [] };
@@ -64,6 +65,7 @@ test('task hub keeps card actions, cancellation and period ownership across an a
   const Hub = h.load('src/ui/agreements/AgreementTaskHub.tsx').AgreementTaskHub;
   const find = (tree, type) => tree.root.findAllByType(type);
   const tree = await mount(Hub, { needId: TASK, role: 'narucilac', title: 'Selidba', initialPane: 'agreed' });
+  assert.match(JSON.stringify(tree.toJSON()), /Jugovićevo/, 'each person keeps the place accepted for that Dogovor');
   assert.deepEqual(periodReads, [A]);
   assert.equal(find(tree, 'MyPeriodSheet').length, 0);
   const cancellation = tree.root.findAll(n => typeof n.type === 'string' && n.props.testID === 'task-person-cancellation');

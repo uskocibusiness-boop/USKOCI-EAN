@@ -20,7 +20,7 @@ import { LocationMapPreview } from '../location/LocationMapPreview';
 import { AgreementPrivateLocation } from '../AgreementPrivateLocation';
 import { GroupConversationScreen } from '../groups/GroupConversationScreen';
 import { ratingWords } from '../v2/TaskFace';
-import { applicationPriceBasisText } from '../../lib/novac';
+import { applicationPriceBasisText, BEZ_IZNOSA } from '../../lib/novac';
 import { needScheduleText } from '../../data/needDetailPresentation';
 import { V2Action } from '../v2/V2Action';
 import { isNoTermText } from '../v2/AgreementPresentation';
@@ -39,7 +39,7 @@ import { TaskTopBar, type TaskTab } from './TaskTabs';
 import { MyPeriodSheet, periodLine } from './MyPeriodSheet';
 import { readMyAgreementPeriods, type AgreementPeriod } from '../../data/agreementPeriodClientService';
 import { TaskDecisionTitle } from '../v2/detail/TaskDecision';
-import { agreementTaskSummary, isLiveAgreement, isOpenAgreement, type AgreementTaskPerson } from './agreementTaskModel';
+import { agreementPlace, agreementTaskSummary, isLiveAgreement, isOpenAgreement, type AgreementTaskPerson } from './agreementTaskModel';
 
 type Role = 'narucilac' | 'uskocer';
 type Pane = 'overview' | 'agreed' | 'applications' | 'messages' | 'group' | 'edit';
@@ -55,16 +55,16 @@ function Face({ person, size }: { person: { profileId: string | null; initials: 
 }
 
 /** An agreed person (🤝): avatar on the left with the name under it; rating, price, place and date; remove and a private message. */
-function PersonCard({ person, owner, remote, place, now, rating, onProfile, onOpen, onMessage, onMore, onComplete, onRate, onChanges, onProposeTerm, facts = true, period, onPeriod, periodError, cancelled }: {
-  person: AgreementTaskPerson; owner: boolean; remote: boolean; place: string; now: Date; rating: string | null;
+function PersonCard({ person, owner, now, rating, onProfile, onMore, onComplete, onRate, onChanges, facts = true, period, onPeriod, periodError, cancelled }: {
+  person: AgreementTaskPerson; owner: boolean; now: Date; rating: string | null;
   /** NOVO-01: "Otkazano {datum} · {ko} · {razlog}" from the server's cancellation read; null while it is not known (the chip still says "Otkazan"). */
   cancelled?: string | null;
   /** My own marked time for this Dogovor (owner, 25.11.2026): private, it fills my schedule. */ period?: AgreementPeriod | null; onPeriod?: () => void; periodError?: boolean;
   /** The price, place and term; a worker's Pregled already says them above the task owner's row. */ facts?: boolean;
-  onProfile: () => void; onOpen: () => void; onMessage: () => void; onMore?: () => void; onComplete: () => void; onRate: () => void;
-  onChanges: () => void; onProposeTerm: () => void;
+  onProfile: () => void; onMore?: () => void; onComplete: () => void; onRate: () => void;
+  onChanges: () => void;
 }) {
-  const item = person.agreement, attention = agreementAttention(item);
+  const item = person.agreement, attention = agreementAttention(item), place = agreementPlace(item);
   // Completion is per person (owner, 22.11.2026). The server's allowed actions decide when they are known; the state is
   // only a fallback for a list row without them. The button opens the existing completion review of that Dogovor.
   const canConfirm = owner && (item.radnje ? item.radnje.mozePotvrditiZavrsetak && item.stanje === 'AWAITING_REQUESTER' : awaitsMyConfirmation(item));
@@ -78,16 +78,13 @@ function PersonCard({ person, owner, remote, place, now, rating, onProfile, onOp
   // completion and the rating; one action at a time, and the words of a step that has its own button are not said twice.
   const answersChange = attention?.kind === 'change';
   const waitsOnOther = !!item.izmenaCeka?.mojPredlog;
-  // Owner, 25.11.2026: no term is proposed between the parties any more; the time is arranged in Poruke.
-  const needsTerm = false;
   const rates = !canConfirm && !canReport && !answersChange && awaitsMyRating(item);
   const sayAttention = attention && !answersChange && !(attention.kind === 'confirm' && canConfirm) && !(attention.kind === 'rate' && rates);
   // Owner, 25.11.2026: a person stands on the white page and breathes - no frame, the face and name on top, the facts across
   // the whole width, one wide step at the foot with the message and "···" beside it; a hairline parts one person from the next.
   const step = answersChange ? <V2Action tone="brand" label="Odgovorite na predlog" onPress={onChanges} style={s.flex} />
     : canConfirm ? <V2Action tone="brand" label="Potvrdite završetak" onPress={onComplete} style={s.flex} />
-      : needsTerm && !canReport ? <V2Action tone="neutral" kind="secondary" label="Predložite termin" onPress={onProposeTerm} style={s.flex} />
-        : canReport ? <V2Action tone="brand" label="Zadatak je gotov" onPress={onComplete} style={s.flex} />
+      : canReport ? <V2Action tone="brand" label="Zadatak je gotov" onPress={onComplete} style={s.flex} />
           : rates ? <V2Action tone="neutral" kind="secondary" label="Ocenite saradnju" onPress={onRate} style={s.flex} /> : <View style={s.flex} />;
   return <View style={s.person}>
     <View style={s.personHead}>
@@ -104,9 +101,9 @@ function PersonCard({ person, owner, remote, place, now, rating, onProfile, onOp
     {/* The terms are read here; nothing more opens from them (owner, 26.11.2026: no step that shows the same again). */}
     {facts ? <View accessible accessibilityLabel={`Uslovi Dogovora sa: ${person.name}`} style={s.personFacts}>
       <View style={s.inline}><FactArt kind="money" size={26} />
-        <T variant="bodyStrong" style={s.money}>{amount || 'Cena po dogovoru'}</T>
+        <T variant="bodyStrong" style={s.money}>{amount || BEZ_IZNOSA}</T>
         {amount ? <T variant="note" tone="muted">{applicationPriceBasisText(item.osnovaCene)}</T> : null}</View>
-      <View style={s.inline}><FactArt kind={remote ? 'remote' : 'pin'} size={26} /><T variant="copy" numberOfLines={2} style={s.flex}>{place}</T></View>
+      <View style={s.inline}><FactArt kind={place.remote ? 'remote' : 'pin'} size={26} /><T variant="copy" numberOfLines={2} style={s.flex}>{place.text}</T></View>
       {canMarkPeriod && onPeriod ? <Press style={s.inline} accessibilityRole="button" onPress={onPeriod}
         accessibilityLabel={periodError ? 'Ponovo učitajte Vaše vreme' : period ? `U Vašem rasporedu: ${periodText}` : 'Dodajte u raspored'}>
         <FactArt kind="calendar" size={26} /><View style={s.flex}><T variant="copy">{periodText}</T>
@@ -127,7 +124,6 @@ function PersonCard({ person, owner, remote, place, now, rating, onProfile, onOp
         <Glyph name="more" size={22} tone="ink" />
       </Press> : null}
     </View>
-    {needsTerm && canReport ? <V2Action tone="neutral" kind="quiet" label="Predložite termin" onPress={onProposeTerm} /> : null}
   </View>;
 }
 
@@ -319,11 +315,8 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
     const cards = new Map(people.map(person => [person, <PersonCard key={`${person.agreementId}:${person.accountId}`} person={person} owner={owner} facts={pane !== 'overview'}
       onComplete={() => go(() => router.navigate({ pathname: '/dogovor/[id]', params: { id: person.agreementId, action: 'complete' } }))}
       onRate={() => go(() => router.navigate({ pathname: '/oceni-dogovor', params: { agreementId: person.agreementId } }))}
-      remote={summary?.remote ?? false} place={summary?.placeText ?? ''} now={now} rating={ratingOf(person.profileId)} onProfile={() => openProfile(person.profileId)}
-      onOpen={() => go(() => router.navigate({ pathname: '/dogovor/[id]/izmene', params: { id: person.agreementId } }))}
+      now={now} rating={ratingOf(person.profileId)} onProfile={() => openProfile(person.profileId)}
       onChanges={() => go(() => router.navigate({ pathname: '/dogovor/[id]/izmene', params: { id: person.agreementId } }))}
-      onProposeTerm={() => go(() => router.navigate({ pathname: '/dogovor/[id]/izmene', params: { id: person.agreementId, start: 'propose' } }))}
-      onMessage={() => openAgreement(person.agreementId, 'poruke')}
       period={periods?.get(person.agreementId.toLowerCase()) ?? null} periodError={periodError}
       onPeriod={person.agreement.stanje === 'CONFIRMED' && (periodSnapshot || periodError) ? () => openPeriod(person.agreementId) : undefined}
       onMore={pane === 'agreed' && isLiveAgreement(person.agreement) ? () => setMenuFor(person) : undefined}
@@ -336,7 +329,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
         <View style={s.valueWithArt}>
           <View style={s.valueArt}><FactArt kind="money" size={FACT_ROW_ART} /></View>
           <View style={s.valueCopy}>
-            <T variant="priceRow" style={s.money}>{mixed || !amount ? summary.priceText ?? 'Cena po dogovoru' : amount}</T>
+            <T variant="priceRow" style={s.money}>{mixed || !amount ? summary.priceText : amount}</T>
             {amount && !mixed ? <T variant="note" tone="muted">{applicationPriceBasisText(first!.osnovaCene)}</T> : null}
           </View>
         </View>

@@ -1,5 +1,5 @@
 import type { DogovorProjekcija, UcesnikProjekcija } from '../../contracts/projections';
-import { cenaSaOsnovom } from '../../lib/novac';
+import { BEZ_IZNOSA, cenaSaOsnovom } from '../../lib/novac';
 import { agreementAttention, type AgreementAttention, type AgreementTaskGroup } from './agreementListModel';
 
 /** One task as the owner described it (22.11.2026): a single Dogovor screen per task, also with several people. */
@@ -10,7 +10,7 @@ export type AgreementTaskPerson = {
 export type AgreementTaskSummary = {
   key: string; needId: string | null; title: string; myRole: 'narucilac' | 'uskocer';
   /** "1.200 RSD/sat po osobi", "5.000 RSD ukupno"; several different prices say so instead of picking one. */
-  priceText: string | null; remote: boolean; placeText: string; whenText: string; description: string | null;
+  priceText: string; remote: boolean; placeText: string; whenText: string; description: string | null;
   /** People agreed on this task (active or finished), the other side of each Dogovor. */
   people: AgreementTaskPerson[];
   /** The owner of the task, for a worker's card ("task owner left, my avatar right"). */
@@ -22,6 +22,11 @@ export type AgreementTaskSummary = {
 const LIVE = new Set(['CONFIRMED', 'AWAITING_REQUESTER', 'COMPLETED']);
 export const isLiveAgreement = (item: DogovorProjekcija) => LIVE.has(item.stanje);
 export const isOpenAgreement = (item: DogovorProjekcija) => item.stanje === 'CONFIRMED' || item.stanje === 'AWAITING_REQUESTER';
+
+export function agreementPlace(item: DogovorProjekcija) {
+  const remote = item.rezim === 'DALJINSKI';
+  return { remote, text: remote ? 'Na daljinu' : item.putanjaTekst || 'Mesto nije navedeno' };
+}
 
 function person(item: DogovorProjekcija, party: UcesnikProjekcija): AgreementTaskPerson {
   return { agreementId: item.id, accountId: party.id, profileId: party.profilId, name: party.ime || 'Učesnik',
@@ -41,6 +46,7 @@ export function agreementTaskSummary(group: AgreementTaskGroup): AgreementTaskSu
   // F-266: the task owner a worker sees is bound to the worker's live collaboration (a reselection after a cancellation), not to the
   // newest row of the task, which may be the cancelled one.
   const anchor = shown[0];
+  const place = agreementPlace(anchor);
   const ownerParty = myRole === 'uskocer' ? anchor.ucesnici.find(party => party.uloga === 'narucilac') ?? null : null;
   const prices = [...new Set(shown.filter(item => item.cena.prikaz).map(item => cenaSaOsnovom(item.cena.prikaz, item.osnovaCene)))];
   const total = Number.isInteger(first.pokrivenost?.ukupno) && first.pokrivenost.ukupno > 0 ? first.pokrivenost.ukupno : null;
@@ -48,9 +54,9 @@ export function agreementTaskSummary(group: AgreementTaskGroup): AgreementTaskSu
   const attention = items.map(agreementAttention).find(Boolean) ?? null;
   return {
     key: group.key, needId: first.izvor?.zadatakId ?? null, title: first.naslov.trim() || 'Zadatak', myRole,
-    priceText: prices.length === 1 ? prices[0] : prices.length > 1 ? 'Različite cene po osobi' : null,
+    priceText: prices.length === 1 ? prices[0] : prices.length > 1 ? 'Različite cene po osobi' : BEZ_IZNOSA,
     // The accepted place, time and scope of the live collaboration (they may differ per Dogovor after an accepted change).
-    remote: anchor.rezim === 'DALJINSKI', placeText: anchor.rezim === 'DALJINSKI' ? 'Na daljinu' : anchor.putanjaTekst || 'Mesto nije navedeno',
+    remote: place.remote, placeText: place.text,
     whenText: anchor.vremeTekst || 'Termin po dogovoru', description: anchor.prihvacenObim?.trim() || null,
     people, owner: ownerParty ? person(anchor, ownerParty) : null, me,
     filled: myRole === 'narucilac' ? filled : Math.min(filled, total ?? filled), total,

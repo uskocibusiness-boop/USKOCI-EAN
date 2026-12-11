@@ -71,7 +71,7 @@ export const AgreementTaskCard = memo(function AgreementTaskCard({ group, index,
           <View style={s.valueWithArt}>
             <View style={s.valueArt}><FactArt kind="money" size={FACT_ROW_ART} /></View>
             <View style={s.valueCopy}>
-              <T variant="priceRow" style={s.amount}>{priceSame && amount ? amount : task.priceText ?? 'Cena po dogovoru'}</T>
+              <T variant="priceRow" style={s.amount}>{priceSame && amount ? amount : task.priceText}</T>
               {priceSame && basis ? <T variant="note" tone="muted">{basis}</T> : null}
             </View>
           </View>
