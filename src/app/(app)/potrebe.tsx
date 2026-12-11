@@ -23,13 +23,15 @@ export default function Potrebe() {
 }
 
 /** What the screen needs from either read of my own tasks: the list, how it is doing, and (paged builds only) what the pages say. */
-type OwnedTasks = { items: readonly PotrebaProjekcija[]; loading: boolean; refreshing: boolean; error: boolean; refresh: () => void; paging?: MarketplacePaging };
+type OwnedTasks = { items: readonly PotrebaProjekcija[]; loading: boolean; refreshing: boolean; error: boolean; refreshError: boolean;
+  refresh: () => void; paging?: MarketplacePaging };
 
 /** The whole list in one read: every build before the backend carries the ex04a package. */
 function useWholeListTasks(source: Izvor, _view: MarketplaceView): OwnedTasks {
   const load = useCallback(() => withDeadline(() => source.mojePotrebe(), 15_000, () => new Error('MARKETPLACE_READ_TIMEOUT')), [source]);
   const resource = useFocusedResource(load);
   return { items: resource.data ?? [], loading: resource.loading, refreshing: resource.refreshing, error: !!resource.error,
+    refreshError: !!resource.refreshError,
     refresh: () => { void resource.refresh(true); } };
 }
 
@@ -44,7 +46,8 @@ function usePagedTasks(source: Izvor, view: MarketplaceView): OwnedTasks {
   const scope = ownTasksScope(view);
   const pager = useOwnTasksPager(readPage, scope, ownTasksRefined(view));
   const settled = pager.scope === scope;
-  return { items: settled ? pager.items : NO_TASKS, loading: !settled || pager.loading, refreshing: settled && pager.refreshing, error: settled && pager.error,
+  return { items: settled ? pager.items : NO_TASKS, loading: !settled || pager.loading, refreshing: settled && pager.refreshing,
+    error: settled && pager.error, refreshError: settled && pager.refreshError,
     refresh: () => { void pager.refresh(); },
     paging: { counts: pager.counts, hasMore: settled && pager.hasMore, loadingMore: settled && pager.loadingMore, moreError: settled && pager.moreError,
       onLoadMore: () => { void pager.loadMore(); } } };
@@ -89,7 +92,7 @@ function OwnedCollection() {
   // Moji zadaci is the whole of this presentation since Zadaci became its own map-and-sheet screen (owner step 4,
   // 2026-09-24): there is no discovery mode to switch off and no map scope to hand down.
   const onProfile = () => navigate(() => router.navigate('/profil'));
-  return <MarketplacePresentation header={<ScreenHeader title="Moji zadaci" onProfile={onProfile} profileEntry={<ActualUserAvatar onPress={onProfile} />} />} items={owned.items} loading={owned.loading} refreshing={owned.refreshing} error={owned.error}
+  return <MarketplacePresentation header={<ScreenHeader title="Moji zadaci" onProfile={onProfile} profileEntry={<ActualUserAvatar onPress={onProfile} />} />} items={owned.items} loading={owned.loading} refreshing={owned.refreshing} error={owned.error} refreshError={owned.refreshError}
     view={view} paging={owned.paging}
     onView={next => { if (current()) setView(next); }} onRefresh={() => { if (current()) owned.refresh(); }} onOpen={open}
     onApplications={applications}

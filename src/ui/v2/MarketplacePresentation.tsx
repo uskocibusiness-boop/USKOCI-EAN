@@ -37,6 +37,8 @@ import { useSyncRef } from '../../hooks/useSyncRef';
 export type MarketplacePaging = { counts: OwnedTaskCounts | null; hasMore: boolean; loadingMore: boolean; moreError: boolean; onLoadMore: () => void };
 
 export type MarketplacePresentationProps = { items: readonly MarketplaceItem[]; loading: boolean; refreshing?: boolean; error: boolean;
+  /** The paged first-page refresh failed; the last successful cards remain visible and marked as older. */
+  refreshError?: boolean;
   /** A route-owned root header. Pushed screens still keep their existing Back header. */
   header?: ReactNode;
   /** Paged builds only (the ex04a package). */
@@ -133,9 +135,9 @@ export function MarketplacePresentation(props: MarketplacePresentationProps) {
   }, [criteria]);
   const visible = useMemo(() => marketplaceItems(items, view, true), [items, view]);
   // The sheet promises what the list will show: the same search, section, price and attention as Apply.
-  const draftCount = useMemo(() => loading || error ? null
+  const draftCount = useMemo(() => loading || error || props.refreshError ? null
     : marketplaceItems(items, { ...view, query: queryDraft, price: priceDraft, attention: attentionDraft }, true).length,
-  [items, view, queryDraft, priceDraft, attentionDraft, loading, error]);
+  [items, view, queryDraft, priceDraft, attentionDraft, loading, error, props.refreshError]);
   // The counts of Nacrti and Istorija (and what the whole list holds): the server's own for a paged build (unknown until it answered), otherwise the counts
   // of the whole list this build holds, and none while that is read or failed to read, so no stale number stands over an error.
   const counts = useMemo<OwnedTaskCounts | null>(() => paging ? paging.counts : loading || error ? null : ownedTaskCounts(items),
@@ -149,9 +151,9 @@ export function MarketplacePresentation(props: MarketplacePresentationProps) {
   const expectedSetCount = !paging?.counts || !scope ? null : scope === 'ALL' ? paging.counts.total
     : scope === 'ACTIVE' ? paging.counts.active : scope === 'WAITING' ? paging.counts.waiting
       : scope === 'DRAFTS' ? paging.counts.drafts : paging.counts.history;
-  const terminal = !!paging && !loading && !error && !props.refreshing && !paging.hasMore && !paging.loadingMore && !paging.moreError;
+  const terminal = !!paging && !loading && !error && !props.refreshError && !props.refreshing && !paging.hasMore && !paging.loadingMore && !paging.moreError;
   const incompleteFinal = terminal && (expectedSetCount === null || expectedSetCount !== items.length);
-  const exact = !paging || (terminal && !incompleteFinal);
+  const exact = !props.refreshError && (!paging || (terminal && !incompleteFinal));
   const hasOthers = !!counts && (counts.drafts > 0 || counts.history > 0);
   // What the person chose to narrow the list with. A set is not a refinement: an empty Nacrti or Istorija says what that set is, and has
   // nothing to "clear" (plan 2.2). Search is one of the filters now, so it counts as one.
@@ -159,7 +161,7 @@ export function MarketplacePresentation(props: MarketplacePresentationProps) {
   const change = (patch: Partial<MarketplaceView>) => props.onView({ ...view, ...patch });
   const openFilters = () => { Keyboard.dismiss(); setQueryDraft(view.query); setPriceDraft(view.price); setAttentionDraft(view.attention); setFilterOpen(true); };
   // A refinement of a set that is still being read has no answer yet, so it says it is reading instead of saying there is nothing.
-  const reading = loading || (!!paging && visible.length === 0 && !paging.moreError && (paging.hasMore || paging.loadingMore));
+  const reading = loading || (!!paging && !props.refreshError && visible.length === 0 && !paging.moreError && (paging.hasMore || paging.loadingMore));
   const filterLabel = filterActive ? 'Filteri, aktivni' : 'Filteri';
   // A task that arrives while you are looking says so; the ones that were already there do not
   // replay every time the list is pulled. `Appear` holds that distinction.
@@ -189,16 +191,16 @@ export function MarketplacePresentation(props: MarketplacePresentationProps) {
       visible.filter(isOwnedNeed).forEach((item, at) => out.push({ id: `card:${item.id}`, kind: 'card', item, index: at, first: at === 0, sectionSays: view.section === 'drafts' }));
     }
     // The next page is offered right after the last task, before the two rows of the other sets.
-    if (paging && out.length > 0 && (paging.hasMore || paging.loadingMore || paging.moreError)) {
+    if (paging && !props.refreshError && out.length > 0 && (paging.hasMore || paging.loadingMore || paging.moreError)) {
       out.push({ id: 'foot', kind: 'foot', state: paging.moreError ? 'error' : paging.loadingMore ? 'loading' : 'more' });
     }
     // The two rows stay reachable while a filter is on (they say only their names then: a count of the whole list is not what the set will show);
     // a filter that came back empty draws the empty answer and its way back instead, never rows of other sets under it.
     if (grouped && counts && hasOthers && (!filterActive || out.length > 0)) {
-      out.push({ id: 'sets', kind: 'sets', drafts: counts.drafts, history: counts.history, counted: !filterActive });
+      out.push({ id: 'sets', kind: 'sets', drafts: counts.drafts, history: counts.history, counted: !filterActive && !props.refreshError });
     }
     return out;
-  }, [reading, error, grouped, visible, exact, hasOthers, filterActive, counts, paging, view.section]);
+  }, [reading, error, grouped, visible, exact, hasOthers, filterActive, counts, paging, view.section, props.refreshError]);
 
   // What the rows call is the route's latest, read at press time, so `renderItem` never changes and the cards under it stay as they are.
   const show = (section: MarketplaceView['section']) => change({ section, selectedId: null });
@@ -239,6 +241,9 @@ export function MarketplacePresentation(props: MarketplacePresentationProps) {
     {reading ? <QuietReadState art="tasks" title="Učitavamo zadatke…" body="Proveravamo Vaše objave, nacrte i istoriju." />
       : error ? <StateView kind="error" art="tasks" title="Ne možemo da učitamo zadatke" body="Učitavanje nije uspelo. Pokušajte ponovo."
         primary={{ label: 'Pokušajte ponovo', onPress: props.onRefresh }} />
+        : props.refreshError ? <StateView kind="error" art="tasks" title="Ne možemo da osvežimo zadatke"
+          body="Prethodni spisak možda više nije aktuelan. Pokušajte ponovo."
+          primary={{ label: 'Ponovo osvežite zadatke', onPress: props.onRefresh }} />
         : incompleteFinal ? <StateView kind="error" art="tasks" title="Spisak zadataka nije potpun"
           body="Broj učitanih zadataka ne odgovara serverskom stanju. Proverite spisak ponovo."
           primary={{ label: 'Proverite spisak zadataka', onPress: props.onRefresh }} />
@@ -278,12 +283,15 @@ export function MarketplacePresentation(props: MarketplacePresentationProps) {
         // Six cards are more than one phone screen of this card; the window stays modest so a fast
         // scroll fills in quickly without holding the whole list mounted.
         initialNumToRender={6} maxToRenderPerBatch={6} windowSize={7} removeClippedSubviews={CLIP_OFFSCREEN}
-        ListHeaderComponent={incompleteFinal && rows.length > 0 ? <Surface kind="note" tone="warn">
+        ListHeaderComponent={props.refreshError && rows.length > 0 ? <Surface kind="note" tone="warn">
+          <T accessibilityRole="alert" variant="note">Vidite starije podatke. Osvežavanje zadataka nije uspelo.</T>
+          <V2Action label="Ponovo osvežite zadatke" kind="quiet" onPress={props.onRefresh} />
+        </Surface> : incompleteFinal && rows.length > 0 ? <Surface kind="note" tone="warn">
           <T accessibilityRole="alert" variant="body">Spisak zadataka nije potpun. Broj učitanih zadataka ne odgovara serverskom stanju.</T>
           <V2Action label="Proverite spisak zadataka" kind="quiet" onPress={props.onRefresh} />
         </Surface> : undefined}
         ListEmptyComponent={empty} renderItem={renderItem}
-        onEndReached={paging && paging.hasMore && !paging.loadingMore && !paging.moreError ? paging.onLoadMore : undefined} onEndReachedThreshold={0.6} />
+        onEndReached={paging && !props.refreshError && paging.hasMore && !paging.loadingMore && !paging.moreError ? paging.onLoadMore : undefined} onEndReachedThreshold={0.6} />
       {/* No floating "+" over my own tasks (owner's information architecture, 2026-09-23): it sat on the cards and
           covered a price, and creating a task lives on Početna's "Objavi zadatak". An empty list still offers it inline. */}
     </View>
