@@ -7,15 +7,23 @@ function screenHarness() {
   const initialView = { mode: 'all', pages: 1, sheet: 'closed', forMe: false };
   let view = initialView;
   let loadingMore = false;
+  let peek = null;
+  let selectedMarkerKey = null;
   let renders = 0;
   let bridgeProps;
   let resolvePage;
   let holdUpdates = false;
+  let holdSelection = false;
   const pendingUpdates = [];
+  const pendingSelections = [];
   const persisted = [];
-  const screen = () => ({ active: true, view, items: [], mapMarkers: [], mapRead: null, peek: null });
+  const screen = () => ({ active: true, view, items: [], mapMarkers: [], mapRead: null, peek });
   const coordinator = {
-    snapshot: () => ({ active: true, view, screen: screen(), overlay: {}, search: {}, selectedMarkerKey: null, replacing: false, loadingMore }),
+    snapshot: () => ({ active: true, view, screen: screen(), overlay: {}, search: {}, selectedMarkerKey, replacing: false, loadingMore }),
+    peekNow: () => peek,
+    selectMarker: marker => { peek = { kind: 'TASK', item: { id: marker.taskId } }; selectedMarkerKey = marker.key;
+      return holdSelection ? new Promise(resolve => pendingSelections.push(resolve)) : Promise.resolve({ kind: 'TASK', applied: true }); },
+    clearPeek: () => { peek = null; selectedMarkerKey = null; },
     restore: async next => { view = next; return { kind: 'applied' }; },
     updateView: next => { view = next; return holdUpdates
       ? new Promise(resolve => pendingUpdates.push(resolve)) : Promise.resolve({ kind: 'passive' }); },
@@ -40,6 +48,7 @@ function screenHarness() {
     onPersistView: next => persisted.push(next), onOpen: () => {}, onProfile: () => {}, onNew: () => {}, onNotifications: () => {} };
   return { DiscoveryV1Screen, props, persisted, get bridge() { return bridgeProps; }, get renders() { return renders; },
     holdUpdates() { holdUpdates = true; }, settleUpdate(index, kind) { pendingUpdates[index]({ kind }); },
+    holdSelection() { holdSelection = true; }, settleSelection() { pendingSelections.shift()({ kind: 'TASK', applied: true }); },
     pendingPage() { resolvePage = true; }, settlePage(kind) { assert.equal(typeof resolvePage, 'function'); loadingMore = false; resolvePage({ kind }); resolvePage = null; } };
 }
 
@@ -56,6 +65,47 @@ test('Discovery screen publishes one passive view and skips a rejected paging re
   assert.equal(h.renders, renders, 'no-op paging does not remount or rerender the map presentation');
   assert.equal(h.persisted.length, 2, 'no-op paging does not persist the same view');
   await unmount(tree);
+});
+
+test('a known pin card still appears on the next frame while its exact read is pending', async () => {
+  const h = screenHarness();
+  const tree = await mount(h.DiscoveryV1Screen, h.props);
+  const previousFrame = globalThis.requestAnimationFrame;
+  const frames = [];
+  globalThis.requestAnimationFrame = callback => { frames.push(callback); return frames.length; };
+  try {
+    h.holdSelection();
+    await RTR.act(async () => { h.bridge.actions.onSelectMarker({ kind: 'TASK', key: 'task:one', taskId: 'one' }); });
+    assert.equal(frames.length, 1);
+    const beforeCard = h.renders;
+    await RTR.act(async () => { frames.shift()(); });
+    assert.equal(h.renders, beforeCard + 1);
+    assert.equal(h.bridge.snapshot.peek?.item.id, 'one');
+    await RTR.act(async () => { h.settleSelection(); await new Promise(resolve => setImmediate(resolve)); });
+  } finally {
+    globalThis.requestAnimationFrame = previousFrame;
+    await unmount(tree);
+  }
+});
+
+test('a completed exact pin read does not publish the same card again on the next frame', async () => {
+  const h = screenHarness();
+  const tree = await mount(h.DiscoveryV1Screen, h.props);
+  const previousFrame = globalThis.requestAnimationFrame;
+  const frames = [];
+  globalThis.requestAnimationFrame = callback => { frames.push(callback); return frames.length; };
+  try {
+    await RTR.act(async () => { h.bridge.actions.onSelectMarker({ kind: 'TASK', key: 'task:one', taskId: 'one' });
+      await new Promise(resolve => setImmediate(resolve)); });
+    assert.equal(h.bridge.snapshot.peek?.item.id, 'one');
+    assert.equal(frames.length, 1);
+    const afterRead = h.renders;
+    await RTR.act(async () => { frames.shift()(); });
+    assert.equal(h.renders, afterRead, 'the authoritative read already published this card');
+  } finally {
+    globalThis.requestAnimationFrame = previousFrame;
+    await unmount(tree);
+  }
 });
 
 test('paging that starts and then returns no-op clears its pending indicator', async () => {

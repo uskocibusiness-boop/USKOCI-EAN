@@ -331,15 +331,17 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
     // from 63 to 140 ms when both shared one commit). A newer touch takes over its own frame.
     const shown = coordinator.peekNow();
     const reading = coordinator.selectMarker(marker);
+    let settled = false;
     if (marker.kind !== 'CLUSTER') {
       const known = coordinator.peekNow();
-      if (known && known !== shown) nextFrame(() => { if (live() && tap.current === record) { record.cardAt = Date.now(); commit(); } });
+      if (known && known !== shown) nextFrame(() => { if (!settled && live() && tap.current === record) { record.cardAt = Date.now(); commit(); } });
     }
     void execute(async () => {
       const result = await reading;
       applied = (result.kind === 'TASK' || result.kind === 'PLACE') && result.applied;
       return result;
     }).then(() => {
+      settled = true;
       if (!live()) return;
       const latest = tap.current;
       if (applied && latest && latest.touch === touch) {
