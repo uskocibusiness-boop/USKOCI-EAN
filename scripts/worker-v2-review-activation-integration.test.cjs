@@ -14,6 +14,11 @@ const packageSql = fs.readFileSync(path.join(sqlDir, 'worker_v2_review_activatio
 const integrated = packageSql.replace(/DO \$source_only\$ BEGIN[\s\S]*?END \$source_only\$;/, '');
 const rollbackSql = fs.readFileSync(path.join(sqlDir, 'worker_v2_review_activation_integrated_20261211.rollback.sql'), 'utf8');
 const rollback = rollbackSql.replace(/DO \$source_only\$ BEGIN[\s\S]*?END \$source_only\$;/, '');
+const availabilitySql = fs.readFileSync(path.join(sqlDir,
+  'worker_legacy_availability_rpc_retirement_20261211.candidate.sql'), 'utf8');
+const availabilityRollbackSql = fs.readFileSync(path.join(sqlDir,
+  'worker_legacy_availability_rpc_retirement_20261211.rollback.sql'), 'utf8');
+const unfenced = sql => sql.replace(/DO \$source_only\$ BEGIN[\s\S]*?END \$source_only\$;/, '');
 const stages = [
   ['export', 'private.data_export_worker_candidate_v5__27b8d16c4e993446.sql'],
   ['source', 'private.worker_ai_source__fb621adc7cf28b31.sql'],
@@ -154,6 +159,36 @@ async function installSnapshot(db) {
       await db.exec(`GRANT EXECUTE ON FUNCTION ${stage.signature} TO ${acl.grantee}`);
     }
   }
+}
+
+const availabilityNames = ['private.worker_availability_document',
+  'public.rpc_get_worker_availability', 'public.rpc_save_worker_availability'];
+const availabilitySignatures = ['private.worker_availability_document(uuid)',
+  'public.rpc_get_worker_availability()', 'public.rpc_save_worker_availability(text,jsonb)'];
+
+async function installAvailabilityPreimages(db) {
+  await db.exec(`SET check_function_bodies = off;
+    CREATE FUNCTION private.data_export_policy_binding() RETURNS jsonb LANGUAGE sql AS $$SELECT NULL::jsonb$$;
+    CREATE FUNCTION private.closure_binding_v5() RETURNS jsonb LANGUAGE sql AS $$SELECT NULL::jsonb$$;
+    CREATE FUNCTION private.closure_erasure_binding_v5() RETURNS jsonb LANGUAGE sql AS $$SELECT NULL::jsonb$$;
+    CREATE FUNCTION private.retention_execution_binding() RETURNS jsonb LANGUAGE sql AS $$SELECT NULL::jsonb$$;
+    CREATE FUNCTION private.retention_ai_source_ready() RETURNS boolean LANGUAGE sql AS $$SELECT false$$;`);
+  for (const [index, name] of availabilityNames.entries()) {
+    const entry = manifest.entries.find(row => `${row.schema}.${row.name}` === name);
+    assert.ok(entry, name);
+    await db.exec(fs.readFileSync(path.join(snapshotDir, entry.file), 'utf8'));
+    await db.exec(`REVOKE ALL ON FUNCTION ${availabilitySignatures[index]}
+      FROM PUBLIC, anon, authenticated, service_role, postgres`);
+    for (const acl of entry.acl)
+      await db.exec(`GRANT EXECUTE ON FUNCTION ${availabilitySignatures[index]} TO ${acl.grantee}`);
+  }
+}
+
+async function availabilityState(db) {
+  return (await db.query(`SELECT expected.signature,md5(pg_get_functiondef(p.oid)) md5,
+    p.proacl::text acl,p.proowner::regrole::text owner FROM unnest($1::text[]) expected(signature)
+    LEFT JOIN pg_proc p ON p.oid=to_regprocedure(expected.signature)
+    ORDER BY expected.signature`, [availabilitySignatures])).rows;
 }
 
 const helperSignature = 'private.worker_remote_review_ready_v1(jsonb)';
@@ -382,6 +417,58 @@ test('reconstructed Worker definitions and captured upgrade converge through rep
       assert.deepEqual(await readyReview(db), businessResult);
     }
   } finally { await freshModule.close(); await upgrade.close(); }
+});
+
+test('retired availability RPC chain cuts over after Worker V2 and restores exact preimages for replay', async () => {
+  const db = await fixture();
+  try {
+    await installSnapshot(db);
+    await installAvailabilityPreimages(db);
+    const before = await availabilityState(db);
+    for (const row of before) {
+      const entry = manifest.entries.find(item => `${item.schema}.${item.name}` ===
+        availabilityNames[availabilitySignatures.indexOf(row.signature)]);
+      assert.ok(entry, row.signature);
+      assert.equal(row.md5, entry.md5, row.signature);
+      assert.equal(row.acl, entry.aclRaw, row.signature);
+      assert.equal(row.owner, 'postgres');
+    }
+    await assert.rejects(db.exec(availabilitySql), /WORKER_AVAILABILITY_RPC_RETIREMENT_SOURCE_ONLY/);
+    await assert.rejects(db.exec(availabilityRollbackSql), /WORKER_AVAILABILITY_RPC_ROLLBACK_SOURCE_ONLY/);
+    await assert.rejects(db.exec(unfenced(availabilitySql)), /WORKER_AVAILABILITY_V2_PREREQUISITE_MISSING/);
+    await db.exec('ROLLBACK');
+    assert.deepEqual(await availabilityState(db), before);
+
+    await db.exec(integrated);
+    await db.exec('GRANT EXECUTE ON FUNCTION public.rpc_get_worker_availability() TO anon');
+    await assert.rejects(db.exec(unfenced(availabilitySql)), /WORKER_AVAILABILITY_PREIMAGE_MISMATCH/);
+    await db.exec('ROLLBACK');
+    await db.exec('REVOKE ALL ON FUNCTION public.rpc_get_worker_availability() FROM anon');
+    assert.deepEqual(await availabilityState(db), before);
+
+    await db.exec(`CREATE SCHEMA cron; CREATE TABLE cron.job(command text);
+      INSERT INTO cron.job VALUES ('SELECT public.rpc_get_worker_availability()')`);
+    await assert.rejects(db.exec(unfenced(availabilitySql)), /WORKER_AVAILABILITY_CRON_CALLER/);
+    await db.exec('ROLLBACK');
+    assert.deepEqual(await availabilityState(db), before);
+    await db.exec('DELETE FROM cron.job');
+
+    await db.exec(`CREATE FUNCTION private.availability_late_caller() RETURNS void LANGUAGE plpgsql AS $$
+      BEGIN PERFORM private.worker_availability_document(NULL::uuid); END $$`);
+    await assert.rejects(db.exec(unfenced(availabilitySql)), /WORKER_AVAILABILITY_CALLER_REMAINS/);
+    await db.exec('ROLLBACK');
+    assert.deepEqual(await availabilityState(db), before,
+      'postflight failure must roll back all three drops');
+    await db.exec('DROP FUNCTION private.availability_late_caller()');
+
+    for (let pass = 0; pass < 2; pass++) {
+      await db.exec(unfenced(availabilitySql));
+      assert.ok((await availabilityState(db)).every(row => row.md5 === null));
+      await db.exec(unfenced(availabilityRollbackSql));
+      assert.deepEqual(await availabilityState(db), before);
+    }
+    await db.exec(rollback);
+  } finally { await db.close(); }
 });
 
 test('last-writer order rejects an obsolete mixed profile candidate and stale dispatch overwrite', async () => {
