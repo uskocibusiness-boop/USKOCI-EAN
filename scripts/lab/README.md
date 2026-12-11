@@ -87,6 +87,15 @@ Worker edit and no outbound queue item; all rows were rolled back. The R10
 digests changed because they include the profile trigger body; policy bindings
 remain inactive. This does not test GoTrue, SMTP or real session renewal.
 
+The owned Worker edit reader was reduced to the ten fields consumed by
+`decodeOwnedWorkerProfile`. The previous RPC calculated a retired team-capacity
+document and sent equipment fields that the app discards. The pinned source
+and `build_hosted_worker_profile_reader.py` were applied to LAB, rolled back to
+the exact previous body, and replayed. The synthetic Auth bootstrap probe now
+checks the reader under an `authenticated` JWT context and then rolls back all
+rows. This qualifies that reader contract only; it does not establish a signed
+Worker activation or the end-to-end matching path.
+
 Run the read-only `hosted_lab_native_readback_20261211.sql` after these
 reference seeds and each subsequent LAB DDL block. It checks the LAB marker,
 empty Auth/Storage, inactive Cron, polygon fingerprint, V2 reachability and

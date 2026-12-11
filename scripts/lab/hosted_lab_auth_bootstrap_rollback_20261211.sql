@@ -41,6 +41,17 @@ END $post$;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
   '{"sub":"00000000-0000-4000-8000-000000000112","role":"authenticated"}',true);
+DO $reader$ DECLARE profile jsonb; BEGIN
+ profile := public.rpc_get_worker_profile_for_edit();
+ IF profile->>'account_id' <> '00000000-0000-4000-8000-000000000112'
+  OR profile->>'kind' <> 'WORKER'
+  OR profile->>'profile_status' <> 'DRAFT'
+  OR (SELECT array_agg(key ORDER BY key) FROM jsonb_object_keys(profile) key)
+      IS DISTINCT FROM ARRAY[
+       'account_id','bio','city','display_name','id','kind','profile_status',
+       'radius_km','skills','work_areas']::text[]
+ THEN RAISE EXCEPTION 'LAB_WORKER_READER_CONTRACT_FAILED'; END IF;
+END $reader$;
 DO $rls$ DECLARE affected integer; BEGIN
  IF auth.uid() IS DISTINCT FROM '00000000-0000-4000-8000-000000000112'::uuid
  THEN RAISE EXCEPTION 'LAB_AUTH_CONTEXT_NOT_SET'; END IF;

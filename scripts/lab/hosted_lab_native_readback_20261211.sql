@@ -37,6 +37,8 @@ WITH RECURSIVE tree AS (
       AS retired_remote_classifier_absent,
     md5(pg_get_functiondef('private.guard_profile_write()'::regprocedure))
       AS profile_guard_md5,
+    md5(pg_get_functiondef('public.rpc_get_worker_profile_for_edit()'::regprocedure))
+      AS worker_reader_md5,
     private.closure_source_digest_v5() AS closure_source_digest,
     private.closure_erasure_program_digest_v5() AS closure_erasure_digest,
     private.closure_schema_digest_v5_139() AS closure_schema_digest,
@@ -55,6 +57,7 @@ SELECT *,
        AND app_routines = 756 AND retired_availability_absent
        AND retired_remote_classifier_absent
        AND profile_guard_md5 = 'cd040e6e6282cdaa99971867f66c494f'
+       AND worker_reader_md5 = '8488ae4d6b02668f586f816a42bd8922'
        AND closure_source_digest = 'a0135c6a1683f09fa4ab840010813d69c7773e131480cdd9eb368f7995ea1a75'
        AND closure_erasure_digest = '673509805dcdb42392d729f96ba5be6fffe2e25b2534227cf8846555a3e9db59'
        AND closure_schema_digest = '6ea37972d4590caf1c06b3a3fffd48e9e9dafcb1756ac18f6fd272e9c7b53a2a'
