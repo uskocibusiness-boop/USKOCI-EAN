@@ -111,5 +111,12 @@ test('task hub keeps card actions, cancellation and period ownership across an a
   assert.deepEqual(navigation, [{ pathname: '/dogovor/[id]', params: { id: COMPLETE, action: 'complete' } }]);
   await RTR.act(async () => find(tree, 'TaskTopBar')[0].props.onBack());
   assert.equal(navigation.length, 1, 'a second navigation is fenced');
+  await RTR.act(async () => find(tree, 'TaskTopBar')[0].props.onSelect('messages'));
+  items = items.map(item => ({ ...item, stanje: 'CANCELLED' }));
+  await RTR.act(async () => tree.update(React.createElement(Hub,
+    { needId: TASK, role: 'narucilac', title: 'Cancelled status', initialPane: 'agreed' })));
+  assert.equal(find(tree, 'TaskTopBar')[0].props.messages, false);
+  assert.ok(find(tree, 'StateView').some(view => view.props.title === 'Još nema dogovorenih osoba'),
+    'after all agreements close, the removed Messages tab cannot leave an empty screen');
   await unmount(tree);
 });

@@ -42,7 +42,7 @@ import { TaskDecisionTitle } from '../v2/detail/TaskDecision';
 import { agreementPlace, agreementTaskSummary, isLiveAgreement, isOpenAgreement, type AgreementTaskPerson } from './agreementTaskModel';
 
 type Role = 'narucilac' | 'uskocer';
-type Pane = 'overview' | 'agreed' | 'applications' | 'messages' | 'group' | 'edit';
+type Pane = 'overview' | 'agreed' | 'applications' | 'messages' | 'group';
 type Loaded = { items: DogovorProjekcija[] } | { error: true } | null;
 type Apps = { run: number; items: KandidatProjekcija[] } | { error: true } | null;
 /** Applications the owner can still decide on; declined, withdrawn, closed and selected ones are not drawn. */
@@ -224,6 +224,9 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   const back = () => go(() => (router.canGoBack() ? router.back() : router.navigate('/dogovori')));
   const people = summary ? (owner ? summary.people : summary.owner ? [summary.owner] : []) : [];
   const live = people.filter(p => isLiveAgreement(p.agreement)), earlier = people.filter(p => !isLiveAgreement(p.agreement));
+  // A closed task can lose its Poruke tab while this screen remains mounted.
+  // Derive the visible pane from the current agreements instead of drawing an empty, unselectable tab.
+  const visiblePane = (pane === 'messages' || pane === 'group') && !live.length ? owner ? 'agreed' : 'overview' : pane;
   const ratingOf = (profileId: string | null) => {
     const trust = profileId ? profiles.get(profileId)?.poverenje : null;
     return trust?.ocenaDostupna && trust.ocenaProsek != null ? ratingWords(trust.ocenaProsek.toFixed(1), trust.brojRecenzija)?.text ?? null : null;
@@ -298,7 +301,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   // the four parts of the task - Pregled, Dogovoreni, Prijave, Poruke - each saying how many, the open one underlined.
   // Owner, 25.11.2026: the same quiet navigation as the task's own page - back, the parts, nothing more; the title is the large heading below.
   const bar = <TaskTopBar owner={owner} agreed={live.length} applications={appCount} messages={!!anchor && live.length > 0}
-    selected={pane === 'overview' || pane === 'edit' ? 'overview' : pane === 'group' ? 'messages' : pane}
+    selected={visiblePane === 'group' ? 'messages' : visiblePane}
     onSelect={tab => tab === 'overview' ? openOverview() : tab === 'messages' ? openMessages() : setPane(tab)}
     onBack={back} backLabel="Nazad na Dogovore"
     right={!owner && live[0] && isLiveAgreement(live[0].agreement) ? <ChromeIconButton glyph="more" label="Više radnji" onPress={() => setMenuFor(live[0])} /> : undefined} />;
@@ -310,26 +313,26 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
     primary={{ label: 'Pokušajte ponovo', onPress: () => { setLoaded(null); void load(); } }} />;
   else if (!summary && !owner) body = <StateView art="agreements" title="Dogovor nije pronađen" body="Možda je zadatak promenjen ili je Dogovor otkazan."
     primary={fallbackAgreementId ? { label: 'Otvorite Dogovor', onPress: () => openAgreement(fallbackAgreementId) } : { label: 'Nazad na Dogovore', onPress: back }} />;
-  else if (pane === 'group' && anchor) body = <View style={s.flex}><GroupConversationScreen agreementId={anchor.id} embedded /></View>;
+  else if (visiblePane === 'group' && anchor) body = <View style={s.flex}><GroupConversationScreen agreementId={anchor.id} embedded /></View>;
   else {
     const first = summary?.people[0]?.agreement ?? items?.[0];
     const amount = first?.cena.prikaz, priceCommon = summary?.priceCommon;
     const approx = need?.priblizno ?? null;
     // Render card elements once; their ref-backed actions run only on press. A Dogovor may contain several people.
-    const cards = new Map(people.map(person => [person, <PersonCard key={`${person.agreementId}:${person.accountId}`} person={person} owner={owner} facts={pane !== 'overview'}
+    const cards = new Map(people.map(person => [person, <PersonCard key={`${person.agreementId}:${person.accountId}`} person={person} owner={owner} facts={visiblePane !== 'overview'}
       onComplete={() => go(() => router.navigate({ pathname: '/dogovor/[id]', params: { id: person.agreementId, action: 'complete' } }))}
       onRate={() => go(() => router.navigate({ pathname: '/oceni-dogovor', params: { agreementId: person.agreementId } }))}
       now={now} rating={ratingOf(person.profileId)} onProfile={() => openProfile(person.profileId)}
       onChanges={() => go(() => router.navigate({ pathname: '/dogovor/[id]/izmene', params: { id: person.agreementId } }))}
       period={periods?.get(person.agreementId.toLowerCase()) ?? null} periodError={periodError}
       onPeriod={person.agreement.stanje === 'CONFIRMED' && (periodSnapshot || periodError) ? () => openPeriod(person.agreementId) : undefined}
-      onMore={pane === 'agreed' && isLiveAgreement(person.agreement) ? () => setMenuFor(person) : undefined}
+      onMore={visiblePane === 'agreed' && isLiveAgreement(person.agreement) ? () => setMenuFor(person) : undefined}
       cancelled={person.agreement.stanje === 'CANCELLED' && cancellations
         ? (() => { const details = cancellationDetailsOf(cancellationOf(cancellations.value, person.agreementId), person.name); return details ? cancellationLine(details, now) : null; })()
         : null} />]));
     body = <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
       {heading}
-      {pane === 'overview' && summary ? <View style={s.overview}>
+      {visiblePane === 'overview' && summary ? <View style={s.overview}>
         <View style={s.valueWithArt}>
           <View style={s.valueArt}><FactArt kind="money" size={FACT_ROW_ART} /></View>
           <View style={s.valueCopy}>
@@ -371,13 +374,13 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
           {owner && summary.total ? <T variant="bodyStrong">{summary.filled}/{summary.total}</T> : null}
         </Press> : <T variant="note" tone="muted">{owner ? 'Još niko nije izabran. Pogledajte prijave.' : 'Podaci o naručiocu nisu dostupni.'}</T>}
       </View> : null}
-      {pane === 'agreed' ? <View style={s.list}>
+      {visiblePane === 'agreed' ? <View style={s.list}>
         {live.length ? live.map(person => cards.get(person))
           : <StateView compact art="agreements" title={owner ? 'Još nema dogovorenih osoba' : 'Dogovor nije aktivan'}
             body={owner ? 'Prevucite prijavu udesno da izaberete osobu.' : 'Ranije saradnje su ispod.'} />}
         {earlier.length ? <><T variant="label" tone="muted" style={s.earlierTitle}>Ranije</T>{earlier.map(person => cards.get(person))}</> : null}
       </View> : null}
-      {pane === 'applications' ? <View style={s.list}>
+      {visiblePane === 'applications' ? <View style={s.list}>
         {!apps ? <StateView skeleton={{ rows: 2, face: true }} title="Učitavamo prijave…" body="Proveravamo ko se prijavio." />
           : 'error' in apps ? <StateView kind="error" art="applications" title="Prijave nisu učitane" body="Proverite vezu i pokušajte ponovo."
             primary={{ label: 'Pokušajte ponovo', onPress: () => { setApps(null); void load(); } }} />
@@ -389,7 +392,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
                   onAccept={() => accept(c)} onDecline={() => { void decline(c); }} />)}
               </>}
       </View> : null}
-      {pane === 'messages' ? <View style={s.list}>
+      {visiblePane === 'messages' ? <View style={s.list}>
         {hasGroup ? <Press accessibilityRole="button" accessibilityLabel="Grupni razgovor, svi učesnici zadatka" onPress={() => setPane('group')} style={s.peopleRow}>
           <FactArt kind="chat" size={40} />
           <View style={s.peopleCopy}><T variant="bodyStrong">Grupni razgovor</T>
@@ -404,9 +407,6 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
           <Glyph name="caret-right" size={20} tone="muted" />
         </Press>)}
       </View> : null}
-      {pane === 'edit' ? <StateView art="document" title="Uređivanje zadatka"
-        body={appCount ? 'Zadatak već ima prijave. Izmene uslova idu kroz Dogovor sa svakom osobom.' : 'Dok nema prijava, zadatak možete urediti na njegovoj stranici.'}
-        primary={{ label: 'Otvorite zadatak', onPress: () => go(() => router.navigate({ pathname: '/potrebe/[id]/pregled', params: { id: needId } })) }} /> : null}
     </ScrollView>;
   }
 
@@ -436,10 +436,6 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: sys.color.ground },
   flex: { flex: 1, minWidth: 0 },
-  bar: { paddingHorizontal: sys.space.sm, paddingTop: sys.space.xs, gap: sys.space.xs,
-    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: sys.color.line, backgroundColor: sys.color.surface },
-  heading: { color: sys.color.ink },
-  headTitle: { flex: 1, minWidth: 0 },
   content: { padding: layout.gutter, gap: sys.space.md, paddingBottom: sys.space.xl * 2 },
   overview: { gap: sys.space.md },
   valueArt: { width: FACT_ROW_ART, height: FACT_ROW_ART },
@@ -447,14 +443,11 @@ const s = StyleSheet.create({
   valueCopy: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: sys.space.sm },
   money: { color: sys.color.money },
   block: { gap: sys.space.sm },
-  faceGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: sys.space.md },
   peopleRow: { flexDirection: 'row', alignItems: 'center', gap: sys.space.md, padding: sys.space.md, minHeight: 64,
     borderRadius: sys.radius.card, backgroundColor: sys.color.wash },
   peopleCopy: { flex: 1, minWidth: 0, gap: 2 },
   peopleFaces: { flexDirection: 'row', alignItems: 'center' },
   peopleOverlap: { marginLeft: -10 },
-  gridFace: { width: 88, alignItems: 'center', gap: 6 },
-  gridName: { textAlign: 'center', fontWeight: '600', color: sys.color.ink },
   list: { gap: sys.space.md },
   earlierTitle: { marginTop: sys.space.sm },
   person: { gap: sys.space.md, paddingVertical: sys.space.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: sys.color.line },
@@ -464,13 +457,6 @@ const s = StyleSheet.create({
   personFoot: { flexDirection: 'row', alignItems: 'center', gap: sys.space.xs },
   periodAdd: { color: sys.color.green, paddingLeft: FACT_ROW_ART + sys.space.md },
   calendarRow: { gap: 2 },
-  personCard: { flexDirection: 'row', alignItems: 'flex-start', gap: sys.space.md },
-  personFace: { width: 72, alignItems: 'center', gap: 4 },
-  personName: { textAlign: 'center', fontWeight: '600' },
-  personBody: { flex: 1, minWidth: 0, gap: 6 },
-  personTop: { flexDirection: 'row' },
-  personStep: { marginTop: sys.space.sm, gap: sys.space.xs },
-  personActions: { alignItems: 'center', gap: 2 },
   iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
   inline: { flexDirection: 'row', alignItems: 'center', gap: sys.space.sm },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: sys.color.warn },
