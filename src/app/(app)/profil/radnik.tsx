@@ -152,14 +152,12 @@ function OwnedWorkerProfile({ accountId, accountRevision }: { accountId?: string
   // The account name is authoritative; the saved name is only a read fallback.
   const profileName = accountName?.trim() || value?.ime.trim() || '';
   const basicsReady = !!value && profileName.length >= 2 && value.vestine.length > 0;
-  const legacyLocationReady = !!value && value.grad.trim().length >= 2 && /^\d{1,3}$/.test(value.radius)
-    && Number(value.radius) >= 1 && Number(value.radius) <= 200;
   const savedAreasReady = (decodeWorkerAreas(value?.workAreas)?.length ?? 0) > 0;
   const remoteOnly = executionModes.view.kind === 'confirmed' && executionModes.view.modes.length > 0
     && executionModes.view.modes.every(mode => mode === 'REMOTE');
   // Display and signed-review entry follow the saved territory/modes. They do not
   // grant activation or relax the signed review requirements.
-  const locationReady = legacyLocationReady || savedAreasReady || remoteOnly;
+  const locationReady = savedAreasReady || remoteOnly;
   // Ordinary service facts can only be changed through the interview.
   // No entry of this screen activates the profile itself: activation is asked in the interview (WI-40 keeps this a plain value,
   // because the compiler cannot read a flag out of an object that also holds the handlers).
@@ -183,7 +181,7 @@ function OwnedWorkerProfile({ accountId, accountRevision }: { accountId?: string
         checks={{ basics: basicsReady, area: locationReady }} readyToActivate={primaryActivates}
         openConversation={openConversation} showConversationAction={status !== 'DRAFT'} profileExists={profile !== null} introOnly={introOnly}
         face={face} rating={accountId ? <RatingLine accountId={accountId} /> : undefined}
-        executionModes={executionModes.view} refreshModes={executionModes.refresh} confirmMap={() => openConversation('area')}
+        executionModes={executionModes.view} refreshModes={executionModes.refresh}
         accountName={accountName} onUseAccountName={() => openConversation('identity')} /></View>}
   </WorkerProfileFrame>;
 }

@@ -3,7 +3,6 @@ import { workerAreasLabel } from '../../contracts/workerAreas';
 import { StyleSheet, View } from 'react-native';
 import { T } from '../Text';
 import { Press } from '../Press';
-import { cityLabel } from '../profile/cityLabel';
 import { FactArt } from '../system/FactArt';
 import { Glyph } from '../system/Glyph';
 import { layout, ruleWidth } from '../system/layout';
@@ -19,9 +18,6 @@ import { serviceHandoffText } from '../../contracts/serviceHandoff';
 import { workerProviderCapacityLabel } from '../../contracts/workerProviderCapacityReview';
 import { savedServiceScope, savedServiceScopeText, type WorkerSavedService } from '../../contracts/workerSavedServices';
 
-/** The existing area entry is the only profile-specific navigation fallback. */
-export type SavedProfilePath = '/profil/lokacija';
-
 /** Number of services shown before the disclosure. */
 export const SKILL_CHIPS_MAX = 8;
 
@@ -30,10 +26,10 @@ export const SKILL_CHIPS_MAX = 8;
  * entering an editor or sending a command. Editing is an explicit conversation action.
  * The route owns status, the AI entry and restrictions on a suspended profile.
  */
-export function WorkerProfileSaved({ draft, status, disabled, navigate, openConversation, accountName = null, onUseAccountName, nameWorking = false,
-  face, rating, readOnly = false, executionModes, refreshModes, showConversationAction = true, confirmMap }: {
-  draft: WorkerProfileView; status: ReactNode; disabled: boolean; navigate: (path: SavedProfilePath) => void;
-  /** A part opens as local context in the same owned AI conversation. */ openConversation?: (part?: WorkerAiPart) => void;
+export function WorkerProfileSaved({ draft, status, disabled, openConversation, accountName = null, onUseAccountName, nameWorking = false,
+  face, rating, readOnly = false, executionModes, refreshModes, showConversationAction = true }: {
+  draft: WorkerProfileView; status: ReactNode; disabled: boolean;
+  /** A part opens as local context in the same owned AI conversation. */ openConversation: (part?: WorkerAiPart) => void;
   /** Hide the generic entry when the route already supplies its main conversation action. */ showConversationAction?: boolean;
   /** A suspended profile remains readable; its area cannot be edited. */ readOnly?: boolean;
   /** The name of the account, when it could be read. */ accountName?: string | null;
@@ -42,10 +38,8 @@ export function WorkerProfileSaved({ draft, status, disabled, navigate, openConv
   /** The face in the card: the photo, or what stands in for it. */ face?: ReactNode;
   /** The rating in the card (a line, or nothing). */ rating?: ReactNode;
   executionModes?: WorkerExecutionModeView; refreshModes?: () => void;
-  /** A separate, explicit confirmation of the saved area's approximate point. */ confirmMap?: () => void;
 }) {
-  const grad = draft.grad.trim() ? cityLabel(draft.grad) : '';
-  const area = draft.workAreas?.length ? workerAreasLabel(draft.workAreas) : grad ? (draft.radius ? `${grad} · do ${draft.radius} km` : grad) : '';
+  const area = draft.workAreas?.length ? workerAreasLabel(draft.workAreas) : '';
   const name = accountName?.trim() || draft.ime.trim();
   const confirmed = executionModes?.kind === 'confirmed' ? executionModes.modes : [];
   const onSite = confirmed.includes('ON_SITE'), remote = confirmed.includes('REMOTE');
@@ -63,7 +57,7 @@ export function WorkerProfileSaved({ draft, status, disabled, navigate, openConv
             {status}
           </View>
           {/* Owner, 26.11.2026: editing is the pencil of the card, not a green button in the middle of the page. */}
-          {openConversation && showConversationAction && !readOnly ? <Press accessibilityRole="button" accessibilityLabel="Uredite radni profil"
+          {showConversationAction && !readOnly ? <Press accessibilityRole="button" accessibilityLabel="Uredite radni profil"
             accessibilityHint="Otvara razgovor za izmenu profila." disabled={disabled} onPress={() => { if (!disabled) openConversation(); }} style={s.edit}><Glyph name="edit" size={22} tone="ink" /></Press> : null}
         </View>
         {draft.biografija.trim() ? <Biography text={draft.biografija} /> : null}
@@ -79,18 +73,15 @@ export function WorkerProfileSaved({ draft, status, disabled, navigate, openConv
       <SettingsGroup>
         <SkillsRow skills={draft.vestine} services={services} loading={executionModes?.kind === 'loading'} />
         <ListRow title="Način rada" subtitle={modeLabel} leading={<FactArt kind={remote && !onSite ? 'remote' : 'tasks'} size={32} />}
-          last={!onSite && !grad} />
+          last={!onSite} />
         {executionModes?.kind === 'unavailable' && refreshModes ? <V2Action label="Proverite način rada" tone="neutral" kind="quiet" compact onPress={refreshModes} /> : null}
         {/* An old saved area does not turn a confirmed REMOTE-only service into a visit. */}
         {onSite ? readOnly ? <ListRow title="Područje dolaska" value={area || 'Nije navedeno'} leading={<FactArt kind="pin" size={32} />} />
           : <SettingsRow label="Područje dolaska" value={area || undefined} detail={area ? undefined : 'Recite gde dolazite na zadatak'} icon={<FactArt kind="pin" size={32} />}
-            disabled={disabled} onPress={() => openConversation ? openConversation('area') : navigate('/profil/lokacija')} last />
-          : grad ? <ListRow title="Grad profila" value={grad} leading={<FactArt kind="pin" size={32} />} last /> : null}
+            disabled={disabled} onPress={() => openConversation('area')} last />
+          : null}
       </SettingsGroup>
     </View>
-    {/* Signed work areas already own their territory and center; this separate editor only changes the legacy city point. */}
-    {onSite && !draft.workAreas?.length && !readOnly && confirmMap ? <V2Action label="Potvrdite tačku na mapi" tone="neutral" kind="quiet" compact disabled={disabled}
-      onPress={() => { if (!disabled) confirmMap(); }} /> : null}
   </View>;
 }
 

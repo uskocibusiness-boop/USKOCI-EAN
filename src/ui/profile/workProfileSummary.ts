@@ -1,5 +1,4 @@
 import type { StanjeProfila } from '../../contracts/projections';
-import { cityLabel } from './cityLabel';
 import type { WorkerExecutionModeView } from '../../hooks/useWorkerExecutionModes';
 import { workerAreasLabel, type WorkerArea } from '../../contracts/workerAreas';
 
@@ -10,8 +9,8 @@ const clip = (text: string): string => {
   return letters.length <= SKILL_CLIP ? letters.join('') : `${letters.slice(0, SKILL_CLIP).join('').trimEnd()}…`;
 };
 
-/** What the profile's row needs of a work profile: its state, its skills, its city and its radius. Anything it does not hold is not said. */
-export type WorkProfileFacts = { stanje: StanjeProfila | null; vestine?: readonly string[]; grad?: string | null; radijusKm?: number | null; workAreas?: readonly WorkerArea[] };
+/** The confirmed territory is distinct from the old profile city and radius. */
+export type WorkProfileFacts = { stanje: StanjeProfila | null; vestine?: readonly string[]; workAreas?: readonly WorkerArea[] };
 
 /** The words of a state, as the adjective of "profil" (no grammatical gender of the person: "Aktivan" belongs to "radni profil"). */
 const STATE_WORD: Record<StanjeProfila, string> = { ACTIVE: 'Aktivan', DRAFT: 'Nacrt', SUSPENDED: 'Suspendovan' };
@@ -31,9 +30,7 @@ export function workProfileSummary(profile: WorkProfileFacts | null, executionMo
   if (profile.stanje === null || STATE_WORD[profile.stanje] === undefined) return undefined;
   if (profile.stanje === 'SUSPENDED') return `${STATE_WORD.SUSPENDED}. Obratite se podršci.`;
   const skills = (profile.vestine ?? []).map(skill => skill.trim()).filter(Boolean);
-  const city = profile.grad?.trim() ? cityLabel(profile.grad) : '';
-  const radius = typeof profile.radijusKm === 'number' && Number.isFinite(profile.radijusKm) && profile.radijusKm > 0 ? `${profile.radijusKm} km` : '';
-  const area = profile.workAreas?.length ? workerAreasLabel(profile.workAreas) : city ? `${city}${radius ? `, do ${radius}` : ''}` : '';
+  const area = profile.workAreas?.length ? workerAreasLabel(profile.workAreas) : '';
   const modes = executionModes?.kind === 'confirmed' ? executionModes.modes : [];
   const onSite = modes.includes('ON_SITE'), remote = modes.includes('REMOTE');
   const parts = [STATE_WORD[profile.stanje],

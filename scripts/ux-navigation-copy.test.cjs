@@ -182,15 +182,15 @@ test('personal data reads saved CITY, RADIUS and COUNTRY work areas ahead of leg
  }
 });
 
-test('personal data keeps unknown, empty and legacy work area states honest',async()=>{
- for(const [areas,grad,failed,label]of [[[],'',false,'Još nije podešeno'],[[],'novi sad',false,'Novi Sad'],
+test('personal data does not present the old city as confirmed work territory',async()=>{
+ for(const [areas,grad,failed,label]of [[[],'',false,'Još nije podešeno'],[[],'novi sad',false,'Još nije podešeno'],
   [[WORKER_AREA_CITY],'',true,'Trenutno nedostupno']]){
   const x=await personalDataRoute(areas,grad,failed);assert.equal(target(x.r,'Područje rada').props.value,label);
   assert.deepEqual(x.writes,[]);await x.stop();
  }
 });
 
-test('Worker summary uses existing area labels and keeps legacy city/radius compatibility',()=>{
+test('Worker summary uses only confirmed work territory for arrival',()=>{
  const {workProfileSummary}=createHarness().load('src/ui/profile/workProfileSummary.ts');
  const profile={stanje:'ACTIVE',vestine:['Dostava'],grad:'Stari grad',radijusKm:20};
  const onSite={kind:'confirmed',modes:['ON_SITE']};
@@ -198,7 +198,7 @@ test('Worker summary uses existing area labels and keeps legacy city/radius comp
  const country={kind:'COUNTRY',countryCode:'RS',label:'Cela Srbija',city:null,sourceRef:null,latitude:null,longitude:null,radiusKm:null};
  for(const [workAreas,label]of [[[WORKER_AREA_CITY],'Novi Sad'],[[radius],'Novi Sad · do 30 km'],[[country],'Cela Srbija']])
   assert.equal(workProfileSummary({...profile,workAreas},onSite),`Aktivan · Dostava · Dolazak: ${label}`);
- assert.equal(workProfileSummary({...profile,workAreas:[]},onSite),'Aktivan · Dostava · Dolazak: Stari Grad, do 20 km');
+ assert.equal(workProfileSummary({...profile,workAreas:[]},onSite),'Aktivan · Dostava');
 });
 
 test('Worker summary never infers confirmed modes from saved area or absent legacy city',()=>{
@@ -276,10 +276,10 @@ test('unknown or on-site modes without a valid area do not fabricate area readin
  }
 });
 
-test('legacy saved area never bypasses conversation; missing skill is not activation readiness',async()=>{
+test('old city and radius cannot mark work territory ready; missing skill is not activation readiness',async()=>{
  for(const radijusKm of [25,0]){
   const x=await workerActivationRoute({workAreas:[],grad:'Novi Sad',radijusKm});
-  assert.equal(x.form().props.checks.area,radijusKm>0);await press(target(x.r,'Nastavite kroz razgovor'));assert.deepEqual(x.writes,[]);await x.stop();
+  assert.equal(x.form().props.checks.area,false);await press(target(x.r,'Nastavite kroz razgovor'));assert.deepEqual(x.writes,[]);await x.stop();
  }
  const empty=await workerActivationRoute({vestine:[]});assert.equal(empty.form().props.checks.basics,false);
  assert.ok(target(empty.r,'Nastavite kroz razgovor'));assert.equal(empty.form().props.readyToActivate,false);await empty.stop();
@@ -291,7 +291,7 @@ test('read-only Worker profile has no manual editor and retains suspension, acco
  const readonly=await workerActivationRoute();
  assert.equal(Object.hasOwn(readonly.form().props,'change'),false);
  assert.equal(Object.hasOwn(readonly.form().props,'focusRequest'),false);
- assert.deepEqual(Object.keys(readonly.form().props.draft).sort(),['biografija','grad','ime','radius','vestine','workAreas']);
+ assert.deepEqual(Object.keys(readonly.form().props.draft).sort(),['biografija','ime','vestine','workAreas']);
  assert.equal(nodes(readonly.r,n=>n.props.label==='Sačuvajte izmene').length,0);
  await press(target(readonly.r,'Nastavite kroz razgovor'));
  assert.equal(readonly.routes[0].pathname,'/profil/razgovor');assert.deepEqual(readonly.writes,[]);await readonly.stop();
