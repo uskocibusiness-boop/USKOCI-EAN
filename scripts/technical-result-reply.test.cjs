@@ -90,7 +90,22 @@ test('MENI TREBA: every server check that replaces the reply names its result; t
     assert.match(src, new RegExp(`'${code}'`), code);
   assert.match(src, /technicalResult: \{ code: 'SCHEDULE_CONFLICT', detail \}/);
   assert.match(src, /guardReply = aiTurn\.technicalResult \? aiTurn\.assistantMessage : null;/);
-  assert.match(src, /if \(aiTurn\.technicalResult && guardReply !== null && aiTurn\.assistantMessage === guardReply && aiTurn\.safety === 'CLARIFY'\)/);
+  const condition = src.match(/if \((aiTurn\.technicalResult && guardReply !== null && aiTurn\.assistantMessage === guardReply && aiTurn\.safety === 'CLARIFY'[\s\S]*?)\) \{/);
+  assert.ok(condition, 'the actual Need check-reply branch is present');
+  const shouldRequestCheckReply = new Function('aiTurn', 'guardReply', 'catalogCaptureIssue', `return Boolean(${condition[1]});`);
+  const turn = { technicalResult: { code: 'PRICE_NOT_STATED' }, assistantMessage: 'Proverite cenu.', safety: 'CLARIFY', intentAllowsChanges: true };
+  assert.equal(shouldRequestCheckReply(turn, turn.assistantMessage, null), true,
+    'an ordinary rejected fact still receives Gemini wording from its technical result');
+  assert.equal(shouldRequestCheckReply(turn, turn.assistantMessage, 'EXISTING_CATALOG_LABEL_REQUIRES_ID'), false,
+    'the later catalog reply must not discard an earlier paid check reply');
+  const intentCondition = src.match(/else if \((aiTurn\.intentDecision\?\.replyClaimed[\s\S]*?)\) \{/);
+  assert.ok(intentCondition, 'the actual Need intent-reply branch is present');
+  const shouldRequestIntentReply = new Function('aiTurn', 'catalogCaptureIssue', `return Boolean(${intentCondition[1]});`);
+  const intentTurn = { ...turn, intentDecision: { replyClaimed: true, output: { assistantMessage: turn.assistantMessage } } };
+  assert.equal(shouldRequestIntentReply(intentTurn, null), true,
+    'an ordinary unperformed intent still receives its own Gemini wording');
+  assert.equal(shouldRequestIntentReply(intentTurn, 'EXISTING_CATALOG_LABEL_REQUIRES_ID'), false,
+    'the later catalog reply must not discard an earlier paid intent reply');
   assert.match(src, /if \(informed\) aiTurn = \{ \.\.\.aiTurn, assistantMessage: informed \};/);
   // Only the reply text changes: proposals, safety and dialogue stay what the server check decided.
   const block = src.slice(src.indexOf("measureAiPhase('NEED_CHECK_REPLY'"), src.indexOf("if (catalogCaptureIssue === 'EXISTING_CATALOG_LABEL_REQUIRES_ID'"));

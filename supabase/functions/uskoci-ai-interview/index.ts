@@ -2326,7 +2326,9 @@ Deno.serve(async (req: Request) => {
       // Dopuna 8 t.4: a server check refused part of this answered turn. Gemini receives the structured result and writes the
       // final reply before the person sees it — only on such a refusal, reply text only, its own idempotent budget operation;
       // any failure keeps the server's reply built from the same result.
-      if (aiTurn.technicalResult && guardReply !== null && aiTurn.assistantMessage === guardReply && aiTurn.safety === 'CLARIFY') {
+      // The catalog refusal below owns the final reply when both refusals occur in one turn.
+      if (aiTurn.technicalResult && guardReply !== null && aiTurn.assistantMessage === guardReply && aiTurn.safety === 'CLARIFY'
+        && !(catalogCaptureIssue === 'EXISTING_CATALOG_LABEL_REQUIRES_ID' && aiTurn.intentAllowsChanges)) {
         const result = aiTurn.technicalResult;
         const informed = await measureAiPhase('NEED_CHECK_REPLY', () => technicalResultReply({ apiKey: geminiKey, model: geminiModel,
           supabaseUrl, serviceRoleKey, accountId, clientRequestId: requestId,
@@ -2338,7 +2340,8 @@ Deno.serve(async (req: Request) => {
         if (informed) aiTurn = { ...aiTurn, assistantMessage: informed };
       } else if (aiTurn.intentDecision?.replyClaimed
         && (!aiTurn.intentAllowsChanges || aiTurn.assistantMessage === aiTurn.intentDecision.output?.assistantMessage)
-        && ['ALLOW', 'CLARIFY'].includes(aiTurn.safety)) {
+        && ['ALLOW', 'CLARIFY'].includes(aiTurn.safety)
+        && !(catalogCaptureIssue === 'EXISTING_CATALOG_LABEL_REQUIRES_ID' && aiTurn.intentAllowsChanges)) {
         // A reply can never execute Save/Publish, even with a complete catalog.
         // Explain the actual result without dropping independently valid facts.
         const informed = await measureAiPhase('NEED_INTENT_REPLY', () => technicalResultReply({ apiKey: geminiKey, model: geminiModel,
