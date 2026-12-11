@@ -82,9 +82,9 @@ function harness(options = {}) {
   const transfer = r => ({ receipt: { accountId: config.foreignReceipt ? FOREIGN : r.accountId, agreementId: TARGET,
     agreementVersion: 1, clientRequestId: r.key, assetId: r.assetId, state: r.state, attachedMessageId: null,
     [r.kind === 'VOICE' ? 'voice' : 'photo']: r.state === 'READY' ? { assetId: r.assetId, contentType: r.kind === 'VOICE' ? 'audio/mp4' : 'image/jpeg',
-      byteSize: r.byteSize, ...(r.kind === 'VOICE' ? { durationMs: 1000 } : { width: 16, height: 16 }) } : null, authoritative: true },
+      byteSize: r.byteSize, ...(r.kind === 'VOICE' ? { durationMs: r.durationMs } : { width: 16, height: 16 }) } : null, authoritative: true },
     attemptId: r.attemptId, path: r.path ?? null, sha256: r.sha256 ?? null, byteSize: r.byteSize ?? null,
-    ...(r.kind === 'VOICE' ? { durationMs: r.path ? 1000 : null } : {}),
+    ...(r.kind === 'VOICE' ? { durationMs: r.path ? r.durationMs : null } : {}),
     dispatchState: r.dispatchState, dispatchOutcome: r.dispatchOutcome, acquired: r.acquired });
   function createRecord(key, accountId, kind) {
     const r = { key, accountId, kind, assetId: randomUUID(), attemptId: randomUUID(), state: 'PROCESSING',
@@ -137,6 +137,13 @@ function harness(options = {}) {
       return json({ assetId: r.assetId, agreementId: TARGET, messageId: null, bucket: 'profile-media', path: r.path,
         sha256: r.sha256, contentType: 'image/jpeg', byteSize: r.byteSize, authoritative: true });
     }
+    if (name === 'rpc_agreement_voice_read_service_v1') {
+      const r = [...records.values()].find(x => x.assetId === args.p_asset_id); assert.ok(r);
+      assert.equal(args.p_account_id, r.accountId);
+      assert.equal(r.state, 'READY');
+      return json({ assetId: r.assetId, agreementId: TARGET, messageId: null, bucket: 'agreement-voice', path: r.path,
+        sha256: r.sha256, contentType: 'audio/mp4', byteSize: r.byteSize, durationMs: r.durationMs, authoritative: true });
+    }
     if (name === 'rpc_claim_media_upload_service') {
       if (config.claimReject) { const message = config.claimReject; config.claimReject = null; return json({ message }, 409); }
       const existed = records.has(args.p_client_request_id), r = records.get(args.p_client_request_id) ?? createRecord(args.p_client_request_id, args.p_account_id, 'TASK');
@@ -152,7 +159,9 @@ function harness(options = {}) {
       else if (args.p_operation === 'FAIL') { r.state = 'FAILED'; r.acquired = false; }
       else if (args.p_operation === 'STAGE') {
         Object.assign(r, { state: 'STAGED', sha256: args.p_input.sha256, byteSize: args.p_input.byteSize,
-          path: `${r.accountId}/agreement-v5/${r.assetId}/${args.p_input.sha256}.jpg` });
+          ...(kind === 'VOICE' ? { durationMs: args.p_input.durationMs } : {}),
+          path: kind === 'VOICE' ? `${r.accountId}/agreement-voice-v1/${r.assetId}/${args.p_input.sha256}.m4a`
+            : `${r.accountId}/agreement-v5/${r.assetId}/${args.p_input.sha256}.jpg` });
       } else if (args.p_operation === 'DISPATCH') r.dispatchState = 'DISPATCHING';
       else if (args.p_operation === 'SETTLE') { r.dispatchState = 'SETTLED'; r.dispatchOutcome = args.p_input.outcome; r.state = args.p_input.outcome === 'STORED' ? 'READY' : 'FAILED'; }
       else assert.fail('Unsupported fixture transfer operation: ' + args.p_operation);
@@ -340,6 +349,30 @@ test('successful TASK and Agreement photo uploads keep canonical claim-stage-dis
   }
 });
 
+test('archived mono AAC-LC M4A reaches READY through actual voice admission and Storage readback', async () => {
+  const audio = new Uint8Array(fs.readFileSync(path.join(__dirname, 'fixtures', 'voice-m4a', 'v2_16k_default.m4a')));
+  const original = audio.slice(), h = harness({ full: true });
+  const uploaded = await h.decode(request('VOICE', { body: body([audio]) }));
+  assert.equal(uploaded.status, 200);
+  assert.equal(uploaded.body.state, 'READY');
+  assert.equal(uploaded.body.voice.durationMs, 1000);
+  assert.equal(uploaded.body.voice.contentType, 'audio/mp4');
+  assert.equal(h.posts.length, 1);
+  assert.ok(h.posts[0].startsWith('agreement-voice/'));
+  assert.deepEqual(h.storage.get(h.posts[0]), original, 'Storage holds the exact admitted recording bytes');
+  assert.deepEqual(h.calls.filter(c => c.name === 'rpc_agreement_voice_upload_service_v1').map(c => c.args.p_operation),
+    ['CLAIM', 'STAGE', 'DISPATCH', 'SETTLE']);
+  const readBody = new TextEncoder().encode(JSON.stringify({ agreementId: TARGET, assetId: uploaded.body.assetId }));
+  const readRequest = request('VOICE', { headers: { 'x-media-operation': 'agreement-voice-read' }, body: body([readBody]) });
+  const received = await h.handler(readRequest);
+  assert.equal(received.status, 200);
+  assert.equal(received.headers.get('content-type'), 'audio/mp4');
+  assert.deepEqual(new Uint8Array(await received.arrayBuffer()), original);
+  assert.equal(h.calls.filter(c => c.name === 'rpc_agreement_voice_read_service_v1').length, 2,
+    'private voice bytes are reauthorized after Storage read');
+  assert.equal(h.timer.active.size, 0);
+});
+
 test('sanitizer and Storage errors release admission and never pretend an unknown dispatch was rejected', async () => {
   for (const failure of ['sanitizerError', 'storageReject']) {
     const h = harness({ full: true, [failure]: failure === 'storageReject' ? 503 : true });
@@ -431,7 +464,7 @@ test('voice deadline preserves a previously dispatched unknown outcome and recov
   }), key = randomUUID(), assetId = randomUUID();
   const sha256 = createHash('sha256').update(SAMPLE).digest('hex');
   const record = { key, accountId: ACCOUNT, kind: 'VOICE', assetId, attemptId: randomUUID(), state: 'STAGED',
-    path: `${ACCOUNT}/agreement-voice-v1/${assetId}/${sha256}.m4a`, sha256, byteSize: SAMPLE.length,
+    path: `${ACCOUNT}/agreement-voice-v1/${assetId}/${sha256}.m4a`, sha256, byteSize: SAMPLE.length, durationMs: 1000,
     dispatchState: 'DISPATCHING', dispatchOutcome: null, acquired: false };
   // A trusted ledger/storage fixture represents an earlier accepted write; this test does not claim codec validation.
   h.records.set(key, record); h.storage.set('agreement-voice/' + record.path, new Uint8Array(SAMPLE));
