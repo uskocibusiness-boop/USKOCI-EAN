@@ -28,6 +28,8 @@ export type DiscoveryMapProps = { items: readonly MarketplaceItem[]; selectedId:
   /** Opt-in same-account task-detail retention; never revives an old interaction owner. */
   canRetainMap?: () => boolean;
   scopeKey: string; onSelect: (id: string) => void; onViewport: (value: PublicViewport) => void;
+  /** A newer list/search intent retires a still-pending hand-driven area settle without moving the camera. */
+  areaIntentVersion?: { readonly current: number };
   /** Immediate manual interaction, distinct from camera/layout observations. */
   onUserIntent?: () => void;
   /** Legacy fixture entry; publication navigation uses a one-shot token below. */

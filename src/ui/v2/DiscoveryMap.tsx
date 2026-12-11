@@ -632,9 +632,11 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
           if (own) {
             cancelArea();
             const bounds = value.bounds;
+            const areaIntentVersion = latest.current.props.areaIntentVersion?.current;
             areaTimer.current = setTimeout(() => {
               areaTimer.current = null;
-              if (mounted.current && props.owns() && load.current === 'ready') latest.current.props.onArea(seenBounds(bounds), bounds);
+              if (mounted.current && props.owns() && load.current === 'ready'
+                && latest.current.props.areaIntentVersion?.current === areaIntentVersion) latest.current.props.onArea(seenBounds(bounds), bounds);
             }, AREA_SETTLE_MS);
           } else if (serverMap) {
             // A camera move that is not the person's own (a fit, a chosen place, Nearby, a saved work area, a restored view): the list

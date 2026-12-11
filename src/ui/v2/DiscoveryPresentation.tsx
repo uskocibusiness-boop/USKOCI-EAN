@@ -403,11 +403,13 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   // pin's card) build on each other, not on the same render's view.
   const latestView = useRef(view); useSyncRef(latestView, view);
   const onViewRef = useRef(props.onView); useSyncRef(onViewRef, props.onView);
+  const areaIntentVersion = useRef(0);
   const change = useCallback((patch: Partial<MarketplaceView>) => {
     const next = remoteDiscoveryScope({ ...latestView.current, ...patch });
+    if (p6PlaceStorage && discoveryV1RouteIntentKey(next) !== discoveryV1RouteIntentKey(latestView.current)) areaIntentVersion.current++;
     latestView.current = next;
     onViewRef.current(next);
-  }, []);
+  }, [p6PlaceStorage]);
   const rememberViewport = useCallback((next: PublicViewport) => {
     const saved = latestView.current.viewport;
     // MapLibre can report the same settled camera again after a layer or sheet update. That report must not start
@@ -745,7 +747,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   // Every task again: the map's area and the one point are gone (the pill's "×", or an empty list's way back).
   const showAll = () => {
     userIntent?.(); retireCameraIntent(); retireListFocus(); setAppliedMapPlace(null); pendingMapPlace.current = null;
-    if (props.p6Seam) props.p6Seam.onShowAll(); else change({ area: null, pinPlace: null });
+    if (props.p6Seam) { areaIntentVersion.current++; props.p6Seam.onShowAll(); } else change({ area: null, pinPlace: null });
   };
   const announceBarRef = useRef<((next: boolean) => void) | null>(null);
   // The list follows the map: a settled move of the person's own hands up the bounds it shows, and it is a new "where",
@@ -1053,6 +1055,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
   };
   // "Poništite filtere" takes the conditions away, not the scope: "Za mene" is a choice of which tasks the list is about, so it stays.
   const reset = () => { userIntent?.(); retireCameraIntent(); retireListFocus(); setOffMap(false); setAppliedMapPlace(null); pendingMapPlace.current = null;
+    if (props.p6Seam) areaIntentVersion.current++;
     props.onView({ ...initialMarketplaceView(), ...(props.p6Seam ? { where: 'onsite' as const } : {}), mode: view.mode, viewport: view.viewport, sheet: view.sheet, ...(view.forMe ? { forMe: true } : {}) }); };
 
   // Quick chips: each toggles one existing filter at once, and is offered only when the tasks carry the fact it reads (or it is
@@ -1602,7 +1605,7 @@ export function DiscoveryPresentation(props: DiscoveryPresentationProps) {
           onPublicationCameraConsumed={consumeCameraIntent} onPublicationCameraRetired={retireCameraIntent}
           initialWorkArea={props.initialWorkArea} onInitialWorkAreaHandled={props.onInitialWorkAreaHandled}
           viewport={view.viewport} scopeKey={props.scopeKey} onSelect={select} onSelectPlace={selectPlace} onClear={clearSelection}
-          onViewport={rememberViewport} onArea={followArea} fitTo={fit} centerNearby={geocodedTarget ?? nearby.target} me={nearby.me}
+          onViewport={rememberViewport} onArea={followArea} areaIntentVersion={areaIntentVersion} fitTo={fit} centerNearby={geocodedTarget ?? nearby.target} me={nearby.me}
           onNearbyConsumed={key => { if (key < 0) setGeocodedTarget(current => current?.key === key ? null : current); else nearby.consume(key); }}
           onFitted={key => setFit(current => current?.key === key ? null : current)}
           onList={() => { userIntent?.(); setSheetIndex(SNAP.full); }} sheetTop={position} toolsBottom={toolsBottom} fitBottom={fitBottom} nearbyFitBottom={nearbyFitBottom}
