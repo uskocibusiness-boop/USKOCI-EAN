@@ -163,7 +163,11 @@ export function PushRuntime({ ready = false }: { ready?: boolean }) {
   }
   const responseListener = Notifications.addNotificationResponseReceivedListener(tap);
   const tokenListener = Notifications.addPushTokenListener(reconcile);
-  const appListener = AppState.addEventListener('change', state => { foreground = state === 'active'; if (foreground) reconcile(); });
+  const appListener = AppState.addEventListener('change', state => {
+   const returning = state === 'active' && !foreground;
+   foreground = state === 'active';
+   if (returning) reconcile();
+  });
   if (!coldStarted.current) {
    coldStarted.current = true; const startedAtTap = tapGeneration;
    void Notifications.getLastNotificationResponseAsync().then(response => {
