@@ -325,7 +325,12 @@ export function useTaskPhotoUploads(conversationId: string | null) {
       if (ticks >= POLL_LIMIT) { setSpentPollKey(pollKey); return; }
       timer = setTimeout(() => { timer = null; ticks += 1; void quiet.current().finally(() => { if (!stopped) schedule(); }); }, POLL_MS);
     };
-    const subscription = AppState.addEventListener('change', state => { active = state === 'active'; if (active) schedule(); else stop(); });
+    const subscription = AppState.addEventListener('change', state => {
+      const nextActive = state === 'active';
+      if (nextActive === active) return;
+      active = nextActive;
+      if (active) schedule(); else stop();
+    });
     schedule();
     return () => { stopped = true; stop(); subscription.remove(); };
   }, [processing, conversationId, visit, pollRound, pollKey]);
