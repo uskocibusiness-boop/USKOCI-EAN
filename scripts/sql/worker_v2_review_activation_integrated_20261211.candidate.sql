@@ -22,6 +22,10 @@ DO $preimage$ BEGIN
       IS DISTINCT FROM 'e74f666d636b83d53e5795450a774202' THEN
     RAISE EXCEPTION 'WORKER_V2_INTEGRATED_PREIMAGE_MISMATCH: private.worker_ai_initial(uuid)';
   END IF;
+  IF md5(pg_get_functiondef('private.worker_ai_source(uuid)'::regprocedure))
+      IS DISTINCT FROM '80b68ae6f3ab164eee3d9f3faad11b0d' THEN
+    RAISE EXCEPTION 'WORKER_V2_INTEGRATED_PREIMAGE_MISMATCH: private.worker_ai_source(uuid)';
+  END IF;
   IF md5(pg_get_functiondef('private.taxonomy_review_candidate_projection_v2(text,jsonb,jsonb,uuid,uuid)'::regprocedure))
       IS DISTINCT FROM '9fcec389546775370e140dbe59956fe3' THEN
     RAISE EXCEPTION 'WORKER_V2_INTEGRATED_PREIMAGE_MISMATCH: private.taxonomy_review_candidate_projection_v2(text,jsonb,jsonb,uuid,uuid)';
@@ -51,6 +55,23 @@ DO $preimage$ BEGIN
     RAISE EXCEPTION 'CATALOG_TREE_V2_REQUIRED';
   END IF;
 END $preimage$;
+
+-- Only persisted facts that this conversation can edit or relies on for
+-- activation make a review stale. The old whole-row witness also included
+-- retired equipment, availability, team capacity and unrelated profile data.
+CREATE OR REPLACE FUNCTION private.worker_ai_source(aid uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog'
+AS $function$
+ select jsonb_build_object(
+   'profile',jsonb_build_object('id',p.id,'accountId',p.account_id,
+     'status',p.profile_status,'displayName',p.display_name,'bio',p.bio,'skills',p.skills),
+   'location',private.worker_location_document(p.id)-'revision',
+   'workAreas',private.worker_saved_areas_v1(aid))
+ from public.app_profiles p where p.account_id=aid and p.kind='WORKER';
+$function$;
 
 CREATE OR REPLACE FUNCTION private.worker_ai_initial(aid uuid)
  RETURNS jsonb

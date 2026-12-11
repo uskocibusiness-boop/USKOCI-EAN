@@ -12,6 +12,7 @@ const snapshotDir = path.join(root, 'supabase/schema/current');
 const packageSql = fs.readFileSync(path.join(sqlDir, 'worker_v2_review_activation_integrated_20261211.candidate.sql'), 'utf8');
 const integrated = packageSql.replace(/DO \$source_only\$ BEGIN[\s\S]*?END \$source_only\$;/, '');
 const stages = [
+  ['source', 'private.worker_ai_source__fb621adc7cf28b31.sql'],
   ['initial', 'private.worker_ai_initial__d5eb6a31064585a6.sql'],
   ['context', 'private.worker_ai_service_mode_context_v1__6a538c502ed8e737.sql'],
   ['projection', 'private.taxonomy_review_candidate_projection_v2__bb83432f7d52dae0.sql'],
@@ -47,6 +48,8 @@ async function fixture() {
     CREATE FUNCTION private.closure_assert_open(uuid) RETURNS void LANGUAGE sql AS $$SELECT$$;
     CREATE FUNCTION private.worker_ai_source_hash(uuid) RETURNS text LANGUAGE sql STABLE AS $$SELECT 'base'$$;
     CREATE FUNCTION private.worker_saved_areas_v1(uuid) RETURNS jsonb LANGUAGE sql STABLE AS $$SELECT '[]'::jsonb$$;
+    CREATE FUNCTION private.worker_availability_document(uuid) RETURNS jsonb LANGUAGE sql STABLE AS $$SELECT '{}'::jsonb$$;
+    CREATE FUNCTION private.worker_capacity_document(uuid) RETURNS jsonb LANGUAGE sql STABLE AS $$SELECT '{}'::jsonb$$;
     CREATE FUNCTION private.worker_location_document(uuid) RETURNS jsonb LANGUAGE sql STABLE AS $$
       SELECT jsonb_build_object('profileId',$1,'accountId','${account}','revision','fixture',
         'operatingCountryCode',null,'city','','radiusKm',15,'approximatePosition',null)$$;
