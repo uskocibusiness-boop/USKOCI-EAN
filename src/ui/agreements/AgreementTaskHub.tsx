@@ -44,7 +44,7 @@ import { agreementPlace, agreementTaskSummary, isLiveAgreement, isOpenAgreement,
 
 type Role = 'narucilac' | 'uskocer';
 type Pane = 'overview' | 'agreed' | 'applications' | 'messages' | 'group';
-type Loaded = { items: DogovorProjekcija[] } | { error: true } | null;
+type Loaded = { items: DogovorProjekcija[]; run: number } | { error: true } | null;
 type Apps = { run: number; items: KandidatProjekcija[] } | { error: true } | null;
 /** Applications the owner can still decide on; declined, withdrawn, closed and selected ones are not drawn. */
 const OPEN_APPLICATION = new Set(['SELECTABLE', 'STALE', 'OVERFILL']);
@@ -139,7 +139,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
   const owner = role === 'narucilac';
   const [loaded, setLoaded] = useState<Loaded>(null);
   const [pane, setPane] = useState<Pane>(initialPane && initialPane !== 'overview' ? initialPane : role === 'narucilac' ? 'agreed' : 'overview');
-  const [menuFor, setMenuFor] = useState<AgreementTaskPerson | null>(null);
+  const [menuFor, setMenuFor] = useState<{ person: AgreementTaskPerson; run: number } | null>(null);
   const [periodSnapshot, setPeriodSnapshot] = useState<{ run: number; items: ReadonlyMap<string, AgreementPeriod> } | null>(null);
   const [periodError, setPeriodError] = useState(false);
   const [periodFor, setPeriodFor] = useState<{ id: string; run: number } | null>(null);
@@ -195,7 +195,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
     const items = await readOwnAgreementTask(request => source.mojiDogovoriStrana(request), needId, role, title, controller.signal, !!fallbackAgreementId).catch(() => null);
     if (groupRead.current === controller) groupRead.current = null;
     if (!owns(run, account)) return;
-    setLoaded(items ? { items } : { error: true });
+    setLoaded(items ? { items, run } : { error: true });
     if (items?.length && account) loadPeriods(run, account);
     // NOVO-01: when, by whom and why each cancelled Dogovor of the task ended; a failed read leaves the chip alone ("Otkazan").
     const cancelledIds = (items ?? []).filter(item => item.stanje === 'CANCELLED').map(item => item.id);
@@ -224,6 +224,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
     navigating.current = true; action();
   }, []);
   const items = loaded && 'items' in loaded ? loaded.items : null;
+  const loadedRun = loaded && 'items' in loaded ? loaded.run : null;
   const openPeriod = (id: string) => {
     if (!focused.current || AppState.currentState !== 'active' || !owns(generation.current, user?.id)) return;
     if (periodError && !groupRead.current && !periodRead.current && user?.id) { loadPeriods(generation.current, user.id); return; }
@@ -285,16 +286,23 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
     } else setDeciding({ id: c.prijavaId, error: result.poruka });
   };
   const appCount = apps && 'items' in apps ? apps.items.length : 0;
+  const openPersonMenu = (person: AgreementTaskPerson, run: number | null) => {
+    if (run === null || !owns(run, user?.id) || !focused.current || navigating.current || AppState.currentState !== 'active') return;
+    setMenuFor({ person, run });
+  };
   // A person's "···": the steps that used to need the old Dogovor page, each on its own clean screen.
-  const personActions = (person: AgreementTaskPerson): SheetAction[] => {
+  const personActions = ({ person, run }: { person: AgreementTaskPerson; run: number }): SheetAction[] => {
     const id = person.agreementId, open = isOpenAgreement(person.agreement);
+    // The sheet closes before dispatching its chosen action. A refresh can begin
+    // during that close, so its old row must not navigate after the new read starts.
+    const menuGo = (action: () => void) => { if (owns(run, user?.id)) go(action); };
     return [
       ...(open && !person.agreement.problemOtvoren ? [{ key: 'problem', label: 'Prijavite problem', icon: 'alert' as const,
-        onPress: () => go(() => router.navigate({ pathname: '/dogovor/[id]', params: { id, action: 'problem' } })) }] : []),
+        onPress: () => menuGo(() => router.navigate({ pathname: '/dogovor/[id]', params: { id, action: 'problem' } })) }] : []),
       { key: 'safety', label: 'Prijavite ili blokirajte osobu', icon: 'shield' as const,
-        destructive: true, onPress: () => go(() => router.navigate({ pathname: '/bezbednost', params: { targetAccountId: person.accountId, agreementId: id } })) },
+        destructive: true, onPress: () => menuGo(() => router.navigate({ pathname: '/bezbednost', params: { targetAccountId: person.accountId, agreementId: id } })) },
       ...(open ? [{ key: 'cancel', label: owner ? 'Uklonite iz Dogovora' : 'Otkažite Dogovor', icon: 'tasks' as const, destructive: true,
-        onPress: () => go(() => router.navigate({ pathname: '/dogovor/[id]/izmene', params: { id, start: 'cancel' } })) }] : []),
+        onPress: () => menuGo(() => router.navigate({ pathname: '/dogovor/[id]/izmene', params: { id, start: 'cancel' } })) }] : []),
     ];
   };
   // Poruke (owner's choice, 25.11.2026, after WhatsApp/Slack/Airbnb): one person on the task opens that conversation at once;
@@ -321,7 +329,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
     selected={visiblePane === 'group' ? 'messages' : visiblePane}
     onSelect={tab => tab === 'overview' ? openOverview() : tab === 'messages' ? openMessages() : setPane(tab)}
     onBack={back} backLabel="Nazad na Dogovore"
-    right={!owner && live[0] && isLiveAgreement(live[0].agreement) ? <ChromeIconButton glyph="more" label="Više radnji" onPress={() => setMenuFor(live[0])} /> : undefined} />;
+    right={!owner && live[0] && isLiveAgreement(live[0].agreement) && loadedRun !== null ? <ChromeIconButton glyph="more" label="Više radnji" onPress={() => openPersonMenu(live[0], loadedRun)} /> : undefined} />;
   const heading = <TaskDecisionTitle prominent onLayout={() => undefined}>{summary?.title || title || 'Dogovor'}</TaskDecisionTitle>;
 
   let body: ReactNode;
@@ -343,7 +351,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
       onChanges={() => go(() => router.navigate({ pathname: '/dogovor/[id]/izmene', params: { id: person.agreementId } }))}
       period={periods?.get(person.agreementId.toLowerCase()) ?? null} periodError={periodError}
       onPeriod={person.agreement.stanje === 'CONFIRMED' && (periodSnapshot || periodError) ? () => openPeriod(person.agreementId) : undefined}
-      onMore={visiblePane === 'agreed' && isLiveAgreement(person.agreement) ? () => setMenuFor(person) : undefined}
+      onMore={visiblePane === 'agreed' && isLiveAgreement(person.agreement) && loadedRun !== null ? () => openPersonMenu(person, loadedRun) : undefined}
       cancelled={person.agreement.stanje === 'CANCELLED' && cancellations
         ? (() => { const details = cancellationDetailsOf(cancellationOf(cancellations.value, person.agreementId), person.name); return details ? cancellationLine(details, now) : null; })()
         : null} />]));
@@ -443,7 +451,7 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
           return { run: current.run, items: next };
         });
       }} /> : null}
-    {menuFor ? <ActionSheet label={`Radnje: ${menuFor.name}`} onClose={() => setMenuFor(null)} actions={personActions(menuFor)} /> : null}
+    {menuFor ? <ActionSheet label={`Radnje: ${menuFor.person.name}`} onClose={() => setMenuFor(null)} actions={personActions(menuFor)} /> : null}
     <PublicProfileSheet state={profile} onClose={() => { profileRequest.current++; setProfile(null); }}
       onRetry={() => { const id = profile?.data?.profilId; if (id) openProfile(id); }}
       photo={(profileId, size) => <ProfilePhoto profileId={profileId} size={72} fallback={<Avatar initials={null} size={72} />} />} />

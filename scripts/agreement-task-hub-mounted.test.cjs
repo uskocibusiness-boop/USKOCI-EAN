@@ -107,8 +107,17 @@ test('task hub keeps card actions, cancellation and period ownership across an a
     'the unrelated profile sheet stays open during the period retry');
   await RTR.act(async () => finishProfileRead({ profilId: id(99) }));
   assert.equal(find(tree, 'PublicProfileSheet')[0].props.state.data.profilId, id(99));
+  await RTR.act(async () => find(tree, 'PublicProfileSheet')[0].props.onClose());
+  const oldMenuPress = tree.root.findAll(n => n.props.accessibilityLabel === 'Više radnji: Radnik B')[0].props.onPress;
+  await RTR.act(async () => oldMenuPress());
+  const oldCancel = find(tree, 'ActionSheet')[0].props.actions.find(action => action.key === 'cancel').onPress;
   await RTR.act(async () => tree.update(React.createElement(Hub,
     { needId: TASK, role: 'narucilac', title: 'Checking current status', initialPane: 'agreed' })));
+  assert.equal(find(tree, 'ActionSheet').length, 0, 'a new task read retires the previous person menu');
+  await RTR.act(async () => oldMenuPress());
+  assert.equal(find(tree, 'ActionSheet').length, 0, 'a retained card cannot reopen the old menu');
+  await RTR.act(async () => oldCancel());
+  assert.deepEqual(navigation, [], 'a retained menu action cannot open the previous agreement during the new read');
   assert.ok(find(tree, 'StateView').some(view => view.props.title === 'Učitavamo Dogovor…'),
     'a new read hides the former authoritative status until the new answer arrives');
   assert.equal(tree.root.findAll(n => n.props.label === 'Potvrdite završetak').length, 0,
@@ -148,6 +157,11 @@ test('task hub keeps card actions, cancellation and period ownership across an a
     await RTR.act(async () => find(several, 'TaskTopBar')[0].props.onSelect('messages'));
     assert.equal(navigation.length, 0);
     assert.ok(several.root.findAll(n => n.props.accessibilityLabel === 'Grupni razgovor, svi učesnici zadatka').length > 0);
+    await RTR.act(async () => find(several, 'TaskTopBar')[0].props.onSelect('agreed'));
+    await RTR.act(async () => several.root.findAll(n => n.props.accessibilityLabel === 'Više radnji: Radnik B')[0].props.onPress());
+    await RTR.act(async () => find(several, 'ActionSheet')[0].props.actions.find(action => action.key === 'cancel').onPress());
+    assert.deepEqual(navigation, [{ pathname: '/dogovor/[id]/izmene', params: { id: PERIOD, start: 'cancel' } }],
+      'a menu from the current task read still opens its agreement action');
   } finally { await unmount(several); }
   // Requested capacity is not today's group membership for the worker either.
   // The private conversation offers the authorized group channel after its context read.
