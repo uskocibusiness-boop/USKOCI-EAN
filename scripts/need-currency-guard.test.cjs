@@ -66,6 +66,22 @@ test('50 EUR never becomes 50 RSD; task description survives', () => {
   assert.equal(entries(out).some(x => x.key === 'need.description'), true);
   assert.match(out.assistantMessage, /RSD/);
 });
+
+test('an independent quantity survives when it equals an unsupported EUR amount', () => {
+  const input = 'Očistite 50 stolica; cena je 50 EUR';
+  const proposals = [['need.title', 'Čišćenje 50 stolica'],
+    ['need.description', 'Očistiti 50 stolica'], ['need.price_rsd', 50]];
+  const out = run(turn('Koji iznos u RSD Vam odgovara?', proposals), input, [], [], time);
+  assert.equal(out.safety, 'CLARIFY');
+  assert.equal(entries(out).some(x => x.key === 'need.price_rsd'), false);
+  assert.equal(entries(out).find(x => x.key === 'need.title')?.value, 'Čišćenje 50 stolica');
+  assert.equal(entries(out).find(x => x.key === 'need.description')?.value, 'Očistiti 50 stolica');
+
+  const unsafe = run(turn('Koji iznos u RSD Vam odgovara?',
+    [['need.description', 'Cena za čišćenje je 50 EUR'], ['need.price_rsd', 50]]), input, [], [], time);
+  assert.equal(entries(unsafe).some(x => x.key === 'need.price_rsd'), false);
+  assert.equal(entries(unsafe).some(x => x.key === 'need.description'), false);
+});
 test('unsupported EUR keeps Gemini’s RSD question but drops its false saved-price claim', () => {
   const message = 'Zabeležio sam cenu od 50 evra. Koji iznos u RSD Vam odgovara?';
   const out = run(turn(message, rsdFacts), 'Cena je 50 evra', [], [], time);

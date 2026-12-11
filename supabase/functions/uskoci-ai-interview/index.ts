@@ -1406,18 +1406,13 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
   const offerMessage = explicitOffers && !!priceProposal
     ? 'Razumem, tražite ponude.'
     : '';
-  const suspectAmountToken = proposedAmountToken ?? priceClauses.join(' ').match(/\d[\d.,]*/u)?.[0]
-    ?.replace(/[^\d]/gu, '').split('').join('[\\s.,]*');
-  const containsSuspectAmount = (text: string) => !!suspectAmountToken && new RegExp(
-    `(?:^|[^\\p{L}\\p{N}])${suspectAmountToken}(?=$|[^\\p{L}\\p{N}])`, 'iu').test(text);
   const withoutUnsupportedPrice = (proposals: ParsedTurn['proposals']) => proposals.filter(proposal => {
     if (proposal.key === 'need.price_mode') return explicitOffers && proposal.value === 'OFFERS';
     if (['need.price_rsd', 'need.price_basis'].includes(proposal.key)) return false;
     // A clean title and job description are independent answers and need not
     // be lost just because the same turn also contained an unsupported price.
     if (['need.title', 'need.description'].includes(proposal.key) && typeof proposal.value === 'string')
-      return !hasAmountIn(proposal.value, foreignUnit) && !hasAmountIn(proposal.value, dinarUnit)
-        && !(unsupportedPrice && containsSuspectAmount(proposal.value));
+      return !hasAmountIn(proposal.value, foreignUnit) && !hasAmountIn(proposal.value, dinarUnit);
     return true;
   });
   // D06: HOURLY always stores the rate for one person for one hour. Neither
