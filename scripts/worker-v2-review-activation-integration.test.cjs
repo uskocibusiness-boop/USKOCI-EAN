@@ -17,6 +17,7 @@ const stages = [
   ['ordinary', 'public.rpc_prepare_worker_ai_review_taxonomy__dd9797ee820e200c.sql'],
   ['confirmed', 'public.rpc_prepare_worker_ai_review_taxonomy_confirmed__82fdb3d56680ef9b.sql'],
   ['activation', 'private.complete_worker_profile_v1__8a0e79778ffb80b8.sql'],
+  ['save', 'public.rpc_save_worker_ai_review__d848990f935b2315.sql'],
 ];
 const account = '00000000-0000-4000-8000-000000000001';
 const profile = '00000000-0000-4000-8000-000000000002';
@@ -71,7 +72,7 @@ async function fixture() {
     CREATE FUNCTION private.taxonomy_risk_triage_v1(text) RETURNS text LANGUAGE plpgsql AS $$BEGIN RAISE EXCEPTION 'LEGACY_TRIAGE_CALLED'; END$$;
     CREATE FUNCTION private.taxonomy_review_exact_projection_v1(text,jsonb,jsonb) RETURNS jsonb LANGUAGE plpgsql AS $$BEGIN RAISE EXCEPTION 'LEGACY_EXACT_CALLED'; END$$;
     CREATE TABLE private.worker_ai_sessions(conversation_id uuid,account_id uuid,profile_id uuid,
-      revision integer,base_hash text,candidate jsonb,safety text);
+      revision integer,base_hash text,candidate jsonb,safety text,open_request_id uuid);
     CREATE TABLE private.worker_ai_reviews(id uuid PRIMARY KEY,account_id uuid,conversation_id uuid,
       revision integer,base_hash text,envelope jsonb,expires_at timestamptz,created_at timestamptz);
     CREATE TABLE private.worker_ai_saves(account_id uuid,review_id uuid,client_request_id uuid,
@@ -98,6 +99,8 @@ async function fixture() {
     CREATE TABLE public.ai_conversations(id uuid,status text,account_id uuid,purpose text);
     CREATE TABLE public.app_profiles(id uuid,account_id uuid,kind text,profile_status text,
       display_name text,city text,skills text[]);
+    CREATE TABLE public.marketplace_responses(id uuid,need_id uuid);
+    CREATE TABLE public.needs(id uuid);
   `);
   const worker = { displayName: 'Test radnik', skills: [service], location: { city: '' }, workAreas: [] };
   await db.query('INSERT INTO private.worker_ai_sessions VALUES($1,$2,$3,1,$4,$5::jsonb,$6)',
@@ -125,6 +128,7 @@ test('staged typed projection, ordinary review, confirmed review and activation 
     assert.notEqual(packageSql, integrated, 'package has an execution fence');
     assert.match(packageSql, /WORKER_V2_INTEGRATED_SOURCE_ONLY_R10_REQUIRED/);
     assert.match(packageSql, /WORKER_V2_INTEGRATED_PREIMAGE_MISMATCH: private\.worker_ai_service_mode_context_v1/);
+    assert.match(packageSql, /WORKER_V2_INTEGRATED_PREIMAGE_MISMATCH: public\.rpc_save_worker_ai_review/);
     const helperReferences = fs.readdirSync(snapshotDir).filter((file) => file.endsWith('.sql') &&
       fs.readFileSync(path.join(snapshotDir, file), 'utf8').includes('worker_remote_review_ready_v1(')).sort();
     assert.deepEqual(helperReferences, [
@@ -207,6 +211,22 @@ test('context preimage drift aborts the package before any V2 replacement', asyn
     await db.exec('ALTER FUNCTION private.worker_ai_service_mode_context_v1(uuid,uuid) SET search_path TO pg_catalog, private');
     await assert.rejects(db.exec(integrated),
       /WORKER_V2_INTEGRATED_PREIMAGE_MISMATCH: private.worker_ai_service_mode_context_v1/);
+    await db.exec('ROLLBACK');
+    assert.equal((await db.query(`SELECT md5(pg_get_functiondef(
+      'public.rpc_prepare_worker_ai_review_taxonomy(uuid,integer,boolean)'::regprocedure)) AS digest`)).rows[0].digest,
+    '849ab0e7a7234886df50419867e7db93');
+    assert.notEqual((await db.query("SELECT to_regprocedure('private.worker_remote_review_ready_v1(jsonb)') AS oid")).rows[0].oid,
+      null);
+  } finally { await db.close(); }
+});
+
+test('Save preimage drift aborts the package before any V2 replacement', async () => {
+  const db = await fixture();
+  try {
+    await installSnapshot(db);
+    await db.exec('ALTER FUNCTION public.rpc_save_worker_ai_review(uuid,text,uuid) SET search_path TO pg_catalog, private');
+    await assert.rejects(db.exec(integrated),
+      /WORKER_V2_INTEGRATED_PREIMAGE_MISMATCH: public.rpc_save_worker_ai_review/);
     await db.exec('ROLLBACK');
     assert.equal((await db.query(`SELECT md5(pg_get_functiondef(
       'public.rpc_prepare_worker_ai_review_taxonomy(uuid,integer,boolean)'::regprocedure)) AS digest`)).rows[0].digest,

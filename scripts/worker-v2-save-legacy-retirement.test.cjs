@@ -11,8 +11,9 @@ const root = path.join(__dirname, '..');
 const snapshot = fs.readFileSync(path.join(root,
   'supabase/schema/current/public.rpc_save_worker_ai_review__d848990f935b2315.sql'), 'utf8');
 const candidate = fs.readFileSync(path.join(__dirname,
-  'sql/worker_v2_save_legacy_retirement_20261211.candidate.sql'), 'utf8');
-const replay = candidate.replace(/DO \$source_only\$ BEGIN[\s\S]*?END \$source_only\$;/, '');
+  'sql/worker_v2_review_activation_integrated_20261211.candidate.sql'), 'utf8');
+const saveDefinition = candidate.match(/CREATE OR REPLACE FUNCTION public\.rpc_save_worker_ai_review\([\s\S]*?end \$function\$;/)?.[0];
+assert.ok(saveDefinition, 'integrated package contains the complete V2-only Worker Save definition');
 const owner = '00000000-0000-4000-8000-000000000001';
 const other = '00000000-0000-4000-8000-000000000099';
 const profile = '00000000-0000-4000-8000-000000000002';
@@ -139,23 +140,21 @@ async function count(db, table) {
   return (await db.query(`SELECT count(*)::integer AS n FROM private.${table}`)).rows[0].n;
 }
 
-test('source-only and exact preimage fence protect the full Save definition', async () => {
-  assert.match(candidate, /WORKER_V2_SAVE_SOURCE_ONLY_R10_REQUIRED/);
+test('integrated source-only package pins the exact Save preimage and full definition', async () => {
+  assert.match(candidate, /WORKER_V2_INTEGRATED_SOURCE_ONLY_R10_REQUIRED/);
   assert.ok(candidate.includes(crypto.createHash('md5').update(snapshot).digest('hex')));
-  assert.doesNotMatch(candidate, /v_v2|rpc_taxonomy_commit_reviewed_batch_service|taxonomy_admission_fingerprint_v1/);
+  assert.doesNotMatch(saveDefinition, /v_v2|rpc_taxonomy_commit_reviewed_batch_service|taxonomy_admission_fingerprint_v1/);
   const db = await fixture();
   try {
-    await assert.rejects(db.exec(candidate), /WORKER_V2_SAVE_SOURCE_ONLY_R10_REQUIRED/);
-    await db.exec(replay);
-    await assert.rejects(db.exec(replay), /WORKER_V2_SAVE_PREIMAGE_MISMATCH/);
-    await db.exec('ROLLBACK');
+    await assert.rejects(db.exec(candidate), /WORKER_V2_INTEGRATED_SOURCE_ONLY_R10_REQUIRED/);
+    await db.exec(saveDefinition);
   } finally { await db.close(); }
 });
 
 test('V2 Save is atomic and replays only its signed V2 binding', async () => {
   const db = await fixture();
   try {
-    await db.exec(replay);
+    await db.exec(saveDefinition);
     await db.exec('UPDATE private.fail_bind SET fail=true');
     await assert.rejects(save(db), /BIND_FAIL/);
     assert.equal(await count(db, 'worker_ai_saves'), 0);
@@ -187,7 +186,7 @@ test('V2 Save is atomic and replays only its signed V2 binding', async () => {
 test('legacy receipt replay and foreign review are rejected before any mutation', async () => {
   const db = await fixture();
   try {
-    await db.exec(replay);
+    await db.exec(saveDefinition);
     await db.exec("UPDATE private.worker_ai_sessions SET safety='BLOCK'");
     await assert.rejects(save(db), /WORKER_AI_STALE/);
     assert.equal(await count(db, 'worker_ai_saves'), 0);
@@ -207,7 +206,7 @@ test('legacy receipt replay and foreign review are rejected before any mutation'
 test('signed V2 application-origin Save keeps its live task admission checks', async () => {
   const db = await fixture();
   try {
-    await db.exec(replay);
+    await db.exec(saveDefinition);
     const initial = { ...worker, skills: [] };
     await db.exec(`CREATE OR REPLACE FUNCTION private.worker_ai_initial(uuid) RETURNS jsonb
       LANGUAGE sql STABLE AS $$SELECT '${JSON.stringify(initial)}'::jsonb$$`);
