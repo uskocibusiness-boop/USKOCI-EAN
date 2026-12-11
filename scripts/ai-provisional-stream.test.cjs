@@ -435,7 +435,7 @@ test('NEED actual Edge: a per-person payment after a budget question is a price,
   }
 });
 
-test('NEED actual Edge: an unclassified but clear service receives technical status, never a repeated question', async () => {
+test('NEED actual Edge: unresolved catalog cannot replace the existing missing-budget prompt', async () => {
   const definitions = sourceLoader({})('src/contracts/needFactsV2.ts').NEED_FACT_V2_DEFINITIONS;
   const activeFacts = [['need.title', 'Statiranje'], ['need.category', SERVICE], ['need.description', 'Statiranje na snimanju spota'],
     ['need.people_needed', 20], ['need.task_country_code', 'RS'],
@@ -452,7 +452,7 @@ test('NEED actual Edge: an unclassified but clear service receives technical sta
     assert.equal(events.at(-1).kind, 'final');
     const message = persisted(h.calls)[0].args.p_assistant_message;
     assert.notEqual(message, 'Hvala, sve sam zapisao 🙂 Pregled još nije spreman, ali ne morate ništa da ponavljate.');
-    assert.equal(message, 'Hvala. Vrstu posla još proveravamo; ne morate ništa da ponavljate.');
+    assert.equal(message, 'Hvala! Još mi treba da li imate okvirni budžet ili želite ponude.');
     assert.equal(persisted(h.calls)[0].name, 'rpc_ai_complete_need_turn_v2_service');
   } finally { h.restore(); }
 });

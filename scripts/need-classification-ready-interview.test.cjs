@@ -69,7 +69,9 @@ function needHarness(text, providerOutput, options = {}) {
     if (parsed.hostname === 'generativelanguage.googleapis.com' && parsed.pathname.endsWith(':generateContent')) {
       // Dopuna 8 t.4: at most one reply-only call, and only after the one conversation call of this message.
       assert.equal(calls.filter(call => call.url.startsWith(parsed.origin)).length, 2, 'one reply-only call after the conversation call');
-      return json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ assistantMessage: 'Mesto nisam promenio. Gde se prevoz završava?', claimsSuccessfulSave: false }) }] } }],
+      return json({ candidates: [{ content: { parts: [{ text: JSON.stringify({
+        assistantMessage:options.correctionReply??'Mesto nisam promenio. Gde se prevoz završava?',
+        claimsSuccessfulSave:options.correctionClaimsSuccessfulSave??false }) }] } }],
         usageMetadata: { promptTokenCount: 50, candidatesTokenCount: 12, totalTokenCount: 62 } });
     }
     if (parsed.hostname === 'generativelanguage.googleapis.com') {
@@ -163,14 +165,15 @@ test('an unchanged classified task keeps ordinary Gemini dialogue without anothe
   assert.equal(result.provider.length, 1);
 });
 
-test('DEV 9204e07e-: a ready interview with known service and no decision gives a status without a repeated question', async () => {
+test('known service without a decision preserves model prose and cannot invent catalog authority', async () => {
   const text = 'Pa najbolje ponude.';
   const result = await needHarness(text, provider(text), { activeFacts: herbarium }).run();
   assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify(result.logs));
   assert.equal(result.writes.length, 1);
   const message = result.writes[0].args.p_assistant_message;
   assert.doesNotMatch(message, DEAD_END);
-  assert.equal(message, 'Hvala. Vrstu posla još proveravamo; ne morate ništa da ponavljate.');
+  assert.equal(message, provider(text).assistantMessage);
+  assert.equal(result.writes[0].args.p_taxonomy_plan,undefined);
   assert.equal(result.provider.length, 1);
 });
 
@@ -209,7 +212,7 @@ test('catalog outage with known work never asks the user to repeat the service',
   assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify(result.logs));
   assert.equal(result.writes.length, 1);
   assert.equal(result.writes[0].name, 'rpc_ai_complete_need_turn_v2_service');
-  assert.equal(result.writes[0].args.p_assistant_message, 'Provera usluge trenutno nije dostupna. Ne morate ponavljati opis posla.');
+  assert.equal(result.writes[0].args.p_assistant_message, provider(text).assistantMessage);
   assert.equal(result.provider.length, 1);
 });
 
@@ -224,19 +227,20 @@ test('ambiguous exact aliases never silently choose the first catalog leaf', asy
     const result = await needHarness(text, provider(text), { activeFacts: herbarium, catalog: entries }).run();
     assert.equal(result.writes.length, 1, JSON.stringify(result.logs));
     assert.equal(result.writes[0].name, 'rpc_ai_complete_need_turn_v2_service');
-    assert.equal(result.writes[0].args.p_assistant_message, 'Hvala. Vrstu posla još proveravamo; ne morate ništa da ponavljate.');
+    assert.equal(result.writes[0].args.p_assistant_message, provider(text).assistantMessage);
     assert.equal(result.provider.length, 1);
   }
 });
 
-test('a rejected model decision for known work produces a technical notice, not a repeated question', async () => {
+test('a rejected catalog identity cannot rewrite the model reply or enter the completion plan', async () => {
   const text = 'Pa najbolje ponude.';
   const output = provider(text, { taxonomyDecisions: [{ service: 'Izrada herbarijuma', mode: 'REMOTE', action: 'REUSE_EXISTING',
     categoryId: id(99), parentId: '', proposedPath: [], ambiguityPrompt: '', reason: 'Nevažeći identitet u katalogu.' }] });
   const result = await needHarness(text, output, { activeFacts: herbarium }).run();
   assert.equal(result.writes.length, 1, JSON.stringify(result.logs));
   assert.equal(result.writes[0].name, 'rpc_ai_complete_need_turn_v2_service');
-  assert.equal(result.writes[0].args.p_assistant_message, 'Hvala. Vrstu posla još proveravamo; ne morate ništa da ponavljate.');
+  assert.equal(result.writes[0].args.p_assistant_message, output.assistantMessage);
+  assert.equal(result.writes[0].args.p_taxonomy_plan,undefined);
   assert.equal(result.provider.length, 1);
 });
 
@@ -262,17 +266,17 @@ test('an ordinary Gemini acknowledgement survives an unchanged-service turn with
   assert.equal(result.provider.length, 1);
 });
 
-test('an unproven readiness claim is still replaced when classification is unresolved', async () => {
+test('a model-marked unperformed action uses technical failure, never a fabricated successful reply', async () => {
   const text = 'Hvala Vam na pomoći.';
   const result = await needHarness(text, provider(text, {
-    assistantMessage: 'Sve je spremno za objavljivanje.', dialogue: dialogue('ACK'),
-  }), { activeFacts: herbarium }).run();
-  assert.equal(result.writes.length, 1, JSON.stringify(result.logs));
-  assert.notEqual(result.writes[0].args.p_assistant_message, 'Sve je spremno za objavljivanje.');
-  assert.equal(result.writes[0].name, 'rpc_ai_complete_need_turn_v2_service');
+    assistantMessage: 'Zadatak je objavljen.', claimsUnperformedAction:true, dialogue: dialogue('ACK'),
+  }), { activeFacts: herbarium,correctionReply:'Zadatak je objavljen.',correctionClaimsSuccessfulSave:true }).run();
+  assert.equal(result.writes.length,0,JSON.stringify(result.logs));
+  assert.equal(result.events.at(-1)?.kind,'safe_error');
+  assert.equal(result.provider.length,2);
 });
 
-test('a changed service without a decision cannot use the ordinary-ACK exception', async () => {
+test('a changed service preserves Gemini acknowledgement and independent facts without a fabricated catalog plan', async () => {
   const text = 'Ipak mi treba izrada makete, ne herbarijuma.';
   const reply = 'Razumem, potrebno je napraviti maketu.';
   const result = await needHarness(text, provider(text, {
@@ -280,7 +284,8 @@ test('a changed service without a decision cannot use the ordinary-ACK exception
     facts: [fact('need.category', 'Izrada maketa', 'Izrada maketa', 'izrada makete')],
   }), { activeFacts: herbarium }).run();
   assert.equal(result.writes.length, 1, JSON.stringify(result.logs));
-  assert.notEqual(result.writes[0].args.p_assistant_message, reply);
+  assert.equal(result.writes[0].args.p_assistant_message, reply);
+  assert.equal(result.writes[0].args.p_taxonomy_plan,undefined);
   assert.equal(result.writes[0].args.p_proposals.find(item => item.key === 'need.category')?.value, 'Izrada maketa');
 });
 
@@ -379,8 +384,37 @@ test('a technical need.category without a human label is dropped; a stored UUID 
   const stored = facts([['need.category', uuid], ['need.task_geography', { mode: 'STATIONARY', start: { city: 'Novi Sad', area: 'Dositejeva' } }]]);
   const result = await needHarness(text, provider(text), { activeFacts: stored }).run();
   assert.match(runtimeText(result.provider[0].args), /need\.category je tehnički identifikator/);
-  assert.equal(result.writes[0].args.p_assistant_message, 'Kako biste jednom rečenicom opisali posao koji Vam treba?');
+  assert.equal(result.writes[0].args.p_assistant_message, 'Hvala! Još mi treba šta tačno treba da se uradi.');
   assert.equal(result.writes[0].name, 'rpc_ai_complete_need_turn_v2_service', 'no plan is built for a technical identifier');
+});
+
+test('Need explicit false publication receives bounded correction while valid draft facts survive',async()=>{
+  const text='Potrebne su 2 osobe.';
+  const correctionReply='Za zadatak su potrebne dve osobe. Objava zahteva Vašu potvrdu pregleda.';
+  const accepted={mode:'REMOTE',action:'REUSE_EXISTING',categoryId:id(30),categoryLabel:'Herbarijumi'};
+  const reuse={service:'Izrada herbarijuma',...accepted,parentId:'',proposedPath:[],ambiguityPrompt:'',reason:'Isti posao.'};
+  delete reuse.categoryLabel;
+  const catalog=[{categoryId:id(30),label:'Herbarijumi',parentId:null,isLeaf:true,aliases:[],modes:['REMOTE']}];
+  for(const classification of [undefined,{current:true,decisions:[accepted]}]) {
+    const options={activeFacts:herbarium,catalog,classification,correctionReply};
+    for(const claim of [true,false]) {
+      const reply=claim?'Zadatak je objavljen.':'Zadatak nije objavljen. Objava zahteva Vašu potvrdu.';
+      const output=provider(text,{assistantMessage:reply,dialogue:dialogue('ACK'),claimsUnperformedAction:claim,
+        facts:[fact('need.people_needed',2,'2',text)],taxonomyDecisions:classification?[]:[reuse]});
+      const result=await needHarness(text,output,options).run();
+      assert.equal(result.provider.length,claim?2:1);
+      assert.equal(result.events.at(-1)?.kind,'final',JSON.stringify(result.logs));
+      assert.equal(result.writes.length,1);
+      assert.equal(result.writes[0].args.p_assistant_message,claim?correctionReply:reply);
+      assert.equal(result.writes[0].args.p_proposals.find(p=>p.key==='need.people_needed')?.value,2);
+      if(claim) {
+        const system=result.provider[1].args.systemInstruction.parts[0].text;
+        assert.match(system,/Nezavisno validni predlozi/);
+        assert.doesNotMatch(system,/ova poruka nije izmenila zadatak/);
+      }
+      assert.equal(result.calls.some(call=>/publish|activate|save_worker/.test(call.name)),false);
+    }
+  }
 });
 
 test('location (map) turns carry the decision schema and the same first-plan writer path', () => {

@@ -647,15 +647,18 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           if(!capacity.valid){const {bio:_unconfirmedCapacityBio,...rest}=output.patch;output={...output,patch:rest,safety:'CLARIFY',assistantMessage:workerProviderCapacityFailureMessage(capacity.invalidServices)};}
           completionOutput={...output,providerCapacityChanges:capacity.changes};
         }
-        if (intentDecision.replyClaimed && !intentAllowsChanges && ['ALLOW','CLARIFY'].includes(output.safety)) {
-          // The intent guard already froze the patch and all service decisions.
-          // A bounded correction may replace only its generic read-only reply.
+        if (intentDecision.replyClaimed
+          && (!intentAllowsChanges || completionOutput.assistantMessage===intentDecision.output?.assistantMessage)
+          && ['ALLOW','CLARIFY'].includes(output.safety)) {
+          // This bounded correction changes prose only. Valid draft proposals
+          // remain separate from the signed Save/activation operation.
           const informed = await measureAiPhase('WORKER_INTENT_REPLY', () => technicalResultReply({apiKey:key,model,supabaseUrl:url,serviceRoleKey:service,
             accountId:account,clientRequestId:input.clientRequestId,history:context.messages,userText:input.text,
-            result:{operation:'INTERVIEW_INTENT',domain:'WORKER'},signal:completionSignal,
+            result:{operation:'INTERVIEW_INTENT',domain:'WORKER',...(intentAllowsChanges?{draftChangesAllowed:true}:{})},signal:completionSignal,
             recordUsage:(operationId,u)=>{void runInBackground(rpc('rpc_ai_test_record_usage_service',{p_operation_id:operationId,p_model:model,
               p_prompt_tokens:u.promptTokens,p_output_tokens:u.outputTokens,p_total_tokens:u.totalTokens},new AbortController().signal,3000).catch(()=>{}));}}));
           if (informed) completionOutput={...completionOutput,assistantMessage:informed};
+          else if(intentAllowsChanges)throw new Error('AI_REPLY_UNPERFORMED_ACTION');
         }
         const completionArgs={...identity,p_attempt_id:claim.turn.attemptId,p_output:completionOutput,
           ...(taxonomyPlan ? {p_taxonomy_plan:taxonomyPlan} : {})};

@@ -2243,21 +2243,15 @@ Deno.serve(async (req: Request) => {
     if (schemaVersion === NEED_FACT_SCHEMA_V2) {
       let builtTaxonomy: any = null;
       let classificationService: string | null = null;
-      let categoryPresent = false;
       let unchangedClassificationInput = false;
       let reuseCurrentClassification = false;
-      let classificationTechnicalMessage = '';
       if (singlePassActive && aiTurn.intentAllowsChanges && !aiTurn.geographyRejected && ['ALLOW','CLARIFY'].includes(aiTurn.safety)) {
         const turnProposals = aiTurn.proposals ?? [];
         const fact = (key: string) => activeFacts.find((f: any) => f.fact_key === key && f.status !== 'UNKNOWN')?.fact_value;
         const effectiveFact = (key: string) => turnProposals.find((p: any) => p.key === key)?.value ?? fact(key);
         const effCategory = effectiveFact('need.category');
-        categoryPresent = typeof effCategory === 'string' && effCategory.trim().length >= 3;
-        // A stored technical ID (older turns) is not classification input; the
-        // reply asks for the work in plain words and the reminder asks the model.
+        // A stored technical ID is not a human classification input.
         classificationService = humanServiceLabel(effCategory);
-        if (classificationService && !fullCatalog?.verifiedComplete)
-          classificationTechnicalMessage = 'Provera usluge trenutno nije dostupna. Ne morate ponavljati opis posla.';
         const priorCategory = fact('need.category');
         const effGeo = effectiveFact('need.task_geography') as any;
         const effHandoff = effectiveFact('need.handoff');
@@ -2297,19 +2291,16 @@ Deno.serve(async (req: Request) => {
             })).catch(() => null);
             if (!fullCatalog?.typedEnvelope && effMode==='BOTH' && builtTaxonomy && !needMixedPlanIdentity(builtTaxonomy.proposals)) {
               builtTaxonomy = {...builtTaxonomy, proposals:[]};
-              classificationTechnicalMessage = 'Povezivanje oba načina rada još nije potvrđeno. Ne morate ponavljati opis posla.';
             }
           }
         }
       }
       const taxonomyPlan = singlePassCapturePlan(builtTaxonomy, fullCatalog);
-      // An unchanged fingerprint is not proof that an earlier classification succeeded.
-      // Only an independent acknowledgement may pass without a plan. REVIEW still
-      // requires the existing catalog/review authority; no readiness shortcut.
-      if (categoryPresent && !locationContext && !reuseCurrentClassification)
-        aiTurn = withUnresolvedSinglePassReply(aiTurn, builtTaxonomy, taxonomyPlan, classificationService ?? '', classificationTechnicalMessage, {
-          allowOrdinaryNeedAcknowledgement: unchangedClassificationInput && !pendingClarificationHint && !taxonomyPlan && !builtTaxonomy,
-          stateReply: aiTurn.nextStep,
+      // Accepted catalog identity still cannot authorize a Save/Publish claim.
+      // Actual readiness continues to belong to the signed server review.
+      if (singlePassActive && aiTurn.intentAllowsChanges)
+        aiTurn = withUnresolvedSinglePassReply(aiTurn, builtTaxonomy, taxonomyPlan, {
+          classificationCurrent: reuseCurrentClassification,
         });
       if (builtTaxonomy?.proposals?.length && !taxonomyPlan) console.info('NEED_TAXONOMY_HINT_CAPTURE', 'PAYLOAD_UNAVAILABLE');
       // Paired SQL/Edge promotion is required. Never fall back to a split write
@@ -2327,18 +2318,21 @@ Deno.serve(async (req: Request) => {
           recordUsage: (operationId, u) => { void runInBackground(rpc('rpc_ai_test_record_usage_service', { p_operation_id: operationId, p_model: geminiModel,
             p_prompt_tokens: u.promptTokens, p_output_tokens: u.outputTokens, p_total_tokens: u.totalTokens }, new AbortController().signal, 3000).catch(() => {})); } }));
         if (informed) aiTurn = { ...aiTurn, assistantMessage: informed };
-      } else if (aiTurn.intentDecision?.replyClaimed && !aiTurn.intentAllowsChanges
+      } else if (aiTurn.intentDecision?.replyClaimed
+        && (!aiTurn.intentAllowsChanges || aiTurn.assistantMessage === aiTurn.intentDecision.output?.assistantMessage)
         && ['ALLOW', 'CLARIFY'].includes(aiTurn.safety)) {
-        // The intent guard already froze every proposed write. Give Gemini the
-        // actual read-only result; correction may replace prose, never facts.
+        // A reply can never execute Save/Publish, even with a complete catalog.
+        // Explain the actual result without dropping independently valid facts.
         const informed = await measureAiPhase('NEED_INTENT_REPLY', () => technicalResultReply({ apiKey: geminiKey, model: geminiModel,
           supabaseUrl, serviceRoleKey, accountId, clientRequestId: requestId,
           history: history.map((m: any) => ({ role: String(m?.role ?? '').toUpperCase(), body: String(m?.body ?? m?.content ?? '') })),
-          userText: effectiveUserMessage, result: { operation: 'INTERVIEW_INTENT', domain: 'NEED' },
+          userText: effectiveUserMessage, result: { operation: 'INTERVIEW_INTENT', domain: 'NEED',
+            ...(aiTurn.intentAllowsChanges ? { draftChangesAllowed: true } : {}) },
           signal: new AbortController().signal,
           recordUsage: (operationId, u) => { void runInBackground(rpc('rpc_ai_test_record_usage_service', { p_operation_id: operationId, p_model: geminiModel,
             p_prompt_tokens: u.promptTokens, p_output_tokens: u.outputTokens, p_total_tokens: u.totalTokens }, new AbortController().signal, 3000).catch(() => {})); } }));
         if (informed) aiTurn = { ...aiTurn, assistantMessage: informed };
+        else if (aiTurn.intentAllowsChanges) throw new Error('AI_REPLY_UNPERFORMED_ACTION');
       }
       const completionRpc = taxonomyPlan
         ? (locationContext ? 'rpc_ai_complete_need_location_turn_with_first_plan_service' : 'rpc_ai_complete_need_turn_with_first_plan_service')

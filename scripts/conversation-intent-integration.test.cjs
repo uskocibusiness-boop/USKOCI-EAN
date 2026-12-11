@@ -598,7 +598,35 @@ const assertOnePaidAttempt = result => {
   assert.equal(result.calls.some(call => /(?:publish|activate|save_worker|release_unused)/.test(call.name)), false);
 };
 
-test('Worker actual Edge: adding explicit digital and physical work to a modeless legacy draft asks one named service, then accepts its short answer', async () => {
+test('Worker actual Edge: false Save receives bounded correction without dropping an independent draft edit',async()=>{
+  const text='Promenite ime u Ana.';
+  const correctionReply='Ime u nacrtu je Ana. Profil možete potvrditi u pregledu.';
+  const service='Lektura',saved=binding(service,'REMOTE',id(21),{required:false});
+  for(const skills of [[],[service]]) for(const claim of [true,false]) for(const correctionFails of claim?[false,true]:[false]) {
+    const reply=claim?'Profil je sačuvan i aktiviran.':'Profil nije sačuvan niti aktiviran. Potrebna je Vaša potvrda.';
+    const output=providerWorker('CONTINUE',text,{assistantMessage:reply,claimsUnperformedAction:claim,patch:{displayName:'Ana'},
+      serviceModeChangesJson:'[]',taxonomyDecisions:[]});
+    const result=await handlerHarness('WORKER',text,output,{singlePass:true,skills,catalog:mutationCatalog,
+      serviceModeContext:modeContext(skills.length?[saved]:[]),correctionReply,
+      correctionClaimsSuccessfulSave:correctionFails}).run();
+    assert.equal(result.events.at(-1)?.kind,correctionFails?'safe_error':'final',JSON.stringify(result.logs));
+    assert.equal(result.writes.length,correctionFails?0:1);
+    if(!correctionFails){
+      assert.equal(result.writes[0].args.p_output.assistantMessage,claim?correctionReply:reply);
+      assert.equal(result.writes[0].args.p_output.patch.displayName,'Ana');
+    }
+    const provider=result.calls.filter(call=>/:(?:generateContent|streamGenerateContent)$/.test(call.name));
+    assert.equal(provider.length,claim?2:1);
+    assert.equal(result.calls.filter(call=>/dispatch.*turn/.test(call.name)).length,1);
+    assert.equal(result.calls.some(call=>/publish|activate|save_worker/.test(call.name)),false);
+    if(claim){
+      assert.match(provider[1].args.systemInstruction.parts[0].text,/Nezavisno validni predlozi/);
+      assert.doesNotMatch(provider[1].args.systemInstruction.parts[0].text,/ova poruka nije izmenila radni profil/);
+    }
+  }
+});
+
+test('Worker actual Edge: adding work preserves the model question and accepts its quoted short answer', async () => {
   const text='Želim da dodam izradu PowerPoint prezentacija onlajn I pomoć pri nošnju stvari pri selidbi. Nemam kombi. Postojeće usluge zadržite.';
   const old=['Kurirske dostave','Nabavka i kupovina','Fizička pomoć','Košenje trave','Utovar i istovar'];
   const digital='Izrada PowerPoint prezentacija',physical='Pomoć pri nošenju stvari pri selidbi';
@@ -606,7 +634,7 @@ test('Worker actual Edge: adding explicit digital and physical work to a modeles
     {categoryId:id(24),label:digital,parentId:null,isLeaf:true,aliases:[],modes:['REMOTE']},
     {categoryId:id(25),label:'Kurirske dostave',parentId:null,isLeaf:true,aliases:[],modes:['ON_SITE']}];
   const output=providerWorker('WORKER_ADD_SERVICE',text,{
-    assistantMessage:'Dodate su obe usluge. Sve je spremno za pregled.',
+    assistantMessage:'Dodate su obe usluge u nacrt. Kurirske dostave radite na lokaciji ili na daljinu?',
     patch:{bio:'Izrađujem prezentacije onlajn i nosim stvari pri selidbi. Nemam kombi.'},
     serviceChanges:[digital,physical].map(service=>({action:'ADD',service,replacement:'',evidence:text})),
     serviceModeChangesJson:JSON.stringify([{service:digital,modes:['REMOTE'],evidence:text,handoff:{required:false}},
@@ -620,13 +648,16 @@ test('Worker actual Edge: adding explicit digital and physical work to a modeles
   assert.deepEqual(saved.patch.skills,[...old,digital,physical]);
   assert.equal(Object.hasOwn(saved.patch,'bio'),false,'The user did not yet approve a public description.');
   assert.equal(Object.hasOwn(saved.patch,'vehicles'),false);
-  assert.equal(saved.assistantMessage,'Da li uslugu „Kurirske dostave“ pružate na lokaciji, onlajn ili na oba načina?');
+  // The existing biography guard removes the unapproved bio acknowledgement;
+  // taxonomy must keep its retained Gemini question instead of inventing one.
+  assert.equal(saved.assistantMessage,'Kurirske dostave radite na lokaciji ili na daljinu?');
   const newBindings=[binding(digital,'REMOTE',id(24),{required:false}),binding(physical,'ON_SITE',id(20))];
   assert.deepEqual(planBindings(result),newBindings,'Missing legacy choices do not erase independently supported new work');
   assertOnePaidAttempt(result);
 
   const reply='Na lokaciji.';
   const continuation=providerWorker('CONTINUE','',{
+    assistantMessage:'U redu. Kako obavljate nabavku i kupovinu?',
     serviceModeChangesJson:JSON.stringify([{service:old[0],modes:['ON_SITE'],evidence:reply}]),
     taxonomyDecisions:[reuseDecision(old[0],'ON_SITE',id(25))],
   });
@@ -635,7 +666,7 @@ test('Worker actual Edge: adding explicit digital and physical work to a modeles
     serviceModeContext:modeContext([],newBindings,old),catalog}).run();
   assert.equal(next.events.at(-1)?.kind,'final',JSON.stringify({events:next.events,logs:next.logs}));
   assert.deepEqual(planBindings(next),[binding(old[0],'ON_SITE',id(25)),...newBindings]);
-  assert.equal(next.writes[0].args.p_output.assistantMessage,'Da li uslugu „Nabavka i kupovina“ pružate na lokaciji, onlajn ili na oba načina?');
+  assert.equal(next.writes[0].args.p_output.assistantMessage,continuation.assistantMessage);
   assertOnePaidAttempt(next);
 });
 
@@ -674,7 +705,7 @@ test('Worker actual Edge: empty mode metadata recovers quoted historical choices
   assert.equal(result.writes[0].args.p_taxonomy_plan.anchors.some(a=>a.categoryId===capture.proposals[2].categoryId),false,
     'The old broad or rejected category is not inherited by the replacement');
   assert.doesNotMatch(result.writes[0].args.p_output.assistantMessage,/Da li uslugu|na lokaciji, onlajn ili na oba/);
-  assert.equal(result.writes[0].args.p_output.assistantMessage,'U redu, zabeležio sam 🙂 Ako želite još nešto da dodate ili promenite, slobodno recite.');
+  assert.equal(result.writes[0].args.p_output.assistantMessage,output.assistantMessage);
   assertOnePaidAttempt(result);
   // Controlled model output proves the Edge contract, not natural model accuracy
   // or SQL readiness; the neutral prose never claims that the profile was saved.
@@ -791,7 +822,7 @@ test('Worker actual Edge: incomplete new BOTH never becomes partial authority be
   assert.equal(result.events.at(-1)?.kind, 'final', JSON.stringify({ events: result.events, logs: result.logs }));
   assert.deepEqual(result.writes[0].args.p_output.patch, { skills: [retained.service, service] });
   assert.deepEqual(planBindings(result), [retained], 'Unresolved BOTH is kept out of the plan as one complete service');
-  assert.match(result.writes[0].args.p_output.assistantMessage, /Pregled još nije spreman/);
+  assert.equal(result.writes[0].args.p_output.assistantMessage,output.assistantMessage);
   assertOnePaidAttempt(result);
 });
 
@@ -1144,7 +1175,7 @@ test('Worker actual Edge: an obsolete historical change cannot conceal a duplica
     assert.equal(result.events.at(-1)?.kind,'final',JSON.stringify({events:result.events,logs:result.logs}));
     assert.deepEqual(planBindings(result),[independent],'A genuinely ambiguous current change remains unresolved');
     assert.deepEqual(result.writes[0].args.p_output.patch,{});
-    assert.equal(result.writes[0].args.p_output.assistantMessage,'Hvala, sve sam zapisao 🙂 Pregled još nije spreman, ali ne morate ništa da ponavljate.');
+    assert.equal(result.writes[0].args.p_output.assistantMessage,'Promena načina rada ili predaje nije potvrđena. Ostali jasni podaci ostaju u nacrtu.');
     assert.equal(result.calls.filter(call => /:(?:generateContent|streamGenerateContent)$/.test(call.name)).length, 2,
       'a rejected declaration quoting this turn may receive one Gemini explanation');
     assert.equal(result.calls.filter(call => /dispatch.*turn/.test(call.name)).length, 1,
@@ -1166,7 +1197,7 @@ test('Worker actual Edge: ignoring a historical change never preserves an archiv
   assert.equal(result.events.at(-1)?.kind,'final',JSON.stringify({events:result.events,logs:result.logs}));
   assert.deepEqual(result.writes[0].args.p_output.patch,{displayName:'Ana'});
   assert.deepEqual(planBindings(result),[independent]);
-  assert.equal(result.writes[0].args.p_output.assistantMessage,'Hvala, sve sam zapisao 🙂 Pregled još nije spreman, ali ne morate ništa da ponavljate.');
+  assert.equal(result.writes[0].args.p_output.assistantMessage,'Prethodni način rada, predaja i opis profila su zadržani. Pregledajte nacrt pre čuvanja.');
   assertOnePaidAttempt(result);
 });
 

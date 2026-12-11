@@ -189,77 +189,20 @@ export function needClassificationReminder(category, mode, catalog, allowReuse =
     : `Usluga ovog zadatka je „${label}“ (${mode}). taxonomyDecisions u ovom odgovoru mora da sadrži tačno jednu odluku za nju; ako se ništa nije promenilo, ponovite istu odluku.`;
 }
 
-const PREMATURE_READINESS_OR_SAVE_RE = /sve je spremno|spremno za|(?:pregled|nacrt) je (?:spreman|pripremljen|potvrđen|sačuvan)|kategorija je (?:potvrđena|sačuvana)|vaš profil je sačuvan|profil je sačuvan|profil je aktiviran|zadatak je objavljen|želite li da objavite|odgovarajuću kategoriju|opis ostaje u nacrtu|све је спремно|спремно за|(?:преглед|нацрт) је (?:спреман|припремљен|потврђен|сачуван)|категорија је (?:потврђена|сачувана)|задатак је објављен|профил је (?:сачуван|активиран)|^proverite sledeći korak\.$/iu;
-
-// Missing classification cannot turn a model's acknowledgement into a ready
-// card invitation. Keep real questions and every guarded business fact. This
-// message grants no authority: signed server review still owns actual readiness.
-// `serviceHint` (Need only): the effective service. A known description needs
-// technical status, not another human confirmation of the same description.
-export function withUnresolvedSinglePassReply(turn, built, plan, serviceHint, technicalMessage = '', options = {}) {
-  if (!['ALLOW', 'CLARIFY'].includes(turn?.safety) || plan &&
-      !built?.clarifications?.length && !built?.failures?.length && !built?.unresolvedServices?.length) return turn;
-  // Only the Worker builder emits this list, after validating current quoted
-  // requests and saved/draft choices. A catalog/provider failure is not a
-  // reason to make the person repeat an already stated mode. Ask one exact
-  // service so its next short answer can bind to that service alone.
-  const unconfirmedService = Array.isArray(built?.unconfirmedModeServices)
-    ? built.unconfirmedModeServices.find(service => boundedText(service, 120) && service.trim().length >= 3) : null;
-  // Need passes a string (possibly empty when its stored category was a
-  // technical ID); Worker passes nothing and keeps its own fallback.
-  const knownService = humanServiceLabel(serviceHint);
-  const serviceQuestion = typeof serviceHint === 'string' && !knownService ? serviceConfirmationQuestion(serviceHint) : null;
-  // WI-30 (DEV probe 06.12.2026): an unconfirmed mode of an EARLIER service must not take every turn. When the model already asks
-  // its own real question (about what the person just said), that question stays; the mode is asked once the model has nothing
-  // left to ask, so the person is never looped on one old service while talking about another.
-  const cleanMessage = typeof turn.assistantMessage === 'string' ? turn.assistantMessage.trim() : '';
-  const prematureClaim = PREMATURE_READINESS_OR_SAVE_RE.test(cleanMessage);
-  const ownQuestion = turn.dialogue?.next !== 'REVIEW' && cleanMessage.includes('?') && !prematureClaim;
-  const question = built?.clarifications?.[0]?.ambiguityPrompt
-    || (unconfirmedService && !ownQuestion ? `Da li uslugu „${unconfirmedService}“ pružate na lokaciji, onlajn ili na oba načina?` : null);
-  // NEED: unchanged input with no new classification outcome permits ordinary
-  // conversation, not a readiness claim. Use the existing explicit-claim guard,
-  // not a second list of generic words (price confirmation is not publication).
-  if (!question && options.allowOrdinaryNeedAcknowledgement && knownService && !built && !plan
-      && turn.dialogue?.next === 'ACK' && !prematureClaim) return turn;
-  // An ordinary question can still collect a missing business fact. An internal
-  // REVIEW invitation, however natural the prose, cannot certify an absent plan.
-  // A validated work distinction takes precedence over a generic invitation.
-  if (!question && turn.dialogue?.next === 'ANSWER' && !prematureClaim) return turn;
-  if (!question && ownQuestion) return turn;
-  // A complete semantic proposal still awaits SQL's catalog decision. Neither
-  // READY nor failure is known here. This reply is stored/delivered only after
-  // the durable completion; acknowledge conversation data, never profile Save.
-  const pendingSemanticOnly = Array.isArray(plan?.proposals)
-    && Array.isArray(built?.clarifications) && built.clarifications.length === 0
-    && Array.isArray(built?.failures) && built.failures.length === 0
-    && Array.isArray(built?.unconfirmedModeServices) && built.unconfirmedModeServices.length === 0
-    && Array.isArray(built?.unresolvedServices) && built.unresolvedServices.length > 0
-    && built.unresolvedServices.every(service => plan.proposals.some(proposal => proposal.service === service
-      && ['REUSE_EXISTING', 'EXTEND_MODE'].includes(proposal.action)));
-  // REVIEW is only the model's proposed next step. When catalog resolution is
-  // still pending, demote it without replacing an otherwise honest reply.
-  if (!question && pendingSemanticOnly && cleanMessage.length > 0 && !prematureClaim) {
-    return turn.dialogue ? { ...turn, dialogue: { ...turn.dialogue, next: 'ACK', questionKey: 'NONE' } } : turn;
-  }
-  // A pending map point is the person's real next step whatever the
-  // classification state (which this Edge cannot know, AI-9.1): say that
-  // server-known step instead of a classification claim that may be stale.
-  if (!question && typeof options.stateReply === 'string' && options.stateReply.trim())
-    return { ...turn, assistantMessage: options.stateReply,
-      ...(turn.dialogue ? { dialogue: { ...turn.dialogue, next: 'ACK', questionKey: 'NONE' } } : {}) };
-  // An absent or failed plan does not prove that a human fact is missing.
-  // Preserve the known description and the signed review gate.
-  const knownServiceFailure = knownService
-    ? 'Hvala. Vrstu posla još proveravamo; ne morate ništa da ponavljate.' : '';
-  if (!question && !pendingSemanticOnly && (technicalMessage || knownServiceFailure)) {
-    return { ...turn, assistantMessage: technicalMessage || knownServiceFailure,
-      ...(turn.dialogue ? { dialogue: { ...turn.dialogue, next: 'ACK', questionKey: 'NONE' } } : {}) };
-  }
-  const fallbackQuestion = !question && !pendingSemanticOnly ? serviceQuestion : null;
-  return { ...turn, assistantMessage: question || (pendingSemanticOnly ? 'U redu, zabeležio sam 🙂 Ako želite još nešto da dodate ili promenite, slobodno recite.'
-    : fallbackQuestion ?? 'Hvala, sve sam zapisao 🙂 Pregled još nije spreman, ali ne morate ništa da ponavljate.'),
-    ...(turn.dialogue ? { dialogue: { ...turn.dialogue, next: question || fallbackQuestion ? 'CLARIFY' : 'ACK', questionKey: 'NONE' } } : {}) };
+// Gemini owns the meaning and wording of its reply. Catalog state can change
+// advisory REVIEW metadata, but it cannot invent a missing human fact or Save.
+// Self-reported unperformed actions use the handlers' existing reply-only
+// correction path; catalog acceptance never makes those claims authoritative.
+export function withUnresolvedSinglePassReply(turn, built, plan, options = {}) {
+  if (!['ALLOW', 'CLARIFY'].includes(turn?.safety)) return turn;
+  if (options.classificationCurrent || plan && !built?.clarifications?.length
+      && !built?.failures?.length && !built?.unresolvedServices?.length
+      && !built?.unconfirmedModeServices?.length) return turn;
+  const question = built?.clarifications?.[0]?.ambiguityPrompt;
+  if (question) return { ...turn, assistantMessage: question,
+    ...(turn.dialogue ? { dialogue: { ...turn.dialogue, next: 'CLARIFY', questionKey: 'NONE' } } : {}) };
+  return turn.dialogue?.next === 'REVIEW'
+    ? { ...turn, dialogue: { ...turn.dialogue, next: 'ACK', questionKey: 'NONE' } } : turn;
 }
 
 // The public/mobile completion envelope stays unchanged. A resolved catalog ID
