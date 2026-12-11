@@ -4,7 +4,7 @@ import { useFocusEffect } from 'expo-router';
 import Constants from 'expo-constants';
 import { runOnJS, useAnimatedReaction } from 'react-native-reanimated';
 import { Camera, GeoJSONSource, Images, Layer, Map, ViewAnnotation, type CameraOptions, type CameraRef, type GeoJSONSourceRef, type MapRef, type ViewAnnotationRef } from '@maplibre/maplibre-react-native';
-import { pinLabel, pinPlaces, pointKey, publicFeatures, publicInitialBounds, publicPoint, publicViewport, publicBounds, type PinPlace, type PublicBounds } from '../../data/marketplaceView';
+import { pinLabel, pinPlaces, pointKey, publicFeatures, publicInitialBounds, publicPoint, publicViewport, publicBounds, type PinPlace, type PublicBounds, type PublicViewport } from '../../data/marketplaceView';
 import { readableTitle } from '../../data/needDetailPresentation';
 import { useMapStyle, type MapStyle } from '../location/mapStyle';
 import { T } from '../Text';
@@ -179,6 +179,7 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
   // A pin preview can keep the native map alive under task details. Its camera is temporary even if the
   // server clears the selected key while the route is away; restore the person's saved area on return.
   const previewCameraActive = useRef(false);
+  const previewReturnViewport = useRef<PublicViewport | null>(null);
   // The settled native camera is only read when the sheet changes detent. Keep it out of
   // React state so repeated native settle events do not redraw the map and its pin layers.
   const viewport = useRef(props.viewport);
@@ -394,9 +395,13 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
     pendingFocus.current = null;
     cancelArea(); intent.current = 0; openedCluster.current = null;
     const zoom = Math.min(18, Math.max(12, settledZoom.current ?? 12));
+    const returnViewport = viewport.current ?? props.viewport;
     const dispatched = moveCamera({ center: request.center, zoom,
       padding: boundedFitPadding(frame, props.toolsBottom ?? 0, props.focusBottom ?? 0) }, sys.motion.camera);
-    if (dispatched) previewCameraActive.current = true;
+    if (dispatched) {
+      if (!previewCameraActive.current) previewReturnViewport.current = returnViewport;
+      previewCameraActive.current = true;
+    }
     if (dispatched && request.publicationToken) props.onPublicationCameraConsumed?.(request.publicationToken, props.scopeKey);
   }, [props.selectedId, props.selectedPlace, status, frame, props.cameraLayoutReady, props.toolsBottom, props.focusBottom,
     dataKey, props.fitTo?.key, props.centerNearby?.key, props.publicationCameraToken]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -455,19 +460,25 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
     if (status !== 'ready' || !frame || props.cameraLayoutReady === false || !camera.current) return;
     pendingServerFocus.current = null; initialFitPending.current = false;
     cancelArea(); intent.current = 0; openedCluster.current = null;
+    const returnViewport = viewport.current ?? props.viewport;
     const dispatched = moveCamera({ center: request.center, zoom: Math.min(18, Math.max(NEARBY_ZOOM, settledZoom.current ?? NEARBY_ZOOM)),
       padding: boundedFitPadding(frame, props.toolsBottom ?? 0, props.coverBottom || props.focusBottom || 0) }, sys.motion.camera);
-    if (dispatched) previewCameraActive.current = true;
+    if (dispatched) {
+      if (!previewCameraActive.current) previewReturnViewport.current = returnViewport;
+      previewCameraActive.current = true;
+    }
   }, [serverMap?.selectedKey, props.coverBottom, props.focusBottom, status, frame, props.cameraLayoutReady, props.toolsBottom,
     dataKey, props.fitTo?.key, props.centerNearby?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
+    const returnViewport = previewReturnViewport.current ?? props.viewport;
     if (!previewCameraActive.current || serverMap?.selectedKey || props.selectedId || props.selectedPlace
-      || !props.viewport || status !== 'ready' || props.cameraLayoutReady === false || !frame || !owns() || !camera.current) return;
+      || !returnViewport || status !== 'ready' || props.cameraLayoutReady === false || !frame || !owns() || !camera.current) return;
     previewCameraActive.current = false;
-    viewport.current = props.viewport;
-    settledZoom.current = props.viewport.zoom;
+    previewReturnViewport.current = null;
+    viewport.current = returnViewport;
+    settledZoom.current = returnViewport.zoom;
     cancelArea(); intent.current = 0; openedCluster.current = null;
-    camera.current.fitBounds(props.viewport.bounds, { padding: { top: 0, right: 0, bottom: 0, left: 0 }, duration: reduced ? 0 : sys.motion.camera });
+    camera.current.fitBounds(returnViewport.bounds, { padding: { top: 0, right: 0, bottom: 0, left: 0 }, duration: reduced ? 0 : sys.motion.camera });
   }, [serverMap?.selectedKey, props.selectedId, props.selectedPlace, props.viewport, status, props.cameraLayoutReady, frame, focusEpoch]); // eslint-disable-line react-hooks/exhaustive-deps
   // Settled detents produce one quiet camera move, never a frame-by-frame bridge call. The same base is used for both
   // directions, so repeated opening/closing cannot accumulate zoom or center drift. A new map gesture/destination wins.
@@ -579,14 +590,14 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
         manualMapIntent(); if (serverMap) latest.current.props.p6Server?.onClear?.(); else latest.current.props.onClear?.();
       } }}
       // The person takes hold of the map again before the last move's wait is over: that move was not where they stopped.
-      onRegionWillChange={event => { if (owns() && event.nativeEvent?.userInteraction === true) { initialFitPending.current = false; previewCameraActive.current = false; openedCluster.current = null; manualMapIntent(); cancelArea(); } }}
+      onRegionWillChange={event => { if (owns() && event.nativeEvent?.userInteraction === true) { initialFitPending.current = false; previewCameraActive.current = false; previewReturnViewport.current = null; openedCluster.current = null; manualMapIntent(); cancelArea(); } }}
       // The region the camera settles into on first load arrives BEFORE the map reports itself
       // ready, so this guard used to throw it away — and nothing else produces a viewport. The viewport
       // is known as soon as the map says where it is; persisting that position upward still waits for ready,
       // so a neutral world overview never becomes the remembered viewport, nor the list's area.
       onRegionDidChange={event => { if (!owns()) return; const value = publicViewport(event.nativeEvent); viewport.current = value;
         if (value) settledZoom.current = value.zoom;
-        if (event.nativeEvent?.userInteraction === true) { initialFitPending.current = false; previewCameraActive.current = false; manualMapIntent(); }
+        if (event.nativeEvent?.userInteraction === true) { initialFitPending.current = false; previewCameraActive.current = false; previewReturnViewport.current = null; manualMapIntent(); }
         if (value && load.current === 'ready' && !initialFitPending.current) {
           // A pin's quiet focus is temporary preview geometry. Persisting it made Back from details reopen
           // the map at the pin's artificial zoom instead of the person's previous area. A hand-driven move
