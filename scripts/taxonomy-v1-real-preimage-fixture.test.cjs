@@ -2,8 +2,10 @@
 
 // Local fixture stage for the larger R10 cutover. It installs captured SQL bodies
 // and replays taxonomy, Worker, WI62 relation/trigger and R10 definition changes.
-// The reduced relation catalog cannot evaluate a live closure digest or prove a
-// promotion package; it checks exact definitions, ACLs and rollback structure.
+// The captured R10 inventory reconstructs its hashes from executed changed
+// functions, but this reduced relation catalog cannot call the live closure
+// digest: its snapshot has no full DDL and PGlite has no PostGIS geometry types.
+// This proves exact definitions, ACLs and rollback shape, not promotion.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
