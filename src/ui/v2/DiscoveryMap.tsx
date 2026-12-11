@@ -438,7 +438,8 @@ function MapSession(props: DiscoveryMapProps & { owns: () => boolean; onRetry: (
     const key = serverMap?.selectedKey ?? null;
     if (key !== serverChoice.current) {
       serverChoice.current = key; pendingServerFocus.current = null; resetSheetCamera();
-      const marker = serverMap?.markers.find(candidate => candidate.key === key);
+      const marker = serverMap?.markers.find(candidate => candidate.key === key)
+        ?? (serverMap?.selectedMarker?.key === key ? serverMap.selectedMarker : null);
       if (key && marker && marker.kind !== 'CLUSTER') pendingServerFocus.current = { key, dataKey, center: [marker.point.lng, marker.point.lat] };
     }
     const request = pendingServerFocus.current;
