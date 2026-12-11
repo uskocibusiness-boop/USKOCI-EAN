@@ -148,8 +148,8 @@ def parse_function_definition(
     """Parse one complete, schema-qualified CREATE [OR REPLACE] FUNCTION.
 
     SQL/plpgsql string bodies are supported. SQL-standard BEGIN ATOMIC bodies,
-    native extension functions intentionally require separate work. The only
-    supported procedure is the exact disposable capacity probe admitted below.
+    native extension functions intentionally require separate work. Procedures
+    are admitted only by the captured-inventory allowlist below.
     """
     tokens = list(sql_tokens(definition))
     if tokens and tokens[-1].text == ";":
@@ -249,7 +249,10 @@ def load_captured_functions(
         seen.add(ident)
         expected = by_key[ident]
         routine_kind = expected.get("kind")
-        if routine_kind == "p" and ident != ("private", "capacity4_transaction_probe_v1", ""):
+        if routine_kind == "p" and ident not in {
+            ("private", "capacity4_transaction_probe_v1", ""),
+            ("private", "dispatch_drain_v1", "IN p_batch integer, IN p_max_seconds integer"),
+        }:
             raise FunctionSourceError(f"Unreviewed captured procedure: {label}")
         definition = row.get("definition")
         if not isinstance(definition, str):

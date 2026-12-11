@@ -186,14 +186,13 @@ def build(capture_path: Path, expected_sha256: str) -> tuple[str, dict[str, Any]
     risks = scan_publication_risks(functions)
     require(not risks["blocking"], "Publication scan found a high-confidence secret; do not export")
     inventory = {(f["schema"], f["name"], f["identity_arguments"]): f for f in sections["function_inventory"] if f["schema"] in APP}
-    require(len(inventory) == len(functions) and len(functions) in (682, 719), "Unexpected application function inventory")
+    require(len(inventory) == len(functions), "Incomplete application function inventory")
     relations = sections["application_relations"]
-    require(len({(r['schema'], r['name']) for r in relations}) == len(relations) and len(relations) in (176, 178),
-            "Application relation inventory changed")
+    require(len({(r['schema'], r['name']) for r in relations}) == len(relations), "Duplicate application relation identity")
     tables = [r for r in relations if r["kind"] == "r"]
     views = [r for r in relations if r["kind"] == "v"]
     require((len(functions), len(relations), len(tables), len(views)) in
-            ((682, 176, 167, 0), (719, 178, 168, 1)), "Unreviewed bootstrap inventory shape")
+            ((682, 176, 167, 0), (719, 178, 168, 1), (787, 177, 167, 1)), "Unreviewed bootstrap inventory shape")
     view_definitions = data.get("view_definitions", [])
     require(len(view_definitions) == len(views), "Missing captured view definition")
     if views:
