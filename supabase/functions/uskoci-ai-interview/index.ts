@@ -1099,7 +1099,7 @@ async function callGemini(
     // Public title/description never carry a contact or exact house number,
     // whatever the model wrote; the reply says once what was left out.
     let guarded = guardConversationTurn(parsedTurn,text,history,activeFacts,timeContext,locationContext,placeState,
-      intentDecision.intent.kind === 'NEED_FINISH');
+      intentDecision.intent.kind === 'NEED_FINISH', intentDecision.replySafe);
     if (parsedTurn.geographyRejected && ['ALLOW','CLARIFY'].includes(guarded.safety)) {
       // Keep independent facts and the prior coherent location. Do not treat a
       // rejected model topology as confirmation of the previous execution mode.
@@ -1435,7 +1435,7 @@ function effectiveNeedFacts(activeFacts: any[], turn: ParsedTurn): Map<string, u
   return facts;
 }
 
-function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], activeFacts: any[], time: ServerTimeContext, contextualLocation?: LocationContext, placeState: NeedPlaceState | null = null, finishRequested = false): ParsedTurn {
+function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], activeFacts: any[], time: ServerTimeContext, contextualLocation?: LocationContext, placeState: NeedPlaceState | null = null, finishRequested = false, replySafe = false): ParsedTurn {
   if (turn.safety === 'BLOCK') return turn;
   // The monetary contract stores whole RSD only. A model that returns the
   // numeral from "100 EUR" as need.price_rsd would silently change its meaning.
@@ -1900,9 +1900,9 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
       : 'Nisam mogao da pripremim pregled zadatka. Pokušajte ponovo.';
     dialogue = { ...dialogue, next: key ? 'ASK' : 'ACK', questionKey: key ?? '' };
   } else if (dialogue?.next === 'REVIEW' && mapPending === true) {
-    // Map confirmation is authoritative. Ordinary ACK/ANSWER prose remains
-    // Gemini's, even when it mentions a review or a map.
-    assistantMessage = personAsks
+    // Map confirmation is authoritative, but a model reply that truthfully
+    // describes the pending step needs no second server-authored paraphrase.
+    if (!replySafe) assistantMessage = personAsks
       ? 'Još ne: prvo označite i potvrdite mesto na mapi, a pregled zadatka se zatim pojavljuje sam.'
       : needNextStepMessage(place, true);
     dialogue = { ...dialogue, next: 'ACK', questionKey: '' };

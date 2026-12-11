@@ -53,8 +53,8 @@ const turn = (assistantMessage, proposals = [], questionKey = '', next = 'ASK') 
   dialogue: { next, questionKey, taskRelation: 'CONTINUE', priceUnit: 'UNSPECIFIED', schedulePattern: 'UNSPECIFIED' },
 });
 // Dopuna 7: the application-deadline parameter is gone from the guard; the old slot stays here so callers keep their shape.
-const run = (value, input, facts = [], history = [], currentTime = time, _retiredDeadlineSlot = false, placeState = null, finishRequested = false) =>
-  sandbox.run(value, input, history, facts, currentTime, undefined, placeState, finishRequested);
+const run = (value, input, facts = [], history = [], currentTime = time, _retiredDeadlineSlot = false, placeState = null, finishRequested = false, replySafe = false) =>
+  sandbox.run(value, input, history, facts, currentTime, undefined, placeState, finishRequested, replySafe);
 
 test('Need finish follows the model intent, not a literal phrase, and keeps Gemini reply',()=>{
   const facts=active([['need.title','Čas francuskog'],['need.category','Časovi francuskog'],['need.description','Potrebni su časovi francuskog.'],
@@ -129,6 +129,7 @@ test('task intake prompt rewrites the whole task only for an explicit scope repl
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   }).outputText;
   vm.runInNewContext(compiled + '\nthis.prompt = v2Instruction([], {}, false, false);', scope);
+  assert.match(scope.prompt, /claimsUnperformedAction=true.*prepared the review when the server state says it is not ready/);
   assert.match(scope.prompt, /rewrite the complete title and description from the correction/);
   assert.match(scope.prompt, /A date, price or location correction alone does not replace the task/);
   assert.match(scope.prompt, /clarify only distinctions that affect the work/);
@@ -1010,6 +1011,13 @@ test('AI-7: the server state of the map and the review reaches the model and dec
   // The server knows the point still waits on the map: the claim is replaced by the true next step.
   const pending = run(turn(claim, proposals, '', 'REVIEW'), input, [], [], time, false, {confirmedSlots: [], reviewPrepared: false});
   assert.match(pending.assistantMessage, /mapi/); assert.doesNotMatch(pending.assistantMessage, /pripremljeni nacrt/);
+  const natural = 'Još potvrdite tačku na mapi; zatim ćete moći da pogledate nacrt.';
+  const truthful = run(turn(natural, proposals, '', 'REVIEW'), input, [], [], time, false,
+    {confirmedSlots: [], reviewPrepared: false}, false, true);
+  assert.equal(truthful.assistantMessage, natural, 'a self-checked truthful reply is not replaced');
+  assert.equal(truthful.dialogue.next, 'ACK', 'the pending map still prevents REVIEW');
+  assert.match(truthful.nextStep, /mapi/, 'the server still supplies the authoritative next step');
+  assert.equal(pending.dialogue.next, 'ACK', 'an unverified or false readiness claim keeps the fallback');
   const safeAck = 'Za pregled ćete još potvrditi mesto.';
   const acknowledged = run(turn(safeAck, proposals, '', 'ACK'), input, [], [], time, false, {confirmedSlots: [], reviewPrepared: false});
   assert.equal(acknowledged.assistantMessage, safeAck, 'a safe ACK keeps Gemini wording even while the map remains pending');
