@@ -6,7 +6,7 @@ const path = require('node:path');
 const ts = require('typescript');
 
 function loadReview() {
-  const source = fs.readFileSync(path.join(__dirname, '../src/ui/legal/legalReview.ts'), 'utf8');
+  const source = fs.readFileSync(path.join(process.cwd(), 'src/ui/legal/legalReview.ts'), 'utf8');
   const code = ts.transpileModule(source, { compilerOptions: {
     target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS,
   } }).outputText;
