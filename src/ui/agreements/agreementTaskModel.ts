@@ -11,7 +11,7 @@ export type AgreementTaskSummary = {
   key: string; needId: string | null; title: string; myRole: 'narucilac' | 'uskocer';
   /** "1.200 RSD/sat po osobi", "5.000 RSD ukupno"; several different prices say so instead of picking one. */
   priceText: string; priceCommon: boolean; remote: boolean; placeText: string; placeCommon: boolean;
-  whenText: string; whenCommon: boolean; description: string | null;
+  whenText: string;
   /** People agreed on this task (active or finished), the other side of each Dogovor. */
   people: AgreementTaskPerson[];
   /** The owner of the task, for a worker's card ("task owner left, my avatar right"). */
@@ -66,8 +66,7 @@ export function agreementTaskSummary(group: AgreementTaskGroup): AgreementTaskSu
     remote: placeCommon && place.remote,
     placeText: placeCommon ? place.text : modeCommon ? 'Različita mesta po Dogovorima' : 'Različiti načini izvršenja po Dogovoru',
     placeCommon,
-    whenText: times.length === 1 ? times[0] : 'Različiti termini po Dogovorima', whenCommon: times.length === 1,
-    description: anchor.prihvacenObim?.trim() || null,
+    whenText: times.length === 1 ? times[0] : 'Različiti termini po Dogovorima',
     people, owner: ownerParty ? person(anchor, ownerParty) : null, me,
     filled: myRole === 'narucilac' ? filled : Math.min(filled, total ?? filled), total,
     attention, anyActive: items.some(isOpenAgreement),

@@ -21,7 +21,6 @@ test('owner card: one price format, place, term and "2 od 3 osobe" with the chos
   assert.equal(model.fillText(s),'2 od 3 osobe');
   // Dopuna 7 t.5: the live people lead and the cancelled one stays after them (the hub says "Ranije"), never dropped.
   assert.deepEqual(s.people.map(p=>[p.name,p.agreement.stanje]),[['Radnik a','CONFIRMED'],['Radnik b','CONFIRMED'],['Radnik c','CANCELLED']]);
-  assert.equal(s.description,'Nošenje nameštaja.');
 });
 
 test('worker card: the task owner on one side, me on the other, never other workers', () => {
@@ -50,7 +49,6 @@ test('different accepted places and terms are not presented as one shared agreem
   assert.equal(s.placeText,'Različita mesta po Dogovorima');
   assert.equal(s.placeCommon,false);
   assert.equal(s.whenText,'Različiti termini po Dogovorima');
-  assert.equal(s.whenCommon,false);
   const mixed=model.agreementTaskSummary({key:'k',items:[row('a'),row('b',{rezim:'DALJINSKI'})]});
   assert.equal(mixed.placeText,'Različiti načini izvršenja po Dogovoru');
   assert.equal(mixed.remote,false);
