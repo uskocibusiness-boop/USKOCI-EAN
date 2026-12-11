@@ -315,7 +315,13 @@ export function createVoiceMessageComposer(options: VoiceComposerOptions) {
         const state = read.podatak.state;
         if (state === 'READY' && read.podatak.assetId) { if (read.podatak.attachedMessageId) { await finishDelivered(g, ref); return; } item.assetId = read.podatak.assetId; }
         else if (state === 'PROCESSING' || state === 'STAGED') { phase = 'failed'; fail(error('OUTCOME_UNKNOWN')); publish(); return; }
-        else if (state === 'FAILED' || state === 'CANCELLED') { item.attempted = false; ref = item.ref = { ...ref, clientRequestId: options.newRequestId() }; }
+        else if (state === 'FAILED' || state === 'CANCELLED') {
+          // The terminal server result closes this identity. Free its durable
+          // slot before allocating another retry key for the same local file.
+          await options.journal.clear(options.accountId, ref, () => alive(g));
+          if (!alive(g)) return;
+          item.attempted = false; ref = item.ref = { ...ref, clientRequestId: options.newRequestId() };
+        }
       }
       if (item.assetId === null) {
         if (live.version === null) { phase = 'failed'; fail(error('NOT_AVAILABLE')); publish(); return; }
@@ -335,7 +341,12 @@ export function createVoiceMessageComposer(options: VoiceComposerOptions) {
         if (!result.ok) { phase = 'failed'; fail(error(result.kod === 'AUTH_ACCOUNT_CHANGED' ? result.kod : result.kod.startsWith('MEDIA_') || result.kod === 'INTERACTION_BLOCKED' || result.kod === 'ACCOUNT_CLOSING' ? result.kod : 'UPLOAD_UNCONFIRMED', result.poruka)); publish(); return; }
         const up = result.podatak;
         if (up.state === 'READY' && up.assetId) { if (up.attachedMessageId) { await finishDelivered(g, ref); return; } item.assetId = up.assetId; }
-        else if (up.state === 'FAILED' || up.state === 'CANCELLED') { item.attempted = false; item.ref = { ...ref, clientRequestId: options.newRequestId() }; phase = 'failed'; fail(error('RECORDING_FAILED')); publish(); return; }
+        else if (up.state === 'FAILED' || up.state === 'CANCELLED') {
+          await options.journal.clear(options.accountId, ref, () => alive(g));
+          if (!alive(g)) return;
+          item.attempted = false; item.ref = { ...ref, clientRequestId: options.newRequestId() };
+          phase = 'failed'; fail(error('RECORDING_FAILED')); publish(); return;
+        }
         else { phase = 'failed'; fail(error('OUTCOME_UNKNOWN')); publish(); return; }
       }
     }

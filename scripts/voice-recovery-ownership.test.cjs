@@ -83,3 +83,68 @@ test('an unowned recovered recording can still be explicitly cancelled',async()=
     assert.equal(f.composer.getSnapshot().recovered.length,0);
   }finally{await f.composer.dispose()}
 });
+
+test('terminal failed uploads release their journal keys before each retry',async()=>{
+  const saved=new Map(), uploads=[];let nextId=10, sent=0;
+  const lease=()=>{};lease.isCurrent=()=>true;
+  const composer=mod.exports.createVoiceMessageComposer({
+    accountId,accountRevision:1,agreementId,isCurrent:()=>true,
+    agreement:()=>({version:1,writable:true}),
+    recorder:{requestPermission:async()=> 'granted',start:async()=>{},stop:async()=>({uri:'recording.m4a',durationMs:1500}),
+      cancel:async()=>{},onInterrupted:()=>()=>{}},
+    player:{stop:async()=>{},release:async()=>{}},
+    files:{read:async()=>new ArrayBuffer(64),remove:async()=>{}},arbiter:{claim:async()=>lease},
+    journal:{load:async()=>[...saved.values()],save:async(_account,ref)=>{
+      if(!saved.has(ref.clientRequestId)&&saved.size>=3)throw Error('VOICE_JOURNAL_CAPACITY');
+      saved.set(ref.clientRequestId,ref);
+    },clear:async(_account,ref)=>{saved.delete(ref.clientRequestId);}},
+    uploads:{upload:async(ref)=>{uploads.push(ref.clientRequestId);return {ok:true,podatak:uploads.length<4
+      ? {state:'FAILED',assetId:uuid(20),attachedMessageId:null}
+      : {state:'READY',assetId:uuid(21),attachedMessageId:null}};},
+      read:async()=>{throw Error('unexpected read')},list:async()=>{throw Error('unexpected list')},cancel:async()=>{throw Error('unexpected cancel')}},
+    outbox:{getSnapshot:()=>({capturing:false,entries:sent?[{command:{voice:{assetId:uuid(21)}}}]:[]}),sendVoice:async()=>{sent++;}},
+    newRequestId:()=>uuid(nextId++),timers:{setInterval:()=>1,clearInterval:()=>{}}
+  });
+  try{
+    await composer.start();await composer.stop();
+    await composer.send();
+    for(let attempt=1;attempt<=3;attempt++){
+      assert.equal(composer.getSnapshot().phase,'failed');
+      assert.equal(saved.size,0,'a terminal upload must not occupy a recovery slot');
+      await composer.retry();
+    }
+    assert.equal(composer.getSnapshot().phase,'idle');
+    assert.equal(uploads.length,4);assert.equal(new Set(uploads).size,4);assert.equal(sent,1);
+    assert.equal(saved.size,1,'the READY identity remains until message attachment readback');
+  }finally{await composer.dispose();}
+});
+
+test('a terminal readback releases the old key before retrying an unknown upload',async()=>{
+  const saved=new Map(), seen=[];let nextId=30, uploadCount=0;
+  const lease=()=>{};lease.isCurrent=()=>true;
+  const composer=mod.exports.createVoiceMessageComposer({
+    accountId,accountRevision:1,agreementId,isCurrent:()=>true,
+    agreement:()=>({version:1,writable:true}),
+    recorder:{requestPermission:async()=> 'granted',start:async()=>{},stop:async()=>({uri:'recording.m4a',durationMs:1500}),
+      cancel:async()=>{},onInterrupted:()=>()=>{}},
+    player:{stop:async()=>{},release:async()=>{}},
+    files:{read:async()=>new ArrayBuffer(64),remove:async()=>{}},arbiter:{claim:async()=>lease},
+    journal:{load:async()=>[...saved.values()],save:async(_account,ref)=>{saved.set(ref.clientRequestId,ref);},
+      clear:async(_account,ref)=>{saved.delete(ref.clientRequestId);}},
+    uploads:{upload:async(ref)=>{seen.push(ref.clientRequestId);uploadCount++;
+      return uploadCount===1?{ok:false,kod:'MEDIA_BUSY',poruka:'Pokušajte ponovo.'}
+        :{ok:true,podatak:{state:'READY',assetId:uuid(40),attachedMessageId:null}};},
+      read:async()=>({ok:true,podatak:{state:'FAILED',assetId:uuid(41),attachedMessageId:null}}),
+      list:async()=>{throw Error('unexpected list')},cancel:async()=>{throw Error('unexpected cancel')}},
+    outbox:{getSnapshot:()=>({capturing:false,entries:uploadCount===2?[{command:{voice:{assetId:uuid(40)}}}]:[]}),sendVoice:async()=>{}},
+    newRequestId:()=>uuid(nextId++),timers:{setInterval:()=>1,clearInterval:()=>{}}
+  });
+  try{
+    await composer.start();await composer.stop();await composer.send();
+    assert.equal(composer.getSnapshot().phase,'failed');assert.equal(saved.size,1);
+    await composer.retry();
+    assert.equal(composer.getSnapshot().phase,'idle');
+    assert.equal(saved.size,1);assert.notEqual(seen[0],seen[1]);
+    assert.deepEqual([...saved.keys()], [seen[1]],'only the READY upload remains for attachment readback');
+  }finally{await composer.dispose();}
+});
