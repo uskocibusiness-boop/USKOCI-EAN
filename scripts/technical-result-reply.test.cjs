@@ -135,6 +135,23 @@ test('typed catalog identity refusal reaches the existing budgeted Gemini reply 
   assert.match(need, /completionArgs = \{ \.\.\.identityArgs\(\), p_attempt_id: attemptId,[\s\S]*?p_proposals: needTurnPersistenceProposals\(aiTurn\)/);
   assert.match(worker, /completionOutput=\{\.\.\.completionOutput,safety:'CLARIFY',assistantMessage:informed\?\?/);
 });
+test('JA MOGU: catalog refusal does not discard an earlier paid intent reply', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'supabase/functions/uskoci-worker-interview/index.ts'), 'utf8');
+  const condition = src.match(/if\s*\((intentDecision\.replyClaimed[\s\S]*?)\) \{/);
+  assert.ok(condition, 'the actual Worker intent-reply branch is present');
+  const shouldRequestIntentReply = new Function('intentDecision', 'intentAllowsChanges', 'completionOutput', 'output',
+    'catalogCaptureIssue', 'serviceChangesValid', `return Boolean(${condition[1]});`);
+  const decision = { replyClaimed: true, output: { assistantMessage: 'Profil je sačuvan.' } };
+  const turn = { assistantMessage: decision.output.assistantMessage, patch: { skills: ['Časovi jezika'] }, safety: 'ALLOW' };
+  assert.equal(shouldRequestIntentReply(decision, true, turn, turn, null, true), true,
+    'an ordinary unperformed edit still receives its own Gemini correction');
+  assert.equal(shouldRequestIntentReply(decision, true, turn, turn, 'EXISTING_CATALOG_LABEL_REQUIRES_ID', true), false,
+    'the catalog reply owns the final text when its identity refusal is known');
+  assert.equal(shouldRequestIntentReply(decision, true, turn, turn, 'EXISTING_CATALOG_LABEL_REQUIRES_ID', false), true,
+    'a rejected service edit has no catalog reply to replace the intent correction');
+  assert.equal(shouldRequestIntentReply(decision, false, turn, turn, 'EXISTING_CATALOG_LABEL_REQUIRES_ID', true), true,
+    'a read-only intent has no catalog reply to replace its correction');
+});
 test('JA MOGU: rejected mode is explained by Gemini from the structured result, without a lexical question classifier', async () => {
   const h = setup({ reply: 'Kako pružate časove francuskog: uživo, onlajn ili na oba načina?',
     result: { operation: 'WORKER_MODE', service: 'Časovi francuskog jezika' } });

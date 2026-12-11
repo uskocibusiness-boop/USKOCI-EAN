@@ -570,6 +570,8 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
             })).catch(() => null);
           }
         }
+        let catalogCaptureIssue: string | null = null;
+        const taxonomyPlan = singlePassCapturePlan(builtTaxonomy, fullCatalog, (code: string) => { catalogCaptureIssue = code; });
         const invalidModeFailure=builtTaxonomy?.failures?.find((failure: any) => failure.code === 'WORKER_MODE_REQUEST_INVALID');
         const invalidModeRequest=!!invalidModeFailure;
         if (invalidModeRequest) {
@@ -580,7 +582,7 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
           // The rejected structured change is a technical result, not a reason
           // to classify Serbian wording with a server-side question regex.
           // An area failure already has one correction reply for this turn.
-          const modeReply=!areaCheckFailed
+          const modeReply=!areaCheckFailed && catalogCaptureIssue!=='EXISTING_CATALOG_LABEL_REQUIRES_ID'
             ? await measureAiPhase('WORKER_MODE_REPLY',()=>technicalResultReply({apiKey:key,model,supabaseUrl:url,serviceRoleKey:service,
               accountId:account,clientRequestId:input.clientRequestId,history:context.messages,userText:input.text,
               result:{operation:'WORKER_MODE',service:invalidModeFailure.service},signal:completionSignal,
@@ -591,8 +593,6 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
             assistantMessage:areaCheckFailed ? `${output.assistantMessage} Promena načina rada ili predaje takođe nije potvrđena.`
               : modeReply??'Promena načina rada ili predaje nije potvrđena. Ostali jasni podaci ostaju u nacrtu.'};
         }
-        let catalogCaptureIssue: string | null = null;
-        const taxonomyPlan = singlePassCapturePlan(builtTaxonomy, fullCatalog, (code: string) => { catalogCaptureIssue = code; });
         if (singlePassActive && intentAllowsChanges && serviceChangesValid && (output.patch.skills ?? context.candidate?.skills ?? []).length > 0)
           output = withUnresolvedSinglePassReply(output, builtTaxonomy, taxonomyPlan);
         if (builtTaxonomy?.proposals?.length && !taxonomyPlan) console.info('WORKER_TAXONOMY_HINT_CAPTURE', 'PAYLOAD_UNAVAILABLE');
@@ -608,7 +608,9 @@ export async function handleWorkerInterview(req: Request): Promise<Response> {
         }
         if (intentDecision.replyClaimed
           && (!intentAllowsChanges || completionOutput.assistantMessage===intentDecision.output?.assistantMessage)
-          && ['ALLOW','CLARIFY'].includes(output.safety)) {
+          && ['ALLOW','CLARIFY'].includes(output.safety)
+          // A known catalog refusal writes the final reply below; do not pay for wording it replaces.
+          && !(catalogCaptureIssue==='EXISTING_CATALOG_LABEL_REQUIRES_ID'&&intentAllowsChanges&&serviceChangesValid)) {
           // This bounded correction changes prose only. Valid draft proposals
           // remain separate from the signed Save/activation operation.
           const draftChangesAllowed=Object.keys(completionOutput.patch).length>0
