@@ -467,14 +467,17 @@ export function CandidateSelectionPresentation({ need, candidate, back, chooseNe
   const [trust, setTrust] = useState<PublicWorkTrust | null>(null);
   const [confirmedAtMount] = useState(confirmed);
   const profileRequest = useRef(0);
+  const profileLoading = useRef(false);
   useEffect(() => () => { profileRequest.current++; }, []);
-  const closeProfile = () => { profileRequest.current++; setProfile(null); setTrust(null); };
+  const closeProfile = () => { profileRequest.current++; profileLoading.current = false; setProfile(null); setTrust(null); };
   const openProfile = async () => {
-    if (profile?.loading) return;
+    if (profileLoading.current) return;
+    profileLoading.current = true;
     const request = ++profileRequest.current;
     setProfile({ loading: true, data: null }); setTrust(null);
     const read = await attempt(publicProfile);
     if (request !== profileRequest.current) return;
+    profileLoading.current = false;
     if (read.threw) { setProfile({ loading: false, data: null }); return; }
     const value = read.value;
     const mine = value?.profilId === candidate.radnikProfilId ? value : null;
