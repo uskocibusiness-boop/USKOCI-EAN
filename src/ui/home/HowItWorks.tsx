@@ -24,7 +24,7 @@ export const HOW_IT_WORKS_GUIDES: Readonly<Record<HowItWorksTopic, { version: nu
   forMe: { version: 1, title: 'Zadaci za Vas', body: 'U prikazu „Za mene“ su zadaci koji odgovaraju Vašem aktivnom radnom profilu. Pre prijave proverite cenu, termin i uslove zadatka.' },
   agreements: { version: 1, title: 'Dogovori', body: 'Kada autor prihvati prijavu, nastaje Dogovor. U njemu proveravate uslove i termin, razgovarate i potvrđujete završetak saradnje.' },
   messages: { version: 1, title: 'Poruke', body: 'Ovde su razgovori o Vašim saradnjama. Novi razgovor otvarate iz Dogovora, gde su i uslovi saradnje.' },
-  workerProfile: { version: 1, title: 'Radni profil', body: 'Ovde kažete šta zaista možete da radite, uživo ili na daljinu, i kada ste dostupni. Pregledajte podatke pre aktivacije.' },
+  workerProfile: { version: 1, title: 'Radni profil', body: 'Ovde navodite šta možete da radite i da li uslugu pružate uživo, na daljinu ili na oba načina. Pregledajte podatke pre aktivacije.' },
 };
 
 /** The key versions the receipt format; changing guide copy does not erase a permanent suppression. */
@@ -83,8 +83,7 @@ export function useHowItWorks(topic: HowItWorksTopic = 'home') {
     const listeners = choiceListeners.get(topic) ?? new Set<() => void>();
     listeners.add(hideLocally); choiceListeners.set(topic, listeners);
     const cached = readKnowledgeThisRun.get(topic);
-    if (cached) { setKnown({ topic, state: cached }); return () => { alive = false; listeners.delete(hideLocally); }; }
-    setKnown({ topic, state: 'unknown' });
+    if (cached) return () => { alive = false; listeners.delete(hideLocally); };
     const settle = (hidden: boolean) => {
       // A late read can prepare the next visit, but cannot pop a guide into a screen after its read deadline.
       if (!alive) return;
@@ -125,7 +124,8 @@ export function useHowItWorks(topic: HowItWorksTopic = 'home') {
   }, [topic]);
   const acknowledge = useCallback(() => choose(false), [choose]);
   const hide = useCallback(() => choose(true), [choose]);
-  return { visible: known.topic === topic && known.state === 'shown' && !choicesThisRun.has(topic), acknowledge, hide };
+  const state = known.topic === topic ? known.state : readKnowledgeThisRun.get(topic) ?? 'unknown';
+  return { visible: state === 'shown' && !choicesThisRun.has(topic), acknowledge, hide };
 }
 
 /** One compact inline explanation, never a modal or a requirement before continuing. */
