@@ -1,6 +1,7 @@
 -- SOURCE-ONLY candidate. Not a migration and not applied to DEV.
 -- The classifier can return SELECTABLE only for PUBLISHED or SELECTION tasks.
 -- Keep authentication, open-account and ownership checks ahead of this fast path.
+DO $source_only$ BEGIN RAISE EXCEPTION 'SELECTABLE_APPLICATION_COUNT_SOURCE_ONLY'; END $source_only$;
 CREATE OR REPLACE FUNCTION public.selectable_application_count(n public.needs)
  RETURNS integer
  LANGUAGE plpgsql

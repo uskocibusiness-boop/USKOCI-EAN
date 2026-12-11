@@ -123,6 +123,7 @@ test('the packaged operation preserves function identity and rolls back all DDL 
 });
 
 const selectableCountCandidate=fs.readFileSync(path.join(__dirname,'sql/selectable_application_count_fast_path_20261119.candidate.sql'),'utf8');
+const selectableCountExecutable=selectableCountCandidate.replace(/^DO \$source_only\$ BEGIN RAISE EXCEPTION 'SELECTABLE_APPLICATION_COUNT_SOURCE_ONLY'; END \$source_only\$;\r?\n/m,'');
 
 test('selectable count fast path preserves auth, ownership and the exact SELECTABLE classifier',async()=>{
  const local=await fixture();
@@ -136,7 +137,8 @@ test('selectable count fast path preserves auth, ownership and the exact SELECTA
    'definer',p.prosecdef,'config',p.proconfig,'volatility',p.provolatile) as value
    from pg_proc p where p.oid='public.selectable_application_count(public.needs)'::regprocedure`);
   const before=await metadata();
-  await local.db.exec(selectableCountCandidate);
+  assert.notEqual(selectableCountExecutable,selectableCountCandidate,'the source-only fence must be present');
+  await local.db.exec(selectableCountExecutable);
   assert.deepEqual(await metadata(),before,'CREATE OR REPLACE must preserve function identity and security metadata');
   const helperDefinition=await local.value("select pg_get_functiondef('private.need_candidate_states_v5(uuid)'::regprocedure) as value");
   const spy=helperDefinition.replace(/\nbegin\n/, "\nbegin\n  raise exception 'COUNT_HELPER_SHOULD_NOT_RUN';\n");

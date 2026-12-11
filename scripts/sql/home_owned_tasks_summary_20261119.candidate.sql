@@ -7,6 +7,8 @@
 -- the bounded preview. For preview rows, reuse its covered/selectable metrics in the exact counts
 -- instead of calling those same metric functions a second time; non-preview rows still feed exact counts.
 
+DO $source_only$ BEGIN RAISE EXCEPTION 'HOME_TASK_SUMMARY_SOURCE_ONLY'; END $source_only$;
+
 DO $preflight$
 begin
   if to_regprocedure('public.rpc_home_owned_tasks_summary_v1()') is not null then

@@ -3,6 +3,11 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const {PGlite}=require('@electric-sql/pglite'),{createHarness}=require('./ux-component-harness.cjs');
 const sql=fs.readFileSync(path.join(__dirname,'sql/home_owned_tasks_summary_20261119.candidate.sql'),'utf8');
 const fast=fs.readFileSync(path.join(__dirname,'sql/selectable_application_count_fast_path_20261119.candidate.sql'),'utf8');
+const executable=source=>{
+ const fence=/^DO \$source_only\$ BEGIN RAISE EXCEPTION '[A-Z_]+_SOURCE_ONLY'; END \$source_only\$;\r?\n/m;
+ assert.match(source,fence);
+ return source.replace(fence,'');
+};
 const A='10000000-0000-4000-8000-000000000001',B='10000000-0000-4000-8000-000000000002',id=n=>`20000000-0000-4000-8000-${String(n).padStart(12,'0')}`,known=value=>({kind:'known',value});
 async function fixture({apply=true}={}){
  const db=new PGlite();
@@ -17,7 +22,7 @@ async function fixture({apply=true}={}){
  grant execute on function public.rpc_storage_account_open() to authenticated; grant execute on function public.covered_slots(public.needs) to authenticated;
  grant execute on function public.selectable_application_count(public.needs) to authenticated; grant execute on function public.rpc_read_task(uuid) to authenticated;
  alter table public.needs enable row level security;`);
- await db.exec(fast);await db.exec('grant execute on function public.selectable_application_count(public.needs) to authenticated');if(apply)await db.exec(sql);
+ await db.exec(executable(fast));await db.exec('grant execute on function public.selectable_application_count(public.needs) to authenticated');if(apply)await db.exec(executable(sql));
  const add=async(n,owner,status,age,updated,title,covered=0,selectable=0)=>db.query(`insert into public.needs values($1,$2,$3,statement_timestamp()-($4||' days')::interval,case when $5::text is null then null else statement_timestamp()-($5::text||' days')::interval end,$6,2,$7,$8)`,[id(n),owner,status,age,updated,title,covered,selectable]);
  for(let n=1;n<=9;n++)await add(n,A,n===9?'SELECTION':'PUBLISHED',n<=2?1:n,0,`Eligible ${n}`,0,n===4?1:0);
  await add(10,A,'PUBLISHED',.2,0,'Preview without waiting',0,0);await add(11,A,'SELECTION',.3,0,'Partial',1);await add(12,A,'ACTIVE',.4,0,'Filled',2);
@@ -27,6 +32,15 @@ async function fixture({apply=true}={}){
  const summary=async()=>(await db.query('select public.rpc_home_owned_tasks_summary_v1() value')).rows[0].value;
  return {db,actor,summary};
 }
+
+test('both source-only candidates refuse execution before creating any function',async()=>{
+ const db=new PGlite();try{
+  await assert.rejects(db.exec(fast),/SELECTABLE_APPLICATION_COUNT_SOURCE_ONLY/);
+  await assert.rejects(db.exec(sql),/HOME_TASK_SUMMARY_SOURCE_ONLY/);
+  const functions=(await db.query("select count(*)::int n from pg_proc p join pg_namespace s on s.oid=p.pronamespace where s.nspname='public' and p.proname in ('selectable_application_count','rpc_home_owned_tasks_summary_v1')")).rows[0].n;
+  assert.equal(functions,0);
+ }finally{await db.close();}
+});
 
 test('SQL summary preserves exact counts, six-row global order, fresh draft, auth and non-overwrite guards',async()=>{
  const f=await fixture();try{
@@ -43,7 +57,7 @@ test('SQL summary preserves exact counts, six-row global order, fresh draft, aut
   assert.deepEqual(r.items.map(x=>x.id),[id(10),id(11),id(12),id(2),id(1),id(3)]);assert.equal(r.freshDraft.id,id(20));
   assert.equal(r.items.some(x=>[13,14,15,16,17,18,19,20].some(n=>x.id===id(n))),false);
   assert.equal(r.accountId,A);assert.equal(r.schemaVersion,1);
-  await assert.rejects(f.db.exec(sql),/HOME_TASK_SUMMARY_ALREADY_EXISTS/);
+  await assert.rejects(f.db.exec(executable(sql)),/HOME_TASK_SUMMARY_ALREADY_EXISTS/);
   const grants=(await f.db.query(`select has_function_privilege('anon','public.rpc_home_owned_tasks_summary_v1()','execute') anon,has_function_privilege('authenticated','public.rpc_home_owned_tasks_summary_v1()','execute') auth`)).rows[0];
   assert.deepEqual(grants,{anon:false,auth:true});
   await f.actor(null);await assert.rejects(f.summary(),/AUTH_REQUIRED/);await f.actor(A);await f.db.exec("set fixture.closed='true'");await assert.rejects(f.summary(),/ACCOUNT_CLOSING/);
@@ -53,7 +67,7 @@ test('SQL summary preserves exact counts, six-row global order, fresh draft, aut
 test('SQL preflight rejects a different selectable-count body without creating the Home RPC',async()=>{
  const f=await fixture({apply:false});try{
   await f.db.exec(`create or replace function public.selectable_application_count(n public.needs) returns int language sql stable security definer set search_path=pg_catalog as $$select 0$$`);
-  await assert.rejects(f.db.exec(sql),/HOME_TASK_SUMMARY_SELECTABLE_COUNT_DRIFT/);
+  await assert.rejects(f.db.exec(executable(sql)),/HOME_TASK_SUMMARY_SELECTABLE_COUNT_DRIFT/);
   assert.equal((await f.db.query("select to_regprocedure('public.rpc_home_owned_tasks_summary_v1()') is not null v")).rows[0].v,false);
  }finally{await f.db.close();}
 });
