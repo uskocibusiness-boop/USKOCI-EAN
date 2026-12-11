@@ -14,6 +14,9 @@ const packageSql = fs.readFileSync(path.join(sqlDir, 'worker_v2_review_activatio
 const integrated = packageSql.replace(/DO \$source_only\$ BEGIN[\s\S]*?END \$source_only\$;/, '');
 const rollbackSql = fs.readFileSync(path.join(sqlDir, 'worker_v2_review_activation_integrated_20261211.rollback.sql'), 'utf8');
 const rollback = rollbackSql.replace(/DO \$source_only\$ BEGIN[\s\S]*?END \$source_only\$;/, '');
+const withdrawalSql = fs.readFileSync(path.join(sqlDir,
+  'worker_last_service_signed_withdrawal_20261211.candidate.sql'), 'utf8');
+const withdrawal = withdrawalSql.replace(/DO \$source_only\$ BEGIN[\s\S]*?END \$source_only\$;/, '');
 const availabilitySql = fs.readFileSync(path.join(sqlDir,
   'worker_legacy_availability_rpc_retirement_20261211.candidate.sql'), 'utf8');
 const availabilityRollbackSql = fs.readFileSync(path.join(sqlDir,
@@ -65,6 +68,7 @@ async function fixture() {
     CREATE SCHEMA private; CREATE SCHEMA auth; CREATE SCHEMA extensions;
     CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
     CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$SELECT '${account}'::uuid$$;
+    CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$SELECT '{"role":"authenticated"}'::jsonb$$;
     CREATE FUNCTION private.closure_assert_open(uuid) RETURNS void LANGUAGE sql AS $$SELECT$$;
     CREATE FUNCTION private.worker_ai_source_hash(uuid) RETURNS text LANGUAGE sql STABLE AS $$SELECT 'base'$$;
     CREATE FUNCTION private.worker_ai_turn_document(uuid) RETURNS jsonb LANGUAGE sql STABLE AS $$SELECT NULL::jsonb$$;
@@ -87,6 +91,7 @@ async function fixture() {
       LANGUAGE sql STABLE AS $$SELECT 0,$1,true,'path'::text$$;
     CREATE FUNCTION private.validate_worker_areas_v1(jsonb) RETURNS jsonb LANGUAGE sql IMMUTABLE AS $$SELECT '[]'::jsonb$$;
     CREATE FUNCTION private.worker_provider_capacity_review_v1(uuid,uuid,jsonb) RETURNS jsonb LANGUAGE sql STABLE AS $$SELECT $3$$;
+    CREATE FUNCTION private.provider_service_capacity_snapshot_v1(uuid,uuid) RETURNS jsonb LANGUAGE sql STABLE AS $$SELECT NULL::jsonb$$;
     CREATE FUNCTION private.taxonomy_validate_capture_v2(jsonb,text,jsonb) RETURNS jsonb LANGUAGE plpgsql AS $$
       BEGIN IF $1->>'schema' IS DISTINCT FROM 'CATALOG_CAPTURE_V2'
         OR $2 IS DISTINCT FROM 'WORKER_CAPABILITY'
@@ -102,33 +107,36 @@ async function fixture() {
     CREATE TABLE private.worker_ai_sessions(conversation_id uuid,account_id uuid,profile_id uuid,
       revision integer,base_hash text,candidate jsonb,safety text,open_request_id uuid);
     CREATE TABLE private.worker_ai_reviews(id uuid PRIMARY KEY,account_id uuid,conversation_id uuid,
-      revision integer,base_hash text,envelope jsonb,expires_at timestamptz,created_at timestamptz);
+      revision integer,base_hash text,envelope jsonb,expires_at timestamptz,created_at timestamptz DEFAULT clock_timestamp());
     CREATE TABLE private.worker_ai_saves(account_id uuid,review_id uuid,client_request_id uuid,
-      receipt jsonb,created_at timestamptz);
+      receipt jsonb,created_at timestamptz DEFAULT clock_timestamp());
     CREATE TABLE private.worker_ai_turns(conversation_id uuid,state text,turn_id uuid,created_at timestamptz);
     CREATE TABLE private.work_taxonomy_categories(id uuid,state text,node_kind text,canonical_key text,
       label text,parent_id uuid);
     CREATE TABLE private.work_taxonomy_category_modes(category_id uuid,execution_scope text);
-    CREATE TABLE private.work_taxonomy_control(singleton boolean,catalog_version bigint);
+    CREATE TABLE private.work_taxonomy_control(singleton boolean,catalog_version bigint,updated_at timestamptz);
     CREATE TABLE private.work_taxonomy_gemini_turn_hints_v1(id uuid,purpose text,account_id uuid,
       conversation_id uuid,source_fingerprint text,catalog_version bigint,catalog_resolution jsonb,
       proposals jsonb,created_at timestamptz);
     CREATE TABLE private.work_taxonomy_worker_bindings_v1(owner_account_id uuid,profile_id uuid,
       source_review_id uuid,request_key uuid,bound_at timestamptz,result jsonb,catalog_version bigint);
     CREATE TABLE private.work_taxonomy_review_batches_v1(owner_account_id uuid,source_review_id uuid,
-      request_key uuid,purpose text,result jsonb,catalog_version bigint,plans jsonb,review_digest text);
-    CREATE TABLE private.worker_execution_mode_choices(worker_profile_id uuid,worker_account_id uuid,
-      consent_source text,confirmed_at timestamptz,modes text[]);
+      request_key uuid,purpose text,result jsonb,catalog_version bigint,plans jsonb,plans_digest text,review_digest text);
+    CREATE TABLE private.worker_execution_mode_choices(worker_profile_id uuid PRIMARY KEY,worker_account_id uuid,
+      consent_source text,confirmed_at timestamptz,updated_at timestamptz,modes text[]);
     CREATE TABLE private.taxonomy_confirmed_worker_modes_v1(worker_account_id uuid,active boolean,
       source_review_id uuid,source_request_key uuid,category_id uuid,execution_scope text,
       confirmed_at timestamptz,handoff jsonb);
     CREATE TABLE private.work_taxonomy_worker_capabilities(category_id uuid,worker_account_id uuid,
-      excluded boolean,origin text,confirmed_at timestamptz,updated_at timestamptz);
-    CREATE TABLE public.ai_conversations(id uuid,status text,account_id uuid,purpose text);
+      excluded boolean,allow_related_offers boolean,origin text,confirmed_at timestamptz,updated_at timestamptz);
+    CREATE TABLE private.work_taxonomy_related_acceptances(worker_account_id uuid,source_category_id uuid);
+    CREATE TABLE private.provider_capacity_declarations_v1(account_id uuid,category_id uuid,capacity text,
+      revision integer,previous_revision integer,client_request_id uuid,declared_at timestamptz,declaration_scope text);
+    CREATE TABLE public.ai_conversations(id uuid,status text,account_id uuid,purpose text,completed_at timestamptz);
     CREATE TABLE public.ai_messages(id uuid,conversation_id uuid,role text,body text,sequence_no integer);
     CREATE TABLE public.app_profiles(id uuid,account_id uuid,kind text,profile_status text,
       display_name text,bio text,city text,skills text[],tools text[],vehicles text[],
-      licenses text[],team_capacity integer);
+      licenses text[],team_capacity integer,updated_at timestamptz);
     CREATE TABLE public.marketplace_responses(id uuid,need_id uuid);
     CREATE TABLE public.needs(id uuid);
   `);
@@ -312,6 +320,100 @@ test('staged typed projection, ordinary review, confirmed review and activation 
     const status = (await db.query('SELECT profile_status FROM public.app_profiles WHERE id=$1', [profile])).rows[0];
     assert.equal(status.profile_status, 'ACTIVE');
     assert.equal((await db.query('SELECT count(*)::int AS n FROM private.worker_ai_reviews')).rows[0].n, 5);
+  } finally { await db.close(); }
+});
+
+test('signed removal of the final Worker service revokes matching rights without touching history', async () => {
+  const db = await fixture();
+  try {
+    await installSnapshot(db);
+    await db.exec(integrated);
+    for (const file of [
+      'private.taxonomy_lock_bound_catalog_v2__*.sql',
+      'private.taxonomy_apply_reviewed_capture_v2__*.sql',
+      'private.sync_worker_skills_to_taxonomy_capabilities__*.sql',
+    ]) {
+      const matches = fs.readdirSync(snapshotDir).filter(name =>
+        name.startsWith(file.slice(0, file.indexOf('__'))) && name.endsWith('.sql'));
+      assert.equal(matches.length, 1, file);
+      await db.exec(fs.readFileSync(path.join(snapshotDir, matches[0]), 'utf8'));
+    }
+    await db.exec(`
+      CREATE FUNCTION private.closure_taxonomy_profile_erasing_v1(uuid) RETURNS boolean
+        LANGUAGE sql STABLE AS $$SELECT false$$;
+    `);
+    await db.exec(fs.readFileSync(path.join(snapshotDir,
+      'private.worker_profile_sync_taxonomy_capabilities_trg_fn__ce49f3f70e255530.sql'), 'utf8'));
+    await db.exec(`CREATE TRIGGER worker_profile_sync_taxonomy_capabilities_trg
+      AFTER UPDATE OF skills ON public.app_profiles FOR EACH ROW
+      EXECUTE FUNCTION private.worker_profile_sync_taxonomy_capabilities_trg_fn()`);
+    await db.exec(withdrawal);
+    await db.exec(`CREATE TRIGGER worker_capacity_bind_trg
+      AFTER INSERT ON private.work_taxonomy_worker_bindings_v1 FOR EACH ROW
+      EXECUTE FUNCTION private.worker_provider_capacity_bind_review_v1()`);
+    await db.query(`UPDATE public.app_profiles SET profile_status='ACTIVE' WHERE id=$1`, [profile]);
+    await db.query(`INSERT INTO private.work_taxonomy_worker_capabilities
+      (category_id,worker_account_id,excluded,allow_related_offers,origin,confirmed_at,updated_at)
+      VALUES($1,$2,false,true,'WORKER_CONFIRMED',clock_timestamp(),clock_timestamp())`, [category, account]);
+    await db.query(`INSERT INTO private.taxonomy_confirmed_worker_modes_v1
+      (worker_account_id,active,category_id,execution_scope,confirmed_at)
+      VALUES($1,true,$2,'REMOTE',clock_timestamp())`, [account, category]);
+    await db.query(`INSERT INTO private.worker_execution_mode_choices
+      (worker_profile_id,worker_account_id,modes,updated_at)
+      VALUES($1,$2,ARRAY['REMOTE']::text[],clock_timestamp()-interval '1 hour')`, [profile, account]);
+    await db.query(`INSERT INTO private.work_taxonomy_related_acceptances(worker_account_id,source_category_id)
+      VALUES($1,$2)`, [account, category]);
+    await db.exec(`CREATE TABLE public.fixture_agreements(worker_account_id uuid, immutable_fact text);
+      CREATE TABLE public.fixture_reputation(worker_account_id uuid, rating integer);`);
+    await db.query(`INSERT INTO public.fixture_agreements VALUES($1,'unchanged')`, [account]);
+    await db.query(`INSERT INTO public.fixture_reputation VALUES($1,5)`, [account]);
+    const candidate = { displayName: 'Test radnik', bio: '', skills: [], workAreas: [],
+      location: { operatingCountryCode: null, city: '', radiusKm: 15, approximatePosition: null } };
+    await db.query(`UPDATE private.worker_ai_sessions SET candidate=$1::jsonb WHERE conversation_id=$2`,
+      [JSON.stringify(candidate), conversation]);
+    await assert.rejects(db.exec(withdrawalSql), /AI01_LAST_SERVICE_SOURCE_ONLY_NATIVE_QUALIFICATION_REQUIRED/);
+    const activation = (await db.query(`SELECT public.rpc_prepare_worker_ai_review_taxonomy($1,1,true) AS doc`,
+      [conversation])).rows[0].doc;
+    assert.equal(activation.canAccept, false);
+    assert.ok(activation.missingRequired.includes('Veštine'));
+    const explicitEmpty = (await db.query(`SELECT public.rpc_prepare_worker_ai_review_taxonomy_confirmed($1,1,false,'[]'::jsonb) AS doc`,
+      [conversation])).rows[0].doc;
+    assert.equal(explicitEmpty.classificationState, 'READY');
+    assert.equal(explicitEmpty.canAccept, true);
+    const review = (await db.query(`SELECT public.rpc_prepare_worker_ai_review_taxonomy($1,1,false) AS doc`,
+      [conversation])).rows[0].doc;
+    assert.equal(review.classificationState, 'READY');
+    assert.equal(review.canAccept, true);
+    assert.deepEqual(review.profile.skills, []);
+    assert.deepEqual(review.classificationCandidates, []);
+    assert.deepEqual(review.reviewedServiceModes, []);
+    assert.deepEqual(review.reviewedProviderCapacities, []);
+    const request = '00000000-0000-4000-8000-000000000007';
+    await assert.rejects(db.query(`SELECT public.rpc_save_worker_ai_review($1,$2,$3)`,
+      [review.reviewId, '0'.repeat(64), request]), /WORKER_AI_DENIED/);
+    const saved = (await db.query(`SELECT public.rpc_save_worker_ai_review($1,$2,$3) AS receipt`,
+      [review.reviewId, review.displayedContentDigest, request])).rows[0].receipt;
+    assert.equal(saved.saved, true);
+    const replay = (await db.query(`SELECT public.rpc_save_worker_ai_review($1,$2,$3) AS receipt`,
+      [review.reviewId, review.displayedContentDigest, request])).rows[0].receipt;
+    assert.deepEqual(replay, saved);
+    const state = (await db.query(`SELECT p.skills,p.profile_status,m.modes,c.excluded,c.allow_related_offers,
+      old.active,(SELECT count(*)::int FROM private.work_taxonomy_related_acceptances WHERE worker_account_id=$1) AS related_count,
+      (SELECT count(*)::int FROM public.fixture_agreements WHERE worker_account_id=$1) AS agreement_count,
+      (SELECT count(*)::int FROM public.fixture_reputation WHERE worker_account_id=$1) AS reputation_count
+      FROM public.app_profiles p
+      JOIN private.worker_execution_mode_choices m ON m.worker_profile_id=p.id
+      JOIN private.work_taxonomy_worker_capabilities c ON c.worker_account_id=p.account_id
+      JOIN private.taxonomy_confirmed_worker_modes_v1 old ON old.worker_account_id=p.account_id
+      WHERE p.id=$2`, [account, profile])).rows[0];
+    assert.deepEqual(state.skills, []);
+    assert.deepEqual(state.modes, []);
+    assert.equal(state.excluded, true);
+    assert.equal(state.allow_related_offers, false);
+    assert.equal(state.active, false);
+    assert.equal(state.related_count, 0);
+    assert.equal(state.agreement_count, 1);
+    assert.equal(state.reputation_count, 1);
   } finally { await db.close(); }
 });
 

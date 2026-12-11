@@ -142,8 +142,9 @@ function decodeClassification(v:Record<string,unknown>,profile:WorkerAiProfile):
     seen.add(key);covered.add(m.service);
     result.reviewedServiceModes.push({service:m.service,mode:m.mode});
   }
-  if(covered.size!==canonicalSkills.size||!seen.size||v.classificationCandidates.length!==seen.size)return null;
-  const candidates=decodeTypedCatalogReviewCandidates(v.classificationCandidates,result.reviewedServiceModes,version,v.classificationCatalogFingerprint,value=>!!decodeServiceHandoff(value));
+  if(covered.size!==canonicalSkills.size||v.classificationCandidates.length!==seen.size)return null;
+  const candidates=result.reviewedServiceModes.length===0&&canonicalSkills.size===0?[]
+    :decodeTypedCatalogReviewCandidates(v.classificationCandidates,result.reviewedServiceModes,version,v.classificationCatalogFingerprint,value=>!!decodeServiceHandoff(value));
   return candidates?{...result,classificationCandidates:candidates,classificationCatalogVersion:version,classificationCatalogFingerprint:v.classificationCatalogFingerprint}:null;
 }
 /** This verifies the signed projection's shape and its exact relationship to
@@ -185,6 +186,10 @@ export function decodeWorkerAiReview(raw:unknown,account:string,cid:string):Work
     ||v.canAccept!==(v.missingRequired.length===0)||!text(v.expiresAt,40)||calendarInstant(v.expiresAt)===null||!digest(v.displayedContentDigest))return null;
   const classification=decodeClassification(v,profile);
   if(!classification)return null;
+  // A signed empty review withdraws all services; it never activates a new
+  // profile or participates in the application-origin addition flow.
+  if(profile.skills.length===0&&(v.activate!==false||applicationSource||classification.classificationState!=='READY'
+    ||classification.classificationCandidates.length!==0||classification.reviewedServiceModes.length!==0))return null;
   // Signed capacity must agree with the exact V2 service plan.
   const capacities=capacity&&classification?.classificationState==='READY'
     ?decodeReviewedProviderCapacities(v.reviewedProviderCapacities,profile.skills,classification.classificationCandidates):null;
@@ -304,7 +309,8 @@ export const workerAiClientService={
     const owner=scope(),frozen=owner?decodeWorkerAiReview(review,owner.accountId,review.conversationId):null;
     if(!frozen||!uuid(clientRequestId)||!frozen.canAccept||frozen.classificationState!=='READY'
       ||(frozen.applicationServiceSource&&!sameId(clientRequestId,frozen.applicationServiceSource.applicationId))
-      ||frozen.providerCapacityPolicy!==WORKER_PROVIDER_CAPACITY_POLICY||!frozen.profile.skills.length
+      ||frozen.providerCapacityPolicy!==WORKER_PROVIDER_CAPACITY_POLICY
+      ||(!frozen.profile.skills.length&&(frozen.activate||!!frozen.applicationServiceSource))
       ||frozen.reviewedProviderCapacities?.length!==frozen.profile.skills.length
       ||frozen.reviewedProviderCapacities.some(item=>item.capacity!=='PRIVATE'&&item.capacity!=='BUSINESS'))return Promise.resolve(failure('WORKER_AI_REVIEW_REQUIRED','Otvorite potpun pregled profila.'));
     return call('rpc_save_worker_ai_review',{p_review_id:frozen.reviewId,p_displayed_digest:frozen.displayedContentDigest,p_client_request_id:clientRequestId},

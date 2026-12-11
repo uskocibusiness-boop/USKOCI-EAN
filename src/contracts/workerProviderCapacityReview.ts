@@ -6,7 +6,8 @@ type WorkerCapacityPlan = Readonly<{service:string;action:string;categoryId?:str
 export const WORKER_PROVIDER_CAPACITY_POLICY='SIGNED_PROVIDER_CAPACITY_V1' as const;
 export const WORKER_PROVIDER_CAPACITY_MISSING='Svojstvo pružaoca usluge' as const;
 export function decodeReviewedProviderCapacities(raw:unknown,skills:readonly string[],plans:readonly WorkerCapacityPlan[]):WorkerReviewedProviderCapacity[]|null{
-  if(!Array.isArray(raw)||!Array.isArray(skills)||!Array.isArray(plans)||raw.length!==skills.length||raw.length>WORKER_SERVICE_LIMIT||!raw.length||new Set(skills).size!==skills.length)return null;
+  if(!Array.isArray(raw)||!Array.isArray(skills)||!Array.isArray(plans)||raw.length!==skills.length||raw.length>WORKER_SERVICE_LIMIT||new Set(skills).size!==skills.length)return null;
+  if(raw.length===0)return plans.length===0?[]:null;
   const seen=new Set(), ids=new Set(), result:WorkerReviewedProviderCapacity[]=[];
   for(const item of raw){
     if(!item||typeof item!=='object'||Array.isArray(item)||Object.keys(item).length!==4||

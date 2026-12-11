@@ -533,16 +533,18 @@ function OwnedWorkerConversation({initialId,invalid,correctionToken,activationRe
       correctPart('details');
     };
     return <WorkerProfileFrame back={back} title="Pregledajte profil" footer={data.saved?<V2Action label="Otvorite sačuvani profil" onPress={()=>leave(()=>router.replace('/profil/radnik'))} style={brandAction}/>:<>
-      <V2Action label={editor.busy?reviewBusyLabel:frozen.activate?'Sačuvajte i aktivirajte profil':'Sačuvajte profil'}
+      <V2Action label={editor.busy?reviewBusyLabel:!frozen.profile.skills.length?'Uklonite sve usluge':frozen.activate?'Sačuvajte i aktivirajte profil':'Sačuvajte profil'}
         disabled={!enabled||!writable||reviewNeedsRestart||!frozen.canAccept||expired} onPress={()=>{void save();}} style={brandAction}/>
       {(expired||editor.uncertain||editor.error)?<V2Action tone="neutral" label="Proverite stanje" onPress={refresh} disabled={editor.busy||editor.loading}/>:null}
     </>}>
-      {data.saved?<T accessibilityRole="alert" variant="title" style={{color:sys.color.green}}>Profil je sačuvan{data.saved.profileStatus==='ACTIVE'?' i aktivan':''}.</T>:null}
+      {data.saved?<T accessibilityRole="alert" variant="title" style={{color:sys.color.green}}>{!frozen.profile.skills.length
+        ?'Usluge su uklonjene iz radnog profila.'
+        :`Profil je sačuvan${data.saved.profileStatus==='ACTIVE'?' i aktivan':''}.`}</T>:null}
       {!data.saved&&input.trim()?<T testID="worker-review-unsent-note" variant="note" tone="muted">Neposlati tekst nije deo ovog pregleda. Ostaje u razgovoru.</T>:null}
       <WorkerAiReviewDetails review={frozen} onEdit={data.saved?undefined:editConversation} editDisabled={!enabled||!writable||expired||reviewNeedsRestart}
         onAddName={data.saved||expired||!enabled||!writable||reviewNeedsRestart?undefined:()=>leave(()=>router.push('/profil/podaci'))}/>
       {/* Describe notification readiness honestly: signed pending reviews grant no matching authority. */}
-      {!data.saved?<WorkerAiNotificationsNote matchingReady={frozen.classificationState==='READY'}/>:null}
+      {!data.saved&&frozen.profile.skills.length>0?<WorkerAiNotificationsNote matchingReady={frozen.classificationState==='READY'}/>:null}
       {busyPanelCopy}
       {/* The save button below is grey for one of these reasons; the details above name a missing field themselves. */}
       {!data.saved&&(expired||!writable)?<T variant="meta" tone="muted">{expired?'Ovaj pregled više ne važi. Učitajte novi pregled pre čuvanja.':statusCopy??'Ovaj predlog trenutno ne može da se sačuva.'}</T>:null}

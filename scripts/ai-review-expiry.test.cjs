@@ -300,6 +300,11 @@ test('worker signed review must display the exact current candidate, ignoring ob
   const reordered = {...base, review: {...base.review, profile: Object.fromEntries(Object.entries(base.candidate).reverse())}};
   assert.equal(workerReviewReady(reordered, START), true);
   assert.equal(workerReviewReady({...base, safety: 'CLARIFY'}, START), false);
+  const empty={...base.candidate,skills:[]};
+  const withdrawal={...base,candidate:empty,review:{...base.review,profile:empty,activate:false,
+    classificationCandidates:[],reviewedServiceModes:[],reviewedProviderCapacities:[]}};
+  assert.equal(workerReviewReady(withdrawal, START), true);
+  assert.equal(workerReviewReady({...withdrawal,review:{...withdrawal.review,activate:true}}, START), false);
 });
 test('worker opened review remains visible at expiry with save disabled', () => scenario('worker', {}, async h => {
   await h.press(h.button('Pregledajte radni profil')); await h.advance(10_001);

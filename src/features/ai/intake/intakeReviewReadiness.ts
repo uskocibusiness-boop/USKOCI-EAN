@@ -61,7 +61,8 @@ export function workerReviewPresentable(snapshot: WorkerAiSnapshot): boolean {
     || JSON.stringify(ordered(review.profile)) !== JSON.stringify(ordered(snapshot.candidate))
     || !review.canAccept || review.missingRequired.length || review.classificationState !== 'READY'
     || review.providerCapacityPolicy!==WORKER_PROVIDER_CAPACITY_POLICY
-    || !review.profile.skills.length || review.reviewedProviderCapacities?.length!==review.profile.skills.length
+    || (!review.profile.skills.length&&(review.activate||!!review.applicationServiceSource))
+    || review.reviewedProviderCapacities?.length!==review.profile.skills.length
     || review.reviewedProviderCapacities.some(item=>item.capacity!=='PRIVATE'&&item.capacity!=='BUSINESS')) return false;
   const onSite = review.reviewedServiceModes?.some(item => item.mode === 'ON_SITE');
   return !onSite || !!review.profile.workAreas?.length

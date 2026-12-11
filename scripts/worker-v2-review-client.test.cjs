@@ -71,6 +71,19 @@ test('typed Worker Prepare, Save and lost-ack readback preserve the same signed 
  assert.equal(recovered.ok,true);assert.deepEqual(recovered.podatak.review,review);assert.deepEqual(recovered.podatak.saved,saved());
  assert.deepEqual(h.calls.map(c=>c.name),['rpc_prepare_worker_ai_review_taxonomy','rpc_save_worker_ai_review','rpc_read_worker_ai_taxonomy']);
 });
+test('signed empty Worker review can remove the final service but cannot activate or add an application service',async()=>{
+ const h=harness(),review={...typedReview(),profile:{...profileFacts,skills:[]},
+  classificationCandidates:[],reviewedServiceModes:[],reviewedProviderCapacities:[]};
+ h.set(review);
+ const prepared=await h.workerAiClientService.prepare(conversation,1,false);
+ assert.equal(prepared.ok,true);
+ h.set(saved());
+ assert.equal((await h.workerAiClientService.save(prepared.podatak,request)).ok,true);
+ assert.equal(h.calls.at(-1).name,'rpc_save_worker_ai_review');
+ assert.equal(h.decodeWorkerAiReview({...review,activate:true},account,conversation),null);
+ assert.equal(h.decodeWorkerAiReview({...review,classificationCandidates:typedReview().classificationCandidates},account,conversation),null);
+ assert.equal(h.decodeWorkerAiReview({...review,reviewedServiceModes:[slot]},account,conversation),null);
+});
 test('typed incomplete Worker review remains readable, while ownership, revision and exact saved identity remain required',async()=>{
  const h=harness(),review=typedReview();
  const pending={...review,classificationState:'PENDING_CLASSIFICATION',classificationCandidates:[],reviewedServiceModes:[],

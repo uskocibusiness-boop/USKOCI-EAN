@@ -72,6 +72,8 @@ export function WorkerAiReviewDetails({review,onEdit,editDisabled=false,onAddNam
   const pendingActivation=review.missingRequired.includes('Potvrda usluga za rad na daljinu');
   const missingFacts=review.missingRequired.filter(label=>label!=='Potvrda usluga za rad na daljinu');
   return <View style={s.review}>
+    {p.skills.length===0&&review.canAccept?<View style={s.reviewNotice}><FactArt kind="info" size={24} cut="art" role="waiting"/>
+      <T accessibilityRole="alert" variant="body" style={[s.grow,s.ink]}>Uklonićete sve usluge iz radnog profila. Nećete dobijati nove preporuke za zadatke. Postojeći Dogovori i ocene ostaju.</T></View>:null}
     {missingFacts.length?<View style={s.reviewNotice}><FactArt kind="info" size={24} cut="art" role="waiting"/>
       <T accessibilityRole="alert" variant="body" style={[s.grow,s.ink]}>Dopunite: {missingFacts.map(missingLabel).join(', ')}.</T></View>:null}
     {pendingActivation?<View style={s.reviewNotice}><FactArt kind="info" size={24} cut="art" role="waiting"/>
