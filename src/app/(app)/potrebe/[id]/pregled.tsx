@@ -21,7 +21,7 @@ import { missingPeople, noApplicationsHelp } from '../../../../ui/v2/ownTaskOver
 import { LocationMapPreview } from '../../../../ui/location/LocationMapPreview';
 import { NeedPhotos, ProfilePhoto } from '../../../../ui/media/ContextPhotos';
 import { NeedLifecycleActions, needLifecycleEntries, type NeedLifecycleMenu } from '../../../../ui/needs/NeedLifecycleActions';
-import { NeedSearchRecoveryController, initialSearchRecoveryView } from '../../../../ui/needs/NeedSearchRecoveryController';
+import { NeedSearchRecoveryController, initialSearchRecoveryView, type SearchRecoveryView } from '../../../../ui/needs/NeedSearchRecoveryController';
 import { NeedSearchRecoverySection } from '../../../../ui/needs/NeedSearchRecoverySection';
 import { needSearchRecoveryCopy, type SearchRecoveryAction } from '../../../../ui/needs/needSearchRecoveryCopy';
 import { ratingText } from '../../../../ui/profile/ProfileFigures';
@@ -69,7 +69,8 @@ function OwnedNeed({ id }: { id: string }) {
   // owner remounts on id/account, so the attempt never outlives them.
   const closeAttempt = useRef<RemainingSearchCloseAttempt | null>(null);
   const recoveryController = useRef<NeedSearchRecoveryController | null>(null);
-  const [recoveryView, setRecoveryView] = useState(initialSearchRecoveryView);
+  const [recoveryResult, setRecoveryResult] = useState<{ identity: object; view: SearchRecoveryView } | null>(null);
+  const recoveryView = recoveryResult?.identity === identity ? recoveryResult.view : initialSearchRecoveryView();
   const lifecycleMenu = useRef<NeedLifecycleMenu | null>(null);
   const [terminalActive, setTerminalActive] = useState(false);
   const terminalActiveRef = useRef(false);
@@ -132,11 +133,7 @@ function OwnedNeed({ id }: { id: string }) {
   const [ownerIdentity, setOwnerIdentity] = useState<OwnProfileIdentity | null>(null);
   const [ownerReputation, setOwnerReputation] = useState<AccountReputation | null>(null);
   useEffect(() => {
-    if (!accountId) {
-      setOwnerIdentity(null);
-      setOwnerReputation(null);
-      return;
-    }
+    if (!accountId) return;
     let alive = true;
     void ownProfileClientService.read(accountId, 'narucilac').then(res => {
       if (alive) setOwnerIdentity(res);
@@ -151,7 +148,12 @@ function OwnedNeed({ id }: { id: string }) {
   const ownerReliabilityPercent = ownerReliability?.kind === 'percent' ? ownerReliability.percent : null;
   // A draft is told why it cannot be published, by the gate that decides it rather than by a
   // guess. Read-only: it reports, and the server decides again when publishing is attempted.
-  const [readiness, setReadiness] = useState<NeedPublicationReadiness | null>(null);
+  const [readinessResult, setReadinessResult] = useState<{
+    identity: object; needId: string; revision: number; status: PotrebaProjekcija['stanje']; value: NeedPublicationReadiness;
+  } | null>(null);
+  const readiness = readinessResult?.identity === identity && readinessResult.needId === potreba?.id
+    && readinessResult.revision === potreba?.revizija && readinessResult.status === potreba?.stanje
+    ? readinessResult.value : null;
   // "Osvežite zadatak" asks the gate again: a draft held back for something that only waits (photos still being processed) is
   // told to read again, and the same revision of the same task would otherwise never ask a second time.
   const [readinessRun, setReadinessRun] = useState(0);
@@ -167,7 +169,6 @@ function OwnedNeed({ id }: { id: string }) {
   useEffect(() => {
     recoveryController.current?.dispose();
     recoveryController.current = null;
-    setRecoveryView(initialSearchRecoveryView());
     if (!accountId || !uuid(id)) return;
     const account = { accountId, accountRevision };
     const controller = new NeedSearchRecoveryController({
@@ -185,10 +186,10 @@ function OwnedNeed({ id }: { id: string }) {
       },
     });
     recoveryController.current = controller;
-    const sync = () => setRecoveryView(controller.snapshot());
-    const unsubscribe = controller.subscribe(sync);
-    sync();
+    const sync = () => setRecoveryResult({ identity, view: controller.snapshot() });
+    // load publishes the already-rendered LOADING view synchronously; subscribe for the later readback.
     void controller.load();
+    const unsubscribe = controller.subscribe(sync);
     return () => {
       unsubscribe();
       controller.dispose();
@@ -196,9 +197,8 @@ function OwnedNeed({ id }: { id: string }) {
     };
   }, [id, identity, accountId, accountRevision]);
 
-  // What the gate said belongs to one revision of one task: another one forgets it. A plain read again (below) keeps it until the
-  // new answer comes, so the page never shows the green review action for a moment in the middle of a wait.
-  useEffect(() => { setReadiness(null); }, [potreba?.id, potreba?.revizija, potreba?.stanje, identity]);
+  // A gate answer is shown only for the identity, task revision and status it answered. A plain read again keeps
+  // that answer until the new one arrives, so a refresh cannot briefly invent the green review action.
   useEffect(() => {
     // Gated on the app's mode, this once never ran for an owner standing in the other mode, so his own draft answered
     // with the old promise "Sledeće: pregled i objava jednim korakom" - for a draft the publish gate
@@ -210,7 +210,8 @@ function OwnedNeed({ id }: { id: string }) {
     void needPublicationReadiness.read(potreba.id, potreba.revizija).then(result => {
       // A late answer must not land on another account, another task or another focus.
       if (!alive || focus.current !== scope || life.current !== lifeAt || latestIdentity.current !== ownedBy) return;
-      setReadiness(result.ok ? result.podatak : { kind: 'UNKNOWN' });
+      setReadinessResult({ identity, needId: potreba.id, revision: potreba.revizija, status: potreba.stanje,
+        value: result.ok ? result.podatak : { kind: 'UNKNOWN' } });
     }, () => {});
     return () => { alive = false; };
   }, [potreba?.id, potreba?.revizija, potreba?.stanje, identity, lifecycle, readinessRun]);
