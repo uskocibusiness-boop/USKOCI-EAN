@@ -13,7 +13,6 @@ export type NotificationSettings = {
   quiet_start: string | null;
   quiet_end: string | null;
   quiet_timezone: string;
-  urgent_overrides_quiet_hours: boolean;
 };
 
 export type NotificationPreferences = {

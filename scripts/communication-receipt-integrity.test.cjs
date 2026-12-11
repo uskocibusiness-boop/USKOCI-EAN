@@ -196,7 +196,7 @@ test('notification application target captures scope, cancels the actual request
 });
 test('notification preference receipt requires explicit success and a real timestamp',async()=>{
  const h=harness(),{createNotificationPreferencesService:make}=h.load('src/data/notificationPreferencesClientService.ts');
- const settings={in_app_enabled:true,push_enabled:false,opportunities_enabled:true,responses_enabled:true,dogovor_enabled:true,execution_enabled:true,recovery_enabled:true,account_enabled:true,quiet_hours_enabled:false,quiet_start:null,quiet_end:null,quiet_timezone:'Europe/Belgrade',urgent_overrides_quiet_hours:false};
+ const settings={in_app_enabled:true,push_enabled:false,opportunities_enabled:true,responses_enabled:true,dogovor_enabled:true,execution_enabled:true,recovery_enabled:true,account_enabled:true,quiet_hours_enabled:false,quiet_start:null,quiet_end:null,quiet_timezone:'Europe/Belgrade'};
  const row={userId:accountId,roleContext:'WORKER',exists:true,revision:2,updatedAt:precise,settings};
  assert.equal((await make(async()=>response(row)).save(accountId,'WORKER',settings,1)).revision,2);
  for(const result of [{data:row},{data:row,error:undefined},{data:row,error:false},response({...row,updatedAt:'2026-02-30T12:00:00Z'})])

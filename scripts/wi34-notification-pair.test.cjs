@@ -7,7 +7,7 @@ const root=path.join(__dirname,'..');
 const read=f=>fs.readFileSync(path.join(root,f),'utf8');
 const A='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const S={in_app_enabled:true,push_enabled:false,opportunities_enabled:true,responses_enabled:true,dogovor_enabled:true,execution_enabled:true,
- recovery_enabled:true,account_enabled:true,quiet_hours_enabled:false,quiet_start:null,quiet_end:null,quiet_timezone:'Europe/Belgrade',urgent_overrides_quiet_hours:false};
+ recovery_enabled:true,account_enabled:true,quiet_hours_enabled:false,quiet_start:null,quiet_end:null,quiet_timezone:'Europe/Belgrade'};
 const row=(role,revision,settings)=>({userId:A,exists:true,roleContext:role,revision,updatedAt:'2026-12-06T10:00:00Z',settings});
 function service(reply){
  const calls=[];
@@ -41,6 +41,16 @@ test('a conflict on either set is one conflict; a reply with the wrong revision 
  const stale=service(()=>({data:{REQUESTER:row('REQUESTER',5,S),WORKER:null},error:null}));
  await assert.rejects(stale.svc.saveBoth(A,{REQUESTER:{settings:S,expectedRevision:1}}),e=>e.code==='INVALID_RESPONSE');
  await assert.rejects(stale.svc.saveBoth(A,{}),e=>e.code==='INVALID_SETTINGS');
+});
+
+test('the retired urgency override is absent from writes and rejected in stale responses',async()=>{
+ const stale={...S,urgent_overrides_quiet_hours:true};
+ const {svc,calls}=service(()=>({data:{REQUESTER:row('REQUESTER',2,S),WORKER:null},error:null}));
+ await svc.saveBoth(A,{REQUESTER:{settings:S,expectedRevision:1}});
+ assert.equal(Object.hasOwn(calls[0].args.p_requester_settings,'urgent_overrides_quiet_hours'),false);
+ await assert.rejects(svc.saveBoth(A,{REQUESTER:{settings:stale,expectedRevision:1}}),e=>e.code==='INVALID_SETTINGS');
+ const old=service(()=>({data:row('REQUESTER',1,stale),error:null}));
+ await assert.rejects(old.svc.read(A,'REQUESTER'),e=>e.code==='INVALID_RESPONSE');
 });
 
 test('the screen and the DEV auto-enrollment no longer write the sets one by one',()=>{

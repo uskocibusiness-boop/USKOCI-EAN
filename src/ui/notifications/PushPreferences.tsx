@@ -47,7 +47,7 @@ type Draft = { owner: Scope; settings: Roles<NotificationSettings> };
 type PendingWrite = { owner: Scope; original: Roles<NotificationPreferences>; wanted: Roles<NotificationSettings>; roles: readonly NotificationRole[] };
 const SETTING_KEYS: (keyof NotificationSettings)[] = [
  'in_app_enabled', 'push_enabled', 'opportunities_enabled', 'responses_enabled', 'dogovor_enabled', 'execution_enabled',
- 'recovery_enabled', 'account_enabled', 'quiet_hours_enabled', 'quiet_start', 'quiet_end', 'quiet_timezone', 'urgent_overrides_quiet_hours',
+ 'recovery_enabled', 'account_enabled', 'quiet_hours_enabled', 'quiet_start', 'quiet_end', 'quiet_timezone',
 ];
 const QUIET_KEYS = ['quiet_hours_enabled', 'quiet_start', 'quiet_end', 'quiet_timezone'] as const;
 type QuietKey = typeof QUIET_KEYS[number];

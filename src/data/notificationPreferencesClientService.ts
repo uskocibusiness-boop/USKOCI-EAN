@@ -7,8 +7,7 @@ import { supabaseKlijent } from './supabaseClient';
 
 type Rpc = (name: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>;
 const booleanKeys = ['in_app_enabled', 'push_enabled', 'opportunities_enabled', 'responses_enabled',
-  'dogovor_enabled', 'execution_enabled', 'recovery_enabled', 'account_enabled', 'quiet_hours_enabled',
-  'urgent_overrides_quiet_hours'] as const;
+  'dogovor_enabled', 'execution_enabled', 'recovery_enabled', 'account_enabled', 'quiet_hours_enabled'] as const;
 const keys = [...booleanKeys, 'quiet_start', 'quiet_end', 'quiet_timezone'];
 const object = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value);
