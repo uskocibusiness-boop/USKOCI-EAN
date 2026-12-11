@@ -57,11 +57,14 @@ export function IntakeResume({ onOpen }: { onOpen: (id: string) => void }) {
   const [sheet, setSheet] = useState<object | null>(null), sheetOwner = useRef<object | null>(null);
   useFocusEffect(useCallback(() => {
     const activate = () => { const owner = {}; focus.current = owner; setToken(owner); };
-    activate();
+    let foreground = AppState.currentState !== 'background' && AppState.currentState !== 'inactive';
+    if (foreground) activate();
     const retire = () => { focus.current = null; pending.current = null; sheetOwner.current = null; setSheet(null); };
     const subscription = AppState.addEventListener('change', state => {
-      if (state === 'active') activate();
-      else retire();
+      const nextForeground = state === 'active';
+      if (nextForeground === foreground) return;
+      foreground = nextForeground;
+      if (foreground) activate(); else retire();
     });
     return () => { subscription.remove(); retire(); };
   }, [user?.id, accountRevision]));
