@@ -330,6 +330,16 @@ export function DiscoveryV1Screen(props: DiscoveryV1ScreenProps) {
   }, [pendingMarker]);
   const selectMarker = useCallback((marker: DiscoveryV1MapMarker) => {
     if (!live()) return;
+    if (marker.kind !== 'CLUSTER') {
+      const current = coordinator.snapshot();
+      const chosen = current.screen.chosenMarker;
+      const confirmed = marker.kind === 'TASK' ? current.screen.exactTaskId === marker.taskId
+        : current.screen.verifiedPlaceKey === pointKey(marker.point);
+      const sameChoice = marker.kind === 'TASK' ? chosen?.kind === 'TASK' && chosen.taskId === marker.taskId
+          && pointKey(chosen.point) === pointKey(marker.point)
+        : chosen?.kind === 'PLACE' && pointKey(chosen.point) === pointKey(marker.point) && chosen.taskCount === marker.taskCount;
+      if (confirmed && sameChoice && current.selectedMarkerKey === marker.key && coordinator.peekNow()) return;
+    }
     const touch = ++touches.current;
     const record = { key: marker.key, at: Date.now(), feedback: null as number | null, touch, cardAt: null as number | null };
     tap.current = record;
