@@ -22,7 +22,7 @@ test('task hub keeps card actions, cancellation and period ownership across an a
   const pendingRead = new Promise(resolve => { finishPendingRead = resolve; });
   let finishProfileRead;
   const pendingProfileRead = new Promise(resolve => { finishProfileRead = resolve; });
-  let candidates = [], declineResponse = async () => ({ ok: false });
+  let candidates = [], batchProfiles = new Map(), declineResponse = async () => ({ ok: false });
   let items = [row(COMPLETE, 'AWAITING_REQUESTER', 'Radnik A'),
     { ...row(PERIOD, 'CONFIRMED', 'Radnik B'), rezim: 'NA_LOKACIJI', putanjaTekst: 'Jugovićevo' },
     row(CANCELLED, 'CANCELLED', 'Radnik C')];
@@ -45,7 +45,7 @@ test('task hub keeps card actions, cancellation and period ownership across an a
         ? { ok: false, poruka: 'Vreme nije učitano.' } : { ok: true, podatak: [] }; } },
     'src/data/agreementCancellationClientService.ts': { agreementCancellationService: { read: async () => ({ ok: true,
       podatak: { [CANCELLED]: { reason: 'Dogovor otkazan' } } }) }, cancellationOf: (value, agreementId) => value[agreementId] },
-    'src/data/publicProfileClientService.ts': { publicProfileClientService: { javniProfili: async () => [], javniProfil: async () => pendingProfileRead } },
+    'src/data/publicProfileClientService.ts': { publicProfileClientService: { javniProfili: async () => batchProfiles, javniProfil: async () => pendingProfileRead } },
     'src/ui/agreements/agreementListModel.ts': { agreementAttention: () => null, agreementChip: item => item.stanje,
       awaitsMyConfirmation: () => false, awaitsMyRating: () => false, cancellationDetailsOf: value => value,
       cancellationLine: details => details.reason },
@@ -180,4 +180,17 @@ test('task hub keeps card actions, cancellation and period ownership across an a
     await RTR.act(async () => finishNew({ ok: true, podatak: { status: 'NOT_SELECTED' } }));
     assert.equal(find(ownerApps, 'ApplicationSwipeCard').length, 0);
   } finally { await unmount(ownerApps); }
+
+  // The batch service returns a Map, not an array. The already authorized
+  // profile should open immediately without another individual network read.
+  const known = { profilId: id(99), ime: 'Radnik A', poverenje: { ocenaDostupna: false } };
+  batchProfiles = new Map([[id(99), known]]);
+  items = [row(COMPLETE, 'CONFIRMED', 'Radnik A')];
+  items[0].ucesnici[1].profilId = id(99);
+  snapshot = { user: { id: A }, accountRevision: 4 };
+  const cached = await mount(Hub, { needId: TASK, role: 'narucilac', title: 'Selidba', initialPane: 'agreed' });
+  try {
+    await RTR.act(async () => cached.root.findAll(n => n.props.accessibilityLabel === 'Profil: Radnik A')[0].props.onPress());
+    assert.deepEqual(find(cached, 'PublicProfileSheet')[0].props.state, { loading: false, data: known });
+  } finally { await unmount(cached); }
 });

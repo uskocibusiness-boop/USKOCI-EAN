@@ -198,7 +198,10 @@ export function AgreementTaskHub({ needId, role, title, fallbackAgreementId, ini
       .then(result => { if (owns(run, account) && result.ok) setCancellations({ run, value: result.podatak }); }, () => {});
     const ids = [...new Set((items ?? []).flatMap(item => item.ucesnici.filter(p => !p.viSte && p.profilId).map(p => p.profilId!)))];
     if (ids.length) publicProfileClientService.javniProfili(ids).then(list => {
-      if (owns(run, account)) setProfiles(new Map((Array.isArray(list) ? list : []).map(p => [p.profilId, p])));
+      if (!owns(run, account)) return;
+      const known = new Map<string, JavniProfilProjekcija>();
+      for (const [id, profile] of list) if (profile) known.set(id, profile);
+      setProfiles(known);
     }, () => {});
     if (!owner) source.prilika(needId).then(value => { if (owns(run, account)) setTaskText(value?.opis?.trim() || null); }, () => {});
     if (owner) {
