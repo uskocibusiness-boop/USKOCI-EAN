@@ -21,6 +21,7 @@ function journalOperation<T>(key:string,work:()=>Promise<T>):Promise<T>{
 export class GroupConversationController{
  private state:GroupState={...initialGroupState};private busy=false;private disposed=false;private journalLoaded=false;private inMemoryBody:string|null=null;private listeners=new Set<()=>void>();
  private operationRevision=0;private marking=false;private visible:{groupId:string;ids:string[]}|null=null;
+ private acknowledgedGroupId:string|null=null;private acknowledgedIds=new Set<string>();
  private syncing=false;private syncHasMore=false;private targetPending=true;
  readonly key:string;
  constructor(private deps:{agreementId:string;initialTarget?:{groupId:string;messageId:string;sequence:string};account:ReceiptAccount;current:()=>boolean;storage:{getItem(k:string):Promise<string|null>;setItem(k:string,v:string):Promise<unknown>;removeItem(k:string):Promise<unknown>};
@@ -213,7 +214,8 @@ export class GroupConversationController{
  acknowledge=()=>this.run(()=>this.resumeConfirmed());
  markVisible=async(ids:string[])=>{
   const g=this.state.context?.group;if(!this.current()||!g)return;
-  const allowed=new Set(this.state.messages.map(m=>m.messageId)),unique=[...new Set(ids)].filter(id=>allowed.has(id)).slice(0,50);if(!unique.length)return;
+  if(this.acknowledgedGroupId!==g.groupId){this.acknowledgedGroupId=g.groupId;this.acknowledgedIds.clear();}
+  const allowed=new Set(this.state.messages.map(m=>m.messageId)),unique=[...new Set(ids)].filter(id=>allowed.has(id)&&!this.acknowledgedIds.has(id)).slice(0,50);if(!unique.length)return;
   // The native list supplies only presently viewable rows. No page-wide mark
   // for off-screen content, no new visibility grants and no optimistic count.
   // Keep the newest bounded observation while a page or command is in flight.
@@ -226,13 +228,16 @@ export class GroupConversationController{
    while(this.visible&&this.current()&&!this.busy&&this.state.phase==='READY'){
     const observed=this.visible;this.visible=null;
     const g=this.state.context?.group;if(!g||g.groupId!==observed.groupId)continue;
-    const allowed=new Set(this.state.messages.map(m=>m.messageId)),ids=observed.ids.filter(id=>allowed.has(id));if(!ids.length)continue;
+    const allowed=new Set(this.state.messages.map(m=>m.messageId)),ids=observed.ids.filter(id=>allowed.has(id)&&!this.acknowledgedIds.has(id));if(!ids.length)continue;
     // Read receipts have their own lock: a slow acknowledgement must not drop
     // a send/refresh tap. Its optional context read cannot replace newer work.
     const revision=this.operationRevision,context=this.state.context;
     const result=await this.service.markRead(g.groupId,ids,this.deps.account);if(!this.current())return;
+    // A successful RPC has checked membership and the immutable per-message grants.
+    // Its count excludes messages already read, so zero is still an authoritative ACK.
+    if(result.ok&&this.acknowledgedGroupId===g.groupId)ids.forEach(id=>this.acknowledgedIds.add(id));
     const unchanged=()=>this.operationRevision===revision&&!this.busy&&this.state.phase==='READY'&&this.state.context===context;
-    if(result.ok&&unchanged())await this.context(unchanged,true);
+    if(result.ok&&result.podatak.markedCount>0&&unchanged())await this.context(unchanged,true);
    }
   }catch{/* Best effort only; an unconfirmed read never changes message or command state. */}
   finally{this.marking=false;if(this.visible&&!this.state.syncUnavailable)void this.flushVisible();}

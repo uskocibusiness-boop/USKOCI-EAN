@@ -12,7 +12,7 @@ function harness(options = {}) {
   const session = { user: { id: ACCOUNT }, accountRevision: 1 };
   const state = { agreementId: AGREEMENT, groupId: GROUP, sendWait: null, sendError: false, storageWait: null,
     storageBeforeWait: null, removeBeforeWait: null, removeError: false, draftBeforeWait: null, draftAckBeforeWait: null,
-    draftError: false, draftAckError: false, draftReadWait: null, journalError: false, messages: [], receipt: null,
+    draftError: false, draftAckError: false, draftReadWait: null, journalError: false, messages: [], receipt: null, markReadError: false, markedCount: null,
     authWait: null, authError: false, eraseWait: null, eraseError: false, mapCleanupWait: null, contextError: false, readbackError: false,
     closingResult: { ok: true, podatak: { closing: false, execution: null } }, closingWait: null, hints: [] };
   // Command journals and draft payloads occupy separate real key namespaces.
@@ -63,6 +63,10 @@ function harness(options = {}) {
     if (name === 'rpc_read_group_messages_v5') return { error: null, data: {
       accountId, groupId: args.p_group_id, messages: [...state.messages],
       nextBeforeSequence: null, nextAfterSequence: null, authoritative: true,
+    } };
+    if (name === 'rpc_mark_group_messages_read_v5' && state.markReadError) throw Error('READ_ACK_OFFLINE');
+    if (name === 'rpc_mark_group_messages_read_v5') return { error: null, data: {
+      accountId, groupId: args.p_group_id, markedCount: state.markedCount ?? args.p_message_ids.length, authoritative: true,
     } };
     if (name === 'rpc_read_group_command_v5') return { error: null, data: {
       accountId, groupId: args.p_group_id, clientRequestId: args.p_client_request_id,
@@ -1001,6 +1005,34 @@ test('group: closed-account draft cleanup error offers the stated formal sign-ou
     assert.equal(native(node => node.props.title === 'Proverite stanje' || node.props.label === 'Proverite stanje').length, 0);
     await RTR.act(async () => buttons[0].props.onPress()); assert.equal(signOut, 1); assert.equal(check, 0);
   } finally { await RTR.act(async () => tree.unmount()); }
+});
+
+test('group: repeated visibility acknowledges a message once and failed ACK remains retryable', async () => {
+  const h = harness();
+  const first = { messageId: id(9), sequence: '1', senderAccountId: OTHER, body: 'Prva poruka', createdAt: CREATED, mine: false };
+  const second = { messageId: id(10), sequence: '2', senderAccountId: OTHER, body: 'Druga poruka', createdAt: CREATED, mine: false };
+  h.state.messages = [first, second];
+  const visible = message => ({ viewableItems: [{ isViewable: true, item: message }] });
+  try {
+    await h.mount();
+    const contextReads = h.count('rpc_read_group_context_v5');
+    await RTR.act(async () => { h.props().onVisible(visible(first)); });
+    assert.equal(h.count('rpc_mark_group_messages_read_v5'), 1);
+    assert.equal(h.count('rpc_read_group_context_v5'), contextReads + 1, 'a new ACK refreshes unread authority');
+    await RTR.act(async () => { h.props().onVisible(visible(first)); });
+    assert.equal(h.count('rpc_mark_group_messages_read_v5'), 1, 'the same visible row is not sent again');
+    assert.equal(h.count('rpc_read_group_context_v5'), contextReads + 1);
+    h.state.markReadError = true;
+    await RTR.act(async () => { h.props().onVisible(visible(second)); });
+    assert.equal(h.count('rpc_mark_group_messages_read_v5'), 2);
+    h.state.markReadError = false;
+    h.state.markedCount = 0;
+    await RTR.act(async () => { h.props().onVisible(visible(second)); });
+    assert.equal(h.count('rpc_mark_group_messages_read_v5'), 3, 'failed ACK does not suppress the next visible observation');
+    assert.equal(h.count('rpc_read_group_context_v5'), contextReads + 1, 'an already-read row has no unread context change');
+    await RTR.act(async () => { h.props().onVisible(visible(second)); });
+    assert.equal(h.count('rpc_mark_group_messages_read_v5'), 3, 'zero newly marked is still an authoritative ACK');
+  } finally { await h.close(); }
 });
 
 test('group WI-38: an Agreement reread hint pulls the group tail; recovery read is 60 s and both stop on blur', async () => {
