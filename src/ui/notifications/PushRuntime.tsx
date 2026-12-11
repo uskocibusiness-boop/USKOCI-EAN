@@ -107,7 +107,7 @@ export function PushRuntime({ ready = false }: { ready?: boolean }) {
    void Notifications.clearLastNotificationResponseAsync().catch(() => undefined);
   }
   function reconcile() {
-   if (!owned() || pending) return;
+   if (!owned() || !foreground || pending) return;
    pending = true; generation += 1; const operation = generation;
    const current = () => owned() && operation === generation;
    const timer = setTimeout(() => { if (operation === generation) { generation += 1; pending = false; } }, 20000);
