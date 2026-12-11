@@ -29,6 +29,11 @@ DO $post$ BEGIN
   OR (SELECT count(*) FROM public.app_profiles
       WHERE account_id='00000000-0000-4000-8000-000000000112'
         AND kind='WORKER' AND profile_status='DRAFT') <> 1
+  OR private.worker_ai_initial('00000000-0000-4000-8000-000000000112')
+       IS DISTINCT FROM
+       '{"displayName":"Sintetički korisnik","bio":"","skills":[],"workAreas":[],
+         "location":{"city":"","radiusKm":15,"approximatePosition":null,
+                     "operatingCountryCode":null}}'::jsonb
   OR EXISTS (SELECT 1 FROM net.http_request_queue)
  THEN RAISE EXCEPTION 'LAB_AUTH_BOOTSTRAP_POSTFLIGHT'; END IF;
 END $post$;
@@ -56,6 +61,7 @@ DO $final$ BEGIN
  THEN RAISE EXCEPTION 'LAB_AUTH_BOOTSTRAP_RLS_OR_OUTBOUND_FAILED'; END IF;
 END $final$;
 SELECT 1 AS accounts, 2 AS profiles, 1 AS worker_drafts,
+       1 AS valid_worker_initial,
        0 AS direct_worker_edits, 0 AS outbound_requests,
        'ROLLBACK_PENDING' AS transaction_state;
 ROLLBACK;
