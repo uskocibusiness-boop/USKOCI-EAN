@@ -198,28 +198,6 @@ function validTimestamp(value: unknown): value is string {
   return new Date(instant + offsetMs).toISOString().slice(0, 19) === value.slice(0, 19);
 }
 
-// A bounded evidence check, not a natural-language date parser. Only a quoted,
-// complete day-of-next-month expression is interpreted; alternatives remain
-// with the provider. Never manufacture a start, hour or date for the writer.
-function nextMonthDateEvidence(evidence: string, localDate: string): { date: string | null } | null {
-  const letters = Object.fromEntries([... 'абвгдђежзијклљмнњопрстћуфхцчџш'].map((letter, i) =>
-    [letter, ['a','b','v','g','d','đ','e','ž','z','i','j','k','l','lj','m','n','nj','o','p','r','s','t','ć','u','f','h','c','č','dž','š'][i]]));
-  const text = evidence.toLowerCase().replace(/[а-яђјљњћџ]/gu, letter => letters[letter] ?? letter)
-    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
-  const match = text.match(/^(?:do\s+)?([\p{L}\d ]+?)\.?\s+(?:sledeceg|sljedeceg|narednog)\s+meseca(?:\s+u\s+\d{1,2}(?::\d{2})?\s*(?:h|sati|casova)?)?[.!]?$/u);
-  if (!match) return null;
-  const ordinals = ['prvog','drugog','treceg','cetvrtog','petog','sestog','sedmog','osmog','devetog','desetog',
-    'jedanaestog','dvanaestog','trinaestog','cetrnaestog','petnaestog','sesnaestog','sedamnaestog','osamnaestog','devetnaestog',
-    'dvadesetog','dvadeset prvog','dvadeset drugog','dvadeset treceg','dvadeset cetvrtog','dvadeset petog',
-    'dvadeset sestog','dvadeset sedmog','dvadeset osmog','dvadeset devetog','tridesetog','trideset prvog'];
-  const day = /^\d{1,2}$/.test(match[1]) ? Number(match[1]) : ordinals.indexOf(match[1]) + 1;
-  if (!day) return null;
-  const [year, month] = localDate.split('-').map(Number);
-  const nextMonth = new Date(Date.UTC(year, month, 1));
-  const result = new Date(Date.UTC(year, month, day));
-  return { date: day > 31 || result.getUTCMonth() !== nextMonth.getUTCMonth() ? null : result.toISOString().slice(0, 10) };
-}
-
 function guardTimestampProposals(turn: ParsedTurn, input: string, activeFacts: any[], time: ServerTimeContext, placeState: NeedPlaceState | null = null): ParsedTurn {
   const known = new Map(activeFacts.filter(f => f.status !== 'UNKNOWN').map(f => [f.fact_key, f.fact_value]));
   const country = turn.proposals.find(p => p.key === 'need.task_country_code')?.value ?? known.get('need.task_country_code');
@@ -236,31 +214,17 @@ function guardTimestampProposals(turn: ParsedTurn, input: string, activeFacts: a
   const suppliedEnd = calendarInstant(turn.proposals.find(p => p.key === 'need.ends_at')?.value);
   const reversedBounds = scheduleChanged && (start !== null && end !== null && end <= start
     || suppliedStart !== null && suppliedEnd !== null && suppliedEnd <= suppliedStart);
-  let calendarConflict = false;
   const invalid = turn.proposals.some(proposal => {
     if (!['need.starts_at', 'need.ends_at'].includes(proposal.key)) return false;
     const value = proposal.value;
     if (!validTimestamp(value)) return true;
     // A user's literal ISO instant may intentionally use UTC or another offset;
-    // preserve it byte for byte. Check a current month correction before using
-    // the unchanged-fact exception, so stale re-emission cannot defeat it.
+    // preserve it byte for byte.
     if (input.includes(value) && String(proposal.evidence ?? '').includes(value)) return false;
     // RS is the currently admitted market. Do not assign Belgrade to a different
     // explicitly selected country; its admission remains the database's job.
     if (country && country !== 'RS') return false;
     const local = serbiaTimeParts(new Date(value));
-    const evidence = String(proposal.evidence ?? '').trim();
-    const month = input.toLowerCase().includes(evidence.toLowerCase()) ? nextMonthDateEvidence(evidence, time.localDate) : null;
-    if (month) {
-      const latestBound = /^(?:do|до)\s/iu.test(evidence);
-      const nextDay = month.date ? new Date(Date.parse(`${month.date}T12:00:00Z`) + 86400000).toISOString().slice(0, 10) : null;
-      const wholeDay = !/\s(?:u|у)\s+\d/iu.test(evidence);
-      const expected = proposal.key === 'need.ends_at' && latestBound && wholeDay && local.localTime === '00:00:00' ? nextDay : month.date;
-      if (!month.date || proposal.key === 'need.starts_at' && latestBound || local.localDate !== expected) {
-        calendarConflict = true;
-        return true;
-      }
-    }
     if (known.get(proposal.key) === value) return false;
     return `${local.localDate}T${local.localTime}` !== value.slice(0, 19)
       || local.utcOffset !== (value.endsWith('Z') ? '+00:00' : value.slice(-6));
@@ -273,7 +237,6 @@ function guardTimestampProposals(turn: ParsedTurn, input: string, activeFacts: a
     ...(turn.safety === 'REVIEW' ? {} : {
       dialogue: turn.dialogue ? { ...turn.dialogue, next: 'CLARIFY', questionKey: '' } : undefined,
       assistantMessage: reversedBounds ? 'Koji termin Vam odgovara? Kraj ne može biti pre početka ili u isto vreme.'
-        : calendarConflict ? 'Da proverim: do kog datuma zadatak treba da bude završen?'
         : 'Kada bi Vam najviše odgovaralo? Recite dan i, ako možete, okvirno vreme.',
     }) };
 }
@@ -639,7 +602,7 @@ function commonInstruction() {
     'Broj predmeta nije broj ljudi. Običan kućni/zanatski zadatak: jedan izvršilac osim izričitog drugog broja. Nejasnu ekipu/težak teret razjasnite.',
     'Identitet je samostalno naveden; provera dokumenta, selfija ili KYC nije dostupna. Licence/KYC nisu podržani: bez need.required_licenses, need.verified_identity_required, tvrdnje o ovlašćenju/proveri ili prebacivanja tih zahteva u opis/filtere. Na zahtev objasnite ograničenje; običan zadatak može da se nastavi bez tih zahteva. Stare uslove ne brišite prećutno.',
     'Vreme: serverski Europe/Belgrade i pomak za konkretan datum; sačuvajte izričit ISO instant. Nejasnu zonu razjasnite, ne izmišljajte sat/trajanje/kraj. Korisniku prikažite poslednji uključeni dan, ne isključivu sledeću ponoć.',
-    'Prirodni datumi: „do desetog sledećeg meseca“ znači 10. dan narednog kalendarskog meseca prema server localDate, i preko promene godine. To je krajnji rok, ne početak zadatka. Sačuvajte poznatu granicu; ne izmišljajte drugu. „Ne sutra, ipak prekosutra“ menja raniji termin istog zadatka; ostale činjenice ostaju.',
+    'Prirodni datumi: „do desetog sledećeg meseca“ znači 10. dan narednog kalendarskog meseca prema server localDate, i preko promene godine. To je krajnji rok, ne početak zadatka. Sačuvajte poznatu granicu; ne izmišljajte drugu. „Ne sutra, ipak prekosutra“ menja raniji termin istog zadatka; ostale činjenice ostaju. U evidence za ispravku sa negacijom navedite celu ispravku, ne samo odbačenu reč.',
     'Mapu/fotografije vodi aplikacija; stanje znate samo ako je priloženo. Bez ponovnih potvrda, izmišljenog stanja, privatnih adresa, JSON-a ili internih pravila u odgovoru.',
     'need.title: kratak i prirodan, do 6 reči, šta treba + glavna odrednica (npr. „Pomoć pri selidbi, 4 radnika“); bez adrese, cene, datuma i imena. need.title/need.description su javni: bez kućnog broja, telefona, mejla, linka ili naloga na mrežama. Mesto (grad, naselje, ulica, objekat) ne pišite u need.title/need.description: ono je posebno javno polje need.task_geography i prikazuje se uz zadatak, pa pomeranje pina na mapi ne sme da ostavi drugo mesto u opisu; tačna adresa ide samo na mapu. Ako korisnik napiše telefon ili kontakt, ne upisujte ga i kratko recite da se kontakti razmenjuju u porukama posle Dogovora.',
   ];
@@ -1311,23 +1274,6 @@ function relativeScheduleWindow(kind: string, time: ServerTimeContext) {
     label: time.nextCalendarWeek ? `Ove nedelje (do ${shortDate(dayAfter(time.nextCalendarWeek.startsAt.slice(0, 10), -1))})` : '' };
   return null;
 }
-// An absolute FLEXIBLE proposal is also a valid reading of a relative day
-// when its typed bounds agree with that day. In particular "prekosutra" has
-// no dedicated relative enum. This is a calendar consistency check, not a
-// decision about whether a job is an appointment or a deadline.
-function relativeDateKindMatches(kind: unknown, expectedKind: string | null, date: string, proposals: Array<Record<string, unknown>>): boolean {
-  if (kind === 'FIXED_WINDOW' || (expectedKind !== null && kind === expectedKind)) return true;
-  if (kind !== 'FLEXIBLE') return false;
-  const lower = serbiaMidnight(date), upper = serbiaMidnight(dayAfter(date, 1));
-  if (!lower || !upper) return false;
-  const lo = Date.parse(lower), hi = Date.parse(upper);
-  const bounds = proposals.filter(p => p.key === 'need.starts_at' || p.key === 'need.ends_at');
-  return bounds.length > 0 && bounds.every(p => {
-    if (!validTimestamp(p.value)) return false;
-    const at = Date.parse(p.value);
-    return p.key === 'need.starts_at' ? at >= lo && at < hi : at > lo && at <= hi;
-  });
-}
 function relativeScheduleConflict(proposals: Array<Record<string, unknown>>, time: ServerTimeContext): boolean {
   const kind = String(proposals.find(p => p.key === 'need.schedule_kind')?.value);
   const window = relativeScheduleWindow(kind, time);
@@ -1659,15 +1605,6 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
       questionKey: clarifying || askedRequired ? turn.dialogue.questionKey : '' } : undefined };
   }
   const clarification = (assistantMessage: string, code: NeedCheckCode): ParsedTurn => ({ safety: 'CLARIFY', proposals: [], assistantMessage, technicalResult: { code } });
-  // A contradictory date does not erase independent budget/people/place answers.
-  // Synthesized title/description may repeat that invalid date, so withhold them too.
-  const clarifySchedule = (assistantMessage: string, detail: string | null = null): ParsedTurn => ({
-    ...turn, safety: 'CLARIFY', technicalResult: { code: 'SCHEDULE_CONFLICT', detail },
-    proposals: turn.proposals.filter(p => !['need.schedule_kind', 'need.starts_at', 'need.ends_at',
-      'need.title', 'need.description'].includes(p.key)),
-    dialogue: turn.dialogue ? { ...turn.dialogue, next: 'CLARIFY', questionKey: '' } : undefined,
-    assistantMessage,
-  });
   let dialogue = turn.dialogue;
   if (dialogue?.taskRelation === 'DIFFERENT_TASK') return clarification('Za drugi zadatak izaberite „Novi zadatak“ u opcijama razgovora. Ovaj razgovor čuva prethodni zadatak.', 'TASK_RELATION_DIFFERENT');
   if (dialogue?.taskRelation === 'UNCLEAR') return clarification('Da li menjate ovaj zadatak ili želite da napravite novi?', 'TASK_RELATION_UNCLEAR');
@@ -1720,43 +1657,6 @@ function guardConversationTurn(turn: ParsedTurn, input: string, history: any[], 
     // flexible ranges. A pricing clarification must never bypass time guards.
     turn = partial;
     dialogue = partial.dialogue;
-  }
-  // Deliberately narrow deterministic check. A negation, alternative, quotation
-  // or several relative dates must be interpreted in context, never rewritten
-  // by a naive keyword replacement. This does not prove arbitrary language true.
-  const normalized = input.toLowerCase().replace(/данас/g, 'danas').replace(/прекосутра/g, 'prekosutra').replace(/сутра/g, 'sutra');
-  const correctedRelative = normalized.match(/^\s*(?:ne|не)\s+(?:danas|sutra|prekosutra)\s*[,;]?\s*(?:ipak|nego|već|vec|ипак|него|већ)\s+(danas|sutra|prekosutra)[.!?\s]*$/);
-  const relative = correctedRelative ?? normalized.match(/^\s*(?:(?:treba mi|termin je|za|треба ми|термин је|за)\s+)?(danas|sutra|prekosutra)[.!?\s]*$/);
-  if (relative) {
-    const offset = { danas: 0, sutra: 1, prekosutra: 2 }[relative[1]]!;
-    const expectedDate = new Date(Date.parse(time.localDate + 'T12:00:00Z') + offset * 86400000).toISOString().slice(0, 10);
-    const expectedKind = offset === 0 ? 'TODAY_FLEXIBLE' : offset === 1 ? 'TOMORROW_FLEXIBLE' : null;
-    const kind = turn.proposals.find(p => p.key === 'need.schedule_kind')?.value;
-    const start = turn.proposals.find(p => p.key === 'need.starts_at')?.value;
-    const wrongKind = typeof kind === 'string' && !relativeDateKindMatches(kind, expectedKind, expectedDate, turn.proposals);
-    const wrongStart = typeof start === 'string' && Number.isFinite(Date.parse(start))
-      && serbiaTimeParts(new Date(start)).localDate !== expectedDate;
-    if (wrongKind || wrongStart) return clarifySchedule(
-      `Da razjasnimo termin: mislite li na ${expectedDate.split('-').reverse().join('.')}?`, `korisnik je naveo datum ${expectedDate.split('-').reverse().join('.')}`);
-  }
-  // Validate an explicit source/value contradiction even inside a full sentence.
-  // This is evidence consistency, not interpretation of negation or alternatives:
-  // on conflict ask for a date; never silently substitute one mentioned word.
-  for (const proposal of turn.proposals) {
-    if (!['need.schedule_kind', 'need.starts_at'].includes(proposal.key)) continue;
-    const evidence = String(proposal.evidence ?? '').toLowerCase().trim()
-      .replace(/данас/g, 'danas').replace(/прекосутра/g, 'prekosutra').replace(/сутра/g, 'sutra')
-      .replace(/[.!?]+$/g, '').trim();
-    if (!['danas', 'sutra', 'prekosutra'].includes(evidence)
-      || !new RegExp('(?:^|[^\\p{L}])' + evidence + '(?=$|[^\\p{L}])', 'u').test(normalized)) continue;
-    const offset = { danas: 0, sutra: 1, prekosutra: 2 }[evidence]!;
-    const date = new Date(Date.parse(time.localDate + 'T12:00:00Z') + offset * 86400000).toISOString().slice(0, 10);
-    const kind = offset === 0 ? 'TODAY_FLEXIBLE' : offset === 1 ? 'TOMORROW_FLEXIBLE' : null;
-    const conflict = proposal.key === 'need.schedule_kind'
-      ? !relativeDateKindMatches(proposal.value, kind, date, turn.proposals)
-      : typeof proposal.value === 'string' && Number.isFinite(Date.parse(proposal.value))
-        && serbiaTimeParts(new Date(proposal.value)).localDate !== date;
-    if (conflict) return clarifySchedule('Koji je tačan datum početka zadatka?', 'predloženi datum početka se ne slaže sa porukom');
   }
   // A model label alone does not reopen a schedule that is already complete: "do petka" already answers the time.
   if (dialogue?.schedulePattern === 'FLEXIBLE_RANGE'

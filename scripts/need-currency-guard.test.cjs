@@ -16,7 +16,7 @@ assert.ok(ast, 'live Need price guard must remain present');
 // the currency guard now calls them on the ordinary admitted path.
 const helperNames = ['needMissingFacts','needNextStepMessage','mapStepPending','NEED_MISSING_WORDS',
   'settleAdmittedSchedule','settleSchedule','effectiveNeedFacts','RELATIVE_KINDS','shortDate','dayAfter',
-  'relativeScheduleWindow','relativeDateKindMatches','relativeScheduleConflict','rejectRelativeSchedule',
+  'relativeScheduleWindow','relativeScheduleConflict','rejectRelativeSchedule',
   'serbiaTimeParts','serbiaMidnight','SLOT_NAME','slotName'];
 const helpers = helperNames.map(name => {
   const node = parsed.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === name

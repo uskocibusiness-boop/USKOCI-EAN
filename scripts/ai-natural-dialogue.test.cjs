@@ -10,9 +10,9 @@ const ts = require('typescript');
 const root = path.resolve(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'supabase/functions/uskoci-ai-interview/index.ts'), 'utf8');
 const parsed = ts.createSourceFile('index.ts', source, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
-const names = ['serbiaTimeParts', 'serbiaMidnight', 'serverTimeContext', 'validTimestamp', 'nextMonthDateEvidence', 'guardTimestampProposals', 'normalizeLocationPoint', 'unfoldPointAliases', 'normalizeAiGeographyProposal',
+const names = ['serbiaTimeParts', 'serbiaMidnight', 'serverTimeContext', 'validTimestamp', 'guardTimestampProposals', 'normalizeLocationPoint', 'unfoldPointAliases', 'normalizeAiGeographyProposal',
   'NEED_MISSING_WORDS', 'needMissingFacts', 'mapStepPending', 'needNextStepMessage', 'SLOT_NAME', 'slotName', 'needStepState', 'claimPlaceState', 'needProcessState', 'guardConversationTurn',
-  'RELATIVE_KINDS', 'shortDate', 'dayAfter', 'relativeScheduleWindow', 'relativeDateKindMatches', 'relativeScheduleConflict', 'rejectRelativeSchedule', 'settleSchedule', 'settleAdmittedSchedule', 'effectiveNeedFacts', 'needTurnPersistenceProposals',
+  'RELATIVE_KINDS', 'shortDate', 'dayAfter', 'relativeScheduleWindow', 'relativeScheduleConflict', 'rejectRelativeSchedule', 'settleSchedule', 'settleAdmittedSchedule', 'effectiveNeedFacts', 'needTurnPersistenceProposals',
   'PRICE_MODES', 'PRICE_BASES', 'SCHEDULE_KINDS', 'interviewFactKeySet', 'DIALOGUE_VALUES', 'SCHEDULE_LIMITS',
   'parseSafety', 'rejectManualOnlyFacts', 'valueMatchesType', 'valueMatchesContract', 'parseV2Output'];
 const code = names.map(name => {
@@ -44,7 +44,7 @@ const sandbox = {
   cleanGeography: v => v,
   exact: (v, keys) => !!v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === keys.length && keys.every(k => Object.hasOwn(v, k)),
 };
-vm.runInNewContext(js + '\nthis.run = guardConversationTurn; this.time = serverTimeContext; this.month = nextMonthDateEvidence; this.normalizeGeo = normalizeAiGeographyProposal; this.state = needProcessState; this.claimPlace = claimPlaceState; this.settle = (turn, facts, now, ps, stated = turn.proposals) => settleSchedule(turn, stated, facts, now, ps); this.persist = needTurnPersistenceProposals; this.parse = parseV2Output; this.admit = settleAdmittedSchedule; this.effective = effectiveNeedFacts;', sandbox);
+vm.runInNewContext(js + '\nthis.run = guardConversationTurn; this.time = serverTimeContext; this.normalizeGeo = normalizeAiGeographyProposal; this.state = needProcessState; this.claimPlace = claimPlaceState; this.settle = (turn, facts, now, ps, stated = turn.proposals) => settleSchedule(turn, stated, facts, now, ps); this.persist = needTurnPersistenceProposals; this.parse = parseV2Output; this.admit = settleAdmittedSchedule; this.effective = effectiveNeedFacts;', sandbox);
 const time = sandbox.time(new Date('2026-11-09T11:00:00Z'));
 const fact = (key, value, evidence = '') => ({ key, value, evidence, confidence: 1, displayValue: String(value) });
 const active = entries => entries.map(([key, value]) => ({fact_key: key, fact_value: value, status: 'CONFIRMED'}));
@@ -172,14 +172,12 @@ test('A: a known generic description does not suppress one genuinely missing sco
   assert.equal(out.assistantMessage,'Kolika je približna površina sobe koju treba okrečiti?');
 });
 
-test('H/Q: an explicit spoken correction cannot retain the rejected relative day', () => {
-  const facts=active([['need.people_needed',2],['need.price_rsd',2000]]);
-  const before=JSON.stringify(facts);
-  const out = run(turn('Termin je sutra.',[fact('need.schedule_kind','TOMORROW_FLEXIBLE','sutra')],'','ACK'),
-    'Ne sutra, ipak prekosutra.',facts);
-  assert.equal(out.safety,'CLARIFY');
-  assert.equal(out.proposals.some(p=>p.key==='need.schedule_kind'),false);
-  assert.equal(JSON.stringify(facts),before);
+test('a semantic clarification about a relative day keeps Gemini wording without a server date interpretation', () => {
+  const reply='Razumem da sutra ne odgovara. Da li Vam prekosutra odgovara tokom celog dana?';
+  const proposal=turn(reply,[fact('need.schedule_kind','FLEXIBLE','Ne sutra, ipak prekosutra')],'','CLARIFY');
+  const out=run(proposal,'Ne sutra, ipak prekosutra.');
+  assert.equal(out.assistantMessage,reply);
+  assert.equal(out.proposals.find(p=>p.key==='need.schedule_kind')?.value,'FLEXIBLE');
 });
 
 test('Worker-specific guidance lives in the Worker prompt, not shared voice', async () => {
@@ -204,22 +202,25 @@ for (const [label,input,at,date] of [
   assert.equal(out.safety,'ALLOW'); assert.equal(out.proposals[0].value.at,at);
 });
 
-test('an explicit next-month task correction rejects the old end but preserves it on unrelated input',()=>{
-  const evidence='do desetog sledećeg meseca',old='2026-11-11T00:00:00+01:00';
-  const facts=active([['need.ends_at',old]]);
-  const out=run(turn('Rok je ažuriran.',[fact('need.ends_at',old,evidence)],'','ACK'),
-    'Zadatak treba završiti '+evidence+'.',facts);
-  assert.equal(out.safety,'CLARIFY'); assert.equal(out.proposals.length,0);
-  assert.doesNotMatch(out.assistantMessage,/ažuriran/);
-  const unrelated=run(turn('U redu.',[fact('need.ends_at',old,evidence)],'','ACK'),'Trebaju mi dva čoveka.',facts);
-  assert.equal(unrelated.safety,'ALLOW'); assert.equal(unrelated.proposals.length,0);
-  assert.equal(facts[0].fact_value,old);
+test('a negated next-month quote cannot override Gemini’s typed replacement deadline',()=>{
+  const input='Ne do desetog sledećeg meseca, nego do dvanaestog ovog meseca.';
+  const end=fact('need.ends_at','2026-11-13T00:00:00+01:00','do desetog sledećeg meseca');
+  const out=run(turn('Važi, rok je do 12. novembra.',[
+    fact('need.schedule_kind','FLEXIBLE','do dvanaestog ovog meseca'),end],'','ACK'),input);
+  assert.equal(out.safety,'ALLOW');
+  assert.equal(out.proposals.find(p=>p.key==='need.ends_at')?.value,end.value);
+  assert.equal(out.assistantMessage,'Važi, rok je do 12. novembra.');
 });
 
-test('date evidence checker leaves ambiguous, quoted and unsupported phrases to the provider',()=>{
-  for(const evidence of ['Možda do desetog sledećeg meseca','do desetog ili dvanaestog sledećeg meseca',
-    'ne do desetog sledećeg meseca','„do desetog sledećeg meseca“','do Božića','do prvog petka sledećeg meseca'])
-    assert.equal(sandbox.month(evidence,'2026-11-09'),null,evidence);
+test('removing lexical month parsing still rejects an invalid civil timestamp and keeps independent facts',()=>{
+  const out=run(turn('U redu.',[
+    fact('need.schedule_kind','FLEXIBLE','do kraja februara'),
+    fact('need.ends_at','2026-02-30T00:00:00+01:00','do kraja februara'),
+    fact('need.people_needed',2,'dve osobe')],'','ACK'),
+  'Treba završiti do kraja februara. Trebaju mi dve osobe.');
+  assert.equal(out.safety,'CLARIFY');
+  assert.equal(out.proposals.some(p=>['need.schedule_kind','need.ends_at'].includes(p.key)),false);
+  assert.equal(out.proposals.find(p=>p.key==='need.people_needed')?.value,2);
 });
 
 test('J plus facts: asking for information preserves the answer and correction context',()=>{
@@ -334,12 +335,6 @@ test('a date correction can retain the authoritative previously agreed hour',()=
   assert.equal(out.safety,'ALLOW'); assert.equal(out.proposals[0].value.at,at);
 });
 
-test('task latest date is not silently turned into an invented start',()=>{
-  const input='Zadatak treba završiti do desetog sledećeg meseca.';
-  const out=run(turn('U redu.',[fact('need.starts_at','2026-12-10T09:00:00+01:00','do desetog sledećeg meseca')],'','ACK'),input);
-  assert.equal(out.safety,'CLARIFY'); assert.equal(out.proposals.length,0);
-});
-
 test('whole-day task deadline accepts the exclusive midnight after its last included date',()=>{
   const input='Zadatak treba završiti do desetog sledećeg meseca.';
   const out=run(turn('U redu.',[fact('need.ends_at','2026-12-11T00:00:00+01:00','do desetog sledećeg meseca')],'','ACK'),input);
@@ -452,23 +447,6 @@ test('a new earliest boundary completes the range with the already saved latest 
   assert.equal(out.proposals.find(p=>p.key==='need.schedule_kind')?.value,'FLEXIBLE');
 });
 
-test('partial-range preservation cannot bypass the quoted next-month date guard',()=>{
-  const out=run(flexibleTurn([fact('need.ends_at','2026-11-11T00:00:00+01:00','do desetog sledeceg meseca'),
-    fact('need.people_needed',2,'dve osobe')]),'Treba završiti do desetog sledeceg meseca. Trebaju mi dve osobe.');
-  assert.equal(out.safety,'CLARIFY'); assert.equal(out.proposals.some(p=>p.key==='need.ends_at'),false);
-  assert.equal(out.proposals.find(p=>p.key==='need.people_needed')?.value,2);
-});
-
-test('a wrong-month task boundary cannot expose an unchecked boundary or incomplete schedule kind',()=>{
-  const out=run(flexibleTurn([
-    fact('need.ends_at','2026-11-11T00:00:00+01:00','do desetog sledeceg meseca'),
-    fact('need.schedule_kind','FLEXIBLE','do desetog sledeceg meseca'),fact('need.people_needed',2,'dve osobe')]),
-    'Zadatak treba završiti do desetog sledeceg meseca. Trebaju mi dve osobe.');
-  assert.equal(out.safety,'CLARIFY');
-  assert.equal(out.proposals.some(p=>['need.starts_at','need.ends_at','need.schedule_kind'].includes(p.key)),false);
-  assert.equal(out.proposals.find(p=>p.key==='need.people_needed')?.value,2);
-});
-
 test('an inverted range does not preserve contradictory proposed boundaries',()=>{
   const out=run(flexibleTurn([fact('need.starts_at','2026-12-12T00:00:00+01:00','od dvanaestog decembra'),
     fact('need.ends_at','2026-12-11T00:00:00+01:00','do desetog decembra')]),
@@ -497,6 +475,16 @@ test('H/R: correct new date survives while older unrelated authoritative facts s
     Array.from({length:40},(_,i)=>({role:i%2?'ASSISTANT':'USER',body:'Raniji razgovor'})));
   assert.equal(out.safety,'ALLOW'); assert.equal(out.proposals[0].value,'2026-11-11T09:00:00+01:00');
   assert.equal(JSON.stringify(facts),before);
+});
+
+test('a negated relative word in proposal evidence cannot override the typed correction',()=>{
+  const input='Ne sutra, ipak prekosutra.';
+  const start=fact('need.starts_at','2026-11-11T09:00:00+01:00','sutra');
+  const result=run(turn('Važi, prekosutra u 9.',[
+    fact('need.schedule_kind','FIXED_WINDOW','prekosutra'),start], '', 'ACK'),input);
+  assert.equal(result.safety,'ALLOW');
+  assert.equal(result.proposals.find(p=>p.key==='need.starts_at')?.value,start.value);
+  assert.equal(result.assistantMessage,'Važi, prekosutra u 9.');
 });
 
 test('nonsense clarification retains no model-invented business facts or taxonomy IDs',async()=>{
@@ -1341,7 +1329,7 @@ test('a relative day with a stated completion time saves only the deadline', () 
   assert.equal(day.proposals.find(p => p.key === 'need.starts_at')?.value, '2026-12-07T00:00:00+01:00');
 });
 
-test('AI-8.4: day-only relative correction can be FLEXIBLE without reserving the entire day', () => {
+test('AI-8.4: day-only relative correction can use Gemini’s FLEXIBLE bounds without reserving the entire day', () => {
   const now=sandbox.time(new Date('2026-12-06T10:00:00Z'));
   const ps={confirmedSlots:[],reviewPrepared:false};
   const previous=active([['need.schedule_kind','FLEXIBLE'],['need.starts_at','2026-12-07T00:00:00+01:00'],['need.ends_at','2026-12-08T00:00:00+01:00']]);
@@ -1358,12 +1346,6 @@ test('AI-8.4: day-only relative correction can be FLEXIBLE without reserving the
   assert.equal(sandbox.effective(previous,result).get('need.schedule_kind'),'FLEXIBLE');
   assert.equal(sandbox.effective(previous,result).get('need.starts_at'),start.value);
   assert.equal(sandbox.effective(previous,result).get('need.ends_at'),end.value);
-  for (const proposals of [[kind],[kind,start,{...end,value:'2026-12-10T00:00:00+01:00'}],[kind,{...start,value:'2026-12-07T00:00:00+01:00'},end]]) {
-    const out=runCase(proposals);
-    assert.equal(out.safety,'CLARIFY');
-    assert.equal(out.proposals.some(p=>['need.schedule_kind','need.starts_at','need.ends_at'].includes(p.key)),false);
-    assert.equal(out.scheduleBoundsCleared,undefined);
-  }
   // Keep the established behavior for a correction of a genuine appointment.
   const fixed=runCase([{...kind,value:'FIXED_WINDOW'},{...start,value:'2026-12-08T09:00:00+01:00'}]);
   assert.equal(fixed.safety,'ALLOW');
